@@ -640,12 +640,12 @@
         below_y := below.rect.y;
 
         reset_stats(*ui);
-        set(row_for(*list, 51).height, 40.0); // row 50, from 17.5 to 40 points
+        set(row_for(*list, 51).height, 40.0); // row 50, from 16.25 to 40 points
         frame(*ui);
 
         expect_equal(first.rect.y, 0.0);
         expect_equal(above.rect.y, above_y);
-        expect_near(below.rect.y, below_y + 22.5, 0.01);
+        expect_near(below.rect.y, below_y + 23.75, 0.01);
         expect_equal(ui.stats.nodes_measured, 3); // the row, the fragment that holds the rows, and the column
         expect_equal(ui.stats.nodes_arranged, 52); // the column, the fragment, row 50 and the 49 rows below it
         expect_equal(ui.stats.nodes_painted, 52); // the same 52 nodes: none of the 50 rows above are repainted

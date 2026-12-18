@@ -3,6 +3,7 @@ Debug_Info/module.jai: rerun cycle ()
 Extensions/Android_App (importing it): does not compile alone: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Geometry/module.jai: the polymorphic struct of `Mat(2, float32, false)`
 Extensions/Time/module.jai: the polymorphic struct of `Inline_Stack(Build_Frame, 16)`
+Extensions/UI/module.jai: cannot be written: a constant pointing at the global `frozen`
 Extensions/Web/module.jai: the polymorphic struct of `Map(string, [] string, null, null)`
 Keymap/module.jai: the polymorphic struct of `Bucket_Array(Keymap, 8, true)`
 Metal (importing it): does not compile alone: #assert failed: Metal requires its documented native platform

@@ -15,3 +15,12 @@ typedef struct Config {
 #define CONFIG_INIT ((Config) { INNER_INIT, Mode_Fast, 7, 0., NULL })
 
 typedef struct Plain { int a; } Plain;
+
+typedef struct Tiny { void *data; unsigned char width; } Tiny;
+#define TINY_INIT ((Tiny) { NULL, 5u })
+
+typedef struct Holder { Tiny tiny; } Holder;
+#define HOLDER_INIT ((Holder) { TINY_INIT })
+
+typedef struct Outer { Holder holder; } Outer;
+#define OUTER_INIT ((Outer) { HOLDER_INIT })

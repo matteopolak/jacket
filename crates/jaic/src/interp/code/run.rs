@@ -302,7 +302,7 @@ impl Interp {
 
             // Every block ends with an op that leaves it (a jump, a return...), so `pc` stays
             // inside `code.ops`.
-            let op = &code.ops[pc];
+            let op = code.op(pc);
             let here = pc;
 
             pc += 1;
@@ -374,6 +374,163 @@ impl Interp {
                     a,
                     imm,
                 } => set(dst, get(a).wrapping_add(imm as i64 as u64)),
+                Op::AddImmThenAddImm {
+                    dst,
+                    a,
+                    imm,
+                } => {
+                    set(dst, get(a).wrapping_add(imm as i64 as u64));
+
+                    let Op::AddImm {
+                        dst,
+                        a,
+                        imm,
+                    } = *code.op(pc)
+                    else {
+                        unreachable!("`fuse` pairs an add with an add")
+                    };
+
+                    pc += 1;
+                    set(dst, get(a).wrapping_add(imm as i64 as u64));
+                }
+                Op::BoundsThenAddScaled {
+                    index,
+                    count,
+                } => {
+                    let (index, count) = (get(index), get(count));
+
+                    if (index as i64) < 0 || (index as i64) >= count as i64 {
+                        self.sync_loc(code, here);
+                        return self.check_trap(ir::CheckReason::Bounds, index, count);
+                    }
+
+                    let Op::AddScaled {
+                        dst,
+                        a,
+                        b,
+                        scale,
+                    } = *code.op(pc)
+                    else {
+                        unreachable!("`fuse` pairs a check with an address")
+                    };
+
+                    pc += 1;
+                    set(dst, get(a).wrapping_add(get(b).wrapping_mul(scale as u64)));
+                }
+                Op::LoadFrame64ThenAddScaled {
+                    dst,
+                    off,
+                } => {
+                    set(dst, load_frame(Ty::I64, off));
+
+                    let Op::AddScaled {
+                        dst,
+                        a,
+                        b,
+                        scale,
+                    } = *code.op(pc)
+                    else {
+                        unreachable!("`fuse` pairs a load with an address")
+                    };
+
+                    pc += 1;
+                    set(dst, get(a).wrapping_add(get(b).wrapping_mul(scale as u64)));
+                }
+                Op::AddScaledThenLoad8 {
+                    dst,
+                    a,
+                    b,
+                    scale,
+                } => {
+                    set(dst, get(a).wrapping_add(get(b).wrapping_mul(scale as u64)));
+
+                    let Op::Load8 {
+                        dst,
+                        base,
+                        off,
+                    } = *code.op(pc)
+                    else {
+                        unreachable!("`fuse` pairs an address with a load")
+                    };
+
+                    pc += 1;
+
+                    let addr = get(base).wrapping_add(off as i64 as u64);
+
+                    watch!(addr, 1);
+                    set(dst, tri!(self.load(Ty::I8, addr)));
+                }
+                Op::Load64ThenLoad64 {
+                    dst,
+                    base,
+                    off,
+                } => {
+                    let addr = get(base).wrapping_add(off as i64 as u64);
+
+                    watch!(addr, 8);
+                    set(dst, tri!(self.load(Ty::I64, addr)));
+
+                    let Op::Load64 {
+                        dst,
+                        base,
+                        off,
+                    } = *code.op(pc)
+                    else {
+                        unreachable!("`fuse` pairs a load with a load")
+                    };
+
+                    pc += 1;
+
+                    let addr = get(base).wrapping_add(off as i64 as u64);
+
+                    watch!(addr, 8);
+                    set(dst, tri!(self.load(Ty::I64, addr)));
+                }
+                Op::BoundsThenLoadFrame64 {
+                    index,
+                    count,
+                } => {
+                    let (index, count) = (get(index), get(count));
+
+                    if (index as i64) < 0 || (index as i64) >= count as i64 {
+                        self.sync_loc(code, here);
+                        return self.check_trap(ir::CheckReason::Bounds, index, count);
+                    }
+
+                    let Op::LoadFrame64 {
+                        dst,
+                        off,
+                    } = *code.op(pc)
+                    else {
+                        unreachable!("`fuse` pairs a check with a load")
+                    };
+
+                    pc += 1;
+                    set(dst, load_frame(Ty::I64, off));
+                }
+                Op::LoadFrame64ThenBounds {
+                    dst,
+                    off,
+                } => {
+                    set(dst, load_frame(Ty::I64, off));
+
+                    let Op::BoundsCheck {
+                        index,
+                        count,
+                    } = *code.op(pc)
+                    else {
+                        unreachable!("`fuse` pairs a load with a check")
+                    };
+
+                    pc += 1;
+
+                    let (index, count) = (get(index), get(count));
+
+                    if (index as i64) < 0 || (index as i64) >= count as i64 {
+                        self.sync_loc(code, here);
+                        return self.check_trap(ir::CheckReason::Bounds, index, count);
+                    }
+                }
                 Op::Sub {
                     dst,
                     a,

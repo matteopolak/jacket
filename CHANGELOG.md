@@ -9,6 +9,7 @@ jaic builds for Android, `Extensions/UI` updates only what changed, Zed gets an 
 - `-os android` builds Android programs and `jacket build --target android` packages an APK.
 - `Extensions/UI` builds widgets once and repaints only the nodes a change touches.
 - A Zed extension highlights Jai and starts `jailsp`.
+- `examples/engine` is a game engine and editor in Jai, and `jacket build --target web` builds its games for the browser.
 - Checks parse less, lex less and use less memory on Linux.
 - The language server answers on projects whose build program runs compile-time code that fails, where it used to hang.
 - Calls into overload sets with hundreds of members resolve much faster.
@@ -16,6 +17,7 @@ jaic builds for Android, `Extensions/UI` updates only what changed, Zed gets an 
 - Compile-time code that reads or writes past the end of a heap block stops with an error at that access.
 - A warm compile of a small program replays stored library bodies and costs about 2.25x less.
 - A warm compile of a program using Linear and SIMD costs about 2.85x less.
+- With `-cache`, a rebuild of an unoptimized build compiles only the functions that changed and costs 25% to 40% less.
 
 ### Added
 
@@ -25,8 +27,14 @@ UI signals, and one module each for files, digests, text and the system.
 
 - `Extensions/UI` has signals, memos and effects: widgets are built once, and a change repaints only the nodes that read it.
 - `Extensions/System` has `random_bytes`, which fills a buffer from the system's secure random generator.
+- `Extensions/System` has `open_library`, `find_symbol` and `close_library` for shared libraries.
+- `Extensions/Udp` sends and receives datagrams, and `Extensions/Desktop` lists monitors.
+- `Extensions/Audio` plays through the browser, and `Extensions/WebSocket` runs in the browser.
+- `Extensions/UI` has docking windows, overlays, tooltips, sliders and themes loaded from JSON.
+- `Extensions/Spatial` has `visit_boxes` for walking a BVH, `Extensions/Color` has `to_encoded_floats`, and `Extensions/WebGPU` has `webgpu_present_mode`.
 - `Extensions/Pty` runs sessions on Windows through ConPTY, and the terminal example runs there.
 - `show` and `each` build and free dynamic structure, `after` sets a timer, and `bind` ties any node property to signals.
+- `Extensions/UI` has `dock_remove_pane`, which forgets a pane whose code is gone.
 - `Basic` has `U128` arithmetic, comparisons and shifts.
 - `multiply_64bits_with_overflow` is one widening multiply instead of four 32-bit ones.
 - `Extensions/SIMD` has the arm64 and x86-64 SHA-1, SHA-256 and SHA-512 instructions as procedures, and `cpu_features` reports them.
@@ -49,13 +57,15 @@ Compile-time code catches heap overruns.
 #### Targets
 
 - `-os android` builds for arm64 and x86-64 Android, and `jacket build --target android` writes an APK.
+- `jacket build --target web` builds a wasm32 program with its page and loader; `--target web64` uses Memory64.
+- `Input` reads keys, text and wheel from the page's canvas on wasm, and `get_mouse_pointer_position` reads the pointer.
 
 #### Tools and editors
 
 - VS Code, `jaic -debug_compile_time` and `jacket watch --debug-meta` stop at breakpoints, conditions and logpoints in `#run` code and metaprograms.
 - Compile-time debugging names the text an `#insert` made by its place and content, so breakpoints in it survive a rebuild.
 - The language server puts *Show generated code* above each `#insert`, opening the text the compile made.
-- In a trusted workspace a `#run` can run programs, so a `git rev-parse` shows the real revision (macOS and Linux).
+- In a trusted workspace a `#run` can run programs, so a `git rev-parse` shows the real revision.
 - VS Code shows an `#insert`'s generated code as a peek under it, and where the debugger stops in it.
 - The VS Code Run button has *Debug File* and *Debug Compile-Time Code* next to *Run File*.
 - A [Zed extension](docs/editors/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.

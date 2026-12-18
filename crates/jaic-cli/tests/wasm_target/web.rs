@@ -1,0 +1,194 @@
+//! `-target wasm32-unknown-web`: a program a web page runs. It is a WASI command except that the
+//! page answers the host procedures a WASI command stubs, so they are imports. Needs `wasm-ld`
+//! only; nothing here runs the module, so no node is needed (except on CI, where a missing
+//! linker fails, as for the other wasm tests).
+use std::path::Path;
+use std::process::Command;
+
+use test_support::{TempDir, toolchain};
+
+use super::JAIC;
+
+/// The import section's `module.name` pairs, in the module's order. Reads the binary directly,
+/// so a Memory64 module needs no runtime that supports it.
+fn imports(wasm: &[u8]) -> Vec<String> {
+    fn leb(bytes: &[u8], at: &mut usize) -> usize {
+        let (mut value, mut shift) = (0, 0);
+
+        loop {
+            let byte = bytes[*at];
+
+            *at += 1;
+            value |= usize::from(byte & 0x7f) << shift;
+            shift += 7;
+
+            if byte & 0x80 == 0 {
+                return value;
+            }
+        }
+    }
+
+    fn name(bytes: &[u8], at: &mut usize) -> String {
+        let length = leb(bytes, at);
+        let text = String::from_utf8_lossy(&bytes[*at..*at + length]).into_owned();
+
+        *at += length;
+        text
+    }
+
+    fn limits(bytes: &[u8], at: &mut usize) {
+        let flags = leb(bytes, at);
+
+        leb(bytes, at);
+
+        if flags & 1 != 0 {
+            leb(bytes, at);
+        }
+    }
+
+    let mut at = 8;
+
+    while at < wasm.len() {
+        let id = wasm[at];
+
+        at += 1;
+
+        let size = leb(wasm, &mut at);
+        let end = at + size;
+
+        if id != 2 {
+            at = end;
+            continue;
+        }
+
+        let mut found = Vec::new();
+
+        for _ in 0..leb(wasm, &mut at) {
+            let module = name(wasm, &mut at);
+            let field = name(wasm, &mut at);
+            let kind = wasm[at];
+
+            at += 1;
+
+            match kind {
+                0 => {
+                    leb(wasm, &mut at);
+                }
+                1 => {
+                    at += 1;
+                    limits(wasm, &mut at);
+                }
+                2 => limits(wasm, &mut at),
+                _ => at += 2,
+            }
+
+            found.push(format!("{module}.{field}"));
+        }
+
+        return found;
+    }
+
+    Vec::new()
+}
+
+/// Builds `source` for `triple` and returns the module's imports; `None` (skipped) when there is no
+/// wasm linker and the host is not CI.
+fn build(dir: &Path, triple: &str) -> Option<Vec<String>> {
+    if !toolchain::buildable(triple) {
+        return None;
+    }
+
+    let module = dir.join("program.wasm");
+    let output = Command::new(JAIC)
+        .current_dir(dir)
+        .args(["program.jai", "-target", triple, "-exe"])
+        .arg(&module)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{triple}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    Some(imports(&std::fs::read(module).unwrap()))
+}
+
+/// The page, not the runtime, answers `jai_host_provides` and the asset calls of a web program, so
+/// the module imports them. A WASI command defines them itself (they say the page is absent), so it
+/// imports nothing but WASI.
+#[test]
+fn a_web_program_imports_the_page_procedures_a_wasi_command_stubs() {
+    let dir = TempDir::new("wasm-web");
+
+    std::fs::write(
+        dir.join("program.jai"),
+        r#"#import "Basic";
+#import "Extensions/Assets";
+main :: () {
+    bytes, ok := load_asset("data.bin");
+    print("% %\n", bytes.count, ok);
+}
+"#,
+    )
+    .unwrap();
+
+    for triple in ["wasm32-unknown-web", "wasm64-unknown-web"] {
+        let Some(web) = build(&dir, triple) else {
+            return;
+        };
+
+        for page in ["env.jai_host_provides", "env.jai_asset_fetch"] {
+            assert!(web.iter().any(|i| i == page), "{triple}: {web:?}");
+        }
+
+        assert!(
+            web.iter().any(|i| i.starts_with("wasi_snapshot_preview1.")),
+            "{triple}: {web:?}"
+        );
+    }
+
+    let Some(wasi) = build(&dir, "wasm32-wasi") else {
+        return;
+    };
+
+    assert!(
+        wasi.iter().all(|i| !i.starts_with("env.")),
+        "a WASI command imports only WASI: {wasi:?}"
+    );
+}
+
+/// The WebGPU bindings are read for the target's pointer width (`generated.jai` checks every struct's layout with
+/// `#assert`s), so a program that uses them builds for both widths, and its `WGPUStringView` is two pointers wide.
+#[test]
+fn a_web_program_builds_with_the_webgpu_bindings_at_either_pointer_width() {
+    let dir = TempDir::new("wasm-web-gpu");
+
+    std::fs::write(
+        dir.join("program.jai"),
+        r#"#import "Basic";
+#import "Extensions/WebGPU";
+main :: () {
+    // The header's size_t and its pointers are the same width.
+    #assert size_of(Native_Size) == size_of(*void);
+    #assert size_of(WGPUStringView) == 2 * size_of(*void);
+    view := to_string_view("compute");
+    instance := wgpuCreateInstance(null);
+    print("% %\n", view.length, instance != null);
+}
+"#,
+    )
+    .unwrap();
+
+    for triple in ["wasm32-unknown-web", "wasm64-unknown-web"] {
+        let Some(web) = build(&dir, triple) else {
+            return;
+        };
+
+        assert!(
+            web.iter().any(|i| i == "libwgpu_native.wgpuCreateInstance"),
+            "{triple}: {web:?}"
+        );
+    }
+}

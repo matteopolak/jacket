@@ -331,8 +331,11 @@ fn jaifmt_is_idempotent_on_the_repository() {
                 // tests/spec/negative holds programs whose brackets are unbalanced on purpose.
                 let malformed =
                     name == "corpus" || (name == "negative" && from.ends_with("tests/spec"));
+                // jacket's output folder (`jacket test` or `jacket build` leaves one in a
+                // workspace) holds generated files, not sources.
+                let output = path.join("CACHEDIR.TAG").exists();
 
-                if !malformed {
+                if !malformed && !output {
                     copy_jai(&path, &to.join(name), count);
                 }
             } else if path.extension().is_some_and(|e| e == "jai")

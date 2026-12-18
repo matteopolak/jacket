@@ -62,6 +62,44 @@ const PROGRAMS: &[(&str, &[&str], &str)] = &[
     ("game2d/server/main.jai", NATIVE, NO_SOCKETS),
     ("game2d/loadtest/main.jai", NATIVE, NO_SOCKETS),
     ("game2d/tools/assetgen/main.jai", NATIVE, NO_FILES),
+    ("engine/editor/main.jai", NATIVE, NO_WINDOW),
+    ("engine/games/hello/main.jai", ALL, ""),
+    ("engine/games/nav_demo/main.jai", ALL, ""),
+    ("engine/games/net_minimal/main.jai", ALL, ""),
+    ("engine/games/particles_demo/main.jai", ALL, ""),
+    ("engine/games/web_demo/main.jai", ALL, ""),
+    ("engine/games/arena/main.jai", ALL, ""),
+    ("engine/games/arena/server.jai", NATIVE, NO_SOCKETS),
+    // The scripted games and their tools are programs through the build files that compile them with
+    // their scripts (see `built_by_a_build`): their own roots call `register_scripts`, which only
+    // that build writes. Checking a build file checks the whole scripted program, and `-os` reaches it.
+    ("engine/games/scripted_demo/build.jai", ALL, ""),
+    ("engine/games/showcase/build.jai", ALL, ""),
+    ("engine/games/showcase/tools/build_headless.jai", ALL, ""),
+    ("engine/games/showcase/tools/build_screenshots.jai", ALL, ""),
+];
+
+/// Build files that need arguments after `-`, with the OSes each is checked for: the editor built
+/// with a project's scripts and plugins, and the hot-reload libraries of a project's two folders.
+const BUILDS: &[(&str, &[&str], &[&str], &str)] = &[
+    (
+        "engine/editor/build.jai",
+        &["../games/showcase"],
+        NATIVE,
+        NO_WINDOW,
+    ),
+    (
+        "engine/editor/hot_build.jai",
+        &["../games/showcase", "scripts", "scripts.lib"],
+        NATIVE,
+        NO_WINDOW,
+    ),
+    (
+        "engine/editor/hot_build.jai",
+        &["../games/showcase", "editor", "plugins.lib"],
+        NATIVE,
+        NO_WINDOW,
+    ),
 ];
 
 fn examples_dir() -> PathBuf {
@@ -72,23 +110,77 @@ fn jai_files(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
 
+        // jacket's output folder (marked with a `CACHEDIR.TAG`, left by `jacket test` or `jacket build` in
+        // `examples/`) holds generated files, not examples.
         if path.is_dir() {
-            jai_files(&path, out);
+            if !path.join("CACHEDIR.TAG").exists() {
+                jai_files(&path, out);
+            }
         } else if path.extension().is_some_and(|e| e == "jai") {
             out.push(path);
         }
     }
 }
 
-/// The files `file` names in a `#load "..."`, resolved next to it.
+/// The files `file` names in a `#load "..."` or `#import,file "..."`, resolved next to it: both put
+/// the file in the program of the file that names it. A directive may follow an `#if` or an `else` on
+/// its line, so it is found anywhere before a `//` comment.
 fn loads(file: &Path) -> Vec<PathBuf> {
     let text = std::fs::read_to_string(file).unwrap();
     let dir = file.parent().unwrap();
 
     text.lines()
-        .filter_map(|line| line.trim().strip_prefix("#load \"")?.split('"').next())
+        .filter_map(|line| {
+            let code = line.split("//").next().unwrap();
+            let start = ["#load \"", "#import,file \""]
+                .iter()
+                .find_map(|directive| Some(code.find(directive)? + directive.len()))?;
+
+            code[start..].split('"').next()
+        })
         .map(|name| dir.join(name).canonicalize().unwrap())
         .collect()
+}
+
+/// Whether a build file next to `file` compiles it: one that calls `build_with_scripts` or
+/// `build_hot_library` (`modules/Script_Build`) and names `file` in a string, as the root of the
+/// program it builds (`root = "main.jai"`, `tprint("%/scripted_main.jai", #filepath)`). The root is not
+/// `#load`-ed or imported by anything; the build adds it, with the project's scripts, to a workspace.
+fn built_by_a_build(file: &Path) -> bool {
+    let name = file.file_name().unwrap().to_string_lossy();
+
+    std::fs::read_dir(file.parent().unwrap())
+        .unwrap()
+        .any(|entry| {
+            let sibling = entry.unwrap().path();
+
+            sibling != file
+                && sibling.extension().is_some_and(|e| e == "jai")
+                && std::fs::read_to_string(&sibling).is_ok_and(|text| {
+                    (text.contains("build_with_scripts") || text.contains("build_hot_library"))
+                        && (text.contains(&format!("\"{name}\""))
+                            || text.contains(&format!("/{name}\"")))
+                })
+        })
+}
+
+/// Whether `file` is compiled by the scripted build next to it: a project folder holding a `build.jai`
+/// that calls `build_with_scripts` has its `scripts/` (game code) and `editor/` (editor plugins)
+/// folders added to the program by `modules/Script_Build`, not `#load`-ed, so those files are part of
+/// that build.
+fn built_with_scripts(file: &Path) -> bool {
+    file.ancestors().skip(1).any(|folder| {
+        let project = folder.parent().filter(|_| {
+            folder
+                .file_name()
+                .is_some_and(|n| n == "scripts" || n == "editor")
+        });
+
+        project.is_some_and(|project| {
+            std::fs::read_to_string(project.join("build.jai"))
+                .is_ok_and(|build| build.contains("build_with_scripts("))
+        })
+    })
 }
 
 fn relative(path: &Path) -> String {
@@ -103,25 +195,43 @@ fn every_example_is_a_listed_program_or_loaded_by_one() {
     jai_files(&examples_dir().canonicalize().unwrap(), &mut files);
     let loaded: Vec<PathBuf> = files.iter().flat_map(|f| loads(f)).collect();
 
+    let mut orphans = Vec::new();
+
     for file in &files {
         let name = relative(file);
-        let listed = PROGRAMS.iter().any(|(program, ..)| *program == name);
+        let listed = PROGRAMS.iter().any(|(program, ..)| *program == name)
+            || BUILDS.iter().any(|(program, ..)| *program == name);
         // A local module is `#import`-ed by the programs next to it, and checked through them.
         let module = file.file_name().is_some_and(|n| n == "module.jai");
         // The files of a `tests/` folder are built together by `jacket test`, not one by one.
         let test = name.split('/').any(|part| part == "tests");
+        let built = built_with_scripts(file) || built_by_a_build(file);
 
-        assert!(
-            listed || module || test || loaded.contains(file),
-            "examples/{name} is neither in PROGRAMS, a module, a test, nor #load-ed by another example"
-        );
+        if !(listed || module || test || built || loaded.contains(file)) {
+            orphans.push(format!("examples/{name}"));
+        }
+
         assert!(
             !(listed && loaded.contains(file)),
             "examples/{name} is #load-ed by another example, so it is not a program of its own"
         );
     }
 
-    for (program, oses, reason) in PROGRAMS {
+    assert!(
+        orphans.is_empty(),
+        "neither in PROGRAMS, a module, a test, built by a build file, nor #load-ed by another example:\n{}",
+        orphans.join("\n")
+    );
+
+    for (program, oses, reason) in PROGRAMS
+        .iter()
+        .map(|(program, oses, reason)| (program, oses, reason))
+        .chain(
+            BUILDS
+                .iter()
+                .map(|(program, _, oses, reason)| (program, oses, reason)),
+        )
+    {
         assert!(
             examples_dir().join(program).is_file(),
             "examples/{program} is gone"
@@ -136,9 +246,15 @@ fn every_example_is_a_listed_program_or_loaded_by_one() {
 
 #[test]
 fn every_example_program_checks_on_its_oses() {
-    let cases: Vec<(&str, &str)> = PROGRAMS
+    let cases: Vec<(&str, &[&str], &str)> = PROGRAMS
         .iter()
-        .flat_map(|(program, oses, _)| oses.iter().map(move |os| (*program, *os)))
+        .map(|(program, oses, _)| (*program, &[][..], *oses))
+        .chain(
+            BUILDS
+                .iter()
+                .map(|(program, args, oses, _)| (*program, *args, *oses)),
+        )
+        .flat_map(|(program, args, oses)| oses.iter().map(move |os| (program, args, *os)))
         .collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let failures = std::sync::Mutex::new(Vec::new());
@@ -148,12 +264,18 @@ fn every_example_program_checks_on_its_oses() {
             scope.spawn(|| {
                 loop {
                     let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some((program, os)) = cases.get(index) else {
+                    let Some((program, args, os)) = cases.get(index) else {
                         break;
                     };
                     let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
                         .arg(examples_dir().join(program))
                         .args(["-check", "-quiet", "-os", os])
+                        // What follows `-` is the build's own command line.
+                        .args(if args.is_empty() {
+                            vec![]
+                        } else {
+                            [&["-"][..], args].concat()
+                        })
                         .output()
                         .unwrap();
 

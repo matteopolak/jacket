@@ -37,6 +37,14 @@ fn names_come_from_both_wordings() {
 }
 
 #[test]
+fn names_come_from_the_gnu_linker_wording() {
+    let text = "/usr/bin/ld: cannot find -lSDL3: No such file or directory\n/usr/bin/ld: cannot find -lmbedtls\ncollect2: error";
+
+    assert_eq!(missing_libraries(text), ["SDL3", "mbedtls"]);
+    assert!(missing_libraries("cannot find -l").is_empty());
+}
+
+#[test]
 fn generated_data_older_than_its_script_is_built_again() {
     let root = std::env::temp_dir().join(format!("jacket-stale-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

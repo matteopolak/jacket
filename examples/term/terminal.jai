@@ -1,3 +1,5 @@
+#import "Extensions/Color";
+
 Terminal :: struct {
     grid: Grid;
     session: Pty.Session;
@@ -14,6 +16,11 @@ Terminal :: struct {
     node: *Node; // the terminal widget, for its size
     version: *Signal(int); // bumped whenever the grid, selection or view changes; the paint reads it
     tick: *Signal(int); // bumped by the polling timer
+}
+
+// The colour of a cell's `0xRRGGBB` foreground or background.
+cell_color :: (rrggbb: u32) -> Color {
+    return with_alpha(to_linear(from_hex_rgb(rrggbb)));
 }
 
 close_terminal :: (app: *Terminal) {
@@ -107,6 +114,7 @@ build_terminal :: (app: *Terminal) {
         node.paint = paint_terminal;
         node.paint_data = app;
         node.on_input = .{ terminal_input, app };
+        node.takes_wheel = true;
         app.node = node;
         focus_node(ui, node);
     }
@@ -281,7 +289,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
         for x: 0..app.grid.cols - 1 {
             at := y * app.grid.cols + x;
             c := visible_cell(app, at);
-            bg := hex(ifx c.attr.inverse then c.attr.fg else c.attr.bg);
+            bg := cell_color(ifx c.attr.inverse then c.attr.fg else c.attr.bg);
 
             if app.selection_start >= 0 && at >= min(app.selection_start, app.selection_end) && at <= max(app.selection_start, app.selection_end) bg = rgb(65, 85, 120);
 
@@ -294,7 +302,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
             at := y * app.grid.cols + x;
             c := visible_cell(app, at);
             rect := UI_Rect.{ node.rect.x + x * app.cell_w, node.rect.y + y * app.cell_h, app.cell_w, app.cell_h };
-            fg := hex(ifx c.attr.inverse then c.attr.bg else c.attr.fg);
+            fg := cell_color(ifx c.attr.inverse then c.attr.bg else c.attr.fg);
 
             if c.width == 0 continue;
 

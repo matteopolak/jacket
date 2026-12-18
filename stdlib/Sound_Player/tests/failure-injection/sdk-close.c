@@ -3,10 +3,7 @@
 #define _POSIX_C_SOURCE 200809L
 static int armed, close_calls;
 #if defined(_WIN32)
-#include <windows.h>
-#include <mmsystem.h>
-static MMRESULT WINAPI controlled_reset(HWAVEOUT device);
-#define waveOutReset controlled_reset
+/* WASAPI's close only releases interfaces, which cannot fail: there is no boundary to inject at. */
 #elif defined(__APPLE__)
 #include <AudioToolbox/AudioToolbox.h>
 static OSStatus controlled_dispose(AudioQueueRef queue, Boolean immediate);
@@ -18,12 +15,6 @@ static int controlled_close(snd_pcm_t *pcm);
 #endif
 #include "../../../internal/audio/native/output.c"
 #if defined(_WIN32)
-#undef waveOutReset
-static MMRESULT WINAPI controlled_reset(HWAVEOUT device) {
-    ++close_calls;
-    if (armed) { armed = 0; return MMSYSERR_ERROR; }
-    return waveOutReset(device);
-}
 #elif defined(__APPLE__)
 #undef AudioQueueDispose
 static OSStatus controlled_dispose(AudioQueueRef queue, Boolean immediate) {
@@ -44,11 +35,22 @@ static int controlled_close(snd_pcm_t *pcm) {
 #define CHECK(condition) do { if (!(condition)) { fprintf(stderr, "SDK close check failed at line %d\n", __LINE__); return 1; } } while (0)
 int main(void) {
     int error;
+#if !defined(_WIN32) && !defined(__APPLE__)
+    /* The injected close is ALSA's: name a device so PulseAudio is not chosen first. */
+    if (!getenv("JAI_AUDIO_ALSA_DEVICE")) setenv("JAI_AUDIO_ALSA_DEVICE", "default", 1);
+#endif
     AudioOutput *output = audio_output_open(44100, 2, &error);
     CHECK(output != NULL);
     static const char silence[4096] = {0};
     CHECK(audio_output_submit(output, silence, sizeof(silence)) == 0);
     CHECK(audio_output_play(output) == 0);
+#if defined(_WIN32)
+    CHECK(audio_output_close(output) == 0);
+    (void)armed;
+    (void)close_calls;
+    puts("ok");
+    return 0;
+#endif
     armed = 1;
     CHECK(audio_output_close(output) != 0);
     CHECK(close_calls == 1 && audio_output_rate(output) == 44100);

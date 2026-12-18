@@ -17,6 +17,8 @@ constants_hold_the_right_values :: () {
 
     expect(step == 0h34000000 && 1 + step != 1 && 1 + step / 2 == 1, "EPSILON");
     expect(double_step == 0h3CB0000000000000 && 1 + double_step != 1 && 1 + double_step / 2 == 1, "DEPSILON");
+    expect(FLOAT_MAX == 0h7F7FFFFF && DFLOAT_MAX == 0h7FEFFFFFFFFFFFFF, "FLOAT_MAX and DFLOAT_MAX, by their bits");
+    expect(FLOAT_MAX == M.FLOAT32_MAX && DFLOAT_MAX == M.FLOAT64_MAX, "the same values as Math's");
     expect(cast(float32) DPI == pi && cast(float32) DTAU == tau && cast(float32) DHALF_PI == half_pi, "float32 is the nearest float to float64");
 } @test
 

@@ -703,9 +703,23 @@ pub(super) fn missing(outcomes: &[&Outcome]) -> Vec<String> {
     lines
 }
 
-/// The names in `library 'NAME' not found` (the linker's and jaic's own wording).
+/// The names in `library 'NAME' not found` (the Apple linker's and jaic's own wording) and in
+/// `cannot find -lNAME` (the GNU linker's).
 fn missing_libraries(text: &str) -> Vec<String> {
     let mut names = Vec::new();
+
+    for line in text.lines() {
+        let Some(at) = line.find("cannot find -l") else {
+            continue;
+        };
+        let name = &line[at + "cannot find -l".len()..];
+        let name = name.split([':', ' ']).next().unwrap_or("");
+
+        if !name.is_empty() {
+            names.push(name.to_string());
+        }
+    }
+
     let mut rest = text;
 
     while let Some(at) = rest.find("library '") {

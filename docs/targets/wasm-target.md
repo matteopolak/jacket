@@ -28,10 +28,22 @@ options.additional_linker_arguments = .["-z", "stack-size=1048576"];  // passed 
 | --- | --- |
 | `-os wasm` | `wasm64-unknown-wasi`, Wasi_Runtime added |
 | `-target wasm64-unknown-unknown` | no runtime |
+| `-target wasm32-unknown-web` (or `wasm64`) | Wasi_Runtime added, and the page's host procedures are imports ([web builds](#web-builds)) |
 | `-no_debug_info` | `--strip-debug` |
 | `JAIC_LINKER`, `-linker` | path of `wasm-ld`; else the LLVM install's `bin/` ([LLVM setup](../maintainers/tools/llvm-setup.md#where-jaic-finds-llvm)), Homebrew `lld`, then `PATH` |
 
 Install LLD with `brew install lld` or Debian's `lld-23`. Runtimes need Memory64: Node.js 24, Chrome/Edge 133, Firefox 134, Deno 2.2, Wasmtime 30, Safari Technology Preview 251 or later.
+
+## Web builds
+
+A WASI command runs without a page, so `Wasi_Runtime` defines the page's host procedures itself and says they are absent: `jai_host_provides` answers 0, and the asset and WebSocket calls fail. A program a web page runs wants the page to answer them. With a `web` triple (`wasm64-unknown-web`, `wasm32-unknown-web`) the runtime leaves those out, so the module imports them from `env` beside the WebGPU, audio and canvas calls, and the page provides them and WASI. `jacket build --target web` builds this way and writes a site:
+
+```sh
+jacket build --target web main.jai          # target/out/web/debug/: <name>.wasm, index.html, loader.mjs and the JavaScript it imports
+python3 -m http.server -d target/out/web/debug
+```
+
+The module is 32-bit (`wasm32-unknown-web`), which every browser with WebGPU and JSPI runs, Safari included. `jacket build --target web64` builds a Memory64 module (`wasm64-unknown-web`) for browsers that have it (Chrome 137 or later). The page reads the program's pointer width from its memory, and the WebGPU host reads struct layouts for that width ([WebGPU](../extensions/webgpu.md#pointer-width)). A program that must build for both casts sizes and counts of the C API to `Webgpu_Size`, not `u64`. The program waits for the page without blocking it: the next frame, a fetch and a sleep suspend it. The `assets/` folder of the project (else beside the program) is copied to the site, and `Extensions/Assets` fetches from it. The page keeps `window.jacket` (`state`, `exitCode`, `output`) for tests. The engine's games build this way; see [the engine docs](../engine.md#in-the-browser).
 
 ## Requirements
 

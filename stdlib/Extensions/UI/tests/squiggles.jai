@@ -1,7 +1,7 @@
 // Inspect the headless display list: diagnostics need a wave rather than a solid bar.
 #if OS != .WASM {
     #import "Basic";
-    #import "Math";
+    #import "Extensions/Linear";
     #import "Extensions/Testing";
     #import "Extensions/UI";
 

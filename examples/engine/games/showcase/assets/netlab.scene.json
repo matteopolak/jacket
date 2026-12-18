@@ -1,0 +1,523 @@
+{
+  "format": "jacket-scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": 0,
+      "components": {
+        "Name": {
+          "text": "Camera"
+        },
+        "Transform": {
+          "position": [
+            10.0,
+            10.0,
+            12.0
+          ],
+          "rotation": [
+            -0.2537,
+            0.3278,
+            0.09185,
+            0.9054
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Camera": {
+          "fov": 52
+        },
+        "Audio_Listener": {
+          "gain": 1.0
+        },
+        "Orbit_Camera": {
+          "target": [
+            0,
+            0.5,
+            0
+          ],
+          "radius": 15,
+          "height": 10,
+          "speed": 7,
+          "angle": 0.9
+        }
+      }
+    },
+    {
+      "id": 1,
+      "components": {
+        "Name": {
+          "text": "Sun"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            10.0,
+            0.0
+          ],
+          "rotation": [
+            -0.45292,
+            0.29039,
+            0.15888,
+            0.82783
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "DIRECTIONAL",
+          "color": "#fffaf3ff",
+          "intensity": 3.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": 2,
+      "components": {
+        "Name": {
+          "text": "Floor"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            24.0,
+            1.0,
+            24.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#696f7cff",
+          "roughness": 0.3
+        }
+      }
+    },
+    {
+      "id": 3,
+      "components": {
+        "Name": {
+          "text": "Track"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.02,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.0,
+            5.0,
+            5.0
+          ]
+        },
+        "Look": {
+          "shape": "TORUS",
+          "color": "#9595aaff",
+          "roughness": 0.5
+        }
+      }
+    },
+    {
+      "id": 4,
+      "components": {
+        "Name": {
+          "text": "Bot"
+        },
+        "Transform": {
+          "position": [
+            5.0,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Networked": {},
+        "Net_Bot": {
+          "radius": 5,
+          "speed": 1.2
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#7cd3f9ff",
+          "roughness": 0.4,
+          "glow": 1.2
+        }
+      }
+    },
+    {
+      "id": 5,
+      "components": {
+        "Name": {
+          "text": "Pickup 0"
+        },
+        "Transform": {
+          "position": [
+            5.0,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Networked": {},
+        "Pickup_State": {},
+        "Net_Pickup": {},
+        "Spin": {
+          "speed": 2
+        },
+        "Look": {
+          "shape": "TORUS",
+          "color": "#ffe17cff",
+          "roughness": 0.3,
+          "metallic": 0.6,
+          "glow": 2.5
+        }
+      }
+    },
+    {
+      "id": 6,
+      "components": {
+        "Name": {
+          "text": "Pickup 1"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.5,
+            5.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Networked": {},
+        "Pickup_State": {},
+        "Net_Pickup": {},
+        "Spin": {
+          "speed": 2
+        },
+        "Look": {
+          "shape": "TORUS",
+          "color": "#ffe17cff",
+          "roughness": 0.3,
+          "metallic": 0.6,
+          "glow": 2.5
+        }
+      }
+    },
+    {
+      "id": 7,
+      "components": {
+        "Name": {
+          "text": "Pickup 2"
+        },
+        "Transform": {
+          "position": [
+            -5.0,
+            0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Networked": {},
+        "Pickup_State": {},
+        "Net_Pickup": {},
+        "Spin": {
+          "speed": 2
+        },
+        "Look": {
+          "shape": "TORUS",
+          "color": "#ffe17cff",
+          "roughness": 0.3,
+          "metallic": 0.6,
+          "glow": 2.5
+        }
+      }
+    },
+    {
+      "id": 8,
+      "components": {
+        "Name": {
+          "text": "Pickup 3"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.5,
+            -5.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Networked": {},
+        "Pickup_State": {},
+        "Net_Pickup": {},
+        "Spin": {
+          "speed": 2
+        },
+        "Look": {
+          "shape": "TORUS",
+          "color": "#ffe17cff",
+          "roughness": 0.3,
+          "metallic": 0.6,
+          "glow": 2.5
+        }
+      }
+    },
+    {
+      "id": 9,
+      "components": {
+        "Name": {
+          "text": "HUD 1"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            14.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "Network lab: a server-side bot collects replicated pickups. Host from the",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 10,
+      "components": {
+        "Name": {
+          "text": "HUD 2"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            36.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "toolbar and join from a second editor (or run the showcase with --host and",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 11,
+      "components": {
+        "Name": {
+          "text": "HUD 3"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            58.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "--join): clients receive the bot, the pickups and their counters without any",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 12,
+      "components": {
+        "Name": {
+          "text": "HUD 4"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            80.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "hand-written messages.",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 13,
+      "components": {
+        "Name": {
+          "text": "HUD 5"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            102.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 14,
+      "components": {
+        "Name": {
+          "text": "Showcase hub"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Hub": {}
+      }
+    }
+  ]
+}

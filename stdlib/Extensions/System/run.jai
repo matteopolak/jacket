@@ -88,5 +88,33 @@ free_run :: (result: *Run_Result) {
     result.err = "";
 }
 
+// Runs the program `args[0]` in place of this one, with `args` as its arguments. The process keeps its id, environment,
+// working directory and standard streams, so a terminal or parent waiting for it waits for the new program. Use it to
+// restart into a rebuilt executable. Files this program opened stay open in the new one unless they were opened
+// close-on-exec, so release what you can first.
+//
+// The program is searched for on `PATH` unless it has a slash. It returns only when the program could not be started,
+// with false, and this program goes on as before. On Windows, which cannot replace a running program, it always
+// returns false.
+//
+// ```jai,only(linux, macos)
+// assert(!replace_process("/jai-doc-no-such-program"));
+// assert(!replace_process());
+// ```
+replace_process :: (args: ..string) -> bool {
+    if !args.count return false;
+
+    #if OS == .WINDOWS {
+        return false;
+    } else {
+        argv := NewArray(args.count + 1, *u8,, temp);
+        for args argv[it_index] = temp_c_string(it);
+
+        Posix_Files.execvp(argv[0], argv.data); // returns only on failure
+        return false;
+    }
+}
+
 #scope_file
 Process :: #import "Process";
+#if OS != .WINDOWS Posix_Files :: #import "internal/bindings/posix/files";

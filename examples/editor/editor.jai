@@ -15,6 +15,7 @@
 #import "Sort";
 #import "File_Watcher";
 #import "Extensions/UI";
+#import "Extensions/Color";
 #import "Extensions/Json";
 #import "Extensions/System";
 #import "Extensions/Text_Buffer";

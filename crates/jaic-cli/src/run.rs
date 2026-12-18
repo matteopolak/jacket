@@ -318,7 +318,13 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         }
 
         timings::time("cache", || {
-            compiler.fill_unit_cache_as_resolved(CACHE_FILL_SHARE);
+            // The first build of a program keeps its bodies and functions and nothing else, so it
+            // costs little more than a build with no cache; a build that found something kept
+            // adds the library's units, a share of them each time.
+            if compiler.unit_uses.body_hit > 0 {
+                compiler.fill_unit_cache_as_resolved(CACHE_FILL_SHARE);
+            }
+
             cache.flush_disk(&compiler.library_files());
         });
     }
@@ -849,10 +855,11 @@ fn compile_front_end(
 
         sources.extend(cli.added_sources().into_iter().map(ProgramSource::String));
 
-        if wasi {
-            sources.push(ProgramSource::Generated(
-                jaic::build::WASI_RUNTIME_IMPORT.into(),
-            ));
+        if wasi
+            && let Some(import) =
+                jaic::build::wasi_runtime_import(cli.build_target().ok().flatten())
+        {
+            sources.push(ProgramSource::Generated(import.into()));
         }
 
         timings::time("front end", || {
@@ -1232,7 +1239,13 @@ fn open_cache(
 
     let state = disk::library_key(library);
     let target = format!("{:?}-{:?}", options.os(), options.cpu()).to_lowercase();
-    let store = disk::DiskStore::open(root, disk::build_stamp(root), &target, state, CACHE_LIMIT)?;
+    let store = disk::DiskStore::open(
+        root,
+        disk::build_stamp(jacket_config::jaic_cache_dir().ok().as_deref()),
+        &target,
+        state,
+        CACHE_LIMIT,
+    )?;
     let cache = Arc::new(UnitCache::default());
 
     cache.attach_disk(store, state);

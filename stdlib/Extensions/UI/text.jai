@@ -174,7 +174,7 @@ add_synthetic_font :: (text: *Text_System) {
 #scope_export
 
 // Load the platform's usual fonts: a sans font into slot 0, a monospace font into slot 1, then a
-// few fallbacks for symbols and CJK. The environment variables `JAI_UI_FONT` and
+// few fallbacks for symbols and CJK. On success they replace any fonts loaded before. The environment variables `JAI_UI_FONT` and
 // `JAI_UI_MONO_FONT` name font files that are tried first for the sans and monospace slots.
 //
 // Returns "" on success. When no sans or no monospace font can be loaded it returns a message that
@@ -218,6 +218,8 @@ load_system_fonts :: (text: *Text_System) -> string {
         array_add(*mono_paths, "C:/Windows/Fonts/cour.ttf");
         array_add(*fallback_paths, "C:/Windows/Fonts/seguisym.ttf");
     } else {
+        array_add(*sans_paths, "/usr/share/fonts/opentype/inter/Inter-Regular.otf");
+        array_add(*sans_paths, "/usr/share/fonts/inter/Inter-Regular.otf");
         array_add(*sans_paths, "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf");
         array_add(*sans_paths, "/usr/share/fonts/dejavu/DejaVuSans.ttf");
         array_add(*sans_paths, "/usr/share/fonts/TTF/DejaVuSans.ttf");
@@ -262,12 +264,39 @@ load_fonts_from :: (text: *Text_System, sans_paths: [] string, mono_paths: [] st
 
     for fallback_paths load_font(text, it);
 
+    // The new fonts take slots 0 and 1: release the ones the text system had before.
+    release_fonts_before(text, first);
+
     return "";
 }
 
 #scope_export
 
 #scope_module
+
+// Frees the fonts in slots before `count`, moving the later ones down to slot 0.
+release_fonts_before :: (text: *Text_System, count: int) {
+    if count <= 0 return;
+
+    for 0..count - 1 {
+        font := text.fonts[it];
+
+        if font.face FT_Done_Face(font.face);
+
+        array_free(font.data);
+        free(font.name.data);
+        free(font);
+    }
+
+    for count..text.fonts.count - 1 text.fonts[it - count] = text.fonts[it];
+
+    text.fonts.count -= count;
+
+    clear_runs(text);
+    table_reset(*text.glyphs);
+    table_reset(*text.metrics);
+    table_reset(*text.kerning);
+}
 
 // Frees the fonts in slots `first` and up, leaving the earlier ones.
 release_fonts_from :: (text: *Text_System, first: int) {

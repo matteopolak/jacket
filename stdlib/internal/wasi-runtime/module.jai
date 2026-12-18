@@ -20,6 +20,10 @@
 
 #assert OS == .WASM "Wasi_Runtime is only for wasm targets";
 
+// Set by jaic for a program a web page runs (`-target wasm64-unknown-web`): the page answers the `jai_*`
+// host procedures, so the stubs for them below are left out and the program imports them.
+#module_parameters (PAGE := false);
+
 #scope_module
 
 // C's `size_t` and `ssize_t`: what C code linked with the runtime passes to the entry points
@@ -151,29 +155,69 @@ wasi_debug_break :: () #c_call {
     trap();
 }
 
-// The browser playground's page answers `jai_*` host calls (WebGPU, the canvas). A WASI command
-// has no page, so it provides none of them: `webgpu_available()` is false, and a program that
-// checks it never calls the rest.
-#program_export "jai_host_provides"
-wasi_host_provides :: (name: *u8, count: u64) -> u32 #c_call {
-    return 0;
-}
+#if !PAGE {
+    // The browser playground's page answers `jai_*` host calls (WebGPU, the canvas). A WASI command
+    // has no page, so it provides none of them: `webgpu_available()` is false, and a program that
+    // checks it never calls the rest.
+    #program_export "jai_host_provides"
+    wasi_host_provides :: (name: *u8, count: u64) -> u32 #c_call {
+        return 0;
+    }
 
-// Extensions/Assets declares these page procedures; jai_host_provides says they are absent, so
-// load_asset reads the WASI file system instead and they are never called.
-#program_export "jai_asset_fetch"
-wasi_asset_fetch :: (path: *u8, count: u64) -> s64 #c_call {
-    return 0;
-}
+    // Extensions/Assets declares these page procedures; jai_host_provides says they are absent, so
+    // load_asset reads the WASI file system instead and they are never called.
+    #program_export "jai_asset_fetch"
+    wasi_asset_fetch :: (path: *u8, count: u64) -> s64 #c_call {
+        return 0;
+    }
 
-#program_export "jai_asset_size"
-wasi_asset_size :: (handle: s64) -> s64 #c_call {
-    return 0;
-}
+    #program_export "jai_asset_size"
+    wasi_asset_size :: (handle: s64) -> s64 #c_call {
+        return 0;
+    }
 
-#program_export "jai_asset_take"
-wasi_asset_take :: (handle: s64, buffer: *u8, count: u64) -> u32 #c_call {
-    return 0;
+    #program_export "jai_asset_take"
+    wasi_asset_take :: (handle: s64, buffer: *u8, count: u64) -> u32 #c_call {
+        return 0;
+    }
+
+    // Extensions/WebSocket declares these page procedures; jai_host_provides says they are absent, so
+    // ws_client_connect fails cleanly and they are never called.
+    #program_export "jai_websocket_open"
+    wasi_websocket_open :: (url: *u8, length: s32) -> s32 #c_call {
+        return -1;
+    }
+
+    #program_export "jai_websocket_state"
+    wasi_websocket_state :: (handle: s32) -> s32 #c_call {
+        return 3;
+    }
+
+    #program_export "jai_websocket_send"
+    wasi_websocket_send :: (handle: s32, data: *u8, length: s32) -> s32 #c_call {
+        return 1;
+    }
+
+    #program_export "jai_websocket_peek"
+    wasi_websocket_peek :: (handle: s32, size: *s64, text: *u32) -> u32 #c_call {
+        return 0;
+    }
+
+    #program_export "jai_websocket_take"
+    wasi_websocket_take :: (handle: s32, buffer: *u8, capacity: s64) -> s64 #c_call {
+        return -1;
+    }
+
+    #program_export "jai_websocket_close_code"
+    wasi_websocket_close_code :: (handle: s32) -> s32 #c_call {
+        return 1006;
+    }
+
+    #program_export "jai_websocket_close"
+    wasi_websocket_close :: (handle: s32) #c_call {}
+
+    #program_export "jai_websocket_free"
+    wasi_websocket_free :: (handle: s32) #c_call {}
 }
 
 #program_export "write"

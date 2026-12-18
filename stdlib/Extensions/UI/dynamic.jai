@@ -238,6 +238,10 @@ Each :: struct {
 
 // Run `build(data)` with `parent` as the open container and without tracking.
 build_in :: (parent: *Node, data: *void, build: (data: *void)) {
+    // An effect may run from another window's frame: build into the window the node belongs to.
+    push_ui(parent.ui);
+    defer pop_ui();
+
     ui := context.ui;
     r := context.reactive;
     outer := r.current;
@@ -252,6 +256,9 @@ build_in :: (parent: *Node, data: *void, build: (data: *void)) {
 }
 
 each_update :: (e: *Each) {
+    push_ui(e.fragment.ui);
+    defer pop_ui();
+
     count := e.count(e.data);
 
     keys: [..] u64;

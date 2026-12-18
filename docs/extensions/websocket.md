@@ -34,6 +34,49 @@ Call `ws_connect("wss://host/echo")` inside `Io.io_run`. `Ws_Options.client` is 
 - Upgrade requests force HTTP/1.1 without changing global client settings.
 - HTTP/2 WebSockets and extensions other than permessage-deflate are not supported.
 
+## In the browser
+
+On `OS == .WASM` the codec is the same, and connections use the page's own WebSocket through `Ws_Client` (`wasm.jai`) instead of `ws_connect`. `ws_connect`, `ws_upgrade` and `Ws_Connection` do not exist there.
+
+```jai,no_run,only(wasm)
+#import "Basic";
+#import "Extensions/WebSocket";
+
+main :: () {
+    client, error := ws_client_connect("wss://example.com/echo");
+    if error.kind != .NONE {
+        print("%\n", error_text(error));
+        return;
+    }
+    defer free(*client);
+    defer ws_client_close(*client);
+
+    ws_client_send(*client, cast([] u8) "hello"); // held until the connection opens
+    // ...each frame:
+    event := ws_client_receive(*client);
+    if event.kind == .MESSAGE print("got % bytes\n", event.data.count);
+}
+```
+
+- `ws_client_connect(url)` starts connecting and returns at once. It fails with `.HANDSHAKE` for a URL that is not `ws://` or `wss://`, and with `.TRANSPORT` when the page provides no WebSocket host (`ws_client_available()`) or refuses the URL, so a program falls back instead of trapping.
+- `ws_client_state` is `.CONNECTING`, `.OPEN`, `.CLOSING` or `.CLOSED`. `ws_client_send` sends one binary message; while connecting the message is held and sent in order when it opens. It fails with `.CLOSED` once the connection is closing or closed.
+- `ws_client_receive` never waits. It returns a `.MESSAGE` (text or binary; the bytes are valid until the next call), `.NEED_MORE` when nothing arrived, or `.CLOSE` with the close code (1006 for a failed connection) once the connection is closed and every received message was read.
+- `ws_client_close` shuts a live connection down with code 1000. `free` only releases memory, so it asserts if the connection is still connecting or open. Do not copy a `Ws_Client`.
+- The page delivers messages only while the program waits for it (for instance `webgpu_present` waiting for a frame); a loop that never yields never sees one.
+
+The page side is `crates/jai-wasm/js/websocket_host.mjs`, shipped in the [browser bundle](../tools/playground.md). Merge its host functions into the engine's host:
+
+```js
+import { createWebSocketHost } from "./websocket_host.mjs";
+const sockets = createWebSocketHost();
+const host = createWebGPUHost({ canvas });
+const engine = await createEngine(bytes, { host: { ...host, functions: { ...host.functions, ...sockets.functions } } });
+// when the program ends or the page unloads:
+sockets.closeAll();
+```
+
+Every host function is synchronous: incoming messages are queued as they arrive (`binaryType = "arraybuffer"`). The calls are `jai_websocket_open`, `_state`, `_send`, `_peek`, `_take`, `_close_code`, `_close` and `_free`; their signatures are documented in the host file. `tools/bindings/test_websocket_host.ts` runs a Jai program against a real localhost echo server (`JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_websocket_host.ts`). Under the WASI runner the host calls are absent and connecting fails cleanly (`tests/browser-client.jai`). The engine's `Net` module uses this client for its browser transport.
+
 ## Serving upgrades
 
 `ws_upgrade` validates the HTTP/1.1 GET, version 13 and the canonical 16-byte Base64 key. It chooses the first configured subprotocol the client offered and returns a 101 response. Route middleware can reject the request like any response.

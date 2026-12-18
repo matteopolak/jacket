@@ -1,6 +1,6 @@
 # Audio
 
-`Extensions/Audio` plays and decodes sound. An `Audio_Output` moves audio from a source to a player with pause and seek that take effect at once; it holds no device, so its logic is tested without hardware. `Audio_Device` is a player on SDL3 (macOS, Linux and Windows). A `Reader` decodes audio files without loading them whole and supports seeking. All of it is `@experimental`. The [music player](../maintainers/tools/dogfood.md) uses them.
+`Extensions/Audio` plays and decodes sound. An `Audio_Output` moves audio from a source to a player with pause and seek that take effect at once; it holds no device, so its logic is tested without hardware. `Audio_Device` is a player on the system's own audio (macOS, Linux and Windows) or WebAudio (the browser). A `Reader` decodes audio files without loading them whole and supports seeking. All of it is `@experimental`. The [music player](../maintainers/tools/dogfood.md) uses them.
 
 ## Output and device
 
@@ -28,7 +28,37 @@ if Audio.open_device(*device, 44100, 2, producer) {
 - `position` is the source frame being heard, not the frame last queued. `is_finished` is true once the producer has ended and everything it gave was played.
 - The ring (`Audio_Ring`) is safe between one writing and one reading thread. An `Audio_Output` itself belongs to one thread.
 - `Audio_Sink` is the interface to a player: `put`, `queued`, `clear`, `pause` and `close`. Write one to use another backend or a test double.
-- `Audio_Device` is not there on Android and wasm, where SDL3 does not run.
+- `Audio_Device` is not there on Android.
+
+## Devices
+
+`Audio_Device` plays through the system's own audio API, through the standard library's native output (`jai_audio_output`, which Sound_Player also uses):
+
+- Windows: WASAPI, in shared mode. The system converts the format and rate.
+- macOS: an AudioQueue on the default output device.
+- Linux: PulseAudio when its client library (`libpulse.so.0`) loads and a server answers. PipeWire serves the same protocol. Otherwise ALSA's `default` device. `JAI_AUDIO_ALSA_DEVICE` names an ALSA device to use instead.
+
+A program that already uses SDL3 can play through it instead: `#import "Extensions/Audio"(SDL3 = true);`. SDL3 is never needed otherwise.
+
+## In the browser
+
+On `OS == .WASM`, `Audio_Device` has the same API on WebAudio. Its host calls (`jai_audio_open`, `_put`, `_queued`, `_clear`, `_pause`, `_close`) are answered by `crates/jai-wasm/js/audio_host.mjs`, bundled with the browser engine:
+
+```js
+import { createAudioHost } from "./audio_host.mjs";
+const audio = createAudioHost();                 // options: AudioContext, events (for tests)
+Object.assign(host.functions, audio.functions);  // merge into the WebGPU host's functions
+```
+
+- Interleaved `s16` frames become `AudioBuffer`s scheduled back to back on one `AudioContext`; the browser resamples from the device's rate. `queued` counts the frames not yet played, from the context's clock.
+- Pause stops the sources and keeps the unplayed frames; resume schedules them again. Clear drops them.
+- Browsers start the context suspended. It resumes at the first pointer, key or touch event on the page; frames queue until then (`open_device` still succeeds).
+- A page that does not merge the audio functions makes `open_device` return false with `error` set.
+- Test: `JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_audio_host.ts` (fake `AudioContext`; the first four tests need no bundle).
+
+## In the engine
+
+`examples/engine` installs `audio_device_driver` in `open_platform` (`modules/Engine/platform.jai`), so games with a window or canvas have sound, natively and in the browser (`examples/engine/web/main.mjs` merges the audio host).
 
 ## Reading files
 
@@ -58,7 +88,7 @@ if Audio.open(*r, "song.ogg") {
 
 ## Testing
 
-The buffer logic is tested with a fake sink. The device tests run against SDL's `dummy` audio driver, so they check the SDL calls and the position and pause behaviour, not sound from real hardware. The reader tests use generated fixtures and need no audio device:
+The buffer logic is tested with a fake sink. The native device test runs on Linux against ALSA's `null` device, and the SDL3 one against SDL's `dummy` driver. Both check the position, pause and seek behaviour, not sound from real hardware. `tools/native_libs/audio_build_native.py --test-runtime` runs the native output's own checks on a host with a sound server. The reader tests use generated fixtures and need no audio device:
 
 ```sh
 jacket test --path stdlib/Extensions/Audio

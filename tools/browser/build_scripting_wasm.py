@@ -15,7 +15,7 @@ from cargo_build_paths import checked_directory, configured_target_directory, pi
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT
 
-BUNDLED_GLUE = ("engine.mjs", "webgpu_host.mjs", "webgpu_bindings.generated.mjs", "README.md")
+BUNDLED_GLUE = ("engine.mjs", "webgpu_host.mjs", "webgpu_bindings.generated.mjs", "canvas_input.mjs", "audio_host.mjs", "websocket_host.mjs", "README.md")
 
 
 MAX_RELEASE_WASM_BYTES = 24 * 1024 * 1024

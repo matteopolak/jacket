@@ -287,7 +287,7 @@ fn a_package_module_is_completed_from_the_folders_that_hold_module_jai() {
     );
 
     assert!(labels(&items).contains(&"Parser"));
-    assert!(!labels(&items).contains(&"docs"));
+    assert!(!labels(&items).contains(&"notes"));
 }
 
 #[test]

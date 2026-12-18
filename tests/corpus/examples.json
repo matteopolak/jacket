@@ -101,7 +101,7 @@
         " A metaprogram",
         "Fibonacci, computed by the compiler: [0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181]",
         "compiled for WebAssembly: you are probably in a browser",
-        "  JUPITER pulls at 24.8 m/s\u00b2",
+        "  JUPITER pulls at 24.8 m/s²",
         "Is this running at compile time? false. And during #run? true",
         "  counting to 1000 took 1000 steps",
         "  Collatz from 6: 6 3 10 5 16 8 4 2 1",
@@ -448,6 +448,15 @@
       "main": "main.jai",
       "title": "Iprof trace viewer",
       "summary": "Browse recorded frames, nested zones and per-zone statistics in a native UI.",
+      "mode": "check",
+      "stdout_contains": []
+    },
+    {
+      "id": "engine",
+      "directory": "examples/engine",
+      "main": "editor/main.jai",
+      "title": "Jacket engine",
+      "summary": "A 3D game engine and editor on WebGPU: ECS, physics, networking, animation, audio and scripting; its tests run with jacket test (the editor is native only: needs a window).",
       "mode": "check",
       "stdout_contains": []
     }

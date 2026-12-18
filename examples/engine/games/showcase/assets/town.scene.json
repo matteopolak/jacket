@@ -1,0 +1,3409 @@
+{
+  "format": "jacket-scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": 0,
+      "components": {
+        "Name": {
+          "text": "Camera"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            36.0,
+            30.0
+          ],
+          "rotation": [
+            -0.43935,
+            0.0,
+            0.0,
+            0.89832
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Camera": {
+          "fov": 48
+        },
+        "Audio_Listener": {
+          "gain": 1.0
+        },
+        "Crowd_Command": {}
+      }
+    },
+    {
+      "id": 1,
+      "components": {
+        "Name": {
+          "text": "Sun"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            10.0,
+            0.0
+          ],
+          "rotation": [
+            -0.43883,
+            0.31622,
+            0.16839,
+            0.82406
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "DIRECTIONAL",
+          "color": "#fff6e7ff",
+          "intensity": 3.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": 2,
+      "components": {
+        "Name": {
+          "text": "Ground"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            64.0,
+            1.0,
+            64.0
+          ]
+        },
+        "Nav_Surface": {},
+        "Look": {
+          "shape": "BOX",
+          "color": "#81ad7cff",
+          "roughness": 0.95
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 3,
+      "components": {
+        "Name": {
+          "text": "Main street"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.03,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            64.0,
+            0.06,
+            6.0
+          ]
+        },
+        "Nav_Surface": {
+          "area": 4
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#7c7c81ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 4,
+      "components": {
+        "Name": {
+          "text": "Cross street"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.03,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            6.0,
+            0.06,
+            64.0
+          ]
+        },
+        "Nav_Surface": {
+          "area": 4
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#7c7c81ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 5,
+      "components": {
+        "Name": {
+          "text": "Pond"
+        },
+        "Transform": {
+          "position": [
+            -17.0,
+            0.04,
+            -16.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            10.0,
+            0.08,
+            8.0
+          ]
+        },
+        "Nav_Surface": {
+          "area": 3
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#59a0cbcc",
+          "roughness": 0.05
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 6,
+      "components": {
+        "Name": {
+          "text": "House 1"
+        },
+        "Transform": {
+          "position": [
+            -7.55864,
+            2.59707,
+            -6.7585
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.64487,
+            5.19413,
+            4.57176
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddac4ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 7,
+      "components": {
+        "Name": {
+          "text": "Roof 1"
+        },
+        "Transform": {
+          "position": [
+            -7.55864,
+            5.54413,
+            -6.7585
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.04487,
+            0.7,
+            4.97176
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 8,
+      "components": {
+        "Name": {
+          "text": "House 2"
+        },
+        "Transform": {
+          "position": [
+            -7.45648,
+            3.15314,
+            -15.16248
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.33634,
+            6.30628,
+            3.98133
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddac4ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 9,
+      "components": {
+        "Name": {
+          "text": "Roof 2"
+        },
+        "Transform": {
+          "position": [
+            -7.45648,
+            6.65628,
+            -15.16248
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.73634,
+            0.7,
+            4.38133
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 10,
+      "components": {
+        "Name": {
+          "text": "House 3"
+        },
+        "Transform": {
+          "position": [
+            -7.60192,
+            3.23131,
+            -22.44282
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.75487,
+            6.46262,
+            5.39542
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#c4cee1ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 11,
+      "components": {
+        "Name": {
+          "text": "Roof 3"
+        },
+        "Transform": {
+          "position": [
+            -7.60192,
+            6.81262,
+            -22.44282
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.15487,
+            0.7,
+            5.79542
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 12,
+      "components": {
+        "Name": {
+          "text": "House 4"
+        },
+        "Transform": {
+          "position": [
+            -21.7088,
+            1.79229,
+            -7.63511
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.64241,
+            3.58458,
+            3.87574
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#d3e1cbff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 13,
+      "components": {
+        "Name": {
+          "text": "Roof 4"
+        },
+        "Transform": {
+          "position": [
+            -21.7088,
+            3.93458,
+            -7.63511
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.04241,
+            0.7,
+            4.27574
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 14,
+      "components": {
+        "Name": {
+          "text": "House 5"
+        },
+        "Transform": {
+          "position": [
+            -6.71136,
+            2.85955,
+            6.88415
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.12829,
+            5.71911,
+            4.67112
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3eddaff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 15,
+      "components": {
+        "Name": {
+          "text": "Roof 5"
+        },
+        "Transform": {
+          "position": [
+            -6.71136,
+            6.06911,
+            6.88415
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.52829,
+            0.7,
+            5.07112
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 16,
+      "components": {
+        "Name": {
+          "text": "House 6"
+        },
+        "Transform": {
+          "position": [
+            -7.51237,
+            2.98535,
+            14.94773
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.66371,
+            5.9707,
+            4.1005
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3eddaff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 17,
+      "components": {
+        "Name": {
+          "text": "Roof 6"
+        },
+        "Transform": {
+          "position": [
+            -7.51237,
+            6.3207,
+            14.94773
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.06371,
+            0.7,
+            4.5005
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 18,
+      "components": {
+        "Name": {
+          "text": "House 7"
+        },
+        "Transform": {
+          "position": [
+            -7.3393,
+            3.77142,
+            22.76828
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.73613,
+            7.54285,
+            4.33625
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#e1b3a0ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 19,
+      "components": {
+        "Name": {
+          "text": "Roof 7"
+        },
+        "Transform": {
+          "position": [
+            -7.3393,
+            7.89285,
+            22.76828
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.13613,
+            0.7,
+            4.73625
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 20,
+      "components": {
+        "Name": {
+          "text": "House 8"
+        },
+        "Transform": {
+          "position": [
+            -14.62528,
+            3.86728,
+            7.73923
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.65524,
+            7.73457,
+            4.61615
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3eddaff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 21,
+      "components": {
+        "Name": {
+          "text": "Roof 8"
+        },
+        "Transform": {
+          "position": [
+            -14.62528,
+            8.08457,
+            7.73923
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.05524,
+            0.7,
+            5.01615
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 22,
+      "components": {
+        "Name": {
+          "text": "House 9"
+        },
+        "Transform": {
+          "position": [
+            -14.73971,
+            1.78079,
+            14.49468
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.09378,
+            3.56158,
+            3.63753
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3eddaff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 23,
+      "components": {
+        "Name": {
+          "text": "Roof 9"
+        },
+        "Transform": {
+          "position": [
+            -14.73971,
+            3.91158,
+            14.49468
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.49378,
+            0.7,
+            4.03753
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 24,
+      "components": {
+        "Name": {
+          "text": "House 10"
+        },
+        "Transform": {
+          "position": [
+            -14.23736,
+            4.47929,
+            21.29707
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.90298,
+            8.95858,
+            4.79426
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#c4cee1ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 25,
+      "components": {
+        "Name": {
+          "text": "Roof 10"
+        },
+        "Transform": {
+          "position": [
+            -14.23736,
+            9.30858,
+            21.29707
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.30298,
+            0.7,
+            5.19426
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 26,
+      "components": {
+        "Name": {
+          "text": "House 11"
+        },
+        "Transform": {
+          "position": [
+            -22.18273,
+            2.00415,
+            7.26984
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.54513,
+            4.00829,
+            4.42339
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddac4ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 27,
+      "components": {
+        "Name": {
+          "text": "Roof 11"
+        },
+        "Transform": {
+          "position": [
+            -22.18273,
+            4.35829,
+            7.26984
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.94513,
+            0.7,
+            4.82339
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 28,
+      "components": {
+        "Name": {
+          "text": "House 12"
+        },
+        "Transform": {
+          "position": [
+            -22.45087,
+            4.25045,
+            14.15989
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.97673,
+            8.5009,
+            4.2958
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#c4cee1ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 29,
+      "components": {
+        "Name": {
+          "text": "Roof 12"
+        },
+        "Transform": {
+          "position": [
+            -22.45087,
+            8.8509,
+            14.15989
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.37673,
+            0.7,
+            4.6958
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 30,
+      "components": {
+        "Name": {
+          "text": "House 13"
+        },
+        "Transform": {
+          "position": [
+            7.0791,
+            2.33526,
+            -6.38659
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.13856,
+            4.67053,
+            5.22797
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#c4cee1ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 31,
+      "components": {
+        "Name": {
+          "text": "Roof 13"
+        },
+        "Transform": {
+          "position": [
+            7.0791,
+            5.02053,
+            -6.38659
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.53856,
+            0.7,
+            5.62797
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 32,
+      "components": {
+        "Name": {
+          "text": "House 14"
+        },
+        "Transform": {
+          "position": [
+            7.29236,
+            1.9539,
+            -14.69129
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.9615,
+            3.90779,
+            3.66597
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#d3e1cbff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 33,
+      "components": {
+        "Name": {
+          "text": "Roof 14"
+        },
+        "Transform": {
+          "position": [
+            7.29236,
+            4.25779,
+            -14.69129
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.3615,
+            0.7,
+            4.06597
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 34,
+      "components": {
+        "Name": {
+          "text": "House 15"
+        },
+        "Transform": {
+          "position": [
+            6.97594,
+            2.75684,
+            -21.8574
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.02549,
+            5.51368,
+            3.50819
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3eddaff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 35,
+      "components": {
+        "Name": {
+          "text": "Roof 15"
+        },
+        "Transform": {
+          "position": [
+            6.97594,
+            5.86368,
+            -21.8574
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.42549,
+            0.7,
+            3.90819
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 36,
+      "components": {
+        "Name": {
+          "text": "House 16"
+        },
+        "Transform": {
+          "position": [
+            14.20978,
+            3.4649,
+            -7.59921
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.2184,
+            6.9298,
+            5.40045
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#d3e1cbff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 37,
+      "components": {
+        "Name": {
+          "text": "Roof 16"
+        },
+        "Transform": {
+          "position": [
+            14.20978,
+            7.2798,
+            -7.59921
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.6184,
+            0.7,
+            5.80045
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 38,
+      "components": {
+        "Name": {
+          "text": "House 17"
+        },
+        "Transform": {
+          "position": [
+            14.94795,
+            2.69694,
+            -21.40078
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.09575,
+            5.39387,
+            4.28476
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddac4ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 39,
+      "components": {
+        "Name": {
+          "text": "Roof 17"
+        },
+        "Transform": {
+          "position": [
+            14.94795,
+            5.74387,
+            -21.40078
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.49575,
+            0.7,
+            4.68476
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 40,
+      "components": {
+        "Name": {
+          "text": "House 18"
+        },
+        "Transform": {
+          "position": [
+            21.84071,
+            1.82978,
+            -7.49502
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.46934,
+            3.65957,
+            4.38125
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#e7c4cbff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 41,
+      "components": {
+        "Name": {
+          "text": "Roof 18"
+        },
+        "Transform": {
+          "position": [
+            21.84071,
+            4.00957,
+            -7.49502
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.86934,
+            0.7,
+            4.78125
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 42,
+      "components": {
+        "Name": {
+          "text": "House 19"
+        },
+        "Transform": {
+          "position": [
+            6.2408,
+            2.25677,
+            22.59893
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.72814,
+            4.51355,
+            3.7971
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3eddaff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 43,
+      "components": {
+        "Name": {
+          "text": "Roof 19"
+        },
+        "Transform": {
+          "position": [
+            6.2408,
+            4.86355,
+            22.59893
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.12814,
+            0.7,
+            4.1971
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 44,
+      "components": {
+        "Name": {
+          "text": "House 20"
+        },
+        "Transform": {
+          "position": [
+            14.45864,
+            2.94119,
+            6.38457
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.47614,
+            5.88237,
+            5.45565
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#f3eddaff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 45,
+      "components": {
+        "Name": {
+          "text": "Roof 20"
+        },
+        "Transform": {
+          "position": [
+            14.45864,
+            6.23237,
+            6.38457
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.87614,
+            0.7,
+            5.85565
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 46,
+      "components": {
+        "Name": {
+          "text": "House 21"
+        },
+        "Transform": {
+          "position": [
+            21.62361,
+            4.35296,
+            7.52617
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.82288,
+            8.70591,
+            3.54619
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#e7c4cbff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 47,
+      "components": {
+        "Name": {
+          "text": "Roof 21"
+        },
+        "Transform": {
+          "position": [
+            21.62361,
+            9.05591,
+            7.52617
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.22288,
+            0.7,
+            3.94619
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 48,
+      "components": {
+        "Name": {
+          "text": "House 22"
+        },
+        "Transform": {
+          "position": [
+            22.30411,
+            3.42875,
+            15.16263
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.01629,
+            6.8575,
+            4.09618
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#eddac4ff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 49,
+      "components": {
+        "Name": {
+          "text": "Roof 22"
+        },
+        "Transform": {
+          "position": [
+            22.30411,
+            7.2075,
+            15.16263
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            5.41629,
+            0.7,
+            4.49618
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 50,
+      "components": {
+        "Name": {
+          "text": "House 23"
+        },
+        "Transform": {
+          "position": [
+            21.61778,
+            3.09778,
+            21.78672
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            3.83408,
+            6.19555,
+            5.04388
+          ]
+        },
+        "Nav_Surface": {
+          "area": 0
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#e7c4cbff",
+          "roughness": 0.8
+        },
+        "Rigid_Body": {
+          "kind": "STATIC"
+        },
+        "Collider": {}
+      }
+    },
+    {
+      "id": 51,
+      "components": {
+        "Name": {
+          "text": "Roof 23"
+        },
+        "Transform": {
+          "position": [
+            21.61778,
+            6.54555,
+            21.78672
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            4.23408,
+            0.7,
+            5.44388
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b37c76ff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 52,
+      "components": {
+        "Name": {
+          "text": "Lamp post 0"
+        },
+        "Transform": {
+          "position": [
+            -4.2,
+            1.6,
+            -4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.18,
+            3.2,
+            0.18
+          ]
+        },
+        "Look": {
+          "shape": "CYLINDER",
+          "color": "#6c6c73ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        }
+      }
+    },
+    {
+      "id": 53,
+      "components": {
+        "Name": {
+          "text": "Lamp glow 0"
+        },
+        "Transform": {
+          "position": [
+            -4.2,
+            3.3,
+            -4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#ffe7bcff",
+          "roughness": 0.3,
+          "glow": 6
+        }
+      }
+    },
+    {
+      "id": 54,
+      "components": {
+        "Name": {
+          "text": "Lamp light 0"
+        },
+        "Transform": {
+          "position": [
+            -4.2,
+            3.2,
+            -4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "POINT",
+          "color": "#ffe1b3ff",
+          "intensity": 5,
+          "range": 12,
+          "cast_shadows": false
+        }
+      }
+    },
+    {
+      "id": 55,
+      "components": {
+        "Name": {
+          "text": "Lamp post 1"
+        },
+        "Transform": {
+          "position": [
+            4.2,
+            1.6,
+            -4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.18,
+            3.2,
+            0.18
+          ]
+        },
+        "Look": {
+          "shape": "CYLINDER",
+          "color": "#6c6c73ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        }
+      }
+    },
+    {
+      "id": 56,
+      "components": {
+        "Name": {
+          "text": "Lamp glow 1"
+        },
+        "Transform": {
+          "position": [
+            4.2,
+            3.3,
+            -4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#ffe7bcff",
+          "roughness": 0.3,
+          "glow": 6
+        }
+      }
+    },
+    {
+      "id": 57,
+      "components": {
+        "Name": {
+          "text": "Lamp light 1"
+        },
+        "Transform": {
+          "position": [
+            4.2,
+            3.2,
+            -4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "POINT",
+          "color": "#ffe1b3ff",
+          "intensity": 5,
+          "range": 12,
+          "cast_shadows": false
+        }
+      }
+    },
+    {
+      "id": 58,
+      "components": {
+        "Name": {
+          "text": "Lamp post 2"
+        },
+        "Transform": {
+          "position": [
+            -4.2,
+            1.6,
+            4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.18,
+            3.2,
+            0.18
+          ]
+        },
+        "Look": {
+          "shape": "CYLINDER",
+          "color": "#6c6c73ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        }
+      }
+    },
+    {
+      "id": 59,
+      "components": {
+        "Name": {
+          "text": "Lamp glow 2"
+        },
+        "Transform": {
+          "position": [
+            -4.2,
+            3.3,
+            4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#ffe7bcff",
+          "roughness": 0.3,
+          "glow": 6
+        }
+      }
+    },
+    {
+      "id": 60,
+      "components": {
+        "Name": {
+          "text": "Lamp light 2"
+        },
+        "Transform": {
+          "position": [
+            -4.2,
+            3.2,
+            4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "POINT",
+          "color": "#ffe1b3ff",
+          "intensity": 5,
+          "range": 12,
+          "cast_shadows": false
+        }
+      }
+    },
+    {
+      "id": 61,
+      "components": {
+        "Name": {
+          "text": "Lamp post 3"
+        },
+        "Transform": {
+          "position": [
+            4.2,
+            1.6,
+            4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.18,
+            3.2,
+            0.18
+          ]
+        },
+        "Look": {
+          "shape": "CYLINDER",
+          "color": "#6c6c73ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        }
+      }
+    },
+    {
+      "id": 62,
+      "components": {
+        "Name": {
+          "text": "Lamp glow 3"
+        },
+        "Transform": {
+          "position": [
+            4.2,
+            3.3,
+            4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#ffe7bcff",
+          "roughness": 0.3,
+          "glow": 6
+        }
+      }
+    },
+    {
+      "id": 63,
+      "components": {
+        "Name": {
+          "text": "Lamp light 3"
+        },
+        "Transform": {
+          "position": [
+            4.2,
+            3.2,
+            4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "POINT",
+          "color": "#ffe1b3ff",
+          "intensity": 5,
+          "range": 12,
+          "cast_shadows": false
+        }
+      }
+    },
+    {
+      "id": 64,
+      "components": {
+        "Name": {
+          "text": "Lamp post 4"
+        },
+        "Transform": {
+          "position": [
+            -20.0,
+            1.6,
+            4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.18,
+            3.2,
+            0.18
+          ]
+        },
+        "Look": {
+          "shape": "CYLINDER",
+          "color": "#6c6c73ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        }
+      }
+    },
+    {
+      "id": 65,
+      "components": {
+        "Name": {
+          "text": "Lamp glow 4"
+        },
+        "Transform": {
+          "position": [
+            -20.0,
+            3.3,
+            4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#ffe7bcff",
+          "roughness": 0.3,
+          "glow": 6
+        }
+      }
+    },
+    {
+      "id": 66,
+      "components": {
+        "Name": {
+          "text": "Lamp light 4"
+        },
+        "Transform": {
+          "position": [
+            -20.0,
+            3.2,
+            4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "POINT",
+          "color": "#ffe1b3ff",
+          "intensity": 5,
+          "range": 12,
+          "cast_shadows": false
+        }
+      }
+    },
+    {
+      "id": 67,
+      "components": {
+        "Name": {
+          "text": "Lamp post 5"
+        },
+        "Transform": {
+          "position": [
+            20.0,
+            1.6,
+            -4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.18,
+            3.2,
+            0.18
+          ]
+        },
+        "Look": {
+          "shape": "CYLINDER",
+          "color": "#6c6c73ff",
+          "roughness": 0.5,
+          "metallic": 0.8
+        }
+      }
+    },
+    {
+      "id": 68,
+      "components": {
+        "Name": {
+          "text": "Lamp glow 5"
+        },
+        "Transform": {
+          "position": [
+            20.0,
+            3.3,
+            -4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.5,
+            0.5,
+            0.5
+          ]
+        },
+        "Look": {
+          "shape": "SPHERE",
+          "color": "#ffe7bcff",
+          "roughness": 0.3,
+          "glow": 6
+        }
+      }
+    },
+    {
+      "id": 69,
+      "components": {
+        "Name": {
+          "text": "Lamp light 5"
+        },
+        "Transform": {
+          "position": [
+            20.0,
+            3.2,
+            -4.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "POINT",
+          "color": "#ffe1b3ff",
+          "intensity": 5,
+          "range": 12,
+          "cast_shadows": false
+        }
+      }
+    },
+    {
+      "id": 70,
+      "components": {
+        "Name": {
+          "text": "Cart"
+        },
+        "Transform": {
+          "position": [
+            -12.0,
+            0.6,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            2.2,
+            1.2,
+            1.4
+          ]
+        },
+        "Rigid_Body": {
+          "kind": "KINEMATIC"
+        },
+        "Nav_Obstacle": {
+          "shape": "BOX",
+          "size": [
+            2.2,
+            1.6,
+            1.4
+          ],
+          "carve": true
+        },
+        "Mover": {
+          "axis": [
+            1,
+            0,
+            0
+          ],
+          "distance": 8,
+          "seconds": 18
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#cba06cff",
+          "roughness": 0.7
+        }
+      }
+    },
+    {
+      "id": 71,
+      "components": {
+        "Name": {
+          "text": "Citizen 0"
+        },
+        "Transform": {
+          "position": [
+            -26.0,
+            0.9,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.2,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.5
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#bcf748ff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 72,
+      "components": {
+        "Name": {
+          "text": "Citizen 1"
+        },
+        "Transform": {
+          "position": [
+            -24.9,
+            0.9,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.3200000000000003,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.7
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#d3eb19ff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 73,
+      "components": {
+        "Name": {
+          "text": "Citizen 2"
+        },
+        "Transform": {
+          "position": [
+            -23.8,
+            0.9,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.4400000000000004,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.9
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#e6da0bff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 74,
+      "components": {
+        "Name": {
+          "text": "Citizen 3"
+        },
+        "Transform": {
+          "position": [
+            -22.7,
+            0.9,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.56,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 1.1
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#f4c43cff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 75,
+      "components": {
+        "Name": {
+          "text": "Citizen 4"
+        },
+        "Transform": {
+          "position": [
+            -21.6,
+            0.9,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.68,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 1.3
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#fca866ff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 76,
+      "components": {
+        "Name": {
+          "text": "Citizen 5"
+        },
+        "Transform": {
+          "position": [
+            -20.5,
+            0.9,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.8000000000000003,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.5
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#ff888aff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 77,
+      "components": {
+        "Name": {
+          "text": "Citizen 6"
+        },
+        "Transform": {
+          "position": [
+            -19.4,
+            0.9,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.2,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.7
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#fc64aaff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 78,
+      "components": {
+        "Name": {
+          "text": "Citizen 7"
+        },
+        "Transform": {
+          "position": [
+            -18.3,
+            0.9,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.3200000000000003,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.9
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#f43ac5ff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 79,
+      "components": {
+        "Name": {
+          "text": "Citizen 8"
+        },
+        "Transform": {
+          "position": [
+            -17.2,
+            0.9,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.4400000000000004,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 1.1
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#e608dbff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 80,
+      "components": {
+        "Name": {
+          "text": "Citizen 9"
+        },
+        "Transform": {
+          "position": [
+            -16.1,
+            0.9,
+            12.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.56,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 1.3
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#d41cecff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 81,
+      "components": {
+        "Name": {
+          "text": "Citizen 10"
+        },
+        "Transform": {
+          "position": [
+            -26.0,
+            0.9,
+            13.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.68,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.5
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#bc4af8ff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 82,
+      "components": {
+        "Name": {
+          "text": "Citizen 11"
+        },
+        "Transform": {
+          "position": [
+            -24.9,
+            0.9,
+            13.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.8000000000000003,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.7
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#9f72feff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 83,
+      "components": {
+        "Name": {
+          "text": "Citizen 12"
+        },
+        "Transform": {
+          "position": [
+            -23.8,
+            0.9,
+            13.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.2,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.9
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#7e94ffff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 84,
+      "components": {
+        "Name": {
+          "text": "Citizen 13"
+        },
+        "Transform": {
+          "position": [
+            -22.7,
+            0.9,
+            13.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.3200000000000003,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 1.1
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#57b3faff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 85,
+      "components": {
+        "Name": {
+          "text": "Citizen 14"
+        },
+        "Transform": {
+          "position": [
+            -21.6,
+            0.9,
+            13.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.4400000000000004,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 1.3
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#2cccf0ff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 86,
+      "components": {
+        "Name": {
+          "text": "Citizen 15"
+        },
+        "Transform": {
+          "position": [
+            -20.5,
+            0.9,
+            13.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.56,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.5
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#00e1e0ff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 87,
+      "components": {
+        "Name": {
+          "text": "Citizen 16"
+        },
+        "Transform": {
+          "position": [
+            -19.4,
+            0.9,
+            13.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.68,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.7
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#2bf0cbff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 88,
+      "components": {
+        "Name": {
+          "text": "Citizen 17"
+        },
+        "Transform": {
+          "position": [
+            -18.3,
+            0.9,
+            13.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.8000000000000003,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 0.9
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#57fab2ff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 89,
+      "components": {
+        "Name": {
+          "text": "Citizen 18"
+        },
+        "Transform": {
+          "position": [
+            -17.2,
+            0.9,
+            13.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.2,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 1.1
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#7dff93ff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 90,
+      "components": {
+        "Name": {
+          "text": "Citizen 19"
+        },
+        "Transform": {
+          "position": [
+            -16.1,
+            0.9,
+            13.1
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            0.7,
+            0.8,
+            0.7
+          ]
+        },
+        "Nav_Agent": {
+          "speed": 2.3200000000000003,
+          "base_offset": 0.8,
+          "radius": 0.35
+        },
+        "Wanderer": {
+          "pause": 1.3
+        },
+        "Look": {
+          "shape": "CAPSULE",
+          "color": "#9efe70ff",
+          "roughness": 0.55
+        }
+      }
+    },
+    {
+      "id": 91,
+      "components": {
+        "Name": {
+          "text": "HUD 1"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            14.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "Town: a navigation mesh baked from the colliders (roads are cheap, the pond is",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 92,
+      "components": {
+        "Name": {
+          "text": "HUD 2"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            36.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "costly, houses are solid), a crowd of twenty agents that avoid each other and",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 93,
+      "components": {
+        "Name": {
+          "text": "HUD 3"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            58.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "a carving cart. Click the ground to send everyone there; N shows the mesh and",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 94,
+      "components": {
+        "Name": {
+          "text": "HUD 4"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            80.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "paths.",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 95,
+      "components": {
+        "Name": {
+          "text": "HUD 5"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            102.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 96,
+      "components": {
+        "Name": {
+          "text": "Showcase hub"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Hub": {}
+      }
+    }
+  ]
+}

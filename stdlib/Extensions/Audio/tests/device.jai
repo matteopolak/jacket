@@ -4,7 +4,7 @@
 // position follows what the stream has played; waits are bounded loops, not measurements.
 #import "Basic";
 #import "Extensions/SDL3";
-#import "Extensions/Audio";
+#import "Extensions/Audio"(SDL3 = true);
 
 Ramp :: struct {
     next: s64;

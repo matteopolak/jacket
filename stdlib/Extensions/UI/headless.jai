@@ -13,6 +13,7 @@ Headless_Options :: struct {
     height: float = 600;
     scale: float = 1;
     system_fonts: bool; // load the platform's fonts instead of fixed-width synthetic ones
+    animate: bool; // ease hover, press and focus over `transition_seconds`, as a running app does; off, they change at once
     theme: Theme_Mode;
 }
 
@@ -43,6 +44,8 @@ headless :: (options: Headless_Options = .{}) -> UI_State {
     ui.size = .{ options.width, options.height };
     ui.theme_value = default_theme(options.theme);
     set_scale(*ui.text, options.scale);
+    ui.system_fonts = options.system_fonts;
+    if !options.animate ui.transition_seconds = 0;
 
     if options.system_fonts {
         error := load_system_fonts(*ui.text);
@@ -123,7 +126,11 @@ Find_Query :: struct {
 // ```
 find :: (ui: *UI_State, query: Find_Query) -> *Node {
     skipped := 0;
-    return find_in(ui.root, query, *skipped);
+    found := find_in(ui.root, query, *skipped);
+
+    if !found && ui.overlay_root found = find_in(ui.overlay_root, query, *skipped);
+
+    return found;
 }
 
 // The first node with this label.
@@ -263,6 +270,7 @@ click_at :: (ui: *UI_State, x: float, y: float) {
 layout_dump :: (ui: *UI_State) -> string {
     builder: String_Builder;
     dump_node(*builder, ui.root, 0);
+    if ui.overlay_root && ui.overlay_root.children.count dump_node(*builder, ui.overlay_root, 0);
     return builder_to_string(*builder,, temp);
 }
 

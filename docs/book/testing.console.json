@@ -55,7 +55,7 @@
       },
       {
         "command": "cat tests/compile_fail/needs_text.jai",
-        "output": "#import \"slugs\";\n\nmain :: () {\n    slugify(42);\n}\n\n//= stderr\n//| needs_text.jai:4:13: error[call-mismatch]: in call to `slugify`: argument of type `s64` does not match parameter type `string`\n//|         slugify(42);\n//|                 ^^\n//| ../../module.jai:10:12: note: `slugify` is declared here\n//|     slugify :: (title: string) -> string {\n//|                ^^^^^^^^^^^^^^^^^^^^^^^^^\n//| help: to turn a number into text, format it: `tprint(\"%\", value)` (from Basic)\n//|"
+        "output": "#import \"slugs\";\n\nmain :: () {\n    slugify(42);\n}\n\n//= stderr\n//| needs_text.jai:4:13: error[call-mismatch]: in call to `slugify`: argument of type `s64` does not match parameter type `string`\n//|         slugify(42);\n//|                 ^^\n//| <more>/slugs/module.jai:10:12: note: `slugify` is declared here\n//|     slugify :: (title: string) -> string {\n//|                ^^^^^^^^^^^^^^^^^^^^^^^^^\n//| help: to turn a number into text, format it: `tprint(\"%\", value)` (from Basic)\n//|"
       }
     ],
     [

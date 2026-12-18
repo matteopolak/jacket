@@ -276,13 +276,14 @@
         press(*ui, *app, .PAGE_DOWN);
         press(*ui, *app, .PAGE_DOWN);
 
-        // The caret's line is inside the 100 point viewport (13 point code at 1.25 line height).
+        // The caret's line is inside the 100 point viewport (the theme's code size at 1.25 line height).
         line, _ := caret_position(*app.edit);
-        top := line * 16.25;
+        height := default_theme().mono_size * 1.25;
+        top := line * height;
 
         expect(app.edit.scroll_y > 0);
         expect(top >= app.edit.scroll_y - 0.01);
-        expect(top + 16.25 <= app.edit.scroll_y + 100.01);
+        expect(top + height <= app.edit.scroll_y + 100.01);
     } @test
 
     test_clipboard: string;

@@ -7,7 +7,7 @@
         ui := headless();
 
         defer free(*ui);
-        free(*ui.text);
+        #if OS == .MACOS free(*ui.text);
 
         #if OS == .MACOS {
             expect(load_font(*ui.text, "/System/Library/Fonts/Supplemental/Arial.ttf"));

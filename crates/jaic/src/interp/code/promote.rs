@@ -343,6 +343,27 @@ pub(super) fn visit(op: &mut Op, pool: &mut [u32], f: &mut impl FnMut(Use, &mut 
         | Op::Term {
             ..
         } => {}
+        Op::BoundsThenAddScaled {
+            ..
+        }
+        | Op::LoadFrame64ThenAddScaled {
+            ..
+        }
+        | Op::Load64ThenLoad64 {
+            ..
+        }
+        | Op::AddScaledThenLoad8 {
+            ..
+        }
+        | Op::BoundsThenLoadFrame64 {
+            ..
+        }
+        | Op::LoadFrame64ThenBounds {
+            ..
+        }
+        | Op::AddImmThenAddImm {
+            ..
+        } => unreachable!("`fuse` runs after the registers are chosen"),
     }
 }
 

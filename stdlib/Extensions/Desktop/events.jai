@@ -73,8 +73,26 @@ set_text_input_rect :: (window: WT.Window_Type, enabled: bool, x: float, y: floa
 // releases queued composition text belonging to it. Call on the window thread after the last frame.
 detach_text_input :: (window: WT.Window_Type) {
     #if OS == .MACOS {
-        view := result_message(window, "contentView", *void);
-        original := get_association(view, *original_class_key);
+        index := -1;
+
+        for text_windows if it == window {
+            index = it_index;
+            break;
+        }
+
+        view: *void;
+        original: *void;
+
+        if index >= 0 {
+            view = result_message(window, "contentView", *void);
+            original = get_association(view, *original_class_key);
+            array_unordered_remove_by_index(*text_windows, index);
+
+            if !text_windows.count {
+                array_free(text_windows);
+                text_windows = type_of(text_windows).{};
+            }
+        }
 
         if original {
             set_text_input(window, false, 0, 0, 0);

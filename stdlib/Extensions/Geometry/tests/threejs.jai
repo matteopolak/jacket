@@ -19,6 +19,7 @@
 #import "Extensions/Testing";
 #import "Extensions/Linear";
 #import "Extensions/Geometry";
+Threejs_Geometry :: #import "Extensions/Geometry";
 #import "Math";
 
 ZERO3 :: Vec3.ZERO;
@@ -26,7 +27,7 @@ ONE3 :: Vec3.ONE;
 TWO3 :: Vec3.{ 2, 2, 2 };
 
 // three.js `new Plane(normal, constant)`.
-plane_of :: (normal: Vec3, constant: float32) -> Plane3 {
+plane_of :: (normal: Vec3, constant: float32) -> Threejs_Geometry.Plane3 {
     return .{ normal, -constant };
 }
 
@@ -120,23 +121,23 @@ three_ray_intersect_plane :: () {
     a := Ray3.{ origin = ONE3, direction = Vec3.{ 0, 0, 1 } };
 
     // The plane z = -1 lies behind the origin.
-    _, ok := raycast(a, from_point_normal(Plane3, Vec3.{ 1, 1, -1 }, Vec3.Z));
+    _, ok := raycast(a, from_point_normal(Threejs_Geometry.Plane3, Vec3.{ 1, 1, -1 }, Vec3.Z));
 
     expect(!ok, "plane behind");
 
-    _, ok = raycast(a, from_point_normal(Plane3, Vec3.{ 1, 1, 0 }, Vec3.Z));
+    _, ok = raycast(a, from_point_normal(Threejs_Geometry.Plane3, Vec3.{ 1, 1, 0 }, Vec3.Z));
     expect(!ok, "plane behind, through the xy plane");
 
     // The origin is on the plane z = 1.
-    hit, found := raycast(a, from_point_normal(Plane3, Vec3.{ 1, 1, 1 }, Vec3.Z));
+    hit, found := raycast(a, from_point_normal(Threejs_Geometry.Plane3, Vec3.{ 1, 1, 1 }, Vec3.Z));
 
     expect(found && hit.point == a.origin, "plane through the origin");
 
     // The ray lies in the plane x = 1.
-    hit, found = raycast(a, from_point_normal(Plane3, ONE3, Vec3.X));
+    hit, found = raycast(a, from_point_normal(Threejs_Geometry.Plane3, ONE3, Vec3.X));
     expect(found && hit.point == a.origin, "ray inside the plane");
 
-    _, ok = raycast(a, from_point_normal(Plane3, ZERO3, Vec3.X));
+    _, ok = raycast(a, from_point_normal(Threejs_Geometry.Plane3, ZERO3, Vec3.X));
     expect(!ok, "parallel plane that does not hold the ray");
 
     // three.js `intersectsPlane` as a question of distance along the ray.
@@ -144,7 +145,7 @@ three_ray_intersect_plane :: () {
         point: Vec3;
         hit: bool;
     }).[.{ Vec3.{ 1, 1, 2 }, true }, .{ Vec3.{ 1, 1, 1 }, true }, .{ Vec3.{ 1, 1, 0 }, false }, .{ ONE3, true }] {
-        _, reached := raycast(a, from_point_normal(Plane3, pair.point, Vec3.Z));
+        _, reached := raycast(a, from_point_normal(Threejs_Geometry.Plane3, pair.point, Vec3.Z));
         expect(reached == pair.hit, tprint("plane through % reached %", pair.point, reached));
     }
 } @test
@@ -425,13 +426,13 @@ three_triangle_area_normal_and_plane :: () {
     expect(normal(flat) == ZERO3 && normal(right) == Vec3.Z && normal(side) == Vec3.Y, "getNormal");
 
     for t: Triangle3.[right, side] {
-        p := plane_through(Plane3, t.a, t.b, t.c);
+        p := plane_through(Threejs_Geometry.Plane3, t.a, t.b, t.c);
 
         expect(signed_distance(p, t.a) == 0 && signed_distance(p, t.b) == 0 && signed_distance(p, t.c) == 0, "getPlane holds the corners");
         expect(p.normal == normal(t), "getPlane faces the normal");
     }
 
-    degenerate := plane_through(Plane3, flat.a, flat.b, flat.c);
+    degenerate := plane_through(Threejs_Geometry.Plane3, flat.a, flat.b, flat.c);
 
     expect(degenerate.normal == ZERO3 && degenerate.offset == 0, "getPlane of a degenerate triangle has no NaN");
 } @test
@@ -502,7 +503,7 @@ three_triangle_intersects_box_and_closest_point :: () {
 
 three_plane_distance_negate_and_project :: () {
     // Plane((2, 0, 0), -2) normalized is x = 1.
-    a := from_point_normal(Plane3, Vec3.X, Vec3.{ 2, 0, 0 });
+    a := from_point_normal(Threejs_Geometry.Plane3, Vec3.X, Vec3.{ 2, 0, 0 });
 
     expect(signed_distance(a, Vec3.{ 4, 0, 0 }) == 3 && signed_distance(a, Vec3.X) == 0, "distanceToPoint");
 

@@ -185,7 +185,7 @@ export async function createEngine(wasmBytes, { host, assets } = {}) {
 
 // Extensions/Assets in the browser: `jai_asset_fetch` resolves to a handle (0 when the path is
 // refused or the fetch fails), `jai_asset_size` and `jai_asset_take` hand its bytes over once.
-function assetFunctions({ base, limit = 16 * 1024 * 1024 }, view, address) {
+export function assetFunctions({ base, limit = 16 * 1024 * 1024 }, view, address) {
   const root = new URL(base, globalThis.location?.href);
   if (!root.pathname.endsWith("/")) root.pathname += "/";
   if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError("assets.limit must be a byte count.");

@@ -20,12 +20,14 @@ mod project;
 mod shown;
 mod status;
 mod target;
+mod target_words;
 mod test;
 mod toolchain;
 mod tools;
 mod update;
 mod upgrade;
 mod watch;
+mod web;
 mod workspace;
 
 use std::ffi::OsString;
@@ -210,8 +212,10 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
 
     match command {
         "build" if android::selected(&args) => android::build(&args, &ctx),
+        "build" if web::selected(&args) => web::build(&args, &ctx),
         "build" => run_jaic(false, &args, &ctx),
         "check" if android::selected(&args) => run_jaic(true, &android::for_check(&args), &ctx),
+        "check" if web::selected(&args) => run_jaic(true, &web::for_check(&args), &ctx),
         "check" => run_jaic(true, &args, &ctx),
         "watch" => watch::run(&args, &ctx),
         _ => run_program(&args, &ctx),

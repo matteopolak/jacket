@@ -69,6 +69,10 @@ JAIC_NATIVE_LIBS=<checkout>/target/native-libs/macos-arm64 jaic examples/webgpu-
 
 Browser embedders pass `createEngine(bytes, { host: createWebGPUHost({ canvas, output, onSurface }) })`, run with `playAsync`, and forward events with `host.input(event)` and `host.resize(w, h)`. Without a host or `navigator.gpu`, `webgpu_available()` is false.
 
+## Pointer width
+
+A program for the browser (`jacket build --target web`) has 4-byte pointers (wasm32); `web64` and the playground have 8. `generate.py --module WebGPU` reads `webgpu.h` for both, so `size_t` is `Webgpu_Size` (`u32` or `u64`), as are the counts and sizes in structs and calls such as `wgpuQueueWriteBuffer`. Cast to `Webgpu_Size`, not `u64`. `webgpu_gen.py` writes the layouts the page host reads for both widths (`LAYOUTS` in `webgpu_bindings.generated.mjs`), and `test_webgpu_gen.py` checks them against the bindings' `#assert`s. The host takes the width from `memory.pointerSize`, which `aot_host.mjs` reads from the module (8 when absent).
+
 ## Pitfalls
 
 - wgpu-native aborts on `wgpuDevicePushErrorScope(device, .Internal)`. Use `.Validation` or `.OutOfMemory`, and the uncaptured-error callback.
@@ -84,7 +88,7 @@ The program runs in the interpreter inside `jai_wasm.wasm`, in a worker that own
 2. `crates/jai-wasm/js/webgpu_host.mjs` interprets the generated tables, turns C structs into JS dictionaries and calls the same-named method. Objects cross as reference-counted integer handles. `OVERRIDES` covers API differences: surfaces, mapping, `writeBuffer` argument order and device callbacks.
 3. If a host function returns a promise, the bridge calls `jai_host.wait`, a `WebAssembly.Suspending` function, so JSPI suspends the whole module until the promise settles.
 4. JS cannot call Jai, so callbacks are queued. A callback-taking function returns a `WGPUFuture`, and `wgpuInstanceProcessEvents` and `WaitAny` in `wasm.jai` wait, poll finished records and dispatch them.
-5. For input, the page posts canvas events, which `stdlib/Input/wasm.jai` reads.
+5. For input, the page turns DOM events into canvas events with `attachCanvasInput` from `crates/jai-wasm/js/canvas_input.mjs` and posts them to `host.input`; `update_window_events` in `stdlib/Input/wasm-events.jai` reads them.
 
 ## Pointer widths
 

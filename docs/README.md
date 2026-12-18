@@ -42,6 +42,10 @@ The [command-line reference](reference/tools.md) lists every flag and environmen
 - [PostgreSQL](postgres/README.md): the client, typed queries, the ORM, schemas and migrations.
 - How parts of the standard library behave: [default allocator](stdlib/default-allocator.md), [memory debugger](stdlib/memory-debugger.md), [float conversion](stdlib/float-conversion.md), [MeowHash input safety](stdlib/meow-hash-safety.md), [ICO files](stdlib/ico-files.md), [GetRect default font](stdlib/getrect-default-font.md), [Simp text](stdlib/simp-text.md), [reactive UI](stdlib/ui-reactive.md) and [Android APK signing](stdlib/android-apk-signing.md).
 
+## Examples
+
+- [The game engine](engine.md): a 3D engine and editor in Jai (`examples/engine`), native and in the browser.
+
 ## Contributing
 
 [CONTRIBUTING.md](../CONTRIBUTING.md) starts contributors. The [maintainer documentation](maintainers/README.md) covers the compiler's internals, development, testing, CI and releases. [License](license.md) and [third-party material](third-party.md).

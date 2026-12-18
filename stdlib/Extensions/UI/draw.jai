@@ -15,6 +15,14 @@ Draw_Kind :: enum u8 {
     GLYPH; // a quad sampling the glyph atlas, tinted with `color`
     CLIP; // sets the clip rectangle for what follows
     CLIP_RESTORE; // inside a node's own drawing: back to the clip in force around the node
+    GPU_VIEW; // a texture view the app rendered on the UI's GPU, shown opaque and stretched into `rect`
+    LINE; // a thick anti-aliased segment with round ends: `uv` is x0, y0, x1, y1 and `radius` half the width
+    ARC; // a stroked circle or arc: `uv` is centre x, y, radius, half the width; `radius` the start angle and `border` the sweep
+    ELLIPSE; // `uv` is centre x, y, radius x, y; `border` is the outline width (0 fills it)
+    POLYGON; // a filled convex polygon of `radius` vertices, which the POLYGON_DATA entries after it hold
+    GRADIENT; // a RECT filled from `color` to `color2` along the angle in `uv.x`
+    SHADOW; // a soft shadow of the rounded rectangle in `uv` (x, y, width, height), fading over `border` points; `rect` is the area it covers
+    POLYGON_DATA; // up to 8 vertices of the polygon before it, packed into `rect`, `uv`, `color` and `border_color`
 }
 
 // One display list entry.
@@ -30,11 +38,14 @@ Draw_Cmd :: struct {
     kind: Draw_Kind;
     rect: UI_Rect;
     color: Color;
+    color2: Color; // the end colour of a GRADIENT
     border_color: Color;
     radius: float;
     border: float;
     image: Image; // borrowed RGBA8 pixels for IMAGE
-    uv: Vector4; // u0, v0, u1, v1 for a glyph
+    uv: Vec4; // u0, v0, u1, v1 for a glyph
+    version: u64; // IMAGE: changes when the pixels do (0: the renderer compares the pixels)
+    view: WGPUTextureView; // the texture to draw for GPU_VIEW; the app keeps it alive
 }
 
 // The display list of a frame plus the clip stack used while building it. The frame's list is put
@@ -96,9 +107,28 @@ reset_draw_list :: (list: *Draw_List) {
 // ```
 draw_rect :: (ui: *UI_State, rect: UI_Rect, color: Color, radius: float = 0, border: float = 0, border_color: Color = .{}) {
     if rect.w <= 0 || rect.h <= 0 return;
-    if color.w <= 0 && (border <= 0 || border_color.w <= 0) return;
+    if color.a <= 0 && (border <= 0 || border_color.a <= 0) return;
 
-    array_add(sink_of(ui), .{ kind = .RECT, rect = rect, color = color, border_color = border_color, radius = radius, border = border });
+    array_add(sink_of(ui), .{ kind = .RECT, rect = pixel_rect(ui, rect), color = color, border_color = border_color, radius = radius, border = border });
+}
+
+// `rect` with its edges moved to the nearest whole device pixels. A box whose edge falls between
+// pixels draws that edge's border as two faint rows while the other edges stay crisp, and its
+// rounded corners then show as bright hooks; snapping keeps every edge the same.
+pixel_rect :: (ui: *UI_State, rect: UI_Rect) -> UI_Rect {
+    scale := ui.text.scale;
+    if scale <= 0 return rect;
+
+    x0 := round_half_up(rect.x * scale) / scale;
+    y0 := round_half_up(rect.y * scale) / scale;
+    x1 := round_half_up((rect.x + rect.w) * scale) / scale;
+    y1 := round_half_up((rect.y + rect.h) * scale) / scale;
+
+    // Never round a thin box away.
+    if x1 <= x0 x1 = x0 + 1 / scale;
+    if y1 <= y0 y1 = y0 + 1 / scale;
+
+    return .{ x0, y0, x1 - x0, y1 - y0 };
 }
 
 // Draw one line of `text` with its top left at (`x`, `y`) and return its width in points.
@@ -231,6 +261,30 @@ paint_tree :: (ui: *UI_State) -> bool {
     return true;
 }
 
+// The shadow, fill, border, highlight and focus ring of a rectangle with `style`.
+paint_box :: (ui: *UI_State, rect: UI_Rect, style: Node_Style) {
+    shadow := style.shadow;
+
+    if shadow.color.a > 0 draw_shadow(ui, rect, style.radius, shadow.blur, shadow.color, shadow.offset_x, shadow.offset_y, shadow.spread);
+
+    if style.gradient.a > 0 {
+        draw_rect_gradient(ui, rect, style.background, style.gradient, style.gradient_angle, style.radius, style.border, style.border_color);
+    } else if style.background.a > 0 || style.border > 0 {
+        draw_rect(ui, rect, style.background, style.radius, style.border, style.border_color);
+    }
+
+    if style.highlight.a > 0 {
+        inset := min(style.radius * 0.7, rect.w / 4);
+        draw_rect(ui, .{ rect.x + inset, rect.y + style.border, rect.w - 2 * inset, 1 }, style.highlight);
+    }
+
+    if style.outline.a > 0 && style.outline_width > 0 {
+        reach := style.outline_offset + style.outline_width;
+        ring := UI_Rect.{ rect.x - reach, rect.y - reach, rect.w + 2 * reach, rect.h + 2 * reach };
+        draw_rect(ui, ring, .{}, style.radius + reach, style.outline_width, style.outline);
+    }
+}
+
 record_node :: (ui: *UI_State, node: *Node) {
     style := node.style;
 
@@ -239,13 +293,13 @@ record_node :: (ui: *UI_State, node: *Node) {
     ui.sink = *node.cmds;
     ui.stats.nodes_painted += 1;
 
-    if style.background.w > 0 || style.border > 0 {
-        draw_rect(ui, node.rect, style.background, style.radius, style.border, style.border_color);
-    }
+    paint_box(ui, node.rect, style);
 
     if node.kind == .TEXT {
         pad := style.padding;
-        draw_text(ui, node.rect.x + pad + style.padding_x, node.rect.y + pad + style.padding_y, node.text, node.text_style);
+        shown := node.text;
+        if !node.no_elide shown = fit_text(ui, node, node.text);
+        draw_text(ui, node.rect.x + pad + style.padding_x, node.rect.y + pad + style.padding_y, shown, node.text_style);
     } else if node.kind == .LEAF && node.paint {
         if !node.paint_watch {
             node.paint_watch = create_watch(node, (node: *Node) {
@@ -268,6 +322,8 @@ record_node :: (ui: *UI_State, node: *Node) {
 patch_display_list :: (ui: *UI_State, dirty: [] *Node) -> bool {
     for dirty {
         if it.style.clip || it.scrolls || it.placed_len != it.cmds.count return false;
+
+        if inherited_opacity(it) != 1 return false;
     }
 
     for dirty {
@@ -316,11 +372,43 @@ assemble :: (ui: *UI_State) {
     reset_draw_list(*ui.draw);
     array_add(*ui.draw.cmds, .{ kind = .CLIP, rect = .{ 0, 0, ui.size.x, ui.size.y } });
 
-    assemble_node(ui, ui.root);
+    assemble_node(ui, ui.root, 1);
+    if ui.overlay_root assemble_node(ui, ui.overlay_root, 1);
 }
 
-assemble_node :: (ui: *UI_State, node: *Node) {
+// The strength a node is drawn with: its own opacity (0 means opaque) times that of its ancestors.
+own_opacity :: (node: *Node) -> float {
+    value := node.style.opacity;
+    if value <= 0 || value >= 1 return 1;
+    return value;
+}
+
+inherited_opacity :: (node: *Node) -> float {
+    opacity := 1.0;
+
+    while node {
+        opacity *= own_opacity(node);
+        node = node.parent;
+    }
+
+    return opacity;
+}
+
+// `cmd` drawn at `opacity`. Polygon data holds vertices, not colours, so it is left alone.
+faded :: (cmd: Draw_Cmd, opacity: float) -> Draw_Cmd {
+    if opacity == 1 || cmd.kind == .POLYGON_DATA || cmd.kind == .CLIP || cmd.kind == .CLIP_RESTORE || cmd.kind == .IMAGE || cmd.kind == .GPU_VIEW return cmd;
+
+    result := cmd;
+    result.color.a *= opacity;
+    result.color2.a *= opacity;
+    result.border_color.a *= opacity;
+
+    return result;
+}
+
+assemble_node :: (ui: *UI_State, node: *Node, parent_opacity: float) {
     list := *ui.draw;
+    opacity := parent_opacity * own_opacity(node);
 
     ui.stats.nodes_assembled += 1;
     node.cmd_start = list.cmds.count;
@@ -329,7 +417,7 @@ assemble_node :: (ui: *UI_State, node: *Node) {
 
     for cmd: node.cmds {
         if cmd.kind != .CLIP_RESTORE {
-            array_add(*list.cmds, cmd);
+            array_add(*list.cmds, faded(cmd, opacity));
             continue;
         }
 
@@ -349,7 +437,9 @@ assemble_node :: (ui: *UI_State, node: *Node) {
         array_add(*list.cmds, .{ kind = .CLIP, rect = current });
     }
 
-    for node.children assemble_node(ui, it);
+    for node.children assemble_node(ui, it, opacity);
+
+    if node.scrolls scroll_thumb(ui, node, opacity);
 
     if clip {
         pop(*list.clips);
@@ -361,10 +451,47 @@ assemble_node :: (ui: *UI_State, node: *Node) {
     }
 }
 
+// The thin, rounded, translucent thumb that shows where a scroll container's view sits in its
+// content. It draws over the content's edge and only when the content overflows.
+scroll_thumb :: (ui: *UI_State, node: *Node, opacity: float) {
+    rect := node.rect;
+    horizontal := node.axis == .HORIZONTAL;
+
+    view := ifx horizontal then rect.w else rect.h;
+    total := ifx horizontal then node.content.x else node.content.y;
+
+    if total <= view + 0.5 || view <= 0 return;
+
+    offset := ifx horizontal then node.scroll_x else node.scroll_y;
+
+    track := view - 8;
+    length := max(track * view / total, 24.0);
+    length = min(length, track);
+    start := 4 + (track - length) * clamp(offset / (total - view), 0, 1);
+
+    thickness := 4.0;
+    thumb: UI_Rect;
+
+    if horizontal thumb = .{ rect.x + start, rect.y + rect.h - thickness - 2, length, thickness };
+    else thumb = .{ rect.x + rect.w - thickness - 2, rect.y + start, thickness, length };
+
+    color := theme().text;
+    color.a *= 0.28;
+
+    array_add(*ui.draw.cmds, faded(Draw_Cmd.{ kind = .RECT, rect = thumb, color = color, radius = thickness / 2 }, opacity));
+}
+
 #scope_export
 
 // Draw borrowed, straight-alpha RGBA8 pixels stretched into `rect`. Keep the pixels alive until
 // presentation or readback finishes. Clipping and logical display scaling apply as for rectangles.
+// The renderer keeps the picture on the GPU while frames draw it and uploads it again only when
+// its pixels or `version` change.
+//
+// - rect: where to draw, in points.
+// - image: the pixels, `.RGBA8`.
+// - version: any number that changes whenever the pixels do. Leave it 0 and the renderer compares
+//   the pixels itself, which costs a pass over them each frame; a version avoids that.
 //
 // ```jai
 // Raster :: #import "Extensions/Image";
@@ -374,8 +501,69 @@ assemble_node :: (ui: *UI_State, node: *Node) {
 // defer free(*ui);
 // draw_image(*ui, .{ 0, 0, 20, 20 }, image);
 // ```
-draw_image :: (ui: *UI_State, rect: UI_Rect, image: Image) {
+draw_image :: (ui: *UI_State, rect: UI_Rect, image: Image, version: u64 = 0) {
     if rect.w <= 0 || rect.h <= 0 || image.width <= 0 || image.height <= 0 return;
     if image.format != .RGBA8 || image.pixels.count != cast(s64) image.width * image.height * 4 return;
-    array_add(sink_of(ui), .{ kind = .IMAGE, rect = rect, image = image, color = .{ 1, 1, 1, 1 }, uv = .{ 0, 0, 1, 1 } });
+    array_add(sink_of(ui), .{ kind = .IMAGE, rect = rect, image = image, version = version, color = .{ 1, 1, 1, 1 }, uv = .{ 0, 0, 1, 1 } });
+}
+
+// Draw a texture the app rendered on the UI's GPU, stretched into `rect` and shown opaque. The
+// view must stay alive while it is drawn, be a 2D texture with the binding usage, and have a
+// filterable float format. `gpu_view` is the widget for this.
+//
+// - rect: where to draw, in points.
+// - view: the texture view.
+//
+// ```jai
+// #import "Extensions/WebGPU";
+// ui := headless();
+// defer free(*ui);
+// fake := cast(WGPUTextureView) 16;
+// draw_gpu_view(*ui, .{ 0, 0, 20, 20 }, fake);
+// assert(ui.draw.cmds[0].kind == .GPU_VIEW);
+// ```
+draw_gpu_view :: (ui: *UI_State, rect: UI_Rect, view: WGPUTextureView) {
+    if rect.w <= 0 || rect.h <= 0 || !view return;
+    array_add(sink_of(ui), .{ kind = .GPU_VIEW, rect = rect, view = view, color = .{ 1, 1, 1, 1 }, uv = .{ 0, 0, 1, 1 } });
+}
+
+// `text` shortened with a trailing "…" so it fits the room `node` has: its own width, and no further
+// than the right edge of its parent. Text that fits comes back unchanged.
+fit_text :: (ui: *UI_State, node: *Node, text: string) -> string {
+    style := node.style;
+    left := node.rect.x + style.padding + style.padding_x;
+    right := node.rect.x + node.rect.w - style.padding - style.padding_x;
+
+    parent := node.parent;
+
+    if parent {
+        edge := parent.rect.x + parent.rect.w - parent.style.padding - parent.style.padding_x;
+        if edge < right right = edge;
+    }
+
+    room := right - left;
+    if text.count == 0 || shaped_width(*ui.text, text, node.text_style) <= room + 0.01 return text;
+
+    ellipsis := "…";
+
+    room -= shaped_width(*ui.text, ellipsis, node.text_style);
+    if room <= 0 return ellipsis;
+
+    // The longest prefix, cut on a character boundary, that fits.
+    low := 0;
+    high := text.count;
+
+    while low < high {
+        mid := (low + high + 1) / 2;
+        while mid > 0 && (text[mid] & 0xC0) == 0x80 mid -= 1;
+
+        if mid <= low {
+            break;
+        }
+
+        if shaped_width(*ui.text, string.{ mid, text.data }, node.text_style) <= room low = mid;
+        else high = mid - 1;
+    }
+
+    return tprint("%%", string.{ low, text.data }, ellipsis);
 }

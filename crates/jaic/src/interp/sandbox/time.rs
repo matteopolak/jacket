@@ -16,7 +16,7 @@ impl SandboxHost {
     /// set (the wall clock since 1970, or a steady one for `steady`), else a fixed epoch plus the
     /// virtual clock, which advances a microsecond per reading so runs are deterministic.
     /// Time slept is added to either.
-    fn clock_reading(&mut self, steady: bool) -> u64 {
+    pub(super) fn clock_reading(&mut self, steady: bool) -> u64 {
         self.effects.clock += 1;
 
         if self.real_clock {

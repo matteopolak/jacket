@@ -28,19 +28,7 @@ const ABIS: [(&str, &str); 2] = [("arm64-v8a", "arm64"), ("x86_64", "x64")];
 
 /// Whether `args` ask for the Android target (`--target android`, `-target android`).
 pub(crate) fn selected(args: &[OsString]) -> bool {
-    let region = args
-        .iter()
-        .position(|a| a == "-" || a == "--")
-        .unwrap_or(args.len());
-    let words = &args[..region];
-
-    words.iter().enumerate().any(|(at, word)| {
-        let word = word.to_string_lossy();
-
-        matches!(word.as_ref(), "--target=android" | "-target=android")
-            || (matches!(word.as_ref(), "--target" | "-target")
-                && words.get(at + 1).is_some_and(|next| next == "android"))
-    })
+    crate::target_words::selected(args, "android")
 }
 
 /// Whether the build also writes an App Bundle, and `args` without the `--bundle` that asked.
@@ -73,37 +61,7 @@ pub(crate) fn for_check(args: &[OsString]) -> Vec<OsString> {
 
 /// `args` with the `--target android` words replaced by `with`.
 fn replace_target(args: &[OsString], with: &[&str]) -> Vec<OsString> {
-    let region = args
-        .iter()
-        .position(|a| a == "-" || a == "--")
-        .unwrap_or(args.len());
-    let mut kept = Vec::new();
-    let mut words = args.iter().enumerate();
-
-    while let Some((at, word)) = words.next() {
-        let target = at < region
-            && match word.to_string_lossy().as_ref() {
-                "--target=android" | "-target=android" => true,
-                "--target" | "-target" => {
-                    let next = args.get(at + 1).is_some_and(|n| n == "android") && at + 1 < region;
-
-                    if next {
-                        words.next();
-                    }
-
-                    next
-                }
-                _ => false,
-            };
-
-        if target {
-            kept.extend(with.iter().map(OsString::from));
-        } else {
-            kept.push(word.clone());
-        }
-    }
-
-    kept
+    crate::target_words::replace(args, "android", with)
 }
 
 fn run(what: &str, command: &mut Command) -> Result<std::process::Output, String> {

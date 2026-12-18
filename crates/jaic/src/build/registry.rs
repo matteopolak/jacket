@@ -399,6 +399,11 @@ __jaic_basic :: #import \"Basic\";
 pub const WASI_RUNTIME_IMPORT: &str =
     "#import \"internal/wasi-runtime\"; #import \"internal/wasi-numeric\";";
 
+/// [`WASI_RUNTIME_IMPORT`] for a program a web page runs: the runtime leaves the page procedures
+/// (`jai_host_provides`, the asset and WebSocket calls) to the page instead of stubbing them.
+pub const WEB_RUNTIME_IMPORT: &str =
+    "#import \"internal/wasi-runtime\"(PAGE = true); #import \"internal/wasi-numeric\";";
+
 /// The embedder's host provider for the machine running the compiler, for the host twin
 /// (`sema::host_twin`), which shares `parent`'s workspaces instead of owning a registry.
 pub(crate) fn host_provider(parent: &SharedWorkspaces, os: TargetOs) -> Box<dyn Host> {
@@ -432,10 +437,22 @@ pub(crate) fn isolated_host_environment(
     (shared, host)
 }
 
-/// Whether a build for `target` is a WASI program, which gets [`WASI_RUNTIME_IMPORT`] added to
+/// Whether a build for `target` is a WASI program or a web page's, which gets the runtime added to
 /// its sources. Other wasm builds supply their own runtime.
 pub fn wants_wasi_runtime(target: Option<crate::target::Target>) -> bool {
-    target.is_some_and(|t| t.is_wasm() && t.abi == crate::target::TargetAbi::Wasi)
+    wasi_runtime_import(target).is_some()
+}
+
+/// The source that adds the runtime to a build for `target`: [`WEB_RUNTIME_IMPORT`] for a web
+/// page's program, [`WASI_RUNTIME_IMPORT`] for a WASI command, none for any other target.
+pub fn wasi_runtime_import(target: Option<crate::target::Target>) -> Option<&'static str> {
+    use crate::target::TargetAbi;
+
+    match target.filter(|t| t.is_wasm())?.abi {
+        TargetAbi::Wasi => Some(WASI_RUNTIME_IMPORT),
+        TargetAbi::Web => Some(WEB_RUNTIME_IMPORT),
+        _ => None,
+    }
 }
 
 /// `dead_code_elimination` as compile-time code last set it for workspace `id`, which may be

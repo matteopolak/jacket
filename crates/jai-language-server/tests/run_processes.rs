@@ -38,15 +38,50 @@ fn run_hints(s: &Session, uri: &DocumentUri, lines: u32) -> Vec<String> {
         .collect()
 }
 
-/// A constant that runs `command` through the shell and returns what it printed, trimmed.
+/// A constant that runs `command` through the platform's shell and returns what it printed, trimmed.
 fn constant(command: &str) -> String {
+    let (shell, flag) = if cfg!(windows) {
+        ("cmd", "/c")
+    } else {
+        ("/bin/sh", "-c")
+    };
+
     format!(
         "#import \"Basic\";\n#import \"Process\";\n#import \"String\";\n\
          ANSWER :: #run -> string {{\n    \
-         result, output := run_command(\"/bin/sh\", \"-c\", \"{command}\", capture_and_return_output = true);\n    \
+         result, output := run_command(\"{shell}\", \"{flag}\", \"{command}\", capture_and_return_output = true);\n    \
          if result.type == .EXITED return trim(output);\n    \
          return \"failed\";\n}}\nmain :: () {{}}\n"
     )
+}
+
+/// A command that appends a line to `marker` and then prints `hi`.
+fn marking(marker: &std::path::Path) -> String {
+    let path = marker.display().to_string().replace('\\', "/");
+
+    if cfg!(windows) {
+        format!("echo x>> {path} & echo hi")
+    } else {
+        format!("echo x >> '{path}'; echo hi")
+    }
+}
+
+/// A command that does nothing for a minute.
+fn hanging() -> &'static str {
+    if cfg!(windows) {
+        "ping -n 60 127.0.0.1 > nul"
+    } else {
+        "sleep 60; echo done"
+    }
+}
+
+/// A command that writes without end.
+fn flooding() -> &'static str {
+    if cfg!(windows) {
+        "for /l %i in (1,1,100000000) do @echo yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+    } else {
+        "yes; echo done"
+    }
 }
 
 #[test]
@@ -65,14 +100,17 @@ fn a_trusted_workspace_runs_the_program() {
         .expect("a hover on the #run");
     let hover = format!("{hover:?}");
 
-    assert!(hover.contains("Ran `/bin/sh -c echo hi` at "), "{hover}");
+    assert!(
+        hover.contains("Ran `") && hover.contains("echo hi") && hover.contains(" at "),
+        "{hover}"
+    );
 }
 
 #[test]
 fn an_untrusted_workspace_starts_nothing() {
     let dir = project("run-process-untrusted", &[]);
     let marker = dir.join("starts");
-    let text = constant(&format!("echo x >> '{}'; echo hi", marker.display()));
+    let text = constant(&marking(&marker));
     let uri = uri_of(&dir.join("main.jai"));
     let mut s = session();
 
@@ -100,7 +138,7 @@ fn with_the_setting_off_a_run_needs_the_build() {
 
 #[test]
 fn a_program_that_hangs_is_stopped() {
-    let text = constant("sleep 60; echo done");
+    let text = constant(hanging());
     let dir = project("run-process-hang", &[("main.jai", &text)]);
     let uri = uri_of(&dir.join("main.jai"));
     let mut s = session();
@@ -113,7 +151,7 @@ fn a_program_that_hangs_is_stopped() {
 
 #[test]
 fn a_program_that_writes_without_end_is_stopped() {
-    let text = constant("yes; echo done");
+    let text = constant(flooding());
     let dir = project("run-process-flood", &[("main.jai", &text)]);
     let uri = uri_of(&dir.join("main.jai"));
     let mut s = session();
@@ -126,8 +164,7 @@ fn a_program_that_writes_without_end_is_stopped() {
 fn quick_edits_start_the_program_once() {
     let dir = project("run-process-debounce", &[]);
     let marker = dir.join("starts");
-    let command = format!("echo x >> '{}'; echo hi", marker.display());
-    let text = constant(&command);
+    let text = constant(&marking(&marker));
     let uri = uri_of(&dir.join("main.jai"));
     let mut s = session();
 
@@ -179,10 +216,7 @@ fn quick_edits_start_the_program_once() {
         .unwrap()
         .expect("a hover on the #run");
 
-    assert!(
-        format!("{hover:?}").contains("Ran `/bin/sh -c"),
-        "{hover:?}"
-    );
+    assert!(format!("{hover:?}").contains("Ran `"), "{hover:?}");
     assert_eq!(std::fs::read_to_string(&marker).unwrap().lines().count(), 1);
 
     // One that changes it does.

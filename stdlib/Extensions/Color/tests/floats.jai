@@ -78,3 +78,27 @@ linear_floats_differ_from_encoded_ones :: () {
     expect(to_encoded_floats(mid).x > 0.5 && to_linear_floats(mid).x < 0.22, "half of the bytes is about a fifth of the light");
     expect(to_encoded_floats(mid).w == to_linear_floats(mid).w, "alpha is never encoded");
 } @test
+
+color_is_linear_rgba :: () {
+    expect(type_info(Color) == type_info(Linear_Rgba), "one type, two names");
+    c: Color = to_linear(hex("#336699"));
+    expect(to_srgba8(c) == hex("#336699"), "bytes survive the trip through Color");
+    expect(c == Linear_Rgba.{ c.r, c.g, c.b, 1 } && !(c == LINEAR_BLACK), "== compares every channel");
+} @test
+
+linear_colors_encode_as_floats_without_rounding :: (r: u8, g: u8, b: u8, a: u8) {
+    c := to_linear(Srgba8.{ r, g, b, a });
+    v := to_encoded_floats(c);
+    bytes := to_encoded_floats(Srgba8.{ r, g, b, a });
+
+    close :: (x: float32, y: float32) -> bool {
+        return x - y < 0.000001 && y - x < 0.000001;
+    }
+
+    expect(close(v.x, bytes.x) && close(v.y, bytes.y) && close(v.z, bytes.z) && v.w == c.a, tprint("encoded floats of %: %", c, v));
+    expect(to_encoded_floats(Linear_Rgba.{ 0, 0, 0, 0.3 }).w == 0.3, "alpha is not rounded to a byte");
+
+    w := to_linear_floats(c);
+
+    expect(w.x == c.r && w.y == c.g && w.z == c.b && w.w == c.a, "linear floats are the channels");
+} @test @property(300)

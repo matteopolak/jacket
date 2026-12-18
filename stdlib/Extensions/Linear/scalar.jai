@@ -48,6 +48,18 @@ DHALF_PI :: 1.57079632679489661923;
 EPSILON :: cast(float32) 1.1920928955078125e-7;
 DEPSILON :: 2.220446049250313080847263336181640625e-16;
 
+// The largest finite `float32`, the starting value of a search for a minimum and the bound of an
+// empty box. Every finite `float32` is at most `FLOAT_MAX`. `DFLOAT_MAX` is the `float64` one.
+//
+// ```jai
+// nearest := FLOAT_MAX;
+// for d: float.[4, 2.5, 9] nearest = min(nearest, d);
+// assert(nearest == 2.5 && !is_nan(FLOAT_MAX) && FLOAT_MAX * 2 > FLOAT_MAX);
+// assert(DFLOAT_MAX > cast(float64) FLOAT_MAX);
+// ```
+FLOAT_MAX :: Math.FLOAT32_MAX;
+DFLOAT_MAX :: Math.FLOAT64_MAX;
+
 // ---- Trigonometry ----
 
 // The sine of `x` radians.

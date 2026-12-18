@@ -15,6 +15,10 @@ builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
 
 
+def builder_complete_line():
+    return "native-device-opened: SDK pause/resume, fresh discovery and controlled reopen passed"
+
+
 class ReceiptTests(unittest.TestCase):
     def setUp(self):
         target = tempfile.TemporaryDirectory()
@@ -54,6 +58,23 @@ class ReceiptTests(unittest.TestCase):
         self.assertFalse(receipt["device_opened"])
         self.assertFalse(receipt["runtime_passed"])
         self.assertEqual(receipt["outcome"], "unavailable")
+
+    def test_diagnostics_of_a_host_with_no_device_do_not_fail(self):
+        alsa = "ALSA lib pcm.c:2664:(snd_pcm_open_noupdate) Unknown PCM default\n"
+        result = subprocess.CompletedProcess([], 0, "native-device-unavailable (-2)\n", alsa)
+        receipt = builder.sdk_runtime_receipt(result, "linux-x64", False, {})
+        self.assertEqual(receipt["stderr"], alsa)
+        self.assertEqual(receipt["failure_reasons"], [])
+        self.assertEqual(receipt["outcome"], "unavailable")
+        required = builder.sdk_runtime_receipt(result, "linux-x64", True, {})
+        self.assertEqual(required["outcome"], "failed")
+
+    def test_diagnostics_of_a_stream_that_opened_still_fail(self):
+        stdout = "native-device-acquired\nnative-device-acquired\n" + builder_complete_line() + "\n"
+        result = subprocess.CompletedProcess([], 0, stdout, "ALSA lib pcm.c: underrun\n")
+        receipt = builder.sdk_runtime_receipt(result, "linux-x64", False, {})
+        self.assertIn("stderr_nonempty", receipt["failure_reasons"])
+        self.assertEqual(receipt["outcome"], "failed")
 
     def test_required_device_is_enforced_independently(self):
         result = subprocess.CompletedProcess([], 0, "native-device-unavailable (-2)\n", "")

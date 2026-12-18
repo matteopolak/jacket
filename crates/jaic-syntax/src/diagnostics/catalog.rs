@@ -303,7 +303,7 @@ catalog! {
         LexExpectedDigits = "lex-expected-digits", Error,
             "expected digits after numeric prefix";
         LexHexFloatBit = "lex-hex-float-bit", Error,
-            "a hex float bit pattern requires 4, 8 or 16 hex digits";
+            "a hex float bit pattern requires 4, 8, 16 or 32 hex digits";
         LexUnterminatedStringLiteral = "lex-unterminated-string-literal", Error,
             "unterminated string literal";
         LexExpectedThreeDecimal = "lex-expected-three-decimal", Error,

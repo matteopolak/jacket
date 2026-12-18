@@ -305,22 +305,47 @@ process_input :: (ui: *UI_State) {
                 input.mouse_x = event.x;
                 input.mouse_y = event.y;
                 set_hover(ui, hit_test(ui, event.x, event.y));
-                route_to_pressed(ui, event);
+
+                if drag_update(ui) {
+                    // a drag owns the pointer
+                } else if ui.pressed {
+                    route_to_pressed(ui, event);
+                } else if ui.other_pressed {
+                    route_to_node(ui, ui.other_pressed, event);
+                } else if ui.hover && ui.hover.wants_hover {
+                    route_to_node(ui, ui.hover, event);
+                }
             case .MOUSE_DOWN;
-                if event.button != .LEFT continue;
+                set_keyboard_mode(ui, false);
+                if overlay_mouse_down(ui, event.button) continue;
+
+                if event.button != .LEFT {
+                    press_other_button(ui, event);
+                    continue;
+                }
 
                 input.mouse_down = true;
                 input.drag_start_x = input.mouse_x;
                 input.drag_start_y = input.mouse_y;
                 set_hover(ui, hit_test(ui, input.mouse_x, input.mouse_y));
                 set_pressed(ui, ui.hover);
+                drag_press(ui);
                 count_clicks(ui, input.mouse_x, input.mouse_y);
                 set_focus(ui, focusable_at(ui.hover));
                 route_to_pressed(ui, event);
             case .MOUSE_UP;
-                if event.button != .LEFT continue;
+                if event.button != .LEFT {
+                    release_other_button(ui, event);
+                    continue;
+                }
 
                 set_hover(ui, hit_test(ui, input.mouse_x, input.mouse_y));
+
+                if drag_release(ui) {
+                    input.mouse_down = false;
+                    set_pressed(ui, null);
+                    continue;
+                }
 
                 target := ui.pressed;
 
@@ -336,8 +361,10 @@ process_input :: (ui: *UI_State) {
                     if ui.click_count >= 2 && double.proc double.proc(double.data);
                 }
             case .SCROLL;
+                hide_tooltip(ui);
                 scroll_at_pointer(ui, event);
             case .KEY;
+                set_keyboard_mode(ui, true);
                 input.mods = event.mods;
                 deliver_to_focus(ui, event);
             case .COMMAND; #through;
@@ -371,12 +398,40 @@ count_clicks :: (ui: *UI_State, x: float, y: float) {
 }
 
 route_to_pressed :: (ui: *UI_State, event: Input_Event) {
-    node := ui.pressed;
+    route_to_node(ui, ui.pressed, event);
+}
 
+route_to_node :: (ui: *UI_State, node: *Node, event: Input_Event) {
     if node && node.on_input.proc node.on_input.proc(node.on_input.data, ui, node, event);
 }
 
+// A right or middle button went down: a node that asked for every button gets it, and the
+// following moves and the release, wherever the pointer goes.
+press_other_button :: (ui: *UI_State, event: Input_Event) {
+    if ui.other_pressed return;
+
+    node := hit_test(ui, ui.input.mouse_x, ui.input.mouse_y);
+
+    if !node || !node.all_buttons return;
+
+    ui.other_pressed = node;
+    ui.other_button = event.button;
+    set_focus(ui, focusable_at(node));
+    route_to_node(ui, node, event);
+}
+
+release_other_button :: (ui: *UI_State, event: Input_Event) {
+    if !ui.other_pressed || ui.other_button != event.button return;
+
+    node := ui.other_pressed;
+
+    ui.other_pressed = null;
+    route_to_node(ui, node, event);
+}
+
 deliver_to_focus :: (ui: *UI_State, event: Input_Event) {
+    if overlay_key(ui, event) return;
+
     if ui.on_key.proc && ui.on_key.proc(ui.on_key.data, ui, event) return;
 
     node := ui.focus;
@@ -392,6 +447,11 @@ deliver_to_focus :: (ui: *UI_State, event: Input_Event) {
 
 hit_test :: (ui: *UI_State, x: float, y: float) -> *Node {
     if !ui.root return null;
+
+    if ui.overlay_root {
+        found := hit_node(ui.overlay_root, x, y);
+        if found return found;
+    }
 
     return hit_node(ui.root, x, y);
 }
@@ -420,22 +480,38 @@ focusable_at :: (node: *Node) -> *Node {
 
 // The innermost node under the pointer that takes scrolling: a scroll container scrolls itself, a
 // node with an `on_input` handler receives the event.
+// The wheel goes to the innermost handler that takes it or scroll area that can still move that
+// way, so a list inside a scrolled page scrolls the page once it reaches its end.
 scroll_at_pointer :: (ui: *UI_State, event: Input_Event) {
     node := hit_test(ui, ui.input.mouse_x, ui.input.mouse_y);
 
     while node {
-        if node.on_input.proc {
+        if node.on_input.proc && node.takes_wheel {
             node.on_input.proc(node.on_input.data, ui, node, event);
             return;
         }
 
-        if node.scrolls {
+        if node.scrolls && can_scroll(node, event.dx, event.dy) {
             scroll_by(node, event.dx, event.dy);
             return;
         }
 
         node = node.parent;
     }
+}
+
+// Whether scrolling `node` by (`dx`, `dy`) would move its content.
+can_scroll :: (node: *Node, dx: float, dy: float) -> bool {
+    style := node.style;
+    room_x := node.content.x - max(node.rect.w - 2 * (style.padding + style.padding_x), 0);
+    room_y := node.content.y - max(node.rect.h - 2 * (style.padding + style.padding_y), 0);
+
+    if dx > 0 && node.scroll_x < room_x return true;
+    if dx < 0 && node.scroll_x > 0 return true;
+    if dy > 0 && node.scroll_y < room_y return true;
+    if dy < 0 && node.scroll_y > 0 return true;
+
+    return false;
 }
 
 scroll_by :: (node: *Node, dx: float, dy: float) {

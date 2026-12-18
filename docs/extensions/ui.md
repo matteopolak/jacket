@@ -89,10 +89,11 @@ The renderer builds a display list (`draw.jai`) of rectangles, glyph quads and c
 - `draw_image` uses nearest filtering and clamp-to-edge sampling.
 - Destinations and clips are in logical points, multiplied by `ui.text.scale`; scissors floor the start and ceil the end.
 - Uploaded images and offscreen targets are `RGBA8Unorm` with no sRGB conversion.
+- Colours are `Color` from [Color](color.md): linear light, straight alpha. `rgb(r, g, b, a)` decodes sRGB bytes; for a hex code, `#import "Extensions/Color"` and write `to_linear(hex(0xRRGGBBAA))`. The renderer encodes colours to sRGB for a target that is not `*_SRGB` (windows and offscreen targets) and passes them through for one that is, so gradients and blending happen on the encoded values as before.
 - The shader premultiplies straight-alpha source colors and blends source-over. Readback RGB is premultiplied over a transparent-black clear, and alpha stays opaque over an opaque clear.
 - `Rendered_Image.pixels` holds packed RGBA rows from top to bottom. Release it with `array_free`.
 
-`create_offscreen_renderer(width, height, adapter_options = null)` takes optional `WGPURequestAdapterOptions`, for example `forceFallbackAdapter`; null uses default selection. A setup failure returns null.
+`create_offscreen_renderer(width, height, adapter_options = null, gpu = null)` takes optional `WGPURequestAdapterOptions`, for example `forceFallbackAdapter`; null uses default selection. A setup failure returns null.
 
 ### Testing image rendering
 
@@ -103,3 +104,81 @@ PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug
 This runs the real upload, shader, blending and readback in interpreted and compiled modes. It needs the native FreeType and wgpu-native libraries. Only a missing adapter exits 77; device and setup failures fail the test.
 
 Extend `tests/driven/images.jai` when changing rendering semantics, and keep borrowed-buffer and argument checks in `tests/images.jai`. The `images-ui-intel` CI job runs these checks on macOS x64 ([CI job selection](../maintainers/tools/ci-job-selection.md)).
+
+## GPU panes
+
+`Gpu` is one WebGPU instance, adapter, device and queue. `create_gpu(window)` makes it, `close(gpu)` shuts it down. Pass it as `App_Options.gpu`, or to `create_window_renderer` and `create_offscreen_renderer`, and the app and the UI share the device, so the app can render into a texture the UI then shows. Without one, `run_app` makes its own.
+
+`gpu_view(view_signal, options)` is a pane that draws a `WGPUTextureView` the app owns. Keep the texture alive while the signal holds its view, and call `refresh_gpu_view(node)` after rendering into it again.
+
+- `options.on_resize` gets the pane's size in physical pixels after each layout that changed it. Resize the render target there.
+- `options.on_input` gets pointer and key events in pane-local pixels: move, down, up, wheel, key, text and focus lost. A pressed button keeps sending moves and the release outside the pane, so a drag can leave it. Right and middle buttons count too.
+- The renderer keeps one bind group per view and frees it when the view is no longer drawn. `Renderer_Stats` counts them.
+- `draw_image` uploads once per pixel pointer and size. Pass a `version` when the pixels change in place; without one the renderer hashes them. `Renderer_Stats.image_uploads` and `image_cache_hits` show what happened.
+
+## Windows
+
+`open_window(ui, options, app, build)` opens another window on the same UI and returns a `Window_Id`; `MAIN_WINDOW` is the first. Each window has its own widgets, size, scale, input, focus and display list, but all share signals, the theme and the GPU. Each gets its own `UI_State`: `window_ui(ui, id)`.
+
+- `close(ui, id)` closes a window at the end of the frame, so a handler may close its own window. Closing the main window ends `run_app`.
+- `Window_Options.on_close` runs when the user closes the OS frame. Return false to keep the window, or dock its content elsewhere and return true.
+- `run_app` drives every window. Input goes to the window it came from; resizes, moves and scale changes are per window.
+- `screen_point(ui, x, y)`, `window_at(ui, sx, sy)`, `window_rect` and `place_window` convert between window and screen positions.
+- A headless UI opens windows too (no OS window), and `frame_all(ui)` runs them all. Tests use this.
+
+## Docking
+
+`create_dock(ui)` makes a dock that lives as long as the UI. `dock_pane(dock, id, title, app, build)` registers a pane by a stable id, and `dock_view(dock)` shows the dock once in the main window.
+
+The user drags a tab to reorder it, onto the middle of another group to join it, or onto an edge to split that group; a preview shows where it lands. Dropping outside every window, a double click on a tab or the pop-out button moves the pane into its own window. Dropping a tab on a dock, or closing the window, puts it back.
+
+- `dock_save(dock)` and `dock_load(dock, text)` keep the layout as JSON: splits (axis, ratio), tab groups (pane ids, active tab) and the windows the dock opened. A pane the text does not name is closed. A bad text changes nothing and returns an error message.
+- `dock_move`, `dock_detach`, `dock_redock`, `dock_select` and `dock_close_pane` do by code what the mouse does. `dock_remove_pane` forgets a pane whose code is gone.
+- A structure change builds the panes of the affected windows again; choosing a tab builds only its group. A pane keeps its state in the app's signals, not in its widgets.
+
+Tests drive a dock with `send_mouse_move`, `send_mouse_down` and `send_mouse_up` on the headless UI and read `dock_save` or the nodes' rectangles (`tests/dock.jai`).
+
+## Popups and menus
+
+A popup is a node tree on an overlay layer above the main tree. `popup(ui, anchor, data, build, options)` opens one at `anchor` (a rectangle or a point; `Popup_Options.placement` is `.BELOW`, `.AT_POINT`, `.RIGHT_OF` or `.FILL`) and returns a `Popup` handle. It flips to the other side when it would not fit and is clamped to the window. It gets input first: a click outside or Escape closes it, and `close_popup(handle)` does it by code. A handle that is already closed is safe to use. A handler may close its own popup.
+
+- `open_menu(ui, items, anchor)` and `context_menu(ui, items)` (at the pointer) show a list of `Menu_Entry`: `label`, `shortcut`, `icon`, `enabled`, `checked`, `separator` (`menu_separator()`), `on_select` and `submenu`. Up, Down, Home, End, Enter, Left and Right work; a submenu opens on hover.
+- `menu_bar(menus)` is a row of `Menu_Bar_Menu` titles. While one is open, hovering another switches to it.
+- `dropdown(choices, selected)` is a combo box over a `Signal(int)`.
+- `tooltip(node, text)` shows after the pointer rests on the node for `TOOLTIP_DELAY_SECONDS` of the UI's clock. Tests advance `ui.now` instead of sleeping.
+
+## Icons
+
+`Icon` is a set of vector icons: tools, entity and component kinds, file types, actions and console levels. They are strokes and polygons, not images or fonts, so they stay crisp at any scale. `icon(kind, .{size, color, muted})` is a widget, `draw_icon(ui, kind, rect, color)` draws one from a `paint` proc, and `Button_Options.icon`, `Tab_Options.icon` and `Menu_Entry.icon` take one. A new icon is an `Icon` value and a case in `paint_icon` (`icons.jai`).
+
+## Drawing shapes
+
+`shapes.jai` adds anti-aliased `draw_line`, `draw_polyline`, `draw_triangle`, `draw_polygon` (convex), `draw_circle`, `draw_circle_outline`, `draw_ellipse`, `draw_arc`, `draw_rect_gradient` and `draw_shadow` (a soft blurred shadow). They work in a `paint` proc and render the same on the GPU and in the headless display list.
+
+## Drag and drop
+
+`drag_source(node, kind, label, id, data)` lets the node start a drag after the pointer moves a few points; a plain click still clicks. `drop_target(node, accepts, on_drop, on_hover, can_drop)` takes drops of that `kind` (`""` takes any) and is highlighted while a matching drag is over it; a target of another kind, or one whose `can_drop` check says no, is outlined in the error colour instead (`drop_refused_under_pointer`) and a release over it does nothing. `update_drag_source` changes what a source carries. A ghost with the label follows the pointer, and Escape cancels. `dragging(ui)` returns the payload while a drag runs. Dock tab dragging is separate and unchanged.
+
+## Style and motion
+
+`Node_Style` has `gradient` (the end colour of a top-to-bottom or angled gradient), `shadow`, `highlight` (an inner top line), `outline` with `outline_width` and `outline_offset` (a focus ring), and `opacity` (0 is opaque; children inherit it). Buttons, tabs, checkboxes, list items and text fields ease hover, press and focus over `ui.transition_seconds` of the UI's clock; a node opts in with `animated`. `animating(ui)` says whether any is still moving, and `needs_frame` stays true until they settle, so an idle UI draws nothing. A headless UI has no transition unless `Headless_Options.animate` is set; tests then advance `ui.now` and read `Interaction.hover_t`, `press_t` and `focus_t`. The focus ring shows for keyboard focus only.
+
+Labels end in "…" when their cell is too narrow (`Text_Options.no_elide` turns it off; `fit_text` does it by hand). `vertical_separator(height)` is a rule for toolbars. `slider(value, options)` is a drag-and-keyboard slider over a `Signal(float)`. A scroll container draws a thin thumb when its content overflows.
+
+## Theme
+
+Every color, spacing (padding, gap, radius, divider and control sizes) and font size comes from `Theme`. `set_theme(ui, theme)` repaints all windows. `default_theme(mode)` has `.DARK`, `.LIGHT`, `.MIDNIGHT` and `.HIGH_CONTRAST`. The dark and light themes use a few elevation steps (`background`, `surface`, `surface_raised`, `surface_overlay`), a blue accent, and soft `outline`, `outline_strong`, `shadow` and `highlight` colours; `radius_small`, `radius` and `radius_large` set the corners. `theme_to_json(theme)` and `theme_from_json(text, base)` read and write a theme file: colors are `"#RRGGBB"` or `"#RRGGBBAA"`, sizes are numbers, and a field the text leaves out keeps its value in `base`.
+
+## Changing it
+
+- New widget: call `widget(kind, role, style)`, or `begin_container` and `end_container`. Set what it needs on the node (`pointer`, `focusable`, `text`, `paint`, `on_click`, `on_input`). A `.LEAF` node's `paint` and `measure` procs run under a tracker, so any signal they `get` repaints or re-measures that node alone.
+- Node style defaults live in `Theme` (`theme.jai`). Layout is in `layout.jai`, text in `text.jai`, text editing in `text_edit.jai` and rendering in `render.jai`.
+- New draw primitive: add a `Draw_Kind`, a case in `encode`, and the shader in `render.jai`.
+- A focusable widget that ends layout with zero size is reported once as a warning naming its role and label. `#import "Extensions/UI"(DEBUG_WARNINGS = false)` turns it off.
+- Text layout changes must keep width, byte offsets, hit testing and drawing in step. Test them with a real font; synthetic metrics have no kerning.
+- Gotchas:
+  - A widget's own rectangle is final only after the frame that laid it out.
+  - A `for_expansion` container inside a `for` named `it` needs a different loop name.
+  - A string a node keeps must outlive the frame that set it. `set_text` copies it.
+  - Read signals with `get` only inside a binding, a memo, an effect or a leaf `paint` or `measure`. A `get` in `build` reads once and tracks nothing.
+  - The display list is in points, and the renderer multiplies by `ui.text.scale`.

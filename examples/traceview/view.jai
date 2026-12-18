@@ -188,7 +188,7 @@ flame :: (app: *App) {
 }
 
 // The flame view is as tall as the selected frame's deepest call.
-measure_flame :: (ui: *UI_State, node: *Node) -> Vector2 {
+measure_flame :: (ui: *UI_State, node: *Node) -> Vec2 {
     app := cast(*App) node.paint_data;
     boxes := Model.flame_layout(*app.trace.frames[get(app.selected)]);
 

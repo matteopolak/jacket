@@ -9,7 +9,7 @@
 // Unix targets (Linux, macOS) ask the system to start the program with `posix_spawnp`, which does not copy this program, and
 // report a signal-killed child as `SIGNALED`; Windows builds one command line, and reports everything as `EXITED`. A child
 // started with `kill_process_if_parent_exits` (the default) does not outlive this program: it is killed when the program ends
-// through `exit` or by returning from `main`, and within a fifth of a second after the program is killed or crashes. There is
+// through `exit` or by returning from `main`, and as soon as the system closes the program's pipes after the program is killed or crashes. There is
 // no wasm backend.
 //
 // ```jai,only(linux, macos)

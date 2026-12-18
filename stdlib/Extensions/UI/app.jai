@@ -14,14 +14,8 @@ App_Options :: struct {
     fonts: bool = true; // load the platform's fonts; run_app returns false, naming JAI_UI_FONT, when none can be found
     menus: [] Menu_Item; // borrowed until the app loop returns; native clicks send matching keys
     frame_limit: int; // stop after this many frames (0: run until the window closes); for smoke tests
-}
-
-// What `run_app` can tell the app about the window.
-App_Window :: struct {
-    ui: *UI_State;
-    window: Window_Type;
-    renderer: *Renderer;
-    frames: int;
+    vsync := true; // wait for the display before showing a frame; change it later with `set_vsync`
+    gpu: *Gpu; // the GPU the app shares with the UI, such as an engine's device; null makes one for the run
 }
 
 // Open a window, run `build` once and run frames until the window closes. A frame runs only when
@@ -84,12 +78,14 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 
     defer detach_text_input(window);
     ui.native_window = window;
-    defer ui.native_window = WT.INVALID_WINDOW;
+    defer ui.native_window = NO_WINDOW;
     menu := create_native_menu(window, options.menus);
 
     defer destroy_native_menu(menu);
 
     set_theme(ui, default_theme(options.theme));
+
+    ui.system_fonts = options.fonts;
 
     if options.fonts {
         error := load_system_fonts(*ui.text);
@@ -106,6 +102,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
     clipboard_window = window;
     ui.hooks.clipboard_get = platform_clipboard_get;
     ui.hooks.clipboard_set = platform_clipboard_set;
+    ui.hooks.create_window = platform_create_window;
 
     point_w, point_h := window_points(window);
     pixel_w, pixel_h := webgpu_window_size(window);
@@ -115,26 +112,62 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
     ui.size = .{ cast(float) point_w, cast(float) point_h };
     mount(ui, app, build);
 
-    renderer := create_window_renderer(window, pixel_w, pixel_h);
+    gpu := options.gpu;
+
+    if !gpu {
+        gpu = create_gpu(window);
+
+        if !gpu {
+            print("UI: no GPU or surface is available for the window\n");
+            return false;
+        }
+    }
+
+    defer if !options.gpu close(gpu);
+
+    ui.vsync = options.vsync;
+    renderer := create_window_renderer(window, pixel_w, pixel_h, gpu, ui.vsync);
 
     if !renderer {
         print("UI: no GPU or surface is available for the window\n");
         return false;
     }
 
-    defer close(renderer);
+    ui.gpu = gpu;
+    ui.live = true;
+    ensure_first_window(ui);
 
-    last_x := -1.0;
-    last_y := -1.0;
+    first := ui.windows[0];
+
+    first.native = window;
+    first.renderer = renderer;
+    first.scale = scale;
+
+    // The renderers go before the GPU they borrow, the extra windows before the first one.
+    defer {
+        ui.live = false;
+        ui.gpu = null;
+        first.renderer = null;
+    }
+
+    defer close(renderer);
+    defer release_other_windows(ui);
+
+    watch_pixel_scale(window);
+    refresh_geometry(first);
+
     frames := 0;
-    must_draw := true;
+
+    first.must_draw = true;
 
     push_ui(ui);
     defer pop_ui();
 
     while !ui.quit {
         update_events();
-        ui.now = seconds_since_init();
+        now := seconds_since_init();
+
+        for win: ui.windows win.ui.now = now;
 
         while true {
             action := poll_native_menu(menu);
@@ -143,57 +176,78 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
             send_menu_action(ui, options.menus, action);
         }
 
-        for get_window_resizes() {
-            pixel_w, pixel_h = webgpu_window_size(window);
-            point_w, point_h = window_points(window);
-            resize_target(renderer, pixel_w, pixel_h);
-            set_scale(*ui.text, ifx point_w > 0 then cast(float) pixel_w / point_w else 1.0);
-            resize(ui, cast(float) point_w, cast(float) point_h);
-            invalidate_all_paint(ui.root);
-            must_draw = true;
+        // A window that moved or changed size may also have a new monitor and so a new scale.
+        for get_window_resizes() sync_native_window(ui, it.window);
+
+        for get_window_moves() {
+            refresh_geometry(window_for_native(ui, it.window));
+            sync_native_window(ui, it.window);
         }
 
-        x, y, ok := get_mouse_pointer_position(window, false);
+        for scale_events sync_native_window(ui, it.window);
 
-        if ok && (cast(float) x != last_x || cast(float) y != last_y) {
-            last_x = cast(float) x;
-            last_y = cast(float) y;
-            send_mouse_move(ui, last_x, last_y);
-        }
+        poll_pointers(ui);
 
         composition_index := 0;
 
         for index: 0..events_this_frame.count {
             while composition_index < composition_events.count && composition_events[composition_index].position == index {
                 event := composition_events[composition_index];
-                if event.window == window send_composition(ui, event.text, event.commit, event.cancel, event.cursor);
+                target := window_for_native(ui, event.window);
+                if target send_composition(target.ui, event.text, event.commit, event.cancel, event.cursor);
                 composition_index += 1;
             }
 
-            if index < events_this_frame.count translate_event(ui, events_this_frame[index]);
+            if index < events_this_frame.count route_event(ui, events_this_frame[index]);
         }
 
-        if !needs_frame(ui) && !must_draw {
-            sleep_milliseconds(4);
+        work := false;
+
+        for win: ui.windows {
+            if !win.closing && (win.must_draw || needs_frame(win.ui)) work = true;
+        }
+
+        if !work {
+            reap_windows(ui);
+
+            // Look for input often while the user is here; behind another app, a few times a frame.
+            sleep_milliseconds(ifx app_focused(ui) then IDLE_WAIT_MS else BACKGROUND_WAIT_MS);
             continue;
         }
 
-        redraw := must_draw;
-
-        must_draw = false;
         reset_temporary_storage();
-        drew := frame(ui);
 
-        set_text_input_rect(window, ui.ime_active, ui.ime_rect.x, ui.ime_rect.y, ui.ime_rect.h);
+        index := 0;
 
-        if drew || redraw {
-            if present(renderer, ui, ui.theme_value.background) {
-                frames += 1;
-            } else {
-                must_draw = true;
-                sleep_milliseconds(16);
+        while index < ui.windows.count {
+            win := ui.windows[index];
+
+            index += 1;
+
+            if win.closing || !win.renderer continue;
+
+            target := win.ui;
+
+            if !win.must_draw && !needs_frame(target) continue;
+
+            redraw := win.must_draw;
+
+            win.must_draw = false;
+            drew := frame(target);
+
+            set_text_input_rect(win.native, target.ime_active, target.ime_rect.x, target.ime_rect.y, target.ime_rect.h);
+
+            if drew || redraw {
+                if present(win.renderer, target, target.theme_value.background) {
+                    if target == ui frames += 1;
+                } else {
+                    win.must_draw = true;
+                    sleep_milliseconds(16);
+                }
             }
         }
+
+        reap_windows(ui);
 
         if options.frame_limit > 0 && frames >= options.frame_limit break;
     }
@@ -230,6 +284,109 @@ send_menu_action :: (ui: *UI_State, items: [] Menu_Item, action: u16) {
 #scope_module
 
 clipboard_window: Window_Type;
+
+// Make the OS window and surface for a window `open_window` is adding to a running app.
+open_native :: (owner: *UI_State, win: *UI_Window, options: Window_Options) -> bool {
+    native := options.native;
+
+    if native == NO_WINDOW {
+        #if OS == .LINUX default := 0;
+        else default := -1;
+
+        if !owner.hooks.create_window return false;
+
+        native = owner.hooks.create_window(options.width, options.height, options.title, ifx options.positioned then options.x else default, ifx options.positioned then options.y else default);
+        win.owns_native = true;
+    }
+
+    if native == NO_WINDOW return false;
+
+    point_w, point_h := window_points(native);
+    pixel_w, pixel_h := webgpu_window_size(native);
+
+    win.renderer = create_window_renderer(native, pixel_w, pixel_h, owner.gpu, owner.vsync);
+
+    if !win.renderer {
+        if win.owns_native close_window(native);
+        return false;
+    }
+
+    win.native = native;
+    win.ui.native_window = native;
+    win.scale = ifx point_w > 0 then cast(float) pixel_w / point_w else 1.0;
+    win.ui.size = .{ cast(float) point_w, cast(float) point_h };
+    win.last_x = -1;
+    win.last_y = -1;
+    win.must_draw = true;
+    refresh_geometry(win);
+    watch_pixel_scale(native);
+
+    return true;
+}
+
+// Read where the OS put a window.
+refresh_geometry :: (win: *UI_Window) {
+    if !win || win.native == NO_WINDOW return;
+
+    x, y, _, _, ok := get_dimensions(win.native, false);
+
+    if ok {
+        win.x = cast(float) x;
+        win.y = cast(float) y;
+    }
+}
+
+// The size or the monitor of an OS window changed: match its surface, layout and scale to it.
+sync_native_window :: (owner: *UI_State, native: Window_Type) {
+    win := window_for_native(owner, native);
+
+    if !win || !win.renderer return;
+
+    target := win.ui;
+    pixel_w, pixel_h := webgpu_window_size(win.native);
+    point_w, point_h := window_points(win.native);
+
+    // jailint: allow(float_equality): sizes are whole points, so any difference is a real resize
+    if pixel_w != win.renderer.width || pixel_h != win.renderer.height || cast(float) point_w != target.size.x || cast(float) point_h != target.size.y {
+        resize_target(win.renderer, pixel_w, pixel_h);
+        resize(target, cast(float) point_w, cast(float) point_h);
+        if target.root invalidate_all_paint(target.root);
+        win.must_draw = true;
+    }
+
+    set_window_scale(owner, win.id, ifx point_w > 0 then cast(float) pixel_w / point_w else 1.0);
+}
+
+// Send each OS window the pointer position it should know. A window hears it while the pointer is over
+// it, while one of its buttons is held (drag capture), and once more as the pointer leaves.
+poll_pointers :: (owner: *UI_State) {
+    for win: owner.windows {
+        if win.closing || win.native == NO_WINDOW continue;
+
+        x, y, ok := get_mouse_pointer_position(win.native, false);
+
+        if !ok continue;
+
+        target := win.ui;
+        inside := x >= 0 && y >= 0 && cast(float) x < target.size.x && cast(float) y < target.size.y;
+        held := target.input.mouse_down || target.other_pressed != null;
+        moved := x != cast(int) win.last_x || y != cast(int) win.last_y; // both hold whole pixels
+
+        if moved && (inside || held || win.pointer_inside) {
+            win.last_x = cast(float) x;
+            win.last_y = cast(float) y;
+            send_mouse_move(target, win.last_x, win.last_y);
+        }
+
+        win.pointer_inside = inside;
+    }
+}
+
+// Close every window but the first, with their renderers, before the GPU goes.
+release_other_windows :: (owner: *UI_State) {
+    for win: owner.windows if win.ui != owner win.closing = true;
+    reap_windows(owner);
+}
 
 window_points :: (window: Window_Type) -> width: s32, height: s32 {
     _, _, w, h, ok := get_dimensions(window, false);
@@ -278,6 +435,10 @@ translate_event :: (ui: *UI_State, event: Event) {
     }
 }
 
+platform_create_window :: (width: int, height: int, title: string, x: int, y: int) -> Window_Type {
+    return create_window(width, height, title, x, y);
+}
+
 platform_clipboard_get :: () -> string {
     #if OS == .LINUX {
         text := os_clipboard_get_text(clipboard_window);
@@ -303,8 +464,8 @@ copy_string_to_temp :: (text: string) -> string {
 }
 
 // A wheel notch is 120 units on Windows and Linux; it scrolls this many points.
+IDLE_WAIT_MS: s32 : 4;
+BACKGROUND_WAIT_MS: s32 : 25;
+
 WHEEL_NOTCH_UNITS :: 120.0;
 WHEEL_NOTCH_POINTS :: 40.0;
-
-#scope_file
-WT :: #import "Window_Type";

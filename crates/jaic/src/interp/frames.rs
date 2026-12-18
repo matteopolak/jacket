@@ -339,6 +339,7 @@ impl Interp {
             code::Form {
                 straighten: (self.profile.is_none() || !profile::exact()) && self.lines.is_none(),
                 debug: self.debugging(),
+                fuse: self.profile.is_none() && self.lines.is_none() && !self.debugging(),
             },
             &self.layout,
             self.addresses,

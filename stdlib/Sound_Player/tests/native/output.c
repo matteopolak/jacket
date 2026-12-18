@@ -62,16 +62,31 @@ int main(int argc, char **argv) {
             CHECK(paused >= 0);
             wait_ms();
             CHECK(audio_output_buffered(output) == paused);
-#if defined(_WIN32) || defined(__APPLE__)
+#if defined(__APPLE__)
             /* Paused, nothing finishes: fill every free slot, then a full queue is refused. */
             int slots = audio_output_free_slots(output);
             CHECK(slots > 0);
             for (int i = 0; i < slots; ++i) CHECK(audio_output_submit(output, silence, 4096) == 0);
             CHECK(audio_output_free_slots(output) == 0);
             CHECK(audio_output_submit(output, silence, 4096) == -2);
+#elif defined(_WIN32)
+            /* Paused, nothing plays: the one shared buffer fills, then a submit is refused. */
+            CHECK(audio_output_free_slots(output) > 0);
+            int64_t submits = audio_output_capacity(output) / 4096 + 1, status = 0;
+            for (int64_t i = 0; i <= submits && status == 0; ++i) status = audio_output_submit(output, silence, 4096);
+            CHECK(status == -2);
+            CHECK(audio_output_clear(output) == 0 && audio_output_buffered(output) == 0);
 #endif
             CHECK(audio_output_set_active(output, 1) == 0);
         } else printf("native-manual-pause-unsupported (%d)\n", pause_status);
+        /* Resuming a full queue frees slots as buffers play; wait for room (bounded) before filling. */
+        for (int i = 0; i < 200 && audio_output_free_slots(output) < 1; ++i) wait_ms();
+        CHECK(audio_output_free_slots(output) > 0);
+        /* Clearing drops what is queued and keeps the stream playing. */
+        CHECK(audio_output_submit(output, silence, count) == 0);
+        CHECK(audio_output_clear(output) == 0);
+        CHECK(audio_output_buffered(output) < count / 2);
+        CHECK(audio_output_submit(output, silence, 4096) == 0);
         CHECK(audio_output_poll(output, 1) == 0);
         CHECK(audio_output_close(output) == 0);
     }

@@ -6,6 +6,7 @@
 #import "Extensions/Testing";
 #import "Extensions/Linear";
 #import "Extensions/Geometry";
+Tolerance_Geometry :: #import "Extensions/Geometry";
 #import "Math";
 #import,dir "generators";
 
@@ -65,7 +66,7 @@ segments_touching_at_an_end_count_within_any_tolerance :: () {
 } @test
 
 a_segment_resting_on_a_plane_or_a_face_is_found_within_a_tolerance :: () {
-    ground := from_point_normal(Plane3, Vec3.ZERO, Vec3.Y);
+    ground := from_point_normal(Tolerance_Geometry.Plane3, Vec3.ZERO, Vec3.Y);
 
     // Both ends a hair above, the lowest at 1e-6.
     above := Segment3.{ Vec3.{ 0, 1.0e-6, 0 }, Vec3.{ 3, 2, 0 } };
@@ -236,7 +237,7 @@ a_segment_is_within_a_tolerance_of_a_sphere_when_the_search_says :: (s: Segment3
 } @test @property(400) @generate(any_segment3) @generate(any_sphere3) @generate(any_tolerance)
 
 a_segment_is_within_a_tolerance_of_a_plane_when_the_search_says :: (s: Segment3, where: Vec3, facing: Vec3, tolerance: float32) {
-    plane := from_point_normal(Plane3, where, facing);
+    plane := from_point_normal(Tolerance_Geometry.Plane3, where, facing);
 
     assume(length(plane.normal) > 0.5);
     agrees_with_the_search(s, plane, tolerance);

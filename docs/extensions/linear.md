@@ -56,7 +56,7 @@ Linear has the scalar functions and constants game code needs, so `#import "Exte
 
 | Group | Names |
 | --- | --- |
-| Constants | `PI TAU HALF_PI EPSILON` as `float32`; `DPI DTAU DHALF_PI DEPSILON` as `float64` |
+| Constants | `PI TAU HALF_PI EPSILON FLOAT_MAX` as `float32`; `DPI DTAU DHALF_PI DEPSILON DFLOAT_MAX` as `float64` |
 | Trigonometry | `sin cos tan asin acos atan atan2` |
 | Roots and powers | `sqrt exp log pow` |
 | Rounding | `floor ceil round trunc fract` |

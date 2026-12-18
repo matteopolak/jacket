@@ -77,6 +77,75 @@ inserting_a_box_pairs_it_with_its_neighbor :: () {
     }
 } @test
 
+// ---- Inspecting ----
+
+Visited :: struct {
+    first: Aabb3;
+    leaves: [..] Aabb3;
+    inner: int;
+    inner_area: float32;
+}
+
+record_box :: (box: Aabb3, leaf: bool, data: *void) {
+    visited := cast(*Visited) data;
+
+    if visited.leaves.count == 0 && visited.inner == 0 visited.first = box;
+
+    if leaf {
+        array_add(*visited.leaves, box);
+    } else {
+        visited.inner += 1;
+        visited.inner_area += surface_area(box);
+    }
+}
+
+// Every item's box comes once as a leaf, the root comes first and holds them all, and the inner
+// boxes are the ones the cost adds up, after a build and after edits.
+visiting_a_tree_gives_every_leaf_once_and_the_root_first :: () {
+    items := diagonal(40);
+
+    defer array_free(items);
+    bvh: Bvh(3, float32, int);
+
+    build(*bvh, items);
+    defer free(*bvh);
+
+    for edited: 0..1 {
+        if edited {
+            for items if it_index % 4 == 0 delete(*bvh, it.handle);
+            for items if it_index % 4 == 1 move(*bvh, it.handle, .{ Vec3.{ 50, 0, 0 }, Vec3.{ 51, 2, 1 } });
+        }
+
+        visited: Visited;
+
+        defer array_free(visited.leaves);
+        visit_boxes(*bvh, record_box, *visited);
+
+        expect(visited.leaves.count == bvh.items.count, tprint("% leaves for % items", visited.leaves.count, bvh.items.count));
+        expect(visited.inner == bvh.items.count - 1, tprint("% inner boxes", visited.inner));
+        expect(visited.inner_area == cost(*bvh), tprint("inner area % against cost %", visited.inner_area, cost(*bvh)));
+
+        whole: Aabb3;
+
+        for bvh.items {
+            whole = merge(whole, it.box);
+            found := 0;
+
+            for leaf: visited.leaves if leaf == it.box found += 1;
+
+            expect(found >= 1, tprint("item % is not a leaf", it.handle));
+        }
+
+        expect(visited.first == whole, "the root comes first");
+    }
+
+    nothing: Bvh(3, float32, int);
+    visited: Visited;
+
+    visit_boxes(*nothing, record_box, *visited);
+    expect(visited.leaves.count == 0 && visited.inner == 0, "an empty tree has no boxes");
+} @test
+
 // ---- Allocators ----
 
 // Boxes along a diagonal, 40 of them, each overlapping its neighbors.

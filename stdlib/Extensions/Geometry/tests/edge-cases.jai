@@ -4,6 +4,7 @@
 #import "Extensions/Testing";
 #import "Extensions/Linear";
 #import "Extensions/Geometry";
+Edge_Geometry :: #import "Extensions/Geometry";
 #import "Math";
 Geometry :: #import "Extensions/Geometry";
 
@@ -20,7 +21,7 @@ a_long_thin_triangle_keeps_accurate_barycentric_weights :: () {
     };
     p := Vec3.{ 6.040508, 6.850097, 7.538824 };
     w, ok := barycentric(t, p);
-    flat := closest_point(Plane3.{ normal = normal(t), offset = dot(normal(t), t.a) }, p);
+    flat := closest_point(Edge_Geometry.Plane3.{ normal = normal(t), offset = dot(normal(t), t.a) }, p);
     rebuilt := from_barycentric(t, w);
 
     print("weights % rebuilt % expected %\n", w, rebuilt, flat);
@@ -108,7 +109,7 @@ an_empty_box_is_never_hit :: () {
 } @test
 
 a_ray_hits_a_plane_from_either_side_and_misses_when_parallel :: () {
-    ground := from_point_normal(Plane3, Vec3.ZERO, Vec3.Y);
+    ground := from_point_normal(Edge_Geometry.Plane3, Vec3.ZERO, Vec3.Y);
     down, ok := raycast(Ray3.{ origin = Vec3.{ 0, 3, 0 }, direction = Vec3.NEG_Y }, ground);
 
     expect(ok && down.distance == 3 && down.normal == Vec3.Y, "from above");
@@ -315,15 +316,15 @@ bounds_of_each_shape :: () {
 } @test
 
 planes_lines_and_constructors :: () {
-    p := plane_through(Plane3, Vec3.{ 0, 1, 0 }, Vec3.{ 1, 1, 0 }, Vec3.{ 0, 1, 1 });
+    p := plane_through(Edge_Geometry.Plane3, Vec3.{ 0, 1, 0 }, Vec3.{ 1, 1, 0 }, Vec3.{ 0, 1, 1 });
 
     expect(p.normal == Vec3.NEG_Y || p.normal == Vec3.Y, "plane through three points");
-    expect(plane_through(Plane3, Vec3.ZERO, Vec3.X, Vec3.{ 2, 0, 0 }).normal == Vec3.ZERO, "collinear points");
+    expect(plane_through(Edge_Geometry.Plane3, Vec3.ZERO, Vec3.X, Vec3.{ 2, 0, 0 }).normal == Vec3.ZERO, "collinear points");
     l := line_through(Line2, Vec2.{ 0, 1 }, Vec2.{ 1, 1 });
 
     expect(l.normal == Vec2.Y && l.offset == 1 && signed_distance(l, Vec2.{ 5, 4 }) == 3, "line");
     expect(flip(l).normal == Vec2.NEG_Y, "flip");
-    expect(from_point_normal(Plane3, Vec3.ONE, Vec3.ZERO).normal == Vec3.ZERO, "zero normal");
+    expect(from_point_normal(Edge_Geometry.Plane3, Vec3.ONE, Vec3.ZERO).normal == Vec3.ZERO, "zero normal");
     r := ray_through(Ray3, Vec3.ZERO, Vec3.{ 0, 3, 4 });
 
     expect(approx_equal(r.direction, Vec3.{ 0, 0.6, 0.8 }, 1.0e-6), "ray through");
@@ -345,7 +346,7 @@ picking_with_a_camera_ray :: () {
     expect(approx_equal(middle.direction, Vec3.NEG_Z, 1.0e-5) && approx_equal(middle.origin, Vec3.{ 0, 0, 4.5 }, 1.0e-4), tprint("%", middle));
 
     corner := ray_from_ndc_zo(inverse_vp, Vec2.{ 1, 1 });
-    hit, found := raycast(corner, Plane3.{ normal = Vec3.Z, offset = 0 });
+    hit, found := raycast(corner, Edge_Geometry.Plane3.{ normal = Vec3.Z, offset = 0 });
 
     expect(found && approx_equal(hit.point, Vec3.{ 5, 5, 0 }, 1.0e-3), tprint("the corner of the screen at the origin plane: %", hit));
 

@@ -5,8 +5,11 @@
 // - `output_directory`, `output_path` find where the repository's tools keep generated data.
 // - `run` starts a program, feeds it input, and returns how it ended with its output; every result is released with one
 //   call, `free_run`. Not on wasm.
+// - `replace_process` runs another program in place of this one, keeping the process id. Not on wasm.
+// - `open_library`, `find_symbol` and `close_library` load a shared library and look up its procedures. Not on wasm.
 // - `random_bytes` fills a buffer from the system's secure random generator. Not on wasm.
 // - `host_name`, `user_name` name the machine and the user, and `process_id` the running program. Not on wasm. For the processor count see `Extensions/Io`.
+// - `Instruction_Counter` counts the instructions the thread retires, where the machine gives a counter.
 //
 // ```jai,skip_on(wasm)
 // assert(has_environment_variable("PATH"));
@@ -79,11 +82,14 @@ output_path :: (relative: string) -> string {
     return tprint("%/%", output_directory(), relative);
 }
 
-#if OS != .WASM {
+#if OS != .WASM && OS != .NONE {
     #load "run.jai";
     #load "host.jai";
     #load "random.jai";
+    #load "library.jai";
 }
+
+#load "instructions.jai";
 
 #scope_file
 

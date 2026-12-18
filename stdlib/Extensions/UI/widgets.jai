@@ -114,10 +114,13 @@ stack :: (style: Node_Style = .{}) -> Widget_Container {
 panel :: (style: Node_Style = .{}) -> Widget_Container {
     node := begin_container(.VERTICAL, .GROUP, style);
 
-    if style.background.w == 0 {
+    if style.background.a == 0 {
         bind(node, node, (node: *Node, bound: *Node) {
+            t := theme();
             s := node.style;
-            s.background = theme().surface;
+            s.background = t.surface;
+            s.border = t.border_width;
+            s.border_color = t.outline;
             set_style(node, s);
         });
     }
@@ -161,9 +164,10 @@ Text_Options :: struct {
     grow: float;
     muted: bool; // use the theme's muted text colour
     padding: float;
+    no_elide: bool; // draw all of the text even when it does not fit, instead of ending in "…"
 }
 
-// One line of text.
+// One line of text. When the cell it sits in is too narrow it ends in "…" (see `fit_text`).
 //
 // - text: the text. It is copied.
 // - options: size, colour and font.
@@ -183,6 +187,7 @@ label :: (text: string, options: Text_Options = .{}) -> *Node {
     style.padding = options.padding;
 
     node := widget(.TEXT, .TEXT, style);
+    node.no_elide = options.no_elide;
 
     // Its text names it, so it keeps no copy as a label (see `label_of`).
     set_text(node, text);
@@ -262,6 +267,8 @@ Button_Options :: struct {
     width: float;
     enabled: bool = true;
     on_click: Handler; // runs when the button is clicked, or Enter or Space press it while focused
+    icon: Icon; // drawn before the caption; with an empty caption the button is just the icon
+    tooltip: string; // shown after the pointer rests on the button; it is copied
 }
 
 // A push button.
@@ -284,17 +291,22 @@ Button_Options :: struct {
 // assert(clicks == 1);
 // ```
 button :: (text: string, options: Button_Options = .{}) -> *Node {
+    if options.icon != .NONE return icon_button(text, options);
+
     node := widget(.TEXT, .BUTTON, .{});
 
     set_text(node, text);
     set_label(node, text);
     node.focusable = options.enabled;
+    node.animated = true;
     node.pointer = options.enabled;
     if options.enabled node.on_click = options.on_click;
 
     look := scoped_new(Button_Look);
     look.options = options;
     bind(node, look, button_look);
+
+    if options.tooltip.count tooltip(node, options.tooltip);
 
     return node;
 }
@@ -324,10 +336,7 @@ button :: (text: string, options: Button_Options = .{}) -> *Node {
 // assert(find_role(*ui, .CHECKBOX).value == "checked");
 // ```
 checkbox :: (value: *Signal(bool), text: string = "", on_change: Handler = .{}) -> *Node {
-    t := theme();
-
     style: Node_Style;
-    style.gap = t.gap / 2;
     style.align = .CENTER;
     node := begin_container(.HORIZONTAL, .CHECKBOX, style);
 
@@ -338,6 +347,7 @@ checkbox :: (value: *Signal(bool), text: string = "", on_change: Handler = .{}) 
     data.on_change = on_change;
 
     node.focusable = true;
+    node.animated = true;
     node.pointer = true;
     node.on_click = handler(data, (data: *Checkbox_Data) {
         set(data.value, !peek(data.value));
@@ -346,11 +356,18 @@ checkbox :: (value: *Signal(bool), text: string = "", on_change: Handler = .{}) 
     set_label(node, text);
 
     bind(node, data, (data: *Checkbox_Data, node: *Node) {
+        style := node.style;
+        style.gap = theme().gap / 2;
+        set_style(node, style);
         set_value(node, ifx get(data.value) then "checked" else "unchecked");
     });
 
     box := widget(.LEAF, .CUSTOM, .{});
-    box.paint_size = .{ 16, 16 };
+    box.measure = (ui: *UI_State, box: *Node) -> Vec2 {
+        size := theme().control_size - 2; // a little under an icon, so it sits quietly in a row
+        return .{ size, size };
+    };
+
     box.paint = checkbox_paint;
     box.paint_data = data;
 
@@ -455,6 +472,23 @@ list_item :: (text: string, selected: *Memo(bool), options: List_Item_Options = 
     return list_item_node(text, flag(selected), options);
 }
 
+// A one point rule down the parent: a divider between toolbar groups. `separator` gives the same in a
+// column or row, but a row that centres its children leaves that one no height; this has one.
+vertical_separator :: (height: float = 16) {
+    style: Node_Style;
+    style.background = theme().outline;
+    style.width = 1;
+    style.height = height;
+
+    node := widget(.LEAF, .SEPARATOR, style);
+
+    bind(node, node, (node: *Node, bound: *Node) {
+        s := node.style;
+        s.background = theme().outline;
+        set_style(node, s);
+    });
+}
+
 // A one point rule across the parent's axis.
 separator :: () {
     ui := context.ui;
@@ -511,12 +545,22 @@ spacer :: (grow: float = 1) {
 tab_bar :: (style: Node_Style = .{}) -> Widget_Container {
     s := style;
     s.clip = true;
+
+    // Unless the style says otherwise, the tabs sit a little in from the edges, centred.
+    if s.padding == 0 && s.padding_x == 0 && s.padding_y == 0 {
+        s.padding_x = 4;
+        s.padding_y = 3;
+    }
+
+    if s.gap == 0 s.gap = 2;
+    if s.align == .STRETCH s.align = .CENTER;
+
     node := begin_container(.HORIZONTAL, .TAB_LIST, s);
 
-    if style.background.w == 0 {
+    if style.background.a == 0 {
         bind(node, node, (node: *Node, bound: *Node) {
             s := node.style;
-            s.background = theme().surface;
+            s.background = theme().background;
             set_style(node, s);
         });
     }
@@ -532,6 +576,7 @@ tab_bar :: (style: Node_Style = .{}) -> Widget_Container {
 // ```
 Tab_Options :: struct {
     closable: bool;
+    icon: Icon; // drawn before the caption
     on_select: Handler; // the tab was clicked
     on_close: Handler; // its close button was clicked
 }
@@ -747,15 +792,15 @@ for_expansion :: (s: Split_Pane, body: Code, flags: For_Flags) #expand {
 divider :: (s: Split_Pane) {
     horizontal := s.axis == .HORIZONTAL;
 
-    style: Node_Style;
-
-    if horizontal style.width = DIVIDER_WIDTH;
-    else style.height = DIVIDER_WIDTH;
-
-    node := widget(.LEAF, .SEPARATOR, style);
+    node := widget(.LEAF, .SEPARATOR, .{});
     node.pointer = true;
+    node.animated = true;
     node.cursor = ifx horizontal then Cursor_Kind.RESIZE_HORIZONTAL else Cursor_Kind.RESIZE_VERTICAL;
     node.paint = divider_paint;
+    node.measure = (ui: *UI_State, node: *Node) -> Vec2 {
+        size := theme().divider_size;
+        return ifx node.parent.axis == .HORIZONTAL then Vec2.{ size, 0 } else Vec2.{ 0, size };
+    };
 
     data := scoped_new(Divider_Data);
     data.split = s.node;
@@ -766,7 +811,148 @@ divider :: (s: Split_Pane) {
     node.on_input = .{ divider_input, data };
 }
 
+// The look every input shares (text fields, drop-downs and the like): a soft fill a shade
+// deeper than the panel with no visible border, a little lighter under the pointer, and a ring
+// only while the input is being edited or has keyboard focus. Layout fields are left at zero, so
+// set padding and size on the result.
+//
+// - node: the input; its interaction picks the hover and focus looks. Calling this from a binding
+//   makes the binding follow the interaction and the theme.
+// - editing: the input is taking typed text, so it shows its ring even when clicked into.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     box := widget(.LEAF, .CUSTOM, .{});
+//     set_style(box, input_appearance(box));
+// });
+// frame(*ui);
+// box := find_role(*ui, .CUSTOM);
+// assert(box.style.background.a > 0 && box.style.radius == default_theme().radius);
+// ```
+input_appearance :: (node: *Node, editing := false) -> Node_Style {
+    interaction := interaction_of(node);
+    ring := ifx editing || interaction.focus_visible then interaction.focus_t else 0.0;
+
+    return input_look(interaction.hover_t, ring);
+}
+
+// Draw the box of a check box, as `checkbox` does, for widgets that paint their own: a faint fill
+// and a soft edge when off; the accent with a crisp tick when on, or a dash when `mixed`.
+//
+// - ui: the UI whose display list gets the entries.
+// - rect: the box, in points; about 14 points square reads best.
+// - checked: draw the tick.
+// - hover: 0 to 1, how much the pointer is on it (an interaction's `hover_t`).
+// - mixed: some of what it stands for is on and some off; draws a dash instead of the tick.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// push_ui(*ui);
+// draw_checkbox(*ui, .{ 10, 10, 14, 14 }, true);
+// pop_ui();
+// assert(ui.draw.cmds.count > 1);
+// ```
+draw_checkbox :: (ui: *UI_State, rect: UI_Rect, checked: bool, hover: float = 0, mixed := false) {
+    t := theme();
+    r := rect;
+    radius := min(t.radius_small, r.w / 3);
+
+    if !checked && !mixed {
+        fill := with_alpha(t.text, 0.04 + 0.04 * hover);
+        edge := mix_color(t.surface, t.text, 0.22 + 0.14 * hover);
+        draw_rect(ui, r, fill, radius, t.border_width, edge);
+        return;
+    }
+
+    draw_rect(ui, r, mix_color(t.accent, t.accent_text, 0.12 * hover), radius);
+
+    stroke := max(r.w / 8, 1.5);
+
+    if mixed {
+        draw_line(ui, .{ r.x + r.w * 0.28, r.y + r.h / 2 }, .{ r.x + r.w * 0.72, r.y + r.h / 2 }, stroke, t.accent_text);
+        return;
+    }
+
+    // The tick, through points in the box's own fractions.
+    tick: [3] Vec2 = .[
+        .{ r.x + r.w * 0.26, r.y + r.h * 0.52 },
+        .{ r.x + r.w * 0.43, r.y + r.h * 0.69 },
+        .{ r.x + r.w * 0.75, r.y + r.h * 0.33 },
+    ];
+
+    draw_polyline(ui, tick, stroke, t.accent_text);
+}
+
+// Draw the box of an input with the shared input look, for widgets that paint their own.
+//
+// - ui: the UI whose display list gets the entries.
+// - rect: the input, in points.
+// - hover: 0 to 1, how much the pointer is on it.
+// - ring: 0 to 1, how much it shows its focus ring (while it is edited or has keyboard focus).
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// push_ui(*ui);
+// draw_input_box(*ui, .{ 10, 10, 120, 24 }, hover = 1);
+// pop_ui();
+// assert(ui.draw.cmds.count > 0);
+// ```
+draw_input_box :: (ui: *UI_State, rect: UI_Rect, hover: float = 0, ring: float = 0) {
+    paint_box(ui, rect, input_look(hover, ring));
+}
+
 #scope_module
+
+// The height of a one-line input: a line of body text and the field padding above and below.
+input_height :: (ui: *UI_State) -> float {
+    t := theme();
+    return font_metrics(*ui.text, .SANS, t.font_size).line_height + 2 * t.field_padding;
+}
+
+// The colours of the shared input look for an amount of hover and of focus ring.
+input_look :: (hover: float, ring: float) -> Node_Style {
+    t := theme();
+    fill := mix_color(input_fill(t), t.surface_hover, 0.55 * hover * (1 - ring));
+
+    style: Node_Style;
+    style.radius = t.radius;
+    style.background = fill;
+    style.border = t.border_width;
+    // A hair lighter than the fill at rest, so the edge is felt rather than seen.
+    style.border_color = mix_color(mix_color(fill, t.text, 0.035), t.accent, 0.45 * ring);
+
+    if ring > 0 {
+        style.outline = with_alpha(t.accent, 0.12 * ring);
+        style.outline_width = 2;
+    }
+
+    return style;
+}
+
+// Copy the colours and corners of `look` onto `style`, keeping its layout.
+with_look :: (style: Node_Style, look: Node_Style) -> Node_Style {
+    s := style;
+    s.background = look.background;
+    s.gradient = look.gradient;
+    s.border = look.border;
+    s.border_color = look.border_color;
+    s.radius = look.radius;
+    s.highlight = look.highlight;
+    s.outline = look.outline;
+    s.outline_width = look.outline_width;
+    s.outline_offset = look.outline_offset;
+
+    return s;
+}
+
+// The resting fill of an input: the window's colour, the deepest of the theme's surfaces.
+input_fill :: (t: *Theme) -> Color {
+    return mix_color(t.background, t.surface, 0.15);
+}
 
 // Whether something is true: a constant, a signal or a memo of bool. A widget that reads it inside
 // an effect updates alone when the signal changes.
@@ -806,6 +992,7 @@ list_item_node :: (text: string, selected: Flag, options: List_Item_Options) -> 
     set_text(node, text);
     set_label(node, text);
     node.pointer = true;
+    node.animated = true;
     node.on_click = options.on_click;
 
     look := scoped_new(List_Item_Look);
@@ -817,57 +1004,65 @@ list_item_node :: (text: string, selected: Flag, options: List_Item_Options) -> 
 }
 
 tab_node :: (text: string, active: Flag, dirty: Flag, options: Tab_Options) -> *Node {
-    t := theme();
-
     style: Node_Style;
-    style.padding_x = t.padding + 2;
-    style.padding_y = TAB_PADDING;
-    style.gap = TAB_PADDING;
     style.align = .CENTER;
     node := begin_container(.HORIZONTAL, .TAB, style);
 
     defer end_container(context.ui);
 
     node.pointer = true;
+    node.animated = true;
     node.on_click = options.on_select;
     set_label(node, text);
 
     look := scoped_new(Tab_Look);
     look.active = active;
     look.dirty = dirty;
+    look.tab = node;
     bind(node, look, tab_look);
+
+    if options.icon != .NONE {
+        tab_icon := icon(options.icon, .{ size = 14 });
+
+        bind(tab_icon, look, (look: *Tab_Look, tab_icon: *Node) {
+            data := cast(*Icon_Data) tab_icon.paint_data;
+            data.options.color = tab_text_color(look);
+            invalidate_paint(tab_icon);
+        });
+    }
 
     caption := label(text);
 
     bind(caption, look, (look: *Tab_Look, caption: *Node) {
         style := caption.text_style;
-        style.color = ifx read_flag(look.active) then theme().text else theme().text_muted;
+        style.color = tab_text_color(look);
         set_text_style(caption, style);
     });
 
+    // A tab that can never be closed nor dirty has nothing after its caption.
+    if !options.closable && !dirty.cell && !dirty.fixed return node;
+
+    // The close button, or the unsaved dot in its place: one square slot, so every tab lines up.
+    mark := widget(.LEAF, .ICON, .{});
+    mark_look := scoped_new(Tab_Look);
+    mark_look.active = active;
+    mark_look.dirty = dirty;
+    mark_look.tab = node;
+    mark_look.closable = options.closable;
+    mark.paint_data = mark_look;
+    mark.paint = tab_mark_paint;
+    mark.measure = (ui: *UI_State, mark: *Node) -> Vec2 {
+        look := cast(*Tab_Look) mark.paint_data;
+        size := ifx look.closable then theme().icon_size + 1 else 6.0;
+        return .{ size, size };
+    };
+
     if options.closable {
-        close := widget(.TEXT, .BUTTON, .{ padding_x = 3 });
-
-        set_label(close, "Close");
-        close.pointer = true;
-        close.on_click = options.on_close;
-
-        close_look := scoped_new(Tab_Look);
-        close_look.dirty = dirty;
-        bind(close, close_look, (look: *Tab_Look, close: *Node) {
-            dirty := read_flag(look.dirty);
-            set_text(close, ifx dirty then "●" else "×");
-
-            hot := interaction_of(close).hovered || dirty;
-            set_text_style(close, .{ size = theme().font_size, color = ifx hot then theme().text else theme().text_muted });
-        });
-    } else {
-        dot := widget(.TEXT, .TEXT, .{});
-
-        bind(dot, look, (look: *Tab_Look, dot: *Node) {
-            set_text(dot, ifx read_flag(look.dirty) then "●" else "");
-            set_text_style(dot, .{ size = theme().font_size, color = theme().text });
-        });
+        mark.role = .BUTTON;
+        mark.pointer = true;
+        mark.animated = true;
+        mark.on_click = options.on_close;
+        set_label(mark, "Close");
     }
 
     return node;
@@ -890,6 +1085,8 @@ List_Item_Look :: struct {
 Tab_Look :: struct {
     active: Flag;
     dirty: Flag;
+    tab: *Node; // the tab a close button belongs to
+    closable: bool;
 }
 
 Split_Look :: struct {
@@ -918,7 +1115,7 @@ resolve_text :: (options: Text_Options) -> Text_Style {
 
     if style.size == 0 style.size = ifx options.font == .MONO then t.mono_size else t.font_size;
 
-    if options.color.w > 0 {
+    if options.color.a > 0 {
         style.color = options.color;
     } else if options.muted {
         style.color = t.text_muted;
@@ -930,9 +1127,20 @@ resolve_text :: (options: Text_Options) -> Text_Style {
 }
 
 button_look :: (look: *Button_Look, node: *Node) {
+    style, text_style := button_appearance(look.options, node);
+
+    set_style(node, style);
+    set_text_style(node, text_style);
+}
+
+// The style and text style of a button for its options and what the pointer does to it: a soft
+// vertical gradient, a hairline border, a light line along the top and a small shadow, all easing
+// between the resting, hovered and pressed looks.
+button_appearance :: (options: Button_Options, node: *Node) -> Node_Style, Text_Style {
     t := theme();
-    options := look.options;
     interaction := interaction_of(node);
+    hover := interaction.hover_t;
+    press := interaction.press_t;
 
     style: Node_Style;
     style.padding_x = t.padding + 2;
@@ -942,49 +1150,124 @@ button_look :: (look: *Button_Look, node: *Node) {
     style.width = options.width;
 
     text_style := Text_Style.{ size = t.font_size, color = t.text };
-    base: Color;
 
-    if options.variant == .PRIMARY {
-        base = t.accent;
-        text_style.color = t.accent_text;
-    } else if options.variant == .NORMAL {
-        base = t.surface_raised;
+    if !options.enabled {
+        hover = 0;
+        press = 0;
     }
 
-    color := base;
+    if options.variant == .PRIMARY {
+        text_style.color = t.accent_text;
+
+        top := mix_color(mix_color(t.accent, t.accent_text, 0.06 - 0.06 * hover), t.accent_text, 0.14 * press);
+        bottom := mix_color(top, t.accent_text, 0.08);
+
+        style.background = top;
+        style.gradient = bottom;
+        style.shadow = .{ color = with_alpha(t.shadow, t.shadow.a * 0.6 * (1 - press)), blur = 6, offset_y = 1 };
+    } else if options.variant == .SUBTLE {
+        style.background = with_alpha(t.surface_hover, hover * 0.9);
+        style.background = mix_color(style.background, t.surface_pressed, press);
+        style.radius = t.radius_small + 1;
+    } else {
+        raised := t.surface_raised;
+        top := mix_color(mix_color(raised, t.surface_hover, hover), t.surface_pressed, press);
+        bottom := mix_color(top, LINEAR_BLACK, 0.12);
+
+        style.background = top;
+        style.gradient = bottom;
+        style.border = 1;
+        style.border_color = t.outline;
+        style.highlight = with_alpha(t.highlight, t.highlight.a * (1 - press));
+    }
 
     if !options.enabled {
         text_style.color = t.text_muted;
-    } else if interaction.pressed {
-        color = ifx options.variant == .PRIMARY then mix_color(base, hex(0x000000), 0.15) else t.surface_pressed;
-    } else if interaction.hovered {
-        color = ifx options.variant == .PRIMARY then mix_color(base, hex(0xFFFFFF), 0.12) else t.surface_hover;
+        style.shadow = .{};
+        style.highlight = .{};
+        style.opacity = 0.6;
     }
 
-    style.background = color;
-
-    if interaction.focused && options.enabled {
-        style.border = 1;
-        style.border_color = t.accent;
+    if interaction.focus_visible && options.enabled {
+        style.outline = with_alpha(t.accent, 0.5 * interaction.focus_t);
+        style.outline_width = 2;
+        style.outline_offset = 1;
     }
 
-    set_style(node, style);
-    set_text_style(node, text_style);
+    return style, text_style;
+}
+
+Icon_Button :: struct {
+    options: Button_Options;
+    icon: *Node;
+    caption: *Node;
+}
+
+// A button with an icon, and a caption unless `text` is empty: a row that holds both.
+icon_button :: (text: string, options: Button_Options) -> *Node {
+    node := begin_container(.HORIZONTAL, .BUTTON, .{});
+
+    defer end_container(context.ui);
+
+    node.focusable = options.enabled;
+    node.animated = true;
+    node.pointer = options.enabled;
+    if options.enabled node.on_click = options.on_click;
+
+    set_label(node, ifx text.count then text else tprint("%", options.icon));
+
+    parts := scoped_new(Icon_Button);
+    parts.options = options;
+    parts.icon = icon(options.icon);
+    if text.count parts.caption = label(text);
+
+    bind(node, parts, (parts: *Icon_Button, node: *Node) {
+        t := theme();
+        style, text_style := button_appearance(parts.options, node);
+
+        style.gap = t.gap / 2;
+        style.align = .CENTER;
+        style.padding_x = ifx parts.caption then t.padding + 2 else t.padding / 2 + 2;
+        set_style(node, style);
+
+        // A bare icon on a subtle button rests muted and lifts to the text colour under the pointer.
+        data := cast(*Icon_Data) parts.icon.paint_data;
+        data.options.color = text_style.color;
+
+        if !parts.caption && parts.options.variant == .SUBTLE && parts.options.enabled {
+            data.options.color = mix_color(t.text_muted, t.text, interaction_of(node).hover_t);
+        }
+
+        invalidate_paint(parts.icon);
+
+        if parts.caption set_text_style(parts.caption, text_style);
+    });
+
+    if options.tooltip.count tooltip(node, options.tooltip);
+
+    return node;
 }
 
 list_item_look :: (look: *List_Item_Look, node: *Node) {
     t := theme();
     selected := read_flag(look.selected);
+    interaction := interaction_of(node);
 
     style: Node_Style;
     style.padding_x = t.padding + look.indent;
-    style.padding_y = 3;
-    style.radius = 3;
+    style.padding_y = t.item_padding;
+    style.radius = t.radius_small;
 
     if selected {
-        style.background = with_alpha(t.accent, 0.35);
-    } else if interaction_of(node).hovered {
-        style.background = t.surface_hover;
+        style.background = with_alpha(t.accent, 0.11 + 0.04 * interaction.hover_t);
+    } else {
+        style.background = with_alpha(t.surface_hover, 0.9 * interaction.hover_t);
+    }
+
+    if interaction.focus_visible {
+        style.outline = with_alpha(t.accent, 0.5 * interaction.focus_t);
+        style.outline_width = 2;
+        style.outline_offset = 0;
     }
 
     set_style(node, style);
@@ -992,43 +1275,95 @@ list_item_look :: (look: *List_Item_Look, node: *Node) {
     set_value(node, ifx selected then "selected" else "");
 }
 
+// A tab is its caption with room around it. The active one sits on a soft pill and has the text
+// colour; the others are muted, and the pointer lifts their text and shows a fainter pill.
 tab_look :: (look: *Tab_Look, node: *Node) {
     t := theme();
     active := read_flag(look.active);
+    hover := interaction_of(node).hover_t;
 
     style := node.style;
-    style.background = ifx active then t.background else t.surface;
-    if !active && interaction_of(node).hovered style.background = t.surface_hover;
+    style.padding_x = t.padding;
+    style.padding_y = t.tab_padding - 3; // with the bar's own padding, as tall as a plain tab row
+    style.gap = t.tab_padding - 2;
+    style.radius = t.radius_small + 1;
+    style.highlight = .{};
+    style.background = with_alpha(t.text, ifx active then 0.075 else 0.04 * hover);
 
     set_style(node, style);
     set_value(node, ifx active then "selected" else "");
+}
+
+// The text colour of a tab: full when active, muted otherwise and lifted by the pointer.
+tab_text_color :: (look: *Tab_Look) -> Color {
+    t := theme();
+    if read_flag(look.active) return t.text;
+
+    return mix_color(t.text_muted, t.text, 0.7 * interaction_of(look.tab).hover_t);
+}
+
+// The close button of a tab: a small cross shown on the active or hovered tab, on a faint disc
+// under the pointer. A tab with unsaved changes shows a dot there instead until it is hovered.
+tab_mark_paint :: (ui: *UI_State, node: *Node) {
+    t := theme();
+    look := cast(*Tab_Look) node.paint_data;
+    r := node.rect;
+    dirty := read_flag(look.dirty);
+    over_tab := interaction_of(look.tab).hovered;
+    active := read_flag(look.active);
+    center := Vec2.{ r.x + r.w / 2, r.y + r.h / 2 };
+
+    if look.closable {
+        hover := interaction_of(node).hover_t;
+
+        if dirty && !over_tab {
+            draw_circle(ui, center, 3, ifx active then t.text else t.text_muted);
+            return;
+        }
+
+        if !over_tab && !active return;
+
+        if hover > 0 draw_rect(ui, r, with_alpha(t.text, 0.1 * hover), t.radius_small);
+
+        arm := floor(r.w * 0.2) + 0.5;
+        color := mix_color(t.text_muted, t.text, hover);
+
+        draw_line(ui, .{ center.x - arm, center.y - arm }, .{ center.x + arm, center.y + arm }, 1.25, color);
+        draw_line(ui, .{ center.x - arm, center.y + arm }, .{ center.x + arm, center.y - arm }, 1.25, color);
+    } else if dirty {
+        draw_circle(ui, center, 3, ifx active then t.text else t.text_muted);
+    }
 }
 
 checkbox_paint :: (ui: *UI_State, node: *Node) {
     t := theme();
     data := cast(*Checkbox_Data) node.paint_data;
     r := node.rect;
+    interaction := interaction_of(node.parent);
 
-    if get(data.value) {
-        draw_rect(ui, r, t.accent, 3);
-        mark := Text_Style.{ size = 13, color = t.accent_text };
-        width := text_width(*ui.text, "✓", mark);
-        draw_text(ui, r.x + (r.w - width) / 2, r.y + (r.h - font_metrics(*ui.text, .SANS, 13).line_height) / 2, "✓", mark);
-    } else {
-        draw_rect(ui, r, t.surface_raised, 3, 1, t.outline);
+    draw_checkbox(ui, r, get(data.value), interaction.hover_t);
+
+    if interaction.focus_visible {
+        radius := min(t.radius_small, r.w / 3);
+        reach := 2.0 + t.border_width;
+        draw_rect(ui, .{ r.x - reach, r.y - reach, r.w + 2 * reach, r.h + 2 * reach }, .{}, radius + reach, 1.5, with_alpha(t.accent, 0.6 * interaction.focus_t));
     }
 }
 
+// Invisible at rest, since the panes' own surfaces already separate them; under the pointer a
+// slim rounded line fades in, brighter while it is dragged.
 divider_paint :: (ui: *UI_State, node: *Node) {
     t := theme();
     r := node.rect;
     horizontal := r.w < r.h;
-    line := ifx horizontal then UI_Rect.{ r.x + r.w / 2, r.y, 1, r.h } else UI_Rect.{ r.x, r.y + r.h / 2, r.w, 1 };
-
-    draw_rect(ui, line, t.outline);
-
     interaction := interaction_of(node);
-    if interaction.hovered || interaction.pressed draw_rect(ui, r, with_alpha(t.accent, 0.25));
+    strength := max(interaction.hover_t, interaction.press_t);
+
+    if strength <= 0 return;
+
+    line := ifx horizontal then UI_Rect.{ r.x + floor(r.w / 2) - 1, r.y + 2, 2, r.h - 4 } else UI_Rect.{ r.x + 2, r.y + floor(r.h / 2) - 1, r.w - 4, 2 };
+
+    draw_rect(ui, line, with_alpha(t.accent, (0.22 + 0.28 * interaction.press_t) * strength), 1);
 }
 
 divider_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
@@ -1040,20 +1375,26 @@ divider_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     origin := ifx d.horizontal then d.split.rect.x else d.split.rect.y;
     extent := ifx d.horizontal then d.split.rect.w else d.split.rect.h;
 
-    set(d.position, first_pane_size(start - origin - 2, d.min_size, d.max_size, extent));
+    bar := root_ui(ui).theme_value.divider_size;
+
+    set(d.position, first_pane_size(start - origin - floor(bar / 2), d.min_size, d.max_size, extent, bar));
 }
 
 // `size` limited to what a split allows its first pane: at least `min_size`, at most `max_size`
 // (0: whatever leaves the second pane `min_size` and the divider) of the split's `extent`.
-first_pane_size :: (size: float, min_size: float, max_size: float, extent: float) -> float {
-    limit := ifx max_size > 0 then max_size else extent - min_size - DIVIDER_WIDTH;
+first_pane_size :: (size: float, min_size: float, max_size: float, extent: float, bar: float) -> float {
+    limit := ifx max_size > 0 then max_size else extent - min_size - bar;
 
     return clamp(size, min_size, max(limit, min_size));
 }
 
+// The colour `t` of the way from `a` to `b`, mixed on the encoded sRGB values as a CSS gradient
+// does, so the in-between shades of the theme stay the ones it was designed with.
 mix_color :: (a: Color, b: Color, t: float) -> Color {
-    return .{ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t };
-}
+    channel :: (x: float, y: float) -> float #expand {
+        from := srgb_encode(x);
+        return srgb_decode(from + (srgb_encode(y) - from) * t);
+    }
 
-TAB_PADDING :: 6;
-DIVIDER_WIDTH :: 5;
+    return .{ channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b), a.a + (b.a - a.a) * t };
+}

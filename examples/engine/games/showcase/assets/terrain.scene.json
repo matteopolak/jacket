@@ -1,0 +1,373 @@
+{
+  "format": "jacket-scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": 0,
+      "components": {
+        "Name": {
+          "text": "Camera"
+        },
+        "Transform": {
+          "position": [
+            40.0,
+            24.0,
+            40.0
+          ],
+          "rotation": [
+            -0.16334,
+            0.37666,
+            0.06766,
+            0.90933
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Camera": {
+          "fov": 50
+        },
+        "Audio_Listener": {
+          "gain": 1.0
+        },
+        "Orbit_Camera": {
+          "target": [
+            0,
+            3,
+            0
+          ],
+          "radius": 52,
+          "height": 24,
+          "speed": 3,
+          "angle": 0.8
+        }
+      }
+    },
+    {
+      "id": 1,
+      "components": {
+        "Name": {
+          "text": "Sun"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            10.0,
+            0.0
+          ],
+          "rotation": [
+            -0.33134,
+            0.40285,
+            0.15925,
+            0.83819
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "DIRECTIONAL",
+          "color": "#fffaf3ff",
+          "intensity": 3.0,
+          "cast_shadows": true
+        },
+        "Day_Cycle": {
+          "hour": 14,
+          "day_seconds": 120
+        }
+      }
+    },
+    {
+      "id": 2,
+      "components": {
+        "Name": {
+          "text": "Land"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Terrain": {
+          "size": 90,
+          "cells": 72,
+          "height": 8,
+          "seed": 11,
+          "trees": 70
+        }
+      }
+    },
+    {
+      "id": 3,
+      "components": {
+        "Name": {
+          "text": "Water"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            1.9,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            90.0,
+            0.12,
+            90.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#5095bc9e",
+          "roughness": 0.04
+        }
+      }
+    },
+    {
+      "id": 4,
+      "components": {
+        "Name": {
+          "text": "Launcher"
+        },
+        "Transform": {
+          "position": [
+            -34.0,
+            14.0,
+            -22.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Launcher": {
+          "target": [
+            -10,
+            4,
+            -6
+          ],
+          "speed": 18,
+          "interval": 3,
+          "radius": 0.8,
+          "colour": "#f9bc7cff"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "components": {
+        "Name": {
+          "text": "Ambience"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            6.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Ambience": {
+          "root": 82,
+          "volume": 0.2,
+          "radius": 20,
+          "reverb": 0.8
+        }
+      }
+    },
+    {
+      "id": 6,
+      "components": {
+        "Name": {
+          "text": "HUD 1"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            14.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "Terrain: hills from fractal noise (the same seed always grows the same land),",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 7,
+      "components": {
+        "Name": {
+          "text": "HUD 2"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            36.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "a triangle-mesh collider, trees scattered by noise, a sun that follows the",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 8,
+      "components": {
+        "Name": {
+          "text": "HUD 3"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            58.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "clock (Day_Cycle) and balls that roll over the heightfield.",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 9,
+      "components": {
+        "Name": {
+          "text": "HUD 4"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            80.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text_Label": {
+          "text": "1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "size": 15,
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 10,
+      "components": {
+        "Name": {
+          "text": "Showcase hub"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Hub": {}
+      }
+    }
+  ]
+}

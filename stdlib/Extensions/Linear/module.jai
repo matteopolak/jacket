@@ -42,8 +42,8 @@
 //
 // `#import "Extensions/Linear"` is enough for game math, with no `Math` beside it:
 //
-// - Constants: [PI], [TAU], [HALF_PI] and [EPSILON] are `float32`; `DPI`, `DTAU`, `DHALF_PI` and
-//   `DEPSILON` are `float64`.
+// - Constants: [PI], [TAU], [HALF_PI], [EPSILON] and [FLOAT_MAX] are `float32`; `DPI`, `DTAU`,
+//   `DHALF_PI`, `DEPSILON` and `DFLOAT_MAX` are `float64`.
 // - Functions of a `float32` or `float64`: [sin] [cos] [tan] [asin] [acos] [atan] [atan2] [sqrt] [exp]
 //   [log] [pow] [floor] [ceil] [round] [trunc] [fract] [abs].
 // - Of any number, integers too, giving the argument's own type: [abs] (signed types only; an

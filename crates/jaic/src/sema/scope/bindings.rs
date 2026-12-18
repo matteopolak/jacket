@@ -126,7 +126,11 @@ impl Compiler {
 
     /// Something a name lookup through `scope` can see changed (a name, an import, a `using`,
     /// an expanded item). Bodies' own scopes are remade by every attempt to lower them, so
-    /// only the others count: see `lower_epoch`.
+    /// only the others count: see `lower_epoch`. So are the parameter scopes of a struct
+    /// instance: every use of `Box(int)` makes one and binds its parameters there before it
+    /// finds the instance (or makes it), so no lookup made before could have passed through
+    /// it. Counting those would make each failed body that names an instance wake the others
+    /// that wait, and each of them wake it in turn, without end.
     pub(in crate::sema) fn namespace_changed(&mut self, scope: ScopeId) {
         self.note_namespace_change(scope, None);
     }
@@ -136,7 +140,7 @@ impl Compiler {
     fn note_namespace_change(&mut self, scope: ScopeId, name: Option<Sym>) {
         if !matches!(
             self.scope(scope).kind,
-            ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro
+            ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro | ScopeKind::StructParams
         ) {
             self.epochs.namespace_generation += 1;
 
