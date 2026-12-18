@@ -3,8 +3,8 @@
 /// The precision of a floating literal.
 ///
 /// A decimal literal is `float64`, however many digits it has. A `0h` bit pattern has the type its
-/// width gives it: 16 hex digits are a `float64`, 8 a `float32` (the checker rejects widths other
-/// than 4, 8 and 16).
+/// width gives it: 4 hex digits are a `float16`, 8 a `float32`, 16 a `float64` and 32 a
+/// `float128` (the checker rejects other widths).
 ///
 /// A decimal literal also records whether `float32` can hold it: more than eight fractional
 /// digits (trailing zeros ignored, integer digits excluded, and below one the leading zeros too,
@@ -28,6 +28,44 @@ impl Default for FloatLiteralPrecision {
     }
 }
 
+/// The `f64` nearest to the binary16 value with bits `bits`.
+pub(super) fn half_to_f64(bits: u16) -> f64 {
+    let sign = if bits & 0x8000 != 0 {
+        -1.0
+    } else {
+        1.0
+    };
+    let exponent = i32::from((bits >> 10) & 0x1f);
+    let fraction = f64::from(bits & 0x3ff);
+
+    match exponent {
+        0 => sign * fraction * 2f64.powi(-24),
+        0x1f if fraction == 0.0 => sign * f64::INFINITY,
+        0x1f => f64::NAN,
+        _ => sign * (1.0 + fraction / 1024.0) * 2f64.powi(exponent - 15),
+    }
+}
+
+/// The `f64` nearest to the binary128 value with bits `bits`, to within a rounding of its top
+/// bits.
+pub(super) fn quad_to_f64(bits: u128) -> f64 {
+    let sign = if bits >> 127 != 0 {
+        -1.0
+    } else {
+        1.0
+    };
+    let exponent = ((bits >> 112) & 0x7fff) as i32;
+    let fraction = (bits & ((1u128 << 112) - 1)) as f64 / 2f64.powi(112);
+
+    match exponent {
+        0 => sign * fraction * 2f64.powi(-16382),
+        0x7fff if fraction == 0.0 => sign * f64::INFINITY,
+        0x7fff => f64::NAN,
+        _ if exponent - 16383 > 1023 => sign * f64::INFINITY,
+        _ => sign * (1.0 + fraction) * 2f64.powi(exponent - 16383),
+    }
+}
+
 /// Whether `value` is a normal number whose binary exponent falls outside the `float32` range.
 /// Zero, subnormals, infinities and NaN are not.
 pub fn has_big_float32_exponent(value: f64) -> bool {
@@ -38,8 +76,13 @@ pub fn has_big_float32_exponent(value: f64) -> bool {
 /// Works out the precision rules for the float literal spelled `text`, whose value is `value`.
 pub fn float_literal_precision(text: &str, value: f64) -> FloatLiteralPrecision {
     if let Some(hex) = text.strip_prefix("0h").or_else(|| text.strip_prefix("0H")) {
+        // A 64-bit pattern is exact: only an explicit cast narrows it. The narrower patterns
+        // have a type of their own and take no part in `float32` inference.
+        let wide = matches!(hex.bytes().filter(u8::is_ascii_hexdigit).count(), 16 | 32);
+
         return FloatLiteralPrecision {
-            defaults_to_float64: hex.bytes().filter(u8::is_ascii_hexdigit).count() == 16,
+            defaults_to_float64: wide,
+            requires_float64: wide,
             ..Default::default()
         };
     }

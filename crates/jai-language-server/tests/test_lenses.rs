@@ -125,6 +125,39 @@ fn a_module_inside_the_project_runs_from_the_project_with_its_own_test_root() {
 }
 
 #[test]
+fn a_test_beside_the_code_gets_both_lenses_and_a_project_relative_filter() {
+    let files = [
+        ("/proj/jacket.toml", ""),
+        ("/proj/src/foo.jai", "adds :: () {} @test"),
+        ("/proj/util/module.jai", "#load \"inner.jai\";"),
+        ("/proj/util/inner.jai", "triples :: () {} @test"),
+    ];
+
+    for (file, name, filter) in [
+        (
+            "/proj/src/foo.jai",
+            "adds",
+            "test(=adds) and file(src/foo.jai)",
+        ),
+        (
+            "/proj/util/inner.jai",
+            "triples",
+            "test(=triples) and file(util/inner.jai)",
+        ),
+    ] {
+        let found = lenses(&files, file);
+        let titles: Vec<&str> = found.iter().map(|l| l.command.title.as_str()).collect();
+        let argument = &found[0].command.arguments[0];
+
+        assert_eq!(titles, ["Run test", "Debug test"], "{file}");
+        assert_eq!(argument["name"], name);
+        assert_eq!(argument["projectRoot"], "/proj");
+        assert!(argument["testRoot"].is_null(), "{file}");
+        assert_eq!(argument["filter"], json!(["-E", filter]), "{file}");
+    }
+}
+
+#[test]
 fn a_file_without_tests_has_no_lenses() {
     let files = [("/proj/util.jai", "helper :: () {}\n")];
 
@@ -175,4 +208,44 @@ fn the_setting_turns_the_lenses_off_and_asks_the_client_to_fetch_again() {
         "{changed:?}"
     );
     assert_eq!(ask(&mut send, 3), 0);
+}
+
+const NOTES: &str = "adds :: () {} @test\nspeed :: (b: *Bench) {} @bench\nother :: () {} @slow\n";
+
+#[test]
+fn a_test_note_has_the_test_modifier_and_other_notes_do_not() {
+    let mut s = test_support::lsp::lean_session();
+    let uri = test_support::lsp::uri();
+
+    s.open(uri.clone(), 1, NOTES.into()).unwrap();
+    let marked: Vec<(u32, u32, u32)> = s
+        .semantic_tokens(&uri)
+        .unwrap()
+        .iter()
+        .filter(|t| t.test)
+        .map(|t| (t.position.line, t.position.character, t.length))
+        .collect();
+
+    assert_eq!(marked, [(0, 14, 5), (1, 24, 6)]);
+    assert!(jai_language_server::TOKEN_MODIFIERS.contains(&"test"));
+}
+
+#[test]
+fn hovering_a_test_note_says_what_runs_it() {
+    let mut s = test_support::lsp::lean_session();
+    let uri = test_support::lsp::uri();
+
+    s.open(uri.clone(), 1, NOTES.into()).unwrap();
+    let hover = |needle: &str| {
+        s.hover(&uri, at_nth(NOTES, needle, 0, 1))
+            .unwrap()
+            .map(|h| h.contents.value)
+    };
+    let test = hover("@test").expect("a hover over @test");
+    let bench = hover("@bench").expect("a hover over @bench");
+
+    assert!(test.contains("jacket test"), "{test}");
+    assert!(test.contains("<name>"), "{test}");
+    assert!(bench.contains("jacket bench"), "{bench}");
+    assert!(hover("@slow").is_none_or(|h| !h.contains("jacket test")));
 }

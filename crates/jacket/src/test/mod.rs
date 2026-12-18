@@ -1006,13 +1006,13 @@ fn check_roots(
     jobs: usize,
 ) -> bool {
     let passed = crate::parallel::map(roots, jobs, |i, root| {
-        if !owned.contains(&i) || root.unit.is_empty() {
+        if !owned.contains(&i) || (root.unit.is_empty() && root.modules.is_empty()) {
             return true;
         }
 
         let work = work.join(format!("check-{i}"));
 
-        match build::check_unit(&root.unit, &root_flags[i], &work, toolchain) {
+        match build::check_unit(&root.unit, &root.modules, &root_flags[i], &work, toolchain) {
             Ok(()) => true,
             Err(output) => {
                 crate::status::error(format_args!(
@@ -1050,18 +1050,22 @@ fn build_all(
     workers: Workers,
 ) -> Vec<BuildResult> {
     crate::parallel::map(roots, workers.builds, |i, root| {
-        let files = if bench {
-            &root.bench
+        let (files, modules) = if bench {
+            (
+                &root.bench,
+                root.modules.iter().filter(|m| m.bench).cloned().collect(),
+            )
         } else {
-            &root.unit
+            (&root.unit, root.modules.clone())
         };
 
-        if files.is_empty() {
+        if files.is_empty() && modules.is_empty() {
             return Ok(None);
         }
 
         build::unit(
             files,
+            &modules,
             &root_flags[i],
             &work.join(format!("build-{i}")),
             toolchain,

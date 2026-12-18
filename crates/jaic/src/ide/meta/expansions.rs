@@ -1,6 +1,6 @@
 //! Recording macro and `#insert` expansions and the output a metaprogram produced.
 use super::text::{bounded, dedent};
-use super::{IdeExpansion, IdeExpansionKind, MAX_EXPANSIONS, MAX_VARIANTS};
+use super::{IdeEffects, IdeExpansion, IdeExpansionKind, MAX_EXPANSIONS, MAX_VARIANTS};
 use crate::ast;
 use crate::ide::IdeFacts;
 use crate::interp::inspect;
@@ -73,8 +73,19 @@ impl IdeFacts {
                 if old.output.is_empty() {
                     old.output = new.output;
                 }
+
+                old.effects.merge(new.effects);
             });
     }
+}
+
+/// What a site records besides its text.
+#[derive(Default)]
+pub(super) struct Noted {
+    pub(super) detail: String,
+    pub(super) output: String,
+    pub(super) literal: Option<String>,
+    pub(super) effects: IdeEffects,
 }
 
 impl Compiler {
@@ -85,10 +96,14 @@ impl Compiler {
         span: Span,
         kind: IdeExpansionKind,
         text: String,
-        detail: String,
-        output: String,
-        literal: Option<String>,
+        extra: Noted,
     ) {
+        let Noted {
+            detail,
+            output,
+            literal,
+            effects,
+        } = extra;
         let text = bounded(text);
         let Some(ide) = self.ed.facts_mut() else {
             return;
@@ -101,6 +116,7 @@ impl Compiler {
             detail,
             output: bounded(output),
             literal,
+            effects,
         });
     }
 
@@ -143,39 +159,8 @@ impl Compiler {
     /// of `names` is: the operand's span is what the compiler has.
     fn ide_widen(&self, span: Span, names: &[&str]) -> Option<Span> {
         let text = &self.src.sources.try_get(span.file)?.text;
-        let start = span.start as usize;
 
-        if start > text.len() {
-            return None;
-        }
-
-        let from = text.floor_char_boundary(start.saturating_sub(512));
-        let before = &text[from..start];
-        let mut at = before.len();
-
-        while let Some(hash) = before[..at].rfind('#') {
-            let between = &before[hash..];
-
-            if between.contains([';', '{', '}']) {
-                return None;
-            }
-
-            let word: String = between[1..]
-                .chars()
-                .take_while(|c| c.is_alphanumeric() || *c == '_')
-                .collect();
-
-            if names.contains(&word.as_str()) {
-                return Some(Span {
-                    start: (from + hash) as u32,
-                    ..span
-                });
-            }
-
-            at = hash;
-        }
-
-        None
+        crate::generated::widen_to_directive(text, span, names)
     }
 
     /// Source text of a `Code` value: an expression, or a block's statements without braces.
@@ -234,18 +219,17 @@ impl Compiler {
                 .record(ide.owner, value.span, (span, text.clone()), |_, _| {});
         }
 
-        self.ide_note_expansion(
-            span,
-            IdeExpansionKind::Insert,
-            text,
-            String::new(),
-            String::new(),
-            None,
-        );
+        self.ide_note_expansion(span, IdeExpansionKind::Insert, text, Noted::default());
     }
 
     /// `#run` at `span` produced `op`; compile-time output past `mark` is what it printed.
-    pub(crate) fn ide_note_run(&mut self, span: Span, op: &Operand, mark: usize) {
+    pub(crate) fn ide_note_run(
+        &mut self,
+        span: Span,
+        op: &Operand,
+        mark: usize,
+        before: crate::interp::Effects,
+    ) {
         if !self.ide_wants_file(span.file) {
             return;
         }
@@ -284,7 +268,19 @@ impl Compiler {
             _ => return,
         };
 
-        self.ide_note_expansion(span, IdeExpansionKind::Run, text, detail, output, literal);
+        let effects = IdeEffects::between(before, self.ct.interp.host.effects());
+
+        self.ide_note_expansion(
+            span,
+            IdeExpansionKind::Run,
+            text,
+            Noted {
+                detail,
+                output,
+                literal,
+                effects,
+            },
+        );
     }
 
     /// An aggregate constant as the debugger shows a variable of its type: the same formatter
@@ -350,9 +346,7 @@ impl Compiler {
             span,
             IdeExpansionKind::If,
             holds.to_string(),
-            String::new(),
-            String::new(),
-            None,
+            Noted::default(),
         );
     }
 }

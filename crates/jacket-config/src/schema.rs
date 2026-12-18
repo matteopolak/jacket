@@ -325,7 +325,7 @@ pub struct Lint {
     /// Whole numbers smaller than this in magnitude are not magic (`magic_number`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magic_number_min: Option<f64>,
-    /// `magic_number` also checks files in `tests` and `test` folders.
+    /// `magic_number` also checks the bodies of `@test` and `@bench` procedures.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magic_number_in_tests: Option<bool>,
     /// Rule name and level text (`allow`, `warn`, `deny`).

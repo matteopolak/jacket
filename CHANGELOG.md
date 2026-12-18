@@ -53,6 +53,9 @@ Compile-time code catches heap overruns.
 #### Tools and editors
 
 - VS Code, `jaic -debug_compile_time` and `jacket watch --debug-meta` stop at breakpoints, conditions and logpoints in `#run` code and metaprograms.
+- Compile-time debugging names the text an `#insert` made by its place and content, so breakpoints in it survive a rebuild.
+- The language server puts *Show generated code* above each `#insert`, opening the text the compile made.
+- VS Code shows an `#insert`'s generated code as a peek under it, and where the debugger stops in it.
 - The VS Code Run button has *Debug File* and *Debug Compile-Time Code* next to *Run File*.
 - A [Zed extension](docs/editors/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.
 - `Bindings_Generator` turns header comments into Markdown doc comments ([bindings comments](docs/tools/bindings-comments.md)).
@@ -60,6 +63,9 @@ Compile-time code catches heap overruns.
 - More quick fixes: unused private declarations, notes and suppressions, `and` for `&&`, `x++`, `=` in a condition and `push_context`.
 - `unconditional_recursion` denies a procedure that calls itself on every path, such as `free(pool)` inside `free`.
 - `jaic` itself reports unused code, takes `-W`, `-A` and `-D` for every rule and reads `[lint]` from `jacket.toml`.
+- `jacket test` and `jacket bench` find `@test` and `@bench` procedures in any `.jai` file, beside their code (#108, @sstadick).
+- `Extensions/Testing` has `TESTING`, true while `jacket test` or `jacket bench` compiles, for `#if TESTING` code (#108, @sstadick).
+- The language server marks `@test` notes with a token modifier and explains them on hover (#108, @sstadick).
 
 ### Changed
 
@@ -94,6 +100,7 @@ Format values have one release procedure, so `free` can no longer pick the wrong
 
 - Symbols in backtraces and debuggers are named `name.<hash>` instead of `name.12`.
 - The editor no longer stops checks after a fixed time by default; `checkTimeLimit` opts in.
+- `magic_number` skips the bodies of `@test` and `@bench` procedures, not files in `tests` folders.
 - `jacket migrate` no longer renames `bubble_sort`, which `Sort` provides again.
 - Golden and compile-fail tests end with their expected output as `//= stdout`, `//= stderr` and `//= exit` sections.
 - `jacket test --accept` rewrites those sections; the `.stdout`, `.stderr` and `.exit` files beside tests are no longer read.
@@ -109,7 +116,7 @@ Large projects no longer slow down with their size.
 - The language server finishes indexing projects whose build program adds code, such as the Focus editor.
 - The language server's indexing progress names what it is doing and moves with the work, not stuck at 0%.
 - A cross-target build compiles its host-side compile-time code once, not once per `#run`.
-- A file saved twice within one clock tick is seen as changed, so builds and caches no longer reuse old contents.
+- A file saved twice within one clock tick is seen as changed, so builds no longer reuse old contents.
 - Compile-time code of an s390x, powerpc64 or i686 build reads the environment variables.
 - C calls on s390x and powerpc64 widen narrow integers, as that ABI requires.
 - Nested macro expansions no longer rescan every finished item of a scope.
@@ -118,8 +125,11 @@ Large projects no longer slow down with their size.
 - `-O2` builds run a shorter LLVM pass list that drops passes which gained nothing.
 - A dynamic library workspace writes `name.so` (`name.dylib` on macOS), and a later workspace links it by its `#library` name.
 - `free_json` frees the block of a `*Json_Value` or `[] Json_Value` field. (#107, @ctzcs)
+- A `0h` bit pattern has the type its digit count gives, `float16` to `float128`, and keeps its bits. (#109, @kragil)
+- Negating `170141183460469231731687303715884105728` gives the `s128` minimum, as `-9223372036854775808` gives the `s64` one.
 - `Message_Phase.executable_name` ends in `.exe` on Windows, and `+Autorun` runs that file, not a stale extensionless one. (#106, @AregevDev)
 - `Context` is laid out by member name, so programs and libraries adding the same `#add_context` members agree on offsets.
+- `in6addr_any` is one name when a program imports both `Socket` and `POSIX`, not an ambiguity.
 
 #### Standard library
 
@@ -145,10 +155,14 @@ The language server no longer hangs or reports errors the compiler does not.
 - VS Code debugging starts with no launch.json, accepts `${file}`, and names the missing `jaic`.
 - The language server no longer reports errors for code a build program had not finished generating. (#105, @ctzcs)
 - The VS Code status bar shows the memory the server holds and what is in RAM.
+- Stepping over a call in compile-time debugging stops on the next line instead of ending the `#run`.
 - The editor no longer fades code that is unreachable only on some targets, such as `if OS == .WINDOWS`.
 - A quick fix or refactoring edits only the text that changes, so undoing it keeps the cursor in place.
+- VS Code colours the leading `*` of a block comment line as a comment, not as a list bullet.
 - An `#if` arm that the target or build rules out (`#if OS == .WINDOWS`) is dimmed without a warning.
 - The language server no longer reports errors for bodies checked before a build program added the names they use.
+- The hint after a `#run` updates when you edit the block or a procedure it calls.
+- The hint after a `#run` shows the real time, and `(needs the build)` when the code starts a process.
 - A missing-operator error lists three overloads and one help line instead of every `operator` in scope.
 - A build program whose compile-time code fails no longer makes the language server retry it forever.
 - The language server reads a project's files and `jacket.toml` once, not on every request.

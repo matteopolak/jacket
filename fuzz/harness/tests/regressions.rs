@@ -136,6 +136,11 @@ fn program_memory() {
 }
 
 #[test]
+fn codec() {
+    replay("codec", jai_fuzz_harness::codec);
+}
+
+#[test]
 fn codeview() {
     replay("codeview", jai_fuzz_harness::codeview);
 }

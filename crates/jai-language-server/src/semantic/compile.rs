@@ -191,6 +191,8 @@ pub(super) struct Compiled {
 #[derive(Clone, Copy)]
 pub(super) struct Mode {
     pub(super) untrusted: bool,
+    /// See `Cache::run_in_editor`.
+    pub(super) run_in_editor: bool,
     /// Leave the standard library's unobservable procedure bodies unchecked
     /// (`jaic::sema::Options::defer_library_bodies`); not while a library file is open.
     pub(super) defer_library_bodies: bool,
@@ -222,6 +224,7 @@ pub(super) fn compile(
     } = reuse;
     let Mode {
         untrusted,
+        run_in_editor,
         defer_library_bodies,
         limits,
     } = mode;
@@ -282,11 +285,15 @@ pub(super) fn compile(
     // Trusted compile-time code may ask services and read the real environment (a database
     // URL, say); the rest of the sandbox stays.
     let host = Shared::new(SandboxHost::with_files(fs.clone(), &dir.to_string_lossy()));
+
+    // Reading the clock is harmless, so the editor shows the real time (a `#run` that reads it
+    // is a snapshot of its last evaluation; the hover says so).
+    host.borrow_mut().real_clock = true;
     // However the check ends (finished, or stopped for a newer request), every interpreter on
     // the host is closed and what compile-time code left allocated goes with it.
     let _release = ReleaseHostMemory(host.clone());
 
-    if !untrusted {
+    if !untrusted && run_in_editor {
         let mut host = host.borrow_mut();
 
         host.services.clone_from(&env.services);

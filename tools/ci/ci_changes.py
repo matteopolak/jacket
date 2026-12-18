@@ -59,6 +59,7 @@ JOBS = {
     "sanitizers-macos": "sanitizers-macos",
     "tpde": "tpde",
     "sdl3": "sdl3",
+    "bindings-macos": "bindings",
     "clipboard-linux": "clipboard",
     "nix": "nix",
     "shellcheck": "shell",
@@ -323,7 +324,7 @@ def tpde_matrix(full):
 
 
 # Areas too costly to run whenever the workflow or an action changes.
-OWN_PATHS_ONLY = {"sdl3"}
+OWN_PATHS_ONLY = {"sdl3", "bindings"}
 
 # The job of ci.yml whose inputs decide a JOBS id that is no job of its own (the macOS leg).
 INPUT_JOB = {"sanitizers-macos": "sanitizers"}
@@ -346,6 +347,14 @@ NARROW = {
         "tools/native_libs/vendor_tpde.py",
         "Cargo.lock",
         "rust-toolchain.toml",
+    ],
+    # The check reads the generator, the headers it lists and the declarations it writes.
+    "bindings": [
+        *job_inputs.CHECKOUT_INPUTS,
+        "tools/bindings/**",
+        "tools/developer_checks/**",
+        "stdlib/**/declarations*.jai",
+        "stdlib/Bindings_Generator/**",
     ],
     "sanitizers-macos": [
         *job_inputs.CHECKOUT_INPUTS,

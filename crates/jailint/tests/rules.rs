@@ -36,7 +36,7 @@ fn lint(file: &Path, levels: &[(&str, Level)]) -> (Vec<Lint>, String) {
         file,
         levels,
         Config {
-            // The cases live in `tests/lint`, which `magic_number` skips by default.
+            // The cases are checked whatever their notes: `magic_number` skips `@test` bodies by default.
             magic_number_in_tests: Some(true),
             ..Config::default()
         },
@@ -518,44 +518,6 @@ fn runs_in_one_process_share_no_state() {
 
     assert_eq!(second.len(), 1, "{second:?}");
     assert!(second[0].message.contains("title"));
-}
-
-#[test]
-fn magic_number_settings() {
-    let file = repo().join("tests/lint/magic_number/bad.jai");
-    let levels = [("magic_number", Level::Warn)];
-    let found = |config: Config| -> Vec<String> {
-        let (lints, text) = lint_with(&file, &levels, config);
-
-        lints
-            .iter()
-            .map(|l| text[l.start..l.end].to_string())
-            .collect()
-    };
-
-    // Files in a `tests` folder are skipped unless asked for.
-    assert!(found(Config::default()).is_empty());
-    let all = found(Config {
-        magic_number_in_tests: Some(true),
-        ..Config::default()
-    });
-
-    assert_eq!(
-        all,
-        [
-            "37", "8640", "45", "1.37", "-13", "3600", "0.3", "47", "97", "34", "92", "9", "65",
-            "88"
-        ]
-    );
-    // An allowed number is allowed negated too; whole numbers below the minimum pass.
-    let tuned = found(Config {
-        magic_number_in_tests: Some(true),
-        magic_number_allow: vec![13.0, 1.37, 3600.0],
-        magic_number_min: Some(50.0),
-        ..Config::default()
-    });
-
-    assert_eq!(tuned, ["8640", "0.3", "97", "92", "65", "88"]);
 }
 
 #[test]
@@ -1387,6 +1349,9 @@ mod lifetime_returns;
 
 #[path = "rules/fix_previews.rs"]
 mod fix_previews;
+
+#[path = "rules/magic_number.rs"]
+mod magic_number;
 
 #[path = "rules/freestanding.rs"]
 mod freestanding;

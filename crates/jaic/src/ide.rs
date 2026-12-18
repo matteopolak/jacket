@@ -27,6 +27,7 @@ mod polymorphs;
 pub use self::polymorphs::{IdePolymorph, IdeSpecialization};
 pub(crate) mod rebase;
 pub use self::rebase::RebaseRefused;
+mod ran;
 mod recorder;
 mod replace;
 pub use self::replace::{EditParse, Refused, Replaced};

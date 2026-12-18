@@ -29,7 +29,7 @@
 //!
 //! These are roots without a use: the entry point, `#program_export`, `#c_call`, `#foreign`,
 //! `#compiler`, `#expand` and operator declarations, declarations with notes, `using` and
-//! `` ` `` declarations, declarations that bind several names, `for_expansion`, `get_plugin`
+//! `` ` `` declarations (a `@test` or `@bench` procedure is one: it is an entry point, and what only it calls is used), declarations that bind several names, `for_expansion`, `get_plugin`
 //! and `build`, and names starting with `__`.
 //!
 //! Only declarations in the program's own files are judged. A module's exported names are its

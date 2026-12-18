@@ -5,7 +5,7 @@ Posix_Api_Files :: #import "internal/bindings/posix/files";
 Posix_Api_Poll :: #import "internal/bindings/posix/poll";
 Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";
 
-libc :: #system_library "libc"; @native(external)
+libc :: #library,system "c"; @native(external)
 #scope_export
 
 addrinfo :: Posix_Api_Sockets.addrinfo;

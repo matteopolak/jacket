@@ -7,7 +7,12 @@
 //! - `tests/compile_fail/*.jai` must fail to compile, with the diagnostics in its `//= stderr`
 //!   section;
 //! - every other `tests/*.jai` goes into one build, whose `@test` procedures are the unit tests;
-//! - the rest of the files below `tests/` are what those files `#load` or `#import`.
+//! - the rest of the files below `tests/` are what those files `#load` or `#import`;
+//! - a `.jai` file elsewhere in the root that has a `@test` or `@bench` procedure is a test file
+//!   too. One inside a library (the nearest folder above it with a `module.jai`) is tested in that
+//!   module, which the test program imports by name; any other is loaded by the test program
+//!   like the files of `tests/`. Folders that hold their own `jacket.toml`, hidden folders, the
+//!   files `git` ignores and the `[format] ignore` and `[lint] exclude` paths are left out.
 //!
 //! The roots are `[test] paths` in jacket.toml, expanded by [`expand`] (only those the current
 //! directory is in, when it is in some), else the project's folder. Run from a folder below the
@@ -27,6 +32,9 @@ pub(super) struct Root {
     /// `#import` it by name.
     pub library: bool,
     pub unit: Vec<PathBuf>,
+    /// Libraries (a folder with a `module.jai`) whose own files hold `@test` or `@bench`
+    /// procedures: the test program imports each by name.
+    pub modules: Vec<Module>,
     pub golden: Vec<PathBuf>,
     pub compile_fail: Vec<PathBuf>,
     /// What `jacket bench` builds: `benches/*.jai`, and the `tests/*.jai` that hold a `@bench`.
@@ -39,6 +47,119 @@ pub(super) struct Root {
     /// Unit test files taken out of `unit` because a setup they need failed under
     /// `--allow-missing-prerequisites`, each with the reason they are skipped.
     pub unavailable: Vec<(PathBuf, String)>,
+}
+
+/// What the search for tests beside the code leaves out: paths of the project that its config
+/// ignores.
+pub(super) struct Scan<'a> {
+    pub project: &'a Path,
+    /// Patterns relative to `project`.
+    pub ignore: &'a [PathPattern],
+}
+
+/// A library whose files hold tests beside its code.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Module {
+    /// The name a program imports it by.
+    pub name: String,
+    /// The folder that holds the library, for `-import_dir`; none inside the standard library.
+    pub import_dir: Option<PathBuf>,
+    /// The files of the library with a `@test` or `@bench`, sorted.
+    pub files: Vec<PathBuf>,
+    /// Whether one of them has a `@bench`.
+    pub bench: bool,
+}
+
+/// Whether `text` has a `@test` (first) or a `@bench` (second) note, not counting comments and
+/// strings. Text that names neither anywhere is answered without scanning.
+///
+/// ```ignore
+/// assert_eq!(notes_in("t :: () @test {}\n// @bench"), (true, false));
+/// ```
+pub(super) fn notes_in(text: &str) -> (bool, bool) {
+    if !text.contains("@test") && !text.contains("@bench") {
+        return (false, false);
+    }
+
+    let bytes = text.as_bytes();
+    let (mut test, mut bench) = (false, false);
+    let mut i = 0;
+    let word = |at: usize| {
+        bytes[at..]
+            .iter()
+            .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_')
+            .count()
+    };
+
+    while i < bytes.len() {
+        match bytes[i] {
+            b'/' if bytes.get(i + 1) == Some(&b'/') => {
+                i += bytes[i..]
+                    .iter()
+                    .position(|b| *b == b'\n')
+                    .unwrap_or(bytes.len() - i);
+            }
+            b'/' if bytes.get(i + 1) == Some(&b'*') => {
+                let mut depth = 1;
+
+                i += 2;
+
+                while i < bytes.len() && depth > 0 {
+                    if bytes[i..].starts_with(b"/*") {
+                        depth += 1;
+                        i += 2;
+                    } else if bytes[i..].starts_with(b"*/") {
+                        depth -= 1;
+                        i += 2;
+                    } else {
+                        i += 1;
+                    }
+                }
+            }
+            b'"' => {
+                i += 1;
+
+                while i < bytes.len() && bytes[i] != b'"' {
+                    i += if bytes[i] == b'\\' {
+                        2
+                    } else {
+                        1
+                    };
+                }
+
+                i += 1;
+            }
+            b'#' if bytes[i..].starts_with(b"#string") => {
+                // `#string TAG`, up to the line that is TAG.
+                let mut at = i + 7;
+
+                while bytes.get(at) == Some(&b' ') {
+                    at += 1;
+                }
+
+                let tag = &text[at..at + word(at)];
+
+                at += tag.len();
+                let end = if tag.is_empty() {
+                    None
+                } else {
+                    text[at..].find(&format!("\n{tag}"))
+                };
+
+                i = end.map_or(bytes.len(), |e| at + e + 1 + tag.len());
+            }
+            b'@' => {
+                let name = &text[i + 1..i + 1 + word(i + 1)];
+
+                test |= name == "test";
+                bench |= name == "bench";
+                i += 1 + name.len();
+            }
+            _ => i += 1,
+        }
+    }
+
+    (test, bench)
 }
 
 /// The folders among jaic `flags` that `-import_dir` and `-I` name, as they are on disk. What
@@ -114,7 +235,45 @@ fn is_private(module: &str) -> bool {
 
 /// Whether the file has a procedure with a `@bench` note.
 fn holds_bench(source: &Path) -> bool {
-    std::fs::read_to_string(source).is_ok_and(|text| text.contains("@bench"))
+    std::fs::read_to_string(source).is_ok_and(|text| notes_in(&text).1)
+}
+
+/// The files below `dir` that hold a `@test` or `@bench` outside `tests/` and `benches/`, each
+/// with whether it has a `@bench`: every `.jai` file that git does not ignore (all of them
+/// outside a git work tree) except those of hidden folders, folders with a `jacket.toml` of their
+/// own, and the paths `ignore` matches (relative to `project`).
+fn files_with_notes(dir: &Path, project: &Path, ignore: &[PathPattern]) -> Vec<(PathBuf, bool)> {
+    let mut prune = |path: &Path| {
+        let name = path.file_name().and_then(|n| n.to_str());
+        let relative = relative_text(path, project);
+
+        (path.is_dir() && path != dir && path.join("jacket.toml").is_file())
+            || (path.parent() == Some(dir) && matches!(name, Some("tests" | "benches")))
+            || ignore.iter().any(|i| i.is_match(&relative))
+            || ignored(ignore, &relative)
+    };
+    let files = match jaic::paths::jai_files_in_git(dir, &mut prune) {
+        Ok(Some(files)) => files,
+        _ => jaic::paths::jai_files_under(dir, &mut prune),
+    };
+
+    files
+        .into_iter()
+        .filter_map(|file| {
+            let (test, bench) = notes_in(&std::fs::read_to_string(&file).ok()?);
+
+            (test || bench).then_some((file, bench))
+        })
+        .collect()
+}
+
+/// The library `file` is part of, if any: its nearest folder, up to `root`, with a `module.jai`.
+fn owning_library(file: &Path, root: &Path) -> Option<PathBuf> {
+    file.ancestors()
+        .skip(1)
+        .take_while(|dir| dir.starts_with(root))
+        .find(|dir| dir.join("module.jai").is_file())
+        .map(Path::to_path_buf)
 }
 
 /// Whether `source` ends with expected output (a block that does not read counts, so the
@@ -165,6 +324,7 @@ impl Root {
         import_dirs: &[PathBuf],
         seen: &mut BTreeSet<PathBuf>,
         doc_tests: bool,
+        scan: &Scan<'_>,
     ) -> Result<Root, String> {
         let tests = dir.join("tests");
         let compile_dir = tests.join(jaic::test_notes::COMPILE_FAIL_DIR);
@@ -202,7 +362,50 @@ impl Root {
         let mut bench = jai_files(&dir.join("benches"));
 
         bench.extend(unit.iter().filter(|file| holds_bench(file)).cloned());
+
+        let mut modules: Vec<Module> = Vec::new();
+
+        for (file, has_bench) in files_with_notes(&dir, scan.project, scan.ignore) {
+            let Some(library) = owning_library(&file, &dir) else {
+                unit.push(file.clone());
+
+                if has_bench {
+                    bench.push(file);
+                }
+
+                continue;
+            };
+            let in_stdlib = module_name(&library, stdlib);
+            let name = if library == dir {
+                module.clone()
+            } else {
+                in_stdlib.clone().unwrap_or_else(|| {
+                    library
+                        .file_name()
+                        .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+                })
+            };
+
+            match modules.iter_mut().find(|m| m.name == name) {
+                Some(found) => {
+                    found.bench |= has_bench;
+                    found.files.push(file);
+                }
+                None => modules.push(Module {
+                    import_dir: if library == dir || in_stdlib.is_some() {
+                        None
+                    } else {
+                        library.parent().map(Path::to_path_buf)
+                    },
+                    name,
+                    bench: has_bench,
+                    files: vec![file],
+                }),
+            }
+        }
+
         Ok(Root {
+            modules,
             dir,
             label,
             library,
@@ -230,10 +433,17 @@ impl Root {
 
         self.unit.retain(&runs);
         self.bench.retain(&runs);
+
+        for module in &mut self.modules {
+            module.files.retain(&runs);
+        }
+
+        self.modules.retain(|module| !module.files.is_empty());
     }
 
     pub(super) fn is_empty(&self) -> bool {
         self.unit.is_empty()
+            && self.modules.is_empty()
             && self.golden.is_empty()
             && self.compile_fail.is_empty()
             && self.docs.is_empty()
@@ -350,6 +560,25 @@ pub(super) fn roots(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notes_count_only_in_code() {
+        assert_eq!(
+            notes_in("t :: () {} @test\nb :: () {} @bench"),
+            (true, true)
+        );
+        assert_eq!(
+            notes_in("// @test\n/* a /* @bench */ @test */\n"),
+            (false, false)
+        );
+        assert_eq!(notes_in("s :: \"a @test \\\" @bench\";"), (false, false));
+        assert_eq!(
+            notes_in("#string END\n@test\nEND\nt :: () {} @test"),
+            (true, false)
+        );
+        assert_eq!(notes_in("t :: () {} @tested @benchmark"), (false, false));
+        assert_eq!(notes_in("no notes"), (false, false));
+    }
 
     #[test]
     fn module_notes_reach_every_doc_test_of_the_library() {
@@ -553,6 +782,10 @@ mod tests {
             &[],
             &mut BTreeSet::new(),
             false,
+            &Scan {
+                project: &dir,
+                ignore: &[],
+            },
         )
         .unwrap();
 

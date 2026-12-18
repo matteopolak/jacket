@@ -467,6 +467,8 @@ impl Session {
                 expand,
                 deprecated: kind != SemanticTokenKind::Operator && deprecated.contains(&span.start),
                 documentation: fenced.contains(&span.start),
+                test: kind == SemanticTokenKind::Decorator
+                    && matches!(text.get(span.start..span.end), Some("@test" | "@bench")),
             })
             .collect())
     }
@@ -490,6 +492,7 @@ impl Session {
             expand,
             deprecated,
             documentation,
+            test,
         } in pieces
         {
             let (mut line, mut column) = positions.at(span.start)?;
@@ -521,6 +524,7 @@ impl Session {
                         expand,
                         deprecated,
                         documentation,
+                        test,
                     });
                 }
 
@@ -551,6 +555,7 @@ pub(crate) struct Piece {
     expand: bool,
     deprecated: bool,
     documentation: bool,
+    test: bool,
 }
 
 /// A document's last whole classification, and what it was made from.

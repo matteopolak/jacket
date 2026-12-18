@@ -891,12 +891,12 @@ impl<'a> Lexer<'a> {
                     .filter(|&&c| c != b'_')
                     .count();
 
-                if !matches!(ndigits, 4 | 8 | 16) {
+                if !matches!(ndigits, 4 | 8 | 16 | 32) {
                     return Err(self
                         .err(
                             Code::LexHexFloatBit,
                             start,
-                            "a hex float bit pattern requires 4, 8 or 16 hex digits",
+                            "a hex float bit pattern requires 4, 8, 16 or 32 hex digits",
                         )
                         .with_help(
                             "write the bits of the float after `0h`, such as `0h3F800000` for a \
@@ -904,10 +904,13 @@ impl<'a> Lexer<'a> {
                         ));
                 }
 
-                let float = if ndigits <= 8 {
-                    f64::from(f32::from_bits(value as u32))
-                } else {
-                    f64::from_bits(value as u64)
+                // The checker reads the exact bits of a 4 or 32 digit pattern again from the
+                // source text; the value held here is only the nearest `f64`.
+                let float = match ndigits {
+                    4 => super::floats::half_to_f64(value as u16),
+                    8 => f64::from(f32::from_bits(value as u32)),
+                    16 => f64::from_bits(value as u64),
+                    _ => super::floats::quad_to_f64(value),
                 };
 
                 return Ok(Tok::Float(self.lits.add_float(float)));

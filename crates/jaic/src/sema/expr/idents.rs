@@ -592,6 +592,28 @@ impl Compiler {
                     ty,
                 } => Meaning::Constant(value, ty),
                 Resolved::Module(module) => Meaning::Module(module),
+                Resolved::Global {
+                    storage: crate::ir::Storage::Foreign(foreign),
+                    ty,
+                } => {
+                    let foreign = &self.out.program.foreigns[foreign.0 as usize];
+
+                    // Each `#library` declaration is its own entry, so libraries compare by what
+                    // they name; the folder only matters for a path relative to the file.
+                    let library = foreign.library.map(|l| {
+                        let l = &self.out.program.libraries[l];
+
+                        let folder = if l.system {
+                            ""
+                        } else {
+                            l.base_dir.as_str()
+                        };
+
+                        (l.name.clone(), l.system, folder.to_string())
+                    });
+
+                    Meaning::Foreign(foreign.symbol.clone(), library, ty)
+                }
                 _ => {
                     same = false;
                     continue;
@@ -1238,6 +1260,9 @@ impl Compiler {
 enum Meaning {
     Constant(Value, TypeId),
     Module(crate::sema::ModuleId),
+    /// A variable of a foreign library, by symbol, library and type: two declarations of it
+    /// are one variable.
+    Foreign(String, Option<(String, bool, String)>, TypeId),
 }
 
 impl Meaning {
@@ -1246,6 +1271,9 @@ impl Meaning {
     fn is_same_as(&self, other: &Meaning) -> bool {
         match (self, other) {
             (Meaning::Module(a), Meaning::Module(b)) => a == b,
+            (Meaning::Foreign(a, la, ta), Meaning::Foreign(b, lb, tb)) => {
+                a == b && la == lb && ta == tb
+            }
             (Meaning::Constant(a, ta), Meaning::Constant(b, tb)) if ta == tb => match (a, b) {
                 (Value::Int(a), Value::Int(b)) => a == b,
                 (Value::Float(a, _), Value::Float(b, _)) => a.to_bits() == b.to_bits(),

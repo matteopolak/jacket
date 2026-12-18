@@ -191,4 +191,33 @@ describe("debugging compile-time code", () => {
     await until("the compile to exit", () => recording.events("exited")[0]);
     await ended(session);
   });
+
+  it("stops in the code an #insert generated, in the document the editor shows for it", async () => {
+    const source = vscode.Uri.file(path.join(workspace().uri.fsPath, "generated_code.jai"));
+    await vscode.window.showTextDocument(source);
+    // Once the compile has made the text, a lens over the `#insert` on line 9 offers it.
+    let lenses: vscode.CodeLens[] = [];
+    await until("a lens over the #insert", () => {
+      void Promise.resolve(vscode.commands.executeCommand<vscode.CodeLens[]>("vscode.executeCodeLensProvider", source)).then((found) => (lenses = found ?? []));
+      return lenses.some((l) => /Show generated code \(2 lines\)/.test(l.command?.title ?? "")) ? true : undefined;
+    });
+    await vscode.commands.executeCommand("jai.showExpansionBeside", { uri: source.toString(), position: { line: 8, character: 4 } });
+    await until("the generated document", () => vscode.workspace.textDocuments.find((d) => d.uri.scheme === "jai-expansion"));
+    const generated = vscode.workspace.textDocuments.find((d) => d.uri.scheme === "jai-expansion")!;
+    assert.equal(generated.getText(), "a := 10;\nb := a + 1;\n");
+
+    // A breakpoint on its second line is set in the document, like in any other.
+    vscode.debug.addBreakpoints([new vscode.SourceBreakpoint(new vscode.Location(generated.uri, new vscode.Position(1, 0)))]);
+    const session = await start({ name: "Debug compile time (generated code)", file: source.fsPath });
+
+    await until("a stop", () => recording.events("stopped")[0]);
+    const frames = await session.customRequest("stackTrace", { threadId: 1, levels: 1 });
+    assert.equal(frames.stackFrames[0].line, 2);
+    assert.equal(vscode.Uri.parse(frames.stackFrames[0].source.path).toString(), generated.uri.toString());
+
+    vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
+    await session.customRequest("continue", { threadId: 1 });
+    await until("the compile to exit", () => recording.events("exited")[0]);
+    await ended(session);
+  });
 });

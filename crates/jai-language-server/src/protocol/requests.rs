@@ -560,7 +560,7 @@ impl JsonSession {
         let document = uri(&target.uri)?;
 
         match ServerCommand::parse(&p.command) {
-            Some(ServerCommand::Expansion) => {
+            Some(ServerCommand::Expansion | ServerCommand::ExpansionBeside) => {
                 let expansion = self.session.expansion(&document, target.position);
 
                 Ok(expansion

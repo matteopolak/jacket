@@ -245,6 +245,8 @@ impl Notification {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ServerCommand {
     Expansion,
+    /// The same answer; the client opens the text beside the editor instead of under the line.
+    ExpansionBeside,
     Polymorphs,
     CompileTimeCosts,
 }
@@ -252,6 +254,7 @@ pub(super) enum ServerCommand {
 impl ServerCommand {
     pub(super) const NAMES: &[(&str, Self)] = &[
         ("jai.showExpansion", Self::Expansion),
+        ("jai.showExpansionBeside", Self::ExpansionBeside),
         ("jai.showPolymorphs", Self::Polymorphs),
         ("jai.showCompileTimeCosts", Self::CompileTimeCosts),
     ];

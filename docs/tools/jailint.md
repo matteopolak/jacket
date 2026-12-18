@@ -85,7 +85,7 @@ max-bools = 3                                            # `bool` parameters `ex
 max-stack-array-bytes = 65536                            # bytes a local array may take
 magic-number-allow = [60, 24]                            # numbers `magic_number` accepts
 magic-number-min = 3                                     # whole numbers below this are fine
-magic-number-in-tests = false                            # also check `tests`/`test` folders
+magic-number-in-tests = false                            # also check the bodies of `@test` and `@bench` procedures
 
 [lint.rules]
 excessive_nesting = "warn"

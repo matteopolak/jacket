@@ -20,7 +20,7 @@ Writing `foo :: 5` creates a constant, and the compiler infers that constant's t
 foo :: 5      // is a constant inferred as an integer
 ```
 
-A variable, parameter or member inferred from an untyped float constant is a `float32` (`x := 1.0;`, `opacity := 1.0` in a parameter list). A constant (`X :: 1.0;`) stays untyped, keeps `float64` precision and takes the type its context asks for. See [untyped float constants](../extensions/float-locals.md).
+A variable, parameter or member inferred from an untyped float constant is a `float32` (`x := 1.0;`, `opacity := 1.0` in a parameter list). A constant (`X :: 1.0;`) stays untyped, keeps `float64` precision and takes the type its context asks for. See [untyped float constants](../extensions/float-locals.md). A `0h` bit pattern is typed by its width instead (4 digits `float16`, 8 `float32`, 16 `float64`, 32 `float128`).
 
 ```jai
 x := 1.0      // float32

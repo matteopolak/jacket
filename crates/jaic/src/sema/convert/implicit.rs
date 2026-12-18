@@ -385,7 +385,7 @@ impl Compiler {
             Value::Int(i) if self.ty.types.is_float(tr) && untyped => {
                 Value::float(int_to_float(*i, tr))
             }
-            Value::Float(x, _)
+            Value::Float(x, precision)
                 if self.ty.types.is_float(tr)
                     && (untyped || self.classify(ty, Facts::value(false), to).is_some()) =>
             {
@@ -402,7 +402,13 @@ impl Compiler {
                     // its precision: it needs an explicit cast.
                     let magnitude = x.abs();
 
+                    // An 8 digit `0h` bit pattern, the only float constant that does not default
+                    // to `float64`, is float32's own value (a denormal included) and not rounded.
+                    let exact_bits = !precision.defaults_to_float64
+                        && f64::from(*x as f32).to_bits() == x.to_bits();
+
                     if untyped
+                        && !exact_bits
                         && magnitude.is_finite()
                         && magnitude != 0.0
                         && (magnitude > f32::MAX as f64 || magnitude < f32::MIN_POSITIVE as f64)

@@ -332,7 +332,7 @@ impl Compiler {
 
         let mut added = self.ns.add_contexts.clone();
 
-        added.sort_by(|(a, _), (b, _)| context_member_key(a).cmp(&context_member_key(b)));
+        added.sort_by_cached_key(|(decl, home)| self.context_member_key(decl, *home));
         extra.extend(added);
         let lit = Arc::new(ast::StructLit {
             id: ast::AstId::fresh(),
@@ -441,14 +441,35 @@ impl Compiler {
     }
 }
 
-/// Where an `#add_context` goes among the others: the name it declares. Member names are
-/// unique, so no two share a place. Compared by spelling, never by symbol number, which follows
-/// the order names were first seen.
-fn context_member_key(decl: &ast::Decl) -> Option<&str> {
-    decl.names.first().map(|n| n.name.as_str())
-}
-
 impl Compiler {
+    /// Where an `#add_context` goes among the others: the name it declares, which is unique,
+    /// compared by spelling and not by symbol number (that follows the order names were first
+    /// seen). Members named `_` share a name, so they go by their module's name, the path of
+    /// their file below the module's folder, and their place in that file.
+    fn context_member_key(&self, decl: &ast::Decl, home: ScopeId) -> (String, String, String, u32) {
+        let name = decl.names.first().map_or("", |n| n.name.as_str());
+
+        if name != "_" {
+            return (name.to_string(), String::new(), String::new(), 0);
+        }
+
+        let module = &self.ns.modules[self.scope(home).module.0 as usize];
+        let dir = module
+            .path
+            .as_deref()
+            .and_then(std::path::Path::parent)
+            .map(|d| self.src.canon(d))
+            .unwrap_or_default();
+        let file = self
+            .src
+            .sources
+            .try_get(decl.span.file)
+            .map(|f| crate::sema::unit_cache::relative_to(&dir, &f.path.to_path()))
+            .unwrap_or_default();
+
+        (name.to_string(), module.name.clone(), file, decl.span.start)
+    }
+
     fn add_context_constant(
         &mut self,
         struct_scope: ScopeId,

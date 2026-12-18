@@ -265,6 +265,19 @@ impl Session {
         }
     }
 
+    /// Whether trusted compile-time code runs with real effects (`compileTime.runInEditor`, on
+    /// by default). Off, it runs in the sandbox and a value it could only fake is flagged.
+    pub fn set_run_in_editor(&mut self, on: bool) {
+        if self.run_in_editor.get() != on {
+            self.run_in_editor.set(on);
+            self.workspace_diagnostics.borrow_mut().invalidate_all();
+            self.polymorph_index.borrow_mut().clear();
+            self.call_graphs.borrow_mut().clear();
+            self.semantic.borrow_mut().set_run_in_editor(on);
+            self.touch();
+        }
+    }
+
     /// Compile-time service answers that compiles read as pending have arrived: check again.
     /// Returns whether any did.
     pub fn take_service_arrivals(&mut self) -> bool {

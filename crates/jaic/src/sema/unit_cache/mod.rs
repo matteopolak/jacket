@@ -10,6 +10,7 @@ mod names;
 mod params;
 mod runs;
 mod slots;
+pub(in crate::sema) use export::relative_to;
 pub(in crate::sema) use import::Replay;
 pub mod records;
 

@@ -127,7 +127,9 @@ impl Session {
             IdeExpansionKind::Run if single => e
                 .literal
                 .clone()
-                .filter(|_| e.output.is_empty())
+                .filter(|_| {
+                    e.output.is_empty() && !e.effects.stand_in() && e.effects.clock_at.is_none()
+                })
                 .map(|lit| ("Replace #run with its value", span, lit)),
             _ => None,
         };
@@ -393,14 +395,24 @@ impl Session {
                 continue;
             }
 
-            hint(
-                span.end,
-                format!("= {}", clip(&e.texts[0], HINT_CHARS)),
-                None,
-                true,
-                false,
-                Some(format!("computed at compile time ({})", e.detail)),
-            );
+            // A value the editor could only fake is not shown as the code's result.
+            let (label, tooltip) = if let Some(why) = super::hovers::needs_build(e.effects) {
+                (
+                    format!("= (needs the build: {why})"),
+                    super::hovers::needs_build_note(&why),
+                )
+            } else {
+                let mut tooltip = format!("computed at compile time ({})", e.detail);
+
+                if let Some(note) = super::hovers::clock_note(e.effects) {
+                    tooltip.push_str("\n\n");
+                    tooltip.push_str(&note);
+                }
+
+                (format!("= {}", clip(&e.texts[0], HINT_CHARS)), tooltip)
+            };
+
+            hint(span.end, label, None, true, false, Some(tooltip));
         }
 
         hints.extend(constant_hints);

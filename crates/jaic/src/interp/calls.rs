@@ -107,11 +107,8 @@ impl Interp {
 
         self.call_nesting += 1;
 
-        if self.call_nesting == 1
-            && let Some(debug) = self.debug.as_mut()
-        {
-            debug.begin_run();
-        }
+        let held =
+            self.call_nesting == 1 && self.debug.as_mut().is_some_and(|debug| debug.begin_run());
 
         let mut result = self.guarded(program, calls, |this| this.exec(program, func, args));
 
@@ -128,6 +125,10 @@ impl Interp {
         }
 
         self.call_nesting -= 1;
+
+        if let Some(debug) = self.debug.as_mut() {
+            debug.end_run(held);
+        }
 
         if let Some(started) = started {
             COMPILE_TIME_NANOS.fetch_add(started.elapsed().as_nanos() as u64, Ordering::Relaxed);

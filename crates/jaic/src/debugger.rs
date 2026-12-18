@@ -112,6 +112,14 @@ pub enum Event {
         line: u32,
         path: String,
     },
+    /// A breakpoint in generated text that the build no longer makes: the text at its site is
+    /// different now, so it stays unverified.
+    BreakpointStale {
+        id: i64,
+        line: u32,
+        path: String,
+        message: String,
+    },
 }
 
 /// A thread of the compile-time program: a scheduler thread, or a fiber.
@@ -272,12 +280,56 @@ impl Hub {
     /// Make the text of a source with no file available to the client. A label used again (two
     /// workspaces each add "added string 1") names the newest text.
     pub fn add_source(&self, label: String, text: String) {
-        let mut sources = self.sources.lock().expect("sources lock");
+        {
+            let mut sources = self.sources.lock().expect("sources lock");
 
-        match sources.iter_mut().find(|(l, _)| *l == label) {
-            Some(known) => known.1 = text,
-            None => sources.push((label, text)),
+            match sources.iter_mut().find(|(l, _)| *l == label) {
+                Some(known) => known.1 = text,
+                None => sources.push((label.clone(), text)),
+            }
         }
+
+        self.report_stale_breakpoints(&label);
+    }
+
+    /// Breakpoints set in generated text for the site of `label` but another text stay
+    /// unverified; say so, so the editor shows why.
+    fn report_stale_breakpoints(&self, label: &str) {
+        let Some(site) = crate::generated::parse(label) else {
+            return;
+        };
+
+        let stale: Vec<(String, Breakpoint)> = self
+            .breakpoints()
+            .into_iter()
+            .filter(|(path, _)| {
+                path != label
+                    && crate::generated::parse(path).is_some_and(|other| {
+                        (other.file, other.line, other.character)
+                            == (site.file, site.line, site.character)
+                    })
+            })
+            .flat_map(|(path, list)| list.into_iter().map(move |bp| (path.clone(), bp)))
+            .collect();
+
+        for (path, bp) in stale {
+            self.emit(Event::BreakpointStale {
+                id: bp.id,
+                line: bp.line,
+                path,
+                message: "the text generated here has changed since this breakpoint was set".into(),
+            });
+        }
+    }
+
+    /// The text of the source with no file named `label`.
+    pub fn source_by_label(&self, label: &str) -> Option<String> {
+        let sources = self.sources.lock().expect("sources lock");
+
+        sources
+            .iter()
+            .find(|(l, _)| l == label)
+            .map(|(_, text)| text.clone())
     }
 
     /// The reference of the source with no file named `label`.

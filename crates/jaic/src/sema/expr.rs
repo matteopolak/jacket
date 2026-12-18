@@ -318,6 +318,23 @@ impl Compiler {
                     origin: Origin::Computed,
                 })
             }
+            // A 4 or 32 digit `0h` bit pattern is a `float16` or `float128` with exactly those
+            // bits, which the `f64` the lexer keeps cannot hold.
+            E::Float(_, _, ast::Spelling::Radix)
+                if let Some((ty, fmt, bits)) = hex_wide_float(self.src.sources.snippet(span)) =>
+            {
+                let mut bytes = [0u8; 16];
+                let size = fmt.size();
+
+                bytes[..size].copy_from_slice(&bits.to_le_bytes()[..size]);
+
+                Ok(Operand::Const {
+                    ty,
+                    value: self.float_value(fmt, bytes),
+                    untyped: false,
+                    origin: Origin::Literal(ast::Spelling::Radix),
+                })
+            }
             E::Float(v, precision, spelling) => Ok(Operand::Const {
                 ty: unary::float_literal_type(*precision),
                 value: Value::Float(*v, *precision),
@@ -1203,4 +1220,21 @@ fn names_variable_path(expr: &ast::Expr) -> bool {
         E::Member(base, _) => names_variable_path(base),
         _ => false,
     }
+}
+
+/// The type, format and bits of the `0h` literal `text` when it has 4 hex digits (`float16`) or
+/// 32 (`float128`).
+fn hex_wide_float(text: &str) -> Option<(TypeId, crate::wide_float::WideFloat, u128)> {
+    let digits = text.trim_start_matches('-');
+    let digits = digits
+        .strip_prefix("0h")
+        .or_else(|| digits.strip_prefix("0H"))?;
+    let digits: String = digits.chars().filter(|&c| c != '_').collect();
+    let (ty, fmt) = match digits.len() {
+        4 => (TypeId::F16, crate::wide_float::WideFloat::Binary16),
+        32 => (TypeId::F128, crate::wide_float::WideFloat::Binary128),
+        _ => return None,
+    };
+
+    Some((ty, fmt, u128::from_str_radix(&digits, 16).ok()?))
 }

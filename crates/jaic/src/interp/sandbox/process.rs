@@ -68,8 +68,14 @@ impl SandboxHost {
             | LibcFn::Vfork
             | LibcFn::Execv
             | LibcFn::Execve
-            | LibcFn::Execvp => self.set_errno(EPERM),
-            LibcFn::PosixSpawn | LibcFn::PosixSpawnp => EPERM,
+            | LibcFn::Execvp => {
+                self.effects.process += 1;
+                self.set_errno(EPERM)
+            }
+            LibcFn::PosixSpawn | LibcFn::PosixSpawnp => {
+                self.effects.process += 1;
+                EPERM
+            }
             // Nor share memory with one (the memory debugger's visualizer channel).
             LibcFn::ShmOpen | LibcFn::ShmUnlink => self.set_errno(EPERM),
             _ => return None,
@@ -90,7 +96,10 @@ impl SandboxHost {
                 };
                 value
             }
-            None => return 0,
+            None => {
+                self.effects.environment += 1;
+                return 0;
+            }
         };
         let key = (name, value);
 

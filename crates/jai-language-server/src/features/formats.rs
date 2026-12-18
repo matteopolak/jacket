@@ -196,9 +196,21 @@ impl Session {
         };
         let body = match e.kind {
             IdeExpansionKind::Run => {
-                let mut out = format!("// Value of {what} ({}):\n", e.detail);
+                let mut out = if let Some(why) = super::hovers::needs_build(e.effects) {
+                    format!(
+                        "// {what} needs the build ({why}).\n// {}\n",
+                        super::hovers::needs_build_note(&why)
+                    )
+                } else {
+                    let mut value = format!("// Value of {what} ({}):\n", e.detail);
 
-                out.push_str(&e.texts.join("\n"));
+                    if let Some(note) = super::hovers::clock_note(e.effects) {
+                        value.push_str(&format!("// {note}\n"));
+                    }
+
+                    value.push_str(&e.texts.join("\n"));
+                    value
+                };
 
                 if !e.output.is_empty() {
                     out.push_str("\n\n// Printed at compile time:\n");
@@ -232,8 +244,23 @@ impl Session {
             }
         };
 
+        // The text an `#insert` generated is the document as it is: its lines are the lines a
+        // debugger stops at, and its address names the text, as the debugger does.
+        let (address, body) = match (e.kind, e.texts.first()) {
+            (IdeExpansionKind::Insert, Some(text)) => (
+                jaic::generated::uri(
+                    uri.as_str().trim_start_matches("file://"),
+                    range.start.line,
+                    range.start.character,
+                    text,
+                ),
+                text.clone(),
+            ),
+            _ => (self.expansion_uri(uri, range.start), body),
+        };
+
         Ok(Some(Expansion {
-            uri: self.expansion_uri(uri, range.start),
+            uri: address,
             source: Location {
                 uri: uri.as_str().into(),
                 range,
@@ -245,15 +272,64 @@ impl Session {
 
     /// The text of a `jai-expansion:` document.
     pub fn expansion_source(&self, uri: &str) -> Option<String> {
-        let rest = uri.strip_prefix(EXPANSION_SCHEME)?;
-        let (path, at) = rest.rsplit_once('?')?;
-        let (line, character) = at.split_once(':')?;
-        let document = DocumentUri::parse(&format!("file://{path}")).ok()?;
+        let site = jaic::generated::parse(uri)?;
+        let document = DocumentUri::parse(&format!("file://{}", site.file)).ok()?;
         let position = Position {
-            line: line.parse().ok()?,
-            character: character.parse().ok()?,
+            line: site.line,
+            character: site.character,
         };
+        let made = self.expansion(&document, position).ok()??;
 
-        Some(self.expansion(&document, position).ok()??.text)
+        // An address with a hash names one text; a compile that made another has none for it.
+        if let Some(hash) = site.hash
+            && jaic::generated::parse(&made.uri).and_then(|made| made.hash) != Some(hash)
+        {
+            return None;
+        }
+
+        Some(made.text)
+    }
+
+    /// Over each `#insert` of the document, "Show generated code" with the size of what the
+    /// last compile made of it, or the reason there is none yet.
+    pub(crate) fn insert_lenses(&self, uri: &DocumentUri) -> Result<Vec<crate::CodeLens>, Error> {
+        let doc = self.document(uri)?;
+        let Ok(tokens) = jaic::lexer::lex(jaic::source::FileId(0), &doc.text) else {
+            return Ok(Vec::new());
+        };
+        let made = self.expansions(uri);
+
+        Ok(tokens
+            .iter()
+            .filter(|token| token.tok.directive() == Some(jaic::lexicon::directive::INSERT))
+            .filter_map(|token| {
+                let start = token.span.start as usize;
+                let range = self.range_of(uri, Span::new(start, token.span.end as usize))?;
+                let expansion = made
+                    .iter()
+                    .find(|e| e.kind == IdeExpansionKind::Insert && e.span.start as usize == start);
+                let title = match expansion.and_then(|e| e.texts.first()) {
+                    Some(text) if text.trim().is_empty() => "No code generated".to_string(),
+                    Some(text) => match text.lines().count() {
+                        1 => "Show generated code (1 line)".to_string(),
+                        n => format!("Show generated code ({n} lines)"),
+                    },
+                    None => "Generated code not available yet".to_string(),
+                };
+
+                let lens = |title: String, command: &str| crate::CodeLens {
+                    range,
+                    command: crate::Command::at(title, command, uri.as_str(), range.start),
+                };
+                let mut lenses = vec![lens(title, "jai.showExpansion")];
+
+                if expansion.is_some() {
+                    lenses.push(lens("Open to the side".into(), "jai.showExpansionBeside"));
+                }
+
+                Some(lenses)
+            })
+            .flatten()
+            .collect())
     }
 }

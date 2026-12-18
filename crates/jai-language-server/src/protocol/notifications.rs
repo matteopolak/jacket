@@ -539,6 +539,10 @@ impl JsonSession {
             self.session.set_cost_lens_steps(blocks);
         }
 
+        if let Some(on) = compile_time["runInEditor"].as_bool() {
+            self.session.set_run_in_editor(on);
+        }
+
         if let Some(on) = compile_time["limitNotices"].as_bool() {
             self.session.set_limit_notices(on);
         }

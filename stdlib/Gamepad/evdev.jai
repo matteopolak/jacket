@@ -14,14 +14,14 @@ evdev_library :: #library,system "evdev"; @native(external)
 libevdev :: struct {} // Native incomplete type; pointers only.
 
 libevdev_read_flag :: enum_flags u32 {
-    SYNC :: cast(u32) (1); // < Process data in sync mode
+    SYNC :: cast(u32) (1); // Process data in sync mode
     LIBEVDEV_READ_FLAG_SYNC :: SYNC;
-    NORMAL :: cast(u32) (2); // < Process data in normal mode
+    NORMAL :: cast(u32) (2); // Process data in normal mode
     LIBEVDEV_READ_FLAG_NORMAL :: NORMAL;
-    // < Pretend the next event is a `SYN_DROPPED` and require the caller to sync
+    // Pretend the next event is a `SYN_DROPPED` and require the caller to sync
     FORCE_SYNC :: cast(u32) (4);
     LIBEVDEV_READ_FLAG_FORCE_SYNC :: FORCE_SYNC;
-    BLOCKING :: cast(u32) (8); // < The fd is not in `O_NONBLOCK` and a read may block
+    BLOCKING :: cast(u32) (8); // The fd is not in `O_NONBLOCK` and a read may block
     LIBEVDEV_READ_FLAG_BLOCKING :: BLOCKING;
 }
 
@@ -63,11 +63,11 @@ libevdev_new_from_fd :: (fd: s32, dev: **libevdev) -> s32 #c_call #foreign evdev
 libevdev_free :: (dev: *libevdev) -> void #c_call #foreign evdev_library;
 
 libevdev_log_priority :: enum u32 {
-    ERROR :: cast(u32) (10); // < critical errors and application bugs
+    ERROR :: cast(u32) (10); // critical errors and application bugs
     LIBEVDEV_LOG_ERROR :: ERROR;
-    INFO :: cast(u32) (20); // < informational messages
+    INFO :: cast(u32) (20); // informational messages
     LIBEVDEV_LOG_INFO :: INFO;
-    DEBUG :: cast(u32) (30); // < debug information
+    DEBUG :: cast(u32) (30); // debug information
     LIBEVDEV_LOG_DEBUG :: DEBUG;
 }
 
@@ -148,9 +148,9 @@ libevdev_device_log_func_t :: #type *void /* function containing va_list omitted
 libevdev_set_device_log_function :: (dev: *libevdev, logfunc: libevdev_device_log_func_t, priority: libevdev_log_priority, data: *void) -> void #c_call #foreign evdev_library;
 
 libevdev_grab_mode :: enum u32 {
-    GRAB :: cast(u32) (3); // < Grab the device if not currently grabbed
+    GRAB :: cast(u32) (3); // Grab the device if not currently grabbed
     LIBEVDEV_GRAB :: GRAB;
-    UNGRAB :: cast(u32) (4); // < Ungrab the device if currently grabbed
+    UNGRAB :: cast(u32) (4); // Ungrab the device if currently grabbed
     LIBEVDEV_UNGRAB :: UNGRAB;
 }
 
@@ -201,20 +201,18 @@ libevdev_set_fd :: (dev: *libevdev, fd: s32) -> s32 #c_call #foreign evdev_libra
 // device. If the device has changed, libevdev's behavior is undefined.
 //
 // libevdev does not sync itself after changing the fd and keeps the current device state. Use
-// [libevdev_next_event] with the
-//
-// `LIBEVDEV_READ_FLAG_FORCE_SYNC` flag to force a re-sync.
+// [libevdev_next_event] with the `LIBEVDEV_READ_FLAG_FORCE_SYNC` flag to force a re-sync.
 //
 // The example code below illustrates how to force a re-sync of the library-internal state. Note
 // that this code doesn't handle the events in the caller, it merely forces an update of the
 // internal library state.
 //
 // ```c
-//     struct input_event ev;
-//     libevdev_change_fd(dev, new_fd);
-//     libevdev_next_event(dev, LIBEVDEV_READ_FLAG_FORCE_SYNC, &ev);
-//     while (libevdev_next_event(dev, LIBEVDEV_READ_FLAG_SYNC, &ev) == LIBEVDEV_READ_STATUS_SYNC)
-//                             ; // noop
+// struct input_event ev;
+// libevdev_change_fd(dev, new_fd);
+// libevdev_next_event(dev, LIBEVDEV_READ_FLAG_FORCE_SYNC, &ev);
+// while (libevdev_next_event(dev, LIBEVDEV_READ_FLAG_SYNC, &ev) == LIBEVDEV_READ_STATUS_SYNC)
+//                         ; // noop
 // ```
 //
 // The fd may be open in `O_RDONLY` or `O_RDWR`.
@@ -278,14 +276,11 @@ libevdev_read_status :: enum u32 {
 // available at this time, it returns -EAGAIN and ev is undefined.
 //
 // If the current event is an `EV_SYN` `SYN_DROPPED` event, this function returns
-//
 // `LIBEVDEV_READ_STATUS_SYNC` and ev is set to the `EV_SYN` event. The caller should now call this
-// function with the
-//
-// `LIBEVDEV_READ_FLAG_SYNC` flag set, to get the set of events that make up the device state delta.
-// This function returns `LIBEVDEV_READ_STATUS_SYNC` for each event part of that delta, until it
-// returns -EAGAIN once all events have been synced. For more details on what libevdev does to sync
-// after a `SYN_DROPPED` event, see `syn_dropped`.
+// function with the `LIBEVDEV_READ_FLAG_SYNC` flag set, to get the set of events that make up the
+// device state delta. This function returns `LIBEVDEV_READ_STATUS_SYNC` for each event part of that
+// delta, until it returns -EAGAIN once all events have been synced. For more details on what
+// libevdev does to sync after a `SYN_DROPPED` event, see `syn_dropped`.
 //
 // If a device needs to be synced by the caller but the caller does not call with the
 // `LIBEVDEV_READ_FLAG_SYNC` flag set, all events from the diff are dropped after libevdev updates
@@ -297,9 +292,8 @@ libevdev_read_status :: enum u32 {
 // If a device has changed state without events being enqueued in libevdev, e.g. after changing the
 // file descriptor, use the `LIBEVDEV_READ_FLAG_FORCE_SYNC` flag. This triggers an internal sync of
 // the device and `libevdev_next_event()` returns `LIBEVDEV_READ_STATUS_SYNC`. Any state changes are
-// available as events as described above. If
-//
-// `LIBEVDEV_READ_FLAG_FORCE_SYNC` is set, the value of ev is undefined.
+// available as events as described above. If `LIBEVDEV_READ_FLAG_FORCE_SYNC` is set, the value of
+// ev is undefined.
 //
 // - dev: The evdev device, already initialized with [libevdev_set_fd]
 // - flags: Set of flags to determine behaviour. If `LIBEVDEV_READ_FLAG_NORMAL` is set, the next
@@ -594,8 +588,8 @@ libevdev_set_event_value :: (dev: *libevdev, type: u32, code: u32, value: s32) -
 // Fetch the current value of the event type. This is a shortcut for
 //
 // ```c
-//   if (libevdev_has_event_type(dev, t) && libevdev_has_event_code(dev, t, c))
-//        val = libevdev_get_event_value(dev, t, c);
+// if (libevdev_has_event_type(dev, t) && libevdev_has_event_code(dev, t, c))
+//      val = libevdev_get_event_value(dev, t, c);
 // ```
 //
 // - dev: The evdev device, already initialized with [libevdev_set_fd]
@@ -655,10 +649,10 @@ libevdev_set_slot_value :: (dev: *libevdev, slot: u32, code: u32, value: s32) ->
 // Fetch the current value of the code for the given slot. This is a shortcut for
 //
 // ```c
-//   if (libevdev_has_event_type(dev, EV_ABS) &&
-//       libevdev_has_event_code(dev, EV_ABS, c) &&
-//       slot < device->number_of_slots)
-//       val = libevdev_get_slot_value(dev, slot, c);
+// if (libevdev_has_event_type(dev, EV_ABS) &&
+//     libevdev_has_event_code(dev, EV_ABS, c) &&
+//     slot < device->number_of_slots)
+//     val = libevdev_get_slot_value(dev, slot, c);
 // ```
 //
 // - dev: The evdev device, already initialized with [libevdev_set_fd]
@@ -828,9 +822,9 @@ libevdev_disable_event_code :: (dev: *libevdev, type: u32, code: u32) -> s32 #c_
 libevdev_kernel_set_abs_info :: (dev: *libevdev, code: u32, abs: *input_absinfo) -> s32 #c_call #foreign evdev_library;
 
 libevdev_led_value :: enum u32 {
-    ON :: cast(u32) (3); // < Turn the LED on
+    ON :: cast(u32) (3); // Turn the LED on
     LIBEVDEV_LED_ON :: ON;
-    OFF :: cast(u32) (4); // < Turn the LED off
+    OFF :: cast(u32) (4); // Turn the LED off
     LIBEVDEV_LED_OFF :: OFF;
 }
 
@@ -850,9 +844,9 @@ libevdev_kernel_set_led_value :: (dev: *libevdev, code: u32, value: libevdev_led
 // LED off, use:
 //
 // ```c
-//     libevdev_kernel_set_led_values(dev, LED_NUML, LIBEVDEV_LED_ON,
-//                                         LED_CAPSL, LIBEVDEV_LED_OFF,
-//                                         -1);
+// libevdev_kernel_set_led_values(dev, LED_NUML, LIBEVDEV_LED_ON,
+//                                     LED_CAPSL, LIBEVDEV_LED_OFF,
+//                                     -1);
 // ```
 //
 // If any LED code or value is invalid, this function returns -EINVAL and no LEDs are modified.
@@ -1192,7 +1186,7 @@ libevdev_uinput :: struct {} // Native incomplete type; pointers only.
 //
 // ```
 libevdev_uinput_open_mode :: enum s32 {
-    LIBEVDEV_UINPUT_OPEN_MANAGED :: cast(s32) (-2); // < let libevdev open and close `/dev/uinput`
+    LIBEVDEV_UINPUT_OPEN_MANAGED :: cast(s32) (-2); // let libevdev open and close `/dev/uinput`
 }
 
 // Create a uinput device based on the given libevdev device. The uinput device will be an exact

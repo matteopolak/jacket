@@ -25,6 +25,7 @@ kCFCoreFoundationVersionNumber10_0 :: 196.40;
 kCFCoreFoundationVersionNumber10_0_3 :: 196.50;
 kCFCoreFoundationVersionNumber10_1 :: 226.00;
 kCFCoreFoundationVersionNumber10_1_1 :: 226.00;
+// Note the next three do not follow the usual numbering policy from the base release
 kCFCoreFoundationVersionNumber10_1_2 :: 227.20;
 kCFCoreFoundationVersionNumber10_1_3 :: 227.20;
 kCFCoreFoundationVersionNumber10_1_4 :: 227.30;
@@ -108,13 +109,23 @@ kCFCoreFoundationVersionNumber10_11_3 :: 1256.14;
 kCFCoreFoundationVersionNumber10_11_4 :: 1258.1;
 kCFCoreFoundationVersionNumber10_11_Max :: 1299;
 ISA_PTRAUTH_DISCRIMINATOR :: 0x6AE1;
+// Platform-independent built-in encodings; always available on all platforms. Call
+// [CFStringGetSystemEncoding] to get the default system encoding.
 kCFStringEncodingInvalidId :: cast(u32) (0xffffffff);
+// The next two functions allow fast access to the contents of a string, assuming you are doing
+// sequential or localized accesses. To use, call `CFStringInitInlineBuffer()` with a
+// [CFStringInlineBuffer] (on the stack, say), and a range in the string to look at. Then call
+// `CFStringGetCharacterFromInlineBuffer()` as many times as you want, with a index into that range
+// (relative to the start of that range). These are INLINE functions and will end up calling
+// CFString only once in a while, to fill a buffer. `CFStringGetCharacterFromInlineBuffer()` returns
+// 0 if a location outside the original range is specified.
 __kCFStringInlineBufferLength :: 64;
 CGFLOAT_IS_DOUBLE :: 1;
 CGFLOAT_MIN :: FLOAT64_MIN;
 CGFLOAT_MAX :: FLOAT64_MAX;
 CGFLOAT_EPSILON :: cast(float64) (2.220446049250313e-16);
 CGFLOAT_DEFINED :: 1;
+// Vectors.
 CGVECTOR_DEFINED :: 1;
 COREFOUNDATION_CFPLUGINCOM_SEPARATE :: 1;
 __COREFOUNDATION_CFURLENUMERATOR__ :: 1;
@@ -3408,9 +3419,11 @@ FSEventStreamCopyDescription :: (streamRef: ConstFSEventStreamRef) -> CFStringRe
 //
 // Availability:
 //
-// - Mac OS X: in version 10.9 and later in CoreServices.framework
-// - CarbonLib: not available
-// - Non-Carbon CFM: not available
+// ```text
+// Mac OS X:         in version 10.9 and later in CoreServices.framework
+// CarbonLib:        not available
+// Non-Carbon CFM:   not available
+// ```
 FSEventStreamSetExclusionPaths :: (streamRef: FSEventStreamRef, pathsToExclude: CFArrayRef) -> Boolean #c_call #foreign CoreServices;
 
 #scope_file

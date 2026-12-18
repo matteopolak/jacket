@@ -388,7 +388,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "lint",
         "magic-number-in-tests",
-        "`magic_number` also checks files in `tests` and `test` folders.",
+        "`magic_number` also checks the bodies of `@test` and `@bench` procedures.",
     ),
     (
         "lint",

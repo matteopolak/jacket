@@ -289,6 +289,7 @@ fn shell_block(script: &str) -> Block {
         cwd: None,
         cache: false,
         world: None,
+        unicode: false,
         svg: None,
         body: 0..0,
         runs: vec![Run {
@@ -362,10 +363,15 @@ fn a_block_that_becomes_an_image_runs_with_the_unicode_layout() {
 
     assert_eq!(plain[0].output, "layout=");
 
-    block.svg = Some("shot".into());
-    let image = run_block(&block, &dir, None, &sh).unwrap();
+    block.unicode = true;
+    let said = run_block(&block, &dir, None, &sh).unwrap();
 
-    assert_eq!(image[0].output, "layout=unicode");
+    assert_eq!(said[0].output, "layout=unicode");
+
+    let parsed = blocks("```console unicode\n$ jacket x\n```\n").unwrap();
+
+    assert!(parsed[0].unicode && parsed[0].svg.is_none());
+    assert!(blocks("```console svg=a\n$ jacket x\n```\n").unwrap()[0].unicode);
 }
 
 #[test]

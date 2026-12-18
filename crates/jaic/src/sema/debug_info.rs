@@ -21,6 +21,12 @@ impl Compiler {
         crate::debugger::attached().is_some() && self.src.sources.get(file).is_virtual()
     }
 
+    /// Whether the statement being checked is in a macro's body: the body is another file's text
+    /// (a library's, usually) but runs in the caller's frame, so a debugger needs its positions.
+    pub(super) fn debugs_macro_body(&self, f: &FnCtx) -> bool {
+        !f.macros.is_empty() && crate::debugger::attached().is_some()
+    }
+
     /// Start the debug side table of a procedure body being lowered.
     pub(super) fn begin_func_debug(&mut self, f: &mut FnCtx, id: ProcId, span: Span) {
         if !self.options.debug_info() {

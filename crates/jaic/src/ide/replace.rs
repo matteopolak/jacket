@@ -354,6 +354,9 @@ impl Compiler {
             .filter(|(id, _)| self.body_was_checked(*id))
             .filter(|(_, span)| span.file == file && span.start < start && end < span.end)
             .min_by_key(|(_, span)| span.end - span.start)
+            // Compile-time code ran this body: its results (a `#run`'s value, an inserted
+            // declaration) came from the old text, and a finished compile cannot run it again.
+            .filter(|(id, _)| !self.ide_ran_at_compile_time(*id))
     }
 
     /// The body of `id` was checked, and either passed or failed in a way the editor check

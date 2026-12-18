@@ -717,7 +717,8 @@ pub(super) fn semantic_tokens_wire(tokens: &[SemanticToken]) -> Vec<u32> {
                 | (u32::from(token.readonly) << 1)
                 | (u32::from(token.expand) << 2)
                 | (u32::from(token.documentation) << 3)
-                | (u32::from(token.deprecated) << 4),
+                | (u32::from(token.deprecated) << 4)
+                | (u32::from(token.test) << 5),
         ]);
         previous = token.position;
     }

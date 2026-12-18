@@ -113,9 +113,10 @@ impl Compiler {
             span,
             IdeExpansionKind::Macro,
             text,
-            name,
-            String::new(),
-            None,
+            super::expansions::Noted {
+                detail: name,
+                ..Default::default()
+            },
         );
     }
 

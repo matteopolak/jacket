@@ -1,7 +1,8 @@
 //! Code lenses that run a test: "Run test" and "Debug test" over each `@test` procedure.
 //!
 //! The procedures come from the parse the analysis already made, with the same note rules as
-//! the Testing module's Discovery plugin: a `@test` note makes a test, and `@property`,
+//! the Testing module's Discovery plugin: a `@test` note makes a test, in any file (beside the code
+//! it tests as much as in `tests/`), and `@property`,
 //! `@compile_time` and `@cases` say what kind. The lens commands are the client's
 //! (`jai.runTest`, `jai.debugTest`); their argument names the test and the `jacket test`
 //! flags that select exactly it.
@@ -138,9 +139,13 @@ impl Session {
             .map(|location| location.dir)
             .or_else(|| root.clone())
             .unwrap_or_else(|| path.parent().unwrap_or(path).to_path_buf());
+        // As `jacket test` reads it: relative to the test root, or to the project for a test
+        // beside the code, outside any `tests/` folder.
         let relative = root
             .as_deref()
-            .and_then(|root| path.strip_prefix(root).ok())
+            .into_iter()
+            .chain([project.as_path()])
+            .find_map(|base| path.strip_prefix(base).ok())
             .map_or_else(|| slashed(path), slashed);
         let mut lenses = Vec::new();
 
