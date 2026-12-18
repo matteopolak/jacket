@@ -74,6 +74,25 @@ fn jacket(project: &Path, args: &[&str]) -> (bool, String) {
     (out.status.success(), text)
 }
 
+/// How many result lines name `name`: the `slowest:` list that follows a run repeats the names
+/// of its longer tests and is not a second run.
+fn runs_of(text: &str, name: &str) -> usize {
+    text.lines()
+        .filter(|line| {
+            line.trim_start()
+                .strip_prefix("+ ")
+                .is_some_and(|rest| rest.split_whitespace().next() == Some(name))
+        })
+        .count()
+}
+
+#[test]
+fn a_slow_test_in_the_slowest_list_is_not_counted_as_a_second_run() {
+    let text = "  + triple_works                 1.34 s\n+ 4 passed in 1.44 s\n\nslowest:\n     1.340s triple_works\n";
+
+    assert_eq!(runs_of(text, "triple_works"), 1);
+}
+
 #[test]
 fn tests_beside_the_code_in_a_module_and_in_tests_each_run_once() {
     let project = project();
@@ -82,7 +101,7 @@ fn tests_beside_the_code_in_a_module_and_in_tests_each_run_once() {
     assert!(ok, "{text}");
 
     for name in ["double_works", "triple_works", "top_works", "testing_is_on"] {
-        assert_eq!(text.matches(name).count(), 1, "{name}: {text}");
+        assert_eq!(runs_of(&text, name), 1, "{name}: {text}");
     }
 
     assert!(text.contains("4 passed"), "{text}");

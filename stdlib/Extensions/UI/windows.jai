@@ -613,7 +613,7 @@ set_vsync :: (ui: *UI_State, on: bool) {
     owner := root_ui(ui);
     owner.vsync = on;
 
-    for owner.windows if it.renderer set_vsync(it.renderer, on);
+    for owner.windows if it.renderer && owner.hooks.set_renderer_vsync owner.hooks.set_renderer_vsync(it.renderer, on);
 }
 
 #scope_module
@@ -693,7 +693,7 @@ release_window :: (owner: *UI_State, win: *UI_Window) {
 
     child := win.ui;
 
-    if win.renderer close(win.renderer);
+    if win.renderer && owner.hooks.close_renderer owner.hooks.close_renderer(win.renderer);
 
     if win.native != NO_WINDOW {
         detach_text_input(win.native);

@@ -166,11 +166,20 @@ impl Compiler {
     /// sure `Program::file_paths` names every source file.
     pub fn collect_debug_types(&mut self) {
         self.name_source_files();
+        self.collect_debug_types_of(None);
+    }
 
+    /// Describe the types of the variables of the functions marked in `live` (all of them when
+    /// `None`) and of every global (idempotent).
+    pub(super) fn collect_debug_types_of(&mut self, live: Option<&[bool]>) {
         let mut pending: Vec<u32> = Vec::new();
 
-        for func in self.out.program.funcs.iter().flatten() {
-            if let Some(debug) = &func.debug {
+        for (i, func) in self.out.program.funcs.iter().enumerate() {
+            if live.is_some_and(|live| !live[i]) {
+                continue;
+            }
+
+            if let Some(debug) = func.as_ref().and_then(|f| f.debug.as_ref()) {
                 pending.extend(debug.vars.iter().map(|v| v.ty));
             }
         }

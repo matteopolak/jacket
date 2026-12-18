@@ -30,7 +30,9 @@ class FakeBuffer {
     this.sampleRate = sampleRate;
     this.data = Array.from({ length: channels }, () => new Float32Array(length));
   }
-  getChannelData(c: number) { return this.data[c]; }
+  getChannelData(c: number) {
+    return this.data[c];
+  }
 }
 
 class FakeSource {
@@ -39,8 +41,12 @@ class FakeSource {
   stopped = false;
   connect() {}
   disconnect() {}
-  start(when: number) { this.startedAt = when; }
-  stop() { this.stopped = true; }
+  start(when: number) {
+    this.startedAt = when;
+  }
+  stop() {
+    this.stopped = true;
+  }
 }
 
 /** A context whose clock the test moves; it starts suspended like a browser's. */
@@ -52,21 +58,42 @@ class FakeContext {
   resumes = 0;
   closed = false;
   sources: FakeSource[] = [];
-  constructor() { FakeContext.last = this; }
-  async resume() { this.resumes += 1; this.state = 'running'; }
-  close() { this.closed = true; }
-  createGain() { return { connect() {}, disconnect() {} }; }
-  createBuffer(channels: number, length: number, rate: number) { return new FakeBuffer(channels, length, rate); }
-  createBufferSource() { const source = new FakeSource(); this.sources.push(source); return source; }
-  get live() { return this.sources.filter((s) => s.startedAt !== null && !s.stopped); }
+  constructor() {
+    FakeContext.last = this;
+  }
+  async resume() {
+    this.resumes += 1;
+    this.state = 'running';
+  }
+  close() {
+    this.closed = true;
+  }
+  createGain() {
+    return { connect() {}, disconnect() {} };
+  }
+  createBuffer(channels: number, length: number, rate: number) {
+    return new FakeBuffer(channels, length, rate);
+  }
+  createBufferSource() {
+    const source = new FakeSource();
+    this.sources.push(source);
+    return source;
+  }
+  get live() {
+    return this.sources.filter((s) => s.startedAt !== null && !s.stopped);
+  }
 }
 
 function fakeEvents() {
   const listeners = new Map<string, () => void>();
   return {
     listeners,
-    addEventListener(type: string, handler: () => void) { listeners.set(type, handler); },
-    removeEventListener(type: string) { listeners.delete(type); },
+    addEventListener(type: string, handler: () => void) {
+      listeners.set(type, handler);
+    },
+    removeEventListener(type: string) {
+      listeners.delete(type);
+    },
   };
 }
 
@@ -74,7 +101,10 @@ function fakeEvents() {
 function ramp(frames: number) {
   const buffer = new ArrayBuffer(frames * 4 + 8);
   const samples = new Int16Array(buffer, 8, frames * 2);
-  for (let f = 0; f < frames; f++) { samples[f * 2] = f * 100; samples[f * 2 + 1] = -f * 100; }
+  for (let f = 0; f < frames; f++) {
+    samples[f * 2] = f * 100;
+    samples[f * 2 + 1] = -f * 100;
+  }
   return { buffer };
 }
 
@@ -136,7 +166,10 @@ test('pause keeps the unplayed frames, resume plays them, clear drops them', () 
 
   f.jai_audio_pause([h, 0n], memory);
   const live = FakeContext.last.live;
-  assert.deepEqual(live.map((s) => s.buffer?.length), [60, 20]);
+  assert.deepEqual(
+    live.map((s) => s.buffer?.length),
+    [60, 20],
+  );
   assert.equal(live[0].startedAt, 1);
   // The tail is the ramp from frame 40 on.
   assert.equal(live[0].buffer?.getChannelData(0)[0], 4000 / 32768);
@@ -173,32 +206,43 @@ test('the context resumes at the first gesture, and the listeners go afterwards'
 });
 
 test('a page without WebAudio refuses to open', () => {
-  const audio = createAudioHost({ AudioContext: undefined as never, events: fakeEvents() as never });
-  assert.equal(audio.functions.jai_audio_open([8000n, 2n], undefined), 0);
+  const audio = createAudioHost({
+    AudioContext: undefined as never,
+    events: fakeEvents() as never,
+  });
+  assert.equal(audio.functions.jai_audio_open([8000n, 2n]), 0);
 });
 
 const bundle = process.env.JAI_WASM_DIR;
 const jspi = typeof (WebAssembly as { Suspending?: unknown }).Suspending === 'function';
-const skip = !bundle ? 'JAI_WASM_DIR is not set' : !jspi ? 'no JSPI (node --experimental-wasm-jspi)' : false;
+const skip = !bundle
+  ? 'JAI_WASM_DIR is not set'
+  : !jspi
+    ? 'no JSPI (node --experimental-wasm-jspi)'
+    : false;
 
 /**
- * The program, with Extensions/Audio imported from the working tree as a workspace directory: the
- * bundle's compiled-in stdlib wins over a workspace file of the same name, and may predate this
- * module. Only the files a wasm build loads are copied.
+ * The program of `tests/driven/web.jai`, which imports the library from the bundle's compiled-in
+ * standard library: CI builds the bundle from this checkout, and the library's `internal/` modules
+ * cannot be imported from a copy in a workspace folder.
  */
 async function workspace() {
   const files: Record<string, string> = {};
-  for (const name of ['module.jai', 'output.jai', 'stream.jai', 'device.jai', 'wasm.jai']) files[`Audio_src/${name}`] = await readFile(path.join(ROOT, 'stdlib/Extensions/Audio', name), 'utf8');
-  const program = await readFile(path.join(ROOT, 'stdlib/Extensions/Audio/tests/driven/web.jai'), 'utf8');
-  assert(program.includes('#import "Extensions/Audio";'));
-  files['main.jai'] = program.replace('#import "Extensions/Audio";', '#import,dir "Audio_src";');
+  files['main.jai'] = await readFile(
+    path.join(ROOT, 'stdlib/Extensions/Audio/tests/driven/web.jai'),
+    'utf8',
+  );
+  assert(files['main.jai'].includes('#import "Extensions/Audio";'));
   return files;
 }
 
 test('a program plays, pauses, seeks and closes through the engine', { skip }, async () => {
   assert(bundle);
   const bytes = await readFile(path.join(bundle, 'jai_wasm.wasm'));
-  const audio = createAudioHost({ AudioContext: FakeContext as never, events: fakeEvents() as never });
+  const audio = createAudioHost({
+    AudioContext: FakeContext as never,
+    events: fakeEvents() as never,
+  });
   const lines: string[] = [];
   const queuedAt: number[] = [];
   const functions = audio.functions as unknown as Functions;
@@ -209,14 +253,23 @@ test('a program plays, pauses, seeks and closes through the engine', { skip }, a
     queuedAt.push(Number(args[2]));
     return result;
   };
-  const engine = await createEngine(bytes, { host: { functions: wrapped, output: (text: string) => lines.push(text) } as never });
+  const engine = await createEngine(bytes, {
+    host: { functions: wrapped, output: (text: string) => lines.push(text) } as never,
+  });
   const result = await engine.playAsync(await workspace(), 'main.jai', { budget: 100_000_000 });
   assert.equal(result.exitCode, 0, result.stderr + JSON.stringify(result.diagnostics ?? []));
   assert.equal(
     result.stdout,
-    ['queued 100', 'paused queued 100', 'resumed queued 100', 'cleared queued 0', 'closed', ''].join('\n'),
+    [
+      'queued 100',
+      'paused queued 100',
+      'resumed queued 100',
+      'cleared queued 0',
+      'closed',
+      '',
+    ].join('\n'),
   );
-  assert.deepEqual(queuedAt, [80, 20], 'the ramp reaches the page in the output\'s 10 ms chunks');
+  assert.deepEqual(queuedAt, [80, 20], "the ramp reaches the page in the output's 10 ms chunks");
   assert.ok(FakeContext.last.sources.some((s) => s.buffer?.length === 80));
   audio.close();
 });

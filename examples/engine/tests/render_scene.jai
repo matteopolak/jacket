@@ -453,6 +453,41 @@ draw_skinned_bar :: (t: *Test, slot: s64) {
     assert(f.renderer.scene.stats.palette_joints == 3);
 }
 
+// Screen-space sprites count from the view's `ui_origin`.
+render_screen_sprites_start_at_the_ui_origin :: (t: *Test) {
+    f: Render_Fixture;
+
+    if !open_fixture(*f) return;
+
+    defer close_fixture(t, *f);
+
+    texture := add_texture(*f.game.assets, make_solid(.[255, 0, 255, 255]));
+
+    spawn_with(*f.game.world, Transform.{ position = .{ 20, 20, 0 } }, Sprite.{ texture = texture, size = .{ 24, 24 }, screen_space = true });
+    spawn_camera(f.game, .{ 0, 0, 5 }, .{ 0, 0, 0 });
+    tick(f.game, 1.0 / 60);
+
+    view := camera_view(f.game, main_camera(f.game));
+
+    magenta :: (p: Vec3) -> bool {
+        return p.x > 0.9 && p.y < 0.1 && p.z > 0.9;
+    }
+
+    render_view(f.renderer, f.game, f.target, view);
+    pixels := read_pixels(f.renderer, f.target);
+
+    expect(magenta(pixel(pixels, 30, 30)));
+    array_free(pixels);
+
+    view.ui_origin = .{ 0, 40 };
+    render_view(f.renderer, f.game, f.target, view);
+    pixels = read_pixels(f.renderer, f.target);
+    defer array_free(pixels);
+
+    expect(!magenta(pixel(pixels, 30, 30)));
+    expect(magenta(pixel(pixels, 30, 70)));
+} @test
+
 render_times_each_pass_on_the_gpu :: (t: *Test) {
     f: Render_Fixture;
     if !open_fixture(*f) skip(t, "no WebGPU adapter");

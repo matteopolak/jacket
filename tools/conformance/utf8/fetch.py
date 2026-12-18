@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Fetch Markus Kuhn's UTF-8 decoder stress test and write its cases with the expected decoding.
+"""Write the cases of Markus Kuhn's UTF-8 decoder stress test with the expected decoding.
 
 They go to `target/utf8-conformance/`, where `stdlib/Extensions/Text/tests/utf8-conformance.jai` reads them.
 `tools/portable/build_portable.py data` runs this too.
 
-The test file is CC BY 4.0 (its header says so) and is kept unchanged as `UTF-8-test.txt`. `cases.txt` has one
+The test file is CC BY 4.0 (its header says so). It is committed unchanged in
+`stdlib/Extensions/Text/tests/fixtures/utf8/` with its license, checked against the digest in
+`tools/test-data.toml`, and copied to the output folder as `UTF-8-test.txt`. Nothing is downloaded. `cases.txt` has one
 line per test sequence of that file: `id`, the bytes in hex, `1` if the bytes are strictly valid UTF-8 else `0`,
 and the code points that decoding gives, in hex, with each maximal subpart of an invalid sequence replaced by
 U+FFFD (the Unicode Standard's practice, also the WHATWG Encoding Standard's). The expected values come from
@@ -65,7 +67,7 @@ def sequences(text: bytes) -> list[tuple[str, bytes]]:
 
 
 def fetch() -> Path:
-    """Verify and keep the test file, and write `cases.txt` next to it."""
+    """Check the committed test file and keep a copy, and write `cases.txt` next to it."""
     source = archive("utf8-stress-test")
     target = output_dir("utf8-conformance")
     target.mkdir(parents=True, exist_ok=True)

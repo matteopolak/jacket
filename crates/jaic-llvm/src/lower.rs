@@ -83,7 +83,7 @@ impl<'ctx> Backend<'ctx, '_> {
     fn run(&mut self) -> R<Vec<(usize, FunctionValue<'ctx>)>> {
         if self.shard.is_none() {
             // One module holds everything: declare it all, functions first.
-            for i in 0..self.funcs.len() {
+            for i in self.funcs_in_key_order() {
                 self.func(i);
             }
 
@@ -121,8 +121,8 @@ impl<'ctx> Backend<'ctx, '_> {
 
         let mut defined = Vec::new();
 
-        for (i, func) in self.program.funcs.iter().enumerate() {
-            if let Some(func) = func
+        for i in self.funcs_in_key_order() {
+            if let Some(func) = &self.program.funcs[i]
                 && self.owns_func(i)
             {
                 let f = self.func(i).expect("declared");
@@ -149,6 +149,17 @@ impl<'ctx> Backend<'ctx, '_> {
         }
 
         Ok(defined)
+    }
+
+    /// The program's function numbers ordered by symbolic key, so the module (and its debug
+    /// information) lists the functions the same way however the program numbered them: a build
+    /// that took bodies from the cache numbers them in another order than one that made them.
+    fn funcs_in_key_order(&self) -> Vec<usize> {
+        let keys = &self.program.func_keys;
+        let mut order: Vec<usize> = (0..self.funcs.len()).collect();
+
+        order.sort_by_key(|&i| (keys.get(i).copied().unwrap_or(0), i));
+        order
     }
 
     /// compiler-rt's `__multi3` (128-bit multiply), as a weak definition. wasm has no

@@ -40,8 +40,10 @@
 } else #if OS == .WASM {
     // In the browser a program draws to the page's one canvas, which has no handle: every window
     // value names it.
+    // Sources: [@saverio-cioccolini/no_api, module.jai:61], [@unnabbo/no_api, module.jai:61], [@kevinw/peel, src/SGPU_App_Common.jai:708]
     Window_Type :: *void;
     // The value that names no window.
+    // Sources: [@yasinkaraaslan/gaco, Gaco/backends/opengl.jai:144], [@irvingwash/pcompa, main.jai:232], [@qiekn/jai-software-rasterizer, 666_playground/modules/Checkno/backend/gl.jai:109]
     INVALID_WINDOW: Window_Type : null;
 } else {
     #assert false, "Window_Type has no native handle for this target";

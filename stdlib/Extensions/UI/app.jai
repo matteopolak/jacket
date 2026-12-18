@@ -103,6 +103,12 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
     ui.hooks.clipboard_get = platform_clipboard_get;
     ui.hooks.clipboard_set = platform_clipboard_set;
     ui.hooks.create_window = platform_create_window;
+    ui.hooks.close_renderer = (renderer: *Renderer) {
+        close(renderer);
+    };
+    ui.hooks.set_renderer_vsync = (renderer: *Renderer, on: bool) {
+        set_vsync(renderer, on);
+    };
 
     point_w, point_h := window_points(window);
     pixel_w, pixel_h := webgpu_window_size(window);

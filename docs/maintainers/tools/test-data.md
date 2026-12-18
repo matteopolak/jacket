@@ -1,6 +1,6 @@
 # Test data
 
-Published test suites and large generated case files are not committed. Each is fetched on demand, checked against a pin and written to `target/<suite>-conformance/` (or `JACKET_OUTPUT_DIR`), where the tests read it. Only small hand-written tests, tiny fixtures a test explains and tables the library needs at run time stay in the tree.
+Published test suites and large generated case files are not committed, with one exception: Markus Kuhn's 23 KB UTF-8 stress test, whose license allows it, is kept in the tree. Each is fetched on demand, checked against a pin and written to `target/<suite>-conformance/` (or `JACKET_OUTPUT_DIR`), where the tests read it. Only small hand-written tests, tiny fixtures a test explains and tables the library needs at run time stay in the tree.
 
 ## Fetching
 
@@ -30,13 +30,14 @@ path = "test_parsing"
 license = "MIT"
 
 [utf8-stress-test]
-url = "https://www.cl.cam.ac.uk/~mgk25/ucs/examples/UTF-8-test.txt"
+file = "stdlib/Extensions/Text/tests/fixtures/utf8/UTF-8-test.txt"
 sha256 = "b51cfe9a8d2689c90b10a13a3624092d546e0837c6ff835b6e5d713c5749c8c6"
 license = "CC-BY-4.0"
 ```
 
 - `repo` and `commit`: a GitHub repository at one commit. The commit fixes the content, so no digest is needed.
 - `url` and `sha256`: a plain download, checked against the digest. A download that does not match stops the run.
+- `file` and `sha256`: a third-party file committed to the repository with its license with its license text beside it. Nothing is downloaded; the fetcher checks the file against the digest. A file that does not match stops the run.
 - `license`: required; the notice goes in [third-party material](../../third-party.md).
 - `path`: the folder of the repository the suite uses.
 - `tag`: the release the commit belongs to; the update check follows releases instead of the default branch.

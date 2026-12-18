@@ -19,9 +19,9 @@ Editor_Rig :: struct {
     ed: *Editor;
 }
 
-editor_ui_start :: (rig: *Editor_Rig, scene := true) {
+editor_ui_start :: (rig: *Editor_Rig, scene := true, scale := 1.0) {
     rig.game = create_game(.{ window = false, threads = 0 });
-    rig.ui = headless(.{ width = 1400, height = 900 });
+    rig.ui = headless(.{ width = 1400, height = 900, scale = scale });
     rig.ed = create_editor(rig.game, *rig.ui, null, .{
         layout_path = "/tmp/jacket_editor_test_layout.json",
         preferences_path = "/tmp/jacket_editor_test_preferences.json",
@@ -59,6 +59,35 @@ editor_ui_builds_every_pane :: (t: *Test) {
     frame_all(*rig.ui);
     expect(editor_ui_shows(*rig, "Hierarchy"));
     expect(hierarchy_rows(rig.ed, "").count >= 8); // painted on a canvas, so read from the model
+} @test
+
+// The game's screen-space drawing starts below the viewport's toolbar, in pixels of the viewport's
+// texture (the window's scale times the layout units), and at the corner until the toolbar has
+// been laid out.
+editor_ui_viewport_origin_clears_the_toolbar :: (t: *Test) {
+    for scale: float.[1, 2] {
+        rig: Editor_Rig;
+
+        editor_ui_start(*rig, scale = scale);
+        defer editor_ui_stop(*rig);
+
+        dock_select(rig.ed.dock, "viewport");
+        frame_all(*rig.ui);
+
+        bar := rig.ed.viewport_toolbar.rect;
+        view := rig.ed.viewport_node.rect;
+        origin := viewport_ui_origin(rig.ed);
+        below := (bar.y + bar.h - view.y + (bar.y - view.y)) * scale;
+
+        expect(bar.h > 0);
+        expect(origin.x == 0);
+        expect(abs(origin.y - below) < 0.001);
+        expect(origin.y > (bar.y + bar.h - view.y) * scale);
+        expect(origin.y < view.h * scale);
+
+        rig.ed.viewport_toolbar = null;
+        expect(viewport_ui_origin(rig.ed).y == 0);
+    }
 } @test
 
 editor_ui_selecting_shows_the_inspector :: (t: *Test) {

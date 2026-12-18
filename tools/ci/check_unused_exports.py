@@ -3,7 +3,8 @@
 
 `unreachable_pub` and `dead_code` cover what a crate keeps to itself; this covers what it exports:
 `rust-analyzer scip` indexes every crate together, so an exported item with a definition and no
-reference anywhere is dead. Items of test code, trait impls, enum variants, fields and `main` are not
+reference anywhere is dead. A call from a Rust crate outside the workspace (the fuzz harness in
+`fuzz/`) counts as a use. Items of test code, trait impls, enum variants, fields and `main` are not
 checked. An item that is public on purpose (an API for outside users) goes in `ALLOWED`.
 
     PYTHONPATH=tools python3 tools/ci/check_unused_exports.py [--index FILE] [--rust-analyzer PATH]
@@ -158,6 +159,23 @@ def unused(definitions, referenced, source, files=None):
     return sorted(found)
 
 
+def rust_sources(root):
+    """Every tracked Rust file's text, by path: the workspace's and the crates outside it, such as
+    `fuzz/harness`, which call public items the index of the workspace cannot see."""
+    listing = subprocess.run(
+        ["git", "ls-files", "-z", "--", "*.rs"],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return {
+        path: (root / path).read_text(errors="replace")
+        for path in listing.split("\0")
+        if path and (root / path).is_file()
+    }
+
+
 def has_lib(crate):
     """Whether the workspace folder `crate` (`crates/jaic`) is a library crate."""
     return (ROOT / crate / "src/lib.rs").is_file()
@@ -195,9 +213,7 @@ def main():
             cache[path] = (ROOT / path).read_text(errors="replace")
         return cache[path]
 
-    files = {
-        str(p): p.read_text(errors="replace") for p in (ROOT / "crates").rglob("*.rs")
-    }
+    files = rust_sources(ROOT)
     found = unused(definitions, referenced, source, files)
     if found:
         print(

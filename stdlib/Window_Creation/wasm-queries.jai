@@ -10,6 +10,7 @@
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position(WT.INVALID_WINDOW, false);
 // ```
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
 get_mouse_pointer_position :: (win: Window_Type, right_handed: bool) -> x: int, y: int, success: bool {
     return get_mouse_pointer_position(right_handed);
 }
@@ -19,6 +20,7 @@ get_mouse_pointer_position :: (win: Window_Type, right_handed: bool) -> x: int, 
 // ```jai,no_run
 // x, y, ok := get_mouse_pointer_position();
 // ```
+// Sources: [@jblow-stream-2023-07-12-treemap-viewer-part-3, 2:55:03], [@qiekn/enigmash, src/editor/editor.jai:840], [@mohankumargupta/shortcuts, shortcuts.jai:107]
 get_mouse_pointer_position :: (right_handed := false) -> x: int, y: int, success: bool {
     name := "jai_canvas_pointer";
     if !jai_host_provides(name.data, cast(u64) name.count) return 0, 0, false;

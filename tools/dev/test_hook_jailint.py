@@ -47,8 +47,9 @@ class HookJailintTests(unittest.TestCase):
 
     def test_never_falls_back_to_an_installed_jailint(self):
         with patch.dict(os.environ, {"JAI_HOOK_NO_BUILD": "1"}):
-            self.assertEqual(self.pick(builds=False, existing=False), (None, False))
-            self.assertEqual(self.pick(builds=False, fresh=False), (None, False))
+            # No jailint from this checkout: the hook fails rather than lint with another or not at all.
+            self.assertEqual(self.pick(builds=False, existing=False), (None, True))
+            self.assertEqual(self.pick(builds=False, fresh=False), (None, True))
             self.assertEqual(self.pick(builds=False, fresh=True), ("ours", False))
 
     def test_a_build_that_never_finishes_fails_instead_of_hanging(self):

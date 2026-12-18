@@ -1,4 +1,4 @@
-// Vector shapes: the commands they record and, where a GPU exists, the pixels they cover.
+// Vector shapes: the commands they record. The pixels they cover are tests/driven/gpu.jai.
 #if OS != .WASM {
     #import "Basic";
     #import "Extensions/Linear";
@@ -107,61 +107,6 @@
         expect(ui.draw.cmds[0].kind == .CLIP && ui.draw.cmds[1].kind == .LINE);
     } @test
 
-    // The pixels, when the machine has a GPU: white shapes on black, checked inside and outside.
-    shapes_cover_their_pixels :: () {
-        renderer := create_offscreen_renderer(100, 100);
-
-        if !renderer return;
-
-        defer close(renderer);
-
-        ui := headless(.{ width = 100, height = 100 });
-
-        defer free(*ui);
-
-        white := rgb(255, 255, 255);
-
-        draw_line(*ui, .{ 10, 10 }, .{ 40, 10 }, 4, white);
-        draw_triangle(*ui, .{ 10, 30 }, .{ 40, 30 }, .{ 10, 60 }, white);
-        draw_circle_outline(*ui, .{ 75, 25 }, 15, 3, white);
-        draw_ellipse(*ui, .{ 25, 80 }, 20, 10, white);
-        draw_arc(*ui, .{ 75, 75 }, 15, 0, PI, 3, white);
-
-        draw_triangle(*ui, .{ 70, 45 }, .{ 70, 60 }, .{ 85, 45 }, white);
-
-        ring: [10] Vec2;
-        for 0..9 ring[it] = .{ 60 + 6 * cos(it * 2 * PI / 10), 50 + 6 * sin(it * 2 * PI / 10) };
-
-        draw_polygon(*ui, ring, white);
-
-        image := render_to_image(renderer, *ui, rgb(0, 0, 0));
-
-        defer array_free(image.pixels);
-
-        shape_lit :: (image: Rendered_Image, x: int, y: int) -> bool {
-            return shape_pixel(image, x, y)[0] > 200;
-        }
-
-        shape_dark :: (image: Rendered_Image, x: int, y: int) -> bool {
-            return shape_pixel(image, x, y)[0] < 40;
-        }
-
-        expect(shape_lit(image, 25, 10));
-        expect(shape_dark(image, 25, 20));
-        expect(shape_lit(image, 15, 35));
-        expect(shape_dark(image, 38, 58));
-        expect(shape_lit(image, 75, 11));
-        expect(shape_dark(image, 75, 25));
-        expect(shape_lit(image, 25, 80));
-        expect(shape_dark(image, 25, 95));
-        expect(shape_lit(image, 75, 90));
-        expect(shape_dark(image, 75, 60));
-        expect(shape_lit(image, 73, 48));
-        expect(shape_dark(image, 83, 58));
-        expect(shape_lit(image, 60, 50));
-        expect(shape_dark(image, 60, 40));
-    } @test
-
     gradients_and_shadows_record_commands :: () {
         ui := headless();
 
@@ -185,44 +130,4 @@
         expect_equal(ui.draw.cmds[1].color2.b, 1.0);
     } @test
 
-    gradients_and_shadows_cover_their_pixels :: () {
-        renderer := create_offscreen_renderer(100, 100);
-
-        if !renderer return;
-
-        defer close(renderer);
-
-        ui := headless(.{ width = 100, height = 100 });
-
-        defer free(*ui);
-
-        draw_rect_gradient(*ui, .{ 10, 10, 30, 30 }, rgb(255, 255, 255), rgb(0, 0, 0));
-        draw_shadow(*ui, .{ 60, 30, 20, 20 }, 4, 12, rgb(255, 255, 255));
-        draw_rect(*ui, .{ 60, 30, 20, 20 }, rgb(0, 0, 0), 4);
-
-        image := render_to_image(renderer, *ui, rgb(0, 0, 0));
-
-        defer array_free(image.pixels);
-
-        // Top of the gradient is bright, bottom dark, and it falls evenly between.
-        expect(shape_pixel(image, 25, 11)[0] > 220);
-        expect(shape_pixel(image, 25, 38)[0] < 40);
-        middle := shape_pixel(image, 25, 25)[0];
-
-        expect(middle > 90 && middle < 170);
-
-        // The shadow is brightest at the rectangle's edge, fades with distance and is gone beyond its blur.
-        near := shape_pixel(image, 58, 40)[0];
-        far := shape_pixel(image, 50, 40)[0];
-
-        expect(near > far);
-        expect(near > 60);
-        expect(shape_pixel(image, 40, 40)[0] < 10);
-        expect_equal(shape_pixel(image, 70, 40)[0], 0);
-    } @test
-
-    shape_pixel :: (image: Rendered_Image, x: int, y: int) -> [4] u8 {
-        at := (y * image.width + x) * 4;
-        return .[image.pixels[at], image.pixels[at + 1], image.pixels[at + 2], image.pixels[at + 3]];
-    }
 }

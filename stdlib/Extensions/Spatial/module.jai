@@ -126,6 +126,9 @@ Grid :: struct(N: int, T: Type, Handle: Type) #modify {
     items: [..] Grid_Item(N, T, Handle);
     slots: Hash_Map.Map(Handle, int);
     cells: Hash_Map.Map(u64, [..] s32);
+    // Emptied cell lists kept for the next cell that needs one, so refilling the grid after
+    // [clear] allocates nothing once it has been filled that full before: internal.
+    spare: [..][..] s32;
 }
 
 // An item of a [Grid]: its handle, its box and the cells the box covers. Internal.
@@ -171,6 +174,23 @@ Bvh_Options :: struct {
     // heuristic and halves each node at the median along its longest axis, which builds faster
     // and queries a little slower.
     bins: int = 16;
+}
+
+// A node of the flat tree [export_gpu] writes, 32 bytes, laid out the same for std430 and on the
+// CPU: the box (`min`, `max`; the z of a 2D tree is 0), then one of two meanings by `count`. When
+// `count` is 0 the node is inner, its children are the nodes `first` and `first + 1`. Otherwise it
+// is a leaf, and its items are `count` entries of the index array from `first`. In GLSL:
+//
+// ```glsl
+// struct Node { vec3 box_min; uint first; vec3 box_max; uint count; };
+// layout(std430, binding = 0) readonly buffer Nodes { Node nodes[]; };
+// layout(std430, binding = 1) readonly buffer Items { uint items[]; };
+// ```
+Bvh_Gpu_Node :: struct {
+    min: [3] float32;
+    first: u32;
+    max: [3] float32;
+    count: u32;
 }
 
 // A bounding volume hierarchy over a set of items with [Aabb]s, in `N` dimensions of `T`, naming

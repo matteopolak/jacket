@@ -39,7 +39,7 @@ use crate::fiber::Context;
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 const NATIVE_STACK: usize = if cfg!(debug_assertions) && cfg!(windows) {
-    1 << 20
+    2 << 20
 } else if cfg!(debug_assertions) {
     32 << 20
 } else {
@@ -59,8 +59,8 @@ const GUARD: usize = 64 << 10;
     any(unix, windows),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-const BYTES_PER_CALL: usize = if cfg!(debug_assertions) {
-    16 << 10
+pub(super) const BYTES_PER_CALL: usize = if cfg!(debug_assertions) {
+    24 << 10
 } else {
     3_500
 };

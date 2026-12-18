@@ -62,6 +62,8 @@ mod conversion_hints;
 mod corpus;
 #[path = "debug_type_names.rs"]
 mod debug_type_names;
+#[path = "debug_types_of_unlaid_structs.rs"]
+mod debug_types_of_unlaid_structs;
 #[path = "declaration_edits.rs"]
 mod declaration_edits;
 #[path = "default_type.rs"]
@@ -152,6 +154,8 @@ mod interp_division;
 mod interp_fused_ops;
 #[path = "interp_inline.rs"]
 mod interp_inline;
+#[path = "interp_native_frame.rs"]
+mod interp_native_frame;
 #[path = "interp_stack_trace.rs"]
 mod interp_stack_trace;
 #[path = "interpolates.rs"]

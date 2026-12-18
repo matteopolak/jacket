@@ -37,14 +37,17 @@ free :: (grid: *$G/Grid) {
     push_allocator(grid.allocator);
 
     for *bucket: grid.cells array_reset(bucket);
+    for *bucket: grid.spare array_reset(bucket);
 
+    array_reset(*grid.spare);
     Hash_Map.free(*grid.cells);
     Hash_Map.free(*grid.slots);
     array_reset(*grid.items);
     grid.count = 0;
 }
 
-// Takes every item out and keeps the memory for reuse.
+// Takes every item out and keeps the memory for reuse: filling the grid again with no more items,
+// in no more cells, than it held before allocates nothing.
 //
 // ```jai
 // #import "Extensions/Geometry";
@@ -59,7 +62,7 @@ free :: (grid: *$G/Grid) {
 clear :: (grid: *$G/Grid) {
     push_allocator(grid.allocator);
 
-    for *bucket: grid.cells array_reset(bucket);
+    for *bucket: grid.cells keep_bucket(grid, bucket);
 
     Hash_Map.clear(*grid.cells);
     Hash_Map.clear(*grid.slots);
@@ -357,9 +360,22 @@ link_cells :: (grid: *$G/Grid, index: int) {
     item := grid.items[index];
 
     for k: 0..cell_total(item.low, item.high) - 1 {
-        bucket, _ := Hash_Map.entry(*grid.cells, cell_key(cell_at(item.low, item.high, k)));
+        bucket, added := Hash_Map.entry(*grid.cells, cell_key(cell_at(item.low, item.high, k)));
+
+        if added && grid.spare.count > 0 {
+            bucket.* = grid.spare[grid.spare.count - 1];
+            grid.spare.count -= 1;
+        }
+
         array_add(bucket, cast(s32) index);
     }
+}
+
+// Empties a cell's list and keeps its memory in `spare` for the next cell that needs one.
+keep_bucket :: (grid: *$G/Grid, bucket: *[..] s32) {
+    bucket.count = 0;
+    array_add(*grid.spare, bucket.*);
+    bucket.* = ([..] s32).{};
 }
 
 // Takes item `index` out of the bucket of each of its cells, dropping buckets that empty.
@@ -381,7 +397,7 @@ unlink_cells :: (grid: *$G/Grid, index: int) {
         }
 
         if bucket.count == 0 {
-            array_reset(bucket);
+            keep_bucket(grid, bucket);
             Hash_Map.delete(*grid.cells, key);
         }
     }

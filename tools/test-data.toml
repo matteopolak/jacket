@@ -69,7 +69,7 @@ commit = "8f492390ddc7a2ae221a1369ef560589cf8c70fb"
 license = "per asset"
 
 [utf8-stress-test]
-url = "https://www.cl.cam.ac.uk/~mgk25/ucs/examples/UTF-8-test.txt"
+file = "stdlib/Extensions/Text/tests/fixtures/utf8/UTF-8-test.txt"
 sha256 = "b51cfe9a8d2689c90b10a13a3624092d546e0837c6ff835b6e5d713c5749c8c6"
 license = "CC-BY-4.0"
 

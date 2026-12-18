@@ -214,13 +214,13 @@ impl Compiler {
         })
     }
 
-    /// What the marks keep: whether names and imports are, and whether calls to `@UseResult`
+    /// What the marks keep: whether names and imports are, whether calls to `@UseResult`
     /// procedures are, and whether the notes compile-time code reads are.
     pub(crate) fn marks_kept(&self) -> Option<(bool, bool, bool)> {
         self.ed.marks.as_ref().map(|m| (m.uses, m.results, m.notes))
     }
 
-    /// How many note reads the compile has kept.
+    /// How many notes compile-time code has read in the compile.
     pub(crate) fn marks_note_count(&self) -> usize {
         self.ed.marks.as_ref().map_or(0, |m| m.note_reads.len())
     }

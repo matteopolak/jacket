@@ -45,6 +45,7 @@ Editor :: struct {
     viewport_target: Gpu_Texture;
     viewport_view: *Signal(WGPUTextureView);
     viewport_node: *Node;
+    viewport_toolbar: *Node; // the bar of tools along the top of the viewport
     viewport_overlay: *Node; // painted over the view: gizmo, marquee, orientation widget
 
     // Shared state.

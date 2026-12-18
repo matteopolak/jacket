@@ -746,6 +746,11 @@ class Hook:
         if self.verbose:
             print(f"pre-commit: {message}", file=sys.stderr)
 
+    def missing(self, tool: str, fix: str) -> None:
+        """Fails the hook for a check whose tool is not there: a check never passes by not running. `fix` says how
+        to get the tool (or, for a check that does not apply, that `JAI_HOOK_SKIP` names it on purpose)."""
+        self.fail(fix, f"pre-commit: no {tool}: {fix}")
+
     def fail(self, fix: str, output: str = "") -> None:
         if output:
             sys.stderr.write(output if output.endswith("\n") else output + "\n")
@@ -768,31 +773,23 @@ def hook_warn(message: str) -> None:
     print(f"pre-commit: warning: {message}", file=sys.stderr)
 
 
-def newest_jaic() -> Path | None:
-    """The newer of the release and debug jaic builds: a stale one may not compile the current jaifmt."""
-    found = [p for p in (cargo_binary("jaic", "release"), cargo_binary("jaic", "debug")) if p.is_file()]
-    return max(found, key=lambda p: p.stat().st_mtime, default=None)
-
-
 def hook_jaic(hook: Hook) -> Path | None:
-    """The debug jaic cargo builds from this checkout (a no-op when current), else the newest existing one."""
+    """The debug jaic cargo builds from this checkout (a no-op when current); None (the hook failing when the build
+    did) without a build or when it fails. Never another checkout's jaic: it may not compile this jaifmt."""
     if hook.no_build:
         return None
     if hook.need_cargo("build jaic"):
         hook.say("building jaic")
         status, output = hook.build(["cargo", "build", "--quiet", "-p", "jaic-cli"])
         if status == 0:
-            built = cargo_binary("jaic", "debug")
-            return built if built.is_file() else newest_jaic()
-        if hook.failed:
-            sys.stderr.write(output)
-        else:
-            hook_warn("could not build jaic; using an existing one, which may not be this checkout's")
-    return newest_jaic()
+            return cargo_binary("jaic", "debug")
+        hook.fail("cargo build -p jaic-cli", output)
+    return None
 
 
 def hook_jaifmt(hook: Hook) -> str | None:
-    """`JACKET_JAIFMT` when set, else target/jaifmt built from this checkout (rebuilt when stale), else None. Never
+    """`JACKET_JAIFMT` when set, else target/jaifmt built from this checkout (built when missing or stale), else None
+    after failing the hook. Never
     another checkout's build or an installed jaifmt: their rules can differ from this checkout's and fail files that
     are formatted. `JACKET_JAIFMT` is the caller's promise that its jaifmt matches this checkout, for a job with
     a prebuilt toolchain and no cargo; the hook runs it as is, without the staleness or origin checks."""
@@ -800,7 +797,7 @@ def hook_jaifmt(hook: Hook) -> str | None:
     if prebuilt:
         if shutil.which(prebuilt):
             return prebuilt
-        hook_warn(f"JACKET_JAIFMT={prebuilt} is not an executable")
+        hook.missing("jaifmt", f"JACKET_JAIFMT={prebuilt} is not an executable: point it at this checkout's jaifmt")
         return None
     out = jaifmt_path()
     jaic = hook_jaic(hook)
@@ -818,16 +815,19 @@ def hook_jaifmt(hook: Hook) -> str | None:
                       f"pre-commit: could not rebuild {out} with {jaic}")
             return None
     if not out.is_file():
+        hook.missing("jaifmt", "build one from this checkout with `python3 tools/dev/dev.py ensure-jaifmt`, or set "
+                     "JACKET_JAIFMT to this checkout's jaifmt")
         return None
     if built_elsewhere(out):
-        hook_warn(f"{out} was built from another checkout ({jaifmt_stamp(out).read_text().strip()})")
+        hook.missing("jaifmt", f"{out} was built from another checkout ({jaifmt_stamp(out).read_text().strip()}): "
+                     "rebuild it with `python3 tools/dev/dev.py ensure-jaifmt`")
         return None
     return str(out)
 
 
 def hook_jailint(hook: Hook) -> str | None:
     """The optimized jailint cargo builds from this checkout (the one `dev.py build` makes; a debug build lints
-    about ten times slower), else (without a build) an existing one newer than its sources, else None. Never another jailint: an older one rejects rules this checkout's `jacket.toml` names.
+    about ten times slower), else (without a build) an existing one newer than its sources, else None after failing the hook. Never another jailint: an older one rejects rules this checkout's `jacket.toml` names.
     Cargo links this checkout's build into the target directory even when nothing changed, so a shared
     directory never keeps another checkout's binary under the name."""
     if not hook.no_build and hook.need_cargo("build jailint"):
@@ -839,12 +839,15 @@ def hook_jailint(hook: Hook) -> str | None:
         return None
     binaries = [p for p in (cargo_binary("jailint", "release"), cargo_binary("jailint", "debug")) if p.is_file()]
     fresh = [p for p in binaries if not stale(p, *JAILINT_SOURCES)]
-    return str(fresh[0]) if fresh else None
+    if fresh:
+        return str(fresh[0])
+    hook.missing("jailint", "build one from this checkout with `cargo build --release -p jailint`")
+    return None
 
 
 def hook_spacing(hook: Hook) -> str | None:
     """The debug rust-spacing cargo builds from this checkout, else (without a build) an existing one newer than
-    its sources, else None."""
+    its sources, else None after failing the hook."""
     if not hook.no_build and hook.need_cargo("build rust-spacing"):
         hook.say("building rust-spacing")
         status, output = hook.build(["cargo", "build", "--quiet", "-p", "rust-spacing"])
@@ -853,7 +856,10 @@ def hook_spacing(hook: Hook) -> str | None:
         hook.fail("cargo build -p rust-spacing", output)
         return None
     binary = cargo_binary("rust-spacing", "debug")
-    return str(binary) if binary.is_file() and not stale(binary, "tools/rust-spacing", "Cargo.lock") else None
+    if binary.is_file() and not stale(binary, "tools/rust-spacing", "Cargo.lock"):
+        return str(binary)
+    hook.missing("rust-spacing", "build one from this checkout with `cargo build -p rust-spacing`")
+    return None
 
 
 # The `// test:` notes that mark a negative fixture: jailint's folder scans leave it out, since it
@@ -895,10 +901,7 @@ def lint_excluded(config: Path, path: str) -> bool:
 def check_jai(hook: Hook, jai: list[str]) -> None:
     if not hook.skipped("jaifmt"):
         jaifmt = hook_jaifmt(hook)
-        if jaifmt is None:
-            hook_warn("no jaifmt built from this checkout (`python3 tools/dev/dev.py build`, see "
-                      "docs/maintainers/tools/development.md#pre-commit-hook); skipping the Jai format check")
-        else:
+        if jaifmt is not None:
             hook.say("jaifmt --check")
             # The export of the staged blobs, as it will be committed.
             status, output = run_captured([jaifmt, "--check", *jai], cwd=hook.tmp)
@@ -907,9 +910,6 @@ def check_jai(hook: Hook, jai: list[str]) -> None:
     if not hook.skipped("jailint"):
         jailint = hook_jailint(hook)
         if jailint is None:
-            if not hook.failed:
-                hook_warn("no jailint built from this checkout's sources (cargo build --release -p jailint, see "
-                          "docs/maintainers/tools/development.md#pre-commit-hook); skipping the Jai lint check")
             return
         # Linting needs the whole program around a file, so it reads the working tree.
         _, changed = run_captured(["git", "diff", "--name-only", "--", *jai])
@@ -928,7 +928,7 @@ def check_jai(hook: Hook, jai: list[str]) -> None:
 def check_rust(hook: Hook, rust: list[str]) -> None:
     if not hook.skipped("rustfmt") and hook.need_cargo("run rustfmt"):
         if not shutil.which("rustfmt"):
-            hook_warn("rustfmt not found; skipping the Rust format check")
+            hook.missing("rustfmt", "rustup component add rustfmt")
         else:
             bad = False
             for f in rust:
@@ -945,9 +945,7 @@ def check_rust(hook: Hook, rust: list[str]) -> None:
                 hook.fixes.append("cargo fmt --all")
     if not hook.skipped("spacing"):
         spacing = hook_spacing(hook)
-        if spacing is None:
-            hook_warn("no rust-spacing built from this checkout (cargo build -p rust-spacing); skipping the Rust spacing check")
-        else:
+        if spacing is not None:
             hook.say("rust-spacing --check")
             status, output = run_captured([spacing, "--check", *rust], cwd=hook.tmp)
             if status:
@@ -960,7 +958,7 @@ def check_shell(hook: Hook, shell: list[str]) -> None:
     if hook.skipped("shellcheck"):
         return
     if not shutil.which("shellcheck"):
-        hook_warn("shellcheck not found; skipping the shell lint check")
+        hook.missing("shellcheck", "install shellcheck (https://www.shellcheck.net)")
         return
     hook.say("shellcheck")
     # The staged copies, so the findings are about what will be committed. A sourced file is often
@@ -975,8 +973,7 @@ def check_python(hook: Hook, python: list[str]) -> None:
     if hook.skipped("ruff"):
         return
     if not shutil.which("ruff"):
-        hook_warn("ruff not found (pip install ruff, see docs/maintainers/tools/development.md#pre-commit-hook); "
-                  "skipping the Python lint check")
+        hook.missing("ruff", "pip install ruff")
         return
     hook.say("ruff check")
     status, output = run_captured(["ruff", "check", "--no-cache", *python], cwd=hook.tmp)
@@ -989,7 +986,7 @@ def check_workflows(hook: Hook, workflows: list[str]) -> None:
     if hook.skipped("actionlint"):
         return
     if not shutil.which("actionlint"):
-        hook_warn("actionlint not found; skipping the workflow check")
+        hook.missing("actionlint", "install actionlint (https://github.com/rhysd/actionlint)")
         return
     hook.say("actionlint")
     # Shell lint is left to the shellcheck step's own rules; this is about the workflow itself.
@@ -1014,8 +1011,9 @@ def check_locks(hook: Hook) -> None:
 
 def check_editor(hook: Hook) -> None:
     """The VS Code grammar and schemas are generated from the compiler and config sources."""
-    if editor_skip_reason():
-        hook_warn("node 24 not found; skipping the VS Code generated-file check")
+    reason = editor_skip_reason()
+    if reason:
+        hook.missing("node 24", f"{reason.split(':')[0]}; install node 24 (https://nodejs.org)")
         return
     for script in EDITOR_SCRIPTS:
         hook.say(f"running {' '.join(script)} --check")
@@ -1043,8 +1041,8 @@ def precommit_checks(everything: list[str]) -> int:
         done = subprocess.run(["git", "checkout-index", f"--prefix={tmp}/", "-z", "--stdin"], cwd=ROOT,
                               input=exported, text=True, capture_output=True)
         if done.returncode:
-            hook_warn("could not export the staged files; skipping the checks")
-            return 0
+            print(f"pre-commit: could not export the staged files to check them:\n{done.stderr}", file=sys.stderr)
+            return 1
         # Config the tools read, as staged. A folder's own jacket.toml (a theme's, a package's) sets its
         # jaifmt rules, so every one goes along, not just the root's.
         configs = run_captured(["git", "-c", "core.quotepath=off", "ls-files", "--", "*jacket.toml"])[1].split("\n")

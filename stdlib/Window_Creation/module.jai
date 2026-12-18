@@ -80,6 +80,7 @@ Window_Type :: WT.Window_Type;
     #load "cocoa-queries.jai";
 } else #if OS == .WASM {
     // The position and size to restore after leaving full screen; `toggle_fullscreen` fills it in.
+    // Sources: [@qiekn/enigmash, src/main.jai:11], [@jdiaz97/bombjai, src/core/types.jai:235], [@thepauljones/number-bowl, main.jai:82]
     Saved_Window_Info :: struct {}
 
     #load "wasm-queries.jai";

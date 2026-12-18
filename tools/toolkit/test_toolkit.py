@@ -512,5 +512,29 @@ class LlvmRequire(unittest.TestCase):
             self.assertEqual(llvm.require("llvm-ar"), "/x/llvm-ar")
 
 
+class CommittedTestDataTests(unittest.TestCase):
+    def test_the_utf8_stress_test_is_read_from_the_repository(self):
+        from toolkit import test_data
+
+        entry = test_data.source("utf8-stress-test")
+        self.assertIsNone(entry.url)
+        path = test_data.archive("utf8-stress-test")
+        self.assertEqual(path, ROOT / entry.file)
+        self.assertEqual(sha256_file(path), entry.sha256)
+        self.assertIn(b"CC BY 4.0", path.read_bytes()[:200])
+        self.assertTrue((path.parent / "LICENSE-UTF-8-test").is_file())
+
+    def test_a_changed_committed_file_stops_the_run(self):
+        from toolkit import test_data
+
+        with tempfile.TemporaryDirectory() as folder:
+            table = Path(folder) / "test-data.toml"
+            table.write_text('[x]\nfile = "tools/README.md"\nsha256 = "' + "0" * 64 + '"\nlicense = "MIT"\n')
+            pins = test_data.entries(table)
+            with mock.patch.object(test_data, "entries", lambda: pins), self.assertRaises(SystemExit) as stop:
+                test_data.archive("x")
+            self.assertIn("does not match", str(stop.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

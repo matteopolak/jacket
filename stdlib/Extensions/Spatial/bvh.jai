@@ -529,6 +529,117 @@ visit_boxes :: (bvh: *$B/Bvh, callback: (box: Aabb(B.N, B.T), leaf: bool, data: 
     }
 }
 
+// Writes the tree as two flat arrays for a GPU buffer, replacing what they hold and keeping their
+// memory. `nodes` is the tree, root first (empty for an empty tree), as [Bvh_Gpu_Node]s. `indices`
+// holds the leaves' items as positions in `bvh.items`: entry `i` names the item `bvh.items[i]`, so
+// the handle and box are there. A leaf holds at most `leaf_size` items, since every subtree of
+// that many items or fewer becomes one leaf: 1, the default, is the tree as it is, and larger
+// sizes give a smaller tree whose leaves are scanned. Editing the tree changes its item order,
+// so export again after edits. The boxes are `float32` in any `T`.
+//
+// ```jai
+// #import "Extensions/Geometry";
+// #import "Extensions/Linear";
+// bvh: Bvh(2, float32, int);
+// build(*bvh, Bvh_Item(2, float32, int).[
+//     .{ 1, Aabb2.{ min = Vec2.ZERO, max = Vec2.ONE } },
+//     .{ 2, Aabb2.{ min = Vec2.{ 5, 5 }, max = Vec2.{ 6, 6 } } },
+// ]);
+// defer free(*bvh);
+// nodes: [..] Bvh_Gpu_Node;
+// indices: [..] u32;
+// defer array_free(nodes);
+// defer array_free(indices);
+// export_gpu(*bvh, *nodes, *indices);
+// assert(nodes.count == 3 && indices.count == 2 && nodes[0].count == 0);
+// ```
+export_gpu :: (bvh: *$B/Bvh, nodes: *[..] Bvh_Gpu_Node, indices: *[..] u32, leaf_size: int = 1) {
+    assert(leaf_size >= 1, "Spatial: a leaf holds at least one item");
+    nodes.count = 0;
+    indices.count = 0;
+    if bvh.root < 0 return;
+
+    // The items under each node, from the children up: a preorder lists parents first.
+    sizes: [..] s32;
+    order: [..] s32;
+    stack: [..] s32;
+    pending: [..] Gpu_Work;
+
+    defer array_free(sizes);
+    defer array_free(order);
+    defer array_free(stack);
+    defer array_free(pending);
+
+    array_resize(*sizes, bvh.nodes.count);
+    array_add(*stack, bvh.root);
+
+    while stack.count > 0 {
+        node := stack[stack.count - 1];
+
+        stack.count -= 1;
+        array_add(*order, node);
+
+        if bvh.nodes[node].left >= 0 {
+            array_add(*stack, bvh.nodes[node].right);
+            array_add(*stack, bvh.nodes[node].left);
+        }
+    }
+
+    i := order.count - 1;
+
+    while i >= 0 {
+        node := order[i];
+        sizes[node] = ifx bvh.nodes[node].left < 0 then 1 else sizes[bvh.nodes[node].left] + sizes[bvh.nodes[node].right];
+        i -= 1;
+    }
+
+    array_add(nodes, .{});
+    array_add(*pending, Gpu_Work.{ bvh.root, 0 });
+
+    while pending.count > 0 {
+        work := pending[pending.count - 1];
+        node := bvh.nodes[work.node];
+
+        pending.count -= 1;
+
+        out: Bvh_Gpu_Node;
+
+        for axis: 0..B.N - 1 {
+            out.min[axis] = cast(float32) node.box.min.e[axis];
+            out.max[axis] = cast(float32) node.box.max.e[axis];
+        }
+
+        if sizes[work.node] <= leaf_size {
+            out.first = cast(u32) indices.count;
+            out.count = cast(u32) sizes[work.node];
+
+            // The leaf takes every item below the node, left to right.
+            array_add(*stack, work.node);
+
+            while stack.count > 0 {
+                below := bvh.nodes[stack[stack.count - 1]];
+
+                stack.count -= 1;
+
+                if below.left < 0 {
+                    array_add(indices, cast(u32) below.item);
+                } else {
+                    array_add(*stack, below.right);
+                    array_add(*stack, below.left);
+                }
+            }
+        } else {
+            out.first = cast(u32) nodes.count;
+            array_add(nodes, .{});
+            array_add(nodes, .{});
+            array_add(*pending, Gpu_Work.{ node.right, cast(s32) out.first + 1 });
+            array_add(*pending, Gpu_Work.{ node.left, cast(s32) out.first });
+        }
+
+        nodes.*[work.slot] = out;
+    }
+}
+
 #scope_module
 
 // The tree is at most this deep, which sizes the stacks of the queries.
@@ -536,6 +647,12 @@ MAX_DEPTH :: 64;
 MAX_BINS :: 64;
 // Below this depth a build halves at the median, so a built tree is at most this plus 31 deep.
 SPLIT_DEPTH :: 24;
+
+// A tree node waiting to be written to a slot of the flat array by [export_gpu].
+Gpu_Work :: struct {
+    node: s32;
+    slot: s32;
+}
 
 Work :: struct {
     node: s32;

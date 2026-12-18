@@ -24,7 +24,8 @@
 // ```
 //
 // A game with a window plays through the system's audio device, or WebAudio in the browser
-// (platform.jai). `attach_audio_sink` takes any other `Audio_Sink`.
+// (platform.jai). `attach_audio_device` does the same for a game without one, and `attach_audio_sink` takes
+// any other `Audio_Sink`.
 
 #load "audio/mixer.jai";
 #load "audio/reverb.jai";

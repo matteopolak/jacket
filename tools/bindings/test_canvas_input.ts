@@ -38,10 +38,18 @@ function mockCanvas() {
     tabIndex: -1,
     listeners,
     focused: 0,
-    addEventListener(type: string, handler: Listener) { listeners.set(type, handler); },
-    removeEventListener(type: string) { listeners.delete(type); },
-    getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 50 }; },
-    focus() { this.focused += 1; },
+    addEventListener(type: string, handler: Listener) {
+      listeners.set(type, handler);
+    },
+    removeEventListener(type: string) {
+      listeners.delete(type);
+    },
+    getBoundingClientRect() {
+      return { left: 0, top: 0, width: 100, height: 50 };
+    },
+    focus() {
+      this.focused += 1;
+    },
     fire(type: string, event: Record<string, unknown>) {
       const handler = listeners.get(type);
       assert(handler, `no ${type} listener`);
@@ -70,7 +78,9 @@ test('wheel notches count away from the user', () => {
 test('a canvas sends keys, text, pointer, buttons, wheel and focus', () => {
   const canvas = mockCanvas();
   const sent: Sent[] = [];
-  const detach = attachCanvasInput(canvas as unknown as HTMLCanvasElement, (e: Sent) => sent.push(e));
+  const detach = attachCanvasInput(canvas as unknown as HTMLCanvasElement, (e: Sent) =>
+    sent.push(e),
+  );
   assert.equal(canvas.tabIndex, 0);
 
   canvas.fire('keydown', { code: 'KeyA', key: 'a', repeat: false });
@@ -79,9 +89,18 @@ test('a canvas sends keys, text, pointer, buttons, wheel and focus', () => {
   canvas.fire('wheel', { deltaY: 100, deltaMode: 0 });
   canvas.fire('blur', {});
 
-  assert.deepEqual(sent.map((e) => e.type), [
-    CANVAS_KEY, CANVAS_TEXT, CANVAS_POINTER, CANVAS_POINTER, CANVAS_KEY, CANVAS_WHEEL, CANVAS_FOCUS,
-  ]);
+  assert.deepEqual(
+    sent.map((e) => e.type),
+    [
+      CANVAS_KEY,
+      CANVAS_TEXT,
+      CANVAS_POINTER,
+      CANVAS_POINTER,
+      CANVAS_KEY,
+      CANVAS_WHEEL,
+      CANVAS_FOCUS,
+    ],
+  );
   assert.equal(sent[1].utf32, 97);
   assert.deepEqual([sent[2].x, sent[2].y], [20, 10], 'CSS pixels become canvas pixels');
   assert.deepEqual([sent[4].key, sent[4].pressed], [170, true]);
@@ -96,11 +115,19 @@ const bundle = process.env.JAI_WASM_DIR;
 const jspi = typeof (WebAssembly as { Suspending?: unknown }).Suspending === 'function';
 test(
   'a program reads queued canvas events through Input',
-  { skip: !bundle ? 'JAI_WASM_DIR is not set' : !jspi ? 'no JSPI (node --experimental-wasm-jspi)' : false },
+  {
+    skip: !bundle
+      ? 'JAI_WASM_DIR is not set'
+      : !jspi
+        ? 'no JSPI (node --experimental-wasm-jspi)'
+        : false,
+  },
   async () => {
     assert(bundle, 'the skip option covers a missing JAI_WASM_DIR');
     const bytes = await readFile(path.join(bundle, 'jai_wasm.wasm'));
-    const host = (createWebGPUHost as (options: object) => { input(e: Sent): void })({ gpu: undefined });
+    const host = (createWebGPUHost as (options: object) => { input(e: Sent): void })({
+      gpu: undefined,
+    });
     for (const e of [
       { type: CANVAS_KEY, key: 87, pressed: true },
       { type: CANVAS_TEXT, utf32: 119 },
@@ -109,11 +136,14 @@ test(
       { type: CANVAS_KEY, key: 168, pressed: true },
       { type: CANVAS_WHEEL, y: 120 },
       { type: CANVAS_FOCUS, pressed: false },
-    ]) host.input(e);
+    ])
+      host.input(e);
 
     const engine = await createEngine(bytes, { host });
     const source = await readFile(path.join(ROOT, 'stdlib/Input/tests/driven/canvas.jai'), 'utf8');
-    const result = await engine.playAsync({ 'main.jai': source }, 'main.jai', { budget: 50_000_000 });
+    const result = await engine.playAsync({ 'main.jai': source }, 'main.jai', {
+      budget: 50_000_000,
+    });
     assert.equal(result.exitCode, 0, result.stderr + JSON.stringify(result.diagnostics ?? []));
     assert.equal(
       result.stdout,

@@ -120,6 +120,15 @@ impl Compiler {
                         }
                     };
 
+                    if let Some(error) = self.missing_finished_body(function) {
+                        self.ct
+                            .interp
+                            .cancel_compiler_call(&self.out.program, continuation);
+                        *deferred = Some(error);
+
+                        return Err(crate::interp::Trap::new("compile-time dependency failed"));
+                    }
+
                     if callable && ready {
                         self.ct.interp.mark_callable_ready(function);
                     }
@@ -155,6 +164,30 @@ impl Compiler {
                 }
             }
         }
+    }
+
+    /// The error for a procedure whose body is finished but absent from the program. Waiting
+    /// for it again would end the same way, so the call stops here and names the procedure.
+    fn missing_finished_body(&self, function: ir::FuncId) -> Option<Box<Diagnostic>> {
+        let procedure = self.procs_of_func(function).next()?;
+        let info = self.proc(procedure);
+        let present = matches!(
+            self.out.program.funcs.get(function.0 as usize),
+            Some(Some(func)) if !func.blocks.is_empty()
+        );
+
+        if present || info.body_state != procs::BodyState::Done {
+            return None;
+        }
+
+        Some(Box::new(Diagnostic::new(
+            Code::InternalError,
+            info.span,
+            format!(
+                "internal compiler error: the body of `{}` is finished but missing from the program, so compile-time code that calls it cannot continue",
+                info.name
+            ),
+        )))
     }
 
     fn satisfy_body_dependency(
@@ -270,7 +303,9 @@ impl Compiler {
                 return Err(error);
             }
 
-            if callable && error.code == Code::PlaceholderNeverDefined {
+            // An inspection (`optional`) of code a callback may run later does not come to this:
+            // that body has to be ready before the callback runs, and is waited for.
+            if callable && !optional && error.code == Code::PlaceholderNeverDefined {
                 return Ok(self.reads_unknown());
             }
 
@@ -413,6 +448,55 @@ mod tests {
                 c_abi: None,
             },
         )
+    }
+
+    /// A body that is finished yet absent from the program stops the call with an error naming
+    /// the procedure; it used to be waited for again, and again.
+    #[test]
+    fn a_finished_body_missing_from_the_program_is_an_error() {
+        let (done, finished) = std::sync::mpsc::channel();
+
+        std::thread::spawn(move || {
+            let mut fs = crate::sema::VirtualFs::default();
+
+            fs.insert(
+                "/main.jai",
+                b"helper :: () -> s64 { return 1; } entry :: () -> s64 { return helper(); } main :: () { entry(); }".as_slice(),
+            );
+            let mut options = crate::sema::Options::host();
+
+            options.runtime_support = false;
+            options.stack_trace = false;
+            let mut compiler = Compiler::new(options, std::sync::Arc::new(fs));
+
+            compiler
+                .compile_program(std::path::Path::new("/main.jai"))
+                .unwrap();
+            let find = |name: &str| {
+                compiler
+                    .out
+                    .program
+                    .func_names
+                    .iter()
+                    .position(|n| n == name)
+                    .unwrap()
+            };
+            let (helper, entry) = (find("helper"), find("entry"));
+            let function = ir::FuncId(entry as u32);
+
+            compiler.out.program.funcs[helper] = None;
+            let mut deferred = None;
+            let result = compiler.call_with_dependencies(function, &[], &mut deferred);
+
+            let _ = done.send((result.is_err(), deferred.map(|d| d.message)));
+        });
+
+        let (failed, message) = finished
+            .recv_timeout(std::time::Duration::from_secs(120))
+            .expect("the call kept waiting for a body that is not coming");
+
+        assert!(failed);
+        assert!(message.unwrap().contains("`helper`"));
     }
 
     #[test]

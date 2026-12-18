@@ -38,11 +38,24 @@ class FakeSocket {
     if (FakeSocket.refuse) throw new SyntaxError('refused');
     FakeSocket.last = this;
   }
-  send(data: Uint8Array) { this.sent.push(data); }
-  close(code: number) { this.closedWith = code; this.readyState = 2; }
-  open() { this.readyState = 1; this.onopen?.(); }
-  receive(data: unknown) { this.onmessage?.({ data }); }
-  finish(code: number) { this.readyState = 3; this.onclose?.({ code }); }
+  send(data: Uint8Array) {
+    this.sent.push(data);
+  }
+  close(code: number) {
+    this.closedWith = code;
+    this.readyState = 2;
+  }
+  open() {
+    this.readyState = 1;
+    this.onopen?.();
+  }
+  receive(data: unknown) {
+    this.onmessage?.({ data });
+  }
+  finish(code: number) {
+    this.readyState = 3;
+    this.onclose?.({ code });
+  }
 }
 
 /** Program memory with `text` at address 16 and room for results after it. */
@@ -80,10 +93,17 @@ test('sends made while connecting are held, then sent in order once open', () =>
   assert.equal(f.jai_websocket_send([0n, 17n, 1n], memory), 0);
   assert.equal(socket.sent.length, 0);
   socket.open();
-  assert.deepEqual(socket.sent.map((m) => String.fromCharCode(...m)), ['a', 'b']);
+  assert.deepEqual(
+    socket.sent.map((m) => String.fromCharCode(...m)),
+    ['a', 'b'],
+  );
   assert.equal(f.jai_websocket_send([0n, 16n, 2n], memory), 0);
   assert.equal(socket.sent.length, 3);
-  assert.notEqual(socket.sent[2].buffer, memory.buffer, 'the page gets a copy, not a view of program memory');
+  assert.notEqual(
+    socket.sent[2].buffer,
+    memory.buffer,
+    'the page gets a copy, not a view of program memory',
+  );
   socket.finish(1006);
   assert.equal(f.jai_websocket_send([0n, 16n, 2n], memory), 1, 'a closed socket takes nothing');
 });
@@ -101,7 +121,11 @@ test('messages queue in order, text arrives as UTF-8, and take never overflows t
   const view = new DataView(memory.buffer);
   assert.equal(f.jai_websocket_peek([0n, 100n, 108n], memory), 1);
   assert.deepEqual([view.getBigInt64(100, true), view.getUint32(108, true)], [3n, 0]);
-  assert.equal(f.jai_websocket_take([0n, 200n, 2n], memory), -1, 'too small: the message stays queued');
+  assert.equal(
+    f.jai_websocket_take([0n, 200n, 2n], memory),
+    -1,
+    'too small: the message stays queued',
+  );
   assert.equal(f.jai_websocket_take([0n, 200n, 3n], memory), 3);
   assert.deepEqual([...new Uint8Array(memory.buffer, 200, 3)], [1, 2, 3]);
 
@@ -127,7 +151,11 @@ test('close shuts the socket down, messages stay readable, free forgets it', () 
   assert.equal(f.jai_websocket_state([0n], memory), 2);
   socket.finish(1000);
   assert.equal(f.jai_websocket_close_code([0n], memory), 1000);
-  assert.equal(f.jai_websocket_peek([0n, 100n, 108n], memory), 1, 'a received message outlives the close');
+  assert.equal(
+    f.jai_websocket_peek([0n, 100n, 108n], memory),
+    1,
+    'a received message outlives the close',
+  );
 
   f.jai_websocket_free([0n], memory);
   assert.equal(f.jai_websocket_state([0n], memory), 3);
@@ -143,26 +171,64 @@ test('close shuts the socket down, messages stay readable, free forgets it', () 
 /** One unmasked server frame of `opcode` carrying `payload`. */
 function frame(opcode: number, payload: Buffer) {
   const n = payload.length;
-  const head = n < 126 ? Buffer.from([0x80 | opcode, n])
-    : n < 65536 ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255])
-    : Buffer.concat([Buffer.from([0x80 | opcode, 127]), (() => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(n)); return b; })()]);
+  const head =
+    n < 126
+      ? Buffer.from([0x80 | opcode, n])
+      : n < 65536
+        ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255])
+        : Buffer.concat([
+            Buffer.from([0x80 | opcode, 127]),
+            (() => {
+              const b = Buffer.alloc(8);
+              b.writeBigUInt64BE(BigInt(n));
+              return b;
+            })(),
+          ]);
   return Buffer.concat([head, payload]);
+}
+
+/** A server close frame with the status `code`. */
+const closeFrame = (code: number) => frame(8, Buffer.from([code >> 8, code & 255]));
+
+/** Answers one client frame: echoes it, or acts on the commands `bye` and `text:`. */
+function onFrame(socket: Duplex, opcode: number, payload: Buffer) {
+  if (opcode === 8) {
+    socket.end(frame(8, payload));
+    return;
+  } // answer the client's close with its own code
+  if (opcode === 9) {
+    socket.write(frame(10, payload));
+    return;
+  }
+  const text = payload.toString('utf8');
+  if (text === 'bye') {
+    // a reply, then the server closes with a code of its own
+    socket.write(Buffer.concat([frame(2, Buffer.from('bye-reply')), closeFrame(4001)]));
+  } else if (text.startsWith('text:')) {
+    socket.write(frame(1, Buffer.from(text.slice(5))));
+  } else {
+    socket.write(frame(2, payload));
+  }
 }
 
 /** A WebSocket server on localhost that echoes binary messages; see the commands in `onMessage`. */
 function echoServer() {
   const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
-  const server = http.createServer((_, response) => { response.writeHead(426).end(); });
+  const server = http.createServer((_, response) => {
+    response.writeHead(426).end();
+  });
   const sockets = new Set<Duplex>();
-
-  const closeFrame = (code: number) => frame(8, Buffer.from([code >> 8, code & 255]));
 
   server.on('upgrade', (request, socket: Duplex) => {
     sockets.add(socket);
     socket.on('close', () => sockets.delete(socket));
     socket.on('error', () => {});
-    const accept = createHash('sha1').update(request.headers['sec-websocket-key'] + GUID).digest('base64');
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    const accept = createHash('sha1')
+      .update(request.headers['sec-websocket-key'] + GUID)
+      .digest('base64');
+    socket.write(
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    );
 
     let pending: Buffer = Buffer.alloc(0);
     socket.on('data', (chunk: Buffer) => {
@@ -172,8 +238,15 @@ function echoServer() {
         const opcode = pending[0] & 15;
         let length = pending[1] & 127;
         let at = 2;
-        if (length === 126) { if (pending.length < 4) return; length = pending.readUInt16BE(2); at = 4; }
-        else if (length === 127) { if (pending.length < 10) return; length = Number(pending.readBigUInt64BE(2)); at = 10; }
+        if (length === 126) {
+          if (pending.length < 4) return;
+          length = pending.readUInt16BE(2);
+          at = 4;
+        } else if (length === 127) {
+          if (pending.length < 10) return;
+          length = Number(pending.readBigUInt64BE(2));
+          at = 10;
+        }
         assert(pending[1] & 128, 'a client frame is masked');
         if (pending.length < at + 4 + length) return;
         const mask = pending.subarray(at, at + 4);
@@ -184,19 +257,6 @@ function echoServer() {
       }
     });
   });
-
-  function onFrame(socket: Duplex, opcode: number, payload: Buffer) {
-    if (opcode === 8) { socket.end(frame(8, payload)); return; } // answer the client's close with its own code
-    if (opcode === 9) { socket.write(frame(10, payload)); return; }
-    const text = payload.toString('utf8');
-    if (text === 'bye') { // a reply, then the server closes with a code of its own
-      socket.write(Buffer.concat([frame(2, Buffer.from('bye-reply')), closeFrame(4001)]));
-    } else if (text.startsWith('text:')) {
-      socket.write(frame(1, Buffer.from(text.slice(5))));
-    } else {
-      socket.write(frame(2, payload));
-    }
-  }
 
   return {
     server,
@@ -213,7 +273,11 @@ function echoServer() {
 
 const bundle = process.env.JAI_WASM_DIR;
 const jspi = typeof (WebAssembly as { Suspending?: unknown }).Suspending === 'function';
-const skip = !bundle ? 'JAI_WASM_DIR is not set' : !jspi ? 'no JSPI (node --experimental-wasm-jspi)' : false;
+const skip = !bundle
+  ? 'JAI_WASM_DIR is not set'
+  : !jspi
+    ? 'no JSPI (node --experimental-wasm-jspi)'
+    : false;
 
 /**
  * The program, with Extensions/WebSocket imported from the working tree as a workspace directory:
@@ -223,7 +287,10 @@ const skip = !bundle ? 'JAI_WASM_DIR is not set' : !jspi ? 'no JSPI (node --expe
 async function workspace(program: string) {
   const files: Record<string, string> = { 'main.jai': program };
   for (const name of ['module.jai', 'handshake.jai', 'wasm.jai']) {
-    files[`WebSocket_src/${name}`] = await readFile(path.join(ROOT, 'stdlib/Extensions/WebSocket', name), 'utf8');
+    files[`WebSocket_src/${name}`] = await readFile(
+      path.join(ROOT, 'stdlib/Extensions/WebSocket', name),
+      'utf8',
+    );
   }
   return files;
 }
@@ -341,8 +408,13 @@ test('a program talks to a real echo server through the engine', { skip }, async
       jai_test_yield: () => new Promise<void>((resolve) => setTimeout(resolve, 1)),
     };
     const engine = await createEngine(bytes, { host: { functions } as never });
-    const program = PROGRAM.replaceAll('__URL__', `ws://127.0.0.1:${port}/echo`).replace('__DEAD__', String(dead));
-    const result = await engine.playAsync(await workspace(program), 'main.jai', { budget: 2_000_000_000 });
+    const program = PROGRAM.replaceAll('__URL__', `ws://127.0.0.1:${port}/echo`).replace(
+      '__DEAD__',
+      String(dead),
+    );
+    const result = await engine.playAsync(await workspace(program), 'main.jai', {
+      budget: 2_000_000_000,
+    });
     assert.equal(result.exitCode, 0, result.stderr + JSON.stringify(result.diagnostics ?? []));
     assert.equal(
       result.stdout,
@@ -387,7 +459,12 @@ main :: () {
     free(*client);
 }
 `;
-  const result = await engine.playAsync(await workspace(program), 'main.jai', { budget: 100_000_000 });
+  const result = await engine.playAsync(await workspace(program), 'main.jai', {
+    budget: 100_000_000,
+  });
   assert.equal(result.exitCode, 0, result.stderr + JSON.stringify(result.diagnostics ?? []));
-  assert.equal(result.stdout, 'available false\nTRANSPORT this page provides no WebSocket\nCLOSED 1006\n');
+  assert.equal(
+    result.stdout,
+    'available false\nTRANSPORT this page provides no WebSocket\nCLOSED 1006\n',
+  );
 });

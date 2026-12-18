@@ -1,4 +1,7 @@
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from ci import check_unused_exports as check
 
@@ -106,3 +109,35 @@ class Unused(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RustSources(unittest.TestCase):
+    def test_a_caller_in_a_crate_outside_the_workspace_counts_as_a_use(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            library = root / "crates/jaic/src/util.rs"
+            caller = root / "fuzz/harness/src/codec.rs"
+
+            for path, text in (
+                (library, "pub fn check_bytes(bytes: &[u8]) {}\n"),
+                (caller, "fn run() { jaic::check_bytes(&[]); }\n"),
+            ):
+                path.parent.mkdir(parents=True)
+                path.write_text(text)
+
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+            files = check.rust_sources(root)
+
+            self.assertEqual(
+                sorted(files), ["crates/jaic/src/util.rs", "fuzz/harness/src/codec.rs"]
+            )
+            symbol = SYMBOL.format("check_bytes")
+            found = check.unused(
+                {symbol: ("crates/jaic/src/util.rs", 0)},
+                set(),
+                lambda path: files[path],
+                files,
+            )
+
+            self.assertEqual(found, [], "the fuzz harness calls it")
