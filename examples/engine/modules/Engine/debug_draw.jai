@@ -129,7 +129,7 @@ grid :: (d: *Debug_Draw, cells: s32 = 20, step: float = 1, color := Color.{ 0.5,
         x := -half + i * step;
         c := color;
 
-        if i * 2 == cells c.w = min(color.w * 2, 1);
+        if i * 2 == cells c.a = min(color.a * 2, 1);
 
         line(d, .{ x, 0, -half }, .{ x, 0, half }, c);
         line(d, .{ -half, 0, x }, .{ half, 0, x }, c);

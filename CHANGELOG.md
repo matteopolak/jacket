@@ -158,12 +158,14 @@ Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their 
 - `Extensions/Time` follows jiff 1.0: `Zoned` is now `Zoned_Date_Time`, and `to_zoned` and `zoned` are `to_zoned_date_time` and `zoned_date_time`.
 - The HTTP/2 server answers data on a closed stream with a stream error.
 - A WebSocket server takes the first valid `permessage-deflate` offer when a client lists several, where it declined compression.
+- `Extensions/Linear` operators no longer crash `jaic` on Windows when an untyped literal is on the left.
 
 #### Tools and editors
 
 The language server no longer hangs or reports errors the compiler does not.
 
 - VS Code debugging starts with no launch.json, accepts `${file}`, and names the missing `jaic`.
+- `jacket test` names the signal or Windows exception when `jaic` crashes, and its exit status when it prints nothing.
 - The language server no longer reports errors for code a build program had not finished generating. (#105, @ctzcs)
 - The VS Code status bar shows the memory the server holds and what is in RAM.
 - Stepping over a call in compile-time debugging stops on the next line instead of ending the `#run`.

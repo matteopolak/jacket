@@ -95,11 +95,13 @@ Game :: struct {
 }
 
 // A subsystem attached to the game (physics, renderer, audio, network). `close` runs at shutdown,
-// in reverse order of attachment.
+// in reverse order of attachment. `abort` runs instead of `close` when the library that added the service is refused
+// (its load failed): the service puts back what the library changed.
 Service :: struct {
     name: string;
     data: *void;
     close: (game: *Game, data: *void);
+    abort: (game: *Game, data: *void);
     library: s32; // the hot-reloaded library that added it (hot.jai); 0 for the program itself
 }
 
@@ -191,9 +193,10 @@ enable_system :: (game: *Game, name: string, enabled: bool) -> bool {
     return false;
 }
 
-// Attaches a service; its `close` runs when the game is destroyed.
-add_service :: (game: *Game, name: string, data: *void, close: (game: *Game, data: *void) = null) {
-    array_add(*game.services, .{ name, data, close, hot_generation });
+// Attaches a service; its `close` runs when the game is destroyed. A library's service may have an `abort`, which runs
+// instead when the library is refused.
+add_service :: (game: *Game, name: string, data: *void, close: (game: *Game, data: *void) = null, abort: (game: *Game, data: *void) = null) {
+    array_add(*game.services, .{ name, data, close, abort, hot_generation });
 }
 
 // The data of the service with this name, or null.

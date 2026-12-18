@@ -991,8 +991,8 @@
   },
   "host": {
     "macos_sdk": {
-      "minimum_version": "27.2",
-      "note": "The SDK of the Mac that generates, found with `xcrun --show-sdk-path`: it is not downloaded. `macOS`, `Metal`, `POSIX` and SDL3 read it, so only a Mac regenerates them. The committed declarations were written with 27.2; an older SDK writes other declarations and a newer one adds what it declares. The headers are read for macOS at `minimum_version`, so the deployment target the output records is this one and not the version of the Mac that generates."
+      "minimum_version": "15.5",
+      "note": "The macOS SDK of the Xcode pinned in `.github/pins.json`, found with `xcrun --show-sdk-path`: it is not downloaded, and any other version stops the generator. `macOS`, `Metal`, `POSIX` and SDL3 read it, so only a Mac regenerates them; the `bindings-macos` CI job does so on the pinned Xcode. `minimum_version` is that SDK's version, and the headers are read for macOS at it, so the deployment target the output records is this one and not the version of the Mac that generates."
     }
   }
 }

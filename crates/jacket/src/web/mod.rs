@@ -132,11 +132,11 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<Made, String> {
         .or_else(|| compile::entry(ctx))
         .ok_or("`--target web` needs a program: name a .jai file, or run it in a project with an entry")?;
     let project = ctx.loaded.map_or(ctx.cwd, Loaded::dir);
-    let name = program_name(&main, ctx.loaded, compile::named_input(&rest).is_some());
+    let named = program_name(&main, ctx.loaded, compile::named_input(&rest).is_some());
     let root = crate::output::folder(project, ctx.loaded.map(|l| &l.config), ctx.cwd);
     let out = root.join("out").join("web").join(&ctx.profile.name);
     let stage = root.join("cache").join("web").join(&ctx.profile.name);
-    let wasm_name = format!("{name}.wasm");
+    let wasm_name = format!("{named}.wasm");
     let mut argv = compile::jaic_argv(false, &rest, ctx)?;
 
     for folder in [&out, &stage] {
@@ -144,11 +144,17 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<Made, String> {
             .map_err(|e| format!("cannot write `{}`: {e}", folder.display()))?;
     }
 
+    // What the build wrote is what it finds below, not a module an earlier build left.
+    for module in modules(&out)? {
+        std::fs::remove_file(&module)
+            .map_err(|e| format!("cannot replace `{}`: {e}", module.display()))?;
+    }
+
     argv.extend(["-target", triple(args), "-exe", &wasm_name, "-output_path"].map(OsString::from));
     argv.push(out.clone().into());
     argv.extend(["-intermediate_path".into(), stage.clone().into()]);
 
-    let env = [(jacket_config::env::PROJECT.name, OsString::from(&name))];
+    let env = [(jacket_config::env::PROJECT.name, OsString::from(&named))];
     let code = crate::tools::status(jaic.as_os_str(), &argv, &env)
         .map_err(|e| format!("could not start `jaic`: {e}"))?;
 
@@ -156,14 +162,54 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<Made, String> {
         return Err("`jaic` failed".into());
     }
 
-    let index = write_page(&out, &name, &wasm_name)?;
+    let wasm = written_module(&out)?;
+    let name = wasm
+        .file_stem()
+        .map_or(named, |stem| stem.to_string_lossy().into_owned());
+    let index = write_page(&out, &name, &format!("{name}.wasm"))?;
 
     copy_assets(&assets_folder(&main, ctx.loaded), &out.join("assets"))?;
 
     Ok(Made {
-        wasm: out.join(&wasm_name),
+        wasm,
         index,
     })
+}
+
+/// The `.wasm` files in `folder`, sorted.
+fn modules(folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let read = |e: std::io::Error| format!("cannot read `{}`: {e}", folder.display());
+    let mut found = Vec::new();
+
+    for entry in std::fs::read_dir(folder).map_err(read)? {
+        let path = entry.map_err(read)?.path();
+
+        if path.extension().is_some_and(|ext| ext == "wasm") {
+            found.push(path);
+        }
+    }
+
+    found.sort();
+    Ok(found)
+}
+
+/// The module the build wrote to `out`. A program named on the command line is written as `-exe` says;
+/// a build file names its own program, so the one module there is the one to package. A build that
+/// writes none, or several, has no page to make.
+fn written_module(out: &Path) -> Result<PathBuf, String> {
+    let mut found = modules(out)?;
+
+    match found.len() {
+        1 => Ok(found.remove(0)),
+        0 => Err(format!(
+            "the build wrote no `.wasm` module to `{}`: a build file writes its program to the output folder it is given",
+            out.display()
+        )),
+        n => Err(format!(
+            "the build wrote {n} `.wasm` modules to `{}`: `--target web` packages one program",
+            out.display()
+        )),
+    }
 }
 
 /// What the program is called: its file's name when the command names one, else the project's.

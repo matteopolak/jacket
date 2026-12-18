@@ -344,6 +344,12 @@ open_add_component :: (ed: *Editor, anchor: UI_Rect, e: Entity) -> Popup {
 
     // Grouped: collect, then sort by category so the headers are contiguous.
     infos := addable_components(ed, e);
+
+    // By name inside a category: registration order depends on what ran before.
+    Sort.quick_sort(infos, (a: *Component_Info, b: *Component_Info) -> s64 {
+        return compare_strings(a.name, b.name);
+    });
+
     categories := string.["Core", "Rendering", "Physics", "Audio", "Effects", "Animation", "Navigation", "Scripts", "Prefabs", "Other"];
 
     for category: categories {

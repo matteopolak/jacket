@@ -192,3 +192,51 @@ main :: () {
         );
     }
 }
+
+/// A workspace a metaprogram creates builds for the command line's `-target`, as the program the
+/// command names would: it reports the triple and gets the target's runtime, so it links.
+#[test]
+fn a_workspace_a_metaprogram_creates_inherits_the_explicit_target() {
+    let triple = "wasm32-unknown-web";
+
+    if !toolchain::buildable(triple) {
+        return;
+    }
+
+    let dir = TempDir::new("wasm-web-workspace");
+
+    std::fs::write(
+        dir.join("build.jai"),
+        r#"#import "Basic";
+#import "Compiler";
+#run {
+    set_build_options_dc(.{ do_output = false });
+    w := compiler_create_workspace("program");
+    options := get_build_options(w);
+    assert(options.llvm_options.target_system_triple == "wasm32-unknown-web");
+    options.output_executable_name = "program";
+    set_build_options(options, w);
+    add_build_file("program.jai", w);
+}
+"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("program.jai"),
+        "#import \"Basic\";\n#import \"Math\";\nmain :: () { print(\"%\\n\", sin(1.0)); }\n",
+    )
+    .unwrap();
+
+    let output = Command::new(JAIC)
+        .current_dir(dir.path())
+        .args(["build.jai", "-target", triple])
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(dir.join("program.wasm").is_file());
+}

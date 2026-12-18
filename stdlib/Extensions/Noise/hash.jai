@@ -125,9 +125,8 @@ finalize :: (h: u32) -> u32 {
 }
 
 elements_are_integers :: (V: Type) -> bool, string {
-    info := cast(*Type_Info_Struct) V;
 
-    for info.members {
+    for struct_members(V) {
         if it.name == "x" {
             return (cast(*Type_Info) it.type).type == .INTEGER, "Noise: hash takes a vector of integers (IVec or UVec); convert a Vec with floor first";
         }
@@ -137,12 +136,11 @@ elements_are_integers :: (V: Type) -> bool, string {
 }
 
 vector_is_2d_or_3d :: (V: Type) -> bool, string {
-    info := cast(*Type_Info_Struct) V;
     has_z := false;
     has_w := false;
     has_x := false;
 
-    for info.members {
+    for struct_members(V) {
         if it.name == "x" has_x = true;
         if it.name == "z" has_z = true;
         if it.name == "w" has_w = true;

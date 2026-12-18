@@ -5,14 +5,22 @@
 Math :: #import "Math";
 Basic :: #import "Basic";
 
+// The members of the struct type `T`, and none for any other type: an untyped literal such as
+// `.{ 1, 2, 3 }` arrives as `void`, whose type info is too small to hold a member list.
+struct_members :: (T: Type) -> [] Type_Info_Struct_Member {
+    info := cast(*Type_Info) T;
+
+    if info.type != .STRUCT {
+        empty: [] Type_Info_Struct_Member;
+        return empty;
+    }
+
+    return (cast(*Type_Info_Struct) info).members;
+}
+
 // The member named `x` of a vector, quaternion or matrix column: its element type.
 element_of :: (V: Type) -> Type {
-    // An untyped literal such as `.{ 1, 2, 3 }` arrives as `void`, which has no members.
-    if (cast(*Type_Info) V).type != .STRUCT return void;
-
-    info := cast(*Type_Info_Struct) V;
-
-    for info.members {
+    for struct_members(V) {
         if it.name == "x" return cast(Type) it.type;
     }
 
@@ -139,10 +147,9 @@ float_elements :: (V: Type, what: string) -> bool, string {
 }
 
 has_lanes :: (V: Type, n: int, what: string) -> bool, string {
-    info := cast(*Type_Info_Struct) V;
     count := 0;
 
-    for info.members {
+    for struct_members(V) {
         if it.name == "x" || it.name == "y" || it.name == "z" || it.name == "w" count += 1;
     }
 

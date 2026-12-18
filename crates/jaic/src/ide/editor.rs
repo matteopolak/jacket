@@ -49,6 +49,8 @@ pub struct Editor {
     /// What a run answered from a snapshot did when it was made, for the note about the run
     /// (`ide_note_run`), which the host's own record cannot give.
     pub(crate) replayed: Option<super::meta::IdeEffects>,
+    /// The declarations of the program's files, for what a run could have read.
+    pub(super) run_items: super::snapshot::RunItems,
     /// The entry file the editor picked, admitted for inspection without authorising imports.
     pub(crate) selected_entry: Option<PathBuf>,
     /// What the rules `jaic` owns read, when only they ask (`jaic::meaning`).

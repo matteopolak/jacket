@@ -828,7 +828,7 @@ is_affine :: (A: Type) -> bool {
 }
 
 matrix_size :: (M: Type) -> int {
-    for (cast(*Type_Info_Struct) M).members {
+    for struct_members(M) {
         if it.name == "cols" return (cast(*Type_Info_Array) it.type).array_count;
     }
 
@@ -836,7 +836,7 @@ matrix_size :: (M: Type) -> int {
 }
 
 affine_size :: (A: Type) -> int {
-    for (cast(*Type_Info_Struct) A).members {
+    for struct_members(A) {
         if it.name == "origin" return lane_count(cast(Type) it.type);
     }
 
@@ -844,7 +844,7 @@ affine_size :: (A: Type) -> int {
 }
 
 matrix_element :: (M: Type) -> Type {
-    for (cast(*Type_Info_Struct) M).members {
+    for struct_members(M) {
         if it.name == "cols" return element_of(cast(Type) (cast(*Type_Info_Array) it.type).element_type);
         if it.name == "basis" return matrix_element(cast(Type) it.type);
     }

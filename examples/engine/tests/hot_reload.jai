@@ -274,7 +274,7 @@ hot_reload_loads_a_library_and_runs_its_scripts :: (t: *Test) {
     expect_equal(hot_int(game, entity, "Visits", "updates"), 3);
     expect_equal(hot_float(game, entity, "Health", "hp"), 103.0);
     expect(log_contains("visits started"));
-} @test
+} @test @native_only
 
 // The library and the program lay `#Context` out alike, whichever module each imports first: the members the program
 // sets (`print_style`, here printing integers in base 16, and three pointers) are the ones the library reads.
@@ -311,7 +311,7 @@ hot_reload_library_reads_the_context_the_program_set :: (t: *Test) {
     expect_equal((cast(*s64) hot_field(game, entity, "Counter", "ui")).*, cast(s64) *ui);
     expect_equal((cast(*s64) hot_field(game, entity, "Counter", "reactive")).*, cast(s64) *reactive);
     expect_equal((cast(*s64) hot_field(game, entity, "Counter", "scheduler")).*, cast(s64) *scheduler);
-} @test
+} @test @native_only
 
 // A library built without the editor's modules adds fewer `#add_context` members, so its `#Context` differs from the
 // program's: it is refused rather than run reading the context at the wrong places.
@@ -411,7 +411,7 @@ hot_reload_moves_data_to_the_new_layout_by_field_name :: (t: *Test) {
     hot_add(game, fresh, "Health");
     expect_equal(hot_float(game, fresh, "Health", "hp"), 100.0);
     expect_equal(hot_float(game, fresh, "Health", "max_hp"), 150.0);
-} @test
+} @test @native_only
 
 hot_reload_resets_fields_whose_type_changed_and_asks_for_a_restart :: (t: *Test) {
     project := make_hot_project();
@@ -444,7 +444,7 @@ hot_reload_resets_fields_whose_type_changed_and_asks_for_a_restart :: (t: *Test)
 
     expect(found);
     expect_equal(hot_state_of(game).status, Hot_Reload_Status.RESTART_NEEDED);
-} @test
+} @test @native_only
 
 hot_reload_removes_components_a_library_no_longer_declares :: (t: *Test) {
     project := make_hot_project();
@@ -490,7 +490,7 @@ hot_reload_removes_components_a_library_no_longer_declares :: (t: *Test) {
     expect(!hot_loaded(game, "scripts"));
     expect(!has_raw(*game.world, entity, hot_component("Health").id));
     expect(find_script(game, "Health") == null);
-} @test
+} @test @native_only
 
 hot_reload_failures_leave_the_running_library_alone :: (t: *Test) {
     project := make_hot_project();
@@ -531,7 +531,7 @@ hot_reload_failures_leave_the_running_library_alone :: (t: *Test) {
 
     tick(game, 1.0 / 60);
     expect_equal(hot_float(game, entity, "Health", "hp"), 101.0);
-} @test
+} @test @native_only
 
 HOT_SYSTEM_V1 :: #string END
 register_systems :: (game: *Game) {
@@ -607,7 +607,7 @@ hot_reload_serves_the_scripts_and_editor_slots :: (t: *Test) {
     expect(hot_loaded(game, "scripts"));
     expect(!hot_component("Marker").retired);
     expect_equal(hot_component("Plugin_Note").size, 8);
-} @test
+} @test @native_only
 
 // --- The editor's hook ---
 
@@ -670,7 +670,7 @@ editor_hot_reload_swaps_scripts_in_and_reports_it :: (t: *Test) {
     hot_file_changed(null, *Hot_Watch.File_Change.{ full_path = tprint("%/scripts/notes.txt", project.dir.path) }, ed);
     expect(!ed.scripts.hot.changed[0]);
     expect(ed.scripts.hot.changed[1]);
-} @test
+} @test @native_only
 
 editor_hot_reload_drops_undo_for_changed_layouts_and_keeps_the_rest :: (t: *Test) {
     project := make_hot_project();
@@ -713,7 +713,7 @@ editor_hot_reload_drops_undo_for_changed_layouts_and_keeps_the_rest :: (t: *Test
     expect_equal(ed.undo.done.count, 1);
     expect_equal(hot_float(game, entity, "Health", "hp"), 30.0);
     expect_equal(hot_float(game, entity, "Health", "max_hp"), 150.0);
-} @test
+} @test @native_only
 
 editor_hot_reload_restarts_the_play_session_when_data_cannot_carry_over :: (t: *Test) {
     project := make_hot_project();
@@ -750,7 +750,7 @@ editor_hot_reload_restarts_the_play_session_when_data_cannot_carry_over :: (t: *
     expect(is_playing(ed));
     expect(log_contains("restarted the play session"));
     expect(find_entity(*game.world, "hero").generation != 0);
-} @test
+} @test @native_only
 
 editor_hot_reload_reports_a_failed_build_and_keeps_the_running_library :: (t: *Test) {
     project := make_hot_project();
@@ -785,4 +785,4 @@ editor_hot_reload_reports_a_failed_build_and_keeps_the_running_library :: (t: *T
     ed.scripts.hot.changed[0] = true;
     hot_tick(ed);
     expect(!ed.scripts.building);
-} @test
+} @test @native_only

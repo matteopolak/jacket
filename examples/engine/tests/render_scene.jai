@@ -488,6 +488,66 @@ render_screen_sprites_start_at_the_ui_origin :: (t: *Test) {
     expect(magenta(pixel(pixels, 30, 70)));
 } @test
 
+// Screen-space text wraps between words inside the view's `ui_width`, a word wider
+// than the line breaks between letters, a label keeps the gap on its left on its right as well, and
+// with no width the text wraps at the target's edge.
+render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
+    f: Render_Fixture;
+
+    if !open_fixture(*f) return;
+
+    defer close_fixture(t, *f);
+
+    label := spawn_text(f.game, "aa bbb cc dddd abcdefghijklmnop", .{ 0, 0, 0 }, size = 8);
+
+    spawn_camera(f.game, .{ 0, 0, 5 }, .{ 0, 0, 0 });
+    tick(f.game, 1.0 / 60);
+
+    // Lays the text out and returns the leftmost and rightmost glyph edges and the number of rows.
+    glyphs :: (f: *Render_Fixture, view: Render_View) -> left: float, right: float, rows: int {
+        render_view(f.renderer, f.game, f.target, view);
+
+        left := cast(float) RENDER_W;
+        right := 0.0;
+        rows: [..] float;
+        rows.allocator = temp;
+
+        for f.renderer.sprites {
+            if it.params[1] & SPRITE_FONT == 0 continue;
+
+            left = min(left, it.origin.x);
+            right = max(right, it.origin.x + it.axis_x.x);
+            array_add_if_unique(*rows, it.origin.y);
+        }
+
+        return left, right, rows.count;
+    }
+
+    view := camera_view(f.game, main_camera(f.game));
+    view.ui_origin = .{ 10, 0 };
+
+    left, right, rows := glyphs(*f, view);
+
+    expect(left == 10);
+    // "aa bbb cc dddd" | "abcdefghijklmnop", which would pass the target's edge on the first row.
+    expect(right == 10 + 16 * 6.0, tprint("with no width a glyph ends at %", right));
+    expect(rows == 2, tprint("% rows", rows));
+
+    view.ui_width = 40;
+    left, right, rows = glyphs(*f, view);
+    expect(left == 10);
+    expect(right <= 50, tprint("a glyph ends at %, past the width", right));
+    // "aa bbb" | "cc" | "dddd" | "abcdef" | "ghijkl" | "mnop"
+    expect(rows == 6, tprint("% rows", rows));
+
+    // A label 5 pixels in keeps 5 pixels clear on the right as well.
+    get(*f.game.world, label, Transform).position.x = 5;
+    tick(f.game, 1.0 / 60);
+    left, right, rows = glyphs(*f, view);
+    expect(left == 15);
+    expect(right <= 45, tprint("a glyph ends at %, inside the margin", right));
+} @test
+
 render_times_each_pass_on_the_gpu :: (t: *Test) {
     f: Render_Fixture;
     if !open_fixture(*f) skip(t, "no WebGPU adapter");

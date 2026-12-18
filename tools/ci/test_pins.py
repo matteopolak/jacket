@@ -47,6 +47,12 @@ class Pins(unittest.TestCase):
         self.assertIn("TOML_PYTHON_VERSION: '3.15.1'", updated)
         self.assertIn("python-version: '${{ env.TOML_PYTHON_VERSION }}'", updated)
 
+    def test_the_xcode_pin_is_the_developer_directory_the_runners_install(self):
+        self.assertEqual(
+            pins.xcode.developer_dir(pins.load()["xcode"]),
+            f"/Applications/Xcode_{pins.load()['xcode']}.app/Contents/Developer",
+        )
+
     def test_llvm_forms_derive_from_the_one_pin(self):
         self.assertEqual(
             pins.llvm_env({"llvm": "31.4.1"}),

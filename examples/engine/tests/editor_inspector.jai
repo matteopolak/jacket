@@ -187,6 +187,42 @@ editor_inspector_add_component_search :: (t: *Test) {
     expect(!has(world, sun, Sprite));
 } @test
 
+Zebra_Probe :: struct {
+    value: s32;
+}
+
+Aardvark_Probe :: struct {
+    value: s32;
+}
+
+// Components registered in any order are listed by name inside their category.
+editor_inspector_add_list_is_sorted_by_name_within_a_category :: (t: *Test) {
+    register_components(.[Zebra_Probe, Aardvark_Probe]);
+
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+    inspector_select(*rig, "Sun");
+
+    add := find_label(*rig.ui, "Add Component");
+
+    send_mouse_move(*rig.ui, add.rect.x + 20, add.rect.y + 10);
+    frame(*rig.ui);
+    click(*rig.ui, add);
+    chrome_settle(*rig);
+    frame_all(*rig.ui);
+
+    first := find_label(*rig.ui, "Aardvark Probe");
+    second := find_label(*rig.ui, "Zebra Probe");
+
+    expect(first != null && second != null);
+    expect(first.rect.y < second.rect.y);
+
+    send_key(*rig.ui, .ESCAPE);
+    chrome_settle(*rig);
+} @test
+
 editor_inspector_scrubbing_a_vector_tag :: (t: *Test) {
     rig: Editor_Rig;
 

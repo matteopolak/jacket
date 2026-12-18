@@ -1328,7 +1328,7 @@
       "id": 40,
       "components": {
         "Name": {
-          "text": "HUD 1"
+          "text": "Help"
         },
         "Transform": {
           "position": [
@@ -1349,103 +1349,7 @@
           ]
         },
         "Text_Label": {
-          "text": "Gallery: physically based materials, a cascaded shadow sun, a shadow-casting",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 41,
-      "components": {
-        "Name": {
-          "text": "HUD 2"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            36.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "spot, probe global illumination, particles, easing, noise flicker, property",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 42,
-      "components": {
-        "Name": {
-          "text": "HUD 3"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            58.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "animation and a synthesized ambience.",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 43,
-      "components": {
-        "Name": {
-          "text": "HUD 4"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            80.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "text": "Gallery: physically based materials, a cascaded shadow sun, a shadow-casting spot, probe global illumination, particles, easing, noise flicker, property animation and a synthesized ambience.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
           "size": 15,
           "color": "#ffffffff",
           "screen_space": true

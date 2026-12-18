@@ -51,6 +51,7 @@ From `examples/engine`, with the native libraries built (see the engine README):
 | As a game | `cd games/showcase && jaic build.jai && ./showcase` |
 | Test every scene with no window | `jacket test showcase` |
 | Redraw the screenshots (needs a GPU adapter; lavapipe does) | `cd games/showcase/tools && jaic build_screenshots.jai && cd .. && .build/screenshots` |
+| Redraw the editor's screenshot | `cd editor/tools && jaic build_screenshot.jai - ../../games/showcase && cd ../../games/showcase && .build/screenshot` |
 
 ## Made from nothing
 

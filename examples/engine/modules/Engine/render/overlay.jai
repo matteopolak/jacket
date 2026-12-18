@@ -118,17 +118,14 @@ gather_overlay :: (r: *Renderer, game: *Game) {
 
         for label, i: labels {
             p := matrices[i].transform.position;
-            pixel: Vec2;
 
             if label.screen_space {
-                pixel = truncate(p) + r.frame_ui_origin;
+                // It wraps as far from the right side as it is from the left.
+                add_text(r, label.text, truncate(p) + r.frame_ui_origin, label.size, label.color, right = r.frame_ui_right - p.x);
             } else {
-                visible: bool;
-                pixel, visible = project_to_screen(vp, p, width, height);
-                if !visible continue;
+                pixel, visible := project_to_screen(vp, p, width, height);
+                if visible add_text(r, label.text, pixel, label.size, label.color);
             }
-
-            add_text(r, label.text, pixel, label.size, label.color);
         }
     }
 
@@ -141,33 +138,60 @@ gather_overlay :: (r: *Renderer, game: *Game) {
     r.stats.lines = r.line_vertices.count / 2;
 }
 
-// Adds a line of text as glyph quads, its top-left corner at `pixel`. `size` is the height in
-// pixels; the font is 8 pixels high, so multiples of 8 stay crisp.
-add_text :: (r: *Renderer, text: string, pixel: Vec2, size: float, color: Color) {
-    scale := size / FONT_CELL_H;
+// Adds text as glyph quads, its top-left corner at `pixel`. `size` is the height in pixels; the font
+// is 8 pixels high, so multiples of 8 stay crisp. Lines break at "\n". With a `right` side, they also
+// wrap between words so no glyph passes it; a word wider than a whole line breaks between letters.
+add_text :: (r: *Renderer, text: string, pixel: Vec2, size: float, color: Color, right := Vec2.MAX.x) {
+    advance := FONT_CELL_W * size / FONT_CELL_H;
+    line_height := size * 1.5;
     x := pixel.x;
     y := pixel.y;
+    i := 0;
 
-    for text {
-        c := it;
+    while i < text.count {
+        c := text[i];
+
         if c == #char "\n" {
             x = pixel.x;
-            y += size;
+            y += line_height;
+            i += 1;
             continue;
         }
 
-        if c != #char " " {
+        if c == #char " " {
+            // Spaces that a wrap would put at the start of a line are dropped.
+            if x > pixel.x x += advance;
+            i += 1;
+            continue;
+        }
+
+        word := 0;
+        while i + word < text.count && text[i + word] != #char " " && text[i + word] != #char "\n" word += 1;
+
+        if x > pixel.x && x + word * advance > right {
+            x = pixel.x;
+            y += line_height;
+        }
+
+        for 0..word - 1 {
+            if x > pixel.x && x + advance > right {
+                x = pixel.x;
+                y += line_height;
+            }
+
             g: Gpu_Sprite;
             g.origin = .{ x, y + size, 0, 0 };
-            g.axis_x = .{ FONT_CELL_W * scale, 0, 0, 0 };
+            g.axis_x = .{ advance, 0, 0, 0 };
             g.axis_y = .{ 0, -size, 0, 0 };
-            g.uv = glyph_uv(c);
+            g.uv = glyph_uv(text[i + it]);
             g.color = color;
             g.params = .[0, SPRITE_FONT | screen_flags(r), 0, 0];
             array_add(*r.sprites, g);
+
+            x += advance;
         }
 
-        x += FONT_CELL_W * scale;
+        i += word;
     }
 }
 

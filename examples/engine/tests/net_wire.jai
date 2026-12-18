@@ -95,6 +95,13 @@ what_net_puts_on_the_wire_is_protobuf_of_the_generated_schema :: (t: *Test) {
 
     assert(spy.packets.count > 10);
 
+    // The wire id of a component is its place among the replicated ones, sorted by name, plus one; other tests in
+    // the process may have registered replicated components of their own.
+    health_id := cast(u32) (schema_index(*net.schema, component_id(Net_Health)) + 1);
+    score_id := cast(u32) (schema_index(*net.schema, component_id(Net_Score)) + 1);
+
+    assert(health_id != 0 && score_id != 0);
+
     // Replay the datagrams through a connection of our own to get at the messages.
     conn: Conn;
 
@@ -121,9 +128,9 @@ what_net_puts_on_the_wire_is_protobuf_of_the_generated_schema :: (t: *Test) {
                 assert(error.kind == .NONE);
                 assert(spawn.net_id != 0 && spawn.owner == 1 && spawn.components.count == 3, "spawn with % components", spawn.components.count);
 
-                // Component 2 (sorted by name: Net_Health, Net_Score, Transform) decodes as the generated type.
+                // A component decodes as the generated type of its name.
                 health_bytes: [] u8;
-                for c: spawn.components if c.component == 1 health_bytes = c.data;
+                for c: spawn.components if c.component == health_id health_bytes = c.data;
 
                 health, health_error := Proto.decode(Net_Wire.Net_Health, health_bytes);
 
@@ -131,7 +138,7 @@ what_net_puts_on_the_wire_is_protobuf_of_the_generated_schema :: (t: *Test) {
                 assert(health_error.kind == .NONE && health.hp == 55.5 && health.armor == -4);
 
                 score_bytes: [] u8;
-                for c: spawn.components if c.component == 2 score_bytes = c.data;
+                for c: spawn.components if c.component == score_id score_bytes = c.data;
 
                 score, score_error := Proto.decode(Net_Wire.Net_Score, score_bytes);
 
@@ -147,7 +154,7 @@ what_net_puts_on_the_wire_is_protobuf_of_the_generated_schema :: (t: *Test) {
 
                 for e: snapshot.entities {
                     assert(e.net_id != 0);
-                    for c: e.components if c.component == 1 updates_with_health += 1;
+                    for c: e.components if c.component == health_id updates_with_health += 1;
                 }
             }
         }

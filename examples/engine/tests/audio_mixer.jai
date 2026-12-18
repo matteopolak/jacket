@@ -640,8 +640,9 @@ audio_output_receives_the_mix :: (t: *Test) {
     assert(sink.closed);
 } @test
 
-// The system's own output: the mix reaches the device and keeps flowing as it plays, and ending the
-// game closes the device. A machine with no output device leaves the game silent and the test passes.
+// The system's own output: the mix reaches the device and keeps flowing as it plays, and asking again
+// keeps the open device. It needs an output device, so it runs under `--needs audio_device`; the test
+// below covers a machine without one.
 audio_game_plays_through_the_system_device :: (t: *Test) {
     game := audio_headless_game();
 
@@ -650,11 +651,7 @@ audio_game_plays_through_the_system_device :: (t: *Test) {
 
     play(game, .{ clip = clip, looping = true, volume = 1 });
 
-    if !attach_audio_device(game) {
-        tick(game, 1.0 / 60);
-        assert(audio_stats(game).frames_mixed == 0);
-        return;
-    }
+    assert(attach_audio_device(game));
 
     // The output prefills 50 ms; mixing past that means the device is taking frames.
     for 0..1000 {
@@ -666,7 +663,7 @@ audio_game_plays_through_the_system_device :: (t: *Test) {
 
     assert(audio_stats(game).frames_mixed > 4800);
     assert(attach_audio_device(game)); // asking again keeps the open device
-} @test
+} @test @needs(.AUDIO_DEVICE)
 
 // A driver that finds no device: the game stays silent, keeps running, and ends cleanly.
 audio_game_without_a_device_stays_silent :: (t: *Test) {

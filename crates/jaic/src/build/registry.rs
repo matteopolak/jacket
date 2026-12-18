@@ -38,6 +38,7 @@ impl Workspaces {
         Shared::new(Workspaces {
             env,
             first_created: None,
+            created_target: None,
             run_target: None,
             run_ready: false,
             type_table_used: false,
@@ -74,6 +75,12 @@ impl Workspaces {
     /// plugins of `jaic file.jai +Plugin` compile. Other workspaces start from the defaults.
     pub fn start_first_created_from(shared: &SharedWorkspaces, settings: BuildSettings) {
         shared.borrow_mut().first_created = Some(settings);
+    }
+
+    /// Make `target`, the one the command line asked for, the triple every workspace compile-time code
+    /// creates starts with, so it gets the target's runtime and `get_build_options` reports it.
+    pub fn start_created_for(shared: &SharedWorkspaces, target: Option<crate::target::Target>) {
+        shared.borrow_mut().created_target = target;
     }
 
     /// Have the program of workspace `id` kept for the embedder to run (`jaic -interp` with

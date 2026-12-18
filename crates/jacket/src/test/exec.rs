@@ -431,9 +431,10 @@ impl Started {
         records
     }
 
-    /// What the process printed besides records, once it has ended: its errors, then the rest.
+    /// What the process printed besides records, once it has ended: its errors, then the rest, then
+    /// how it ended if it crashed or said nothing.
     pub(crate) fn failure(mut self) -> String {
-        let _ = self.child.wait();
+        let status = self.child.wait();
         let mut text = Vec::new();
 
         for want_err in [true, false] {
@@ -446,7 +447,12 @@ impl Started {
             }
         }
 
-        String::from_utf8_lossy(&text).into_owned()
+        let printed = String::from_utf8_lossy(&text).into_owned();
+
+        match status {
+            Ok(status) => super::jobs::with_ending(printed, &ending_of(status)),
+            Err(_) => printed,
+        }
     }
 
     /// Waits for the process to end: `Err` with what it printed besides records if it failed.
@@ -648,7 +654,7 @@ impl Ending {
     }
 }
 
-fn ending_of(status: std::process::ExitStatus) -> Ending {
+pub(super) fn ending_of(status: std::process::ExitStatus) -> Ending {
     #[cfg(unix)]
     {
         use std::os::unix::process::ExitStatusExt;
@@ -1026,6 +1032,28 @@ mod process_tests {
 
         assert!(process.records(Some("done")).is_empty());
         assert_eq!(process.failure(), "bad\nout\n");
+    }
+
+    #[test]
+    fn a_process_that_crashes_says_how_it_ended() {
+        let mut process = start(&script("echo bad >&2; kill -SEGV $$")).unwrap();
+
+        assert!(process.records(Some("done")).is_empty());
+        assert_eq!(
+            process.failure(),
+            "bad\nerror: the process was killed by signal 11 (SIGSEGV)\n"
+        );
+    }
+
+    #[test]
+    fn a_process_that_exits_without_a_word_says_its_status() {
+        let mut process = start(&script("exit 3")).unwrap();
+
+        assert!(process.records(Some("done")).is_empty());
+        assert_eq!(
+            process.failure(),
+            "error: the process exited with status 3\n"
+        );
     }
 
     #[test]

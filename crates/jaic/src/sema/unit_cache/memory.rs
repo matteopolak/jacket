@@ -56,6 +56,11 @@ pub struct UnitUses {
     pub body_miss: u32,
     /// Bodies kept for the compiles that follow.
     pub body_built: u32,
+    /// Functions copied to keep a body: a cache with files holds a body as its bytes and copies
+    /// nothing.
+    pub body_copies: u32,
+    /// Searches of every module of the compile for the one a stored body names as its unit.
+    pub unit_scans: u32,
     /// Compile-time runs answered from memory instead of run.
     pub run_hit: u32,
     /// Compile-time runs that were run with no answer held for them.
@@ -76,6 +81,8 @@ static TOTAL_USES: std::sync::Mutex<UnitUses> = std::sync::Mutex::new(UnitUses {
     body_hit: 0,
     body_miss: 0,
     body_built: 0,
+    body_copies: 0,
+    unit_scans: 0,
     run_hit: 0,
     run_miss: 0,
     run_built: 0,

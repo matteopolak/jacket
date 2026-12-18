@@ -676,6 +676,7 @@ fn create_workspaces(
     }
 
     Workspaces::start_from(&workspaces, requested);
+    Workspaces::start_created_for(&workspaces, explicit_target(cli));
 
     if cli.mode == Mode::Interp && !cli.plugins.is_empty() {
         // The program the plugins compile is interpreted, not written: it is the first
@@ -684,6 +685,14 @@ fn create_workspaces(
     }
 
     workspaces
+}
+
+/// The target the command line names (`-target`, `-os`, `-cpu`), which each workspace the build's
+/// metaprogram creates builds for; `None` for the host.
+fn explicit_target(cli: &Cli) -> Option<jaic::target::Target> {
+    (cli.shared.target.is_some() || cli.shared.os.is_some() || cli.shared.cpu.is_some())
+        .then(|| cli.build_target().ok().flatten())
+        .flatten()
 }
 
 /// The build options the command line asks for beyond the build's settings, which the top-level

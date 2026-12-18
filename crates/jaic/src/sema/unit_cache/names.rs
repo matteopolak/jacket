@@ -18,7 +18,7 @@ impl Compiler {
             return Some(module);
         }
 
-        crate::stats::CACHE_UNIT_SCANS.bump();
+        self.count_use(|u| u.unit_scans += 1);
 
         let module = (0..self.ns.modules.len())
             .map(|i| ModuleId(i as u32))

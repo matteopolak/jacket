@@ -11,6 +11,7 @@
   "just_sha256_macos_arm64": "6574cea774ed4cae12e24b6aa11857de33e80dab4667cf628fd5840df96a2a9d",
   "ruff": "0.14.14",
   "llvm": "23.1.5",
+  "xcode": "16.4",
   "llvm_mingw": "20260922",
   "mesa": "26.2.5",
   "mesa_sha256_x64": "d1b713ca2a7fba47a50c058099f13c435ddb76a16a422c334e4d787f9755a31d",

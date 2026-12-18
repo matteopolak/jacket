@@ -387,10 +387,17 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
             }
         }
 
-        // The folders the command line named (`-exe`, `-output_path`, `-intermediate_path`).
+        // The folders the command line named (`-exe`, `-output_path`, `-intermediate_path`), and the
+        // triple of the target it named.
+        let triple = asked.llvm_target.map(|target| target.to_string());
+
         for (name, value) in [
             ("output_path", &asked.output_path),
             ("intermediate_path", &asked.intermediate_path),
+            (
+                "llvm_options.target_system_triple",
+                triple.as_ref().unwrap_or(&String::new()),
+            ),
         ] {
             if !value.is_empty() {
                 super::abi::put_string(interp, cx.field(ty, at, name)?.0, value.as_bytes())?;

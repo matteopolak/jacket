@@ -218,7 +218,7 @@
       "id": 6,
       "components": {
         "Name": {
-          "text": "HUD 1"
+          "text": "Help"
         },
         "Transform": {
           "position": [
@@ -239,103 +239,7 @@
           ]
         },
         "Text_Label": {
-          "text": "Terrain: hills from fractal noise (the same seed always grows the same land),",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 7,
-      "components": {
-        "Name": {
-          "text": "HUD 2"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            36.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "a triangle-mesh collider, trees scattered by noise, a sun that follows the",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 8,
-      "components": {
-        "Name": {
-          "text": "HUD 3"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            58.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "clock (Day_Cycle) and balls that roll over the heightfield.",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 9,
-      "components": {
-        "Name": {
-          "text": "HUD 4"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            80.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "text": "Terrain: hills from fractal noise (the same seed always grows the same land), a triangle-mesh collider, trees scattered by noise, a sun that follows the clock (Day_Cycle) and balls that roll over the heightfield.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
           "size": 15,
           "color": "#ffffffff",
           "screen_space": true

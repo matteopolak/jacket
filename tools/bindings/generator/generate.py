@@ -42,6 +42,7 @@ from native_libs.build_native_libs import fetch
 from toolkit.download import pinned
 from toolkit import llvm
 from toolkit.host import require_tool
+from toolkit import xcode
 from toolkit.platforms import MINGW_PREFIXES
 from toolkit.repo import ROOT, cargo_binary, jaifmt_path, stdlib_env
 from toolkit.upstream import Manifest, MANIFEST as SOURCES
@@ -56,7 +57,7 @@ def macos_target(cpu='arm64'):
     clang takes the one of the system it runs on, which `__MAC_OS_X_VERSION_MIN_REQUIRED` then repeats in the output.
 
     >>> macos_target('x86_64')
-    '--target=x86_64-apple-macos27.2'
+    '--target=x86_64-apple-macos15.5'
     """
     return f'--target={cpu}-apple-macos{MANIFEST.host("macos_sdk")["minimum_version"]}'
 
@@ -374,15 +375,17 @@ def ndk_sysroot(source, cpu, multiarch):
 
 
 def macos_sdk():
-    """The folder of the macOS SDK: `SDKROOT` when set, else the one `xcrun` selects."""
-    if os.environ.get('SDKROOT'):
-        return os.environ['SDKROOT']
-    return subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True, check=True).stdout.strip()
+    """The folder of the macOS SDK: `SDKROOT` when set, else the one `xcrun` selects. It must be the SDK the manifest
+    pins (`host.macos_sdk`, the one of the Xcode in `.github/pins.json`); any other stops the run."""
+    sdk = os.environ.get('SDKROOT') or subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True,
+                                                      check=True).stdout.strip()
+    xcode.require_sdk(sdk, MANIFEST.host('macos_sdk')['minimum_version'])
+    return sdk
 
 
 def header_comment(sources):
     if not sources:
-        return ('// From the headers of the macOS SDK on the host, found with `xcrun --show-sdk-path`.\n'
+        return ('// From the headers of the macOS SDK of the pinned Xcode, found with `xcrun --show-sdk-path`.\n'
                 '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
     names = ', '.join(f'{source["repository"]} {source["revision"]}' for source in sources)
     return (f'// From the headers of {names}, pinned in {SOURCES.relative_to(ROOT).as_posix()}.\n'

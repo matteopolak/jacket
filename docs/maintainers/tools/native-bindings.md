@@ -23,6 +23,14 @@ cd tools && PYTHONPATH=. python3 developer_checks/build_developer_bindings.py
 PYTHONPATH=. python3 developer_checks/build_generator_platform.py
 ```
 
+### macOS bindings
+
+The `macOS`, `Metal`, `POSIX` and SDL3 modules read the macOS SDK, so they come from one Xcode: the `xcode` version in `.github/pins.json`, which every macOS CI job selects (`DEVELOPER_DIR`, in `.github/actions/setup-unix`). The generator stops on any other SDK and names the Xcode to select. Do not regenerate them on a Mac with another Xcode.
+
+To regenerate, run the `bindings-macos` job by hand (`gh workflow run ci.yml --ref BRANCH -f jobs=bindings-macos -f bindings_patch=true`), download its `macos-bindings` artifact and apply it with `git apply macos-bindings.patch`. The job pushes nothing; commit the result yourself.
+
+To move to another Xcode, pick one the `macos-15` image lists, then change `xcode` in `.github/pins.json` and `host.macos_sdk.minimum_version` in `tools/bindings/sources.json` (that Xcode's SDK version), run the job and commit the regenerated files with the pin.
+
 `generate.py` stops with this hint when no libclang is staged in `stdlib/internal/developer-tools/clang-bindings/` or when the staged one comes from another LLVM version. It never uses the libclang of Xcode or of the system: an older libclang drops the comments of macros, so the output would differ.
 
 A parameter the header declares as an array with a length, such as `int __pipedes[2]`, is written as a pointer to that array: `pipe2 :: (__pipedes: *[2] s32, __flags: s32)`, so `pipe2(*fds, 0)` with `fds: [2] s32` type-checks. An array with no length (`int values[]`) is a pointer to its element, `int grid[2][3]` is a pointer to the whole `[2] [3] s32`, and `int rows[][3]` is a pointer to one row, `*[3] s32`. Struct members keep their arrays.
@@ -203,7 +211,7 @@ An entry under `sources` holds everything about one upstream:
 - `license` lists the files that carry the licence, which a release archive ships.
 - `latest` says how the newest release is found: a tag pattern or the head of a branch. A source that is moved by hand has `latest: null` and a `why` instead.
 
-The macOS SDK is the Mac's own, found with `xcrun`; its entry records the version the committed declarations were written with, and the deployment minimum the headers are read for, so the output does not depend on the Mac's own version. Every module in `generate.py` names its sources, and the generator reads them through the manifest. No header is committed: they are fetched into `.work/bindings/` when a module is generated.
+The macOS SDK is the one `xcrun` finds, and it must be the SDK of the pinned Xcode ([macOS bindings](#macos-bindings)); its entry records that SDK's version, which is also the deployment minimum the headers are read for. Every module in `generate.py` names its sources, and the generator reads them through the manifest. No header is committed: they are fetched into `.work/bindings/` when a module is generated.
 
 ```sh
 PYTHONPATH=tools python3 tools/bindings/sources.py list                # each source and its pinned version

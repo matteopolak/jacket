@@ -336,7 +336,7 @@
       "id": 9,
       "components": {
         "Name": {
-          "text": "HUD 1"
+          "text": "Help"
         },
         "Transform": {
           "position": [
@@ -357,135 +357,7 @@
           ]
         },
         "Text_Label": {
-          "text": "Network lab: a server-side bot collects replicated pickups. Host from the",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 10,
-      "components": {
-        "Name": {
-          "text": "HUD 2"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            36.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "toolbar and join from a second editor (or run the showcase with --host and",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 11,
-      "components": {
-        "Name": {
-          "text": "HUD 3"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            58.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "--join): clients receive the bot, the pickups and their counters without any",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 12,
-      "components": {
-        "Name": {
-          "text": "HUD 4"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            80.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "hand-written messages.",
-          "size": 15,
-          "color": "#ffffffff",
-          "screen_space": true
-        }
-      }
-    },
-    {
-      "id": 13,
-      "components": {
-        "Name": {
-          "text": "HUD 5"
-        },
-        "Transform": {
-          "position": [
-            14.0,
-            102.0,
-            0.0
-          ],
-          "rotation": [
-            0.0,
-            0.0,
-            0.0,
-            1.0
-          ],
-          "scale": [
-            1.0,
-            1.0,
-            1.0
-          ]
-        },
-        "Text_Label": {
-          "text": "1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "text": "Network lab: a server-side bot collects replicated pickups. Host from the toolbar and join from a second editor (or run the showcase with --host and --join): clients receive the bot, the pickups and their counters without any hand-written messages.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
           "size": 15,
           "color": "#ffffffff",
           "screen_space": true

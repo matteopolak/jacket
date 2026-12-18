@@ -23,6 +23,10 @@ on:
         type: choice
         options: [full, fast]
         default: full
+      bindings_patch:
+        description: 'In the bindings-macos job, regenerate the macOS bindings on the pinned Xcode and upload them as a patch instead of checking them'
+        type: boolean
+        default: false
       fuzz_summary:
         description: 'Run isolated synthetic panic summary validation'
         type: boolean
@@ -320,8 +324,9 @@ jobs:
         run: node tools/browser/check_playground_stdlib.ts target/ci-wasm
   bindings-macos:
     # Some declarations are read from the macOS SDK as well as the Linux and Windows headers, so only a Mac can check
-    # every module (docs/maintainers/tools/native-bindings.md). It runs beside `test`, only when the generator or a
-    # generated file changes, and on nightly and manual runs.
+    # every module, and only on the Xcode that .github/pins.json pins (docs/maintainers/tools/native-bindings.md). It runs
+    # beside `test`, only when the generator or a generated file changes, and on nightly and manual runs. A manual run
+    # with `bindings_patch` regenerates the files and uploads them as a patch; it pushes nothing.
     name: Generated bindings are current (macos-arm64)
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'bindings-macos')
@@ -344,11 +349,28 @@ jobs:
       - name: Build the native helper libraries
         run: bash tools/native_libs/ci_native_deps.sh developer
       - name: Generated bindings are current
+        if: ${{ !inputs.bindings_patch }}
         run: |
           cargo build --locked -p jaic-cli
           python3 tools/dev/dev.py ensure-jaifmt
           (cd tools && PYTHONPATH=. python3 developer_checks/build_developer_bindings.py && PYTHONPATH=. python3 developer_checks/build_generator_platform.py)
           PYTHONPATH=tools python3 tools/bindings/generator/generate.py --check --jaic target/debug/jaic --formatter target/jaifmt
+      - name: Regenerate the bindings
+        if: ${{ inputs.bindings_patch }}
+        run: |
+          cargo build --locked -p jaic-cli
+          python3 tools/dev/dev.py ensure-jaifmt
+          (cd tools && PYTHONPATH=. python3 developer_checks/build_developer_bindings.py && PYTHONPATH=. python3 developer_checks/build_generator_platform.py)
+          PYTHONPATH=tools python3 tools/bindings/generator/generate.py --jaic target/debug/jaic --formatter target/jaifmt
+          git add -A
+          git status --short | head -50
+          git diff --cached --binary > "$RUNNER_TEMP/macos-bindings.patch"
+          git diff --cached --stat | tail -1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ inputs.bindings_patch }}
+        with:
+          name: macos-bindings
+          path: ${{ runner.temp }}/macos-bindings.patch
   test:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'test')
@@ -692,9 +714,7 @@ jobs:
           cargo build --locked -p jaic-cli -p jacket
           PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py mbedtls --platform linux-s390x
           cd stdlib
-          xvfb-run -a bash -c 'grep -v "^#" ../tools/dev/s390x-roots.txt | while read -r root; do
-            (cd "$root" && "$GITHUB_WORKSPACE/target/debug/jacket" test --runner "qemu-s390x -L /usr/s390x-linux-gnu" -- -target s390x-unknown-linux-gnu) || exit 1
-          done'
+          xvfb-run -a bash ../tools/ci/cross_roots.sh ../tools/dev/s390x-roots.txt "qemu-s390x -L /usr/s390x-linux-gnu" s390x-unknown-linux-gnu
       - name: Linux armv7 stdlib
         id: armv7-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
@@ -718,9 +738,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends qemu-user gcc-powerpc64-linux-gnu libc6-dev-ppc64-cross
           cargo build --locked -p jaic-cli -p jacket
           cd stdlib
-          grep -v '^#' ../tools/dev/powerpc64-roots.txt | while read -r root; do
-            (cd "$root" && "$GITHUB_WORKSPACE/target/debug/jacket" test --runner "qemu-ppc64 -L /usr/powerpc64-linux-gnu" -- -target powerpc64-unknown-linux-gnu) || exit 1
-          done
+          bash ../tools/ci/cross_roots.sh ../tools/dev/powerpc64-roots.txt "qemu-ppc64 -L /usr/powerpc64-linux-gnu" powerpc64-unknown-linux-gnu
   vscode-extension:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'vscode-extension')

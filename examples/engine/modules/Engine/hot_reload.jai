@@ -435,7 +435,8 @@ discard_binding :: (game: *Game, binding: *Hot_Binding) {
         service := game.services[i];
 
         if service.library == binding.link.generation {
-            if service.close service.close(game, service.data);
+            if service.abort service.abort(game, service.data);
+            else if service.close service.close(game, service.data);
             array_ordered_remove_by_index(*game.services, i);
         }
 
