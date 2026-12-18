@@ -86,6 +86,12 @@ The program runs in the interpreter inside `jai_wasm.wasm`, in a worker that own
 4. JS cannot call Jai, so callbacks are queued. A callback-taking function returns a `WGPUFuture`, and `wgpuInstanceProcessEvents` and `WaitAny` in `wasm.jai` wait, poll finished records and dispatch them.
 5. For input, the page posts canvas events, which `stdlib/Input/wasm.jai` reads.
 
+## Pointer widths
+
+The C layouts depend on the width of a pointer and of `size_t`. `generated.jai` is read from `webgpu.h` for each CPU (including wasm32) and written once, with each difference in an `#if` on the CPU, and asserts the size and member offsets of every struct. Compiling for a 32-bit target gives `size_t` members and `WGPU_STRLEN` as `u32`; `Native_Size` names that type in the module's own code.
+
+`webgpu_gen.py` writes the host's struct and callback-record layouts for 4-byte and 8-byte pointers, and `createWebGPUHost({ pointerBytes: 4 })` reads a wasm32 program's memory. The default is 8, the width of the playground's programs. `tools/bindings/test_webgpu_gen.py` checks the host's tables against the asserted layouts.
+
 ## Credits
 
 `generated.jai` is generated from the `webgpu.h` of [webgpu-headers](https://github.com/webgpu-native/webgpu-headers) (BSD 3-Clause), whose license is `LICENSE-webgpu-headers` in `stdlib/Extensions/WebGPU/`. Natively the calls reach [wgpu-native](https://github.com/gfx-rs/wgpu-native) (MIT OR Apache-2.0), whose licenses ship in `licenses/wgpu-native/` of every release archive. See [Third-party material](../third-party.md) for every credit in the repository.

@@ -71,15 +71,16 @@ Build it with an argument:
 
 ```console cwd=../examples/build-programs/first/calc
 $ jacket run - trace
-> calc  aarch64-apple-darwin . jaic 0.45.0
+> calc  aarch64-apple-darwin . jaic 0.46.1
   toolchain          custom stdlib, development build
-  front end             86 ms  100%
-x failed in front end after 1.76 s  1 error
+  front end             11 ms  100%
+x failed in front end after 0.94 s  1 error
 
 build.jai:19:75: error[unknown-identifier]: unknown identifier `join`
         add_build_string(tprint("TRACE :: %;\nBUILT_WITH :: \"%\";\n", trace, join(..arguments, " ",, temp)), w);
                                                                               ^^^^
 help: `join` is declared in the `String` module: add `#import "String";` to this file
+help: other modules that declare `join`: `Extensions/Text`, `Extensions/File`
 ```
 
 A build program is compiled like any other program, so its mistakes are reported the same way. `join` lives in the `String` module. Add the import under the other two:

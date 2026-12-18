@@ -166,15 +166,16 @@ def work(editor: Editor) -> tuple[int, int]:
     return stats['compiles'], stats['bodies']
 
 
-def settle(editor: Editor) -> int:
-    """The compile count once it has stopped moving: the opening check and the work after it are done."""
-    count = compiles(editor)
+def settle(editor: Editor) -> tuple[int, int]:
+    """What `work` reports once it has stopped moving: the opening check, the edits' background work and the compiles
+    after them are done, so nothing that lands later is counted as a request's."""
+    seen = work(editor)
     while True:
         time.sleep(2)
-        now = compiles(editor)
-        if now == count:
-            return count
-        count = now
+        now = work(editor)
+        if now == seen:
+            return now
+        seen = now
 
 
 def quiet(editor: Editor, polls: int = 3, limit: float = 60) -> None:
@@ -220,7 +221,7 @@ def run(server: str, spec: str, keys: int, rounds: int, timeout: float) -> dict:
             if other:
                 editor.open(other)
                 editor.until_hint(other, CALL, 's64', time.perf_counter())
-            before = settle(editor)
+            before = settle(editor)[0]
             idle = editor.client.rss_mib() or 0.0
 
             count, typed = typing(editor, doc, keys, times)

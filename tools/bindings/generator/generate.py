@@ -129,14 +129,14 @@ PARALLEL = 3
 # The condition that selects a CPU's file: the compiler constant that tells it apart.
 CPU_CONDITIONS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHITECTURE == .X86',
                   'arm': 'ARCHITECTURE == .ARM', 'powerpc64': 'ARCHITECTURE == .POWERPC64',
-                  's390x': 'ARCHITECTURE == .S390X'}
+                  's390x': 'ARCHITECTURE == .S390X', 'wasm32': 'ARCHITECTURE == .WASM32'}
 
 # Modules read once for each CPU, written as one file with each difference in an `#if CPU` block, so what the CPUs
 # share is stored once (`merge_systems.fold`): `declarations/linux-x64.jai`, `-arm64.jai` and the rest of X11 become
 # `declarations/linux.jai`. A module that is read for a CPU and has no difference gets the text itself.
-CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'POSIX_macos', 'POSIX_linux', 'POSIX_android'}
-CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x']
-CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x)(?P<group>-[a-z0-9_]+)?\.jai$')
+CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'POSIX_macos', 'POSIX_linux', 'POSIX_android', 'WebGPU'}
+CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32']
+CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32)(?P<group>-[a-z0-9_]+)?\.jai$')
 
 # Modules read for Windows, for each Linux CPU and for the host, written as one file: what every reading declares alike
 # once, and each difference in an `#if` block. The files that start with the name here are the Windows reading of the
@@ -845,8 +845,7 @@ def main():
                 continue
             # Each declarations file, the system it is for and its extra clang arguments. The host's
             # headers stand for every system but Windows: they agree on the sizes of C's types.
-            outputs = [('generated.jai' if module == 'WebGPU' else 'declarations.jai', 'OS',
-                        [macos_target()] if module in HOST_SDK else [])]
+            outputs = [('declarations.jai', 'OS', [macos_target()] if module in HOST_SDK else [])]
             folder = FOLDERS.get(module, module)
             if module in TARGETS:
                 folder, targets = TARGETS[module]
@@ -866,6 +865,22 @@ def main():
                     outputs.append((f'declarations/linux-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines]))
                     sysroots[f'declarations/linux-{cpu}.jai'] = root
+            if module == 'WebGPU':
+                # The layout of the header's records follows the pointer width and that of `size_t`, so it is read
+                # for each CPU the stdlib has a Linux file for, and for WebAssembly's 32-bit memory.
+                source = MANIFEST.pin('debian_sysroot')
+                outputs = []
+                for cpu, (triple, multiarch, defines) in LINUX_CPUS.items():
+                    root = debian_sysroot(source, cpu, multiarch)
+                    outputs.append((f'generated-{cpu}.jai', 'OS', [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines]))
+                    sysroots[f'generated-{cpu}.jai'] = root
+                # `math.h` (`NAN`) is the only C library header `webgpu.h` includes and nothing the layouts use comes
+                # from it: the 32-bit x86 one stands in, since no WebAssembly C library is pinned.
+                multiarch = LINUX_CPUS['x86'][1]
+                root = debian_sysroot(source, 'x86', multiarch)
+                outputs.append(('generated-wasm32.jai', 'OS', ['--target=wasm32-unknown-unknown', '-nostdlibinc', f'-isystem{root / "usr/include"}',
+                                                               f'-isystem{root / "usr/include" / multiarch}']))
+                sysroots['generated-wasm32.jai'] = root
             if module == 'evdev':
                 folder = 'Gamepad'
                 source = MANIFEST.pin('debian_sysroot')

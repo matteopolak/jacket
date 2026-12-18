@@ -696,7 +696,7 @@ impl JsonSession {
 
         // The analysis it needed was lent for lints and came back for it at once: answered
         // again from it.
-        if self.session.handed_over() != handed && !self.session.compiles_waiting() {
+        if self.session.handed_over() != handed && !self.session.compiles_awaited() {
             self.session.take_answered_older();
             result = self.answer(method, kept.clone());
         }
@@ -706,7 +706,7 @@ impl JsonSession {
             self.refresh_when_landed = true;
         }
         // It needed a compile a worker now has: answered again once that is done.
-        else if self.session.handed_over() != handed && self.session.compiles_waiting() {
+        else if self.session.handed_over() != handed && self.session.compiles_awaited() {
             self.parked.push((id, method.to_owned(), kept));
             return Ok(Vec::new());
         }

@@ -9,7 +9,7 @@
 use super::{BlockId, Inst, Intrinsic, Program, Term};
 
 /// A check that lowering puts in a block of its own, reached only when the check fails.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, jaic_codec::Codec)]
 pub enum CheckKind {
     /// `Build_Options.cast_bounds_check`: an integer cast whose value does not fit.
     Cast,

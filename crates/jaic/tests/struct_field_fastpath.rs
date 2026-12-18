@@ -12,6 +12,8 @@ fn compile(source: &str) -> Result<(), String> {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
+    // The sizes and offsets asserted below are those of a 64-bit target, whatever the host is.
+    jaic::target::select_os_cpu(&mut options, None, Some(jaic::target::TargetCpu::X64));
 
     let mut compiler = Compiler::new(options, std::sync::Arc::new(NativeFs));
 

@@ -118,14 +118,14 @@ main :: () {
 
         step := max(1, damaged.count / 97);
 
-        for at: 0..damaged.count - 1 {
-            if at % step != 0 continue;
+        for *damaged {
+            if it_index % step != 0 continue;
 
-            damaged[at] ^= 0x55;
+            it.* ^= 0x55;
             broken, _ := decode_gif(bytes_of(damaged));
 
             free(*broken);
-            damaged[at] ^= 0x55;
+            it.* ^= 0x55;
         }
     }
 

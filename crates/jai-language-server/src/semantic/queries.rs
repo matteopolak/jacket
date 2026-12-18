@@ -709,47 +709,66 @@ impl Analysis {
         })
     }
 
-    /// Byte ranges of `path` no path through the program reaches: code after an exit, in a
-    /// branch or loop its condition rules out, and `#if` or `ifx` arms no evaluation took.
-    /// A procedure analysed once per instance counts only where every instance agrees.
+    /// Byte ranges of `path` that follow an exit, or sit in a branch or loop a condition rules
+    /// out whatever the target or build. A procedure analysed once per instance counts only
+    /// where every instance agrees. Ranges inside an inactive arm are left to `inactive`.
     pub(crate) fn unreachable(&self, path: &Path) -> Vec<(usize, usize)> {
+        let inactive = self.inactive(path);
+        let mut found = self.dead_ranges(path);
+
+        found.extend(self.untaken_arms(path, false));
+
+        outermost(
+            found
+                .into_iter()
+                .filter(|d| !inactive.iter().any(|i| i.0 <= d.0 && d.1 <= i.1))
+                .collect(),
+        )
+    }
+
+    /// Byte ranges of `path` in `#if` arms not taken because of what the target or build
+    /// decides (`OS`, a type's size, a module parameter, a constant made from one): another
+    /// build compiles them, so they are not dead code.
+    pub(crate) fn inactive(&self, path: &Path) -> Vec<(usize, usize)> {
+        outermost(self.untaken_arms(path, true))
+    }
+
+    /// The untaken arms of `path` whose choice does (`by_target`) or does not follow the
+    /// target or build. A polymorphic procedure's arms are left out, since the callers so far
+    /// may all rule one out.
+    fn untaken_arms(&self, path: &Path, by_target: bool) -> Vec<(usize, usize)> {
         let (Some(file), Some(ide)) = (self.file(path), self.compiler.ed.facts()) else {
             return Vec::new();
         };
-        let dead = ide
-            .dead_run_sites()
-            .filter(|((body, _), count)| ide.evals_of(*body) == Some(*count))
-            .map(|((_, run), _)| run);
-        // An `#if` in a polymorphic procedure may look dead only because the callers so far
-        // all pass types that rule an arm out.
         let polymorphic = self.compiler.ide_polymorphic_bodies();
-        let inactive = ide
-            .branch_sites()
-            .filter(|(_, ran)| !*ran)
+
+        ide.branch_sites()
+            .filter(|(s, ran)| !*ran && ide.branch_follows_target(*s) == by_target)
             .map(|(s, _)| s)
             .filter(|s| {
                 !polymorphic
                     .iter()
                     .any(|b| b.file == s.file && b.start <= s.start && s.end <= b.end)
-            });
-        let mut found: Vec<(usize, usize)> = dead
-            .chain(inactive)
+            })
             .filter(|s| s.start < s.end)
             .filter_map(|s| self.doc_span(s).filter(|s| s.file == file))
             .map(|s| (s.start as usize, s.end as usize))
-            .collect();
+            .collect()
+    }
 
-        found.sort_unstable_by_key(|&(start, end)| (start, std::cmp::Reverse(end)));
-        // A dead run inside another needs no range of its own.
-        let mut kept: Vec<(usize, usize)> = Vec::new();
+    /// Ranges of `path` after an exit or ruled out by a condition, apart from `#if` arms.
+    fn dead_ranges(&self, path: &Path) -> Vec<(usize, usize)> {
+        let (Some(file), Some(ide)) = (self.file(path), self.compiler.ed.facts()) else {
+            return Vec::new();
+        };
 
-        for range in found {
-            if kept.last().is_none_or(|last| range.1 > last.1) {
-                kept.push(range);
-            }
-        }
-
-        kept
+        ide.dead_run_sites()
+            .filter(|((body, _), count)| ide.evals_of(*body) == Some(*count))
+            .map(|((_, run), _)| run)
+            .filter(|s| s.start < s.end)
+            .filter_map(|s| self.doc_span(s).filter(|s| s.file == file))
+            .map(|s| (s.start as usize, s.end as usize))
+            .collect()
     }
 
     /// Bodies were replaced since the check (see `at`).
@@ -1228,4 +1247,18 @@ impl Analysis {
         self.names_to_doc(&mut members);
         Some(members)
     }
+}
+
+/// `ranges` in source order without those another contains.
+fn outermost(mut ranges: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    ranges.sort_unstable_by_key(|&(start, end)| (start, std::cmp::Reverse(end)));
+    let mut kept: Vec<(usize, usize)> = Vec::new();
+
+    for range in ranges {
+        if kept.last().is_none_or(|last| range.1 > last.1) {
+            kept.push(range);
+        }
+    }
+
+    kept
 }

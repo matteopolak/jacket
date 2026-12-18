@@ -83,3 +83,16 @@ fn equally_good_polymorphic_pointer_overloads_are_ambiguous() {
         "{message}"
     );
 }
+
+#[test]
+fn a_plain_parameter_beats_a_constant_parameter_of_the_same_type() {
+    accepts(
+        "g :: ($packed: u32) -> u8 { return 1; }
+        g :: (value: u32) -> u16 { return 2; }
+        main :: () {
+            #assert(type_of(g(0x10)) == u16);
+            v: u32 = 3;
+            #assert(type_of(g(v)) == u16);
+        }",
+    );
+}

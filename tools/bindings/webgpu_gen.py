@@ -210,7 +210,7 @@ PRIMS = {
     "uint32": ("u32", "uint32_t", 4, "u32"),
     "uint64": ("u64", "uint64_t", 8, "u64"),
     "int32": ("s32", "int32_t", 4, "i32"),
-    "usize": ("u64", "size_t", 8, "u64"),
+    "usize": ("Native_Size", "size_t", 0, "usize"),
     "float32": ("float32", "float", 4, "f32"),
     "nullable_float32": ("float32", "float", 4, "f32"),
     "float64_supertype": ("float64", "double", 8, "f64"),
@@ -223,8 +223,14 @@ STRINGS = {
 }
 
 
+# The widths of a pointer, and so of `size_t`, that the browser host reads memory for: a wasm32 program's and a
+# wasm64 one's. Every other width in a layout is the same in both (a `uint64_t` is 8 bytes aligned to 8).
+POINTER_BYTES = (4, 8)
+
+
 class Spec:
-    def __init__(self, doc: dict):
+    def __init__(self, doc: dict, pointer: int = 8):
+        self.pointer = pointer
         self.doc = doc
         self.constants = {c["name"]: c for c in doc["constants"]}
         self.enums = {e["name"]: e for e in doc["enums"]}
@@ -259,39 +265,44 @@ class Spec:
             const = " const" if pointer != "mutable" else ""
             count = camel(singular(m["name"])) + "Count"
             return [
-                (count, "u64", "size_t", 8, 8),
-                (name, f"*{jai}", f"{c}{const} *", 8, 8),
+                (count, "Native_Size", "size_t", self.pointer, self.pointer),
+                (name, f"*{jai}", f"{c}{const} *", self.pointer, self.pointer),
             ]
         jai, c, size, align = self.scalar(t)
         if pointer:
             const = " const" if pointer == "immutable" else ""
-            return [(name, f"*{jai}", f"{c}{const} *", 8, 8)]
+            return [(name, f"*{jai}", f"{c}{const} *", self.pointer, self.pointer)]
         return [(name, jai, c, size, align)]
 
     def scalar(self, t: str) -> tuple[str, str, int, int]:
+        p = self.pointer
         if t in PRIMS:
             jai, c, size, _ = PRIMS[t]
+            size = size or p  # `size_t`
             return jai, c, size, max(size, 1)
         if t in STRINGS:
-            return "WGPUStringView", "WGPUStringView", 16, 8
+            return "WGPUStringView", "WGPUStringView", 2 * p, p
         kind, _, name = t.partition(".")
         if kind == "enum":
             return ctype(name), ctype(name), 4, 4
         if kind == "bitflag":
             return ctype(name), ctype(name), 8, 8
         if kind == "object":
-            return ctype(name), ctype(name), 8, 8
+            return ctype(name), ctype(name), p, p
         if kind == "struct":
             size, align, _ = self.layout(name)
             return ctype(name), ctype(name), size, align
         if kind == "callback":
-            return (
-                ctype(name) + "CallbackInfo",
-                ctype(name) + "CallbackInfo",
-                40 if self.callbacks[name]["style"] == "callback_mode" else 32,
-                8,
-            )
+            size, align = self.callback_info(name)
+            return ctype(name) + "CallbackInfo", ctype(name) + "CallbackInfo", size, align
         raise ValueError(f"unknown type {t}")
+
+    def callback_info(self, name: str) -> tuple[int, int]:
+        """(size, align) of a callback's info struct: `nextInChain`, the mode if it has one, the callback and two
+        user data pointers."""
+        p = self.pointer
+        size = 2 * p if self.callbacks[name]["style"] == "callback_mode" else p
+        return size + 3 * p, p
 
     def struct_fields(self, name: str) -> list[tuple]:
         """(name, jai, C, size, align, member) in order, with the chain header first."""
@@ -299,10 +310,10 @@ class Spec:
         out = []
         if s["type"] in ("extensible", "extensible_callback_arg"):
             out.append(
-                ("nextInChain", "*WGPUChainedStruct", "WGPUChainedStruct *", 8, 8, None)
+                ("nextInChain", "*WGPUChainedStruct", "WGPUChainedStruct *", self.pointer, self.pointer, None)
             )
         elif s["type"] == "extension":
-            out.append(("chain", "WGPUChainedStruct", "WGPUChainedStruct", 16, 8, None))
+            out.append(("chain", "WGPUChainedStruct", "WGPUChainedStruct", 2 * self.pointer, self.pointer, None))
         elif s["type"] != "standalone":
             raise ValueError(f"struct {name}: unknown kind {s['type']}")
         for m in s.get("members") or []:
@@ -311,7 +322,7 @@ class Spec:
         return out
 
     def layout(self, name: str) -> tuple[int, int, list]:
-        """C layout on 64-bit targets: (size, align, [(field, offset)])."""
+        """C layout on a target with `pointer`-byte pointers: (size, align, [(field, offset)])."""
         if name in self.layouts:
             return self.layouts[name]
         offset, align, placed = 0, 1, []
@@ -398,6 +409,33 @@ class Spec:
 
 
 
+# The record the host fills for each finished callback: (name, Jai type, size, align) of its members. `Native_Size`
+# and the pointers are as wide as the program's pointers; the 64-bit ones are 8 bytes aligned to 8 on both.
+def record_members(pointer: int) -> list[tuple[str, str, int, int]]:
+    return [
+        ("kind", "u32", 4, 4),  # 1-based index of the callback in webgpu.yml
+        ("mode", "u32", 4, 4),
+        ("future", "u64", 8, 8),
+        ("callback", "*void", pointer, pointer),
+        ("userdata1", "*void", pointer, pointer),
+        ("userdata2", "*void", pointer, pointer),
+        ("args", "[4] u64", 32, 8),
+        ("message_data", "*u8", pointer, pointer),
+        ("message_length", "Native_Size", pointer, pointer),
+    ]
+
+
+def record_layout(pointer: int) -> tuple[int, dict[str, int]]:
+    """(size, {member: offset}) of the callback record for `pointer`-byte pointers."""
+    offset, align, placed = 0, 1, {}
+    for name, _, size, a in record_members(pointer):
+        offset = (offset + a - 1) // a * a
+        placed[name] = offset
+        offset += size
+        align = max(align, a)
+    return (offset + align - 1) // align * align, placed
+
+
 def gen_jai_wasm(spec: Spec, rev: str) -> str:
     """Callback dispatch for the browser: the JS host queues finished callbacks, Jai calls them."""
     o = []
@@ -405,6 +443,25 @@ def gen_jai_wasm(spec: Spec, rev: str) -> str:
     w(
         f"// Generated by tools/bindings/webgpu_gen.py from webgpu-native/webgpu-headers {rev}. Do not edit."
     )
+    w("")
+    w("#scope_module")
+    w("")
+    w("// Filled by the host, which writes it at the offsets of the program's pointer width (`RECORD` in")
+    w("// webgpu_bindings.generated.mjs); see `pollRecord` in webgpu_host.mjs.")
+    w("Webgpu_Callback_Record :: struct {")
+    for name, jai, _, _ in record_members(8):
+        w(f"    {name}: {jai};")
+    w("}")
+    w("")
+    for i, pointer in enumerate(sorted(POINTER_BYTES)):
+        size, offsets = record_layout(pointer)
+        w(("#if ARCHITECTURE == .WASM32 {" if pointer == 4 else "#if ARCHITECTURE != .WASM32 {"))
+        w(f"    #assert(size_of(Webgpu_Callback_Record) == {size});")
+        for name, offset in offsets.items():
+            w(f'    #assert(offset_of(Webgpu_Callback_Record, "{name}") == {offset});')
+        w("}")
+        w("")
+    w("#scope_export")
     w("")
     w("// Calls the callback of one finished request the host queued, with the arguments it recorded.")
     w("// [wgpuInstanceProcessEvents] and [wgpuInstanceWaitAny] reach it; programs do not call it.")
@@ -469,26 +526,13 @@ def sentinel(spec: Spec, m: dict):
             return {
                 "uint32_max": 0xFFFFFFFF,
                 "uint64_max": "max64",
-                "usize_max": "max64",
+                "usize_max": "maxsize",
                 "nan": "nan",
             }[v]
     return None
 
 
-def gen_js(spec: Spec, rev: str, digest: str) -> str:
-    enums = {}
-    for name in spec.enums:
-        table = {}
-        for entry, value in spec.enum_values(name):
-            if entry == "undefined":
-                continue
-            if entry == "binding_not_used":
-                table[value] = {"omitParent": True}
-            elif name == "optional_bool":
-                table[value] = entry == "true"
-            else:
-                table[value] = js_enum_string(name, entry)
-        enums[pascal(name)] = table
+def struct_tables(spec: Spec) -> dict:
     structs = {}
     for name, s in spec.structs.items():
         size, _, placed = spec.layout(name)
@@ -518,6 +562,28 @@ def gen_js(spec: Spec, rev: str, digest: str) -> str:
         if s["type"] == "extension":
             info["sType"] = dict(spec.enum_values("s_type"))[name]
         structs[pascal(name)] = info
+    return structs
+
+
+def gen_js(spec: Spec, rev: str, digest: str) -> str:
+    enums = {}
+    for name in spec.enums:
+        table = {}
+        for entry, value in spec.enum_values(name):
+            if entry == "undefined":
+                continue
+            if entry == "binding_not_used":
+                table[value] = {"omitParent": True}
+            elif name == "optional_bool":
+                table[value] = entry == "true"
+            else:
+                table[value] = js_enum_string(name, entry)
+        enums[pascal(name)] = table
+    structs = {str(pointer): struct_tables(Spec(spec.doc, pointer)) for pointer in POINTER_BYTES}
+    records = {}
+    for pointer in POINTER_BYTES:
+        size, offsets = record_layout(pointer)
+        records[str(pointer)] = {"size": size, **offsets}
     callbacks = {}
     for i, (name, cb) in enumerate(spec.callbacks.items(), 1):
         callbacks[pascal(name)] = {
@@ -563,12 +629,14 @@ def gen_js(spec: Spec, rev: str, digest: str) -> str:
     out = [
         f"// Generated by tools/bindings/webgpu_gen.py from webgpu-native/webgpu-headers {rev}",
         f"// (webgpu.yml sha256 {digest}). Do not edit; see docs/extensions/webgpu.md.",
+        "// STRUCTS and RECORD hold a layout for each pointer width of the program (\"4\" or \"8\" bytes).",
         "// Struct members: [jsName, offset, kind, sentinel?]. Function args are in C order; arrays",
         "// take two slots (count, pointer), by-value structs a pointer, and a callback-taking function",
         "// gets its callback info pointer and the WGPUFuture result pointer last.",
         f"export const REVISION = {json.dumps(rev)};",
         f"export const ENUMS = {json.dumps(enums, separators=(',', ':'))};",
         f"export const STRUCTS = {json.dumps(structs, separators=(',', ':'))};",
+        f"export const RECORD = {json.dumps(records, separators=(',', ':'))};",
         f"export const CALLBACKS = {json.dumps(callbacks, separators=(',', ':'))};",
         f"export const FUNCTIONS = {json.dumps(functions, separators=(',', ':'))};",
     ]

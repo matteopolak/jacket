@@ -13,6 +13,8 @@ mod assert_output;
 mod board_tests;
 #[path = "build_profiles.rs"]
 mod build_profiles;
+#[path = "check_only_native_module.rs"]
+mod check_only_native_module;
 #[path = "compile_coverage.rs"]
 mod compile_coverage;
 // Only the Unix-only build tests read the recorded arguments.

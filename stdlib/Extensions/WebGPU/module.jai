@@ -57,12 +57,16 @@ libwgpu :: #library "libwgpu_native"; @native(fetched)
 webgpu_available :: () -> bool {
     #if OS == .WASM {
         name :: "jai_webgpu_available";
-        if !jai_host_provides(name.data, cast(u64) name.count) return false;
+        if !jai_host_provides(name.data, cast(Native_Size) name.count) return false;
         return jai_webgpu_available() != 0;
     } else {
         return true;
     }
 }
+
+// The C `size_t`, which is as wide as a pointer: the type of the length of a `WGPUStringView` and of the sizes and
+// counts of the C API that are not 64 bits wide on every target.
+Native_Size :: type_of(WGPUStringView.length);
 
 // --- Strings ----------------------------------------------------------------------------------
 
@@ -73,7 +77,7 @@ webgpu_available :: () -> bool {
 // assert(view.length == 7);
 // ```
 to_string_view :: (s: string) -> WGPUStringView {
-    return .{ data = s.data, length = cast(u64) s.count };
+    return .{ data = s.data, length = cast(Native_Size) s.count };
 }
 
 // A string for a view the implementation wrote (an adapter name, an error message). It borrows the
@@ -199,7 +203,7 @@ webgpu_request_device :: (instance: WGPUInstance, adapter: WGPUAdapter, descript
 //     wgpuBufferUnmap(buffer);
 // }
 // ```
-webgpu_map_buffer :: (instance: WGPUInstance, buffer: WGPUBuffer, mode: WGPUMapMode, offset: u64 = 0, size: u64 = WGPU_WHOLE_MAP_SIZE) -> bool {
+webgpu_map_buffer :: (instance: WGPUInstance, buffer: WGPUBuffer, mode: WGPUMapMode, offset: u64 = 0, size: u64 = WGPU_WHOLE_SIZE) -> bool {
     state: Map_State;
     info: WGPUBufferMapCallbackInfo;
     info.mode = .AllowProcessEvents;
@@ -212,9 +216,9 @@ webgpu_map_buffer :: (instance: WGPUInstance, buffer: WGPUBuffer, mode: WGPUMapM
 
     info.userdata1 = *state;
     // wgpu-native rejects WGPU_WHOLE_MAP_SIZE ("must be multiple of 4"): pass the rest's size.
-    if size == WGPU_WHOLE_MAP_SIZE size = wgpuBufferGetSize(buffer) - offset;
+    if size == WGPU_WHOLE_SIZE || size == WGPU_WHOLE_MAP_SIZE size = wgpuBufferGetSize(buffer) - offset;
 
-    wgpuBufferMapAsync(buffer, mode, offset, size, info);
+    wgpuBufferMapAsync(buffer, mode, cast(Native_Size) offset, cast(Native_Size) size, info);
     webgpu_wait(instance, *state.done);
 
     if state.status != .Success {
@@ -275,7 +279,7 @@ webgpu_read_texture :: (instance: WGPUInstance, device: WGPUDevice, queue: WGPUQ
 
     if !webgpu_map_buffer(instance, readback, .Read, 0, size) return .[];
 
-    mapped := cast(*u8) wgpuBufferGetConstMappedRange(readback, 0, size);
+    mapped := cast(*u8) wgpuBufferGetConstMappedRange(readback, 0, cast(Native_Size) size);
 
     pixels: [] u8;
 

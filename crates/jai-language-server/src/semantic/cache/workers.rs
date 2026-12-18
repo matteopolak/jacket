@@ -202,6 +202,14 @@ impl Cache {
             .is_some_and(|w| w.pending.iter().any(|p| !p.waited_for_by_none()))
     }
 
+    /// Whether a compile in hand is one whose result is wanted: a compile that newer text
+    /// stopped is not, whatever it still does on its worker.
+    pub(crate) fn compiles_awaited(&self) -> bool {
+        self.workers
+            .as_ref()
+            .is_some_and(|w| w.pending.iter().any(|p| !p.dropped))
+    }
+
     /// Keeps the compiles the workers finished since the last call, each in place of the
     /// program's older ones (as a compile on this thread would be); whether any was kept.
     pub(crate) fn collect(&mut self) -> bool {

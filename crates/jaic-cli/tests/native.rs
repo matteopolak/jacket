@@ -36,15 +36,15 @@ mod x86_machine;
 
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
-/// A `jaic` command. `JACKET_TEST_CODEGEN_UNITS=N` (set by the CI sweep that divides every native
-/// build into parts, docs/maintainers/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
-/// since only LLVM divides a build; a test that pins its own count or backend passes the flag
-/// again later, and the last one wins.
 /// Whether Cranelift writes unoptimized builds on this host (LLVM writes arm64 Windows builds).
 fn cranelift_builds_here() -> bool {
     !cfg!(all(windows, not(target_arch = "x86_64")))
 }
 
+/// A `jaic` command. `JACKET_TEST_CODEGEN_UNITS=N` (set by the CI sweep that divides every native
+/// build into parts, docs/maintainers/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
+/// since only LLVM divides a build; a test that pins its own count or backend passes the flag
+/// again later, and the last one wins.
 fn jaic() -> Command {
     let mut command = Command::new(JAIC);
 

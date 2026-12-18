@@ -289,6 +289,9 @@ mod tests {
         let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
         let before = NativeFs.stamp(&path);
 
+        // The change time follows the kernel's clock tick (some kernels take a few milliseconds
+        // to move it), so an edit within the tick of the first write has the same time.
+        std::thread::sleep(std::time::Duration::from_millis(50));
         std::fs::write(&path, "x :: 2;").unwrap();
         std::fs::File::options()
             .write(true)

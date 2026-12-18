@@ -9,7 +9,7 @@
 use std::cmp::Ordering;
 
 /// The two-operand operations of `ir::WideIntOp::Arith`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, jaic_codec::Codec)]
 pub enum Arith {
     Add,
     Sub,
@@ -168,6 +168,45 @@ mod tests {
             (-1i128) as u128,
             (-1i128) as u128
         ));
+    }
+
+    #[test]
+    fn overflow_matches_checked_arithmetic_at_the_edges() {
+        let edges = [i128::MIN, i128::MIN + 1, -1, 0, 1, i128::MAX - 1, i128::MAX];
+
+        for x in edges {
+            for y in edges {
+                let (a, b) = (x as u128, y as u128);
+
+                assert_eq!(
+                    overflows(Arith::Add, true, a, b),
+                    x.checked_add(y).is_none()
+                );
+                assert_eq!(
+                    overflows(Arith::Sub, true, a, b),
+                    x.checked_sub(y).is_none()
+                );
+                assert_eq!(
+                    overflows(Arith::Mul, true, a, b),
+                    x.checked_mul(y).is_none()
+                );
+                assert_eq!(
+                    overflows(Arith::Add, false, a, b),
+                    a.checked_add(b).is_none()
+                );
+                assert_eq!(
+                    overflows(Arith::Sub, false, a, b),
+                    a.checked_sub(b).is_none()
+                );
+                assert_eq!(
+                    overflows(Arith::Mul, false, a, b),
+                    a.checked_mul(b).is_none()
+                );
+            }
+        }
+
+        assert!(overflows(Arith::Mul, false, u128::MAX, u128::MAX));
+        assert!(overflows(Arith::Mul, true, MIN, u128::MAX));
     }
 
     #[test]

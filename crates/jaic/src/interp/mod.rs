@@ -69,6 +69,7 @@ mod windows_native;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+pub use heap_arena::has_heap_arena;
 #[cfg(target_os = "macos")]
 pub use native::main_thread;
 pub use native::{

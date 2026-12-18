@@ -70,6 +70,10 @@ fn assert_traps(symbol: &str, what: &str, calls: &[&str]) {
 
 #[test]
 fn strlen_checks_every_byte_it_reads() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
     assert_traps(
         "strlen",
         "heap buffer overflow",
@@ -94,6 +98,10 @@ fn strlen_checks_every_byte_it_reads() {
 
 #[test]
 fn strcmp_checks_every_byte_it_reads() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
     assert_traps(
         "strcmp",
         "heap buffer overflow",
@@ -116,6 +124,10 @@ fn strcmp_checks_every_byte_it_reads() {
 
 #[test]
 fn memcmp_checks_every_byte_it_reads() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
     assert_traps(
         "memcmp",
         "heap buffer overflow",
@@ -143,6 +155,10 @@ fn memcmp_checks_every_byte_it_reads() {
 
 #[test]
 fn memcpy_checks_every_byte_it_reads_and_writes() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
     assert_traps(
         "memcpy",
         "heap buffer overflow",
@@ -181,6 +197,10 @@ fn memcpy_checks_every_byte_it_reads_and_writes() {
 
 #[test]
 fn memmove_checks_every_byte_it_reads_and_writes() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
     assert_traps(
         "memmove",
         "heap buffer overflow",
@@ -219,6 +239,10 @@ fn memmove_checks_every_byte_it_reads_and_writes() {
 
 #[test]
 fn memset_checks_every_byte_it_writes() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
     assert_traps(
         "memset",
         "heap buffer overflow",
@@ -251,6 +275,10 @@ fn memset_checks_every_byte_it_writes() {
 
 #[test]
 fn strncmp_checks_every_byte_it_reads_up_to_the_limit() {
+    if !jaic::interp::has_heap_arena() {
+        return;
+    }
+
     assert_traps(
         "strncmp",
         "heap buffer overflow",

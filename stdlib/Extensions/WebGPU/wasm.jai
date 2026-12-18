@@ -32,19 +32,6 @@ wgpuInstanceWaitAny :: (instance: WGPUInstance, futureCount: u64, futures: *WGPU
 
 #scope_module
 
-// Filled by the host; see `pollRecord` in webgpu_host.mjs.
-Webgpu_Callback_Record :: struct {
-    kind: u32; // 1-based index of the callback in webgpu.yml
-    mode: u32;
-    future: u64;
-    callback: *void;
-    userdata1: *void;
-    userdata2: *void;
-    args: [4] u64;
-    message_data: *u8;
-    message_length: u64;
-}
-
 // Which finished callbacks a dispatch runs (the `how` of jai_webgpu_poll).
 Dispatch :: enum u32 {
     PROCESS_EVENTS :: 0; // modes AllowProcessEvents and AllowSpontaneous

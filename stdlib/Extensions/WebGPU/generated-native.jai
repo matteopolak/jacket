@@ -11,10 +11,19 @@
 //
 // See `Process-Events` for more information.
 wgpuInstanceProcessEvents :: (instance: WGPUInstance) -> void #c_call #foreign libwgpu;
-// Wait for at least one WGPUFuture in `futures` to complete, and call callbacks of the respective
-// completed asynchronous operations.
-//
-// See `Wait-Any` for more information.
-wgpuInstanceWaitAny :: (instance: WGPUInstance, futureCount: u64, futures: *WGPUFutureWaitInfo, timeoutNS: u64) -> WGPUWaitStatus #c_call #foreign libwgpu;
+
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM || ARCHITECTURE == .WASM32 {
+    // Wait for at least one WGPUFuture in `futures` to complete, and call callbacks of the respective
+    // completed asynchronous operations.
+    //
+    // See `Wait-Any` for more information.
+    wgpuInstanceWaitAny :: (instance: WGPUInstance, futureCount: u32, futures: *WGPUFutureWaitInfo, timeoutNS: u64) -> WGPUWaitStatus #c_call #foreign libwgpu;
+} else {
+    // Wait for at least one WGPUFuture in `futures` to complete, and call callbacks of the respective
+    // completed asynchronous operations.
+    //
+    // See `Wait-Any` for more information.
+    wgpuInstanceWaitAny :: (instance: WGPUInstance, futureCount: u64, futures: *WGPUFutureWaitInfo, timeoutNS: u64) -> WGPUWaitStatus #c_call #foreign libwgpu;
+}
 
 #scope_file

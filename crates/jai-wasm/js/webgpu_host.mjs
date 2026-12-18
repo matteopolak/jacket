@@ -16,26 +16,35 @@
 // onSurface({ width, height }) is called when the program configures its surface (the page can
 // show the canvas then), onSurface(null) when it unconfigures it.
 //
-// Pointers: the program's pointers are byte addresses in the module's memory (wasm32 today, so
-// below 4 GiB; a memory64 module would work the same). Every address that comes from the program
-// goes through `addr`/`span`, which reject one outside `memory.buffer` with a RangeError naming
-// it, instead of reading the wrong bytes.
-import { CALLBACKS, ENUMS, FUNCTIONS, STRUCTS } from "./webgpu_bindings.generated.mjs";
+// Pointers: the program's pointers are byte addresses in the module's memory, `pointerBytes` wide
+// (8 by default; 4 for a program built for wasm32, whose structs the generated tables lay out with
+// 4-byte pointers and `size_t`). Every address that comes from the program goes through
+// `addr`/`span`, which reject one outside `memory.buffer` with a RangeError naming it, instead of
+// reading the wrong bytes.
+import { CALLBACKS, ENUMS, FUNCTIONS, RECORD, STRUCTS as LAYOUTS } from "./webgpu_bindings.generated.mjs";
 
 const MAX64 = 0xFFFF_FFFF_FFFF_FFFFn;
-const SIZES = { u16: 2, u32: 4, i32: 4, f32: 4, bool: 4, u64: 8, f64: 8, flags: 8, ptr: 8, str: 16, nstr: 16, ostr: 16 };
+// The byte size of each scalar kind for a program whose pointers are `pointer` bytes wide.
+const sizes = pointer => ({ u16: 2, u32: 4, i32: 4, f32: 4, bool: 4, u64: 8, f64: 8, flags: 8, usize: pointer, ptr: pointer, str: 2 * pointer, nstr: 2 * pointer, ostr: 2 * pointer });
 const FROM_JS = Object.fromEntries(Object.entries(ENUMS).map(([name, table]) => [
   name, new Map(Object.entries(table).map(([value, js]) => [js, Number(value)])),
 ]));
 const enumValue = (name, js) => FROM_JS[name].get(js) ?? 0;
-const STYPES = new Map(Object.entries(STRUCTS).filter(([, s]) => s.sType !== undefined).map(([name, s]) => [s.sType, name]));
-const RECORD_SIZE = 88; // Webgpu_Callback_Record in stdlib/Extensions/WebGPU/wasm.jai
-const FUTURE_WAIT_INFO_SIZE = 16; // WGPUFutureWaitInfo: future id, completed (WGPUBool), padding
+const STYPES = new Map(Object.entries(LAYOUTS[8]).filter(([, s]) => s.sType !== undefined).map(([name, s]) => [s.sType, name]));
 // WGPUCallbackMode, and which modes a dispatch runs (`how` of jai_webgpu_poll).
 const WAIT_ANY_ONLY = 1, ALLOW_PROCESS_EVENTS = 2, ALLOW_SPONTANEOUS = 3;
 const PROCESS_EVENTS = 0, WAIT_ANY = 1, SPONTANEOUS = 2;
 
-export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, output, onSurface } = {}) {
+export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, output, onSurface, pointerBytes = 8 } = {}) {
+  if (!Object.hasOwn(LAYOUTS, pointerBytes)) throw new RangeError(`WebGPU host: pointerBytes is ${pointerBytes}, expected one of ${Object.keys(LAYOUTS).join(", ")}`);
+  const P = pointerBytes;
+  const STRUCTS = LAYOUTS[P];
+  const SIZES = sizes(P);
+  const MAX_SIZE = P === 8 ? MAX64 : 0xFFFF_FFFFn; // SIZE_MAX of the program
+  const record = RECORD[P]; // Webgpu_Callback_Record, generated into stdlib/Extensions/WebGPU/generated_wasm.jai
+  const futureWaitInfo = STRUCTS.FutureWaitInfo;
+  const FUTURE_WAIT_INFO_SIZE = futureWaitInfo.size;
+  const FUTURE_COMPLETED = futureWaitInfo.members.find(m => m[0] === "completed")[1];
   let memory = null;
   let view = null;
   let canvasContext;
@@ -86,7 +95,10 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
   }
   const addr = (address, size = 0, what) => span(address, size, what);
   const bytes = (address, size, what) => new Uint8Array(memory.buffer, span(address, size, what), size);
-  const ptrAt = p => Number(dv().getBigUint64(p, true));
+  // Pointers and `size_t` are `P` bytes wide in the program; `sizeAt` and `pointerBigAt` give a BigInt.
+  const sizeAt = p => (P === 8 ? dv().getBigUint64(p, true) : BigInt(dv().getUint32(p, true)));
+  const ptrAt = p => Number(sizeAt(p));
+  const setSize = (p, value) => (P === 8 ? dv().setBigUint64(p, BigInt(value), true) : dv().setUint32(p, Number(value) >>> 0, true));
   function alloc(size) {
     const p = memory.alloc(size);
     if (!p) throw new Error("out of memory");
@@ -100,9 +112,9 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
   }
   function readString(p) {
     const data = ptrAt(p);
-    const length = dv().getBigUint64(p + 8, true);
+    const length = sizeAt(p + P);
     if (!data) return undefined;
-    if (length === MAX64) {
+    if (length === MAX_SIZE) {
       const all = new Uint8Array(memory.buffer, addr(data, 0, "string"));
       const n = all.indexOf(0);
       if (n < 0) throw new RangeError(`string at 0x${data.toString(16)} has no terminating zero`);
@@ -114,11 +126,11 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
     const encoded = encoder.encode(text ?? "");
     const data = encoded.length ? alloc(encoded.length) : 0;
     if (data) new Uint8Array(memory.buffer, data, encoded.length).set(encoded);
-    dv().setBigUint64(p, BigInt(data), true);
-    dv().setBigUint64(p + 8, BigInt(encoded.length), true);
+    setSize(p, data);
+    setSize(p + P, encoded.length);
   }
   const sizeOf = kind => typeof kind === "string" ? SIZES[kind]
-    : kind[0] === "struct" ? STRUCTS[kind[1]].size : kind[0] === "enum" ? 4 : 8;
+    : kind[0] === "struct" ? STRUCTS[kind[1]].size : kind[0] === "enum" ? 4 : P;
 
   // C -> JS -------------------------------------------------------------------------------------
   function read(kind, p) {
@@ -131,13 +143,14 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
       case "f64": return d.getFloat64(p, true);
       case "bool": return d.getUint32(p, true) !== 0;
       case "u64": case "flags": return Number(d.getBigUint64(p, true));
+      case "usize": return Number(sizeAt(p));
       case "ptr": return ptrAt(p);
       case "str": case "nstr": case "ostr": return readString(p);
     }
     switch (kind[0]) {
       case "enum": { const v = d.getUint32(p, true); return ENUMS[kind[1]][v]; }
       case "obj": return get(ptrAt(p));
-      case "objptr": { const q = ptrAt(p); return q ? get(ptrAt(addr(q, 8))) : undefined; }
+      case "objptr": { const q = ptrAt(p); return q ? get(ptrAt(addr(q, P))) : undefined; }
       case "struct": return readStruct(kind[1], p);
       case "ptr": { const q = ptrAt(p); return q ? readStruct(kind[1], q) : undefined; }
       case "callback": return readCallbackInfo(kind[1], p);
@@ -153,6 +166,7 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
   }
   function isSentinel(kind, p, sentinel) {
     if (sentinel === "max64") return dv().getBigUint64(p, true) === MAX64;
+    if (sentinel === "maxsize") return sizeAt(p) === MAX_SIZE;
     if (sentinel === "nan") return Number.isNaN(read(kind, p));
     return read(kind, p) === sentinel;
   }
@@ -164,7 +178,7 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
       if (kind === "chain") { readChain(ptrAt(p + off), out); continue; }
       let value;
       if (kind[0] === "array") {
-        const count = Number(dv().getBigUint64(p + kind[2], true));
+        const count = Number(sizeAt(p + kind[2]));
         const data = ptrAt(p + off);
         value = data && count ? readArray(kind[1], data, count) : [];
       } else {
@@ -184,8 +198,8 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
   function readChain(p, out) {
     for (let n = 0; p; p = ptrAt(p), n++) {
       if (n > 64) throw new Error("WebGPU: a nextInChain list loops");
-      addr(p, 16, "chained struct");
-      const sType = dv().getUint32(p + 8, true);
+      addr(p, 2 * P, "chained struct");
+      const sType = dv().getUint32(p + P, true);
       const name = STYPES.get(sType);
       if (!name) { console.warn(`WebGPU: chained struct sType ${sType} is not supported`); continue; }
       Object.assign(out, readStruct(name, p));
@@ -193,13 +207,13 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
   }
   function readCallbackInfo(name, p) {
     const d = dv();
-    const at = CALLBACKS[name].mode ? 16 : 8;
-    addr(p, at + 24, `WGPU${name}CallbackInfo`);
+    const at = CALLBACKS[name].mode ? 2 * P : P; // after nextInChain and the mode
+    addr(p, at + 3 * P, `WGPU${name}CallbackInfo`);
     return {
-      mode: CALLBACKS[name].mode ? d.getUint32(p + 8, true) : ALLOW_SPONTANEOUS,
-      callback: d.getBigUint64(p + at, true),
-      userdata1: d.getBigUint64(p + at + 8, true),
-      userdata2: d.getBigUint64(p + at + 16, true),
+      mode: CALLBACKS[name].mode ? d.getUint32(p + P, true) : ALLOW_SPONTANEOUS,
+      callback: sizeAt(p + at),
+      userdata1: sizeAt(p + at + P),
+      userdata2: sizeAt(p + at + 2 * P),
     };
   }
   const constantsRecord = list => Object.fromEntries((list ?? []).map(c => [c.key, c.value]));
@@ -226,12 +240,13 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
       case "f32": return d.setFloat32(p, value, true);
       case "f64": return d.setFloat64(p, value, true);
       case "bool": return d.setUint32(p, value ? 1 : 0, true);
-      case "u64": case "flags": case "ptr": return d.setBigUint64(p, BigInt(value), true);
+      case "u64": case "flags": return d.setBigUint64(p, BigInt(value), true);
+      case "usize": case "ptr": return setSize(p, value);
       case "str": case "nstr": case "ostr": return writeString(p, value);
     }
     switch (kind[0]) {
       case "enum": return d.setUint32(p, enumValue(kind[1], value), true);
-      case "obj": return d.setBigUint64(p, BigInt(put(value)), true);
+      case "obj": return setSize(p, put(value));
       case "struct": return writeStruct(kind[1], p, value);
     }
     throw new Error(`cannot write ${JSON.stringify(kind)}`);
@@ -248,8 +263,8 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
         const size = sizeOf(kind[1]);
         const data = list.length ? alloc(list.length * size) : 0;
         list.forEach((v, i) => write(kind[1], data + i * size, v));
-        dv().setBigUint64(p + off, BigInt(data), true);
-        dv().setBigUint64(p + kind[2], BigInt(list.length), true);
+        setSize(p + off, data);
+        setSize(p + kind[2], list.length);
       } else write(kind, p + off, value[key]);
     }
   }
@@ -307,19 +322,19 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
   // Whether dispatch `how` runs a record: wgpuInstanceProcessEvents runs AllowProcessEvents and
   // AllowSpontaneous callbacks; wgpuInstanceWaitAny the ones of its futures, whatever their mode,
   // and AllowSpontaneous ones; a frame (webgpu_present) only AllowSpontaneous ones.
-  function runs(how, record, wanted) {
-    if (record.mode === ALLOW_SPONTANEOUS) return true;
-    if (how === PROCESS_EVENTS) return record.mode === ALLOW_PROCESS_EVENTS;
-    if (how === WAIT_ANY) return wanted.has(record.future);
+  function runs(how, entry, wanted) {
+    if (entry.mode === ALLOW_SPONTANEOUS) return true;
+    if (how === PROCESS_EVENTS) return entry.mode === ALLOW_PROCESS_EVENTS;
+    if (how === WAIT_ANY) return wanted.has(entry.future);
     return false;
   }
-  function pollRecord(record, futuresPtr, count, how) {
+  function pollRecord(recordPtr, futuresPtr, count, how) {
     if (lastMessage) { free(lastMessage); lastMessage = 0; }
     const list = waitedFutures(futuresPtr, count);
     const wanted = new Set(list);
     list.forEach((id, i) => {
       const f = futures.get(id);
-      if (!f || f.done) dv().setUint32(futuresPtr + i * FUTURE_WAIT_INFO_SIZE + 8, 1, true);
+      if (!f || f.done) dv().setUint32(futuresPtr + i * FUTURE_WAIT_INFO_SIZE + FUTURE_COMPLETED, 1, true);
       if (f?.done && f.internal) futures.delete(id);
     });
     const index = finished.findIndex(r => runs(how, r, wanted));
@@ -327,20 +342,20 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
     const [r] = finished.splice(index, 1);
     futures.delete(r.future);
     const d = dv();
-    bytes(record, RECORD_SIZE, "callback record").fill(0);
-    d.setUint32(record, r.kind, true);
-    d.setUint32(record + 4, r.mode, true);
-    d.setBigUint64(record + 8, BigInt(r.future), true);
-    d.setBigUint64(record + 16, r.info.callback, true);
-    d.setBigUint64(record + 24, r.info.userdata1, true);
-    d.setBigUint64(record + 32, r.info.userdata2, true);
-    r.args.forEach((v, i) => d.setBigUint64(record + 40 + i * 8, BigInt(v), true));
+    bytes(recordPtr, record.size, "callback record").fill(0);
+    d.setUint32(recordPtr + record.kind, r.kind, true);
+    d.setUint32(recordPtr + record.mode, r.mode, true);
+    d.setBigUint64(recordPtr + record.future, BigInt(r.future), true);
+    setSize(recordPtr + record.callback, r.info.callback);
+    setSize(recordPtr + record.userdata1, r.info.userdata1);
+    setSize(recordPtr + record.userdata2, r.info.userdata2);
+    r.args.forEach((v, i) => d.setBigUint64(recordPtr + record.args + i * 8, BigInt(v), true));
     const message = encoder.encode(r.message);
     if (message.length) {
       lastMessage = alloc(message.length);
       new Uint8Array(memory.buffer, lastMessage, message.length).set(message);
-      d.setBigUint64(record + 72, BigInt(lastMessage), true);
-      d.setBigUint64(record + 80, BigInt(message.length), true);
+      setSize(recordPtr + record.message_data, lastMessage);
+      setSize(recordPtr + record.message_length, message.length);
     }
     return 1;
   }
@@ -390,12 +405,13 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
       case "u32": return Number(slot & 0xFFFF_FFFFn);
       case "i32": return Number(BigInt.asIntN(32, slot));
       case "u64": return slot === MAX64 ? undefined : Number(slot); // WGPU_WHOLE_SIZE and friends
+      case "usize": return slot === MAX_SIZE ? undefined : Number(slot); // WGPU_WHOLE_MAP_SIZE
       case "flags": return Number(slot);
       case "f32": return floatArg(slot);
       case "f64": return doubleArg(slot);
       case "bool": return slot !== 0n;
       case "ptr": return addr(slot);
-      case "str": case "nstr": case "ostr": return readString(addr(slot, 16, "WGPUStringView"));
+      case "str": case "nstr": case "ostr": return readString(addr(slot, 2 * P, "WGPUStringView"));
     }
     switch (kind[0]) {
       case "enum": return ENUMS[kind[1]][Number(slot & 0xFFFF_FFFFn)];
@@ -578,7 +594,7 @@ export function createWebGPUHost({ canvas, gpu = globalThis.navigator?.gpu, outp
   };
   function mapRange([buffer, offset, size]) {
     const b = get(buffer);
-    const range = b.getMappedRange(Number(offset), size === MAX64 ? undefined : Number(size));
+    const range = b.getMappedRange(Number(offset), size === MAX_SIZE ? undefined : Number(size));
     const pointer = alloc(Math.max(range.byteLength, 1));
     new Uint8Array(memory.buffer, pointer, range.byteLength).set(new Uint8Array(range));
     if (!mappings.has(b)) mappings.set(b, []);

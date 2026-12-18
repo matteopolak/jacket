@@ -77,7 +77,12 @@ class WorkloadFolders(unittest.TestCase):
             (corpus / "o--r").mkdir(parents=True)
             (corpus / "o--r" / "main.jai").write_text("", encoding="utf-8")
             entries = [{"path": "o--r/main.jai"}]
-            with mock.patch.object(gate, "CORPUS", corpus), mock.patch.object(gate, "corpus_entries", return_value=entries):
+            # Nothing runs here, so the sandbox the projects need to run in need not exist.
+            with (
+                mock.patch.object(gate, "CORPUS", corpus),
+                mock.patch.object(gate, "corpus_entries", return_value=entries),
+                mock.patch.object(gate.Sandbox, "available", return_value=None),
+            ):
                 found = [w for w in gate.workloads(scratch) if w[0] not in gate.REAL_PROGRAM_NAMES]
             self.assertGreaterEqual(len(found), 10)
             for name, directory, *_ in found:

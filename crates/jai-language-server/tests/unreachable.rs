@@ -2,14 +2,39 @@
 use jai_language_server::{DiagnosticCode, DiagnosticSeverity};
 use test_support::lsp::{at_offset, lean_session, session, uri};
 
-/// The text of every faded range of `source`, without its final `;`, in order.
+/// The text of every warned range of `source`, without its final `;`, in order.
 fn faded(source: &str) -> Vec<String> {
     faded_in(lean_session(), source)
 }
 
 /// `faded` in session `s`.
-fn faded_in(mut s: jai_language_server::Session, source: &str) -> Vec<String> {
+fn faded_in(s: jai_language_server::Session, source: &str) -> Vec<String> {
+    ranges_in(s, source, Kind::Dead)
+}
+
+/// `dimmed` in session `s`.
+fn dimmed_in(s: jai_language_server::Session, source: &str) -> Vec<String> {
+    ranges_in(s, source, Kind::Inactive)
+}
+
+#[derive(PartialEq)]
+enum Kind {
+    Dead,
+    Inactive,
+}
+
+fn ranges_in(mut s: jai_language_server::Session, source: &str, kind: Kind) -> Vec<String> {
     s.open(uri(), 1, source.into()).unwrap();
+    ranges_of(&s, &uri(), source, kind)
+}
+
+/// The ranges of `kind` the open document `uri` (with text `source`) is shown with.
+fn ranges_of(
+    s: &jai_language_server::Session,
+    uri: &jai_language_server::DocumentUri,
+    source: &str,
+    kind: Kind,
+) -> Vec<String> {
     let lines: Vec<&str> = source.split('\n').collect();
     let offset = |line: u32, character: u32| -> usize {
         lines[..line as usize]
@@ -20,12 +45,20 @@ fn faded_in(mut s: jai_language_server::Session, source: &str) -> Vec<String> {
     };
     let mut found = Vec::new();
 
-    for d in s.diagnostics(&uri()).unwrap() {
-        if d.code != DiagnosticCode::rule("unreachable_statements") {
+    for d in s.diagnostics(uri).unwrap() {
+        let (code, severity) = match kind {
+            Kind::Dead => (
+                DiagnosticCode::rule("unreachable_statements"),
+                DiagnosticSeverity::Warning,
+            ),
+            Kind::Inactive => (DiagnosticCode::Inactive, DiagnosticSeverity::Hint),
+        };
+
+        if d.code != code {
             continue;
         }
 
-        assert_eq!(d.severity, DiagnosticSeverity::Warning);
+        assert_eq!(d.severity, severity);
         let start = offset(d.range.start.line, d.range.start.character);
         let end = offset(d.range.end.line, d.range.end.character);
 
@@ -181,7 +214,7 @@ fn static_if_fades_the_arm_that_was_not_taken_with_its_header() {
 }
 
 #[test]
-fn an_inactive_os_branch_fades_with_its_header() {
+fn an_inactive_os_branch_is_dimmed_without_a_warning() {
     let other = if cfg!(windows) {
         "LINUX"
     } else {
@@ -191,12 +224,83 @@ fn an_inactive_os_branch_fades_with_its_header() {
         "#if OS == .{other} {{\n    only_there :: 1;\n}}\nmain :: () {{\n    #if OS == .{other} {{\n        x := 1;\n    }}\n}}\n"
     );
 
+    assert_eq!(faded_in(session(), &source), Vec::<String>::new());
     assert_eq!(
-        faded_in(session(), &source),
+        dimmed_in(session(), &source),
         [
             format!("#if OS == .{other} {{\n    only_there :: 1;\n}}"),
             format!("#if OS == .{other} {{\n        x := 1;\n    }}"),
         ]
+    );
+}
+
+#[test]
+fn an_inactive_else_and_a_nested_inactive_arm_are_dimmed_and_code_after_return_still_warns() {
+    let other = if cfg!(windows) {
+        "LINUX"
+    } else {
+        "WINDOWS"
+    };
+    let source = format!(
+        "main :: () {{\n    #if OS != .{other} {{\n        here := 1;\n    }} else {{\n        elsewhere := 2;\n    }}\n    #if OS != .{other} {{\n        #if OS == .{other} {{\n            inner := 3;\n        }}\n    }}\n    return;\n    after := 4;\n}}\n"
+    );
+
+    assert_eq!(faded_in(session(), &source), ["after := 4"]);
+    assert_eq!(
+        dimmed_in(session(), &source),
+        [
+            "else {\n        elsewhere := 2;\n    }".to_string(),
+            format!("#if OS == .{other} {{\n            inner := 3;\n        }}"),
+        ]
+    );
+}
+
+#[test]
+fn a_condition_made_of_literals_warns_and_one_made_from_the_target_dims() {
+    let other = if cfg!(windows) {
+        "LINUX"
+    } else {
+        "WINDOWS"
+    };
+    let source = format!(
+        "ELSEWHERE :: OS == .{other};\nmain :: () {{\n    #if 1 == 2 {{ literal := 1; }}\n    #if ELSEWHERE {{ derived := 2; }}\n}}\n"
+    );
+
+    assert_eq!(
+        faded_in(session(), &source),
+        ["#if 1 == 2 { literal := 1; }"]
+    );
+    assert_eq!(
+        dimmed_in(session(), &source),
+        ["#if ELSEWHERE { derived := 2; }"]
+    );
+}
+
+#[test]
+fn an_arm_chosen_by_a_module_parameter_is_dimmed() {
+    let module = "#module_parameters (DEBUG: bool = false);\nlog :: () {\n    #if DEBUG { verbose := 1; }\n}\n";
+    let main = "Tools :: #import \"Tools\";\nmain :: () { Tools.log(); }\n";
+    let mut s = test_support::lsp::virtual_session(
+        &[
+            ("/params/modules/Tools/module.jai", module),
+            ("/params/main.jai", main),
+            ("/params/prelude/module.jai", ""),
+        ],
+        &["/params/modules"],
+        Some("/params/prelude/module.jai"),
+    );
+    let main_uri = test_support::lsp::file_uri("/params/main.jai");
+    let module_uri = test_support::lsp::file_uri("/params/modules/Tools/module.jai");
+
+    s.open(main_uri, 1, main.into()).unwrap();
+    s.open(module_uri.clone(), 1, module.into()).unwrap();
+    assert_eq!(
+        ranges_of(&s, &module_uri, module, Kind::Dead),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        ranges_of(&s, &module_uri, module, Kind::Inactive),
+        ["#if DEBUG { verbose := 1; }"]
     );
 }
 

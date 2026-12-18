@@ -283,6 +283,7 @@ impl Compiler {
                 // A module's files each write their own `#import "Basic";` into one scope, so
                 // the same unfiltered module repeats many times: once it has been asked, asking
                 // again cannot add a name. The editor's unused-import lint records each import.
+                let mut settled_by_import: Option<Few<EntityId>> = None;
                 let mut asked = [ModuleId(u32::MAX); 8];
                 let mut asked_len = 0;
                 let skip_repeats = !self.ed.is_live();
@@ -339,6 +340,15 @@ impl Compiler {
                         else {
                             continue;
                         };
+
+                        // An earlier import settled the name on something that is not a
+                        // procedure: a later one that declares another such thing makes the
+                        // name ambiguous, which the use reports.
+                        if let Some(settled) = &mut settled_by_import {
+                            self.add_rival_declarations(settled, module, target)?;
+                            continue;
+                        }
+
                         let before = found.len();
                         let result =
                             self.merge_module_lookup(&mut found, module, target, &mut contributed)?;
@@ -348,10 +358,16 @@ impl Compiler {
                             self.marks_import_used(sid, i);
                         }
 
-                        if let Some(result) = result {
-                            return Ok(result);
+                        match result {
+                            Some(Found::Entities(ids)) => settled_by_import = Some(ids),
+                            Some(other) => return Ok(other),
+                            None => {}
                         }
                     }
+                }
+
+                if let Some(settled) = settled_by_import {
+                    return Ok(Found::Entities(settled));
                 }
 
                 // Preload and Runtime_Support are implicitly visible to every module.
@@ -450,6 +466,28 @@ impl Compiler {
             .import_plans
             .insert(scope, (generation, len, plan.clone()));
         Some(plan)
+    }
+
+    /// Adds to `settled`, the non-procedures an import of a scope brings in under a name, those
+    /// that `module` declares under `name` and that are none of them yet. Procedures join the
+    /// overloads of the name, not its declarations.
+    fn add_rival_declarations(
+        &mut self,
+        settled: &mut Few<EntityId>,
+        module: ModuleId,
+        name: Sym,
+    ) -> Result<()> {
+        let Found::Entities(ids) = self.module_lookup(module, name)? else {
+            return Ok(());
+        };
+
+        for id in ids {
+            if !settled.contains(&id) && !self.overloadable_or_alias(id) {
+                settled.push(id);
+            }
+        }
+
+        Ok(())
     }
 
     /// The `using` variables of the scope that provides `name` when two or more of them bring

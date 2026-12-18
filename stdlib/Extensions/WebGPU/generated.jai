@@ -40,39 +40,2172 @@ WGPU_MIP_LEVEL_COUNT_UNDEFINED :: cast(u32) (0xffffffff);
 // Indicates no query set index is specified. For more info, see `SentinelValues` and the places
 // that use this sentinel value.
 WGPU_QUERY_SET_INDEX_UNDEFINED :: cast(u32) (0xffffffff);
-// Sentinel value used in [WGPUStringView] to indicate that the pointer is to a null-terminated
-// string, rather than an explicitly-sized string.
-WGPU_STRLEN :: cast(u64) (0xffffffffffffffff);
-// Indicates a size extending to the end of the buffer. For more info, see `SentinelValues` and the
-// places that use this sentinel value.
-WGPU_WHOLE_MAP_SIZE :: cast(u64) (0xffffffffffffffff);
+
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM || ARCHITECTURE == .WASM32 {
+    // Sentinel value used in [WGPUStringView] to indicate that the pointer is to a null-terminated
+    // string, rather than an explicitly-sized string.
+    WGPU_STRLEN :: cast(u32) (0xffffffff);
+    // Indicates a size extending to the end of the buffer. For more info, see `SentinelValues` and the
+    // places that use this sentinel value.
+    WGPU_WHOLE_MAP_SIZE :: cast(u32) (0xffffffff);
+
+    // Nullable value defining a pointer+length view into a UTF-8 encoded string.
+    //
+    // Values passed into the API may use the special length value [WGPU_STRLEN] to indicate a
+    // null-terminated string. Non-null values passed out of the API (for example as callback arguments)
+    // always provide an explicit length and **may or may not be null-terminated**.
+    //
+    // Some inputs to the API accept null values. Those which do not accept null values "default" to the
+    // empty string when null values are passed.
+    //
+    // Values are encoded as follows:
+    //
+    // - `{NULL, WGPU_STRLEN}`: the null value.
+    // - `{non_null_pointer, WGPU_STRLEN}`: a null-terminated string view.
+    // - `{any, 0}`: the empty string.
+    // - `{NULL, non_zero_length}`: not allowed (null dereference).
+    // - `{non_null_pointer, non_zero_length}`: an explictly-sized string view with size
+    //   `non_zero_length` (in bytes).
+    //
+    // For info on how this is used in various places, see `Strings`.
+    WGPUStringView :: struct {
+        data: *u8 #align 4;
+        length: u32 = cast(u32) (4294967295);
+    }
+
+    // Default values can be set using `WGPU_ADAPTER_INFO_INIT` as initializer.
+    WGPUAdapterInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        vendor: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        architecture: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        device: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        description: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `WGPUBackendType_Undefined`.
+        backendType: WGPUBackendType = cast(WGPUBackendType) (WGPUBackendType.WGPUBackendType_Undefined);
+        // The `INIT` macro sets this to ([WGPUAdapterType])0.
+        adapterType: WGPUAdapterType;
+        // The `INIT` macro sets this to `0`.
+        vendorID: u32;
+        // The `INIT` macro sets this to `0`.
+        deviceID: u32;
+        // The `INIT` macro sets this to `0`.
+        subgroupMinSize: u32;
+        // The `INIT` macro sets this to `0`.
+        subgroupMaxSize: u32;
+    }
+
+    // Default values can be set using `WGPU_COMMAND_BUFFER_DESCRIPTOR_INIT` as initializer.
+    WGPUCommandBufferDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+    }
+
+    // Default values can be set using `WGPU_COMMAND_ENCODER_DESCRIPTOR_INIT` as initializer.
+    WGPUCommandEncoderDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+    }
+
+    // **Note:** While Compatibility Mode is optional to implement, this extension struct is required to
+    // be supported (for both queries and requests) and behave as defined in the WebGPU spec.
+    //
+    // Default values can be set using `WGPU_COMPATIBILITY_MODE_LIMITS_INIT` as initializer.
+    WGPUCompatibilityModeLimits :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_CompatibilityModeLimits } #align 4;
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageBuffersInVertexStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageTexturesInVertexStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageBuffersInFragmentStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageTexturesInFragmentStage: u32 = cast(u32) (4294967295);
+    }
+
+    // Chained in an [WGPUBindGroupEntry] to set it to an [WGPUExternalTexture]. This must have a
+    // corresponding [WGPUExternalTextureBindingLayout] in the [WGPUBindGroupLayout].
+    //
+    // Default values can be set using `WGPU_EXTERNAL_TEXTURE_BINDING_ENTRY_INIT` as initializer.
+    WGPUExternalTextureBindingEntry :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ExternalTextureBindingEntry } #align 4;
+        // The `INIT` macro sets this to `NULL`.
+        externalTexture: WGPUExternalTexture;
+    }
+
+    // Chained in [WGPUBindGroupLayoutEntry] to specify that the corresponding entries in an
+    // [WGPUBindGroup] will contain an [WGPUExternalTexture].
+    //
+    // Default values can be set using `WGPU_EXTERNAL_TEXTURE_BINDING_LAYOUT_INIT` as initializer.
+    WGPUExternalTextureBindingLayout :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ExternalTextureBindingLayout } #align 4;
+    }
+
+    // Default values can be set using `WGPU_INSTANCE_LIMITS_INIT` as initializer.
+    WGPUInstanceLimits :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The maximum number [WGPUFutureWaitInfo] supported in a call to ::wgpuInstanceWaitAny with
+        // `timeoutNS > 0`.
+        //
+        // The `INIT` macro sets this to `0`.
+        timedWaitAnyMaxCount: u32;
+    }
+
+    // Default values can be set using `WGPU_MULTISAMPLE_STATE_INIT` as initializer.
+    WGPUMultisampleState :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The `INIT` macro sets this to `1`.
+        count: u32 = cast(u32) (1);
+        // The `INIT` macro sets this to `0xFFFFFFFF`.
+        mask: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        alphaToCoverageEnabled: WGPUBool;
+    }
+
+    // Default values can be set using `WGPU_PASS_TIMESTAMP_WRITES_INIT` as initializer.
+    WGPUPassTimestampWrites :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Query set to write timestamps to.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        querySet: WGPUQuerySet;
+        // The `INIT` macro sets this to [WGPU_QUERY_SET_INDEX_UNDEFINED].
+        beginningOfPassWriteIndex: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_QUERY_SET_INDEX_UNDEFINED].
+        endOfPassWriteIndex: u32 = cast(u32) (4294967295);
+    }
+
+    // Default values can be set using `WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT` as initializer.
+    WGPUPipelineLayoutDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Array count for `bindGroupLayouts`. The `INIT` macro sets this to 0.
+        bindGroupLayoutCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        bindGroupLayouts: *WGPUBindGroupLayout;
+        // The `INIT` macro sets this to `0`.
+        immediateSize: u32;
+    }
+
+    // Default values can be set using `WGPU_PRIMITIVE_STATE_INIT` as initializer.
+    WGPUPrimitiveState :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // If set to `WGPUPrimitiveTopology_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUPrimitiveTopology_TriangleList`.
+        //
+        // The `INIT` macro sets this to `WGPUPrimitiveTopology_Undefined`.
+        topology: WGPUPrimitiveTopology = cast(WGPUPrimitiveTopology) (WGPUPrimitiveTopology.WGPUPrimitiveTopology_Undefined);
+        // The `INIT` macro sets this to `WGPUIndexFormat_Undefined`.
+        stripIndexFormat: WGPUIndexFormat = cast(WGPUIndexFormat) (WGPUIndexFormat.WGPUIndexFormat_Undefined);
+        // If set to `WGPUFrontFace_Undefined`, defaults (`SentinelValues`) to `WGPUFrontFace_CCW`.
+        //
+        // The `INIT` macro sets this to `WGPUFrontFace_Undefined`.
+        frontFace: WGPUFrontFace = cast(WGPUFrontFace) (WGPUFrontFace.WGPUFrontFace_Undefined);
+        // If set to `WGPUCullMode_Undefined`, defaults (`SentinelValues`) to `WGPUCullMode_None`.
+        //
+        // The `INIT` macro sets this to `WGPUCullMode_Undefined`.
+        cullMode: WGPUCullMode = cast(WGPUCullMode) (WGPUCullMode.WGPUCullMode_Undefined);
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        unclippedDepth: WGPUBool;
+    }
+
+    // Default values can be set using `WGPU_QUERY_SET_DESCRIPTOR_INIT` as initializer.
+    WGPUQuerySetDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to ([WGPUQueryType])0.
+        type: WGPUQueryType;
+        // The `INIT` macro sets this to `0`.
+        count: u32;
+    }
+
+    // Default values can be set using `WGPU_QUEUE_DESCRIPTOR_INIT` as initializer.
+    WGPUQueueDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+    }
+
+    // Default values can be set using `WGPU_RENDER_BUNDLE_DESCRIPTOR_INIT` as initializer.
+    WGPURenderBundleDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+    }
+
+    // Default values can be set using `WGPU_RENDER_BUNDLE_ENCODER_DESCRIPTOR_INIT` as initializer.
+    WGPURenderBundleEncoderDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Array count for `colorFormats`. The `INIT` macro sets this to 0.
+        colorFormatCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        colorFormats: *WGPUTextureFormat;
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        depthStencilFormat: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `1`.
+        sampleCount: u32 = cast(u32) (1);
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        depthReadOnly: WGPUBool;
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        stencilReadOnly: WGPUBool;
+    }
+
+    // Default values can be set using `WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT` as initializer.
+    WGPURenderPassDepthStencilAttachment :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The `INIT` macro sets this to `NULL`.
+        view: WGPUTextureView;
+        // The `INIT` macro sets this to `WGPULoadOp_Undefined`.
+        depthLoadOp: WGPULoadOp = cast(WGPULoadOp) (WGPULoadOp.WGPULoadOp_Undefined);
+        // The `INIT` macro sets this to `WGPUStoreOp_Undefined`.
+        depthStoreOp: WGPUStoreOp = cast(WGPUStoreOp) (WGPUStoreOp.WGPUStoreOp_Undefined);
+        // This is a `NullableFloatingPointType`.
+        //
+        // If `NaN`, indicates an `undefined` value (as defined by the JS spec). Use
+        // [WGPU_DEPTH_CLEAR_VALUE_UNDEFINED] to indicate this semantically.
+        //
+        // If infinite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to [WGPU_DEPTH_CLEAR_VALUE_UNDEFINED].
+        depthClearValue: float32 = 0h7FC00000;
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        depthReadOnly: WGPUBool;
+        // The `INIT` macro sets this to `WGPULoadOp_Undefined`.
+        stencilLoadOp: WGPULoadOp = cast(WGPULoadOp) (WGPULoadOp.WGPULoadOp_Undefined);
+        // The `INIT` macro sets this to `WGPUStoreOp_Undefined`.
+        stencilStoreOp: WGPUStoreOp = cast(WGPUStoreOp) (WGPUStoreOp.WGPUStoreOp_Undefined);
+        // The `INIT` macro sets this to `0`.
+        stencilClearValue: u32;
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        stencilReadOnly: WGPUBool;
+    }
+
+    // Extension providing requestAdapter options for implementations with WebXR interop (i.e. Wasm).
+    //
+    // Default values can be set using `WGPU_REQUEST_ADAPTER_WEBXR_OPTIONS_INIT` as initializer.
+    WGPURequestAdapterWebXROptions :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_RequestAdapterWebXROptions } #align 4;
+        // Sets the `xrCompatible` option in the JS API.
+        //
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        xrCompatible: WGPUBool;
+    }
+
+    // Default values can be set using `WGPU_SAMPLER_BINDING_LAYOUT_INIT` as initializer.
+    WGPUSamplerBindingLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // If set to `WGPUSamplerBindingType_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUSamplerBindingType_Filtering`.
+        //
+        // The `INIT` macro sets this to `WGPUSamplerBindingType_Undefined`.
+        type: WGPUSamplerBindingType = cast(WGPUSamplerBindingType) (WGPUSamplerBindingType.WGPUSamplerBindingType_Undefined);
+    }
+
+    // Default values can be set using `WGPU_SAMPLER_DESCRIPTOR_INIT` as initializer.
+    WGPUSamplerDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // If set to `WGPUAddressMode_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUAddressMode_ClampToEdge`.
+        //
+        // The `INIT` macro sets this to `WGPUAddressMode_Undefined`.
+        addressModeU: WGPUAddressMode = cast(WGPUAddressMode) (WGPUAddressMode.WGPUAddressMode_Undefined);
+        // If set to `WGPUAddressMode_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUAddressMode_ClampToEdge`.
+        //
+        // The `INIT` macro sets this to `WGPUAddressMode_Undefined`.
+        addressModeV: WGPUAddressMode = cast(WGPUAddressMode) (WGPUAddressMode.WGPUAddressMode_Undefined);
+        // If set to `WGPUAddressMode_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUAddressMode_ClampToEdge`.
+        //
+        // The `INIT` macro sets this to `WGPUAddressMode_Undefined`.
+        addressModeW: WGPUAddressMode = cast(WGPUAddressMode) (WGPUAddressMode.WGPUAddressMode_Undefined);
+        // If set to `WGPUFilterMode_Undefined`, defaults (`SentinelValues`) to `WGPUFilterMode_Nearest`.
+        //
+        // The `INIT` macro sets this to `WGPUFilterMode_Undefined`.
+        magFilter: WGPUFilterMode = cast(WGPUFilterMode) (WGPUFilterMode.WGPUFilterMode_Undefined);
+        // If set to `WGPUFilterMode_Undefined`, defaults (`SentinelValues`) to `WGPUFilterMode_Nearest`.
+        //
+        // The `INIT` macro sets this to `WGPUFilterMode_Undefined`.
+        minFilter: WGPUFilterMode = cast(WGPUFilterMode) (WGPUFilterMode.WGPUFilterMode_Undefined);
+        // If set to `WGPUFilterMode_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUMipmapFilterMode_Nearest`.
+        //
+        // The `INIT` macro sets this to `WGPUMipmapFilterMode_Undefined`.
+        mipmapFilter: WGPUMipmapFilterMode = cast(WGPUMipmapFilterMode) (WGPUMipmapFilterMode.WGPUMipmapFilterMode_Undefined);
+        // TODO
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `0.f`.
+        lodMinClamp: float32;
+        // TODO
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `32.f`.
+        lodMaxClamp: float32 = cast(float32) (32.0);
+        // The `INIT` macro sets this to `WGPUCompareFunction_Undefined`.
+        compare: WGPUCompareFunction = cast(WGPUCompareFunction) (WGPUCompareFunction.WGPUCompareFunction_Undefined);
+        // The `INIT` macro sets this to `1`.
+        maxAnisotropy: u16 = cast(u16) (1);
+    }
+
+    // Default values can be set using `WGPU_SHADER_SOURCE_SPIRV_INIT` as initializer.
+    WGPUShaderSourceSPIRV :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ShaderSourceSPIRV } #align 4;
+        // The `INIT` macro sets this to `0`.
+        codeSize: u32;
+        // The `INIT` macro sets this to `NULL`.
+        code: *u32;
+    }
+
+    // Default values can be set using `WGPU_SHADER_SOURCE_WGSL_INIT` as initializer.
+    WGPUShaderSourceWGSL :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ShaderSourceWGSL } #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        code: WGPUStringView = .{ null, cast(u32) (4294967295) };
+    }
+
+    // Default values can be set using `WGPU_STORAGE_TEXTURE_BINDING_LAYOUT_INIT` as initializer.
+    WGPUStorageTextureBindingLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // If set to `WGPUStorageTextureAccess_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUStorageTextureAccess_WriteOnly`.
+        //
+        // The `INIT` macro sets this to `WGPUStorageTextureAccess_Undefined`.
+        access: WGPUStorageTextureAccess = cast(WGPUStorageTextureAccess) (WGPUStorageTextureAccess.WGPUStorageTextureAccess_Undefined);
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // If set to `WGPUTextureViewDimension_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUTextureViewDimension_2D`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
+        viewDimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
+    }
+
+    // Default values can be set using `WGPU_SUPPORTED_FEATURES_INIT` as initializer.
+    WGPUSupportedFeatures :: struct {
+        // Array count for `features`. The `INIT` macro sets this to 0.
+        featureCount: u32 #align 4;
+        // The `INIT` macro sets this to `NULL`.
+        features: *WGPUFeatureName;
+    }
+
+    // Default values can be set using `WGPU_SUPPORTED_INSTANCE_FEATURES_INIT` as initializer.
+    WGPUSupportedInstanceFeatures :: struct {
+        // Array count for `features`. The `INIT` macro sets this to 0.
+        featureCount: u32 #align 4;
+        // The `INIT` macro sets this to `NULL`.
+        features: *WGPUInstanceFeatureName;
+    }
+
+    // Default values can be set using `WGPU_SUPPORTED_WGSL_LANGUAGE_FEATURES_INIT` as initializer.
+    WGPUSupportedWGSLLanguageFeatures :: struct {
+        // Array count for `features`. The `INIT` macro sets this to 0.
+        featureCount: u32 #align 4;
+        // The `INIT` macro sets this to `NULL`.
+        features: *WGPUWGSLLanguageFeatureName;
+    }
+
+    // Extension of [WGPUSurfaceConfiguration] for color spaces and HDR.
+    //
+    // Default values can be set using `WGPU_SURFACE_COLOR_MANAGEMENT_INIT` as initializer.
+    WGPUSurfaceColorManagement :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceColorManagement } #align 4;
+        // The `INIT` macro sets this to ([WGPUPredefinedColorSpace])0.
+        colorSpace: WGPUPredefinedColorSpace;
+        // The `INIT` macro sets this to ([WGPUToneMappingMode])0.
+        toneMappingMode: WGPUToneMappingMode;
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping an Android
+    // [`ANativeWindow`](https://developer.android.com/ndk/reference/group/a-native-window).
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_ANDROID_NATIVE_WINDOW_INIT` as initializer.
+    WGPUSurfaceSourceAndroidNativeWindow :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceAndroidNativeWindow } #align 4;
+        // The pointer to the
+        // [`ANativeWindow`](https://developer.android.com/ndk/reference/group/a-native-window) that will
+        // be wrapped by the [WGPUSurface].
+        //
+        // The `INIT` macro sets this to `NULL`.
+        window: *void;
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping a
+    // [`CAMetalLayer`](https://developer.apple.com/documentation/quartzcore/cametallayer?language=objc).
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_METAL_LAYER_INIT` as initializer.
+    WGPUSurfaceSourceMetalLayer :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceMetalLayer } #align 4;
+        // The pointer to the
+        // [`CAMetalLayer`](https://developer.apple.com/documentation/quartzcore/cametallayer?language=objc)
+        // that will be wrapped by the [WGPUSurface].
+        //
+        // The `INIT` macro sets this to `NULL`.
+        layer: *void;
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping a
+    // [Wayland](https://wayland.freedesktop.org/)
+    // [`wl_surface`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_surface).
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_WAYLAND_SURFACE_INIT` as initializer.
+    WGPUSurfaceSourceWaylandSurface :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceWaylandSurface } #align 4;
+        // A [`wl_display`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_display)
+        // for this Wayland instance.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        display: *void;
+        // A [`wl_surface`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_surface)
+        // that will be wrapped by the [WGPUSurface]
+        //
+        // The `INIT` macro sets this to `NULL`.
+        surface: *void;
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping a Windows
+    // [`HWND`](https://learn.microsoft.com/en-us/windows/apps/develop/ui-input/retrieve-hwnd).
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_WINDOWS_HWND_INIT` as initializer.
+    WGPUSurfaceSourceWindowsHWND :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceWindowsHWND } #align 4;
+        // The
+        // [`HINSTANCE`](https://learn.microsoft.com/en-us/windows/win32/learnwin32/winmain--the-application-entry-point)
+        // for this application. Most commonly `GetModuleHandle(nullptr)`.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        hinstance: *void;
+        // The [`HWND`](https://learn.microsoft.com/en-us/windows/apps/develop/ui-input/retrieve-hwnd) that
+        // will be wrapped by the [WGPUSurface].
+        //
+        // The `INIT` macro sets this to `NULL`.
+        hwnd: *void;
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping an
+    // [XCB](https://xcb.freedesktop.org/) `xcb_window_t`.
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_XCB_WINDOW_INIT` as initializer.
+    WGPUSurfaceSourceXCBWindow :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceXCBWindow } #align 4;
+        // The `xcb_connection_t` for the connection to the X server.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        connection: *void;
+        // The `xcb_window_t` for the window that will be wrapped by the [WGPUSurface].
+        //
+        // The `INIT` macro sets this to `0`.
+        window: u32;
+    }
+
+    // Queried each frame from a [WGPUSurface] to get a [WGPUTexture] to render to along with some
+    // metadata. See `Surface-Presenting` for more details.
+    //
+    // Default values can be set using `WGPU_SURFACE_TEXTURE_INIT` as initializer.
+    WGPUSurfaceTexture :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The [WGPUTexture] representing the frame that will be shown on the surface. It is
+        // `ReturnedWithOwnership` from [wgpuSurfaceGetCurrentTexture].
+        //
+        // The `INIT` macro sets this to `NULL`.
+        texture: WGPUTexture;
+        // Whether the call to [wgpuSurfaceGetCurrentTexture] succeeded and a hint as to why it might not
+        // have.
+        //
+        // The `INIT` macro sets this to ([WGPUSurfaceGetCurrentTextureStatus])0.
+        status: WGPUSurfaceGetCurrentTextureStatus;
+    }
+
+    // Default values can be set using `WGPU_TEXTURE_BINDING_LAYOUT_INIT` as initializer.
+    WGPUTextureBindingLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // If set to `WGPUTextureSampleType_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUTextureSampleType_Float`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureSampleType_Undefined`.
+        sampleType: WGPUTextureSampleType = cast(WGPUTextureSampleType) (WGPUTextureSampleType.WGPUTextureSampleType_Undefined);
+        // If set to `WGPUTextureViewDimension_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUTextureViewDimension_2D`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
+        viewDimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        multisampled: WGPUBool;
+    }
+
+    // **Note:** While Compatibility Mode is optional to implement, this extension struct is required to
+    // be accepted (but per the WebGPU spec, its contents are ignored on devices that have the
+    // `WGPUFeatureName_CoreFeaturesAndLimits` feature).
+    //
+    // Default values can be set using `WGPU_TEXTURE_BINDING_VIEW_DIMENSION_INIT` as initializer.
+    WGPUTextureBindingViewDimension :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_TextureBindingViewDimension } #align 4;
+        // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
+        textureBindingViewDimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
+    }
+
+    // This is an `ImplementationAllocatedStructChain` root. Arbitrary chains must be handled gracefully
+    // by the application!
+    //
+    // Default values can be set using `WGPU_COMPILATION_INFO_INIT` as initializer.
+    WGPUCompilationInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Array count for `messages`. The `INIT` macro sets this to 0.
+        messageCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        messages: *WGPUCompilationMessage;
+    }
+
+    // Default values can be set using `WGPU_COMPUTE_PASS_DESCRIPTOR_INIT` as initializer.
+    WGPUComputePassDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `NULL`.
+        timestampWrites: *WGPUPassTimestampWrites;
+    }
+
+    // Default values can be set using `WGPU_COMPUTE_STATE_INIT` as initializer.
+    WGPUComputeState :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The `INIT` macro sets this to `NULL`.
+        module: WGPUShaderModule;
+        // This is a `NullableInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        entryPoint: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Array count for `constants`. The `INIT` macro sets this to 0.
+        constantCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        constants: *WGPUConstantEntry;
+    }
+
+    // Default values can be set using `WGPU_DEPTH_STENCIL_STATE_INIT` as initializer.
+    WGPUDepthStencilState :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `WGPUOptionalBool_Undefined`.
+        depthWriteEnabled: WGPUOptionalBool = cast(WGPUOptionalBool) (WGPUOptionalBool.WGPUOptionalBool_Undefined);
+        // The `INIT` macro sets this to `WGPUCompareFunction_Undefined`.
+        depthCompare: WGPUCompareFunction = cast(WGPUCompareFunction) (WGPUCompareFunction.WGPUCompareFunction_Undefined);
+        // The `INIT` macro sets this to `WGPU_STENCIL_FACE_STATE_INIT`.
+        stencilFront: WGPUStencilFaceState = .{ WGPUCompareFunction.WGPUCompareFunction_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined };
+        // The `INIT` macro sets this to `WGPU_STENCIL_FACE_STATE_INIT`.
+        stencilBack: WGPUStencilFaceState = .{ WGPUCompareFunction.WGPUCompareFunction_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined };
+        // The `INIT` macro sets this to `0xFFFFFFFF`.
+        stencilReadMask: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `0xFFFFFFFF`.
+        stencilWriteMask: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `0`.
+        depthBias: s32;
+        // TODO
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `0.f`.
+        depthBiasSlopeScale: float32;
+        // TODO
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `0.f`.
+        depthBiasClamp: float32;
+    }
+
+    // Default values can be set using `WGPU_INSTANCE_DESCRIPTOR_INIT` as initializer.
+    WGPUInstanceDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Array count for `requiredFeatures`. The `INIT` macro sets this to 0.
+        requiredFeatureCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        requiredFeatures: *WGPUInstanceFeatureName;
+        // The `INIT` macro sets this to `NULL`.
+        requiredLimits: *WGPUInstanceLimits;
+    }
+
+    // Default values can be set using `WGPU_REQUEST_ADAPTER_OPTIONS_INIT` as initializer.
+    WGPURequestAdapterOptions :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // "Feature level" for the adapter request. If an adapter is returned, it must support the features
+        // and limits in the requested feature level.
+        //
+        // If set to `WGPUFeatureLevel_Undefined`, defaults (`SentinelValues`) to `WGPUFeatureLevel_Core`.
+        // Additionally, implementations may ignore `WGPUFeatureLevel_Compatibility` and provide
+        // `WGPUFeatureLevel_Core` instead.
+        //
+        // The `INIT` macro sets this to `WGPUFeatureLevel_Undefined`.
+        featureLevel: WGPUFeatureLevel = cast(WGPUFeatureLevel) (WGPUFeatureLevel.WGPUFeatureLevel_Undefined);
+        // The `INIT` macro sets this to `WGPUPowerPreference_Undefined`.
+        powerPreference: WGPUPowerPreference = cast(WGPUPowerPreference) (WGPUPowerPreference.WGPUPowerPreference_Undefined);
+        // If true, requires the adapter to be a "fallback" adapter as defined by the JS spec. If this is
+        // not possible, the request returns null.
+        //
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        forceFallbackAdapter: WGPUBool;
+        // If set, requires the adapter to have a particular backend type. If this is not possible, the
+        // request returns null.
+        //
+        // The `INIT` macro sets this to `WGPUBackendType_Undefined`.
+        backendType: WGPUBackendType = cast(WGPUBackendType) (WGPUBackendType.WGPUBackendType_Undefined);
+        // If set, requires the adapter to be able to output to a particular surface. If this is not
+        // possible, the request returns null.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        compatibleSurface: WGPUSurface;
+    }
+
+    // Default values can be set using `WGPU_SHADER_MODULE_DESCRIPTOR_INIT` as initializer.
+    WGPUShaderModuleDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+    }
+
+    // The root descriptor for the creation of an [WGPUSurface] with [wgpuInstanceCreateSurface]. It
+    // isn't sufficient by itself and must have one of the `WGPUSurfaceSource*` in its chain. See
+    // `Surface-Creation` for more details.
+    //
+    // Default values can be set using `WGPU_SURFACE_DESCRIPTOR_INIT` as initializer.
+    WGPUSurfaceDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Label used to refer to the object.
+        //
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+    }
+
+    // Default values can be set using `WGPU_TEXEL_COPY_TEXTURE_INFO_INIT` as initializer.
+    WGPUTexelCopyTextureInfo :: struct {
+        // The `INIT` macro sets this to `NULL`.
+        texture: WGPUTexture #align 4;
+        // The `INIT` macro sets this to `0`.
+        mipLevel: u32;
+        // The `INIT` macro sets this to `WGPU_ORIGIN_3D_INIT`.
+        origin: WGPUOrigin3D;
+        // If set to `WGPUTextureAspect_Undefined`, defaults (`SentinelValues`) to `WGPUTextureAspect_All`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureAspect_Undefined`.
+        aspect: WGPUTextureAspect = cast(WGPUTextureAspect) (WGPUTextureAspect.WGPUTextureAspect_Undefined);
+    }
+
+    // Default values can be set using `WGPU_TEXTURE_COMPONENT_SWIZZLE_DESCRIPTOR_INIT` as initializer.
+    WGPUTextureComponentSwizzleDescriptor :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_TextureComponentSwizzleDescriptor } #align 4;
+        // The `INIT` macro sets this to `WGPU_TEXTURE_COMPONENT_SWIZZLE_INIT`.
+        swizzle: WGPUTextureComponentSwizzle = .{ WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined, WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined, WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined, WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined };
+    }
+
+    // Default values can be set using `WGPU_BIND_GROUP_DESCRIPTOR_INIT` as initializer.
+    WGPUBindGroupDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `NULL`.
+        layout: WGPUBindGroupLayout;
+        // Array count for `entries`. The `INIT` macro sets this to 0.
+        entryCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        entries: *WGPUBindGroupEntry;
+    }
+
+    // Default values can be set using `WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT` as initializer.
+    WGPUBindGroupLayoutDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Array count for `entries`. The `INIT` macro sets this to 0.
+        entryCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        entries: *WGPUBindGroupLayoutEntry;
+    }
+
+    // Default values can be set using `WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT` as initializer.
+    WGPUComputePipelineDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `NULL`.
+        layout: WGPUPipelineLayout;
+        // The `INIT` macro sets this to `WGPU_COMPUTE_STATE_INIT`.
+        compute: WGPUComputeState = .{ null, null, WGPUStringView.{ null, cast(u32) (4294967295) }, 0, null };
+    }
+
+    // Default values can be set using `WGPU_DEVICE_DESCRIPTOR_INIT` as initializer.
+    WGPUDeviceDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Array count for `requiredFeatures`. The `INIT` macro sets this to 0.
+        requiredFeatureCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        requiredFeatures: *WGPUFeatureName;
+        // The `INIT` macro sets this to `NULL`.
+        requiredLimits: *WGPULimits;
+        // The `INIT` macro sets this to `WGPU_QUEUE_DESCRIPTOR_INIT`.
+        defaultQueue: WGPUQueueDescriptor = .{ null, WGPUStringView.{ null, cast(u32) (4294967295) } };
+        // The `INIT` macro sets this to `WGPU_DEVICE_LOST_CALLBACK_INFO_INIT`.
+        deviceLostCallbackInfo: WGPUDeviceLostCallbackInfo;
+        // Called when there is an uncaptured error on this device, from any thread. See `ErrorScopes`.
+        //
+        // **Important:** This callback does not have a configurable [WGPUCallbackMode]; it may be called
+        // at any time (like `WGPUCallbackMode_AllowSpontaneous`). As such, calls into the `webgpu.h` API
+        // from this callback are unsafe. See `CallbackReentrancy`.
+        //
+        // The `INIT` macro sets this to `WGPU_UNCAPTURED_ERROR_CALLBACK_INFO_INIT`.
+        uncapturedErrorCallbackInfo: WGPUUncapturedErrorCallbackInfo;
+    }
+
+    // Default values can be set using `WGPU_RENDER_PASS_DESCRIPTOR_INIT` as initializer.
+    WGPURenderPassDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Array count for `colorAttachments`. The `INIT` macro sets this to 0.
+        colorAttachmentCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        colorAttachments: *WGPURenderPassColorAttachment;
+        // The `INIT` macro sets this to `NULL`.
+        depthStencilAttachment: *WGPURenderPassDepthStencilAttachment;
+        // The `INIT` macro sets this to `NULL`.
+        occlusionQuerySet: WGPUQuerySet;
+        // The `INIT` macro sets this to `NULL`.
+        timestampWrites: *WGPUPassTimestampWrites;
+    }
+
+    // Default values can be set using `WGPU_VERTEX_STATE_INIT` as initializer.
+    WGPUVertexState :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The `INIT` macro sets this to `NULL`.
+        module: WGPUShaderModule;
+        // This is a `NullableInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        entryPoint: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Array count for `constants`. The `INIT` macro sets this to 0.
+        constantCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        constants: *WGPUConstantEntry;
+        // Array count for `buffers`. The `INIT` macro sets this to 0.
+        bufferCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        buffers: *WGPUVertexBufferLayout;
+    }
+
+    // Default values can be set using `WGPU_FRAGMENT_STATE_INIT` as initializer.
+    WGPUFragmentState :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The `INIT` macro sets this to `NULL`.
+        module: WGPUShaderModule;
+        // This is a `NullableInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        entryPoint: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Array count for `constants`. The `INIT` macro sets this to 0.
+        constantCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        constants: *WGPUConstantEntry;
+        // Array count for `targets`. The `INIT` macro sets this to 0.
+        targetCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        targets: *WGPUColorTargetState;
+    }
+
+    // Default values can be set using `WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT` as initializer.
+    WGPURenderPipelineDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `NULL`.
+        layout: WGPUPipelineLayout;
+        // The `INIT` macro sets this to `WGPU_VERTEX_STATE_INIT`.
+        vertex: WGPUVertexState = .{ null, null, WGPUStringView.{ null, cast(u32) (4294967295) }, 0, null, 0, null };
+        // The `INIT` macro sets this to `WGPU_PRIMITIVE_STATE_INIT`.
+        primitive: WGPUPrimitiveState = .{ null, WGPUPrimitiveTopology.WGPUPrimitiveTopology_Undefined, WGPUIndexFormat.WGPUIndexFormat_Undefined, WGPUFrontFace.WGPUFrontFace_Undefined, WGPUCullMode.WGPUCullMode_Undefined, cast(WGPUBool) (0) };
+        // The `INIT` macro sets this to `NULL`.
+        depthStencil: *WGPUDepthStencilState;
+        // The `INIT` macro sets this to `WGPU_MULTISAMPLE_STATE_INIT`.
+        multisample: WGPUMultisampleState = .{ null, 1, cast(u32) (4294967295), cast(WGPUBool) (0) };
+        // The `INIT` macro sets this to `NULL`.
+        fragment: *WGPUFragmentState;
+    }
+
+    // Callback info structures that are used in asynchronous functions.
+    WGPUBufferMapCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUBufferMapCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUCompilationInfoCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUCompilationInfoCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUCreateComputePipelineAsyncCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUCreateComputePipelineAsyncCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUCreateRenderPipelineAsyncCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUCreateRenderPipelineAsyncCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUDeviceLostCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUDeviceLostCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUPopErrorScopeCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUPopErrorScopeCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUQueueWorkDoneCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUQueueWorkDoneCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPURequestAdapterCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPURequestAdapterCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPURequestDeviceCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPURequestDeviceCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUUncapturedErrorCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        callback: WGPUUncapturedErrorCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    // Structures used to extend descriptors.
+    WGPUChainedStruct :: struct {
+        next: *WGPUChainedStruct #align 4;
+        sType: WGPUSType;
+    }
+
+    // Proc pointer type for [wgpuBufferGetConstMappedRange]:
+    // > See [wgpuBufferGetConstMappedRange].
+    WGPUProcBufferGetConstMappedRange :: #type (buffer: WGPUBuffer, offset: u32, size: u32) -> *void #c_call;
+    // Proc pointer type for [wgpuBufferGetMappedRange]:
+    // > See [wgpuBufferGetMappedRange].
+    WGPUProcBufferGetMappedRange :: #type (buffer: WGPUBuffer, offset: u32, size: u32) -> *void #c_call;
+    // Proc pointer type for [wgpuBufferMapAsync]:
+    // > See [wgpuBufferMapAsync].
+    WGPUProcBufferMapAsync :: #type (buffer: WGPUBuffer, mode: WGPUMapMode, offset: u32, size: u32, callbackInfo: WGPUBufferMapCallbackInfo) -> WGPUFuture #c_call;
+    // Proc pointer type for [wgpuBufferReadMappedRange]:
+    // > See [wgpuBufferReadMappedRange].
+    WGPUProcBufferReadMappedRange :: #type (buffer: WGPUBuffer, offset: u32, data: *void, size: u32) -> WGPUStatus #c_call;
+    // Proc pointer type for [wgpuBufferWriteMappedRange]:
+    // > See [wgpuBufferWriteMappedRange].
+    WGPUProcBufferWriteMappedRange :: #type (buffer: WGPUBuffer, offset: u32, data: *void, size: u32) -> WGPUStatus #c_call;
+    // Proc pointer type for [wgpuComputePassEncoderSetBindGroup]:
+    // > See [wgpuComputePassEncoderSetBindGroup].
+    WGPUProcComputePassEncoderSetBindGroup :: #type (computePassEncoder: WGPUComputePassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u32, dynamicOffsets: *u32) -> void #c_call;
+    // Proc pointer type for [wgpuComputePassEncoderSetImmediates]:
+    // > See [wgpuComputePassEncoderSetImmediates].
+    WGPUProcComputePassEncoderSetImmediates :: #type (computePassEncoder: WGPUComputePassEncoder, offset: u32, data: *void, size: u32) -> void #c_call;
+    // Proc pointer type for `wgpuInstanceWaitAny`:
+    // > See `wgpuInstanceWaitAny`.
+    WGPUProcInstanceWaitAny :: #type (instance: WGPUInstance, futureCount: u32, futures: *WGPUFutureWaitInfo, timeoutNS: u64) -> WGPUWaitStatus #c_call;
+    // Proc pointer type for [wgpuQueueSubmit]:
+    // > See [wgpuQueueSubmit].
+    WGPUProcQueueSubmit :: #type (queue: WGPUQueue, commandCount: u32, commands: *WGPUCommandBuffer) -> void #c_call;
+    // Proc pointer type for [wgpuQueueWriteBuffer]:
+    // > See [wgpuQueueWriteBuffer].
+    WGPUProcQueueWriteBuffer :: #type (queue: WGPUQueue, buffer: WGPUBuffer, bufferOffset: u64, data: *void, size: u32) -> void #c_call;
+    // Proc pointer type for [wgpuQueueWriteTexture]:
+    // > See [wgpuQueueWriteTexture].
+    WGPUProcQueueWriteTexture :: #type (queue: WGPUQueue, destination: *WGPUTexelCopyTextureInfo, data: *void, dataSize: u32, dataLayout: *WGPUTexelCopyBufferLayout, writeSize: *WGPUExtent3D) -> void #c_call;
+    // Proc pointer type for [wgpuRenderBundleEncoderSetBindGroup]:
+    // > See [wgpuRenderBundleEncoderSetBindGroup].
+    WGPUProcRenderBundleEncoderSetBindGroup :: #type (renderBundleEncoder: WGPURenderBundleEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u32, dynamicOffsets: *u32) -> void #c_call;
+    // Proc pointer type for [wgpuRenderBundleEncoderSetImmediates]:
+    // > See [wgpuRenderBundleEncoderSetImmediates].
+    WGPUProcRenderBundleEncoderSetImmediates :: #type (renderBundleEncoder: WGPURenderBundleEncoder, offset: u32, data: *void, size: u32) -> void #c_call;
+    // Proc pointer type for [wgpuRenderPassEncoderExecuteBundles]:
+    // > See [wgpuRenderPassEncoderExecuteBundles].
+    WGPUProcRenderPassEncoderExecuteBundles :: #type (renderPassEncoder: WGPURenderPassEncoder, bundleCount: u32, bundles: *WGPURenderBundle) -> void #c_call;
+    // Proc pointer type for [wgpuRenderPassEncoderSetBindGroup]:
+    // > See [wgpuRenderPassEncoderSetBindGroup].
+    WGPUProcRenderPassEncoderSetBindGroup :: #type (renderPassEncoder: WGPURenderPassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u32, dynamicOffsets: *u32) -> void #c_call;
+    // Proc pointer type for [wgpuRenderPassEncoderSetImmediates]:
+    // > See [wgpuRenderPassEncoderSetImmediates].
+    WGPUProcRenderPassEncoderSetImmediates :: #type (renderPassEncoder: WGPURenderPassEncoder, offset: u32, data: *void, size: u32) -> void #c_call;
+    // Returns a const pointer to beginning of the mapped range. It must not be written; writing to this
+    // range causes undefined behavior. See `MappedRangeBehavior` for error conditions and guarantees.
+    // This function is safe to call inside spontaneous callbacks (see `CallbackReentrancy`).
+    //
+    // In Wasm, if `memcpy`ing from this range, prefer using [wgpuBufferReadMappedRange] instead for
+    // better performance.
+    //
+    // - offset: Byte offset relative to the beginning of the buffer.
+    //
+    // - size: Byte size of the range to get. If this is [WGPU_WHOLE_MAP_SIZE], it defaults to
+    //   `buffer.size - offset`. The returned pointer is valid for exactly this many bytes.
+    wgpuBufferGetConstMappedRange :: (buffer: WGPUBuffer, offset: u32, size: u32) -> *void #c_call #foreign libwgpu;
+    // Returns a mutable pointer to beginning of the mapped range. See `MappedRangeBehavior` for error
+    // conditions and guarantees. This function is safe to call inside spontaneous callbacks (see
+    // `CallbackReentrancy`).
+    //
+    // In Wasm, if `memcpy`ing into this range, prefer using [wgpuBufferWriteMappedRange] instead for
+    // better performance.
+    //
+    // - offset: Byte offset relative to the beginning of the buffer.
+    //
+    // - size: Byte size of the range to get. If this is [WGPU_WHOLE_MAP_SIZE], it defaults to
+    //   `buffer.size - offset`. The returned pointer is valid for exactly this many bytes.
+    wgpuBufferGetMappedRange :: (buffer: WGPUBuffer, offset: u32, size: u32) -> *void #c_call #foreign libwgpu;
+    // - mode: The mapping mode (read or write).
+    //
+    // - offset: Byte offset relative to beginning of the buffer.
+    //
+    // - size: Byte size of the region to map. If this is [WGPU_WHOLE_MAP_SIZE], it defaults to
+    //   `buffer.size - offset`.
+    wgpuBufferMapAsync :: (buffer: WGPUBuffer, mode: WGPUMapMode, offset: u32, size: u32, callbackInfo: WGPUBufferMapCallbackInfo) -> WGPUFuture #c_call #foreign libwgpu;
+    // Copies a range of data from the buffer mapping into the provided destination pointer. See
+    // `MappedRangeBehavior` for error conditions and guarantees. This function is safe to call inside
+    // spontaneous callbacks (see `CallbackReentrancy`).
+    //
+    // In Wasm, this is more efficient than copying from a mapped range into a `malloc`'d range.
+    //
+    // - offset: Byte offset relative to the beginning of the buffer.
+    //
+    // - data: Destination, to read buffer data into.
+    //
+    // - size: Number of bytes of data to read from the buffer. (Note [WGPU_WHOLE_MAP_SIZE] is *not*
+    //   accepted here.)
+    //
+    // Returns `WGPUStatus_Error` if the copy did not occur.
+    wgpuBufferReadMappedRange :: (buffer: WGPUBuffer, offset: u32, data: *void, size: u32) -> WGPUStatus #c_call #foreign libwgpu;
+    // Copies a range of data from the provided source pointer into the buffer mapping. See
+    // `MappedRangeBehavior` for error conditions and guarantees. This function is safe to call inside
+    // spontaneous callbacks (see `CallbackReentrancy`).
+    //
+    // In Wasm, this is more efficient than copying from a `malloc`'d range into a mapped range.
+    //
+    // - offset: Byte offset relative to the beginning of the buffer.
+    //
+    // - data: Source, to write buffer data from.
+    //
+    // - size: Number of bytes of data to write to the buffer. (Note [WGPU_WHOLE_MAP_SIZE] is *not*
+    //   accepted here.)
+    //
+    // Returns `WGPUStatus_Error` if the copy did not occur.
+    wgpuBufferWriteMappedRange :: (buffer: WGPUBuffer, offset: u32, data: *void, size: u32) -> WGPUStatus #c_call #foreign libwgpu;
+    wgpuComputePassEncoderSetBindGroup :: (computePassEncoder: WGPUComputePassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u32, dynamicOffsets: *u32) -> void #c_call #foreign libwgpu;
+    wgpuComputePassEncoderSetImmediates :: (computePassEncoder: WGPUComputePassEncoder, offset: u32, data: *void, size: u32) -> void #c_call #foreign libwgpu;
+    wgpuQueueSubmit :: (queue: WGPUQueue, commandCount: u32, commands: *WGPUCommandBuffer) -> void #c_call #foreign libwgpu;
+    // Produces a `DeviceError` both content-timeline (`size` alignment) and device-timeline errors
+    // defined by the WebGPU specification.
+    wgpuQueueWriteBuffer :: (queue: WGPUQueue, buffer: WGPUBuffer, bufferOffset: u64, data: *void, size: u32) -> void #c_call #foreign libwgpu;
+    wgpuQueueWriteTexture :: (queue: WGPUQueue, destination: *WGPUTexelCopyTextureInfo, data: *void, dataSize: u32, dataLayout: *WGPUTexelCopyBufferLayout, writeSize: *WGPUExtent3D) -> void #c_call #foreign libwgpu;
+    wgpuRenderBundleEncoderSetBindGroup :: (renderBundleEncoder: WGPURenderBundleEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u32, dynamicOffsets: *u32) -> void #c_call #foreign libwgpu;
+    wgpuRenderBundleEncoderSetImmediates :: (renderBundleEncoder: WGPURenderBundleEncoder, offset: u32, data: *void, size: u32) -> void #c_call #foreign libwgpu;
+    wgpuRenderPassEncoderExecuteBundles :: (renderPassEncoder: WGPURenderPassEncoder, bundleCount: u32, bundles: *WGPURenderBundle) -> void #c_call #foreign libwgpu;
+    wgpuRenderPassEncoderSetBindGroup :: (renderPassEncoder: WGPURenderPassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u32, dynamicOffsets: *u32) -> void #c_call #foreign libwgpu;
+    wgpuRenderPassEncoderSetImmediates :: (renderPassEncoder: WGPURenderPassEncoder, offset: u32, data: *void, size: u32) -> void #c_call #foreign libwgpu;
+} else {
+    // Sentinel value used in [WGPUStringView] to indicate that the pointer is to a null-terminated
+    // string, rather than an explicitly-sized string.
+    WGPU_STRLEN :: cast(u64) (0xffffffffffffffff);
+    // Indicates a size extending to the end of the buffer. For more info, see `SentinelValues` and the
+    // places that use this sentinel value.
+    WGPU_WHOLE_MAP_SIZE :: cast(u64) (0xffffffffffffffff);
+
+    // Nullable value defining a pointer+length view into a UTF-8 encoded string.
+    //
+    // Values passed into the API may use the special length value [WGPU_STRLEN] to indicate a
+    // null-terminated string. Non-null values passed out of the API (for example as callback arguments)
+    // always provide an explicit length and **may or may not be null-terminated**.
+    //
+    // Some inputs to the API accept null values. Those which do not accept null values "default" to the
+    // empty string when null values are passed.
+    //
+    // Values are encoded as follows:
+    //
+    // - `{NULL, WGPU_STRLEN}`: the null value.
+    // - `{non_null_pointer, WGPU_STRLEN}`: a null-terminated string view.
+    // - `{any, 0}`: the empty string.
+    // - `{NULL, non_zero_length}`: not allowed (null dereference).
+    // - `{non_null_pointer, non_zero_length}`: an explictly-sized string view with size
+    //   `non_zero_length` (in bytes).
+    //
+    // For info on how this is used in various places, see `Strings`.
+    WGPUStringView :: struct {
+        data: *u8 #align 8;
+        length: u64 = cast(u64) (0xffffffffffffffff);
+    }
+
+    // Default values can be set using `WGPU_ADAPTER_INFO_INIT` as initializer.
+    WGPUAdapterInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        vendor: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        architecture: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        device: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        description: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // The `INIT` macro sets this to `WGPUBackendType_Undefined`.
+        backendType: WGPUBackendType = cast(WGPUBackendType) (WGPUBackendType.WGPUBackendType_Undefined);
+        // The `INIT` macro sets this to ([WGPUAdapterType])0.
+        adapterType: WGPUAdapterType;
+        // The `INIT` macro sets this to `0`.
+        vendorID: u32;
+        // The `INIT` macro sets this to `0`.
+        deviceID: u32;
+        // The `INIT` macro sets this to `0`.
+        subgroupMinSize: u32;
+        // The `INIT` macro sets this to `0`.
+        subgroupMaxSize: u32;
+    }
+
+    // Default values can be set using `WGPU_COMMAND_BUFFER_DESCRIPTOR_INIT` as initializer.
+    WGPUCommandBufferDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+    }
+
+    // Default values can be set using `WGPU_COMMAND_ENCODER_DESCRIPTOR_INIT` as initializer.
+    WGPUCommandEncoderDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+    }
+
+    // **Note:** While Compatibility Mode is optional to implement, this extension struct is required to
+    // be supported (for both queries and requests) and behave as defined in the WebGPU spec.
+    //
+    // Default values can be set using `WGPU_COMPATIBILITY_MODE_LIMITS_INIT` as initializer.
+    WGPUCompatibilityModeLimits :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_CompatibilityModeLimits } #align 8;
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageBuffersInVertexStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageTexturesInVertexStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageBuffersInFragmentStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageTexturesInFragmentStage: u32 = cast(u32) (4294967295);
+    }
+
+    // Chained in an [WGPUBindGroupEntry] to set it to an [WGPUExternalTexture]. This must have a
+    // corresponding [WGPUExternalTextureBindingLayout] in the [WGPUBindGroupLayout].
+    //
+    // Default values can be set using `WGPU_EXTERNAL_TEXTURE_BINDING_ENTRY_INIT` as initializer.
+    WGPUExternalTextureBindingEntry :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ExternalTextureBindingEntry } #align 8;
+        // The `INIT` macro sets this to `NULL`.
+        externalTexture: WGPUExternalTexture;
+    }
+
+    // Chained in [WGPUBindGroupLayoutEntry] to specify that the corresponding entries in an
+    // [WGPUBindGroup] will contain an [WGPUExternalTexture].
+    //
+    // Default values can be set using `WGPU_EXTERNAL_TEXTURE_BINDING_LAYOUT_INIT` as initializer.
+    WGPUExternalTextureBindingLayout :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ExternalTextureBindingLayout } #align 8;
+    }
+
+    // Default values can be set using `WGPU_INSTANCE_LIMITS_INIT` as initializer.
+    WGPUInstanceLimits :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The maximum number [WGPUFutureWaitInfo] supported in a call to ::wgpuInstanceWaitAny with
+        // `timeoutNS > 0`.
+        //
+        // The `INIT` macro sets this to `0`.
+        timedWaitAnyMaxCount: u64;
+    }
+
+    // Default values can be set using `WGPU_MULTISAMPLE_STATE_INIT` as initializer.
+    WGPUMultisampleState :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to `1`.
+        count: u32 = cast(u32) (1);
+        // The `INIT` macro sets this to `0xFFFFFFFF`.
+        mask: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        alphaToCoverageEnabled: WGPUBool;
+    }
+
+    // Default values can be set using `WGPU_PASS_TIMESTAMP_WRITES_INIT` as initializer.
+    WGPUPassTimestampWrites :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Query set to write timestamps to.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        querySet: WGPUQuerySet;
+        // The `INIT` macro sets this to [WGPU_QUERY_SET_INDEX_UNDEFINED].
+        beginningOfPassWriteIndex: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_QUERY_SET_INDEX_UNDEFINED].
+        endOfPassWriteIndex: u32 = cast(u32) (4294967295);
+    }
+
+    // Default values can be set using `WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT` as initializer.
+    WGPUPipelineLayoutDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // Array count for `bindGroupLayouts`. The `INIT` macro sets this to 0.
+        bindGroupLayoutCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        bindGroupLayouts: *WGPUBindGroupLayout;
+        // The `INIT` macro sets this to `0`.
+        immediateSize: u32;
+    }
+
+    // Default values can be set using `WGPU_PRIMITIVE_STATE_INIT` as initializer.
+    WGPUPrimitiveState :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // If set to `WGPUPrimitiveTopology_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUPrimitiveTopology_TriangleList`.
+        //
+        // The `INIT` macro sets this to `WGPUPrimitiveTopology_Undefined`.
+        topology: WGPUPrimitiveTopology = cast(WGPUPrimitiveTopology) (WGPUPrimitiveTopology.WGPUPrimitiveTopology_Undefined);
+        // The `INIT` macro sets this to `WGPUIndexFormat_Undefined`.
+        stripIndexFormat: WGPUIndexFormat = cast(WGPUIndexFormat) (WGPUIndexFormat.WGPUIndexFormat_Undefined);
+        // If set to `WGPUFrontFace_Undefined`, defaults (`SentinelValues`) to `WGPUFrontFace_CCW`.
+        //
+        // The `INIT` macro sets this to `WGPUFrontFace_Undefined`.
+        frontFace: WGPUFrontFace = cast(WGPUFrontFace) (WGPUFrontFace.WGPUFrontFace_Undefined);
+        // If set to `WGPUCullMode_Undefined`, defaults (`SentinelValues`) to `WGPUCullMode_None`.
+        //
+        // The `INIT` macro sets this to `WGPUCullMode_Undefined`.
+        cullMode: WGPUCullMode = cast(WGPUCullMode) (WGPUCullMode.WGPUCullMode_Undefined);
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        unclippedDepth: WGPUBool;
+    }
+
+    // Default values can be set using `WGPU_QUERY_SET_DESCRIPTOR_INIT` as initializer.
+    WGPUQuerySetDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // The `INIT` macro sets this to ([WGPUQueryType])0.
+        type: WGPUQueryType;
+        // The `INIT` macro sets this to `0`.
+        count: u32;
+    }
+
+    // Default values can be set using `WGPU_QUEUE_DESCRIPTOR_INIT` as initializer.
+    WGPUQueueDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+    }
+
+    // Default values can be set using `WGPU_RENDER_BUNDLE_DESCRIPTOR_INIT` as initializer.
+    WGPURenderBundleDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+    }
+
+    // Default values can be set using `WGPU_RENDER_BUNDLE_ENCODER_DESCRIPTOR_INIT` as initializer.
+    WGPURenderBundleEncoderDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // Array count for `colorFormats`. The `INIT` macro sets this to 0.
+        colorFormatCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        colorFormats: *WGPUTextureFormat;
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        depthStencilFormat: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `1`.
+        sampleCount: u32 = cast(u32) (1);
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        depthReadOnly: WGPUBool;
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        stencilReadOnly: WGPUBool;
+    }
+
+    // Default values can be set using `WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT` as initializer.
+    WGPURenderPassDepthStencilAttachment :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to `NULL`.
+        view: WGPUTextureView;
+        // The `INIT` macro sets this to `WGPULoadOp_Undefined`.
+        depthLoadOp: WGPULoadOp = cast(WGPULoadOp) (WGPULoadOp.WGPULoadOp_Undefined);
+        // The `INIT` macro sets this to `WGPUStoreOp_Undefined`.
+        depthStoreOp: WGPUStoreOp = cast(WGPUStoreOp) (WGPUStoreOp.WGPUStoreOp_Undefined);
+        // This is a `NullableFloatingPointType`.
+        //
+        // If `NaN`, indicates an `undefined` value (as defined by the JS spec). Use
+        // [WGPU_DEPTH_CLEAR_VALUE_UNDEFINED] to indicate this semantically.
+        //
+        // If infinite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to [WGPU_DEPTH_CLEAR_VALUE_UNDEFINED].
+        depthClearValue: float32 = 0h7FC00000;
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        depthReadOnly: WGPUBool;
+        // The `INIT` macro sets this to `WGPULoadOp_Undefined`.
+        stencilLoadOp: WGPULoadOp = cast(WGPULoadOp) (WGPULoadOp.WGPULoadOp_Undefined);
+        // The `INIT` macro sets this to `WGPUStoreOp_Undefined`.
+        stencilStoreOp: WGPUStoreOp = cast(WGPUStoreOp) (WGPUStoreOp.WGPUStoreOp_Undefined);
+        // The `INIT` macro sets this to `0`.
+        stencilClearValue: u32;
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        stencilReadOnly: WGPUBool;
+    }
+
+    // Extension providing requestAdapter options for implementations with WebXR interop (i.e. Wasm).
+    //
+    // Default values can be set using `WGPU_REQUEST_ADAPTER_WEBXR_OPTIONS_INIT` as initializer.
+    WGPURequestAdapterWebXROptions :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_RequestAdapterWebXROptions } #align 8;
+        // Sets the `xrCompatible` option in the JS API.
+        //
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        xrCompatible: WGPUBool;
+    }
+
+    // Default values can be set using `WGPU_SAMPLER_BINDING_LAYOUT_INIT` as initializer.
+    WGPUSamplerBindingLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // If set to `WGPUSamplerBindingType_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUSamplerBindingType_Filtering`.
+        //
+        // The `INIT` macro sets this to `WGPUSamplerBindingType_Undefined`.
+        type: WGPUSamplerBindingType = cast(WGPUSamplerBindingType) (WGPUSamplerBindingType.WGPUSamplerBindingType_Undefined);
+    }
+
+    // Default values can be set using `WGPU_SAMPLER_DESCRIPTOR_INIT` as initializer.
+    WGPUSamplerDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // If set to `WGPUAddressMode_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUAddressMode_ClampToEdge`.
+        //
+        // The `INIT` macro sets this to `WGPUAddressMode_Undefined`.
+        addressModeU: WGPUAddressMode = cast(WGPUAddressMode) (WGPUAddressMode.WGPUAddressMode_Undefined);
+        // If set to `WGPUAddressMode_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUAddressMode_ClampToEdge`.
+        //
+        // The `INIT` macro sets this to `WGPUAddressMode_Undefined`.
+        addressModeV: WGPUAddressMode = cast(WGPUAddressMode) (WGPUAddressMode.WGPUAddressMode_Undefined);
+        // If set to `WGPUAddressMode_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUAddressMode_ClampToEdge`.
+        //
+        // The `INIT` macro sets this to `WGPUAddressMode_Undefined`.
+        addressModeW: WGPUAddressMode = cast(WGPUAddressMode) (WGPUAddressMode.WGPUAddressMode_Undefined);
+        // If set to `WGPUFilterMode_Undefined`, defaults (`SentinelValues`) to `WGPUFilterMode_Nearest`.
+        //
+        // The `INIT` macro sets this to `WGPUFilterMode_Undefined`.
+        magFilter: WGPUFilterMode = cast(WGPUFilterMode) (WGPUFilterMode.WGPUFilterMode_Undefined);
+        // If set to `WGPUFilterMode_Undefined`, defaults (`SentinelValues`) to `WGPUFilterMode_Nearest`.
+        //
+        // The `INIT` macro sets this to `WGPUFilterMode_Undefined`.
+        minFilter: WGPUFilterMode = cast(WGPUFilterMode) (WGPUFilterMode.WGPUFilterMode_Undefined);
+        // If set to `WGPUFilterMode_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUMipmapFilterMode_Nearest`.
+        //
+        // The `INIT` macro sets this to `WGPUMipmapFilterMode_Undefined`.
+        mipmapFilter: WGPUMipmapFilterMode = cast(WGPUMipmapFilterMode) (WGPUMipmapFilterMode.WGPUMipmapFilterMode_Undefined);
+        // TODO
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `0.f`.
+        lodMinClamp: float32;
+        // TODO
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `32.f`.
+        lodMaxClamp: float32 = cast(float32) (32.0);
+        // The `INIT` macro sets this to `WGPUCompareFunction_Undefined`.
+        compare: WGPUCompareFunction = cast(WGPUCompareFunction) (WGPUCompareFunction.WGPUCompareFunction_Undefined);
+        // The `INIT` macro sets this to `1`.
+        maxAnisotropy: u16 = cast(u16) (1);
+    }
+
+    // Default values can be set using `WGPU_SHADER_SOURCE_SPIRV_INIT` as initializer.
+    WGPUShaderSourceSPIRV :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ShaderSourceSPIRV } #align 8;
+        // The `INIT` macro sets this to `0`.
+        codeSize: u32;
+        // The `INIT` macro sets this to `NULL`.
+        code: *u32;
+    }
+
+    // Default values can be set using `WGPU_SHADER_SOURCE_WGSL_INIT` as initializer.
+    WGPUShaderSourceWGSL :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ShaderSourceWGSL } #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        code: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+    }
+
+    // Default values can be set using `WGPU_STORAGE_TEXTURE_BINDING_LAYOUT_INIT` as initializer.
+    WGPUStorageTextureBindingLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // If set to `WGPUStorageTextureAccess_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUStorageTextureAccess_WriteOnly`.
+        //
+        // The `INIT` macro sets this to `WGPUStorageTextureAccess_Undefined`.
+        access: WGPUStorageTextureAccess = cast(WGPUStorageTextureAccess) (WGPUStorageTextureAccess.WGPUStorageTextureAccess_Undefined);
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // If set to `WGPUTextureViewDimension_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUTextureViewDimension_2D`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
+        viewDimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
+    }
+
+    // Default values can be set using `WGPU_SUPPORTED_FEATURES_INIT` as initializer.
+    WGPUSupportedFeatures :: struct {
+        // Array count for `features`. The `INIT` macro sets this to 0.
+        featureCount: u64 #align 8;
+        // The `INIT` macro sets this to `NULL`.
+        features: *WGPUFeatureName;
+    }
+
+    // Default values can be set using `WGPU_SUPPORTED_INSTANCE_FEATURES_INIT` as initializer.
+    WGPUSupportedInstanceFeatures :: struct {
+        // Array count for `features`. The `INIT` macro sets this to 0.
+        featureCount: u64 #align 8;
+        // The `INIT` macro sets this to `NULL`.
+        features: *WGPUInstanceFeatureName;
+    }
+
+    // Default values can be set using `WGPU_SUPPORTED_WGSL_LANGUAGE_FEATURES_INIT` as initializer.
+    WGPUSupportedWGSLLanguageFeatures :: struct {
+        // Array count for `features`. The `INIT` macro sets this to 0.
+        featureCount: u64 #align 8;
+        // The `INIT` macro sets this to `NULL`.
+        features: *WGPUWGSLLanguageFeatureName;
+    }
+
+    // Extension of [WGPUSurfaceConfiguration] for color spaces and HDR.
+    //
+    // Default values can be set using `WGPU_SURFACE_COLOR_MANAGEMENT_INIT` as initializer.
+    WGPUSurfaceColorManagement :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceColorManagement } #align 8;
+        // The `INIT` macro sets this to ([WGPUPredefinedColorSpace])0.
+        colorSpace: WGPUPredefinedColorSpace;
+        // The `INIT` macro sets this to ([WGPUToneMappingMode])0.
+        toneMappingMode: WGPUToneMappingMode;
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping an Android
+    // [`ANativeWindow`](https://developer.android.com/ndk/reference/group/a-native-window).
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_ANDROID_NATIVE_WINDOW_INIT` as initializer.
+    WGPUSurfaceSourceAndroidNativeWindow :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceAndroidNativeWindow } #align 8;
+        // The pointer to the
+        // [`ANativeWindow`](https://developer.android.com/ndk/reference/group/a-native-window) that will
+        // be wrapped by the [WGPUSurface].
+        //
+        // The `INIT` macro sets this to `NULL`.
+        window: *void;
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping a
+    // [`CAMetalLayer`](https://developer.apple.com/documentation/quartzcore/cametallayer?language=objc).
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_METAL_LAYER_INIT` as initializer.
+    WGPUSurfaceSourceMetalLayer :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceMetalLayer } #align 8;
+        // The pointer to the
+        // [`CAMetalLayer`](https://developer.apple.com/documentation/quartzcore/cametallayer?language=objc)
+        // that will be wrapped by the [WGPUSurface].
+        //
+        // The `INIT` macro sets this to `NULL`.
+        layer: *void;
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping a
+    // [Wayland](https://wayland.freedesktop.org/)
+    // [`wl_surface`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_surface).
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_WAYLAND_SURFACE_INIT` as initializer.
+    WGPUSurfaceSourceWaylandSurface :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceWaylandSurface } #align 8;
+        // A [`wl_display`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_display)
+        // for this Wayland instance.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        display: *void;
+        // A [`wl_surface`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_surface)
+        // that will be wrapped by the [WGPUSurface]
+        //
+        // The `INIT` macro sets this to `NULL`.
+        surface: *void;
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping a Windows
+    // [`HWND`](https://learn.microsoft.com/en-us/windows/apps/develop/ui-input/retrieve-hwnd).
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_WINDOWS_HWND_INIT` as initializer.
+    WGPUSurfaceSourceWindowsHWND :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceWindowsHWND } #align 8;
+        // The
+        // [`HINSTANCE`](https://learn.microsoft.com/en-us/windows/win32/learnwin32/winmain--the-application-entry-point)
+        // for this application. Most commonly `GetModuleHandle(nullptr)`.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        hinstance: *void;
+        // The [`HWND`](https://learn.microsoft.com/en-us/windows/apps/develop/ui-input/retrieve-hwnd) that
+        // will be wrapped by the [WGPUSurface].
+        //
+        // The `INIT` macro sets this to `NULL`.
+        hwnd: *void;
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping an
+    // [XCB](https://xcb.freedesktop.org/) `xcb_window_t`.
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_XCB_WINDOW_INIT` as initializer.
+    WGPUSurfaceSourceXCBWindow :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceXCBWindow } #align 8;
+        // The `xcb_connection_t` for the connection to the X server.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        connection: *void;
+        // The `xcb_window_t` for the window that will be wrapped by the [WGPUSurface].
+        //
+        // The `INIT` macro sets this to `0`.
+        window: u32;
+    }
+
+    // Queried each frame from a [WGPUSurface] to get a [WGPUTexture] to render to along with some
+    // metadata. See `Surface-Presenting` for more details.
+    //
+    // Default values can be set using `WGPU_SURFACE_TEXTURE_INIT` as initializer.
+    WGPUSurfaceTexture :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The [WGPUTexture] representing the frame that will be shown on the surface. It is
+        // `ReturnedWithOwnership` from [wgpuSurfaceGetCurrentTexture].
+        //
+        // The `INIT` macro sets this to `NULL`.
+        texture: WGPUTexture;
+        // Whether the call to [wgpuSurfaceGetCurrentTexture] succeeded and a hint as to why it might not
+        // have.
+        //
+        // The `INIT` macro sets this to ([WGPUSurfaceGetCurrentTextureStatus])0.
+        status: WGPUSurfaceGetCurrentTextureStatus;
+    }
+
+    // Default values can be set using `WGPU_TEXTURE_BINDING_LAYOUT_INIT` as initializer.
+    WGPUTextureBindingLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // If set to `WGPUTextureSampleType_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUTextureSampleType_Float`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureSampleType_Undefined`.
+        sampleType: WGPUTextureSampleType = cast(WGPUTextureSampleType) (WGPUTextureSampleType.WGPUTextureSampleType_Undefined);
+        // If set to `WGPUTextureViewDimension_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUTextureViewDimension_2D`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
+        viewDimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        multisampled: WGPUBool;
+    }
+
+    // **Note:** While Compatibility Mode is optional to implement, this extension struct is required to
+    // be accepted (but per the WebGPU spec, its contents are ignored on devices that have the
+    // `WGPUFeatureName_CoreFeaturesAndLimits` feature).
+    //
+    // Default values can be set using `WGPU_TEXTURE_BINDING_VIEW_DIMENSION_INIT` as initializer.
+    WGPUTextureBindingViewDimension :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_TextureBindingViewDimension } #align 8;
+        // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
+        textureBindingViewDimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
+    }
+
+    // This is an `ImplementationAllocatedStructChain` root. Arbitrary chains must be handled gracefully
+    // by the application!
+    //
+    // Default values can be set using `WGPU_COMPILATION_INFO_INIT` as initializer.
+    WGPUCompilationInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Array count for `messages`. The `INIT` macro sets this to 0.
+        messageCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        messages: *WGPUCompilationMessage;
+    }
+
+    // Default values can be set using `WGPU_COMPUTE_PASS_DESCRIPTOR_INIT` as initializer.
+    WGPUComputePassDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // The `INIT` macro sets this to `NULL`.
+        timestampWrites: *WGPUPassTimestampWrites;
+    }
+
+    // Default values can be set using `WGPU_COMPUTE_STATE_INIT` as initializer.
+    WGPUComputeState :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to `NULL`.
+        module: WGPUShaderModule;
+        // This is a `NullableInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        entryPoint: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // Array count for `constants`. The `INIT` macro sets this to 0.
+        constantCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        constants: *WGPUConstantEntry;
+    }
+
+    // Default values can be set using `WGPU_DEPTH_STENCIL_STATE_INIT` as initializer.
+    WGPUDepthStencilState :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `WGPUOptionalBool_Undefined`.
+        depthWriteEnabled: WGPUOptionalBool = cast(WGPUOptionalBool) (WGPUOptionalBool.WGPUOptionalBool_Undefined);
+        // The `INIT` macro sets this to `WGPUCompareFunction_Undefined`.
+        depthCompare: WGPUCompareFunction = cast(WGPUCompareFunction) (WGPUCompareFunction.WGPUCompareFunction_Undefined);
+        // The `INIT` macro sets this to `WGPU_STENCIL_FACE_STATE_INIT`.
+        stencilFront: WGPUStencilFaceState = .{ WGPUCompareFunction.WGPUCompareFunction_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined };
+        // The `INIT` macro sets this to `WGPU_STENCIL_FACE_STATE_INIT`.
+        stencilBack: WGPUStencilFaceState = .{ WGPUCompareFunction.WGPUCompareFunction_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined };
+        // The `INIT` macro sets this to `0xFFFFFFFF`.
+        stencilReadMask: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `0xFFFFFFFF`.
+        stencilWriteMask: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `0`.
+        depthBias: s32;
+        // TODO
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `0.f`.
+        depthBiasSlopeScale: float32;
+        // TODO
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `0.f`.
+        depthBiasClamp: float32;
+    }
+
+    // Default values can be set using `WGPU_INSTANCE_DESCRIPTOR_INIT` as initializer.
+    WGPUInstanceDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Array count for `requiredFeatures`. The `INIT` macro sets this to 0.
+        requiredFeatureCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        requiredFeatures: *WGPUInstanceFeatureName;
+        // The `INIT` macro sets this to `NULL`.
+        requiredLimits: *WGPUInstanceLimits;
+    }
+
+    // Default values can be set using `WGPU_REQUEST_ADAPTER_OPTIONS_INIT` as initializer.
+    WGPURequestAdapterOptions :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // "Feature level" for the adapter request. If an adapter is returned, it must support the features
+        // and limits in the requested feature level.
+        //
+        // If set to `WGPUFeatureLevel_Undefined`, defaults (`SentinelValues`) to `WGPUFeatureLevel_Core`.
+        // Additionally, implementations may ignore `WGPUFeatureLevel_Compatibility` and provide
+        // `WGPUFeatureLevel_Core` instead.
+        //
+        // The `INIT` macro sets this to `WGPUFeatureLevel_Undefined`.
+        featureLevel: WGPUFeatureLevel = cast(WGPUFeatureLevel) (WGPUFeatureLevel.WGPUFeatureLevel_Undefined);
+        // The `INIT` macro sets this to `WGPUPowerPreference_Undefined`.
+        powerPreference: WGPUPowerPreference = cast(WGPUPowerPreference) (WGPUPowerPreference.WGPUPowerPreference_Undefined);
+        // If true, requires the adapter to be a "fallback" adapter as defined by the JS spec. If this is
+        // not possible, the request returns null.
+        //
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        forceFallbackAdapter: WGPUBool;
+        // If set, requires the adapter to have a particular backend type. If this is not possible, the
+        // request returns null.
+        //
+        // The `INIT` macro sets this to `WGPUBackendType_Undefined`.
+        backendType: WGPUBackendType = cast(WGPUBackendType) (WGPUBackendType.WGPUBackendType_Undefined);
+        // If set, requires the adapter to be able to output to a particular surface. If this is not
+        // possible, the request returns null.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        compatibleSurface: WGPUSurface;
+    }
+
+    // Default values can be set using `WGPU_SHADER_MODULE_DESCRIPTOR_INIT` as initializer.
+    WGPUShaderModuleDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+    }
+
+    // The root descriptor for the creation of an [WGPUSurface] with [wgpuInstanceCreateSurface]. It
+    // isn't sufficient by itself and must have one of the `WGPUSurfaceSource*` in its chain. See
+    // `Surface-Creation` for more details.
+    //
+    // Default values can be set using `WGPU_SURFACE_DESCRIPTOR_INIT` as initializer.
+    WGPUSurfaceDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Label used to refer to the object.
+        //
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+    }
+
+    // Default values can be set using `WGPU_TEXEL_COPY_TEXTURE_INFO_INIT` as initializer.
+    WGPUTexelCopyTextureInfo :: struct {
+        // The `INIT` macro sets this to `NULL`.
+        texture: WGPUTexture #align 8;
+        // The `INIT` macro sets this to `0`.
+        mipLevel: u32;
+        // The `INIT` macro sets this to `WGPU_ORIGIN_3D_INIT`.
+        origin: WGPUOrigin3D;
+        // If set to `WGPUTextureAspect_Undefined`, defaults (`SentinelValues`) to `WGPUTextureAspect_All`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureAspect_Undefined`.
+        aspect: WGPUTextureAspect = cast(WGPUTextureAspect) (WGPUTextureAspect.WGPUTextureAspect_Undefined);
+    }
+
+    // Default values can be set using `WGPU_TEXTURE_COMPONENT_SWIZZLE_DESCRIPTOR_INIT` as initializer.
+    WGPUTextureComponentSwizzleDescriptor :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_TextureComponentSwizzleDescriptor } #align 8;
+        // The `INIT` macro sets this to `WGPU_TEXTURE_COMPONENT_SWIZZLE_INIT`.
+        swizzle: WGPUTextureComponentSwizzle = .{ WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined, WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined, WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined, WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined };
+    }
+
+    // Default values can be set using `WGPU_BIND_GROUP_DESCRIPTOR_INIT` as initializer.
+    WGPUBindGroupDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // The `INIT` macro sets this to `NULL`.
+        layout: WGPUBindGroupLayout;
+        // Array count for `entries`. The `INIT` macro sets this to 0.
+        entryCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        entries: *WGPUBindGroupEntry;
+    }
+
+    // Default values can be set using `WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT` as initializer.
+    WGPUBindGroupLayoutDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // Array count for `entries`. The `INIT` macro sets this to 0.
+        entryCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        entries: *WGPUBindGroupLayoutEntry;
+    }
+
+    // Default values can be set using `WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT` as initializer.
+    WGPUComputePipelineDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // The `INIT` macro sets this to `NULL`.
+        layout: WGPUPipelineLayout;
+        // The `INIT` macro sets this to `WGPU_COMPUTE_STATE_INIT`.
+        compute: WGPUComputeState = .{ null, null, WGPUStringView.{ null, cast(u64) (0xffffffffffffffff) }, 0, null };
+    }
+
+    // Default values can be set using `WGPU_DEVICE_DESCRIPTOR_INIT` as initializer.
+    WGPUDeviceDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // Array count for `requiredFeatures`. The `INIT` macro sets this to 0.
+        requiredFeatureCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        requiredFeatures: *WGPUFeatureName;
+        // The `INIT` macro sets this to `NULL`.
+        requiredLimits: *WGPULimits;
+        // The `INIT` macro sets this to `WGPU_QUEUE_DESCRIPTOR_INIT`.
+        defaultQueue: WGPUQueueDescriptor = .{ null, WGPUStringView.{ null, cast(u64) (0xffffffffffffffff) } };
+        // The `INIT` macro sets this to `WGPU_DEVICE_LOST_CALLBACK_INFO_INIT`.
+        deviceLostCallbackInfo: WGPUDeviceLostCallbackInfo;
+        // Called when there is an uncaptured error on this device, from any thread. See `ErrorScopes`.
+        //
+        // **Important:** This callback does not have a configurable [WGPUCallbackMode]; it may be called
+        // at any time (like `WGPUCallbackMode_AllowSpontaneous`). As such, calls into the `webgpu.h` API
+        // from this callback are unsafe. See `CallbackReentrancy`.
+        //
+        // The `INIT` macro sets this to `WGPU_UNCAPTURED_ERROR_CALLBACK_INFO_INIT`.
+        uncapturedErrorCallbackInfo: WGPUUncapturedErrorCallbackInfo;
+    }
+
+    // Default values can be set using `WGPU_RENDER_PASS_DESCRIPTOR_INIT` as initializer.
+    WGPURenderPassDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // Array count for `colorAttachments`. The `INIT` macro sets this to 0.
+        colorAttachmentCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        colorAttachments: *WGPURenderPassColorAttachment;
+        // The `INIT` macro sets this to `NULL`.
+        depthStencilAttachment: *WGPURenderPassDepthStencilAttachment;
+        // The `INIT` macro sets this to `NULL`.
+        occlusionQuerySet: WGPUQuerySet;
+        // The `INIT` macro sets this to `NULL`.
+        timestampWrites: *WGPUPassTimestampWrites;
+    }
+
+    // Default values can be set using `WGPU_VERTEX_STATE_INIT` as initializer.
+    WGPUVertexState :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to `NULL`.
+        module: WGPUShaderModule;
+        // This is a `NullableInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        entryPoint: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // Array count for `constants`. The `INIT` macro sets this to 0.
+        constantCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        constants: *WGPUConstantEntry;
+        // Array count for `buffers`. The `INIT` macro sets this to 0.
+        bufferCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        buffers: *WGPUVertexBufferLayout;
+    }
+
+    // Default values can be set using `WGPU_FRAGMENT_STATE_INIT` as initializer.
+    WGPUFragmentState :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to `NULL`.
+        module: WGPUShaderModule;
+        // This is a `NullableInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        entryPoint: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // Array count for `constants`. The `INIT` macro sets this to 0.
+        constantCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        constants: *WGPUConstantEntry;
+        // Array count for `targets`. The `INIT` macro sets this to 0.
+        targetCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        targets: *WGPUColorTargetState;
+    }
+
+    // Default values can be set using `WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT` as initializer.
+    WGPURenderPipelineDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // The `INIT` macro sets this to `NULL`.
+        layout: WGPUPipelineLayout;
+        // The `INIT` macro sets this to `WGPU_VERTEX_STATE_INIT`.
+        vertex: WGPUVertexState = .{ null, null, WGPUStringView.{ null, cast(u64) (0xffffffffffffffff) }, 0, null, 0, null };
+        // The `INIT` macro sets this to `WGPU_PRIMITIVE_STATE_INIT`.
+        primitive: WGPUPrimitiveState = .{ null, WGPUPrimitiveTopology.WGPUPrimitiveTopology_Undefined, WGPUIndexFormat.WGPUIndexFormat_Undefined, WGPUFrontFace.WGPUFrontFace_Undefined, WGPUCullMode.WGPUCullMode_Undefined, cast(WGPUBool) (0) };
+        // The `INIT` macro sets this to `NULL`.
+        depthStencil: *WGPUDepthStencilState;
+        // The `INIT` macro sets this to `WGPU_MULTISAMPLE_STATE_INIT`.
+        multisample: WGPUMultisampleState = .{ null, 1, cast(u32) (4294967295), cast(WGPUBool) (0) };
+        // The `INIT` macro sets this to `NULL`.
+        fragment: *WGPUFragmentState;
+    }
+
+    // Callback info structures that are used in asynchronous functions.
+    WGPUBufferMapCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUBufferMapCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUCompilationInfoCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUCompilationInfoCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUCreateComputePipelineAsyncCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUCreateComputePipelineAsyncCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUCreateRenderPipelineAsyncCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUCreateRenderPipelineAsyncCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUDeviceLostCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUDeviceLostCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUPopErrorScopeCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUPopErrorScopeCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUQueueWorkDoneCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPUQueueWorkDoneCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPURequestAdapterCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPURequestAdapterCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPURequestDeviceCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Controls when the callback may be called.
+        //
+        // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
+        mode: WGPUCallbackMode;
+        callback: WGPURequestDeviceCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    WGPUUncapturedErrorCallbackInfo :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        callback: WGPUUncapturedErrorCallback;
+        userdata1: *void;
+        userdata2: *void;
+    }
+
+    // Structures used to extend descriptors.
+    WGPUChainedStruct :: struct {
+        next: *WGPUChainedStruct #align 8;
+        sType: WGPUSType;
+    }
+
+    // Proc pointer type for [wgpuBufferGetConstMappedRange]:
+    // > See [wgpuBufferGetConstMappedRange].
+    WGPUProcBufferGetConstMappedRange :: #type (buffer: WGPUBuffer, offset: u64, size: u64) -> *void #c_call;
+    // Proc pointer type for [wgpuBufferGetMappedRange]:
+    // > See [wgpuBufferGetMappedRange].
+    WGPUProcBufferGetMappedRange :: #type (buffer: WGPUBuffer, offset: u64, size: u64) -> *void #c_call;
+    // Proc pointer type for [wgpuBufferMapAsync]:
+    // > See [wgpuBufferMapAsync].
+    WGPUProcBufferMapAsync :: #type (buffer: WGPUBuffer, mode: WGPUMapMode, offset: u64, size: u64, callbackInfo: WGPUBufferMapCallbackInfo) -> WGPUFuture #c_call;
+    // Proc pointer type for [wgpuBufferReadMappedRange]:
+    // > See [wgpuBufferReadMappedRange].
+    WGPUProcBufferReadMappedRange :: #type (buffer: WGPUBuffer, offset: u64, data: *void, size: u64) -> WGPUStatus #c_call;
+    // Proc pointer type for [wgpuBufferWriteMappedRange]:
+    // > See [wgpuBufferWriteMappedRange].
+    WGPUProcBufferWriteMappedRange :: #type (buffer: WGPUBuffer, offset: u64, data: *void, size: u64) -> WGPUStatus #c_call;
+    // Proc pointer type for [wgpuComputePassEncoderSetBindGroup]:
+    // > See [wgpuComputePassEncoderSetBindGroup].
+    WGPUProcComputePassEncoderSetBindGroup :: #type (computePassEncoder: WGPUComputePassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call;
+    // Proc pointer type for [wgpuComputePassEncoderSetImmediates]:
+    // > See [wgpuComputePassEncoderSetImmediates].
+    WGPUProcComputePassEncoderSetImmediates :: #type (computePassEncoder: WGPUComputePassEncoder, offset: u32, data: *void, size: u64) -> void #c_call;
+    // Proc pointer type for `wgpuInstanceWaitAny`:
+    // > See `wgpuInstanceWaitAny`.
+    WGPUProcInstanceWaitAny :: #type (instance: WGPUInstance, futureCount: u64, futures: *WGPUFutureWaitInfo, timeoutNS: u64) -> WGPUWaitStatus #c_call;
+    // Proc pointer type for [wgpuQueueSubmit]:
+    // > See [wgpuQueueSubmit].
+    WGPUProcQueueSubmit :: #type (queue: WGPUQueue, commandCount: u64, commands: *WGPUCommandBuffer) -> void #c_call;
+    // Proc pointer type for [wgpuQueueWriteBuffer]:
+    // > See [wgpuQueueWriteBuffer].
+    WGPUProcQueueWriteBuffer :: #type (queue: WGPUQueue, buffer: WGPUBuffer, bufferOffset: u64, data: *void, size: u64) -> void #c_call;
+    // Proc pointer type for [wgpuQueueWriteTexture]:
+    // > See [wgpuQueueWriteTexture].
+    WGPUProcQueueWriteTexture :: #type (queue: WGPUQueue, destination: *WGPUTexelCopyTextureInfo, data: *void, dataSize: u64, dataLayout: *WGPUTexelCopyBufferLayout, writeSize: *WGPUExtent3D) -> void #c_call;
+    // Proc pointer type for [wgpuRenderBundleEncoderSetBindGroup]:
+    // > See [wgpuRenderBundleEncoderSetBindGroup].
+    WGPUProcRenderBundleEncoderSetBindGroup :: #type (renderBundleEncoder: WGPURenderBundleEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call;
+    // Proc pointer type for [wgpuRenderBundleEncoderSetImmediates]:
+    // > See [wgpuRenderBundleEncoderSetImmediates].
+    WGPUProcRenderBundleEncoderSetImmediates :: #type (renderBundleEncoder: WGPURenderBundleEncoder, offset: u32, data: *void, size: u64) -> void #c_call;
+    // Proc pointer type for [wgpuRenderPassEncoderExecuteBundles]:
+    // > See [wgpuRenderPassEncoderExecuteBundles].
+    WGPUProcRenderPassEncoderExecuteBundles :: #type (renderPassEncoder: WGPURenderPassEncoder, bundleCount: u64, bundles: *WGPURenderBundle) -> void #c_call;
+    // Proc pointer type for [wgpuRenderPassEncoderSetBindGroup]:
+    // > See [wgpuRenderPassEncoderSetBindGroup].
+    WGPUProcRenderPassEncoderSetBindGroup :: #type (renderPassEncoder: WGPURenderPassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call;
+    // Proc pointer type for [wgpuRenderPassEncoderSetImmediates]:
+    // > See [wgpuRenderPassEncoderSetImmediates].
+    WGPUProcRenderPassEncoderSetImmediates :: #type (renderPassEncoder: WGPURenderPassEncoder, offset: u32, data: *void, size: u64) -> void #c_call;
+    // Returns a const pointer to beginning of the mapped range. It must not be written; writing to this
+    // range causes undefined behavior. See `MappedRangeBehavior` for error conditions and guarantees.
+    // This function is safe to call inside spontaneous callbacks (see `CallbackReentrancy`).
+    //
+    // In Wasm, if `memcpy`ing from this range, prefer using [wgpuBufferReadMappedRange] instead for
+    // better performance.
+    //
+    // - offset: Byte offset relative to the beginning of the buffer.
+    //
+    // - size: Byte size of the range to get. If this is [WGPU_WHOLE_MAP_SIZE], it defaults to
+    //   `buffer.size - offset`. The returned pointer is valid for exactly this many bytes.
+    wgpuBufferGetConstMappedRange :: (buffer: WGPUBuffer, offset: u64, size: u64) -> *void #c_call #foreign libwgpu;
+    // Returns a mutable pointer to beginning of the mapped range. See `MappedRangeBehavior` for error
+    // conditions and guarantees. This function is safe to call inside spontaneous callbacks (see
+    // `CallbackReentrancy`).
+    //
+    // In Wasm, if `memcpy`ing into this range, prefer using [wgpuBufferWriteMappedRange] instead for
+    // better performance.
+    //
+    // - offset: Byte offset relative to the beginning of the buffer.
+    //
+    // - size: Byte size of the range to get. If this is [WGPU_WHOLE_MAP_SIZE], it defaults to
+    //   `buffer.size - offset`. The returned pointer is valid for exactly this many bytes.
+    wgpuBufferGetMappedRange :: (buffer: WGPUBuffer, offset: u64, size: u64) -> *void #c_call #foreign libwgpu;
+    // - mode: The mapping mode (read or write).
+    //
+    // - offset: Byte offset relative to beginning of the buffer.
+    //
+    // - size: Byte size of the region to map. If this is [WGPU_WHOLE_MAP_SIZE], it defaults to
+    //   `buffer.size - offset`.
+    wgpuBufferMapAsync :: (buffer: WGPUBuffer, mode: WGPUMapMode, offset: u64, size: u64, callbackInfo: WGPUBufferMapCallbackInfo) -> WGPUFuture #c_call #foreign libwgpu;
+    // Copies a range of data from the buffer mapping into the provided destination pointer. See
+    // `MappedRangeBehavior` for error conditions and guarantees. This function is safe to call inside
+    // spontaneous callbacks (see `CallbackReentrancy`).
+    //
+    // In Wasm, this is more efficient than copying from a mapped range into a `malloc`'d range.
+    //
+    // - offset: Byte offset relative to the beginning of the buffer.
+    //
+    // - data: Destination, to read buffer data into.
+    //
+    // - size: Number of bytes of data to read from the buffer. (Note [WGPU_WHOLE_MAP_SIZE] is *not*
+    //   accepted here.)
+    //
+    // Returns `WGPUStatus_Error` if the copy did not occur.
+    wgpuBufferReadMappedRange :: (buffer: WGPUBuffer, offset: u64, data: *void, size: u64) -> WGPUStatus #c_call #foreign libwgpu;
+    // Copies a range of data from the provided source pointer into the buffer mapping. See
+    // `MappedRangeBehavior` for error conditions and guarantees. This function is safe to call inside
+    // spontaneous callbacks (see `CallbackReentrancy`).
+    //
+    // In Wasm, this is more efficient than copying from a `malloc`'d range into a mapped range.
+    //
+    // - offset: Byte offset relative to the beginning of the buffer.
+    //
+    // - data: Source, to write buffer data from.
+    //
+    // - size: Number of bytes of data to write to the buffer. (Note [WGPU_WHOLE_MAP_SIZE] is *not*
+    //   accepted here.)
+    //
+    // Returns `WGPUStatus_Error` if the copy did not occur.
+    wgpuBufferWriteMappedRange :: (buffer: WGPUBuffer, offset: u64, data: *void, size: u64) -> WGPUStatus #c_call #foreign libwgpu;
+    wgpuComputePassEncoderSetBindGroup :: (computePassEncoder: WGPUComputePassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call #foreign libwgpu;
+    wgpuComputePassEncoderSetImmediates :: (computePassEncoder: WGPUComputePassEncoder, offset: u32, data: *void, size: u64) -> void #c_call #foreign libwgpu;
+    wgpuQueueSubmit :: (queue: WGPUQueue, commandCount: u64, commands: *WGPUCommandBuffer) -> void #c_call #foreign libwgpu;
+    // Produces a `DeviceError` both content-timeline (`size` alignment) and device-timeline errors
+    // defined by the WebGPU specification.
+    wgpuQueueWriteBuffer :: (queue: WGPUQueue, buffer: WGPUBuffer, bufferOffset: u64, data: *void, size: u64) -> void #c_call #foreign libwgpu;
+    wgpuQueueWriteTexture :: (queue: WGPUQueue, destination: *WGPUTexelCopyTextureInfo, data: *void, dataSize: u64, dataLayout: *WGPUTexelCopyBufferLayout, writeSize: *WGPUExtent3D) -> void #c_call #foreign libwgpu;
+    wgpuRenderBundleEncoderSetBindGroup :: (renderBundleEncoder: WGPURenderBundleEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call #foreign libwgpu;
+    wgpuRenderBundleEncoderSetImmediates :: (renderBundleEncoder: WGPURenderBundleEncoder, offset: u32, data: *void, size: u64) -> void #c_call #foreign libwgpu;
+    wgpuRenderPassEncoderExecuteBundles :: (renderPassEncoder: WGPURenderPassEncoder, bundleCount: u64, bundles: *WGPURenderBundle) -> void #c_call #foreign libwgpu;
+    wgpuRenderPassEncoderSetBindGroup :: (renderPassEncoder: WGPURenderPassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call #foreign libwgpu;
+    wgpuRenderPassEncoderSetImmediates :: (renderPassEncoder: WGPURenderPassEncoder, offset: u32, data: *void, size: u64) -> void #c_call #foreign libwgpu;
+}
+
 // Indicates a size extending to the end of the buffer. For more info, see `SentinelValues` and the
 // places that use this sentinel value.
 WGPU_WHOLE_SIZE :: cast(u64) (0xffffffffffffffff);
-
-// Nullable value defining a pointer+length view into a UTF-8 encoded string.
-//
-// Values passed into the API may use the special length value [WGPU_STRLEN] to indicate a
-// null-terminated string. Non-null values passed out of the API (for example as callback arguments)
-// always provide an explicit length and **may or may not be null-terminated**.
-//
-// Some inputs to the API accept null values. Those which do not accept null values "default" to the
-// empty string when null values are passed.
-//
-// Values are encoded as follows:
-//
-// - `{NULL, WGPU_STRLEN}`: the null value.
-// - `{non_null_pointer, WGPU_STRLEN}`: a null-terminated string view.
-// - `{any, 0}`: the empty string.
-// - `{NULL, non_zero_length}`: not allowed (null dereference).
-// - `{non_null_pointer, non_zero_length}`: an explictly-sized string view with size
-//   `non_zero_length` (in bytes).
-//
-// For info on how this is used in various places, see `Strings`.
-WGPUStringView :: struct {
-    data: *u8 #align 8;
-    length: u64 = cast(u64) (0xffffffffffffffff);
-}
 
 WGPUFlags :: u64;
 WGPUBool :: u32;
@@ -131,39 +2264,6 @@ WGPUTexture :: *WGPUTextureImpl;
 WGPUTextureViewImpl :: struct {} // Native incomplete type; pointers only.
 WGPUTextureView :: *WGPUTextureViewImpl;
 
-// Default values can be set using `WGPU_ADAPTER_INFO_INIT` as initializer.
-WGPUAdapterInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is an `OutputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    vendor: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // This is an `OutputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    architecture: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // This is an `OutputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    device: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // This is an `OutputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    description: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // The `INIT` macro sets this to `WGPUBackendType_Undefined`.
-    backendType: WGPUBackendType = cast(WGPUBackendType) (WGPUBackendType.WGPUBackendType_Undefined);
-    // The `INIT` macro sets this to ([WGPUAdapterType])0.
-    adapterType: WGPUAdapterType;
-    // The `INIT` macro sets this to `0`.
-    vendorID: u32;
-    // The `INIT` macro sets this to `0`.
-    deviceID: u32;
-    // The `INIT` macro sets this to `0`.
-    subgroupMinSize: u32;
-    // The `INIT` macro sets this to `0`.
-    subgroupMaxSize: u32;
-}
-
 // Default values can be set using `WGPU_BLEND_COMPONENT_INIT` as initializer.
 WGPUBlendComponent :: struct {
     // If set to `WGPUBlendOperation_Undefined`, defaults (`SentinelValues`) to
@@ -181,137 +2281,1226 @@ WGPUBlendComponent :: struct {
     dstFactor: WGPUBlendFactor = cast(WGPUBlendFactor) (WGPUBlendFactor.WGPUBlendFactor_Undefined);
 }
 
-// Default values can be set using `WGPU_BUFFER_BINDING_LAYOUT_INIT` as initializer.
-WGPUBufferBindingLayout :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // If set to `WGPUBufferBindingType_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUBufferBindingType_Uniform`.
+#if ARCHITECTURE == .X86 {
+    // Default values can be set using `WGPU_BUFFER_BINDING_LAYOUT_INIT` as initializer.
+    WGPUBufferBindingLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // If set to `WGPUBufferBindingType_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUBufferBindingType_Uniform`.
+        //
+        // The `INIT` macro sets this to `WGPUBufferBindingType_Undefined`.
+        type: WGPUBufferBindingType = cast(WGPUBufferBindingType) (WGPUBufferBindingType.WGPUBufferBindingType_Undefined);
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        hasDynamicOffset: WGPUBool;
+        // The `INIT` macro sets this to `0`.
+        minBindingSize: u64;
+    }
+
+    // An RGBA color. Represents a `f32`, `i32`, or `u32` color using `DoubleAsSupertype`.
     //
-    // The `INIT` macro sets this to `WGPUBufferBindingType_Undefined`.
-    type: WGPUBufferBindingType = cast(WGPUBufferBindingType) (WGPUBufferBindingType.WGPUBufferBindingType_Undefined);
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    hasDynamicOffset: WGPUBool;
-    // The `INIT` macro sets this to `0`.
-    minBindingSize: u64;
+    // If any channel is non-finite, produces a `NonFiniteFloatValueError`.
+    //
+    // Default values can be set using `WGPU_COLOR_INIT` as initializer.
+    WGPUColor :: struct {
+        // The `INIT` macro sets this to `0.`.
+        r: float64 #align 4;
+        // The `INIT` macro sets this to `0.`.
+        g: float64;
+        // The `INIT` macro sets this to `0.`.
+        b: float64;
+        // The `INIT` macro sets this to `0.`.
+        a: float64;
+    }
+
+    // Opaque handle to an asynchronous operation. See `Asynchronous-Operations` for more information.
+    //
+    // Default values can be set using `WGPU_FUTURE_INIT` as initializer.
+    WGPUFuture :: struct {
+        // Opaque id of the [WGPUFuture]
+        //
+        // The `INIT` macro sets this to `0`.
+        id: u64 #align 4;
+    }
+
+    // Default values can be set using `WGPU_RENDER_PASS_MAX_DRAW_COUNT_INIT` as initializer.
+    WGPURenderPassMaxDrawCount :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_RenderPassMaxDrawCount } #align 4;
+        // The `INIT` macro sets this to `50000000`.
+        maxDrawCount: u64 = cast(u64) (50000000);
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping an
+    // [Xlib](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html) `Window`.
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_XLIB_WINDOW_INIT` as initializer.
+    WGPUSurfaceSourceXlibWindow :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceXlibWindow } #align 4;
+        // A pointer to the
+        // [`Display`](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Opening_the_Display)
+        // connected to the X server.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        display: *void;
+        // The
+        // [`Window`](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Creating_Windows)
+        // that will be wrapped by the [WGPUSurface].
+        //
+        // The `INIT` macro sets this to `0`.
+        window: u64;
+    }
+
+    // Default values can be set using `WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT` as initializer.
+    WGPUTexelCopyBufferLayout :: struct {
+        // The `INIT` macro sets this to `0`.
+        offset: u64 #align 4;
+        // The `INIT` macro sets this to [WGPU_COPY_STRIDE_UNDEFINED].
+        bytesPerRow: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_COPY_STRIDE_UNDEFINED].
+        rowsPerImage: u32 = cast(u32) (4294967295);
+    }
+
+    // Default values can be set using `WGPU_VERTEX_ATTRIBUTE_INIT` as initializer.
+    WGPUVertexAttribute :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The `INIT` macro sets this to ([WGPUVertexFormat])0.
+        format: WGPUVertexFormat;
+        // The `INIT` macro sets this to `0`.
+        offset: u64;
+        // The `INIT` macro sets this to `0`.
+        shaderLocation: u32;
+    }
+
+    // Default values can be set using `WGPU_BIND_GROUP_ENTRY_INIT` as initializer.
+    WGPUBindGroupEntry :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // Binding index in the bind group.
+        //
+        // The `INIT` macro sets this to `0`.
+        binding: u32;
+        // Set this if the binding is a buffer object. Otherwise must be null.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        buffer: WGPUBuffer;
+        // If the binding is a buffer, this is the byte offset of the binding range. Otherwise ignored.
+        //
+        // The `INIT` macro sets this to `0`.
+        offset: u64;
+        // If the binding is a buffer, this is the byte size of the binding range ([WGPU_WHOLE_SIZE] means
+        // the binding ends at the end of the buffer). Otherwise ignored.
+        //
+        // The `INIT` macro sets this to [WGPU_WHOLE_SIZE].
+        size: u64 = cast(u64) (0xffffffffffffffff);
+        // Set this if the binding is a sampler object. Otherwise must be null.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        sampler: WGPUSampler;
+        // Set this if the binding is a texture view object. Otherwise must be null.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        textureView: WGPUTextureView;
+    }
+
+    // Default values can be set using `WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT` as initializer.
+    WGPUBindGroupLayoutEntry :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The `INIT` macro sets this to `0`.
+        binding: u32;
+        // The `INIT` macro sets this to `WGPUShaderStage_None`.
+        visibility: WGPUShaderStage = cast(WGPUShaderStage) (WGPUShaderStage_None);
+        // If non-zero, this entry defines a binding array with this size.
+        //
+        // The `INIT` macro sets this to `0`.
+        bindingArraySize: u32;
+        // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
+        buffer: WGPUBufferBindingLayout;
+        // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
+        sampler: WGPUSamplerBindingLayout;
+        // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
+        texture: WGPUTextureBindingLayout;
+        // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
+        storageTexture: WGPUStorageTextureBindingLayout;
+    }
+
+    // Struct holding a future to wait on, and a `completed` boolean flag.
+    //
+    // Default values can be set using `WGPU_FUTURE_WAIT_INFO_INIT` as initializer.
+    WGPUFutureWaitInfo :: struct {
+        // The future to wait on.
+        //
+        // The `INIT` macro sets this to `WGPU_FUTURE_INIT`.
+        future: WGPUFuture #align 4;
+        // Whether or not the future completed.
+        //
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        completed: WGPUBool;
+    }
+
+    // Default values can be set using `WGPU_LIMITS_INIT` as initializer.
+    WGPULimits :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxTextureDimension1D: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxTextureDimension2D: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxTextureDimension3D: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxTextureArrayLayers: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxBindGroups: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxBindGroupsPlusVertexBuffers: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxBindingsPerBindGroup: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxDynamicUniformBuffersPerPipelineLayout: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxDynamicStorageBuffersPerPipelineLayout: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxSampledTexturesPerShaderStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxSamplersPerShaderStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageBuffersPerShaderStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageTexturesPerShaderStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxUniformBuffersPerShaderStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U64_UNDEFINED].
+        maxUniformBufferBindingSize: u64 = cast(u64) (0xffffffffffffffff);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U64_UNDEFINED].
+        maxStorageBufferBindingSize: u64 = cast(u64) (0xffffffffffffffff);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        minUniformBufferOffsetAlignment: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        minStorageBufferOffsetAlignment: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxVertexBuffers: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U64_UNDEFINED].
+        maxBufferSize: u64 = cast(u64) (0xffffffffffffffff);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxVertexAttributes: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxVertexBufferArrayStride: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxInterStageShaderVariables: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxColorAttachments: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxColorAttachmentBytesPerSample: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeWorkgroupStorageSize: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeInvocationsPerWorkgroup: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeWorkgroupSizeX: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeWorkgroupSizeY: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeWorkgroupSizeZ: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeWorkgroupsPerDimension: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxImmediateSize: u32 = cast(u32) (4294967295);
+    }
+
+    // Default values can be set using `WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT` as initializer.
+    WGPURenderPassColorAttachment :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // If `NULL`, indicates a hole in the parent `WGPURenderPassDescriptor::colorAttachments` array.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        view: WGPUTextureView;
+        // The `INIT` macro sets this to [WGPU_DEPTH_SLICE_UNDEFINED].
+        depthSlice: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `NULL`.
+        resolveTarget: WGPUTextureView;
+        // The `INIT` macro sets this to `WGPULoadOp_Undefined`.
+        loadOp: WGPULoadOp = cast(WGPULoadOp) (WGPULoadOp.WGPULoadOp_Undefined);
+        // The `INIT` macro sets this to `WGPUStoreOp_Undefined`.
+        storeOp: WGPUStoreOp = cast(WGPUStoreOp) (WGPUStoreOp.WGPUStoreOp_Undefined);
+        // The `INIT` macro sets this to `WGPU_COLOR_INIT`.
+        clearValue: WGPUColor;
+    }
+
+    // Default values can be set using `WGPU_TEXEL_COPY_BUFFER_INFO_INIT` as initializer.
+    WGPUTexelCopyBufferInfo :: struct {
+        // The `INIT` macro sets this to `WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT`.
+        layout: WGPUTexelCopyBufferLayout = .{ 0, cast(u32) (4294967295), cast(u32) (4294967295) } #align 4;
+        // The `INIT` macro sets this to `NULL`.
+        buffer: WGPUBuffer;
+    }
+
+    // Default values can be set using `WGPU_COLOR_TARGET_STATE_INIT` as initializer.
+    WGPUColorTargetState :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The texture format of the target. If `WGPUTextureFormat_Undefined`, indicates a "hole" in the
+        // parent [WGPUFragmentState] `targets` array: the pipeline does not output a value at this
+        // `location`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `NULL`.
+        blend: *WGPUBlendState;
+        // The `INIT` macro sets this to `WGPUColorWriteMask_All`.
+        writeMask: WGPUColorWriteMask = cast(WGPUColorWriteMask) (WGPUColorWriteMask_All);
+    }
+} else {
+    // Default values can be set using `WGPU_BUFFER_BINDING_LAYOUT_INIT` as initializer.
+    WGPUBufferBindingLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // If set to `WGPUBufferBindingType_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUBufferBindingType_Uniform`.
+        //
+        // The `INIT` macro sets this to `WGPUBufferBindingType_Undefined`.
+        type: WGPUBufferBindingType = cast(WGPUBufferBindingType) (WGPUBufferBindingType.WGPUBufferBindingType_Undefined);
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        hasDynamicOffset: WGPUBool;
+        // The `INIT` macro sets this to `0`.
+        minBindingSize: u64;
+    }
+
+    // An RGBA color. Represents a `f32`, `i32`, or `u32` color using `DoubleAsSupertype`.
+    //
+    // If any channel is non-finite, produces a `NonFiniteFloatValueError`.
+    //
+    // Default values can be set using `WGPU_COLOR_INIT` as initializer.
+    WGPUColor :: struct {
+        // The `INIT` macro sets this to `0.`.
+        r: float64 #align 8;
+        // The `INIT` macro sets this to `0.`.
+        g: float64;
+        // The `INIT` macro sets this to `0.`.
+        b: float64;
+        // The `INIT` macro sets this to `0.`.
+        a: float64;
+    }
+
+    // Opaque handle to an asynchronous operation. See `Asynchronous-Operations` for more information.
+    //
+    // Default values can be set using `WGPU_FUTURE_INIT` as initializer.
+    WGPUFuture :: struct {
+        // Opaque id of the [WGPUFuture]
+        //
+        // The `INIT` macro sets this to `0`.
+        id: u64 #align 8;
+    }
+
+    // Default values can be set using `WGPU_RENDER_PASS_MAX_DRAW_COUNT_INIT` as initializer.
+    WGPURenderPassMaxDrawCount :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_RenderPassMaxDrawCount } #align 8;
+        // The `INIT` macro sets this to `50000000`.
+        maxDrawCount: u64 = cast(u64) (50000000);
+    }
+
+    // Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping an
+    // [Xlib](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html) `Window`.
+    //
+    // Default values can be set using `WGPU_SURFACE_SOURCE_XLIB_WINDOW_INIT` as initializer.
+    WGPUSurfaceSourceXlibWindow :: struct {
+        chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceXlibWindow } #align 8;
+        // A pointer to the
+        // [`Display`](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Opening_the_Display)
+        // connected to the X server.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        display: *void;
+        // The
+        // [`Window`](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Creating_Windows)
+        // that will be wrapped by the [WGPUSurface].
+        //
+        // The `INIT` macro sets this to `0`.
+        window: u64;
+    }
+
+    // Default values can be set using `WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT` as initializer.
+    WGPUTexelCopyBufferLayout :: struct {
+        // The `INIT` macro sets this to `0`.
+        offset: u64 #align 8;
+        // The `INIT` macro sets this to [WGPU_COPY_STRIDE_UNDEFINED].
+        bytesPerRow: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_COPY_STRIDE_UNDEFINED].
+        rowsPerImage: u32 = cast(u32) (4294967295);
+    }
+
+    // Default values can be set using `WGPU_VERTEX_ATTRIBUTE_INIT` as initializer.
+    WGPUVertexAttribute :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to ([WGPUVertexFormat])0.
+        format: WGPUVertexFormat;
+        // The `INIT` macro sets this to `0`.
+        offset: u64;
+        // The `INIT` macro sets this to `0`.
+        shaderLocation: u32;
+    }
+
+    // Default values can be set using `WGPU_BIND_GROUP_ENTRY_INIT` as initializer.
+    WGPUBindGroupEntry :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // Binding index in the bind group.
+        //
+        // The `INIT` macro sets this to `0`.
+        binding: u32;
+        // Set this if the binding is a buffer object. Otherwise must be null.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        buffer: WGPUBuffer;
+        // If the binding is a buffer, this is the byte offset of the binding range. Otherwise ignored.
+        //
+        // The `INIT` macro sets this to `0`.
+        offset: u64;
+        // If the binding is a buffer, this is the byte size of the binding range ([WGPU_WHOLE_SIZE] means
+        // the binding ends at the end of the buffer). Otherwise ignored.
+        //
+        // The `INIT` macro sets this to [WGPU_WHOLE_SIZE].
+        size: u64 = cast(u64) (0xffffffffffffffff);
+        // Set this if the binding is a sampler object. Otherwise must be null.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        sampler: WGPUSampler;
+        // Set this if the binding is a texture view object. Otherwise must be null.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        textureView: WGPUTextureView;
+    }
+
+    // Default values can be set using `WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT` as initializer.
+    WGPUBindGroupLayoutEntry :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to `0`.
+        binding: u32;
+        // The `INIT` macro sets this to `WGPUShaderStage_None`.
+        visibility: WGPUShaderStage = cast(WGPUShaderStage) (WGPUShaderStage_None);
+        // If non-zero, this entry defines a binding array with this size.
+        //
+        // The `INIT` macro sets this to `0`.
+        bindingArraySize: u32;
+        // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
+        buffer: WGPUBufferBindingLayout;
+        // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
+        sampler: WGPUSamplerBindingLayout;
+        // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
+        texture: WGPUTextureBindingLayout;
+        // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
+        storageTexture: WGPUStorageTextureBindingLayout;
+    }
+
+    // Struct holding a future to wait on, and a `completed` boolean flag.
+    //
+    // Default values can be set using `WGPU_FUTURE_WAIT_INFO_INIT` as initializer.
+    WGPUFutureWaitInfo :: struct {
+        // The future to wait on.
+        //
+        // The `INIT` macro sets this to `WGPU_FUTURE_INIT`.
+        future: WGPUFuture #align 8;
+        // Whether or not the future completed.
+        //
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        completed: WGPUBool;
+    }
+
+    // Default values can be set using `WGPU_LIMITS_INIT` as initializer.
+    WGPULimits :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxTextureDimension1D: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxTextureDimension2D: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxTextureDimension3D: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxTextureArrayLayers: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxBindGroups: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxBindGroupsPlusVertexBuffers: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxBindingsPerBindGroup: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxDynamicUniformBuffersPerPipelineLayout: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxDynamicStorageBuffersPerPipelineLayout: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxSampledTexturesPerShaderStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxSamplersPerShaderStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageBuffersPerShaderStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxStorageTexturesPerShaderStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxUniformBuffersPerShaderStage: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U64_UNDEFINED].
+        maxUniformBufferBindingSize: u64 = cast(u64) (0xffffffffffffffff);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U64_UNDEFINED].
+        maxStorageBufferBindingSize: u64 = cast(u64) (0xffffffffffffffff);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        minUniformBufferOffsetAlignment: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        minStorageBufferOffsetAlignment: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxVertexBuffers: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U64_UNDEFINED].
+        maxBufferSize: u64 = cast(u64) (0xffffffffffffffff);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxVertexAttributes: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxVertexBufferArrayStride: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxInterStageShaderVariables: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxColorAttachments: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxColorAttachmentBytesPerSample: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeWorkgroupStorageSize: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeInvocationsPerWorkgroup: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeWorkgroupSizeX: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeWorkgroupSizeY: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeWorkgroupSizeZ: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxComputeWorkgroupsPerDimension: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
+        maxImmediateSize: u32 = cast(u32) (4294967295);
+    }
+
+    // Default values can be set using `WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT` as initializer.
+    WGPURenderPassColorAttachment :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // If `NULL`, indicates a hole in the parent `WGPURenderPassDescriptor::colorAttachments` array.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        view: WGPUTextureView;
+        // The `INIT` macro sets this to [WGPU_DEPTH_SLICE_UNDEFINED].
+        depthSlice: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `NULL`.
+        resolveTarget: WGPUTextureView;
+        // The `INIT` macro sets this to `WGPULoadOp_Undefined`.
+        loadOp: WGPULoadOp = cast(WGPULoadOp) (WGPULoadOp.WGPULoadOp_Undefined);
+        // The `INIT` macro sets this to `WGPUStoreOp_Undefined`.
+        storeOp: WGPUStoreOp = cast(WGPUStoreOp) (WGPUStoreOp.WGPUStoreOp_Undefined);
+        // The `INIT` macro sets this to `WGPU_COLOR_INIT`.
+        clearValue: WGPUColor;
+    }
+
+    // Default values can be set using `WGPU_TEXEL_COPY_BUFFER_INFO_INIT` as initializer.
+    WGPUTexelCopyBufferInfo :: struct {
+        // The `INIT` macro sets this to `WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT`.
+        layout: WGPUTexelCopyBufferLayout = .{ 0, cast(u32) (4294967295), cast(u32) (4294967295) } #align 8;
+        // The `INIT` macro sets this to `NULL`.
+        buffer: WGPUBuffer;
+    }
+
+    // Default values can be set using `WGPU_COLOR_TARGET_STATE_INIT` as initializer.
+    WGPUColorTargetState :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The texture format of the target. If `WGPUTextureFormat_Undefined`, indicates a "hole" in the
+        // parent [WGPUFragmentState] `targets` array: the pipeline does not output a value at this
+        // `location`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `NULL`.
+        blend: *WGPUBlendState;
+        // The `INIT` macro sets this to `WGPUColorWriteMask_All`.
+        writeMask: WGPUColorWriteMask = cast(WGPUColorWriteMask) (WGPUColorWriteMask_All);
+    }
 }
 
-// Default values can be set using `WGPU_BUFFER_DESCRIPTOR_INIT` as initializer.
-WGPUBufferDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // The `INIT` macro sets this to `WGPUBufferUsage_None`.
-    usage: WGPUBufferUsage = cast(WGPUBufferUsage) (WGPUBufferUsage_None);
-    // The `INIT` macro sets this to `0`.
-    size: u64;
-    // When true, the buffer is mapped in write mode at creation. It should thus be unmapped once its
-    // initial data has been written.
-    //
-    // **Note:** Mapping at creation does **not** require the usage `WGPUBufferUsage_MapWrite`.
-    //
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    mappedAtCreation: WGPUBool;
-}
+#if ARCHITECTURE == .X86 {
+    // Default values can be set using `WGPU_BUFFER_DESCRIPTOR_INIT` as initializer.
+    WGPUBufferDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `WGPUBufferUsage_None`.
+        usage: WGPUBufferUsage = cast(WGPUBufferUsage) (WGPUBufferUsage_None);
+        // The `INIT` macro sets this to `0`.
+        size: u64;
+        // When true, the buffer is mapped in write mode at creation. It should thus be unmapped once its
+        // initial data has been written.
+        //
+        // **Note:** Mapping at creation does **not** require the usage `WGPUBufferUsage_MapWrite`.
+        //
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        mappedAtCreation: WGPUBool;
+    }
 
-// An RGBA color. Represents a `f32`, `i32`, or `u32` color using `DoubleAsSupertype`.
-//
-// If any channel is non-finite, produces a `NonFiniteFloatValueError`.
-//
-// Default values can be set using `WGPU_COLOR_INIT` as initializer.
-WGPUColor :: struct {
-    // The `INIT` macro sets this to `0.`.
-    r: float64 #align 8;
-    // The `INIT` macro sets this to `0.`.
-    g: float64;
-    // The `INIT` macro sets this to `0.`.
-    b: float64;
-    // The `INIT` macro sets this to `0.`.
-    a: float64;
-}
+    // This is an `ImplementationAllocatedStructChain` root. Arbitrary chains must be handled gracefully
+    // by the application!
+    //
+    // Default values can be set using `WGPU_COMPILATION_MESSAGE_INIT` as initializer.
+    WGPUCompilationMessage :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // A `LocalizableHumanReadableMessageString`.
+        //
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        message: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Severity level of the message.
+        //
+        // The `INIT` macro sets this to ([WGPUCompilationMessageType])0.
+        type: WGPUCompilationMessageType;
+        // Line number where the message is attached, starting at 1.
+        //
+        // The `INIT` macro sets this to `0`.
+        lineNum: u64;
+        // Offset in UTF-8 code units (bytes) from the beginning of the line, starting at 1.
+        //
+        // The `INIT` macro sets this to `0`.
+        linePos: u64;
+        // Offset in UTF-8 code units (bytes) from the beginning of the shader code, starting at 0.
+        //
+        // The `INIT` macro sets this to `0`.
+        offset: u64;
+        // Length in UTF-8 code units (bytes) of the span the message corresponds to.
+        //
+        // The `INIT` macro sets this to `0`.
+        length: u64;
+    }
 
-// Default values can be set using `WGPU_COMMAND_BUFFER_DESCRIPTOR_INIT` as initializer.
-WGPUCommandBufferDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-}
+    // Default values can be set using `WGPU_CONSTANT_ENTRY_INIT` as initializer.
+    WGPUConstantEntry :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        key: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Represents a WGSL numeric or boolean value using `DoubleAsSupertype`.
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `0.`.
+        value: float64;
+    }
 
-// Default values can be set using `WGPU_COMMAND_ENCODER_DESCRIPTOR_INIT` as initializer.
-WGPUCommandEncoderDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
+    // Filled by [wgpuSurfaceGetCapabilities] with what's supported for [wgpuSurfaceConfigure] for a
+    // pair of [WGPUSurface] and [WGPUAdapter].
     //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-}
+    // Default values can be set using `WGPU_SURFACE_CAPABILITIES_INIT` as initializer.
+    WGPUSurfaceCapabilities :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The bit set of supported [WGPUTextureUsage] bits. Guaranteed to contain
+        // `WGPUTextureUsage_RenderAttachment`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureUsage_None`.
+        usages: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
+        // Array count for `formats`. The `INIT` macro sets this to 0.
+        formatCount: u32;
+        // A list of supported [WGPUTextureFormat] values, in order of preference.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        formats: *WGPUTextureFormat;
+        // Array count for `presentModes`. The `INIT` macro sets this to 0.
+        presentModeCount: u32;
+        // A list of supported [WGPUPresentMode] values. Guaranteed to contain `WGPUPresentMode_Fifo`.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        presentModes: *WGPUPresentMode;
+        // Array count for `alphaModes`. The `INIT` macro sets this to 0.
+        alphaModeCount: u32;
+        // A list of supported [WGPUCompositeAlphaMode] values. `WGPUCompositeAlphaMode_Auto` will be an
+        // alias for the first element and will never be present in this array.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        alphaModes: *WGPUCompositeAlphaMode;
+    }
 
-// **Note:** While Compatibility Mode is optional to implement, this extension struct is required to
-// be supported (for both queries and requests) and behave as defined in the WebGPU spec.
-//
-// Default values can be set using `WGPU_COMPATIBILITY_MODE_LIMITS_INIT` as initializer.
-WGPUCompatibilityModeLimits :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_CompatibilityModeLimits } #align 8;
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxStorageBuffersInVertexStage: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxStorageTexturesInVertexStage: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxStorageBuffersInFragmentStage: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxStorageTexturesInFragmentStage: u32 = cast(u32) (4294967295);
-}
+    // Options to [wgpuSurfaceConfigure] for defining how a [WGPUSurface] will be rendered to and
+    // presented to the user. See `Surface-Configuration` for more details.
+    //
+    // Default values can be set using `WGPU_SURFACE_CONFIGURATION_INIT` as initializer.
+    WGPUSurfaceConfiguration :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The [WGPUDevice] to use to render to surface's textures.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        device: WGPUDevice;
+        // The [WGPUTextureFormat] of the surface's textures.
+        //
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The [WGPUTextureUsage] of the surface's textures.
+        //
+        // The `INIT` macro sets this to `WGPUTextureUsage_RenderAttachment`.
+        usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_RenderAttachment);
+        // The width of the surface's textures.
+        //
+        // The `INIT` macro sets this to `0`.
+        width: u32;
+        // The height of the surface's textures.
+        //
+        // The `INIT` macro sets this to `0`.
+        height: u32;
+        // Array count for `viewFormats`. The `INIT` macro sets this to 0.
+        viewFormatCount: u32;
+        // The additional [WGPUTextureFormat] for [WGPUTextureView] format reinterpretation of the
+        // surface's textures.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        viewFormats: *WGPUTextureFormat;
+        // How the surface's frames will be composited on the screen.
+        //
+        // If set to `WGPUCompositeAlphaMode_Auto`, [defaults] to `WGPUCompositeAlphaMode_Inherit` in
+        // native (allowing the mode to be configured externally), and to `WGPUCompositeAlphaMode_Opaque`
+        // in Wasm.
+        //
+        // The `INIT` macro sets this to `WGPUCompositeAlphaMode_Auto`.
+        alphaMode: WGPUCompositeAlphaMode = cast(WGPUCompositeAlphaMode) (WGPUCompositeAlphaMode.WGPUCompositeAlphaMode_Auto);
+        // When and in which order the surface's frames will be shown on the screen.
+        //
+        // If set to `WGPUPresentMode_Undefined`, defaults (`SentinelValues`) to `WGPUPresentMode_Fifo`.
+        //
+        // The `INIT` macro sets this to `WGPUPresentMode_Undefined`.
+        presentMode: WGPUPresentMode = cast(WGPUPresentMode) (WGPUPresentMode.WGPUPresentMode_Undefined);
+    }
 
-// This is an `ImplementationAllocatedStructChain` root. Arbitrary chains must be handled gracefully
-// by the application!
-//
-// Default values can be set using `WGPU_COMPILATION_MESSAGE_INIT` as initializer.
-WGPUCompilationMessage :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // A `LocalizableHumanReadableMessageString`.
-    //
-    // This is an `OutputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    message: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // Severity level of the message.
-    //
-    // The `INIT` macro sets this to ([WGPUCompilationMessageType])0.
-    type: WGPUCompilationMessageType;
-    // Line number where the message is attached, starting at 1.
-    //
-    // The `INIT` macro sets this to `0`.
-    lineNum: u64;
-    // Offset in UTF-8 code units (bytes) from the beginning of the line, starting at 1.
-    //
-    // The `INIT` macro sets this to `0`.
-    linePos: u64;
-    // Offset in UTF-8 code units (bytes) from the beginning of the shader code, starting at 0.
-    //
-    // The `INIT` macro sets this to `0`.
-    offset: u64;
-    // Length in UTF-8 code units (bytes) of the span the message corresponds to.
-    //
-    // The `INIT` macro sets this to `0`.
-    length: u64;
-}
+    // Default values can be set using `WGPU_TEXTURE_DESCRIPTOR_INIT` as initializer.
+    WGPUTextureDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `WGPUTextureUsage_None`.
+        usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
+        // If set to `WGPUTextureDimension_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUTextureDimension_2D`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureDimension_Undefined`.
+        dimension: WGPUTextureDimension = cast(WGPUTextureDimension) (WGPUTextureDimension.WGPUTextureDimension_Undefined);
+        // The `INIT` macro sets this to `WGPU_EXTENT_3D_INIT`.
+        size: WGPUExtent3D = .{ 0, 1, 1 };
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `1`.
+        mipLevelCount: u32 = cast(u32) (1);
+        // The `INIT` macro sets this to `1`.
+        sampleCount: u32 = cast(u32) (1);
+        // Array count for `viewFormats`. The `INIT` macro sets this to 0.
+        viewFormatCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        viewFormats: *WGPUTextureFormat;
+    }
 
-// Default values can be set using `WGPU_CONSTANT_ENTRY_INIT` as initializer.
-WGPUConstantEntry :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
+    // If `attributes` is empty *and* `stepMode` is `WGPUVertexStepMode_Undefined`, indicates a "hole"
+    // in the parent [WGPUVertexState] `buffers` array, with behavior equivalent to `null` in the JS
+    // API.
     //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    key: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // Represents a WGSL numeric or boolean value using `DoubleAsSupertype`.
+    // If `attributes` is empty but `stepMode` is *not* `WGPUVertexStepMode_Undefined`, indicates a
+    // vertex buffer with no attributes, with behavior equivalent to `{ attributes: [] }` in the JS API.
+    // (TODO: If the JS API changes not to distinguish these cases, then this distinction doesn't matter
+    // and we can remove this documentation.)
     //
-    // If non-finite, produces a `NonFiniteFloatValueError`.
+    // If `stepMode` is `WGPUVertexStepMode_Undefined` but `attributes` is *not* empty, `stepMode`
+    // defaults (`SentinelValues`) to `WGPUVertexStepMode_Vertex`.
     //
-    // The `INIT` macro sets this to `0.`.
-    value: float64;
+    // Default values can be set using `WGPU_VERTEX_BUFFER_LAYOUT_INIT` as initializer.
+    WGPUVertexBufferLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // The `INIT` macro sets this to `WGPUVertexStepMode_Undefined`.
+        stepMode: WGPUVertexStepMode = cast(WGPUVertexStepMode) (WGPUVertexStepMode.WGPUVertexStepMode_Undefined);
+        // The `INIT` macro sets this to `0`.
+        arrayStride: u64;
+        // Array count for `attributes`. The `INIT` macro sets this to 0.
+        attributeCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        attributes: *WGPUVertexAttribute;
+    }
+
+    // Default values can be set using `WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT` as initializer.
+    WGPUTextureViewDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 4;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
+        dimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
+        // The `INIT` macro sets this to `0`.
+        baseMipLevel: u32;
+        // The `INIT` macro sets this to [WGPU_MIP_LEVEL_COUNT_UNDEFINED].
+        mipLevelCount: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `0`.
+        baseArrayLayer: u32;
+        // The `INIT` macro sets this to [WGPU_ARRAY_LAYER_COUNT_UNDEFINED].
+        arrayLayerCount: u32 = cast(u32) (4294967295);
+        // If set to `WGPUTextureAspect_Undefined`, defaults (`SentinelValues`) to `WGPUTextureAspect_All`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureAspect_Undefined`.
+        aspect: WGPUTextureAspect = cast(WGPUTextureAspect) (WGPUTextureAspect.WGPUTextureAspect_Undefined);
+        // The `INIT` macro sets this to `WGPUTextureUsage_None`.
+        usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
+    }
+} else #if ARCHITECTURE == .ARM || ARCHITECTURE == .WASM32 {
+    // Default values can be set using `WGPU_BUFFER_DESCRIPTOR_INIT` as initializer.
+    WGPUBufferDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `WGPUBufferUsage_None`.
+        usage: WGPUBufferUsage = cast(WGPUBufferUsage) (WGPUBufferUsage_None);
+        // The `INIT` macro sets this to `0`.
+        size: u64;
+        // When true, the buffer is mapped in write mode at creation. It should thus be unmapped once its
+        // initial data has been written.
+        //
+        // **Note:** Mapping at creation does **not** require the usage `WGPUBufferUsage_MapWrite`.
+        //
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        mappedAtCreation: WGPUBool;
+    }
+
+    // This is an `ImplementationAllocatedStructChain` root. Arbitrary chains must be handled gracefully
+    // by the application!
+    //
+    // Default values can be set using `WGPU_COMPILATION_MESSAGE_INIT` as initializer.
+    WGPUCompilationMessage :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // A `LocalizableHumanReadableMessageString`.
+        //
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        message: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Severity level of the message.
+        //
+        // The `INIT` macro sets this to ([WGPUCompilationMessageType])0.
+        type: WGPUCompilationMessageType;
+        // Line number where the message is attached, starting at 1.
+        //
+        // The `INIT` macro sets this to `0`.
+        lineNum: u64;
+        // Offset in UTF-8 code units (bytes) from the beginning of the line, starting at 1.
+        //
+        // The `INIT` macro sets this to `0`.
+        linePos: u64;
+        // Offset in UTF-8 code units (bytes) from the beginning of the shader code, starting at 0.
+        //
+        // The `INIT` macro sets this to `0`.
+        offset: u64;
+        // Length in UTF-8 code units (bytes) of the span the message corresponds to.
+        //
+        // The `INIT` macro sets this to `0`.
+        length: u64;
+    }
+
+    // Default values can be set using `WGPU_CONSTANT_ENTRY_INIT` as initializer.
+    WGPUConstantEntry :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        key: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // Represents a WGSL numeric or boolean value using `DoubleAsSupertype`.
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `0.`.
+        value: float64;
+    }
+
+    // Filled by [wgpuSurfaceGetCapabilities] with what's supported for [wgpuSurfaceConfigure] for a
+    // pair of [WGPUSurface] and [WGPUAdapter].
+    //
+    // Default values can be set using `WGPU_SURFACE_CAPABILITIES_INIT` as initializer.
+    WGPUSurfaceCapabilities :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The bit set of supported [WGPUTextureUsage] bits. Guaranteed to contain
+        // `WGPUTextureUsage_RenderAttachment`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureUsage_None`.
+        usages: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
+        // Array count for `formats`. The `INIT` macro sets this to 0.
+        formatCount: u32;
+        // A list of supported [WGPUTextureFormat] values, in order of preference.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        formats: *WGPUTextureFormat;
+        // Array count for `presentModes`. The `INIT` macro sets this to 0.
+        presentModeCount: u32;
+        // A list of supported [WGPUPresentMode] values. Guaranteed to contain `WGPUPresentMode_Fifo`.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        presentModes: *WGPUPresentMode;
+        // Array count for `alphaModes`. The `INIT` macro sets this to 0.
+        alphaModeCount: u32;
+        // A list of supported [WGPUCompositeAlphaMode] values. `WGPUCompositeAlphaMode_Auto` will be an
+        // alias for the first element and will never be present in this array.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        alphaModes: *WGPUCompositeAlphaMode;
+    }
+
+    // Options to [wgpuSurfaceConfigure] for defining how a [WGPUSurface] will be rendered to and
+    // presented to the user. See `Surface-Configuration` for more details.
+    //
+    // Default values can be set using `WGPU_SURFACE_CONFIGURATION_INIT` as initializer.
+    WGPUSurfaceConfiguration :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The [WGPUDevice] to use to render to surface's textures.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        device: WGPUDevice;
+        // The [WGPUTextureFormat] of the surface's textures.
+        //
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The [WGPUTextureUsage] of the surface's textures.
+        //
+        // The `INIT` macro sets this to `WGPUTextureUsage_RenderAttachment`.
+        usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_RenderAttachment);
+        // The width of the surface's textures.
+        //
+        // The `INIT` macro sets this to `0`.
+        width: u32;
+        // The height of the surface's textures.
+        //
+        // The `INIT` macro sets this to `0`.
+        height: u32;
+        // Array count for `viewFormats`. The `INIT` macro sets this to 0.
+        viewFormatCount: u32;
+        // The additional [WGPUTextureFormat] for [WGPUTextureView] format reinterpretation of the
+        // surface's textures.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        viewFormats: *WGPUTextureFormat;
+        // How the surface's frames will be composited on the screen.
+        //
+        // If set to `WGPUCompositeAlphaMode_Auto`, [defaults] to `WGPUCompositeAlphaMode_Inherit` in
+        // native (allowing the mode to be configured externally), and to `WGPUCompositeAlphaMode_Opaque`
+        // in Wasm.
+        //
+        // The `INIT` macro sets this to `WGPUCompositeAlphaMode_Auto`.
+        alphaMode: WGPUCompositeAlphaMode = cast(WGPUCompositeAlphaMode) (WGPUCompositeAlphaMode.WGPUCompositeAlphaMode_Auto);
+        // When and in which order the surface's frames will be shown on the screen.
+        //
+        // If set to `WGPUPresentMode_Undefined`, defaults (`SentinelValues`) to `WGPUPresentMode_Fifo`.
+        //
+        // The `INIT` macro sets this to `WGPUPresentMode_Undefined`.
+        presentMode: WGPUPresentMode = cast(WGPUPresentMode) (WGPUPresentMode.WGPUPresentMode_Undefined);
+    }
+
+    // Default values can be set using `WGPU_TEXTURE_DESCRIPTOR_INIT` as initializer.
+    WGPUTextureDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `WGPUTextureUsage_None`.
+        usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
+        // If set to `WGPUTextureDimension_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUTextureDimension_2D`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureDimension_Undefined`.
+        dimension: WGPUTextureDimension = cast(WGPUTextureDimension) (WGPUTextureDimension.WGPUTextureDimension_Undefined);
+        // The `INIT` macro sets this to `WGPU_EXTENT_3D_INIT`.
+        size: WGPUExtent3D = .{ 0, 1, 1 };
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `1`.
+        mipLevelCount: u32 = cast(u32) (1);
+        // The `INIT` macro sets this to `1`.
+        sampleCount: u32 = cast(u32) (1);
+        // Array count for `viewFormats`. The `INIT` macro sets this to 0.
+        viewFormatCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        viewFormats: *WGPUTextureFormat;
+    }
+
+    // If `attributes` is empty *and* `stepMode` is `WGPUVertexStepMode_Undefined`, indicates a "hole"
+    // in the parent [WGPUVertexState] `buffers` array, with behavior equivalent to `null` in the JS
+    // API.
+    //
+    // If `attributes` is empty but `stepMode` is *not* `WGPUVertexStepMode_Undefined`, indicates a
+    // vertex buffer with no attributes, with behavior equivalent to `{ attributes: [] }` in the JS API.
+    // (TODO: If the JS API changes not to distinguish these cases, then this distinction doesn't matter
+    // and we can remove this documentation.)
+    //
+    // If `stepMode` is `WGPUVertexStepMode_Undefined` but `attributes` is *not* empty, `stepMode`
+    // defaults (`SentinelValues`) to `WGPUVertexStepMode_Vertex`.
+    //
+    // Default values can be set using `WGPU_VERTEX_BUFFER_LAYOUT_INIT` as initializer.
+    WGPUVertexBufferLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to `WGPUVertexStepMode_Undefined`.
+        stepMode: WGPUVertexStepMode = cast(WGPUVertexStepMode) (WGPUVertexStepMode.WGPUVertexStepMode_Undefined);
+        // The `INIT` macro sets this to `0`.
+        arrayStride: u64;
+        // Array count for `attributes`. The `INIT` macro sets this to 0.
+        attributeCount: u32;
+        // The `INIT` macro sets this to `NULL`.
+        attributes: *WGPUVertexAttribute;
+    }
+
+    // Default values can be set using `WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT` as initializer.
+    WGPUTextureViewDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u32) (4294967295) };
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
+        dimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
+        // The `INIT` macro sets this to `0`.
+        baseMipLevel: u32;
+        // The `INIT` macro sets this to [WGPU_MIP_LEVEL_COUNT_UNDEFINED].
+        mipLevelCount: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `0`.
+        baseArrayLayer: u32;
+        // The `INIT` macro sets this to [WGPU_ARRAY_LAYER_COUNT_UNDEFINED].
+        arrayLayerCount: u32 = cast(u32) (4294967295);
+        // If set to `WGPUTextureAspect_Undefined`, defaults (`SentinelValues`) to `WGPUTextureAspect_All`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureAspect_Undefined`.
+        aspect: WGPUTextureAspect = cast(WGPUTextureAspect) (WGPUTextureAspect.WGPUTextureAspect_Undefined);
+        // The `INIT` macro sets this to `WGPUTextureUsage_None`.
+        usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
+    }
+} else {
+    // Default values can be set using `WGPU_BUFFER_DESCRIPTOR_INIT` as initializer.
+    WGPUBufferDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // The `INIT` macro sets this to `WGPUBufferUsage_None`.
+        usage: WGPUBufferUsage = cast(WGPUBufferUsage) (WGPUBufferUsage_None);
+        // The `INIT` macro sets this to `0`.
+        size: u64;
+        // When true, the buffer is mapped in write mode at creation. It should thus be unmapped once its
+        // initial data has been written.
+        //
+        // **Note:** Mapping at creation does **not** require the usage `WGPUBufferUsage_MapWrite`.
+        //
+        // The `INIT` macro sets this to `WGPU_FALSE`.
+        mappedAtCreation: WGPUBool;
+    }
+
+    // This is an `ImplementationAllocatedStructChain` root. Arbitrary chains must be handled gracefully
+    // by the application!
+    //
+    // Default values can be set using `WGPU_COMPILATION_MESSAGE_INIT` as initializer.
+    WGPUCompilationMessage :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // A `LocalizableHumanReadableMessageString`.
+        //
+        // This is an `OutputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        message: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // Severity level of the message.
+        //
+        // The `INIT` macro sets this to ([WGPUCompilationMessageType])0.
+        type: WGPUCompilationMessageType;
+        // Line number where the message is attached, starting at 1.
+        //
+        // The `INIT` macro sets this to `0`.
+        lineNum: u64;
+        // Offset in UTF-8 code units (bytes) from the beginning of the line, starting at 1.
+        //
+        // The `INIT` macro sets this to `0`.
+        linePos: u64;
+        // Offset in UTF-8 code units (bytes) from the beginning of the shader code, starting at 0.
+        //
+        // The `INIT` macro sets this to `0`.
+        offset: u64;
+        // Length in UTF-8 code units (bytes) of the span the message corresponds to.
+        //
+        // The `INIT` macro sets this to `0`.
+        length: u64;
+    }
+
+    // Default values can be set using `WGPU_CONSTANT_ENTRY_INIT` as initializer.
+    WGPUConstantEntry :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        key: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // Represents a WGSL numeric or boolean value using `DoubleAsSupertype`.
+        //
+        // If non-finite, produces a `NonFiniteFloatValueError`.
+        //
+        // The `INIT` macro sets this to `0.`.
+        value: float64;
+    }
+
+    // Filled by [wgpuSurfaceGetCapabilities] with what's supported for [wgpuSurfaceConfigure] for a
+    // pair of [WGPUSurface] and [WGPUAdapter].
+    //
+    // Default values can be set using `WGPU_SURFACE_CAPABILITIES_INIT` as initializer.
+    WGPUSurfaceCapabilities :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The bit set of supported [WGPUTextureUsage] bits. Guaranteed to contain
+        // `WGPUTextureUsage_RenderAttachment`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureUsage_None`.
+        usages: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
+        // Array count for `formats`. The `INIT` macro sets this to 0.
+        formatCount: u64;
+        // A list of supported [WGPUTextureFormat] values, in order of preference.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        formats: *WGPUTextureFormat;
+        // Array count for `presentModes`. The `INIT` macro sets this to 0.
+        presentModeCount: u64;
+        // A list of supported [WGPUPresentMode] values. Guaranteed to contain `WGPUPresentMode_Fifo`.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        presentModes: *WGPUPresentMode;
+        // Array count for `alphaModes`. The `INIT` macro sets this to 0.
+        alphaModeCount: u64;
+        // A list of supported [WGPUCompositeAlphaMode] values. `WGPUCompositeAlphaMode_Auto` will be an
+        // alias for the first element and will never be present in this array.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        alphaModes: *WGPUCompositeAlphaMode;
+    }
+
+    // Options to [wgpuSurfaceConfigure] for defining how a [WGPUSurface] will be rendered to and
+    // presented to the user. See `Surface-Configuration` for more details.
+    //
+    // Default values can be set using `WGPU_SURFACE_CONFIGURATION_INIT` as initializer.
+    WGPUSurfaceConfiguration :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The [WGPUDevice] to use to render to surface's textures.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        device: WGPUDevice;
+        // The [WGPUTextureFormat] of the surface's textures.
+        //
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The [WGPUTextureUsage] of the surface's textures.
+        //
+        // The `INIT` macro sets this to `WGPUTextureUsage_RenderAttachment`.
+        usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_RenderAttachment);
+        // The width of the surface's textures.
+        //
+        // The `INIT` macro sets this to `0`.
+        width: u32;
+        // The height of the surface's textures.
+        //
+        // The `INIT` macro sets this to `0`.
+        height: u32;
+        // Array count for `viewFormats`. The `INIT` macro sets this to 0.
+        viewFormatCount: u64;
+        // The additional [WGPUTextureFormat] for [WGPUTextureView] format reinterpretation of the
+        // surface's textures.
+        //
+        // The `INIT` macro sets this to `NULL`.
+        viewFormats: *WGPUTextureFormat;
+        // How the surface's frames will be composited on the screen.
+        //
+        // If set to `WGPUCompositeAlphaMode_Auto`, [defaults] to `WGPUCompositeAlphaMode_Inherit` in
+        // native (allowing the mode to be configured externally), and to `WGPUCompositeAlphaMode_Opaque`
+        // in Wasm.
+        //
+        // The `INIT` macro sets this to `WGPUCompositeAlphaMode_Auto`.
+        alphaMode: WGPUCompositeAlphaMode = cast(WGPUCompositeAlphaMode) (WGPUCompositeAlphaMode.WGPUCompositeAlphaMode_Auto);
+        // When and in which order the surface's frames will be shown on the screen.
+        //
+        // If set to `WGPUPresentMode_Undefined`, defaults (`SentinelValues`) to `WGPUPresentMode_Fifo`.
+        //
+        // The `INIT` macro sets this to `WGPUPresentMode_Undefined`.
+        presentMode: WGPUPresentMode = cast(WGPUPresentMode) (WGPUPresentMode.WGPUPresentMode_Undefined);
+    }
+
+    // Default values can be set using `WGPU_TEXTURE_DESCRIPTOR_INIT` as initializer.
+    WGPUTextureDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // The `INIT` macro sets this to `WGPUTextureUsage_None`.
+        usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
+        // If set to `WGPUTextureDimension_Undefined`, defaults (`SentinelValues`) to
+        // `WGPUTextureDimension_2D`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureDimension_Undefined`.
+        dimension: WGPUTextureDimension = cast(WGPUTextureDimension) (WGPUTextureDimension.WGPUTextureDimension_Undefined);
+        // The `INIT` macro sets this to `WGPU_EXTENT_3D_INIT`.
+        size: WGPUExtent3D = .{ 0, 1, 1 };
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `1`.
+        mipLevelCount: u32 = cast(u32) (1);
+        // The `INIT` macro sets this to `1`.
+        sampleCount: u32 = cast(u32) (1);
+        // Array count for `viewFormats`. The `INIT` macro sets this to 0.
+        viewFormatCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        viewFormats: *WGPUTextureFormat;
+    }
+
+    // If `attributes` is empty *and* `stepMode` is `WGPUVertexStepMode_Undefined`, indicates a "hole"
+    // in the parent [WGPUVertexState] `buffers` array, with behavior equivalent to `null` in the JS
+    // API.
+    //
+    // If `attributes` is empty but `stepMode` is *not* `WGPUVertexStepMode_Undefined`, indicates a
+    // vertex buffer with no attributes, with behavior equivalent to `{ attributes: [] }` in the JS API.
+    // (TODO: If the JS API changes not to distinguish these cases, then this distinction doesn't matter
+    // and we can remove this documentation.)
+    //
+    // If `stepMode` is `WGPUVertexStepMode_Undefined` but `attributes` is *not* empty, `stepMode`
+    // defaults (`SentinelValues`) to `WGPUVertexStepMode_Vertex`.
+    //
+    // Default values can be set using `WGPU_VERTEX_BUFFER_LAYOUT_INIT` as initializer.
+    WGPUVertexBufferLayout :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // The `INIT` macro sets this to `WGPUVertexStepMode_Undefined`.
+        stepMode: WGPUVertexStepMode = cast(WGPUVertexStepMode) (WGPUVertexStepMode.WGPUVertexStepMode_Undefined);
+        // The `INIT` macro sets this to `0`.
+        arrayStride: u64;
+        // Array count for `attributes`. The `INIT` macro sets this to 0.
+        attributeCount: u64;
+        // The `INIT` macro sets this to `NULL`.
+        attributes: *WGPUVertexAttribute;
+    }
+
+    // Default values can be set using `WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT` as initializer.
+    WGPUTextureViewDescriptor :: struct {
+        nextInChain: *WGPUChainedStruct #align 8;
+        // This is a `NonNullInputString`.
+        //
+        // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
+        label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
+        // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
+        format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
+        // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
+        dimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
+        // The `INIT` macro sets this to `0`.
+        baseMipLevel: u32;
+        // The `INIT` macro sets this to [WGPU_MIP_LEVEL_COUNT_UNDEFINED].
+        mipLevelCount: u32 = cast(u32) (4294967295);
+        // The `INIT` macro sets this to `0`.
+        baseArrayLayer: u32;
+        // The `INIT` macro sets this to [WGPU_ARRAY_LAYER_COUNT_UNDEFINED].
+        arrayLayerCount: u32 = cast(u32) (4294967295);
+        // If set to `WGPUTextureAspect_Undefined`, defaults (`SentinelValues`) to `WGPUTextureAspect_All`.
+        //
+        // The `INIT` macro sets this to `WGPUTextureAspect_Undefined`.
+        aspect: WGPUTextureAspect = cast(WGPUTextureAspect) (WGPUTextureAspect.WGPUTextureAspect_Undefined);
+        // The `INIT` macro sets this to `WGPUTextureUsage_None`.
+        usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
+    }
 }
 
 // Default values can be set using `WGPU_EXTENT_3D_INIT` as initializer.
@@ -324,55 +3513,6 @@ WGPUExtent3D :: struct {
     depthOrArrayLayers: u32 = cast(u32) (1);
 }
 
-// Chained in an [WGPUBindGroupEntry] to set it to an [WGPUExternalTexture]. This must have a
-// corresponding [WGPUExternalTextureBindingLayout] in the [WGPUBindGroupLayout].
-//
-// Default values can be set using `WGPU_EXTERNAL_TEXTURE_BINDING_ENTRY_INIT` as initializer.
-WGPUExternalTextureBindingEntry :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ExternalTextureBindingEntry } #align 8;
-    // The `INIT` macro sets this to `NULL`.
-    externalTexture: WGPUExternalTexture;
-}
-
-// Chained in [WGPUBindGroupLayoutEntry] to specify that the corresponding entries in an
-// [WGPUBindGroup] will contain an [WGPUExternalTexture].
-//
-// Default values can be set using `WGPU_EXTERNAL_TEXTURE_BINDING_LAYOUT_INIT` as initializer.
-WGPUExternalTextureBindingLayout :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ExternalTextureBindingLayout } #align 8;
-}
-
-// Opaque handle to an asynchronous operation. See `Asynchronous-Operations` for more information.
-//
-// Default values can be set using `WGPU_FUTURE_INIT` as initializer.
-WGPUFuture :: struct {
-    // Opaque id of the [WGPUFuture]
-    //
-    // The `INIT` macro sets this to `0`.
-    id: u64 #align 8;
-}
-
-// Default values can be set using `WGPU_INSTANCE_LIMITS_INIT` as initializer.
-WGPUInstanceLimits :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The maximum number [WGPUFutureWaitInfo] supported in a call to ::wgpuInstanceWaitAny with
-    // `timeoutNS > 0`.
-    //
-    // The `INIT` macro sets this to `0`.
-    timedWaitAnyMaxCount: u64;
-}
-
-// Default values can be set using `WGPU_MULTISAMPLE_STATE_INIT` as initializer.
-WGPUMultisampleState :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The `INIT` macro sets this to `1`.
-    count: u32 = cast(u32) (1);
-    // The `INIT` macro sets this to `0xFFFFFFFF`.
-    mask: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    alphaToCoverageEnabled: WGPUBool;
-}
-
 // Default values can be set using `WGPU_ORIGIN_3D_INIT` as initializer.
 WGPUOrigin3D :: struct {
     // The `INIT` macro sets this to `0`.
@@ -381,237 +3521,6 @@ WGPUOrigin3D :: struct {
     y: u32;
     // The `INIT` macro sets this to `0`.
     z: u32;
-}
-
-// Default values can be set using `WGPU_PASS_TIMESTAMP_WRITES_INIT` as initializer.
-WGPUPassTimestampWrites :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Query set to write timestamps to.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    querySet: WGPUQuerySet;
-    // The `INIT` macro sets this to [WGPU_QUERY_SET_INDEX_UNDEFINED].
-    beginningOfPassWriteIndex: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_QUERY_SET_INDEX_UNDEFINED].
-    endOfPassWriteIndex: u32 = cast(u32) (4294967295);
-}
-
-// Default values can be set using `WGPU_PIPELINE_LAYOUT_DESCRIPTOR_INIT` as initializer.
-WGPUPipelineLayoutDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // Array count for `bindGroupLayouts`. The `INIT` macro sets this to 0.
-    bindGroupLayoutCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    bindGroupLayouts: *WGPUBindGroupLayout;
-    // The `INIT` macro sets this to `0`.
-    immediateSize: u32;
-}
-
-// Default values can be set using `WGPU_PRIMITIVE_STATE_INIT` as initializer.
-WGPUPrimitiveState :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // If set to `WGPUPrimitiveTopology_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUPrimitiveTopology_TriangleList`.
-    //
-    // The `INIT` macro sets this to `WGPUPrimitiveTopology_Undefined`.
-    topology: WGPUPrimitiveTopology = cast(WGPUPrimitiveTopology) (WGPUPrimitiveTopology.WGPUPrimitiveTopology_Undefined);
-    // The `INIT` macro sets this to `WGPUIndexFormat_Undefined`.
-    stripIndexFormat: WGPUIndexFormat = cast(WGPUIndexFormat) (WGPUIndexFormat.WGPUIndexFormat_Undefined);
-    // If set to `WGPUFrontFace_Undefined`, defaults (`SentinelValues`) to `WGPUFrontFace_CCW`.
-    //
-    // The `INIT` macro sets this to `WGPUFrontFace_Undefined`.
-    frontFace: WGPUFrontFace = cast(WGPUFrontFace) (WGPUFrontFace.WGPUFrontFace_Undefined);
-    // If set to `WGPUCullMode_Undefined`, defaults (`SentinelValues`) to `WGPUCullMode_None`.
-    //
-    // The `INIT` macro sets this to `WGPUCullMode_Undefined`.
-    cullMode: WGPUCullMode = cast(WGPUCullMode) (WGPUCullMode.WGPUCullMode_Undefined);
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    unclippedDepth: WGPUBool;
-}
-
-// Default values can be set using `WGPU_QUERY_SET_DESCRIPTOR_INIT` as initializer.
-WGPUQuerySetDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // The `INIT` macro sets this to ([WGPUQueryType])0.
-    type: WGPUQueryType;
-    // The `INIT` macro sets this to `0`.
-    count: u32;
-}
-
-// Default values can be set using `WGPU_QUEUE_DESCRIPTOR_INIT` as initializer.
-WGPUQueueDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-}
-
-// Default values can be set using `WGPU_RENDER_BUNDLE_DESCRIPTOR_INIT` as initializer.
-WGPURenderBundleDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-}
-
-// Default values can be set using `WGPU_RENDER_BUNDLE_ENCODER_DESCRIPTOR_INIT` as initializer.
-WGPURenderBundleEncoderDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // Array count for `colorFormats`. The `INIT` macro sets this to 0.
-    colorFormatCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    colorFormats: *WGPUTextureFormat;
-    // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
-    depthStencilFormat: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
-    // The `INIT` macro sets this to `1`.
-    sampleCount: u32 = cast(u32) (1);
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    depthReadOnly: WGPUBool;
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    stencilReadOnly: WGPUBool;
-}
-
-// Default values can be set using `WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT` as initializer.
-WGPURenderPassDepthStencilAttachment :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The `INIT` macro sets this to `NULL`.
-    view: WGPUTextureView;
-    // The `INIT` macro sets this to `WGPULoadOp_Undefined`.
-    depthLoadOp: WGPULoadOp = cast(WGPULoadOp) (WGPULoadOp.WGPULoadOp_Undefined);
-    // The `INIT` macro sets this to `WGPUStoreOp_Undefined`.
-    depthStoreOp: WGPUStoreOp = cast(WGPUStoreOp) (WGPUStoreOp.WGPUStoreOp_Undefined);
-    // This is a `NullableFloatingPointType`.
-    //
-    // If `NaN`, indicates an `undefined` value (as defined by the JS spec). Use
-    // [WGPU_DEPTH_CLEAR_VALUE_UNDEFINED] to indicate this semantically.
-    //
-    // If infinite, produces a `NonFiniteFloatValueError`.
-    //
-    // The `INIT` macro sets this to [WGPU_DEPTH_CLEAR_VALUE_UNDEFINED].
-    depthClearValue: float32 = 0h7FC00000;
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    depthReadOnly: WGPUBool;
-    // The `INIT` macro sets this to `WGPULoadOp_Undefined`.
-    stencilLoadOp: WGPULoadOp = cast(WGPULoadOp) (WGPULoadOp.WGPULoadOp_Undefined);
-    // The `INIT` macro sets this to `WGPUStoreOp_Undefined`.
-    stencilStoreOp: WGPUStoreOp = cast(WGPUStoreOp) (WGPUStoreOp.WGPUStoreOp_Undefined);
-    // The `INIT` macro sets this to `0`.
-    stencilClearValue: u32;
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    stencilReadOnly: WGPUBool;
-}
-
-// Default values can be set using `WGPU_RENDER_PASS_MAX_DRAW_COUNT_INIT` as initializer.
-WGPURenderPassMaxDrawCount :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_RenderPassMaxDrawCount } #align 8;
-    // The `INIT` macro sets this to `50000000`.
-    maxDrawCount: u64 = cast(u64) (50000000);
-}
-
-// Extension providing requestAdapter options for implementations with WebXR interop (i.e. Wasm).
-//
-// Default values can be set using `WGPU_REQUEST_ADAPTER_WEBXR_OPTIONS_INIT` as initializer.
-WGPURequestAdapterWebXROptions :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_RequestAdapterWebXROptions } #align 8;
-    // Sets the `xrCompatible` option in the JS API.
-    //
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    xrCompatible: WGPUBool;
-}
-
-// Default values can be set using `WGPU_SAMPLER_BINDING_LAYOUT_INIT` as initializer.
-WGPUSamplerBindingLayout :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // If set to `WGPUSamplerBindingType_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUSamplerBindingType_Filtering`.
-    //
-    // The `INIT` macro sets this to `WGPUSamplerBindingType_Undefined`.
-    type: WGPUSamplerBindingType = cast(WGPUSamplerBindingType) (WGPUSamplerBindingType.WGPUSamplerBindingType_Undefined);
-}
-
-// Default values can be set using `WGPU_SAMPLER_DESCRIPTOR_INIT` as initializer.
-WGPUSamplerDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // If set to `WGPUAddressMode_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUAddressMode_ClampToEdge`.
-    //
-    // The `INIT` macro sets this to `WGPUAddressMode_Undefined`.
-    addressModeU: WGPUAddressMode = cast(WGPUAddressMode) (WGPUAddressMode.WGPUAddressMode_Undefined);
-    // If set to `WGPUAddressMode_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUAddressMode_ClampToEdge`.
-    //
-    // The `INIT` macro sets this to `WGPUAddressMode_Undefined`.
-    addressModeV: WGPUAddressMode = cast(WGPUAddressMode) (WGPUAddressMode.WGPUAddressMode_Undefined);
-    // If set to `WGPUAddressMode_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUAddressMode_ClampToEdge`.
-    //
-    // The `INIT` macro sets this to `WGPUAddressMode_Undefined`.
-    addressModeW: WGPUAddressMode = cast(WGPUAddressMode) (WGPUAddressMode.WGPUAddressMode_Undefined);
-    // If set to `WGPUFilterMode_Undefined`, defaults (`SentinelValues`) to `WGPUFilterMode_Nearest`.
-    //
-    // The `INIT` macro sets this to `WGPUFilterMode_Undefined`.
-    magFilter: WGPUFilterMode = cast(WGPUFilterMode) (WGPUFilterMode.WGPUFilterMode_Undefined);
-    // If set to `WGPUFilterMode_Undefined`, defaults (`SentinelValues`) to `WGPUFilterMode_Nearest`.
-    //
-    // The `INIT` macro sets this to `WGPUFilterMode_Undefined`.
-    minFilter: WGPUFilterMode = cast(WGPUFilterMode) (WGPUFilterMode.WGPUFilterMode_Undefined);
-    // If set to `WGPUFilterMode_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUMipmapFilterMode_Nearest`.
-    //
-    // The `INIT` macro sets this to `WGPUMipmapFilterMode_Undefined`.
-    mipmapFilter: WGPUMipmapFilterMode = cast(WGPUMipmapFilterMode) (WGPUMipmapFilterMode.WGPUMipmapFilterMode_Undefined);
-    // TODO
-    //
-    // If non-finite, produces a `NonFiniteFloatValueError`.
-    //
-    // The `INIT` macro sets this to `0.f`.
-    lodMinClamp: float32;
-    // TODO
-    //
-    // If non-finite, produces a `NonFiniteFloatValueError`.
-    //
-    // The `INIT` macro sets this to `32.f`.
-    lodMaxClamp: float32 = cast(float32) (32.0);
-    // The `INIT` macro sets this to `WGPUCompareFunction_Undefined`.
-    compare: WGPUCompareFunction = cast(WGPUCompareFunction) (WGPUCompareFunction.WGPUCompareFunction_Undefined);
-    // The `INIT` macro sets this to `1`.
-    maxAnisotropy: u16 = cast(u16) (1);
-}
-
-// Default values can be set using `WGPU_SHADER_SOURCE_SPIRV_INIT` as initializer.
-WGPUShaderSourceSPIRV :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ShaderSourceSPIRV } #align 8;
-    // The `INIT` macro sets this to `0`.
-    codeSize: u32;
-    // The `INIT` macro sets this to `NULL`.
-    code: *u32;
-}
-
-// Default values can be set using `WGPU_SHADER_SOURCE_WGSL_INIT` as initializer.
-WGPUShaderSourceWGSL :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_ShaderSourceWGSL } #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    code: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
 }
 
 // Default values can be set using `WGPU_STENCIL_FACE_STATE_INIT` as initializer.
@@ -636,297 +3545,6 @@ WGPUStencilFaceState :: struct {
     //
     // The `INIT` macro sets this to `WGPUStencilOperation_Undefined`.
     passOp: WGPUStencilOperation = cast(WGPUStencilOperation) (WGPUStencilOperation.WGPUStencilOperation_Undefined);
-}
-
-// Default values can be set using `WGPU_STORAGE_TEXTURE_BINDING_LAYOUT_INIT` as initializer.
-WGPUStorageTextureBindingLayout :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // If set to `WGPUStorageTextureAccess_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUStorageTextureAccess_WriteOnly`.
-    //
-    // The `INIT` macro sets this to `WGPUStorageTextureAccess_Undefined`.
-    access: WGPUStorageTextureAccess = cast(WGPUStorageTextureAccess) (WGPUStorageTextureAccess.WGPUStorageTextureAccess_Undefined);
-    // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
-    format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
-    // If set to `WGPUTextureViewDimension_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUTextureViewDimension_2D`.
-    //
-    // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
-    viewDimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
-}
-
-// Default values can be set using `WGPU_SUPPORTED_FEATURES_INIT` as initializer.
-WGPUSupportedFeatures :: struct {
-    // Array count for `features`. The `INIT` macro sets this to 0.
-    featureCount: u64 #align 8;
-    // The `INIT` macro sets this to `NULL`.
-    features: *WGPUFeatureName;
-}
-
-// Default values can be set using `WGPU_SUPPORTED_INSTANCE_FEATURES_INIT` as initializer.
-WGPUSupportedInstanceFeatures :: struct {
-    // Array count for `features`. The `INIT` macro sets this to 0.
-    featureCount: u64 #align 8;
-    // The `INIT` macro sets this to `NULL`.
-    features: *WGPUInstanceFeatureName;
-}
-
-// Default values can be set using `WGPU_SUPPORTED_WGSL_LANGUAGE_FEATURES_INIT` as initializer.
-WGPUSupportedWGSLLanguageFeatures :: struct {
-    // Array count for `features`. The `INIT` macro sets this to 0.
-    featureCount: u64 #align 8;
-    // The `INIT` macro sets this to `NULL`.
-    features: *WGPUWGSLLanguageFeatureName;
-}
-
-// Filled by [wgpuSurfaceGetCapabilities] with what's supported for [wgpuSurfaceConfigure] for a
-// pair of [WGPUSurface] and [WGPUAdapter].
-//
-// Default values can be set using `WGPU_SURFACE_CAPABILITIES_INIT` as initializer.
-WGPUSurfaceCapabilities :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The bit set of supported [WGPUTextureUsage] bits. Guaranteed to contain
-    // `WGPUTextureUsage_RenderAttachment`.
-    //
-    // The `INIT` macro sets this to `WGPUTextureUsage_None`.
-    usages: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
-    // Array count for `formats`. The `INIT` macro sets this to 0.
-    formatCount: u64;
-    // A list of supported [WGPUTextureFormat] values, in order of preference.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    formats: *WGPUTextureFormat;
-    // Array count for `presentModes`. The `INIT` macro sets this to 0.
-    presentModeCount: u64;
-    // A list of supported [WGPUPresentMode] values. Guaranteed to contain `WGPUPresentMode_Fifo`.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    presentModes: *WGPUPresentMode;
-    // Array count for `alphaModes`. The `INIT` macro sets this to 0.
-    alphaModeCount: u64;
-    // A list of supported [WGPUCompositeAlphaMode] values. `WGPUCompositeAlphaMode_Auto` will be an
-    // alias for the first element and will never be present in this array.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    alphaModes: *WGPUCompositeAlphaMode;
-}
-
-// Extension of [WGPUSurfaceConfiguration] for color spaces and HDR.
-//
-// Default values can be set using `WGPU_SURFACE_COLOR_MANAGEMENT_INIT` as initializer.
-WGPUSurfaceColorManagement :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceColorManagement } #align 8;
-    // The `INIT` macro sets this to ([WGPUPredefinedColorSpace])0.
-    colorSpace: WGPUPredefinedColorSpace;
-    // The `INIT` macro sets this to ([WGPUToneMappingMode])0.
-    toneMappingMode: WGPUToneMappingMode;
-}
-
-// Options to [wgpuSurfaceConfigure] for defining how a [WGPUSurface] will be rendered to and
-// presented to the user. See `Surface-Configuration` for more details.
-//
-// Default values can be set using `WGPU_SURFACE_CONFIGURATION_INIT` as initializer.
-WGPUSurfaceConfiguration :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The [WGPUDevice] to use to render to surface's textures.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    device: WGPUDevice;
-    // The [WGPUTextureFormat] of the surface's textures.
-    //
-    // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
-    format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
-    // The [WGPUTextureUsage] of the surface's textures.
-    //
-    // The `INIT` macro sets this to `WGPUTextureUsage_RenderAttachment`.
-    usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_RenderAttachment);
-    // The width of the surface's textures.
-    //
-    // The `INIT` macro sets this to `0`.
-    width: u32;
-    // The height of the surface's textures.
-    //
-    // The `INIT` macro sets this to `0`.
-    height: u32;
-    // Array count for `viewFormats`. The `INIT` macro sets this to 0.
-    viewFormatCount: u64;
-    // The additional [WGPUTextureFormat] for [WGPUTextureView] format reinterpretation of the
-    // surface's textures.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    viewFormats: *WGPUTextureFormat;
-    // How the surface's frames will be composited on the screen.
-    //
-    // If set to `WGPUCompositeAlphaMode_Auto`, [defaults] to `WGPUCompositeAlphaMode_Inherit` in
-    // native (allowing the mode to be configured externally), and to `WGPUCompositeAlphaMode_Opaque`
-    // in Wasm.
-    //
-    // The `INIT` macro sets this to `WGPUCompositeAlphaMode_Auto`.
-    alphaMode: WGPUCompositeAlphaMode = cast(WGPUCompositeAlphaMode) (WGPUCompositeAlphaMode.WGPUCompositeAlphaMode_Auto);
-    // When and in which order the surface's frames will be shown on the screen.
-    //
-    // If set to `WGPUPresentMode_Undefined`, defaults (`SentinelValues`) to `WGPUPresentMode_Fifo`.
-    //
-    // The `INIT` macro sets this to `WGPUPresentMode_Undefined`.
-    presentMode: WGPUPresentMode = cast(WGPUPresentMode) (WGPUPresentMode.WGPUPresentMode_Undefined);
-}
-
-// Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping an Android
-// [`ANativeWindow`](https://developer.android.com/ndk/reference/group/a-native-window).
-//
-// Default values can be set using `WGPU_SURFACE_SOURCE_ANDROID_NATIVE_WINDOW_INIT` as initializer.
-WGPUSurfaceSourceAndroidNativeWindow :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceAndroidNativeWindow } #align 8;
-    // The pointer to the
-    // [`ANativeWindow`](https://developer.android.com/ndk/reference/group/a-native-window) that will
-    // be wrapped by the [WGPUSurface].
-    //
-    // The `INIT` macro sets this to `NULL`.
-    window: *void;
-}
-
-// Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping a
-// [`CAMetalLayer`](https://developer.apple.com/documentation/quartzcore/cametallayer?language=objc).
-//
-// Default values can be set using `WGPU_SURFACE_SOURCE_METAL_LAYER_INIT` as initializer.
-WGPUSurfaceSourceMetalLayer :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceMetalLayer } #align 8;
-    // The pointer to the
-    // [`CAMetalLayer`](https://developer.apple.com/documentation/quartzcore/cametallayer?language=objc)
-    // that will be wrapped by the [WGPUSurface].
-    //
-    // The `INIT` macro sets this to `NULL`.
-    layer: *void;
-}
-
-// Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping a
-// [Wayland](https://wayland.freedesktop.org/)
-// [`wl_surface`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_surface).
-//
-// Default values can be set using `WGPU_SURFACE_SOURCE_WAYLAND_SURFACE_INIT` as initializer.
-WGPUSurfaceSourceWaylandSurface :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceWaylandSurface } #align 8;
-    // A [`wl_display`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_display)
-    // for this Wayland instance.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    display: *void;
-    // A [`wl_surface`](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_surface)
-    // that will be wrapped by the [WGPUSurface]
-    //
-    // The `INIT` macro sets this to `NULL`.
-    surface: *void;
-}
-
-// Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping a Windows
-// [`HWND`](https://learn.microsoft.com/en-us/windows/apps/develop/ui-input/retrieve-hwnd).
-//
-// Default values can be set using `WGPU_SURFACE_SOURCE_WINDOWS_HWND_INIT` as initializer.
-WGPUSurfaceSourceWindowsHWND :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceWindowsHWND } #align 8;
-    // The
-    // [`HINSTANCE`](https://learn.microsoft.com/en-us/windows/win32/learnwin32/winmain--the-application-entry-point)
-    // for this application. Most commonly `GetModuleHandle(nullptr)`.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    hinstance: *void;
-    // The [`HWND`](https://learn.microsoft.com/en-us/windows/apps/develop/ui-input/retrieve-hwnd) that
-    // will be wrapped by the [WGPUSurface].
-    //
-    // The `INIT` macro sets this to `NULL`.
-    hwnd: *void;
-}
-
-// Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping an
-// [XCB](https://xcb.freedesktop.org/) `xcb_window_t`.
-//
-// Default values can be set using `WGPU_SURFACE_SOURCE_XCB_WINDOW_INIT` as initializer.
-WGPUSurfaceSourceXCBWindow :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceXCBWindow } #align 8;
-    // The `xcb_connection_t` for the connection to the X server.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    connection: *void;
-    // The `xcb_window_t` for the window that will be wrapped by the [WGPUSurface].
-    //
-    // The `INIT` macro sets this to `0`.
-    window: u32;
-}
-
-// Chained in [WGPUSurfaceDescriptor] to make an [WGPUSurface] wrapping an
-// [Xlib](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html) `Window`.
-//
-// Default values can be set using `WGPU_SURFACE_SOURCE_XLIB_WINDOW_INIT` as initializer.
-WGPUSurfaceSourceXlibWindow :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_SurfaceSourceXlibWindow } #align 8;
-    // A pointer to the
-    // [`Display`](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Opening_the_Display)
-    // connected to the X server.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    display: *void;
-    // The
-    // [`Window`](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Creating_Windows)
-    // that will be wrapped by the [WGPUSurface].
-    //
-    // The `INIT` macro sets this to `0`.
-    window: u64;
-}
-
-// Queried each frame from a [WGPUSurface] to get a [WGPUTexture] to render to along with some
-// metadata. See `Surface-Presenting` for more details.
-//
-// Default values can be set using `WGPU_SURFACE_TEXTURE_INIT` as initializer.
-WGPUSurfaceTexture :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The [WGPUTexture] representing the frame that will be shown on the surface. It is
-    // `ReturnedWithOwnership` from [wgpuSurfaceGetCurrentTexture].
-    //
-    // The `INIT` macro sets this to `NULL`.
-    texture: WGPUTexture;
-    // Whether the call to [wgpuSurfaceGetCurrentTexture] succeeded and a hint as to why it might not
-    // have.
-    //
-    // The `INIT` macro sets this to ([WGPUSurfaceGetCurrentTextureStatus])0.
-    status: WGPUSurfaceGetCurrentTextureStatus;
-}
-
-// Default values can be set using `WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT` as initializer.
-WGPUTexelCopyBufferLayout :: struct {
-    // The `INIT` macro sets this to `0`.
-    offset: u64 #align 8;
-    // The `INIT` macro sets this to [WGPU_COPY_STRIDE_UNDEFINED].
-    bytesPerRow: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_COPY_STRIDE_UNDEFINED].
-    rowsPerImage: u32 = cast(u32) (4294967295);
-}
-
-// Default values can be set using `WGPU_TEXTURE_BINDING_LAYOUT_INIT` as initializer.
-WGPUTextureBindingLayout :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // If set to `WGPUTextureSampleType_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUTextureSampleType_Float`.
-    //
-    // The `INIT` macro sets this to `WGPUTextureSampleType_Undefined`.
-    sampleType: WGPUTextureSampleType = cast(WGPUTextureSampleType) (WGPUTextureSampleType.WGPUTextureSampleType_Undefined);
-    // If set to `WGPUTextureViewDimension_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUTextureViewDimension_2D`.
-    //
-    // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
-    viewDimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    multisampled: WGPUBool;
-}
-
-// **Note:** While Compatibility Mode is optional to implement, this extension struct is required to
-// be accepted (but per the WebGPU spec, its contents are ignored on devices that have the
-// `WGPUFeatureName_CoreFeaturesAndLimits` feature).
-//
-// Default values can be set using `WGPU_TEXTURE_BINDING_VIEW_DIMENSION_INIT` as initializer.
-WGPUTextureBindingViewDimension :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_TextureBindingViewDimension } #align 8;
-    // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
-    textureBindingViewDimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
 }
 
 // When accessed by a shader, the red/green/blue/alpha channels are replaced by the value
@@ -966,690 +3584,12 @@ WGPUTextureComponentSwizzle :: struct {
     a: WGPUComponentSwizzle = cast(WGPUComponentSwizzle) (WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined);
 }
 
-// Default values can be set using `WGPU_VERTEX_ATTRIBUTE_INIT` as initializer.
-WGPUVertexAttribute :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The `INIT` macro sets this to ([WGPUVertexFormat])0.
-    format: WGPUVertexFormat;
-    // The `INIT` macro sets this to `0`.
-    offset: u64;
-    // The `INIT` macro sets this to `0`.
-    shaderLocation: u32;
-}
-
-// Default values can be set using `WGPU_BIND_GROUP_ENTRY_INIT` as initializer.
-WGPUBindGroupEntry :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Binding index in the bind group.
-    //
-    // The `INIT` macro sets this to `0`.
-    binding: u32;
-    // Set this if the binding is a buffer object. Otherwise must be null.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    buffer: WGPUBuffer;
-    // If the binding is a buffer, this is the byte offset of the binding range. Otherwise ignored.
-    //
-    // The `INIT` macro sets this to `0`.
-    offset: u64;
-    // If the binding is a buffer, this is the byte size of the binding range ([WGPU_WHOLE_SIZE] means
-    // the binding ends at the end of the buffer). Otherwise ignored.
-    //
-    // The `INIT` macro sets this to [WGPU_WHOLE_SIZE].
-    size: u64 = cast(u64) (0xffffffffffffffff);
-    // Set this if the binding is a sampler object. Otherwise must be null.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    sampler: WGPUSampler;
-    // Set this if the binding is a texture view object. Otherwise must be null.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    textureView: WGPUTextureView;
-}
-
-// Default values can be set using `WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT` as initializer.
-WGPUBindGroupLayoutEntry :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The `INIT` macro sets this to `0`.
-    binding: u32;
-    // The `INIT` macro sets this to `WGPUShaderStage_None`.
-    visibility: WGPUShaderStage = cast(WGPUShaderStage) (WGPUShaderStage_None);
-    // If non-zero, this entry defines a binding array with this size.
-    //
-    // The `INIT` macro sets this to `0`.
-    bindingArraySize: u32;
-    // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
-    buffer: WGPUBufferBindingLayout;
-    // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
-    sampler: WGPUSamplerBindingLayout;
-    // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
-    texture: WGPUTextureBindingLayout;
-    // The `INIT` macro sets this to zero (which sets the entry to `BindingNotUsed`).
-    storageTexture: WGPUStorageTextureBindingLayout;
-}
-
 // Default values can be set using `WGPU_BLEND_STATE_INIT` as initializer.
 WGPUBlendState :: struct {
     // The `INIT` macro sets this to `WGPU_BLEND_COMPONENT_INIT`.
     color: WGPUBlendComponent = .{ WGPUBlendOperation.WGPUBlendOperation_Undefined, WGPUBlendFactor.WGPUBlendFactor_Undefined, WGPUBlendFactor.WGPUBlendFactor_Undefined } #align 4;
     // The `INIT` macro sets this to `WGPU_BLEND_COMPONENT_INIT`.
     alpha: WGPUBlendComponent = .{ WGPUBlendOperation.WGPUBlendOperation_Undefined, WGPUBlendFactor.WGPUBlendFactor_Undefined, WGPUBlendFactor.WGPUBlendFactor_Undefined };
-}
-
-// This is an `ImplementationAllocatedStructChain` root. Arbitrary chains must be handled gracefully
-// by the application!
-//
-// Default values can be set using `WGPU_COMPILATION_INFO_INIT` as initializer.
-WGPUCompilationInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Array count for `messages`. The `INIT` macro sets this to 0.
-    messageCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    messages: *WGPUCompilationMessage;
-}
-
-// Default values can be set using `WGPU_COMPUTE_PASS_DESCRIPTOR_INIT` as initializer.
-WGPUComputePassDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // The `INIT` macro sets this to `NULL`.
-    timestampWrites: *WGPUPassTimestampWrites;
-}
-
-// Default values can be set using `WGPU_COMPUTE_STATE_INIT` as initializer.
-WGPUComputeState :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The `INIT` macro sets this to `NULL`.
-    module: WGPUShaderModule;
-    // This is a `NullableInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    entryPoint: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // Array count for `constants`. The `INIT` macro sets this to 0.
-    constantCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    constants: *WGPUConstantEntry;
-}
-
-// Default values can be set using `WGPU_DEPTH_STENCIL_STATE_INIT` as initializer.
-WGPUDepthStencilState :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
-    format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
-    // The `INIT` macro sets this to `WGPUOptionalBool_Undefined`.
-    depthWriteEnabled: WGPUOptionalBool = cast(WGPUOptionalBool) (WGPUOptionalBool.WGPUOptionalBool_Undefined);
-    // The `INIT` macro sets this to `WGPUCompareFunction_Undefined`.
-    depthCompare: WGPUCompareFunction = cast(WGPUCompareFunction) (WGPUCompareFunction.WGPUCompareFunction_Undefined);
-    // The `INIT` macro sets this to `WGPU_STENCIL_FACE_STATE_INIT`.
-    stencilFront: WGPUStencilFaceState = .{ WGPUCompareFunction.WGPUCompareFunction_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined };
-    // The `INIT` macro sets this to `WGPU_STENCIL_FACE_STATE_INIT`.
-    stencilBack: WGPUStencilFaceState = .{ WGPUCompareFunction.WGPUCompareFunction_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined, WGPUStencilOperation.WGPUStencilOperation_Undefined };
-    // The `INIT` macro sets this to `0xFFFFFFFF`.
-    stencilReadMask: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to `0xFFFFFFFF`.
-    stencilWriteMask: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to `0`.
-    depthBias: s32;
-    // TODO
-    //
-    // If non-finite, produces a `NonFiniteFloatValueError`.
-    //
-    // The `INIT` macro sets this to `0.f`.
-    depthBiasSlopeScale: float32;
-    // TODO
-    //
-    // If non-finite, produces a `NonFiniteFloatValueError`.
-    //
-    // The `INIT` macro sets this to `0.f`.
-    depthBiasClamp: float32;
-}
-
-// Struct holding a future to wait on, and a `completed` boolean flag.
-//
-// Default values can be set using `WGPU_FUTURE_WAIT_INFO_INIT` as initializer.
-WGPUFutureWaitInfo :: struct {
-    // The future to wait on.
-    //
-    // The `INIT` macro sets this to `WGPU_FUTURE_INIT`.
-    future: WGPUFuture #align 8;
-    // Whether or not the future completed.
-    //
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    completed: WGPUBool;
-}
-
-// Default values can be set using `WGPU_INSTANCE_DESCRIPTOR_INIT` as initializer.
-WGPUInstanceDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Array count for `requiredFeatures`. The `INIT` macro sets this to 0.
-    requiredFeatureCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    requiredFeatures: *WGPUInstanceFeatureName;
-    // The `INIT` macro sets this to `NULL`.
-    requiredLimits: *WGPUInstanceLimits;
-}
-
-// Default values can be set using `WGPU_LIMITS_INIT` as initializer.
-WGPULimits :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxTextureDimension1D: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxTextureDimension2D: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxTextureDimension3D: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxTextureArrayLayers: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxBindGroups: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxBindGroupsPlusVertexBuffers: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxBindingsPerBindGroup: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxDynamicUniformBuffersPerPipelineLayout: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxDynamicStorageBuffersPerPipelineLayout: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxSampledTexturesPerShaderStage: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxSamplersPerShaderStage: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxStorageBuffersPerShaderStage: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxStorageTexturesPerShaderStage: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxUniformBuffersPerShaderStage: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U64_UNDEFINED].
-    maxUniformBufferBindingSize: u64 = cast(u64) (0xffffffffffffffff);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U64_UNDEFINED].
-    maxStorageBufferBindingSize: u64 = cast(u64) (0xffffffffffffffff);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    minUniformBufferOffsetAlignment: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    minStorageBufferOffsetAlignment: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxVertexBuffers: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U64_UNDEFINED].
-    maxBufferSize: u64 = cast(u64) (0xffffffffffffffff);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxVertexAttributes: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxVertexBufferArrayStride: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxInterStageShaderVariables: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxColorAttachments: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxColorAttachmentBytesPerSample: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxComputeWorkgroupStorageSize: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxComputeInvocationsPerWorkgroup: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxComputeWorkgroupSizeX: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxComputeWorkgroupSizeY: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxComputeWorkgroupSizeZ: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxComputeWorkgroupsPerDimension: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to [WGPU_LIMIT_U32_UNDEFINED].
-    maxImmediateSize: u32 = cast(u32) (4294967295);
-}
-
-// Default values can be set using `WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT` as initializer.
-WGPURenderPassColorAttachment :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // If `NULL`, indicates a hole in the parent `WGPURenderPassDescriptor::colorAttachments` array.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    view: WGPUTextureView;
-    // The `INIT` macro sets this to [WGPU_DEPTH_SLICE_UNDEFINED].
-    depthSlice: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to `NULL`.
-    resolveTarget: WGPUTextureView;
-    // The `INIT` macro sets this to `WGPULoadOp_Undefined`.
-    loadOp: WGPULoadOp = cast(WGPULoadOp) (WGPULoadOp.WGPULoadOp_Undefined);
-    // The `INIT` macro sets this to `WGPUStoreOp_Undefined`.
-    storeOp: WGPUStoreOp = cast(WGPUStoreOp) (WGPUStoreOp.WGPUStoreOp_Undefined);
-    // The `INIT` macro sets this to `WGPU_COLOR_INIT`.
-    clearValue: WGPUColor;
-}
-
-// Default values can be set using `WGPU_REQUEST_ADAPTER_OPTIONS_INIT` as initializer.
-WGPURequestAdapterOptions :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // "Feature level" for the adapter request. If an adapter is returned, it must support the features
-    // and limits in the requested feature level.
-    //
-    // If set to `WGPUFeatureLevel_Undefined`, defaults (`SentinelValues`) to `WGPUFeatureLevel_Core`.
-    // Additionally, implementations may ignore `WGPUFeatureLevel_Compatibility` and provide
-    // `WGPUFeatureLevel_Core` instead.
-    //
-    // The `INIT` macro sets this to `WGPUFeatureLevel_Undefined`.
-    featureLevel: WGPUFeatureLevel = cast(WGPUFeatureLevel) (WGPUFeatureLevel.WGPUFeatureLevel_Undefined);
-    // The `INIT` macro sets this to `WGPUPowerPreference_Undefined`.
-    powerPreference: WGPUPowerPreference = cast(WGPUPowerPreference) (WGPUPowerPreference.WGPUPowerPreference_Undefined);
-    // If true, requires the adapter to be a "fallback" adapter as defined by the JS spec. If this is
-    // not possible, the request returns null.
-    //
-    // The `INIT` macro sets this to `WGPU_FALSE`.
-    forceFallbackAdapter: WGPUBool;
-    // If set, requires the adapter to have a particular backend type. If this is not possible, the
-    // request returns null.
-    //
-    // The `INIT` macro sets this to `WGPUBackendType_Undefined`.
-    backendType: WGPUBackendType = cast(WGPUBackendType) (WGPUBackendType.WGPUBackendType_Undefined);
-    // If set, requires the adapter to be able to output to a particular surface. If this is not
-    // possible, the request returns null.
-    //
-    // The `INIT` macro sets this to `NULL`.
-    compatibleSurface: WGPUSurface;
-}
-
-// Default values can be set using `WGPU_SHADER_MODULE_DESCRIPTOR_INIT` as initializer.
-WGPUShaderModuleDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-}
-
-// The root descriptor for the creation of an [WGPUSurface] with [wgpuInstanceCreateSurface]. It
-// isn't sufficient by itself and must have one of the `WGPUSurfaceSource*` in its chain. See
-// `Surface-Creation` for more details.
-//
-// Default values can be set using `WGPU_SURFACE_DESCRIPTOR_INIT` as initializer.
-WGPUSurfaceDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Label used to refer to the object.
-    //
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-}
-
-// Default values can be set using `WGPU_TEXEL_COPY_BUFFER_INFO_INIT` as initializer.
-WGPUTexelCopyBufferInfo :: struct {
-    // The `INIT` macro sets this to `WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT`.
-    layout: WGPUTexelCopyBufferLayout = .{ 0, cast(u32) (4294967295), cast(u32) (4294967295) } #align 8;
-    // The `INIT` macro sets this to `NULL`.
-    buffer: WGPUBuffer;
-}
-
-// Default values can be set using `WGPU_TEXEL_COPY_TEXTURE_INFO_INIT` as initializer.
-WGPUTexelCopyTextureInfo :: struct {
-    // The `INIT` macro sets this to `NULL`.
-    texture: WGPUTexture #align 8;
-    // The `INIT` macro sets this to `0`.
-    mipLevel: u32;
-    // The `INIT` macro sets this to `WGPU_ORIGIN_3D_INIT`.
-    origin: WGPUOrigin3D;
-    // If set to `WGPUTextureAspect_Undefined`, defaults (`SentinelValues`) to `WGPUTextureAspect_All`.
-    //
-    // The `INIT` macro sets this to `WGPUTextureAspect_Undefined`.
-    aspect: WGPUTextureAspect = cast(WGPUTextureAspect) (WGPUTextureAspect.WGPUTextureAspect_Undefined);
-}
-
-// Default values can be set using `WGPU_TEXTURE_COMPONENT_SWIZZLE_DESCRIPTOR_INIT` as initializer.
-WGPUTextureComponentSwizzleDescriptor :: struct {
-    chain: WGPUChainedStruct = .{ null, WGPUSType.WGPUSType_TextureComponentSwizzleDescriptor } #align 8;
-    // The `INIT` macro sets this to `WGPU_TEXTURE_COMPONENT_SWIZZLE_INIT`.
-    swizzle: WGPUTextureComponentSwizzle = .{ WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined, WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined, WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined, WGPUComponentSwizzle.WGPUComponentSwizzle_Undefined };
-}
-
-// Default values can be set using `WGPU_TEXTURE_DESCRIPTOR_INIT` as initializer.
-WGPUTextureDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // The `INIT` macro sets this to `WGPUTextureUsage_None`.
-    usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
-    // If set to `WGPUTextureDimension_Undefined`, defaults (`SentinelValues`) to
-    // `WGPUTextureDimension_2D`.
-    //
-    // The `INIT` macro sets this to `WGPUTextureDimension_Undefined`.
-    dimension: WGPUTextureDimension = cast(WGPUTextureDimension) (WGPUTextureDimension.WGPUTextureDimension_Undefined);
-    // The `INIT` macro sets this to `WGPU_EXTENT_3D_INIT`.
-    size: WGPUExtent3D = .{ 0, 1, 1 };
-    // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
-    format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
-    // The `INIT` macro sets this to `1`.
-    mipLevelCount: u32 = cast(u32) (1);
-    // The `INIT` macro sets this to `1`.
-    sampleCount: u32 = cast(u32) (1);
-    // Array count for `viewFormats`. The `INIT` macro sets this to 0.
-    viewFormatCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    viewFormats: *WGPUTextureFormat;
-}
-
-// If `attributes` is empty *and* `stepMode` is `WGPUVertexStepMode_Undefined`, indicates a "hole"
-// in the parent [WGPUVertexState] `buffers` array, with behavior equivalent to `null` in the JS
-// API.
-//
-// If `attributes` is empty but `stepMode` is *not* `WGPUVertexStepMode_Undefined`, indicates a
-// vertex buffer with no attributes, with behavior equivalent to `{ attributes: [] }` in the JS API.
-// (TODO: If the JS API changes not to distinguish these cases, then this distinction doesn't matter
-// and we can remove this documentation.)
-//
-// If `stepMode` is `WGPUVertexStepMode_Undefined` but `attributes` is *not* empty, `stepMode`
-// defaults (`SentinelValues`) to `WGPUVertexStepMode_Vertex`.
-//
-// Default values can be set using `WGPU_VERTEX_BUFFER_LAYOUT_INIT` as initializer.
-WGPUVertexBufferLayout :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The `INIT` macro sets this to `WGPUVertexStepMode_Undefined`.
-    stepMode: WGPUVertexStepMode = cast(WGPUVertexStepMode) (WGPUVertexStepMode.WGPUVertexStepMode_Undefined);
-    // The `INIT` macro sets this to `0`.
-    arrayStride: u64;
-    // Array count for `attributes`. The `INIT` macro sets this to 0.
-    attributeCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    attributes: *WGPUVertexAttribute;
-}
-
-// Default values can be set using `WGPU_BIND_GROUP_DESCRIPTOR_INIT` as initializer.
-WGPUBindGroupDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // The `INIT` macro sets this to `NULL`.
-    layout: WGPUBindGroupLayout;
-    // Array count for `entries`. The `INIT` macro sets this to 0.
-    entryCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    entries: *WGPUBindGroupEntry;
-}
-
-// Default values can be set using `WGPU_BIND_GROUP_LAYOUT_DESCRIPTOR_INIT` as initializer.
-WGPUBindGroupLayoutDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // Array count for `entries`. The `INIT` macro sets this to 0.
-    entryCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    entries: *WGPUBindGroupLayoutEntry;
-}
-
-// Default values can be set using `WGPU_COLOR_TARGET_STATE_INIT` as initializer.
-WGPUColorTargetState :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The texture format of the target. If `WGPUTextureFormat_Undefined`, indicates a "hole" in the
-    // parent [WGPUFragmentState] `targets` array: the pipeline does not output a value at this
-    // `location`.
-    //
-    // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
-    format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
-    // The `INIT` macro sets this to `NULL`.
-    blend: *WGPUBlendState;
-    // The `INIT` macro sets this to `WGPUColorWriteMask_All`.
-    writeMask: WGPUColorWriteMask = cast(WGPUColorWriteMask) (WGPUColorWriteMask_All);
-}
-
-// Default values can be set using `WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT` as initializer.
-WGPUComputePipelineDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // The `INIT` macro sets this to `NULL`.
-    layout: WGPUPipelineLayout;
-    // The `INIT` macro sets this to `WGPU_COMPUTE_STATE_INIT`.
-    compute: WGPUComputeState = .{ null, null, WGPUStringView.{ null, cast(u64) (0xffffffffffffffff) }, 0, null };
-}
-
-// Default values can be set using `WGPU_DEVICE_DESCRIPTOR_INIT` as initializer.
-WGPUDeviceDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // Array count for `requiredFeatures`. The `INIT` macro sets this to 0.
-    requiredFeatureCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    requiredFeatures: *WGPUFeatureName;
-    // The `INIT` macro sets this to `NULL`.
-    requiredLimits: *WGPULimits;
-    // The `INIT` macro sets this to `WGPU_QUEUE_DESCRIPTOR_INIT`.
-    defaultQueue: WGPUQueueDescriptor = .{ null, WGPUStringView.{ null, cast(u64) (0xffffffffffffffff) } };
-    // The `INIT` macro sets this to `WGPU_DEVICE_LOST_CALLBACK_INFO_INIT`.
-    deviceLostCallbackInfo: WGPUDeviceLostCallbackInfo;
-    // Called when there is an uncaptured error on this device, from any thread. See `ErrorScopes`.
-    //
-    // **Important:** This callback does not have a configurable [WGPUCallbackMode]; it may be called
-    // at any time (like `WGPUCallbackMode_AllowSpontaneous`). As such, calls into the `webgpu.h` API
-    // from this callback are unsafe. See `CallbackReentrancy`.
-    //
-    // The `INIT` macro sets this to `WGPU_UNCAPTURED_ERROR_CALLBACK_INFO_INIT`.
-    uncapturedErrorCallbackInfo: WGPUUncapturedErrorCallbackInfo;
-}
-
-// Default values can be set using `WGPU_RENDER_PASS_DESCRIPTOR_INIT` as initializer.
-WGPURenderPassDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // Array count for `colorAttachments`. The `INIT` macro sets this to 0.
-    colorAttachmentCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    colorAttachments: *WGPURenderPassColorAttachment;
-    // The `INIT` macro sets this to `NULL`.
-    depthStencilAttachment: *WGPURenderPassDepthStencilAttachment;
-    // The `INIT` macro sets this to `NULL`.
-    occlusionQuerySet: WGPUQuerySet;
-    // The `INIT` macro sets this to `NULL`.
-    timestampWrites: *WGPUPassTimestampWrites;
-}
-
-// Default values can be set using `WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT` as initializer.
-WGPUTextureViewDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // The `INIT` macro sets this to `WGPUTextureFormat_Undefined`.
-    format: WGPUTextureFormat = cast(WGPUTextureFormat) (WGPUTextureFormat.WGPUTextureFormat_Undefined);
-    // The `INIT` macro sets this to `WGPUTextureViewDimension_Undefined`.
-    dimension: WGPUTextureViewDimension = cast(WGPUTextureViewDimension) (WGPUTextureViewDimension.WGPUTextureViewDimension_Undefined);
-    // The `INIT` macro sets this to `0`.
-    baseMipLevel: u32;
-    // The `INIT` macro sets this to [WGPU_MIP_LEVEL_COUNT_UNDEFINED].
-    mipLevelCount: u32 = cast(u32) (4294967295);
-    // The `INIT` macro sets this to `0`.
-    baseArrayLayer: u32;
-    // The `INIT` macro sets this to [WGPU_ARRAY_LAYER_COUNT_UNDEFINED].
-    arrayLayerCount: u32 = cast(u32) (4294967295);
-    // If set to `WGPUTextureAspect_Undefined`, defaults (`SentinelValues`) to `WGPUTextureAspect_All`.
-    //
-    // The `INIT` macro sets this to `WGPUTextureAspect_Undefined`.
-    aspect: WGPUTextureAspect = cast(WGPUTextureAspect) (WGPUTextureAspect.WGPUTextureAspect_Undefined);
-    // The `INIT` macro sets this to `WGPUTextureUsage_None`.
-    usage: WGPUTextureUsage = cast(WGPUTextureUsage) (WGPUTextureUsage_None);
-}
-
-// Default values can be set using `WGPU_VERTEX_STATE_INIT` as initializer.
-WGPUVertexState :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The `INIT` macro sets this to `NULL`.
-    module: WGPUShaderModule;
-    // This is a `NullableInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    entryPoint: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // Array count for `constants`. The `INIT` macro sets this to 0.
-    constantCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    constants: *WGPUConstantEntry;
-    // Array count for `buffers`. The `INIT` macro sets this to 0.
-    bufferCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    buffers: *WGPUVertexBufferLayout;
-}
-
-// Default values can be set using `WGPU_FRAGMENT_STATE_INIT` as initializer.
-WGPUFragmentState :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // The `INIT` macro sets this to `NULL`.
-    module: WGPUShaderModule;
-    // This is a `NullableInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    entryPoint: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // Array count for `constants`. The `INIT` macro sets this to 0.
-    constantCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    constants: *WGPUConstantEntry;
-    // Array count for `targets`. The `INIT` macro sets this to 0.
-    targetCount: u64;
-    // The `INIT` macro sets this to `NULL`.
-    targets: *WGPUColorTargetState;
-}
-
-// Default values can be set using `WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT` as initializer.
-WGPURenderPipelineDescriptor :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // This is a `NonNullInputString`.
-    //
-    // The `INIT` macro sets this to `WGPU_STRING_VIEW_INIT`.
-    label: WGPUStringView = .{ null, cast(u64) (0xffffffffffffffff) };
-    // The `INIT` macro sets this to `NULL`.
-    layout: WGPUPipelineLayout;
-    // The `INIT` macro sets this to `WGPU_VERTEX_STATE_INIT`.
-    vertex: WGPUVertexState = .{ null, null, WGPUStringView.{ null, cast(u64) (0xffffffffffffffff) }, 0, null, 0, null };
-    // The `INIT` macro sets this to `WGPU_PRIMITIVE_STATE_INIT`.
-    primitive: WGPUPrimitiveState = .{ null, WGPUPrimitiveTopology.WGPUPrimitiveTopology_Undefined, WGPUIndexFormat.WGPUIndexFormat_Undefined, WGPUFrontFace.WGPUFrontFace_Undefined, WGPUCullMode.WGPUCullMode_Undefined, cast(WGPUBool) (0) };
-    // The `INIT` macro sets this to `NULL`.
-    depthStencil: *WGPUDepthStencilState;
-    // The `INIT` macro sets this to `WGPU_MULTISAMPLE_STATE_INIT`.
-    multisample: WGPUMultisampleState = .{ null, 1, cast(u32) (4294967295), cast(WGPUBool) (0) };
-    // The `INIT` macro sets this to `NULL`.
-    fragment: *WGPUFragmentState;
-}
-
-// Callback info structures that are used in asynchronous functions.
-WGPUBufferMapCallbackInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Controls when the callback may be called.
-    //
-    // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
-    mode: WGPUCallbackMode;
-    callback: WGPUBufferMapCallback;
-    userdata1: *void;
-    userdata2: *void;
-}
-
-WGPUCompilationInfoCallbackInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Controls when the callback may be called.
-    //
-    // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
-    mode: WGPUCallbackMode;
-    callback: WGPUCompilationInfoCallback;
-    userdata1: *void;
-    userdata2: *void;
-}
-
-WGPUCreateComputePipelineAsyncCallbackInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Controls when the callback may be called.
-    //
-    // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
-    mode: WGPUCallbackMode;
-    callback: WGPUCreateComputePipelineAsyncCallback;
-    userdata1: *void;
-    userdata2: *void;
-}
-
-WGPUCreateRenderPipelineAsyncCallbackInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Controls when the callback may be called.
-    //
-    // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
-    mode: WGPUCallbackMode;
-    callback: WGPUCreateRenderPipelineAsyncCallback;
-    userdata1: *void;
-    userdata2: *void;
-}
-
-WGPUDeviceLostCallbackInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Controls when the callback may be called.
-    //
-    // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
-    mode: WGPUCallbackMode;
-    callback: WGPUDeviceLostCallback;
-    userdata1: *void;
-    userdata2: *void;
-}
-
-WGPUPopErrorScopeCallbackInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Controls when the callback may be called.
-    //
-    // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
-    mode: WGPUCallbackMode;
-    callback: WGPUPopErrorScopeCallback;
-    userdata1: *void;
-    userdata2: *void;
-}
-
-WGPUQueueWorkDoneCallbackInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Controls when the callback may be called.
-    //
-    // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
-    mode: WGPUCallbackMode;
-    callback: WGPUQueueWorkDoneCallback;
-    userdata1: *void;
-    userdata2: *void;
-}
-
-WGPURequestAdapterCallbackInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Controls when the callback may be called.
-    //
-    // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
-    mode: WGPUCallbackMode;
-    callback: WGPURequestAdapterCallback;
-    userdata1: *void;
-    userdata2: *void;
-}
-
-WGPURequestDeviceCallbackInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    // Controls when the callback may be called.
-    //
-    // Has no default. The `INIT` macro sets this to ([WGPUCallbackMode])0.
-    mode: WGPUCallbackMode;
-    callback: WGPURequestDeviceCallback;
-    userdata1: *void;
-    userdata2: *void;
-}
-
-WGPUUncapturedErrorCallbackInfo :: struct {
-    nextInChain: *WGPUChainedStruct #align 8;
-    callback: WGPUUncapturedErrorCallback;
-    userdata1: *void;
-    userdata2: *void;
 }
 
 // Enums.
@@ -2879,12 +4819,6 @@ WGPURequestDeviceCallback :: #type (status: WGPURequestDeviceStatus, device: WGP
 // - message: This parameter is `PassedWithoutOwnership`.
 WGPUUncapturedErrorCallback :: #type (device: *WGPUDevice, type: WGPUErrorType, message: WGPUStringView, userdata1: *void, userdata2: *void) -> void #c_call;
 
-// Structures used to extend descriptors.
-WGPUChainedStruct :: struct {
-    next: *WGPUChainedStruct #align 8;
-    sType: WGPUSType;
-}
-
 // Global procs
 //
 // Proc pointer type for [wgpuCreateInstance]:
@@ -2957,12 +4891,6 @@ WGPUProcBindGroupLayoutRelease :: #type (bindGroupLayout: WGPUBindGroupLayout) -
 // Proc pointer type for [wgpuBufferDestroy]:
 // > See [wgpuBufferDestroy].
 WGPUProcBufferDestroy :: #type (buffer: WGPUBuffer) -> void #c_call;
-// Proc pointer type for [wgpuBufferGetConstMappedRange]:
-// > See [wgpuBufferGetConstMappedRange].
-WGPUProcBufferGetConstMappedRange :: #type (buffer: WGPUBuffer, offset: u64, size: u64) -> *void #c_call;
-// Proc pointer type for [wgpuBufferGetMappedRange]:
-// > See [wgpuBufferGetMappedRange].
-WGPUProcBufferGetMappedRange :: #type (buffer: WGPUBuffer, offset: u64, size: u64) -> *void #c_call;
 // Proc pointer type for [wgpuBufferGetMapState]:
 // > See [wgpuBufferGetMapState].
 WGPUProcBufferGetMapState :: #type (buffer: WGPUBuffer) -> WGPUBufferMapState #c_call;
@@ -2972,21 +4900,12 @@ WGPUProcBufferGetSize :: #type (buffer: WGPUBuffer) -> u64 #c_call;
 // Proc pointer type for [wgpuBufferGetUsage]:
 // > See [wgpuBufferGetUsage].
 WGPUProcBufferGetUsage :: #type (buffer: WGPUBuffer) -> WGPUBufferUsage #c_call;
-// Proc pointer type for [wgpuBufferMapAsync]:
-// > See [wgpuBufferMapAsync].
-WGPUProcBufferMapAsync :: #type (buffer: WGPUBuffer, mode: WGPUMapMode, offset: u64, size: u64, callbackInfo: WGPUBufferMapCallbackInfo) -> WGPUFuture #c_call;
-// Proc pointer type for [wgpuBufferReadMappedRange]:
-// > See [wgpuBufferReadMappedRange].
-WGPUProcBufferReadMappedRange :: #type (buffer: WGPUBuffer, offset: u64, data: *void, size: u64) -> WGPUStatus #c_call;
 // Proc pointer type for [wgpuBufferSetLabel]:
 // > See [wgpuBufferSetLabel].
 WGPUProcBufferSetLabel :: #type (buffer: WGPUBuffer, label: WGPUStringView) -> void #c_call;
 // Proc pointer type for [wgpuBufferUnmap]:
 // > See [wgpuBufferUnmap].
 WGPUProcBufferUnmap :: #type (buffer: WGPUBuffer) -> void #c_call;
-// Proc pointer type for [wgpuBufferWriteMappedRange]:
-// > See [wgpuBufferWriteMappedRange].
-WGPUProcBufferWriteMappedRange :: #type (buffer: WGPUBuffer, offset: u64, data: *void, size: u64) -> WGPUStatus #c_call;
 // Proc pointer type for [wgpuBufferAddRef]:
 // > See [wgpuBufferAddRef].
 WGPUProcBufferAddRef :: #type (buffer: WGPUBuffer) -> void #c_call;
@@ -3074,12 +4993,6 @@ WGPUProcComputePassEncoderPopDebugGroup :: #type (computePassEncoder: WGPUComput
 // Proc pointer type for [wgpuComputePassEncoderPushDebugGroup]:
 // > See [wgpuComputePassEncoderPushDebugGroup].
 WGPUProcComputePassEncoderPushDebugGroup :: #type (computePassEncoder: WGPUComputePassEncoder, groupLabel: WGPUStringView) -> void #c_call;
-// Proc pointer type for [wgpuComputePassEncoderSetBindGroup]:
-// > See [wgpuComputePassEncoderSetBindGroup].
-WGPUProcComputePassEncoderSetBindGroup :: #type (computePassEncoder: WGPUComputePassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call;
-// Proc pointer type for [wgpuComputePassEncoderSetImmediates]:
-// > See [wgpuComputePassEncoderSetImmediates].
-WGPUProcComputePassEncoderSetImmediates :: #type (computePassEncoder: WGPUComputePassEncoder, offset: u32, data: *void, size: u64) -> void #c_call;
 // Proc pointer type for [wgpuComputePassEncoderSetLabel]:
 // > See [wgpuComputePassEncoderSetLabel].
 WGPUProcComputePassEncoderSetLabel :: #type (computePassEncoder: WGPUComputePassEncoder, label: WGPUStringView) -> void #c_call;
@@ -3214,9 +5127,6 @@ WGPUProcInstanceProcessEvents :: #type (instance: WGPUInstance) -> void #c_call;
 // Proc pointer type for [wgpuInstanceRequestAdapter]:
 // > See [wgpuInstanceRequestAdapter].
 WGPUProcInstanceRequestAdapter :: #type (instance: WGPUInstance, options: *WGPURequestAdapterOptions, callbackInfo: WGPURequestAdapterCallbackInfo) -> WGPUFuture #c_call;
-// Proc pointer type for `wgpuInstanceWaitAny`:
-// > See `wgpuInstanceWaitAny`.
-WGPUProcInstanceWaitAny :: #type (instance: WGPUInstance, futureCount: u64, futures: *WGPUFutureWaitInfo, timeoutNS: u64) -> WGPUWaitStatus #c_call;
 // Proc pointer type for [wgpuInstanceAddRef]:
 // > See [wgpuInstanceAddRef].
 WGPUProcInstanceAddRef :: #type (instance: WGPUInstance) -> void #c_call;
@@ -3262,15 +5172,6 @@ WGPUProcQueueOnSubmittedWorkDone :: #type (queue: WGPUQueue, callbackInfo: WGPUQ
 // Proc pointer type for [wgpuQueueSetLabel]:
 // > See [wgpuQueueSetLabel].
 WGPUProcQueueSetLabel :: #type (queue: WGPUQueue, label: WGPUStringView) -> void #c_call;
-// Proc pointer type for [wgpuQueueSubmit]:
-// > See [wgpuQueueSubmit].
-WGPUProcQueueSubmit :: #type (queue: WGPUQueue, commandCount: u64, commands: *WGPUCommandBuffer) -> void #c_call;
-// Proc pointer type for [wgpuQueueWriteBuffer]:
-// > See [wgpuQueueWriteBuffer].
-WGPUProcQueueWriteBuffer :: #type (queue: WGPUQueue, buffer: WGPUBuffer, bufferOffset: u64, data: *void, size: u64) -> void #c_call;
-// Proc pointer type for [wgpuQueueWriteTexture]:
-// > See [wgpuQueueWriteTexture].
-WGPUProcQueueWriteTexture :: #type (queue: WGPUQueue, destination: *WGPUTexelCopyTextureInfo, data: *void, dataSize: u64, dataLayout: *WGPUTexelCopyBufferLayout, writeSize: *WGPUExtent3D) -> void #c_call;
 // Proc pointer type for [wgpuQueueAddRef]:
 // > See [wgpuQueueAddRef].
 WGPUProcQueueAddRef :: #type (queue: WGPUQueue) -> void #c_call;
@@ -3314,12 +5215,6 @@ WGPUProcRenderBundleEncoderPopDebugGroup :: #type (renderBundleEncoder: WGPURend
 // Proc pointer type for [wgpuRenderBundleEncoderPushDebugGroup]:
 // > See [wgpuRenderBundleEncoderPushDebugGroup].
 WGPUProcRenderBundleEncoderPushDebugGroup :: #type (renderBundleEncoder: WGPURenderBundleEncoder, groupLabel: WGPUStringView) -> void #c_call;
-// Proc pointer type for [wgpuRenderBundleEncoderSetBindGroup]:
-// > See [wgpuRenderBundleEncoderSetBindGroup].
-WGPUProcRenderBundleEncoderSetBindGroup :: #type (renderBundleEncoder: WGPURenderBundleEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call;
-// Proc pointer type for [wgpuRenderBundleEncoderSetImmediates]:
-// > See [wgpuRenderBundleEncoderSetImmediates].
-WGPUProcRenderBundleEncoderSetImmediates :: #type (renderBundleEncoder: WGPURenderBundleEncoder, offset: u32, data: *void, size: u64) -> void #c_call;
 // Proc pointer type for [wgpuRenderBundleEncoderSetIndexBuffer]:
 // > See [wgpuRenderBundleEncoderSetIndexBuffer].
 WGPUProcRenderBundleEncoderSetIndexBuffer :: #type (renderBundleEncoder: WGPURenderBundleEncoder, buffer: WGPUBuffer, format: WGPUIndexFormat, offset: u64, size: u64) -> void #c_call;
@@ -3361,9 +5256,6 @@ WGPUProcRenderPassEncoderEnd :: #type (renderPassEncoder: WGPURenderPassEncoder)
 // Proc pointer type for [wgpuRenderPassEncoderEndOcclusionQuery]:
 // > See [wgpuRenderPassEncoderEndOcclusionQuery].
 WGPUProcRenderPassEncoderEndOcclusionQuery :: #type (renderPassEncoder: WGPURenderPassEncoder) -> void #c_call;
-// Proc pointer type for [wgpuRenderPassEncoderExecuteBundles]:
-// > See [wgpuRenderPassEncoderExecuteBundles].
-WGPUProcRenderPassEncoderExecuteBundles :: #type (renderPassEncoder: WGPURenderPassEncoder, bundleCount: u64, bundles: *WGPURenderBundle) -> void #c_call;
 // Proc pointer type for [wgpuRenderPassEncoderInsertDebugMarker]:
 // > See [wgpuRenderPassEncoderInsertDebugMarker].
 WGPUProcRenderPassEncoderInsertDebugMarker :: #type (renderPassEncoder: WGPURenderPassEncoder, markerLabel: WGPUStringView) -> void #c_call;
@@ -3373,15 +5265,9 @@ WGPUProcRenderPassEncoderPopDebugGroup :: #type (renderPassEncoder: WGPURenderPa
 // Proc pointer type for [wgpuRenderPassEncoderPushDebugGroup]:
 // > See [wgpuRenderPassEncoderPushDebugGroup].
 WGPUProcRenderPassEncoderPushDebugGroup :: #type (renderPassEncoder: WGPURenderPassEncoder, groupLabel: WGPUStringView) -> void #c_call;
-// Proc pointer type for [wgpuRenderPassEncoderSetBindGroup]:
-// > See [wgpuRenderPassEncoderSetBindGroup].
-WGPUProcRenderPassEncoderSetBindGroup :: #type (renderPassEncoder: WGPURenderPassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call;
 // Proc pointer type for [wgpuRenderPassEncoderSetBlendConstant]:
 // > See [wgpuRenderPassEncoderSetBlendConstant].
 WGPUProcRenderPassEncoderSetBlendConstant :: #type (renderPassEncoder: WGPURenderPassEncoder, color: *WGPUColor) -> void #c_call;
-// Proc pointer type for [wgpuRenderPassEncoderSetImmediates]:
-// > See [wgpuRenderPassEncoderSetImmediates].
-WGPUProcRenderPassEncoderSetImmediates :: #type (renderPassEncoder: WGPURenderPassEncoder, offset: u32, data: *void, size: u64) -> void #c_call;
 // Proc pointer type for [wgpuRenderPassEncoderSetIndexBuffer]:
 // > See [wgpuRenderPassEncoderSetIndexBuffer].
 WGPUProcRenderPassEncoderSetIndexBuffer :: #type (renderPassEncoder: WGPURenderPassEncoder, buffer: WGPUBuffer, format: WGPUIndexFormat, offset: u64, size: u64) -> void #c_call;
@@ -3598,72 +5484,11 @@ wgpuBindGroupLayoutAddRef :: (bindGroupLayout: WGPUBindGroupLayout) -> void #c_c
 wgpuBindGroupLayoutRelease :: (bindGroupLayout: WGPUBindGroupLayout) -> void #c_call #foreign libwgpu;
 // Functions whose first argument has type [WGPUBuffer].
 wgpuBufferDestroy :: (buffer: WGPUBuffer) -> void #c_call #foreign libwgpu;
-// Returns a const pointer to beginning of the mapped range. It must not be written; writing to this
-// range causes undefined behavior. See `MappedRangeBehavior` for error conditions and guarantees.
-// This function is safe to call inside spontaneous callbacks (see `CallbackReentrancy`).
-//
-// In Wasm, if `memcpy`ing from this range, prefer using [wgpuBufferReadMappedRange] instead for
-// better performance.
-//
-// - offset: Byte offset relative to the beginning of the buffer.
-//
-// - size: Byte size of the range to get. If this is [WGPU_WHOLE_MAP_SIZE], it defaults to
-//   `buffer.size - offset`. The returned pointer is valid for exactly this many bytes.
-wgpuBufferGetConstMappedRange :: (buffer: WGPUBuffer, offset: u64, size: u64) -> *void #c_call #foreign libwgpu;
-// Returns a mutable pointer to beginning of the mapped range. See `MappedRangeBehavior` for error
-// conditions and guarantees. This function is safe to call inside spontaneous callbacks (see
-// `CallbackReentrancy`).
-//
-// In Wasm, if `memcpy`ing into this range, prefer using [wgpuBufferWriteMappedRange] instead for
-// better performance.
-//
-// - offset: Byte offset relative to the beginning of the buffer.
-//
-// - size: Byte size of the range to get. If this is [WGPU_WHOLE_MAP_SIZE], it defaults to
-//   `buffer.size - offset`. The returned pointer is valid for exactly this many bytes.
-wgpuBufferGetMappedRange :: (buffer: WGPUBuffer, offset: u64, size: u64) -> *void #c_call #foreign libwgpu;
 wgpuBufferGetMapState :: (buffer: WGPUBuffer) -> WGPUBufferMapState #c_call #foreign libwgpu;
 wgpuBufferGetSize :: (buffer: WGPUBuffer) -> u64 #c_call #foreign libwgpu;
 wgpuBufferGetUsage :: (buffer: WGPUBuffer) -> WGPUBufferUsage #c_call #foreign libwgpu;
-// - mode: The mapping mode (read or write).
-//
-// - offset: Byte offset relative to beginning of the buffer.
-//
-// - size: Byte size of the region to map. If this is [WGPU_WHOLE_MAP_SIZE], it defaults to
-//   `buffer.size - offset`.
-wgpuBufferMapAsync :: (buffer: WGPUBuffer, mode: WGPUMapMode, offset: u64, size: u64, callbackInfo: WGPUBufferMapCallbackInfo) -> WGPUFuture #c_call #foreign libwgpu;
-// Copies a range of data from the buffer mapping into the provided destination pointer. See
-// `MappedRangeBehavior` for error conditions and guarantees. This function is safe to call inside
-// spontaneous callbacks (see `CallbackReentrancy`).
-//
-// In Wasm, this is more efficient than copying from a mapped range into a `malloc`'d range.
-//
-// - offset: Byte offset relative to the beginning of the buffer.
-//
-// - data: Destination, to read buffer data into.
-//
-// - size: Number of bytes of data to read from the buffer. (Note [WGPU_WHOLE_MAP_SIZE] is *not*
-//   accepted here.)
-//
-// Returns `WGPUStatus_Error` if the copy did not occur.
-wgpuBufferReadMappedRange :: (buffer: WGPUBuffer, offset: u64, data: *void, size: u64) -> WGPUStatus #c_call #foreign libwgpu;
 wgpuBufferSetLabel :: (buffer: WGPUBuffer, label: WGPUStringView) -> void #c_call #foreign libwgpu;
 wgpuBufferUnmap :: (buffer: WGPUBuffer) -> void #c_call #foreign libwgpu;
-// Copies a range of data from the provided source pointer into the buffer mapping. See
-// `MappedRangeBehavior` for error conditions and guarantees. This function is safe to call inside
-// spontaneous callbacks (see `CallbackReentrancy`).
-//
-// In Wasm, this is more efficient than copying from a `malloc`'d range into a mapped range.
-//
-// - offset: Byte offset relative to the beginning of the buffer.
-//
-// - data: Source, to write buffer data from.
-//
-// - size: Number of bytes of data to write to the buffer. (Note [WGPU_WHOLE_MAP_SIZE] is *not*
-//   accepted here.)
-//
-// Returns `WGPUStatus_Error` if the copy did not occur.
-wgpuBufferWriteMappedRange :: (buffer: WGPUBuffer, offset: u64, data: *void, size: u64) -> WGPUStatus #c_call #foreign libwgpu;
 wgpuBufferAddRef :: (buffer: WGPUBuffer) -> void #c_call #foreign libwgpu;
 wgpuBufferRelease :: (buffer: WGPUBuffer) -> void #c_call #foreign libwgpu;
 // Functions whose first argument has type [WGPUCommandBuffer].
@@ -3698,8 +5523,6 @@ wgpuComputePassEncoderEnd :: (computePassEncoder: WGPUComputePassEncoder) -> voi
 wgpuComputePassEncoderInsertDebugMarker :: (computePassEncoder: WGPUComputePassEncoder, markerLabel: WGPUStringView) -> void #c_call #foreign libwgpu;
 wgpuComputePassEncoderPopDebugGroup :: (computePassEncoder: WGPUComputePassEncoder) -> void #c_call #foreign libwgpu;
 wgpuComputePassEncoderPushDebugGroup :: (computePassEncoder: WGPUComputePassEncoder, groupLabel: WGPUStringView) -> void #c_call #foreign libwgpu;
-wgpuComputePassEncoderSetBindGroup :: (computePassEncoder: WGPUComputePassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call #foreign libwgpu;
-wgpuComputePassEncoderSetImmediates :: (computePassEncoder: WGPUComputePassEncoder, offset: u32, data: *void, size: u64) -> void #c_call #foreign libwgpu;
 wgpuComputePassEncoderSetLabel :: (computePassEncoder: WGPUComputePassEncoder, label: WGPUStringView) -> void #c_call #foreign libwgpu;
 wgpuComputePassEncoderSetPipeline :: (computePassEncoder: WGPUComputePassEncoder, pipeline: WGPUComputePipeline) -> void #c_call #foreign libwgpu;
 wgpuComputePassEncoderAddRef :: (computePassEncoder: WGPUComputePassEncoder) -> void #c_call #foreign libwgpu;
@@ -3801,11 +5624,6 @@ wgpuQuerySetRelease :: (querySet: WGPUQuerySet) -> void #c_call #foreign libwgpu
 // Functions whose first argument has type [WGPUQueue].
 wgpuQueueOnSubmittedWorkDone :: (queue: WGPUQueue, callbackInfo: WGPUQueueWorkDoneCallbackInfo) -> WGPUFuture #c_call #foreign libwgpu;
 wgpuQueueSetLabel :: (queue: WGPUQueue, label: WGPUStringView) -> void #c_call #foreign libwgpu;
-wgpuQueueSubmit :: (queue: WGPUQueue, commandCount: u64, commands: *WGPUCommandBuffer) -> void #c_call #foreign libwgpu;
-// Produces a `DeviceError` both content-timeline (`size` alignment) and device-timeline errors
-// defined by the WebGPU specification.
-wgpuQueueWriteBuffer :: (queue: WGPUQueue, buffer: WGPUBuffer, bufferOffset: u64, data: *void, size: u64) -> void #c_call #foreign libwgpu;
-wgpuQueueWriteTexture :: (queue: WGPUQueue, destination: *WGPUTexelCopyTextureInfo, data: *void, dataSize: u64, dataLayout: *WGPUTexelCopyBufferLayout, writeSize: *WGPUExtent3D) -> void #c_call #foreign libwgpu;
 wgpuQueueAddRef :: (queue: WGPUQueue) -> void #c_call #foreign libwgpu;
 wgpuQueueRelease :: (queue: WGPUQueue) -> void #c_call #foreign libwgpu;
 // Functions whose first argument has type [WGPURenderBundle].
@@ -3822,8 +5640,6 @@ wgpuRenderBundleEncoderFinish :: (renderBundleEncoder: WGPURenderBundleEncoder, 
 wgpuRenderBundleEncoderInsertDebugMarker :: (renderBundleEncoder: WGPURenderBundleEncoder, markerLabel: WGPUStringView) -> void #c_call #foreign libwgpu;
 wgpuRenderBundleEncoderPopDebugGroup :: (renderBundleEncoder: WGPURenderBundleEncoder) -> void #c_call #foreign libwgpu;
 wgpuRenderBundleEncoderPushDebugGroup :: (renderBundleEncoder: WGPURenderBundleEncoder, groupLabel: WGPUStringView) -> void #c_call #foreign libwgpu;
-wgpuRenderBundleEncoderSetBindGroup :: (renderBundleEncoder: WGPURenderBundleEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call #foreign libwgpu;
-wgpuRenderBundleEncoderSetImmediates :: (renderBundleEncoder: WGPURenderBundleEncoder, offset: u32, data: *void, size: u64) -> void #c_call #foreign libwgpu;
 wgpuRenderBundleEncoderSetIndexBuffer :: (renderBundleEncoder: WGPURenderBundleEncoder, buffer: WGPUBuffer, format: WGPUIndexFormat, offset: u64, size: u64) -> void #c_call #foreign libwgpu;
 wgpuRenderBundleEncoderSetLabel :: (renderBundleEncoder: WGPURenderBundleEncoder, label: WGPUStringView) -> void #c_call #foreign libwgpu;
 wgpuRenderBundleEncoderSetPipeline :: (renderBundleEncoder: WGPURenderBundleEncoder, pipeline: WGPURenderPipeline) -> void #c_call #foreign libwgpu;
@@ -3838,14 +5654,11 @@ wgpuRenderPassEncoderDrawIndexedIndirect :: (renderPassEncoder: WGPURenderPassEn
 wgpuRenderPassEncoderDrawIndirect :: (renderPassEncoder: WGPURenderPassEncoder, indirectBuffer: WGPUBuffer, indirectOffset: u64) -> void #c_call #foreign libwgpu;
 wgpuRenderPassEncoderEnd :: (renderPassEncoder: WGPURenderPassEncoder) -> void #c_call #foreign libwgpu;
 wgpuRenderPassEncoderEndOcclusionQuery :: (renderPassEncoder: WGPURenderPassEncoder) -> void #c_call #foreign libwgpu;
-wgpuRenderPassEncoderExecuteBundles :: (renderPassEncoder: WGPURenderPassEncoder, bundleCount: u64, bundles: *WGPURenderBundle) -> void #c_call #foreign libwgpu;
 wgpuRenderPassEncoderInsertDebugMarker :: (renderPassEncoder: WGPURenderPassEncoder, markerLabel: WGPUStringView) -> void #c_call #foreign libwgpu;
 wgpuRenderPassEncoderPopDebugGroup :: (renderPassEncoder: WGPURenderPassEncoder) -> void #c_call #foreign libwgpu;
 wgpuRenderPassEncoderPushDebugGroup :: (renderPassEncoder: WGPURenderPassEncoder, groupLabel: WGPUStringView) -> void #c_call #foreign libwgpu;
-wgpuRenderPassEncoderSetBindGroup :: (renderPassEncoder: WGPURenderPassEncoder, groupIndex: u32, group: WGPUBindGroup, dynamicOffsetCount: u64, dynamicOffsets: *u32) -> void #c_call #foreign libwgpu;
 // - color: The RGBA blend constant. Represents an `f32` color using `DoubleAsSupertype`.
 wgpuRenderPassEncoderSetBlendConstant :: (renderPassEncoder: WGPURenderPassEncoder, color: *WGPUColor) -> void #c_call #foreign libwgpu;
-wgpuRenderPassEncoderSetImmediates :: (renderPassEncoder: WGPURenderPassEncoder, offset: u32, data: *void, size: u64) -> void #c_call #foreign libwgpu;
 wgpuRenderPassEncoderSetIndexBuffer :: (renderPassEncoder: WGPURenderPassEncoder, buffer: WGPUBuffer, format: WGPUIndexFormat, offset: u64, size: u64) -> void #c_call #foreign libwgpu;
 wgpuRenderPassEncoderSetLabel :: (renderPassEncoder: WGPURenderPassEncoder, label: WGPUStringView) -> void #c_call #foreign libwgpu;
 wgpuRenderPassEncoderSetPipeline :: (renderPassEncoder: WGPURenderPassEncoder, pipeline: WGPURenderPipeline) -> void #c_call #foreign libwgpu;
@@ -4053,619 +5866,1167 @@ WGPUTextureUsage :: enum_flags u64 {
 }
 
 #scope_file
-#assert(size_of(WGPUStringView) == 16);
-#assert(align_of(WGPUStringView) == 8);
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM || ARCHITECTURE == .WASM32 {
+    #assert(size_of(WGPUStringView) == 8);
+    #assert(align_of(WGPUStringView) == 4);
+    #assert(offset_of(WGPUStringView, "length") == 4);
+    #assert(size_of(WGPUAdapterInfo) == 60);
+    #assert(align_of(WGPUAdapterInfo) == 4);
+    #assert(offset_of(WGPUAdapterInfo, "vendor") == 4);
+    #assert(offset_of(WGPUAdapterInfo, "architecture") == 12);
+    #assert(offset_of(WGPUAdapterInfo, "device") == 20);
+    #assert(offset_of(WGPUAdapterInfo, "description") == 28);
+    #assert(offset_of(WGPUAdapterInfo, "backendType") == 36);
+    #assert(offset_of(WGPUAdapterInfo, "adapterType") == 40);
+    #assert(offset_of(WGPUAdapterInfo, "vendorID") == 44);
+    #assert(offset_of(WGPUAdapterInfo, "deviceID") == 48);
+    #assert(offset_of(WGPUAdapterInfo, "subgroupMinSize") == 52);
+    #assert(offset_of(WGPUAdapterInfo, "subgroupMaxSize") == 56);
+    #assert(offset_of(WGPUBufferBindingLayout, "type") == 4);
+    #assert(offset_of(WGPUBufferBindingLayout, "hasDynamicOffset") == 8);
+    #assert(offset_of(WGPUBufferDescriptor, "label") == 4);
+    #assert(size_of(WGPUCommandBufferDescriptor) == 12);
+    #assert(align_of(WGPUCommandBufferDescriptor) == 4);
+    #assert(offset_of(WGPUCommandBufferDescriptor, "label") == 4);
+    #assert(size_of(WGPUCommandEncoderDescriptor) == 12);
+    #assert(align_of(WGPUCommandEncoderDescriptor) == 4);
+    #assert(offset_of(WGPUCommandEncoderDescriptor, "label") == 4);
+    #assert(size_of(WGPUCompatibilityModeLimits) == 24);
+    #assert(align_of(WGPUCompatibilityModeLimits) == 4);
+    #assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageBuffersInVertexStage") == 8);
+    #assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageTexturesInVertexStage") == 12);
+    #assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageBuffersInFragmentStage") == 16);
+    #assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageTexturesInFragmentStage") == 20);
+    #assert(size_of(WGPUCompilationMessage) == 48);
+    #assert(offset_of(WGPUCompilationMessage, "message") == 4);
+    #assert(offset_of(WGPUCompilationMessage, "type") == 12);
+    #assert(offset_of(WGPUCompilationMessage, "lineNum") == 16);
+    #assert(offset_of(WGPUCompilationMessage, "linePos") == 24);
+    #assert(offset_of(WGPUCompilationMessage, "offset") == 32);
+    #assert(offset_of(WGPUCompilationMessage, "length") == 40);
+    #assert(offset_of(WGPUConstantEntry, "key") == 4);
+    #assert(size_of(WGPUExternalTextureBindingEntry) == 12);
+    #assert(align_of(WGPUExternalTextureBindingEntry) == 4);
+    #assert(offset_of(WGPUExternalTextureBindingEntry, "externalTexture") == 8);
+    #assert(size_of(WGPUExternalTextureBindingLayout) == 8);
+    #assert(align_of(WGPUExternalTextureBindingLayout) == 4);
+    #assert(size_of(WGPUInstanceLimits) == 8);
+    #assert(align_of(WGPUInstanceLimits) == 4);
+    #assert(offset_of(WGPUInstanceLimits, "timedWaitAnyMaxCount") == 4);
+    #assert(size_of(WGPUMultisampleState) == 16);
+    #assert(align_of(WGPUMultisampleState) == 4);
+    #assert(offset_of(WGPUMultisampleState, "count") == 4);
+    #assert(offset_of(WGPUMultisampleState, "mask") == 8);
+    #assert(offset_of(WGPUMultisampleState, "alphaToCoverageEnabled") == 12);
+    #assert(size_of(WGPUPassTimestampWrites) == 16);
+    #assert(align_of(WGPUPassTimestampWrites) == 4);
+    #assert(offset_of(WGPUPassTimestampWrites, "querySet") == 4);
+    #assert(offset_of(WGPUPassTimestampWrites, "beginningOfPassWriteIndex") == 8);
+    #assert(offset_of(WGPUPassTimestampWrites, "endOfPassWriteIndex") == 12);
+    #assert(size_of(WGPUPipelineLayoutDescriptor) == 24);
+    #assert(align_of(WGPUPipelineLayoutDescriptor) == 4);
+    #assert(offset_of(WGPUPipelineLayoutDescriptor, "label") == 4);
+    #assert(offset_of(WGPUPipelineLayoutDescriptor, "bindGroupLayoutCount") == 12);
+    #assert(offset_of(WGPUPipelineLayoutDescriptor, "bindGroupLayouts") == 16);
+    #assert(offset_of(WGPUPipelineLayoutDescriptor, "immediateSize") == 20);
+    #assert(size_of(WGPUPrimitiveState) == 24);
+    #assert(align_of(WGPUPrimitiveState) == 4);
+    #assert(offset_of(WGPUPrimitiveState, "topology") == 4);
+    #assert(offset_of(WGPUPrimitiveState, "stripIndexFormat") == 8);
+    #assert(offset_of(WGPUPrimitiveState, "frontFace") == 12);
+    #assert(offset_of(WGPUPrimitiveState, "cullMode") == 16);
+    #assert(offset_of(WGPUPrimitiveState, "unclippedDepth") == 20);
+    #assert(size_of(WGPUQuerySetDescriptor) == 20);
+    #assert(align_of(WGPUQuerySetDescriptor) == 4);
+    #assert(offset_of(WGPUQuerySetDescriptor, "label") == 4);
+    #assert(offset_of(WGPUQuerySetDescriptor, "type") == 12);
+    #assert(offset_of(WGPUQuerySetDescriptor, "count") == 16);
+    #assert(size_of(WGPUQueueDescriptor) == 12);
+    #assert(align_of(WGPUQueueDescriptor) == 4);
+    #assert(offset_of(WGPUQueueDescriptor, "label") == 4);
+    #assert(size_of(WGPURenderBundleDescriptor) == 12);
+    #assert(align_of(WGPURenderBundleDescriptor) == 4);
+    #assert(offset_of(WGPURenderBundleDescriptor, "label") == 4);
+    #assert(size_of(WGPURenderBundleEncoderDescriptor) == 36);
+    #assert(align_of(WGPURenderBundleEncoderDescriptor) == 4);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "label") == 4);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "colorFormatCount") == 12);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "colorFormats") == 16);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "depthStencilFormat") == 20);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "sampleCount") == 24);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "depthReadOnly") == 28);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "stencilReadOnly") == 32);
+    #assert(size_of(WGPURenderPassDepthStencilAttachment) == 40);
+    #assert(align_of(WGPURenderPassDepthStencilAttachment) == 4);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "view") == 4);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthLoadOp") == 8);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthStoreOp") == 12);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthClearValue") == 16);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthReadOnly") == 20);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilLoadOp") == 24);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilStoreOp") == 28);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilClearValue") == 32);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilReadOnly") == 36);
+    #assert(size_of(WGPURenderPassMaxDrawCount) == 16);
+    #assert(offset_of(WGPURenderPassMaxDrawCount, "maxDrawCount") == 8);
+    #assert(size_of(WGPURequestAdapterWebXROptions) == 12);
+    #assert(align_of(WGPURequestAdapterWebXROptions) == 4);
+    #assert(offset_of(WGPURequestAdapterWebXROptions, "xrCompatible") == 8);
+    #assert(size_of(WGPUSamplerBindingLayout) == 8);
+    #assert(align_of(WGPUSamplerBindingLayout) == 4);
+    #assert(offset_of(WGPUSamplerBindingLayout, "type") == 4);
+    #assert(size_of(WGPUSamplerDescriptor) == 52);
+    #assert(align_of(WGPUSamplerDescriptor) == 4);
+    #assert(offset_of(WGPUSamplerDescriptor, "label") == 4);
+    #assert(offset_of(WGPUSamplerDescriptor, "addressModeU") == 12);
+    #assert(offset_of(WGPUSamplerDescriptor, "addressModeV") == 16);
+    #assert(offset_of(WGPUSamplerDescriptor, "addressModeW") == 20);
+    #assert(offset_of(WGPUSamplerDescriptor, "magFilter") == 24);
+    #assert(offset_of(WGPUSamplerDescriptor, "minFilter") == 28);
+    #assert(offset_of(WGPUSamplerDescriptor, "mipmapFilter") == 32);
+    #assert(offset_of(WGPUSamplerDescriptor, "lodMinClamp") == 36);
+    #assert(offset_of(WGPUSamplerDescriptor, "lodMaxClamp") == 40);
+    #assert(offset_of(WGPUSamplerDescriptor, "compare") == 44);
+    #assert(offset_of(WGPUSamplerDescriptor, "maxAnisotropy") == 48);
+    #assert(size_of(WGPUShaderSourceSPIRV) == 16);
+    #assert(align_of(WGPUShaderSourceSPIRV) == 4);
+    #assert(offset_of(WGPUShaderSourceSPIRV, "codeSize") == 8);
+    #assert(offset_of(WGPUShaderSourceSPIRV, "code") == 12);
+    #assert(size_of(WGPUShaderSourceWGSL) == 16);
+    #assert(align_of(WGPUShaderSourceWGSL) == 4);
+    #assert(offset_of(WGPUShaderSourceWGSL, "code") == 8);
+    #assert(size_of(WGPUStorageTextureBindingLayout) == 16);
+    #assert(align_of(WGPUStorageTextureBindingLayout) == 4);
+    #assert(offset_of(WGPUStorageTextureBindingLayout, "access") == 4);
+    #assert(offset_of(WGPUStorageTextureBindingLayout, "format") == 8);
+    #assert(offset_of(WGPUStorageTextureBindingLayout, "viewDimension") == 12);
+    #assert(size_of(WGPUSupportedFeatures) == 8);
+    #assert(align_of(WGPUSupportedFeatures) == 4);
+    #assert(offset_of(WGPUSupportedFeatures, "features") == 4);
+    #assert(size_of(WGPUSupportedInstanceFeatures) == 8);
+    #assert(align_of(WGPUSupportedInstanceFeatures) == 4);
+    #assert(offset_of(WGPUSupportedInstanceFeatures, "features") == 4);
+    #assert(size_of(WGPUSupportedWGSLLanguageFeatures) == 8);
+    #assert(align_of(WGPUSupportedWGSLLanguageFeatures) == 4);
+    #assert(offset_of(WGPUSupportedWGSLLanguageFeatures, "features") == 4);
+    #assert(size_of(WGPUSurfaceColorManagement) == 16);
+    #assert(align_of(WGPUSurfaceColorManagement) == 4);
+    #assert(offset_of(WGPUSurfaceColorManagement, "colorSpace") == 8);
+    #assert(offset_of(WGPUSurfaceColorManagement, "toneMappingMode") == 12);
+    #assert(offset_of(WGPUSurfaceConfiguration, "device") == 4);
+    #assert(offset_of(WGPUSurfaceConfiguration, "format") == 8);
+    #assert(size_of(WGPUSurfaceSourceAndroidNativeWindow) == 12);
+    #assert(align_of(WGPUSurfaceSourceAndroidNativeWindow) == 4);
+    #assert(offset_of(WGPUSurfaceSourceAndroidNativeWindow, "window") == 8);
+    #assert(size_of(WGPUSurfaceSourceMetalLayer) == 12);
+    #assert(align_of(WGPUSurfaceSourceMetalLayer) == 4);
+    #assert(offset_of(WGPUSurfaceSourceMetalLayer, "layer") == 8);
+    #assert(size_of(WGPUSurfaceSourceWaylandSurface) == 16);
+    #assert(align_of(WGPUSurfaceSourceWaylandSurface) == 4);
+    #assert(offset_of(WGPUSurfaceSourceWaylandSurface, "display") == 8);
+    #assert(offset_of(WGPUSurfaceSourceWaylandSurface, "surface") == 12);
+    #assert(size_of(WGPUSurfaceSourceWindowsHWND) == 16);
+    #assert(align_of(WGPUSurfaceSourceWindowsHWND) == 4);
+    #assert(offset_of(WGPUSurfaceSourceWindowsHWND, "hinstance") == 8);
+    #assert(offset_of(WGPUSurfaceSourceWindowsHWND, "hwnd") == 12);
+    #assert(size_of(WGPUSurfaceSourceXCBWindow) == 16);
+    #assert(align_of(WGPUSurfaceSourceXCBWindow) == 4);
+    #assert(offset_of(WGPUSurfaceSourceXCBWindow, "connection") == 8);
+    #assert(offset_of(WGPUSurfaceSourceXCBWindow, "window") == 12);
+    #assert(offset_of(WGPUSurfaceSourceXlibWindow, "display") == 8);
+    #assert(size_of(WGPUSurfaceTexture) == 12);
+    #assert(align_of(WGPUSurfaceTexture) == 4);
+    #assert(offset_of(WGPUSurfaceTexture, "texture") == 4);
+    #assert(offset_of(WGPUSurfaceTexture, "status") == 8);
+    #assert(size_of(WGPUTextureBindingLayout) == 16);
+    #assert(align_of(WGPUTextureBindingLayout) == 4);
+    #assert(offset_of(WGPUTextureBindingLayout, "sampleType") == 4);
+    #assert(offset_of(WGPUTextureBindingLayout, "viewDimension") == 8);
+    #assert(offset_of(WGPUTextureBindingLayout, "multisampled") == 12);
+    #assert(size_of(WGPUTextureBindingViewDimension) == 12);
+    #assert(align_of(WGPUTextureBindingViewDimension) == 4);
+    #assert(offset_of(WGPUTextureBindingViewDimension, "textureBindingViewDimension") == 8);
+    #assert(offset_of(WGPUVertexAttribute, "format") == 4);
+    #assert(offset_of(WGPUVertexAttribute, "offset") == 8);
+    #assert(offset_of(WGPUVertexAttribute, "shaderLocation") == 16);
+    #assert(offset_of(WGPUBindGroupEntry, "binding") == 4);
+    #assert(offset_of(WGPUBindGroupEntry, "buffer") == 8);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "binding") == 4);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "visibility") == 8);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "bindingArraySize") == 16);
+    #assert(size_of(WGPUCompilationInfo) == 12);
+    #assert(align_of(WGPUCompilationInfo) == 4);
+    #assert(offset_of(WGPUCompilationInfo, "messageCount") == 4);
+    #assert(offset_of(WGPUCompilationInfo, "messages") == 8);
+    #assert(size_of(WGPUComputePassDescriptor) == 16);
+    #assert(align_of(WGPUComputePassDescriptor) == 4);
+    #assert(offset_of(WGPUComputePassDescriptor, "label") == 4);
+    #assert(offset_of(WGPUComputePassDescriptor, "timestampWrites") == 12);
+    #assert(size_of(WGPUComputeState) == 24);
+    #assert(align_of(WGPUComputeState) == 4);
+    #assert(offset_of(WGPUComputeState, "module") == 4);
+    #assert(offset_of(WGPUComputeState, "entryPoint") == 8);
+    #assert(offset_of(WGPUComputeState, "constantCount") == 16);
+    #assert(offset_of(WGPUComputeState, "constants") == 20);
+    #assert(size_of(WGPUDepthStencilState) == 68);
+    #assert(align_of(WGPUDepthStencilState) == 4);
+    #assert(offset_of(WGPUDepthStencilState, "format") == 4);
+    #assert(offset_of(WGPUDepthStencilState, "depthWriteEnabled") == 8);
+    #assert(offset_of(WGPUDepthStencilState, "depthCompare") == 12);
+    #assert(offset_of(WGPUDepthStencilState, "stencilFront") == 16);
+    #assert(offset_of(WGPUDepthStencilState, "stencilBack") == 32);
+    #assert(offset_of(WGPUDepthStencilState, "stencilReadMask") == 48);
+    #assert(offset_of(WGPUDepthStencilState, "stencilWriteMask") == 52);
+    #assert(offset_of(WGPUDepthStencilState, "depthBias") == 56);
+    #assert(offset_of(WGPUDepthStencilState, "depthBiasSlopeScale") == 60);
+    #assert(offset_of(WGPUDepthStencilState, "depthBiasClamp") == 64);
+    #assert(size_of(WGPUInstanceDescriptor) == 16);
+    #assert(align_of(WGPUInstanceDescriptor) == 4);
+    #assert(offset_of(WGPUInstanceDescriptor, "requiredFeatureCount") == 4);
+    #assert(offset_of(WGPUInstanceDescriptor, "requiredFeatures") == 8);
+    #assert(offset_of(WGPUInstanceDescriptor, "requiredLimits") == 12);
+    #assert(offset_of(WGPULimits, "maxTextureDimension1D") == 4);
+    #assert(offset_of(WGPULimits, "maxTextureDimension2D") == 8);
+    #assert(offset_of(WGPULimits, "maxTextureDimension3D") == 12);
+    #assert(offset_of(WGPULimits, "maxTextureArrayLayers") == 16);
+    #assert(offset_of(WGPULimits, "maxBindGroups") == 20);
+    #assert(offset_of(WGPULimits, "maxBindGroupsPlusVertexBuffers") == 24);
+    #assert(offset_of(WGPULimits, "maxBindingsPerBindGroup") == 28);
+    #assert(offset_of(WGPULimits, "maxDynamicUniformBuffersPerPipelineLayout") == 32);
+    #assert(offset_of(WGPULimits, "maxDynamicStorageBuffersPerPipelineLayout") == 36);
+    #assert(offset_of(WGPULimits, "maxSampledTexturesPerShaderStage") == 40);
+    #assert(offset_of(WGPULimits, "maxSamplersPerShaderStage") == 44);
+    #assert(offset_of(WGPULimits, "maxStorageBuffersPerShaderStage") == 48);
+    #assert(offset_of(WGPULimits, "maxStorageTexturesPerShaderStage") == 52);
+    #assert(offset_of(WGPULimits, "maxUniformBuffersPerShaderStage") == 56);
+    #assert(size_of(WGPURenderPassColorAttachment) == 56);
+    #assert(offset_of(WGPURenderPassColorAttachment, "view") == 4);
+    #assert(offset_of(WGPURenderPassColorAttachment, "depthSlice") == 8);
+    #assert(offset_of(WGPURenderPassColorAttachment, "resolveTarget") == 12);
+    #assert(offset_of(WGPURenderPassColorAttachment, "loadOp") == 16);
+    #assert(offset_of(WGPURenderPassColorAttachment, "storeOp") == 20);
+    #assert(offset_of(WGPURenderPassColorAttachment, "clearValue") == 24);
+    #assert(size_of(WGPURequestAdapterOptions) == 24);
+    #assert(align_of(WGPURequestAdapterOptions) == 4);
+    #assert(offset_of(WGPURequestAdapterOptions, "featureLevel") == 4);
+    #assert(offset_of(WGPURequestAdapterOptions, "powerPreference") == 8);
+    #assert(offset_of(WGPURequestAdapterOptions, "forceFallbackAdapter") == 12);
+    #assert(offset_of(WGPURequestAdapterOptions, "backendType") == 16);
+    #assert(offset_of(WGPURequestAdapterOptions, "compatibleSurface") == 20);
+    #assert(size_of(WGPUShaderModuleDescriptor) == 12);
+    #assert(align_of(WGPUShaderModuleDescriptor) == 4);
+    #assert(offset_of(WGPUShaderModuleDescriptor, "label") == 4);
+    #assert(size_of(WGPUSurfaceDescriptor) == 12);
+    #assert(align_of(WGPUSurfaceDescriptor) == 4);
+    #assert(offset_of(WGPUSurfaceDescriptor, "label") == 4);
+    #assert(size_of(WGPUTexelCopyTextureInfo) == 24);
+    #assert(align_of(WGPUTexelCopyTextureInfo) == 4);
+    #assert(offset_of(WGPUTexelCopyTextureInfo, "mipLevel") == 4);
+    #assert(offset_of(WGPUTexelCopyTextureInfo, "origin") == 8);
+    #assert(offset_of(WGPUTexelCopyTextureInfo, "aspect") == 20);
+    #assert(size_of(WGPUTextureComponentSwizzleDescriptor) == 24);
+    #assert(align_of(WGPUTextureComponentSwizzleDescriptor) == 4);
+    #assert(offset_of(WGPUTextureComponentSwizzleDescriptor, "swizzle") == 8);
+    #assert(offset_of(WGPUTextureDescriptor, "label") == 4);
+    #assert(size_of(WGPUVertexBufferLayout) == 24);
+    #assert(offset_of(WGPUVertexBufferLayout, "stepMode") == 4);
+    #assert(offset_of(WGPUVertexBufferLayout, "arrayStride") == 8);
+    #assert(offset_of(WGPUVertexBufferLayout, "attributeCount") == 16);
+    #assert(offset_of(WGPUVertexBufferLayout, "attributes") == 20);
+    #assert(size_of(WGPUBindGroupDescriptor) == 24);
+    #assert(align_of(WGPUBindGroupDescriptor) == 4);
+    #assert(offset_of(WGPUBindGroupDescriptor, "label") == 4);
+    #assert(offset_of(WGPUBindGroupDescriptor, "layout") == 12);
+    #assert(offset_of(WGPUBindGroupDescriptor, "entryCount") == 16);
+    #assert(offset_of(WGPUBindGroupDescriptor, "entries") == 20);
+    #assert(size_of(WGPUBindGroupLayoutDescriptor) == 20);
+    #assert(align_of(WGPUBindGroupLayoutDescriptor) == 4);
+    #assert(offset_of(WGPUBindGroupLayoutDescriptor, "label") == 4);
+    #assert(offset_of(WGPUBindGroupLayoutDescriptor, "entryCount") == 12);
+    #assert(offset_of(WGPUBindGroupLayoutDescriptor, "entries") == 16);
+    #assert(offset_of(WGPUColorTargetState, "format") == 4);
+    #assert(offset_of(WGPUColorTargetState, "blend") == 8);
+    #assert(size_of(WGPUComputePipelineDescriptor) == 40);
+    #assert(align_of(WGPUComputePipelineDescriptor) == 4);
+    #assert(offset_of(WGPUComputePipelineDescriptor, "label") == 4);
+    #assert(offset_of(WGPUComputePipelineDescriptor, "layout") == 12);
+    #assert(offset_of(WGPUComputePipelineDescriptor, "compute") == 16);
+    #assert(size_of(WGPUDeviceDescriptor) == 72);
+    #assert(align_of(WGPUDeviceDescriptor) == 4);
+    #assert(offset_of(WGPUDeviceDescriptor, "label") == 4);
+    #assert(offset_of(WGPUDeviceDescriptor, "requiredFeatureCount") == 12);
+    #assert(offset_of(WGPUDeviceDescriptor, "requiredFeatures") == 16);
+    #assert(offset_of(WGPUDeviceDescriptor, "requiredLimits") == 20);
+    #assert(offset_of(WGPUDeviceDescriptor, "defaultQueue") == 24);
+    #assert(offset_of(WGPUDeviceDescriptor, "deviceLostCallbackInfo") == 36);
+    #assert(offset_of(WGPUDeviceDescriptor, "uncapturedErrorCallbackInfo") == 56);
+    #assert(size_of(WGPURenderPassDescriptor) == 32);
+    #assert(align_of(WGPURenderPassDescriptor) == 4);
+    #assert(offset_of(WGPURenderPassDescriptor, "label") == 4);
+    #assert(offset_of(WGPURenderPassDescriptor, "colorAttachmentCount") == 12);
+    #assert(offset_of(WGPURenderPassDescriptor, "colorAttachments") == 16);
+    #assert(offset_of(WGPURenderPassDescriptor, "depthStencilAttachment") == 20);
+    #assert(offset_of(WGPURenderPassDescriptor, "occlusionQuerySet") == 24);
+    #assert(offset_of(WGPURenderPassDescriptor, "timestampWrites") == 28);
+    #assert(size_of(WGPUTextureViewDescriptor) == 48);
+    #assert(offset_of(WGPUTextureViewDescriptor, "label") == 4);
+    #assert(offset_of(WGPUTextureViewDescriptor, "format") == 12);
+    #assert(offset_of(WGPUTextureViewDescriptor, "dimension") == 16);
+    #assert(offset_of(WGPUTextureViewDescriptor, "baseMipLevel") == 20);
+    #assert(offset_of(WGPUTextureViewDescriptor, "mipLevelCount") == 24);
+    #assert(offset_of(WGPUTextureViewDescriptor, "baseArrayLayer") == 28);
+    #assert(offset_of(WGPUTextureViewDescriptor, "arrayLayerCount") == 32);
+    #assert(offset_of(WGPUTextureViewDescriptor, "aspect") == 36);
+    #assert(offset_of(WGPUTextureViewDescriptor, "usage") == 40);
+    #assert(size_of(WGPUVertexState) == 32);
+    #assert(align_of(WGPUVertexState) == 4);
+    #assert(offset_of(WGPUVertexState, "module") == 4);
+    #assert(offset_of(WGPUVertexState, "entryPoint") == 8);
+    #assert(offset_of(WGPUVertexState, "constantCount") == 16);
+    #assert(offset_of(WGPUVertexState, "constants") == 20);
+    #assert(offset_of(WGPUVertexState, "bufferCount") == 24);
+    #assert(offset_of(WGPUVertexState, "buffers") == 28);
+    #assert(size_of(WGPUFragmentState) == 32);
+    #assert(align_of(WGPUFragmentState) == 4);
+    #assert(offset_of(WGPUFragmentState, "module") == 4);
+    #assert(offset_of(WGPUFragmentState, "entryPoint") == 8);
+    #assert(offset_of(WGPUFragmentState, "constantCount") == 16);
+    #assert(offset_of(WGPUFragmentState, "constants") == 20);
+    #assert(offset_of(WGPUFragmentState, "targetCount") == 24);
+    #assert(offset_of(WGPUFragmentState, "targets") == 28);
+    #assert(size_of(WGPURenderPipelineDescriptor) == 96);
+    #assert(align_of(WGPURenderPipelineDescriptor) == 4);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "label") == 4);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "layout") == 12);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "vertex") == 16);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "primitive") == 48);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "depthStencil") == 72);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "multisample") == 76);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "fragment") == 92);
+    #assert(size_of(WGPUBufferMapCallbackInfo) == 20);
+    #assert(align_of(WGPUBufferMapCallbackInfo) == 4);
+    #assert(offset_of(WGPUBufferMapCallbackInfo, "mode") == 4);
+    #assert(offset_of(WGPUBufferMapCallbackInfo, "callback") == 8);
+    #assert(offset_of(WGPUBufferMapCallbackInfo, "userdata1") == 12);
+    #assert(offset_of(WGPUBufferMapCallbackInfo, "userdata2") == 16);
+    #assert(size_of(WGPUCompilationInfoCallbackInfo) == 20);
+    #assert(align_of(WGPUCompilationInfoCallbackInfo) == 4);
+    #assert(offset_of(WGPUCompilationInfoCallbackInfo, "mode") == 4);
+    #assert(offset_of(WGPUCompilationInfoCallbackInfo, "callback") == 8);
+    #assert(offset_of(WGPUCompilationInfoCallbackInfo, "userdata1") == 12);
+    #assert(offset_of(WGPUCompilationInfoCallbackInfo, "userdata2") == 16);
+    #assert(size_of(WGPUCreateComputePipelineAsyncCallbackInfo) == 20);
+    #assert(align_of(WGPUCreateComputePipelineAsyncCallbackInfo) == 4);
+    #assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "mode") == 4);
+    #assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "callback") == 8);
+    #assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "userdata1") == 12);
+    #assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "userdata2") == 16);
+    #assert(size_of(WGPUCreateRenderPipelineAsyncCallbackInfo) == 20);
+    #assert(align_of(WGPUCreateRenderPipelineAsyncCallbackInfo) == 4);
+    #assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "mode") == 4);
+    #assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "callback") == 8);
+    #assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "userdata1") == 12);
+    #assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "userdata2") == 16);
+    #assert(size_of(WGPUDeviceLostCallbackInfo) == 20);
+    #assert(align_of(WGPUDeviceLostCallbackInfo) == 4);
+    #assert(offset_of(WGPUDeviceLostCallbackInfo, "mode") == 4);
+    #assert(offset_of(WGPUDeviceLostCallbackInfo, "callback") == 8);
+    #assert(offset_of(WGPUDeviceLostCallbackInfo, "userdata1") == 12);
+    #assert(offset_of(WGPUDeviceLostCallbackInfo, "userdata2") == 16);
+    #assert(size_of(WGPUPopErrorScopeCallbackInfo) == 20);
+    #assert(align_of(WGPUPopErrorScopeCallbackInfo) == 4);
+    #assert(offset_of(WGPUPopErrorScopeCallbackInfo, "mode") == 4);
+    #assert(offset_of(WGPUPopErrorScopeCallbackInfo, "callback") == 8);
+    #assert(offset_of(WGPUPopErrorScopeCallbackInfo, "userdata1") == 12);
+    #assert(offset_of(WGPUPopErrorScopeCallbackInfo, "userdata2") == 16);
+    #assert(size_of(WGPUQueueWorkDoneCallbackInfo) == 20);
+    #assert(align_of(WGPUQueueWorkDoneCallbackInfo) == 4);
+    #assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "mode") == 4);
+    #assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "callback") == 8);
+    #assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "userdata1") == 12);
+    #assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "userdata2") == 16);
+    #assert(size_of(WGPURequestAdapterCallbackInfo) == 20);
+    #assert(align_of(WGPURequestAdapterCallbackInfo) == 4);
+    #assert(offset_of(WGPURequestAdapterCallbackInfo, "mode") == 4);
+    #assert(offset_of(WGPURequestAdapterCallbackInfo, "callback") == 8);
+    #assert(offset_of(WGPURequestAdapterCallbackInfo, "userdata1") == 12);
+    #assert(offset_of(WGPURequestAdapterCallbackInfo, "userdata2") == 16);
+    #assert(size_of(WGPURequestDeviceCallbackInfo) == 20);
+    #assert(align_of(WGPURequestDeviceCallbackInfo) == 4);
+    #assert(offset_of(WGPURequestDeviceCallbackInfo, "mode") == 4);
+    #assert(offset_of(WGPURequestDeviceCallbackInfo, "callback") == 8);
+    #assert(offset_of(WGPURequestDeviceCallbackInfo, "userdata1") == 12);
+    #assert(offset_of(WGPURequestDeviceCallbackInfo, "userdata2") == 16);
+    #assert(size_of(WGPUUncapturedErrorCallbackInfo) == 16);
+    #assert(align_of(WGPUUncapturedErrorCallbackInfo) == 4);
+    #assert(offset_of(WGPUUncapturedErrorCallbackInfo, "callback") == 4);
+    #assert(offset_of(WGPUUncapturedErrorCallbackInfo, "userdata1") == 8);
+    #assert(offset_of(WGPUUncapturedErrorCallbackInfo, "userdata2") == 12);
+    #assert(size_of(WGPUChainedStruct) == 8);
+    #assert(align_of(WGPUChainedStruct) == 4);
+    #assert(offset_of(WGPUChainedStruct, "sType") == 4);
+} else {
+    #assert(size_of(WGPUStringView) == 16);
+    #assert(align_of(WGPUStringView) == 8);
+    #assert(offset_of(WGPUStringView, "length") == 8);
+    #assert(size_of(WGPUAdapterInfo) == 96);
+    #assert(align_of(WGPUAdapterInfo) == 8);
+    #assert(offset_of(WGPUAdapterInfo, "vendor") == 8);
+    #assert(offset_of(WGPUAdapterInfo, "architecture") == 24);
+    #assert(offset_of(WGPUAdapterInfo, "device") == 40);
+    #assert(offset_of(WGPUAdapterInfo, "description") == 56);
+    #assert(offset_of(WGPUAdapterInfo, "backendType") == 72);
+    #assert(offset_of(WGPUAdapterInfo, "adapterType") == 76);
+    #assert(offset_of(WGPUAdapterInfo, "vendorID") == 80);
+    #assert(offset_of(WGPUAdapterInfo, "deviceID") == 84);
+    #assert(offset_of(WGPUAdapterInfo, "subgroupMinSize") == 88);
+    #assert(offset_of(WGPUAdapterInfo, "subgroupMaxSize") == 92);
+    #assert(offset_of(WGPUBufferBindingLayout, "type") == 8);
+    #assert(offset_of(WGPUBufferBindingLayout, "hasDynamicOffset") == 12);
+    #assert(offset_of(WGPUBufferDescriptor, "label") == 8);
+    #assert(size_of(WGPUCommandBufferDescriptor) == 24);
+    #assert(align_of(WGPUCommandBufferDescriptor) == 8);
+    #assert(offset_of(WGPUCommandBufferDescriptor, "label") == 8);
+    #assert(size_of(WGPUCommandEncoderDescriptor) == 24);
+    #assert(align_of(WGPUCommandEncoderDescriptor) == 8);
+    #assert(offset_of(WGPUCommandEncoderDescriptor, "label") == 8);
+    #assert(size_of(WGPUCompatibilityModeLimits) == 32);
+    #assert(align_of(WGPUCompatibilityModeLimits) == 8);
+    #assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageBuffersInVertexStage") == 16);
+    #assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageTexturesInVertexStage") == 20);
+    #assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageBuffersInFragmentStage") == 24);
+    #assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageTexturesInFragmentStage") == 28);
+    #assert(size_of(WGPUCompilationMessage) == 64);
+    #assert(offset_of(WGPUCompilationMessage, "message") == 8);
+    #assert(offset_of(WGPUCompilationMessage, "type") == 24);
+    #assert(offset_of(WGPUCompilationMessage, "lineNum") == 32);
+    #assert(offset_of(WGPUCompilationMessage, "linePos") == 40);
+    #assert(offset_of(WGPUCompilationMessage, "offset") == 48);
+    #assert(offset_of(WGPUCompilationMessage, "length") == 56);
+    #assert(offset_of(WGPUConstantEntry, "key") == 8);
+    #assert(size_of(WGPUExternalTextureBindingEntry) == 24);
+    #assert(align_of(WGPUExternalTextureBindingEntry) == 8);
+    #assert(offset_of(WGPUExternalTextureBindingEntry, "externalTexture") == 16);
+    #assert(size_of(WGPUExternalTextureBindingLayout) == 16);
+    #assert(align_of(WGPUExternalTextureBindingLayout) == 8);
+    #assert(size_of(WGPUInstanceLimits) == 16);
+    #assert(align_of(WGPUInstanceLimits) == 8);
+    #assert(offset_of(WGPUInstanceLimits, "timedWaitAnyMaxCount") == 8);
+    #assert(size_of(WGPUMultisampleState) == 24);
+    #assert(align_of(WGPUMultisampleState) == 8);
+    #assert(offset_of(WGPUMultisampleState, "count") == 8);
+    #assert(offset_of(WGPUMultisampleState, "mask") == 12);
+    #assert(offset_of(WGPUMultisampleState, "alphaToCoverageEnabled") == 16);
+    #assert(size_of(WGPUPassTimestampWrites) == 24);
+    #assert(align_of(WGPUPassTimestampWrites) == 8);
+    #assert(offset_of(WGPUPassTimestampWrites, "querySet") == 8);
+    #assert(offset_of(WGPUPassTimestampWrites, "beginningOfPassWriteIndex") == 16);
+    #assert(offset_of(WGPUPassTimestampWrites, "endOfPassWriteIndex") == 20);
+    #assert(size_of(WGPUPipelineLayoutDescriptor) == 48);
+    #assert(align_of(WGPUPipelineLayoutDescriptor) == 8);
+    #assert(offset_of(WGPUPipelineLayoutDescriptor, "label") == 8);
+    #assert(offset_of(WGPUPipelineLayoutDescriptor, "bindGroupLayoutCount") == 24);
+    #assert(offset_of(WGPUPipelineLayoutDescriptor, "bindGroupLayouts") == 32);
+    #assert(offset_of(WGPUPipelineLayoutDescriptor, "immediateSize") == 40);
+    #assert(size_of(WGPUPrimitiveState) == 32);
+    #assert(align_of(WGPUPrimitiveState) == 8);
+    #assert(offset_of(WGPUPrimitiveState, "topology") == 8);
+    #assert(offset_of(WGPUPrimitiveState, "stripIndexFormat") == 12);
+    #assert(offset_of(WGPUPrimitiveState, "frontFace") == 16);
+    #assert(offset_of(WGPUPrimitiveState, "cullMode") == 20);
+    #assert(offset_of(WGPUPrimitiveState, "unclippedDepth") == 24);
+    #assert(size_of(WGPUQuerySetDescriptor) == 32);
+    #assert(align_of(WGPUQuerySetDescriptor) == 8);
+    #assert(offset_of(WGPUQuerySetDescriptor, "label") == 8);
+    #assert(offset_of(WGPUQuerySetDescriptor, "type") == 24);
+    #assert(offset_of(WGPUQuerySetDescriptor, "count") == 28);
+    #assert(size_of(WGPUQueueDescriptor) == 24);
+    #assert(align_of(WGPUQueueDescriptor) == 8);
+    #assert(offset_of(WGPUQueueDescriptor, "label") == 8);
+    #assert(size_of(WGPURenderBundleDescriptor) == 24);
+    #assert(align_of(WGPURenderBundleDescriptor) == 8);
+    #assert(offset_of(WGPURenderBundleDescriptor, "label") == 8);
+    #assert(size_of(WGPURenderBundleEncoderDescriptor) == 56);
+    #assert(align_of(WGPURenderBundleEncoderDescriptor) == 8);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "label") == 8);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "colorFormatCount") == 24);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "colorFormats") == 32);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "depthStencilFormat") == 40);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "sampleCount") == 44);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "depthReadOnly") == 48);
+    #assert(offset_of(WGPURenderBundleEncoderDescriptor, "stencilReadOnly") == 52);
+    #assert(size_of(WGPURenderPassDepthStencilAttachment) == 48);
+    #assert(align_of(WGPURenderPassDepthStencilAttachment) == 8);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "view") == 8);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthLoadOp") == 16);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthStoreOp") == 20);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthClearValue") == 24);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthReadOnly") == 28);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilLoadOp") == 32);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilStoreOp") == 36);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilClearValue") == 40);
+    #assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilReadOnly") == 44);
+    #assert(size_of(WGPURenderPassMaxDrawCount) == 24);
+    #assert(offset_of(WGPURenderPassMaxDrawCount, "maxDrawCount") == 16);
+    #assert(size_of(WGPURequestAdapterWebXROptions) == 24);
+    #assert(align_of(WGPURequestAdapterWebXROptions) == 8);
+    #assert(offset_of(WGPURequestAdapterWebXROptions, "xrCompatible") == 16);
+    #assert(size_of(WGPUSamplerBindingLayout) == 16);
+    #assert(align_of(WGPUSamplerBindingLayout) == 8);
+    #assert(offset_of(WGPUSamplerBindingLayout, "type") == 8);
+    #assert(size_of(WGPUSamplerDescriptor) == 64);
+    #assert(align_of(WGPUSamplerDescriptor) == 8);
+    #assert(offset_of(WGPUSamplerDescriptor, "label") == 8);
+    #assert(offset_of(WGPUSamplerDescriptor, "addressModeU") == 24);
+    #assert(offset_of(WGPUSamplerDescriptor, "addressModeV") == 28);
+    #assert(offset_of(WGPUSamplerDescriptor, "addressModeW") == 32);
+    #assert(offset_of(WGPUSamplerDescriptor, "magFilter") == 36);
+    #assert(offset_of(WGPUSamplerDescriptor, "minFilter") == 40);
+    #assert(offset_of(WGPUSamplerDescriptor, "mipmapFilter") == 44);
+    #assert(offset_of(WGPUSamplerDescriptor, "lodMinClamp") == 48);
+    #assert(offset_of(WGPUSamplerDescriptor, "lodMaxClamp") == 52);
+    #assert(offset_of(WGPUSamplerDescriptor, "compare") == 56);
+    #assert(offset_of(WGPUSamplerDescriptor, "maxAnisotropy") == 60);
+    #assert(size_of(WGPUShaderSourceSPIRV) == 32);
+    #assert(align_of(WGPUShaderSourceSPIRV) == 8);
+    #assert(offset_of(WGPUShaderSourceSPIRV, "codeSize") == 16);
+    #assert(offset_of(WGPUShaderSourceSPIRV, "code") == 24);
+    #assert(size_of(WGPUShaderSourceWGSL) == 32);
+    #assert(align_of(WGPUShaderSourceWGSL) == 8);
+    #assert(offset_of(WGPUShaderSourceWGSL, "code") == 16);
+    #assert(size_of(WGPUStorageTextureBindingLayout) == 24);
+    #assert(align_of(WGPUStorageTextureBindingLayout) == 8);
+    #assert(offset_of(WGPUStorageTextureBindingLayout, "access") == 8);
+    #assert(offset_of(WGPUStorageTextureBindingLayout, "format") == 12);
+    #assert(offset_of(WGPUStorageTextureBindingLayout, "viewDimension") == 16);
+    #assert(size_of(WGPUSupportedFeatures) == 16);
+    #assert(align_of(WGPUSupportedFeatures) == 8);
+    #assert(offset_of(WGPUSupportedFeatures, "features") == 8);
+    #assert(size_of(WGPUSupportedInstanceFeatures) == 16);
+    #assert(align_of(WGPUSupportedInstanceFeatures) == 8);
+    #assert(offset_of(WGPUSupportedInstanceFeatures, "features") == 8);
+    #assert(size_of(WGPUSupportedWGSLLanguageFeatures) == 16);
+    #assert(align_of(WGPUSupportedWGSLLanguageFeatures) == 8);
+    #assert(offset_of(WGPUSupportedWGSLLanguageFeatures, "features") == 8);
+    #assert(size_of(WGPUSurfaceColorManagement) == 24);
+    #assert(align_of(WGPUSurfaceColorManagement) == 8);
+    #assert(offset_of(WGPUSurfaceColorManagement, "colorSpace") == 16);
+    #assert(offset_of(WGPUSurfaceColorManagement, "toneMappingMode") == 20);
+    #assert(offset_of(WGPUSurfaceConfiguration, "device") == 8);
+    #assert(offset_of(WGPUSurfaceConfiguration, "format") == 16);
+    #assert(size_of(WGPUSurfaceSourceAndroidNativeWindow) == 24);
+    #assert(align_of(WGPUSurfaceSourceAndroidNativeWindow) == 8);
+    #assert(offset_of(WGPUSurfaceSourceAndroidNativeWindow, "window") == 16);
+    #assert(size_of(WGPUSurfaceSourceMetalLayer) == 24);
+    #assert(align_of(WGPUSurfaceSourceMetalLayer) == 8);
+    #assert(offset_of(WGPUSurfaceSourceMetalLayer, "layer") == 16);
+    #assert(size_of(WGPUSurfaceSourceWaylandSurface) == 32);
+    #assert(align_of(WGPUSurfaceSourceWaylandSurface) == 8);
+    #assert(offset_of(WGPUSurfaceSourceWaylandSurface, "display") == 16);
+    #assert(offset_of(WGPUSurfaceSourceWaylandSurface, "surface") == 24);
+    #assert(size_of(WGPUSurfaceSourceWindowsHWND) == 32);
+    #assert(align_of(WGPUSurfaceSourceWindowsHWND) == 8);
+    #assert(offset_of(WGPUSurfaceSourceWindowsHWND, "hinstance") == 16);
+    #assert(offset_of(WGPUSurfaceSourceWindowsHWND, "hwnd") == 24);
+    #assert(size_of(WGPUSurfaceSourceXCBWindow) == 32);
+    #assert(align_of(WGPUSurfaceSourceXCBWindow) == 8);
+    #assert(offset_of(WGPUSurfaceSourceXCBWindow, "connection") == 16);
+    #assert(offset_of(WGPUSurfaceSourceXCBWindow, "window") == 24);
+    #assert(offset_of(WGPUSurfaceSourceXlibWindow, "display") == 16);
+    #assert(size_of(WGPUSurfaceTexture) == 24);
+    #assert(align_of(WGPUSurfaceTexture) == 8);
+    #assert(offset_of(WGPUSurfaceTexture, "texture") == 8);
+    #assert(offset_of(WGPUSurfaceTexture, "status") == 16);
+    #assert(size_of(WGPUTextureBindingLayout) == 24);
+    #assert(align_of(WGPUTextureBindingLayout) == 8);
+    #assert(offset_of(WGPUTextureBindingLayout, "sampleType") == 8);
+    #assert(offset_of(WGPUTextureBindingLayout, "viewDimension") == 12);
+    #assert(offset_of(WGPUTextureBindingLayout, "multisampled") == 16);
+    #assert(size_of(WGPUTextureBindingViewDimension) == 24);
+    #assert(align_of(WGPUTextureBindingViewDimension) == 8);
+    #assert(offset_of(WGPUTextureBindingViewDimension, "textureBindingViewDimension") == 16);
+    #assert(offset_of(WGPUVertexAttribute, "format") == 8);
+    #assert(offset_of(WGPUVertexAttribute, "offset") == 16);
+    #assert(offset_of(WGPUVertexAttribute, "shaderLocation") == 24);
+    #assert(offset_of(WGPUBindGroupEntry, "binding") == 8);
+    #assert(offset_of(WGPUBindGroupEntry, "buffer") == 16);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "binding") == 8);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "visibility") == 16);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "bindingArraySize") == 24);
+    #assert(size_of(WGPUCompilationInfo) == 24);
+    #assert(align_of(WGPUCompilationInfo) == 8);
+    #assert(offset_of(WGPUCompilationInfo, "messageCount") == 8);
+    #assert(offset_of(WGPUCompilationInfo, "messages") == 16);
+    #assert(size_of(WGPUComputePassDescriptor) == 32);
+    #assert(align_of(WGPUComputePassDescriptor) == 8);
+    #assert(offset_of(WGPUComputePassDescriptor, "label") == 8);
+    #assert(offset_of(WGPUComputePassDescriptor, "timestampWrites") == 24);
+    #assert(size_of(WGPUComputeState) == 48);
+    #assert(align_of(WGPUComputeState) == 8);
+    #assert(offset_of(WGPUComputeState, "module") == 8);
+    #assert(offset_of(WGPUComputeState, "entryPoint") == 16);
+    #assert(offset_of(WGPUComputeState, "constantCount") == 32);
+    #assert(offset_of(WGPUComputeState, "constants") == 40);
+    #assert(size_of(WGPUDepthStencilState) == 72);
+    #assert(align_of(WGPUDepthStencilState) == 8);
+    #assert(offset_of(WGPUDepthStencilState, "format") == 8);
+    #assert(offset_of(WGPUDepthStencilState, "depthWriteEnabled") == 12);
+    #assert(offset_of(WGPUDepthStencilState, "depthCompare") == 16);
+    #assert(offset_of(WGPUDepthStencilState, "stencilFront") == 20);
+    #assert(offset_of(WGPUDepthStencilState, "stencilBack") == 36);
+    #assert(offset_of(WGPUDepthStencilState, "stencilReadMask") == 52);
+    #assert(offset_of(WGPUDepthStencilState, "stencilWriteMask") == 56);
+    #assert(offset_of(WGPUDepthStencilState, "depthBias") == 60);
+    #assert(offset_of(WGPUDepthStencilState, "depthBiasSlopeScale") == 64);
+    #assert(offset_of(WGPUDepthStencilState, "depthBiasClamp") == 68);
+    #assert(size_of(WGPUInstanceDescriptor) == 32);
+    #assert(align_of(WGPUInstanceDescriptor) == 8);
+    #assert(offset_of(WGPUInstanceDescriptor, "requiredFeatureCount") == 8);
+    #assert(offset_of(WGPUInstanceDescriptor, "requiredFeatures") == 16);
+    #assert(offset_of(WGPUInstanceDescriptor, "requiredLimits") == 24);
+    #assert(offset_of(WGPULimits, "maxTextureDimension1D") == 8);
+    #assert(offset_of(WGPULimits, "maxTextureDimension2D") == 12);
+    #assert(offset_of(WGPULimits, "maxTextureDimension3D") == 16);
+    #assert(offset_of(WGPULimits, "maxTextureArrayLayers") == 20);
+    #assert(offset_of(WGPULimits, "maxBindGroups") == 24);
+    #assert(offset_of(WGPULimits, "maxBindGroupsPlusVertexBuffers") == 28);
+    #assert(offset_of(WGPULimits, "maxBindingsPerBindGroup") == 32);
+    #assert(offset_of(WGPULimits, "maxDynamicUniformBuffersPerPipelineLayout") == 36);
+    #assert(offset_of(WGPULimits, "maxDynamicStorageBuffersPerPipelineLayout") == 40);
+    #assert(offset_of(WGPULimits, "maxSampledTexturesPerShaderStage") == 44);
+    #assert(offset_of(WGPULimits, "maxSamplersPerShaderStage") == 48);
+    #assert(offset_of(WGPULimits, "maxStorageBuffersPerShaderStage") == 52);
+    #assert(offset_of(WGPULimits, "maxStorageTexturesPerShaderStage") == 56);
+    #assert(offset_of(WGPULimits, "maxUniformBuffersPerShaderStage") == 60);
+    #assert(size_of(WGPURenderPassColorAttachment) == 72);
+    #assert(offset_of(WGPURenderPassColorAttachment, "view") == 8);
+    #assert(offset_of(WGPURenderPassColorAttachment, "depthSlice") == 16);
+    #assert(offset_of(WGPURenderPassColorAttachment, "resolveTarget") == 24);
+    #assert(offset_of(WGPURenderPassColorAttachment, "loadOp") == 32);
+    #assert(offset_of(WGPURenderPassColorAttachment, "storeOp") == 36);
+    #assert(offset_of(WGPURenderPassColorAttachment, "clearValue") == 40);
+    #assert(size_of(WGPURequestAdapterOptions) == 32);
+    #assert(align_of(WGPURequestAdapterOptions) == 8);
+    #assert(offset_of(WGPURequestAdapterOptions, "featureLevel") == 8);
+    #assert(offset_of(WGPURequestAdapterOptions, "powerPreference") == 12);
+    #assert(offset_of(WGPURequestAdapterOptions, "forceFallbackAdapter") == 16);
+    #assert(offset_of(WGPURequestAdapterOptions, "backendType") == 20);
+    #assert(offset_of(WGPURequestAdapterOptions, "compatibleSurface") == 24);
+    #assert(size_of(WGPUShaderModuleDescriptor) == 24);
+    #assert(align_of(WGPUShaderModuleDescriptor) == 8);
+    #assert(offset_of(WGPUShaderModuleDescriptor, "label") == 8);
+    #assert(size_of(WGPUSurfaceDescriptor) == 24);
+    #assert(align_of(WGPUSurfaceDescriptor) == 8);
+    #assert(offset_of(WGPUSurfaceDescriptor, "label") == 8);
+    #assert(size_of(WGPUTexelCopyTextureInfo) == 32);
+    #assert(align_of(WGPUTexelCopyTextureInfo) == 8);
+    #assert(offset_of(WGPUTexelCopyTextureInfo, "mipLevel") == 8);
+    #assert(offset_of(WGPUTexelCopyTextureInfo, "origin") == 12);
+    #assert(offset_of(WGPUTexelCopyTextureInfo, "aspect") == 24);
+    #assert(size_of(WGPUTextureComponentSwizzleDescriptor) == 32);
+    #assert(align_of(WGPUTextureComponentSwizzleDescriptor) == 8);
+    #assert(offset_of(WGPUTextureComponentSwizzleDescriptor, "swizzle") == 16);
+    #assert(offset_of(WGPUTextureDescriptor, "label") == 8);
+    #assert(size_of(WGPUVertexBufferLayout) == 40);
+    #assert(offset_of(WGPUVertexBufferLayout, "stepMode") == 8);
+    #assert(offset_of(WGPUVertexBufferLayout, "arrayStride") == 16);
+    #assert(offset_of(WGPUVertexBufferLayout, "attributeCount") == 24);
+    #assert(offset_of(WGPUVertexBufferLayout, "attributes") == 32);
+    #assert(size_of(WGPUBindGroupDescriptor) == 48);
+    #assert(align_of(WGPUBindGroupDescriptor) == 8);
+    #assert(offset_of(WGPUBindGroupDescriptor, "label") == 8);
+    #assert(offset_of(WGPUBindGroupDescriptor, "layout") == 24);
+    #assert(offset_of(WGPUBindGroupDescriptor, "entryCount") == 32);
+    #assert(offset_of(WGPUBindGroupDescriptor, "entries") == 40);
+    #assert(size_of(WGPUBindGroupLayoutDescriptor) == 40);
+    #assert(align_of(WGPUBindGroupLayoutDescriptor) == 8);
+    #assert(offset_of(WGPUBindGroupLayoutDescriptor, "label") == 8);
+    #assert(offset_of(WGPUBindGroupLayoutDescriptor, "entryCount") == 24);
+    #assert(offset_of(WGPUBindGroupLayoutDescriptor, "entries") == 32);
+    #assert(offset_of(WGPUColorTargetState, "format") == 8);
+    #assert(offset_of(WGPUColorTargetState, "blend") == 16);
+    #assert(size_of(WGPUComputePipelineDescriptor) == 80);
+    #assert(align_of(WGPUComputePipelineDescriptor) == 8);
+    #assert(offset_of(WGPUComputePipelineDescriptor, "label") == 8);
+    #assert(offset_of(WGPUComputePipelineDescriptor, "layout") == 24);
+    #assert(offset_of(WGPUComputePipelineDescriptor, "compute") == 32);
+    #assert(size_of(WGPUDeviceDescriptor) == 144);
+    #assert(align_of(WGPUDeviceDescriptor) == 8);
+    #assert(offset_of(WGPUDeviceDescriptor, "label") == 8);
+    #assert(offset_of(WGPUDeviceDescriptor, "requiredFeatureCount") == 24);
+    #assert(offset_of(WGPUDeviceDescriptor, "requiredFeatures") == 32);
+    #assert(offset_of(WGPUDeviceDescriptor, "requiredLimits") == 40);
+    #assert(offset_of(WGPUDeviceDescriptor, "defaultQueue") == 48);
+    #assert(offset_of(WGPUDeviceDescriptor, "deviceLostCallbackInfo") == 72);
+    #assert(offset_of(WGPUDeviceDescriptor, "uncapturedErrorCallbackInfo") == 112);
+    #assert(size_of(WGPURenderPassDescriptor) == 64);
+    #assert(align_of(WGPURenderPassDescriptor) == 8);
+    #assert(offset_of(WGPURenderPassDescriptor, "label") == 8);
+    #assert(offset_of(WGPURenderPassDescriptor, "colorAttachmentCount") == 24);
+    #assert(offset_of(WGPURenderPassDescriptor, "colorAttachments") == 32);
+    #assert(offset_of(WGPURenderPassDescriptor, "depthStencilAttachment") == 40);
+    #assert(offset_of(WGPURenderPassDescriptor, "occlusionQuerySet") == 48);
+    #assert(offset_of(WGPURenderPassDescriptor, "timestampWrites") == 56);
+    #assert(size_of(WGPUTextureViewDescriptor) == 64);
+    #assert(offset_of(WGPUTextureViewDescriptor, "label") == 8);
+    #assert(offset_of(WGPUTextureViewDescriptor, "format") == 24);
+    #assert(offset_of(WGPUTextureViewDescriptor, "dimension") == 28);
+    #assert(offset_of(WGPUTextureViewDescriptor, "baseMipLevel") == 32);
+    #assert(offset_of(WGPUTextureViewDescriptor, "mipLevelCount") == 36);
+    #assert(offset_of(WGPUTextureViewDescriptor, "baseArrayLayer") == 40);
+    #assert(offset_of(WGPUTextureViewDescriptor, "arrayLayerCount") == 44);
+    #assert(offset_of(WGPUTextureViewDescriptor, "aspect") == 48);
+    #assert(offset_of(WGPUTextureViewDescriptor, "usage") == 56);
+    #assert(size_of(WGPUVertexState) == 64);
+    #assert(align_of(WGPUVertexState) == 8);
+    #assert(offset_of(WGPUVertexState, "module") == 8);
+    #assert(offset_of(WGPUVertexState, "entryPoint") == 16);
+    #assert(offset_of(WGPUVertexState, "constantCount") == 32);
+    #assert(offset_of(WGPUVertexState, "constants") == 40);
+    #assert(offset_of(WGPUVertexState, "bufferCount") == 48);
+    #assert(offset_of(WGPUVertexState, "buffers") == 56);
+    #assert(size_of(WGPUFragmentState) == 64);
+    #assert(align_of(WGPUFragmentState) == 8);
+    #assert(offset_of(WGPUFragmentState, "module") == 8);
+    #assert(offset_of(WGPUFragmentState, "entryPoint") == 16);
+    #assert(offset_of(WGPUFragmentState, "constantCount") == 32);
+    #assert(offset_of(WGPUFragmentState, "constants") == 40);
+    #assert(offset_of(WGPUFragmentState, "targetCount") == 48);
+    #assert(offset_of(WGPUFragmentState, "targets") == 56);
+    #assert(size_of(WGPURenderPipelineDescriptor) == 168);
+    #assert(align_of(WGPURenderPipelineDescriptor) == 8);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "label") == 8);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "layout") == 24);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "vertex") == 32);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "primitive") == 96);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "depthStencil") == 128);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "multisample") == 136);
+    #assert(offset_of(WGPURenderPipelineDescriptor, "fragment") == 160);
+    #assert(size_of(WGPUBufferMapCallbackInfo) == 40);
+    #assert(align_of(WGPUBufferMapCallbackInfo) == 8);
+    #assert(offset_of(WGPUBufferMapCallbackInfo, "mode") == 8);
+    #assert(offset_of(WGPUBufferMapCallbackInfo, "callback") == 16);
+    #assert(offset_of(WGPUBufferMapCallbackInfo, "userdata1") == 24);
+    #assert(offset_of(WGPUBufferMapCallbackInfo, "userdata2") == 32);
+    #assert(size_of(WGPUCompilationInfoCallbackInfo) == 40);
+    #assert(align_of(WGPUCompilationInfoCallbackInfo) == 8);
+    #assert(offset_of(WGPUCompilationInfoCallbackInfo, "mode") == 8);
+    #assert(offset_of(WGPUCompilationInfoCallbackInfo, "callback") == 16);
+    #assert(offset_of(WGPUCompilationInfoCallbackInfo, "userdata1") == 24);
+    #assert(offset_of(WGPUCompilationInfoCallbackInfo, "userdata2") == 32);
+    #assert(size_of(WGPUCreateComputePipelineAsyncCallbackInfo) == 40);
+    #assert(align_of(WGPUCreateComputePipelineAsyncCallbackInfo) == 8);
+    #assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "mode") == 8);
+    #assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "callback") == 16);
+    #assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "userdata1") == 24);
+    #assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "userdata2") == 32);
+    #assert(size_of(WGPUCreateRenderPipelineAsyncCallbackInfo) == 40);
+    #assert(align_of(WGPUCreateRenderPipelineAsyncCallbackInfo) == 8);
+    #assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "mode") == 8);
+    #assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "callback") == 16);
+    #assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "userdata1") == 24);
+    #assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "userdata2") == 32);
+    #assert(size_of(WGPUDeviceLostCallbackInfo) == 40);
+    #assert(align_of(WGPUDeviceLostCallbackInfo) == 8);
+    #assert(offset_of(WGPUDeviceLostCallbackInfo, "mode") == 8);
+    #assert(offset_of(WGPUDeviceLostCallbackInfo, "callback") == 16);
+    #assert(offset_of(WGPUDeviceLostCallbackInfo, "userdata1") == 24);
+    #assert(offset_of(WGPUDeviceLostCallbackInfo, "userdata2") == 32);
+    #assert(size_of(WGPUPopErrorScopeCallbackInfo) == 40);
+    #assert(align_of(WGPUPopErrorScopeCallbackInfo) == 8);
+    #assert(offset_of(WGPUPopErrorScopeCallbackInfo, "mode") == 8);
+    #assert(offset_of(WGPUPopErrorScopeCallbackInfo, "callback") == 16);
+    #assert(offset_of(WGPUPopErrorScopeCallbackInfo, "userdata1") == 24);
+    #assert(offset_of(WGPUPopErrorScopeCallbackInfo, "userdata2") == 32);
+    #assert(size_of(WGPUQueueWorkDoneCallbackInfo) == 40);
+    #assert(align_of(WGPUQueueWorkDoneCallbackInfo) == 8);
+    #assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "mode") == 8);
+    #assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "callback") == 16);
+    #assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "userdata1") == 24);
+    #assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "userdata2") == 32);
+    #assert(size_of(WGPURequestAdapterCallbackInfo) == 40);
+    #assert(align_of(WGPURequestAdapterCallbackInfo) == 8);
+    #assert(offset_of(WGPURequestAdapterCallbackInfo, "mode") == 8);
+    #assert(offset_of(WGPURequestAdapterCallbackInfo, "callback") == 16);
+    #assert(offset_of(WGPURequestAdapterCallbackInfo, "userdata1") == 24);
+    #assert(offset_of(WGPURequestAdapterCallbackInfo, "userdata2") == 32);
+    #assert(size_of(WGPURequestDeviceCallbackInfo) == 40);
+    #assert(align_of(WGPURequestDeviceCallbackInfo) == 8);
+    #assert(offset_of(WGPURequestDeviceCallbackInfo, "mode") == 8);
+    #assert(offset_of(WGPURequestDeviceCallbackInfo, "callback") == 16);
+    #assert(offset_of(WGPURequestDeviceCallbackInfo, "userdata1") == 24);
+    #assert(offset_of(WGPURequestDeviceCallbackInfo, "userdata2") == 32);
+    #assert(size_of(WGPUUncapturedErrorCallbackInfo) == 32);
+    #assert(align_of(WGPUUncapturedErrorCallbackInfo) == 8);
+    #assert(offset_of(WGPUUncapturedErrorCallbackInfo, "callback") == 8);
+    #assert(offset_of(WGPUUncapturedErrorCallbackInfo, "userdata1") == 16);
+    #assert(offset_of(WGPUUncapturedErrorCallbackInfo, "userdata2") == 24);
+    #assert(size_of(WGPUChainedStruct) == 16);
+    #assert(align_of(WGPUChainedStruct) == 8);
+    #assert(offset_of(WGPUChainedStruct, "sType") == 8);
+}
+
 #assert(offset_of(WGPUStringView, "data") == 0);
-#assert(offset_of(WGPUStringView, "length") == 8);
-#assert(size_of(WGPUAdapterInfo) == 96);
-#assert(align_of(WGPUAdapterInfo) == 8);
 #assert(offset_of(WGPUAdapterInfo, "nextInChain") == 0);
-#assert(offset_of(WGPUAdapterInfo, "vendor") == 8);
-#assert(offset_of(WGPUAdapterInfo, "architecture") == 24);
-#assert(offset_of(WGPUAdapterInfo, "device") == 40);
-#assert(offset_of(WGPUAdapterInfo, "description") == 56);
-#assert(offset_of(WGPUAdapterInfo, "backendType") == 72);
-#assert(offset_of(WGPUAdapterInfo, "adapterType") == 76);
-#assert(offset_of(WGPUAdapterInfo, "vendorID") == 80);
-#assert(offset_of(WGPUAdapterInfo, "deviceID") == 84);
-#assert(offset_of(WGPUAdapterInfo, "subgroupMinSize") == 88);
-#assert(offset_of(WGPUAdapterInfo, "subgroupMaxSize") == 92);
 #assert(size_of(WGPUBlendComponent) == 12);
 #assert(align_of(WGPUBlendComponent) == 4);
 #assert(offset_of(WGPUBlendComponent, "operation") == 0);
 #assert(offset_of(WGPUBlendComponent, "srcFactor") == 4);
 #assert(offset_of(WGPUBlendComponent, "dstFactor") == 8);
-#assert(size_of(WGPUBufferBindingLayout) == 24);
-#assert(align_of(WGPUBufferBindingLayout) == 8);
+
+#if ARCHITECTURE == .X86 {
+    #assert(size_of(WGPUBufferBindingLayout) == 20);
+    #assert(align_of(WGPUBufferBindingLayout) == 4);
+    #assert(offset_of(WGPUBufferBindingLayout, "minBindingSize") == 12);
+    #assert(align_of(WGPUBufferDescriptor) == 4);
+    #assert(align_of(WGPUColor) == 4);
+    #assert(align_of(WGPUCompilationMessage) == 4);
+    #assert(align_of(WGPUConstantEntry) == 4);
+    #assert(align_of(WGPUFuture) == 4);
+    #assert(align_of(WGPURenderPassMaxDrawCount) == 4);
+    #assert(align_of(WGPUSurfaceCapabilities) == 4);
+    #assert(offset_of(WGPUSurfaceCapabilities, "usages") == 4);
+    #assert(offset_of(WGPUSurfaceCapabilities, "formatCount") == 12);
+    #assert(align_of(WGPUSurfaceConfiguration) == 4);
+    #assert(align_of(WGPUSurfaceSourceXlibWindow) == 4);
+    #assert(align_of(WGPUTexelCopyBufferLayout) == 4);
+    #assert(align_of(WGPUVertexAttribute) == 4);
+    #assert(align_of(WGPUBindGroupEntry) == 4);
+    #assert(align_of(WGPUBindGroupLayoutEntry) == 4);
+    #assert(size_of(WGPUFutureWaitInfo) == 12);
+    #assert(align_of(WGPUFutureWaitInfo) == 4);
+    #assert(size_of(WGPULimits) == 144);
+    #assert(align_of(WGPULimits) == 4);
+    #assert(offset_of(WGPULimits, "maxUniformBufferBindingSize") == 60);
+    #assert(offset_of(WGPULimits, "maxStorageBufferBindingSize") == 68);
+    #assert(offset_of(WGPULimits, "minUniformBufferOffsetAlignment") == 76);
+    #assert(offset_of(WGPULimits, "minStorageBufferOffsetAlignment") == 80);
+    #assert(offset_of(WGPULimits, "maxVertexBuffers") == 84);
+    #assert(offset_of(WGPULimits, "maxBufferSize") == 88);
+    #assert(offset_of(WGPULimits, "maxVertexAttributes") == 96);
+    #assert(offset_of(WGPULimits, "maxVertexBufferArrayStride") == 100);
+    #assert(offset_of(WGPULimits, "maxInterStageShaderVariables") == 104);
+    #assert(offset_of(WGPULimits, "maxColorAttachments") == 108);
+    #assert(offset_of(WGPULimits, "maxColorAttachmentBytesPerSample") == 112);
+    #assert(offset_of(WGPULimits, "maxComputeWorkgroupStorageSize") == 116);
+    #assert(offset_of(WGPULimits, "maxComputeInvocationsPerWorkgroup") == 120);
+    #assert(offset_of(WGPULimits, "maxComputeWorkgroupSizeX") == 124);
+    #assert(offset_of(WGPULimits, "maxComputeWorkgroupSizeY") == 128);
+    #assert(offset_of(WGPULimits, "maxComputeWorkgroupSizeZ") == 132);
+    #assert(offset_of(WGPULimits, "maxComputeWorkgroupsPerDimension") == 136);
+    #assert(offset_of(WGPULimits, "maxImmediateSize") == 140);
+    #assert(align_of(WGPURenderPassColorAttachment) == 4);
+    #assert(size_of(WGPUTexelCopyBufferInfo) == 20);
+    #assert(align_of(WGPUTexelCopyBufferInfo) == 4);
+    #assert(align_of(WGPUTextureDescriptor) == 4);
+    #assert(align_of(WGPUVertexBufferLayout) == 4);
+    #assert(align_of(WGPUColorTargetState) == 4);
+    #assert(align_of(WGPUTextureViewDescriptor) == 4);
+} else {
+    #assert(size_of(WGPUBufferBindingLayout) == 24);
+    #assert(align_of(WGPUBufferBindingLayout) == 8);
+    #assert(offset_of(WGPUBufferBindingLayout, "minBindingSize") == 16);
+    #assert(align_of(WGPUBufferDescriptor) == 8);
+    #assert(align_of(WGPUColor) == 8);
+    #assert(align_of(WGPUCompilationMessage) == 8);
+    #assert(align_of(WGPUConstantEntry) == 8);
+    #assert(align_of(WGPUFuture) == 8);
+    #assert(align_of(WGPURenderPassMaxDrawCount) == 8);
+    #assert(align_of(WGPUSurfaceCapabilities) == 8);
+    #assert(offset_of(WGPUSurfaceCapabilities, "usages") == 8);
+    #assert(offset_of(WGPUSurfaceCapabilities, "formatCount") == 16);
+    #assert(align_of(WGPUSurfaceConfiguration) == 8);
+    #assert(align_of(WGPUSurfaceSourceXlibWindow) == 8);
+    #assert(align_of(WGPUTexelCopyBufferLayout) == 8);
+    #assert(align_of(WGPUVertexAttribute) == 8);
+    #assert(align_of(WGPUBindGroupEntry) == 8);
+    #assert(align_of(WGPUBindGroupLayoutEntry) == 8);
+    #assert(size_of(WGPUFutureWaitInfo) == 16);
+    #assert(align_of(WGPUFutureWaitInfo) == 8);
+    #assert(size_of(WGPULimits) == 152);
+    #assert(align_of(WGPULimits) == 8);
+    #assert(offset_of(WGPULimits, "maxUniformBufferBindingSize") == 64);
+    #assert(offset_of(WGPULimits, "maxStorageBufferBindingSize") == 72);
+    #assert(offset_of(WGPULimits, "minUniformBufferOffsetAlignment") == 80);
+    #assert(offset_of(WGPULimits, "minStorageBufferOffsetAlignment") == 84);
+    #assert(offset_of(WGPULimits, "maxVertexBuffers") == 88);
+    #assert(offset_of(WGPULimits, "maxBufferSize") == 96);
+    #assert(offset_of(WGPULimits, "maxVertexAttributes") == 104);
+    #assert(offset_of(WGPULimits, "maxVertexBufferArrayStride") == 108);
+    #assert(offset_of(WGPULimits, "maxInterStageShaderVariables") == 112);
+    #assert(offset_of(WGPULimits, "maxColorAttachments") == 116);
+    #assert(offset_of(WGPULimits, "maxColorAttachmentBytesPerSample") == 120);
+    #assert(offset_of(WGPULimits, "maxComputeWorkgroupStorageSize") == 124);
+    #assert(offset_of(WGPULimits, "maxComputeInvocationsPerWorkgroup") == 128);
+    #assert(offset_of(WGPULimits, "maxComputeWorkgroupSizeX") == 132);
+    #assert(offset_of(WGPULimits, "maxComputeWorkgroupSizeY") == 136);
+    #assert(offset_of(WGPULimits, "maxComputeWorkgroupSizeZ") == 140);
+    #assert(offset_of(WGPULimits, "maxComputeWorkgroupsPerDimension") == 144);
+    #assert(offset_of(WGPULimits, "maxImmediateSize") == 148);
+    #assert(align_of(WGPURenderPassColorAttachment) == 8);
+    #assert(size_of(WGPUTexelCopyBufferInfo) == 24);
+    #assert(align_of(WGPUTexelCopyBufferInfo) == 8);
+    #assert(align_of(WGPUTextureDescriptor) == 8);
+    #assert(align_of(WGPUVertexBufferLayout) == 8);
+    #assert(align_of(WGPUColorTargetState) == 8);
+    #assert(align_of(WGPUTextureViewDescriptor) == 8);
+}
+
 #assert(offset_of(WGPUBufferBindingLayout, "nextInChain") == 0);
-#assert(offset_of(WGPUBufferBindingLayout, "type") == 8);
-#assert(offset_of(WGPUBufferBindingLayout, "hasDynamicOffset") == 12);
-#assert(offset_of(WGPUBufferBindingLayout, "minBindingSize") == 16);
-#assert(size_of(WGPUBufferDescriptor) == 48);
-#assert(align_of(WGPUBufferDescriptor) == 8);
+
+#if ARCHITECTURE == .X86 {
+    #assert(size_of(WGPUBufferDescriptor) == 32);
+    #assert(offset_of(WGPUBufferDescriptor, "usage") == 12);
+    #assert(offset_of(WGPUBufferDescriptor, "size") == 20);
+    #assert(offset_of(WGPUBufferDescriptor, "mappedAtCreation") == 28);
+    #assert(size_of(WGPUConstantEntry) == 20);
+    #assert(offset_of(WGPUConstantEntry, "value") == 12);
+    #assert(size_of(WGPUSurfaceCapabilities) == 36);
+    #assert(offset_of(WGPUSurfaceCapabilities, "formats") == 16);
+    #assert(offset_of(WGPUSurfaceCapabilities, "presentModeCount") == 20);
+    #assert(offset_of(WGPUSurfaceCapabilities, "presentModes") == 24);
+    #assert(offset_of(WGPUSurfaceCapabilities, "alphaModeCount") == 28);
+    #assert(offset_of(WGPUSurfaceCapabilities, "alphaModes") == 32);
+    #assert(size_of(WGPUSurfaceConfiguration) == 44);
+    #assert(offset_of(WGPUSurfaceConfiguration, "usage") == 12);
+    #assert(offset_of(WGPUSurfaceConfiguration, "width") == 20);
+    #assert(offset_of(WGPUSurfaceConfiguration, "height") == 24);
+    #assert(offset_of(WGPUSurfaceConfiguration, "viewFormatCount") == 28);
+    #assert(offset_of(WGPUSurfaceConfiguration, "viewFormats") == 32);
+    #assert(offset_of(WGPUSurfaceConfiguration, "alphaMode") == 36);
+    #assert(offset_of(WGPUSurfaceConfiguration, "presentMode") == 40);
+    #assert(size_of(WGPUSurfaceSourceXlibWindow) == 20);
+    #assert(offset_of(WGPUSurfaceSourceXlibWindow, "window") == 12);
+    #assert(size_of(WGPUVertexAttribute) == 20);
+    #assert(size_of(WGPUBindGroupEntry) == 36);
+    #assert(offset_of(WGPUBindGroupEntry, "offset") == 12);
+    #assert(offset_of(WGPUBindGroupEntry, "size") == 20);
+    #assert(offset_of(WGPUBindGroupEntry, "sampler") == 28);
+    #assert(offset_of(WGPUBindGroupEntry, "textureView") == 32);
+    #assert(size_of(WGPUBindGroupLayoutEntry) == 80);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "buffer") == 20);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "sampler") == 40);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "texture") == 48);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "storageTexture") == 64);
+    #assert(size_of(WGPUTextureDescriptor) == 56);
+    #assert(offset_of(WGPUTextureDescriptor, "usage") == 12);
+    #assert(offset_of(WGPUTextureDescriptor, "dimension") == 20);
+    #assert(offset_of(WGPUTextureDescriptor, "size") == 24);
+    #assert(offset_of(WGPUTextureDescriptor, "format") == 36);
+    #assert(offset_of(WGPUTextureDescriptor, "mipLevelCount") == 40);
+    #assert(offset_of(WGPUTextureDescriptor, "sampleCount") == 44);
+    #assert(offset_of(WGPUTextureDescriptor, "viewFormatCount") == 48);
+    #assert(offset_of(WGPUTextureDescriptor, "viewFormats") == 52);
+    #assert(size_of(WGPUColorTargetState) == 20);
+    #assert(offset_of(WGPUColorTargetState, "writeMask") == 12);
+} else #if ARCHITECTURE == .ARM || ARCHITECTURE == .WASM32 {
+    #assert(size_of(WGPUBufferDescriptor) == 40);
+    #assert(offset_of(WGPUBufferDescriptor, "usage") == 16);
+    #assert(offset_of(WGPUBufferDescriptor, "size") == 24);
+    #assert(offset_of(WGPUBufferDescriptor, "mappedAtCreation") == 32);
+    #assert(size_of(WGPUConstantEntry) == 24);
+    #assert(offset_of(WGPUConstantEntry, "value") == 16);
+    #assert(size_of(WGPUSurfaceCapabilities) == 40);
+    #assert(offset_of(WGPUSurfaceCapabilities, "formats") == 20);
+    #assert(offset_of(WGPUSurfaceCapabilities, "presentModeCount") == 24);
+    #assert(offset_of(WGPUSurfaceCapabilities, "presentModes") == 28);
+    #assert(offset_of(WGPUSurfaceCapabilities, "alphaModeCount") == 32);
+    #assert(offset_of(WGPUSurfaceCapabilities, "alphaModes") == 36);
+    #assert(size_of(WGPUSurfaceConfiguration) == 48);
+    #assert(offset_of(WGPUSurfaceConfiguration, "usage") == 16);
+    #assert(offset_of(WGPUSurfaceConfiguration, "width") == 24);
+    #assert(offset_of(WGPUSurfaceConfiguration, "height") == 28);
+    #assert(offset_of(WGPUSurfaceConfiguration, "viewFormatCount") == 32);
+    #assert(offset_of(WGPUSurfaceConfiguration, "viewFormats") == 36);
+    #assert(offset_of(WGPUSurfaceConfiguration, "alphaMode") == 40);
+    #assert(offset_of(WGPUSurfaceConfiguration, "presentMode") == 44);
+    #assert(size_of(WGPUSurfaceSourceXlibWindow) == 24);
+    #assert(offset_of(WGPUSurfaceSourceXlibWindow, "window") == 16);
+    #assert(size_of(WGPUVertexAttribute) == 24);
+    #assert(size_of(WGPUBindGroupEntry) == 40);
+    #assert(offset_of(WGPUBindGroupEntry, "offset") == 16);
+    #assert(offset_of(WGPUBindGroupEntry, "size") == 24);
+    #assert(offset_of(WGPUBindGroupEntry, "sampler") == 32);
+    #assert(offset_of(WGPUBindGroupEntry, "textureView") == 36);
+    #assert(size_of(WGPUBindGroupLayoutEntry) == 88);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "buffer") == 24);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "sampler") == 48);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "texture") == 56);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "storageTexture") == 72);
+    #assert(size_of(WGPUTextureDescriptor) == 64);
+    #assert(offset_of(WGPUTextureDescriptor, "usage") == 16);
+    #assert(offset_of(WGPUTextureDescriptor, "dimension") == 24);
+    #assert(offset_of(WGPUTextureDescriptor, "size") == 28);
+    #assert(offset_of(WGPUTextureDescriptor, "format") == 40);
+    #assert(offset_of(WGPUTextureDescriptor, "mipLevelCount") == 44);
+    #assert(offset_of(WGPUTextureDescriptor, "sampleCount") == 48);
+    #assert(offset_of(WGPUTextureDescriptor, "viewFormatCount") == 52);
+    #assert(offset_of(WGPUTextureDescriptor, "viewFormats") == 56);
+    #assert(size_of(WGPUColorTargetState) == 24);
+    #assert(offset_of(WGPUColorTargetState, "writeMask") == 16);
+} else {
+    #assert(size_of(WGPUBufferDescriptor) == 48);
+    #assert(offset_of(WGPUBufferDescriptor, "usage") == 24);
+    #assert(offset_of(WGPUBufferDescriptor, "size") == 32);
+    #assert(offset_of(WGPUBufferDescriptor, "mappedAtCreation") == 40);
+    #assert(size_of(WGPUConstantEntry) == 32);
+    #assert(offset_of(WGPUConstantEntry, "value") == 24);
+    #assert(size_of(WGPUSurfaceCapabilities) == 64);
+    #assert(offset_of(WGPUSurfaceCapabilities, "formats") == 24);
+    #assert(offset_of(WGPUSurfaceCapabilities, "presentModeCount") == 32);
+    #assert(offset_of(WGPUSurfaceCapabilities, "presentModes") == 40);
+    #assert(offset_of(WGPUSurfaceCapabilities, "alphaModeCount") == 48);
+    #assert(offset_of(WGPUSurfaceCapabilities, "alphaModes") == 56);
+    #assert(size_of(WGPUSurfaceConfiguration) == 64);
+    #assert(offset_of(WGPUSurfaceConfiguration, "usage") == 24);
+    #assert(offset_of(WGPUSurfaceConfiguration, "width") == 32);
+    #assert(offset_of(WGPUSurfaceConfiguration, "height") == 36);
+    #assert(offset_of(WGPUSurfaceConfiguration, "viewFormatCount") == 40);
+    #assert(offset_of(WGPUSurfaceConfiguration, "viewFormats") == 48);
+    #assert(offset_of(WGPUSurfaceConfiguration, "alphaMode") == 56);
+    #assert(offset_of(WGPUSurfaceConfiguration, "presentMode") == 60);
+    #assert(size_of(WGPUSurfaceSourceXlibWindow) == 32);
+    #assert(offset_of(WGPUSurfaceSourceXlibWindow, "window") == 24);
+    #assert(size_of(WGPUVertexAttribute) == 32);
+    #assert(size_of(WGPUBindGroupEntry) == 56);
+    #assert(offset_of(WGPUBindGroupEntry, "offset") == 24);
+    #assert(offset_of(WGPUBindGroupEntry, "size") == 32);
+    #assert(offset_of(WGPUBindGroupEntry, "sampler") == 40);
+    #assert(offset_of(WGPUBindGroupEntry, "textureView") == 48);
+    #assert(size_of(WGPUBindGroupLayoutEntry) == 120);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "buffer") == 32);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "sampler") == 56);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "texture") == 72);
+    #assert(offset_of(WGPUBindGroupLayoutEntry, "storageTexture") == 96);
+    #assert(size_of(WGPUTextureDescriptor) == 80);
+    #assert(offset_of(WGPUTextureDescriptor, "usage") == 24);
+    #assert(offset_of(WGPUTextureDescriptor, "dimension") == 32);
+    #assert(offset_of(WGPUTextureDescriptor, "size") == 36);
+    #assert(offset_of(WGPUTextureDescriptor, "format") == 48);
+    #assert(offset_of(WGPUTextureDescriptor, "mipLevelCount") == 52);
+    #assert(offset_of(WGPUTextureDescriptor, "sampleCount") == 56);
+    #assert(offset_of(WGPUTextureDescriptor, "viewFormatCount") == 64);
+    #assert(offset_of(WGPUTextureDescriptor, "viewFormats") == 72);
+    #assert(size_of(WGPUColorTargetState) == 32);
+    #assert(offset_of(WGPUColorTargetState, "writeMask") == 24);
+}
+
 #assert(offset_of(WGPUBufferDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUBufferDescriptor, "label") == 8);
-#assert(offset_of(WGPUBufferDescriptor, "usage") == 24);
-#assert(offset_of(WGPUBufferDescriptor, "size") == 32);
-#assert(offset_of(WGPUBufferDescriptor, "mappedAtCreation") == 40);
 #assert(size_of(WGPUColor) == 32);
-#assert(align_of(WGPUColor) == 8);
 #assert(offset_of(WGPUColor, "r") == 0);
 #assert(offset_of(WGPUColor, "g") == 8);
 #assert(offset_of(WGPUColor, "b") == 16);
 #assert(offset_of(WGPUColor, "a") == 24);
-#assert(size_of(WGPUCommandBufferDescriptor) == 24);
-#assert(align_of(WGPUCommandBufferDescriptor) == 8);
 #assert(offset_of(WGPUCommandBufferDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUCommandBufferDescriptor, "label") == 8);
-#assert(size_of(WGPUCommandEncoderDescriptor) == 24);
-#assert(align_of(WGPUCommandEncoderDescriptor) == 8);
 #assert(offset_of(WGPUCommandEncoderDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUCommandEncoderDescriptor, "label") == 8);
-#assert(size_of(WGPUCompatibilityModeLimits) == 32);
-#assert(align_of(WGPUCompatibilityModeLimits) == 8);
 #assert(offset_of(WGPUCompatibilityModeLimits, "chain") == 0);
-#assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageBuffersInVertexStage") == 16);
-#assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageTexturesInVertexStage") == 20);
-#assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageBuffersInFragmentStage") == 24);
-#assert(offset_of(WGPUCompatibilityModeLimits, "maxStorageTexturesInFragmentStage") == 28);
-#assert(size_of(WGPUCompilationMessage) == 64);
-#assert(align_of(WGPUCompilationMessage) == 8);
 #assert(offset_of(WGPUCompilationMessage, "nextInChain") == 0);
-#assert(offset_of(WGPUCompilationMessage, "message") == 8);
-#assert(offset_of(WGPUCompilationMessage, "type") == 24);
-#assert(offset_of(WGPUCompilationMessage, "lineNum") == 32);
-#assert(offset_of(WGPUCompilationMessage, "linePos") == 40);
-#assert(offset_of(WGPUCompilationMessage, "offset") == 48);
-#assert(offset_of(WGPUCompilationMessage, "length") == 56);
-#assert(size_of(WGPUConstantEntry) == 32);
-#assert(align_of(WGPUConstantEntry) == 8);
 #assert(offset_of(WGPUConstantEntry, "nextInChain") == 0);
-#assert(offset_of(WGPUConstantEntry, "key") == 8);
-#assert(offset_of(WGPUConstantEntry, "value") == 24);
 #assert(size_of(WGPUExtent3D) == 12);
 #assert(align_of(WGPUExtent3D) == 4);
 #assert(offset_of(WGPUExtent3D, "width") == 0);
 #assert(offset_of(WGPUExtent3D, "height") == 4);
 #assert(offset_of(WGPUExtent3D, "depthOrArrayLayers") == 8);
-#assert(size_of(WGPUExternalTextureBindingEntry) == 24);
-#assert(align_of(WGPUExternalTextureBindingEntry) == 8);
 #assert(offset_of(WGPUExternalTextureBindingEntry, "chain") == 0);
-#assert(offset_of(WGPUExternalTextureBindingEntry, "externalTexture") == 16);
-#assert(size_of(WGPUExternalTextureBindingLayout) == 16);
-#assert(align_of(WGPUExternalTextureBindingLayout) == 8);
 #assert(offset_of(WGPUExternalTextureBindingLayout, "chain") == 0);
 #assert(size_of(WGPUFuture) == 8);
-#assert(align_of(WGPUFuture) == 8);
 #assert(offset_of(WGPUFuture, "id") == 0);
-#assert(size_of(WGPUInstanceLimits) == 16);
-#assert(align_of(WGPUInstanceLimits) == 8);
 #assert(offset_of(WGPUInstanceLimits, "nextInChain") == 0);
-#assert(offset_of(WGPUInstanceLimits, "timedWaitAnyMaxCount") == 8);
-#assert(size_of(WGPUMultisampleState) == 24);
-#assert(align_of(WGPUMultisampleState) == 8);
 #assert(offset_of(WGPUMultisampleState, "nextInChain") == 0);
-#assert(offset_of(WGPUMultisampleState, "count") == 8);
-#assert(offset_of(WGPUMultisampleState, "mask") == 12);
-#assert(offset_of(WGPUMultisampleState, "alphaToCoverageEnabled") == 16);
 #assert(size_of(WGPUOrigin3D) == 12);
 #assert(align_of(WGPUOrigin3D) == 4);
 #assert(offset_of(WGPUOrigin3D, "x") == 0);
 #assert(offset_of(WGPUOrigin3D, "y") == 4);
 #assert(offset_of(WGPUOrigin3D, "z") == 8);
-#assert(size_of(WGPUPassTimestampWrites) == 24);
-#assert(align_of(WGPUPassTimestampWrites) == 8);
 #assert(offset_of(WGPUPassTimestampWrites, "nextInChain") == 0);
-#assert(offset_of(WGPUPassTimestampWrites, "querySet") == 8);
-#assert(offset_of(WGPUPassTimestampWrites, "beginningOfPassWriteIndex") == 16);
-#assert(offset_of(WGPUPassTimestampWrites, "endOfPassWriteIndex") == 20);
-#assert(size_of(WGPUPipelineLayoutDescriptor) == 48);
-#assert(align_of(WGPUPipelineLayoutDescriptor) == 8);
 #assert(offset_of(WGPUPipelineLayoutDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUPipelineLayoutDescriptor, "label") == 8);
-#assert(offset_of(WGPUPipelineLayoutDescriptor, "bindGroupLayoutCount") == 24);
-#assert(offset_of(WGPUPipelineLayoutDescriptor, "bindGroupLayouts") == 32);
-#assert(offset_of(WGPUPipelineLayoutDescriptor, "immediateSize") == 40);
-#assert(size_of(WGPUPrimitiveState) == 32);
-#assert(align_of(WGPUPrimitiveState) == 8);
 #assert(offset_of(WGPUPrimitiveState, "nextInChain") == 0);
-#assert(offset_of(WGPUPrimitiveState, "topology") == 8);
-#assert(offset_of(WGPUPrimitiveState, "stripIndexFormat") == 12);
-#assert(offset_of(WGPUPrimitiveState, "frontFace") == 16);
-#assert(offset_of(WGPUPrimitiveState, "cullMode") == 20);
-#assert(offset_of(WGPUPrimitiveState, "unclippedDepth") == 24);
-#assert(size_of(WGPUQuerySetDescriptor) == 32);
-#assert(align_of(WGPUQuerySetDescriptor) == 8);
 #assert(offset_of(WGPUQuerySetDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUQuerySetDescriptor, "label") == 8);
-#assert(offset_of(WGPUQuerySetDescriptor, "type") == 24);
-#assert(offset_of(WGPUQuerySetDescriptor, "count") == 28);
-#assert(size_of(WGPUQueueDescriptor) == 24);
-#assert(align_of(WGPUQueueDescriptor) == 8);
 #assert(offset_of(WGPUQueueDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUQueueDescriptor, "label") == 8);
-#assert(size_of(WGPURenderBundleDescriptor) == 24);
-#assert(align_of(WGPURenderBundleDescriptor) == 8);
 #assert(offset_of(WGPURenderBundleDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPURenderBundleDescriptor, "label") == 8);
-#assert(size_of(WGPURenderBundleEncoderDescriptor) == 56);
-#assert(align_of(WGPURenderBundleEncoderDescriptor) == 8);
 #assert(offset_of(WGPURenderBundleEncoderDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPURenderBundleEncoderDescriptor, "label") == 8);
-#assert(offset_of(WGPURenderBundleEncoderDescriptor, "colorFormatCount") == 24);
-#assert(offset_of(WGPURenderBundleEncoderDescriptor, "colorFormats") == 32);
-#assert(offset_of(WGPURenderBundleEncoderDescriptor, "depthStencilFormat") == 40);
-#assert(offset_of(WGPURenderBundleEncoderDescriptor, "sampleCount") == 44);
-#assert(offset_of(WGPURenderBundleEncoderDescriptor, "depthReadOnly") == 48);
-#assert(offset_of(WGPURenderBundleEncoderDescriptor, "stencilReadOnly") == 52);
-#assert(size_of(WGPURenderPassDepthStencilAttachment) == 48);
-#assert(align_of(WGPURenderPassDepthStencilAttachment) == 8);
 #assert(offset_of(WGPURenderPassDepthStencilAttachment, "nextInChain") == 0);
-#assert(offset_of(WGPURenderPassDepthStencilAttachment, "view") == 8);
-#assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthLoadOp") == 16);
-#assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthStoreOp") == 20);
-#assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthClearValue") == 24);
-#assert(offset_of(WGPURenderPassDepthStencilAttachment, "depthReadOnly") == 28);
-#assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilLoadOp") == 32);
-#assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilStoreOp") == 36);
-#assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilClearValue") == 40);
-#assert(offset_of(WGPURenderPassDepthStencilAttachment, "stencilReadOnly") == 44);
-#assert(size_of(WGPURenderPassMaxDrawCount) == 24);
-#assert(align_of(WGPURenderPassMaxDrawCount) == 8);
 #assert(offset_of(WGPURenderPassMaxDrawCount, "chain") == 0);
-#assert(offset_of(WGPURenderPassMaxDrawCount, "maxDrawCount") == 16);
-#assert(size_of(WGPURequestAdapterWebXROptions) == 24);
-#assert(align_of(WGPURequestAdapterWebXROptions) == 8);
 #assert(offset_of(WGPURequestAdapterWebXROptions, "chain") == 0);
-#assert(offset_of(WGPURequestAdapterWebXROptions, "xrCompatible") == 16);
-#assert(size_of(WGPUSamplerBindingLayout) == 16);
-#assert(align_of(WGPUSamplerBindingLayout) == 8);
 #assert(offset_of(WGPUSamplerBindingLayout, "nextInChain") == 0);
-#assert(offset_of(WGPUSamplerBindingLayout, "type") == 8);
-#assert(size_of(WGPUSamplerDescriptor) == 64);
-#assert(align_of(WGPUSamplerDescriptor) == 8);
 #assert(offset_of(WGPUSamplerDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUSamplerDescriptor, "label") == 8);
-#assert(offset_of(WGPUSamplerDescriptor, "addressModeU") == 24);
-#assert(offset_of(WGPUSamplerDescriptor, "addressModeV") == 28);
-#assert(offset_of(WGPUSamplerDescriptor, "addressModeW") == 32);
-#assert(offset_of(WGPUSamplerDescriptor, "magFilter") == 36);
-#assert(offset_of(WGPUSamplerDescriptor, "minFilter") == 40);
-#assert(offset_of(WGPUSamplerDescriptor, "mipmapFilter") == 44);
-#assert(offset_of(WGPUSamplerDescriptor, "lodMinClamp") == 48);
-#assert(offset_of(WGPUSamplerDescriptor, "lodMaxClamp") == 52);
-#assert(offset_of(WGPUSamplerDescriptor, "compare") == 56);
-#assert(offset_of(WGPUSamplerDescriptor, "maxAnisotropy") == 60);
-#assert(size_of(WGPUShaderSourceSPIRV) == 32);
-#assert(align_of(WGPUShaderSourceSPIRV) == 8);
 #assert(offset_of(WGPUShaderSourceSPIRV, "chain") == 0);
-#assert(offset_of(WGPUShaderSourceSPIRV, "codeSize") == 16);
-#assert(offset_of(WGPUShaderSourceSPIRV, "code") == 24);
-#assert(size_of(WGPUShaderSourceWGSL) == 32);
-#assert(align_of(WGPUShaderSourceWGSL) == 8);
 #assert(offset_of(WGPUShaderSourceWGSL, "chain") == 0);
-#assert(offset_of(WGPUShaderSourceWGSL, "code") == 16);
 #assert(size_of(WGPUStencilFaceState) == 16);
 #assert(align_of(WGPUStencilFaceState) == 4);
 #assert(offset_of(WGPUStencilFaceState, "compare") == 0);
 #assert(offset_of(WGPUStencilFaceState, "failOp") == 4);
 #assert(offset_of(WGPUStencilFaceState, "depthFailOp") == 8);
 #assert(offset_of(WGPUStencilFaceState, "passOp") == 12);
-#assert(size_of(WGPUStorageTextureBindingLayout) == 24);
-#assert(align_of(WGPUStorageTextureBindingLayout) == 8);
 #assert(offset_of(WGPUStorageTextureBindingLayout, "nextInChain") == 0);
-#assert(offset_of(WGPUStorageTextureBindingLayout, "access") == 8);
-#assert(offset_of(WGPUStorageTextureBindingLayout, "format") == 12);
-#assert(offset_of(WGPUStorageTextureBindingLayout, "viewDimension") == 16);
-#assert(size_of(WGPUSupportedFeatures) == 16);
-#assert(align_of(WGPUSupportedFeatures) == 8);
 #assert(offset_of(WGPUSupportedFeatures, "featureCount") == 0);
-#assert(offset_of(WGPUSupportedFeatures, "features") == 8);
-#assert(size_of(WGPUSupportedInstanceFeatures) == 16);
-#assert(align_of(WGPUSupportedInstanceFeatures) == 8);
 #assert(offset_of(WGPUSupportedInstanceFeatures, "featureCount") == 0);
-#assert(offset_of(WGPUSupportedInstanceFeatures, "features") == 8);
-#assert(size_of(WGPUSupportedWGSLLanguageFeatures) == 16);
-#assert(align_of(WGPUSupportedWGSLLanguageFeatures) == 8);
 #assert(offset_of(WGPUSupportedWGSLLanguageFeatures, "featureCount") == 0);
-#assert(offset_of(WGPUSupportedWGSLLanguageFeatures, "features") == 8);
-#assert(size_of(WGPUSurfaceCapabilities) == 64);
-#assert(align_of(WGPUSurfaceCapabilities) == 8);
 #assert(offset_of(WGPUSurfaceCapabilities, "nextInChain") == 0);
-#assert(offset_of(WGPUSurfaceCapabilities, "usages") == 8);
-#assert(offset_of(WGPUSurfaceCapabilities, "formatCount") == 16);
-#assert(offset_of(WGPUSurfaceCapabilities, "formats") == 24);
-#assert(offset_of(WGPUSurfaceCapabilities, "presentModeCount") == 32);
-#assert(offset_of(WGPUSurfaceCapabilities, "presentModes") == 40);
-#assert(offset_of(WGPUSurfaceCapabilities, "alphaModeCount") == 48);
-#assert(offset_of(WGPUSurfaceCapabilities, "alphaModes") == 56);
-#assert(size_of(WGPUSurfaceColorManagement) == 24);
-#assert(align_of(WGPUSurfaceColorManagement) == 8);
 #assert(offset_of(WGPUSurfaceColorManagement, "chain") == 0);
-#assert(offset_of(WGPUSurfaceColorManagement, "colorSpace") == 16);
-#assert(offset_of(WGPUSurfaceColorManagement, "toneMappingMode") == 20);
-#assert(size_of(WGPUSurfaceConfiguration) == 64);
-#assert(align_of(WGPUSurfaceConfiguration) == 8);
 #assert(offset_of(WGPUSurfaceConfiguration, "nextInChain") == 0);
-#assert(offset_of(WGPUSurfaceConfiguration, "device") == 8);
-#assert(offset_of(WGPUSurfaceConfiguration, "format") == 16);
-#assert(offset_of(WGPUSurfaceConfiguration, "usage") == 24);
-#assert(offset_of(WGPUSurfaceConfiguration, "width") == 32);
-#assert(offset_of(WGPUSurfaceConfiguration, "height") == 36);
-#assert(offset_of(WGPUSurfaceConfiguration, "viewFormatCount") == 40);
-#assert(offset_of(WGPUSurfaceConfiguration, "viewFormats") == 48);
-#assert(offset_of(WGPUSurfaceConfiguration, "alphaMode") == 56);
-#assert(offset_of(WGPUSurfaceConfiguration, "presentMode") == 60);
-#assert(size_of(WGPUSurfaceSourceAndroidNativeWindow) == 24);
-#assert(align_of(WGPUSurfaceSourceAndroidNativeWindow) == 8);
 #assert(offset_of(WGPUSurfaceSourceAndroidNativeWindow, "chain") == 0);
-#assert(offset_of(WGPUSurfaceSourceAndroidNativeWindow, "window") == 16);
-#assert(size_of(WGPUSurfaceSourceMetalLayer) == 24);
-#assert(align_of(WGPUSurfaceSourceMetalLayer) == 8);
 #assert(offset_of(WGPUSurfaceSourceMetalLayer, "chain") == 0);
-#assert(offset_of(WGPUSurfaceSourceMetalLayer, "layer") == 16);
-#assert(size_of(WGPUSurfaceSourceWaylandSurface) == 32);
-#assert(align_of(WGPUSurfaceSourceWaylandSurface) == 8);
 #assert(offset_of(WGPUSurfaceSourceWaylandSurface, "chain") == 0);
-#assert(offset_of(WGPUSurfaceSourceWaylandSurface, "display") == 16);
-#assert(offset_of(WGPUSurfaceSourceWaylandSurface, "surface") == 24);
-#assert(size_of(WGPUSurfaceSourceWindowsHWND) == 32);
-#assert(align_of(WGPUSurfaceSourceWindowsHWND) == 8);
 #assert(offset_of(WGPUSurfaceSourceWindowsHWND, "chain") == 0);
-#assert(offset_of(WGPUSurfaceSourceWindowsHWND, "hinstance") == 16);
-#assert(offset_of(WGPUSurfaceSourceWindowsHWND, "hwnd") == 24);
-#assert(size_of(WGPUSurfaceSourceXCBWindow) == 32);
-#assert(align_of(WGPUSurfaceSourceXCBWindow) == 8);
 #assert(offset_of(WGPUSurfaceSourceXCBWindow, "chain") == 0);
-#assert(offset_of(WGPUSurfaceSourceXCBWindow, "connection") == 16);
-#assert(offset_of(WGPUSurfaceSourceXCBWindow, "window") == 24);
-#assert(size_of(WGPUSurfaceSourceXlibWindow) == 32);
-#assert(align_of(WGPUSurfaceSourceXlibWindow) == 8);
 #assert(offset_of(WGPUSurfaceSourceXlibWindow, "chain") == 0);
-#assert(offset_of(WGPUSurfaceSourceXlibWindow, "display") == 16);
-#assert(offset_of(WGPUSurfaceSourceXlibWindow, "window") == 24);
-#assert(size_of(WGPUSurfaceTexture) == 24);
-#assert(align_of(WGPUSurfaceTexture) == 8);
 #assert(offset_of(WGPUSurfaceTexture, "nextInChain") == 0);
-#assert(offset_of(WGPUSurfaceTexture, "texture") == 8);
-#assert(offset_of(WGPUSurfaceTexture, "status") == 16);
 #assert(size_of(WGPUTexelCopyBufferLayout) == 16);
-#assert(align_of(WGPUTexelCopyBufferLayout) == 8);
 #assert(offset_of(WGPUTexelCopyBufferLayout, "offset") == 0);
 #assert(offset_of(WGPUTexelCopyBufferLayout, "bytesPerRow") == 8);
 #assert(offset_of(WGPUTexelCopyBufferLayout, "rowsPerImage") == 12);
-#assert(size_of(WGPUTextureBindingLayout) == 24);
-#assert(align_of(WGPUTextureBindingLayout) == 8);
 #assert(offset_of(WGPUTextureBindingLayout, "nextInChain") == 0);
-#assert(offset_of(WGPUTextureBindingLayout, "sampleType") == 8);
-#assert(offset_of(WGPUTextureBindingLayout, "viewDimension") == 12);
-#assert(offset_of(WGPUTextureBindingLayout, "multisampled") == 16);
-#assert(size_of(WGPUTextureBindingViewDimension) == 24);
-#assert(align_of(WGPUTextureBindingViewDimension) == 8);
 #assert(offset_of(WGPUTextureBindingViewDimension, "chain") == 0);
-#assert(offset_of(WGPUTextureBindingViewDimension, "textureBindingViewDimension") == 16);
 #assert(size_of(WGPUTextureComponentSwizzle) == 16);
 #assert(align_of(WGPUTextureComponentSwizzle) == 4);
 #assert(offset_of(WGPUTextureComponentSwizzle, "r") == 0);
 #assert(offset_of(WGPUTextureComponentSwizzle, "g") == 4);
 #assert(offset_of(WGPUTextureComponentSwizzle, "b") == 8);
 #assert(offset_of(WGPUTextureComponentSwizzle, "a") == 12);
-#assert(size_of(WGPUVertexAttribute) == 32);
-#assert(align_of(WGPUVertexAttribute) == 8);
 #assert(offset_of(WGPUVertexAttribute, "nextInChain") == 0);
-#assert(offset_of(WGPUVertexAttribute, "format") == 8);
-#assert(offset_of(WGPUVertexAttribute, "offset") == 16);
-#assert(offset_of(WGPUVertexAttribute, "shaderLocation") == 24);
-#assert(size_of(WGPUBindGroupEntry) == 56);
-#assert(align_of(WGPUBindGroupEntry) == 8);
 #assert(offset_of(WGPUBindGroupEntry, "nextInChain") == 0);
-#assert(offset_of(WGPUBindGroupEntry, "binding") == 8);
-#assert(offset_of(WGPUBindGroupEntry, "buffer") == 16);
-#assert(offset_of(WGPUBindGroupEntry, "offset") == 24);
-#assert(offset_of(WGPUBindGroupEntry, "size") == 32);
-#assert(offset_of(WGPUBindGroupEntry, "sampler") == 40);
-#assert(offset_of(WGPUBindGroupEntry, "textureView") == 48);
-#assert(size_of(WGPUBindGroupLayoutEntry) == 120);
-#assert(align_of(WGPUBindGroupLayoutEntry) == 8);
 #assert(offset_of(WGPUBindGroupLayoutEntry, "nextInChain") == 0);
-#assert(offset_of(WGPUBindGroupLayoutEntry, "binding") == 8);
-#assert(offset_of(WGPUBindGroupLayoutEntry, "visibility") == 16);
-#assert(offset_of(WGPUBindGroupLayoutEntry, "bindingArraySize") == 24);
-#assert(offset_of(WGPUBindGroupLayoutEntry, "buffer") == 32);
-#assert(offset_of(WGPUBindGroupLayoutEntry, "sampler") == 56);
-#assert(offset_of(WGPUBindGroupLayoutEntry, "texture") == 72);
-#assert(offset_of(WGPUBindGroupLayoutEntry, "storageTexture") == 96);
 #assert(size_of(WGPUBlendState) == 24);
 #assert(align_of(WGPUBlendState) == 4);
 #assert(offset_of(WGPUBlendState, "color") == 0);
 #assert(offset_of(WGPUBlendState, "alpha") == 12);
-#assert(size_of(WGPUCompilationInfo) == 24);
-#assert(align_of(WGPUCompilationInfo) == 8);
 #assert(offset_of(WGPUCompilationInfo, "nextInChain") == 0);
-#assert(offset_of(WGPUCompilationInfo, "messageCount") == 8);
-#assert(offset_of(WGPUCompilationInfo, "messages") == 16);
-#assert(size_of(WGPUComputePassDescriptor) == 32);
-#assert(align_of(WGPUComputePassDescriptor) == 8);
 #assert(offset_of(WGPUComputePassDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUComputePassDescriptor, "label") == 8);
-#assert(offset_of(WGPUComputePassDescriptor, "timestampWrites") == 24);
-#assert(size_of(WGPUComputeState) == 48);
-#assert(align_of(WGPUComputeState) == 8);
 #assert(offset_of(WGPUComputeState, "nextInChain") == 0);
-#assert(offset_of(WGPUComputeState, "module") == 8);
-#assert(offset_of(WGPUComputeState, "entryPoint") == 16);
-#assert(offset_of(WGPUComputeState, "constantCount") == 32);
-#assert(offset_of(WGPUComputeState, "constants") == 40);
-#assert(size_of(WGPUDepthStencilState) == 72);
-#assert(align_of(WGPUDepthStencilState) == 8);
 #assert(offset_of(WGPUDepthStencilState, "nextInChain") == 0);
-#assert(offset_of(WGPUDepthStencilState, "format") == 8);
-#assert(offset_of(WGPUDepthStencilState, "depthWriteEnabled") == 12);
-#assert(offset_of(WGPUDepthStencilState, "depthCompare") == 16);
-#assert(offset_of(WGPUDepthStencilState, "stencilFront") == 20);
-#assert(offset_of(WGPUDepthStencilState, "stencilBack") == 36);
-#assert(offset_of(WGPUDepthStencilState, "stencilReadMask") == 52);
-#assert(offset_of(WGPUDepthStencilState, "stencilWriteMask") == 56);
-#assert(offset_of(WGPUDepthStencilState, "depthBias") == 60);
-#assert(offset_of(WGPUDepthStencilState, "depthBiasSlopeScale") == 64);
-#assert(offset_of(WGPUDepthStencilState, "depthBiasClamp") == 68);
-#assert(size_of(WGPUFutureWaitInfo) == 16);
-#assert(align_of(WGPUFutureWaitInfo) == 8);
 #assert(offset_of(WGPUFutureWaitInfo, "future") == 0);
 #assert(offset_of(WGPUFutureWaitInfo, "completed") == 8);
-#assert(size_of(WGPUInstanceDescriptor) == 32);
-#assert(align_of(WGPUInstanceDescriptor) == 8);
 #assert(offset_of(WGPUInstanceDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUInstanceDescriptor, "requiredFeatureCount") == 8);
-#assert(offset_of(WGPUInstanceDescriptor, "requiredFeatures") == 16);
-#assert(offset_of(WGPUInstanceDescriptor, "requiredLimits") == 24);
-#assert(size_of(WGPULimits) == 152);
-#assert(align_of(WGPULimits) == 8);
 #assert(offset_of(WGPULimits, "nextInChain") == 0);
-#assert(offset_of(WGPULimits, "maxTextureDimension1D") == 8);
-#assert(offset_of(WGPULimits, "maxTextureDimension2D") == 12);
-#assert(offset_of(WGPULimits, "maxTextureDimension3D") == 16);
-#assert(offset_of(WGPULimits, "maxTextureArrayLayers") == 20);
-#assert(offset_of(WGPULimits, "maxBindGroups") == 24);
-#assert(offset_of(WGPULimits, "maxBindGroupsPlusVertexBuffers") == 28);
-#assert(offset_of(WGPULimits, "maxBindingsPerBindGroup") == 32);
-#assert(offset_of(WGPULimits, "maxDynamicUniformBuffersPerPipelineLayout") == 36);
-#assert(offset_of(WGPULimits, "maxDynamicStorageBuffersPerPipelineLayout") == 40);
-#assert(offset_of(WGPULimits, "maxSampledTexturesPerShaderStage") == 44);
-#assert(offset_of(WGPULimits, "maxSamplersPerShaderStage") == 48);
-#assert(offset_of(WGPULimits, "maxStorageBuffersPerShaderStage") == 52);
-#assert(offset_of(WGPULimits, "maxStorageTexturesPerShaderStage") == 56);
-#assert(offset_of(WGPULimits, "maxUniformBuffersPerShaderStage") == 60);
-#assert(offset_of(WGPULimits, "maxUniformBufferBindingSize") == 64);
-#assert(offset_of(WGPULimits, "maxStorageBufferBindingSize") == 72);
-#assert(offset_of(WGPULimits, "minUniformBufferOffsetAlignment") == 80);
-#assert(offset_of(WGPULimits, "minStorageBufferOffsetAlignment") == 84);
-#assert(offset_of(WGPULimits, "maxVertexBuffers") == 88);
-#assert(offset_of(WGPULimits, "maxBufferSize") == 96);
-#assert(offset_of(WGPULimits, "maxVertexAttributes") == 104);
-#assert(offset_of(WGPULimits, "maxVertexBufferArrayStride") == 108);
-#assert(offset_of(WGPULimits, "maxInterStageShaderVariables") == 112);
-#assert(offset_of(WGPULimits, "maxColorAttachments") == 116);
-#assert(offset_of(WGPULimits, "maxColorAttachmentBytesPerSample") == 120);
-#assert(offset_of(WGPULimits, "maxComputeWorkgroupStorageSize") == 124);
-#assert(offset_of(WGPULimits, "maxComputeInvocationsPerWorkgroup") == 128);
-#assert(offset_of(WGPULimits, "maxComputeWorkgroupSizeX") == 132);
-#assert(offset_of(WGPULimits, "maxComputeWorkgroupSizeY") == 136);
-#assert(offset_of(WGPULimits, "maxComputeWorkgroupSizeZ") == 140);
-#assert(offset_of(WGPULimits, "maxComputeWorkgroupsPerDimension") == 144);
-#assert(offset_of(WGPULimits, "maxImmediateSize") == 148);
-#assert(size_of(WGPURenderPassColorAttachment) == 72);
-#assert(align_of(WGPURenderPassColorAttachment) == 8);
 #assert(offset_of(WGPURenderPassColorAttachment, "nextInChain") == 0);
-#assert(offset_of(WGPURenderPassColorAttachment, "view") == 8);
-#assert(offset_of(WGPURenderPassColorAttachment, "depthSlice") == 16);
-#assert(offset_of(WGPURenderPassColorAttachment, "resolveTarget") == 24);
-#assert(offset_of(WGPURenderPassColorAttachment, "loadOp") == 32);
-#assert(offset_of(WGPURenderPassColorAttachment, "storeOp") == 36);
-#assert(offset_of(WGPURenderPassColorAttachment, "clearValue") == 40);
-#assert(size_of(WGPURequestAdapterOptions) == 32);
-#assert(align_of(WGPURequestAdapterOptions) == 8);
 #assert(offset_of(WGPURequestAdapterOptions, "nextInChain") == 0);
-#assert(offset_of(WGPURequestAdapterOptions, "featureLevel") == 8);
-#assert(offset_of(WGPURequestAdapterOptions, "powerPreference") == 12);
-#assert(offset_of(WGPURequestAdapterOptions, "forceFallbackAdapter") == 16);
-#assert(offset_of(WGPURequestAdapterOptions, "backendType") == 20);
-#assert(offset_of(WGPURequestAdapterOptions, "compatibleSurface") == 24);
-#assert(size_of(WGPUShaderModuleDescriptor) == 24);
-#assert(align_of(WGPUShaderModuleDescriptor) == 8);
 #assert(offset_of(WGPUShaderModuleDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUShaderModuleDescriptor, "label") == 8);
-#assert(size_of(WGPUSurfaceDescriptor) == 24);
-#assert(align_of(WGPUSurfaceDescriptor) == 8);
 #assert(offset_of(WGPUSurfaceDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUSurfaceDescriptor, "label") == 8);
-#assert(size_of(WGPUTexelCopyBufferInfo) == 24);
-#assert(align_of(WGPUTexelCopyBufferInfo) == 8);
 #assert(offset_of(WGPUTexelCopyBufferInfo, "layout") == 0);
 #assert(offset_of(WGPUTexelCopyBufferInfo, "buffer") == 16);
-#assert(size_of(WGPUTexelCopyTextureInfo) == 32);
-#assert(align_of(WGPUTexelCopyTextureInfo) == 8);
 #assert(offset_of(WGPUTexelCopyTextureInfo, "texture") == 0);
-#assert(offset_of(WGPUTexelCopyTextureInfo, "mipLevel") == 8);
-#assert(offset_of(WGPUTexelCopyTextureInfo, "origin") == 12);
-#assert(offset_of(WGPUTexelCopyTextureInfo, "aspect") == 24);
-#assert(size_of(WGPUTextureComponentSwizzleDescriptor) == 32);
-#assert(align_of(WGPUTextureComponentSwizzleDescriptor) == 8);
 #assert(offset_of(WGPUTextureComponentSwizzleDescriptor, "chain") == 0);
-#assert(offset_of(WGPUTextureComponentSwizzleDescriptor, "swizzle") == 16);
-#assert(size_of(WGPUTextureDescriptor) == 80);
-#assert(align_of(WGPUTextureDescriptor) == 8);
 #assert(offset_of(WGPUTextureDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUTextureDescriptor, "label") == 8);
-#assert(offset_of(WGPUTextureDescriptor, "usage") == 24);
-#assert(offset_of(WGPUTextureDescriptor, "dimension") == 32);
-#assert(offset_of(WGPUTextureDescriptor, "size") == 36);
-#assert(offset_of(WGPUTextureDescriptor, "format") == 48);
-#assert(offset_of(WGPUTextureDescriptor, "mipLevelCount") == 52);
-#assert(offset_of(WGPUTextureDescriptor, "sampleCount") == 56);
-#assert(offset_of(WGPUTextureDescriptor, "viewFormatCount") == 64);
-#assert(offset_of(WGPUTextureDescriptor, "viewFormats") == 72);
-#assert(size_of(WGPUVertexBufferLayout) == 40);
-#assert(align_of(WGPUVertexBufferLayout) == 8);
 #assert(offset_of(WGPUVertexBufferLayout, "nextInChain") == 0);
-#assert(offset_of(WGPUVertexBufferLayout, "stepMode") == 8);
-#assert(offset_of(WGPUVertexBufferLayout, "arrayStride") == 16);
-#assert(offset_of(WGPUVertexBufferLayout, "attributeCount") == 24);
-#assert(offset_of(WGPUVertexBufferLayout, "attributes") == 32);
-#assert(size_of(WGPUBindGroupDescriptor) == 48);
-#assert(align_of(WGPUBindGroupDescriptor) == 8);
 #assert(offset_of(WGPUBindGroupDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUBindGroupDescriptor, "label") == 8);
-#assert(offset_of(WGPUBindGroupDescriptor, "layout") == 24);
-#assert(offset_of(WGPUBindGroupDescriptor, "entryCount") == 32);
-#assert(offset_of(WGPUBindGroupDescriptor, "entries") == 40);
-#assert(size_of(WGPUBindGroupLayoutDescriptor) == 40);
-#assert(align_of(WGPUBindGroupLayoutDescriptor) == 8);
 #assert(offset_of(WGPUBindGroupLayoutDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUBindGroupLayoutDescriptor, "label") == 8);
-#assert(offset_of(WGPUBindGroupLayoutDescriptor, "entryCount") == 24);
-#assert(offset_of(WGPUBindGroupLayoutDescriptor, "entries") == 32);
-#assert(size_of(WGPUColorTargetState) == 32);
-#assert(align_of(WGPUColorTargetState) == 8);
 #assert(offset_of(WGPUColorTargetState, "nextInChain") == 0);
-#assert(offset_of(WGPUColorTargetState, "format") == 8);
-#assert(offset_of(WGPUColorTargetState, "blend") == 16);
-#assert(offset_of(WGPUColorTargetState, "writeMask") == 24);
-#assert(size_of(WGPUComputePipelineDescriptor) == 80);
-#assert(align_of(WGPUComputePipelineDescriptor) == 8);
 #assert(offset_of(WGPUComputePipelineDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUComputePipelineDescriptor, "label") == 8);
-#assert(offset_of(WGPUComputePipelineDescriptor, "layout") == 24);
-#assert(offset_of(WGPUComputePipelineDescriptor, "compute") == 32);
-#assert(size_of(WGPUDeviceDescriptor) == 144);
-#assert(align_of(WGPUDeviceDescriptor) == 8);
 #assert(offset_of(WGPUDeviceDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUDeviceDescriptor, "label") == 8);
-#assert(offset_of(WGPUDeviceDescriptor, "requiredFeatureCount") == 24);
-#assert(offset_of(WGPUDeviceDescriptor, "requiredFeatures") == 32);
-#assert(offset_of(WGPUDeviceDescriptor, "requiredLimits") == 40);
-#assert(offset_of(WGPUDeviceDescriptor, "defaultQueue") == 48);
-#assert(offset_of(WGPUDeviceDescriptor, "deviceLostCallbackInfo") == 72);
-#assert(offset_of(WGPUDeviceDescriptor, "uncapturedErrorCallbackInfo") == 112);
-#assert(size_of(WGPURenderPassDescriptor) == 64);
-#assert(align_of(WGPURenderPassDescriptor) == 8);
 #assert(offset_of(WGPURenderPassDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPURenderPassDescriptor, "label") == 8);
-#assert(offset_of(WGPURenderPassDescriptor, "colorAttachmentCount") == 24);
-#assert(offset_of(WGPURenderPassDescriptor, "colorAttachments") == 32);
-#assert(offset_of(WGPURenderPassDescriptor, "depthStencilAttachment") == 40);
-#assert(offset_of(WGPURenderPassDescriptor, "occlusionQuerySet") == 48);
-#assert(offset_of(WGPURenderPassDescriptor, "timestampWrites") == 56);
-#assert(size_of(WGPUTextureViewDescriptor) == 64);
-#assert(align_of(WGPUTextureViewDescriptor) == 8);
 #assert(offset_of(WGPUTextureViewDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPUTextureViewDescriptor, "label") == 8);
-#assert(offset_of(WGPUTextureViewDescriptor, "format") == 24);
-#assert(offset_of(WGPUTextureViewDescriptor, "dimension") == 28);
-#assert(offset_of(WGPUTextureViewDescriptor, "baseMipLevel") == 32);
-#assert(offset_of(WGPUTextureViewDescriptor, "mipLevelCount") == 36);
-#assert(offset_of(WGPUTextureViewDescriptor, "baseArrayLayer") == 40);
-#assert(offset_of(WGPUTextureViewDescriptor, "arrayLayerCount") == 44);
-#assert(offset_of(WGPUTextureViewDescriptor, "aspect") == 48);
-#assert(offset_of(WGPUTextureViewDescriptor, "usage") == 56);
-#assert(size_of(WGPUVertexState) == 64);
-#assert(align_of(WGPUVertexState) == 8);
 #assert(offset_of(WGPUVertexState, "nextInChain") == 0);
-#assert(offset_of(WGPUVertexState, "module") == 8);
-#assert(offset_of(WGPUVertexState, "entryPoint") == 16);
-#assert(offset_of(WGPUVertexState, "constantCount") == 32);
-#assert(offset_of(WGPUVertexState, "constants") == 40);
-#assert(offset_of(WGPUVertexState, "bufferCount") == 48);
-#assert(offset_of(WGPUVertexState, "buffers") == 56);
-#assert(size_of(WGPUFragmentState) == 64);
-#assert(align_of(WGPUFragmentState) == 8);
 #assert(offset_of(WGPUFragmentState, "nextInChain") == 0);
-#assert(offset_of(WGPUFragmentState, "module") == 8);
-#assert(offset_of(WGPUFragmentState, "entryPoint") == 16);
-#assert(offset_of(WGPUFragmentState, "constantCount") == 32);
-#assert(offset_of(WGPUFragmentState, "constants") == 40);
-#assert(offset_of(WGPUFragmentState, "targetCount") == 48);
-#assert(offset_of(WGPUFragmentState, "targets") == 56);
-#assert(size_of(WGPURenderPipelineDescriptor) == 168);
-#assert(align_of(WGPURenderPipelineDescriptor) == 8);
 #assert(offset_of(WGPURenderPipelineDescriptor, "nextInChain") == 0);
-#assert(offset_of(WGPURenderPipelineDescriptor, "label") == 8);
-#assert(offset_of(WGPURenderPipelineDescriptor, "layout") == 24);
-#assert(offset_of(WGPURenderPipelineDescriptor, "vertex") == 32);
-#assert(offset_of(WGPURenderPipelineDescriptor, "primitive") == 96);
-#assert(offset_of(WGPURenderPipelineDescriptor, "depthStencil") == 128);
-#assert(offset_of(WGPURenderPipelineDescriptor, "multisample") == 136);
-#assert(offset_of(WGPURenderPipelineDescriptor, "fragment") == 160);
-#assert(size_of(WGPUBufferMapCallbackInfo) == 40);
-#assert(align_of(WGPUBufferMapCallbackInfo) == 8);
 #assert(offset_of(WGPUBufferMapCallbackInfo, "nextInChain") == 0);
-#assert(offset_of(WGPUBufferMapCallbackInfo, "mode") == 8);
-#assert(offset_of(WGPUBufferMapCallbackInfo, "callback") == 16);
-#assert(offset_of(WGPUBufferMapCallbackInfo, "userdata1") == 24);
-#assert(offset_of(WGPUBufferMapCallbackInfo, "userdata2") == 32);
-#assert(size_of(WGPUCompilationInfoCallbackInfo) == 40);
-#assert(align_of(WGPUCompilationInfoCallbackInfo) == 8);
 #assert(offset_of(WGPUCompilationInfoCallbackInfo, "nextInChain") == 0);
-#assert(offset_of(WGPUCompilationInfoCallbackInfo, "mode") == 8);
-#assert(offset_of(WGPUCompilationInfoCallbackInfo, "callback") == 16);
-#assert(offset_of(WGPUCompilationInfoCallbackInfo, "userdata1") == 24);
-#assert(offset_of(WGPUCompilationInfoCallbackInfo, "userdata2") == 32);
-#assert(size_of(WGPUCreateComputePipelineAsyncCallbackInfo) == 40);
-#assert(align_of(WGPUCreateComputePipelineAsyncCallbackInfo) == 8);
 #assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "nextInChain") == 0);
-#assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "mode") == 8);
-#assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "callback") == 16);
-#assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "userdata1") == 24);
-#assert(offset_of(WGPUCreateComputePipelineAsyncCallbackInfo, "userdata2") == 32);
-#assert(size_of(WGPUCreateRenderPipelineAsyncCallbackInfo) == 40);
-#assert(align_of(WGPUCreateRenderPipelineAsyncCallbackInfo) == 8);
 #assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "nextInChain") == 0);
-#assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "mode") == 8);
-#assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "callback") == 16);
-#assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "userdata1") == 24);
-#assert(offset_of(WGPUCreateRenderPipelineAsyncCallbackInfo, "userdata2") == 32);
-#assert(size_of(WGPUDeviceLostCallbackInfo) == 40);
-#assert(align_of(WGPUDeviceLostCallbackInfo) == 8);
 #assert(offset_of(WGPUDeviceLostCallbackInfo, "nextInChain") == 0);
-#assert(offset_of(WGPUDeviceLostCallbackInfo, "mode") == 8);
-#assert(offset_of(WGPUDeviceLostCallbackInfo, "callback") == 16);
-#assert(offset_of(WGPUDeviceLostCallbackInfo, "userdata1") == 24);
-#assert(offset_of(WGPUDeviceLostCallbackInfo, "userdata2") == 32);
-#assert(size_of(WGPUPopErrorScopeCallbackInfo) == 40);
-#assert(align_of(WGPUPopErrorScopeCallbackInfo) == 8);
 #assert(offset_of(WGPUPopErrorScopeCallbackInfo, "nextInChain") == 0);
-#assert(offset_of(WGPUPopErrorScopeCallbackInfo, "mode") == 8);
-#assert(offset_of(WGPUPopErrorScopeCallbackInfo, "callback") == 16);
-#assert(offset_of(WGPUPopErrorScopeCallbackInfo, "userdata1") == 24);
-#assert(offset_of(WGPUPopErrorScopeCallbackInfo, "userdata2") == 32);
-#assert(size_of(WGPUQueueWorkDoneCallbackInfo) == 40);
-#assert(align_of(WGPUQueueWorkDoneCallbackInfo) == 8);
 #assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "nextInChain") == 0);
-#assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "mode") == 8);
-#assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "callback") == 16);
-#assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "userdata1") == 24);
-#assert(offset_of(WGPUQueueWorkDoneCallbackInfo, "userdata2") == 32);
-#assert(size_of(WGPURequestAdapterCallbackInfo) == 40);
-#assert(align_of(WGPURequestAdapterCallbackInfo) == 8);
 #assert(offset_of(WGPURequestAdapterCallbackInfo, "nextInChain") == 0);
-#assert(offset_of(WGPURequestAdapterCallbackInfo, "mode") == 8);
-#assert(offset_of(WGPURequestAdapterCallbackInfo, "callback") == 16);
-#assert(offset_of(WGPURequestAdapterCallbackInfo, "userdata1") == 24);
-#assert(offset_of(WGPURequestAdapterCallbackInfo, "userdata2") == 32);
-#assert(size_of(WGPURequestDeviceCallbackInfo) == 40);
-#assert(align_of(WGPURequestDeviceCallbackInfo) == 8);
 #assert(offset_of(WGPURequestDeviceCallbackInfo, "nextInChain") == 0);
-#assert(offset_of(WGPURequestDeviceCallbackInfo, "mode") == 8);
-#assert(offset_of(WGPURequestDeviceCallbackInfo, "callback") == 16);
-#assert(offset_of(WGPURequestDeviceCallbackInfo, "userdata1") == 24);
-#assert(offset_of(WGPURequestDeviceCallbackInfo, "userdata2") == 32);
-#assert(size_of(WGPUUncapturedErrorCallbackInfo) == 32);
-#assert(align_of(WGPUUncapturedErrorCallbackInfo) == 8);
 #assert(offset_of(WGPUUncapturedErrorCallbackInfo, "nextInChain") == 0);
-#assert(offset_of(WGPUUncapturedErrorCallbackInfo, "callback") == 8);
-#assert(offset_of(WGPUUncapturedErrorCallbackInfo, "userdata1") == 16);
-#assert(offset_of(WGPUUncapturedErrorCallbackInfo, "userdata2") == 24);
-#assert(size_of(WGPUChainedStruct) == 16);
-#assert(align_of(WGPUChainedStruct) == 8);
 #assert(offset_of(WGPUChainedStruct, "next") == 0);
-#assert(offset_of(WGPUChainedStruct, "sType") == 8);

@@ -544,29 +544,45 @@ impl Session {
         }
     }
 
-    /// Hints that fade the code of `uri` the compile found can never run.
+    /// The code of `uri` the compile found can never run, as warnings the editor fades, and the
+    /// `#if` arms this target does not compile, as faded hints without a warning.
     pub(crate) fn unreachable_diagnostics(&self, uri: &DocumentUri) -> Vec<Diagnostic> {
         let Ok(doc) = self.document(uri) else {
             return Vec::new();
         };
-        let found = self
+        let (dead, inactive) = self
             .with_semantic(uri, &doc.text, |analysis, path| {
-                Some(analysis.unreachable(path))
+                Some((analysis.unreachable(path), analysis.inactive(path)))
             })
             .unwrap_or_default();
-
-        found
-            .into_iter()
-            .filter_map(|(start, end)| {
-                Some(Diagnostic {
-                    range: self.range_of(uri, Span::new(start, end))?,
-                    severity: DiagnosticSeverity::Warning,
-                    code: DiagnosticCode::rule("unreachable_statements"),
-                    message: "unreachable code".into(),
-                    related: Vec::new(),
+        let shown = |found: Vec<(usize, usize)>, severity, code, message: &str| {
+            found
+                .into_iter()
+                .filter_map(|(start, end)| {
+                    Some(Diagnostic {
+                        range: self.range_of(uri, Span::new(start, end))?,
+                        severity,
+                        code,
+                        message: message.into(),
+                        related: Vec::new(),
+                    })
                 })
-            })
-            .collect()
+                .collect::<Vec<_>>()
+        };
+        let mut found = shown(
+            dead,
+            DiagnosticSeverity::Warning,
+            DiagnosticCode::rule("unreachable_statements"),
+            "unreachable code",
+        );
+
+        found.extend(shown(
+            inactive,
+            DiagnosticSeverity::Hint,
+            DiagnosticCode::Inactive,
+            "not compiled for this target",
+        ));
+        found
     }
 
     /// Syntax, type and lint diagnostics of `uri` in source order: the diagnostics a pull

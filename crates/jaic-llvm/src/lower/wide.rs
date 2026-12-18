@@ -1,5 +1,6 @@
 //! Lowering the scalars kept in memory: `float16`, `float128`, x87 `long double`, `s128` and
 //! `u128` operations on their addresses.
+use inkwell::types::IntType;
 use inkwell::values::{BasicValueEnum, IntValue, PointerValue};
 use inkwell::{FloatPredicate, IntPredicate};
 use jaic::ir::{CmpOp, Ty, WideArith, WideFloat, WideIntArith, WideIntOp, WideOp};
@@ -83,14 +84,15 @@ impl<'ctx> Backend<'ctx, '_> {
                 b.build_store(ptr(0)?, v)?;
                 Ok(Vec::new())
             }
-            WideOp::ToS64 => Ok(vec![
-                b.build_float_to_signed_int(load(0)?, self.ctx.i64_type(), "")?
-                    .into(),
-            ]),
-            WideOp::ToU64 => Ok(vec![
-                b.build_float_to_unsigned_int(load(0)?, self.ctx.i64_type(), "")?
-                    .into(),
-            ]),
+            WideOp::ToS64 | WideOp::ToU64 => {
+                let v = self.wide_float_to_int(
+                    load(0)?.into(),
+                    self.ctx.i64_type(),
+                    op == WideOp::ToS64,
+                )?;
+
+                Ok(vec![v.into()])
+            }
             WideOp::FromS128 | WideOp::FromU128 => {
                 let v = b
                     .build_load(self.ctx.i128_type(), ptr(1)?, "")?
@@ -103,7 +105,11 @@ impl<'ctx> Backend<'ctx, '_> {
                 })
             }
             WideOp::ToS128 | WideOp::ToU128 => {
-                let v = self.float_to_i128(load(1)?.into(), op == WideOp::ToS128)?;
+                let v = self.wide_float_to_int(
+                    load(1)?.into(),
+                    self.ctx.i128_type(),
+                    op == WideOp::ToS128,
+                )?;
 
                 b.build_store(ptr(0)?, v)?;
                 Ok(Vec::new())
@@ -111,8 +117,15 @@ impl<'ctx> Backend<'ctx, '_> {
         }
     }
 
-    /// `x` toward zero as an `i128`, saturating, NaN as 0 (the interpreter's rule).
-    fn float_to_i128(&self, x: BasicValueEnum<'ctx>, signed: bool) -> R<IntValue<'ctx>> {
+    /// `x` toward zero as an integer of type `int`, saturating, NaN as 0 (the interpreter's rule).
+    /// A plain `fptosi` is poison when the value does not fit, and the x87 unit answers the
+    /// integer indefinite.
+    fn wide_float_to_int(
+        &self,
+        x: BasicValueEnum<'ctx>,
+        int: IntType<'ctx>,
+        signed: bool,
+    ) -> R<IntValue<'ctx>> {
         let name = if signed {
             "llvm.fptosi.sat"
         } else {
@@ -120,11 +133,7 @@ impl<'ctx> Backend<'ctx, '_> {
         };
 
         Ok(self
-            .call_intrinsic(
-                name,
-                &[self.ctx.i128_type().into(), x.get_type()],
-                &[x.into()],
-            )?
+            .call_intrinsic(name, &[int.into(), x.get_type()], &[x.into()])?
             .ok_or("float conversion produced no value")?
             .into_int_value())
     }
@@ -277,7 +286,11 @@ impl<'ctx> Backend<'ctx, '_> {
                     Ty::F32
                 };
 
-                store(self.float_to_i128(self.coerce(args[1], ty)?, signed)?)
+                store(self.wide_float_to_int(
+                    self.coerce(args[1], ty)?,
+                    self.ctx.i128_type(),
+                    signed,
+                )?)
             }
             WideIntOp::ToF64 | WideIntOp::ToF32 => {
                 let ft = if op == WideIntOp::ToF64 {

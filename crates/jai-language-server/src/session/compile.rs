@@ -439,6 +439,13 @@ impl Session {
         self.semantic.borrow().compiles_waiting()
     }
 
+    /// Whether workers are compiling something that is still wanted: a request that needed a
+    /// compile is answered again when it lands. A compile that newer text stopped is not
+    /// waited for, though its worker is busy with it.
+    pub(crate) fn compiles_awaited(&self) -> bool {
+        self.semantic.borrow().compiles_awaited()
+    }
+
     /// Whether indexing waits for the lints a worker makes of a program's compile: the next
     /// program is compiled beside them when memory allows, else (or once it is) it waits.
     pub fn lints_in_hand(&self) -> bool {

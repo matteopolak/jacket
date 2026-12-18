@@ -97,6 +97,8 @@ Each load directive sits in an enclosing scope and sends its declarations to a t
 
 A namespace is a named scope whose contents have global storage. When a struct instance is bound into a namespace, its variables can be reached through that namespace. Two procedures with identical names and parameters can occupy separate namespaces. Bringing both into a single namespace by import is an error, because calls would be ambiguous. [@jblow-stream-2019-01-29-compiler-work-using-improvements, 2:17:00] [@jblow-2018-06-06-game-engine-programming-settable-starting-level, 0:33:34] [@jblow-2018-05-29-wrong-turn-part-1, 0:31:00]
 
+A name that two imports declare as different types, constants or modules is ambiguous where it is used, not where it is imported; two names for the same type, constant or module are not. Write `M :: #import "M";` and `M.name` to say which one is meant.
+
 Namespacing does not yet work for polymorphic declarations, though it works for non-polymorphic ones. Every enum forms its own namespace. Members of two enums can therefore share a name, and an enum member does not clash with other names. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:39:31] [@jblow-2014-11-12-namespaces-using-part-1, 0:46:49] [@jblow-stream-2020-12-04-programming-lets-try-make-diagonal-lily, 1:10:00]
 
 ## Errors

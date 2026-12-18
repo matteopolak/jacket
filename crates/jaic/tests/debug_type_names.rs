@@ -90,8 +90,9 @@ fn nested_structs_are_scoped_to_their_owner() {
 
 #[test]
 fn the_character_pointer_is_as_wide_as_the_target_pointer() {
-    // `string.data` is a pointer to a real character type, which has the target's size.
-    for (pointer_size, width) in [(None, 8), (Some(4), 4)] {
+    // `string.data` is a pointer to a real character type, which has the target's size: the host's
+    // when none is given.
+    for (pointer_size, width) in [(None, std::mem::size_of::<usize>() as u64), (Some(4), 4)] {
         let compiler = prepared_for(pointer_size);
         let types = &compiler.out.program.debug_types;
         let string = types

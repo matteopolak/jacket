@@ -321,14 +321,27 @@ fn wasm_cannot_silently_disable_required_atomics() {
     assert!(error.contains("atomics target feature"), "{error}");
 }
 
+/// Four workers on one shared memory, each with its own stack, run the atomic procedures
+/// optimized.
 #[test]
 fn wasm64_shared_memory_contention() {
+    shared_memory_contention("wasm64-shared", true);
+}
+
+/// The same unoptimized: every procedure keeps its locals and spilled values in the stack, so
+/// workers that shared a stack would corrupt each other's pointers.
+#[test]
+fn wasm64_shared_memory_contention_spills_to_separate_stacks() {
+    shared_memory_contention("wasm64-shared-spill", false);
+}
+
+fn shared_memory_contention(name: &str, optimized: bool) {
     if !toolchain::require_all(&["wasm-ld", "node"]) {
         return;
     }
 
-    let dir = directory("wasm64-shared");
-    let object = object(&dir, true, true);
+    let dir = directory(name);
+    let object = object(&dir, true, optimized);
     let module = dir.join("primary.wasm");
     let imported = dir.join("worker.wasm");
 
@@ -346,9 +359,11 @@ fn wasm64_shared_memory_contention() {
             "--export=atomic_observe",
             "--export=publication_data_address",
             "--export=publication_ready_address",
+            "--export=__stack_pointer",
             "--export-memory",
             "--allow-undefined",
             "--shared-memory",
+            "--initial-memory=4194304",
             "--max-memory=16777216",
         ]);
 
@@ -368,11 +383,13 @@ const memory=first.exports.memory, pointer=first.exports.atomic_address(), excha
 const module=new WebAssembly.Module(fs.readFileSync(process.argv[2]));
 const workerSource=`const {parentPort,workerData:d}=require('worker_threads');
 const e={memory:d.memory};for(const i of WebAssembly.Module.imports(d.module))if(i.kind==='function')e[i.name]=()=>{throw Error('unexpected runtime failure');};
-const x=new WebAssembly.Instance(d.module,{env:e});parentPort.postMessage('ready');
+const x=new WebAssembly.Instance(d.module,{env:e});x.exports.__stack_pointer.value=BigInt(d.stack);parentPort.postMessage('ready');
 parentPort.once('message',()=>{let sum=0n,exchanges=0n;for(let i=0;i<30000;i++){sum+=x.exports.atomic_step(d.pointer);exchanges+=x.exports.atomic_replace(d.exchangePointer,BigInt(d.index*30000+i+1));}parentPort.postMessage([sum,exchanges]);});`;
+// Every instance starts with the same stack pointer; each worker gets 256 KiB above the first 2 MiB.
+const stackTop=i=>2097152+(i+1)*262144;
 const workers=[],ready=[],done=[];
 for(let i=0;i<4;i++){
- const w=new Worker(workerSource,{eval:true,workerData:{memory,module,pointer,exchangePointer,index:i}});workers.push(w);
+ const w=new Worker(workerSource,{eval:true,workerData:{memory,module,pointer,exchangePointer,index:i,stack:stackTop(i)}});workers.push(w);
  ready.push(new Promise((resolve,reject)=>{w.once('message',resolve);w.once('error',reject);}));
  done.push(new Promise((resolve,reject)=>{w.on('message',m=>{if(Array.isArray(m))resolve(m);});w.once('error',reject);}));
 }
@@ -386,11 +403,11 @@ for(const w of workers)await w.terminate();
 const data=first.exports.publication_data_address(),flag=first.exports.publication_ready_address();
 const publicationSource=`const {parentPort,workerData:d}=require('worker_threads');
 const e={memory:d.memory};for(const i of WebAssembly.Module.imports(d.module))if(i.kind==='function')e[i.name]=()=>{throw Error('unexpected runtime failure');};
-const x=new WebAssembly.Instance(d.module,{env:e});parentPort.postMessage('ready');
+const x=new WebAssembly.Instance(d.module,{env:e});x.exports.__stack_pointer.value=BigInt(d.stack);parentPort.postMessage('ready');
 parentPort.once('message',()=>{for(let i=1n;i<=30000n;i++){if(d.producer)x.exports.atomic_publish(d.data,d.flag,i);else if(x.exports.atomic_observe(d.data,d.flag)!==i)throw Error('publication order mismatch');}parentPort.postMessage('done');});`;
 const pair=[],pairReady=[],pairDone=[];
 for(const producer of [false,true]){
- const w=new Worker(publicationSource,{eval:true,workerData:{memory,module,data,flag,producer}});pair.push(w);
+ const w=new Worker(publicationSource,{eval:true,workerData:{memory,module,data,flag,producer,stack:stackTop(producer?1:0)}});pair.push(w);
  pairReady.push(new Promise((resolve,reject)=>{w.once('message',resolve);w.once('error',reject);}));
  pairDone.push(new Promise((resolve,reject)=>{w.on('message',m=>{if(m==='done')resolve();});w.once('error',reject);}));
 }

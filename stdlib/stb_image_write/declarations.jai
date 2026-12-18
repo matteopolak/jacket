@@ -4,7 +4,7 @@
 
 #scope_file
 
-#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+#if size_of(*void) == 4 {
     ptrdiff_t :: s32;
 } else {
     ptrdiff_t :: s64;
