@@ -140,19 +140,21 @@ test('close shuts the socket down, messages stay readable, free forgets it', () 
   assert.equal(FakeSocket.last.closedWith, 1000, 'closeAll closes what the program left open');
 });
 
+/** One unmasked server frame of `opcode` carrying `payload`. */
+function frame(opcode: number, payload: Buffer) {
+  const n = payload.length;
+  const head = n < 126 ? Buffer.from([0x80 | opcode, n])
+    : n < 65536 ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255])
+    : Buffer.concat([Buffer.from([0x80 | opcode, 127]), (() => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(n)); return b; })()]);
+  return Buffer.concat([head, payload]);
+}
+
 /** A WebSocket server on localhost that echoes binary messages; see the commands in `onMessage`. */
 function echoServer() {
   const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
   const server = http.createServer((_, response) => { response.writeHead(426).end(); });
   const sockets = new Set<Duplex>();
 
-  function frame(opcode: number, payload: Buffer) {
-    const n = payload.length;
-    const head = n < 126 ? Buffer.from([0x80 | opcode, n])
-      : n < 65536 ? Buffer.from([0x80 | opcode, 126, n >> 8, n & 255])
-      : Buffer.concat([Buffer.from([0x80 | opcode, 127]), (() => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(n)); return b; })()]);
-    return Buffer.concat([head, payload]);
-  }
   const closeFrame = (code: number) => frame(8, Buffer.from([code >> 8, code & 255]));
 
   server.on('upgrade', (request, socket: Duplex) => {

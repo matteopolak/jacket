@@ -424,6 +424,46 @@ fn files_named_like_the_main_file_keep_their_own_line_table_entry() {
     assert!(in_lib, "lib/module.jai has no entry in:\n{lines}");
 }
 
+/// A build that takes the bodies a first build kept (with their debug information) writes the DWARF
+/// the first build wrote.
+#[cfg(not(windows))]
+#[test]
+fn dwarf_of_a_build_that_takes_kept_bodies_is_the_dwarf_of_the_build_that_kept_them() {
+    let Some(tool) = dwarfdump() else {
+        eprintln!("skipped: llvm-dwarfdump not found");
+        return;
+    };
+    let dir = TempDir::new("debug-info-cached");
+    let cache = dir.join("cache");
+    let cache = cache.to_str().unwrap();
+    let dump = || {
+        let exe = build_in(&dir, "prog", &["-cache", cache, "-verbose"], None, true);
+        let (_, info) = run_dwarfdump(&tool, &["--debug-info", "--debug-line"], &debug_file(&exe));
+
+        // The build's own id is not part of what it describes, and neither is where the data of
+        // the program lies: a build that takes the answer of a `#modify` block does not make the
+        // variables the block's code ran with, which a build that ran it leaves in the data.
+        info.lines()
+            .filter(|line| {
+                !line.contains("UUID")
+                    && !line.contains("0x0000000000")
+                    && !line.contains("DW_OP_addr")
+            })
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
+
+    let cold = dump();
+    let warm = dump();
+
+    assert!(cold.len() > 100, "{} lines of DWARF", cold.len());
+    assert_eq!(cold.len(), warm.len(), "lines of DWARF");
+
+    for (a, b) in cold.iter().zip(&warm) {
+        assert_eq!(a, b);
+    }
+}
+
 #[test]
 fn no_debug_info_flag_omits_it() {
     let (_dir, exe) = build("debug-info-off", "prog", &["-no_debug_info"], None, true);

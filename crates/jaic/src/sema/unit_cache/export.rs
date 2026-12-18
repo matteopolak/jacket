@@ -198,7 +198,7 @@ impl Compiler {
             match self.export_records(module, complete) {
                 Ok(records) => {
                     cache.put(&at, epoch, std::sync::Arc::new(records));
-                    self.unit_uses.built += 1;
+                    self.count_use(|u| u.built += 1);
                 }
                 Err(e) => {
                     if matches!(
@@ -206,7 +206,7 @@ impl Compiler {
                         ExportError::Rerun { .. } | ExportError::Unserializable { .. }
                     ) {
                         cache.refuse(&at, epoch);
-                        self.unit_uses.refused += 1;
+                        self.count_use(|u| u.refused += 1);
                     }
 
                     self.unit_gaps.push((entry, e.describe()));

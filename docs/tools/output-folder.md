@@ -15,7 +15,7 @@ target/
 │   └── coverage/               # jacket test --coverage: lcov.info, coverage.html
 ├── cache/
 │   ├── build/<key>/        # one build configuration's object files, IR, exe report
-│   └── units/              # what the compiler keeps about the library and the compiled functions between builds, for a build given `-cache target/cache/units`; `jacket clean` removes it
+│   └── units/              # what the compiler keeps about the library and the compiled functions between builds, `jacket build` and `jacket run` pass `-cache target/cache/units`; `jacket clean` removes it
 ├── run/
 │   └── <id>/               # that jacket's scratch: jacket test's builds
 ├── keep/
@@ -34,7 +34,7 @@ Two caches are not in the folder: the jaic cache (`JAIC_CACHE_DIR`, the crash ru
 
 ## Which builds use it
 
-`jacket build` and `jacket run` in a project add `-output_path target/out/<platform>/<profile>` and `-intermediate_path target/cache/build/<key>` to jaic's command line. They add neither when:
+`jacket build` and `jacket run` in a project add `-output_path target/out/<platform>/<profile>`, `-intermediate_path target/cache/build/<key>` and `-cache target/cache/units` to jaic's command line. They add neither when:
 
 - There is no `jacket.toml`. The build is plain `jaic`, with output beside the source.
 - The command writes nothing (`-check`, `-interp`, `-deps`, `-help`).

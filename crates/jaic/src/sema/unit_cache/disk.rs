@@ -328,8 +328,6 @@ impl DiskStore {
         encoded: &[u8],
         manifest: &[PathBuf],
     ) -> std::io::Result<()> {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-
         if entries.is_empty() && encoded.is_empty() {
             return Ok(());
         }
@@ -351,14 +349,7 @@ impl DiskStore {
         bytes.extend_from_slice(encoded);
         finish_segment(&mut bytes, manifest_end);
 
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos());
-        let unique = format!(
-            "{nanos:032x}-{:08x}-{:04x}",
-            std::process::id(),
-            COUNTER.fetch_add(1, Ordering::Relaxed)
-        );
+        let unique = unique_name();
         let temporary = self.dir.join(format!(".tmp-{unique}"));
         let finished = self.dir.join(format!("seg-{unique}.{SEGMENT_EXTENSION}"));
 
@@ -491,8 +482,13 @@ impl DiskStore {
             .file_stem()?
             .to_string_lossy()
             .into_owned();
-        let temporary = self.dir.join(format!(".tmp-{newest}-merged"));
-        let finished = self.dir.join(format!("{newest}-m.{SEGMENT_EXTENSION}"));
+        // Named apart from what another process merges at the same time, which may end at the
+        // same segment and would otherwise replace this one, and with it the entries only it holds.
+        let unique = unique_name();
+        let temporary = self.dir.join(format!(".tmp-{newest}-{unique}"));
+        let finished = self
+            .dir
+            .join(format!("{newest}-m{unique}.{SEGMENT_EXTENSION}"));
 
         std::fs::write(&temporary, &merged).ok()?;
         std::fs::rename(&temporary, &finished).ok()?;
@@ -508,6 +504,21 @@ impl DiskStore {
         left.sort();
         Some(left)
     }
+}
+
+/// A name no other write of any process makes: the time, the process and a count.
+fn unique_name() -> String {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+
+    format!(
+        "{nanos:032x}-{:08x}-{:04x}",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    )
 }
 
 /// Ends a segment whose manifest ends at `manifest_end` with the index of its entries and the
@@ -532,16 +543,18 @@ fn finish_segment(bytes: &mut Vec<u8>, manifest_end: usize) {
 
     let index_start = bytes.len() as u64;
 
+    bytes.reserve(records.len() * 21);
+
     for (kind, hash, offset, length) in records {
         bytes.push(kind);
-        bytes.extend_from_slice(&jaic_codec::to_bytes(&hash));
-        bytes.extend_from_slice(&jaic_codec::to_bytes(&offset));
-        bytes.extend_from_slice(&jaic_codec::to_bytes(&length));
+        jaic_codec::Encode::encode(&hash, bytes);
+        jaic_codec::Encode::encode(&offset, bytes);
+        jaic_codec::Encode::encode(&length, bytes);
     }
 
-    bytes.extend_from_slice(&jaic_codec::to_bytes(&(manifest_end as u64)));
-    bytes.extend_from_slice(&jaic_codec::to_bytes(&index_start));
-    bytes.extend_from_slice(&jaic_codec::to_bytes(&count));
+    jaic_codec::Encode::encode(&(manifest_end as u64), bytes);
+    jaic_codec::Encode::encode(&index_start, bytes);
+    jaic_codec::Encode::encode(&count, bytes);
     bytes.extend_from_slice(END);
 }
 
@@ -630,6 +643,16 @@ fn read_at(file: &std::fs::File, buffer: &mut [u8], offset: u64) -> Option<()> {
 
         Some(())
     }
+
+    #[cfg(not(any(unix, windows)))]
+    {
+        use std::io::{Read, Seek, SeekFrom};
+
+        let mut file = file;
+
+        file.seek(SeekFrom::Start(offset)).ok()?;
+        file.read_exact(buffer).ok()
+    }
 }
 
 /// Appends the entry `kind`, `key` and `payload` to `out` as a segment holds it, for
@@ -653,12 +676,12 @@ pub fn key_hash_of(key: &str) -> u64 {
 fn push_entry(out: &mut Vec<u8>, entry: &Written<'_>) {
     out.push(entry.kind as u8);
     out.push(u8::from(entry.payload.is_some()));
-    out.extend_from_slice(&jaic_codec::to_bytes(&(entry.key.len() as u32)));
+    jaic_codec::Encode::encode(&(entry.key.len() as u32), out);
     out.extend_from_slice(entry.key.as_bytes());
 
     let payload = entry.payload.unwrap_or(&[]);
 
-    out.extend_from_slice(&jaic_codec::to_bytes(&(payload.len() as u32)));
+    jaic_codec::Encode::encode(&(payload.len() as u32), out);
     out.extend_from_slice(payload);
 }
 

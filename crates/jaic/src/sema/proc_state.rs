@@ -64,10 +64,24 @@ pub struct ProcState {
     pub(in crate::sema) effects: Vec<super::unit_cache::EffectLog>,
     /// What each unit of the library is stored under, once its module has loaded.
     pub(in crate::sema) unit_keys: HashMap<super::ModuleId, Option<std::sync::Arc<str>>>,
+    /// What `Compiler::sym_type` made of each type it could name, by type.
+    pub(in crate::sema) sym_types: HashMap<TypeId, super::unit_cache::SymType>,
+    /// What `Compiler::body_proc_ref` made of each procedure it could name, by procedure.
+    pub(in crate::sema) proc_refs: HashMap<ProcId, Arc<super::unit_cache::ProcRef>>,
+    /// The declaration that names a type in a module, by module and type.
+    pub(in crate::sema) type_names: HashMap<(super::ModuleId, TypeId), super::unit_cache::NameRef>,
+    /// The path of each file that holds a `#modify` block of the library, `None` for a file of the
+    /// program.
+    pub(in crate::sema) library_block_paths: HashMap<crate::source::FileId, Option<Arc<str>>>,
     /// The module of each unit of the library that a stored body asked for by its key.
     pub(in crate::sema) unit_modules: HashMap<String, super::ModuleId>,
     /// The files the program key was made from, and the key.
     pub(in crate::sema) program_key: Option<(usize, Option<std::sync::Arc<str>>)>,
+    /// The declarations of the program's files a stored body names (`unit_cache::marks`).
+    pub(in crate::sema) mark_index: super::unit_cache::MarkIndex,
+    /// What each file of the program shows the others (`unit_cache::program_files`).
+    pub(in crate::sema) program_files:
+        HashMap<super::FileId, Option<std::sync::Arc<super::unit_cache::ProgramFileKeys>>>,
     /// Queued bodies whose last lenient attempt failed at `parked_epoch`: skipped as a group by
     /// `drain_bodies_lenient` until the epoch moves, instead of being looked at on every call.
     pub(crate) parked_bodies: Vec<ProcId>,

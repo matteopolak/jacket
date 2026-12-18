@@ -157,7 +157,7 @@ impl Compiler {
         if let Some(snapshot) = snapshot {
             values.extend(snapshot.values.iter().map(StoredValue::value));
         } else if let (RunSlot::Kept(kept), false) = (&slot, verify) {
-            self.unit_uses.run_hit += 1;
+            self.count_use(|u| u.run_hit += 1);
             values.extend(kept.iter().map(StoredValue::value));
         } else {
             let host_before = self.ct.interp.host.effects();

@@ -19,6 +19,11 @@ pub(in crate::sema) enum BodySlot {
 }
 
 impl Compiler {
+    /// Counts one use of the cache in this compiler and in the process's total.
+    pub(in crate::sema) fn count_use(&mut self, count: impl Fn(&mut super::UnitUses)) {
+        self.unit_uses.note(count);
+    }
+
     /// The state of the library the unit cache is read and written for: what the options name, or
     /// else the file system's.
     pub(in crate::sema) fn library_epoch(&self) -> Option<u64> {
@@ -51,11 +56,21 @@ impl Compiler {
             return BodySlot::None;
         };
 
+        // A body that metaprogramming of its file shapes is checked each time.
+        if self.body_is_shaped_by_metaprogram(id) {
+            return BodySlot::None;
+        }
+
         match cache.body(&key, epoch) {
+            // What a body kept with no marks, or fewer than the lint rules of this compile read,
+            // would not tell them: it is lowered again and kept with them.
+            Some(Some(body)) if !self.marks_enough(body.marks.as_ref()) => {
+                BodySlot::Missing(key, epoch)
+            }
             Some(Some(body)) => BodySlot::Kept(body),
             Some(None) => BodySlot::Refused,
             None => {
-                self.unit_uses.body_miss += 1;
+                self.count_use(|u| u.body_miss += 1);
 
                 BodySlot::Missing(key, epoch)
             }
@@ -91,8 +106,8 @@ impl Compiler {
         }
 
         if let Some(cache) = self.options.unit_cache.clone() {
-            self.unit_uses.body_built += u32::from(stored.is_some());
-            cache.put_body(key, epoch, stored.map(Arc::new));
+            self.count_use(|u| u.body_built += u32::from(stored.is_some()));
+            cache.put_body(key, epoch, stored);
         }
     }
 
@@ -104,10 +119,14 @@ impl Compiler {
     ) -> Option<ir::Func> {
         let func = self.replay_body(id, body)?;
 
+        if let Some(marks) = &body.marks {
+            self.replay_marks(id, marks)?;
+        }
+
         // What replaying asked for is not recorded again as this body's own.
         self.effects_taint();
 
-        self.unit_uses.body_hit += 1;
+        self.count_use(|u| u.body_hit += 1);
         Some(func)
     }
 }

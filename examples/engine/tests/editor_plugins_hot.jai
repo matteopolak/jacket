@@ -345,7 +345,7 @@ else PLUGIN_SUFFIX :: "so";
 build_showcase_plugins :: (output: string) -> bool {
     jaic := Plugin_Sys.environment_variable("JAIC");
 
-    if !jaic.count jaic = "jaic";
+    assert(jaic.count > 0, "JAIC names the compiler this test builds with: run the test with `jacket test`, which sets it");
 
     result := Plugin_Sys.run(jaic, tprint("%/hot_build.jai", EDITOR_FOLDER), "-no_color", "-", PLUGIN_SHOWCASE, "editor", output);
 

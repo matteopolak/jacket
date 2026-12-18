@@ -18,7 +18,7 @@ END
 else #if OS == .MACOS LIBRARY_SUFFIX :: "dylib";
 else LIBRARY_SUFFIX :: "so";
 
-// Builds a one-procedure library with the compiler this test runs under (`JAIC`, else `jaic` on the path) and returns
+// Builds a one-procedure library with the compiler this test runs under (`JAIC`, which `jacket test` sets) and returns
 // where it is. Fails the test when the build does.
 build_test_library :: (folder: string) -> string {
     source := join(folder, "library.jai");
@@ -28,7 +28,7 @@ build_test_library :: (folder: string) -> string {
 
     jaic := environment_variable("JAIC");
 
-    if !jaic.count jaic = "jaic";
+    assert(jaic.count > 0, "JAIC names the compiler this test builds with: run the test with `jacket test`, which sets it");
 
     result := run(jaic, "-no_color", "-shared", source, "-exe", output);
 

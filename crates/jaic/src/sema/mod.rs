@@ -253,7 +253,7 @@ pub fn compiler_host() -> (TargetOs, TargetCpu) {
 /// `Build_Options.dead_code_elimination`: which declarations that nothing the program reaches
 /// still get type-checked. Only checking changes; compiled output keeps just what is reachable.
 /// See `docs/language/compilation-model.md`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum DeadCode {
     /// `.NONE` (`-no_dce`): every declaration and every non-polymorphic body, modules included.
     None,

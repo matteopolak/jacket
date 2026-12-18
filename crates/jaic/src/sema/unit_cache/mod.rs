@@ -2,12 +2,15 @@
 //! ([module cache](../../../../../docs/maintainers/compiler/module-cache.md)).
 mod bodies;
 pub mod codec;
+mod debug;
 pub mod disk;
 mod export;
 mod import;
+mod marks;
 mod memory;
 mod names;
 mod params;
+mod program_files;
 mod runs;
 mod slots;
 pub(in crate::sema) use export::relative_to;
@@ -16,10 +19,14 @@ pub mod records;
 
 pub(in crate::sema) use bodies::EffectLog;
 pub use bodies::{FileRef, GlobalRef, InstArg, NameRef, ProcRef, StoredBody, SymArg, SymType};
+pub use debug::{StoredDebug, StoredVar};
 pub use export::{
     ExportError, LoadedUnit, export_unit, export_unit_with, loaded_units, reexport_unit,
 };
+pub(in crate::sema) use marks::MarkIndex;
+pub use marks::{MarkEntity, MarkImport, MarkLocal, MarkSpan, StoredMarks};
 pub use memory::{CacheStats, Lookup, UnitCache, UnitKey, UnitUses};
+pub(in crate::sema) use program_files::FileKeys as ProgramFileKeys;
 pub(in crate::sema) use runs::{ModifySlot, RunSlot};
 pub use runs::{RunSnapshot, StoredModify, StoredValue};
 pub(in crate::sema) use slots::BodySlot;

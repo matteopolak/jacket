@@ -213,14 +213,14 @@ fn eh_frame(
 /// information is kept; Windows information is written again by each build.
 pub(crate) fn to_bytes(info: &UnwindInfo) -> Option<Vec<u8>> {
     match info {
-        UnwindInfo::SystemV(info) => serde_json::to_vec(info).ok(),
+        UnwindInfo::SystemV(info) => crate::wire::to_bytes(info),
         _ => None,
     }
 }
 
 /// The unwind information [`to_bytes`] made, or `None` when `bytes` are not from it.
 pub(crate) fn from_bytes(bytes: &[u8]) -> Option<UnwindInfo> {
-    serde_json::from_slice(bytes).ok().map(UnwindInfo::SystemV)
+    crate::wire::from_bytes(bytes).map(UnwindInfo::SystemV)
 }
 
 #[cfg(test)]
@@ -291,5 +291,24 @@ mod tests {
     #[test]
     fn bytes_that_are_not_unwind_information_are_not_read() {
         assert_eq!(from_bytes(b"not unwind information"), None);
+    }
+
+    #[test]
+    fn unwind_information_is_kept_in_a_few_bytes_and_only_whole() {
+        let info = unwind_of("x86_64-unknown-linux-gnu");
+        let bytes = to_bytes(&info).expect("System V information is kept");
+
+        assert!(bytes.len() < 64, "{} bytes", bytes.len());
+        assert_eq!(to_bytes(&from_bytes(&bytes).unwrap()), Some(bytes.clone()));
+
+        // A cut, a longer form and a changed variant are not read.
+        for cut in 0..bytes.len() {
+            assert_eq!(from_bytes(&bytes[..cut]), None, "cut at {cut}");
+        }
+
+        let mut longer = bytes.clone();
+
+        longer.push(0);
+        assert_eq!(from_bytes(&longer), None);
     }
 }

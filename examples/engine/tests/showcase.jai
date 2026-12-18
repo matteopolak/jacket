@@ -19,7 +19,11 @@ showcase_scenes_play_headless :: (t: *Test) {
     defer Showcase_Fs.remove_temp_dir(*dir);
 
     program := Showcase_Fs.join(dir.path, "headless");
-    build := Showcase_Sys.run("jaic", Showcase_Fs.join(SHOWCASE_DIR, "tools/build_headless.jai"), "-no_color", "-", program);
+    jaic := Showcase_Sys.environment_variable("JAIC");
+
+    assert(jaic.count > 0, "JAIC names the compiler this test builds with: run the test with `jacket test`, which sets it");
+
+    build := Showcase_Sys.run(jaic, Showcase_Fs.join(SHOWCASE_DIR, "tools/build_headless.jai"), "-no_color", "-", program);
 
     defer Showcase_Sys.free_run(*build);
     if !Showcase_Sys.succeeded(build) print("%\n%\n", build.out, build.err);

@@ -1,6 +1,7 @@
 //! Finding in this compile what a stored body names: the units, files, procedures, types and
 //! variables, and making the globals a replay needs.
 use super::bodies::{FileRef, GlobalRef, NameRef, ProcRef, StoredBody, SymArg};
+use super::debug::StoredDebug;
 use crate::ir;
 use crate::sema::procs::ProcTarget;
 use crate::sema::scope::{EntityId, EntityState, Resolved};
@@ -9,18 +10,21 @@ use crate::sema::{Compiler, FileId, ModuleId, ProcId, Span, Value};
 impl Compiler {
     /// The module of the unit `unit` in this compile.
     fn find_unit_module(&mut self, unit: &str) -> Option<ModuleId> {
-        if let Some(&module) = self.pr.unit_modules.get(unit) {
+        // The module a unit was last found as is tried first; a unit whose key is still changing
+        // (a module that is loading, the program's own) is checked against it again.
+        if let Some(&module) = self.pr.unit_modules.get(unit)
+            && self.module_unit_key(module).as_deref() == Some(unit)
+        {
             return Some(module);
         }
+
+        crate::stats::CACHE_UNIT_SCANS.bump();
 
         let module = (0..self.ns.modules.len())
             .map(|i| ModuleId(i as u32))
             .find(|&m| self.module_unit_key(m).as_deref() == Some(unit))?;
 
-        // A key that is settled stays the module's.
-        if self.pr.unit_keys.contains_key(&module) {
-            self.pr.unit_modules.insert(unit.to_string(), module);
-        }
+        self.pr.unit_modules.insert(unit.to_string(), module);
 
         Some(module)
     }
@@ -50,7 +54,7 @@ impl Compiler {
     }
 
     /// The file a name stands for in this compile.
-    fn find_file(&mut self, r: &FileRef) -> Option<FileId> {
+    pub(super) fn find_file(&mut self, r: &FileRef) -> Option<FileId> {
         match r {
             FileRef::Unit {
                 unit,
@@ -346,7 +350,54 @@ impl Compiler {
             ir::Ref::File(f) => files.get(*f as usize).map(|x| *f = x.0).is_some(),
         });
 
-        whole.then_some(func)
+        if !whole {
+            return None;
+        }
+
+        if let Some(stored) = &body.debug {
+            func.debug = Some(Box::new(self.replay_debug(stored, &files)?));
+        }
+
+        Some(func)
+    }
+
+    /// The debug information `stored` was made from, in this compile.
+    fn replay_debug(&mut self, stored: &StoredDebug, files: &[FileId]) -> Option<ir::FuncDebug> {
+        let mut types = Vec::new();
+
+        for t in &stored.types {
+            types.push(self.find_type(t)?.0);
+        }
+
+        Some(ir::FuncDebug {
+            name: stored.name.clone(),
+            file: files.get(stored.file as usize)?.0,
+            line: stored.line,
+            scopes: stored
+                .scopes
+                .iter()
+                .map(|&(parent, line, col)| ir::DebugScope {
+                    parent,
+                    line,
+                    col,
+                })
+                .collect(),
+            vars: stored
+                .vars
+                .iter()
+                .map(|v| {
+                    Some(ir::DebugVar {
+                        name: v.name.clone(),
+                        ty: *types.get(v.ty as usize)?,
+                        addr: v.addr,
+                        arg: v.arg,
+                        scope: v.scope,
+                        line: v.line,
+                        col: v.col,
+                    })
+                })
+                .collect::<Option<_>>()?,
+        })
     }
 }
 
