@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/reflection.rs
+---
+<added string 2>:1:1: error[struct-context-gotten-bigger]: the `Context` would grow to 8192 bytes, but compile-time code needs it to fit in 4096
+    #add_context huge: [8192] u8;
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: make this `#add_context` member smaller, or declare it before the first `#run` that uses the context

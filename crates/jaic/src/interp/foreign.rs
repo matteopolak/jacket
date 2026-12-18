@@ -137,7 +137,7 @@ fn is_special(symbol: &str) -> bool {
         || super::threads_inline::ThreadFn::from_name(symbol).is_some()
         || win32_handles(symbol)
         || ends_process(symbol)
-        || matches!(symbol, "abort" | COVERAGE_MARK)
+        || matches!(symbol, "abort" | "atexit" | COVERAGE_MARK)
 }
 
 /// Does the call end the process normally: `exit` and `_exit`, or `ExitProcess` on Windows?
@@ -150,6 +150,16 @@ fn ends_process(symbol: &str) -> bool {
 const COVERAGE_MARK: &str = "jaic_coverage_mark";
 
 impl Interp {
+    /// Runs the procedures the program registered with `atexit`, the last registered first, as
+    /// the C runtime does when a program ends. Each runs once.
+    pub fn run_exit_hooks(&mut self, program: &Program) -> Res<()> {
+        while let Some(hook) = self.exit_hooks.pop() {
+            self.call(program, hook, &[])?;
+        }
+
+        Ok(())
+    }
+
     /// Open the libraries the program links always. Libraries are only ever added, so once
     /// `libraries_loaded` counts them all there is nothing to do: the case on every call.
     #[inline]
@@ -414,6 +424,18 @@ impl Interp {
                 }
             }
 
+            // A running program's exit handlers are procedures of this interpreter, which the
+            // C runtime could no longer call once it has finished: they run when the program
+            // ends (`run_exit_hooks`).
+            if symbol == "atexit"
+                && !self.compile_time
+                && let Some(hook) = self.func_of(args.first().copied().unwrap_or(0))
+            {
+                self.exit_hooks.push(hook);
+
+                return Ok(Rets::from(vec![0]));
+            }
+
             if symbol == COVERAGE_MARK {
                 let name = args.first().copied().unwrap_or(0);
                 let bytes = (0..args.get(1).copied().unwrap_or(0))
@@ -427,7 +449,12 @@ impl Interp {
                 return Ok(Rets::default());
             }
 
-            // The process ends in this call: what ran must be written before it does.
+            // The process ends in this call: its exit handlers run first, and what ran must be
+            // written before it does.
+            if ends_process(symbol) && !self.compile_time {
+                self.run_exit_hooks(program)?;
+            }
+
             if ends_process(symbol) && self.lines.is_some() {
                 self.flush_profile();
                 super::line_cover::write();
@@ -1076,6 +1103,7 @@ mod tests {
             "_exit",
             "ExitProcess",
             "abort",
+            "atexit",
             "readlink",
             "_NSGetExecutablePath",
         ] {

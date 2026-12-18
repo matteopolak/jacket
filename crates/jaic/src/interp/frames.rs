@@ -1,4 +1,5 @@
 //! Call frames, the value stack and the saved execution state of a suspended run.
+use super::inline::{Inlined, Reach, inline_calls};
 use super::{Call, Interp, Res, code, last_error, profile};
 use crate::ir::{self, FuncId, Program};
 
@@ -13,11 +14,25 @@ pub(super) struct Frame {
     pub(super) node_size: u64,
     /// The body in the interpreter's form (`code.rs`).
     pub(super) code: code::Code,
+    /// The procedure with the calls to `inline` procedures built into it, which `code` was made
+    /// from (`inline.rs`); `None` when the procedure's own IR was.
+    pub(super) built: Option<Box<ir::Func>>,
+    /// How many times the procedure was called since it was built for cold code (`Reach::Loops`):
+    /// it is built again once it is hot. `u32::MAX` for a frame built for hot code.
+    pub(super) calls: std::cell::Cell<u32>,
+    /// Whether building the frame again for hot code would build more calls in.
+    more: bool,
     /// The procedure's `Stack_Trace_Procedure_Info` (`trace_info`), once made; 0 before.
     pub(super) trace_info: std::cell::Cell<u64>,
 }
 
 impl Frame {
+    /// The IR `code` was made from: the frame's own when calls were built in, else `func`.
+    #[inline(always)]
+    pub(super) fn body<'a>(&'a self, func: &'a ir::Func) -> &'a ir::Func {
+        self.built.as_deref().unwrap_or(func)
+    }
+
     /// A frame's registers sit after its slots and trace node, on the same stack.
     #[inline(always)]
     pub(super) fn regs(&self, stack_base: u64) -> u64 {
@@ -187,6 +202,9 @@ pub(super) struct ExecState {
 }
 
 impl Interp {
+    /// Calls after which a procedure is built again for what only pays off in hot code.
+    const HOT_CALLS: u32 = 400;
+
     /// The bytes of window a stack of `wanted` bytes takes: a 64 KiB window (2-byte pointers)
     /// has room for a 16 KiB stack beside the program's data, not a megabytes-deep one.
     pub(super) fn stack_bytes(&self, wanted: usize) -> usize {
@@ -220,20 +238,71 @@ impl Interp {
         if let Some(Some(f)) = self.frames.get(i)
             && f.code.source == code::fingerprint(func)
         {
+            let calls = f.calls.get();
+
+            if calls < Self::HOT_CALLS {
+                f.calls.set(calls + 1);
+
+                if calls + 1 == Self::HOT_CALLS {
+                    // Built again when that changes anything: calls to build in, or a stack
+                    // trace node nothing can read.
+                    let quiet = f.node_size != 0 && self.quiet.is_quiet(&program.funcs, id.0);
+
+                    if f.more || quiet {
+                        return self.make_frame(program, id, func, Reach::All);
+                    }
+                }
+            }
+
             let frame: *const Frame = &raw const **f;
+
             // SAFETY: see above.
             return unsafe { &*frame };
         }
 
-        self.make_frame(program, id, func)
+        self.make_frame(program, id, func, Reach::Loops)
     }
 
     #[inline(never)]
     #[allow(unsafe_code, reason = "as for `frame`")]
-    fn make_frame<'f>(&mut self, program: &Program, id: FuncId, func: &ir::Func) -> &'f Frame {
+    fn make_frame<'f>(
+        &mut self,
+        program: &Program,
+        id: FuncId,
+        func: &ir::Func,
+        reach: Reach,
+    ) -> &'f Frame {
         // The program may be between a failed foreign call and reading its error code.
         let _error = last_error::keep();
         let i = id.0 as usize;
+        // Nothing is built in while something counts or follows each procedure's frames.
+        let inlined = if self.profile.is_none() && self.lines.is_none() && !self.debugging() {
+            let hooks = &self.hooks;
+
+            inline_calls(
+                program,
+                &mut self.inline_bodies,
+                id,
+                func,
+                reach,
+                &|callee| hooks.get(callee.0 as usize).copied().flatten().is_some(),
+            )
+        } else {
+            Inlined {
+                func: None,
+                more: false,
+            }
+        };
+        // A procedure is built again once it is hot, for what only pays off then.
+        let calls = if reach == Reach::Loops {
+            0
+        } else {
+            u32::MAX
+        };
+        let more = inlined.more;
+        let built = inlined.func.map(Box::new);
+        let original = func;
+        let func = built.as_deref().unwrap_or(func);
         let mut offsets = Vec::with_capacity(func.slots.len());
         let mut size = 0u64;
         let mut frame_align = 16u64;
@@ -257,7 +326,7 @@ impl Interp {
                     .is_none_or(|g| g.as_ref().is_none_or(|g| g.sig.conv == ir::Conv::C))
         };
         // Straightened control flow skips some block entries, which `-profile` and `-coverage` count.
-        let code = code::build(
+        let mut code = code::build(
             func,
             &offsets,
             &late_value,
@@ -274,6 +343,9 @@ impl Interp {
             &self.layout,
             self.addresses,
         );
+
+        // The frame is found again by the procedure's own IR.
+        code.source = code::fingerprint(original);
 
         if self.debugging() {
             let mut lines: Vec<(u32, u32)> = code
@@ -293,8 +365,15 @@ impl Interp {
             self.debug_built(program, &lines);
         }
 
+        // A procedure nothing can read the trace from needs no node, as in compiled code; whether
+        // that holds is worked out for the procedures that run a lot.
         let node_size = match &program.stack_trace {
-            Some(layout) if func.trace.is_some() => layout.node.size.next_multiple_of(8),
+            Some(layout)
+                if func.trace.is_some()
+                    && !(reach == Reach::All && self.quiet.is_quiet(&program.funcs, id.0)) =>
+            {
+                layout.node.size.next_multiple_of(8)
+            }
             _ => 0,
         };
         let frame = Box::new(Frame {
@@ -303,6 +382,9 @@ impl Interp {
             align: frame_align,
             node_size,
             code,
+            built,
+            calls: std::cell::Cell::new(calls),
+            more,
             trace_info: std::cell::Cell::new(0),
         });
 

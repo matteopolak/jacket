@@ -116,12 +116,7 @@ impl Cx<'_, '_> {
                 dst,
                 global,
             } => {
-                let id = self.sh.symbols.globals[global.0 as usize];
-                let mut v = self.data_addr(id, true);
-
-                if let Some(offset) = self.sh.symbols.offsets[global.0 as usize] {
-                    v = self.b.ins().iadd_imm_u(v, i64::from(offset));
-                }
+                let v = self.global_addr(global.0);
 
                 self.set(*dst, v);
             }

@@ -14,6 +14,15 @@ describe("the address of generated text", () => {
     assert.deepEqual(parseGenerated(encoded), { file: "/my app/keywords.jai", line: 6, character: 4, hash: "9f2c61d07a3b8e45" });
   });
 
+  it("reads the address with the empty host dropped, as VS Code writes it", () => {
+    assert.deepEqual(parseGenerated("jai-expansion:/app/keywords.jai?6:4:9f2c61d07a3b8e45"), {
+      file: "/app/keywords.jai",
+      line: 6,
+      character: 4,
+      hash: "9f2c61d07a3b8e45",
+    });
+  });
+
   it("has no hash for the expansion of a macro call or a #run", () => {
     assert.deepEqual(parseGenerated("jai-expansion:///app/main.jai?3:1"), { file: "/app/main.jai", line: 3, character: 1 });
   });

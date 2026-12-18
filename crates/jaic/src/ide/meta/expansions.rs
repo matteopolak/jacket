@@ -131,7 +131,7 @@ impl Compiler {
             })
     }
 
-    fn ide_output_since(&self, mark: usize) -> String {
+    pub(crate) fn ide_output_since(&self, mark: usize) -> String {
         let Some(out) = self.ed.facts().and_then(|i| i.output.as_ref()) else {
             return String::new();
         };
@@ -268,7 +268,13 @@ impl Compiler {
             _ => return,
         };
 
-        let effects = IdeEffects::between(before, self.ct.interp.host.effects());
+        let effects = self.ed.replayed.take().unwrap_or_else(|| {
+            IdeEffects::between(
+                before,
+                self.ct.interp.host.effects(),
+                self.ct.interp.host.last_command(),
+            )
+        });
 
         self.ide_note_expansion(
             span,

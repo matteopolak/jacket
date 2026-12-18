@@ -208,3 +208,88 @@ fn eh_frame(
 
     Ok(())
 }
+
+/// `info` as bytes [`from_bytes`] reads back, or `None` when this build cannot keep it: only System V
+/// information is kept; Windows information is written again by each build.
+pub(crate) fn to_bytes(info: &UnwindInfo) -> Option<Vec<u8>> {
+    match info {
+        UnwindInfo::SystemV(info) => serde_json::to_vec(info).ok(),
+        _ => None,
+    }
+}
+
+/// The unwind information [`to_bytes`] made, or `None` when `bytes` are not from it.
+pub(crate) fn from_bytes(bytes: &[u8]) -> Option<UnwindInfo> {
+    serde_json::from_slice(bytes).ok().map(UnwindInfo::SystemV)
+}
+
+#[cfg(test)]
+mod tests {
+    use cranelift_codegen::control::ControlPlane;
+    use cranelift_codegen::ir::{
+        self, InstBuilder, StackSlotData, StackSlotKind, UserFuncName, types,
+    };
+    use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+    use jaic::target::Target;
+
+    use super::{from_bytes, to_bytes};
+
+    /// The unwind information of a function with a frame and a call, for `target`.
+    fn unwind_of(target: &str) -> cranelift_codegen::isa::unwind::UnwindInfo {
+        let target = Target::parse(target).unwrap();
+        let isa = crate::isa::target_isa(target, &jaic_native::Options::default()).unwrap();
+        let mut func = ir::Function::with_name_signature(
+            UserFuncName::default(),
+            ir::Signature::new(isa.default_call_conv()),
+        );
+        let mut context = FunctionBuilderContext::new();
+        let mut b = FunctionBuilder::new(&mut func, &mut context);
+        let callee_sig = b.import_signature(ir::Signature::new(isa.default_call_conv()));
+        let name = b.func.declare_imported_user_function(ir::UserExternalName {
+            namespace: 0,
+            index: 1,
+        });
+        let callee = b.import_function(ir::ExtFuncData {
+            name: ir::ExternalName::user(name),
+            signature: callee_sig,
+            colocated: false,
+            patchable: false,
+        });
+        let entry = b.create_block();
+
+        b.switch_to_block(entry);
+        let slot =
+            b.create_sized_stack_slot(StackSlotData::new(StackSlotKind::ExplicitSlot, 40, 3));
+        let addr = b.ins().stack_addr(types::I64, slot, 0);
+
+        b.ins().store(ir::MemFlagsData::new(), addr, addr, 0);
+        b.ins().call(callee, &[]);
+        b.ins().return_(&[]);
+        b.seal_all_blocks();
+        b.finalize(isa.frontend_config());
+
+        let mut ctx = cranelift_codegen::Context::for_function(func);
+
+        ctx.compile(&*isa, &mut ControlPlane::default()).unwrap();
+        ctx.compiled_code()
+            .unwrap()
+            .create_unwind_info(&*isa)
+            .unwrap()
+            .expect("a function with a frame has unwind information")
+    }
+
+    #[test]
+    fn system_v_unwind_information_is_read_back_as_it_was_written() {
+        for target in ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"] {
+            let info = unwind_of(target);
+            let bytes = to_bytes(&info).expect("System V information is kept");
+
+            assert_eq!(from_bytes(&bytes), Some(info), "{target}");
+        }
+    }
+
+    #[test]
+    fn bytes_that_are_not_unwind_information_are_not_read() {
+        assert_eq!(from_bytes(b"not unwind information"), None);
+    }
+}

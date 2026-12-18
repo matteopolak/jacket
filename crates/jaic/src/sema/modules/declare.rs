@@ -679,18 +679,31 @@ impl Compiler {
                 self.reject_repeated_context_member(decl)?;
                 self.ns.add_contexts.push((decl.clone(), file_scope));
 
-                // The Context is laid out once, from every `#add_context` loaded by then; one
-                // met after that would have to move members that code already uses.
-                if self.ty.context_type.is_some() {
-                    return Err(Box::new(
-                        crate::sema::Diagnostic::new(
-                            Code::StructContextMemberLate,
-                            stmt.span,
-                            "`#add_context` comes after the `Context` was laid out",
-                        )
-                        .with_label("this member is too late to be part of the `Context`")
-                        .with_help("load the module declaring it before the first use of `context` or `#Context`"),
-                    ));
+                // Context already made (a `#run` needed it): extend it while its layout
+                // is still open.
+                if let Some(ty) = self.ty.context_type {
+                    let s = self.ty.types.as_struct(ty).unwrap();
+
+                    if self.ty.types.struct_info(s).layout == crate::types::LayoutState::Pending {
+                        // The added members follow the base ones, in the order the layout gives.
+                        let earlier = self.ns.add_contexts.len() - 1;
+                        let earlier = self.ns.add_contexts[..earlier]
+                            .iter()
+                            .filter(|(d, _)| d.kind != ast::DeclKind::Const)
+                            .count();
+                        let key = self.context_member_key(decl, file_scope);
+                        let tail = self.ty.struct_asts[&s].extra.len().saturating_sub(earlier);
+                        let at = tail
+                            + self.ty.struct_asts[&s].extra[tail..].partition_point(
+                                |(other, home)| self.context_member_key(other, *home) <= key,
+                            );
+
+                        if let Some(src) = self.ty.struct_asts.get_mut(&s) {
+                            src.extra.insert(at, (decl.clone(), file_scope));
+                        }
+                    } else {
+                        self.extend_context(ty, decl, file_scope, stmt.span)?;
+                    }
                 }
             }
             ast::StmtKind::Placeholder(names) => {

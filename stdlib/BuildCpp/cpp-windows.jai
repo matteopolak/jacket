@@ -373,7 +373,6 @@ append_link_arguments :: (args: *[..] string, compiler: string, staged: string, 
         if type == .DYNAMIC_LIBRARY array_add(args, "/LD");
         for arg: extra array_add(args, arg);
 
-        array_add(args, tprint("/Fe%", staged));
         // Objects must precede /link, which forwards the remaining arguments to LINK.
         for object: objects array_add(args, object);
         for library: libraries array_add(args, library);
@@ -382,6 +381,9 @@ append_link_arguments :: (args: *[..] string, compiler: string, staged: string, 
         if !append_msvc_sdk(args, compiler, true) return false;
 
         array_add(args, "/NOLOGO");
+        // Not `/Fe`: cl.exe splits that path at a comma and can leave bytes after the name, so a
+        // folder such as `build, 1` yields a file the move cannot find.
+        array_add(args, tprint("/OUT:%", staged));
         array_add(args, "/INCREMENTAL:NO");
         array_add(args, tprint("/IMPLIB:%/import.lib", intermediates));
 

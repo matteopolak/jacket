@@ -21,6 +21,7 @@ pub mod debugger;
 pub mod doc_inserts;
 pub mod few;
 pub mod fiber;
+pub mod fingerprint;
 pub mod format_string;
 pub mod generated;
 pub mod ide;

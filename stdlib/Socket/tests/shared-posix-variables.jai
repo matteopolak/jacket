@@ -10,3 +10,4 @@ main :: () {
     assert(*in6addr_any != *in6addr_loopback);
     assert(size_of(type_of(in6addr_any)) == 16);
 }
+//= exit 0

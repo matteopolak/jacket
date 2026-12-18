@@ -152,10 +152,17 @@ impl Compiler {
         let verify = self.options.verify_stored_bodies;
         let mut values = Vec::new();
 
-        if let (RunSlot::Kept(kept), false) = (&slot, verify) {
+        let snapshot = self.ide_run_snapshot(span, out.len());
+
+        if let Some(snapshot) = snapshot {
+            values.extend(snapshot.values.iter().map(StoredValue::value));
+        } else if let (RunSlot::Kept(kept), false) = (&slot, verify) {
             self.unit_uses.run_hit += 1;
             values.extend(kept.iter().map(StoredValue::value));
         } else {
+            let host_before = self.ct.interp.host.effects();
+            let printed_at = self.ide_output_mark();
+
             self.call_thunk(f, span)?;
 
             for &(ty, g, _) in &out {
@@ -171,6 +178,7 @@ impl Compiler {
             }
 
             self.effects_run_done(&mark);
+            self.ide_keep_snapshot(span, &values, host_before, printed_at);
 
             match slot {
                 RunSlot::Kept(kept) => {
@@ -560,7 +568,7 @@ impl Compiler {
             .unwrap_or_default();
         let g = self.out.program.add_global(ir::Global {
             name: "compile_time_context".into(),
-            size,
+            size: size.max(super::compile_time::CONTEXT_CAPACITY),
             align,
             init,
             relocs,
@@ -671,6 +679,7 @@ impl Compiler {
             .map_err(|t| Box::new(Diagnostic::new(Code::RuntimeTrap, span, t.into_message())))?;
 
         self.ct.context = Some(addr);
+        self.ct.context_global = Some(g);
         Ok(addr)
     }
 

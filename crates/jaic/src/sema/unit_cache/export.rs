@@ -114,7 +114,7 @@ pub fn export_unit_with(
         .map_err(ExportError::Unit)?;
 
     compiler.settle_parsed().map_err(ExportError::Unit)?;
-    compiler.export_records(module)
+    compiler.export_records(module, true)
 }
 
 impl Compiler {
@@ -122,6 +122,35 @@ impl Compiler {
     /// compile: its modules are declared already, with what they load, so nothing is loaded
     /// again (a compile of each unit alone loads what the unit imports once more).
     pub fn fill_unit_cache(&mut self) {
+        self.fill_units(true, None);
+    }
+
+    /// [`Self::fill_unit_cache`] writing what this compile resolved of each unit and no more: a
+    /// name that nothing asked for has no answer in the records, and resolves from its syntax when
+    /// a later compile asks, as it does without a cache. It costs little beyond the compile, so a
+    /// build can keep the library as it goes.
+    pub fn fill_unit_cache_as_resolved(&mut self, share: u64) {
+        let loaded: usize = self.library_source_bytes();
+
+        self.fill_units(false, Some(loaded / share.max(1) as usize));
+    }
+
+    /// The bytes of the library files this compile loaded.
+    fn library_source_bytes(&mut self) -> usize {
+        let files: Vec<_> = self
+            .ns
+            .modules
+            .iter()
+            .flat_map(|m| m.files.clone())
+            .collect();
+
+        files
+            .into_iter()
+            .filter_map(|f| self.src.sources.try_get(f).map(|s| s.text.len()))
+            .sum()
+    }
+
+    fn fill_units(&mut self, complete: bool, mut budget: Option<usize>) {
         let Some(cache) = self.options.unit_cache.clone() else {
             return;
         };
@@ -149,7 +178,24 @@ impl Compiler {
                 continue;
             }
 
-            match self.export_records(module) {
+            // Each build keeps what it can afford of the library, so no build is slowed by the
+            // rest; the units it leaves are for the next.
+            if let Some(left) = budget.as_mut() {
+                let size: usize = self.ns.modules[module.0 as usize]
+                    .files
+                    .clone()
+                    .into_iter()
+                    .filter_map(|f| self.src.sources.try_get(f).map(|s| s.text.len()))
+                    .sum();
+
+                if size > *left {
+                    continue;
+                }
+
+                *left -= size;
+            }
+
+            match self.export_records(module, complete) {
                 Ok(records) => {
                     cache.put(&at, epoch, std::sync::Arc::new(records));
                     self.unit_uses.built += 1;
@@ -215,7 +261,7 @@ pub fn reexport_unit(
         .map_err(ExportError::Unit)?;
 
     compiler.settle_parsed().map_err(ExportError::Unit)?;
-    compiler.export_records(module)
+    compiler.export_records(module, true)
 }
 
 pub(super) fn unit_name(entry: &Path) -> String {
@@ -259,7 +305,11 @@ struct DeclIndex {
 }
 
 impl Compiler {
-    fn export_records(&mut self, module: ModuleId) -> Result<UnitRecords, ExportError> {
+    fn export_records(
+        &mut self,
+        module: ModuleId,
+        complete: bool,
+    ) -> Result<UnitRecords, ExportError> {
         let report = self.cache_report();
 
         if let Some(unit) = report
@@ -375,6 +425,12 @@ impl Compiler {
             let result = match self.entity(id).state.clone() {
                 EntityState::Done(done) => Ok(done),
                 EntityState::Failed(diagnostic) => Err(diagnostic),
+                // A name nothing asked for is left to resolve when a compile does.
+                _ if !complete => {
+                    answers.push((id, slot, ordinal, rank, None));
+
+                    continue;
+                }
                 _ => self.resolve_entity(id),
             };
 
@@ -387,7 +443,7 @@ impl Compiler {
                 }
             }
 
-            answers.push((id, slot, ordinal, rank, result));
+            answers.push((id, slot, ordinal, rank, Some(result)));
         }
 
         let mut writer = Writer {
@@ -407,16 +463,16 @@ impl Compiler {
             let at = (vec![name], *ordinal);
 
             match result {
-                Ok(Resolved::Const {
+                Some(Ok(Resolved::Const {
                     value: Value::Type(t),
                     ..
-                }) => {
+                })) => {
                     writer.types.entry(*t).or_insert(at);
                 }
-                Ok(Resolved::Proc(p)) => {
+                Some(Ok(Resolved::Proc(p))) => {
                     writer.procs.entry(*p).or_insert(at);
                 }
-                Ok(Resolved::PolyStruct(p)) => {
+                Some(Ok(Resolved::PolyStruct(p))) => {
                     writer.poly_structs.entry(*p).or_insert(at);
                 }
                 _ => {}
@@ -434,8 +490,11 @@ impl Compiler {
                 e.span,
             );
             let outcome = match result {
-                Ok(done) => self.outcome(&mut writer, id, done)?,
-                Err(diagnostic) => Outcome::Failed(self.diagnostic_record(&writer, &diagnostic)?),
+                Some(Ok(done)) => self.outcome(&mut writer, id, done)?,
+                Some(Err(diagnostic)) => {
+                    Outcome::Failed(self.diagnostic_record(&writer, &diagnostic)?)
+                }
+                None => Outcome::Unrecorded,
             };
 
             let (declaration, index, untyped_const) =

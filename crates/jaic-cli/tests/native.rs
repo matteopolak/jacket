@@ -17,6 +17,8 @@ mod c_abi;
 mod c_abi_android;
 #[path = "native/checks.rs"]
 mod checks;
+#[path = "native/constants.rs"]
+mod constants;
 #[path = "native/fibers_and_options.rs"]
 mod fibers_and_options;
 mod formatter_fixtures;

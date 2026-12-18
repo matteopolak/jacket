@@ -40,7 +40,7 @@ Declarations from `#add_context` are processed before any function is compiled. 
 
 The main program and every module it uses may add members to the context. The compiler adds the base context as its first `add context` operation. [@jblow-stream-2020-07-23-compiler-lets-documenting-2, 0:46:10] [@valigo-2025-10-19-test-runner-from-scratch-advanced, 2:43:50]
 
-The members `#add_context` adds follow the base ones in alphabetical order of their names, so the layout of `Context` depends only on which members exist, not on the order modules are imported or loaded. A host program and a dynamic library built in a separate compile that add the same members agree on every offset, and can pass `context` across the boundary. A member declared after the context was first used is an error.
+The members `#add_context` adds follow the base ones in alphabetical order of their names, so the layout of `Context` depends only on which members exist, not on the order modules are imported or loaded. A host program and a dynamic library built in a separate compile that add the same members agree on every offset, and can pass `context` across the boundary. A member declared after compile-time code has already used the context goes after the others, so the offsets of the earlier members hold; in that case the layout also depends on when the member loaded.
 
 ## Initialization
 

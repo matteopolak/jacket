@@ -36,7 +36,6 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
     defer cleanup_handles(*handles);
     if !new_pipe(*handles.input) return false;
     if capture_and_return_output && (!new_pipe(*handles.output) || !new_pipe(*handles.error)) return false;
-    if !new_pipe(*handles.control) || !new_pipe(*handles.launch) || !new_pipe(*handles.result) return false;
 
     argv: [..] *u8;
 
@@ -45,71 +44,72 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
         array_free(argv);
     }
 
+    #if OS == .ANDROID {
+        // Android's C library cannot change the directory of a spawned child, so a shell does it first.
+        if working_directory.count > 0 {
+            array_add(*argv, to_c_string("/system/bin/sh"));
+            array_add(*argv, to_c_string("-c"));
+            array_add(*argv, to_c_string("cd \"$0\" && exec \"$@\""));
+            array_add(*argv, to_c_string(working_directory));
+        }
+    }
+
     for arg: args array_add(*argv, to_c_string(arg));
+
+    if kill_process_if_parent_exits && !#compile_time {
+        // The program starts through a shell that leaves a watcher behind (`PARENT_WATCH`), so the child ends even when this
+        // program is killed without running its exit handlers.
+        if !program_exists(args[0], working_directory) {
+            Posix_Api_Set_Errno.set_errno(Posix_Api_Errno.ENOENT);
+            return false;
+        }
+
+        watched: [..] *u8;
+
+        array_add(*watched, to_c_string(WATCH_SHELL));
+        array_add(*watched, to_c_string("-c"));
+        array_add(*watched, to_c_string(PARENT_WATCH));
+        array_add(*watched, to_c_string("sh"));
+        array_add(*watched, to_c_string(tprint("%", Posix_Api_Files.getpid())));
+        for arg: argv array_add(*watched, arg);
+
+        array_free(argv);
+        argv = watched;
+    }
 
     array_add(*argv, cast(*u8) null);
     directory := to_c_string(working_directory);
 
     defer free(directory);
-    registry_acquire();
-    supervisor := Posix_Api_Files.fork();
-    if supervisor != 0 registry_release();
-    if supervisor < 0 return false;
+    pid, code := spawn_child(handles, argv.data, directory, working_directory.count > 0);
 
-    if supervisor == 0 {
-        close_inherited_process_descriptors();
-        child_close(handles.input[1]);
-        child_close(handles.output[0]);
-        child_close(handles.error[0]);
-        child_close(handles.control[1]);
-        child_close(handles.launch[0]);
-        child_close(handles.result[0]);
-        supervise(handles, argv.data, directory, working_directory.count > 0, kill_process_if_parent_exits);
-        Posix_Api_Files._exit(125);
-    }
-
-    close_fd(*handles.input[0]);
-    close_fd(*handles.output[1]);
-    close_fd(*handles.error[1]);
-    close_fd(*handles.control[0]);
-    close_fd(*handles.launch[1]);
-    close_fd(*handles.result[1]);
-    launch: Launch_Packet;
-    received := read_exact(handles.launch[0], *launch, size_of(Launch_Packet));
-
-    close_fd(*handles.launch[0]);
-
-    if !received || launch.error != 0 || launch.pid <= 0 {
-        status: s32;
-        waited := wait_child(supervisor, *status, 0);
-
-        if waited != supervisor context.logger("process supervisor could not be reaped\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
-        if launch.error != 0 Posix_Api_Set_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) launch.error);
-
+    if code != 0 {
+        Posix_Api_Set_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) code);
         return false;
     }
 
+    // The child holds its own copies of these ends now.
+    close_fd(*handles.input[0]);
+    close_fd(*handles.output[1]);
+    close_fd(*handles.error[1]);
+
     state := cast(*Process_State) context.allocator.proc(.ALLOCATE, size_of(Process_State), 0, null, context.allocator.data);
     if !state {
-        command: u8 = 1;
-        sent, bytes := protected_write(handles.control[1], *command, 1);
+        killed := Posix_Api_Signals.kill(pid, Posix_Api_Signals.SIGKILL);
         status: s32;
-        waited := wait_child(supervisor, *status, 0);
+        waited := wait_child(pid, *status, 0);
 
-        if !sent || bytes != 1 || waited != supervisor context.logger("process cleanup after allocation failure failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+        if killed != 0 || waited != pid context.logger("process cleanup after allocation failure failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
 
         return false;
     }
 
     state.* = .{};
     state.process = process;
+    state.pid = pid;
     state.allocator = context.allocator;
-    state.supervisor = supervisor;
-    state.control = handles.control[1];
-    state.result_fd = handles.result[0];
-    handles.control[1] = -1;
-    handles.result[0] = -1;
-    process.pid = launch.pid;
+    state.kill_at_exit = kill_process_if_parent_exits;
+    process.pid = pid;
     process.input.handle = handles.input[1];
     handles.input[1] = -1;
     process.input.eof = false;
@@ -123,6 +123,7 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
     state.next = registry;
     registry = state;
     registry_release();
+    if kill_process_if_parent_exits watch_for_exit();
 
     if capture_and_return_output && (!make_nonblocking(process.output.handle) || !make_nonblocking(process.error.handle)) {
         cancel_or_report(process);
@@ -133,8 +134,8 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
     return true;
 }
 
-// Asks the supervisor to kill the child, and returns whether the request was sent: `false` for a process that is not running or
-// whose result is already known. The child dies soon after, not instantly; collect it with `get_process_result`. On Unix
+// Signals the child to die and returns whether the signal was sent: `false` for a process that is not running or whose result
+// is already known. The child dies soon after, not instantly; collect it with `get_process_result`. On Unix
 // targets the signal is `SIGKILL`, so the result is `SIGNALED` with `9`; on Windows the process is terminated and the result is `EXITED`.
 //
 // ```jai,only(linux, macos)
@@ -154,10 +155,7 @@ kill_process :: (process: *Process) -> bool {
     state := find_state(process);
     if !state || state.ready return false;
 
-    command: u8 = 1;
-    success, count := protected_write(state.control, *command, 1);
-
-    return success && count == 1;
+    return Posix_Api_Signals.kill(process.pid, Posix_Api_Signals.SIGKILL) == 0;
 }
 
 // Releases a `Process`: closes its pipes and forgets its bookkeeping, leaving it as a fresh record that can be started again.
@@ -175,8 +173,6 @@ deinit :: (process: *Process) {
             if !success context.logger("process result collection failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
         }
 
-        close_fd(*state.control);
-        close_fd(*state.result_fd);
         registry_acquire();
         previous: *Process_State;
         cursor := registry;
@@ -278,22 +274,15 @@ wait_child :: (pid: Posix_Api_Types.pid_t, status: *s32, flags: s32) -> Posix_Ap
 }
 
 #scope_file
-Launch_Packet :: struct {
-    pid: Posix_Api_Types.pid_t;
-    error: s32;
-}
-
 Launch_Handles :: struct {
     input: [2] s32 = .[-1, -1];
     output: [2] s32 = .[-1, -1];
     error: [2] s32 = .[-1, -1];
-    control: [2] s32 = .[-1, -1];
-    launch: [2] s32 = .[-1, -1];
-    result: [2] s32 = .[-1, -1];
 }
 
 registry: *Process_State;
 registry_lock: s32;
+exit_watch_installed: bool;
 
 registry_acquire :: () {
     acquired, old := compare_and_swap(*registry_lock, cast(s32) 0, cast(s32) 1);
@@ -305,22 +294,29 @@ registry_release :: () {
     assert(success);
 }
 
-close_inherited_process_descriptors :: () #no_context {
-    // Another supervisor must not retain this parent's older process controls
-    // or stdin writers. The fork snapshot is taken under the registry lock.
+// Children started with `kill_process_if_parent_exits` are killed when the program ends through `exit` or by returning from
+// `main`. Code that runs at compile time has no exit of its own to follow, so it installs nothing.
+watch_for_exit :: () {
+    if #compile_time return;
+
+    registry_acquire();
+    first := !exit_watch_installed;
+
+    exit_watch_installed = true;
+    registry_release();
+
+    if first && Posix_Api_Stdlib.atexit(kill_watched_children) != 0 context.logger("process exit handler could not be installed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
+}
+
+// Runs as the program ends, maybe with another thread inside the registry, so it only reads it. The `Process` records are not
+// read: a program may have let them go out of scope.
+kill_watched_children :: () #c_call {
     state := registry;
+
     while state {
-        child_close(state.control);
-        child_close(state.result_fd);
-        child_close(state.process.input.handle);
-        child_close(state.process.output.handle);
-        child_close(state.process.error.handle);
-        #if OS == .MACOS child_close(state.process.kevent_queue);
+        if state.kill_at_exit && !state.ready Posix_Api_Signals.kill(state.pid, Posix_Api_Signals.SIGKILL);
         state = state.next;
     }
-
-    registry = null;
-    registry_lock = 0;
 }
 
 new_pipe :: (pair: *[2] s32) -> bool {
@@ -332,9 +328,6 @@ cleanup_handles :: (handles: *Launch_Handles) {
     for *fd: handles.input close_fd(fd);
     for *fd: handles.output close_fd(fd);
     for *fd: handles.error close_fd(fd);
-    for *fd: handles.control close_fd(fd);
-    for *fd: handles.launch close_fd(fd);
-    for *fd: handles.result close_fd(fd);
 }
 
 make_nonblocking :: (fd: s32) -> bool {
@@ -343,205 +336,96 @@ make_nonblocking :: (fd: s32) -> bool {
     return flags >= 0 && Posix_Api_Files.fcntl(fd, Posix_Api_Files.F_SETFL, flags | Posix_Api_Files.O_NONBLOCK) == 0;
 }
 
-child_close :: (fd: s32) #no_context {
-    if fd >= 0 && Posix_Api_Files.close(fd) != 0 Posix_Api_Files._exit(125);
-}
+#if OS == .ANDROID WATCH_SHELL :: "/system/bin/sh";
+else WATCH_SHELL :: "/bin/sh";
 
-read_exact :: (fd: s32, data: *void, count: s64) -> bool #no_context {
-    cursor: s64;
-    while cursor < count {
-        got := Posix_Api_Files.read(fd, cast(*u8) data + cursor, cast(Posix_Api_Types.size_t) (count - cursor));
-        if got < 0 {
-            if Posix_Api_Errno.errno() == Posix_Api_Errno.EINTR continue;
-            return false;
+// Run by the shell as `sh -c`, with the watched process id as `$1` and the program after it. A background subshell polls: it kills
+// the program (which takes over the shell's process id by `exec`) once `$1` is gone, and ends when the program does. It holds
+// none of the program's streams.
+PARENT_WATCH :: "parent=$1; shift; me=$$; (while kill -0 $me 2>/dev/null; do kill -0 $parent 2>/dev/null || { kill -9 $me; break; }; sleep 0.2; done) </dev/null >/dev/null 2>&1 & exec \"$@\"";
+
+// Whether `name` is a program `posix_spawnp` would find: a path that can be run, or a file of `PATH` that can. A relative path
+// starts in `directory` when there is one.
+program_exists :: (name: string, directory: string) -> bool {
+    if name.count == 0 return false;
+
+    if name[0] == #char "/" return can_run(name);
+
+    for name {
+        if it == #char "/" {
+            if directory.count > 0 return can_run(tprint("%/%", directory, name));
+            return can_run(name);
         }
-
-        if got == 0 return false;
-
-        cursor += got;
     }
 
-    return true;
-}
+    path := Posix_Api_Stdlib.getenv("PATH");
+    if !path return false;
 
-write_exact :: (fd: s32, data: *void, count: s64) -> bool #no_context {
-    cursor: s64;
-    while cursor < count {
-        sent := Posix_Api_Files.write(fd, cast(*u8) data + cursor, cast(Posix_Api_Types.size_t) (count - cursor));
-        if sent < 0 {
-            if Posix_Api_Errno.errno() == Posix_Api_Errno.EINTR continue;
-            return false;
-        }
-
-        if sent == 0 return false;
-
-        cursor += sent;
-    }
-
-    return true;
-}
-
-send_and_exit :: (fd: s32, data: *void, bytes: s64, status: s32) #no_context {
-    if !write_exact(fd, data, bytes) Posix_Api_Files._exit(125);
-    Posix_Api_Files._exit(status);
-}
-
-exec_failure :: (fd: s32) #no_context {
-    code := cast(s32) Posix_Api_Errno.errno();
-    send_and_exit(fd, *code, 4, 127);
-}
-
-stop_child :: (child: Posix_Api_Types.pid_t, packet: *Result_Packet) #no_context {
-    if Posix_Api_Signals.kill(child, Posix_Api_Signals.SIGKILL) != 0 && Posix_Api_Errno.errno() != Posix_Api_Errno.ESRCH packet.error = cast(s32) Posix_Api_Errno.errno();
-    if wait_child(child, *packet.status, 0) != child packet.error = cast(s32) Posix_Api_Errno.errno();
-}
-
-execute :: (handles: Launch_Handles, error_fd: s32, argv: **u8, directory: *u8, change_directory: bool) #no_context {
-    child_close(handles.control[0]);
-    child_close(handles.launch[1]);
-    child_close(handles.result[1]);
-    if Posix_Api_Files.dup2(handles.input[0], 0) < 0 exec_failure(error_fd);
-    if handles.output[1] >= 0 && Posix_Api_Files.dup2(handles.output[1], 1) < 0 exec_failure(error_fd);
-    if handles.error[1] >= 0 && Posix_Api_Files.dup2(handles.error[1], 2) < 0 exec_failure(error_fd);
-    if Posix_Api_Files.fcntl(0, Posix_Api_Files.F_SETFD, 0) != 0 exec_failure(error_fd);
-    if handles.output[1] >= 0 && Posix_Api_Files.fcntl(1, Posix_Api_Files.F_SETFD, 0) != 0 exec_failure(error_fd);
-    if handles.error[1] >= 0 && Posix_Api_Files.fcntl(2, Posix_Api_Files.F_SETFD, 0) != 0 exec_failure(error_fd);
-    if handles.input[0] > 2 child_close(handles.input[0]);
-    if handles.output[1] > 2 child_close(handles.output[1]);
-    if handles.error[1] > 2 child_close(handles.error[1]);
-    if change_directory && Posix_Api_Files.chdir(directory) != 0 exec_failure(error_fd);
-    if Posix_Api_Files.execvp(argv[0], argv) >= 0 Posix_Api_Files._exit(125);
-
-    exec_failure(error_fd);
-}
-
-supervise :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_directory: bool, kill_on_parent_exit: bool) #no_context {
-    errors: [2] s32 = .[-1, -1];
-    report: Launch_Packet;
-
-    if Posix_Api_Files.pipe(*errors) != 0 {
-        report.error = cast(s32) Posix_Api_Errno.errno();
-        send_and_exit(handles.launch[1], *report, size_of(Launch_Packet), 125);
-    }
-
-    if Posix_Api_Files.fcntl(errors[1], Posix_Api_Files.F_SETFD, Posix_Api_Files.FD_CLOEXEC) != 0 {
-        report.error = cast(s32) Posix_Api_Errno.errno();
-        send_and_exit(handles.launch[1], *report, size_of(Launch_Packet), 125);
-    }
-
-    child := Posix_Api_Files.fork();
-    if child < 0 {
-        report.error = cast(s32) Posix_Api_Errno.errno();
-        send_and_exit(handles.launch[1], *report, size_of(Launch_Packet), 125);
-    }
-
-    if child == 0 {
-        child_close(errors[0]);
-        execute(handles, errors[1], argv, directory, change_directory);
-        Posix_Api_Files._exit(127);
-    }
-
-    // Change only the supervisor's disposition, after forking the command.
-    if c_signal(Posix_Api_Signals.SIGPIPE, cast(*void) 1) == cast(*void) cast(s64) -1 {
-        report.error = cast(s32) Posix_Api_Errno.errno();
-        packet: Result_Packet;
-
-        stop_child(child, *packet);
-        if packet.error != 0 report.error = packet.error;
-
-        send_and_exit(handles.launch[1], *report, size_of(Launch_Packet), 125);
-    }
-
-    child_close(errors[1]);
-    child_close(handles.input[0]);
-    child_close(handles.output[1]);
-    child_close(handles.error[1]);
-    error_code: s32;
-    count: s64;
-
-    while count < 4 {
-        got := Posix_Api_Files.read(errors[0], cast(*u8) *error_code + count, cast(Posix_Api_Types.size_t) (4 - count));
-        if got < 0 {
-            if Posix_Api_Errno.errno() == Posix_Api_Errno.EINTR continue;
-            error_code = cast(s32) Posix_Api_Errno.errno();
-            break;
-        }
-
-        if got == 0 break;
-
-        count += got;
-    }
-
-    child_close(errors[0]);
-
-    if error_code != 0 || count != 0 {
-        report.error = error_code;
-        if report.error == 0 report.error = Posix_Api_Errno.EIO;
-
-        status: s32;
-        if wait_child(child, *status, 0) != child report.error = cast(s32) Posix_Api_Errno.errno();
-
-        send_and_exit(handles.launch[1], *report, size_of(Launch_Packet), 125);
-    }
-
-    report.pid = child;
-    if !write_exact(handles.launch[1], *report, size_of(Launch_Packet)) {
-        packet: Result_Packet;
-        stop_child(child, *packet);
-        Posix_Api_Files._exit(125);
-    }
-
-    child_close(handles.launch[1]);
-    control := handles.control[0];
-
-    // Poll the command's exit quickly at first so short commands finish promptly, then back off to 10 ms.
-    nap: s32 = 1;
+    rest := to_string(path);
 
     while true {
-        packet: Result_Packet;
-        waited := wait_child(child, *packet.status, Posix_Api_Process.WNOHANG);
+        end := rest.count;
 
-        if waited == child send_and_exit(handles.result[1], *packet, size_of(Result_Packet), 0);
-
-        if waited < 0 {
-            packet.error = cast(s32) Posix_Api_Errno.errno();
-            send_and_exit(handles.result[1], *packet, size_of(Result_Packet), 125);
-        }
-
-        pollfd: Posix_Api_Poll.pollfd = .{ fd = control, events = cast(s16) (Posix_Api_Poll.POLLIN | Posix_Api_Poll.POLLHUP) };
-        ready := Posix_Api_Poll.poll(*pollfd, 1, nap);
-
-        if nap < 10 nap *= 2;
-        if nap > 10 nap = 10;
-
-        if ready < 0 {
-            if Posix_Api_Errno.errno() == Posix_Api_Errno.EINTR continue;
-            packet.error = cast(s32) Posix_Api_Errno.errno();
-            stop_child(child, *packet);
-            send_and_exit(handles.result[1], *packet, size_of(Result_Packet), 125);
-        }
-
-        if ready > 0 {
-            command: u8;
-            got := Posix_Api_Files.read(control, *command, 1);
-
-            if got < 0 {
-                if Posix_Api_Errno.errno() == Posix_Api_Errno.EINTR continue;
-                packet.error = cast(s32) Posix_Api_Errno.errno();
-            }
-
-            if (got == 0 && kill_on_parent_exit) || (got == 1 && command == 1) || got < 0 {
-                stop_child(child, *packet);
-                send_and_exit(handles.result[1], *packet, size_of(Result_Packet), 0);
-            }
-
-            if got == 0 {
-                child_close(control);
-                control = -1;
+        for rest {
+            if it == #char ":" {
+                end = it_index;
+                break;
             }
         }
+
+        folder := string.{ end, rest.data };
+        if folder.count == 0 folder = ".";
+        if can_run(tprint("%/%", folder, name)) return true;
+        if end >= rest.count break;
+
+        rest = string.{ rest.count - end - 1, rest.data + end + 1 };
     }
+
+    return false;
 }
 
-libc :: #system_library "libc"; @native(external)
-c_signal :: (signal: s32, handler: *void) -> *void #foreign libc "signal";
+can_run :: (path: string) -> bool {
+    text := to_c_string(path);
+
+    defer free(text);
+
+    return Posix_Api_Files.access(text, Posix_Api_Files.X_OK) == 0;
+}
+
+// The environment the child starts with: this program's own.
+current_environment :: () -> **u8 {
+    #if OS == .MACOS return c_environment_location().*;
+    else return Posix_Api_Files.environ;
+}
+
+// Starts the program with the pipes as its standard streams, in `directory` when asked, and returns its id and `0`, or `0` and
+// the error number. Nothing here runs in a copy of this program: the system starts the new program itself.
+spawn_child :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
+    actions: Posix_Api_Process.posix_spawn_file_actions_t;
+    code := Posix_Api_Process.posix_spawn_file_actions_init(*actions);
+
+    if code != 0 return 0, code;
+
+    defer Posix_Api_Process.posix_spawn_file_actions_destroy(*actions);
+
+    code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, handles.input[0], 0);
+    if code == 0 && handles.output[1] >= 0 code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, handles.output[1], 1);
+    if code == 0 && handles.error[1] >= 0 code = Posix_Api_Process.posix_spawn_file_actions_adddup2(*actions, handles.error[1], 2);
+
+    #if OS != .ANDROID {
+        if code == 0 && change_directory code = Posix_Api_Process.posix_spawn_file_actions_addchdir_np(*actions, directory);
+    }
+
+    if code != 0 return 0, code;
+
+    pid: Posix_Api_Types.pid_t;
+
+    code = Posix_Api_Process.posix_spawnp(*pid, argv[0], *actions, null, argv, current_environment());
+
+    return pid, code;
+}
+
+#if OS == .MACOS {
+    libc :: #library,system "c";
+    c_environment_location :: () -> ***u8 #foreign libc "_NSGetEnviron";
+}

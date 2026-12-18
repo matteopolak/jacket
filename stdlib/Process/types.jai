@@ -85,20 +85,12 @@ Process :: struct {
 }
 
 #scope_module
-Result_Packet :: struct {
-    status: s32;
-    error: s32;
-}
-
 Process_State :: struct {
     next: *Process_State;
     process: *Process;
+    pid: Posix_Api_Types.pid_t;
     allocator: Allocator;
-    supervisor: Posix_Api_Types.pid_t;
-    control: s32 = -1;
-    result_fd: s32 = -1;
-    packet: Result_Packet;
-    received: s64;
+    kill_at_exit: bool;
     ready: bool;
     failed: bool;
     result: Process_Result;

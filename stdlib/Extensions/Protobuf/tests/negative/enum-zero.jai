@@ -5,7 +5,7 @@ Api :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; enum E { E_
 main :: () {}
 
 //= stderr
-//| ../../Schema/module.jai:99:9: error[metaprogram-report]: the first proto3 enum value must be zero
+//| $STDLIB/Extensions/Protobuf/Schema/module.jai:99:9: error[metaprogram-report]: the first proto3 enum value must be zero
 //|     #insert #run proto_generate_schema();
 //|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //| note: reported for <text.proto>:1:23

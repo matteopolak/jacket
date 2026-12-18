@@ -12,6 +12,7 @@ fi
 # shellcheck source=tools/ci/apt_lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/apt_lib.sh"
 native=$(dpkg --print-architecture)
+# shellcheck source=/dev/null
 codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
 foreign=$(printf '%s\n' "$@" | sed -n 's/^[^:]*:\([a-z0-9]*\)$/\1/p' | grep -vx "$native" | sort -u | paste -sd ' ' -)
 if [[ -z "$foreign" ]]; then

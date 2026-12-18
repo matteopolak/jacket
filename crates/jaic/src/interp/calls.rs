@@ -264,6 +264,7 @@ impl Interp {
 
         let func = self.body(program, id)?;
         let frame = self.frame(program, id, func);
+        let func = frame.body(func);
         let entered = self.enter(program, func, frame)?;
         let n = args.len().min(func.sig.params.len());
 
@@ -323,6 +324,7 @@ impl Interp {
 
         let func = self.body(program, id)?;
         let frame = self.frame(program, id, func);
+        let func = frame.body(func);
         let entered = self.enter(program, func, frame)?;
 
         // `i` is below the callee's parameter count, which `enter` gave registers for.

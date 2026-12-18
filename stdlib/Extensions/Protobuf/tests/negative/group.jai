@@ -5,7 +5,7 @@ Api :: #import "Extensions/Protobuf/Schema"(TEXT = "edition='2023'; message M { 
 main :: () {}
 
 //= stderr
-//| ../../Schema/module.jai:99:9: error[metaprogram-report]: unknown feature 'features.future'
+//| $STDLIB/Extensions/Protobuf/Schema/module.jai:99:9: error[metaprogram-report]: unknown feature 'features.future'
 //|     #insert #run proto_generate_schema();
 //|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //| note: reported for <text.proto>:1:56

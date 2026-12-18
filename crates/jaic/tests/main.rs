@@ -146,6 +146,8 @@ mod interception;
 mod interfaces;
 #[path = "interp_division.rs"]
 mod interp_division;
+#[path = "interp_inline.rs"]
+mod interp_inline;
 #[path = "interp_stack_trace.rs"]
 mod interp_stack_trace;
 #[path = "interpolates.rs"]

@@ -106,6 +106,10 @@ pub struct UnitCache {
     bodies: Mutex<crate::fxhash::HashMap<String, KeptBody>>,
     runs: Mutex<crate::fxhash::HashMap<String, KeptRun>>,
     modifies: Mutex<crate::fxhash::HashMap<String, KeptModify>>,
+    /// The compiled functions made since the files were last written, as the entries of a
+    /// segment (`Kind::Code`).
+    codes: Mutex<CodeLog>,
+    snapshots: Mutex<crate::fxhash::HashMap<String, Arc<super::RunSnapshot>>>,
     disk: Mutex<Option<DiskLink>>,
     limit: usize,
     hits: AtomicU64,
@@ -116,12 +120,22 @@ pub struct UnitCache {
     evicted: AtomicU64,
 }
 
+/// The compiled functions of this run that are not written yet.
+#[derive(Default)]
+struct CodeLog {
+    /// Their keys, so one is kept once.
+    seen: crate::fxhash::HashSet<u64>,
+    entries: Vec<u8>,
+}
+
 /// The files an cache keeps between runs, for the library state `epoch`, and what was made
 /// since they were read and is still to be written.
 struct DiskLink {
     store: DiskStore,
     epoch: u64,
     dirty: Vec<(Kind, String)>,
+    /// The library files of the last flush, which one made later (`flush_code`) is tied to as well.
+    library: Vec<std::path::PathBuf>,
 }
 
 /// What the answer to a question about a unit is.
@@ -144,6 +158,8 @@ impl UnitCache {
             bodies: Mutex::default(),
             runs: Mutex::default(),
             modifies: Mutex::default(),
+            codes: Mutex::default(),
+            snapshots: Mutex::default(),
             disk: Mutex::new(None),
             limit,
             hits: AtomicU64::new(0),
@@ -233,6 +249,59 @@ impl UnitCache {
         }
     }
 
+    /// The compiled function an earlier run kept under `key`, or `None`. A key is made from
+    /// everything the code depends on, so what is found is used as it is: it is not tied to the
+    /// library state the units are. What this run made is not answered: nothing in one run asks
+    /// for the same function twice.
+    pub fn code(&self, key: &str) -> Option<Vec<u8>> {
+        let link = self
+            .disk
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        link.as_ref()?
+            .store
+            .get(Kind::Code, key)?
+            .map(<[u8]>::to_vec)
+    }
+
+    /// Keeps `bytes` as the compiled function `key`, to be written by [`Self::flush_disk`]. A
+    /// cache with no files keeps nothing.
+    pub fn put_code(&self, key: &str, bytes: &[u8]) {
+        if self
+            .disk
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_none()
+        {
+            return;
+        }
+
+        let mut codes = self
+            .codes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        if codes.seen.insert(super::disk::key_hash_of(key)) {
+            super::disk::encode_entry(&mut codes.entries, Kind::Code, key, bytes);
+        }
+    }
+
+    /// Writes what was made since the last flush, for the library files of that flush: the
+    /// compiled functions a build makes after the compile's own entries were written.
+    pub fn flush_code(&self) {
+        let library = self
+            .disk
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .map(|link| link.library.clone());
+
+        if let Some(library) = library {
+            self.flush_disk(&library);
+        }
+    }
+
     /// Notes that the entry `key` is new and is to be written by [`Self::flush_disk`].
     fn note_dirty(&self, kind: Kind, key: &str, epoch: u64) {
         if let Some(link) = self
@@ -256,6 +325,7 @@ impl UnitCache {
             store,
             epoch,
             dirty: Vec::new(),
+            library: Vec::new(),
         });
     }
 
@@ -271,6 +341,8 @@ impl UnitCache {
             let Some(link) = guard.as_mut() else {
                 return;
             };
+
+            link.library = library.to_vec();
 
             (std::mem::take(&mut link.dirty), link.epoch)
         };
@@ -305,6 +377,8 @@ impl UnitCache {
                     .get(&key)
                     .filter(|(at, _)| *at == epoch)
                     .map(|(_, m)| m.as_ref().map(|m| jaic_codec::to_bytes(&**m))),
+                // Written from the log below.
+                Kind::Code => None,
             };
 
             if let Some(payload) = payload {
@@ -321,13 +395,23 @@ impl UnitCache {
             })
             .collect();
 
+        let codes = {
+            let mut log = self
+                .codes
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+            log.seen.clear();
+            std::mem::take(&mut log.entries)
+        };
+
         if let Some(link) = self
             .disk
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .as_ref()
         {
-            let _ = link.store.write(&entries, library);
+            let _ = link.store.write_encoded(&entries, &codes, library);
         }
     }
 
@@ -484,6 +568,37 @@ impl UnitCache {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(key.to_owned(), (epoch, found.clone()));
         Some(found)
+    }
+
+    /// What an editor kept of the run `key`, which started programs.
+    pub fn snapshot(&self, key: &str) -> Option<Arc<super::RunSnapshot>> {
+        self.snapshots
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(key)
+            .cloned()
+    }
+
+    /// Keeps what an editor saw of the run `key`.
+    pub fn put_snapshot(&self, key: String, snapshot: super::RunSnapshot) {
+        let mut held = self
+            .snapshots
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+
+        if held.len() >= 512 {
+            held.clear();
+        }
+
+        held.insert(key, Arc::new(snapshot));
+    }
+
+    /// Forgets every snapshot of a run (the editor's settings changed).
+    pub fn clear_snapshots(&self) {
+        self.snapshots
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
     }
 
     /// Keeps what a run gave under `key`; `None` notes that it cannot be answered from memory.

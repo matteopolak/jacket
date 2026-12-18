@@ -101,7 +101,7 @@ fn frame_json(hub: &Hub, frame: &FrameInfo) -> Value {
         // Generated text is named by its address, which is also the editor's document for it.
         json["source"] = json!({
             "name": jaic::generated::title(&frame.path),
-            "path": frame.path,
+            "path": hub.spelling_of(&frame.path),
             "presentationHint": "normal",
         });
     } else if let Some(reference) = hub.source_reference(&frame.path) {
@@ -140,8 +140,13 @@ impl Server {
             Some((label, _)) => label,
             None => match jaic::generated::parse(path) {
                 // Generated text keeps its address, with the file named as the compiler does.
-                Some(site) => jaic::generated::with_file(path, &canonical_name(site.file))
-                    .unwrap_or_else(|| path.to_string()),
+                Some(site) => {
+                    let named = jaic::generated::with_file(path, &canonical_name(site.file))
+                        .unwrap_or_else(|| path.to_string());
+
+                    self.hub.remember_spelling(&named, path);
+                    named
+                }
                 None => canonical_name(path),
             },
         };
@@ -482,7 +487,7 @@ fn pump<W: Write>(events: &std::sync::mpsc::Receiver<Event>, out: &Out<W>, hub: 
                 "breakpoint",
                 json!({
                     "reason": "changed",
-                    "breakpoint": {"id": id, "verified": true, "line": line, "source": {"path": path}},
+                    "breakpoint": {"id": id, "verified": true, "line": line, "source": {"path": hub.spelling_of(&path)}},
                 }),
             ),
             Event::BreakpointStale {

@@ -5,7 +5,7 @@ Api :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; message B {
 main :: () {}
 
 //= stderr
-//| ../../Schema/module.jai:99:9: error[metaprogram-report]: invalid or reserved field number
+//| $STDLIB/Extensions/Protobuf/Schema/module.jai:99:9: error[metaprogram-report]: invalid or reserved field number
 //|     #insert #run proto_generate_schema();
 //|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //| note: reported for <text.proto>:1:70

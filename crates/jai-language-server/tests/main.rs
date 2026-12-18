@@ -263,6 +263,9 @@ mod resilience;
 mod run_hints;
 #[path = "run_lenses.rs"]
 mod run_lenses;
+#[cfg(unix)]
+#[path = "run_processes.rs"]
+mod run_processes;
 #[path = "sandbox_unavailable.rs"]
 mod sandbox_unavailable;
 #[path = "saved_configuration.rs"]

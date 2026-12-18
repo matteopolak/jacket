@@ -30,7 +30,7 @@ fn test_note_hover(note: &str) -> Option<HoverText> {
 
 /// What a `#run` asked for that the editor did not do: the editor's answer is not the build's.
 /// `None` when the value is the code's own.
-pub(crate) fn needs_build(effects: IdeEffects) -> Option<String> {
+pub(crate) fn needs_build(effects: &IdeEffects) -> Option<String> {
     let mut asked = Vec::new();
 
     if effects.process {
@@ -44,17 +44,55 @@ pub(crate) fn needs_build(effects: IdeEffects) -> Option<String> {
     (!asked.is_empty()).then(|| asked.join(" and "))
 }
 
+/// `seconds` since 1970 as the time of day, `HH:MM:SS` in UTC.
+fn time_of_day(seconds: u64) -> String {
+    let day = seconds % 86_400;
+
+    format!("{:02}:{:02}:{:02}", day / 3600, day % 3600 / 60, day % 60)
+}
+
 /// The sentence a hover adds to a `#run` that read the clock: the value is a snapshot.
-pub(crate) fn clock_note(effects: IdeEffects) -> Option<String> {
+pub(crate) fn clock_note(effects: &IdeEffects) -> Option<String> {
     let at = effects.clock_at?;
-    let day = at % 86_400;
 
     Some(format!(
-        "Read the clock when last evaluated, at {:02}:{:02}:{:02} UTC (the build will use its own time).",
-        day / 3600,
-        day % 3600 / 60,
-        day % 60
+        "Read the clock when last evaluated, at {} UTC (the build will use its own time).",
+        time_of_day(at)
     ))
+}
+
+/// The sentence a hover adds to a `#run` that started a program: the value is what it answered
+/// then.
+pub(crate) fn ran_note(effects: &IdeEffects) -> Option<String> {
+    let (command, at) = effects.ran.as_ref()?;
+    let shown = if command.chars().count() > 80 {
+        format!("{}...", command.chars().take(80).collect::<String>())
+    } else {
+        command.clone()
+    };
+
+    Some(format!(
+        "Ran `{shown}` at {} UTC when last evaluated (the build runs it again).",
+        time_of_day(*at)
+    ))
+}
+
+/// What a `#run` that started a program the editor stopped shows in place of a value, and the
+/// sentence that says why.
+pub(crate) fn cut_short(effects: &IdeEffects) -> Option<(&'static str, &'static str)> {
+    if effects.timed_out {
+        Some((
+            "timed out",
+            "A program this code started ran longer than the editor allows and was stopped, so it shows no value: the build runs it to the end.",
+        ))
+    } else if effects.too_much_output {
+        Some((
+            "too much output",
+            "A program this code started wrote more than the editor reads and was stopped, so it shows no value: the build reads all of it.",
+        ))
+    } else {
+        None
+    }
 }
 
 /// The sentence a hover adds to a `#run` the editor could not compute.
@@ -111,7 +149,15 @@ impl Session {
                 HoverText::new(blocks)
             }
             IdeExpansionKind::Run => {
-                let mut blocks = if let Some(why) = needs_build(e.effects) {
+                let mut blocks = if let Some((label, note)) = cut_short(&e.effects) {
+                    vec![
+                        Block::Para(vec![
+                            Inline::Code(jaic::lexicon::spelled::RUN.into()),
+                            Inline::Text(format!(" ({label})")),
+                        ]),
+                        Block::Note(vec![Inline::Text(note.into())]),
+                    ]
+                } else if let Some(why) = needs_build(&e.effects) {
                     vec![
                         Block::Para(vec![
                             Inline::Code(jaic::lexicon::spelled::RUN.into()),
@@ -135,7 +181,10 @@ impl Session {
                     vec![Block::Code(format!("#run = {}: {}", e.texts[0], e.detail))]
                 };
 
-                if let Some(note) = clock_note(e.effects) {
+                for note in [clock_note(&e.effects), ran_note(&e.effects)]
+                    .into_iter()
+                    .flatten()
+                {
                     blocks.push(Block::Note(vec![Inline::Text(note)]));
                 }
 

@@ -374,6 +374,36 @@ Polymorph instances are not in the unit's `bodies` block. They are sidecar files
 
 Cranelift and TPDE at `-O0` generate each function independently, given the symbol and signature of its callees. So the cache can hold a function's object code keyed by `hash(Func, backend id, target, debug and check options)`, with relocations to callees by stable symbol name, and the unit's functions and instances are emitted from those pieces. Data (constants, type info) is emitted per unit with deduplicating sections. Optimized builds are cached per codegen unit in step (f), below. Per-unit machine code must be measured against the extra link time of many objects; if it costs more than it saves, functions are packed into one object per build in a stable order.
 
+### Function cache (design)
+
+Codegen is 50% to 65% of a native build and nothing of it is reused; this section is how a warm build skips it for the functions that did not change. Cranelift at `-O0` first; the interface is backend-neutral so the direct backend can use it.
+
+**Unit of reuse: one function.** Not a codegen unit: `partition::flat` balances the program by weight, so an edit moves functions between units. A function's machine code does not depend on which unit it is in.
+
+**Key.** `hash(structural IR of the function, backend, target, the options that change code (debug info, runtime checks, optimization level, function sections), compiler build)`. The IR is hashed with `Hash` (the types under `ir::Inst` derive it; a float constant by its bits) after the numbers of functions, globals and foreign symbols are replaced by what they stand for (`Program::func_keys`, a global's name, layout and content hash, a foreign's symbol), the way `run_fingerprint` does for `#run`. Two compiles that numbered the program differently give the same key.
+
+**What a hit gives, as one record**, which a backend returns for a key and writes for a miss (`FunctionCode`):
+- the code bytes and their alignment;
+- the relocations, each as (offset, kind, target by symbol name, addend): a callee or global by its name in the object, never by the number the module gave it;
+- the line rows: ranges of the code and the source position each is at, with the file as its path and not as an index into this program's file table, plus the variable homes the debug information needs;
+- the unwind information.
+
+A record that cannot be written (an unwind form this build does not store) is not stored, so the function is compiled each time. Only what this build can write exactly is stored.
+
+**Assembly.** A hit is put into the object as a miss is: `define_function_bytes` with the symbol of this compile, the relocations resolved to this compile's symbols by name, and its debug and unwind entries joined to the others. The object a warm build writes must be the object a cold build writes, byte for byte except where the object records nothing but its build (checked by a test that compiles both ways and compares the objects).
+
+**Storage.** One more kind of entry in the same segment files (`disk::Kind::Code`), under the same build and library state and the same bound. The cache is read when the build starts and written once at the end, off the critical path of codegen.
+
+**What stands in the way in the Cranelift backend** (found by reading it, before any code):
+- *Constants share one data object.* Read-only globals are merged into one object (`Symbols::merged`, `Symbols::offsets`), and a function reaches a constant through a relocation against that object with the constant's offset in the addend. The offset depends on every other constant, so a stored function's relocations are stale when any other constant changes. The record must name the global and keep the offset inside the global, and the addend is made again when the function is put in the object; so lowering has to say which global each relocation is for (today the relocation only has the object's id).
+- *Unwind information cannot be read.* `cranelift_codegen::isa::unwind::systemv::UnwindInfo` has private fields and no accessor; the only way out of it is `enable-serde` (which adds `serde` and a format), or keeping what produced it. Until one of those is taken, a function on a target that writes `.eh_frame` is not stored, which is every Linux debug build. macOS writes no unwind tables, so the first measurements are there.
+- *Line rows name files by number.* `jaic_dwarf::SrcLoc::file` indexes this program's file table; the record keeps the path and is mapped back when it is put in the object. `FuncDebug::index` is this compile's function number, set when the record is read.
+- *Symbols are numbered by the module.* `ModuleReloc` names a callee by the `FuncId` or `DataId` this compile declared; the record keeps the symbol's name (`Program::func_names`, a global's name) and is resolved to this compile's ids when read.
+
+**What it does not cover.** LLVM at `-O2` and `-o` is not cached: its units are chosen by whole-program size and inlined across, so a stored function is not valid after an edit elsewhere. A function the backend refused (`Unsupported`) goes to LLVM as before. Windows unwind information is not stored until it can be checked on that target.
+
+**Gate.** A warm build's executable behaves as a cold build's on the examples, and a corpus sample run in the bench sandbox; the DWARF line tables are the same, and a backtrace through a cached function names the same frames; `jaic_diff` passes with `-cache`; a changed function, a changed callee signature and a changed global each miss exactly the functions whose key changed.
+
 ### Optimized builds
 
 `-O2` and `-o` builds are split today by `partition::flat`, which balances the whole program by size, so one edit moves functions between units and every unit is optimized again. Step (f) makes them incremental:

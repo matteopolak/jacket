@@ -96,7 +96,7 @@ def main():
     backends = diff.chosen_backends(a)
     source = Path(a.program).resolve()
     work = Path(tempfile.mkdtemp(prefix="jaic_reduce-"))
-    runner = diff.Runner(a.jaic, backends, work, a.wasm, a.timeout, a.memory_limit)
+    runner = diff.Runner(a.jaic, backends, work, a.wasm, a.timeout, a.memory_limit, a.cache)
     candidate = work / "case" / source.name
     candidate.parent.mkdir()
     tries = 0

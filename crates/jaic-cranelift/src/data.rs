@@ -12,6 +12,7 @@ use jaic::ir::{ArmSha, Linkage as IrLinkage, Program, RelocTarget, X86Fence, X86
 use jaic::target::Target;
 
 use super::abi::{Lowered, lower_sig};
+use super::record::{Ident, Idents};
 use super::{Error, R, unsupported};
 
 /// What a foreign symbol is to the code that uses it.
@@ -358,6 +359,11 @@ pub(crate) struct Symbols {
     /// Whether the function or data id is defined in this module (a direct, PC-relative
     /// reference) rather than imported.
     local_funcs: Vec<bool>,
+    /// Each program global's key (`Program::global_keys`), kept after the program frees them.
+    pub(crate) global_keys: Vec<u64>,
+    /// What each declared function and data object is, for keeping compiled code (`record`);
+    /// empty when nothing is kept.
+    pub(crate) idents: Idents,
     /// COFF: every reference is PC-relative, since the linker resolves an imported function
     /// to a thunk in the image and imported data is reached through `__imp_` (`DllData`).
     pub(crate) coff: bool,
@@ -368,7 +374,9 @@ impl Symbols {
         module: &mut ObjectModule,
         program: &Program,
         target: Target,
+        keep_code: Option<&[u64]>,
     ) -> R<Symbols> {
+        let mut idents = Idents::default();
         let call_conv = module.isa().default_call_conv();
         let arch = super::isa::arch(target)?;
         let layout = target.data_layout();
@@ -382,7 +390,7 @@ impl Symbols {
         let mut funcs = Vec::with_capacity(program.funcs.len());
         let mut func_sigs = Vec::with_capacity(program.funcs.len());
 
-        for func in &program.funcs {
+        for (number, func) in program.funcs.iter().enumerate() {
             let Some(func) = func else {
                 funcs.push(None);
                 func_sigs.push(None);
@@ -418,6 +426,10 @@ impl Symbols {
                 }
                 IrLinkage::Internal => module.declare_anonymous_function(&declared).map_err(err)?,
             };
+
+            if let Some(funcs) = keep_code {
+                idents.func(id, Ident::Func(funcs[number]));
+            }
 
             funcs.push(Some(id));
             func_sigs.push(Some(lowered));
@@ -467,6 +479,10 @@ impl Symbols {
                         .declare_data(&name, Linkage::Import, !dll, false)
                         .map_err(err)?;
 
+                    if keep_code.is_some() {
+                        idents.data(id, Ident::ForeignData(name.clone()));
+                    }
+
                     data_by_name.insert(name, id);
                     id
                 };
@@ -501,6 +517,10 @@ impl Symbols {
                 id
             };
 
+            if keep_code.is_some() {
+                idents.func(id, Ident::ForeignFunc(name.to_string()));
+            }
+
             foreigns.push(ForeignSym::Func(id));
             foreign_sigs.push(lowered);
         }
@@ -524,6 +544,10 @@ impl Symbols {
                 by_name.insert(name.to_string(), id);
                 id
             };
+
+            if keep_code.is_some() {
+                idents.func(id, Ident::Helper(name.to_string()));
+            }
 
             helpers.insert(helper, id);
         }
@@ -601,7 +625,16 @@ impl Symbols {
 
             for file in std::iter::once(func.source_file).chain(locs) {
                 if let Some(slot @ None) = check_files.get_mut(file as usize) {
-                    *slot = Some(module.declare_anonymous_data(false, false).map_err(err)?);
+                    let id = module.declare_anonymous_data(false, false).map_err(err)?;
+
+                    if keep_code.is_some() {
+                        idents.data(
+                            id,
+                            Ident::CheckFile(program.file_paths[file as usize].clone()),
+                        );
+                    }
+
+                    *slot = Some(id);
                 }
             }
         }
@@ -624,6 +657,12 @@ impl Symbols {
             helpers,
             check_files,
             local_funcs,
+            global_keys: if keep_code.is_some() {
+                program.global_keys.clone()
+            } else {
+                Vec::new()
+            },
+            idents,
             coff: target.os == jaic::target::TargetOs::Windows,
         })
     }
@@ -651,6 +690,23 @@ impl Symbols {
     pub(crate) fn release_signatures(&mut self) {
         self.func_sigs = Vec::new();
         self.foreign_sigs = Vec::new();
+    }
+
+    /// Makes a relocation that names a program global (`function::GLOBAL_NAMESPACE`) one against
+    /// the data object the global lives in, with the global's place in a shared object added to
+    /// its addend. The addend is the only thing that depends on the other constants.
+    pub(crate) fn place_global(&self, reloc: &mut cranelift_module::ModuleReloc) {
+        if let cranelift_module::ModuleRelocTarget::User {
+            namespace: super::function::GLOBAL_NAMESPACE,
+            index,
+        } = reloc.name
+        {
+            let global = index as usize;
+
+            reloc.name =
+                cranelift_module::ModuleRelocTarget::user(1, self.globals[global].as_u32());
+            reloc.addend += i64::from(self.offsets[global].unwrap_or(0));
+        }
     }
 
     /// Whether function `id` is defined in this object.

@@ -55,6 +55,7 @@ Compile-time code catches heap overruns.
 - VS Code, `jaic -debug_compile_time` and `jacket watch --debug-meta` stop at breakpoints, conditions and logpoints in `#run` code and metaprograms.
 - Compile-time debugging names the text an `#insert` made by its place and content, so breakpoints in it survive a rebuild.
 - The language server puts *Show generated code* above each `#insert`, opening the text the compile made.
+- In a trusted workspace a `#run` can run programs, so a `git rev-parse` shows the real revision (macOS and Linux).
 - VS Code shows an `#insert`'s generated code as a peek under it, and where the debugger stops in it.
 - The VS Code Run button has *Debug File* and *Debug Compile-Time Code* next to *Run File*.
 - A [Zed extension](docs/editors/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.

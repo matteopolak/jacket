@@ -16,6 +16,9 @@
 //! on the old one stays unverified.
 use crate::source::Span;
 
+/// The scheme of a generated text's address.
+pub const SCHEME: &str = "jai-expansion:";
+
 /// The scheme and the empty host of a generated text's address.
 pub const PREFIX: &str = "jai-expansion://";
 
@@ -99,11 +102,12 @@ pub fn parse(uri: &str) -> Option<Site<'_>> {
     })
 }
 
-/// An address as an editor may hand it back: percent-encoded (`6%3A0%3A9f2c`), which VS Code
-/// does to the query of a document that has no file. Anything else comes back unchanged.
+/// An address as an editor may hand it back: VS Code drops the empty host (`jai-expansion:/app/x.jai`)
+/// and percent-encodes the query of a document that has no file (`6%3A0%3A9f2c`). Anything else
+/// comes back unchanged.
 ///
 /// ```
-/// let encoded = "jai-expansion:///app/my%20file.jai?6%3A0%3Aabc";
+/// let encoded = "jai-expansion:/app/my%20file.jai?6%3A0%3Aabc";
 ///
 /// assert_eq!(
 ///     jaic::generated::decode(encoded),
@@ -112,17 +116,22 @@ pub fn parse(uri: &str) -> Option<Site<'_>> {
 /// assert_eq!(jaic::generated::decode("/app/x.jai"), "/app/x.jai");
 /// ```
 pub fn decode(uri: &str) -> String {
-    if !uri.starts_with(PREFIX) || !uri.contains('%') {
+    let Some(rest) = uri.strip_prefix(SCHEME) else {
+        return uri.to_string();
+    };
+    let rest = rest.strip_prefix("//").unwrap_or(rest);
+
+    if !rest.starts_with('/') {
         return uri.to_string();
     }
 
-    let bytes = uri.as_bytes();
+    let bytes = rest.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
 
     while i < bytes.len() {
         let escaped = (bytes[i] == b'%')
-            .then(|| uri.get(i + 1..i + 3))
+            .then(|| rest.get(i + 1..i + 3))
             .flatten()
             .and_then(|hex| u8::from_str_radix(hex, 16).ok());
 
@@ -135,7 +144,10 @@ pub fn decode(uri: &str) -> String {
         }
     }
 
-    String::from_utf8(out).unwrap_or_else(|_| uri.to_string())
+    match String::from_utf8(out) {
+        Ok(decoded) => format!("{PREFIX}{decoded}"),
+        Err(_) => uri.to_string(),
+    }
 }
 
 /// The address with the file replaced: the same site and text in the canonical path of the

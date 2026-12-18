@@ -1017,6 +1017,7 @@ impl Interp {
             // SAFETY: frames are never freed while the interpreter lives (`Interp::frame`).
             #[allow(unsafe_code, reason = "as in `Interp::frame`")]
             let frame = unsafe { &*f.frame };
+            let func = frame.body(func);
             let regs = self.memory().registers(frame.regs(f.stack_base));
             let mut op = f.at;
 

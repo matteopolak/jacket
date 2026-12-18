@@ -52,6 +52,23 @@ fn triple(target: Target, options: &Options) -> R<String> {
 /// LLVM passes them. Windows frames larger than
 /// a page probe each page as they grow, since the stack is committed one guard page at a time.
 pub(crate) fn target_isa(target: Target, options: &Options) -> R<OwnedTargetIsa> {
+    isa_with(target, options, true)
+}
+
+/// The same target for code that is not position independent through a GOT: Cranelift reaches
+/// every symbol through the GOT when it is (a load from `GOTPCREL` on x86-64), and a GOT entry
+/// cannot carry an offset, so a function that names a constant could not keep the constant's
+/// place out of its code. `None` on Windows, whose code names every symbol directly already. A function compiled for it calls every function and names every
+/// symbol as one the linker places near (`Cx::near`), so it names no imported address.
+pub(crate) fn near_isa(target: Target, options: &Options) -> R<Option<OwnedTargetIsa>> {
+    if target.os == TargetOs::Windows {
+        return Ok(None);
+    }
+
+    isa_with(target, options, false).map(Some)
+}
+
+fn isa_with(target: Target, options: &Options, pic: bool) -> R<OwnedTargetIsa> {
     arch(target)?;
     let triple = triple(target, options)?;
     let windows = target.os == TargetOs::Windows;
@@ -64,7 +81,7 @@ pub(crate) fn target_isa(target: Target, options: &Options) -> R<OwnedTargetIsa>
         // its base relocations, and every COFF reference is PC-relative (`Symbols::coff`).
         (
             "is_pic",
-            if windows {
+            if windows || !pic {
                 "false"
             } else {
                 "true"

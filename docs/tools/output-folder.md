@@ -15,7 +15,7 @@ target/
 │   └── coverage/               # jacket test --coverage: lcov.info, coverage.html
 ├── cache/
 │   ├── build/<key>/        # one build configuration's object files, IR, exe report
-│   └── units/              # what the compiler keeps about the library between builds (`-cache`); `jacket clean` removes it
+│   └── units/              # what the compiler keeps about the library between builds, for a build given `-cache target/cache/units`; `jacket clean` removes it
 ├── run/
 │   └── <id>/               # that jacket's scratch: jacket test's builds
 ├── keep/

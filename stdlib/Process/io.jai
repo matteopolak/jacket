@@ -105,39 +105,49 @@ get_process_result :: (process: *Process, timeout_ms := -1) -> success: bool, Pr
     if !state return true, Process_Result.{ type = .UNSTARTED };
     if state.ready return !state.failed, state.result;
 
-    fds: [1] Posix_Api_Poll.pollfd = .[.{ fd = state.result_fd, events = cast(s16) (Posix_Api_Poll.POLLIN | Posix_Api_Poll.POLLHUP) }];
-    ready := poll_timeout(fds, timeout_ms);
+    deadline: s64;
 
-    if ready < 0 return false, Process_Result.{};
-    if ready == 0 return true, Process_Result.{ type = .STILL_RUNNING };
-
-    while state.received < size_of(Result_Packet) {
-        count := Posix_Api_Files.read(state.result_fd, cast(*u8) *state.packet + state.received, cast(Posix_Api_Types.size_t) (size_of(Result_Packet) - state.received));
-        if count < 0 {
-            if Posix_Api_Errno.errno() == Posix_Api_Errno.EINTR continue;
-            state.failed = true;
-            break;
-        }
-
-        if count == 0 {
-            state.failed = true;
-            break;
-        }
-
-        state.received += count;
+    if timeout_ms > 0 {
+        now, ok := clock_milliseconds();
+        if !ok return false, Process_Result.{};
+        deadline = now + min(timeout_ms, 0x7fffffffffffffff - now);
     }
 
+    // The system gives a parent nothing to wait on with a time limit, so look often at first (short commands end promptly),
+    // then every 10 ms.
+    nap: s64 = 1;
     status: s32;
-    waited := wait_child(state.supervisor, *status, 0);
 
-    if waited != state.supervisor || state.packet.error != 0 state.failed = true;
+    while true {
+        waited := wait_child(process.pid, *status, Posix_Api_Process.WNOHANG);
+
+        if waited == process.pid break;
+
+        if waited < 0 {
+            state.failed = true;
+            state.ready = true;
+            return false, Process_Result.{};
+        }
+
+        if timeout_ms == 0 return true, Process_Result.{ type = .STILL_RUNNING };
+
+        wait_for := nap;
+
+        if timeout_ms > 0 {
+            now, ok := clock_milliseconds();
+            if !ok return false, Process_Result.{};
+            if now >= deadline return true, Process_Result.{ type = .STILL_RUNNING };
+            wait_for = min(nap, deadline - now);
+        }
+
+        poll_timeout(.[], wait_for);
+        nap = min(nap * 2, 10);
+    }
 
     state.ready = true;
-    if state.failed return false, Process_Result.{};
 
-    value := state.packet.status;
-    if Posix_Api_Process.WIFEXITED(value) state.result = .{ type = .EXITED, exit_code = Posix_Api_Process.WEXITSTATUS(value) };
-    else if Posix_Api_Process.WIFSIGNALED(value) state.result = .{ type = .SIGNALED, signal = Posix_Api_Process.WTERMSIG(value) };
+    if Posix_Api_Process.WIFEXITED(status) state.result = .{ type = .EXITED, exit_code = Posix_Api_Process.WEXITSTATUS(status) };
+    else if Posix_Api_Process.WIFSIGNALED(status) state.result = .{ type = .SIGNALED, signal = Posix_Api_Process.WTERMSIG(status) };
     else {
         state.failed = true;
         return false, Process_Result.{};

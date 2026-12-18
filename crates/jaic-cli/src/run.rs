@@ -318,7 +318,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         }
 
         timings::time("cache", || {
-            compiler.fill_unit_cache();
+            compiler.fill_unit_cache_as_resolved(CACHE_FILL_SHARE);
             cache.flush_disk(&compiler.library_files());
         });
     }
@@ -619,8 +619,9 @@ fn create_workspaces(
         Mode::Interp => !cli.no_workspace_output,
         Mode::Check => false,
     };
-    let backend: Option<Box<dyn OutputBackend>> =
-        writes_workspaces.then(|| Box::new(native_backend(cli)) as Box<dyn OutputBackend>);
+    let backend: Option<Box<dyn OutputBackend>> = writes_workspaces.then(|| {
+        Box::new(native_backend(cli, options.unit_cache.clone())) as Box<dyn OutputBackend>
+    });
     let workspace_sandbox = shared_sandbox.clone();
     let quiet = cli.quiet;
     let workspaces = Workspaces::new(BuildEnv {
@@ -1231,7 +1232,7 @@ fn open_cache(
 
     let state = disk::library_key(library);
     let target = format!("{:?}-{:?}", options.os(), options.cpu()).to_lowercase();
-    let store = disk::DiskStore::open(root, disk::build_stamp(), &target, state, CACHE_LIMIT)?;
+    let store = disk::DiskStore::open(root, disk::build_stamp(root), &target, state, CACHE_LIMIT)?;
     let cache = Arc::new(UnitCache::default());
 
     cache.attach_disk(store, state);
@@ -1239,6 +1240,10 @@ fn open_cache(
     options.library_state = Some(state);
     Some(cache)
 }
+
+/// A build keeps the units whose files make up one this-th of the library files it loaded: a unit
+/// costs about its size to keep, so the cold build pays about 1% of its own cost for it.
+const CACHE_FILL_SHARE: u64 = 60;
 
 /// About how many bytes a cache folder may hold.
 const CACHE_LIMIT: u64 = 512 << 20;

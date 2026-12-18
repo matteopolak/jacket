@@ -849,8 +849,8 @@ catalog! {
             "unexpected expression in struct body";
         StructCycleFieldTypes = "struct-cycle-field-types", Error,
             "cycle in struct field types";
-        StructContextMemberLate = "struct-context-member-late", Error,
-            "#add_context comes after the Context was laid out";
+        StructContextGottenBigger = "struct-context-gotten-bigger", Error,
+            "The #Context has gotten bigger than the limit. The maximum size configured in Build_Options is <capacity> bytes, but this declaration would make it <size> bytes.";
         StructCycleFieldLayout = "struct-cycle-field-layout", Error,
             "cycle in struct field layout";
         StructTooLargeLimit = "struct-too-large-limit", Error,

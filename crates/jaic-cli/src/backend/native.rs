@@ -153,8 +153,12 @@ mod generate {
 /// This build can write native output.
 pub(crate) const HAS_NATIVE_BACKEND: bool = true;
 
-pub(crate) fn native_backend(cli: &Cli) -> NativeBackend {
+pub(crate) fn native_backend(
+    cli: &Cli,
+    cache: Option<std::sync::Arc<jaic::sema::unit_cache::UnitCache>>,
+) -> NativeBackend {
     NativeBackend {
+        code_store: cache.map(jaic_native::CodeStore::new),
         codegen: cli.backend,
         emit_ir: cli.emit_ir.clone(),
         debug_info: !cli.no_debug_info,
@@ -209,6 +213,8 @@ fn codegen_switches(tuning: &jaic_cli_args::tuning::Tuning) -> CodegenSwitches {
 
 /// Native output through `jaic-llvm` (or `jaic-cranelift`) and the system linker.
 pub(crate) struct NativeBackend {
+    /// Where compiled functions are kept between builds, when the build has a cache folder.
+    code_store: Option<jaic_native::CodeStore>,
     /// `-backend`: which code generator writes the objects; `None` picks by optimization level.
     codegen: Option<jaic_cli_args::cli::CodegenBackend>,
     emit_ir: Option<PathBuf>,
@@ -414,6 +420,7 @@ impl NativeBackend {
             cpu: non_empty(&settings.llvm_cpu),
             features: non_empty(&settings.llvm_features),
             codegen,
+            code_store: self.code_store.clone(),
         };
         // An unoptimized macOS executable or library keeps its objects, in `.build/` beside the
         // output (or in the intermediate directory): the debugger reads the DWARF from them
@@ -621,6 +628,10 @@ impl OutputBackend for NativeBackend {
 
         timings::codegen_stages();
         let objects = objects?;
+
+        if let Some(store) = &options.code_store {
+            store.flush();
+        }
 
         if whole {
             return Ok(());

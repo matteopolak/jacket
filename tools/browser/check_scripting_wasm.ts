@@ -153,18 +153,29 @@ assert(
 );
 assert.equal(request<string>('jai/source', { uri: expansion.uri }), expansion.text);
 const actions = request<
-  { title: string; edit: { changes: Record<string, { newText: string }[]> } }[]
+  {
+    title: string;
+    edit: {
+      changes: Record<
+        string,
+        { newText: string; range: { start: { character: number }; end: { character: number } } }[]
+      >;
+    };
+  }[]
 >('textDocument/codeAction', {
   textDocument,
   range: { start: { line: 4, character: 6 }, end: { line: 4, character: 6 } },
   context: { diagnostics: [] },
 });
-assert(
-  actions.some(
-    (a) => a.title === 'Inline #insert' && a.edit.changes[uri][0].newText === 'twice := count * 2;',
-  ),
-  JSON.stringify(actions),
-);
+// The edits replace only the text that changes: applied to line 4, they leave the inserted text.
+const inline = actions.find((a) => a.title === 'Inline #insert');
+let inlined = source.split('\n')[4];
+for (const e of (inline?.edit.changes[uri] ?? []).toSorted(
+  (a, b) => b.range.start.character - a.range.start.character,
+)) {
+  inlined = inlined.slice(0, e.range.start.character) + e.newText + inlined.slice(e.range.end.character);
+}
+assert.equal(inlined, '    twice := count * 2;', JSON.stringify(actions));
 const hover = request<{ contents: { kind: string; value: string } }>('textDocument/hover', {
   textDocument,
   position: { line: 5, character: 12 },

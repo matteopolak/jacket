@@ -16,6 +16,8 @@ use super::{HashMap, Host, ZeroedBlock, ir};
 use crate::fxhash::HashSet;
 use crate::interp::word_or_zero;
 
+#[cfg(unix)]
+mod children;
 mod dirs;
 mod files;
 pub(super) mod guest;
@@ -469,6 +471,11 @@ pub struct SandboxHost {
     /// the fixed virtual clock (the language server). Sleeping still only moves the virtual
     /// clock, which is added to what is read.
     pub real_clock: bool,
+    /// Programs the code starts run for real (the language server in a trusted workspace);
+    /// otherwise starting one is refused and counted. Only on Unix.
+    pub run_processes: bool,
+    #[cfg(unix)]
+    children: children::Children,
     /// What compile-time code asked that this host fakes or refuses (see `Effects`).
     effects: super::host::Effects,
     /// `getenv` results by (name, value); they stay valid for the whole run, like libc's.
@@ -548,6 +555,8 @@ impl SandboxHost {
     /// this host again (`Interp::release_code` on every interpreter using it): pointers to
     /// them are left dangling in program memory.
     pub fn release_memory(&mut self) {
+        #[cfg(unix)]
+        self.children.kill_all();
         self.allocations = HashMap::default();
         self.windows = super::windows::WindowsCalls::default();
     }
@@ -1025,6 +1034,7 @@ impl Host for SandboxHost {
             .or_else(|| self.time_call(fun, arg))
             .or_else(|| self.numeric_call(fun, arg))
             .or_else(|| self.socket_call(fun, arg))
+            .or_else(|| self.child_call(fun, arg))
             .or_else(|| self.file_call(fun, arg))
             .or_else(|| self.dir_call(fun, arg))
             .or_else(|| self.stream_call(fun, arg))
@@ -1036,6 +1046,7 @@ impl Host for SandboxHost {
 
     fn foreign_data(&mut self, symbol: &str) -> Option<u64> {
         self.stdin_variable(symbol)
+            .or_else(|| self.environment_variable(symbol))
     }
 
     fn native_linking(&self) -> bool {
@@ -1060,6 +1071,17 @@ impl Host for SandboxHost {
 
     fn effects(&self) -> super::host::Effects {
         self.effects
+    }
+
+    fn spawns_processes(&self) -> bool {
+        self.run_processes
+    }
+
+    fn last_command(&self) -> Option<String> {
+        #[cfg(unix)]
+        return self.last_command().map(str::to_owned);
+        #[cfg(not(unix))]
+        None
     }
 
     fn service(&mut self, service: &str, request: &[u8]) -> crate::service::ServiceReply {
@@ -1126,6 +1148,14 @@ impl Host for SharedHost {
 
     fn effects(&self) -> super::host::Effects {
         self.0.borrow().effects
+    }
+
+    fn spawns_processes(&self) -> bool {
+        self.0.borrow().run_processes
+    }
+
+    fn last_command(&self) -> Option<String> {
+        Host::last_command(&*self.0.borrow())
     }
 
     fn stop_requested(&self) -> bool {

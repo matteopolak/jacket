@@ -8,7 +8,7 @@ main :: () {
 }
 
 //= stderr
-//| ../../module.jai:12:9: error[static-assert]: #assert failed: `WINDOWS_HOST` is false
+//| $STDLIB/linux_build/module.jai:12:9: error[static-assert]: #assert failed: `WINDOWS_HOST` is false
 //|     #assert WINDOWS_HOST;
 //|             ^^^^^^^^^^^^
 //|

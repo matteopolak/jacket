@@ -867,7 +867,7 @@ mod tests {
     #[cfg(feature = "llvm")]
     #[test]
     fn workspace_backend_target_preserves_explicit_overrides_and_rejects_invalid_cpu() {
-        let backend = native_backend(&cli(&["main.jai"]));
+        let backend = native_backend(&cli(&["main.jai"]), None);
         let mut settings = BuildSettings {
             os: Some(TargetOs::Linux),
             cpu: Some(TargetCpu::X64),
@@ -879,7 +879,10 @@ mod tests {
             backend.workspace_target(&settings).unwrap(),
             Some("x86_64-unknown-linux-musl".parse().unwrap())
         );
-        let explicit = native_backend(&cli(&["main.jai", "-target", "aarch64-unknown-linux-gnu"]));
+        let explicit = native_backend(
+            &cli(&["main.jai", "-target", "aarch64-unknown-linux-gnu"]),
+            None,
+        );
 
         assert_eq!(
             explicit.workspace_target(&settings).unwrap(),
@@ -889,7 +892,7 @@ mod tests {
         let host = Options::host();
         let os = jaic::target::os_name(host.os);
         let cpu = jaic::target::cpu_name(host.cpu);
-        let explicit_host = native_backend(&cli(&["main.jai", "-os", os, "-cpu", cpu]));
+        let explicit_host = native_backend(&cli(&["main.jai", "-os", os, "-cpu", cpu]), None);
 
         assert_eq!(
             explicit_host.workspace_target(&settings).unwrap(),
@@ -916,7 +919,7 @@ mod tests {
     fn output_file_has_the_extension_the_target_writes() {
         use jaic::build::{OutputBackend, OutputType};
 
-        let backend = native_backend(&cli(&["main.jai"]));
+        let backend = native_backend(&cli(&["main.jai"]), None);
         let named = |os, cpu, kind, append: bool| {
             let settings = BuildSettings {
                 os: Some(os),

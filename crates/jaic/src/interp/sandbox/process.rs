@@ -135,3 +135,15 @@ fn host_entropy(len: usize) -> Option<Vec<u8>> {
         .ok()?;
     Some(bytes)
 }
+
+#[cfg(not(unix))]
+impl SandboxHost {
+    /// Starting programs is only offered on Unix.
+    pub(super) fn child_call(&mut self, _: LibcFn, _: impl Fn(usize) -> u64) -> Option<u64> {
+        None
+    }
+
+    pub(super) fn environment_variable(&mut self, _: &str) -> Option<u64> {
+        None
+    }
+}

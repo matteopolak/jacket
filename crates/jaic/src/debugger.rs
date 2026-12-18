@@ -230,6 +230,9 @@ pub struct Hub {
     sources: Mutex<Vec<(String, String)>>,
     /// The stacks of interpreters waiting for another workspace's compile, outermost first.
     outer: Mutex<Vec<Vec<FrameInfo>>>,
+    /// How the client spelled the address of generated text, by the address the compiler names
+    /// it with (the file's canonical path): the client is answered in its own spelling.
+    spellings: Mutex<HashMap<String, String>>,
     /// Bumped whenever something an interpreter should look at changed: breakpoints, a pause.
     attention: AtomicU64,
     pause: AtomicBool,
@@ -252,6 +255,7 @@ impl Default for Hub {
             hits: Mutex::default(),
             sources: Mutex::default(),
             outer: Mutex::default(),
+            spellings: Mutex::default(),
             attention: AtomicU64::new(1),
             pause: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
@@ -320,6 +324,24 @@ impl Hub {
                 message: "the text generated here has changed since this breakpoint was set".into(),
             });
         }
+    }
+
+    /// Remember that the client spells the generated text `named` as `spelled`.
+    pub fn remember_spelling(&self, named: &str, spelled: &str) {
+        let mut spellings = self.spellings.lock().expect("spellings lock");
+
+        if named != spelled {
+            spellings.insert(named.to_string(), spelled.to_string());
+        }
+    }
+
+    /// `path` as the client spells it: the address it set breakpoints in, else `path`.
+    pub fn spelling_of(&self, path: &str) -> String {
+        let spellings = self.spellings.lock().expect("spellings lock");
+
+        spellings
+            .get(path)
+            .map_or_else(|| path.to_string(), Clone::clone)
     }
 
     /// The text of the source with no file named `label`.
