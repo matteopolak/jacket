@@ -591,7 +591,7 @@ fn wasm_build_options_from_a_metaprogram() {
         .unwrap();
     }
 
-    if jaic(&dir, &["build_wasi.jai"]).is_none() {
+    if jaic(&dir, &["-backend", "llvm", "build_wasi.jai"]).is_none() {
         return;
     }
 

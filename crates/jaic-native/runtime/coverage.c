@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
@@ -14,12 +15,18 @@
 #include <link.h>
 #endif
 
+#ifndef MAP_ANONYMOUS
+#define MAP_ANONYMOUS MAP_ANON
+#endif
+
 #define MAX_BLOCKS (1u << 25)
 #define MAX_MODULES 64
 
 // Counts stop at the largest value. Threads that enter a block together may lose a count: they
-// do not synchronize, which would slow every block.
-static uint32_t hits[MAX_BLOCKS];
+// do not synchronize, which would slow every block. The counts are in memory a copy made by `fork`
+// shares, so the blocks a copy runs before it replaces itself with another program (the library's
+// code that starts one) reach the report of this process.
+static uint32_t *hits;
 static uint32_t next_id = 1;
 static struct { uint32_t first, count; const uintptr_t *pcs; } modules[MAX_MODULES];
 static int module_count, registered;
@@ -171,6 +178,9 @@ void __sanitizer_cov_trace_pc_guard_init(uint32_t *start, uint32_t *stop) {
     if (start == stop || *start) return;
     if (!registered) {
         registered = 1;
+        hits = mmap(NULL, sizeof(uint32_t) * MAX_BLOCKS, PROT_READ | PROT_WRITE,
+                    MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+        if (hits == MAP_FAILED) abort();
         const char *dir = getenv("JAIC_COVERAGE_DIR");
         if (dir && *dir) snprintf(directory, sizeof directory, "%s", dir);
         else if (!getcwd(directory, sizeof directory)) strcpy(directory, ".");

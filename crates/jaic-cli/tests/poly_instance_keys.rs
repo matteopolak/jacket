@@ -15,7 +15,15 @@ fn defined(exe: &std::path::Path) -> Vec<String> {
         .lines()
         .filter_map(
             |line| match line.split_whitespace().collect::<Vec<_>>()[..] {
-                [_, "t" | "T", name] => Some(name.to_string()),
+                [_, "t" | "T", name] => {
+                    // Mach-O puts an underscore before every C symbol.
+                    Some(
+                        name.strip_prefix('_')
+                            .filter(|_| cfg!(target_vendor = "apple"))
+                            .unwrap_or(name)
+                            .to_string(),
+                    )
+                }
                 _ => None,
             },
         )

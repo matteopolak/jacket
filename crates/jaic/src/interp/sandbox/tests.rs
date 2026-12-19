@@ -1341,3 +1341,64 @@ fn symbolic_links_are_followed_by_paths_and_reported_by_lstat_and_readlink() {
     assert_eq!(call(&mut h, "symlink", &[ptr(&a), ptr(&b)]), 0);
     assert_eq!(stat_of(&mut h, "stat", ptr(&a)), Err(40));
 }
+
+/// A 32-bit program's `argv` is an array of 4-byte pointers, and the child it starts gets all of them.
+#[test]
+#[cfg(unix)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the guest's memory is a host buffer, written through its own address"
+)]
+fn a_narrow_programs_arguments_reach_the_child() {
+    use crate::interp::addresses::AddressMap;
+    use crate::target::{Target, TargetCpu, TargetOs};
+
+    let mut h = host();
+    let mut memory = vec![0u8; 4096];
+    let base = memory.as_mut_ptr() as u64;
+    let layout = Target::new(TargetOs::Linux, TargetCpu::X86).data_layout();
+    let addresses = AddressMap::window(base, 4, 0, 1 << 20);
+
+    h.run_processes = true;
+    h.set_file_target(TargetOs::Linux);
+    h.set_cpu(TargetCpu::X86);
+
+    // The strings from offset 256, the argument array at 128, the file actions at 512, the process id at 600.
+    let strings = ["/bin/sh", "-c", "exit 7"];
+    let mut at = 256;
+    let mut offsets = Vec::new();
+
+    for text in strings {
+        memory[at..at + text.len()].copy_from_slice(text.as_bytes());
+        offsets.push(at as u32);
+        at += text.len() + 1;
+    }
+
+    for (i, offset) in offsets.iter().enumerate() {
+        memory[128 + 4 * i..132 + 4 * i].copy_from_slice(&offset.to_le_bytes());
+    }
+
+    let (actions, pid, status) = (512, 600, 604);
+
+    let waited = super::guest::with_memory(
+        crate::program_memory::ProgramMemory::for_tests(),
+        addresses,
+        layout,
+        || {
+            assert_eq!(call(&mut h, "posix_spawn_file_actions_init", &[actions]), 0);
+            let spawned = call(&mut h, "posix_spawnp", &[pid, 256, actions, 0, 128, 0]);
+
+            assert_eq!(spawned, 0, "the child starts");
+            let id = read_u32(pid);
+
+            assert_eq!(
+                call(&mut h, "waitpid", &[u64::from(id), status, 0]),
+                u64::from(id)
+            );
+            read_u32(status)
+        },
+    );
+
+    // A normal exit with code 7.
+    assert_eq!(waited, 7 << 8);
+}

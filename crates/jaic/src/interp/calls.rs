@@ -741,6 +741,19 @@ impl Interp {
                     },
                 );
             }
+            Hook::Lanes(spec) => {
+                let spec = crate::ir::LaneSpec::unpack(spec);
+                // The operands are the last arguments, after the context pointer if any.
+                let (vectors, scalar, to_memory) = spec.operands();
+                let operands = vectors + usize::from(scalar) + usize::from(to_memory);
+                let result = self.lane_op(spec, &args[args.len() - operands..])?;
+
+                return Ok(if to_memory {
+                    Rets::default()
+                } else {
+                    Rets::one(result)
+                });
+            }
         }
 
         Ok(Rets::default())

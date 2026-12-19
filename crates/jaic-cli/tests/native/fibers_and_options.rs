@@ -379,6 +379,7 @@ fn fibers_switch_stacks_on_i686() {
     let source = repo_root().join("tests/compiler/native/fibers/switch.jai");
     let exe = dir.join("switch-i686");
     let build = jaic!()
+        .args(["-backend", "llvm"])
         .arg(&source)
         .args(["-target", "i686-unknown-linux-gnu", "-exe"])
         .arg(&exe)

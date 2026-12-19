@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use rustix::event::{PollFd, PollFlags};
 use rustix::io::FdFlags;
 
-use super::guest::{read_u64, write_i32, write_u64};
+use super::guest::{read_u64, read_word, write_i32, write_u64};
 use super::{
     EAGAIN, EBADF, EINVAL, ENOENT, EPERM, LibcFn, SandboxHost, cstr, read_bytes, write_bytes,
 };
@@ -345,16 +345,17 @@ impl SandboxHost {
 
     fn read_argv(&self, mut at: u64) -> Vec<String> {
         let mut argv = Vec::new();
+        let width = u64::from(super::guest::layout().pointer_size);
 
         while at != 0 {
-            let text = read_u64(at);
+            let text = read_word(at);
 
             if text == 0 {
                 break;
             }
 
             argv.push(cstr(text));
-            at += 8;
+            at += width;
         }
 
         argv

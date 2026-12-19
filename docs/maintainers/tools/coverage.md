@@ -55,6 +55,6 @@ A native process finds a test's blocks by comparing the counts at each mark, so 
 ## Compile, run, ingest and report
 
 1. **Compile.** After optimization, LLVM's `sancov-module` pass numbers every basic block (`trace-pc-guard` plus `pc-table`, level 2; `set_coverage_options` in `crates/jaic-llvm/src/lib.rs`). `-coverage` travels in the sanitizer list, so it shares the single-codegen-unit rule and `.dSYM` of sanitized builds.
-2. **Run.** `crates/jaic-native/runtime/coverage.c` counts each block. At exit it writes `<dir>/<exe>.<pid>.cov` with un-slid addresses.
+2. **Run.** `crates/jaic-native/runtime/coverage.c` counts each block. At exit it writes `<dir>/<exe>.<pid>.cov` with un-slid addresses. The counts live in memory a `fork` shares, so the lines a copy runs before it replaces itself with another program (how the library starts programs) count in the process that made it.
 3. **Ingest.** `report.py ingest` maps blocks to lines through the DWARF line table (`llvm-dwarfdump`) and names function entries with `llvm-symbolizer`. It produces one JSON per source file. `jaic_sweep.py --coverage DIR` does this after each native run.
 4. **Report.** `report.py report DIR` merges the JSON files and prints the table.

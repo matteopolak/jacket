@@ -34,6 +34,10 @@ pub enum Hook {
     /// A retained private syntax metadata query; the flag says whether the
     /// procedure takes a context pointer.
     Meta(crate::build::MetaOp, bool),
+    /// A vector operation of `Extensions/SIMD` (a `@Lanes` procedure): the call is answered
+    /// with the operation on the vectors in memory, without entering the procedure.
+    /// The `ir::LaneSpec`, packed.
+    Lanes(u32),
 }
 
 impl Hook {

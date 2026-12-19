@@ -154,6 +154,8 @@ mod interp_division;
 mod interp_fused_ops;
 #[path = "interp_inline.rs"]
 mod interp_inline;
+#[path = "interp_lanes.rs"]
+mod interp_lanes;
 #[path = "interp_native_frame.rs"]
 mod interp_native_frame;
 #[path = "interp_stack_trace.rs"]

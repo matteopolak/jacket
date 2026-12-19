@@ -36,13 +36,18 @@ pub(crate) const COLD_NOTE: &str = "Cold";
 /// The note `@GrowsArray` on a procedure that may reallocate the array it is given.
 pub(crate) const GROWS_ARRAY_NOTE: &str = "GrowsArray";
 
+/// The note `@Lanes("op")` on a vector operation of `Extensions/SIMD`: the interpreter runs a call
+/// of it as the one operation `op` names (`ir::LaneOp`) instead of the loop in its body.
+pub(crate) const LANES_NOTE: &str = "Lanes";
+
 /// The notes the compiler reads itself, by name (the text before any `(`).
-pub const COMPILER_NOTES: [&str; 7] = [
+pub const COMPILER_NOTES: [&str; 8] = [
     SECTION_NOTE,
     MODULE_ASM_NOTE,
     INTERRUPT_NOTE,
     COLD_NOTE,
     GROWS_ARRAY_NOTE,
+    LANES_NOTE,
     crate::format_string::PRINT_LIKE_NOTE,
     crate::interpolate::NOTE,
 ];
