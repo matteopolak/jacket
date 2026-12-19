@@ -867,6 +867,19 @@ class Tiers(unittest.TestCase):
             platforms, {"linux-x64", "linux-arm64", "macos-arm64", "macos-x64"}
         )
 
+    def test_compiler_legs_are_named_by_platform_like_the_other_jobs(self):
+        names = {
+            "ubuntu-24.04": "linux-x64",
+            "ubuntu-24.04-arm": "linux-arm64",
+            "macos-15": "macos-arm64",
+            "macos-15-intel": "macos-x64",
+        }
+        for full in (False, True):
+            for leg in ci_changes.test_matrix(full):
+                self.assertEqual(leg["platform"], names[leg["runner"]])
+        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("name: compiler (${{ matrix.platform }}, ", text)
+
     def test_host_independent_work_runs_on_linux_x64_only(self):
         legs = ci_changes.test_matrix(True)
         for part in ("jai", "portability", "lint-windows", "lint-macos", "wasm32", "cross"):

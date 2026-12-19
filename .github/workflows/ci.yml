@@ -389,7 +389,7 @@ jobs:
   test:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'test')
-    name: compiler (${{ matrix.runner }}, ${{ matrix.part }}${{ matrix.shard != '1/1' && format(' {0}', matrix.shard) || '' }})
+    name: compiler (${{ matrix.platform }}, ${{ matrix.part }}${{ matrix.shard != '1/1' && format(' {0}', matrix.shard) || '' }})
     strategy:
       fail-fast: false
       matrix:

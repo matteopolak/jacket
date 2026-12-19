@@ -84,10 +84,10 @@ MANUAL_ONLY = {"images-ui-intel", "image-conformance"}
 # The nightly run (and a manual run, unless its `tier` input is `fast`) is the full tier, which adds
 # everything the fast tier leaves out: Linux arm64 and macOS Intel, -O2 sweeps, sanitizer -O2, the
 # macOS tooling and language-server tests, and the native tests built in four parts.
-X64 = {"runner": "ubuntu-24.04", "architecture": "x86_64"}
-ARM = {"runner": "ubuntu-24.04-arm", "architecture": "aarch64"}
-MAC = {"runner": "macos-15", "architecture": "arm64"}
-INTEL = {"runner": "macos-15-intel", "architecture": "x86_64"}
+X64 = {"platform": "linux-x64", "runner": "ubuntu-24.04", "architecture": "x86_64"}
+ARM = {"platform": "linux-arm64", "runner": "ubuntu-24.04-arm", "architecture": "aarch64"}
+MAC = {"platform": "macos-arm64", "runner": "macos-15", "architecture": "arm64"}
+INTEL = {"platform": "macos-x64", "runner": "macos-15-intel", "architecture": "x86_64"}
 
 # On macOS the fast tier runs only the crates whose tests depend on the host: the compiler, its
 # backend and the test runner.
@@ -338,9 +338,9 @@ def direct_matrix(full):
 def direct_default_matrix(full):
     """The legs of `direct-default`: Linux x64, which also runs arm64 Linux under qemu; the full
     tier adds Linux arm64, macOS arm64 and Windows x64 and arm64."""
-    legs = [dict(X64, platform="linux-x64")]
+    legs = [dict(X64)]
     if full:
-        legs += [dict(ARM, platform="linux-arm64"), dict(MAC, platform="macos-arm64")]
+        legs += [dict(ARM), dict(MAC)]
         legs += [dict(WINDOWS[cpu], cpu=cpu, platform=f"windows-{cpu}") for cpu in ("x64", "arm64")]
     return legs
 

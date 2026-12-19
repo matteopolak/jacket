@@ -26,7 +26,7 @@ INSTA_UPDATE=always tools/dev/cargo-slot nextest run -p jaic-cli --test visualiz
 
 Addresses print as `0x…`. A test whose debugger is missing, or cannot run a program (lldb on macOS without debugging permission), skips with a note saying how to install it. `JACKET_TEST_REQUIRE_DEBUGGERS=1` makes it fail instead. These CI legs set it:
 
-- `compiler (ubuntu-24.04)` and `compiler (macos-15)`, on their first Rust shard. The step is "Debugger visualizers", which installs `gdb` and `lldb` on Linux.
+- `compiler (linux-x64)` and `compiler (macos-arm64)`, on their first Rust shard. The step is "Debugger visualizers", which installs `gdb` and `lldb` on Linux.
 - `jaic on Windows`, step "Debugger visualizers (cdb)", with cdb from the runner's Windows SDK.
 
 To check GDB or Linux LLDB on a Mac, build the fixture for `aarch64-unknown-linux-gnu` (`jacket toolchain add aarch64-unknown-linux-gnu` first) and run the debugger in an arm64 Ubuntu container ([Linux container](../../tools/linux-container.md)) with `apt-get install gdb lldb`.
