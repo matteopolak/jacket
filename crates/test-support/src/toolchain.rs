@@ -66,6 +66,11 @@ fn lookup() -> Lookup<'static> {
 pub fn buildable(triple: &str) -> bool {
     let target = jaic::target::Target::parse(triple).unwrap_or_else(|e| panic!("{e}"));
 
+    if let Some(reason) = host_cannot_build(target) {
+        skip(&format!("cannot build for {triple}: {reason}"));
+        return false;
+    }
+
     let lookup = lookup();
     let overrides = Overrides::from_env();
     let mut problems = Vec::new();
@@ -94,6 +99,15 @@ pub fn buildable(triple: &str) -> bool {
     assert!(!strict(), "cannot build for {triple} on this host:\n{text}");
     skip(&format!("cannot build for {triple}:\n{text}"));
     false
+}
+
+/// Why `jaic` on this host can never build for `target`, whatever tools are installed: a limit
+/// of the host, not a missing tool, so a [`strict`] run skips too.
+///
+/// The Windows `jaic` links an LLVM without the AVR backend (docs/targets/embedded.md).
+fn host_cannot_build(target: jaic::target::Target) -> Option<&'static str> {
+    (cfg!(windows) && target.cpu == jaic::target::TargetCpu::Avr)
+        .then_some("the LLVM the Windows jaic links has no AVR backend")
 }
 
 /// [`buildable`], under the name callers that need the builtins used when other freestanding
@@ -592,5 +606,13 @@ mod tests {
     fn a_target_is_buildable_when_the_host_can_link_it() {
         // The host's own target always links where the tests run.
         assert!(buildable(&jaic::target::Target::host().to_string()));
+    }
+
+    #[test]
+    fn only_the_windows_jaic_lacks_the_avr_backend() {
+        let avr = jaic::target::Target::parse("avr-none-elf").unwrap();
+
+        assert_eq!(host_cannot_build(avr).is_some(), cfg!(windows));
+        assert!(host_cannot_build(jaic::target::Target::host()).is_none());
     }
 }
