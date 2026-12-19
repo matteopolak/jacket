@@ -279,7 +279,7 @@ impl Interp {
 
     /// Fill `out` from the vector at `addr`. Like a load, it goes through the program's own
     /// pointer: only an address in the never-mapped first page is refused.
-    fn read_lanes(&self, addr: u64, out: &mut [u8]) -> Res<()> {
+    pub(super) fn read_lanes(&self, addr: u64, out: &mut [u8]) -> Res<()> {
         if addr < 4096 {
             return self.null_trap(null_access("read", addr));
         }
