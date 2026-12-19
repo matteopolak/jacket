@@ -106,6 +106,22 @@ def report_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
 
+MISSING_LIBRARY = re.compile(
+    r"cannot find -l\S+|unable to find library \S+|library not found for \S+"
+    r"|cannot open input file '[^']+\.lib'|could not open '[^']+\.lib'",
+    re.IGNORECASE,
+)
+
+
+def missing_library(output: str):
+    """The linker's complaint that a system library is not installed, or None.
+
+    Covers the GNU, Apple and Microsoft linkers: `missing_library("LINK : fatal error LNK1181: cannot
+    open input file 'sdl2.lib'")` matches the quoted import library.
+    """
+    return MISSING_LIBRARY.search(output)
+
+
 def bench(jaic: Path, env: dict, scratch: Path) -> tuple[bool, str, list[str]]:
     """Builds each gate workload in the bench sandbox with `-backend direct`."""
     # The bench modules import each other as scripts do, from their own folder.
@@ -136,7 +152,7 @@ def bench(jaic: Path, env: dict, scratch: Path) -> tuple[bool, str, list[str]]:
         out = done.stdout + done.stderr
         text.append(out)
         # A link that fails for a system library the machine lacks still compiled everything.
-        missing = re.search(r"cannot find -l\S+|unable to find library \S+|library not found for \S+", out)
+        missing = missing_library(out)
         if done.returncode and missing:
             failed.append(f"{name}: compiled; the link lacks a system library ({missing.group(0)})")
         elif done.returncode:

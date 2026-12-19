@@ -22,6 +22,16 @@ RUN = """\
 
 
 class ReportTests(unittest.TestCase):
+    def test_a_missing_system_library_is_named_by_each_linker(self):
+        for message in (
+            "ld: cannot find -lSDL2",
+            "ld: library not found for -lSDL2",
+            "LINK : fatal error LNK1181: cannot open input file 'sdl2.lib'",
+            "lld-link: error: could not open 'sdl2.lib': no such file or directory",
+        ):
+            self.assertTrue(direct_default.missing_library(message), message)
+        self.assertFalse(direct_default.missing_library("error: unresolved external symbol main"))
+
     def test_a_refused_build_counts_once_per_test_by_reason(self):
         self.assertEqual(
             dict(direct_default.refusals(RUN)),
