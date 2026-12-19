@@ -41,7 +41,8 @@
 #import "internal/process-environment";
 
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/kernel";
+    Windows_Errors :: #import "internal/bindings/windows-api/errors";
 } else {
     Posix_Api_Errno :: #import "internal/bindings/posix/errno";
     Posix_Api_Set_Errno :: #import "internal/errno-write";

@@ -118,7 +118,8 @@ close_library :: (library: *Shared_Library) {
         return copy_string(to_string(message),, temp);
     }
 } else #if OS == .WINDOWS {
-    Win :: #import "Windows";
+    // Only the kernel declarations: all of `Windows` would parse most of the Windows API in every program that imports System.
+    Win :: #import "internal/bindings/windows-api/kernel";
 
     // The system's text for an error code, without its trailing line break.
     windows_message :: (code: u32) -> string {

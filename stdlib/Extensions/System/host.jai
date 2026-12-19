@@ -32,5 +32,5 @@ process_id :: () -> s64 {
 
 #scope_file
 Sys :: #import "System";
-#if OS == .WINDOWS Native :: #import "Windows";
+#if OS == .WINDOWS Native :: #import "internal/bindings/windows-api/kernel";
 else Native :: #import "internal/bindings/posix/files";

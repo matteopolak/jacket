@@ -19,7 +19,6 @@
 #if CPU == .X64 M64 :: #import "Machine_X64";
 
 #if OS == .WINDOWS {
-    Windows :: #import "Windows";
     #load "windows.jai";
 } else {
     #load "unix.jai";

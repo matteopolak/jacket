@@ -394,17 +394,23 @@ fn the_rules_do_not_walk_a_procedures_body_again_for_its_variables() {
 /// without it.
 #[test]
 fn importing_system_does_not_declare_the_whole_c_library() {
-    let empty = allocations("main :: () {}\n", "total");
-    let system = allocations(
-        "System :: #import \"Extensions/System\";\nmain :: () { System.process_id(); }\n",
-        "total",
-    );
+    // The host, and Windows, whose `System` asks for the kernel declarations it uses, not every Windows declaration.
+    for arguments in [&[][..], &["-os", "windows", "-cpu", "x64"][..]] {
+        let empty = counts_for("main :: () {}\n", &[], "total", arguments).0;
+        let system = counts_for(
+            "System :: #import \"Extensions/System\";\nmain :: () { System.process_id(); }\n",
+            &[],
+            "total",
+            arguments,
+        )
+        .0;
 
-    println!("empty {empty} blocks, system {system} blocks");
-    assert!(
-        system * 10 < empty * 16,
-        "importing System costs {system} blocks, an empty program {empty}"
-    );
+        println!("{arguments:?}: empty {empty} blocks, system {system} blocks");
+        assert!(
+            system * 10 < empty * 16,
+            "importing System {arguments:?} costs {system} blocks, an empty program {empty}"
+        );
+    }
 }
 
 /// Deflate takes its checksums from `Digest.crc32` and `Digest.adler32`, not from a hasher of `Digest.checksum`: a
