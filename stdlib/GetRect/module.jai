@@ -26,7 +26,7 @@
 #load "../internal/numerics/ui_editor.jai";
 
 #if OS == .WINDOWS {
-    Windows :: #import "Windows";
+    Windows :: #import "internal/bindings/windows-api/types";
 }
 
 #scope_module

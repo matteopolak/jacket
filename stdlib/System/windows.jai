@@ -131,7 +131,7 @@ get_path_of_running_executable :: () -> string {
 // assert(description.count >= 0);
 // ```
 // Sources: [@rluba/hyperserve, module.jai:1824], [@rluba/wait_group, module.jai:580], [@pursche/wait_group, module.jai:763]
-get_error_value :: inline () -> Windows_Api.OS_Error_Code #no_context {
+get_error_value :: inline () -> u32 #no_context {
     return Windows_Api.GetLastError();
 }
 
@@ -141,7 +141,7 @@ get_error_value :: inline () -> Windows_Api.OS_Error_Code #no_context {
 // assert(get_error_string(get_error_value()).count >= 0);
 // ```
 // Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 0:25:04], [@rluba/wait_group, module.jai:586], [@rluba/bureaucrat, example/example.jai:24]
-get_error_string :: (error_code: Windows_Api.OS_Error_Code) -> string {
+get_error_string :: (error_code: u32) -> string {
     buffer: *u16;
     count := Windows_Api.FormatMessageW(0x100 | 0x1000 | 0x200, null, error_code, 0, cast(*u16) *buffer, 0, null);
 
@@ -161,7 +161,7 @@ get_error_string :: (error_code: Windows_Api.OS_Error_Code) -> string {
 // assert(message.count >= 0);
 // ```
 // Sources: [@jblow-stream-2022-07-09-lets-experiment-most-scary-tearunners-flavors, 2:05:34], [@rluba/wait_group, module.jai:78], [@gmoshkin/dotfiles, jai/aliases.jai:78]
-get_error_value_and_string :: () -> (error_code: Windows_Api.OS_Error_Code, description: string) {
+get_error_value_and_string :: () -> (error_code: u32, description: string) {
     code := Windows_Api.GetLastError();
     return code, get_error_string(code);
 }
@@ -267,7 +267,7 @@ get_number_of_processors :: ($type: Processors.Processor_Kind = .PERFORMANCE_LOG
 ERROR_INSUFFICIENT_BUFFER :: 122;
 ERROR_BUFFER_OVERFLOW :: 111;
 
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Text :: #import "internal/files/windows-text";
 
 advapi32 :: #system_library "advapi32"; @native(external)

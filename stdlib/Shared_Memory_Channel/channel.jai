@@ -65,7 +65,7 @@ reader_create_channel :: (name: string, bytes: s64) -> (success: bool, channel: 
             return false, .{};
         }
 
-        if code == Windows_Api.ERROR_ALREADY_EXISTS return false, .{};
+        if code == Windows_Api_Errors.ERROR_ALREADY_EXISTS return false, .{};
 
         view = Windows_Api.MapViewOfFile(mapping, Windows_Api.FILE_MAP_ALL_ACCESS, 0, 0, 0);
         if !view {
@@ -368,7 +368,7 @@ reader_done_with_message :: (message: *Read_Message) -> bool {
 #scope_module
 #import "Basic";
 #import "internal/shared-memory";
-#if OS == .WINDOWS Channel_Windows :: #import "internal/bindings/windows-api";
+#if OS == .WINDOWS Channel_Windows :: #import "internal/bindings/windows-api/types";
 
 CHANNEL_WORD :: 0x436d6853;
 MESSAGE_WORD :: 0x323230324d6d6853;

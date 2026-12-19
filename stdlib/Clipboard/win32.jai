@@ -128,7 +128,7 @@ os_clipboard_set_bitmap :: (width: s32, height: s32, pixels: *u8, channels: s32,
 }
 
 #scope_module
-#import "internal/bindings/windows-api";
+#import "internal/bindings/windows-api/user";
 
 owner: HWND;
 

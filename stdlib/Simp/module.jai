@@ -91,7 +91,7 @@ File :: #import "File";
 Window_Type :: WT.Window_Type;
 
 #if OS == .LINUX X :: #import "X11";
-#if OS == .WINDOWS Win :: #import "Windows";
+#if OS == .WINDOWS Win :: #import "internal/bindings/windows-api/types";
 
 WT :: #import "Window_Type";
 

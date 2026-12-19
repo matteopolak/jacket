@@ -80,4 +80,4 @@ Process_Argument_Quoting :: enum {
 }
 
 #scope_file
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";

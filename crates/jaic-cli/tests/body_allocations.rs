@@ -282,10 +282,13 @@ fn procedures_with_a_variant_beside_the_program_share_one_list_of_loaded_files()
     main.push_str("#if false {\n    #load \"other.jai\";\n}\n");
     main.push_str(&format!("main :: () {{\n{calls}}}\n"));
 
-    let (blocks, _) = counts_beside(&main, &beside, "total");
+    // Over the empty program, which on Windows loads declarations that the others do not.
+    let empty = allocations("main :: () {}\n", "total");
+    let (total, _) = counts_beside(&main, &beside, "total");
+    let blocks = total.saturating_sub(empty);
 
-    println!("{blocks} blocks");
-    assert!(blocks < 180_000, "{blocks} blocks");
+    println!("{blocks} blocks over the empty program");
+    assert!(blocks < 95_000, "{blocks} blocks over the empty program");
 }
 
 /// A pointer type is checked in a function context that the next constant or type reuses, so a
@@ -394,17 +397,61 @@ fn the_rules_do_not_walk_a_procedures_body_again_for_its_variables() {
 /// without it.
 #[test]
 fn importing_system_does_not_declare_the_whole_c_library() {
-    let empty = allocations("main :: () {}\n", "total");
-    let system = allocations(
-        "System :: #import \"Extensions/System\";\nmain :: () { System.process_id(); }\n",
-        "total",
-    );
+    // The host, and Windows, whose `System` asks for the kernel declarations it uses, not every Windows declaration.
+    for arguments in [&[][..], &["-os", "windows", "-cpu", "x64"][..]] {
+        let empty = counts_for("main :: () {}\n", &[], "total", arguments).0;
+        let system = counts_for(
+            "System :: #import \"Extensions/System\";\nmain :: () { System.process_id(); }\n",
+            &[],
+            "total",
+            arguments,
+        )
+        .0;
 
-    println!("empty {empty} blocks, system {system} blocks");
-    assert!(
-        system * 10 < empty * 16,
-        "importing System costs {system} blocks, an empty program {empty}"
-    );
+        println!("{arguments:?}: empty {empty} blocks, system {system} blocks");
+        assert!(
+            system * 10 < empty * 16,
+            "importing System {arguments:?} costs {system} blocks, an empty program {empty}"
+        );
+    }
+}
+
+/// A module that calls only a few Windows procedures imports the parts of the Windows declarations that hold them
+/// (`internal/bindings/windows-api/<part>`), not all twelve: the whole of them is about 140 000 blocks. The generated
+/// declarations do the same, reading from their own text which parts they name (`dxgi` imports `types` and `com`).
+/// Each limit is in tenths of the cost of an empty program, which on Windows already loads `kernel` and the parts it
+/// uses.
+#[test]
+fn importing_a_module_does_not_declare_the_whole_windows_api() {
+    let modules = [
+        ("Print_Color", 12),
+        ("Shared_Memory_Channel", 12),
+        ("Unmapping_Allocator", 12),
+        ("Extensions/Service", 12),
+        ("File", 15),
+        ("File_Utilities", 15),
+        ("dxgi", 13),
+        ("d3d12", 17),
+        ("Vulkan", 25),
+        ("GL", 21),
+        ("SDL", 13),
+    ];
+
+    for cpu in ["x64", "arm64"] {
+        let arguments = ["-os", "windows", "-cpu", cpu];
+        let empty = counts_for("main :: () {}\n", &[], "total", &arguments).0;
+
+        for (module, tenths) in modules {
+            let source = format!("M :: #import \"{module}\";\nmain :: () {{}}\n");
+            let blocks = counts_for(&source, &[], "total", &arguments).0;
+
+            println!("{cpu} {module}: empty {empty} blocks, module {blocks} blocks");
+            assert!(
+                blocks * 10 < empty * tenths,
+                "importing {module} on Windows {cpu} costs {blocks} blocks, an empty program {empty}"
+            );
+        }
+    }
 }
 
 /// Deflate takes its checksums from `Digest.crc32` and `Digest.adler32`, not from a hasher of `Digest.checksum`: a

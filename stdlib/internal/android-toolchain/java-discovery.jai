@@ -46,7 +46,7 @@ env_value :: (variable: string) -> string {
 
 #scope_file
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/kernel";
 } else {
     env_library :: #system_library "libc"; @native(external)
     os_getenv :: (name: *u8) -> *u8 #foreign env_library "getenv";

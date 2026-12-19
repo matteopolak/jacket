@@ -108,7 +108,7 @@ create :: (window: Windows_Api.HWND, share: Windows_Api.HGLRC, major: s32, minor
 }
 
 #scope_file
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/user";
 Wgl_Format :: #import "internal/bindings/wgl-format";
 
 libc :: #library,system "c"; @native(external)

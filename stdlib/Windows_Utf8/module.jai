@@ -94,6 +94,6 @@
 
 #scope_file
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/kernel";
     B :: #import "Basic";
 }

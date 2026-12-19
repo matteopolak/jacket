@@ -93,6 +93,10 @@ fn lets_through(filter: &UsingFilter, name: &str) -> bool {
     }
 }
 
+/// The first words of a file that holds, by hand, names the headers define or the generated declarations need, such as
+/// the integer typedefs the generator maps to built-ins: it is part of the binding it sits beside.
+const HAND_WRITTEN_BINDING: &str = "// Binding names written by hand";
+
 /// Every public procedure, struct, enum, alias, type alias, constant and variable of the library in `dir`, and the module
 /// itself, with whether each has docs and an example. The modules it re-exports with
 /// `using Name :: #import "X";` count as its own. Sorted by file and line. Imports are found
@@ -168,7 +172,9 @@ pub fn gaps(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Vec<Entry> {
     let mut bindings: BTreeSet<PathBuf> = parsed_files
         .iter()
         .filter(|(_, text, parsed, ..)| {
-            text.starts_with("// Generated") || declares_bodiless_procs(&parsed.file)
+            text.starts_with("// Generated")
+                || text.starts_with(HAND_WRITTEN_BINDING)
+                || declares_bodiless_procs(&parsed.file)
         })
         .map(|(file, ..)| file.clone())
         .collect();
@@ -614,6 +620,36 @@ mod tests {
                 ("module", "", true, false),
                 ("procedure", "wrapper", false, false)
             ]
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_file_of_hand_written_binding_names_is_a_binding() {
+        let dir = library(
+            "hand-written-names",
+            &[
+                (
+                    "module.jai",
+                    "// Wrapper.\n\n#load \"names.jai\";\n#load \"other.jai\";\nwrapper :: () {}\n",
+                ),
+                (
+                    "names.jai",
+                    "// Binding names written by hand beside the generated ones.\n\nDWORD :: u32;\n",
+                ),
+                (
+                    "other.jai",
+                    "// Support.\n\nOTHER :: u32;\nhelper :: () {}\n",
+                ),
+            ],
+        );
+        let found = gaps(&dir, Path::new("/nowhere"), &[]);
+        let names: Vec<&str> = found.iter().map(|e| e.symbol.as_str()).collect();
+
+        assert!(!names.contains(&"DWORD"), "{names:?}");
+        assert!(
+            names.contains(&"helper") && names.contains(&"OTHER"),
+            "{names:?}"
         );
         let _ = std::fs::remove_dir_all(dir);
     }

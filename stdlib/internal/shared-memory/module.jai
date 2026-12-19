@@ -91,4 +91,4 @@ ring_cursors :: inline (header: *Region_Header) -> *Ring_Cursors {
 }
 
 #scope_file
-#if OS == .WINDOWS Channel_Native :: #import "internal/bindings/windows-api";
+#if OS == .WINDOWS Channel_Native :: #import "internal/bindings/windows-api/types";

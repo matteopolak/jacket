@@ -130,10 +130,15 @@ output_path :: (relative: string) -> string {
 #import "Basic";
 
 #if OS == .WINDOWS {
-    Windows :: #import "Windows";
     #import "Windows_Utf8";
 } else {
     #import "internal/libc";
+}
+
+#if OS == .WINDOWS {
+    // The C runtime's wide environment lookup, declared here so that the program does not load every Windows declaration for it.
+    _wgetenv :: (name: *u16) -> *u16 #c_call #foreign Crt;
+    Crt :: #library,system "ucrt"; @native(external)
 }
 
 read_variable :: (name: string) -> value: string, set: bool {
@@ -141,7 +146,7 @@ read_variable :: (name: string) -> value: string, set: bool {
         wide_name, ok := utf8_to_wide(name,, temp);
         if !ok return "", false;
 
-        wide_value := Windows._wgetenv(cast(*u16) wide_name);
+        wide_value := _wgetenv(cast(*u16) wide_name);
         if !wide_value return "", false;
 
         value, converted := wide_to_utf8(cast(*u16) wide_value,, temp);

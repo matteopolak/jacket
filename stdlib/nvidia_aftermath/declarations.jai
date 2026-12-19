@@ -7,7 +7,7 @@
 #import "Vulkan";
 
 #if OS == .WINDOWS {
-    #import "Windows";
+    #import "internal/bindings/windows-api/com";
     #import "d3d11";
     #import "d3d12";
 }

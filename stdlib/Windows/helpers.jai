@@ -1,15 +1,7 @@
-// Written by hand beside the generated declarations: the constants the headers spell as pointer casts,
-// names for types the generator maps to built-ins, GUID comparison and parsing, the COM base interface the
-// hand-written COM modules build on, and the C runtime and ntdll entry points that no pinned header declares.
-
-DWORD :: u32;
-WORD :: u16;
-size_t :: u64;
-REFGUID :: *GUID;
-REFIID :: *IID;
-
-// `OS_Error_Code` is the type of a system error code: the `u32` that `GetLastError` returns.
-OS_Error_Code :: u32;
+// Written by hand beside the generated declarations: the timeout constant, GUID parsing, the success tests of an
+// `HRESULT`, and the C runtime and ntdll entry points that no pinned header declares. The names for built-in types, the
+// cursor identifiers and the device interface GUIDs sit in the parts that use them (`types/extras.jai`,
+// `user/extras.jai`).
 
 // `WIN_TIMEOUT_INFINITE` is the timeout that never ends, `INFINITE`, for waits such as `GetQueuedCompletionStatus`.
 //
@@ -17,32 +9,6 @@ OS_Error_Code :: u32;
 // assert(WIN_TIMEOUT_INFINITE == 0xffff_ffff);
 // ```
 WIN_TIMEOUT_INFINITE :: INFINITE;
-
-// winuser.h: MAKEINTRESOURCEW of the cursor identifiers.
-IDC_ARROW :: cast(*u16) 32512;
-IDC_IBEAM :: cast(*u16) 32513;
-IDC_WAIT :: cast(*u16) 32514;
-IDC_CROSS :: cast(*u16) 32515;
-IDC_UPARROW :: cast(*u16) 32516;
-IDC_SIZE :: cast(*u16) 32640;
-IDC_ICON :: cast(*u16) 32641;
-IDC_SIZENWSE :: cast(*u16) 32642;
-IDC_SIZENESW :: cast(*u16) 32643;
-IDC_SIZEWE :: cast(*u16) 32644;
-IDC_SIZENS :: cast(*u16) 32645;
-IDC_SIZEALL :: cast(*u16) 32646;
-IDC_NO :: cast(*u16) 32648;
-IDC_HAND :: cast(*u16) 32649;
-IDC_APPSTARTING :: cast(*u16) 32650;
-IDC_HELP :: cast(*u16) 32651;
-IDC_PIN :: cast(*u16) 32671;
-IDC_PERSON :: cast(*u16) 32672;
-
-// The HID device interface class, {4D1E55B2-F16F-11CF-88CB-001111000030}.
-GUID_DEVINTERFACE_HID :: GUID.{ 0x4d1e55b2, 0xf16f, 0x11cf, .[0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30] };
-
-// The identifier of an Xbox controller's device interface, as the controller's driver publishes it.
-XBOX_GUID :: GUID.{ 0xec87f1e3, 0xc13b, 0x4100, .[0xb5, 0xf7, 0x8b, 0x84, 0xd5, 0x42, 0x60, 0xcb] };
 
 // The GUID that `text` spells in registry form, `XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX` in hex digits of either case,
 // with or without the surrounding braces. The second result is false, and the GUID zero, when the text is not one.

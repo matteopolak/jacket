@@ -145,7 +145,7 @@ native_wait :: (child: *Process, timeout_ms: s64 = -1) -> success: bool, done: b
     handles := Windows_Api.HANDLE.[child.info.hProcess];
     status := wait_handles(1, handles.data, timeout_ms);
 
-    if status == Windows_Api.WAIT_TIMEOUT return true, false, 0;
+    if status == Windows_Errors.WAIT_TIMEOUT return true, false, 0;
     if status != 0 return false, false, 0;
 
     code: u32;
@@ -213,7 +213,7 @@ native_write_input :: (child: *Process, data: [] u8) -> bool, s64 {
         ok := Windows_Api.WriteFile(stream.handle, data.data + total, chunk, null, stream.overlapped);
 
         if ok == 0 {
-            if Windows_Api.GetLastError() != Windows_Api.ERROR_IO_PENDING return false, total;
+            if Windows_Api.GetLastError() != Windows_Errors.ERROR_IO_PENDING return false, total;
 
             operation_state(stream).pending = true;
 
@@ -252,7 +252,7 @@ native_read_pair :: (child: *Process, output: [] u8, error: [] u8, timeout_ms: s
 
     if count > 0 && out_count == 0 && err_count == 0 && out_ok && err_ok {
         status := wait_handles(count, handles.data, timeout_ms);
-        waited = status < count || status == Windows_Api.WAIT_TIMEOUT;
+        waited = status < count || status == Windows_Errors.WAIT_TIMEOUT;
     }
 
     out_finished, out_extra := finish_read(*child.output);
@@ -435,7 +435,7 @@ wait_handles :: (count: u32, handles: *Windows_Api.HANDLE, milliseconds: s64) ->
         chunk := cast(u32) min(remaining, cast(s64) 0xfffffffe);
         status := Windows_Api.WaitForMultipleObjects(count, handles, 0, chunk);
 
-        if status != Windows_Api.WAIT_TIMEOUT return status;
+        if status != Windows_Errors.WAIT_TIMEOUT return status;
 
         remaining -= chunk;
     }
@@ -499,10 +499,10 @@ pipe_pair :: (stream: *Process.Pipe, is_input: bool) -> bool, Windows_Api.HANDLE
     connected := Windows_Api.ConnectNamedPipe(stream.handle, stream.overlapped);
     if connected == 0 {
         code := Windows_Api.GetLastError();
-        if code == Windows_Api.ERROR_IO_PENDING {
+        if code == Windows_Errors.ERROR_IO_PENDING {
             transferred: u32;
             connected = Windows_Api.GetOverlappedResult(stream.handle, stream.overlapped, *transferred, 1);
-        } else if code == Windows_Api.ERROR_PIPE_CONNECTED connected = 1;
+        } else if code == Windows_Errors.ERROR_PIPE_CONNECTED connected = 1;
 
         if connected == 0 {
             checked_close(client);
@@ -553,12 +553,12 @@ begin_read :: (stream: *Process.Pipe, buffer: [] u8) -> bool, s64 {
     }
 
     code := Windows_Api.GetLastError();
-    if code == Windows_Api.ERROR_BROKEN_PIPE {
+    if code == Windows_Errors.ERROR_BROKEN_PIPE {
         stream.eof = true;
         return true, 0;
     }
 
-    if code != Windows_Api.ERROR_IO_PENDING return false, 0;
+    if code != Windows_Errors.ERROR_IO_PENDING return false, 0;
 
     operation_state(stream).pending = true;
 
@@ -586,8 +586,8 @@ finish_read :: (stream: *Process.Pipe) -> bool, s64 {
 
     if ok != 0 return true, received;
 
-    if code == Windows_Api.ERROR_BROKEN_PIPE stream.eof = true;
-    if code == Windows_Api.ERROR_BROKEN_PIPE || code == ERROR_OPERATION_ABORTED return true, 0;
+    if code == Windows_Errors.ERROR_BROKEN_PIPE stream.eof = true;
+    if code == Windows_Errors.ERROR_BROKEN_PIPE || code == ERROR_OPERATION_ABORTED return true, 0;
 
     return false, 0;
 }

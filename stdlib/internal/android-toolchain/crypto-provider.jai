@@ -268,7 +268,7 @@ else C_Long :: s64;
     else LIBCRYPTO_FILE :: "libcrypto-3-x64.dll";
     LIBCRYPTO_INSTALL_HINT :: "Install OpenSSL 3 and add the folder that holds it to PATH.";
 
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/kernel";
 
     libcrypto_open :: (name: string) -> *void {
         return Windows_Api.LoadLibraryA(temp_c_string(name));

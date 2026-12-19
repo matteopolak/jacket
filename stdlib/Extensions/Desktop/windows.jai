@@ -242,7 +242,7 @@ native_file_dialog :: (window: WT.Window_Type, kind: Dialog_Kind, directory: str
 }
 
 #scope_module
-W :: #import "Windows";
+W :: #import "internal/bindings/windows-api/user";
 Text :: #import "internal/files/windows-text";
 
 ole32 :: #library,system "ole32"; @native(external)

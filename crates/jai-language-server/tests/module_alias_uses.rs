@@ -10,7 +10,7 @@ fn probe() {
     let module = root.join("internal/input/windows-devices/module.jai");
     let (main, module) = (main.canonicalize().unwrap(), module.canonicalize().unwrap());
     let windows = root
-        .join("internal/bindings/windows-api/module.jai")
+        .join("internal/bindings/windows-api/user/module.jai")
         .canonicalize()
         .unwrap();
     let text = std::fs::read_to_string(&module).unwrap();
@@ -58,17 +58,16 @@ fn probe() {
                     found[0]
                         .uri
                         .ends_with(windows.file_name().unwrap().to_str().unwrap())
-                        && found[0].uri.contains("/windows-api/"),
+                        && found[0].uri.contains("/windows-api/user/"),
                     "{label}: `Windows_Api` at {position:?} went to {}",
                     found[0].uri
                 );
                 let hover = session.hover(&uri, position).unwrap().unwrap();
 
                 assert!(
-                    hover
-                        .contents
-                        .value
-                        .starts_with("Windows_Api :: #import \"internal/bindings/windows-api\""),
+                    hover.contents.value.starts_with(
+                        "Windows_Api :: #import \"internal/bindings/windows-api/user\""
+                    ),
                     "{label}: hover of `Windows_Api` at {position:?}: {}",
                     hover.contents.value
                 );

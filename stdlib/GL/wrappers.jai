@@ -464,7 +464,7 @@ binding_context_failure :: () {
 }
 
 #if OS == .WINDOWS {
-    Win :: #import "Windows";
+    Win :: #import "internal/bindings/windows-api/user";
     NativeWGL :: #import "internal/bindings/wgl";
 
     HWND :: Win.HWND;

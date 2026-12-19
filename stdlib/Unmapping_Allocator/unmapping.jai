@@ -108,7 +108,7 @@ Wrapper_Allocation :: struct {
 }
 
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/kernel";
     S :: #import "System";
 
     OS_Error_Code :: Windows_Api.OS_Error_Code;

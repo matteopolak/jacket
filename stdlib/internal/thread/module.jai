@@ -21,7 +21,8 @@ else #load "synchronization.jai";
 #import "Basic";
 
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/kernel";
+    Windows_Api_Errors :: #import "internal/bindings/windows-api/errors";
 } else {
     Posix_Api_Errno :: #import "internal/bindings/posix/errno";
     Posix_Api_Threads :: #import "internal/bindings/posix/threads";

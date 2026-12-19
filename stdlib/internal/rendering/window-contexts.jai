@@ -258,7 +258,7 @@ Lifecycle :: #import "internal/window/lifecycle";
 }
 
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/user";
 
     context_kernel32 :: #library,system "kernel32"; @native(external)
 

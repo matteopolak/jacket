@@ -123,7 +123,7 @@ Iocp_State :: struct {
 
     // After an overlapped call: the packet will come if it succeeded or is pending.
     iocp_started :: (op: *Op, succeeded: bool, error: s64) -> bool {
-        if succeeded || error == Windows_Api.ERROR_IO_PENDING return false;
+        if succeeded || error == Windows_Api_Errors.ERROR_IO_PENDING return false;
 
         return iocp_fail(op, error);
     }
@@ -263,7 +263,7 @@ Iocp_State :: struct {
         error := win_error();
 
         // A read that starts at or beyond the end is a normal end of file.
-        if !succeeded && error == Windows_Api.ERROR_HANDLE_EOF {
+        if !succeeded && error == Windows_Api_Errors.ERROR_HANDLE_EOF {
             op.result = 0;
             op.state = .DONE;
 
@@ -303,7 +303,7 @@ Iocp_State :: struct {
             error := win_error();
 
             // The extended call reports a timeout as either code, depending on the Windows version.
-            assert(error == Windows_Api.WAIT_TIMEOUT || error == Windows_Api.ERROR_TIMEOUT, "Io: GetQueuedCompletionStatusEx failed (%)", error);
+            assert(error == Windows_Api_Errors.WAIT_TIMEOUT || error == Windows_Api_Errors.ERROR_TIMEOUT, "Io: GetQueuedCompletionStatusEx failed (%)", error);
 
             return;
         }
@@ -367,7 +367,7 @@ Iocp_State :: struct {
             case .READ; #through;
             case .WRITE;
                 if error == 0 result = bytes;
-                else if error == Windows_Api.ERROR_HANDLE_EOF result = 0;
+                else if error == Windows_Api_Errors.ERROR_HANDLE_EOF result = 0;
                 else if bytes > 0 && error == E_CANCELED result = bytes;
                 else result = -error;
         }

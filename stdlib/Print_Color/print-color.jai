@@ -264,7 +264,7 @@ native_unlock :: () {
 }
 
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/kernel";
 
     default_console_backend :: () -> Hooks.Console_Hooks {
         return .{ windows_query, windows_apply };

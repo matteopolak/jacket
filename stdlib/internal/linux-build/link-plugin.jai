@@ -6,9 +6,13 @@ F :: #import "File_Utilities";
 P :: #import "Process";
 
 #if OS == .WINDOWS {
-    Host_Api :: #import "internal/bindings/windows-api";
+    // The C runtime's environment lookup, declared here so that the plugin does not load the Windows declarations for it.
+    host_getenv :: (name: *u8) -> *u8 #c_call #foreign Crt "getenv";
+    Crt :: #library,system "ucrt"; @native(external)
 } else {
     Host_Api :: #import "internal/bindings/posix/stdlib";
+
+    host_getenv :: Host_Api.getenv;
 }
 
 Link_Plugin :: struct {
@@ -18,7 +22,7 @@ Link_Plugin :: struct {
 }
 
 toolchain_root :: () -> string {
-    value := Host_Api.getenv("LINUX_MULTIARCH_ROOT");
+    value := host_getenv("LINUX_MULTIARCH_ROOT");
     if !value || value[0] == 0 return normalize_root("C:/UnrealToolchains/v21_clang-15.0.1-centos7");
     return normalize_root(to_string(value));
 }

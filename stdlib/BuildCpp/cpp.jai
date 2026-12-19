@@ -259,7 +259,7 @@ Process :: #import "Process";
 Sys :: #import "System";
 
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/kernel";
     #load "cpp-windows.jai";
 } else {
     Posix_Api_Files :: #import "internal/bindings/posix/files";

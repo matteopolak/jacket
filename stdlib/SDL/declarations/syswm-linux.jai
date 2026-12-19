@@ -4,9 +4,7 @@
 
 #scope_file
 
-#if OS == .WINDOWS {
-    #import "Windows";
-} else #if OS == .LINUX {
+#if OS == .WINDOWS {} else #if OS == .LINUX {
     #import "X11";
 }
 

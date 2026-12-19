@@ -3,7 +3,7 @@
 // of the vtable slots are pointers kept for their offsets.
 
 #scope_file
-W :: #import "Windows";
+W :: #import "internal/bindings/windows-api/com";
 #scope_export
 
 // DSBUFFERDESC.dwFlags
