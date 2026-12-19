@@ -38,6 +38,8 @@ env:
   # A warning in our own crates fails the build on every target (Cargo's `build.warnings`); dependencies' warnings stay capped.
   CARGO_BUILD_WARNINGS: deny
   CARGO_INCREMENTAL: '0'
+  # Python reads and writes UTF-8 on Windows too, as in release-smoke.yml, not the console's code page.
+  PYTHONUTF8: '1'
 jobs:
   release-meta:
     runs-on: ubuntu-24.04
