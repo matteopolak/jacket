@@ -1,3 +1,5 @@
+// test: timeout(600)
+// The interpreter parses every line of the corpus files twice, far slower than a native build, so the default limit is too short.
 // Ours: float parsing and shortest printing give the bits and digits of two published corpora.
 // Float parsing against Nigel Tao's parse-number-fxx-test-data corpus, and shortest printing against exact
 // vectors (the `float-conformance` folder of the output directory, made by tools/conformance/float/fetch.py).
