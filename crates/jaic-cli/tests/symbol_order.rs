@@ -179,7 +179,7 @@ fn function_output(tag: &str, seed: Option<&str>) -> (Vec<u8>, Vec<u8>) {
     assert!(output.status.success(), "{output:?}");
     let built = (
         std::fs::read(&ir).unwrap(),
-        std::fs::read(dir.join("function-keys")).unwrap(),
+        std::fs::read(dir.join(format!("function-keys{}", std::env::consts::EXE_SUFFIX))).unwrap(),
     );
 
     std::fs::remove_dir_all(&dir).unwrap();

@@ -140,14 +140,24 @@ fn a_library_reads_the_context_members_its_host_set() {
         dir.path().join("host.jai"),
         "#import \"Basic\";\n\
          #import \"Alpha\"; #import \"Beta\"; #import \"Gamma\";\n\
-         libc :: #system_library \"libc\";\n\
-         dlopen :: (path: *u8, mode: s32) -> *void #foreign libc;\n\
-         dlsym :: (handle: *void, name: *u8) -> *void #foreign libc;\n\
+         #if OS == .WINDOWS {\n\
+             kernel :: #library,system \"kernel32\";\n\
+             LoadLibraryA :: (path: *u8) -> *void #foreign kernel;\n\
+             GetProcAddress :: (handle: *void, name: *u8) -> *void #foreign kernel;\n\
+             open_library :: (path: *u8) -> *void { return LoadLibraryA(path); }\n\
+             find_symbol :: (handle: *void, name: *u8) -> *void { return GetProcAddress(handle, name); }\n\
+         } else {\n\
+             libc :: #system_library \"libc\";\n\
+             dlopen :: (path: *u8, mode: s32) -> *void #foreign libc;\n\
+             dlsym :: (handle: *void, name: *u8) -> *void #foreign libc;\n\
+             open_library :: (path: *u8) -> *void { return dlopen(path, 2); }\n\
+             find_symbol :: (handle: *void, name: *u8) -> *void { return dlsym(handle, name); }\n\
+         }\n\
          main :: () {\n\
              context.zeta = 3; context.mid = 5; context.beta_flag = 7; context.alpha_count = 11;\n\
-             library := dlopen(\"./libcontext.so\", 2);\n\
+             library := open_library(\"./libcontext.so\");\n\
              assert(library != null, \"cannot load the library\");\n\
-             read := cast((host: *#Context) -> s64 #c_call) dlsym(library, \"read_context\");\n\
+             read := cast((host: *#Context) -> s64 #c_call) find_symbol(library, \"read_context\");\n\
              print(\"%\\n\", read(*context));\n\
          }\n",
     )
@@ -181,10 +191,13 @@ fn a_library_reads_the_context_members_its_host_set() {
         String::from_utf8_lossy(&host.stderr)
     );
 
-    let run = Command::new(dir.path().join("host"))
-        .current_dir(dir.path())
-        .output()
-        .unwrap();
+    let run = Command::new(
+        dir.path()
+            .join(format!("host{}", std::env::consts::EXE_SUFFIX)),
+    )
+    .current_dir(dir.path())
+    .output()
+    .unwrap();
 
     assert!(
         run.status.success(),

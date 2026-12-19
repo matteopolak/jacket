@@ -462,7 +462,10 @@ main :: () {
     x: u128 = 0x1234_5678_9abc_def0_1234_5678_9abc_def1;
 
     for 1..200 {
-        total += x * (cast(u128) it) + (x >> 7);
+        total += x + (cast(u128) it);
+        // Where the toolchain lacks the 128-bit routines (Windows), multiplication and shifts are
+        // calls into `Runtime_Support`, not operations of their own.
+        #if OS != .WINDOWS { total += x * (cast(u128) it) + (x >> 7); }
         if total < x total += 1;
     }
 

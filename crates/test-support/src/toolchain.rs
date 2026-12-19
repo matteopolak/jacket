@@ -66,11 +66,6 @@ fn lookup() -> Lookup<'static> {
 pub fn buildable(triple: &str) -> bool {
     let target = jaic::target::Target::parse(triple).unwrap_or_else(|e| panic!("{e}"));
 
-    if let Some(reason) = host_cannot_build(target) {
-        skip(&format!("cannot build for {triple}: {reason}"));
-        return false;
-    }
-
     let lookup = lookup();
     let overrides = Overrides::from_env();
     let mut problems = Vec::new();
@@ -101,13 +96,41 @@ pub fn buildable(triple: &str) -> bool {
     false
 }
 
-/// Why `jaic` on this host can never build for `target`, whatever tools are installed: a limit
-/// of the host, not a missing tool, so a [`strict`] run skips too.
+/// The words `jaic` reports when the LLVM it links has no backend for the target.
+const NO_BACKEND: &str = "has no backend for";
+
+/// Whether the LLVM the `jaic` at `jaic` links has a backend for `triple`, asked of that `jaic`
+/// itself by building an empty program for it. Official Windows LLVM releases lack the AVR,
+/// `PowerPC` and `SystemZ` backends (docs/maintainers/tools/llvm-setup.md#backends), so on
+/// such a host the test skips, strict or not: no installed tool would help. Call it through
+/// [`llvm_has_backend!`](crate::llvm_has_backend), which names the `jaic` of the test crate.
 ///
-/// The Windows `jaic` links an LLVM without the AVR backend (docs/targets/embedded.md).
-fn host_cannot_build(target: jaic::target::Target) -> Option<&'static str> {
-    (cfg!(windows) && target.cpu == jaic::target::TargetCpu::Avr)
-        .then_some("the LLVM the Windows jaic links has no AVR backend")
+/// ```ignore
+/// if !test_support::llvm_has_backend!("avr-none-elf") { return; }
+/// ```
+///
+/// # Panics
+/// When the scratch directory cannot be written or `jaic` cannot start.
+#[must_use]
+pub fn llvm_has_backend(jaic: &str, triple: &str) -> bool {
+    let dir = crate::tmp::TempDir::new("llvm-backend");
+
+    std::fs::write(dir.join("main.jai"), "main :: () {}\n").unwrap();
+
+    let probe = crate::command::jaic_unflagged(jaic)
+        .args(["-backend", "llvm", "main.jai", "-target", triple])
+        .args(["-emit_ir", "main.ll", "-exe", "main"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&probe.stderr);
+
+    if !stderr.contains(NO_BACKEND) {
+        return true;
+    }
+
+    skip(&format!("the LLVM jaic links has no backend for {triple}"));
+    false
 }
 
 /// [`buildable`], under the name callers that need the builtins used when other freestanding
@@ -471,6 +494,41 @@ pub fn llvm_tool(name: &str) -> Result<PathBuf, String> {
     })
 }
 
+/// The functions the executable `exe` defines, by address, as the symbol table spells their
+/// names (with Mach-O's leading underscore). `None` (after a note) on Windows, whose executables
+/// have no symbol table: the linker keeps only the public names, in the `.pdb`, and the internal
+/// functions a test asks about have none.
+///
+/// # Panics
+/// When the LLVM tool that lists them is not installed or cannot read `exe`.
+#[must_use]
+pub fn function_symbols(exe: &Path) -> Option<Vec<String>> {
+    if cfg!(windows) {
+        skip("a Windows executable has no symbol table to list its internal functions from");
+
+        return None;
+    }
+
+    let nm = llvm_tool("llvm-nm").unwrap_or_else(|e| panic!("{e}"));
+    let listed = Command::new(&nm)
+        .args(["--numeric-sort", "--defined-only"])
+        .arg(exe)
+        .output()
+        .expect("llvm-nm runs");
+
+    Some(
+        String::from_utf8_lossy(&listed.stdout)
+            .lines()
+            .filter_map(
+                |line| match line.split_whitespace().collect::<Vec<_>>()[..] {
+                    [_, "t" | "T", name] => Some(name.to_string()),
+                    _ => None,
+                },
+            )
+            .collect(),
+    )
+}
+
 /// `wasm-ld`, the linker for WebAssembly objects.
 #[must_use]
 pub fn wasm_ld() -> Option<PathBuf> {
@@ -606,13 +664,5 @@ mod tests {
     fn a_target_is_buildable_when_the_host_can_link_it() {
         // The host's own target always links where the tests run.
         assert!(buildable(&jaic::target::Target::host().to_string()));
-    }
-
-    #[test]
-    fn only_the_windows_jaic_lacks_the_avr_backend() {
-        let avr = jaic::target::Target::parse("avr-none-elf").unwrap();
-
-        assert_eq!(host_cannot_build(avr).is_some(), cfg!(windows));
-        assert!(host_cannot_build(jaic::target::Target::host()).is_none());
     }
 }

@@ -11,26 +11,6 @@ const PROGRAMS: [&str; 2] = [
     "tests/compiler/regressions/over-aligned-allocation.jai",
 ];
 
-/// The functions of the executable `exe`, in address order.
-fn functions(exe: &std::path::Path) -> Vec<String> {
-    let nm = test_support::toolchain::llvm_tool("llvm-nm").unwrap_or_else(|e| panic!("{e}"));
-    let listed = std::process::Command::new(&nm)
-        .args(["--numeric-sort", "--defined-only"])
-        .arg(exe)
-        .output()
-        .expect("llvm-nm runs");
-
-    String::from_utf8_lossy(&listed.stdout)
-        .lines()
-        .filter_map(
-            |line| match line.split_whitespace().collect::<Vec<_>>()[..] {
-                [_, "t" | "T", name] => Some(name.to_string()),
-                _ => None,
-            },
-        )
-        .collect()
-}
-
 /// Builds each of [`PROGRAMS`] with `backend` twice over one cache, and fails unless the warm
 /// build places its functions as the cold one did.
 fn cold_and_warm_place_functions_alike(backend: &str) {
@@ -39,7 +19,9 @@ fn cold_and_warm_place_functions_alike(backend: &str) {
         let dir = test_support::TempDir::new(&format!("cache-order-{backend}"));
         let cache = dir.path().join("cache");
         let build = |name: &str| {
-            let exe = dir.path().join(name);
+            let exe = dir
+                .path()
+                .join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
             let out = test_support::jaic!()
                 .args(["-backend", backend, "-quiet", "-cache"])
                 .arg(&cache)
@@ -55,10 +37,11 @@ fn cold_and_warm_place_functions_alike(backend: &str) {
                 "{program}: {}",
                 String::from_utf8_lossy(&out.stderr)
             );
-            functions(&exe)
+            test_support::toolchain::function_symbols(&exe)
         };
-        let cold = build("cold");
-        let warm = build("warm");
+        let (Some(cold), Some(warm)) = (build("cold"), build("warm")) else {
+            return;
+        };
 
         assert!(cold.len() > 10, "{program}: {cold:?}");
         assert_eq!(cold, warm, "{program}");

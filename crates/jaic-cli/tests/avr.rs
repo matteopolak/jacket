@@ -17,18 +17,23 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// Whether this host can build for the Uno at all: the LLVM jaic links has the AVR backend, and
+/// `ld.lld` and the compiler-rt builtins are there. The first is a limit of the host, so a
+/// strict run skips too; a missing tool fails a strict run. Notes why when not.
+fn can_build() -> bool {
+    test_support::llvm_has_backend!("avr-none-elf") && toolchain::buildable("avr-none-elf")
+}
+
 /// Runs `jaic` on a fixture with `flags` before the source (a board's arguments come after its
-/// name, so every compiler flag goes first), and returns its stderr. `None`
-/// (after a note) when this host cannot build for the Uno and the test may skip: the LLVM jaic
-/// links has no AVR backend, or `ld.lld` or the compiler-rt builtins are missing. On CI each is
-/// a failure.
+/// name, so every compiler flag goes first). `None` (after a note) when this host cannot build for
+/// the Uno and the test may skip (see [`can_build`]).
 fn build(
     dir: &TempDir,
     source: &str,
     flags: &[&str],
     output: &str,
 ) -> Option<std::process::Output> {
-    if !toolchain::buildable("avr-none-elf") {
+    if !can_build() {
         return None;
     }
 
@@ -40,12 +45,6 @@ fn build(
         .current_dir(dir.path())
         .output()
         .unwrap();
-    let stderr = String::from_utf8_lossy(&built.stderr);
-
-    if stderr.contains("has no backend for") && !toolchain::strict() {
-        toolchain::skip(&stderr);
-        return None;
-    }
 
     Some(built)
 }
@@ -174,6 +173,10 @@ fn the_hello_image_fits_the_atmega328p() {
 /// cast from address space 1, and a call through one casts it back.
 #[test]
 fn code_pointers_lower_through_address_space_1() {
+    if !test_support::llvm_has_backend!("avr-none-elf") {
+        return;
+    }
+
     let dir = TempDir::new("avr-ir");
     let built = test_support::jaic!()
         .args(["-emit_ir", "prog.ll", "-exe", "prog.elf"])
@@ -183,11 +186,6 @@ fn code_pointers_lower_through_address_space_1() {
         .output()
         .unwrap();
     let stderr = String::from_utf8_lossy(&built.stderr);
-
-    if stderr.contains("has no backend for") && !toolchain::strict() {
-        toolchain::skip(&stderr);
-        return;
-    }
 
     let ir = std::fs::read_to_string(dir.join("prog.ll")).unwrap_or_else(|_| panic!("{stderr}"));
 
@@ -215,7 +213,7 @@ fn code_pointers_lower_through_address_space_1() {
 /// failure on a missing file.
 #[test]
 fn a_compiler_rt_path_that_does_not_exist_is_named() {
-    if !toolchain::buildable("avr-none-elf") {
+    if !can_build() {
         return;
     }
 
@@ -229,11 +227,6 @@ fn a_compiler_rt_path_that_does_not_exist_is_named() {
         .output()
         .unwrap();
     let stderr = String::from_utf8_lossy(&built.stderr);
-
-    if stderr.contains("has no backend for") && !toolchain::strict() {
-        toolchain::skip(&stderr);
-        return;
-    }
 
     assert!(!built.status.success(), "{stderr}");
     assert!(stderr.contains("JAIC_COMPILER_RT names"), "{stderr}");

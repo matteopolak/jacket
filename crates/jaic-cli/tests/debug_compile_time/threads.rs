@@ -55,11 +55,14 @@ fn a_stop_in_one_thread_lists_every_thread_with_its_stack() {
 
     let main = frames(&mut client, 1);
 
-    assert_eq!(
-        main.first().map(String::as_str),
-        Some("wait_for"),
-        "{main:?}"
-    );
+    // Where it waits is a Win32 call inside `thread_is_done` on Windows, a semaphore elsewhere.
+    let waiting = if cfg!(windows) {
+        "thread_is_done"
+    } else {
+        "wait_for"
+    };
+
+    assert_eq!(main.first().map(String::as_str), Some(waiting), "{main:?}");
     assert!(main.contains(&"run_threads".to_string()), "{main:?}");
 
     let blocked = listed.iter().find(|(_, n)| n.contains("lock")).unwrap().0;
