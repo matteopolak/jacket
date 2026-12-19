@@ -346,3 +346,69 @@ edit_distance :: (a: string, b: string) -> int {
 
     return previous[b.count];
 }
+
+// The `[format]` and `[doc.format]` of `texts` (a file, then the files above it, nearest first) as one
+// jacket.toml: a key set by a nearer file replaces the same key of a farther one. `ignore` of a file
+// above is dropped, as its globs are relative to its own folder. Empty when none of them sets anything.
+#scope_module
+
+inherited_settings :: (texts: [] string) -> string {
+    keys: [..] string;
+    values: [..] string;
+    tables: [..] string;
+
+    index := texts.count;
+
+    while index > 0 {
+        index -= 1;
+
+        document, error := Toml.parse_toml(texts[index]);
+
+        defer Toml.free_toml(*document);
+
+        if error.kind != .NONE continue;
+
+        for table: string.["format", "doc.format"] {
+            node := ifx table == "format" then Toml.get(document.root, "format") else Toml.get(Toml.get(document.root, "doc"), "format");
+            if !node || node.kind != .TABLE continue;
+
+            for member: node.members {
+                if member.key == "ignore" && index > 0 continue;
+
+                key := tprint("%.%", table, member.key);
+                raw := copy_string(slice(document.source, member.value.span.start, member.value.span.end - member.value.span.start));
+                found := -1;
+
+                for keys if it == key found = it_index;
+
+                if found >= 0 {
+                    values[found] = raw;
+                    continue;
+                }
+
+                array_add(*keys, copy_string(key));
+                array_add(*values, raw);
+                array_add(*tables, table);
+            }
+        }
+    }
+
+    builder: String_Builder;
+
+    for table: string.["format", "doc.format"] {
+        wrote := false;
+
+        for keys {
+            if tables[it_index] != table continue;
+
+            if !wrote {
+                print_to_builder(*builder, "[%]\n", table);
+                wrote = true;
+            }
+
+            print_to_builder(*builder, "% = %\n", slice(it, table.count + 1, it.count - table.count - 1), values[it_index]);
+        }
+    }
+
+    return builder_to_string(*builder);
+}

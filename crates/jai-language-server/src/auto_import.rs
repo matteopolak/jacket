@@ -100,6 +100,9 @@ pub(crate) struct ImportKey {
     pub(crate) config: Option<PathBuf>,
 }
 
+/// The files a program reaches, `None` when that is not known.
+type Reach = Option<Rc<BTreeSet<PathBuf>>>;
+
 #[derive(Clone, Default)]
 pub(crate) struct Index {
     /// Module folders found for a program root (`modules.rs`), with the files they were read from,
@@ -147,6 +150,14 @@ pub(crate) struct Index {
     /// The `#import` paths of files read only to count them (the standard library's, whose
     /// full scans are not kept), by the file's stamp before the read.
     import_lists: HashMap<PathBuf, (Option<u64>, Rc<Vec<String>>)>,
+    /// The files each entry's program reaches (`Sources::reach_of`), as of the epoch they were
+    /// worked out at; `None` when a build metaprogram that has not run could add more.
+    reach: BTreeMap<PathBuf, (u64, Reach)>,
+    /// The programs a workspace folder holds beside its entries (`Sources::workspace_programs`),
+    /// as of the epoch they were worked out at.
+    programs: BTreeMap<PathBuf, (u64, Rc<Vec<PathBuf>>)>,
+    /// The program last found to reach each file, tried first the next time.
+    attributed: BTreeMap<PathBuf, PathBuf>,
     /// The `.jai` files on disk under each walked folder.
     walked: BTreeMap<PathBuf, Rc<Vec<PathBuf>>>,
     /// Settings files that did not read, with the problem last reported for each.

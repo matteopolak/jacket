@@ -1157,6 +1157,9 @@ jobs:
       - name: Example project tests
         # The tests of examples/ and the README's project, built and interpreted, once per platform.
         if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
+        env:
+          # Linux has Mesa's lavapipe; the macOS runners are VMs whose Metal device may be missing.
+          JACKET_GPU: ${{ runner.os == 'Linux' && '1' || '' }}
         run: bash tools/ci/example_tests.sh
       - name: Replay the stored stdlib fuzz cases
         # Every case under fuzz/regressions/stdlib, interpreted, so a fixed bug stays fixed
@@ -2507,6 +2510,8 @@ jobs:
         # The tests of examples/ and the README's project: built on the first shard, interpreted on the
         # fourth, so neither leg carries both.
         if: ${{ !cancelled() && steps.build.outcome == 'success' && (startsWith(matrix.shard, '1/') || startsWith(matrix.shard, '4/')) }}
+        env:
+          JACKET_GPU: '1' # D3D12's WARP adapter
         run: MODES="${{ startsWith(matrix.shard, '1/') && 'native' || 'interp' }}" JACKET="$(dirname "$JAIC")/jacket.exe" bash tools/ci/example_tests.sh
       - name: Complete pinned TOML decoder and encoder conformance
         if: ${{ !cancelled() && steps.build.outcome == 'success' && startsWith(matrix.shard, '1/') }}

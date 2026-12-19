@@ -2,5 +2,5 @@
 #load "smoke-session.jai";
 
 main :: () {
-    run_smoke(environment_variable("EDITOR_SMOKE_GPU") == "1");
+    run_smoke(environment_variable("EDITOR_SMOKE_GPU") == "1" || needs_declared("gpu"));
 }

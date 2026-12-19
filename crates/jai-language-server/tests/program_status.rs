@@ -378,6 +378,38 @@ fn subfolder_entries_are_programs_unless_loaded_or_configured() {
     );
 }
 
+/// A folder with a `jacket.toml` that names an entry is a program of the workspace from the start,
+/// before any of its files is open.
+#[test]
+fn configured_projects_below_the_workspace_are_programs_before_their_files_open() {
+    let dir = project(
+        "configured-programs",
+        &[
+            (
+                "games/hello/jacket.toml",
+                "[project]\nentry = [\"play.jai\"]\n",
+            ),
+            ("games/hello/play.jai", "main :: () {}\n"),
+            ("games/other/jacket.toml", "[lint]\nmax-nesting = 3\n"),
+            ("games/other/main.jai", "main :: () {}\n"),
+        ],
+    );
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+    let last = statuses(&out).last().copied().expect("a status was sent");
+    let names: Vec<String> = last["programs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["uri"].as_str().unwrap().to_string())
+        .collect();
+
+    assert!(
+        names.iter().any(|n| n.ends_with("/games/hello/play.jai")),
+        "{names:?}"
+    );
+}
+
 #[test]
 fn reports_the_indexing_progress_and_drops_it_when_indexing_ends() {
     let dir = project("programs_progress", FILES);

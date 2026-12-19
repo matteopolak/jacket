@@ -153,8 +153,8 @@ is_any :: (c: u8, chars: string) -> bool {
 
 // The index of the first `byte` in `s` at or after `start_index`, or -1 when there is none.
 //
-// A negative `start_index` starts at the beginning. Takes `O(n)` time; long strings are searched
-// with vector instructions. The last one is [find_index_from_right].
+// A negative `start_index` starts at the beginning. Takes `O(n)` time; past the first few bytes,
+// long strings are searched with vector instructions. The last one is [find_index_from_right].
 //
 // ```jai
 // assert(find_index_from_left("a/b/c", #char "/") == 1);
@@ -163,8 +163,21 @@ is_any :: (c: u8, chars: string) -> bool {
 // ```
 // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:31:06], [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 0:15:42], [@valigo-2025-10-15-test-runner-from-scratch-advanced, 2:35:04]
 find_index_from_left :: (s: string, byte: u8, start_index := 0) -> s64 #no_abc {
-    if s.count - start_index >= VECTOR_MIN return vector_find(s, byte, start_index);
-    for i: max(start_index, 0)..s.count - 1 if s[i] == byte return i;
+    i := max(start_index, 0);
+    probe_end := min(s.count, i + BYTE_PROBE);
+
+    while i < probe_end {
+        if s[i] == byte return i;
+        i += 1;
+    }
+
+    if s.count - i >= VECTOR_MIN return vector_find(s, byte, i);
+
+    while i < s.count {
+        if s[i] == byte return i;
+        i += 1;
+    }
+
     return -1;
 } @UseResult
 
@@ -757,6 +770,11 @@ replace :: (s: string, old: string, new: string) -> string, ocurrences: int {
 // vector searches are separate procedures so the short scans stay small enough to inline, where a
 // constant set like "/\\" is unrolled.
 VECTOR_MIN :: 64;
+
+// A byte search looks at this many bytes one at a time before it starts the vector search: the byte
+// it wants, a delimiter or a newline, is most often that close, and starting a vector search costs
+// more than scanning them.
+BYTE_PROBE :: 32;
 
 // The last `byte`, one byte at a time. The path helpers use it: a file name or an extension is
 // within a few bytes of the end, however long the path.

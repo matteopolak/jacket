@@ -70,7 +70,7 @@ thumbnails_show_textures_without_a_gpu :: (t: *Test) {
 thumbnails_render_meshes_and_materials :: (t: *Test) {
     gpu := create_gpu();
     if !gpu {
-        skip(t, "no GPU adapter");
+        fail(t, "no WebGPU adapter: `--needs gpu` is for runs that have one (Mesa lavapipe on Linux, WARP on Windows, Metal on a Mac)");
         return;
     }
 
@@ -111,4 +111,4 @@ thumbnails_render_meshes_and_materials :: (t: *Test) {
     // The preview scene keeps only its lights between pictures.
     expect_equal(ed.thumbnails.game.assets.meshes.live, 0);
     expect_equal(ed.thumbnails.game.assets.materials.live, 0);
-} @test
+} @test @needs(.GPU)

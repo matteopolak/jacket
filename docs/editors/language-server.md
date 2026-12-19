@@ -35,6 +35,8 @@ Code in an `#if OS == ...` branch that the current target skips is checked by co
 
 - The project is the nearest folder above the open file with a [`jacket.toml`](../tools/jacket.md#jackettoml). Its `[project]` table names the entry file and extra module folders. Without `entry`, `jailsp` looks for `build.jai`, `first.jai`, `main.jai` or `src/main.jai`.
 - In a folder with no `jacket.toml`, a `build.jai`, `first.jai` or `main.jai` in any subfolder is the entry of its own program, unless another entry loads it. `.git`, `target` and `node_modules` are not searched.
+- A folder below the workspace whose `jacket.toml` has a `[project]` table is a program of its own, found when the workspace opens, not when one of its files does.
+- A file in a module folder (one with a `module.jai`) belongs to the program that imports the module, by name or with `#import,dir`, so it sees what that program gives it. Of several programs that import it, the smallest answers. A module file no program imports is checked as its module alone, and any other file no program reaches is checked on its own, so both still know the builtin types.
 - Changes to `jacket.toml` take effect when you save, not while you type ([saved configuration](../maintainers/compiler/saved-configuration.md)).
 - Compile-time code in your project runs under a step budget and a time limit, so a looping `#run` stops at its own line ([limits](../tools/compile-time-limits.md)). In an [untrusted workspace](workspace-trust.md) it does not run at all.
 
@@ -65,6 +67,7 @@ In a trusted workspace the server runs your `#run` code to show its value as an 
 - **Environment.** With `compileTime.runInEditor` on, `getenv` reads the real environment. Off, the sandbox hides it, and a `#run` that reads a variable shows `(needs the build: reads the environment)`. "Replace #run with its value" is not offered for a value that needed the build or read the clock.
 - **Files.** Reads see your open buffers and the files on disk. Writes stay in memory and never reach the disk, and the editor produces no executables or objects.
 - **Network.** Not available; the code fails at its place.
+- **Exit.** `exit` in compile-time code ends that `#run` where it is called, as it ends the build, and is not an error: a build script that prints its usage and exits when it has no arguments shows no diagnostic. What it would have done after the call is not known to the editor. A note "while running compile-time code started here" marks the first line of the `#run`, not the whole block.
 - **Edits.** Changing a `#run` block, or a procedure it calls, runs it again, as a fresh check would. A `#run` that started a program keeps its value across every other edit: a comment, or a declaration its code does not name directly or through the declarations it names, does not start the program again. Edits made in quick succession are one check, started when typing pauses.
 
 An untrusted workspace runs none of this ([workspace trust](workspace-trust.md)).
@@ -74,6 +77,8 @@ An untrusted workspace runs none of this ([workspace trust](workspace-trust.md))
 During its background checks the server shows what it is doing, for example `checking 3,410/9,800 procedures`, `parsing 212/480 files` or `running #run build() (first.jai:18)`. A build metaprogram that creates workspaces shows as `compiling workspace 2 (name, from build)`. The percentage counts files read and procedures checked out of those found so far, so it can move in uneven steps. It never goes back, and it is left out when compile-time code runs, since nothing says how long that takes. Nothing shows for work that ends within half a second, and updates come at most ten times a second.
 
 VS Code shows this in the status bar item and its tooltip. Editors that show work-done progress, such as Neovim, show it in their own progress area.
+
+Indexing keeps the diagnostics of each program it checks and lets go of the compile once they are made, unless an open file belongs to that program. A project of many programs therefore holds about one program's compile while it is indexed, and a program is compiled again when one of its files is opened.
 
 ## Updates
 

@@ -203,6 +203,8 @@ codegen-units = 4
 
 In a [workspace](dependencies.md#workspaces) the member's file is read with its root's `[workspace.*]` tables under it, and `-p NAME` runs a command from one member.
 
+A `jacket.toml` also takes `[format]`, `[doc.format]` and `[lint]` keys it does not set from the files above it, the nearest first, as `jacket`, `jaifmt`, `jailint` and `jailsp` all read them. `[format] ignore`, `[lint] exclude` and `[[lint.overrides]]` name paths, so they stay with the file that wrote them. A folder of programs can keep one set of settings at the top and a `jacket.toml` of its own for each program.
+
 Settings apply in this order: command-line flags, then `jacket.toml`, then defaults. `jacket config show` prints the effective settings and where each came from.
 
 An unknown key is an error in every tool, as an unknown `jailint` rule is. The error names the file, the line and the nearest known key:

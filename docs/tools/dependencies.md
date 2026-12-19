@@ -297,7 +297,7 @@ Without a workspace the same result comes from a `modules/` folder beside the im
 
 - `-p NAME` (or `--package NAME`) runs `build`, `check`, `run`, `test`, `bench`, `lint`, `fmt` or `doc` from that member's folder. `NAME` is the package name, or the member's path from the root.
 - `jacket test`, `bench`, `lint` and `fmt` at the root, with no paths, run once per member in its folder, so each uses its own settings and dependencies. The status is the first failure.
-- `jaifmt` reads only a member's own `jacket.toml`. When a member inherits `[format]` keys, `jacket fmt` hands `jaifmt` the merged settings with `--set`, and `[format] ignore` is not applied to that member.
+- `jaifmt` reads the member's own `jacket.toml` and the ones above it. When a member inherits `[format]` keys from `[workspace.format]`, `jacket fmt` hands `jaifmt` the merged settings with `--set`, and `[format] ignore` is not applied to that member.
 - A member's profile can inherit only a built-in profile or one it defines itself.
 
 ### Several modules in one repository

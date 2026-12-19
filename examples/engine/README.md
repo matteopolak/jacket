@@ -38,6 +38,11 @@ The window-system libraries come from `tools/native_libs/build_native_libs.py` a
 | In the browser | `cd games/web_demo && jacket build --target web main.jai`, then serve `target/out/web/debug` over http; see [docs/engine.md](../../docs/engine.md#in-the-browser) |
 | glTF samples | `python3 tools/fetch_samples.py` (CC0 models, pinned by sha256) |
 
+Each program folder (`editor` and every game) has a `jacket.toml` naming its entry, so `jacket build` and `jacket run` inside
+it build that program. Format and lint settings come from `examples/jacket.toml`. The language server finds every
+program when the folder opens and checks a file under `modules/` inside a program that imports it, so types and hovers
+work there.
+
 ## Layout
 
 - `modules/Engine`: the game loop, the ECS, assets, input, the renderer, animation, audio, the profiler and the platform.

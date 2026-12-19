@@ -30,6 +30,14 @@ impl KeyBuilder {
         self
     }
 
+    /// Adds `bytes` as they are, after their length: two runs of bytes that are not text (a
+    /// constant's image) never meet, as they would through a lossy conversion to text.
+    pub(in crate::sema) fn bytes(&mut self, bytes: &[u8]) -> &mut Self {
+        self.0.write_u64(bytes.len() as u64);
+        self.0.write(bytes);
+        self
+    }
+
     pub(in crate::sema) fn number(&mut self, n: u64) -> &mut Self {
         self.0.write_u64(n);
         self
@@ -221,8 +229,7 @@ impl Compiler {
                 b.text("bool").number(u64::from(*v));
             }
             Value::String(v) => {
-                b.text("string").number(v.len() as u64);
-                b.text(&String::from_utf8_lossy(v));
+                b.text("string").bytes(v);
             }
             Value::Type(t) => {
                 let k = self.type_key(*t);
@@ -241,37 +248,56 @@ impl Compiler {
                 b.text("proc").number(k);
             }
             Value::Bytes(a) => {
-                b.text("bytes").number(a.bytes.len() as u64);
-                b.text(&String::from_utf8_lossy(&a.bytes));
-
-                for r in &a.relocs {
-                    b.number(r.offset).number(r.addend as u64);
-
-                    match r.target {
-                        crate::ir::RelocTarget::Global(g) => {
-                            let global = &self.out.program.globals[g.0 as usize];
-
-                            b.text("global").number(global.size);
-                            b.text(&String::from_utf8_lossy(&global.init));
-                        }
-                        crate::ir::RelocTarget::Func(f) => {
-                            let name = self.out.program.funcs[f.0 as usize]
-                                .as_ref()
-                                .map_or("", |f| f.name.as_str());
-
-                            b.text("func").text(name);
-                        }
-                        crate::ir::RelocTarget::Foreign(_) => {
-                            b.text("foreign");
-                        }
-                    }
-                }
+                b.text("bytes").bytes(&a.bytes);
+                self.relocs_key(b, &a.relocs, &mut Vec::new());
             }
             Value::Code(_) => {
                 b.text("code");
             }
             Value::Scope(_) => {
                 b.text("scope");
+            }
+        }
+    }
+
+    /// Adds what the relocations `relocs` point at to `b`: a global by its size, contents and
+    /// own relocations (followed through, so a view's key reaches its strings), a function by its
+    /// name, a foreign by its symbol. Never a number: the program hands those out in another order
+    /// when a build takes kept bodies. `open` holds the globals being followed, so a cycle ends
+    /// at its depth.
+    fn relocs_key(&mut self, b: &mut KeyBuilder, relocs: &[crate::ir::Reloc], open: &mut Vec<u32>) {
+        for r in relocs {
+            b.number(r.offset).number(r.addend as u64);
+
+            match r.target {
+                crate::ir::RelocTarget::Global(g) => {
+                    if let Some(depth) = open.iter().position(|&o| o == g.0) {
+                        b.text("cycle").number(depth as u64);
+                        continue;
+                    }
+
+                    let global = &self.out.program.globals[g.0 as usize];
+                    let (size, init, inner) =
+                        (global.size, global.init.clone(), global.relocs.clone());
+
+                    b.text("global").number(size).bytes(&init);
+                    open.push(g.0);
+                    self.relocs_key(b, &inner, open);
+                    open.pop();
+                    b.text("end");
+                }
+                crate::ir::RelocTarget::Func(f) => {
+                    let name = self.out.program.funcs[f.0 as usize]
+                        .as_ref()
+                        .map_or("", |f| f.name.as_str());
+
+                    b.text("func").text(name);
+                }
+                crate::ir::RelocTarget::Foreign(f) => {
+                    let symbol = &self.out.program.foreigns[f.0 as usize].symbol;
+
+                    b.text("foreign").text(symbol);
+                }
             }
         }
     }

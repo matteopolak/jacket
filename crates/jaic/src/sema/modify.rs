@@ -239,7 +239,7 @@ impl Compiler {
             .variables
             .iter()
             .chain(&names.constants)
-            .map(|(name, value, ty)| (*name, super::instance_key_value(&self.ty.types, value, *ty)))
+            .map(|(name, value, ty)| (*name, super::instance_key_value(value, *ty)))
             .collect();
         let key = (block.span, def_scope, values);
         // A type probe never runs compile-time code, but it may reuse a run that already happened.

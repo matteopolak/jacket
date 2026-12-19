@@ -425,7 +425,7 @@ impl Cache {
 
     /// Programs compiled so far, and compiles alive now.
     pub(crate) fn counts(&self) -> (usize, usize) {
-        (self.compiles, self.entries.len())
+        (self.compiles, self.entries.len() + self.aside.len())
     }
 
     /// The compiles so far: how many started, how many were stopped for newer input, and the
@@ -433,7 +433,7 @@ impl Cache {
     pub(crate) fn work(&self) -> CompileWork {
         CompileWork {
             started: self.compiles,
-            kept: self.entries.len(),
+            kept: self.entries.len() + self.aside.len(),
             bodies: self.replaced.0,
             declarations: self.replaced.1,
             ..self.work
@@ -544,6 +544,18 @@ impl Cache {
         if let Some(workers) = &mut self.workers {
             workers.stop_all();
         }
+    }
+
+    /// Drop the kept compiles of `root` that nobody waits for and no request holds.
+    pub(crate) fn release_idle(&mut self, root: &Path) {
+        self.retire(|_, a| a.root == root && a.idle && !a.pinned);
+
+        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.aside)
+            .into_iter()
+            .partition(|(.., a)| a.root == root);
+
+        self.aside = kept;
+        self.retired.extend(gone.into_iter().map(|(.., a)| a));
     }
 
     /// Drop the compiles of the program `root`, kept or under way.

@@ -18,6 +18,8 @@ Render_Fixture :: struct {
     target: Gpu_Texture;
 }
 
+NO_ADAPTER :: "no WebGPU adapter: `--needs gpu` is for runs that have one (Mesa lavapipe on Linux, WARP on Windows, Metal on a Mac)";
+
 RENDER_W :: 160;
 RENDER_H :: 96;
 
@@ -33,9 +35,13 @@ test_settings :: () -> Render_Settings {
     return s;
 }
 
-// Opens a device, a game and a renderer with a target to draw into. False without a GPU.
-open_fixture :: (f: *Render_Fixture, settings := test_settings()) -> bool {
-    if !create_device(*f.gpu) return false;
+// Opens a device, a game and a renderer with a target to draw into. Without an adapter the test fails: the
+// tests that call this are `@needs(.GPU)`, so the run said it has one.
+open_fixture :: (t: *Test, f: *Render_Fixture, settings := test_settings()) -> bool {
+    if !create_device(*f.gpu) {
+        fail(t, NO_ADAPTER);
+        return false;
+    }
 
     begin_error_scope(*f.gpu);
     f.game = create_game(.{ window = false, threads = 0 });
@@ -89,7 +95,7 @@ pixel :: (pixels: [] u8, x: s64, y: s64) -> Vec3 {
 
 render_draws_the_scene :: (t: *Test) {
     f: Render_Fixture;
-    if !open_fixture(*f) skip(t, "no WebGPU adapter");
+    if !open_fixture(t, *f) return;
 
     defer close_fixture(t, *f);
 
@@ -123,7 +129,7 @@ render_draws_the_scene :: (t: *Test) {
     assert(stats.instances == 3);
     assert(stats.visible == 3, "all three instances are on screen, got %", stats.visible);
     assert(stats.gpu_stats_frames >= 1);
-} @test
+} @test @needs(.GPU)
 
 render_with_every_effect_off_is_valid :: (t: *Test) {
     settings := test_settings();
@@ -134,7 +140,7 @@ render_with_every_effect_off_is_valid :: (t: *Test) {
     settings.fxaa = false;
 
     f: Render_Fixture;
-    if !open_fixture(*f, settings) skip(t, "no WebGPU adapter");
+    if !open_fixture(t, *f, settings) return;
 
     defer close_fixture(t, *f);
 
@@ -152,11 +158,11 @@ render_with_every_effect_off_is_valid :: (t: *Test) {
     f.renderer.settings = test_settings();
     frame(*f);
     assert(f.renderer.graph.stats.compiles == 2);
-} @test
+} @test @needs(.GPU)
 
 render_batches_instances_of_one_mesh :: (t: *Test) {
     f: Render_Fixture;
-    if !open_fixture(*f) skip(t, "no WebGPU adapter");
+    if !open_fixture(t, *f) return;
 
     defer close_fixture(t, *f);
 
@@ -183,11 +189,11 @@ render_batches_instances_of_one_mesh :: (t: *Test) {
     assert(camera_draws == 3, "camera draws: %", camera_draws);
     assert(stats.shadow_draws == CASCADES);
     assert(stats.visible == 100, "visible: %", stats.visible);
-} @test
+} @test @needs(.GPU)
 
 render_culls_behind_the_camera_and_behind_walls :: (t: *Test) {
     f: Render_Fixture;
-    if !open_fixture(*f) skip(t, "no WebGPU adapter");
+    if !open_fixture(t, *f) return;
 
     defer close_fixture(t, *f);
 
@@ -226,7 +232,7 @@ render_culls_behind_the_camera_and_behind_walls :: (t: *Test) {
     sync_stats(f.renderer);
     assert(f.renderer.stats.occlusion_culled == 0);
     assert(f.renderer.stats.visible == 21);
-} @test
+} @test @needs(.GPU)
 
 render_global_illumination_bounces_light_into_shadow :: (t: *Test) {
     settings := test_settings();
@@ -239,7 +245,7 @@ render_global_illumination_bounces_light_into_shadow :: (t: *Test) {
 
     measure :: (t: *Test, settings: Render_Settings) -> float, bool {
         f: Render_Fixture;
-        if !open_fixture(*f, settings) return 0, false;
+        if !open_fixture(t, *f, settings) return 0, false;
 
         defer close_fixture(t, *f);
 
@@ -280,11 +286,11 @@ render_global_illumination_bounces_light_into_shadow :: (t: *Test) {
 
     assert(without < 0.05, "a shadowed box with no sky is dark without GI, got %", without);
     assert(with > without + 0.05, "GI should light the shadowed box: % vs %", with, without);
-} @test
+} @test @needs(.GPU)
 
 render_sprites_text_and_lines :: (t: *Test) {
     f: Render_Fixture;
-    if !open_fixture(*f) skip(t, "no WebGPU adapter");
+    if !open_fixture(t, *f) return;
 
     defer close_fixture(t, *f);
 
@@ -336,12 +342,12 @@ render_sprites_text_and_lines :: (t: *Test) {
 
     assert(cyan, "the debug line is drawn");
     assert(f.renderer.stats.sprites == 4 && f.renderer.stats.lines == 1);
-} @test
+} @test @needs(.GPU)
 
 frame_graph_culls_and_reuses_textures :: (t: *Test) {
     gpu: Gpu_Device;
     if !create_device(*gpu) {
-        skip(t, "no WebGPU adapter");
+        fail(t, NO_ADAPTER);
         return;
     }
 
@@ -380,20 +386,20 @@ frame_graph_culls_and_reuses_textures :: (t: *Test) {
     assert(graph.stats.physical_textures == 2);
     assert(texture_of(*graph, a).texture == texture_of(*graph, c).texture);
     assert(texture_of(*graph, a).texture != texture_of(*graph, b).texture);
-} @test
+} @test @needs(.GPU)
 
 // A bar skinned to the demo arm, bottom corners to the shoulder and top corners to the elbow, leans
 // left on the GPU when the elbow bends: its top swings from (0, 2) to about (-0.93, 1.36).
 render_skins_meshes_on_the_gpu :: (t: *Test) {
     draw_skinned_bar(t, 0);
-} @test
+} @test @needs(.GPU)
 
 // Every one of a vertex's four joint slots reaches the shader: the elbow joint sits in slot 1, then
 // slot 3, with all the weight there.
 render_skins_through_every_joint_slot :: (t: *Test) {
     draw_skinned_bar(t, 1);
     draw_skinned_bar(t, 3);
-} @test
+} @test @needs(.GPU)
 
 // Draws a bar skinned to the demo arm, its upper half bound to the elbow through joint slot `slot`,
 // and checks that it bends.
@@ -402,7 +408,7 @@ draw_skinned_bar :: (t: *Test, slot: s64) {
     settings.gi = false;
 
     f: Render_Fixture;
-    if !open_fixture(*f, settings) skip(t, "no WebGPU adapter");
+    if !open_fixture(t, *f, settings) return;
 
     defer close_fixture(t, *f);
 
@@ -457,7 +463,7 @@ draw_skinned_bar :: (t: *Test, slot: s64) {
 render_screen_sprites_start_at_the_ui_origin :: (t: *Test) {
     f: Render_Fixture;
 
-    if !open_fixture(*f) return;
+    if !open_fixture(t, *f) return;
 
     defer close_fixture(t, *f);
 
@@ -486,21 +492,23 @@ render_screen_sprites_start_at_the_ui_origin :: (t: *Test) {
 
     expect(!magenta(pixel(pixels, 30, 30)));
     expect(magenta(pixel(pixels, 30, 70)));
-} @test
+} @test @needs(.GPU)
 
 // Screen-space text starts at the view's `ui_origin`, wraps between words inside its `ui_width`
 // (a word wider than the line breaks between letters), keeps the gap on its left on its right as
 // well, and with no width wraps at the target's edge. Glyph quads reach past their letters by the
-// distance field's spread, so the edges are checked to within it.
+// distance field's spread, and a glyph can also start left of its pen, as the hook of a "j" does, so the
+// edges are checked to within the farthest any glyph of the text reaches.
 render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
     f: Render_Fixture;
 
-    if !open_fixture(*f) return;
+    if !open_fixture(t, *f) return;
 
     defer close_fixture(t, *f);
 
     SIZE :: 8.0;
-    label := spawn_text(f.game, "aa bbb cc dddd abcdefghijklmnop", .{ 0, 0, 0 }, size = SIZE);
+    TEXT :: "aa bbb cc dddd abcdefghijklmnop";
+    label := spawn_text(f.game, TEXT, .{ 0, 0, 0 }, size = SIZE);
 
     spawn_camera(f.game, .{ 0, 0, 5 }, .{ 0, 0, 0 });
     tick(f.game, 1.0 / 60);
@@ -533,13 +541,21 @@ render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
 
     left, right, rows := glyphs(*f, view);
 
-    expect(left >= 10 - pad && left <= 10 + pad, tprint("the first glyph starts at %", left));
+    // How far left of its pen any glyph of the text starts, its spread included, in pixels (0 or less).
+    face := font_for(*f.game.fonts, "", 400, false);
+    reach := 0.0;
+
+    for 0..TEXT.count - 1 reach = min(reach, Font_Module.get_sdf_glyph(*f.game.fonts.text, TEXT[it], face).left * SIZE);
+
+    margin := max(pad, 0.01 - reach);
+
+    expect(left >= 10 - margin && left <= 10 + pad, tprint("the first glyph starts at %", left));
     expect(right <= RENDER_W + pad, tprint("with no width a glyph ends at %", right));
     expect(rows >= 1);
 
     view.ui_width = 40;
     left, right, rows = glyphs(*f, view);
-    expect(left >= 10 - pad);
+    expect(left >= 10 - margin, tprint("a glyph starts at %, left of the origin", left));
     expect(right <= 50 + pad, tprint("a glyph ends at %, past the width", right));
     expect(rows >= 4, tprint("% rows", rows)); // about 150 pixels of text in lines of 40
 
@@ -547,16 +563,16 @@ render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
     get(*f.game.world, label, Transform).position.x = 5;
     tick(f.game, 1.0 / 60);
     left, right, rows = glyphs(*f, view);
-    expect(left >= 15 - pad);
+    expect(left >= 15 - margin, tprint("a glyph starts at %, left of the margin", left));
     expect(right <= 45 + pad, tprint("a glyph ends at %, inside the margin", right));
-} @test
+} @test @needs(.GPU)
 
 // Right-to-left screen-space text grows left from its anchor, so with no box it wraps before the view's
 // left edge, keeping as much clear there as there is right of the anchor.
 render_right_to_left_screen_text_wraps_toward_the_left_edge :: (t: *Test) {
     f: Render_Fixture;
 
-    if !open_fixture(*f) return;
+    if !open_fixture(t, *f) return;
 
     defer close_fixture(t, *f);
 
@@ -590,14 +606,14 @@ render_right_to_left_screen_text_wraps_toward_the_left_edge :: (t: *Test) {
     expect(right <= 45 + pad, tprint("a glyph ends at %, right of the anchor", right));
     expect(left >= 15 - pad, tprint("a glyph starts at %, inside the margin", left));
     expect(rows.count >= 2, tprint("% rows", rows.count));
-} @test @needs(.TEST_FONT)
+} @test @needs(.GPU) @needs(.TEST_FONT)
 
 // Text in the world is a surface in the scene, drawn with the camera's depth; the SDF atlas is copied
 // to the GPU once and again only when a frame adds glyphs.
 render_world_text_is_drawn_in_the_scene_and_the_atlas_uploads_once :: (t: *Test) {
     f: Render_Fixture;
 
-    if !open_fixture(*f) return;
+    if !open_fixture(t, *f) return;
 
     defer close_fixture(t, *f);
 
@@ -625,11 +641,11 @@ render_world_text_is_drawn_in_the_scene_and_the_atlas_uploads_once :: (t: *Test)
     }
 
     expect(yellow > 20, tprint("% yellow pixels", yellow));
-} @test @needs(.TEST_FONT)
+} @test @needs(.GPU) @needs(.TEST_FONT)
 
 render_times_each_pass_on_the_gpu :: (t: *Test) {
     f: Render_Fixture;
-    if !open_fixture(*f) skip(t, "no WebGPU adapter");
+    if !open_fixture(t, *f) return;
 
     defer close_fixture(t, *f);
     if !f.gpu.has_timestamps skip(t, "the adapter has no timestamp queries");
@@ -652,14 +668,14 @@ render_times_each_pass_on_the_gpu :: (t: *Test) {
 
     assert(f.renderer.timer.zones_reported == order.count);
     assert(record.gpu_duration >= 0);
-} @test
+} @test @needs(.GPU)
 
 render_reuses_a_frame_that_would_not_change :: (t: *Test) {
     settings := test_settings();
     settings.gi = false;
 
     f: Render_Fixture;
-    if !open_fixture(*f, settings) skip(t, "no WebGPU adapter");
+    if !open_fixture(t, *f, settings) return;
 
     defer close_fixture(t, *f);
 
@@ -694,7 +710,7 @@ render_reuses_a_frame_that_would_not_change :: (t: *Test) {
     tick(f.game, 1.0 / 60);
     render(f.renderer, f.game, other);
     expect_equal(f.renderer.stats.frames, drawn + 3);
-} @test
+} @test @needs(.GPU)
 
 render_global_illumination_settles_in_a_still_scene :: (t: *Test) {
     settings := test_settings();
@@ -702,7 +718,7 @@ render_global_illumination_settles_in_a_still_scene :: (t: *Test) {
     settings.gi_probes_per_frame = 64;
 
     f: Render_Fixture;
-    if !open_fixture(*f, settings) skip(t, "no WebGPU adapter");
+    if !open_fixture(t, *f, settings) return;
 
     defer close_fixture(t, *f);
 
@@ -713,4 +729,4 @@ render_global_illumination_settles_in_a_still_scene :: (t: *Test) {
 
     expect(f.renderer.gi.total > 0);
     expect(f.renderer.stats.frames_reused > 0);
-} @test
+} @test @needs(.GPU)

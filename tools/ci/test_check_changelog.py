@@ -1,3 +1,4 @@
+import re
 import unittest
 
 import check_changelog as cc
@@ -5,8 +6,6 @@ import check_changelog as cc
 GOOD = """# Changelog
 
 ## [Unreleased]
-
-Jacket builds for new targets. Audio no longer crackles.
 
 ### Highlights
 
@@ -52,14 +51,23 @@ class Notes(unittest.TestCase):
     def test_images_do_not_count(self):
         table = '<table>\n<tr><td><img src="https://example.com/a.svg" alt="one two three four five six"></td></tr>\n</table>\n'
         image = "![seven eight nine ten eleven twelve](https://example.com/b.svg)\n"
-        text = GOOD.replace("Audio no longer crackles.\n", "Audio no longer crackles.\n\n" + table + "\n" + image)
+        no_highlights = re.sub(r"### Highlights\n\n.*?\n\n", "", GOOD, count=1, flags=re.S)
+        summary = "Jacket builds for new targets.\n\n" + table + "\n" + image
+        text = no_highlights.replace("## [Unreleased]\n\n", "## [Unreleased]\n\n" + summary + "\n")
         self.assertEqual(cc.problems(text), [])
 
     def test_summary_limits(self):
-        text = GOOD.replace("Jacket builds for new targets. Audio no longer crackles.", "One. Two. Three.")
-        self.assertEqual(cc.problems(text), ["the summary has 3 sentences, the limit is 2"])
-        self.assertEqual(cc.problems(GOOD.replace("Jacket builds for new targets. Audio no longer crackles.\n\n", "")),
+        no_highlights = re.sub(r"### Highlights\n\n.*?\n\n", "", GOOD, count=1, flags=re.S)
+        self.assertEqual(cc.problems(no_highlights),
                          ["the summary is missing: one or two sentences before the first ### heading"])
+        summary = no_highlights.replace("## [Unreleased]\n\n", "## [Unreleased]\n\n{}\n\n")
+        self.assertEqual(cc.problems(summary.format("Jacket builds for new targets.")), [])
+        self.assertEqual(cc.problems(summary.format("One. Two. Three.")), ["the summary has 3 sentences, the limit is 2"])
+
+    def test_no_summary_above_highlights(self):
+        text = GOOD.replace("## [Unreleased]\n\n", "## [Unreleased]\n\nJacket builds for new targets.\n\n")
+        self.assertEqual(cc.problems(text),
+                         ["text before ### Highlights repeats them: start the notes with the Highlights"])
 
     def test_headings_and_highlight_count(self):
         text = GOOD.replace("### Fixed", "### Fixes")

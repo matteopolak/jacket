@@ -89,6 +89,7 @@ impl Compiler {
             .position(|f| f.loc.is_some() && !is_library(f.loc))
             .or_else(|| frames.iter().position(|f| f.loc.is_some()));
         let primary_loc = primary.and_then(|i| frames[i].loc).or(trap.loc);
+        let site = site.map(|site| self.src.directive_head(site));
         let span = primary_loc
             .map(|loc| self.src.statement_span(loc))
             .or(site)
@@ -100,6 +101,17 @@ impl Compiler {
 
         if trap.kind == Some(TrapKind::BudgetExhausted) {
             return self.budget_diagnostic(trap, &frames, prefix, site.unwrap_or(span));
+        }
+
+        // Not a failure: the code called `exit`, which ends the build where a sandbox cannot end
+        // the process. What the code would have gone on to do is not known, as for a result
+        // that is not known yet. Reported at the call.
+        if let Some(TrapKind::Exit(status)) = trap.kind {
+            return Diagnostic::new(
+                Code::Unknown,
+                span,
+                format!("compile-time code called `exit({status})`, which ends the build here"),
+            );
         }
 
         // Not a failure: the code could not know its result here (a pending or unavailable
@@ -598,6 +610,23 @@ impl SourceState {
             .count()
             .max(1);
         Span::new(FileId(loc.0), at, at + word)
+    }
+
+    /// The first line of the directive at `site`, without trailing whitespace: what a note
+    /// "started here" points at, so a `#run { ... }` block is marked by its opening line and
+    /// not underlined from end to end.
+    fn directive_head(&self, site: Span) -> Span {
+        if (site.file.0 as usize) >= self.sources.len() {
+            return site;
+        }
+
+        let text = self.sources.snippet(site);
+        let head = text.lines().next().unwrap_or("").trim_end();
+
+        Span {
+            end: site.start + head.len() as u32,
+            ..site
+        }
     }
 
     /// The statement at `loc`: from its column to the end of that line (without a trailing

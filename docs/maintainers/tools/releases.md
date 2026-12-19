@@ -74,11 +74,11 @@ When it expires, make a new one and set the secret again. The other jobs use the
 
 ## Cutting a release
 
-1. Add `## [x.y.z] - YYYY-MM-DD` at the top of `CHANGELOG.md`: one or two sentences, `### Highlights` (up to 12 one-liners), then `### Added`, `### Changed` and `### Fixed`, each split by area (Language and compiler, Standard library, Bindings, Tools and editors) with `####` headings. Say what a user gains, with a measured figure where one exists. Keep it for users; no internals. End a line that comes from an issue with `(#N, @reporter)`. `tools/ci/check_changelog.py` (a repo check, and run by `just bump-version`) enforces the limits on unreleased notes:
+1. Add `## [x.y.z] - YYYY-MM-DD` at the top of `CHANGELOG.md`: `### Highlights` (up to 12 one-liners; a release too small for them opens with one or two sentences instead), then `### Added`, `### Changed` and `### Fixed`, each split by area (Language and compiler, Standard library, Bindings, Tools and editors) with `####` headings. Say what a user gains, with a measured figure where one exists. Keep it for users; no internals. End a line that comes from an issue with `(#N, @reporter)`. `tools/ci/check_changelog.py` (a repo check, and run by `just bump-version`) enforces the limits on unreleased notes:
 
    | Part | Limit |
    | --- | --- |
-   | summary | 2 sentences, 30 words |
+   | summary | only without Highlights: 2 sentences, 30 words |
    | bullet | 20 words, not counting link targets or the attribution |
    | table cell | 15 words |
    | highlights | 12 bullets |

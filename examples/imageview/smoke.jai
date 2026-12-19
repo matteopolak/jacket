@@ -1,3 +1,5 @@
+#import "Extensions/System";
+
 #load "fixtures.jai";
 
 smoke :: (root: string) {
@@ -48,7 +50,7 @@ smoke :: (root: string) {
     frame(*ui);
     renderer := create_offscreen_renderer(1000, 700);
     if !renderer {
-        print("skip: GPU grid/zoom PNG readback and pixel checks (no adapter)\n");
+        assert(!missing_device("gpu", "GPU grid/zoom PNG readback and pixel checks"), "no GPU adapter");
     } else {
         defer close(renderer);
         grid := render_to_image(renderer, *ui, rgb(0, 0, 0));

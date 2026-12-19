@@ -47,6 +47,7 @@ Add an app as `examples/<name>/` with its own smoke script, then add a line to `
 ## Environment variables
 
 - `T`: build directory for the smoke scripts that take one (seek, sitegen, kvdb, editor, music, term). Unset, they use a temporary directory under `${TMPDIR:-/tmp}` and remove it on exit; a given `T` is kept. `tools/dev/smoke-common.sh` does this and builds with `-j 2`.
+- `JACKET_NEEDS`: the devices the run promises, as in `jacket test --needs` (`gpu`, `audio_device`). The imageview, term, traceview, editor, music and game2d smokes fail instead of skipping a check when a promised device is missing. `Extensions/System` has `needs_declared` and `missing_device` for a new smoke. The editor smoke also draws its GPU frame when `gpu` is promised.
 - `JAIC`: compiler to use. `JAIC_NATIVE_LIBS`: native library directory.
 - `DATABASE_URL`: server database; `WITH_GAME=1` also runs the game smoke against it.
 - `SERVER_URL`, `SERVER_ROOTS`: point the game smoke at a running backend (and the certificate to trust).

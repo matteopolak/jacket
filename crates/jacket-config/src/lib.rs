@@ -259,6 +259,7 @@ pub fn load_at_checked(
         message,
     })?;
     let (config, workspace_root) = workspace::inherit(fs, &location.dir, &text, config)?;
+    let config = workspace::inherit_enclosing(fs, &location.dir, config)?;
     let problems = checks
         .iter()
         .filter_map(|check| check(&config, &location.dir).err())

@@ -1,3 +1,5 @@
+#import "Extensions/System";
+
 // The smoke uses the real UI declaration, paints both custom widgets, and clicks the controls.
 smoke :: (app: *App, output: string) -> bool {
     ui := headless(.{ width = 1100, height = 800 });
@@ -70,7 +72,7 @@ smoke :: (app: *App, output: string) -> bool {
 
         print("offscreen PNG ok\n");
     } else {
-        print("skip offscreen PNG: no WebGPU adapter\n");
+        assert(!missing_device("gpu", "offscreen PNG"), "no WebGPU adapter");
     }
 
     spans: s64;

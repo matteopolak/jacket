@@ -42,7 +42,7 @@ Files are formatted in parallel, one worker per logical core. `-j N` sets the wo
 
 ## Settings
 
-Settings are the `[format]` table of the nearest `jacket.toml` ([jacket](jacket.md)). `--config` overrides it.
+Settings are the `[format]` and `[doc.format]` tables of the nearest `jacket.toml`, with the keys it leaves out taken from the files above it ([jacket](jacket.md#jackettoml)). `--config` overrides it.
 
 ```toml
 [format]

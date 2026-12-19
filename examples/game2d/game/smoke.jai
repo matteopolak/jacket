@@ -357,7 +357,8 @@ smoke_audio :: (smoke: *Smoke, assets: *Assets) {
     audio.ready = SP.sound_player_init(config);
 
     if !audio.ready {
-        skip(smoke, "no audio output device: sounds are not played");
+        if missing_device("audio_device", "sounds played through the audio output") check(smoke, false, "no audio output device");
+        else skip(smoke, "no audio output device: sounds are not played");
     } else {
         ok := true;
 

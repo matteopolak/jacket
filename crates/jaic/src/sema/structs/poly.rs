@@ -45,7 +45,7 @@ impl Compiler {
     ) -> Vec<crate::sema::InstanceKeyValue> {
         bindings
             .iter()
-            .map(|(_, value, ty)| crate::sema::instance_key_value(&self.ty.types, value, *ty))
+            .map(|(_, value, ty)| crate::sema::instance_key_value(value, *ty))
             .collect()
     }
 
@@ -630,7 +630,7 @@ impl Compiler {
                 let ty = self.ty.types.array(elem, ArrayKind::View);
 
                 self.add_const(param_scope, pname, p.span, value.clone(), ty);
-                key.push(crate::sema::instance_key_value(&self.ty.types, &value, ty).value);
+                key.push(value.clone());
                 bindings.push((pname, value, ty));
 
                 continue;
@@ -720,16 +720,13 @@ impl Compiler {
                 self.run_struct_modify(def_scope, name, block, params, span)?
             };
 
-            key = modified
-                .iter()
-                .map(|(_, v, t)| crate::sema::instance_key_value(&self.ty.types, v, *t).value)
-                .collect();
+            key = modified.iter().map(|(_, v, _)| v.clone()).collect();
             bindings.extend(modified);
         }
 
         let cache_key = bindings
             .iter()
-            .map(|(_, value, ty)| crate::sema::instance_key_value(&self.ty.types, value, *ty))
+            .map(|(_, value, ty)| crate::sema::instance_key_value(value, *ty))
             .collect::<Vec<_>>();
 
         if let Some(&t) = self.ty.poly_structs[ps.0 as usize]

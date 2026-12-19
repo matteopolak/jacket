@@ -1,3 +1,5 @@
+#import "Extensions/System";
+
 // The real binary's non-interactive path. Generated PCM has an independent checksum in
 // tools/smoke.sh; UI actions use the very same build procedure as the window.
 run_smoke :: (folder: string) {
@@ -86,7 +88,7 @@ run_device_smoke :: (folder: string) {
     }
 
     if !init_playback(playback) {
-        print("device: skipped (no audio device)\n");
+        assert(!missing_device("audio_device", "playback through the audio device"), "no audio device");
         return;
     }
 

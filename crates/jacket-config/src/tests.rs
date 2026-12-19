@@ -670,3 +670,49 @@ fn a_description_is_found_through_a_table_name_that_stands_for_many() {
     assert!(schema::describe_table("profile.lto").is_some());
     assert!(schema::describe("lint", "no-such-key").is_none());
 }
+
+#[test]
+fn a_nested_file_takes_the_format_and_lint_keys_it_does_not_set_from_the_enclosing_files() {
+    let fs = Mem(vec![
+        (
+            "/p/jacket.toml",
+            "[format]\nindent-width = 2\nmax-width = 90\nignore = [\"gen/**\"]\n\
+             [doc.format]\nblank-line-before-return = true\n\
+             [lint]\nmax-nesting = 3\nexclude = [\"gen/**\"]\n[lint.rules]\nshadowed_local = \"warn\"\n\
+             [[lint.overrides]]\npaths = [\"t/**\"]\nrules = { shadowed_local = \"allow\" }\n\
+             [test]\npaths = [\"x\"]\n",
+        ),
+        (
+            "/p/sub/jacket.toml",
+            "[project]\nentry = [\"a.jai\"]\n[format]\nindent-width = 8\n[lint.rules]\nlossy_xx = \"deny\"\n",
+        ),
+        (
+            "/p/sub/deep/jacket.toml",
+            "[project]\nentry = [\"b.jai\"]\n",
+        ),
+    ]);
+
+    for dir in ["/p/sub", "/p/sub/deep"] {
+        let nested = load(&fs, Path::new(dir)).unwrap().unwrap();
+
+        assert_eq!(nested.config.format.indent_width, Some(8), "{dir}");
+        assert_eq!(nested.config.format.max_width, Some(90), "{dir}");
+        assert_eq!(
+            nested.config.doc.format.blank_line_before_return,
+            Some(true),
+            "{dir}"
+        );
+        assert_eq!(nested.config.lint.max_nesting, Some(3), "{dir}");
+        assert_eq!(nested.config.lint.rules["shadowed_local"], "warn", "{dir}");
+        // Settings that name paths belong to the folder they were written in.
+        assert!(nested.config.format.ignore.is_empty(), "{dir}");
+        assert!(nested.config.lint.exclude.is_empty(), "{dir}");
+        assert!(nested.config.lint.overrides.is_empty(), "{dir}");
+        assert!(nested.config.test.paths.0.is_empty(), "{dir}");
+    }
+
+    let sub = load(&fs, Path::new("/p/sub")).unwrap().unwrap();
+
+    assert_eq!(sub.config.lint.rules["lossy_xx"], "deny");
+    assert_eq!(sub.config.project.entry.0, ["a.jai"]);
+}

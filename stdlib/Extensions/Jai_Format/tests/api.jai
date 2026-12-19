@@ -106,6 +106,16 @@ main :: () {
     assert(!broken_ok && broken_file == "/bad/jacket.toml" && begins_with(broken_error, "line 2:"), broken_error);
     assert(failure_broken_ok.kind == .CONFIG && failure_broken_ok.line == 2);
 
+    // A file takes the `[format]` and `[doc.format]` keys it does not set from the files above it.
+    nested, nested_file, failure_nested := find_config("/proj/sub/deep", memory_files);
+
+    assert(failure_nested.kind == .NONE && nested_file == "/proj/sub/jacket.toml" && nested.root == "/proj/sub");
+    assert(nested.indent_width == 8 && nested.max_width == 90 && nested.ignore.count == 0);
+
+    alone, _, failure_alone := find_config("/proj/sub/deep", memory_files, "/proj/sub");
+
+    assert(failure_alone.kind == .NONE && alone.indent_width == 8 && alone.max_width != 90);
+
     // Each way to fail has its kind and, where the input has one, its position.
     _, unclosed := format_source("a := 1;\nf :: () {");
 
@@ -128,7 +138,8 @@ main :: () {
 }
 
 memory_files :: (path: string) -> string, bool {
-    if path == "/proj/jacket.toml" return "[format]\nindent-width = 3\n", true;
+    if path == "/proj/jacket.toml" return "[format]\nindent-width = 3\nmax-width = 90\nignore = [\"gen/**\"]\n", true;
+    if path == "/proj/sub/jacket.toml" return "[project]\nentry = [\"a.jai\"]\n[format]\nindent-width = 8\n", true;
     if path == "/bad/jacket.toml" return "[format]\nindent-width = x\n", true;
 
     return "", false;

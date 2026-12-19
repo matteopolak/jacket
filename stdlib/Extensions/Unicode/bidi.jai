@@ -115,9 +115,13 @@ bidi_runs :: (levels: Bidi_Levels, start: int, end: int, runs: *[..] Bidi_Run) -
     if !found || end > paragraph.end return .{ .INVALID_ARGUMENT, "line crosses a paragraph", start };
     if !starts_character(text, start) || !starts_character(text, end) return .{ .INVALID_ARGUMENT, "line splits a character", start };
 
-    line := NewArray(end - start, u8, initialize = false);
+    // A short line is copied to the stack: most lines are.
+    buffer: [256] u8 = ---;
+    line := [] u8.{ end - start, buffer.data };
 
-    defer array_free(line);
+    if line.count > buffer.count line = NewArray(end - start, u8, initialize = false);
+
+    defer if line.count > buffer.count array_free(line);
     for start..end - 1 line[it - start] = levels.levels[it];
 
     error := reset_line_levels(text, start, line, paragraph.level);
@@ -146,6 +150,9 @@ bidi_class :: (cp: u32) -> Bidi_Class {
 
 MAX_BIDI_DEPTH :: 125;
 
+// A paragraph of at most this many characters keeps its level runs and sequences on the stack.
+SMALL_PARAGRAPH :: 24;
+
 // The text as the rules see it, one entry per code point.
 Bidi_Work :: struct {
     count: int;
@@ -168,18 +175,24 @@ Bidi_Status :: struct {
     isolate: bool;
 }
 
+// Sets of classes as masks with one bit for each class, so that a test is one shift whatever the set.
+//
 // Characters that rule X9 removes: embeddings, overrides and boundary neutrals.
+REMOVED_BY_X9 :: (cast(u32) 1 << cast(u32) Bidi_Class.LRE) | (cast(u32) 1 << cast(u32) Bidi_Class.RLE) | (cast(u32) 1 << cast(u32) Bidi_Class.LRO) | (cast(u32) 1 << cast(u32) Bidi_Class.RLO) | (cast(u32) 1 << cast(u32) Bidi_Class.PDF) | (cast(u32) 1 << cast(u32) Bidi_Class.BN);
+ISOLATE_INITIATORS :: (cast(u32) 1 << cast(u32) Bidi_Class.LRI) | (cast(u32) 1 << cast(u32) Bidi_Class.RLI) | (cast(u32) 1 << cast(u32) Bidi_Class.FSI);
+NEUTRAL_OR_ISOLATE :: (cast(u32) 1 << cast(u32) Bidi_Class.B) | (cast(u32) 1 << cast(u32) Bidi_Class.S) | (cast(u32) 1 << cast(u32) Bidi_Class.WS) | (cast(u32) 1 << cast(u32) Bidi_Class.ON) | ISOLATE_INITIATORS | (cast(u32) 1 << cast(u32) Bidi_Class.PDI);
+
 removed_by_x9 :: (c: Bidi_Class) -> bool {
-    return c == .LRE || c == .RLE || c == .LRO || c == .RLO || c == .PDF || c == .BN;
+    return ((REMOVED_BY_X9 >> cast(u32) c) & 1) != 0;
 }
 
 isolate_initiator :: (c: Bidi_Class) -> bool {
-    return c == .LRI || c == .RLI || c == .FSI;
+    return ((ISOLATE_INITIATORS >> cast(u32) c) & 1) != 0;
 }
 
 // Neutral and isolate formatting characters, which rules N1 and N2 resolve.
 neutral_or_isolate :: (c: Bidi_Class) -> bool {
-    return c == .B || c == .S || c == .WS || c == .ON || c == .LRI || c == .RLI || c == .FSI || c == .PDI;
+    return ((NEUTRAL_OR_ISOLATE >> cast(u32) c) & 1) != 0;
 }
 
 // The strong direction a resolved class counts as in rules N0 to N2: L, R (numbers count as R), or ON.
@@ -200,14 +213,10 @@ starts_character :: (text: string, offset: int) -> bool {
 read_bidi_text :: (text: string) -> Bidi_Work, Unicode_Error {
     work: Bidi_Work;
     count := 0;
-    at := 0;
 
-    while at < text.count {
-        _, size, valid := decode(text, at);
-        if !valid return work, .{ .INVALID_UTF8, "invalid UTF-8", at };
-        at += size;
-        count += 1;
-    }
+    // A valid text has one character for each byte that is not a continuation byte; the loop below
+    // checks that it is valid, so the text is decoded once.
+    for byte: text if (byte & 0xC0) != 0x80 count += 1;
 
     // One block holds every array, widest elements first so that each stays aligned.
     work.count = count;
@@ -225,10 +234,20 @@ read_bidi_text :: (text: string) -> Bidi_Work, Unicode_Error {
     work.levels = take(*memory, count, u8);
     memset(work.levels.data, 0, count);
 
-    at = 0;
+    at := 0;
+    i := 0;
 
-    for i: 0..count - 1 {
-        cp, size, _ := decode(text, at);
+    while at < text.count {
+        cp: u32 = text.data[at];
+        size := 1;
+        valid := true;
+
+        if cp >= 0x80 cp, size, valid = decode(text, at);
+
+        if !valid {
+            free_bidi_work(*work);
+            return .{}, .{ .INVALID_UTF8, "invalid UTF-8", at };
+        }
 
         work.offsets[i] = at;
         work.points[i] = cp;
@@ -236,6 +255,7 @@ read_bidi_text :: (text: string) -> Bidi_Work, Unicode_Error {
         work.types[i] = work.initial[i];
         work.matching[i] = -1;
         at += size;
+        i += 1;
     }
 
     work.offsets[count] = text.count;
@@ -263,10 +283,26 @@ resolve_paragraph :: (work: *Bidi_Work, start: int, end: int, direction: Text_Di
 
     explicit_levels(work, start, end, level);
 
-    sequences := isolating_run_sequences(work, start, end, level);
+    // The level runs and the sequences have room for one of each per character: on the stack for a short
+    // paragraph, and in one block for a long one.
+    room := end - start;
+    small_runs: [SMALL_PARAGRAPH] Level_Run = ---;
+    small_sequences: [SMALL_PARAGRAPH] Bidi_Sequence = ---;
+    runs: [] Level_Run = .{ room, small_runs.data };
+    sequences: [] Bidi_Sequence = .{ room, small_sequences.data };
 
-    defer array_free(sequences);
-    for *sequences resolve_sequence(it);
+    if room > SMALL_PARAGRAPH {
+        scratch := alloc(room * (size_of(Level_Run) + size_of(Bidi_Sequence)));
+
+        runs = .{ room, cast(*Level_Run) scratch };
+        sequences = .{ room, cast(*Bidi_Sequence) (cast(*u8) scratch + room * size_of(Level_Run)) };
+    }
+
+    defer if room > SMALL_PARAGRAPH free(runs.data);
+
+    sequence_count := isolating_run_sequences(work, start, end, level, runs, sequences);
+
+    for 0..sequence_count - 1 resolve_sequence(*sequences[it]);
 
     // Removed characters take the level of the character before them, so that runs stay whole.
     previous := level;
@@ -320,7 +356,7 @@ first_strong :: (work: *Bidi_Work, start: int, end: int) -> Bidi_Class {
 
 // Applies the directional status stack (rules X1 to X8).
 explicit_levels :: (work: *Bidi_Work, start: int, end: int, paragraph_level: u8) {
-    stack: [MAX_BIDI_DEPTH + 2] Bidi_Status;
+    stack: [MAX_BIDI_DEPTH + 2] Bidi_Status = ---; // an entry is written before it is read
     depth := 1;
 
     stack[0] = .{ paragraph_level, .ON, false };
@@ -404,32 +440,36 @@ Level_Run :: struct {
 
 // Splits the paragraph into isolating run sequences (BD13): level runs of the characters X9 keeps,
 // with each run that ends in an isolate initiator joined to the run that starts with its PDI. The
-// sequences view `work.sequence_storage`.
-isolating_run_sequences :: (work: *Bidi_Work, start: int, end: int, paragraph_level: u8) -> [..] Bidi_Sequence {
+// sequences view `work.sequence_storage`. `runs` and `sequences` have room for one entry for each
+// character of the paragraph, which is more than there can be; the result is how many sequences were
+// written to `sequences`.
+isolating_run_sequences :: (work: *Bidi_Work, start: int, end: int, paragraph_level: u8, runs: [] Level_Run, sequences: [] Bidi_Sequence) -> int {
     kept := work.kept;
     run_of := work.run_of;
-    runs: [..] Level_Run;
-
-    defer array_free(runs);
-
+    run_count := 0;
     count := 0;
 
     for start..end - 1 {
         if removed_by_x9(work.initial[it]) continue;
 
-        if !runs.count || work.levels[kept[count - 1]] != work.levels[it] array_add(*runs, .{ count, count });
+        if !run_count || work.levels[kept[count - 1]] != work.levels[it] {
+            runs[run_count] = .{ count, count };
+            run_count += 1;
+        }
 
         kept[count] = it;
         count += 1;
-        runs[runs.count - 1].to = count;
-        run_of[it - start] = runs.count - 1;
+        runs[run_count - 1].to = count;
+        run_of[it - start] = run_count - 1;
     }
 
-    sequences: [..] Bidi_Sequence;
+    sequence_count := 0;
     filled := 0;
 
-    for run: runs {
+    for run_index: 0..run_count - 1 {
+        run := runs[run_index];
         first := kept[run.from];
+
         if work.initial[first] == .PDI && work.matching[first] >= 0 continue;
 
         begin := filled;
@@ -452,10 +492,11 @@ isolating_run_sequences :: (work: *Bidi_Work, start: int, end: int, paragraph_le
         // Rule X10 reads the explicit levels, so each sequence takes its sos and eos before any resolves.
         indices := array_view(work.sequence_storage, begin, filled - begin);
 
-        array_add(*sequences, prepare_sequence(work, indices, start, end, paragraph_level));
+        sequences[sequence_count] = prepare_sequence(work, indices, start, end, paragraph_level);
+        sequence_count += 1;
     }
 
-    return sequences;
+    return sequence_count;
 }
 
 // The level of the kept character before `index` in the paragraph, or the paragraph level.
@@ -662,7 +703,7 @@ set_bracket :: (s: *Bidi_Sequence, k: int, direction: Bidi_Class) {
 
 bracket_pairs :: (s: *Bidi_Sequence) -> [..] Bracket_Pair {
     pairs: [..] Bracket_Pair;
-    stack: [MAX_BRACKET_DEPTH] Bracket_Pair; // `open` holds the opening bracket, `close` its place
+    stack: [MAX_BRACKET_DEPTH] Bracket_Pair = ---; // `open` holds the opening bracket, `close` its place; written before read
     depth := 0;
 
     for index, k: s.indices {
