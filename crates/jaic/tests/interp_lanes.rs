@@ -1,8 +1,8 @@
 //! A vector operation of `Extensions/SIMD` runs in the interpreter as one step, not one per lane.
 //!
 //! Compile-time code has a budget of blocks it may run (`Options::eval_step_limit`), so the
-//! budget shows how many an operation takes: a call of a `@Lanes` procedure takes none, and the
-//! same work written as a loop over the lanes takes many.
+//! budget shows how many an operation takes: a call of a procedure that is one loop over the
+//! lanes takes none, and the same work written lane by lane takes many.
 //!
 //! Ours: jaic's internals: interpreter, memory, IR and compile limits
 use std::sync::Arc;
@@ -113,6 +113,120 @@ result :: #run total();
 main :: () {}
 ",
     )
+    .unwrap_err();
+
+    assert!(error.contains("execution budget exhausted"), "{error}");
+}
+
+/// A vector type of this program, with the operations of `Extensions/SIMD` written for it.
+const QUAD: &str = r"
+Quad :: struct { lanes: [4] u32; }
+QuadMask :: struct { lanes: [4] u32; }
+
+operator + :: (a: Quad, b: Quad) -> Quad #no_aoc {
+    result: Quad = ---;
+    for 0..3 result.lanes[it] = a.lanes[it] + b.lanes[it];
+    return result;
+}
+
+less :: (a: Quad, b: Quad) -> QuadMask {
+    result: QuadMask = ---;
+    for 0..3 result.lanes[it] = ifx a.lanes[it] < b.lanes[it] then ~cast(type_of(result.lanes[0])) 0 else 0;
+    return result;
+}
+
+quad :: (value: u32) -> Quad {
+    result: Quad = ---;
+    for 0..3 result.lanes[it] = value;
+    return result;
+}
+";
+
+#[test]
+fn a_procedure_of_the_program_that_is_a_loop_over_lanes_is_one_step() {
+    compile(&format!(
+        r"{QUAD}
+total :: () -> u32 {{
+    sum := quad(0);
+    ones := quad(1);
+    below := 0;
+
+    for 1..400 {{
+        sum = sum + ones;
+        if less(sum, quad(200)).lanes[2] != 0 below += 1;
+    }}
+
+    return sum.lanes[3] + cast(u32) below;
+}}
+
+#assert #run total() == 599;
+main :: () {{}}
+"
+    ))
+    .unwrap();
+}
+
+#[test]
+fn a_body_that_does_more_than_the_loop_runs_as_written() {
+    // The extra statement is part of the procedure, so it must run.
+    compile(&format!(
+        r"{QUAD}
+plus_seven :: (a: Quad, b: Quad) -> Quad #no_aoc {{
+    result: Quad = ---;
+    for 0..3 result.lanes[it] = a.lanes[it] + b.lanes[it];
+    result.lanes[3] = 7;
+    return result;
+}}
+
+#assert #run plus_seven(quad(1), quad(2)).lanes[3] == 7;
+#assert #run plus_seven(quad(1), quad(2)).lanes[0] == 3;
+main :: () {{}}
+"
+    ))
+    .unwrap();
+}
+
+#[test]
+fn a_loop_that_stops_short_runs_as_written() {
+    compile(&format!(
+        r"{QUAD}
+short :: (a: Quad, b: Quad) -> Quad #no_aoc {{
+    result: Quad = ---;
+    result.lanes[3] = 9;
+    for 0..2 result.lanes[it] = a.lanes[it] + b.lanes[it];
+    return result;
+}}
+
+#assert #run short(quad(1), quad(2)).lanes[3] == 9;
+main :: () {{}}
+"
+    ))
+    .unwrap();
+}
+
+#[test]
+fn a_checked_sum_is_not_one_step() {
+    // Without `#no_aoc` the loop traps on overflow, which the one step would not.
+    let error = compile(&format!(
+        r"{QUAD}
+checked :: (a: Quad, b: Quad) -> Quad {{
+    result: Quad = ---;
+    for 0..3 result.lanes[it] = a.lanes[it] + b.lanes[it];
+    return result;
+}}
+
+total :: () -> u32 {{
+    sum := quad(0);
+
+    for 1..3000 sum = checked(sum, quad(1));
+
+    return sum.lanes[0];
+}}
+
+result :: #run total();
+main :: () {{}}
+"
+    ))
     .unwrap_err();
 
     assert!(error.contains("execution budget exhausted"), "{error}");

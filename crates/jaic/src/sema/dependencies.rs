@@ -93,6 +93,7 @@ impl Compiler {
         }
 
         self.describe_types_for_debugger();
+        self.read_lane_candidates();
 
         let mut call = self
             .ct
@@ -134,6 +135,7 @@ impl Compiler {
                     }
 
                     self.describe_types_for_debugger();
+                    self.read_lane_candidates();
 
                     call = self
                         .ct

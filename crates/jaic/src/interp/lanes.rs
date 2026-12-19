@@ -212,19 +212,7 @@ pub(super) fn reduce(layout: &DataLayout, spec: LaneSpec, mask: &[u8]) -> u64 {
         LaneOp::ToBits => mask
             .chunks_exact(size)
             .enumerate()
-            .fold(0, |bits, (i, lane)| {
-                // 16 or more byte lanes pack their top bits, as `pmovmskb` does; wider lanes and
-                // shorter vectors their low bits. A mask's lanes are all ones or zero, so the
-                // two agree.
-                let value = load(layout, lane);
-                let bit = if size == 1 && spec.count >= 16 {
-                    value >> 7
-                } else {
-                    value & 1
-                };
-
-                bits | bit << i
-            }),
+            .fold(0, |bits, (i, lane)| bits | (load(layout, lane) & 1) << i),
         LaneOp::ReduceOr => words.fold(0, |all, w| all | w),
         _ => {
             let all = words.fold(u64::MAX, |all, w| all & w);
@@ -279,7 +267,7 @@ impl Interp {
 
     /// Fill `out` from the vector at `addr`. Like a load, it goes through the program's own
     /// pointer: only an address in the never-mapped first page is refused.
-    fn read_lanes(&self, addr: u64, out: &mut [u8]) -> Res<()> {
+    pub(super) fn read_lanes(&self, addr: u64, out: &mut [u8]) -> Res<()> {
         if addr < 4096 {
             return self.null_trap(null_access("read", addr));
         }
@@ -409,11 +397,11 @@ mod tests {
                 .all(|lane| layout.read_uint(lane) == 0x0102)
         );
 
-        let bits = spec(LaneOp::ToBits, LaneKind::Unsigned, 1, 16, false);
-        let mut mask = [0u8; 16];
+        let bits = spec(LaneOp::ToBits, LaneKind::Unsigned, 2, 16, false);
+        let mut mask = [0u8; 32];
 
-        mask[0] = 0xFF;
-        mask[9] = 0xFF;
+        mask[0..2].fill(0xFF);
+        mask[18..20].fill(0xFF);
         assert_eq!(reduce(&layout, bits, &mask), 1 | 1 << 9);
 
         let any = spec(LaneOp::ReduceOr, LaneKind::Unsigned, 4, 4, false);

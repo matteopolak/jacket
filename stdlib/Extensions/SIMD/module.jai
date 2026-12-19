@@ -14,8 +14,8 @@
 //
 // A Vector(T, N) is N lanes of T, at most 64 bytes. Every operation works lane by lane, and its
 // result is the same on every target: the interpreter, x86-64, arm64 and wasm. Compiled with
-// optimization, the operations become the target's vector instructions, and the interpreter runs each
-// one marked `@Lanes` as a single step. Integer arithmetic wraps.
+// optimization, the operations become the target's vector instructions, and the interpreter runs an
+// operation written as one loop over the lanes as a single step. Integer arithmetic wraps.
 // Comparisons give a Mask, which selects lanes, reduces to a bool, or becomes a bit per lane.
 
 // The vector width code should aim for when it can choose: 16 bytes is SSE2, NEON and wasm
@@ -97,7 +97,7 @@ splat :: ($V: Type, value: V.T) -> V #modify {
     result: V = ---;
     for 0..V.N - 1 result.lanes[it] = value;
     return result;
-} @Lanes("splat")
+}
 
 // Lane i holds i.
 indices :: ($V: Type) -> V #modify {
@@ -189,21 +189,21 @@ operator + :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) #no_ao
     result: Vector(T, N) = ---;
     for 0..N - 1 result.lanes[it] = a.lanes[it] + b.lanes[it];
     return result;
-} @Lanes("add")
+}
 
 // `a - b` per lane; integer lanes wrap.
 operator - :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) #no_aoc {
     result: Vector(T, N) = ---;
     for 0..N - 1 result.lanes[it] = a.lanes[it] - b.lanes[it];
     return result;
-} @Lanes("sub")
+}
 
 // `a * b` per lane; integer lanes keep the low bits.
 operator * :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) #no_aoc {
     result: Vector(T, N) = ---;
     for 0..N - 1 result.lanes[it] = a.lanes[it] * b.lanes[it];
     return result;
-} @Lanes("mul")
+}
 
 // Integer division by a zero lane is an error, as for scalars.
 operator / :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) {
@@ -228,17 +228,17 @@ operator - :: inline (a: Vector($T, $N)) -> Vector(T, N) #no_aoc {
 // A scalar on either side applies to every lane.
 operator + :: inline (a: Vector($T, $N), b: T) -> Vector(T, N) #symmetric {
     return a + splat(Vector(T, N), b);
-} @Lanes("add")
+}
 
 // Every lane times the scalar `b`, on either side.
 operator * :: inline (a: Vector($T, $N), b: T) -> Vector(T, N) #symmetric {
     return a * splat(Vector(T, N), b);
-} @Lanes("mul")
+}
 
 // Every lane minus the scalar `b`.
 operator - :: inline (a: Vector($T, $N), b: T) -> Vector(T, N) {
     return a - splat(Vector(T, N), b);
-} @Lanes("sub")
+}
 
 // The scalar `a` minus every lane.
 operator - :: inline (a: T, b: Vector($T, $N)) -> Vector(T, N) {
@@ -266,14 +266,14 @@ min :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) {
     result: Vector(T, N) = ---;
     for 0..N - 1 result.lanes[it] = ifx a.lanes[it] < b.lanes[it] then a.lanes[it] else b.lanes[it];
     return result;
-} @Lanes("min")
+}
 
 // The larger of `a` and `b` in each lane. For floats, a NaN in `a` gives `b`'s lane.
 max :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) {
     result: Vector(T, N) = ---;
     for 0..N - 1 result.lanes[it] = ifx a.lanes[it] > b.lanes[it] then a.lanes[it] else b.lanes[it];
     return result;
-} @Lanes("max")
+}
 
 // The absolute value of each lane: for floats the lane with its sign bit cleared, so -0 gives +0.
 // The most negative integer stays itself, as it has no positive counterpart.
@@ -367,7 +367,7 @@ operator & :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) #modif
     result: Vector(T, N) = ---;
     for 0..N - 1 result.lanes[it] = a.lanes[it] & b.lanes[it];
     return result;
-} @Lanes("and")
+}
 
 // Bitwise or of each pair of integer lanes.
 operator | :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) #modify {
@@ -376,7 +376,7 @@ operator | :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) #modif
     result: Vector(T, N) = ---;
     for 0..N - 1 result.lanes[it] = a.lanes[it] | b.lanes[it];
     return result;
-} @Lanes("or")
+}
 
 // Bitwise exclusive or of each pair of integer lanes.
 operator ^ :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) #modify {
@@ -385,7 +385,7 @@ operator ^ :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Vector(T, N) #modif
     result: Vector(T, N) = ---;
     for 0..N - 1 result.lanes[it] = a.lanes[it] ^ b.lanes[it];
     return result;
-} @Lanes("xor")
+}
 
 // Each integer lane with every bit flipped.
 operator ~ :: inline (a: Vector($T, $N)) -> Vector(T, N) #modify {
@@ -394,22 +394,22 @@ operator ~ :: inline (a: Vector($T, $N)) -> Vector(T, N) #modify {
     result: Vector(T, N) = ---;
     for 0..N - 1 result.lanes[it] = ~a.lanes[it];
     return result;
-} @Lanes("not")
+}
 
 // Every integer lane and the scalar `b`, on either side.
 operator & :: inline (a: Vector($T, $N), b: T) -> Vector(T, N) #symmetric {
     return a & splat(Vector(T, N), b);
-} @Lanes("and")
+}
 
 // Every integer lane or the scalar `b`, on either side.
 operator | :: inline (a: Vector($T, $N), b: T) -> Vector(T, N) #symmetric {
     return a | splat(Vector(T, N), b);
-} @Lanes("or")
+}
 
 // Every integer lane exclusive-or the scalar `b`, on either side.
 operator ^ :: inline (a: Vector($T, $N), b: T) -> Vector(T, N) #symmetric {
     return a ^ splat(Vector(T, N), b);
-} @Lanes("xor")
+}
 
 // Each lane shifted by `count` bits, which must be less than the lane's width. >> keeps the sign
 // of signed lanes.
@@ -441,33 +441,45 @@ operator >> :: inline (a: Vector($T, $N), count: int) -> Vector(T, N) #modify {
 // Comparisons, each giving a Mask. Float lanes compare as scalars do, so NaN is unequal to
 // everything (ne holds, the others don't).
 eq :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Mask(T, N) {
-    #insert #run compare_body("==");
-} @Lanes("eq")
+    result: Mask(T, N) = ---;
+    for 0..N - 1 result.lanes[it] = ifx a.lanes[it] == b.lanes[it] then ~cast(type_of(result.lanes[0])) 0 else 0;
+    return result;
+}
 
 // Lanes where `a != b`, including every NaN lane.
 ne :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Mask(T, N) {
-    #insert #run compare_body("!=");
-} @Lanes("ne")
+    result: Mask(T, N) = ---;
+    for 0..N - 1 result.lanes[it] = ifx a.lanes[it] != b.lanes[it] then ~cast(type_of(result.lanes[0])) 0 else 0;
+    return result;
+}
 
 // Lanes where `a < b`.
 lt :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Mask(T, N) {
-    #insert #run compare_body("<");
-} @Lanes("lt")
+    result: Mask(T, N) = ---;
+    for 0..N - 1 result.lanes[it] = ifx a.lanes[it] < b.lanes[it] then ~cast(type_of(result.lanes[0])) 0 else 0;
+    return result;
+}
 
 // Lanes where `a <= b`.
 le :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Mask(T, N) {
-    #insert #run compare_body("<=");
-} @Lanes("le")
+    result: Mask(T, N) = ---;
+    for 0..N - 1 result.lanes[it] = ifx a.lanes[it] <= b.lanes[it] then ~cast(type_of(result.lanes[0])) 0 else 0;
+    return result;
+}
 
 // Lanes where `a > b`.
 gt :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Mask(T, N) {
-    #insert #run compare_body(">");
-} @Lanes("gt")
+    result: Mask(T, N) = ---;
+    for 0..N - 1 result.lanes[it] = ifx a.lanes[it] > b.lanes[it] then ~cast(type_of(result.lanes[0])) 0 else 0;
+    return result;
+}
 
 // Lanes where `a >= b`.
 ge :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Mask(T, N) {
-    #insert #run compare_body(">=");
-} @Lanes("ge")
+    result: Mask(T, N) = ---;
+    for 0..N - 1 result.lanes[it] = ifx a.lanes[it] >= b.lanes[it] then ~cast(type_of(result.lanes[0])) 0 else 0;
+    return result;
+}
 
 // Lanes equal to the scalar `b`.
 //
@@ -477,32 +489,32 @@ ge :: inline (a: Vector($T, $N), b: Vector(T, N)) -> Mask(T, N) {
 // ```
 eq :: inline (a: Vector($T, $N), b: T) -> Mask(T, N) {
     return eq(a, splat(Vector(T, N), b));
-} @Lanes("eq")
+}
 
 // Lanes not equal to the scalar `b`.
 ne :: inline (a: Vector($T, $N), b: T) -> Mask(T, N) {
     return ne(a, splat(Vector(T, N), b));
-} @Lanes("ne")
+}
 
 // Lanes less than the scalar `b`.
 lt :: inline (a: Vector($T, $N), b: T) -> Mask(T, N) {
     return lt(a, splat(Vector(T, N), b));
-} @Lanes("lt")
+}
 
 // Lanes at most the scalar `b`.
 le :: inline (a: Vector($T, $N), b: T) -> Mask(T, N) {
     return le(a, splat(Vector(T, N), b));
-} @Lanes("le")
+}
 
 // Lanes greater than the scalar `b`.
 gt :: inline (a: Vector($T, $N), b: T) -> Mask(T, N) {
     return gt(a, splat(Vector(T, N), b));
-} @Lanes("gt")
+}
 
 // Lanes at least the scalar `b`.
 ge :: inline (a: Vector($T, $N), b: T) -> Mask(T, N) {
     return ge(a, splat(Vector(T, N), b));
-} @Lanes("ge")
+}
 
 // Masks
 
@@ -511,28 +523,28 @@ operator & :: inline (a: Mask($T, $N), b: Mask(T, N)) -> Mask(T, N) {
     result: Mask(T, N) = ---;
     for 0..N - 1 result.lanes[it] = a.lanes[it] & b.lanes[it];
     return result;
-} @Lanes("and")
+}
 
 // Lanes set in either mask.
 operator | :: inline (a: Mask($T, $N), b: Mask(T, N)) -> Mask(T, N) {
     result: Mask(T, N) = ---;
     for 0..N - 1 result.lanes[it] = a.lanes[it] | b.lanes[it];
     return result;
-} @Lanes("or")
+}
 
 // Lanes set in exactly one of the masks.
 operator ^ :: inline (a: Mask($T, $N), b: Mask(T, N)) -> Mask(T, N) {
     result: Mask(T, N) = ---;
     for 0..N - 1 result.lanes[it] = a.lanes[it] ^ b.lanes[it];
     return result;
-} @Lanes("xor")
+}
 
 // The lanes not set in `a`.
 operator ~ :: inline (a: Mask($T, $N)) -> Mask(T, N) {
     result: Mask(T, N) = ---;
     for 0..N - 1 result.lanes[it] = ~a.lanes[it];
     return result;
-} @Lanes("not")
+}
 
 // Whether lane `index` is set.
 operator [] :: inline (mask: Mask($T, $N), index: int) -> bool {
@@ -548,7 +560,7 @@ to_bits :: inline (mask: Mask($T, $N)) -> u64 {
         for 0..N - 1 bits |= (cast(u64) (mask.lanes[it] & 1)) << it;
         return bits;
     }
-} @Lanes("to_bits")
+}
 
 // A mask whose lane i is set where bit i of `bits` is.
 mask_from_bits :: ($M: Type, bits: u64) -> M #modify {
@@ -914,14 +926,6 @@ order_is_valid :: (order: [] int, limit: int) -> bool {
     return true;
 }
 
-compare_body :: (comparison: string) -> string {
-    return tprint(#string JAI
-    result: Mask(T, N) = ---;
-    for 0..N - 1 result.lanes[it] = ifx a.lanes[it] %1 b.lanes[it] then ~cast(type_of(result.lanes[0])) 0 else 0;
-    return result;
-JAI, comparison);
-}
-
 // A mask's lanes are all ones or all zeros, so its 64-bit words can stand in for the lanes:
 // fewer, wider operations than one per lane.
 reduce_or_lanes :: inline (mask: Mask($T, $N)) -> u64 {
@@ -936,7 +940,7 @@ reduce_or_lanes :: inline (mask: Mask($T, $N)) -> u64 {
     }
 
     return result;
-} @Lanes("reduce_or")
+}
 
 reduce_and_lanes :: inline (mask: Mask($T, $N)) -> u64 {
     result := ~cast(u64) 0;
@@ -951,4 +955,4 @@ reduce_and_lanes :: inline (mask: Mask($T, $N)) -> u64 {
     }
 
     return result;
-} @Lanes("reduce_and")
+}

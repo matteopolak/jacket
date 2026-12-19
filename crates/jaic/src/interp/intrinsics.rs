@@ -249,12 +249,17 @@ impl Interp {
                 Rets::from(vec![r.result as u64, r.b_ends as u64, r.a_ends as u64])
             }
             I::SignMask(width) => {
-                let bytes = self.fetch(a[0], width as usize)?;
-                let mut mask = 0u64;
+                // The bytes are read as a vector load reads them (`read_lanes`): a probe of
+                // each page made this the most expensive step of a search.
+                let mut bytes = [0u8; 64];
+                let bytes = &mut bytes[..usize::from(width)];
 
-                for (i, b) in bytes.iter().enumerate() {
-                    mask |= ((b >> 7) as u64) << i;
-                }
+                self.read_lanes(a[0], bytes)?;
+
+                let mask = bytes
+                    .iter()
+                    .enumerate()
+                    .fold(0u64, |mask, (i, b)| mask | u64::from(b >> 7) << i);
 
                 Rets::one(mask)
             }

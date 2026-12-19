@@ -301,25 +301,7 @@ impl Interp {
             .flatten()
             .is_some_and(|hook| hook.active(self.compile_time))
         {
-            let mut small = [0u64; 8];
-            let argv: Vec<u64>;
-            let argv = if nargs <= small.len() {
-                for (slot, &a) in small.iter_mut().zip(args) {
-                    *slot = regs.get(a);
-                }
-
-                &small[..nargs]
-            } else {
-                argv = args.iter().map(|&a| regs.get(a)).collect();
-                &argv
-            };
-            let out = self.exec(program, id, argv)?;
-
-            for (&r, &v) in rets[..nrets].iter().zip(out.iter()) {
-                regs.set(r, v);
-            }
-
-            return Ok(());
+            return self.call_hooked(program, id, regs, args, &rets[..nrets]);
         }
 
         let func = self.body(program, id)?;
@@ -337,6 +319,40 @@ impl Interp {
         // `i` is below the results the callee returned, which sit at the start of its registers.
         for (i, &r) in (0..).zip(rets[..nrets].iter().take(n)) {
             regs.set(r, entered.regs.get(i));
+        }
+
+        Ok(())
+    }
+
+    /// Call the hooked procedure `id`: arguments from the registers `args` of `regs`, results into
+    /// the registers `rets`. Out of line, so the dispatch loop that `call_by_name` is expanded in
+    /// holds only the check that a procedure is hooked, and the code of the hooks cannot change how
+    /// the loop is compiled.
+    #[inline(never)]
+    fn call_hooked(
+        &mut self,
+        program: &Program,
+        id: FuncId,
+        regs: Registers,
+        args: &[u32],
+        rets: &[u32],
+    ) -> Res<()> {
+        let mut small = [0u64; 8];
+        let argv: Vec<u64>;
+        let argv = if args.len() <= small.len() {
+            for (slot, &a) in small.iter_mut().zip(args) {
+                *slot = regs.get(a);
+            }
+
+            &small[..args.len()]
+        } else {
+            argv = args.iter().map(|&a| regs.get(a)).collect();
+            &argv
+        };
+        let out = self.exec(program, id, argv)?;
+
+        for (&r, &v) in rets.iter().zip(out.iter()) {
+            regs.set(r, v);
         }
 
         Ok(())
