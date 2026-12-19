@@ -268,6 +268,7 @@ impl CallConv for SysV {
             ret,
             stack_bytes: cur.stack.next_multiple_of(16),
             vector_count_in_al: sig.c_varargs.then_some(cur.vectors as u8),
+            float_copies: Vec::new(),
             clobbers: clobbers(),
         }
     }

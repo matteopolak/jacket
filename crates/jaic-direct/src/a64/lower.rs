@@ -292,6 +292,7 @@ impl<'p, E: Emit> A64Lower<'p, E> {
                 },
                 stack_bytes: 0,
                 vector_count_in_al: None,
+                float_copies: Vec::new(),
                 clobbers: RegSet::EMPTY,
             }),
         }

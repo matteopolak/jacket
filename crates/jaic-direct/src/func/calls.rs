@@ -587,6 +587,11 @@ fn call_with<T: TargetLower>(
     };
 
     // A variadic float in an integer register (Windows): the register is freed, then written.
+    // On Win64 the float is in its `xmm` register too.
+    for &(i, r) in &plan.float_copies {
+        mismatched.push((call.args[i], cx.ty(call.args[i]), r));
+    }
+
     for &(arg, ty, r) in &mismatched {
         cx.clobber(t, RegSet::of(&[r]));
 

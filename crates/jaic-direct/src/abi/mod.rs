@@ -97,6 +97,9 @@ pub struct CallPlan {
     pub stack_bytes: u32,
     /// System V variadic: `al` holds the number of vector registers used.
     pub vector_count_in_al: Option<u8>,
+    /// Win64 variadic call: the arguments (by index) that are floats in an `xmm` register and
+    /// are copied to the integer register named here as well, where a variadic callee reads them.
+    pub float_copies: Vec<(usize, PReg)>,
     /// Registers a call destroys.
     pub clobbers: RegSet,
 }

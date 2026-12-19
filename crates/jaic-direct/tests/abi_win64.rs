@@ -1137,3 +1137,30 @@ fn no_two_arguments_overlap() {
         }
     }
 }
+
+#[test]
+fn a_variadic_float_in_a_register_slot_is_copied_to_the_integer_register_of_the_slot() {
+    // printf(fmt, i32, f64 in slot 2, f64 in slot 3, f64 on the stack): only the register slots.
+    let plan = plan_of(
+        &[PTR, I32, F64, F64, F64],
+        &R::Void,
+        Some(2),
+        Conv::C,
+        false,
+    );
+
+    assert_eq!(
+        plan.float_copies,
+        vec![(2, PReg::int(8)), (3, PReg::int(9))]
+    );
+
+    // A fixed float parameter is the callee's own and is not copied.
+    let plan = plan_of(&[PTR, F64, F64], &R::Void, Some(2), Conv::C, false);
+
+    assert_eq!(plan.float_copies, vec![(2, PReg::int(8))]);
+    assert!(
+        plan_of(&[F64, F64], &R::Void, None, Conv::C, false)
+            .float_copies
+            .is_empty()
+    );
+}
