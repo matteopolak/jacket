@@ -11,6 +11,8 @@ use jaic_toolchain::{Lookup, Missing, cache, pins};
 
 /// How one freestanding CPU is compiled.
 struct Flags {
+    /// The LLVM target (`clang --print-targets`) that compiles for the CPU.
+    backend: &'static str,
     /// clang's `--target`: compiler-rt calls Cortex-M cores `armv7em` and `armv8m.main`, and
     /// builds them soft float. The program's hard-float ABI is a calling convention for its own
     /// functions; LLVM calls the helpers (`__muldf3`) with the base one.
@@ -19,8 +21,9 @@ struct Flags {
 }
 
 fn flags(target: Target) -> Option<Flags> {
-    let (triple, args): (String, Vec<&str>) = match (target.cpu, target.abi) {
+    let (backend, triple, args): (&str, String, Vec<&str>) = match (target.cpu, target.abi) {
         (TargetCpu::Arm64, _) => (
+            "aarch64",
             "aarch64-none-elf".into(),
             vec![
                 "-DENABLE_BAREMETAL_AARCH64_FMV",
@@ -33,6 +36,7 @@ fn flags(target: Target) -> Option<Flags> {
             let cpu = format!("-mcpu={}", core.llvm_cpu());
 
             return Some(Flags {
+                backend: "arm",
                 triple,
                 args: [
                     cpu.as_str(),
@@ -44,11 +48,12 @@ fn flags(target: Target) -> Option<Flags> {
             });
         }
         // The Arduino Uno's core: objects for another AVR ISA level are refused at link time.
-        (TargetCpu::Avr, _) => ("avr-none-elf".into(), vec!["-mmcu=atmega328p"]),
+        (TargetCpu::Avr, _) => ("avr", "avr-none-elf".into(), vec!["-mmcu=atmega328p"]),
         _ => return None,
     };
 
     Some(Flags {
+        backend,
         triple,
         args: args.into_iter().map(String::from).collect(),
     })
@@ -77,6 +82,41 @@ fn tools(lookup: &Lookup) -> Result<(PathBuf, PathBuf), Missing> {
     Ok((clang, ar))
 }
 
+/// Whether `targets` (the output of `clang --print-targets`) lists the LLVM target `backend`.
+fn lists_backend(targets: &str, backend: &str) -> bool {
+    targets
+        .lines()
+        .any(|line| line.split_whitespace().next() == Some(backend))
+}
+
+/// Fails with what to install when `clang` was built without the LLVM target `flags` compiles
+/// for, instead of a compile error from the first source.
+fn check_backend(clang: &Path, flags: &Flags, target: Target) -> Result<(), String> {
+    let output = Command::new(clang)
+        .arg("--print-targets")
+        .output()
+        .map_err(|e| format!("could not run `{}`: {e}", clang.display()))?;
+
+    let listing = String::from_utf8_lossy(&output.stdout);
+
+    if lists_backend(&listing, flags.backend) {
+        Ok(())
+    } else {
+        Err(missing_backend(clang, flags.backend, target))
+    }
+}
+
+/// The error for a `clang` without the LLVM target `backend`.
+fn missing_backend(clang: &Path, backend: &str, target: Target) -> String {
+    format!(
+        "`{}` was built without the LLVM `{backend}` target, which {target} needs: its \
+         `--print-targets` does not list it. Install an LLVM whose clang does (the apt.llvm.org \
+         packages and Homebrew's llvm do; the official Windows release has no AVR), or put \
+         such a clang first on PATH.",
+        clang.display(),
+    )
+}
+
 /// Builds the builtins for the freestanding `target` into the cache and returns them.
 /// `progress` is told how many files are done of how many.
 ///
@@ -93,6 +133,8 @@ pub(super) fn add(
     let flags =
         flags(target).ok_or_else(|| format!("jacket cannot build builtins for {target}"))?;
     let (clang, ar) = tools(lookup).map_err(|m| m.to_string())?;
+
+    check_backend(&clang, &flags, target)?;
     let pin = pins::compiler_rt(family);
     let root = cache::root(lookup.host).ok_or("no cache folder: HOME is not set")?;
     let tarball = root
@@ -283,6 +325,28 @@ mod tests {
 
         assert_eq!(avr.args, ["-mmcu=atmega328p"]);
         assert!(flags(Target::parse("x86_64-unknown-linux-gnu").unwrap()).is_none());
+    }
+
+    #[test]
+    fn a_clang_without_the_avr_target_is_told_apart_from_one_with_it() {
+        let without =
+            "  Registered Targets:\n    aarch64 - AArch64 (little endian)\n    arm     - ARM\n";
+        let with = format!("{without}    avr     - Atmel AVR Microcontroller\n");
+
+        assert!(!lists_backend(without, "avr"));
+        assert!(lists_backend(&with, "avr"));
+        assert!(lists_backend(&with, "arm"));
+    }
+
+    #[test]
+    fn a_clang_that_lacks_the_backend_is_named_with_what_to_install() {
+        let target = Target::parse("avr-none-elf").unwrap();
+        let error = missing_backend(Path::new("/llvm/bin/clang"), "avr", target);
+
+        assert!(error.contains("/llvm/bin/clang"), "{error}");
+        assert!(error.contains("`avr` target"), "{error}");
+        assert!(error.contains("--print-targets"), "{error}");
+        assert!(error.contains("Homebrew"), "{error}");
     }
 
     #[test]

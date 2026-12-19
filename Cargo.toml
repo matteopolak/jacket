@@ -223,6 +223,22 @@ opt-level = 3
 [profile.test.package.object]
 opt-level = 3
 
+# Every compile lexes, parses and checks the library files it imports, and unoptimized the lexer, the
+# parser and the checker spend most of their instructions in iterator and slice helpers (a test that
+# compiles the whole library runs a quarter of the instructions with these two optimized). They are
+# built optimized in every profile.
+[profile.dev.package.jaic-syntax]
+opt-level = 2
+
+[profile.dev.package.jaic]
+opt-level = 1
+
+[profile.test.package.jaic-syntax]
+opt-level = 2
+
+[profile.test.package.jaic]
+opt-level = 1
+
 # Release speed with line tables, for profilers (`samply`); see docs/maintainers/tools/benchmarks.md.
 [profile.profiling]
 inherits = "release"

@@ -158,3 +158,21 @@ fn a_program_using_an_imported_unit_compiles_as_it_does_from_source() {
     assert_eq!(render(true), render(false));
     assert_eq!(render(false), "ok");
 }
+
+/// A `using` declaration after the `#if` of the other platform exports on every platform: its range starts at its
+/// own `using`, not after the statement before it (which would hold the `#if` the file's parse dropped).
+#[test]
+fn a_using_declaration_after_a_dropped_platform_branch_exports() {
+    for (cpu, other) in [("X64", "ARM64"), ("ARM64", "X64")] {
+        let mut fs = VirtualFs::default();
+        let source = format!(
+            "#if CPU == .{other} {{\n    dropped :: struct {{}}\n}}\n\nusing Kind :: enum u8 {{\n    A :: 1;\n}}\n\n#if CPU == .{cpu} {{\n    kept :: struct {{}}\n}}\n"
+        );
+
+        fs.insert(ENTRY, source.as_bytes());
+
+        let records = export_unit(options(), Arc::new(fs), Path::new(ENTRY));
+
+        assert!(records.is_ok(), "{cpu}: {:?}", records.err());
+    }
+}

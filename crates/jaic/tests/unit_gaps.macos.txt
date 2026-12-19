@@ -24,7 +24,7 @@ d3d_common (importing it): does not compile alone: #assert failed: d3d_common re
 d3d_compiler (importing it): does not compile alone: #assert failed: d3d_compiler requires its documented native platform
 dxc_compiler (importing it): does not compile alone: #assert failed: dxc_compiler requires its documented native platform
 dxgi (importing it): does not compile alone: #assert failed: dxgi requires its documented native platform
-internal/bindings/objc-api/module.jai: an error outside any declaration: expected expression, found `}`
+internal/bindings/objc-api/module.jai: rerun host-call (objc_getClass)
 internal/debug-info-model/module.jai: rerun cycle ()
 linux_build (importing it): does not compile alone: #assert failed: `WINDOWS_HOST` is false
 nvidia_aftermath (importing it): does not compile alone: #assert failed: nvidia_aftermath requires its documented native platform

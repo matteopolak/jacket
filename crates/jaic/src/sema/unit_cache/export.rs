@@ -654,12 +654,12 @@ impl Compiler {
             if matches!(kind, StatementKind::Declaration | StatementKind::Directive) {
                 // Read again, it must be the statement the file has. Starting at the statement
                 // spares the comments before it; a keyword that belongs to it (`using`) needs
-                // the range to start where the statement before ended.
+                // the range to start at the keyword.
                 let tight =
                     crate::parser::parse_decl_range_in(file, &text, start..end, target, nested);
 
                 if !matches!(&tight, Ok(again) if crate::parser::same_ranges(again, stmt)) {
-                    start = after.min(start);
+                    start = using_start(&text, start).unwrap_or_else(|| after.min(start));
                 }
 
                 let read = if start == stmt.span.start as usize {
@@ -1112,6 +1112,29 @@ pub(in crate::sema) fn relative_to(dir: &Path, path: &Path) -> String {
             .map(|c| c.as_os_str().to_string_lossy().into_owned()),
     );
     parts.join("/")
+}
+
+/// Where the `using` that precedes the declaration starting at `start` begins, if one does.
+///
+/// The span of a `using` declaration starts after the keyword. The text between this and the
+/// statement before may hold statements the file's parse left out (an `#if` of another platform),
+/// so a range for the declaration starts at its own keyword.
+///
+/// ```ignore
+/// assert_eq!(using_start("a :: 1;\nusing B :: enum u8 {}", 16), Some(8));
+/// assert_eq!(using_start("a :: 1;\nB :: 2;", 8), None);
+/// ```
+fn using_start(text: &str, start: usize) -> Option<usize> {
+    let before = text[..start].trim_end();
+    let keyword = before.strip_suffix("using")?;
+
+    // `reusing`, `using_x` and the like are other names.
+    let word = keyword
+        .chars()
+        .next_back()
+        .is_some_and(|c| c.is_alphanumeric() || c == '_');
+
+    (!word).then_some(keyword.len())
 }
 
 /// Whether a stub made from `shape` reads the same as the statement `stmt` does.

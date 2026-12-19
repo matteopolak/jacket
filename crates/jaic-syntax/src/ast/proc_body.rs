@@ -30,7 +30,8 @@ impl std::fmt::Debug for ProcBody {
 }
 
 /// Two bodies are equal when they read the same, parsing a deferred one: both absent, the same
-/// block, or the same syntax error. Compared by [`crate::parser::same_ranges`] (`!read_deferred`), two deferred
+/// block, or the same syntax error. Two deferred bodies of the same text, place and state read the same
+/// and are not parsed. Compared by [`crate::parser::same_ranges`] (`!read_deferred`), two deferred
 /// bodies are equal when they are in the same place and state, and nothing is parsed.
 impl structeq::StructEq<crate::parser::Compare> for ProcBody {
     fn struct_eq(&self, other: &Self, cx: &crate::parser::Compare) -> bool {
@@ -47,6 +48,12 @@ impl structeq::StructEq<crate::parser::Compare> for ProcBody {
                 ProcBody::Parsed(block) => Some(block),
                 ProcBody::Deferred(deferred) => Some(&deferred.parsed().block),
             }
+        }
+
+        if let (ProcBody::Deferred(a), ProcBody::Deferred(b)) = (self, other)
+            && a.reads_as(b)
+        {
+            return true;
         }
 
         if !cx.read_deferred {

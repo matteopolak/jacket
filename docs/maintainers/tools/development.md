@@ -41,6 +41,8 @@ mod new_feature;
 
 `every_test_file_is_built` in each `main.rs` fails, naming the line to add, when a file is missing (`test_support::layout`). A file another test declares with `mod name;` is a support module and needs no line. Tests CI runs on their own (`native`, `stdlib_targets`, `scale`, ...) stay separate `[[test]]` targets in `Cargo.toml`. Select tests by module, not binary: `cargo nextest run -p jaic -E 'test(/^modules::/)'`, or `--test integration modules::`.
 
+`jaic` and `jaic-syntax` are built with `opt-level` 1 and 2 in the `dev` and `test` profiles (`Cargo.toml`). Unoptimized, the lexer, parser and checker spend most of their instructions in iterator and slice helpers: the test that compiles every library module runs about a quarter of the instructions, and the example sweep about a third, with this setting. Measure a change to the compiler's cost in instructions (`/usr/bin/time -l` on macOS prints them), not seconds.
+
 ## Build slot
 
 Several agents and hooks building at once swap a 16 GiB machine. Heavy cargo jobs therefore take a machine-wide slot first: an `flock` on one of `slot-0` .. `slot-N-1` under `$XDG_CACHE_HOME/jacket/build-slots/` (default `~/.cache/jacket/build-slots/`), shared by every checkout and session. The default is 2 slots.

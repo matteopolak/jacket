@@ -91,6 +91,20 @@ impl DeferredRange {
         FileId(self.source.file.load(Ordering::Relaxed))
     }
 
+    /// Whether the tokens of `self` and `other` read the same: the same text (the same allocation,
+    /// not equal contents), place, parser state and target. A parse is a function of these.
+    fn reads_as(&self, other: &Self) -> bool {
+        let (a, b) = (self.context, other.context);
+
+        self.start == other.start
+            && self.end == other.end
+            && self.newline == other.newline
+            && (a.depth, a.static_if_depth, a.file_level_depth)
+                == (b.depth, b.static_if_depth, b.file_level_depth)
+            && Arc::ptr_eq(&self.source.text, &other.source.text)
+            && self.source.platform == other.source.platform
+    }
+
     /// Make the parsed spans of everything deferred in the file name `file`.
     fn move_to(&self, file: FileId) {
         self.source.file.store(file.0, Ordering::Relaxed);
@@ -164,6 +178,11 @@ impl DeferredBody {
     /// From `{` to `}`, in the file the body's spans name.
     pub(crate) fn span(&self) -> Span {
         self.range.span()
+    }
+
+    /// Whether `self` and `other` read the same without parsing either (see `DeferredRange::reads_as`).
+    pub(crate) fn reads_as(&self, other: &Self) -> bool {
+        self.range.reads_as(&other.range)
     }
 
     /// Where the body is and the state it is read in, as [`DeferredValue::parts`] does.
@@ -256,6 +275,11 @@ pub(crate) struct ParsedValue {
 }
 
 impl DeferredValue {
+    /// Whether `self` and `other` read the same without parsing either (see `DeferredRange::reads_as`).
+    pub(crate) fn reads_as(&self, other: &Self) -> bool {
+        self.defer_inner == other.defer_inner && self.range.reads_as(&other.range)
+    }
+
     /// Where the value is, and the parser state it is read in.
     pub(crate) fn parts(&self) -> (u32, u32, bool, [u16; 3]) {
         let c = self.range.context;
