@@ -1,4 +1,4 @@
-// Written by hand beside the generated declarations: the constants the headers spell as pointer casts.
+// Binding names written by hand beside the generated declarations: the constants the headers spell as pointer casts.
 
 // winuser.h: MAKEINTRESOURCEW of the cursor identifiers.
 IDC_ARROW :: cast(*u16) 32512;
