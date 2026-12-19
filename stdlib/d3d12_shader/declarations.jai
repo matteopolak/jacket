@@ -4,7 +4,8 @@
 
 #scope_file
 
-#import "internal/bindings/windows-api";
+#import "internal/bindings/windows-api/types";
+#import "internal/bindings/windows-api/com";
 #import "d3d_common";
 
 #scope_export

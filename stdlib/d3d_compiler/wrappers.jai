@@ -51,10 +51,11 @@ D3DCompileFromFile :: (file_name: string, pDefines: [] string, pInclude: *ID3DIn
 }
 
 #scope_file
-Win :: #import "Windows";
+Win :: #import "internal/bindings/windows-api/com";
+Win_Types :: #import "internal/bindings/windows-api/types";
 
-HRESULT :: Win.HRESULT;
-SIZE_T :: Win.SIZE_T;
+HRESULT :: Win_Types.HRESULT;
+SIZE_T :: Win_Types.SIZE_T;
 
 Basic :: #import "Basic";
 Bytes :: #import "internal/bindings/shader-bytes";

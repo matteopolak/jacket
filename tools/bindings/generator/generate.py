@@ -29,6 +29,7 @@ import function_macros
 import member_aliases
 import notes
 import part_imports
+import windows_imports
 import gl_procedures
 import libclang_stage
 import merge_systems
@@ -818,8 +819,8 @@ def generate_gl(jaic, jaifmt, scratch, windows):
 
     head = raw.split('#scope_export\n', 1)[0] + '#scope_export\n'
     text = head + gl_procedures.declarations(body(raw), body(wgl), body(glx), headers)
-    return subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                          input=text, capture_output=True, text=True, check=True).stdout
+    return windows_imports.narrow(subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
+                                                 input=text, capture_output=True, text=True, check=True).stdout)
 
 
 def main():
@@ -985,6 +986,8 @@ def main():
                 continue
             def emit(files):
                 for file, content in files.items():
+                    # A file imports the parts of the Windows declarations that declare what it names, not all of them.
+                    content = windows_imports.narrow(content)
                     out = ROOT / 'stdlib' / folder / file
                     if args.check:
                         if not out.is_file() or out.read_text() != content:

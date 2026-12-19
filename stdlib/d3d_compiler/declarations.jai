@@ -4,7 +4,7 @@
 
 #scope_file
 
-#import "internal/bindings/windows-api";
+#import "internal/bindings/windows-api/types";
 #import "d3d_common";
 #import "d3d11_shader";
 #import "d3d12_shader";

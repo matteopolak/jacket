@@ -5,7 +5,7 @@
 #scope_file
 
 #if OS == .WINDOWS {
-    #import "Windows";
+    #import "internal/bindings/windows-api/types";
 } else #if OS == .LINUX {
     #import "X11";
 }

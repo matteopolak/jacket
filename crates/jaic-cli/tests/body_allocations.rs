@@ -417,8 +417,10 @@ fn importing_system_does_not_declare_the_whole_c_library() {
 }
 
 /// A module that calls only a few Windows procedures imports the parts of the Windows declarations that hold them
-/// (`internal/bindings/windows-api/<part>`), not all twelve: the whole of them is about 140 000 blocks. Each limit is
-/// in tenths of the cost of an empty program, which on Windows already loads `kernel` and the parts it uses.
+/// (`internal/bindings/windows-api/<part>`), not all twelve: the whole of them is about 140 000 blocks. The generated
+/// declarations do the same, reading from their own text which parts they name (`dxgi` imports `types` and `com`).
+/// Each limit is in tenths of the cost of an empty program, which on Windows already loads `kernel` and the parts it
+/// uses.
 #[test]
 fn importing_a_module_does_not_declare_the_whole_windows_api() {
     let modules = [
@@ -428,6 +430,11 @@ fn importing_a_module_does_not_declare_the_whole_windows_api() {
         ("Extensions/Service", 12),
         ("File", 15),
         ("File_Utilities", 15),
+        ("dxgi", 13),
+        ("d3d12", 17),
+        ("Vulkan", 25),
+        ("GL", 21),
+        ("SDL", 13),
     ];
 
     for cpu in ["x64", "arm64"] {
