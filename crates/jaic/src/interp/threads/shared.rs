@@ -44,7 +44,11 @@ impl Shared {
         })
     }
 
+    /// Takes the scheduler's lock. Waiting for a held lock is a system call that can set `errno`,
+    /// which belongs to the program: it is put back.
     pub(super) fn lock(&self) -> MutexGuard<'_, Sched> {
+        let _error = crate::interp::last_error::keep();
+
         self.sched
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -86,6 +90,10 @@ impl Shared {
         me: usize,
         urgent: bool,
     ) -> Option<MutexGuard<'a, Sched>> {
+        // Waiting is timed, and a timed wait that runs out sets `errno` (ETIMEDOUT on Linux): the
+        // program reads the one its last call left, so it is put back.
+        let _error = crate::interp::last_error::keep();
+
         if urgent {
             s.urgent += 1;
             self.wanted
@@ -483,6 +491,46 @@ mod native_handoff_tests {
         );
         shared.leave_native(caller);
         assert!(!shared.lock().in_native);
+    }
+
+    #[test]
+    fn waiting_for_the_baton_after_a_native_call_keeps_the_errno_the_call_left() {
+        use crate::interp::last_error::{get, set};
+
+        const EPIPE: u32 = 32;
+
+        let shared = Shared::new(17, 8);
+
+        shared.lock().add(GThread::new(false, None));
+        let caller = shared.enter_native(17, false);
+
+        // The call runs on long enough for the other thread to take the baton and keep it for
+        // a while. Waiting to get it back is timed, and a timed wait that runs out sets `errno`
+        // to ETIMEDOUT on Linux.
+        let peer = {
+            let shared = shared.clone();
+
+            std::thread::spawn(move || {
+                let s = shared.lock();
+
+                drop(shared.acquire(s, 1));
+                std::thread::sleep(std::time::Duration::from_millis(30));
+                shared.lock().release(None);
+                shared.cv.notify_all();
+            })
+        };
+        let deadline = Instant::now() + std::time::Duration::from_secs(5);
+
+        while shared.lock().current != Some(1) {
+            assert!(Instant::now() < deadline, "the peer never took the baton");
+            std::thread::yield_now();
+        }
+
+        set(EPIPE);
+        shared.leave_native(caller);
+
+        assert_eq!(get(), EPIPE);
+        peer.join().unwrap();
     }
 
     #[test]
