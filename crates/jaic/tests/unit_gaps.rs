@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jaic::sema::unit_cache::UnitCache;
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
@@ -57,40 +58,86 @@ fn slashed_text(text: &str, stdlib: &Path) -> String {
     }
 }
 
-/// The units each of the library's modules loads that cannot be stored, with why.
+/// The units that `name`, imported alone, loads and cannot store, with why, as `(unit, why)`.
+///
+/// Each module has a compile and a unit cache of its own: a unit already stored by an earlier module would not be
+/// checked again and so would not report its gap.
+fn gaps_of(stdlib: &Path, name: &str) -> Vec<(String, String)> {
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.to_path_buf()];
+    options.set_stdlib(&NativeFs, stdlib);
+    options.unit_cache = Some(Arc::new(UnitCache::default()));
+
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
+    let source = format!("#import \"{name}\";\nmain :: () {{}}\n");
+
+    if let Err(d) = compiler
+        .begin_sources(&[ProgramSource::String(source)])
+        .and_then(|()| compiler.finish_program())
+    {
+        return vec![(
+            format!("{name} (importing it)"),
+            format!("does not compile alone: {}", d.message),
+        )];
+    }
+
+    compiler.fill_unit_cache();
+
+    compiler
+        .unit_gaps
+        .iter()
+        .map(|(entry, why)| {
+            let rel = slashed(entry.strip_prefix(stdlib).unwrap_or(entry));
+
+            (rel, slashed_text(&without_lines(why), stdlib))
+        })
+        .collect()
+}
+
+/// The units each of the library's modules loads that cannot be stored, with why. The modules are independent
+/// compiles, so they are shared out over the machine's threads.
 fn gaps() -> BTreeMap<String, String> {
     let stdlib = test_support::repo::root().join("stdlib");
-    let mut all = BTreeMap::new();
     let mut names = modules(&stdlib, "");
 
     names.extend(modules(&stdlib, "Extensions"));
 
-    for name in names {
-        let mut options = Options::host();
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let mut found: Vec<(usize, Vec<(String, String)>)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut mine = Vec::new();
 
-        options.import_paths = vec![stdlib.clone()];
-        options.set_stdlib(&NativeFs, &stdlib);
-        options.unit_cache = Some(Arc::new(UnitCache::default()));
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
 
-        let mut compiler = Compiler::new(options, Arc::new(NativeFs));
-        let source = format!("#import \"{name}\";\nmain :: () {{}}\n");
+                        let Some(name) = names.get(at) else {
+                            return mine;
+                        };
 
-        if let Err(d) = compiler
-            .begin_sources(&[ProgramSource::String(source)])
-            .and_then(|()| compiler.finish_program())
-        {
-            all.entry(format!("{name} (importing it)"))
-                .or_insert(format!("does not compile alone: {}", d.message));
-            continue;
-        }
+                        mine.push((at, gaps_of(&stdlib, name)));
+                    }
+                })
+            })
+            .collect();
 
-        compiler.fill_unit_cache();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().unwrap())
+            .collect()
+    });
 
-        for (entry, why) in &compiler.unit_gaps {
-            let rel = slashed(entry.strip_prefix(&stdlib).unwrap_or(entry));
-            let why = slashed_text(&without_lines(why), &stdlib);
+    // In module order, so that the first module to load a unit is the one whose reason is kept.
+    found.sort_by_key(|(at, _)| *at);
 
-            all.entry(rel).or_insert(why);
+    let mut all = BTreeMap::new();
+
+    for (_, gaps) in found {
+        for (unit, why) in gaps {
+            all.entry(unit).or_insert(why);
         }
     }
 
