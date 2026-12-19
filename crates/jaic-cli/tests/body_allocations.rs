@@ -282,10 +282,13 @@ fn procedures_with_a_variant_beside_the_program_share_one_list_of_loaded_files()
     main.push_str("#if false {\n    #load \"other.jai\";\n}\n");
     main.push_str(&format!("main :: () {{\n{calls}}}\n"));
 
-    let (blocks, _) = counts_beside(&main, &beside, "total");
+    // Over the empty program, which on Windows loads declarations that the others do not.
+    let empty = allocations("main :: () {}\n", "total");
+    let (total, _) = counts_beside(&main, &beside, "total");
+    let blocks = total.saturating_sub(empty);
 
-    println!("{blocks} blocks");
-    assert!(blocks < 180_000, "{blocks} blocks");
+    println!("{blocks} blocks over the empty program");
+    assert!(blocks < 95_000, "{blocks} blocks over the empty program");
 }
 
 /// A pointer type is checked in a function context that the next constant or type reuses, so a
