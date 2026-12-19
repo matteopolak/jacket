@@ -54,6 +54,12 @@ impl std::fmt::Debug for DeclValue {
 /// equal when they are in the same place and state, and nothing is parsed.
 impl structeq::StructEq<crate::parser::Compare> for DeclValue {
     fn struct_eq(&self, other: &Self, cx: &crate::parser::Compare) -> bool {
+        if let (Value::Deferred(a), Value::Deferred(b)) = (&self.0, &other.0)
+            && a.reads_as(b)
+        {
+            return true;
+        }
+
         if !cx.read_deferred {
             match (&self.0, &other.0) {
                 (Value::Deferred(a), Value::Deferred(b)) => return a.parts() == b.parts(),

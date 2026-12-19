@@ -545,6 +545,37 @@ fn stubs_of_the_standard_library_read_as_a_full_parse() {
     assert!(stubs * 3 > statements, "{stubs} of {statements}");
 }
 
+/// A stub is compared with its statement by where each body is and the state it is read in, so
+/// neither body is parsed: a unit's records check every procedure of it.
+#[test]
+fn a_stub_reads_as_its_statement_without_parsing_the_bodies() {
+    use super::super::{StubSource, stub_shape, stub_stmt};
+
+    let text: Arc<str> = "f :: (x: s64) -> s64 {\n    return x + 1;\n}\n".into();
+    let file = parse_library_file(FileId(1), &text, TARGET, true).unwrap();
+    let shape = stub_shape(&file.stmts[0], &text).expect("a procedure is offered as a stub");
+    let made = stub_stmt(&StubSource::new(text.clone(), FileId(7), TARGET), &shape);
+
+    assert!(super::super::same_shape(&made, &file.stmts[0]));
+
+    let (stub, statement) = (single_proc(&made), single_proc(&file.stmts[0]));
+
+    assert!(stub.body_pending(), "the stub's body was parsed");
+    assert!(statement.body_pending(), "the statement's body was parsed");
+}
+
+/// The procedure `stmt` declares.
+fn single_proc(stmt: &crate::ast::Stmt) -> Arc<ProcLit> {
+    let StmtKind::Decl(decl) = &stmt.kind else {
+        unreachable!()
+    };
+    let Some(ExprKind::Proc(lit)) = decl.value.get().map(|v| &v.kind) else {
+        unreachable!()
+    };
+
+    lit.clone()
+}
+
 /// The tokens made for `text`, less the bytes the lexer is charged for being made.
 fn tokens_of(text: &Arc<str>) -> (crate::parser::File, u64) {
     let (parsed, work) = crate::work::measure(|| parse_file_for_target(FileId(1), text, TARGET));
