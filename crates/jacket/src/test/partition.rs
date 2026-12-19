@@ -49,8 +49,14 @@ pub(super) fn time_part(spec: &str) -> Result<(usize, usize), String> {
 /// recorded time: tests go heaviest first to the part with the least time so far. A test with no
 /// entry in `times` weighs the median of the recorded ones (1 s with none). The answer depends
 /// only on the set of names and the times, not on their order, so every part computes the same
-/// split on its own.
-pub(super) fn time_parts(names: &[&str], times: &HashMap<String, f64>, parts: usize) -> Vec<usize> {
+/// split on its own. `reserved[i]` is the seconds part `i` spends on other work, which counts as
+/// load before the first test is dealt.
+pub(super) fn time_parts(
+    names: &[&str],
+    times: &HashMap<String, f64>,
+    reserved: &[f64],
+    parts: usize,
+) -> Vec<usize> {
     let mut known: Vec<f64> = times.values().copied().collect();
 
     known.sort_by(f64::total_cmp);
@@ -63,7 +69,9 @@ pub(super) fn time_parts(names: &[&str], times: &HashMap<String, f64>, parts: us
             .total_cmp(&weight(names[a]))
             .then_with(|| names[a].cmp(names[b]))
     });
-    let mut load = vec![0.0f64; parts];
+    let mut load: Vec<f64> = (0..parts)
+        .map(|part| reserved.get(part).copied().unwrap_or(0.0))
+        .collect();
     let mut assigned = vec![0; names.len()];
 
     for index in order {
@@ -95,34 +103,62 @@ fn read_times(path: &Path) -> Result<HashMap<String, f64>, String> {
     })
 }
 
+/// The seconds each part spends on other work, from `--partition-reserve K=SECONDS` (K from 1).
+fn read_reserved(specs: &[String], parts: usize) -> Result<Vec<f64>, String> {
+    let mut reserved = vec![0.0; parts];
+
+    for spec in specs {
+        let bad = || format!("`--partition-reserve {spec}` is not `K=SECONDS` with 1 <= K <= N");
+        let (k, seconds) = spec.split_once('=').ok_or_else(bad)?;
+        let k: usize = k.parse().map_err(|_| bad())?;
+        let seconds: f64 = seconds.parse().map_err(|_| bad())?;
+
+        if k == 0 || k > parts || !seconds.is_finite() || seconds < 0.0 {
+            return Err(bad());
+        }
+
+        reserved[k - 1] += seconds;
+    }
+
+    Ok(reserved)
+}
+
 /// This run's share of a `time:K/N` split: its part and the recorded seconds that balance it.
 pub(super) struct TimeShare {
     mine: usize,
     parts: usize,
     times: HashMap<String, f64>,
+    reserved: Vec<f64>,
 }
 
 impl TimeShare {
     /// The share `--partition SPEC` names (`None` without a spec), with the seconds read from
     /// `--partition-times`.
-    pub(super) fn new(spec: Option<&str>, times: Option<&Path>) -> Result<Option<Self>, String> {
+    pub(super) fn new(
+        spec: Option<&str>,
+        times: Option<&Path>,
+        reserve: &[String],
+    ) -> Result<Option<Self>, String> {
         let Some(spec) = spec else {
             return Ok(None);
         };
         let (mine, parts) = time_part(spec)?;
         let times = times.map(read_times).transpose()?.unwrap_or_default();
 
+        let reserved = read_reserved(reserve, parts)?;
+
         Ok(Some(Self {
             mine,
             parts,
             times,
+            reserved,
         }))
     }
 
     /// Drops the cases that belong to the other parts.
     pub(super) fn keep(&self, selected: &mut Vec<Case>) {
         let names: Vec<&str> = selected.iter().map(|case| case.name.as_str()).collect();
-        let owner = time_parts(&names, &self.times, self.parts);
+        let owner = time_parts(&names, &self.times, &self.reserved, self.parts);
         let mut index = 0;
 
         selected.retain(|_| {
@@ -142,6 +178,7 @@ pub(super) type Filter = Box<InPart>;
 pub(super) fn parse(
     spec: Option<&str>,
     times: Option<&Path>,
+    reserve: &[String],
 ) -> Result<(Option<Filter>, Option<TimeShare>), String> {
     let by_time = spec.is_some_and(|spec| spec.starts_with("time:"));
 
@@ -160,7 +197,15 @@ pub(super) fn parse(
         Some(spec) => Some(Box::new(partition(spec)?) as Filter),
         None => None,
     };
-    Ok((filter, TimeShare::new(spec.filter(|_| by_time), times)?))
+
+    if !by_time && !reserve.is_empty() {
+        return Err("`--partition-reserve` goes only with `time:K/N` partitions".to_string());
+    }
+
+    Ok((
+        filter,
+        TimeShare::new(spec.filter(|_| by_time), times, reserve)?,
+    ))
 }
 
 /// The cases of `selected` that this part of a split keeps.

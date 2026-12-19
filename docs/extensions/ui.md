@@ -124,8 +124,20 @@ Extend `tests/driven/images.jai` when changing rendering semantics, and keep bor
 - `close(ui, id)` closes a window at the end of the frame, so a handler may close its own window. Closing the main window ends `run_app`.
 - `Window_Options.on_close` runs when the user closes the OS frame. Return false to keep the window, or dock its content elsewhere and return true.
 - `run_app` drives every window. Input goes to the window it came from; resizes, moves and scale changes are per window.
+- `set_zoom(ui, zoom)` zooms every window, from 0.25 to 4. Layout, text and hit-testing all use the zoomed points: a window lays out `size / zoom` points and `ui.text.scale` is the display's scale times the zoom, so text is rasterized again at the larger size and glyphs are cached per pixel size. `window_scale` stays the display's scale, and `ui_zoom(ui)` reads the zoom. `run_app` converts the system's pointer positions and window sizes, so handlers always see zoomed points.
 - `screen_point(ui, x, y)`, `window_at(ui, sx, sy)`, `window_rect` and `place_window` convert between window and screen positions.
 - A headless UI opens windows too (no OS window), and `frame_all(ui)` runs them all. Tests use this.
+
+## Window title bar
+
+`App_Options.title_bar = .INTEGRATED` draws the window's top row in the UI, under a transparent title bar on macOS and with no system frame on Windows. Linux keeps the system title bar.
+
+- `ui.title_insets` holds the space the system keeps: `left` for the macOS traffic lights, `right` for the three Windows buttons, `height` for the bar. It is zero for `.SYSTEM`.
+- `title_leading_inset()` and `window_controls()` clear and draw those spaces; `title_drag_area()` is empty space that drags the window, and `mark_window_drag(node)` makes a whole row do so.
+- A press on a drag area moves the window and a double click maximizes it (zooms it on macOS). Anything clickable in the row stays a button.
+- `window_hit_at(ui, x, y)` answers what lies at a point: `CAPTION`, `MINIMIZE`, `MAXIMIZE`, `CLOSE` or `CLIENT`. On Windows the resize edges are added by [Desktop](desktop.md#integrated-title-bar), and the maximize button reports `MAXIMIZE` so Windows 11 shows its snap layouts.
+
+The editor uses it: its menu bar is the title bar.
 
 ## Docking
 
@@ -133,7 +145,8 @@ Extend `tests/driven/images.jai` when changing rendering semantics, and keep bor
 
 The user drags a tab to reorder it, onto the middle of another group to join it, or onto an edge to split that group; a preview shows where it lands. Dropping outside every window, a double click on a tab or the pop-out button moves the pane into its own window. Dropping a tab on a dock, or closing the window, puts it back.
 
-- `dock_save(dock)` and `dock_load(dock, text)` keep the layout as JSON: splits (axis, ratio), tab groups (pane ids, active tab) and the windows the dock opened. A pane the text does not name is closed. A bad text changes nothing and returns an error message.
+- `dock_save(dock)` and `dock_load(dock, text)` keep the layout as JSON: splits (axis, which side is flexible, the other side's size), tab groups (pane ids, active tab) and the windows the dock opened. A pane the text does not name is closed. A bad text changes nothing and returns an error message.
+- A split keeps the size of one side in points and gives the other side whatever is left, so resizing the window changes only the flexible side. `dock_central(dock, id)` marks the pane (the scene view of an editor) whose side is flexible; without one, the larger side is. The central pane shrinks to 200 points; below that the fixed sides of the splits around it shrink together, each by the same share of what it has above 60 points. Dragging a divider sets the fixed side's size. A saved layout with a plain `ratio` still loads and takes its sizes from the window it first opens in.
 - `dock_move`, `dock_detach`, `dock_redock`, `dock_select` and `dock_close_pane` do by code what the mouse does. `dock_remove_pane` forgets a pane whose code is gone.
 - A structure change builds the panes of the affected windows again; choosing a tab builds only its group. A pane keeps its state in the app's signals, not in its widgets.
 
@@ -146,7 +159,7 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 - `open_menu(ui, items, anchor)` and `context_menu(ui, items)` (at the pointer) show a list of `Menu_Entry`: `label`, `shortcut`, `icon`, `enabled`, `checked`, `separator` (`menu_separator()`), `on_select` and `submenu`. Up, Down, Home, End, Enter, Left and Right work; a submenu opens on hover.
 - `menu_bar(menus)` is a row of `Menu_Bar_Menu` titles. While one is open, hovering another switches to it.
 - `dropdown(choices, selected)` is a combo box over a `Signal(int)`.
-- `tooltip(node, text)` shows after the pointer rests on the node for `TOOLTIP_DELAY_SECONDS` of the UI's clock. Tests advance `ui.now` instead of sleeping.
+- `tooltip(node, text)` shows after the pointer rests on the node for `TOOLTIP_DELAY_SECONDS` of the UI's clock. A newline starts a new line, and a line wider than `TOOLTIP_MAX_WIDTH` wraps at spaces. Tests advance `ui.now` instead of sleeping.
 
 ## Icons
 
@@ -168,7 +181,7 @@ Labels end in "…" when their cell is too narrow (`Text_Options.no_elide` turns
 
 ## Theme
 
-Every color, spacing (padding, gap, radius, divider and control sizes) and font size comes from `Theme`. `set_theme(ui, theme)` repaints all windows. `default_theme(mode)` has `.DARK`, `.LIGHT`, `.MIDNIGHT` and `.HIGH_CONTRAST`. The dark and light themes use a few elevation steps (`background`, `surface`, `surface_raised`, `surface_overlay`), a blue accent, and soft `outline`, `outline_strong`, `shadow` and `highlight` colours; `radius_small`, `radius` and `radius_large` set the corners. `theme_to_json(theme)` and `theme_from_json(text, base)` read and write a theme file: colors are `"#RRGGBB"` or `"#RRGGBBAA"`, sizes are numbers, and a field the text leaves out keeps its value in `base`.
+Every color, spacing (padding, gap, radius, divider and control sizes) and font size comes from `Theme`. `set_theme(ui, theme)` repaints all windows. `default_theme(mode)` has `.DARK`, `.LIGHT`, `.MIDNIGHT` and `.HIGH_CONTRAST`. The dark and light themes use a few elevation steps (`background`, `surface`, `surface_raised`, `surface_overlay`), a blue accent, and soft `outline`, `outline_strong`, `shadow` and `highlight` colours; `radius_small`, `radius` and `radius_large` set the corners. `scaled_theme(theme, factor)` multiplies every length in a theme and keeps the colours. `theme_to_json(theme)` and `theme_from_json(text, base)` read and write a theme file: colors are `"#RRGGBB"` or `"#RRGGBBAA"`, sizes are numbers, and a field the text leaves out keeps its value in `base`.
 
 ## Changing it
 

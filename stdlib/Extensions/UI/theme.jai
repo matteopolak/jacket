@@ -159,6 +159,38 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
     return theme;
 }
 
+// A copy of `theme` with every length (text sizes, corner radii, padding, gaps, control and icon
+// sizes) multiplied by `factor`. Colours and the border width stay. An app that wants larger text
+// everywhere starts from this instead of changing each size.
+//
+// - theme: the theme to scale.
+// - factor: 1 keeps it; 1.1 makes text 10% larger.
+//
+// ```jai
+// bigger := scaled_theme(default_theme(), 1.5);
+// assert(bigger.font_size == 1.5 * default_theme().font_size);
+// assert(bigger.accent == default_theme().accent);
+// ```
+scaled_theme :: (theme: Theme, factor: float) -> Theme {
+    result := theme;
+
+    result.font_size *= factor;
+    result.mono_size *= factor;
+    result.radius *= factor;
+    result.radius_large *= factor;
+    result.radius_small *= factor;
+    result.padding *= factor;
+    result.gap *= factor;
+    result.item_padding *= factor;
+    result.tab_padding *= factor;
+    result.field_padding *= factor;
+    result.control_size *= factor;
+    result.icon_size *= factor;
+    result.divider_size *= factor;
+
+    return result;
+}
+
 // Replace the theme of the UI being built. Every binding and paint procedure that read the theme
 // runs again, and nothing else does.
 //

@@ -123,6 +123,29 @@ dock_pane :: (dock: *Dock, id: string, title: string, app: *$T, build: (app: *T)
     }
 }
 
+// Mark the pane that takes the space a window gains or gives up, the scene or game view of an editor.
+// Splits that hold it keep the size of their other side, so the side panes stay as they are while
+// the window resizes, until the central pane reaches its smallest. Without one, the larger side of
+// each split takes the change. It is not saved; call it after `dock_pane` and before `dock_load`.
+//
+// - dock: the dock.
+// - id: the pane. An id with no pane changes nothing.
+//
+// ```jai
+// ui := headless(.{ width = 400, height = 300 });
+// defer free(*ui);
+// dock := create_dock(*ui);
+// dock_pane(dock, "scene", "Scene", *ui, (u: *UI_State) {});
+// dock_central(dock, "scene");
+// ```
+dock_central :: (dock: *Dock, id: string) {
+    target := find_pane(dock, id);
+
+    if !target return;
+
+    for dock.panes it.central = it == target;
+}
+
 // Show the dock in the current window. Call it once, inside `mount`, in the main window; the
 // windows the dock opens show their own part.
 //
@@ -533,6 +556,7 @@ dock_load :: (dock: *Dock, text: string) -> string {
 
 DRAG_THRESHOLD :: 5.0; // points the pointer travels before a press on a tab is a drag
 MIN_PANE :: 60.0;
+CENTER_MIN :: 200.0; // the smallest the central pane gets before the side panes shrink
 EDGE_ZONE :: 0.25; // the part of a group's size at each edge that splits it
 GHOST_SIZE :: Vec2.{ 260, 150 }; // the window that shows where a pane dropped outside every window opens
 PREVIEW_ALPHA :: 0.14; // the fill of the drop preview, over the accent
@@ -545,6 +569,7 @@ Dock_Pane :: struct {
     app: *void;
     build: (data: *void);
     mark: bool; // scratch for `dock_load`
+    central: bool; // the pane that takes the space a window gains; see `dock_central`
 }
 
 // One node of a window's layout: a split of two nodes, or a group of tabs.
@@ -552,7 +577,12 @@ Dock_Node :: struct {
     parent: *Dock_Node;
     is_split: bool;
     horizontal: bool; // a split: the nodes are side by side
-    ratio: float; // a split: the first node's share
+    ratio: float; // a split not yet sized: the first node's share
+    size: float; // a split: the fixed side's size in points, kept when the split grows or shrinks (0: not yet sized)
+    estimated: bool; // a split: `size` came from a guess of the room, until the dock is laid out
+    position: *Signal(float); // a split: holds `size` for its widgets, while built
+    flex_first: bool; // a split: the first node takes what the second does not (otherwise the second does)
+    container: *Node; // a split: its widget, while built
     first: *Dock_Node;
     second: *Dock_Node;
     panes: [..] *Dock_Pane; // a group
@@ -576,6 +606,7 @@ Dock_Area :: struct {
     version: *Signal(int); // set to build the area's panes again
     overlay: *Node;
     groups: [..] Group_View;
+    estimated: bool; // a split was sized from a guess of the room; see `settle_area`
 }
 
 Dock_Drag :: struct {
@@ -616,16 +647,133 @@ Group_Data :: struct {
 Area_Data :: struct {
     area: *Dock_Area;
     content: *Node;
+    host: *Node;
 }
 
 Dock_Divider :: struct {
-    base: Divider_Data; // first: `divider_input` takes the pointer to it
     node: *Dock_Node;
+    split: *Node;
+    position: *Signal(float);
 }
 
 Split_Data :: struct {
     position: *Signal(float);
     horizontal: bool;
+}
+
+// ---- split sizes ----
+//
+// A split keeps the size of one side, the fixed side, in points; the other side, the flexible one,
+// takes the rest. The flexible side is the one with the central pane, else the larger one. When the
+// window grows or shrinks the flexible side absorbs the change. Once it is at its smallest, the
+// fixed sides of the splits around it shrink together, each by the same share of what it can give
+// up, down to its own smallest.
+
+fixed_side :: (node: *Dock_Node) -> *Dock_Node {
+    return ifx node.flex_first then node.second else node.first;
+}
+
+flex_side :: (node: *Dock_Node) -> *Dock_Node {
+    return ifx node.flex_first then node.first else node.second;
+}
+
+has_central :: (node: *Dock_Node) -> bool {
+    if !node return false;
+    if node.is_split return has_central(node.first) || has_central(node.second);
+
+    for node.panes if it.central return true;
+
+    return false;
+}
+
+// The smallest `node` goes along an axis.
+min_extent :: (node: *Dock_Node, horizontal: bool, bar: float) -> float {
+    if !node.is_split return ifx has_central(node) then CENTER_MIN else MIN_PANE;
+
+    first := min_extent(node.first, horizontal, bar);
+    second := min_extent(node.second, horizontal, bar);
+
+    return ifx node.horizontal == horizontal then first + bar + second else max(first, second);
+}
+
+// How much the fixed sides along the flexible spine of `node` can give up before they reach their smallest.
+give_of :: (node: *Dock_Node, horizontal: bool, bar: float) -> float {
+    if !node.is_split return 0;
+
+    if node.horizontal != horizontal return max(give_of(node.first, horizontal, bar), give_of(node.second, horizontal, bar));
+
+    return max(node.size - min_extent(fixed_side(node), horizontal, bar), 0) + give_of(flex_side(node), horizontal, bar);
+}
+
+// Choose the flexible side and the fixed size of a split that has none, from the room it has.
+seed_split :: (node: *Dock_Node, extent: float, bar: float) {
+    if node.size > 0 return;
+
+    first_central := has_central(node.first);
+
+    node.flex_first = ifx first_central != has_central(node.second) then first_central else node.ratio > 0.5;
+
+    share := ifx node.flex_first then 1 - node.ratio else node.ratio;
+
+    node.size = max(share * max(extent - bar, 0), 1);
+    node.estimated = true;
+}
+
+// The room of the first and second side of a split `extent` long, with the fixed side held to what it can be.
+split_extents :: (node: *Dock_Node, extent: float, bar: float) -> float, float {
+    horizontal := node.horizontal;
+    fixed := clamp(node.size, min_extent(fixed_side(node), horizontal, bar), max(extent - bar - min_extent(flex_side(node), horizontal, bar), MIN_PANE));
+    first := ifx node.flex_first then extent - bar - fixed else fixed;
+
+    return first, extent - bar - first;
+}
+
+// After layout: size the splits that were sized from a guess of the room from the dock's own rectangle.
+settle_area :: (erased: *void) {
+    data := cast(*Area_Data) erased;
+    area := data.area;
+    room := data.content.rect;
+
+    if !area.estimated || !area.root || room.w <= 0 || room.h <= 0 return;
+
+    area.estimated = false;
+    settle_node(area.root, room.w, room.h, theme().divider_size);
+}
+
+settle_node :: (node: *Dock_Node, width: float, height: float, bar: float) {
+    if !node.is_split return;
+
+    extent := ifx node.horizontal then width else height;
+
+    if node.estimated {
+        share := ifx node.flex_first then 1 - node.ratio else node.ratio;
+
+        node.size = max(share * max(extent - bar, 0), 1);
+        node.estimated = false;
+
+        if node.position set(node.position, node.size);
+    }
+
+    first, second := split_extents(node, extent, bar);
+
+    settle_node(node.first, ifx node.horizontal then first else width, ifx node.horizontal then height else first, bar);
+    settle_node(node.second, ifx node.horizontal then second else width, ifx node.horizontal then height else second, bar);
+
+    set_split_fields(node, bar);
+}
+
+// Tell the layout what a split's sides are, so it keeps the fixed side's size as the window changes.
+set_split_fields :: (node: *Dock_Node, bar: float) {
+    container := node.container;
+
+    if !container return;
+
+    container.split_second_fixed = node.flex_first;
+    container.split_min = min_extent(fixed_side(node), node.horizontal, bar);
+    container.split_floor = min_extent(flex_side(node), node.horizontal, bar);
+    container.split_give = give_of(flex_side(node), node.horizontal, bar);
+
+    mark_arrange(container);
 }
 
 // ---- model ----
@@ -1044,8 +1192,20 @@ build_area :: (area: *Dock_Area) -> *Node {
 
     data := scoped_new(Area_Data);
     data.area = area;
+    data.host = host;
     data.content = begin_container(.VERTICAL, .GROUP, .{ grow = 1 });
     end_container(context.ui);
+
+    array_add(*context.ui.layout_hooks, Handler.{ settle_area, data });
+
+    on_cleanup(data, (data: *Area_Data) {
+        hooks := *data.host.ui.layout_hooks;
+
+        for hooks.* if it.data == data {
+            array_unordered_remove_by_index(hooks, it_index);
+            break;
+        }
+    });
 
     area.version = signal(0);
 
@@ -1063,7 +1223,10 @@ build_area :: (area: *Dock_Area) -> *Node {
 
         if area.root build_in(data.content, data, (erased: *void) {
             data := cast(*Area_Data) erased;
-            build_node(data.area, data.area.root, context.ui.size);
+            // The room the dock had when last laid out; before the first layout, the window's.
+            room := ifx data.content.rect.w > 0 then Vec2.{ data.content.rect.w, data.content.rect.h } else context.ui.size;
+
+            build_node(data.area, data.area.root, room);
         });
     });
 
@@ -1079,31 +1242,33 @@ build_split :: (area: *Dock_Area, node: *Dock_Node, size: Vec2) {
     horizontal := node.horizontal;
     bar := theme().divider_size;
     extent := ifx horizontal then size.x else size.y;
-    first := clamp(node.ratio * (extent - bar), MIN_PANE, max(extent - bar - MIN_PANE, MIN_PANE));
+
+    if node.size <= 0 || node.estimated area.estimated = true;
+
+    seed_split(node, extent, bar);
+
+    first_extent, second_extent := split_extents(node, extent, bar);
 
     container := begin_container(ifx horizontal then Layout_Axis.HORIZONTAL else .VERTICAL, .SPLIT, .{ grow = 1 });
 
     defer end_container(context.ui);
 
-    container.split_min = MIN_PANE;
+    node.container = container;
 
     split := scoped_new(Split_Data);
-    split.position = signal(first);
+    split.position = signal(node.size);
+    node.position = split.position;
     split.horizontal = horizontal;
 
-    first_size := ifx horizontal then Vec2.{ first, size.y } else .{ size.x, first };
-    second_size := ifx horizontal then Vec2.{ size.x - first - bar, size.y } else .{ size.x, size.y - first - bar };
+    first_size := ifx horizontal then Vec2.{ first_extent, size.y } else .{ size.x, first_extent };
+    second_size := ifx horizontal then Vec2.{ second_extent, size.y } else .{ size.x, second_extent };
 
-    first_pane := begin_container(.VERTICAL, .GROUP, .{ clip = true });
+    first_grow: float = ifx node.flex_first then 1 else 0;
 
-    bind(first_pane, split, (split: *Split_Data, pane: *Node) {
-        style := pane.style;
+    first_pane := begin_container(.VERTICAL, .GROUP, .{ grow = first_grow, clip = true });
 
-        if split.horizontal style.width = get(split.position);
-        else style.height = get(split.position);
+    if !node.flex_first bind(first_pane, split, fix_pane_size);
 
-        set_style(pane, style);
-    });
     build_node(area, node.first, first_size);
     end_container(context.ui);
 
@@ -1119,27 +1284,60 @@ build_split :: (area: *Dock_Area, node: *Dock_Node, size: Vec2) {
 
     drag := scoped_new(Dock_Divider);
     drag.node = node;
-    drag.base.split = container;
-    drag.base.position = split.position;
-    drag.base.horizontal = horizontal;
-    drag.base.min_size = MIN_PANE;
+    drag.split = container;
+    drag.position = split.position;
     bar_node.on_input = .{ dock_divider_input, drag };
 
-    _ := begin_container(.VERTICAL, .GROUP, .{ grow = 1, clip = true });
+    second_pane := begin_container(.VERTICAL, .GROUP, .{ grow = 1 - first_grow, clip = true });
+
+    if node.flex_first bind(second_pane, split, fix_pane_size);
 
     build_node(area, node.second, second_size);
     end_container(context.ui);
+
+    set_split_fields(node, bar);
+}
+
+// Holds a split's fixed pane at the size the split keeps; the layout shares out what the window has.
+fix_pane_size :: (split: *Split_Data, pane: *Node) {
+    style := pane.style;
+
+    if split.horizontal style.width = get(split.position);
+    else style.height = get(split.position);
+
+    set_style(pane, style);
 }
 
 dock_divider_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     drag := cast(*Dock_Divider) data;
 
-    divider_input(*drag.base, ui, node, event);
+    if event.kind != .MOUSE_MOVE && event.kind != .MOUSE_DOWN return;
 
-    extent := ifx drag.base.horizontal then drag.base.split.rect.w else drag.base.split.rect.h;
-    room := extent - root_ui(ui).theme_value.divider_size;
+    split := drag.node;
+    horizontal := split.horizontal;
+    bar := root_ui(ui).theme_value.divider_size;
+    pointer := ifx horizontal then ui.input.mouse_x else ui.input.mouse_y;
+    origin := ifx horizontal then drag.split.rect.x else drag.split.rect.y;
+    extent := ifx horizontal then drag.split.rect.w else drag.split.rect.h;
 
-    if room > 0 drag.node.ratio = peek(drag.base.position) / room;
+    first := pointer - origin - floor(bar / 2);
+    wanted := ifx split.flex_first then extent - bar - first else first;
+    low := min_extent(fixed_side(split), horizontal, bar);
+    high := max(extent - bar - min_extent(flex_side(split), horizontal, bar), low);
+
+    split.size = clamp(wanted, low, high);
+    split.estimated = false;
+    set(drag.position, split.size);
+
+    // The splits around this one share out their own sizes by what is left to give.
+    outer := split.parent;
+
+    for 1..MAX_NESTING {
+        if !outer break;
+
+        set_split_fields(outer, bar);
+        outer = outer.parent;
+    }
 }
 
 build_group :: (area: *Dock_Area, group: *Dock_Node) {
@@ -1454,7 +1652,14 @@ node_to_json :: (node: *Dock_Node) -> Json.Json_Value {
 
     if node.is_split {
         Json.set(*value, "axis", Json.json_string(ifx node.horizontal then "horizontal" else "vertical"));
-        Json.set(*value, "ratio", Json.json_float(cast(float64) node.ratio));
+
+        if node.size > 0 && !node.estimated {
+            Json.set(*value, "flex", Json.json_string(ifx node.flex_first then "first" else "second"));
+            Json.set(*value, "size", Json.json_float(cast(float64) node.size));
+        } else {
+            Json.set(*value, "ratio", Json.json_float(cast(float64) node.ratio));
+        }
+
         Json.set(*value, "first", node_to_json(node.first));
         Json.set(*value, "second", node_to_json(node.second));
 
@@ -1549,6 +1754,19 @@ node_from_json :: (dock: *Dock, value: *Json.Json_Value, depth: int) -> *Dock_No
     split.is_split = true;
     split.horizontal = text == "horizontal";
     split.ratio = clamp(json_number(value, "ratio", 0.5), 0.05, 0.95);
+
+    flex := Json.get(value, "flex");
+    size := json_number(value, "size");
+
+    if flex && size > 0 {
+        name, named := Json.as_string(flex);
+
+        if named && (name == "first" || name == "second") {
+            split.flex_first = name == "first";
+            split.size = size;
+        }
+    }
+
     split.first = first;
     split.second = second;
     first.parent = split;

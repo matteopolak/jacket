@@ -514,7 +514,7 @@ scripting_reload_keeps_the_scene_selection_camera_and_history :: (t: *Test) {
 } @test
 
 // An editor started by hand has neither `JAIC` nor `JAIC_STDLIB`: the script build runs the compiler that built the editor,
-// with the standard library that compiler used.
+// with the standard library that compiler used, given to it alone.
 scripting_build_needs_no_compiler_environment :: (t: *Test) {
     project := make_script_project("scripts/health.jai", RELOADED_HEALTH);
 
@@ -531,18 +531,18 @@ scripting_build_needs_no_compiler_environment :: (t: *Test) {
         close_editor(ed);
     }
 
-    jaic := Basic.copy_string(Scripting_Sys.environment_variable("JAIC"));
-    stdlib := Basic.copy_string(Scripting_Sys.environment_variable("JAIC_STDLIB"));
+    ed.scripts.ignore_compiler_variables = true;
 
-    defer {
-        if jaic.count Scripting_Sys.set_environment_variable("JAIC", jaic);
-        if stdlib.count Scripting_Sys.set_environment_variable("JAIC_STDLIB", stdlib);
-        Basic.free(jaic);
-        Basic.free(stdlib);
-    }
+    compiler, environment, problem := script_compiler(true);
 
-    expect(Scripting_Sys.remove_environment_variable("JAIC"));
-    expect(Scripting_Sys.remove_environment_variable("JAIC_STDLIB"));
+    expect_equal(problem, "");
+    expect(Scripting_Fs.is_file(compiler));
+    assert(environment.count == 1);
+    expect(begins_with(environment[0], "JAIC_STDLIB="));
+
+    before := Basic.copy_string(Scripting_Sys.environment_variable("JAIC_STDLIB"));
+
+    defer Basic.free(before);
 
     open_project(ed, project.dir.path);
     use_script_host(ed, *project);
@@ -554,6 +554,9 @@ scripting_build_needs_no_compiler_environment :: (t: *Test) {
     expect(ed.scripts.state != .FAILED);
     expect(ed.scripts.restart);
     expect(Scripting_Fs.is_file(scripts_output(ed)));
+
+    // The variable went to the compiler only.
+    expect_equal(Scripting_Sys.environment_variable("JAIC_STDLIB"), before);
 } @test
 
 scripting_reports_compile_errors_with_file_and_line :: (t: *Test) {

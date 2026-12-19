@@ -548,11 +548,14 @@ pub(super) fn choose(
             .as_ref()
             .is_none_or(|expr| expr_selects(expr, case, &roots[case.root], cwd))
     };
-    let (in_part, time_share) =
-        match partition::parse(args.partition.as_deref(), args.partition_times.as_deref()) {
-            Ok(split) => split,
-            Err(error) => return Err(fail(error)),
-        };
+    let (in_part, time_share) = match partition::parse(
+        args.partition.as_deref(),
+        args.partition_times.as_deref(),
+        &args.partition_reserve,
+    ) {
+        Ok(split) => split,
+        Err(error) => return Err(fail(error)),
+    };
     let mut selected = Vec::new();
 
     for case in cases {

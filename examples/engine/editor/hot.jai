@@ -160,7 +160,7 @@ start_hot_build :: (ed: *Editor, slot: s32, stamp: u64) -> bool {
     Script_Fs.make_dir(Script_Fs.parent(output), parents = true);
 
     build_file := ifx s.build_file.count then s.build_file else tprint("%/hot_build.jai", HOT_EDITOR_DIR);
-    jaic, problem := script_compiler();
+    jaic, compiler_environment, problem := script_compiler(s.ignore_compiler_variables);
 
     if problem.count {
         set_script_errors(ed, "", problem);
@@ -175,7 +175,7 @@ start_hot_build :: (ed: *Editor, slot: s32, stamp: u64) -> bool {
     s.text.count = 0;
     s.process = .{};
 
-    if !Script_Process.create_process(*s.process, jaic, build_file, "-no_color", "-", s.project, HOT_SPECS[slot].folder, output, working_directory = s.project, capture_and_return_output = true) {
+    if !Sys.start_process(*s.process, jaic, build_file, "-no_color", "-", s.project, HOT_SPECS[slot].folder, output, working_directory = s.project, capture_and_return_output = true, environment = compiler_environment) {
         set_script_errors(ed, "", tprint("cannot start the compiler '%'", jaic));
         s.state = .FAILED;
         h.failed[slot] = stamp;

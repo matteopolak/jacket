@@ -121,6 +121,21 @@ fn paths_among_the_flags_are_resolved_from_the_current_directory() {
 }
 
 #[test]
+fn time_parts_count_the_reserved_seconds_of_a_part_as_load() {
+    let times: HashMap<String, f64> = [("a", 5.0), ("b", 5.0), ("c", 5.0), ("d", 5.0)]
+        .into_iter()
+        .map(|(name, seconds)| (name.to_string(), seconds))
+        .collect();
+    let names = ["a", "b", "c", "d"];
+    let parts = time_parts(&names, &times, &[100.0, 0.0], 2);
+    let in_part = |part: usize| parts.iter().filter(|p| **p == part).count();
+
+    // Part 0 already has more other work than all four tests together, so part 1 takes them.
+    assert_eq!(in_part(0), 0);
+    assert_eq!(in_part(1), 4);
+}
+
+#[test]
 fn time_parts_split_the_recorded_time_evenly_and_cover_every_test_once() {
     let times: HashMap<String, f64> = [
         ("slow", 10.0),
@@ -133,7 +148,7 @@ fn time_parts_split_the_recorded_time_evenly_and_cover_every_test_once() {
     .map(|(name, seconds)| (name.to_string(), seconds))
     .collect();
     let names = ["quick_a", "slow", "mid_a", "quick_b", "mid_b", "unrecorded"];
-    let parts = time_parts(&names, &times, 2);
+    let parts = time_parts(&names, &times, &[], 2);
 
     // Each test lands in one part, whatever order the names are listed in.
     assert_eq!(parts.len(), names.len());
@@ -141,7 +156,7 @@ fn time_parts_split_the_recorded_time_evenly_and_cover_every_test_once() {
     let mut reversed = names;
 
     reversed.reverse();
-    let again = time_parts(&reversed, &times, 2);
+    let again = time_parts(&reversed, &times, &[], 2);
 
     for (name, part) in names.iter().zip(&parts) {
         let other = reversed.iter().position(|n| n == name).unwrap();
@@ -196,22 +211,22 @@ fn partitions_cover_every_test_once() {
 #[test]
 fn a_times_file_goes_only_with_a_time_split() {
     let times = std::path::Path::new("times.json");
-    let error = parse(Some("time:1/2"), None)
+    let error = parse(Some("time:1/2"), None, &[])
         .err()
         .expect("time needs the file");
 
     assert!(error.contains("--partition-times"), "{error}");
-    let error = parse(Some("hash:1/2"), Some(times))
+    let error = parse(Some("hash:1/2"), Some(times), &[])
         .err()
         .expect("hash takes no file");
 
     assert!(error.contains("only with `time:K/N`"), "{error}");
-    let error = parse(None, Some(times))
+    let error = parse(None, Some(times), &[])
         .err()
         .expect("no split takes no file");
 
     assert!(error.contains("only with `time:K/N`"), "{error}");
-    assert!(parse(Some("hash:1/2"), None).is_ok());
+    assert!(parse(Some("hash:1/2"), None, &[]).is_ok());
 }
 
 #[test]

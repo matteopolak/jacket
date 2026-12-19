@@ -747,6 +747,7 @@ split :: (axis: Layout_Axis, position: *Signal(float), options: Split_Options = 
 
     node.split_min = options.min;
     node.split_max = options.max;
+    node.split_floor = options.min;
 
     return .{ node, position, axis, options.min, options.max };
 }
@@ -1386,6 +1387,23 @@ first_pane_size :: (size: float, min_size: float, max_size: float, extent: float
     limit := ifx max_size > 0 then max_size else extent - min_size - bar;
 
     return clamp(size, min_size, max(limit, min_size));
+}
+
+// The size a split gives its fixed pane, which asks for `size`. The pane keeps it while the split
+// leaves the flexible side its floor; below that the pane shrinks toward `split_min` together with
+// the fixed panes nested in the flexible side (`split_give`), each by the same share of what it can
+// give up.
+fixed_pane_size :: (node: *Node, size: float, extent: float, bar: float) -> float {
+    low := node.split_min;
+    want := max(size - low, 0);
+    spare := extent - bar - node.split_floor - low;
+    demand := want + node.split_give;
+    share := ifx demand > 0 then clamp(spare / demand, 0, 1) else 1.0;
+    shared := low + want * share;
+
+    if node.split_max > 0 shared = min(shared, node.split_max);
+
+    return max(shared, low);
 }
 
 // The colour `t` of the way from `a` to `b`, mixed on the encoded sRGB values as a CSS gradient

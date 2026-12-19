@@ -13,6 +13,7 @@
 #import,dir "../editor";
 
 Scratch_Fs :: #import "Extensions/File";
+Scratch_System :: #import "Extensions/System";
 
 // The system's temporary folder (Windows has no `/tmp`). In temporary storage, so it lasts for the test.
 scratch_dir :: () -> string {
@@ -24,19 +25,54 @@ scratch_path :: (name: string) -> string {
     return tprint("%/%", Scratch_Fs.temp_root(), name);
 }
 
+// A file for one rig or test that other tests, or other runs of the suite on this machine, run beside:
+// the process and `owner` (the address of the rig on the test's stack) are part of the name, and the
+// file does not exist yet. Erase it with `erase_owned_scratch` when the rig stops.
+owned_scratch_path :: (owner: *void, name: string) -> string {
+    path := owned_scratch_name(owner, name);
+
+    Scratch_Fs.erase(path);
+
+    return path;
+}
+
+erase_owned_scratch :: (owner: *void, name: string) {
+    Scratch_Fs.erase(owned_scratch_name(owner, name));
+}
+
+owned_scratch_name :: (owner: *void, name: string) -> string {
+    return scratch_path(tprint("jacket_test_%_%_%", Scratch_System.process_id(), cast(u64) owner, name));
+}
+
 // A game, a headless UI and an editor with the demo scene, torn down in reverse by `editor_ui_stop`.
+// Each rig has layout and preferences files of its own, so tests running in parallel (and other
+// runs of the suite) never load what another test saved.
 Editor_Rig :: struct {
     game: *Game;
     ui: UI_State;
     ed: *Editor;
+    layout_path: string; // owned unless the rig shares another rig's files
+    preferences_path: string;
+    shares_files: bool;
 }
 
-editor_ui_start :: (rig: *Editor_Rig, scene := true, scale := 1.0) {
+// Starts a rig. With `share`, the editor uses the files of that rig, as a second editor that starts
+// from what the first saved.
+editor_ui_start :: (rig: *Editor_Rig, scene := true, scale := 1.0, share: *Editor_Rig = null) {
+    if share {
+        rig.layout_path = share.layout_path;
+        rig.preferences_path = share.preferences_path;
+        rig.shares_files = true;
+    } else {
+        rig.layout_path = Basic.copy_string(owned_scratch_path(rig, "layout.json"));
+        rig.preferences_path = Basic.copy_string(owned_scratch_path(rig, "preferences.json"));
+    }
+
     rig.game = create_game(.{ window = false, threads = 0 });
     rig.ui = headless(.{ width = 1400, height = 900, scale = scale });
     rig.ed = create_editor(rig.game, *rig.ui, null, .{
-        layout_path = scratch_path("jacket_editor_test_layout.json"),
-        preferences_path = scratch_path("jacket_editor_test_preferences.json"),
+        layout_path = rig.layout_path,
+        preferences_path = rig.preferences_path,
         theme_dir = scratch_dir(),
         demo_scene = scene,
     });
@@ -47,6 +83,13 @@ editor_ui_stop :: (rig: *Editor_Rig) {
     close_editor(rig.ed);
     free(*rig.ui);
     destroy_game(rig.game);
+
+    if !rig.shares_files {
+        erase_owned_scratch(rig, "layout.json");
+        erase_owned_scratch(rig, "preferences.json");
+        Basic.free(rig.layout_path.data);
+        Basic.free(rig.preferences_path.data);
+    }
 }
 
 editor_ui_shows :: (rig: *Editor_Rig, text: string) -> bool {
@@ -77,11 +120,13 @@ editor_ui_builds_every_pane :: (t: *Test) {
 // texture (the window's scale times the layout units), and at the corner until the toolbar has
 // been laid out.
 editor_ui_viewport_origin_clears_the_toolbar :: (t: *Test) {
-    for scale: float.[1, 2] {
+    for display: float.[1, 2] {
         rig: Editor_Rig;
 
-        editor_ui_start(*rig, scale = scale);
+        editor_ui_start(*rig, scale = display);
         defer editor_ui_stop(*rig);
+
+        scale := rig.ui.text.scale; // the display's scale times the editor's zoom
 
         dock_select(rig.ed.dock, "viewport");
         frame_all(*rig.ui);
@@ -105,11 +150,13 @@ editor_ui_viewport_origin_clears_the_toolbar :: (t: *Test) {
 // The game's screen-space text wraps before the orientation widget, keeping the gap the widget keeps
 // from the viewport's edge, at any scale, and uses the whole width until the toolbar is laid out.
 editor_ui_viewport_text_stops_before_the_orientation_widget :: (t: *Test) {
-    for scale: float.[1, 2] {
+    for display: float.[1, 2] {
         rig: Editor_Rig;
 
-        editor_ui_start(*rig, scale = scale);
+        editor_ui_start(*rig, scale = display);
         defer editor_ui_stop(*rig);
+
+        scale := rig.ui.text.scale; // the display's scale times the editor's zoom
 
         dock_select(rig.ed.dock, "viewport");
         frame_all(*rig.ui);
@@ -223,7 +270,9 @@ editor_ui_theme_round_trips_and_applies :: (t: *Test) {
     editor_ui_start(*rig);
     defer editor_ui_stop(*rig);
 
-    path := scratch_path("jacket_editor_test_theme.json");
+    path := owned_scratch_path(t, "theme.json");
+
+    defer erase_owned_scratch(t, "theme.json");
     original := theme_to_json(rig.ed.theme);
 
     defer Basic.free(original.data);
@@ -263,7 +312,7 @@ editor_ui_theme_round_trips_and_applies :: (t: *Test) {
     expect(rig.ui.theme_value.accent == rig.ed.theme.accent);
 
     // A bad file is an error, not a crash.
-    expect(theme_load(rig.ed, scratch_path("jacket_editor_test_no_such_theme.json")) != "");
+    expect(theme_load(rig.ed, owned_scratch_path(t, "no_such_theme.json")) != "");
 } @test
 
 editor_ui_dock_layout_round_trips :: (t: *Test) {
@@ -296,15 +345,12 @@ editor_ui_dock_layout_round_trips :: (t: *Test) {
     // A second editor starts from the saved layout.
     rig2: Editor_Rig;
 
-    editor_ui_start(*rig2);
+    editor_ui_start(*rig2, share = *rig);
     defer editor_ui_stop(*rig2);
     again := dock_save(rig2.ed.dock, true);
 
     defer Basic.free(again.data);
     expect_equal(again, saved);
-
-    editor_reset_layout(rig.ed);
-    editor_save_layout(rig.ed); // leave the default behind
 } @test
 
 editor_ui_panes_detach_and_redock :: (t: *Test) {
@@ -396,7 +442,7 @@ editor_ui_timer_drives_frames :: (t: *Test) {
     defer free(*ui);
 
     ed := create_editor(game, *ui, null, .{
-        layout_path = scratch_path("jacket_editor_test_layout2.json"), preferences_path = scratch_path("jacket_editor_test_preferences2.json"), demo_scene = false, external_mount = true, drive_frames = true,
+        layout_path = owned_scratch_path(t, "layout.json"), preferences_path = owned_scratch_path(t, "preferences.json"), demo_scene = false, external_mount = true, drive_frames = true,
     });
 
     defer close_editor(ed);
@@ -453,6 +499,128 @@ editor_preferences_are_saved_when_edited :: (t: *Test) {
 
     ed.preferences = .{};
     editor_save_preferences(ed);
+} @test
+
+press_zoom_key :: (ui: *UI_State, key: Key_Code, mods: Modifiers) {
+    send_key(ui, key, mods);
+    frame_all(ui);
+}
+
+editor_zoom_shortcuts_change_the_scale_and_are_saved :: (t: *Test) {
+    path := owned_scratch_path(t, "zoom_preferences.json");
+
+    Scratch_Fs.erase(path);
+
+    game := create_game(.{ window = false, threads = 0 });
+
+    defer destroy_game(game);
+    ui := headless(.{ width = 1400, height = 900, scale = 2 });
+
+    defer free(*ui);
+    ed := create_editor(game, *ui, null, .{
+        layout_path = owned_scratch_path(t, "zoom_layout.json"),
+        preferences_path = path,
+        theme_dir = scratch_dir(),
+        demo_scene = false,
+    });
+
+    defer close_editor(ed);
+    frame_all(*ui);
+
+    // A new editor starts at zoom 1, on top of the display's scale, with the editor's larger theme.
+    expect_equal(ui_zoom(*ui), 1.0);
+    expect_near(ui.text.scale, 2.0, 0.001);
+    expect_near(ed.theme.font_size, 13 * EDITOR_THEME_SCALE, 0.001);
+
+    primary := Modifiers.{};
+
+    #if OS == .MACOS primary.super = true;
+    else primary.ctrl = true;
+
+    press_zoom_key(*ui, cast(Key_Code) #char "=", primary);
+    frame_all(*ui);
+    expect_equal(ui_zoom(*ui), 1.1);
+    expect_equal(ed.preferences.ui_zoom, 1.1);
+    expect_near(ui.text.scale, 2.2, 0.001);
+    expect_near(ui.size.x, 1400.0 / 1.1, 0.01);
+
+    press_zoom_key(*ui, cast(Key_Code) #char "+", primary);
+    expect_equal(ui_zoom(*ui), 1.25);
+
+    press_zoom_key(*ui, cast(Key_Code) #char "-", primary);
+    press_zoom_key(*ui, cast(Key_Code) #char "-", primary);
+    expect_equal(ui_zoom(*ui), 1.0);
+
+    // Without the primary key the same characters are not shortcuts.
+    press_zoom_key(*ui, cast(Key_Code) #char "=", .{});
+    expect_equal(ui_zoom(*ui), 1.0);
+
+    // It stops at the ends of the range.
+    for 1..20 press_zoom_key(*ui, cast(Key_Code) #char "=", primary);
+
+    expect_equal(ui_zoom(*ui), 2.0);
+    for 1..20 press_zoom_key(*ui, cast(Key_Code) #char "-", primary);
+
+    expect_equal(ui_zoom(*ui), 0.8);
+
+    // The saved zoom comes back, and Actual Size returns to 1.
+    press_zoom_key(*ui, cast(Key_Code) #char "=", primary);
+    ed.preferences = .{};
+    editor_load_preferences(ed);
+    expect_equal(ed.preferences.ui_zoom, 0.9);
+
+    press_zoom_key(*ui, cast(Key_Code) #char "0", primary);
+    expect_equal(ui_zoom(*ui), 1.0);
+
+    // The menu and the palette offer the same commands.
+    expect(contains_palette_item(ed, "Zoom In"));
+    expect(contains_palette_item(ed, "Zoom Out"));
+    expect(contains_palette_item(ed, "Actual Size"));
+
+    Scratch_Fs.erase(path);
+} @test
+
+editor_preferences_load_what_the_file_has_and_report_a_bad_file :: (t: *Test) {
+    path := owned_scratch_path(t, "partial_preferences.json");
+
+    game := create_game(.{ window = false, threads = 0 });
+
+    defer destroy_game(game);
+    ed := create_editor(game, null, null, .{ preferences_path = path, demo_scene = false });
+
+    defer close_editor(ed);
+
+    // A missing field keeps its default and an unknown one is ignored.
+    write_entire_file(path, "{\"ui_zoom\": 2, \"from_a_later_version\": [1]}");
+    expect_equal(editor_load_preferences(ed), "");
+    expect_equal(ed.preferences.ui_zoom, 2.0);
+    expect(ed.preferences.vsync);
+    expect_equal(ed.preferences.background_frame_rate, 10);
+
+    // A broken file is reported and changes nothing.
+    write_entire_file(path, "{\"ui_zoom\": ");
+    expect(editor_load_preferences(ed).count > 0);
+    expect_equal(ed.preferences.ui_zoom, 2.0);
+
+    write_entire_file(path, "{\"ui_zoom\": \"big\"}");
+    expect(editor_load_preferences(ed).count > 0);
+    expect_equal(ed.preferences.ui_zoom, 2.0);
+
+    Scratch_Fs.erase(path);
+} @test
+
+contains_palette_item :: (ed: *Editor, label: string) -> bool {
+    for palette_items(ed, label) if it.label == label return true;
+    return false;
+}
+
+zoom_steps_go_to_the_next_step_in_either_direction :: (t: *Test) {
+    expect_equal(stepped_zoom(1.0, true), 1.1);
+    expect_equal(stepped_zoom(1.0, false), 0.9);
+    expect_equal(stepped_zoom(1.05, true), 1.1);
+    expect_equal(stepped_zoom(1.05, false), 1.0);
+    expect_equal(stepped_zoom(2.0, true), 2.0);
+    expect_equal(stepped_zoom(0.8, false), 0.8);
 } @test
 
 editor_idle_frames_do_no_ui_work :: (t: *Test) {

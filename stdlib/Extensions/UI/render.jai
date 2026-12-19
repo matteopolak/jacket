@@ -350,8 +350,8 @@ render_to_image :: (r: *Renderer, ui: *UI_State, clear: Color) -> Rendered_Image
 // write_screenshot(*ui, "frame.png");
 // ```
 write_screenshot :: (ui: *UI_State, path: string) -> bool {
-    width := cast(int) ceil(ui.size.x * ui.text.scale);
-    height := cast(int) ceil(ui.size.y * ui.text.scale);
+    width := cast(int) round_half_up(ui.size.x * ui.text.scale);
+    height := cast(int) round_half_up(ui.size.y * ui.text.scale);
     r := create_offscreen_renderer(width, height);
 
     if !r return false;

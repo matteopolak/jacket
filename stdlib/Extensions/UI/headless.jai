@@ -187,7 +187,7 @@ find_role :: (ui: *UI_State, role: Node_Role, index: int = 0) -> *Node {
 // from a frame that has already laid it out.
 //
 // - ui: the UI to send the click to.
-// - node: the node to click. Null does nothing.
+// - node: the node to click. Null does nothing. A node that is clipped away or off-screen fails the test, since the click could not reach it.
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
@@ -206,10 +206,21 @@ find_role :: (ui: *UI_State, role: Node_Role, index: int = 0) -> *Node {
 // frame(*ui);
 // assert(count == 1);
 // ```
-click :: (ui: *UI_State, node: *Node) {
+click :: (ui: *UI_State, node: *Node, loc := #caller_location) {
     if !node return;
 
-    send_mouse_move(ui, node.rect.x + node.rect.w / 2, node.rect.y + node.rect.h / 2);
+    x := node.rect.x + node.rect.w / 2;
+    y := node.rect.y + node.rect.h / 2;
+    visible := node.clip;
+
+    // A node the layout has clipped away (scrolled out of view, past its parent's edge, off the window)
+    // cannot be hit: the click would reach whatever is there instead, or nothing, and the test would
+    // go on as if it had landed.
+    reachable := x >= visible.x && x < visible.x + visible.w && y >= visible.y && y < visible.y + visible.h;
+
+    assert(reachable, tprint("%:%: click: the node `%` is clipped away or off-screen (rect %, visible part %); scroll it into view, or run a frame first", loc.fully_pathed_filename, loc.line_number, ifx node.label.count then node.label else node.text, node.rect, visible));
+
+    send_mouse_move(ui, x, y);
     send_mouse_down(ui);
     send_mouse_up(ui);
 }

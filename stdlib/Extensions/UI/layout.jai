@@ -357,12 +357,13 @@ arrange_virtual :: (ui: *UI_State, node: *Node, space: UI_Rect, clip: UI_Rect) {
     }
 }
 
-// The size `child` takes along `node`'s axis before spare space is shared. The first pane of a
-// split never exceeds what leaves the second its minimum, however small the split has become.
+// The size `child` takes along `node`'s axis before spare space is shared. The fixed pane of a
+// split keeps the size it was given until the split is too small to leave the other pane its
+// minimum, then gives up the same share of its spare size as the fixed panes around it.
 main_of :: (node: *Node, child: *Node, index: int, extent: float) -> float {
     size := main_size(node.axis, child.natural);
 
-    if node.role == .SPLIT && index == 0 return first_pane_size(size, node.split_min, node.split_max, extent, root_ui(node.ui).theme_value.divider_size);
+    if node.role == .SPLIT && index == ifx node.split_second_fixed then 2 else 0 return fixed_pane_size(node, size, extent, root_ui(node.ui).theme_value.divider_size);
 
     return size;
 }

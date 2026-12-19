@@ -61,12 +61,6 @@ c_strerror :: (error: s32) -> *u8 #foreign libc "strerror";
 // The value of the environment variable `name` (a zero-terminated string), or null when it is not set.
 c_getenv :: (name: *u8) -> *u8 #foreign libc "getenv";
 
-// Sets the environment variable `name` to `value` (both zero-terminated), replacing an earlier value. Gives 0 on success.
-c_setenv :: (name: *u8, value: *u8, overwrite: s32) -> s32 #foreign libc "setenv";
-
-// Removes the environment variable `name` (zero-terminated). Gives 0 on success.
-c_unsetenv :: (name: *u8) -> s32 #foreign libc "unsetenv";
-
 // The calling thread's `errno`; read or set it through the pointer.
 #if OS == .MACOS {
     c_errno_address :: () -> *s32 #foreign libc "__error";

@@ -39,6 +39,30 @@ inspector_drag :: (rig: *Editor_Rig, node: *Node, fx: float, dx: float) {
     chrome_settle(rig);
 }
 
+// The Add Component button, scrolled into view: it sits under every card, so in a short inspector
+// it starts below the visible part and the pointer cannot reach it.
+inspector_add_button :: (rig: *Editor_Rig) -> *Node {
+    add := inspector_field_node(rig, "Add Component");
+    page := add.parent;
+
+    while page && !page.scrolls page = page.parent;
+
+    expect(page != null);
+    send_mouse_move(*rig.ui, page.rect.x + 100, page.rect.y + page.rect.h / 2);
+
+    for 1..60 {
+        if add.clip.h >= add.rect.h - 0.5 break;
+
+        send_scroll(*rig.ui, 0, 40);
+        chrome_settle(rig);
+        add = inspector_field_node(rig, "Add Component");
+    }
+
+    expect(add.clip.h >= add.rect.h - 0.5);
+
+    return add;
+}
+
 editor_inspector_cards_fold_and_remember :: (t: *Test) {
     rig: Editor_Rig;
 
@@ -145,7 +169,7 @@ editor_inspector_add_component_search :: (t: *Test) {
     expect(!has(world, sun, Rigid_Body));
 
     // The pointer rests on the button for a frame, as it does in life, then presses.
-    add := find_label(*rig.ui, "Add Component");
+    add := inspector_add_button(*rig);
 
     send_mouse_move(*rig.ui, add.rect.x + 20, add.rect.y + 10);
     frame(*rig.ui);
@@ -174,7 +198,7 @@ editor_inspector_add_component_search :: (t: *Test) {
     chrome_settle(*rig);
 
     // The arrow keys move the highlight: the list opens on its first item, so one Down is the second, Mesh Renderer.
-    add = find_label(*rig.ui, "Add Component");
+    add = inspector_add_button(*rig);
     send_mouse_move(*rig.ui, add.rect.x + 20, add.rect.y + 10);
     frame(*rig.ui);
     click(*rig.ui, add);
@@ -205,7 +229,7 @@ editor_inspector_add_list_is_sorted_by_name_within_a_category :: (t: *Test) {
     defer editor_ui_stop(*rig);
     inspector_select(*rig, "Sun");
 
-    add := find_label(*rig.ui, "Add Component");
+    add := inspector_add_button(*rig);
 
     send_mouse_move(*rig.ui, add.rect.x + 20, add.rect.y + 10);
     frame(*rig.ui);

@@ -123,7 +123,7 @@ fill_tree :: (bvh: *Bvh($N, float32, int), scene: Scene_Row, scene_index: int, l
         build(bvh, items, .{ bins = -3 });
     } else {
         if layout == .INSERTED_REVERSED {
-            for 0..order.count - 1 order[it] = order.count - 1 - it;
+            for *order it.* = order.count - 1 - it_index;
         } else if layout == .INSERTED_SHUFFLED {
             shuffle(order, cast(u64) scene_index + 1);
         }

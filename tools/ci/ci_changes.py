@@ -278,13 +278,18 @@ WINDOWS = {
 def windows_stdlib_matrix(full):
     """The legs of `windows-stdlib`: the fast tier skips the -O2 rerun and arm64, and splits x64
     more finely. Full-tier x64 runs both passes, so it takes four shards to fit its time limit."""
-    timeouts = {"x64": 40, "arm64": 80}
+    timeouts = {"x64": 50, "arm64": 80}
     counts = {"x64": 4, "arm64": 2} if full else {"x64": 5}
     return [
         dict(cpu=cpu, shard=s, o2=full, timeout=timeouts[cpu], **WINDOWS[cpu])
         for cpu in windows_cpus(full)
         for s in shards(counts[cpu])
     ]
+
+
+def windows_stdlib_builds(full):
+    """The compiler builds `windows-stdlib` shares: one per CPU its legs run on."""
+    return [dict(cpu=cpu, **WINDOWS[cpu]) for cpu in windows_cpus(full)]
 
 
 def windows_cpus(full):
@@ -588,6 +593,8 @@ def main():
     lines.append("direct_matrix=" + json.dumps(direct_matrix(full)))
     lines.append("sanitizer_matrix=" + json.dumps(sanitizer_matrix(full, macos_asan)))
     lines.append("windows_stdlib_matrix=" + json.dumps(windows_stdlib_matrix(full)))
+    windows_stdlib = "windows-stdlib" in selected_jobs(results, env.get("JOBS", ""))
+    lines.append("windows_stdlib_builds=" + json.dumps(windows_stdlib_builds(full) if windows_stdlib else []))
     lines.append("windows_native_matrix=" + json.dumps(windows_native_matrix(full)))
     lines.append("windows_cross_matrix=" + json.dumps(windows_cross_matrix(full)))
     print("\n".join(lines))

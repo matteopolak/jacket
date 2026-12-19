@@ -81,13 +81,13 @@ network_clicked :: (ed: *Editor) {
     ed.network_popup = popup(ed.ui, ed.network_button.rect, ed, (ed: *Editor) {
         for column(.{ gap = 8, padding = 12, width = 280 }) {
             for row(.{ gap = 6, align = .CENTER }) {
-                icon(.GLOBE, .{ size = 16, muted = true });
+                icon(.GLOBE, .{ size = theme().control_size, muted = true });
                 label("Multiplayer");
                 spacer();
                 label(ed, (ed: *Editor) -> string {
                     get(ed.frame_signal);
                     return editor_net_status(ed);
-                }, .{ muted = true, size = 12 });
+                }, .{ muted = true, size = small_size() });
             }
 
             text_field(*ed.net_field, .{ font = .SANS, placeholder = "port, or host:port to join" });
@@ -103,7 +103,7 @@ network_clicked :: (ed: *Editor) {
             label(ed, (ed: *Editor) -> string {
                 get(ed.frame_signal);
                 return ed.net_message;
-            }, .{ muted = true, size = 12 });
+            }, .{ muted = true, size = small_size() });
         }
     }, .{ placement = .BELOW });
 }
@@ -115,7 +115,7 @@ build_toolbar :: (ed: *Editor) {
 
     for stack(bar) {
         for row(.{ gap = 4, align = .CENTER }) {
-            icon(.SCENE, .{ size = 15, muted = true });
+            icon(.SCENE, .{ size = theme().icon_size + 2, muted = true });
             label(ed, (ed: *Editor) -> string {
                 get(ed.structure_signal);
                 get(ed.values_signal);
@@ -171,28 +171,28 @@ build_status_bar :: (ed: *Editor) {
         label(ed, (ed: *Editor) -> string {
             get(ed.structure_signal);
             return play_state_text(ed);
-        }, .{ size = 12, muted = true });
+        }, .{ size = small_size(), muted = true });
 
-        label("·", .{ size = 12, muted = true });
+        label("·", .{ size = small_size(), muted = true });
 
         label(ed, (ed: *Editor) -> string {
             get(ed.structure_signal);
             return selection_text(ed);
-        }, .{ size = 12, muted = true });
+        }, .{ size = small_size(), muted = true });
 
         label(ed, (ed: *Editor) -> string {
             get(ed.console_signal);
             line := last_console_line(ed);
             if !line.count return ""; // no separator before nothing
             return tprint("·   %", line);
-        }, .{ size = 12, muted = true, grow = 1 });
+        }, .{ size = small_size(), muted = true, grow = 1 });
 
         label(ed, (ed: *Editor) -> string {
             frame := get(ed.frame_signal);
             if (frame % 30 == 0 || ed.shown_fps == 0) && ed.last_frame_dt > 0 ed.shown_fps = cast(int) (1 / ed.last_frame_dt + 0.5);
             if ed.shown_fps == 0 return "";
             return tprint("% fps", ed.shown_fps);
-        }, .{ size = 12, muted = true });
+        }, .{ size = small_size(), muted = true });
     }
 }
 

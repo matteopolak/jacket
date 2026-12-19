@@ -43,51 +43,6 @@ has_environment_variable :: (name: string) -> bool {
     return set;
 }
 
-// Sets the environment variable `name` to `value` for this program and for the programs it starts afterwards, replacing
-// an earlier value. Returns false when the name is empty or has an `=`, or the system refuses.
-//
-// Set variables before starting threads: a thread that reads the environment at the same moment can see a torn value.
-//
-// ```jai,only(linux, macos)
-// assert(set_environment_variable("JAI_DOC_SET_VARIABLE", "copper"));
-// assert(environment_variable("JAI_DOC_SET_VARIABLE") == "copper");
-// assert(remove_environment_variable("JAI_DOC_SET_VARIABLE"));
-// assert(!has_environment_variable("JAI_DOC_SET_VARIABLE"));
-// ```
-set_environment_variable :: (name: string, value: string) -> bool {
-    if !name.count || contains(name, "=") return false;
-
-    #if OS == .WINDOWS {
-        wide_name, name_ok := utf8_to_wide(name,, temp);
-        wide_value, value_ok := utf8_to_wide(value,, temp);
-        if !name_ok || !value_ok return false;
-
-        return put_wide_variable(cast(*u16) wide_name, cast(*u16) wide_value) == 0;
-    } else {
-        return c_setenv(temp_c_string(name), temp_c_string(value), 1) == 0;
-    }
-}
-
-// Removes the environment variable `name`, so `has_environment_variable` says false. Returns false when the name is empty
-// or has an `=`, or the system refuses; a variable that was not set is removed already and gives true.
-//
-// ```jai,only(linux, macos)
-// assert(remove_environment_variable("JAI_DOC_SURELY_UNSET_VARIABLE"));
-// ```
-remove_environment_variable :: (name: string) -> bool {
-    if !name.count || contains(name, "=") return false;
-
-    #if OS == .WINDOWS {
-        wide_name, ok := utf8_to_wide(name,, temp);
-        if !ok return false;
-
-        nothing: u16;
-        return put_wide_variable(cast(*u16) wide_name, *nothing) == 0; // an empty value removes it
-    } else {
-        return c_unsetenv(temp_c_string(name)) == 0;
-    }
-}
-
 // The directory the repository's tools write generated test and benchmark data to, which tests and benches read it from:
 // `JACKET_OUTPUT_DIR` when that is set and not empty, else the `target` folder of the checkout the standard library is in.
 // A relative `JACKET_OUTPUT_DIR` is below that checkout, not the working directory, as the repository's tools and
@@ -146,12 +101,6 @@ output_path :: (relative: string) -> string {
     #import "Windows_Utf8";
 } else {
     #import "internal/libc";
-}
-
-#if OS == .WINDOWS {
-    // The C runtime's copy of the environment is the one `_wgetenv` reads; `SetEnvironmentVariableW` does not reach it.
-    put_wide_variable :: (name: *u16, value: *u16) -> s32 #c_call #foreign Crt "_wputenv_s";
-    Crt :: #library,system "ucrt";
 }
 
 read_variable :: (name: string) -> value: string, set: bool {

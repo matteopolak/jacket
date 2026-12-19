@@ -483,7 +483,7 @@ scene_entity_copy_paste :: (t: *Test) {
 } @test
 
 scene_files_round_trip :: (t: *Test) {
-    path := tprint("%/jacket-engine-scene-test.scene.json", Scene_Fs.temp_root());
+    path := scratch_path(tprint("jacket-engine-scene-test-%.scene.json", Scratch_System.process_id()));
 
     defer Scene_Fs.erase(path);
 

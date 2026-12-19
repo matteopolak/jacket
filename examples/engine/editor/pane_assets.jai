@@ -257,7 +257,7 @@ tile_paint :: (ui: *UI_State, node: *Node) {
     badge := item_badge(item.*);
 
     if badge.count {
-        style := Text_Style.{ font = .SANS, size = 9, color = t.text_muted };
+        style := Text_Style.{ font = .SANS, size = theme().font_size - 4, color = t.text_muted };
         width := text_width(*ui.text, badge, style) + 8;
         pill := UI_Rect.{ box.x + box.w - width - 4, box.y + box.h - 15, width, 12 };
 
@@ -424,7 +424,7 @@ rename_node :: (ed: *Editor, item: *Browser_Item, width: float, height: float) {
         }
     } else {
         for row(.{ height = height, padding_x = 8, gap = 8, align = .CENTER }) {
-            icon(file_type_icon(item.type), .{ size = 16, color = file_type_color(item.type) });
+            icon(file_type_icon(item.type), .{ size = theme().control_size, color = file_type_color(item.type) });
             field := text_field(*b.rename_edit, .{ on_submit = handler(ed, browser_rename_submit) });
             focus_node(ed.ui, field);
         }
@@ -791,7 +791,7 @@ breadcrumbs :: (ed: *Editor) {
 
     for row(.{ gap = 2, align = .CENTER }) {
         for crumb, index: crumbs {
-            if index > 0 icon(.CHEVRON_RIGHT, .{ size = 12, muted = true });
+            if index > 0 icon(.CHEVRON_RIGHT, .{ size = theme().icon_size - 1, muted = true });
 
             data := scoped_new(Crumb_Data);
             data.ed = ed;
@@ -924,7 +924,7 @@ toolbar_main :: (ed: *Editor, compact: bool) {
 
         spacer();
 
-        icon(.SEARCH, .{ size = 14, muted = true });
+        icon(.SEARCH, .{ size = theme().icon_size + 1, muted = true });
 
         for column(.{ width = ifx compact then 110.0 else 150.0 }) {
             text_field(*b.search, .{ placeholder = "Search", grow = 0, on_change = handler(ed, search_changed) });

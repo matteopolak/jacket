@@ -10,6 +10,9 @@ inputs:
   triple:
     description: Rust target triple
     required: true
+  rust-cache-key:
+    description: The Rust dependency cache entry to use (the job's own by default); `windows-stdlib-build` reads the one `windows-stdlib` saves
+    default: ''
 runs:
   using: composite
   steps:
@@ -54,3 +57,5 @@ runs:
       with:
         leg: ${{ inputs.leg }}
     - uses: ./.github/actions/rust-cache
+      with:
+        shared-key: ${{ inputs.rust-cache-key }}

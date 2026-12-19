@@ -229,7 +229,7 @@ build_profiler_pane :: (ed: *Editor) {
                 label(ed, (ed: *Editor) -> string {
                     get(ed.structure_signal);
                     return ifx ed.game.profiler.paused then "Paused" else "Recording the last 120 frames";
-                }, .{ muted = true, size = 12, grow = 1 });
+                }, .{ muted = true, size = small_size(), grow = 1 });
             }
 
             for row(.{ gap = 8 }) {

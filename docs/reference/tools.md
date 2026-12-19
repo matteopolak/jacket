@@ -470,6 +470,7 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--junit <FILE>` | Also write the results as `JUnit` XML |
 | `--partition <SPEC>` | Run one part of the tests: `hash:K/N` (by name), `count:K/N` (by position) or `time:K/N` (parts of about equal time, from `--partition-times`) |
 | `--partition-times <FILE>` | A JSON object of seconds per test name, which `--partition time:K/N` balances the parts by |
+| `--partition-reserve <K=SECONDS>` | Seconds part K spends on other work, `K=SECONDS`, which `--partition time:K/N` counts before it deals the tests (repeatable) |
 | `--interp` | Run the tests in jaic's interpreter |
 | `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, wasm, android] |
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
@@ -541,6 +542,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--junit <FILE>` | Also write the results as `JUnit` XML |
 | `--partition <SPEC>` | Run one part of the tests: `hash:K/N` (by name), `count:K/N` (by position) or `time:K/N` (parts of about equal time, from `--partition-times`) |
 | `--partition-times <FILE>` | A JSON object of seconds per test name, which `--partition time:K/N` balances the parts by |
+| `--partition-reserve <K=SECONDS>` | Seconds part K spends on other work, `K=SECONDS`, which `--partition time:K/N` counts before it deals the tests (repeatable) |
 | `--interp` | Run the tests in jaic's interpreter |
 | `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, wasm, android] |
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |

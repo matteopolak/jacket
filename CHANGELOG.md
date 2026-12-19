@@ -28,6 +28,7 @@ UI signals, and one module each for files, digests, text and the system.
 - `Extensions/Udp` sends and receives datagrams, and `Extensions/Desktop` lists monitors.
 - `Extensions/Audio` plays through the browser, and `Extensions/WebSocket` runs in the browser.
 - `Extensions/UI` has docking windows, overlays, tooltips, sliders and themes loaded from JSON.
+- `Extensions/UI` can draw a window's title bar with `title_bar = .INTEGRATED`; the editor's menu bar is its title bar.
 - `Extensions/Spatial` has `visit_boxes` for walking a BVH, `Extensions/Color` has `to_encoded_floats`, and `Extensions/WebGPU` has `webgpu_present_mode`.
 - `Extensions/Pty` runs sessions on Windows through ConPTY, and the terminal example runs there.
 - `show` and `each` build and free dynamic structure, `after` sets a timer, and `bind` ties any node property to signals.
@@ -70,6 +71,8 @@ Compile-time code catches heap overruns.
 - `jacket build` and `jacket run` rebuild only what changed: warm editor builds cost 51% fewer instructions.
 - Incremental builds keep units and compiled functions in `target/cache/units`; `jacket clean` removes them, and `-O2` LLVM builds are not kept.
 - `examples/engine` is a 3D game engine and editor in Jai with physics, audio, multiplayer, scripting, editor plugins and hot reload.
+- The engine editor zooms with Cmd or Ctrl and `+`, `-` and `0`, and saves the zoom.
+- `Extensions/UI` has `set_zoom`, which scales layout, text and hit-testing together.
 - The engine's `Text` draws real fonts; builds embed them and refuse fonts whose license forbids shipping.
 - VS Code shows an `#insert`'s generated code as a peek under it, and where the debugger stops in it.
 - The VS Code Run button has *Debug File* and *Debug Compile-Time Code* next to *Run File*.
@@ -158,6 +161,8 @@ Large projects no longer slow down with their size.
 
 Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their RFCs more closely.
 
+- The macOS title bar follows the double-click setting and leaves no gap in full screen.
+- A docked window that grows gives the extra space to the central pane, and the side panes keep their size.
 - On Windows, `File` appends at the end after a seek, and `disk_space`, `sync` and opening a folder behave.
 - `File` keeps `\\?\` and UNC roots on Windows in `normalize`, `components`, `join` and `is_absolute`, so `\\?\C:\dir` opens.
 - `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` compile on 32-bit Linux: their declarations are read for each Linux CPU.
@@ -171,6 +176,7 @@ Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their 
 - The HTTP/2 server answers data on a closed stream with a stream error.
 - A WebSocket server takes the first valid `permessage-deflate` offer when a client lists several, where it declined compression.
 - `Extensions/Linear` operators no longer crash `jaic` on Windows when an untyped literal is on the left.
+- `Extensions/UI` changes the mouse cursor: a resize cursor on splitters, an I-beam on text fields, a hand on buttons.
 
 #### Tools and editors
 

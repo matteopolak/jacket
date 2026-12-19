@@ -263,7 +263,7 @@ things_the_instance_adds_are_left_alone :: (t: *Test) {
 } @test
 
 prefab_files_hot_reload :: (t: *Test) {
-    folder := tprint("%/jacket-engine-prefab", Prefab_Fs.temp_root());
+    folder := scratch_path(tprint("jacket-engine-prefab-%", Scratch_System.process_id()));
 
     Prefab_Fs.remove_tree(folder);
     failure := Prefab_Fs.make_dir(folder, parents = true);

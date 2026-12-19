@@ -147,7 +147,7 @@ build_path_popup :: (ed: *Editor) {
 
     for column(.{ gap = 8, padding = 12, width = 360 }) {
         for row(.{ gap = 6, align = .CENTER }) {
-            icon(ifx ed.path_action == .SAVE_PREFAB then Icon.PREFAB else .SCENE, .{ size = 16, color = ifx ed.path_action == .SAVE_PREFAB then TINT_PREFAB else theme().accent });
+            icon(ifx ed.path_action == .SAVE_PREFAB then Icon.PREFAB else .SCENE, .{ size = theme().control_size, color = ifx ed.path_action == .SAVE_PREFAB then TINT_PREFAB else theme().accent });
             label(title);
         }
 
@@ -595,6 +595,15 @@ fill_component_menu :: (data: *void, items: *[..] Menu_Entry) {
     }
 }
 
+// The View menu: the interface's size.
+fill_view_menu :: (data: *void, items: *[..] Menu_Entry) {
+    ed := cast(*Editor) data;
+
+    array_add(items, .{ label = "Zoom In", icon = .PLUS, shortcut = ZOOM_IN_TEXT, on_select = handler(ed, editor_zoom_in) });
+    array_add(items, .{ label = "Zoom Out", icon = .MINUS, shortcut = ZOOM_OUT_TEXT, on_select = handler(ed, editor_zoom_out) });
+    array_add(items, .{ label = "Actual Size", shortcut = ZOOM_RESET_TEXT, on_select = handler(ed, editor_zoom_reset) });
+}
+
 fill_window_menu :: (data: *void, items: *[..] Menu_Entry) {
     ed := cast(*Editor) data;
 
@@ -721,6 +730,10 @@ SHORTCUTS :: [2] string.[
     .["Play or stop", "Ctrl P"],
     .["Build scripts", "Ctrl R"],
     .["Pause", "Ctrl Shift P"],
+    .["#View", ""],
+    .["Zoom in", "Ctrl ="],
+    .["Zoom out", "Ctrl -"],
+    .["Actual size", "Ctrl 0"],
     .["This sheet", "F1"],
 ];
 
@@ -729,7 +742,7 @@ keycap :: (text: string) {
     t := theme();
     for row(.{ padding_x = 6, min_height = 20, min_width = 20, align = .CENTER, radius = 4,
                background = with_alpha(t.text, 0.08), shadow = .{ color = with_alpha(t.shadow, 0.5), offset_y = 1 } }) {
-        label(text, .{ size = 11, no_elide = true });
+        label(text, .{ size = caption_size(), no_elide = true });
     }
 }
 
@@ -741,14 +754,14 @@ show_shortcuts :: (ed: *Editor) {
     ed.path_popup = popup(ed.ui, anchor, ed, (ed: *Editor) {
         for column(.{ gap = 2, padding = 14, width = 420 }) {
             for row(.{ gap = 8, align = .CENTER, padding_y = 2 }) {
-                icon(.KEYBOARD, .{ size = 16, muted = true });
+                icon(.KEYBOARD, .{ size = theme().control_size, muted = true });
                 label("Keyboard Shortcuts", .{ grow = 1 });
             }
 
             for SHORTCUTS {
                 if begins_with(it[0], "#") {
                     for row(.{ padding_y = 4 }) {} // a gap before the section
-                    label(slice(it[0], 1, it[0].count - 1), .{ size = 11, muted = true });
+                    label(slice(it[0], 1, it[0].count - 1), .{ size = caption_size(), muted = true });
                     continue;
                 }
 
@@ -775,9 +788,17 @@ build_menu_bar :: (ed: *Editor) {
         .{ label = "Entity", fill = fill_entity_menu, data = ed },
         .{ label = "Component", fill = fill_component_menu, data = ed },
         .{ label = "Tools", fill = fill_tools_menu, data = ed },
+        .{ label = "View", fill = fill_view_menu, data = ed },
         .{ label = "Window", fill = fill_window_menu, data = ed },
         .{ label = "Help", fill = fill_help_menu, data = ed },
     ];
 
-    menu_bar(menus);
+    // The menu bar is the window's title bar when the window draws its own: it clears the system's
+    // buttons, and the empty space drags the window.
+    for row(.{ align = .CENTER, background = theme().surface }) {
+        title_leading_inset();
+        menu_bar(menus);
+        title_drag_area();
+        window_controls();
+    }
 }

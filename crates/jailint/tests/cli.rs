@@ -553,3 +553,26 @@ fn a_librarys_tests_import_it_by_its_folder_name_as_jacket_test_does() {
     assert!(!text.contains("not found"), "{text}");
     assert_eq!(code, Some(0), "{text}");
 }
+
+/// The unit tests of a `tests` folder are one program for `jacket test`, so a file may use what a
+/// sibling defines; the linter compiles them the same way and does not call either incomplete.
+#[test]
+fn unit_test_files_of_a_folder_are_compiled_together() {
+    let dir = TempDir::new("unit-tests-together");
+
+    std::fs::create_dir_all(dir.join("tests")).unwrap();
+    std::fs::write(
+        dir.join("tests/a.jai"),
+        "#import \"Basic\";\n\nuses_sibling :: () -> bool { return helper(3) == 4; } @test\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("tests/b.jai"),
+        "helper :: (x: int) -> int { return x + 1; }\n",
+    )
+    .unwrap();
+
+    let (err, _) = jailint(dir.path(), &["tests"]);
+
+    assert!(!err.contains("did not compile completely"), "{err}");
+}

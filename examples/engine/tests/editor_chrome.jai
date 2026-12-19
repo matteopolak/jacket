@@ -221,7 +221,7 @@ editor_chrome_scene_files_save_open_and_start_new :: (t: *Test) {
     editor_ui_start(*rig);
     defer editor_ui_stop(*rig);
     world := *rig.game.world;
-    path := scratch_path("jacket_editor_chrome_scene.json");
+    path := owned_scratch_path(t, "chrome_scene.json");
 
     defer file_delete(path);
 
@@ -242,7 +242,7 @@ editor_chrome_scene_files_save_open_and_start_new :: (t: *Test) {
 
     expect(editor_save_scene(rig.ed, path));
     expect(!scene_is_dirty(rig.ed));
-    expect_equal(scene_title(rig.ed), "jacket_editor_chrome_scene.json");
+    expect(ends_with(scene_title(rig.ed), "chrome_scene.json"));
 
     // Saving over the file that is already there replaces it.
     expect(editor_save_scene(rig.ed, path));
@@ -261,13 +261,13 @@ editor_chrome_scene_files_save_open_and_start_new :: (t: *Test) {
     expect_equal(rig.ed.undo.done.count, 0);
 
     // A file that is not a scene leaves the scene as it was.
-    bad := scratch_path("jacket_editor_chrome_bad.json");
+    bad := owned_scratch_path(t, "chrome_bad.json");
 
     defer file_delete(bad);
     write_entire_file(bad, "not a scene {");
     expect(!editor_open_scene(rig.ed, bad));
     expect_equal(scene_entities(world).count, count);
-    expect_equal(scene_title(rig.ed), "jacket_editor_chrome_scene.json");
+    expect(ends_with(scene_title(rig.ed), "chrome_scene.json"));
 } @test
 
 editor_chrome_play_button_turns_into_stop :: (t: *Test) {

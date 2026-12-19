@@ -299,11 +299,11 @@ component_card :: (ed: *Editor, e: Entity, ref: Component_Ref) {
         action.header = header.node;
 
         for header {
-            icon(ifx folded then Icon.CHEVRON_RIGHT else Icon.CHEVRON_DOWN, .{ size = 12, muted = true });
+            icon(ifx folded then Icon.CHEVRON_RIGHT else Icon.CHEVRON_DOWN, .{ size = theme().icon_size - 1, muted = true });
 
             icon_kind, tint := component_icon(ed, e, info);
 
-            icon(icon_kind, .{ size = 16, color = ifx tint.a > 0 then tint else t.text_muted });
+            icon(icon_kind, .{ size = theme().control_size, color = ifx tint.a > 0 then tint else t.text_muted });
 
             label(pretty_name(info.name), .{ grow = 1, padding = 0 });
 

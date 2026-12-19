@@ -60,7 +60,7 @@ build_scripts_pane :: (ed: *Editor) {
                     label(ed, (ed: *Editor) -> string {
                         get(ed.structure_signal);
                         return ifx ed.scripts.project.count then tprint("%/scripts", ed.scripts.project) else "";
-                    }, .{ muted = true, size = 12 });
+                    }, .{ muted = true, size = small_size() });
 
                     for row(.{ gap = 8 }) {
                         button("Rebuild", .{ icon = .REFRESH, tooltip = "Compile the editor with the project's scripts and reload (Ctrl+R)", on_click = handler(ed, (ed: *Editor) {
@@ -113,10 +113,10 @@ build_scripts_pane :: (ed: *Editor) {
                         script := *scripts.list[index];
 
                         for row(.{ gap = 8, align = .CENTER }) {
-                            icon(.SCRIPT, .{ size = 14, color = TINT_SCRIPT });
+                            icon(.SCRIPT, .{ size = theme().icon_size + 1, color = TINT_SCRIPT });
                             label(script.name, .{ grow = 1 });
-                            label(script_procedures_text(script), .{ muted = true, size = 12 });
-                            label(tprint("%:%", script.file, script.line), .{ muted = true, size = 12, font = .MONO });
+                            label(script_procedures_text(script), .{ muted = true, size = small_size() });
+                            label(tprint("%:%", script.file, script.line), .{ muted = true, size = small_size(), font = .MONO });
                         }
                     });
                 }
@@ -139,7 +139,7 @@ build_scripts_pane :: (ed: *Editor) {
                         }, (ed: *Editor, item: *Each_Item) {
                             index := get(item.index);
                             if index >= ed.scripts.errors.count return;
-                            label(script_error_text(ed.scripts.errors[index]), .{ font = .MONO, size = 12, color = theme().error });
+                            label(script_error_text(ed.scripts.errors[index]), .{ font = .MONO, size = small_size(), color = theme().error });
                         });
                     }
                 }

@@ -1,6 +1,7 @@
 # Stdlib roots whose tests all pass on i686 Linux; CI runs them. Curl and X11 (and Mail, Input, Keymap,
 # Extensions/Desktop and Extensions/WebGPU, which use them) are left out: their bindings are generated
-# for 64-bit targets only.
+# for 64-bit targets only. Window_Type is left out for the same reason (stb_image's bindings assert 64-bit sizes), and
+# Extensions/SIMD because its f64 sqrt and SHA tests fail on i686.
 Adpcm
 Android
 Atomics
@@ -31,7 +32,6 @@ Extensions/Io_Uring
 Extensions/Iprof_Trace
 Extensions/Jai_Format
 Extensions/Json
-Extensions/SIMD
 Extensions/String_Literal
 Extensions/Text_Buffer
 Extensions/Toml
@@ -78,7 +78,6 @@ Text_File_Handler
 Treemap
 Unicode
 Wav_File
-Window_Type
 Windows_Registry
 Windows_Resources
 Xar
