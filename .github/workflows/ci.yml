@@ -1734,7 +1734,8 @@ jobs:
           native-libs: 'true'
           # wasm-ld, which the wasm targets of the jaic-cli tests link with.
           lld: 'true'
-          apt-packages: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross llvm ${{ env.DEBUGGER_PACKAGES }}
+          # The arm64 and i386 runners with their C libraries are for x86-64 hosts; qemu-i386 on an arm64 host would make the i686 tests demand a sysroot it has no package for.
+          apt-packages: llvm ${{ env.DEBUGGER_PACKAGES }} ${{ matrix.platform == 'linux-x64' && env.X64_RUNNER_PACKAGES || '' }}
           alsa: 'true'
       - uses: ./.github/actions/setup-windows
         if: runner.os == 'Windows'
