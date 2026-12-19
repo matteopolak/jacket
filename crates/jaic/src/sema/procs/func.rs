@@ -90,7 +90,7 @@ impl Compiler {
 
         let sig = self.signature(id, span)?;
         let ir_sig = self.ir_sig(sig.ty, span)?;
-        let lanes = self.lane_spec(id, &sig, &ir_sig, span)?;
+        let lanes = self.lane_spec(id, &sig, &ir_sig);
         let header = self.proc(id).lit.header.clone();
         let name = self.proc(id).name;
 

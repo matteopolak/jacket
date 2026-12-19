@@ -1,10 +1,10 @@
 //! Lane operations the interpreter runs as one step.
 //!
 //! The SIMD module (`stdlib/Extensions/SIMD`) writes each vector operation as a loop over the
-//! lanes, which compiled code turns into vector instructions. A procedure with a `@Lanes("op")`
-//! note also carries a [`LaneSpec`] saying which operation its loop is (the lanes come from its
-//! parameter types), and the interpreter runs a call of it as that operation, over the vectors
-//! in memory, without entering the procedure. Compiled code never looks at the spec: it
+//! lanes, which compiled code turns into vector instructions. A procedure whose body is such a
+//! loop also carries a [`LaneSpec`] saying which operation it is (sema reads it from the body,
+//! `sema/procs/lanes.rs`), and the interpreter runs a call of it as that operation, over the
+//! vectors in memory, without entering the procedure. Compiled code never looks at the spec: it
 //! compiles the loop.
 //!
 //! ```
@@ -14,6 +14,7 @@
 //!
 //! assert_eq!(spec.bytes(), 16);
 //! assert!(LaneSpec::new(LaneOp::Eq, LaneKind::Float, 2, 8, false).is_none());
+//! assert!(LaneSpec::new(LaneOp::ToBits, LaneKind::Unsigned, 1, 16, false).is_none());
 //! ```
 
 /// What one lane holds.
@@ -49,7 +50,7 @@ pub enum LaneOp {
     Le,
     Gt,
     Ge,
-    /// Bit `i` of the result is the low bit of mask lane `i`.
+    /// Bit `i` of the result is the low bit of mask lane `i` (not for bytes in sixteens or more).
     ToBits,
     /// The bitwise or (`ReduceOr`) or and (`ReduceAnd`) of all the 64-bit words of a mask,
     /// which `any`, `all` and `none` test.
@@ -80,39 +81,6 @@ impl LaneOp {
         LaneOp::ReduceOr,
         LaneOp::ReduceAnd,
     ];
-
-    /// The operation a `@Lanes("name")` note names.
-    ///
-    /// ```
-    /// use jaic::ir::LaneOp;
-    ///
-    /// assert_eq!(LaneOp::named("reduce_or"), Some(LaneOp::ReduceOr));
-    /// assert_eq!(LaneOp::named("divide"), None);
-    /// ```
-    pub fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "splat" => Self::Splat,
-            "add" => Self::Add,
-            "sub" => Self::Sub,
-            "mul" => Self::Mul,
-            "min" => Self::Min,
-            "max" => Self::Max,
-            "and" => Self::And,
-            "or" => Self::Or,
-            "xor" => Self::Xor,
-            "not" => Self::Not,
-            "eq" => Self::Eq,
-            "ne" => Self::Ne,
-            "lt" => Self::Lt,
-            "le" => Self::Le,
-            "gt" => Self::Gt,
-            "ge" => Self::Ge,
-            "to_bits" => Self::ToBits,
-            "reduce_or" => Self::ReduceOr,
-            "reduce_and" => Self::ReduceAnd,
-            _ => return None,
-        })
-    }
 }
 
 /// Which operation a procedure is, and on what lanes.
@@ -155,6 +123,8 @@ impl LaneSpec {
             );
         let kind_ok = match op {
             LaneOp::And | LaneOp::Or | LaneOp::Xor | LaneOp::Not => kind != LaneKind::Float,
+            // Bytes in sixteens and more pack their top bits (the `sign_mask` intrinsic's job).
+            LaneOp::ToBits => !(size == 1 && count >= 16),
             _ => true,
         };
 
