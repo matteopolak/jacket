@@ -331,7 +331,34 @@ property :: inline (cp: u32) -> u32 {
 }
 
 decode :: (text: string, at: int) -> u32, int, bool {
-    cp, size, status := character_utf8_to_utf32(text.data + at, text.count - at, true);
+    // Text is mostly one to three bytes to a character, which need no validation beyond the ranges of their
+    // continuation bytes; the full decoder takes everything else.
+    left := text.count - at;
+
+    if left > 0 && at >= 0 {
+        p := text.data + at;
+        lead := p[0];
+
+        if lead < 0x80 return lead, 1, true;
+
+        if lead < 0xE0 {
+            if lead >= 0xC2 && left >= 2 && (p[1] & 0xC0) == 0x80 {
+                return ((cast(u32) (lead & 0x1F)) << 6) | (p[1] & 0x3F), 2, true;
+            }
+        } else if lead < 0xF0 && left >= 3 {
+            // The second byte's range rules out overlong forms (after 0xE0) and surrogates (after 0xED).
+            second := p[1];
+            low: u8 = ifx lead == 0xE0 then 0xA0 else 0x80;
+            high: u8 = ifx lead == 0xED then 0x9F else 0xBF;
+
+            if second >= low && second <= high && (p[2] & 0xC0) == 0x80 {
+                return ((cast(u32) (lead & 0x0F)) << 12) | ((cast(u32) (second & 0x3F)) << 6) | (p[2] & 0x3F), 3, true;
+            }
+        }
+    }
+
+    cp, size, status := character_utf8_to_utf32(text.data + at, left, true);
+
     return cp, size, status == .CONVERSION_OK;
 }
 

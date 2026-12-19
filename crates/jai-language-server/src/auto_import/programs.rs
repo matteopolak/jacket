@@ -169,6 +169,17 @@ impl Sources<'_> {
             Some(s) if file.starts_with(&s) => Some(s),
             _ => base.map(Path::to_path_buf),
         };
+        // A module's files are loaded from within its own folder, wherever it sits: a project's
+        // `modules` folder is not part of the walk below the project folder.
+        let module = search.as_ref().and_then(|search| {
+            file.ancestors()
+                .skip(1)
+                .take_while(|dir| dir.starts_with(search))
+                .find(|dir| self.is_file(&jaic::paths::module_entry(dir)))
+                .filter(|dir| jaic::paths::module_entry(dir) != file)
+                .map(Path::to_path_buf)
+        });
+        let search = module.or(search);
         // A loader next to or above the file also counts when there is no folder to search.
         let options = project::RootOptions::language_server(search);
         let fs = IndexFs::new(self, index);
@@ -250,6 +261,13 @@ impl Sources<'_> {
 
         for folder in folders {
             for path in self.nested_entries(index, folder, &entries) {
+                entries.insert(path);
+            }
+
+            // A configured project below the folder is a program of the workspace too, found
+            // without any of its files being open.
+            for path in self.configured_entries(index, folder) {
+                declared.insert(path.clone());
                 entries.insert(path);
             }
         }
@@ -372,6 +390,52 @@ impl Sources<'_> {
         found
     }
 
+    /// The entries of the projects below `folder` whose `jacket.toml` names them with `[project]`
+    /// (`entry`, or the inferred ones): each folder with such a file is a program of its own,
+    /// as a member of a workspace is. Folders of modules are not searched.
+    pub(super) fn configured_entries(&self, index: &mut Index, folder: &Path) -> Vec<PathBuf> {
+        let mut dirs = BTreeSet::new();
+
+        for file in self.project_files(index, folder) {
+            dirs.extend(
+                file.ancestors()
+                    .skip(1)
+                    .take_while(|dir| *dir != folder && dir.starts_with(folder))
+                    .map(Path::to_path_buf),
+            );
+        }
+
+        let mut found = Vec::new();
+
+        for dir in dirs {
+            if !self.is_file(&dir.join(jacket_config::FILE_NAME))
+                || self.in_module_folder(&dir.join("x.jai"), folder)
+            {
+                continue;
+            }
+
+            let Some((config_dir, config)) = self.config(index, &dir.join("x.jai")) else {
+                continue;
+            };
+
+            if config_dir != dir {
+                continue;
+            }
+
+            let entries = project::entry_files(&dir, Some(&config));
+
+            found.extend(
+                entries
+                    .paths
+                    .into_iter()
+                    .filter(|path| self.is_file(path))
+                    .map(|path| self.key(&path)),
+            );
+        }
+
+        found
+    }
+
     /// Whether `file` sits in a module folder below `folder`: one with a `module.jai`, which
     /// holds the module's files whatever they are called, so none is a program of its own.
     fn in_module_folder(&self, file: &Path, folder: &Path) -> bool {
@@ -455,58 +519,101 @@ impl Sources<'_> {
         let mut reached = BTreeSet::new();
 
         for entry in entries {
-            // What a build metaprogram added is known from its run; for any other entry the
-            // text says it all, so out-of-date facts of a plain entry are not consulted.
-            let metaprogram = self
-                .closure(index, entry)
-                .iter()
-                .any(|file| self.scan(index, file).adds_build_files);
+            reached.extend(self.reach_of(index, entry, folders)?.iter().cloned());
+        }
 
-            match index.builds.get(entry) {
-                Some(facts) if !index.stale_source_graphs.contains_key(entry) => {
-                    reached.extend(facts.sources.keys().cloned());
-                }
-                _ if metaprogram => return None,
-                _ => {}
+        Some(reached)
+    }
+
+    /// Every file the program of `entry` reaches: what it loads, what it imports from the
+    /// project's module folders, the files and folders `#import,file` and `#import,dir` name,
+    /// and what a build metaprogram recorded. `None` when that is not known: a metaprogram has
+    /// not been run since it last changed. Worked out again only after a file changed.
+    pub(super) fn reach_of(
+        &self,
+        index: &mut Index,
+        entry: &Path,
+        folders: &[PathBuf],
+    ) -> Option<Rc<BTreeSet<PathBuf>>> {
+        let epoch = index.epoch();
+
+        if let Some((seen, reach)) = index.reach.get(entry)
+            && *seen == epoch
+        {
+            return reach.clone();
+        }
+
+        let reach = self.work_out_reach(index, entry, folders).map(Rc::new);
+
+        // A stopped walk is partial.
+        if !self.stopped() {
+            index
+                .reach
+                .insert(entry.to_path_buf(), (epoch, reach.clone()));
+        }
+
+        reach
+    }
+
+    fn work_out_reach(
+        &self,
+        index: &mut Index,
+        entry: &Path,
+        folders: &[PathBuf],
+    ) -> Option<BTreeSet<PathBuf>> {
+        let mut reached = BTreeSet::new();
+
+        // What a build metaprogram added is known from its run; for any other entry the
+        // text says it all, so out-of-date facts of a plain entry are not consulted.
+        let metaprogram = self
+            .closure(index, entry)
+            .iter()
+            .any(|file| self.scan(index, file).adds_build_files);
+
+        match index.builds.get(entry) {
+            Some(facts) if !index.stale_source_graphs.contains_key(entry) => {
+                reached.extend(facts.sources.keys().cloned());
+            }
+            _ if metaprogram => return None,
+            _ => {}
+        }
+
+        let (config, base, _) = self.project_entries(index, entry, folders);
+        let configured = match (&base, &config) {
+            (Some(base), Some((_, config))) => config.import_dirs(base),
+            _ => Vec::new(),
+        };
+        let mut dirs = vec![
+            entry
+                .parent()
+                .map_or_else(PathBuf::new, |p| p.join("modules")),
+        ];
+
+        if let Some(base) = &base {
+            dirs.extend(project::existing_dirs(
+                &Listing(self),
+                &project::import_paths(base, &configured, &[], Path::new("")),
+            ));
+        }
+
+        dirs.extend(self.import_dirs(index, entry, folders).0);
+        let loaded = self.closure_with_modules(index, entry, &dirs);
+        let mut pending: Vec<PathBuf> = loaded.into_iter().collect();
+
+        while let Some(file) = pending.pop() {
+            if !reached.insert(file.clone()) {
+                continue;
             }
 
-            let (config, base, _) = self.project_entries(index, entry, folders);
-            let configured = match (&base, &config) {
-                (Some(base), Some((_, config))) => config.import_dirs(base),
-                _ => Vec::new(),
-            };
-            let mut dirs = vec![
-                entry
-                    .parent()
-                    .map_or_else(PathBuf::new, |p| p.join("modules")),
-            ];
+            let here = file.parent().map_or_else(PathBuf::new, Path::to_path_buf);
 
-            if let Some(base) = &base {
-                dirs.extend(project::existing_dirs(
-                    &Listing(self),
-                    &project::import_paths(base, &configured, &[], Path::new("")),
-                ));
-            }
+            for path in self.scan(index, &file).path_imports.clone() {
+                let target = self.key(&project::normalize(&here.join(&path)));
 
-            dirs.extend(self.import_dirs(index, entry, folders).0);
-            let loaded = self.closure_with_modules(index, entry, &dirs);
-            let mut pending: Vec<PathBuf> = loaded.into_iter().collect();
-
-            while let Some(file) = pending.pop() {
-                if !reached.insert(file.clone()) {
-                    continue;
-                }
-
-                let here = file.parent().map_or_else(PathBuf::new, Path::to_path_buf);
-
-                for path in self.scan(index, &file).path_imports.clone() {
-                    let target = self.key(&project::normalize(&here.join(&path)));
-
-                    if self.is_dir(&target) {
-                        pending.extend(self.project_files(index, &target));
-                    } else if self.is_file(&target) {
-                        pending.extend(self.closure(index, &target).iter().cloned());
-                    }
+                if self.is_dir(&target) {
+                    pending.extend(self.project_files(index, &target));
+                } else if self.is_file(&target) {
+                    pending.extend(self.closure(index, &target).iter().cloned());
                 }
             }
         }
@@ -570,6 +677,102 @@ impl Sources<'_> {
             && reached.is_some_and(|reached| !reached.contains(&key))
     }
 
+    /// The programs of the folder holding no project file of its own: the entries `nested_entries`
+    /// finds and the test programs, beside the `entries` of its base. Worked out again only after
+    /// a file changed.
+    fn workspace_programs(
+        &self,
+        index: &mut Index,
+        folder: &Path,
+        entries: &BTreeSet<PathBuf>,
+    ) -> Rc<Vec<PathBuf>> {
+        let epoch = index.epoch();
+
+        if let Some((seen, programs)) = index.programs.get(folder)
+            && *seen == epoch
+        {
+            return programs.clone();
+        }
+
+        let mut found: BTreeSet<PathBuf> = self
+            .nested_entries(index, folder, entries)
+            .into_iter()
+            .collect();
+
+        found.extend(self.configured_entries(index, folder));
+
+        found.extend(self.test_programs(index, &self.key(folder)));
+
+        let found = Rc::new(found.into_iter().collect::<Vec<_>>());
+
+        if !self.stopped() {
+            index
+                .programs
+                .insert(folder.to_path_buf(), (epoch, found.clone()));
+        }
+
+        found
+    }
+
+    /// The entry of the program that reaches `file` by importing its module: among the project's
+    /// `entries` and, with no project file above `file` (`bare`), the programs of its workspace
+    /// folder. The last one found is tried first; of several, the smallest program answers, so
+    /// the file is checked in the least that includes it.
+    fn reaching_program(
+        &self,
+        index: &mut Index,
+        file: &Path,
+        folders: &[PathBuf],
+        bare: bool,
+        entries: &BTreeSet<PathBuf>,
+    ) -> Option<PathBuf> {
+        let mut candidates: Vec<PathBuf> = entries
+            .iter()
+            .filter(|e| self.is_file(e))
+            .cloned()
+            .collect();
+
+        if bare
+            && let Some(folder) = folders
+                .iter()
+                .filter(|folder| file.starts_with(folder))
+                .max_by_key(|folder| folder.components().count())
+        {
+            candidates.extend(
+                self.workspace_programs(index, folder, entries)
+                    .iter()
+                    .cloned(),
+            );
+        }
+
+        let reaches = |index: &mut Index, entry: &Path| {
+            self.reach_of(index, entry, folders)
+                .filter(|reach| reach.contains(file))
+        };
+
+        if let Some(known) = index.attributed.get(file).cloned()
+            && candidates.contains(&known)
+            && reaches(index, &known).is_some()
+        {
+            return Some(known);
+        }
+
+        let mut best: Option<(usize, PathBuf)> = None;
+
+        for entry in candidates {
+            if let Some(reach) = reaches(index, &entry)
+                && best.as_ref().is_none_or(|(size, _)| reach.len() < *size)
+            {
+                best = Some((reach.len(), entry));
+            }
+        }
+
+        let (_, entry) = best?;
+
+        index.attributed.insert(file.to_path_buf(), entry.clone());
+        Some(entry)
+    }
+
     pub(super) fn program(&self, index: &mut Index, file: &Path, folders: &[PathBuf]) -> Program {
         self.refresh_source_graphs(index);
         let key = self.key(file);
@@ -631,6 +834,15 @@ impl Sources<'_> {
                     }
                 }
             }
+        }
+
+        // A program that imports the file's module by name or by directory, wherever the module
+        // sits: its files belong to that program, so they see what it gives them.
+        if found.is_none()
+            && let Some(entry) =
+                self.reaching_program(index, file, folders, config.is_none(), &entries)
+        {
+            found = Some((entry.clone(), self.closure(index, &entry)));
         }
 
         let unattributed: Vec<PathBuf> = match &found {

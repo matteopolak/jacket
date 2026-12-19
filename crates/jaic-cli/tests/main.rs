@@ -128,6 +128,8 @@ mod plugin_interp;
 mod plugin_registration;
 #[path = "plugins.rs"]
 mod plugins;
+#[path = "poly_instance_keys.rs"]
+mod poly_instance_keys;
 #[path = "run_budget.rs"]
 mod run_budget;
 #[path = "run_executable.rs"]

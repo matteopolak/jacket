@@ -26,7 +26,15 @@ pub(crate) fn load(
     let Some(location) = jacket_config::locate(files, start) else {
         return Ok(None);
     };
-    let stamp = crate::auto_import::hash(&files.read(&location.file()).unwrap_or_default());
+    // The settings come from the file and the ones above it (a workspace's, an enclosing project's).
+    let mut text = files.read(&location.file()).unwrap_or_default();
+
+    for file in jacket_config::workspace::enclosing_files(files, &location.dir) {
+        text.push('\0');
+        text.push_str(&files.read(&file).unwrap_or_default());
+    }
+
+    let stamp = crate::auto_import::hash(&text);
 
     if let Some((seen, loaded)) = index.configs.get(&location.dir)
         && *seen == stamp

@@ -810,7 +810,7 @@ impl Compiler {
         key.extend(
             bindings
                 .iter()
-                .map(|(_, v, t)| crate::sema::instance_key_value(&self.ty.types, v, *t)),
+                .map(|(_, v, t)| crate::sema::instance_key_value(v, *t)),
         );
 
         let existing = self.proc(id).instances.get(key.as_slice()).copied();

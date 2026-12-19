@@ -22,6 +22,8 @@ mod build_facts;
 mod build_file_entries;
 #[path = "build_metaprograms.rs"]
 mod build_metaprograms;
+#[path = "build_script_exit.rs"]
+mod build_script_exit;
 #[path = "call_mismatch_anchor.rs"]
 mod call_mismatch_anchor;
 #[path = "call_snippets.rs"]
@@ -143,6 +145,8 @@ mod index_warning_files;
 mod indexing_choice;
 #[path = "indexing_progress.rs"]
 mod indexing_progress;
+#[path = "indexing_retained.rs"]
+mod indexing_retained;
 #[path = "inserted_backtick_declarations.rs"]
 mod inserted_backtick_declarations;
 #[path = "interpolates.rs"]
@@ -173,6 +177,8 @@ mod member_completion_receivers;
 mod members;
 #[path = "module_alias_uses.rs"]
 mod module_alias_uses;
+#[path = "module_programs.rs"]
+mod module_programs;
 #[path = "module_roots.rs"]
 mod module_roots;
 #[path = "modules.rs"]

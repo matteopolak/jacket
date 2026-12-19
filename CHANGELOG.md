@@ -2,8 +2,6 @@
 
 ## [Unreleased]
 
-An experimental `-backend direct` code generator, the language server, incremental builds and a game engine lead this release, which also builds for Android and adds a Zed extension.
-
 ### Highlights
 
 - Experimental `-backend direct` builds take 2x fewer instructions than Cranelift, 3.5x fewer than LLVM `-O0`, 1.1x fewer than TPDE.
@@ -191,6 +189,9 @@ The language server no longer hangs or reports errors the compiler does not.
 - VS Code debugging starts with no launch.json, accepts `${file}`, and names the missing `jaic`.
 - `jacket test` names the signal or Windows exception when `jaic` crashes, and its exit status when it prints nothing.
 - The language server no longer reports errors for code a build program had not finished generating. (#105, @ctzcs)
+- A module's files get types and hover from the program importing it; a file no program reaches knows the builtins.
+- A `jacket.toml` takes the `[format]` and `[lint]` keys it leaves out from the files above it, in every tool.
+- A folder with its own `jacket.toml` and `[project]` is a program of the workspace from the start.
 - The VS Code status bar shows the memory the server holds and what is in RAM.
 - Stepping over a call in compile-time debugging stops on the next line instead of ending the `#run`.
 - The editor no longer fades code that is unreachable only on some targets, such as `if OS == .WINDOWS`.
@@ -202,6 +203,8 @@ The language server no longer hangs or reports errors the compiler does not.
 - The hint after a `#run` shows the real time, and `(needs the build)` when the code starts a process.
 - A missing-operator error lists three overloads and one help line instead of every `operator` in scope.
 - A build program whose compile-time code fails no longer makes the language server retry it forever.
+- The language server frees an indexed program's compile once its diagnostics are made, halving memory for many programs.
+- The language server no longer reports `exit` in a build script's `#run` as an error or underlines a `#run` block.
 - The language server reads a project's files and `jacket.toml` once, not on every request.
 - Diagnostics are listed in source order.
 - `jaic -check` no longer prints "Unable to connect to memory visualization channel" when no memory viewer is running.
@@ -215,8 +218,6 @@ The language server no longer hangs or reports errors the compiler does not.
 - `tools/bindings/sources.py` checks the upstream sources of the generated bindings for new releases and updates them.
 
 ## [0.46.1] - 2026-12-14
-
-Much faster build programs and `jacket migrate`, IPv6 connections in `Io` and `Http`, and views that convert to resizable arrays.
 
 ### Highlights
 
@@ -283,8 +284,6 @@ Connections reach servers on any address family.
 - `jacket migrate` renames a procedure that is used inside a macro body, such as `bubble_sort` in an `#expand` procedure.
 
 ## [0.46.0] - 2026-12-13
-
-A faster language server on worker threads, wider language and library coverage from the open-source corpus, and cleaner extension APIs. Errors are clearer and many bugs are fixed.
 
 ### Highlights
 
@@ -482,8 +481,6 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 ## [0.45.0] - 2026-12-07
 
-The standard library and the new language reference cite public sources: 877 repositories, 6.9M lines of Jai and 4,023 hours of transcribed video. The git history was rewritten.
-
 ### Highlights
 
 - Every standard library API and [language reference](docs/language) rule links the [public code or talk](docs/sources/README.md) it comes from.
@@ -506,8 +503,6 @@ The standard library and the new language reference cite public sources: 877 rep
 - Inlay hints on `for` loops read as `for value: T, index: s64: xs` and cover custom iterators. (#95, @Sorrow-Scarlet)
 
 ## [0.44.0] - 2026-12-02
-
-Game and graphics libraries: vectors, colors, easing, geometry, spatial indexes, noise and data packing. Diagnostics show highlighted code, and doc examples test three times faster.
 
 ### Highlights
 
@@ -623,8 +618,6 @@ License files in every archive, and comparison pages that update themselves.
 
 ## [0.43.0] - 2026-12-01
 
-Built-in `s128`, `u128`, `float16` and `float128`, a Learn book that builds one calculator, and `jailsp` edits answered without a full check.
-
 ### Highlights
 
 - The Learn book teaches what is specific to Jai by building one calculator, with chapters on macros and type info.
@@ -721,8 +714,6 @@ Faster startup, indexing and edits.
 
 ## [0.42.0] - 2026-11-30
 
-`jacket` gets build profiles, one size-limited `target/` folder and `jacket clean`. A book teaches Jai and Jacket, and doc examples get language-server hovers and error marks.
-
 ### Highlights
 
 - Build profiles: `--profile NAME` and `--release` on build, run, test and bench; `[profile.<name>]` overrides defaults; `--print-profile` explains them.
@@ -813,8 +804,6 @@ Fixes for contributors.
 - `tools/bench compare --linker PATH` links both compilers with one linker and records it in `summary.md`.
 
 ## [0.41.0] - 2026-11-29
-
-Unoptimized builds use Cranelift, debugger visualizers cover LLDB, GDB and natvis, and `jacket.toml` and the compiler reject more invalid input. `jailint`, `jailsp` and cross builds also get fixes.
 
 ### Highlights
 
@@ -1052,8 +1041,6 @@ Fixes for compile-time code, runners and linking on other targets.
 
 ## [0.40.0] - 2026-11-24
 
-Cross and bare-metal builds find their own tools, and `jacket dep` manages git dependencies as pinned submodules. The docs site has a playground, and `Extensions` has new allocators.
-
 ### Highlights
 
 - `jacket dep` manages git dependencies as pinned submodules, with version ranges and a release-age policy ([docs](docs/tools/dependencies.md)).
@@ -1072,8 +1059,6 @@ Cross and bare-metal builds find their own tools, and `jacket dep` manages git d
 - `jacket doc --runtime` needs the whole browser bundle and fails with the build command when a file is missing.
 
 ## [0.39.0] - 2026-11-24
-
-The language server, linter, formatter and interpreter are faster. `jailsp` uses less memory, most on Windows.
 
 ### Highlights
 
@@ -1108,8 +1093,6 @@ The language server, linter, formatter and interpreter are faster. `jailsp` uses
 
 ## [0.38.0] - 2026-11-22
 
-Jacket builds for 16- and 32-bit, big-endian and bare-metal targets, and Sound_Player no longer crackles on Windows. The new targets are experimental, and their APIs may change.
-
 ### Highlights
 
 - New targets: WebAssembly (`wasm32-wasi`), i686, ARMv7, s390x and PowerPC64 Linux; `ARCHITECTURE` tells them apart ([targets](docs/maintainers/compiler/targets.md)).
@@ -1142,8 +1125,6 @@ Jacket builds for 16- and 32-bit, big-endian and bare-metal targets, and Sound_P
 - A call with no extra arguments picks an overload taking constants (`$text: string`) over one that packs a variadic.
 
 ## [0.37.0] - 2026-11-21
-
-`jacket migrate` updates code written for an older Jai, and GetRect draws text without a font set up.
 
 ### Highlights
 
@@ -1965,8 +1946,6 @@ Faster leak reports, Csv, Json trees and language server, plus fixes to here-str
 
 ## [0.20.0] - 2026-10-19
 
-Adds `jacket`, one front door and one config file for the toolchain, along with editor completion and dead-code features and a faster `jaic`. Checking a 60k-line program is about 1.5x faster than in 0.19.1, and building it about 1.4x faster.
-
 ### Highlights
 
 - **`jacket`, one command for the toolchain.** `jacket build`, `check`, `run`, `lint`, `fmt` and `lsp` are drop-ins for `jaic`, `jailint`, `jaifmt` and `jailsp`: every argument, single-dash Jai flags included, reaches the tool exactly as typed. What `jacket` adds is the project: with no `.jai` file named it builds the configured or inferred entry file. `jacket new`, `init`, `config`, `clean` and `version` are its own. It ships in the release archives, the installers and the Homebrew formula. See `docs/tools/jacket.md`.
@@ -2042,8 +2021,6 @@ Restores stdlib compatibility and makes `jaic` faster. Several stdlib changes in
 
 ## [0.19.0] - 2026-10-18
 
-Faster default builds and compile-time string code, a much faster `jailsp` on large workspaces, stdlib fixes found by fuzzing and review, and a new `excessive_nesting` lint. This release includes the changes planned for 0.18.1, which was not published separately. The breaking changes are small stdlib behaviour fixes, listed below.
-
 ### Highlights
 
 - **`jailsp` keeps up with typing.** In this repository a keystroke is re-analysed in about 60 ms (it was about 700 ms when editing a stdlib file), and the first hover or completion answers in under 10 ms instead of about half a second. The server keeps its `#load` graph and per-module indexes across edits instead of rescanning the stdlib, and workspace symbols no longer resolve every file path. On very large single programs the remaining cost is the full type check.
@@ -2089,8 +2066,6 @@ Faster default builds and compile-time string code, a much faster `jailsp` on la
 - The message callback receives a `ReportSeverity` (`ReportSink`).
 
 ## [0.18.0] - 2026-10-17
-
-The project has a new name: **Jacket** ("Jai kit"). This release also lets editors open code you don't trust safely, and makes `jailint` faster and easier to extend.
 
 ### Highlights
 
@@ -2154,8 +2129,6 @@ The old forms are errors that name their replacement, including `jaic run|check|
 
 ## [0.16.1] - 2026-10-13
 
-Optimized builds of large programs, faster TLS and JSON encoding, and fixes in `Io`, `Http` and `Input`.
-
 ### Highlights
 
 - `-O2` build time now grows linearly with program size: a 250,000-line program builds in 17 s instead of 301 s on 4 cores. See [compile speed](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/compiler/compile-speed.md#fourth-pass--o2-time-grows-linearly).
@@ -2172,8 +2145,6 @@ Optimized builds of large programs, faster TLS and JSON encoding, and fixes in `
 - epoll: timers no longer fire up to a millisecond late.
 
 ## [0.16.0] - 2026-10-13
-
-HTTPS in the async IO stack, and a round of hardening and speed for `Extensions/Io`, `Http` and `Json`.
 
 ### Highlights
 
@@ -2261,8 +2232,6 @@ Programs that import `Http` now link mbedTLS (about 1 MB).
 
 ## [0.13.0] - 2026-10-12
 
-Three new stdlib extensions: regular expressions that match Rust's `regex` crate and run about as fast, portable SIMD vectors, and vectorized byte search.
-
 ### Highlights
 
 - `Extensions/Regex`: Rust `regex` syntax, full Unicode, linear time. `Regex.Static` compiles patterns with the program and fills typed fields from named groups. See [Regex](https://github.com/matteopolak/jacket/blob/main/docs/extensions/regex.md).
@@ -2286,8 +2255,6 @@ Three new stdlib extensions: regular expressions that match Rust's `regex` crate
 - `size_of` of a non-constant `Type` is a compile error pointing to `runtime_size`.
 
 ## [0.12.0] - 2026-10-11
-
-Projects built by a metaprogram, like Focus, now check, hover and go to definition through it, and the language server answers edits faster with much less memory.
 
 ### Highlights
 
@@ -2313,8 +2280,6 @@ Projects built by a metaprogram, like Focus, now check, hover and go to definiti
 
 ## [0.11.0] - 2026-10-11
 
-Hover and go to definition now reach almost every name in a program, and every directive explains itself.
-
 ### Highlights
 
 - Hover and go to definition on more names: fields reached through a `using` parameter, named arguments, struct literal fields, `,,` context arguments, a polymorph's `$T` and its uses, `for name:` over a `for_expansion`, `break`/`continue` labels, `a=,` targets, procedure type parameters, tagged union tags and `#place`/`#overlay` targets. Enum names go to their declaration.
@@ -2332,8 +2297,6 @@ Hover and go to definition now reach almost every name in a program, and every d
 
 ## [0.10.0] - 2026-10-11
 
-Jai now has a Neovim plugin, and doc comments behave in every popup while you type.
-
 ### Highlights
 
 - **Neovim plugin**: [jai.nvim](https://github.com/matteopolak/jai.nvim) sets up `jailsp`, `jaifmt` formatting, `jailint` and syntax highlighting, and can download the toolchain for you (`:Jai install`). Install it with `vim.pack.add({ 'https://github.com/matteopolak/jai.nvim' })` or lazy.nvim. See [the Neovim plugin](https://github.com/matteopolak/jacket/blob/main/docs/editors/neovim-plugin.md).
@@ -2347,8 +2310,6 @@ Jai now has a Neovim plugin, and doc comments behave in every popup while you ty
 - Signature help shows docs, with working links, while the call is still unclosed.
 
 ## [0.9.0] - 2026-10-10
-
-Doc comments are now real documentation: the editor renders them as Markdown and follows the links in them. `jailint` gets two new rules and fewer false positives.
 
 ### Highlights
 
@@ -2369,8 +2330,6 @@ Doc comments are now real documentation: the editor renders them as Markdown and
 
 ## [0.8.0] - 2026-10-10
 
-Switches on constants are now checked like any other switch, so mistakes in them are caught and the editor understands every case.
-
 ### Highlights
 
 - Every case of an `if x == {` switch is type-checked even when `x` is a constant, so the language server shows hover, go to definition and highlighting in all of them.
@@ -2382,8 +2341,6 @@ Switches on constants are now checked like any other switch, so mistakes in them
 | A switch on a compile-time constant checked only the matching case, and skipped `#complete` | Every case is checked and `#complete` applies; use `#if` to skip code |
 
 ## [0.7.1] - 2026-10-10
-
-Faster debug builds: programs built without optimization run up to 1.7x faster, and they compile a little faster too.
 
 ### Highlights
 
@@ -2486,8 +2443,6 @@ Builds with optimizations on compile up to 2.7 times faster, and unoptimized bui
 
 ## [0.5.1] - 2026-10-09
 
-Unoptimized builds and compile-time code both run about twice as fast, and release archives carry more libraries.
-
 ### Highlights
 
 - Unoptimized builds compile 1.7 to 2.4 times faster on Apple silicon.
@@ -2545,8 +2500,6 @@ Programs get checked more thoroughly: `print` format strings, null pointers, not
 
 ## [0.4.3] - 2026-10-08
 
-Numbers and `print` now behave as Jai programs expect, mistakes that used to compile are errors, and the language server can add imports for you.
-
 ### Highlights
 
 - Auto-import: type part of a name you haven't imported and accept it; the `#import` or `#load` is added. See [auto-import](https://github.com/matteopolak/jacket/blob/main/docs/maintainers/compiler/language-server.md#auto-import-completion).
@@ -2572,8 +2525,6 @@ Numbers and `print` now behave as Jai programs expect, mistakes that used to com
 - More invalid programs are reported: bad `using`, enum values out of range, assigning into a constant array.
 
 ## [0.4.2] - 2026-10-08
-
-Intel Mac and arm64 Linux builds, programs that run on any CPU of their family, and build options that are either honoured or reported.
 
 ### Highlights
 
@@ -2603,8 +2554,6 @@ See [build options](https://github.com/matteopolak/jacket/blob/main/docs/metapro
 - `File.{ stdin }` works on macOS and Linux, and a `#!` first line is skipped.
 
 ## [0.4.1] - 2026-10-07
-
-WebGPU graphics on every platform and in the playground, threads in WebAssembly builds, and many crash fixes.
 
 ### Highlights
 
@@ -2736,8 +2685,6 @@ Native Windows executables, debug information, a code formatter and a much riche
 - The standalone playground UI is gone; use the hosted playground at https://matteopolak.com/playground/jacket.
 
 ## [0.1.0] - 2026-10-05
-
-The first release of `jaic`, an independent Jai compiler written in Rust, with its own standard library and a language server.
 
 ### Highlights
 

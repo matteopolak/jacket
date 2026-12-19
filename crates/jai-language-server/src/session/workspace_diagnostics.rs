@@ -689,7 +689,18 @@ impl Session {
         }
 
         snapshot.linted = true;
+        drop(state);
+        self.release_indexed(root);
         true
+    }
+
+    /// Lets go of the compiles of `root` once its snapshot holds everything indexing wanted of
+    /// them, unless an open document belongs to the program: a program nobody has open is not
+    /// held in memory, and is compiled again when a file of it is opened.
+    fn release_indexed(&self, root: &Path) {
+        if !self.holds_open_document(&self.environment, &root.to_path_buf()) {
+            self.semantic.borrow_mut().release_idle(root);
+        }
     }
 
     /// The programs whose snapshot is fresh and waits for its lints, but those whose lints

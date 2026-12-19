@@ -241,7 +241,7 @@ run_smoke :: (gpu_frame: bool = false) {
             bytes, ok := read_entire_file(shot);
             check(ok && bytes.count > 4000, "GPU frame rendered to a PNG");
         } else {
-            print("skip  no GPU adapter, screenshot not taken\n");
+            check(!missing_device("gpu", "GPU frame screenshot"), "GPU frame screenshot");
         }
 
         free(*gpu);

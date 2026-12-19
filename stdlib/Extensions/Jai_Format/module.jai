@@ -222,10 +222,12 @@ glob_match :: (pattern: string, text: string) -> bool {
 // Reads the file at `path` for [find_config]: its text, and whether it could be read.
 Format_File_Reader :: #type (path: string) -> text: string, ok: bool;
 
-// The settings for files in `directory`: the `[format]` of the nearest jacket.toml in it or one
-// of its parents (up to and including `stop`; "" goes to the top), else the defaults, with `read`
-// supplying file contents. `file` is the `jacket.toml` that was used, or "" for the defaults, and
-// `config.root` is its directory. When that file cannot be parsed the error is `.CONFIG`.
+// The settings for files in `directory`: the `[format]` and `[doc.format]` of the nearest jacket.toml
+// in it or one of its parents (up to and including `stop`; "" goes to the top), with `read`
+// supplying file contents. A key that file does not set comes from the next file above it, and
+// so on; `ignore` names paths and stays with the file that wrote it. With no such file the
+// result is the defaults. `file` is the nearest `jacket.toml`, or "" for the defaults, and
+// `config.root` is its directory. When a file cannot be parsed the error is `.CONFIG`.
 //
 // ```jai
 // reader :: (path: string) -> string, bool {
@@ -239,15 +241,16 @@ Format_File_Reader :: #type (path: string) -> text: string, ok: bool;
 // ```
 find_config :: (directory: string, read: Format_File_Reader, stop := "") -> config: Format_Config, file: string, Format_Error {
     current := directory;
+    directories: [..] string;
+    texts: [..] string;
 
     for 1..directory.count + 1 {
         candidate := tprint("%/%", ifx current == "/" then "" else current, JACKET_CONFIG_FILE_NAME);
         text, found := read(candidate);
 
         if found {
-            config, error := parse_config(text);
-            config.root = copy_string(current);
-            return config, candidate, error;
+            array_add(*directories, current);
+            array_add(*texts, text);
         }
 
         if current == stop break;
@@ -258,7 +261,27 @@ find_config :: (directory: string, read: Format_File_Reader, stop := "") -> conf
         current = parent;
     }
 
-    return .{}, "", .{};
+    if !texts.count return .{}, "", .{};
+
+    nearest := tprint("%/%", ifx directories[0] == "/" then "" else directories[0], JACKET_CONFIG_FILE_NAME);
+    config, error := parse_config(texts[0]);
+    config.root = copy_string(directories[0]);
+
+    if error.kind != .NONE || texts.count == 1 return config, nearest, error;
+
+    // The files above give the keys this one leaves out: their settings are laid down first,
+    // outermost first, then this file's own on top.
+    merged := inherited_settings(texts);
+    if !merged.count return config, nearest, error;
+
+    inherited: Format_Config;
+    inherited_error := parse_config_into(merged, *inherited);
+
+    if inherited_error.kind != .NONE return config, nearest, inherited_error;
+
+    inherited.root = config.root;
+
+    return inherited, nearest, .{};
 }
 
 // `a/b/c` -> `a/b`; `/a` -> `/`; `a` -> "".

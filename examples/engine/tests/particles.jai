@@ -544,8 +544,11 @@ Particles_Fixture :: struct {
 PARTICLES_W :: 160;
 PARTICLES_H :: 96;
 
-particles_open :: (f: *Particles_Fixture) -> bool {
-    if !create_device(*f.gpu) return false;
+particles_open :: (t: *Test, f: *Particles_Fixture) -> bool {
+    if !create_device(*f.gpu) {
+        fail(t, "no WebGPU adapter: `--needs gpu` is for runs that have one (Mesa lavapipe on Linux, WARP on Windows, Metal on a Mac)");
+        return false;
+    }
 
     settings: Render_Settings;
     settings.shadow_size = 512;
@@ -607,7 +610,7 @@ particles_glow :: () -> Particle_Emitter {
 
 particles_light_up_their_part_of_the_image :: (t: *Test) {
     f: Particles_Fixture;
-    if !particles_open(*f) skip(t, "no WebGPU adapter");
+    if !particles_open(t, *f) return;
 
     defer particles_close(t, *f);
 
@@ -641,11 +644,11 @@ particles_light_up_their_part_of_the_image :: (t: *Test) {
 
     assert(frame.counters[Counter.PARTICLES_DRAWN] == f.renderer.stats.particles);
     assert(frame.counters[Counter.PARTICLE_DRAWS] == 1);
-} @test
+} @test @needs(.GPU)
 
 opaque_surfaces_hide_particles :: (t: *Test) {
     f: Particles_Fixture;
-    if !particles_open(*f) skip(t, "no WebGPU adapter");
+    if !particles_open(t, *f) return;
 
     defer particles_close(t, *f);
 
@@ -675,11 +678,11 @@ opaque_surfaces_hide_particles :: (t: *Test) {
 
     defer array_free(shown);
     assert(particles_pixel(shown, PARTICLES_W / 2, PARTICLES_H / 2).y > particles_pixel(plain, PARTICLES_W / 2, PARTICLES_H / 2).y + 0.1, "the particles_glow in front of the wall shows, got % over %", particles_pixel(shown, PARTICLES_W / 2, PARTICLES_H / 2), particles_pixel(plain, PARTICLES_W / 2, PARTICLES_H / 2));
-} @test
+} @test @needs(.GPU)
 
 emitters_with_one_blend_draw_together :: (t: *Test) {
     f: Particles_Fixture;
-    if !particles_open(*f) skip(t, "no WebGPU adapter");
+    if !particles_open(t, *f) return;
 
     defer particles_close(t, *f);
 
@@ -697,11 +700,11 @@ emitters_with_one_blend_draw_together :: (t: *Test) {
     // Far to near they are additive, alpha, additive: three runs, one particles_draw each.
     assert(f.renderer.stats.particle_draws == 3, "got %", f.renderer.stats.particle_draws);
     assert(f.renderer.stats.particles == particle_stats(f.game).alive);
-} @test
+} @test @needs(.GPU)
 
 every_look_and_mode_is_valid_on_the_gpu :: (t: *Test) {
     f: Particles_Fixture;
-    if !particles_open(*f) skip(t, "no WebGPU adapter");
+    if !particles_open(t, *f) return;
 
     defer particles_close(t, *f);
 
@@ -726,11 +729,11 @@ every_look_and_mode_is_valid_on_the_gpu :: (t: *Test) {
     particles_draw(*f, 40);
     assert(f.renderer.stats.particles > 100);
     assert(f.renderer.stats.draws > f.renderer.stats.particle_draws);
-} @test
+} @test @needs(.GPU)
 
 soft_particles_fade_where_they_meet_surfaces :: (t: *Test) {
     f: Particles_Fixture;
-    if !particles_open(*f) skip(t, "no WebGPU adapter");
+    if !particles_open(t, *f) return;
 
     defer particles_close(t, *f);
 
@@ -761,4 +764,4 @@ soft_particles_fade_where_they_meet_surfaces :: (t: *Test) {
     b := particles_pixel(soft, PARTICLES_W / 2, PARTICLES_H / 2);
 
     assert(a.x > b.x + 0.02, "soft particles are dimmer at the wall: hard %, soft %", a, b);
-} @test
+} @test @needs(.GPU)

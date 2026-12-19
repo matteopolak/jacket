@@ -147,7 +147,7 @@ use crate::ir;
 pub use crate::lang_items::PreludeType;
 use crate::source::{FileId, SourcePath, Span};
 use crate::target::{TargetCpu, TargetOs};
-use crate::types::{TypeId, Types};
+use crate::types::TypeId;
 
 /// The result of a check: the error is a boxed diagnostic.
 pub type Result<T> = std::result::Result<T, Box<Diagnostic>>;
@@ -637,54 +637,21 @@ pub const MAX_INSTANCES: usize = 2000;
 pub type PackKey = (u64, Vec<u8>, Vec<(u64, ir::RelocTarget, i64)>);
 
 /// Canonical type and value of a compile-time binding used to key polymorphic instances.
-/// Identical bits of different types must not share an instance. Constant view keys also
-/// retain the globals they point at rather than only their descriptor bytes.
+/// Identical bits of different types must not share an instance. A constant view keeps its
+/// relocations, which `Value`'s equality and hash compare: equal contents share one data global
+/// (`const_pack`), so equal lists key one instance. The symbolic hash an instance is named by
+/// follows the relocations to what they point at (`Compiler::instance_hash`), never to the
+/// numbers of the globals, which a build that takes kept bodies hands out in another order.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct InstanceKeyValue {
     ty: TypeId,
     value: Value,
 }
 
-#[allow(
-    clippy::disallowed_methods,
-    reason = "a host-side cache key, not program data"
-)]
-fn instance_key_value(types: &Types, value: &Value, ty: TypeId) -> InstanceKeyValue {
-    let view = matches!(
-        types.kind(ty),
-        crate::types::TypeKind::Array {
-            kind: crate::types::ArrayKind::View,
-            ..
-        }
-    );
-    let value = match value {
-        Value::Bytes(agg) if view && !agg.relocs.is_empty() => {
-            let mut bytes = agg.bytes.clone();
-
-            for r in &agg.relocs {
-                let (kind, id) = match r.target {
-                    ir::RelocTarget::Global(g) => (0u8, g.0),
-                    ir::RelocTarget::Func(f) => (1, f.0),
-                    ir::RelocTarget::Foreign(f) => (2, f.0),
-                };
-
-                bytes.extend_from_slice(&r.offset.to_le_bytes());
-                bytes.push(kind);
-                bytes.extend_from_slice(&id.to_le_bytes());
-                bytes.extend_from_slice(&r.addend.to_le_bytes());
-            }
-
-            Value::Bytes(Arc::new(value::Aggregate {
-                bytes,
-                relocs: Vec::new(),
-            }))
-        }
-        other => other.clone(),
-    };
-
+fn instance_key_value(value: &Value, ty: TypeId) -> InstanceKeyValue {
     InstanceKeyValue {
         ty,
-        value,
+        value: value.clone(),
     }
 }
 

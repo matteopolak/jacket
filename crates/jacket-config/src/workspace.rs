@@ -494,6 +494,74 @@ pub(crate) fn inherit(
     Ok((merged, Some(root)))
 }
 
+/// The files whose settings `dir`'s file can take: the `jacket.toml` of every folder above `dir`,
+/// nearest first. A tool that caches what it read from `dir`'s file keeps these in its key.
+pub fn enclosing_files(fs: &dyn Files, dir: &Path) -> Vec<PathBuf> {
+    dir.ancestors()
+        .skip(1)
+        .map(|up| up.join(FILE_NAME))
+        .filter(|file| fs.is_file(file))
+        .collect()
+}
+
+/// `config`, the settings of the file in `dir`, with the `[format]`, `[doc.format]` and `[lint]`
+/// keys it leaves unset taken from the files above it, the nearest first. What names paths
+/// (`ignore`, `exclude`, `overrides`) is relative to the folder it was written in and stays there.
+pub(crate) fn inherit_enclosing(
+    fs: &dyn Files,
+    dir: &Path,
+    config: Config,
+) -> Result<Config, ConfigError> {
+    let mut shared = toml::Table::new();
+
+    for file in enclosing_files(fs, dir) {
+        let Some(above) = fs
+            .read(&file)
+            .ok()
+            .and_then(|text| text.parse::<toml::Table>().ok())
+        else {
+            continue;
+        };
+        let mut found = toml::Table::new();
+
+        if let Some(toml::Value::Table(mut format)) = above.get("format").cloned() {
+            format.remove("ignore");
+            found.insert("format".into(), format.into());
+        }
+
+        if let Some(toml::Value::Table(mut format)) =
+            above.get("doc").and_then(|doc| doc.get("format")).cloned()
+        {
+            format.remove("ignore");
+
+            let mut doc = toml::Table::new();
+
+            doc.insert("format".into(), format.into());
+            found.insert("doc".into(), doc.into());
+        }
+
+        if let Some(toml::Value::Table(mut lint)) = above.get("lint").cloned() {
+            lint.remove("exclude");
+            lint.remove("overrides");
+            found.insert("lint".into(), lint.into());
+        }
+
+        lay_under(&mut shared, found);
+    }
+
+    if shared.is_empty() {
+        return Ok(config);
+    }
+
+    let file = dir.join(FILE_NAME);
+    let mut own = toml::Table::try_from(&config).map_err(|e| fail(&file, e.to_string()))?;
+
+    lay_under(&mut own, shared);
+    toml::Value::Table(own)
+        .try_into()
+        .map_err(|e: toml::de::Error| fail(&file, e.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

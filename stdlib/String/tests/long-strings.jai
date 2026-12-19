@@ -41,6 +41,28 @@ searches_agree_with_plain_loops :: () {
     }
 } @test
 
+// A byte close to the start is found by the short scan before the vector search, a farther one by the search.
+a_byte_around_the_end_of_the_short_scan_is_found :: () {
+    text := string.{ 300, cast(*u8) alloc(300) };
+
+    defer free(text.data);
+    memset(text.data, #char "x", 300);
+
+    for start: s64.[-2, 0, 1, 7, 100] {
+        for offset: 0..40 {
+            at := max(start, 0) + offset;
+            if at >= text.count continue;
+
+            text.data[at] = #char "q";
+
+            expect(find_index_from_left(text, #char "q", start) == at, tprint("start % offset %", start, offset));
+            expect(find_index_from_left(text, #char "q", at + 1) == -1, tprint("after start % offset %", start, offset));
+
+            text.data[at] = #char "x";
+        }
+    }
+} @test
+
 comparison_agrees_with_a_plain_loop :: () {
     random_seed(20261022);
 

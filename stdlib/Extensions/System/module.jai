@@ -2,6 +2,7 @@
 //
 // - `environment_variable`, `has_environment_variable` read the variables the program was started with. This module only
 //   reads them; setting variables is not part of it.
+// - `needs_declared`, `missing_device` tell a program whether the run promised a device (`JACKET_NEEDS`), so that a missing one fails instead of being skipped.
 // - `output_directory`, `output_path` find where the repository's tools keep generated data.
 // - `run` starts a program, feeds it input, and returns how it ended with its output; every result is released with one
 //   call, `free_run`. Not on wasm.
@@ -41,6 +42,66 @@ environment_variable :: (name: string) -> string {
 has_environment_variable :: (name: string) -> bool {
     _, set := read_variable(name);
     return set;
+}
+
+// Whether a run declares that its machine has the capability `name` (`gpu`, `audio_device`, `display`): the
+// comma-separated list in the variable `JACKET_NEEDS`, spelled as the names of `jacket test --needs`. A program that
+// needs the capability and finds it missing fails when this is true, and reports a skip otherwise; see `missing_device`.
+//
+// ```jai,skip_on(wasm)
+// if !needs_declared("gpu") print("no GPU is promised here\n");
+// ```
+needs_declared :: (name: string) -> bool {
+    return needs_listed(environment_variable("JACKET_NEEDS"), name);
+}
+
+// Whether `name` is one of the comma-separated names in `list`, ignoring spaces around each.
+//
+// ```jai
+// assert(needs_listed("display, gpu", "gpu"));
+// assert(!needs_listed("display", "gpu"));
+// ```
+needs_listed :: (list: string, name: string) -> bool {
+    if !name.count return false;
+
+    first := 0;
+
+    for 0..list.count {
+        if it < list.count && list[it] != #char "," continue;
+
+        start := first;
+        end := it;
+
+        while start < end && list[start] == #char " " start += 1;
+        while end > start && list[end - 1] == #char " " end -= 1;
+
+        if end - start == name.count && string.{ end - start, list.data + start } == name return true;
+
+        first = it + 1;
+    }
+
+    return false;
+}
+
+// What a program that finds a device missing says. If the run declared the device (`need` in `JACKET_NEEDS`), this
+// prints a failure line and returns true: the program must then fail. Otherwise it prints that `what` was skipped and
+// returns false.
+//
+// - need: the capability, such as "gpu" or "audio_device".
+// - what: the check that could not run, such as "GPU readback".
+//
+// ```jai,skip_on(wasm)
+// if missing_device("gpu", "GPU readback") exit(1);
+// ```
+missing_device :: (need: string, what: string) -> bool {
+    if needs_declared(need) {
+        print("FAIL: % needs the % this run declares, and there is none\n", what, need);
+        return true;
+    }
+
+    print("skip: % (no % here; JACKET_NEEDS=% makes this a failure)\n", what, need, need);
+
+    return false;
 }
 
 // The directory the repository's tools write generated test and benchmark data to, which tests and benches read it from:

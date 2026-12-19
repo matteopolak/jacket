@@ -47,8 +47,7 @@ smoke :: (frame_path: string) {
         if frame_path.count {
             renderer := create_offscreen_renderer(500, 240);
             if !renderer {
-                check(environment_variable("REQUIRE_GPU") != "1", "GPU offscreen PNG");
-                print("skip GPU offscreen PNG: no graphics adapter available\n");
+                check(!missing_device("gpu", "GPU offscreen PNG"), "GPU offscreen PNG");
             } else {
                 image := render_to_image(renderer, *ui, rgb(22, 26, 34));
 

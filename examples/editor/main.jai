@@ -19,7 +19,7 @@ HELP :: Args.Help(Cli).{
 main :: () {
     cli, _ := Args.parse(Cli, HELP);
     if cli.smoke {
-        run_smoke(environment_variable("EDITOR_SMOKE_GPU") == "1");
+        run_smoke(environment_variable("EDITOR_SMOKE_GPU") == "1" || needs_declared("gpu"));
         return;
     }
 
