@@ -63,8 +63,12 @@ if [[ "$(uname -m)" == x86_64 ]]; then
         exit 0
     fi
     # conda's libraries are found through @rpath: give every binary cargo links an rpath to
-    # them (jaic loads libLLVM at start).
-    echo "RUSTFLAGS=-C link-arg=-Wl,-rpath,$prefix/lib" >> "$GITHUB_ENV"
+    # them (jaic loads libLLVM at start). rustdoc links doctest binaries with its own flags, so
+    # they get the rpath too.
+    {
+        echo "RUSTFLAGS=-C link-arg=-Wl,-rpath,$prefix/lib"
+        echo "RUSTDOCFLAGS=-C link-arg=-Wl,-rpath,$prefix/lib"
+    } >> "$GITHUB_ENV"
     # conda's clang has no default SDK; point it at the Command Line Tools' one.
     echo "SDKROOT=$(xcrun --show-sdk-path)" >> "$GITHUB_ENV"
     # The environment's bin also holds conda's own `cc`, `ld`, `ar`, `nm` and other cctools,
