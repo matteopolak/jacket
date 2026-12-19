@@ -1732,7 +1732,7 @@ jobs:
           native-libs: 'true'
           # wasm-ld, which the wasm targets of the jaic-cli tests link with.
           lld: 'true'
-          apt-packages: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          apt-packages: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross llvm
           alsa: 'true'
       - uses: ./.github/actions/setup-windows
         if: runner.os == 'Windows'
@@ -1746,6 +1746,13 @@ jobs:
       - name: Build the native helper libraries
         if: runner.os != 'Windows'
         run: bash tools/native_libs/ci_native_deps.sh full
+      # node 24: Memory64 without a flag, for the wasm64 modules the tests run.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: '24'}
+      - name: Build compiler-rt for the freestanding targets
+        # The builtins every freestanding link needs; the AVR and board tests of the jaic-cli suite build for them.
+        if: runner.os != 'Windows'
+        run: cargo run --locked -q -p jacket -- toolchain add aarch64-none-elf thumbv7em-none-eabihf thumbv8m.main-none-eabihf avr-none-elf
       - name: Build jaic
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then
