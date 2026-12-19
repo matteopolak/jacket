@@ -464,7 +464,7 @@ fn predecessors(func: &ir::Func) -> Vec<u32> {
     }
 
     for block in &func.blocks {
-        for next in block.term.successors() {
+        for next in block.term.successor_ids() {
             preds[next.0 as usize] += 1;
         }
     }
@@ -1026,7 +1026,7 @@ impl Pass<'_> {
                 continue;
             }
 
-            for next in self.func.blocks[b].term.successors() {
+            for next in self.func.blocks[b].term.successor_ids() {
                 let next = next.0 as usize;
 
                 if next != b && self.preds[next] == 1 {
