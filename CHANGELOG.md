@@ -23,6 +23,11 @@ An experimental `-backend direct` code generator, the language server, increment
 UI signals, and one module each for files, digests, text and the system.
 
 - `Extensions/UI` has signals, memos and effects: widgets are built once, and a change repaints only the nodes that read it.
+- `Extensions/Font` shapes text with HarfBuzz 15.2.0, bound as `harfbuzz`: ligatures, marks, Hebrew and Arabic right to left.
+- The engine's `Text` component draws shaped text, and right-to-left paragraphs wrap, align and end on their own side.
+- The engine showcase has a `type` scene: Arabic, Hebrew, Devanagari and Thai in packaged Noto fonts.
+- UI text editing moves the caret and draws selections as right-to-left and mixed-direction lines show them.
+- `Extensions/Unicode` finds line break opportunities (UAX #14) and orders bidirectional text (UAX #9).
 - `Extensions/System` has `random_bytes`, which fills a buffer from the system's secure random generator.
 - `Extensions/System` has `open_library`, `find_symbol` and `close_library` for shared libraries.
 - `Extensions/Udp` sends and receives datagrams, and `Extensions/Desktop` lists monitors.
@@ -163,6 +168,7 @@ Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their 
 
 - The macOS title bar follows the double-click setting and leaves no gap in full screen.
 - A docked window that grows gives the extra space to the central pane, and the side panes keep their size.
+- `Extensions/Font` draws a character the chosen font lacks with the default font before the fallbacks, not a box.
 - On Windows, `File` appends at the end after a seek, and `disk_space`, `sync` and opening a folder behave.
 - `File` keeps `\\?\` and UNC roots on Windows in `normalize`, `components`, `join` and `is_absolute`, so `\\?\C:\dir` opens.
 - `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` compile on 32-bit Linux: their declarations are read for each Linux CPU.

@@ -29,6 +29,15 @@ impl Compiler {
         )
     }
 
+    /// Fails unless the target is x86 or x86-64, for the instruction `name`, which both have.
+    pub(in crate::sema) fn require_x86(&self, name: &str, span: Span) -> Result<()> {
+        if self.options.cpu() == TargetCpu::X86 {
+            return Ok(());
+        }
+
+        self.require_x86_64(name, span)
+    }
+
     pub(super) fn asm_inst(
         &mut self,
         f: &mut FnCtx,
@@ -263,7 +272,7 @@ impl Compiler {
             Op::Cpuid => {
                 want(4, 4)?;
 
-                self.require_x86_64("cpuid", span)?;
+                self.require_x86("cpuid", span)?;
 
                 if opds
                     .iter()

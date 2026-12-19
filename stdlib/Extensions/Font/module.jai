@@ -15,7 +15,9 @@
 // assert(text_width(*text, "abcde", .{ size = 10 }) == 30); // every character is 0.6 of the size wide
 // ```
 //
-// Not here yet: complex-script shaping (HarfBuzz) and right-to-left text.
+// Text in a font file is shaped with HarfBuzz, in the order the bidirectional algorithm shows it, so
+// ligatures, marks and right-to-left scripts come out right; see `shaped_run`, and
+// `shaped_sdf_run` for SDF glyphs.
 
 #import "Basic";
 #import "Extensions/Linear";
@@ -23,11 +25,14 @@
 #import "File";
 Files :: #import "Extensions/File";
 #import "freetype";
+#import "harfbuzz";
 #import "Extensions/System";
 using,only(decode_at, previous_code_point) #import "Extensions/Text_Buffer";
 using,only(next_grapheme) #import "Extensions/Unicode";
+Unicode_Text :: #import "Extensions/Unicode";
 #import "Extensions/Color";
 
 #load "text.jai";
+#load "sdf_text.jai";
 #load "fonts.jai";
 #load "sfnt.jai";

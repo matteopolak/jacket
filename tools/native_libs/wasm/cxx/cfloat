@@ -1,0 +1,5 @@
+// <cfloat>: the C header, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_CFLOAT
+#define JAI_WASM_CFLOAT
+#include <float.h>
+#endif

@@ -1349,7 +1349,7 @@
           ]
         },
         "Text": {
-          "text": "Gallery: physically based materials, a cascaded shadow sun, a shadow-casting spot, probe global illumination, particles, easing, noise flicker, property animation and a synthesized ambience.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "text": "Gallery: physically based materials, a cascaded shadow sun, a shadow-casting spot, probe global illumination, particles, easing, noise flicker, property animation and a synthesized ambience.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab   7 Type",
           "size": 15,
           "color": "#ffffffff",
           "screen_space": true

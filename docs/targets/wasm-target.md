@@ -53,6 +53,8 @@ A wasm program links C libraries built for its memory width from `target/native-
 
 C code that uses setjmp and longjmp (FreeType) is compiled with `-mexception-handling -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=true`, so a longjmp is a WebAssembly exception in the encoding Node 24 and current Chrome, Firefox and Safari all run. A module that links such a library needs exception handling: a runtime without it refuses to load the module, and there is no build without it.
 
+C++ libraries (HarfBuzz) build without a C++ standard library: `tools/native_libs/wasm/cxx/` holds the few headers they include.
+
 ## Requirements
 
 LLVM with the WebAssembly target, `wasm-ld`, node 24 for tests. Internal: `crates/jaic-llvm` (`lower.rs`, `wasm.rs`), `crates/jaic/src/ir/green.rs`, `crates/jaic/src/abi.rs`, `stdlib/internal/wasi-runtime`.

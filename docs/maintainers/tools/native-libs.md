@@ -1,6 +1,6 @@
 # Third-party native libraries
 
-The stdlib binds libraries that no system ships: stb, lz4, meshoptimizer, FreeType, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc and a few of our own. `tools/native_libs/build_native_libs.py` builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`.
+The stdlib binds libraries that no system ships: stb, lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc and a few of our own. `tools/native_libs/build_native_libs.py` builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`.
 
 The pins and build recipes of the libraries are in `tools/bindings/sources.json`, the one file that pins every upstream source. The generated bindings read the headers of these libraries too, so each library's source is listed there with the other [header sources](native-bindings.md#header-sources), and `tools/bindings/sources.py update` moves a pin as it moves any other. Scripts read the file through `tools/toolkit/upstream.py`.
 
@@ -16,9 +16,11 @@ PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py mbedtls --platfo
 
 Building needs `cc`, `c++` and `ar` on macOS and Linux, and `clang`, `llvm-lib` and `llvm-nm` on Windows. The first build needs network access.
 
-`--platform wasm-wasm32` and `--platform wasm-wasm64` build static archives with the pinned LLVM's `clang` and `llvm-ar`, on any host, for the libraries whose entry in `sources.json` has a `wasm` section (FreeType). A wasm build has no C library headers: it compiles freestanding against `tools/native_libs/wasm/`, whose C functions jaic's wasm runtime (`stdlib/internal/wasi-runtime`) defines, plus the `defines` and `units` of the `wasm` section. Setjmp and longjmp become WebAssembly exceptions ([C libraries](../../targets/wasm-target.md#c-libraries)), so a library that uses them adds `sjlj.c` as a unit.
+`--platform wasm-wasm32` and `--platform wasm-wasm64` build static archives with the pinned LLVM's `clang` and `llvm-ar`, on any host, for the libraries whose entry in `sources.json` has a `wasm` section (FreeType and HarfBuzz). A wasm build has no C library headers: it compiles freestanding against `tools/native_libs/wasm/`, whose C functions jaic's wasm runtime (`stdlib/internal/wasi-runtime`) defines, plus the `defines` and `units` of the `wasm` section. A C++ library names `cxx` in the section's `include`: those headers are the small part of the C and C++ standard libraries HarfBuzz uses, with the few C functions the runtime lacks (`snprintf`, `strchr`, `hypot`) defined inline. Setjmp and longjmp become WebAssembly exceptions ([C libraries](../../targets/wasm-target.md#c-libraries)), so a library that uses them adds `sjlj.c` as a unit.
 
-Output goes to the main checkout's `target/` even from a worktree, and `jaic` looks there too. After switching revisions, run `build_native_libs.py --missing`: it rebuilds a library whose sources changed, so a worktree at another revision does not use another's build. `dev.py setup`, the stdlib runner and the upstream smoke do the same. `jaic` itself does not check.
+Every checkout has its own `target/native-libs/<os>-<arch>/`, which `jaic` links from. Each finished library is also kept once in the main checkout's `target/native-libs-store/<os>-<arch>/<library>/<key>/`, where the key hashes everything the library is built from (its manifest entry, pinned sources, local sources and build scripts). The checkout's folder holds hard links into the store. Checkouts at different revisions therefore build side by side without overwriting one another, and a revision built once is reused by every checkout. Downloaded sources are shared in the main checkout's `target/native-libs/sources/`.
+
+After switching revisions, run `build_native_libs.py --missing`: it relinks a library from the store when a build for these sources exists and builds it otherwise. `dev.py setup`, the stdlib runner and the upstream smoke do the same, and the pre-push check names this command when a library is absent. `jaic` itself does not check.
 
 ## Where jaic looks
 

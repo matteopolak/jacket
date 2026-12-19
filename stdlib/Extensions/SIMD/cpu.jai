@@ -4,7 +4,7 @@
 // Which vector instruction sets the processor has, from [cpu_features]. Fields of the other
 // architecture are false.
 Cpu_Features :: struct {
-    // x64: SSE4.2 (and everything below it).
+    // x86: SSE4.2 (and everything below it).
     sse42: bool;
     // x64: AVX2, and the operating system saves the vector registers it uses.
     avx2: bool;
@@ -14,7 +14,7 @@ Cpu_Features :: struct {
     neon: bool;
     // arm64: SVE, reported only where it is cheap to ask (Linux).
     sve: bool;
-    // x64: the SHA-1 and SHA-256 instructions (SHA-NI), used by `sha256rnds2` and its family.
+    // x86: the SHA-1 and SHA-256 instructions (SHA-NI), used by `sha256rnds2` and its family.
     sha: bool;
     // arm64: the SHA-1 and SHA-256 instructions (`sha2`), used by `sha256h` and its family. Asked of
     // Linux, Android and macOS.
@@ -81,6 +81,9 @@ pick_target :: (baseline: $F, sse42: F = null, avx2: F = null, avx512: F = null,
 
 #scope_file
 
+// Whether the processor is an x86 one, 32-bit or 64-bit, which `cpuid` describes.
+X86_FAMILY :: CPU == .X64 || ARCHITECTURE == .X86;
+
 detected := false;
 features: Cpu_Features;
 limit := Vector_Tier.SVE;
@@ -88,7 +91,7 @@ limit := Vector_Tier.SVE;
 detect :: () {
     found: Cpu_Features;
 
-    #if CPU == .X64 detect_x64(*found);
+    #if X86_FAMILY detect_x86(*found);
     #if CPU == .ARM64 detect_arm64(*found);
 
     if limit < .SVE found.sve = false;
@@ -100,7 +103,7 @@ detect :: () {
     detected = true;
 }
 
-#if CPU == .X64 {
+#if X86_FAMILY {
     cpuid :: (leaf: u32, subleaf: u32) -> (a: u32, b: u32, c: u32, d: u32) {
         a = leaf;
         c = subleaf;
@@ -108,6 +111,29 @@ detect :: () {
         return a, b, c, d;
     }
 
+    // What `cpuid` alone tells, which is all a 32-bit program can ask: SSE4.2, and SHA-NI, which needs
+    // SSSE3 and SSE4.1 as well and no operating system support. The vector tiers above it need `xgetbv`,
+    // which 32-bit x86 lacks, so they stay off there.
+    detect_x86 :: (found: *Cpu_Features) {
+        highest, _b, _c, _d := cpuid(0, 0);
+        if highest < 1 return;
+
+        _a, _b2, ecx, _d2 := cpuid(1, 0);
+
+        found.sse42 = (ecx & (1 << 20)) != 0;
+
+        if highest >= 7 {
+            _a7, ebx7, _c7, _d7 := cpuid(7, 0);
+
+            // SHA-NI is `ebx` bit 29 of leaf 7; SSSE3 and SSE4.1 are bits 9 and 19 of `ecx` of leaf 1.
+            found.sha = (ebx7 & (1 << 29)) != 0 && (ecx & (1 << 9)) != 0 && (ecx & (1 << 19)) != 0;
+        }
+
+        #if CPU == .X64 detect_wide_vectors(found, ecx, highest);
+    }
+}
+
+#if CPU == .X64 {
     // Control register 0 of the extended state: which register files the operating system saves
     // when it switches threads. Only valid when cpuid reports OSXSAVE.
     enabled_state :: () -> u64 {
@@ -120,21 +146,8 @@ detect :: () {
         return ((cast(u64) hi) << 32) | cast(u64) lo;
     }
 
-    detect_x64 :: (found: *Cpu_Features) {
-        highest, _b, _c, _d := cpuid(0, 0);
-        if highest < 1 return;
-
-        _a, _b2, ecx, _d2 := cpuid(1, 0);
-
-        found.sse42 = (ecx & (1 << 20)) != 0;
-
-        if highest >= 7 {
-            _a7, ebx7, _c7, _d7 := cpuid(7, 0);
-
-            // SHA-NI is `ebx` bit 29 of leaf 7; it needs no operating system support.
-            found.sha = (ebx7 & (1 << 29)) != 0;
-        }
-
+    // AVX2 and AVX-512, which also need the operating system to save the wider registers.
+    detect_wide_vectors :: (found: *Cpu_Features, ecx: u32, highest: u32) {
         os_saves_state := (ecx & (1 << 27)) != 0;
         has_avx := (ecx & (1 << 28)) != 0;
 

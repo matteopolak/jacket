@@ -1,0 +1,21 @@
+// <utility>, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_UTILITY
+#define JAI_WASM_UTILITY
+#include <type_traits>
+namespace std {
+template <class T> constexpr typename remove_reference<T>::type &&move(T &&t) noexcept {
+    return static_cast<typename remove_reference<T>::type &&>(t);
+}
+template <class T> constexpr T &&forward(typename remove_reference<T>::type &t) noexcept { return static_cast<T &&>(t); }
+template <class T> constexpr T &&forward(typename remove_reference<T>::type &&t) noexcept { return static_cast<T &&>(t); }
+template <class T> void swap(T &a, T &b) noexcept {
+    T t = std::move(a);
+    a = std::move(b);
+    b = std::move(t);
+}
+template <class A, class B> struct pair {
+    A first;
+    B second;
+};
+}
+#endif

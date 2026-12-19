@@ -1,0 +1,5 @@
+// <cerrno>: the C header, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_CERRNO
+#define JAI_WASM_CERRNO
+#include <errno.h>
+#endif

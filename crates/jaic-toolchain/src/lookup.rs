@@ -102,23 +102,14 @@ impl<'a> Lookup<'a> {
             .or_else(|| self.in_dirs(&self.installed_dirs(), name))
     }
 
-    /// An LLVM program (`ld.lld`, `wasm-ld`, `clang`): the LLVM installs jaic knows, Homebrew's
-    /// `lld` kegs (a separate package from `llvm`), `Program Files\LLVM`, then `PATH` with the
-    /// versioned name (`ld.lld-23`) before the plain one.
+    /// An LLVM program (`ld.lld`, `wasm-ld`, `clang`): the LLVM installs jaic knows (including
+    /// Homebrew's `lld@<major>` keg), Homebrew's unversioned kegs, `Program Files\LLVM`, then
+    /// `PATH` with the versioned name (`ld.lld-23`) before the plain one.
     pub fn llvm_tool(&self, name: &str) -> Option<PathBuf> {
         let major = jacket_config::llvm::MAJOR;
         let mut dirs = (self.llvm_bins)();
 
-        for keg in [
-            "lld".to_string(),
-            format!("lld@{major}"),
-            "llvm".to_string(),
-            format!("llvm@{major}"),
-        ] {
-            for root in ["/opt/homebrew/opt", "/usr/local/opt"] {
-                dirs.push(PathBuf::from(root).join(&keg).join("bin"));
-            }
-        }
+        dirs.extend(jacket_config::llvm::fallback_bin_dirs());
 
         for base in self.host.program_files() {
             dirs.push(base.join("LLVM").join("bin"));

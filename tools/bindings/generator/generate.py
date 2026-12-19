@@ -69,13 +69,14 @@ MODULES = {
     'lz4': ['lz4'],
     'xxHash': ['xxhash070'],
     'mbedtls': ['mbedtls'],
-    'stb_image': ['stb'],
+    'stb_image': ['stb', 'debian_sysroot'],
     'stb_image_resize': ['stb'],
     'stb_image_write': ['stb'],
     'stb_vorbis': ['stb'],
     'meshoptimizer': ['meshoptimizer'],
     'MojoShader': ['mojoshader'],
     'freetype': ['freetype', 'debian_sysroot'],
+    'harfbuzz': ['harfbuzz'],
     'dxgi': ['mingw_w64'],
     'd3d_common': ['mingw_w64'],
     'd3d11_shader': ['mingw_w64'],
@@ -136,7 +137,7 @@ CPU_CONDITIONS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHIT
 # Modules read once for each CPU, written as one file with each difference in an `#if CPU` block, so what the CPUs
 # share is stored once (`merge_systems.fold`): `declarations/linux-x64.jai`, `-arm64.jai` and the rest of X11 become
 # `declarations/linux.jai`. A module that is read for a CPU and has no difference gets the text itself.
-CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'POSIX_macos', 'POSIX_linux', 'POSIX_android', 'WebGPU'}
+CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_linux', 'POSIX_android', 'WebGPU'}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -214,14 +215,14 @@ LINUX_CPUS = {
 
 # Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `X11` has
 # no other file; `Curl`, `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
-HOST_AND_LINUX = {'Curl', 'freetype', 'Vulkan', 'ImGui', 'nvidia_aftermath'}
-LINUX_MODULES = {'POSIX_linux': 'POSIX', 'Curl': 'Curl', 'freetype': 'freetype', 'Vulkan': 'Vulkan', 'ImGui': 'ImGui',
+HOST_AND_LINUX = {'Curl', 'freetype', 'stb_image', 'Vulkan', 'ImGui', 'nvidia_aftermath'}
+LINUX_MODULES = {'POSIX_linux': 'POSIX', 'Curl': 'Curl', 'freetype': 'freetype', 'stb_image': 'stb_image', 'Vulkan': 'Vulkan', 'ImGui': 'ImGui',
                  'nvidia_aftermath': 'nvidia_aftermath', 'X11': 'X11'}
 
 # Modules with a WebAssembly file, `declarations/wasm.jai`, and the library of tools/bindings/sources.json they bind.
 # Their headers are read for each memory width as `build_native_libs.py` compiles the library for it: freestanding,
 # against the C library header of tools/native_libs/wasm, with the defines of the library's `wasm` section.
-WASM_MODULES = {'freetype': 'freetype'}
+WASM_MODULES = {'freetype': 'freetype', 'harfbuzz': 'harfbuzz'}
 WASM_SUPPORT = ROOT / 'tools' / 'native_libs' / 'wasm'
 
 # `POSIX_android` is one file per CPU, each read from the NDK sysroot (the `android_ndk` pin): the clang target (the
@@ -948,10 +949,11 @@ def main():
                             [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}'])]
                 sysroots['declarations.jai'] = root
             if module in WASM_MODULES:
-                defines = MANIFEST.data['libraries'][WASM_MODULES[module]]['wasm'].get('defines', [])
+                wasm = MANIFEST.data['libraries'][WASM_MODULES[module]]['wasm']
+                headers = [f'-isystem{WASM_SUPPORT / d}' for d in wasm.get('include', [])] + [f'-isystem{WASM_SUPPORT}']
                 for cpu in ('wasm32', 'wasm64'):
                     outputs.append((f'declarations/wasm-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-unknown', '-nostdlibinc',
-                                                                         f'-isystem{WASM_SUPPORT}', *(f'-D{d}' for d in defines)]))
+                                                                         *headers, *(f'-D{d}' for d in wasm.get('defines', []))]))
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))

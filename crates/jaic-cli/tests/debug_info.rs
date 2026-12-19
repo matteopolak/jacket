@@ -133,20 +133,14 @@ fn debug_file(exe: &Path) -> PathBuf {
 }
 
 fn dwarfdump() -> Option<PathBuf> {
-    let mut candidates = Vec::new();
-
-    for dir in jacket_config::llvm::bin_dirs(None) {
-        candidates.push(dir.join("llvm-dwarfdump"));
-    }
-
-    candidates.push(PathBuf::from("/opt/homebrew/opt/llvm/bin/llvm-dwarfdump"));
-    candidates.push(PathBuf::from("llvm-dwarfdump"));
-    candidates.into_iter().find(|c| {
-        Command::new(c)
-            .arg("--version")
-            .output()
-            .is_ok_and(|o| o.status.success())
-    })
+    test_support::toolchain::llvm_tool("llvm-dwarfdump")
+        .ok()
+        .filter(|tool| {
+            Command::new(tool)
+                .arg("--version")
+                .output()
+                .is_ok_and(|o| o.status.success())
+        })
 }
 
 fn run_dwarfdump(tool: &Path, args: &[&str], file: &Path) -> (bool, String) {

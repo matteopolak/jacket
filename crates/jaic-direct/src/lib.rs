@@ -252,7 +252,7 @@ fn lower_into<'a>(
     let symbols = symbols::Symbols::declare(sink, program, names, target);
     let arch = target.arch().expect("`prepare` checked the architecture");
     let funcs = program.take_funcs();
-    let units = units::plan_units(&funcs);
+    let units = units::plan_units(&funcs, &program.func_keys);
     // Only the binary path writes debug information.
     let mut writer = match debug_info.filter(|_| binary) {
         Some(producer) => Some(debug::debug_writer(target, producer)?),

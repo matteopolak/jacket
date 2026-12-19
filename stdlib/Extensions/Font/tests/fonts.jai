@@ -341,6 +341,7 @@
         expect(ok);
 
         glyph := get_sdf_glyph(*text, #char "I", font);
+        kept := text.sdf_glyphs.count; // by character and by glyph number
 
         expect(glyph.visible);
         expect(glyph.advance > 0 && glyph.width > 0 && glyph.height > 0);
@@ -371,7 +372,7 @@
         again := get_sdf_glyph(*text, #char "I", font);
 
         expect_equal(again.u0, glyph.u0);
-        expect_equal(text.sdf_glyphs.count, 1);
+        expect_equal(text.sdf_glyphs.count, kept);
         _, _, _, after := sdf_atlas_image(*text);
 
         expect_equal(after, version);
@@ -379,7 +380,7 @@
         // The size and the scale do not matter: nothing in the key.
         set_scale(*text, 2);
         expect_equal(get_sdf_glyph(*text, #char "I", font).u0, glyph.u0);
-        expect_equal(text.sdf_glyphs.count, 1);
+        expect_equal(text.sdf_glyphs.count, kept);
 
         // A space has an advance and nothing to draw.
         space := get_sdf_glyph(*text, #char " ", font);

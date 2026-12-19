@@ -1,0 +1,5 @@
+// <cctype>: the C header, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_CCTYPE
+#define JAI_WASM_CCTYPE
+#include <ctype.h>
+#endif

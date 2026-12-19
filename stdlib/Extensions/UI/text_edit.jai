@@ -594,6 +594,70 @@ move_vertically :: (ui: *UI_State, edit: *Text_Edit, lines: int, style: Text_Sty
     seal_undo(*edit.buffer);
 }
 
+// Move the caret one place left (`direction` -1) or right (1) as the line shows it, so in right-to-left
+// text left goes forward. Past the end of a line it goes to the next line, past its start to the one
+// before. Without `extend`, a selection collapses to the side it is moved toward.
+//
+// - ui: the UI whose text system measures the lines.
+// - edit: the text being edited.
+// - direction: -1 for left, 1 for right.
+// - style: the font and size the text is drawn with.
+// - extend: keep the anchor, so the selection grows or shrinks.
+//
+// ```jai
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "ab\ncd");
+// move_caret(*edit, 2);
+//
+// ui := headless();
+// defer free(*ui);
+// move_visually(*ui, *edit, 1, .{});
+// assert(edit.cursor == 3); // the start of the next line
+// ```
+move_visually :: (ui: *UI_State, edit: *Text_Edit, direction: int, style: Text_Style, extend: bool = false) {
+    defer touch(edit);
+    buffer := *edit.buffer;
+
+    if !extend && has_selection(edit) {
+        start, end := selection_range(edit);
+        line := line_of_offset(buffer, start);
+        target := ifx direction < 0 then start else end;
+
+        // On one line, the side shown to the left may be either end.
+        if line == line_of_offset(buffer, end) {
+            text := line_text(buffer, line);
+            first := line_start(buffer, line);
+            start_x := text_offset_x(*ui.text, text, start - first, style);
+            end_x := text_offset_x(*ui.text, text, end - first, style);
+
+            if (end_x < start_x) == (direction < 0) target = end;
+            else target = start;
+        }
+
+        move_caret(edit, target);
+
+        return;
+    }
+
+    line := line_of_offset(buffer, edit.cursor);
+    first := line_start(buffer, line);
+    text := line_text(buffer, line);
+    local := edit.cursor - first;
+    offset, moved := caret_step(*ui.text, text, local, style, direction);
+    target := first + offset;
+
+    // At the edge of the line: its start leads to the line before, its end to the next.
+    if !moved {
+        before := local == 0 && (direction < 0 || local != text.count);
+
+        if before && line > 0 target = line_end(buffer, line - 1);
+        else if !before && local == text.count && line + 1 < line_count(buffer) target = line_start(buffer, line + 1);
+    }
+
+    move_caret(edit, target, extend);
+}
+
 // Select the word around `offset`.
 //
 // - edit: the text being edited.
@@ -838,9 +902,11 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
 
     if event.key == {
         case .ARROW_LEFT;
-            move_by(edit, ifx line_unit then Edit_Unit.LINE else (ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER), -1, extend);
+            if line_unit || word move_by(edit, ifx line_unit then Edit_Unit.LINE else .WORD, -1, extend);
+            else move_visually(ui, edit, -1, style, extend);
         case .ARROW_RIGHT;
-            move_by(edit, ifx line_unit then Edit_Unit.LINE else (ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER), 1, extend);
+            if line_unit || word move_by(edit, ifx line_unit then Edit_Unit.LINE else .WORD, 1, extend);
+            else move_visually(ui, edit, 1, style, extend);
         case .ARROW_UP;
             if mac && mods.super move_by(edit, .DOCUMENT, -1, extend);
             else if single move_by(edit, .DOCUMENT, -1, extend);
@@ -1344,6 +1410,8 @@ editor_paint :: (ui: *UI_State, node: *Node) {
     text_left := inner.x + gutter - edit.scroll_x;
     spans: [..] Highlight_Span;
     spans.allocator = temp;
+    extents: [..] Text_Extent;
+    extents.allocator = temp;
 
     caret_line := line_of_offset(*edit.buffer, edit.cursor);
 
@@ -1363,23 +1431,31 @@ editor_paint :: (ui: *UI_State, node: *Node) {
 
             from := max(mark.start, ls) - ls;
             to := min(mark.end, le) - ls;
-            x0 := text_left + text_offset_x(*ui.text, text, from, style);
-            x1 := text_left + text_offset_x(*ui.text, text, to, style);
 
-            if mark.underline {
-                // A four-point wave, clipped before emitting its one-point segments.
-                // Long offscreen diagnostic ranges must not grow the display list.
-                wave_end := min(x0 + max(x1 - x0, 4), rect.x + rect.w);
-                x := max(x0, rect.x);
+            // An empty mark (a diagnostic at a point) still shows, at its caret place.
+            array_reset_keeping_memory(*extents);
+            range_extents(*ui.text, text, from, to, style, *extents);
+            if !extents.count array_add(*extents, .{ text_offset_x(*ui.text, text, from, style), 0 });
 
-                while x < wave_end {
-                    phase := (cast(int) (x - x0)) & 3;
-                    drop := ifx phase <= 2 then phase else 1;
-                    draw_rect(ui, .{ x, y + metrics.line_height - 4 + drop, min(1.0, wave_end - x), 1 }, mark.color);
-                    x += 1;
+            for extents {
+                x0 := text_left + it.x;
+                x1 := x0 + it.width;
+
+                if mark.underline {
+                    // A four-point wave, clipped before emitting its one-point segments.
+                    // Long offscreen diagnostic ranges must not grow the display list.
+                    wave_end := min(x0 + max(x1 - x0, 4), rect.x + rect.w);
+                    x := max(x0, rect.x);
+
+                    while x < wave_end {
+                        phase := (cast(int) (x - x0)) & 3;
+                        drop := ifx phase <= 2 then phase else 1;
+                        draw_rect(ui, .{ x, y + metrics.line_height - 4 + drop, min(1.0, wave_end - x), 1 }, mark.color);
+                        x += 1;
+                    }
+                } else {
+                    draw_rect(ui, .{ x0, y, max(x1 - x0, 4), metrics.line_height }, mark.color);
                 }
-            } else {
-                draw_rect(ui, .{ x0, y, max(x1 - x0, 4), metrics.line_height }, mark.color);
             }
         }
 
@@ -1387,42 +1463,29 @@ editor_paint :: (ui: *UI_State, node: *Node) {
         if sel_end > sel_start && sel_end > ls && sel_start <= le {
             from := max(sel_start, ls) - ls;
             to := min(sel_end, le) - ls;
-            x0 := text_left + text_offset_x(*ui.text, text, from, style);
-            x1 := text_left + text_offset_x(*ui.text, text, to, style);
 
-            if sel_end > le x1 += glyph_advance(*ui.text, #char " ", style) / 2;
+            // One rectangle per stretch: a range that crosses a change of direction shows in pieces.
+            array_reset_keeping_memory(*extents);
+            range_extents(*ui.text, text, from, to, style, *extents);
 
-            draw_rect(ui, .{ x0, y, max(x1 - x0, 2), metrics.line_height }, t.selection);
+            for extents draw_rect(ui, .{ text_left + it.x, y, max(it.width, 2), metrics.line_height }, t.selection);
+
+            // The line break it covers, after the line's end, or a caret-wide mark on an empty stretch.
+            if sel_end > le || !extents.count {
+                x := text_left + text_offset_x(*ui.text, text, to, style);
+                w := ifx sel_end > le then glyph_advance(*ui.text, #char " ", style) / 2 else 2.0;
+                draw_rect(ui, .{ x, y, w, metrics.line_height }, t.selection);
+            }
         }
 
         // The line's text, in runs of one colour.
         if options.highlight {
-            array_reset(*spans);
+            array_reset_keeping_memory(*spans);
             options.highlight(text, *spans);
         }
 
-        x := text_left;
-        position := 0;
-
-        for span: spans {
-            if span.start < position || span.end > text.count || span.end <= span.start continue;
-
-            if span.start > position {
-                x = text_left + text_offset_x(*ui.text, text, position, style);
-                x += draw_text(ui, x, y, string.{ span.start - position, text.data + position }, style);
-            }
-
-            x = text_left + text_offset_x(*ui.text, text, span.start, style);
-            coloured := style;
-            coloured.color = span.color;
-            x += draw_text(ui, x, y, string.{ span.end - span.start, text.data + span.start }, coloured);
-            position = span.end;
-        }
-
-        if position < text.count {
-            x = text_left + text_offset_x(*ui.text, text, position, style);
-            draw_text(ui, x, y, string.{ text.count - position, text.data + position }, style);
-        }
+        // The line is shaped whole, so colours never split a ligature or reorder right-to-left text.
+        draw_highlighted(ui, text_left, y, text, style, spans);
 
         if options.line_numbers {
             number := tprint("%", line + 1);
@@ -1509,6 +1572,27 @@ without_breaks :: (text: string) -> string {
 }
 
 // Layout constants of the editing widgets, in points and seconds.
+
+// Draws one line shaped as a whole, each glyph in the colour of the span its cluster starts in, or in
+// `style`'s outside every span.
+draw_highlighted :: (ui: *UI_State, x: float, y: float, line: string, style: Text_Style, spans: [] Highlight_Span) {
+    baseline := y + font_metrics(*ui.text, style.font, style.size).ascent;
+    run := shaped_run(*ui.text, line, style);
+
+    for run.glyphs {
+        start := run.clusters[it.cluster].start;
+        color := style.color;
+
+        for span: spans {
+            if start >= span.start && start < span.end {
+                color = span.color;
+                break;
+            }
+        }
+
+        add_glyph(ui, x, baseline, it, color);
+    }
+}
 
 FIELD_MIN_WIDTH :: 120;
 GUTTER_PADDING :: 20;

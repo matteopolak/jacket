@@ -2,8 +2,10 @@
 //
 // - [normalize] and [is_normalized] for the four normalization forms.
 // - [code_point_width] and [string_width] for the terminal columns text takes.
-// - [segments] and [next_segment] for grapheme cluster, word and sentence boundaries, with
+// - [segments] and [next_segment] for grapheme cluster, word and sentence boundaries and line break
+//   opportunities (UAX #14), with
 //   [next_grapheme], [previous_grapheme] and [grapheme_count] for moving a cursor by characters.
+// - [bidi_levels] and [bidi_runs] for the order of bidirectional text (UAX #9).
 //
 // ```jai
 // count, error := grapheme_count("e\xcc\x81te\xcc\x81");
@@ -16,9 +18,9 @@
 // assert(text == "\xc3\xa9t\xc3\xa9");
 // ```
 //
-// Offsets are bytes, and every procedure borrows its input. Nothing allocates except `normalize`,
-// which appends to the caller's builder. Inputs and outputs are bounded by
-// [Unicode_Options]; error messages are static.
+// Offsets are bytes, and every procedure borrows its input. Nothing allocates except `normalize` and
+// `bidi_runs`, which append to the caller's builder or array, and `bidi_levels`. Inputs and outputs
+// are bounded by [Unicode_Options]; error messages are static.
 
 // A Unicode normalization form: canonical composition (`NFC`) or decomposition (`NFD`), or the
 // compatibility variants (`NFKC`, `NFKD`).
@@ -313,6 +315,9 @@ string_width :: (text: string, options: Unicode_Options = .{}) -> s64, Unicode_E
 }
 
 #load "segmentation.jai";
+#load "line_break.jai";
+#load "bidi.jai";
+#load "layout_data.jai";
 #load "properties_data.jai";
 #load "width_data.jai";
 #load "normalization_data.jai";

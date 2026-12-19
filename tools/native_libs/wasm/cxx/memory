@@ -1,0 +1,9 @@
+// <memory>: `std::addressof`, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_MEMORY
+#define JAI_WASM_MEMORY
+#include <utility>
+namespace std {
+template <class T> constexpr T *addressof(T &t) noexcept { return __builtin_addressof(t); }
+template <class T> const T *addressof(const T &&) = delete;
+}
+#endif

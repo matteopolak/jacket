@@ -1,0 +1,45 @@
+// <algorithm>: `std::min`, `std::max`, `std::sort` (a heap sort) and `std::upper_bound`, for the
+// freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_ALGORITHM
+#define JAI_WASM_ALGORITHM
+#include <utility>
+namespace std {
+template <class T> constexpr const T &min(const T &a, const T &b) { return b < a ? b : a; }
+template <class T> constexpr const T &max(const T &a, const T &b) { return a < b ? b : a; }
+
+template <class I, class C> void jai_wasm_sift_down(I first, long root, long count, C less) {
+    for (;;) {
+        long child = 2 * root + 1;
+        if (child >= count) return;
+        if (child + 1 < count && less(first[child], first[child + 1])) child++;
+        if (!less(first[root], first[child])) return;
+        std::swap(first[root], first[child]);
+        root = child;
+    }
+}
+template <class I, class C> void sort(I first, I last, C less) {
+    long count = (long) (last - first);
+    for (long root = count / 2 - 1; root >= 0; root--) jai_wasm_sift_down(first, root, count, less);
+    for (long end = count - 1; end > 0; end--) {
+        std::swap(first[0], first[end]);
+        jai_wasm_sift_down(first, 0, end, less);
+    }
+}
+template <class I> void sort(I first, I last) {
+    sort(first, last, [](const decltype(*first) &a, const decltype(*first) &b) { return a < b; });
+}
+template <class I, class T, class C> I upper_bound(I first, I last, const T &value, C less) {
+    long count = (long) (last - first);
+    while (count > 0) {
+        long half = count / 2;
+        I middle = first + half;
+        if (!less(value, *middle)) { first = middle + 1; count -= half + 1; }
+        else count = half;
+    }
+    return first;
+}
+template <class I, class T> I upper_bound(I first, I last, const T &value) {
+    return upper_bound(first, last, value, [](const T &a, const decltype(*first) &b) { return a < b; });
+}
+}
+#endif

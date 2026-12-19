@@ -1,0 +1,12 @@
+// <new>: placement new, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_NEW
+#define JAI_WASM_NEW
+#include <stddef.h>
+inline void *operator new(size_t, void *place) noexcept { return place; }
+inline void *operator new[](size_t, void *place) noexcept { return place; }
+inline void operator delete(void *, void *) noexcept {}
+inline void operator delete[](void *, void *) noexcept {}
+namespace std {
+struct nothrow_t { explicit nothrow_t() = default; };
+}
+#endif

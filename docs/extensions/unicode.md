@@ -1,8 +1,8 @@
 # Unicode
 
-`Extensions/Unicode` implements NFC, NFD, NFKC and NFKD normalization, and the default extended grapheme, word and sentence rules, for UCD 17.0.0. It follows the [normalization](https://www.unicode.org/reports/tr15/tr15-57.html) and [segmentation](https://www.unicode.org/reports/tr29/tr29-47.html) specifications.
+`Extensions/Unicode` implements NFC, NFD, NFKC and NFKD normalization, the default extended grapheme, word and sentence rules, line breaking and the bidirectional algorithm, for UCD 17.0.0. It follows the [normalization](https://www.unicode.org/reports/tr15/tr15-57.html), [segmentation](https://www.unicode.org/reports/tr29/tr29-47.html), [line breaking](https://www.unicode.org/reports/tr14/) and [bidirectional](https://www.unicode.org/reports/tr9/) specifications.
 
-Line breaking, locale tailoring, dictionary segmentation, collation, case folding, BiDi and IDNA are outside this module.
+Locale tailoring, dictionary segmentation, collation, case folding and IDNA are outside this module.
 
 ```jai
 #import "Basic";
@@ -47,6 +47,33 @@ Ordinary normalization preserves canonical equivalence, including arbitrarily lo
 
 - Word segments include whitespace and punctuation.
 - Sentence rules include closing punctuation and trailing whitespace. They do not interpret abbreviations semantically.
+- `.LINE` segments end where a line may break, after any spaces. The iterator's `mandatory` is true when a segment ends at a hard line break. Scripts written without spaces, such as Thai, break only at spaces, since the module has no dictionary.
+
+```jai
+text := "Hello, world!\nBye";
+iter := segments(text, .LINE);
+while true {
+    start, end, more := next_segment(*iter);
+    if !more break;
+    // "Hello, " then "world!\n" (iter.mandatory is true) then "Bye"
+}
+```
+
+## Bidirectional text
+
+`bidi_levels(text, direction)` resolves the embedding level of every byte, splitting the text into paragraphs at paragraph separators; free the result with `free`. A line of one paragraph, once you know where it ends, goes to `bidi_runs`, which appends the line's runs in the order they show from left to right. A run with an odd level reads right to left.
+
+```jai
+levels, error := bidi_levels("abc \xd7\x90\xd7\x91", .AUTO);
+defer free(*levels);
+runs: [..] Bidi_Run;
+defer array_free(runs);
+bidi_runs(levels, 0, levels.text.count, *runs); // 0..4 at level 0, then 4..8 at level 1
+```
+
+`bidi_class(cp)` gives a character's class. Mirrored glyphs are the shaper's job.
+
+The line break and bidi table, `layout_data.jai`, comes from the same generator. The conformance tests run `LineBreakTest.txt`, `BidiTest.txt` and `BidiCharacterTest.txt` in full.
 
 ## Graphemes
 

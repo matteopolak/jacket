@@ -1,6 +1,6 @@
 // Text with real fonts: families found by name among the project's font files and the installed ones,
-// and the layout that turns a `Text` into glyph quads. Glyphs are signed distance fields
-// (`Font_Module.get_sdf_glyph`), measured in ems, so one glyph serves every size and the layout needs
+// and the layout that turns a `Text` into glyph quads. Each line is shaped (`Font_Module.shaped_sdf_run`) and its
+// glyphs are signed distance fields, measured in ems, so one glyph serves every size and the layout needs
 // no GPU.
 
 // The game's fonts: one text system, the faces loaded so far and the families it can find.
@@ -204,11 +204,19 @@ Text_Layout :: struct {
     overflowed: bool; // some text did not fit the box (it was cut, ended with "…" or shrunk)
 }
 
+// How far text with no box may grow from its anchor before it wraps, on each side; 0 does not wrap.
+// Text anchored on its left (`.LEFT`, or `.START` in left-to-right text) grows into `right`; text anchored
+// on its right (`.RIGHT`, or `.START` in right-to-left text) into `left`. Centered text does not wrap.
+Text_Wrap :: struct {
+    right: float;
+    left: float;
+}
+
 // Lay out `text` into `layout`, which is cleared first. The arrays use `context.allocator`.
 //
 // - fonts: the game's fonts.
 // - text: the text and its style.
-// - wrap: the width to wrap at when the box has none; 0 does not wrap.
+// - wrap: the room to wrap in when the box has none, by the side the text grows into.
 // - layout: where the quads go.
 //
 // ```jai
@@ -217,10 +225,10 @@ Text_Layout :: struct {
 // defer free(*fonts);
 // layout: Text_Layout;
 // defer array_free(layout.quads);
-// layout_text(*fonts, .{ text = "hello world", size = 10, box = .{ 40, 0 } }, 0, *layout);
+// layout_text(*fonts, .{ text = "hello world", size = 10, box = .{ 40, 0 } }, .{}, *layout);
 // assert(layout.lines == 2); // "hello" is 30 wide, so "world" wraps
 // ```
-layout_text :: (fonts: *Game_Fonts, text: Text, wrap: float, layout: *Text_Layout) {
+layout_text :: (fonts: *Game_Fonts, text: Text, wrap: Text_Wrap, layout: *Text_Layout) {
     start_fonts(fonts);
     array_reset_keeping_memory(*layout.quads);
 
@@ -228,9 +236,11 @@ layout_text :: (fonts: *Game_Fonts, text: Text, wrap: float, layout: *Text_Layou
     items.allocator = temp;
     base := font_for(fonts, text.font, text.weight, text.italic);
 
-    gather_items(fonts, text, base, *items);
+    plain := gather_items(fonts, text, base, *items);
 
-    width := ifx text.box.x > 0 then text.box.x else wrap;
+    // The first paragraph's direction says which side of the block the anchor is on.
+    block_rtl := first_rtl(items);
+    width := ifx text.box.x > 0 then text.box.x else wrap_room(wrap, text.align, block_rtl);
     size := text.size;
     lines: [..] Text_Line;
     lines.allocator = temp;
@@ -267,7 +277,8 @@ layout_text :: (fonts: *Game_Fonts, text: Text, wrap: float, layout: *Text_Layou
     content_height := allowed * line_step;
     block_height := ifx text.box.y > 0 then text.box.y else content_height;
 
-    left := -block_width * side_fraction(cast(int) text.align);
+    // The block's anchor follows the first line's direction, each line its own paragraph's.
+    left := -block_width * align_fraction(text.align, block_rtl);
     top := -block_height * side_fraction(cast(int) text.vertical);
     first_top := top + (block_height - content_height) * side_fraction(cast(int) text.vertical);
 
@@ -294,59 +305,77 @@ layout_text :: (fonts: *Game_Fonts, text: Text, wrap: float, layout: *Text_Layou
     has_shadow := shadow.a > 0 && (text.shadow_offset.x != 0 || text.shadow_offset.y != 0);
     has_outline := outline.a > 0 && text.outline_width > 0;
 
+    spacing := text.letter_spacing * size;
+
+    // One glyph's quad, with its shadow and outline, from its pen position `x` on the line at `baseline`.
+    add_glyph :: (x: float, baseline: float, glyph: Font_Module.Sdf_Glyph, color: Color) #expand {
+        quad := Text_Quad.{
+            x = x + glyph.left * `size,
+            y = baseline - glyph.top * `size,
+            w = glyph.width * `size,
+            h = glyph.height * `size,
+            uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 },
+            color = color,
+            edge = FILL_EDGE,
+        };
+
+        quad.color.a *= `opacity;
+
+        outline_edge := FILL_EDGE;
+        if `has_outline outline_edge = edge_at(-`text.outline_width, glyph.spread);
+
+        if `clip && !crop(*quad, `left, `top, `clip_right, `clip_bottom) return;
+
+        if `has_shadow {
+            dropped := quad;
+            dropped.x += `text.shadow_offset.x * `size;
+            dropped.y += `text.shadow_offset.y * `size;
+            dropped.color = `shadow;
+            dropped.edge = outline_edge;
+            array_add(*`shadows, dropped);
+        }
+
+        if `has_outline {
+            ring := quad;
+            ring.color = `outline;
+            ring.edge = outline_edge;
+            array_add(*`outlines, ring);
+        }
+
+        array_add(*`letters, quad);
+    }
+
     for line_index: 0..allowed - 1 {
         line := lines[line_index];
-        pen := left + (block_width - line.width) * side_fraction(cast(int) text.align);
+        rtl := line_rtl(items, line);
+        pen := left + (block_width - line.width) * align_fraction(text.align, rtl);
         baseline := first_baseline + line_index * line_step;
 
-        for i: line.first..line.first + line.count {
-            item: Text_Item;
+        // The ellipsis ends the line on its end side: the left in right-to-left text.
+        if rtl && line.has_extra {
+            if line.extra.glyph.visible add_glyph(pen, baseline, line.extra.glyph, line.extra.color);
+            pen += line.extra.advance * size + spacing;
+        }
 
-            if i < line.first + line.count item = items[i];
-            else if line.has_extra item = line.extra;
-            else break;
+        // The line is shaped without the spaces it ends with, which show nothing.
+        end := line.first + line.count;
 
-            glyph := item.glyph;
+        while end > line.first && items[end - 1].space end -= 1;
 
-            if glyph.visible {
-                quad := Text_Quad.{
-                    x = pen + glyph.left * size,
-                    y = baseline - glyph.top * size,
-                    w = glyph.width * size,
-                    h = glyph.height * size,
-                    uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 },
-                    color = item.color,
-                    edge = FILL_EDGE,
-                };
+        if end > line.first {
+            run := shape_items(fonts, plain, items, line.first, end, ifx rtl then .RIGHT_TO_LEFT else .LEFT_TO_RIGHT);
+            start := items[line.first].byte;
 
-                quad.color.a *= opacity;
-
-                outline_edge := FILL_EDGE;
-                if has_outline outline_edge = edge_at(-text.outline_width, glyph.spread);
-
-                if !clip || crop(*quad, left, top, clip_right, clip_bottom) {
-                    if has_shadow {
-                        dropped := quad;
-                        dropped.x += text.shadow_offset.x * size;
-                        dropped.y += text.shadow_offset.y * size;
-                        dropped.color = shadow;
-                        dropped.edge = outline_edge;
-                        array_add(*shadows, dropped);
-                    }
-
-                    if has_outline {
-                        ring := quad;
-                        ring.color = outline;
-                        ring.edge = outline_edge;
-                        array_add(*outlines, ring);
-                    }
-
-                    array_add(*letters, quad);
-                }
+            for run.glyphs {
+                // Letter spacing goes after every cluster, in the order they show.
+                item := items[item_at(items, line.first, end, start + run.clusters[it.cluster].start)];
+                add_glyph(pen + it.x * size + it.cluster * spacing, baseline - it.y * size, it.glyph, item.color);
             }
 
-            pen += (item.advance + text.letter_spacing) * size;
+            pen += run.width * size + run.clusters.count * spacing;
         }
+
+        if !rtl && line.has_extra && line.extra.glyph.visible add_glyph(pen, baseline, line.extra.glyph, line.extra.color);
     }
 
     // Shadows under outlines under letters.
@@ -374,15 +403,21 @@ SHRINK_FACTOR :: 0.92;
 
 ELLIPSIS :: 0x2026;
 
-// One character to place: its glyph, how far it moves the pen (in ems, kerning included) and its color.
+// One character of the text, the markup taken out: where it is in the plain text, its font, how far it
+// moves the pen (in ems) and its color. A shaped cluster's width is its first character's advance, and
+// the others in it have none, so kerning, ligatures and joined letters measure as they draw.
 Text_Item :: struct {
     code: u32;
+    byte: int; // where it starts in the plain text
+    bytes: int;
     font: Font_Module.Font_Id;
-    glyph: Font_Module.Sdf_Glyph;
+    glyph: Font_Module.Sdf_Glyph; // only for the ellipsis, which is not shaped
     advance: float;
     color: Color;
     newline: bool;
     space: bool;
+    spaced: bool; // it starts a cluster, so letter spacing follows it
+    rtl: bool; // its paragraph reads right to left
 }
 
 // A run of items on one line, then `extra` (the ellipsis) when it has one.
@@ -489,23 +524,15 @@ vertical_metrics :: (fonts: *Game_Fonts, font: Font_Module.Font_Id) -> ascent: f
     return metrics.ascent / Font_Module.SDF_PIXELS, metrics.descent / Font_Module.SDF_PIXELS;
 }
 
-// Kerning between two characters of a font, in ems.
-kerning_em :: (fonts: *Game_Fonts, font: Font_Module.Font_Id, left: u32, right: u32) -> float {
-    if !left return 0;
-
-    style := Font_Module.Text_Style.{ font = font, size = Font_Module.SDF_PIXELS };
-
-    return Font_Module.pair_kerning(*fonts.text, left, right, style) / Font_Module.SDF_PIXELS;
-}
-
-// The characters of `text`, each with its font and color, the markup taken out.
-gather_items :: (fonts: *Game_Fonts, text: Text, base: Font_Module.Font_Id, items: *[..] Text_Item) {
+// The characters of `text`, each with its font and color, measured; returns the text without its markup
+// (in temporary storage), which the items point into.
+gather_items :: (fonts: *Game_Fonts, text: Text, base: Font_Module.Font_Id, items: *[..] Text_Item) -> string {
     bold := 0;
     italic := 0;
     colors: [..] Color;
     colors.allocator = temp;
-    previous: u32;
-    previous_font := base;
+    plain: [..] u8;
+    plain.allocator = temp;
     s := text.text;
     i := 0;
 
@@ -546,23 +573,82 @@ gather_items :: (fonts: *Game_Fonts, text: Text, base: Font_Module.Font_Id, item
 
         item: Text_Item;
         item.code = code;
+        item.byte = plain.count;
         item.font = font;
         item.color = ifx colors.count then colors[colors.count - 1] else text.color;
         item.newline = code == #char "\n";
         item.space = code == #char " " || code == #char "\t";
 
-        if !item.newline {
-            item.glyph = Font_Module.get_sdf_glyph(*fonts.text, code, font);
-            item.advance = item.glyph.advance;
+        encoded: [4] u8;
 
-            if previous && previous_font == font items.*[items.count - 1].advance += kerning_em(fonts, font, previous, code);
-        }
+        item.bytes = Utf8.encode(code, encoded.data);
+        for 0..item.bytes - 1 array_add(*plain, encoded[it]);
 
         array_add(items, item);
-
-        previous = ifx item.newline then 0 else code;
-        previous_font = font;
     }
+
+    text_plain := string.{ plain.count, plain.data };
+
+    // Each paragraph is shaped once to measure it.
+    first := 0;
+
+    while first < items.count {
+        end := first;
+        while end < items.count && !items.*[end].newline end += 1;
+
+        if end > first {
+            run := shape_items(fonts, text_plain, items.*, first, end);
+            start := items.*[first].byte;
+
+            for run.clusters {
+                item := *items.*[item_at(items.*, first, end, start + it.start)];
+                item.advance += it.width;
+                item.spaced = true;
+            }
+
+            for k: first..end - 1 items.*[k].rtl = run.rtl;
+        }
+
+        first = end + 1;
+    }
+
+    return text_plain;
+}
+
+// The shaped run of items `first` to `end` (not included), with each one's font, in a paragraph of
+// `direction` (`.AUTO`: its first strong letter's).
+shape_items :: (fonts: *Game_Fonts, plain: string, items: [..] Text_Item, first: int, end: int, direction := Font_Module.Unicode_Text.Text_Direction.AUTO) -> *Font_Module.Sdf_Run {
+    spans: [..] Font_Module.Font_Span;
+    spans.allocator = temp;
+
+    start := items[first].byte;
+    last := items[end - 1];
+
+    for k: first..end - 1 {
+        if !spans.count || spans[spans.count - 1].font != items[k].font array_add(*spans, .{ items[k].byte - start, items[k].font });
+    }
+
+    return Font_Module.shaped_sdf_run(*fonts.text, .{ last.byte + last.bytes - start, plain.data + start }, spans, direction);
+}
+
+// The item among `first` to `end` (not included) that the plain text's byte `byte` is part of.
+item_at :: (items: [..] Text_Item, first: int, end: int, byte: int) -> int {
+    low := first;
+    high := end - 1;
+
+    while low < high {
+        middle := (low + high + 1) / 2;
+
+        if items[middle].byte <= byte low = middle;
+        else high = middle - 1;
+    }
+
+    return low;
+}
+
+// How far an item moves the pen with `spacing` ems of letter spacing, in ems.
+step :: (item: Text_Item, spacing: float) -> float {
+    return item.advance + ifx item.spaced then spacing else 0;
 }
 
 // Applies one markup tag; false when `tag` is not one, so it stays as text.
@@ -636,7 +722,7 @@ break_lines :: (items: [..] Text_Item, size: float, spacing: float, width: float
         x := 0.0;
 
         for j: `line.first..`line.first + `line.count - 1 {
-            x += (`items[j].advance + `spacing) * `size;
+            x += step(`items[j], `spacing) * `size;
             if !`items[j].space `line.width = x - `spacing * `size;
         }
 
@@ -659,7 +745,7 @@ break_lines :: (items: [..] Text_Item, size: float, spacing: float, width: float
                 line.first = i + 1;
             } else {
                 line.count += 1;
-                pen += (item.advance + spacing) * size;
+                pen += step(item, spacing) * size;
             }
 
             i += 1;
@@ -671,7 +757,7 @@ break_lines :: (items: [..] Text_Item, size: float, spacing: float, width: float
         word := 0.0;
 
         while end < items.count && !items[end].space && !items[end].newline {
-            word += (items[end].advance + spacing) * size;
+            word += step(items[end], spacing) * size;
             end += 1;
         }
 
@@ -683,7 +769,7 @@ break_lines :: (items: [..] Text_Item, size: float, spacing: float, width: float
         }
 
         for j: i..end - 1 {
-            advance := (items[j].advance + spacing) * size;
+            advance := step(items[j], spacing) * size;
 
             if width > 0 && line.count > 0 && pen + advance - spacing * size > width + 0.001 {
                 finish();
@@ -737,7 +823,7 @@ end_with_ellipsis :: (fonts: *Game_Fonts, items: [..] Text_Item, font: Font_Modu
 line_width :: (items: [..] Text_Item, line: Text_Line, size: float, spacing: float) -> float {
     x := 0.0;
 
-    for j: line.first..line.first + line.count - 1 x += (items[j].advance + spacing) * size;
+    for j: line.first..line.first + line.count - 1 x += step(items[j], spacing) * size;
 
     return x - ifx line.count then spacing * size else 0;
 }
@@ -745,6 +831,48 @@ line_width :: (items: [..] Text_Item, line: Text_Line, size: float, spacing: flo
 // 0 for the start side, 0.5 for the middle and 1 for the end side of an alignment.
 side_fraction :: (value: int) -> float {
     return value * 0.5;
+}
+
+// How far across its room a line sits: 0 on the left, 0.5 in the middle, 1 on the right. `START` and
+// `END` follow `rtl`, the line's direction.
+align_fraction :: (align: Text_Align, rtl: bool) -> float {
+    if align == {
+        case .LEFT; return 0;
+        case .CENTER; return 0.5;
+        case .RIGHT; return 1;
+        case .START; return ifx rtl then 1.0 else 0.0;
+        case .END; return ifx rtl then 0.0 else 1.0;
+    }
+
+    return 0;
+}
+
+// Whether the text's first paragraph reads right to left.
+first_rtl :: (items: [..] Text_Item) -> bool {
+    for items if !it.newline return it.rtl;
+
+    return false;
+}
+
+// The room text with no box has to grow into: on the side away from its anchor.
+wrap_room :: (wrap: Text_Wrap, align: Text_Align, rtl: bool) -> float {
+    if align == {
+        case .LEFT; return wrap.right;
+        case .RIGHT; return wrap.left;
+        case .START; return ifx rtl then wrap.left else wrap.right;
+        case .END; return ifx rtl then wrap.right else wrap.left;
+        case .CENTER; return 0;
+    }
+
+    return 0;
+}
+
+// Whether a line reads right to left: its paragraph's direction. An empty line takes the one before it.
+line_rtl :: (items: [..] Text_Item, line: Text_Line) -> bool {
+    if line.first < items.count && !items[line.first].newline return items[line.first].rtl;
+    if line.first > 0 && line.first - 1 < items.count return items[line.first - 1].rtl;
+
+    return false;
 }
 
 // The atlas value at `distance` ems from the outline (negative is outside).

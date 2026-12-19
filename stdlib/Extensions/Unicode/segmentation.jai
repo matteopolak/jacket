@@ -1,8 +1,10 @@
-// Which Unicode boundaries [segments] finds: extended grapheme clusters, words or sentences.
+// Which Unicode boundaries [segments] finds: extended grapheme clusters, words, sentences, or the places a
+// line may break (UAX #14), where a segment is the text up to and including the spaces before a break.
 Segmentation :: enum u8 {
     GRAPHEME;
     WORD;
     SENTENCE;
+    LINE;
 }
 
 // Borrows its text and allocates nothing. Check `error` after iteration, including empty input.
@@ -13,6 +15,8 @@ Segment_Iterator :: struct {
     error: Unicode_Error;
     lookahead := -1;
     lookahead_class: S;
+    mandatory: bool; // `.LINE`: the last segment ends at a hard line break (a newline, or the end of a paragraph)
+    line: Line_State;
 }
 
 // Returns an iterator over the `kind` boundaries of `text`; advance it with [next_segment]. Word
@@ -35,14 +39,34 @@ Segment_Iterator :: struct {
 segments :: (text: string, kind: Segmentation, options: Unicode_Options = .{}) -> Segment_Iterator {
     result := Segment_Iterator.{ text = text, kind = kind };
     result.error = arguments_error(text, .NFC, options);
-    if cast(int) kind > 2 result.error = .{ .INVALID_ARGUMENT, "invalid segmentation kind", 0 };
+    if cast(int) kind > 3 result.error = .{ .INVALID_ARGUMENT, "invalid segmentation kind", 0 };
     return result;
 }
 
 // Returns the byte range `[start, end)` of the next segment and true, or false at the end or on an
 // error; check `iter.error` after the loop to tell them apart. See [segments] for an example.
+//
+// With `.LINE`, a segment ends where a line may break, after the spaces there, and `iter.mandatory` says
+// whether the line must break there:
+//
+// ```jai
+// iter := segments("one two\nthree", .LINE);
+// ends: [..] int;
+// defer array_free(ends);
+// hard: [..] bool;
+// defer array_free(hard);
+// while true {
+//     _, end, more := next_segment(*iter);
+//     if !more break;
+//     array_add(*ends, end);
+//     array_add(*hard, iter.mandatory);
+// }
+// assert(ends.count == 3 && ends[0] == 4 && ends[1] == 8 && hard[1] && !hard[0] && !hard[2]);
+// ```
 next_segment :: (iter: *Segment_Iterator) -> start: int, end: int, more: bool {
     if iter.error.kind != .NONE || iter.offset >= iter.text.count return iter.offset, iter.offset, false;
+
+    if iter.kind == .LINE return next_line(iter);
 
     start = iter.offset;
     state: Break_State;

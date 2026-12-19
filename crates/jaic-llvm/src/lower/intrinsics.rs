@@ -610,20 +610,31 @@ impl<'ctx> Backend<'ctx, '_> {
 
         match op {
             Intrinsic::CpuId => {
-                if !self.arch.is_x86_64() {
-                    return Err("CPUID requires an x86-64 target".into());
+                let x86 = self.arch == Arch::X86;
+
+                if !x86 && !self.arch.is_x86_64() {
+                    return Err("CPUID requires an x86-64 or i686 target".into());
                 }
 
                 let i32t = self.ctx.i32_type();
                 let outputs = self.ctx.struct_type(&[i32t.into(); 4], false);
                 let ty = self.fn_type(Some(outputs.into()), &[i32t.into(); 2], false);
-                // Tied EAX/ECX inputs select leaf/subleaf. LLVM owns saving EBX under
-                // each platform ABI. Side effects and the memory clobber retain
-                // the architectural serialization boundary through optimization.
-                let (text, constraints) = (
-                    "cpuid",
-                    "={ax},={bx},={cx},={dx},0,2,~{memory},~{dirflag},~{fpsr},~{flags}",
-                );
+                // Tied EAX/ECX inputs select leaf/subleaf. On x86-64 LLVM owns saving EBX under
+                // each platform ABI; on 32-bit x86 EBX holds the PIC base, so EBX's result goes
+                // through a register of the compiler's choice by swapping it in and out. Side
+                // effects and the memory clobber retain the architectural serialization boundary
+                // through optimization.
+                let (text, constraints) = if x86 {
+                    (
+                        "xchgl %ebx, $1\ncpuid\nxchgl %ebx, $1",
+                        "={ax},=&r,={cx},={dx},0,2,~{memory},~{dirflag},~{fpsr},~{flags}",
+                    )
+                } else {
+                    (
+                        "cpuid",
+                        "={ax},={bx},={cx},={dx},0,2,~{memory},~{dirflag},~{fpsr},~{flags}",
+                    )
+                };
                 let asm = self.ctx.create_inline_asm(
                     ty,
                     text.into(),

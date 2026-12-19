@@ -33,6 +33,14 @@ write_restricted_font :: (source: string, destination: string) -> bool {
     return found && write_entire_file(destination, data);
 }
 
+// Makes the folder of the test font the game's installed fonts, whatever the machine has installed: the test font is
+// not in a system folder on every platform.
+install_test_font :: (fonts: *Game_Fonts, folder: string) {
+    Font_Module.free(*fonts.installed);
+    fonts.installed = Font_Module.scan_font_folders(.[folder]);
+    fonts.installed_scanned = true;
+}
+
 // A folder of project fonts holding a restricted copy of the test font, and the font's family. The
 // folder's path is empty when there is no test font.
 restricted_font_folder :: () -> Files.Temp_Dir, string {
@@ -55,13 +63,16 @@ restricted_font_folder :: () -> Files.Temp_Dir, string {
 
 editor_fonts_list_the_default_then_project_then_installed_fonts :: () {
     folder, family := restricted_font_folder();
-    if !folder.path.count return;
+    if !expect(folder.path.count > 0, "no test font") return;
 
     defer Files.remove_temp_dir(*folder);
 
+    source_folder, _ := test_font_folder();
     fonts := real_fonts(folder.path);
 
     defer free(*fonts);
+
+    install_test_font(*fonts, source_folder);
 
     request: Pick_Request;
     current := add_font_choices(*request, *fonts, family);
@@ -105,19 +116,17 @@ editor_fonts_list_the_default_then_project_then_installed_fonts :: () {
     expect(pick_matches(request.items[1], "project"));
 
     for request.items expect(pick_matches(it, ""));
-} @test
+} @test @needs(.TEST_FONT)
 
 editor_fonts_the_inspector_picks_a_family_and_a_face :: (t: *Test) {
-    _, family := test_font_folder();
-    if !family.count {
-        skip(t, "no test font");
-        return;
-    }
+    source_folder, family := test_font_folder();
+    if !expect(family.count > 0, "no test font") return;
 
     rig: Editor_Rig;
 
     editor_ui_start(*rig);
     defer editor_ui_stop(*rig);
+    install_test_font(*rig.game.fonts, source_folder);
     defer reset_inspector_state();
 
     e := spawn_with(*rig.game.world, Name.{ intern("Sign") }, Transform.{}, Text.{ text = intern("Hello") });
@@ -172,4 +181,4 @@ editor_fonts_the_inspector_picks_a_family_and_a_face :: (t: *Test) {
     undo(rig.ed);
     chrome_settle(*rig);
     expect_equal(get(*rig.game.world, e, Text).font, "");
-} @test
+} @test @needs(.TEST_FONT)

@@ -1,0 +1,25 @@
+// <initializer_list>, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_INITIALIZER_LIST
+#define JAI_WASM_INITIALIZER_LIST
+#include <stddef.h>
+namespace std {
+template <class T> class initializer_list {
+    const T *first;
+    size_t length;
+    constexpr initializer_list(const T *first, size_t length) : first(first), length(length) {}
+public:
+    typedef T value_type;
+    typedef const T &reference;
+    typedef const T &const_reference;
+    typedef size_t size_type;
+    typedef const T *iterator;
+    typedef const T *const_iterator;
+    constexpr initializer_list() : first(nullptr), length(0) {}
+    constexpr size_t size() const { return length; }
+    constexpr const T *begin() const { return first; }
+    constexpr const T *end() const { return first + length; }
+};
+template <class T> constexpr const T *begin(initializer_list<T> list) { return list.begin(); }
+template <class T> constexpr const T *end(initializer_list<T> list) { return list.end(); }
+}
+#endif

@@ -33,11 +33,11 @@
 
 // Whether the x86 SHA procedures (`sha1rnds4`, `sha256rnds2`, ...) are safe to call: always where
 // they compute with ordinary operations (compile-time execution, arm64 and other architectures),
-// and on x86-64 where the processor has SHA-NI.
+// and on x86 and x86-64 where the processor has SHA-NI.
 can_call_x86_sha :: () -> bool {
     if #compile_time return true;
 
-    #if CPU == .X64 {
+    #if CPU == .X64 || ARCHITECTURE == .X86 {
         return cpu_features().sha;
     } else {
         return true;

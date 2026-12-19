@@ -10,6 +10,8 @@ Published test suites and large generated case files are not committed, with one
 PYTHONPATH=tools python3 tools/portable/build_portable.py data
 ```
 
+The tests that draw text (`--needs test_font`) read the font at `JAIC_TEST_FONT_PATH`; `PYTHONPATH=tools python3 tools/conformance/font/fetch.py` unpacks the pinned DejaVu Sans and prints its path.
+
 One suite alone: `PYTHONPATH=tools python3 tools/conformance/fetch.py json` (`fetch.py list` names the suites; each suite's own `fetch.py` also runs on its own). A test whose data is missing fails with that command; it never passes without its data. Without a network, the run stops with the download that failed. Once a download is in the cache, no network is needed.
 
 Downloads are kept in `$XDG_CACHE_HOME/jaic/` (`~/.cache/jaic/` by default), the same cache as the other pinned downloads. Delete a file there to download it again.

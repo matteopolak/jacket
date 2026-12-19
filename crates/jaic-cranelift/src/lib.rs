@@ -290,7 +290,13 @@ pub fn emit_objects(program: &mut Program, options: &Options, path: &Path) -> R<
         )?;
     }
 
-    for (&helper, &id) in &symbols.helpers {
+    // In the order of what each helper is, not the map's.
+    let mut helpers: Vec<(data::Helper, FuncId)> =
+        symbols.helpers.iter().map(|(&h, &id)| (h, id)).collect();
+
+    helpers.sort_by_cached_key(|(h, _)| format!("{h:?}"));
+
+    for (helper, id) in helpers {
         if let Some(code) = helper.machine_code(shared.arch) {
             defined.define(
                 &mut module,
@@ -857,7 +863,11 @@ fn compile_all(
         })
         .collect();
 
-    funcs.sort_by_key(|&(i, n)| (std::cmp::Reverse(n), i));
+    // Functions of one size go in the order of their symbolic keys, not of their numbers: a build
+    // that takes kept bodies numbers them in another order than the build that made them.
+    let keys = &shared.program.func_keys;
+
+    funcs.sort_by_key(|&(i, n)| (std::cmp::Reverse(n), keys.get(i).copied().unwrap_or(0), i));
     let mut tasks: Vec<&[(usize, usize)]> = Vec::new();
     let mut start = 0;
     let mut insts = 0;

@@ -1,0 +1,5 @@
+// <cstdint>: the C header, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_CSTDINT
+#define JAI_WASM_CSTDINT
+#include <stdint.h>
+#endif

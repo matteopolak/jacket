@@ -357,7 +357,7 @@
           ]
         },
         "Text": {
-          "text": "Network lab: a server-side bot collects replicated pickups. Host from the toolbar and join from a second editor (or run the showcase with --host and --join): clients receive the bot, the pickups and their counters without any hand-written messages.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "text": "Network lab: a server-side bot collects replicated pickups. Host from the toolbar and join from a second editor (or run the showcase with --host and --join): clients receive the bot, the pickups and their counters without any hand-written messages.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab   7 Type",
           "size": 15,
           "color": "#ffffffff",
           "screen_space": true

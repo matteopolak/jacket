@@ -1,0 +1,5 @@
+// <cstdarg>: the C header, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_CSTDARG
+#define JAI_WASM_CSTDARG
+#include <stdarg.h>
+#endif

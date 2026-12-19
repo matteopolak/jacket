@@ -1,0 +1,5 @@
+// <climits>: the C header, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_CLIMITS
+#define JAI_WASM_CLIMITS
+#include <limits.h>
+#endif

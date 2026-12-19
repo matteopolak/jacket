@@ -1,6 +1,8 @@
 //! Splitting the program into tasks and running them: each task lowers a run of functions with
-//! its own emitter and scratch memory, and the results are appended to the object in function
-//! order, so the output does not depend on the number of threads.
+//! its own emitter and scratch memory, and the results are appended to the object in the order of
+//! the functions' symbolic keys, so the output depends neither on the number of threads nor on the
+//! order the program numbered its functions in (a build that takes kept bodies numbers them in
+//! another order than the build that made them).
 use std::sync::Mutex;
 
 use jaic::ir::{Func, FuncId, Linkage};
@@ -20,14 +22,19 @@ use crate::x64::lower::X64Lower;
 /// IR instructions a task aims for.
 pub const INSTS_PER_TASK: usize = 2000;
 
-/// Runs of function indices, each about [`INSTS_PER_TASK`] instructions, in function order.
-pub fn plan_units(funcs: &[Option<Func>]) -> Vec<Vec<usize>> {
+/// Runs of function indices, each about [`INSTS_PER_TASK`] instructions, in the order of `keys`
+/// (`Program::func_keys`, indexed like `funcs`): what each function is, never where it was
+/// numbered.
+pub fn plan_units(funcs: &[Option<Func>], keys: &[u64]) -> Vec<Vec<usize>> {
     let mut units = Vec::new();
     let mut current = Vec::new();
     let mut insts = 0;
+    let mut order: Vec<usize> = (0..funcs.len()).collect();
 
-    for (i, f) in funcs.iter().enumerate() {
-        let Some(f) = f else {
+    order.sort_by_key(|&i| (keys.get(i).copied().unwrap_or(0), i));
+
+    for i in order {
+        let Some(f) = &funcs[i] else {
             continue;
         };
 
@@ -178,7 +185,7 @@ fn lower_unit<T: TargetLower>(
 }
 
 /// Lowers every function in `bodies` through the arm64 text emitter and appends the text to
-/// `sink` in function order. Returns the frame description of each function. A function that
+/// `sink` in the order of `units`. Returns the frame description of each function. A function that
 /// uses the SHA instructions is preceded by the directives that let the assembler take them.
 ///
 /// # Errors
@@ -232,7 +239,7 @@ pub fn compile_a64_text(
 }
 
 /// Lowers every function in `bodies` through the x86-64 text emitter and appends the text to
-/// `sink` in function order. Returns the frame description of each function.
+/// `sink` in the order of `units`. Returns the frame description of each function.
 ///
 /// # Errors
 /// The first function that fails, or an object error.
@@ -272,7 +279,7 @@ pub fn compile_x64_text(
 }
 
 /// Lowers every function in `bodies` through the binary encoder of `env.arch` and appends the
-/// machine code to `sink` in function order, with each function's relocations. Returns the frame
+/// machine code to `sink` in the order of `units`, with each function's relocations. Returns the frame
 /// description of each function. With `debug`, each function's debug record goes to the writer.
 ///
 /// # Errors

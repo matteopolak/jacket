@@ -137,11 +137,7 @@ pub fn require_all(names: &[&str]) -> bool {
 /// installed; panics instead on a [`strict`] host.
 #[must_use]
 pub fn require_pinned_llvm(name: &str) -> Option<PathBuf> {
-    let program = format!("{name}{}", std::env::consts::EXE_SUFFIX);
-    let found = jacket_config::llvm::bin_dirs(None)
-        .into_iter()
-        .map(|dir| dir.join(&program))
-        .find(|path| path.is_file());
+    let found = jacket_config::llvm::find(name, None);
 
     if found.is_none() {
         let note = format!(

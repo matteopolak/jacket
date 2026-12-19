@@ -1,0 +1,5 @@
+// <cstdio>: the C header, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_CSTDIO
+#define JAI_WASM_CSTDIO
+#include <stdio.h>
+#endif

@@ -1,0 +1,10 @@
+// <cstddef>, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_CSTDDEF
+#define JAI_WASM_CSTDDEF
+#include <stddef.h>
+namespace std {
+using ::size_t;
+using ::ptrdiff_t;
+typedef decltype(nullptr) nullptr_t;
+}
+#endif

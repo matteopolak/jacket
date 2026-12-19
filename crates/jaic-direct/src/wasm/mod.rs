@@ -389,7 +389,7 @@ fn lower_all<'a>(
     let extra = declare_extra(sink, program, &symbols, wasm64);
     let used = program.referenced_foreigns();
     let funcs = program.take_funcs();
-    let units = crate::units::plan_units(&funcs);
+    let units = crate::units::plan_units(&funcs, &program.func_keys);
 
     // Only the binary path writes debug information.
     let mut writer = match debug.filter(|_| binary) {

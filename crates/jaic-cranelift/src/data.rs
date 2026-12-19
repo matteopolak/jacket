@@ -917,6 +917,8 @@ fn mergeable(g: &jaic::ir::Global) -> bool {
 
 /// The helpers some function's lowering calls, so that only those are declared: an undefined
 /// symbol nothing refers to would still have to be found by the linker (`sin` is in `libm`).
+/// Sorted by what each helper is, not by the function that first called it, so the declarations
+/// do not follow the order the program numbered its functions in.
 fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
     use jaic::ir::{Inst, Intrinsic, Ty};
     let mut used = Vec::new();
@@ -1009,6 +1011,7 @@ fn helpers_used(program: &Program, arch: Arch) -> Vec<Helper> {
         }
     }
 
+    used.sort_by_cached_key(|h| format!("{h:?}"));
     used
 }
 

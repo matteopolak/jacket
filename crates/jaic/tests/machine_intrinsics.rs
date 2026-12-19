@@ -45,6 +45,19 @@ mod cpuid {
     }
 
     #[test]
+    fn cpuid_compiles_for_32_bit_x86() {
+        let mut options = Options::host();
+
+        jaic::target::select_os_cpu(&mut options, None, Some(TargetCpu::X86));
+        options.runtime_support = false;
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
+
+        if let Err(error) = c.compile_sources(&[ProgramSource::String(SOURCE.into())]) {
+            panic!("{}", error.render(&c.src.sources));
+        }
+    }
+
+    #[test]
     fn cpuid_rejects_non_x64_target() {
         for cpu in [TargetCpu::Arm64, TargetCpu::Wasm] {
             let mut options = Options::host();
