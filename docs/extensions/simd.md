@@ -2,7 +2,7 @@
 
 `Extensions/SIMD` provides portable fixed-width vectors. `Vector(T, N)` is `N` lanes of an integer or float type, at most 64 bytes in all. It supports lane-wise arithmetic, comparisons that produce a `Mask`, reductions, shuffles and byte table lookups.
 
-Results are identical on every target (interpreter, x86-64, arm64, wasm). Optimized native builds use vector instructions.
+Results are identical on every target (interpreter, x86-64, arm64, wasm). Optimized native builds use vector instructions, and the interpreter runs each comparison, arithmetic, bitwise and mask operation as a single step on the whole vector.
 
 ```jai
 SIMD :: #import "Extensions/SIMD";

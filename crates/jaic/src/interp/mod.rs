@@ -48,6 +48,7 @@ mod intrinsics;
 pub mod native_frame;
 use intrinsics::wide_int_is_fast;
 mod ir_fallback;
+mod lanes;
 mod last_error;
 pub mod line_cover;
 mod memory;

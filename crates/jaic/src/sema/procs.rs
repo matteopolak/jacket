@@ -3,6 +3,7 @@
 mod abi;
 mod drain;
 mod func;
+mod lanes;
 mod lowering;
 mod model;
 mod signature;
