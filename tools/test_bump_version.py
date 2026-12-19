@@ -40,6 +40,15 @@ class Bump(unittest.TestCase):
         self.assertTrue(changelog.startswith("# Changelog\n\n## [0.2.0] - 2026-02-02\n\n## [0.1.0]"))
         self.assertEqual(bv.disagreements(self.root), [])
 
+    def test_docs_console_captures_show_the_new_version(self):
+        book = self.root / "docs/book/start.md"
+        book.parent.mkdir(parents=True)
+        book.write_text("$ jacket run\n> hello  aarch64-apple-darwin . jaic 0.1.0\nThe jaic 0.1.00 line stays.\n")
+        (self.root / "docs/book/start.console.json").write_text('{"out": "jaic 0.1.0"}\n')
+        bv.bump(self.root, "0.2.0", "2026-02-02")
+        self.assertEqual(book.read_text(), "$ jacket run\n> hello  aarch64-apple-darwin . jaic 0.2.0\nThe jaic 0.1.00 line stays.\n")
+        self.assertEqual(bv.read(self.root, "docs/book/start.console.json"), '{"out": "jaic 0.2.0"}\n')
+
     def test_existing_changelog_section_is_kept(self):
         (self.root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.2.0] - 2026-01-05\n\nWritten.\n")
         bv.bump(self.root, "0.2.0", "2026-02-02")

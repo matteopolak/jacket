@@ -8,6 +8,8 @@
 Updates the root Cargo.toml `[workspace.package] version`, the path packages of Cargo.lock and
 fuzz/Cargo.lock that carry that version, and renames CHANGELOG.md's `## [Unreleased]` or `## Unreleased` heading to
 `## [X.Y.Z] - <today>` (or adds that header when there is no such section and none for X.Y.Z yet).
+It also rewrites the captured `jaic X.Y.Z` in the docs' console blocks, their captures and the readme
+pictures, which `jacket doc` checks against the compiler's version.
 It refuses notes that break tools/ci/check_changelog.py's length limits.
 The generated copies (jaifmt/version.jai, editors/nvim/lua/jai/version.lua) are rewritten by
 tools/generators/generate_version_files.py, which this runs last. editors/vscode/package.json is left
@@ -76,6 +78,24 @@ def bump_changelog(text, new, today):
     return text[:first] + header + text[first:]
 
 
+DOC_SUFFIXES = (".md", ".console.json", ".svg")
+
+
+def bump_docs(root, old, new):
+    """The docs files under `root` whose captured `jaic OLD` becomes `jaic NEW`, with their new text.
+
+    `bump_docs(root, "0.46.1", "0.47.0")` turns `hello  aarch64-apple-darwin . jaic 0.46.1` into `... jaic 0.47.0`.
+    """
+    pattern = re.compile(rf"\bjaic {re.escape(old)}\b")
+    edits = {}
+    for path in sorted((root / "docs").rglob("*")):
+        if path.is_file() and path.name.endswith(DOC_SUFFIXES):
+            text = path.read_text(encoding="utf-8")
+            if pattern.search(text):
+                edits[path.relative_to(root).as_posix()] = pattern.sub(f"jaic {new}", text)
+    return edits
+
+
 def bump(root, new, today=None):
     """Edit the files under `root`; returns the previous version."""
     if not SEMVER.fullmatch(new):
@@ -92,6 +112,7 @@ def bump(root, new, today=None):
     if problems := check_changelog.problems(changelog):
         raise SystemExit("CHANGELOG.md notes are too long (tools/ci/check_changelog.py):\n  " + "\n  ".join(problems))
     edits["CHANGELOG.md"] = bump_changelog(changelog, new, today)
+    edits.update(bump_docs(root, old, new))
     for rel, text in edits.items():
         (root / rel).write_text(text)
     generate_version_files.write(root)
