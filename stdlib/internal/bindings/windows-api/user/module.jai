@@ -3,3 +3,4 @@
 #assert OS == .WINDOWS, "These bindings require their native platform";
 
 #load "declarations/windows.jai";
+#load "extras.jai";
