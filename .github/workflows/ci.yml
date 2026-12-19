@@ -599,16 +599,18 @@ jobs:
         run: python3 tools/generators/check_generated.py --formatter target/jaifmt
       # The API reference builds and every intra-doc link in the doc comments resolves
       # (docs/tools/jacket-doc.md). Writes nothing; the release workflow publishes the site.
-      # The book's console blocks run `jacket fmt`, which finds the target/jaifmt the Jai
-      # format check built on PATH.
+      # The book's console blocks run `jacket fmt` and `jacket lint`, which start the `jaifmt`
+      # and `jailint` that sit next to `jacket`: the target/jaifmt the Jai format check built is
+      # copied there.
       - name: API reference links
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',jai,') && matrix.runner == 'ubuntu-24.04' }}
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
-          cargo build --locked -p jacket -p jaic-cli
+          cargo build --locked -p jacket -p jaic-cli -p jailint
           test -x target/jaifmt
-          PATH="$PWD/target:$PATH" target/debug/jacket doc --check
+          cp target/jaifmt target/debug/jaifmt
+          target/debug/jacket doc --check
       - name: Native Linux File_Watcher ownership and notifications
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && runner.os == 'Linux' && contains(matrix.parts, ',jai,') }}
         id: file-watcher-native
