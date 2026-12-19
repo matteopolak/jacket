@@ -102,12 +102,17 @@ fn the_empty_program_checks_within_budget() {
     let blocks = allocations("main :: () {}\n", "total");
 
     println!("total: {blocks} blocks");
-    // About 86 000 today, and 192 000 on Windows, whose standard library also loads the parts of the Windows
+    // About 84 500 today, and 192 000 on Windows, whose standard library also loads the parts of the Windows
     // declarations that `Basic` names (`types`, `kernel`, `enums` and `shell-api`: 29 000 lines of the 64 000).
+    // On x86-64 (macOS and Linux) the default allocator is the library's own heap (`default-heaps.jai` and
+    // `default-records.jai`, 490 lines) and not the thin wrapper over the C allocator that other CPUs load
+    // (`default-c.jai`, 131 lines): checking it costs about 6 800 blocks more, 91 300 today.
     // The standard library's `offset_of` calls are thousands, so a cost added to each one (recording where its
     // names are written for an editor) showed up in every compile as 20 000 blocks.
     let budget = if cfg!(windows) {
         200_000
+    } else if cfg!(target_arch = "x86_64") {
+        97_000
     } else {
         90_000
     };
