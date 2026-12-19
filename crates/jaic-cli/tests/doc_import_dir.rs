@@ -1,5 +1,4 @@
 //! `jaic -doc_comments` and `-doc_gaps` find imported modules through `-import_dir`.
-use std::process::Command;
 
 use test_support::TempDir;
 use test_support::repo::stdlib;
@@ -18,7 +17,7 @@ fn library(tag: &str) -> TempDir {
 }
 
 fn run(dir: &TempDir, flag: &str, import_dir: bool) -> String {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_jaic"));
+    let mut command = test_support::jaic!();
 
     command.env("JAIC_STDLIB", stdlib());
 

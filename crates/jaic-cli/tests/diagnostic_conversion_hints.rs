@@ -1,11 +1,8 @@
 //! The help on conversion and cast errors, as the command line prints it: the plain layout has
 //! the advice, the rich layouts show the changed code under it. See docs/maintainers/compiler/diagnostics.md.
 use std::path::Path;
-use std::process::Command;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 fn scratch(name: &str) -> TempDir {
     TempDir::new(name)
@@ -15,7 +12,7 @@ fn scratch(name: &str) -> TempDir {
 /// for the plain one).
 fn check_in(dir: &Path, source: &str, layout: &str) -> String {
     std::fs::write(dir.join("t.jai"), source).unwrap();
-    let mut command = Command::new(JAIC);
+    let mut command = test_support::jaic!();
 
     command
         .args(["-check", "t.jai", "-no_color"])

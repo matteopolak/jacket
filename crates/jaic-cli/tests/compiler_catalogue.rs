@@ -1,12 +1,12 @@
 //! Diagnostics for public compiler capabilities this compiler does not provide.
-use std::{path::PathBuf, process::Command};
+use std::path::PathBuf;
 
 use test_support::TempDir;
 
 #[test]
 fn quoted_insert_executes_its_local_assertions_and_rejects_local_duplicates() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .env("JAIC_STDLIB", root.join("stdlib"))
         .arg(root.join("tests/compiler/semantics/insert-same-scope-declarations.jai"))
         .arg("-interp")
@@ -19,7 +19,7 @@ fn quoted_insert_executes_its_local_assertions_and_rejects_local_duplicates() {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .env("JAIC_STDLIB", root.join("stdlib"))
         .arg(root.join("tests/compiler/semantics/insert-same-scope-duplicate-rejected.jai"))
         .arg("-check")
@@ -38,7 +38,7 @@ fn custom_iteration_remove_and_operator_values_preserve_semantics() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
 
     for name in ["custom-for-array-remove", "operator-name-values"] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .env("JAIC_STDLIB", root.join("stdlib"))
             .arg(root.join(format!("tests/compiler/semantics/{name}.jai")))
             .arg("-interp")
@@ -53,7 +53,7 @@ fn custom_iteration_remove_and_operator_values_preserve_semantics() {
         );
     }
 
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .env("JAIC_STDLIB", root.join("stdlib"))
         .arg(root.join("tests/compiler/semantics/custom-for-range-remove-rejected.jai"))
         .arg("-check")
@@ -78,7 +78,7 @@ fn an_operator_declared_beside_its_type_works_behind_a_qualified_namespace() {
         "Probe :: #import \"Operator_Probe\"; main :: () { value: Probe.Scalar; result := -value; }\n",
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .env("JAIC_STDLIB", root.join("stdlib"))
         .arg(source)
         .arg("-check")
@@ -100,7 +100,7 @@ fn called_library_body_interception_and_filters_complete_successfully() {
         "tests/fixtures/profiler-context/profiler-stdlib-bodies.jai",
         "tests/compiler/semantics/interception-canonical-bodies.jai",
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .env("JAIC_STDLIB", root.join("stdlib"))
             .arg(root.join(path))
             .arg("-check")
@@ -124,7 +124,7 @@ fn decimal_required_precision_rejects_implicit_narrowing() {
         "decimal-implicit-narrowing-rejected",
         "code-roundtrip-narrowing-rejected",
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .env("JAIC_STDLIB", root.join("stdlib"))
             .arg(root.join(format!("tests/compiler/semantics/{name}.jai")))
             .arg("-check")
@@ -154,7 +154,7 @@ fn source_reconstruction_executes_original_semantics_and_retains_rejections() {
         "directives",
         "module-map",
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .env("JAIC_STDLIB", root.join("stdlib"))
             .arg(root.join(format!(
                 "tests/compiler/semantics/code-roundtrip-{name}.jai"
@@ -171,7 +171,7 @@ fn source_reconstruction_executes_original_semantics_and_retains_rejections() {
         );
     }
 
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .env("JAIC_STDLIB", root.join("stdlib"))
         .arg(root.join("tests/compiler/semantics/code-modify-control.jai"))
         .arg("-check")
@@ -200,7 +200,7 @@ fn retained_member_and_real_library_bodies_are_modifiable() {
         "tests/compiler/metaprograms/profiler-index-modify.jai",
         "tests/compiler/metaprograms/profiler-declared-type-modify.jai",
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .env("JAIC_STDLIB", root.join("stdlib"))
             .arg(root.join(path))
             .arg("-check")
@@ -219,7 +219,7 @@ fn retained_member_and_real_library_bodies_are_modifiable() {
 #[test]
 fn unavailable_debugger_is_a_required_diagnostic() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .env("JAIC_STDLIB", root.join("stdlib"))
         .arg(root.join("tests/compiler/semantics/compiler-debugger-unavailable.jai"))
         .arg("-check")
@@ -236,7 +236,7 @@ fn unavailable_debugger_is_a_required_diagnostic() {
 #[test]
 fn baking_context_arguments_into_a_struct_is_rejected() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .env("JAIC_STDLIB", root.join("stdlib"))
         .arg(root.join("tests/compiler/semantics/context-bake-struct-rejected.jai"))
         .arg("-check")
@@ -463,7 +463,7 @@ fn catalogue_programs_run_or_reject_as_recorded() {
             Run(..) => "-interp",
             Reject(_) => "-check",
         };
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .env("JAIC_STDLIB", root.join("stdlib"))
             .current_dir(path.parent().unwrap())
             .arg(path.file_name().unwrap())
@@ -495,7 +495,7 @@ fn catalogue_programs_run_or_reject_as_recorded() {
 #[test]
 fn static_if_declarations_keep_source_order() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .env("JAIC_STDLIB", root.join("stdlib"))
         .arg(root.join("tests/compiler/regressions/negative/static-if-declaration-order.jai"))
         .arg("-check")

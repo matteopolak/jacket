@@ -2,18 +2,16 @@
 //! every status, survives between calls and is reported well when it crashes. The behavior is
 //! described in docs/extensions/service.md.
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 fn tests_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib/Extensions/Service/tests")
 }
 
 fn jaic(dir: &Path, args: &[&str]) -> Output {
-    Command::new(JAIC)
+    test_support::jaic!()
         .args(args)
         .current_dir(dir)
         .env_remove("FORCE_COLOR")

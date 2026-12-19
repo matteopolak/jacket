@@ -789,7 +789,7 @@ fn selectors_exist_in_the_objective_c_runtime() {
 
     if !cfg!(target_os = "macos") {
         // Elsewhere there is no Objective-C runtime to ask; the program must still type-check.
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .args(["-os", "macos"])
@@ -805,7 +805,7 @@ fn selectors_exist_in_the_objective_c_runtime() {
         return;
     }
 
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&source)
         .output()

@@ -7,6 +7,7 @@
 | Module | Provides |
 | --- | --- |
 | `tmp` | `TempDir::new(label)`: a unique directory removed on drop (kept when the test panics or `JAIC_KEEP_TEST_TMP` is set). |
+| `command` | `jaic!()` and `jaic(exe)`: the `jaic` every `jaic-cli` test starts, with the harness's flags (below); `jaic_unflagged(exe)` for a test of the build `jaic` chooses itself. |
 | `process` | `succeeded`, `checked`, `success_with_stdout`: run a command, fail with its output. |
 | `toolchain` | `command`, `host_cc`, `clang`, `wasm_ld`, `mingw_gcc`, `node`, `require`, `optional`. |
 | `repo` | `root`, `path`, `fixture`, `stdlib`. |
@@ -42,3 +43,5 @@
 | `JAIC_ABI_CROSS` | `;`-separated `os-cpu[:clang args]` targets whose C headers the stdlib's C layouts are checked against. |
 | `JAIC_TEST_TMPDIR` | Where `TempDir` creates directories. |
 | `JAIC_KEEP_TEST_TMP` | Keep scratch directories. |
+| `JACKET_TEST_CODEGEN_UNITS` | `N`: `command::jaic` starts every build with `-codegen_units N -backend llvm` (the CI sweep that divides native builds, [llvm-backend.md](../native/llvm-backend.md)). |
+| `JACKET_TEST_BACKEND` | `NAME`: `command::jaic` starts every build with `-backend NAME`, unless the test names its own `-backend` or `JACKET_TEST_CODEGEN_UNITS` is set (that sweep is LLVM's). `jaic` never reads it; `jaic_unflagged` ignores it. The `direct-default` CI job runs the `jaic-cli` suite with `direct` ([direct-backend.md](../native/direct-backend.md)). |

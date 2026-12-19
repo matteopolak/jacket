@@ -1,6 +1,6 @@
 //! Compile-time code in a cross build costs the same for every instance of a module: the work
 //! the host twin does for one `#run` does not grow with how many files the program has loaded.
-use std::{fs, path::Path, process::Command};
+use std::{fs, path::Path};
 
 /// A target other than the machine running the test, so a cross build uses the host twin.
 fn foreign_os() -> &'static str {
@@ -26,7 +26,7 @@ fn stats(dir: &Path, copies: usize) -> String {
     let main = dir.join(format!("main_{copies}.jai"));
 
     fs::write(&main, text).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(&main)
         .args([
             "-check",

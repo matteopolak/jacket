@@ -11,11 +11,7 @@ fn fixture() -> PathBuf {
 
 #[test]
 fn void_ifx_runs_in_the_interpreter() {
-    success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(fixture())
-            .arg("-interp"),
-    );
+    success(test_support::jaic!().arg(fixture()).arg("-interp"));
 }
 
 #[cfg(feature = "llvm")]
@@ -27,7 +23,7 @@ fn void_ifx_runs_native_at_o0_and_o2() {
         let exe = dir.join(format!("ifx{opt}"));
 
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(fixture())
                 .args([opt, "-exe"])
                 .arg(&exe),
@@ -47,7 +43,7 @@ fn void_ifx_runs_as_a_real_wasi_command() {
     let module = dir.join("ifx.wasm");
 
     success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .arg(fixture())
             .args(["-os", "wasm", "-exe"])
             .arg(&module),

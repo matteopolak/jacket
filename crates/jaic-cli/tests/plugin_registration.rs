@@ -4,7 +4,7 @@ use std::process::{Command, Output};
 use test_support::plugin::registration_fixture as fixture;
 
 fn jaic(name: &str, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_jaic"))
+    test_support::jaic!()
         .arg(fixture(name))
         .args(args)
         .output()
@@ -67,7 +67,7 @@ fn staged_factories_and_registrar_execute_with_native_o0_and_o2() {
             ("protocol.jai", "", "registration protocol ok\n"),
         ] {
             let executable = scratch.join(format!("{name}{optimization}"));
-            let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+            let output = test_support::jaic!()
                 .arg(fixture(name))
                 .args([optimization, "-exe"])
                 .arg(&executable)

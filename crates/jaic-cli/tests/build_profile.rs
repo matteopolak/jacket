@@ -9,8 +9,6 @@ use std::process::{Command, Output};
 
 use test_support::TempDir;
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
 const RELEASE: &str = r#"{ profile = "release", opt-level = 2, runtime-checks = false, debug-info = true, backend = "auto", jaic-flags = [] }"#;
 
 /// A program whose cast fails its range check: with checks it stops, without them it prints the
@@ -21,7 +19,7 @@ main :: () { small := cast(u8) big; print("%\n", small); }
 "#;
 
 fn jaic(dir: &Path, args: &[&str]) -> Output {
-    Command::new(JAIC)
+    test_support::jaic!()
         .args(args)
         .current_dir(dir)
         .env("JAIC_PROGRESS", "plain")

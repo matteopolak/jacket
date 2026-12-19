@@ -130,7 +130,7 @@ END
             ),
         )
         .unwrap();
-        let build = jaic()
+        let build = jaic!()
             .args(args)
             .arg(&meta)
             .current_dir(&dir)
@@ -268,7 +268,7 @@ fn checks_match_cranelift(targets: &[(&str, &[&str])]) {
 
             for backend in ["cranelift", "direct"] {
                 let exe = dir.join(format!("{name}-{target}-{backend}"));
-                let build = jaic()
+                let build = jaic!()
                     .args(["-backend", backend, "-target", target, "-exe"])
                     .arg(&exe)
                     .arg(&source)
@@ -389,7 +389,7 @@ END
 "#,
     )
     .unwrap();
-    let build = jaic()
+    let build = jaic!()
         .args(args)
         .arg(&meta)
         .current_dir(&dir)
@@ -513,7 +513,7 @@ fn null_checks_with(builds: &[(&str, &[&str])]) {
         )
         .unwrap();
 
-        let interpreted = jaic()
+        let interpreted = jaic!()
             .arg(&source)
             .arg("-interp")
             .current_dir(&dir)
@@ -562,7 +562,7 @@ fn simp_window_program_checks_on_desktop_oses() {
     let source = repo_root().join("stdlib/Simp/tests/window-program.jai");
 
     for os in ["linux", "windows", "macos"] {
-        let output = jaic()
+        let output = jaic!()
             .arg("-check")
             .arg(&source)
             .args(["-os", os])

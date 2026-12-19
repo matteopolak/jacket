@@ -40,11 +40,7 @@ main :: () {}
 "#,
     );
 
-    success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(source)
-            .arg("-interp"),
-    );
+    success(test_support::jaic!().arg(source).arg("-interp"));
 }
 
 #[test]
@@ -64,11 +60,7 @@ main :: () {assert(create("runtime implementation") == -77);}
 "#,
     );
 
-    success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(&source)
-            .arg("-interp"),
-    );
+    success(test_support::jaic!().arg(&source).arg("-interp"));
     let executable = directory.join(if cfg!(windows) {
         "runtime.exe"
     } else {
@@ -76,7 +68,7 @@ main :: () {assert(create("runtime implementation") == -77);}
     });
 
     success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .arg(&source)
             .args(["-O2", "-exe"])
             .arg(&executable),
@@ -112,7 +104,7 @@ fn malformed_compiler_signatures_report_an_error_instead_of_entering_a_handler()
             ),
         )
         .unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(source)
             .arg("-interp")
             .output()
@@ -137,7 +129,7 @@ compiler_create_workspace :: (name := "") -> Workspace #compiler;
 main :: () { workspace := compiler_create_workspace(); }
 "#,
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(source)
         .arg("-interp")
         .output()
@@ -179,11 +171,7 @@ main :: () {}
 "#,
     );
 
-    success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(source)
-            .arg("-interp"),
-    );
+    success(test_support::jaic!().arg(source).arg("-interp"));
 }
 
 #[test]
@@ -196,7 +184,7 @@ unknown :: () -> s64 #compiler "operation_that_does_not_exist" {return 42;}
 main :: () {}
 "#,
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(source)
         .arg("-interp")
         .output()
@@ -231,11 +219,7 @@ main :: () {}
 "#,
     );
 
-    success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(source)
-            .arg("-interp"),
-    );
+    success(test_support::jaic!().arg(source).arg("-interp"));
 }
 
 #[test]
@@ -250,7 +234,7 @@ get_nodes :: (code: Code) -> *C.Code_Node, [] *Code_Node #compiler "compiler_get
 main :: () {}
 "#,
     );
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(source)
         .arg("-interp")
         .output()
@@ -283,7 +267,7 @@ fn records_missing_what_an_operation_uses_are_rejected_when_bound() {
                 "Version :: struct {{ {fields} }}\nversion :: (result: *Version) -> string #compiler \"compiler_get_version_info\";\n#run {{ value := version; }}\nmain :: () {{}}"
             ),
         );
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(source)
             .arg("-interp")
             .output()

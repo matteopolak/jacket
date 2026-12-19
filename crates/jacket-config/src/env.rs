@@ -402,6 +402,11 @@ vars! {
         default: "unset",
         summary: "Passes `-codegen_units N` to the native build tests, to run them split into several modules.",
     }
+    TEST_BACKEND {
+        name: "JACKET_TEST_BACKEND", group: Testing, readers: [Tests],
+        default: "unset: each build uses the backend `jaic` chooses",
+        summary: "Starts every `jaic` the `jaic-cli` tests run with `-backend NAME`, unless the test names its own backend. `jaic` itself never reads it. The `direct-default` CI job sets `direct`.",
+    }
     TEST_CHANGED {
         name: "JACKET_TEST_CHANGED", group: Testing, readers: [Tests],
         default: "unset: the full test catalogue",

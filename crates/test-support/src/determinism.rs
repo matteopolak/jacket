@@ -7,13 +7,13 @@
 //! ids, which no thread changes.
 
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 /// The seeds [`assert_stable`] tries besides running without one.
 pub const SEEDS: &[u64] = &[1, 2, 3];
 
 fn run(jaic: &Path, program: &Path, args: &[&str], seed: Option<u64>) -> Output {
-    let mut command = Command::new(jaic);
+    let mut command = crate::command::jaic(jaic);
 
     command.arg(program).args(args).arg("-serial_parse");
 

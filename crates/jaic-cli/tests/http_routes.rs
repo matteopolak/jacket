@@ -2,17 +2,15 @@
 //! registered, in terms of the route and the handler, not as a failure inside the module.
 //! The behavior is described in docs/extensions/http-server.md.
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 fn run_on(dir: &Path, command: &str, source: &str) -> Output {
     let path = dir.join("case.jai");
 
     std::fs::write(&path, source).unwrap();
-    Command::new(JAIC)
+    test_support::jaic!()
         .arg(command)
         .arg(&path)
         .current_dir(dir)

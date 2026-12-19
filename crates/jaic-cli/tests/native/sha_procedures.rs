@@ -51,7 +51,7 @@ fn mnemonics(exe: &std::path::Path) -> Vec<String> {
 fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std::path::PathBuf {
     let source = repo_root().join("stdlib/Extensions/SIMD/tests/sha.jai");
     let exe = exe_path(dir, name);
-    let mut command = jaic();
+    let mut command = jaic!();
 
     command
         .env("JAIC_PROGRESS", "plain")

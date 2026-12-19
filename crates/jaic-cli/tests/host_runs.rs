@@ -20,7 +20,7 @@ fn workspace_host_clock_produces_a_linux_x64_object() {
     let directory = TempDir::new("host-clock-object");
 
     success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .arg(tests.join("host-clock-workspace.jai"))
             .arg("-")
             .arg(&directory)
@@ -54,7 +54,7 @@ fn compile_time_clock_reads_the_host_for_every_target_os() {
 
     for os in ["linux", "macos", "windows"] {
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(&source)
                 .args(["-check", "-os", os, "-cpu", "x64"]),
         );
@@ -88,7 +88,7 @@ fn foreign_targets() -> Vec<(&'static str, &'static str)> {
 fn check_for_foreign_targets(file: &std::path::Path) {
     for (os, cpu) in foreign_targets() {
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(file)
                 .args(["-check", "-os", os, "-cpu", cpu]),
         );
@@ -137,7 +137,7 @@ fn a_result_with_a_host_dependent_layout_is_rejected() {
         return;
     }
 
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(host_run_fixture("cross-target-layout-mismatch.jai"))
         .args(["-check", "-os", "windows", "-cpu", "x64"])
         .output()
@@ -151,11 +151,7 @@ fn a_result_with_a_host_dependent_layout_is_rejected() {
 
 #[test]
 fn host_values_runs_in_the_interpreter() {
-    success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(fixture())
-            .arg("-interp"),
-    );
+    success(test_support::jaic!().arg(fixture()).arg("-interp"));
 }
 
 #[cfg(feature = "llvm")]
@@ -167,7 +163,7 @@ fn host_values_runs_native_at_o0_and_o2() {
         let exe = dir.join(format!("host{opt}"));
 
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(fixture())
                 .args([opt, "-exe"])
                 .arg(&exe),
@@ -187,7 +183,7 @@ fn host_values_runs_as_a_real_wasi_command() {
     let module = dir.join("host.wasm");
 
     success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .arg(fixture())
             .args(["-os", "wasm", "-exe"])
             .arg(&module),
@@ -227,7 +223,7 @@ fn interpretable_foreign_targets() -> Vec<(&'static str, &'static str)> {
 /// the target compiler holds, so state that compile-time code left only in the host twin shows.
 fn interpret_for_foreign_targets(name: &str) {
     for (os, cpu) in interpretable_foreign_targets() {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(host_run_fixture(name))
             .args(["-interp", "-os", os, "-cpu", cpu])
             .output()
@@ -270,7 +266,7 @@ fn compile_time_file_system_and_cpu_detection_read_the_host_for_every_target() {
     for (os, cpu) in foreign_targets() {
         std::fs::copy(&original, &source).unwrap();
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(&source)
                 .args(["-check", "-os", os, "-cpu", cpu])
                 .current_dir(&directory),
@@ -286,7 +282,7 @@ fn compile_time_code_in_a_target_only_file_loads_no_target_libraries() {
     // on the target compiler, which loads no native libraries of its own.
     for (os, cpu) in foreign_targets() {
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(host_run_fixture("cross-target-only-files/main.jai"))
                 .args(["-check", "-os", os, "-cpu", cpu]),
         );
@@ -297,7 +293,7 @@ fn compile_time_code_in_a_target_only_file_loads_no_target_libraries() {
 fn a_run_in_a_branch_only_the_target_takes_stays_on_the_target() {
     for (os, cpu) in foreign_targets() {
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(host_run_fixture("cross-target-only-branch.jai"))
                 .args(["-check", "-os", os, "-cpu", cpu]),
         );
@@ -313,7 +309,7 @@ fn a_run_on_the_target_compiler_asks_the_hosts_c_library_with_the_targets_consta
     for (os, cpu) in foreign_targets() {
         if os == "linux" {
             success(
-                Command::new(env!("CARGO_BIN_EXE_jaic"))
+                test_support::jaic!()
                     .arg(host_run_fixture("cross-target-only-sysconf.jai"))
                     .args(["-check", "-os", os, "-cpu", cpu]),
             );
@@ -325,7 +321,7 @@ fn a_run_on_the_target_compiler_asks_the_hosts_c_library_with_the_targets_consta
 fn a_run_naming_a_member_only_the_target_exports_is_checked_on_the_target() {
     // `Check` exports its porting checks on Windows only. On another host the twin's `Check`
     // lacks them, and the run falls back to the target compiler, which runs the check.
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../../tests/compiler/rejections/check-array.jai"),
@@ -344,7 +340,7 @@ fn a_run_naming_a_member_only_the_target_exports_is_checked_on_the_target() {
 #[test]
 fn an_error_reported_while_the_host_twin_loads_is_the_native_builds_error() {
     let check = |target: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(host_run_fixture("cross-target-load-time-report.jai"))
             .arg("-check")
             .args(target)
@@ -368,7 +364,7 @@ fn an_error_reported_while_the_host_twin_loads_is_the_native_builds_error() {
 #[test]
 fn a_target_only_foreign_procedure_is_unavailable_at_compile_time() {
     for (os, cpu) in foreign_targets() {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(host_run_fixture("cross-target-only-files/call.jai"))
             .args(["-check", "-os", os, "-cpu", cpu])
             .output()

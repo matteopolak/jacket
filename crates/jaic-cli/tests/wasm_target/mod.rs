@@ -6,7 +6,7 @@ use std::process::{Command, Output, Stdio};
 
 use test_support::{TempDir, toolchain};
 
-use super::{JAIC, corpus_cases, matches, repo_root};
+use super::{corpus_cases, matches, repo_root};
 
 mod web;
 
@@ -25,7 +25,7 @@ fn jaic(dir: &Path, args: &[&str]) -> Option<Output> {
         return None;
     }
 
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(args)
         .current_dir(dir)
         .output()
@@ -399,6 +399,52 @@ fn threads_runtime_provider_runs_as_wasi_with_real_workers() {
     }
 }
 
+/// The same threads with `-backend direct`: the green-thread rewrite runs before direct's wasm
+/// lowering too, and the loops a rewinding procedure jumps into get one way in (without it the
+/// runtime cannot start a thread and the program stops at its first `pthread_create`).
+#[test]
+fn direct_threads_runtime_provider_runs_as_wasi_with_real_workers() {
+    let dir = TempDir::new("wasm-threads-runtime-direct");
+    let source = repo_root().join("tests/compiler/language/threads-runtime/main.jai");
+
+    for (option, target) in [("-os", "wasm"), ("-target", "wasm32-wasi")] {
+        let module = dir.join(format!("{target}.wasm"));
+
+        // Skipped, with a note, without node or wasm-ld, like the other tests of this file.
+        if jaic(
+            &dir,
+            &[
+                source.to_str().unwrap(),
+                option,
+                target,
+                "-backend",
+                "direct",
+                "-exe",
+                module.to_str().unwrap(),
+            ],
+        )
+        .is_none()
+        {
+            return;
+        }
+
+        let output = wasi_run(&module, &[], "");
+        let stdout = text(&output.stdout);
+
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{target}: {stdout}{}",
+            text(&output.stderr)
+        );
+        assert!(
+            stdout.contains("168 135 127 120 119 114 117 107"),
+            "{stdout}"
+        );
+        assert!(stdout.contains("1 4 9 16 25 36 49 64 81 100"), "{stdout}");
+    }
+}
+
 /// Compiles the C `sources` for `cpu` (`wasm32` or `wasm64`) with `flags` into the archive
 /// `out/native-libs/wasm-<cpu>/lib<name>.a` under `dir`, where a build with `JACKET_OUTPUT_DIR`
 /// set to `dir/out` finds it. `false` (the test is skipped) when the pinned LLVM is missing.
@@ -451,7 +497,7 @@ fn build_with_archives(dir: &Path, program: &Path, triple: &str) -> Option<std::
     }
 
     let module = dir.join(format!("{triple}.wasm"));
-    let build = Command::new(JAIC)
+    let build = test_support::jaic!()
         .arg(program)
         .args(["-target", triple, "-exe"])
         .arg(&module)
@@ -684,7 +730,7 @@ fn corpus_runs_as_wasm_like_the_interpreter() {
     let (mut checked, mut failures) = (0, Vec::new());
 
     for case in corpus_cases() {
-        let interp = Command::new(JAIC)
+        let interp = test_support::jaic!()
             .arg("-interp")
             .arg(&case.source)
             .current_dir(case.source.parent().unwrap())

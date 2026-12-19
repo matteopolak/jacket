@@ -98,7 +98,8 @@ fn msvc_long_double_math_calls_the_double_functions() {
     )
     .unwrap();
     // Only the IR matters: the link needs a Windows toolchain this host may lack.
-    jaic()
+    jaic!()
+        .args(["-backend", "llvm"])
         .args([
             "main.jai",
             "-target",
@@ -162,7 +163,8 @@ fn msvc_c_runtime_variables_are_dllimport() {
         let name = format!("{target}.ll");
 
         // Only the IR matters: the link needs a toolchain this host may lack.
-        jaic()
+        jaic!()
+            .args(["-backend", "llvm"])
             .args([
                 "main.jai", "-target", target, "-emit_ir", &name, "-exe", "main",
             ])
@@ -223,7 +225,8 @@ fn msvc_cpp_methods_take_the_result_pointer_after_this() {
         ("x86_64-w64-windows-gnu", false, ""),
     ] {
         // Only the IR matters: the link needs a Windows toolchain this host may lack.
-        jaic()
+        jaic!()
+            .args(["-backend", "llvm"])
             .args([
                 "main.jai", "-target", target, "-emit_ir", "main.ll", "-exe", "main",
             ])

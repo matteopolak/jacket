@@ -1,10 +1,7 @@
 //! The interpreter's opt-in counters: `-profile`, `-profile_ops`, `-profile_runs` and `-interp -coverage`.
 use std::path::Path;
-use std::process::Command;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 #[test]
 #[cfg(feature = "llvm")]
@@ -25,7 +22,8 @@ fn native_build_coverage_records_compile_time_execution() {
     )
     .unwrap();
     let coverage = dir.join("compile.cov");
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
+        .args(["-backend", "llvm"])
         .arg(&source)
         .arg("-coverage")
         .arg("-exe")
@@ -83,7 +81,7 @@ fn profile_reports_counts_per_procedure() {
     let source = counting_program(&dir, "profile.jai", "");
 
     for flag in ["-profile", "-profile_ops"] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-interp")
             .arg(flag)
             .arg(&source)
@@ -114,7 +112,7 @@ fn profile_reports_counts_per_procedure() {
         );
     }
 
-    let plain = Command::new(JAIC)
+    let plain = test_support::jaic!()
         .arg("-interp")
         .arg(&source)
         .output()
@@ -136,7 +134,7 @@ fn coverage_lists_how_often_each_line_ran() {
         let source = counting_program(&dir, name, end);
         let coverage = dir.join(format!("{name}.cov"));
         let _ = std::fs::remove_file(&coverage);
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-interp")
             .arg("-coverage")
             .arg(&source)
@@ -188,7 +186,7 @@ fn the_coverage_file_is_named_after_the_program() {
     let runs = dir.join("runs");
 
     std::fs::create_dir_all(&runs).unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg("-coverage")
         .arg(&source)
@@ -233,7 +231,7 @@ fn profile_runs_lists_compile_time_runs_by_cost() {
          main :: () {}\n",
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["-check", "-profile_runs"])
         .arg(&source)
         .output()
@@ -260,7 +258,7 @@ fn profile_runs_lists_compile_time_runs_by_cost() {
         "{}",
         rows[0]
     );
-    let plain = Command::new(JAIC)
+    let plain = test_support::jaic!()
         .arg("-check")
         .arg(&source)
         .output()
@@ -286,7 +284,7 @@ fn profile_runs_summarizes_the_standard_librarys_runs() {
          main :: () { print(\"%\\n\", 2); }\n",
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["-check", "-profile_runs"])
         .arg(&source)
         .output()
@@ -343,7 +341,7 @@ main :: () {
     )
     .unwrap();
 
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args([source.to_str().unwrap(), "-check", "-profile", "-no_color"])
         .env(
             "JAIC_STDLIB",
@@ -401,7 +399,7 @@ main :: () {
     )
     .unwrap();
 
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args([source.to_str().unwrap(), "-interp", "-profile", "-no_color"])
         .env(
             "JAIC_STDLIB",
@@ -474,7 +472,7 @@ main :: () {
     )
     .unwrap();
 
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args([
             "-interp",
             source.to_str().unwrap(),

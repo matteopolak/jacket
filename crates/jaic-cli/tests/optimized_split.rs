@@ -5,25 +5,7 @@
 use std::process::Command;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
-/// A `jaic` command. `JACKET_TEST_CODEGEN_UNITS=N` (set by the CI sweep that divides every native
-/// build into parts, docs/maintainers/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
-/// since only LLVM divides a build; a test that pins its own count or backend passes the flag
-/// again later, and the last one wins.
-fn jaic() -> Command {
-    let mut command = Command::new(JAIC);
-
-    if let Some(units) = jacket_config::env::TEST_CODEGEN_UNITS.os() {
-        command
-            .arg("-codegen_units")
-            .arg(units)
-            .args(["-backend", "llvm"]);
-    }
-
-    command
-}
+use test_support::jaic;
 
 const SOURCE: &str = r#"#import "Basic";
 
@@ -90,7 +72,7 @@ fn build_and_run(units: &str, level: &str) -> String {
     } else {
         "out"
     });
-    let build = jaic()
+    let build = jaic!()
         .args(["main.jai", level, "-exe"])
         .arg(&exe)
         .args(["-codegen_units", units])
@@ -155,7 +137,9 @@ fn a_function_that_would_absorb_its_callees_keeps_the_largest_out() {
 
     std::fs::write(dir.join("main.jai"), driver_source()).unwrap();
     let build = |level: &str, exe: &str, ir: Option<&str>| {
-        let mut cmd = jaic();
+        let mut cmd = jaic!();
+
+        cmd.args(["-backend", "llvm"]);
 
         cmd.args(["main.jai", level, "-exe", exe]);
 
@@ -223,7 +207,7 @@ main :: () {
     } else {
         "out"
     });
-    let build = jaic()
+    let build = jaic!()
         .args(["main.jai", "-O2", "-exe"])
         .arg(&exe)
         .current_dir(&dir)

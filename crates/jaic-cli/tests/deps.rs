@@ -1,11 +1,11 @@
 //! `jaic -deps`: the source files a compile read.
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 use test_support::TempDir;
 
 fn deps(file: &Path, extra: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_jaic"))
+    test_support::jaic!()
         .arg(file)
         .arg("-deps")
         .args(extra)
@@ -126,7 +126,7 @@ fn program(dir: &TempDir) -> std::path::PathBuf {
 }
 
 fn jaic(file: &Path, extra: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_jaic"))
+    test_support::jaic!()
         .arg(file)
         .args(extra)
         .current_dir(file.parent().unwrap())

@@ -2,7 +2,6 @@
 //! checks that body again and no other.
 //! Ours: the counts `-verbose` prints for the cache after a run, on a program of three files.
 use std::path::Path;
-use std::process::Command;
 
 /// How many bodies a run took from the cache and how many it checked again.
 fn run(dir: &Path, cache: &Path) -> (u32, u32) {
@@ -18,7 +17,7 @@ fn run_with(dir: &Path, cache: &Path, mode: &[&str]) -> (u32, u32) {
 
 /// [`run_with`] with the library read from `library` when it is given.
 fn run_in(dir: &Path, cache: &Path, mode: &[&str], library: Option<&Path>) -> (u32, u32) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_jaic"));
+    let mut command = test_support::jaic!();
 
     if let Some(library) = library {
         command.env("JAIC_STDLIB", library);
@@ -150,7 +149,7 @@ fn a_library_reached_through_a_link_keeps_its_bodies_for_another_program() {
 /// What `jaic -check` says (the lines that start a warning) and how many bodies it took and
 /// checked again, with the cache `cache` when it is given.
 fn lints(dir: &Path, cache: Option<&Path>) -> (Vec<String>, u32, u32) {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_jaic"));
+    let mut command = test_support::jaic!();
 
     command
         .arg(dir.join("program.jai"))
@@ -235,7 +234,7 @@ fn a_warm_build_reports_the_warnings_a_cold_build_reports() {
     let cache = dir.join("cache");
     let exe = dir.join("program-exe");
     let build = || {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(dir.join("program.jai"))
             .arg("-exe")
             .arg(&exe)
@@ -364,7 +363,7 @@ fn a_warm_check_still_counts_a_note_a_metaprogram_in_a_body_read() {
     let dir = test_support::TempDir::new("body-cache-notes");
     let cache = dir.join("cache");
     let check = || {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_jaic"));
+        let mut command = test_support::jaic!();
 
         command
             .arg(dir.join("program.jai"))
@@ -422,7 +421,7 @@ fn unread_notes(program: &str) -> (Vec<String>, u32, u32) {
     let dir = test_support::TempDir::new("body-cache-type-notes");
     let cache = dir.join("cache");
     let check = |cache: Option<&Path>| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_jaic"));
+        let mut command = test_support::jaic!();
 
         command
             .arg(dir.join("program.jai"))

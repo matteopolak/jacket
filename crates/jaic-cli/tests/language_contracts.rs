@@ -7,8 +7,6 @@ use std::process::Command;
 
 use test_support::TempDir;
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
 #[test]
 fn language_contract_programs() {
     let root = test_support::repo::path("tests/compiler/language");
@@ -26,7 +24,7 @@ fn language_contract_programs() {
             .map(|flags| flags.iter().filter_map(|flag| flag.as_str()).collect())
             .unwrap_or_default();
         let executable = dir.join(name);
-        let mut command = Command::new(JAIC);
+        let mut command = test_support::jaic!();
 
         command
             .arg(&source)

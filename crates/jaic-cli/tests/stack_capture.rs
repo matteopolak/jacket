@@ -8,7 +8,7 @@ use test_support::TempDir;
 fn current_stack_capture_survives_return_and_keeps_the_helper_frame() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/compiler/regressions/stack-capture-frame.jai");
-    let result = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let result = test_support::jaic!()
         .arg(source)
         .arg("-interp")
         .output()
@@ -30,7 +30,7 @@ fn native_capture_keeps_frames_and_disabled_tracing_stays_empty() {
         } else {
             "frames"
         });
-        let build = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let build = test_support::jaic!()
             .arg(&source)
             .arg(optimization)
             .arg("-exe")
@@ -52,7 +52,7 @@ fn native_capture_keeps_frames_and_disabled_tracing_stays_empty() {
     } else {
         "disabled"
     });
-    let build = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let build = test_support::jaic!()
         .arg(source)
         .arg("-o")
         .arg("-exe")

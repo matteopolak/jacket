@@ -157,7 +157,7 @@ fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
     }
 
     let run_interp = |program: &str| {
-        let output = jaic()
+        let output = jaic!()
             .args(["-interp", program])
             .current_dir(&dir)
             .output()
@@ -258,7 +258,7 @@ fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
 
         for program in &programs {
             let name = program.trim_end_matches(".jai");
-            let built = jaic()
+            let built = jaic!()
                 .args(args)
                 .args([program, "-target", "x86_64-apple-darwin", "-exe", name])
                 .current_dir(&dir)
@@ -291,7 +291,7 @@ fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
 fn fibers_switch_stacks_like_the_interpreter() {
     let dir = TempDir::new("fibers-switch");
     let source = repo_root().join("tests/compiler/native/fibers/switch.jai");
-    let interpreted = jaic()
+    let interpreted = jaic!()
         .arg("-interp")
         .arg(&source)
         .current_dir(source.parent().unwrap())
@@ -327,7 +327,7 @@ fn fibers_switch_stacks_like_the_interpreter() {
         }
 
         let exe = exe_path(&dir, name);
-        let build = jaic()
+        let build = jaic!()
             .arg(&source)
             .args(flags)
             .arg("-exe")
@@ -378,7 +378,7 @@ fn fibers_switch_stacks_on_i686() {
     let dir = TempDir::new("fibers-i686");
     let source = repo_root().join("tests/compiler/native/fibers/switch.jai");
     let exe = dir.join("switch-i686");
-    let build = jaic()
+    let build = jaic!()
         .arg(&source)
         .args(["-target", "i686-unknown-linux-gnu", "-exe"])
         .arg(&exe)
@@ -414,7 +414,7 @@ fn fiber_stack_overflow_names_the_problem() {
         "{}",
         String::from_utf8_lossy(&native.stderr)
     );
-    let interpreted = jaic()
+    let interpreted = jaic!()
         .arg("-interp")
         .arg(&source)
         .current_dir(source.parent().unwrap())
@@ -434,7 +434,7 @@ fn fiber_stack_overflow_names_the_problem() {
 fn fibers_are_refused_for_wasm() {
     let dir = TempDir::new("fibers-wasm");
     let source = repo_root().join("tests/compiler/native/fibers/switch.jai");
-    let build = jaic()
+    let build = jaic!()
         .arg(&source)
         .args(["-os", "wasm", "-exe"])
         .arg(dir.join("switch.wasm"))
@@ -476,7 +476,7 @@ fn ordered_atomics_keep_their_memory_orders() {
          }\n",
     )
     .unwrap();
-    let interpreted = jaic()
+    let interpreted = jaic!()
         .arg("-interp")
         .arg(&source)
         .current_dir(&dir)
@@ -491,7 +491,8 @@ fn ordered_atomics_keep_their_memory_orders() {
     assert_eq!(interpreted.stdout, b"1 1 3 true 7\n");
     let ir = dir.join("ordered.ll");
     let exe = exe_path(&dir, "ordered");
-    let build = jaic()
+    let build = jaic!()
+        .args(["-backend", "llvm"])
         .arg(&source)
         .arg("-O0")
         .arg("-exe")
@@ -541,7 +542,7 @@ fn a_dotted_source_name_gets_the_executable_extension() {
         "#import \"Basic\";\nmain :: () { print(\"dotted\\n\"); }\n",
     )
     .unwrap();
-    let output = jaic()
+    let output = jaic!()
         .arg("21.3_dotted.jai")
         .current_dir(&dir)
         .output()
@@ -571,7 +572,7 @@ fn exe_and_output_path_place_the_executable() {
     )
     .unwrap();
     let build = |extra: &[&str]| {
-        let output = jaic()
+        let output = jaic!()
             .arg("src/prog.jai")
             .args(extra)
             .current_dir(&dir)
@@ -638,7 +639,7 @@ fn optimization_flavors_build_and_run() {
     ] {
         let name = format!("flavor{}", flags.join(""));
         let exe = exe_path(&dir, &name);
-        let build = jaic()
+        let build = jaic!()
             .arg(&source)
             .args(flags)
             .arg("-exe")
@@ -672,7 +673,7 @@ fn add_and_run_strings_in_a_build() {
     )
     .unwrap();
     let exe = exe_path(&dir, "added");
-    let build = jaic()
+    let build = jaic!()
         .arg(&source)
         .args(["-add", "added :: 41 + 1;", "-run", "print(\"compiled\\n\")"])
         .args(["-no_check_bindings", "-no_check", "-exe"])
@@ -702,7 +703,7 @@ fn compile_time_call_into_a_missing_library_names_it() {
         "missing :: #foreign_library \"jaic_no_such_library\";\nanswer :: () -> s32 #foreign missing;\n#run answer();\nmain :: () {}\n",
     )
     .unwrap();
-    let output = jaic()
+    let output = jaic!()
         .arg(&source)
         .arg("-check")
         .env("JAIC_NATIVE_LIBS", &dir)

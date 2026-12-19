@@ -44,10 +44,11 @@ env:
   CARGO_BUILD_WARNINGS: deny
   # A Rust test whose tool is missing fails here instead of skipping (`JACKET_TEST_REQUIRE_TOOLS`).
   JACKET_TEST_REQUIRE_TOOLS: '1'
-  # What the tests of the `direct` backend run programs and debug them with (Ubuntu packages): the
-  # debuggers, and on x86-64 the arm64 runner and cross C library. Every job that runs those tests installs them.
+  # What the tests of the `direct` backend and the cross-target tests run programs and debug them with
+  # (Ubuntu packages): the debuggers, and on x86-64 the arm64 and i386 runners with their C libraries.
+  # Every job that runs those tests installs them.
   DEBUGGER_PACKAGES: gdb gdb-multiarch lldb
-  ARM64_RUNNER_PACKAGES: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+  X64_RUNNER_PACKAGES: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross libc6-dev-i386 lib32gcc-13-dev
   # GitHub refuses anonymous downloads from shared runners at times (a 403 on an archive URL), so
   # tools/toolkit/download.py authenticates to GitHub with the job's
   # read-only token. The corpus sandbox (tools/bench/sandbox.py) leaves it out.
@@ -88,6 +89,7 @@ jobs:
       sanitizer_matrix: ${{ steps.select.outputs.sanitizer_matrix }}
       tpde_matrix: ${{ steps.select.outputs.tpde_matrix }}
       direct_matrix: ${{ steps.select.outputs.direct_matrix }}
+      direct_default_matrix: ${{ steps.select.outputs.direct_default_matrix }}
       windows_stdlib_matrix: ${{ steps.select.outputs.windows_stdlib_matrix }}
       windows_stdlib_builds: ${{ steps.select.outputs.windows_stdlib_builds }}
       windows_native_matrix: ${{ steps.select.outputs.windows_native_matrix }}
@@ -117,13 +119,16 @@ jobs:
           JOBS: ${{ inputs.jobs }}
           TIER: ${{ inputs.tier }}
         run: python3 tools/ci/ci_changes.py
-      # The seconds each stdlib test took (tools/ci/test_times.py), for the `time:K/N` partitions. The newest
-      # table `record-test-times` saved on main is restored here once and handed to this run's shards as an
-      # artifact, so every shard splits the tests by the same table even when main saves a newer one meanwhile.
+      # The seconds each stdlib test took (tools/ci/test_times.py), for the `time:K/N` partitions: one table for
+      # the Unix legs and one for Windows. The newest tables `record-test-times` saved on main are restored here
+      # once and handed to this run's shards as an artifact, so every shard splits the tests by the same table even
+      # when main saves a newer one meanwhile.
       - id: times
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .work/test-times.json
+          path: |
+            .work/test-times.json
+            .work/test-times-windows.json
           key: jacket-test-times-none
           restore-keys: jacket-test-times-
       - name: Publish the test-times table
@@ -134,10 +139,14 @@ jobs:
             echo '::notice::no saved test-times table: the time:K/N partitions weigh every test the same'
             echo '{}' > .work/test-times.json
           fi
+          # Before Windows has recorded its own, its legs use the Unix table: the tests' shares are alike.
+          [[ -s .work/test-times-windows.json ]] || cp .work/test-times.json .work/test-times-windows.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jacket-test-times-table
-          path: .work/test-times.json
+          path: |
+            .work/test-times.json
+            .work/test-times-windows.json
           retention-days: 1
   docs:
     # Runs for every change, docs-only ones too.
@@ -404,7 +413,7 @@ jobs:
           font: 'false'
           # QEMU for the freestanding tests (qemu-system-misc has the AVR one), and llvm-ar for
           # the compiler-rt build below.
-          apt-packages: ${{ startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,')) && format('qemu-system-arm qemu-system-misc llvm {0} {1}', contains(matrix.parts, ',rust,') && env.DEBUGGER_PACKAGES || '', contains(matrix.parts, ',rust,') && matrix.architecture == 'x86_64' && env.ARM64_RUNNER_PACKAGES || '') || '' }}
+          apt-packages: ${{ startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,')) && format('qemu-system-arm qemu-system-misc llvm {0} {1}', contains(matrix.parts, ',rust,') && env.DEBUGGER_PACKAGES || '', contains(matrix.parts, ',rust,') && matrix.architecture == 'x86_64' && env.X64_RUNNER_PACKAGES || '') || '' }}
       # The builds depend only on the pinned source list and the host, so a cache hit skips the
       # download and the compile.
       - if: ${{ (startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
@@ -1154,7 +1163,7 @@ jobs:
         run: python3 tools/fuzz/fuzz.py replay --kind stdlib --jaic target/release/jaic --no-sandbox
       - name: Keep the seconds each stdlib test took
         # The input of tools/ci/test_times.py, which `record-test-times` turns into the table for `time:K/N` partitions.
-        if: ${{ always() && !cancelled() && matrix.jacket_test }}
+        if: ${{ always() && matrix.jacket_test }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jacket-test-times-${{ matrix.platform }}-${{ strategy.job-index }}
@@ -1299,11 +1308,13 @@ jobs:
 
   record-test-times:
     # Saves the seconds each stdlib test took, for the `time:K/N` partitions of later runs (the `changes` job
-    # restores the newest). Only a complete run on main records: a run of the changed tests alone would
-    # leave the others out, and a pull request must not overwrite the table the others read.
+    # restores the newest). It runs on main whatever the other jobs did, cancelled runs too, and merges what the legs
+    # that finished uploaded over the table the run started with, so a run that lost legs, or ran only the tests a
+    # change can affect, still leaves a whole table. A pull request must not overwrite the table the others read.
+    # Unix legs and Windows legs have a table each (docs/maintainers/tools/ci-job-selection.md#test-times).
     name: record the stdlib test times
-    needs: [changes, stdlib-runtime]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.changes.outputs.stdlib_changed == '' && needs.stdlib-runtime.result == 'success' }}
+    needs: [changes, stdlib-runtime, windows-stdlib]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.changes.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -1318,11 +1329,19 @@ jobs:
       - name: Merge the JUnit files
         run: |
           mkdir -p .work
-          [[ -n "$(find "$RUNNER_TEMP/times" -name '*.xml' -print -quit)" ]] || { echo "::error::no test-times JUnit files were uploaded"; exit 1; }
-          python3 tools/ci/test_times.py "$RUNNER_TEMP/times" > .work/test-times.json
+          times="$RUNNER_TEMP/times"
+          if [[ -z "$(find "$times" -name '*.xml' -print -quit)" ]]; then
+            echo "::warning::no leg uploaded test times, so the table stays as it was"
+            exit 0
+          fi
+          python3 tools/ci/test_times.py "$times" --skip 'jacket-test-times-windows-*' --base "$times/jacket-test-times-table/test-times.json" > .work/test-times.json
+          python3 tools/ci/test_times.py "$times" --only 'jacket-test-times-windows-*' --base "$times/jacket-test-times-table/test-times-windows.json" > .work/test-times-windows.json
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ hashFiles('.work/test-times.json') != '' }}
         with:
-          path: .work/test-times.json
+          path: |
+            .work/test-times.json
+            .work/test-times-windows.json
           key: jacket-test-times-${{ github.run_id }}-${{ github.run_attempt }}
 
   images-ui-intel:
@@ -1634,7 +1653,7 @@ jobs:
         with:
           leg: ${{ strategy.job-index }}
           font: 'false'
-          apt-packages: ${{ env.ARM64_RUNNER_PACKAGES }} ${{ env.DEBUGGER_PACKAGES }}
+          apt-packages: ${{ env.X64_RUNNER_PACKAGES }} ${{ env.DEBUGGER_PACKAGES }}
           alsa: 'true'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: {node-version: '24'}
@@ -1659,6 +1678,74 @@ jobs:
           cargo nextest run --profile ci --locked -p jaic-cli --test debug_info direct
           cargo nextest run --profile ci --locked -p jaic-direct -p jaic-asm -p jaic-object -p jaic-codeview -p jaic-dwarf
           cargo test --locked -p jaic-direct --test x64_programs --test wasm_programs -- --include-ignored
+  direct-default:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'direct-default')
+    # The suite built with `-backend direct` (docs/maintainers/native/direct-backend.md), the flag passed
+    # through each runner: the stdlib runtime tests, the examples, the corpus and the compiler
+    # regressions, jaic_diff of native against native-direct, the gate's workloads in the tools/bench
+    # sandbox, the whole jaic-cli test suite with JACKET_TEST_BACKEND=direct and, on Linux x64, arm64
+    # Linux under qemu (tools/ci/direct_default.py). The summary counts the functions direct declines. It reports and
+    # never blocks: direct is experimental. Pull requests and pushes run Linux x64; nightly and manual
+    # runs add Linux arm64, macOS arm64 and Windows (tools/ci/ci_changes.py).
+    name: the suite with direct (${{ matrix.platform }})
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.direct_default_matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      CARGO_INCREMENTAL: '0'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        if: runner.os != 'Windows'
+        with:
+          leg: ${{ strategy.job-index }}
+          font: 'false'
+          native-libs: 'true'
+          apt-packages: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          alsa: 'true'
+      - uses: ./.github/actions/setup-windows
+        if: runner.os == 'Windows'
+        with:
+          leg: ${{ strategy.job-index }}
+          cpu: ${{ matrix.cpu }}
+          triple: ${{ matrix.triple }}
+      - uses: ./.github/actions/native-libs-cache
+        with:
+          helpers: ${{ runner.os != 'Windows' }}
+      - name: Build the native helper libraries
+        if: runner.os != 'Windows'
+        run: bash tools/native_libs/ci_native_deps.sh full
+      - name: Build jaic
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cargo build --locked --release -p jaic-cli --no-default-features --features static-llvm
+            echo "JAIC=target/${{ matrix.triple }}/release/jaic.exe" >> "$GITHUB_ENV"
+          else
+            cargo build --locked --release -p jaic-cli
+            echo "JAIC=target/release/jaic" >> "$GITHUB_ENV"
+          fi
+          python3 tools/ci/install_pinned.py nextest
+      - uses: ./.github/actions/windows-provider
+        if: runner.os == 'Windows'
+        with:
+          cpu: ${{ matrix.cpu }}
+          triple: ${{ matrix.triple }}
+      - name: Fetch the gate's upstream projects
+        run: python3 tools/bench/gate.py --fetch
+      - name: The suite with -backend direct
+        run: |
+          PYTHONPATH=tools python3 -u tools/ci/direct_default.py --jaic "$JAIC" --platform ${{ matrix.platform }} \
+            --summary "$GITHUB_STEP_SUMMARY" --json "$RUNNER_TEMP/direct-default.json"
   sdl3:
     # SDL3 built from the pinned source on every platform, its installed SDK audited and the
     # layouts the bindings assert compiled by its C compiler (docs/extensions/sdl3.md).
@@ -2370,6 +2457,9 @@ jobs:
         # Every stdlib module's tests, as in `stdlib-runtime`, without wasm;
         # each shard runs its share of the tests.
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          CPU: ${{ matrix.cpu }}
+          SHARD: ${{ matrix.shard }}
         run: |
           jacket="$(dirname "$JAIC")/jacket.exe"
           status=0
@@ -2378,16 +2468,37 @@ jobs:
           JACKET_TEST_DLLS="$(cygpath -w "$PWD/$MESA_DIR");$(cygpath -w "$PWD/target/native-libs/windows-${{ matrix.cpu }}")"
           export JACKET_TEST_DLLS
           PYTHONPATH=tools python -B tools/portable/build_portable.py data
-          # What the other steps of each x64 shard take (the stdlib runtime step, which splits by position, and the
-          # first shard's audio, TOML and built examples and the fourth's interpreted ones), in tests: there is no
-          # recorded time table yet, so every test weighs one, and a test takes about 0.76 s over the three runs.
-          # Averages of two measured runs, to refresh with them.
-          reserve=(--partition-reserve 1=526 --partition-reserve 2=467 --partition-reserve 3=338 --partition-reserve 4=566 --partition-reserve 5=395)
-          if [[ "${{ matrix.cpu }}" != x64 || "${{ matrix.shard }}" != */5 ]]; then reserve=(); fi  # measured for the fast tier's five shards
-          "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json "${reserve[@]}" || status=1
-          "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json "${reserve[@]}" --interp || status=1
-          "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json "${reserve[@]}" -- -O2 || status=1
+          times_dir="$RUNNER_TEMP/jacket-test-times"
+          mkdir -p "$times_dir"
+          table=tools/ci/test-times-windows.json
+          # What each x64 shard's other steps take, in seconds, as the average of two measured runs: the stdlib runtime
+          # step (which splits by position), and on the first shard the audio, TOML and built examples, on the fourth the
+          # interpreted examples. The partition counts it as load beside the tests' recorded seconds
+          # (docs/maintainers/tools/ci-job-selection.md#test-times). With no recorded table every test weighs one, and a
+          # test takes about 0.76 s over the three runs, so the seconds become tests.
+          reserved=(400 355 257 430 300)
+          reserve=()
+          if [[ "$CPU" == x64 && "$SHARD" == */5 ]]; then
+            for index in "${!reserved[@]}"; do
+              load="${reserved[$index]}"
+              if [[ "$(wc -c < "$table")" -lt 10 ]]; then load=$((load * 100 / 76)); fi
+              reserve+=(--partition-reserve "$((index + 1))=$load")
+            done
+          fi
+          partition=(--partition "time:$SHARD" --partition-times "$table" "${reserve[@]}")
+          "$jacket" test -q --needs display "${partition[@]}" --junit "$times_dir/native.xml" || status=1
+          "$jacket" test -q --needs display "${partition[@]}" --junit "$times_dir/interp.xml" --interp || status=1
+          "$jacket" test -q --needs display "${partition[@]}" --junit "$times_dir/o2.xml" -- -O2 || status=1
           exit $status
+      - name: Keep the seconds each stdlib test took
+        # The input of tools/ci/test_times.py, which `record-test-times` turns into Windows's table for `time:K/N`.
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jacket-test-times-windows-${{ matrix.cpu }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/jacket-test-times/*.xml
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Example project tests
         # The tests of examples/ and the README's project: built on the first shard, interpreted on the
         # fourth, so neither leg carries both.

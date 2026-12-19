@@ -445,13 +445,15 @@ impl UnwindWriter for EhFrameWriter {
         let base = object.append(section, &bytes, 8);
 
         for (at, func) in fixups {
-            object.reloc(
-                section,
-                base + at as u64,
-                RelocKind::Rel32,
-                RelocTarget::Sym(func),
-                0,
-            );
+            // A function this object defines is named by its section and offset, as compilers'
+            // `.eh_frame` does: a PC-relative field against a global symbol, which a shared object
+            // may export and another module may preempt, is one a linker refuses without PIC.
+            let (target, addend) = match object.defined_at(func) {
+                Some((text, offset)) => (RelocTarget::Section(text), offset as i64),
+                None => (RelocTarget::Sym(func), 0),
+            };
+
+            object.reloc(section, base + at as u64, RelocKind::Rel32, target, addend);
         }
 
         Ok(())

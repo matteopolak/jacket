@@ -1,5 +1,4 @@
 //! `nonnull` facts must follow ABI parameter expansion and leave user pointers unrestricted.
-use std::process::Command;
 
 use test_support::TempDir;
 
@@ -32,7 +31,8 @@ fn pointer_facts_respect_abi_mapping_and_nullable_user_pointers() {
     // AArch64 passes this struct indirectly; SysV x86-64 uses byval instead.
     // Cross builds may lack a linker, but emit_ir is written before linking.
     for target in ["aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
+            .args(["-backend", "llvm"])
             .args([
                 "main.jai", "-target", target, "-emit_ir", "main.ll", "-exe", "main",
             ])

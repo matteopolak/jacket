@@ -1,17 +1,14 @@
 //! A prerequisite `jaic` cannot find ends the build before any work, with an `error:` that names
 //! it and a `note:` with the next step.
-use std::process::Command;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 #[test]
 fn a_missing_standard_library_names_the_variable_that_fixes_it() {
     let dir = TempDir::new("missing-stdlib");
 
     std::fs::write(dir.join("hello.jai"), "main :: () {}\n").unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["-check", "hello.jai"])
         .current_dir(&dir)
         .env("JAIC_STDLIB", dir.join("nowhere"))
@@ -39,7 +36,7 @@ fn an_executable_report_that_cannot_be_written_fails_the_build() {
     std::fs::write(dir.join("hello.jai"), "main :: () {}\n").unwrap();
     // A folder cannot be appended to.
     std::fs::create_dir_all(dir.join("report")).unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["hello.jai", "-exe", "hello"])
         .current_dir(&dir)
         .env("JAIC_REPORT_EXE", dir.join("report"))

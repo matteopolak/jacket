@@ -1,6 +1,6 @@
 //! A conditional that waits for a name a metaprogram may still add is not expanded again by
 //! every lookup that reaches its module, only after a declaration appears.
-use std::{fs, path::Path, process::Command};
+use std::{fs, path::Path};
 
 /// Procedures of the module `Waits` that `main` calls, one lookup in the module each (a second
 /// program calls none, to count what the rest of the library expands on the host).
@@ -89,7 +89,7 @@ build :: () {
 
 /// The value of the `jaic-stat: <name>` line `-timings_raw` printed building `dir/meta.jai`.
 fn stat(dir: &Path, name: &str) -> u64 {
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(dir.join("meta.jai"))
         .args(["-timings_raw", "-no_color"])
         .env(

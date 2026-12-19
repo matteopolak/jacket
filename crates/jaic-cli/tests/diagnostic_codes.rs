@@ -1,11 +1,9 @@
 //! Diagnostics that point at a mistake the language makes easy, and the per-code `-A`, `-W` and
 //! `-D` flags that decide how loud a warning is. The codes are described by `jacket explain`.
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// Writes `files` (name and text) into a fresh folder and checks the first one with `args`.
 fn check(name: &str, files: &[(&str, &str)], args: &[&str]) -> Output {
@@ -15,7 +13,7 @@ fn check(name: &str, files: &[(&str, &str)], args: &[&str]) -> Output {
         std::fs::write(Path::new(dir.path()).join(file), text).unwrap();
     }
 
-    Command::new(JAIC)
+    test_support::jaic!()
         .current_dir(dir.path())
         .arg(files[0].0)
         .arg("-check")
@@ -320,7 +318,7 @@ fn check_in_project(name: &str, settings: &str, args: &[&str]) -> Output {
     std::fs::create_dir(dir.path().join("tests")).unwrap();
     std::fs::write(dir.path().join("tests/old.jai"), DEPRECATED).unwrap();
 
-    Command::new(JAIC)
+    test_support::jaic!()
         .current_dir(dir.path())
         .arg("src/old.jai")
         .arg("-check")

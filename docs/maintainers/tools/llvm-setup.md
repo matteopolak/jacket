@@ -41,7 +41,7 @@ The Rust side takes the version from `crates/jacket-config/src/llvm/version.rs`.
   - Locally, run the script from Git Bash, set the `llvm-sys` variable with forward slashes and build with `+crt-static` ([Windows](../../targets/windows.md#flags-environment-and-toolchains)).
   - If the flag comes from `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS`, also pass `--target x86_64-pc-windows-msvc`. Otherwise the CRT isn't linked statically.
 
-`jaic -os wasm` also needs LLD's `wasm-ld` (`lld`, `lld-<major>`; [wasm target](../../targets/wasm-target.md)).
+`jaic -os wasm` also needs LLD's `wasm-ld` (`lld`, `lld-<major>`; [wasm target](../../targets/wasm-target.md)). On Homebrew, `lld@<major>` is a keg of its own; the lookups search it without any variable.
 
 ### Backends
 

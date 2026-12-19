@@ -1,6 +1,5 @@
 //! `-run_budget` bounds each top-level compile-time run, so a `#run` that never ends fails the
 //! build instead of hanging it.
-use std::process::Command;
 
 use test_support::TempDir;
 
@@ -9,7 +8,7 @@ fn check(name: &str, source: &str, flags: &[&str]) -> (Option<i32>, String) {
     let file = dir.join(format!("{name}.jai"));
 
     std::fs::write(&file, source).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg("-check")
         .args(flags)
         .arg(&file)
@@ -64,7 +63,7 @@ fn an_interpreted_program_is_not_held_to_the_compile_time_budget() {
     let file = dir.join("run_then_count.jai");
 
     std::fs::write(&file, RUN_THEN_COUNT).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .args(["-interp", "-run_budget", "10000"])
         .arg(&file)
         .output()

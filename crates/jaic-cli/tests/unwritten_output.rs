@@ -1,9 +1,6 @@
 //! The warning `jaic -check` prints for a workspace that asks for output it does not write.
-use std::process::Command;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// `jaic -check` only checks workspaces: one asking for an executable compiles, writes nothing
 /// and gets a warning that points to `jaic`. `jaic -interp -no_workspace_output` skips the
@@ -17,7 +14,7 @@ fn check_writes_no_workspace_output() {
     std::fs::write(&source, WORKSPACE_ASKING_FOR_OUTPUT).unwrap();
 
     for args in [&["-check"][..], &["-interp", "-no_workspace_output"][..]] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg(args[0])
             .arg(&source)
             .args(&args[1..])
@@ -106,7 +103,7 @@ fn unwritten_workspace_output_names_the_path_and_the_command() {
 "#,
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["-check", "first.jai"])
         .current_dir(&dir)
         .output()
@@ -133,7 +130,7 @@ fn unwritten_workspace_output_warning_is_styled_and_relative() {
 
     std::fs::write(&source, WORKSPACE_ASKING_FOR_OUTPUT).unwrap();
     let run = |args: &[&str], no_color: bool| {
-        let mut command = Command::new(JAIC);
+        let mut command = test_support::jaic!();
 
         command
             .arg("-check")

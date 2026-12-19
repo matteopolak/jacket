@@ -1,6 +1,6 @@
 //! `jaic -check -emit_references`: the standard library declarations a program's own files use.
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 use test_support::TempDir;
 
@@ -23,7 +23,7 @@ main :: () {
 "#;
 
 fn jaic(file: &Path, extra: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_jaic"))
+    test_support::jaic!()
         .arg(file)
         .args(extra)
         .current_dir(file.parent().unwrap())

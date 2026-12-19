@@ -9,7 +9,7 @@ use test_support::plugin::registration_fixture as fixture;
 use test_support::toolchain;
 
 fn run(name: &str, mode: &str) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_jaic"))
+    test_support::jaic!()
         .arg(fixture(name))
         .arg(mode)
         .output()
@@ -83,7 +83,7 @@ fn insertion_dependency_service_does_not_run_final_assertions_before_resumption(
         .join("../../tests/fixtures/deferred-calls/placeholder-scheduling/insert-generator.jai");
 
     expect_success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .arg(source)
             .arg("-interp")
             .output()
@@ -109,7 +109,7 @@ fn a_placeholder_defined_by_a_run_is_inserted_before_its_callers_run() {
         let modules = source.parent().unwrap().join("modules");
 
         expect_success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(&source)
                 .arg("-check")
                 .arg("-import_dir")
@@ -127,7 +127,7 @@ fn parent_interception_can_define_an_unstarted_generator_dependency_at_phase() {
         .join("../../tests/fixtures/deferred-calls/placeholder-defined-by-metaprogram.jai");
 
     expect_success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .arg(source)
             .arg("-interp")
             .output()
@@ -142,7 +142,7 @@ fn a_source_queued_before_an_indirect_call_is_bound_before_body_execution() {
         .join("../../tests/fixtures/deferred-calls/deferred-body-added-before-indirect-call.jai");
 
     expect_success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .arg(source)
             .arg("-interp")
             .output()
@@ -223,7 +223,7 @@ main :: () {{}}
     )
     .unwrap();
     expect_success(
-        Command::new(&compiler)
+        test_support::command::jaic(&compiler)
             .arg(&source)
             .arg("-interp")
             .env("JAIC_NATIVE_LIBS", &scratch)
@@ -320,7 +320,7 @@ fn generated_bodies_execute_in_actual_native_o0_and_o2_programs() {
     for optimization in ["-O0", "-O2"] {
         for &(name, compile_output, runtime_output) in POSITIVES {
             let executable = scratch.join(format!("{name}{optimization}"));
-            let output = Command::new(&compiler)
+            let output = test_support::command::jaic(&compiler)
                 .arg(fixture(name))
                 .args([optimization, "-exe"])
                 .arg(&executable)

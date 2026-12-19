@@ -307,6 +307,55 @@ Half-done or open:
   `gate.py --update` on the CI runner.
 - The refusals listed above remain.
 
+## The suite with direct (`direct-default`)
+
+The `direct-default` CI job builds the suite with `-backend direct`, passed through each runner's
+own options (`tools/ci/direct_default.py`); nothing changes jaic's default:
+
+| Part | How it takes direct |
+| --- | --- |
+| stdlib runtime tests, as native programs | `tools/stdlib/stdlib_runtime.py --backend direct` |
+| Examples, corpus, compiler regressions | `tools/differential/jaic_sweep.py --native --backend direct` |
+| The same programs against LLVM | `tools/differential/jaic_diff.py --backends native,native-direct` |
+| The gate's workloads, in the tools/bench sandbox | `-backend direct` on each build |
+| The whole `jaic-cli` test suite | `JACKET_TEST_BACKEND=direct`: every `jaic` a test starts gets `-backend direct` first, so a test that names its own backend keeps it (docs/maintainers/tools/test-harness.md) |
+| arm64 Linux under qemu (Linux x64 only) | `jaic-direct`'s `a64_programs`, which name direct |
+
+A build direct cannot write fails naming the first function it declines
+and, when there are more, `(N functions declined in all)`; the job's step summary counts the
+declined functions over every part, by reason. A build direct refuses as a whole (an optimized
+build, a target it has no lowering for) names no function; the summary counts the `jaic-cli` tests
+that failed on one, by reason. Tests whose subject is another backend (LLVM IR, sanitizers,
+coverage, the rows of the default build) name their own `-backend` or start `jaic` unflagged, so
+they are not part of the count. It sets `continue-on-error`: it reports and never
+blocks. Pull requests and pushes run Linux x64; nightly and manual runs add Linux arm64, macOS
+arm64 and Windows x64 and arm64 (`direct_default_matrix` in `tools/ci/ci_changes.py`). Android needs
+the NDK and is not part of it.
+
+First full run, Linux x64 in a development container (the other legs have not run yet):
+
+| Part | Result |
+| --- | --- |
+| stdlib runtime tests, native | 517 passed, 0 failed |
+| Examples | 23 passed, 0 failed |
+| Corpus | 54 passed, 0 failed |
+| Compiler regressions | 854 passed, 0 failed |
+| `jaic_diff`, corpus and regressions | 572 agree, 0 disagree (5 unsupported by both) |
+| Gate workloads | all 9 compiled; `editor`'s link lacks `wgpu_native` on that machine |
+| The whole `jaic-cli` suite | 700 of 754 passed, 54 failed |
+| arm64 Linux under qemu | 6 of 6 passed |
+
+Functions direct declined over every part: 0. The 54 `jaic-cli` failures, by cause:
+
+| Cause | Tests |
+| --- | ---: |
+| The build is optimized (`-o`, `-O1` and above), which direct refuses | 48 |
+| A target direct has no lowering for (arm64 freestanding, arm64 Android, i686 Linux) or a target CPU | 5 |
+| A build that takes kept bodies (`-cache`) lists its functions in another order than the build that kept them, so their DWARF differs (`dwarf_of_a_build_that_takes_kept_bodies_is_the_dwarf_of_the_build_that_kept_them`) | 1 |
+
+The first two rows are what direct does not do yet, and the job counts them until it does. The
+last is a fault in direct.
+
 ## Next: a one-pass allocator over value lifetimes
 
 Where the 914 compiler instructions per IR instruction of `aoc2022-mimhufford` (with debug

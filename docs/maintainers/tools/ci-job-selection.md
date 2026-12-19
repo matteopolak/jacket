@@ -23,6 +23,7 @@ Hand-written policy in `ci_changes.py`:
 | `NARROW` | The macOS sanitizer leg runs on pushes only for codegen, driver, sweep, native tooling and shared checkout-policy inputs. |
 | `NARROW["tpde"]` | The `tpde` job (the `tpde` native and debug-information tests, on Linux x64) runs for `crates/tpde-sys`, `jaic-tpde`, `jaic-dwarf`, `jaic-native`, `jaic-cli` and the TPDE vendoring script, not for every crate the compiler depends on. |
 | `NARROW["direct"]` | The `direct` job (the `direct` native and debug-information tests and the whole-program tests of `jaic-direct`, on Linux x64 with arm64 under qemu) runs for `jaic-direct`, `jaic-asm`, `jaic-object`, `jaic-codeview`, `jaic-dwarf`, `jaic-native`, `jaic-cli` and `test-support`. |
+| `direct_default_matrix` | The `direct-default` job (the suite built with `-backend direct` through each runner's options, `tools/ci/direct_default.py`; non-blocking) runs where its computed inputs change: Linux x64 on pull requests and pushes, and Linux arm64, macOS arm64 and Windows x64 and arm64 too in the full tier. |
 | `MANUAL_ONLY` | Focused acceptance jobs such as `images-ui-intel` run only when explicitly named in a manual `jobs=` request. |
 | `OWN_PATHS_ONLY` | `sdl3` does not run for a workflow edit. |
 | `PROSE`, `READ_BY_TESTS` | Docs-only changes skip the code jobs, except docs a test reads. Checkout policies are code inputs even under `docs/`. |
@@ -38,6 +39,12 @@ Hand-written policy in `ci_changes.py`:
 **Compiler build.** `stdlib-build` builds `jaic`, `jacket`, `jailint` and `jaifmt` once per platform in `stdlib_platforms` (debug and release) and uploads them as `stdlib-compiler-<platform>`; each `stdlib-runtime` leg downloads them into `target/` (the artifact's paths start there) and marks them executable. Add a program a leg needs to the artifact's `path` list, not to a leg's own `cargo build`. `stdlib_platforms` is empty when `stdlib-runtime` is not selected, which skips the build.
 
 ## Narrowing the stdlib tests
+
+## Test times
+
+`time:K/N` partitions deal the tests by the seconds each took, from a table the run restores from the Actions cache. Every test leg uploads the JUnit files of its `jacket test` runs as `jacket-test-times-<platform>-<leg>`, whatever happened to the rest of the run. `record-test-times` runs on `main` after the legs, cancelled or failed runs included, merges the files that exist with `tools/ci/test_times.py` over the table the run started with (so a run that lost legs, or ran only some tests, keeps the old time of the others) and saves the result. Unix legs and Windows legs have a table each, `test-times.json` and `test-times-windows.json`; Windows uses the Unix one before it has recorded its own. With no table every test weighs the same.
+
+The Windows legs also pass `--partition-reserve`: the seconds each shard spends on steps that are not `jacket test` (the stdlib runtime step, the audio, TOML and example tests), averaged from two CI runs, so the shards finish together. Measure them again when those steps change. With no table they are converted to tests at about 0.76 s each.
 
 **Windows compiler build.** `windows-stdlib-build` builds `jaic.exe` and `jacket.exe` once per CPU and uploads them as `windows-stdlib-compiler-<cpu>`; the `windows-stdlib` legs start with it, set up as it compiles, and fetch the artifact with `tools/ci/wait_for_compiler.py` (failing if the build job fails or takes over 40 minutes) into `target/<triple>/release/`. The list of builds is `windows_stdlib_builds` in `ci_changes.py`.
 

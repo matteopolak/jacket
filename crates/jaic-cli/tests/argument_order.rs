@@ -64,7 +64,7 @@ fn source(name: &str, extra: &str) -> (TempDir, std::path::PathBuf) {
 #[test]
 fn interpreted_calls_evaluate_arguments_left_to_right() {
     let (_dir, file) = source("interp", "");
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&file)
         .output()
@@ -82,7 +82,7 @@ fn interpreted_calls_evaluate_arguments_left_to_right() {
 fn compile_time_calls_evaluate_arguments_left_to_right() {
     // The `#run` prints while compiling; the program itself runs afterwards.
     let (_dir, file) = source("run", "#run probe();\n");
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&file)
         .output()
@@ -106,7 +106,7 @@ fn native_calls_evaluate_arguments_left_to_right() {
     let exe = file.with_file_name(format!("native_exe{}", std::env::consts::EXE_SUFFIX));
 
     for level in ["-O0", "-O2"] {
-        let build = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let build = test_support::jaic!()
             .arg(&file)
             .args([level, "-exe"])
             .arg(&exe)

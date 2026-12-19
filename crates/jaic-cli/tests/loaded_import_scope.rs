@@ -17,7 +17,7 @@ fn anonymous_loaded_import_runs_in_interpreter_and_compile_time() {
             "selected\n",
         ),
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(fixture(name))
             .args(args)
             .output()
@@ -35,7 +35,7 @@ fn anonymous_loaded_import_runs_in_interpreter_and_compile_time() {
 
 #[test]
 fn named_import_in_a_body_adds_its_context_before_earlier_bodies_copy_it() {
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(fixture("named-body-context.jai"))
         .arg("-interp")
         .env(
@@ -61,7 +61,7 @@ fn named_aliases_constants_and_absent_imports_stay_private_or_unknown() {
         ("constant-private-negative.jai", "private_number"),
         ("missing-import-negative.jai", "get_absolute_path"),
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(fixture(name))
             .arg("-check")
             .output()
@@ -90,7 +90,7 @@ fn anonymous_loaded_import_executes_native_o0_and_o2() {
 
     for optimization in ["-O0", "-O2"] {
         let executable = scratch.join(format!("anonymous{optimization}"));
-        let output = Command::new(&compiler)
+        let output = test_support::command::jaic(&compiler)
             .arg(fixture("anonymous-load.jai"))
             .args([optimization, "-exe"])
             .arg(&executable)

@@ -11,11 +11,7 @@ fn source() -> PathBuf {
 
 #[test]
 fn typed_generic_callbacks_execute_in_interpreter() {
-    success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(source())
-            .arg("-interp"),
-    );
+    success(test_support::jaic!().arg(source()).arg("-interp"));
 }
 
 #[cfg(feature = "llvm")]
@@ -27,7 +23,7 @@ fn typed_generic_callbacks_execute_native_at_o0_and_o2() {
         let executable = dir.join(format!("typed-generic-callbacks{opt}"));
 
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(source())
                 .args([opt, "-exe"])
                 .arg(&executable),
@@ -47,7 +43,7 @@ fn typed_generic_callbacks_execute_as_wasi() {
     let module = dir.join("typed-generic-callbacks.wasm");
 
     success(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .arg(source())
             .args(["-os", "wasm", "-exe"])
             .arg(&module),

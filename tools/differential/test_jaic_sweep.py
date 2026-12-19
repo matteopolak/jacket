@@ -18,6 +18,31 @@ class ExampleCaseTests(unittest.TestCase):
                 self.assertIn("contains", expect, cid)
 
 
+class CodegenBackendTests(unittest.TestCase):
+    def test_the_codegen_row_names_the_backend_without_the_threads(self):
+        stderr = (
+            "> h  x86_64-unknown-linux-gnu . jaic 0.46.1\n"
+            "  front end             29 ms   44%\n"
+            "  codegen              9.2 ms   14%  direct . 4 threads\n"
+            "  link                  22 ms   33%  /usr/bin/cc 13.3.0\n"
+        )
+        self.assertEqual(jaic_sweep.codegen_backend(stderr), "direct")
+        self.assertEqual(
+            jaic_sweep.codegen_backend("  codegen   24 ms   33%  cranelift 0.134.4 \u00b7 4 threads\n"),
+            "cranelift 0.134.4",
+        )
+
+    def test_a_build_without_a_named_backend_has_none(self):
+        self.assertIsNone(jaic_sweep.codegen_backend("> h\n+ checked\n"))
+        self.assertIsNone(jaic_sweep.codegen_backend("  codegen   24 ms   33%  4 threads\n"))
+
+    def test_the_tally_counts_the_builds_the_asked_backend_wrote(self):
+        with mock.patch.dict(jaic_sweep.BACKENDS, {"a": "direct", "b": "llvm 23, since direct refuses"}, clear=True):
+            with mock.patch("builtins.print") as printed:
+                jaic_sweep.print_backends("direct")
+        self.assertIn("1 of 2 builds written by direct", printed.call_args_list[0].args[0])
+
+
 class DefaultTimeoutTests(unittest.TestCase):
     def test_upstream_projects_get_the_nightly_limit_and_other_sets_a_minute(self):
         self.assertEqual(jaic_sweep.default_timeout(["upstream"]), 600)

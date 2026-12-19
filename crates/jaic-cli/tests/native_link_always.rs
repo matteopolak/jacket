@@ -5,8 +5,6 @@ use std::process::Command;
 use test_support::process::succeeded as checked;
 use test_support::{TempDir, toolchain};
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
 #[test]
 fn link_always_loads_real_constructor_without_a_referenced_symbol() {
     let dir = TempDir::new("native-link-always");
@@ -78,7 +76,7 @@ fn link_always_loads_real_constructor_without_a_referenced_symbol() {
             )
             .unwrap();
             checked(
-                Command::new(JAIC)
+                test_support::jaic!()
                     .arg(&source)
                     .arg("-interp")
                     .env("JAIC_NATIVE_LIBS", &libraries)
@@ -91,7 +89,7 @@ fn link_always_loads_real_constructor_without_a_referenced_symbol() {
                 let executable = dir.join(format!("{label}-native"));
 
                 checked(
-                    Command::new(JAIC)
+                    test_support::jaic!()
                         .arg(&source)
                         .args(["-O0", "-exe"])
                         .arg(&executable)
@@ -118,8 +116,8 @@ fn missing_runtime_requirement_fails_without_loading_in_the_sandbox() {
     )
     .unwrap();
     // Pure compile-time evaluation does not run the native output's constructor.
-    checked(Command::new(JAIC).arg(&source).arg("-check"));
-    let native = Command::new(JAIC)
+    checked(test_support::jaic!().arg(&source).arg("-check"));
+    let native = test_support::jaic!()
         .arg(&source)
         .arg("-interp")
         .output()
@@ -135,7 +133,7 @@ fn missing_runtime_requirement_fails_without_loading_in_the_sandbox() {
     );
     // This checks host isolation, not a native library or native WASI link pass.
     checked(
-        Command::new(JAIC)
+        test_support::jaic!()
             .arg(&source)
             .args(["-os", "wasm", "-interp"]),
     );

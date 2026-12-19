@@ -1,10 +1,7 @@
 //! `jaic -interp` answers the program's executable-path query with the executable `jaic`
 //! would write next to the main file, not `jaic`'s own path.
-use std::process::Command;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 #[test]
 fn run_reports_the_built_executable_path() {
@@ -17,7 +14,7 @@ fn run_reports_the_built_executable_path() {
          main :: () { print(\"%\\n\", get_path_of_running_executable()); }\n",
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["-interp", "src/game.jai"])
         .current_dir(&dir)
         .output()

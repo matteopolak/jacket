@@ -102,17 +102,39 @@ pub fn tool(name: &str) -> Result<PathBuf, String> {
         })
 }
 
-/// The `bin` directory of each of [`prefixes`], plus the one `llvm-config --bindir` names.
+/// The `bin` directory of each of [`prefixes`], the one `llvm-config --bindir` names, and
+/// Homebrew's `lld@<major>` keg, which holds `ld.lld` and `wasm-ld` apart from the `llvm` keg.
 pub fn bin_dirs(baked: Option<&str>) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = prefixes(baked).iter().map(|p| p.join("bin")).collect();
 
     dirs.extend(llvm_config_query("--bindir"));
+    dirs.extend(homebrew_lld_bins());
     dirs
+}
+
+/// The `bin` folders of Homebrew's `lld@<major>` keg, which is a package of its own.
+fn homebrew_lld_bins() -> Vec<PathBuf> {
+    ["/opt/homebrew/opt", "/usr/local/opt"]
+        .into_iter()
+        .map(|root| PathBuf::from(root).join(format!("lld@{MAJOR}")).join("bin"))
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `ld.lld` and `wasm-ld` of Homebrew come from the `lld@<major>` keg, not the `llvm` one.
+    #[test]
+    fn the_homebrew_lld_keg_is_searched() {
+        let dirs = bin_dirs(None);
+
+        for root in ["/opt/homebrew/opt", "/usr/local/opt"] {
+            let keg = PathBuf::from(root).join(format!("lld@{MAJOR}")).join("bin");
+
+            assert!(dirs.contains(&keg), "{keg:?} is not in {dirs:?}");
+        }
+    }
 
     /// `.github/pins.json` (CI and the Python tools) and this crate must name the same release.
     #[test]

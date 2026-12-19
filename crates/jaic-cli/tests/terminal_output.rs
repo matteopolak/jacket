@@ -17,8 +17,6 @@ use test_support::terminal::{Run, Size, run_on_terminal, screen};
 #[cfg(unix)]
 use test_support::toolchain;
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
 /// The text the live line shows while compile-time code runs.
 const LIVE: &str = "running compile-time code";
 
@@ -51,7 +49,7 @@ const CHILD: &str = "run_command(\"/bin/echo\", \"said child\");";
 const CHILD: &str = "run_command(\"cmd.exe\", \"/c\", \"echo said child\");";
 
 fn build(dir: &Path, libraries: Option<&Path>) -> Command {
-    let mut command = Command::new(JAIC);
+    let mut command = test_support::jaic!();
 
     command
         .args(["hello.jai", "-check"])

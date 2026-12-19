@@ -1,7 +1,7 @@
 //! `jaic -doc_model` resolves the links in a library's doc comments without reading the whole
 //! standard library for each one.
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use test_support::repo::stdlib;
@@ -11,7 +11,7 @@ use test_support::repo::stdlib;
 #[test]
 fn a_library_that_links_to_names_of_an_internal_module_gets_its_model_quickly() {
     let library = stdlib().join("rpmalloc");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let mut child = test_support::jaic!()
         .env("JAIC_STDLIB", stdlib())
         .arg("-doc_model")
         .arg(&library)

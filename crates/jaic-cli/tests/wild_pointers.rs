@@ -3,7 +3,6 @@
     any(target_os = "macos", target_os = "linux"),
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-use std::process::Command;
 
 use test_support::TempDir;
 
@@ -12,7 +11,7 @@ fn check(name: &str, source: &str) -> (std::process::ExitStatus, String) {
     let file = dir.join(format!("{name}.jai"));
 
     std::fs::write(&file, source).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg("-check")
         .arg(&file)
         .output()

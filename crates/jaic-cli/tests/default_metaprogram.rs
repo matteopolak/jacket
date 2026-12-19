@@ -3,8 +3,6 @@ use std::process::Command;
 
 use test_support::TempDir;
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
 /// `Default_Metaprogram` reads the Jai command-line options that map onto `Build_Options`
 /// through its explicit build entry; unsupported old conveniences remain errors.
 #[test]
@@ -22,7 +20,7 @@ fn default_metaprogram_options() {
     )
     .unwrap();
     let run = |options: &[&str]| {
-        Command::new(JAIC)
+        test_support::jaic!()
             .args(["meta.jai", "-", "-no_check"])
             .args(options)
             .arg("hello.jai")
@@ -77,7 +75,7 @@ fn default_metaprogram_options() {
         );
     }
 
-    let missing = Command::new(JAIC)
+    let missing = test_support::jaic!()
         .args(["-check", "meta.jai", "-", "-no_check", "-exe"])
         .current_dir(&dir)
         .output()
@@ -92,7 +90,7 @@ fn default_metaprogram_options() {
         )
         .contains("Missing value after -exe")
     );
-    let version = Command::new(JAIC)
+    let version = test_support::jaic!()
         .args(["-check", "meta.jai", "-", "-no_check", "-version"])
         .current_dir(&dir)
         .output()
@@ -206,7 +204,7 @@ fn default_metaprogram_builds_targets() {
     ];
 
     for (name, driver, run, arguments, stdout, target) in cases {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg(driver)
             .args(["-run", run, "-", "-output_path"])
             .arg(dir.path())
@@ -240,7 +238,7 @@ fn default_metaprogram_builds_targets() {
         }
     }
 
-    let invalid = Command::new(JAIC)
+    let invalid = test_support::jaic!()
         .args(["build.jai", "-run", "run_build()", "-", "-output_path"])
         .arg(dir.path())
         .args(["-exe", "invalid", "invalid-target.jai"])

@@ -53,7 +53,8 @@ fn allocation_provenance_controls_llvm_inbounds() {
     let dir = TempDir::new("llvm-inbounds-ir");
 
     std::fs::write(dir.join("main.jai"), SOURCE).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
+        .args(["-backend", "llvm"])
         .args(["main.jai", "-O0", "-emit_ir", "main.ll", "-exe", "main"])
         .current_dir(&dir)
         .output()
@@ -118,7 +119,7 @@ fn address_only_null_and_integer_offsets_execute_at_o0_and_o2() {
 
     for opt in ["-O0", "-O2"] {
         let exe = dir.join(format!("main{}", std::env::consts::EXE_SUFFIX));
-        let build = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let build = test_support::jaic!()
             .args(["main.jai", opt, "-exe"])
             .arg(&exe)
             .current_dir(&dir)

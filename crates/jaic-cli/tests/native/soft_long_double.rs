@@ -29,7 +29,7 @@ fn soft_matches_the_x87(soft: &str) {
 
     for backend in ["llvm", soft] {
         let exe = exe_path(&dir, backend);
-        let build = jaic()
+        let build = jaic!()
             .env("JAIC_PROGRESS", "plain")
             .args(["-backend", backend])
             .arg(&source)
@@ -93,7 +93,7 @@ fn edge_table_with(backends: &[&str]) {
 
     for &backend in backends {
         let exe = exe_path(&dir, backend);
-        let build = jaic()
+        let build = jaic!()
             .env("JAIC_PROGRESS", "plain")
             .args(["-backend", backend])
             .arg(&source)
@@ -145,14 +145,14 @@ fn saturates_with(backends: &[&str]) {
 
     for name in ["precision", "libm-calls"] {
         let source = repo_root().join(format!("tests/compiler/native/c-long-double/{name}.jai"));
-        let interp = jaic().arg("-interp").arg(&source).output().unwrap();
+        let interp = jaic!().arg("-interp").arg(&source).output().unwrap();
 
         assert!(interp.status.success(), "{name}: {interp:?}");
         let expected = String::from_utf8_lossy(&interp.stdout).into_owned();
 
         for backend in backends {
             let exe = exe_path(&dir, &format!("{name}-{backend}"));
-            let build = jaic()
+            let build = jaic!()
                 .args(["-backend", backend])
                 .arg(&source)
                 .arg("-exe")

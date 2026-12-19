@@ -1,7 +1,6 @@
 //! Lowering procedure bodies stays within an allocation budget. The empty program still lowers
 //! the standard library bodies it reaches at compile time, so it measures the shared cost.
 use std::cell::RefCell;
-use std::process::Command;
 
 use test_support::TempDir;
 
@@ -57,7 +56,7 @@ fn counts_for(
         std::fs::write(dir.join(name), text).unwrap();
     }
 
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(&file)
         .args([
             "-check",

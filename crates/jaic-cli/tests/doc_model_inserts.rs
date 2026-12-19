@@ -1,5 +1,4 @@
 //! `jaic -doc_model` documents what a module's top-level `#insert` declares.
-use std::process::Command;
 
 use test_support::TempDir;
 use test_support::repo::stdlib;
@@ -12,7 +11,7 @@ fn model(tag: &str, source: &str) -> (TempDir, serde_json::Value) {
 
     std::fs::create_dir_all(&module).unwrap();
     std::fs::write(module.join("module.jai"), source).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .env("JAIC_STDLIB", stdlib())
         .arg("-import_dir")
         .arg(dir.path())

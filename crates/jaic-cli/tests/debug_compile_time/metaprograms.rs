@@ -398,7 +398,7 @@ fn a_breakpoint_in_a_polymorph_stops_once_per_instance_with_its_types() {
 
 #[test]
 fn a_unit_store_is_refused_because_it_would_skip_the_runs_to_stop_in() {
-    let out = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let out = test_support::jaic!()
         .arg(fixture("stops.jai"))
         .args(["-debug_compile_time=stdio", "-dev_unit_store"])
         .arg(std::env::temp_dir().join("jaic-debug-store"))

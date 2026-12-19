@@ -473,6 +473,19 @@ def strip_ansi(text):
     return re.sub(r"\x1b\[[0-9;]*m", "", text)
 
 
+def codegen_backend(stderr):
+    """The code generator a build's plain progress names: the note after the percentage on its
+    `codegen` row (`codegen   9.2 ms   14%  direct . 4 threads` names `direct`), without the
+    thread count. None when no row names one."""
+    for line in stderr.splitlines():
+        row = line.strip()
+        if not row.startswith("codegen ") or "%" not in row:
+            continue
+        note = row.split("%", 1)[1].strip().replace(" \u00b7 ", " . ").split(" . ")[0].strip()
+        return note if note and not note.endswith("threads") else None
+    return None
+
+
 def print_backends(asked):
     """How many native builds the `--backend` code generator wrote, and why the others were not."""
     reasons = {}
@@ -524,14 +537,7 @@ def run_native(
         if code != 0:
             cause = failure_cause(strip_ansi(err), code).strip()
             return "", f"error: native build failed (exit {code}): {cause}\n{err}", code
-        backend = next(
-            (
-                line.strip().removeprefix("backend").strip()
-                for line in strip_ansi(err).splitlines()
-                if line.strip().startswith("backend ")
-            ),
-            None,
-        )
+        backend = codegen_backend(strip_ansi(err))
         if backend is not None and getattr(_case, "cid", None):
             BACKENDS[_case.cid] = backend
         if not exe.exists():
@@ -702,7 +708,7 @@ def main():
     if a.sanitize or a.opt or a.coverage or a.backend:
         a.native = True
     if a.backend:
-        # The `backend` row, which `print_backends` counts, is a progress line.
+        # The `codegen` row, whose backend `print_backends` counts, is a progress line.
         os.environ["JAIC_PROGRESS"] = "plain"
     if a.coverage:
         global COVERAGE_DIR

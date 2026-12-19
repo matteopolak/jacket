@@ -4,8 +4,6 @@ use std::process::Command;
 
 use test_support::TempDir;
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
 #[test]
 fn shared_writes_a_library_that_needs_no_main() {
     let dir = TempDir::new("shared-library");
@@ -17,7 +15,7 @@ fn shared_writes_a_library_that_needs_no_main() {
     )
     .unwrap();
 
-    let built = Command::new(JAIC)
+    let built = test_support::jaic!()
         .args(["-shared", "-exe", "libanswer.so"])
         .arg(&source)
         .current_dir(dir.path())
@@ -65,7 +63,7 @@ fn shared_keeps_the_exports_of_an_imported_module_nothing_names() {
 
     std::fs::write(&source, "#import \"Answers\";\n").unwrap();
 
-    let built = Command::new(JAIC)
+    let built = test_support::jaic!()
         .args(["-shared", "-exe", "libapp.so", "-import_dir"])
         .arg(dir.path().join("modules"))
         .arg(&source)
@@ -99,7 +97,7 @@ fn without_shared_the_same_program_has_no_main() {
     )
     .unwrap();
 
-    let built = Command::new(JAIC)
+    let built = test_support::jaic!()
         .arg(&source)
         .current_dir(dir.path())
         .output()
@@ -155,7 +153,7 @@ fn a_library_reads_the_context_members_its_host_set() {
     )
     .unwrap();
 
-    let library = Command::new(JAIC)
+    let library = test_support::jaic!()
         .args(["-shared", "-exe", "libcontext.so", "-import_dir"])
         .arg(&modules)
         .arg("lib.jai")
@@ -169,7 +167,7 @@ fn a_library_reads_the_context_members_its_host_set() {
         String::from_utf8_lossy(&library.stderr)
     );
 
-    let host = Command::new(JAIC)
+    let host = test_support::jaic!()
         .args(["-exe", "host", "-import_dir"])
         .arg(&modules)
         .arg("host.jai")

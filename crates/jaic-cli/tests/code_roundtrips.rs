@@ -53,7 +53,7 @@ fn source(path: &str) -> PathBuf {
 fn filtered_parameters_and_caller_visible_while_roundtrip_in_the_interpreter() {
     for &(path, expected) in CASES {
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(source(path))
                 .arg("-interp")
                 .output()
@@ -79,7 +79,7 @@ fn unsupported_edits_are_rejected() {
             "an assignment cannot be used as an expression",
         ),
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(source(path))
             .arg("-check")
             .output()
@@ -102,7 +102,7 @@ fn graph_roundtrips_execute_native_at_o0_and_o2() {
             let executable = dir.join(format!("case-{i}{opt}"));
 
             success(
-                Command::new(env!("CARGO_BIN_EXE_jaic"))
+                test_support::jaic!()
                     .arg(source(path))
                     .args([opt, "-exe"])
                     .arg(&executable)
@@ -131,7 +131,7 @@ fn edited_parameter_filters_and_named_literal_targets_execute_as_real_wasi_comma
         let module = dir.join(format!("syntax-{i}.wasm"));
 
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(source(path))
                 .args(["-os", "wasm", "-exe"])
                 .arg(&module)

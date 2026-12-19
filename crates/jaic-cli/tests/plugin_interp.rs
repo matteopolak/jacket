@@ -1,6 +1,6 @@
 //! `jaic -interp +Plugin` runs the program the plugins compile: their code added before it
 //! runs, their message loop, the program's arguments and its exit status.
-use std::{path::PathBuf, process::Command};
+use std::path::PathBuf;
 
 use test_support::TempDir;
 
@@ -26,7 +26,7 @@ main :: () {
 #[test]
 fn the_program_runs_with_what_the_plugins_added_and_reports_its_status() {
     let (_dir, source) = program("cli-plugin-interp");
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&source)
         .args(["+Echo_Plugin", "-shout", "--", "one", "two"])
@@ -44,7 +44,7 @@ fn the_program_runs_with_what_the_plugins_added_and_reports_its_status() {
 #[test]
 fn a_plugin_that_fails_stops_the_run() {
     let (_dir, source) = program("cli-plugin-interp-refused");
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&source)
         .args(["+Echo_Plugin", "-refuse"])

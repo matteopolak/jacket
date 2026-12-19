@@ -2,11 +2,9 @@
 //! `import-path` finds the dependency's modules for its files and for nobody else, so it can't
 //! replace `Basic` (or any other module) for the rest of the program.
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 fn write(root: &Path, files: &[(&str, &str)]) {
     for (path, text) in files {
@@ -52,7 +50,7 @@ fn project(main: &str) -> TempDir {
 }
 
 fn check(root: &Path, scoped: bool) -> Output {
-    let mut command = Command::new(JAIC);
+    let mut command = test_support::jaic!();
 
     command.arg(root.join("main.jai")).arg("-check");
 

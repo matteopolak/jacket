@@ -6,6 +6,7 @@ use std::process::Command;
 
 use jaic_toolchain::quiet_crash;
 use test_support::TempDir;
+use test_support::jaic;
 use test_support::repo::root as repo_root;
 
 mod abi_layout;
@@ -51,23 +52,6 @@ const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 /// Whether Cranelift writes unoptimized builds on this host (LLVM writes arm64 Windows builds).
 fn cranelift_builds_here() -> bool {
     !cfg!(all(windows, not(target_arch = "x86_64")))
-}
-
-/// A `jaic` command. `JACKET_TEST_CODEGEN_UNITS=N` (set by the CI sweep that divides every native
-/// build into parts, docs/maintainers/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
-/// since only LLVM divides a build; a test that pins its own count or backend passes the flag
-/// again later, and the last one wins.
-fn jaic() -> Command {
-    let mut command = Command::new(JAIC);
-
-    if let Some(units) = jacket_config::env::TEST_CODEGEN_UNITS.os() {
-        command
-            .arg("-codegen_units")
-            .arg(units)
-            .args(["-backend", "llvm"]);
-    }
-
-    command
 }
 
 /// The LLVM IR a build wrote to `path`, with the IR of the other codegen units appended. A build
@@ -151,7 +135,7 @@ fn build_and_run_with(
     args: &[&str],
 ) -> Result<std::process::Output, String> {
     let exe = exe_path(dir, name);
-    let build = jaic()
+    let build = jaic!()
         .args(args)
         .arg(source)
         .arg("-exe")
@@ -226,7 +210,7 @@ fn corpus_runs_natively_with(scratch: &str, args: &[&str]) {
 
     for case in corpus_cases() {
         // Only cases the interpreter already passes are meaningful for the backend.
-        let interp = jaic()
+        let interp = jaic!()
             .arg("-interp")
             .arg(&case.source)
             .current_dir(case.source.parent().unwrap())
@@ -285,7 +269,7 @@ fn interior_pointers_in_baked_globals_are_byte_offsets() {
     let dir = TempDir::new("native-interior-pointers");
     let source = repo_root().join("tests/compiler/regressions/no-reset-globals-baked.jai");
     let ir = dir.join("baked.ll");
-    let build = jaic()
+    let build = jaic!()
         .args(["-backend", "llvm"])
         .arg(&source)
         .arg("-exe")
@@ -326,7 +310,8 @@ fn unreferenced_code_is_not_compiled() {
     .unwrap();
     let ir = dir.join("unreferenced.ll");
     let exe = exe_path(&dir, "unreferenced");
-    let build = jaic()
+    let build = jaic!()
+        .args(["-backend", "llvm"])
         .arg(&source)
         .arg("-exe")
         .arg(&exe)
@@ -383,7 +368,8 @@ fn quiet_procedures_push_no_stack_trace_node() {
     .unwrap();
     let ir = dir.join("quiet.ll");
     let exe = exe_path(&dir, "quiet");
-    let build = jaic()
+    let build = jaic!()
+        .args(["-backend", "llvm"])
         .arg(&source)
         .arg("-exe")
         .arg(&exe)
@@ -507,7 +493,8 @@ fn small_aggregate_parameters_are_not_spilled_as_pointers() {
     .unwrap();
     let ir = dir.join("small.ll");
     let exe = exe_path(&dir, "small");
-    let build = jaic()
+    let build = jaic!()
+        .args(["-backend", "llvm"])
         .arg(&source)
         .arg("-exe")
         .arg(&exe)
@@ -732,7 +719,7 @@ fn stdin_lines_are_read_natively() {
     let dir = TempDir::new("native-stdin-lines");
     let source = repo_root().join("tests/compiler/native/stdin-lines/main.jai");
     let exe = exe_path(&dir, "stdin-lines");
-    let build = jaic()
+    let build = jaic!()
         .arg(&source)
         .arg("-exe")
         .arg(&exe)
@@ -845,7 +832,7 @@ fn asm_instructions_run_natively_with(scratch: &str, args: &[&str], names: &[&st
 fn asm_string_compares_run_interpreted() {
     for name in ["asm-string-compare", "asm-string-compare-operands"] {
         let source = repo_root().join(format!("tests/compiler/regressions/{name}.jai"));
-        let output = jaic().arg("-interp").arg(&source).output().unwrap();
+        let output = jaic!().arg("-interp").arg(&source).output().unwrap();
 
         assert_eq!(
             String::from_utf8_lossy(&output.stdout),
@@ -879,7 +866,7 @@ fn empty_workspaces_write_no_output() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert_eq!(String::from_utf8_lossy(&output.stdout), "ok\n");
-    let interpreted = jaic().arg("-interp").arg(source).output().unwrap();
+    let interpreted = jaic!().arg("-interp").arg(source).output().unwrap();
 
     assert!(
         interpreted.status.success(),
@@ -965,7 +952,7 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
         (&asm, &[][..], "llvm"),
     ] {
         let exe = exe_path(&dir, "program");
-        let output = jaic()
+        let output = jaic!()
             .env("JAIC_PROGRESS", "plain")
             .args(["-backend", "cranelift"])
             .args(args)
@@ -1040,7 +1027,7 @@ fn tpde_refuses_what_it_cannot_build() {
         ),
     ] {
         let exe = exe_path(&dir, "program");
-        let output = jaic()
+        let output = jaic!()
             .env("JAIC_PROGRESS", "plain")
             .args(["-backend", "tpde"])
             .args(args)
@@ -1084,7 +1071,7 @@ fn verbose_tool_lines_do_not_depend_on_progress() {
     .unwrap();
 
     for (args, shown) in [(&["-verbose"][..], true), (&[][..], false)] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .env("JAIC_PROGRESS", "off")
             .args(args)
             .arg(&hello)
@@ -1102,6 +1089,53 @@ fn verbose_tool_lines_do_not_depend_on_progress() {
                 .any(|l| l.trim_start().starts_with("backend ")),
             shown,
             "{args:?}: {stderr}"
+        );
+    }
+}
+
+/// `JACKET_TEST_BACKEND`'s `-backend` comes before the test's own flags, so a test that names
+/// its own backend builds with that one.
+#[test]
+fn the_harness_backend_yields_to_the_tests_own() {
+    if !cranelift_builds_here() {
+        return;
+    }
+
+    let dir = TempDir::new("native-harness-backend");
+    let hello = dir.join("hello.jai");
+
+    std::fs::write(
+        &hello,
+        "#import \"Basic\";\nmain :: () { print(\"ok\\n\"); }\n",
+    )
+    .unwrap();
+
+    for (args, backend) in [
+        (&[][..], "llvm"),
+        (&["-backend", "cranelift"][..], "cranelift"),
+    ] {
+        let output = test_support::command::jaic_unflagged(JAIC)
+            .args(test_support::command::harness_flags(
+                None,
+                Some("llvm".as_ref()),
+            ))
+            .env("JAIC_PROGRESS", "plain")
+            .args(args)
+            .arg(&hello)
+            .arg("-exe")
+            .arg(exe_path(&dir, "program"))
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+
+        assert!(output.status.success(), "{args:?}: {stderr}");
+        let line = test_support::status::backend(&stderr)
+            .unwrap_or_else(|| panic!("{args:?}: no backend: {stderr}"));
+
+        assert!(
+            line.starts_with(&format!("{backend} ")) && !line.contains("fallback"),
+            "{args:?}: {line}"
         );
     }
 }
@@ -1130,7 +1164,7 @@ fn unoptimized_builds_default_to_cranelift() {
         (&[][..], Some("cranelift")),
     ] {
         let exe = exe_path(&dir, "program");
-        let output = Command::new(JAIC)
+        let output = test_support::command::jaic_unflagged(JAIC)
             .env("JAIC_PROGRESS", "plain")
             .args(args)
             .arg(&hello)

@@ -612,6 +612,35 @@ class DirectJob(unittest.TestCase):
             self.assertEqual([leg["runner"] for leg in ci_changes.direct_matrix(full)], ["ubuntu-24.04"])
 
 
+class DirectDefaultJob(unittest.TestCase):
+    def test_it_runs_for_direct_the_driver_and_what_the_suite_builds(self):
+        for path in [
+            "crates/jaic-direct/src/check.rs",
+            "crates/jaic-cli-args/src/cli.rs",
+            "tools/ci/direct_default.py",
+            "crates/test-support/src/command.rs",
+            "tools/stdlib/stdlib_runtime.py",
+            "tools/differential/jaic_sweep.py",
+            "tools/bench/backend_cost.py",
+        ]:
+            with self.subTest(path=path):
+                self.assertTrue(selects("direct-default", path))
+
+    def test_pull_requests_run_linux_x64_and_the_full_tier_every_platform(self):
+        self.assertEqual([leg["platform"] for leg in ci_changes.direct_default_matrix(False)], ["linux-x64"])
+        self.assertEqual(
+            [leg["platform"] for leg in ci_changes.direct_default_matrix(True)],
+            ["linux-x64", "linux-arm64", "macos-arm64", "windows-x64", "windows-arm64"],
+        )
+        for leg in ci_changes.direct_default_matrix(True):
+            with self.subTest(platform=leg["platform"]):
+                self.assertEqual("triple" in leg, leg["platform"].startswith("windows-"))
+
+    def test_it_never_blocks(self):
+        jobs = job_inputs.jobs_of((ROOT / job_inputs.WORKFLOW).read_text())
+        self.assertIn("continue-on-error: true", jobs["direct-default"])
+
+
 class SanitizerModes(unittest.TestCase):
     def test_full_macos_modes_cover_every_existing_sweep_once(self):
         expected = Counter({
