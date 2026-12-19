@@ -26,6 +26,7 @@ class ReportTests(unittest.TestCase):
         for message in (
             "ld: cannot find -lSDL2",
             "ld: library not found for -lSDL2",
+            "ld: library 'SDL2' not found",
             "LINK : fatal error LNK1181: cannot open input file 'sdl2.lib'",
             "lld-link: error: could not open 'sdl2.lib': no such file or directory",
         ):

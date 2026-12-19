@@ -108,6 +108,7 @@ def report_text(path: Path) -> str:
 
 MISSING_LIBRARY = re.compile(
     r"cannot find -l\S+|unable to find library \S+|library not found for \S+"
+    r"|library '[^']+' not found"
     r"|cannot open input file '[^']+\.lib'|could not open '[^']+\.lib'",
     re.IGNORECASE,
 )
