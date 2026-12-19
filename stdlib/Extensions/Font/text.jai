@@ -34,7 +34,8 @@ Text_Style :: struct {
 // A loaded font file. Created by `load_font` and owned by the `Text_System`.
 Font :: struct {
     face: FT_Face;
-    data: [..] u8; // the file, which FreeType reads from for the face's lifetime
+    shaper: *hb_font_t; // the same face for HarfBuzz, made when the font first shapes text
+    data: [..] u8; // the file, which FreeType and HarfBuzz read from for the face's lifetime
     name: string;
     face_index: int; // which face of a collection
 }
@@ -92,6 +93,8 @@ Text_System :: struct {
     sdf_atlas: Atlas = .{ width = SDF_ATLAS_SIZE, height = SDF_ATLAS_SIZE }; // for `get_sdf_glyph`
     scale: float = 1; // device pixels per point
     runs: Table(u64, *Shaped_Run); // strings already shaped, by font, size and text
+    sdf_runs: Table(u64, *Sdf_Run); // strings already shaped for SDF glyphs, by text, fonts and direction
+    shaping: *hb_buffer_t; // the buffer HarfBuzz shapes in, made on first use
     run_allocator: Allocator; // where shaped runs are made; set before the first run, or `context.allocator` is used
     glyph_lookups: int; // `get_glyph` calls since the system was made, for tests and benches
     kerning_lookups: int; // `pair_kerning` calls that reached the cache
@@ -202,8 +205,8 @@ set_default_font :: (text: *Text_System, role: Font_Id, font: Font_Id) {
     forget_glyphs(text);
 }
 
-// Search `font` for glyphs that the requested font lacks, after the fallbacks added before it. A glyph
-// that no font has draws the requested font's `.notdef` glyph.
+// Search `font` for glyphs that the requested font lacks, after the default font (`.SANS`) and the
+// fallbacks added before it. A glyph that no font has draws the requested font's `.notdef` glyph.
 //
 // - text: the text system.
 // - font: a font from `load_font`, or `.SANS` or `.MONO`.
@@ -380,6 +383,7 @@ release_fonts_from :: (text: *Text_System, first: int) {
         text.fonts.count -= 1;
         clear_runs(text);
 
+        if font.shaper hb_font_destroy(font.shaper);
         if font.face FT_Done_Face(font.face);
 
         array_free(font.data);
@@ -417,6 +421,7 @@ free :: (text: *Text_System) {
     release_fonts_from(text, 0);
 
     if text.library FT_Done_FreeType(text.library);
+    if text.shaping hb_buffer_destroy(text.shaping);
 
     array_free(text.fonts);
     array_free(text.fallbacks);
@@ -426,6 +431,7 @@ free :: (text: *Text_System) {
     deinit(*text.kerning);
     clear_runs(text);
     deinit(*text.runs);
+    deinit(*text.sdf_runs);
     array_free(text.atlas.pixels);
     array_free(text.sdf_atlas.pixels);
     text.* = .{};
@@ -497,18 +503,7 @@ font_metrics :: (text: *Text_System, font_id: Font_Id, size: float) -> Font_Metr
 // assert(text_width(*text, "ten chars!", .{ size = 10 }) == 60);
 // ```
 text_width :: (text: *Text_System, string_to_measure: string, style: Text_Style) -> float {
-    total := 0.0;
-    i := 0;
-    previous: u32;
-
-    while i < string_to_measure.count {
-        code, size := decode_at(string_to_measure, i);
-        total += pair_kerning(text, previous, code, style) + glyph_advance(text, code, style);
-        previous = code;
-        i += size;
-    }
-
-    return total;
+    return shaped_run(text, string_to_measure, style).width;
 }
 
 // Pair adjustment in points. MONO, controls, missing glyphs and cross-face fallback pairs return zero.
@@ -570,13 +565,20 @@ glyph_advance :: (text: *Text_System, code: u32, style: Text_Style) -> float {
 
     if !font || !font.face return style.size * SYNTHETIC_ADVANCE;
 
+    // A font HarfBuzz reads measures the character as it shapes it.
+    if shapes(font) && code >= 32 {
+        bytes: [4] u8;
+        return text_width(text, utf8_of(code, *bytes), style);
+    }
+
     glyph := get_glyph(text, code, style.font, style.size);
 
     return glyph.advance / text.scale;
 }
 
-// Caret position in points at a UTF-8 byte boundary, including the pair adjustment to the next glyph.
-// Use the whole line so a caret before V in AV sits where V is drawn, rather than at the unkerned A advance.
+// Caret position in points at a UTF-8 byte boundary of the shaped line: before the character at
+// `offset`, which is its right edge in right-to-left text. Use the whole line so a caret before V in
+// AV sits where V is drawn, kerned, rather than at the unkerned A advance.
 //
 // ```jai
 // text: Text_System;
@@ -585,23 +587,29 @@ glyph_advance :: (text: *Text_System, code: u32, style: Text_Style) -> float {
 // ```
 text_offset_x :: (text: *Text_System, line: string, offset: int, style: Text_Style) -> float {
     offset = clamp(offset, 0, line.count);
-    width := text_width(text, string.{ offset, line.data }, style);
+    run := shaped_run(text, line, style);
 
-    if offset > 0 && offset < line.count {
-        left := decode_at(line, previous_code_point(line, offset));
-        right := decode_at(line, offset);
-        width += pair_kerning(text, left, right, style);
+    for run.clusters {
+        if offset >= it.start && offset < it.end return ifx it.rtl then it.x + it.width else it.x;
     }
 
-    return width;
+    // The end of the text: after the cluster that ends there.
+    for run.clusters {
+        if it.end == offset return ifx it.rtl then it.x else it.x + it.width;
+    }
+
+    return 0;
 }
 
-// The byte offset in `string_to_measure` of the grapheme boundary nearest to horizontal position `x`.
+// The byte offset in `string_to_measure` whose caret is nearest to horizontal position `x`: a cluster
+// boundary (a grapheme, or the characters a ligature joins), with the caret where `text_offset_x` puts it.
+// Right-to-left text starts on the right, and where the direction changes the caret goes to the offset
+// shown there.
 //
 // - text: the text system holding the fonts.
 // - string_to_measure: the UTF-8 text.
 // - style: the font and size the text is drawn with.
-// - x: the position in points from the start of the text. Zero or less gives 0.
+// - x: the position in points from the left of the text. Left of the text gives the offset there.
 //
 // ```jai
 // text: Text_System;
@@ -610,39 +618,147 @@ text_offset_x :: (text: *Text_System, line: string, offset: int, style: Text_Sty
 // assert(index == 2);
 // ```
 index_at_x :: (text: *Text_System, string_to_measure: string, style: Text_Style, x: float) -> int {
-    if x <= 0 return 0;
+    run := shaped_run(text, string_to_measure, style);
+    best := 0;
+    best_distance := FLOAT_MAX;
 
-    position := 0.0;
-    pen := 0.0;
-    i := 0;
-    previous: u32;
+    // A caret before a cluster is at its leading edge, and every offset but the end starts a cluster.
+    consider :: (candidate: int, place: float) #expand {
+        distance := abs(place - `x);
 
-    while i < string_to_measure.count {
-        next, error := next_grapheme(string_to_measure, i);
-        // The renderer replaces malformed bytes, so hit testing must still advance over them.
-        if error.kind != .NONE next = max(i + 1, next);
-
-        j := i;
-
-        while j < next {
-            code, bytes := decode_at(string_to_measure, j);
-            pen += pair_kerning(text, previous, code, style) + glyph_advance(text, code, style);
-            previous = code;
-            j += bytes;
+        if distance < `best_distance {
+            `best = candidate;
+            `best_distance = distance;
         }
-
-        boundary := pen;
-        if next < string_to_measure.count boundary += pair_kerning(text, previous, decode_at(string_to_measure, next), style);
-        if x < (position + boundary) / 2 return i;
-
-        position = boundary;
-        i = next;
     }
 
-    return string_to_measure.count;
+    for run.clusters {
+        consider(it.start, ifx it.rtl then it.x + it.width else it.x);
+        if it.end == string_to_measure.count consider(it.end, ifx it.rtl then it.x else it.x + it.width);
+    }
+
+    return best;
+}
+
+// Where the caret goes from byte `offset` of a shaped line when it moves one place left (`direction` -1)
+// or right (1) on the screen. In right-to-left text, left is forward. Offsets that put the caret at the
+// same place, as where the direction changes, count as one. False, with `offset`, at that edge of the line.
+//
+// - text: the text system holding the fonts.
+// - line: one line of UTF-8 text.
+// - offset: the caret's byte offset.
+// - style: the font and size the line is drawn with.
+// - direction: -1 for left, 1 for right.
+//
+// ```jai
+// text: Text_System;
+// defer free(*text);
+// offset, moved := caret_step(*text, "abc", 1, .{ size = 10 }, 1);
+// assert(offset == 2 && moved);
+// ```
+caret_step :: (text: *Text_System, line: string, offset: int, style: Text_Style, direction: int) -> offset: int, moved: bool {
+    offset = clamp(offset, 0, line.count);
+    run := shaped_run(text, line, style);
+    here := text_offset_x(text, line, offset, style);
+    best := offset;
+    best_x := 0.0;
+    found := false;
+
+    // The nearest caret place on that side. A caret before a cluster is at its leading edge (as
+    // `text_offset_x` puts it), and every offset but the line's end starts a cluster.
+    consider :: (candidate: int, x: float) #expand {
+        ahead := (x - `here) * `direction;
+
+        if ahead > CARET_SAME_PLACE && (!`found || ahead < (`best_x - `here) * `direction) {
+            `best = candidate;
+            `best_x = x;
+            `found = true;
+        }
+    }
+
+    for run.clusters {
+        consider(it.start, ifx it.rtl then it.x + it.width else it.x);
+        if it.end == line.count consider(it.end, ifx it.rtl then it.x else it.x + it.width);
+    }
+
+    return best, found;
+}
+
+// One visible stretch of a line, from `x` to `x + width` in points.
+Text_Extent :: struct {
+    x: float;
+    width: float;
+}
+
+// Where bytes `start` to `end` of a shaped line show, appended to `extents` left to right: one stretch
+// in text of one direction, more where the range crosses a change of direction. A ligature that is only
+// partly in the range counts whole. Draw a selection or a highlight as one rectangle per stretch.
+//
+// - text: the text system holding the fonts.
+// - line: one line of UTF-8 text.
+// - start, end: the byte range.
+// - style: the font and size the line is drawn with.
+// - extents: where the stretches go.
+//
+// ```jai
+// text: Text_System;
+// defer free(*text);
+// extents: [..] Text_Extent;
+// defer array_free(extents);
+// range_extents(*text, "abcd", 1, 3, .{ size = 10 }, *extents);
+// assert(extents.count == 1 && extents[0].x == 6 && extents[0].width == 12);
+// ```
+range_extents :: (text: *Text_System, line: string, start: int, end: int, style: Text_Style, extents: *[..] Text_Extent) {
+    if end <= start return;
+
+    run := shaped_run(text, line, style);
+    first := extents.count;
+
+    for run.clusters {
+        if it.end <= start || it.start >= end continue;
+
+        last := ifx extents.count > first then *extents.*[extents.count - 1] else null;
+
+        if last && abs(last.x + last.width - it.x) <= CARET_SAME_PLACE {
+            last.width += it.width;
+        } else {
+            array_add(extents, .{ it.x, it.width });
+        }
+    }
 }
 
 #scope_module
+
+// Caret places closer than this, in points, are the same place.
+CARET_SAME_PLACE :: 0.01;
+
+// `code` in UTF-8, in `bytes`.
+utf8_of :: (code: u32, bytes: *[4] u8) -> string {
+    if code < 0x80 {
+        bytes.*[0] = cast(u8) code;
+        return .{ 1, bytes.data };
+    }
+
+    if code < 0x800 {
+        bytes.*[0] = cast(u8) (0xC0 | (code >> 6));
+        bytes.*[1] = cast(u8) (0x80 | (code & 0x3F));
+        return .{ 2, bytes.data };
+    }
+
+    if code < 0x10000 {
+        bytes.*[0] = cast(u8) (0xE0 | (code >> 12));
+        bytes.*[1] = cast(u8) (0x80 | ((code >> 6) & 0x3F));
+        bytes.*[2] = cast(u8) (0x80 | (code & 0x3F));
+        return .{ 3, bytes.data };
+    }
+
+    bytes.*[0] = cast(u8) (0xF0 | (code >> 18));
+    bytes.*[1] = cast(u8) (0x80 | ((code >> 12) & 0x3F));
+    bytes.*[2] = cast(u8) (0x80 | ((code >> 6) & 0x3F));
+    bytes.*[3] = cast(u8) (0x80 | (code & 0x3F));
+
+    return .{ 4, bytes.data };
+}
 
 // The glyph for `code` in a font at `size` points, rasterized into the atlas on first use.
 // Falls back through the fallback fonts when the font has no glyph for it.
@@ -663,6 +779,23 @@ get_glyph :: (text: *Text_System, code: u32, font: Font_Id, size: float) -> Glyp
     if found return found.*;
 
     glyph := rasterize(text, code, index, pixels);
+
+    table_set(*text.glyphs, key, glyph);
+
+    return glyph;
+}
+
+// The glyph with index `glyph_index` in the font at position `index`, as a shaper names it, rasterized
+// on first use. It shares the cache with `get_glyph`, under keys with the top bit set.
+get_glyph_by_index :: (text: *Text_System, index: int, glyph_index: u32, pixels: int) -> Glyph {
+    text.glyph_lookups += 1;
+
+    key := (cast(u64) 1 << 63) | (cast(u64) index << 40) | (cast(u64) pixels << 24) | glyph_index;
+    found := table_find_pointer(*text.glyphs, key);
+
+    if found return found.*;
+
+    glyph := rasterize_index(text, index, glyph_index, pixels);
 
     table_set(*text.glyphs, key, glyph);
 
@@ -732,8 +865,8 @@ pixel_size :: (text: *Text_System, size: float) -> int {
     return max(cast(int) round_to_whole(size * text.scale), 1);
 }
 
-// The font that supplies the glyph for `code` and its glyph index there: the requested font, then each
-// fallback, then the requested font's `.notdef` glyph (index 0) when none has it. A font without a face
+// The font that supplies the glyph for `code` and its glyph index there: the requested font, then the
+// default font, then each fallback, then the requested font's `.notdef` glyph (index 0) when none has it. A font without a face
 // has no glyphs at all.
 find_glyph :: (text: *Text_System, code: u32, primary: int) -> int, FT_UInt {
     font := text.fonts[primary];
@@ -741,6 +874,11 @@ find_glyph :: (text: *Text_System, code: u32, primary: int) -> int, FT_UInt {
     if font.face {
         index := FT_Get_Char_Index(font.face, code);
         if index != 0 return primary, index;
+    }
+
+    if text.sans >= 0 && text.sans != primary && text.fonts[text.sans].face {
+        index := FT_Get_Char_Index(text.fonts[text.sans].face, code);
+        if index != 0 return text.sans, index;
     }
 
     for candidate: text.fallbacks {
@@ -805,10 +943,13 @@ atlas_add :: (atlas: *Atlas, bitmap: FT_Bitmap) -> x: int, y: int, ok: bool {
 }
 
 rasterize :: (text: *Text_System, code: u32, primary: int, pixels: int) -> Glyph {
-    glyph: Glyph;
-
     chosen, face_index := find_glyph(text, code, primary);
+    return rasterize_index(text, chosen, face_index, pixels);
+}
 
+// The glyph with index `face_index` in font `chosen`, rasterized into the atlas.
+rasterize_index :: (text: *Text_System, chosen: int, face_index: FT_UInt, pixels: int) -> Glyph {
+    glyph: Glyph;
     font := text.fonts[chosen];
 
     if !font.face return glyph;
@@ -902,7 +1043,9 @@ get_sdf_glyph :: (text: *Text_System, code: u32, font: Font_Id = .SANS) -> Sdf_G
 
     if found return found.*;
 
-    glyph := rasterize_sdf(text, code, index);
+    // By the glyph's number in the font that has it, so a shaped run's copy of the glyph is this one.
+    chosen, face_index := find_glyph(text, code, index);
+    glyph := get_sdf_glyph_by_index(text, face_index, font_id(chosen));
 
     // A full atlas gives an empty glyph that the next frame retries; do not keep it.
     if !text.sdf_atlas.full table_set(*text.sdf_glyphs, key, glyph);
@@ -929,10 +1072,9 @@ sdf_atlas_image :: (text: *Text_System) -> pixels: [] u8, width: int, height: in
 
 #scope_module
 
-rasterize_sdf :: (text: *Text_System, code: u32, primary: int) -> Sdf_Glyph {
+// The SDF glyph `face_index` of the font at position `chosen`, by its number in the font, as a shaper names it.
+rasterize_sdf_index :: (text: *Text_System, chosen: int, face_index: FT_UInt) -> Sdf_Glyph {
     glyph: Sdf_Glyph;
-
-    chosen, face_index := find_glyph(text, code, primary);
     font := text.fonts[chosen];
 
     if !font.face {
@@ -988,12 +1130,28 @@ SYNTHETIC_LINE_HEIGHT :: 1.25;
 // One visible glyph of a `Shaped_Run`.
 Shaped_Glyph :: struct {
     x: float; // from the start of the string, in points
+    y: float; // up from the baseline, in points: where a shaper lifts a mark
+    cluster: int; // the position in the run's `clusters` of the text it draws
     glyph: Glyph;
 }
 
+// Where the text from byte `start` to byte `end` of a `Shaped_Run` shows: from `x` to `x + width`, in
+// points (in ems in an `Sdf_Run`). `rtl` says it reads right to left, so its start is on the right. Carets and hit tests use these.
+Text_Cluster :: struct {
+    start: int;
+    end: int;
+    x: float;
+    width: float;
+    rtl: bool;
+}
+
 // A string laid out once: where each visible glyph goes and how wide the whole is. Measuring a node
-// and drawing it both read one, so each glyph and kerning pair is looked up once per string, not
-// once per use.
+// and drawing it both read one, so each glyph is looked up once per string, not once per use.
+//
+// With a font file, the string is shaped: split into paragraphs and runs of one direction (UAX #9),
+// each run split where a fallback font must supply the glyphs, and each piece shaped by HarfBuzz, so
+// ligatures, marks and right-to-left scripts come out as the font means them. The glyphs and clusters
+// are in the order they show, left to right.
 Shaped_Run :: struct {
     text: string; // a copy; the run is looked up by a hash of it
     font: Font_Id;
@@ -1001,6 +1159,7 @@ Shaped_Run :: struct {
     width: float; // as `text_width` measures it
     drawn: float; // how far drawing moves the pen
     glyphs: [..] Shaped_Glyph;
+    clusters: [..] Text_Cluster;
 }
 
 #scope_module
@@ -1035,6 +1194,7 @@ shaped_run :: (text: *Text_System, string_to_shape: string, style: Text_Style) -
         run = cast(*Shaped_Run) alloc(size_of(Shaped_Run) + string_to_shape.count, text.run_allocator);
         Initialize(run);
         run.glyphs.allocator = text.run_allocator;
+        run.clusters.allocator = text.run_allocator;
 
         copy := cast(*u8) (run + 1);
 
@@ -1044,6 +1204,7 @@ shaped_run :: (text: *Text_System, string_to_shape: string, style: Text_Style) -
         run = cast(*Shaped_Run) alloc(size_of(Shaped_Run), temp);
         Initialize(run);
         run.glyphs.allocator = temp;
+        run.clusters.allocator = temp;
         run.text = string_to_shape;
     }
 
@@ -1067,6 +1228,16 @@ shaped_run :: (text: *Text_System, string_to_shape: string, style: Text_Style) -
 #scope_module
 
 shape :: (text: *Text_System, run: *Shaped_Run, string_to_shape: string, style: Text_Style) {
+    index := font_index(text, style.font);
+    font := text.fonts[index];
+
+    if shapes(font) && shape_text(text, run, string_to_shape, style, index) return;
+    shape_code_points(text, run, string_to_shape, style);
+}
+
+// Lays out one glyph per code point, with the font's pair kerning: for fonts without a face, and for
+// text that is not valid UTF-8, which a shaper cannot read.
+shape_code_points :: (text: *Text_System, run: *Shaped_Run, string_to_shape: string, style: Text_Style) {
     pen := 0.0;
     total := 0.0;
     previous: u32;
@@ -1076,41 +1247,248 @@ shape :: (text: *Text_System, run: *Shaped_Run, string_to_shape: string, style: 
     real := font && font.face;
 
     while i < string_to_shape.count {
-        code, size := decode_at(string_to_shape, i);
+        next, error := next_grapheme(string_to_shape, i);
+        // The renderer replaces malformed bytes, so a cluster must still cover them.
+        if error.kind != .NONE next = max(i + 1, next);
 
-        i += size;
+        cluster := Text_Cluster.{ start = i, end = next };
+        first := true;
 
-        kern := pair_kerning(text, previous, code, style);
+        while i < next {
+            code, size := decode_at(string_to_shape, i);
 
-        previous = code;
+            i += size;
 
-        pen += kern;
-        total += kern;
+            kern := pair_kerning(text, previous, code, style);
 
-        if code == #char "\t" {
-            tab := 4 * glyph_advance(text, #char " ", style);
-            pen += tab;
-            total += tab;
-            continue;
+            previous = code;
+
+            pen += kern;
+            total += kern;
+
+            if first cluster.x = pen;
+
+            first = false;
+
+            if code == #char "\t" {
+                tab := 4 * glyph_advance(text, #char " ", style);
+                pen += tab;
+                total += tab;
+                continue;
+            }
+
+            if code < 32 {
+                total += glyph_advance(text, code, style);
+                continue;
+            }
+
+            glyph := get_glyph(text, code, style.font, style.size);
+            advance := ifx real then glyph.advance / text.scale else style.size * SYNTHETIC_ADVANCE;
+
+            total += advance;
+
+            // The cluster is added once its characters are read.
+            if glyph.visible array_add(*run.glyphs, .{ x = pen, cluster = run.clusters.count, glyph = glyph });
+
+            pen += advance;
         }
 
-        if code < 32 {
-            total += glyph_advance(text, code, style);
-            continue;
-        }
-
-        glyph := get_glyph(text, code, style.font, style.size);
-        advance := ifx real then glyph.advance / text.scale else style.size * SYNTHETIC_ADVANCE;
-
-        total += advance;
-
-        if glyph.visible array_add(*run.glyphs, .{ x = pen, glyph = glyph });
-
-        pen += advance;
+        cluster.width = pen - cluster.x;
+        array_add(*run.clusters, cluster);
     }
 
     run.width = total;
     run.drawn = pen;
+}
+
+// What a piece of a direction run is: text one font shapes, a tab, or a control character.
+Piece_Kind :: enum u8 {
+    TEXT;
+    TAB;
+    CONTROL;
+}
+
+// A stretch of a direction run that is shaped as one: bytes `start` to `end`, and for text, the
+// position in `fonts` of the font that has its glyphs.
+Shaping_Piece :: struct {
+    kind: Piece_Kind;
+    start: int;
+    end: int;
+    font: int;
+}
+
+// Shapes `string_to_shape` with HarfBuzz in the font at position `primary`. False, with nothing laid
+// out, when the text is not valid UTF-8.
+shape_text :: (text: *Text_System, run: *Shaped_Run, string_to_shape: string, style: Text_Style, primary: int) -> bool {
+    levels, error := Unicode_Text.bidi_levels(string_to_shape, .AUTO);
+
+    defer Unicode_Text.free(*levels);
+    if error.kind != .NONE return false;
+
+    lines: [..] Unicode_Text.Bidi_Run;
+    lines.allocator = temp;
+
+    for levels.paragraphs Unicode_Text.bidi_runs(levels, it.start, it.end, *lines);
+
+    if !text.shaping text.shaping = hb_buffer_create();
+
+    pixels := pixel_size(text, style.size);
+    pen := 0.0;
+    controls := 0.0;
+
+    for line: lines {
+        pieces := split_into_pieces(text, string_to_shape, line.start, line.end, primary);
+        rtl := (line.level & 1) != 0;
+
+        for 0..pieces.count - 1 {
+            piece := pieces[ifx rtl then pieces.count - 1 - it else it];
+            cluster := Text_Cluster.{ start = piece.start, end = piece.end, x = pen, rtl = rtl };
+
+            if piece.kind == .TAB {
+                pen += (piece.end - piece.start) * 4 * glyph_advance(text, #char " ", style);
+            } else if piece.kind == .CONTROL {
+                controls += glyph_advance(text, decode_at(string_to_shape, piece.start), style);
+            } else {
+                pen = shape_piece(text, run, string_to_shape, piece, rtl, pixels, pen);
+                continue;
+            }
+
+            cluster.width = pen - cluster.x;
+            array_add(*run.clusters, cluster);
+        }
+    }
+
+    run.width = pen + controls;
+    run.drawn = pen;
+
+    return true;
+}
+
+// Splits bytes `start` to `end` into tabs, control characters, and text that one font shapes: the
+// font of the text before, while it has the character's glyph, else the first of the primary font and
+// the default font and the fallbacks that has it.
+split_into_pieces :: (text: *Text_System, s: string, start: int, end: int, primary: int) -> [..] Shaping_Piece {
+    pieces: [..] Shaping_Piece;
+    pieces.allocator = temp;
+    i := start;
+
+    while i < end {
+        code, size := decode_at(s, i);
+        kind := ifx code == #char "\t" then Piece_Kind.TAB else ifx code < 32 then Piece_Kind.CONTROL else .TEXT;
+        last := ifx pieces.count then *pieces[pieces.count - 1] else null;
+
+        if kind == .TEXT {
+            if !last || last.kind != .TEXT || !has_glyph(text, last.font, code) {
+                font := font_with_glyph(text, code, primary);
+                if !last || last.kind != .TEXT || last.font != font array_add(*pieces, .{ .TEXT, i, i, font });
+            }
+        } else if kind == .CONTROL || !last || last.kind != .TAB {
+            array_add(*pieces, .{ kind, i, i, primary });
+        }
+
+        i += size;
+        pieces[pieces.count - 1].end = i;
+    }
+
+    return pieces;
+}
+
+has_glyph :: (text: *Text_System, index: int, code: u32) -> bool {
+    font := text.fonts[index];
+    if !shapes(font) return false;
+
+    glyph: hb_codepoint_t;
+    return hb_font_get_nominal_glyph(shaper_of(font), code, *glyph) != 0;
+}
+
+// The font that has a glyph for `code`: the primary font, then the default font, then each fallback,
+// else the primary font, which draws its `.notdef` glyph.
+font_with_glyph :: (text: *Text_System, code: u32, primary: int) -> int {
+    if has_glyph(text, primary, code) return primary;
+    if text.sans >= 0 && text.sans != primary && has_glyph(text, text.sans, code) return text.sans;
+
+    for text.fallbacks {
+        if it != primary && has_glyph(text, it, code) return it;
+    }
+
+    return primary;
+}
+
+// Whether HarfBuzz reads `font`: an OpenType or TrueType font does, a bitmap font (BDF, PCF) does not.
+shapes :: (font: *Font) -> bool {
+    return font.face && hb_face_get_glyph_count(hb_font_get_face(shaper_of(font))) > 0;
+}
+
+// The HarfBuzz font of `font`, made from the same bytes FreeType reads.
+shaper_of :: (font: *Font) -> *hb_font_t {
+    if !font.shaper {
+        blob := hb_blob_create(font.data.data, cast(u32) font.data.count, .HB_MEMORY_MODE_READONLY, null, null);
+        face := hb_face_create(blob, cast(u32) font.face_index);
+
+        font.shaper = hb_font_create(face);
+        hb_face_destroy(face);
+        hb_blob_destroy(blob);
+    }
+
+    return font.shaper;
+}
+
+// Shapes one piece with HarfBuzz from `pen`, adding its glyphs and clusters to `run`, and returns the
+// pen after it.
+shape_piece :: (text: *Text_System, run: *Shaped_Run, s: string, piece: Shaping_Piece, rtl: bool, pixels: int, pen: float) -> float {
+    font := text.fonts[piece.font];
+    shaper := shaper_of(font);
+    buffer := text.shaping;
+    to_points := 1.0 / (64.0 * text.scale);
+
+    // Positions come in 64ths of a device pixel.
+    hb_font_set_scale(shaper, cast(s32) (pixels * 64), cast(s32) (pixels * 64));
+    hb_buffer_clear_contents(buffer);
+    hb_buffer_add_utf8(buffer, s.data, cast(s32) s.count, cast(u32) piece.start, cast(s32) (piece.end - piece.start));
+    hb_buffer_set_direction(buffer, ifx rtl then hb_direction_t.RTL else .LTR);
+    hb_buffer_guess_segment_properties(buffer);
+    hb_shape(shaper, buffer, null, 0);
+
+    count: u32;
+    infos := hb_buffer_get_glyph_infos(buffer, *count);
+    positions := hb_buffer_get_glyph_positions(buffer, *count);
+    first_cluster := run.clusters.count;
+
+    for 0..cast(int) count - 1 {
+        info := infos[it];
+        position := positions[it];
+        glyph := get_glyph_by_index(text, piece.font, info.codepoint, pixels);
+        x := pen + position.x_offset * to_points;
+        y := position.y_offset * to_points;
+        advance := position.x_advance * to_points;
+
+        // Glyphs of one cluster are next to each other: they widen one cluster.
+        start := cast(int) info.cluster;
+        last := ifx run.clusters.count > first_cluster then *run.clusters[run.clusters.count - 1] else null;
+
+        if last && last.start == start {
+            last.width += advance;
+        } else {
+            array_add(*run.clusters, .{ start = start, x = pen, width = advance, rtl = rtl });
+        }
+
+        if glyph.visible array_add(*run.glyphs, .{ x = x, y = y, cluster = run.clusters.count - 1, glyph = glyph });
+
+        pen += advance;
+    }
+
+    // A cluster ends where the next one in the text starts, or at the end of the piece.
+    clusters := array_view(run.clusters, first_cluster, run.clusters.count - first_cluster);
+
+    for *cluster: clusters {
+        cluster.end = piece.end;
+
+        for clusters {
+            if it.start > cluster.start && it.start < cluster.end cluster.end = it.start;
+        }
+    }
+
+    return pen;
 }
 
 run_key :: (s: string, style: Text_Style) -> u64 {
@@ -1130,6 +1508,7 @@ run_key :: (s: string, style: Text_Style) -> u64 {
 
 free_run :: (text: *Text_System, run: *Shaped_Run) {
     array_free(run.glyphs);
+    array_free(run.clusters);
     free(run, text.run_allocator);
 }
 
@@ -1138,6 +1517,9 @@ free_run :: (text: *Text_System, run: *Shaped_Run) {
 clear_runs :: (text: *Text_System) {
     for text.runs free_run(text, it);
     table_reset(*text.runs);
+
+    for text.sdf_runs free_sdf_run(text, it);
+    table_reset(*text.sdf_runs);
 }
 
 #scope_export

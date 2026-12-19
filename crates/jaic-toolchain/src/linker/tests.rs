@@ -58,6 +58,24 @@ fn the_host_links_with_its_c_driver() {
 }
 
 #[test]
+fn a_32_bit_build_finds_the_kernel_headers_that_only_gcc_multilib_links() {
+    let mut host = FakeHost::debian();
+
+    host.dir("/usr/include/x86_64-linux-gnu/asm");
+    let found = find(&host, "i686-unknown-linux-gnu").unwrap();
+
+    assert_eq!(
+        args(&found),
+        ["-m32", "-idirafter", "/usr/include/x86_64-linux-gnu"]
+    );
+    // Where `/usr/include/asm` exists the driver already finds them.
+    host.dir("/usr/include/asm");
+    let found = find(&host, "i686-unknown-linux-gnu").unwrap();
+
+    assert_eq!(args(&found), ["-m32"]);
+}
+
+#[test]
 fn a_missing_c_driver_says_how_to_get_one() {
     let mut host = FakeHost::mac();
 

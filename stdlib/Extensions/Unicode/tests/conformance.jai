@@ -125,9 +125,13 @@ break_conformance :: (name: string, kind: Segmentation, expected_cases: int) {
 
         defer array_free(expected);
 
+        // The text starts a segment, whether the file marks its start `÷` or, as LineBreakTest.txt does, `×`.
+        array_add(*expected, 0);
+
         for tokens {
-            if it == "÷" array_add(*expected, builder_string_length(*b));
-            else if it != "×" && it.count encode(*b, hex(it));
+            if it == "÷" {
+                if it_index > 0 array_add(*expected, builder_string_length(*b));
+            } else if it != "×" && it.count encode(*b, hex(it));
         }
 
         input := builder_to_string(*b);
@@ -139,6 +143,8 @@ break_conformance :: (name: string, kind: Segmentation, expected_cases: int) {
         while true {
             start, end, more := next_segment(*iterator);
             if !more break;
+
+            if found >= expected.count print("%: % has a segment too many: %..%\n", name, line, start, end);
 
             require(found < expected.count);
             if start != expected[found - 1] || end != expected[found] print("%: % at % got %..% expected %..%\n", name, line, found, start, end, expected[found - 1], expected[found]);
@@ -159,6 +165,10 @@ break_conformance :: (name: string, kind: Segmentation, expected_cases: int) {
 
     require(cases == expected_cases);
 }
+
+line_conformance :: () {
+    break_conformance("LineBreakTest.txt", .LINE, 19338);
+} @test
 
 grapheme_conformance :: () {
     break_conformance("GraphemeBreakTest.txt", .GRAPHEME, 766);
@@ -309,3 +319,214 @@ width_conformance :: () {
 
     require(wrong == 0);
 } @test
+
+// Each paragraph of `text` shown as one line: the level of each code point, -1 for those rule X9
+// removes, and the code points in the order they show, leaving those out.
+bidi_line :: (text: string, direction: Text_Direction) -> paragraph_level: int, levels: [..] int, order: [..] int {
+    levels, error := bidi_levels(text, direction);
+
+    defer free(*levels);
+    require(error.kind == .NONE);
+
+    // The code point that starts at each byte.
+    point := NewArray(text.count, int);
+
+    defer array_free(point);
+    resolved: [..] int;
+    at := 0;
+
+    while at < text.count {
+        cp, size := character_utf8_to_utf32(text.data + at, text.count - at);
+        c := bidi_class(cp);
+
+        point[at] = resolved.count;
+        removed := c == .LRE || c == .RLE || c == .LRO || c == .RLO || c == .PDF || c == .BN;
+
+        array_add(*resolved, ifx removed then -2 else -1);
+        at += size;
+    }
+
+    order: [..] int;
+    runs: [..] Bidi_Run;
+
+    defer array_free(runs);
+
+    for paragraph: levels.paragraphs {
+        runs.count = 0;
+        require(bidi_runs(levels, paragraph.start, paragraph.end, *runs).kind == .NONE);
+
+        for run: runs {
+            first := order.count;
+
+            for run.start..run.end - 1 {
+                if (text[it] & 0xC0) == 0x80 || resolved[point[it]] == -2 continue;
+                resolved[point[it]] = run.level;
+                array_add(*order, point[it]);
+            }
+
+            if (run.level & 1) != 0 {
+                for 0..(order.count - first) / 2 - 1 swap(*order[first + it], *order[order.count - 1 - it]);
+            }
+        }
+    }
+
+    for *resolved if it.* == -2 it.* = -1;
+
+    paragraph_level := ifx levels.paragraphs.count then cast(int) levels.paragraphs[0].level else 0;
+
+    return paragraph_level, resolved, order;
+}
+
+numbers :: (field: string) -> [..] int {
+    result: [..] int;
+    tokens := split(trim(field), #char " ");
+
+    defer free(tokens.data);
+
+    for tokens {
+        if !it.count continue;
+        if it == "x" array_add(*result, -1);
+        else array_add(*result, string_to_int(it));
+    }
+
+    return result;
+}
+
+same :: (a: [] int, b: [] int) -> bool {
+    if a.count != b.count return false;
+    for a if it != b[it_index] return false;
+    return true;
+}
+
+bidi_character_conformance :: () {
+    text := suite("BidiCharacterTest.txt");
+
+    defer free(text);
+    lines := split(text, #char "\n");
+
+    defer free(lines.data);
+    cases := 0;
+    failures := 0;
+
+    for line: lines {
+        if !line.count || line[0] == #char "#" continue;
+
+        fields := split(line, #char ";");
+
+        defer free(fields.data);
+        input := codepoints(fields[0]);
+
+        defer free(input);
+        direction := Text_Direction.[.LEFT_TO_RIGHT, .RIGHT_TO_LEFT, .AUTO][string_to_int(fields[1])];
+
+        expected_levels := numbers(fields[3]);
+        expected_order := numbers(fields[4]);
+
+        defer array_free(expected_levels);
+        defer array_free(expected_order);
+
+        paragraph_level, levels, order := bidi_line(input, direction);
+
+        defer array_free(levels);
+        defer array_free(order);
+
+        if paragraph_level != string_to_int(fields[2]) || !same(levels, expected_levels) || !same(order, expected_order) {
+            if failures < 10 print("BidiCharacterTest.txt: %\n  got % % %\n", line, paragraph_level, levels, order);
+            failures += 1;
+        }
+
+        cases += 1;
+    }
+
+    if failures print("BidiCharacterTest.txt: % of % failed\n", failures, cases);
+
+    require(failures == 0 && cases == 91707);
+} @test
+
+// A character of each bidi class, for BidiTest.txt, which lists classes.
+BIDI_SAMPLES :: u32.[
+    0x61, 0x5D0, 0x627, 0x30, 0x2B, 0x24, 0x660, 0x2C, 0x300, 0xAD, 0x2029, 0x09, 0x20, 0x21,
+    0x202A, 0x202D, 0x202B, 0x202E, 0x202C, 0x2066, 0x2067, 0x2068, 0x2069,
+];
+
+BIDI_NAMES :: string.[
+    "L", "R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON",
+    "LRE", "LRO", "RLE", "RLO", "PDF", "LRI", "RLI", "FSI", "PDI",
+];
+
+bidi_conformance :: () {
+    text := suite("BidiTest.txt");
+
+    defer free(text);
+    lines := split(text, #char "\n");
+
+    defer free(lines.data);
+    cases := 0;
+    failures := 0;
+    expected_levels: [..] int;
+    expected_order: [..] int;
+
+    defer array_free(expected_levels);
+    defer array_free(expected_order);
+
+    for line: lines {
+        if !line.count || line[0] == #char "#" continue;
+
+        if begins_with(line, "@Levels:") {
+            array_free(expected_levels);
+            expected_levels = numbers(slice(line, 8, line.count - 8));
+            continue;
+        }
+
+        if begins_with(line, "@Reorder:") {
+            array_free(expected_order);
+            expected_order = numbers(slice(line, 9, line.count - 9));
+            continue;
+        }
+
+        fields := split(line, #char ";");
+
+        defer free(fields.data);
+        if fields.count < 2 continue;
+
+        b: String_Builder;
+        names := split(trim(fields[0]), #char " ");
+
+        defer free(names.data);
+
+        for names {
+            if !it.count continue;
+
+            class := -1;
+            for name, index: BIDI_NAMES if name == it class = index;
+
+            require(class >= 0);
+            encode(*b, BIDI_SAMPLES[class]);
+        }
+
+        input := builder_to_string(*b);
+
+        defer free(input);
+        bits := string_to_int(trim(fields[1]));
+
+        for direction: Text_Direction.[.AUTO, .LEFT_TO_RIGHT, .RIGHT_TO_LEFT] {
+            if !(bits & (1 << it_index)) continue;
+
+            _, levels, order := bidi_line(input, direction);
+
+            defer array_free(levels);
+            defer array_free(order);
+
+            if !same(levels, expected_levels) || !same(order, expected_order) {
+                if failures < 10 print("BidiTest.txt: % (%)\n  got % %, expected % %\n", line, direction, levels, order, expected_levels, expected_order);
+                failures += 1;
+            }
+
+            cases += 1;
+        }
+    }
+
+    if failures print("BidiTest.txt: % of % failed\n", failures, cases);
+
+    require(failures == 0 && cases == 770241);
+} @test @timeout(900) // 770,241 cases; an interpreted run takes minutes

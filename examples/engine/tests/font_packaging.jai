@@ -39,7 +39,7 @@ test_font_file :: () -> string {
 
 packaging_finds_each_face_a_scene_asks_for_once :: () {
     source_folder, family := test_font_folder();
-    if !source_folder.count return;
+    if !expect(source_folder.count > 0, "no test font") return;
 
     project := font_project(tprint("{\"text\": \"Bold\", \"font\": \"%\", \"weight\": 700}", family), "{\"text\": \"Default\"}",
         tprint("{\"text\": \"Again\", \"font\": \"%\", \"weight\": 700}", to_upper_copy(family,, temp)));
@@ -63,11 +63,11 @@ packaging_finds_each_face_a_scene_asks_for_once :: () {
 
     // The generated code spells the path as a string literal, so a Windows path has its backslashes doubled.
     expect(contains(code, tprint("add_packaged_font(*game.fonts, \"%\", 700, false, 0, \"%\", #run packaged_font_bytes(\"%\"));", Packaging.escaped(family), Packaging.escaped(Files.file_name(faces[0].file)), Packaging.escaped(faces[0].file))));
-} @test
+} @test @needs(.TEST_FONT)
 
 packaging_refuses_a_font_whose_license_forbids_embedding :: () {
     source_folder, family := test_font_folder();
-    if !source_folder.count return;
+    if !expect(source_folder.count > 0, "no test font") return;
 
     project := font_project(tprint("{\"text\": \"Hi\", \"font\": \"%\"}", family));
     if !project.path.count return;
@@ -84,7 +84,7 @@ packaging_refuses_a_font_whose_license_forbids_embedding :: () {
     expect(contains(error, "Restricted.ttf"));
     expect(contains(error, "must not be embedded"));
     expect(ends_with(file, "main.scene.json"));
-} @test
+} @test @needs(.TEST_FONT)
 
 packaging_finds_nothing_for_a_project_without_text :: () {
     project := font_project();
@@ -100,7 +100,7 @@ packaging_finds_nothing_for_a_project_without_text :: () {
 
 a_built_in_font_comes_before_the_font_files :: () {
     data, ok := read_entire_file(test_font_file());
-    if !ok return;
+    if !expect(ok, "no test font") return;
 
     defer free(data.data);
 
@@ -125,4 +125,4 @@ a_built_in_font_comes_before_the_font_files :: () {
     glyph := Font_Module.get_sdf_glyph(*fonts.text, #char "A", font);
 
     expect(glyph.visible);
-} @test
+} @test @needs(.TEST_FONT)

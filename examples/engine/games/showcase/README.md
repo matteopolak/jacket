@@ -11,6 +11,7 @@ arguments. It is also a game of its own, and a set of examples: each script is s
 | `town` | 4 | A navigation mesh baked from colliders (areas for road, water and solid), twenty agents with local avoidance, a carving obstacle, click-to-send, mesh and path debug drawing |
 | `platformer` | 5 | The 2D physics world, sprites painted in code, a kinematic platform, sensors as coins, a ground raycast for jumping |
 | `netlab` | 6 | Replication: a server-side bot collects `@Replicated` pickups and clients receive them. Host or join from the editor's toolbar, or run the game with `--host` and `--join` |
+| `type` | 7 | Shaped text in Arabic, Hebrew, Devanagari and Thai on boards in the world, and a right-to-left paragraph with English and numbers that wraps on the screen |
 
 The number keys switch scene while playing. F1 and F2 draw the 3D and 2D physics worlds as wireframes. Every scene
 shows its own keys on screen.
@@ -22,6 +23,7 @@ shows its own keys on screen.
 ![platformer](screenshots/platformer.png)
 ![terrain](screenshots/terrain.png)
 ![network lab](screenshots/netlab.png)
+![type](screenshots/type.png)
 
 ## Scripts
 
@@ -58,3 +60,7 @@ From `examples/engine`, with the native libraries built (see the engine README):
 There are no asset files. Meshes are the engine's shapes and its noise terrain, textures are painted in code,
 sounds are sines. A scene file cannot name a mesh or material made in code, so entities carry a `Look` script
 that makes theirs.
+
+Fonts are the exception. The `type` scene draws with Noto Sans Arabic, Hebrew, Devanagari and Thai, which are in
+`assets/fonts` under the SIL Open Font License (`assets/fonts/OFL.txt`), taken from the hinted TTFs of the notofonts releases
+NotoSansArabic v2.013, NotoSansHebrew v3.001, NotoSansDevanagari v2.007 and NotoSansThai v2.002. A build packages them into the program, so the scene looks the same on every machine.

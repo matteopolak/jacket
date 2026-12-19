@@ -70,8 +70,8 @@ The renderer is GPU-driven and goes through WebGPU:
 - **Global illumination:** DDGI probes traced in compute against a BVH, plus SSAO and SSR. Each has quality settings.
 - **Post:** FXAA, ACES tone mapping and an overlay for sprites, text and debug lines. Screen-space sprites and text
   count from the view's `ui_origin`; the editor sets it below the viewport's toolbar. Screen-space text wraps between
-  words inside the view's `ui_width`, as far from the right side as the text is from the left; the editor stops it
-  before the orientation widget.
+  words inside the view's `ui_width`, before the edge it grows toward (the left one for right-to-left text), as far
+  from that edge as its anchor is from the other; the editor stops it before the orientation widget.
 - **Frame graph:** passes declare what they read and write. The graph orders them, drops passes nobody needs, and lets
   transient textures with separate lifetimes share memory.
 - **Timing:** where the device has timestamp queries, each pass is timed on the GPU for the profiler.
@@ -86,8 +86,12 @@ billboard or along the entity's rotation. It has a font family, weight and slant
 in a box, wrapping, line height, letter spacing, an outline and a shadow. A box can clip the text, end it with an
 ellipsis or shrink it to fit. With `rich`, `[b]`, `[i]` and `[color=#rrggbb]` style parts of it, and `[[` is a bracket.
 
-- **Glyphs** are signed distance fields from `Extensions/Font` (`get_sdf_glyph`), in one atlas that is uploaded when it
+- **Glyphs** are signed distance fields from `Extensions/Font` (`shaped_sdf_run`), in one atlas that is uploaded when it
   changes, so text stays sharp at any size and outlines cost nothing extra. Layout needs no GPU (`layout_text`).
+- **Shaping.** Each line is shaped with HarfBuzz in the order the bidirectional algorithm shows it, so kerning,
+  ligatures, marks, Arabic joining and right-to-left scripts come out as the font means them. A right-to-left
+  paragraph wraps from the top right, ends a cut line with "…" on its left, and with `align` `.START` (the default)
+  or `.END` sits on its own side; `.LEFT`, `.CENTER` and `.RIGHT` mean the same in any script.
 - **Fonts** are found by family name: the project's font files under `assets/` first, then the installed ones. ""
   is the default font. The nearest weight the family has is used.
 - **Picking a font.** The inspector's font field lists the project's families, then the installed ones, each in its
@@ -401,7 +405,9 @@ cd examples/engine && jacket test
 ```
 
 The test that plays a game through the system's audio output needs an output device, so it runs only with
-`jacket test --needs audio_device`.
+`jacket test --needs audio_device`. The tests that draw with a real font run with `--needs test_font`: they read
+the font at `JAIC_TEST_FONT_PATH`, else DejaVu Sans where Linux keeps it. CI points it at the pinned DejaVu Sans that
+`PYTHONPATH=tools python3 tools/conformance/font/fetch.py` unpacks and prints.
 
 ```bash
 cd examples/engine/games/hello && jaic main.jai -exe hello && ./hello

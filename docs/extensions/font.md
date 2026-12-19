@@ -1,6 +1,6 @@
 # Font
 
-`#import "Extensions/Font"` loads font files, rasterizes glyphs with FreeType, measures and lays out strings, and makes signed distance glyphs that scale. It also reads what a font file says about itself, including whether its license lets a program ship it. [UI](ui.md) draws its text with it, and it runs on WebAssembly too.
+`#import "Extensions/Font"` loads font files, rasterizes glyphs with FreeType, shapes text with HarfBuzz, measures and lays out strings, and makes signed distance glyphs that scale. It also reads what a font file says about itself, including whether its license lets a program ship it. [UI](ui.md) draws its text with it, and it runs on WebAssembly too.
 
 ```jai
 #import "Extensions/Font";
@@ -25,9 +25,19 @@ width := text_width(*text, "Hello", style);
 
 - Sizes are points. `set_scale` sets how many device pixels a point is, and glyphs are rasterized at that many pixels.
 - `text_width`, `glyph_advance`, `text_offset_x` and `index_at_x` measure and hit-test a line. `font_metrics` gives ascent, descent and line height.
-- `pair_kerning` applies FreeType's pair kerning to the sans fonts. Mono text is never kerned.
-- `shaped_run` lays a string out once and caches it. Drawing reads the run's glyphs, each with its place in the coverage atlas (`Text_System.atlas`). A renderer uploads an atlas when its `version` changes.
+- `caret_step` moves a caret one place left or right as the line shows it, and `range_extents` gives the stretches a byte range covers on screen, more than one where the direction changes.
+- `shaped_run` lays a string out once and caches it. Drawing reads the run's glyphs, each with its place in the coverage atlas (`Text_System.atlas`) and its offset from the pen. A renderer uploads an atlas when its `version` changes.
+- Text in an OpenType or TrueType font is shaped with HarfBuzz. The string is split into runs of one direction by the bidirectional algorithm, and each run into pieces that one font (the chosen one or a fallback) has glyphs for. So kerning, ligatures, marks and Arabic joining follow the font, and Hebrew and Arabic read right to left. A run's `clusters` say where each piece of the text shows; carets and hit tests use them. Bitmap fonts and the synthetic font are laid out a code point at a time.
+
+```jai
+add_fallback(*text, arabic_font);                       // for glyphs `font` lacks
+run := shaped_run(*text, "abc \xd7\x90\xd7\x91", .{ font = font, size = 16 });
+for run.clusters if it.rtl { /* the Hebrew letters, shown right to left */ }
+```
+
+- `pair_kerning` gives FreeType's pair kerning for code that places glyphs itself. Mono text is never kerned.
 - `get_sdf_glyph` gives a glyph as a signed distance field, measured in ems. One glyph serves every draw size. `sdf_atlas_image` returns that atlas.
+- `shaped_sdf_run` shapes a line for SDF glyphs, in ems, with a font per span (`Font_Span`), and caches it like `shaped_run`. Its glyphs come from `get_sdf_glyph_by_index`, which takes the shaper's glyph id.
 - Bitmap fonts, such as BDF fonts or a TrueType font's embedded bitmaps, are drawn as full or empty coverage.
 
 ## Font files
@@ -36,6 +46,6 @@ width := text_width(*text, "Hello", style);
 - `may_package` says whether a program may ship the font, and why not when it may not.
 - `scan_system_fonts` lists the installed families with their faces. `pick_face` chooses a face by weight and slant.
 
-Nothing is downloaded. There is no complex-script shaping or right-to-left text yet.
+Nothing is downloaded. Line breaking is the caller's: `Extensions/Unicode` finds where a line may break.
 
-Run the tests with `jacket test --path stdlib/Extensions/Font`. `memory-font.jai` loads a font from memory and draws its glyph, and runs on wasm32 and wasm64.
+Run the tests with `jacket test --path stdlib/Extensions/Font`. `memory-font.jai` loads a font from memory and draws its glyph, and runs on wasm32 and wasm64. The tests that need a real font run with `--needs test_font` and read it from `JAIC_TEST_FONT_PATH`.

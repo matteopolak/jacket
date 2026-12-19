@@ -9,7 +9,7 @@
 //! 4. The sysroot `jacket toolchain add` fetched.
 //! 5. An error with a note.
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use jaic::c_runtime::{Linker, discover};
 use jaic::target::{Target, TargetAbi, TargetCpu, TargetOs};
@@ -150,9 +150,22 @@ fn unix(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result<Found,
             return Ok(Found::new(cc, Origin::System));
         }
 
-        // 32-bit x86 on a 64-bit machine: the C driver's multilib mode.
+        // 32-bit x86 on a 64-bit machine: the C driver's multilib mode. Debian and Ubuntu keep the
+        // kernel's `asm/` headers (which the C library's own headers include) in the 64-bit
+        // multiarch folder, and only the `gcc-multilib` package links them from `/usr/include/asm`;
+        // `libc6-dev-i386` and `lib32gcc-*-dev`, which are all a 32-bit build needs, do not.
         if target.cpu == TargetCpu::X86 && host.cpu == TargetCpu::X64 {
-            return Ok(Found::new(cc, Origin::System).with_args(["-m32"]));
+            let mut args = vec![OsString::from("-m32")];
+            let multiarch = Path::new("/usr/include/x86_64-linux-gnu");
+
+            if !lookup.host.is_dir(Path::new("/usr/include/asm"))
+                && lookup.host.is_dir(&multiarch.join("asm"))
+            {
+                args.push("-idirafter".into());
+                args.push(multiarch.into());
+            }
+
+            return Ok(Found::new(cc, Origin::System).with_args(args));
         }
     }
 

@@ -92,7 +92,6 @@ By default jaic builds a native executable. Options may come before or after the
 | `-threads <n>` | threads in the pool that code generation and other parallel work share (default: one per core) |
 | `-parse_threads <n>` | threads that parse files ahead of the checker (0 parses serially) |
 | `-serial_parse` | parse every file on the checking thread |
-| `-cache <dir>` | keep what the compiler learns about the library, and the machine code of each function an unoptimized Cranelift build made, in this folder between runs, so the next compile of a program starts from it and compiles only the functions that changed (`jacket build` and `jacket run` pass `target/cache/units`; removed with `jacket clean`) |
 
 ##### Plugins
 
@@ -134,6 +133,12 @@ By default jaic builds a native executable. Options may come before or after the
 | Option | Meaning |
 | --- | --- |
 | `-j, --jobs <n>` | run n compiles (or tests) at once (default: one per CPU) |
+
+##### Compile speed
+
+| Option | Meaning |
+| --- | --- |
+| `-cache <dir>` | keep what the compiler learns about the library in this folder between runs, so the next compile of a program that uses it starts from it (removed with `jacket clean`) |
 
 ##### Environment
 
@@ -712,6 +717,8 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JACKET_TEST_CODEGEN_UNITS` | Passes `-codegen_units N` to the native build tests, to run them split into several modules. | unset | tests |
 | `JACKET_TEST_REQUIRE_DEBUGGERS` | When set, the debugger visualizer tests fail instead of skipping when `lldb`, `gdb` or `cdb` is missing or cannot run a program. The CI legs that install the debuggers set it. | unset: a visualizer test whose debugger is missing skips | tests |
 | `JACKET_TEST_REQUIRE_TOOLS` | When set, a Rust test whose external tool (a linker, `llvm-pdbutil`, a cross compiler) is missing fails instead of skipping. CI sets it. | unset: a test whose tool is missing skips | tests |
+| `JACKET_TEST_RUNNER` | Set by `jacket test --runner`: the runner's words, one per line. A test that starts its own executable puts them before it. Not set for a runner whose words hold `{exe}` or `{args}`. | unset: programs start directly | jacket |
+| `JACKET_TEST_TARGET_ARGS` | Set by `jacket test` for tests of another target: its `-os`, `-cpu` and `-target` options, one per line, name then value. A test that builds a program to start passes them to `jaic`. | unset: the tests run for the host | jacket |
 | `JAIC_ABI_CLANG` | The `clang` the C ABI tests compare against. | `clang` | tests |
 | `JAIC_ABI_CROSS` | Cross targets the C ABI tests also compile for, as a comma list of specs. | unset | tests |
 | `JAIC_COMPILE_TIME_ENVIRONMENT_TEST` | A variable the compile-time environment test sets, to check that compile-time code of a 32-bit or big-endian target reads it. | unset | tests |

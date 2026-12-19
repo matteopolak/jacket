@@ -80,7 +80,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 - The public modules: Basic, String, Hash_Table, File, Thread, Process, Math, Random, Sort, Compiler, Simp, GetRect, Sound_Player, Iprof, Print_Color, Socket and more, in the [API reference](https://jacket.matteopolak.com).
 - [Bindings_Generator](tools/bindings-comments.md): bindings for C, C++ and Objective-C from real headers, with header comments kept as docs.
-- [Bundled native libraries](tools/native-libraries.md): stb, lz4, FreeType, Dear ImGui, mbedTLS, SDL3, mimalloc and others ship with releases.
+- [Bundled native libraries](tools/native-libraries.md): stb, lz4, FreeType, HarfBuzz, Dear ImGui, mbedTLS, SDL3, mimalloc and others ship with releases.
 - [Memory debugger](stdlib/memory-debugger.md): leak reports and live-allocation views.
 
 ## Extensions
@@ -93,7 +93,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 - [`Text`](extensions/text.md): strict UTF-8, search, split, trim, replace and number parsing.
 - [`Unicode`](extensions/unicode.md): normalization and grapheme, word and sentence boundaries.
 - [`Text_Buffer`](extensions/text-buffer.md): a piece-table buffer with undo and redo.
-- [`Font`](extensions/font.md): font files, FreeType glyphs, measuring, scalable SDF glyphs and embedding permissions.
+- [`Font`](extensions/font.md): font files, FreeType glyphs, HarfBuzz shaping of right-to-left and joined scripts, measuring, scalable SDF glyphs and embedding permissions.
 - [`System`](extensions/system.md): environment variables, running programs and capturing their output, host and user name.
 - [`Time`](extensions/time.md): civil time, instants, time zones and calendar-aware spans.
 - [`Digest`](extensions/digest.md): MD5, SHA-1, SHA-2, CRC, xxHash, HMAC and HKDF.

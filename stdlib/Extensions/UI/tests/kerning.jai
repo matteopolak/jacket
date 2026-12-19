@@ -26,11 +26,13 @@
         #if OS == .MACOS expect(adjustment < 0);
         width := text_width(*ui.text, "AV", style);
 
-        expect_equal(width, glyph_advance(*ui.text, #char "A", style) + glyph_advance(*ui.text, #char "V", style) + adjustment);
+        // The shaper kerns the pair (from the font's GPOS table), drawing moves the pen as far as the
+        // width says, and the caret between the letters is where V is drawn.
+        expect(width < glyph_advance(*ui.text, #char "A", style) + glyph_advance(*ui.text, #char "V", style));
         expect_equal(draw_text(*ui, 0, 0, "AV", style), width);
         a := text_offset_x(*ui.text, "AV", 1, style);
 
-        expect_equal(a, glyph_advance(*ui.text, #char "A", style) + adjustment);
+        expect_equal(a, width - glyph_advance(*ui.text, #char "V", style));
 
         expect_equal(index_at_x(*ui.text, "AV", style, a), 1);
         expect_equal(index_at_x(*ui.text, "AV", style, width), 2);

@@ -154,9 +154,9 @@ mod cpuid {
                 },
                 &dir.join("rejected.o"),
             )
-            .expect_err("CPUID requires a real x64 target");
+            .expect_err("CPUID requires a real x86 target");
 
-            assert!(error.contains("x86-64 target"), "{target}: {error}");
+            assert!(error.contains("x86-64 or i686 target"), "{target}: {error}");
         }
     }
 }

@@ -8,4 +8,10 @@
 // allocating, never reads outside the data and reports a failure as an error string. This module keeps
 // the formats and loaders that `Extensions/Image` does not have, such as GIF, HDR and 16-bit pixels.
 
-#load "declarations.jai";
+// Linux has one file for every CPU, read from each CPU's C library headers, since the layout of
+// `stbi_io_callbacks` follows the pointer width; the other systems share `declarations.jai`.
+#if OS == .LINUX {
+    #load "declarations/linux.jai";
+} else {
+    #load "declarations.jai";
+}

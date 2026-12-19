@@ -157,6 +157,20 @@
         "head": true
       }
     },
+    "harfbuzz": {
+      "repository": "harfbuzz/harfbuzz",
+      "revision": "15.2.0",
+      "archive": {
+        "url": "https://github.com/harfbuzz/harfbuzz/releases/download/{revision}/harfbuzz-{revision}.tar.xz",
+        "sha256": "e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb",
+        "root": "harfbuzz-{revision}"
+      },
+      "license": ["COPYING"],
+      "latest": {
+        "git": "https://github.com/harfbuzz/harfbuzz.git",
+        "tag": "^\\d+\\.\\d+\\.\\d+$"
+      }
+    },
     "raylib": {
       "repository": "raysan5/raylib",
       "revision": "6.2",
@@ -937,6 +951,19 @@
       "local_units": ["data.c", "x11.c"],
       "link": {
         "linux": ["-lX11", "-pthread"]
+      }
+    },
+    "harfbuzz": {
+      "source": "harfbuzz",
+      "units": ["src/harfbuzz.cc"],
+      "wasm": {
+        "defines": ["HB_NO_MT", "HB_NO_OPEN", "HB_NO_GETENV", "HB_NO_SETLOCALE", "HB_NO_ATEXIT"],
+        "include": ["cxx"]
+      },
+      "unit_cflags": {
+        "src/harfbuzz.cc": {
+          "linux": ["-DHAVE_PTHREAD"]
+        }
       }
     },
     "freetype": {

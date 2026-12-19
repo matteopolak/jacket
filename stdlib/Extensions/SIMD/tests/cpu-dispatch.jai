@@ -48,13 +48,17 @@ tiers :: () {
     if f.avx512 check(f.avx2, "AVX-512 without AVX2");
     if f.avx2 check(f.sse42, "AVX2 without SSE4.2");
 
-    #if CPU == .X64 {
-        check(!f.neon && !f.sve, "arm features on x64");
+    #if CPU == .X64 || ARCHITECTURE == .X86 {
+        check(!f.neon && !f.sve, "arm features on x86");
     } else #if CPU == .ARM64 {
         check(f.neon, "arm64 without NEON");
         check(!f.sse42 && !f.avx2 && !f.avx512, "x64 features on arm64");
     } else {
         check(!f.sse42 && !f.avx2 && !f.avx512 && !f.neon && !f.sve, "features on an architecture with none");
+    }
+
+    #if ARCHITECTURE == .X86 {
+        check(!f.avx2 && !f.avx512, "wide vectors on 32-bit x86, which cannot ask the operating system");
     }
 
     best := SIMD.best_vector_tier();

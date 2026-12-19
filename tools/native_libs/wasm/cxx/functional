@@ -1,0 +1,25 @@
+// <functional>: `std::hash` of integers, pointers and floating point numbers, for the freestanding
+// wasm builds of C++ libraries.
+#ifndef JAI_WASM_FUNCTIONAL
+#define JAI_WASM_FUNCTIONAL
+#include <stddef.h>
+#include <string.h>
+#include <type_traits>
+namespace std {
+template <class T, class = void> struct hash;
+template <class T> struct hash<T, typename enable_if<is_integral<T>::value || is_enum<T>::value>::type> {
+    size_t operator()(T value) const noexcept { return (size_t) value; }
+};
+template <class T> struct hash<T *, void> {
+    size_t operator()(T *value) const noexcept { return (size_t) value; }
+};
+template <class T> struct hash<T, typename enable_if<is_floating_point<T>::value>::type> {
+    size_t operator()(T value) const noexcept {
+        if (value == 0) return 0; // -0 and +0 hash alike
+        unsigned long long bits = 0;
+        memcpy(&bits, &value, sizeof value);
+        return (size_t) (bits ^ (bits >> 32));
+    }
+};
+}
+#endif

@@ -19,7 +19,7 @@ synthetic_fonts :: () -> Game_Fonts {
 
 laid_out :: (fonts: *Game_Fonts, text: Text, wrap := 0.0) -> Text_Layout {
     layout: Text_Layout;
-    layout_text(fonts, text, wrap, *layout);
+    layout_text(fonts, text, .{ right = wrap, left = wrap }, *layout);
     return layout;
 }
 
@@ -52,6 +52,35 @@ real_fonts :: (folder: string) -> Game_Fonts {
     fonts.root = folder;
     return fonts;
 }
+
+right_to_left_text_without_a_box_wraps_into_the_room_on_its_left :: () {
+    fonts := synthetic_fonts();
+
+    defer free(*fonts);
+
+    hebrew := Text.{ text = "\xd7\x90\xd7\x91 \xd7\x92\xd7\x93", size = 10 }; // two words, 12 wide each
+    latin := Text.{ text = "ab cd", size = 10 };
+    room_left := Text_Wrap.{ right = 1000, left = 20 };
+    room_right := Text_Wrap.{ right = 20, left = 1000 };
+
+    layout: Text_Layout;
+
+    defer array_free(layout.quads);
+
+    layout_text(*fonts, hebrew, room_left, *layout);
+    expect_equal(layout.lines, 2);
+    layout_text(*fonts, hebrew, room_right, *layout);
+    expect_equal(layout.lines, 1);
+
+    layout_text(*fonts, latin, room_left, *layout);
+    expect_equal(layout.lines, 1);
+    layout_text(*fonts, latin, room_right, *layout);
+    expect_equal(layout.lines, 2);
+
+    // Centered text grows both ways and does not wrap.
+    layout_text(*fonts, .{ text = "ab cd", size = 10, align = .CENTER }, room_right, *layout);
+    expect_equal(layout.lines, 1);
+} @test
 
 lines_wrap_between_words_at_the_box_width :: () {
     fonts := synthetic_fonts();
@@ -198,7 +227,7 @@ the_anchor_is_on_the_side_align_and_vertical_name :: () {
 
 a_real_font_places_glyphs_by_alignment_and_draws_effects_under_them :: () {
     folder, family := test_font_folder();
-    if !folder.count return;
+    if !expect(folder.count > 0, "no test font") return;
 
     fonts := real_fonts(folder);
 
@@ -238,11 +267,11 @@ a_real_font_places_glyphs_by_alignment_and_draws_effects_under_them :: () {
     expect(ring.edge < letter.edge && shadow.edge == ring.edge);
     expect(abs(shadow.x - (letter.x + 0.05 * 32)) < 0.001);
     expect_equal(ring.x, letter.x);
-} @test
+} @test @needs(.TEST_FONT)
 
 rich_text_with_a_real_font_picks_the_bold_face_and_colors :: () {
     folder, family := test_font_folder();
-    if !folder.count return;
+    if !expect(folder.count > 0, "no test font") return;
 
     fonts := real_fonts(folder);
 
@@ -262,11 +291,11 @@ rich_text_with_a_real_font_picks_the_bold_face_and_colors :: () {
 
     expect(layout.quads[2].color.r > 0.99 && layout.quads[2].color.g < 0.01);
     expect(layout.quads[0].color.g > 0.99);
-} @test
+} @test @needs(.TEST_FONT)
 
 clipping_cuts_quads_and_their_texture_coordinates_together :: () {
     folder, family := test_font_folder();
-    if !folder.count return;
+    if !expect(folder.count > 0, "no test font") return;
 
     fonts := real_fonts(folder);
 
@@ -288,7 +317,195 @@ clipping_cuts_quads_and_their_texture_coordinates_together :: () {
     expect(b.x + b.w <= 20.001);
     // The cut keeps the same texels per unit.
     expect(abs((b.uv.z - b.uv.x) / b.w - (a.uv.z - a.uv.x) / a.w) < 1.0e-5);
-} @test
+} @test @needs(.TEST_FONT)
+
+hebrew_letters_are_drawn_right_to_left :: () {
+    folder, family := test_font_folder();
+    if !expect(folder.count > 0, "no test font") return;
+
+    fonts := real_fonts(folder);
+
+    defer free(*fonts);
+
+    alef := laid_out(*fonts, .{ text = "\xd7\x90", font = intern(family), size = 32 });
+
+    defer array_free(alef.quads);
+
+    word := laid_out(*fonts, .{ text = "\xd7\x90\xd7\x91", font = intern(family), size = 32 }); // alef bet
+
+    defer array_free(word.quads);
+
+    require(alef.quads.count == 1 && word.quads.count == 2);
+
+    // Alef, the first letter, is the quad on the right.
+    right := ifx word.quads[0].x > word.quads[1].x then word.quads[0] else word.quads[1];
+
+    expect_equal(right.uv.x, alef.quads[0].uv.x);
+} @test @needs(.TEST_FONT)
+
+lam_and_alef_draw_as_one_joined_glyph :: () {
+    folder, family := test_font_folder();
+    if !expect(folder.count > 0, "no test font") return;
+
+    fonts := real_fonts(folder);
+
+    defer free(*fonts);
+
+    layout := laid_out(*fonts, .{ text = "\xd9\x84\xd8\xa7", font = intern(family), size = 32 });
+
+    defer array_free(layout.quads);
+
+    expect_equal(layout.quads.count, 1);
+} @test @needs(.TEST_FONT)
+
+a_kerned_pair_is_narrower_than_its_letters_apart :: () {
+    folder, family := test_font_folder();
+    if !expect(folder.count > 0, "no test font") return;
+
+    fonts := real_fonts(folder);
+
+    defer free(*fonts);
+
+    a := laid_out(*fonts, .{ text = "A", font = intern(family), size = 32 });
+    v := laid_out(*fonts, .{ text = "V", font = intern(family), size = 32 });
+    pair := laid_out(*fonts, .{ text = "AV", font = intern(family), size = 32 });
+
+    defer array_free(a.quads);
+    defer array_free(v.quads);
+    defer array_free(pair.quads);
+
+    expect(pair.width < a.width + v.width - 0.5);
+    // The V is drawn where the measured width put it.
+    expect(abs(pair.quads[1].x - v.quads[0].x - (pair.width - v.width)) < 0.01);
+} @test @needs(.TEST_FONT)
+
+// The leftmost and rightmost ink of a layout's letters.
+ink_span :: (layout: Text_Layout) -> left: float, right: float {
+    left := FLOAT_MAX;
+    right := -FLOAT_MAX;
+
+    for layout.quads {
+        left = min(left, it.x);
+        right = max(right, it.x + it.w);
+    }
+
+    return left, right;
+}
+
+each_paragraph_starts_on_its_own_side :: () {
+    folder, family := test_font_folder();
+    if !expect(folder.count > 0, "no test font") return;
+
+    fonts := real_fonts(folder);
+
+    defer free(*fonts);
+
+    font := intern(family);
+    latin := laid_out(*fonts, .{ text = "ab", font = font, size = 20, box = .{ 200, 0 } });
+    hebrew := laid_out(*fonts, .{ text = "\xd7\x90\xd7\x91", font = font, size = 20, box = .{ 200, 0 } });
+    both := laid_out(*fonts, .{ text = "ab\n\xd7\x90\xd7\x91", font = font, size = 20, box = .{ 200, 0 } });
+
+    defer array_free(latin.quads);
+    defer array_free(hebrew.quads);
+    defer array_free(both.quads);
+
+    latin_left, latin_right := ink_span(latin);
+    hebrew_left, hebrew_right := ink_span(hebrew);
+
+    // `START`, the default, is the left for Latin and the right for Hebrew: a Hebrew block hangs left of
+    // its anchor, a Latin one right of it. Quads reach past the letters by the distance field's padding.
+    pad := 20.0 * 8 / 48;
+
+    expect(latin_left > -pad && latin_right < 100);
+    expect(hebrew_left > -100 && hebrew_right < pad);
+
+    // A block anchors as its first line does; each line starts on its own side.
+    require(both.quads.count == 4);
+    expect(both.quads[0].x < 100 && both.quads[1].x < 100);
+    expect(both.quads[2].x > 100 && both.quads[3].x > 100);
+
+    // `LEFT` still means the left.
+    left := laid_out(*fonts, .{ text = "\xd7\x90\xd7\x91", font = font, size = 20, box = .{ 200, 0 }, align = .LEFT });
+
+    defer array_free(left.quads);
+
+    left_edge, left_right := ink_span(left);
+
+    expect(left_edge > -pad && left_right < 100);
+} @test @needs(.TEST_FONT)
+
+right_to_left_text_without_a_box_hangs_left_of_its_anchor :: () {
+    folder, family := test_font_folder();
+    if !expect(folder.count > 0, "no test font") return;
+
+    fonts := real_fonts(folder);
+
+    defer free(*fonts);
+
+    layout := laid_out(*fonts, .{ text = "\xd7\x90\xd7\x91", font = intern(family), size = 20 });
+
+    defer array_free(layout.quads);
+
+    left, right := ink_span(layout);
+
+    // Quads reach past the letters by the distance field's padding.
+    expect(left < -10 && right < 20.0 * 8 / 48);
+} @test @needs(.TEST_FONT)
+
+a_wrapped_hebrew_paragraph_reads_from_the_top_right :: () {
+    folder, family := test_font_folder();
+    if !expect(folder.count > 0, "no test font") return;
+
+    fonts := real_fonts(folder);
+
+    defer free(*fonts);
+
+    font := intern(family);
+    alef := laid_out(*fonts, .{ text = "\xd7\x90", font = font, size = 20 });
+
+    defer array_free(alef.quads);
+
+    // alef bet, then gimel dalet: too wide for one line.
+    layout := laid_out(*fonts, .{ text = "\xd7\x90\xd7\x91 \xd7\x92\xd7\x93", font = font, size = 20, box = .{ 30, 0 } });
+
+    defer array_free(layout.quads);
+
+    require(layout.lines == 2 && layout.quads.count == 4);
+
+    // The first word is on the top line, with alef, its first letter, on the right.
+    top := layout.quads[0].y;
+
+    for layout.quads if it.uv.x == alef.quads[0].uv.x {
+        expect_equal(it.y, top);
+        expect(it.x > layout.quads[0].x || it.x > layout.quads[1].x);
+    }
+} @test @needs(.TEST_FONT)
+
+a_cut_right_to_left_line_ends_with_the_ellipsis_on_its_left :: () {
+    folder, family := test_font_folder();
+    if !expect(folder.count > 0, "no test font") return;
+
+    fonts := real_fonts(folder);
+
+    defer free(*fonts);
+
+    font := intern(family);
+    dots := laid_out(*fonts, .{ text = "\xe2\x80\xa6", font = font, size = 20 });
+
+    defer array_free(dots.quads);
+
+    words := "\xd7\x90\xd7\x91 \xd7\x92\xd7\x93 \xd7\x94\xd7\x95 \xd7\x96\xd7\x97";
+    layout := laid_out(*fonts, .{ text = words, font = font, size = 20, box = .{ 60, 25 }, overflow = .ELLIPSIS });
+
+    defer array_free(layout.quads);
+
+    require(dots.quads.count == 1 && layout.overflowed);
+
+    leftmost := layout.quads[0];
+    for layout.quads if it.x < leftmost.x leftmost = it;
+
+    expect_equal(leftmost.uv.x, dots.quads[0].uv.x);
+} @test @needs(.TEST_FONT)
 
 a_scene_with_text_labels_loads_them_as_text :: () {
     game := create_game(.{ window = false, threads = 0 });

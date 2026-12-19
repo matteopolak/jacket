@@ -698,9 +698,11 @@ jobs:
         # The stdlib roots that are fully green on i686 (4-byte pointers, 4-aligned 64-bit integers),
         # linked with gcc -m32 and run natively: an x86-64 kernel runs 32-bit programs
         # (docs/maintainers/compiler/targets.md). Add a root to tools/dev/i686-roots.txt when it passes.
+        # The 32-bit C library comes with the x64 runner packages; jaic adds the kernel header folder
+        # that only `gcc-multilib` would link.
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-multilib
+          sudo apt-get install -y --no-install-recommends $X64_RUNNER_PACKAGES
           cargo build --locked -p jaic-cli -p jacket
           cd stdlib
           # `env` is the runner: jacket test refuses a target that is not the machine's without one, and the kernel starts the program.
@@ -714,7 +716,7 @@ jobs:
         # 32-bit compiler does not make (.config/nextest.toml says why).
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-multilib
+          sudo apt-get install -y --no-install-recommends $X64_RUNNER_PACKAGES
           rustup target add i686-unknown-linux-gnu
           cargo nextest run --locked --profile i686-host --target i686-unknown-linux-gnu -p jaic-syntax -p jaic
       - name: Linux s390x stdlib
@@ -2394,7 +2396,6 @@ jobs:
       # about six times slower on Windows (docs/maintainers/tools/testing.md).
       JAIC: target/${{ matrix.triple }}/release/jaic.exe
       MESA_DIR: target/mesa-driver
-      JAIC_TEST_FONT_PATH: C:\Windows\Fonts\arial.ttf
     defaults:
       run:
         shell: bash
@@ -2419,6 +2420,9 @@ jobs:
           cpu: ${{ matrix.cpu }}
           triple: ${{ matrix.triple }}
       - uses: ./.github/actions/native-libs-cache
+      - name: Fetch the pinned test font
+        # The font of the tests that draw text (`--needs test_font`), as on Linux and macOS.
+        run: printf 'JAIC_TEST_FONT_PATH=%s\n' "$(cygpath -w "$(PYTHONPATH=tools python -B tools/conformance/font/fetch.py)")" >> "$GITHUB_ENV"
       - uses: ./.github/actions/windows-provider
         with:
           cpu: ${{ matrix.cpu }}
@@ -2486,9 +2490,9 @@ jobs:
             done
           fi
           partition=(--partition "time:$SHARD" --partition-times "$table" "${reserve[@]}")
-          "$jacket" test -q --needs display "${partition[@]}" --junit "$times_dir/native.xml" || status=1
-          "$jacket" test -q --needs display "${partition[@]}" --junit "$times_dir/interp.xml" --interp || status=1
-          "$jacket" test -q --needs display "${partition[@]}" --junit "$times_dir/o2.xml" -- -O2 || status=1
+          "$jacket" test -q --needs display,test_font "${partition[@]}" --junit "$times_dir/native.xml" || status=1
+          "$jacket" test -q --needs display,test_font "${partition[@]}" --junit "$times_dir/interp.xml" --interp || status=1
+          "$jacket" test -q --needs display,test_font "${partition[@]}" --junit "$times_dir/o2.xml" -- -O2 || status=1
           exit $status
       - name: Keep the seconds each stdlib test took
         # The input of tools/ci/test_times.py, which `record-test-times` turns into Windows's table for `time:K/N`.

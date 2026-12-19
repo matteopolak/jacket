@@ -67,5 +67,57 @@ class Keys(unittest.TestCase):
         self.assertNotEqual(builder.library_key('sdl2', manifest), key)
 
 
+class Checkouts(unittest.TestCase):
+    """Checkouts at other revisions build side by side: each has its own folder, and the builds sit in one store."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.manifest = self.base / 'sources.json'
+        self.manifest.write_text(json.dumps({'sources': {}, 'libraries': {
+            'glue': {'source': 'repo', 'local': 'native', 'units': [], 'local_units': ['glue.c']}}}))
+        self.builds = 0
+
+    def checkout(self, name, text):
+        root = self.base / name
+        (root / 'native').mkdir(parents=True)
+        (root / 'native' / 'glue.c').write_text(text)
+        return root
+
+    def build(self, name, lib, src, out, plat):
+        self.builds += 1
+        for file in ('libglue.a', 'libglue.so'):
+            (out / file).write_text('built from ' + (self.root / 'native' / 'glue.c').read_text())
+
+    def run_in(self, root, *args):
+        self.root = root
+        view = root / 'target' / 'native-libs' / 'linux-x64'
+        with mock.patch.object(builder, 'MANIFEST', self.manifest), mock.patch.object(builder, 'ROOT', root), \
+                mock.patch.object(builder, 'host_platform', return_value='linux-x64'), \
+                mock.patch.object(builder, 'output_dir', return_value=view), \
+                mock.patch.object(builder, 'store_dir', side_effect=lambda plat, name, key: self.base / 'store' / plat / name / key), \
+                mock.patch.object(builder, 'build', side_effect=self.build), \
+                mock.patch('sys.argv', ['build_native_libs.py', *args]):
+            builder.main()
+            return view, builder.missing('linux-x64')
+
+    def test_checkouts_at_other_revisions_keep_their_own_builds(self):
+        one, two = self.checkout('one', 'int glue(void) { return 1; }\n'), self.checkout('two', 'int glue(void) { return 2; }\n')
+        view_one, _ = self.run_in(one, '--missing')
+        view_two, _ = self.run_in(two, '--missing')
+        self.assertNotEqual((view_one / 'libglue.a').read_text(), (view_two / 'libglue.a').read_text())
+        self.assertEqual(self.run_in(one, '--missing')[1], [])
+        self.assertEqual(self.run_in(two, '--missing')[1], [])
+        self.assertEqual(self.builds, 2)
+
+    def test_a_fresh_checkout_at_a_built_revision_reuses_the_store(self):
+        text = 'int glue(void) { return 1; }\n'
+        self.run_in(self.checkout('one', text), '--missing')
+        view, missing = self.run_in(self.checkout('two', text), '--missing')
+        self.assertEqual((missing, self.builds), ([], 1))
+        self.assertTrue((view / 'libglue.so').is_file())
+
+
 if __name__ == '__main__':
     unittest.main()

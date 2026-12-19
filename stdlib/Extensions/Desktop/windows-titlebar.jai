@@ -24,7 +24,7 @@ integrate_title_bar :: (window: W.HWND, hit: Window_Hit_Proc) -> Title_Insets {
 perform_window_action :: (window: W.HWND, action: Window_Action) {
     if #complete action == {
         case .MINIMIZE; W.ShowWindow(window, 6); // SW_MINIMIZE
-        case .TOGGLE_MAXIMIZE; W.ShowWindow(window, ifx W.IsZoomed(window) != 0 then 9 else 3); // SW_RESTORE, SW_MAXIMIZE
+        case .TOGGLE_MAXIMIZE; W.ShowWindow(window, ifx W.IsZoomed(window) != 0 then cast(s32) 9 else 3); // SW_RESTORE, SW_MAXIMIZE
         case .CLOSE; W.PostMessageW(window, 0x0010, 0, 0); // WM_CLOSE
     }
 }

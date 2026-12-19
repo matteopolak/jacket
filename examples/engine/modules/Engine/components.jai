@@ -109,7 +109,7 @@ Text :: struct {
     size: float = 16; @range(1,256)
     color: Color = .{ 1, 1, 1, 1 };
     opacity: float = 1; @range(0,1)
-    align: Text_Align;
+    align: Text_Align = .START;
     vertical: Text_Vertical;
     box: Vec2;
     overflow: Text_Overflow;
@@ -125,11 +125,14 @@ Text :: struct {
     billboard: bool = true;
 }
 
-// Where lines sit across the text's block, and which side of the block the anchor is on.
+// Where lines sit across the text's block, and which side of the block the anchor is on. `START` and
+// `END` follow the text's direction: a right-to-left paragraph (Arabic, Hebrew) starts on the right.
 Text_Align :: enum u8 {
     LEFT;
     CENTER;
     RIGHT;
+    START;
+    END;
 }
 
 // Where the lines sit in the block's height, and which edge of the block the anchor is on.

@@ -158,6 +158,28 @@ platformer :: () {
     check("the hero jumped", body_position_2d(game, hero).y > start.y + 0.3);
 }
 
+typeset :: () {
+    game := open("type");
+
+    defer destroy_game(game);
+
+    play(game, 2);
+
+    texts := count_of(game, Text);
+
+    check(tprint("four boards with captions, a paragraph and the help are text (%)", texts), texts == 10);
+
+    // The last scene's key reaches it from another scene.
+    key_event(*game.input, ._1, true);
+    play(game, 2);
+    check("key 1 leaves the type scene for the gallery", alive(*game.world, find_named(game, "Gold 2")));
+
+    key_event(*game.input, ._1, false);
+    key_event(*game.input, ._7, true);
+    play(game, 2);
+    check("key 7 comes back to the type scene", alive(*game.world, find_named(game, "Thai board")));
+}
+
 // The server plays the scene; a client joins over a loopback network that loses and delays packets.
 network_lab :: () {
     server := open("netlab");
@@ -211,11 +233,12 @@ main :: () {
     town();
     platformer();
     network_lab();
+    typeset();
 
     if failures {
         print("showcase: % of % checks failed\n", failures, checks);
         exit(1);
     }
 
-    print("showcase: % scenes, % checks passed\n", 6, checks);
+    print("showcase: % scenes, % checks passed\n", 7, checks);
 }

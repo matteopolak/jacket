@@ -34,5 +34,5 @@ showcase_scenes_play_headless :: (t: *Test) {
 
     defer Showcase_Sys.free_run(*result);
     expect(Showcase_Sys.succeeded(result), tprint("%\n%", result.out, result.err));
-    expect(contains(result.out, "showcase: 6 scenes"), result.out);
+    expect(contains(result.out, "showcase: 7 scenes"), result.out);
 } @test

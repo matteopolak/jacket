@@ -7281,7 +7281,7 @@
           ]
         },
         "Text": {
-          "text": "Platformer: the 2D physics world with sprites painted in code. A and D run, Space jumps (the hero asks a raycast whether there is ground underfoot), coins are sensors, the platform is kinematic. F2 draws the 2D wireframes.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab",
+          "text": "Platformer: the 2D physics world with sprites painted in code. A and D run, Space jumps (the hero asks a raycast whether there is ground underfoot), coins are sensors, the platform is kinematic. F2 draws the 2D wireframes.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab   7 Type",
           "size": 15,
           "color": "#ffffffff",
           "screen_space": true

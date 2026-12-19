@@ -426,6 +426,9 @@ outputs = [
     "unicode-conformance/GraphemeBreakTest.txt",
     "unicode-conformance/WordBreakTest.txt",
     "unicode-conformance/SentenceBreakTest.txt",
+    "unicode-conformance/LineBreakTest.txt",
+    "unicode-conformance/BidiTest.txt",
+    "unicode-conformance/BidiCharacterTest.txt",
 ]
 env = { PYTHONPATH = "{project}/tools" }
 
@@ -630,7 +633,7 @@ modules = [
     "stdlib/Linux", "stdlib/Windows", "stdlib/macOS", "stdlib/iOS", "stdlib/Objective_C",
     "stdlib/Objective_C/AppKit", "stdlib/POSIX", "stdlib/X11", "stdlib/Metal", "stdlib/Vulkan",
     "stdlib/d3d11", "stdlib/d3d11_shader", "stdlib/d3d12", "stdlib/d3d12_shader", "stdlib/d3d_common", "stdlib/d3d_compiler", "stdlib/dxc_compiler", "stdlib/dxgi",
-    "stdlib/nvidia_aftermath", "stdlib/MojoShader", "stdlib/freetype", "stdlib/meshoptimizer",
+    "stdlib/nvidia_aftermath", "stdlib/MojoShader", "stdlib/freetype", "stdlib/harfbuzz", "stdlib/meshoptimizer",
     "stdlib/stb_image", "stdlib/stb_image_resize", "stdlib/stb_image_write",
     "stdlib/Windows_Registry", "stdlib/Windows_Resources", "stdlib/Windows_Utf8",
 ]

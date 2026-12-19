@@ -1,0 +1,679 @@
+{
+  "format": "jacket-scene",
+  "version": 1,
+  "entities": [
+    {
+      "id": 0,
+      "components": {
+        "Name": {
+          "text": "Camera"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            2.2,
+            12.5
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Camera": {
+          "fov": 52
+        }
+      }
+    },
+    {
+      "id": 1,
+      "components": {
+        "Name": {
+          "text": "Sun"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            10.0,
+            0.0
+          ],
+          "rotation": [
+            -0.45292,
+            0.29039,
+            0.15888,
+            0.82783
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Light": {
+          "kind": "DIRECTIONAL",
+          "color": "#fffaf3ff",
+          "intensity": 3.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": 2,
+      "components": {
+        "Name": {
+          "text": "Floor"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            -0.5,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            30.0,
+            1.0,
+            30.0
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#5d6472ff",
+          "roughness": 0.35
+        }
+      }
+    },
+    {
+      "id": 3,
+      "components": {
+        "Name": {
+          "text": "Wall"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            3.0,
+            -1.2
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            16.0,
+            7.0,
+            0.4
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#2c3140ff",
+          "roughness": 0.8
+        }
+      }
+    },
+    {
+      "id": 4,
+      "components": {
+        "Name": {
+          "text": "Arabic board"
+        },
+        "Transform": {
+          "position": [
+            -3.4,
+            3.6,
+            -0.85
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            6.2,
+            2.2,
+            0.2
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#b5523bff",
+          "roughness": 0.5
+        }
+      }
+    },
+    {
+      "id": 5,
+      "components": {
+        "Name": {
+          "text": "Arabic text"
+        },
+        "Transform": {
+          "position": [
+            -3.4,
+            3.85,
+            -0.7
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text": {
+          "text": "مرحبا بالعالم",
+          "font": "Noto Sans Arabic",
+          "size": 0.72,
+          "align": "CENTER",
+          "vertical": "MIDDLE",
+          "color": "#ffffffff",
+          "shadow_offset": [
+            0.03,
+            0.03
+          ],
+          "screen_space": false,
+          "in_world": true,
+          "billboard": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "components": {
+        "Name": {
+          "text": "Arabic caption"
+        },
+        "Transform": {
+          "position": [
+            -3.4,
+            2.95,
+            -0.7
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text": {
+          "text": "Letters join; lam-alef is one glyph",
+          "size": 0.28,
+          "box": [
+            5.8,
+            0
+          ],
+          "align": "CENTER",
+          "vertical": "MIDDLE",
+          "color": "#ffffffd8",
+          "screen_space": false,
+          "in_world": true,
+          "billboard": false
+        }
+      }
+    },
+    {
+      "id": 7,
+      "components": {
+        "Name": {
+          "text": "Hebrew board"
+        },
+        "Transform": {
+          "position": [
+            3.4,
+            3.6,
+            -0.85
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            6.2,
+            2.2,
+            0.2
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#3b6fb5ff",
+          "roughness": 0.5
+        }
+      }
+    },
+    {
+      "id": 8,
+      "components": {
+        "Name": {
+          "text": "Hebrew text"
+        },
+        "Transform": {
+          "position": [
+            3.4,
+            3.85,
+            -0.7
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text": {
+          "text": "שלום עולם, 2026",
+          "font": "Noto Sans Hebrew",
+          "size": 0.72,
+          "align": "CENTER",
+          "vertical": "MIDDLE",
+          "color": "#ffffffff",
+          "shadow_offset": [
+            0.03,
+            0.03
+          ],
+          "screen_space": false,
+          "in_world": true,
+          "billboard": false
+        }
+      }
+    },
+    {
+      "id": 9,
+      "components": {
+        "Name": {
+          "text": "Hebrew caption"
+        },
+        "Transform": {
+          "position": [
+            3.4,
+            2.95,
+            -0.7
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text": {
+          "text": "Right to left; numbers stay left to right",
+          "size": 0.28,
+          "box": [
+            5.8,
+            0
+          ],
+          "align": "CENTER",
+          "vertical": "MIDDLE",
+          "color": "#ffffffd8",
+          "screen_space": false,
+          "in_world": true,
+          "billboard": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "components": {
+        "Name": {
+          "text": "Devanagari board"
+        },
+        "Transform": {
+          "position": [
+            -3.4,
+            1.1,
+            -0.85
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            6.2,
+            2.2,
+            0.2
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#c08a2bff",
+          "roughness": 0.5
+        }
+      }
+    },
+    {
+      "id": 11,
+      "components": {
+        "Name": {
+          "text": "Devanagari text"
+        },
+        "Transform": {
+          "position": [
+            -3.4,
+            1.35,
+            -0.7
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text": {
+          "text": "नमस्ते दुनिया",
+          "font": "Noto Sans Devanagari",
+          "size": 0.72,
+          "align": "CENTER",
+          "vertical": "MIDDLE",
+          "color": "#ffffffff",
+          "shadow_offset": [
+            0.03,
+            0.03
+          ],
+          "screen_space": false,
+          "in_world": true,
+          "billboard": false
+        }
+      }
+    },
+    {
+      "id": 12,
+      "components": {
+        "Name": {
+          "text": "Devanagari caption"
+        },
+        "Transform": {
+          "position": [
+            -3.4,
+            0.45000000000000007,
+            -0.7
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text": {
+          "text": "Vowel signs reorder; conjuncts form",
+          "size": 0.28,
+          "box": [
+            5.8,
+            0
+          ],
+          "align": "CENTER",
+          "vertical": "MIDDLE",
+          "color": "#ffffffd8",
+          "screen_space": false,
+          "in_world": true,
+          "billboard": false
+        }
+      }
+    },
+    {
+      "id": 13,
+      "components": {
+        "Name": {
+          "text": "Thai board"
+        },
+        "Transform": {
+          "position": [
+            3.4,
+            1.1,
+            -0.85
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            6.2,
+            2.2,
+            0.2
+          ]
+        },
+        "Look": {
+          "shape": "BOX",
+          "color": "#3f9a63ff",
+          "roughness": 0.5
+        }
+      }
+    },
+    {
+      "id": 14,
+      "components": {
+        "Name": {
+          "text": "Thai text"
+        },
+        "Transform": {
+          "position": [
+            3.4,
+            1.35,
+            -0.7
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text": {
+          "text": "สวัสดีชาวโลก",
+          "font": "Noto Sans Thai",
+          "size": 0.72,
+          "align": "CENTER",
+          "vertical": "MIDDLE",
+          "color": "#ffffffff",
+          "shadow_offset": [
+            0.03,
+            0.03
+          ],
+          "screen_space": false,
+          "in_world": true,
+          "billboard": false
+        }
+      }
+    },
+    {
+      "id": 15,
+      "components": {
+        "Name": {
+          "text": "Thai caption"
+        },
+        "Transform": {
+          "position": [
+            3.4,
+            0.45000000000000007,
+            -0.7
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text": {
+          "text": "Marks stack; no spaces between words",
+          "size": 0.28,
+          "box": [
+            5.8,
+            0
+          ],
+          "align": "CENTER",
+          "vertical": "MIDDLE",
+          "color": "#ffffffd8",
+          "screen_space": false,
+          "in_world": true,
+          "billboard": false
+        }
+      }
+    },
+    {
+      "id": 16,
+      "components": {
+        "Name": {
+          "text": "Paragraph"
+        },
+        "Transform": {
+          "position": [
+            946.0,
+            14.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text": {
+          "text": "פסקה בעברית נפתחת מימין ונשברת לשורות לפי הרוחב של התיבה, גם כשיש בה English ו־123.",
+          "font": "Noto Sans Hebrew",
+          "size": 16,
+          "box": [
+            300,
+            0
+          ],
+          "color": "#ffffffff",
+          "outline_width": 0.12,
+          "outline_color": "#1b1f29ff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 17,
+      "components": {
+        "Name": {
+          "text": "Help"
+        },
+        "Transform": {
+          "position": [
+            14.0,
+            14.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Text": {
+          "text": "Type: text shaped with HarfBuzz in four scripts, right to left where the words are, wrapped by UAX #14. The Noto fonts are the project's own, in assets/fonts, and a build carries them.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab   7 Type",
+          "size": 15,
+          "box": [
+            560,
+            0
+          ],
+          "color": "#ffffffff",
+          "screen_space": true
+        }
+      }
+    },
+    {
+      "id": 18,
+      "components": {
+        "Name": {
+          "text": "Showcase hub"
+        },
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "Hub": {}
+      }
+    }
+  ]
+}

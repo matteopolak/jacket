@@ -551,6 +551,47 @@ render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
     expect(right <= 45 + pad, tprint("a glyph ends at %, inside the margin", right));
 } @test
 
+// Right-to-left screen-space text grows left from its anchor, so with no box it wraps before the view's
+// left edge, keeping as much clear there as there is right of the anchor.
+render_right_to_left_screen_text_wraps_toward_the_left_edge :: (t: *Test) {
+    f: Render_Fixture;
+
+    if !open_fixture(*f) return;
+
+    defer close_fixture(t, *f);
+
+    SIZE :: 8.0;
+    hebrew := "\xd7\x90\xd7\x91 \xd7\x92\xd7\x93 \xd7\x94\xd7\x95 \xd7\x96\xd7\x97 \xd7\x98\xd7\x99";
+
+    // 35 pixels into a view 40 wide from x 10: the anchor is at 45, 5 from the right edge.
+    spawn_text(f.game, hebrew, .{ 35, 0, 0 }, size = SIZE);
+    spawn_camera(f.game, .{ 0, 0, 5 }, .{ 0, 0, 0 });
+    tick(f.game, 1.0 / 60);
+
+    view := camera_view(f.game, main_camera(f.game));
+    view.ui_origin = .{ 10, 0 };
+    view.ui_width = 40;
+    render_view(f.renderer, f.game, f.target, view);
+
+    pad := cast(float) Font_Module.SDF_SPREAD_PIXELS / Font_Module.SDF_PIXELS * SIZE + 0.01;
+    left := cast(float) RENDER_W;
+    right := 0.0;
+    rows: [..] int;
+    rows.allocator = temp;
+
+    for f.renderer.sprites {
+        if it.params[1] & SPRITE_SDF == 0 continue;
+
+        left = min(left, it.origin.x);
+        right = max(right, it.origin.x + it.axis_x.x);
+        array_add_if_unique(*rows, cast(int) floor(it.origin.y / (1.25 * SIZE) + 0.5));
+    }
+
+    expect(right <= 45 + pad, tprint("a glyph ends at %, right of the anchor", right));
+    expect(left >= 15 - pad, tprint("a glyph starts at %, inside the margin", left));
+    expect(rows.count >= 2, tprint("% rows", rows.count));
+} @test @needs(.TEST_FONT)
+
 // Text in the world is a surface in the scene, drawn with the camera's depth; the SDF atlas is copied
 // to the GPU once and again only when a frame adds glyphs.
 render_world_text_is_drawn_in_the_scene_and_the_atlas_uploads_once :: (t: *Test) {
@@ -584,7 +625,7 @@ render_world_text_is_drawn_in_the_scene_and_the_atlas_uploads_once :: (t: *Test)
     }
 
     expect(yellow > 20, tprint("% yellow pixels", yellow));
-} @test
+} @test @needs(.TEST_FONT)
 
 render_times_each_pass_on_the_gpu :: (t: *Test) {
     f: Render_Fixture;

@@ -1,0 +1,16 @@
+// <cmath>: the C functions, and the classification functions in std as Clang builtins.
+#ifndef JAI_WASM_CMATH
+#define JAI_WASM_CMATH
+#include <math.h>
+namespace std {
+inline bool isnan(float x) { return __builtin_isnan(x); }
+inline bool isnan(double x) { return __builtin_isnan(x); }
+inline bool isinf(float x) { return __builtin_isinf(x); }
+inline bool isinf(double x) { return __builtin_isinf(x); }
+inline bool isfinite(float x) { return __builtin_isfinite(x); }
+inline bool isfinite(double x) { return __builtin_isfinite(x); }
+inline bool signbit(float x) { return __builtin_signbit(x); }
+inline bool signbit(double x) { return __builtin_signbit(x); }
+using ::fabs; using ::floor; using ::ceil; using ::round; using ::sqrt; using ::pow; using ::fmin; using ::fmax;
+}
+#endif

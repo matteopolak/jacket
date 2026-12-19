@@ -523,7 +523,7 @@ current_environment :: () -> **u8 {
     // start through a pipe that closes on `exec`, so `exec` working is the pipe closing with nothing in it. `posix_spawn` could not
     // say: it reports a failed `exec` through memory the child shares with its parent, which an emulator that runs the child as a
     // plain `fork` (qemu-user) does not share, and the NDK's headers for the lowest API level the library supports have none.
-    spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
+    spawn_by_copy :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
         report: [2] s32 = .[-1, -1];
 
         if !new_pipe(*report) return 0, cast(s32) Posix_Api_Errno.errno();
@@ -596,10 +596,12 @@ current_environment :: () -> **u8 {
         return Posix_Api_Files.dup2(fd, target) >= 0;
     }
 
-} else {
+}
+
+#if OS != .ANDROID {
     // Starts the program with the pipes as its standard streams, in `directory` when asked, and returns its id and `0`, or `0` and
     // the error number. Nothing here runs in a copy of this program: the system starts the new program itself.
-    spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
+    spawn_by_system :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
         actions: Posix_Api_Process.posix_spawn_file_actions_t;
         code := Posix_Api_Process.posix_spawn_file_actions_init(*actions);
 
@@ -621,7 +623,18 @@ current_environment :: () -> **u8 {
 
         return pid, code;
     }
+}
 
+// Starts the program with the pipes as its standard streams, in `directory` when asked, and returns its id and `0`, or `0` and the
+// error number. Compile-time code runs under an interpreter that answers `posix_spawn` and cannot make a copy of itself.
+spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
+    #if OS == .MACOS return spawn_by_system(handles, argv, envp, directory, change_directory);
+    else #if OS == .ANDROID return spawn_by_copy(handles, argv, envp, directory, change_directory);
+    else {
+        if #compile_time return spawn_by_system(handles, argv, envp, directory, change_directory);
+
+        return spawn_by_copy(handles, argv, envp, directory, change_directory);
+    }
 }
 
 #if OS == .MACOS {

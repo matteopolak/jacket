@@ -87,19 +87,43 @@ pub fn prefixes(baked: Option<&str>) -> Vec<PathBuf> {
 /// What to install and how to point at it, when no install has the program. A tool from another
 /// LLVM on `PATH` is never taken instead.
 pub fn tool(name: &str) -> Result<PathBuf, String> {
+    find(name, None).ok_or_else(|| {
+        format!(
+            "`{name}` is needed from LLVM {MAJOR} and no install has it\n\
+             note: install LLVM {MAJOR} (Debian: `apt install llvm-{MAJOR} clang-{MAJOR} lld-{MAJOR}`) \
+             or point `LLVM_PREFIX` at one"
+        )
+    })
+}
+
+/// The program `name` in the first of [`bin_dirs`] that has it, or `None`. This is the one place
+/// that decides which LLVM a program comes from: [`tool`], the toolchain lookups and the tests all
+/// ask here.
+///
+/// ```
+/// // `clang` is somewhere only when an LLVM install is.
+/// let _ = jacket_config::llvm::find("clang", None);
+/// ```
+pub fn find(name: &str, baked: Option<&str>) -> Option<PathBuf> {
     let program = format!("{name}{}", std::env::consts::EXE_SUFFIX);
 
-    bin_dirs(None)
+    bin_dirs(baked)
         .into_iter()
         .map(|dir| dir.join(&program))
         .find(|path| path.is_file())
-        .ok_or_else(|| {
-            format!(
-                "`{name}` is needed from LLVM {MAJOR} and no install has it\n\
-                 note: install LLVM {MAJOR} (Debian: `apt install llvm-{MAJOR} clang-{MAJOR} lld-{MAJOR}`) \
-                 or point `LLVM_PREFIX` at one"
-            )
+}
+
+/// Where an LLVM program is kept when no install of the pinned version has it: Homebrew's
+/// unversioned `lld` and `llvm` kegs. Searched after [`bin_dirs`], before `PATH`.
+pub fn fallback_bin_dirs() -> Vec<PathBuf> {
+    ["lld", "llvm"]
+        .into_iter()
+        .flat_map(|keg| {
+            ["/opt/homebrew/opt", "/usr/local/opt"]
+                .into_iter()
+                .map(move |root| PathBuf::from(root).join(keg).join("bin"))
         })
+        .collect()
 }
 
 /// The `bin` directory of each of [`prefixes`], the one `llvm-config --bindir` names, and

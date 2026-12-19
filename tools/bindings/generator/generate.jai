@@ -519,6 +519,14 @@ MODULES :: Module.[
         preamble = "#import \"Math\";\nlibfreetype :: #library,system \"freetype\";",
     },
     .{
+        name = "harfbuzz",
+        headers = .["harfbuzz/src/hb.h"],
+        library = "libharfbuzz",
+        // The allocator the library uses: `size_t` is as wide as a pointer, and nothing outside it needs these.
+        omit = .["hb_malloc", "hb_calloc", "hb_realloc", "hb_free"],
+        preamble = "libharfbuzz :: #library,system \"harfbuzz\";",
+    },
+    .{
         name = "dxgi",
         folder = "mingw_w64/mingw-w64-headers/include",
         headers = .["dxgicommon.h", "dxgiformat.h", "dxgitype.h", "dxgi.h", "dxgi1_2.h", "dxgi1_3.h", "dxgi1_4.h", "dxgi1_5.h", "dxgi1_6.h"],

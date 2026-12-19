@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Generate compact normalization, segmentation and terminal column width tables from the shared pinned UCD."""
+"""Generate compact normalization, segmentation, terminal column width, line breaking and bidi tables from the shared pinned UCD."""
 from generators.gen_regex_unicode import open_source, data_lines, parse_span, MAX_CP
 from toolkit.repo import ROOT
 from generators.jai_codegen import emit_generated, generator_parser
 
-OUTPUTS = ["stdlib/Extensions/Unicode/properties_data.jai", "stdlib/Extensions/Unicode/normalization_data.jai", "stdlib/Extensions/Unicode/width_data.jai"]
+OUTPUTS = [
+    "stdlib/Extensions/Unicode/properties_data.jai", "stdlib/Extensions/Unicode/normalization_data.jai", "stdlib/Extensions/Unicode/width_data.jai",
+    "stdlib/Extensions/Unicode/layout_data.jai"
+]
 DOWNLOADS = True
 FORMATTED = True
 
@@ -102,7 +105,7 @@ def generate(source):
     normalization += array("decompositions", pool, "u32")
     normalization += array("composition_keys", sorted(pairs), "u64")
     normalization += array("composition_values", [pairs[k] for k in sorted(pairs)], "u32")
-    return properties, normalization, width_table(source, header)
+    return properties, normalization, width_table(source, header), layout_table(source, header)
 
 
 # Terminal column width of every code point, as 0, 1 or 2:
@@ -135,6 +138,107 @@ def width_table(source, header):
     width[0xAD] = 1
     assert sum(1 for w in width if w == 0) > 1000 and sum(1 for w in width if w == 2) > 100000
     return header + staged("width", width, "u8")
+
+
+# Line breaking (UAX #14) and bidi (UAX #9) properties of every code point, one u16 each:
+#   bits 0-5:   the line break class, resolved as rule LB1 says: AI, SG and XX are AL; SA is CM for
+#               marks (Mn, Mc) and AL otherwise; CJ is NS.
+#   bit 6:      East_Asian_Width is F, W or H.
+#   bit 7, 8:   general category Pi, Pf (for the quotation rules).
+#   bit 9:      Extended_Pictographic and unassigned (LB30b).
+#   bits 10-14: the bidi class, with the defaults of unassigned code points.
+# Bracket pairs (BidiBrackets.txt) are listed apart, each with the canonical form of its opening bracket, so
+# brackets that are canonically equivalent pair with each other.
+def layout_table(source, header):
+    general = ["Cn"] * (MAX_CP + 1)
+    decomposition = {}
+    first = None
+    for row in data_lines(source.read("UnicodeData.txt")):
+        cp = int(row[0], 16)
+        if row[1].endswith("First>"):
+            first = cp
+            continue
+        lo = first if row[1].endswith("Last>") else cp
+        first = None
+        for c in range(lo, cp + 1):
+            general[c] = row[2]
+        parts = row[5].split()
+        if len(parts) == 1 and not parts[0].startswith("<"):
+            decomposition[cp] = int(parts[0], 16)
+
+    line = ["XX"] * (MAX_CP + 1)
+    for row in data_lines(source.read("LineBreak.txt")):
+        lo, hi = parse_span(row[0])
+        for cp in range(lo, hi + 1):
+            line[cp] = row[1]
+    resolved = {"AI": "AL", "SG": "AL", "XX": "AL", "CJ": "NS"}
+    for cp in range(MAX_CP + 1):
+        if line[cp] == "SA":
+            line[cp] = "CM" if general[cp] in ("Mn", "Mc") else "AL"
+        line[cp] = resolved.get(line[cp], line[cp])
+    line_classes = sorted(set(line) - {"AL"})
+    line_classes.insert(0, "AL")
+    assert len(line_classes) <= 64
+
+    aliases = {}
+    for row in data_lines(source.read("PropertyValueAliases.txt")):
+        if row[0] == "bc":
+            aliases[row[2]] = row[1]
+    text = source.read("extracted/DerivedBidiClass.txt")
+    bidi = ["L"] * (MAX_CP + 1)
+    for raw in text.splitlines():
+        if raw.startswith("# @missing:"):
+            span, value = [x.strip() for x in raw[len("# @missing:"):].split(";")]
+            lo, hi = parse_span(span)
+            for cp in range(lo, hi + 1):
+                bidi[cp] = aliases[value]
+    for row in data_lines(text):
+        lo, hi = parse_span(row[0])
+        for cp in range(lo, hi + 1):
+            bidi[cp] = row[1]
+    bidi_classes = ["L", "R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO", "RLE",
+                    "RLO", "PDF", "LRI", "RLI", "FSI", "PDI"]
+    assert set(bidi) <= set(bidi_classes)
+
+    east_asian = [False] * (MAX_CP + 1)
+    for row in data_lines(source.read("EastAsianWidth.txt")):
+        if row[1] in ("F", "W", "H"):
+            lo, hi = parse_span(row[0])
+            for cp in range(lo, hi + 1):
+                east_asian[cp] = True
+    pictographic = [False] * (MAX_CP + 1)
+    for row in data_lines(source.read("emoji/emoji-data.txt")):
+        if row[1] == "Extended_Pictographic":
+            lo, hi = parse_span(row[0])
+            for cp in range(lo, hi + 1):
+                pictographic[cp] = True
+
+    values = [0] * (MAX_CP + 1)
+    for cp in range(MAX_CP + 1):
+        v = line_classes.index(line[cp])
+        v |= east_asian[cp] << 6
+        v |= (general[cp] == "Pi") << 7
+        v |= (general[cp] == "Pf") << 8
+        v |= (pictographic[cp] and general[cp] == "Cn") << 9
+        v |= bidi_classes.index(bidi[cp]) << 10
+        values[cp] = v
+
+    brackets = []
+    for row in data_lines(source.read("BidiBrackets.txt")):
+        cp, pair, kind = int(row[0], 16), int(row[1], 16), row[2]
+        opening = cp if kind == "o" else pair
+        brackets.append((cp, decomposition.get(opening, opening), 0 if kind == "o" else 1))
+    brackets.sort()
+    assert len(brackets) > 100
+
+    public = "// The bidirectional class of a character (UAX #9), as [bidi_class] gives it.\n"
+    public += "Bidi_Class :: enum u8 { " + "; ".join(bidi_classes) + "; }\n"
+    enums = "#scope_module\nLine_Class :: enum u8 { " + "; ".join(line_classes) + "; }\n"
+    tables = staged("layout", values, "u16")
+    tables += array("bracket_points", [b[0] for b in brackets], "u32")
+    tables += array("bracket_openings", [b[1] for b in brackets], "u32")
+    tables += array("bracket_closes", [b[2] for b in brackets], "u8")
+    return header.replace("#scope_module\n", "") + public + enums + tables
 
 
 def main():

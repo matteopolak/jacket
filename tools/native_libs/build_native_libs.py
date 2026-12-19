@@ -56,7 +56,38 @@ def load_manifest() -> dict:
 
 
 def output_dir(plat: str | None = None) -> Path:
-    return shared_output_dir('native-libs', plat or host_platform())
+    """This checkout's built libraries for `plat`: the folder `jaic` links from. Each checkout has its own,
+    filled from the shared store (`store_dir`), so checkouts at other revisions never overwrite one another."""
+    return repo_output_dir('native-libs', plat or host_platform())
+
+
+def sources_dir() -> Path:
+    """Where downloaded sources are kept, shared by every checkout (they are pinned by hash)."""
+    return shared_output_dir('native-libs', 'sources')
+
+
+def store_dir(plat: str, name: str, key: str) -> Path:
+    """The finished build of library `name` for `plat` from the inputs hashed to `key` (`library_key`). It is
+    never changed once built, and the main checkout's `target/` holds one for every key, so checkouts at
+    different revisions share builds and each finds its own."""
+    return shared_output_dir('native-libs-store', plat, name, key)
+
+
+COMPLETE = '.complete'
+
+
+def link_store(store: Path, out: Path) -> None:
+    """Put the files of the finished build `store` into `out`, as hard links where the disk allows."""
+    for path in sorted(store.rglob('*')):
+        if not path.is_file() or path.name == COMPLETE:
+            continue
+        target = out / path.relative_to(store)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.unlink(missing_ok=True)
+        try:
+            target.hardlink_to(path)
+        except OSError:
+            shutil.copy2(path, target)
 
 
 def static_name(name: str, plat: str) -> str:
@@ -103,7 +134,8 @@ def library_key(name: str, manifest: dict) -> str:
     record = {'library': lib, 'sources': {s: manifest['sources'].get(s) for s in sources}, 'local': local,
               'scripts': [sha256_file(script) for script in scripts]}
     if 'wasm' in lib:
-        record['wasm'] = {path.name: sha256_file(path) for path in sorted(WASM_SUPPORT.iterdir()) if path.is_file()}
+        record['wasm'] = {path.relative_to(WASM_SUPPORT).as_posix(): sha256_file(path)
+                          for path in sorted(WASM_SUPPORT.rglob('*')) if path.is_file() and '__pycache__' not in path.parts}
     return sha256_bytes(json.dumps(record, sort_keys=True).encode())
 
 
@@ -315,7 +347,9 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
     if plat in WASM_TARGETS:
         # Freestanding: Clang's own headers (stddef.h, limits.h, stdarg.h) and WASM_SUPPORT's,
         # whose C functions jaic's wasm runtime defines (stdlib/internal/wasi-runtime).
-        flags += [*WASM_CFLAGS, f'-I{WASM_SUPPORT}', *(f'-D{d}' for d in lib['wasm'].get('defines', []))]
+        # A C++ library also reads the C++ and C headers of WASM_SUPPORT/cxx (its `include`).
+        flags += [*WASM_CFLAGS, *(f'-I{WASM_SUPPORT / d}' for d in lib['wasm'].get('include', [])), f'-I{WASM_SUPPORT}',
+                  *(f'-D{d}' for d in lib['wasm'].get('defines', []))]
         compiler = [llvm.require('clang'), f'--target={WASM_TARGETS[plat]}']
         cxx = compiler
         suffix = 'o'
@@ -344,7 +378,7 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
     for unit in units:
         obj = tmp / f'{unit.stem}.{suffix}'
         # C++ units (meshoptimizer) need no exceptions or RTTI, so no C++ runtime library links in.
-        command = [*cxx, *cxx_flags] if unit.suffix == '.cpp' else compiler
+        command = [*cxx, *cxx_flags] if unit.suffix in ('.cpp', '.cc') else compiler
         # Flags one unit needs on one OS: raylib's GLFW unit is Objective-C on macOS.
         unit_flags = lib.get('unit_cflags', {}).get(unit.relative_to(src).as_posix() if unit.is_relative_to(src) else '', {}).get(plat.split('-')[0], [])
         subprocess.run([*command, *flags, *unit_flags, '-c', str(unit), '-o', str(obj)], check=True)
@@ -531,7 +565,7 @@ def source_dir(name: str) -> Path:
     include path. Stops with the fetch command when it is absent or does not match its hashes;
     nothing else stands in for it."""
     spec = load_manifest()['sources'][name]
-    base = output_dir().parent / 'sources' / name / spec['revision']
+    base = sources_dir() / name / spec['revision']
     if not all((base / rel).is_file() and sha256_file(base / rel) == digest
                for rel, digest in spec['files'].items()):
         sys.exit(f'{name} is not fetched: run PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py '
@@ -581,49 +615,58 @@ def main() -> None:
         for name in args.names:
             if name not in manifest['sources']:
                 sys.exit(f'unknown source {name!r}')
-            print(f'fetched {name} -> {fetch(manifest["sources"][name], output_dir(plat).parent / "sources" / name)}')
+            print(f'fetched {name} -> {fetch(manifest["sources"][name], sources_dir() / name)}')
         return
     names = args.names or sorted(n for n, lib in manifest['libraries'].items() if wanted(lib, plat))
     if args.missing:
         if args.out:
             sys.exit('--missing looks in the default output directory; it cannot be used with --out')
         names = [name for name in names if name in missing(plat)]
-    # SDL3's clean-room cache and default output stay in this worktree.
-    sdl3_only = args.names == ['SDL3']
-    out = (args.out or (repo_output_dir('native-libs', plat) if sdl3_only else output_dir(plat))).resolve()
+    sdl3_only = args.names == ['SDL3']  # SDL3's clean-room cache stays in this checkout
+    out = (args.out or output_dir(plat)).resolve()
     out.mkdir(parents=True, exist_ok=True)
     # Downloaded sources stay in the shared cache, never in --out (which may be a package).
-    cache = repo_output_dir('sdl3') if sdl3_only else output_dir(plat).parent / 'sources'
-    licensed = set()
-    # Keys are kept only in the shared folder, which `missing()` reads; a package (`--out`) ships none.
+    cache = repo_output_dir('sdl3') if sdl3_only else sources_dir()
+    # Only this checkout's own folder takes builds from the store and keeps keys, which `missing()` reads;
+    # a package (`--out`) is built directly and ships none.
     shared = out == output_dir(plat).resolve()
-    for name in names:
-        lib = manifest['libraries'].get(name)
-        if lib is None:
-            sys.exit(f'unknown library {name!r}')
+
+    def build_into(name: str, lib: dict, target: Path, licensed: set) -> None:
         if lib.get('builder') == 'sdl3':
-            build(name, lib, ROOT, out, plat)
-            if shared:
-                record_key(name, out)
-            print(f'built {name} -> {out}')
-            continue
+            build(name, lib, ROOT, target, plat)
+            return
         # A library with official binaries (`prebuilt`) names its source per platform.
         source_name = lib['prebuilt'][plat]['source'] if 'prebuilt' in lib else lib['source']
         if source_name == 'repo':
             # Written in this repository (the audio output, the callback context): no download.
-            build(name, lib, ROOT, out, plat)
-            if shared:
-                record_key(name, out)
-            print(f'built {name} -> {out}')
-            continue
+            build(name, lib, ROOT, target, plat)
+            return
         src = fetch(manifest['sources'][source_name], cache / source_name)
-        build(name, lib, src, out, plat)
+        build(name, lib, src, target, plat)
         if source_name not in licensed:
             licensed.add(source_name)
-            copy_licenses(source_name, manifest['sources'][source_name], src, out)
-        if shared:
-            record_key(name, out)
-        print(f'built {name} -> {out}')
+            copy_licenses(source_name, manifest['sources'][source_name], src, target)
+
+    licensed = set()
+    for name in names:
+        lib = manifest['libraries'].get(name)
+        if lib is None:
+            sys.exit(f'unknown library {name!r}')
+        if not shared:
+            build_into(name, lib, out, licensed)
+            print(f'built {name} -> {out}')
+            continue
+        store = store_dir(plat, name, library_key(name, manifest))
+        if (store / COMPLETE).is_file():
+            print(f'reused {name} from {store}')
+        else:
+            shutil.rmtree(store, ignore_errors=True)
+            store.mkdir(parents=True)
+            build_into(name, lib, store, set())
+            (store / COMPLETE).write_text('')
+            print(f'built {name} -> {store}')
+        link_store(store, out)
+        record_key(name, out)
     if not args.names:
         absent = [f for f in shipped_files(manifest, plat) if not (out / f).exists()]
         if absent:

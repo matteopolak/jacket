@@ -4,7 +4,7 @@ Some standard library modules wrap C libraries that most systems do not have. Re
 
 ## What ships
 
-stb (image reading and writing, Vorbis), lz4, meshoptimizer, FreeType, Dear ImGui, MojoShader, mbedTLS (for `Extensions/Tls`), SDL3, xxHash and mimalloc, plus a few small libraries written for Jacket. Each archive carries the libraries for its own platform in `native-libs/`, with their licenses in `licenses/`.
+stb (image reading and writing, Vorbis), lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS (for `Extensions/Tls`), SDL3, xxHash and mimalloc, plus a few small libraries written for Jacket. Each archive carries the libraries for its own platform in `native-libs/`, with their licenses in `licenses/`.
 
 ## What does not
 

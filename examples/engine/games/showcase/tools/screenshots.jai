@@ -17,7 +17,7 @@
 
 Files :: #import "Extensions/File";
 
-SCENES :: string.["main", "terrain", "physics", "town", "platformer", "netlab"];
+SCENES :: string.["main", "terrain", "physics", "town", "platformer", "netlab", "type"];
 WIDTH :: 960;
 HEIGHT :: 540;
 PLAY_FRAMES :: 180; // simulated without drawing

@@ -1,0 +1,50 @@
+// <limits>: `std::numeric_limits` of the arithmetic types, for the freestanding wasm builds of C++ libraries.
+#ifndef JAI_WASM_LIMITS
+#define JAI_WASM_LIMITS
+#include <limits.h>
+#include <float.h>
+namespace std {
+template <class T> struct numeric_limits {
+    static constexpr bool is_specialized = false;
+};
+#define JAI_WASM_INTEGER_LIMITS(T, low, high, is_signed_) \
+    template <> struct numeric_limits<T> { \
+        static constexpr bool is_specialized = true; \
+        static constexpr bool is_signed = is_signed_; \
+        static constexpr bool is_integer = true; \
+        static constexpr int digits = sizeof(T) * CHAR_BIT - (is_signed_ ? 1 : 0); \
+        static constexpr T min() noexcept { return low; } \
+        static constexpr T lowest() noexcept { return low; } \
+        static constexpr T max() noexcept { return high; } \
+    };
+JAI_WASM_INTEGER_LIMITS(bool, false, true, false)
+JAI_WASM_INTEGER_LIMITS(char, CHAR_MIN, CHAR_MAX, CHAR_MIN < 0)
+JAI_WASM_INTEGER_LIMITS(signed char, SCHAR_MIN, SCHAR_MAX, true)
+JAI_WASM_INTEGER_LIMITS(unsigned char, 0, UCHAR_MAX, false)
+JAI_WASM_INTEGER_LIMITS(short, SHRT_MIN, SHRT_MAX, true)
+JAI_WASM_INTEGER_LIMITS(unsigned short, 0, USHRT_MAX, false)
+JAI_WASM_INTEGER_LIMITS(int, INT_MIN, INT_MAX, true)
+JAI_WASM_INTEGER_LIMITS(unsigned int, 0, UINT_MAX, false)
+JAI_WASM_INTEGER_LIMITS(long, LONG_MIN, LONG_MAX, true)
+JAI_WASM_INTEGER_LIMITS(unsigned long, 0, ULONG_MAX, false)
+JAI_WASM_INTEGER_LIMITS(long long, LLONG_MIN, LLONG_MAX, true)
+JAI_WASM_INTEGER_LIMITS(unsigned long long, 0, ULLONG_MAX, false)
+#undef JAI_WASM_INTEGER_LIMITS
+#define JAI_WASM_FLOAT_LIMITS(T, P) \
+    template <> struct numeric_limits<T> { \
+        static constexpr bool is_specialized = true; \
+        static constexpr bool is_signed = true; \
+        static constexpr bool is_integer = false; \
+        static constexpr int digits = P##_MANT_DIG; \
+        static constexpr T min() noexcept { return P##_MIN; } \
+        static constexpr T lowest() noexcept { return -P##_MAX; } \
+        static constexpr T max() noexcept { return P##_MAX; } \
+        static constexpr T epsilon() noexcept { return P##_EPSILON; } \
+        static constexpr T infinity() noexcept { return (T) __builtin_huge_val(); } \
+        static constexpr T quiet_NaN() noexcept { return (T) __builtin_nan(""); } \
+    };
+JAI_WASM_FLOAT_LIMITS(float, FLT)
+JAI_WASM_FLOAT_LIMITS(double, DBL)
+#undef JAI_WASM_FLOAT_LIMITS
+}
+#endif

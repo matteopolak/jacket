@@ -1,4 +1,4 @@
-// The showcase's switchboard, one per scene. The number keys 1 to 6 jump to the scenes below, and
+// The showcase's switchboard, one per scene. The number keys 1 to 7 jump to the scenes below, and
 // F1 and F2 draw the 3D and 2D physics worlds as wireframes. A scene change replaces the whole
 // world, so it waits until the next frame has not started its scripts yet: the request is kept in
 // a service and carried out by a system that runs before the scripts do.
@@ -11,7 +11,7 @@ update :: (hub: *Hub, entity: Entity, game: *Game, dt: float) {
     input := *game.input;
     request := hub_request(game);
 
-    keys :: Key.[._1, ._2, ._3, ._4, ._5, ._6];
+    keys :: Key.[._1, ._2, ._3, ._4, ._5, ._6, ._7];
 
     for key, i: keys {
         if key_pressed(input, key) && i < SCENES.count request.scene = SCENES[i];
@@ -27,7 +27,7 @@ update :: (hub: *Hub, entity: Entity, game: *Game, dt: float) {
 #scope_file
 
 // The scene files in `assets/`, in key order.
-SCENES :: string.["main", "terrain", "physics", "town", "platformer", "netlab"];
+SCENES :: string.["main", "terrain", "physics", "town", "platformer", "netlab", "type"];
 
 Hub_Request :: struct {
     scene: string; // the scene to load before the next frame, or empty

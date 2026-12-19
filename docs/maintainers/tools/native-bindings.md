@@ -6,6 +6,8 @@ The stdlib modules that bind a C library (lz4, xxHash, the stb libraries, meshop
 
 Each generated file starts with the pins it came from. Edit the generator, never the file.
 
+A library whose records change size with the pointer width (`stb_image`, `freetype`, `Curl`) has a Linux file read from each CPU's C library headers, `declarations/linux.jai`, with an `#if ARCHITECTURE` block for each difference, so it also compiles on 32-bit targets.
+
 ## Regenerating
 
 ```sh

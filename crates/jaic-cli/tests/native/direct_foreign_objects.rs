@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use test_support::{TempDir, toolchain};
+use test_support::TempDir;
 
 use super::{corpus_cases, jaic};
 
@@ -50,22 +50,10 @@ enum Format {
     MachO,
 }
 
-/// The tool `name` of the pinned LLVM (`jacket_config::llvm::bin_dirs`), or on `PATH`. A missing
-/// one fails the test with the install command.
+/// The tool `name` of the pinned LLVM, or on `PATH`. A missing one fails the test with the
+/// install command.
 fn pinned(name: &str) -> PathBuf {
-    jacket_config::llvm::bin_dirs(None)
-        .into_iter()
-        .map(|dir| dir.join(name))
-        .find(|path| path.is_file())
-        .or_else(|| toolchain::find(name))
-        .unwrap_or_else(|| {
-            panic!(
-                "`{name}` is needed: install LLVM {major}'s clang, lld and tools \
-                 (`apt install clang-{major} lld-{major} llvm-{major}`, or \
-                 `brew install llvm@{major} lld@{major}`) and point `LLVM_PREFIX` at it",
-                major = jacket_config::llvm::MAJOR
-            )
-        })
+    test_support::toolchain::llvm_tool(name).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn tool(name: &str, args: &[&std::ffi::OsStr]) -> String {

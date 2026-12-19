@@ -192,6 +192,9 @@
   "freetype": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
+  "harfbuzz": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
   "iOS": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },

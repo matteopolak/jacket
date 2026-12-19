@@ -300,15 +300,17 @@ fn scan_funcs<L: TargetLower>(
 }
 
 /// [`scan`] for the target lowering `L`; `extra` adds what needs the whole program (a callee's
-/// signature), asked about calls and intrinsics only. Runs of functions are scanned on the pool; the first function in program order
-/// with a finding decides the error, as a walk in order would.
+/// signature), asked about calls and intrinsics only. Runs of functions are scanned on the pool;
+/// the first function in key order (`Program::func_keys`) with a finding decides the error, as a
+/// walk in that order would, so the error names the same function however the program numbered
+/// them.
 fn scan_with<L: TargetLower>(
     program: &Program,
     target: Target,
     caps: jaic::ir::Capabilities,
     extra: &(dyn Fn(&Program, &Inst) -> Option<String> + Sync),
 ) -> Result<Vec<bool>, Error> {
-    let runs = crate::units::plan_units(&program.funcs);
+    let runs = crate::units::plan_units(&program.funcs, &program.func_keys);
     let found = jaic::pool::units(
         runs.len(),
         |r| scan_funcs::<L>(program, &runs[r], target, caps, extra),

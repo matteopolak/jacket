@@ -68,6 +68,12 @@ repo = "KhronosGroup/glTF-Sample-Assets"
 commit = "8f492390ddc7a2ae221a1369ef560589cf8c70fb"
 license = "per asset"
 
+# The font the tests that draw text use (`--needs test_font`); tools/conformance/font/fetch.py unpacks it.
+[dejavu-fonts]
+url = "https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.tar.bz2"
+sha256 = "fa9ca4d13871dd122f61258a80d01751d603b4d3ee14095d65453b4e846e17d7"
+license = "Bitstream-Vera"
+
 [utf8-stress-test]
 file = "stdlib/Extensions/Text/tests/fixtures/utf8/UTF-8-test.txt"
 sha256 = "b51cfe9a8d2689c90b10a13a3624092d546e0837c6ff835b6e5d713c5749c8c6"

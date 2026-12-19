@@ -165,19 +165,9 @@ draw_text :: (ui: *UI_State, x: float, y: float, text: string, style: Text_Style
 // assert(width == 30);
 // ```
 draw_text_baseline :: (ui: *UI_State, x: float, baseline: float, text: string, style: Text_Style) -> float {
-    scale := ui.text.scale;
     run := shaped_run(*ui.text, text, style);
 
-    for run.glyphs {
-        glyph := it.glyph;
-        pen := x + it.x;
-
-        px := round_half_up(pen * scale + glyph.left);
-        py := round_half_up(baseline * scale - glyph.top);
-        rect := UI_Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
-
-        array_add(sink_of(ui), .{ kind = .GLYPH, rect = rect, color = style.color, uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 } });
-    }
+    for run.glyphs add_glyph(ui, x, baseline, it, style.color);
 
     return run.drawn;
 }
@@ -566,4 +556,18 @@ fit_text :: (ui: *UI_State, node: *Node, text: string) -> string {
     }
 
     return tprint("%%", string.{ low, text.data }, ellipsis);
+}
+
+#scope_module
+
+// One glyph of a shaped run whose line starts at `x`, snapped to device pixels.
+add_glyph :: (ui: *UI_State, x: float, baseline: float, shaped: Shaped_Glyph, color: Color) {
+    scale := ui.text.scale;
+    glyph := shaped.glyph;
+
+    px := round_half_up((x + shaped.x) * scale + glyph.left);
+    py := round_half_up((baseline - shaped.y) * scale - glyph.top);
+    rect := UI_Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
+
+    array_add(sink_of(ui), .{ kind = .GLYPH, rect = rect, color = color, uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 } });
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract the four Unicode conformance suites, and the property files its column width test reads, from the Regex generator's pinned UCD into
+"""Extract the Unicode conformance suites (normalization, text boundaries, line breaking and bidi), and the property files its column width test reads, from the Regex generator's pinned UCD into
 `target/unicode-conformance/`, where `stdlib/Extensions/Unicode/tests/conformance.jai` reads them.
 `tools/portable/build_portable.py data` runs this too.
 
@@ -11,7 +11,10 @@ from pathlib import Path
 from generators.gen_regex_unicode import open_source
 from repo_output import output_dir
 
-SUITES = ("NormalizationTest.txt", "auxiliary/GraphemeBreakTest.txt", "auxiliary/WordBreakTest.txt", "auxiliary/SentenceBreakTest.txt")
+SUITES = (
+    "NormalizationTest.txt", "auxiliary/GraphemeBreakTest.txt", "auxiliary/WordBreakTest.txt", "auxiliary/SentenceBreakTest.txt",
+    "auxiliary/LineBreakTest.txt", "BidiTest.txt", "BidiCharacterTest.txt"
+)
 # Property files the column width test recomputes every code point's width from.
 PROPERTY_FILES = ("EastAsianWidth.txt", "emoji/emoji-data.txt", "UnicodeData.txt", "auxiliary/GraphemeBreakProperty.txt")
 

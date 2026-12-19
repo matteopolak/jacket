@@ -17,7 +17,7 @@ inputs:
     description: Point ALSA at the headless test configuration (Linux)
     default: 'false'
   font:
-    description: Export JAIC_TEST_FONT_PATH
+    description: Export JAIC_TEST_FONT_PATH, the pinned DejaVu Sans (tools/conformance/font/fetch.py)
     default: 'true'
   apt-label:
     description: Extra name for the Ubuntu package cache, for a job that installs more packages after this step
@@ -62,17 +62,14 @@ runs:
       shell: bash
       env:
         BREW: ${{ inputs.brew }}
-        FONT: ${{ inputs.font }}
       run: |
         brew install openssl@3 pkg-config
         for package in $BREW; do brew list "$package" > /dev/null 2>&1 || brew install "$package"; done
-        if [ "$FONT" = true ]; then echo 'JAIC_TEST_FONT_PATH=/System/Library/Fonts/Supplemental/Arial.ttf' >> "$GITHUB_ENV"; fi
     - name: Install the Linux native libraries
       if: runner.os == 'Linux'
       shell: bash
       env:
         NATIVE: ${{ inputs.native-libs }}
-        FONT: ${{ inputs.font }}
         JAI_APT_EXTRA: ${{ inputs.apt-packages }}
       run: |
         echo "DEVELOPER_TOOLS_LLVM_PREFIX=$LLVM_PREFIX" >> "$GITHUB_ENV"
@@ -85,7 +82,6 @@ runs:
         elif [ -n "$JAI_APT_EXTRA" ]; then
           bash tools/ci/apt_install.sh $JAI_APT_EXTRA
         fi
-        if [ "$FONT" = true ]; then echo 'JAIC_TEST_FONT_PATH=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf' >> "$GITHUB_ENV"; fi
         # Drop superseded package versions, and let the cache step read what apt (as root) wrote.
         sudo apt-get autoclean -qq
         sudo rm -rf "$JAI_APT_ARCHIVES/partial"
@@ -103,6 +99,12 @@ runs:
     - uses: ./.github/actions/pinned-downloads-cache
       with:
         leg: ${{ inputs.leg }}
+    # The font of the tests that draw text, the same on every platform; the test scripts pass
+    # `--needs test_font` when it is set.
+    - name: Fetch the pinned test font
+      if: inputs.font == 'true'
+      shell: bash
+      run: echo "JAIC_TEST_FONT_PATH=$(PYTHONPATH=tools python3 -B tools/conformance/font/fetch.py)" >> "$GITHUB_ENV"
     - uses: ./.github/actions/rust-cache
       with:
         shared-key: ${{ inputs.rust-cache-key }}

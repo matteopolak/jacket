@@ -131,7 +131,7 @@ pub(super) fn cpu_and_features(
     (cpu, features)
 }
 
-/// The oldest CPU every machine running `target` has: x86-64 (SSE2) on x86-64, the M1 on arm64
+/// The oldest CPU every machine running `target` has: x86-64 (SSE2) on x86-64, the Pentium 4 (SSE2) on i686, the M1 on arm64
 /// macOS (macOS 11, the deployment target, runs only on Apple silicon there), and LLVM's
 /// `generic` (armv8-a, the wasm MVP) elsewhere.
 pub(super) fn baseline_cpu(target: BuildTarget) -> &'static str {
@@ -145,6 +145,9 @@ pub(super) fn baseline_cpu(target: BuildTarget) -> &'static str {
         // Every Intel Mac (and Rosetta) has SSSE3.
         (TargetCpu::X64, true) => "core2",
         (TargetCpu::X64, false) => "x86-64",
+        // `generic` 32-bit x86 has no SSE2, so `float64` math would run on the x87 unit in extended
+        // precision and round twice. Every x86 machine since 2001 has SSE2.
+        (TargetCpu::X86, _) => "pentium4",
         (TargetCpu::Arm64, true) => "apple-m1",
         _ => "generic",
     }

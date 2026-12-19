@@ -10,6 +10,7 @@
 # partition: tools/ci/select_tests.py asks jacket which. If it cannot, every test runs.
 # JACKET_TEST_PARTITION may also be `time:K/N`: parts of about equal time by the seconds in tools/ci/test-times.json (CI restores it from its cache).
 # JACKET_TEST_TIMES_DIR, when set, receives each mode's JUnit file, which tools/ci/test_times.py turns into that table.
+# With JAIC_TEST_FONT_PATH set (CI sets the pinned DejaVu Sans), the tests that draw text (`needs(.TEST_FONT)`) run too.
 # JACKET_TEST_PLATFORM_ONLY=true limits every run to the modules written for the host's OS (tools/ci/platform_modules.py).
 # Every run happens; the exit status is non-zero if any failed.
 set -eo pipefail
@@ -32,6 +33,8 @@ case "${JACKET_TEST_PARTITION:-all}" in
   time:*) partition=(--partition "$JACKET_TEST_PARTITION" --partition-times tools/ci/test-times.json) ;;
   *) partition=(--partition "$JACKET_TEST_PARTITION") ;;
 esac
+needs=display
+[[ -n "${JAIC_TEST_FONT_PATH:-}" ]] && needs+=,test_font
 roots=()
 if [[ "${JACKET_TEST_PLATFORM_ONLY:-}" == true ]]; then
   while IFS= read -r module; do roots+=(--path "$module"); done < <(python3 -B tools/ci/platform_modules.py)
@@ -58,7 +61,7 @@ run() {
   fi
   local record=()
   [[ -n "${JACKET_TEST_TIMES_DIR:-}" ]] && record=(--junit "$JACKET_TEST_TIMES_DIR/$mode.xml")
-  with_display "$jacket" test -q --needs display "${roots[@]}" "${partition[@]}" "${record[@]}" "${only[@]}" "$@" || status=1
+  with_display "$jacket" test -q --needs "$needs" "${roots[@]}" "${partition[@]}" "${record[@]}" "${only[@]}" "$@" || status=1
 }
 run native
 run interp --interp

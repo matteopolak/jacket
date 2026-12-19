@@ -163,7 +163,7 @@ gather_text :: (r: *Renderer, game: *Game, world: *[..] Gpu_Sprite) {
             t := matrices[i].transform;
 
             if text.in_world && !text.screen_space {
-                layout_text(fonts, text, 0, *layout);
+                layout_text(fonts, text, .{}, *layout);
 
                 right := ifx text.billboard then camera_right else t.rotation * Vec3.{ 1, 0, 0 };
                 up := ifx text.billboard then camera_up else t.rotation * Vec3.{ 0, 1, 0 };
@@ -181,19 +181,23 @@ gather_text :: (r: *Renderer, game: *Game, world: *[..] Gpu_Sprite) {
             }
 
             anchor: Vec2;
-            wrap: float;
+            wrap: Text_Wrap;
 
             if text.screen_space {
                 anchor = truncate(t.position) + r.frame_ui_origin;
-                // Without a box it wraps as far from the right side as it is from the left.
-                if text.align == .LEFT wrap = r.frame_ui_right - t.position.x - anchor.x;
+                // Without a box it wraps before the edge it grows toward, as far from that edge as its
+                // anchor is from the other one.
+                gap_left := anchor.x - r.frame_ui_origin.x;
+                gap_right := r.frame_ui_right - anchor.x;
+
+                wrap = .{ right = max(gap_right - gap_left, 0), left = max(gap_left - gap_right, 0) };
             } else {
                 visible: bool;
                 anchor, visible = project_to_screen(vp, t.position, width, height);
                 if !visible continue;
             }
 
-            layout_text(fonts, text, max(wrap, 0), *layout);
+            layout_text(fonts, text, wrap, *layout);
 
             for layout.quads {
                 corner := Vec3.{ anchor.x + it.x, anchor.y + it.y + it.h, 0 };

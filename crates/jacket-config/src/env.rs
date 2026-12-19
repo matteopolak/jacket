@@ -407,6 +407,16 @@ vars! {
         default: "unset: each build uses the backend `jaic` chooses",
         summary: "Starts every `jaic` the `jaic-cli` tests run with `-backend NAME`, unless the test names its own backend. `jaic` itself never reads it. The `direct-default` CI job sets `direct`.",
     }
+    TEST_TARGET_ARGS {
+        name: "JACKET_TEST_TARGET_ARGS", group: Testing, readers: [Jacket],
+        default: "unset: the tests run for the host",
+        summary: "Set by `jacket test` for tests of another target: its `-os`, `-cpu` and `-target` options, one per line, name then value. A test that builds a program to start passes them to `jaic`.",
+    }
+    TEST_RUNNER {
+        name: "JACKET_TEST_RUNNER", group: Testing, readers: [Jacket],
+        default: "unset: programs start directly",
+        summary: "Set by `jacket test --runner`: the runner's words, one per line. A test that starts its own executable puts them before it. Not set for a runner whose words hold `{exe}` or `{args}`.",
+    }
     TEST_CHANGED {
         name: "JACKET_TEST_CHANGED", group: Testing, readers: [Tests],
         default: "unset: the full test catalogue",

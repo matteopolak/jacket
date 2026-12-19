@@ -351,10 +351,13 @@ Functions direct declined over every part: 0. The 54 `jaic-cli` failures, by cau
 | --- | ---: |
 | The build is optimized (`-o`, `-O1` and above), which direct refuses | 48 |
 | A target direct has no lowering for (arm64 freestanding, arm64 Android, i686 Linux) or a target CPU | 5 |
-| A build that takes kept bodies (`-cache`) lists its functions in another order than the build that kept them, so their DWARF differs (`dwarf_of_a_build_that_takes_kept_bodies_is_the_dwarf_of_the_build_that_kept_them`) | 1 |
+| A build that takes kept bodies (`-cache`) listed its functions in another order than the build that kept them, so their DWARF differed (`dwarf_of_a_build_that_takes_kept_bodies_is_the_dwarf_of_the_build_that_kept_them`); fixed since | 1 |
 
 The first two rows are what direct does not do yet, and the job counts them until it does. The
-last is a fault in direct.
+last was a fault in direct: it placed functions in the order the program numbered them, which a
+warm build hands out differently. It now places them in the order of their symbolic keys
+(`Program::func_keys`), as LLVM does, and `a_warm_cache_build_places_its_functions_as_the_cold_build`
+checks it.
 
 ## Next: a one-pass allocator over value lifetimes
 
