@@ -193,3 +193,24 @@ path = "fuzz_targets/dap.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "direct_alloc"
+path = "fuzz_targets/direct_alloc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "asm_labels"
+path = "fuzz_targets/asm_labels.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "object_write"
+path = "fuzz_targets/object_write.rs"
+test = false
+doc = false
+bench = false

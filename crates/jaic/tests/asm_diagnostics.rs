@@ -4,7 +4,7 @@
 //! Ours: how jaic words, codes and hints its diagnostics
 use jaic::target::TargetCpu;
 
-/// The rendered error of `source` for `cpu`, or the host when `None`.
+/// The rendered error of `source` for `cpu` on Linux, or for the host when `None`: a target names its OS, so the text does not depend on the machine running the test.
 fn rendered(source: &str, cpu: Option<TargetCpu>) -> String {
     let stdlib = test_support::repo::stdlib();
     let mut options = jaic::sema::Options::host();
@@ -13,7 +13,7 @@ fn rendered(source: &str, cpu: Option<TargetCpu>) -> String {
     options.set_stdlib(&jaic::sema::NativeFs, &stdlib);
 
     if let Some(cpu) = cpu {
-        jaic::target::select_os_cpu(&mut options, None, Some(cpu));
+        jaic::target::select_os_cpu(&mut options, Some(jaic::target::TargetOs::Linux), Some(cpu));
     }
 
     let mut compiler =

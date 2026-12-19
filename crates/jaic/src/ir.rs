@@ -43,7 +43,8 @@ pub use self::insts::{
     Term, WideIntOp, WideOp, X86Fence, X86Prefetch, X86Sha,
 };
 pub use self::legalize::{
-    Capabilities, Gap, first_gap, legalize_func, soft_routine, soft_routines_wanted, wide_int_gap,
+    Capabilities, Gap, first_gap, inst_gap, legalize_func, soft_routine, soft_routines_wanted,
+    wide_int_gap,
 };
 pub use self::llvm_intrinsic::LlvmIntrinsic;
 pub use self::null_checks::NullChecks;

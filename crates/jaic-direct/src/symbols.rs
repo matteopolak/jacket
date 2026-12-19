@@ -1,0 +1,500 @@
+//! The object's symbols: one per function, global, foreign symbol and helper, declared before any
+//! code is made so lowering only looks ids up.
+use jaic::ir::{ForeignId, FuncId, GlobalId, Linkage, Program};
+use jaic::target::Target;
+use jaic_object::{Binding, ObjectSink, SymId, SymKind, text::asm_name};
+
+/// How a symbol is reached from code.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SymAccess {
+    Direct,
+    Got,
+    /// Through `__imp_name` (Windows DLL imports).
+    DllImport,
+}
+
+/// A routine the backend calls that is not in the program: C library entry points and the
+/// support routines of `jaic`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Helper {
+    Memcpy,
+    Memmove,
+    Memset,
+    Memcmp,
+    Abort,
+    /// `write(fd, buffer, count)`.
+    Write,
+    Sin,
+    SinF,
+    Cos,
+    CosF,
+    Floor,
+    FloorF,
+    Ceil,
+    CeilF,
+    Round,
+    RoundF,
+    Trunc,
+    TruncF,
+    Nearbyint,
+    NearbyintF,
+    Fma,
+    FmaF,
+    /// The 128-bit routines of the C compiler's runtime library.
+    Divti3,
+    Udivti3,
+    Modti3,
+    Umodti3,
+    Fixdfti,
+    Fixunsdfti,
+    Floattidf,
+    Floatuntidf,
+    Floattisf,
+    Floatuntisf,
+}
+
+impl Helper {
+    /// Every helper, in declaration order.
+    pub const ALL: [Helper; 32] = [
+        Helper::Memcpy,
+        Helper::Memmove,
+        Helper::Memset,
+        Helper::Memcmp,
+        Helper::Abort,
+        Helper::Write,
+        Helper::Sin,
+        Helper::SinF,
+        Helper::Cos,
+        Helper::CosF,
+        Helper::Floor,
+        Helper::FloorF,
+        Helper::Ceil,
+        Helper::CeilF,
+        Helper::Round,
+        Helper::RoundF,
+        Helper::Trunc,
+        Helper::TruncF,
+        Helper::Nearbyint,
+        Helper::NearbyintF,
+        Helper::Fma,
+        Helper::FmaF,
+        Helper::Divti3,
+        Helper::Udivti3,
+        Helper::Modti3,
+        Helper::Umodti3,
+        Helper::Fixdfti,
+        Helper::Fixunsdfti,
+        Helper::Floattidf,
+        Helper::Floatuntidf,
+        Helper::Floattisf,
+        Helper::Floatuntisf,
+    ];
+
+    /// The symbol the helper is.
+    pub fn name(self) -> &'static str {
+        match self {
+            Helper::Memcpy => "memcpy",
+            Helper::Memmove => "memmove",
+            Helper::Memset => "memset",
+            Helper::Memcmp => "memcmp",
+            Helper::Abort => "abort",
+            Helper::Write => "write",
+            Helper::Sin => "sin",
+            Helper::SinF => "sinf",
+            Helper::Cos => "cos",
+            Helper::CosF => "cosf",
+            Helper::Floor => "floor",
+            Helper::FloorF => "floorf",
+            Helper::Ceil => "ceil",
+            Helper::CeilF => "ceilf",
+            Helper::Round => "round",
+            Helper::RoundF => "roundf",
+            Helper::Trunc => "trunc",
+            Helper::TruncF => "truncf",
+            Helper::Nearbyint => "nearbyint",
+            Helper::NearbyintF => "nearbyintf",
+            Helper::Fma => "fma",
+            Helper::FmaF => "fmaf",
+            Helper::Divti3 => "__divti3",
+            Helper::Udivti3 => "__udivti3",
+            Helper::Modti3 => "__modti3",
+            Helper::Umodti3 => "__umodti3",
+            Helper::Fixdfti => "__fixdfti",
+            Helper::Fixunsdfti => "__fixunsdfti",
+            Helper::Floattidf => "__floattidf",
+            Helper::Floatuntidf => "__floatuntidf",
+            Helper::Floattisf => "__floattisf",
+            Helper::Floatuntisf => "__floatuntisf",
+        }
+    }
+}
+
+/// The linker names of the program's functions and globals, taken before the bodies and the
+/// globals are released.
+pub struct NameTable {
+    pub funcs: NameList,
+    pub globals: NameList,
+    /// The symbols of the source file names failed checks report, by file.
+    pub files: NameList,
+}
+
+/// Names in one string: no allocation per name.
+#[derive(Default)]
+pub struct NameList {
+    text: String,
+    ends: Vec<u32>,
+}
+
+impl NameList {
+    pub fn len(&self) -> usize {
+        self.ends.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.ends.is_empty()
+    }
+
+    /// Ends the name written into `text` since the last one.
+    fn end(&mut self) {
+        self.ends.push(self.text.len() as u32);
+    }
+}
+
+impl std::ops::Index<usize> for NameList {
+    type Output = str;
+
+    fn index(&self, i: usize) -> &str {
+        let start = if i == 0 {
+            0
+        } else {
+            self.ends[i - 1] as usize
+        };
+
+        &self.text[start..self.ends[i] as usize]
+    }
+}
+
+/// Names a pool task spells at once.
+const NAMES_PER_TASK: usize = 4096;
+
+impl NameList {
+    /// The list of `count` names, name `i` written by `spell(i, text)`, spelled in runs on the
+    /// pool.
+    fn spelled(count: usize, spell: impl Fn(usize, &mut String) + Sync) -> NameList {
+        let runs = jaic::pool::units(
+            count.div_ceil(NAMES_PER_TASK),
+            |r| {
+                let mut run = NameList::default();
+
+                for i in r * NAMES_PER_TASK..((r + 1) * NAMES_PER_TASK).min(count) {
+                    spell(i, &mut run.text);
+                    run.end();
+                }
+
+                run
+            },
+            || {},
+        );
+        let mut list = NameList {
+            text: String::with_capacity(runs.iter().map(|r| r.text.len()).sum()),
+            ends: Vec::with_capacity(count),
+        };
+
+        for run in runs {
+            let base = list.text.len() as u32;
+
+            list.text.push_str(&run.text);
+            list.ends.extend(run.ends.iter().map(|e| base + e));
+        }
+
+        list
+    }
+}
+
+/// `value` in lower-case hex, padded with zeros to `width` digits.
+fn push_hex(out: &mut String, value: u64, width: usize) {
+    let digits = (16 - value.leading_zeros() as usize / 4).max(1).max(width);
+
+    for k in (0..digits).rev() {
+        let d = (value >> (4 * k) & 15) as u8;
+
+        out.push(char::from(if d < 10 {
+            b'0' + d
+        } else {
+            b'a' + d - 10
+        }));
+    }
+}
+
+impl NameTable {
+    /// The names `program` gives its functions and globals: `Program::func_symbol` and
+    /// `Program::global_symbol`, spelled here without a string each.
+    ///
+    /// ```
+    /// use jaic::ir::Program;
+    /// use jaic_direct::symbols::NameTable;
+    ///
+    /// let mut program = Program::default();
+    /// program.reserve_func("f".into(), 0x2a);
+    /// let names = NameTable::of(&program);
+    /// assert_eq!(&names.funcs[0], program.func_symbol(0));
+    /// ```
+    pub fn of(program: &Program) -> NameTable {
+        // Spelled on the pool in runs of names; the runs are joined in order.
+        let funcs = NameList::spelled(program.funcs.len(), |i, text| {
+            text.push_str(program.funcs[i].as_ref().map_or("", |f| f.name.as_str()));
+            text.push('.');
+            push_hex(text, program.func_keys[i], 0);
+        });
+        let globals = NameList::spelled(program.globals.len(), |i, text| {
+            text.push_str(&program.globals[i].name);
+            text.push('.');
+            push_hex(text, program.global_keys[i], 16);
+        });
+
+        let mut files = NameList::default();
+
+        if program.check_failed.is_some() {
+            for i in 0..program.file_paths.len() {
+                files.text.push_str("__jaic_file_");
+                files.text.push_str(&i.to_string());
+                files.end();
+            }
+        }
+
+        NameTable {
+            funcs,
+            globals,
+            files,
+        }
+    }
+}
+
+/// Every symbol of the object, by the id of the program entity it is.
+pub struct Symbols<'n> {
+    funcs: Vec<SymId>,
+    globals: Vec<SymId>,
+    foreigns: Vec<Option<(SymId, SymAccess)>>,
+    helpers: Vec<SymId>,
+    /// The first symbol of the file names and their count.
+    files: (u32, u32),
+    /// Which file names a failed check's report has asked for: only those are written
+    /// ([`Symbols::used_files`]), as Cranelift writes only the ones its checks name.
+    files_used: Vec<std::sync::atomic::AtomicBool>,
+    /// The fiber routines (switch, then prepare), when the program switches fibers.
+    fibers: Option<SymId>,
+    /// Symbols declared by name: (id, source-level name), ascending by id.
+    named: Vec<(SymId, String)>,
+    local_funcs: (u32, u32),
+    local_globals: (u32, u32),
+    names: &'n NameTable,
+    spec: jaic_object::ObjectSpec,
+}
+
+impl<'n> Symbols<'n> {
+    /// Declares every symbol in `sink`.
+    pub fn declare<'a>(
+        sink: &mut dyn ObjectSink<'a>,
+        program: &Program,
+        names: &'a NameTable,
+        target: Target,
+    ) -> Symbols<'a>
+    where
+        'n: 'a,
+    {
+        let mut named = Vec::new();
+        // One symbol per name: a helper (`memmove`) the program also declares as a foreign or
+        // defines as an export is the same symbol, as an assembler would make it.
+        let mut by_name = std::collections::BTreeMap::new();
+        let mut declare = |sink: &mut dyn ObjectSink<'a>, name: &str, kind| {
+            *by_name.entry(name.to_string()).or_insert_with(|| {
+                let id = sink.symbol(name, Binding::Global, kind);
+
+                named.push((id, name.to_string()));
+                id
+            })
+        };
+        let count = names.funcs.len() as u32;
+        let first = sink.local_symbols(
+            count,
+            SymKind::Func,
+            Box::new(move |i, out| out.push_str(&names.funcs[i as usize])),
+        );
+        let mut funcs: Vec<SymId> = (0..count).map(|i| SymId(first.0 + i)).collect();
+
+        for (i, f) in program.funcs.iter().enumerate() {
+            if let Some(Linkage::Export(name)) = f.as_ref().map(|f| &f.linkage) {
+                funcs[i] = declare(sink, name, SymKind::Func);
+            }
+        }
+
+        let gcount = names.globals.len() as u32;
+        let gfirst = sink.local_symbols(
+            gcount,
+            SymKind::Data,
+            Box::new(move |i, out| out.push_str(&names.globals[i as usize])),
+        );
+        let mut globals: Vec<SymId> = (0..gcount).map(|i| SymId(gfirst.0 + i)).collect();
+
+        for (i, g) in program.globals.iter().enumerate() {
+            if let Some(name) = &g.export {
+                globals[i] = declare(sink, name, SymKind::Data);
+            }
+        }
+
+        let fcount = names.files.len() as u32;
+        let ffirst = sink.local_symbols(
+            fcount,
+            SymKind::Data,
+            Box::new(move |i, out| out.push_str(&names.files[i as usize])),
+        );
+        let fibers = uses_fibers(program).then(|| {
+            sink.local_symbols(
+                2,
+                SymKind::Func,
+                Box::new(|i, out| {
+                    out.push_str([jaic::fiber::SWITCH, jaic::fiber::PREPARE][i as usize]);
+                }),
+            )
+        });
+        let used = program.referenced_foreigns();
+        let foreigns = program
+            .foreigns
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                used.get(i).copied().unwrap_or(true).then(|| {
+                    let kind = if f.is_data {
+                        SymKind::Data
+                    } else {
+                        SymKind::Func
+                    };
+                    // A Windows DLL exports a variable through the pointer `__imp_name`; there is
+                    // no GOT in COFF.
+                    let windows = target.os == jaic::target::TargetOs::Windows;
+
+                    match (f.is_data, windows) {
+                        (true, true) => (
+                            declare(sink, &format!("__imp_{}", f.symbol), kind),
+                            SymAccess::DllImport,
+                        ),
+                        (true, false) => (declare(sink, &f.symbol, kind), SymAccess::Got),
+                        (false, _) => (declare(sink, &f.symbol, kind), SymAccess::Direct),
+                    }
+                })
+            })
+            .collect();
+        let helpers = Helper::ALL
+            .iter()
+            .map(|h| declare(sink, h.name(), SymKind::Func))
+            .collect();
+
+        Symbols {
+            funcs,
+            globals,
+            foreigns,
+            helpers,
+            files: (ffirst.0, fcount),
+            files_used: (0..fcount)
+                .map(|_| std::sync::atomic::AtomicBool::new(false))
+                .collect(),
+            fibers,
+            named,
+            local_funcs: (first.0, count),
+            local_globals: (gfirst.0, gcount),
+            names,
+            spec: sink.spec().clone(),
+        }
+        .keep(target)
+    }
+
+    fn keep(self, _target: Target) -> Self {
+        self
+    }
+
+    /// The symbol of function `id`.
+    pub fn func(&self, id: FuncId) -> SymId {
+        self.funcs[id.0 as usize]
+    }
+
+    /// The symbol of global `id`.
+    pub fn global(&self, id: GlobalId) -> SymId {
+        self.globals[id.0 as usize]
+    }
+
+    /// The symbol of foreign `id` and how code reaches it.
+    ///
+    /// # Panics
+    /// When the program does not use `id` (it was not declared).
+    pub fn foreign(&self, id: ForeignId) -> (SymId, SymAccess) {
+        self.foreigns[id.0 as usize].expect("a used foreign symbol is declared")
+    }
+
+    /// The symbol of `helper`.
+    pub fn helper(&self, helper: Helper) -> SymId {
+        self.helpers[Helper::ALL.iter().position(|&h| h == helper).unwrap()]
+    }
+
+    /// The symbol of the NUL-terminated name of source file `file`, when failed checks report.
+    pub fn file(&self, file: u32) -> Option<SymId> {
+        let used = self.files_used.get(file as usize)?;
+
+        used.store(true, std::sync::atomic::Ordering::Relaxed);
+        Some(SymId(self.files.0 + file))
+    }
+
+    /// The files whose names a report asked for ([`Symbols::file`]), with their symbols.
+    pub fn used_files(&self) -> impl Iterator<Item = (u32, SymId)> + '_ {
+        self.files_used
+            .iter()
+            .enumerate()
+            .filter(|(_, used)| used.load(std::sync::atomic::Ordering::Relaxed))
+            .map(|(i, _)| (i as u32, SymId(self.files.0 + i as u32)))
+    }
+
+    /// The fiber routine `jaic_fiber_prepare` (`prepare`) or `jaic_fiber_switch`, when the
+    /// program switches fibers: local functions whose code `data` writes.
+    pub fn fiber(&self, prepare: bool) -> Option<SymId> {
+        self.fibers.map(|f| SymId(f.0 + u32::from(prepare)))
+    }
+
+    /// Writes the name of `sym` as assembly text spells it.
+    pub fn write_name(&self, sym: SymId, out: &mut String) {
+        let within = |(first, count): (u32, u32)| {
+            (first..first + count)
+                .contains(&sym.0)
+                .then(|| (sym.0 - first) as usize)
+        };
+
+        let name = if let Some(i) = within(self.local_funcs).filter(|&i| self.funcs[i] == sym) {
+            &self.names.funcs[i]
+        } else if let Some(i) = within(self.local_globals).filter(|&i| self.globals[i] == sym) {
+            &self.names.globals[i]
+        } else if let Some(i) = (self.files.0..self.files.0 + self.files.1)
+            .contains(&sym.0)
+            .then(|| (sym.0 - self.files.0) as usize)
+        {
+            &self.names.files[i]
+        } else if let Some(f) = self.fibers.filter(|f| (f.0..f.0 + 2).contains(&sym.0)) {
+            [jaic::fiber::SWITCH, jaic::fiber::PREPARE][(sym.0 - f.0) as usize]
+        } else if let Ok(at) = self.named.binary_search_by_key(&sym.0, |(id, _)| id.0) {
+            self.named[at].1.as_str()
+        } else {
+            "?"
+        };
+
+        out.push_str(&asm_name(&self.spec, name));
+    }
+}
+
+/// Whether a function of `program` prepares or switches fibers.
+fn uses_fibers(program: &Program) -> bool {
+    program.funcs.iter().flatten().any(|f| {
+        f.blocks.iter().any(|b| {
+            b.insts.iter().any(|i| {
+                matches!(i, jaic::ir::Inst::Intrinsic(call)
+                    if matches!(call.op, jaic::ir::Intrinsic::FiberInit | jaic::ir::Intrinsic::FiberSwitch))
+            })
+        })
+    })
+}

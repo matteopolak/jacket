@@ -14,11 +14,13 @@
 #[allow(dead_code, reason = "only `archive` and what it returns are fuzzed")]
 #[path = "../../../crates/jaic/src/interp/native/windows_imports.rs"]
 mod coff_imports;
+mod asm_labels;
 mod codec;
 mod codeview;
 mod coverage;
 mod dap;
 mod deb;
+mod direct_alloc;
 mod doc_diagnostic;
 pub mod generate;
 mod jacket_config;
@@ -30,16 +32,20 @@ mod lsp_incremental;
 mod lsp_typing;
 mod lsp_workspace;
 mod metaprogram;
+mod object_write;
 mod program_memory;
 mod windows_imports;
 
+pub use asm_labels::asm_labels;
 pub use codec::codec;
 pub use codeview::codeview;
+pub use direct_alloc::direct_alloc;
 pub use coverage::coverage;
 pub use dap::dap;
 pub use deb::deb;
 pub use doc_diagnostic::doc_diagnostic;
 pub use jacket_config::jacket_config;
+pub use object_write::object_write;
 pub use jacket_dep::jacket_dep;
 pub use windows_imports::windows_imports;
 

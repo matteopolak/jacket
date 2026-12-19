@@ -589,6 +589,29 @@ class TpdeJob(unittest.TestCase):
             self.assertEqual([leg["runner"] for leg in ci_changes.tpde_matrix(full)], ["ubuntu-24.04"])
 
 
+class DirectJob(unittest.TestCase):
+    def test_it_runs_for_the_crates_that_make_its_objects_and_the_driver(self):
+        for path in [
+            "crates/jaic-direct/src/lib.rs",
+            "crates/jaic-asm/src/x64/asm.rs",
+            "crates/jaic-object/src/elf.rs",
+            "crates/jaic-dwarf/src/lib.rs",
+            "crates/jaic-cli/tests/native.rs",
+            "Cargo.lock",
+        ]:
+            with self.subTest(path=path):
+                self.assertTrue(selects("direct", path))
+
+    def test_it_skips_what_does_not_feed_it(self):
+        for path in ["stdlib/Hash/module.jai", "crates/jailint/src/lib.rs", "crates/jaic-llvm/src/lib.rs"]:
+            with self.subTest(path=path):
+                self.assertFalse(selects("direct", path))
+
+    def test_it_runs_on_linux_x64_only(self):
+        for full in (False, True):
+            self.assertEqual([leg["runner"] for leg in ci_changes.direct_matrix(full)], ["ubuntu-24.04"])
+
+
 class SanitizerModes(unittest.TestCase):
     def test_full_macos_modes_cover_every_existing_sweep_once(self):
         expected = Counter({

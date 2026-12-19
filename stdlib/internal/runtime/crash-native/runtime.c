@@ -123,6 +123,15 @@ static void handle_fatal(int sig, siginfo_t *info, void *secret) {
     if (!EMIT_LITERAL("\nnative stack:\n")) _exit(128 + sig);
     void *frames[64];
     int count = backtrace(frames, (int)(sizeof(frames) / sizeof(frames[0])));
+#if defined(__APPLE__)
+    // After the signal trampoline the walk lists the faulting pc, then the link register. A fault
+    // on the first instruction after a call has both equal, so the frame would show twice.
+    // Frames: 0 this handler, 1 the trampoline, 2 the faulting pc, 3 the link register.
+    if (count > 3 && frames[2] == frames[3]) {
+        for (int i = 3; i + 1 < count; i++) frames[i] = frames[i + 1];
+        count--;
+    }
+#endif
     if (count > 0) backtrace_symbols_fd(frames, count, STDERR_FILENO);
     else if (!EMIT_LITERAL("native stack unavailable\n")) _exit(128 + sig);
 

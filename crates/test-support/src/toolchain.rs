@@ -439,6 +439,28 @@ pub fn build_shared_library(source: &Path, dir: &Path, name: &str) -> Option<Pat
     Some(library)
 }
 
+/// The LLVM program `name` (`clang`, `wasm-ld`) as `jaic` finds it: the pinned LLVM, Homebrew's
+/// `lld` kegs, then `PATH`.
+///
+/// # Errors
+/// What to install, when no place has it. Never a skip.
+pub fn llvm_tool(name: &str) -> Result<PathBuf, String> {
+    let lookup = lookup();
+
+    lookup.llvm_tool(name).ok_or_else(|| {
+        let need = if name.contains("lld") {
+            Need::Lld
+        } else {
+            Need::for_program(name)
+        };
+
+        format!(
+            "`{name}` is needed and not installed\nnote: {}",
+            need.note(lookup.host.os(), PackageManager::detect(&lookup))
+        )
+    })
+}
+
 /// `wasm-ld`, the linker for WebAssembly objects.
 #[must_use]
 pub fn wasm_ld() -> Option<PathBuf> {

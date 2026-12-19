@@ -356,6 +356,7 @@ impl CodeCache {
                     vars: d.vars,
                     size: d.size,
                     frame_size: d.frame_size,
+                    frame_local: None,
                 })
             }
             None if !sh.debug_info => None,

@@ -46,7 +46,7 @@ Outside compile-time execution, in the playground and in untrusted workspaces, `
 - After a crash or timeout the service is not restarted for 1 second; the wait doubles up to 60 seconds, and a good answer resets it.
 - Failure messages include the last 4 KiB of the service's stderr.
 - A fingerprint of the `.jai` files up to two folders below the service, plus `jaic`, is checked at most once a second. A change restarts the worker.
-- The service runs `jaic <file> -interp` in the file's folder. `jaic` is the one next to the executable (through symlinks), else the first on `PATH`. With neither, the call answers that no `jaic` was found.
+- The service runs `jaic <file> -interp` in the file's folder. `jaic` is the one next to the executable (through symlinks). Without one, the call answers that no `jaic` was found.
 - Services are not available on wasm32, which has no processes.
 
 ## In the editor

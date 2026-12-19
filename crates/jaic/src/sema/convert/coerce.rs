@@ -2,8 +2,9 @@
 use super::{Conversion, Facts, numeric_conv};
 use crate::diagnostics::Code;
 use crate::ir::Ty;
-use crate::sema::lower::{FnCtx, Operand};
-use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value, ir};
+use crate::sema::lower::{FnCtx, Operand, Origin};
+use crate::sema::value::Aggregate;
+use crate::sema::{Arc, Compiler, Diagnostic, Result, Span, TypeId, Value, ir};
 use crate::types::{ArrayKind, TypeKind};
 
 impl Compiler {
@@ -56,13 +57,25 @@ impl Compiler {
                 },
             ) => {
                 let n = *n;
-                // A constant literal viewed as `[] T` lives in its own writable global, as in jai:
+
+                // A constant literal viewed as `[] T` lives in its own writable global:
                 // the view outlives the procedure (`return .["a", "b"];`) and may be written.
-                let addr = match &op {
-                    Operand::Const {
-                        value: Value::Bytes(agg),
-                        ..
-                    } if n > 0 => {
+                // The view is a constant too, so a literal that holds it (a struct with a
+                // `[] T` field, in an array literal) stays constant and static.
+                if let Operand::Const {
+                    value: Value::Bytes(agg),
+                    ..
+                } = &op
+                {
+                    let view = self.ty.types.builtins().view;
+                    let mut image = Aggregate::zeroed(view.size, span)?;
+
+                    self.options
+                        .layout
+                        .write_u64(&mut image.bytes[view.count as usize..], n);
+
+                    // An empty array views no storage (`.[]` is a null view, not a dangling address).
+                    if n > 0 {
                         let size = self.size_of(from, span)?;
                         let align = self.align_of(from, span)?;
                         // Not numbered: a name that holds the number of globals made so far would make the
@@ -79,11 +92,23 @@ impl Compiler {
                             section: None,
                         });
 
-                        f.b.global_addr(global)
+                        image.relocs.push(ir::Reloc {
+                            offset: view.data,
+                            target: ir::RelocTarget::Global(global),
+                            addend: 0,
+                        });
                     }
-                    _ => self.address_of(f, op, span)?.1,
-                };
-                // An empty array views no storage (`.[]` is a null view, not a dangling address).
+
+                    return Ok(Operand::Const {
+                        ty: to,
+                        value: Value::Bytes(Arc::new(image)),
+                        untyped: false,
+                        origin: Origin::Computed,
+                    });
+                }
+
+                let addr = self.address_of(f, op, span)?.1;
+                // The same for an empty array that is not a literal.
                 let addr = if n == 0 {
                     f.b.iconst(Ty::Ptr, 0)
                 } else {

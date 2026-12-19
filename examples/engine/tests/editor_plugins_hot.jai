@@ -40,9 +40,9 @@ plugin_hot_start :: (rig: *Plugin_Hot_Rig, source: string) {
 
     rig.ui = headless(.{ width = 1400, height = 900 });
     rig.ed = create_editor(rig.game, *rig.ui, null, .{
-        layout_path = "/tmp/jacket_plugin_hot_layout.json",
-        preferences_path = "/tmp/jacket_plugin_hot_preferences.json",
-        theme_dir = "/tmp",
+        layout_path = scratch_path("jacket_plugin_hot_layout.json"),
+        preferences_path = scratch_path("jacket_plugin_hot_preferences.json"),
+        theme_dir = scratch_dir(),
         demo_scene = false,
     });
 
@@ -452,7 +452,7 @@ editor_plugins_a_failed_attach_leaves_the_editor_as_it_was :: (t: *Test) {
     select_only(ed, lamp);
     expect(plugin_log_has("selection hook v1"));
     expect(!plugin_log_has("selection hook conflict"));
-} @test
+} @test @native_only
 
 // --- The showcase's plugins ---
 
@@ -502,9 +502,9 @@ editor_plugins_the_showcase_plugins_work :: (t: *Test) {
     defer free(*ui);
 
     ed := create_editor(game, *ui, null, .{
-        layout_path = "/tmp/jacket_plugin_showcase_layout.json",
-        preferences_path = "/tmp/jacket_plugin_showcase_preferences.json",
-        theme_dir = "/tmp",
+        layout_path = scratch_path("jacket_plugin_showcase_layout.json"),
+        preferences_path = scratch_path("jacket_plugin_showcase_preferences.json"),
+        theme_dir = scratch_dir(),
         demo_scene = false,
     });
 

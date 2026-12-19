@@ -8,7 +8,8 @@ use test_support::TempDir;
 
 use super::{build_and_run_with, repo_root};
 
-/// The c-long-double fixture's calls into C and callbacks from it, for x86-64 Android with LLVM. Needs the Android NDK (`ANDROID_NDK_HOME`,
+/// The c-long-double fixture's calls into C and callbacks from it, for x86-64 Android with
+/// LLVM and with our own code generator. Needs the Android NDK (`ANDROID_NDK_HOME`,
 /// docs/targets/android.md); without it the test fails saying how to install it.
 #[test]
 #[ignore = "needs the Android NDK (docs/targets/android.md); run with --run-ignored all"]
@@ -58,7 +59,7 @@ fn c_long_double_on_x86_64_android() {
     let calls = "third 0.333333 wide true\nadd true mix 10.5\nto_double true\nbox 6 tagged 6 true pair true 1\nspill 46.25\nvsum true true\nvmix true 4\n";
     let callbacks = "apply 7.5 true\nbox_apply 4.5\n";
 
-    for backend in ["llvm"] {
+    for backend in ["llvm", "direct"] {
         for (name, expected) in [("foreign_calls", calls), ("callbacks", callbacks)] {
             let output = build_and_run_with(
                 &dir.join(format!("{name}.jai")),

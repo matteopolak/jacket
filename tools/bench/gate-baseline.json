@@ -117,6 +117,11 @@
         "alloc_bytes": 184161473,
         "instructions": 1353899770
       },
+      "gen-10k/build-direct": {
+        "alloc_blocks": 560855,
+        "alloc_bytes": 119614069,
+        "instructions": 691568438
+      },
       "gen-10k/check": {
         "alloc_blocks": 379682,
         "alloc_bytes": 90333772,
@@ -126,6 +131,11 @@
         "alloc_blocks": 373002,
         "alloc_bytes": 114687949,
         "instructions": 680903602
+      },
+      "gen-2k/build-direct": {
+        "alloc_blocks": 292251,
+        "alloc_bytes": 82995728,
+        "instructions": 373994503
       },
       "gen-2k/check": {
         "alloc_blocks": 202140,
@@ -151,6 +161,11 @@
         "alloc_blocks": 187001,
         "alloc_bytes": 80660252,
         "instructions": 365817515
+      },
+      "hello/build-direct": {
+        "alloc_blocks": 142091,
+        "alloc_bytes": 61092722,
+        "instructions": 196768616
       },
       "hello/check": {
         "alloc_blocks": 88031,

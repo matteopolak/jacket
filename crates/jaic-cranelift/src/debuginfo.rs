@@ -8,11 +8,11 @@
 use std::rc::Rc;
 
 use cranelift_codegen::ir::StackSlot;
-use gimli::write::RelocationTarget;
 use jaic::fxhash::HashMap;
 use jaic::ir::Program;
 use jaic_dwarf::Encoded;
-pub(crate) use jaic_dwarf::{FuncDebug, SectionWriter, SrcLoc, absolute_path, first_line};
+pub(crate) use jaic_dwarf::{FuncDebug, SrcLoc, first_line};
+use jaic_dwarf::{RelocationTarget, SectionId as DwarfSection};
 use object::write::{Object, Relocation as ObjReloc, SectionId, SymbolId, SymbolSection};
 use object::{
     BinaryFormat, RelocationEncoding, RelocationFlags, RelocationKind, SectionKind, SymbolScope,
@@ -73,6 +73,30 @@ pub(crate) fn func_debug(
         vars,
         size: buffer.data().len() as u32,
         frame_size,
+        frame_local: None,
+    }
+}
+
+/// A section's bytes and the relocations they need, as `gimli`'s `.eh_frame` writer produces them.
+#[derive(Clone)]
+pub(crate) struct SectionWriter {
+    pub(crate) data: gimli::write::EndianVec<gimli::RunTimeEndian>,
+    pub(crate) relocs: Vec<gimli::write::Relocation>,
+}
+
+impl gimli::write::RelocateWriter for SectionWriter {
+    type Writer = gimli::write::EndianVec<gimli::RunTimeEndian>;
+
+    fn writer(&self) -> &Self::Writer {
+        &self.data
+    }
+
+    fn writer_mut(&mut self) -> &mut Self::Writer {
+        &mut self.data
+    }
+
+    fn relocate(&mut self, relocation: gimli::write::Relocation) {
+        self.relocs.push(relocation);
     }
 }
 
@@ -118,7 +142,7 @@ pub(crate) fn emit(
         .into_iter()
         .map(|(place, f)| (symbol(object, place), f))
         .collect();
-    let globals: Vec<_> = globals.iter().map(|&g| symbol(object, g)).collect();
+    let globals: Vec<_> = globals.iter().map(|&g| Some(symbol(object, g))).collect();
     let encoded = jaic_dwarf::describe(program, arch, "jaic (Cranelift)", &funcs, &globals)?;
 
     install(encoded, object, layout)
@@ -131,7 +155,7 @@ fn install(
     layout: &jaic::layout::DataLayout,
 ) -> R<Vec<Patch>> {
     let macho = object.format() == BinaryFormat::MachO;
-    let mut ids: HashMap<gimli::SectionId, SectionId> = HashMap::default();
+    let mut ids: HashMap<DwarfSection, SectionId> = HashMap::default();
 
     for (id, ..) in &encoded.sections {
         let segment = object.segment_name(object::write::StandardSegment::Debug);
@@ -336,7 +360,7 @@ pub(crate) fn patch_macho(
     Ok(())
 }
 
-fn section_name(id: gimli::SectionId, macho: bool) -> String {
+fn section_name(id: DwarfSection, macho: bool) -> String {
     if macho {
         macho_name(id).to_string()
     } else {
@@ -345,19 +369,12 @@ fn section_name(id: gimli::SectionId, macho: bool) -> String {
 }
 
 /// `__debug_info` for `.debug_info`.
-fn macho_name(id: gimli::SectionId) -> &'static str {
+fn macho_name(id: DwarfSection) -> &'static str {
     match id {
-        gimli::SectionId::DebugAbbrev => "__debug_abbrev",
-        gimli::SectionId::DebugInfo => "__debug_info",
-        gimli::SectionId::DebugLine => "__debug_line",
-        gimli::SectionId::DebugRanges => "__debug_ranges",
-        gimli::SectionId::DebugStr => "__debug_str",
-        gimli::SectionId::DebugLineStr => "__debug_line_str",
-        gimli::SectionId::DebugLoc => "__debug_loc",
-        gimli::SectionId::DebugRngLists => "__debug_rnglists",
-        gimli::SectionId::DebugLocLists => "__debug_loclists",
-        gimli::SectionId::DebugFrame => "__debug_frame",
-        _ => "__debug_other",
+        DwarfSection::DebugAbbrev => "__debug_abbrev",
+        DwarfSection::DebugInfo => "__debug_info",
+        DwarfSection::DebugLine => "__debug_line",
+        DwarfSection::DebugRanges => "__debug_ranges",
     }
 }
 

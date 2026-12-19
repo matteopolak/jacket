@@ -475,13 +475,13 @@ scripting_reload_keeps_the_scene_selection_camera_and_history :: (t: *Test) {
     // whose layout changes, so it and everything before it go.
     position := find_field(struct_fields(type_info(Transform),, temp), "position");
 
-    set_field_number(ed, component_target(knight, component_id(Transform)), position.*, 2);
+    set_field_vector(ed, component_target(knight, component_id(Transform)), position.*, .{ 2, 0, 0, 0 });
     hp := find_field(struct_fields(type_info(Reload_Health),, temp), "hp");
 
     set_field_number(ed, component_target(knight, component_id(Reload_Health)), hp.*, 50);
     position_y := find_field(struct_fields(type_info(Transform),, temp), "position");
 
-    set_field_number(ed, component_target(knight, component_id(Transform)), position_y.*, 3);
+    set_field_vector(ed, component_target(knight, component_id(Transform)), position_y.*, .{ 3, 0, 0, 0 });
     expect_equal(ed.undo.done.count, 3);
 
     // Build with the new script: the editor's own path, then the program it made.
@@ -511,6 +511,49 @@ scripting_reload_keeps_the_scene_selection_camera_and_history :: (t: *Test) {
     expect(contains(result.out, "camera yaw 1.25\n"));
     expect(contains(result.out, "undo 1\n"));
     expect(contains(result.out, "scene assets/main.scene.json\n"));
+} @test
+
+// An editor started by hand has neither `JAIC` nor `JAIC_STDLIB`: the script build runs the compiler that built the editor,
+// with the standard library that compiler used.
+scripting_build_needs_no_compiler_environment :: (t: *Test) {
+    project := make_script_project("scripts/health.jai", RELOADED_HEALTH);
+
+    defer Scripting_Fs.remove_temp_dir(*project.dir);
+
+    game := create_game(.{ window = false, threads = 0 });
+
+    defer destroy_game(game);
+    add_script(game, Reload_Health);
+    ed := create_editor(game, null, null, .{ demo_scene = false });
+
+    defer {
+        Basic.free(ed.scripts.build_file.data);
+        close_editor(ed);
+    }
+
+    jaic := Basic.copy_string(Scripting_Sys.environment_variable("JAIC"));
+    stdlib := Basic.copy_string(Scripting_Sys.environment_variable("JAIC_STDLIB"));
+
+    defer {
+        if jaic.count Scripting_Sys.set_environment_variable("JAIC", jaic);
+        if stdlib.count Scripting_Sys.set_environment_variable("JAIC_STDLIB", stdlib);
+        Basic.free(jaic);
+        Basic.free(stdlib);
+    }
+
+    expect(Scripting_Sys.remove_environment_variable("JAIC"));
+    expect(Scripting_Sys.remove_environment_variable("JAIC_STDLIB"));
+
+    open_project(ed, project.dir.path);
+    use_script_host(ed, *project);
+    expect(start_script_build(ed));
+    poll_script_build(ed, wait = true);
+
+    for ed.scripts.errors print("%\n", script_error_text(it));
+
+    expect(ed.scripts.state != .FAILED);
+    expect(ed.scripts.restart);
+    expect(Scripting_Fs.is_file(scripts_output(ed)));
 } @test
 
 scripting_reports_compile_errors_with_file_and_line :: (t: *Test) {

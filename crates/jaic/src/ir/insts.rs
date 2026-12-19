@@ -615,6 +615,31 @@ impl Term {
         }
     }
 
+    /// The `i`th of [`Term::successors`], without collecting them.
+    pub fn successor(&self, i: usize) -> Option<BlockId> {
+        match self {
+            Term::Jump(b) => (i == 0).then_some(*b),
+            Term::Branch {
+                then_block,
+                else_block,
+                ..
+            } => match i {
+                0 => Some(*then_block),
+                1 => Some(*else_block),
+                _ => None,
+            },
+            Term::Switch {
+                cases,
+                default,
+                ..
+            } => match cases.get(i) {
+                Some(c) => Some(c.1),
+                None => (i == cases.len()).then_some(*default),
+            },
+            Term::Ret(_) | Term::Unreachable => None,
+        }
+    }
+
     /// The blocks this ending can go to, a target once per edge.
     pub fn successors(&self) -> Vec<BlockId> {
         match self {

@@ -71,6 +71,9 @@ pub enum CodegenBackend {
     /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`docs/maintainers/native/tpde-backend.md`).
     /// A build it cannot write fails.
     Tpde,
+    /// jaic IR compiled by the `direct` backend, written here (`docs/maintainers/native/direct-backend.md`).
+    /// Only asked for by name; a build it cannot write fails.
+    Direct,
 }
 
 /// The source text `-run "code"` adds to the program: the code in a `#run` block.
@@ -311,12 +314,14 @@ pub struct Cli {
     #[arg(name = "-no_split")]
     pub no_split: bool,
     /// the code generator: cranelift (the default for unoptimized builds), llvm (the default
-    /// for optimized ones) or tpde (unoptimized x86-64 Linux builds); what cranelift cannot build
-    /// goes to llvm (docs/maintainers/native/cranelift-backend.md, docs/maintainers/native/tpde-backend.md)
+    /// for optimized ones), tpde (unoptimized x86-64 Linux builds) or direct (under construction,
+    /// by name only); what cranelift cannot build goes to llvm
+    /// (docs/maintainers/native/cranelift-backend.md, docs/maintainers/native/tpde-backend.md,
+    /// docs/maintainers/native/direct-backend.md)
     #[arg(
         name = "-backend",
         value = "name",
-        needs = "a code generator: llvm, cranelift or tpde",
+        needs = "a code generator: llvm, cranelift, tpde or direct",
         parse = read_backend
     )]
     pub backend: Option<CodegenBackend>,
@@ -618,12 +623,14 @@ impl Cli {
             Some(CodegenBackend::Llvm) => data.backend = Backend::Llvm,
             Some(CodegenBackend::Cranelift) => data.backend = Backend::Cranelift,
             Some(CodegenBackend::Tpde) => data.backend = Backend::Tpde,
+            Some(CodegenBackend::Direct) => data.backend = Backend::Direct,
             None => {
                 self.backend = match data.backend {
                     Backend::Auto => None,
                     Backend::Llvm => Some(CodegenBackend::Llvm),
                     Backend::Cranelift => Some(CodegenBackend::Cranelift),
                     Backend::Tpde => Some(CodegenBackend::Tpde),
+                    Backend::Direct => Some(CodegenBackend::Direct),
                 };
             }
         }

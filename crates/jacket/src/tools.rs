@@ -1,5 +1,5 @@
 //! Finding and starting the tools `jacket` fronts. They stay separate programs: `jacket` looks
-//! for each next to its own executable (a release archive or a Homebrew keg), then on `PATH`,
+//! for each next to its own executable (a release archive or a Homebrew keg), never on `PATH`,
 //! and starts it with the arguments it was given. Exit codes and standard streams pass through.
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -11,8 +11,7 @@ pub(crate) const JAILSP: &str = "jailsp";
 pub(crate) const JAIFMT: &str = "jaifmt";
 pub(crate) const ALL: [&str; 4] = [JAIC, JAILINT, JAILSP, JAIFMT];
 
-/// The file to start for `tool`: next to this executable, else the first match on `PATH`. When
-/// there is none, the error says that `command` needs it.
+/// The file to start for `tool`: next to this executable. When there is none, the error says that `command` needs it.
 pub(crate) fn locate(tool: &str, command: &str) -> Result<PathBuf, String> {
     jacket_config::tools::locate(tool).ok_or_else(|| not_installed(tool, command))
 }
@@ -20,7 +19,7 @@ pub(crate) fn locate(tool: &str, command: &str) -> Result<PathBuf, String> {
 /// The error for `tool` missing when `command` needs it.
 pub(crate) fn not_installed(tool: &str, command: &str) -> String {
     format!(
-        "`{tool}` is not installed, and `{command}` needs it\nnote: jacket looks next to its own executable, then on PATH; install a release with install.sh or install.ps1 (docs/tools/install.md), or put `{tool}` on PATH"
+        "`{tool}` is not installed, and `{command}` needs it\nnote: jacket starts only the `{tool}` that sits next to its own executable, never one on PATH; install a release with install.sh or install.ps1 (docs/tools/install.md), or build `{tool}` into the folder that holds jacket"
     )
 }
 
@@ -37,7 +36,7 @@ pub(crate) fn require(tool: &str, command: &str) -> Option<PathBuf> {
 
 fn missing(program: &OsStr, error: &std::io::Error) -> ExitCode {
     crate::status::error(format_args!(
-        "could not start `{}`: {}\nnote: jacket looks next to its own executable, then on PATH; install a release with install.sh or install.ps1 (docs/tools/install.md), or put the tool on PATH",
+        "could not start `{}`: {}\nnote: jacket starts only the tools that sit next to its own executable, never ones on PATH; install a release with install.sh or install.ps1 (docs/tools/install.md)",
         program.to_string_lossy(),
         jaic::io_reason(error)
     ));

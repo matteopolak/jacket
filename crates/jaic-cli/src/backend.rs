@@ -96,6 +96,7 @@ pub(crate) fn capabilities(
         // Refused later, with the way to build it.
         #[cfg(not(feature = "tpde"))]
         Some(CodegenBackend::Tpde) => jaic::ir::Capabilities::ALL,
+        Some(CodegenBackend::Direct) => jaic_direct::CAPABILITIES,
         #[cfg(feature = "llvm")]
         Some(CodegenBackend::Cranelift) => jaic_cranelift::CAPABILITIES,
         #[cfg(feature = "llvm")]

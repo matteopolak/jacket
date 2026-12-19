@@ -95,6 +95,8 @@ editor_inspector_edit_and_undo :: (t: *Test) {
     position := editor_field(Transform, "position");
 
     expect(position.kind == .VECTOR3);
+    expect(!set_field_number(ed, transform, position, 1)); // a number does not fit a vector
+    expect(get(*game.world, e, Transform).position != Vec3.{ 1, 0, 0 });
     set_field_vector(ed, transform, position, .{ 1, 2, 3, 0 });
     expect(get(*game.world, e, Transform).position == Vec3.{ 1, 2, 3 });
     expect(world_position(*game.world, e) == Vec3.{ 1, 2, 3 }); // the matrices follow at once

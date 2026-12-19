@@ -698,9 +698,9 @@ editor_hot_reload_drops_undo_for_changed_layouts_and_keeps_the_rest :: (t: *Test
     position := find_field(struct_fields(type_info(Transform),, temp), "position");
     hp := find_field(struct_fields(hot_component("Health").info,, temp), "hp");
 
-    set_field_number(ed, component_target(entity, component_id(Transform)), position.*, 2);
+    set_field_vector(ed, component_target(entity, component_id(Transform)), position.*, .{ 2, 0, 0, 0 });
     set_field_number(ed, component_target(entity, hot_component("Health").id), hp.*, 30);
-    set_field_number(ed, component_target(entity, component_id(Transform)), position.*, 3);
+    set_field_vector(ed, component_target(entity, component_id(Transform)), position.*, .{ 3, 0, 0, 0 });
     expect_equal(ed.undo.done.count, 3);
 
     write_hot_source(*project, "scripts", HOT_V2);

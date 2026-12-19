@@ -165,6 +165,10 @@ def workloads(scratch: Path):
         ("gen-2k/build", gens[2000, 1], ["-exe", str(scratch / "gen2-out")]),
         ("gen-10k/check", gens[10000, 1], ["-check"]),
         ("gen-10k/build", gens[10000, 1], ["-exe", str(scratch / "gen10-out")]),
+        # Our own code generator (docs/maintainers/native/direct-backend.md), on the same programs.
+        ("hello/build-direct", hello, ["-exe", str(scratch / "hello-direct-out"), "-backend", "direct"]),
+        ("gen-2k/build-direct", gens[2000, 1], ["-exe", str(scratch / "gen2-direct-out"), "-backend", "direct"]),
+        ("gen-10k/build-direct", gens[10000, 1], ["-exe", str(scratch / "gen10-direct-out"), "-backend", "direct"]),
         ("gen-60k/check", gens[60000, 1], ["-check"]),
         ("gen-60k-8files/check", gens[60000, 8], ["-check"]),
         ("gen-2k/meta", meta, []),

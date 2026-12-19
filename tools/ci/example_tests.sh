@@ -6,14 +6,16 @@
 # fetches it; elsewhere run tools/bindings/fetch_wgpu_native.py first.
 # JACKET names the jacket to run (default target/release/jacket). Every run happens; the exit status
 # is non-zero if any failed.
+# MODES limits the runs to `native`, `interp` or both (default), so a CI job can take half of them.
 # Example: JACKET=target/debug/jacket bash tools/ci/example_tests.sh
 set -o pipefail
 ulimit -c 0
 program="${JACKET:-target/release/jacket}"
 jacket="$(cd "$(dirname "$program")" && pwd)/$(basename "$program")"
 status=0
+modes="${MODES:-native interp}"
 for dir in examples docs/examples/readme/hello; do
-  (cd "$dir" && "$jacket" test -q) || status=1
-  (cd "$dir" && "$jacket" test -q --interp) || status=1
+  [[ " $modes " == *" native "* ]] && { (cd "$dir" && "$jacket" test -q) || status=1; }
+  [[ " $modes " == *" interp "* ]] && { (cd "$dir" && "$jacket" test -q --interp) || status=1; }
 done
 exit $status

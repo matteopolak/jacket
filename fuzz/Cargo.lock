@@ -598,10 +598,14 @@ dependencies = [
  "jai-language-server",
  "jai-wasm",
  "jaic",
+ "jaic-asm",
  "jaic-codec",
  "jaic-cranelift",
  "jaic-debug",
+ "jaic-direct",
  "jaic-native",
+ "jaic-object",
+ "object",
  "toml",
 ]
 
@@ -647,6 +651,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "jaic-asm"
+version = "0.46.1"
+dependencies = [
+ "jaic-object",
+]
+
+[[package]]
 name = "jaic-cli-args"
 version = "0.46.1"
 dependencies = [
@@ -672,6 +683,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jaic-codeview"
+version = "0.46.1"
+dependencies = [
+ "jaic",
+ "jaic-dwarf",
+ "jaic-native",
+ "jaic-object",
+]
+
+[[package]]
 name = "jaic-cranelift"
 version = "0.46.1"
 dependencies = [
@@ -682,8 +703,10 @@ dependencies = [
  "gimli",
  "jaic",
  "jaic-codec",
+ "jaic-codeview",
  "jaic-dwarf",
  "jaic-native",
+ "jaic-object",
  "object",
  "serde",
 ]
@@ -699,10 +722,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "jaic-direct"
+version = "0.46.1"
+dependencies = [
+ "jacket-config",
+ "jaic",
+ "jaic-asm",
+ "jaic-codeview",
+ "jaic-dwarf",
+ "jaic-native",
+ "jaic-object",
+]
+
+[[package]]
 name = "jaic-dwarf"
 version = "0.46.1"
 dependencies = [
- "gimli",
  "jaic",
 ]
 
@@ -716,6 +751,10 @@ dependencies = [
  "jaic-toolchain",
  "libloading",
 ]
+
+[[package]]
+name = "jaic-object"
+version = "0.46.1"
 
 [[package]]
 name = "jaic-syntax"
@@ -845,6 +884,7 @@ dependencies = [
  "hashbrown 0.17.1",
  "indexmap",
  "memchr",
+ "wasmparser",
 ]
 
 [[package]]
@@ -1173,6 +1213,15 @@ name = "utf8parse"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
+
+[[package]]
+name = "wasmparser"
+version = "0.247.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8e6fb4c2bee46c5ea4d40f8cdb5c131725cd976718ec56f1c8e82fbde5fa2a80"
+dependencies = [
+ "bitflags",
+]
 
 [[package]]
 name = "wasmtime-internal-core"

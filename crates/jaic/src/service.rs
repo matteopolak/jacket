@@ -439,7 +439,7 @@ mod native {
         fn spawn(&self) -> Result<Worker, ServiceReply> {
             let Some(jaic) = self.jaic() else {
                 return Err(ServiceReply::unavailable(
-                    "no `jaic` was found to run the service with (put it on PATH or next to this program)",
+                    "no `jaic` was found to run the service with (it must sit next to this program)",
                 ));
             };
 

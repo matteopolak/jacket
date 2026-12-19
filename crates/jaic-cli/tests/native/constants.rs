@@ -93,3 +93,60 @@ fn cranelift_builds_on_linux_have_no_text_relocations() {
         assert!(!text.contains("TEXTREL"), "{name}: {text}");
     }
 }
+
+/// A macOS executable built with Cranelift for x86-64 links without text relocations when a
+/// function rounds a float. The code generator calls the C library for `floor`, `ceil` and `trunc`
+/// where the target lacks the rounding instructions, and such a call must be relative to the
+/// instruction, as the linker accepts no absolute address in code.
+#[test]
+#[cfg(target_os = "macos")]
+fn cranelift_x86_64_builds_on_macos_round_floats_without_text_relocations() {
+    // x86-64 programs run on an arm64 Mac through Rosetta; without it the build is still checked.
+    let rosetta = Command::new("/usr/bin/arch")
+        .args(["-x86_64", "/usr/bin/true"])
+        .status()
+        .is_ok_and(|s| s.success());
+    let dir = TempDir::new("native-round-floats");
+    let program = dir.join("round.jai");
+
+    std::fs::write(
+        &program,
+        "#import \"Basic\";\n#import \"Math\";\n\
+         main :: () {\n    x := 2.75;\n    print(\"% % %\\n\", floor(x), ceil(x), cast(float64) cast(s64) x);\n}\n",
+    )
+    .unwrap();
+
+    let output = exe_path(&dir, "round");
+    let build = jaic()
+        .arg(&program)
+        .args([
+            "-backend",
+            "cranelift",
+            "-target",
+            "x86_64-apple-macosx",
+            "-exe",
+        ])
+        .arg(&output)
+        .output()
+        .unwrap();
+
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+
+    if cfg!(target_arch = "x86_64") || rosetta {
+        let run = if cfg!(target_arch = "x86_64") {
+            Command::new(&output).output().unwrap()
+        } else {
+            Command::new("/usr/bin/arch")
+                .args(["-x86_64"])
+                .arg(&output)
+                .output()
+                .unwrap()
+        };
+
+        assert_eq!(String::from_utf8_lossy(&run.stdout), "2 3 2\n");
+    }
+}

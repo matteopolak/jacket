@@ -1,6 +1,6 @@
 # Our own code generator (`-backend direct`)
 
-Status: plan. Nothing is built.
+Status: Phase 0 is landed (interfaces, harness and a vertical slice on x86-64 Linux through the text emitters; see [direct-backend.md](direct-backend.md)). Phases 1 and 2 are not started.
 
 A code generator written here, from the ISA manuals and the public ABI and object-format documents, for unoptimized builds first. It reads `ir::Program` and writes machine code in one pass per function, with no second IR. It is built in three phases: one session lands the interfaces (Phase 0), many sessions build the parts in parallel against them (Phase 1), one session wires them and makes the suites pass (Phase 2). Debug-info parity, the optimizer and the switch of the default come after.
 
@@ -647,6 +647,24 @@ pub fn same_as_interp(input: Input<'_>, target: Target, via: Via);
 ```
 
 A target the host cannot run has no run test there by design; it has `build` plus read-back checks, and its run tests are the same functions on a host that can (CI's macOS and Windows legs).
+
+### 3.8 Changes Phase 0 made to the signatures above
+
+The signatures above were the contract; where one could not work it was changed. The code is the truth; these are the differences.
+
+1. `ObjectSink` is `ObjectSink<'a>`; `local_symbols` takes `Box<dyn Fn(u32, &mut String) + 'a>`; `create<'a>` returns `Box<dyn ObjectSink<'a> + 'a>`; `UnwindWriter::finish` takes `&mut dyn ObjectSink<'_>`. The name closure has to be stored, and its lifetime was tied to `&mut self`.
+2. `unwind_writer` returns `Result<Option<Box<dyn UnwindWriter>>, ObjectError>`: `Err` names the missing writer, `Ok(None)` is wasm. `ObjectError::Missing { what }` is new.
+3. `ObjectSink::raw(section, text) -> Result<u64, ObjectError>` is new, for the text sink (`AsmSink`); binary writers answer `Missing`. `wasm_signature` has a default that does nothing.
+4. A `Code` supertrait in `jaic-asm` holds `pos`, `label`, `bind`, `patch_frame(token, size)`, `resolve`, `clear` and `product`; both `Emit` traits extend it. `sub_rsp_patchable` returns a token and arm64's `sub_sp_patchable` emits two instructions. `Product::{Bytes, Text}` is what a finished function is. `Prec` is shared at the crate root. `CodeBuf` gained `mark`, `put_*`, `fixup`, `reloc` and `read_u32`.
+5. `Text::new(names, unit)`: `names: &dyn Fn(SymId, &mut String)` writes a name into a buffer, and `unit` numbers the local labels so tasks never collide.
+6. `TargetLower::code()` returns `&mut dyn Code` instead of `&mut CodeBuf`, because text emitters have no `CodeBuf`. `begin` is the prologue only; `func/calls.rs::bind_params` binds the incoming parameters afterwards. `TargetLower` gained `refuses_term` and `refuses_func` (a terminator and a signature can be refused too). `store_stack_arg`, `copy_bytes`, `load_piece` and `store_piece` are not there yet: part C1 adds them with stack arguments and aggregates, because nothing in the slice can call them.
+7. `FuncCx::end_inst` takes the `Moves` (a result is stored to its home then). `FuncCx` carries the function's `SymId` (`sym()`) for `FrameDesc::func`. `FuncCx::new` takes the block labels. `Active` (in `func/alloc.rs`) is the allocator type; part R1 replaces it.
+8. `Symbols::func` and `global` are `Vec<SymId>` lookups; internal functions and globals are one `local_symbols` run each, with names from a `NameTable` taken before the bodies are released. `Symbols::write_name` spells a symbol for the text emitters.
+9. `emit_objects` takes `&mut Program` (as Cranelift's does) and, until the writers and encoders land, fails after the check with the missing part's name. `emit_text(program, options, path)` is new: the text path of the harness. `supports` is true for x86-64 Linux only.
+10. `legalize_func` returns a `Cow<Func>`, not a function changed in place; `units::lower_unit` uses it that way.
+11. `debug_writer` returns `Result<Box<dyn DebugWriter>, Error>`: `Err` names part D1 until it lands.
+12. Tasks are runs of functions of about 2,000 IR instructions in function order (not largest first), and a call plan is made per call, not cached by signature; both are the integrator's to improve.
+13. There is no section 8 in this file; the part table is in [direct-backend.md](direct-backend.md#part-table).
 
 ## 4. Measurement
 

@@ -1,5 +1,5 @@
 //! Finding the other tools of the toolchain, which ship in one folder: next to the running
-//! executable first, then on `PATH`.
+//! executable. A tool of another version on `PATH` is never used in its place.
 use std::path::{Path, PathBuf};
 
 /// The file name of `tool` on this platform.
@@ -9,22 +9,15 @@ pub fn file_name(tool: &str) -> String {
 }
 
 /// The file to start for `tool`: next to this executable (through symlinks, so
-/// `~/.local/bin/jacket` finds the installed release), else the first match on `PATH`.
+/// `~/.local/bin/jacket` finds the installed release). `None` when it is not there.
 #[must_use]
 pub fn locate(tool: &str) -> Option<PathBuf> {
-    let name = file_name(tool);
+    let me = std::env::current_exe()
+        .and_then(|me| me.canonicalize())
+        .ok()?;
+    let beside = me.parent()?.join(file_name(tool));
 
-    if let Ok(me) = std::env::current_exe().and_then(|me| me.canonicalize())
-        && let Some(dir) = me.parent()
-    {
-        let beside = dir.join(&name);
-
-        if beside.is_file() {
-            return Some(beside);
-        }
-    }
-
-    on_path(Path::new(&name))
+    beside.is_file().then_some(beside)
 }
 
 /// The file `program` names in a folder of `PATH`.

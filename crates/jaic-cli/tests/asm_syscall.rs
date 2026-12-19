@@ -271,3 +271,69 @@ main :: () {
     );
     assert_eq!(String::from_utf8_lossy(&output.stdout), "42 0\n-1\n");
 }
+
+/// Builds `source` with our own code generator into `dir` and runs it.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn run_with_direct(source: &std::path::Path, dir: &TempDir, name: &str) -> std::process::Output {
+    let exe = dir.join(name);
+    let build = Command::new(JAIC)
+        .args(["-backend", "direct"])
+        .arg(source)
+        .arg("-exe")
+        .arg(&exe)
+        .output()
+        .unwrap();
+
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    Command::new(&exe).output().unwrap()
+}
+
+/// `getpid` through `syscall` in a program our own code generator writes
+/// (docs/maintainers/native/direct-backend.md).
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[test]
+fn asm_syscall_getpid_matches_the_process_id_with_direct() {
+    let dir = TempDir::new("cli-asm-getpid-direct");
+    let source = dir.join("getpid.jai");
+
+    std::fs::write(
+        &source,
+        r#"#import "Basic";
+libc :: #system_library "libc";
+getpid :: () -> s32 #foreign libc;
+main :: () {
+    pid: s64 = ---;
+    #asm SYSCALL_SYSRET {
+        mov.q call: gpr === a, 39;
+        syscall t1:, t2:, call;
+        mov pid, call;
+    }
+    assert(pid == getpid(), "getpid via syscall");
+    print("%\n", pid == getpid());
+}
+"#,
+    )
+    .unwrap();
+    let output = run_with_direct(&source, &dir, "getpid");
+
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "true\n");
+}
+
+/// The listed argument registers reach the kernel in a program our own code generator writes.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[test]
+fn asm_syscall_listed_arguments_reach_the_kernel_with_direct() {
+    let dir = TempDir::new("cli-asm-syscall-listed-direct");
+    let source = dir.join("listed.jai");
+
+    std::fs::write(&source, LISTED_SYSCALL).unwrap();
+    let output = run_with_direct(&source, &dir, "listed");
+
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "listed\n7\n");
+}

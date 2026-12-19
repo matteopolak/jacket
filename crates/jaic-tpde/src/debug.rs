@@ -63,12 +63,13 @@ pub(crate) fn sections(
                     vars: Vec::new(),
                     size: f.size,
                     frame_size: 0,
+                    frame_local: None,
                 },
             )
         })
         .collect();
     let encoded = jaic_dwarf::describe(program, arch, "jaic (TPDE)", &funcs, &[])?;
-    let position = |id: gimli::SectionId| {
+    let position = |id: jaic_dwarf::SectionId| {
         encoded
             .sections
             .iter()
@@ -84,10 +85,10 @@ pub(crate) fn sections(
                 .iter()
                 .map(|r| {
                     let target = match r.target {
-                        gimli::write::RelocationTarget::Symbol(i) => {
+                        jaic_dwarf::RelocationTarget::Symbol(i) => {
                             RelocTarget::Symbol(encoded.symbols[i])
                         }
-                        gimli::write::RelocationTarget::Section(to) => {
+                        jaic_dwarf::RelocationTarget::Section(to) => {
                             RelocTarget::Section(position(to).ok_or_else(|| {
                                 format!("debug information refers to an empty {}", to.name())
                             })?)

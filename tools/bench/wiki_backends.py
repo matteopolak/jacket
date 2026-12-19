@@ -28,9 +28,15 @@ def parse_names(text: str) -> list[str]:
     ['llvm', 'cranelift', 'tpde']
     >>> parse_names('error: something else')
     []
+
+    `direct` is by name only and not a column of the wiki yet, so it is not listed:
+
+    >>> parse_names("error[cli-usage]: `-backend` takes llvm, cranelift, tpde or direct, not `x`")
+    ['llvm', 'cranelift', 'tpde']
     """
     found = NAMES.search(text)
-    return re.split(r',\s*|\s+or\s+', found[1]) if found else []
+    names = re.split(r',\s*|\s+or\s+', found[1]) if found else []
+    return [name for name in names if name != 'direct']
 
 
 def build_flags(mode: str) -> list[str]:

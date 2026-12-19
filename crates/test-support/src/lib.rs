@@ -12,6 +12,7 @@
 //! - [`plugin`]: a small metaprogram plugin and a program that uses it.
 //! - `compiler` (feature `compiler`): compile helpers over `jaic`.
 //! - `backend` (feature `backend`): emit, link and run programs natively and as WebAssembly.
+//! - `direct` (feature `direct`): build and run programs through `-backend direct`.
 //! - `lsp` (feature `lsp`): language-server sessions and position helpers.
 //!
 //! The crate depends on `jaic` only behind features, and `jaic` dev-depends on it, so a
@@ -37,6 +38,8 @@ pub mod toolchain;
 pub mod backend;
 #[cfg(feature = "compiler")]
 pub mod compiler;
+#[cfg(feature = "direct")]
+pub mod direct;
 #[cfg(feature = "lsp")]
 pub mod lsp;
 

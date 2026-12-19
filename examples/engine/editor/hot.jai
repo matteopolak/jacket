@@ -160,9 +160,17 @@ start_hot_build :: (ed: *Editor, slot: s32, stamp: u64) -> bool {
     Script_Fs.make_dir(Script_Fs.parent(output), parents = true);
 
     build_file := ifx s.build_file.count then s.build_file else tprint("%/hot_build.jai", HOT_EDITOR_DIR);
-    jaic := Sys.environment_variable("JAIC");
+    jaic, problem := script_compiler();
 
-    if !jaic.count jaic = "jaic";
+    if problem.count {
+        set_script_errors(ed, "", problem);
+        s.state = .FAILED;
+        h.failed[slot] = stamp;
+        set_hot_status(ed, .FAILED, problem);
+        bump_structure(ed);
+
+        return false;
+    }
 
     s.text.count = 0;
     s.process = .{};

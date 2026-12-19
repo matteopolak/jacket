@@ -87,6 +87,19 @@ fn isa_with(target: Target, options: &Options, pic: bool) -> R<OwnedTargetIsa> {
                 "true"
             },
         ),
+        // The code generator calls the C library itself for operations the target lacks an
+        // instruction for (`floor`, `ceil`, `trunc`, `memcpy` of an aggregate). Not position
+        // independent, it names such a callee by absolute address unless it may call it relative
+        // to the instruction, which the linker accepts (a stub or a PLT entry reaches a callee
+        // in another image).
+        (
+            "use_colocated_libcalls",
+            if windows || pic {
+                "false"
+            } else {
+                "true"
+            },
+        ),
         ("preserve_frame_pointers", "true"),
         (
             "enable_verifier",

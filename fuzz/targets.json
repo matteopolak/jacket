@@ -142,5 +142,20 @@
     "timeout": 10,
     "seeds": "raw",
     "seed_limit": 4096
+  },
+  "direct_alloc": {
+    "max_len": 4096,
+    "timeout": 5,
+    "seeds": null
+  },
+  "asm_labels": {
+    "max_len": 2048,
+    "timeout": 10,
+    "seeds": null
+  },
+  "object_write": {
+    "max_len": 2048,
+    "timeout": 10,
+    "seeds": null
   }
 }

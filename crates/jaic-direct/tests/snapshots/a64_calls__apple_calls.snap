@@ -1,0 +1,670 @@
+---
+source: crates/jaic-direct/tests/a64_calls.rs
+---
+.globl _jaic_main
+.globl _snprintf
+.globl _memcpy
+.globl _memmove
+.globl _memset
+.globl _memcmp
+.globl _abort
+.globl _write
+.globl _sin
+.globl _sinf
+.globl _cos
+.globl _cosf
+.globl _floor
+.globl _floorf
+.globl _ceil
+.globl _ceilf
+.globl _round
+.globl _roundf
+.globl _trunc
+.globl _truncf
+.globl _nearbyint
+.globl _nearbyintf
+.globl _fma
+.globl _fmaf
+.globl ___divti3
+.globl ___udivti3
+.globl ___modti3
+.globl ___umodti3
+.globl ___fixdfti
+.globl ___fixunsdfti
+.globl ___floattidf
+.globl ___floatuntidf
+.globl ___floattisf
+.globl ___floatuntisf
+.section __TEXT,__const
+.p2align 3
+_fmt.18a22e76a4ac8ecc:
+.byte 37,100,32,37,46,51,102,32,37,115,32,37,108,108,100,32,37,99,32,37,46,50,102,0
+_word.ddb86c3585b66a17:
+.byte 97,114,109,54,52,0
+.section __TEXT,__text,regular,pure_instructions
+.p2align 4
+_jaic_main:
+	stp	x29, x30, [sp, #-16]!
+	mov	x29, sp
+	sub	sp, sp, #0, lsl #12
+	sub	sp, sp, #368
+.L0_0:
+	movz	x15, #16382, lsl #48
+	fmov	d0, x15
+	movz	x15, #49088, lsl #48
+	fmov	d1, x15
+	movz	x16, #65494, lsl #0
+	movk	x16, #65535, lsl #16
+	str	w16, [sp]
+	fmov	d31, d0
+	str	d31, [sp, #8]
+	adrp	x16, _word.ddb86c3585b66a17@PAGE
+	add	x16, x16, _word.ddb86c3585b66a17@PAGEOFF
+	str	x16, [sp, #16]
+	movz	x16, #256, lsl #32
+	str	x16, [sp, #24]
+	movz	x16, #90, lsl #0
+	str	w16, [sp, #32]
+	fmov	d31, d1
+	str	d31, [sp, #40]
+	sub	x0, x29, #64
+	movz	x1, #64, lsl #0
+	adrp	x2, _fmt.18a22e76a4ac8ecc@PAGE
+	add	x2, x2, _fmt.18a22e76a4ac8ecc@PAGEOFF
+	str	d0, [x29, #-72]
+	str	d1, [x29, #-80]
+	bl	_snprintf
+	ldrb	w9, [x29, #-64]
+	ldrb	w10, [x29, #-63]
+	ldrb	w11, [x29, #-62]
+	ldrb	w12, [x29, #-61]
+	ldrb	w13, [x29, #-60]
+	ldrb	w14, [x29, #-59]
+	ldrb	w1, [x29, #-58]
+	ldrb	w2, [x29, #-57]
+	ldrb	w3, [x29, #-56]
+	ldrb	w4, [x29, #-55]
+	ldrb	w5, [x29, #-54]
+	ldrb	w6, [x29, #-53]
+	ldrb	w7, [x29, #-52]
+	ldrb	w8, [x29, #-51]
+	strb	w8, [x29, #-88]
+	ldrb	w8, [x29, #-50]
+	strb	w8, [x29, #-96]
+	ldrb	w8, [x29, #-49]
+	strb	w8, [x29, #-104]
+	ldrb	w8, [x29, #-48]
+	strb	w8, [x29, #-112]
+	ldrb	w8, [x29, #-47]
+	strb	w8, [x29, #-120]
+	ldrb	w8, [x29, #-46]
+	strb	w8, [x29, #-128]
+	ldrb	w8, [x29, #-45]
+	strb	w8, [x29, #-136]
+	ldrb	w8, [x29, #-44]
+	strb	w8, [x29, #-144]
+	ldrb	w8, [x29, #-43]
+	strb	w8, [x29, #-152]
+	ldrb	w8, [x29, #-42]
+	strb	w8, [x29, #-160]
+	ldrb	w8, [x29, #-41]
+	strb	w8, [x29, #-168]
+	ldrb	w8, [x29, #-40]
+	strb	w8, [x29, #-176]
+	ldrb	w8, [x29, #-39]
+	strb	w8, [x29, #-184]
+	ldrb	w8, [x29, #-38]
+	strb	w8, [x29, #-192]
+	ldrb	w8, [x29, #-37]
+	strb	w8, [x29, #-200]
+	ldrb	w8, [x29, #-36]
+	strb	w8, [x29, #-208]
+	ldrb	w8, [x29, #-35]
+	strb	w8, [x29, #-216]
+	ldrb	w8, [x29, #-34]
+	strb	w8, [x29, #-224]
+	ldrb	w8, [x29, #-33]
+	strb	w8, [x29, #-232]
+	ldrb	w8, [x29, #-32]
+	strb	w8, [x29, #-240]
+	ldrb	w8, [x29, #-31]
+	strb	w8, [x29, #-248]
+	ldrb	w8, [x29, #-30]
+	strb	w8, [x29, #-256]
+	ldrb	w8, [x29, #-29]
+	sub	x15, x29, #264
+	strb	w8, [x15]
+	ldrb	w8, [x29, #-28]
+	sub	x15, x29, #272
+	strb	w8, [x15]
+	ldrb	w8, [x29, #-27]
+	sub	x15, x29, #280
+	strb	w8, [x15]
+	ldrb	w8, [x29, #-26]
+	sub	x15, x29, #288
+	strb	w8, [x15]
+	ldrb	w8, [x29, #-25]
+	sub	x15, x29, #296
+	strb	w8, [x15]
+	ubfm	x8, x0, #0, #31
+	movz	x0, #7, lsl #0
+	sub	x15, x29, #304
+	strb	w7, [x15]
+	movz	x7, #16963, lsl #0
+	movk	x7, #15, lsl #16
+	sub	x15, x29, #312
+	strb	w6, [x15]
+	madd	x6, x0, x7, xzr
+	add	x0, x6, x8
+	ubfm	x6, x9, #0, #7
+	madd	x9, x0, x7, xzr
+	add	x0, x9, x6
+	ubfm	x9, x10, #0, #7
+	madd	x10, x0, x7, xzr
+	add	x0, x10, x9
+	ubfm	x9, x11, #0, #7
+	madd	x10, x0, x7, xzr
+	add	x11, x10, x9
+	ubfm	x9, x12, #0, #7
+	madd	x10, x11, x7, xzr
+	add	x11, x10, x9
+	ubfm	x9, x13, #0, #7
+	madd	x10, x11, x7, xzr
+	add	x11, x10, x9
+	ubfm	x9, x14, #0, #7
+	madd	x10, x11, x7, xzr
+	add	x11, x10, x9
+	ubfm	x9, x1, #0, #7
+	madd	x10, x11, x7, xzr
+	add	x11, x10, x9
+	ubfm	x9, x2, #0, #7
+	madd	x10, x11, x7, xzr
+	add	x11, x10, x9
+	ubfm	x9, x3, #0, #7
+	madd	x10, x11, x7, xzr
+	add	x11, x10, x9
+	ubfm	x9, x4, #0, #7
+	madd	x10, x11, x7, xzr
+	add	x11, x10, x9
+	ubfm	x9, x5, #0, #7
+	madd	x10, x11, x7, xzr
+	add	x11, x10, x9
+	sub	x15, x29, #312
+	ldrb	w9, [x15]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	sub	x15, x29, #304
+	ldrb	w9, [x15]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-88]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-96]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-104]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-112]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-120]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-128]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-136]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-144]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-152]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-160]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-168]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-176]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-184]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-192]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-200]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-208]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-216]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-224]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-232]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-240]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-248]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	ldrb	w9, [x29, #-256]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	sub	x15, x29, #264
+	ldrb	w9, [x15]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	sub	x15, x29, #272
+	ldrb	w9, [x15]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	sub	x15, x29, #280
+	ldrb	w9, [x15]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	sub	x15, x29, #288
+	ldrb	w9, [x15]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	sub	x15, x29, #296
+	ldrb	w9, [x15]
+	ubfm	x10, x9, #0, #7
+	madd	x9, x11, x7, xzr
+	add	x11, x9, x10
+	mov	x0, x11
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+_agg0.200:
+	stp	x29, x30, [sp, #-16]!
+	mov	x29, sp
+	sub	sp, sp, #0, lsl #12
+	sub	sp, sp, #48
+	str	x0, [x29, #-16]
+	str	x1, [x29, #-8]
+	sub	x16, x29, #16
+	str	x16, [x29, #-24]
+	str	s0, [x29, #-40]
+	str	s1, [x29, #-36]
+	str	s2, [x29, #-32]
+	str	s3, [x29, #-28]
+	sub	x16, x29, #40
+	str	x16, [x29, #-48]
+.L0_1:
+	ldr	x9, [x29, #-24]
+	ldr	x10, [x9]
+	ldr	x11, [x9, #8]
+	ldrb	w12, [x9, #16]
+	ldr	x9, [x29, #-48]
+	ldr	s0, [x9]
+	ldr	s1, [x9, #4]
+	ldr	s2, [x9, #8]
+	ldr	s3, [x9, #12]
+	ldrb	w12, [x9, #16]
+	ldr	x9, [x2]
+	ldr	x12, [x2, #8]
+	ldr	x13, [x2, #16]
+	ldr	x14, [x2, #24]
+	ldr	x0, [x2, #32]
+	ldrb	w1, [x2, #40]
+	movz	x1, #7, lsl #0
+	movz	x2, #16963, lsl #0
+	movk	x2, #15, lsl #16
+	madd	x4, x1, x2, xzr
+	add	x1, x4, x10
+	madd	x10, x1, x2, xzr
+	add	x1, x10, x11
+	fmov	w10, s0
+	ubfm	x11, x10, #0, #31
+	fcmp	s0, s0
+	cset	w10, ne
+	ubfm	x4, x10, #0, #7
+	movz	x10, #1, lsl #0
+	sub	x5, x10, x4
+	madd	x6, x11, x5, xzr
+	add	x11, x6, x4
+	madd	x4, x1, x2, xzr
+	add	x1, x4, x11
+	fmov	w11, s1
+	ubfm	x4, x11, #0, #31
+	fcmp	s1, s1
+	cset	w11, ne
+	ubfm	x5, x11, #0, #7
+	sub	x11, x10, x5
+	madd	x6, x4, x11, xzr
+	add	x11, x6, x5
+	madd	x4, x1, x2, xzr
+	add	x1, x4, x11
+	fmov	w11, s2
+	ubfm	x4, x11, #0, #31
+	fcmp	s2, s2
+	cset	w11, ne
+	ubfm	x5, x11, #0, #7
+	sub	x11, x10, x5
+	madd	x6, x4, x11, xzr
+	add	x11, x6, x5
+	madd	x4, x1, x2, xzr
+	add	x1, x4, x11
+	fmov	w11, s3
+	ubfm	x4, x11, #0, #31
+	fcmp	s3, s3
+	cset	w11, ne
+	ubfm	x5, x11, #0, #7
+	sub	x11, x10, x5
+	madd	x6, x4, x11, xzr
+	add	x11, x6, x5
+	madd	x4, x1, x2, xzr
+	add	x1, x4, x11
+	madd	x11, x1, x2, xzr
+	add	x1, x11, x9
+	madd	x9, x1, x2, xzr
+	add	x11, x9, x12
+	madd	x9, x11, x2, xzr
+	add	x11, x9, x13
+	madd	x9, x11, x2, xzr
+	add	x11, x9, x14
+	madd	x9, x11, x2, xzr
+	add	x11, x9, x0
+	ubfm	x9, x3, #0, #31
+	madd	x12, x11, x2, xzr
+	add	x11, x12, x9
+	fmov	w9, s4
+	ubfm	x12, x9, #0, #31
+	fcmp	s4, s4
+	cset	w9, ne
+	ubfm	x13, x9, #0, #7
+	sub	x9, x10, x13
+	madd	x10, x12, x9, xzr
+	add	x9, x10, x13
+	madd	x10, x11, x2, xzr
+	add	x11, x10, x9
+	mov	x0, x11
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+_agg1.201:
+	stp	x29, x30, [sp, #-16]!
+	mov	x29, sp
+	sub	sp, sp, #0, lsl #12
+	sub	sp, sp, #160
+.L0_2:
+	movz	x9, #21845, lsl #0
+	movk	x9, #21845, lsl #16
+	movk	x9, #21845, lsl #32
+	movk	x9, #21845, lsl #48
+	str	x9, [x29, #-16]
+	movz	x10, #10, lsl #0
+	str	x10, [x29, #-32]
+	movz	x10, #11, lsl #0
+	str	x10, [x29, #-24]
+	str	x9, [x29, #-48]
+	movz	w15, #16752, lsl #16
+	fmov	s0, w15
+	str	s0, [x29, #-64]
+	movz	w15, #16764, lsl #16
+	fmov	s0, w15
+	str	s0, [x29, #-60]
+	movz	w15, #16772, lsl #16
+	fmov	s0, w15
+	str	s0, [x29, #-56]
+	movz	w15, #16778, lsl #16
+	fmov	s0, w15
+	str	s0, [x29, #-52]
+	str	x9, [x29, #-72]
+	movz	x9, #30, lsl #0
+	str	x9, [x29, #-112]
+	movz	x9, #31, lsl #0
+	str	x9, [x29, #-104]
+	movz	x9, #32, lsl #0
+	str	x9, [x29, #-96]
+	movz	x10, #33, lsl #0
+	str	x10, [x29, #-88]
+	movz	x10, #34, lsl #0
+	str	x10, [x29, #-80]
+	movz	w15, #16970, lsl #16
+	fmov	s0, w15
+	fmov	s1, s0
+	fmov	s2, s1
+	fmov	s3, s2
+	fmov	s4, s3
+	sub	x16, x29, #32
+	ldr	x0, [x16]
+	ldr	x1, [x16, #8]
+	sub	x16, x29, #64
+	ldr	s0, [x16]
+	ldr	s1, [x16, #4]
+	ldr	s2, [x16, #8]
+	ldr	s3, [x16, #12]
+	sub	x16, x29, #112
+	sub	x17, x29, #152
+	ldr	q31, [x16]
+	str	q31, [x17]
+	ldr	q31, [x16, #16]
+	str	q31, [x17, #16]
+	ldr	d31, [x16, #32]
+	str	d31, [x17, #32]
+	sub	x2, x29, #152
+	movz	x3, #40, lsl #0
+	bl	_agg0.200
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+_agg2.202:
+	stp	x29, x30, [sp, #-16]!
+	mov	x29, sp
+	sub	sp, sp, #0, lsl #12
+	sub	sp, sp, #32
+	ldrb	w16, [x29, #16]
+	strb	w16, [x29, #-8]
+	ldrh	w16, [x29, #18]
+	strh	w16, [x29, #-16]
+	ldr	w16, [x29, #20]
+	str	w16, [x29, #-24]
+.L0_3:
+	movz	x9, #7, lsl #0
+	movz	x10, #16963, lsl #0
+	movk	x10, #15, lsl #16
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x0
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x1
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x2
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x3
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x4
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x5
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x6
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x7
+	ldrb	w11, [x29, #-8]
+	ubfm	x12, x11, #0, #7
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x12
+	ldrh	w11, [x29, #-16]
+	ubfm	x12, x11, #0, #15
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x12
+	ldr	w11, [x29, #-24]
+	ubfm	x12, x11, #0, #31
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x12
+	mov	x0, x9
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+_agg3.203:
+	stp	x29, x30, [sp, #-16]!
+	mov	x29, sp
+	sub	sp, sp, #0, lsl #12
+	sub	sp, sp, #16
+.L0_4:
+	movz	x16, #90, lsl #0
+	strb	w16, [sp]
+	movz	x16, #100, lsl #0
+	strh	w16, [sp, #2]
+	movz	x16, #110, lsl #0
+	str	w16, [sp, #4]
+	movz	x0, #10, lsl #0
+	movz	x1, #20, lsl #0
+	movz	x2, #30, lsl #0
+	movz	x3, #40, lsl #0
+	movz	x4, #50, lsl #0
+	movz	x5, #60, lsl #0
+	movz	x6, #70, lsl #0
+	movz	x7, #80, lsl #0
+	bl	_agg2.202
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+_sw0.300:
+	stp	x29, x30, [sp, #-16]!
+	mov	x29, sp
+	sub	sp, sp, #0, lsl #12
+	sub	sp, sp, #0
+.L0_5:
+	ubfm	x16, x0, #0, #31
+	subs	xzr, x16, #11
+	b.hi	.L0_18
+	adr	x17, .L0_19
+	add	x17, x17, x16, lsl #2
+	br	x17
+.L0_19:
+	b	.L0_6
+	b	.L0_7
+	b	.L0_8
+	b	.L0_9
+	b	.L0_10
+	b	.L0_11
+	b	.L0_12
+	b	.L0_13
+	b	.L0_14
+	b	.L0_15
+	b	.L0_16
+	b	.L0_17
+.L0_6:
+	movz	x0, #0, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_7:
+	movz	x0, #1, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_8:
+	movz	x0, #2, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_9:
+	movz	x0, #3, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_10:
+	movz	x0, #4, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_11:
+	movz	x0, #5, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_12:
+	movz	x0, #6, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_13:
+	movz	x0, #7, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_14:
+	movz	x0, #8, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_15:
+	movz	x0, #9, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_16:
+	movz	x0, #10, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_17:
+	movz	x0, #11, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_18:
+	movz	x0, #999, lsl #0
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+_sw1.301:
+	stp	x29, x30, [sp, #-16]!
+	mov	x29, sp
+	sub	sp, sp, #0, lsl #12
+	sub	sp, sp, #0
+.L0_20:
+	movz	x0, #3, lsl #0
+	bl	_sw0.300
+	movz	x9, #7, lsl #0
+	movz	x10, #16963, lsl #0
+	movk	x10, #15, lsl #16
+	madd	x11, x9, x10, xzr
+	add	x9, x11, x0
+	mov	x0, x9
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret

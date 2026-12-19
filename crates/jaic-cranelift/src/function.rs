@@ -99,10 +99,12 @@ pub(crate) fn lower<'s>(
     let lowered = shared.symbols.func_sigs[index]
         .as_ref()
         .ok_or("function has no signature")?;
+    let near = shared.near_isa.filter(|_| {
+        !names_imported_address(func) && !copies_struct_argument(shared, func, lowered)
+    });
 
     // Where the target has a second form that reaches the object's own symbols directly, a
     // function that takes no imported symbol's address is compiled for it.
-    let near = shared.near_isa.filter(|_| !names_imported_address(func));
     let isa = near.unwrap_or(shared.isa);
 
     f.clear();
@@ -128,6 +130,51 @@ pub(crate) fn lower<'s>(
 
 /// Whether `func` takes the address of a symbol that may be in another object or library: that
 /// address is reached through the GOT, which only the position independent target does.
+/// Whether `func` or a call in it passes an aggregate on the stack. The code generator copies
+/// one with a call to `memcpy` that it names as far away, which only the position independent
+/// target can do without a text relocation.
+fn copies_struct_argument(shared: &Shared, func: &Func, own: &Lowered) -> bool {
+    let on_stack = |l: &Lowered| {
+        l.sig
+            .params
+            .iter()
+            .any(|p| matches!(p.purpose, ir::ArgumentPurpose::StructArgument(_)))
+    };
+
+    on_stack(own)
+        || func
+            .blocks
+            .iter()
+            .flat_map(|b| &b.insts)
+            .filter_map(|i| match i {
+                jaic::ir::Inst::Call(call) => Some(call),
+                _ => None,
+            })
+            .any(|call| {
+                let site = |sig: &Sig| {
+                    let extra = call_site_extra(func, sig, &call.args);
+
+                    shared
+                        .call_site_sigs
+                        .lock()
+                        .expect("signature cache")
+                        .get(&*call_site_sig_of(sig, &extra))
+                        .is_some_and(|l| on_stack(l))
+                };
+
+                match &call.callee {
+                    Callee::Func(id) => shared.symbols.func_sigs[id.0 as usize]
+                        .as_ref()
+                        .is_some_and(on_stack),
+                    Callee::Foreign(id) => match &shared.symbols.foreign_sigs[id.0 as usize] {
+                        Some(l) => on_stack(l),
+                        None => site(&shared.program.foreigns[id.0 as usize].sig),
+                    },
+                    Callee::Indirect(_, sig) => site(sig),
+                }
+            })
+}
+
 fn names_imported_address(func: &Func) -> bool {
     func.blocks
         .iter()

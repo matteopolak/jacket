@@ -155,6 +155,21 @@ fn dap() {
     replay("dap", jai_fuzz_harness::dap);
 }
 
+#[test]
+fn direct_alloc() {
+    replay("direct_alloc", jai_fuzz_harness::direct_alloc);
+}
+
+#[test]
+fn asm_labels() {
+    replay("asm_labels", jai_fuzz_harness::asm_labels);
+}
+
+#[test]
+fn object_write() {
+    replay("object_write", jai_fuzz_harness::object_write);
+}
+
 // END generated
 
 /// A metaprogram that answers every `FAILED_IMPORT` with a file the sandbox does not have must

@@ -418,10 +418,11 @@ current_environment :: () -> **u8 {
     else return Posix_Api_Files.environ;
 }
 
-#if OS == .ANDROID {
-    // The NDK's headers for the lowest API level the library supports have no `posix_spawn`, so on Android the program is started by
-    // a copy of this one that sets up its descriptors and replaces itself. The copy reports a failure to start through a pipe that
-    // closes on `exec`, so `exec` working is the pipe closing with nothing in it.
+#if OS != .MACOS {
+    // The program is started by a copy of this one that sets up its descriptors and replaces itself. The copy reports a failure to
+    // start through a pipe that closes on `exec`, so `exec` working is the pipe closing with nothing in it. `posix_spawn` could not
+    // say: it reports a failed `exec` through memory the child shares with its parent, which an emulator that runs the child as a
+    // plain `fork` (qemu-user) does not share, and the NDK's headers for the lowest API level the library supports have none.
     spawn_child :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
         report: [2] s32 = .[-1, -1];
 
@@ -472,16 +473,23 @@ current_environment :: () -> **u8 {
     // In the copy: the descriptors the program is given, its directory, and the program. Returns only when starting it failed, having
     // told the parent why.
     child_start :: (handles: Launch_Handles, report: s32, argv: **u8, directory: *u8, change_directory: bool) #no_context {
-        ok := Posix_Api_Files.dup2(handles.input[0], 0) >= 0;
+        ok := become(handles.input[0], 0);
 
-        if ok && handles.output[1] >= 0 ok = Posix_Api_Files.dup2(handles.output[1], 1) >= 0;
-        if ok && handles.error[1] >= 0 ok = Posix_Api_Files.dup2(handles.error[1], 2) >= 0;
+        if ok && handles.output[1] >= 0 ok = become(handles.output[1], 1);
+        if ok && handles.error[1] >= 0 ok = become(handles.error[1], 2);
         if ok && change_directory ok = Posix_Api_Files.chdir(directory) == 0;
         if ok Posix_Api_Files.execvp(argv[0], argv);
 
         code := cast(s32) Posix_Api_Errno.errno();
 
         Posix_Api_Files.write(report, *code, 4);
+    }
+
+    // Makes `fd` also descriptor `target`, open across `exec`. A descriptor that already is `target` closes on `exec` unless told not to.
+    become :: (fd: s32, target: s32) -> bool #no_context {
+        if fd == target return Posix_Api_Files.fcntl(fd, Posix_Api_Files.F_SETFD, 0) == 0;
+
+        return Posix_Api_Files.dup2(fd, target) >= 0;
     }
 
 } else {

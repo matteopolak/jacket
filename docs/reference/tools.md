@@ -75,7 +75,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_runtime_checks` | leave out stack traces and the bounds, null-pointer, overflow and cast checks, as -o does, at any optimization level (`-O3 -no_runtime_checks`) |
 | `-no_inline` | do not inline procedures |
 | `-no_split` | generate code as one module instead of several |
-| `-backend <name>` | the code generator: cranelift (the default for unoptimized builds), llvm (the default for optimized ones) or tpde (unoptimized x86-64 Linux builds); what cranelift cannot build goes to llvm (docs/maintainers/native/cranelift-backend.md, docs/maintainers/native/tpde-backend.md) |
+| `-backend <name>` | the code generator: cranelift (the default for unoptimized builds), llvm (the default for optimized ones), tpde (unoptimized x86-64 Linux builds) or direct (under construction, by name only); what cranelift cannot build goes to llvm (docs/maintainers/native/cranelift-backend.md, docs/maintainers/native/tpde-backend.md, docs/maintainers/native/direct-backend.md) |
 | `-shared` | build a shared library of the `#program_export` procedures instead of an executable (it needs no `main`); name it with `-exe` |
 | `-no_backtrace_on_crash` | leave the crash handler out of the program |
 | `-backtrace_on_crash` | install the crash handler (a metaprogram's setting wins; -no_backtrace_on_crash overrides) |
@@ -715,6 +715,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_CORPUS_ROOT` | The checkout whose `corpus/upstream` and `stdlib` the corpus sweep parses. | the repository | tests |
 | `JAIC_CORPUS_STAGE` | How far the corpus sweep takes each file. | `parse` | tests |
 | `JAIC_DIGEST_DIR` | The folder `ide_facts_golden::sweep` writes the editor-fact digests of the examples and compiler regressions to, to compare two builds. | unset: the sweep test refuses to run | tests |
+| `JAIC_DIRECT_ASSEMBLER` | A C compiler (`cc`) that `-backend direct` writes assembly text for and assembles each object with, so tests run whole programs through the lowering before the binary encoders exist. | unset: `-backend direct` names the missing encoders | jaic, tests |
 | `JAIC_KEEP_TEST_TMP` | When set, test scratch directories are kept after the test. | unset: scratch directories are removed | tests |
 | `JAIC_PRELUDE_TEST_CHILD` | Marks the child process of the prelude-selection tests, which run themselves again with `JAIC_PRELUDE` set. | unset | tests |
 | `JAIC_REPLACE_BENCH` | A program's entry file; the ignored test `ide_facts_golden::replace_body_latency` times an editor check of it, then replacing each body of its folder in turn. | unset: the measurement skips | tests |

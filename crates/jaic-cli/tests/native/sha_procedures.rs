@@ -87,11 +87,23 @@ fn build(backend: &str, target: Option<&str>, dir: &TempDir, name: &str) -> std:
 
 #[test]
 fn sha_procedures_pass_and_use_the_instructions() {
+    sha_procedures_with(&["llvm", "cranelift"]);
+}
+
+/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn sha_procedures_pass_and_use_the_instructions_with_direct() {
+    sha_procedures_with(&["direct"]);
+}
+
+/// [`sha_procedures_pass_and_use_the_instructions`] for each of `backends`.
+fn sha_procedures_with(backends: &[&str]) {
     if !toolchain::require_all(&["llvm-objdump"]) {
         return;
     }
 
-    let dir = TempDir::new("native-sha-procedures");
+    let dir = TempDir::new(&format!("native-sha-procedures-{}", backends.join("-")));
     let host_is_arm = cfg!(target_arch = "aarch64");
     // The other architecture of the host's operating system, where a cross build links.
     let other = match (cfg!(target_os = "macos"), host_is_arm) {
@@ -100,7 +112,7 @@ fn sha_procedures_pass_and_use_the_instructions() {
         _ => None,
     };
 
-    for backend in ["llvm", "cranelift"] {
+    for &backend in backends {
         let exe = build(backend, None, &dir, &format!("host-{backend}"));
         let run = Command::new(&exe).output().unwrap();
 

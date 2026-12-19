@@ -35,7 +35,9 @@ mod cpuid {
 
             assert!(
                 error.message.contains("x86-64 interpreter host")
-                    || error.message.contains("needs an x86-64 target"),
+                    || error
+                        .message
+                        .contains("is an x86-64 instruction and the target is"),
                 "{}",
                 error.render(&compiler.src.sources)
             );
@@ -55,7 +57,9 @@ mod cpuid {
                 .expect_err("CPUID has no alternate ISA fallback");
 
             assert!(
-                error.message.contains("x86-64 target"),
+                error
+                    .message
+                    .contains("is an x86-64 instruction and the target is"),
                 "{}",
                 error.render(&c.src.sources)
             );
@@ -132,7 +136,12 @@ mod cpuid_leaf_zero {
             if cpu == TargetCpu::X64 {
                 result.unwrap();
             } else {
-                assert!(result.unwrap_err().message.contains("x86-64 target"));
+                assert!(
+                    result
+                        .unwrap_err()
+                        .message
+                        .contains("is an x86-64 instruction and the target is")
+                );
             }
         }
     }
@@ -233,7 +242,9 @@ mod xgetbv {
             let error = result.expect_err("XGETBV requires x64");
 
             assert!(
-                error.message.contains("x86-64 target"),
+                error
+                    .message
+                    .contains("is an x86-64 instruction and the target is"),
                 "{}",
                 error.render(&c.src.sources)
             );
@@ -267,7 +278,9 @@ mod xgetbv {
 
         assert!(
             error.message.contains("x86-64 interpreter host")
-                || error.message.contains("needs an x86-64 target"),
+                || error
+                    .message
+                    .contains("is an x86-64 instruction and the target is"),
             "{}",
             error.render(&c.src.sources)
         );
@@ -536,7 +549,9 @@ mod x86_machine {
                     result.expect_err("x86 ISA needs x64, not a synthetic alternate target");
 
                 assert!(
-                    error.message.contains("x86-64 target"),
+                    error
+                        .message
+                        .contains("is an x86-64 instruction and the target is"),
                     "{}",
                     error.render(&c.src.sources)
                 );
@@ -566,7 +581,9 @@ mod x86_machine {
 
             assert!(
                 error.message.contains("x86-64 interpreter host")
-                    || error.message.contains("needs an x86-64 target"),
+                    || error
+                        .message
+                        .contains("is an x86-64 instruction and the target is"),
                 "{}",
                 error.render(&c.src.sources)
             );

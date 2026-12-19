@@ -377,6 +377,11 @@ vars! {
         default: "unset: the measurement skips",
         summary: "A program's entry file; the ignored test `ide_facts_golden::replace_body_latency` times an editor check of it, then replacing each body of its folder in turn.",
     }
+    DIRECT_ASSEMBLER {
+        name: "JAIC_DIRECT_ASSEMBLER", group: Testing, readers: [Jaic, Tests],
+        default: "unset: `-backend direct` names the missing encoders",
+        summary: "A C compiler (`cc`) that `-backend direct` writes assembly text for and assembles each object with, so tests run whole programs through the lowering before the binary encoders exist.",
+    }
     KEEP_TEST_TMP {
         name: "JAIC_KEEP_TEST_TMP", group: Testing, readers: [Tests],
         default: "unset: scratch directories are removed",

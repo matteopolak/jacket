@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "WASI cannot create sockets, so udp_open returns false")
 // UDP over 127.0.0.1 with OS-assigned ports: datagram boundaries, sender addresses, empty datagrams, an idle socket
 // reporting "nothing waiting" and address parsing. Polling loops are bounded by iteration counts, never by time.
 #import "Basic";

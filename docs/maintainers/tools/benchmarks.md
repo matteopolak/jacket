@@ -84,6 +84,7 @@ python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate
 
 - **Interpreter:** `-profile` counts calls, blocks and instructions per procedure and prints the top 40 to stderr. Counts are comparable across interpreter changes because they count IR.
 - **Native:** `cargo build --profile profiling -p jaic-cli`, then `samply record --save-only --unstable-presymbolicate -o prof.json.gz -- target/profiling/jaic first.jai -check`, then `just profile-report prof.json.gz --top 30` (`--callers NAME`, `--within NAME`, `--without NAME`).
+- **A native backend's cost:** `PYTHONPATH=tools python3 tools/bench/backend_cost.py --jaic target/release/jaic` builds the examples and the fetched upstream projects that make a program, sandboxed and single-threaded, with each backend with and without debug information, and prints callgrind's instruction counts for the whole build and for the backend alone, also per IR instruction, and each linked program's `.text` bytes. `--run examples/raymarch,aoc2022-mimhufford` also runs those programs under callgrind and counts the program's own instructions. Counts, not times: they repeat exactly.
 - **Comparing two builds:** keep the old binary, alternate both on the same workload at least five times, and compare medians and minimums (`bench compile --compiler before=... --compiler after=...`).
 
 ## Options and environment

@@ -12,6 +12,18 @@
 #import,dir "../modules/Engine";
 #import,dir "../editor";
 
+Scratch_Fs :: #import "Extensions/File";
+
+// The system's temporary folder (Windows has no `/tmp`). In temporary storage, so it lasts for the test.
+scratch_dir :: () -> string {
+    return Scratch_Fs.temp_root();
+}
+
+// A file of the given name in the system's temporary folder. In temporary storage, so it lasts for the test.
+scratch_path :: (name: string) -> string {
+    return tprint("%/%", Scratch_Fs.temp_root(), name);
+}
+
 // A game, a headless UI and an editor with the demo scene, torn down in reverse by `editor_ui_stop`.
 Editor_Rig :: struct {
     game: *Game;
@@ -23,9 +35,9 @@ editor_ui_start :: (rig: *Editor_Rig, scene := true, scale := 1.0) {
     rig.game = create_game(.{ window = false, threads = 0 });
     rig.ui = headless(.{ width = 1400, height = 900, scale = scale });
     rig.ed = create_editor(rig.game, *rig.ui, null, .{
-        layout_path = "/tmp/jacket_editor_test_layout.json",
-        preferences_path = "/tmp/jacket_editor_test_preferences.json",
-        theme_dir = "/tmp",
+        layout_path = scratch_path("jacket_editor_test_layout.json"),
+        preferences_path = scratch_path("jacket_editor_test_preferences.json"),
+        theme_dir = scratch_dir(),
         demo_scene = scene,
     });
     frame_all(*rig.ui);
@@ -211,7 +223,7 @@ editor_ui_theme_round_trips_and_applies :: (t: *Test) {
     editor_ui_start(*rig);
     defer editor_ui_stop(*rig);
 
-    path := "/tmp/jacket_editor_test_theme.json";
+    path := scratch_path("jacket_editor_test_theme.json");
     original := theme_to_json(rig.ed.theme);
 
     defer Basic.free(original.data);
@@ -251,7 +263,7 @@ editor_ui_theme_round_trips_and_applies :: (t: *Test) {
     expect(rig.ui.theme_value.accent == rig.ed.theme.accent);
 
     // A bad file is an error, not a crash.
-    expect(theme_load(rig.ed, "/tmp/jacket_editor_test_no_such_theme.json") != "");
+    expect(theme_load(rig.ed, scratch_path("jacket_editor_test_no_such_theme.json")) != "");
 } @test
 
 editor_ui_dock_layout_round_trips :: (t: *Test) {
@@ -384,7 +396,7 @@ editor_ui_timer_drives_frames :: (t: *Test) {
     defer free(*ui);
 
     ed := create_editor(game, *ui, null, .{
-        layout_path = "/tmp/jacket_editor_test_layout2.json", preferences_path = "/tmp/jacket_editor_test_preferences2.json", demo_scene = false, external_mount = true, drive_frames = true,
+        layout_path = scratch_path("jacket_editor_test_layout2.json"), preferences_path = scratch_path("jacket_editor_test_preferences2.json"), demo_scene = false, external_mount = true, drive_frames = true,
     });
 
     defer close_editor(ed);
