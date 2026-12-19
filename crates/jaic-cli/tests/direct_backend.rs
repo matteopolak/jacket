@@ -171,3 +171,35 @@ fn a_declined_build_counts_the_functions() {
         "{stderr}"
     );
 }
+
+/// `-unoptimized_backend direct` makes direct the default of unoptimized builds: they are direct's,
+/// and a build that asks for optimization is LLVM's, as with direct as the default.
+#[test]
+fn direct_as_the_unoptimized_backend_leaves_optimized_builds_to_llvm() {
+    let dir = TempDir::new("direct-backend-unoptimized");
+    let source = dir.write("hello.jai", HELLO);
+
+    for (args, backend) in [(&[][..], "direct"), (&["-o"][..], "llvm")] {
+        let exe = dir.path().join("hello");
+        let out = test_support::jaic!()
+            .env("JAIC_PROGRESS", "plain")
+            .args(["-unoptimized_backend", "direct"])
+            .args(args)
+            .arg("-exe")
+            .arg(&exe)
+            .arg(&source)
+            .output()
+            .expect("jaic runs");
+        let stderr = String::from_utf8_lossy(&out.stderr);
+
+        assert!(out.status.success(), "{args:?}: {stderr}");
+        let line = test_support::status::backend(&stderr)
+            .unwrap_or_else(|| panic!("{args:?}: no backend: {stderr}"));
+
+        assert!(line.starts_with(backend), "{args:?}: {line}");
+
+        let ran = std::process::Command::new(&exe).output().expect("it runs");
+
+        assert_eq!(String::from_utf8_lossy(&ran.stdout), "hello\n", "{args:?}");
+    }
+}

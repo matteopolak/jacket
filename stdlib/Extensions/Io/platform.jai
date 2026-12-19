@@ -176,35 +176,24 @@ MAX_TRANSFER :: 0x4000_0000;
     c_getsockopt :: (fd: s32, level: s32, name: s32, value: *void, length: *u32) -> s32 #foreign libc "getsockopt";
     c_shutdown :: (fd: s32, how: s32) -> s32 #foreign libc "shutdown";
 
-    // C's `size_t` and `ssize_t` (also `long`) follow the pointer size, and so does its 32-bit `off_t`: a
-    // 32-bit CPU gets the 64-bit file offsets from the `64` variants of `pread`, `pwrite` and `lseek`.
-    #if size_of(*void) == 8 {
-        Size :: u64;
-        Signed_Size :: s64;
-    } else {
-        Size :: u32;
-        Signed_Size :: s32;
-    }
+    // C's `size_t` and `ssize_t` and the 64-bit file offsets come from the headers of each target, through the
+    // POSIX bindings: `pread`, `pwrite` and `lseek` are the 64-bit variants where `off_t` would be 32 bits.
+    Size :: Posix_Types.size_t;
+    Signed_Size :: Posix_Types.ssize_t;
 
     c_send :: (fd: s32, buffer: *void, length: Size, flags: s32) -> Signed_Size #foreign libc "send";
     c_recv :: (fd: s32, buffer: *void, length: Size, flags: s32) -> Signed_Size #foreign libc "recv";
 
-    #if size_of(*void) == 8 || OS == .MACOS {
-        c_pread :: (fd: s32, buffer: *void, length: Size, offset: s64) -> Signed_Size #foreign libc "pread";
-        c_pwrite :: (fd: s32, buffer: *void, length: Size, offset: s64) -> Signed_Size #foreign libc "pwrite";
-        c_lseek :: (fd: s32, offset: s64, whence: s32) -> s64 #foreign libc "lseek";
-    } else {
-        c_pread :: (fd: s32, buffer: *void, length: Size, offset: s64) -> Signed_Size #foreign libc "pread64";
-        c_pwrite :: (fd: s32, buffer: *void, length: Size, offset: s64) -> Signed_Size #foreign libc "pwrite64";
-        c_lseek :: (fd: s32, offset: s64, whence: s32) -> s64 #foreign libc "lseek64";
-    }
+    c_pread :: Posix_Files.pread;
+    c_pwrite :: Posix_Files.pwrite;
+    c_lseek :: Posix_Files.lseek;
 
     // open and fcntl are variadic in C, which matters on Apple arm64 (variadic arguments go on the stack).
     c_open :: (path: *u8, flags: s32, args: ..Any) -> s32 #foreign libc "open";
     c_unlink :: (path: *u8) -> s32 #foreign libc "unlink";
     c_fcntl :: (fd: s32, command: s32, args: ..Any) -> s32 #foreign libc "fcntl";
     c_pipe :: (fds: *s32) -> s32 #foreign libc "pipe";
-    c_sysconf :: (name: s32) -> Signed_Size #foreign libc "sysconf";
+    c_sysconf :: Posix_Files.sysconf;
 
     #if OS != .MACOS {
         c_accept4 :: (fd: s32, address: *void, length: *u32, flags: s32) -> s32 #foreign libc "accept4";

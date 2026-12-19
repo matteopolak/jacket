@@ -55,7 +55,11 @@
 
             matching := 0;
 
-            for split(result.out, "\n") {
+            lines := split(result.out, "\n");
+
+            defer array_free(lines);
+
+            for lines {
                 line := trim(it);
 
                 if begins_with(line, "PATH=") || begins_with(line, "Path=") || begins_with(line, "path=") {

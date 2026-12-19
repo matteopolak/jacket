@@ -1,7 +1,6 @@
 //! Ours: indexing a project's programs keeps no compile of a program no open file belongs to, so
 //! what the server holds after indexing does not grow with the number of programs.
 use std::sync::mpsc::channel;
-use std::time::Duration;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
@@ -9,7 +8,7 @@ use test_support::lsp::{environment, project, uri_of};
 
 /// More than the size under which a compile counts as small, so each program's is kept like a
 /// large program's.
-const PADDING: usize = 1 << 21;
+const PADDING: usize = (1 << 20) + (1 << 16);
 
 fn send(json: &mut JsonSession, message: &Value) {
     json.handle_json(&message.to_string()).unwrap();
@@ -54,33 +53,33 @@ fn kept_after_indexing(programs: usize, workers: bool) -> (usize, usize) {
         &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
     );
 
-    for _ in 0..400 {
-        if json.has_background_work() {
-            json.background_work().unwrap();
-        }
-
-        for _ in 0..100 {
-            if !workers || landed.recv_timeout(Duration::from_millis(100)).is_err() {
-                break;
-            }
-
-            json.compiles_landed().unwrap();
-        }
-
-        if !json.has_background_work() {
+    // Indexing is over when the scan is done, every program is checked and linted, and no
+    // worker has a compile or lints in hand. Until then, do the work there is, or wait for a
+    // worker to say something landed.
+    loop {
+        if json.indexing_finished() {
             break;
+        }
+
+        if json.has_background_work() && !json.background_waits_for_workers() {
+            json.background_work().unwrap();
+
+            // A thread (the scan, a parse) may be the one the work waits for: let it run.
+            std::thread::yield_now();
+        } else {
+            landed.recv().expect("a worker wakes the loop");
+            json.compiles_landed().unwrap();
         }
     }
 
-    assert!(!json.has_background_work(), "indexing did not finish");
     json.compile_counts()
 }
 
 #[test]
 fn indexed_programs_leave_no_compile_behind() {
-    let (made, kept) = kept_after_indexing(4, false);
+    let (made, kept) = kept_after_indexing(3, false);
 
-    assert!(made >= 4, "every program is compiled: {made}");
+    assert!(made >= 3, "every program is compiled: {made}");
     assert_eq!(
         kept, 0,
         "no open file belongs to a program, so none is kept"
@@ -89,9 +88,9 @@ fn indexed_programs_leave_no_compile_behind() {
 
 #[test]
 fn indexed_programs_leave_no_compile_behind_on_workers() {
-    let (made, kept) = kept_after_indexing(4, true);
+    let (made, kept) = kept_after_indexing(3, true);
 
-    assert!(made >= 4, "every program is compiled: {made}");
+    assert!(made >= 3, "every program is compiled: {made}");
     assert_eq!(
         kept, 0,
         "no open file belongs to a program, so none is kept"

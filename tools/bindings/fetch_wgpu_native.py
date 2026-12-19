@@ -103,6 +103,19 @@ def fetch_licenses(native: dict, out: Path) -> None:
         path.write_bytes(data)
 
 
+def files(plat: str) -> list[str]:
+    """Every file `fetch` leaves in its output directory for `plat`, relative to it."""
+    native = Manifest().pin("wgpu_native")
+    notices = ["THIRD_PARTY_RUST.txt", "THIRD_PARTY_RUST.lock.sha256", *native["license"]]
+    return [*LIBRARIES[plat.split("-")[0]], "wgpu_native.version",
+            *(f"licenses/wgpu-native/{name}" for name in notices)]
+
+
+def pinned(plat: str) -> bool:
+    """Whether a wgpu-native release is pinned for `plat`."""
+    return plat in Manifest().pin("wgpu_native")["assets"]
+
+
 def fetch(plat: str, out: Path, force: bool = False) -> list[Path]:
     """Put `plat`'s wgpu-native libraries in `out`; returns their paths."""
     manifest = Manifest()

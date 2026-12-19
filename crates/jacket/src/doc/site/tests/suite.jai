@@ -366,9 +366,15 @@ shared_item_navigation_keeps_a_focused_fallback_window :: () {
 shared_navigation_urls_track_the_written_bytes :: () {
     links := NewArray(8, Nav_Link);
     defer array_free(links);
+    defer {
+        for link: links {
+            free(link.href);
+            free(link.label);
+        }
+    }
     for *link, n: links {
-        link.href = tprint("/api/Test/item%", n);
-        link.label = tprint("item%", n);
+        link.href = sprint("/api/Test/item%", n);
+        link.label = sprint("item%", n);
     }
     groups := [] Nav_Link.[links, links];
     module: Module_View;

@@ -27,4 +27,7 @@ main :: () {}
 //| windows-machine.jai:21:13: error[metaprogram-report]: BuildCpp object target validation failed
 //|         assert(!B.build_cpp(output, source, type = .OBJ_FILE, extra = flags, compiler_executable_path = "clang"));
 //|                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//| windows-machine.jai:7:1: note: while running compile-time code started here
+//|     #run {
+//|     ^^^^^^
 //|

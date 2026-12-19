@@ -49,11 +49,11 @@ class Bump(unittest.TestCase):
 
     def test_unreleased_heading_becomes_the_new_version(self):
         (self.root / "CHANGELOG.md").write_text(
-            "# Changelog\n\n## [Unreleased]\n\nA summary.\n\n### Highlights\n\n- A thing.\n\n## [0.1.0] - 2026-01-01\n\nOld.\n")
+            "# Changelog\n\n## [Unreleased]\n\n### Highlights\n\n- A thing.\n\n## [0.1.0] - 2026-01-01\n\nOld.\n")
         bv.bump(self.root, "0.2.0", "2026-02-02")
         self.assertEqual(
             bv.read(self.root, "CHANGELOG.md"),
-            "# Changelog\n\n## [0.2.0] - 2026-02-02\n\nA summary.\n\n### Highlights\n\n- A thing.\n\n## [0.1.0] - 2026-01-01\n\nOld.\n")
+            "# Changelog\n\n## [0.2.0] - 2026-02-02\n\n### Highlights\n\n- A thing.\n\n## [0.1.0] - 2026-01-01\n\nOld.\n")
 
     def test_unreleased_forms_preserve_notes_and_extract_only_new_release(self):
         for heading in ("## Unreleased", "## [Unreleased]", "## Unreleased   "):

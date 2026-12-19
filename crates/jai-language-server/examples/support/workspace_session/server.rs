@@ -148,10 +148,10 @@ impl Server {
                 }
             }
 
-            let working = self.json.indexing_pending();
+            let working = !self.json.indexing_finished();
             let (awaiting, out) = self
                 .json
-                .indexing_progress(working)
+                .indexing_progress()
                 .map_err(|e| format!("{e:?}"))?;
 
             for message in out {

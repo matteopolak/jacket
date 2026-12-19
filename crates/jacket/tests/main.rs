@@ -61,6 +61,8 @@ mod doc_module_identity;
 mod doc_theme;
 #[path = "exact_subtests.rs"]
 mod exact_subtests;
+#[path = "exists_in_tests.rs"]
+mod exists_in_tests;
 #[path = "explain.rs"]
 mod explain;
 #[path = "fmt_passthrough.rs"]
@@ -91,6 +93,8 @@ mod plain_timeouts;
 mod prerequisites;
 #[path = "run_installed.rs"]
 mod run_installed;
+#[path = "stopped_run_children.rs"]
+mod stopped_run_children;
 #[path = "target_catalogue.rs"]
 mod target_catalogue;
 #[path = "tests_beside_code.rs"]

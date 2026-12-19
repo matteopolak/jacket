@@ -28,4 +28,7 @@ main :: () {}
 //| target.jai:22:13: error[metaprogram-report]: BuildCpp object target validation failed
 //|         assert(!B.build_cpp_executable(output, source, compiler_executable_path = "clang", extra = flags));
 //|                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//| target.jai:7:1: note: while running compile-time code started here
+//|     #run {
+//|     ^^^^^^
 //|

@@ -174,8 +174,8 @@ impl Client {
     /// What a native transport does while input is quiet, until the server has nothing left.
     fn settle(&mut self) {
         for _ in 0..500 {
-            let working = self.json.indexing_pending() || self.json.compile_pending();
-            let (awaiting, out) = self.json.indexing_progress(working).unwrap();
+            let working = !self.json.indexing_finished();
+            let (awaiting, out) = self.json.indexing_progress().unwrap();
 
             self.absorb(out);
 

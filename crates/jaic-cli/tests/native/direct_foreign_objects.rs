@@ -677,3 +677,58 @@ fn windows_x64_objects_read_back() {
 fn macos_x86_64_objects_read_back() {
     read_back("x86_64-apple-darwin", Format::MachO);
 }
+
+/// Windows programs that take a foreign procedure's address (the C variadic calls) or read a C
+/// runtime variable. COFF has no GOT: a procedure's address is its import thunk's, through a
+/// `REL32`. A variable goes through the pointer `__imp_name` only when the toolchain says its
+/// library is a DLL that exports it, as LLVM decides; the C runtime's `_HUGE` is referenced by
+/// name, or the link misses `__imp__HUGE`.
+#[test]
+fn windows_objects_take_foreign_addresses_and_name_c_runtime_variables() {
+    for name in TOOLS {
+        pinned(name);
+    }
+
+    let dir = TempDir::new("direct-objects-windows-foreigns");
+    let regressions = super::repo_root().join("tests/compiler/regressions");
+
+    script(dir.path(), "keep-linker.sh", KEEP_LINKER);
+
+    for (triple, cpu) in [
+        ("x86_64-pc-windows-msvc", "x64"),
+        ("aarch64-pc-windows-msvc", "arm64"),
+    ] {
+        for program in [
+            "c-variadic-foreign-calls",
+            "c-variadic-call-enum-comparison",
+        ] {
+            let id = format!("{program}-{cpu}");
+            let object = object(
+                dir.path(),
+                &regressions.join(format!("{program}.jai")),
+                &id,
+                triple,
+                false,
+            )
+            .unwrap_or_else(|e| panic!("{e}"));
+
+            if cpu == "x64" {
+                coff_links(dir.path(), &id, &object);
+            }
+        }
+
+        let id = format!("rules-external-data-{cpu}");
+        let object = object(
+            dir.path(),
+            &regressions.join("rules-external-data.jai"),
+            &id,
+            triple,
+            false,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let names = undefined(&object);
+
+        assert!(names.iter().any(|n| n == "_HUGE"), "{id}: {names:?}");
+        assert!(!names.iter().any(|n| n == "__imp__HUGE"), "{id}: {names:?}");
+    }
+}

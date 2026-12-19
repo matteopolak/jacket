@@ -325,6 +325,16 @@ pub struct Cli {
         parse = read_backend
     )]
     pub backend: Option<CodegenBackend>,
+    /// the code generator of unoptimized builds when `-backend` names none: what `-backend` takes;
+    /// optimized builds stay with llvm (a metaprogram's optimization counts). The test suite
+    /// runs with direct this way (`JACKET_TEST_BACKEND`)
+    #[arg(
+        name = "-unoptimized_backend",
+        value = "name",
+        needs = "a code generator: llvm, cranelift, tpde or direct",
+        parse = read_backend
+    )]
+    pub unoptimized_backend: Option<CodegenBackend>,
     /// `-codegen_units`, `-parse_threads`, `-profile` and the `-dev_*` flags (`tuning.rs`).
     #[arg(flatten)]
     pub tuning: tuning::Tuning,

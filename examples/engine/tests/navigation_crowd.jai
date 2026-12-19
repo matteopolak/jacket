@@ -565,10 +565,13 @@ nav_test_run_crowd :: (seed: u64, steps: s64) -> u64 {
     defer close(query);
 
     for 1..24 {
-        p, _ := random_point(query, *rng, *filter);
+        p, _, found := random_point(query, *rng, *filter);
+        if !found continue;
+
         id := add_agent(crowd, p, .{ radius = next_range(*rng, 0.3, 0.5), max_speed = next_range(*rng, 2, 4) });
-        q, _2, _3 := random_point(query, *rng, *filter);
-        set_target(crowd, id, q);
+        q, _, goal_found := random_point(query, *rng, *filter);
+
+        if goal_found set_target(crowd, id, q);
     }
 
     h: u64 = 0xcbf29ce484222325;
@@ -579,8 +582,8 @@ nav_test_run_crowd :: (seed: u64, steps: s64) -> u64 {
         // Every so often an agent gets a new place to go.
         if step % 40 == 0 {
             i := cast(s32) next_int(*rng, 0, 23);
-            q, _4, _5 := random_point(query, *rng, *filter);
-            set_target(crowd, .{ i, crowd.agents[i].generation }, q);
+            q, _, found := random_point(query, *rng, *filter);
+            if found set_target(crowd, .{ i, crowd.agents[i].generation }, q);
         }
 
         h = (h ^ crowd_hash(crowd)) * 0x100000001b3;

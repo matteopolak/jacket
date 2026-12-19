@@ -88,10 +88,12 @@ def cases(name, gen_dir, gen_size=1.0):
             if "runtime" in c:
                 yield Case(c["id"], ROOT / "tests/corpus" / c["source"])
     elif name == "regressions":
-        from stdlib.stdlib_test_catalog import validated_entries
+        from stdlib.stdlib_runtime import host_platform
+        from stdlib.stdlib_test_catalog import unavailable_reason, validated_entries
 
         for c in validated_entries():
-            if c["family"] != "compiler":
+            # A program written for another CPU or OS (x86-64 `asm`) does not compile here on any backend.
+            if c["family"] != "compiler" or unavailable_reason(c, "native", host_platform()):
                 continue
             # Expected compiler rejections have precise diagnostic expectations in the runtime runner.
             # Differential execution compares successful/runtime-fault programs only.

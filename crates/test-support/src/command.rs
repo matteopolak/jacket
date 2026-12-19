@@ -4,11 +4,13 @@
 //! - `JACKET_TEST_CODEGEN_UNITS=N` (the CI sweep that divides every native build into parts,
 //!   docs/maintainers/native/llvm-backend.md) adds `-codegen_units N -backend llvm`, since only
 //!   LLVM divides a build.
-//! - Otherwise `JACKET_TEST_BACKEND=NAME` adds `-backend NAME`, so the whole suite can run with one
-//!   code generator. `jaic` itself never reads the variable.
+//! - Otherwise `JACKET_TEST_BACKEND=NAME` adds `-unoptimized_backend NAME`, so the suite runs with
+//!   that code generator as the default of unoptimized builds, as a user would have it: a build
+//!   that asks for optimization (`-o`, `-O2`, a metaprogram's) stays with LLVM. `jaic` itself
+//!   never reads the variable.
 //!
 //! The flags come first: a test that pins its own count or backend passes the flag again later,
-//! and the last one wins. A test of the build `jaic` chooses when nothing names a backend starts
+//! and the last one (or `-backend` over `-unoptimized_backend`) wins. A test of the build `jaic` chooses when nothing names a backend starts
 //! [`jaic_unflagged`] instead.
 //!
 //! ```ignore
@@ -53,7 +55,7 @@ pub fn harness_flags(units: Option<&OsStr>, backend: Option<&OsStr>) -> Vec<OsSt
             "-backend".into(),
             "llvm".into(),
         ],
-        (None, Some(backend)) => vec!["-backend".into(), backend.to_os_string()],
+        (None, Some(backend)) => vec!["-unoptimized_backend".into(), backend.to_os_string()],
         (None, None) => Vec::new(),
     }
 }
@@ -72,8 +74,11 @@ mod tests {
     }
 
     #[test]
-    fn the_backend_comes_before_the_tests_own_flags() {
-        assert_eq!(flags(None, Some("direct")), ["-backend", "direct"]);
+    fn the_backend_is_the_default_of_unoptimized_builds() {
+        assert_eq!(
+            flags(None, Some("direct")),
+            ["-unoptimized_backend", "direct"]
+        );
     }
 
     #[test]

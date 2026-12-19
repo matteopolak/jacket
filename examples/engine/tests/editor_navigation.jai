@@ -19,7 +19,7 @@ editor_navigation_creates_bakes_and_sends_agents :: (t: *Test) {
     expect(has(world, agent, Mesh_Renderer));
     expect_equal(get(world, agent, Nav_Agent).base_offset, 1.0);
     expect_equal(name_of(world, agent), "Nav Agent");
-    icon, tint := entity_icon(game, agent);
+    icon, _ := entity_icon(game, agent);
 
     expect_equal(icon, Icon.NAV_AGENT);
 

@@ -40,6 +40,13 @@ class ReportTests(unittest.TestCase):
         )
         self.assertEqual(dict(direct_default.refusals(run)), {"optimized builds (`-o`)": 2})
 
+    def test_a_run_whose_failures_are_all_refused_builds_is_tallied_not_failed(self):
+        refused_only = RUN.split("        FAIL [   0.300s]")[0]
+        self.assertTrue(direct_default.only_refusals(refused_only))
+        # A declined function is a failure of its own.
+        self.assertFalse(direct_default.only_refusals(RUN))
+        self.assertFalse(direct_default.only_refusals("     Summary [   1.0s] 3 tests run: 3 passed, 0 skipped\n"))
+
     def test_declined_functions_are_counted_apart_from_refused_builds(self):
         self.assertEqual(direct_default.declines(RUN), [("SYSCALL_SYSRET", "write_one", 2)])
 

@@ -273,6 +273,12 @@ impl JsonSession {
         out
     }
 
+    /// Whether indexing is over (see `Session::indexing_finished`): a harness waits for it, and
+    /// the work-done progress ends at the same point.
+    pub fn indexing_finished(&self) -> bool {
+        self.session.indexing_finished()
+    }
+
     /// Project checks still pending, independently of lens summaries and publications.
     pub fn indexing_pending(&self) -> bool {
         self.session.indexing_pending()

@@ -369,17 +369,23 @@ impl<'n> Symbols<'n> {
                     } else {
                         SymKind::Func
                     };
-                    // A Windows DLL exports a variable through the pointer `__imp_name`; there is
-                    // no GOT in COFF.
+                    // A Windows DLL exports a variable only through the pointer `__imp_name`,
+                    // and there is no GOT in COFF. Which libraries are DLLs that export their
+                    // variables is the toolchain's to say, as for LLVM: the C runtime's `_HUGE`
+                    // is referenced by name.
                     let windows = target.os == jaic::target::TargetOs::Windows;
+                    let dll = f
+                        .library
+                        .and_then(|l| program.libraries.get(l))
+                        .is_some_and(|l| target.toolchain().imports_data(&l.name, l.system));
 
                     match (f.is_data, windows) {
-                        (true, true) => (
+                        (true, true) if dll => (
                             declare(sink, &format!("__imp_{}", f.symbol), kind),
                             SymAccess::DllImport,
                         ),
                         (true, false) => (declare(sink, &f.symbol, kind), SymAccess::Got),
-                        (false, _) => (declare(sink, &f.symbol, kind), SymAccess::Direct),
+                        _ => (declare(sink, &f.symbol, kind), SymAccess::Direct),
                     }
                 })
             })

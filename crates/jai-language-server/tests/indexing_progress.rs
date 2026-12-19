@@ -41,8 +41,8 @@ fn progress_values_after(files: &[(&str, &str)], delay: Duration) -> Vec<Value> 
     let mut values = Vec::new();
 
     for _ in 0..200 {
-        let working = json.indexing_pending();
-        let (awaiting, out) = json.indexing_progress(working).unwrap();
+        let working = !json.indexing_finished();
+        let (awaiting, out) = json.indexing_progress().unwrap();
 
         for message in out {
             let message: Value = serde_json::from_str(&message).unwrap();
@@ -53,6 +53,11 @@ fn progress_values_after(files: &[(&str, &str)], delay: Duration) -> Vec<Value> 
                     &json!({"jsonrpc": "2.0", "id": message["id"], "result": null}),
                 );
             } else if message["method"] == "$/progress" {
+                // The end goes out when, and only when, indexing is finished.
+                if message["params"]["value"]["kind"] == "end" {
+                    assert!(!working, "an end before indexing is finished: {values:?}");
+                }
+
                 values.push(message["params"]["value"].clone());
             }
         }
@@ -63,6 +68,14 @@ fn progress_values_after(files: &[(&str, &str)], delay: Duration) -> Vec<Value> 
         }
 
         if !working {
+            let began = values.iter().any(|v| v["kind"] == "begin");
+            let ended = values.last().is_some_and(|v| v["kind"] == "end");
+
+            assert!(
+                ended || !began,
+                "indexing finished without an end: {values:?}"
+            );
+
             break;
         }
 
@@ -143,8 +156,8 @@ fn no_progress_is_created_for_a_client_that_does_not_show_it() {
     );
 
     for _ in 0..200 {
-        let working = json.indexing_pending();
-        let (awaiting, out) = json.indexing_progress(working).unwrap();
+        let working = !json.indexing_finished();
+        let (awaiting, out) = json.indexing_progress().unwrap();
 
         assert!(!awaiting && out.is_empty(), "{out:?}");
 
@@ -199,4 +212,18 @@ fn every_begin_has_an_end() {
 
         assert_eq!(begins, ends, "delay {delay:?}: {values:?}");
     }
+}
+
+#[test]
+fn the_end_arrives_once_indexing_is_finished_and_not_before() {
+    // `progress_values` asserts it at every step: an end only when `indexing_finished` is true,
+    // and one whenever a begin was sent.
+    let values = progress_values(&[
+        ("jacket.toml", "[project]\nentry = [\"a.jai\", \"b.jai\"]\n"),
+        ("a.jai", "main :: () {}\n"),
+        ("b.jai", "main :: () {}\n"),
+    ]);
+
+    assert_eq!(values.last().map(|v| v["kind"].clone()), Some(json!("end")));
+    assert_eq!(values.iter().filter(|v| v["kind"] == "end").count(), 1);
 }

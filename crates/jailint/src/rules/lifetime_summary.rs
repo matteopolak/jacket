@@ -78,6 +78,7 @@ use procs::Procs;
 pub use program::ProgramSummaries;
 use program::{Calls, Kept, Previous, Wanted, next_version, valid_bodies};
 pub(super) use reads::address_query;
+pub(super) use releases::THROUGH_POINTER;
 
 const MAX_PATH: usize = 8;
 const MAX_CHAIN: usize = 7;

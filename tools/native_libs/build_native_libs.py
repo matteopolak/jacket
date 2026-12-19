@@ -139,6 +139,66 @@ def library_key(name: str, manifest: dict) -> str:
     return sha256_bytes(json.dumps(record, sort_keys=True).encode())
 
 
+def fetched_libraries(plat: str) -> list[str]:
+    """The libraries downloaded instead of built (`@native(fetched)` in tools/native_libs/provided_libs.py) that a
+    release pins for `plat`."""
+    from bindings import fetch_wgpu_native
+    return ['wgpu_native'] if 'wgpu_native' in load_manifest()['sources'] and fetch_wgpu_native.pinned(plat) else []
+
+
+def fetched_files(name: str, plat: str) -> list[str]:
+    """Every file downloaded library `name` leaves for `plat`."""
+    from bindings import fetch_wgpu_native
+    return fetch_wgpu_native.files(plat)
+
+
+def fetched_key(name: str, plat: str) -> str:
+    """A hash of what downloaded library `name` is: its pin, the pinned headers it must match, and its script."""
+    from bindings import fetch_wgpu_native
+    manifest = load_manifest()
+    record = {'pins': {n: manifest['sources'][n] for n in ('wgpu_native', 'webgpu_headers')}, 'platform': plat,
+              'script': sha256_file(Path(fetch_wgpu_native.__file__))}
+    return sha256_bytes(json.dumps(record, sort_keys=True).encode())
+
+
+def fetch_library(name: str, plat: str, target: Path) -> None:
+    """Download library `name` for `plat` into `target`."""
+    from bindings import fetch_wgpu_native
+    fetch_wgpu_native.fetch(plat, target)
+
+
+def missing_fetched(plat: str) -> list[str]:
+    """The downloaded libraries this checkout lacks for `plat`: a file is absent or it holds another pin's."""
+    out = output_dir(plat)
+
+    def stale(name: str) -> bool:
+        key = out / KEYS / name
+        return (any(not (out / file).is_file() for file in fetched_files(name, plat))
+                or not key.is_file() or key.read_text() != fetched_key(name, plat))
+
+    return [name for name in fetched_libraries(plat) if stale(name)]
+
+
+def complete_fetched(name: str, plat: str) -> None:
+    """Link downloaded library `name` into this checkout from the shared store, downloading it there first when no
+    checkout has (so the download is made once, as a build is)."""
+    key = fetched_key(name, plat)
+    store = store_dir(plat, name, key)
+    if (store / COMPLETE).is_file():
+        print(f'reused {name} from {store}')
+    else:
+        shutil.rmtree(store, ignore_errors=True)
+        store.mkdir(parents=True)
+        fetch_library(name, plat, store)
+        (store / COMPLETE).write_text('')
+        print(f'fetched {name} -> {store}')
+    out = output_dir(plat)
+    out.mkdir(parents=True, exist_ok=True)
+    link_store(store, out)
+    (out / KEYS).mkdir(exist_ok=True)
+    (out / KEYS / name).write_text(key)
+
+
 def record_key(name: str, out: Path) -> None:
     """Note in `out` what library `name` was just built from (`library_key`)."""
     keys = out / KEYS
@@ -622,6 +682,13 @@ def main() -> None:
         if args.out:
             sys.exit('--missing looks in the default output directory; it cannot be used with --out')
         names = [name for name in names if name in missing(plat)]
+    # Downloaded libraries are completed with the built ones in the checkout's folder; a package (`--out`) gets
+    # them from their recipe (tools/native_libs/provided_libs.py).
+    fetched = [] if args.out else (fetched_libraries(plat) if not args.names else
+                                   [n for n in args.names if n in fetched_libraries(plat)])
+    names = [n for n in names if n not in fetched]
+    if args.missing:
+        fetched = [n for n in fetched if n in missing_fetched(plat)]
     sdl3_only = args.names == ['SDL3']  # SDL3's clean-room cache stays in this checkout
     out = (args.out or output_dir(plat)).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -667,11 +734,15 @@ def main() -> None:
             print(f'built {name} -> {store}')
         link_store(store, out)
         record_key(name, out)
+    for name in fetched:
+        complete_fetched(name, plat)
     if not args.names:
-        absent = [f for f in shipped_files(manifest, plat) if not (out / f).exists()]
+        expected = [*shipped_files(manifest, plat),
+                    *(f for n in (fetched_libraries(plat) if shared else []) for f in fetched_files(n, plat))]
+        absent = [f for f in expected if not (out / f).exists()]
         if absent:
             sys.exit(f'{out}: missing after the build: {", ".join(absent)}')
-        print(f'checked: all {len(shipped_files(manifest, plat))} files of {plat} are in {out}')
+        print(f'checked: all {len(expected)} files of {plat} are in {out}')
 
 
 if __name__ == '__main__':

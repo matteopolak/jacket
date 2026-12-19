@@ -230,8 +230,8 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
             output.flush()?;
         }
 
-        let working = session.indexing_pending() || session.compile_pending();
-        let (awaiting_progress, messages) = session.indexing_progress(working)?;
+        let working = !session.indexing_finished();
+        let (awaiting_progress, messages) = session.indexing_progress()?;
 
         for message in messages.into_iter().chain(session.program_status()?) {
             output.write_all(&jai_language_server::framing::encode(&message))?;

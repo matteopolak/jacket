@@ -23,7 +23,7 @@ mod checks;
 #[path = "native/constants.rs"]
 mod constants;
 // Unix shell stand-ins for the linker and the assembler.
-#[cfg(all(unix, target_arch = "x86_64"))]
+#[cfg(unix)]
 #[path = "native/direct_foreign_objects.rs"]
 mod direct_foreign_objects;
 #[path = "native/fibers_and_options.rs"]
@@ -1093,8 +1093,9 @@ fn verbose_tool_lines_do_not_depend_on_progress() {
     }
 }
 
-/// `JACKET_TEST_BACKEND`'s `-backend` comes before the test's own flags, so a test that names
-/// its own backend builds with that one.
+/// `JACKET_TEST_BACKEND` names the code generator of unoptimized builds
+/// (`-unoptimized_backend`): a build that asks for optimization stays with LLVM, and a test that
+/// names its own `-backend` builds with that one.
 #[test]
 fn the_harness_backend_yields_to_the_tests_own() {
     if !cranelift_builds_here() {
@@ -1110,14 +1111,19 @@ fn the_harness_backend_yields_to_the_tests_own() {
     )
     .unwrap();
 
-    for (args, backend) in [
-        (&[][..], "llvm"),
-        (&["-backend", "cranelift"][..], "cranelift"),
+    // (harness backend, the test's flags, the backend that writes the build)
+    for (harness, args, backend) in [
+        // Unoptimized: the harness's, where jaic alone would choose Cranelift.
+        ("llvm", &[][..], "llvm"),
+        // Optimized: LLVM, whatever the harness names.
+        ("cranelift", &["-o"][..], "llvm"),
+        // The test's own `-backend` wins.
+        ("llvm", &["-backend", "cranelift"][..], "cranelift"),
     ] {
         let output = test_support::command::jaic_unflagged(JAIC)
             .args(test_support::command::harness_flags(
                 None,
-                Some("llvm".as_ref()),
+                Some(harness.as_ref()),
             ))
             .env("JAIC_PROGRESS", "plain")
             .args(args)

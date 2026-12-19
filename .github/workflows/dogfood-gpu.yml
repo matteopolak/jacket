@@ -84,7 +84,7 @@ jobs:
       - name: game3d software adapter smoke
         if: matrix.app == 'game3d'
         env:
-          REQUIRE_GPU: '1'
+          JACKET_NEEDS: gpu # the software adapter
           FALLBACK_ADAPTER: '1'
         run: bash examples/game3d/tools/smoke_game.sh
       - name: Install software OpenGL for Windows

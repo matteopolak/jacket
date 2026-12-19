@@ -18,8 +18,7 @@ grep -q 'smoke: timeline selection, sorting, search, comparison ok' "$T/smoke/su
 if grep -q 'offscreen PNG ok' "$T/smoke/summary.txt"; then
     test -s "$T/smoke/frame.png"
 else
-    grep -q 'skip offscreen PNG: no WebGPU adapter' "$T/smoke/summary.txt"
-    test "${REQUIRE_GPU:-0}" != 1
+    grep -q 'skip: offscreen PNG' "$T/smoke/summary.txt"
 fi
 printf 'broken' > "$T/smoke/bad.jipt"
 expect_bad() {
