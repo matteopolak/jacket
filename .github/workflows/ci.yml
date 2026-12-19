@@ -599,16 +599,18 @@ jobs:
         run: python3 tools/generators/check_generated.py --formatter target/jaifmt
       # The API reference builds and every intra-doc link in the doc comments resolves
       # (docs/tools/jacket-doc.md). Writes nothing; the release workflow publishes the site.
-      # The book's console blocks run `jacket fmt`, which finds the target/jaifmt the Jai
-      # format check built on PATH.
+      # The book's console blocks run `jacket fmt` and `jacket lint`, which start the `jaifmt`
+      # and `jailint` that sit next to `jacket`: the target/jaifmt the Jai format check built is
+      # copied there.
       - name: API reference links
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',jai,') && matrix.runner == 'ubuntu-24.04' }}
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: |
-          cargo build --locked -p jacket -p jaic-cli
+          cargo build --locked -p jacket -p jaic-cli -p jailint
           test -x target/jaifmt
-          PATH="$PWD/target:$PATH" target/debug/jacket doc --check
+          cp target/jaifmt target/debug/jaifmt
+          target/debug/jacket doc --check
       - name: Native Linux File_Watcher ownership and notifications
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && runner.os == 'Linux' && contains(matrix.parts, ',jai,') }}
         id: file-watcher-native
@@ -1732,7 +1734,7 @@ jobs:
           native-libs: 'true'
           # wasm-ld, which the wasm targets of the jaic-cli tests link with.
           lld: 'true'
-          apt-packages: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          apt-packages: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross llvm ${{ env.DEBUGGER_PACKAGES }}
           alsa: 'true'
       - uses: ./.github/actions/setup-windows
         if: runner.os == 'Windows'
@@ -1746,6 +1748,13 @@ jobs:
       - name: Build the native helper libraries
         if: runner.os != 'Windows'
         run: bash tools/native_libs/ci_native_deps.sh full
+      # node 24: Memory64 without a flag, for the wasm64 modules the tests run.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: '24'}
+      - name: Build compiler-rt for the freestanding targets
+        # The builtins every freestanding link needs; the AVR and board tests of the jaic-cli suite build for them.
+        # Built from compiler-rt's source with the installed clang, which works on Windows too.
+        run: cargo run --locked -q -p jacket -- toolchain add aarch64-none-elf thumbv7em-none-eabihf thumbv8m.main-none-eabihf avr-none-elf
       - name: Build jaic
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then

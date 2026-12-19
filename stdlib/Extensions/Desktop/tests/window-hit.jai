@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, .ANDROID, reason = "needs a native desktop window, which wasm and Android do not have")
 // Ours: the resize edges of a window that draws its own title bar win over what the program says is there.
 #load "../module.jai";
 

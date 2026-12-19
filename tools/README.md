@@ -50,6 +50,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
+| `backend_cost.py` | Instructions a native backend executes on real programs, whole builds and the backend alone. | tools |
 | `benchgen.py` | Generate corpus-shaped Jai programs of a requested size for compile-speed benchmarks. | CI, tools |
 | `debug_cost.py` | What `-debug_compile_time` costs, in instructions (never seconds). | - |
 | `gate.py` | Fail when the compiler allocates or executes noticeably more than the committed baseline says it should. | CI, tools |
@@ -121,6 +122,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_test_sources.py` | Check that each test of Jai or Jacket behaviour says where its expectations come from (docs/maintainers/tools/testing.md). | tools |
 | `check_unused_exports.py` | Fail when a `pub` item of a workspace library crate is referenced nowhere in the workspace. | CI |
 | `ci_changes.py` | Decide which path-gated CI jobs run, and write `<area>=true\|false` lines to $GITHUB_OUTPUT. | CI, tools |
+| `direct_default.py` | The suite built with `-backend direct`: what passes, what fails, and what direct declines. | CI |
 | `install_pinned.py` | Install a tool at the version .github/pins.json pins, verifying what it downloads. | CI, tools |
 | `job_inputs.py` | The files each CI job reads, computed from the workflow instead of listed by hand. | tools |
 | `package_bindings_helpers.py` | Put the native helpers Bindings_Generator needs into a release archive's native-libs/<platform>. | CI, tools |
@@ -133,6 +135,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `select_tests.py` | List the stdlib tests a change can affect, for the `jacket test` CI steps. | tools |
 | `third_party_page.py` | Write docs/third-party.md for a release archive, with its relative links made absolute. | tools |
 | `toolchain_manifest.py` | Write `toolchain-manifest.json`: which toolchain release the editors download, and each archive's SHA-256. | CI |
+| `wait_for_compiler.py` | Waits for a build job of the same workflow run and downloads the artifact it uploaded. | CI |
 
 ## `conformance/`
 
@@ -148,6 +151,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `ease/generate.py` | Write the Ease reference tables: reference values for curves, bezier, steps, damp and springs. | - |
 | `fetch.py` | The one entry point for fetching the published test data (docs/maintainers/tools/test-data.md). | tools |
 | `float/fetch.py` | Fetch the parse-number-fxx-test-data float corpus and write shortest-printing vectors for Basic. | CI |
+| `font/fetch.py` | Unpack the pinned DejaVu Sans, the font of the tests that run with `--needs test_font`, and print its path. | CI, tools |
 | `gltf/fetch.py` | Fetch pinned Khronos glTF fixtures. Run with PYTHONPATH=tools; pass --samples for the 1.1 GB sample models. | CI |
 | `http/fetch.py` | Fetches llhttp's request and response fixtures (nodejs/llhttp, MIT, at the commit `tools/test-data.toml` pins) and | CI, tools |
 | `image/generate.py` | Write the Image tests' generated PNG, GIF and ICO cases to `target/image-conformance/`. | tools |
@@ -170,7 +174,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `stdlib/word_boundary.py` | Write the expected values for the Basic S128 comparison test, computed without the module. | - |
 | `time/fetch.py` | Pinned TZif fixtures and zoneinfo vectors; run through build_portable.py data. | - |
 | `time/text_suite.py` | Write the RFC 3339 date and time text cases of Extensions/Time. | - |
-| `unicode/fetch.py` | Extract the four Unicode conformance suites, and the property files its column width test reads, from the Regex generator's pinned UCD into | - |
+| `unicode/fetch.py` | Extract the Unicode conformance suites (normalization, text boundaries, line breaking and bidi), and the property files its column width test reads, from the Regex generator's pinned UCD into | - |
 | `utf8/fetch.py` | Write the cases of Markus Kuhn's UTF-8 decoder stress test with the expected decoding. | - |
 | `uuid/fetch.py` | Fetch RFC 9562 and write its UUID examples, with the UUID strings of the JSON Schema Test Suite. | - |
 | `vt/fetch.py` | Fetch the vte parser expectations used by Extensions/Vt/tests/conformance.jai. | - |
@@ -207,6 +211,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `build_slot.py` | A machine-wide build slot: at most N heavy cargo jobs run at once, across every checkout and session. | tools |
 | `check_rust_format.py` | Check Cargo-managed authored Rust sources and present standalone packages. | tools |
 | `dev.py` | Developer commands behind the Justfile: build, format, lint and test the repository. | CI, just, hook, tools |
+| `direct_handover.py` | Run, on a real Mac or Windows machine, the `-backend direct` checks a Linux host cannot run. | - |
 | `doc_diff.py` | Compare built documentation sites byte for byte, grouping differences by page kind. | - |
 | `doc_serve.py` | Serves a `jacket doc` site the way GitHub Pages does. | CI, tools |
 | `fetch_mini_test.py` | Fetch mini.test, the Neovim plugin tests' runner, at the commit pinned in .github/pins.json. | tools |
@@ -290,10 +295,12 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
+| `asm_fixtures.py` | Write the x86-64 encoder fixtures: every `x64::Emit` method over a table of operand cases. | tools |
+| `asm_fixtures_a64.py` | Generate `crates/jaic-asm/tests/fixtures/a64.txt`: arm64 operand cases and the bytes `llvm-mc` gives them. | tools |
 | `check_generated.py` | Run every generator of checked-in files with --check: each must reproduce its output exactly. | CI, tools |
 | `gen_io_uring.py` | Generate stdlib/Extensions/Io_Uring/bindings.jai from the kernel's UAPI header linux/io_uring.h. | tools |
 | `gen_regex_unicode.py` | Generate stdlib/Extensions/Regex/unicode_data.jai from the Unicode Character Database. | tools |
-| `gen_unicode.py` | Generate compact normalization, segmentation and terminal column width tables from the shared pinned UCD. | tools |
+| `gen_unicode.py` | Generate compact normalization, segmentation, terminal column width, line breaking and bidi tables from the shared pinned UCD. | tools |
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by float parsing. | tools |
 | `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's token types and its keyword and punctuation tables from the compiler's lexer. | tools |
@@ -324,7 +331,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `audio_build_native.py` | Build audio-owned static/shared libraries and an opaque pinned C decoder. | tools |
+| `audio_build_native.py` | Build audio-owned static/shared libraries and an opaque pinned C decoder. | CI, tools |
 | `build_ci_native_bindings.py` | Real pinned C provider closure for CI; no Jai implementation or staging overlay. | tools |
 | `build_native_libs.py` | Build the third-party C libraries the stdlib binds (stb_image, ...) from pinned sources. | CI, tools |
 | `build_slang.py` | Build Slang from source and install it where the sgpu corpus project expects it. | - |

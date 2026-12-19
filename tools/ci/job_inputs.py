@@ -73,7 +73,7 @@ CRATES = {
     "sanitizers": ["jaic-cli", "jacket"],
     "tpde": ["jaic-cli", "jaic-backend"],
     "direct": ["jaic-cli", "jaic-direct", "jaic-asm", "jaic-object", "jaic-codeview", "jaic-dwarf", "test-support"],
-    "direct-default": ["jaic-cli", "jaic-direct", "test-support"],
+    "direct-default": ["jaic-cli", "jacket", "jaic-direct", "test-support"],
     "windows-cross": ["jaic-cli"],
     "windows-native": ["jaic", "jaic-cli", "jailint"],
     "windows-stdlib": ["jaic-cli", "jacket"],
