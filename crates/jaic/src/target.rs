@@ -107,6 +107,25 @@ pub fn cpu_name(cpu: TargetCpu) -> &'static str {
     }
 }
 
+/// The architecture of `cpu` as target triples spell it, such as `x86_64` or `aarch64`.
+pub fn arch_name(cpu: TargetCpu) -> &'static str {
+    match cpu {
+        TargetCpu::X64 => "x86_64",
+        TargetCpu::Arm64 => "aarch64",
+        TargetCpu::X86 => "i686",
+        TargetCpu::S390x => "s390x",
+        TargetCpu::PowerPc64 => "powerpc64",
+        TargetCpu::Arm => "armv7",
+        TargetCpu::Avr => "avr",
+        TargetCpu::Wasm => "wasm",
+    }
+}
+
+/// The target `os` and `cpu` as messages name it: `aarch64-linux (arm64)`.
+pub fn target_name(os: TargetOs, cpu: TargetCpu) -> String {
+    format!("{}-{} ({})", arch_name(cpu), os_name(os), cpu_name(cpu))
+}
+
 /// The `Operating_System_Tag` member that names `os` (`OS`, `os_target`, `#module_parameters`
 /// assertions).
 pub fn os_member(os: TargetOs) -> &'static str {

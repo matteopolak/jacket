@@ -1,0 +1,373 @@
+//! Ours: the textual form of one `x64::Emit` call (`mov_rr(B4, r3, r9)`), shared by the fixture
+//! replay and the random sweep: [`run`] parses a call and makes it on any emitter.
+#![allow(dead_code, reason = "each test file uses a part of this module")]
+
+use jaic_asm::Prec;
+use jaic_asm::x64::{
+    Alu, Base, Cond, Emit, FArith, Fence, Gpr, Mem, Prefetch, Scale, ShaOp, Shift, Size, Xmm,
+};
+use jaic_object::{RelocKind, SymId};
+
+fn gpr(s: &str) -> Gpr {
+    Gpr(s
+        .strip_prefix('r')
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("register {s}")))
+}
+
+fn xmm(s: &str) -> Xmm {
+    Xmm(s
+        .strip_prefix('x')
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| panic!("xmm {s}")))
+}
+
+fn sym(s: &str) -> SymId {
+    SymId(
+        s.strip_prefix('s')
+            .and_then(|n| n.parse().ok())
+            .unwrap_or_else(|| panic!("symbol {s}")),
+    )
+}
+
+fn size(s: &str) -> Size {
+    match s {
+        "B1" => Size::B1,
+        "B2" => Size::B2,
+        "B4" => Size::B4,
+        "B8" => Size::B8,
+        _ => panic!("size {s}"),
+    }
+}
+
+fn prec(s: &str) -> Prec {
+    match s {
+        "F32" => Prec::F32,
+        "F64" => Prec::F64,
+        _ => panic!("precision {s}"),
+    }
+}
+
+fn int(s: &str) -> i64 {
+    s.parse().unwrap_or_else(|_| panic!("immediate {s}"))
+}
+
+fn imm(s: &str) -> i32 {
+    i32::try_from(int(s)).unwrap_or_else(|_| panic!("immediate {s} is not 32 bits"))
+}
+
+fn alu(s: &str) -> Alu {
+    match s {
+        "Add" => Alu::Add,
+        "Or" => Alu::Or,
+        "Adc" => Alu::Adc,
+        "Sbb" => Alu::Sbb,
+        "And" => Alu::And,
+        "Sub" => Alu::Sub,
+        "Xor" => Alu::Xor,
+        "Cmp" => Alu::Cmp,
+        _ => panic!("alu {s}"),
+    }
+}
+
+fn shift(s: &str) -> Shift {
+    match s {
+        "Rol" => Shift::Rol,
+        "Ror" => Shift::Ror,
+        "Shl" => Shift::Shl,
+        "Shr" => Shift::Shr,
+        "Sar" => Shift::Sar,
+        _ => panic!("shift {s}"),
+    }
+}
+
+fn cond(s: &str) -> Cond {
+    const ALL: [(&str, Cond); 16] = [
+        ("O", Cond::O),
+        ("No", Cond::No),
+        ("B", Cond::B),
+        ("Ae", Cond::Ae),
+        ("E", Cond::E),
+        ("Ne", Cond::Ne),
+        ("Be", Cond::Be),
+        ("A", Cond::A),
+        ("S", Cond::S),
+        ("Ns", Cond::Ns),
+        ("P", Cond::P),
+        ("Np", Cond::Np),
+        ("L", Cond::L),
+        ("Ge", Cond::Ge),
+        ("Le", Cond::Le),
+        ("G", Cond::G),
+    ];
+
+    ALL.iter()
+        .find(|(n, _)| *n == s)
+        .unwrap_or_else(|| panic!("condition {s}"))
+        .1
+}
+
+fn farith(s: &str) -> FArith {
+    match s {
+        "Add" => FArith::Add,
+        "Sub" => FArith::Sub,
+        "Mul" => FArith::Mul,
+        "Div" => FArith::Div,
+        "Sqrt" => FArith::Sqrt,
+        _ => panic!("float operation {s}"),
+    }
+}
+
+fn sha_op(s: &str) -> ShaOp {
+    match s {
+        "Sha1Nexte" => ShaOp::Sha1Nexte,
+        "Sha1Msg1" => ShaOp::Sha1Msg1,
+        "Sha1Msg2" => ShaOp::Sha1Msg2,
+        "Sha256Rnds2" => ShaOp::Sha256Rnds2,
+        "Sha256Msg1" => ShaOp::Sha256Msg1,
+        "Sha256Msg2" => ShaOp::Sha256Msg2,
+        _ => match s.strip_prefix("Sha1Rnds4:") {
+            Some(n) => ShaOp::Sha1Rnds4(n.parse().unwrap()),
+            None => panic!("sha operation {s}"),
+        },
+    }
+}
+
+/// `[r3+r9*4:16]`, `[r3:16]` or `[rip:s5:8]`.
+pub(crate) fn mem(s: &str) -> Mem {
+    let inner = s
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .unwrap_or_else(|| panic!("memory {s}"));
+    let parts: Vec<&str> = inner.split(':').collect();
+
+    if parts[0] == "rip" {
+        return Mem::rip(sym(parts[1]), int(parts[2]) as i32);
+    }
+
+    let disp = int(parts[1]) as i32;
+
+    match parts[0].split_once('+') {
+        None => Mem::base(gpr(parts[0]), disp),
+        Some((base, index)) => {
+            let (index, scale) = index.split_once('*').unwrap();
+            let scale = match scale {
+                "1" => Scale::S1,
+                "2" => Scale::S2,
+                "4" => Scale::S4,
+                "8" => Scale::S8,
+                _ => panic!("scale {scale}"),
+            };
+
+            Mem {
+                base: Base::Reg(gpr(base)),
+                index: Some((gpr(index), scale)),
+                disp,
+            }
+        }
+    }
+}
+
+/// The method name and arguments of a call.
+pub(crate) fn split(call: &str) -> (&str, Vec<&str>) {
+    let (name, rest) = call
+        .split_once('(')
+        .unwrap_or_else(|| panic!("call {call}"));
+    let args = rest
+        .strip_suffix(')')
+        .unwrap_or_else(|| panic!("call {call}"));
+
+    (
+        name,
+        if args.is_empty() {
+            Vec::new()
+        } else {
+            args.split(", ").collect()
+        },
+    )
+}
+
+/// `N` bytes of padding made of `nop`s of at most 15 bytes.
+fn pad<E: Emit>(e: &mut E, n: u32) {
+    for _ in 0..n / 15 {
+        e.nop(15);
+    }
+
+    if n % 15 != 0 {
+        e.nop((n % 15) as u8);
+    }
+}
+
+/// Makes the call on `e`. A jump to `fwd:N` or `back:N` makes its label and `N` bytes of
+/// padding around it; `sub_rsp_patchable(N)` patches the frame to `N`. Labels are resolved.
+///
+/// # Panics
+/// On a call it cannot read.
+pub(crate) fn run<E: Emit>(e: &mut E, call: &str) {
+    let (name, a) = split(call);
+
+    match name {
+        "mov_rr" => e.mov_rr(size(a[0]), gpr(a[1]), gpr(a[2])),
+        "mov_ri" => e.mov_ri(size(a[0]), gpr(a[1]), int(a[2])),
+        "mov_rm" => e.mov_rm(size(a[0]), gpr(a[1]), &mem(a[2])),
+        "mov_mr" => e.mov_mr(size(a[0]), &mem(a[1]), gpr(a[2])),
+        "mov_mi" => e.mov_mi(size(a[0]), &mem(a[1]), imm(a[2])),
+        "movzx_rr" => e.movzx_rr(size(a[0]), gpr(a[1]), gpr(a[2])),
+        "movzx_rm" => e.movzx_rm(size(a[0]), gpr(a[1]), &mem(a[2])),
+        "movsx_rr" => e.movsx_rr(size(a[0]), size(a[1]), gpr(a[2]), gpr(a[3])),
+        "movsx_rm" => e.movsx_rm(size(a[0]), size(a[1]), gpr(a[2]), &mem(a[3])),
+        "lea" => e.lea(gpr(a[0]), &mem(a[1])),
+        "alu_rr" => e.alu_rr(alu(a[0]), size(a[1]), gpr(a[2]), gpr(a[3])),
+        "alu_ri" => e.alu_ri(alu(a[0]), size(a[1]), gpr(a[2]), imm(a[3])),
+        "alu_rm" => e.alu_rm(alu(a[0]), size(a[1]), gpr(a[2]), &mem(a[3])),
+        "alu_mr" => e.alu_mr(alu(a[0]), size(a[1]), &mem(a[2]), gpr(a[3])),
+        "alu_mi" => e.alu_mi(alu(a[0]), size(a[1]), &mem(a[2]), imm(a[3])),
+        "test_rr" => e.test_rr(size(a[0]), gpr(a[1]), gpr(a[2])),
+        "test_ri" => e.test_ri(size(a[0]), gpr(a[1]), imm(a[2])),
+        "imul_rr" => e.imul_rr(size(a[0]), gpr(a[1]), gpr(a[2])),
+        "imul_rri" => e.imul_rri(size(a[0]), gpr(a[1]), gpr(a[2]), imm(a[3])),
+        "mul_r" => e.mul_r(size(a[0]), gpr(a[1])),
+        "imul_r" => e.imul_r(size(a[0]), gpr(a[1])),
+        "div_r" => e.div_r(size(a[0]), gpr(a[1])),
+        "idiv_r" => e.idiv_r(size(a[0]), gpr(a[1])),
+        "sign_extend_acc" => e.sign_extend_acc(size(a[0])),
+        "neg_r" => e.neg_r(size(a[0]), gpr(a[1])),
+        "not_r" => e.not_r(size(a[0]), gpr(a[1])),
+        "shift_ri" => e.shift_ri(shift(a[0]), size(a[1]), gpr(a[2]), int(a[3]) as u8),
+        "shift_cl" => e.shift_cl(shift(a[0]), size(a[1]), gpr(a[2])),
+        "bswap" => e.bswap(size(a[0]), gpr(a[1])),
+        "bsf" => e.bsf(size(a[0]), gpr(a[1]), gpr(a[2])),
+        "bsr" => e.bsr(size(a[0]), gpr(a[1]), gpr(a[2])),
+        "setcc" => e.setcc(cond(a[0]), gpr(a[1])),
+        "cmovcc" => e.cmovcc(cond(a[0]), size(a[1]), gpr(a[2]), gpr(a[3])),
+        "jmp" => {
+            let (l, back, n) = label_arg(e, a[0]);
+
+            if back {
+                e.bind(l);
+                pad(e, n);
+                e.jmp(l);
+            } else {
+                e.jmp(l);
+                pad(e, n);
+                e.bind(l);
+            }
+        }
+        "jcc" => {
+            let (l, back, n) = label_arg(e, a[1]);
+
+            if back {
+                e.bind(l);
+                pad(e, n);
+                e.jcc(cond(a[0]), l);
+            } else {
+                e.jcc(cond(a[0]), l);
+                pad(e, n);
+                e.bind(l);
+            }
+        }
+        "jmp_r" => e.jmp_r(gpr(a[0])),
+        "jmp_m" => e.jmp_m(&mem(a[0])),
+        "call_sym" => e.call_sym(
+            sym(a[0]),
+            match a[1] {
+                "X64Pc32" => RelocKind::X64Pc32,
+                "X64Plt32" => RelocKind::X64Plt32,
+                k => panic!("call kind {k}"),
+            },
+        ),
+        "call_r" => e.call_r(gpr(a[0])),
+        "call_m" => e.call_m(&mem(a[0])),
+        "ret" => e.ret(),
+        "push" => e.push(gpr(a[0])),
+        "pop" => e.pop(gpr(a[0])),
+        "ud2" => e.ud2(),
+        "int3" => e.int3(),
+        "nop" => e.nop(a[0].parse().unwrap()),
+        "sub_rsp_patchable" => {
+            let token = e.sub_rsp_patchable();
+
+            e.patch_frame(token, a.first().map_or(0, |n| n.parse().unwrap()));
+        }
+        "lea_sym" => e.lea_sym(gpr(a[0]), sym(a[1]), imm(a[2])),
+        "mov_got" => e.mov_got(gpr(a[0]), sym(a[1])),
+        "fmov_rr" => e.fmov_rr(prec(a[0]), xmm(a[1]), xmm(a[2])),
+        "fmov_rm" => e.fmov_rm(prec(a[0]), xmm(a[1]), &mem(a[2])),
+        "fmov_mr" => e.fmov_mr(prec(a[0]), &mem(a[1]), xmm(a[2])),
+        "farith" => e.farith(farith(a[0]), prec(a[1]), xmm(a[2]), xmm(a[3])),
+        "fcmp" => e.fcmp(prec(a[0]), xmm(a[1]), xmm(a[2])),
+        "fbits_to_gpr" => e.fbits_to_gpr(prec(a[0]), gpr(a[1]), xmm(a[2])),
+        "fbits_from_gpr" => e.fbits_from_gpr(prec(a[0]), xmm(a[1]), gpr(a[2])),
+        "cvt_int_to_f" => e.cvt_int_to_f(size(a[0]), prec(a[1]), xmm(a[2]), gpr(a[3])),
+        "cvt_f_to_int_trunc" => e.cvt_f_to_int_trunc(prec(a[0]), size(a[1]), gpr(a[2]), xmm(a[3])),
+        "cvt_f_to_f" => e.cvt_f_to_f(prec(a[0]), xmm(a[1]), xmm(a[2])),
+        "fxor" => e.fxor(prec(a[0]), xmm(a[1]), xmm(a[2])),
+        "fand_m" => e.fand_m(prec(a[0]), xmm(a[1]), &mem(a[2])),
+        "fxor_m" => e.fxor_m(prec(a[0]), xmm(a[1]), &mem(a[2])),
+        "movdqu_rm" => e.movdqu_rm(xmm(a[0]), &mem(a[1])),
+        "movdqu_mr" => e.movdqu_mr(&mem(a[0]), xmm(a[1])),
+        "pmovmskb" => e.pmovmskb(gpr(a[0]), xmm(a[1])),
+        "lock_cmpxchg" => e.lock_cmpxchg(size(a[0]), &mem(a[1]), gpr(a[2])),
+        "xchg_mr" => e.xchg_mr(size(a[0]), &mem(a[1]), gpr(a[2])),
+        "lock_xadd" => e.lock_xadd(size(a[0]), &mem(a[1]), gpr(a[2])),
+        "lock_alu_mr" => e.lock_alu_mr(alu(a[0]), size(a[1]), &mem(a[2]), gpr(a[3])),
+        "rep_movsb" => e.rep_movsb(),
+        "rep_stosb" => e.rep_stosb(),
+        "pause" => e.pause(),
+        "fence" => e.fence(match a[0] {
+            "Load" => Fence::Load,
+            "Store" => Fence::Store,
+            "Full" => Fence::Full,
+            k => panic!("fence {k}"),
+        }),
+        "prefetch" => e.prefetch(
+            match a[0] {
+                "T0" => Prefetch::T0,
+                "T1" => Prefetch::T1,
+                "T2" => Prefetch::T2,
+                "Nta" => Prefetch::Nta,
+                k => panic!("prefetch {k}"),
+            },
+            &mem(a[1]),
+        ),
+        "fld_m80" => e.fld_m80(&mem(a[0])),
+        "fstp_m80" => e.fstp_m80(&mem(a[0])),
+        "cpuid" => e.cpuid(),
+        "xgetbv" => e.xgetbv(),
+        "rdtsc" => e.rdtsc(),
+        "rdtscp" => e.rdtscp(),
+        "rdrand" => e.rdrand(size(a[0]), gpr(a[1])),
+        "rdseed" => e.rdseed(size(a[0]), gpr(a[1])),
+        "syscall" => e.syscall(),
+        "sha" => e.sha(sha_op(a[0]), xmm(a[1]), xmm(a[2])),
+        _ => panic!("unknown method in {call}"),
+    }
+
+    e.resolve().expect("labels resolve");
+}
+
+/// A label for a `fwd:N` or `back:N` argument: (label, is backward, N).
+fn label_arg<E: Emit>(e: &mut E, arg: &str) -> (jaic_asm::Label, bool, u32) {
+    let (dir, n) = arg.split_once(':').unwrap_or_else(|| panic!("label {arg}"));
+
+    (e.label(), dir == "back", n.parse().unwrap())
+}
+
+/// The methods of the `Emit` trait, read from its source.
+pub(crate) fn emit_methods() -> Vec<String> {
+    let src = include_str!("../../src/x64/mod.rs");
+    let body = &src[src.find("pub trait Emit").unwrap()..];
+
+    body.lines()
+        .filter_map(|l| l.trim().strip_prefix("fn "))
+        .filter_map(|l| l.split_once('(').map(|(n, _)| n.to_string()))
+        .collect()
+}
+
+/// The path of an LLVM tool from the pinned install.
+///
+/// # Panics
+/// When no install has the tool, naming what to install.
+pub(crate) fn llvm(tool: &str) -> std::path::PathBuf {
+    jacket_config::llvm::tool(tool).unwrap_or_else(|e| panic!("{e}"))
+}

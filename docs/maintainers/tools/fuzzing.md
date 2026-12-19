@@ -52,6 +52,9 @@ Property-based unit tests (`proptest` in crate tests) are ordinary tests and run
 | `doc_diagnostic` | a compiler message, coloured for the docs site | the output is balanced `<span>` markup whose text is the escaped input |
 | `coverage` | a `jaic -coverage` run file and `llvm-dwarfdump` line table, separated by a `0xff` byte | a test's rows are inside its block table, and each block's lines are valid |
 | `codeview` | a Jai type name, as the native backend writes it into CodeView debug info | without `<` or `>` in the input, every `<` the name gains is closed, and none closes early |
+| `direct_alloc` | a random function chosen by the input (the first byte picks registers per class and how the target lowers) | the `direct` backend's register allocator gives every operand the IR value it names, a value read in another block comes from a home stored in its own block, and no destroyed register is read |
+| `asm_labels` | a function the input writes, in x86-64 or arm64: branches of every form to labels, filler and binds | resolving fails only for a label never bound or a branch out of reach, and otherwise every branch field decodes to its label's position with no other bit changed |
+| `object_write` | the sink calls of a code generator, for an ELF, Mach-O, COFF or wasm object: functions, data, external symbols, relocations of any kind | the writer returns an error or a file that parses, with no scratch file left, the appended bytes in place and every global symbol defined |
 | `deb` | a Debian package (`ar` archive) | a found `data.tar*` member lies inside the input, after the archive header |
 | `dap` | a Debug Adapter Protocol client stream (framed JSON requests) | the server answers or refuses every message and ends the session without panicking |
 

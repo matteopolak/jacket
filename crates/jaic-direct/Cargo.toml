@@ -1,0 +1,26 @@
+[package]
+name = "jaic-direct"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A code generator written here: jaic IR to machine code in one pass (`-backend direct`)."
+
+[dependencies]
+jaic = { path = "../jaic" }
+jacket-config = { path = "../jacket-config" }
+jaic-native = { path = "../jaic-native" }
+jaic-dwarf = { path = "../jaic-dwarf" }
+jaic-codeview = { path = "../jaic-codeview" }
+jaic-object = { path = "../jaic-object" }
+jaic-asm = { path = "../jaic-asm" }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+jaic-cranelift = { path = "../jaic-cranelift" }
+mimalloc = { version = "=0.1.52", default-features = false }
+serde_json = "=1.0.154"
+test-support = { path = "../test-support", features = ["direct"] }

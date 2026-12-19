@@ -22,6 +22,7 @@ jaic-llvm = { path = "../jaic-llvm", optional = true, default-features = false }
 jaic-cranelift = { path = "../jaic-cranelift", optional = true }
 jaic-native = { path = "../jaic-native", optional = true }
 jaic-tpde = { path = "../jaic-tpde", optional = true }
+jaic-direct = { path = "../jaic-direct" }
 jaic-toolchain = { path = "../jaic-toolchain" }
 mimalloc = { version = "=0.1.52", optional = true, default-features = false }
 
@@ -79,6 +80,10 @@ path = "tests/debug_info.rs"
 name = "visualizers"
 path = "tests/visualizers.rs"
 required-features = ["llvm"]
+
+[[test]]
+name = "direct_backend"
+path = "tests/direct_backend.rs"
 
 [[test]]
 name = "embedded_data"

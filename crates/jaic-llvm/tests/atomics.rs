@@ -213,17 +213,11 @@ fn wasm64_scalar_operations_execute() {
     let object = object(&dir, true, true);
     let module = dir.join("atomics.wasm");
 
-    run(toolchain::command("wasm-ld")
-        .args([
-            "-mwasm64",
-            "--no-entry",
-            "--export=atomic_check",
-            "--export=atomic_step",
-            "--allow-undefined",
-        ])
-        .arg(object)
-        .arg("-o")
-        .arg(&module));
+    link(
+        &object,
+        &module,
+        &["--export=atomic_check", "--export=atomic_step"],
+    );
     let script = r"const fs=require('fs'); const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));
 const env={}; for(const i of WebAssembly.Module.imports(m)){if(i.kind!=='function')throw Error('unsupported import');env[i.name]=()=>{throw Error('unexpected runtime failure: '+i.name);};}
 const instance=new WebAssembly.Instance(m,{env}); if(instance.exports.atomic_check()!==0)throw Error('atomic scalar mismatch');";
@@ -335,6 +329,33 @@ fn wasm64_shared_memory_contention_spills_to_separate_stacks() {
     shared_memory_contention("wasm64-shared-spill", false);
 }
 
+/// Links the wasm64 `object` into `module` the way `jaic` does (`jaic_native::link_wasm`), with
+/// `args` after jaic's own: the memory is exported, the 8 MiB stack is shrunk to fit the tests'
+/// 4 MiB memory, and undefined functions become imports.
+fn link(object: &std::path::Path, module: &std::path::Path, args: &[&str]) {
+    let mut extra: Vec<std::ffi::OsString> = ["-z", "stack-size=65536", "--allow-undefined"]
+        .into_iter()
+        .map(Into::into)
+        .collect();
+
+    if !args.contains(&"--import-memory") {
+        extra.push("--export-memory".into());
+    }
+
+    extra.extend(args.iter().map(Into::into));
+    jaic_native::link_wasm(&jaic_native::WasmLink {
+        objects: &[object.to_path_buf()],
+        memory64: true,
+        libraries: &[],
+        library_dirs: &[],
+        output: module,
+        has_start: false,
+        strip_debug: false,
+        extra_args: &extra,
+    })
+    .unwrap();
+}
+
 fn shared_memory_contention(name: &str, optimized: bool) {
     if !toolchain::require_all(&["wasm-ld", "node"]) {
         return;
@@ -346,11 +367,7 @@ fn shared_memory_contention(name: &str, optimized: bool) {
     let imported = dir.join("worker.wasm");
 
     for (path, import_memory) in [(&module, false), (&imported, true)] {
-        let mut linker = toolchain::command("wasm-ld");
-
-        linker.args([
-            "-mwasm64",
-            "--no-entry",
+        let mut args = vec![
             "--export=atomic_step",
             "--export=atomic_address",
             "--export=exchange_address",
@@ -360,18 +377,16 @@ fn shared_memory_contention(name: &str, optimized: bool) {
             "--export=publication_data_address",
             "--export=publication_ready_address",
             "--export=__stack_pointer",
-            "--export-memory",
-            "--allow-undefined",
             "--shared-memory",
             "--initial-memory=4194304",
             "--max-memory=16777216",
-        ]);
+        ];
 
         if import_memory {
-            linker.arg("--import-memory");
+            args.push("--import-memory");
         }
 
-        run(linker.arg(&object).arg("-o").arg(path));
+        link(&object, path, &args);
     }
 
     let script = r"

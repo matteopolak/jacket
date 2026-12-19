@@ -13,7 +13,9 @@ default = []
 # Compile helpers over `jaic` (`test_support::compiler`).
 compiler = []
 # Object emission, linking and running (`test_support::backend`).
-backend = ["compiler", "dep:jaic-llvm"]
+backend = ["compiler", "dep:jaic-llvm", "dep:jaic-native"]
+# Build and run programs through `-backend direct` (`test_support::direct`).
+direct = ["compiler", "dep:jaic-direct", "dep:jaic-native"]
 # Language-server sessions and position helpers (`test_support::lsp`).
 lsp = ["compiler", "dep:jai-language-server"]
 
@@ -25,6 +27,8 @@ jaic = { path = "../jaic" }
 jaic-syntax = { path = "../jaic-syntax" }
 jaic-toolchain = { path = "../jaic-toolchain" }
 jaic-llvm = { path = "../jaic-llvm", optional = true }
+jaic-direct = { path = "../jaic-direct", optional = true }
+jaic-native = { path = "../jaic-native", optional = true }
 jai-language-server = { path = "../jai-language-server", optional = true }
 
 [target.'cfg(unix)'.dependencies]

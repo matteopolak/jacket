@@ -1,0 +1,17 @@
+[package]
+name = "jaic-asm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Machine-code buffers and per-ISA instruction emitters (binary encoders and assembly text) for the `direct` code generator."
+
+[dependencies]
+jaic-object = { path = "../jaic-object" }
+
+[dev-dependencies]
+jacket-config = { path = "../jacket-config" }
+
+[lints]
+workspace = true

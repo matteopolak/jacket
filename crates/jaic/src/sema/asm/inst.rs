@@ -21,7 +21,10 @@ impl Compiler {
         err_help(
             Code::AsmRequiresX8664,
             span,
-            format!("`{name}` needs an x86-64 target"),
+            format!(
+                "`{name}` is an x86-64 instruction and the target is {}; no backend can compile it",
+                crate::target::target_name(self.options.os, self.options.cpu)
+            ),
             "build with `-cpu x64`, or put the code in an `#if CPU == .X64` branch",
         )
     }

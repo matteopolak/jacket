@@ -376,10 +376,6 @@ impl Compiler {
                     );
                 }
 
-                if matches!(self.ty.types.kind(to), TypeKind::Enum(_)) && untyped {
-                    return Ok(None);
-                }
-
                 Value::Int(*i)
             }
             Value::Int(i) if self.ty.types.is_float(tr) && untyped => {

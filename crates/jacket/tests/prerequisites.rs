@@ -181,6 +181,33 @@ fn stub(machine: &Machine, tool: &str) {
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
+/// A `jaifmt` on `PATH` is not used when none sits beside `jacket`: the command fails with the
+/// install note.
+#[cfg(unix)]
+#[test]
+fn fmt_does_not_use_a_jaifmt_on_path() {
+    let machine = Machine::new("path-jaifmt");
+
+    std::fs::write(machine.dir.join("a.jai"), "main :: () {}\n").unwrap();
+    stub(&machine, "jaifmt");
+    let text = stderr(&machine.jacket(&machine.dir, &["fmt", "a.jai"]));
+
+    assert_missing(&text, "jaifmt", "jacket fmt");
+}
+
+/// A `jaic` on `PATH` is not one of the tools `jacket` has: `jacket version` reports none.
+#[cfg(unix)]
+#[test]
+fn version_does_not_report_a_jaic_on_path() {
+    let machine = Machine::new("path-jaic");
+
+    stub(&machine, "jaic");
+    let output = machine.jacket(&machine.dir, &["version"]);
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+
+    assert!(text.contains("jaic: not found"), "{text}");
+}
+
 #[cfg(unix)]
 #[test]
 fn upgrade_without_tar_stops_before_downloading_or_asking() {

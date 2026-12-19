@@ -130,22 +130,24 @@ pub fn tools_available() -> bool {
     clang && wasm_ld && node
 }
 
-/// Links `objects` into the wasm64 `module`, exporting `exports` and the memory.
+/// Links `objects` into the wasm64 `module` as `jaic` links (`jaic_native::link_wasm`), exporting
+/// `exports` and the memory; undefined functions become imports.
 pub fn link_wasm(objects: &[&Path], module: &Path, exports: &[&str]) {
-    let mut command = Command::new(toolchain::wasm_ld().expect("wasm-ld is installed"));
+    let mut extra: Vec<std::ffi::OsString> =
+        vec!["--export-memory".into(), "--allow-undefined".into()];
 
-    command.args([
-        "-mwasm64",
-        "--no-entry",
-        "--export-memory",
-        "--allow-undefined",
-    ]);
-
-    for export in exports {
-        command.arg(format!("--export={export}"));
-    }
-
-    process::run(command.args(objects).arg("-o").arg(module));
+    extra.extend(exports.iter().map(|e| format!("--export={e}").into()));
+    jaic_native::link_wasm(&jaic_native::WasmLink {
+        objects: &objects.iter().map(|o| o.to_path_buf()).collect::<Vec<_>>(),
+        memory64: true,
+        libraries: &[],
+        library_dirs: &[],
+        output: module,
+        has_start: false,
+        strip_debug: false,
+        extra_args: &extra,
+    })
+    .unwrap();
 }
 
 /// A wasm host for modules that import only `memcpy`, `memset` and `memcmp`: it calls each export named

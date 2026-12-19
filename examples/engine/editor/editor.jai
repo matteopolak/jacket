@@ -39,6 +39,7 @@ Editor :: struct {
     config: Editor_Config;
     ui: *UI_State; // the first window's UI; null when the editor runs without one
     dock: *Dock;
+    scope: *Scope; // owns the widgets, signals and effects `editor_build` made; `close_editor` frees it with the UI still alive
     gpu: *Gpu; // the UI's GPU, when there is one
     renderer: *Engine_Renderer;
     owns_renderer: bool;
@@ -177,8 +178,16 @@ create_editor :: (game: *Game, ui: *UI_State = null, gpu: *Gpu = null, config :=
     return ed;
 }
 
-// Releases the editor and everything it owns (not the game, the UI or the GPU).
+// Releases the editor and everything it owns, including the widgets it built (not the game, the UI or the GPU).
+// The UI must still be alive; free it afterwards.
 close_editor :: (ed: *Editor) {
+    if ed.scope {
+        push_ui(ed.ui);
+        free(ed.scope);
+        pop_ui();
+        ed.scope = null;
+    }
+
     for *ed.game.services if it.name == "editor" && it.data == ed it.data = null;
 
     timeline_restore(ed);
@@ -312,6 +321,12 @@ build_editor_ui :: (ed: *Editor) {
 // then restores the layout. This is the build procedure `create_editor` mounts, or the one a
 // caller with `external_mount` hands to `run_app`.
 editor_build :: (ed: *Editor) {
+    // The widgets' cleanups read the editor, so they run in `close_editor`, before the editor is freed, and not
+    // when the UI is freed.
+    ed.scope = scope();
+    push_scope(ed.scope);
+    defer pop_scope();
+
     ed.structure_signal = signal(0);
     ed.values_signal = signal(0);
     ed.console_signal = signal(0);

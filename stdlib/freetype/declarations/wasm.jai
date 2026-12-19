@@ -4,6 +4,12 @@
 
 #scope_file
 
+#if size_of(*void) == 4 {
+    ptrdiff_t :: s32;
+} else {
+    ptrdiff_t :: s64;
+}
+
 #import "Math";
 
 libfreetype :: #library,system "freetype";
@@ -47,7 +53,6 @@ FT_SIZEOF_INT :: 4;
 
 #if ARCHITECTURE == .WASM32 {
     FT_SIZEOF_LONG :: 4;
-    ptrdiff_t :: s32;
 
     // A structure used to describe a given memory manager to FreeType~2.
     //
@@ -1483,7 +1488,6 @@ FT_SIZEOF_INT :: 4;
     }
 } else {
     FT_SIZEOF_LONG :: 8;
-    ptrdiff_t :: s64;
 
     // A structure used to describe a given memory manager to FreeType~2.
     //

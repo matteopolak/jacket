@@ -1,0 +1,17 @@
+[package]
+name = "jaic-object"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The object sink the `direct` code generator writes through, its assembly-text sink and the unwind-table writers."
+
+[dev-dependencies]
+test-support = { path = "../test-support" }
+jaic-native = { path = "../jaic-native" }
+gimli = { version = "0.33", default-features = false, features = ["std", "read"] }
+object = { version = "0.39", default-features = false, features = ["std", "read_core", "elf", "macho", "coff", "wasm"] }
+
+[lints]
+workspace = true

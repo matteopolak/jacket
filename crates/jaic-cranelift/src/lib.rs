@@ -429,7 +429,7 @@ fn object(
         // Windows debuggers read CodeView (`DebugFormat::for_target` in `jaic-llvm`), the
         // others DWARF.
         if target.os == jaic::target::TargetOs::Windows {
-            codeview::emit(&mut product.object, program, &funcs, &globals)?;
+            codeview::emit(&mut product.object, program, shared.arch, funcs, &globals)?;
             Vec::new()
         } else {
             debuginfo::emit(

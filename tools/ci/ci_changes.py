@@ -58,6 +58,7 @@ JOBS = {
     # Not a job of its own: the macOS leg of `sanitizers`.
     "sanitizers-macos": "sanitizers-macos",
     "tpde": "tpde",
+    "direct": "direct",
     "sdl3": "sdl3",
     "bindings-macos": "bindings",
     "clipboard-linux": "clipboard",
@@ -323,6 +324,11 @@ def tpde_matrix(full):
     return [dict(X64)]
 
 
+def direct_matrix(full):
+    """The legs of `direct`: Linux x64, which also runs arm64 Linux under qemu (`full` changes nothing)."""
+    return [dict(X64)]
+
+
 # Areas too costly to run whenever the workflow or an action changes.
 OWN_PATHS_ONLY = {"sdl3", "bindings"}
 
@@ -345,6 +351,20 @@ NARROW = {
         "crates/jaic-native/**",
         "crates/jaic-cli/**",
         "tools/native_libs/vendor_tpde.py",
+        "Cargo.lock",
+        "rust-toolchain.toml",
+    ],
+    # `-backend direct` is Rust only: it runs for the crates that make its objects and the driver.
+    "direct": [
+        *job_inputs.CHECKOUT_INPUTS,
+        "crates/jaic-direct/**",
+        "crates/jaic-asm/**",
+        "crates/jaic-object/**",
+        "crates/jaic-codeview/**",
+        "crates/jaic-dwarf/**",
+        "crates/jaic-native/**",
+        "crates/jaic-cli/**",
+        "crates/test-support/**",
         "Cargo.lock",
         "rust-toolchain.toml",
     ],
@@ -565,6 +585,7 @@ def main():
     lines.append("stdlib_platforms=" + json.dumps(stdlib_platforms(full) if runtime else []))
     macos_asan = "sanitizers-macos" in selected_jobs(results, env.get("JOBS", ""))
     lines.append("tpde_matrix=" + json.dumps(tpde_matrix(full)))
+    lines.append("direct_matrix=" + json.dumps(direct_matrix(full)))
     lines.append("sanitizer_matrix=" + json.dumps(sanitizer_matrix(full, macos_asan)))
     lines.append("windows_stdlib_matrix=" + json.dumps(windows_stdlib_matrix(full)))
     lines.append("windows_native_matrix=" + json.dumps(windows_native_matrix(full)))

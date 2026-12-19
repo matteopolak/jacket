@@ -1,0 +1,9 @@
+//! Lowering one function: analysis, frame, allocator, calls and the per-block loop.
+pub mod alloc;
+pub mod analysis;
+pub mod calls;
+pub mod cx;
+pub mod frame;
+pub mod lower;
+pub mod nulls;
+pub mod reference;

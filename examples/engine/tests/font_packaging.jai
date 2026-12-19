@@ -61,7 +61,8 @@ packaging_finds_each_face_a_scene_asks_for_once :: () {
 
     code := Packaging.packaged_fonts_code(faces);
 
-    expect(contains(code, tprint("add_packaged_font(*game.fonts, \"%\", 700, false, 0, \"%\", #run packaged_font_bytes(\"%\"));", family, Files.file_name(faces[0].file), faces[0].file)));
+    // The generated code spells the path as a string literal, so a Windows path has its backslashes doubled.
+    expect(contains(code, tprint("add_packaged_font(*game.fonts, \"%\", 700, false, 0, \"%\", #run packaged_font_bytes(\"%\"));", Packaging.escaped(family), Packaging.escaped(Files.file_name(faces[0].file)), Packaging.escaped(faces[0].file))));
 } @test
 
 packaging_refuses_a_font_whose_license_forbids_embedding :: () {

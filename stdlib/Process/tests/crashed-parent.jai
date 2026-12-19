@@ -5,6 +5,7 @@
 #import "String";
 #import "File_Utilities";
 P :: #import "Process";
+Extensions_System :: #import "Extensions/System";
 Posix_Api_Signals :: #import "internal/bindings/posix/signals";
 Posix_Api_Files :: #import "internal/bindings/posix/files";
 
@@ -31,7 +32,14 @@ main :: () {
     }
 
     file_delete(MARKER);
-    result, _, _, timed_out := P.run_command(get_path_of_running_executable(), "parent", timeout_ms = 10000);
+    // Under `--runner` the program is started by the runner, which `jacket test` names.
+    command: [..] string;
+    command.allocator = temp;
+
+    for split(Extensions_System.environment_variable("JACKET_TEST_RUNNER"), "\n",, temp) if it.count array_add(*command, it);
+
+    array_add(*command, get_path_of_running_executable(), "parent");
+    result, _, _, timed_out := P.run_command(..command, timeout_ms = 10000);
 
     assert(!timed_out && result.type == .SIGNALED && result.signal == 9);
 

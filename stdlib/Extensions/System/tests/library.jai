@@ -32,7 +32,17 @@ END
 
         assert(jaic.count > 0, "JAIC names the compiler this test builds with: run the test with `jacket test`, which sets it");
 
-        result := run(jaic, "-no_color", "-shared", source, "-exe", output);
+        // The library is built for the target the test runs on, which `jacket test` names when it is not the host.
+        command: [..] string;
+        command.allocator = temp;
+
+        array_add(*command, jaic, "-no_color");
+
+        for split(environment_variable("JACKET_TEST_TARGET_ARGS"), "\n",, temp) if it.count array_add(*command, it);
+
+        array_add(*command, "-shared", source, "-exe", output);
+
+        result := run(..command);
 
         defer free_run(*result);
 

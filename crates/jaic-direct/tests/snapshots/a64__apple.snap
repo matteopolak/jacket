@@ -1,0 +1,73 @@
+---
+source: crates/jaic-direct/tests/a64.rs
+---
+.globl _jaic_main
+.globl _memcpy
+.globl _memmove
+.globl _memset
+.globl _memcmp
+.globl _abort
+.globl _write
+.globl _sin
+.globl _sinf
+.globl _cos
+.globl _cosf
+.globl _floor
+.globl _floorf
+.globl _ceil
+.globl _ceilf
+.globl _round
+.globl _roundf
+.globl _trunc
+.globl _truncf
+.globl _nearbyint
+.globl _nearbyintf
+.globl _fma
+.globl _fmaf
+.globl ___divti3
+.globl ___udivti3
+.globl ___modti3
+.globl ___umodti3
+.globl ___fixdfti
+.globl ___fixunsdfti
+.globl ___floattidf
+.globl ___floatuntidf
+.globl ___floattisf
+.globl ___floatuntisf
+.section __TEXT,__text,regular,pure_instructions
+.p2align 4
+_scale.100:
+	stp	x29, x30, [sp, #-16]!
+	mov	x29, sp
+	sub	sp, sp, #0, lsl #12
+	sub	sp, sp, #0
+.L0_0:
+	mov	x16, x0
+	scvtf	d1, x16
+	fmul	d2, d1, d0
+	fmov	d0, d2
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+_jaic_main:
+	stp	x29, x30, [sp, #-16]!
+	mov	x29, sp
+	sub	sp, sp, #0, lsl #12
+	sub	sp, sp, #0
+.L0_1:
+	movz	x15, #16376, lsl #48
+	fmov	d0, x15
+	movz	x0, #6, lsl #0
+	bl	_scale.100
+	fcvtzs	x9, d0
+	movz	x10, #4, lsl #0
+	mov	x16, x9
+	mov	x17, x10
+	cbz	x17, .L0_2
+	sdiv	x11, x16, x17
+	mov	x0, x11
+	mov	sp, x29
+	ldp	x29, x30, [sp], #16
+	ret
+.L0_2:
+	brk	#1

@@ -273,6 +273,10 @@ A `file` or `module` predicate that rules out a test file also keeps it unbuilt,
 
 Tests and the programs they start get `JAIC`, the path of the `jaic` that `jacket test` is running with. A test that builds code with `jaic` reads it, and fails when it is not set: it does not look for `jaic` on the path.
 
+When the run builds for another target (`-os`, `-cpu` or `-target` after `--`), tests also get `JACKET_TEST_TARGET_ARGS`: those options, one per line, name then value. A test that builds a library or program to load or start from the test passes them to `jaic`, so it is built for the target the test runs on.
+
+With `--runner`, tests get `JACKET_TEST_RUNNER`: the runner's words, one per line. A test that starts its own executable puts them before it, because the host cannot start a program of another target. It is not set for a runner whose words hold `{exe}` or `{args}`.
+
 ### Which standard library
 
 Every `jaic` that `jacket test` starts gets `JAIC_STDLIB`. The first of these decides:
@@ -405,6 +409,8 @@ Environment variables:
 | Variable | Use |
 | --- | --- |
 | `JAIC` | set for tests: the `jaic` `jacket test` runs with |
+| `JACKET_TEST_RUNNER` | set for tests run with `--runner`: its words, one per line |
+| `JACKET_TEST_TARGET_ARGS` | set for tests of another target: its `-os`, `-cpu` and `-target` options, one per line |
 | `JAIC_STDLIB` | the standard library to use |
 | `TMPDIR` | the work folder |
 | `JACKET_TEST_DEPS_DIR` | the [dependency store](../maintainers/changing/tools/jacket-test.md#dependency-store) |

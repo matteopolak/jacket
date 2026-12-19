@@ -5,11 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "DWARF debug information for jaic's own code generators, written from jaic IR with gimli."
+description = "DWARF debug information for jaic's own code generators, written from jaic IR by an encoder of our own."
 
 [dependencies]
 jaic = { path = "../jaic" }
-gimli = { version = "0.33", default-features = false, features = ["std", "write"] }
 
 [lints]
 workspace = true

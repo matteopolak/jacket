@@ -44,6 +44,10 @@ env:
   CARGO_BUILD_WARNINGS: deny
   # A Rust test whose tool is missing fails here instead of skipping (`JACKET_TEST_REQUIRE_TOOLS`).
   JACKET_TEST_REQUIRE_TOOLS: '1'
+  # What the tests of the `direct` backend run programs and debug them with (Ubuntu packages): the
+  # debuggers, and on x86-64 the arm64 runner and cross C library. Every job that runs those tests installs them.
+  DEBUGGER_PACKAGES: gdb gdb-multiarch lldb
+  ARM64_RUNNER_PACKAGES: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross
   # GitHub refuses anonymous downloads from shared runners at times (a 403 on an archive URL), so
   # tools/toolkit/download.py authenticates to GitHub with the job's
   # read-only token. The corpus sandbox (tools/bench/sandbox.py) leaves it out.
@@ -83,6 +87,7 @@ jobs:
       stdlib_platforms: ${{ steps.select.outputs.stdlib_platforms }}
       sanitizer_matrix: ${{ steps.select.outputs.sanitizer_matrix }}
       tpde_matrix: ${{ steps.select.outputs.tpde_matrix }}
+      direct_matrix: ${{ steps.select.outputs.direct_matrix }}
       windows_stdlib_matrix: ${{ steps.select.outputs.windows_stdlib_matrix }}
       windows_native_matrix: ${{ steps.select.outputs.windows_native_matrix }}
       windows_cross_matrix: ${{ steps.select.outputs.windows_cross_matrix }}
@@ -398,7 +403,7 @@ jobs:
           font: 'false'
           # QEMU for the freestanding tests (qemu-system-misc has the AVR one), and llvm-ar for
           # the compiler-rt build below.
-          apt-packages: ${{ startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,')) && 'qemu-system-arm qemu-system-misc llvm' || '' }}
+          apt-packages: ${{ startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,')) && format('qemu-system-arm qemu-system-misc llvm {0} {1}', contains(matrix.parts, ',rust,') && env.DEBUGGER_PACKAGES || '', contains(matrix.parts, ',rust,') && matrix.architecture == 'x86_64' && env.ARM64_RUNNER_PACKAGES || '') || '' }}
       # The builds depend only on the pinned source list and the host, so a cache hit skips the
       # download and the compile.
       - if: ${{ (startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
@@ -494,7 +499,8 @@ jobs:
         env:
           JACKET_TEST_REQUIRE_DEBUGGERS: '1'
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then bash tools/ci/apt_install.sh gdb lldb; else sudo DevToolsSecurity -enable; fi
+          # shellcheck disable=SC2086 # a list of package names
+          if [ "$RUNNER_OS" = Linux ]; then bash tools/ci/apt_install.sh $DEBUGGER_PACKAGES; else sudo DevToolsSecurity -enable; fi
           cargo nextest run --profile ci -p jaic-cli --locked --test visualizers
       # The language server's scale tests with their time budget enforced. The project one needs
       # the pinned Focus sources, which the sharded run above does not fetch (there it skips with
@@ -1603,6 +1609,56 @@ jobs:
         run: |
           cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test native tpde
           cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test debug_info tpde
+  direct:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'direct')
+    # `-backend direct` (docs/maintainers/native/direct-backend.md): our own code generator, through the
+    # binary encoders and the object writers. The native tests that run the corpus, the regressions, the
+    # C ABI fixtures and the examples with it, its debug-information tests, and the whole-program tests of
+    # jaic-direct (x86-64 Linux natively, arm64 Linux under qemu, wasm under node 24). Runs when the crates
+    # that make its objects, or the driver, change (tools/ci/ci_changes.py).
+    name: direct (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.direct_matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      JAIC_STDLIB: ${{ github.workspace }}/stdlib
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          font: 'false'
+          apt-packages: ${{ env.ARM64_RUNNER_PACKAGES }} ${{ env.DEBUGGER_PACKAGES }}
+          alsa: 'true'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: '24'}
+      - uses: ./.github/actions/rust-cache
+      - uses: ./.github/actions/native-libs-cache
+        with:
+          helpers: 'true'
+      - name: Build the native helper libraries
+        run: bash tools/native_libs/ci_native_deps.sh full
+      - name: Build jaic
+        run: cargo build --locked -p jaic-cli
+      - name: Hello with -backend direct
+        run: |
+          printf '#import "Basic";\nmain :: () { print("Hello from direct!\\n"); }\n' > "$RUNNER_TEMP/hello.jai"
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/target/debug/jaic" hello.jai -backend direct -exe hello-direct -verbose 2>&1 | tee hello.log
+          grep -Eq '^ *backend +direct' hello.log
+          ./hello-direct | grep -qx 'Hello from direct!'
+      - name: direct tests
+        run: |
+          cargo nextest run --profile ci --locked -p jaic-cli --test native direct
+          cargo nextest run --profile ci --locked -p jaic-cli --test debug_info direct
+          cargo nextest run --profile ci --locked -p jaic-direct -p jaic-asm -p jaic-object -p jaic-codeview -p jaic-dwarf
+          cargo test --locked -p jaic-direct --test x64_programs --test wasm_programs -- --include-ignored
   sdl3:
     # SDL3 built from the pinned source on every platform, its installed SDK audited and the
     # layouts the bindings assert compiled by its C compiler (docs/extensions/sdl3.md).
@@ -2283,9 +2339,10 @@ jobs:
           "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json -- -O2 || status=1
           exit $status
       - name: Example project tests
-        # The tests of examples/ and the README's project, built and interpreted.
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && startsWith(matrix.shard, '1/') }}
-        run: JACKET="$(dirname "$JAIC")/jacket.exe" bash tools/ci/example_tests.sh
+        # The tests of examples/ and the README's project: built on the first shard, interpreted on the
+        # fourth, so neither leg carries both.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (startsWith(matrix.shard, '1/') || startsWith(matrix.shard, '4/')) }}
+        run: MODES="${{ startsWith(matrix.shard, '1/') && 'native' || 'interp' }}" JACKET="$(dirname "$JAIC")/jacket.exe" bash tools/ci/example_tests.sh
       - name: Complete pinned TOML decoder and encoder conformance
         if: ${{ !cancelled() && steps.build.outcome == 'success' && startsWith(matrix.shard, '1/') }}
         run: |

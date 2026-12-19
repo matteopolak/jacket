@@ -162,11 +162,40 @@ fn wide_integer_operations_match_with_tpde() {
     );
 }
 
+/// The same operations from our own code generator (docs/maintainers/native/direct-backend.md).
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn wide_integer_operations_match_with_direct() {
+    let dir = TempDir::new("native-wide-int-ops-direct");
+    let source = repo_root().join("tests/compiler/semantics/wide-int-ops.jai");
+    let (line, exe) = build_with(&dir, &source, "direct", "ops-direct");
+    let run = Command::new(&exe).output().unwrap();
+
+    assert_eq!(line, "direct");
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout),
+        expected_stdout(&source)
+    );
+}
+
 /// `string_to_int` and printing of the 128-bit integers build with Cranelift: parsing the largest
 /// `u128` and the smallest `s128`, and `stdlib/Basic/tests/wide-scalar-printing.jai`.
 #[test]
 fn wide_integer_text_builds_with_cranelift() {
-    let dir = TempDir::new("native-wide-int-text");
+    wide_text_builds_with("cranelift");
+}
+
+/// The same with our own code generator, which calls the soft-numbers procedures for the wide
+/// floats and does the 128-bit integers itself.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn wide_scalar_text_builds_with_direct() {
+    wide_text_builds_with("direct");
+}
+
+/// Parsing and printing the wide scalars with `backend`, which must not fall back.
+fn wide_text_builds_with(backend: &str) {
+    let dir = TempDir::new(&format!("native-wide-int-text-{backend}"));
     let parse = dir.join("parse.jai");
 
     std::fs::write(
@@ -184,9 +213,11 @@ main :: () {
 "#,
     )
     .unwrap();
-    let (line, exe) = build_with(&dir, &parse, "cranelift", "parse");
+    let (line, exe) = build_with(&dir, &parse, backend, "parse");
 
-    if cranelift_builds_here() {
+    if backend == "direct" {
+        assert_eq!(line, "direct");
+    } else if cranelift_builds_here() {
         assert!(
             line.starts_with("cranelift ") && !line.contains("fallback"),
             "{line}"
@@ -201,10 +232,14 @@ main :: () {
     );
 
     let printing = repo_root().join("stdlib/Basic/tests/wide-scalar-printing.jai");
-    let (line, exe) = build_with(&dir, &printing, "cranelift", "printing");
+    let (line, exe) = build_with(&dir, &printing, backend, "printing");
 
-    // The 128-bit integers are not what Cranelift refuses there.
+    // The 128-bit integers are not what Cranelift refuses there; `direct` never falls back.
     assert!(!line.contains("`s128`"), "{line}");
+
+    if backend == "direct" {
+        assert_eq!(line, "direct");
+    }
 
     let run = Command::new(&exe).output().unwrap();
     let expected = expected_stdout(&printing);
@@ -281,6 +316,13 @@ fn wide_integer_overflow_checks_report_each_overflow_with_tpde() {
     overflow_checks_report_each_overflow("tpde");
 }
 
+/// The same from our own code generator (docs/maintainers/native/direct-backend.md).
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn wide_integer_overflow_checks_report_each_overflow_with_direct() {
+    overflow_checks_report_each_overflow("direct");
+}
+
 fn overflow_checks_report_each_overflow(backend: &str) {
     let dir = TempDir::new(&format!("native-wide-int-overflow-{backend}"));
     let fixture = repo_root().join("tests/compiler/semantics/wide-int-overflow.jai");
@@ -319,7 +361,7 @@ fn overflow_checks_report_each_overflow(backend: &str) {
 
     assert!(build.status.success(), "{stderr}");
 
-    if backend == "tpde" || cranelift_builds_here() {
+    if backend != "cranelift" || cranelift_builds_here() {
         assert!(
             test_support::status::backend(&stderr)
                 .is_some_and(|b| b.starts_with(backend) && !b.contains("fallback")),

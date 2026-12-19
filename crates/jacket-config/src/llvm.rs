@@ -80,6 +80,28 @@ pub fn prefixes(baked: Option<&str>) -> Vec<PathBuf> {
     found
 }
 
+/// The program `name` (`llvm-dwarfdump`, `clang`) from the pinned LLVM install ([`bin_dirs`]), for
+/// the tests that read objects with LLVM's tools.
+///
+/// # Errors
+/// What to install and how to point at it, when no install has the program. A tool from another
+/// LLVM on `PATH` is never taken instead.
+pub fn tool(name: &str) -> Result<PathBuf, String> {
+    let program = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+
+    bin_dirs(None)
+        .into_iter()
+        .map(|dir| dir.join(&program))
+        .find(|path| path.is_file())
+        .ok_or_else(|| {
+            format!(
+                "`{name}` is needed from LLVM {MAJOR} and no install has it\n\
+                 note: install LLVM {MAJOR} (Debian: `apt install llvm-{MAJOR} clang-{MAJOR} lld-{MAJOR}`) \
+                 or point `LLVM_PREFIX` at one"
+            )
+        })
+}
+
 /// The `bin` directory of each of [`prefixes`], plus the one `llvm-config --bindir` names.
 pub fn bin_dirs(baked: Option<&str>) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = prefixes(baked).iter().map(|p| p.join("bin")).collect();

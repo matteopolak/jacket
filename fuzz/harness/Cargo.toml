@@ -10,12 +10,16 @@ license = "AGPL-3.0-or-later"
 [dependencies]
 arbitrary = "1"
 jaic = { path = "../../crates/jaic" }
+jaic-asm = { path = "../../crates/jaic-asm" }
 jaic-codec = { path = "../../crates/jaic-codec" }
 jaic-cranelift = { path = "../../crates/jaic-cranelift" }
 jaic-debug = { path = "../../crates/jaic-debug" }
 jaic-native = { path = "../../crates/jaic-native" }
+jaic-object = { path = "../../crates/jaic-object" }
+jaic-direct = { path = "../../crates/jaic-direct" }
 jai-wasm = { path = "../../crates/jai-wasm" }
 jai-language-server = { path = "../../crates/jai-language-server" }
 jacket_dep = { package = "jacket", path = "../../crates/jacket" }
 jacket-config = { path = "../../crates/jacket-config" }
+object = { version = "0.39", default-features = false, features = ["std", "read_core", "elf", "macho", "coff", "wasm"] }
 toml = "=1.2.1"

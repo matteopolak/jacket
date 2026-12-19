@@ -43,6 +43,7 @@ mod generate {
         let reason = match chosen {
             CodegenBackend::Llvm => None,
             CodegenBackend::Tpde => return tpde(program, options, path),
+            CodegenBackend::Direct => return direct(program, options, path),
             CodegenBackend::Cranelift => match cranelift(program, options, path)? {
                 Ok(objects) => {
                     jaic::progress::tool(
@@ -84,6 +85,35 @@ mod generate {
             ) => Ok(Err(e.to_string())),
             Err(jaic_cranelift::Error::Failed(message)) => Err(message),
         }
+    }
+
+    /// The `direct` backend's objects compiled from jaic IR (`-backend direct`). A build it cannot
+    /// write fails, naming the first instruction it refuses: it is only ever asked for by name.
+    ///
+    /// `direct` has no assembler for text, so the program's module assembly (`@Module_Asm`) goes
+    /// to LLVM's, the one `-backend llvm` parses it with, as an object of its own.
+    fn direct(
+        program: &mut Program,
+        options: &Options,
+        path: &Path,
+    ) -> Result<Vec<PathBuf>, String> {
+        let module_asm = std::mem::take(&mut program.module_asm);
+        let objects = jaic_direct::emit_objects(program, options, path).map_err(|e| e.to_string());
+        let mut objects = objects?;
+
+        if !module_asm.is_empty() {
+            let assembly = Program {
+                module_asm,
+                ..Program::default()
+            };
+            let asm_path = path.with_extension("module-asm.o");
+
+            object(&assembly, options, &asm_path)?;
+            objects.push(asm_path);
+        }
+
+        jaic::progress::tool("Backend", "direct", true);
+        Ok(objects)
     }
 
     /// TPDE's objects compiled from jaic IR (`-backend tpde`). A build it cannot write fails:

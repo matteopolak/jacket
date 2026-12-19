@@ -83,10 +83,28 @@ scripts_build_dir :: (ed: *Editor) -> string {
     return Script_Fs.join(ed.scripts.project, ".build");
 }
 
-// The executable builds write.
+// The executable builds write. Windows names an executable with `.exe`, which the compiler adds to a name without it.
 scripts_output :: (ed: *Editor) -> string {
-    if ed.scripts.output.count return ed.scripts.output;
-    return Script_Fs.join(scripts_build_dir(ed), "editor");
+    output := ed.scripts.output;
+    if !output.count output = Script_Fs.join(scripts_build_dir(ed), "editor");
+
+    #if OS == .WINDOWS {
+        if !ends_with_nocase(output, ".exe") output = tprint("%.exe", output);
+    }
+
+    return output;
+}
+
+// Where a build writes the new executable before it replaces `scripts_output`. The name keeps the executable's own
+// ending, so the compiler writes the file it was asked for.
+scripts_next :: (ed: *Editor) -> string {
+    output := scripts_output(ed);
+
+    #if OS == .WINDOWS {
+        return tprint("%.next.exe", slice(output, 0, output.count - 4));
+    } else {
+        return tprint("%.next", output);
+    }
 }
 
 // The file a reload saves the editor's state to.
@@ -144,6 +162,35 @@ scripts_tick :: (ed: *Editor) {
     if s.state == .OUT_OF_DATE && s.auto_build && !is_playing(ed) start_script_build(ed);
 }
 
+// The compiler that built this editor and the standard library it was given, fixed when the editor was compiled.
+SCRIPT_COMPILER :: #run Native_Sys.get_path_of_running_executable();
+SCRIPT_STDLIB :: #run tprint("%stdlib", Compiler.compiler_get_base_path());
+
+// The compiler that builds scripts, and an empty problem, or the reason there is none. `JAIC` names another compiler,
+// which finds its own standard library. Otherwise it is the compiler that built the editor, with the standard library
+// that compiler used, so the script build sees the same modules as the editor itself does; `JAIC_STDLIB` still wins
+// when it is set.
+script_compiler :: () -> compiler: string, problem: string {
+    named := Sys.environment_variable("JAIC");
+    if named.count return named, "";
+
+    if !Script_Fs.is_file(SCRIPT_COMPILER) {
+        return "", tprint("the compiler that built this editor, '%', is gone: set JAIC to the compiler to build scripts with", SCRIPT_COMPILER);
+    }
+
+    if !Sys.has_environment_variable("JAIC_STDLIB") {
+        if !Script_Fs.is_directory(SCRIPT_STDLIB) {
+            return "", tprint("the standard library this editor was built with, '%', is gone: set JAIC_STDLIB to the standard library to build scripts with", SCRIPT_STDLIB);
+        }
+
+        if !Sys.set_environment_variable("JAIC_STDLIB", SCRIPT_STDLIB) {
+            return "", "cannot pass the standard library to the compiler: set JAIC_STDLIB";
+        }
+    }
+
+    return SCRIPT_COMPILER, "";
+}
+
 // Starts building the editor with the project's scripts (Ctrl+R). Returns false when there is no
 // project or the compiler cannot be started. A build already running is left to finish.
 start_script_build :: (ed: *Editor) -> bool {
@@ -158,10 +205,17 @@ start_script_build :: (ed: *Editor) -> bool {
     Script_Fs.make_dir(scripts_build_dir(ed), parents = true);
 
     build_file := ifx s.build_file.count then s.build_file else tprint("%/build.jai", EDITOR_DIR);
-    next := tprint("%.next", scripts_output(ed));
-    jaic := Sys.environment_variable("JAIC");
+    next := scripts_next(ed);
+    jaic, problem := script_compiler();
 
-    if !jaic.count jaic = "jaic";
+    if problem.count {
+        set_script_errors(ed, "", problem);
+        s.state = .FAILED;
+        s.failed_stamp = scripts_stamp(s.project);
+        bump_structure(ed);
+
+        return false;
+    }
 
     s.text.count = 0;
     s.building_stamp = scripts_stamp(s.project);
@@ -242,7 +296,7 @@ finish_script_build :: (ed: *Editor, succeeded: bool) {
     }
 
     if succeeded {
-        next := tprint("%.next", scripts_output(ed));
+        next := scripts_next(ed);
         failure := Script_Fs.move(next, scripts_output(ed), overwrite = true);
 
         if Script_Fs.failed(failure) {
@@ -964,3 +1018,5 @@ Script_Process :: #import "Process";
 Script_Fs :: #import "Extensions/File";
 Json :: #import "Extensions/Json";
 Sys :: #import "Extensions/System";
+Native_Sys :: #import "System";
+Compiler :: #import "Compiler";

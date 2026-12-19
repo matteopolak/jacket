@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Differential testing: run each program through every jaic backend and require the same result.
 
-Usage: tools/differential/jaic_diff.py [--backends interp,native,native-O2,wasm,wasm-native] [--wasm BUNDLE] SET...
+Usage: tools/differential/jaic_diff.py [--backends interp,native,native-O2,native-direct,wasm,wasm-native] [--wasm BUNDLE] SET...
 Sets: corpus (tests/corpus/positive cases with a runtime expectation), stdlib (reviewed positive contracts), regressions (independent compiler/Extensions/ABI/graphics),
 gen:SEED:COUNT (COUNT programs from tools/differential/jaigen.py starting at
 SEED; reproduce one with `tools/differential/jaigen.py SEED`), or file paths.
@@ -10,6 +10,8 @@ Backends:
   interp     `jaic -interp`: the interpreter on the host OS
   native     `jaic` (LLVM, -O0) and run the executable
   native-O2  the same with -O2
+  native-direct  `jaic -backend direct` (our own code generator, docs/maintainers/native/direct-backend.md) and run the
+             executable; a program it refuses by name ("direct does not support ...") is a skip; only when asked for
   wasm       the browser engine (crates/jai-wasm in node, tools/differential/jaic_diff_wasm.ts): the interpreter compiled
              to wasm32, target OS .WASM, sandboxed host
   wasm-native  `jaic -os wasm` (LLVM, wasm64 with Wasi_Runtime) run by node's WASI
@@ -39,7 +41,7 @@ from toolkit.cli import add_jaic_argument
 
 from differential import jaic_sweep as sweep
 
-ALL_BACKENDS = ["interp", "native", "native-O2", "wasm", "wasm-native"]
+ALL_BACKENDS = ["interp", "native", "native-O2", "wasm", "wasm-native", "native-direct"]
 
 # Diagnostic codes (`DiagnosticKind::code` in crates/jaic-syntax/src/source.rs) with which the wasm engine
 # says a program needs something the sandbox lacks: they mean "cannot run here", never "ran
@@ -219,10 +221,12 @@ class Runner:
             return Result("compile error", note=err.strip()[:300])
         return self.classify(out, err, code)
 
-    def run_native(self, case, opt, wasm=False):
-        exe = self.work / "bin" / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', case.id)}-{opt}{'.wasm' if wasm else ''}"
+    def run_native(self, case, opt, wasm=False, direct=False):
+        exe = self.work / "bin" / f"{re.sub(r'[^A-Za-z0-9_.-]', '_', case.id)}-{opt}{'-direct' if direct else ''}{'.wasm' if wasm else ''}"
         exe.parent.mkdir(parents=True, exist_ok=True)
         target = ["-os", "wasm"] if wasm else []
+        if direct:
+            target = ["-backend", "direct"]
         bout, berr, bcode = self.capped([self.jaic, case.path, "-exe", exe, f"-{opt}", *target, *self.cache], case.path.parent)
         berr = COMPILE_WARNING.sub("", berr)
         if bcode != 0:
@@ -230,6 +234,8 @@ class Runner:
                 return Result("timeout" if berr == "timeout" else "memory", note=berr)
             if "runtime error" in berr:
                 return Result("runtime error", bout, berr, note="during compile-time execution")
+            if direct and "direct does not support" in berr:
+                return Result("unsupported", note=berr.strip().splitlines()[0][:200])
             if bcode == sweep.NO_MAIN_EXIT:
                 return Result("unsupported", note="no main: the program only runs at compile time")
             return Result("compile error", note=berr.strip()[:300])
@@ -270,6 +276,8 @@ class Runner:
                 results[b] = self.run_native(case, "O0")
             elif b == "native-O2":
                 results[b] = self.run_native(case, "O2")
+            elif b == "native-direct":
+                results[b] = self.run_native(case, "O0", direct=True)
             elif b == "wasm-native":
                 results[b] = self.run_native(case, "O0", wasm=True)
             elif b == "wasm":
@@ -353,7 +361,7 @@ def add_backend_arguments(ap):
 
 def chosen_backends(a):
     backends = a.backends.split(",") if a.backends else [b for b in ALL_BACKENDS
-                                                        if (b != "wasm" or a.wasm) and b != "wasm-native"]
+                                                        if (b != "wasm" or a.wasm) and b not in ("wasm-native", "native-direct")]
     for b in backends:
         if b not in ALL_BACKENDS:
             sys.exit(f"unknown backend {b}")

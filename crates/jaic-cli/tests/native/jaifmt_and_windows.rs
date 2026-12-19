@@ -4,7 +4,7 @@ use std::process::Command;
 
 use test_support::{TempDir, toolchain};
 
-use super::{build_and_run, exe_path, formatter_fixtures, jaic, repo_root};
+use super::{build_and_run, build_and_run_with, exe_path, formatter_fixtures, jaic, repo_root};
 
 /// Whether a Windows crash runtime library is anywhere jaic looks for one: beside its source, in
 /// the compiler's cache of built runtimes, or in a `native-libs` folder under the build output.
@@ -578,11 +578,21 @@ fn interpreted_threads() {
 /// `llvm-pdbutil` (part of the LLVM release CI installs; required when `CI` is set).
 #[test]
 fn msvc_builds_write_a_pdb() {
+    pdb_is_written(&[], "native-pdb");
+}
+
+/// The same for the `direct` code generator's `CodeView`.
+#[test]
+fn direct_msvc_builds_write_a_pdb() {
+    pdb_is_written(&["-backend", "direct"], "native-pdb-direct");
+}
+
+fn pdb_is_written(args: &[&str], name: &str) {
     if !cfg!(all(windows, target_env = "msvc")) {
         return;
     }
 
-    let dir = TempDir::new("native-pdb");
+    let dir = TempDir::new(name);
     let source = dir.join("pdb_lines.jai");
 
     std::fs::write(
@@ -598,7 +608,7 @@ fn msvc_builds_write_a_pdb() {
     .unwrap();
     let pdb = dir.join("pdb_lines.pdb");
     let _ = std::fs::remove_file(&pdb);
-    let output = build_and_run(&source, &dir, "pdb_lines").unwrap();
+    let output = build_and_run_with(&source, &dir, "pdb_lines", args).unwrap();
 
     assert_eq!(
         String::from_utf8_lossy(&output.stdout).replace('\r', ""),
@@ -638,6 +648,7 @@ fn msvc_builds_write_a_pdb() {
 
     let _ = std::fs::remove_file(&pdb);
     let build = jaic()
+        .args(args)
         .arg(&source)
         .arg("-no_debug_info")
         .arg("-exe")

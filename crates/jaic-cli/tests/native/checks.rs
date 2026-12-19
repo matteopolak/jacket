@@ -4,13 +4,25 @@ use std::process::Command;
 use jaic_toolchain::quiet_crash;
 use test_support::TempDir;
 
-use super::{build_and_run, build_and_run_with, exe_path, jaic, repo_root};
+use super::{build_and_run_with, exe_path, jaic, repo_root};
 
 /// Arithmetic overflow checks in a native build: `Build_Options.arithmetic_overflow_check` on a
 /// workspace that writes an executable, and `#no_aoc` switching them off again.
 #[test]
 fn arithmetic_overflow_checks() {
-    let dir = TempDir::new("native-overflow");
+    arithmetic_overflow_checks_with(&[]);
+}
+
+/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn arithmetic_overflow_checks_with_direct() {
+    arithmetic_overflow_checks_with(&["-backend", "direct"]);
+}
+
+/// [`arithmetic_overflow_checks`] with the extra `jaic` arguments `args`.
+fn arithmetic_overflow_checks_with(args: &[&str]) {
+    let dir = TempDir::new(&format!("native-overflow{}", args.join("")));
     // (name, mode, body of main, run succeeds, stdout, text stderr must contain)
     let cases: [(&str, &str, &str, bool, &str, &str); 9] = [
         (
@@ -118,7 +130,12 @@ END
             ),
         )
         .unwrap();
-        let build = jaic().arg(&meta).current_dir(&dir).output().unwrap();
+        let build = jaic()
+            .args(args)
+            .arg(&meta)
+            .current_dir(&dir)
+            .output()
+            .unwrap();
 
         assert!(
             build.status.success(),
@@ -148,60 +165,170 @@ END
     }
 }
 
+/// Failing checks: (name, body of `main`, the report's line, its message).
+const CHECK_CASES: [(&str, &str, u32, &str); 7] = [
+    (
+        "bounds",
+        "a: [3] int;\n    i := 5 + a[0];\n    print(\"%\\n\", a[i]);",
+        7,
+        "array bounds check failed: index 5 is outside an array of 3 elements",
+    ),
+    (
+        "cast",
+        "w := 300 + get_command_line_arguments().count;\n    c := cast(u8) w;\n    print(\"%\\n\", c);",
+        6,
+        "cast of 301 to `u8` overflows",
+    ),
+    (
+        "switch",
+        "c := cast(Color) (6 + get_command_line_arguments().count);\n    if #complete c == {\n        case .RED; print(\"red\\n\");\n        case .GREEN; print(\"green\\n\");\n    }",
+        6,
+        "no case of the `#complete` switch matches its value, 7",
+    ),
+    (
+        "divide",
+        "z := get_command_line_arguments().count - 1;\n    print(\"%\\n\", 7 / z);",
+        6,
+        "integer division by zero",
+    ),
+    (
+        "null_read",
+        "p: *int;\n    v := p.*;\n    print(\"%\\n\", v);",
+        6,
+        "null pointer dereference: read through a null pointer",
+    ),
+    (
+        "null_member",
+        "p: *Pair;\n    v := p.b;\n    print(\"%\\n\", v);",
+        6,
+        "null pointer dereference: read at address 0x8, just past null (a member of a null struct pointer?)",
+    ),
+    (
+        "null_member_write",
+        "p: *Pair;\n    p.b = 3;\n    print(\"%\\n\", p);",
+        6,
+        "null pointer dereference: write at address 0x8, just past null (a member of a null struct pointer?)",
+    ),
+];
+
+/// Writes the check case `name` with `body` as its `main` to `dir`.
+fn write_check_case(dir: &TempDir, name: &str, body: &str) -> std::path::PathBuf {
+    let source = dir.join(format!("{name}.jai"));
+
+    std::fs::write(
+        &source,
+        format!("#import \"Basic\";\nColor :: enum {{ RED; GREEN; }}\nPair :: struct {{ a: int; b: int; }}\nmain :: () {{\n    {body}\n}}\n"),
+    )
+    .unwrap();
+    source
+}
+
+/// Our own code generator reports each failed check exactly as Cranelift does: the same
+/// message, the file spelled the same way (`jaic::display_path`), the same output and exit
+/// status. x86-64 runs here; arm64 under `qemu-aarch64` with the cross C library.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn failed_checks_match_cranelift_with_direct() {
+    checks_match_cranelift(&[("x86_64-linux-gnu", &[]), ("aarch64-linux-gnu", &[])]);
+}
+
+/// Each `CHECK_CASES` program built for each target with Cranelift and with direct, run, and
+/// compared; `(target, cases left out)`.
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn checks_match_cranelift(targets: &[(&str, &[&str])]) {
+    let dir = TempDir::new("native-checks-match");
+    let runner = |target: &str, exe: &std::path::Path| match target {
+        "aarch64-linux-gnu" => {
+            let mut qemu = Command::new("qemu-aarch64");
+
+            qemu.args(["-L", "/usr/aarch64-linux-gnu"]).arg(exe);
+            qemu
+        }
+        _ => Command::new(exe),
+    };
+
+    assert!(
+        Command::new("qemu-aarch64")
+            .arg("--version")
+            .output()
+            .is_ok()
+            && std::path::Path::new("/usr/aarch64-linux-gnu/lib").is_dir(),
+        "arm64 runs need qemu-aarch64 and the arm64 C library \
+         (Debian: `apt install qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross`)"
+    );
+
+    for &(target, left_out) in targets {
+        for (name, body, line, _) in CHECK_CASES {
+            if left_out.contains(&name) {
+                continue;
+            }
+
+            let source = write_check_case(&dir, name, body);
+            let mut runs = Vec::new();
+
+            for backend in ["cranelift", "direct"] {
+                let exe = dir.join(format!("{name}-{target}-{backend}"));
+                let build = jaic()
+                    .args(["-backend", backend, "-target", target, "-exe"])
+                    .arg(&exe)
+                    .arg(&source)
+                    .current_dir(dir.path())
+                    .output()
+                    .unwrap();
+
+                assert!(
+                    build.status.success(),
+                    "{name} for {target} with {backend}: {}",
+                    String::from_utf8_lossy(&build.stderr)
+                );
+
+                let run = quiet_crash::quiet(&mut runner(target, &exe))
+                    .output()
+                    .unwrap();
+
+                runs.push((
+                    run.status.code(),
+                    String::from_utf8_lossy(&run.stdout).into_owned(),
+                    String::from_utf8_lossy(&run.stderr).into_owned(),
+                ));
+            }
+
+            assert!(
+                runs[0]
+                    .2
+                    .starts_with(&format!("{name}.jai:{line}: error: ")),
+                "{name} for {target}: Cranelift's report {:?}",
+                runs[0].2
+            );
+            assert_eq!(
+                runs[0], runs[1],
+                "{name} for {target}: Cranelift, then direct"
+            );
+        }
+    }
+}
+
 /// A failed check in a built executable says what failed and where (through `Runtime_Support`'s
 /// `runtime_support_check_failed`), with the interpreter's wording, before it stops.
 #[test]
 fn failed_checks_say_what_and_where() {
-    let dir = TempDir::new("native-checks");
-    // (name, body of main, the report's line, its message)
-    let cases: [(&str, &str, u32, &str); 6] = [
-        (
-            "bounds",
-            "a: [3] int;\n    i := 5 + a[0];\n    print(\"%\\n\", a[i]);",
-            7,
-            "array bounds check failed: index 5 is outside an array of 3 elements",
-        ),
-        (
-            "cast",
-            "w := 300 + get_command_line_arguments().count;\n    c := cast(u8) w;\n    print(\"%\\n\", c);",
-            6,
-            "cast of 301 to `u8` overflows",
-        ),
-        (
-            "switch",
-            "c := cast(Color) (6 + get_command_line_arguments().count);\n    if #complete c == {\n        case .RED; print(\"red\\n\");\n        case .GREEN; print(\"green\\n\");\n    }",
-            6,
-            "no case of the `#complete` switch matches its value, 7",
-        ),
-        (
-            "divide",
-            "z := get_command_line_arguments().count - 1;\n    print(\"%\\n\", 7 / z);",
-            6,
-            "integer division by zero",
-        ),
-        (
-            "null_read",
-            "p: *int;\n    v := p.*;\n    print(\"%\\n\", v);",
-            6,
-            "null pointer dereference: read through a null pointer",
-        ),
-        (
-            "null_member",
-            "p: *Pair;\n    v := p.b;\n    print(\"%\\n\", v);",
-            6,
-            "null pointer dereference: read at address 0x8, just past null (a member of a null struct pointer?)",
-        ),
-    ];
+    failed_checks_say_what_and_where_with(&[]);
+}
 
-    for (name, body, line, message) in cases {
-        let source = dir.join(format!("{name}.jai"));
+/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn failed_checks_say_what_and_where_with_direct() {
+    failed_checks_say_what_and_where_with(&["-backend", "direct"]);
+}
 
-        std::fs::write(
-            &source,
-            format!("#import \"Basic\";\nColor :: enum {{ RED; GREEN; }}\nPair :: struct {{ a: int; b: int; }}\nmain :: () {{\n    {body}\n}}\n"),
-        )
-        .unwrap();
-        let output = build_and_run(&source, &dir, name).unwrap();
+/// [`failed_checks_say_what_and_where`] with the extra `jaic` arguments `args`.
+fn failed_checks_say_what_and_where_with(args: &[&str]) {
+    let dir = TempDir::new(&format!("native-checks{}", args.join("")));
+
+    for (name, body, line, message) in CHECK_CASES {
+        let source = write_check_case(&dir, name, body);
+        let output = build_and_run_with(&source, &dir, name, args).unwrap();
         let err = String::from_utf8_lossy(&output.stderr);
 
         assert!(!output.status.success(), "{name}: ran to the end\n{err}");
@@ -221,7 +348,7 @@ fn failed_checks_say_what_and_where() {
         "divisor: u64;\nmain :: () {\n    hi: u64 = 0;\n    lo: u64 = 7;\n    d := divisor;\n    #asm { div hi, lo, d; }\n}\n",
     )
     .unwrap();
-    let output = build_and_run(&source, &dir, "asm_divide").unwrap();
+    let output = build_and_run_with(&source, &dir, "asm_divide", args).unwrap();
     let err = String::from_utf8_lossy(&output.stderr);
 
     assert!(
@@ -262,7 +389,12 @@ END
 "#,
     )
     .unwrap();
-    let build = jaic().arg(&meta).current_dir(&dir).output().unwrap();
+    let build = jaic()
+        .args(args)
+        .arg(&meta)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
 
     assert!(
         build.status.success(),
@@ -288,6 +420,19 @@ END
 /// the interpreter and in native code at `-O0` and `-O2`.
 #[test]
 fn null_checks_skipped_after_a_check_still_catch_changes() {
+    null_checks_with(&[("-O0", &["-O0"]), ("-O2", &["-O2"])]);
+}
+
+/// The same with our own code generator, which writes unoptimized code only.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn null_checks_skipped_after_a_check_still_catch_changes_with_direct() {
+    null_checks_with(&[("direct", &["-backend", "direct"])]);
+}
+
+/// [`null_checks_skipped_after_a_check_still_catch_changes`] for the native builds `builds`
+/// (a label and the extra `jaic` arguments).
+fn null_checks_with(builds: &[(&str, &[&str])]) {
     let dir = TempDir::new("native-null-elision");
     // (name, body of main, the failing line (0: runs to the end), stdout)
     let cases: [(&str, &str, u32, &str); 11] = [
@@ -374,17 +519,14 @@ fn null_checks_skipped_after_a_check_still_catch_changes() {
             .current_dir(&dir)
             .output()
             .unwrap();
-        let outputs = [
-            ("interp", interpreted),
-            (
-                "-O0",
-                build_and_run_with(&source, &dir, name, &["-O0"]).unwrap(),
-            ),
-            (
-                "-O2",
-                build_and_run_with(&source, &dir, name, &["-O2"]).unwrap(),
-            ),
-        ];
+        let mut outputs = vec![("interp", interpreted)];
+
+        for &(label, args) in builds {
+            outputs.push((
+                label,
+                build_and_run_with(&source, &dir, &format!("{name}{label}"), args).unwrap(),
+            ));
+        }
 
         for (backend, output) in outputs {
             let err = String::from_utf8_lossy(&output.stderr);

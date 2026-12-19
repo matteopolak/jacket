@@ -2,10 +2,11 @@
 
 ## [Unreleased]
 
-The language server, incremental builds and a game engine lead this release, which also builds for Android and adds a Zed extension.
+An experimental `-backend direct` code generator, the language server, incremental builds and a game engine lead this release, which also builds for Android and adds a Zed extension.
 
 ### Highlights
 
+- Experimental `-backend direct` builds take 2x fewer instructions than Cranelift, 3.5x fewer than LLVM `-O0`, 1.1x fewer than TPDE.
 - The language server rechecks edits in projects with a build program over 100x cheaper and holds 1.5x less memory.
 - VS Code debugs `#run` code, metaprograms and `#insert` text with breakpoints.
 - `jacket build` and `jacket run` are incremental: a warm build of the editor example costs 51% fewer instructions.
@@ -55,6 +56,7 @@ Compile-time code catches heap overruns.
 #### Targets
 
 - `-os android` builds for arm64 and x86-64 Android, and `jacket build --target android` writes an APK.
+- `-backend direct` is our own unoptimized code generator for x86-64, arm64 and wasm; it names unsupported constructs ([direct backend](docs/maintainers/native/direct-backend.md)).
 - `jacket build --target web` builds a wasm32 program or a build file's program with its page; `--target web64` uses Memory64.
 - `Input` reads keys, text and wheel from the page's canvas on wasm, and `get_mouse_pointer_position` reads the pointer.
 - FreeType works in wasm32 and wasm64 programs, and a wasm build links C libraries built for its memory width.
@@ -132,6 +134,7 @@ Large projects no longer slow down with their size.
 - An x86-64 Android `long double` travels in one `xmm` register, as Clang passes it, not two integer registers.
 - A call into an overload set is matched only against the overloads that can take its arguments.
 - The language server finishes indexing projects whose build program adds code, such as the Focus editor.
+- A returned array literal of structs with `[] T` fields is static data; Focus no longer crashes closing a file.
 - The language server's indexing progress names what it is doing and moves with the work, not stuck at 0%.
 - A cross-target build compiles its host-side compile-time code once, not once per `#run`.
 - A build program's workspaces use the `-target` given on the command line.

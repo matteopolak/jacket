@@ -1,6 +1,7 @@
 Android (importing it): does not compile alone: #assert failed: Android requires its documented native platform
 Debug_Info/module.jai: rerun cycle ()
 Extensions/Android_App (importing it): does not compile alone: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Font/module.jai: the polymorphic struct of `Table(u64, Glyph, null, null, 70, true)`
 Extensions/Geometry/module.jai: the polymorphic struct of `Mat(2, float32, false)`
 Extensions/Time/module.jai: the polymorphic struct of `Inline_Stack(Build_Frame, 16)`
 Extensions/UI/module.jai: cannot be written: a constant pointing at the global `frozen`

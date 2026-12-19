@@ -1,0 +1,22 @@
+[package]
+name = "jaic-codeview"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "CodeView debug information for jaic's own code generators, written through the object sink from the records DWARF uses."
+
+[dependencies]
+jaic = { path = "../jaic" }
+jaic-native = { path = "../jaic-native" }
+jaic-dwarf = { path = "../jaic-dwarf" }
+jaic-object = { path = "../jaic-object" }
+
+[dev-dependencies]
+jacket-config = { path = "../jacket-config" }
+object = { version = "0.39", default-features = false, features = ["std", "read_core", "coff"] }
+test-support = { path = "../test-support", features = ["compiler"] }
+
+[lints]
+workspace = true

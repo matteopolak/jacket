@@ -8,7 +8,9 @@
 //!
 //! Rounding is to nearest, ties to even, everywhere. A conversion keeps a NaN's sign and the top
 //! bits of its payload and makes it quiet, as the hardware does; an operation on a NaN gives
-//! back the first NaN operand, quieted, and an invalid one (`0 / 0`) the default quiet NaN.
+//! back the first NaN operand, quieted, and an invalid one (`0 / 0`) the default quiet NaN. The
+//! x87 unit differs in two ways, which `arith` follows: of two NaN operands it returns the one
+//! with the larger significand (the positive one if they are equal), and its default NaN ("real indefinite") is negative.
 use std::cmp::Ordering;
 
 /// A `long double` format wider than `f64`.
@@ -775,6 +777,10 @@ pub fn arith(fmt: WideFloat, op: Arith, a: &Bytes, b: &Bytes) -> Bytes {
         Arith::Mul => mul(x, y, p),
         Arith::Div => div(x, y, p),
     };
+    let n = match (fmt, n) {
+        (WideFloat::X87, DEFAULT_NAN) => Num::Nan(true, 0),
+        _ => n,
+    };
 
     encode(fmt, n)
 }
@@ -1065,6 +1071,39 @@ mod tests {
         let q = arith(WideFloat::Binary128, Arith::Div, &zero, &zero);
 
         assert_eq!(bits(q), 0x7fff_8000_0000_0000_0000_0000_0000_0000);
+    }
+
+    #[test]
+    fn x87_default_nan_is_negative_and_the_larger_nan_wins() {
+        let x87 = |hi: u16, sig: u64| -> Bytes {
+            ((u128::from(hi) << 64) | u128::from(sig)).to_le_bytes()
+        };
+        let zero = x87(0, 0);
+        let inf = x87(0x7fff, 1 << 63);
+        let snan = |n: u64| x87(0x7fff, (1 << 63) | n);
+        let default = (0xffff, 0xc000_0000_0000_0000);
+        let fields = |b: Bytes| ((bits(b) >> 64) as u16, bits(b) as u64);
+
+        // Invalid operations give the negative "real indefinite".
+        assert_eq!(
+            fields(arith(WideFloat::X87, Arith::Mul, &zero, &inf)),
+            default
+        );
+        assert_eq!(
+            fields(arith(WideFloat::X87, Arith::Div, &zero, &zero)),
+            default
+        );
+        // Of two NaNs the larger significand wins, quieted; equal ones prefer the positive.
+        let r = arith(WideFloat::X87, Arith::Mul, &snan(1), &snan(2));
+
+        assert_eq!(fields(r), (0x7fff, 0xc000_0000_0000_0002));
+        let r = arith(WideFloat::X87, Arith::Add, &snan(2), &snan(1));
+
+        assert_eq!(fields(r), (0x7fff, 0xc000_0000_0000_0002));
+        let neg = x87(0xffff, (1 << 63) | 1);
+        let r = arith(WideFloat::X87, Arith::Div, &neg, &snan(1));
+
+        assert_eq!(fields(r), (0x7fff, 0xc000_0000_0000_0001));
     }
 
     #[test]

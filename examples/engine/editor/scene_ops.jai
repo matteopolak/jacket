@@ -181,12 +181,15 @@ set_field_bytes :: (ed: *Editor, target: Edit_Target, field: Field, bytes: [] u8
     return true;
 }
 
-// Sets an INT or FLOAT field from a number.
+// Sets an INT or FLOAT field from a number. Returns false for a field that is not one (a vector is
+// `set_field_vector`'s).
 set_field_number :: (ed: *Editor, target: Edit_Target, field: Field, value: float64) -> bool {
     base := target_base(ed.game, target);
     if !base return false;
 
     scratch: [8] u8;
+    if field.size > scratch.count return false;
+
     scratch_field := field;
     scratch_field.offset = 0;
     write_number(scratch_field, scratch.data, value);

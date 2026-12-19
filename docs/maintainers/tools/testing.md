@@ -54,7 +54,7 @@ Options: `--filter`, `--verbose`, `--timeout`, `--jobs`, `--memory-limit GIB` (d
 - CI runs `corpus negative regressions examples` in the `test` job's `diff` part, the sets `tools/dev/build_pgo.py` trains the release compiler on, so a rejected program fails there before a release build does.
 - `upstream` needs `PYTHONPATH=tools python3 tools/fetch_upstreams.py` first.
 - `cargo test -p jaic-cli --test integration examples::` checks every program in `examples/` for each OS its row in `PROGRAMS` lists. A new example fails until it has a row and a case in `tests/corpus/examples.json`.
-- The examples' own tests (`[test] paths` in `examples/jacket.toml`) and the README's project run with `bash tools/ci/example_tests.sh`, built and interpreted, on every CI platform; the engine's rendering tests load wgpu-native, which CI's `native-libs-cache` action fetches (`tools/bindings/fetch_wgpu_native.py` does it by hand).
+- The examples' own tests (`[test] paths` in `examples/jacket.toml`) and the README's project run with `bash tools/ci/example_tests.sh`, built and interpreted, on every CI platform (`MODES=native` or `MODES=interp` runs one; Windows x64 builds them on the first stdlib shard and interprets them on the fourth); the engine's rendering tests load wgpu-native, which CI's `native-libs-cache` action fetches (`tools/bindings/fetch_wgpu_native.py` does it by hand).
 
 Adding cases:
 

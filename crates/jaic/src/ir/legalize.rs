@@ -139,6 +139,15 @@ pub fn first_gap(program: &Program, caps: &Capabilities) -> Option<(String, Gap)
     None
 }
 
+/// The construct `inst` is that `caps` leave out, if any: what [`first_gap`] looks for, one
+/// instruction at a time, for a backend that walks the instructions anyway.
+pub fn inst_gap(inst: &Inst, caps: &Capabilities, program: &Program) -> Option<Gap> {
+    match inst {
+        Inst::Intrinsic(_) => gap_of(inst, *caps, &program.soft_float_routines),
+        _ => None,
+    }
+}
+
 fn gap_of(inst: &Inst, caps: Capabilities, routines: &HashMap<String, FuncId>) -> Option<Gap> {
     match inst {
         Inst::Intrinsic(call) => match call.op {
@@ -266,12 +275,20 @@ pub fn legalize_func<'a>(
     little: bool,
     routines: &dyn Fn(&str) -> Option<FuncId>,
 ) -> Cow<'a, Func> {
-    let halves = !caps.int128 && little && needs_halves(func);
-    let soft = func
-        .blocks
-        .iter()
-        .flat_map(|b| &b.insts)
-        .any(|i| soft_call(i, caps, routines).is_some());
+    let split = !caps.int128 && little;
+    let (mut halves, mut soft) = (false, false);
+
+    // One walk, looking only at intrinsics, which most functions have none of.
+    for block in &func.blocks {
+        for inst in &block.insts {
+            if !matches!(inst, Inst::Intrinsic(_)) {
+                continue;
+            }
+
+            halves |= split && as_halves(inst).is_some();
+            soft |= !soft && soft_call(inst, caps, routines).is_some();
+        }
+    }
 
     if !halves && !soft {
         return Cow::Borrowed(func);
@@ -352,13 +369,6 @@ fn call_soft_routines(
 
         block.insts = emit.out;
     }
-}
-
-fn needs_halves(func: &Func) -> bool {
-    func.blocks
-        .iter()
-        .flat_map(|b| &b.insts)
-        .any(|inst| as_halves(inst).is_some())
 }
 
 fn as_halves(inst: &Inst) -> Option<(&IntrinsicInst, WideIntOp, bool)> {

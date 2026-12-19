@@ -1,6 +1,7 @@
 Android (importing it): does not compile alone: #assert failed: Android requires its documented native platform
 Debug_Info/module.jai: rerun cycle ()
 Extensions/Android_App (importing it): does not compile alone: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Font/module.jai: the polymorphic struct of `Table(u64, Glyph, null, null, 70, true)`
 Extensions/Geometry/module.jai: the polymorphic struct of `Mat(2, float32, false)`
 Extensions/Io_Uring (importing it): does not compile alone: #assert failed: Extensions/Io_Uring is Linux only: io_uring is a Linux kernel interface
 Extensions/SDL3 (importing it): does not compile alone: error during compile-time execution: this build has no compiler workspaces (Compiler module)

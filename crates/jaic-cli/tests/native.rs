@@ -15,10 +15,16 @@ mod c_abi;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 #[path = "native/c_abi_android.rs"]
 mod c_abi_android;
+#[path = "native/c_abi_msvc.rs"]
+mod c_abi_msvc;
 #[path = "native/checks.rs"]
 mod checks;
 #[path = "native/constants.rs"]
 mod constants;
+// Unix shell stand-ins for the linker and the assembler.
+#[cfg(all(unix, target_arch = "x86_64"))]
+#[path = "native/direct_foreign_objects.rs"]
+mod direct_foreign_objects;
 #[path = "native/fibers_and_options.rs"]
 mod fibers_and_options;
 mod formatter_fixtures;
@@ -183,6 +189,34 @@ fn corpus_runs_natively_with_cranelift() {
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn corpus_runs_natively_with_tpde() {
     corpus_runs_natively_with("native-corpus-tpde", &["-backend", "tpde"]);
+}
+
+/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn corpus_runs_natively_with_direct() {
+    corpus_runs_natively_with("native-corpus-direct", &["-backend", "direct"]);
+}
+
+/// The same for x86-64 Android with our own code generator: linked statically against the NDK's
+/// bionic, so the program runs on this Linux kernel without Android's dynamic linker. Needs the
+/// Android NDK (docs/targets/android.md: `ANDROID_NDK_HOME`); without it every build fails
+/// saying how to install it.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[ignore = "needs the Android NDK (docs/targets/android.md); run with --run-ignored all"]
+fn corpus_runs_natively_for_android_with_direct() {
+    corpus_runs_natively_with(
+        "native-corpus-android-direct",
+        &[
+            "-backend",
+            "direct",
+            "-target",
+            "x86_64-linux-android",
+            "-link_arg",
+            "-static",
+        ],
+    );
 }
 
 /// Every corpus case the interpreter passes, built natively with `args` and run, passes too.
@@ -547,6 +581,20 @@ fn compiler_and_abi_regressions_run_natively_with_cranelift() {
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn compiler_and_abi_regressions_run_natively_with_tpde() {
     regressions_run_natively_with("native-stdlib-tests-tpde", &["-backend", "tpde"]);
+}
+
+/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn compiler_and_abi_regressions_run_natively_with_direct() {
+    regressions_run_natively_with("native-stdlib-tests-direct", &["-backend", "direct"]);
+}
+
+/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn examples_run_the_same_with_direct() {
+    examples_run_the_same_with("direct");
 }
 
 /// Every program of `examples/` that prints the same each run behaves the same built with

@@ -1,7 +1,7 @@
-// test: only(.MACOS,.WINDOWS)
+// test: only(.MACOS,.WINDOWS) needs(.AUDIO_DEVICE)
 // Ours: the Audio_Device on the system's own audio API (CoreAudio, WASAPI). Opens the default output, plays 0.3 s
-// of a quiet tone, counts what the producer was asked for, and checks that closing frees everything. A host with no
-// output device reports it through `error` and the test passes, as Sound_Player's device tests do; waits are bounded.
+// of a quiet tone, counts what the producer was asked for, and checks that closing frees everything. It plays through
+// the system's output, so it runs only with `--needs audio_device`; waits are bounded.
 #import "Basic";
 #import "Math";
 CT :: #import "Extensions/Testing";

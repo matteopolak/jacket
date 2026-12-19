@@ -21,6 +21,9 @@
 //! to be in the first page: 0 means `p` itself is a real address.
 use super::{BlockId, Func, Inst, Ty, Val, inst_vals, term_uses};
 
+#[cfg(debug_assertions)]
+mod reference;
+
 /// The null-check state of one function while it is lowered.
 pub struct NullChecks {
     /// The function checks its accesses at all.
@@ -65,10 +68,16 @@ pub struct NullChecks {
     epoch: u32,
     /// The block being lowered.
     block: u32,
+    /// Room for the addresses that loads and stores of pointers name directly, while a function
+    /// is read.
+    direct: Vec<Val>,
+    /// Room for which values' uses let an address escape, and which slots that makes escape.
+    escapes: Vec<bool>,
+    escaped: Vec<bool>,
 }
 
 /// Dominance and the state of the tracked variables at the start of each block.
-#[derive(Default)]
+#[derive(Default, PartialEq, Debug)]
 struct Flow {
     /// Per block: preorder number in the dominator tree, and the last number below it
     /// (`u32::MAX` for an unreachable block).
@@ -108,43 +117,91 @@ const MAX_FLOW_ENTRIES: usize = 1 << 22;
 impl NullChecks {
     /// The state at the start of `func`. A function without null checks keeps no facts.
     pub fn new(func: &Func) -> Self {
-        let enabled = func.null_checks;
-        let (vals, slots) = if enabled {
-            (func.vals.len(), func.slots.len())
-        } else {
-            (0, 0)
-        };
-        let mut facts = NullChecks {
-            enabled,
-            fixed: vec![false; vals],
-            slot_addr: vec![0; vals],
-            constant: vec![None; vals],
-            derived: vec![(0, 0); vals],
-            track: vec![0; slots],
+        let mut facts = NullChecks::new_empty();
+
+        facts.renew(func);
+        facts
+    }
+
+    /// No function's facts yet.
+    fn new_empty() -> Self {
+        NullChecks {
+            enabled: false,
+            fixed: Vec::new(),
+            slot_addr: Vec::new(),
+            constant: Vec::new(),
+            derived: Vec::new(),
+            track: Vec::new(),
             flow: Flow::default(),
-            learned: vec![UNKNOWN; vals],
-            accessed: vec![0; vals],
-            accessed_at: vec![0; vals],
-            heads: vec![0; vals],
+            learned: Vec::new(),
+            accessed: Vec::new(),
+            accessed_at: Vec::new(),
+            heads: Vec::new(),
             nodes: Vec::new(),
-            loaded_from: vec![(0, 0); vals],
+            loaded_from: Vec::new(),
             clock: 0,
             barrier: 0,
             stored_at: Vec::new(),
             known: Vec::new(),
             epoch: 0,
             block: 0,
+            direct: Vec::new(),
+            escapes: Vec::new(),
+            escaped: Vec::new(),
+        }
+    }
+
+    /// Makes this the state at the start of `func`, as [`NullChecks::new`] would, keeping the
+    /// memory of the function before.
+    pub fn renew(&mut self, func: &Func) {
+        let enabled = func.null_checks;
+        let (vals, slots) = if enabled {
+            (func.vals.len(), func.slots.len())
+        } else {
+            (0, 0)
         };
+        let facts = self;
+
+        facts.enabled = enabled;
+        refill(&mut facts.fixed, vals, false);
+        refill(&mut facts.slot_addr, vals, 0);
+        refill(&mut facts.constant, vals, None);
+        refill(&mut facts.derived, vals, (0, 0));
+        refill(&mut facts.track, slots, 0);
+        facts.flow = Flow::default();
+        refill(&mut facts.learned, vals, UNKNOWN);
+        refill(&mut facts.accessed, vals, 0);
+        refill(&mut facts.accessed_at, vals, 0);
+        refill(&mut facts.heads, vals, 0);
+        facts.nodes.clear();
+        refill(&mut facts.loaded_from, vals, (0, 0));
+        facts.clock = 0;
+        facts.barrier = 0;
+        facts.stored_at.clear();
+        facts.known.clear();
+        facts.epoch = 0;
+        facts.block = 0;
 
         if !enabled {
-            return facts;
+            return;
         }
 
         for v in &func.trusted {
             facts.fixed[v.0 as usize] = true;
         }
 
+        // One walk over every block, in any order: the slots' addresses and the constants, the
+        // values whose use lets an address escape (a slot escapes when its address does), and
+        // the addresses loaded or stored directly as pointers, in the order the instructions are.
+        let mut escapes = std::mem::take(&mut facts.escapes);
+        let mut direct = std::mem::take(&mut facts.direct);
+
+        refill(&mut escapes, vals, false);
+        direct.clear();
+
         for block in &func.blocks {
+            let mut escape = |v: Val| escapes[v.0 as usize] = true;
+
             for inst in &block.insts {
                 match inst {
                     Inst::SlotAddr {
@@ -158,26 +215,27 @@ impl NullChecks {
                     } => facts.constant[dst.0 as usize] = Some(*value),
                     _ => {}
                 }
-            }
-        }
 
-        let mut escaped = vec![false; slots];
-
-        for block in &func.blocks {
-            let mut escape = |v: Val| {
-                if let Some(slot) = facts.slot_addr[v.0 as usize].checked_sub(1) {
-                    escaped[slot as usize] = true;
-                }
-            };
-
-            for inst in &block.insts {
                 match inst {
+                    Inst::Load {
+                        ty: Ty::Ptr,
+                        addr,
+                        ..
+                    } => direct.push(*addr),
                     Inst::Load {
                         ..
                     } => {}
                     Inst::Store {
-                        value, ..
-                    } => escape(*value),
+                        ty,
+                        addr,
+                        value,
+                    } => {
+                        escape(*value);
+
+                        if *ty == Ty::Ptr {
+                            direct.push(*addr);
+                        }
+                    }
                     _ => inst_vals(inst, &mut |_| {}, &mut escape),
                 }
             }
@@ -185,44 +243,64 @@ impl NullChecks {
             term_uses(&block.term, &mut escape);
         }
 
-        // A slot is tracked when it is only loaded and stored directly, and holds a pointer.
-        let mut tracked = 0;
+        let mut escaped = std::mem::take(&mut facts.escaped);
 
-        for block in &func.blocks {
-            for inst in &block.insts {
-                let (Inst::Load {
-                    ty: Ty::Ptr,
-                    addr,
-                    ..
-                }
-                | Inst::Store {
-                    ty: Ty::Ptr,
-                    addr,
-                    ..
-                }) = inst
-                else {
-                    continue;
-                };
+        refill(&mut escaped, slots, false);
 
-                if let Some(slot) = facts.slot_addr[addr.0 as usize].checked_sub(1)
-                    && !escaped[slot as usize]
-                    && facts.track[slot as usize] == 0
-                {
-                    tracked += 1;
-                    facts.track[slot as usize] = tracked;
-                }
+        for (v, &slot) in facts.slot_addr.iter().enumerate() {
+            if slot != 0 && escapes[v] {
+                escaped[slot as usize - 1] = true;
             }
         }
 
-        facts.stored_at = vec![0; tracked as usize];
-        facts.known = vec![UNKNOWN; tracked as usize];
+        // A slot is tracked when it is only loaded and stored directly, and holds a pointer.
+        let mut tracked = 0;
+
+        for &addr in &direct {
+            if let Some(slot) = facts.slot_addr[addr.0 as usize].checked_sub(1)
+                && !escaped[slot as usize]
+                && facts.track[slot as usize] == 0
+            {
+                tracked += 1;
+                facts.track[slot as usize] = tracked;
+            }
+        }
+
+        facts.escapes = escapes;
+        facts.escaped = escaped;
+        facts.direct = direct;
+
+        refill(&mut facts.stored_at, tracked as usize, 0);
+        refill(&mut facts.known, tracked as usize, UNKNOWN);
 
         let order = reverse_post_order(func);
 
-        facts.find_addresses(func, &order);
         facts.flow = facts.analyse(func, &order, tracked as usize);
         facts.reset();
-        facts
+
+        #[cfg(debug_assertions)]
+        facts.agrees_with_reference(func);
+    }
+
+    /// In a debug build: the facts are the ones the analysis found before it was one pass.
+    #[cfg(debug_assertions)]
+    fn agrees_with_reference(&self, func: &Func) {
+        let reference = NullChecks::reference(func);
+        let name = func.display_name();
+
+        assert_eq!(
+            self.fixed, reference.fixed,
+            "null-check addresses of '{name}'"
+        );
+        assert_eq!(
+            self.derived, reference.derived,
+            "null-check offsets of '{name}'"
+        );
+        assert_eq!(
+            self.track, reference.track,
+            "null-check variables of '{name}'"
+        );
+        assert_eq!(self.flow, reference.flow, "null-check flow of '{name}'");
     }
 
     /// The pointer `v` is a constant offset from, and the offset (`v` itself and 0 if it is not).
@@ -233,57 +311,48 @@ impl NullChecks {
         }
     }
 
-    /// Mark what is a real address whatever happens at run time, and what is a constant offset
-    /// from another pointer.
-    fn find_addresses(&mut self, func: &Func, order: &[usize]) {
-        for &b in order {
-            for inst in &func.blocks[b].insts {
-                match inst {
-                    Inst::SlotAddr {
-                        dst, ..
-                    }
-                    | Inst::GlobalAddr {
-                        dst, ..
-                    }
-                    | Inst::FuncAddr {
-                        dst, ..
-                    }
-                    | Inst::ForeignAddr {
-                        dst, ..
-                    } => self.fixed[dst.0 as usize] = true,
-                    Inst::PtrAdd {
-                        dst,
-                        base,
-                        offset,
-                        ..
-                    } => {
-                        if self.fixed[base.0 as usize] {
-                            self.fixed[dst.0 as usize] = true;
-                        } else if let Some(at) = self.constant[offset.0 as usize]
-                            && at < FIRST_PAGE
-                        {
-                            let (root, from) = self.root(*base);
+    /// Mark what `inst` makes that is a real address whatever happens at run time, or a constant
+    /// offset from another pointer. Called for the instructions in reverse post-order, so an
+    /// operand's facts are known before its uses ask.
+    fn find_address(&mut self, inst: &Inst) {
+        match inst {
+            Inst::SlotAddr {
+                dst, ..
+            }
+            | Inst::GlobalAddr {
+                dst, ..
+            }
+            | Inst::FuncAddr {
+                dst, ..
+            }
+            | Inst::ForeignAddr {
+                dst, ..
+            } => self.fixed[dst.0 as usize] = true,
+            Inst::PtrAdd {
+                dst,
+                base,
+                offset,
+                ..
+            } => {
+                if self.fixed[base.0 as usize] {
+                    self.fixed[dst.0 as usize] = true;
+                } else if let Some(at) = self.constant[offset.0 as usize]
+                    && at < FIRST_PAGE
+                {
+                    let (root, from) = self.root(*base);
 
-                            self.derived[dst.0 as usize] =
-                                (root as u32 + 1, from.saturating_add(at as u32));
-                        }
-                    }
-                    _ => {}
+                    self.derived[dst.0 as usize] =
+                        (root as u32 + 1, from.saturating_add(at as u32));
                 }
             }
+            _ => {}
         }
     }
 
     /// Dominators, and what the tracked variables hold at the start of each block.
     fn analyse(&mut self, func: &Func, order: &[usize], tracked: usize) -> Flow {
         let count = func.blocks.len();
-        let mut preds: Vec<Vec<u32>> = vec![Vec::new(); count];
-
-        for &b in order {
-            for next in func.blocks[b].term.successors() {
-                preds[next.0 as usize].push(b as u32);
-            }
-        }
+        let preds = Preds::of(func, order);
 
         let mut number = vec![usize::MAX; count];
 
@@ -294,9 +363,12 @@ impl NullChecks {
         // With no edge back to an earlier block, each block's predecessors are settled before it
         // is reached in reverse post-order, so one pass finds everything and a second would only
         // confirm it.
-        let acyclic = order
-            .iter()
-            .all(|&b| preds[b].iter().all(|&p| number[p as usize] < number[b]));
+        let acyclic = order.iter().all(|&b| {
+            preds
+                .of_block(b)
+                .iter()
+                .all(|&p| number[p as usize] < number[b])
+        });
         let (first, last) = dominator_tree(order, &preds, count, acyclic);
         let mut flow = Flow {
             first,
@@ -307,7 +379,14 @@ impl NullChecks {
         };
 
         if tracked == 0 || order.len() < 2 || tracked.saturating_mul(count) > MAX_FLOW_ENTRIES {
+            for &b in order {
+                for inst in &func.blocks[b].insts {
+                    self.find_address(inst);
+                }
+            }
+
             flow.entry = vec![UNKNOWN; tracked * count];
+
             return flow;
         }
 
@@ -343,7 +422,7 @@ impl NullChecks {
                 if b != 0 {
                     met.fill(0);
 
-                    for &p in &preds[b] {
+                    for &p in preds.of_block(b) {
                         for (m, o) in met.iter_mut().zip(&out[p as usize * tracked..]) {
                             *m = (*m).max(*o);
                         }
@@ -359,7 +438,13 @@ impl NullChecks {
 
                 self.enter_block(BlockId(b as u32), false);
 
+                // The first round also finds the addresses: an instruction's operands come
+                // before it in this order, so their facts are there when it asks.
                 for inst in &func.blocks[b].insts {
+                    if round == 0 {
+                        self.find_address(inst);
+                    }
+
                     self.step(inst);
                 }
 
@@ -558,23 +643,29 @@ impl NullChecks {
     }
 }
 
+/// `v` holding `len` copies of `value`, in the room it had.
+fn refill<T: Clone>(v: &mut Vec<T>, len: usize, value: T) {
+    v.clear();
+    v.resize(len, value);
+}
+
 /// Reachable blocks in reverse post-order, entry first.
 fn reverse_post_order(func: &Func) -> Vec<usize> {
     let mut visited = vec![false; func.blocks.len()];
-    let mut post = Vec::new();
-    let mut stack = vec![(0usize, func.blocks[0].term.successors(), 0usize)];
+    let mut post = Vec::with_capacity(func.blocks.len());
+    let mut stack = vec![(0usize, 0usize)];
 
     visited[0] = true;
 
-    while let Some((block, next, at)) = stack.last_mut() {
-        if let Some(&target) = next.get(*at) {
+    while let Some((block, at)) = stack.last_mut() {
+        if let Some(target) = func.blocks[*block].term.successor(*at) {
             *at += 1;
 
             let target = target.0 as usize;
 
             if !visited[target] {
                 visited[target] = true;
-                stack.push((target, func.blocks[target].term.successors(), 0));
+                stack.push((target, 0));
             }
         } else {
             post.push(*block);
@@ -586,11 +677,61 @@ fn reverse_post_order(func: &Func) -> Vec<usize> {
     post
 }
 
+/// The predecessors of each reachable block, from the blocks in `order`: one list, cut per block.
+struct Preds {
+    /// Per block, where its predecessors start in `list`; one more entry ends the last.
+    starts: Vec<u32>,
+    list: Vec<u32>,
+}
+
+impl Preds {
+    fn of(func: &Func, order: &[usize]) -> Self {
+        let count = func.blocks.len();
+        let mut starts = vec![0u32; count + 1];
+        let successors = |b: usize| {
+            let term = &func.blocks[b].term;
+
+            (0..).map_while(move |i| term.successor(i))
+        };
+
+        for &b in order {
+            for next in successors(b) {
+                starts[next.0 as usize + 1] += 1;
+            }
+        }
+
+        for i in 0..count {
+            starts[i + 1] += starts[i];
+        }
+
+        let mut fill = starts.clone();
+        let mut list = vec![0u32; starts[count] as usize];
+
+        for &b in order {
+            for next in successors(b) {
+                let at = &mut fill[next.0 as usize];
+
+                list[*at as usize] = b as u32;
+                *at += 1;
+            }
+        }
+
+        Preds {
+            starts,
+            list,
+        }
+    }
+
+    fn of_block(&self, b: usize) -> &[u32] {
+        &self.list[self.starts[b] as usize..self.starts[b + 1] as usize]
+    }
+}
+
 /// Preorder numbers of the dominator tree: for each block its own, and the last one below it
 /// (`u32::MAX` for an unreachable block). `order` is the reverse post-order.
 fn dominator_tree(
     order: &[usize],
-    preds: &[Vec<u32>],
+    preds: &Preds,
     count: usize,
     acyclic: bool,
 ) -> (Vec<u32>, Vec<u32>) {
@@ -624,7 +765,7 @@ fn dominator_tree(
         for &b in order.iter().skip(1) {
             let mut new = usize::MAX;
 
-            for &p in &preds[b] {
+            for &p in preds.of_block(b) {
                 let p = p as usize;
 
                 if idom[p] == usize::MAX {
@@ -659,10 +800,23 @@ fn dominator_tree(
         }
     }
 
-    let mut children: Vec<Vec<usize>> = vec![Vec::new(); count];
+    // The children of each block in the tree, as one list cut per block.
+    let mut starts = vec![0usize; count + 1];
 
     for &b in order.iter().skip(1) {
-        children[idom[b]].push(b);
+        starts[idom[b] + 1] += 1;
+    }
+
+    for i in 0..count {
+        starts[i + 1] += starts[i];
+    }
+
+    let mut fill = starts.clone();
+    let mut children = vec![0usize; starts[count]];
+
+    for &b in order.iter().skip(1) {
+        children[fill[idom[b]]] = b;
+        fill[idom[b]] += 1;
     }
 
     let mut next = 1u32;
@@ -671,7 +825,7 @@ fn dominator_tree(
     first[order[0]] = 0;
 
     while let Some(&mut (block, ref mut at)) = stack.last_mut() {
-        if let Some(&child) = children[block].get(*at) {
+        if let Some(&child) = children[starts[block]..starts[block + 1]].get(*at) {
             *at += 1;
             first[child] = next;
             next += 1;
@@ -754,5 +908,105 @@ mod tests {
         let facts = NullChecks::new(&function(true));
 
         assert!(facts.flow.rounds >= 2);
+    }
+
+    /// The facts are those of the analysis before it was one pass (a debug build compares them
+    /// in `renew` itself; this says so for any build).
+    #[cfg(debug_assertions)]
+    fn same_as_before(func: &Func) -> NullChecks {
+        let facts = NullChecks::new(func);
+        let reference = NullChecks::reference(func);
+
+        assert_eq!(facts.fixed, reference.fixed);
+        assert_eq!(facts.derived, reference.derived);
+        assert_eq!(facts.track, reference.track);
+        assert_eq!(facts.flow, reference.flow);
+        facts
+    }
+
+    #[cfg(not(debug_assertions))]
+    fn same_as_before(func: &Func) -> NullChecks {
+        NullChecks::new(func)
+    }
+
+    #[test]
+    fn an_address_that_escapes_only_in_unreachable_code_still_escapes() {
+        let mut b = Builder::new("f".into(), sig());
+        let ptr = b.param(0);
+        let (slot, other) = (b.slot(8, 8), b.slot(8, 8));
+        let (var, elsewhere) = (b.slot_addr(slot), b.slot_addr(other));
+
+        b.store(Ty::Ptr, var, ptr);
+
+        let p = b.load(Ty::Ptr, var);
+
+        b.load(Ty::I64, p);
+        b.ret(Vec::new());
+
+        let never = b.new_block();
+
+        b.switch_to(never);
+        b.store(Ty::Ptr, elsewhere, var);
+        b.ret(Vec::new());
+
+        let mut func = b.finish();
+
+        func.null_checks = true;
+
+        let facts = same_as_before(&func);
+
+        assert_eq!(
+            facts.track[0], 0,
+            "the variable's address is stored somewhere"
+        );
+    }
+
+    #[test]
+    fn a_use_in_an_earlier_numbered_block_than_its_definition_is_seen() {
+        let mut b = Builder::new("f".into(), sig());
+        let ptr = b.param(0);
+        let (later, defining) = (b.new_block(), b.new_block());
+
+        b.jump(defining);
+        b.switch_to(defining);
+
+        let (slot, other) = (b.slot(8, 8), b.slot(8, 8));
+        let (var, elsewhere) = (b.slot_addr(slot), b.slot_addr(other));
+
+        b.store(Ty::Ptr, var, ptr);
+        b.store(Ty::Ptr, elsewhere, ptr);
+        b.jump(later);
+        b.switch_to(later);
+
+        // Block `later` comes before `defining` in the function, after it in the flow.
+        let p = b.load(Ty::Ptr, var);
+        let field = b.iconst(Ty::I64, 16);
+        let at = b.ptr_add(p, field);
+
+        b.load(Ty::I64, at);
+        b.store(Ty::Ptr, elsewhere, var);
+        b.ret(Vec::new());
+
+        let mut func = b.finish();
+
+        func.null_checks = true;
+
+        let facts = same_as_before(&func);
+
+        assert_eq!(facts.track[0], 0, "`var` escapes into `elsewhere`");
+        assert_eq!(facts.track[1], 1, "`elsewhere` is only loaded and stored");
+    }
+
+    #[test]
+    fn offsets_and_variables_in_a_loop_agree_with_the_analysis_before() {
+        let mut func = function(true);
+
+        func.null_checks = true;
+        same_as_before(&func);
+
+        let mut func = function(false);
+
+        func.null_checks = true;
+        same_as_before(&func);
     }
 }

@@ -55,6 +55,12 @@ pub(crate) struct Toolchain {
     pub environment_flags: usize,
 }
 
+/// The variable that tells a test which target options it was built with.
+const TARGET_ARGS: &str = "JACKET_TEST_TARGET_ARGS";
+
+/// The variable that tells a test the words that start a program of its target.
+const RUNNER: &str = "JACKET_TEST_RUNNER";
+
 impl Toolchain {
     /// A catalogue's compiler view, also used for that catalogue's dependency queries.
     pub(crate) fn for_discovery(&self, listing: Option<Listing>) -> Self {
@@ -73,14 +79,50 @@ impl Toolchain {
     /// not whichever `jaic` is on the path.
     pub(crate) fn jaic_env(&self) -> Vec<(String, String)> {
         let jaic = std::path::absolute(&self.jaic).unwrap_or_else(|_| self.jaic.clone());
-
-        vec![
+        let mut env = vec![
             (
                 jacket_config::env::STDLIB.name.into(),
                 self.stdlib.to_string_lossy().into_owned(),
             ),
             ("JAIC".into(), jaic.to_string_lossy().into_owned()),
-        ]
+        ];
+
+        if let Some(target) = self.target_args() {
+            env.push((TARGET_ARGS.into(), target));
+        }
+
+        if let Some(runner) = self.runner_words() {
+            env.push((RUNNER.into(), runner));
+        }
+
+        env
+    }
+
+    /// The words that start a program of this target (`--runner`), one per line, so a test that
+    /// starts its own executable puts them before it. `None` without a runner, and for one that
+    /// places the program or its arguments itself (`{exe}`, `{args}`).
+    fn runner_words(&self) -> Option<String> {
+        let placed = self
+            .runner
+            .iter()
+            .any(|word| word.contains("{exe}") || word.contains("{args}"));
+
+        (!self.runner.is_empty() && !placed).then(|| self.runner.join("\n"))
+    }
+
+    /// The `-os`, `-cpu` and `-target` options of the run, one per line (name, then value), so a
+    /// test that builds code for the target it runs on passes them to `jaic`. `None` for a run
+    /// that builds for the host.
+    fn target_args(&self) -> Option<String> {
+        let flags = jaic_cli_args::arguments::target_flags(self.program_flags()).ok()?;
+        let lines: Vec<String> = flags
+            .values
+            .iter()
+            .filter(|value| matches!(value.name.as_str(), "-os" | "-cpu" | "-target"))
+            .flat_map(|value| [value.name.clone(), value.value.clone()])
+            .collect();
+
+        (!lines.is_empty()).then(|| lines.join("\n"))
     }
 
     /// The flags that decide which files a compile reads.
@@ -1026,6 +1068,72 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn tests_are_told_the_target_they_are_built_for() {
+        let toolchain = |flags: &[&str]| Toolchain {
+            jaic: PathBuf::from("jaic"),
+            stdlib: PathBuf::from("/stdlib"),
+            flags: flags.iter().map(ToString::to_string).collect(),
+            interp: false,
+            runner: Vec::new(),
+            os: "linux".into(),
+            coverage: false,
+            coverage_dir: None,
+            check_only: false,
+            deps: super::super::deps_store::Store::scratch(),
+            environment_flags: 0,
+        };
+        let told = |flags: &[&str]| {
+            toolchain(flags)
+                .jaic_env()
+                .into_iter()
+                .find(|(name, _)| name == TARGET_ARGS)
+                .map(|(_, value)| value)
+        };
+
+        assert_eq!(told(&["-q"]), None);
+        assert_eq!(
+            told(&["-q", "-target", "powerpc64-unknown-linux-gnu"]).as_deref(),
+            Some("-target\npowerpc64-unknown-linux-gnu")
+        );
+        assert_eq!(
+            told(&["-os", "linux", "-cpu=arm64"]).as_deref(),
+            Some("-os\nlinux\n-cpu\narm64")
+        );
+    }
+
+    #[test]
+    fn tests_are_told_the_runner_that_starts_their_programs() {
+        let toolchain = |runner: &[&str]| Toolchain {
+            jaic: PathBuf::from("jaic"),
+            stdlib: PathBuf::from("/stdlib"),
+            flags: Vec::new(),
+            interp: false,
+            runner: runner.iter().map(ToString::to_string).collect(),
+            os: "linux".into(),
+            coverage: false,
+            coverage_dir: None,
+            check_only: false,
+            deps: super::super::deps_store::Store::scratch(),
+            environment_flags: 0,
+        };
+        let told = |runner: &[&str]| {
+            toolchain(runner)
+                .jaic_env()
+                .into_iter()
+                .find(|(name, _)| name == RUNNER)
+                .map(|(_, value)| value)
+        };
+
+        assert_eq!(told(&[]), None);
+        assert_eq!(
+            told(&["qemu-ppc64", "-L", "/sysroot"]).as_deref(),
+            Some("qemu-ppc64\n-L\n/sysroot")
+        );
+        assert_eq!(told(&["emulator", "-append", "{args}"]), None);
+        assert_eq!(told(&["emulator", "--image={exe}"]), None);
     }
 
     #[test]
