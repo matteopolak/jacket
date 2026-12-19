@@ -1227,7 +1227,8 @@ fn project_lint_levels(
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+    // Without Windows' verbatim prefix, as the paths of the files the levels are asked about.
+    let dir = jaic::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     let Some(location) = jacket_config::locate(&jacket_config::Disk, &dir) else {
         return Ok(None);
     };
