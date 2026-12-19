@@ -142,6 +142,9 @@ pub struct ProcState {
     pub first_arguments: HashMap<(u32, u32, u32), Span>,
     /// Interpreted function -> source procedure (reading back procedure values).
     pub func_procs: HashMap<ir::FuncId, ProcId>,
+    /// Procedures that may be vector operations (`procs/lanes.rs`), until the interpreter next
+    /// runs and their bodies are read.
+    pub lane_candidates: Vec<(ProcId, ir::FuncId)>,
     /// Locals declared by `#asm` register declarations (`x: gpr`).
     pub asm_regs: HashMap<EntityId, asm::AsmReg>,
     /// Pinned general-purpose registers of the `#asm` block being lowered: (register number in

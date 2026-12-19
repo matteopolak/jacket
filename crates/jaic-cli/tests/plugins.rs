@@ -184,6 +184,40 @@ fn test_discovery_names_the_example_of_a_bad_bench_note() {
     );
 }
 
+/// Naming a vector operation of `Extensions/SIMD` in a body makes no code run, so every
+/// procedure a body calls is still made: a page writer that searches for a byte builds with the
+/// plugin that discovers tests.
+#[test]
+fn test_discovery_builds_a_test_that_searches_text_with_vector_operations() {
+    let dir = TempDir::new("cli-plugins-vector-search");
+    let source = dir.join("tests.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\n#import \"Extensions/Web\";\n#import \"Extensions/Testing\";\n\
+         trusted_fragment_links_are_checked :: () {\n    out: Out;\n    defer free(*out);\n    \
+         html(*out, \"<main>{cast(Html) (\\\"<a href=\\\\\\\"/missing/\\\\\\\">raw</a>\\\")}</main>\");\n    \
+         w: Site_Writer;\n    init(*w, \"unused\", \"/\", true);\n    defer free(*w);\n    \
+         write_page(*w, \"\", *out);\n    problems := check_links(*w);\n    \
+         expect_equal(problems.count, 1);\n} @test\n",
+    )
+    .unwrap();
+    let exe = dir.join("tests");
+    let build = test_support::jaic!()
+        .arg(&source)
+        .arg("-exe")
+        .arg(&exe)
+        .arg("+Extensions/Testing/Discovery")
+        .output()
+        .unwrap();
+
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+}
+
 /// The plugin's message handler is reached through a procedure value, so it is checked only when
 /// first called; the first TYPECHECKED message must still list the test it reads.
 #[test]

@@ -27,7 +27,7 @@
 use super::Signature;
 use crate::ast::{self, AssignOp, BinOp, DeclKind, ExprKind, ForOver, StmtKind, UnOp};
 use crate::intern::Sym;
-use crate::sema::{Compiler, ProcId, ScopeId, TypeId, Value, ir};
+use crate::sema::{Compiler, ProcId, ScopeId, TypeId, Value, ir, scope};
 use crate::types::{ArrayKind, TypeKind};
 
 /// How many there are of what a body counts, as written.
@@ -62,24 +62,77 @@ impl Lanes {
 }
 
 impl Compiler {
-    /// The vector operation procedure `id` is, if its body is one loop over the lanes. The lanes
-    /// come from its parameter and result types, which must all be the same lanes (a comparison
-    /// gives integer lanes of the same size).
-    pub(super) fn lane_spec(
-        &mut self,
-        id: ProcId,
-        sig: &Signature,
-        ir_sig: &ir::Sig,
-    ) -> Option<ir::LaneSpec> {
-        // Only a procedure that takes and gives lanes, or takes lanes and gives a `u64`.
+    /// Whether a procedure with this signature may be a vector operation: it takes and gives
+    /// lanes, takes lanes and gives a `u64`, or gives lanes from one scalar. Only the types are
+    /// read, so naming a procedure costs nothing and runs no code; `read_lane_candidates` reads
+    /// the body of each that passes.
+    pub(super) fn lane_candidate(&mut self, sig: &Signature, ir_sig: &ir::Sig) -> bool {
         let [returned] = &sig.returns[..] else {
-            return None;
+            return false;
         };
         let result = self.lane_layout(*returned);
 
         if result.is_none() && *returned != TypeId::U64 {
-            return None;
+            return false;
         }
+
+        let operands = sig.params.len();
+        let scalars = sig
+            .params
+            .iter()
+            .filter(|p| self.lane_layout(p.ty).is_none())
+            .count();
+        // A splat is one scalar and nothing else; every other operation takes lanes only.
+        let shaped = if scalars == 0 {
+            operands > 0
+        } else {
+            scalars == 1 && operands == 1 && result.is_some()
+        };
+
+        shaped
+            && ir_sig.params.len() <= usize::from(sig.has_context) + operands + 1
+            && ir_sig.returns.len() <= 1
+    }
+
+    /// Reads the body of each procedure `lane_candidate` passed since the last call and tells
+    /// the interpreter which are vector operations. Called where compiled code is about to run.
+    /// Counting the lanes of some can run code, which must not happen inside a body being
+    /// lowered: if that body then has to be tried again, the procedures it made are dropped and
+    /// the code it lowered keeps calling them. The candidates wait for a run outside every body.
+    pub(in crate::sema) fn read_lane_candidates(&mut self) {
+        if self.pr.lowering_depth > 0 {
+            return;
+        }
+
+        for (id, func) in std::mem::take(&mut self.pr.lane_candidates) {
+            let span = self.proc(id).span;
+            let Ok(sig) = self.signature(id, span) else {
+                continue;
+            };
+            let Ok(ir_sig) = self.ir_sig(sig.ty, span) else {
+                continue;
+            };
+            let Some(spec) = self.lane_spec(id, &sig, &ir_sig) else {
+                continue;
+            };
+            let i = func.0 as usize;
+
+            if self.ct.interp.hooks.len() <= i {
+                self.ct.interp.hooks.resize(i + 1, None);
+            }
+
+            self.ct.interp.hooks[i] = Some(crate::interp::Hook::Lanes(spec.pack()));
+        }
+    }
+
+    /// The vector operation procedure `id` is, if its body is one loop over the lanes. The lanes
+    /// come from its parameter and result types, which must all be the same lanes (a comparison
+    /// gives integer lanes of the same size).
+    fn lane_spec(&mut self, id: ProcId, sig: &Signature, ir_sig: &ir::Sig) -> Option<ir::LaneSpec> {
+        let [returned] = &sig.returns[..] else {
+            return None;
+        };
+        let result = self.lane_layout(*returned);
 
         let lit = self.proc(id).lit.clone();
         let stmts = self.taken_stmts(sig.scope, &lit.body()?.stmts)?;
@@ -191,8 +244,53 @@ impl Compiler {
         })
     }
 
-    /// The value of `count`, a name or a member of one written in the procedure, as a count.
+    /// The value of `count`, a name or a member of one written in the procedure, as a count. A
+    /// name or a member of a type that is bound in the procedure is read from the binding; any
+    /// other expression is evaluated.
     fn lane_count(&mut self, scope: ScopeId, count: &ast::Expr) -> Option<usize> {
+        let value = match &count.kind {
+            ExprKind::Ident(name) => self.bound_constant(scope, *name),
+            ExprKind::Member(base, member) => {
+                let Some(Value::Type(ty)) =
+                    name_of(base).and_then(|b| self.bound_constant(scope, b))
+                else {
+                    return self.evaluated_count(scope, count);
+                };
+                let found = self.struct_constant(ty, member.name).ok().flatten()?;
+
+                match self.entity(*found.first()?).kind {
+                    scope::EntityKind::Const {
+                        ref value, ..
+                    } => Some(value.clone()),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+
+        match value {
+            Some(Value::Int(n)) => usize::try_from(n).ok(),
+            Some(_) => None,
+            None => self.evaluated_count(scope, count),
+        }
+    }
+
+    /// The constant `name` is bound to in `scope`, when it is one.
+    fn bound_constant(&mut self, scope: ScopeId, name: Sym) -> Option<Value> {
+        let found = self.lookup(scope, name).ok()?;
+
+        match found.as_slice() {
+            [entity] => match &self.entity(*entity).kind {
+                scope::EntityKind::Const {
+                    value, ..
+                } => Some(value.clone()),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    fn evaluated_count(&mut self, scope: ScopeId, count: &ast::Expr) -> Option<usize> {
         match self.eval_const_value(scope, count).ok()? {
             Value::Int(n) => usize::try_from(n).ok(),
             _ => None,

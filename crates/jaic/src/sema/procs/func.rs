@@ -90,7 +90,7 @@ impl Compiler {
 
         let sig = self.signature(id, span)?;
         let ir_sig = self.ir_sig(sig.ty, span)?;
-        let lanes = self.lane_spec(id, &sig, &ir_sig);
+        let may_be_lanes = self.lane_candidate(&sig, &ir_sig);
         let header = self.proc(id).lit.header.clone();
         let name = self.proc(id).name;
 
@@ -207,14 +207,8 @@ impl Compiler {
         if let ProcTarget::Func(func) = target {
             self.pr.func_procs.insert(func, id);
 
-            if let Some(spec) = lanes {
-                let i = func.0 as usize;
-
-                if self.ct.interp.hooks.len() <= i {
-                    self.ct.interp.hooks.resize(i + 1, None);
-                }
-
-                self.ct.interp.hooks[i] = Some(crate::interp::Hook::Lanes(spec.pack()));
+            if may_be_lanes && self.proc(id).lit.has_body() {
+                self.pr.lane_candidates.push((id, func));
             }
 
             if header.flags.compiler() {
