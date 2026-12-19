@@ -30,7 +30,7 @@ fn finalized_workspace_sizes_allocate_real_runtime_storage() {
     let library = root.join("stdlib");
     let source = root.join("tests/compiler/semantics/runtime-configuration/allocation.jai");
     let interpreted = checked(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .env("JAIC_STDLIB", &library)
             .arg(&source)
             .arg("-interp"),
@@ -45,7 +45,7 @@ fn finalized_workspace_sizes_allocate_real_runtime_storage() {
         ));
 
         checked(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .env("JAIC_STDLIB", &library)
                 .arg(&source)
                 .arg(optimization)
@@ -93,7 +93,7 @@ fn finalized_workspace_sizes_allocate_real_runtime_storage() {
 
     std::fs::write(&builder, build).unwrap();
     checked(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .env("JAIC_STDLIB", &library)
             .arg(builder)
             .arg("-interp"),
@@ -131,7 +131,7 @@ fn finalized_workspace_sizes_allocate_real_runtime_storage() {
 
     std::fs::write(&late_file, late).unwrap();
     let interpreted = checked(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .env("JAIC_STDLIB", &library)
             .arg(&late_file)
             .arg("-interp"),
@@ -141,7 +141,7 @@ fn finalized_workspace_sizes_allocate_real_runtime_storage() {
     let executable = dir.join(format!("late-root{}", std::env::consts::EXE_SUFFIX));
 
     checked(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .env("JAIC_STDLIB", &library)
             .arg(late_file)
             .arg("-O2")
@@ -165,7 +165,7 @@ fn one_megabyte_private_startup_allocates_for_root_and_child_workspaces() {
 
     for mode in ["-check", "-interp"] {
         let out = checked(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .env("JAIC_STDLIB", &library)
                 .arg(&source)
                 .arg(mode),
@@ -187,7 +187,7 @@ fn one_megabyte_private_startup_allocates_for_root_and_child_workspaces() {
         let executable = dir.join(format!("root{opt}{}", std::env::consts::EXE_SUFFIX));
 
         checked(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .env("JAIC_STDLIB", &library)
                 .arg(&source)
                 .args([opt, "-exe"])
@@ -221,7 +221,7 @@ fn one_megabyte_private_startup_allocates_for_root_and_child_workspaces() {
 
     std::fs::write(&builder, build).unwrap();
     checked(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .env("JAIC_STDLIB", &library)
             .arg(builder)
             .arg("-interp"),

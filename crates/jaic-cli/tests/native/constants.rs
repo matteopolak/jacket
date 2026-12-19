@@ -23,7 +23,7 @@ fn a_cranelift_build_reads_its_constants_and_runtime_configuration() {
     .unwrap();
 
     let exe = exe_path(&dir, "constants");
-    let build = jaic()
+    let build = jaic!()
         .arg(&program)
         .args(["-backend", "cranelift", "-exe"])
         .arg(&exe)
@@ -68,7 +68,7 @@ fn cranelift_builds_on_linux_have_no_text_relocations() {
 
     for (name, flag) in [("textrel", None), ("libtextrel.so", Some("-shared"))] {
         let output = dir.join(name);
-        let mut build = jaic();
+        let mut build = jaic!();
 
         build
             .arg(&program)
@@ -117,7 +117,7 @@ fn cranelift_x86_64_builds_on_macos_round_floats_without_text_relocations() {
     .unwrap();
 
     let output = exe_path(&dir, "round");
-    let build = jaic()
+    let build = jaic!()
         .arg(&program)
         .args([
             "-backend",

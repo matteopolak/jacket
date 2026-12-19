@@ -1,9 +1,8 @@
 //! Input file, build and command line mistakes and rich layouts.
-use std::process::Command;
 
 use test_support::TempDir;
 
-use super::{JAIC, assert_in_order, jaic, jaic_on, stderr};
+use super::{assert_in_order, jaic, jaic_on, stderr};
 
 #[test]
 fn input_file_problems() {
@@ -162,7 +161,7 @@ fn build_problems_say_what_to_change() {
     }
 
     // A linker that is not installed: what named it, and that `-interp` needs none.
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["ok.jai", "-exe", "prog"])
         .current_dir(&dir)
         .env("JAIC_LINKER", "no-such-linker-for-jaic-tests")
@@ -388,7 +387,7 @@ fn plugin_arguments_help_version_and_colour() {
             .ends_with("stdlib")
     );
     // A folder without the library is an error, not a path to use.
-    let missing = Command::new(JAIC)
+    let missing = test_support::jaic!()
         .arg("-print_stdlib")
         .env("JAIC_STDLIB", dir.join("no-stdlib"))
         .output()
@@ -410,7 +409,7 @@ fn plugin_arguments_help_version_and_colour() {
 
     // `-no_color` reaches command-line errors too, `FORCE_COLOR` turns colour on.
     let colored = |args: &[&str], force: bool| {
-        let mut command = Command::new(JAIC);
+        let mut command = test_support::jaic!();
 
         command
             .args(args)
@@ -489,7 +488,7 @@ fn help_is_sectioned_and_completions_cover_the_options() {
     );
     // Colour follows `FORCE_COLOR` and `-no_color`, like the rest of the output.
     let colored = |args: &[&str]| {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .args(args)
             .env_remove("NO_COLOR")
             .env_remove("CLICOLOR_FORCE")
@@ -502,7 +501,7 @@ fn help_is_sectioned_and_completions_cover_the_options() {
     assert!(colored(&["-help"]).contains("\x1b[1;4mModes:\x1b[0m"));
     assert!(!colored(&["-help", "-no_color"]).contains('\x1b'));
     // `NO_COLOR` wins over `FORCE_COLOR`.
-    let no_color = Command::new(JAIC)
+    let no_color = test_support::jaic!()
         .arg("-help")
         .env("NO_COLOR", "1")
         .env("FORCE_COLOR", "1")
@@ -527,7 +526,7 @@ fn rich_layouts_on_request() {
 
     std::fs::write(dir.join("u.jai"), source).unwrap();
     let rich = |layout: &str, color: bool| {
-        let mut command = Command::new(JAIC);
+        let mut command = test_support::jaic!();
 
         command
             .args(["-check", "u.jai"])
@@ -575,7 +574,7 @@ fn rich_layouts_on_request() {
 
     assert!(colored.contains("\x1b[1;31merror["), "{colored}");
     // NO_COLOR is honoured when the choice is left to jaic.
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["-check", "u.jai"])
         .current_dir(&dir)
         .env("JAIC_DIAGNOSTICS", "unicode")
@@ -586,7 +585,7 @@ fn rich_layouts_on_request() {
 
     assert!(!stderr(&output).contains('\x1b'));
     // `-msvc_format`: one located line per item, no snippet and no colour, whatever the layout.
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["-check", "u.jai", "-msvc_format"])
         .current_dir(&dir)
         .env("JAIC_DIAGNOSTICS", "unicode")

@@ -1,7 +1,6 @@
 //! Building the context loads every named import, so a later named import can be loaded inside
 //! an earlier one's `#run` argument. A failure while loading it is reported as itself, not as a
 //! null context trapping at the earlier `#run`'s first allocation.
-use std::process::Command;
 
 use test_support::TempDir;
 
@@ -11,7 +10,7 @@ fn check(module: &str, main: &str) -> (bool, String) {
     std::fs::create_dir_all(dir.join("modules/Generated")).unwrap();
     std::fs::write(dir.join("modules/Generated/module.jai"), module).unwrap();
     std::fs::write(dir.join("main.jai"), main).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg("-check")
         .arg(dir.join("main.jai"))
         .arg("-import_dir")

@@ -1,6 +1,5 @@
 //! The LLVM IR `jaic` hands the optimizer and code generator stays small and cheap to read:
 //! each case pins a shape that once made LLVM do avoidable work.
-use std::process::Command;
 
 use test_support::TempDir;
 use test_support::ir::body;
@@ -96,7 +95,8 @@ fn emit_ir(opt: &str) -> String {
     let dir = TempDir::new("llvm-ir-shape");
 
     std::fs::write(dir.join("main.jai"), SOURCE).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
+        .args(["-backend", "llvm"])
         .args([
             "main.jai",
             opt,

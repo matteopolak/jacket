@@ -9,12 +9,9 @@
 //! before unused-code checking, including when imported by `Default_Metaprogram`.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// `os-cpu` names; the CPU is always given, so the result does not depend on the host's.
 const TARGETS: [&str; 9] = [
@@ -274,7 +271,7 @@ fn every_stdlib_module_checks_for_every_target() {
                     )
                     .unwrap();
                     let (target_os, cpu) = os.split_once('-').unwrap_or((os, ""));
-                    let mut command = Command::new(JAIC);
+                    let mut command = test_support::jaic!();
 
                     command
                         .arg("-check")
@@ -361,7 +358,7 @@ fn extension_roots_of_the_32_bit_linux_targets_check() {
 
             std::fs::write(&source, format!("#import \"{module}\";\nmain :: () {{}}\n")).unwrap();
 
-            let output = Command::new(JAIC)
+            let output = test_support::jaic!()
                 .arg("-check")
                 .arg(&source)
                 .args(["-no_dce", "-os", "linux", "-cpu", cpu])

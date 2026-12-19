@@ -59,6 +59,7 @@ JOBS = {
     "sanitizers-macos": "sanitizers-macos",
     "tpde": "tpde",
     "direct": "direct",
+    "direct-default": "direct-default",
     "sdl3": "sdl3",
     "bindings-macos": "bindings",
     "clipboard-linux": "clipboard",
@@ -334,6 +335,16 @@ def direct_matrix(full):
     return [dict(X64)]
 
 
+def direct_default_matrix(full):
+    """The legs of `direct-default`: Linux x64, which also runs arm64 Linux under qemu; the full
+    tier adds Linux arm64, macOS arm64 and Windows x64 and arm64."""
+    legs = [dict(X64, platform="linux-x64")]
+    if full:
+        legs += [dict(ARM, platform="linux-arm64"), dict(MAC, platform="macos-arm64")]
+        legs += [dict(WINDOWS[cpu], cpu=cpu, platform=f"windows-{cpu}") for cpu in ("x64", "arm64")]
+    return legs
+
+
 # Areas too costly to run whenever the workflow or an action changes.
 OWN_PATHS_ONLY = {"sdl3", "bindings"}
 
@@ -591,6 +602,7 @@ def main():
     macos_asan = "sanitizers-macos" in selected_jobs(results, env.get("JOBS", ""))
     lines.append("tpde_matrix=" + json.dumps(tpde_matrix(full)))
     lines.append("direct_matrix=" + json.dumps(direct_matrix(full)))
+    lines.append("direct_default_matrix=" + json.dumps(direct_default_matrix(full)))
     lines.append("sanitizer_matrix=" + json.dumps(sanitizer_matrix(full, macos_asan)))
     lines.append("windows_stdlib_matrix=" + json.dumps(windows_stdlib_matrix(full)))
     windows_stdlib = "windows-stdlib" in selected_jobs(results, env.get("JOBS", ""))

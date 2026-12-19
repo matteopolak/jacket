@@ -1,9 +1,6 @@
 //! The rules `jaic` owns because they read what the checker recorded: each `tests/lint/<rule>`
 //! fixture run through `jaic -check` reports the findings its snapshot lists.
 use std::path::{Path, PathBuf};
-use std::process::Command;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -30,7 +27,7 @@ fn places(text: &str, rule: &str) -> Vec<String> {
 }
 
 fn run(file: &Path, args: &[&str]) -> String {
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg(file)
         .arg("-check")
         .arg("-no_color")

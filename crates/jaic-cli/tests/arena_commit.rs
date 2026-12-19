@@ -17,7 +17,7 @@ mod linux {
         let file = dir.join("main.jai");
 
         std::fs::write(&file, "main :: () {}\n").unwrap();
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(&file)
             .args(["-check", "-no_color"])
             .env("MIMALLOC_VERBOSE", "1")

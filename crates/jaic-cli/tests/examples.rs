@@ -274,7 +274,7 @@ fn every_example_program_checks_on_its_oses() {
                     let Some((program, args, os)) = cases.get(index) else {
                         break;
                     };
-                    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+                    let output = test_support::jaic!()
                         .arg(examples_dir().join(program))
                         .args(["-check", "-quiet", "-os", os])
                         // What follows `-` is the build's own command line.

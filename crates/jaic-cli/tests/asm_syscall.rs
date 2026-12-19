@@ -1,10 +1,6 @@
 //! `#asm` `syscall`: type-checking for Linux x86-64, the sandbox refusing it (memory mapping
 //! aside), and real calls on a Linux x86-64 host.
-use std::process::Command;
-
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// A Linux futex wrapper written with `#asm` `syscall` type-checks for x86-64 Linux, and the
 /// sandbox (`-os wasm`) never makes the call.
@@ -39,7 +35,7 @@ main :: () {
 "#,
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-check")
         .arg(&source)
         .args(["-target", "x86_64-linux-gnu"])
@@ -53,7 +49,7 @@ main :: () {
     );
 
     // The sandbox refuses the call with -EPERM instead of running it.
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&source)
         .args(["-os", "wasm"])
@@ -94,7 +90,7 @@ main :: () {
 "#,
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&source)
         .output()
@@ -108,7 +104,7 @@ main :: () {
     assert_eq!(String::from_utf8_lossy(&output.stdout), "true\n");
 
     let exe = dir.join("getpid");
-    let build = Command::new(JAIC)
+    let build = test_support::jaic!()
         .arg(&source)
         .arg("-exe")
         .arg(&exe)
@@ -120,7 +116,7 @@ main :: () {
         "{}",
         String::from_utf8_lossy(&build.stderr)
     );
-    let output = Command::new(&exe).output().unwrap();
+    let output = std::process::Command::new(&exe).output().unwrap();
 
     assert!(output.status.success());
     assert_eq!(String::from_utf8_lossy(&output.stdout), "true\n");
@@ -157,7 +153,7 @@ fn asm_syscall_accepts_listed_argument_registers() {
     let source = dir.join("listed.jai");
 
     std::fs::write(&source, LISTED_SYSCALL).unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-check")
         .arg(&source)
         .args(["-target", "x86_64-linux-gnu"])
@@ -180,7 +176,7 @@ fn asm_syscall_accepts_listed_argument_registers() {
         ),
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-check")
         .arg(&bad)
         .args(["-target", "x86_64-linux-gnu"])
@@ -204,7 +200,7 @@ fn asm_syscall_listed_arguments_reach_the_kernel() {
     let source = dir.join("listed.jai");
 
     std::fs::write(&source, LISTED_SYSCALL).unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&source)
         .output()
@@ -257,7 +253,7 @@ main :: () {
 "#,
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&source)
         .args(["-os", "wasm"])
@@ -276,7 +272,7 @@ main :: () {
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn run_with_direct(source: &std::path::Path, dir: &TempDir, name: &str) -> std::process::Output {
     let exe = dir.join(name);
-    let build = Command::new(JAIC)
+    let build = test_support::jaic!()
         .args(["-backend", "direct"])
         .arg(source)
         .arg("-exe")
@@ -289,7 +285,7 @@ fn run_with_direct(source: &std::path::Path, dir: &TempDir, name: &str) -> std::
         "{}",
         String::from_utf8_lossy(&build.stderr)
     );
-    Command::new(&exe).output().unwrap()
+    std::process::Command::new(&exe).output().unwrap()
 }
 
 /// `getpid` through `syscall` in a program our own code generator writes

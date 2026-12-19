@@ -3,11 +3,8 @@
 //! no link escape codes.
 // Ours: new behaviour.
 use std::path::Path;
-use std::process::Command;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// A file with a mistake in it, its procedure named by `name`.
 fn bad(name: &str) -> String {
@@ -47,7 +44,7 @@ fn project(broken: &str) -> TempDir {
 
 fn check(root: &Path) -> String {
     let app = root.join("work/a/b/c/app");
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .current_dir(&app)
         .args(["main.jai", "-check", "-import_dir"])
         .arg(root.join("vendor"))

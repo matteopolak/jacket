@@ -9,8 +9,6 @@ use std::process::{Command, Output};
 
 use test_support::{TempDir, toolchain};
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
 fn fixture(name: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/freestanding");
     std::fs::read_to_string(path.join(name)).unwrap()
@@ -92,7 +90,7 @@ fn project(dir: &TempDir, setup: &Setup, clang: Option<&Path>) {
 }
 
 fn build(dir: &TempDir) -> Output {
-    Command::new(JAIC)
+    test_support::jaic!()
         .arg("build.jai")
         .current_dir(dir.path())
         .output()
@@ -221,7 +219,7 @@ fn a_named_linker_that_is_missing_fails_and_no_other_linker_runs() {
     .unwrap();
     // The builtins are found before the linker starts; this archive is never read.
     std::fs::write(dir.join("rt.a"), "").unwrap();
-    let built = Command::new(JAIC)
+    let built = test_support::jaic!()
         .arg("build.jai")
         .env("JAIC_LINKER", dir.join("no-such-lld"))
         .env("JAIC_COMPILER_RT", dir.join("rt.a"))
@@ -561,7 +559,7 @@ fn a_board_plugin_configures_the_build_without_a_build_file() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/freestanding/qemu_virt");
 
     std::fs::copy(source.join("hello.jai"), dir.join("prog.jai")).unwrap();
-    let built = Command::new(JAIC)
+    let built = test_support::jaic!()
         .args(["prog.jai", "-exe", "prog.elf"])
         .arg("+Extensions/Embedded/Boards/Qemu_Virt_Aarch64")
         .current_dir(dir.path())
@@ -602,7 +600,7 @@ reset :: () #c_call #no_context {
 "#,
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["-O2", "-dev_split_units", "2", "app.jai"])
         .arg("+Extensions/Embedded/Boards/Qemu_Virt_Aarch64")
         .current_dir(dir.path())

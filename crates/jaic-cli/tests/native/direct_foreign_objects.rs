@@ -114,7 +114,7 @@ fn object(
     std::fs::create_dir_all(&keep).unwrap();
     std::fs::create_dir_all(&out).unwrap();
 
-    let mut command = jaic();
+    let mut command = jaic!();
 
     command
         .env("KEEP", &keep)

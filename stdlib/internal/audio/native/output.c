@@ -699,6 +699,10 @@ JAI_AUDIO_API AudioOutput *audio_output_open(int rate, int channels, int *error)
     }
     for (int i = 0; !*error && i < SLOT_COUNT; ++i)
         *error = (int)AudioQueueAllocateBuffer(output->queue, SLOT_BYTES, &output->buffers[i]);
+    /* A default device with no hardware behind it accepts the queue and fails only when it
+       starts. Start it here and hold it paused until the first frames arrive. */
+    if (!*error) *error = (int)AudioQueueStart(output->queue, NULL);
+    if (!*error) *error = (int)AudioQueuePause(output->queue);
 #else
     /* An ALSA device named in the environment is used as asked; otherwise PulseAudio first. */
     const char *device = getenv("JAI_AUDIO_ALSA_DEVICE");

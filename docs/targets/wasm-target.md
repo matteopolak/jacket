@@ -55,4 +55,4 @@ C code that uses setjmp and longjmp (FreeType) is compiled with `-mexception-han
 
 ## Requirements
 
-LLVM with the WebAssembly target, `wasm-ld`, node 24 for tests. Internal: `crates/jaic-llvm` (`lower.rs`, `wasm.rs`, `green.rs`), `crates/jaic/src/abi.rs`, `stdlib/internal/wasi-runtime`.
+LLVM with the WebAssembly target, `wasm-ld`, node 24 for tests. Internal: `crates/jaic-llvm` (`lower.rs`, `wasm.rs`), `crates/jaic/src/ir/green.rs`, `crates/jaic/src/abi.rs`, `stdlib/internal/wasi-runtime`.

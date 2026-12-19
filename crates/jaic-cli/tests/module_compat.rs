@@ -1,6 +1,5 @@
 //! Programs shaped like the code that modules written for other installs contain: each is
 //! type-checked with `-check`, with and without `-no_dce`, and must be accepted.
-use std::process::Command;
 
 use test_support::TempDir;
 
@@ -11,7 +10,7 @@ fn check_with(name: &str, source: &str, extra: &[&str]) -> Option<String> {
     let file = dir.join("main.jai");
 
     std::fs::write(&file, source).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_jaic"));
+    let mut command = test_support::jaic!();
 
     command.arg("-check").arg(&file).args(extra);
     let output = command.output().unwrap();
@@ -36,7 +35,7 @@ fn accepted_with_modules(name: &str, files: &[(&str, &str)]) {
     }
 
     for extra in [&[][..], &["-no_dce"][..]] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(dir.join("main.jai"))
             .arg("-I")

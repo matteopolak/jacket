@@ -20,6 +20,7 @@
 //! links) must not use it at all: linking both builds defines the interpreter's fiber
 //! routines twice, which fails on Linux. Put such a test under `crates/jaic/tests/`.
 
+pub mod command;
 pub mod dap;
 pub mod determinism;
 pub mod ir;

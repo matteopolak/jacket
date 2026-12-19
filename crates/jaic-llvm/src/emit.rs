@@ -14,7 +14,7 @@ use jaic_native::{Codegen, OptLevel, Options};
 use super::lower::Shard;
 use super::machine::{set_coverage_options, set_vectorizer_options, target_machine, verify_ir};
 use super::partition::func_weight;
-use super::{debuginfo, green, lower, partition, simd, split};
+use super::{debuginfo, lower, partition, simd, split};
 use crate::llvm_c;
 
 /// Lower `program` (or one shard of it) to one LLVM module and write it as an object file.
@@ -416,7 +416,7 @@ pub(super) fn apply_codegen_attributes(
 
 /// Translate `program` to a single native object file at `path`.
 pub fn emit_object(program: &Program, options: &Options, path: &Path) -> Result<(), String> {
-    let instrumented = green::instrument(
+    let instrumented = jaic::ir::green::instrument(
         program,
         options.target.unwrap_or_else(jaic::target::Target::host),
     );
@@ -562,8 +562,8 @@ pub fn emit_objects(
     options: &Options,
     path: &Path,
 ) -> Result<Vec<PathBuf>, String> {
-    // WASI programs that start threads run them as green threads (`green.rs`).
-    let instrumented = green::instrument(
+    // WASI programs that start threads run them as green threads (`jaic::ir::green`).
+    let instrumented = jaic::ir::green::instrument(
         program,
         options.target.unwrap_or_else(jaic::target::Target::host),
     );

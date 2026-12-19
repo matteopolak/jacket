@@ -55,7 +55,7 @@ fn jaifmt_builds_and_formats() {
 
     std::fs::create_dir_all(dir.join("src/skipped")).unwrap();
     let exe = exe_path(&dir, "jaifmt");
-    let build = jaic()
+    let build = jaic!()
         .arg(repo_root().join("jaifmt/main.jai"))
         .args(["-O2", "-exe"])
         .arg(&exe)
@@ -251,7 +251,7 @@ fn jaifmt_build_metaprogram() {
 
     let dir = TempDir::new("native-jaifmt-metaprogram");
     let exe = exe_path(&dir, "jaifmt");
-    let build = jaic()
+    let build = jaic!()
         .arg(repo_root().join("jaifmt/build.jai"))
         .args(["-", "-o"])
         .arg(&exe)
@@ -284,7 +284,7 @@ fn jaifmt_build_metaprogram() {
         "f :: () {\n    x := 1;\n}\n"
     );
 
-    let bad = jaic()
+    let bad = jaic!()
         .arg(repo_root().join("jaifmt/build.jai"))
         .args(["-", "bogus"])
         .output()
@@ -308,7 +308,7 @@ fn jaifmt_is_idempotent_on_the_repository() {
 
     let dir = TempDir::new("native-jaifmt-idempotence");
     let exe = exe_path(&dir, "jaifmt");
-    let build = jaic()
+    let build = jaic!()
         .arg(repo_root().join("jaifmt/main.jai"))
         .args(["-O2", "-exe"])
         .arg(&exe)
@@ -472,7 +472,7 @@ fn windows_runtime_program() {
     if cfg!(windows) {
         // Its threads run on the interpreter's scheduler through the Win32 calls, and its
         // arguments come back through GetCommandLineW as the program's, not jaic's.
-        let run = jaic()
+        let run = jaic!()
             .arg("-interp")
             .arg(&source)
             .args(["--", "runtime-arg"])
@@ -508,7 +508,7 @@ fn windows_runtime_program() {
         }
 
         let name = format!("cross-{cpu}");
-        let build = jaic()
+        let build = jaic!()
             .arg(&source)
             .args(["-os", "windows", "-cpu", cpu, "-exe"])
             .arg(dir.join(&name))
@@ -550,7 +550,7 @@ fn interpreted_threads() {
             continue;
         }
 
-        let run = jaic()
+        let run = jaic!()
             .arg("-interp")
             .arg(&path)
             .current_dir(&dir)
@@ -647,7 +647,7 @@ fn pdb_is_written(args: &[&str], name: &str) {
     }
 
     let _ = std::fs::remove_file(&pdb);
-    let build = jaic()
+    let build = jaic!()
         .args(args)
         .arg(&source)
         .arg("-no_debug_info")

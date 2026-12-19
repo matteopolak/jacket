@@ -1,6 +1,5 @@
 //! Ours: a C call on a target whose ABI has the caller widen narrow integers says how, so the
 //! backend does not leave the upper bits of the register undefined.
-use std::process::Command;
 
 use test_support::TempDir;
 
@@ -23,7 +22,8 @@ fn c_calls_on_big_endian_targets_extend_narrow_integers() {
 
     // Cross builds may lack a linker, but emit_ir is written before linking.
     for target in ["s390x-unknown-linux-gnu", "powerpc64-unknown-linux-gnu"] {
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
+            .args(["-backend", "llvm"])
             .args([
                 "main.jai", "-target", target, "-emit_ir", "main.ll", "-exe", "main",
             ])

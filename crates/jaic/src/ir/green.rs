@@ -20,8 +20,8 @@
 //!
 //! Only programs that can start a thread (they reach `Wasi_Runtime`'s `pthread_create`) are
 //! rewritten; the others are left as they are and the runtime never unwinds.
-use jaic::fxhash::{HashMap, HashSet};
-use jaic::ir::{
+use crate::fxhash::{HashMap, HashSet};
+use crate::ir::{
     Block, BlockId, CallInst, Callee, CmpOp, Conv, ConvOp, Func, FuncId, GlobalId, Inst, Linkage,
     Program, RelocTarget, Sig, Term, Ty, Val,
 };
@@ -36,8 +36,8 @@ const SPAWN: &str = "pthread_create";
 
 /// `Green_Control`'s members (`state: s64`, `top: *u8`, `limit: *u8`, `enabled: s64`) as the
 /// target places them: on wasm32 the pointers are 4 bytes.
-fn control_layout(layout: &jaic::layout::DataLayout) -> jaic::layout::Packed {
-    use jaic::layout::Member::{Int, Ptr};
+fn control_layout(layout: &crate::layout::DataLayout) -> crate::layout::Packed {
+    use crate::layout::Member::{Int, Ptr};
     layout.pack(&[Int(8), Ptr, Ptr, Int(8)])
 }
 
@@ -62,8 +62,8 @@ enum Reach {
 /// The program with its blocking procedures rewritten, or `None` when nothing needs it: the
 /// target is not WASI (it runs no scheduler, so no program is scanned), the program cannot
 /// start a thread, or it has no `Wasi_Runtime`.
-pub(crate) fn instrument(program: &Program, target: jaic::target::Target) -> Option<Program> {
-    if target.os != jaic::target::TargetOs::Wasm {
+pub fn instrument(program: &Program, target: crate::target::Target) -> Option<Program> {
+    if target.os != crate::target::TargetOs::Wasm {
         return None;
     }
 
@@ -267,7 +267,7 @@ fn control_global(func: &Func) -> Option<GlobalId> {
 struct Runtime {
     control: GlobalId,
     /// Where `Green_Control`'s members are.
-    fields: jaic::layout::Packed,
+    fields: crate::layout::Packed,
     exhausted: FuncId,
 }
 
@@ -510,7 +510,7 @@ impl Body {
             Ty::F32 | Ty::F64 => Inst::FConst {
                 dst,
                 ty,
-                value: jaic::ir::FloatBits(0.0),
+                value: crate::ir::FloatBits(0.0),
             },
             _ => Inst::IConst {
                 dst,
@@ -639,7 +639,7 @@ struct Layout {
     spill_offsets: Vec<Option<u64>>,
 }
 
-fn frame_layout(slots: &[jaic::ir::Slot], spilled: &[bool]) -> Layout {
+fn frame_layout(slots: &[crate::ir::Slot], spilled: &[bool]) -> Layout {
     let mut align = 16u64;
     // The resume point.
     let mut size = 8u64;
@@ -732,7 +732,7 @@ fn emit_prologue(
 
     entry.push(Inst::Bin {
         dst: rounded,
-        op: jaic::ir::BinOp::Add,
+        op: crate::ir::BinOp::Add,
         ty: Ty::I64,
         a: old_top_int,
         b: round,
@@ -742,7 +742,7 @@ fn emit_prologue(
 
     entry.push(Inst::Bin {
         dst: frame_int,
-        op: jaic::ir::BinOp::And,
+        op: crate::ir::BinOp::And,
         ty: Ty::I64,
         a: rounded,
         b: mask,

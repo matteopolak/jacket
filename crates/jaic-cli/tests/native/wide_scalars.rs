@@ -31,7 +31,7 @@ fn wide_scalars_run_natively() {
 
     for flag in ["-O0", "-O2"] {
         let exe = dir.join(format!("wide{flag}"));
-        let build = jaic()
+        let build = jaic!()
             .arg(&program)
             .arg(flag)
             .arg("-exe")
@@ -67,7 +67,7 @@ fn wide_scalars_link_for_windows() {
             continue;
         }
 
-        let build = jaic()
+        let build = jaic!()
             .arg(&program)
             .args(["-os", "windows", "-cpu", cpu, "-exe"])
             .arg(dir.join(format!("wide-{cpu}")))
@@ -87,7 +87,7 @@ fn wide_scalars_link_for_windows() {
 /// to LLVM) and the executable.
 fn build_with(dir: &Path, source: &Path, backend: &str, name: &str) -> (String, PathBuf) {
     let exe = exe_path(dir, name);
-    let build = jaic()
+    let build = jaic!()
         .env("JAIC_PROGRESS", "plain")
         .args(["-backend", backend])
         .arg(source)
@@ -276,8 +276,8 @@ fn wide_float_text_builds_without_leaving_cranelift() {
     );
 
     let by_default = exe_path(&dir, "default");
-    // Not `jaic()`: a run with `JACKET_TEST_CODEGEN_UNITS` names LLVM there, and this build must name none.
-    let build = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    // Unflagged: a run with `JACKET_TEST_CODEGEN_UNITS` names LLVM there, and this build must name none.
+    let build = test_support::command::jaic_unflagged(env!("CARGO_BIN_EXE_jaic"))
         .env("JAIC_PROGRESS", "plain")
         .arg(&source)
         .arg("-exe")
@@ -350,7 +350,7 @@ fn overflow_checks_report_each_overflow(backend: &str) {
         ),
     )
     .unwrap();
-    let build = jaic()
+    let build = jaic!()
         .env("JAIC_PROGRESS", "plain")
         .args(["-backend", backend])
         .arg(&meta)

@@ -39,7 +39,7 @@ fn bit_intrinsics_agree(backends: &[&str]) {
 
     for &backend in backends {
         let exe = exe_path(&dir, backend);
-        let build = jaic()
+        let build = jaic!()
             .env("JAIC_PROGRESS", "plain")
             .args(["-backend", backend])
             .arg(&source)
@@ -78,7 +78,7 @@ fn the_asm_string_compares_are_named_as_llvms() {
     let dir = TempDir::new("native-asm-string-compare-gap");
     let source = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
     let exe = exe_path(&dir, "compare");
-    let build = jaic()
+    let build = jaic!()
         .env("JAIC_PROGRESS", "plain")
         .args(["-backend", "cranelift"])
         .arg(&source)
@@ -111,7 +111,7 @@ fn the_asm_string_compares_build_with_direct() {
     for name in ["asm-string-compare", "asm-string-compare-operands"] {
         let source = repo_root().join(format!("tests/compiler/regressions/{name}.jai"));
         let exe = exe_path(&dir, name);
-        let build = jaic()
+        let build = jaic!()
             .env("JAIC_PROGRESS", "plain")
             .args(["-backend", "direct"])
             .arg(&source)

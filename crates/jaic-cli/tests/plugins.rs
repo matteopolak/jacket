@@ -21,7 +21,7 @@ fn plugin_hooks_build_and_execute_a_real_native_child_workspace() {
     let exe = dir.join("program");
 
     for check in [true, false] {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_jaic"));
+        let mut command = test_support::jaic!();
 
         command.arg(&source);
 
@@ -44,7 +44,7 @@ fn plugin_hooks_build_and_execute_a_real_native_child_workspace() {
         }
     }
 
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(&source)
         .args(["-check", "+Lifecycle", "refuse"])
         .output()
@@ -85,7 +85,7 @@ fn runtime_storage_options_distinguish_metadata_from_target_initialization() {
         );
 
         std::fs::write(&source, text).unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(&source)
             .arg("-check")
             .output()
@@ -119,7 +119,7 @@ fn module_scope_factories_support_default_and_explicit_parameters() {
             format!("#import \"Basic\"; main :: () {{ assert(generated=={expected}); }}"),
         )
         .unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let output = test_support::jaic!()
             .arg(&source)
             .args(["-check", import, "accept"])
             .output()
@@ -143,7 +143,7 @@ fn autorun_runs_the_built_program_with_the_options_after_it() {
         "#import \"Basic\";\nmain :: () { args := get_command_line_arguments(); print(\"ran with %\\n\", args[1]); }\n",
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .current_dir(&dir)
         .arg(&source)
         .args(["+Autorun", "first"])
@@ -169,7 +169,7 @@ fn test_discovery_names_the_example_of_a_bad_bench_note() {
         "#import \"Extensions/Testing\";\nslow :: (b: *Bench) {} @bench @samples(lots)\n",
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(&source)
         .args(["-check", "+Extensions/Testing/Discovery"])
         .output()
@@ -197,7 +197,7 @@ fn test_discovery_lists_the_tests_of_the_first_typechecked_message() {
     )
     .unwrap();
     let exe = dir.join("tests");
-    let build = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let build = test_support::jaic!()
         .arg(&source)
         .arg("-exe")
         .arg(&exe)

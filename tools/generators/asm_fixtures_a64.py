@@ -30,7 +30,9 @@ from pathlib import Path
 
 from toolkit.repo import ROOT
 
-FIXTURE = ROOT / "crates/jaic-asm/tests/fixtures/a64.txt"
+OUTPUTS = ["crates/jaic-asm/tests/fixtures/a64.txt"]
+FORMATTED = False
+FIXTURE = ROOT / OUTPUTS[0]
 LLVM = "/usr/lib/llvm-23/bin"
 MAX_ROWS = 400
 MIN_ROWS = 32

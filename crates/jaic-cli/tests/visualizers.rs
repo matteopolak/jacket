@@ -14,8 +14,6 @@ use std::time::Duration;
 
 use test_support::{TempDir, snapshot, toolchain};
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
 /// How long a debugger gets for one session. Without permission to debug, lldb can wait forever.
 const LIMIT: Duration = Duration::from_secs(240);
 
@@ -99,7 +97,7 @@ fn build(dir: &Path, backend: &str) -> PathBuf {
     } else {
         "prog"
     });
-    let out = Command::new(JAIC)
+    let out = test_support::jaic!()
         .arg("main.jai")
         .arg("-exe")
         .arg(&exe)

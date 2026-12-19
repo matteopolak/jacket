@@ -15,7 +15,7 @@ fn plug_builds_the_plugin_workspace() {
     let source = test_support::plugin::write_program(&dir);
     let exe = dir.join("uses_plugin_exe");
     let _ = std::fs::remove_file(&exe);
-    let build = jaic()
+    let build = jaic!()
         .arg(&source)
         .args(["-exe"])
         .arg(&exe)
@@ -42,7 +42,7 @@ fn plug_builds_the_plugin_workspace() {
         "uses_plugin"
     });
     let _ = std::fs::remove_file(&default_exe);
-    let build = jaic().arg(&source).arg("+Echo_Plugin").output().unwrap();
+    let build = jaic!().arg(&source).arg("+Echo_Plugin").output().unwrap();
 
     assert!(
         build.status.success(),
@@ -116,7 +116,7 @@ fn cpp_non_pod_return_uses_the_native_hidden_result_pointer() {
 
     for level in ["-O0", "-O2"] {
         let executable = exe_path(&dir, &format!("small{level}"));
-        let build = jaic()
+        let build = jaic!()
             .arg(&source)
             .arg(level)
             .arg("-exe")
@@ -176,7 +176,7 @@ fn optimized_sub_recurrence_matches_the_interpreter() {
         .find(|c| c.id == "unrolled-sub-reduction")
         .unwrap();
     let exe = exe_path(&dir, "unrolled-sub-reduction");
-    let build = jaic()
+    let build = jaic!()
         .arg(&case.source)
         .args(["-O2", "-exe"])
         .arg(&exe)
@@ -257,7 +257,7 @@ fn backtrace_sees_compiled_callers() {
 
     for opt in ["-O0", "-O2"] {
         let exe = exe_path(&dir, &format!("backtrace{opt}"));
-        let build = jaic()
+        let build = jaic!()
             .arg(&source)
             .args([opt, "-exe"])
             .arg(&exe)
@@ -299,7 +299,7 @@ fn run_writes_workspace_output() {
 "##,
     )
     .unwrap();
-    let output = jaic()
+    let output = jaic!()
         .arg("-interp")
         .arg(&source)
         .current_dir(&dir)
@@ -363,7 +363,7 @@ fn linker_arguments_added_during_compile_keep_the_output() {
         ),
     )
     .unwrap();
-    let output = jaic().arg(&source).current_dir(&dir).output().unwrap();
+    let output = jaic!().arg(&source).current_dir(&dir).output().unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert!(output.status.success(), "{stderr}");
@@ -505,9 +505,12 @@ fn build_custom_link(
         .replace("@OPTIONS@", options);
 
     std::fs::write(dir.join("meta.jai"), source).unwrap();
-    let mut command = jaic();
+    let mut command = jaic!();
 
-    command.args(["meta.jai"]).current_dir(&dir);
+    // Every caller reads the LLVM IR the metaprogram asks for.
+    command
+        .args(["-backend", "llvm", "meta.jai"])
+        .current_dir(&dir);
 
     if let Some(units) = units {
         command.args(["-codegen_units", units]);
@@ -577,7 +580,7 @@ fn backtrace_on_crash_and_minimum_os_version() {
             .replace("@LINK@", "");
 
         std::fs::write(dir.join("meta.jai"), source).unwrap();
-        let output = jaic()
+        let output = jaic!()
             .args(["meta.jai"])
             .current_dir(&dir)
             .output()
@@ -646,7 +649,7 @@ fn library_search_directory_added_by_a_metaprogram() {
     };
 
     assert!(built.status.success());
-    let output = jaic()
+    let output = jaic!()
         .args(["-interp", "probe.jai"])
         .current_dir(&dir)
         .output()
@@ -660,7 +663,7 @@ fn library_search_directory_added_by_a_metaprogram() {
     assert_eq!(String::from_utf8_lossy(&output.stdout), "4242 4242\n");
 
     // The built program finds the library again at run time, without the loader's search path.
-    let built = jaic()
+    let built = jaic!()
         .args(["probe.jai", "-exe", "probe"])
         .current_dir(&dir)
         .output()
@@ -774,7 +777,7 @@ fn reported_names(options: &str) -> String {
         REPORTED_NAME.replace("@OPTIONS@", options),
     )
     .unwrap();
-    let output = jaic()
+    let output = jaic!()
         .args(["meta.jai"])
         .current_dir(&dir)
         .output()
@@ -860,7 +863,7 @@ fn a_dynamic_library_workspace_links_as_a_shared_object() {
         BUILD_LIBRARY_THEN_PROGRAM.replace("MAIN_WORKSPACE\n", ""),
     )
     .unwrap();
-    let output = jaic()
+    let output = jaic!()
         .args(["meta.jai", "-interp"])
         .current_dir(&dir)
         .output()
@@ -913,7 +916,7 @@ fn a_later_workspace_links_the_dynamic_library_by_library_name() {
         ),
     )
     .unwrap();
-    let output = jaic()
+    let output = jaic!()
         .args(["meta.jai", "-interp"])
         .current_dir(&dir)
         .output()

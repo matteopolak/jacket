@@ -29,7 +29,7 @@ fn x86_machine_instructions_run(builds: &[(&str, &str)]) {
     for &(backend, name) in builds {
         // Cranelift builds for Linux and macOS, and for x86-64 Windows.
         let exe = exe_path(&dir, name);
-        let build = jaic()
+        let build = jaic!()
             .env("JAIC_PROGRESS", "plain")
             .args(["-backend", backend])
             .arg(&source)

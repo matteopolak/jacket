@@ -3,10 +3,8 @@
 use std::path::Path;
 use std::process::Command;
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
 fn run(target: &str, source: &Path) -> String {
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(source)
         .args(["-target", target])
@@ -54,7 +52,7 @@ fn build_wasm32_runtime(dir: &test_support::tmp::TempDir) -> Option<std::path::P
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/compiler/targets/wasm32-runtime.jai");
     let module = dir.join("program.wasm");
-    let build = Command::new(JAIC)
+    let build = test_support::jaic!()
         .arg(&source)
         .args(["-target", "wasm32-wasi", "-exe"])
         .arg(&module)
@@ -144,7 +142,7 @@ fn a_plugin_setting_the_cpu_back_keeps_the_target() {
         "armv7-unknown-linux-gnueabihf",
         "powerpc64-unknown-linux-gnu",
     ] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(
                 Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -166,7 +164,7 @@ fn a_plugin_setting_the_cpu_back_keeps_the_target() {
 /// interpreter's host, not the compiler's: a native `fopen` would get a truncated address.
 #[test]
 fn a_plugin_workspace_reads_files_at_compile_time_on_i686() {
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-check")
         .arg(
             Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -208,7 +206,7 @@ fn build_options_round_trip_their_folders_on_every_target() {
         "powerpc64-unknown-linux-gnu",
         "wasm32-unknown-unknown",
     ] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .args(["-target", target])
@@ -323,7 +321,7 @@ fn wide_integer_routines_use_the_targets_word_order() {
 #[test]
 fn an_avr_program_checks_at_compile_time() {
     let dir = test_support::tmp::TempDir::new("avr-check");
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-check")
         .arg("-exe")
         .arg(dir.join("avr-hello"))
@@ -348,7 +346,7 @@ fn an_avr_program_checks_at_compile_time() {
 #[test]
 fn a_board_plugin_runs_on_the_host_with_a_freestanding_target() {
     let dir = test_support::tmp::TempDir::new("avr-target");
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-check")
         .arg("-exe")
         .arg(dir.join("avr-hello"))
@@ -380,7 +378,7 @@ fn a_string_builder_is_sized_by_the_pointer_width() {
         "i686-unknown-linux-gnu",
         "wasm32-unknown-unknown",
     ] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .args(["-target", target])
@@ -513,7 +511,7 @@ fn a_compile_time_fault_names_the_programs_address() {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/compiler/targets/wild-read.jai");
 
     for target in ["x86_64-unknown-linux-gnu", "i686-unknown-linux-gnu"] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .args(["-target", target])
@@ -541,7 +539,7 @@ fn compile_time_code_of_a_foreign_memory_target_reads_the_environment() {
         "s390x-unknown-linux-gnu",
         "powerpc64-unknown-linux-gnu",
     ] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .args(["-target", target])

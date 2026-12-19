@@ -65,7 +65,7 @@ fn a_program_compiles_the_same_with_a_unit_read_from_the_store() {
     let dir = std::env::temp_dir().join(format!("jaic-unit-store-{}", std::process::id()));
     let store = dir.join("store");
     let program = dir.join("main.jai");
-    let jaic = || std::process::Command::new(env!("CARGO_BIN_EXE_jaic"));
+    let jaic = || test_support::jaic!();
 
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
@@ -149,7 +149,7 @@ fn a_nested_type_that_points_at_itself_is_written_once() {
 fn every_unit_a_program_loads_can_be_read_from_the_store() {
     let dir = std::env::temp_dir().join(format!("jaic-unit-loaded-{}", std::process::id()));
     let store = dir.join("store");
-    let jaic = || std::process::Command::new(env!("CARGO_BIN_EXE_jaic"));
+    let jaic = || test_support::jaic!();
     let good = dir.join("good.jai");
     let bad = dir.join("bad.jai");
 
@@ -217,7 +217,7 @@ fn a_stored_units_structs_are_laid_out_only_when_named() {
     let dir = std::env::temp_dir().join(format!("jaic-unit-structs-{}", std::process::id()));
     let store = dir.join("store");
     let program = dir.join("program.jai");
-    let jaic = || std::process::Command::new(env!("CARGO_BIN_EXE_jaic"));
+    let jaic = || test_support::jaic!();
     let layouts = |args: &[&std::ffi::OsStr]| -> u64 {
         let out = jaic()
             .args(["-check", "-timings_raw", "-threads", "1"])

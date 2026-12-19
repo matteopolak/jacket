@@ -2,7 +2,6 @@
 #![cfg(feature = "llvm")]
 
 use std::path::Path;
-use std::process::Command;
 
 use test_support::TempDir;
 
@@ -123,10 +122,7 @@ main :: () {{}}
         );
 
         std::fs::write(&source, text).unwrap();
-        let result = Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(&source)
-            .output()
-            .unwrap();
+        let result = test_support::jaic!().arg(&source).output().unwrap();
 
         assert!(
             result.status.success(),

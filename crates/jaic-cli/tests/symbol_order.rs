@@ -99,7 +99,7 @@ fn instance_symbols(program: &str, seed: &str) -> Vec<(String, String)> {
     let ir = dir.join("out.ll");
 
     std::fs::create_dir_all(&dir).unwrap();
-    let output = std::process::Command::new(jaic())
+    let output = test_support::command::jaic(jaic())
         .arg(fixture(&format!("{program}.jai")))
         .args(["-serial_parse", "-backend", "llvm", "-output_path"])
         .arg(&dir)
@@ -158,7 +158,7 @@ fn polymorph_instances_are_named_by_their_types_not_by_the_order_they_were_made_
 fn function_output(tag: &str, seed: Option<&str>) -> (Vec<u8>, Vec<u8>) {
     let dir = std::env::temp_dir().join(format!("jaic-function-keys-{}-{tag}", std::process::id()));
     let ir = dir.join("out.ll");
-    let mut command = std::process::Command::new(jaic());
+    let mut command = test_support::command::jaic(jaic());
 
     std::fs::create_dir_all(&dir).unwrap();
     command

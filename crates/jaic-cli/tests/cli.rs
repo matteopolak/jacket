@@ -1,12 +1,9 @@
 //! Command-line behavior of the `jaic` binary that is not about native code generation.
 use std::path::Path;
-use std::process::Command;
 
 use test_support::TempDir;
 #[cfg(target_os = "macos")]
 use test_support::toolchain;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// A native library that links a UI framework is called on the OS main thread without its
 /// procedure names saying anything about Cocoa; one that links none is called on the worker.
@@ -56,7 +53,7 @@ fn main_thread_probe(link: &[&str], expected: i32) {
     let source = dir.join("main.jai");
 
     std::fs::write(&source, format!("lib :: #library \"main-route-probe\";\nprobe :: () -> s32 #foreign lib \"root_thread_probe\";\nmain :: () {{ exit(cast(s32) ifx probe() == {expected} then 0 else 1); }}\n#import \"Basic\";\n")).unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg(&source)
         .arg("-interp")
         .env("JAIC_NATIVE_LIBS", &dir)
@@ -90,7 +87,7 @@ fn run_passes_program_arguments() {
     )
     .unwrap();
     let run = |extra: &[&str]| {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-interp")
             .arg(&source)
             .args(extra)
@@ -139,7 +136,7 @@ fn long_double_extension_on_wide_targets() {
         "aarch64-linux-gnu",
         "wasm32-unknown-unknown",
     ] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-interp")
             .arg(&source)
             .args(["-target", target])
@@ -175,7 +172,7 @@ fn long_double_extension_on_wide_targets() {
         let source = dir.join(format!("{name}.jai"));
 
         std::fs::write(&source, text).unwrap();
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .output()
@@ -205,7 +202,7 @@ fn long_double_extension_on_wide_targets() {
         "aarch64-linux-gnu",
         "wasm32-unknown-unknown",
     ] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .args(["-target", target])
@@ -245,7 +242,7 @@ fn long_double_extension_on_wide_targets() {
             format!("Long_Double :: #jaic_type long_double;\nmain :: () {{ {body} }}\n"),
         )
         .unwrap();
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .args(["-target", "x86_64-linux-gnu"])
@@ -266,7 +263,7 @@ fn plug_hooks_a_plugin_into_check() {
     let dir = TempDir::new("cli-plug");
     let source = test_support::plugin::write_program(&dir);
     let check = |extra: &[&str]| {
-        Command::new(JAIC)
+        test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .args(extra)
@@ -304,7 +301,8 @@ fn timings_name_the_slowest_functions() {
     )
     .unwrap();
 
-    let output = Command::new(JAIC)
+    // Unflagged: the stages are those of the backend jaic chooses itself.
+    let output = test_support::command::jaic_unflagged(env!("CARGO_BIN_EXE_jaic"))
         .arg(&source)
         .arg("-quiet")
         .arg("-timings_raw")
@@ -352,7 +350,7 @@ fn timings_report_phases() {
 
     std::fs::write(&source, "main :: () {}\nanswer :: #run 6 * 7;\n").unwrap();
     let stderr = |extra: &[&str]| {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .args(extra)
@@ -420,7 +418,7 @@ fn phase_rows_say_where_the_time_went() {
 
     std::fs::write(&source, "main :: () {}\nanswer :: #run 6 * 7;\n").unwrap();
     let stderr = |flag: &str| {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg(&source)
             .args(["-exe", dir.join("timed").to_str().unwrap(), flag])
             .env("JAIC_PROGRESS", "plain")
@@ -473,7 +471,8 @@ fn timings_report_codegen_input() {
     let source = dir.join("built.jai");
 
     std::fs::write(&source, "main :: () {}\n").unwrap();
-    let output = Command::new(JAIC)
+    // Unflagged: the stages are those of the backend jaic chooses itself.
+    let output = test_support::command::jaic_unflagged(env!("CARGO_BIN_EXE_jaic"))
         .arg(&source)
         .arg("-timings_raw")
         .arg("-exe")
@@ -558,7 +557,7 @@ fn memory_limit_stops_unbounded_allocation() {
     )
     .unwrap();
     let run = |source: &Path, extra: &[&str]| {
-        Command::new(JAIC)
+        test_support::jaic!()
             .arg("-interp")
             .arg(source)
             .args(extra)
@@ -610,7 +609,7 @@ fn compile_time_allocation_past_physical_memory_stops_without_a_limit() {
     )
     .unwrap();
 
-    let mut child = Command::new(JAIC)
+    let mut child = test_support::jaic!()
         .arg("-check")
         .arg(&source)
         .env_remove("JAIC_MEMORY_LIMIT")
@@ -683,7 +682,7 @@ fn plug_hook_order_parameters_and_failures() {
 
     std::fs::write(&bad, "main :: () { x: int = \"no\"; }\n").unwrap();
     let check = |source: &Path, extra: &[&str]| {
-        Command::new(JAIC)
+        test_support::jaic!()
             .arg("-check")
             .arg(source)
             .args(extra)
@@ -753,7 +752,7 @@ fn compile_time_print_precedes_program_output() {
          #run print(\"compile time\\n\");\n",
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&source)
         .output()
@@ -793,7 +792,7 @@ fn dead_code_elimination_flag() {
     )
     .unwrap();
     let check = |source: &Path, extra: &[&str]| {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(source)
             .args(extra)
@@ -838,7 +837,7 @@ fn unreferenced_struct_constant_names_a_member() {
     .unwrap();
 
     for extra in [&[][..], &["-no_dce"][..]] {
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .args(extra)
@@ -908,7 +907,7 @@ fn intercept_flags_and_continuable_reports_are_preserved() {
 "#,
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-check")
         .arg("meta.jai")
         .current_dir(&dir)
@@ -989,7 +988,7 @@ fn unsupported_compiler_requests_are_errors() {
             ),
         )
         .unwrap();
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .output()
@@ -1016,7 +1015,7 @@ fn add_and_run_strings_join_the_program() {
     )
     .unwrap();
     let jaic = |extra: &[&str]| {
-        Command::new(JAIC)
+        test_support::jaic!()
             .arg(&source)
             .args(extra)
             .output()
@@ -1073,7 +1072,7 @@ fn options_around_the_file_and_chatter_levels() {
     )
     .unwrap();
     let jaic = |args: &[&str]| {
-        Command::new(JAIC)
+        test_support::jaic!()
             .args(args)
             .env_remove("FORCE_COLOR")
             .env_remove("CLICOLOR_FORCE")
@@ -1122,7 +1121,7 @@ fn missing_system_library_is_named() {
          #run gp_call();\n",
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-check")
         .arg(&source)
         .output()
@@ -1162,7 +1161,7 @@ fn missing_native_library_in_a_source_checkout_names_just_build() {
             "#load \"stdlib/helper.jai\";\n#run gp_environment(\"PATH\");\n",
         )
         .unwrap();
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .output()
@@ -1211,7 +1210,7 @@ fn new_syntax_nodes_carry_their_kind() {
 "#,
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-check")
         .arg("meta.jai")
         .current_dir(&dir)

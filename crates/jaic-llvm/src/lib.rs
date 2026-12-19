@@ -6,7 +6,6 @@
 //! crate re-exports so a caller that links LLVM directly needs only this one.
 mod debuginfo;
 mod emit;
-mod green;
 mod llvm_c;
 mod lower;
 mod machine;

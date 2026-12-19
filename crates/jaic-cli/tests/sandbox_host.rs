@@ -1,10 +1,7 @@
 //! Programs run on the sandbox host (`-interp -os wasm`), the engine the browser playground uses.
 use std::path::Path;
-use std::process::Command;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// The sandbox (`-os wasm`, the browser's engine) runs every thread on one host thread. A wait
 /// nothing can end any more is reported as a deadlock instead of hanging, whether the thread
@@ -17,7 +14,7 @@ fn sandbox_threads_wake_waiters_and_report_deadlocks() {
 
     for name in ["returned.jai", "blocked.jai", "timed.jai"] {
         let path = dir.join(name);
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-interp")
             .arg(&path)
             .args(["-os", "wasm"])
@@ -46,7 +43,7 @@ fn sandbox_threads_wake_waiters_and_report_deadlocks() {
 fn sandbox_has_basic_time_sleep_and_exit() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/compiler/semantics/sandbox-time.jai");
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(&path)
         .args(["-os", "wasm"])
@@ -78,7 +75,7 @@ fn wasm_interp_passes_program_arguments() {
          }\n",
     )
     .unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["-interp", "-os", "wasm"])
         .arg(&source)
         .args(["--", "a", "b c"])
@@ -108,7 +105,7 @@ fn sandbox_serves_a_preopened_listener() {
         .port();
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/compiler/semantics/sandbox-sockets.jai");
-    let child = Command::new(JAIC)
+    let child = test_support::jaic!()
         .arg("-interp")
         .arg(&path)
         .args(["-os", "wasm"])

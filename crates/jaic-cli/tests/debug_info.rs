@@ -4,26 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use test_support::jaic;
 use test_support::{TempDir, toolchain};
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
-/// A `jaic` command. `JACKET_TEST_CODEGEN_UNITS=N` (set by the CI sweep that divides every native
-/// build into parts, docs/maintainers/native/llvm-backend.md) starts it with `-codegen_units N -backend llvm`,
-/// since only LLVM divides a build; a test that pins its own count or backend passes the flag
-/// again later, and the last one wins.
-fn jaic() -> Command {
-    let mut command = Command::new(JAIC);
-
-    if let Some(units) = jacket_config::env::TEST_CODEGEN_UNITS.os() {
-        command
-            .arg("-codegen_units")
-            .arg(units)
-            .args(["-backend", "llvm"]);
-    }
-
-    command
-}
 
 /// Fails, naming the install command, when a tool the `direct` tests need is missing: those
 /// tests are never skipped for lack of one.
@@ -90,7 +72,7 @@ fn build_source(
 ) -> PathBuf {
     let exe = dir.join(name);
     let _ = std::fs::remove_dir_all(dsym(&exe));
-    let mut cmd = jaic();
+    let mut cmd = jaic!();
 
     cmd.arg(source)
         .arg("-exe")
@@ -346,7 +328,7 @@ fn cranelift_dwarf_of_a_large_program_has_several_valid_units() {
     std::fs::write(dir.join("main.jai"), source).unwrap();
 
     let exe = dir.join("prog");
-    let out = jaic()
+    let out = jaic!()
         .arg(dir.join("main.jai"))
         .arg("-exe")
         .arg(&exe)
@@ -448,7 +430,7 @@ fn files_named_like_the_main_file_keep_their_own_line_table_entry() {
     )
     .unwrap();
     let exe = dir.join("prog");
-    let out = jaic()
+    let out = jaic!()
         .arg(dir.join("module.jai"))
         .arg("-exe")
         .arg(&exe)
@@ -752,7 +734,7 @@ fn direct_dwarf_of_a_large_program_has_several_valid_units() {
     std::fs::write(dir.join("main.jai"), source).unwrap();
 
     let exe = dir.join("prog");
-    let out = jaic()
+    let out = jaic!()
         .arg(dir.join("main.jai"))
         .arg("-exe")
         .arg(&exe)

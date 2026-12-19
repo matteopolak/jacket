@@ -1,7 +1,6 @@
 //! `-cache_stats` says which imported modules a module cache could not serve, and why
 //! (docs/maintainers/compiler/module-cache.md#detection).
 use std::path::PathBuf;
-use std::process::Command;
 
 fn fixture() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/cache-stats")
@@ -9,7 +8,7 @@ fn fixture() -> PathBuf {
 
 /// The lines `jaic -check -cache_stats` prints for the fixture program.
 fn stats() -> Vec<String> {
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(fixture().join("main.jai"))
         .args(["-check", "-cache_stats", "-import_dir"])
         .arg(fixture().join("modules"))
@@ -80,7 +79,7 @@ fn option_reads() -> PathBuf {
 /// The `reads` line for `Checked` from `jaic -check -cache_stats`.
 fn checked_reads() -> String {
     let root = option_reads();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(root.join("main.jai"))
         .args(["-check", "-cache_stats", "-import_dir"])
         .arg(root.join("modules"))
@@ -103,7 +102,7 @@ fn ir(flags: &[&str]) -> String {
 
     std::fs::create_dir_all(&dir).unwrap();
     let ir = dir.join("out.ll");
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(root.join("main.jai"))
         .args([
             "-serial_parse",

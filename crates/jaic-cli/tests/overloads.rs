@@ -1,6 +1,5 @@
 //! Which overload a call picks.
 use std::path::Path;
-use std::process::Command;
 
 /// A fixed-arity header beats a variadic one when the call passes no extra arguments, even if
 /// the fixed header is polymorphic. `#modify` can still reject it for a given constant.
@@ -8,7 +7,7 @@ use std::process::Command;
 fn a_fixed_arity_overload_beats_a_packing_one() {
     let source = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/compiler/semantics/overload-fixed-arity.jai");
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg("-interp")
         .arg(source)
         .output()

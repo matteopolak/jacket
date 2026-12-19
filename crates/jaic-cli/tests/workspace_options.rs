@@ -15,11 +15,7 @@ fn selected_workspace_options_survive_child_and_grandchild_compilation() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let source = root.join("tests/compiler/semantics/workspace-options/projection.jai");
 
-    checked(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(source)
-            .arg("-interp"),
-    );
+    checked(test_support::jaic!().arg(source).arg("-interp"));
 
     for mode in ["-interp", "-O0", "-O2"] {
         let grandchild = r#"C :: #import "Compiler"; #import "Basic";
@@ -124,7 +120,7 @@ fn selected_workspace_options_survive_child_and_grandchild_compilation() {
         }
 
         let exe = dir.join("parent");
-        let mut command = Command::new(env!("CARGO_BIN_EXE_jaic"));
+        let mut command = test_support::jaic!();
 
         command.arg(&builder).arg(mode);
 
@@ -159,7 +155,7 @@ fn invalid_workspace_option_reads_fail() {
         "C :: #import \"Compiler\"; #run { C.get_build_options(987654); } main :: () {}\n",
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(source)
         .arg("-check")
         .output()
@@ -194,11 +190,7 @@ fn dynamic_updates_and_optimization_reset_are_visible_in_the_selected_workspace(
         }
         main :: () {}
     "#).unwrap();
-    checked(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(source)
-            .arg("-interp"),
-    );
+    checked(test_support::jaic!().arg(source).arg("-interp"));
 }
 
 #[test]
@@ -232,7 +224,7 @@ fn isolated_cross_target_host_keeps_a_separate_options_registry() {
     };
 
     checked(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
+        test_support::jaic!()
             .arg(source)
             .args(["-check", "-os", os, "-cpu", "x64"]),
     );
@@ -311,7 +303,7 @@ fn build_file_paths_preserve_caller_location_and_explicit_absolute_controls() {
         }
 
         checked(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .current_dir(&dir)
                 .arg("main.jai")
                 .arg(mode),
@@ -325,7 +317,7 @@ fn build_file_paths_preserve_caller_location_and_explicit_absolute_controls() {
         }
 
         std::fs::write(dir.join("main.jai"), &default).unwrap();
-        let rejected = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let rejected = test_support::jaic!()
             .current_dir(&dir)
             .arg("main.jai")
             .arg(mode)
@@ -357,7 +349,7 @@ fn build_file_paths_preserve_caller_location_and_explicit_absolute_controls() {
         }
 
         checked(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .current_dir(&dir)
                 .arg("main.jai")
                 .arg(mode),
@@ -373,19 +365,19 @@ fn exact_independent_portable_projection_and_relative_controls() {
 
     for mode in ["-check", "-O0", "-O2"] {
         checked(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(fixtures.join("child-build-options-projection.jai"))
                 .arg(mode),
         );
         let direct = checked(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(fixtures.join("relative-add-file/main.jai"))
                 .arg(mode)
                 .args(["-add", "#run,stallable run_relative_file(\"direct\");"]),
         );
 
         assert_eq!(direct.stdout, b"child compiled\n");
-        let helper = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let helper = test_support::jaic!()
             .arg(fixtures.join("relative-add-file/main.jai"))
             .arg(mode)
             .args(["-add", "#run,stallable run_relative_file(\"helper\");"])
@@ -417,18 +409,10 @@ fn entry_point_named_at_compile_time_is_where_the_program_starts() {
         "#,
     )
     .unwrap();
-    let interp = checked(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .arg(&source)
-            .arg("-interp"),
-    );
+    let interp = checked(test_support::jaic!().arg(&source).arg("-interp"));
 
     assert_eq!(String::from_utf8_lossy(&interp.stdout), "start_here\n");
-    checked(
-        Command::new(env!("CARGO_BIN_EXE_jaic"))
-            .current_dir(&dir)
-            .arg(&source),
-    );
+    checked(test_support::jaic!().current_dir(&dir).arg(&source));
     let native = checked(&mut Command::new(dir.join("entry")));
 
     assert_eq!(String::from_utf8_lossy(&native.stdout), "start_here\n");

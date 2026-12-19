@@ -1,5 +1,4 @@
 //! Assertion callbacks must not abort the compiler host; custom callbacks still execute.
-use std::process::Command;
 
 use test_support::TempDir;
 
@@ -36,7 +35,7 @@ fn default_assertions_report_faults_and_custom_callbacks_can_continue() {
         let file = dir.join(format!("{name}.jai"));
 
         std::fs::write(&file, source).unwrap();
-        let result = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let result = test_support::jaic!()
             .arg(file)
             .args(["-interp", "-no_workspace_output"])
             .output()
@@ -82,7 +81,7 @@ main :: () {
     let file = dir.join("lines.jai");
 
     std::fs::write(&file, source).unwrap();
-    let result = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let result = test_support::jaic!()
         .arg(&file)
         .args(["-interp", "-no_workspace_output"])
         .output()
@@ -120,7 +119,7 @@ fn the_run_ends_while_a_thread_waits_in_c() {
         );
 
         std::fs::write(&file, source).unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let mut child = test_support::jaic!()
             .arg(&file)
             .args(["-interp", "-no_workspace_output"])
             .stdout(std::process::Stdio::null())

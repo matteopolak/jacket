@@ -1297,6 +1297,12 @@ impl<'a> ObjectSink<'a> for ElfSink<'a> {
         }
     }
 
+    fn defined_at(&self, sym: SymId) -> Option<(SectionId, u64)> {
+        let d = self.defs.get(sym.0 as usize)?;
+
+        (d.sec != NONE).then_some((SectionId(d.sec), d.off))
+    }
+
     fn append_piece(&mut self, section: SectionId, piece: Piece, align: u32) -> u64 {
         self.add_piece(section, piece, align)
     }

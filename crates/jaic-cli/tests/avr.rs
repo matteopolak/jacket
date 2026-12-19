@@ -9,7 +9,6 @@ use std::time::{Duration, Instant};
 
 use test_support::{TempDir, toolchain};
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 const BOARD: &str = "+Extensions/Embedded/Boards/Arduino_Uno";
 
 fn fixture(name: &str) -> PathBuf {
@@ -33,7 +32,7 @@ fn build(
         return None;
     }
 
-    let built = Command::new(JAIC)
+    let built = test_support::jaic!()
         .args(flags)
         .args(["-exe", output])
         .arg(fixture(source))
@@ -176,7 +175,7 @@ fn the_hello_image_fits_the_atmega328p() {
 #[test]
 fn code_pointers_lower_through_address_space_1() {
     let dir = TempDir::new("avr-ir");
-    let built = Command::new(JAIC)
+    let built = test_support::jaic!()
         .args(["-emit_ir", "prog.ll", "-exe", "prog.elf"])
         .arg(fixture("avr-callbacks.jai"))
         .arg(BOARD)
@@ -221,7 +220,7 @@ fn a_compiler_rt_path_that_does_not_exist_is_named() {
     }
 
     let dir = TempDir::new("avr-builtins-missing");
-    let built = Command::new(JAIC)
+    let built = test_support::jaic!()
         .args(["-exe", "prog.elf"])
         .arg(fixture("avr-hello.jai"))
         .arg(BOARD)

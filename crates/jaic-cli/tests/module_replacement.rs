@@ -7,16 +7,13 @@
 //! internals only check when they use their own private declarations rather than the project's
 //! module.
 use std::path::Path;
-use std::process::Command;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 fn check(fixture: &str, os: &str, cpu: &str) {
     let main = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/module_replacement")
         .join(fixture)
         .join("main.jai");
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .arg(&main)
         .args(["-check", "-no_dce", "-os", os, "-cpu", cpu])
         .output()

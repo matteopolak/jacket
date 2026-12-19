@@ -142,7 +142,7 @@ fn c_structs_by_value() {
     let calls = "{11, 22} {2, 4, 6} {5, 6, 7, 8} 10 {-7, 9} {99, 2.5} {11, 22, 33} {11, 22}\n832\n8940414\n";
     let callbacks = "{111, 47} {10, 20, 30, 40} {8, 4}\n832\n{12, 10.25} {7.5, 5.25}\n8940414\n";
     let run_interp = |name: &str| {
-        let output = jaic()
+        let output = jaic!()
             .args(["-interp", &format!("{name}.jai")])
             .current_dir(&dir)
             .output()
@@ -261,7 +261,7 @@ fn c_call_procedures_stored_in_memory() {
     }
 
     let expected = "115 1006 -9\n21 -4 true true\n[9, 7, 5, 3, 1]\n133\n7 1018 8\n";
-    let output = jaic()
+    let output = jaic!()
         .args(["-interp", "stored.jai"])
         .current_dir(&dir)
         .output()
@@ -333,7 +333,7 @@ fn c_thread_callbacks_block_on_jai_threads() {
     let expected = "mutex: 42\ncondition: 42\njoin: 42\nsleep: 10\nnested: 61\n\
                     nested on a thread of C: 61\nnested on a Jai thread: 31\n\
                     progress while a thread waits in C: 5000050000 1\n";
-    let output = jaic()
+    let output = jaic!()
         .args(["-interp", "blocking.jai"])
         .current_dir(&dir)
         .output()
@@ -364,7 +364,7 @@ fn c_thread_callbacks_block_on_jai_threads() {
     let grace = jaic::interp::DEADLOCK_GRACE;
     let report = |args: &[&str]| {
         use std::io::{BufRead, BufReader, Read};
-        let mut child = jaic()
+        let mut child = jaic!()
             .args(args)
             .current_dir(&dir)
             .stdout(std::process::Stdio::piped())
@@ -478,7 +478,7 @@ fn c_callbacks_from_the_top_of_a_stack() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let output = jaic()
+    let output = jaic!()
         .args(["-interp", "stack_top.jai"])
         .current_dir(&dir)
         .output()
@@ -506,7 +506,7 @@ fn crash_in_native_code_is_reported_on_windows() {
     let dir = TempDir::new("native-crash-windows");
     let run = |name: &str, source: &str| {
         std::fs::write(dir.join(name), source).unwrap();
-        jaic()
+        jaic!()
             .args(["-interp", name])
             .current_dir(&dir)
             .output()
@@ -572,7 +572,8 @@ fn sanitized_builds_report_memory_errors() {
     .unwrap();
     let build = |name: &str, sanitize: &str| {
         let exe = exe_path(&dir, name);
-        let output = jaic()
+        let output = jaic!()
+            .args(["-backend", "llvm"])
             .args(["errors.jai", "-sanitize", sanitize, "-exe"])
             .arg(&exe)
             .current_dir(&dir)
@@ -619,7 +620,8 @@ fn sanitized_builds_report_memory_errors() {
         "{report}"
     );
 
-    let cross = jaic()
+    let cross = jaic!()
+        .args(["-backend", "llvm"])
         .args(["errors.jai", "-sanitize", "address", "-os", "windows"])
         .current_dir(&dir)
         .output()
@@ -653,7 +655,8 @@ fn fuzzer_engine_runs_a_case_of_the_program() {
     )
     .unwrap();
     let exe = exe_path(&dir, "engine");
-    let built = jaic()
+    let built = jaic!()
+        .args(["-backend", "llvm"])
         .args(["engine.jai", "-sanitize", "address,fuzzer", "-exe"])
         .arg(&exe)
         .current_dir(&dir)
@@ -740,7 +743,7 @@ fn cpp_non_pod_results_use_the_hidden_pointer() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let interp = jaic()
+    let interp = jaic!()
         .args(["-interp", "non_pod.jai"])
         .current_dir(&dir)
         .output()
@@ -844,7 +847,7 @@ fn cpp_non_pod_callback_results() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let interp = jaic()
+    let interp = jaic!()
         .args(["-interp", "non_pod_callbacks.jai"])
         .current_dir(&dir)
         .output()
@@ -928,7 +931,7 @@ fn c_long_double() {
     let calls = "third 0.333333 wide true\nadd true mix 10.5\nto_double true\nbox 6 tagged 6 true pair true 1\nspill 46.25\nvsum true true\nvmix true 4\n";
     let callbacks = "apply 7.5 true\nbox_apply 4.5\n";
     let jaic = |args: &[&str]| {
-        let output = jaic().args(args).current_dir(&dir).output().unwrap();
+        let output = jaic!().args(args).current_dir(&dir).output().unwrap();
 
         assert!(
             output.status.success(),

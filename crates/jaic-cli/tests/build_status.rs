@@ -6,8 +6,6 @@ use std::process::{Command, Output};
 
 use test_support::TempDir;
 
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
-
 fn scratch(name: &str, source: &str) -> TempDir {
     let dir = TempDir::new(&format!("build-status-{name}"));
 
@@ -18,8 +16,11 @@ fn scratch(name: &str, source: &str) -> TempDir {
 const HELLO: &str = "#import \"Basic\";\nmain :: () { print(\"hi\\n\"); }\n";
 
 fn jaic(dir: &Path, progress: Option<&str>, args: &[&str]) -> Output {
-    let mut command = Command::new(JAIC);
+    run(test_support::jaic!(), dir, progress, args)
+}
 
+/// `command` run in `dir` with `args`, the progress mode `progress`, and no project around it.
+fn run(mut command: Command, dir: &Path, progress: Option<&str>, args: &[&str]) -> Output {
     command.args(args).current_dir(dir);
     command
         .env_remove("JAIC_PROGRESS")
@@ -146,7 +147,9 @@ fn plain_lines_have_no_control_codes() {
     ];
 
     for (args, expected) in cases {
-        let output = jaic(&dir, Some("plain"), args);
+        // Unflagged: the rows name the backend jaic chooses itself.
+        let unflagged = test_support::command::jaic_unflagged(env!("CARGO_BIN_EXE_jaic"));
+        let output = run(unflagged, &dir, Some("plain"), args);
 
         assert_eq!(stderr(&output), expected, "{args:?}");
         assert!(!output.stderr.contains(&0x1b), "{args:?}");
@@ -167,7 +170,7 @@ fn quiet_turns_the_status_off() {
 #[test]
 fn a_failed_compile_ends_with_a_failed_verdict_before_its_diagnostics() {
     let dir = scratch("failed", "main :: () { x: int = \"no\"; }\n");
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["hello.jai", "-check"])
         .current_dir(&dir)
         .env("JAIC_PROGRESS", "plain")
@@ -203,7 +206,7 @@ fn an_error_in_a_workspace_is_counted_and_printed_after_the_verdict() {
     )
     .unwrap();
     std::fs::write(dir.join("main.jai"), "main :: () { x: int = \"no\"; }\n").unwrap();
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .args(["build.jai"])
         .current_dir(&dir)
         .env("JAIC_PROGRESS", "plain")

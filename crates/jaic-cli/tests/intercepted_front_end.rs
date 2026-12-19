@@ -1,5 +1,5 @@
 //! An intercepted workspace does not export what no metaprogram can read.
-use std::{fs, path::PathBuf, process::Command};
+use std::{fs, path::PathBuf};
 
 fn fixture() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/intercepted-front-end")
@@ -7,7 +7,7 @@ fn fixture() -> PathBuf {
 
 /// Blocks the front end allocated building `dir/meta.jai`, from `-timings_raw`.
 fn front_end_allocations(dir: &std::path::Path) -> u64 {
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(dir.join("meta.jai"))
         .args(["-timings_raw", "-no_color"])
         .env(

@@ -35,6 +35,11 @@ from toolkit.repo import ROOT
 MODES = ["interp", "native", "wasm-interp", "wasm-native", "check"]
 
 
+def backend_flags(args):
+    """`-backend NAME` for the native builds when `--backend` names one."""
+    return ["-backend", args.backend] if getattr(args, "backend", "") else []
+
+
 def shard(text):
     """`--shard K/N`: the K-th (from 1) of N parts; argparse type, shared with jaic_sweep.py."""
     try:
@@ -308,7 +313,7 @@ def run_mode(args, test, path, mode, scratch, metadata=None):
     exe = Path(tempfile.mkdtemp(dir=scratch)) / test.replace("/", "-")
     try:
         code, stdout, stderr = run_command(
-            [args.jaic, str(path), *target, "-" + args.opt, "-exe", str(exe)],
+            [args.jaic, str(path), *target, "-" + args.opt, *backend_flags(args), "-exe", str(exe)],
             path.parent,
             args.timeout,
             env,
@@ -396,6 +401,12 @@ def main():
     )
     ap.add_argument(
         "--opt", choices=("O0", "O2"), default="O0", help="native optimization level"
+    )
+    ap.add_argument(
+        "--backend",
+        choices=("", "llvm", "cranelift", "tpde", "direct"),
+        default="",
+        help="the code generator of the native builds (`-backend`; default: jaic's choice)",
     )
     ap.add_argument(
         "--platform", default=host_platform(), help="actual host/target platform"

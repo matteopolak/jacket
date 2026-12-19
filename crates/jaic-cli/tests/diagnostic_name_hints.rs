@@ -3,17 +3,14 @@
 //! suggestion (`jaic::source::Suggestion`), so the rich layouts show the changed code under it.
 //! See docs/maintainers/compiler/diagnostics.md.
 use std::path::Path;
-use std::process::Command;
 
 use test_support::TempDir;
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
 /// `jaic -check` on `source` in `dir` (as `t.jai`), with the diagnostics layout `layout` (empty
 /// for the plain one).
 fn check_in(dir: &Path, source: &str, layout: &str) -> String {
     std::fs::write(dir.join("t.jai"), source).unwrap();
-    let mut command = Command::new(JAIC);
+    let mut command = test_support::jaic!();
 
     command
         .args(["-check", "t.jai", "-no_color"])

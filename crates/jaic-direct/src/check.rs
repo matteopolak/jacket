@@ -202,11 +202,27 @@ pub fn scan_finding(
     }
 }
 
-/// What one run of functions found: the foreign symbols it uses, and its first function with a
-/// construct the target refuses or leaves out, with the refusal (`None` for a left-out one).
+/// `error`, saying how many functions the target declines when that is more than one.
+fn counted(error: Error, declined: usize) -> Error {
+    match error {
+        Error::Unsupported {
+            what,
+            place: Some(place),
+        } if declined > 1 => Error::Unsupported {
+            what,
+            place: Some(format!("{place} ({declined} functions declined in all)")),
+        },
+        other => other,
+    }
+}
+
+/// What one run of functions found: the foreign symbols it uses, its first function with a
+/// construct the target refuses or leaves out, with the refusal (`None` for a left-out one), and
+/// how many of its functions have one.
 struct Found {
     used: Vec<bool>,
     first: Option<(usize, Option<String>)>,
+    declined: usize,
 }
 
 /// Scans the functions `funcs` of `program` in order, as [`scan_with`] does.
@@ -218,14 +234,17 @@ fn scan_funcs<L: TargetLower>(
     extra: &(dyn Fn(&Program, &Inst) -> Option<String> + Sync),
 ) -> Found {
     let mut used = vec![false; program.foreigns.len()];
+    let mut first = None;
+    let mut declined = 0;
 
-    for &i in funcs {
+    'funcs: for &i in funcs {
         let Some(func) = &program.funcs[i] else {
             continue;
         };
-        let found = |what| Found {
-            used: Vec::new(),
-            first: Some((i, what)),
+        // The first finding of the run is kept; every function with one is counted.
+        let mut decline = |what| {
+            first.get_or_insert((i, what));
+            declined += 1;
         };
 
         for block in &func.blocks {
@@ -249,30 +268,34 @@ fn scan_funcs<L: TargetLower>(
                 let special = matches!(inst, Inst::Call(_) | Inst::Intrinsic(_));
 
                 if special && jaic::ir::inst_gap(inst, &caps, program).is_some() {
-                    return found(None);
+                    decline(None);
+                    continue 'funcs;
                 }
 
                 if let Some(what) = L::refuses(func, inst, target)
                     .or_else(|| special.then(|| extra(program, inst)).flatten())
                 {
-                    return found(Some(what));
+                    decline(Some(what));
+                    continue 'funcs;
                 }
             }
 
             if let Some(what) = L::refuses_term(func, &block.term, target) {
-                return found(Some(what));
+                decline(Some(what));
+                continue 'funcs;
             }
         }
 
         // The shape of the function comes last, so a refusal names an instruction when there is one.
         if let Some(what) = L::refuses_func(func, target) {
-            return found(Some(what));
+            decline(Some(what));
         }
     }
 
     Found {
         used,
-        first: None,
+        first,
+        declined,
     }
 }
 
@@ -292,6 +315,7 @@ fn scan_with<L: TargetLower>(
         || {},
     );
     let mut used = vec![false; program.foreigns.len()];
+    let declined: usize = found.iter().map(|f| f.declined).sum();
 
     for f in &found {
         if let Some((i, what)) = &f.first {
@@ -299,12 +323,13 @@ fn scan_with<L: TargetLower>(
             let gap = jaic::ir::first_gap(program, &caps)
                 .map(|(func, gap)| unsupported(gap.describe()).at(|| format!("in '{func}'")));
             let func = program.funcs[*i].as_ref().expect("a scanned function");
-
-            return Err(match (gap, what) {
+            let error = match (gap, what) {
                 (Some(gap), _) => gap,
                 (None, Some(what)) => at(func, what.clone()),
                 (None, None) => unreachable!("the walk found a construct the target leaves out"),
-            });
+            };
+
+            return Err(counted(error, declined));
         }
 
         for (u, &f) in used.iter_mut().zip(&f.used) {

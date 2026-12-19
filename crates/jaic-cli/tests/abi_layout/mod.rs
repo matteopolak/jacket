@@ -452,7 +452,7 @@ pub(crate) fn check_host(
         "compiling the C side",
     )?;
     run(
-        Command::new(jaic)
+        test_support::command::jaic(jaic)
             .args(["abi.jai", "-exe"])
             .arg(exe("abi_jai"))
             .current_dir(dir),
@@ -570,7 +570,7 @@ pub(crate) fn check_cross(
         .map(|(check, v)| format!("{} {v}\n", check.key))
         .collect();
     let jai = run(
-        Command::new(jaic)
+        test_support::command::jaic(jaic)
             .args(["-check", "abi.jai", "-target", &target.jaic_triple])
             // A plain `#run` reads the host's layouts through the host twin; the report must
             // describe the target's.

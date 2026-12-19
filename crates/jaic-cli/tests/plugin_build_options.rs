@@ -1,6 +1,5 @@
 //! A `+Plugin` sees the build options the command line asked for, and can still replace them.
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use test_support::TempDir;
 
@@ -50,7 +49,7 @@ fn setup(name: &str) -> (TempDir, PathBuf) {
 }
 
 fn probe(source: &Path, flags: &[&str], plugin_options: &[&str]) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(source)
         .args(["-check", "-quiet"])
         .args(flags)
@@ -130,7 +129,8 @@ fn the_optimization_of_the_command_line_reaches_the_plugin_workspace_build() {
     let ir = |level: &str| {
         let name = format!("program{}", level.trim_start_matches('-'));
         let path = dir.join(format!("{name}.ll"));
-        let status = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let status = test_support::jaic!()
+            .args(["-backend", "llvm"])
             .arg(&source)
             .args(["-quiet", level, "-exe"])
             .arg(dir.join(&name))

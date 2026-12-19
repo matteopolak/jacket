@@ -2,14 +2,14 @@
 //! a second time: the failed run may have left a lock held in compile-time memory, and a replay
 //! would wait for it forever instead of reporting the error.
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use test_support::TempDir;
 
 /// Run `jaic -check file` and give up on it after `limit`.
 fn check(file: &Path, limit: Duration) -> Option<(bool, String)> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let mut child = test_support::jaic!()
         .arg("-check")
         .arg(file)
         .stdout(Stdio::piped())

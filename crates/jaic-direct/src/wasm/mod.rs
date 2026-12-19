@@ -29,6 +29,7 @@ use crate::symbols::{NameTable, Symbols};
 pub mod cfg;
 pub mod emit;
 pub mod lower;
+pub mod reducible;
 
 use emit::Emit;
 use lower::{Extra, Shared};
@@ -445,15 +446,17 @@ fn lower_all<'a>(
 
             sink.wasm_signature(sym, &ty.params, &ty.results);
 
-            // A foreign procedure of a library the toolchain knows (WASI) is imported from it.
+            // A foreign procedure the program does not define is an import: from its library when
+            // the toolchain knows it (WASI), else from `env`, where wasm-ld and most hosts look for
+            // the C library and a `#foreign` without one (a web page's `jai_*` procedures). Left
+            // undefined, wasm-ld refuses it.
             let module = foreign
                 .library
                 .and_then(|l| program.libraries.get(l))
-                .and_then(|lib| target.toolchain().import_module(&lib.name));
+                .and_then(|lib| target.toolchain().import_module(&lib.name))
+                .unwrap_or("env");
 
-            if let Some(module) = module {
-                sink.wasm_import_module(sym, module);
-            }
+            sink.wasm_import_module(sym, module);
         }
 
         let section = sink.section(SectionKind::Text, 1);
@@ -631,6 +634,21 @@ pub fn emit_object(
     scratch: &std::path::Path,
     debug: Option<&str>,
 ) -> Result<(), Error> {
+    // A WASI program that starts threads runs them as green threads, which needs the procedures
+    // that may block rewritten to unwind and rewind, as every backend does (`jaic::ir::green`);
+    // without it the runtime refuses to start a thread. The rewrite is a copy: the caller's
+    // program is lowered only when nothing needs it.
+    let mut instrumented = jaic::ir::green::instrument(program, target);
+
+    // The rewrite jumps into loops from the entry of a rewinding procedure; structured wasm needs
+    // one way into each loop (`reducible.rs`).
+    if let Some(rewritten) = &mut instrumented {
+        for func in rewritten.funcs.iter_mut().flatten() {
+            reducible::make_reducible(func);
+        }
+    }
+
+    let program = instrumented.as_mut().unwrap_or(program);
     let names = NameTable::of(program);
 
     std::fs::create_dir_all(scratch)?;

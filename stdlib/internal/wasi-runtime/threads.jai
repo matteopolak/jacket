@@ -5,7 +5,7 @@
 // thread that never blocks.
 //
 // Wasm code cannot switch stacks, so a thread that blocks unwinds instead: jaic rewrites every
-// procedure that may reach `green_suspend` (crates/jaic-llvm/src/green.rs) to keep its locals in
+// procedure that may reach `green_suspend` (crates/jaic/src/ir/green.rs) to keep its locals in
 // a frame on the thread's own frame stack, to return when `green.state` says the thread is
 // unwinding, and to jump back to where it was when the scheduler resumes the thread by calling
 // its entry again. jaic does that only to programs that call `pthread_create`, and then sets

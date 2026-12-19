@@ -10,9 +10,7 @@ mod resolution;
 mod runtime_failures;
 
 use std::path::Path;
-use std::process::{Command, Output};
-
-const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
+use std::process::Output;
 
 /// Write `source` as `dir/name` and run `jaic` on it with the mode option `mode` (`-check`,
 /// `-interp`, or empty for a build) and `args`.
@@ -27,7 +25,7 @@ fn jaic_on(dir: &Path, name: &str, source: &str, mode: &str, args: &[&str]) -> O
 }
 
 fn jaic(dir: &Path, command: &[&str], args: &[&str]) -> Output {
-    Command::new(JAIC)
+    test_support::jaic!()
         .args(command)
         .args(args)
         .current_dir(dir)
@@ -334,7 +332,7 @@ fn report_inside_a_string_underlines_the_word() {
         );
 
         std::fs::write(&source, program).unwrap();
-        let output = Command::new(JAIC)
+        let output = test_support::jaic!()
             .arg("-check")
             .arg(&source)
             .output()

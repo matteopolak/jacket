@@ -1,7 +1,7 @@
 //! `jaic -debug_compile_time`: a real compile under a Debug Adapter Protocol client.
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 
 use serde_json::json;
 use test_support::dap::Client;
@@ -18,7 +18,7 @@ fn stdio(file: &str) -> (Child, Client) {
 }
 
 fn stdio_with(file: &str, extra: &[&str]) -> (Child, Client) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let mut child = test_support::jaic!()
         .arg(fixture(file))
         .args(["-check", "-debug_compile_time=stdio"])
         .args(extra)
@@ -83,7 +83,7 @@ fn the_compile_does_not_start_before_configuration_is_done() {
 
 #[test]
 fn a_failed_compile_exits_with_a_failing_code() {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let mut child = test_support::jaic!()
         .arg(fixture("broken.jai"))
         .args(["-check", "-debug_compile_time=stdio"])
         .stdin(Stdio::piped())
@@ -138,7 +138,7 @@ fn listening(child: &mut Child) -> (u16, String) {
 }
 
 fn listener(extra: &[&str]) -> Child {
-    Command::new(env!("CARGO_BIN_EXE_jaic"))
+    test_support::jaic!()
         .arg(fixture("run.jai"))
         .args(["-check", "-debug_compile_time"])
         .args(extra)
@@ -180,7 +180,7 @@ fn a_client_with_the_wrong_token_is_refused_and_the_compile_ends() {
 fn the_address_file_holds_the_same_port_and_token() {
     let dir = test_support::TempDir::new("debug-address");
     let file = dir.path().join("address.json");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let mut child = test_support::jaic!()
         .arg(fixture("run.jai"))
         .args(["-check", "-debug_compile_time"])
         .env("JAIC_DEBUG_ADDRESS_FILE", &file)
@@ -208,7 +208,7 @@ fn the_address_file_holds_the_same_port_and_token() {
 
 #[test]
 fn a_flag_value_that_is_neither_stdio_nor_a_port_is_a_usage_error() {
-    let out = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let out = test_support::jaic!()
         .arg(fixture("run.jai"))
         .args(["-check", "-debug_compile_time=carrier-pigeon"])
         .output()
@@ -437,7 +437,7 @@ fn ops_of(text: &str) -> (Vec<String>, usize) {
 
 #[test]
 fn the_debug_form_is_the_normal_form_plus_line_ops() {
-    let normal = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let normal = test_support::jaic!()
         .arg(fixture("stops.jai"))
         .args(["-check", "-dev_dump_ops", "square"])
         .output()
@@ -448,7 +448,7 @@ fn the_debug_form_is_the_normal_form_plus_line_ops() {
     assert!(!normal_ops.is_empty(), "{normal_text}");
     assert_eq!(normal_lines, 0, "the normal form has no Line ops");
 
-    let mut child = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let mut child = test_support::jaic!()
         .arg(fixture("stops.jai"))
         .args([
             "-check",
@@ -711,7 +711,7 @@ fn every_kind_of_trap_stops_as_an_exception_with_its_message() {
         )
         .unwrap();
 
-        let mut child = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let mut child = test_support::jaic!()
             .arg(&file)
             .args(["-check", "-debug_compile_time=stdio"])
             .args(flags)
@@ -1053,7 +1053,7 @@ fn a_breakpoint_stops_in_a_compile_that_has_a_cache() {
 
     // The compile that fills the cache, and one that is answered from it.
     for _ in 0..2 {
-        let status = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        let status = test_support::jaic!()
             .arg(fixture("stops.jai"))
             .args(["-check", "-cache", cache])
             .stderr(Stdio::null())

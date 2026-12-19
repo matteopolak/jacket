@@ -3,11 +3,8 @@
 //! only; nothing here runs the module, so no node is needed (except on CI, where a missing
 //! linker fails, as for the other wasm tests).
 use std::path::Path;
-use std::process::Command;
 
 use test_support::{TempDir, toolchain};
-
-use super::JAIC;
 
 /// The import section's `module.name` pairs, in the module's order. Reads the binary directly,
 /// so a Memory64 module needs no runtime that supports it.
@@ -94,14 +91,21 @@ fn imports(wasm: &[u8]) -> Vec<String> {
 /// Builds `source` for `triple` and returns the module's imports; `None` (skipped) when there is no
 /// wasm linker and the host is not CI.
 fn build(dir: &Path, triple: &str) -> Option<Vec<String>> {
+    build_with(dir, triple, &[])
+}
+
+/// [`build`] with `flags` too.
+fn build_with(dir: &Path, triple: &str, flags: &[&str]) -> Option<Vec<String>> {
     if !toolchain::buildable(triple) {
         return None;
     }
 
     let module = dir.join("program.wasm");
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .current_dir(dir)
-        .args(["program.jai", "-target", triple, "-exe"])
+        .args(["program.jai", "-target", triple])
+        .args(flags)
+        .arg("-exe")
         .arg(&module)
         .output()
         .unwrap();
@@ -120,6 +124,17 @@ fn build(dir: &Path, triple: &str) -> Option<Vec<String>> {
 /// imports nothing but WASI.
 #[test]
 fn a_web_program_imports_the_page_procedures_a_wasi_command_stubs() {
+    page_procedures_are_imported(&[]);
+}
+
+/// The same with `-backend direct`, whose objects make every foreign procedure the program does
+/// not define an `env` import, as LLVM's do (left undefined, wasm-ld refuses them).
+#[test]
+fn a_web_program_imports_the_page_procedures_with_direct() {
+    page_procedures_are_imported(&["-backend", "direct"]);
+}
+
+fn page_procedures_are_imported(flags: &[&str]) {
     let dir = TempDir::new("wasm-web");
 
     std::fs::write(
@@ -135,7 +150,7 @@ main :: () {
     .unwrap();
 
     for triple in ["wasm32-unknown-web", "wasm64-unknown-web"] {
-        let Some(web) = build(&dir, triple) else {
+        let Some(web) = build_with(&dir, triple, flags) else {
             return;
         };
 
@@ -149,7 +164,7 @@ main :: () {
         );
     }
 
-    let Some(wasi) = build(&dir, "wasm32-wasi") else {
+    let Some(wasi) = build_with(&dir, "wasm32-wasi", flags) else {
         return;
     };
 
@@ -227,7 +242,7 @@ fn a_workspace_a_metaprogram_creates_inherits_the_explicit_target() {
     )
     .unwrap();
 
-    let output = Command::new(JAIC)
+    let output = test_support::jaic!()
         .current_dir(dir.path())
         .args(["build.jai", "-target", triple])
         .output()

@@ -295,6 +295,14 @@ pub trait ObjectSink<'a> {
 
     fn define(&mut self, sym: SymId, section: SectionId, offset: u64, size: u64);
 
+    /// Where this object defines `sym`, its section and offset, when the writer keeps count;
+    /// `None` for a symbol it does not define (yet) or a writer that does not say.
+    fn defined_at(&self, sym: SymId) -> Option<(SectionId, u64)> {
+        let _ = sym;
+
+        None
+    }
+
     /// The field at `offset` must hold zero bytes; the writer stores implicit addends itself.
     fn reloc(
         &mut self,

@@ -36,7 +36,7 @@ const NEGATIVE: &[(&str, &str)] = &[
 fn exact_human_and_scope_roundtrips_check_and_interpret() {
     for &(name, expected) in POSITIVE {
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(source(name))
                 .arg("-check")
                 .output()
@@ -44,7 +44,7 @@ fn exact_human_and_scope_roundtrips_check_and_interpret() {
             "",
         );
         success(
-            Command::new(env!("CARGO_BIN_EXE_jaic"))
+            test_support::jaic!()
                 .arg(source(name))
                 .arg("-interp")
                 .output()
@@ -58,7 +58,7 @@ fn exact_human_and_scope_roundtrips_check_and_interpret() {
 fn explicit_block_privacy_preinsert_constants_and_duplicates_reject() {
     for &(name, diagnostic) in NEGATIVE {
         for mode in ["-check", "-interp"] {
-            let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+            let output = test_support::jaic!()
                 .arg(source(name))
                 .arg(mode)
                 .output()
@@ -81,7 +81,7 @@ fn insertion_scope_runs_native_o0_o2_and_wasi() {
 
     for &(name, diagnostic) in NEGATIVE {
         for opt in ["-O0", "-O2"] {
-            let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+            let output = test_support::jaic!()
                 .arg(source(name))
                 .args([opt, "-exe"])
                 .arg(dir.join(format!("reject-{name}{opt}")))
@@ -105,7 +105,7 @@ fn insertion_scope_runs_native_o0_o2_and_wasi() {
             let executable = dir.join(format!("{name}{opt}"));
 
             success(
-                Command::new(env!("CARGO_BIN_EXE_jaic"))
+                test_support::jaic!()
                     .arg(source(name))
                     .args([opt, "-exe"])
                     .arg(&executable)
@@ -122,7 +122,7 @@ fn insertion_scope_runs_native_o0_o2_and_wasi() {
             let module = dir.join(format!("{name}{opt}.wasm"));
 
             success(
-                Command::new(env!("CARGO_BIN_EXE_jaic"))
+                test_support::jaic!()
                     .arg(source(name))
                     .args(["-os", "wasm", opt, "-exe"])
                     .arg(&module)

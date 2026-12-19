@@ -1,6 +1,6 @@
 //! A call among many procedures of one name is matched against the few that can take its
 //! arguments, not against every one.
-use std::{fs, process::Command};
+use std::fs;
 
 use test_support::TempDir;
 
@@ -38,7 +38,7 @@ fn stat_of(text: &str, name: &str) -> u64 {
 
     fs::write(dir.join("main.jai"), text).unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(dir.join("main.jai"))
         .args(["-check", "-timings_raw", "-no_color"])
         .env(
@@ -147,7 +147,7 @@ fn check_two_files(main: &str, part: &str) -> (bool, String) {
     fs::write(dir.join("main.jai"), main).unwrap();
     fs::write(dir.join("part.jai"), part).unwrap();
 
-    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+    let output = test_support::jaic!()
         .arg(dir.join("main.jai"))
         .args(["-check", "-no_color"])
         .env(
