@@ -242,7 +242,8 @@ class TrainingEvidenceTests(unittest.TestCase):
         self.assertNotIn("stdlib", lint[0]["command"])
         for path in build_pgo.LINT_TRAINING_PATHS:
             self.assertTrue((build_pgo.ROOT / path).is_dir(), path)
-        self.assertIn("--allow-incomplete", lint[1]["command"])
+        for step in lint:
+            self.assertIn("--allow-incomplete", step["command"])
 
     def test_timeout_keeps_partial_output(self):
         with tempfile.TemporaryDirectory() as tmp:

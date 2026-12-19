@@ -534,6 +534,9 @@ def train(bins, args, env, native, report_dir):
             [
                 bins["jailint"],
                 *LINT_TRAINING_FLAGS,
+                # Some stdlib tests insert data that `jacket test` generates first, so on their own
+                # they are reported as incomplete, as the CI lint allows too.
+                "--allow-incomplete",
                 "-j",
                 str(args.jobs),
                 *LINT_TRAINING_PATHS,
