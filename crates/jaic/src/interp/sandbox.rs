@@ -1075,6 +1075,10 @@ impl Host for SandboxHost {
         (!self.cwd.is_empty()).then(|| host_path(&self.cwd).to_string_lossy().into_owned())
     }
 
+    fn host_path(&self, path: &str) -> std::path::PathBuf {
+        host_path(path).into_owned()
+    }
+
     fn effects(&self) -> super::host::Effects {
         self.effects
     }
@@ -1152,6 +1156,10 @@ impl Host for SharedHost {
 
     fn working_directory(&self) -> Option<String> {
         self.0.borrow().working_directory()
+    }
+
+    fn host_path(&self, path: &str) -> std::path::PathBuf {
+        Host::host_path(&*self.0.borrow(), path)
     }
 
     fn effects(&self) -> super::host::Effects {

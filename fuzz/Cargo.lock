@@ -719,6 +719,7 @@ dependencies = [
  "jaic",
  "rustix",
  "serde_json",
+ "windows-sys",
 ]
 
 [[package]]

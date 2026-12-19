@@ -147,8 +147,10 @@ impl Call<'_> {
         index: usize,
         path: String,
     ) -> Result<String, Trap> {
+        // As the host names it: a sandbox on a Windows host spells the files of drive `C:`
+        // `/C:/...`.
         if path.is_empty()
-            || std::path::Path::new(&path).is_absolute()
+            || interp.host.host_path(&path).is_absolute()
             || path.as_bytes().get(1) == Some(&b':')
         {
             return Ok(path);

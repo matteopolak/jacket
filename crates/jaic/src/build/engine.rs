@@ -239,7 +239,7 @@ pub(super) fn add_source(
             || std::env::current_dir().unwrap_or_default(),
             PathBuf::from,
         );
-        let path = fs.canonical(&cwd.join(&value));
+        let path = fs.canonical(&cwd.join(interp.host.host_path(&value)));
 
         if !fs.is_file(&path) {
             return Err(trap(if fs.is_dir(&path) {

@@ -54,6 +54,7 @@
 #### Tools and editors
 
 - VS Code, `jaic -debug_compile_time` and `jacket watch --debug-meta` stop at breakpoints in `#run` code and metaprograms.
+- `jaic -debug_compile_time=stdio` runs on Windows, so VS Code and `jacket watch --debug-meta` debug compile-time code there.
 - Compile-time debugging names the text an `#insert` made, so breakpoints in it survive a rebuild.
 - The language server puts *Show generated code* above each `#insert`, and VS Code shows it as a peek.
 - In a trusted workspace a `#run` can run programs on every OS, so a `git rev-parse` shows the real revision.

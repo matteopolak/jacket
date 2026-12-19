@@ -29,6 +29,15 @@ macro_rules! jaic {
     };
 }
 
+/// Whether the `jaic` of the calling test crate links an LLVM with a backend for a target triple
+/// (see [`llvm_has_backend`](crate::toolchain::llvm_has_backend)).
+#[macro_export]
+macro_rules! llvm_has_backend {
+    ($triple:expr) => {
+        $crate::toolchain::llvm_has_backend(env!("CARGO_BIN_EXE_jaic"), $triple)
+    };
+}
+
 /// `jaic` at `exe`, with the harness's flags (see the module).
 pub fn jaic(exe: impl AsRef<OsStr>) -> Command {
     let mut command = Command::new(exe);

@@ -115,18 +115,28 @@ impl CallConv for Win64 {
         let after_this = plan.ret_after_this;
         let mut ret_loc = (sret && !after_this).then(|| cur.take(INTS));
         let mut args = Vec::with_capacity(plan.params.len());
+        let mut float_copies = Vec::new();
 
         for (index, param) in plan.params.iter().enumerate() {
             args.push(match param {
                 ParamPlan::Dropped => ArgPlan::Dropped,
-                ParamPlan::Scalar(ty) => ArgPlan::Scalar {
-                    ty: *ty,
-                    loc: if ty.is_float() {
+                ParamPlan::Scalar(ty) => {
+                    let slot = cur.slot;
+                    let loc = if ty.is_float() {
                         cur.take(FLOATS)
                     } else {
                         cur.take(INTS)
-                    },
-                },
+                    };
+
+                    if ty.is_float() && plan.is_variadic_arg(index) && slot < INTS.len() {
+                        float_copies.push((index, INTS[slot]));
+                    }
+
+                    ArgPlan::Scalar {
+                        ty: *ty,
+                        loc,
+                    }
+                }
                 ParamPlan::Agg(layout, passing) => aggregate(&mut cur, layout, passing),
             });
 
@@ -157,6 +167,7 @@ impl CallConv for Win64 {
             ret,
             stack_bytes: cur.stack.next_multiple_of(16),
             vector_count_in_al: None,
+            float_copies,
             clobbers: clobbers(),
         }
     }

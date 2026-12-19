@@ -22,6 +22,10 @@ fn c_calls_on_big_endian_targets_extend_narrow_integers() {
 
     // Cross builds may lack a linker, but emit_ir is written before linking.
     for target in ["s390x-unknown-linux-gnu", "powerpc64-unknown-linux-gnu"] {
+        if !test_support::llvm_has_backend!(target) {
+            continue;
+        }
+
         let output = test_support::jaic!()
             .args(["-backend", "llvm"])
             .args([

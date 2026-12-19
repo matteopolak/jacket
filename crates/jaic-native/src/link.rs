@@ -200,7 +200,11 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     }
 
     if msvc_style {
-        cmd.arg("/NOLOGO").arg(format!("/OUT:{}", output.display()));
+        // The image's time stamp is a hash of its contents, not the time of the link, so two
+        // links of one program are the same bytes (as ZERO_AR_DATE does for Apple's `ld`).
+        cmd.arg("/NOLOGO")
+            .arg("/Brepro")
+            .arg(format!("/OUT:{}", output.display()));
 
         if driver == Driver::MsvcLink {
             cmd.args(objects);

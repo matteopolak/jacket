@@ -428,6 +428,7 @@ impl CallConv for Aapcs64 {
             ret,
             stack_bytes: cur.stack.next_multiple_of(16),
             vector_count_in_al: None,
+            float_copies: Vec::new(),
             clobbers: clobbers(),
         }
     }

@@ -167,6 +167,34 @@ pub fn define_data(
     Ok(())
 }
 
+/// The `.drectve` section that puts each `#program_export` procedure in a DLL's export table
+/// (harmless in an executable), as the other backends do. A name the directives cannot carry goes
+/// to the linker as an argument instead (`Target::exports_through_linker`).
+pub fn define_exports(
+    sink: &mut dyn ObjectSink<'_>,
+    funcs: &[Option<jaic::ir::Func>],
+    target: jaic::target::Target,
+) {
+    let mut directives = String::new();
+    let mut seen = std::collections::BTreeSet::new();
+
+    for func in funcs.iter().flatten() {
+        if let jaic::ir::Linkage::Export(name) = &func.linkage
+            && !target.exports_through_linker(name)
+            && seen.insert(name.as_str())
+        {
+            directives.push_str(" /EXPORT:");
+            directives.push_str(name);
+        }
+    }
+
+    if !directives.is_empty() {
+        let section = sink.section(SectionKind::Directives, 1);
+
+        sink.append(section, directives.as_bytes(), 1);
+    }
+}
+
 /// Appends every global to its section in order, defining its symbol and adding its pointers.
 fn define_one_by_one(
     sink: &mut dyn ObjectSink<'_>,

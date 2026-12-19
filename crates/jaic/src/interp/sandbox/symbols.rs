@@ -155,6 +155,7 @@ raw_enum! {
         PosixSpawnFileActionsAddchdir = "posix_spawn_file_actions_addchdir",
         PosixSpawnFileActionsAddchdirNp = "posix_spawn_file_actions_addchdir_np",
         Fcntl = "fcntl",
+        FcntlTime64 = "__fcntl_time64",
         Poll = "poll",
         Kill = "kill",
         Waitpid = "waitpid",

@@ -391,6 +391,11 @@ fn the_rules_do_not_walk_a_procedures_body_again_for_its_variables() {
     assert!(visited < 18 * VARIABLES, "{visited} nodes visited");
 }
 
+/// The empty program the imports of a module are measured against. It has a `#run`, as the
+/// modules do, so a build for another processor, which makes a second compiler for the host
+/// to run it in (`host-twins-built`), pays for that in both.
+const EMPTY: &str = "main :: () {}\n#run { value := 1; };\n";
+
 /// Importing `Extensions/System` does not declare the whole C library: it asks the system for the process id through
 /// the file bindings that `Extensions/File` imports anyway. A program that imports it, which `Extensions/File` and
 /// everything that reads files does, cost 2.1 times the empty program in blocks with the `POSIX` module, 1.4 times
@@ -399,7 +404,7 @@ fn the_rules_do_not_walk_a_procedures_body_again_for_its_variables() {
 fn importing_system_does_not_declare_the_whole_c_library() {
     // The host, and Windows, whose `System` asks for the kernel declarations it uses, not every Windows declaration.
     for arguments in [&[][..], &["-os", "windows", "-cpu", "x64"][..]] {
-        let empty = counts_for("main :: () {}\n", &[], "total", arguments).0;
+        let empty = counts_for(EMPTY, &[], "total", arguments).0;
         let system = counts_for(
             "System :: #import \"Extensions/System\";\nmain :: () { System.process_id(); }\n",
             &[],
@@ -439,7 +444,7 @@ fn importing_a_module_does_not_declare_the_whole_windows_api() {
 
     for cpu in ["x64", "arm64"] {
         let arguments = ["-os", "windows", "-cpu", cpu];
-        let empty = counts_for("main :: () {}\n", &[], "total", &arguments).0;
+        let empty = counts_for(EMPTY, &[], "total", &arguments).0;
 
         for (module, tenths) in modules {
             let source = format!("M :: #import \"{module}\";\nmain :: () {{}}\n");

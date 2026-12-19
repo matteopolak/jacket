@@ -192,6 +192,8 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     // variables the compiler was started with, as it does in a build for the host. A wasm
     // target keeps the sandbox's empty environment.
     shared_sandbox.borrow_mut().real_environment = narrow && options.os != TargetOs::Wasm;
+    // Programs it starts are started for real too, as a native build's compile-time code does.
+    shared_sandbox.borrow_mut().run_processes = narrow && options.os != TargetOs::Wasm;
 
     let sandbox = (options.os == TargetOs::Wasm || narrow).then(|| shared_sandbox.clone());
 
@@ -1225,7 +1227,8 @@ fn project_lint_levels(
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let dir = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+    // Without Windows' verbatim prefix, as the paths of the files the levels are asked about.
+    let dir = jaic::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     let Some(location) = jacket_config::locate(&jacket_config::Disk, &dir) else {
         return Ok(None);
     };

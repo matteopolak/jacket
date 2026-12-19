@@ -304,7 +304,7 @@ fn timings_name_the_slowest_functions() {
     // Unflagged: the stages are those of the backend jaic chooses itself.
     let output = test_support::command::jaic_unflagged(env!("CARGO_BIN_EXE_jaic"))
         .arg(&source)
-        .arg("-quiet")
+        .arg("-verbose")
         .arg("-timings_raw")
         .arg("-exe")
         .arg(dir.join("slow"))
@@ -318,6 +318,22 @@ fn timings_name_the_slowest_functions() {
         .lines()
         .filter(|l| l.starts_with("jaic-slow-function: "))
         .collect();
+
+    // Only Cranelift times its functions; where it cannot write this build (Windows on arm64,
+    // for one) jaic chooses LLVM, whose build says so on its `backend` line.
+    let chose_cranelift = report
+        .lines()
+        .any(|l| l.trim_start().starts_with("backend") && l.contains("cranelift"));
+
+    if !chose_cranelift {
+        assert!(
+            report.contains("(fallback:") && lines.is_empty(),
+            "{report}"
+        );
+        test_support::toolchain::skip("jaic does not choose Cranelift for this host");
+
+        return;
+    }
 
     assert!(!lines.is_empty(), "no slow function lines in {report}");
 
