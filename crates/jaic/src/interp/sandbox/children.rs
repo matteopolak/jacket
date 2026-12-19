@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use rustix::event::{PollFd, PollFlags};
 use rustix::io::FdFlags;
 
-use super::guest::{read_u64, read_word, write_i32, write_u64};
+use super::guest::{read_u64, read_uint, read_word, write_i32, write_u64, write_uint};
 use super::{
     EAGAIN, EBADF, EINVAL, ENOENT, EPERM, LibcFn, SandboxHost, cstr, read_bytes, write_bytes,
 };
@@ -141,7 +141,7 @@ impl SandboxHost {
 
         Some(match fun {
             LibcFn::Pipe | LibcFn::Pipe2 => self.make_pipe(arg(0)),
-            LibcFn::Fcntl => {
+            LibcFn::Fcntl | LibcFn::FcntlTime64 => {
                 let fd = arg(0) as i32 as i64;
                 let flag = self.nonblock_flag();
 
@@ -631,19 +631,15 @@ impl SandboxHost {
 }
 
 fn read_i32(addr: u64) -> i32 {
-    let bytes = read_bytes(addr, 4);
-
-    i32::from_ne_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
+    read_uint(addr, 4) as u32 as i32
 }
 
 fn read_i16(addr: u64) -> i16 {
-    let bytes = read_bytes(addr, 2);
-
-    i16::from_ne_bytes([bytes[0], bytes[1]])
+    read_uint(addr, 2) as u16 as i16
 }
 
 fn write_i16(addr: u64, value: i16) {
-    write_bytes(addr, &value.to_ne_bytes());
+    write_uint(addr, 2, u64::from(value as u16));
 }
 
 impl SandboxHost {

@@ -554,3 +554,31 @@ fn compile_time_code_of_a_foreign_memory_target_reads_the_environment() {
         );
     }
 }
+
+/// Compile-time code of a target whose memory the host does not share (narrow pointers or another
+/// byte order) starts programs and reads their output and exit code, like a native build's.
+#[cfg(unix)]
+#[test]
+fn compile_time_code_of_a_foreign_memory_target_starts_programs() {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/compiler/targets/compile-time-process.jai");
+
+    for target in [
+        "i686-unknown-linux-gnu",
+        "s390x-unknown-linux-gnu",
+        "powerpc64-unknown-linux-gnu",
+    ] {
+        let output = test_support::jaic!()
+            .arg("-check")
+            .arg(&source)
+            .args(["-target", target])
+            .output()
+            .unwrap();
+
+        assert!(
+            output.status.success(),
+            "{target}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
