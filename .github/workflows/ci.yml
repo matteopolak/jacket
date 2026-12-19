@@ -1753,7 +1753,7 @@ jobs:
         with: {node-version: '24'}
       - name: Build compiler-rt for the freestanding targets
         # The builtins every freestanding link needs; the AVR and board tests of the jaic-cli suite build for them.
-        if: runner.os != 'Windows'
+        # Built from compiler-rt's source with the installed clang, which works on Windows too.
         run: cargo run --locked -q -p jacket -- toolchain add aarch64-none-elf thumbv7em-none-eabihf thumbv8m.main-none-eabihf avr-none-elf
       - name: Build jaic
         run: |
