@@ -274,7 +274,11 @@ mod stdio {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+#[path = "stdio_windows.rs"]
+mod stdio;
+
+#[cfg(not(any(unix, windows)))]
 mod stdio {
     use std::fs::File;
 
@@ -292,7 +296,7 @@ mod stdio {
     pub(super) fn take_over(_: Arc<Hub>) -> io::Result<(File, File, Redirect)> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
-            "`-debug_compile_time=stdio` needs a Unix host; use `-debug_compile_time=PORT` here",
+            "`-debug_compile_time=stdio` needs a Unix or Windows host; use `-debug_compile_time=PORT` here",
         ))
     }
 }

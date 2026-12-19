@@ -34,6 +34,7 @@ System calls go through maintained crates where one wraps them: `rustix` for pag
 | `jaic::interp::last_error`, `process`, `posix::native` | `errno` and `GetLastError`, `atexit` and `_exit`, the host libc |
 | `jaic::memory_limit` | the counting global allocator and its `malloc` replacements |
 | `jaic::priority` | lowering a thread's priority on Windows (`SetThreadPriority`) |
+| `jaic-debug`: `stdio_windows` | pointing the standard handles at pipes for `-debug_compile_time=stdio` |
 | `jaic-native`: `backend`, `malloc_zone` | opening the LLVM backend library, the macOS malloc zone |
 | `jaic-backend` | the C entry points the backend library exports |
 | `jai-language-server`: `large_alloc`, `windows_alloc` | the server's allocator hooks |
