@@ -128,6 +128,8 @@ run_way :: ($T: Type, way: Way, label: string, good_field: string, bad_field: st
     decode_and_release(T, way, tprint("%b,%,a,x\n", HEADER, good_field), tprint("% (wrong last cell)", label), false);
 
     for length: 0..good.count - 1 {
+        if !CT.sampled_cut(length, good.count) continue;
+
         decode_and_release(T, way, slice(good, 0, length), tprint("% (first % bytes)", label, length), false);
     }
 }

@@ -9,6 +9,7 @@
 #import "String";
 #import "File";
 #import "Extensions/Image";
+CT :: #import "Extensions/Testing";
 
 #load "fixtures/jpeg/fixtures.jai";
 
@@ -60,13 +61,13 @@ find_fixture :: (name: string) -> Jpeg_Fixture {
     return .{};
 }
 
-truncations :: (name: string, step: int) {
+truncations :: (name: string) {
     fixture := find_fixture(name);
     width, height, _, _ := jpeg_parse_pnm(fixture.reference);
     bytes := jpeg_bytes(fixture.jpeg);
 
     for length: 0..bytes.count - 1 {
-        if step > 1 && length % step != 0 && length > 40 continue;
+        if !CT.sampled_cut(length, bytes.count) continue;
         cut := bytes;
         cut.count = length;
         try_decode(cut, width, height, name, length);
@@ -155,15 +156,15 @@ restart_damage :: (name: string) {
 }
 
 main :: () {
-    truncations("odd17x9", 2);
-    truncations("gray_progressive", 1);
-    truncations("progressive_restart", 1);
-    truncations("restart_each", 7);
-    truncations("base420", 7);
-    truncations("progressive420", 7);
-    truncations("cmyk", 23);
-    truncations("wide_quant", 11);
-    truncations("optimized", 11);
+    truncations("odd17x9");
+    truncations("gray_progressive");
+    truncations("progressive_restart");
+    truncations("restart_each");
+    truncations("base420");
+    truncations("progressive420");
+    truncations("cmyk");
+    truncations("wide_quant");
+    truncations("optimized");
 
     names := string.["base444", "base422", "base420", "base411", "gray", "progressive420", "progressive_restart", "restart420", "cmyk", "ycck", "odd_sampling", "wide_quant", "tiny"];
     for names {

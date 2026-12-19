@@ -215,6 +215,7 @@ run :: (t: *Test, name: string, body: (t: *Test, data: *$T), data: *T) -> bool {
 #load "compare.jai";
 #load "tracking.jai";
 #load "tally.jai";
+#load "cuts.jai";
 #load "runner.jai";
 #load "bench.jai";
 

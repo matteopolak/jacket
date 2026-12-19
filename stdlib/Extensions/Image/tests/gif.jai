@@ -6,10 +6,9 @@
 #load "helpers/common.jai";
 Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
+CT :: #import "Extensions/Testing";
 
 #insert #run Env_Output_File.read_entire_file(Env_Output.output_path("image-conformance/gif_cases.jai"));
-
-EDGE_BYTES :: 32;
 
 find_case :: (name: string) -> string {
     for GIF_CASES if it.name == name return it.gif;
@@ -106,10 +105,8 @@ main :: () {
     // small file is tried; a larger file's first and last bytes (the header, the first palette bytes and the
     // trailer) and evenly spaced cuts through the rest, because each cut decodes the file up to it again.
     for case: GIF_CASES {
-        cut_step := max(1, case .gif.count / 97);
-
         for length: 0..case .gif.count - 1 {
-            if length >= EDGE_BYTES && length < case .gif.count - EDGE_BYTES && length % cut_step != 0 continue;
+            if !CT.sampled_cut(length, case .gif.count) continue;
 
             prefix, prefix_error := decode_gif(bytes_of(.{ length, case .gif.data }));
 

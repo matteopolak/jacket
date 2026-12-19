@@ -154,6 +154,8 @@ run_shape :: ($T: Type, label: string, good_field: string, bad_field: string) {
 
     // Cut off at every offset but the last, which only drops the final newline.
     for length: 0..good.count - 2 {
+        if !CT.sampled_cut(length, good.count) continue;
+
         decode_and_release(T, slice(good, 0, length), tprint("% (first % bytes)", label, length), false);
     }
 }

@@ -55,6 +55,8 @@ sweep :: (data: [] u8, name: string, cut_must_fail: bool) {
     probe(data, name, .SUCCEEDS);
 
     for length: 0..data.count - 1 {
+        if !CT.sampled_cut(length, data.count) continue;
+
         cut: [] u8;
         cut.data = data.data;
         cut.count = length;

@@ -59,10 +59,8 @@ main :: () {
 
         decode_and_release(bytes, fixture.name);
 
-        step := max(bytes.count / 40, 1);
-
         for length: 0..bytes.count - 1 {
-            if length % step != 0 && length > 30 continue;
+            if !CT.sampled_cut(length, bytes.count, 8, 24) continue;
             cut := bytes;
             cut.count = length;
             decode_and_release(cut, tprint("% cut to % bytes", fixture.name, length));

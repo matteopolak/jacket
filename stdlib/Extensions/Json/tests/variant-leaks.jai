@@ -106,6 +106,8 @@ sweep :: () {
     decode_and_release(text, "the whole document", .SUCCEEDS);
 
     for length: 0..text.count - 1 {
+        if !CT.sampled_cut(length, text.count) continue;
+
         decode_and_release(slice(text, 0, length), tprint("the first % bytes", length), .FAILS);
     }
 

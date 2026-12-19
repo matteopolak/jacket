@@ -100,6 +100,23 @@ To find the line, the allocator walks the stack to the first frame outside the s
 
 `@allow_leaks` turns leak reports off. Temporary storage is reset per test. Memory from other allocators is not tracked.
 
+### Truncation sweeps
+
+A test that decodes every prefix of an input repeats the work once per byte, so its cost grows with the square of the input's size. `sampled_cut(length, count)` says whether to try the prefix of `length` bytes of a `count`-byte input: every length of an input under about 200 bytes, and for a larger one its first and last 32 lengths and about 97 evenly spaced cuts between (`edge` and `samples` change those).
+
+```jai,no_run
+#import "Basic";
+#import "Extensions/Testing";
+
+try_every_cut :: (bytes: [] u8) {
+    for length: 0..bytes.count - 1 {
+        if !sampled_cut(length, bytes.count) continue;
+
+        // decode `slice` of `bytes` up to `length` here
+    }
+}
+```
+
 ### Doc tests and crashes
 
 `jacket test` also runs the `jai` examples in doc comments through this module ([doc tests](../tools/jacket-test.md#doc-tests)).

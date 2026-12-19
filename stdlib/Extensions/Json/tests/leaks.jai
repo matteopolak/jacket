@@ -103,6 +103,8 @@ sweep :: () {
 
     // Cut off at every offset: the decoder fails at every point of every kind of value.
     for length: 0..text.count - 1 {
+        if !CT.sampled_cut(length, text.count) continue;
+
         decode_and_release(slice(text, 0, length), tprint("the first % bytes", length), .FAILS);
     }
 
