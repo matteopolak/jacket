@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, mode = .INTERP, reason = "the wasm interpreter runs no C library, and FreeType is one")
 // Ours: shaping with the test font (DejaVu Sans, which has Hebrew and Arabic glyphs): right-to-left
 // order, joined letters, marks and carets.
 #if OS != .WASM {
