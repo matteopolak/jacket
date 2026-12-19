@@ -2,7 +2,8 @@
 
 #scope_module
 
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";
+Windows_Api_Errors :: #import "internal/bindings/windows-api/errors";
 Text :: #import "internal/files/windows-text";
 
 HANDLE :: Windows_Api.HANDLE;
@@ -484,7 +485,7 @@ sys_lock :: (handle: *void, mode: Lock_Mode, wait: bool) -> bool, Fs_Failure {
 
     code := cast(s32) Windows_Api.GetLastError();
 
-    if !wait && code == Windows_Api.ERROR_LOCK_VIOLATION return false, .{};
+    if !wait && code == Windows_Api_Errors.ERROR_LOCK_VIOLATION return false, .{};
 
     return false, .{ classify(code), code, "" };
 }

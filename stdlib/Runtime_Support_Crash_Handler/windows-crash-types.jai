@@ -77,6 +77,3 @@ EXCEPTION_POINTERS :: struct {
     ExceptionRecord: *EXCEPTION_RECORD;
     ContextRecord: *CONTEXT;
 }
-
-#scope_file
-#if OS == .WINDOWS && CPU == .ARM64 Windows :: #import "Windows";

@@ -49,4 +49,4 @@ SPKR_SIDE_LEFT :: 0x200;
 SPKR_SIDE_RIGHT :: 0x400;
 
 #scope_file
-W :: #import "Windows";
+W :: #import "internal/bindings/windows-api/com";

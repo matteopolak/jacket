@@ -423,7 +423,7 @@ random_bytes :: (algorithm: *void, buffer: *u8, count: u32, flags: u32) -> s32 #
 
 #scope_file
 #import "Basic";
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Wide :: #import "Windows_Utf8";
 U :: #import "File_Utilities";
 S :: #import "String";

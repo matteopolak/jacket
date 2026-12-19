@@ -71,7 +71,7 @@ close :: (window: Windows_Api.HWND) {
 }
 
 #scope_module
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/user";
 Basic :: #import "Basic";
 
 Registration :: struct {

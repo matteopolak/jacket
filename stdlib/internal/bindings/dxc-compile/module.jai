@@ -136,7 +136,7 @@ compile :: (args: $T) -> [..] u8 {
 }
 
 #scope_file
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/com";
 Basic :: #import "Basic";
 Options :: #import "internal/bindings/dxc-options";
 Wide :: #import "internal/bindings/dxc-wide";

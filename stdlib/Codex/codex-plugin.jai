@@ -88,7 +88,7 @@ Offsets :: #import "internal/containers/offset-slots";
     Codex_POSIX_Types :: #import "internal/bindings/posix/types";
 }
 
-#if OS == .WINDOWS Codex_Windows :: #import "internal/bindings/windows-api";
+#if OS == .WINDOWS Codex_Windows :: #import "internal/bindings/windows-api/kernel";
 
 Codex_State :: struct {
     base: Metaprogram_Plugin;

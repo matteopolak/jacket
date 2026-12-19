@@ -1,6 +1,6 @@
 // Native socket declarations for windows.
 #scope_file
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/types";
 
 BOOL :: Windows_Api.BOOL;
 BOOLEAN :: Windows_Api.BOOLEAN;

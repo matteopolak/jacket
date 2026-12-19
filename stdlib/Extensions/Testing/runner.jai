@@ -326,7 +326,7 @@ mark_coverage :: (name: string) {
 }
 
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/kernel";
 } else #if OS != .WASM && OS != .NONE {
     #import "internal/libc";
 }

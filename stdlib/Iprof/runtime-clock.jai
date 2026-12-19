@@ -2,7 +2,7 @@
 #import "Basic";
 
 #if OS == .WINDOWS {
-    Profile_Windows :: #import "internal/bindings/windows-api";
+    Profile_Windows :: #import "internal/bindings/windows-api/kernel";
 } else #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
     Profile_POSIX_Time :: #import "internal/bindings/posix/time";
     Profile_POSIX_Types :: #import "internal/bindings/posix/types";

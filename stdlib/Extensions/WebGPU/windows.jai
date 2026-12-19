@@ -4,7 +4,7 @@
 
 #scope_module
 
-Win32 :: #import "Windows";
+Win32 :: #import "internal/bindings/windows-api/kernel";
 
 // The executable's module handle, which WGPUSurfaceSourceWindowsHWND wants with the window.
 webgpu_module_instance :: () -> *void {

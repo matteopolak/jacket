@@ -1,5 +1,6 @@
 #scope_module
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";
+Windows_Api_Errors :: #import "internal/bindings/windows-api/errors";
 F :: #import "File";
 Text :: #import "internal/files/windows-text";
 Event_Records :: #import "internal/watching/event-records";
@@ -42,7 +43,7 @@ arm_directory :: (watcher: *$T/File_Watcher, info: *Directory_Info) -> bool {
     returned: u32;
     result := Windows_Api.ReadDirectoryChangesW(info.handle, info.buffer, cast(u32) info.capacity, ifx watcher.watch_recursively then Windows_Api.BOOL.TRUE else .FALSE, mask, *returned, *info.operation, null);
 
-    if !result && cast(u32) Windows_Api.GetLastError() != Windows_Api.ERROR_IO_PENDING {
+    if !result && cast(u32) Windows_Api.GetLastError() != Windows_Api_Errors.ERROR_IO_PENDING {
         report_windows("ReadDirectoryChangesW", cast(u32) Windows_Api.GetLastError());
         return false;
     }

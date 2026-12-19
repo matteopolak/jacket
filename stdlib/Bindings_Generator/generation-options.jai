@@ -302,4 +302,4 @@ Cpp_Functions_Visitor_Data :: struct {
 }
 
 #scope_file
-#if OS == .WINDOWS W :: #import "Windows";
+#if OS == .WINDOWS W :: #import "internal/bindings/windows-api/types";

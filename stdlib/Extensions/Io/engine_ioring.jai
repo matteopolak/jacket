@@ -402,7 +402,7 @@
             result: s64;
 
             if error == 0 result = cast(s64) cqe.information;
-            else if error == Windows_Api.ERROR_HANDLE_EOF result = 0;
+            else if error == Windows_Api_Errors.ERROR_HANDLE_EOF result = 0;
             else result = -error;
 
             finish_op(scheduler, op, result);

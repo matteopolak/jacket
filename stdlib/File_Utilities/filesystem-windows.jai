@@ -206,7 +206,8 @@ FILETIME_TICKS_PER_SECOND :: 10000000;
 FILETIME_EPOCH_TO_UNIX_SECONDS :: 11644473600;
 NANOSECONDS_PER_FILETIME_TICK :: 100;
 
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";
+Windows_Api_Errors :: #import "internal/bindings/windows-api/errors";
 Text :: #import "internal/files/windows-text";
 S :: #import "String";
 
@@ -259,7 +260,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
     entry: Windows_Api.WIN32_FIND_DATAW;
     handle := Windows_Api.FindFirstFileW(name, *entry);
 
-    if handle == Windows_Api.INVALID_HANDLE_VALUE return Windows_Api.GetLastError() == Windows_Api.ERROR_FILE_NOT_FOUND;
+    if handle == Windows_Api.INVALID_HANDLE_VALUE return Windows_Api.GetLastError() == Windows_Api_Errors.ERROR_FILE_NOT_FOUND;
 
     success := true;
 

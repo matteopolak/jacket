@@ -102,7 +102,7 @@ DEFAULT_WINDOW_CREATION_COLOR :: float.[0.15, 0.15, 0.2];
 }
 
 #if OS == .WINDOWS {
-    Windows :: #import "Windows";
+    Windows :: #import "internal/bindings/windows-api/user";
     Styles :: #import "internal/window/win32-styles";
 }
 

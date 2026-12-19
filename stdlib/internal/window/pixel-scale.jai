@@ -59,7 +59,7 @@
 #load "dpi.jai";
 
 #if OS == .WINDOWS {
-    Windows :: #import "Windows";
+    Windows :: #import "internal/bindings/windows-api/user";
 
 }
 

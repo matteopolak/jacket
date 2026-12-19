@@ -154,7 +154,7 @@ file_read :: (f: File, vdata: *void, bytes_to_read: s64) -> (success: bool, tota
             error := Windows_Api.GetLastError();
             // Synchronous pipes report their closed writer as BROKEN_PIPE;
             // HANDLE_EOF is the native explicit end-of-file status.
-            if error == Windows_Api.ERROR_BROKEN_PIPE || error == ERROR_HANDLE_EOF return true, total;
+            if error == Windows_Api_Errors.ERROR_BROKEN_PIPE || error == ERROR_HANDLE_EOF return true, total;
 
             return false, total;
         }
@@ -575,7 +575,8 @@ get_path_os_saved_games :: () -> string {
 }
 
 #scope_file
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";
+Windows_Api_Errors :: #import "internal/bindings/windows-api/errors";
 
 ERROR_HANDLE_EOF :: 38;
 
@@ -584,9 +585,14 @@ Text :: #import "internal/files/windows-text";
 ole32 :: #system_library "ole32"; @native(external)
 CoTaskMemFree :: (memory: *void) #foreign ole32;
 
+// shlobj.h: declared here, because its Windows declarations sit in the part with the windowing declarations that most
+// programs do not use.
+shell32 :: #system_library "shell32"; @native(external)
+SHGetKnownFolderPath :: (rfid: *Windows_Api.GUID, dwFlags: u32, hToken: Windows_Api.HANDLE = null, ppszPath: *Windows_Api.PWSTR) -> Windows_Api.HRESULT #c_call #foreign shell32;
+
 known_folder_path :: (id: *Windows_Api.GUID) -> string {
     path: *u16;
-    status := Windows_Api.SHGetKnownFolderPath(id, KF_FLAG_CREATE, null, *path);
+    status := SHGetKnownFolderPath(id, KF_FLAG_CREATE, null, *path);
 
     defer if path CoTaskMemFree(path);
     if status < 0 || !path return "";

@@ -1,7 +1,7 @@
 // Turns the 36-character hyphenated text of a GUID, such as `00000000-0000-0000-c000-000000000046`, into a `GUID`. Any other text
 // aborts the program.
 
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/types";
 
 guid_from_text :: (text: string) -> Windows_Api.GUID {
     if text.count != 36 abort_bad_guid();

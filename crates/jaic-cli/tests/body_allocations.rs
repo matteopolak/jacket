@@ -416,6 +416,37 @@ fn importing_system_does_not_declare_the_whole_c_library() {
     }
 }
 
+/// A module that calls only a few Windows procedures imports the parts of the Windows declarations that hold them
+/// (`internal/bindings/windows-api/<part>`), not all twelve: the whole of them is about 140 000 blocks. Each limit is
+/// in tenths of the cost of an empty program, which on Windows already loads `kernel` and the parts it uses.
+#[test]
+fn importing_a_module_does_not_declare_the_whole_windows_api() {
+    let modules = [
+        ("Print_Color", 12),
+        ("Shared_Memory_Channel", 12),
+        ("Unmapping_Allocator", 12),
+        ("Extensions/Service", 12),
+        ("File", 15),
+        ("File_Utilities", 15),
+    ];
+
+    for cpu in ["x64", "arm64"] {
+        let arguments = ["-os", "windows", "-cpu", cpu];
+        let empty = counts_for("main :: () {}\n", &[], "total", &arguments).0;
+
+        for (module, tenths) in modules {
+            let source = format!("M :: #import \"{module}\";\nmain :: () {{}}\n");
+            let blocks = counts_for(&source, &[], "total", &arguments).0;
+
+            println!("{cpu} {module}: empty {empty} blocks, module {blocks} blocks");
+            assert!(
+                blocks * 10 < empty * tenths,
+                "importing {module} on Windows {cpu} costs {blocks} blocks, an empty program {empty}"
+            );
+        }
+    }
+}
+
 /// Deflate takes its checksums from `Digest.crc32` and `Digest.adler32`, not from a hasher of `Digest.checksum`: a
 /// hasher brings the code of every algorithm along, which cost the examples that compress 10 percent of a compile.
 #[test]

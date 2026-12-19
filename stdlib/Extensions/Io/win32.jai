@@ -10,7 +10,8 @@
 #scope_module
 
 #if OS == .WINDOWS {
-    Windows_Api :: #import "internal/bindings/windows-api";
+    Windows_Api :: #import "internal/bindings/windows-api/kernel";
+    Windows_Api_Errors :: #import "internal/bindings/windows-api/errors";
     Winsock :: #import "Socket";
 
     HANDLE :: Windows_Api.HANDLE;

@@ -139,7 +139,7 @@ close_windows_session :: (session: *Session) {
 
 #scope_file
 
-W :: #import "Windows";
+W :: #import "internal/bindings/windows-api/kernel";
 
 // The UTF-16 text of `"shell" -c command`, `"shell" /c command` for `cmd`, or `"shell"` alone, ended by a zero.
 command_line :: (shell: string, command: string) -> *u16 {

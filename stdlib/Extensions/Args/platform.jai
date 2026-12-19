@@ -17,7 +17,7 @@ terminate_process :: (status: s32) {
 Env :: #import "Extensions/System";
 
 #if OS == .WINDOWS {
-    Windows :: #import "Windows";
+    Windows :: #import "internal/bindings/windows-api/kernel";
 } else {
     libc :: #system_library "libc"; @native(external)
 

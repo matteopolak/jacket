@@ -39,7 +39,7 @@ get_vk :: (key: Key_Code) -> VK: u64 {
 }
 
 #scope_module
-#import "internal/bindings/windows-api";
+#import "internal/bindings/windows-api/user";
 
 Windows_Key :: struct {
     native: WPARAM;

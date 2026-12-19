@@ -47,7 +47,7 @@
 }
 
 #scope_file
-#if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api";
+#if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api/kernel";
 
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
     Posix_Api_Files :: #import "internal/bindings/posix/files";

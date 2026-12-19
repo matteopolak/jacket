@@ -47,7 +47,7 @@ writer_connect :: (name: string, name_not_found_is_quiet := false) -> (success: 
     defer free(wide);
     mapping = Windows_Api.OpenFileMappingW(Windows_Api.FILE_MAP_ALL_ACCESS, 0, wide);
     if !mapping {
-        if !name_not_found_is_quiet || cast(u32) Windows_Api.GetLastError() != Windows_Api.ERROR_FILE_NOT_FOUND {
+        if !name_not_found_is_quiet || cast(u32) Windows_Api.GetLastError() != Windows_Api_Errors.ERROR_FILE_NOT_FOUND {
             context.logger("shared-memory writer open failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
         }
 
@@ -91,7 +91,8 @@ reader_release_channel :: (channel: *Read_Channel) -> bool {
 
 #scope_module
 #import "Basic";
-Windows_Api :: #import "internal/bindings/windows-api";
+Windows_Api :: #import "internal/bindings/windows-api/kernel";
+Windows_Api_Errors :: #import "internal/bindings/windows-api/errors";
 Utf8 :: #import "Windows_Utf8";
 
 pending_cleanup: *Registration;

@@ -106,7 +106,7 @@ compile_time_service :: (service: string, request: string, reply: *string) -> s6
 compile_time_unknown :: (message: string) #compiler #no_context {}
 
 #if OS == .WINDOWS {
-    Windows :: #import "Windows";
+    Windows :: #import "internal/bindings/windows-api/kernel";
 
     read_exactly :: (data: *u8, count: s64) -> bool {
         input := Windows.GetStdHandle(Windows.STD_INPUT_HANDLE);
