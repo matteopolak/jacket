@@ -21,7 +21,6 @@ d3d_common (importing it): does not compile alone: #assert failed: d3d_common re
 d3d_compiler (importing it): does not compile alone: #assert failed: d3d_compiler requires its documented native platform
 dxc_compiler (importing it): does not compile alone: #assert failed: dxc_compiler requires its documented native platform
 dxgi (importing it): does not compile alone: #assert failed: dxgi requires its documented native platform
-internal/bindings/posix/signals/module.jai: an error outside any declaration: the range does not hold exactly one statement
 internal/debug-info-model/module.jai: rerun cycle ()
 linux_build (importing it): does not compile alone: #assert failed: `WINDOWS_HOST` is false
 macOS (importing it): does not compile alone: #assert failed: macOS requires its documented native platform
