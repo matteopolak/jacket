@@ -1732,7 +1732,7 @@ jobs:
           native-libs: 'true'
           # wasm-ld, which the wasm targets of the jaic-cli tests link with.
           lld: 'true'
-          apt-packages: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross llvm
+          apt-packages: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross llvm ${{ env.DEBUGGER_PACKAGES }}
           alsa: 'true'
       - uses: ./.github/actions/setup-windows
         if: runner.os == 'Windows'
