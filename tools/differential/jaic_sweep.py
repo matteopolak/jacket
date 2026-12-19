@@ -175,7 +175,7 @@ def missing_in_order(lines, out):
 
 def cases(name):
     if name == "corpus":
-        m = json.loads((ROOT / "tests/corpus/manifest.json").read_text())
+        m = json.loads((ROOT / "tests/corpus/manifest.json").read_text(encoding="utf-8"))
         for c in m["cases"]:
             if "runtime" in c:
                 yield (
@@ -186,7 +186,7 @@ def cases(name):
                     [],
                 )
     elif name == "negative":
-        m = json.loads((ROOT / "tests/corpus/manifest.json").read_text())
+        m = json.loads((ROOT / "tests/corpus/manifest.json").read_text(encoding="utf-8"))
         for c in m["cases"]:
             if c.get("kind") == "negative":
                 if "disabled" in c:
@@ -225,7 +225,7 @@ def cases(name):
                 [],
             )
     elif name == "examples":
-        cases = json.loads((ROOT / "tests/corpus/examples.json").read_text())["cases"]
+        cases = json.loads((ROOT / "tests/corpus/examples.json").read_text(encoding="utf-8"))["cases"]
         # jacket's output folder (marked with a CACHEDIR.TAG, left by `jacket test`) is not an example.
         folders = {
             d.name
@@ -464,7 +464,7 @@ def opens_windows(path):
     """Whether a case opens windows: it imports Window_Creation. Machines without a display or
     GPU (CI runners) can build such programs but not run them."""
     try:
-        return '#import "Window_Creation"' in path.read_text(errors="replace")
+        return '#import "Window_Creation"' in path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
 
