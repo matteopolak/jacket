@@ -19,8 +19,8 @@ net_reconnect_rig :: () -> *Net_Rig, *Net_Rig_Peer {
     return rig, client;
 }
 
-// Cuts the client's connection like a pulled cable and gives it a fresh transport to come back on.
-net_reconnect_drop :: (rig: *Net_Rig, client: *Net_Rig_Peer) {
+// Cuts the client's connection like a pulled cable.
+net_reconnect_drop :: (client: *Net_Rig_Peer) {
     loopback_kill(*client.transport);
 }
 
@@ -47,7 +47,7 @@ a_client_that_returns_in_time_gets_its_entities_back :: (t: *Test) {
     player := net_entity_of(rig.server.net, id);
     player_id := net_id_of(rig.server.game, player);
 
-    net_reconnect_drop(rig, client);
+    net_reconnect_drop(client);
     net_rig_run(rig, 120);
 
     // The server noticed, kept the player and is holding the slot.
@@ -73,6 +73,11 @@ a_client_that_returns_in_time_gets_its_entities_back :: (t: *Test) {
 } @test
 
 after_the_grace_period_its_entities_are_gone :: (t: *Test) {
+    // The server's disconnect handler counts into this, so it must outlive the rig.
+    removed := New(s64);
+
+    defer free(removed);
+
     rig, client := net_reconnect_rig();
 
     defer net_rig_free(rig);
@@ -80,21 +85,20 @@ after_the_grace_period_its_entities_are_gone :: (t: *Test) {
     id := client.net.client_id;
 
     assert(net_owned_count(rig.server.game, id) == 1);
-    removed := 0;
 
     rig.server.net.config.on_client_disconnected = (net: *Net, client: u32) {
         (cast(*s64) net.game.user_data).* += 1;
     };
 
-    rig.server.game.user_data = *removed;
+    rig.server.game.user_data = removed;
 
-    net_reconnect_drop(rig, client);
+    net_reconnect_drop(client);
 
     // Timeout (1 s) plus grace (3 s).
     net_rig_run(rig, 60 * 5);
 
     assert(net_owned_count(rig.server.game, id) == 0, "the player is still there");
-    assert(rig.server.net.clients.count == 0 && removed == 1);
+    assert(rig.server.net.clients.count == 0 && removed.* == 1);
 
     // Coming back now is a new player, not a resumed one.
     net_reconnect_return(rig, client);

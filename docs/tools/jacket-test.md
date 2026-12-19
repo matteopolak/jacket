@@ -97,7 +97,7 @@ Notes go after the body. A golden or compile-fail file, or every test of a unit 
 | `@retries(N)` | retries for this test |
 | `@only(...)` | run only on these targets: `.LINUX`, `.MACOS`, `.WINDOWS`, `.WASM`, `.ANDROID`, `.X64`, `.ARM64`, `.INTERP`, `.NATIVE`, `.CHECK`; every kind named must match |
 | `@skip_on(...)` | skip on any of these; `reason = "text"` explains |
-| `@needs(.NETWORK)` | skip unless the run has the capability (`--needs network`, `[test] needs`) |
+| `@needs(.NETWORK)` | skip unless the run has the capability (`--needs network`, `JACKET_NEEDS=network`, `[test] needs`) |
 | `optional(NAME)` | skip, instead of failing, when an `args(...)` entry uses `${NAME}` and the variable is unset (`optional(JAIC_TEST_FONT_PATH)`) |
 | `@interp_only`, `@native_only` | run only with / without `--interp`; a `--check-only` run counts as without |
 | `@exit(N)` | the program must exit with status N, with no failed check |
@@ -108,6 +108,8 @@ Notes go after the body. A golden or compile-fail file, or every test of a unit 
 | `@warns("text")` | golden: the compiler must warn with this text |
 | `@check_only` | golden: only type-check |
 | `@compile_fail` | file header only: the file is a compile-fail test |
+
+`--needs` and the `JACKET_NEEDS` variable, a comma-separated list, name the capabilities the machine has; a run has both together, and `[test] needs` applies when neither is given. Every program the run starts gets the list in `JACKET_NEEDS`, so a program can ask `needs_declared("gpu")` (`Extensions/System`) and fail, not skip, when a device the run promised is missing.
 
 `mode = .NATIVE` (`.INTERP`, or `.CHECK` for a `--check-only` run), `cpu = .ARM64` (or `.X64`) and `host = .X64` (or `.ARM64`) narrow a call: `skip_on(.WINDOWS, cpu = .ARM64)`, `only(.WASM, mode = .INTERP)`. `host` is the CPU `jaic` itself runs on, for a test whose `#run` code executes that CPU's own instructions: `only(.X64, host = .X64)`. Without names they mean any OS.
 

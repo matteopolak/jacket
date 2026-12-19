@@ -267,7 +267,9 @@ run_smoke :: (gpu_frame: bool = false) {
     #if OS == .MACOS check(adjustment < 0, "AV pair has negative kerning");
     width := text_width(*metrics.text, "AV", style);
 
-    check(width == glyph_advance(*metrics.text, #char "A", style) + glyph_advance(*metrics.text, #char "V", style) + adjustment, "kerning is included in measured width");
+    gap := width - (glyph_advance(*metrics.text, #char "A", style) + glyph_advance(*metrics.text, #char "V", style) + adjustment);
+
+    check(gap > -0.001 && gap < 0.001, "kerning is included in measured width");
     check(draw_text(*metrics, 0, 0, "AV", style) == width && index_at_x(*metrics.text, "AV", style, width) == 2, "kerning drawing and caret hit testing agree");
     style.font = .MONO;
     check(pair_kerning(*metrics.text, #char "A", #char "V", style) == 0, "monospace excludes pair kerning");

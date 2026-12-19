@@ -4,7 +4,7 @@
 
 ### Highlights
 
-- Experimental `-backend direct` builds take 2x fewer instructions than Cranelift, 3.5x fewer than LLVM `-O0`, 1.1x fewer than TPDE.
+- Experimental `-backend direct` builds take 2x fewer instructions than Cranelift and 3.5x fewer than LLVM `-O0`.
 - The language server rechecks edits in projects with a build program over 100x cheaper and holds 1.5x less memory.
 - VS Code debugs `#run` code, metaprograms and `#insert` text with breakpoints.
 - `jacket build` and `jacket run` are incremental: a warm build of the editor example costs 51% fewer instructions.
@@ -12,122 +12,93 @@
 - Compile-time code runs faster: programs that lean on `#run` cost 1.3x to 1.6x fewer instructions to check.
 - `-os android` builds Android programs and `jacket build --target android` packages an APK.
 - A Zed extension highlights Jai and starts `jailsp`.
-- Checks parse less, lex less and use less memory on Linux.
+- `Extensions/Font` shapes text with HarfBuzz, including ligatures, marks and right-to-left Hebrew and Arabic.
 
 ### Added
 
-#### Standard library
-
-UI signals, and one module each for files, digests, text and the system.
-
-- `Extensions/UI` has signals, memos and effects: widgets are built once, and a change repaints only the nodes that read it.
-- `Extensions/Font` shapes text with HarfBuzz 15.2.0, bound as `harfbuzz`: ligatures, marks, Hebrew and Arabic right to left.
-- The engine's `Text` component draws shaped text, and right-to-left paragraphs wrap, align and end on their own side.
-- The engine showcase has a `type` scene: Arabic, Hebrew, Devanagari and Thai in packaged Noto fonts.
-- UI text editing moves the caret and draws selections as right-to-left and mixed-direction lines show them.
-- `Extensions/Unicode` finds line break opportunities (UAX #14) and orders bidirectional text (UAX #9).
-- `Extensions/System` has `random_bytes`, which fills a buffer from the system's secure random generator.
-- `Extensions/System` has `open_library`, `find_symbol` and `close_library` for shared libraries.
-- `Extensions/Udp` sends and receives datagrams, and `Extensions/Desktop` lists monitors.
-- `Extensions/Audio` plays through the browser, and `Extensions/WebSocket` runs in the browser.
-- `Extensions/UI` has docking windows, overlays, tooltips, sliders and themes loaded from JSON.
-- `Extensions/UI` can draw a window's title bar with `title_bar = .INTEGRATED`; the editor's menu bar is its title bar.
-- `Extensions/Spatial` has `visit_boxes` for walking a BVH, `Extensions/Color` has `to_encoded_floats`, and `Extensions/WebGPU` has `webgpu_present_mode`.
-- `Extensions/Pty` runs sessions on Windows through ConPTY, and the terminal example runs there.
-- `show` and `each` build and free dynamic structure, `after` sets a timer, and `bind` ties any node property to signals.
-- `Extensions/UI` has `dock_remove_pane`, which forgets a pane whose code is gone.
-- `Extensions/Font` holds the text stack from `Extensions/UI` and runs on WebAssembly: fonts, glyphs, measuring, `font_info`, `scan_system_fonts` and `get_sdf_glyph`.
-- `Extensions/Font` reads names, weight and license from a font's tables, so scanning works at compile time for any target.
-- `Basic` has `U128` arithmetic, comparisons and shifts.
-- `multiply_64bits_with_overflow` is one widening multiply instead of four 32-bit ones.
-- `Extensions/SIMD` has the arm64 and x86-64 SHA-1, SHA-256 and SHA-512 instructions as procedures, and `cpu_features` reports them.
-- `Extensions/File` has atomic writes, streams, sorted listings, glob, copy, move, links, locks, disk space, temp files and mapping.
-- `Extensions/Digest` has MD5, SHA-1, SHA-2, CRCs, FNV-1a, xxHash, XXH3, Meow, `hmac`, `hkdf`, `pbkdf2_hmac` and a constant-time `equal`.
-- `Extensions/System` has environment variables, `run` with captured output and exit status, host and user name, and `process_id`.
-- `Http.download` saves a response body to a file; managed PostgreSQL uses it and no longer needs `curl`.
-- `Archive.extract` makes links that stay inside the folder, keeps TAR permissions and runs on Windows; managed PostgreSQL drops `tar`.
-- `Testing` has `Tally` and `tally_proc`, which count allocations in programs the test runner does not run.
-- `Extensions/Text` has strict UTF-8, vectorized search, trim, split, join, replace, case and whole-number parsing.
-- `Extensions/Protobuf` reads and writes the protobuf text format (`to_text`, `from_text`), with `Any`, extensions, groups, maps and unknown fields.
-
 #### Language and compiler
-
-Compile-time code catches heap overruns.
 
 - Compile-time code that reads or writes past a heap block, or into a freed one, stops with an error.
 - `#asm SHA` blocks emit `sha256rnds2` and the other SHA instructions in LLVM and Cranelift builds.
+- A name nothing declares is a member of the enum the context wants: `c: Cursor = ARROW;`.
+
+#### Standard library
+
+- `Extensions/UI` has signals, memos and effects: a change repaints only the nodes that read it.
+- `Extensions/UI` has docking windows, overlays, tooltips, sliders, themes loaded from JSON and mouse cursor shapes.
+- `Extensions/UI` can draw a window's title bar with `title_bar = .INTEGRATED`, and has `set_zoom`.
+- UI text editing moves the caret and draws selections in right-to-left and mixed-direction lines.
+- `Extensions/Font` holds the text stack from `Extensions/UI` and runs on WebAssembly.
+- `Extensions/Font` shapes text in bidirectional order, and the engine's `Text` draws and wraps right-to-left paragraphs.
+- `Extensions/Unicode` finds line break opportunities (UAX #14) and orders bidirectional text (UAX #9).
+- `Extensions/File` has atomic writes, streams, sorted listings, glob, copy, move, links, locks, disk space, temp files and mapping.
+- `Extensions/Digest` has MD5, SHA-1, SHA-2, CRCs, xxHash, XXH3, `hmac`, `hkdf`, `pbkdf2_hmac` and a constant-time `equal`.
+- `Extensions/System` has environment variables, `run` with captured output, `random_bytes`, `open_library` and `process_id`.
+- `Extensions/Text` has strict UTF-8, vectorized search, trim, split, join, replace, case and whole-number parsing.
+- `Extensions/SIMD` has the arm64 and x86-64 SHA-1, SHA-256 and SHA-512 instructions as procedures.
+- `Extensions/Protobuf` reads and writes the protobuf text format.
+- `Extensions/Udp` sends and receives datagrams, and `Extensions/Desktop` lists monitors.
+- `Extensions/Audio` plays through the browser, and `Extensions/WebSocket` runs in the browser.
+- `Extensions/Pty` runs sessions on Windows through ConPTY.
+- `Basic` has `U128` arithmetic, comparisons and shifts.
+- `Http.download` saves a response body to a file, and `Archive.extract` keeps TAR permissions and runs on Windows.
 
 #### Targets
 
 - `-os android` builds for arm64 and x86-64 Android, and `jacket build --target android` writes an APK.
-- `-backend direct` is our own unoptimized code generator for x86-64, arm64 and wasm; it names unsupported constructs ([direct backend](docs/maintainers/native/direct-backend.md)).
-- `jacket build --target web` builds a wasm32 program or a build file's program with its page; `--target web64` uses Memory64.
-- `Input` reads keys, text and wheel from the page's canvas on wasm, and `get_mouse_pointer_position` reads the pointer.
+- `-backend direct` is our own unoptimized code generator for x86-64, arm64 and wasm ([direct backend](docs/maintainers/native/direct-backend.md)).
+- `jacket build --target web` builds a wasm32 program with its page; `--target web64` uses Memory64.
+- `Input` reads keys, text and wheel from the page's canvas on wasm.
 - FreeType works in wasm32 and wasm64 programs, and a wasm build links C libraries built for its memory width.
 
 #### Tools and editors
 
-- VS Code, `jaic -debug_compile_time` and `jacket watch --debug-meta` stop at breakpoints, conditions and logpoints in `#run` code and metaprograms.
-- Compile-time debugging names the text an `#insert` made by its place and content, so breakpoints in it survive a rebuild.
-- The language server puts *Show generated code* above each `#insert`, opening the text the compile made.
+- VS Code, `jaic -debug_compile_time` and `jacket watch --debug-meta` stop at breakpoints in `#run` code and metaprograms.
+- Compile-time debugging names the text an `#insert` made, so breakpoints in it survive a rebuild.
+- The language server puts *Show generated code* above each `#insert`, and VS Code shows it as a peek.
 - In a trusted workspace a `#run` can run programs on every OS, so a `git rev-parse` shows the real revision.
-- `jacket build` and `jacket run` rebuild only what changed: warm editor builds cost 51% fewer instructions.
-- Incremental builds keep units and compiled functions in `target/cache/units`; `jacket clean` removes them, and `-O2` LLVM builds are not kept.
-- `examples/engine` is a 3D game engine and editor in Jai with physics, audio, multiplayer, scripting, editor plugins and hot reload.
-- The engine editor zooms with Cmd or Ctrl and `+`, `-` and `0`, and saves the zoom.
-- `Extensions/UI` has `set_zoom`, which scales layout, text and hit-testing together.
-- The engine's `Text` draws real fonts; builds embed them and refuse fonts whose license forbids shipping.
-- VS Code shows an `#insert`'s generated code as a peek under it, and where the debugger stops in it.
-- The VS Code Run button has *Debug File* and *Debug Compile-Time Code* next to *Run File*.
+- `jacket build` and `jacket run` rebuild only what changed, keeping units in `target/cache/units`; `jacket clean` removes them.
+- `examples/engine` is a 3D game engine and editor in Jai with physics, audio, multiplayer, scripting, plugins and hot reload.
 - A [Zed extension](docs/editors/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.
 - `Bindings_Generator` turns header comments into Markdown doc comments ([bindings comments](docs/tools/bindings-comments.md)).
-- The language server fades code that an unused-code lint marks.
-- More quick fixes: unused private declarations, notes and suppressions, `and` for `&&`, `x++`, `=` in a condition and `push_context`.
-- `unconditional_recursion` denies a procedure that calls itself on every path, such as `free(pool)` inside `free`.
-- `jaic` itself reports unused code, takes `-W`, `-A` and `-D` for every rule and reads `[lint]` from `jacket.toml`.
-- `jacket test` and `jacket bench` find `@test` and `@bench` procedures in any `.jai` file, beside their code (#108, @sstadick).
-- `Extensions/Testing` has `TESTING`, true while `jacket test` or `jacket bench` compiles, for `#if TESTING` code (#108, @sstadick).
+- The language server fades code that an unused-code lint marks and offers more quick fixes.
+- `unconditional_recursion` denies a procedure that calls itself on every path.
+- `jaic` reports unused code, takes `-W`, `-A` and `-D` for every rule and reads `[lint]` from `jacket.toml`.
+- A `jacket.toml` takes the `[format]` and `[lint]` keys it leaves out from the files above it, in every tool.
+- `jacket test` and `jacket bench` find `@test` and `@bench` procedures in any `.jai` file (#108, @sstadick).
+- `Extensions/Testing` has `TESTING`, true when `jacket test` or `jacket bench` compiles (#108, @sstadick).
 - The language server marks `@test` notes with a token modifier and explains them on hover (#108, @sstadick).
 
 ### Changed
 
 #### Language and compiler
 
-Top-level directives see what a build program adds, and large builds use less memory.
-
-- Large builds peak 80 to 100 MiB lower on Linux.
 - Compile-time code runs faster: `#run`-heavy programs cost 1.3x to 1.6x fewer instructions to check.
-- Warm checks replay stored library bodies: a small program costs 2.25x fewer instructions, one using Linear and SIMD 2.85x.
+- Warm checks replay stored library bodies: a small program costs 2.25x fewer instructions.
+- Large builds peak 80 to 100 MiB lower on Linux.
 - A top-level `#run`, `#assert` or `#code` waits for names a build program may still add with `add_build_string`.
-- Declarations made by a static `#if` keep their source order.
-- A name nothing declares is a member of the enum the context wants: `c: Cursor = ARROW;`, `f(IBEAM)`.
-- Overload errors list how many overloads were tried and the closest candidates, with why each missed.
 - A constant index outside a fixed-size array is a compile error.
-- Diagnostics name library and `-import_dir` files from their folder, not a path out of the project, and link them.
+- Overload errors list how many overloads were tried and the closest candidates, with why each missed.
 
 #### Standard library
 
-Format values have one release procedure, so `free` can no longer pick the wrong overload, and checks parse less POSIX.
-
 - `free` on a `Json_Value`, `Toml_Document` or `Csv_Record` is removed; use `free_json`, `free_toml` or `free_csv`.
-- `Extensions/SDL3` is generated by `Bindings_Generator`, with SDL's documentation. `SDL_StorageInterface.remove` is `_remove`.
-- `File`, `Process` and `Socket` programs parse only the POSIX headers they use: a third fewer instructions to check.
 - `File_Ops`, `Directory_List`, `File_Map`, `Md5`, `Meow_Portable`, `Utf8`, `Byte_Search` and `Environment` are removed; use `Extensions/File`, `Digest`, `Text` and `System`.
 - `Extensions/Hash_Map`'s `hash` returns `u64` (it was `u32`), as does `uuid_hash`, and strings hash with `xxh3`.
 - `Frame_Arena`, `Stack_Allocator`, `Tlsf` and `Mimalloc` are one module, `Extensions/Allocators`; `fini` and `release` are now `free`.
-- `Audio_Stream`, `Audio_Output` and `Audio_Device` are one module, `Extensions/Audio`; `free_package` is in `Extensions/Assets`.
+- `Audio_Stream`, `Audio_Output` and `Audio_Device` are one module, `Extensions/Audio`.
 - `Spatial`'s `deinit` is now `free`.
-- `Extensions/Unicode_Text` is `Extensions/Unicode`, and `Unicode_Text_Options`, `Unicode_Text_Error` and `Unicode_Text_Error_Kind` are `Unicode_Options`, `Unicode_Error` and `Unicode_Error_Kind`.
+- `Extensions/Unicode_Text` is `Extensions/Unicode`, and its `Unicode_Text_*` types are `Unicode_*`.
+- `Extensions/Time`'s `Zoned` is now `Zoned_Date_Time`, and `to_zoned` and `zoned` are `to_zoned_date_time` and `zoned_date_time`.
 - `Extensions/UI` replaces `begin_frame`, `end_frame`, `key` and `state` with `mount`, `frame`, signals and handlers ([ui-reactive](docs/stdlib/ui-reactive.md)).
+- `Extensions/SDL3` is generated by `Bindings_Generator`, with SDL's documentation.
 
 #### Tools and editors
 
+- In projects with a build program, an edit costs the language server over 100x fewer instructions.
+- The language server frees an indexed program's compile once its diagnostics are made, halving memory for many programs.
 - Symbols in backtraces and debuggers are named `name.<hash>` instead of `name.12`.
 - The editor no longer stops checks after a fixed time by default; `checkTimeLimit` opts in.
-- In projects with a build program, an edit costs the language server over 100x fewer instructions.
-- Its first check there uses 35% fewer instructions and 1.5x less memory.
-- `magic_number` skips the bodies of `@test` and `@bench` procedures, not files in `tests` folders.
-- `jacket migrate` no longer renames `bubble_sort`, which `Sort` provides again.
 - Golden and compile-fail tests end with their expected output as `//= stdout`, `//= stderr` and `//= exit` sections.
 - `jacket test --accept` rewrites those sections; the `.stdout`, `.stderr` and `.exit` files beside tests are no longer read.
 
@@ -135,87 +106,38 @@ Format values have one release procedure, so `free` can no longer pick the wrong
 
 #### Language and compiler
 
-Large projects no longer slow down with their size.
-
-- An x86-64 Android `long double` travels in one `xmm` register, as Clang passes it, not two integer registers.
-- A call into an overload set is matched only against the overloads that can take its arguments.
-- The language server finishes indexing projects whose build program adds code, such as the Focus editor.
-- A returned array literal of structs with `[] T` fields is static data; Focus no longer crashes closing a file.
-- The language server's indexing progress names what it is doing and moves with the work, not stuck at 0%.
-- A cross-target build compiles its host-side compile-time code once, not once per `#run`.
-- A build program's workspaces use the `-target` given on the command line.
-- A compile-time call to a procedure whose body never arrives stops with an error naming it, where it waited forever.
-- A file saved twice within one clock tick is seen as changed, so builds no longer reuse old contents.
-- Compile-time code of an s390x, powerpc64 or i686 build reads the environment variables.
-- C calls on s390x and powerpc64 widen narrow integers, as that ABI requires.
-- Nested macro expansions no longer rescan every finished item of a scope.
-- Checks skip library procedure bodies without lexing them, and a token takes 24 bytes.
-- On Linux, jaic commits memory as it uses it, so checks need much less memory.
-- `-O2` builds run a shorter LLVM pass list that drops passes which gained nothing.
-- A dynamic library workspace writes `name.so` (`name.dylib` on macOS), and a later workspace links it by its `#library` name.
 - `free_json` frees the block of a `*Json_Value` or `[] Json_Value` field. (#107, @ctzcs)
 - A `0h` bit pattern has the type its digit count gives, `float16` to `float128`, and keeps its bits. (#109, @kragil)
-- Negating `170141183460469231731687303715884105728` gives the `s128` minimum, as `-9223372036854775808` gives the `s64` one.
-- `Message_Phase.executable_name` ends in `.exe` on Windows, and `+Autorun` runs that file, not a stale extensionless one. (#106, @AregevDev)
+- `Message_Phase.executable_name` ends in `.exe` on Windows, and `+Autorun` runs that file. (#106, @AregevDev)
+- A build program's workspaces use the `-target` given on the command line.
+- A dynamic library workspace writes `name.so` (`name.dylib` on macOS), and a later workspace links it by its `#library` name.
+- A file saved twice within one clock tick is seen as changed, so builds no longer reuse old contents.
+- A compile-time call to a procedure whose body never arrives stops with an error naming it, where it waited forever.
 - `Context` is laid out by member name, so programs and libraries adding the same `#add_context` members agree on offsets.
 - `in6addr_any` is one name when a program imports both `Socket` and `POSIX`, not an ambiguity.
+- `jacket test` reports a type error in a test after a top-level `#if #exists(...)` instead of allocating without bound. (#110, @zhylmzr)
 
 #### Standard library
 
-Json and Toml share one core, and the HTTP/2 and WebSocket servers follow their RFCs more closely.
-
-- The macOS title bar follows the double-click setting and leaves no gap in full screen.
-- A docked window that grows gives the extra space to the central pane, and the side panes keep their size.
-- `Extensions/Font` draws a character the chosen font lacks with the default font before the fallbacks, not a box.
-- On Windows, `File` appends at the end after a seek, and `disk_space`, `sync` and opening a folder behave.
-- `File` keeps `\\?\` and UNC roots on Windows in `normalize`, `components`, `join` and `is_absolute`, so `\\?\C:\dir` opens.
-- `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` compile on 32-bit Linux: their declarations are read for each Linux CPU.
-- `free_toml` leaves a `skip_deserializing` field alone, as `free_json` does, where it freed a literal stored there.
-- A quoted empty name, `@toml(rename="")`, is a key, as it is in Json.
-- `@json(flatten)` on a `Variant` field is reported by name, where it produced code that did not compile.
-- `Extensions/Deflate` reports a gzip header with a wrong byte as invalid, not as a stream cut short.
-- `Extensions/Time` reads a leap second (`23:59:60Z`) in a timestamp as the second before it.
-- `Extensions/Time` drops fraction digits past the ninth, and rejects a UTC offset of 24 hours or more.
-- `Extensions/Time` follows jiff 1.0: `Zoned` is now `Zoned_Date_Time`, and `to_zoned` and `zoned` are `to_zoned_date_time` and `zoned_date_time`.
-- The HTTP/2 server answers data on a closed stream with a stream error.
-- A WebSocket server takes the first valid `permessage-deflate` offer when a client lists several, where it declined compression.
 - `Extensions/Linear` operators no longer crash `jaic` on Windows when an untyped literal is on the left.
-- `Extensions/UI` changes the mouse cursor: a resize cursor on splitters, an I-beam on text fields, a hand on buttons.
+- `Extensions/Time` reads a leap second (`23:59:60Z`) as the second before it and rejects 24-hour UTC offsets.
+- `free_toml` leaves a `skip_deserializing` field alone, as `free_json` does.
+- `Extensions/Deflate` reports a gzip header with a wrong byte as invalid, not as a stream cut short.
+- A WebSocket server takes the first valid `permessage-deflate` offer when a client lists several.
+- On Windows, `File` appends at the end after a seek, and keeps `\\?\` and UNC roots, so `\\?\C:\dir` opens.
 
 #### Tools and editors
 
-The language server no longer hangs or reports errors the compiler does not.
-
-- VS Code debugging starts with no launch.json, accepts `${file}`, and names the missing `jaic`.
-- `jacket test` names the signal or Windows exception when `jaic` crashes, and its exit status when it prints nothing.
+- Stopping a `jacket` command, even from Task Manager on Windows, stops the compiler and programs it started.
 - The language server no longer reports errors for code a build program had not finished generating. (#105, @ctzcs)
-- A module's files get types and hover from the program importing it; a file no program reaches knows the builtins.
-- A `jacket.toml` takes the `[format]` and `[lint]` keys it leaves out from the files above it, in every tool.
-- A folder with its own `jacket.toml` and `[project]` is a program of the workspace from the start.
-- The VS Code status bar shows the memory the server holds and what is in RAM.
-- Stepping over a call in compile-time debugging stops on the next line instead of ending the `#run`.
-- The editor no longer fades code that is unreachable only on some targets, such as `if OS == .WINDOWS`.
-- A quick fix or refactoring edits only the text that changes, so undoing it keeps the cursor in place.
-- VS Code colours the leading `*` of a block comment line as a comment, not as a list bullet.
-- An `#if` arm that the target or build rules out (`#if OS == .WINDOWS`) is dimmed without a warning.
-- The language server no longer reports errors for bodies checked before a build program added the names they use.
-- The hint after a `#run` updates when you edit the block or a procedure it calls.
-- The hint after a `#run` shows the real time, and `(needs the build)` when the code starts a process.
-- A missing-operator error lists three overloads and one help line instead of every `operator` in scope.
+- The language server finishes indexing projects whose build program adds code, such as the Focus editor.
 - A build program whose compile-time code fails no longer makes the language server retry it forever.
-- The language server frees an indexed program's compile once its diagnostics are made, halving memory for many programs.
-- The language server no longer reports `exit` in a build script's `#run` as an error or underlines a `#run` block.
-- The language server reads a project's files and `jacket.toml` once, not on every request.
-- Diagnostics are listed in source order.
-- `jaic -check` no longer prints "Unable to connect to memory visualization channel" when no memory viewer is running.
-- The `jaic -check` warning about unwritten workspace output is coloured like other warnings and shows relative paths.
-- The build status line steps aside for all output of compile-time code, on Windows too.
-- Build timings count only the build program as `build script`; each workspace it creates shows its own phases.
-- `Bindings_Generator` binds macros such as `SDLK_H` and `XK_H`, and no longer binds the line of `__LINE__` as a constant.
-- `Bindings_Generator` binds the `static inline` functions of a header through wrappers it writes (`static_wrapper_prefix`).
-- `Bindings_Generator` reads a header's initializer macros as record defaults, `static const` flags as enums, and NaN and infinity macros.
-- `Extensions/WebGPU` is generated from `webgpu.h`; the browser files still come from `webgpu.yml`.
-- `tools/bindings/sources.py` checks the upstream sources of the generated bindings for new releases and updates them.
+- The language server no longer reports `exit` in a build script's `#run` as an error.
+- A quick fix or refactoring edits only the text that changes, so undoing it keeps the cursor in place.
+- VS Code debugging starts with no launch.json, and stepping over a call stops on the next line.
+- `jacket test` names the signal or Windows exception when `jaic` crashes.
+- The editor no longer fades code that is unreachable only on some targets, such as `if OS == .WINDOWS`.
+- `Bindings_Generator` binds macros such as `SDLK_H` and `XK_H`, and the `static inline` functions of a header.
 
 ## [0.46.1] - 2026-12-14
 

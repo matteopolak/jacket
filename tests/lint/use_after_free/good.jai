@@ -138,6 +138,29 @@ nested_member_after_drop :: () {
     print("%\n", outer.inner.scroll);
 }
 
+Linked :: struct {
+    inner: *Inner;
+}
+
+drop_linked_data :: (linked: *Linked) {
+    free(linked.inner.data);
+}
+
+// The freed storage is behind the `inner` pointer: its other members stay usable.
+member_behind_pointer_after_drop :: () {
+    linked := New(Linked);
+    linked.inner = New(Inner);
+    linked.inner.data = New(s32);
+
+    drop_linked_data(linked);
+    print("%\n", linked.inner.scroll);
+    show_scroll(linked.inner);
+}
+
+show_scroll :: (inner: *Inner) {
+    print("%\n", inner.scroll);
+}
+
 Session :: struct {
     socket: s32;
     name: string;

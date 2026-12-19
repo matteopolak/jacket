@@ -274,7 +274,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         jaic::build::finish_all(&workspaces, &mut compiler.ct.interp.step_budget)
     });
 
-    if cli.mode == Mode::Build {
+    if matches!(cli.mode, Mode::Build | Mode::Check) {
         flush_sandbox(&shared_sandbox);
     }
 
@@ -893,8 +893,8 @@ fn compile_front_end(
         })
     };
 
-    if cli.mode == Mode::Build {
-        // What compile-time code of a wasm target printed (it runs in the sandbox).
+    if matches!(cli.mode, Mode::Build | Mode::Check) {
+        // What compile-time code printed when it runs in the sandbox (a 32-bit or wasm target).
         flush_sandbox(shared_sandbox);
     }
 

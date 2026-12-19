@@ -192,7 +192,7 @@ editor_chrome_menu_bar_creates_and_toggles_components :: (t: *Test) {
     expect(has(world, fire, Particle_Emitter));
     expect_equal(name_of(world, fire), "Fire");
     expect_equal(parent_of(world, fire), NO_ENTITY);
-    icon, tint := entity_icon(rig.game, fire);
+    icon, _ := entity_icon(rig.game, fire);
 
     expect_equal(icon, Icon.PARTICLES);
 

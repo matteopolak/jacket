@@ -21,7 +21,7 @@ macOS has been run so far.
 ```
 examples/game3d/tools/smoke_game.sh
 FRAME=frame.png examples/game3d/tools/smoke_game.sh   # also keep the last offscreen frame
-REQUIRE_GPU=1 examples/game3d/tools/smoke_game.sh     # fail instead of skipping without a GPU
+JACKET_NEEDS=gpu examples/game3d/tools/smoke_game.sh     # fail instead of skipping without a GPU
 ```
 
 The script builds the game and runs `game3d --smoke`: no window, no input. The session checks that
@@ -80,7 +80,7 @@ silently switching backends. The smoke checks the selected backend and requires 
 adapter when fallback was requested.
 
 ```sh
-GPU_BACKEND=vulkan FALLBACK_ADAPTER=1 REQUIRE_GPU=1 FRAME=frame.png bash examples/game3d/tools/smoke_game.sh
+GPU_BACKEND=vulkan FALLBACK_ADAPTER=1 JACKET_NEEDS=gpu FRAME=frame.png bash examples/game3d/tools/smoke_game.sh
 # On Windows (Git Bash), use GPU_BACKEND=d3d12 for WARP.
 ```
 

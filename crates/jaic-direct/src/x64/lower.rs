@@ -1252,7 +1252,14 @@ impl<E: Emit> X64Lower<'_, E> {
                 let d = gpr(cx.def_reg(self, *dst));
 
                 match access {
+                    // The pointer `__imp_name` holds the address.
                     SymAccess::DllImport => self.e.mov_rm(Size::B8, d, &Mem::rip(sym, 0)),
+                    // COFF has no GOT: a procedure's address is its import thunk's, a variable's
+                    // its own, through a `REL32`.
+                    _ if self.env().target.os == jaic::target::TargetOs::Windows => {
+                        self.e.lea_sym(d, sym, 0);
+                    }
+                    // Through the GOT whatever the access: the symbol may be in a shared library.
                     _ => self.e.mov_got(d, sym),
                 }
             }

@@ -1079,9 +1079,18 @@ fn a_windows_variadic_definition_takes_its_float_from_an_x_register() {
 fn windows_reaches_foreign_variables_through_imp_and_probes_big_frames() {
     let mut p = Program::default();
 
+    // A variable of the C runtime's DLL (`ucrt`), which the toolchain imports through
+    // `__imp_name`; one of a library it does not import is referenced by name.
+    p.libraries.push(jaic::ir::Library {
+        name: "ucrt".into(),
+        system: true,
+        link_always: false,
+        no_dll: false,
+        base_dir: String::new(),
+    });
     p.foreigns.push(Foreign {
         symbol: "_environ".into(),
-        library: None,
+        library: Some(0),
         sig: sig(&[], &[]),
         is_data: true,
     });

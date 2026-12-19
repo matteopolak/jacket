@@ -190,6 +190,7 @@ pub(crate) fn native_backend(
     NativeBackend {
         code_store: cache.map(jaic_native::CodeStore::new),
         codegen: cli.backend,
+        unoptimized_codegen: cli.unoptimized_backend,
         emit_ir: cli.emit_ir.clone(),
         debug_info: !cli.no_debug_info,
         target: cli.build_for,
@@ -247,6 +248,8 @@ pub(crate) struct NativeBackend {
     code_store: Option<jaic_native::CodeStore>,
     /// `-backend`: which code generator writes the objects; `None` picks by optimization level.
     codegen: Option<jaic_cli_args::cli::CodegenBackend>,
+    /// `-unoptimized_backend`: the code generator of an unoptimized build `-backend` leaves open.
+    unoptimized_codegen: Option<jaic_cli_args::cli::CodegenBackend>,
     emit_ir: Option<PathBuf>,
     debug_info: bool,
     /// What to build for; `None` for the host.
@@ -584,6 +587,15 @@ fn cross_library_dirs(target: Option<Target>) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
+impl NativeBackend {
+    /// The code generator `-backend` names, else for an unoptimized build the one
+    /// `-unoptimized_backend` names; `None` leaves the choice to `generate::with`.
+    fn codegen_for(&self, unoptimized: bool) -> Option<jaic_cli_args::cli::CodegenBackend> {
+        self.codegen
+            .or(self.unoptimized_codegen.filter(|_| unoptimized))
+    }
+}
+
 impl OutputBackend for NativeBackend {
     fn capabilities(&self, settings: &BuildSettings) -> jaic::ir::Capabilities {
         let unoptimized = matches!(
@@ -591,7 +603,7 @@ impl OutputBackend for NativeBackend {
             BitcodeOptimization::O0 | BitcodeOptimization::Unset
         );
 
-        super::capabilities(self.codegen, unoptimized)
+        super::capabilities(self.codegen_for(unoptimized), unoptimized)
     }
 
     // Windows wants `.exe`/`.dll`/`.lib`; a name that does not end in it gets the platform's
@@ -653,7 +665,13 @@ impl OutputBackend for NativeBackend {
         }
 
         let objects = timings::time("codegen", || {
-            generate::with(self.codegen, program, &options, &object, whole)
+            generate::with(
+                self.codegen_for(options.opt_level == jaic_native::OptLevel::O0),
+                program,
+                &options,
+                &object,
+                whole,
+            )
         });
 
         timings::codegen_stages();
@@ -768,7 +786,7 @@ impl OutputBackend for NativeBackend {
         let prepared = self.prepare(settings, output)?;
         let objects = timings::time("codegen", || {
             generate::with(
-                self.codegen,
+                self.codegen_for(prepared.options.opt_level == jaic_native::OptLevel::O0),
                 program,
                 &prepared.options,
                 &prepared.object,

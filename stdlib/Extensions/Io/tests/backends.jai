@@ -19,16 +19,10 @@
 #if OS == .LINUX {
     libc :: #system_library "libc";
 
-    // `size_t` and `ssize_t` are as wide as a pointer.
-    #if size_of(*void) == 8 {
-        Size :: u64;
-        Signed_Size :: s64;
-    } else {
-        Size :: u32;
-        Signed_Size :: s32;
-    }
+    Posix_Files :: #import "internal/bindings/posix/files";
+    Posix_Types :: #import "internal/bindings/posix/types";
 
-    c_readlink :: (path: *u8, buffer: *u8, size: Size) -> Signed_Size #foreign libc "readlink";
+    c_readlink :: Posix_Files.readlink;
 
     c_open :: (path: *u8, flags: s32) -> s32 #foreign libc "open";
     c_dup2 :: (from: s32, to: s32) -> s32 #foreign libc "dup2";
@@ -39,7 +33,7 @@
         link: [64] u8;
 
         for 3..255 {
-            count := cast(s64) c_readlink(temp_c_string(tprint("/proc/self/fd/%", it)), link.data, cast(Size) link.count);
+            count := cast(s64) c_readlink(temp_c_string(tprint("/proc/self/fd/%", it)), link.data, cast(Posix_Types.size_t) link.count);
             if count <= 0 continue;
 
             if string.{ count, link.data } == "anon_inode:[eventpoll]" return cast(s32) it;

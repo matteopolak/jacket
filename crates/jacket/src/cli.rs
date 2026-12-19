@@ -367,7 +367,7 @@ pub(crate) struct TestArgs {
     /// with its runner unless `--runner` is given
     #[arg(long, value_name = "NAME")]
     pub target: Option<String>,
-    /// Capabilities this machine has, for tests with `@needs` (`network,gpu`)
+    /// Capabilities this machine has, for tests with `@needs` (`network,gpu`); `JACKET_NEEDS` adds to it
     #[arg(long, value_delimiter = ',', value_name = "LIST")]
     pub needs: Vec<String>,
     /// Build with profile NAME (`debug`, `release`, `bench` or a `[profile.NAME]`), and lay

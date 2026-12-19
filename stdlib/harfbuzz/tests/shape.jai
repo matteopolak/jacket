@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, mode = .INTERP, reason = "the wasm interpreter runs no C library, and HarfBuzz is one")
 // Ours: links the pinned HarfBuzz and checks what it reports without a font.
 #import "Basic";
 #import "harfbuzz";

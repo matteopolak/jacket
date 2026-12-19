@@ -176,48 +176,39 @@ fn a_missing_fixture_or_helper_is_built_only_for_the_tests_that_read_it() {
 
     // Every generated suite has its own setup, and is built until the files it reads are
     // there. Each source names a directory of the output directory, as the tests do.
-    let suites: [(&str, &str, &str, &[&str]); 6] = [
+    // What each setup makes is read from `jacket.toml`, as the setup itself reads it.
+    let suites: [(&str, &str, &str); 6] = [
         (
             "csv.jai",
             "%/csv-conformance/csvs/a.csv",
             "the CSV conformance data",
-            &["csv-conformance/csvs", "csv-conformance/json"],
         ),
         (
             "unicode.jai",
             "%/unicode-conformance/%",
             "the Unicode text conformance data",
-            &[
-                "unicode-conformance/NormalizationTest.txt",
-                "unicode-conformance/GraphemeBreakTest.txt",
-                "unicode-conformance/WordBreakTest.txt",
-                "unicode-conformance/SentenceBreakTest.txt",
-            ],
         ),
         (
             "archive.jai",
             "%/archive-conformance",
             "the archive conformance data",
-            &["archive-conformance/zip", "archive-conformance/tar"],
         ),
         (
             "gltf.jai",
             "%/gltf-conformance/validator/test/base/data",
             "the glTF validator data",
-            &["gltf-conformance/validator/.complete"],
         ),
         (
             "cpuid.jai",
             "%/portable-machine/cpuid.bin",
             "the machine fixture data",
-            &["portable-machine/cpuid.bin"],
         ),
-        ("samples.jai", "%/gltf-conformance/samples/Models", "", &[]),
+        ("samples.jai", "%/gltf-conformance/samples/Models", ""),
     ];
 
     std::fs::create_dir_all(stdlib.join("Extensions/Suites/tests")).unwrap();
 
-    for (file, source, what, outputs) in suites {
+    for (file, source, what) in suites {
         let test = stdlib.join("Extensions/Suites/tests").join(file);
 
         std::fs::write(&test, source).unwrap();
@@ -231,8 +222,16 @@ fn a_missing_fixture_or_helper_is_built_only_for_the_tests_that_read_it() {
 
         assert_eq!(names(files), [what], "{file}");
 
+        let outputs = repo_setups()
+            .into_iter()
+            .find(|setup| setup.name == what)
+            .unwrap_or_else(|| panic!("jacket.toml has no setup named {what}"))
+            .outputs;
+
+        assert!(!outputs.is_empty(), "{what} names no outputs");
+
         for (i, output_file) in outputs.iter().enumerate() {
-            let path = output.join(output_file);
+            let path = output.join(output_file.replace('*', "x"));
 
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, "").unwrap();

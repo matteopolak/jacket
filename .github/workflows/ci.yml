@@ -1159,8 +1159,22 @@ jobs:
         if: ${{ always() && !cancelled() && matrix.shard == 'suites' }}
         env:
           # Linux has Mesa's lavapipe; the macOS runners are VMs whose Metal device may be missing.
-          JACKET_GPU: ${{ runner.os == 'Linux' && '1' || '' }}
+          JACKET_NEEDS: ${{ runner.os == 'Linux' && 'gpu' || '' }}
         run: bash tools/ci/example_tests.sh
+      - name: Example smoke programs
+        # imageview, traceview, term and the editor build and run `--smoke`. Their GPU frames render on lavapipe, and
+        # `JACKET_NEEDS=gpu` makes a missing adapter a failure instead of a skip.
+        if: ${{ always() && !cancelled() && matrix.shard == 'suites' && runner.os == 'Linux' }}
+        env:
+          JAIC: ${{ github.workspace }}/target/release/jaic
+          JACKET_NEEDS: gpu
+        run: |
+          ulimit -c 0
+          status=0
+          for app in imageview traceview term editor; do
+            T="$RUNNER_TEMP/smoke-$app" xvfb-run -a -s "-screen 0 1280x1024x24" sh "examples/$app/tools/smoke.sh" || status=1
+          done
+          exit $status
       - name: Replay the stored stdlib fuzz cases
         # Every case under fuzz/regressions/stdlib, interpreted, so a fixed bug stays fixed
         # (docs/maintainers/tools/stdlib-fuzzing.md; the nightly fuzzing is fuzz.yml).
@@ -1716,6 +1730,8 @@ jobs:
           leg: ${{ strategy.job-index }}
           font: 'false'
           native-libs: 'true'
+          # wasm-ld, which the wasm targets of the jaic-cli tests link with.
+          lld: 'true'
           apt-packages: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross
           alsa: 'true'
       - uses: ./.github/actions/setup-windows
@@ -1745,6 +1761,13 @@ jobs:
         with:
           cpu: ${{ matrix.cpu }}
           triple: ${{ matrix.triple }}
+      - name: Install bubblewrap
+        # The gate's workloads run in the tools/bench sandbox; Ubuntu 24.04 restricts the unprivileged
+        # user namespaces bubblewrap needs.
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          bash tools/ci/apt_install.sh bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Fetch the gate's upstream projects
         run: python3 tools/bench/gate.py --fetch
       - name: The suite with -backend direct
@@ -2511,7 +2534,7 @@ jobs:
         # fourth, so neither leg carries both.
         if: ${{ !cancelled() && steps.build.outcome == 'success' && (startsWith(matrix.shard, '1/') || startsWith(matrix.shard, '4/')) }}
         env:
-          JACKET_GPU: '1' # D3D12's WARP adapter
+          JACKET_NEEDS: gpu # D3D12's WARP adapter
         run: MODES="${{ startsWith(matrix.shard, '1/') && 'native' || 'interp' }}" JACKET="$(dirname "$JAIC")/jacket.exe" bash tools/ci/example_tests.sh
       - name: Complete pinned TOML decoder and encoder conformance
         if: ${{ !cancelled() && steps.build.outcome == 'success' && startsWith(matrix.shard, '1/') }}

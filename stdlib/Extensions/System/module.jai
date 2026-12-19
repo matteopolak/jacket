@@ -45,7 +45,7 @@ has_environment_variable :: (name: string) -> bool {
 }
 
 // Whether a run declares that its machine has the capability `name` (`gpu`, `audio_device`, `display`): the
-// comma-separated list in the variable `JACKET_NEEDS`, spelled as the names of `jacket test --needs`. A program that
+// comma-separated list in the variable `JACKET_NEEDS`, spelled as the names of `jacket test --needs`, which gives the programs it runs the list it ran with. A program that
 // needs the capability and finds it missing fails when this is true, and reports a skip otherwise; see `missing_device`.
 //
 // ```jai,skip_on(wasm)
@@ -53,34 +53,6 @@ has_environment_variable :: (name: string) -> bool {
 // ```
 needs_declared :: (name: string) -> bool {
     return needs_listed(environment_variable("JACKET_NEEDS"), name);
-}
-
-// Whether `name` is one of the comma-separated names in `list`, ignoring spaces around each.
-//
-// ```jai
-// assert(needs_listed("display, gpu", "gpu"));
-// assert(!needs_listed("display", "gpu"));
-// ```
-needs_listed :: (list: string, name: string) -> bool {
-    if !name.count return false;
-
-    first := 0;
-
-    for 0..list.count {
-        if it < list.count && list[it] != #char "," continue;
-
-        start := first;
-        end := it;
-
-        while start < end && list[start] == #char " " start += 1;
-        while end > start && list[end - 1] == #char " " end -= 1;
-
-        if end - start == name.count && string.{ end - start, list.data + start } == name return true;
-
-        first = it + 1;
-    }
-
-    return false;
 }
 
 // What a program that finds a device missing says. If the run declared the device (`need` in `JACKET_NEEDS`), this
@@ -181,4 +153,27 @@ read_variable :: (name: string) -> value: string, set: bool {
 
         return copy_string(to_string(value),, temp), true;
     }
+}
+
+// Whether `name` is one of the comma-separated names in `list`, ignoring spaces around each.
+needs_listed :: (list: string, name: string) -> bool {
+    if !name.count return false;
+
+    first := 0;
+
+    for 0..list.count {
+        if it < list.count && list[it] != #char "," continue;
+
+        start := first;
+        end := it;
+
+        while start < end && list[start] == #char " " start += 1;
+        while end > start && list[end - 1] == #char " " end -= 1;
+
+        if end - start == name.count && string.{ end - start, list.data + start } == name return true;
+
+        first = it + 1;
+    }
+
+    return false;
 }

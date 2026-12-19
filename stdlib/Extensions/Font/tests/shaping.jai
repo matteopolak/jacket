@@ -34,6 +34,23 @@
         expect(run.clusters[0].x < run.clusters[1].x);
     } @test
 
+    // The pair adjustment is what the shaper does to the pair, so measuring a string, drawing it and the
+    // adjustment agree whichever table (GPOS or `kern`) the font keeps its kerning in.
+    pair_kerning_is_the_shapers_adjustment :: () {
+        text: Text_System;
+
+        defer free(*text);
+        style := shaping_font(*text);
+        style.size = 48;
+
+        adjustment := pair_kerning(*text, #char "A", #char "V", style);
+        width := text_width(*text, "AV", style);
+
+        expect(adjustment < 0, tprint("%", adjustment));
+        expect_near(width, glyph_advance(*text, #char "A", style) + glyph_advance(*text, #char "V", style) + adjustment, 0.001);
+        expect_equal(pair_kerning(*text, #char "A", #char "V", style), adjustment);
+    } @test @needs(.TEST_FONT)
+
     a_left_to_right_line_shows_hebrew_words_in_place :: () {
         text: Text_System;
 

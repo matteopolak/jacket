@@ -274,3 +274,16 @@ fn each_root_is_type_checked_whole_by_one_part() {
         assert_eq!(checked, [0], "{how}");
     }
 }
+
+#[test]
+fn the_flag_and_the_environment_make_the_capabilities_and_the_list_is_split_on_commas() {
+    assert_eq!(
+        declared_needs(&["gpu".into(), "gpu".into()], &["network".into()]),
+        ["gpu"]
+    );
+    assert_eq!(
+        split_needs("display, gpu,,audio_device "),
+        ["display", "gpu", "audio_device"]
+    );
+    assert!(split_needs("").is_empty());
+}

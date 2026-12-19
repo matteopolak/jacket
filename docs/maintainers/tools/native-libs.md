@@ -20,7 +20,7 @@ Building needs `cc`, `c++` and `ar` on macOS and Linux, and `clang`, `llvm-lib` 
 
 Every checkout has its own `target/native-libs/<os>-<arch>/`, which `jaic` links from. Each finished library is also kept once in the main checkout's `target/native-libs-store/<os>-<arch>/<library>/<key>/`, where the key hashes everything the library is built from (its manifest entry, pinned sources, local sources and build scripts). The checkout's folder holds hard links into the store. Checkouts at different revisions therefore build side by side without overwriting one another, and a revision built once is reused by every checkout. Downloaded sources are shared in the main checkout's `target/native-libs/sources/`.
 
-After switching revisions, run `build_native_libs.py --missing`: it relinks a library from the store when a build for these sources exists and builds it otherwise. `dev.py setup`, the stdlib runner and the upstream smoke do the same, and the pre-push check names this command when a library is absent. `jaic` itself does not check.
+After switching revisions, run `build_native_libs.py --missing`: it relinks a library from the store when a build for these sources exists and builds it otherwise. Downloaded libraries (wgpu-native) are completed the same way: the pinned release is downloaded once into the store, keyed by its pin, and hard-linked into each checkout. The final `checked: all N files` count includes them. `dev.py setup`, the stdlib runner and the upstream smoke do the same, and the pre-push check names this command when a library is absent. `jaic` itself does not check.
 
 ## Where jaic looks
 

@@ -8,11 +8,14 @@ use jaic::intern::Sym;
 
 use super::{Kind, Path, Root, Step, Summary, descriptor_storage};
 
+/// The member chain entry for a step through a pointer member (`a.inner.x` frees `[inner, *, x]`).
+pub(in crate::rules) const THROUGH_POINTER: &str = "*";
+
 /// Storage owned through one parameter that every normal return has freed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::rules) struct Contents {
     /// The members of the argument that hold the freed storage, each as the chain of member
-    /// names down to the freed pointer (`[bar, data]` for `free(a.bar.data)`), or `None` when
+    /// names (and `THROUGH_POINTER`) down to the freed pointer (`[bar, data]` for `free(a.bar.data)`), or `None` when
     /// the freed storage is reached some other way (through a pointer argument, an element).
     pub fields: Option<Vec<Vec<Sym>>>,
     /// The call also writes over every place it freed on every path, so the argument is usable
@@ -51,14 +54,22 @@ impl Summary {
         let mut fields = Some(Vec::new());
 
         for path in &freed {
-            let chain: Vec<Sym> = path
+            // A step through a pointer member is kept as `THROUGH_POINTER`: reading the pointer
+            // itself, or another member behind it, does not touch what was freed there. The step
+            // at the end is the freed storage itself, which its pointer member names.
+            let mut chain: Vec<Sym> = path
                 .steps
                 .iter()
-                .map_while(|step| match step {
-                    Step::Field(name) => Some(*name),
-                    _ => None,
+                .take_while(|step| matches!(step, Step::Field(_) | Step::Deref))
+                .map(|step| match step {
+                    Step::Field(name) => *name,
+                    _ => Sym::intern(THROUGH_POINTER),
                 })
                 .collect();
+
+            while chain.last().is_some_and(|m| m.as_str() == THROUGH_POINTER) {
+                chain.pop();
+            }
 
             match &mut fields {
                 Some(chains) if !chain.is_empty() => {

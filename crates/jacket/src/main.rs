@@ -40,6 +40,8 @@ use jacket_config::Disk;
 use jacket_dep::{deb, dep, git, markup, net, prerequisite};
 
 fn main() -> ExitCode {
+    jaic_toolchain::stop_with_parent::install();
+
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
 
     update::begin(&args);

@@ -407,8 +407,18 @@ libc :: #system_library "libc"; @native(external)
 
 #import "internal/libc";
 
-mmap :: (address: *void, length: u64, protection: s32, flags: s32, descriptor: s32, offset: s64) -> *void #foreign libc;
-munmap :: (address: *void, length: u64) -> s32 #foreign libc; @MaybeFreesArgument
+Posix_Memory :: #import "internal/bindings/posix/memory";
+Posix_Types :: #import "internal/bindings/posix/types";
+
+// The system's `mmap` and `munmap`, whose `size_t` and `off_t` the headers give for each target.
+mmap :: (address: *void, length: u64, protection: s32, flags: s32, descriptor: s32, offset: s64) -> *void {
+    return Posix_Memory.mmap(address, cast(Posix_Types.size_t) length, protection, flags, descriptor, offset);
+}
+
+munmap :: (address: *void, length: u64) -> s32 {
+    return Posix_Memory.munmap(address, cast(Posix_Types.size_t) length);
+}
+
 close :: (descriptor: s32) -> s32 #foreign libc; @FreesArgument
 
 PROT_READ_WRITE :: 3;

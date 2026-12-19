@@ -772,6 +772,7 @@ version = "0.46.1"
 dependencies = [
  "jacket-config",
  "jaic",
+ "windows-sys",
 ]
 
 [[package]]

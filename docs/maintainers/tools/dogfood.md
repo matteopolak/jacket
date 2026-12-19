@@ -51,7 +51,7 @@ Add an app as `examples/<name>/` with its own smoke script, then add a line to `
 - `JAIC`: compiler to use. `JAIC_NATIVE_LIBS`: native library directory.
 - `DATABASE_URL`: server database; `WITH_GAME=1` also runs the game smoke against it.
 - `SERVER_URL`, `SERVER_ROOTS`: point the game smoke at a running backend (and the certificate to trust).
-- game3d: `FRAME` (PNG to keep), `REQUIRE_GPU=1` (fail without a GPU), `THREADS` (default 3), `FALLBACK_ADAPTER=1`, `GPU_BACKEND`.
+- game3d: `FRAME` (PNG to keep), `THREADS` (default 3), `FALLBACK_ADAPTER=1`, `GPU_BACKEND`.
 - game2d: `EXPECT_PIXEL_SCALE` (or `--expect-pixel-scale`) fails the smoke when the desktop scale differs.
 
 ## GPU workflow

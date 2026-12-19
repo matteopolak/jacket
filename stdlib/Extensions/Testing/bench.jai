@@ -342,8 +342,10 @@ SHORTEST_NS :: 0.001;
     #if OS == .LINUX {
         libc :: #system_library "libc"; @native(external)
 
+        Posix_Types :: #import "internal/bindings/posix/types";
+
         sched_getcpu :: () -> s32 #foreign libc;
-        sched_setaffinity :: (pid: s32, size: u64, mask: *u64) -> s32 #foreign libc;
+        sched_setaffinity :: (pid: s32, size: Posix_Types.size_t, mask: *u64) -> s32 #foreign libc;
     }
 
     // Keeps the benchmark on the core it is on, so it is not moved (and its caches cooled) in the
@@ -356,7 +358,7 @@ SHORTEST_NS :: 0.001;
             mask: [16] u64;
             mask[cpu / 64] = cast(u64) 1 << cast(u64) (cpu % 64);
 
-            if sched_setaffinity(0, size_of([16] u64), *mask[0]) != 0 return -1;
+            if sched_setaffinity(0, cast(Posix_Types.size_t) size_of([16] u64), *mask[0]) != 0 return -1;
 
             return cpu;
         }

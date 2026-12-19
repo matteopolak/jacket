@@ -76,6 +76,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_inline` | do not inline procedures |
 | `-no_split` | generate code as one module instead of several |
 | `-backend <name>` | the code generator: cranelift (the default for unoptimized builds), llvm (the default for optimized ones), tpde (unoptimized x86-64 Linux builds) or direct (under construction, by name only); what cranelift cannot build goes to llvm (docs/maintainers/native/cranelift-backend.md, docs/maintainers/native/tpde-backend.md, docs/maintainers/native/direct-backend.md) |
+| `-unoptimized_backend <name>` | the code generator of unoptimized builds when `-backend` names none: what `-backend` takes; optimized builds stay with llvm (a metaprogram's optimization counts). The test suite runs with direct this way (`JACKET_TEST_BACKEND`) |
 | `-shared` | build a shared library of the `#program_export` procedures instead of an executable (it needs no `main`); name it with `-exe` |
 | `-no_backtrace_on_crash` | leave the crash handler out of the program |
 | `-backtrace_on_crash` | install the crash handler (a metaprogram's setting wins; -no_backtrace_on_crash overrides) |
@@ -481,7 +482,7 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
-| `--needs <LIST>` | Capabilities this machine has, for tests with `@needs` (`network,gpu`) |
+| `--needs <LIST>` | Capabilities this machine has, for tests with `@needs` (`network,gpu`); `JACKET_NEEDS` adds to it |
 | `--profile <NAME>` | Build with profile NAME (`debug`, `release`, `bench` or a `[profile.NAME]`), and lay `[test.profile.NAME]` over `[test]` when there is one [default: debug; bench for `jacket bench`] |
 | `--release` | Build with the `release` profile: `--profile release` |
 | `--print-profile` | Print the build profile's settings and the jaic flags they become, and run nothing |
@@ -553,7 +554,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
-| `--needs <LIST>` | Capabilities this machine has, for tests with `@needs` (`network,gpu`) |
+| `--needs <LIST>` | Capabilities this machine has, for tests with `@needs` (`network,gpu`); `JACKET_NEEDS` adds to it |
 | `--profile <NAME>` | Build with profile NAME (`debug`, `release`, `bench` or a `[profile.NAME]`), and lay `[test.profile.NAME]` over `[test]` when there is one [default: debug; bench for `jacket bench`] |
 | `--release` | Build with the `release` profile: `--profile release` |
 | `--print-profile` | Print the build profile's settings and the jaic flags they become, and run nothing |
@@ -711,8 +712,9 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `EXPECTED_PRELUDE` | The prelude the child process of the prelude-selection tests must find, or `missing`. | unset | tests |
 | `JACKET_DATABASE_URL` | A PostgreSQL connection URL for the typed-query tests. | unset: the Postgres tests skip | tests |
 | `JACKET_FORGE_API` | A base URL (`http://127.0.0.1:8080`) that replaces the API host of every forge `jacket dep` asks for release times. | each forge's own API host | jacket, tests |
+| `JACKET_NEEDS` | The capabilities this machine has, as a comma-separated list (`gpu,audio_device,display`): added to `jacket test --needs`, over `[test] needs`, and given to every program `jacket test` runs, so a smoke program that finds a promised device missing fails instead of skipping (`needs_declared` in `Extensions/System`). | unset | jacket, tests |
 | `JACKET_STDLIB_TARGETS_PART` | `K/N`: the stdlib-by-target check takes every Nth module and target pair from the Kth, so CI can split it. | `1/1` | tests |
-| `JACKET_TEST_BACKEND` | Starts every `jaic` the `jaic-cli` tests run with `-backend NAME`, unless the test names its own backend. `jaic` itself never reads it. The `direct-default` CI job sets `direct`. | unset: each build uses the backend `jaic` chooses | tests |
+| `JACKET_TEST_BACKEND` | Starts every `jaic` the `jaic-cli` tests run with `-unoptimized_backend NAME`: NAME writes the unoptimized builds whose test names no `-backend`, and optimized ones stay with LLVM. `jaic` itself never reads it. The `direct-default` CI job sets `direct`. | unset: each build uses the backend `jaic` chooses | tests |
 | `JACKET_TEST_CHANGED` | A JSON list of changed paths for the CI test-selection helper (`tools/ci/select_tests.py`); narrows stdlib tests before partitioning. | unset: the full test catalogue | tests |
 | `JACKET_TEST_CODEGEN_UNITS` | Passes `-codegen_units N` to the native build tests, to run them split into several modules. | unset | tests |
 | `JACKET_TEST_REQUIRE_DEBUGGERS` | When set, the debugger visualizer tests fail instead of skipping when `lldb`, `gdb` or `cdb` is missing or cannot run a program. The CI legs that install the debuggers set it. | unset: a visualizer test whose debugger is missing skips | tests |

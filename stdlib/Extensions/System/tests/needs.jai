@@ -1,18 +1,21 @@
-// Ours: what a run declares about its machine, as `jacket test --needs` names it.
+// Ours: what a run declares about its machine, which `jacket test` gives its programs in `JACKET_NEEDS`.
 #import "Basic";
+#import "String";
 #import "Extensions/System";
 #import "Extensions/Testing";
 
-a_list_of_needs_names_each_capability :: (t: *Test) {
-    expect(needs_listed("gpu", "gpu"));
-    expect(needs_listed("display,gpu,audio_device", "gpu"));
-    expect(needs_listed("display, gpu ,audio_device", "audio_device"));
-    expect(!needs_listed("", "gpu"));
-    expect(!needs_listed("display,audio_device", "gpu"));
-    expect(!needs_listed("gpus,xgpu", "gpu"));
-    expect(!needs_listed("gpu", ""));
-} @test
+// The run's own list says which capabilities are declared: the same names, split on commas, and no others.
+the_declared_names_are_the_ones_in_the_environment :: (t: *Test) {
+    listed := split(environment_variable("JACKET_NEEDS"), #char ",");
 
-the_run_declares_nothing_unless_it_says_so :: (t: *Test) {
-    expect(needs_declared("a_capability_nobody_declares") == needs_listed(environment_variable("JACKET_NEEDS"), "a_capability_nobody_declares"));
+    defer free(listed.data);
+
+    for listed {
+        name := trim(it);
+        if name.count expect(needs_declared(name), name);
+    }
+
+    expect(!needs_declared("a_capability_nobody_declares"));
+    expect(!needs_declared(""));
+    expect(!needs_declared("gpu,display"));
 } @test

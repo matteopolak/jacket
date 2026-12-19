@@ -33,6 +33,7 @@ Extensions/Jai_Format
 Extensions/Json
 Extensions/SIMD
 Extensions/String_Literal
+Extensions/Testing
 Extensions/Text_Buffer
 Extensions/Toml
 Extensions/Unicode

@@ -545,7 +545,7 @@ render_screen_text_wraps_inside_the_ui_width :: (t: *Test) {
     face := font_for(*f.game.fonts, "", 400, false);
     reach := 0.0;
 
-    for 0..TEXT.count - 1 reach = min(reach, Font_Module.get_sdf_glyph(*f.game.fonts.text, TEXT[it], face).left * SIZE);
+    for letter: TEXT reach = min(reach, Font_Module.get_sdf_glyph(*f.game.fonts.text, letter, face).left * SIZE);
 
     margin := max(pad, 0.01 - reach);
 

@@ -357,6 +357,18 @@ impl Session {
         self.index_counts.set(all);
     }
 
+    /// Whether indexing is over: the workspace's files are scanned, every program found is
+    /// checked and has its lints, and no compile or lint waits on a worker. It stays true until
+    /// something changes the project or its documents.
+    pub fn indexing_finished(&self) -> bool {
+        !self.scanning()
+            && !self.parsing()
+            && !self.indexing_pending()
+            && !self.closed_lints_pending()
+            && !self.compiles_waiting()
+            && !self.lints_in_hand()
+    }
+
     /// Whether workspace entries still need indexing for the current source snapshot.
     pub fn indexing_pending(&self) -> bool {
         // Working it out reads the documents: while one is parsed, the last answer stands.

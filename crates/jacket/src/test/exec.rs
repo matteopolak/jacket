@@ -242,8 +242,25 @@ fn kill_group_args(pid: u32) -> [String; 4] {
     ["-s".into(), "KILL".into(), "--".into(), format!("-{pid}")]
 }
 
+static DECLARED_NEEDS: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Sets what `JACKET_NEEDS` says in the programs the run starts: the capabilities the run has.
+pub(super) fn declare_needs(needs: &[String]) {
+    if let Ok(mut declared) = DECLARED_NEEDS.lock() {
+        *declared = Some(needs.join(","));
+    }
+}
+
 pub(super) fn spawn(invocation: &Invocation) -> std::io::Result<Child> {
     let mut command = Command::new(&invocation.program);
+
+    if let Some(needs) = DECLARED_NEEDS
+        .lock()
+        .ok()
+        .and_then(|declared| declared.clone())
+    {
+        command.env(jacket_config::env::NEEDS.name, needs);
+    }
 
     command
         .args(&invocation.args)
@@ -268,7 +285,7 @@ pub(super) fn spawn(invocation: &Invocation) -> std::io::Result<Child> {
     spawn_command(&mut command)
 }
 
-/// Starts `command`, one start at a time.
+/// Starts `command`, one start at a time. The program is stopped with this one when a signal ends it.
 ///
 /// macOS makes a pipe and then marks it close-on-exec in two calls. A program started from
 /// another thread between them keeps the pipe open, and its reader waits for that program to
@@ -279,7 +296,10 @@ pub(crate) fn spawn_command(command: &mut Command) -> std::io::Result<Child> {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-    command.spawn()
+    let child = command.spawn()?;
+
+    jaic_toolchain::stop_with_parent::track(child.id());
+    Ok(child)
 }
 
 /// `output` for [`Command`] that starts the program through [`spawn_command`].

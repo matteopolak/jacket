@@ -669,7 +669,7 @@ fn lifetime_resource_migration_preserves_existing_cases() {
     let mut failures = Vec::new();
 
     for (rule, expected) in [
-        ("use_after_free", 13),
+        ("use_after_free", 14),
         ("double_free", 6),
         ("returned_local_address", 5),
         ("temp_storage_escape", 3),

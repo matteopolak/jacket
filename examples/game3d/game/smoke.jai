@@ -1,7 +1,8 @@
+#import "Extensions/System";
 // The scripted session behind `--smoke`: no window, no input. It checks the mesh pipeline, runs the
 // job system against a single-threaded run of the same world, then renders
-// frames offscreen and looks at what came back. Without a usable GPU the GPU part is skipped
-// (or fails with --require-gpu).
+// frames offscreen and looks at what came back. Without a usable GPU the GPU part is skipped, or
+// fails when the run declares one (`JACKET_NEEDS=gpu`).
 
 SMOKE_WIDTH :: 640;
 SMOKE_HEIGHT :: 360;
@@ -36,7 +37,7 @@ run_smoke :: (arguments: Cli) -> bool {
 
     gpu_ok := smoke_gpu(*smoke, cli);
 
-    if !gpu_ok && cli.require_gpu check(*smoke, false, "no usable GPU, and --require-gpu was given");
+    if !gpu_ok && missing_device("gpu", "the rendering checks") check(*smoke, false, "no usable GPU, and the run declares one");
 
     print("smoke: % checks, % failed\n", smoke.checks, smoke.failures);
 
@@ -150,8 +151,6 @@ smoke_gpu :: (smoke: *Smoke, cli: Cli) -> bool {
     no_window: Window_Type; // zero: nothing to draw into, offscreen only
 
     if !renderer_init(*game.renderer, no_window, cli) {
-        print("smoke: no usable GPU, skipping the rendering checks\n");
-
         return false;
     }
 

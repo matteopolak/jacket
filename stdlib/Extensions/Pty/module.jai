@@ -218,7 +218,11 @@ close_session :: (session: *Session) {
     grantpt :: (fd: s32) -> s32 #foreign libc;
     unlockpt :: (fd: s32) -> s32 #foreign libc;
     ptsname :: (fd: s32) -> *u8 #foreign libc;
-    native_ioctl :: (fd: s32, request: u64, args: ..Any) -> s32 #foreign libc "ioctl";
+
+    P_Terminal :: #import "internal/bindings/posix/terminal";
+
+    // `ioctl`'s request is an `unsigned long`, as wide as the headers of each target say.
+    native_ioctl :: P_Terminal.ioctl;
 
     Window_Size :: struct {
         rows: u16;

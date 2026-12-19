@@ -92,3 +92,7 @@ The entry holds the tests and cases and a SHA-256 of every source file the compi
 - A file modified within two seconds of the compile's start is not trusted, and no entry is written.
 - A run that measures coverage always compiles.
 - A change that adds a file the compile never read (a module that now shadows an earlier import folder) can leave a wrong listing. Remove the store's `.listing` files to clear it.
+
+## Stopping a run
+
+`jacket` calls `jaic_toolchain::stop_with_parent::install` first thing in `main`, so every command takes the programs it started with it, not only `jacket test`. On Unix `jacket` leads a process group of its own unless it is the terminal's foreground job, so what it starts inherits the group. `SIGINT`, `SIGTERM` and `SIGHUP` kill every process group `exec::spawn_command` recorded with `track`, send `SIGTERM` to the group `jacket` leads (`SIGKILL` after two seconds), then exit with `128 + signal`. On Windows `jacket` joins a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, so the programs end however `jacket` does, including from Task Manager; Ctrl+C, Ctrl+Break and a closing console end `jacket`. The tests are `crates/jaic-toolchain/tests/stop_with_parent.rs` (Windows) and `crates/jacket/tests/stopped_run_children.rs` (Unix).

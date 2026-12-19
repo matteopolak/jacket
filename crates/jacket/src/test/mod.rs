@@ -576,6 +576,34 @@ fn random_seed() -> u64 {
     mixed.wrapping_mul(0x9e37_79b9_7f4a_7c15) % 1_000_000_000
 }
 
+/// The capabilities the machine has: those of `--needs` and `JACKET_NEEDS` together, else `[test] needs`. The
+/// result is also what every program the run starts is told in `JACKET_NEEDS`.
+pub(crate) fn declared_needs(flag: &[String], configured: &[String]) -> Vec<String> {
+    let mut needs = flag.to_vec();
+
+    if let Some(list) = jacket_config::env::NEEDS.get() {
+        needs.extend(split_needs(&list));
+    }
+
+    if needs.is_empty() {
+        needs = configured.to_vec();
+    }
+
+    needs.sort();
+    needs.dedup();
+    exec::declare_needs(&needs);
+
+    needs
+}
+
+fn split_needs(list: &str) -> Vec<String> {
+    list.split(',')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 /// The run's settings from the flags over `[test]` (and `[test.profile.<profile>]`, when there is
 /// one), and the runner.
 fn settings(
@@ -611,11 +639,7 @@ fn settings(
             args.fail_fast || run_settings.fail_fast.unwrap_or(false)
         },
         flaky_fails: run_settings.flaky_fails.unwrap_or(false),
-        needs: if args.needs.is_empty() {
-            run_settings.needs.clone()
-        } else {
-            args.needs.clone()
-        },
+        needs: declared_needs(&args.needs, &run_settings.needs),
         keep_temp: args.keep_temp,
         accept: args.accept,
         create_missing: args.create_missing,

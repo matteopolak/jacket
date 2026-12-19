@@ -308,10 +308,11 @@ impl JsonSession {
     /// Start or finish the native transport's indexing indicator. Nothing begins until the work
     /// has run for `PROGRESS_DELAY`; an end is sent whenever a begin was. `true` asks the transport
     /// to serve input until the client acknowledges creation of the progress token.
-    pub fn indexing_progress(
-        &mut self,
-        working: bool,
-    ) -> Result<(bool, Vec<String>), ProtocolError> {
+    pub fn indexing_progress(&mut self) -> Result<(bool, Vec<String>), ProtocolError> {
+        // The one meaning of "done": the end goes out when `indexing_finished` turns true. The
+        // counts only give the percentage.
+        let working = !self.session.indexing_finished();
+
         if !self.index_progress.supported || !self.index_progress.initialized {
             return Ok((false, Vec::new()));
         }

@@ -35,7 +35,7 @@ run := shaped_run(*text, "abc \xd7\x90\xd7\x91", .{ font = font, size = 16 });
 for run.clusters if it.rtl { /* the Hebrew letters, shown right to left */ }
 ```
 
-- `pair_kerning` gives FreeType's pair kerning for code that places glyphs itself. Mono text is never kerned.
+- `pair_kerning` gives the adjustment the shaper makes to a pair (the font's GPOS or `kern` kerning; FreeType's for a bitmap font), for code that places glyphs itself. Mono text is never kerned.
 - `get_sdf_glyph` gives a glyph as a signed distance field, measured in ems. One glyph serves every draw size. `sdf_atlas_image` returns that atlas.
 - `shaped_sdf_run` shapes a line for SDF glyphs, in ems, with a font per span (`Font_Span`), and caches it like `shaped_run`. Its glyphs come from `get_sdf_glyph_by_index`, which takes the shaper's glyph id.
 - Bitmap fonts, such as BDF fonts or a TrueType font's embedded bitmaps, are drawn as full or empty coverage.

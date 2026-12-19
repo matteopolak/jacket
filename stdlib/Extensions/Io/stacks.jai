@@ -55,21 +55,23 @@ Stack :: struct {
     }
 } else {
     libc :: #system_library "libc"; @native(external)
-    getpagesize :: () -> s32 #foreign libc;
 
-    // `size_t` and `off_t` follow the pointer size: C's `mmap` takes a 32-bit offset on a 32-bit CPU.
-    #if size_of(*void) == 8 {
-        Length :: u64;
-        Offset :: s64;
-    } else {
-        Length :: u32;
-        Offset :: s32;
+    Posix_Memory :: #import "internal/bindings/posix/memory";
+    Posix_Files :: #import "internal/bindings/posix/files";
+    Posix_Types :: #import "internal/bindings/posix/types";
+
+    // The system's calls with the `size_t` and `off_t` the headers give each target.
+    Length :: Posix_Types.size_t;
+
+    getpagesize :: Posix_Files.getpagesize;
+
+    mmap :: (address: *void, length: Length, protection: s32, flags: s32, descriptor: s32, offset: s64) -> *void {
+        return Posix_Memory.mmap(address, length, protection, flags, descriptor, offset);
     }
 
-    mmap :: (address: *void, length: Length, protection: s32, flags: s32, descriptor: s32, offset: Offset) -> *void #foreign libc;
-    mprotect :: (address: *void, length: Length, protection: s32) -> s32 #foreign libc;
-    munmap :: (address: *void, length: Length) -> s32 #foreign libc; @MaybeFreesArgument
-    madvise :: (address: *void, length: Length, advice: s32) -> s32 #foreign libc;
+    mprotect :: Posix_Memory.mprotect;
+    munmap :: Posix_Memory.munmap;
+    madvise :: Posix_Memory.madvise;
 
     page_bytes :: () -> s64 {
         return cast(s64) getpagesize();

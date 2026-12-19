@@ -318,7 +318,7 @@ own options (`tools/ci/direct_default.py`); nothing changes jaic's default:
 | Examples, corpus, compiler regressions | `tools/differential/jaic_sweep.py --native --backend direct` |
 | The same programs against LLVM | `tools/differential/jaic_diff.py --backends native,native-direct` |
 | The gate's workloads, in the tools/bench sandbox | `-backend direct` on each build |
-| The whole `jaic-cli` test suite | `JACKET_TEST_BACKEND=direct`: every `jaic` a test starts gets `-backend direct` first, so a test that names its own backend keeps it (docs/maintainers/tools/test-harness.md) |
+| The whole `jaic-cli` test suite | `JACKET_TEST_BACKEND=direct`: every `jaic` a test starts gets `-unoptimized_backend direct`, so direct writes the unoptimized builds of tests that name no backend, and optimized builds stay with LLVM, as with direct as the default (docs/maintainers/tools/test-harness.md) |
 | arm64 Linux under qemu (Linux x64 only) | `jaic-direct`'s `a64_programs`, which name direct |
 
 A build direct cannot write fails naming the first function it declines
@@ -353,11 +353,16 @@ Functions direct declined over every part: 0. The 54 `jaic-cli` failures, by cau
 | A target direct has no lowering for (arm64 freestanding, arm64 Android, i686 Linux) or a target CPU | 5 |
 | A build that takes kept bodies (`-cache`) listed its functions in another order than the build that kept them, so their DWARF differed (`dwarf_of_a_build_that_takes_kept_bodies_is_the_dwarf_of_the_build_that_kept_them`); fixed since | 1 |
 
-The first two rows are what direct does not do yet, and the job counts them until it does. The
-last was a fault in direct: it placed functions in the order the program numbered them, which a
-warm build hands out differently. It now places them in the order of their symbolic keys
-(`Program::func_keys`), as LLVM does, and `a_warm_cache_build_places_its_functions_as_the_cold_build`
-checks it.
+The kept-bodies fault was direct's: it placed functions in the order the program numbered them,
+which a warm build hands out differently. It now places them in the order of their symbolic keys
+(`Program::func_keys`), as LLVM does, and `cache_order.rs` checks it.
+
+Since then `JACKET_TEST_BACKEND` names the code generator of unoptimized builds
+(`-unoptimized_backend direct`), as direct as the default would: a test that asks for
+optimization gets LLVM. The suite on Linux x64 is then 755 of 760 passed. The 5 failures are the
+targets direct has no lowering for (arm64 freestanding twice, arm64 Android, i686 Linux) and a
+target CPU: builds direct refuses as a whole, which the job's summary tallies by reason and which
+alone do not fail the part. A declined function or any other failure still does.
 
 ## Next: a one-pass allocator over value lifetimes
 

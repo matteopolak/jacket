@@ -4,6 +4,7 @@ use super::{
     LifetimeOperand, Model, Op, Origin, Reports, Span, States, VecDeque, contains, inside, kills,
 };
 use crate::Edit;
+use crate::rules::lifetime_summary::THROUGH_POINTER;
 use crate::rules::{finding, suggesting};
 
 #[derive(Clone, Copy)]
@@ -327,7 +328,7 @@ fn keeps_use(
         && let Some(freed) = released_members(model, witnesses)
         && !read.iter().any(|chain| {
             freed.iter().any(|f| {
-                overlaps(
+                reaches_freed(
                     &f.iter().map(|s| s.as_str()).collect::<Vec<_>>(),
                     &chain.iter().map(|s| s.as_str()).collect::<Vec<_>>(),
                 )
@@ -341,9 +342,9 @@ fn keeps_use(
 
     !used.is_empty()
         && released_members(model, witnesses).is_some_and(|freed| {
-            !freed
-                .iter()
-                .any(|chain| overlaps(&chain.iter().map(|s| s.as_str()).collect::<Vec<_>>(), &used))
+            !freed.iter().any(|chain| {
+                reaches_freed(&chain.iter().map(|s| s.as_str()).collect::<Vec<_>>(), &used)
+            })
         })
 }
 
@@ -1223,6 +1224,31 @@ fn released_members(
 /// Chains that name different members at some level cannot (`bar.data` and `bar.scroll`).
 fn overlaps<S: PartialEq<T>, T>(freed: &[S], used: &[T]) -> bool {
     freed.iter().zip(used).all(|(a, b)| a == b)
+}
+
+/// Whether reading the members `used` touches storage freed at the chain `freed`. Like `overlaps`,
+/// except that a step through a pointer member is not named in a read (`a.inner.x`), and reading
+/// only the pointer does not touch what it points at.
+fn reaches_freed(freed: &[&str], used: &[&str]) -> bool {
+    let mut at = 0;
+
+    for step in freed {
+        if *step == THROUGH_POINTER {
+            if at == used.len() {
+                return false;
+            }
+
+            continue;
+        }
+
+        match used.get(at) {
+            None => return true,
+            Some(name) if name == step => at += 1,
+            Some(_) => return false,
+        }
+    }
+
+    true
 }
 
 /// The members read through the expression at `at`, outermost first: `["bar", "names"]` for

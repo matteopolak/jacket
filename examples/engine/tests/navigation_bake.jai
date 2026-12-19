@@ -256,8 +256,15 @@ navigation_meshes_save_and_load :: (t: *Test) {
 
     // Damaged bytes do not load.
     bytes.count /= 2;
-    expect(load_navmesh(bytes) == null);
-    expect(load_navmesh(.[]) == null);
+    damaged := load_navmesh(bytes);
+
+    expect(damaged == null);
+    if damaged close(damaged);
+
+    empty := load_navmesh(.[]);
+
+    expect(empty == null);
+    if empty close(empty);
 } @test
 
 navigation_bake_is_deterministic :: (t: *Test) {

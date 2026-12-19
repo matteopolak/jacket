@@ -769,6 +769,39 @@ fn compile_time_print_precedes_program_output() {
     );
 }
 
+/// What `#run` prints reaches stdout when only checking, for a target whose compile-time code runs in the
+/// sandbox (32-bit CPUs and WebAssembly) as for any other.
+#[test]
+fn compile_time_print_reaches_stdout_when_checking_a_32_bit_target() {
+    let dir = TempDir::new("cli-check-print-32");
+    let source = dir.join("print.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\n#run print(\"computed at compile time\\n\");\n",
+    )
+    .unwrap();
+
+    for target in ["i686-unknown-linux-gnu", "wasm32-wasi"] {
+        let output = test_support::jaic!()
+            .arg(&source)
+            .args(["-quiet", "-check", "-target", target])
+            .output()
+            .unwrap();
+
+        assert!(
+            output.status.success(),
+            "{target}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "computed at compile time\n",
+            "{target}"
+        );
+    }
+}
+
 /// `-no_dce` type-checks module bodies nothing calls; by default only the program's own
 /// unreferenced bodies are checked.
 #[test]

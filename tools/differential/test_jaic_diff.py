@@ -165,3 +165,13 @@ class ReducerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RegressionCasesTests(unittest.TestCase):
+    def ids(self, platform):
+        with mock.patch("stdlib.stdlib_runtime.host_platform", return_value=platform):
+            return {c.id for c in diff.cases("regressions", Path(tempfile.gettempdir()))}
+
+    def test_a_program_written_for_x86_64_is_left_out_on_an_arm64_host(self):
+        self.assertNotIn("compiler/lang-asm", self.ids("linux-arm64"))
+        self.assertIn("compiler/lang-asm", self.ids("linux-x64"))

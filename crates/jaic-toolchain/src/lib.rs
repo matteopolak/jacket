@@ -18,6 +18,7 @@ pub mod overrides;
 pub mod package;
 pub mod pins;
 pub mod quiet_crash;
+pub mod stop_with_parent;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 

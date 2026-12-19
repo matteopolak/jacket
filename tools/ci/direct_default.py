@@ -16,16 +16,17 @@ Parts (`--parts`, comma-separated, default every part the platform has):
   `-backend direct`. The upstream projects come from `tools/bench/gate.py --fetch`; a missing one
   is a failure, and a link that lacks a system library counts as compiled.
 - `native`: the whole `jaic-cli` test suite with `JACKET_TEST_BACKEND=direct`, which starts every
-  build with `-backend direct` unless the test names its own backend
+  build with `-unoptimized_backend direct`: direct writes the unoptimized builds of tests that name
+  no backend, and optimized builds stay with LLVM, as with direct as the default
   (docs/maintainers/tools/test-harness.md). The report lists the tests that fail.
 - `qemu`: on linux-x64 only, arm64 Linux programs built by direct and run under qemu
   (`cargo test -p jaic-direct --test a64_programs`).
 
 A function direct declines fails its build with `direct does not support WHAT, in 'FUNCTION'`, and
 `(N functions declined in all)` when more than one is. The report counts the declined functions over
-every part and lists them by reason. A build direct refuses as a whole (an optimized build, a target
-it has no lowering for) says `direct does not support WHAT` alone; the report counts the `jaic-cli`
-tests that failed on one, by reason. The exit status is 1 when a part fails; the CI job that runs
+every part and lists them by reason. A build direct refuses as a whole (a target it has no lowering
+for) says `direct does not support WHAT` alone; the report counts the `jaic-cli` tests that failed
+on one, by reason, and those alone do not fail the part. The exit status is 1 when a part fails; the CI job that runs
 this does not block (docs/maintainers/native/direct-backend.md).
 """
 
@@ -84,12 +85,20 @@ def failed_tests(text: str) -> list[str]:
     return head + [f"failed: `{name}`" for name in names]
 
 
-def run(command: list[str], env: dict, cwd: Path = ROOT) -> tuple[bool, str]:
-    """Runs `command`, echoing its output; whether it passed and everything it printed."""
+def only_refusals(text: str) -> bool:
+    """Whether every test the nextest run `text` failed failed on a build direct refuses as a
+    whole: what direct does not do yet, which the report tallies instead of failing the part."""
+    failed = len(dict.fromkeys(FAILED_TEST.findall(text)))
+    return failed > 0 and sum(refusals(text).values()) == failed
+
+
+def run(command: list[str], env: dict, cwd: Path = ROOT, tail: int | None = 20000) -> tuple[bool, str]:
+    """Runs `command`, echoing the last `tail` characters of its output (all of it for None);
+    whether it passed and everything it printed."""
     print("$", " ".join(map(str, command)), flush=True)
     done = subprocess.run(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                           errors="replace")
-    sys.stdout.write(done.stdout[-20000:])
+    sys.stdout.write(done.stdout if tail is None else done.stdout[-tail:])
     return done.returncode == 0, done.stdout
 
 
@@ -183,10 +192,18 @@ def main() -> int:
             elif shutil.which("cargo") is None:
                 ok, out = False, "cargo is needed for the native and qemu parts"
             elif part == "native":
-                ok, out = run(["cargo", "nextest", "run", "--locked", "--no-fail-fast", "--failure-output",
-                               "immediate", "-p", "jaic-cli"], {**env, "JACKET_TEST_BACKEND": "direct"})
+                # Only the failing tests get a line, each with its whole output, all of it echoed:
+                # the log says why each one failed on a host no one here can run.
+                ok, out = run(["cargo", "nextest", "run", "--locked", "--no-fail-fast", "--status-level", "fail",
+                               "--final-status-level", "fail", "--failure-output", "immediate", "-p",
+                               "jaic-cli"], {**env, "JACKET_TEST_BACKEND": "direct"}, tail=None)
                 notes = failed_tests(out)
                 refused.update(refusals(out))
+
+                # A refused build is tallied below, by reason; only another failure fails the part.
+                if not ok and only_refusals(out):
+                    ok = True
+                    notes.insert(0, "every failure is a build direct refuses as a whole")
             else:
                 ok, out = run(["cargo", "test", "--locked", "-p", "jaic-direct", "--test", "a64_programs", "--",
                                "--include-ignored"], env)

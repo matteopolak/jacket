@@ -506,8 +506,10 @@ text_width :: (text: *Text_System, string_to_measure: string, style: Text_Style)
     return shaped_run(text, string_to_measure, style).width;
 }
 
-// Pair adjustment in points. MONO, controls, missing glyphs and cross-face fallback pairs return zero.
-// Results are cached by pixel size and Unicode pair; scale conversion happens on every lookup.
+// Pair adjustment in points: how much closer the shaper puts `right` after `left`, so that the width of the pair
+// is the two advances plus this. A font HarfBuzz reads gives its own kerning (GPOS or `kern`); a bitmap font gives
+// FreeType's. MONO, controls, missing glyphs and cross-face fallback pairs return zero. FreeType's results are
+// cached by pixel size and Unicode pair; scale conversion happens on every lookup.
 //
 // ```jai
 // text: Text_System;
@@ -526,6 +528,17 @@ pair_kerning :: (text: *Text_System, left: u32, right: u32, style: Text_Style) -
     if pixels > 65535 return 0;
 
     text.kerning_lookups += 1;
+
+    if shapes(font) {
+        if FT_Get_Char_Index(font.face, left) == 0 || FT_Get_Char_Index(font.face, right) == 0 return 0;
+
+        first: [4] u8;
+        second: [4] u8;
+        pair := tprint("%%", utf8_of(left, *first), utf8_of(right, *second));
+        both := text_width(text, pair, style);
+
+        return both - glyph_advance(text, left, style) - glyph_advance(text, right, style);
+    }
 
     key := (cast(u64) pixels << 42) | ((cast(u64) left) << 21) | cast(u64) right;
     cached := table_find_pointer(*text.kerning, key);

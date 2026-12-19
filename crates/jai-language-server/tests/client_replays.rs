@@ -122,8 +122,8 @@ impl Client {
     /// The transport's idle loop to its end.
     fn settle(&mut self) {
         for _ in 0..200 {
-            let working = self.json.indexing_pending();
-            let (_, out) = self.json.indexing_progress(working).unwrap();
+            let working = !self.json.indexing_finished();
+            let (_, out) = self.json.indexing_progress().unwrap();
             let mut out = parse(out);
 
             out.extend(parse(
