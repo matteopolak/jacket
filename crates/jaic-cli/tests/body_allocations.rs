@@ -97,6 +97,41 @@ fn the_empty_program_lowers_its_bodies_within_budget() {
     assert!(blocks < 70_000, "lowering bodies took {blocks} blocks");
 }
 
+/// Procedures with a loop that calls an `inline` procedure, run once by a `#run`: the interpreter builds
+/// each one's frame, with the call built in.
+#[test]
+fn running_procedures_with_loops_builds_their_frames_in_few_blocks() {
+    let count = 300;
+    let mut source =
+        String::from("#import \"Basic\";\nadd_one :: inline (x: s64) -> s64 { return x + 1; }\n");
+
+    for i in 0..count {
+        source += &format!(
+            "p{i} :: (n: s64) -> s64 {{ total: s64 = 0; i: s64 = 0; while i < n {{ if i % 3 == 0 {{ total = add_one(total); }} else {{ total += i; }} i += 1; }} return total; }}\n"
+        );
+    }
+
+    source += "sum :: () -> s64 { t: s64 = 0;\n";
+
+    for i in 0..count {
+        source += &format!("    t += p{i}(4);\n");
+    }
+
+    source += "    return t; }\n#run sum();\nmain :: () {}\n";
+
+    let with_runs = allocations(&source, "total");
+    let without = allocations("#import \"Basic\";\nmain :: () {}\n", "total");
+    let per_procedure = (with_runs - without) / count;
+
+    println!("{per_procedure} blocks for each procedure");
+    // About 340 today, 450 when each build walked the control flow, copied each block's ops and
+    // cloned the body again for every one of them.
+    assert!(
+        per_procedure < 380,
+        "a procedure with a loop took {per_procedure} blocks"
+    );
+}
+
 #[test]
 fn the_empty_program_checks_within_budget() {
     let blocks = allocations("main :: () {}\n", "total");

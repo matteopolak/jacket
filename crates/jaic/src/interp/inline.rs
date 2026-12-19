@@ -13,7 +13,7 @@
 //! Nothing is built in while a debugger, `-profile` or `-coverage` watches the frames.
 use std::sync::Arc;
 
-use super::code::fingerprint;
+use super::code::{entry_locs, fingerprint};
 use crate::fxhash::HashMap;
 use crate::ir::{
     BlockId, Callee, Conv, Func, FuncId, InlineHint, Inst, Program, SlotId, Term, Ty, Val,
@@ -123,42 +123,6 @@ struct Inliner<'p> {
     from: Vec<(FuncId, Print)>,
 }
 
-/// The location in effect at the start of each block that sets none itself, as `code::build`
-/// finds it, so a call's location can be put back after the callee's.
-fn entry_locs(func: &Func) -> Vec<Option<(u32, u32, u32)>> {
-    let mut entry: Vec<Option<(u32, u32, u32)>> = vec![None; func.blocks.len()];
-
-    for (bi, block) in func.blocks.iter().enumerate() {
-        let mut here = entry[bi];
-
-        for inst in &block.insts {
-            if let Inst::Loc {
-                file,
-                line,
-                col,
-                ..
-            } = *inst
-            {
-                here = Some((file, line, col));
-            }
-        }
-
-        let Some(here) = here else {
-            continue;
-        };
-
-        for next in block.term.successors() {
-            let slot = &mut entry[next.0 as usize];
-
-            if slot.is_none() && next.0 as usize != bi {
-                *slot = Some(here);
-            }
-        }
-    }
-
-    entry
-}
-
 impl Inliner<'_> {
     /// The procedure `callee`, when a call of it may be built in: it is declared `inline`, and
     /// neither being built nor answered by the interpreter itself.
@@ -255,6 +219,33 @@ impl Inliner<'_> {
             return None;
         }
 
+        // The body is copied only for a call that will be built in.
+        let mut viable = false;
+
+        'find: for block in func
+            .blocks
+            .iter()
+            .enumerate()
+            .filter(|&(bi, _)| reached(bi))
+            .map(|(_, block)| block)
+        {
+            for inst in &block.insts {
+                if let Inst::Call(call) = inst
+                    && let Callee::Func(callee) = call.callee
+                    && let Some(body) = self.candidate(callee, call.args.len(), call.results.len())
+                    && size(&body) <= MAX_ADDED_INSTS
+                {
+                    viable = true;
+
+                    break 'find;
+                }
+            }
+        }
+
+        if !viable {
+            return None;
+        }
+
         let locs = entry_locs(func);
         let mut work = func.clone();
         let mut defs = vec![0u32; work.vals.len()];
@@ -331,29 +322,31 @@ impl Inliner<'_> {
 /// Which blocks of `func` are in a loop: in a cycle of the control flow.
 fn in_loops(func: &Func) -> Vec<bool> {
     let n = func.blocks.len();
-    let successors: Vec<Vec<usize>> = func
-        .blocks
-        .iter()
-        .map(|b| {
-            let mut next = Vec::new();
+    // The edges of block `b` are `edges[first[b]..first[b + 1]]`.
+    let mut first = Vec::with_capacity(n + 1);
+    let mut edges = Vec::new();
 
-            b.term.for_each_successor(|s| next.push(s.0 as usize));
+    for block in &func.blocks {
+        first.push(edges.len());
+        edges.extend(block.term.successor_ids().map(|s| s.0 as usize));
+    }
 
-            next
-        })
-        .collect();
+    first.push(edges.len());
+
     // Tarjan's strongly connected components, one block at a time with an explicit stack.
     let (mut number, mut low) = (vec![usize::MAX; n], vec![0usize; n]);
     let (mut open, mut on) = (Vec::new(), vec![false; n]);
     let mut looping = vec![false; n];
     let mut counter = 0;
+    let mut path = Vec::new();
 
     for root in 0..n {
         if number[root] != usize::MAX {
             continue;
         }
 
-        let mut path = vec![(root, 0usize)];
+        path.clear();
+        path.push((root, 0usize));
 
         number[root] = counter;
         low[root] = counter;
@@ -362,7 +355,7 @@ fn in_loops(func: &Func) -> Vec<bool> {
         on[root] = true;
 
         while let Some(&(b, i)) = path.last() {
-            if let Some(&next) = successors[b].get(i) {
+            if let Some(&next) = edges[first[b]..first[b + 1]].get(i) {
                 path.last_mut().unwrap().1 += 1;
 
                 if number[next] == usize::MAX {
@@ -383,10 +376,9 @@ fn in_loops(func: &Func) -> Vec<bool> {
 
             if low[b] == number[b] {
                 let start = open.iter().rposition(|&m| m == b).unwrap_or(0);
-                let component: Vec<usize> = open.drain(start..).collect();
-                let cycle = component.len() > 1 || successors[b].contains(&b);
+                let cycle = open.len() - start > 1 || edges[first[b]..first[b + 1]].contains(&b);
 
-                for &m in &component {
+                for m in open.drain(start..) {
                     on[m] = false;
                     looping[m] = cycle;
                 }

@@ -2,8 +2,8 @@
 """Fail when CHANGELOG.md's unreleased notes are too long to read at a glance.
 
 The notes under `## [Unreleased]` (or `## Unreleased`) become the GitHub release, so they are held to
-fixed limits: notes with Highlights start with them, and notes without start with a summary of at most
-SUMMARY_SENTENCES sentences and SUMMARY_WORDS words; only the SECTIONS headings in that order, at most MAX_HIGHLIGHTS highlights, and
+fixed limits: notes without Highlights start with a summary, and notes with them may open with a short note
+such as a greeting; either is at most SUMMARY_SENTENCES sentences and SUMMARY_WORDS words; only the SECTIONS headings in that order, at most MAX_HIGHLIGHTS highlights, and
 at most BULLET_WORDS words per bullet (TABLE_CELL_WORDS per table cell). Added, Changed and Fixed may
 split into `#### Name` area groups (Language and compiler, Standard library, Bindings, Tools and editors), each with an optional one-sentence summary and its list. No `<details>`
 blocks: the notes are posted to Zulip, which does not render them. Link targets and a trailing
@@ -62,9 +62,7 @@ def problems(text):
     parts = re.split(r"^###[ \t]+(.+?)[ \t]*$", body, flags=re.M)
     summary = parts[0].strip()
     highlights = "Highlights" in parts[1::2]
-    if highlights and summary:
-        found.append("text before ### Highlights repeats them: start the notes with the Highlights")
-    elif not highlights and not summary:
+    if not highlights and not summary:
         found.append("the summary is missing: one or two sentences before the first ### heading")
     elif summary:
         sentences = len(SENTENCE_END.findall(summary))

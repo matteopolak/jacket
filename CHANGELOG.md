@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+Happy holidays!
+
 ### Highlights
 
 - Experimental `-backend direct` builds take 2x fewer instructions than Cranelift and 3.5x fewer than LLVM `-O0`.

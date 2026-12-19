@@ -80,12 +80,12 @@ sha256 = "b51cfe9a8d2689c90b10a13a3624092d546e0837c6ff835b6e5d713c5749c8c6"
 license = "CC-BY-4.0"
 
 [rfc9562]
-url = "https://www.rfc-editor.org/rfc/rfc9562.txt"
+file = "stdlib/Extensions/Uuid/tests/fixtures/rfc9562/rfc9562.txt"
 sha256 = "041870106b8701d9fa9261dcbc1679a6b7ab18cb179b37b69d7232431eac8042"
 license = "IETF Trust"
 
 [rfc3339]
-url = "https://www.rfc-editor.org/rfc/rfc3339.txt"
+file = "stdlib/Extensions/Time/tests/fixtures/rfc3339/rfc3339.txt"
 sha256 = "9ab2b8864a85dca73a88f49b0927bc7bc85f596926e4fd1890905777924e700a"
 license = "IETF Trust"
 

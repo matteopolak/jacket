@@ -524,6 +524,16 @@ class CommittedTestDataTests(unittest.TestCase):
         self.assertIn(b"CC BY 4.0", path.read_bytes()[:200])
         self.assertTrue((path.parent / "LICENSE-UTF-8-test").is_file())
 
+    def test_the_rfc_texts_are_committed_not_downloaded(self):
+        from toolkit import test_data
+
+        for name in ("rfc3339", "rfc9562"):
+            entry = test_data.source(name)
+            self.assertIsNone(entry.url)
+            path = test_data.archive(name)
+            self.assertEqual(path, ROOT / entry.file)
+            self.assertTrue((path.parent / "SOURCE.txt").is_file())
+
     def test_a_changed_committed_file_stops_the_run(self):
         from toolkit import test_data
 

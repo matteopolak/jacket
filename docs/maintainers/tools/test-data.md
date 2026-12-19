@@ -78,4 +78,4 @@ For the last two, `--update` replaces the version in the `url`, downloads the fi
 
 ## In CI
 
-The pinned-downloads cache (`.github/actions/pinned-downloads-cache`) keeps `~/.cache/jaic` between runs, keyed by the fetch scripts and `tools/test-data.toml`. Per-push jobs run the suites listed above; large suites run a sample there and in full nightly (a suite's page says which).
+The pinned-downloads cache (`.github/actions/pinned-downloads-cache`) keeps `~/.cache/jaic` between runs, keyed by the job, its matrix leg, the fetch scripts and `tools/test-data.toml`, saved from `main` only. A leg with no entry of its own restores the newest entry of any leg of the same job, and the downloader fetches only the files missing from it. Small texts a test reads (the RFCs) are committed as `file` entries instead, so a cold cache never needs their host. Per-push jobs run the suites listed above; large suites run a sample there and in full nightly (a suite's page says which).

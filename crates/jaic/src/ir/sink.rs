@@ -398,7 +398,7 @@ impl<'a> Sinker<'a> {
         }
 
         for block in &func.blocks {
-            for next in block.term.successors() {
+            for next in block.term.successor_ids() {
                 self.preds[next.0 as usize] += 1;
             }
         }

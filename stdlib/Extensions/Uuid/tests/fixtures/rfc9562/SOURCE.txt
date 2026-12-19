@@ -1,0 +1,8 @@
+rfc9562.txt is RFC 9562, "Universally Unique IDentifiers (UUIDs)" (May 2024),
+copied unchanged from https://www.rfc-editor.org/rfc/rfc9562.txt
+
+License: IETF Trust, under its Legal Provisions Relating to IETF Documents
+(https://trustee.ietf.org/license-info), which allow an unmodified copy to be
+made and distributed. The copyright notice is in the file.
+
+SHA-256: 041870106b8701d9fa9261dcbc1679a6b7ab18cb179b37b69d7232431eac8042

@@ -88,7 +88,7 @@ These are downloaded from a pinned revision into `target/` or a cache, checked a
 | SHA test vectors | `tools/conformance/digest/fetch.py` | NIST CAVP `shabytetestvectors.zip` | Work of the US government |
 | CRC catalogue | `tools/conformance/digest/fetch.py` | reveng CRC catalogue (parameters and check values only) | The page states no license |
 | xxHash sanity vectors | `tools/conformance/digest/fetch.py` | Cyan4973/xxHash, `tests/sanity_test_vectors.h`, v0.8.3 | The repository's `LICENSE` (kept with the data) |
-| UUID and time text examples | `tools/conformance/uuid/fetch.py`, `tools/conformance/time/text_suite.py` | RFC 9562 and RFC 3339; json-schema-org/JSON-Schema-Test-Suite format tests | IETF Trust (RFCs); MIT |
+| UUID and time text examples | `tools/conformance/uuid/fetch.py`, `tools/conformance/time/text_suite.py`; the RFC texts are in `stdlib/Extensions/Uuid/tests/fixtures/rfc9562/` and `stdlib/Extensions/Time/tests/fixtures/rfc3339/` (`SOURCE.txt`) | RFC 9562 and RFC 3339, unchanged; json-schema-org/JSON-Schema-Test-Suite format tests | IETF Trust and the RFC's copyright statement (RFCs); MIT |
 | WebSocket peer | `tools/conformance/websocket/fetch.py` | python-websockets | BSD 3-Clause |
 | Protobuf conformance runner | `tools/conformance/protobuf/run.py` | protocolbuffers/protobuf, abseil-cpp, jsoncpp (built in the sandbox) | BSD 3-Clause; Apache-2.0; MIT |
 | Protobuf schema sets | `tools/protobuf_schemas/fetch.py` | Real-world `.proto` files, one pin each | Per project |

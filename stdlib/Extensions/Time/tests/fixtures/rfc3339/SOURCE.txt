@@ -1,0 +1,8 @@
+rfc3339.txt is RFC 3339, "Date and Time on the Internet: Timestamps" (July 2002),
+copied unchanged from https://www.rfc-editor.org/rfc/rfc3339.txt
+
+License: the RFC's own Full Copyright Statement (last page) allows copying and
+distributing it, in whole or in part, without restriction, provided the notice
+is kept. The file is unchanged, so the notice is in it.
+
+SHA-256: 9ab2b8864a85dca73a88f49b0927bc7bc85f596926e4fd1890905777924e700a

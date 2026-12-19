@@ -29,7 +29,7 @@ mod op;
 mod promote;
 mod run;
 
-pub(super) use self::build::{Form, build, fingerprint};
+pub(super) use self::build::{Form, build, entry_locs, fingerprint};
 pub(super) use self::op::{Code, CodeBlock, Op};
 use super::mask;
 use crate::ir::inst_vals;

@@ -7,6 +7,10 @@
 # Kuhn's UTF-8 stress test is checked against its SHA-256, so git must not touch its bytes.
 /stdlib/Extensions/Text/tests/fixtures/utf8/* -text
 
+# The RFC texts are checked against their SHA-256 too.
+/stdlib/Extensions/Time/tests/fixtures/rfc3339/* -text
+/stdlib/Extensions/Uuid/tests/fixtures/rfc9562/* -text
+
 # jaifmt goldens compare exact bytes (including intentionally mixed newlines).
 /stdlib/Extensions/Jai_Format/tests/fixtures/* -text
 /stdlib/Extensions/Jai_Format/tests/range-fixtures/* -text

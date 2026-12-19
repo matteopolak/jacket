@@ -102,7 +102,7 @@ fn switches() -> &'static Switches {
 
 /// The location each block starts at when its own first instruction does not set one: the one
 /// in effect at the end of a block that branches to it (the first such block, in block order).
-fn entry_locs(func: &ir::Func) -> Vec<Option<(u32, u32, u32)>> {
+pub(in crate::interp) fn entry_locs(func: &ir::Func) -> Vec<Option<(u32, u32, u32)>> {
     let mut entry: Vec<Option<(u32, u32, u32)>> = vec![None; func.blocks.len()];
 
     for (bi, block) in func.blocks.iter().enumerate() {
@@ -124,7 +124,7 @@ fn entry_locs(func: &ir::Func) -> Vec<Option<(u32, u32, u32)>> {
             continue;
         };
 
-        for next in block.term.successors() {
+        for next in block.term.successor_ids() {
             let slot = &mut entry[next.0 as usize];
 
             if slot.is_none() && next.0 as usize != bi {

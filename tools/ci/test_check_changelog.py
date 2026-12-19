@@ -64,10 +64,10 @@ class Notes(unittest.TestCase):
         self.assertEqual(cc.problems(summary.format("Jacket builds for new targets.")), [])
         self.assertEqual(cc.problems(summary.format("One. Two. Three.")), ["the summary has 3 sentences, the limit is 2"])
 
-    def test_no_summary_above_highlights(self):
-        text = GOOD.replace("## [Unreleased]\n\n", "## [Unreleased]\n\nJacket builds for new targets.\n\n")
-        self.assertEqual(cc.problems(text),
-                         ["text before ### Highlights repeats them: start the notes with the Highlights"])
+    def test_short_note_above_highlights(self):
+        note = GOOD.replace("## [Unreleased]\n\n", "## [Unreleased]\n\n{}\n\n")
+        self.assertEqual(cc.problems(note.format("Happy holidays, everyone.")), [])
+        self.assertEqual(cc.problems(note.format("One. Two. Three.")), ["the summary has 3 sentences, the limit is 2"])
 
     def test_headings_and_highlight_count(self):
         text = GOOD.replace("### Fixed", "### Fixes")

@@ -640,6 +640,41 @@ impl Term {
         }
     }
 
+    /// The blocks this ending can go to, a target once per edge, without allocating.
+    ///
+    /// ```
+    /// use jaic::ir::{BlockId, Term};
+    ///
+    /// let ends: Vec<BlockId> = Term::Jump(BlockId(3)).successor_ids().collect();
+    ///
+    /// assert_eq!(ends, [BlockId(3)]);
+    /// ```
+    pub fn successor_ids(&self) -> impl Iterator<Item = BlockId> + '_ {
+        // The switch's cases, the ends of a jump or branch, and the switch's default.
+        type Ends<'a> = (&'a [(u64, BlockId)], [Option<BlockId>; 2], Option<BlockId>);
+
+        let (cases, fixed, default): Ends = match self {
+            Term::Jump(b) => (&[], [Some(*b), None], None),
+            Term::Branch {
+                then_block,
+                else_block,
+                ..
+            } => (&[], [Some(*then_block), Some(*else_block)], None),
+            Term::Switch {
+                cases,
+                default,
+                ..
+            } => (cases, [None, None], Some(*default)),
+            Term::Ret(_) | Term::Unreachable => (&[], [None, None], None),
+        };
+
+        cases
+            .iter()
+            .map(|c| c.1)
+            .chain(fixed.into_iter().flatten())
+            .chain(default)
+    }
+
     /// The blocks this ending can go to, a target once per edge.
     pub fn successors(&self) -> Vec<BlockId> {
         match self {
