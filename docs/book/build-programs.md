@@ -71,7 +71,7 @@ Build it with an argument:
 
 ```console cwd=../examples/build-programs/first/calc
 $ jacket run - trace
-> calc  aarch64-apple-darwin . jaic 0.46.1
+> calc  aarch64-apple-darwin . jaic 0.47.0
   toolchain          custom stdlib, development build
   front end             11 ms  100%
 x failed in front end after 0.94 s  1 error
@@ -94,7 +94,7 @@ A build program is compiled like any other program, so its mistakes are reported
 
 ```console cwd=../examples/build-programs/calc
 $ jacket run - trace fast
-> calc  aarch64-apple-darwin . jaic 0.46.1
+> calc  aarch64-apple-darwin . jaic 0.47.0
 build.jai: wrote bin/calc
   toolchain          custom stdlib, development build
   build script         796 ms   90%
@@ -117,7 +117,7 @@ calc built with: trace fast
 
 ```console cwd=../examples/build-programs/calc
 $ jacket run --release - trace
-> calc  aarch64-apple-darwin . jaic 0.46.1
+> calc  aarch64-apple-darwin . jaic 0.47.0
 build.jai: wrote bin/calc
   toolchain          custom stdlib, development build
   build script         767 ms   89%
@@ -210,7 +210,7 @@ on_phase :: (message: *Message_Phase, data: *void) {
 
 ```console cwd=../examples/build-programs/release/calc
 $ jacket run --release - trace
-> calc  aarch64-apple-darwin . jaic 0.46.1
+> calc  aarch64-apple-darwin . jaic 0.47.0
 build.jai: wrote bin/calc
   toolchain          custom stdlib, development build
   build script         877 ms   70%

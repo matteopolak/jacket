@@ -3,7 +3,7 @@
     [
       {
         "command": "jacket build",
-        "output": "\u001b[1m❯ hello\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.46.1\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib\n  \u001b[2mbuild script      \u001b[0m    20 ms  \u001b[2m 12%\u001b[0m\n  \u001b[2mparse             \u001b[0m   1.5 ms  \u001b[2m  1%\u001b[0m\n  \u001b[2mcheck             \u001b[0m    75 ms  \u001b[2m 48%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   0.9 ms  \u001b[2m  1%\u001b[0m\n  \u001b[2mcodegen           \u001b[0m    11 ms  \u001b[2m  7%\u001b[0m  cranelift 0.134.4 \u001b[2m·\u001b[0m 10 threads\n  \u001b[2mlink              \u001b[0m    50 ms  \u001b[2m 32%\u001b[0m  /usr/bin/cc 21.0.0\n  \u001b[2moutput            \u001b[0m target/out/host/debug/hello\n\u001b[32m✓\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.13 s\u001b[0m"
+        "output": "\u001b[1m❯ hello\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.47.0\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib\n  \u001b[2mbuild script      \u001b[0m    20 ms  \u001b[2m 12%\u001b[0m\n  \u001b[2mparse             \u001b[0m   1.5 ms  \u001b[2m  1%\u001b[0m\n  \u001b[2mcheck             \u001b[0m    75 ms  \u001b[2m 48%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   0.9 ms  \u001b[2m  1%\u001b[0m\n  \u001b[2mcodegen           \u001b[0m    11 ms  \u001b[2m  7%\u001b[0m  cranelift 0.134.4 \u001b[2m·\u001b[0m 10 threads\n  \u001b[2mlink              \u001b[0m    50 ms  \u001b[2m 32%\u001b[0m  /usr/bin/cc 21.0.0\n  \u001b[2moutput            \u001b[0m target/out/host/debug/hello\n\u001b[32m✓\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.13 s\u001b[0m"
       }
     ]
   ]

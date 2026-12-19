@@ -54,7 +54,7 @@ jaic build.jai +Check - release -- arg1 arg2
 
 ```console cwd=../examples/readme/hello unicode cache
 $ jacket build
-❯ hello  aarch64-apple-darwin · jaic 0.46.1
+❯ hello  aarch64-apple-darwin · jaic 0.47.0
   toolchain          custom stdlib
   build script          20 ms   12%
   parse                1.5 ms    1%

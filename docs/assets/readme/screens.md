@@ -4,7 +4,7 @@
 
 ```console cwd=../../examples/readme/users svg=users cache
 $ jacket run users.jai
-❯ users  aarch64-apple-darwin · jaic 0.46.1
+❯ users  aarch64-apple-darwin · jaic 0.47.0
   toolchain          custom stdlib
   front end             56 ms   34%
   compile-time code    1.4 ms    1%
@@ -30,7 +30,7 @@ $ jacket new hello
 
 ```console cwd=../../examples/readme/hello svg=run cache
 $ jacket run
-❯ hello  aarch64-apple-darwin · jaic 0.46.1
+❯ hello  aarch64-apple-darwin · jaic 0.47.0
   toolchain          custom stdlib
   build script          23 ms   15%
   parse                1.6 ms    1%
