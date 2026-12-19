@@ -359,10 +359,11 @@ which a warm build hands out differently. It now places them in the order of the
 
 Since then `JACKET_TEST_BACKEND` names the code generator of unoptimized builds
 (`-unoptimized_backend direct`), as direct as the default would: a test that asks for
-optimization gets LLVM. The suite on Linux x64 is then 755 of 760 passed. The 5 failures are the
-targets direct has no lowering for (arm64 freestanding twice, arm64 Android, i686 Linux) and a
-target CPU: builds direct refuses as a whole, which the job's summary tallies by reason and which
-alone do not fail the part. A declined function or any other failure still does.
+optimization gets LLVM. Direct never falls back: a build for a target it has no lowering for (arm64
+freestanding, arm64 Android, i686 Linux) or with a target CPU or features is refused. A test whose
+subject is such a target starts `jaic` with `-backend llvm`, so the suite has no failure of that
+kind; a build direct refuses as a whole that is not pinned is a failure the job's summary tallies
+by reason.
 
 ## Next: a one-pass allocator over value lifetimes
 

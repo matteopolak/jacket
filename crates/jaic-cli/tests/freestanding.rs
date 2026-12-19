@@ -91,6 +91,7 @@ fn project(dir: &TempDir, setup: &Setup, clang: Option<&Path>) {
 
 fn build(dir: &TempDir) -> Output {
     test_support::jaic!()
+        .args(["-backend", "llvm"])
         .arg("build.jai")
         .current_dir(dir.path())
         .output()
@@ -220,6 +221,7 @@ fn a_named_linker_that_is_missing_fails_and_no_other_linker_runs() {
     // The builtins are found before the linker starts; this archive is never read.
     std::fs::write(dir.join("rt.a"), "").unwrap();
     let built = test_support::jaic!()
+        .args(["-backend", "llvm"])
         .arg("build.jai")
         .env("JAIC_LINKER", dir.join("no-such-lld"))
         .env("JAIC_COMPILER_RT", dir.join("rt.a"))
@@ -560,6 +562,7 @@ fn a_board_plugin_configures_the_build_without_a_build_file() {
 
     std::fs::copy(source.join("hello.jai"), dir.join("prog.jai")).unwrap();
     let built = test_support::jaic!()
+        .args(["-backend", "llvm"])
         .args(["prog.jai", "-exe", "prog.elf"])
         .arg("+Extensions/Embedded/Boards/Qemu_Virt_Aarch64")
         .current_dir(dir.path())
@@ -601,6 +604,7 @@ reset :: () #c_call #no_context {
     )
     .unwrap();
     let output = test_support::jaic!()
+        .args(["-backend", "llvm"])
         .args(["-O2", "-dev_split_units", "2", "app.jai"])
         .arg("+Extensions/Embedded/Boards/Qemu_Virt_Aarch64")
         .current_dir(dir.path())

@@ -122,7 +122,11 @@ main :: () {{}}
         );
 
         std::fs::write(&source, text).unwrap();
-        let result = test_support::jaic!().arg(&source).output().unwrap();
+        let result = test_support::jaic!()
+            .args(["-backend", "llvm"])
+            .arg(&source)
+            .output()
+            .unwrap();
 
         assert!(
             result.status.success(),
