@@ -127,6 +127,17 @@ fn frame_json(hub: &Hub, frame: &FrameInfo) -> Value {
     json
 }
 
+/// The address of generated text with its file named as the compiler names it, or `None` when
+/// `path` is no such address.
+fn named_as_compiler(path: &str) -> Option<String> {
+    let site = jaic::generated::parse(path)?;
+
+    Some(
+        jaic::generated::with_file(path, &canonical_name(site.file))
+            .unwrap_or_else(|| path.to_string()),
+    )
+}
+
 impl Server {
     /// Replace the breakpoints of one file; every one starts unverified until its code is built.
     fn set_breakpoints(&self, args: &Value) -> Value {
@@ -138,12 +149,9 @@ impl Server {
             .and_then(|r| self.hub.source_text(r))
         {
             Some((label, _)) => label,
-            None => match jaic::generated::parse(path) {
+            None => match named_as_compiler(path) {
                 // Generated text keeps its address, with the file named as the compiler does.
-                Some(site) => {
-                    let named = jaic::generated::with_file(path, &canonical_name(site.file))
-                        .unwrap_or_else(|| path.to_string());
-
+                Some(named) => {
                     self.hub.remember_spelling(&named, path);
                     named
                 }
@@ -306,9 +314,13 @@ impl Server {
             .as_i64()
             .or_else(|| args["source"]["sourceReference"].as_i64())
             .unwrap_or(0);
-        let by_path = args["source"]["path"]
-            .as_str()
-            .and_then(|path| self.hub.source_by_label(&jaic::generated::decode(path)));
+        let by_path = args["source"]["path"].as_str().and_then(|path| {
+            let path = jaic::generated::decode(path);
+            // The address as the editor spells it names the file as the editor does.
+            let named = named_as_compiler(&path).unwrap_or_else(|| path.clone());
+
+            self.hub.source_by_label(&named)
+        });
         let text = by_path.or_else(|| self.hub.source_text(reference).map(|(_, text)| text));
 
         text.map(|text| json!({"content": text, "mimeType": "text/x-jai"}))

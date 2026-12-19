@@ -114,6 +114,11 @@ pub fn parse(uri: &str) -> Option<Site<'_>> {
 ///     "jai-expansion:///app/my file.jai?6:0:abc"
 /// );
 /// assert_eq!(jaic::generated::decode("/app/x.jai"), "/app/x.jai");
+/// // A drive is part of the path, not a leading `/` of the URI.
+/// assert_eq!(
+///     jaic::generated::decode("jai-expansion:/C%3A/app/x.jai?6%3A0%3Aabc"),
+///     "jai-expansion://C:/app/x.jai?6:0:abc"
+/// );
 /// ```
 pub fn decode(uri: &str) -> String {
     let Some(rest) = uri.strip_prefix(SCHEME) else {
@@ -121,7 +126,8 @@ pub fn decode(uri: &str) -> String {
     };
     let rest = rest.strip_prefix("//").unwrap_or(rest);
 
-    if !rest.starts_with('/') {
+    // A path starts at `/`, or on Windows at a drive (`C:\...`, or `/C:/...` as a URI has it).
+    if !rest.starts_with('/') && !starts_with_drive(rest) {
         return uri.to_string();
     }
 
@@ -145,9 +151,21 @@ pub fn decode(uri: &str) -> String {
     }
 
     match String::from_utf8(out) {
-        Ok(decoded) => format!("{PREFIX}{decoded}"),
+        Ok(decoded) => {
+            let path = decoded
+                .strip_prefix('/')
+                .filter(|path| starts_with_drive(path))
+                .unwrap_or(&decoded);
+
+            format!("{PREFIX}{path}")
+        }
         Err(_) => uri.to_string(),
     }
+}
+
+/// Whether `path` starts with a Windows drive, `C:`.
+fn starts_with_drive(path: &str) -> bool {
+    matches!(path.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic())
 }
 
 /// The address with the file replaced: the same site and text in the canonical path of the
