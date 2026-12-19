@@ -495,6 +495,28 @@ fn a_foreign_target_without_a_runner_fails_before_building() {
 }
 
 #[test]
+fn a_target_forwarded_to_the_compiler_without_a_runner_is_not_a_pass() {
+    let (output, _) = target_run(&["--", "-target", "aarch64-unknown-none-elf"], None);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("tests were not run"), "{stderr}");
+    assert!(stderr.contains("--runner"), "{stderr}");
+    let (output, _) = target_run(
+        &[
+            "--runner",
+            "python3",
+            "--",
+            "-target",
+            "aarch64-unknown-none-elf",
+        ],
+        None,
+    );
+
+    assert!(output.status.success());
+}
+
+#[test]
 fn a_named_target_for_this_machine_needs_no_runner() {
     let config = format!("[target.native]\ntriple = \"{}\"\n", host_triple());
     let (output, _) = target_run(&["--target", "native"], Some(&config));

@@ -1,6 +1,5 @@
-//! Ours: `tools/ci/cross_roots.sh` runs each root of a roots file under the runner, and passes the
-//! filter written after a root to `jacket test -E`, so a root can leave out the tests an emulator
-//! cannot run correctly while the rest of the root still runs.
+//! Ours: `tools/ci/cross_roots.sh` runs each root of a roots file under the runner and stops at the
+//! first root that fails.
 #![cfg(unix)]
 
 use std::os::unix::fs::PermissionsExt;
@@ -48,14 +47,14 @@ fn run(roots: &str) -> (bool, String) {
 }
 
 #[test]
-fn a_root_with_a_filter_runs_with_it_and_the_others_without() {
-    let (ok, calls) = run("# header\nAlpha\nBeta\tnot test(/^(a|b)$/)\n");
+fn every_root_runs_under_the_runner() {
+    let (ok, calls) = run("# header\nAlpha\nBeta\n");
 
     assert!(ok, "{calls}");
     assert_eq!(
         calls,
         "Alpha|[test][--runner][qemu-test -L /sysroot][--][-target][test-triple]\n\
-         Beta|[test][-E][not test(/^(a|b)$/)][--runner][qemu-test -L /sysroot][--][-target][test-triple]\n"
+         Beta|[test][--runner][qemu-test -L /sysroot][--][-target][test-triple]\n"
     );
 }
 

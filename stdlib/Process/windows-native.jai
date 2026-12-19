@@ -2,7 +2,7 @@
 // handles in the `Process` records directly.
 #scope_module
 
-native_launch :: (child: *Process, arguments: [] string, working_directory := "", capture := false, kill_on_parent_exit := true, quote_arguments := true) -> bool {
+native_launch :: (child: *Process, arguments: [] string, working_directory := "", capture := false, kill_on_parent_exit := true, quote_arguments := true, environment: [] string = .[]) -> bool {
     if child.info.hProcess || valid_handle(child.job_handle) || valid_handle(child.input.handle) || valid_handle(child.output.handle) || valid_handle(child.error.handle) return false;
     if arguments.count == 0 || arguments[0].count == 0 return false;
 
@@ -29,6 +29,16 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
     command_length: s64;
     while command[command_length] != 0 command_length += 1;
     if command_length >= 32767 return false;
+
+    block: [..] u16;
+
+    defer array_free(block);
+
+    if environment.count {
+        ok: bool;
+        block, ok = environment_block(environment);
+        if !ok return false;
+    }
 
     directory: *u16;
 
@@ -106,8 +116,10 @@ native_launch :: (child: *Process, arguments: [] string, working_directory := ""
         if Windows_Api.SetInformationJobObject(result.job_handle, .ExtendedLimitInformation, *limits, cast(u32) size_of(type_of(limits))) == 0 return false;
     }
 
+    if block.count flags |= 0x400; // CREATE_UNICODE_ENVIRONMENT
+
     process: Windows_Api.PROCESS_INFORMATION;
-    if Windows_Api.CreateProcessW(null, command, null, null, inherit, flags, null, directory, *startup.info, *process) == 0 return false;
+    if Windows_Api.CreateProcessW(null, command, null, null, inherit, flags, ifx block.count then block.data else null, directory, *startup.info, *process) == 0 return false;
 
     result.info = process;
 
@@ -251,6 +263,127 @@ native_read_pair :: (child: *Process, output: [] u8, error: [] u8, timeout_ms: s
 
 #scope_module
 Text :: #import "internal/files/windows-text";
+
+// The environment of a child as `CreateProcessW` takes it: this program's variables with `overrides` ("NAME=value") replacing or
+// added to them, as UTF-16 entries each ended by a zero, sorted by name without regard to case, and one more zero at the end.
+// Fails on an override without a name or an `=`, or text that is not valid.
+environment_block :: (overrides: [] string) -> [..] u16, bool {
+    block: [..] u16;
+    entries: [..] string;
+
+    defer {
+        for entries free(it);
+        array_free(entries);
+    }
+
+    for overrides {
+        if variable_name(it).count == 0 return block, false;
+    }
+
+    inherited := Windows_Api.GetEnvironmentStringsW();
+    if !inherited return block, false;
+
+    defer Windows_Api.FreeEnvironmentStringsW(inherited);
+    cursor := inherited;
+
+    while cursor.* != 0 {
+        length: s64;
+
+        while cursor[length] != 0 length += 1;
+
+        text, ok := Text.utf8_text(cursor, length);
+        if !ok return block, false;
+
+        replaced := false;
+
+        for overrides {
+            if names_equal(variable_name(text), variable_name(it)) replaced = true;
+        }
+
+        if replaced free(text);
+        else array_add(*entries, text);
+
+        cursor += length + 1;
+    }
+
+    for override, i: overrides {
+        // The last of two with one name wins.
+        later := false;
+
+        for j: i + 1..overrides.count - 1 {
+            if names_equal(variable_name(overrides[j]), variable_name(override)) later = true;
+        }
+
+        if !later array_add(*entries, copy_string(override));
+    }
+
+    // Insertion sort: an environment has tens of entries.
+    for 1..entries.count - 1 {
+        held := entries[it];
+        place := it;
+
+        while place > 0 && names_order(variable_name(held), variable_name(entries[place - 1])) < 0 {
+            entries[place] = entries[place - 1];
+            place -= 1;
+        }
+
+        entries[place] = held;
+    }
+
+    for entries {
+        units := Text.to_utf16(it);
+        if !units return block, false;
+
+        length: s64;
+
+        while units[length] != 0 length += 1;
+
+        for 0..length array_add(*block, units[it]); // with the zero
+
+        free(units);
+    }
+
+    array_add(*block, cast(u16) 0);
+
+    return block, true;
+}
+
+// The name of "NAME=value". A name may itself start with `=` (the drive variables `=C:`), so the search starts at the second character.
+variable_name :: (entry: string) -> string {
+    name := entry;
+    name.count = 0;
+
+    for entry {
+        if it_index > 0 && it == #char "=" {
+            name.count = it_index;
+            return name;
+        }
+    }
+
+    return name;
+}
+
+fold_letter :: (c: u8) -> u8 {
+    if c >= #char "a" && c <= #char "z" return c - 32;
+    return c;
+}
+
+names_order :: (a: string, b: string) -> s64 {
+    for 0..min(a.count, b.count) - 1 {
+        x := fold_letter(a[it]);
+        y := fold_letter(b[it]);
+
+        if x != y return ifx x < y then -1 else 1;
+    }
+
+    if a.count == b.count return 0;
+
+    return ifx a.count < b.count then -1 else 1;
+}
+
+names_equal :: (a: string, b: string) -> bool {
+    return names_order(a, b) == 0;
+}
 
 Startup_Extended :: struct {
     info: Windows_Api.STARTUPINFOW;

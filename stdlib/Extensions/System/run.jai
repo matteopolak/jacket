@@ -30,6 +30,11 @@ Run_Result :: struct {
 // `0` or more the program is killed when that time has passed and the status is `TIMED_OUT`; `-1` waits for ever. The output is
 // read while the program runs, so a program that writes a lot does not block.
 //
+// `environment` gives the program variables as `"NAME=value"` entries. Each replaces the inherited variable of that name (names
+// are compared without regard to case on Windows) or adds it, and the last of two with one name wins. Only the program started
+// gets them: this program's own environment is not changed. An entry without a name or without an `=` leaves the program not
+// started.
+//
 // Release the result with `free_run`. A run that did not start still needs it, which is harmless.
 //
 // ```jai,only(linux, macos)
@@ -42,11 +47,19 @@ Run_Result :: struct {
 // defer free_run(*slow);
 // assert(slow.status == .TIMED_OUT);
 //
+// given := run("/bin/sh", "-c", "printf %s \"$JAI_DOC_CHILD_ONLY\"", environment = .["JAI_DOC_CHILD_ONLY=copper"]);
+// defer free_run(*given);
+// assert(given.out == "copper" && !has_environment_variable("JAI_DOC_CHILD_ONLY"));
+//
 // missing := run("/jai-doc-no-such-program");
 // defer free_run(*missing);
 // assert(missing.status == .NOT_STARTED);
 // ```
-run :: (args: ..string, working_directory := "", timeout_ms := -1) -> Run_Result {
+run :: (args: ..string, working_directory := "", timeout_ms := -1, environment: [] string = .[]) -> Run_Result {
+    pushed := swap_child_environment(environment);
+
+    defer swap_child_environment(pushed);
+
     result, out, err, timed_out := Process.run_command(..args, working_directory = working_directory, capture_and_return_output = true, timeout_ms = timeout_ms);
 
     run_result := Run_Result.{ out = out, err = err };
@@ -72,6 +85,31 @@ run :: (args: ..string, working_directory := "", timeout_ms := -1) -> Run_Result
     }
 
     return run_result;
+}
+
+// Starts a program without waiting for it, for a caller that reads its output and its end as they come. `process` is a fresh
+// `Process.Process` that stays where it is until `Process.deinit`; the first of `args` is the program, as for `run`, and the
+// standard output and error are pipes to read when `capture_and_return_output` is set. `environment` is as for `run`. Returns
+// false, with nothing running, when the program cannot be started or an entry of `environment` is malformed. The rest of
+// the control (reading, waiting, killing) is that of `Process`.
+//
+// ```jai,only(linux, macos)
+// Process :: #import "Process";
+//
+// process: Process.Process;
+// assert(start_process(*process, "/bin/sh", "-c", "printf %s \"$JAI_DOC_STARTED\"", capture_and_return_output = true, environment = .["JAI_DOC_STARTED=blue"]));
+// defer Process.deinit(*process);
+//
+// output: [16] u8;
+// errors: [16] u8;
+// ok, count, _ := Process.read_from_process(*process, output, errors, 5000);
+// assert(ok && to_string(output.data, count) == "blue");
+// ```
+start_process :: (process: *Process.Process, args: ..string, working_directory := "", capture_and_return_output := false, environment: [] string = .[]) -> bool {
+    pushed := swap_child_environment(environment);
+    defer swap_child_environment(pushed);
+
+    return Process.create_process(process, ..args, working_directory = working_directory, capture_and_return_output = capture_and_return_output);
 }
 
 // Whether the program ran to its end and exited with code 0.
@@ -117,4 +155,6 @@ replace_process :: (args: ..string) -> bool {
 
 #scope_file
 Process :: #import "Process";
+#import "internal/process-environment";
+
 #if OS != .WINDOWS Posix_Files :: #import "internal/bindings/posix/files";

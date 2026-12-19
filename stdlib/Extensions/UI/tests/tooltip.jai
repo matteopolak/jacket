@@ -2,6 +2,7 @@
 #if OS != .WASM {
     #import "Basic";
     #import "Extensions/Testing";
+    #import "String";
     #import "Extensions/UI";
 
     tip_start :: (ui: *UI_State) {
@@ -116,6 +117,57 @@
         frame(*ui);
         expect(find_label(*ui, "Start the game") != null);
         expect(hit_pointer(*ui, find_label(*ui, "Play")) == find_label(*ui, "Play"));
+    } @test
+
+    show_tip :: (ui: *UI_State, text: string) {
+        ui.* = headless(.{ width = 400, height = 300 });
+
+        mount(ui, *text, (text: *string) {
+            tooltip(button("Target"), text.*);
+        });
+        frame(ui);
+
+        target := find_label(ui, "Target");
+
+        hover_node(ui, target);
+        ui.now += 1;
+        frame(ui);
+        frame(ui);
+    }
+
+    newlines_stack_a_tooltip_in_rows :: () {
+        ui: UI_State;
+
+        show_tip(*ui, "Ambient\nRange: 0 to 4");
+        defer free(*ui);
+
+        first := find_label(*ui, "Ambient");
+        second := find_label(*ui, "Range: 0 to 4");
+
+        expect(first != null);
+        expect(second != null);
+        expect(second.rect.y >= first.rect.y + first.rect.h);
+        expect_equal(second.rect.x, first.rect.x);
+    } @test
+
+    long_lines_wrap_at_the_tooltip_width :: () {
+        ui: UI_State;
+
+        text := "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen";
+
+        show_tip(*ui, text);
+        defer free(*ui);
+
+        first := find_role(*ui, .TEXT, 0);
+        second := find_role(*ui, .TEXT, 1);
+
+        expect(first != null);
+        expect(second != null);
+        expect(second.rect.y > first.rect.y);
+        expect(first.rect.w <= TOOLTIP_MAX_WIDTH + 0.5);
+        expect(second.rect.w <= TOOLTIP_MAX_WIDTH + 0.5);
+        expect(first.text.count < text.count);
+        expect(begins_with(text, first.text));
     } @test
 
     hit_pointer :: (ui: *UI_State, node: *Node) -> *Node {

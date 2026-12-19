@@ -6,11 +6,15 @@
 // Seconds the pointer rests on a node before its tooltip appears.
 TOOLTIP_DELAY_SECONDS :: 0.5;
 
+// The widest a tooltip grows, in points, before its text wraps onto another line.
+TOOLTIP_MAX_WIDTH :: 280.0;
+
 // Give a node a tooltip, shown near the pointer after it rests on the node (or on a child of it
 // without a tooltip of its own). An empty text removes it.
 //
 // - node: the widget to describe.
-// - text: the tooltip text. It is copied.
+// - text: the tooltip text. It is copied. A newline starts a new line, and a line wider than
+//   `TOOLTIP_MAX_WIDTH` wraps at spaces.
 //
 // ```jai
 // ui := headless();
@@ -78,8 +82,65 @@ update_tooltip :: (ui: *UI_State) {
 
     overlay := open_overlay(ui, anchor, .TOOLTIP, .TOOLTIP, options, state.node, (data: *void, overlay: *Overlay) {
         node := cast(*Node) data;
-        label(node.tooltip, .{ size = root_ui(overlay.ui).theme_value.font_size - 1 });
+        options := Text_Options.{ size = root_ui(overlay.ui).theme_value.font_size - 1, no_elide = true };
+        lines := tooltip_lines(overlay.ui, node.tooltip, resolve_text(options), TOOLTIP_MAX_WIDTH);
+
+        for column() {
+            for line: lines label(line, options);
+        }
     });
 
     state.shown = overlay.id;
+}
+
+// `text` cut into the lines a tooltip shows: at each newline, and at the last space that keeps a
+// line within `max_width`. A word wider than that stays on one line. The lines point into `text`,
+// and the array is in temporary storage.
+tooltip_lines :: (ui: *UI_State, text: string, style: Text_Style, max_width: float) -> [] string {
+    lines: [..] string;
+    lines.allocator = temp;
+
+    start := 0;
+
+    while start < text.count {
+        end := start;
+        while end < text.count && text[end] != #char "\n" end += 1;
+
+        if end == start array_add(*lines, "");
+
+        from := start;
+
+        while from < end {
+            stop := end;
+
+            if shaped_width(*ui.text, string.{ end - from, text.data + from }, style) > max_width {
+                first := -1;
+                best := -1;
+
+                for i: from + 1..end - 1 {
+                    if text[i] != #char " " continue;
+
+                    if first < 0 first = i;
+                    if shaped_width(*ui.text, string.{ i - from, text.data + from }, style) > max_width break;
+
+                    best = i;
+                }
+
+                if best >= 0 {
+                    stop = best;
+                } else if first >= 0 {
+                    stop = first;
+                }
+            }
+
+            array_add(*lines, string.{ stop - from, text.data + from });
+
+            from = stop;
+            while from < end && text[from] == #char " " from += 1;
+        }
+
+        start = end + 1;
+    }
+
+    return lines;
 }

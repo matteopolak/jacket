@@ -6,6 +6,18 @@
     #import "Extensions/Testing";
     #import "Extensions/UI";
 
+    scaled_theme_multiplies_lengths_and_keeps_colours :: () {
+        base := default_theme();
+        bigger := scaled_theme(base, 1.5);
+
+        expect_equal(bigger.font_size, base.font_size * 1.5);
+        expect_equal(bigger.mono_size, base.mono_size * 1.5);
+        expect_equal(bigger.padding, base.padding * 1.5);
+        expect_equal(bigger.control_size, base.control_size * 1.5);
+        expect_equal(bigger.border_width, base.border_width);
+        expect(bigger.accent == base.accent);
+    } @test
+
     theme_survives_a_json_round_trip :: () {
         for mode: Theme_Mode.[.DARK, .LIGHT, .MIDNIGHT, .HIGH_CONTRAST] {
             original := default_theme(mode);

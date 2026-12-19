@@ -38,6 +38,7 @@
 
 #scope_module
 #import "Basic";
+#import "internal/process-environment";
 
 #if OS == .WINDOWS {
     Windows_Api :: #import "internal/bindings/windows-api";

@@ -12,7 +12,7 @@ Assets_Files :: #import "File";
 
 // A fresh empty folder for one test, below the system's temp folder.
 assets_test_folder :: (name: string) -> string {
-    path := tprint("%/jacket-engine-%", Assets_Fs.temp_root(), name);
+    path := scratch_path(tprint("jacket-engine-%-%", Scratch_System.process_id(), name));
 
     Assets_Fs.remove_tree(path);
     failure := Assets_Fs.make_dir(path, parents = true);

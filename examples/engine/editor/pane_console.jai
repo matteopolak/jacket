@@ -304,7 +304,7 @@ row_paint :: (ui: *UI_State, node: *Node) {
 
     if count > 1 {
         badge := tprint("%", count);
-        style := Text_Style.{ font = .SANS, size = 11, color = t.accent_text };
+        style := Text_Style.{ font = .SANS, size = caption_size(), color = t.accent_text };
         width := text_width(*ui.text, badge, style) + 10;
         pill := UI_Rect.{ right - width, middle - 8, width, 16 };
 
@@ -481,7 +481,7 @@ console_toolbar :: (ed: *Editor) {
         console_chip(ed, *state.show_warning, .WARNING, level_color(.WARNING), .WARNING, "", true, "Warnings");
         console_chip(ed, *state.show_error, .ERROR, level_color(.ERROR), .ERROR, "", true, "Errors");
 
-        icon(.SEARCH, .{ size = 14, muted = true });
+        icon(.SEARCH, .{ size = theme().icon_size + 1, muted = true });
 
         for column(.{ width = 160 }) {
             text_field(*ed.console_filter, .{ placeholder = "Search", grow = 0, on_change = handler(ed, console_filter_changed) });
@@ -528,7 +528,7 @@ build_console_pane :: (ed: *Editor) {
 
                 if !console_rows(ed).count {
                     for row(.{ height = CONSOLE_ROW_HEIGHT, gap = 8, padding_x = 10, align = .CENTER }) {
-                        icon(.INFO, .{ size = 14, muted = true });
+                        icon(.INFO, .{ size = theme().icon_size + 1, muted = true });
                         label("No messages", .{ muted = true });
                     }
 

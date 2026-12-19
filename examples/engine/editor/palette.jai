@@ -36,6 +36,15 @@ BUILTIN_COMMANDS :: Builtin_Command.[
     .{ "Frame Selection", "F", (ed: *Editor) {
         frame_selection(ed);
     } },
+    .{ "Zoom In", ZOOM_IN_TEXT, (ed: *Editor) {
+        editor_zoom_in(ed);
+    } },
+    .{ "Zoom Out", ZOOM_OUT_TEXT, (ed: *Editor) {
+        editor_zoom_out(ed);
+    } },
+    .{ "Actual Size", ZOOM_RESET_TEXT, (ed: *Editor) {
+        editor_zoom_reset(ed);
+    } },
 ];
 
 // One line of the palette: a plugin's command or one of the editor's.

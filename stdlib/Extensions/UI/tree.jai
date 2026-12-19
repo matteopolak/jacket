@@ -115,6 +115,8 @@ Node :: struct {
     scrolls: bool; // a scroll container
     list: *Virtual; // set on a `virtual_list`: the rows it builds and where they go
     cursor: Cursor_Kind;
+    title_inset: bool; // the leading inset of a title bar row, measured from `UI_State.title_insets`
+    window_hit: Window_Hit; // what the system sees here in a window with its own title bar: CAPTION drags, MINIMIZE, MAXIMIZE and CLOSE mark the buttons
     paint: Paint_Proc;
     measure: Measure_Proc;
     paint_data: *void; // lives as long as the node: `scoped_new` makes it
@@ -134,6 +136,9 @@ Node :: struct {
     scroll_y: float;
     split_min: float; // a split's limits on its first pane; see `first_pane_size`
     split_max: float;
+    split_second_fixed: bool; // a split: the second pane keeps its size and the first takes the rest
+    split_floor: float; // a split: the smallest its flexible side goes
+    split_give: float; // a split: what the fixed sides inside its flexible side can still give up
 
     // What needs doing again.
     measure_dirty: bool; // this node's own size inputs changed
@@ -186,6 +191,8 @@ Frame_Stats :: struct {
 // assert(ui.size.x == 640);
 // ```
 UI_State :: struct {
+    title_insets: Title_Insets; // space the system's window controls take in a window with `Title_Bar.INTEGRATED`; zero otherwise
+    applied_cursor: Cursor_Kind; // the shape last sent to `hooks.set_cursor`
     native_window: Window_Type; // valid only during run_app; zero for headless UIs
     vsync := true; // the windows wait for the display before showing a frame; see `set_vsync`
     ime_active: bool;
@@ -208,7 +215,8 @@ UI_State :: struct {
     drag: Drag_State;
     stack: [..] *Node; // the containers being built, innermost last
     next_id: u64;
-    size: Vec2; // logical window size
+    size: Vec2; // logical window size: the window's points divided by `zoom`
+    zoom: float = 1; // the zoom of every window of this UI; see `set_zoom`
     input: Input_State;
     draw: Draw_List; // the display list of the last frame that drew
     sink: *[..] Draw_Cmd; // where `draw_rect` and the others record
@@ -236,6 +244,7 @@ UI_State :: struct {
     dirty_paint: [..] *Node;
     timers: [..] *Timer;
     virtuals: [..] *Node; // the `virtual_list`s, which build their rows during layout
+    layout_hooks: [..] Handler; // called after every layout, to fix what depends on the rectangles laid out
     gpu_views: [..] *Node; // the `gpu_view` panes, which are told their size after layout
     quit: bool;
     hooks: UI_Hooks;
@@ -267,7 +276,8 @@ UI_State :: struct {
 UI_Hooks :: struct {
     clipboard_get: () -> string;
     clipboard_set: (text: string);
-    set_cursor: (kind: Cursor_Kind);
+    window_action: (window: Window_Type, action: Window_Action); // minimizes, maximizes or closes the window
+    set_cursor: (window: Window_Type, kind: Cursor_Kind); // shows the shape over `window`; called only when the wanted shape changes
     create_window: (width: int, height: int, title: string, x: int, y: int) -> Window_Type; // makes the OS window for `open_window`
     close_renderer: (renderer: *Renderer); // releases a window's renderer; reached through the hook so a program with no GPU never links the renderer
     set_renderer_vsync: (renderer: *Renderer, on: bool);
@@ -333,6 +343,7 @@ free :: (ui: *UI_State) {
     free(*ui.draw);
     free_input(*ui.input);
     array_free(ui.gpu_views);
+    array_free(ui.layout_hooks);
     outers := ui.outers;
     pushed := ui.pushed;
 
@@ -474,6 +485,8 @@ frame :: (ui: *UI_State) -> bool {
     }
 
     layout_tree(ui);
+    for ui.layout_hooks it.proc(it.data);
+
     report_gpu_view_sizes(ui);
     drew := paint_tree(ui);
 
@@ -1046,8 +1059,26 @@ set_hover :: (ui: *UI_State, node: *Node) {
         set(*node.interaction, interaction);
     }
 
-    ui.input.cursor = ifx node then node.cursor else Cursor_Kind.ARROW;
+    wanted := cursor_for(node);
+
+    ui.input.cursor = wanted;
+
+    if wanted != ui.applied_cursor {
+        ui.applied_cursor = wanted;
+        if ui.hooks.set_cursor ui.hooks.set_cursor(ui.native_window, wanted);
+    }
+
     tooltip_hover(ui, node);
+}
+
+// The shape the pointer shows over `node`: the one the node asks for, else a hand for anything
+// that reacts to a click, else the arrow.
+cursor_for :: (node: *Node) -> Cursor_Kind {
+    if !node return .ARROW;
+    if node.cursor != .ARROW return node.cursor;
+    if node.on_click.proc || node.on_double_click.proc return .HAND;
+
+    return .ARROW;
 }
 
 set_pressed :: (ui: *UI_State, node: *Node) {

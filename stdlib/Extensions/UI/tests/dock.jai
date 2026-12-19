@@ -558,7 +558,7 @@ END
         drag(*editor, *editor.ui, edge, y, edge + 100, y);
 
         expect_near(find_label(*editor.ui, "viewport body").rect.x - before, 100, 2);
-        expect(layout_has(*editor, "\"axis\":\"horizontal\",\"ratio\":0.37"));
+        expect(layout_has(*editor, "\"flex\":\"second\"")); // the scene pane keeps the size it was dragged to
     } @test
 
     layout_survives_a_save_and_load :: () {

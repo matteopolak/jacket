@@ -40,8 +40,8 @@ plugin_hot_start :: (rig: *Plugin_Hot_Rig, source: string) {
 
     rig.ui = headless(.{ width = 1400, height = 900 });
     rig.ed = create_editor(rig.game, *rig.ui, null, .{
-        layout_path = scratch_path("jacket_plugin_hot_layout.json"),
-        preferences_path = scratch_path("jacket_plugin_hot_preferences.json"),
+        layout_path = owned_scratch_path(rig, "layout.json"),
+        preferences_path = owned_scratch_path(rig, "preferences.json"),
         theme_dir = scratch_dir(),
         demo_scene = false,
     });
@@ -54,6 +54,8 @@ plugin_hot_stop :: (rig: *Plugin_Hot_Rig) {
     close_editor(rig.ed);
     free(*rig.ui);
     destroy_game(rig.game);
+    erase_owned_scratch(rig, "layout.json");
+    erase_owned_scratch(rig, "preferences.json");
     Plugin_Hot_Fs.remove_temp_dir(*rig.project.dir);
 }
 
@@ -502,8 +504,8 @@ editor_plugins_the_showcase_plugins_work :: (t: *Test) {
     defer free(*ui);
 
     ed := create_editor(game, *ui, null, .{
-        layout_path = scratch_path("jacket_plugin_showcase_layout.json"),
-        preferences_path = scratch_path("jacket_plugin_showcase_preferences.json"),
+        layout_path = owned_scratch_path(t, "showcase_layout.json"),
+        preferences_path = owned_scratch_path(t, "showcase_preferences.json"),
         theme_dir = scratch_dir(),
         demo_scene = false,
     });

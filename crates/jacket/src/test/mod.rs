@@ -836,6 +836,7 @@ fn execute(
     let mut outcomes = Vec::new();
     // Skips are decided before anything runs.
     let mut to_run = Vec::new();
+    let mut lacking_runner = 0;
 
     for (index, case) in plan.cases.iter().enumerate() {
         let reason = case
@@ -860,6 +861,11 @@ fn execute(
 
         match reason {
             Some(reason) => {
+                if cross_skip == Some(reason.as_str()) {
+                    lacking_runner += 1;
+                    continue;
+                }
+
                 let mut outcome = Outcome::new(index, Status::Skip);
 
                 outcome.skip_reason = Some(reason);
@@ -868,6 +874,13 @@ fn execute(
             }
             None => to_run.push(index),
         }
+    }
+
+    // A run that cannot start the programs it built passed nothing: say so, as a missing tool does.
+    if lacking_runner > 0 {
+        return fail(format!(
+            "{lacking_runner} tests were not run: the target is not this machine's and has no runner\nhelp: name a runner with `--runner COMMAND` or `runner` under `[target.NAME]` in jacket.toml, or run with `--interp`"
+        ));
     }
 
     let files: Vec<PathBuf> = to_run

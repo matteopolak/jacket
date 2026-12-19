@@ -86,7 +86,7 @@ UI_Window :: struct {
     on_close: Close_Handler;
     must_draw: bool;
     closing: bool; // `close` was called; the window goes at the end of the frame
-    last_x: float; // where the pointer was last seen in it (an OS window)
+    last_x: float; // where the pointer was last seen in it, in the system's points (an OS window)
     last_y: float;
     pointer_inside: bool;
     focused := true; // the OS window has keyboard focus (until the system says otherwise)
@@ -161,6 +161,7 @@ open_window :: (ui: *UI_State, options: Window_Options) -> Window_Id {
 
     child.owner = owner;
     child.window = win;
+    child.zoom = owner.zoom;
     child.size = .{ cast(float) options.width, cast(float) options.height };
     child.theme_value = owner.theme_value;
     child.system_fonts = owner.system_fonts;
@@ -174,7 +175,7 @@ open_window :: (ui: *UI_State, options: Window_Options) -> Window_Id {
         return .{};
     }
 
-    set_scale(*child.text, win.scale);
+    set_scale(*child.text, win.scale * child.zoom);
     load_window_fonts(child);
 
     // The window's widgets belong to a scope of their own, so closing the window frees them.
@@ -325,7 +326,8 @@ window_rect :: (ui: *UI_State, window: Window_Id) -> UI_Rect {
     return .{ win.x, win.y, target.size.x, target.size.y };
 }
 
-// The physical pixels per point of a window: 2 on a Retina display, 1 on an ordinary one.
+// The physical pixels per point of a window's display: 2 on a Retina display, 1 on an ordinary one.
+// The zoom is not part of it; see `ui_zoom`.
 //
 // - ui: the UI of the first window.
 // - window: which window.
@@ -341,16 +343,77 @@ window_scale :: (ui: *UI_State, window: Window_Id) -> float {
 
     if !target return 1;
 
-    return target.text.scale;
+    return window_record(target).scale;
+}
+
+// Smallest and largest zoom `set_zoom` accepts.
+MIN_ZOOM :: 0.25;
+MAX_ZOOM :: 4.0;
+
+// Zoom every window of a UI: layout, fonts, hit-testing and drawing all grow or shrink together.
+// A window keeps the points the system gave it, so at zoom 2 it lays out half as many points, each
+// twice as big, and text is rasterized again at the larger size. The display's own scale (Retina)
+// is separate and stays as it is. Windows opened later have the same zoom.
+//
+// - ui: the UI of any window.
+// - zoom: 1 is the normal size, 2 doubles it. Clamped to `MIN_ZOOM` through `MAX_ZOOM`.
+//
+// ```jai
+// ui := headless(.{ width = 400, height = 300 });
+// defer free(*ui);
+// set_zoom(*ui, 2);
+// assert(ui_zoom(*ui) == 2);
+// assert(ui.size.x == 200 && ui.text.scale == 2);
+// ```
+set_zoom :: (ui: *UI_State, zoom: float) {
+    owner := root_ui(ui);
+
+    ensure_first_window(owner);
+
+    value := clamp(zoom, MIN_ZOOM, MAX_ZOOM);
+
+    // jailint: allow(float_equality): only an identical zoom is no change
+    if owner.zoom == value return;
+
+    previous := owner.zoom;
+
+    owner.zoom = value;
+
+    for win: owner.windows {
+        target := win.ui;
+
+        target.zoom = value;
+        target.size = .{ target.size.x * previous / value, target.size.y * previous / value };
+        set_scale(*target.text, win.scale * value);
+        target.layout_pending = true;
+        target.paint_pending = true;
+        target.draw_stale = true;
+        win.must_draw = true;
+
+        if target.root invalidate_all_paint(target.root);
+    }
+}
+
+// The zoom of a UI's windows: 1 unless `set_zoom` changed it.
+//
+// - ui: the UI of any window.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// assert(ui_zoom(*ui) == 1);
+// ```
+ui_zoom :: (ui: *UI_State) -> float {
+    return root_ui(ui).zoom;
 }
 
 // Give a window another pixel scale, as when it moves to a monitor with a different one. Its
-// text is laid out and drawn again at the new scale. The app loop calls this when the desktop
-// reports a change; tests call it to simulate one.
+// text is laid out and drawn again at the new scale, times the zoom. The app loop calls this when
+// the desktop reports a change; tests call it to simulate one.
 //
 // - ui: the UI of the first window.
 // - window: which window.
-// - scale: physical pixels per point. Zero or less does nothing.
+// - scale: the display's physical pixels per point. Zero or less does nothing.
 //
 // ```jai
 // ui := headless();
@@ -367,10 +430,10 @@ set_window_scale :: (ui: *UI_State, window: Window_Id, scale: float) {
     win := window_record(target);
 
     // jailint: allow(float_equality): only an identical scale is no change
-    if target.text.scale == scale return;
+    if win.scale == scale && target.text.scale == scale * target.zoom return;
 
     win.scale = scale;
-    set_scale(*target.text, scale);
+    set_scale(*target.text, scale * target.zoom);
     target.layout_pending = true;
     target.paint_pending = true;
     target.draw_stale = true;
@@ -406,7 +469,8 @@ place_window :: (ui: *UI_State, window: Window_Id, rect: UI_Rect) {
     win.must_draw = true;
 
     if win.native != NO_WINDOW && win.ui.owner {
-        set_window_rect(win.native, cast(int) rect.x, cast(int) rect.y, cast(int) rect.w, cast(int) rect.h);
+        zoom := target.zoom;
+        set_window_rect(win.native, cast(int) rect.x, cast(int) rect.y, cast(int) round_half_up(rect.w * zoom), cast(int) round_half_up(rect.h * zoom));
     }
 }
 
@@ -631,7 +695,7 @@ ensure_first_window :: (owner: *UI_State) {
 
     win.id = MAIN_WINDOW;
     win.ui = owner;
-    win.scale = owner.text.scale;
+    win.scale = owner.text.scale / owner.zoom;
     win.native = owner.native_window;
     win.title = copy_string("");
     owner.window = win;

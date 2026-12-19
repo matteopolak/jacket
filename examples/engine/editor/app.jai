@@ -154,7 +154,7 @@ run_editor_session :: (register_scripts: (game: *Game), register_plugins: (ed: *
         editor_open_scene(ed, scene);
     }
 
-    ok := run_app(.{ title = "Jacket Editor", width = 1600, height = 900, gpu = gpu }, ed, editor_build, *ui);
+    ok := run_app(.{ title = "Jacket Editor", width = 1600, height = 900, gpu = gpu, title_bar = .INTEGRATED }, ed, editor_build, *ui);
     if ok editor_save_layout(ed);
     else print("editor: could not open the window\n");
 

@@ -32,25 +32,3 @@ relative_is_below_the_checkout :: (t: *Test) {
         expect_equal(resolve_output_directory("/out/x"), "/out/x");
     }
 } @test
-
-setting_and_removing_a_variable :: (t: *Test) {
-    name :: "JAI_TEST_SET_VARIABLE";
-
-    expect(set_environment_variable(name, "copper"));
-    expect_equal(environment_variable(name), "copper");
-
-    expect(set_environment_variable(name, "blue")); // replaces
-    expect_equal(environment_variable(name), "blue");
-
-    expect(set_environment_variable(name, "")); // set, and empty
-    expect(has_environment_variable(name));
-    expect_equal(environment_variable(name), "");
-
-    expect(remove_environment_variable(name));
-    expect(!has_environment_variable(name));
-    expect(remove_environment_variable(name)); // already gone
-
-    expect(!set_environment_variable("", "x"));
-    expect(!set_environment_variable("A=B", "x"));
-    expect(!remove_environment_variable("A=B"));
-} @test

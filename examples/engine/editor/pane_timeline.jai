@@ -215,7 +215,7 @@ timeline_body :: (ed: *Editor) {
             menu.ed = ed;
             menu.open = signal(false);
 
-            if !timeline.clip.tracks.count label("No tracks yet", .{ muted = true, size = 12, padding = 4 });
+            if !timeline.clip.tracks.count label("No tracks yet", .{ muted = true, size = small_size(), padding = 4 });
 
             button("Add Track", .{ variant = .SUBTLE, icon = .PLUS, on_click = handler(menu, (menu: *Track_Menu) {
                 set(menu.open, !peek(menu.open));
@@ -313,7 +313,7 @@ build_timeline_pane :: (ed: *Editor) {
             label(ed, (ed: *Editor) -> string {
                 get(ed.frame_signal);
                 return tprint("% / %", seconds_text(ed.timeline.time), seconds_text(ed.timeline.clip.duration));
-            }, .{ font = .MONO, size = 12, muted = true });
+            }, .{ font = .MONO, size = small_size(), muted = true });
         }
 
         each(ed, (ed: *Editor) -> int {

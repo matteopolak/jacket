@@ -142,16 +142,22 @@ poll_native_menu :: (menu: *Native_Menu) -> u16 {
     #load "cocoa-text.jai";
     #load "cocoa-events.jai";
     #load "cocoa-scale.jai";
+    #load "cocoa-cursor.jai";
+    #load "cocoa-titlebar.jai";
     #load "cocoa-monitors.jai";
 } else #if OS == .WINDOWS {
     #load "windows.jai";
     #load "windows-text.jai";
     #load "windows-events.jai";
+    #load "windows-cursor.jai";
+    #load "windows-titlebar.jai";
     #load "windows-monitors.jai";
 } else {
     #load "x11-events.jai";
     #load "x11-monitors.jai";
     #load "x11-text.jai";
+    #load "x11-cursor.jai";
+    #load "x11-titlebar.jai";
 
     // Linux has no native menu backend; returns null.
     create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_Menu {

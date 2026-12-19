@@ -15,6 +15,7 @@ App_Options :: struct {
     menus: [] Menu_Item; // borrowed until the app loop returns; native clicks send matching keys
     frame_limit: int; // stop after this many frames (0: run until the window closes); for smoke tests
     vsync := true; // wait for the display before showing a frame; change it later with `set_vsync`
+    title_bar := Title_Bar.SYSTEM; // INTEGRATED draws the title bar in the UI: lay out the top row with `ui.title_insets`, `title_leading_inset`, `title_drag_area` and `window_controls`
     gpu: *Gpu; // the GPU the app shares with the UI, such as an engine's device; null makes one for the run
 }
 
@@ -78,6 +79,13 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 
     defer detach_text_input(window);
     ui.native_window = window;
+
+    if options.title_bar == .INTEGRATED {
+        integrated_ui = ui;
+        ui.title_insets = set_integrated_title_bar(window, platform_window_hit);
+    }
+
+    defer integrated_ui = null;
     defer ui.native_window = NO_WINDOW;
     menu := create_native_menu(window, options.menus);
 
@@ -101,6 +109,8 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
     clipboard_window = window;
     ui.hooks.clipboard_get = platform_clipboard_get;
     ui.hooks.clipboard_set = platform_clipboard_set;
+    ui.hooks.set_cursor = platform_set_cursor;
+    ui.hooks.window_action = window_action;
     ui.hooks.create_window = platform_create_window;
     ui.hooks.close_renderer = (renderer: *Renderer) {
         close(renderer);
@@ -113,8 +123,8 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
     pixel_w, pixel_h := webgpu_window_size(window);
     scale := ifx point_w > 0 then cast(float) pixel_w / point_w else 1.0;
 
-    set_scale(*ui.text, scale);
-    ui.size = .{ cast(float) point_w, cast(float) point_h };
+    set_scale(*ui.text, scale * ui.zoom);
+    ui.size = .{ cast(float) point_w / ui.zoom, cast(float) point_h / ui.zoom };
     mount(ui, app, build);
 
     gpu := options.gpu;
@@ -191,6 +201,8 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 
         for scale_events sync_native_window(ui, it.window);
 
+        if options.title_bar == .INTEGRATED set_title_insets(ui, get_title_insets(window));
+
         poll_pointers(ui);
 
         composition_index := 0;
@@ -240,7 +252,9 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
             win.must_draw = false;
             drew := frame(target);
 
-            set_text_input_rect(win.native, target.ime_active, target.ime_rect.x, target.ime_rect.y, target.ime_rect.h);
+            zoom := target.zoom;
+
+            set_text_input_rect(win.native, target.ime_active, target.ime_rect.x * zoom, target.ime_rect.y * zoom, target.ime_rect.h * zoom);
 
             if drew || redraw {
                 if present(win.renderer, target, target.theme_value.background) {
@@ -300,7 +314,7 @@ open_native :: (owner: *UI_State, win: *UI_Window, options: Window_Options) -> b
 
         if !owner.hooks.create_window return false;
 
-        native = owner.hooks.create_window(options.width, options.height, options.title, ifx options.positioned then options.x else default, ifx options.positioned then options.y else default);
+        native = owner.hooks.create_window(cast(int) round_half_up(options.width * owner.zoom), cast(int) round_half_up(options.height * owner.zoom), options.title, ifx options.positioned then options.x else default, ifx options.positioned then options.y else default);
         win.owns_native = true;
     }
 
@@ -319,7 +333,7 @@ open_native :: (owner: *UI_State, win: *UI_Window, options: Window_Options) -> b
     win.native = native;
     win.ui.native_window = native;
     win.scale = ifx point_w > 0 then cast(float) pixel_w / point_w else 1.0;
-    win.ui.size = .{ cast(float) point_w, cast(float) point_h };
+    win.ui.size = .{ cast(float) point_w / win.ui.zoom, cast(float) point_h / win.ui.zoom };
     win.last_x = -1;
     win.last_y = -1;
     win.must_draw = true;
@@ -351,10 +365,12 @@ sync_native_window :: (owner: *UI_State, native: Window_Type) {
     pixel_w, pixel_h := webgpu_window_size(win.native);
     point_w, point_h := window_points(win.native);
 
-    // jailint: allow(float_equality): sizes are whole points, so any difference is a real resize
-    if pixel_w != win.renderer.width || pixel_h != win.renderer.height || cast(float) point_w != target.size.x || cast(float) point_h != target.size.y {
+    // A size is whole system points divided by the zoom: a difference under a thousandth is rounding.
+    zoom := target.zoom;
+
+    if pixel_w != win.renderer.width || pixel_h != win.renderer.height || abs(cast(float) point_w / zoom - target.size.x) > 0.001 || abs(cast(float) point_h / zoom - target.size.y) > 0.001 {
         resize_target(win.renderer, pixel_w, pixel_h);
-        resize(target, cast(float) point_w, cast(float) point_h);
+        resize(target, cast(float) point_w / zoom, cast(float) point_h / zoom);
         if target.root invalidate_all_paint(target.root);
         win.must_draw = true;
     }
@@ -373,14 +389,15 @@ poll_pointers :: (owner: *UI_State) {
         if !ok continue;
 
         target := win.ui;
-        inside := x >= 0 && y >= 0 && cast(float) x < target.size.x && cast(float) y < target.size.y;
+        zoom := target.zoom;
+        inside := x >= 0 && y >= 0 && cast(float) x < target.size.x * zoom && cast(float) y < target.size.y * zoom;
         held := target.input.mouse_down || target.other_pressed != null;
-        moved := x != cast(int) win.last_x || y != cast(int) win.last_y; // both hold whole pixels
+        moved := x != cast(int) win.last_x || y != cast(int) win.last_y; // both hold whole system points
 
         if moved && (inside || held || win.pointer_inside) {
             win.last_x = cast(float) x;
             win.last_y = cast(float) y;
-            send_mouse_move(target, win.last_x, win.last_y);
+            send_mouse_move(target, win.last_x / zoom, win.last_y / zoom);
         }
 
         win.pointer_inside = inside;
@@ -442,6 +459,29 @@ translate_event :: (ui: *UI_State, event: Event) {
 
 platform_create_window :: (width: int, height: int, title: string, x: int, y: int) -> Window_Type {
     return create_window(width, height, title, x, y);
+}
+
+// The UI whose top row is the first window's title bar.
+integrated_ui: *UI_State;
+
+platform_window_hit :: (window: Window_Type, x: float, y: float) -> Window_Hit {
+    if !integrated_ui return .CLIENT;
+
+    return window_hit_at(integrated_ui, x, y);
+}
+
+platform_set_cursor :: (window: Window_Type, kind: Cursor_Kind) {
+    cursor: Mouse_Cursor;
+
+    if #complete kind == {
+        case .ARROW; cursor = .ARROW;
+        case .TEXT; cursor = .TEXT;
+        case .RESIZE_HORIZONTAL; cursor = .RESIZE_HORIZONTAL;
+        case .RESIZE_VERTICAL; cursor = .RESIZE_VERTICAL;
+        case .HAND; cursor = .HAND;
+    }
+
+    set_mouse_cursor(window, cursor);
 }
 
 platform_clipboard_get :: () -> string {

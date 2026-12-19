@@ -3,6 +3,7 @@ Window_Hook :: struct {
     window: W.HWND;
     previous: W.WNDPROC;
     enabled: bool;
+    hit: Window_Hit_Proc; // set when the window draws its own title bar
 }
 
 window_hooks: [..] Window_Hook;
@@ -15,7 +16,7 @@ install_window_hook :: (window: W.HWND) -> *Window_Hook {
     if !previous return null;
     if !window_hooks.allocator.proc window_hooks.allocator = context.default_allocator;
 
-    array_add(*window_hooks, .{ window, previous, false });
+    array_add(*window_hooks, .{ window = window, previous = previous });
 
     return *window_hooks[window_hooks.count - 1];
 }
@@ -59,10 +60,12 @@ desktop_window_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: 
     push_context,defer_pop;
     previous: W.WNDPROC;
     enabled := false;
+    title_hit: Window_Hit_Proc;
 
     for hook: window_hooks if hook.window == window {
         previous = hook.previous;
         enabled = hook.enabled;
+        title_hit = hook.hit;
         break;
     }
 
@@ -90,7 +93,27 @@ desktop_window_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: 
         return 0;
     }
 
-    if message == W.WM_NCDESTROY remove_window_hook(window);
+    if title_hit {
+        // WM_NCCALCSIZE: the whole window is client area.
+        if message == 0x0083 && wparam != 0 return title_bar_client_size(window, lparam);
+
+        // WM_NCHITTEST
+        if message == 0x0084 return title_bar_hit_test(window, lparam, title_hit);
+
+        // WM_NCLBUTTONDOWN and WM_NCLBUTTONUP on the maximize button: the program's own button takes the press.
+        if (message == 0x00A1 || message == 0x00A2) && wparam == 9 {
+            I.emit_windows_button(window, .MOUSE_BUTTON_LEFT, message == 0x00A1, false);
+            return 0;
+        }
+    }
+
+    // WM_SETCURSOR
+    if message == 0x0020 && set_client_cursor(window, lparam) return 1;
+
+    if message == W.WM_NCDESTROY {
+        forget_cursor(window);
+        remove_window_hook(window);
+    }
 
     return W.CallWindowProcW(previous, window, message, wparam, lparam);
 }

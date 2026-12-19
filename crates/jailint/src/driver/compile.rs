@@ -1,5 +1,5 @@
 //! Compile one root with lint facts, or for the platform-leak pass.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -93,13 +93,37 @@ pub(super) fn compile_root(
     }
 
     copts.use_program(&jaic::sema::NativeFs, &anchored);
+    let mut overlay: BTreeMap<PathBuf, Arc<[u8]>> = options.overlay.clone();
+
+    // A unit test file stands for the folder's unit tests, as `jacket test` builds them.
+    if let Root::Program(entry) = root {
+        let host = (
+            os.unwrap_or(options.compiler_options.os),
+            cpu.unwrap_or(options.compiler_options.cpu),
+        );
+        let group = super::plan::unit_group(entry, host);
+
+        if group.len() > 1 {
+            let mut text = overlay.get(entry).map_or_else(
+                || std::fs::read_to_string(entry).unwrap_or_default(),
+                |text| String::from_utf8_lossy(text).into_owned(),
+            );
+
+            text.push('\n');
+
+            for sibling in group.iter().filter(|sibling| *sibling != entry) {
+                text.push_str(&format!("#load {:?};\n", sibling.to_string_lossy()));
+            }
+
+            overlay.insert(entry.clone(), Arc::from(text.into_bytes()));
+        }
+    }
+
     let fs: SharedFs = Arc::new(RootedFs {
         resolved: shared.resolved.clone(),
         base: main_dir.clone(),
-        overlay: options
-            .overlay
-            .iter()
-            .map(|(path, text)| (path.clone(), text.clone()))
+        overlay: overlay
+            .into_iter()
             .chain(
                 root.module_stub()
                     .map(|(path, text)| (path, Arc::from(text.into_bytes()))),

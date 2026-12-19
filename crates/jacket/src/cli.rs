@@ -347,6 +347,10 @@ pub(crate) struct TestArgs {
     /// A JSON object of seconds per test name, which `--partition time:K/N` balances the parts by
     #[arg(long, value_name = "FILE")]
     pub partition_times: Option<std::path::PathBuf>,
+    /// Seconds part K spends on other work, `K=SECONDS`, which `--partition time:K/N` counts before
+    /// it deals the tests (repeatable)
+    #[arg(long, value_name = "K=SECONDS")]
+    pub partition_reserve: Vec<String>,
     /// Run the tests in jaic's interpreter
     #[arg(long)]
     pub interp: bool,

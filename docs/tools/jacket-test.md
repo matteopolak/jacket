@@ -206,7 +206,7 @@ Examples of every flag are in the [book chapter](../book/testing.md#running-test
 - A test's output is captured and shown with its failure. `--no-capture` streams it, one test at a time. `--quiet` prints only failures and the summary.
 - Each test gets a fresh `temp_dir`. A failing test's is kept and printed. `--keep-temp` keeps all of them.
 - `--fail-fast` starts no new tests after the first failure.
-- `-os` and `-cpu` are spelled as in jaic. A cross-built test is skipped unless `--runner` can run it (compile-fail tests still run). `--runner` is split on spaces, and the program and its arguments follow. `--target TRIPLE` for another machine, with no runner, fails and names the fix.
+- `-os` and `-cpu` are spelled as in jaic. A cross-built test needs `--runner` to run it (compile-fail tests still run): without one the run fails and says how many tests it could not run. `--runner` is split on spaces, and the program and its arguments follow. `--target TRIPLE` for another machine, with no runner, fails before building and names the fix.
 
 Statuses:
 
@@ -247,7 +247,7 @@ What a program reads comes from the [dependency store](../maintainers/changing/t
 | --- | --- |
 | `hash:K/N` | tests whose name hashes to part K of N (stable across machines) |
 | `count:K/N` | every Nth test |
-| `time:K/N` | with `--partition-times FILE` (a JSON object of seconds per test name), tests dealt slowest first to the part with the least time so far, so the parts take about equal time |
+| `time:K/N` | with `--partition-times FILE` (a JSON object of seconds per test name), tests dealt slowest first to the part with the least time so far, so the parts take about equal time. `--partition-reserve K=SECONDS` (repeatable) counts the other work part K does, such as a CI job's extra steps, as load before the first test is dealt |
 
 A test missing from the times file weighs the median of those listed. The split depends only on the set of names and the times, so each part computes it on its own. CI keeps the table in its cache, not in git: `tools/ci/test_times.py` builds it from `--junit` files of a complete run on main, and each run restores the newest into `tools/ci/test-times.json`. With no saved table every test weighs the same.
 

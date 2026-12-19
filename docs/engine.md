@@ -207,10 +207,14 @@ onto the dock to put it back. Drag a divider to resize. The layout is saved to `
 - **Assets and console.** Under the viewport. The browser shows a folder tree, tiles with thumbnails, and file
   operations. The console filters by level and folds repeated lines.
 - **Settings panes.** Render, Physics, Navigation and Theme show their settings as cards. Edits undo like any other
-  edit. Edit > Preferences sets VSync, a frame rate limit and the rate in the background. They are saved to
+  edit. Edit > Preferences sets the zoom, VSync, a frame rate limit and the rate in the background. They are saved to
   `editor_preferences.json`.
 - **Menus.** File (scenes), Edit (undo and selection), Entity (create), Component (add or remove, by category),
-  Window (panes and layout) and Help. F1 shows every shortcut.
+  View (zoom), Window (panes and layout) and Help. F1 shows every shortcut.
+- **Zoom.** Cmd (macOS) or Ctrl with `+` or `=` makes the editor bigger, `-` smaller and `0` returns to zoom 1.
+  The steps are 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75 and 2.0. The default is 1, where body text is 14.3 points: the editor's theme is the library's scaled by 1.1.
+  View > Zoom In, Zoom Out and Actual Size and the command palette do the same. The zoom is kept in the preferences
+  and works in every window, including detached panes.
 
 Play runs the game in place, and Stop puts the scene back as it was.
 

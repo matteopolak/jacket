@@ -63,7 +63,7 @@ section_card :: () -> Widget_Container {
 // A card's title row: an icon in its tint and the title.
 section_header :: (title: string, icon_kind: Icon, tint: Color) {
     for row(.{ gap = 8, align = .CENTER, padding_x = 8, min_height = 30 }) {
-        icon(icon_kind, .{ size = 14, color = tint });
+        icon(icon_kind, .{ size = theme().icon_size + 1, color = tint });
         label(title, .{ grow = 1 });
     }
 }

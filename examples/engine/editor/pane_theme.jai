@@ -27,7 +27,7 @@ set_theme_value :: (ed: *Editor, value: Theme, label_text: string) -> bool {
 
 // Switches to one of the built-in themes.
 theme_preset :: (ed: *Editor, mode: Theme_Mode) {
-    set_theme_value(ed, default_theme(mode), "Theme preset");
+    set_theme_value(ed, editor_theme(mode), "Theme preset");
 }
 
 // Writes the theme as JSON to a file. Returns false if the file cannot be written.

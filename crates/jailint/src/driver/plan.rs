@@ -57,6 +57,44 @@ impl FileNotes {
     }
 }
 
+/// The unit test files `jacket test` builds as one program with `file`: those directly in the
+/// same `tests` folder that state no expected output and run on `host`, sorted. Empty when
+/// `file` is not one of them. They share one scope, so a test file may use what a sibling
+/// imports or defines.
+pub(super) fn unit_group(file: &Path, host: (TargetOs, TargetCpu)) -> Vec<PathBuf> {
+    let Some(dir) = file.parent() else {
+        return Vec::new();
+    };
+
+    if dir.file_name().is_none_or(|name| name != "tests") {
+        return Vec::new();
+    }
+
+    let unit = |path: &Path| {
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        let golden = jaic::test_expectations::Expectations::is_present(&text)
+            || header_notes(&text)
+                .iter()
+                .any(|note| note.starts_with("compile_fail("));
+
+        !golden && !FileNotes::read(path).left_out(host)
+    };
+    let mut group: Vec<PathBuf> = jaic::paths::jai_files_under(dir, &mut |_: &Path| false)
+        .into_iter()
+        .filter(|path| path.parent() == Some(dir))
+        .map(|path| canonical(&path))
+        .filter(|path| unit(path))
+        .collect();
+
+    group.sort();
+
+    if group.contains(&canonical(file)) {
+        group
+    } else {
+        Vec::new()
+    }
+}
+
 /// The notes of the files of a run, by canonical path.
 pub(super) type Notes = BTreeMap<PathBuf, FileNotes>;
 
@@ -208,6 +246,15 @@ pub(super) fn plan(
         listed
             .iter()
             .filter(|f| !loaded_by_listed.contains(*f))
+            .filter(|f| {
+                // One program stands for all the unit tests of a folder: the first.
+                let group = unit_group(
+                    f,
+                    (options.compiler_options.os, options.compiler_options.cpu),
+                );
+
+                group.first().is_none_or(|first| first == *f)
+            })
             .map(|f| program_of(options, configs, f, &mut loader_cache))
             .collect()
     };

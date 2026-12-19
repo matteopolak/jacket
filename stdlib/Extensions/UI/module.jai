@@ -75,6 +75,7 @@ Json :: #import "Extensions/Json";
 #load "animate.jai";
 #load "overlay.jai";
 #load "tooltip.jai";
+#load "title_bar.jai";
 #load "menu.jai";
 #load "drag.jai";
 #load "layout.jai";

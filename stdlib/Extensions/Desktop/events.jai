@@ -53,6 +53,8 @@ close_window :: (window: WT.Window_Type) {
     if window == WT.INVALID_WINDOW return;
 
     detach_text_input(window);
+    forget_cursor(window);
+    forget_title_bar(window);
     untrack_scale(window);
     close_native_window(window);
 }
@@ -67,6 +69,172 @@ set_text_input_rect :: (window: WT.Window_Type, enabled: bool, x: float, y: floa
         hook.enabled = enabled;
         set_rect(window, enabled, x, y, height);
     } else set_text_input_x11(window, enabled, x, y, height);
+}
+
+// The mouse cursor shapes a window can show over its content.
+Mouse_Cursor :: enum u8 {
+    ARROW;
+    TEXT; // the I-beam
+    RESIZE_HORIZONTAL; // between left and right
+    RESIZE_VERTICAL; // between up and down
+    HAND; // the pointing hand
+}
+
+// Shows `cursor` over the content of `window` from now on. The system keeps the shape across pointer moves, so call it
+// when the wanted shape changes. Call it on the window thread; `close_window` forgets the setting.
+//
+// - macOS: a cursor rectangle over the content view, which AppKit re-applies as the pointer moves.
+// - Windows: the window answers WM_SETCURSOR over its client area.
+// - Linux: the X11 window cursor.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+// window := create_window(800, 600, "cursor");
+// set_mouse_cursor(window, .HAND);
+// assert(get_mouse_cursor(window) == .HAND);
+// ```
+set_mouse_cursor :: (window: WT.Window_Type, cursor: Mouse_Cursor) {
+    if window == WT.INVALID_WINDOW return;
+
+    for *window_cursors if it.window == window {
+        if it.cursor == cursor return;
+
+        it.cursor = cursor;
+        apply_cursor(window, cursor);
+
+        return;
+    }
+
+    if !window_cursors.allocator.proc window_cursors.allocator = context.default_allocator;
+
+    array_add(*window_cursors, .{ window, cursor });
+    apply_cursor(window, cursor);
+}
+
+// The shape `set_mouse_cursor` last gave `window`; ARROW for a window it has not been called on.
+get_mouse_cursor :: (window: WT.Window_Type) -> Mouse_Cursor {
+    for window_cursors if it.window == window return it.cursor;
+    return .ARROW;
+}
+
+// What a point of a window is, for dragging and resizing a window that draws its own title bar.
+Window_Hit :: enum u8 {
+    CLIENT; // the window's own content takes the pointer
+    CAPTION; // dragging moves the window and a double click maximizes it
+    MINIMIZE; // the program draws these three buttons; they act as clicks on the content
+    MAXIMIZE; // on Windows 11 this is what shows the snap layouts
+    CLOSE;
+    LEFT;
+    RIGHT;
+    TOP;
+    BOTTOM;
+    TOP_LEFT;
+    TOP_RIGHT;
+    BOTTOM_LEFT;
+    BOTTOM_RIGHT;
+}
+
+// Answers what lies at a point of the window, in the units `Input` reports the mouse in with the origin at the top
+// left of the content. Called on the window thread whenever the system asks.
+Window_Hit_Proc :: #type (window: WT.Window_Type, x: float, y: float) -> Window_Hit;
+
+// Space a window's own title bar leaves for the system's controls, in points.
+//
+// - height: the title bar's height.
+// - left: width at the left edge taken by the close, minimize and zoom buttons (macOS).
+// - right: width at the right edge for the program to draw its minimize, maximize and close buttons (Windows).
+Title_Insets :: struct {
+    height: float;
+    left: float;
+    right: float;
+}
+
+// The things a title bar's buttons ask of the window.
+Window_Action :: enum u8 {
+    MINIMIZE;
+    TOGGLE_MAXIMIZE; // maximizes, or restores a maximized window (zooms on macOS)
+    CLOSE;
+}
+
+// Makes the title bar part of the window's content, and returns the space the system's controls need. Call it right after
+// creating the window, on the window thread, before sizing anything to the content.
+//
+// - macOS: the content extends under a transparent title bar, and the traffic lights stay on top of it.
+// - Windows: the frame goes into the client area, with its shadow and resize edges. The program draws the minimize,
+//   maximize and close buttons.
+// - Linux: the system keeps its title bar; the insets are zero.
+//
+// `hit` marks the part of the content that drags the window; the edges of the window resize it on Windows.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+// window := create_window(800, 600, "integrated");
+// insets := set_integrated_title_bar(window, (window: WT.Window_Type, x: float, y: float) -> Window_Hit {
+//     return ifx y < 32 then Window_Hit.CAPTION else .CLIENT;
+// });
+// assert(insets.height >= 0);
+// ```
+set_integrated_title_bar :: (window: WT.Window_Type, hit: Window_Hit_Proc) -> Title_Insets {
+    if window == WT.INVALID_WINDOW || !hit return .{};
+
+    return integrate_title_bar(window, hit);
+}
+
+// The space the title bar's controls take now. It changes with the window, for example in full screen on macOS, so ask
+// again after the window changes size. Zero for a window without an integrated title bar.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+// window := create_window(800, 600, "insets");
+// assert(get_title_insets(window).left >= 0);
+// ```
+get_title_insets :: (window: WT.Window_Type) -> Title_Insets {
+    if window == WT.INVALID_WINDOW return .{};
+
+    return current_title_insets(window);
+}
+
+// Does what a title bar button asks of the window.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+// window := create_window(800, 600, "actions");
+// window_action(window, .MINIMIZE);
+// ```
+window_action :: (window: WT.Window_Type, action: Window_Action) {
+    if window == WT.INVALID_WINDOW return;
+
+    perform_window_action(window, action);
+}
+
+// Resolves a point against the window's resize edges first, then against what the program says is there. `border` is the
+// width of the edges in the same units as the point; 0 turns the edges off, as for a maximized window.
+//
+// ```jai
+// inner := Window_Hit.CAPTION;
+// assert(resolve_window_hit(800, 600, 8, 400, 20, inner) == .CAPTION);
+// assert(resolve_window_hit(800, 600, 8, 400, 3, inner) == .TOP);
+// assert(resolve_window_hit(800, 600, 8, 2, 2, inner) == .TOP_LEFT);
+// assert(resolve_window_hit(800, 600, 0, 2, 2, inner) == .CAPTION);
+// ```
+resolve_window_hit :: (width: float, height: float, border: float, x: float, y: float, inner: Window_Hit) -> Window_Hit {
+    if border <= 0 || x < 0 || y < 0 || x >= width || y >= height return inner;
+
+    left := x < border;
+    right := x >= width - border;
+    top := y < border;
+    bottom := y >= height - border;
+
+    if top && left return .TOP_LEFT;
+    if top && right return .TOP_RIGHT;
+    if bottom && left return .BOTTOM_LEFT;
+    if bottom && right return .BOTTOM_RIGHT;
+    if left return .LEFT;
+    if right return .RIGHT;
+    if top return .TOP;
+    if bottom return .BOTTOM;
+
+    return inner;
 }
 
 // Restores the original native view class/window procedure before destroying the window. Also
@@ -224,5 +392,24 @@ queue_composition :: (window: WT.Window_Type, text: string, commit: bool, cancel
     } else {
         if !pending_composition.allocator.proc pending_composition.allocator = context.default_allocator;
         array_add(*pending_composition, event);
+    }
+}
+
+Window_Cursor :: struct {
+    window: WT.Window_Type;
+    cursor: Mouse_Cursor;
+}
+
+window_cursors: [..] Window_Cursor;
+
+forget_cursor :: (window: WT.Window_Type) {
+    for window_cursors if it.window == window {
+        remove it;
+        break;
+    }
+
+    if !window_cursors.count {
+        array_free(window_cursors);
+        window_cursors = type_of(window_cursors).{};
     }
 }

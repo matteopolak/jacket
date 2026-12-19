@@ -106,6 +106,9 @@ install_text_view :: (window: *void) {
 
     set_association(view, *original_class_key, original, 0);
     argument_message(window, "makeFirstResponder:", view);
+
+    // The text class replaced the view's class, so a cursor already chosen needs its rectangle method again.
+    if get_association(view, *cursor_key) install_cursor_view(view);
 }
 
 add_text_method :: (cls: Objc_Api.Class, name: string, method: Objc_Api.IMP, encoding: string) {

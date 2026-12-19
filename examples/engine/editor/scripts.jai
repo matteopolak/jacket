@@ -42,6 +42,7 @@ Editor_Scripts :: struct {
     errors: [..] Script_Error;
     errors_rev: int; // bumped when `errors` is replaced
     auto_build := true; // rebuild when a script changes on disk (not while playing)
+    ignore_compiler_variables: bool; // tests: build as an editor started with neither `JAIC` nor `JAIC_STDLIB`
     build_file: string; // the build program; "" is the editor's own `build.jai`
     output: string; // the executable a build writes; "" is `<project>/.build/editor`
 
@@ -166,29 +167,29 @@ scripts_tick :: (ed: *Editor) {
 SCRIPT_COMPILER :: #run Native_Sys.get_path_of_running_executable();
 SCRIPT_STDLIB :: #run tprint("%stdlib", Compiler.compiler_get_base_path());
 
-// The compiler that builds scripts, and an empty problem, or the reason there is none. `JAIC` names another compiler,
-// which finds its own standard library. Otherwise it is the compiler that built the editor, with the standard library
-// that compiler used, so the script build sees the same modules as the editor itself does; `JAIC_STDLIB` still wins
-// when it is set.
-script_compiler :: () -> compiler: string, problem: string {
-    named := Sys.environment_variable("JAIC");
-    if named.count return named, "";
+// What starts the script build: the compiler, variables for the compiler alone (in temporary storage), and the reason there is
+// none when it cannot be started. `JAIC` names another compiler, which finds its own standard library. Otherwise it is the
+// compiler that built the editor with the standard library that compiler used, so the script build sees the same modules as the
+// editor itself does; `JAIC_STDLIB`, when set, still wins. The editor's own environment is never changed.
+// With `ignore_variables` the two variables are not read (tests of an editor started with neither).
+script_compiler :: (ignore_variables := false) -> compiler: string, environment: [] string, problem: string {
+    named := ifx ignore_variables then "" else Sys.environment_variable("JAIC");
+    if named.count return named, .[], "";
 
     if !Script_Fs.is_file(SCRIPT_COMPILER) {
-        return "", tprint("the compiler that built this editor, '%', is gone: set JAIC to the compiler to build scripts with", SCRIPT_COMPILER);
+        return "", .[], tprint("the compiler that built this editor, '%', is gone: set JAIC to the compiler to build scripts with", SCRIPT_COMPILER);
     }
 
-    if !Sys.has_environment_variable("JAIC_STDLIB") {
-        if !Script_Fs.is_directory(SCRIPT_STDLIB) {
-            return "", tprint("the standard library this editor was built with, '%', is gone: set JAIC_STDLIB to the standard library to build scripts with", SCRIPT_STDLIB);
-        }
+    if !ignore_variables && Sys.has_environment_variable("JAIC_STDLIB") return SCRIPT_COMPILER, .[], "";
 
-        if !Sys.set_environment_variable("JAIC_STDLIB", SCRIPT_STDLIB) {
-            return "", "cannot pass the standard library to the compiler: set JAIC_STDLIB";
-        }
+    if !Script_Fs.is_directory(SCRIPT_STDLIB) {
+        return "", .[], tprint("the standard library this editor was built with, '%', is gone: set JAIC_STDLIB to the standard library to build scripts with", SCRIPT_STDLIB);
     }
 
-    return SCRIPT_COMPILER, "";
+    environment := NewArray(1, string,, temp);
+    environment[0] = tprint("JAIC_STDLIB=%", SCRIPT_STDLIB);
+
+    return SCRIPT_COMPILER, environment, "";
 }
 
 // Starts building the editor with the project's scripts (Ctrl+R). Returns false when there is no
@@ -206,7 +207,7 @@ start_script_build :: (ed: *Editor) -> bool {
 
     build_file := ifx s.build_file.count then s.build_file else tprint("%/build.jai", EDITOR_DIR);
     next := scripts_next(ed);
-    jaic, problem := script_compiler();
+    jaic, compiler_environment, problem := script_compiler(s.ignore_compiler_variables);
 
     if problem.count {
         set_script_errors(ed, "", problem);
@@ -221,7 +222,7 @@ start_script_build :: (ed: *Editor) -> bool {
     s.building_stamp = scripts_stamp(s.project);
 
     s.process = .{};
-    if !Script_Process.create_process(*s.process, jaic, build_file, "-no_color", "-", s.project, next, working_directory = s.project, capture_and_return_output = true) {
+    if !Sys.start_process(*s.process, jaic, build_file, "-no_color", "-", s.project, next, working_directory = s.project, capture_and_return_output = true, environment = compiler_environment) {
         set_script_errors(ed, "", tprint("cannot start the compiler '%'", jaic));
         s.state = .FAILED;
         s.failed_stamp = s.building_stamp;
@@ -959,11 +960,11 @@ parse_error_line :: (line: string, project: string) -> Script_Error, bool {
 build_script_name_popup :: (ed: *Editor) {
     for column(.{ gap = 8, padding = 12, width = 360 }) {
         for row(.{ gap = 6, align = .CENTER }) {
-            icon(.SCRIPT, .{ size = 16, color = theme().accent });
+            icon(.SCRIPT, .{ size = theme().control_size, color = theme().accent });
             label("New script");
         }
 
-        label("The component's name, such as Health or Door_Opener.", .{ muted = true, size = 12 });
+        label("The component's name, such as Health or Door_Opener.", .{ muted = true, size = small_size() });
 
         field := text_field(*ed.scripts.name_edit, .{ font = .SANS, placeholder = "Name", on_submit = handler(ed, script_name_confirmed) });
 

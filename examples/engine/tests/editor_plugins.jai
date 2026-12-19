@@ -27,8 +27,8 @@ plugin_rig_start :: (rig: *Plugin_Rig) {
     rig.game = create_game(.{ window = false, threads = 0 });
     rig.ui = headless(.{ width = 1400, height = 900 });
     rig.ed = create_editor(rig.game, *rig.ui, null, .{
-        layout_path = scratch_path("jacket_plugin_test_layout.json"),
-        preferences_path = scratch_path("jacket_plugin_test_preferences.json"),
+        layout_path = owned_scratch_path(rig, "layout.json"),
+        preferences_path = owned_scratch_path(rig, "preferences.json"),
         theme_dir = scratch_dir(),
         demo_scene = false,
     });
@@ -39,6 +39,8 @@ plugin_rig_stop :: (rig: *Plugin_Rig) {
     close_editor(rig.ed);
     free(*rig.ui);
     destroy_game(rig.game);
+    erase_owned_scratch(rig, "layout.json");
+    erase_owned_scratch(rig, "preferences.json");
 }
 
 // --- Commands ---
@@ -605,7 +607,7 @@ plugin_hooks_hear_of_selection_scenes_play_and_entities :: (t: *Test) {
     expect(delete_entity(ed, box));
     expect_equal(plugin_hits.destroyed, 1);
 
-    path := scratch_path("jacket_plugin_hooks.scene.json");
+    path := owned_scratch_path(t, "hooks.scene.json");
 
     expect(editor_save_scene(ed, path));
     expect_equal(plugin_hits.saved, 1);
@@ -734,7 +736,7 @@ plugin_api_reads_and_writes_components_with_undo :: (t: *Test) {
     expect(!alive(world, copy));
 
     // Scenes and assets.
-    expect(!open_scene(ed, scratch_path("jacket_no_such_scene.json")));
+    expect(!open_scene(ed, owned_scratch_path(t, "no_such_scene.json")));
     expect(!is_valid(find_mesh(ed, "no such mesh")));
     expect(!is_valid(find_material(ed, "no such material")));
     expect(!is_valid(find_texture(ed, "no such texture")));

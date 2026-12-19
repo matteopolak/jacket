@@ -25,10 +25,17 @@ small_text :: (color: Color) -> Text_Style {
     return .{ font = .SANS, size = theme().font_size - 1, color = color };
 }
 
-// A number as short text: integers whole, floats with up to three decimals.
+// A number as short text: integers whole, floats with up to three decimals and no padding.
+//
+// ```jai
+// assert(format_number(4, false) == "4");
+// assert(format_number(2.5, false) == "2.5");
+// ```
 format_number :: (value: float64, integer: bool) -> string {
     if integer return tprint("%", cast(s64) floor(value + 0.5));
-    return tprint("%", formatFloat(value, trailing_width = 3, zero_removal = .YES));
+
+    // Dropped zeros leave spaces behind so columns line up; a number in a field wants none.
+    return trim_right(tprint("%", formatFloat(value, trailing_width = 3, zero_removal = .YES)));
 }
 
 // Draws `text` vertically centred in `rect`, cut to fit with "…". Returns the width drawn.
@@ -970,7 +977,6 @@ LABEL_SHARE :: 0.38;
 
 Label_Data :: struct {
     text: string;
-    tip: string;
     indent: float;
 }
 
@@ -979,14 +985,50 @@ label_paint :: (ui: *UI_State, node: *Node) {
     draw_text_in(ui, node.rect, node.rect.x + data.indent, data.text, small_text(theme().text_muted));
 }
 
-// A label that takes its share of a row and cuts its text to fit, with the member's name and range
-// as its tooltip.
+// A name with its case and underscores ignored, to tell whether two names say the same thing.
+plain_name :: (name: string) -> string {
+    builder: String_Builder;
+    builder.allocator = temp;
+
+    for name {
+        if it == #char "_" || it == #char " " || it == #char "." continue;
+        c := ifx it >= #char "A" && it <= #char "Z" then it + 32 else it;
+        append(*builder, string.{ 1, *c });
+    }
+
+    return builder_to_string(*builder,, temp);
+}
+
+// The tooltip of a field's label: the label, the member's name
+// when that says more than the label does, and the range of a slider.
+//
+// ```jai
+// field := Field.{ name = "stats.health", label = "health", has_range = true, low = 0, high = 4 };
+// assert(field_tip(field) == "Health\nstats.health\nRange: 0 to 4");
+// ```
+field_tip :: (field: Field) -> string {
+    builder: String_Builder;
+    builder.allocator = temp;
+
+    label := pretty_name(field.label);
+
+    append(*builder, label);
+
+    if plain_name(field.name) != plain_name(label) print_to_builder(*builder, "\n%", field.name);
+
+    if field.has_range {
+        integer := field.kind == .INT;
+        print_to_builder(*builder, "\nRange: % to %", format_number(field.low, integer), format_number(field.high, integer));
+    }
+
+    return builder_to_string(*builder,, temp);
+}
+
+// A label that takes its share of a row and cuts its text to fit, with `field_tip` as its tooltip.
 field_label :: (field: Field) -> *Node {
     data := scoped_new(Label_Data);
     data.text = pretty_name(field.label);
     data.indent = field.depth * 10.0;
-
-    data.tip = intern(ifx field.has_range then tprint("%\n% to %", field.name, field.low, field.high) else field.name);
 
     node := widget(.LEAF, .CUSTOM, .{ grow = LABEL_SHARE, width = 1, height = ROW_HEIGHT });
     node.pointer = true;
@@ -997,7 +1039,7 @@ field_label :: (field: Field) -> *Node {
     };
 
     set_label(node, tprint("% label", field.name));
-    tooltip(node, tprint("%\n%", data.text, data.tip));
+    tooltip(node, field_tip(field));
 
     return node;
 }

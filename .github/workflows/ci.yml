@@ -89,6 +89,7 @@ jobs:
       tpde_matrix: ${{ steps.select.outputs.tpde_matrix }}
       direct_matrix: ${{ steps.select.outputs.direct_matrix }}
       windows_stdlib_matrix: ${{ steps.select.outputs.windows_stdlib_matrix }}
+      windows_stdlib_builds: ${{ steps.select.outputs.windows_stdlib_builds }}
       windows_native_matrix: ${{ steps.select.outputs.windows_native_matrix }}
       windows_cross_matrix: ${{ steps.select.outputs.windows_cross_matrix }}
     steps:
@@ -693,9 +694,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends gcc-multilib
           cargo build --locked -p jaic-cli -p jacket
           cd stdlib
-          grep -v '^#' ../tools/dev/i686-roots.txt | while read -r root; do
-            (cd "$root" && "$GITHUB_WORKSPACE/target/debug/jacket" test -- -target i686-unknown-linux-gnu) || exit 1
-          done
+          # `env` is the runner: jacket test refuses a target that is not the machine's without one, and the kernel starts the program.
+          bash ../tools/ci/cross_roots.sh ../tools/dev/i686-roots.txt env i686-unknown-linux-gnu
       - name: Compiler on an i686 host
         id: i686-host
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
@@ -1318,7 +1318,7 @@ jobs:
       - name: Merge the JUnit files
         run: |
           mkdir -p .work
-          find "$RUNNER_TEMP/times" -name '*.xml' | grep -q . || { echo "::error::no test-times JUnit files were uploaded"; exit 1; }
+          [[ -n "$(find "$RUNNER_TEMP/times" -name '*.xml' -print -quit)" ]] || { echo "::error::no test-times JUnit files were uploaded"; exit 1; }
           python3 tools/ci/test_times.py "$RUNNER_TEMP/times" > .work/test-times.json
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -1604,7 +1604,7 @@ jobs:
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE/target/debug/jaic" hello.jai -backend tpde -exe hello-tpde -verbose 2>&1 | tee hello.log
           grep -Eq '^ *backend +tpde' hello.log
-          ./hello-tpde | grep -qx 'Hello from TPDE!'
+          [[ "$(./hello-tpde)" == 'Hello from TPDE!' ]]
       - name: TPDE tests
         run: |
           cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test native tpde
@@ -1652,7 +1652,7 @@ jobs:
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE/target/debug/jaic" hello.jai -backend direct -exe hello-direct -verbose 2>&1 | tee hello.log
           grep -Eq '^ *backend +direct' hello.log
-          ./hello-direct | grep -qx 'Hello from direct!'
+          [[ "$(./hello-direct)" == 'Hello from direct!' ]]
       - name: direct tests
         run: |
           cargo nextest run --profile ci --locked -p jaic-cli --test native direct
@@ -2246,6 +2246,44 @@ jobs:
           python -u tools/native_libs/check_windows_time_zone.py --compiler $env:JAIC --linter $env:JAILINT --formatter target/jaifmt.exe --sdk-runtime
           $abiExit = $LASTEXITCODE
           if ($watcherExit -ne 0 -or $abiExit -ne 0) { throw 'Native File_Watcher or SDK time-zone ABI suite failed' }
+  windows-stdlib-build:
+    # The compiler and `jacket` for the `windows-stdlib` legs, built once per CPU instead of in every leg
+    # (the build is the same release one the legs used to make, several minutes each).
+    name: stdlib compiler build (windows-${{ matrix.cpu }})
+    needs: changes
+    # Empty unless `windows-stdlib` is selected (ci_changes.py).
+    if: needs.changes.outputs.windows_stdlib_builds != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.windows_stdlib_builds) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-windows
+        with:
+          leg: build-${{ strategy.job-index }}
+          cpu: ${{ matrix.cpu }}
+          triple: ${{ matrix.triple }}
+          rust-cache-key: windows-stdlib
+      - name: Build jaic with the LLVM backend and jacket
+        run: |
+          cargo build --locked --release -p jaic-cli --no-default-features --features static-llvm
+          cargo build --locked --release -p jacket
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-stdlib-compiler-${{ matrix.cpu }}
+          path: |
+            target/${{ matrix.triple }}/release/jaic.exe
+            target/${{ matrix.triple }}/release/jacket.exe
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
   windows-stdlib:
     # The stdlib runtime tests of `stdlib-runtime` on Windows (interpreter, native and native -O2),
     # in two shards like there.
@@ -2260,6 +2298,9 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.windows_stdlib_matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout }}
+    permissions:
+      contents: read
+      actions: read # wait_for_compiler.py reads the build job's state and artifact
     env:
       JAIC_STDLIB: ${{ github.workspace }}/stdlib
       # A release build: the interpreter runs the tests' programs, and a debug build of it is
@@ -2291,11 +2332,6 @@ jobs:
           cpu: ${{ matrix.cpu }}
           triple: ${{ matrix.triple }}
       - uses: ./.github/actions/native-libs-cache
-      - name: Build jaic with the LLVM backend
-        id: build
-        run: |
-          cargo build --locked --release -p jaic-cli --no-default-features --features static-llvm
-          cargo build --locked --release -p jacket
       - uses: ./.github/actions/windows-provider
         with:
           cpu: ${{ matrix.cpu }}
@@ -2307,10 +2343,18 @@ jobs:
       - name: Install Mesa's software OpenGL
         run: |
           bash tools/ci/install_ci_mesa_windows.sh ${{ matrix.cpu }} "$MESA_DIR"
-          cp "$MESA_DIR"/*.dll "$(dirname "$JAIC")/"
       - name: Prepare Bindings_Generator runtime
         # libclang and its import library beside the third-party libraries, for the generator's tests.
         run: python tools/ci/package_bindings_helpers.py --platform windows-${{ matrix.cpu }} --llvm-prefix "$LLVM_PREFIX" --out target/native-libs/windows-${{ matrix.cpu }}
+      # The leg starts together with the build job and is set up by the time the compiler is ready; the artifact's
+      # paths start at the programs' common folder, `release/`.
+      - name: Wait for the compiler `windows-stdlib-build` makes
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/wait_for_compiler.py --job "stdlib compiler build (windows-${{ matrix.cpu }})" --artifact windows-stdlib-compiler-${{ matrix.cpu }} --out "target/${{ matrix.triple }}/release" --timeout 2400
+      - name: Put Mesa's OpenGL beside the compiler
+        run: cp "$MESA_DIR"/*.dll "$(dirname "$JAIC")/"
       - name: Audio output harness
         # Builds the audio output library with warnings denied and runs the WASAPI harness; a runner
         # with no audio endpoint reports the device unavailable and still passes.
@@ -2334,9 +2378,15 @@ jobs:
           JACKET_TEST_DLLS="$(cygpath -w "$PWD/$MESA_DIR");$(cygpath -w "$PWD/target/native-libs/windows-${{ matrix.cpu }}")"
           export JACKET_TEST_DLLS
           PYTHONPATH=tools python -B tools/portable/build_portable.py data
-          "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json || status=1
-          "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json --interp || status=1
-          "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json -- -O2 || status=1
+          # What the other steps of each x64 shard take (the stdlib runtime step, which splits by position, and the
+          # first shard's audio, TOML and built examples and the fourth's interpreted ones), in tests: there is no
+          # recorded time table yet, so every test weighs one, and a test takes about 0.76 s over the three runs.
+          # Averages of two measured runs, to refresh with them.
+          reserve=(--partition-reserve 1=526 --partition-reserve 2=467 --partition-reserve 3=338 --partition-reserve 4=566 --partition-reserve 5=395)
+          if [[ "${{ matrix.cpu }}" != x64 || "${{ matrix.shard }}" != */5 ]]; then reserve=(); fi  # measured for the fast tier's five shards
+          "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json "${reserve[@]}" || status=1
+          "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json "${reserve[@]}" --interp || status=1
+          "$jacket" test -q --needs display --partition "time:${{ matrix.shard }}" --partition-times tools/ci/test-times.json "${reserve[@]}" -- -O2 || status=1
           exit $status
       - name: Example project tests
         # The tests of examples/ and the README's project: built on the first shard, interpreted on the

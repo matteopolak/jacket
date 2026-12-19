@@ -307,7 +307,7 @@ END
 
 // Builds the dock, the toolbar and every pane into the editor's UI.
 build_editor_ui :: (ed: *Editor) {
-    ed.theme = default_theme();
+    ed.theme = editor_theme();
     ed.dock = create_dock(ed.ui);
     ed.on_raw_change = .{ editor_raw_changed, ed };
 
@@ -337,6 +337,8 @@ editor_build :: (ed: *Editor) {
 
     for pane: EDITOR_PANES dock_pane(ed.dock, pane.id, pane.title, ed, pane.build);
     for ed.plugins.panes dock_pane(ed.dock, it.id, it.title, it, ed.plugins.pane_build);
+
+    dock_central(ed.dock, "viewport"); // the viewport takes the space a bigger window gives
 
     for column(.{ grow = 1 }) {
         build_menu_bar(ed);
@@ -394,6 +396,7 @@ editor_global_key :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
 
     if event.kind != .KEY || event.repeat return false;
     if palette_key(ed, event.key) return true;
+    if zoom_shortcut(ed, event.key, event.mods) return true;
     if browser_has_focus(ed) return false;
     if ui.focus && (ui.focus.role == .TEXT_FIELD || ui.focus.role == .TEXT_EDITOR) return false;
 

@@ -31,6 +31,10 @@
 create_process :: (process: *Process, args: ..string, working_directory := "", capture_and_return_output := false, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED, kill_process_if_parent_exits := true) -> success: bool {
     if args.count == 0 || args[0].count == 0 || process.pid != 0 return false;
 
+    environment := child_environment();
+
+    if !valid_overrides(environment) return false;
+
     handles: Launch_Handles;
 
     defer cleanup_handles(*handles);
@@ -51,7 +55,10 @@ create_process :: (process: *Process, args: ..string, working_directory := "", c
     directory := to_c_string(working_directory);
 
     defer free(directory);
-    pid, code := spawn_child(handles, argv.data, directory, working_directory.count > 0);
+    envp := merged_environment(environment);
+
+    defer free_merged_environment(*envp);
+    pid, code := spawn_child(handles, argv.data, envp.entries.data, directory, working_directory.count > 0);
 
     if code != 0 {
         Posix_Api_Set_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) code);
@@ -254,6 +261,99 @@ release_lifeline :: (state: *Process_State) {
     protected_write(watcher_pipe, text.data, text.count);
 }
 
+// The inherited environment with `overrides` ("NAME=value") replacing or added to it, as the `envp` of a child. `entries` is null
+// ended; the inherited entries are this program's own strings, and only `owned` are to be freed.
+Merged_Environment :: struct {
+    entries: [..] *u8;
+    owned: [..] *u8;
+}
+
+// Whether every override has a name and an `=`, the shape `merged_environment` reads.
+valid_overrides :: (overrides: [] string) -> bool {
+    for overrides {
+        if override_name_length(it) <= 0 return false;
+    }
+
+    return true;
+}
+
+// The length of the name in "NAME=value", `-1` when there is no `=`. A leading `=` makes the name empty.
+override_name_length :: (override: string) -> s64 {
+    for override {
+        if it == #char "=" return it_index;
+    }
+
+    return -1;
+}
+
+// The "NAME" of "NAME=value".
+name_of :: (override: string) -> string {
+    name := override;
+    name.count = override_name_length(override);
+
+    return name;
+}
+
+merged_environment :: (overrides: [] string) -> Merged_Environment {
+    merged: Merged_Environment;
+    current := current_environment();
+    index := 0;
+
+    while current && current[index] {
+        entry := current[index];
+        index += 1;
+
+        if !overrides.count || !is_overridden(entry, overrides) array_add(*merged.entries, entry);
+    }
+
+    for override, i: overrides {
+        // The last of two with one name wins.
+        later := false;
+        name := name_of(override);
+
+        for j: i + 1..overrides.count - 1 {
+            if name_of(overrides[j]) == name later = true;
+        }
+
+        if later continue;
+
+        text := to_c_string(override);
+
+        array_add(*merged.owned, text);
+        array_add(*merged.entries, text);
+    }
+
+    array_add(*merged.entries, cast(*u8) null);
+
+    return merged;
+}
+
+free_merged_environment :: (merged: *Merged_Environment) {
+    for merged.owned free(it);
+
+    array_free(merged.owned);
+    array_free(merged.entries);
+}
+
+// Whether the inherited "NAME=value" `entry` is replaced by one of `overrides`.
+is_overridden :: (entry: *u8, overrides: [] string) -> bool {
+    for override: overrides {
+        length := override_name_length(override);
+        same := true;
+
+        for 0..length - 1 {
+            if entry[it] != override[it] {
+                same = false;
+                break;
+            }
+        }
+
+        if same && entry[length] == #char "=" return true;
+    }
+
+    return false;
+}
+
 #scope_file
 Launch_Handles :: struct {
     input: [2] s32 = .[-1, -1];
@@ -412,7 +512,7 @@ register_watch :: (pid: Posix_Api_Types.pid_t) -> bool {
     }
 }
 
-// The environment the child starts with: this program's own.
+// The environment a child starts with when it is given none of its own: this program's own.
 current_environment :: () -> **u8 {
     #if OS == .MACOS return c_environment_location().*;
     else return Posix_Api_Files.environ;
@@ -423,7 +523,7 @@ current_environment :: () -> **u8 {
     // start through a pipe that closes on `exec`, so `exec` working is the pipe closing with nothing in it. `posix_spawn` could not
     // say: it reports a failed `exec` through memory the child shares with its parent, which an emulator that runs the child as a
     // plain `fork` (qemu-user) does not share, and the NDK's headers for the lowest API level the library supports have none.
-    spawn_child :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
+    spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
         report: [2] s32 = .[-1, -1];
 
         if !new_pipe(*report) return 0, cast(s32) Posix_Api_Errno.errno();
@@ -440,7 +540,7 @@ current_environment :: () -> **u8 {
         }
 
         if pid == 0 {
-            child_start(handles, report[1], argv, directory, change_directory);
+            child_start(handles, report[1], argv, envp, directory, change_directory);
             Posix_Api_Files._exit(127);
         }
 
@@ -472,13 +572,17 @@ current_environment :: () -> **u8 {
 
     // In the copy: the descriptors the program is given, its directory, and the program. Returns only when starting it failed, having
     // told the parent why.
-    child_start :: (handles: Launch_Handles, report: s32, argv: **u8, directory: *u8, change_directory: bool) #no_context {
+    child_start :: (handles: Launch_Handles, report: s32, argv: **u8, envp: **u8, directory: *u8, change_directory: bool) #no_context {
         ok := become(handles.input[0], 0);
 
         if ok && handles.output[1] >= 0 ok = become(handles.output[1], 1);
         if ok && handles.error[1] >= 0 ok = become(handles.error[1], 2);
         if ok && change_directory ok = Posix_Api_Files.chdir(directory) == 0;
-        if ok Posix_Api_Files.execvp(argv[0], argv);
+
+        if ok {
+            Posix_Api_Files.environ = envp; // this copy of the program is the child's alone
+            Posix_Api_Files.execvp(argv[0], argv);
+        }
 
         code := cast(s32) Posix_Api_Errno.errno();
 
@@ -495,7 +599,7 @@ current_environment :: () -> **u8 {
 } else {
     // Starts the program with the pipes as its standard streams, in `directory` when asked, and returns its id and `0`, or `0` and
     // the error number. Nothing here runs in a copy of this program: the system starts the new program itself.
-    spawn_child :: (handles: Launch_Handles, argv: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
+    spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
         actions: Posix_Api_Process.posix_spawn_file_actions_t;
         code := Posix_Api_Process.posix_spawn_file_actions_init(*actions);
 
@@ -513,7 +617,7 @@ current_environment :: () -> **u8 {
 
         pid: Posix_Api_Types.pid_t;
 
-        code = Posix_Api_Process.posix_spawnp(*pid, argv[0], *actions, null, argv, current_environment());
+        code = Posix_Api_Process.posix_spawnp(*pid, argv[0], *actions, null, argv, envp);
 
         return pid, code;
     }

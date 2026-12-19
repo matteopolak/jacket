@@ -105,6 +105,26 @@ macOS uses one NSMenu per application. Predicates answer AppKit's `validateMenuI
 
 `update_events` wraps `Input.update_window_events`. On macOS it filters AppKit's event retrieval for the length of the pump; on Windows it subclasses the window procedure; on Linux it sets a filter that `Input` offers each X11 event to, for the length of the pump. Programs that never import this module keep the plain `Input` behaviour.
 
+## Mouse cursor
+
+`set_mouse_cursor(window, cursor)` shows an arrow, an I-beam, a horizontal or vertical resize cursor or a pointing hand over the content of a window. `get_mouse_cursor(window)` returns the last shape set. Call it when the wanted shape changes; the shape stays across pointer moves.
+
+- macOS: a cursor rectangle over the content view, which AppKit re-applies as the pointer moves.
+- Windows: the window answers `WM_SETCURSOR` over its client area.
+- Linux: the X11 window cursor.
+
+[UI](ui.md) sets it from the node under the pointer: a node's own `cursor`, else a hand for any node with `on_click` or `on_double_click`.
+
+## Integrated title bar
+
+`set_integrated_title_bar(window, hit)` makes the title bar part of the window's content and returns a `Title_Insets` with the space the system's controls take. `hit` answers `Window_Hit.CAPTION` for the part that drags the window, `MAXIMIZE`, `MINIMIZE` or `CLOSE` over the program's own buttons, and `CLIENT` elsewhere.
+
+- macOS: the content view runs under a transparent title bar with no title, and the traffic lights stay on top. A press on the caption drags the window and a double click zooms it. `left` is the width the traffic lights take.
+- Windows: the frame goes into the client area, keeping its shadow. The window answers `WM_NCCALCSIZE` and `WM_NCHITTEST`, so the caption drags, the edges resize and a `MAXIMIZE` point shows the Windows 11 snap layouts. The program draws the buttons and runs them through `window_action`. Hover reaches the UI through its pointer polling, and a press and release on the maximize button (non-client messages) are sent on as a left click, so it highlights and acts like the others and the snap layouts still show.
+- Linux: the system keeps its title bar and the insets are zero.
+
+`window_action(window, action)` minimizes, maximizes or restores, and closes a window. `resolve_window_hit` combines the resize edges with the program's answer.
+
 ## Text composition
 
 `set_text_input_rect(window, enabled, x, y, height)` turns IME input on and places the candidate window at a caret, in top-left window points. Turning it off cancels marked text.

@@ -685,3 +685,34 @@ editor_assets_list_and_assign :: (t: *Test) {
     expect(get(*game.world, box, Mesh_Renderer).material == default_material(game));
     expect_equal(asset_total(game), 4);
 } @test
+
+// Fields with and without a range, for the label tooltips.
+Tipped :: struct {
+    ambient: float = 1; @range(0,4)
+    plain: int;
+    spread: float = 0.5; @range(0,2.5)
+    sky_color: Color;
+}
+
+editor_field_tooltips_say_only_what_is_new :: (t: *Test) {
+    // The name repeats the label, so only the range follows it.
+    expect_equal(field_tip(editor_field(Tipped, "ambient")), "Ambient\nRange: 0 to 4");
+    expect_equal(field_tip(editor_field(Tipped, "plain")), "Plain");
+    expect_equal(field_tip(editor_field(Tipped, "sky_color")), "Sky Color");
+
+    // Numbers are written without trailing zeros.
+    expect_equal(field_tip(editor_field(Tipped, "spread")), "Spread\nRange: 0 to 2.5");
+
+    // A nested member shows the path that leads to it.
+    nested := Field.{ name = "stats.health", label = "health" };
+
+    expect_equal(field_tip(nested), "Health\nstats.health");
+} @test
+
+editor_numbers_are_written_without_padding :: (t: *Test) {
+    expect_equal(format_number(0, false), "0");
+    expect_equal(format_number(4, false), "4");
+    expect_equal(format_number(2.5, false), "2.5");
+    expect_equal(format_number(0.125, false), "0.125");
+    expect_equal(format_number(-3, true), "-3");
+} @test
