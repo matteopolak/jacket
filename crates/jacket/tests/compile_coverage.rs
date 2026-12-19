@@ -116,3 +116,62 @@ fn a_line_after_an_assert_is_covered_when_it_runs() {
         );
     }
 }
+
+/// The lines a copy made by `fork` runs before it replaces itself with another program count: the
+/// library starts programs that way, and the copy never reaches the exit that writes the report.
+#[test]
+fn lines_run_by_a_forked_copy_are_covered() {
+    if cfg!(windows) {
+        test_support::toolchain::skip("native coverage is supported on macOS and Linux hosts only");
+        return;
+    }
+
+    if test_support::toolchain::require("llvm-dwarfdump").is_none() {
+        return;
+    }
+
+    let root = scratch("coverage-forked-copy");
+    let Some(exe) = archive(&root) else {
+        return;
+    };
+    let project = root.join("project");
+
+    std::fs::create_dir_all(project.join("tests")).unwrap();
+    std::fs::write(
+        project.join("module.jai"),
+        "libc :: #library,system \"c\";\nfork :: () -> s32 #foreign libc;\n_exit :: (code: s32) #foreign libc;\nwaitpid :: (pid: s32, status: *s32, options: s32) -> s32 #foreign libc;\nonly_in_the_copy :: () -> s64 {\n    x: s64 = 41;\n    x += 1;\n    return x;\n}\nrun_in_a_copy :: () {\n    pid := fork();\n    if pid == 0 {\n        only_in_the_copy();\n        _exit(0);\n    }\n    status: s32;\n    waitpid(pid, *status, 0);\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        project.join("tests/check.jai"),
+        "#import \"Extensions/Testing\";\n#import \"project\";\ncheck :: () { run_in_a_copy(); expect(true); } @test\n",
+    )
+    .unwrap();
+    let out = jacket(
+        &exe,
+        &project,
+        &["test", "--coverage", "--coverage-out", "coverage.lcov"],
+    );
+
+    assert!(
+        out.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report = std::fs::read_to_string(project.join("coverage.lcov"))
+        .unwrap()
+        .replace('\\', "/");
+    let own = report
+        .split("end_of_record")
+        .find(|record| record.contains("/module.jai\n"))
+        .unwrap();
+
+    for line in 6..=8 {
+        assert!(
+            own.lines()
+                .any(|l| l.starts_with(&format!("DA:{line},")) && !l.ends_with(",0")),
+            "line {line} ran in the copy: {own}"
+        );
+    }
+}
