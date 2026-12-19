@@ -287,6 +287,11 @@ fn catalogue_programs_run_or_reject_as_recorded() {
             Reject("member `original_context_value` is declared more than once"),
         ),
         ("metaprograms/binary-result-type.jai", &[], Run(0, "")),
+        (
+            "metaprograms/binary-result-type-procedure-cast.jai",
+            &[],
+            Run(0, ""),
+        ),
         ("metaprograms/constant-array-address.jai", &[], Run(0, "")),
         ("metaprograms/context-import-late.jai", &[], Run(0, "ok\n")),
         (

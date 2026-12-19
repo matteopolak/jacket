@@ -73,6 +73,27 @@ fn implicit_then_expr(cond: &ast::Expr) -> Option<&ast::Expr> {
 const EXPR_POLL_INTERVAL: u8 = 63;
 
 impl Compiler {
+    /// A procedure name casts like the procedure value it denotes, and has that value's type as
+    /// an expression (`cast(*void) Module.procedure`).
+    fn cast_procedure_operand(
+        &mut self,
+        f: &mut FnCtx,
+        op: Operand,
+        span: crate::source::Span,
+    ) -> Result<Operand> {
+        let Operand::Procs(_) = op else {
+            return Ok(op);
+        };
+        let (ty, val) = self.rvalue(f, op, span)?;
+
+        self.record_expression_type(f, span, ty, false);
+
+        Ok(Operand::Value {
+            ty,
+            val,
+        })
+    }
+
     /// Checks `expr` in `scope`, emits its code into `f` and returns what it denotes: a value, place, constant, type, procedure set, module and so on. `expected` is the type the context wants, if known; it guides literals and inference.
     ///
     /// Every so often it asks whether the check should stop (see [`Compiler::check_not_stopped`]).
@@ -705,6 +726,7 @@ impl Compiler {
                     self.reject_procedure_cast_to_integer(span, target);
                 }
 
+                let op = self.cast_procedure_operand(f, op, value.span)?;
                 let op = if flags.no_check || flags.truncate || flags.force {
                     op
                 } else {
