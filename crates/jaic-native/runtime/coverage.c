@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <time.h>
 #include <unistd.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
@@ -43,9 +44,21 @@ static struct test { char *name; struct range *ranges; size_t count, capacity; }
 static size_t test_count, test_capacity;
 static struct test *open_test;
 // Tests may call the runner from several threads: the marks and the final report take this lock
-// (a spinlock, so the runtime needs no thread library).
+// (a spinlock, so the runtime needs no thread library). A thread that waits spins briefly, then
+// sleeps for longer each time: spinning without end can starve the thread that holds the lock
+// when the machine is busy (the waiters run at a better priority than the holder), and no
+// thread then makes progress.
 static volatile char marks_lock;
-static void lock_marks(void) { while (__atomic_test_and_set(&marks_lock, __ATOMIC_ACQUIRE)) {} }
+static void lock_marks(void) {
+    long wait_ns = 0;
+    for (int spins = 0; __atomic_test_and_set(&marks_lock, __ATOMIC_ACQUIRE); spins++) {
+        while (__atomic_load_n(&marks_lock, __ATOMIC_RELAXED) && spins++ < 64) {}
+        if (spins < 64) continue;
+        wait_ns = wait_ns ? (wait_ns < 1000000 ? 2 * wait_ns : wait_ns) : 1000;
+        struct timespec pause = {0, wait_ns};
+        nanosleep(&pause, NULL);
+    }
+}
 static void unlock_marks(void) { __atomic_clear(&marks_lock, __ATOMIC_RELEASE); }
 
 #ifndef __APPLE__
