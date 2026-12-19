@@ -14,6 +14,7 @@ stdin. It never runs cargo: it fails when a pushed commit changes Rust and its t
 of a passing `check` covering those packages.
 """
 
+import importlib.util
 import json
 import os
 import platform
@@ -405,6 +406,22 @@ def native_lib_folders(probes: list[Path]) -> list[Path] | None:
     return [*probes, *given, build_native_libs.output_dir()]
 
 
+def test_font() -> Path | None:
+    """The font the text tests draw with: the pinned DejaVu Sans, as in CI, downloaded once. The tests check
+    that font's glyphs, so a `JAIC_TEST_FONT_PATH` in the environment is replaced.
+
+    None, after saying why, when it cannot be fetched."""
+    try:
+        spec = importlib.util.spec_from_file_location("font_fetch", ROOT / "tools/conformance/font/fetch.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.fetch()
+    except (OSError, SystemExit) as error:
+        print(f"pre-push: the test font is not available ({error}); run `python3 {ROOT / 'tools/conformance/font/fetch.py'}` "
+              "with network access", file=sys.stderr)
+        return None
+
+
 def stdlib_tests(files: list[str]) -> int:
     """`jacket test` on the modules holding `files`, natively, with the checkout's debug jaic and jacket.
 
@@ -426,9 +443,13 @@ link error."""
     folders = native_lib_folders(probes)
     if folders is None:
         return 1
+    font = test_font()
+    if font is None:
+        return 1
     env = dict(os.environ, JAIC_STDLIB=str(ROOT / "stdlib"), JAIC_NATIVE_LIBS=os.pathsep.join(map(str, folders)),
-               PATH=f"{cargo_binary('jaic').parent}{os.pathsep}{os.environ['PATH']}")
-    command = [str(cargo_binary("jacket")), "test", "-q", *(arg for root in roots for arg in ("--path", root))]
+               JAIC_TEST_FONT_PATH=str(font), PATH=f"{cargo_binary('jaic').parent}{os.pathsep}{os.environ['PATH']}")
+    command = [str(cargo_binary("jacket")), "test", "-q", "--needs", "test_font",
+               *(arg for root in roots for arg in ("--path", root))]
     result = subprocess.run(command, cwd=ROOT, env=env)
     if result.returncode:
         print("pre-push: stdlib tests failed; fix them or push with --no-verify", file=sys.stderr)

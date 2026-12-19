@@ -33,7 +33,7 @@
         expect_equal(run.clusters[1].start, 0);
         expect(run.clusters[0].rtl && run.clusters[1].rtl);
         expect(run.clusters[0].x < run.clusters[1].x);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     // The pair adjustment is what the shaper does to the pair, so measuring a string, drawing it and the
     // adjustment agree whichever table (GPOS or `kern`) the font keeps its kerning in.
@@ -66,7 +66,7 @@
 
         expect_equal(starts, int.[0, 1, 2, 5, 3]);
         expect(!run.clusters[0].rtl && run.clusters[4].rtl);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     a_font_without_a_letter_borrows_it_from_the_default_font :: () {
         text: Text_System;
@@ -88,7 +88,7 @@
         expect(run.glyphs[1].glyph.visible);
         expect_near(run.glyphs[1].glyph.advance, alone.glyphs[0].glyph.advance, 0.001);
         expect_near(run.glyphs[1].glyph.width, alone.glyphs[0].glyph.width, 0.001);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     lam_and_alef_join_into_one_glyph :: () {
         text: Text_System;
@@ -102,7 +102,7 @@
         expect_equal(run.clusters[0].start, 0);
         expect_equal(run.clusters[0].end, 4);
         expect_equal(run.glyphs.count, 1);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     a_combining_mark_shares_its_letter_cluster :: () {
         text: Text_System;
@@ -119,7 +119,7 @@
 
         // The accent sits over the x, not after it.
         expect(run.glyphs[1].x < run.clusters[1].x);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     carets_in_right_to_left_text_start_on_the_right :: () {
         text: Text_System;
@@ -136,7 +136,7 @@
 
         expect_equal(index_at_x(*text, hebrew, style, width + 5), 0);
         expect_equal(index_at_x(*text, hebrew, style, -5), hebrew.count);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     the_caret_steps_through_mixed_text_in_screen_order :: () {
         text: Text_System;
@@ -166,7 +166,7 @@
 
         expect(moved);
         expect_equal(back, 5);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     a_range_across_a_change_of_direction_shows_in_two_stretches :: () {
         text: Text_System;
@@ -185,7 +185,7 @@
         require(extents.count == 2);
         expect(extents[0].x < extents[1].x);
         expect_near(extents[1].x + extents[1].width, text_width(*text, line, style), 0.01);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     a_measured_character_is_its_shaped_width :: () {
         text: Text_System;
@@ -195,7 +195,7 @@
 
         expect_equal(glyph_advance(*text, #char "m", style), text_width(*text, "m", style));
         expect(text_width(*text, "mm", style) > text_width(*text, "m", style));
-    } @test
+    } @test @needs(.TEST_FONT)
 }
 
 #import "Basic";

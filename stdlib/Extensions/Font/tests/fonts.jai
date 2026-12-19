@@ -52,7 +52,7 @@
         expect(!no_face);
         expect(!no_file);
         expect_equal(text.fonts.count, count);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     // A font already loaded from a path is found again without reading the file: here the file is gone.
     loading_a_path_again_does_not_read_the_file :: (t: *Test) {
@@ -83,7 +83,7 @@
 
         expect(again);
         expect(second == first);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     a_loaded_font_is_named_by_its_handle_and_can_be_a_default :: (t: *Test) {
         text: Text_System;
@@ -102,7 +102,7 @@
 
         set_default_font(*text, .SANS, font);
         expect_equal(text_width(*text, "im", .{ size = 20 }), text_width(*text, "im", style));
-    } @test
+    } @test @needs(.TEST_FONT)
 
     font_info_reads_the_names_weight_and_permission :: (t: *Test) {
         path := test_font_path();
@@ -150,7 +150,7 @@
 
         expect(!missing);
         expect(!garbage);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     every_fs_type_value_has_one_decision :: (t: *Test) {
         Case :: struct {
@@ -262,7 +262,7 @@
 
         expect_equal(empty.families.count, 0);
         expect(system_font_folders().count > 0);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     add_test_face :: (family: *Font_Family, weight: int, italic: bool) {
         array_add(*family.faces, .{ file = copy_string("a.ttf"), family = copy_string(family.name), style = copy_string("x"), weight = weight, italic = italic });
@@ -387,7 +387,7 @@
 
         expect(!space.visible);
         expect(space.advance > 0);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     a_missing_glyph_draws_notdef :: (t: *Test) {
         text: Text_System;
@@ -417,7 +417,7 @@
         // Fallbacks are searched first; adding the font as its own fallback changes nothing.
         add_fallback(*text, font);
         expect_equal(get_sdf_glyph(*text, 0x10FFFE, font).width, first.width);
-    } @test
+    } @test @needs(.TEST_FONT)
 
     a_font_with_no_glyphs_gives_empty_sdf_glyphs :: (t: *Test) {
         text: Text_System;
