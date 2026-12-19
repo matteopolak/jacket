@@ -103,9 +103,9 @@
         "instructions": 227177207
       },
       "editor/check": {
-        "alloc_blocks": 1320346,
-        "alloc_bytes": 276743446,
-        "instructions": 1789978948
+        "alloc_blocks": 1580674,
+        "alloc_bytes": 327750998,
+        "instructions": 2181215238
       },
       "game2d/game/check": {
         "alloc_blocks": 1376269,
