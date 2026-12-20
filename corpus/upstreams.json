@@ -7426,7 +7426,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-serialize-build", "path": "jai-toolbox--mwe_serialize/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-serialize-build", "disabled": "needs-older-version: src/main.jai:73 calls `size_when_serialized`, which tbx's serialize module renamed to `serialized_size` after the commit this example records.", "path": "jai-toolbox--mwe_serialize/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
