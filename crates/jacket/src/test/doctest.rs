@@ -307,11 +307,24 @@ pub(crate) fn has_main(code: &str) -> bool {
         .any(|l| !l.starts_with([' ', '\t']) && declared(l) == Some("main"))
 }
 
+/// Whether `code` imports `module`, as `#import "M";` or under a name, `App :: #import "M"(...);`.
 fn imports(code: &str, module: &str) -> bool {
     code.lines().any(|l| {
         let l = l.trim();
-        l.starts_with("#import") && l.contains(&format!("\"{module}\""))
+        let import = match l.split_once("::") {
+            Some((name, rest)) if is_identifier(name.trim()) => rest.trim_start(),
+            _ => l,
+        };
+
+        import.starts_with("#import") && import.contains(&format!("\"{module}\""))
     })
+}
+
+fn is_identifier(text: &str) -> bool {
+    text.chars()
+        .next()
+        .is_some_and(|c| c.is_alphabetic() || c == '_')
+        && text.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
 
 /// The program that runs `block` of the library `module`, and for each of its lines the doc comment line it came from (0 for a line
@@ -1128,5 +1141,31 @@ mod tests {
         assert!(!text.contains("#import \"M\";\n#import \"M\""));
         assert!(text.contains("main :: () {}\n"));
         assert!(text.contains("{\n    main();\n}"));
+    }
+
+    #[test]
+    fn a_named_import_of_the_module_is_not_imported_again() {
+        // The module asserts on its parameters, so a second import with the defaults would fail the example.
+        let block = Block {
+            name: "M#1".into(),
+            file: "/m/module.jai".into(),
+            line: 4,
+            code: "App :: #import \"M\"(MAIN = run);\nmain :: () {}\nrun :: () {}\n".into(),
+            mode: Mode::Run,
+            options: TestOptions::default(),
+            problems: Vec::new(),
+        };
+        let text = generate(&block, "M").0;
+
+        assert_eq!(text.matches("#import \"M\"").count(), 1, "{text}");
+        assert!(text.contains("App :: #import \"M\"(MAIN = run);"));
+
+        // A declaration that only mentions the module is not an import of it.
+        let other = Block {
+            code: "name :: \"#import M\";\nmain :: () {}\n".into(),
+            ..block
+        };
+
+        assert!(generate(&other, "M").0.contains("#import \"M\";\n"));
     }
 }
