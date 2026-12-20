@@ -74,6 +74,7 @@ DEPENDENCIES = (
     # Submodules of pinned projects, at the commit the consumer records.
     "tonadr1022/jai-sdl3",
     "tonadr1022/jai-box2d",
+    "mattiebw/slang-jai",
     "4iwen/jassimp",
     "4iwen/jai-imgui",
     "4iwen/toml-jai",
@@ -586,6 +587,8 @@ SUBMODULE_SOURCES = {
     "jai-toolbox/array": ("jai-toolbox/tbx", "array"),
     "jai-toolbox/sort": ("jai-toolbox/tbx", "sort"),
     "overlord-systems/jai-sdl3": ("acgollapalli/Kingdom-Core", "modules/sdl3"),
+    # Tremble's fork of slang-jai, at the commit it records.
+    "mattiebw/slang-jai": ("mattiebw/Tremble", "Modules/slang-jai"),
 }
 # Repositories of which only these path prefixes are taken (plus licenses and READMEs): Tracy's
 # profiler GUI, server and bundled libraries are not needed to build its client library.
@@ -683,6 +686,13 @@ MODULE_LINKS = (
     ("WeirdBirds--Jay/modules/tracy", "WeirdBirds--tracy"),
     ("WeirdBirds--Jay/engine/sgpu", "WeirdBirds--sgpu"),
     ("acgollapalli--Kingdom-Core/modules/sdl3", "overlord-systems--jai-sdl3"),
+    # Tremble's Modules/ submodules. jaison and jai-sdl3 are pinned at the commits their other consumers record.
+    ("mattiebw--Tremble/Modules/jaison", "rluba--jaison"),
+    ("mattiebw--Tremble/Modules/jai-sdl3", "overlord-systems--jai-sdl3"),
+    ("mattiebw--Tremble/Modules/assimp-jai", "asmvik--assimp-jai"),
+    ("mattiebw--Tremble/Modules/slang-jai", "mattiebw--slang-jai"),
+    ("mattiebw--Tremble/Modules/JaiSteamworks", "kujukuju--JaiSteamworks"),
+    ("mattiebw--Tremble/Modules/jai-box3d", "mattiebw--jai-box3d"),
     ("acgollapalli--Kingdom-Core/modules/jai-crypto", "smari--jai-crypto"),
     ("candtechsoftware--jai-format/modules/jai_parser", "SogoCZE--jai_parser"),
     ("cjmines--server/src/tbx", "jai-toolbox--tbx"),

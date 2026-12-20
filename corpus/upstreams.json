@@ -9403,7 +9403,7 @@
       "selection": "recent-source",
       "file_count": 100,
       "cases": [
-        {"id": "tremble-build", "disabled": "unpinned-dependency: Tremble.jai:444-446 imports `jaison` and `slang-jai`, submodules of Modules/ that are not pinned.", "path": "mattiebw--Tremble/Tremble.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "tremble-build", "disabled": "needs-native-lib: Tremble.jai:205-220 copies libSDL3 and the other prebuilt libraries from Modules/*/bin, binaries the corpus never pins.", "path": "mattiebw--Tremble/Tremble.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -9475,6 +9475,14 @@
         {"id": "inventory-jai-examples-uaf", "path": "nathany--jai-examples/bad_code/memory/uaf/uaf.jai", "mode": "check", "review": "pending"},
         {"id": "inventory-jai-examples-leak", "path": "nathany--jai-examples/bad_code/memory/leak/leak.jai", "mode": "check", "review": "pending"}
       ]
+    },
+    {
+      "repository": "mattiebw/slang-jai",
+      "revision": "e9e2f64fdd6fe2e07733d40bb89475c4d60d6bde",
+      "latest_jai_change": "2026-09-24T23:52:35+01:00",
+      "source_of_truth": "https://github.com/mattiebw/slang-jai/tree/e9e2f64fdd6fe2e07733d40bb89475c4d60d6bde",
+      "selection": "recent-source",
+      "file_count": 28
     }
   ]
 }
