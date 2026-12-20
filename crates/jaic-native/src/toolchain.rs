@@ -1,4 +1,5 @@
 //! The machine's tools, found by `jaic-toolchain`, as commands to run.
+use std::path::Path;
 use std::process::Command;
 
 use jaic::target::Target;
@@ -39,7 +40,7 @@ pub(crate) fn report(verb: &str, found: &Found, lookup: &Lookup, target: Option<
     let cross = target.is_some_and(|target| target != host_target(lookup.host));
 
     let text = if verb == "Linker" {
-        linker_text(found, lookup)
+        linker_text(found, lookup, &[])
     } else {
         found.describe(lookup)
     };
@@ -51,11 +52,32 @@ pub(crate) fn report(verb: &str, found: &Found, lookup: &Lookup, target: Option<
     }
 }
 
+/// [`report`] for the linker of a link whose arguments are `args`: the note names the linker
+/// those arguments make the driver start (`-fuse-ld=lld` is `lld`).
+pub(crate) fn report_linker<'a>(
+    found: &Found,
+    lookup: &Lookup,
+    target: Option<Target>,
+    args: impl IntoIterator<Item = &'a std::ffi::OsStr>,
+) {
+    let cross = target.is_some_and(|target| target != host_target(lookup.host));
+    let flags = jaic_toolchain::linker_name::selecting_flags(
+        args.into_iter()
+            .map(|arg| arg.to_string_lossy().into_owned()),
+    );
+
+    jaic::progress::tool("Linker", &linker_text(found, lookup, &flags), cross);
+
+    if let Some(sysroot) = &found.sysroot {
+        jaic::progress::tool("Sysroot", &sysroot.describe(lookup), cross);
+    }
+}
+
 /// The linker as a status line names it: the one that runs, then the driver that starts it
 /// (`ld 1167.5 (Apple) via cc 21.0.0`), then how it was chosen. Programs that do not say fall
 /// back to [`Found::describe`].
-fn linker_text(found: &Found, lookup: &Lookup) -> String {
-    let Some(note) = linker_note_cached(found, lookup) else {
+fn linker_text(found: &Found, lookup: &Lookup, flags: &[String]) -> String {
+    let Some(note) = linker_note_cached(found, lookup, flags) else {
         return found.describe(lookup);
     };
 
@@ -71,8 +93,8 @@ const REMEMBERED: usize = 64;
 /// The note for `found`, from the cache file beside the toolchains when this program (same
 /// path, arguments, size and modification time) has been asked before: asking runs the program
 /// twice, and a build should not.
-fn linker_note_cached(found: &Found, lookup: &Lookup) -> Option<String> {
-    let key = cache_key(found)?;
+fn linker_note_cached(found: &Found, lookup: &Lookup, flags: &[String]) -> Option<String> {
+    let key = cache_key(found, flags)?;
     let file = lookup
         .host
         .cache_root()
@@ -86,7 +108,7 @@ fn linker_note_cached(found: &Found, lookup: &Lookup) -> Option<String> {
         return Some(note.to_string());
     }
 
-    let note = found.linker_note(lookup)?;
+    let note = found.linker_note(lookup, flags)?;
 
     if let Some(file) = file {
         let before = std::fs::read_to_string(&file).unwrap_or_default();
@@ -104,7 +126,7 @@ fn linker_note_cached(found: &Found, lookup: &Lookup) -> Option<String> {
 
 /// What identifies a linker program: where it is, how the driver is started, and which build of
 /// it is there.
-fn cache_key(found: &Found) -> Option<String> {
+fn cache_key(found: &Found, flags: &[String]) -> Option<String> {
     let meta = std::fs::metadata(&found.program).ok()?;
     let modified = meta
         .modified()
@@ -116,14 +138,24 @@ fn cache_key(found: &Found) -> Option<String> {
         .args
         .iter()
         .map(|arg| arg.to_string_lossy().into_owned())
+        .chain(flags.iter().cloned())
         .collect();
 
-    Some(format!(
-        "{}|{}|{}|{modified}",
-        found.program.display(),
-        args.join(" "),
-        meta.len()
-    ))
+    Some(key_of(&found.program, &args, meta.len(), modified))
+}
+
+/// The cache key of a linker program with `args` (the driver's own and the link's linker-choosing
+/// ones), `length` bytes long and last changed at `modified`.
+///
+/// ```text
+/// key_of("/usr/bin/cc", ["-fuse-ld=lld"], 100, 7) == "/usr/bin/cc|-fuse-ld=lld|100|7"
+/// ```
+fn key_of(program: &Path, args: &[String], length: u64, modified: u64) -> String {
+    format!(
+        "{}|{}|{length}|{modified}",
+        program.display(),
+        args.join(" ")
+    )
 }
 
 /// The note stored for `key` in the cache file's `text`: one `key<TAB>note` per line.
@@ -174,6 +206,60 @@ mod tests {
             remembered(&text, "/usr/bin/cc||10|5"),
             Some("lld 21.1 via cc")
         );
+    }
+
+    #[test]
+    fn the_key_tells_apart_the_flags_that_choose_the_linker() {
+        let key = |args: &[&str]| {
+            key_of(
+                Path::new("/usr/bin/cc"),
+                &args.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                100,
+                7,
+            )
+        };
+
+        assert_eq!(key(&[]), "/usr/bin/cc||100|7");
+        assert_ne!(key(&[]), key(&["-fuse-ld=lld"]));
+        assert_ne!(key(&["-fuse-ld=lld"]), key(&["-fuse-ld=gold"]));
+        assert_eq!(
+            key(&["-fuse-ld=lld", "-m32"]),
+            key(&["-fuse-ld=lld", "-m32"])
+        );
+        // The program's size and age are in it too.
+        assert_ne!(key(&[]), key_of(Path::new("/usr/bin/cc"), &[], 101, 7));
+    }
+
+    /// With `-fuse-ld=lld` the driver starts lld, and the note says so; without it the note is
+    /// whatever the driver starts by itself. Skipped where there is no `cc` or no lld.
+    #[cfg(unix)]
+    #[test]
+    fn the_note_names_the_linker_the_flags_choose() {
+        let has_lld = Command::new("ld.lld")
+            .arg("--version")
+            .output()
+            .is_ok_and(|out| out.status.success());
+        let Ok(lookup) = lookup() else {
+            return;
+        };
+        let Some(cc) = lookup.which("cc").filter(|_| has_lld) else {
+            return;
+        };
+        let found = Found::new(cc, jaic_toolchain::Origin::System);
+        let flags = jaic_toolchain::linker_name::selecting_flags(["-fuse-ld=lld".to_string()]);
+
+        // Some `cc`s cannot use lld at all, and then the note is the default linker's.
+        let Some(note) = found.linker_note(&lookup, &flags) else {
+            return;
+        };
+
+        if note.starts_with("lld ") {
+            assert!(note.contains(" via cc"), "{note}");
+        } else {
+            // The driver ignored the flag: then it did not start lld, and the note must not
+            // pretend it did.
+            assert!(!note.contains("lld"), "{note}");
+        }
     }
 
     #[test]

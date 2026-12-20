@@ -13,7 +13,7 @@ use super::linker::{
     check_sanitizer_target, library_args, link_failure, linker_not_run, pdb_args, render_link_arg,
 };
 use super::options::Sanitize;
-use super::toolchain::{command, lookup, report};
+use super::toolchain::{command, lookup};
 
 /// The toolchain of `target` (`None`: the host).
 pub(super) fn toolchain_for(target: Option<BuildTarget>) -> &'static Toolchain {
@@ -162,7 +162,6 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         (found, cmd)
     };
 
-    report("Linker", &linker_found, &lookup, target);
     // The engine is an archive: a GNU-style linker takes members only for symbols that are already
     // undefined where it reads the archive, so it goes after the objects.
     let fuzzer_engine = if sanitize.fuzzer {
@@ -320,6 +319,9 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
                 PathBuf::from(direct.get_program()),
                 jaic_toolchain::Origin::System,
             );
+
+            crate::toolchain::report_linker(&ld, &lookup, target, std::iter::empty());
+
             let out =
                 crate::linker::run_captured(&mut direct).map_err(|e| linker_not_run(&ld, &e))?;
 
@@ -330,6 +332,9 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
             };
         }
     }
+
+    // Named now that the arguments that choose the linker are known.
+    crate::toolchain::report_linker(&linker_found, &lookup, target, cmd.get_args());
 
     let out = crate::linker::run_captured(&mut cmd);
 

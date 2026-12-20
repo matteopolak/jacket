@@ -299,6 +299,57 @@ pub fn default_stdlib_dir() -> PathBuf {
     })
 }
 
+/// Where the standard library of this binary comes from, for a status line that names an unusual
+/// one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StdlibSource {
+    /// `JAIC_STDLIB` names a folder other than the checkout's.
+    Variable,
+    /// The folder beside the executable: an installed release.
+    Executable,
+    /// The `stdlib/` of the source tree the binary was built from, found by itself or named
+    /// by `JAIC_STDLIB`.
+    Checkout,
+}
+
+/// Where [`default_stdlib_dir`] finds the library.
+///
+/// ```
+/// // A binary that finds its library has one of the three sources.
+/// let _ = jaic_syntax::paths::stdlib_source();
+/// ```
+pub fn stdlib_source() -> StdlibSource {
+    let same = |a: &Path, b: &Path| {
+        a == b
+            || matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
+    };
+    let variable = jacket_config::env::STDLIB.os().map(PathBuf::from);
+
+    classify_stdlib(
+        variable.as_deref(),
+        &default_stdlib_dir(),
+        source_stdlib().as_deref(),
+        &same,
+    )
+}
+
+/// [`stdlib_source`] for a library `chosen` (the variable's folder when there is one), the
+/// source tree's `source`, and how two folders are told to be the same.
+fn classify_stdlib(
+    variable: Option<&Path>,
+    chosen: &Path,
+    source: Option<&Path>,
+    same: &dyn Fn(&Path, &Path) -> bool,
+) -> StdlibSource {
+    if source.is_some_and(|source| same(chosen, source)) {
+        StdlibSource::Checkout
+    } else if variable.is_some() {
+        StdlibSource::Variable
+    } else {
+        StdlibSource::Executable
+    }
+}
+
 /// The folder a binary reads when `JAIC_STDLIB` is unset: the first of `beside` that is
 /// `usable`, then `source`, else `source` itself (so the error names the source tree) or the
 /// first of `beside`.
@@ -648,6 +699,40 @@ mod tests {
         assert_eq!(
             choose_stdlib(&beside, None, &only("/src/stdlib")),
             beside[0]
+        );
+    }
+
+    #[test]
+    fn the_source_of_the_library_is_named_for_a_status_line() {
+        let source = Path::new("/src/stdlib");
+        let same = |a: &Path, b: &Path| a == b;
+
+        // Found by itself or named by the variable, the checkout's folder is the checkout.
+        assert_eq!(
+            classify_stdlib(None, source, Some(source), &same),
+            StdlibSource::Checkout
+        );
+        assert_eq!(
+            classify_stdlib(Some(source), source, Some(source), &same),
+            StdlibSource::Checkout
+        );
+        assert_eq!(
+            classify_stdlib(
+                Some(Path::new("/mine")),
+                Path::new("/mine"),
+                Some(source),
+                &same
+            ),
+            StdlibSource::Variable
+        );
+        assert_eq!(
+            classify_stdlib(None, Path::new("/opt/stdlib"), Some(source), &same),
+            StdlibSource::Executable
+        );
+        // A packaged build has no checkout.
+        assert_eq!(
+            classify_stdlib(None, Path::new("/opt/stdlib"), None, &same),
+            StdlibSource::Executable
         );
     }
 

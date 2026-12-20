@@ -141,6 +141,67 @@ pub fn is_driver(program: &Path) -> bool {
         && !name.ends_with("-link")
 }
 
+/// The arguments of a link that decide which linker a driver starts and how: `-fuse-ld=lld`,
+/// `--ld-path=...`, `-B dir`, the target (`--target=`, `-target x`, `-arch x`, `-m32`), and the
+/// sysroot (`--sysroot=`, `-isysroot dir`, `--gcc-toolchain=`). Asking a driver for its linker
+/// with these names the linker the link uses.
+///
+/// ```
+/// use jaic_toolchain::linker_name::selecting_flags;
+///
+/// let args = [
+///     "a.o",
+///     "-o",
+///     "out",
+///     "-fuse-ld=lld",
+///     "-B",
+///     "/tools",
+///     "-target",
+///     "x86_64-linux",
+///     "-lm",
+/// ];
+///
+/// assert_eq!(
+///     selecting_flags(args.iter().map(ToString::to_string)),
+///     ["-fuse-ld=lld", "-B", "/tools", "-target", "x86_64-linux"]
+/// );
+/// ```
+pub fn selecting_flags(args: impl IntoIterator<Item = String>) -> Vec<String> {
+    const WITH_VALUE: [&str; 5] = ["-B", "-target", "-arch", "-isysroot", "--target"];
+
+    const JOINED: [&str; 8] = [
+        "-fuse-ld=",
+        "--ld-path=",
+        "--target=",
+        "--sysroot=",
+        "--gcc-toolchain=",
+        "-B",
+        "-march=",
+        "-mcpu=",
+    ];
+
+    let mut args = args.into_iter();
+    let mut kept = Vec::new();
+
+    while let Some(arg) = args.next() {
+        if WITH_VALUE.contains(&arg.as_str()) {
+            kept.extend(
+                args.next()
+                    .map(|value| (arg, value))
+                    .into_iter()
+                    .flat_map(|(a, v)| [a, v]),
+            );
+        } else if JOINED.iter().any(|prefix| arg.starts_with(prefix))
+            || arg == "-m32"
+            || arg == "-m64"
+        {
+            kept.push(arg);
+        }
+    }
+
+    kept
+}
+
 /// The note of a link: the linker, then the driver that started it when there is one.
 ///
 /// ```
@@ -177,21 +238,27 @@ pub fn note(linker: &Linker, driver: Option<(&str, Option<&str>)>) -> String {
 
 impl Found {
     /// The note for the `link` row: the linker that runs, then the driver that starts it, as
-    /// [`note`] says. It runs the program (the driver twice, for the linker and for its own
-    /// version), so callers keep the answer. `None` when the program does not say who the
+    /// [`note`] says. `flags` are the arguments of the real link that choose the linker
+    /// ([`selecting_flags`]); the driver is asked with them, so `-fuse-ld=lld` is `lld`. It runs
+    /// the program (the driver twice, for the linker and for its own version), so callers keep
+    /// the answer. `None` when the program does not say who the
     /// linker is; the caller then names the program as [`Found::describe`] does.
-    pub fn linker_note(&self, lookup: &Lookup) -> Option<String> {
+    pub fn linker_note(&self, lookup: &Lookup, flags: &[String]) -> Option<String> {
         let name = self.program.file_stem()?.to_string_lossy().into_owned();
 
         if !is_driver(&self.program) {
-            let probe: &[&str] = if name == "link" {
+            // `ld64` introduces itself to `-v`, GNU and LLVM linkers to `--version`, link.exe to `/?`.
+            let probes: &[&str] = if name == "link" {
                 &["/?"]
             } else {
-                &["--version"]
+                &["--version", "-v"]
             };
-            let linker = identify(&lookup.host.output(&self.program, probe)?.1).or_else(|| {
-                identify_by_name(&name, &lookup.host.run(&self.program, &["--version"])?)
-            })?;
+            let linker = probes
+                .iter()
+                .find_map(|probe| identify(&lookup.host.output(&self.program, &[probe])?.1))
+                .or_else(|| {
+                    identify_by_name(&name, &lookup.host.run(&self.program, &["--version"])?)
+                })?;
 
             return Some(note(&linker, None));
         }
@@ -202,6 +269,7 @@ impl Found {
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect();
 
+        args.extend(flags.iter().cloned());
         args.push("-Wl,-v".into());
 
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -258,6 +326,26 @@ mod tests {
     }
 
     #[test]
+    fn only_the_arguments_that_choose_the_linker_are_kept() {
+        let kept = |args: &[&str]| selecting_flags(args.iter().map(ToString::to_string));
+
+        assert_eq!(
+            kept(&["a.o", "-o", "out", "-lm", "-Wl,-rpath,x"]),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            kept(&["--ld-path=/o/ld.lld", "--sysroot=/s", "-m32"]),
+            ["--ld-path=/o/ld.lld", "--sysroot=/s", "-m32"]
+        );
+        assert_eq!(
+            kept(&["-arch", "arm64", "-isysroot", "/sdk", "x.o"]),
+            ["-arch", "arm64", "-isysroot", "/sdk"]
+        );
+        // A flag that wants a value and has none ends the list instead of taking a file.
+        assert_eq!(kept(&["-fuse-ld=gold", "-B"]), ["-fuse-ld=gold"]);
+    }
+
+    #[test]
     fn a_driver_is_named_after_the_linker_it_started() {
         let lld = Linker {
             name: "lld".into(),
@@ -304,6 +392,6 @@ mod tests {
         let host = crate::testing::FakeHost::mac();
         let found = Found::new("/usr/bin/cc", crate::found::Origin::System);
 
-        assert_eq!(found.linker_note(&Lookup::new(&host)), None);
+        assert_eq!(found.linker_note(&Lookup::new(&host), &[]), None);
     }
 }

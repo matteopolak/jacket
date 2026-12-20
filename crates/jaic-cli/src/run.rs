@@ -507,18 +507,29 @@ fn unusual_toolchain() -> Option<String> {
         parts.push(note);
     }
 
-    if jacket_config::env::STDLIB
-        .get()
-        .is_some_and(|s| !s.is_empty())
-    {
-        parts.push("custom stdlib".to_string());
-    }
+    parts.extend(stdlib_note(jaic::paths::stdlib_source()));
 
     if cfg!(debug_assertions) {
         parts.push("development build".to_string());
     }
 
     (!parts.is_empty()).then(|| parts.join(", "))
+}
+
+/// What the toolchain row says of where the standard library comes from: nothing for the
+/// installed one beside the executable.
+///
+/// ```text
+/// stdlib_note(StdlibSource::Checkout) == Some("stdlib from checkout")
+/// ```
+fn stdlib_note(source: jaic::paths::StdlibSource) -> Option<String> {
+    use jaic::paths::StdlibSource;
+
+    match source {
+        StdlibSource::Variable => Some("custom stdlib (JAIC_STDLIB)".to_string()),
+        StdlibSource::Checkout => Some("stdlib from checkout".to_string()),
+        StdlibSource::Executable => None,
+    }
 }
 
 /// Resolve the main file and move into its directory. Like `jai`, the program runs from the
@@ -1284,3 +1295,23 @@ const CACHE_FILL_SHARE: u64 = 60;
 
 /// About how many bytes a cache folder may hold.
 const CACHE_LIMIT: u64 = 512 << 20;
+
+#[cfg(test)]
+mod tests {
+    use jaic::paths::StdlibSource;
+
+    use super::stdlib_note;
+
+    #[test]
+    fn the_toolchain_row_names_a_library_that_is_not_the_installed_one() {
+        assert_eq!(stdlib_note(StdlibSource::Executable), None);
+        assert_eq!(
+            stdlib_note(StdlibSource::Checkout).as_deref(),
+            Some("stdlib from checkout")
+        );
+        assert_eq!(
+            stdlib_note(StdlibSource::Variable).as_deref(),
+            Some("custom stdlib (JAIC_STDLIB)")
+        );
+    }
+}
