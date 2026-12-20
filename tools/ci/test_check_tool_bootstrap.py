@@ -75,6 +75,13 @@ class Statement(Layout):
         script = self.write("ci/c.py", 'import helper\n\nif __name__ == "__main__":\n    print(helper.VALUE)\n')
         self.assertEqual(bootstrap.needing_scripts(self.analysis()), [script])
 
+    def test_a_sibling_of_the_same_name_in_another_folder_does_not_make_a_script_a_module(self):
+        (self.tools / "other").mkdir()
+        self.write("other/run.py", "VALUE = 1\n")
+        self.write("other/user.py", 'from run import VALUE\n\nif __name__ == "__main__":\n    print(VALUE)\n')
+        script = self.write("ci/run.py", "from toolkit import VALUE\n\nprint(VALUE)\n")
+        self.assertEqual(bootstrap.needing_scripts(self.analysis()), [script])
+
     def test_scripts_and_tests_that_need_nothing_are_left_alone(self):
         self.write("ci/plain.py", 'import json\n\nif __name__ == "__main__":\n    print(json.dumps(1))\n')
         self.write("ci/test_x.py", "from toolkit import VALUE\n")

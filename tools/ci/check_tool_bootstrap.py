@@ -123,12 +123,12 @@ class Analysis:
         return None
 
 
-def is_script(path: Path, tree: ast.Module, source: str, imported: frozenset[str] = frozenset()) -> bool:
+def is_script(path: Path, tree: ast.Module, source: str, imported: frozenset[Path] = frozenset()) -> bool:
     """A file someone runs: a shebang, an `if __name__ == "__main__"` guard, or a module no other tool imports.
     Tests run through tools/run_tests.py."""
     if path.name.startswith("test_"):
         return False
-    if source.startswith("#!") or path.stem not in imported:
+    if source.startswith("#!") or path not in imported:
         return True
     return any(
         isinstance(node, ast.If)
@@ -157,22 +157,32 @@ def script_paths(tools: Path = TOOLS) -> list[Path]:
     return paths
 
 
-def imported_modules(analysis: Analysis, paths: list[Path]) -> frozenset[str]:
-    """The names of the modules the non-test files among `paths` import, so a file nothing imports is a script."""
-    names: set[str] = set()
+def imported_modules(analysis: Analysis, paths: list[Path]) -> frozenset[Path]:
+    """The module files the non-test files among `paths` import, so a file nothing imports is a script. A bare name
+    resolves beside the importing file first, then under `tools/`, as Python does for a script; a file of the same
+    name in another folder is not the module."""
+    found: set[Path] = set()
+
+    def add(importer: Path, parts: list[str]) -> None:
+        for base in (importer.parent, analysis.tools):
+            for count in range(1, len(parts) + 1):
+                found.add(base.joinpath(*parts[: count - 1], parts[count - 1] + ".py"))
+                found.add(base.joinpath(*parts[:count], "__init__.py"))
+
     for path in paths:
         tree = analysis.tree(path)
         if tree is None or path.name.startswith("test_"):
             continue
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                names.update(part for alias in node.names for part in alias.name.split("."))
+                for alias in node.names:
+                    add(path, alias.name.split("."))
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 parts = node.module.split(".")
-                names.update(parts)
-                folder = analysis.tools.joinpath(*parts)
-                names.update(alias.name for alias in node.names if (folder / f"{alias.name}.py").is_file())
-    return frozenset(names)
+                add(path, parts)
+                for alias in node.names:
+                    add(path, [*parts, alias.name])
+    return frozenset(found)
 
 
 def needing_scripts(analysis: Analysis | None = None) -> list[Path]:
