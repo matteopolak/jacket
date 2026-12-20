@@ -86,6 +86,19 @@ READ_BY = {
     "cargo_mutants": "tools/ci/install_pinned.py",
     "cargo_mutants_sha256_linux_x64": "tools/ci/install_pinned.py",
     "mini_test_commit": "tools/dev/fetch_mini_test.py",
+    "android_cmdline_tools": "tools/ci/install_android_sdk.py",
+    "android_cmdline_tools_sha256": "tools/ci/install_android_sdk.py",
+    "android_platform_tools": "tools/ci/install_android_sdk.py",
+    "android_platform_tools_sha256": "tools/ci/install_android_sdk.py",
+    "android_emulator": "tools/ci/install_android_sdk.py",
+    "android_emulator_build": "tools/ci/install_android_sdk.py",
+    "android_emulator_sha256": "tools/ci/install_android_sdk.py",
+    "android_build_tools": "tools/ci/install_android_sdk.py",
+    "android_platform": "tools/ci/install_android_sdk.py",
+    "android_ndk": "tools/ci/install_android_sdk.py",
+    "android_system_image": "tools/ci/install_android_sdk.py",
+    "bundletool": "tools/ci/install_android_sdk.py",
+    "bundletool_sha256": "tools/ci/install_android_sdk.py",
 }
 
 

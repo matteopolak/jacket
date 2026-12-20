@@ -36,5 +36,18 @@
   "cargo_deny": "0.20.2",
   "cargo_deny_sha256_linux_x64": "9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f",
   "cargo_mutants": "27.1.0",
-  "cargo_mutants_sha256_linux_x64": "dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e"
+  "cargo_mutants_sha256_linux_x64": "dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e",
+  "android_cmdline_tools": "17093898",
+  "android_cmdline_tools_sha256": "c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3",
+  "android_platform_tools": "37.0.4",
+  "android_platform_tools_sha256": "dc3b78d8707b2163a510bc6a4715315e7735df71282d5112544fceeb96ad9ec8",
+  "android_emulator": "37.4.4",
+  "android_emulator_build": "17187113",
+  "android_emulator_sha256": "93826f2dc759cae027405858ead08001ddbd2180b95ff1cddf9d1a7bb6c95a5a",
+  "android_build_tools": "35.0.0",
+  "android_platform": "35",
+  "android_ndk": "27.2.12479018",
+  "android_system_image": "34",
+  "bundletool": "1.18.1",
+  "bundletool_sha256": "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c"
 }
