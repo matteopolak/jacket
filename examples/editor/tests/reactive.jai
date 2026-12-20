@@ -257,8 +257,13 @@ right_clicking_a_tree_row_opens_its_menu :: (t: *Test) {
     click(*ui, find_label(*ui, "Rename…"));
     frame(*ui);
 
-    expect(peek(ed.quick_open_open) && peek(ed.prompt_mode) == .RENAME);
-    expect_equal(contents(*ed.quick_open_path), "a.txt");
+    // The name is edited in the tree row, selected up to the extension.
+    field := find_role(*ui, .TEXT_FIELD);
+
+    expect(ed.entry_mode == .RENAME && field != null && ui.focus == field);
+    expect(!peek(ed.quick_open_open));
+    expect_equal(contents(*ed.entry_name), "a.txt");
+    expect_equal(selected_text(*ed.entry_name), "a");
 } @test
 
 creating_renaming_and_deleting_files_follow_the_tree_and_the_tabs :: (t: *Test) {
@@ -279,31 +284,42 @@ creating_renaming_and_deleting_files_follow_the_tree_and_the_tabs :: (t: *Test) 
     // A new file is made in the folder of the target and opens in a tab.
     set_target(*ed, root, true);
     begin_new_entry(*ed, false);
-    set_contents(*ed.quick_open_path, "fresh.txt");
-    submit_prompt(*ed);
+    frame(*ui);
+    frame(*ui);
+    send_text(*ui, "fresh.txt");
+    send_key(*ui, .ENTER);
     frame(*ui);
 
     expect(file_exists(tprint("%/fresh.txt", root)));
     expect_equal(ed.docs.count, 1);
     expect(find_label(*ui, "file fresh.txt") != null);
-    expect(!peek(ed.quick_open_open));
+    expect(ed.entry_mode == .NONE && find_role(*ui, .TEXT_FIELD) == null);
 
-    // A name that is taken, or holds a slash, is refused and the prompt stays.
+    // A name that is taken, or holds a slash, is refused and the row stays, with the reason under it.
     begin_new_entry(*ed, false);
-    set_contents(*ed.quick_open_path, "fresh.txt");
-    submit_prompt(*ed);
-    expect(peek(ed.quick_open_open));
-    expect(Str.contains(peek(ed.status), "already exists"));
-    set_contents(*ed.quick_open_path, "a/b");
-    submit_prompt(*ed);
-    expect(peek(ed.quick_open_open));
-    set(ed.quick_open_open, false);
+    frame(*ui);
+    frame(*ui);
+    send_text(*ui, "fresh.txt");
+    send_key(*ui, .ENTER);
+    frame(*ui);
+    expect(ed.entry_mode == .NEW_FILE);
+    expect(find_label(*ui, "fresh.txt already exists") != null);
+    set_contents(*ed.entry_name, "a/b");
+    send_key(*ui, .ENTER);
+    frame(*ui);
+    expect(ed.entry_mode == .NEW_FILE);
+    expect(find_label(*ui, "A name cannot be empty or hold a slash") != null);
+    send_key(*ui, .ESCAPE);
+    frame(*ui);
+    expect(ed.entry_mode == .NONE && find_role(*ui, .TEXT_FIELD) == null);
 
     // Renaming moves the file and the open tab with it.
     set_target(*ed, tprint("%/fresh.txt", root), false);
     begin_rename(*ed);
-    set_contents(*ed.quick_open_path, "renamed.txt");
-    submit_prompt(*ed);
+    frame(*ui);
+    frame(*ui);
+    set_contents(*ed.entry_name, "renamed.txt");
+    send_key(*ui, .ENTER);
     frame(*ui);
 
     expect(file_exists(tprint("%/renamed.txt", root)) && !file_exists(tprint("%/fresh.txt", root)));
