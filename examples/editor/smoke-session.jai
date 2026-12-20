@@ -59,7 +59,7 @@ read_text :: (path: string) -> string {
     return text;
 }
 
-// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `mouse-hover-text`, `split`, `terminal` or `prompt`.
+// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `mouse-hover-text`, `split`, `splits`, `edge-drop`, `terminal` or `prompt`.
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     if state == "no-file" || state == "no-file-hover" {
         close_active(ed);
@@ -114,6 +114,32 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         insert_text(view_in(doc, 1), "x");
         sync_doc(doc);
         for 1..3 step(ui);
+    } else if state == "splits" {
+        for name: string.["ui.jai", "editor.jai", "language.jai", "hover.jai"] open_document(ed, tprint("%/%", ed.root, name));
+
+        // The first group takes two thirds; the rest is a column of the second group over a row of two.
+        shape := "{\"axis\":\"horizontal\",\"ratio\":0.6667,\"first\":{\"leaf\":0},\"second\":{\"axis\":\"vertical\",\"ratio\":0.5,\"first\":{\"leaf\":1},\"second\":{\"axis\":\"horizontal\",\"ratio\":0.5,\"first\":{\"leaf\":2},\"second\":{\"leaf\":3}}}}";
+
+        check(split_tree_load(*ed.groups, shape, MAX_GROUPS) == "", "the editor takes a nested split shape");
+
+        for 1..3 move_tab(ed, ed.docs[it], 0, it);
+
+        set(ed.focus_group, 0);
+        refresh_active(ed);
+        for 1..4 step(ui);
+    } else if state == "edge-drop" {
+        for name: string.["ui.jai", "editor.jai", "language.jai"] open_document(ed, tprint("%/%", ed.root, name));
+        for 1..4 step(ui);
+
+        // A tab held over the right edge of the text: the half it would take is marked.
+        grabbed := find_role(ui, .TAB, 2);
+        text := find_role(ui, .TEXT_EDITOR, 0);
+
+        send_mouse_move(ui, grabbed.rect.x + 12, grabbed.rect.y + grabbed.rect.h / 2);
+        send_mouse_down(ui);
+        step(ui);
+        send_mouse_move(ui, text.rect.x + text.rect.w * 0.9, text.rect.y + text.rect.h / 2);
+        for 1..4 step(ui);
     } else if state == "tab-drag" {
         open_document(ed, tprint("%/ui.jai", ed.root));
         open_document(ed, tprint("%/editor.jai", ed.root));

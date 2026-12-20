@@ -49,8 +49,8 @@ Document :: struct {
     id: u64; // never reused, so a tab can name its document after the list changed
     path: string; // empty for a new unsaved document
     name: string;
-    edit: Text_Edit; // the text, and the view of the left side
-    second: Text_Edit; // the view of the right side: it shares the text of `edit`
+    edit: Text_Edit; // the text, and the view of group 0
+    views: [..] *Text_Edit; // the views of the groups after the first, by group number less one: they share the text of `edit`. See `view_in`.
     saved_version: int; // the buffer version that is on disk
     lsp_version: int = -1;
     lsp_text: string;
@@ -65,8 +65,8 @@ Document :: struct {
     token_result_id: string; // the server's name for `token_data`
     token_uri: string; // the document's URI when it was given
     tokens_version: int = -1; // the version of the text a full or delta answer described
-    sides: int; // the sides of the split that show it, a bit each: 1 the main editor, 2 the one beside it
-    side: int; // the side whose view the editor acts on
+    sides: int; // the groups that show it, a bit each by group number
+    side: int; // the group whose view the editor acts on
     close_armed: bool; // closing a document with unsaved changes needs a second request
 
     // What the widgets watch. The signals belong to `scope`, and `sync_doc` keeps them current.
@@ -85,6 +85,9 @@ Tree_Entry :: struct {
     depth: int;
     is_directory: bool;
 }
+
+// The most editor groups open at once.
+MAX_GROUPS :: 16;
 
 // Everything the editor shows and remembers.
 Editor :: struct {
@@ -124,10 +127,11 @@ Editor :: struct {
     filter_rev: *Signal(int); // the completion filter changed
     tick: *Signal(int); // the language server or the watcher started, stopped or changed state: what shows them draws again
     poll_rev: *Signal(int); // arms the next poll; nothing is drawn from it
-    pane_keys: [2] *Memo(u64); // which document each editor group shows, and how
-    shown: [2] *Signal(u64); // the id of the document each group shows; 0 for none
+    pane_keys: [MAX_GROUPS] *Memo(u64); // which document each editor group shows, and how
+    shown: [MAX_GROUPS] *Signal(u64); // the id of the document each group shows; 0 for none
     focus_group: *Signal(int); // the group the keyboard and the file tree act on
-    group_panes: [2] Group_Pane;
+    group_panes: [MAX_GROUPS] Group_Pane;
+    groups: Split_Tree; // how the editor groups are split: its leaves are group numbers
 
     search_query: Text_Edit;
     search_marks: [..] Text_Mark;
@@ -175,8 +179,10 @@ init_state :: (ed: *Editor) {
     ed.dock = create_dock(ed.ui);
     ed.active = signal(0);
     ed.focus_group = signal(0);
-    ed.shown[0] = signal(cast(u64) 0);
-    ed.shown[1] = signal(cast(u64) 0);
+    ed.groups = split_tree(0);
+
+    for 0..MAX_GROUPS - 1 ed.shown[it] = signal(cast(u64) 0);
+
     ed.docs_rev = signal(0);
     ed.root_rev = signal(0);
     ed.tree_rev = signal(0);
@@ -257,6 +263,8 @@ close_editor :: (ed: *Editor) {
     save_config(ed.config, ed.config_file);
     ed.config.last_root = string.{};
 
+    free(*ed.groups);
+
     for ed.docs release_document(it);
     for ed.retired release_document(it);
 
@@ -325,14 +333,25 @@ find_document :: (ed: *Editor, id: u64) -> *Document {
     return null;
 }
 
-// Whether the document has a tab in `group`: 0 the main editor, 1 the one beside it.
+// Whether the document has a tab in `group`.
 in_group :: (doc: *Document, group: int) -> bool {
     return (doc.sides & (1 << group)) != 0;
 }
 
-// The view of the document in `group`: its own caret, selection and scroll position over the shared text.
+// The view of the document in `group`: its own caret, selection and scroll position over the shared text. A group's
+// first view is made when it is asked for.
 view_in :: (doc: *Document, group: int) -> *Text_Edit {
-    return ifx group == 0 then *doc.edit else *doc.second;
+    if group <= 0 return *doc.edit;
+
+    while doc.views.count < group array_add(*doc.views, cast(*Text_Edit) null);
+
+    if !doc.views[group - 1] {
+        view := New(Text_Edit);
+        share_text(view, *doc.edit);
+        doc.views[group - 1] = view;
+    }
+
+    return doc.views[group - 1];
 }
 
 // The view the editor acts on: the one in the group that last had the keyboard for this document.
@@ -392,7 +411,6 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     doc.name = copy_string(file_name_of(full));
     doc.sides = 1 << peek(ed.focus_group);
     doc.side = peek(ed.focus_group);
-    share_text(*doc.second, *doc.edit);
 
     doc.scope = scope();
     push_scope(doc.scope);
@@ -486,12 +504,14 @@ close_document :: (ed: *Editor, doc: *Document) {
     array_add(*ed.retired, doc);
     bump(ed.docs_rev);
 
-    for group: 0..1 {
-        if in_group(doc, group) leave_group(ed, doc, group, index);
+    for group: 0..MAX_GROUPS - 1 {
+        if !in_group(doc, group) continue;
+
+        leave_group(ed, doc, group, index);
+        close_if_empty(ed, group);
     }
 
     doc.sides = 0;
-    close_empty_side(ed);
     refresh_active(ed);
 }
 
@@ -509,12 +529,14 @@ leave_group :: (ed: *Editor, doc: *Document, group: int, index: int) {
     set(ed.shown[group], next);
 }
 
-// A split side with nothing in it closes, and the keyboard goes back to the main editor.
-close_empty_side :: (ed: *Editor) {
-    if dock_is_open(ed.dock, "editor2") && !group_has_documents(ed, 1) {
-        dock_close_pane(ed.dock, "editor2");
-        set(ed.focus_group, 0);
-    }
+// A group that has just lost its last tab closes and the split around it collapses, so the group beside it takes the
+// room. The keyboard goes to that group when the closed one had it. The last group stays.
+close_if_empty :: (ed: *Editor, group: int) {
+    if group_has_documents(ed, group) return;
+
+    next := split_remove(*ed.groups, group);
+
+    if next >= 0 && peek(ed.focus_group) == group set(ed.focus_group, next);
 }
 
 // Show the document at `index` of `ed.docs` in `group` and give that group the keyboard. Without a group it is the one that
@@ -528,7 +550,13 @@ show_document :: (ed: *Editor, index: int, group: int = -1) {
 
     if target < 0 {
         target = peek(ed.focus_group);
-        if !in_group(doc, target) target = ifx in_group(doc, 0) then 0 else 1;
+
+        if !in_group(doc, target) {
+            for split_leaves(*ed.groups) if in_group(doc, it) {
+                target = it;
+                break;
+            }
+        }
     }
 
     doc.sides |= 1 << target;
@@ -552,13 +580,15 @@ refresh_active :: (ed: *Editor) {
         return;
     }
 
-    // The focused group shows nothing: the other one's document has the keyboard, or there is none.
-    other := peek(ed.shown[1 - group]);
+    // The focused group shows nothing: another group's document has the keyboard, or there is none.
+    for other: split_leaves(*ed.groups) {
+        shown := peek(ed.shown[other]);
 
-    for ed.docs if it.id == other {
-        set(ed.focus_group, 1 - group);
-        set(ed.active, it_index);
-        return;
+        for ed.docs if it.id == shown {
+            set(ed.focus_group, other);
+            set(ed.active, it_index);
+            return;
+        }
     }
 
     set(ed.active, 0);
@@ -570,21 +600,46 @@ group_has_documents :: (ed: *Editor, group: int) -> bool {
     return false;
 }
 
-// Open the second editor beside the first and show the active document in it as well: the tab stays where it is, and
-// both sides edit the same text.
-split_editor :: (ed: *Editor) {
-    if !dock_is_open(ed.dock, "editor2") dock_move(ed.dock, "editor2", "editor", .RIGHT);
+// A new empty group on the side `zone` names of `group`, with the keyboard. Returns its number, or -1 when there are
+// already as many groups as there can be.
+add_group :: (ed: *Editor, group: int, zone: Drop_Zone) -> int {
+    fresh := -1;
+
+    for 0..MAX_GROUPS - 1 if !split_has(*ed.groups, it) {
+        fresh = it;
+        break;
+    }
+
+    if fresh < 0 || !split_leaf(*ed.groups, group, zone, fresh) {
+        set_status(ed, tprint("At most % editor groups fit", MAX_GROUPS));
+        return -1;
+    }
+
+    set(ed.focus_group, fresh);
+
+    return fresh;
+}
+
+// Open a group beside the one that has the keyboard, on the side `zone` names, and show the active document in it as well:
+// the tab stays where it is, and both groups edit the same text.
+split_active :: (ed: *Editor, zone: Drop_Zone) {
+    fresh := add_group(ed, peek(ed.focus_group), zone);
+
+    if fresh < 0 return;
 
     doc := active_document(ed);
 
-    if !doc {
-        set(ed.focus_group, 1);
-        return;
-    }
+    if doc for ed.docs if it == doc show_document(ed, it_index, fresh);
+}
 
-    target := ifx peek(ed.focus_group) == 0 then 1 else 0;
+// Split the group that has the keyboard: the new group is on its right.
+split_editor :: (ed: *Editor) {
+    split_active(ed, .RIGHT);
+}
 
-    for ed.docs if it == doc show_document(ed, it_index, target);
+// Split the group that has the keyboard: the new group is under it.
+split_editor_down :: (ed: *Editor) {
+    split_active(ed, .BOTTOM);
 }
 
 documents_in :: (ed: *Editor, group: int) -> int {
@@ -595,45 +650,68 @@ documents_in :: (ed: *Editor, group: int) -> int {
     return count;
 }
 
-// Send the active tab to the other side of the split, opening the split if it is not open.
+// Send the active tab to the next group, the one after the group that has the keyboard in the split's order, or to a new
+// group on its right when there is only one.
 move_to_other_group :: (ed: *Editor) {
     doc := active_document(ed);
 
     if !doc return;
 
-    move_to_group(ed, doc, 1 - doc.side);
+    groups := split_leaves(*ed.groups);
+    from := peek(ed.focus_group);
+    to := from;
+
+    for groups if it == from to = groups[(it_index + 1) % groups.count];
+
+    if to == from to = add_group(ed, from, .RIGHT);
+
+    if to >= 0 move_tab(ed, doc, from, to);
 }
 
-// Show `doc` only in `group`, opening the split if it is not open.
-move_to_group :: (ed: *Editor, doc: *Document, group: int) {
-    if !dock_is_open(ed.dock, "editor2") dock_move(ed.dock, "editor2", "editor", .RIGHT);
+// Move the tab of `doc` from group `from` to group `to`. The document stays in the other groups that show it. A group left
+// with no tab closes.
+move_tab :: (ed: *Editor, doc: *Document, from: int, to: int) {
+    for ed.docs if it == doc show_document(ed, it_index, to);
 
-    for ed.docs if it == doc show_document(ed, it_index, group);
-
-    other := 1 - group;
-
-    if in_group(doc, other) {
+    if from != to && in_group(doc, from) {
         index := 0;
 
         for ed.docs if it == doc index = it_index;
 
-        leave_group(ed, doc, other, index);
+        leave_group(ed, doc, from, index);
+        close_if_empty(ed, from);
     }
 
     bump(ed.docs_rev);
-    close_empty_side(ed);
 }
 
-// Move the tab of `doc` from the side `from` to `group`, in front of the tab `before` (0: after the last one of that side).
+// Move the tab of `doc` from the group `from` to `group`, in front of the tab `before` (0: after the last one of that group).
 // A tab dragged inside its strip keeps its group and only changes place.
 drop_document :: (ed: *Editor, doc: *Document, from: int, group: int, before: u64) {
-    if from != group move_to_group(ed, doc, group);
+    if from != group move_tab(ed, doc, from, group);
     else for ed.docs if it == doc show_document(ed, it_index, group);
 
     place_document(ed, doc, before);
 }
 
-// Move `doc` in the tab order to the front of the tab `before`, or after the last tab of its side when `before` is 0.
+// A tab dropped on the text of `group`: in the middle it joins the group; on an edge it gets a group of its own beside
+// this one, on that side.
+drop_on_group :: (ed: *Editor, doc: *Document, from: int, group: int, zone: Drop_Zone) {
+    target := group;
+
+    if zone != .CENTER {
+        // The only tab of a group dropped on its own edge has nothing left to split from.
+        if from == group && documents_in(ed, group) == 1 return;
+
+        target = add_group(ed, group, zone);
+
+        if target < 0 return;
+    }
+
+    drop_document(ed, doc, from, target, 0);
+}
+
+// Move `doc` in the tab order to the front of the tab `before`, or after the last tab of its group when `before` is 0.
 place_document :: (ed: *Editor, doc: *Document, before: u64) {
     from := -1;
 
@@ -658,21 +736,48 @@ place_document :: (ed: *Editor, doc: *Document, before: u64) {
     refresh_active(ed);
 }
 
-// Take the tab of the active document out of the group that has the keyboard, when it is also in the other one. Returns
+// Close the group that has the keyboard. Its tabs go to the group that takes its room. The last group stays.
+close_group :: (ed: *Editor) {
+    group := peek(ed.focus_group);
+    beside := split_remove(*ed.groups, group);
+
+    if beside < 0 return;
+
+    for doc, index: ed.docs {
+        if !in_group(doc, group) continue;
+
+        if !in_group(doc, beside) show_document(ed, index, beside);
+
+        leave_group(ed, doc, group, index);
+    }
+
+    bump(ed.docs_rev);
+    set(ed.focus_group, beside);
+    refresh_active(ed);
+}
+
+// Take the tab of the active document out of the group that has the keyboard, when another group shows it too. Returns
 // whether it did.
 close_tab_of_group :: (ed: *Editor, doc: *Document) -> bool {
     group := peek(ed.focus_group);
+    other := -1;
 
-    if !in_group(doc, 1 - group) || !in_group(doc, group) return false;
+    for 0..MAX_GROUPS - 1 if it != group && in_group(doc, it) {
+        other = it;
+        break;
+    }
+
+    if other < 0 || !in_group(doc, group) return false;
 
     index := 0;
 
     for ed.docs if it == doc index = it_index;
 
     leave_group(ed, doc, group, index);
-    doc.side = 1 - group;
+    doc.side = other;
     bump(ed.docs_rev);
     set(ed.focus_group, group);
+    close_if_empty(ed, group);
     refresh_active(ed);
 
     return true;
@@ -824,7 +929,13 @@ release_document :: (doc: *Document) {
     free_semantic(doc);
     free_json(*doc.diagnostics);
     array_free(doc.diagnostic_marks);
-    free(*doc.second);
+
+    for view: doc.views if view {
+        free(view);
+        free(cast(*void) view);
+    }
+
+    array_free(doc.views);
     free(*doc.edit);
     free(doc.path.data);
     free(doc.name.data);
@@ -957,11 +1068,17 @@ on_file_change :: (watcher: *File_Watcher(Editor), change: *File_Change, ed: *Ed
         defer free(text.data);
 
         if text != contents(*it.edit) {
-            cursors := int.[it.edit.cursor, it.second.cursor];
+            cursors: [..] int;
+            cursors.allocator = temp;
+            array_add(*cursors, it.edit.cursor);
+
+            for view: it.views array_add(*cursors, ifx view then view.cursor else 0);
 
             set_contents(*it.edit, text);
             move_caret(*it.edit, min(cursors[0], it.edit.buffer.length));
-            move_caret(*it.second, min(cursors[1], it.edit.buffer.length));
+
+            for view, index: it.views if view move_caret(view, min(cursors[index + 1], it.edit.buffer.length));
+
             it.saved_version = it.edit.buffer.version;
             sync_doc(it);
         }

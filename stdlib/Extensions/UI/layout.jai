@@ -158,6 +158,12 @@ natural_size :: (ui: *UI_State, node: *Node) -> Vec2 {
             if count > 1 size.y += style.gap * (count - 1);
         }
 
+        // A proportional split asks for no more than its divider along its axis: its panes take whatever room it is given.
+        if node.split_ratio > 0 && count == 3 {
+            if node.axis == .HORIZONTAL size.x = children[1].natural.x;
+            else size.y = children[1].natural.y;
+        }
+
         node.content = size;
 
         if node.scrolls {
@@ -270,6 +276,11 @@ arrange_children :: (ui: *UI_State, node: *Node) {
 
     horizontal := node.axis == .HORIZONTAL;
 
+    if node.split_ratio > 0 && count == 3 {
+        arrange_proportional(ui, node, inner, children, child_clip);
+        return;
+    }
+
     space := inner;
     scroll_offset := 0.0;
 
@@ -354,6 +365,25 @@ arrange_children :: (ui: *UI_State, node: *Node) {
 
         arrange(ui, child, rect, child_clip);
         position += main + gap + extra_gap;
+    }
+}
+
+// Place the first pane, the divider and the second pane of a proportional split: the panes share what the divider leaves
+// in the proportion `split_ratio`, whatever size their content asks for.
+arrange_proportional :: (ui: *UI_State, node: *Node, inner: UI_Rect, children: [] *Node, clip: UI_Rect) {
+    horizontal := node.axis == .HORIZONTAL;
+    bar := main_size(node.axis, children[1].natural);
+    extent := ifx horizontal then inner.w else inner.h;
+    first := floor(max(extent - bar, 0) * clamp(node.split_ratio, 0, 1) + 0.5);
+    second := max(extent - bar - first, 0);
+    sizes := float.[first, bar, second];
+    position := ifx horizontal then inner.x else inner.y;
+
+    for child, index: children {
+        rect := ifx horizontal then UI_Rect.{ position, inner.y, sizes[index], inner.h } else UI_Rect.{ inner.x, position, inner.w, sizes[index] };
+
+        arrange(ui, child, rect, clip);
+        position += sizes[index];
     }
 }
 

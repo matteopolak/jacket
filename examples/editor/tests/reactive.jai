@@ -3,9 +3,11 @@
 // editor.jai is loaded once by native.jai in this test module.
 
 // An editor over the files in `root`, mounted in `ui`, with no language server and no config file.
-mounted :: (ui: *UI_State, ed: *Editor, root: string) {
+mounted :: (ui: *UI_State, ed: *Editor, root: string, layout := "", groups := "") {
     ed.ui = ui;
     ed.root = copy_string(root);
+    if layout.count ed.config.layout = copy_string(layout);
+    if groups.count ed.config.groups = copy_string(groups);
 
     push_ui(ui);
     init_state(ed);
@@ -870,7 +872,7 @@ splitting_shows_the_same_document_on_both_sides_and_the_keyboard_follows_the_cli
         frame(*ui);
     }
 
-    expect(!dock_is_open(ed.dock, "editor2"));
+    expect_equal(split_count(*ed.groups), 1);
 
     // The tab in use stays on the left and the same document opens on the right, which has the keyboard.
     split_editor(*ed);
@@ -879,7 +881,7 @@ splitting_shows_the_same_document_on_both_sides_and_the_keyboard_follows_the_cli
 
     b := ed.docs[1];
 
-    expect(dock_is_open(ed.dock, "editor2"));
+    expect_equal(split_count(*ed.groups), 2);
     expect(in_group(ed.docs[0], 0) && !in_group(ed.docs[0], 1));
     expect(in_group(b, 0) && in_group(b, 1));
     expect_equal(peek(ed.focus_group), 1);
@@ -899,14 +901,14 @@ splitting_shows_the_same_document_on_both_sides_and_the_keyboard_follows_the_cli
     move_caret(*b.edit, 6);
     click(*ui, find_role(*ui, .TEXT_EDITOR, 1));
     frame(*ui);
-    move_caret(*b.second, 0);
+    move_caret(view_in(b, 1), 0);
     send_text(*ui, "XYZ");
     frame(*ui);
     frame(*ui);
 
     expect_equal(contents(*b.edit), "XYZbeta\nbeta\nbeta");
     expect_equal(b.edit.cursor, 9);
-    expect_equal(b.second.cursor, 3);
+    expect_equal(view_in(b, 1).cursor, 3);
     expect(b.edit.scroll_y == 0);
 
     // A click in the left text gives that side the keyboard, and its caret is the one the editor acts on.
@@ -944,7 +946,7 @@ splitting_shows_the_same_document_on_both_sides_and_the_keyboard_follows_the_cli
     frame(*ui);
     frame(*ui);
 
-    expect(!dock_is_open(ed.dock, "editor2"));
+    expect_equal(split_count(*ed.groups), 1);
     expect_equal(peek(ed.focus_group), 0);
     expect_equal(ed.docs.count, 1);
 } @test
@@ -995,7 +997,7 @@ dragging_tabs_reorders_them_and_moves_them_between_the_sides :: (t: *Test) {
     expect_equal(active_document(*ed).name, "c.txt"); // pressing a tab picks it
 
     // Dragging onto the editor's right half opens the split and moves the tab there.
-    expect(!dock_is_open(ed.dock, "editor2"));
+    expect_equal(split_count(*ed.groups), 1);
 
     body := find_role(*ui, .TEXT_EDITOR, 0);
 
@@ -1004,7 +1006,7 @@ dragging_tabs_reorders_them_and_moves_them_between_the_sides :: (t: *Test) {
 
     a_doc := find_document_named(*ed, "a.txt");
 
-    expect(dock_is_open(ed.dock, "editor2"));
+    expect_equal(split_count(*ed.groups), 2);
     expect(!in_group(a_doc, 0) && in_group(a_doc, 1));
     expect_equal(peek(ed.focus_group), 1);
 
@@ -1029,7 +1031,7 @@ dragging_tabs_reorders_them_and_moves_them_between_the_sides :: (t: *Test) {
     frame(*ui);
     frame(*ui);
 
-    expect(!dock_is_open(ed.dock, "editor2"));
+    expect_equal(split_count(*ed.groups), 1);
     expect_equal(ed.docs.count, 4);
     expect_equal(documents_in(*ed, 0), 4);
 } @test
@@ -1090,4 +1092,450 @@ the_zoom_keys_zoom_the_editor_and_are_kept_in_the_configuration :: (t: *Test) {
     expect_equal(ui_zoom(*ui), 1.25);
     zoom_reset(*ed);
     expect_equal(ui_zoom(*ui), 1.0);
+} @test
+
+// Make the files a.txt to e.txt in `root`.
+write_files :: (root: string) {
+    for name: string.["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"] write_entire_file(tprint("%/%", root, name), name);
+}
+
+// An editor with the files a.txt to e.txt open, in the first group.
+with_files :: (ui: *UI_State, ed: *Editor, root: string, layout := "", groups := "") {
+    mounted(ui, ed, root, layout, groups);
+
+    for name: string.["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"] {
+        click(ui, find_label(ui, tprint("file %", name)));
+        frame(ui);
+    }
+}
+
+// The text of the `index`th group in the order the splits show them.
+group_text :: (ui: *UI_State, index: int) -> *Node {
+    return find_role(ui, .TEXT_EDITOR, index);
+}
+
+// The group numbers from left to right and top to bottom, as text: "0 1 2".
+group_order :: (ed: *Editor) -> string {
+    text: string;
+
+    for split_leaves(*ed.groups) text = tprint("%1%2%", text, ifx it_index then " " else "", it);
+
+    return text;
+}
+
+// Drop the tab of `name` on the `fx`, `fy` part of the text of group `index` (0 to 1 each way).
+drop_tab_on_group :: (ui: *UI_State, name: string, index: int, fx: float, fy: float) {
+    text := group_text(ui, index);
+
+    drag_tab_to(ui, find_tab(ui, name), text.rect.x + text.rect.w * fx, text.rect.y + text.rect.h * fy);
+}
+
+tabs_dropped_on_edges_split_the_editor_as_often_as_wanted :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_files(root);
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    with_files(*ui, *ed, root);
+    expect_equal(split_count(*ed.groups), 1);
+
+    // The right edge opens a group on the right.
+    drop_tab_on_group(*ui, "e.txt", 0, 0.9, 0.5);
+    expect_equal(group_order(*ed), "0 1");
+    expect(in_group(find_document_named(*ed, "e.txt"), 1) && !in_group(find_document_named(*ed, "e.txt"), 0));
+    expect(group_text(*ui, 1).rect.x > group_text(*ui, 0).rect.x + 100);
+
+    // The bottom edge of that group opens one under it: a row with a column in it.
+    drop_tab_on_group(*ui, "d.txt", 1, 0.9, 0.5);
+    expect_equal(group_order(*ed), "0 1 2");
+    drop_tab_on_group(*ui, "c.txt", 1, 0.5, 0.9);
+    expect_equal(group_order(*ed), "0 1 3 2");
+    expect(group_text(*ui, 2).rect.y > group_text(*ui, 1).rect.y + 100);
+    expect_near(group_text(*ui, 2).rect.x, group_text(*ui, 1).rect.x, 1);
+
+    // The left edge of that lower group opens one before it, and the top edge one above the first.
+    drop_tab_on_group(*ui, "b.txt", 2, 0.1, 0.5);
+    expect_equal(split_count(*ed.groups), 5);
+    expect(group_text(*ui, 2).rect.x < group_text(*ui, 3).rect.x);
+    expect_near(group_text(*ui, 2).rect.y, group_text(*ui, 3).rect.y, 1);
+
+    drop_tab_on_group(*ui, "a.txt", 4, 0.5, 0.1);
+    expect(split_count(*ed.groups) >= 5);
+
+    // Every group shows one tab, and nothing overlaps.
+    for 0..split_count(*ed.groups) - 1 {
+        for other: 0..split_count(*ed.groups) - 1 {
+            if other <= it continue;
+
+            a := group_text(*ui, it).rect;
+            b := group_text(*ui, other).rect;
+            apart := a.x + a.w <= b.x + 1 || b.x + b.w <= a.x + 1 || a.y + a.h <= b.y + 1 || b.y + b.h <= a.y + 1;
+
+            expect(apart, tprint("groups % and % overlap", it, other));
+        }
+    }
+} @test
+
+dropping_a_tab_in_the_middle_moves_it_into_the_group :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_files(root);
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    with_files(*ui, *ed, root);
+    drop_tab_on_group(*ui, "e.txt", 0, 0.9, 0.5);
+    drop_tab_on_group(*ui, "d.txt", 0, 0.5, 0.5); // the middle of the group it is already in
+    expect_equal(split_count(*ed.groups), 2);
+
+    drop_tab_on_group(*ui, "d.txt", 1, 0.5, 0.5); // the middle of the other one
+    expect_equal(split_count(*ed.groups), 2);
+    expect(in_group(find_document_named(*ed, "d.txt"), 1) && !in_group(find_document_named(*ed, "d.txt"), 0));
+    expect_equal(documents_in(*ed, 1), 2);
+} @test
+
+the_only_tab_of_a_group_dropped_on_its_own_edge_changes_nothing :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_files(root);
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    with_files(*ui, *ed, root);
+    drop_tab_on_group(*ui, "e.txt", 0, 0.9, 0.5);
+    drop_tab_on_group(*ui, "e.txt", 1, 0.9, 0.5);
+
+    expect_equal(group_order(*ed), "0 1");
+    expect_equal(documents_in(*ed, 1), 1);
+} @test
+
+splitting_down_and_right_nests_the_groups :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_files(root);
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    with_files(*ui, *ed, root);
+    split_editor(*ed);
+    split_editor_down(*ed);
+    split_editor(*ed);
+    frame(*ui);
+    frame(*ui);
+
+    expect_equal(split_count(*ed.groups), 4);
+    expect_equal(group_order(*ed), "0 1 2 3");
+
+    // 0 | (1 over (2 | 3))
+    expect(group_text(*ui, 1).rect.x > group_text(*ui, 0).rect.x);
+    expect(group_text(*ui, 2).rect.y > group_text(*ui, 1).rect.y);
+    expect(group_text(*ui, 3).rect.x > group_text(*ui, 2).rect.x);
+    expect_equal(peek(ed.focus_group), 3);
+
+    // The menu and the palette have the split down command too.
+    items: [..] Menu_Entry;
+    items.allocator = temp;
+    fill_view_menu(*ed, *items);
+
+    found := false;
+
+    for items if it.label == "Split Editor Down" found = true;
+
+    expect(found);
+} @test
+
+closing_the_last_tab_of_a_group_removes_it_and_collapses_the_split :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_files(root);
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    with_files(*ui, *ed, root);
+    drop_tab_on_group(*ui, "e.txt", 0, 0.9, 0.5);
+    drop_tab_on_group(*ui, "d.txt", 1, 0.9, 0.5);
+    drop_tab_on_group(*ui, "c.txt", 1, 0.5, 0.9);
+    expect_equal(group_order(*ed), "0 1 3 2");
+
+    wide := group_text(*ui, 0).rect.w;
+
+    // The group on the right goes, and the column beside the first one takes its room.
+    close_document(*ed, find_document_named(*ed, "d.txt"));
+    frame(*ui);
+    frame(*ui);
+
+    expect_equal(split_count(*ed.groups), 3);
+    expect(!split_has(*ed.groups, 2));
+    expect_equal(group_order(*ed), "0 1 3");
+    expect(group_text(*ui, 1).rect.w > wide);
+
+    close_document(*ed, find_document_named(*ed, "c.txt"));
+    frame(*ui);
+    frame(*ui);
+
+    expect_equal(group_order(*ed), "0 1");
+    expect_near(group_text(*ui, 1).rect.h, group_text(*ui, 0).rect.h, 2); // the column became one pane beside the first
+    expect_near(group_text(*ui, 1).rect.y, group_text(*ui, 0).rect.y, 2);
+
+    close_document(*ed, find_document_named(*ed, "e.txt"));
+    frame(*ui);
+    frame(*ui);
+
+    expect_equal(group_order(*ed), "0");
+    expect_near(group_text(*ui, 0).rect.w, wide * 2, wide * 0.1); // alone, it has the whole width again
+    expect_equal(peek(ed.focus_group), 0);
+} @test
+
+editor_groups_keep_their_ratio_when_the_window_resizes :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_files(root);
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    two_thirds := "{\"axis\":\"horizontal\",\"ratio\":0.6666667,\"first\":{\"leaf\":0},\"second\":{\"leaf\":1}}";
+
+    with_files(*ui, *ed, root, "", two_thirds);
+    expect_equal(split_count(*ed.groups), 2);
+
+    // The empty group on the right takes a tab dropped on its middle.
+    empty := find_label(*ui, "No file open, how about:");
+
+    require(empty != null);
+    drag_tab_to(*ui, find_tab(*ui, "e.txt"), empty.rect.x + empty.rect.w / 2, empty.rect.y);
+    expect_equal(documents_in(*ed, 1), 1);
+
+    for width: float.[1400, 2000, 1000, 760, 1400] {
+        resize(*ui, width, 900);
+        frame(*ui);
+        frame(*ui);
+
+        left := group_text(*ui, 0).rect;
+        right := group_text(*ui, 1).rect;
+
+        expect_near(left.w / (left.w + right.w), 0.6666667, 0.01);
+    }
+
+    // The ratio drag moves it and the new one is kept the same way.
+    left := group_text(*ui, 0).rect;
+    x := left.x + left.w + 2;
+
+    send_mouse_move(*ui, x, left.y + 200);
+    send_mouse_down(*ui);
+    frame(*ui);
+    send_mouse_move(*ui, x - 300, left.y + 200);
+    frame(*ui);
+    send_mouse_up(*ui);
+    frame(*ui);
+
+    left = group_text(*ui, 0).rect;
+    right := group_text(*ui, 1).rect;
+
+    expect_near(left.w / (left.w + right.w), 0.6666667 - 300.0 / (left.w + right.w), 0.02);
+    kept := left.w / (left.w + right.w);
+
+    resize(*ui, 1800, 900);
+    frame(*ui);
+    frame(*ui);
+
+    left = group_text(*ui, 0).rect;
+    right = group_text(*ui, 1).rect;
+    expect_near(left.w / (left.w + right.w), kept, 0.01);
+} @test
+
+the_side_panels_of_the_dock_keep_their_width_when_the_window_resizes :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_files(root);
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    with_files(*ui, *ed, root);
+
+    before := group_text(*ui, 0).rect.x; // where the editor starts: the files panel's width
+
+    resize(*ui, 1000, 900);
+    frame(*ui);
+    frame(*ui);
+
+    expect_near(group_text(*ui, 0).rect.x, before, 1);
+} @test
+
+the_layout_round_trips_through_the_configuration :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_files(root);
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    with_files(*ui, *ed, root);
+    drop_tab_on_group(*ui, "e.txt", 0, 0.9, 0.5);
+    drop_tab_on_group(*ui, "d.txt", 1, 0.5, 0.9);
+    drop_tab_on_group(*ui, "c.txt", 0, 0.1, 0.5);
+
+    // Drag the divider between the first two.
+    first := group_text(*ui, 0).rect;
+    x := first.x + first.w + 2;
+
+    send_mouse_move(*ui, x, first.y + 200);
+    send_mouse_down(*ui);
+    frame(*ui);
+    send_mouse_move(*ui, x + 90, first.y + 200);
+    frame(*ui);
+    send_mouse_up(*ui);
+    frame(*ui);
+
+    order := group_order(*ed);
+    dividers: [..] UI_Rect;
+    dividers.allocator = temp;
+
+    // The documents are not restored, so the dividers show where the groups are.
+    for 0..15 {
+        divider := find_role(*ui, .SEPARATOR, it);
+
+        if divider array_add(*dividers, divider.rect);
+    }
+
+    expect(dividers.count >= 4);
+
+    save_layout(*ed);
+
+    expect(ed.config.groups.count > 0);
+
+    // The text goes through the configuration file as it is.
+    path := tprint("%/config.json", root);
+
+    expect(save_config(ed.config, path));
+
+    loaded := load_config(path);
+
+    defer free_json(*loaded);
+    other_ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    other: Editor;
+
+    defer {
+        free(*other_ui);
+        close_editor(*other);
+    }
+
+    mounted(*other_ui, *other, root, loaded.layout, loaded.groups);
+    frame(*other_ui);
+
+    expect_equal(group_order(*other), order);
+
+    for dividers {
+        got := find_role(*other_ui, .SEPARATOR, it_index);
+
+        require(got != null);
+        expect_near(got.rect.x, it.x, 2);
+        expect_near(got.rect.y, it.y, 2);
+        expect_near(got.rect.w, it.w, 2);
+        expect_near(got.rect.h, it.h, 2);
+    }
+} @test
+
+a_layout_saved_before_editor_groups_had_their_own_tree_still_loads :: (t: *Test) {
+    ui := headless(.{ width = 1100, height = 600, system_fonts = true });
+    ed: Editor;
+    root := temp_dir(t);
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    old := "{\"areas\":[{\"root\":{\"axis\":\"horizontal\",\"ratio\":0.2,\"first\":{\"tabs\":[\"files\"]},\"second\":{\"axis\":\"horizontal\",\"ratio\":0.5,\"first\":{\"tabs\":[\"editor\"]},\"second\":{\"tabs\":[\"editor2\"]}}}}]}";
+
+    write_entire_file(tprint("%/a.txt", root), "alpha");
+    mounted(*ui, *ed, root, old);
+    frame(*ui);
+
+    expect_equal(split_count(*ed.groups), 1);
+    expect(dock_is_open(ed.dock, "files") && dock_is_open(ed.dock, "editor"));
+    expect(find_label(*ui, "No file open, how about:") != null);
+} @test
+
+an_unusable_saved_shape_leaves_one_group :: (t: *Test) {
+    ui := headless(.{ width = 1100, height = 600, system_fonts = true });
+    ed: Editor;
+    root := temp_dir(t);
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root, "", "{\"leaf\":99}");
+
+    expect_equal(group_order(*ed), "0");
+} @test
+
+closing_an_editor_group_hands_its_tabs_to_the_group_beside_it :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_files(root);
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    with_files(*ui, *ed, root);
+    drop_tab_on_group(*ui, "e.txt", 0, 0.9, 0.5);
+    drop_tab_on_group(*ui, "d.txt", 1, 0.9, 0.5);
+    expect_equal(group_order(*ed), "0 1 2");
+
+    set(ed.focus_group, 1);
+    close_group(*ed);
+    frame(*ui);
+    frame(*ui);
+
+    expect_equal(split_count(*ed.groups), 2);
+    expect_equal(ed.docs.count, 5);
+    expect(!split_has(*ed.groups, 1));
+
+    for ed.docs expect(it.sides != 0, tprint("% has a group", it.name));
 } @test

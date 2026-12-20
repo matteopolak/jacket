@@ -139,6 +139,7 @@ Node :: struct {
     scroll_y: float;
     split_min: float; // a split's limits on its first pane; see `first_pane_size`
     split_max: float;
+    split_ratio: float; // a split of two panes and a divider that share the room in this proportion: the first pane's share (0: not proportional)
     split_second_fixed: bool; // a split: the second pane keeps its size and the first takes the rest
     split_floor: float; // a split: the smallest its flexible side goes
     split_give: float; // a split: what the fixed sides inside its flexible side can still give up

@@ -12,7 +12,7 @@ END
 build :: (ed: *Editor) {
     ed.ui.on_key = .{ global_keys, ed };
 
-    for group: 0..1 {
+    for group: 0..MAX_GROUPS - 1 {
         ed.group_panes[group] = .{ ed, group };
 
         ed.pane_keys[group] = memo(*ed.group_panes[group], (pane: *Group_Pane) -> u64 {
@@ -23,8 +23,7 @@ build :: (ed: *Editor) {
     }
 
     dock_pane(ed.dock, "files", "Files", ed, build_files_pane);
-    dock_pane(ed.dock, "editor", "Editor", *ed.group_panes[0], build_editor_pane);
-    dock_pane(ed.dock, "editor2", "Editor", *ed.group_panes[1], build_editor_pane);
+    dock_pane(ed.dock, "editor", "Editor", ed, build_editor_groups);
     dock_pane(ed.dock, "problems", "Problems", ed, build_problems_pane);
     dock_pane(ed.dock, "terminal", "Terminal", ed, build_terminal_pane);
     dock_central(ed.dock, "editor");
@@ -32,7 +31,6 @@ build :: (ed: *Editor) {
     dock_panels(ed.dock);
     dock_surface(ed.dock, "files", .SIDEBAR);
     dock_surface(ed.dock, "editor", .EDITOR);
-    dock_surface(ed.dock, "editor2", .EDITOR);
     dock_surface(ed.dock, "problems", .PANEL);
     dock_surface(ed.dock, "terminal", .PANEL);
 
@@ -40,7 +38,6 @@ build :: (ed: *Editor) {
     // only its document tabs.
     dock_hide_header(ed.dock, "files");
     dock_hide_header(ed.dock, "editor");
-    dock_hide_header(ed.dock, "editor2");
 
     // The layout is set before the panes are shown, so a pane that is closed is never built.
     layout := ed.config.layout;
@@ -52,8 +49,11 @@ build :: (ed: *Editor) {
         if !Str.contains(layout, tprint("\"%\"", id)) dock_close_pane(ed.dock, id);
     }
 
-    // The documents are not restored, so a saved split would be an empty side with no way to close it.
-    dock_close_pane(ed.dock, "editor2");
+    // The editor groups come back as they were split. A layout from before groups had their own tree names a second
+    // editor pane that no longer exists, which the dock leaves out.
+    if ed.config.groups.count && split_tree_load(*ed.groups, ed.config.groups, MAX_GROUPS) == "" {
+        set(ed.focus_group, split_leaves(*ed.groups)[0]);
+    }
 
     for column(.{ grow = 1 }) {
         build_title_bar(ed);
@@ -125,6 +125,9 @@ save_layout :: (ed: *Editor) {
 
     free(ed.config.layout.data);
     ed.config.layout = dock_save(ed.dock);
+
+    free(ed.config.groups.data);
+    ed.config.groups = split_tree_save(*ed.groups);
 }
 
 // Put every pane back where the default layout has it.
@@ -269,7 +272,9 @@ fill_view_menu :: (data: *void, items: *[..] Menu_Entry) {
     fill_from_model(ed, "View", items);
     array_add(items, menu_separator());
     array_add(items, .{ label = "Split Editor", icon = .ARROW_RIGHT, shortcut = letter_shortcut(#char "\\", false), on_select = handler(ed, split_editor) });
-    array_add(items, .{ label = "Move Tab to Other Group", shortcut = letter_shortcut(#char "\\", false, true), on_select = handler(ed, move_to_other_group) });
+    array_add(items, .{ label = "Split Editor Down", icon = .ARROW_DOWN, on_select = handler(ed, split_editor_down) });
+    array_add(items, .{ label = "Move Tab to Next Group", shortcut = letter_shortcut(#char "\\", false, true), on_select = handler(ed, move_to_other_group) });
+    array_add(items, .{ label = "Close Editor Group", enabled = split_count(*ed.groups) > 1, on_select = handler(ed, close_group) });
     array_add(items, .{ label = "Command Palette…", icon = .SEARCH, shortcut = letter_shortcut(#char "P", true), on_select = handler(ed, open_palette) });
     array_add(items, .{ label = "Explorer", icon = .FOLDER, shortcut = letter_shortcut(#char "B", false), on_select = handler(ed, (ed: *Editor) {
         toggle_pane(ed, "files");
@@ -353,8 +358,14 @@ EDITOR_COMMANDS :: Editor_Command.[
     .{ label = "Split Editor", icon = .ARROW_RIGHT, letter = #char "\\", run = (ed: *Editor) {
         split_editor(ed);
     } },
-    .{ label = "Move Tab to Other Group", icon = .ARROW_RIGHT, letter = #char "\\", alt = true, run = (ed: *Editor) {
+    .{ label = "Split Editor Down", icon = .ARROW_DOWN, run = (ed: *Editor) {
+        split_editor_down(ed);
+    } },
+    .{ label = "Move Tab to Next Group", icon = .ARROW_RIGHT, letter = #char "\\", alt = true, run = (ed: *Editor) {
         move_to_other_group(ed);
+    } },
+    .{ label = "Close Editor Group", icon = .CLOSE, run = (ed: *Editor) {
+        close_group(ed);
     } },
     .{ label = "Find", icon = .SEARCH, letter = #char "F", run = (ed: *Editor) {
         set(ed.search_open, true);
@@ -739,37 +750,34 @@ reveal_label :: () -> string {
 
 // --- Tabs, search and the text ---
 
-// The tabs, the search bar, the text and the language panels.
+// The editor groups, split as `ed.groups` says: a group is its own tabs, search bar, text and language panels.
+build_editor_groups :: (ed: *Editor) {
+    split_view(*ed.groups, ed, (ed: *Editor, group: int) {
+        build_editor_pane(*ed.group_panes[group]);
+    });
+}
+
+// The tabs, the search bar, the text and the language panels of one group.
 build_editor_pane :: (pane: *Group_Pane) {
     for column(.{ grow = 1 }) {
         tab_strip(document_tabs_model(pane.ed, pane.group));
 
-        // A tab dropped on the text goes to this side; when there is no split yet, the half it is dropped on says which side
-        // of the new split it goes to.
+        // A tab dropped in the middle of the text joins this group; on an edge it splits the group there.
         body := begin_container(.VERTICAL, .GROUP, .{ grow = 1 });
 
         body.pointer = true;
         drop_target(body, "tab", drop_handler(pane, (pane: *Group_Pane, payload: *Drag_Payload, info: Drop_Info) {
             doc := find_document(pane.ed, cast(u64) payload.id);
 
-            if doc drop_document(pane.ed, doc, (cast(*Group_Pane) payload.data).group, drop_side(pane, info), 0);
-        }), drop_handler(pane, (pane: *Group_Pane, payload: *Drag_Payload, info: Drop_Info) {
-            info.target.drop_target.mark = ifx dock_is_open(pane.ed.dock, "editor2") then Drop_Mark.WHOLE else Drop_Mark.HALF;
-        }));
+            if doc drop_on_group(pane.ed, doc, (cast(*Group_Pane) payload.data).group, pane.group, drop_zone(info));
+        }), mark = .ZONES);
 
         pane_region(pane);
         end_container(context.ui);
     }
 }
 
-// The side of the editor a tab dropped on the text of `pane` goes to.
-drop_side :: (pane: *Group_Pane, info: Drop_Info) -> int {
-    if dock_is_open(pane.ed.dock, "editor2") return pane.group;
-
-    return ifx info.fx >= 0.5 then 1 else 0;
-}
-
-// One side of the editor: the editor and the side of the split it shows.
+// One group of the editor: the editor and the part of the split it shows.
 Group_Pane :: struct {
     ed: *Editor;
     group: int;
@@ -873,7 +881,9 @@ open_tab_menu :: (ed: *Editor) {
     array_add(*entries, .{ label = "Close", icon = .CLOSE, shortcut = letter_shortcut(#char "W", false), on_select = handler(ed, (ed: *Editor) {
         close_active(ed);
     }) });
-    array_add(*entries, .{ label = "Move to Other Group", icon = .ARROW_RIGHT, on_select = handler(ed, move_to_other_group) });
+    array_add(*entries, .{ label = "Move to Next Group", icon = .ARROW_RIGHT, on_select = handler(ed, move_to_other_group) });
+    array_add(*entries, .{ label = "Split Right", on_select = handler(ed, split_editor) });
+    array_add(*entries, .{ label = "Split Down", on_select = handler(ed, split_editor_down) });
     array_add(*entries, .{ label = "Close Others", enabled = ed.docs.count > 1, on_select = handler(ed, (ed: *Editor) {
         close_others(ed);
     }) });

@@ -96,6 +96,7 @@ Term :: #import "Extensions/Terminal";
 #load "slider.jai";
 #load "gpu_view.jai";
 #load "dock.jai";
+#load "split_tree.jai";
 #load "text_edit.jai";
 #load "terminal_view.jai";
 #load "color_picker.jai";

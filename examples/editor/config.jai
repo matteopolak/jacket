@@ -8,6 +8,7 @@ Config :: struct @json(default) {
     tab_width: int = 4;
     line_numbers: bool = true;
     layout: string; // the dock's panes, as the dock saves them
+    groups: string; // how the editor groups are split, as `split_tree_save` writes it; empty for one group
     last_root: string;
     ui_zoom: float = 1; // how big the interface is: 1 is the normal size, see `set_zoom`
 }

@@ -30,6 +30,8 @@ Incremental builds in plain folders.
 - `Extensions/UI` has `text_offset_at` and `text_range_rect`, to find the text under the pointer and where a range is drawn.
 - `Extensions/UI` text views can share one text with `share_text`, and `Text_Buffer` has `watch_changes` and `moved_offset`.
 - `tab_strip` tabs drag to reorder or move between strips with `Tab_Strip_Model.drop`; `drop_target` takes a `Drop_Mark`.
+- `Extensions/UI` has `Split_Tree` and `split_view`: nested splits that keep their ratio on resize and save as JSON.
+- `Drop_Mark.ZONES`, `Drop_Zone` and `drop_zone_in` mark and read the middle and four edges of a drop target.
 - `Extensions/UI` has `stepped_zoom` and `zoom_after_key`: the zoom steps and the Cmd or Ctrl with `+`, `-`, `0` shortcuts.
 
 #### Tools and editors
@@ -50,7 +52,8 @@ Incremental builds in plain folders.
 - `jacket dep` prints the summary of `jacket build`: header, aligned rows, held-back releases as muted rows, and a verdict line.
 - The Jacket editor example shows diagnostics and hover text when the mouse rests on a word.
 - The Jacket editor example splits into two editors with Cmd or Ctrl and a backslash, both showing the same text.
-- The Jacket editor example drags tabs to reorder them, move them to the other side or open the split.
+- The Jacket editor example drags tabs to reorder them, move them between groups or split a group on any side.
+- The Jacket editor example splits into nested groups on any side, each keeping its ratio on resize.
 - The Jacket editor example zooms with Cmd or Ctrl and `+`, `-`, `0`, and keeps the zoom.
 
 ### Fixed

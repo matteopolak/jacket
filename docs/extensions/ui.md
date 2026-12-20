@@ -154,6 +154,26 @@ Tests drive a dock with `send_mouse_move`, `send_mouse_down` and `send_mouse_up`
 
 `dock_panels(dock)` draws each group as a rounded panel on the window, with a gap around and between the panels (`Theme.panel_radius` and `panel_gap`), and `dock_surface(dock, id, surface)` picks a pane's panel colour (`Theme.sidebar`, `editor_surface` or `panel`), with a one-pixel outline in `Theme.panel_outline`; without `dock_panels` the dock is flat, as the engine editor's is. `dock_hide_header(dock, id)` shows a pane without its tab header when it is alone in its group, as an editor area shows only its own tabs. `dock_move` on a closed pane opens it beside the target.
 
+## Split trees
+
+A `Dock` keeps the size of its side panes. For panes that are peers, such as the editor groups of a code editor, use a `Split_Tree`: leaves with ids you pick, and splits that give their first side a share of the room.
+
+```jai
+tree := split_tree(0);
+split_leaf(*tree, 0, .RIGHT, 1);   // 0 | 1
+split_leaf(*tree, 1, .BOTTOM, 2);  // 0 | (1 over 2)
+split_remove(*tree, 1);            // 0 | 2, and 2 has 1's room
+
+split_view(*tree, app, (app: *App, leaf: int) {
+    label(tprint("group %", leaf));
+});
+```
+
+- `split_view` shows the tree, in the container that is open, with a divider between the sides of each split. Every split keeps its share when the window grows or shrinks; dragging a divider changes the share, down to 80 points for the smaller side. Changing the shape with `split_leaf` or `split_remove` builds the leaves again, so keep what a leaf needs in the app's signals.
+- `split_leaf(tree, leaf, zone, new_leaf)` splits a leaf on the side `zone` names (`.LEFT`, `.RIGHT`, `.TOP` or `.BOTTOM`). `split_remove(tree, leaf)` takes a leaf out, gives its room to the leaf beside it and returns that leaf; the last leaf stays.
+- `split_tree_save` and `split_tree_load` keep the shape and the shares as JSON. A bad text changes nothing and returns an error message.
+- A drop target with `mark = .ZONES` marks the half of the target a payload would take, or the whole of it in the middle. `drop_zone(info)` says which zone a drop is in; the dock uses the same zones.
+
 ## Popups and menus
 
 A popup is a node tree on an overlay layer above the main tree. `popup(ui, anchor, data, build, options)` opens one at `anchor` (a rectangle or a point; `Popup_Options.placement` is `.BELOW`, `.AT_POINT`, `.RIGHT_OF` or `.FILL`) and returns a `Popup` handle. It flips to the other side when it would not fit and is clamped to the window. It gets input first: a click outside or Escape closes it, and `close_popup(handle)` does it by code. A handle that is already closed is safe to use. A handler may close its own popup.

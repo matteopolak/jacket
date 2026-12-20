@@ -11,16 +11,12 @@
 
 // Where a pane goes relative to a group: into its tabs, or beside it.
 //
+// It is `Drop_Zone`: `.CENTER` joins the group's tabs, the edges split it.
+//
 // ```jai
 // assert(Dock_Zone.LEFT != Dock_Zone.CENTER);
 // ```
-Dock_Zone :: enum u8 {
-    CENTER; // join the group's tabs
-    LEFT; // split: the pane takes the left half
-    RIGHT;
-    TOP;
-    BOTTOM;
-}
+Dock_Zone :: Drop_Zone;
 
 // Which theme colour a docked panel is drawn in, when the dock shows its groups as panels.
 //
@@ -656,7 +652,6 @@ dock_load :: (dock: *Dock, text: string) -> string {
 DRAG_THRESHOLD :: 5.0; // points the pointer travels before a press on a tab is a drag
 MIN_PANE :: 60.0;
 CENTER_MIN :: 200.0; // the smallest the central pane gets before the side panes shrink
-EDGE_ZONE :: 0.25; // the part of a group's size at each edge that splits it
 GHOST_SIZE :: Vec2.{ 260, 150 }; // the window that shows where a pane dropped outside every window opens
 PREVIEW_ALPHA :: 0.14; // the fill of the drop preview, over the accent
 MAX_NESTING :: 64;
@@ -1725,15 +1720,9 @@ zone_at :: (view: Group_View, x: float, y: float) -> Dock_Zone, int, UI_Rect {
         return .CENTER, index, r;
     }
 
-    fx := (x - r.x) / r.w;
-    fy := (y - r.y) / r.h;
+    zone, taken := drop_zone_in(r, x, y);
 
-    if fx < EDGE_ZONE return .LEFT, -1, .{ r.x, r.y, r.w / 2, r.h };
-    if fx > 1 - EDGE_ZONE return .RIGHT, -1, .{ r.x + r.w / 2, r.y, r.w / 2, r.h };
-    if fy < EDGE_ZONE return .TOP, -1, .{ r.x, r.y, r.w, r.h / 2 };
-    if fy > 1 - EDGE_ZONE return .BOTTOM, -1, .{ r.x, r.y + r.h / 2, r.w, r.h / 2 };
-
-    return .CENTER, -1, r;
+    return zone, -1, taken;
 }
 
 finish_drag :: (dock: *Dock, point: Vec2) {
