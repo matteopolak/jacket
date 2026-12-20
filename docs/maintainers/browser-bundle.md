@@ -98,7 +98,7 @@ Other commands:
 python3 tools/browser/package_browser_release.py --output target/browser-release --jaic target/debug/jaic
 ```
 
-1. The checkout must be clean, the pinned nightly at least 14 days old, and dependencies must pass `tools/ci/check_dependency_age.py`.
+1. The checkout must be clean, the pinned Rust an exact stable version (a pinned nightly must be at least 14 days old), and dependencies must pass `tools/ci/check_dependency_age.py`.
 2. The script stages `build_scripting_wasm.py --release` output with a relocatable `build-metadata.json`. Only `.wasm`, `.mjs`, `.jai`, `.json`, `.md`, `.toml` (and `.png` assets) are accepted. At most 160 files, 64 MiB each and 128 MiB total.
 3. `node tools/browser/check_browser_release.ts <stage>` runs the staged engine through the exact inventory, every example, execution probes, formatting, the language server and `check_playground_stdlib.ts`. Any failure publishes nothing.
 4. The ZIP has fixed timestamps, so identical inputs give identical bytes. It ships with `jai-playground.manifest.json`.
@@ -108,4 +108,4 @@ python3 tools/browser/package_browser_release.py --output target/browser-release
 
 ## Requirements
 
-`jaic` (no external crates) and `jai-language-server`. The bundle needs no `SharedArrayBuffer`, so any static host works. Tooling needs Python 3.11+, Node 24 (Memory64) and a pinned Rust nightly with `wasm32-unknown-unknown`. There are no npm dependencies.
+`jaic` (no external crates) and `jai-language-server`. The bundle needs no `SharedArrayBuffer`, so any static host works. Tooling needs Python 3.11+, Node 24 (Memory64) and the pinned Rust toolchain with `wasm32-unknown-unknown`. There are no npm dependencies.

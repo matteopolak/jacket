@@ -20,7 +20,7 @@ The compiler's own Rust code under AddressSanitizer, ThreadSanitizer and Miri. T
 
 - A new test runs under Miri with nothing to add. One Miri cannot run gets a `SKIP` entry saying why; prefer moving its foreign calls behind a safe function so the logic stays covered.
 - A sanitizer report is a bug: fix it and add a test that fails without the fix. Suppressions are a last resort and need a comment.
-- Locally: `rustup component add miri` for the pinned nightly, then `python3 tools/ci/run_miri.py`. For ASan: `RUSTFLAGS=-Zsanitizer=address cargo test -Zbuild-std --target <host triple> -p jaic --lib` with its own `CARGO_TARGET_DIR`.
+- Locally: `rustup toolchain install "$(python3 tools/ci/pins.py get rust_nightly)" --profile minimal --component miri --component rust-src`, then `python3 tools/ci/run_miri.py`. For ASan: `RUSTFLAGS=-Zsanitizer=address cargo +"$(python3 tools/ci/pins.py get rust_nightly)" test -Zbuild-std --target <host triple> -p jaic --lib` with its own `CARGO_TARGET_DIR`.
 
 ## Reproducing the Linux jobs on a Mac
 
@@ -45,4 +45,4 @@ Inside it, install what the workflow's setup steps install: `tools/ci/install_ci
 
 ## Environment and toolchain
 
-`ASAN_OPTIONS` (`detect_leaks=0`, `handle_segv=0`), `TSAN_OPTIONS` (`halt_on_error=1`) and `MIRIFLAGS` are set in the workflow. The pinned nightly in `rust-toolchain.toml` needs the `rust-src` and `miri` components.
+`ASAN_OPTIONS` (`detect_leaks=0`, `handle_segv=0`), `TSAN_OPTIONS` (`halt_on_error=1`) and `MIRIFLAGS` are set in the workflow. The pinned nightly (`rust_nightly` in `.github/pins.json`) needs the `rust-src` and `miri` components.

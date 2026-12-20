@@ -335,9 +335,13 @@ class BrowserReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "14 days"):
                 release.pinned_channel(root, date(2026, 9, 11))
             (root / "rust-toolchain.toml").write_text(
+                '[toolchain]\nchannel="1.100.1"\n'
+            )
+            self.assertEqual(release.pinned_channel(root, date(2026, 9, 11)), "1.100.1")
+            (root / "rust-toolchain.toml").write_text(
                 '[toolchain]\nchannel="nightly"\n'
             )
-            with self.assertRaisesRegex(ValueError, "exact dated"):
+            with self.assertRaisesRegex(ValueError, "exact stable version"):
                 release.pinned_channel(root)
 
 

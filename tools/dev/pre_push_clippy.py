@@ -28,6 +28,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 import build_slot  # noqa: E402
 import dev  # noqa: E402
 from repo_output import output_dir  # noqa: E402
+from toolkit import rust  # noqa: E402
 from toolkit.hashing import sha256_file  # noqa: E402
 from toolkit.repo import ROOT, cargo_binary, cargo_target_dir  # noqa: E402
 
@@ -219,7 +220,7 @@ def format_check(files: set[str]) -> int:
         return 0
     print("pre-push: cargo fmt and rust-spacing --check", file=sys.stderr)
     for command in (
-        ["cargo", "fmt", "--all", "--", "--check"],
+        rust.cargo_fmt_command("--all", "--", "--check"),
         ["cargo", "run", "--quiet", "--locked", "-p", "rust-spacing", "--", "--check"],
     ):
         result = subprocess.run(command, cwd=ROOT)

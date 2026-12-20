@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from toolkit import rust
 from toolkit.repo import ROOT
 
 REPO = ROOT
@@ -55,6 +56,9 @@ class PreCommitHookTests(unittest.TestCase):
             self.repo / "tools/toolkit",
             ignore=shutil.ignore_patterns("__pycache__", "test_*"),
         )
+        # The pinned nightly rustfmt is named there.
+        (self.repo / ".github").mkdir()
+        shutil.copy(REPO / ".github/pins.json", self.repo / ".github/pins.json")
         (self.repo / "target").mkdir()
         self.env = dict(os.environ, JAI_HOOK_NO_BUILD="1", JAI_HOOK_SKIP="rustfmt")
         self.env.pop("CARGO_TARGET_DIR", None)
@@ -395,14 +399,14 @@ class PreCommitHookTests(unittest.TestCase):
         self.assertIn("no rust-spacing: build one from this checkout with `cargo build -p rust-spacing`", result.stderr)
 
     def test_rustfmt_checks_staged_rust(self):
-        if shutil.which("rustfmt") is None:
-            self.skipTest("rustfmt is not installed")
+        if sh(rust.rustfmt_command("--version"), self.repo, check=False).returncode:
+            self.skipTest("the pinned nightly rustfmt is not installed")
         env = dict(self.env, JAI_HOOK_SKIP="spacing")
         self.write("crates/x/src/lib.rs", "fn   a( ) { }\n")
         sh(["git", "add", "crates"], self.repo)
         result = sh(["git", "commit", "-q", "-m", "x"], self.repo, env, check=False)
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("cargo fmt --all", result.stderr)
+        self.assertIn("just fmt --lang rust", result.stderr)
 
     def test_repo_checks_run_for_any_staged_file(self):
         self.write(

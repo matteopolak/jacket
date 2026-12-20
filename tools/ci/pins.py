@@ -3,8 +3,9 @@
 
 GitHub Actions cannot read a file for `with:` inputs or job-level `env:`, so each pin appears as a
 literal in the workflows. pins.json is the one place to change; `sync` rewrites the literals and `check`
-(run by the tools tests) fails when one differs or a rule matches nothing. The Rust nightly is not
-here: rust-toolchain.toml is its source, and tools/ci/install_pinned.py rust reads it.
+(run by the tools tests) fails when one differs or a rule matches nothing. The stable Rust is not
+here: rust-toolchain.toml is its source. `rust_nightly`, the one nightly that Miri, cargo-fuzz, the
+sanitizers and rustfmt use, is read by tools/ci/install_pinned.py rust --nightly and tools/toolkit/rust.py.
 
     python3 tools/ci/pins.py check
     python3 tools/ci/pins.py sync
@@ -60,6 +61,7 @@ RULES = {
 # pin -> the script that reads it from pins.json itself (so no literal is spelled out elsewhere).
 READ_BY = {
     "python_grpc": "tools/grpc/interop.py",
+    "rust_nightly": "tools/ci/install_pinned.py",
     "llvm": "tools/ci/install_pinned.py",
     "xcode": "tools/toolkit/xcode.py",
     "just": "tools/ci/install_pinned.py",

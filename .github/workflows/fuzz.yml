@@ -47,8 +47,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - name: Install the pinned toolchain
-        run: python3 tools/ci/install_pinned.py rust
+      # cargo-fuzz builds with unstable compiler flags: the pinned nightly (pins.json `rust_nightly`).
+      - name: Install the pinned nightly
+        run: python3 tools/ci/install_pinned.py rust --nightly --activate
       - name: Install cargo-fuzz
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:

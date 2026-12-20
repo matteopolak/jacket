@@ -14,9 +14,12 @@ reason or matches no test, so the list cannot go stale. See docs/maintainers/too
 docs/maintainers/tools/sanitizers.md.
 """
 
-import os
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit import rust
 
 # The crates whose library tests run under Miri: those the sanitizers job tests.
 CRATES = ["jaic", "jaic-syntax", "jai-language-server", "jailint", "jacket-config"]
@@ -251,7 +254,7 @@ def problems(skip: dict[str, dict[str, str]], tests: dict[str, list[str]]) -> li
 
 
 def main() -> int:
-    env = dict(os.environ)
+    env = rust.nightly_env()
     env["MIRIFLAGS"] = " ".join([env.get("MIRIFLAGS", ""), *FLAGS]).strip()
     if sys.argv[1:] == ["--check"]:
         found = problems(SKIP, {crate: listed(crate, env) for crate in CRATES})

@@ -74,7 +74,7 @@ Statements inside macro invocations are token trees and are left alone, as are s
 
 ## rustfmt options
 
-`rustfmt.toml` enables these on top of the defaults (the toolchain is nightly, so unstable options are allowed):
+`rustfmt.toml` enables these on top of the defaults (the pinned nightly `rustfmt` runs them; the rest of the workspace builds on stable, see [Rust toolchains](development.md#rust-toolchains)):
 
 | Option | Effect |
 | --- | --- |

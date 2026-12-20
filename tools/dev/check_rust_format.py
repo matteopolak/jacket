@@ -7,6 +7,7 @@ import sys
 import tomllib
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit import rust
 from toolkit.repo import ROOT
 
 
@@ -56,9 +57,9 @@ def main() -> int:
                   file=sys.stderr)
             return 1
 
-        commands = [["cargo", "fmt", "--all", "--", "--check"],
-                    ["rustfmt", "--edition", "2024", "--check", *rust_sources(root)]]
-        commands.extend(["cargo", "fmt", "--manifest-path", manifest, "--", "--check"]
+        commands = [rust.cargo_fmt_command("--all", "--", "--check"),
+                    rust.rustfmt_command("--edition", "2024", "--check", *rust_sources(root))]
+        commands.extend(rust.cargo_fmt_command("--manifest-path", manifest, "--", "--check")
                         for manifest in standalone_manifests(root))
         # rustfmt does not add blank lines inside blocks or between items; tools/rust-spacing does.
         commands.append(["cargo", "run", "--quiet", "--locked", "-p", "rust-spacing", "--", "--check"])

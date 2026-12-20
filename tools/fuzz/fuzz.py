@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import seed_corpus
 import stdlib_fuzz as sf
+from toolkit import rust
 from toolkit.repo import ROOT
 
 FUZZ = ROOT / "fuzz"
@@ -80,7 +81,7 @@ def memory_mb() -> int:
 
 
 def cargo_fuzz(args: list[str]) -> int:
-    return subprocess.run(["cargo", "fuzz", *args], cwd=FUZZ).returncode
+    return subprocess.run(["cargo", "fuzz", *args], cwd=FUZZ, env=rust.nightly_env()).returncode
 
 
 def run_compiler(target: str, args) -> int:

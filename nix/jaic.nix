@@ -87,7 +87,7 @@ rustPlatform.buildRustPackage {
   # The workspace tests need the repository's test corpus and host tools; the install
   # check below exercises the packaged compiler instead.
   doCheck = false;
-  # cargo-auditable is built for nixpkgs' stable Cargo, not the pinned nightly.
+  # cargo-auditable is built for nixpkgs' stable Cargo, not the pinned toolchain.
   auditable = false;
 
   nativeBuildInputs = [

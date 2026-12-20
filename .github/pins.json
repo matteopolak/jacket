@@ -10,6 +10,7 @@
   "just_sha256_macos_x64": "036ead9df9bc31dbae9934ae3b4236ed124d0bafcffd33439460ae084d5c9cb7",
   "just_sha256_macos_arm64": "6574cea774ed4cae12e24b6aa11857de33e80dab4667cf628fd5840df96a2a9d",
   "ruff": "0.14.14",
+  "rust_nightly": "nightly-2026-12-15",
   "llvm": "23.1.5",
   "xcode": "16.4",
   "llvm_mingw": "20260922",

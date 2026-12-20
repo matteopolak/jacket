@@ -37,7 +37,7 @@ import build_slot
 import check_rust_format
 import path_glob
 
-from toolkit import llvm
+from toolkit import llvm, rust as pinned_rust
 from toolkit.process import run as toolkit_run
 from toolkit.host import exe_name
 from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, cargo_target_dir_is_own, jaifmt_path, stdlib_env
@@ -374,12 +374,12 @@ def cmd_fmt(args) -> int:
         else:
             spacing = [str(ensure_spacing(args.jobs)), *check]
             if whole:
-                failed |= bool(run(["cargo", "fmt", "--all", *(["--", "--check"] if args.check else [])]))
+                failed |= bool(run(pinned_rust.cargo_fmt_command("--all", *(["--", "--check"] if args.check else []))))
                 # Modules that a macro declares are not followed by `cargo fmt`.
-                failed |= bool(run(["rustfmt", "--edition", "2024", *check, *check_rust_format.rust_sources(ROOT)]))
+                failed |= bool(run(pinned_rust.rustfmt_command("--edition", "2024", *check, *check_rust_format.rust_sources(ROOT))))
                 failed |= bool(run(spacing))
             else:
-                failed |= bool(run(["rustfmt", "--edition", "2024", *check, *rust]))
+                failed |= bool(run(pinned_rust.rustfmt_command("--edition", "2024", *check, *rust)))
                 failed |= bool(run([*spacing, *rust]))
     return int(failed)
 
@@ -931,22 +931,22 @@ def check_jai(hook: Hook, jai: list[str]) -> None:
 
 def check_rust(hook: Hook, rust: list[str]) -> None:
     if not hook.skipped("rustfmt") and hook.need_cargo("run rustfmt"):
-        if not shutil.which("rustfmt"):
-            hook.missing("rustfmt", "rustup component add rustfmt")
+        if run_captured(pinned_rust.rustfmt_command("--version"))[0]:
+            hook.missing("rustfmt", f"rustup toolchain install {pinned_rust.nightly()} --profile minimal --component rustfmt")
         else:
             bad = False
             for f in rust:
                 # Stdin mode: no module following, and the staged text is what is read. It reports a
                 # diff but still exits 0, so any output counts as a failure.
                 _, blob = run_captured(["git", "show", f":{f}"])
-                status, output = run_captured(["rustfmt", "--check", "--edition", "2024"], stdin=blob)
+                status, output = run_captured(pinned_rust.rustfmt_command("--check", "--edition", "2024"), stdin=blob)
                 if status or output.strip():
                     print(f"rustfmt: {f} would change", file=sys.stderr)
                     sys.stderr.write(output.replace("<stdin>", f))
                     bad = True
             if bad:
                 hook.failed = True
-                hook.fixes.append("cargo fmt --all")
+                hook.fixes.append("just fmt --lang rust")
     if not hook.skipped("spacing"):
         spacing = hook_spacing(hook)
         if spacing is not None:

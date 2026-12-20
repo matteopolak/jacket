@@ -5,7 +5,7 @@
     # Unstable, not a release branch: nixos-26.05 has no cached LLVM 23 for macOS, and
     # building it there fails one of LLVM's own tests (dsymutil codesign).
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    # The pinned nightly from rust-toolchain.toml (nixpkgs only ships stable Rust).
+    # The Rust release pinned in rust-toolchain.toml (nixpkgs may not have that exact release).
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -68,7 +68,7 @@
       );
 
       # `pkgs.jaic` and `pkgs.jaifmt`, built from this flake's pinned nixpkgs (LLVM 23 and the
-      # nightly toolchain are not in every nixpkgs release).
+      # pinned Rust release are not in every nixpkgs release).
       overlays.default = final: _prev: {
         inherit (self.packages.${final.stdenv.hostPlatform.system}) jaic jaifmt;
       };

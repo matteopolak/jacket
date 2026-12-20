@@ -2,7 +2,7 @@
 """Install a tool at the version .github/pins.json pins, verifying what it downloads.
 
     install_pinned.py just | nextest | llvm-cov | cargo-mutants | cargo-machete | cargo-deny   prebuilt tool into $CARGO_HOME/bin
-    install_pinned.py rust [--component NAME]... [--target TRIPLE]...
+    install_pinned.py rust [--nightly [--activate]] [--component NAME]... [--target TRIPLE]...
     install_pinned.py llvm-release ARCHIVE   ({version} in ARCHIVE is the pinned LLVM version)
 
 The prebuilt tools are downloaded, compared with the SHA-256 in pins.json for this platform and only then
@@ -10,7 +10,9 @@ unpacked into `${CARGO_HOME:-~/.cargo}/bin`, which is on PATH wherever rustup is
 pinned checksum fails with the `cargo install --locked` command to use instead.
 
 `rust` installs the channel rust-toolchain.toml names (minimal profile) from this checkout, so the
-channel is written in one place.
+channel is written in one place. `--nightly` installs the pinned `rust_nightly` of pins.json instead, for
+the jobs that need one (Miri, cargo-fuzz, the sanitizers and the nightly rustfmt); `--activate` also appends
+RUSTUP_TOOLCHAIN to $GITHUB_ENV so the later steps' `cargo` is that nightly.
 
 `llvm-release` downloads the official LLVM release archive ARCHIVE (kept in $RUNNER_TEMP/llvm-download,
 retried; nothing caches it between runs), unpacks it into $RUNNER_TEMP/llvm and appends the llvm-sys prefix
@@ -190,8 +192,10 @@ def rust_channel(root: Path) -> str:
     return match.group(1)
 
 
-def install_rust(root: Path, components: list[str], targets: list[str]) -> None:
-    channel = rust_channel(root)
+def install_rust(
+    root: Path, components: list[str], targets: list[str], channel: str | None = None
+) -> None:
+    channel = channel or rust_channel(root)
     command = ["rustup", "toolchain", "install", channel, "--profile", "minimal"]
     for component in components:
         command += ["--component", component]
@@ -246,13 +250,21 @@ def main(argv: list[str] | None = None) -> int:
     rust = sub.add_parser("rust")
     rust.add_argument("--component", action="append", default=[], metavar="NAME")
     rust.add_argument("--target", action="append", default=[], metavar="TRIPLE")
+    rust.add_argument("--nightly", action="store_true")
+    rust.add_argument("--activate", action="store_true")
     sub.add_parser("llvm-release").add_argument("archive")
     args = parser.parse_args(argv)
     manifest = pins.load()
     if args.tool in PREBUILT:
         install_prebuilt(args.tool, manifest, cargo_bin())
     elif args.tool == "rust":
-        install_rust(ROOT, args.component, args.target)
+        if args.activate and not args.nightly:
+            parser.error("--activate needs --nightly")
+        channel = manifest["rust_nightly"] if args.nightly else None
+        install_rust(ROOT, args.component, args.target, channel)
+        if args.activate:
+            with open(os.environ["GITHUB_ENV"], "a") as env_file:
+                env_file.write(f"RUSTUP_TOOLCHAIN={channel}\n")
     else:
         install_llvm_release(manifest, args.archive)
     return 0

@@ -118,7 +118,7 @@ The hook fails when `python3` is missing, unless both checks are skipped.
 
 ## Formatting
 
-Rust uses the pinned nightly `rustfmt` and `rustfmt.toml`. A new crate must be added to `members` in the root `Cargo.toml`, or it escapes formatting. Jai uses [jaifmt](../../tools/jaifmt.md) with `[format]` in `jacket.toml`. Format-only commits contain nothing else and use the message `style: format with jaifmt` (or `rustfmt`).
+Rust uses `rustfmt.toml`, whose unstable options need the pinned nightly `rustfmt` (see [Rust toolchains](#rust-toolchains)); `just fmt` runs it. A new crate must be added to `members` in the root `Cargo.toml`, or it escapes formatting. Jai uses [jaifmt](../../tools/jaifmt.md) with `[format]` in `jacket.toml`. Format-only commits contain nothing else and use the message `style: format with jaifmt` (or `rustfmt`).
 
 Rust lints live in the root `[workspace.lints]`, thresholds in `clippy.toml`. `std::collections::{HashMap, HashSet}` are banned; use `jaic::fxhash`.
 
@@ -205,9 +205,21 @@ Things to know when editing workflows:
 
 The expensive cache is `target/native-libs` (`.github/actions/native-libs-cache`, which also fetches the pinned wgpu-native into it for every job that uses the action), keyed on OS, CPU, LLVM version and the hash of `tools/bindings/sources.json`, `tools/native_libs/**` and the build scripts, and saved from `main` only. A build input outside that key must be added to the action's `hashFiles` list. The helper libraries `ci_native_deps.sh full` builds are a second entry per OS, CPU and LLVM version; when its hash changes, the newest older entry is restored and each helper's stamp decides whether it is rebuilt. Cargo builds use `rust-cache`, the upstream projects `upstream-cache`: each job keeps its own entry of mirrors and fetched files, saved from `main` right after the fetch even when the job later fails. Ubuntu packages are cached per package set (`.github/actions/apt-cache`); a job that needs more packages passes them to `setup-unix` as `apt-packages`, so they install in the same apt run and land in the cache, instead of a later `apt_install.sh` step that updates the index again and downloads from the mirror every run. A package set with no cache yet restores the base set's cache (the label's first word), so only its extra packages come from the mirror. When an apt attempt fails or stalls, `apt_lib.sh` drops the first mirror from `/etc/apt/apt-mirrors.txt` before the next attempt. The compiler-rt archives for the board tests are built by `jacket toolchain add` and cached per host and per hash of `crates/jaic-toolchain/data/compiler-rt.txt`. Downloads from GitHub (`tools/toolkit/download.py`, the llvm-project clone) authenticate with the job's read-only `GITHUB_TOKEN`, since GitHub refuses anonymous ones from shared runners at times; the token is dropped on redirects off GitHub's hosts and left out of the corpus sandbox's environment. The pinned-downloads cache (`.github/actions/pinned-downloads-cache`) is keyed per job and matrix leg; a leg with no entry yet restores the newest entry of any leg of the same job, and only missing files are downloaded. Keep tool output out of `target/<profile>/`, which is cached.
 
+## Rust toolchains
+
+The workspace builds, tests and lints on the stable release named in `rust-toolchain.toml`; rustup installs it on the first `cargo` run. Three tools need a nightly, and all use the one pinned in `.github/pins.json` as `rust_nightly`:
+
+| Tool | Why | Where |
+| --- | --- | --- |
+| `rustfmt` | `rustfmt.toml` sets unstable options (import groups, doc-example formatting, impl item order) | `just fmt`, the hooks, CI's format check |
+| Miri | needs compiler internals | `tools/ci/run_miri.py`, the `miri` job of `sanitizers.yml` |
+| cargo-fuzz and the sanitizers | `-Zsanitizer` and `-Zbuild-std` | `tools/fuzz/fuzz.py`, `fuzz.yml`, `fuzz-weekly.yml`, `sanitizers.yml` |
+
+The scripts select the nightly themselves (`tools/toolkit/rust.py`), so the default toolchain stays stable. Install it once with `rustup toolchain install "$(python3 tools/ci/pins.py get rust_nightly)" --profile minimal --component rustfmt --component miri --component rust-src --component llvm-tools-preview`. CI installs it with `tools/ci/install_pinned.py rust --nightly`; `--activate` also makes it the job's default for the later steps. A nightly bump changes only `rust_nightly`.
+
 ## Required tools
 
-[just](https://github.com/casey/just) 1.58+, `python3`, the pinned Rust toolchain, `pnpm` (for `just vscode`, `just site-assets` and `just tools-scripts`), and the repo-built `jaifmt` and `jailint`.
+[just](https://github.com/casey/just) 1.58+, `python3`, the pinned stable Rust toolchain (and the pinned nightly `rustfmt`), `pnpm` (for `just vscode`, `just site-assets` and `just tools-scripts`), and the repo-built `jaifmt` and `jailint`.
 
 ## Investigating jacket CI partitions
 

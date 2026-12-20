@@ -39,7 +39,7 @@ exclude = ["fuzz"]
 [workspace.package]
 version = "0.47.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.100"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/matteopolak/jacket"
 documentation = "https://jacket.matteopolak.com"

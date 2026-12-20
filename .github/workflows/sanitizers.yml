@@ -53,8 +53,9 @@ jobs:
           leg: ${{ strategy.job-index }}
           native-libs: 'false'
           font: 'false'
-      - name: Add the standard library sources
-        run: rustup component add rust-src --toolchain "$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)"
+      # Sanitizers and -Zbuild-std need the pinned nightly (pins.json `rust_nightly`) and its standard library sources.
+      - name: Install the pinned nightly
+        run: python3 tools/ci/install_pinned.py rust --nightly --activate --component rust-src
       # The language server's formatting tests run the built jaifmt (target/jaifmt), made here by
       # an uninstrumented compiler.
       - name: Build jaifmt
@@ -90,8 +91,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
-      - name: Install the pinned toolchain with Miri
-        run: python3 tools/ci/install_pinned.py rust --component miri --component rust-src
+      - name: Install the pinned nightly with Miri
+        run: python3 tools/ci/install_pinned.py rust --nightly --activate --component miri --component rust-src
       # run_miri.py runs the tests through `cargo miri nextest`.
       - name: Install cargo-nextest
         run: python3 tools/ci/install_pinned.py nextest

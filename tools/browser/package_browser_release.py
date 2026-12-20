@@ -88,10 +88,12 @@ def pinned_channel(root, today=None):
     channel = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"][
         "channel"
     ]
+    if isinstance(channel, str) and re.fullmatch(r"\d+\.\d+\.\d+", channel):
+        return channel
     if not isinstance(channel, str) or not re.fullmatch(
         r"nightly-\d{4}-\d{2}-\d{2}", channel
     ):
-        raise ValueError("browser releases require an exact dated nightly")
+        raise ValueError("browser releases require an exact stable version or dated nightly")
     published = date.fromisoformat(channel.removeprefix("nightly-"))
     if ((today or datetime.now(timezone.utc).date()) - published).days < 14:
         raise ValueError("pinned nightly must be at least 14 days old")
