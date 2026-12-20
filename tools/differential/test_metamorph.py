@@ -187,6 +187,11 @@ class TransformTests(unittest.TestCase):
         _, v = self.apply("split", "a :: 1;\n#scope_file\nb :: 2;\nc :: 3;\n")
         self.assertIsNone(v)
 
+    def test_split_is_not_applied_to_a_file_whose_inserted_code_sets_a_scope(self):
+        text = "a :: 1;\nb :: 2;\n#insert #run make(#code {\n    #scope_file\n    c :: 3;\n});\nd :: 4;\n"
+        for seed in range(20):
+            self.assertIsNone(meta.apply(program(text), ["split"], random.Random(seed)))
+
     def test_build_string_moves_declarations_into_the_harness(self):
         p, v = self.apply("build_string", seed=3)
         self.assertIsNotNone(v)
@@ -395,6 +400,57 @@ class DiagnosticTests(unittest.TestCase):
         p = meta.Program(Path("."), "m.jai", names={"_m1": "count"})
         d = meta.parse_diagnostics(p, "m.jai:1:1: error[x]: unused `_m1` and _m10\n  help\nhelp: rename `_m1`\n", lambda f: f)
         self.assertEqual(d[0].text, "unused `count` and _m10\nhelp: rename `count`")
+
+    UNUSED_IMPORT = (
+        "warning[unused_import]: unused import \"Sort\"\n"
+        " --> main.jai:1:1\n"
+        "  |\n"
+        "1 | __meta_1 :: #import \"Sort\";\n"
+        "  | ^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+        "  |\n"
+        "help: remove it\n"
+        "  |\n"
+        "1 - __meta_1 :: #import \"Sort\";\n"
+        "  |\n"
+        "  = note: see https://jacket.matteopolak.com/lint-rules/unused_import\n"
+    )
+
+    def test_a_diagnostic_drawn_with_an_arrow_is_a_diagnostic_of_its_own(self):
+        p = program("x :: 1;\n")
+        stderr = "main.jai:3:6: warning[x]: first\n" + self.UNUSED_IMPORT
+        d = meta.parse_diagnostics(p, stderr, lambda f: f)
+        self.assertEqual([(x.file, x.line, x.col, x.severity, x.code) for x in d],
+                         [("main.jai", 3, 6, "warning", "x"), ("main.jai", 1, 1, "warning", "unused_import")])
+        self.assertEqual(d[0].text, "first")
+        self.assertEqual(d[1].text, 'unused import "Sort"\nhelp: remove it')
+
+    def test_a_warning_about_a_line_the_transformation_added_is_not_a_difference(self):
+        p = program("x :: 1;\n")
+        p = p.with_file("main.jai", '__meta_1 :: #import "Sort";\nx :: 1;\n', (None, ("main.jai", 1)))
+        base = self.digest("exit 0")
+        variant = self.digest("exit 0", meta.parse_diagnostics(p, self.UNUSED_IMPORT, lambda f: f))
+        self.assertEqual(meta.differences(base, variant, p, run=False), [])
+
+    def test_an_error_in_added_lines_is_still_a_difference(self):
+        p = program("x :: 1;\n")
+        p = p.with_file("main.jai", "__meta_1 :: oops;\nx :: 1;\n", (None, ("main.jai", 1)))
+        variant = self.digest("exit 0", meta.parse_diagnostics(p, "main.jai:1:1: error[x]: bad\n", lambda f: f))
+        self.assertEqual([k for k, _, _ in meta.differences(self.digest("exit 0"), variant, p, run=False)], ["diagnostics"])
+
+    def test_a_runs_stderr_leaves_out_the_compilers_diagnostics(self):
+        """The compiler's diagnostics are compared from the check; a run's stderr is the program's own."""
+        p = program("x :: 1;\n")
+        stderr = "m.jai:1:1: warning[x]: old style\n  code\n\n" + self.UNUSED_IMPORT + "\nthe program failed\n"
+        d = meta.digest(p, 1, "", stderr, lambda f: f, run=True)
+        self.assertEqual(d.stderr, "the program failed")
+
+    def test_unused_imports_are_not_compared_when_declarations_were_added(self):
+        """A file with an unchecked polymorphic body reports no unused import, so adding one changes that lint."""
+        p = program("x :: 1;\n").with_file("m.jai", "x :: 1;\n", (("m.jai", 1),), applied=("add_unused",))
+        unused = meta.Diag("m.jai", 1, 1, "warning", "unused_import", 'unused import "Basic"')
+        self.assertEqual(meta.differences(self.digest("exit 0", [unused]), self.digest("exit 0"), p, run=False), [])
+        other = program("x :: 1;\n").with_file("m.jai", "x :: 1;\n", (("m.jai", 1),), applied=("comments",))
+        self.assertTrue(meta.differences(self.digest("exit 0", [unused]), self.digest("exit 0"), other, run=False))
 
     def digest(self, status="exit 1", diagnostics=(), stdout="", stderr=""):
         return meta.Digest(status, list(diagnostics), stdout, stderr)

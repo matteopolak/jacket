@@ -477,6 +477,12 @@ def relocatable(layout: Layout, k: int) -> bool:
 FILE_SENSITIVE = re.compile(r"#filepath|#file\b|#location|#caller_location|#line\b|#this\b|\bcaller_location\b")
 
 
+def scopes_in_code(layout: Layout) -> bool:
+    """Whether a scope directive is written anywhere in the file, such as in code an `#insert` adds: it sets
+    the scope of what lands in whichever file holds that code."""
+    return any(directive in line for line in layout.lines for directive in SCOPE_DIRECTIVES)
+
+
 @transform("split")
 def split(program: Program, rng: random.Random) -> Program | None:
     """Move some declarations of a file into new files the original `#load`s.
@@ -484,7 +490,7 @@ def split(program: Program, rng: random.Random) -> Program | None:
     A file without scope directives only: a `#scope_file` declaration would stop being visible to the
     declarations left behind."""
     def usable(layout):
-        return not layout.scoped and sum(relocatable(layout, k) for k in range(len(layout.chunks))) >= 2
+        return not layout.scoped and not scopes_in_code(layout) and sum(relocatable(layout, k) for k in range(len(layout.chunks))) >= 2
     found = pick_file(program, rng, usable)
     if not found:
         return None
@@ -589,7 +595,7 @@ def build_string(program: Program, rng: random.Random) -> Program | None:
         return None
 
     def usable(layout):
-        return not layout.scoped and any(relocatable(layout, k) and "main" not in c.names for k, c in enumerate(layout.chunks))
+        return not layout.scoped and not scopes_in_code(layout) and any(relocatable(layout, k) and "main" not in c.names for k, c in enumerate(layout.chunks))
     found = pick_file(program, rng, usable)
     if not found:
         return None
@@ -1053,6 +1059,11 @@ HARNESS_FILE = "__meta_harness.jai"
 # Diagnostics
 
 DIAGNOSTIC = re.compile(r"^(?P<file><added string \d+>|<scratch>[^:\n]*?|[^\s:<][^:\n]*?):(?P<line>\d+):(?P<col>\d+): (?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
+# The lints the compiler runs (`unused_import`, say) are drawn with a header line and then ` --> file:line:col`.
+HEADER = re.compile(r"^(?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
+# A line of source in that drawing, which shows the transformed text.
+GUTTER = re.compile(r"^\s*\d+ [|+-]")
+ARROW = re.compile(r"^\s*--> (?P<file><added string \d+>|[^\s:][^:\n]*?):(?P<line>\d+):(?P<col>\d+)\s*$")
 POSITION = re.compile(r"(?P<file><added string \d+>|[^\s:'\"(<]+\.jai):(?P<line>\d+)(?::(?P<col>\d+))?")
 STRING_FILE = re.compile(r"<added string \d+>")
 
@@ -1109,8 +1120,20 @@ def parse_diagnostics(program: Program, stderr: str, normalize) -> list[Diag]:
             out[-1] = replace(last, text=last.text + "\n" + "\n".join(extra))
         extra.clear()
 
+    header = None
     for line in stderr.splitlines():
         m = DIAGNOSTIC.match(line)
+        arrow = ARROW.match(line) if header else None
+        if arrow:
+            flush()
+            file = normalize(arrow.group("file"))
+            origin = locate(program, file, int(arrow.group("line")))
+            where = origin if origin else (f"<added>:{file}", int(arrow.group("line")))
+            out.append(Diag(where[0], where[1], int(arrow.group("col")), header.group("sev"), header.group("code") or "",
+                            map_text(program, header.group("msg"), normalize)))
+            header = None
+            continue
+        header = None
         if m:
             flush()
             file = normalize(m.group("file"))
@@ -1118,7 +1141,9 @@ def parse_diagnostics(program: Program, stderr: str, normalize) -> list[Diag]:
             where = origin if origin else (f"<added>:{file}", int(m.group("line")))
             out.append(Diag(where[0], where[1], int(m.group("col")), m.group("sev"), m.group("code") or "",
                             map_text(program, m.group("msg"), normalize)))
-        elif line and not line[0].isspace() and out:
+        elif HEADER.match(line):
+            header = HEADER.match(line)
+        elif line and not line[0].isspace() and out and not GUTTER.match(line):
             extra.append(map_text(program, line, normalize))
     flush()
     return out
@@ -1136,6 +1161,13 @@ class Digest:
 CRASH = re.compile(r"panicked at|internal compiler error|stack overflow|SIGSEGV|segmentation fault|thread '.*' panicked|assertion failed", re.IGNORECASE)
 
 
+def program_stderr(stderr: str) -> str:
+    """What a run wrote to stderr besides the compiler's diagnostics (blocks of lines apart by blank lines whose
+    first line is one), which the check of the same program is compared by."""
+    blocks = re.split(r"\n\s*\n", stderr.strip("\n"))
+    return "\n\n".join(b for b in blocks if b.strip() and not (DIAGNOSTIC.match(b.splitlines()[0]) or HEADER.match(b.splitlines()[0])))
+
+
 def digest(program: Program, code, stdout: str, stderr: str, normalize, run: bool) -> Digest:
     if code in ("timeout", "memory"):
         status = str(code)
@@ -1143,7 +1175,7 @@ def digest(program: Program, code, stdout: str, stderr: str, normalize, run: boo
         status = "crash"
     else:
         status = f"exit {code}"
-    mapped = map_text(program, stderr, normalize) if run else ""
+    mapped = map_text(program, program_stderr(stderr), normalize) if run else ""
     return Digest(status, parse_diagnostics(program, stderr, normalize), map_text(program, stdout, normalize), mapped)
 
 
@@ -1162,6 +1194,13 @@ def differences(base: Digest, variant: Digest, program: Program, run: bool) -> l
     else:
         failing = base.status != "exit 0"
         left, right = base.diagnostics, variant.diagnostics
+        # A lint about text a transformation added (the unused import `add_unused` writes) is expected.
+        right = [d for d in right if not (d.severity == "warning" and d.file.startswith("<added>:"))]
+        if "add_unused" in program.applied:
+            # A file with a polymorphic body nothing instantiated reports no unused import (it cannot
+            # tell what the body uses), so adding such a procedure changes that one lint by design.
+            left = [d for d in left if d.code != "unused_import"]
+            right = [d for d in right if d.code != "unused_import"]
         if program.order_changed:
             left, right = sorted(left, key=repr), sorted(right, key=repr)
         if left != right:
