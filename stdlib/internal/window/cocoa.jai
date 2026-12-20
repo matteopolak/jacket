@@ -121,6 +121,23 @@ next_event :: () -> *void {
     return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, default_runloop_mode, 1);
 }
 
+// Ask for mouse entered, moved and exited events over the whole content of `window`, whichever app is active, so the
+// event queue wakes for the pointer.
+watch_pointer :: (window: *void) {
+    view := result_message(window, "contentView", *void);
+
+    if !view return;
+
+    Init :: #type (receiver: *void, selector: Objc_Api.Selector, rect: Objc_Api.NSRect, options: u64, owner: *void, info: *void) -> *void #c_call;
+    init := cast(Init) native_send;
+    allocated := result_message(native_class("NSTrackingArea"), "alloc", *void);
+    // entered and exited | moved | active always | the visible rectangle, which follows the view's size
+    area := init(allocated, Objc_Api.selector("initWithRect:options:owner:userInfo:"), .{}, 0x1 | 0x2 | 0x80 | 0x200, view, null);
+
+    argument_message(view, "addTrackingArea:", area);
+    release(area);
+}
+
 // Block until an event is waiting or `seconds` have passed, leaving the event in the queue.
 wait_for_event :: (seconds: float64) {
     if !initialize_application() return;

@@ -169,6 +169,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
     defer release_other_windows(ui);
 
     watch_pixel_scale(window);
+    first.pointer_events = watch_pointer(window);
     refresh_geometry(first);
 
     frames := 0;
@@ -305,6 +306,9 @@ send_menu_action :: (ui: *UI_State, items: [] Menu_Item, action: u16) {
 POINTER_NEAR_SECONDS :: 0.016;
 POINTER_FAR_SECONDS :: 0.05;
 
+// Where the system announces the pointer, an idle program still looks up this often, for what has no event (a monitor change).
+IDLE_CHECK_SECONDS :: 0.5;
+
 // How long an idle program may sleep: until the earliest timer of any window, or the next look at the pointer.
 //
 // - owner: the first window's UI.
@@ -319,24 +323,38 @@ POINTER_FAR_SECONDS :: 0.05;
 // assert(idle_wait_seconds(*ui, 0) <= 0.01 + 0.000001);
 // ```
 idle_wait_seconds :: (owner: *UI_State, now: float64) -> float64 {
-    wait: float64 = POINTER_FAR_SECONDS;
+    wait: float64 = IDLE_CHECK_SECONDS;
 
-    if !owner.windows.count return min(wait, timer_wait(owner, now));
+    if !owner.windows.count return min(POINTER_FAR_SECONDS, timer_wait(owner, now));
 
     for win: owner.windows {
         if win.closing continue;
 
-        if win.pointer_inside || win.ui.input.mouse_down wait = min(wait, POINTER_NEAR_SECONDS);
-
+        wait = min(wait, pointer_wait(win.pointer_events, win.pointer_inside || win.ui.input.mouse_down));
         wait = min(wait, timer_wait(win.ui, now));
     }
 
     return wait;
 }
 
+// How long a window lets an idle program sleep for the pointer's sake: not at all where the system announces the pointer,
+// else the time to the next look at it.
+//
+// ```jai
+// assert(pointer_wait(true, true) == IDLE_CHECK_SECONDS);
+// assert(pointer_wait(false, true) == POINTER_NEAR_SECONDS);
+// assert(pointer_wait(false, false) == POINTER_FAR_SECONDS);
+// ```
+pointer_wait :: (announced: bool, near: bool) -> float64 {
+    if announced return IDLE_CHECK_SECONDS;
+    if near return POINTER_NEAR_SECONDS;
+
+    return POINTER_FAR_SECONDS;
+}
+
 timer_wait :: (ui: *UI_State, now: float64) -> float64 {
     due := next_wake(ui);
-    if due <= 0 return POINTER_FAR_SECONDS;
+    if due <= 0 return IDLE_CHECK_SECONDS;
 
     return max(due - now, 0.001);
 }
@@ -380,6 +398,7 @@ open_native :: (owner: *UI_State, win: *UI_Window, options: Window_Options) -> b
     win.must_draw = true;
     refresh_geometry(win);
     watch_pixel_scale(native);
+    win.pointer_events = watch_pointer(native);
 
     return true;
 }

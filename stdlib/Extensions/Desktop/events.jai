@@ -32,6 +32,23 @@ update_events :: () {
     else pump_x11();
 }
 
+// Makes pointer movement into, over and out of `window` wake `wait_for_events`, so a program need not look at the pointer
+// again and again. Returns whether this system can: only macOS can so far, and elsewhere the program keeps looking.
+//
+// - window: a window made by `Window_Creation`.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+// window := create_window(800, 600, "pointer");
+// if !watch_pointer(window) wait_for_events(0.016);
+// ```
+watch_pointer :: (window: WT.Window_Type) -> bool {
+    if window == WT.INVALID_WINDOW return false;
+
+    #if OS == .MACOS return watch_pointer_cocoa(window);
+    else return false;
+}
+
 // Waits until the system has an event for the program or `seconds` have passed, whichever comes first, so a program with
 // nothing to draw sleeps instead of asking again and again. Call it on the window thread instead of pumping when there
 // is nothing to do; the event stays queued for the next `update_events`.

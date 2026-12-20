@@ -19,6 +19,12 @@ pump_cocoa :: () {
     I.update_window_events();
 }
 
+watch_pointer_cocoa :: (window: WT.Window_Type) -> bool {
+    Cocoa_Window.watch_pointer(window);
+
+    return true;
+}
+
 wait_cocoa :: (seconds: float64) {
     Cocoa_Window.wait_for_event(seconds);
 }

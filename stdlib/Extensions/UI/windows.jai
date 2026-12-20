@@ -89,6 +89,7 @@ UI_Window :: struct {
     last_x: float; // where the pointer was last seen in it, in the system's points (an OS window)
     last_y: float;
     pointer_inside: bool;
+    pointer_events: bool; // the system announces the pointer, so an idle app need not look at it
     focused := true; // the OS window has keyboard focus (until the system says otherwise)
 }
 
