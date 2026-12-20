@@ -1935,10 +1935,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
 
     // The caret, blinking while the editor has focus.
     if focused {
-        phase := cast(int) ((ui.now - edit.caret_time) / CARET_BLINK_SECONDS);
-        solid := ui.now - edit.caret_time < CARET_BLINK_SECONDS;
-
-        if solid || phase % 2 == 0 {
+        if blink_shown(ui.now, edit.caret_time) {
             ls := line_start(text_buffer(edit), caret_line);
             x := text_left + text_offset_x(*ui.text, line_text(text_buffer(edit), caret_line), edit.cursor - ls, style);
             y := inner.y + caret_line * metrics.line_height - edit.scroll_y;
@@ -1996,3 +1993,11 @@ FIELD_MIN_WIDTH :: 120;
 GUTTER_PADDING :: 20;
 SCROLL_MARGIN :: 20;
 CARET_BLINK_SECONDS :: 0.53;
+
+// Whether a blinking caret or cursor that was last moved or typed at `since` is shown at `now`: solid for one blink period,
+// then hidden and shown in turn. The editor's caret and the terminal's cursor share it.
+blink_shown :: (now: float64, since: float64) -> bool {
+    if now < since return true;
+
+    return cast(int) ((now - since) / CARET_BLINK_SECONDS) % 2 == 0;
+}

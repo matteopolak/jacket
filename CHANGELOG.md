@@ -18,6 +18,7 @@ Incremental builds in plain folders.
 - `Extensions/Desktop` has `wait_for_events`, which sleeps until an event or a timeout on macOS, Windows and Linux.
 - `Extensions/UI` docks can draw panes as rounded panels (`dock_panels`, `dock_surface`) in new theme roles; `mix_color` is public.
 - `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
+- `Extensions/Terminal` follows `CSI Ps SP q` for the cursor shape and blink; `terminal_view` draws a blinking block.
 - `Extensions/Terminal` is a terminal emulator without a window; `Extensions/UI` has `terminal_view` to show a session.
 - macOS programs built on `Extensions/UI` have an application menu with About, Hide and Quit (Cmd+Q).
 - `Extensions/UI` docks can hide a lone pane's tab header (`dock_hide_header`), and `dock_move` opens a closed pane.
@@ -44,6 +45,7 @@ Incremental builds in plain folders.
 - The engine editor remembers the bundled theme chosen in its theme pane.
 - The Jacket editor example paints the language server's semantic tokens in the theme's code colours, by delta and range.
 - The Jacket editor example has an integrated terminal panel.
+- Docks with panels draw a group's tab row above its rounded panel, on the window.
 - The Jacket editor example looks like the engine editor: docked panes, activity bar, file icons, command palette, context menus.
 - `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.
 - The language server adds and replaces procedures in the compile it keeps, also in programs a build script made.

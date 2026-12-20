@@ -290,6 +290,7 @@
     a_quiet_shell_is_polled_less_often_until_the_user_types :: () {
         session: Term.Session;
         session.grid = Term.make_grid(12, 4);
+        Term.feed(*session.grid, "\x1b[2 q"); // a steady cursor has no blink timer, so only the polling wakes the UI
         defer Term.close_session(*session);
 
         ui := headless(.{ width = 200, height = 100 });
@@ -313,5 +314,178 @@
         send_text(*ui, "a");
         frame(*ui);
         expect(next_wake(*ui) - ui.now < 0.02, "typing is answered at once");
+    } @test
+
+    // Mounts a 12 by 2 terminal that shows "ab" and has the cursor after it.
+    fixture_focus: bool;
+
+    cursor_fixture :: (session: *Term.Session, ui: *UI_State, focus: bool) {
+        session.grid = Term.make_grid(12, 2);
+        Term.feed(*session.grid, "ab");
+        fixture_focus = focus;
+
+        ui.* = headless(.{ width = 200, height = 100, system_fonts = true });
+        mount(ui, session, (s: *Term.Session) {
+            terminal_view(s, .{ font_size = 15, focus = fixture_focus });
+        });
+        frame(ui);
+        frame(ui);
+
+        // The first look at the shell sizes the screen and restarts the blink; start counting after it.
+        ui.now += 0.02;
+        frame(ui);
+        frame(ui);
+    }
+
+    // The cursor's solid block as drawn, or a null rect when there is none.
+    cursor_block :: (ui: *UI_State, outline: bool) -> UI_Rect {
+        size := terminal_cell_size(find_label(ui, "terminal"));
+        caret := default_theme().caret;
+
+        for ui.draw.cmds {
+            if it.kind != .RECT || it.color != caret && !outline continue;
+            if outline && (it.border <= 0 || it.border_color != caret) continue;
+            if !outline && it.border > 0 continue;
+            if abs(it.rect.w - size.x) <= 1 && abs(it.rect.h - size.y) <= 1 return it.rect;
+        }
+
+        return .{};
+    }
+
+    // Moves the clock on and lets the blink timer and the repaint it asks for run.
+    let_time_pass :: (ui: *UI_State, seconds: float64) {
+        ui.now += seconds;
+        frame(ui);
+        frame(ui);
+
+    }
+
+    a_focused_cursor_is_a_blinking_block_that_restarts_on_typing :: () {
+        session: Term.Session;
+        ui: UI_State;
+
+        cursor_fixture(*session, *ui, true);
+        defer free(*ui);
+        defer Term.close_session(*session);
+
+        expect(cursor_block(*ui, false).w > 0, "the cursor is a solid block at first");
+
+        let_time_pass(*ui, 0.3);
+        expect(cursor_block(*ui, false).w > 0, "and stays solid for a while");
+        let_time_pass(*ui, 0.3);
+        expect(cursor_block(*ui, false).w == 0, "then goes out");
+        let_time_pass(*ui, 0.55);
+        expect(cursor_block(*ui, false).w > 0, "and comes back");
+        let_time_pass(*ui, 0.55);
+        expect(cursor_block(*ui, false).w == 0);
+
+        send_text(*ui, "x");
+        frame(*ui);
+        expect(cursor_block(*ui, false).w > 0, "typing makes it solid at once");
+
+        let_time_pass(*ui, 0.3);
+        expect(cursor_block(*ui, false).w > 0, "and the blink starts over");
+
+        // Output from the shell does the same.
+        let_time_pass(*ui, 0.3);
+        expect(cursor_block(*ui, false).w == 0);
+        Term.feed(*session.grid, "c");
+        terminal_changed(find_label(*ui, "terminal"));
+        frame(*ui);
+        expect(cursor_block(*ui, false).w > 0, "output makes it solid");
+    } @test
+
+    the_block_inverts_the_glyph_under_it :: () {
+        session: Term.Session;
+        ui: UI_State;
+
+        cursor_fixture(*session, *ui, true);
+        defer free(*ui);
+        defer Term.close_session(*session);
+
+        // Put the cursor on the "a".
+        Term.feed(*session.grid, "\x1b[1;1H");
+        terminal_changed(find_label(*ui, "terminal"));
+        frame(*ui);
+
+        block := cursor_block(*ui, false);
+        t := default_theme();
+        found := false;
+
+        require(block.w > 0);
+
+        for ui.draw.cmds {
+            if it.kind == .GLYPH && it.rect.x >= block.x && it.rect.x < block.x + block.w {
+                found = true;
+                expect(it.color == t.panel, "the glyph is drawn in the background colour");
+            }
+        }
+
+        expect(found, "the glyph under the cursor is still drawn");
+    } @test
+
+    an_unfocused_cursor_is_a_hollow_block_that_does_not_blink :: () {
+        session: Term.Session;
+        ui: UI_State;
+
+        cursor_fixture(*session, *ui, false);
+        defer free(*ui);
+        defer Term.close_session(*session);
+
+        expect(cursor_block(*ui, true).w > 0, "an outline of a block");
+        expect(cursor_block(*ui, false).w == 0, "and no solid one");
+
+        let_time_pass(*ui, 0.6);
+        expect(cursor_block(*ui, true).w > 0, "it does not blink");
+        let_time_pass(*ui, 0.6);
+        expect(cursor_block(*ui, true).w > 0);
+
+        // Only the shell is polled: the blink timer is not armed, so an unfocused terminal costs nothing more.
+        focused: UI_State;
+        focused_session: Term.Session;
+
+        cursor_fixture(*focused_session, *focused, true);
+        defer free(*focused);
+        defer Term.close_session(*focused_session);
+        expect(focused.timers.count == ui.timers.count + 1, "a focused blinking cursor arms one timer");
+    } @test
+
+    decscusr_changes_the_drawn_shape_and_a_steady_cursor_does_not_blink :: () {
+        session: Term.Session;
+        ui: UI_State;
+
+        cursor_fixture(*session, *ui, true);
+        defer free(*ui);
+        defer Term.close_session(*session);
+
+        size := terminal_cell_size(find_label(*ui, "terminal"));
+
+        Term.feed(*session.grid, "\x1b[6 q"); // a steady bar
+        terminal_changed(find_label(*ui, "terminal"));
+        let_time_pass(*ui, 0.01);
+
+        caret := default_theme().caret;
+        bar := false;
+
+        for ui.draw.cmds if it.kind == .RECT && it.color == caret && it.rect.w <= 3 && abs(it.rect.h - size.y) <= 1 bar = true;
+
+        expect(bar, "a bar the height of a cell");
+        let_time_pass(*ui, 0.6);
+
+        bar = false;
+
+        for ui.draw.cmds if it.kind == .RECT && it.color == caret && it.rect.w <= 3 && abs(it.rect.h - size.y) <= 1 bar = true;
+
+        expect(bar, "a steady cursor stays on");
+
+        Term.feed(*session.grid, "\x1b[4 q"); // a steady underline
+        terminal_changed(find_label(*ui, "terminal"));
+        let_time_pass(*ui, 0.01);
+
+        underline := false;
+
+        for ui.draw.cmds if it.kind == .RECT && it.color == caret && it.rect.h <= 3 && abs(it.rect.w - size.x) <= 1 underline = true;
+
+        expect(underline, "an underline the width of a cell");
     } @test
 }
