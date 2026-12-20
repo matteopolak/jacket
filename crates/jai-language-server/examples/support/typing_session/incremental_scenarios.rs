@@ -300,6 +300,10 @@ impl<C: Choices> Fuzz<'_, C> {
 
     /// Runs one scenario, chosen by the choices.
     pub(super) fn scenario(&mut self) {
+        if self.config.declarations_only {
+            return self.declaration_edits();
+        }
+
         match self.choices.below(9) {
             0 => self.edit_undo_redo(),
             1 => self.quick_fix(),
@@ -651,6 +655,124 @@ impl<C: Choices> Fuzz<'_, C> {
         self.check("after replacing the file");
         self.act("replace it back", undo);
         self.check("after replacing it back");
+    }
+
+    /// A few edits that each add, remove or replace one top-level declaration (a copy of one under
+    /// a new name, one dropped, one renamed or given another type, one written over by another),
+    /// each compared with a fresh server, then undone in reverse. A kept compile takes these in
+    /// place (`Compiler::ide_replace_declarations`) or checks the program again, and either must
+    /// answer as a fresh compile does.
+    fn declaration_edits(&mut self) {
+        const TYPES: &[&str] = &["int", "s64", "float", "string", "bool", "Body", "Shape"];
+
+        let doc = self.doc();
+        let mut undo = Vec::new();
+
+        for step in 0..=self.choices.below(4) {
+            let text = self.world.texts[doc].clone();
+            let all = declarations(&text);
+            let Some(&(a, b)) = self.pick(&all) else {
+                break;
+            };
+            let clip = text[a..b].to_string();
+            let name: String = clip
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            let fresh = format!("zz_{}_{}", self.script.len(), step);
+            // Where a new declaration goes: before a declaration, or at the end.
+            let mut places: Vec<usize> = all.iter().map(|&(s, _)| s).collect();
+
+            places.push(text.len());
+
+            let at = *self.pick(&places).unwrap_or(&text.len());
+            let lead = if at == text.len() && !text.ends_with('\n') {
+                "\n"
+            } else {
+                ""
+            };
+            // A copy of a polymorphic declaration is left out: a procedure nothing instantiates is
+            // sketched beside the instances, and which of them a hover on the type parameters of
+            // a polymorphic struct shows depends on the order they were recorded in (a gap kept
+            // in the project's open work).
+            let copyable = !clip.contains('$');
+            let kind = match self.choices.below(7) {
+                1 | 2 | 3 | 5 if !copyable => 6,
+                kind => kind,
+            };
+            let (label, change) = match kind {
+                0 => ("remove a declaration", edit(&text, a, b, "")),
+                1 => (
+                    "add a copy of a declaration under a new name",
+                    edit(
+                        &text,
+                        at,
+                        at,
+                        &format!("{lead}{}", clip.replacen(&name, &fresh, 1)),
+                    ),
+                ),
+                2 => (
+                    "add a copy of a declaration under its own name",
+                    edit(&text, at, at, &format!("{lead}{clip}")),
+                ),
+                3 if !name.is_empty() => (
+                    "rename a declaration",
+                    edit(&text, a, a + name.len(), &fresh),
+                ),
+                4 => {
+                    let header = clip.split('\n').next().unwrap_or("").to_string();
+                    let from = TYPES.iter().find(|t| header.contains(*t)).copied();
+                    let to = *self.pick(TYPES).unwrap_or(&"int");
+
+                    match from {
+                        Some(from) => (
+                            "change a type in a declaration's header",
+                            edit(&text, a, a + header.len(), &header.replacen(from, to, 1)),
+                        ),
+                        None => (
+                            "add a constant",
+                            edit(&text, at, at, &format!("{lead}{fresh} :: {};\n", step + 1)),
+                        ),
+                    }
+                }
+                5 => {
+                    // Another declaration's text under this one's name.
+                    let Some(&(c, d)) = self.pick(&all) else {
+                        break;
+                    };
+                    let other = &text[c..d];
+
+                    if other.contains('$') {
+                        break;
+                    }
+
+                    let other_name: String = other
+                        .chars()
+                        .take_while(|c| c.is_alphanumeric() || *c == '_')
+                        .collect();
+
+                    (
+                        "write another declaration over one",
+                        edit(&text, a, b, &other.replacen(&other_name, &name, 1)),
+                    )
+                }
+                _ => (
+                    "add a constant",
+                    edit(&text, at, at, &format!("{lead}{fresh} :: {};\n", step + 1)),
+                ),
+            };
+
+            if let Some(u) = self.act(label, self.change(doc, vec![change])) {
+                self.check(&format!("after: {label}"));
+                undo.push(u);
+            }
+        }
+
+        for u in undo.into_iter().rev() {
+            self.act("undo a declaration edit", u);
+        }
+
+        self.check("after undoing the declaration edits");
     }
 
     /// A few random splices at token boundaries, checked together and then undone in reverse.

@@ -57,6 +57,33 @@ pub enum DeclarationRefused {
     /// Checking again what the edit touched asked for compile-time code to run, which a finished
     /// compile cannot do: the compile has taken in part of the edit and answers for neither text.
     NeedsCompileTime,
+    /// Compile-time code of the compile could have run a procedure the edit takes away or
+    /// replaces, so what it did came from the old text. Nothing changed.
+    RanAtCompileTime,
+    /// As `RanAtCompileTime`, for a body the edit checks again or a declaration it makes again,
+    /// found once the edit was under way: the compile has changed and answers for neither text.
+    DependentRanAtCompileTime,
+    /// A procedure the edit declares has a signature that does not resolve (a parameter of a
+    /// type that is not there). What a check of the whole program leaves of such a procedure
+    /// (its hover, the colors of its body) is not what an edit in place leaves. The compile has
+    /// changed.
+    Unresolved,
+    /// A declaration that comes has the name of one that stays, or of another that comes. Which of the two a check of the
+    /// whole program calls the first (the error is at the other) depends on the order of the
+    /// text, which the edit does not keep.
+    Duplicate,
+    /// An operator overload comes or goes. Operators are looked up by the types of their
+    /// operands, not by a name, so the bodies that use one are not recorded as looking up its
+    /// name.
+    Operator,
+    /// The edit makes `main`, the entry point, come, go or be something other than a procedure:
+    /// what only the old one reached would stay checked, and what only the new one reaches would
+    /// not be.
+    EntryPoint,
+    /// A body outside the library was not checked to the end (it failed, or its signature did):
+    /// the names it would have looked up after the failure are not recorded, so the bodies an
+    /// edit touches cannot all be found. A check of the whole program says what the failed bodies look like.
+    FailedBodies,
     /// The declaration that comes runs compile-time code or loads source: a fresh check of the
     /// program is the one that does that.
     RunsCode,
@@ -71,7 +98,10 @@ pub enum DeclarationRefused {
 impl DeclarationRefused {
     /// Whether the compile was changed before the edit was refused, so it can no longer be kept.
     pub fn changed_compile(self) -> bool {
-        matches!(self, Self::NeedsCompileTime)
+        matches!(
+            self,
+            Self::NeedsCompileTime | Self::DependentRanAtCompileTime | Self::Unresolved
+        )
     }
 }
 
@@ -85,8 +115,9 @@ pub struct DeclarationsEdited {
     pub errors: Vec<Diagnostic>,
     /// The errors they had before, which the compile no longer has.
     pub taken_back: Vec<Diagnostic>,
-    /// Where each of those bodies is (its whole procedure), for a caller that keeps the errors of
-    /// a compile to drop what lies in them: they were checked again and `errors` is what is left.
+    /// Where each of those bodies is (its whole procedure), and each declaration that went or was
+    /// made again, for a caller that keeps the errors of a compile to drop what lies in them:
+    /// they were checked again and `errors` is what is left.
     pub spans: Vec<Span>,
     /// The declarations made again because what they were made from changed (a type, a
     /// procedure their signature or value read).
@@ -227,10 +258,37 @@ impl Compiler {
                 return Err(DeclarationRefused::NotADeclaration);
             }
 
-            if let Some(span) = edit.removed
-                && self.ide_declared_by(edit.file, span).is_empty()
-            {
-                return Err(DeclarationRefused::NoSuchDeclaration);
+            if let Some(span) = edit.removed {
+                if self.ide_declared_by(edit.file, span).is_empty() {
+                    return Err(DeclarationRefused::NoSuchDeclaration);
+                }
+
+                if self.ide_ran_within(span) {
+                    return Err(DeclarationRefused::RanAtCompileTime);
+                }
+            }
+        }
+
+        // A body outside the library that was not checked to the end: it failed, or its
+        // signature did and the body was not checked at all. A check of the whole program
+        // finishes every one of them, so a body that is not is one with an error.
+        let unfinished: Vec<FileId> = self
+            .pr
+            .iter()
+            .filter(|(id, p)| {
+                !p.is_poly
+                    && !p.is_macro
+                    && p.bindings.is_none()
+                    && p.lit.has_body()
+                    && p.body_state != BodyState::Done
+                    && !self.ide_gone(*id)
+            })
+            .map(|(_, p)| p.span.file)
+            .collect();
+
+        for file in unfinished {
+            if !self.is_library_file(file) {
+                return Err(DeclarationRefused::FailedBodies);
             }
         }
 
@@ -247,6 +305,10 @@ impl Compiler {
         // the one the name now means before the audit.
         let procs_before = self.pr.procs.len();
 
+        // The errors of what the edits take away, which the compile no longer has.
+        let mut gone_errors: Vec<Diagnostic> = Vec::new();
+        // Where those were, which a caller that keeps the errors drops what lies in.
+        let mut gone_spans: Vec<Span> = Vec::new();
         let mut shared_order = None;
         let mut redeclared = 0;
         // What the edits take away, so that an entity that looked a name up is made again once.
@@ -276,16 +338,21 @@ impl Compiler {
                         });
                     }
 
+                    if self.ide_ran_within(span) {
+                        return Err(DeclarationRefused::DependentRanAtCompileTime);
+                    }
+
                     let e = self.entity(id);
                     let (scope, name) = (e.scope, e.name);
 
                     order = Some(e.order);
-                    self.ide_forget_entity(id);
+                    self.ide_forget_entity(id, &mut gone_errors);
                     self.unbind_name(scope, name, id);
                     touched.push((scope, name));
                 }
 
-                self.ide_forget_procs_within(span);
+                self.ide_forget_procs_within(span, &mut gone_errors);
+                gone_spans.push(span);
 
                 if let Some(facts) = self.ed.facts_mut() {
                     facts.forget_within(span);
@@ -370,6 +437,15 @@ impl Compiler {
             }
         }
 
+        // A body compile-time code ran was read from the old text.
+        if out
+            .bodies
+            .iter()
+            .any(|&id| self.ide_ran_at_compile_time(id))
+        {
+            return Err(DeclarationRefused::DependentRanAtCompileTime);
+        }
+
         // A body that runs code or declares more is checked again as part of a whole program.
         if out.bodies.iter().any(|&id| {
             self.proc(id)
@@ -381,9 +457,32 @@ impl Compiler {
         }
 
         self.ide_recheck_all(&mut out);
+        out.taken_back.extend(gone_errors);
         out.errors.extend(declare_errors);
         out.errors
             .extend(self.ide_audit_declared(&made, procs_before));
+
+        // A procedure whose signature does not resolve has a body that is checked only as far
+        // as the names allow, which a check of the whole program decides from where it stood.
+        let mut unresolved: Vec<(ProcId, Span)> = Vec::new();
+
+        for i in procs_before..self.pr.procs.len() {
+            let id = ProcId(i as u32);
+            let p = self.proc(id);
+            let (plain, span) = (!p.is_poly && !p.is_macro && p.lit.has_body(), p.span);
+
+            if plain {
+                unresolved.push((id, span));
+            }
+        }
+
+        if unresolved
+            .into_iter()
+            .any(|(id, span)| self.signature(id, span).is_err())
+        {
+            return Err(DeclarationRefused::Unresolved);
+        }
+
         // What the lints read of the library is lowered next (`lower_deferred_bodies`); doing it
         // here shows whether it asks compile-time code to run, which a finished compile cannot.
         self.lower_deferred_bodies();
@@ -414,6 +513,9 @@ impl Compiler {
                 }
             })
             .collect();
+        // The declarations that were made again (and those the edits take away) hold errors the
+        // new ones make again if they still stand.
+        out.spans.extend(gone_spans);
         // A failure remembered from a check that ran after the compile closed is the same thing:
         // it is what code that has to run reads like.
         let closed = crate::interp::CLOSED;
@@ -859,6 +961,8 @@ impl Compiler {
             return Err(DeclarationRefused::NotADeclaration);
         }
 
+        self.ide_check_arrivals(origin, &found, &stmts)?;
+
         if super::replace::declares_a_type_in_a_body(&stmts) {
             return Err(DeclarationRefused::Type);
         }
@@ -951,6 +1055,144 @@ impl Compiler {
         self.ide_edit_declarations(&edits)
     }
 
+    /// Whether the declarations `stmts` that come in place of the entities `found` are ones an
+    /// edit in place can make: names, operators, types, polymorphic procedures and `main` are
+    /// what a check of the whole program decides the order or the reach of.
+    fn ide_check_arrivals(
+        &self,
+        origin: FileId,
+        found: &[EntityId],
+        stmts: &[ast::Stmt],
+    ) -> Result<(), DeclarationRefused> {
+        // Two that come with one name: the second is the one an error is at.
+        let mut seen: HashSet<crate::intern::Sym> = HashSet::default();
+
+        for stmt in stmts {
+            if let ast::StmtKind::Decl(d) = &stmt.kind {
+                for name in &d.names {
+                    if !seen.insert(name.name) {
+                        return Err(DeclarationRefused::Duplicate);
+                    }
+                }
+            }
+        }
+
+        if let Some(scopes) = self.ide_declaring_scopes(origin) {
+            for stmt in stmts {
+                let ast::StmtKind::Decl(d) = &stmt.kind else {
+                    continue;
+                };
+
+                for name in &d.names {
+                    for scope in scopes {
+                        let taken = self
+                            .scope_names(scope, name.name)
+                            .is_some_and(|ids| ids.iter().any(|id| !found.contains(id)));
+
+                        if taken {
+                            return Err(DeclarationRefused::Duplicate);
+                        }
+                    }
+                }
+            }
+        }
+
+        let operator = |decl: &ast::Decl| {
+            matches!(
+                decl.value.get_parsed().map(|v| &v.kind),
+                Some(ast::ExprKind::Proc(lit)) if lit.header.operator.is_some()
+            )
+        };
+
+        if found.iter().any(
+            |&id| matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if operator(decl)),
+        ) || stmts
+            .iter()
+            .any(|stmt| matches!(&stmt.kind, ast::StmtKind::Decl(d) if operator(d)))
+        {
+            return Err(DeclarationRefused::Operator);
+        }
+
+        // A type does not become something else, and a polymorphic procedure does not come or go
+        // alone (one replaced by another does): the instances and the records of the types they
+        // are made from are kept by whoever made them first.
+        let decl_of = |id: EntityId| match &self.entity(id).kind {
+            EntityKind::Decl {
+                decl, ..
+            } => Some(decl.clone()),
+            _ => None,
+        };
+        let old_decls: Vec<_> = found.iter().filter_map(|&id| decl_of(id)).collect();
+        let new_decls: Vec<&ast::Decl> = stmts
+            .iter()
+            .filter_map(|stmt| match &stmt.kind {
+                ast::StmtKind::Decl(d) => Some(&**d),
+                _ => None,
+            })
+            .collect();
+        let count = |f: &dyn Fn(&ast::Decl) -> bool| {
+            (
+                old_decls.iter().filter(|d| f(d)).count(),
+                new_decls.iter().filter(|d| f(d)).count(),
+            )
+        };
+        let (old_types, new_types) = count(&declares_type);
+        let (old_polys, new_polys) = count(&declares_polymorph);
+
+        if old_types != new_types || old_polys != new_polys {
+            return Err(DeclarationRefused::Type);
+        }
+
+        // `main` stays a procedure: one that comes or goes changes what the program reaches.
+        let is_main = |name: &str| name == "main";
+        let had_main = found
+            .iter()
+            .any(|&id| is_main(self.entity(id).name.as_str()));
+        let mut has_main = false;
+        let mut main_is_proc = true;
+
+        for stmt in stmts {
+            if let ast::StmtKind::Decl(d) = &stmt.kind
+                && d.names.iter().any(|n| is_main(n.name.as_str()))
+            {
+                has_main = true;
+                main_is_proc &= matches!(
+                    d.value.get_parsed().map(|v| &v.kind),
+                    Some(ast::ExprKind::Proc(_))
+                );
+            }
+        }
+
+        // The entry point's signature is checked once, at the end of a check of the program.
+        let header_text = |decl: &ast::Decl| match decl.value.get_parsed().map(|v| &v.kind) {
+            Some(ast::ExprKind::Proc(lit)) => Some(
+                self.src
+                    .sources
+                    .snippet(lit.header.span)
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            ),
+            _ => None,
+        };
+        let main_header = |decls: Vec<&ast::Decl>| {
+            decls
+                .into_iter()
+                .find(|d| d.names.iter().any(|n| is_main(n.name.as_str())))
+                .and_then(header_text)
+        };
+
+        if had_main != has_main
+            || !main_is_proc
+            || main_header(old_decls.iter().map(|d| &**d).collect())
+                != main_header(new_decls.clone())
+        {
+            return Err(DeclarationRefused::EntryPoint);
+        }
+
+        Ok(())
+    }
+
     /// The entities of `file` declared by the declaration at `span`.
     fn ide_declared_by(&self, file: FileId, span: Span) -> Vec<EntityId> {
         let Some(scopes) = self.ide_declaring_scopes(self.ide_origin_file(file)) else {
@@ -979,7 +1221,7 @@ impl Compiler {
 
     /// Takes back the procedures written inside the text that goes (those in its body, and the
     /// instances of them), which the compile keeps in its tables with the text gone.
-    fn ide_forget_procs_within(&mut self, span: Span) {
+    fn ide_forget_procs_within(&mut self, span: Span, errors: &mut Vec<Diagnostic>) {
         let inside: Vec<ProcId> = self
             .pr
             .ids()
@@ -992,6 +1234,8 @@ impl Compiler {
 
         if let Some(facts) = self.ed.facts_mut() {
             for p in inside {
+                errors.extend(facts.errors_of(Owner::Body(p)));
+                errors.extend(facts.errors_of(Owner::Signature(p)));
                 facts.gone.insert(p);
                 facts.retract(Owner::Body(p));
                 facts.retract(Owner::Signature(p));
@@ -999,9 +1243,28 @@ impl Compiler {
         }
     }
 
+    /// Whether an edit took `id` away: the compile keeps it in its tables.
+    fn ide_gone(&self, id: ProcId) -> bool {
+        self.ed
+            .facts()
+            .is_some_and(|facts| facts.gone.contains(&id))
+    }
+
+    /// Whether compile-time code could have run a procedure written inside `span`.
+    fn ide_ran_within(&self, span: Span) -> bool {
+        self.pr.ids().any(|id| {
+            let p = self.proc(id).span;
+
+            p.file == span.file
+                && span.start <= p.start
+                && p.end <= span.end
+                && self.ide_ran_at_compile_time(id)
+        })
+    }
+
     /// Takes back what the editor recorded for a declaration that is going: its resolution,
     /// and the body and signature of the procedure it made.
-    fn ide_forget_entity(&mut self, id: EntityId) {
+    fn ide_forget_entity(&mut self, id: EntityId, errors: &mut Vec<Diagnostic>) {
         let made = match &self.entity(id).state {
             EntityState::Done(Resolved::Proc(p)) => Some(*p),
             _ => None,
@@ -1019,13 +1282,17 @@ impl Compiler {
         };
 
         if let Some(facts) = self.ed.facts_mut() {
+            errors.extend(facts.errors_of(Owner::Entity(id)));
             facts.retract(Owner::Entity(id));
 
             if let Some(s) = laid_out {
+                errors.extend(facts.errors_of(Owner::Layout(s)));
                 facts.retract(Owner::Layout(s));
             }
 
             if let Some(p) = made {
+                errors.extend(facts.errors_of(Owner::Body(p)));
+                errors.extend(facts.errors_of(Owner::Signature(p)));
                 // The summaries of the polymorphic procedures were kept as they stood; one that
                 // goes is made again from the live compile when they are asked for.
                 facts.polymorph_summaries = None;
@@ -1079,4 +1346,24 @@ impl Compiler {
                 .collect();
         }
     }
+}
+
+/// Whether `decl` declares a procedure with a polymorphic parameter or result.
+fn declares_polymorph(decl: &ast::Decl) -> bool {
+    use crate::sema::procs::model::has_poly;
+
+    matches!(
+        decl.value.get_parsed().map(|v| &v.kind),
+        Some(ast::ExprKind::Proc(lit))
+            if lit.header.params.iter().any(|p| p.baked || p.ty.as_ref().is_some_and(has_poly))
+                || lit.header.returns.iter().any(|r| r.ty.as_ref().is_some_and(has_poly))
+    )
+}
+
+/// Whether `decl` declares a struct, union or enum.
+fn declares_type(decl: &ast::Decl) -> bool {
+    matches!(
+        decl.value.get_parsed().map(|v| &v.kind),
+        Some(ast::ExprKind::Struct(_) | ast::ExprKind::Enum(_))
+    )
 }

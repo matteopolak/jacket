@@ -144,7 +144,8 @@ fn an_edit_across_several_declarations_replaces_them_in_the_kept_compile() {
     assert_eq!(
         s.compile_counts().0,
         compiled,
-        "the declarations were replaced in place"
+        "the declarations were replaced in place: {:?}",
+        s.compile_work().fallbacks
     );
 
     // Two declarations deleted with the call to them: no name is left to look up.
@@ -181,7 +182,8 @@ fn a_changed_struct_or_enum_is_replaced_and_what_used_it_is_checked_again() {
     assert_eq!(
         s.compile_counts().0,
         compiled,
-        "the struct was replaced in place"
+        "the struct was replaced in place: {:?}",
+        s.compile_work().fallbacks
     );
 
     // A member the user reads goes: the body that reads it says so.
@@ -199,4 +201,151 @@ fn a_changed_struct_or_enum_is_replaced_and_what_used_it_is_checked_again() {
 
     replace(&mut s, &uri, 6, &enum_edit);
     assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+}
+
+const RAN: &str = "#import \"Basic\";\n\
+    helper :: () -> s64 { return 1; }\n\
+    VALUE :: #run helper();\n\
+    main :: () {\n    print(\"%\\n\", VALUE);\n}\n";
+
+#[test]
+fn a_procedure_compile_time_code_ran_is_not_replaced_in_the_kept_compile() {
+    use jai_language_server::DeclarationFallback;
+
+    let dir = project("declaration-ran", &[("main.jai", RAN)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    // The first edit may still compile the program the file belongs to.
+    replace(&mut s, &uri, 2, &RAN.replace("return 1;", "return 3;"));
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+
+    let compiled = s.compile_counts().0;
+    let replaced = s.compile_work().declarations;
+    // The procedure the run called, with another declaration pasted beside it.
+    let edited = RAN.replace(
+        "helper :: () -> s64 { return 1; }\n",
+        "helper :: () -> s64 { return 5; }\nextra :: () -> s64 { return 2; }\n",
+    );
+
+    replace(&mut s, &uri, 3, &edited);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    assert!(
+        s.compile_counts().0 > compiled,
+        "the program was checked again"
+    );
+    assert_eq!(s.compile_work().declarations, replaced);
+    assert!(
+        s.compile_work()
+            .fallbacks
+            .count(DeclarationFallback::RanAtCompileTime)
+            > 0,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+}
+
+#[test]
+fn a_declaration_pasted_after_compile_time_code_failed_checks_the_program_again() {
+    use jai_language_server::DeclarationFallback;
+
+    let failing = "#import \"Basic\";\n\
+        crash :: () -> s64 { assert(false, \"stop\"); return 1; }\n\
+        VALUE :: #run crash();\n\
+        main :: () {\n    print(\"%\\n\", VALUE);\n}\n";
+    let dir = project("declaration-ran-failed", &[("main.jai", failing)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    let _ = check_errors(&s, &uri);
+
+    replace(&mut s, &uri, 2, &failing.replace("return 1;", "return 2;"));
+    let _ = check_errors(&s, &uri);
+
+    let compiled = s.compile_counts().0;
+    let pasted = format!("{failing}pasted :: () -> s64 {{ return 1; }}\n");
+
+    replace(&mut s, &uri, 3, &pasted);
+    let _ = check_errors(&s, &uri);
+
+    assert!(s.compile_counts().0 > compiled);
+    assert_eq!(s.compile_work().declarations, 0);
+    assert!(
+        s.compile_work()
+            .fallbacks
+            .count(DeclarationFallback::CompileTimeCodeFailed)
+            > 0,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+}
+
+#[test]
+fn procedures_pasted_into_a_program_with_every_kind_of_declaration_are_added_in_place() {
+    let text = include_str!("../../../tests/lsp/declarations/main.jai");
+    let dir = project("declaration-kinds", &[("main.jai", text)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    // The first edit may still compile the program the file belongs to.
+    replace(&mut s, &uri, 2, &text.replace("n * 2", "n * 3"));
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+
+    let compiled = s.compile_counts().0;
+    let pasted = text.replace("n * 2", "n * 3").replace(
+        "twice :: (n: int) -> int {\n    return n * 3;\n}\n",
+        "twice :: (n: int) -> int {\n    return n * 3;\n}\nthrice :: (n: int) -> int { return twice(n) + n; }\n",
+    );
+
+    replace(&mut s, &uri, 3, &pasted);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    assert!(pasted.contains("thrice"), "the declaration was pasted");
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    assert!(s.compile_work().declarations > 0);
+}
+
+#[test]
+fn a_declaration_with_the_name_of_another_checks_the_program_again() {
+    let dir = project("declaration-clash", &[("main.jai", MAIN)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    // The first edit may still compile the program the file belongs to.
+    let mended = MAIN.replace("a * 2", "a * 3");
+
+    replace(&mut s, &uri, 2, &mended);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+
+    let compiled = s.compile_counts().0;
+    let line = "twice :: (a: s64) -> s64 { return a * 3; }\n";
+    // A second `twice` the first cannot be told apart from: the error is at the second and
+    // names the first.
+    let clash = mended.replace(line, &format!("{line}{line}"));
+
+    replace(&mut s, &uri, 3, &clash);
+    assert!(
+        !check_errors(&s, &uri).is_empty(),
+        "two identical overloads"
+    );
+
+    // The first one takes another parameter type: the clash, reported at the second, is gone.
+    let apart = clash.replacen("(a: s64) -> s64", "(a: s32) -> s64", 1);
+
+    replace(&mut s, &uri, 4, &apart);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    // Which of the two is the first is the text's order, which an edit in place does not keep:
+    // the program is checked again, and the work says why.
+    assert!(s.compile_counts().0 > compiled);
+    assert!(
+        s.compile_work()
+            .fallbacks
+            .count(jai_language_server::DeclarationFallback::Duplicate)
+            > 0,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
 }

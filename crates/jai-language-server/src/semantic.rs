@@ -28,7 +28,10 @@ use jaic::source::FileId;
 use jaic::target::TargetOs;
 
 pub(crate) use self::cache::Cache;
-pub use self::cache::{CompileKind, CompileRecord, CompileWork, ProgramReads};
+pub use self::cache::{
+    CompileKind, CompileRecord, CompileWork, DeclarationFallback, DeclarationFallbacks,
+    ProgramReads,
+};
 pub(crate) use self::closed_syntax::{ClosedSyntax, SyntaxOf};
 pub(crate) use self::diff::common_ends;
 pub(crate) use self::doc_map::{Bias, DocMap};

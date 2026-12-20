@@ -5,6 +5,7 @@ use jaic::sema::ProcId;
 use jaic::source::Span;
 
 use super::Inputs;
+use super::fallback::DeclarationFallback;
 use crate::semantic::Analysis;
 use crate::semantic::common_ends;
 use crate::semantic::doc_map::{DocMap, Place};
@@ -182,7 +183,10 @@ pub(super) struct DeclarationEdit {
 
 /// The declaration edit (see `Cache::replace_declaration`) that makes `entry` answer for
 /// `inputs`: when a single open file differs from what it read, inside one top-level declaration.
-pub(super) fn declaration_edit(entry: &Analysis, inputs: &Inputs) -> Option<DeclarationEdit> {
+pub(super) fn declaration_edit(
+    entry: &Analysis,
+    inputs: &Inputs,
+) -> Result<DeclarationEdit, DeclarationFallback> {
     let Located {
         target,
         from,
@@ -194,25 +198,39 @@ pub(super) fn declaration_edit(entry: &Analysis, inputs: &Inputs) -> Option<Decl
         code,
         edits,
         ..
-    } = locate(entry, inputs, false)?;
-    let (removed, hull) = entry.compiler.ide_declarations_touching(target, from, to)?;
+    } = locate(entry, inputs, false).ok_or(DeclarationFallback::Placement)?;
+
+    // A declaration that was declared twice is left out of its scope, with the error: what
+    // an edit does about the other one is not what a check of the text does.
+    if entry
+        .errors
+        .iter()
+        .any(|e| e.code == jaic::diagnostics::Code::AlreadyDeclaredScope)
+    {
+        return Err(DeclarationFallback::Duplicate);
+    }
+
+    let (removed, hull) = entry
+        .compiler
+        .ide_declarations_touching(target, from, to)
+        .ok_or(DeclarationFallback::NoDeclarations)?;
     // White space between two declarations changes nothing to declare.
     // Text between declarations that is not white space (a comment) is read with what follows
     // it: taking it out or changing it can change what the rest of the file is.
     let reaches = removed.iter().any(|d| d.start < to && from < d.end);
 
     if !reaches && (!cleared || !code) {
-        return None;
+        return Err(DeclarationFallback::BesideDeclarations);
     }
 
     // A name pasted between declarations may be one that bodies with errors missed: they are
     // checked again from what they failed on, which a compile of the text does not.
     if !reaches && !entry.errors.is_empty() {
-        return None;
+        return Err(DeclarationFallback::ProgramHasErrors);
     }
 
     if blank && !removed.iter().any(|d| d.start < from && to < d.end) {
-        return None;
+        return Err(DeclarationFallback::BesideDeclarations);
     }
 
     // The edit's own text counts: between declarations it lies outside all of them.
@@ -221,14 +239,14 @@ pub(super) fn declaration_edit(entry: &Analysis, inputs: &Inputs) -> Option<Decl
         start: hull.start.min(from),
         end: hull.end.max(to),
     };
-    let (start, end) = edits.place(block)?;
+    let (start, end) = edits.place(block).ok_or(DeclarationFallback::Placement)?;
 
-    Some(DeclarationEdit {
+    Ok(DeclarationEdit {
         removed,
         block,
         block_now: (start, end.wrapping_add_signed(growth)),
         growth,
-        new_text: Arc::from(std::str::from_utf8(&new).ok()?),
+        new_text: Arc::from(std::str::from_utf8(&new).map_err(|_| DeclarationFallback::Placement)?),
         edits,
     })
 }

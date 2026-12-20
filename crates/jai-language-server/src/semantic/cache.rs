@@ -8,6 +8,7 @@ use jaic::ide::lint_compile::CheckLimits;
 use jaic::source::FileId;
 use jaic::target::TargetOs;
 
+pub use self::fallback::{DeclarationFallback, DeclarationFallbacks};
 use self::inputs::{Inputs, TextHashes, hash, quick_key, unaffected};
 pub(super) use self::replace::settle;
 use self::workers::Workers;
@@ -20,6 +21,7 @@ use super::{
 };
 
 mod body_edit;
+mod fallback;
 mod inputs;
 mod replace;
 mod workers;
@@ -46,6 +48,9 @@ pub struct CompileWork {
     pub bodies: usize,
     /// Top-level declarations replaced in kept compiles.
     pub declarations: usize,
+    /// Edits a kept compile did not take as a declaration replacement, so the program was
+    /// checked again, by reason.
+    pub fallbacks: DeclarationFallbacks,
 }
 
 /// What one compile did, in the order they finished (`Cache::log`).
@@ -111,6 +116,8 @@ pub(crate) struct Cache {
     record_log: bool,
     /// Bodies and declarations replaced in kept compiles so far (`CompileWork`).
     replaced: (usize, usize),
+    /// Edits that checked a kept program again instead of replacing declarations, by reason.
+    fallbacks: DeclarationFallbacks,
     /// Parsed files compiles share: most files are the same from one compile to the next.
     /// Every session on a thread shares one (`shared_parses`).
     parses: jaic::parser::SharedParseReuse,
@@ -206,6 +213,7 @@ impl Default for Cache {
             log: Vec::new(),
             record_log: false,
             replaced: (0, 0),
+            fallbacks: DeclarationFallbacks::default(),
             parses: shared_parses(),
             untrusted: false,
             run_in_editor: true,
@@ -273,6 +281,7 @@ impl Cache {
             log: std::mem::take(&mut self.log),
             record_log: self.record_log,
             replaced: self.replaced,
+            fallbacks: self.fallbacks,
             stdlib: self.stdlib.clone(),
             untrusted: self.untrusted,
             run_in_editor: self.run_in_editor,
@@ -436,6 +445,7 @@ impl Cache {
             kept: self.entries.len() + self.aside.len(),
             bodies: self.replaced.0,
             declarations: self.replaced.1,
+            fallbacks: self.fallbacks,
             ..self.work
         }
     }

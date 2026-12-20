@@ -114,6 +114,9 @@ pub(crate) struct Config {
     /// document that loads a large library costs several milliseconds per version, so a long
     /// run of edits could otherwise outlast whatever limit the caller runs under.
     pub deadline: Option<Duration>,
+    /// The incremental checker runs only the scenario that adds, removes and replaces top-level
+    /// declarations (`declaration_edits`), which a kept compile takes in place.
+    pub declarations_only: bool,
 }
 
 impl Default for Config {
@@ -128,6 +131,7 @@ impl Default for Config {
             outside: true,
             max_failures: 1,
             deadline: None,
+            declarations_only: false,
         }
     }
 }

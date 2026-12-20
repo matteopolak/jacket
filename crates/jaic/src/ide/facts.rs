@@ -945,6 +945,25 @@ impl IdeFacts {
         self.visible_calls.take();
     }
 
+    /// The errors recorded for `owner`, with those the audit found in its body.
+    pub(crate) fn errors_of(&self, owner: Owner) -> Vec<Diagnostic> {
+        let audited = match owner {
+            Owner::Body(id) => Some(id),
+            _ => None,
+        };
+
+        self.errors
+            .of(owner)
+            .cloned()
+            .chain(
+                self.audited
+                    .iter()
+                    .filter(move |(by, _)| Some(*by) == audited)
+                    .map(|(_, error)| error.clone()),
+            )
+            .collect()
+    }
+
     pub fn retract(&mut self, owner: Owner) {
         self.exprs.retract(owner);
         self.casts.retract(owner);

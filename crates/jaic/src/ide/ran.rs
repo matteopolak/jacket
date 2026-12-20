@@ -90,7 +90,7 @@ impl Compiler {
     }
 
     /// Whether compile-time code of this compile could have executed the body of `id`.
-    pub(super) fn ide_ran_at_compile_time(&self, id: ProcId) -> bool {
+    pub(crate) fn ide_ran_at_compile_time(&self, id: ProcId) -> bool {
         self.ed
             .facts()
             .is_some_and(|facts| facts.ran_procs.contains(&id))

@@ -204,6 +204,7 @@ Scenarios (`typing_session/incremental_scenarios.rs`), each over a randomly chos
 | replace the file | the whole text replaced by a variant (a declaration dropped, two swapped), then by the original |
 | splices | up to four replacements, insertions and swaps at token boundaries, then undone in reverse |
 | settings | `jacket.toml` given a lint setting, broken or emptied, then restored |
+| declaration edits | with `--declarations` (the only scenario then): copies of declarations under new or the same names, removals, renames, a type changed in a header, one declaration written over another, then undone in reverse; the report counts the declarations replaced in place and the checks again by reason |
 
 Seeds are the repository's own sources: `tests/lsp/incremental/` for the fixed tests; the example takes any `.jai` files (a file's siblings named by `#load` and `#import` open with it). Files of `corpus/upstream` only run inside the `tools/bench` sandbox.
 

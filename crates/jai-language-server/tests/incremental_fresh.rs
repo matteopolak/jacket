@@ -96,6 +96,76 @@ fn edits_in_a_program_with_a_loaded_file_and_a_module_agree_with_a_fresh_server_
     agrees_with_a_fresh_server("tests/lsp/incremental/main.jai", 5);
 }
 
+/// The settings of a run that only adds, removes and replaces top-level declarations.
+fn declarations() -> Config {
+    Config {
+        scenarios: 6,
+        full_probes: 24,
+        declarations_only: true,
+        ..Config::default()
+    }
+}
+
+/// Declaration edits (see `declaration_edits` in `incremental_scenarios.rs`) on `file` with
+/// `seed`: the failures against a fresh server, and the declarations the server replaced in
+/// place.
+fn declaration_run(file: &'static str, seed: u64) -> (Vec<String>, usize) {
+    on_big_stack(move || {
+        let root = repository();
+        let stdlib = root.join("stdlib");
+        let environment = || typing_files::native_environment(stdlib.clone());
+        let opened = typing_files::read_file_input(&root.join(file)).expect("readable fixture");
+        let input = Input {
+            setup: opened.setup,
+            docs: opened.docs,
+            environment: &environment,
+        };
+        let report = checker::run_incremental(&input, declarations(), Seeded(seed));
+        let failures = report
+            .failures
+            .iter()
+            .map(|f| {
+                format!(
+                    "{file} seed {seed}: {}\nrun again: cargo run -p jai-language-server --example incremental_fuzz -- --seeds {seed}..{} --scenarios 6 --declarations {file}",
+                    f.describe(),
+                    seed + 1
+                )
+            })
+            .collect();
+
+        (failures, report.declarations)
+    })
+}
+
+/// Adding, removing and replacing top-level declarations leaves the server answering as a fresh
+/// one does, and most of them are replaced in the kept compile.
+#[test]
+fn declaration_edits_agree_with_a_fresh_server() {
+    let mut replaced = 0;
+    let mut problems = Vec::new();
+
+    for seed in 1..4 {
+        let (failures, declarations) = declaration_run("tests/lsp/incremental/main.jai", seed);
+
+        replaced += declarations;
+        problems.extend(failures);
+    }
+
+    // Every kind of declaration: what is left of the edits that break the program is checked
+    // again, and answers as a fresh server does.
+    for seed in 0..2 {
+        let (failures, _) = declaration_run("tests/lsp/declarations/main.jai", seed);
+
+        problems.extend(failures);
+    }
+
+    assert!(problems.is_empty(), "{}", problems.join("\n\n"));
+    assert!(
+        replaced > 0,
+        "no declaration was replaced in a kept compile"
+    );
+}
+
 fn edit(start: (u32, u32), end: (u32, u32), text: &str) -> Edit {
     let at = |(line, character)| Position {
         line,

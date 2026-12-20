@@ -362,6 +362,15 @@ impl Compiler {
     /// The body of `id` was checked, and either passed or failed in a way the editor check
     /// recorded (it is checked again as a whole when something asks).
     pub(super) fn body_was_checked(&self, id: ProcId) -> bool {
+        // One an edit took away (see `ide_edit_declarations`) was checked, and is no body now.
+        if self
+            .ed
+            .facts()
+            .is_some_and(|facts| facts.gone.contains(&id))
+        {
+            return false;
+        }
+
         match self.proc(id).body_state {
             BodyState::Done => true,
             BodyState::Queued => self.pr.lenient_failures.contains_key(&id),

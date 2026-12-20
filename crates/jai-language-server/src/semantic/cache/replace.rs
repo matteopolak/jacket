@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use jaic::source::{FileId, Span};
 
 use super::body_edit::{BodyEdit, DeclarationEdit, body_edit, declaration_edit};
+use super::fallback::DeclarationFallback;
 use super::inputs::Inputs;
 use super::{Cache, CompileKind, CompileRecord};
 use crate::semantic::{Analysis, Buffers};
@@ -57,13 +58,7 @@ impl Cache {
             },
         ) = (0..self.entries.len()).rev().find_map(|at| {
             let a = &self.entries[at];
-            let kept = a.os.is_none()
-                && a.root == root
-                && a.dirs == dirs
-                && a.usable
-                && !a.ran_failed
-                // Stopped before it was done: facts are missing that an edit might need.
-                && (!a.errors.is_empty() || a.complete);
+            let kept = a.takes_edits_in_place(root, dirs);
 
             Some((at, kept.then(|| body_edit(a, inputs)).flatten()?))
         })?;
@@ -132,7 +127,30 @@ impl Cache {
         given: &Buffers,
         inputs: &Inputs,
     ) -> Option<usize> {
-        let (
+        // The reason the newest kept compile that could take an edit did not.
+        let mut why = None;
+        let found = (0..self.entries.len()).rev().find_map(|at| {
+            let a = &self.entries[at];
+
+            if !a.is_candidate_for_edits(root, dirs) {
+                return None;
+            }
+
+            if a.ran_failed {
+                why.get_or_insert(DeclarationFallback::CompileTimeCodeFailed);
+
+                return None;
+            }
+
+            match declaration_edit(a, inputs) {
+                Ok(edit) => Some((at, edit)),
+                Err(reason) => {
+                    why.get_or_insert(reason);
+                    None
+                }
+            }
+        });
+        let Some((
             at,
             DeclarationEdit {
                 removed,
@@ -142,17 +160,14 @@ impl Cache {
                 new_text,
                 mut edits,
             },
-        ) = (0..self.entries.len()).rev().find_map(|at| {
-            let a = &self.entries[at];
-            let kept = a.os.is_none()
-                && a.root == root
-                && a.dirs == dirs
-                && a.usable
-                && !a.ran_failed
-                && (!a.errors.is_empty() || a.complete);
+        )) = found
+        else {
+            if let Some(reason) = why {
+                self.fallbacks.note(reason);
+            }
 
-            Some((at, kept.then(|| declaration_edit(a, inputs)).flatten()?))
-        })?;
+            return None;
+        };
         let entry = &mut self.entries[at];
         let segment = FileId(entry.compiler.src.sources.len() as u32);
         let replaced = jaic::interrupt::shielded(|| {
@@ -172,6 +187,8 @@ impl Cache {
                 if refused.changed_compile() {
                     self.entries.remove(at);
                 }
+
+                self.fallbacks.note(refused.into());
 
                 return None;
             }
@@ -207,6 +224,26 @@ impl Cache {
     }
 }
 
+impl Analysis {
+    /// Whether this is a compile of `root` an edit could be made in: the program for the
+    /// editor's target, finished or stopped with its errors (stopped before it was done, facts
+    /// are missing that an edit might need).
+    fn is_candidate_for_edits(&self, root: &Path, dirs: &[PathBuf]) -> bool {
+        self.os.is_none()
+            && self.root == root
+            && self.dirs == dirs
+            && self.usable
+            && (!self.errors.is_empty() || self.complete)
+    }
+
+    /// Whether a body or declaration can be replaced in this compile of `root`: it is a
+    /// candidate, and compile-time code did not fail in it, since what that code would have done
+    /// with the new text is not known without running it. Bodies and declarations share this.
+    fn takes_edits_in_place(&self, root: &Path, dirs: &[PathBuf]) -> bool {
+        self.is_candidate_for_edits(root, dirs) && !self.ran_failed
+    }
+}
+
 /// Takes the errors of the replaced part of a kept compile out of it and puts the new ones in.
 fn settle_replaced(
     entry: &mut Analysis,
@@ -218,8 +255,13 @@ fn settle_replaced(
     // The old part's errors go, wherever they lie: one it made in a library's compile-time
     // code stays with that code otherwise.
     entry.errors.retain(|e| {
-        let in_block =
-            e.span.file == block.file && block.start <= e.span.start && e.span.end <= block.end;
+        let within = |span: jaic::source::Span| {
+            span.file == block.file && block.start <= span.start && span.end <= block.end
+        };
+        // An error that points into the part (two procedures that cannot be told apart, with
+        // the first one's declaration as its note) is made again by the checks of the new part
+        // if it still holds.
+        let in_block = within(e.span) || e.notes.iter().any(|(span, _)| within(*span));
         let taken_back = taken_back
             .iter()
             .any(|old| old.span == e.span && old.message == e.message);

@@ -34,6 +34,12 @@ impl Compiler {
             return Ok(());
         };
 
+        // A procedure an edit took away (or made again from its declaration) has no body to
+        // check: the compile keeps it in its tables, and its facts stay retracted.
+        if ide.gone.contains(&id) {
+            return Ok(());
+        }
+
         ide.retract(Owner::Body(id));
         self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
         let result = self.lower_body(id);

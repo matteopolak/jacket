@@ -660,6 +660,12 @@ impl JsonSession {
             "lintSeconds": work.lint_seconds,
             "compilesBesideLints": work.beside_lints,
             "bodies": work.bodies,
+            "declarations": work.declarations,
+            "declarationFallbacks": work
+                .fallbacks
+                .seen()
+                .map(|(reason, count)| (reason.name().to_string(), count.into()))
+                .collect::<serde_json::Map<_, _>>(),
             "steps": self.steps.json(),
         })
     }

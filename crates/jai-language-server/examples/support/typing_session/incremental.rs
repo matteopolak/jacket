@@ -159,6 +159,10 @@ pub(crate) struct IncReport {
     pub checks: usize,
     /// Edits sent.
     pub edits: usize,
+    /// Top-level declarations the server replaced in a kept compile.
+    pub declarations: usize,
+    /// Edits that checked a kept program again instead, by the reason the server gives.
+    pub fallbacks: jai_language_server::DeclarationFallbacks,
     pub failures: Vec<Failure>,
 }
 
@@ -610,6 +614,10 @@ impl<'a, C: Choices> Fuzz<'a, C> {
 
         let input = self.world.input;
         let config = self.config.clone();
+        let work = self.world.session.compile_work();
+
+        self.report.declarations = work.declarations;
+        self.report.fallbacks = work.fallbacks;
 
         for failure in &mut self.report.failures {
             failure.minimised = minimise(input, &failure.script, &config);

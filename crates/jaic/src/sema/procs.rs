@@ -5,7 +5,7 @@ mod drain;
 mod func;
 mod lanes;
 mod lowering;
-mod model;
+pub(crate) mod model;
 mod signature;
 
 pub(super) use self::func::llvm_intrinsic;
