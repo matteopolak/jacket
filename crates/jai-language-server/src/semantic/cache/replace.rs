@@ -61,6 +61,7 @@ impl Cache {
                 && a.root == root
                 && a.dirs == dirs
                 && a.usable
+                && !a.ran_failed
                 // Stopped before it was done: facts are missing that an edit might need.
                 && (!a.errors.is_empty() || a.complete);
 
@@ -147,6 +148,7 @@ impl Cache {
                 && a.root == root
                 && a.dirs == dirs
                 && a.usable
+                && !a.ran_failed
                 && (!a.errors.is_empty() || a.complete);
 
             Some((at, kept.then(|| declaration_edit(a, inputs)).flatten()?))

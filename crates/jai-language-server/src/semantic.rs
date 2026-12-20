@@ -274,6 +274,10 @@ pub(crate) struct Analysis {
     cost: usize,
     /// The program compiled without errors.
     complete: bool,
+    /// Compile-time code failed (a trap, or a metaprogram's report): what it would have done
+    /// after the failure is unknown, so no edit is made in this compile, which an edit may
+    /// well fix. The next compile is made whole.
+    ran_failed: bool,
     /// Why it did not: the compiler's first error, then the independent errors the editor
     /// check of the other declarations and bodies found.
     errors: Vec<jaic::diagnostics::Diagnostic>,

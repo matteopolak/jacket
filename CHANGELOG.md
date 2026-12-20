@@ -16,6 +16,7 @@ Incremental builds in plain folders.
 #### Tools and editors
 
 - Errors from `jacket build` and `jacket run` suggest `jacket` commands, such as `jacket run -- ...`, not `jaic` ones.
+- The language server recovers its diagnostics and highlighting after a build file that failed at compile time is fixed.
 
 ## [0.47.0] - 2026-12-19
 

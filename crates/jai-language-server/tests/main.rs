@@ -22,6 +22,8 @@ mod build_facts;
 mod build_file_entries;
 #[path = "build_metaprograms.rs"]
 mod build_metaprograms;
+#[path = "build_report_recovery.rs"]
+mod build_report_recovery;
 #[path = "build_script_exit.rs"]
 mod build_script_exit;
 #[path = "call_mismatch_anchor.rs"]

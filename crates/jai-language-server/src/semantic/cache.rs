@@ -1199,6 +1199,13 @@ impl Cache {
             usable,
             cost,
             complete: errors.is_empty() && !stopped,
+            ran_failed: errors.iter().any(|e| {
+                matches!(
+                    e.code,
+                    jaic::diagnostics::Code::RuntimeTrap
+                        | jaic::diagnostics::Code::MetaprogramReport
+                )
+            }),
             errors,
             handed: BTreeMap::new(),
             lints: BTreeMap::new(),
