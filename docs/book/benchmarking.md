@@ -131,7 +131,7 @@ long_title: 4 of 30 measurements are outliers (2 high mild, 2 high severe)
 
 Change the code, then compare. Here `slugify` was changed to copy every character into a string of its own:
 
-```console cwd=../examples/benchmarking/slower/slugs cache
+```console cwd=../examples/benchmarking/slower/slugs seed=../examples/benchmarking/main-baseline.json:target/keep/bench-baselines/main.json cache
 $ jacket bench --baseline main long_title
 ❯ slugs  bench · baseline main
   long_title       1.264 µs ± 0.002       47.48 MB/s     49 allocs  ▲ 370.1%
@@ -151,7 +151,7 @@ The `Change` column is the estimated change against the baseline: red `slower`, 
 
 The verdict is only as good as the machine is quiet. Here is the same benchmark on unchanged code, run while another program kept several cores busy:
 
-```console cwd=../examples/benchmarking/unchanged/slugs cache
+```console cwd=../examples/benchmarking/unchanged/slugs seed=../examples/benchmarking/main-baseline.json:target/keep/bench-baselines/main.json cache
 $ jacket bench --baseline main long_title
 ❯ slugs  bench · baseline main
   long_title       230.3 ns ± 0.834       260.5 MB/s     1 allocs  ▼ 14.3%
@@ -164,7 +164,7 @@ Close other programs before you compare, and compare runs from the same machine.
 
 To fail a build on a slowdown, add a limit. The exit status is 1 when a benchmark regressed by more than that many percent:
 
-```console cwd=../examples/benchmarking/slower/slugs cache fails
+```console cwd=../examples/benchmarking/slower/slugs seed=../examples/benchmarking/main-baseline.json:target/keep/bench-baselines/main.json cache fails
 $ jacket bench --baseline main --max-regression 10 long_title
 ❯ slugs  bench · baseline main
   long_title       1.286 µs ± 0.012       46.66 MB/s     49 allocs  ▲ 378.4%

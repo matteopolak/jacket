@@ -58,6 +58,9 @@ pub(super) struct Block {
     /// The folder of offline repositories the commands run against (see [`world`]), from the
     /// guide's folder.
     pub world: Option<String>,
+    /// Files placed in the block's folder for its commands and removed afterwards: each is a
+    /// source from the guide's folder and a destination from the block's folder (`seed=FROM:TO`).
+    pub seed: Vec<(String, String)>,
     /// The name of the image the capture is also written as, beside the guide (`name.svg`).
     pub svg: Option<String>,
     /// The text between the fences, in the markdown.
@@ -267,19 +270,32 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                 let mut fails = false;
                 let mut warns = false;
                 let mut world = None;
+                let mut seed = Vec::new();
                 let mut svg = None;
 
                 for word in words {
                     match word.split_once('=') {
                         Some(("cwd", dir)) => cwd = Some(dir.to_owned()),
                         Some(("world", dir)) => world = Some(dir.to_owned()),
+                        Some(("seed", pair)) => {
+                            let Some((from, to)) = pair
+                                .split_once(':')
+                                .filter(|(f, t)| !f.is_empty() && !t.is_empty())
+                            else {
+                                return Err(format!(
+                                    "line {line}: a seed is `seed=FROM:TO`, not `{word}`"
+                                ));
+                            };
+
+                            seed.push((from.to_owned(), to.to_owned()));
+                        }
                         Some(("svg", name)) => svg = Some(name.to_owned()),
                         None if word == "cache" => cache = true,
                         None if word == "fails" => fails = true,
                         None if word == "warns" => warns = true,
                         _ => {
                             return Err(format!(
-                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER`, `svg=NAME`, `fails`, `warns` and `cache`"
+                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER`, `seed=FROM:TO`, `svg=NAME`, `fails`, `warns` and `cache`"
                             ));
                         }
                     }
@@ -292,6 +308,7 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                     fails,
                     warns,
                     world,
+                    seed,
                     svg,
                     body: 0..0,
                     runs: Vec::new(),
@@ -759,6 +776,73 @@ fn run_block(
     Ok(out)
 }
 
+/// The files a block's `seed` settings place in its folder. Dropping it removes them and the
+/// folders it had to make.
+struct Seeded {
+    files: Vec<PathBuf>,
+    folders: Vec<PathBuf>,
+}
+
+impl Seeded {
+    /// Copies each source (from `guide_dir`) to its destination (from `dir`). A destination that
+    /// is already there is an error: a seed never replaces what the folder holds.
+    fn place(seed: &[(String, String)], guide_dir: &Path, dir: &Path) -> Result<Seeded, String> {
+        let mut placed = Seeded {
+            files: Vec::new(),
+            folders: Vec::new(),
+        };
+
+        for (from, to) in seed {
+            let source = guide_dir.join(from);
+            let target = dir.join(to);
+
+            if target.exists() {
+                return Err(format!(
+                    "the seed target {} is already there",
+                    target.display()
+                ));
+            }
+
+            let mut missing = Vec::new();
+            let mut up = target.parent();
+
+            while let Some(folder) = up.filter(|f| !f.exists()) {
+                missing.push(folder.to_path_buf());
+                up = folder.parent();
+            }
+
+            if let Some(parent) = target.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("cannot make {}: {e}", parent.display()))?;
+            }
+
+            placed.folders.extend(missing.into_iter().rev());
+            std::fs::copy(&source, &target).map_err(|e| {
+                format!(
+                    "cannot copy the seed {} to {}: {e}",
+                    source.display(),
+                    target.display()
+                )
+            })?;
+            placed.files.push(target);
+        }
+
+        Ok(placed)
+    }
+}
+
+impl Drop for Seeded {
+    fn drop(&mut self) {
+        for file in &self.files {
+            let _ = std::fs::remove_file(file);
+        }
+
+        for folder in self.folders.iter().rev() {
+            let _ = std::fs::remove_dir(folder);
+        }
+    }
+}
+
 /// Runs a block's commands in turn in `dir` and returns their output.
 fn run_commands(
     block: &Block,
@@ -1008,6 +1092,8 @@ pub(super) fn check(
 
         let dir = here.join(block.cwd.as_deref().unwrap_or("."));
         let world = block.world.as_ref().map(|w| here.join(w));
+        let _seeded = Seeded::place(&block.seed, here, &dir)
+            .map_err(|e| format!("{shown}:{}: {e}", block.line))?;
         let got = run_block(block, &dir, world.as_deref(), tools)
             .map_err(|e| format!("{shown}:{}: {e}", block.line))?;
         let same = block

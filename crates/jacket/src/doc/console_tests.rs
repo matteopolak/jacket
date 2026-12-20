@@ -300,6 +300,7 @@ fn shell_block(script: &str) -> Block {
         fails: false,
         warns: false,
         world: None,
+        seed: Vec::new(),
         svg: None,
         body: 0..0,
         runs: vec![Run {
@@ -618,4 +619,61 @@ fn a_cached_block_is_held_to_what_it_declares_by_its_text() {
     assert!(declared_matches_text(&parse("cache warns", warning)).is_ok());
     // A failing command may print nothing that says so.
     assert!(declared_matches_text(&parse("cache fails", "fine")).is_ok());
+}
+
+#[test]
+fn seed_names_a_file_to_place_in_the_blocks_folder() {
+    let parsed = blocks(
+        "```console cwd=a seed=../shared.json:target/x/main.json seed=b.txt:c.txt\n$ x\n```\n",
+    )
+    .unwrap();
+
+    assert_eq!(
+        parsed[0].seed,
+        vec![
+            ("../shared.json".to_owned(), "target/x/main.json".to_owned()),
+            ("b.txt".to_owned(), "c.txt".to_owned())
+        ]
+    );
+    let err = blocks("```console seed=only-one-path\n$ x\n```\n").unwrap_err();
+
+    assert!(err.contains("`seed=FROM:TO`"), "{err}");
+}
+
+#[test]
+fn a_seeded_file_is_there_for_the_commands_and_gone_afterwards() {
+    let dir = test_support::TempDir::new("doc-console-seed");
+
+    std::fs::create_dir_all(dir.join("ex")).unwrap();
+    std::fs::write(dir.join("shared.txt"), "once\n").unwrap();
+    let path = dir.join("guide.md");
+
+    std::fs::write(
+        &path,
+        "```console cwd=ex seed=shared.txt:made/deep/copy.txt\n$ cat made/deep/copy.txt\nonce\n```\n",
+    )
+    .unwrap();
+
+    // Accepting writes the capture; the second run compares the output the seed made possible.
+    assert!(check(&path, "guide.md", &tools(), true).unwrap().is_empty());
+    let problems = check(&path, "guide.md", &tools(), false).unwrap();
+
+    assert!(problems.is_empty(), "{problems:?}");
+    assert!(
+        !dir.join("ex/made").exists(),
+        "the seeded folders are removed"
+    );
+    assert!(dir.join("shared.txt").exists(), "the source stays");
+
+    let missing = dir.join("missing.md");
+
+    std::fs::write(
+        &missing,
+        "```console cwd=ex seed=nothing.txt:copy.txt\n$ cat copy.txt\nx\n```\n",
+    )
+    .unwrap();
+    let err = check(&missing, "missing.md", &tools(), false).unwrap_err();
+
+    assert!(err.contains("nothing.txt"), "{err}");
+    assert!(!dir.join("ex/copy.txt").exists());
 }
