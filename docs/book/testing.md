@@ -80,7 +80,7 @@ The fourth test is the example in the doc comment; see [Doc tests](#doc-tests).
 
 Each test runs with a tracking allocator, so a test that allocates and doesn't free fails. Drop the `defer free(got)` lines above and all three fail:
 
-```console cwd=../examples/testing/more/slugs
+```console cwd=../examples/testing/more/slugs fails
 $ jacket test --exact lowercases_and_joins
 > slugs  test . 1 test . 1 threads
   x lowercases_and_joins         59 ms
@@ -115,7 +115,7 @@ Checks come in two kinds. `expect*` reports a failure and lets the test go on. `
 
 A failure reports the line and what differed:
 
-```console cwd=../examples/testing/more/slugs
+```console cwd=../examples/testing/more/slugs fails
 $ jacket test --exact breaks_on_purpose
 > slugs  test . 1 test . 1 threads
   x breaks_on_purpose            68 ms
@@ -141,7 +141,7 @@ assert_that(ports, has_item(between(8000, 8999)));
 require_that(users, each(not_null()));
 ```
 
-```console cwd=../examples/testing/more/slugs
+```console cwd=../examples/testing/more/slugs fails
 $ jacket test --exact bad_matcher
 > slugs  test . 1 test . 1 threads
   x bad_matcher                  66 ms
@@ -207,7 +207,7 @@ slugifies/A--B,a-b: subtest
 
 Run one case with `jacket test --exact 'slugifies/A--B,a-b'`. A failure inside a case shows which one:
 
-```console cwd=../examples/testing/more/slugs
+```console cwd=../examples/testing/more/slugs fails
 $ jacket test --exact bad_case
 > slugs  test . 1 test . 1 threads
   x bad_case                     59 ms
@@ -238,7 +238,7 @@ has_no_uppercase :: (title: string) {
 
 A failing input is shrunk to a small one, and the report gives the seed:
 
-```console cwd=../examples/testing/more/slugs
+```console cwd=../examples/testing/more/slugs fails
 $ jacket test --exact bad_property --seed 873921072
 > slugs  test . 1 test . 1 threads
   x bad_property                 62 ms
@@ -357,7 +357,7 @@ main :: () {
 
 A golden test whose program now prints something else fails with the difference. Here `stale.jai` still expects an older slug:
 
-```console cwd=../examples/testing/more/slugs
+```console cwd=../examples/testing/more/slugs fails
 $ jacket test --exact stale
 > slugs  test . 1 test . 1 threads
   x stale                        324 ms
@@ -440,7 +440,7 @@ snapshot_of_slug :: (t: *Test) {
 
 The first run fails and writes the proposed file:
 
-```console cwd=../examples/testing/more/slugs
+```console cwd=../examples/testing/more/slugs fails
 $ jacket test --exact snapshot_of_slug
 > slugs  test . 1 test . 1 threads
   x snapshot_of_slug             58 ms
@@ -460,7 +460,7 @@ snapshot_of_slug  tests/more.jai:11 (FAIL)
 
 Every ```` ```jai ```` block in a doc comment is a test. `slugify` above has one, and it ran as `doc: slugs.slugify#1`. A block that is only statements becomes the body of a procedure that has `Basic` and your library in scope; a block with its own `main` is used as written. A failed `assert` fails the test and shows the line:
 
-```console cwd=../examples/testing/doc-assert/slugs
+```console cwd=../examples/testing/doc-assert/slugs fails
 $ jacket test --exact 'doc: slugs.slugify#1'
 > slugs  test . 1 test . 10 threads
   x doc: slugs.slugify#1         368 ms
@@ -475,7 +475,7 @@ doc: slugs.slugify#1  module.jai:5 (FAIL)
 
 Add `#import "Extensions/Testing";` to the block to use `expect_equal` and get a readable difference:
 
-```console cwd=../examples/testing/doc-expect/slugs
+```console cwd=../examples/testing/doc-expect/slugs fails
 $ jacket test --exact 'doc: slugs.slugify#1'
 > slugs  test . 1 test . 10 threads
   x doc: slugs.slugify#1         368 ms

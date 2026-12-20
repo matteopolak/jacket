@@ -14,6 +14,10 @@
 //! holds the text alone; the colours the commands printed are kept beside the guide in
 //! `<guide>.console.json`, which the site renders them from. `--accept` writes both.
 //!
+//! A command that fails (a non-zero exit, or a `failed` verdict) is an error in the guide, and so
+//! is output with a warning, since a guide shows what works. A block that shows a failure on
+//! purpose says `fails`, and one that shows a warning says `warns`; each must then show one.
+//!
 //! A `cache` block is run only when its capture is missing or no longer matches its text, for
 //! commands whose output depends on the machine (timings, installed cross tools).
 
@@ -47,6 +51,10 @@ pub(super) struct Block {
     pub cwd: Option<String>,
     /// Whether a capture that matches the text stands for running the commands.
     pub cache: bool,
+    /// Whether the block shows a failing command on purpose.
+    pub fails: bool,
+    /// Whether the block shows a warning on purpose.
+    pub warns: bool,
     /// The folder of offline repositories the commands run against (see [`world`]), from the
     /// guide's folder.
     pub world: Option<String>,
@@ -259,6 +267,8 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                 let line = md[..range.start].matches('\n').count() + 1;
                 let mut cwd = None;
                 let mut cache = false;
+                let mut fails = false;
+                let mut warns = false;
                 let mut world = None;
                 let mut svg = None;
                 let mut unicode = false;
@@ -270,9 +280,11 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                         Some(("svg", name)) => svg = Some(name.to_owned()),
                         None if word == "cache" => cache = true,
                         None if word == "unicode" => unicode = true,
+                        None if word == "fails" => fails = true,
+                        None if word == "warns" => warns = true,
                         _ => {
                             return Err(format!(
-                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER`, `svg=NAME`, `unicode` and `cache`"
+                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER`, `svg=NAME`, `unicode`, `fails`, `warns` and `cache`"
                             ));
                         }
                     }
@@ -282,6 +294,8 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                     line,
                     cwd,
                     cache,
+                    fails,
+                    warns,
                     world,
                     unicode: unicode || svg.is_some(),
                     svg,
@@ -550,6 +564,15 @@ fn path_with(jacket: &Path) -> std::ffi::OsString {
     std::env::join_paths(folders).unwrap_or_default()
 }
 
+/// What a command printed and whether it ended well.
+#[derive(Debug)]
+struct Ran {
+    /// Standard output and error in the order they were printed, with colour on.
+    text: String,
+    /// Whether the command exited with status 0.
+    success: bool,
+}
+
 /// Runs one command in `cwd` and returns what it printed to standard output and error, in the
 /// order it printed it, with colour on.
 fn run_command(
@@ -557,7 +580,7 @@ fn run_command(
     cwd: &Path,
     tools: &Tools<'_>,
     env: &[(String, String)],
-) -> Result<String, String> {
+) -> Result<Ran, String> {
     use std::io::Read;
     let words = words(command)?;
     let Some((program, args)) = words.split_first() else {
@@ -578,7 +601,10 @@ fn run_command(
                 );
             }
 
-            return Ok(out);
+            return Ok(Ran {
+                text: out,
+                success: true,
+            });
         }
         other => {
             return Err(format!(
@@ -629,16 +655,44 @@ fn run_command(
     let mut out = Vec::new();
     let read = reader.read_to_end(&mut out);
 
-    child
+    let status = child
         .wait()
         .map_err(|e| format!("`{command}` did not finish: {e}"))?;
+
     read.map_err(|e| format!("cannot read what `{command}` printed: {e}"))?;
 
     let text = String::from_utf8_lossy(&out).into_owned();
 
     reject_checkout_toolchain(command, &text)?;
     reject_missing_tool(command, &text)?;
-    Ok(text)
+    Ok(Ran {
+        text,
+        success: status.success(),
+    })
+}
+
+/// Whether `output` shows a failure whatever the exit status was: the verdict of a build or run
+/// that failed (`x failed in front end`), or an error message (`error: ...`, `error[code]: ...`).
+fn shows_failure(output: &str) -> bool {
+    strip_escapes(output).lines().any(|line| {
+        let line = line.trim_start();
+
+        ["x failed", "\u{d7} failed", "error:", "error["]
+            .iter()
+            .any(|start| line.starts_with(start))
+    })
+}
+
+/// Whether `output` shows a warning: a diagnostic of that severity, with or without its place in
+/// front (`warning[unused]: ...`, `a.jai:1:2: warning: ...`).
+fn has_warning(output: &str) -> bool {
+    static WARNING: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
+        regex_lite::Regex::new(r"(?:^|: )warning(?:\[[A-Za-z0-9_-]+\])?: ").expect("valid pattern")
+    });
+
+    strip_escapes(output)
+        .lines()
+        .any(|line| WARNING.is_match(line.trim_start()))
 }
 
 /// Runs a block's commands in turn, in its folder, and returns their output. Files they make are
@@ -723,16 +777,67 @@ fn run_commands(
         ));
     }
 
-    for run in &block.runs {
-        let output = run_command(&run.command, dir, tools, &env)?;
+    let (mut failed, mut warned) = (false, false);
 
+    for run in &block.runs {
+        let ran = run_command(&run.command, dir, tools, &env)?;
+        let did_fail = !ran.success || shows_failure(&ran.text);
+        let did_warn = has_warning(&ran.text);
+
+        if did_fail && !block.fails {
+            return Err(format!(
+                "`{}` failed, and a guide shows what works; fix the command, or mark the block `fails` if the failure is the point:\n{}",
+                run.command,
+                strip_escapes(&ran.text).trim_end()
+            ));
+        }
+
+        if did_warn && !block.warns {
+            return Err(format!(
+                "`{}` printed a warning, and a guide shows what works; fix the cause, or mark the block `warns` if the warning is the point:\n{}",
+                run.command,
+                strip_escapes(&ran.text).trim_end()
+            ));
+        }
+
+        failed |= did_fail;
+        warned |= did_warn;
         out.push(Run {
             command: run.command.clone(),
-            output: trim_end_lines(&output.replace("\r\n", "\n")),
+            output: trim_end_lines(&ran.text.replace("\r\n", "\n")),
         });
     }
 
+    if block.fails && !failed {
+        return Err("the block says `fails`, but none of its commands failed".into());
+    }
+
+    if block.warns && !warned {
+        return Err("the block says `warns`, but none of its commands printed a warning".into());
+    }
+
     Ok(out)
+}
+
+/// What a block that is not run (a `cache` block with its capture) must not show: a failure
+/// without `fails`, or a warning without `warns`. The reverse is not checked, since a failing
+/// command may print nothing that says so.
+fn declared_matches_text(block: &Block) -> Result<(), String> {
+    if !block.fails && block.runs.iter().any(|run| shows_failure(&run.output)) {
+        return Err(
+            "the block shows a failure, and a guide shows what works; mark it `fails` if that is the point"
+                .into(),
+        );
+    }
+
+    if !block.warns && block.runs.iter().any(|run| has_warning(&run.output)) {
+        return Err(
+            "the block shows a warning, and a guide shows what works; mark it `warns` if that is the point"
+                .into(),
+        );
+    }
+
+    Ok(())
 }
 
 /// The colour capture kept beside `guide`.
@@ -904,7 +1009,9 @@ pub(super) fn check(
         if block.cache
             && let Some(old) = old
         {
+            declared_matches_text(block).map_err(|e| format!("{shown}:{}: {e}", block.line))?;
             fresh.blocks.push(shown_now(old));
+
             continue;
         }
 

@@ -89,7 +89,7 @@ Paths are relative to the `jacket.toml`. Libraries fetched from git are found wi
 
 `jacket fmt` rewrites files into one layout, so a review never argues about spacing. `--check` reports what it would change and exits with an error, which is the form to run in CI. Here a careless edit wrote `c+=32` without spaces:
 
-```console cwd=../examples/projects/lint/slugs
+```console cwd=../examples/projects/lint/slugs fails
 $ jacket fmt --check .
 ./module.jai:17
 help: run again without --check to format them; each rule is described at https://jacket.matteopolak.com/format-rules
@@ -101,7 +101,7 @@ help: run again without --check to format them; each rule is described at https:
 
 `jacket lint` reads the project for mistakes the compiler allows. The same edit left a variable behind:
 
-```console cwd=../examples/projects/lint/slugs
+```console cwd=../examples/projects/lint/slugs warns
 $ jacket lint
 warning[unused_variable]: unused variable `count`
   --> module.jai:13:5

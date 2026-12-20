@@ -297,6 +297,8 @@ fn shell_block(script: &str) -> Block {
         line: 1,
         cwd: None,
         cache: false,
+        fails: false,
+        warns: false,
         world: None,
         unicode: false,
         svg: None,
@@ -343,7 +345,9 @@ fn a_command_finds_the_jacket_that_runs_it_on_its_path() {
         jacket: Path::new("/bin/sh"),
         ..tools()
     };
-    let out = run_command("jacket -c 'echo $PATH'", &dir, &sh, &[]).unwrap();
+    let out = run_command("jacket -c 'echo $PATH'", &dir, &sh, &[])
+        .unwrap()
+        .text;
 
     assert!(out.starts_with("/bin:"), "{out}");
 }
@@ -513,4 +517,108 @@ fn a_tool_that_is_not_installed_is_an_error_naming_how_to_build_it() {
 
     assert!(err.contains("jaic jaifmt/main.jai -O2"), "{err}");
     assert!(reject_missing_tool("jacket lint", "+ linted 1 file").is_ok());
+}
+
+#[cfg(unix)]
+fn sh_tools() -> Tools<'static> {
+    Tools {
+        jacket: Path::new("/bin/sh"),
+        ..tools()
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failing_command_is_an_error_unless_the_block_says_it_fails() {
+    let dir = test_support::TempDir::new("doc-console");
+    let mut block = shell_block("echo nope; exit 3");
+    let err = run_block(&block, &dir, None, &sh_tools()).unwrap_err();
+
+    assert!(
+        err.contains("failed") && err.contains("`fails`") && err.contains("nope"),
+        "{err}"
+    );
+
+    block.fails = true;
+    assert_eq!(
+        run_block(&block, &dir, None, &sh_tools()).unwrap()[0].output,
+        "nope"
+    );
+
+    // A failed verdict counts even when the exit status is 0.
+    let verdict = shell_block("echo x failed in front end");
+
+    assert!(run_block(&verdict, &dir, None, &sh_tools()).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_block_that_says_it_fails_or_warns_must_show_one() {
+    let dir = test_support::TempDir::new("doc-console");
+    let mut block = shell_block("echo fine");
+
+    block.fails = true;
+    let err = run_block(&block, &dir, None, &sh_tools()).unwrap_err();
+
+    assert!(
+        err.contains("`fails`") && err.contains("none of its commands failed"),
+        "{err}"
+    );
+
+    block.fails = false;
+    block.warns = true;
+    let err = run_block(&block, &dir, None, &sh_tools()).unwrap_err();
+
+    assert!(err.contains("`warns`"), "{err}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_warning_is_an_error_unless_the_block_says_it_warns() {
+    let dir = test_support::TempDir::new("doc-console");
+
+    for line in [
+        "warning[unused]: `x` is never used",
+        "a.jai:1:2: warning[unused]: x",
+        "\\033[1;33mwarning\\033[0m: careful",
+    ] {
+        let mut block = shell_block(&format!("printf \"{line}\\n\""));
+        let err = run_block(&block, &dir, None, &sh_tools()).unwrap_err();
+
+        assert!(err.contains("printed a warning"), "{line}: {err}");
+
+        block.warns = true;
+        assert!(run_block(&block, &dir, None, &sh_tools()).is_ok(), "{line}");
+    }
+
+    let quiet = shell_block("echo no warnings here, only a warning[x] in prose");
+
+    assert!(run_block(&quiet, &dir, None, &sh_tools()).is_ok());
+}
+
+#[test]
+fn fails_and_warns_are_block_settings() {
+    let parsed = blocks("```console fails warns\n$ jacket x\n```\n").unwrap();
+
+    assert!(parsed[0].fails && parsed[0].warns);
+    assert!(!blocks("```console\n$ jacket x\n```\n").unwrap()[0].fails);
+}
+
+#[test]
+fn a_cached_block_is_held_to_what_it_declares_by_its_text() {
+    let parse = |info: &str, output: &str| {
+        let md = format!("```console {info}\n$ jacket x\n{output}\n```\n");
+
+        blocks(&md).unwrap().remove(0)
+    };
+    let failure = "x 1 benchmark in 7 s  1 error\nerror: too slow";
+    let warning = "warning[unused]: x";
+
+    assert!(declared_matches_text(&parse("cache", "fine")).is_ok());
+    assert!(declared_matches_text(&parse("cache", failure)).is_err());
+    assert!(declared_matches_text(&parse("cache fails", failure)).is_ok());
+    assert!(declared_matches_text(&parse("cache", warning)).is_err());
+    assert!(declared_matches_text(&parse("cache warns", warning)).is_ok());
+    // A failing command may print nothing that says so.
+    assert!(declared_matches_text(&parse("cache fails", "fine")).is_ok());
 }

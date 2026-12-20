@@ -161,7 +161,7 @@ seed = "k3v9q2xh"
 
 The check applies to versions you name yourself too:
 
-```console cwd=../examples/dependencies/app world=../examples/dependencies/world
+```console cwd=../examples/dependencies/app world=../examples/dependencies/world fails
 $ jacket dep add someone/library@v1.3.0
 error: library v1.3.0 was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
 note: to accept it, pass `--min-release-age 0`, which records this on its entry:

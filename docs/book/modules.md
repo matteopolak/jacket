@@ -156,7 +156,7 @@ main :: () {
 }
 ```
 
-```console cwd=../examples/modules/calc
+```console cwd=../examples/modules/calc fails
 $ jacket run private.jai
 > calc  aarch64-apple-darwin . jaic 0.47.0
   front end                 13 ms  100%

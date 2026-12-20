@@ -192,7 +192,7 @@ double :: (args: [] int) -> int {
 } @builtin
 ```
 
-```console cwd=../examples/metaprograms/misnamed/calc
+```console cwd=../examples/metaprograms/misnamed/calc fails
 $ jacket run
 > calc  aarch64-apple-darwin . jaic 0.47.0
   build.jai                 17 ms  100%  build script

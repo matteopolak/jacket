@@ -38,7 +38,7 @@ main :: () {
 }
 ```
 
-```console cwd=../examples/memory-safety/reset
+```console cwd=../examples/memory-safety/reset fails
 $ jacket lint main.jai
 error[use_after_free]: `e.message` is used after its temporary storage was reset
   --> main.jai:14:18
@@ -72,7 +72,7 @@ first_char :: (s: string) -> *u8 {
 }
 ```
 
-```console cwd=../examples/memory-safety/locals
+```console cwd=../examples/memory-safety/locals fails
 $ jacket lint main.jai
 error[returned_local_address]: this returns the address of the local `buffer`, which is gone once the procedure returns
   --> main.jai:4:12
@@ -103,7 +103,7 @@ main :: () {
 }
 ```
 
-```console cwd=../examples/memory-safety/leaks
+```console cwd=../examples/memory-safety/leaks warns
 $ jacket lint main.jai
 warning[leaked_temporary]: the memory `greeting` allocates is only measured and never freed
   --> main.jai:8:8
@@ -148,7 +148,7 @@ show :: (verbose: bool) {
 }
 ```
 
-```console cwd=../examples/memory-safety/strict
+```console cwd=../examples/memory-safety/strict warns
 $ jacket lint --lifetime-mode strict main.jai
 warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or element it refers to along a bad path; shortest bad path shown (0 other bad paths)
   --> main.jai:11:18

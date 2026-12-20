@@ -171,7 +171,7 @@ Close other programs before you compare, and compare runs from the same machine.
 
 To fail a build on a slowdown, add a limit. The exit status is 1 when a benchmark regressed by more than that many percent:
 
-```console cwd=../examples/benchmarking/slower/slugs cache
+```console cwd=../examples/benchmarking/slower/slugs cache fails
 $ jacket bench --baseline main --max-regression 10 long_title
 > slugs  bench . baseline main
   long_title       6.147 µs +/- 1.629     9.761 MB/s     49 allocs  ^ 2186.6%

@@ -261,7 +261,7 @@ $ jacket build hello.jai --target aarch64-unknown-linux-gnu
 
 `jacket toolchain check` reports the same for any target without building, here an Arduino Uno with no AVR builtins installed:
 
-```console cwd=../examples/targets/board/blink cache
+```console cwd=../examples/targets/board/blink cache fails
 $ jacket toolchain check Arduino_Uno
 TARGET       FROM      TRIPLE        LINKER                                      LIBRARIES  RUNNER
 Arduino_Uno  built in  avr-none-elf  /opt/homebrew/opt/lld@23/bin/ld.lld 23.1.7  missing    /opt/homebrew/bin/qemu-system-avr 11.1.4

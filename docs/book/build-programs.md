@@ -67,9 +67,9 @@ The message loop from [Metaprograms](metaprograms.md) stays, with one more test 
                 if phase.phase == .POST_WRITE_EXECUTABLE print("build.jai: wrote %\n", phase.executable_name);
 ```
 
-Build it with an argument:
+Build it with an argument. The first try fails, because the build program uses `join` without importing it:
 
-```console cwd=../examples/build-programs/first/calc
+```console cwd=../examples/build-programs/first/calc fails
 $ jacket run - trace
 > calc  aarch64-apple-darwin . jaic 0.47.0
   front end                7.1 ms  100%
@@ -118,7 +118,7 @@ calc built with: trace fast
 
 `jacket run --release` asks for an optimized build without runtime checks. The build program creates its own workspace and sets its options itself:
 
-```console cwd=../examples/build-programs/calc
+```console cwd=../examples/build-programs/calc warns
 $ jacket run --release - trace
 > calc  aarch64-apple-darwin . jaic 0.47.0
 build.jai: wrote bin/calc

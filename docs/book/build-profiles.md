@@ -82,7 +82,7 @@ jaic-flags = []         # built-in release
 
 A misspelled name is an error that suggests the nearest one:
 
-```console cwd=../examples/build-profiles/primes
+```console cwd=../examples/build-profiles/primes fails
 $ jacket build --profile fsat
 error: no profile `fsat`
 help: did you mean `fast`?
