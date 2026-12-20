@@ -71,15 +71,19 @@ Build it with an argument. The first try fails, because the build program uses `
 
 ```console cwd=../examples/build-programs/first/calc fails
 $ jacket run - trace
-> calc  aarch64-apple-darwin . jaic 0.47.0
-  front end                7.1 ms  100%
-x failed in front end after 0.20 s  1 error
+❯ calc  aarch64-apple-darwin · jaic 0.47.0
+  front end                8.1 ms  100%
+× failed in front end after 0.21 s  1 error
 
-build.jai:19:75: error[unknown-identifier]: unknown identifier `join`
-        add_build_string(tprint("TRACE :: %;\nBUILT_WITH :: \"%\";\n", trace, join(..arguments, " ",, temp)), w);
-                                                                              ^^^^
-help: `join` is declared in the `String` module: add `#import "String";` to this file
-help: other modules that declare `join`: `Extensions/Text`, `Extensions/File`
+error[unknown-identifier]: unknown identifier `join`
+   ╭─[build.jai:19:75]
+18 │     add_build_file("main.jai", w);
+19 │     add_build_string(tprint("TRACE :: %;\nBUILT_WITH :: \"%\";\n", trace, join(..arguments, " ",, temp)), w);
+   ·                                                                           ━━━━ not found in this scope
+20 │
+   ╰─
+   = help: `join` is declared in the `String` module: add `#import "String";` to this file
+   = help: other modules that declare `join`: `Extensions/Text`, `Extensions/File`
 ```
 
 A build program is compiled like any other program, so its mistakes are reported the same way. `join` lives in the `String` module. Add the import under the other two:
@@ -93,19 +97,19 @@ A build program is compiled like any other program, so its mistakes are reported
 
 ```console cwd=../examples/build-programs/calc
 $ jacket run - trace fast
-> calc  aarch64-apple-darwin . jaic 0.47.0
+❯ calc  aarch64-apple-darwin · jaic 0.47.0
 build.jai: wrote bin/calc
-  build.jai                 23 ms   37%  build script
-    compile                7.0 ms   11%
-    run                     16 ms   26%
-  calc                      40 ms   63%
-    parse                  1.0 ms    2%
-    type check             9.4 ms   15%
-    compile-time code      5.5 ms    9%
-    codegen                5.5 ms    9%  cranelift 0.134.4 . 10 threads
-    link                    18 ms   29%  ld 27106.1 (Apple)
+  build.jai                 25 ms   37%  build script
+    compile                8.7 ms   13%
+    run                     16 ms   24%
+  calc                      43 ms   63%
+    parse                  1.1 ms    2%
+    type check              10 ms   15%
+    compile-time code      5.9 ms    9%
+    codegen                6.2 ms    9%  cranelift 0.134.4 · 10 threads
+    link                    20 ms   29%  ld 27106.1 (Apple)
   output                 bin/calc
-+ built debug [unoptimized] in 0.06 s
+✓ built debug [unoptimized] in 0.07 s
   running    bin/calc
 calc built with: trace fast
   2 MULTIPLY 12 -> 24
@@ -120,23 +124,23 @@ calc built with: trace fast
 
 ```console cwd=../examples/build-programs/calc warns
 $ jacket run --release - trace
-> calc  aarch64-apple-darwin . jaic 0.47.0
+❯ calc  aarch64-apple-darwin · jaic 0.47.0
 build.jai: wrote bin/calc
-  build.jai                 23 ms   37%  build script
-    compile                6.8 ms   11%
-    run                     16 ms   26%
-  calc                      38 ms   63%
-    parse                  0.5 ms    1%
-    type check             8.9 ms   15%
-    compile-time code      5.4 ms    9%
-    codegen                5.8 ms   10%  cranelift 0.134.4 . 10 threads
-    link                    18 ms   29%  ld 27106.1 (Apple)
+  build.jai                 28 ms   39%  build script
+    compile                9.7 ms   13%
+    run                     18 ms   25%
+  calc                      44 ms   61%
+    parse                  1.1 ms    1%
+    type check              11 ms   15%
+    compile-time code      6.0 ms    8%
+    codegen                7.0 ms   10%  cranelift 0.134.4 · 10 threads
+    link                    19 ms   26%  ld 27106.1 (Apple)
   output                 bin/calc
-+ built debug [unoptimized] in 0.06 s  1 warning
+✓ built debug [unoptimized] in 0.07 s  1 warning
 
 warning[unapplied-build-profile]: build profile `release` reached no workspace that wrote output
-note: the workspaces that wrote output had their options set by a metaprogram that did not call `apply_build_profile`, so they built with its settings
 help: call `apply_build_profile(*options)` from `Extensions/Build_Profile` on the options of the workspace that builds the program, before `set_build_options`
+note: the workspaces that wrote output had their options set by a metaprogram that did not call `apply_build_profile`, so they built with its settings
 
   running    bin/calc
 calc built with: trace
@@ -217,20 +221,20 @@ on_phase :: (message: *Message_Phase, data: *void) {
 
 ```console cwd=../examples/build-programs/release/calc
 $ jacket run --release - trace
-> calc  aarch64-apple-darwin . jaic 0.47.0
+❯ calc  aarch64-apple-darwin · jaic 0.47.0
 build.jai: wrote bin/calc
-  build.jai                 35 ms   11%  build script
-    compile                8.4 ms    3%
-    run                     26 ms    8%
-  calc                     279 ms   89%
-    parse                  0.8 ms   <1%
-    type check             9.5 ms    3%
-    compile-time code      5.1 ms    2%
-    codegen                207 ms   66%  llvm 23.1.7 . 10 threads
-    link                    19 ms    6%  ld 27106.1 (Apple)
-    debug info              38 ms   12%
+  build.jai                 35 ms   14%  build script
+    compile                 11 ms    5%
+    run                     24 ms   10%
+  calc                     210 ms   86%
+    parse                  1.1 ms   <1%
+    type check              10 ms    4%
+    compile-time code      5.5 ms    2%
+    codegen                148 ms   60%  llvm 23.1.7 · 10 threads
+    link                    18 ms    7%  ld 27106.1 (Apple)
+    debug info              28 ms   11%
   output                 bin/calc
-+ built optimized in 0.32 s
+✓ built optimized in 0.25 s
   running    bin/calc
 calc built with: trace
   2 MULTIPLY 12 -> 24

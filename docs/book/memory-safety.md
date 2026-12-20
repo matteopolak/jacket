@@ -41,20 +41,21 @@ main :: () {
 ```console cwd=../examples/memory-safety/reset fails
 $ jacket lint main.jai
 error[use_after_free]: `e.message` is used after its temporary storage was reset
-  --> main.jai:14:18
-   |
-12 |     e := check(3);
-   |          -------- storage derived here
-13 |     reset_temporary_storage();
-   |     ------------------------- storage invalidated here
-14 |     print("%\n", e.message);
-   |                  ^^^^^^^^^
-   |
+   ╭─[main.jai:14:18]
+11 │ main :: () {
+12 │     e := check(3);
+   ·          ──────── storage derived here
+13 │     reset_temporary_storage();
+   ·     ───────────────────────── storage invalidated here
+14 │     print("%\n", e.message);
+   ·                  ━━━━━━━━━
+15 │ }
+   ╰─
    = help: use it before the reset, or copy it into owned storage before resetting
    = note: `use_after_free` is `deny` by default
    = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
 
-x lint found problems in 1 file (1 program checked)  1 error
+× lint found problems in 1 file (1 program checked)  1 error
 ```
 
 `check` has no annotation saying it returns temporary storage: the linter reads its body. That works through any number of calls, through struct fields and through wrappers. A `destroy :: (n: *Node) { free(n); }` frees its argument as far as the linter is concerned, with no note.
@@ -75,17 +76,18 @@ first_char :: (s: string) -> *u8 {
 ```console cwd=../examples/memory-safety/locals fails
 $ jacket lint main.jai
 error[returned_local_address]: this returns the address of the local `buffer`, which is gone once the procedure returns
-  --> main.jai:4:12
-   |
- 4 |     return *buffer[0];
-   |            ^^^^^^^^^^
-   |            ---------- stack storage borrowed here
-   |
+   ╭─[main.jai:4:12]
+ 3 │     buffer[0] = s[0];
+ 4 │     return *buffer[0];
+   ·            ━━━━━━━━━━
+   ·            ────────── stack storage borrowed here
+ 5 │ }
+   ╰─
    = help: return the value itself, take the memory from an allocator (`New`, `alloc`), or have the caller pass the place to fill
    = note: `returned_local_address` is `deny` by default
    = note: see https://jacket.matteopolak.com/lint-rules/returned_local_address
 
-x lint found problems in 1 file (1 program checked)  1 error
+× lint found problems in 1 file (1 program checked)  1 error
 ```
 
 ## Allocations nobody frees
@@ -106,16 +108,17 @@ main :: () {
 ```console cwd=../examples/memory-safety/leaks warns
 $ jacket lint main.jai
 warning[leaked_temporary]: the memory `greeting` allocates is only measured and never freed
-  --> main.jai:8:8
-   |
- 8 |     if greeting("ada").count > 3 print("long\n");
-   |        ^^^^^^^^^^^^^^^
-   |
+   ╭─[main.jai:8:8]
+ 7 │ main :: () {
+ 8 │     if greeting("ada").count > 3 print("long\n");
+   ·        ━━━━━━━━━━━━━━━
+ 9 │ }
+   ╰─
    = help: keep it in a local and `defer free` it, or use a temporary-storage procedure such as `tprint`
    = note: `leaked_temporary` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/leaked_temporary
 
-+ linted 1 file (1 program checked)  1 warning
+✓ linted 1 file (1 program checked)  1 warning
 ```
 
 `greeting` allocates because `sprint` does. Pass `,, temp` (`greeting("ada",, temp)`) when the result is only looked at.
@@ -151,23 +154,24 @@ show :: (verbose: bool) {
 ```console cwd=../examples/memory-safety/strict warns
 $ jacket lint --lifetime-mode strict main.jai
 warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or element it refers to along a bad path; shortest bad path shown (0 other bad paths)
-  --> main.jai:11:18
-   |
- 7 |     first := *names[0];
-   |              --------- pointer derived here
-   ...
- 9 |     if verbose array_add(*names, "grace");
-   |        ------- shortest bad path takes this condition as true
-   |                -------------------------- `names` storage invalidated here
-   ...
-11 |     print("%\n", first.*);
-   |                  ^^^^^ pointer used here after its storage was invalidated
-   |
+   ╭─[main.jai:11:18]
+ 6 │     array_add(*names, "ada");
+ 7 │     first := *names[0];
+   ·              ───────── pointer derived here
+ 8 │
+ 9 │     if verbose array_add(*names, "grace");
+   ·        ─────── shortest bad path takes this condition as true
+   ·                ────────────────────────── `names` storage invalidated here
+10 │
+11 │     print("%\n", first.*);
+   ·                  ━━━━━ pointer used here after its storage was invalidated
+12 │ }
+   ╰─
    = help: take the pointer again after the array has grown, or keep the index instead
    = note: `pointer_into_resizable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/pointer_into_resizable
 
-+ linted 1 file (1 program checked)  1 warning
+✓ linted 1 file (1 program checked)  1 warning
 ```
 
 A strict finding shows one shortest path to the bug, with each branch it takes, and how many other paths lead there. Below it are the calls the effect was found through, down into `array_add`. Strict mode is noisier; use it on code that needs a higher bar, or run it now and then.

@@ -108,13 +108,13 @@ main :: () {
 
 ```console cwd=../examples/modules/calc
 $ jacket run main.jai
-> calc  aarch64-apple-darwin . jaic 0.47.0
-  front end                 13 ms   33%
-  prepare output           1.6 ms    4%
-  codegen                  6.1 ms   16%  cranelift 0.134.4 . 10 threads
-  link                      18 ms   47%  ld 27106.1 (Apple)
+❯ calc  aarch64-apple-darwin · jaic 0.47.0
+  front end                 15 ms   36%
+  prepare output           1.7 ms    4%
+  codegen                  6.6 ms   16%  cranelift 0.134.4 · 10 threads
+  link                      18 ms   43%  ld 27106.1 (Apple)
   output                 target/out/host/debug/main
-+ built debug [unoptimized] in 0.04 s
+✓ built debug [unoptimized] in 0.04 s
   running    target/out/host/debug/main
 max(width, height) - min(width, height) = 7
 abs(3 - width) * 2 = 18
@@ -158,13 +158,17 @@ main :: () {
 
 ```console cwd=../examples/modules/calc fails
 $ jacket run private.jai
-> calc  aarch64-apple-darwin . jaic 0.47.0
-  front end                 13 ms  100%
-x failed in front end after 0.20 s  1 error
+❯ calc  aarch64-apple-darwin · jaic 0.47.0
+  front end                 15 ms  100%
+× failed in front end after 0.22 s  1 error
 
-private.jai:5:15: error[unknown-identifier]: unknown identifier `tokenize`
-        tokens := tokenize("1 + 2");
-                  ^^^^^^^^
+error[unknown-identifier]: unknown identifier `tokenize`
+   ╭─[private.jai:5:15]
+ 4 │ main :: () {
+ 5 │     tokens := tokenize("1 + 2");
+   ·               ━━━━━━━━ not found in this scope
+ 6 │     print("%\n", tokens);
+   ╰─
 ```
 
 That leaves the module free to rename or rewrite its parser without breaking a program that uses it. There are three scopes. `#scope_export` is the default and visible to importers. `#scope_module` is visible to every file of the module but not to importers, which is the right place for helpers shared between a module's files. `#scope_file` is visible to one file. A scope directive applies to the declarations after it in the same file, until the next one. The [scoping reference](../language/scopes.md) has the details.
@@ -186,13 +190,13 @@ main :: () {
 
 ```console cwd=../examples/modules/calc
 $ jacket run tokens.jai
-> calc  aarch64-apple-darwin . jaic 0.47.0
-  front end                 13 ms   34%
-  prepare output           1.6 ms    4%
-  codegen                  5.8 ms   15%  cranelift 0.134.4 . 10 threads
-  link                      18 ms   46%  ld 27106.1 (Apple)
+❯ calc  aarch64-apple-darwin · jaic 0.47.0
+  front end                 15 ms   36%
+  prepare output           1.7 ms    4%
+  codegen                  7.8 ms   18%  cranelift 0.134.4 · 10 threads
+  link                      18 ms   42%  ld 27106.1 (Apple)
   output                 target/out/host/debug/tokens
-+ built debug [unoptimized] in 0.04 s
+✓ built debug [unoptimized] in 0.05 s
   running    target/out/host/debug/tokens
 NUMBER `2`
 OPERATOR `*`

@@ -52,7 +52,7 @@ jaic build.jai +Check - release -- arg1 arg2
 
 `jaic` prints a header, a row for each phase as it finishes, and a verdict:
 
-```console cwd=../examples/readme/hello unicode cache
+```console cwd=../examples/readme/hello cache
 $ jacket build
 ❯ hello  aarch64-apple-darwin · jaic 0.47.0
   build.jai                 16 ms   22%  build script

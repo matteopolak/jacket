@@ -36,13 +36,13 @@ long_title :: (b: *Bench) {
 
 ```console cwd=../examples/benchmarking/slugs cache
 $ jacket bench short_title long_title
-> slugs  bench
-  short_title      553.9 ns +/- 56.33     -      1 allocs
-  long_title       1.101 µs +/- 0.173     54.49 MB/s     1 allocs
-+ 2 benchmarks in 17.61 s
+❯ slugs  bench
+  short_title      95.87 ns ± 0.278       -      1 allocs
+  long_title       226.7 ns ± 2.033       264.6 MB/s     1 allocs
+✓ 2 benchmarks in 2.34 s
 
-short_title: R² 0.612 after 3 attempts; 5 of 50 measurements are outliers (1 high mild, 4 high severe)
-long_title: R² 0.587 after 3 attempts; 1 of 30 measurements are outliers (1 high mild)
+short_title: 1 of 50 measurements are outliers (1 low mild)
+long_title: 2 of 30 measurements are outliers (2 low mild)
 ```
 
 A benchmark takes a `*Bench`, or nothing, and wraps the work it measures in `for b { ... }`. The runner picks how many times the body runs and `jacket bench` divides by it. `break` and `continue` work as in any `for`.
@@ -76,11 +76,9 @@ many_titles :: (b: *Bench) {
 
 ```console cwd=../examples/benchmarking/slugs cache
 $ jacket bench many_titles
-> slugs  bench
-  many_titles      54.78 µs +/- 23.16     1.825 M/s      100 allocs
-+ 1 benchmark in 5.85 s
-
-many_titles: R² 0.154 after 3 attempts; 10 of 50 measurements are outliers (2 high mild, 8 high severe)
+❯ slugs  bench
+  many_titles      10.45 µs ± 0.040       9.572 M/s      100 allocs
+✓ 1 benchmark in 0.92 s
 ```
 
 | Call or note | Effect |
@@ -100,11 +98,9 @@ Benchmarks can also sit in `tests/*.jai` next to your tests. `jacket bench` runs
 
 ```console cwd=../examples/benchmarking/slugs cache
 $ jacket bench --exact long_title
-> slugs  bench
-  long_title       1.169 µs +/- 0.218     51.34 MB/s     1 allocs
-+ 1 benchmark in 7.04 s
-
-long_title: R² 0.632 after 3 attempts; 1 of 30 measurements are outliers (1 high mild)
+❯ slugs  bench
+  long_title       215.7 ns ± 0.654       278.2 MB/s     1 allocs
+✓ 1 benchmark in 1.13 s
 ```
 
 One row per benchmark, sized to its content:
@@ -124,27 +120,25 @@ Save the numbers before you change something:
 
 ```console cwd=../examples/benchmarking/slugs cache
 $ jacket bench --save-baseline main
-> slugs  bench
-  short_title      595.7 ns +/- 109.3     -      1 allocs
-  long_title       1.024 µs +/- 0.439     58.57 MB/s     1 allocs
-  many_titles      55.55 µs +/- 13.27     1.800 M/s      100 allocs
+❯ slugs  bench
+  short_title      96.72 ns ± 0.329       -      1 allocs
+  long_title       215.8 ns ± 0.464       278.1 MB/s     1 allocs
+  many_titles      10.57 µs ± 0.022       9.460 M/s      100 allocs
   saved      baseline target/keep/bench-baselines/main.json
-+ 3 benchmarks in 19.10 s
+✓ 3 benchmarks in 3.38 s
 
-short_title: R² 0.388 after 3 attempts; 3 of 50 measurements are outliers (2 high mild, 1 high severe)
-long_title: R² 0.214 after 3 attempts; 3 of 30 measurements are outliers (2 high mild, 1 high severe)
-many_titles: R² 0.383 after 3 attempts; 4 of 50 measurements are outliers (4 high mild)
+long_title: 4 of 30 measurements are outliers (2 high mild, 2 high severe)
 ```
 
 Change the code, then compare. Here `slugify` was changed to copy every character into a string of its own:
 
 ```console cwd=../examples/benchmarking/slower/slugs cache
 $ jacket bench --baseline main long_title
-> slugs  bench . baseline main
-  long_title       9.419 µs +/- 3.777     6.370 MB/s     49 allocs  ^ 3403.9%
-+ 1 benchmark in 6.58 s
+❯ slugs  bench · baseline main
+  long_title       1.264 µs ± 0.002       47.48 MB/s     49 allocs  ▲ 370.1%
+✓ 1 benchmark in 1.25 s
 
-long_title: R² 0.267 after 3 attempts; 4 of 30 measurements are outliers (3 high mild, 1 high severe)
+long_title: 2 of 30 measurements are outliers (1 low mild, 1 high severe)
 ```
 
 The `Change` column is the estimated change against the baseline: red `slower`, green `faster`. The words come from a test with a p-value:
@@ -160,11 +154,11 @@ The verdict is only as good as the machine is quiet. Here is the same benchmark 
 
 ```console cwd=../examples/benchmarking/unchanged/slugs cache
 $ jacket bench --baseline main long_title
-> slugs  bench . baseline main
-  long_title       1.351 µs +/- 0.294     44.41 MB/s     1 allocs  ^ 402.6%
-+ 1 benchmark in 6.93 s
+❯ slugs  bench · baseline main
+  long_title       230.3 ns ± 0.834       260.5 MB/s     1 allocs  ▼ 14.3%
+✓ 1 benchmark in 1.56 s
 
-long_title: R² 0.514 after 3 attempts; 1 of 30 measurements are outliers (1 high severe)
+long_title: 2 of 30 measurements are outliers (2 high mild)
 ```
 
 Close other programs before you compare, and compare runs from the same machine. A baseline written by another version of the format is refused; save it again.
@@ -173,12 +167,12 @@ To fail a build on a slowdown, add a limit. The exit status is 1 when a benchmar
 
 ```console cwd=../examples/benchmarking/slower/slugs cache fails
 $ jacket bench --baseline main --max-regression 10 long_title
-> slugs  bench . baseline main
-  long_title       6.147 µs +/- 1.629     9.761 MB/s     49 allocs  ^ 2186.6%
-x 1 benchmark in 7.02 s  1 error
+❯ slugs  bench · baseline main
+  long_title       1.286 µs ± 0.012       46.66 MB/s     49 allocs  ▲ 378.4%
+× 1 benchmark in 1.21 s  1 error
 
-long_title: R² 0.488 after 3 attempts
-error: long_title is 2186.6% slower than the baseline (limit 10%)
+long_title: 2 of 30 measurements are outliers (1 high mild, 1 high severe)
+error: long_title is 378.4% slower than the baseline (limit 10%)
 ```
 
 `target/` is ignored by git. To keep a baseline for CI, commit a copy of `target/keep/bench-baselines/NAME.json` and copy it back to that folder before the run, or save one in the job before the change under test. Numbers from different machines don't compare; keep the baseline and the run on the same one.

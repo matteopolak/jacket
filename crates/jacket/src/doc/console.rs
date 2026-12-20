@@ -58,9 +58,6 @@ pub(super) struct Block {
     /// The folder of offline repositories the commands run against (see [`world`]), from the
     /// guide's folder.
     pub world: Option<String>,
-    /// Whether the commands run as on a UTF-8 terminal, so output shows Unicode glyphs. An image
-    /// always does.
-    pub unicode: bool,
     /// The name of the image the capture is also written as, beside the guide (`name.svg`).
     pub svg: Option<String>,
     /// The text between the fences, in the markdown.
@@ -271,7 +268,6 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                 let mut warns = false;
                 let mut world = None;
                 let mut svg = None;
-                let mut unicode = false;
 
                 for word in words {
                     match word.split_once('=') {
@@ -279,12 +275,11 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                         Some(("world", dir)) => world = Some(dir.to_owned()),
                         Some(("svg", name)) => svg = Some(name.to_owned()),
                         None if word == "cache" => cache = true,
-                        None if word == "unicode" => unicode = true,
                         None if word == "fails" => fails = true,
                         None if word == "warns" => warns = true,
                         _ => {
                             return Err(format!(
-                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER`, `svg=NAME`, `unicode`, `fails`, `warns` and `cache`"
+                                "line {line}: unknown console setting `{word}`; the settings are `cwd=FOLDER`, `world=FOLDER`, `svg=NAME`, `fails`, `warns` and `cache`"
                             ));
                         }
                     }
@@ -297,7 +292,6 @@ pub(super) fn blocks(md: &str) -> Result<Vec<Block>, String> {
                     fails,
                     warns,
                     world,
-                    unicode: unicode || svg.is_some(),
                     svg,
                     body: 0..0,
                     runs: Vec::new(),
@@ -643,6 +637,13 @@ fn run_command(
             .env_remove(jacket_config::env::STDLIB.name)
             .env("PATH", path_with(tools.jacket))
             .env(jacket_config::env::FORCE_COLOR.name, "1")
+            // A UTF-8 terminal: the locale says so, and the pipe the output is read from is not a
+            // terminal, so the glyphs (`❯ · × ✓`) are chosen outright and not by detection.
+            .env("TERM", "xterm-256color")
+            .env("LC_ALL", "en_US.UTF-8")
+            .env("LANG", "en_US.UTF-8")
+            .env_remove("LC_CTYPE")
+            .env(jacket_config::env::DIAGNOSTICS.name, "unicode")
             // The status lines a terminal shows, without the line redrawn in place.
             .env(jacket_config::env::PROGRESS.name, "plain")
             .envs(env.iter().map(|(k, v)| (k, v)));
@@ -766,21 +767,11 @@ fn run_commands(
     env: &[(String, String)],
 ) -> Result<Vec<Run>, String> {
     let mut out = Vec::new();
-    let mut env = env.to_vec();
-
-    // A block that becomes an image, or says `unicode`, shows what a UTF-8 terminal prints: the pipe the output is
-    // read from is not a terminal, so the layout is chosen outright.
-    if block.unicode {
-        env.push((
-            jacket_config::env::DIAGNOSTICS.name.into(),
-            "unicode".into(),
-        ));
-    }
 
     let (mut failed, mut warned) = (false, false);
 
     for run in &block.runs {
-        let ran = run_command(&run.command, dir, tools, &env)?;
+        let ran = run_command(&run.command, dir, tools, env)?;
         let did_fail = !ran.success || shows_failure(&ran.text);
         let did_warn = has_warning(&ran.text);
 

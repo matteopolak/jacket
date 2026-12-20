@@ -3,7 +3,7 @@
     [
       {
         "command": "jacket dep add someone/library",
-        "output": "\u001b[1m> library\u001b[0m  \u001b[2msomeone/library\u001b[0m\n  \u001b[2mversion   \u001b[0m v1.2.1  \u001b[2m^1.2.1\u001b[0m\n  \u001b[2mcommit    \u001b[0m 233e2c4\n  \u001b[2mpath      \u001b[0m modules/library\n  \u001b[2mheld back \u001b[0m \u001b[33mv1.3.0\u001b[0m \u001b[2m.\u001b[0m \u001b[2mpublished 20 h ago, waits 4d 2h 11m\u001b[0m\n  \u001b[2m          \u001b[0m \u001b[2mmin-release-age 3d + up to 2d of jitter\u001b[0m\n\u001b[32m+\u001b[0m added library"
+        "output": "\u001b[1m❯ library\u001b[0m  \u001b[2msomeone/library\u001b[0m\n  \u001b[2mversion   \u001b[0m v1.2.1  \u001b[2m^1.2.1\u001b[0m\n  \u001b[2mcommit    \u001b[0m 233e2c4\n  \u001b[2mpath      \u001b[0m modules/library\n  \u001b[2mheld back \u001b[0m \u001b[33mv1.3.0\u001b[0m \u001b[2m·\u001b[0m \u001b[2mpublished 20 h ago, waits 4d 2h 11m\u001b[0m\n  \u001b[2m          \u001b[0m \u001b[2mmin-release-age 3d + up to 2d of jitter\u001b[0m\n\u001b[32m✓\u001b[0m added library"
       },
       {
         "command": "cat jacket.toml",
@@ -13,41 +13,41 @@
     [
       {
         "command": "jacket dep add someone/library@^1.2",
-        "output": "\u001b[1m> library\u001b[0m  \u001b[2msomeone/library\u001b[0m\n  \u001b[2mversion   \u001b[0m v1.2.1  \u001b[2m^1.2\u001b[0m\n  \u001b[2mcommit    \u001b[0m 233e2c4\n  \u001b[2mpath      \u001b[0m modules/library\n  \u001b[2mheld back \u001b[0m \u001b[33mv1.3.0\u001b[0m \u001b[2m.\u001b[0m \u001b[2mpublished 20 h ago, waits 4d 2h 11m\u001b[0m\n  \u001b[2m          \u001b[0m \u001b[2mmin-release-age 3d + up to 2d of jitter\u001b[0m\n\u001b[32m+\u001b[0m added library"
+        "output": "\u001b[1m❯ library\u001b[0m  \u001b[2msomeone/library\u001b[0m\n  \u001b[2mversion   \u001b[0m v1.2.1  \u001b[2m^1.2\u001b[0m\n  \u001b[2mcommit    \u001b[0m 233e2c4\n  \u001b[2mpath      \u001b[0m modules/library\n  \u001b[2mheld back \u001b[0m \u001b[33mv1.3.0\u001b[0m \u001b[2m·\u001b[0m \u001b[2mpublished 20 h ago, waits 4d 2h 11m\u001b[0m\n  \u001b[2m          \u001b[0m \u001b[2mmin-release-age 3d + up to 2d of jitter\u001b[0m\n\u001b[32m✓\u001b[0m added library"
       }
     ],
     [
       {
         "command": "jacket dep add someone/library@1.2.0",
-        "output": "\u001b[1m> library\u001b[0m  \u001b[2msomeone/library\u001b[0m\n  \u001b[2mversion   \u001b[0m v1.2.0\n  \u001b[2mcommit    \u001b[0m 7d10978\n  \u001b[2mpath      \u001b[0m modules/library\n\u001b[32m+\u001b[0m added library"
+        "output": "\u001b[1m❯ library\u001b[0m  \u001b[2msomeone/library\u001b[0m\n  \u001b[2mversion   \u001b[0m v1.2.0\n  \u001b[2mcommit    \u001b[0m 7d10978\n  \u001b[2mpath      \u001b[0m modules/library\n\u001b[32m✓\u001b[0m added library"
       }
     ],
     [
       {
         "command": "jacket dep add someone/library",
-        "output": "\u001b[1m> library\u001b[0m  \u001b[2msomeone/library\u001b[0m\n  \u001b[2mversion   \u001b[0m v1.2.1  \u001b[2m^1.2.1\u001b[0m\n  \u001b[2mcommit    \u001b[0m 233e2c4\n  \u001b[2mpath      \u001b[0m modules/library\n  \u001b[2mheld back \u001b[0m \u001b[33mv1.3.0\u001b[0m \u001b[2m.\u001b[0m \u001b[2mpublished 20 h ago, waits 4d 2h 11m\u001b[0m\n  \u001b[2m          \u001b[0m \u001b[2mmin-release-age 3d + up to 2d of jitter\u001b[0m\n\u001b[32m+\u001b[0m added library"
+        "output": "\u001b[1m❯ library\u001b[0m  \u001b[2msomeone/library\u001b[0m\n  \u001b[2mversion   \u001b[0m v1.2.1  \u001b[2m^1.2.1\u001b[0m\n  \u001b[2mcommit    \u001b[0m 233e2c4\n  \u001b[2mpath      \u001b[0m modules/library\n  \u001b[2mheld back \u001b[0m \u001b[33mv1.3.0\u001b[0m \u001b[2m·\u001b[0m \u001b[2mpublished 20 h ago, waits 4d 2h 11m\u001b[0m\n  \u001b[2m          \u001b[0m \u001b[2mmin-release-age 3d + up to 2d of jitter\u001b[0m\n\u001b[32m✓\u001b[0m added library"
       },
       {
         "command": "jacket dep list",
-        "output": "\u001b[1m> dependencies\u001b[0m  \u001b[2m1 dependency\u001b[0m\n  \u001b[2mname\u001b[0m     \u001b[2masked\u001b[0m   \u001b[2mresolved\u001b[0m  \u001b[2mcommit\u001b[0m   \u001b[2mpath\u001b[0m             \u001b[2mnewer\u001b[0m\n  \u001b[1mlibrary\u001b[0m  ^1.2.1  \u001b[32mv1.2.1\u001b[0m    233e2c4  modules/library  \u001b[33mv1.3.0 held back\u001b[0m\n\u001b[32m+\u001b[0m 1 dependency checked out"
+        "output": "\u001b[1m❯ dependencies\u001b[0m  \u001b[2m1 dependency\u001b[0m\n  \u001b[2mname\u001b[0m     \u001b[2masked\u001b[0m   \u001b[2mresolved\u001b[0m  \u001b[2mcommit\u001b[0m   \u001b[2mpath\u001b[0m             \u001b[2mnewer\u001b[0m\n  \u001b[1mlibrary\u001b[0m  ^1.2.1  \u001b[32mv1.2.1\u001b[0m    233e2c4  modules/library  \u001b[33mv1.3.0 held back\u001b[0m\n\u001b[32m✓\u001b[0m 1 dependency checked out"
       },
       {
         "command": "jacket dep update library",
-        "output": "\u001b[1m> update\u001b[0m  \u001b[2mlibrary\u001b[0m\n  \u001b[2mlibrary   \u001b[0m \u001b[2mup to date\u001b[0m\n  \u001b[2mheld back \u001b[0m \u001b[33mv1.3.0\u001b[0m \u001b[2m.\u001b[0m \u001b[2mpublished 20 h ago, waits 4d 2h 11m\u001b[0m\n  \u001b[2m          \u001b[0m \u001b[2mmin-release-age 3d + up to 2d of jitter\u001b[0m\n\u001b[32m+\u001b[0m nothing to update"
+        "output": "\u001b[1m❯ update\u001b[0m  \u001b[2mlibrary\u001b[0m\n  \u001b[2mlibrary   \u001b[0m \u001b[2mup to date\u001b[0m\n  \u001b[2mheld back \u001b[0m \u001b[33mv1.3.0\u001b[0m \u001b[2m·\u001b[0m \u001b[2mpublished 20 h ago, waits 4d 2h 11m\u001b[0m\n  \u001b[2m          \u001b[0m \u001b[2mmin-release-age 3d + up to 2d of jitter\u001b[0m\n\u001b[32m✓\u001b[0m nothing to update"
       },
       {
         "command": "jacket dep remove library",
-        "output": "\u001b[1m> library\u001b[0m  \u001b[2mmodules/library\u001b[0m\n\u001b[32m+\u001b[0m removed library"
+        "output": "\u001b[1m❯ library\u001b[0m  \u001b[2mmodules/library\u001b[0m\n\u001b[32m✓\u001b[0m removed library"
       }
     ],
     [
       {
         "command": "jacket dep add someone/library",
-        "output": "\u001b[1m> library\u001b[0m  \u001b[2msomeone/library\u001b[0m\n  \u001b[2mversion   \u001b[0m v1.2.1  \u001b[2m^1.2.1\u001b[0m\n  \u001b[2mcommit    \u001b[0m 233e2c4\n  \u001b[2mpath      \u001b[0m modules/library\n  \u001b[2mheld back \u001b[0m \u001b[33mv1.3.0\u001b[0m \u001b[2m.\u001b[0m \u001b[2mpublished 20 h ago, waits 4d 2h 11m\u001b[0m\n  \u001b[2m          \u001b[0m \u001b[2mmin-release-age 3d + up to 2d of jitter\u001b[0m\n\u001b[32m+\u001b[0m added library"
+        "output": "\u001b[1m❯ library\u001b[0m  \u001b[2msomeone/library\u001b[0m\n  \u001b[2mversion   \u001b[0m v1.2.1  \u001b[2m^1.2.1\u001b[0m\n  \u001b[2mcommit    \u001b[0m 233e2c4\n  \u001b[2mpath      \u001b[0m modules/library\n  \u001b[2mheld back \u001b[0m \u001b[33mv1.3.0\u001b[0m \u001b[2m·\u001b[0m \u001b[2mpublished 20 h ago, waits 4d 2h 11m\u001b[0m\n  \u001b[2m          \u001b[0m \u001b[2mmin-release-age 3d + up to 2d of jitter\u001b[0m\n\u001b[32m✓\u001b[0m added library"
       },
       {
         "command": "jacket dep check",
-        "output": "\u001b[1m> check\u001b[0m  \u001b[2m1 dependency\u001b[0m\n\u001b[32m+\u001b[0m 1 dependency agrees with its pin"
+        "output": "\u001b[1m❯ check\u001b[0m  \u001b[2m1 dependency\u001b[0m\n\u001b[32m✓\u001b[0m 1 dependency agrees with its pin"
       }
     ],
     [

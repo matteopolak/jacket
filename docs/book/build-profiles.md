@@ -24,27 +24,26 @@ main :: () {
 
 ```console cwd=../examples/build-profiles/primes
 $ jacket run
-> primes  aarch64-apple-darwin . jaic 0.47.0
-  front end                 31 ms   41%
-  compile-time code        0.5 ms    1%
-  prepare output           2.7 ms    4%
-  codegen                   11 ms   15%  cranelift 0.134.4 . 10 threads
-  link                      31 ms   40%  ld 27106.1 (Apple)
+❯ primes  aarch64-apple-darwin · jaic 0.47.0
+  front end                 12 ms   33%
+  prepare output           1.5 ms    4%
+  codegen                  4.9 ms   13%  cranelift 0.134.4 · 10 threads
+  link                      18 ms   50%  ld 27106.1 (Apple)
   output                 target/out/host/debug/main
-+ built debug [unoptimized] in 0.08 s
+✓ built debug [unoptimized] in 0.04 s
   running    target/out/host/debug/main
 2262 primes below 20000
 ```
 
 ```console cwd=../examples/build-profiles/primes
 $ jacket run --release
-> primes  aarch64-apple-darwin . jaic 0.47.0
-  front end                 17 ms    7%
-  prepare output           0.6 ms   <1%
-  codegen                  191 ms   81%  llvm 23.1.7 . 10 threads
-  link                      28 ms   12%  ld 27106.1 (Apple)
+❯ primes  aarch64-apple-darwin · jaic 0.47.0
+  front end                 13 ms   10%
+  prepare output           0.5 ms   <1%
+  codegen                   96 ms   75%  llvm 23.1.7 · 10 threads
+  link                      19 ms   15%  ld 27106.1 (Apple)
   output                 target/out/host/release/main
-+ built optimized in 0.24 s
+✓ built optimized in 0.13 s
   running    target/out/host/release/main
 2262 primes below 20000
 ```
@@ -96,18 +95,18 @@ Builds write into `target/`: programs to `target/out/<platform>/<profile>/` and 
 
 ```console cwd=../examples/build-profiles/primes cache
 $ jacket build --release
-> primes  aarch64-apple-darwin . jaic 0.47.0
-  front end                 27 ms   10%
-  prepare output           1.1 ms   <1%
-  codegen                  207 ms   80%  llvm 23.1.7 . 10 threads
-  link                      25 ms   10%  ld 27106.1 (Apple)
+❯ primes  aarch64-apple-darwin · jaic 0.47.0
+  front end                 13 ms   10%
+  prepare output           0.5 ms   <1%
+  codegen                   96 ms   75%  llvm 23.1.7 · 10 threads
+  link                      19 ms   15%  ld 27106.1 (Apple)
   output                 target/out/host/release/main
-+ built optimized in 0.26 s
+✓ built optimized in 0.13 s
 $ jacket clean --dry-run
-> clean  dry run
-  out        127.1 KiB  1 entry
+❯ clean  dry run
+  out        111.0 KiB  1 entry
   cache/build 0 B        1 entry
-+ would remove 127.1 KiB from target
+✓ would remove 111.0 KiB from target
 ```
 
 `[output] max-size` caps the cache, so an old checkout doesn't fill the disk. [The output folder](../tools/output-folder.md) has the details.

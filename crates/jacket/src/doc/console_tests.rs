@@ -300,7 +300,6 @@ fn shell_block(script: &str) -> Block {
         fails: false,
         warns: false,
         world: None,
-        unicode: false,
         svg: None,
         body: 0..0,
         runs: vec![Run {
@@ -365,26 +364,24 @@ fn only_jacket_jaic_and_cat_run() {
 
 #[cfg(unix)]
 #[test]
-fn a_block_that_becomes_an_image_runs_with_the_unicode_layout() {
+fn every_block_runs_as_on_a_utf8_terminal() {
     let dir = test_support::TempDir::new("doc-console");
-    let sh = Tools {
-        jacket: Path::new("/bin/sh"),
-        ..tools()
-    };
-    let mut block = shell_block("echo layout=$JAIC_DIAGNOSTICS");
-    let plain = run_block(&block, &dir, None, &sh).unwrap();
+    let block = shell_block(
+        "echo layout=$JAIC_DIAGNOSTICS locale=$LC_ALL,$LANG term=$TERM ctype=${LC_CTYPE-unset}",
+    );
 
-    assert_eq!(plain[0].output, "layout=");
+    assert_eq!(
+        run_block(&block, &dir, None, &sh_tools()).unwrap()[0].output,
+        "layout=unicode locale=en_US.UTF-8,en_US.UTF-8 term=xterm-256color ctype=unset"
+    );
+}
 
-    block.unicode = true;
-    let said = run_block(&block, &dir, None, &sh).unwrap();
+#[test]
+fn a_block_has_no_unicode_setting_since_every_block_is_unicode() {
+    let err = blocks("```console unicode\n$ jacket x\n```\n").unwrap_err();
 
-    assert_eq!(said[0].output, "layout=unicode");
-
-    let parsed = blocks("```console unicode\n$ jacket x\n```\n").unwrap();
-
-    assert!(parsed[0].unicode && parsed[0].svg.is_none());
-    assert!(blocks("```console svg=a\n$ jacket x\n```\n").unwrap()[0].unicode);
+    assert!(err.contains("unknown console setting `unicode`"), "{err}");
+    assert!(blocks("```console svg=a\n$ jacket x\n```\n").is_ok());
 }
 
 #[test]

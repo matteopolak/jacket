@@ -11,13 +11,13 @@ Your project has to be a git repository. Then:
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
-> library  someone/library
+❯ library  someone/library
   version    v1.2.1  ^1.2.1
   commit     233e2c4
   path       modules/library
-  held back  v1.3.0 . published 20 h ago, waits 4d 2h 11m
+  held back  v1.3.0 · published 20 h ago, waits 4d 2h 11m
              min-release-age 3d + up to 2d of jitter
-+ added library
+✓ added library
 $ cat jacket.toml
 [project]
 entry = ["main.jai"]
@@ -57,22 +57,22 @@ Add `@` and a version, tag or commit:
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library@^1.2
-> library  someone/library
+❯ library  someone/library
   version    v1.2.1  ^1.2
   commit     233e2c4
   path       modules/library
-  held back  v1.3.0 . published 20 h ago, waits 4d 2h 11m
+  held back  v1.3.0 · published 20 h ago, waits 4d 2h 11m
              min-release-age 3d + up to 2d of jitter
-+ added library
+✓ added library
 ```
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library@1.2.0
-> library  someone/library
+❯ library  someone/library
   version    v1.2.0
   commit     7d10978
   path       modules/library
-+ added library
+✓ added library
 ```
 
 `^1.2` is a range: the newest 1.x from 1.2 up. `1.2.0` is exactly that release. A commit, for projects with no releases, is written the same way and needs `--min-release-age 0` (see below):
@@ -91,27 +91,27 @@ A repository with no version tags is pinned by commit, and `jacket dep update` m
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
-> library  someone/library
+❯ library  someone/library
   version    v1.2.1  ^1.2.1
   commit     233e2c4
   path       modules/library
-  held back  v1.3.0 . published 20 h ago, waits 4d 2h 11m
+  held back  v1.3.0 · published 20 h ago, waits 4d 2h 11m
              min-release-age 3d + up to 2d of jitter
-+ added library
+✓ added library
 $ jacket dep list
-> dependencies  1 dependency
+❯ dependencies  1 dependency
   name     asked   resolved  commit   path             newer
   library  ^1.2.1  v1.2.1    233e2c4  modules/library  v1.3.0 held back
-+ 1 dependency checked out
+✓ 1 dependency checked out
 $ jacket dep update library
-> update  library
+❯ update  library
   library    up to date
-  held back  v1.3.0 . published 20 h ago, waits 4d 2h 11m
+  held back  v1.3.0 · published 20 h ago, waits 4d 2h 11m
              min-release-age 3d + up to 2d of jitter
-+ nothing to update
+✓ nothing to update
 $ jacket dep remove library
-> library  modules/library
-+ removed library
+❯ library  modules/library
+✓ removed library
 ```
 
 After cloning a project that has dependencies, check them out with:
@@ -126,16 +126,16 @@ A build never downloads anything. If a dependency isn't checked out, the build f
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
-> library  someone/library
+❯ library  someone/library
   version    v1.2.1  ^1.2.1
   commit     233e2c4
   path       modules/library
-  held back  v1.3.0 . published 20 h ago, waits 4d 2h 11m
+  held back  v1.3.0 · published 20 h ago, waits 4d 2h 11m
              min-release-age 3d + up to 2d of jitter
-+ added library
+✓ added library
 $ jacket dep check
-> check  1 dependency
-+ 1 dependency agrees with its pin
+❯ check  1 dependency
+✓ 1 dependency agrees with its pin
 ```
 
 It fails when `jacket.toml` and the pinned commits disagree, when a submodule isn't checked out, or when a release tag on the remote now points at a different commit than the one you pinned.

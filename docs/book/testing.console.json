@@ -3,25 +3,25 @@
     [
       {
         "command": "jacket test",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 4 tests . 1 threads\u001b[0m\n  \u001b[32m+\u001b[0m lowercases_and_joins         \u001b[2m228 ms\u001b[0m\n  \u001b[32m+\u001b[0m drops_punctuation            \u001b[2m2.4 ms\u001b[0m\n  \u001b[32m+\u001b[0m keeps_digits                 \u001b[2m1.2 ms\u001b[0m\n  \u001b[32m+\u001b[0m doc: slugs.slugify#1         \u001b[2m371 ms\u001b[0m\n\u001b[32m+\u001b[0m 4 passed in \u001b[1m0.97 s\u001b[0m"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 4 tests · 1 threads\u001b[0m\n  \u001b[32m✓\u001b[0m lowercases_and_joins         \u001b[2m60 ms\u001b[0m\n  \u001b[32m✓\u001b[0m drops_punctuation            \u001b[2m1.4 ms\u001b[0m\n  \u001b[32m✓\u001b[0m keeps_digits                 \u001b[2m1.2 ms\u001b[0m\n  \u001b[32m✓\u001b[0m doc: slugs.slugify#1         \u001b[2m123 ms\u001b[0m\n\u001b[32m✓\u001b[0m 4 passed in \u001b[1m0.19 s\u001b[0m"
       }
     ],
     [
       {
         "command": "jacket test --exact lowercases_and_joins",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[31mx\u001b[0m lowercases_and_joins         \u001b[2m59 ms\u001b[0m\n\u001b[31mx\u001b[0m 0 passed \u001b[2m.\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.06 s\u001b[0m\n\n\u001b[1;31mlowercases_and_joins\u001b[0m  \u001b[2mtests/leaks.jai:5 (FAIL)\u001b[0m\n  module.jai:27:\n    leaked 11 bytes in 1 allocation made here in slugify\n    \u001b[2m27 |\u001b[0m return builder_to_string(*builder);\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'lowercases_and_joins'"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 1 test · 1 threads\u001b[0m\n  \u001b[31m×\u001b[0m lowercases_and_joins         \u001b[2m64 ms\u001b[0m\n\u001b[31m×\u001b[0m 0 passed \u001b[2m·\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.07 s\u001b[0m\n\n\u001b[1;31mlowercases_and_joins\u001b[0m  \u001b[2mtests/leaks.jai:5 (FAIL)\u001b[0m\n  module.jai:27:\n    leaked 11 bytes in 1 allocation made here in slugify\n    \u001b[2m27 |\u001b[0m return builder_to_string(*builder);\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'lowercases_and_joins'"
       }
     ],
     [
       {
         "command": "jacket test --exact breaks_on_purpose",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[31mx\u001b[0m breaks_on_purpose            \u001b[2m68 ms\u001b[0m\n\u001b[31mx\u001b[0m 0 passed \u001b[2m.\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.07 s\u001b[0m\n\n\u001b[1;31mbreaks_on_purpose\u001b[0m  \u001b[2mtests/more.jai:5 (FAIL)\u001b[0m\n  tests/more.jai:8:\n    got:  \"one-two\"\n    want: \"one_two\"\n              ^ first difference at byte 3\n    \u001b[2m8 |\u001b[0m expect_equal(got, \"one_two\");\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'breaks_on_purpose'"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 1 test · 1 threads\u001b[0m\n  \u001b[31m×\u001b[0m breaks_on_purpose            \u001b[2m78 ms\u001b[0m\n\u001b[31m×\u001b[0m 0 passed \u001b[2m·\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.08 s\u001b[0m\n\n\u001b[1;31mbreaks_on_purpose\u001b[0m  \u001b[2mtests/more.jai:5 (FAIL)\u001b[0m\n  tests/more.jai:8:\n    got:  \"one-two\"\n    want: \"one_two\"\n              ^ first difference at byte 3\n    \u001b[2m8 |\u001b[0m expect_equal(got, \"one_two\");\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'breaks_on_purpose'"
       }
     ],
     [
       {
         "command": "jacket test --exact bad_matcher",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[31mx\u001b[0m bad_matcher                  \u001b[2m66 ms\u001b[0m\n\u001b[31mx\u001b[0m 0 passed \u001b[2m.\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.07 s\u001b[0m\n\n\u001b[1;31mbad_matcher\u001b[0m  \u001b[2mtests/fails.jai:5 (FAIL)\u001b[0m\n  tests/fails.jai:8:\n    expected \"top-ten\" to have length 5\n    \u001b[2m8 |\u001b[0m assert_that(got, all_of(starts_with(\"top\"), has_length(5)));\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'bad_matcher'"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 1 test · 1 threads\u001b[0m\n  \u001b[31m×\u001b[0m bad_matcher                  \u001b[2m68 ms\u001b[0m\n\u001b[31m×\u001b[0m 0 passed \u001b[2m·\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.13 s\u001b[0m\n\n\u001b[1;31mbad_matcher\u001b[0m  \u001b[2mtests/fails.jai:5 (FAIL)\u001b[0m\n  tests/fails.jai:8:\n    expected \"top-ten\" to have length 5\n    \u001b[2m8 |\u001b[0m assert_that(got, all_of(starts_with(\"top\"), has_length(5)));\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'bad_matcher'"
       }
     ],
     [
@@ -33,25 +33,25 @@
     [
       {
         "command": "jacket test --exact bad_case",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[31mx\u001b[0m bad_case                     \u001b[2m59 ms\u001b[0m\n\u001b[31mx\u001b[0m 0 passed \u001b[2m.\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.06 s\u001b[0m\n\n\u001b[1;31mbad_case\u001b[0m  \u001b[2mtests/fails.jai:13 (FAIL)\u001b[0m\n  tests/fails.jai:14 (in bad_case/1):\n    got:  1\n    want: 3\n    \u001b[2m14 |\u001b[0m expect_equal(n * n, n + 2);\n  tests/fails.jai:14 (in bad_case/3):\n    got:  9\n    want: 5\n    \u001b[2m14 |\u001b[0m expect_equal(n * n, n + 2);\n  failed subtests: bad_case/1, bad_case/3\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'bad_case/1' 'bad_case/3'"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 1 test · 1 threads\u001b[0m\n  \u001b[31m×\u001b[0m bad_case                     \u001b[2m65 ms\u001b[0m\n\u001b[31m×\u001b[0m 0 passed \u001b[2m·\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.07 s\u001b[0m\n\n\u001b[1;31mbad_case\u001b[0m  \u001b[2mtests/fails.jai:13 (FAIL)\u001b[0m\n  tests/fails.jai:14 (in bad_case/1):\n    got:  1\n    want: 3\n    \u001b[2m14 |\u001b[0m expect_equal(n * n, n + 2);\n  tests/fails.jai:14 (in bad_case/3):\n    got:  9\n    want: 5\n    \u001b[2m14 |\u001b[0m expect_equal(n * n, n + 2);\n  failed subtests: bad_case/1, bad_case/3\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'bad_case/1' 'bad_case/3'"
       }
     ],
     [
       {
         "command": "jacket test --exact bad_property --seed 873921072",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[31mx\u001b[0m bad_property                 \u001b[2m62 ms\u001b[0m\n\u001b[31mx\u001b[0m 0 passed \u001b[2m.\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.06 s\u001b[0m\n\n\u001b[1;31mbad_property\u001b[0m  \u001b[2mtests/fails.jai:17 (FAIL)\u001b[0m\n  tests/fails.jai:17:\n    property failed on trial 3 (seed 873921072)\n    counterexample: bad_property(10)\n    shrunk from:    bad_property(141) in 6 steps\n    rerun: jacket test --seed 873921072 --exact 'bad_property'\n    \u001b[2m17 |\u001b[0m bad_property :: (n: u8) {\n  tests/fails.jai:18:\n    expected true, got false\n    \u001b[2m18 |\u001b[0m expect(n < 10);\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'bad_property'"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 1 test · 1 threads\u001b[0m\n  \u001b[31m×\u001b[0m bad_property                 \u001b[2m69 ms\u001b[0m\n\u001b[31m×\u001b[0m 0 passed \u001b[2m·\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.07 s\u001b[0m\n\n\u001b[1;31mbad_property\u001b[0m  \u001b[2mtests/fails.jai:17 (FAIL)\u001b[0m\n  tests/fails.jai:17:\n    property failed on trial 3 (seed 873921072)\n    counterexample: bad_property(10)\n    shrunk from:    bad_property(141) in 6 steps\n    rerun: jacket test --seed 873921072 --exact 'bad_property'\n    \u001b[2m17 |\u001b[0m bad_property :: (n: u8) {\n  tests/fails.jai:18:\n    expected true, got false\n    \u001b[2m18 |\u001b[0m expect(n < 10);\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'bad_property'"
       }
     ],
     [
       {
         "command": "jacket test --exact stale",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[31mx\u001b[0m stale                        \u001b[2m324 ms\u001b[0m\n\u001b[31mx\u001b[0m 0 passed \u001b[2m.\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.32 s\u001b[0m\n\n\u001b[1;31mstale\u001b[0m  \u001b[2mtests/stale.jai:1 (FAIL)\u001b[0m\n  standard output differs from the expected output in stale.jai:\n  --- want\n  +++ got\n  - hello-world\n  + hello-golden-world\n  stdout:\n    hello-golden-world\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'stale'"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 1 test · 1 threads\u001b[0m\n  \u001b[31m×\u001b[0m stale                        \u001b[2m117 ms\u001b[0m\n\u001b[31m×\u001b[0m 0 passed \u001b[2m·\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.12 s\u001b[0m\n\n\u001b[1;31mstale\u001b[0m  \u001b[2mtests/stale.jai:1 (FAIL)\u001b[0m\n  standard output differs from the expected output in stale.jai:\n  --- want\n  +++ got\n  - hello-world\n  + hello-golden-world\n  stdout:\n    hello-golden-world\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'stale'"
       }
     ],
     [
       {
         "command": "jacket test --exact compile_fail/needs_text",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[32m+\u001b[0m compile_fail/needs_text      \u001b[2m185 ms\u001b[0m\n\u001b[32m+\u001b[0m 1 passed in \u001b[1m0.19 s\u001b[0m"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 1 test · 1 threads\u001b[0m\n  \u001b[32m✓\u001b[0m compile_fail/needs_text      \u001b[2m39 ms\u001b[0m\n\u001b[32m✓\u001b[0m 1 passed in \u001b[1m0.04 s\u001b[0m"
       },
       {
         "command": "cat tests/compile_fail/needs_text.jai",
@@ -61,19 +61,19 @@
     [
       {
         "command": "jacket test --exact snapshot_of_slug",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[31mx\u001b[0m snapshot_of_slug             \u001b[2m58 ms\u001b[0m\n\u001b[31mx\u001b[0m 0 passed \u001b[2m.\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.06 s\u001b[0m\n\n\u001b[1;31msnapshot_of_slug\u001b[0m  \u001b[2mtests/more.jai:11 (FAIL)\u001b[0m\n  tests/more.jai:14:\n    there is no snapshot tests/__snapshots__/more/snapshot_of_slug.snap yet\n    the new one is in tests/__snapshots__/more/snapshot_of_slug.snap.new; `jacket test --accept` keeps it, `jacket test --review` goes through them\n    \u001b[2m14 |\u001b[0m expect_snapshot(t, got);\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'snapshot_of_slug'"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 1 test · 1 threads\u001b[0m\n  \u001b[31m×\u001b[0m snapshot_of_slug             \u001b[2m52 ms\u001b[0m\n\u001b[31m×\u001b[0m 0 passed \u001b[2m·\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.05 s\u001b[0m\n\n\u001b[1;31msnapshot_of_slug\u001b[0m  \u001b[2mtests/more.jai:11 (FAIL)\u001b[0m\n  tests/more.jai:14:\n    there is no snapshot tests/__snapshots__/more/snapshot_of_slug.snap yet\n    the new one is in tests/__snapshots__/more/snapshot_of_slug.snap.new; `jacket test --accept` keeps it, `jacket test --review` goes through them\n    \u001b[2m14 |\u001b[0m expect_snapshot(t, got);\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'snapshot_of_slug'"
       }
     ],
     [
       {
         "command": "jacket test --exact 'doc: slugs.slugify#1'",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 10 threads\u001b[0m\n  \u001b[31mx\u001b[0m doc: slugs.slugify#1         \u001b[2m368 ms\u001b[0m\n\u001b[31mx\u001b[0m 0 passed \u001b[2m.\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.37 s\u001b[0m\n\n\u001b[1;31mdoc: slugs.slugify#1\u001b[0m  \u001b[2mmodule.jai:5 (FAIL)\u001b[0m\n  module.jai:6:\n    assertion failed\n    \u001b[2m6 |\u001b[0m assert(slugify(\"Hello, World!\") == \"hello_world\");\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'doc: slugs.slugify#1'"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 1 test · 10 threads\u001b[0m\n  \u001b[31m×\u001b[0m doc: slugs.slugify#1         \u001b[2m152 ms\u001b[0m\n\u001b[31m×\u001b[0m 0 passed \u001b[2m·\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.15 s\u001b[0m\n\n\u001b[1;31mdoc: slugs.slugify#1\u001b[0m  \u001b[2mmodule.jai:5 (FAIL)\u001b[0m\n  module.jai:6:\n    assertion failed\n    \u001b[2m6 |\u001b[0m assert(slugify(\"Hello, World!\") == \"hello_world\");\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'doc: slugs.slugify#1'"
       }
     ],
     [
       {
         "command": "jacket test --exact 'doc: slugs.slugify#1'",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mtest . 1 test . 10 threads\u001b[0m\n  \u001b[31mx\u001b[0m doc: slugs.slugify#1         \u001b[2m368 ms\u001b[0m\n\u001b[31mx\u001b[0m 0 passed \u001b[2m.\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.37 s\u001b[0m\n\n\u001b[1;31mdoc: slugs.slugify#1\u001b[0m  \u001b[2mmodule.jai:5 (FAIL)\u001b[0m\n  module.jai:7:\n    got:  \"hello-world\"\n    want: \"hello_world\"\n                ^ first difference at byte 5\n    \u001b[2m7 |\u001b[0m expect_equal(slugify(\"Hello, World!\"), \"hello_world\");\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'doc: slugs.slugify#1'"
+        "output": "\u001b[1m❯ slugs\u001b[0m  \u001b[2mtest · 1 test · 10 threads\u001b[0m\n  \u001b[31m×\u001b[0m doc: slugs.slugify#1         \u001b[2m206 ms\u001b[0m\n\u001b[31m×\u001b[0m 0 passed \u001b[2m·\u001b[0m \u001b[31m1 failed\u001b[0m in \u001b[1m0.21 s\u001b[0m\n\n\u001b[1;31mdoc: slugs.slugify#1\u001b[0m  \u001b[2mmodule.jai:5 (FAIL)\u001b[0m\n  module.jai:7:\n    got:  \"hello-world\"\n    want: \"hello_world\"\n                ^ first difference at byte 5\n    \u001b[2m7 |\u001b[0m expect_equal(slugify(\"Hello, World!\"), \"hello_world\");\n  \u001b[2mrerun:\u001b[0m jacket test --exact 'doc: slugs.slugify#1'"
       }
     ]
   ]

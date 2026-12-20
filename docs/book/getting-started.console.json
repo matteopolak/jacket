@@ -3,13 +3,13 @@
     [
       {
         "command": "jacket new hello",
-        "output": "\u001b[1m> hello\u001b[0m  \u001b[2mnew program\u001b[0m\n  \u001b[2mcreated   \u001b[0m jacket.toml\n  \u001b[2mcreated   \u001b[0m build.jai\n  \u001b[2mcreated   \u001b[0m main.jai\n  \u001b[2mnext      \u001b[0m cd hello && jacket run\n\u001b[32m+\u001b[0m created \u001b[1mhello\u001b[0m"
+        "output": "\u001b[1m❯ hello\u001b[0m  \u001b[2mnew program\u001b[0m\n  \u001b[2mcreated   \u001b[0m jacket.toml\n  \u001b[2mcreated   \u001b[0m build.jai\n  \u001b[2mcreated   \u001b[0m main.jai\n  \u001b[2mnext      \u001b[0m cd hello && jacket run\n\u001b[32m✓\u001b[0m created \u001b[1mhello\u001b[0m"
       }
     ],
     [
       {
         "command": "jacket run",
-        "output": "\u001b[1m> hello\u001b[0m  \u001b[2maarch64-apple-darwin . jaic 0.47.0\u001b[0m\n  \u001b[2mbuild.jai             \u001b[0m    17 ms  \u001b[2m 22%\u001b[0m  build script\n  \u001b[2m  compile                7.9 ms   10%\u001b[0m\n  \u001b[2m  run                    9.0 ms   12%\u001b[0m\n  \u001b[2mhello                 \u001b[0m    60 ms  \u001b[2m 78%\u001b[0m\n  \u001b[2m  parse                  0.7 ms    1%\u001b[0m\n  \u001b[2m  type check              35 ms   46%\u001b[0m\n  \u001b[2m  codegen                5.2 ms    7%  cranelift 0.134.4 \u001b[2m.\u001b[0m 10 threads\u001b[0m\n  \u001b[2m  link                    19 ms   24%  ld 27106.1 (Apple)\u001b[0m\n  \u001b[2moutput                \u001b[0m target/out/host/debug/hello\n\u001b[32m+\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.06 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/debug/hello\nHello from hello!"
+        "output": "\u001b[1m❯ hello\u001b[0m  \u001b[2maarch64-apple-darwin · jaic 0.47.0\u001b[0m\n  \u001b[2mbuild.jai             \u001b[0m    21 ms  \u001b[2m 24%\u001b[0m  build script\n  \u001b[2m  compile                 11 ms   13%\u001b[0m\n  \u001b[2m  run                     10 ms   12%\u001b[0m\n  \u001b[2mhello                 \u001b[0m    65 ms  \u001b[2m 76%\u001b[0m\n  \u001b[2m  parse                  1.1 ms    1%\u001b[0m\n  \u001b[2m  type check              39 ms   45%\u001b[0m\n  \u001b[2m  codegen                6.2 ms    7%  cranelift 0.134.4 \u001b[2m·\u001b[0m 10 threads\u001b[0m\n  \u001b[2m  link                    19 ms   22%  ld 27106.1 (Apple)\u001b[0m\n  \u001b[2moutput                \u001b[0m target/out/host/debug/hello\n\u001b[32m✓\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.07 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/debug/hello\nHello from hello!"
       }
     ]
   ]

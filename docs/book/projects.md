@@ -10,11 +10,11 @@ The examples here use `slugs`, a library small enough that each tool's output fi
 
 ```console cwd=../examples/projects/new
 $ jacket new slugs --lib
-> slugs  new library
+❯ slugs  new library
   created    jacket.toml
   created    module.jai
   next       cd slugs && jacket check
-+ created slugs
+✓ created slugs
 ```
 
 The `jacket.toml` it writes looks like this, apart from a `[toolchain]` table recording the Jacket version that made it:
@@ -68,9 +68,9 @@ The comment above `slugify` is its documentation, and the example inside it is a
 
 ```console cwd=../examples/projects/slugs
 $ jacket check
-> slugs  aarch64-apple-darwin . jaic 0.47.0
+❯ slugs  aarch64-apple-darwin · jaic 0.47.0
   front end                 12 ms  100%
-+ checked in 0.01 s
+✓ checked in 0.01 s
 ```
 
 ## Where imports are found
@@ -104,19 +104,20 @@ help: run again without --check to format them; each rule is described at https:
 ```console cwd=../examples/projects/lint/slugs warns
 $ jacket lint
 warning[unused_variable]: unused variable `count`
-  --> module.jai:13:5
-   |
-13 |     count := 0;
-   |     ^^^^^
-   |
+   ╭─[module.jai:13:5]
+12 │     pending_dash := false;
+13 │     count := 0;
+   ·     ━━━━━
+14 │
+   ╰─
 help: remove it
-   |
+   │
 13 -     count := 0;
-   |
+   │
    = note: `unused_variable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/unused_variable
 
-+ linted 1 file (1 program checked)  1 warning
+✓ linted 1 file (1 program checked)  1 warning
 ```
 
 The `help:` lines are a fix, and `jacket lint --fix` applies it. Each rule has a level, `allow`, `warn` or `deny`, and the `[lint]` table changes them for the project:
