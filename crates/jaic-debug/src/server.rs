@@ -104,6 +104,26 @@ fn frame_json(hub: &Hub, frame: &FrameInfo) -> Value {
             "path": hub.spelling_of(&frame.path),
             "presentationHint": "normal",
         });
+
+        // The link back: the `#insert` that made the text.
+        if let Some(site) = jaic::generated::parse(&frame.path) {
+            let name = std::path::Path::new(site.file)
+                .file_name()
+                .map_or_else(|| site.file.into(), |n| n.to_string_lossy());
+
+            json["source"]["origin"] = json!(format!(
+                "made by the #insert at {name}:{}:{}",
+                site.line + 1,
+                site.character + 1
+            ));
+            json["source"]["adapterData"] = json!({
+                "insertedAt": {
+                    "path": site.file,
+                    "line": site.line + 1,
+                    "column": site.character + 1,
+                },
+            });
+        }
     } else if let Some(reference) = hub.source_reference(&frame.path) {
         // Text the compiler made has no file: the client asks for it with `source`.
         json["source"] = json!({

@@ -199,6 +199,43 @@ fn text_made_by_insert_is_a_source_with_its_own_lines_to_stop_in() {
 }
 
 #[test]
+fn a_frame_in_inserted_text_links_back_to_the_insert() {
+    let (child, mut client) = session("insert.jai");
+    let address = generated_by(&fixture("insert.jai"), &triple(3));
+
+    client.ok(
+        "setBreakpoints",
+        json!({"source": {"path": address}, "breakpoints": [{"line": 2}]}),
+    );
+    client.ok("configurationDone", json!({}));
+    client.event("stopped");
+
+    let trace = client.ok("stackTrace", json!({"threadId": 1}));
+    let source = &trace["stackFrames"][0]["source"];
+    let file = jaic::canonicalize(fixture("insert.jai")).unwrap();
+
+    // The text shown is the generated text; the source says which `#insert` made it.
+    assert_eq!(source["path"], address);
+    assert_eq!(source["origin"], "made by the #insert at insert.jai:7:1");
+    assert_eq!(
+        source["adapterData"]["insertedAt"],
+        json!({"path": file.to_string_lossy(), "line": 7, "column": 1})
+    );
+
+    // The caller's frame is in the file itself and has no such link.
+    let caller = &trace["stackFrames"][1]["source"];
+
+    assert!(caller.get("adapterData").is_none(), "{caller}");
+
+    client.ok(
+        "setBreakpoints",
+        json!({"source": {"path": address}, "breakpoints": []}),
+    );
+    client.ok("continue", json!({"threadId": 1}));
+    finish(child, client);
+}
+
+#[test]
 fn stepping_over_a_line_goes_into_the_statements_an_insert_made_and_back_out() {
     let (child, mut client) = session("insert_statements.jai");
 
