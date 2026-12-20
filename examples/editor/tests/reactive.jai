@@ -1,4 +1,5 @@
 #import "Basic";
+#import "Extensions/Linear";
 #import "Extensions/Testing";
 // editor.jai is loaded once by native.jai in this test module.
 
@@ -1741,4 +1742,117 @@ files_saved_for_another_folder_are_not_opened :: (t: *Test) {
 
     expect_equal(ed.docs.count, 0);
     expect_equal(split_count(*ed.groups), 1);
+} @test
+
+// The rounded panel around `node`: its nearest ancestor with an outline.
+panel_around :: (node: *Node) -> *Node {
+    at := node;
+
+    for 0..63 {
+        if !at || at.style.border > 0 break;
+
+        at = at.parent;
+    }
+
+    return at;
+}
+
+// Checks that `panel` is drawn as one rounded rectangle with the theme's thin outline and that nothing opaque is painted
+// over its four edges afterwards.
+expect_outlined_panel :: (ui: *UI_State, panel: *Node) {
+    push_ui(ui);
+    t := theme();
+
+    pop_ui();
+
+    require(panel != null, "the area has a panel with an outline");
+    expect(panel.style.radius == t.panel_radius);
+    expect(panel.style.border > 0 && panel.style.border <= 1);
+    expect(panel.style.border_color == t.panel_outline);
+
+    r := panel.rect;
+    edges := Vec2.[.{ r.x + 0.5, r.y + r.h / 2 }, .{ r.x + r.w - 0.5, r.y + r.h / 2 }, .{ r.x + r.w / 2, r.y + 0.5 }, .{ r.x + r.w / 2, r.y + r.h - 0.5 }];
+
+    drawn := -1;
+
+    for ui.draw.cmds {
+        if it.kind == .RECT && it.border > 0 && abs(it.rect.x - r.x) <= 0.5 && abs(it.rect.y - r.y) <= 0.5 && abs(it.rect.w - r.w) <= 0.5 && abs(it.rect.h - r.h) <= 0.5 drawn = it_index;
+    }
+
+    require(drawn >= 0, "the panel's outline is drawn at its own rect");
+
+    for edge: edges {
+        for drawn + 1..ui.draw.cmds.count - 1 {
+            c := ui.draw.cmds[it];
+
+            if c.kind == .RECT && c.color.a > 0 && edge.x >= c.rect.x && edge.x <= c.rect.x + c.rect.w && edge.y >= c.rect.y && edge.y <= c.rect.y + c.rect.h {
+                expect(false, "nothing is painted over the panel's outline");
+            }
+        }
+    }
+}
+
+a_file_in_the_editor_has_an_outlined_panel :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha\nbeta\n");
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    click(*ui, find_label(*ui, "file a.txt"));
+    frame(*ui);
+    frame(*ui);
+
+    expect_outlined_panel(*ui, panel_around(find_role(*ui, .TEXT_EDITOR)));
+} @test
+
+an_empty_editor_has_an_outlined_panel :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha\n");
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    frame(*ui);
+
+    expect_outlined_panel(*ui, panel_around(find_label(*ui, "No file open")));
+} @test
+
+each_editor_group_has_an_outlined_panel :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha\n");
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    click(*ui, find_label(*ui, "file a.txt"));
+    frame(*ui);
+    split_editor(*ed);
+    frame(*ui);
+    frame(*ui);
+
+    first := panel_around(find_role(*ui, .TEXT_EDITOR, 0));
+    second := panel_around(find_role(*ui, .TEXT_EDITOR, 1));
+
+    expect(first != second, "each group is its own panel");
+    expect_outlined_panel(*ui, first);
+    expect_outlined_panel(*ui, second);
 } @test

@@ -71,12 +71,14 @@ Incremental builds in plain folders.
 #### Examples
 
 - The editor's mouse hover shows the server's answer for words without diagnostics, drawn as highlighted code and lists.
+- Each editor group is a rounded panel with its tabs above it and an outline on all four sides.
 
 #### Standard library
 
 - On Android, `print` and `log` write to logcat.
 - On Android, programs that use `Extensions/Io` load: they asked bionic for a symbol it lacks.
 - `Android/EGL` takes the window type of `Android`, so `egl_create_context` accepts the app's window.
+- A bordered, clipping `Extensions/UI` node draws its border over its children; `begin_panel` makes a docked-style panel.
 - An `Extensions/UI` window sets its mouse cursor again on regaining focus, so macOS no longer keeps the arrow over text.
 - `Extensions/Desktop` has `watch_pointer`; on macOS and Linux an idle `Extensions/UI` program is woken by the pointer, not by polling it.
 - An idle `Extensions/UI` program on macOS sleeps until an event or timer, and a quiet `terminal_view` is polled less.

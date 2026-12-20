@@ -27,6 +27,7 @@ Dock_Surface :: enum u8 {
     PANEL; // `Theme.panel`: the terminal, the problems list and other docked views
     SIDEBAR; // `Theme.sidebar`
     EDITOR; // `Theme.editor_surface`
+    NONE; // no panel for the group: the pane draws its own with `begin_panel`
 }
 
 // The docking layout of a UI. Make it with `create_dock`; it lives as long as the UI.
@@ -645,6 +646,47 @@ dock_load :: (dock: *Dock, text: string) -> string {
     }
 
     return "";
+}
+
+// Start a rounded panel like a docked one: the colour of `surface`, `Theme.panel_radius` corners and the thin outline on
+// all four sides, drawn above what the panel holds. Put the content inside and end it with `end_panel`. A pane that holds
+// several panels, such as split editors, makes one of these for each, with `dock_surface(.., .NONE)` on the pane itself.
+//
+// - surface: which colour.
+// - style: layout and the rest of the node's look; the colour, corners and outline are the panel's.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 200 });
+// defer free(*ui);
+// mount(*ui, *ui, (ui: *UI_State) {
+//     begin_panel(.EDITOR, .{ grow = 1 });
+//     label("inside");
+//     end_panel();
+// });
+// frame(*ui);
+// inside := find_label(*ui, "inside");
+// assert(inside.parent.style.border > 0 && inside.parent.style.radius == default_theme().panel_radius);
+// ```
+begin_panel :: (surface: Dock_Surface = .PANEL, style: Node_Style = .{}) -> *Node {
+    s := style;
+    s.clip = true;
+
+    node := begin_container(.VERTICAL, .GROUP, s);
+
+    look := scoped_new(Panel_Look);
+    look.surface = surface;
+
+    bind(node, look, (look: *Panel_Look, node: *Node) {
+        node.style = surface_style(node.style, look.surface, true);
+        set_style(node, node.style);
+    });
+
+    return node;
+}
+
+// End the panel `begin_panel` started.
+end_panel :: () {
+    end_container(context.ui);
 }
 
 #scope_module
@@ -1491,11 +1533,22 @@ floats_header :: (group: *Dock_Node) -> bool {
     return !(group.panes.count == 1 && group.panes[0].headerless);
 }
 
+Panel_Look :: struct {
+    surface: Dock_Surface;
+}
+
 // `style` with the look of a docked panel (the pane's surface, the rounded corners and the thin outline), or with none of it.
 panel_style :: (style: Node_Style, group: *Dock_Node, on: bool) -> Node_Style {
+    pane := group.panes[min(group.active, group.panes.count - 1)];
+
+    return surface_style(style, pane.surface, on);
+}
+
+// `style` as a panel of `surface`: its colour, the corners of `Theme.panel_radius` and the thin outline on all four sides.
+// With `on` false, or with `.NONE`, it has none of that.
+surface_style :: (style: Node_Style, surface: Dock_Surface, on: bool) -> Node_Style {
     t := theme();
     result := style;
-    pane := group.panes[min(group.active, group.panes.count - 1)];
 
     result.background = .{};
     result.radius = 0;
@@ -1503,10 +1556,11 @@ panel_style :: (style: Node_Style, group: *Dock_Node, on: bool) -> Node_Style {
 
     if !on return result;
 
-    if #complete pane.surface == {
+    if #complete surface == {
         case .PANEL; result.background = t.panel;
         case .SIDEBAR; result.background = t.sidebar;
         case .EDITOR; result.background = t.editor_surface;
+        case .NONE; return result;
     }
 
     result.radius = t.panel_radius;

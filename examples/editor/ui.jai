@@ -30,7 +30,7 @@ build :: (ed: *Editor) {
 
     dock_panels(ed.dock);
     dock_surface(ed.dock, "files", .SIDEBAR);
-    dock_surface(ed.dock, "editor", .EDITOR);
+    dock_surface(ed.dock, "editor", .NONE); // each editor group is its own panel
     dock_surface(ed.dock, "problems", .PANEL);
     dock_surface(ed.dock, "terminal", .PANEL);
 
@@ -777,13 +777,13 @@ build_editor_groups :: (ed: *Editor) {
     });
 }
 
-// The tabs, the search bar, the text and the language panels of one group.
+// One group: its tabs floating on the window above a rounded panel that holds the search bar, the text and the language panels.
 build_editor_pane :: (pane: *Group_Pane) {
     for column(.{ grow = 1 }) {
         tab_strip(document_tabs_model(pane.ed, pane.group));
 
         // A tab dropped in the middle of the text joins this group; on an edge it splits the group there.
-        body := begin_container(.VERTICAL, .GROUP, .{ grow = 1 });
+        body := begin_panel(.EDITOR, .{ grow = 1 });
 
         body.pointer = true;
         drop_target(body, "tab", drop_handler(pane, (pane: *Group_Pane, payload: *Drag_Payload, info: Drop_Info) {
@@ -793,7 +793,7 @@ build_editor_pane :: (pane: *Group_Pane) {
         }), mark = .ZONES);
 
         pane_region(pane);
-        end_container(context.ui);
+        end_panel();
     }
 }
 
@@ -805,7 +805,7 @@ Group_Pane :: struct {
 
 // The open documents as `tab_strip` shows them: a tab for each, keyed by its id, which stays right when the list changes.
 document_tabs_model :: (ed: *Editor, group: int) -> Tab_Strip_Model {
-    model := Tab_Strip_Model.{ data = *ed.group_panes[group] };
+    model := Tab_Strip_Model.{ data = *ed.group_panes[group], floating = true };
 
     model.count = (data: *void) -> int {
         pane := cast(*Group_Pane) data;

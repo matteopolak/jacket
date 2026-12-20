@@ -37,6 +37,9 @@ Tab_Strip_Model :: struct {
     // inside this one; `key` names the tab there; `before` is the key of the tab it goes in front of, 0 for the end. The
     // program moves the document. With no `drop`, the tabs cannot be dragged and the strip takes no drops.
     drop: (data: *void, from: *void, key: u64, before: u64);
+
+    // With `floating`, nothing is painted behind the tabs, so a strip above a `panel` shows the window around it.
+    floating: bool;
 }
 
 // Show the tabs of the open documents in a tab bar.
@@ -86,7 +89,7 @@ tab_strip :: (model: Tab_Strip_Model) -> *Node {
     state := scoped_new(Tab_Strip_State);
     state.model = model;
 
-    bar := tab_bar();
+    bar := make_tab_bar(.{}, model.floating);
 
     each(state, (state: *Tab_Strip_State) -> int {
         return state.model.count(state.model.data);

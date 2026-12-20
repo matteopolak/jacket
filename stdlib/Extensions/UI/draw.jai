@@ -279,11 +279,22 @@ record_node :: (ui: *UI_State, node: *Node) {
     style := node.style;
 
     array_reset_keeping_memory(*node.cmds);
+    array_reset_keeping_memory(*node.edge_cmds);
     array_reset(*ui.local_clips);
     ui.sink = *node.cmds;
     ui.stats.nodes_painted += 1;
 
-    paint_box(ui, node.rect, style);
+    // The outline of a node that clips is drawn once its children have been, so what they paint stays inside it.
+    over := style.clip && style.border > 0 && style.border_color.a > 0;
+
+    if over {
+        style.border = 0;
+        paint_box(ui, node.rect, style);
+
+        ui.sink = *node.edge_cmds;
+        draw_rect(ui, node.rect, .{}, node.style.radius, node.style.border, node.style.border_color);
+        ui.sink = *node.cmds;
+    } else paint_box(ui, node.rect, style);
 
     if node.kind == .TEXT {
         pad := style.padding;
@@ -450,6 +461,8 @@ assemble_node :: (ui: *UI_State, node: *Node, parent_opacity: float) {
 
         array_add(*list.cmds, .{ kind = .CLIP, rect = rect });
     }
+
+    for node.edge_cmds array_add(*list.cmds, faded(it, opacity));
 }
 
 // The thin, rounded, translucent thumb that shows where a scroll container's view sits in its

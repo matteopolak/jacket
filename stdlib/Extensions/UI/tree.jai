@@ -167,6 +167,7 @@ Node :: struct {
     cmds: [..] Draw_Cmd; // this node's own drawing, in absolute points
     cmd_start: int; // where those commands sit in the frame's display list
     placed_len: int; // how many of them the list holds
+    edge_cmds: [..] Draw_Cmd; // the outline of a clipping node, drawn after its children so they cannot cover it
     paint_watch: *Watch;
     measure_watch: *Watch;
 }
@@ -805,6 +806,7 @@ create_node :: (ui: *UI_State, kind: Node_Kind, role: Node_Role, style: Node_Sty
     node.children.allocator = allocator;
     node.layout_children.allocator = allocator;
     node.cmds.allocator = allocator;
+    node.edge_cmds.allocator = allocator;
     node.pending_measure.allocator = allocator;
     node.pending_arrange.allocator = allocator;
 
@@ -869,6 +871,7 @@ destroy_node :: (node: *Node) {
     array_free(node.children);
     array_free(node.layout_children);
     array_free(node.cmds);
+    array_free(node.edge_cmds);
 
     ui.stats.nodes_destroyed += 1;
     ui.draw_stale = true;
