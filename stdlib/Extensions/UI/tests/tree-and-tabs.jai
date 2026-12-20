@@ -173,7 +173,7 @@
 
             model.item = (data: *void, index: int) -> Tab_Item {
                 d := cast(*Docs) data;
-                return .{ key = cast(u64) index + 1, label = d.names[index], icon = file_icon(d.names[index]) };
+                return .{ key = cast(u64) index + 1, label = d.names[index], icon = file_icon(d.names[index]), icon_color = file_tint(d.names[index]) };
             };
 
             model.active = (data: *void, key: u64) -> bool {
@@ -242,6 +242,32 @@
 
         expect_equal(active.style.highlight.a, 0.0);
         expect(active.style.background.a > other.style.background.a);
+    } @test
+
+    tab_icons_take_the_tint_of_their_file :: () {
+        ui := headless(.{ width = 400, height = 100 });
+
+        defer free(*ui);
+        push_ui(*ui);
+        defer pop_ui();
+
+        docs: Docs;
+
+        start_tabs(*ui, *docs);
+        frame(*ui);
+        frame(*ui);
+
+        found_jai := false;
+        found_md := false;
+
+        for cmd: ui.draw.cmds {
+            found_jai = found_jai || cmd.color == file_tint("b.jai");
+            found_md = found_md || cmd.color == file_tint("c.md");
+        }
+
+        expect(found_jai);
+        expect(found_md);
+        expect(file_tint("b.jai") != file_tint("c.md"));
     } @test
 
     tabs_select_close_and_report_right_clicks :: () {

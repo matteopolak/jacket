@@ -712,6 +712,7 @@ make_tab_bar :: (style: Node_Style, floating: bool) -> Widget_Container {
 Tab_Options :: struct {
     closable: bool;
     icon: Icon; // drawn before the caption
+    icon_color: Color; // alpha 0 follows the caption's colour
     on_select: Handler; // the tab was clicked
     on_close: Handler; // its close button was clicked
 }
@@ -1235,6 +1236,7 @@ tab_node :: (text: string, active: Flag, dirty: Flag, options: Tab_Options) -> *
     look.active = active;
     look.dirty = dirty;
     look.tab = node;
+    look.icon_color = options.icon_color;
     bind(node, look, tab_look);
 
     if options.icon != .NONE {
@@ -1242,7 +1244,7 @@ tab_node :: (text: string, active: Flag, dirty: Flag, options: Tab_Options) -> *
 
         bind(tab_icon, look, (look: *Tab_Look, tab_icon: *Node) {
             data := cast(*Icon_Data) tab_icon.paint_data;
-            data.options.color = tab_text_color(look);
+            data.options.color = ifx look.icon_color.a > 0 then look.icon_color else tab_text_color(look);
             invalidate_paint(tab_icon);
         });
     }
@@ -1305,6 +1307,7 @@ Tab_Look :: struct {
     dirty: Flag;
     tab: *Node; // the tab a close button belongs to
     closable: bool;
+    icon_color: Color; // alpha 0 follows the caption's colour
 }
 
 Split_Look :: struct {

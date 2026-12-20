@@ -12,6 +12,7 @@ Tab_Item :: struct {
     key: u64; // names the document across changes to the list
     label: string; // copied when the tab is built
     icon: Icon;
+    icon_color: Color; // alpha 0 follows the caption's colour
     revision: u64; // change it to build the tab again, such as when the document is renamed
 }
 
@@ -130,7 +131,7 @@ tab_strip_tab :: (state: *Tab_Strip_State, slot: *Each_Item) {
     data.state = state;
     data.key = item.key;
 
-    options := Tab_Options.{ closable = true, icon = item.icon, on_select = handler(data, (data: *Strip_Tab) {
+    options := Tab_Options.{ closable = true, icon = item.icon, icon_color = item.icon_color, on_select = handler(data, (data: *Strip_Tab) {
         select := data.state.model.select;
         if select select(data.state.model.data, data.key);
     }), on_close = handler(data, (data: *Strip_Tab) {

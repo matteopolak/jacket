@@ -819,7 +819,7 @@ document_tabs_model :: (ed: *Editor, group: int) -> Tab_Strip_Model {
         pane := cast(*Group_Pane) data;
         doc := nth_in_group(pane.ed, pane.group, index);
 
-        return .{ key = doc.id, label = doc.name, icon = file_icon(doc.name), revision = hash_text(doc.name) };
+        return .{ key = doc.id, label = doc.name, icon = file_icon(doc.name), icon_color = file_tint(doc.name), revision = hash_text(doc.name) };
     };
 
     model.active = (data: *void, key: u64) -> bool {
