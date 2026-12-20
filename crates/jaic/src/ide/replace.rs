@@ -306,7 +306,7 @@ impl Compiler {
     /// Whether a fresh compile would still check `id`, an instance or a procedure checked on
     /// demand (`ide_on_demand`): some owner uses it that is neither, or one that is itself still
     /// used so.
-    fn ide_still_used(&self, id: ProcId) -> bool {
+    pub(super) fn ide_still_used(&self, id: ProcId) -> bool {
         let Some(facts) = self.ed.facts() else {
             return true;
         };

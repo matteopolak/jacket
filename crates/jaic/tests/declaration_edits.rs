@@ -85,6 +85,7 @@ impl Program {
                 removed: None,
                 added: Some((stmt, ast::ScopeKind::Export)),
                 shares_place: false,
+                after: None,
             }])
             .unwrap()
     }
@@ -169,6 +170,7 @@ fn removing_a_declaration_checks_its_dependents() {
             removed: Some(removed),
             added: None,
             shares_place: false,
+            after: None,
         }])
         .unwrap();
 
@@ -191,6 +193,7 @@ fn replacing_a_declaration_checks_its_dependents_against_the_new_one() {
             removed: Some(removed),
             added: Some((stmt, ast::ScopeKind::Export)),
             shares_place: false,
+            after: None,
         }])
         .unwrap();
 
@@ -208,6 +211,7 @@ fn an_edit_that_is_not_a_declaration_or_names_nothing_is_refused() {
         removed: None,
         added: Some((stmt, ast::ScopeKind::Export)),
         shares_place: false,
+        after: None,
     }]);
 
     assert_eq!(refused.err(), Some(DeclarationRefused::NotADeclaration));
@@ -222,6 +226,7 @@ fn an_edit_that_is_not_a_declaration_or_names_nothing_is_refused() {
         removed: Some(elsewhere),
         added: None,
         shares_place: false,
+        after: None,
     }]);
 
     assert_eq!(refused.err(), Some(DeclarationRefused::NoSuchDeclaration));
@@ -369,4 +374,89 @@ fn a_polymorphic_procedure_that_changes_makes_its_instances_again() {
     let edited = program.rewrite(text, "twice :: ").unwrap();
 
     assert!(!edited.errors.is_empty(), "{:?}", edited.errors);
+}
+
+const KEPT: &str = "\
+LIMIT :: 8;
+clamp :: (n: s64) -> s64 { if n > LIMIT return LIMIT; return n; }
+main :: () { clamp(9); }
+";
+
+/// A declaration pasted after another is what is replaced, written as the whole block the edit
+/// touched: the one before it, which did not change, stays as it is, and so does what was checked
+/// against it.
+#[test]
+fn a_declaration_pasted_after_another_leaves_it_and_its_users_alone() {
+    let mut program = Program::new(KEPT);
+    let kept = program.declaration_span("clamp :: ");
+    let pasted = "twice :: (n: s64) -> s64 { return n * 2; }\n";
+    let main_at = KEPT.find("main :: ").unwrap();
+    let text: Arc<str> = format!("{}{pasted}{}", &KEPT[..main_at], &KEPT[main_at..]).into();
+    let at = KEPT.find("clamp :: ").unwrap();
+    let block = Span {
+        end: kept.end + 1,
+        ..kept
+    };
+    let edited = program
+        .compiler
+        .ide_replace_declarations(&[kept], block, &text, at..main_at + pasted.len())
+        .unwrap();
+
+    assert!(edited.errors.is_empty(), "{:?}", edited.errors);
+    assert_eq!(edited.redeclared, 0);
+    assert!(edited.bodies.is_empty(), "{:?}", edited.bodies);
+
+    // The block it took starts where `clamp` ends.
+    let (placed, range) = edited.placed.unwrap();
+
+    assert_eq!(placed.start, kept.end);
+    assert_eq!(range.start, at + KEPT[at..].find('\n').unwrap());
+    program.proc_named("twice");
+}
+
+/// A declaration taken out of the text is taken out of the compile when nothing uses it; one a
+/// body uses is refused, and the compile is not kept.
+#[test]
+fn a_declaration_taken_out_is_dropped_unless_something_uses_it() {
+    let source = "\
+used :: () -> s64 { return 1; }
+alone :: () -> s64 { return 2; }
+main :: () { used(); }
+";
+    let mut program = Program::new(source);
+    let alone = program.declaration_span("alone :: ");
+    let text: Arc<str> = source
+        .replace("alone :: () -> s64 { return 2; }\n", "")
+        .into();
+    let main_at = text.find("main :: ").unwrap();
+    let block = Span {
+        end: alone.end + 1,
+        ..alone
+    };
+    let edited = program
+        .compiler
+        .ide_replace_declarations(&[alone], block, &text, alone.start as usize..main_at)
+        .unwrap();
+
+    assert!(edited.bodies.is_empty(), "{:?}", edited.bodies);
+
+    let used = program.declaration_span("used :: ");
+    let text: Arc<str> = source
+        .replace("used :: () -> s64 { return 1; }\n", "")
+        .into();
+    let refused = program
+        .compiler
+        .ide_replace_declarations(
+            &[used],
+            Span {
+                end: used.end + 1,
+                ..used
+            },
+            &text,
+            used.start as usize..used.start as usize,
+        )
+        .unwrap_err();
+
+    assert_eq!(refused, DeclarationRefused::Used);
+    assert!(refused.changed_compile());
 }

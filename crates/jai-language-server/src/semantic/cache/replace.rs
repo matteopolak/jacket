@@ -201,7 +201,21 @@ impl Cache {
             }
         };
 
-        edits.map.replace(block_now, growth, segment);
+        // The block the compile took, narrower than the one asked for when the declarations at
+        // its ends stayed as they were.
+        let (block, now) = replaced
+            .placed
+            .clone()
+            .unwrap_or((block, block_now.0..block_now.1));
+
+        edits.map.replace((now.start, now.end), growth, segment);
+
+        // What a pasted declaration was taken out of reads as the text the compile has again.
+        let checked = entry.compiler.src.sources.get(edits.file).text.clone();
+
+        edits.map.take_back(now.start, |compile, doc| {
+            checked.get(compile.0..compile.1) == new_text.get(doc.0..doc.1)
+        });
         edits.text = new_text;
         entry.edits = Some(edits);
         settle_replaced(

@@ -201,19 +201,42 @@ pub(super) fn declaration_edit(
         Some(at) => &entry.others[at].compiler,
     };
 
-    // A declaration that was declared twice is left out of its scope, with the error: what
-    // an edit does about the other one is not what a check of the text does.
-    if entry
-        .errors
-        .iter()
-        .any(|e| e.code == jaic::diagnostics::Code::AlreadyDeclaredScope)
-    {
+    // A declaration that was declared twice is left out of its scope, with the error, and two
+    // procedures that cannot be told apart are reported where a body uses them: what an edit
+    // does about the other one is not what a check of the text does.
+    if entry.errors.iter().any(|e| {
+        matches!(
+            e.code,
+            jaic::diagnostics::Code::AlreadyDeclaredScope
+                | jaic::diagnostics::Code::ProcTwoProceduresName
+        )
+    }) {
         return Err(DeclarationFallback::Duplicate);
     }
 
-    let (removed, hull) = compiler
-        .ide_declarations_touching(target, from, to)
-        .ok_or(DeclarationFallback::NoDeclarations)?;
+    // A block replaced before is replaced whole: the declarations it holds, and its extent.
+    let (removed, hull) = if target == edits.file {
+        compiler
+            .ide_declarations_touching(target, from, to)
+            .ok_or(DeclarationFallback::NoDeclarations)?
+    } else {
+        let (start, end) = edits
+            .map
+            .segment_extent(target)
+            .ok_or(DeclarationFallback::Placement)?;
+        let (removed, _) = compiler
+            .ide_declarations_touching(target, start as u32, end as u32)
+            .ok_or(DeclarationFallback::NoDeclarations)?;
+
+        (
+            removed,
+            Span {
+                file: target,
+                start: start as u32,
+                end: end as u32,
+            },
+        )
+    };
     // White space between two declarations changes nothing to declare.
     // Text between declarations that is not white space (a comment) is read with what follows
     // it: taking it out or changing it can change what the rest of the file is.
@@ -223,7 +246,9 @@ pub(super) fn declaration_edit(
         return Err(DeclarationFallback::BesideDeclarations);
     }
 
-    if blank && !removed.iter().any(|d| d.start < from && to < d.end) {
+    // Taking a declaration out is an edit of it; white space typed or taken out beside the
+    // declarations is not.
+    if blank && cleared && !removed.iter().any(|d| d.start < from && to < d.end) {
         return Err(DeclarationFallback::BesideDeclarations);
     }
 

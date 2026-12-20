@@ -42,6 +42,10 @@ pub enum DeclarationFallback {
     ReadByMetaprogram,
     /// See `DeclarationRefused::Operator`.
     Operator,
+    /// See `DeclarationRefused::DropsUse`.
+    DropsUse,
+    /// See `DeclarationRefused::Used`.
+    Used,
     /// See `DeclarationRefused::EntryPoint`.
     EntryPoint,
     /// See `DeclarationRefused::FailedBodies`.
@@ -56,7 +60,7 @@ pub enum DeclarationFallback {
 
 impl DeclarationFallback {
     /// Every reason, in the order of the counts.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 23] = [
         Self::Placement,
         Self::NoDeclarations,
         Self::BesideDeclarations,
@@ -73,6 +77,8 @@ impl DeclarationFallback {
         Self::Duplicate,
         Self::ReadByMetaprogram,
         Self::Operator,
+        Self::DropsUse,
+        Self::Used,
         Self::EntryPoint,
         Self::FailedBodies,
         Self::RunsCode,
@@ -99,6 +105,8 @@ impl DeclarationFallback {
             Self::Duplicate => "duplicate",
             Self::ReadByMetaprogram => "readByMetaprogram",
             Self::Operator => "operator",
+            Self::DropsUse => "dropsUse",
+            Self::Used => "used",
             Self::EntryPoint => "entryPoint",
             Self::FailedBodies => "failedBodies",
             Self::RunsCode => "runsCode",
@@ -123,6 +131,8 @@ impl From<DeclarationRefused> for DeclarationFallback {
             DeclarationRefused::Duplicate => Self::Duplicate,
             DeclarationRefused::ReadByMetaprogram => Self::ReadByMetaprogram,
             DeclarationRefused::Operator => Self::Operator,
+            DeclarationRefused::DropsUse => Self::DropsUse,
+            DeclarationRefused::Used => Self::Used,
             DeclarationRefused::EntryPoint => Self::EntryPoint,
             DeclarationRefused::FailedBodies => Self::FailedBodies,
             DeclarationRefused::RunsCode => Self::RunsCode,

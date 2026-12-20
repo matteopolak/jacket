@@ -279,6 +279,19 @@ impl DocMap {
             .map(|r| r.doc.0)
     }
 
+    /// The block held by `segment`, as offsets of the segment's own text.
+    pub(crate) fn segment_extent(&self, segment: FileId) -> Option<(usize, usize)> {
+        self.runs
+            .iter()
+            .find(|r| r.segment == Some(segment))
+            .map(|r| {
+                (
+                    r.doc.0.wrapping_sub_signed(r.shift),
+                    r.doc.1.wrapping_sub_signed(r.shift),
+                )
+            })
+    }
+
     /// Where a document offset is in the compile: in the checked file, or in the segment of a
     /// replaced body. An offset on a block's boundary is in the block, since a cursor at its
     /// brace asks about the body being edited.
@@ -386,6 +399,31 @@ impl DocMap {
         }
     }
 
+    /// Drops the replaced block at `doc_start` when `same(compile, doc)` says the document reads
+    /// there as the checked text does (a pasted declaration taken out again): nothing is
+    /// replaced there any more, and offsets after it stay where they are. Whether it did.
+    pub(crate) fn take_back(
+        &mut self,
+        doc_start: usize,
+        same: impl Fn((usize, usize), (usize, usize)) -> bool,
+    ) -> bool {
+        let Some(at) = self
+            .runs
+            .iter()
+            .position(|r| r.segment.is_some() && r.doc.0 == doc_start)
+        else {
+            return false;
+        };
+        let run = self.runs[at];
+
+        if run.growth() != 0 || !same(run.compile, run.doc) {
+            return false;
+        }
+
+        self.runs.remove(at);
+        true
+    }
+
     /// The summed growth of the first `n` runs.
     fn growth_before(&self, n: usize) -> isize {
         self.runs[..n].iter().map(Run::growth).sum()
@@ -404,6 +442,22 @@ mod tests {
 
         map.replace((7, 16), 4, SEG);
         map
+    }
+
+    #[test]
+    fn a_block_that_reads_as_the_checked_text_again_is_taken_back() {
+        let mut map = one();
+
+        assert!(!map.take_back(7, |_, _| false));
+        // The body grew: it cannot read as it was.
+        assert!(!map.take_back(7, |_, _| true));
+
+        let mut map = DocMap::default();
+
+        map.replace((7, 12), 0, SEG);
+        assert!(map.take_back(7, |compile, doc| compile == (7, 12) && doc == (7, 12)));
+        assert!(map.is_none());
+        assert_eq!(map.to_doc(30, Bias::Outside), Some(30));
     }
 
     #[test]

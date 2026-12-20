@@ -36,6 +36,7 @@ Incremental builds in plain folders.
 - The Jacket editor example looks like the engine editor: docked panes, activity bar, file icons, command palette, context menus.
 - `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.
 - The language server adds and replaces procedures in the compile it keeps, also in programs a build script made.
+- Undoing a paste in the language server drops the declaration from the kept compile, as pasting added it.
 - Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
 - The Jacket editor example draws its panes as rounded panels and its sidebar header shows the folder's name.
 - The Jacket editor example shows hover text and completions as popups at the caret.

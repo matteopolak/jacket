@@ -39,6 +39,10 @@ pub struct DeclarationEdit {
     /// The declaration that comes takes the place of the one the edit before it in the same
     /// call took away, as the several declarations written where one stood do.
     pub shares_place: bool,
+    /// The declaration that comes stands after this one, which stays: it takes the place that
+    /// follows it in the file's order (when nothing goes, as for a declaration pasted between
+    /// two).
+    pub after: Option<Span>,
 }
 
 /// Why an edit could not be made in place; the caller checks the whole program instead.
@@ -87,6 +91,14 @@ pub enum DeclarationRefused {
     /// what only the old one reached would stay checked, and what only the new one reaches would
     /// not be.
     EntryPoint,
+    /// The declarations the edit takes away are used: bodies looked their names up, and what the
+    /// check of the new text says of those depends on which of them failed first. The compile
+    /// has changed.
+    Used,
+    /// The declarations the edit takes away leave a procedure, or a polymorphic instance, that
+    /// only they used and nothing else reaches: a check of the whole program would not check it.
+    /// The compile has changed.
+    DropsUse,
     /// A body in a file the editor checks whole was not checked to the end (it failed, or its signature did):
     /// the names it would have looked up after the failure are not recorded, so the bodies an
     /// edit touches cannot all be found; one that mentions a name the edit touches, or an edit
@@ -108,7 +120,12 @@ impl DeclarationRefused {
     pub fn changed_compile(self) -> bool {
         matches!(
             self,
-            Self::NeedsCompileTime | Self::DependentRanAtCompileTime | Self::Unresolved
+            Self::NeedsCompileTime
+                | Self::DependentRanAtCompileTime
+                | Self::Unresolved
+                | Self::FailedBodies
+                | Self::DropsUse
+                | Self::Used
         )
     }
 }
@@ -130,6 +147,10 @@ pub struct DeclarationsEdited {
     /// The declarations made again because what they were made from changed (a type, a
     /// procedure their signature or value read).
     pub redeclared: usize,
+    /// What a call that replaced declarations took in the end: the block of the compile (its
+    /// file or segment) and the range of the text now, narrower than the one asked for when the
+    /// declarations at its ends stayed as they were.
+    pub placed: Option<(Span, std::ops::Range<usize>)>,
 }
 
 impl Compiler {
@@ -286,10 +307,10 @@ impl Compiler {
 
         // A body that failed in its signature was never checked by name: what it recorded of the
         // names it uses (the colors of its text) is kept whatever the edit changes of them.
-        if failed.iter().any(|&(span, lenient)| {
-            self.ide_mentions(
-                span,
-                if lenient {
+        if failed.iter().any(|&body| {
+            self.ide_names_beyond(
+                body,
+                if body.1.is_some() {
                     &changed_names
                 } else {
                     &all_names
@@ -317,6 +338,8 @@ impl Compiler {
         // Where those were, which a caller that keeps the errors drops what lies in.
         let mut gone_spans: Vec<Span> = Vec::new();
         let mut redone_names: Vec<String> = Vec::new();
+        // What the procedures that go used, which a check of the new text may not reach.
+        let mut dropped_uses: Vec<ProcId> = Vec::new();
         let mut shared_order = None;
         let mut redeclared = 0;
         // What the edits take away, so that an entity that looked a name up is made again once.
@@ -335,6 +358,13 @@ impl Compiler {
                 .ide_declaring_scopes(edit.file)
                 .ok_or(DeclarationRefused::NotRecorded)?;
             let mut order = edit.shares_place.then_some(shared_order).flatten();
+
+            if let Some(after) = edit.after
+                && let Some(id) = self.ide_declared_by(edit.file, after).first()
+            {
+                order = Some(self.entity(*id).order);
+                shared_order = order;
+            }
 
             if let Some(span) = edit.removed {
                 for id in self.ide_declared_by(edit.file, span) {
@@ -359,7 +389,7 @@ impl Compiler {
                     touched.push((scope, name));
                 }
 
-                self.ide_forget_procs_within(span, &mut gone_errors);
+                self.ide_forget_procs_within(span, &mut gone_errors, &mut dropped_uses);
                 gone_spans.push(span);
 
                 if let Some(facts) = self.ed.facts_mut() {
@@ -438,7 +468,7 @@ impl Compiler {
         // those names (unless the edit changed none of what they were made from).
         if failed
             .iter()
-            .any(|&(span, _)| self.ide_mentions(span, &redone_names))
+            .any(|&body| self.ide_names_beyond(body, &redone_names))
         {
             return Err(DeclarationRefused::FailedBodies);
         }
@@ -546,6 +576,15 @@ impl Compiler {
                 .is_some_and(|facts| facts.closed_calls != closed_before)
         {
             return Err(DeclarationRefused::NeedsCompileTime);
+        }
+
+        // What only the procedures that went reached is no longer checked by a check of the
+        // text; the kept compile would still have it.
+        if dropped_uses
+            .iter()
+            .any(|&used| !self.ide_gone(used) && !self.ide_still_used(used))
+        {
+            return Err(DeclarationRefused::DropsUse);
         }
 
         Ok(out)
@@ -840,6 +879,7 @@ impl Compiler {
             removed: Some(span),
             added: Some((Arc::new(stmt), vis)),
             shares_place: false,
+            after: None,
         })
     }
 
@@ -875,6 +915,10 @@ impl Compiler {
         text: &Arc<str>,
         range: std::ops::Range<usize>,
     ) -> Result<DeclarationsEdited, DeclarationRefused> {
+        // What the edit leaves as it was (the declarations before and after the ones that
+        // change) stays in the compile: only the rest is made again.
+        let (removed, block, range, anchor) = self.ide_trim_unchanged(removed, block, text, range);
+        let removed = &removed[..];
         let origin = self.ide_origin_file(block.file);
         let mut found = Vec::new();
 
@@ -892,7 +936,7 @@ impl Compiler {
 
         // A declaration that is half written has syntax errors of its own, which the check of the
         // whole program reports.
-        if self.ed.facts().is_none() || found.is_empty() {
+        if self.ed.facts().is_none() || (found.is_empty() && anchor.is_none()) {
             return Err(DeclarationRefused::NoSuchDeclaration);
         }
 
@@ -936,7 +980,13 @@ impl Compiler {
             return Err(DeclarationRefused::NotADeclaration);
         }
 
-        let first = self.entity(found[0]);
+        let kept: Vec<EntityId> = anchor.map_or_else(Vec::new, |a| self.ide_declared_by(a.file, a));
+        let first = self.entity(
+            *found
+                .first()
+                .or_else(|| kept.first())
+                .ok_or(DeclarationRefused::NoSuchDeclaration)?,
+        );
         let vis = if first.exported {
             ast::ScopeKind::Export
         } else if first.file_private {
@@ -969,9 +1019,9 @@ impl Compiler {
             return Err(DeclarationRefused::Syntax);
         }
 
-        // Nothing left of what was there: what only the deleted declarations reached stays
-        // checked in the kept compile, which a compile of the text would not have.
-        if stmts.is_empty()
+        // Nothing comes in the place of nothing; what only the deleted declarations reached is
+        // looked for once the edit is made (`DropsUse`).
+        if (stmts.is_empty() && removed.is_empty())
             || stmts
                 .iter()
                 .any(|stmt| !matches!(stmt.kind, ast::StmtKind::Decl(_)))
@@ -1008,7 +1058,7 @@ impl Compiler {
             return Err(DeclarationRefused::Type);
         }
 
-        let lines = text[range].matches('\n').count() as u32 + 1;
+        let lines = text[range.clone()].matches('\n').count() as u32 + 1;
 
         self.src
             .sources
@@ -1033,15 +1083,27 @@ impl Compiler {
                         .iter()
                         .position(|r| matches!(&stmt.kind, ast::StmtKind::Decl(d) if d.span == *r));
 
+                    let before = removed.is_empty()
+                        && anchor.is_some_and(
+                            |a| matches!(&stmt.kind, ast::StmtKind::Decl(d) if d.span == a),
+                        );
+
                     match gone {
                         Some(0) => tree.file.stmts.extend(stmts.iter().cloned()),
                         Some(_) => {}
-                        None => tree.file.stmts.push(stmt),
+                        None => {
+                            tree.file.stmts.push(stmt);
+
+                            if before {
+                                tree.file.stmts.extend(stmts.iter().cloned());
+                            }
+                        }
                     }
                 }
             }
         }
 
+        let stmts_came = stmts.len();
         let mut news = stmts.into_iter().map(Arc::new);
         let mut edits = Vec::new();
 
@@ -1053,6 +1115,7 @@ impl Compiler {
                 removed: Some(span),
                 added: None,
                 shares_place: false,
+                after: None,
             });
         }
 
@@ -1061,6 +1124,11 @@ impl Compiler {
             removed: removed.first().copied(),
             added: news.next().map(|stmt| (stmt, vis)),
             shares_place: false,
+            after: if removed.is_empty() {
+                anchor
+            } else {
+                None
+            },
         });
         // The rest of the new ones, in the place the first old one had.
         edits.extend(news.map(|stmt| DeclarationEdit {
@@ -1068,9 +1136,19 @@ impl Compiler {
             removed: None,
             added: Some((stmt, vis)),
             shares_place: true,
+            after: None,
         }));
 
-        self.ide_edit_declarations(&edits)
+        let mut edited = self.ide_edit_declarations(&edits)?;
+
+        // Taking declarations out that something uses: the users are checked again in a
+        // compile of the text, and which of their errors come first is its order.
+        if stmts_came == 0 && (!edited.bodies.is_empty() || edited.redeclared > 0) {
+            return Err(DeclarationRefused::Used);
+        }
+
+        edited.placed = Some((block, range));
+        Ok(edited)
     }
 
     /// The entities of `file` declared by the declaration at `span`.
@@ -1101,7 +1179,12 @@ impl Compiler {
 
     /// Takes back the procedures written inside the text that goes (those in its body, and the
     /// instances of them), which the compile keeps in its tables with the text gone.
-    fn ide_forget_procs_within(&mut self, span: Span, errors: &mut Vec<Diagnostic>) {
+    fn ide_forget_procs_within(
+        &mut self,
+        span: Span,
+        errors: &mut Vec<Diagnostic>,
+        used: &mut Vec<ProcId>,
+    ) {
         let inside: Vec<ProcId> = self
             .pr
             .ids()
@@ -1116,6 +1199,8 @@ impl Compiler {
             for p in inside {
                 errors.extend(facts.errors_of(Owner::Body(p)));
                 errors.extend(facts.errors_of(Owner::Signature(p)));
+                used.extend(facts.selected_polymorphs.of(Owner::Body(p)));
+                used.extend(facts.needed_bodies.of(Owner::Body(p)));
                 facts.gone.insert(p);
                 facts.retract(Owner::Body(p));
                 facts.retract(Owner::Signature(p));

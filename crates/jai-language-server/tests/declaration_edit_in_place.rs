@@ -116,11 +116,10 @@ fn declarations_pasted_between_declarations_are_added_to_the_kept_compile() {
 
     replace(&mut s, &uri, 5, &wrong);
     assert!(!check_errors(&s, &uri).is_empty(), "the pasted error");
-    // Taking a declaration away is a check of the whole program: what only it reached would
-    // stay checked in the kept compile, and a fresh compile would not have it.
+    // Taking it away again drops it from the kept compile, and its error with it.
     replace(&mut s, &uri, 6, &used);
     assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
-    assert_eq!(s.compile_counts().0, compiled + 1);
+    assert_eq!(s.compile_counts().0, compiled);
 }
 
 #[test]
@@ -381,4 +380,70 @@ fn an_error_elsewhere_is_not_a_failed_compile_time_run() {
         s.compile_work().fallbacks
     );
     assert_eq!(s.compile_counts().0, compiled);
+}
+
+#[test]
+fn a_pasted_declaration_taken_out_again_is_dropped_and_pasted_again_in_place() {
+    let dir = project("declaration-undo", &[("main.jai", MAIN)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    // The first edit may still compile the program the file belongs to.
+    let mended = MAIN.replace("a * 2", "a * 3");
+
+    replace(&mut s, &uri, 2, &mended);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+
+    let compiled = s.compile_counts().0;
+    let line = "other :: () -> s64 { return 7; }\n";
+    let pasted = mended.replace(
+        line,
+        &format!("{line}extra :: (a: s64) -> s64 {{ return a + 1; }}\n"),
+    );
+
+    for round in 0..3 {
+        replace(&mut s, &uri, 3 + 2 * round, &pasted);
+        assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+        replace(&mut s, &uri, 4 + 2 * round, &mended);
+        assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    }
+
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    assert_eq!(s.compile_work().fallbacks.total(), 0);
+}
+
+#[test]
+fn a_declaration_taken_out_that_a_body_uses_checks_the_program_again() {
+    use jai_language_server::DeclarationFallback;
+
+    let dir = project("declaration-removed-used", &[("main.jai", MAIN)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    // The first edit may still compile the program the file belongs to.
+    let mended = MAIN.replace("a * 2", "a * 3");
+
+    replace(&mut s, &uri, 2, &mended);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+
+    let without = mended.replace("other :: () -> s64 { return 7; }\n", "");
+
+    replace(&mut s, &uri, 3, &without);
+    assert!(
+        check_errors(&s, &uri).iter().any(|e| e.contains("other")),
+        "main calls other"
+    );
+    assert_eq!(
+        s.compile_work().fallbacks.count(DeclarationFallback::Used),
+        1,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    replace(&mut s, &uri, 4, &mended);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
 }
