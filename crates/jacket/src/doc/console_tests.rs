@@ -165,7 +165,6 @@ fn tools() -> Tools<'static> {
     Tools {
         jacket: Path::new("jacket"),
         jaic: Path::new("jaic"),
-        stdlib: Path::new("stdlib"),
     }
 }
 
@@ -427,4 +426,61 @@ fn a_shown_version_is_the_running_one_without_running_anything_again() {
             .unwrap()
             .contains(now)
     );
+}
+
+#[test]
+fn a_toolchain_row_of_a_checkout_is_an_error_not_a_capture() {
+    for row in [
+        "  toolchain              stdlib from checkout",
+        "  toolchain              custom stdlib (JAIC_STDLIB)",
+        "  toolchain              stdlib from checkout, development build",
+        "  toolchain              development build",
+    ] {
+        let err =
+            reject_checkout_toolchain("jacket build", &format!("> hello\n{row}\n")).unwrap_err();
+
+        assert!(err.contains("must not run against a checkout"), "{err}");
+    }
+
+    // The row as the commands print it, with colour.
+    let coloured = "> hello\n  \x1b[2mtoolchain         \x1b[0m stdlib from checkout\n";
+
+    assert!(reject_checkout_toolchain("jacket build", coloured).is_err());
+    // An installed jacket has no such row, and another toolchain row is not this one.
+    assert!(reject_checkout_toolchain("jacket build", "> hello\n  front end  1 ms\n").is_ok());
+    assert!(reject_checkout_toolchain("jacket build", "  toolchain   override: x\n").is_ok());
+}
+
+#[cfg(unix)]
+#[test]
+fn the_programs_run_from_a_folder_laid_out_like_an_installation() {
+    let dir = test_support::TempDir::new("doc-console-install");
+
+    std::fs::create_dir_all(dir.join("bin")).unwrap();
+    std::fs::create_dir_all(dir.join("lib/stdlib")).unwrap();
+    std::fs::write(dir.join("bin/jacket"), "").unwrap();
+    std::fs::write(dir.join("bin/jaic"), "").unwrap();
+    std::fs::write(dir.join("bin/libx.dylib"), "").unwrap();
+    std::fs::write(dir.join("bin/other"), "").unwrap();
+    std::fs::write(dir.join("bin/jailint"), "").unwrap();
+
+    let installed = Installed::stage(
+        &dir.join("bin/jacket"),
+        &dir.join("bin/jaic"),
+        &dir.join("lib/stdlib"),
+    )
+    .unwrap();
+    let folder = installed.jacket.parent().unwrap().to_path_buf();
+
+    // Both programs and their libraries are in one folder with `stdlib/` beside them.
+    assert_eq!(installed.jaic.parent(), Some(folder.as_path()));
+    assert!(folder.join("libx.dylib").exists());
+    assert!(folder.join("jailint").exists());
+    assert!(!folder.join("other").exists());
+    assert!(folder.join("stdlib").is_dir());
+    assert_eq!(installed.tools().jacket, installed.jacket);
+
+    drop(installed);
+
+    assert!(!folder.exists());
 }

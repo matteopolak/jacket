@@ -1148,11 +1148,10 @@ fn check_consoles(
 
     let started = std::time::Instant::now();
     let jacket = std::env::current_exe().map_err(|e| format!("cannot find this jacket: {e}"))?;
-    let tools = console::Tools {
-        jacket: &jacket,
-        jaic,
-        stdlib,
-    };
+    // The commands run from a folder laid out like an installation, so what they print is what
+    // an installed jacket prints.
+    let installed = console::Installed::stage(&jacket, jaic, stdlib)?;
+    let tools = installed.tools();
     let book = view::guide::book_files(config_dir, doc)?;
     let files = doc
         .home

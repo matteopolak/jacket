@@ -507,13 +507,21 @@ fn unusual_toolchain() -> Option<String> {
         parts.push(note);
     }
 
-    parts.extend(stdlib_note(jaic::paths::stdlib_source()));
+    let source = jaic::paths::stdlib_source();
 
-    if cfg!(debug_assertions) {
+    parts.extend(stdlib_note(source));
+
+    if development_build(cfg!(debug_assertions), source) {
         parts.push("development build".to_string());
     }
 
     (!parts.is_empty()).then(|| parts.join(", "))
+}
+
+/// Whether the toolchain row says `development build`: a debug build, unless it runs from an
+/// installation's layout (`jacket doc` runs its captures that way).
+fn development_build(debug: bool, source: jaic::paths::StdlibSource) -> bool {
+    debug && source != jaic::paths::StdlibSource::Executable
 }
 
 /// What the toolchain row says of where the standard library comes from: nothing for the
@@ -1300,7 +1308,15 @@ const CACHE_LIMIT: u64 = 512 << 20;
 mod tests {
     use jaic::paths::StdlibSource;
 
-    use super::stdlib_note;
+    use super::{development_build, stdlib_note};
+
+    #[test]
+    fn a_debug_build_in_an_installation_layout_is_not_a_development_build() {
+        assert!(development_build(true, StdlibSource::Checkout));
+        assert!(development_build(true, StdlibSource::Variable));
+        assert!(!development_build(true, StdlibSource::Executable));
+        assert!(!development_build(false, StdlibSource::Checkout));
+    }
 
     #[test]
     fn the_toolchain_row_names_a_library_that_is_not_the_installed_one() {

@@ -70,7 +70,152 @@ struct Capture {
 pub(super) struct Tools<'a> {
     pub jacket: &'a Path,
     pub jaic: &'a Path,
-    pub stdlib: &'a Path,
+}
+
+/// The tools `jacket` starts from the folder it is in: they are placed beside it too.
+const HELPERS: [&str; 3] = ["jailint", "jailsp", "jaifmt"];
+
+/// The programs laid out as an installation has them: `jacket`, `jaic`, the shared libraries
+/// beside them and `stdlib/` in one folder, with no `JAIC_STDLIB`. What a block prints there is
+/// what a user of an installed jacket sees: the toolchain does not look like a checkout's.
+/// The folder is removed when this drops.
+pub(super) struct Installed {
+    dir: PathBuf,
+    pub jacket: PathBuf,
+    pub jaic: PathBuf,
+}
+
+impl Installed {
+    /// Places `jacket` and `jaic` (and the shared libraries beside `jacket`) and a link to
+    /// `stdlib` in a new folder.
+    pub(super) fn stage(jacket: &Path, jaic: &Path, stdlib: &Path) -> Result<Installed, String> {
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+        let dir = std::env::temp_dir().join(format!(
+            "jacket-doc-install-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        let name_in = |dir: &Path, source: &Path| -> Result<PathBuf, String> {
+            let name = source
+                .file_name()
+                .ok_or_else(|| format!("{} has no file name", source.display()))?;
+
+            Ok(dir.join(name))
+        };
+
+        std::fs::create_dir_all(&dir).map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
+
+        // Made first, so a failure below still removes the folder.
+        let installed = Installed {
+            jacket: name_in(&dir, jacket)?,
+            jaic: name_in(&dir, jaic)?,
+            dir,
+        };
+        let staged = |source: &Path| name_in(&installed.dir, source);
+        let libraries = jacket
+            .parent()
+            .into_iter()
+            .flat_map(|folder| std::fs::read_dir(folder).into_iter().flatten().flatten())
+            .map(|entry| entry.path())
+            .filter(|path| {
+                let stem = path.file_stem().and_then(|name| name.to_str());
+                let extension = path.extension().and_then(|e| e.to_str());
+
+                // The shared libraries, and the tools `jacket` starts from its own folder.
+                matches!(extension, Some("so" | "dylib" | "dll"))
+                    || (stem.is_some_and(|name| HELPERS.contains(&name))
+                        && matches!(extension, None | Some("exe")))
+            });
+
+        for source in [jacket.to_path_buf(), jaic.to_path_buf()]
+            .into_iter()
+            .chain(libraries)
+        {
+            link(&source, &staged(&source)?)?;
+        }
+
+        let stdlib = std::path::absolute(stdlib)
+            .map_err(|e| format!("cannot find {}: {e}", stdlib.display()))?;
+
+        link_directory(&stdlib, &installed.dir.join("stdlib"))?;
+        Ok(installed)
+    }
+
+    pub(super) fn tools(&self) -> Tools<'_> {
+        Tools {
+            jacket: &self.jacket,
+            jaic: &self.jaic,
+        }
+    }
+}
+
+impl Drop for Installed {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// `to` is the file `from`: a hard link, or a copy across file systems. Not a symbolic link:
+/// a program that resolves links to find the programs beside it would leave the folder.
+fn link(from: &Path, to: &Path) -> Result<(), String> {
+    std::fs::hard_link(from, to)
+        .or_else(|_| std::fs::copy(from, to).map(|_| ()))
+        .map_err(|e| format!("cannot place {} as {}: {e}", from.display(), to.display()))
+}
+
+/// `to` is the folder `from`.
+fn link_directory(from: &Path, to: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    let linked = std::os::unix::fs::symlink(from, to);
+    #[cfg(windows)]
+    let linked = std::os::windows::fs::symlink_dir(from, to);
+
+    linked.map_err(|e| format!("cannot link {} as {}: {e}", from.display(), to.display()))
+}
+
+/// `text` without its colour codes.
+fn strip_escapes(text: &str) -> String {
+    let mut out = String::new();
+    let mut chars = text.chars();
+
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            // `ESC [ ... letter`.
+            for next in chars.by_ref() {
+                if next.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+
+    out
+}
+
+/// What a capture must not show: a toolchain row that tells the reader this was not an installed
+/// jacket. Such output means the commands ran against a checkout, so it is an error and not
+/// written into a guide.
+fn reject_checkout_toolchain(command: &str, output: &str) -> Result<(), String> {
+    for line in output.lines() {
+        let plain = strip_escapes(line);
+        let row = plain.trim_start();
+
+        if row.starts_with("toolchain")
+            && ["stdlib from checkout", "custom stdlib", "development build"]
+                .iter()
+                .any(|marker| row.contains(marker))
+        {
+            return Err(format!(
+                "`{command}` printed `{}`: a capture shows an installed jacket, so its commands must not run against a checkout",
+                row.trim_end()
+            ));
+        }
+    }
+
+    Ok(())
 }
 
 /// The `console` fences of `md`, parsed. A fence that does not start with a command, or has a
@@ -448,7 +593,8 @@ fn run_command(
                     .map_err(|e| format!("`{command}`: cannot share a pipe: {e}"))?,
             )
             .stderr(writer)
-            .env(jacket_config::env::STDLIB.name, tools.stdlib)
+            // The library is the one beside the programs, as an installed jacket finds it.
+            .env_remove(jacket_config::env::STDLIB.name)
             .env("PATH", path_with(tools.jacket))
             .env(jacket_config::env::FORCE_COLOR.name, "1")
             // The status lines a terminal shows, without the line redrawn in place.
@@ -467,7 +613,11 @@ fn run_command(
         .wait()
         .map_err(|e| format!("`{command}` did not finish: {e}"))?;
     read.map_err(|e| format!("cannot read what `{command}` printed: {e}"))?;
-    Ok(String::from_utf8_lossy(&out).into_owned())
+
+    let text = String::from_utf8_lossy(&out).into_owned();
+
+    reject_checkout_toolchain(command, &text)?;
+    Ok(text)
 }
 
 /// Runs a block's commands in turn, in its folder, and returns their output. Files they make are

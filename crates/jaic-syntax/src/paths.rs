@@ -284,15 +284,11 @@ pub fn default_stdlib_dir() -> PathBuf {
         return dir.into();
     }
 
-    let Ok(exe) = std::env::current_exe() else {
+    let beside = beside_executable();
+
+    if beside.is_empty() {
         return source_stdlib().unwrap_or_else(|| PathBuf::from("stdlib"));
-    };
-    let real = std::fs::canonicalize(&exe).ok();
-    let beside = [Some(exe), real]
-        .into_iter()
-        .flatten()
-        .filter_map(|exe| exe.parent().map(|dir| dir.join("stdlib")))
-        .collect::<Vec<_>>();
+    }
 
     choose_stdlib(&beside, source_stdlib(), &|dir| {
         dir.is_dir() && crate::find_preload(&crate::filesystem::NativeFs, dir).is_some()
@@ -328,20 +324,38 @@ pub fn stdlib_source() -> StdlibSource {
     classify_stdlib(
         variable.as_deref(),
         &default_stdlib_dir(),
-        source_stdlib().as_deref(),
+        (&beside_executable(), source_stdlib().as_deref()),
         &same,
     )
 }
 
+/// The `stdlib/` folders beside the executable, as it was started and where it really is.
+fn beside_executable() -> Vec<PathBuf> {
+    let Ok(exe) = std::env::current_exe() else {
+        return Vec::new();
+    };
+    let real = std::fs::canonicalize(&exe).ok();
+
+    [Some(exe), real]
+        .into_iter()
+        .flatten()
+        .filter_map(|exe| exe.parent().map(|dir| dir.join("stdlib")))
+        .collect()
+}
+
 /// [`stdlib_source`] for a library `chosen` (the variable's folder when there is one), the
-/// source tree's `source`, and how two folders are told to be the same.
+/// folders `beside` the executable and the source tree's `source`, and how two folders are told
+/// to be the same.
 fn classify_stdlib(
     variable: Option<&Path>,
     chosen: &Path,
-    source: Option<&Path>,
+    (beside, source): (&[PathBuf], Option<&Path>),
     same: &dyn Fn(&Path, &Path) -> bool,
 ) -> StdlibSource {
-    if source.is_some_and(|source| same(chosen, source)) {
+    // A folder beside the executable is the installed one even when it is a link to a checkout's.
+    if beside.iter().any(|dir| dir == chosen) {
+        StdlibSource::Executable
+    } else if source.is_some_and(|source| same(chosen, source)) {
         StdlibSource::Checkout
     } else if variable.is_some() {
         StdlibSource::Variable
@@ -705,33 +719,51 @@ mod tests {
     #[test]
     fn the_source_of_the_library_is_named_for_a_status_line() {
         let source = Path::new("/src/stdlib");
+        let beside = [PathBuf::from("/opt/jacket/stdlib")];
         let same = |a: &Path, b: &Path| a == b;
+        let found = |variable: Option<&str>, chosen: &str, beside: &[PathBuf]| {
+            classify_stdlib(
+                variable.map(Path::new),
+                Path::new(chosen),
+                (beside, Some(source)),
+                &same,
+            )
+        };
 
         // Found by itself or named by the variable, the checkout's folder is the checkout.
+        assert_eq!(found(None, "/src/stdlib", &beside), StdlibSource::Checkout);
         assert_eq!(
-            classify_stdlib(None, source, Some(source), &same),
+            found(Some("/src/stdlib"), "/src/stdlib", &beside),
             StdlibSource::Checkout
         );
         assert_eq!(
-            classify_stdlib(Some(source), source, Some(source), &same),
-            StdlibSource::Checkout
-        );
-        assert_eq!(
-            classify_stdlib(
-                Some(Path::new("/mine")),
-                Path::new("/mine"),
-                Some(source),
-                &same
-            ),
+            found(Some("/mine"), "/mine", &beside),
             StdlibSource::Variable
         );
         assert_eq!(
-            classify_stdlib(None, Path::new("/opt/stdlib"), Some(source), &same),
+            found(None, "/opt/jacket/stdlib", &beside),
+            StdlibSource::Executable
+        );
+        // A folder beside the executable that links to the checkout is still the installed layout.
+        let same_folder = |_: &Path, _: &Path| true;
+
+        assert_eq!(
+            classify_stdlib(
+                None,
+                Path::new("/opt/jacket/stdlib"),
+                (&beside, Some(source)),
+                &same_folder
+            ),
+            StdlibSource::Executable
+        );
+        // `jacket` hands its own folder to the `jaic` it starts through the variable.
+        assert_eq!(
+            found(Some("/opt/jacket/stdlib"), "/opt/jacket/stdlib", &beside),
             StdlibSource::Executable
         );
         // A packaged build has no checkout.
         assert_eq!(
-            classify_stdlib(None, Path::new("/opt/stdlib"), None, &same),
+            classify_stdlib(None, Path::new("/opt/stdlib"), (&[], None), &same),
             StdlibSource::Executable
         );
     }
