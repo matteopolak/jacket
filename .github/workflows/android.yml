@@ -1,0 +1,69 @@
+name: Android
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'stdlib/Android/**'
+      - 'stdlib/Extensions/Android_App/**'
+      - 'stdlib/Toolchains/Android/**'
+      - 'stdlib/internal/runtime/android-output/**'
+      - 'examples/android-hello/**'
+      - 'crates/jacket/src/android/**'
+      - 'crates/jacket/tests/android_*.rs'
+      - 'crates/jaic-toolchain/src/android.rs'
+      - 'tools/ci/install_android_sdk.py'
+      - 'tools/ci/android_emulator_smoke.sh'
+      - '.github/pins.json'
+      - '.github/workflows/android.yml'
+permissions:
+  contents: read
+
+env:
+  CARGO_BUILD_JOBS: '3'
+  # A Rust test whose tool is missing fails here instead of skipping (`JACKET_TEST_REQUIRE_TOOLS`).
+  JACKET_TEST_REQUIRE_TOOLS: '1'
+  # The checks of the language server and linter stop after 10 s of wall clock by default, which shared runners can pass.
+  JACKET_CHECK_TIME_LIMIT: '0'
+
+jobs:
+  android:
+    name: build, validate and run on the x86-64 emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          native-libs: 'false'
+      # Hosted Linux runners offer KVM to the runner user once this rule is in place.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The SDK, NDK, emulator image and bundletool at the versions of .github/pins.json. This exports
+      # ANDROID_HOME, ANDROID_NDK_HOME and BUNDLETOOL_JAR, and puts the SDK's tools on PATH.
+      - name: Install the pinned Android SDK
+        run: python3 tools/ci/install_android_sdk.py "$HOME/android-sdk"
+      - name: Build jacket and jaic
+        run: cargo build --locked -j 3 -p jacket -p jaic-cli
+      - name: Build the APK and the app bundle
+        working-directory: examples/android-hello
+        env:
+          JAIC_STDLIB: ${{ github.workspace }}/stdlib
+        run: |
+          export PATH="$GITHUB_WORKSPACE/target/debug:$PATH"
+          jacket build --target android --bundle
+          ls -l target/out/android/debug/hello.apk target/out/android/debug/hello.aab
+      # apksigner, aapt2 and bundletool (`validate`, `build-apks`) check what was built.
+      - name: Validate the APK and the bundle
+        run: cargo nextest run --profile ci --ignore-default-filter --locked -p jacket --test integration -E 'test(/^android_real::/)'
+      - name: Type-check the Android modules
+        env:
+          JAIC_STDLIB: ${{ github.workspace }}/stdlib
+        run: |
+          export PATH="$GITHUB_WORKSPACE/target/debug:$PATH"
+          jacket test --check-only --os android Android_App
+      - name: Run it on the emulator
+        run: tools/ci/android_emulator_smoke.sh examples/android-hello/target/out/android/debug/hello.apk
