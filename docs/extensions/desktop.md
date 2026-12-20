@@ -47,7 +47,7 @@ while running {
 - Windows: `WM_DPICHANGED`.
 - Linux: a change of the root window's `RESOURCE_MANAGER` property, which is where `Xft.dpi` lives. Xlib has one scale per screen, so a window never changes scale by moving. RandR is not used.
 
-`watch_pointer(window)` makes the pointer entering, moving over and leaving a window wake `wait_for_events`; it returns false where the system cannot, and the program then looks at the pointer itself. `wait_for_events(seconds)` blocks until the system has an event or the time is up, so a program with nothing to draw sleeps between timers. On macOS it waits in the event queue; on Windows and Linux it sleeps up to 4 milliseconds.
+`watch_pointer(window)` makes the pointer entering, moving over and leaving a window wake `wait_for_events`; it returns false on Windows, and the program then looks at the pointer itself. `wait_for_events(seconds)` blocks until the system has an event or the time is up, so a program with nothing to draw sleeps between timers. On macOS it waits in the event queue, on Windows for a message of the thread, and on Linux for the X11 connection to become readable. It returns whether an event is waiting. `watch_pointer` works on macOS and X11; on Windows the program keeps looking at the pointer.
 
 Only `update_events` sees these changes. The plain `Input` pump drops them.
 

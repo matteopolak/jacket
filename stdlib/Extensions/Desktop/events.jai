@@ -33,7 +33,7 @@ update_events :: () {
 }
 
 // Makes pointer movement into, over and out of `window` wake `wait_for_events`, so a program need not look at the pointer
-// again and again. Returns whether this system can: only macOS can so far, and elsewhere the program keeps looking.
+// again and again. Returns whether this system can: macOS and Linux (X11) can, and elsewhere the program keeps looking.
 //
 // - window: a window made by `Window_Creation`.
 //
@@ -46,6 +46,7 @@ watch_pointer :: (window: WT.Window_Type) -> bool {
     if window == WT.INVALID_WINDOW return false;
 
     #if OS == .MACOS return watch_pointer_cocoa(window);
+    else #if OS == .LINUX return watch_pointer_x11(window);
     else return false;
 }
 
@@ -55,18 +56,21 @@ watch_pointer :: (window: WT.Window_Type) -> bool {
 //
 // - seconds: the longest to wait, such as the time to the next timer.
 //
+// Returns whether an event is waiting, false when the time ran out.
+//
 // - macOS: blocks in the application's event queue and wakes for any event.
-// - Windows and Linux: sleep for at most 4 milliseconds, then return.
+// - Windows: waits for a message of the thread.
+// - Linux: waits for the X11 connection to become readable.
 //
 // ```jai,no_run
 // #import "Window_Creation";
 // window := create_window(800, 600, "wait");
-// wait_for_events(0.25);
-// update_events();
+// if wait_for_events(0.25) update_events();
 // ```
-wait_for_events :: (seconds: float64) {
-    #if OS == .MACOS wait_cocoa(seconds);
-    else sleep_milliseconds(cast(s32) clamp(seconds * 1000, 1, 4));
+wait_for_events :: (seconds: float64) -> bool {
+    #if OS == .MACOS return wait_cocoa(seconds);
+    else #if OS == .WINDOWS return wait_windows(seconds);
+    else return wait_x11(seconds);
 }
 
 // Starts reporting scale changes of `window` through `scale_events`. Returns false for no window or one that is already

@@ -10,7 +10,7 @@ Incremental builds in plain folders.
 
 - `Extensions/UI` has `tree_view` and `tab_strip`.
 - The `Extensions/UI` text editor has scrollbars that fade, drag and page, with ticks for diagnostics.
-- `Extensions/Desktop` has `wait_for_events`, which sleeps until an event or a timeout.
+- `Extensions/Desktop` has `wait_for_events`, which sleeps until an event or a timeout on macOS, Windows and Linux.
 - `Extensions/UI` docks can draw panes as rounded panels (`dock_panels`, `dock_surface`) in new theme roles; `mix_color` is public.
 - `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
 - `Extensions/Terminal` is a terminal emulator without a window; `Extensions/UI` has `terminal_view` to show a session.
@@ -43,7 +43,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
-- `Extensions/Desktop` has `watch_pointer`; on macOS an idle `Extensions/UI` program is woken by the pointer, not by polling it.
+- `Extensions/Desktop` has `watch_pointer`; on macOS and Linux an idle `Extensions/UI` program is woken by the pointer, not by polling it.
 - An idle `Extensions/UI` program on macOS sleeps until an event or timer, and a quiet `terminal_view` is polled less.
 - A mouse wheel notch scrolls three rows of a `virtual_list` or `tree_view` whose rows are measured.
 - `scroll` containers and `virtual_list` have the editor's scrollbar: it fades, drags and pages.

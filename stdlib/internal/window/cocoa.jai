@@ -139,8 +139,8 @@ watch_pointer :: (window: *void) {
 }
 
 // Block until an event is waiting or `seconds` have passed, leaving the event in the queue.
-wait_for_event :: (seconds: float64) {
-    if !initialize_application() return;
+wait_for_event :: (seconds: float64) -> bool {
+    if !initialize_application() return false;
 
     Next :: #type (receiver: *void, selector: Objc_Api.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call;
     next := cast(Next) native_send;
@@ -150,7 +150,7 @@ wait_for_event :: (seconds: float64) {
 
     date := argument_result_message(native_class("NSDate"), "dateWithTimeIntervalSinceNow:", seconds, *void);
 
-    next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, default_runloop_mode, 0);
+    return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, default_runloop_mode, 0) != null;
 }
 
 dispatch_event :: (event: *void) {

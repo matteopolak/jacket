@@ -25,8 +25,8 @@ watch_pointer_cocoa :: (window: WT.Window_Type) -> bool {
     return true;
 }
 
-wait_cocoa :: (seconds: float64) {
-    Cocoa_Window.wait_for_event(seconds);
+wait_cocoa :: (seconds: float64) -> bool {
+    return Cocoa_Window.wait_for_event(seconds);
 }
 
 desktop_next_event :: (receiver: *void, selector: Objc_Api.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call {

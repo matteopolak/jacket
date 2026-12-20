@@ -56,6 +56,15 @@ pump_windows :: () {
     }
 }
 
+// Blocks until a message is waiting for the thread or `seconds` have passed. Returns whether one is.
+wait_windows :: (seconds: float64) -> bool {
+    QS_ALLINPUT :: 0x04FF;
+    MWMO_INPUTAVAILABLE :: 0x0004;
+    WAIT_OBJECT_0 :: 0;
+
+    return W.MsgWaitForMultipleObjectsEx(0, null, cast(u32) clamp(seconds * 1000 + 0.999, 1, 1000), QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0;
+}
+
 desktop_window_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: W.LPARAM) -> s64 #c_call {
     push_context,defer_pop;
     previous: W.WNDPROC;
