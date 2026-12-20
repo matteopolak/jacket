@@ -36,16 +36,14 @@ A metaprogram that calls `compiler_begin_intercept` gets a message for each step
 
 The builtins are marked with a `@builtin` note, and the table that lists them is gone from `main.jai`. In its place is a `#placeholder`, a declaration that the metaprogram defines while compiling:
 
-```jai fragment
-// calc/main.jai
+```jai fragment program=../examples/metaprograms/calc/main.jai
 // build.jai writes this table: every procedure marked @builtin, named without its `builtin_`.
 #placeholder FUNCTIONS;
 ```
 
 At the end of the file, each builtin carries the note:
 
-```jai fragment
-// calc/main.jai
+```jai fragment program=../examples/metaprograms/calc/main.jai
 builtin_max :: (args: [] int) -> int {
     best := args[0];
     for args if it > best best = it;
@@ -65,8 +63,7 @@ builtin_abs :: (args: [] int) -> int {
 
 The rest of `main.jai` is the program from [Type info and generated code](type-info.md), with `FUNCTION_NAMES` and its `#insert` removed. The metaprogram collects the marked procedures from each `TYPECHECKED` message. When the compiler reports `TYPECHECKED_ALL_WE_CAN`, everything that doesn't depend on `FUNCTIONS` is checked, so the list is complete, and the metaprogram adds the table as source text. The same loop checks that every marked procedure's name starts with `builtin_`, which the table's names are cut from, and `compiler_report` stops the build at a procedure that breaks the rule:
 
-```jai fragment
-// calc/build.jai
+```jai fragment program=../examples/metaprograms/calc/build.jai
 #import "Basic";
 #import "Compiler";
 
@@ -185,8 +182,7 @@ Binary_Node
 
 Add a procedure with `@builtin` and the calculator can call it, with no other change. The `#assert`s still run the calculator while compiling: they use `FUNCTIONS`, so the compiler checks them after the metaprogram has added it. A builtin that breaks the rule is reported where it is declared:
 
-```jai fragment
-// calc/main.jai
+```jai fragment program=../examples/metaprograms/misnamed/calc/main.jai
 double :: (args: [] int) -> int {
     return args[0] * 2;
 } @builtin

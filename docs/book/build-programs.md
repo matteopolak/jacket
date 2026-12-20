@@ -8,8 +8,7 @@ A [build profile](build-profiles.md) covers what most projects need from a build
 
 Words after a lone `-` on the command line go to the build program instead of the compiler. It reads them from `compile_time_command_line` in its own build options. The build turns a `trace` argument into a constant, and records every argument in a string. `main.jai` declares both as placeholders and uses them:
 
-```jai fragment
-// calc/main.jai
+```jai fragment program=../examples/build-programs/calc/main.jai
 SHOW_TOKENS :: false;
 
 // TRACE and BUILT_WITH come from build.jai.
@@ -17,8 +16,7 @@ SHOW_TOKENS :: false;
 #placeholder BUILT_WITH;
 ```
 
-```jai fragment
-// calc/main.jai
+```jai fragment program=../examples/build-programs/calc/main.jai
 main :: () {
     print("calc built with: %\n", BUILT_WITH);
 
@@ -35,8 +33,7 @@ A placeholder can also be an argument of an `#import`, so a build setting can re
 
 The build program adds the constants as source text, the way it adds `FUNCTIONS`. It also sends the executable to `bin/` and prints a line when the compiler has written it. Here is the start of `build.jai`, with the new lines in it:
 
-```jai fragment
-// calc/build.jai
+```jai fragment program=../examples/build-programs/first/calc/build.jai
 build :: () {
     set_build_options_dc(.{ do_output = false });
 
@@ -57,8 +54,7 @@ build :: () {
 
 The message loop from [Metaprograms](metaprograms.md) stays, with one more test in its `.PHASE` case:
 
-```jai fragment
-// calc/build.jai
+```jai fragment program=../examples/build-programs/first/calc/build.jai
                 if phase.phase == .TYPECHECKED_ALL_WE_CAN && !written {
                     written = true;
                     add_build_string(function_table(builtins), w);
@@ -88,8 +84,7 @@ error[unknown-identifier]: unknown identifier `join`
 
 A build program is compiled like any other program, so its mistakes are reported the same way. `join` lives in the `String` module. Add the import under the other two:
 
-```jai fragment
-// calc/build.jai
+```jai fragment program=../examples/build-programs/calc/build.jai
 #import "Basic";
 #import "Compiler";
 #import "String";
@@ -152,8 +147,7 @@ The program ran, but it was built with the build program's own options: unoptimi
 
 `Extensions/Build_Profile` holds the settings the command line chose. `apply_build_profile` writes them into a `Build_Options`, and fields set after it win, so the program's own name and `bin/` folder stay. The module also replaces the message loop: `wait_for_build` waits for the workspace to finish and hands each message to a procedure in a `Build_Hooks`, with a `data` pointer the procedures share. The build program becomes:
 
-```jai fragment
-// calc/build.jai
+```jai fragment program=../examples/build-programs/release/calc/build.jai
 #import "Basic";
 #import "Compiler";
 #import "String";

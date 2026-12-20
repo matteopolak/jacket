@@ -19,8 +19,7 @@ With [manual memory](memory.md), lifetimes are the program's to track. `jacket l
 
 A helper returns an error whose text it built with `tprint`. The caller resets temporary storage and then prints the error:
 
-```jai fragment
-// reset/main.jai
+```jai fragment program=../examples/memory-safety/reset/main.jai
 #import "Basic";
 
 Err :: struct {
@@ -64,8 +63,7 @@ Fix it by printing before the reset, or by building the message with `sprint` an
 
 ## Addresses of locals
 
-```jai fragment
-// locals/main.jai
+```jai fragment program=../examples/memory-safety/locals/main.jai
 first_char :: (s: string) -> *u8 {
     buffer: [16] u8;
     buffer[0] = s[0];
@@ -92,8 +90,7 @@ error[returned_local_address]: this returns the address of the local `buffer`, w
 
 ## Allocations nobody frees
 
-```jai fragment
-// leaks/main.jai
+```jai fragment program=../examples/memory-safety/leaks/main.jai
 #import "Basic";
 
 greeting :: (name: string) -> string {
@@ -135,8 +132,7 @@ mode = "strict"
 
 or `jacket lint --lifetime-mode strict`. Here `names` grows only when `verbose` is set, so the default mode is quiet and strict reports it:
 
-```jai fragment
-// strict/main.jai
+```jai fragment program=../examples/memory-safety/strict/main.jai
 #import "Basic";
 
 show :: (verbose: bool) {

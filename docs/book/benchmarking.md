@@ -6,8 +6,7 @@ Tests say whether `slugify` is right. They don't say whether it is fast, or whet
 
 This benchmarks `slugify` from the library in [Testing](testing.md). Put benchmarks in a `benches/` folder next to `module.jai`:
 
-```jai fragment
-// slugs/benches/slugify.jai
+```jai fragment program=../examples/benchmarking/slugs/benches/slugify.jai
 #import "Basic";
 #import "Extensions/Testing";
 #import "slugs";

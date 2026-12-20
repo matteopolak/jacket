@@ -15,8 +15,7 @@ The recipes share one shape. The build program turns its own output off, takes t
 
 `apply_build_profile` carries the profile into the program, and the two fields after it say where the executable goes.
 
-```jai fragment
-// output/build.jai
+```jai fragment program=../examples/build-recipes/output/build.jai
 #import "Compiler";
 #import "Extensions/Build_Profile";
 
@@ -82,8 +81,7 @@ The same test works in a build program, where `OS` is the system the build runs 
 
 `set_icon_by_filename` writes an `.ico` file into the finished executable.
 
-```jai fragment
-// windows-icon/build.jai
+```jai fragment program=../examples/build-recipes/windows-icon/build.jai
 #import "Compiler";
 #import "Extensions/Build_Profile";
 
@@ -113,8 +111,7 @@ The `#if` keeps the import and the call out of builds on other systems, where th
 
 `MacOS_Bundler` writes the `.app` folder and `Info.plist`, then signs it and packs it.
 
-```jai fragment
-// macos-bundle/build.jai
+```jai fragment program=../examples/build-recipes/macos-bundle/build.jai
 #import "Compiler";
 #import "Extensions/Build_Profile";
 #import "MacOS_Bundler";
@@ -149,8 +146,7 @@ The bundle is `bin/Hello.app`. `create_app_bundle` also takes an icon and a reso
 
 `copy_next_to_output` copies a file or a whole folder into the output folder, creating the folders on the way.
 
-```jai fragment
-// assets/build.jai
+```jai fragment program=../examples/build-recipes/assets/build.jai
 #import "Compiler";
 #import "Extensions/Build_Profile";
 
@@ -176,8 +172,7 @@ A missing source is reported as an error of the build.
 
 `add_linker_arguments` appends to the arguments the linker is given, each as written.
 
-```jai fragment
-// native-library/build.jai
+```jai fragment program=../examples/build-recipes/native-library/build.jai
 #import "Compiler";
 #import "Extensions/Build_Profile";
 
@@ -198,8 +193,7 @@ A missing source is reported as an error of the build.
 
 The program declares what it calls from the library, and the link resolves it:
 
-```jai fragment
-// native-library/main.jai
+```jai fragment program=../examples/build-recipes/native-library/main.jai
 #import "Basic";
 
 // Resolved by the `-lz` the build adds.
@@ -216,8 +210,7 @@ A library that ships with the program can instead be named in the source with `#
 
 `strip_symbols` leaves the debug information and the symbol table out of the linked program.
 
-```jai fragment
-// strip/build.jai
+```jai fragment program=../examples/build-recipes/strip/build.jai
 #import "Compiler";
 #import "Extensions/Build_Profile";
 
@@ -240,8 +233,7 @@ To strip every release build without a build program, set `strip = true` in `[pr
 
 `add_build_string` gives a workspace source text, which the compiler checks like a file. The program names what it expects with `#placeholder`.
 
-```jai fragment
-// generated/main.jai
+```jai fragment program=../examples/build-recipes/generated/main.jai
 #import "Basic";
 
 // Both come from build.jai.
@@ -256,8 +248,7 @@ main :: () {
 
 The build program makes the workspace itself, so it can add the string before the build starts:
 
-```jai fragment
-// generated/build.jai
+```jai fragment program=../examples/build-recipes/generated/build.jai
 #import "Basic";
 #import "Compiler";
 #import "Extensions/Build_Profile";
@@ -310,8 +301,7 @@ squares: [1, 4, 9, 16, 25, 36]
 
 Words after a lone `-` go to the build program, which reads them from `compile_time_command_line`.
 
-```jai fragment
-// arguments/build.jai
+```jai fragment program=../examples/build-recipes/arguments/build.jai
 #import "Basic";
 #import "Compiler";
 #import "Extensions/Build_Profile";
@@ -360,8 +350,7 @@ Arguments after `--` go to the program instead.
 
 `os_target` and `cpu_target` say what the program is for, and the build program itself still runs on the host.
 
-```jai fragment
-// cross/build.jai
+```jai fragment program=../examples/build-recipes/cross/build.jai
 #import "Compiler";
 #import "Extensions/Build_Profile";
 
@@ -405,8 +394,7 @@ The program can't run here, so use `jacket build`. Linking for another system ne
 
 Call `build_program` once for each program. The options are a value, so change the name between the calls.
 
-```jai fragment
-// several/build.jai
+```jai fragment program=../examples/build-recipes/several/build.jai
 #import "Compiler";
 #import "Extensions/Build_Profile";
 
@@ -458,8 +446,7 @@ $ jacket build
 
 A build program can run `jacket test` and stop the build when it fails. `compiler_report` ends the build with a message.
 
-```jai fragment
-// tests/build.jai
+```jai fragment program=../examples/build-recipes/tests/build.jai
 #import "Basic";
 #import "Compiler";
 #import "Process";

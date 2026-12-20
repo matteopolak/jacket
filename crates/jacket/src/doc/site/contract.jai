@@ -273,6 +273,7 @@ DocSegment_Example :: struct {
 DocSegment_Code :: struct {
     code_html: string;
     console: bool;
+    file: *string;
 }
 
 Group_Part :: struct {

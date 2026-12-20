@@ -7,8 +7,6 @@ Documentation that lives apart from the code goes stale. `jacket doc` turns the 
 Comments directly above a declaration are its documentation, written in Markdown. The comment at the top of `module.jai` documents the module.
 
 ```jai fragment
-// src/Slugs/module.jai
-
 // Slugs for URLs: `slugify` turns a title into lowercase words joined by `-`.
 //
 // ```jai

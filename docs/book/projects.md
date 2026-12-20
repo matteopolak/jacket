@@ -32,8 +32,7 @@ version = "0.1.0"
 
 Replace the generated `module.jai` with the library's one procedure:
 
-```jai fragment
-// slugs/module.jai
+```jai fragment program=../examples/projects/slugs/module.jai
 #import "Basic";
 
 // Turns a title into a URL slug: lowercase words joined by `-`.

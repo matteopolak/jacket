@@ -76,8 +76,7 @@ $ jacket new hello
 
 `main.jai` is the program:
 
-```jai fragment
-// hello/main.jai
+```jai fragment program=../examples/getting-started/hello/main.jai
 #import "Basic";
 
 main :: () {

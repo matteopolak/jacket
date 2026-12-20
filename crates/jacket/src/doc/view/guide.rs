@@ -66,20 +66,25 @@ fn read_programs(dir: &Path, file: &str, md: &str, book: bool) -> Result<Program
     let folder = folder.parent().unwrap_or(dir);
     let mut out = Programs::default();
 
-    for (line, info, _) in editor_fences(md, book) {
-        let Some(name) = example::program_name(&info) else {
+    for (line, info, code) in fences(md) {
+        let Some(name) = example::program_name(&info).filter(|_| is_jai(&info)) else {
             continue;
         };
 
-        if out.contains_key(name) {
-            continue;
+        if !out.contains_key(name) {
+            let path = folder.join(name);
+            let text = std::fs::read_to_string(&path)
+                .map_err(|e| format!("{file}:{line}: cannot read {}: {e}", path.display()))?;
+
+            out.insert(name.to_owned(), text);
         }
 
-        let path = folder.join(name);
-        let text = std::fs::read_to_string(&path)
-            .map_err(|e| format!("{file}:{line}: cannot read {}: {e}", path.display()))?;
-
-        out.insert(name.to_owned(), text);
+        // A block that is not an editor shows lines of the file all the same, and they must
+        // still be there.
+        if !example::is_editor(&info, book) {
+            example::locate(&out[name], &code)
+                .map_err(|e| format!("{file}:{line}: a block of program={name}: {e}"))?;
+        }
     }
 
     Ok(out)
@@ -620,6 +625,19 @@ fn collect_book(
 
 /// The ```` ```jai ```` fences of `md` that are editors, with the line each opens on.
 fn editor_fences(md: &str, book: bool) -> Vec<(usize, String, String)> {
+    fences(md)
+        .into_iter()
+        .filter(|(_, info, _)| example::is_editor(info, book) && !is_grouped(info))
+        .collect()
+}
+
+/// Whether a fence's language is Jai.
+fn is_jai(info: &str) -> bool {
+    info.split([' ', ',']).next() == Some("jai")
+}
+
+/// Every fence of `md`: the line it opens on, its words and its text.
+fn fences(md: &str) -> Vec<(usize, String, String)> {
     let mut out = Vec::new();
     let mut open: Option<(usize, String)> = None;
     let mut code = String::new();
@@ -636,9 +654,7 @@ fn editor_fences(md: &str, book: bool) -> Vec<(usize, String, String)> {
             }
             Some((at, info)) => {
                 if trimmed.trim_end() == "```" {
-                    if example::is_editor(info, book) && !is_grouped(info) {
-                        out.push((*at, info.clone(), std::mem::take(&mut code)));
-                    }
+                    out.push((*at, info.clone(), std::mem::take(&mut code)));
 
                     open = None;
                 } else {
@@ -650,6 +666,43 @@ fn editor_fences(md: &str, book: bool) -> Vec<(usize, String, String)> {
     }
 
     out
+}
+
+/// The name a block of `program=NAME` shows above its code: the path under the examples folder,
+/// without the folder of the chapter (`../examples/build-programs/calc/build.jai` is
+/// `calc/build.jai`).
+fn file_caption(name: &str) -> String {
+    let under = name.rsplit_once("examples/").map_or(name, |(_, rest)| rest);
+
+    under
+        .split_once('/')
+        .map_or(under, |(_, rest)| rest)
+        .to_owned()
+}
+
+/// A Jai block of `page` that names its file in a first line comment (`// calc/build.jai`) and
+/// not in `program=`, which would check the block against that file.
+fn file_labels(page: &Page) -> Vec<String> {
+    static LABEL: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
+        regex_lite::Regex::new(r"^// [A-Za-z0-9_./-]+\.(?:jai|toml)\s*$").expect("valid pattern")
+    });
+
+    fences(&page.md)
+        .into_iter()
+        .filter(|(_, info, code)| {
+            is_jai(info)
+                && !is_grouped(info)
+                && example::program_name(info).is_none()
+                && code.lines().next().is_some_and(|first| LABEL.is_match(first))
+        })
+        .map(|(line, _, code)| {
+            format!(
+                "{}:{line}: the block starts with the label `{}`; show lines of the file with `program=PATH` instead, so the page checks them against it",
+                page.repo,
+                code.lines().next().unwrap_or_default()
+            )
+        })
+        .collect()
 }
 
 /// A fence that belongs to an example group or a before-and-after pair, which stay as they are.
@@ -869,6 +922,9 @@ fn segments(segs: &[Segment], consoles: &Consoles, editors: Option<&Editors>) ->
                         None => out.push(DocSegment::Code {
                             code_html: code_html(info, code, consoles, site),
                             console: info.split([' ', ',']).next() == Some("console"),
+                            file: example::program_name(info)
+                                .filter(|_| is_jai(info))
+                                .map(file_caption),
                         }),
                     },
                 }
@@ -902,6 +958,8 @@ impl Guides {
         let mut seen = jaic::fxhash::HashSet::default();
 
         for page in &self.pages {
+            out.extend(file_labels(page).into_iter().map(Err));
+
             for (line, info, code) in editor_fences(&page.md, page.book) {
                 let block = example::page_block(&info, &code, (&page.repo, line));
                 let program = match part(page, (line, &info, &code)) {
@@ -1104,8 +1162,8 @@ impl Guides {
 #[cfg(test)]
 mod tests {
     use super::{
-        DocSegment, Link, Segment, chapters, editor_fences, neighbours, promote, repo_path,
-        segments, split,
+        DocSegment, Link, Page, Programs, Segment, chapters, editor_fences, file_caption,
+        file_labels, neighbours, promote, read_programs, repo_path, segments, split,
     };
 
     #[test]
@@ -1167,6 +1225,60 @@ mod tests {
 
         assert_eq!(opted.len(), 1);
         assert_eq!(opted[0].2, "main :: () {}\n");
+    }
+
+    fn page(md: &str) -> Page {
+        Page {
+            name: "p".into(),
+            md: md.into(),
+            repo: "page.md".into(),
+            path: "p.html".into(),
+            heading: String::new(),
+            consoles: super::Consoles::default(),
+            book: true,
+            programs: Programs::default(),
+        }
+    }
+
+    #[test]
+    fn a_first_line_naming_a_file_is_an_error_that_asks_for_program() {
+        let found = file_labels(&page(
+            "```jai fragment\n// calc/build.jai\nx := 1;\n```\n\n```jai fragment program=a.jai\n// calc/b.jai\n```\n\n```jai fragment\n// a note about a.jai\nx := 1;\n```\n",
+        ));
+
+        assert_eq!(found.len(), 1);
+        assert!(found[0].starts_with("page.md:1: "), "{found:?}");
+        assert!(found[0].contains("program=PATH"), "{found:?}");
+    }
+
+    #[test]
+    fn a_fragment_that_shows_lines_of_a_file_must_find_them_there() {
+        let dir = test_support::TempDir::new("guide-fragments");
+
+        std::fs::write(dir.join("build.jai"), "a :: 1;\nb :: 2;\nc :: 3;\n").unwrap();
+        let ok = "```jai fragment program=build.jai\nb :: 2;\nc :: 3;\n```\n";
+        let programs = read_programs(&dir, "guide.md", ok, true).unwrap();
+
+        assert_eq!(programs["build.jai"], "a :: 1;\nb :: 2;\nc :: 3;\n");
+
+        let drifted = "```jai fragment program=build.jai\nb :: 20;\n```\n";
+        let err = read_programs(&dir, "guide.md", drifted, true).unwrap_err();
+
+        assert!(
+            err.contains(
+                "guide.md:1: a block of program=build.jai: its lines are not in the program"
+            ),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_files_caption_is_its_path_under_the_examples_folder_without_the_chapter() {
+        assert_eq!(
+            file_caption("../examples/build-programs/calc/build.jai"),
+            "calc/build.jai"
+        );
+        assert_eq!(file_caption("calculator/memory.jai"), "memory.jai");
     }
 
     fn code(info: &str) -> Segment {

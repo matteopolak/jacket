@@ -6,8 +6,7 @@
 
 Here is the library again, as [Projects](projects.md) left it:
 
-```jai fragment
-// slugs/module.jai
+```jai fragment program=../examples/testing/slugs/module.jai
 #import "Basic";
 
 // Turns a title into a URL slug: lowercase words joined by `-`.
@@ -40,8 +39,7 @@ slugify :: (title: string) -> string {
 
 Put tests in `tests/`:
 
-```jai fragment
-// slugs/tests/slugify.jai
+```jai fragment program=../examples/testing/slugs/tests/slugify.jai
 #import "Basic";
 #import "Extensions/Testing";
 #import "slugs";
@@ -324,8 +322,7 @@ Where `jacket test` looks is set by `[test] paths` in `jacket.toml`, else the ne
 
 A program that prints, or exits with a status, can be tested without any checks. Put a `.jai` file with a `main` in `tests/` and write the expected output at the end of the file, in comment lines. `//= stdout` opens the expected standard output, and each `//|` line after it is one line of it:
 
-```jai fragment
-// slugs/tests/hello.jai
+```jai fragment program=../examples/testing/more/slugs/tests/hello.jai
 #import "Basic";
 #import "slugs";
 
@@ -341,8 +338,7 @@ main :: () {
 
 The program is built and run alone. It passes when its exit status is 0 and its standard output equals the `//= stdout` section. `//= stderr` checks standard error the same way, and a stream with no section is not compared. `//= exit 3` is the status, for a program that must fail:
 
-```jai fragment
-// slugs/tests/exits.jai
+```jai fragment program=../examples/testing/more/slugs/tests/exits.jai
 #import "Basic";
 
 main :: () {
@@ -386,8 +382,7 @@ jacket test --accept stale
 
 A file in `tests/compile_fail/` must fail to type-check, with exactly the diagnostics in its `//= stderr` section:
 
-```jai fragment
-// slugs/tests/compile_fail/needs_text.jai
+```jai fragment program=../examples/testing/more/slugs/tests/compile_fail/needs_text.jai
 #import "slugs";
 
 main :: () {

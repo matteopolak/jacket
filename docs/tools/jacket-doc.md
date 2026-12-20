@@ -228,6 +228,8 @@ An editor block is a whole program with a `main`. It runs as written, with nothi
 - The "N more above" and "N more below" bars show 20 more lines at a time. An edit is kept, with the new lines around it.
 - Run, the build-time run, the language server and the playground link all use the whole program, with the shown lines replaced by the editor's text.
 - Blocks that show parts of one file run it once while building.
+- `jai fragment program=NAME` shows lines of any file the same way, for code that is not a program with a `main` (a build program, a module, a test file). The block is not run and has no editor. Its lines must be consecutive lines of the file that appear there once, or the build stops with the block's file and line, so the page cannot drift from the example its captures run. The page shows the file's path under `examples/`, without the chapter's folder, above the code.
+- A block does not name its file in a first line comment (`// calc/build.jai`). That is an error; use `program=`.
 - `docs/book/calculator/<chapter>.jai` holds the calculator as each chapter leaves it. `<chapter>-<n>.jai` holds a version from partway through, and `fails/<chapter>.jai` a version that a `compile_fail` block shows, which the linter skips.
 
 **Run while building.** `jacket doc` runs every editor block before it renders, with the engine that tests examples (`--runtime`: the bundle under Node; otherwise `jaic -interp -os wasm`). It writes what the block printed into the pane: the text, or a muted "No output".

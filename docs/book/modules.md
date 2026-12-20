@@ -34,8 +34,7 @@ calc/
 
 `#load` adds a file to the module that loads it. Its declarations are visible everywhere in the module, as if they had been written in the first file, and a path in `#load` is relative to the file that wrote it. `module.jai` loads the other three and holds what programs use:
 
-```jai fragment
-// calc/modules/Calc/module.jai
+```jai fragment program=../examples/modules/calc/modules/Calc/module.jai
 // Evaluates arithmetic with variables and functions: `calculate("2 * (width + 1)", variables)`.
 #module_parameters(SHOW_TOKENS := false);
 
@@ -87,8 +86,7 @@ find :: (table: [] Named($T), name: string) -> value: T, found: bool {
 
 The program is now short:
 
-```jai fragment
-// calc/main.jai
+```jai fragment program=../examples/modules/calc/main.jai
 #import "Basic";
 #import "Calc";
 
@@ -127,8 +125,7 @@ sqrt(4):
 
 A program that imports `Calc` needs `calculate`, `Variable` and the types they mention, not the tokenizer or the parser. Everything is exported unless a scope directive says otherwise. `module.jai` puts `#scope_module` before `find`, and each of the other three files starts with it:
 
-```jai fragment
-// calc/modules/Calc/tokenize.jai
+```jai fragment program=../examples/modules/calc/modules/Calc/tokenize.jai
 #scope_module
 
 Token_Kind :: enum {
@@ -145,8 +142,7 @@ Token_Kind :: enum {
 
 So the tokenizer is visible to the module's own files and to no importer. Try calling it from outside:
 
-```jai fragment
-// calc/private.jai
+```jai fragment program=../examples/modules/calc/private.jai
 #import "Basic";
 #import "Calc";
 
@@ -177,8 +173,7 @@ That leaves the module free to rename or rewrite its parser without breaking a p
 
 A module can take parameters, set at the import. `#module_parameters` declares them with defaults, and code in the module reads them as constants, often with `#if`. `Calc` has one, `SHOW_TOKENS`, and `calculate` prints its tokens when it is set. Without it the printing is not compiled at all:
 
-```jai fragment
-// calc/tokens.jai
+```jai fragment program=../examples/modules/calc/tokens.jai
 #import "Basic";
 #import "Calc"(SHOW_TOKENS = true);
 
