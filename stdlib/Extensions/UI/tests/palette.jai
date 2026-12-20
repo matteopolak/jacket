@@ -125,4 +125,64 @@
         expect(find_label(*ui, "Save File") != null);
         expect(find_label(*ui, "Save All") == null);
     } @test
+
+    Previewed :: struct {
+        names: [..] string;
+        closed: int;
+    }
+
+    moving_the_highlight_previews_the_command :: () {
+        ui := headless(.{ width = 800, height = 600 });
+
+        defer free(*ui);
+
+        seen: Previewed;
+
+        defer array_free(seen.names);
+
+        commands: [3] Palette_Command = .[
+            .{ label = "Alpha", on_preview = handler(*seen, (s: *Previewed) {
+                array_add(*s.names, "Alpha");
+            }) },
+            .{ label = "Beta", on_preview = handler(*seen, (s: *Previewed) {
+                array_add(*s.names, "Beta");
+            }) },
+            .{ label = "Gamma", on_preview = handler(*seen, (s: *Previewed) {
+                array_add(*s.names, "Gamma");
+            }) },
+        ];
+
+        frame(*ui);
+
+        palette := command_palette(*ui, commands, .{ selected = 1, on_close = handler(*seen, (s: *Previewed) {
+            s.closed += 1;
+        }) });
+
+        frame(*ui);
+
+        // Opening highlights the asked-for line without previewing it: nothing has changed yet.
+        expect_equal(find_label(*ui, "Beta").value, "selected");
+        expect_equal(seen.names.count, 0);
+
+        send_key(*ui, .ARROW_DOWN);
+        frame(*ui);
+        expect_equal(seen.names.count, 1);
+        expect_equal(seen.names[0], "Gamma");
+
+        send_key(*ui, .ARROW_UP);
+        send_key(*ui, .ARROW_UP);
+        frame(*ui);
+        expect_equal(seen.names.count, 3);
+        expect_equal(seen.names[2], "Alpha");
+
+        // Narrowing the list highlights the first match, which is previewed too.
+        send_text(*ui, "gam");
+        frame(*ui);
+        expect_equal(seen.names[seen.names.count - 1], "Gamma");
+
+        send_key(*ui, .ESCAPE);
+        frame(*ui);
+        expect(!is_open(palette));
+        expect_equal(seen.closed, 1);
+    } @test
 }

@@ -13,6 +13,7 @@ Palette_Command :: struct {
     shortcut: string; // shown right-aligned and muted; it is only text, the app handles the keys
     icon: Icon;
     on_run: Handler; // runs after the palette closes
+    on_preview: Handler; // runs when the keys or typing highlight the command, before it is chosen; undo it in `Palette_Options.on_close`
 }
 
 // Options for `command_palette`.
@@ -26,7 +27,8 @@ Palette_Options :: struct {
     lines: int = 10; // how many matches show at once
     width: float = 480;
     top: float = 48; // the distance from the top of the window
-    on_close: Handler; // runs once when the palette closes, whether or not a command ran
+    selected: int; // the line highlighted when it opens; opening does not preview it
+    on_close: Handler; // runs once when the palette closes, whether or not a command ran; it runs before the chosen command's `on_run`
 }
 
 // Whether the letters of `query` appear in `text` in order, ignoring case and spaces: "sv as" finds "Save As".
@@ -166,11 +168,13 @@ build_palette :: (data: *void, overlay: *Overlay) {
     });
 
     refilter(state);
+    set(state.selected, clamp(request.options.selected, 0, max(state.shown.count - 1, 0)));
 
     for column(.{ gap = 6 }) {
         field := text_field(*state.query, .{ placeholder = request.options.placeholder, on_change = handler(state, (state: *Palette_State) {
             set(state.selected, 0);
             refilter(state);
+            preview_selected(state);
         }) });
 
         focus_node(overlay.ui, field);
@@ -234,6 +238,16 @@ refilter :: (state: *Palette_State) {
     set(state.revision, peek(state.revision) + 1);
 }
 
+// Tells the highlighted command it is highlighted.
+preview_selected :: (state: *Palette_State) {
+    at := peek(state.selected);
+    if at < 0 || at >= state.shown.count return;
+
+    command := state.commands[state.shown[at]];
+
+    if command.on_preview.proc command.on_preview.proc(command.on_preview.data);
+}
+
 run_selected :: (state: *Palette_State) {
     at := peek(state.selected);
     if at < 0 || at >= state.shown.count return;
@@ -257,11 +271,13 @@ palette_key :: (data: *void, overlay: *Overlay, event: Input_Event) -> bool {
 
     if event.key == .ARROW_DOWN {
         set(state.selected, min(peek(state.selected) + 1, state.shown.count - 1));
+        preview_selected(state);
         return true;
     }
 
     if event.key == .ARROW_UP {
         set(state.selected, max(peek(state.selected) - 1, 0));
+        preview_selected(state);
         return true;
     }
 

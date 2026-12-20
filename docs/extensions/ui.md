@@ -169,7 +169,7 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 
 ## Command palette
 
-`command_palette(ui, commands, options)` opens a field over a list of `Palette_Command` (`label`, `shortcut`, `icon`, `on_run`). Typing keeps the commands whose label holds the typed letters in order (`palette_match`), Up and Down move the highlight, Enter or a click runs it after the palette closes, and Escape or a click outside closes it. `Palette_Options` sets the prompt, the number of lines and a close handler.
+`command_palette(ui, commands, options)` opens a field over a list of `Palette_Command` (`label`, `shortcut`, `icon`, `on_run`, `on_preview`). Typing keeps the commands whose label holds the typed letters in order (`palette_match`), Up and Down move the highlight, Enter or a click runs it after the palette closes, and Escape or a click outside closes it. `on_preview` runs when the arrow keys or typing highlight a command, before it is chosen, so a choice such as a colour theme can show itself; the close handler, which runs before the chosen command, puts things back. `Palette_Options` sets the prompt, the number of lines, the line highlighted on opening (`selected`, which does not preview) and the close handler.
 
 ## Icons
 
