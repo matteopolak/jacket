@@ -77,6 +77,7 @@ Incremental builds in plain folders.
 
 #### Tools and editors
 
+- `jailsp` no longer reports an ambiguous overload on a call with an argument of unknown type.
 - The editor example no longer redraws on every poll of the language server.
 - The editor example's Problems pane no longer opens by itself when diagnostics appear.
 - The language server reports an error typed into a build program that ran before, and drops it when removed.

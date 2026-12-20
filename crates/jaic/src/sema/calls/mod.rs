@@ -646,6 +646,16 @@ impl Compiler {
             ambiguous = before == best.len() || self.order_candidates(&mut best);
         }
 
+        // An argument whose type is not known (its declaration failed, and says why) fits every
+        // candidate alike, so it cannot say which one the call means.
+        let unknown_argument = args
+            .iter()
+            .any(|a| a.op.as_ref().is_some_and(|op| self.is_stand_in(op.ty())));
+
+        if ambiguous && unknown_argument {
+            return Ok((best.swap_remove(0), true));
+        }
+
         if ambiguous {
             let rank = self.candidate_rank(&best[0]);
             let caller = self.scope(scope).module;
