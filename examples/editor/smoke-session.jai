@@ -467,7 +467,7 @@ run_smoke :: (gpu_frame: bool = false) {
     // The tree lists the folder, and clicking an entry opens it in a tab.
     check(find_label(*ui, "file hello.jai") != null, "tree lists hello.jai");
     check(find_label(*ui, "file notes.txt") != null, "tree lists notes.txt");
-    check(find_label(*ui, "No file open, how about:") != null, "empty state before opening");
+    check(find_label(*ui, "No file open") != null, "empty state before opening");
 
     click(*ui, find_label(*ui, "file hello.jai"));
     step(*ui);

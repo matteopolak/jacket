@@ -205,6 +205,45 @@
         });
     }
 
+    folders_read_like_files :: () {
+        ui := headless(.{ width = 400, height = 300 });
+
+        defer free(*ui);
+
+        files: Files;
+
+        start_tree(*ui, *files);
+        frame(*ui);
+
+        folder := find_label(*ui, "folder src");
+        file := find_label(*ui, "file main.jai");
+        name := folder.children[folder.children.count - 1];
+        other := file.children[file.children.count - 1];
+
+        expect(name.text_style.font == weighted(.SANS, .REGULAR));
+        expect(name.text_style.font == other.text_style.font);
+        expect_equal(name.text_style.color, other.text_style.color);
+        expect_equal(name.text_style.color, default_theme().text);
+    } @test
+
+    the_active_tab_has_a_pill_and_no_accent_rule :: () {
+        ui := headless(.{ width = 400, height = 100 });
+
+        defer free(*ui);
+
+        docs: Docs;
+
+        start_tabs(*ui, *docs);
+        frame(*ui);
+        frame(*ui);
+
+        active := find_label(*ui, "a.txt");
+        other := find_label(*ui, "b.jai");
+
+        expect_equal(active.style.highlight.a, 0.0);
+        expect(active.style.background.a > other.style.background.a);
+    } @test
+
     tabs_select_close_and_report_right_clicks :: () {
         ui := headless(.{ width = 400, height = 100 });
 

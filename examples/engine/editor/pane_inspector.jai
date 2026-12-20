@@ -353,7 +353,7 @@ inspector_body :: (ed: *Editor) {
             .{ label = "Select All", icon = .SELECT, shortcut = "Ctrl+A", on_select = handler(ed, select_all) }
         ];
 
-        empty_state("Nothing selected, how about:", actions, .{ icon = .SELECT });
+        empty_state("Nothing selected", actions, .{ icon = .SELECT });
         return;
     }
 

@@ -52,13 +52,13 @@ opening_a_file_shows_its_tab_text_and_status :: (t: *Test) {
     }
 
     mounted(*ui, *ed, root);
-    expect(find_label(*ui, "No file open, how about:") != null);
+    expect(find_label(*ui, "No file open") != null);
     expect(find_label(*ui, "file a.txt") != null);
 
     click(*ui, find_label(*ui, "file a.txt"));
     frame(*ui);
 
-    expect(find_label(*ui, "No file open, how about:") == null);
+    expect(find_label(*ui, "No file open") == null);
     expect_equal(find_tab(*ui, "a.txt").value, "selected");
     expect_equal(find_role(*ui, .TEXT_EDITOR).value, "");
     expect(find_label(*ui, "Ln 1, Col 1") != null);
@@ -1509,7 +1509,7 @@ a_layout_saved_before_editor_groups_had_their_own_tree_still_loads :: (t: *Test)
 
     expect_equal(split_count(*ed.groups), 1);
     expect(dock_is_open(ed.dock, "files") && dock_is_open(ed.dock, "editor"));
-    expect(find_label(*ui, "No file open, how about:") != null);
+    expect(find_label(*ui, "No file open") != null);
 } @test
 
 an_unusable_saved_shape_leaves_one_group :: (t: *Test) {
@@ -1634,7 +1634,7 @@ split_groups_come_back_with_their_open_files :: (t: *Test) {
     expect_equal(group_tabs(*ed, 1), "e.txt c.txt");
     expect_equal(find_document(*ed, peek(ed.shown[0])).name, "b.txt");
     expect_equal(find_document(*ed, peek(ed.shown[1])).name, "c.txt");
-    expect(find_label(*ui, "No file open, how about:") == null);
+    expect(find_label(*ui, "No file open") == null);
 } @test
 
 a_file_deleted_between_runs_is_not_reopened :: (t: *Test) {
@@ -1701,7 +1701,7 @@ a_split_saved_without_files_loads_as_one_group :: (t: *Test) {
     frame(*ui);
 
     expect_equal(split_count(*ed.groups), 1);
-    expect(find_label(*ui, "No file open, how about:") != null);
+    expect(find_label(*ui, "No file open") != null);
 } @test
 
 files_saved_for_another_folder_are_not_opened :: (t: *Test) {

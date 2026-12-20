@@ -185,12 +185,12 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 
 ## Empty states
 
-A pane with nothing to show says so with a small title and a list of things to do, never a large icon over a title over a muted subtitle. `empty_state(title, actions, options)` draws the title (with an optional small icon, `Empty_State_Options.icon`) above one row for each `Empty_Action`: an icon, a label and the shortcut at the right (`shortcut` is only text; build it with the platform's modifier name). The block is left aligned and centred in the pane. Rows light up under the pointer, run `on_select` when clicked, and take the keyboard: Up, Down, Home and End move, Enter and Space run. With `Empty_State_Options.focus` the first row gets the keyboard when nothing else has it.
+A pane with nothing to show says so with a small title and a list of things to do, never a large icon over a title over a muted subtitle. `empty_state(title, actions, options)` draws the title (with an optional small icon, `Empty_State_Options.icon`) above one row for each `Empty_Action`: an icon, a label and the shortcut at the right (`shortcut` is only text; build it with the platform's modifier name). The block is a quiet placeholder, left aligned and centred in the pane: the title, icons, labels and shortcut chips rest in the muted colour, with room between the title and the first row. A row comes forward to the text colour and a soft background under the pointer or when the keyboard moves to it, runs `on_select` when clicked, and take the keyboard: Up, Down, Home and End move, Enter and Space run. With `Empty_State_Options.focus` the first row gets the keyboard when nothing else has it.
 
 A pane with no useful action uses `empty_note(text)`, one muted line:
 
 ```jai
-empty_state("No file open, how about:", .[.{ label = "Open File…", icon = .FILE, shortcut = "Ctrl+O", on_select = open_file }], .{ icon = .FILE });
+empty_state("No file open", .[.{ label = "Open File…", icon = .FILE, shortcut = "Ctrl+O", on_select = open_file }], .{ icon = .FILE });
 empty_note("No messages");
 ```
 
@@ -250,7 +250,7 @@ Text has three sizes and two weights, so a screen reads in levels instead of one
 | --- | --- | --- |
 | Caption | `caption_size` (11) | shortcut chips, section labels in a hover popup |
 | Body | `font_size` (13) | labels, file names, menus, tab titles |
-| Title | `title_size` (15), semibold | pane headers, the project name over a file tree, the empty-state title |
+| Title | `title_size` (15), semibold | pane headers, the project name over a file tree |
 
 `Text_Options.weight` is `.REGULAR` or `.SEMIBOLD` (see [Font](font.md) for how a face is found). Text colours go from `text_strong` (titles and what is current: the open tab, a selected row, error counts) through `text` (body) and `text_secondary` (tabs that are not open, status text) to `text_muted` (hints, line numbers); `Text_Options` has `strong`, `secondary`, `muted` and `accent` to pick one, and `shortcut_chip(text)` draws a shortcut as a keycap. The accent colour marks what is current or primary: the open tab's top rule (`Node_Style.highlight_width` sets its thickness), the wash `accent_soft` behind a selected row, the highlighted line in a palette or menu, the letters a palette query matched, empty-state icons and the language in the status bar. Folders in a tree are semibold, files regular, and `file_tint(name)` colours a file's icon by its type. Every bundled theme sets `text_strong`, `text_secondary` and `accent_soft`; `gen_themes.py` mixes them from the palette's text, muted and accent colours.
 

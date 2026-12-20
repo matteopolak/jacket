@@ -188,23 +188,36 @@ Text_Options :: struct {
 // frame(*ui);
 // assert(find_label(*ui, "Cmd+P") != null);
 // ```
-shortcut_chip :: (text: string) -> *Node {
+shortcut_chip :: (text: string, quiet: bool = false) -> *Node {
     chip := begin_container(.HORIZONTAL, .GROUP, .{ padding_x = 5, padding_y = 1, align = .CENTER });
 
     defer end_container(context.ui);
 
-    bind(chip, chip, (chip: *Node, node: *Node) {
-        t := theme();
-        style := node.style;
+    if quiet {
+        bind(chip, chip, (chip: *Node, node: *Node) {
+            t := theme();
+            style := node.style;
 
-        style.radius = t.radius_small;
-        style.background = with_alpha(t.text, 0.07);
-        style.border = t.border_width;
-        style.border_color = t.outline;
-        set_style(node, style);
-    });
+            style.radius = t.radius_small;
+            style.background = with_alpha(t.text, 0.035);
+            style.border = t.border_width;
+            style.border_color = with_alpha(t.text, 0.06);
+            set_style(node, style);
+        });
+    } else {
+        bind(chip, chip, (chip: *Node, node: *Node) {
+            t := theme();
+            style := node.style;
 
-    label(text, .{ size = caption_size(), secondary = true });
+            style.radius = t.radius_small;
+            style.background = with_alpha(t.text, 0.07);
+            style.border = t.border_width;
+            style.border_color = t.outline;
+            set_style(node, style);
+        });
+    }
+
+    label(text, .{ size = caption_size(), secondary = !quiet, muted = quiet });
 
     return chip;
 }
@@ -1157,7 +1170,6 @@ icon_list_item :: (text: string, selected: Flag, options: List_Item_Options) -> 
     look.selected = selected;
     look.indent = options.indent;
     look.container = true;
-    look.folder = options.disclosure == .OPEN || options.disclosure == .CLOSED;
     bind(node, look, list_item_look);
 
     parts := scoped_new(List_Item_Parts);
@@ -1174,14 +1186,14 @@ icon_list_item :: (text: string, selected: Flag, options: List_Item_Options) -> 
 
     caption := label(text);
 
-    // A selected row reads strongest; a folder is heavier than the files in it.
+    // A selected row reads strongest; folders and files share one weight and colour.
     bind(caption, look, (look: *List_Item_Look, caption: *Node) {
         t := theme();
         style := caption.text_style;
         selected := read_flag(look.selected);
 
-        style.color = ifx selected || look.folder then t.text_strong else t.text;
-        style.font = weighted(.SANS, ifx look.folder then Font_Weight.SEMIBOLD else .REGULAR);
+        style.color = ifx selected then t.text_strong else t.text;
+        style.font = weighted(.SANS, .REGULAR);
         set_text_style(caption, style);
     });
 
@@ -1286,7 +1298,6 @@ List_Item_Look :: struct {
     selected: Flag;
     indent: float;
     container: bool; // an icon row: the caption is its own node
-    folder: bool; // a row that expands: its caption is heavier
 }
 
 Tab_Look :: struct {
@@ -1492,7 +1503,7 @@ list_item_look :: (look: *List_Item_Look, node: *Node) {
     set_value(node, ifx selected then "selected" else "");
 }
 
-// A tab is its caption with room around it. The active one sits on a soft pill and has the text
+// A tab is its caption with room around it. The active one sits on a soft pill and has the strong text
 // colour; the others are muted, and the pointer lifts their text and shows a fainter pill.
 tab_look :: (look: *Tab_Look, node: *Node) {
     t := theme();
@@ -1504,8 +1515,6 @@ tab_look :: (look: *Tab_Look, node: *Node) {
     style.padding_y = t.tab_padding - 3; // with the bar's own padding, as tall as a plain tab row
     style.gap = t.tab_padding - 2;
     style.radius = t.radius_small + 1;
-    style.highlight = ifx active then t.accent else Color.{};
-    style.highlight_width = 2;
     style.background = ifx active then with_alpha(t.text, 0.075) else with_alpha(t.text, 0.04 * hover);
 
     set_style(node, style);

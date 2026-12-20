@@ -1018,7 +1018,7 @@ build_empty_state :: (ed: *Editor) {
         .{ label = "Command Palette", icon = .SEARCH, shortcut = letter_shortcut(#char "P", true), on_select = handler(ed, open_palette) }
     ];
 
-    empty_state("No file open, how about:", actions, .{ icon = .FILE, focus = true });
+    empty_state("No file open", actions, .{ icon = .FILE, focus = true });
 }
 
 Input_Watch :: struct {

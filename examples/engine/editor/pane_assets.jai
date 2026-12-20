@@ -557,7 +557,7 @@ grid_row :: (ed: *Editor, item: *Each_Item) {
             }) }
         ];
 
-        empty_state("Nothing here yet, how about:", actions, .{ icon = .FOLDER });
+        empty_state("Nothing here yet", actions, .{ icon = .FOLDER });
         return;
     }
 

@@ -2,6 +2,7 @@
 #if OS != .WASM {
     #import "Basic";
     #import "Input";
+    #import "Extensions/Color";
     #import "Extensions/Testing";
     #import "Extensions/UI";
 
@@ -29,7 +30,7 @@
                 }) }
             ];
 
-            empty_state("No file open, how about:", actions, .{ icon = .FILE, focus = p.focus });
+            empty_state("No file open", actions, .{ icon = .FILE, focus = p.focus });
         });
 
         frame(ui);
@@ -51,7 +52,7 @@
 
         start_empty(*ui, *probe);
 
-        expect(find_label(*ui, "No file open, how about:") != null);
+        expect(find_label(*ui, "No file open") != null);
 
         new_row := find_label(*ui, "New File");
         folder_row := find_label(*ui, "Open Folder…");
@@ -68,7 +69,51 @@
         expect(find_label(*ui, "Ctrl+N").rect.x > find_label(*ui, "New File").children[1].rect.x + 40);
 
         // The block is left aligned: the title starts where the rows' icons start, not centred over them.
-        expect(find_label(*ui, "No file open, how about:").rect.x < new_row.rect.x + new_row.rect.w / 2);
+        expect(find_label(*ui, "No file open").rect.x < new_row.rect.x + new_row.rect.w / 2);
+    } @test
+
+    the_title_has_room_above_the_rows :: () {
+        ui := headless(.{ width = 500, height = 400 });
+        probe: Empty_Probe;
+
+        defer free(*ui);
+        defer array_free(probe.ran);
+
+        start_empty(*ui, *probe);
+
+        title := find_label(*ui, "No file open");
+        row := find_label(*ui, "New File");
+
+        expect(row.rect.y - (title.rect.y + title.rect.h) >= 2 * default_theme().gap);
+    } @test
+
+    the_state_rests_muted_and_a_row_comes_forward_on_hover_or_focus :: () {
+        ui := headless(.{ width = 500, height = 400 });
+        probe: Empty_Probe;
+
+        defer free(*ui);
+        defer array_free(probe.ran);
+
+        start_empty(*ui, *probe);
+
+        t := default_theme();
+        title := find_label(*ui, "No file open");
+        row := find_label(*ui, "New File");
+        folder_row := find_label(*ui, "Open Folder…");
+
+        // The title and the rows rest muted, nothing is accent coloured, and the title is body size and weight.
+        expect_equal(title.text_style.color, t.text_muted);
+        expect_equal(title.text_style.size, t.font_size);
+        expect(title.text_style.font == weighted(.SANS, .REGULAR));
+        expect_equal(luminance(row.children[1].text_style.color), luminance(t.text_muted));
+
+        resting := row.children[1].text_style.color;
+
+        send_mouse_move(*ui, row.rect.x + 6, row.rect.y + row.rect.h / 2);
+        for 1..6 frame(*ui);
+
+        expect(luminance(find_label(*ui, "New File").children[1].text_style.color) > luminance(resting));
+        expect_equal(luminance(find_label(*ui, "Open Folder…").children[1].text_style.color), luminance(resting));
     } @test
 
     a_click_runs_the_rows_action :: () {
@@ -107,6 +152,32 @@
 
         expect(find_label(*ui, "New File").style.background.a > 0);
         expect_equal(find_label(*ui, "Open Folder…").style.background.a, 0.0);
+    } @test
+
+    a_row_with_the_keyboard_comes_forward :: () {
+        ui := headless(.{ width = 500, height = 400 });
+        probe: Empty_Probe;
+
+        defer free(*ui);
+        defer array_free(probe.ran);
+
+        start_empty(*ui, *probe, true);
+
+        for 1..6 frame(*ui);
+
+        // The row that took the keyboard at the start is not lit until the keyboard moves.
+        resting := luminance(find_label(*ui, "New File").children[1].text_style.color);
+
+        expect_equal(resting, luminance(default_theme().text_muted));
+
+        key(*ui, .ARROW_DOWN);
+        frame(*ui);
+        frame(*ui);
+        frame(*ui);
+        frame(*ui);
+
+        expect(luminance(find_label(*ui, "Open Folder…").children[1].text_style.color) > resting);
+        expect_equal(luminance(find_label(*ui, "New File").children[1].text_style.color), resting);
     } @test
 
     the_arrow_keys_move_between_rows_and_enter_runs_one :: () {
