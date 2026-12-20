@@ -64,6 +64,34 @@ def darwin_task_times():
 TASK_TIMES = darwin_task_times()
 
 
+def darwin_instructions():
+    """A reader of the instructions a process has executed so far (`ri_instructions` of
+    `proc_pid_rusage(RUSAGE_INFO_V4)`), by pid on macOS. None elsewhere or when libproc cannot be loaded.
+    The count does not depend on the machine's load, which is why probes report it beside the time."""
+    if sys.platform != 'darwin':
+        return None
+    try:
+        import ctypes
+        import ctypes.util
+
+        libproc = ctypes.CDLL(ctypes.util.find_library('proc') or '/usr/lib/libproc.dylib')
+        libproc.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+        uuid_words, instructions_word = 2, 29  # rusage_info_v4: a 16-byte uuid, then counters; ri_instructions is the 30th
+
+        def read(pid: int):
+            buffer = (ctypes.c_uint64 * 64)()
+            if libproc.proc_pid_rusage(pid, 4, ctypes.byref(buffer)) != 0:
+                return None
+            return buffer[uuid_words + instructions_word]
+
+        return read
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
+TASK_INSTRUCTIONS = darwin_instructions()
+
+
 # ---------------------------------------------------------------------------------------- client
 
 class Timeout(Exception):
@@ -320,7 +348,8 @@ class Client:
         return memory[0] if memory else 0
 
     def sample(self) -> dict | None:
-        """The server's CPU seconds (user, system) and RSS now, or None when they cannot be read."""
+        """The server's CPU seconds (user, system), RSS and, on macOS, instructions executed now, or None when they
+        cannot be read."""
         pid = server_pid(self.process.pid)
         if self.job:
             user, kernel = self.job.cpu_seconds()
@@ -328,7 +357,10 @@ class Client:
         stat = Path(f'/proc/{pid}/stat')
         try:
             if TASK_TIMES and (times := TASK_TIMES(pid)):
-                return {'cpu_user': times[0], 'cpu_sys': times[1], 'rss_mib': times[2] / 2**20}
+                reading = {'cpu_user': times[0], 'cpu_sys': times[1], 'rss_mib': times[2] / 2**20}
+                if TASK_INSTRUCTIONS and (instructions := TASK_INSTRUCTIONS(pid)) is not None:
+                    reading['instructions'] = instructions
+                return reading
             if stat.exists():
                 fields = stat.read_text().rsplit(')', 1)[1].split()
                 ticks = os.sysconf('SC_CLK_TCK')
