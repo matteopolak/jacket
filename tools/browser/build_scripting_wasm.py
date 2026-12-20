@@ -10,6 +10,9 @@ import json
 import os
 import shutil
 import subprocess
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from cargo_build_paths import checked_directory, configured_target_directory, pinned_cargo_command
 from toolkit.hashing import sha256_file

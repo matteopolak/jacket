@@ -10,9 +10,9 @@ nothing from there is copied.
 A benchmark is named `WORKLOAD__LIBRARY` (for example `decode_api__jacket`); the report groups the
 results by workload, one column per library.
 
-    PYTHONPATH=tools python3 tools/bench/library_compare.py json --out target/compare/json.md
-    PYTHONPATH=tools python3 tools/bench/library_compare.py regex -- -E 'log_'
-    PYTHONPATH=tools python3 tools/bench/library_compare.py csv --libraries jacket,jaicsv --update-docs
+    python3 tools/bench/library_compare.py json --out target/compare/json.md
+    python3 tools/bench/library_compare.py regex -- -E 'log_'
+    python3 tools/bench/library_compare.py csv --libraries jacket,jaicsv --update-docs
 
 `--update-docs` rewrites the results block of the comparison's page (see `bench/doc_results.py`).
 """
@@ -29,6 +29,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench import quiet
 from bench.cmd_compile import install_reads
 from bench.dialects import parse_compiler

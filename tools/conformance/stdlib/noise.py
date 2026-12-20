@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the expected values for the Extensions/Noise tests, computed without the module.
 
-    PYTHONPATH=tools python3 tools/conformance/stdlib/noise.py [--output FILE]
+    python3 tools/conformance/stdlib/noise.py [--output FILE]
 
 Three sources, all in float64 with the Python standard library only:
 
@@ -42,6 +42,9 @@ import re
 import struct
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from generators import exact_math
 from repo_output import output_dir
 from toolkit.repo import ROOT

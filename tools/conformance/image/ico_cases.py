@@ -3,11 +3,15 @@
 bitmaps, each with the RGBA pixels a decoder must return. The files are built here from the
 ICO and DIB format descriptions, independently of the Jai code.
 
-    PYTHONPATH=tools python3 tools/conformance/image/generate.py   # all three
+    python3 tools/conformance/image/generate.py   # all three
 """
 
 import struct
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 

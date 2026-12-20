@@ -4,5 +4,5 @@
 _llvm_env_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 while IFS='=' read -r _llvm_env_name _llvm_env_value; do
   export "$_llvm_env_name=$_llvm_env_value"
-done < <(PYTHONPATH="$_llvm_env_dir/.." python3 "$_llvm_env_dir/pins.py" llvm-env)
+done < <(python3 "$_llvm_env_dir/pins.py" llvm-env)
 unset _llvm_env_dir _llvm_env_name _llvm_env_value

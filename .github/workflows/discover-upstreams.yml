@@ -13,8 +13,6 @@ on:
         default: '30'
 permissions:
   contents: read
-env:
-  PYTHONPATH: ${{ github.workspace }}/tools
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -42,8 +40,7 @@ jobs:
             echo '## New Jai repositories'
             echo
             echo '```'
-            PYTHONPATH=tools/corpus:tools python3 -c \
-              'import json, discover_upstreams as d; print(d.render(json.load(open("discovered/discovered.json"))["repositories"]), end="")'
+            python3 tools/corpus/discover_upstreams.py --render discovered/discovered.json
             echo '```'
             if [ "$(jq .partial discovered/discovered.json)" = true ]; then
               echo

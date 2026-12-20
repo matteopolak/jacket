@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packages the PGO build in target/pgo/dist into jacket-$NAME (archive: .zip on Windows, .tar.gz elsewhere),
 # builds the native libraries and jaifmt into it, and exports ARCHIVE and PACKAGE_DIR through GITHUB_ENV.
-# Needs NAME (the matrix leg, e.g. linux-x64) and PYTHONPATH=tools; run from the checkout.
+# Needs NAME (the matrix leg, e.g. linux-x64); run from the checkout.
 set -eo pipefail
 exe=""
 if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi

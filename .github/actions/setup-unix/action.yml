@@ -37,9 +37,9 @@ runs:
       if: runner.os == 'macOS'
       shell: bash
       run: |
-        env_line="$(PYTHONPATH=tools python3 tools/ci/pins.py xcode-env)"
+        env_line="$(python3 tools/ci/pins.py xcode-env)"
         dir="${env_line#DEVELOPER_DIR=}"
-        [ -d "$dir" ] || { echo "Xcode $(PYTHONPATH=tools python3 tools/ci/pins.py get xcode) is not installed at $dir" >&2; ls /Applications | grep '^Xcode' >&2; exit 1; }
+        [ -d "$dir" ] || { echo "Xcode $(python3 tools/ci/pins.py get xcode) is not installed at $dir" >&2; ls /Applications | grep '^Xcode' >&2; exit 1; }
         echo "$env_line" >> "$GITHUB_ENV"
     - name: Install the pinned Rust toolchain
       shell: bash
@@ -104,7 +104,7 @@ runs:
     - name: Fetch the pinned test font
       if: inputs.font == 'true'
       shell: bash
-      run: echo "JAIC_TEST_FONT_PATH=$(PYTHONPATH=tools python3 -B tools/conformance/font/fetch.py)" >> "$GITHUB_ENV"
+      run: echo "JAIC_TEST_FONT_PATH=$(python3 -B tools/conformance/font/fetch.py)" >> "$GITHUB_ENV"
     - uses: ./.github/actions/rust-cache
       with:
         shared-key: ${{ inputs.rust-cache-key }}

@@ -4,7 +4,7 @@
 
 ## Finding a script
 
-[`tools/README.md`](../../../tools/README.md) lists every Python entry point with its one-line purpose and where it is called from. It is generated, so after adding, renaming or deleting a script, or changing which workflow runs it, run `PYTHONPATH=tools python3 tools/generators/generate_tools_index.py`. A script's purpose is the first line of its module docstring, so write one.
+[`tools/README.md`](../../../tools/README.md) lists every Python entry point with its one-line purpose and where it is called from. It is generated, so after adding, renaming or deleting a script, or changing which workflow runs it, run `python3 tools/generators/generate_tools_index.py`. A script's purpose is the first line of its module docstring, so write one.
 
 There is no single front-door script: [CI job selection](ci-job-selection.md) reads script paths out of the workflows' `run:` lines. Keep calling scripts by path.
 
@@ -53,7 +53,7 @@ Add a helper to `toolkit/` when a third script needs it, with a test in `toolkit
 
 ## Generated files
 
-Every generator of a checked-in file takes `--check` (exit 1 if the file differs). Edit a generator, rerun it without `--check`, commit both. `PYTHONPATH=tools python3 tools/generators/check_generated.py` runs them all (`--offline` skips the ones that download input). The C library bindings generator (`tools/bindings/generator/generate.py`) is not one of them: it needs a release `jaic`, libclang and MinGW-w64, so it is run by hand ([C library bindings](native-bindings.md)). It discovers generators by module-level literals:
+Every generator of a checked-in file takes `--check` (exit 1 if the file differs). Edit a generator, rerun it without `--check`, commit both. `python3 tools/generators/check_generated.py` runs them all (`--offline` skips the ones that download input). The C library bindings generator (`tools/bindings/generator/generate.py`) is not one of them: it needs a release `jaic`, libclang and MinGW-w64, so it is run by hand ([C library bindings](native-bindings.md)). It discovers generators by module-level literals:
 
 ```python
 OUTPUTS = ["stdlib/Basic/powers-of-five.jai"]   # required: repo-relative files it writes
@@ -74,19 +74,24 @@ Any script under `tools/` that defines `OUTPUTS` is run, and a script in `tools/
 ## Adding a tool
 
 1. Put it in its subsystem's folder; name tests `test_<thing>.py` next to it.
-2. Import across folders qualified (`from toolkit.download import fetch`); the top-level helpers stay bare. A module other folders import is imported qualified by its siblings too, so there is one copy in `sys.modules`. No `sys.path` code.
-3. Find the repo root with `Path(__file__).resolve().parents[2]` for `tools/<folder>/x.py`.
+2. Import across folders qualified (`from toolkit.download import fetch`); the top-level helpers stay bare. A module other folders import is imported qualified by its siblings too, so there is one copy in `sys.modules`.
+3. Find the repo root with `toolkit.repo.ROOT`.
 4. Reference it by full path in workflows, the Justfile, docs and `ci_changes.py` filters.
 
 ## Module path
 
-Scripts import folder-qualified, which needs `tools/` on `PYTHONPATH`. The `justfile`, every workflow (`env:`), both hooks and `run_tests.py` set it. By hand:
+Python puts a script's own folder on `sys.path`, not `tools/`. A script in a `tools/` subfolder that imports `toolkit`, `repo_output` or another folder's package (directly, or through a sibling module) starts with one statement above those imports:
 
-```sh
-PYTHONPATH=tools python3 tools/<folder>/x.py
+```python
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 ```
 
-Without it the first import fails with `No module named 'toolkit'`.
+It adds `tools/` after the script's own folder, whatever the depth, so every script runs as `python3 tools/<folder>/x.py` from any folder, with no environment variable and no install step. `python3 tools/ci/check_tool_bootstrap.py` lists scripts that need the statement and lack it; `--fix` adds it. The check runs with the other repository checks and also fails on any file that names the retired import-path environment variable.
+
+Tests are not scripts: `tools/run_tests.py` runs each folder through `tools/discover_tests.py`, which sits in `tools/` and so has it on the path. Run one file by hand with `python3 tools/run_tests.py -p tools/<folder>/test_x.py`.
 
 ## Environment and Python versions
 

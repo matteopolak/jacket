@@ -5,8 +5,8 @@
 Only what a user sees has to agree: diagnostics and their order, `-check` output, program behaviour, language-server answers. IR and machine code of a parallel compile may differ between runs; byte-identical artifacts are promised only for `-threads 1`.
 
 ```sh
-PYTHONPATH=tools python3 tools/differential/determinism.py --jaic target/release/jaic positive negative regressions semantics
-PYTHONPATH=tools python3 tools/differential/determinism.py --jaic target/release/jaic --scramble 1,2 regressions
+python3 tools/differential/determinism.py --jaic target/release/jaic positive negative regressions semantics
+python3 tools/differential/determinism.py --jaic target/release/jaic --scramble 1,2 regressions
 ```
 
 CI runs the full set with `--scramble 1,2` nightly (`determinism.yml`), split into `--shard`s.
@@ -41,6 +41,6 @@ CI runs the full set with `--scramble 1,2` nightly (`determinism.yml`), split in
 
 `tools/differential/test_determinism.py` pins the emitter's global-name format and
 the normalization boundary. Run it with
-`PYTHONPATH=tools python3 -m unittest differential.test_determinism`. When changing
+`python3 tools/run_tests.py -p tools/differential/test_determinism.py`. When changing
 LLVM symbol naming, update this matcher and the artifact tests together; do not
 add affected programs to `HOST_ADDRESS_CASES` just to bypass comparison.

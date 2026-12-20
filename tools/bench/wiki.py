@@ -5,7 +5,7 @@
     python3 tools/bench/wiki.py render WIKI_DIR            # write WIKI_DIR/Benchmarks.md from WIKI_DIR/benchmarks/*.json
     python3 tools/bench/wiki.py publish RESULT.json        # clone the wiki, store the file, regenerate the page, push
 
-Run with `tools/` on PYTHONPATH. `publish` reads a token from GH_TOKEN or GITHUB_TOKEN. See docs/maintainers/tools/wiki-benchmarks.md.
+`publish` reads a token from GH_TOKEN or GITHUB_TOKEN. See docs/maintainers/tools/wiki-benchmarks.md.
 Exit status: 0 done (or nothing to change), 1 the recording had failed workloads, 2 the wiki could not be updated.
 """
 from __future__ import annotations
@@ -20,6 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench import wiki_page, wiki_record, wiki_release
 
 WIKI_URL = 'https://github.com/matteopolak/jacket.wiki.git'

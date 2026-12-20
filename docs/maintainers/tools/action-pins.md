@@ -9,7 +9,7 @@ uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 ## Checking the pins
 
 ```
-PYTHONPATH=tools python3 tools/ci/check_action_pins.py
+python3 tools/ci/check_action_pins.py
 ```
 
 It reads every `uses:` in `.github/workflows/*.yml` and `.github/actions/*/action.yml` (local `./` uses are skipped) and asks the GitHub API about each repository. A pin fails when:
@@ -32,7 +32,7 @@ It also lists pins with a newer stable release that is at least 14 days old, and
 ## Updating the pins
 
 ```
-PYTHONPATH=tools python3 tools/ci/check_action_pins.py --update
+python3 tools/ci/check_action_pins.py --update
 ```
 
 This rewrites the SHA and comment of each outdated pin, in every file where the action appears, to the newest release at least 14 days old. A new major version is applied too, so read the diff. Commit it as `ci: update pinned actions`.

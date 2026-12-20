@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the pinned Python peer against the Jai client and server and compare echo performance.
 
-Example: PYTHONPATH=tools python3.14 tools/conformance/websocket/interop.py --binary /tmp/ws-bench --output /tmp/ws-run
+Example: python3.14 tools/conformance/websocket/interop.py --binary /tmp/ws-bench --output /tmp/ws-run
 Build stdlib/Extensions/WebSocket/tests/support/peer.jai with the prebuilt jaic before running; the runner never builds.
 """
 import argparse
@@ -14,6 +14,7 @@ import statistics
 import sys
 import time
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from ci.pins import load
 from toolkit.test_data import source
 from fetch import fetch

@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir  # noqa: E402
 DEFAULT_CACHE = str(output_dir("protobuf-schemas"))
 DEFAULT_OUT = str(output_dir("protobuf-schemas-out"))

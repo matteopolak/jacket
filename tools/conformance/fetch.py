@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The one entry point for fetching the published test data (docs/maintainers/tools/test-data.md).
 
-    PYTHONPATH=tools python3 tools/conformance/fetch.py list        # the suites
-    PYTHONPATH=tools python3 tools/conformance/fetch.py json csv    # some of them
-    PYTHONPATH=tools python3 tools/conformance/fetch.py all         # every suite the stdlib tests read
+    python3 tools/conformance/fetch.py list        # the suites
+    python3 tools/conformance/fetch.py json csv    # some of them
+    python3 tools/conformance/fetch.py all         # every suite the stdlib tests read
 
 Each suite's pin is in `tools/test-data.toml`; the module named below turns the download into the files the tests
 read under `target/`. `tools/portable/build_portable.py data` fetches `all`. Suites with their own options (`gltf`

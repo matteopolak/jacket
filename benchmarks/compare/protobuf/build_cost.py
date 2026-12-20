@@ -14,7 +14,7 @@ The community sources are third-party and unreviewed: every build, the generator
 inside `bench.sandbox.Sandbox` (no network, writes only to a scratch copy of `build_cost/`), as in
 tools/bench/library_compare.py.
 
-    PYTHONPATH=tools python3 benchmarks/compare/protobuf/build_cost.py --out target/compare/protobuf-build.md
+    python3 benchmarks/compare/protobuf/build_cost.py --out target/compare/protobuf-build.md
 """
 from __future__ import annotations
 
@@ -28,8 +28,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / 'tools'))
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.library_compare import machine, native_libraries, sandbox_for  # noqa: E402
 from bench.sandbox import environment  # noqa: E402
 from toolkit.repo import cargo_binary  # noqa: E402

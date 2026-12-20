@@ -28,7 +28,7 @@ main :: () {
 
     assert(errors.count == 1, "%", errors);
     assert(contains(errors[0], "no longer exists"), "%", errors[0]);
-    assert(contains(errors[0], "PYTHONPATH=tools python3 tools/developer_checks/build_developer_bindings.py"), "%", errors[0]);
+    assert(contains(errors[0], "python3 tools/developer_checks/build_developer_bindings.py"), "%", errors[0]);
     print("recorded tool path passed\n");
 }
 

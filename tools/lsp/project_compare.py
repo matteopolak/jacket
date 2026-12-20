@@ -27,6 +27,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.lsp_client import Client, MemoryLimit, ServerExited, Timeout, capabilities, file_uri
 from corpus import upstream_manifest, upstream_sandbox
 from lsp import compare

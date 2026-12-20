@@ -15,8 +15,6 @@ permissions:
 env:
   # The compiler built here has no stdlib beside it; it uses the checkout's.
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
   CARGO_INCREMENTAL: '0'
 concurrency:
   group: ${{ github.workflow }}
@@ -30,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run the wiki tests
-        run: python3 -m unittest discover -s tools/wiki
+        run: python3 tools/discover_tests.py -s tools/wiki
       - name: Install the pinned Rust toolchain
         run: python3 tools/ci/install_pinned.py rust
       - uses: ./.github/actions/rust-cache

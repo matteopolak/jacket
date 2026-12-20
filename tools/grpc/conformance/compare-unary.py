@@ -4,7 +4,7 @@ Build all three providers first, then run under the shared exclusive quiet gate.
 Each timed sample uses the same 271828-byte request and 314159-byte zero response,
 a reused channel, identical payload/status checks and a nanosecond client timer.
 Only recorded per-call elapsed time is scored; first calls are retained separately.
-Example: PYTHONPATH=tools python tools/grpc/conformance/compare-unary.py --help
+Example: python tools/grpc/conformance/compare-unary.py --help
 """
 
 import argparse
@@ -17,6 +17,9 @@ import statistics
 import subprocess
 import time
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.sandbox import Sandbox, environment
 from toolkit.repo import ROOT as repo
 

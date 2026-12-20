@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write every `Sources:` line of the standard library from the citation manifests.
 
-    PYTHONPATH=tools python3 tools/sources/generate_sources.py            # write
-    PYTHONPATH=tools python3 tools/sources/generate_sources.py --check    # list what would change, exit 1 if any
+    python3 tools/sources/generate_sources.py            # write
+    python3 tools/sources/generate_sources.py --check    # list what would change, exit 1 if any
 
 The last line of the doc comment of a public declaration is
 
@@ -26,6 +26,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import citations as cs
 from sources import declarations, exclusions
 from sources.media import locator_problem

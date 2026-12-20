@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the expected values for the Extensions/Linear tests, computed without the module.
 
-    PYTHONPATH=tools python3 tools/conformance/stdlib/linear.py [--output FILE]
+    python3 tools/conformance/stdlib/linear.py [--output FILE]
 
 Determinants, inverses and products of integer matrices are exact (`fractions.Fraction`). Rotations
 come from products of single-axis rotation matrices and Hamilton products of single-axis
@@ -20,6 +20,9 @@ import random
 from fractions import Fraction
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from generators import exact_math
 from repo_output import output_dir
 

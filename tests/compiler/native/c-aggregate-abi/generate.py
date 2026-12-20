@@ -7,7 +7,7 @@ result and as an argument), and pass_ / passtail_ / passfar_ / passd_ (C calls a
 callback with the struct as an argument: first among few arguments, after five integers, after
 seven integers, and after eight doubles). A shape marked big is only returned.
 
-Run from the repository root: PYTHONPATH=tools python3 tests/compiler/native/c-aggregate-abi/generate.py
+Run from the repository root: python3 tests/compiler/native/c-aggregate-abi/generate.py
 The output is formatted with the repository's jaifmt (the pre-commit hook requires it); build it first:
 $CARGO_TARGET_DIR/debug/jaic jaifmt/main.jai -exe $CARGO_TARGET_DIR/jaifmt -quiet
 Options: --formatter PATH picks another jaifmt, --out DIR writes the two fixture folders under DIR
@@ -18,6 +18,9 @@ import os
 import subprocess
 import sys
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT, jaifmt_path
 
 SCALARS = {

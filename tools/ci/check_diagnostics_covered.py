@@ -23,6 +23,9 @@ The untested codes recorded in `tools/ci/untested_codes.txt` are the known gap; 
 import argparse
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT, git_files
 
 CATALOG = "crates/jaic-syntax/src/diagnostics/catalog.rs"

@@ -15,6 +15,9 @@ import subprocess
 
 from semantic import semantic_equal, settings_projection
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 

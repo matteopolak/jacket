@@ -21,7 +21,7 @@ Locally (needs `cargo install --locked cargo-llvm-cov` and `rustup component add
 ```sh
 cargo llvm-cov nextest --profile ci --html
 cargo llvm-cov report --lcov --output-path lcov.info
-PYTHONPATH=tools python3 tools/coverage/rust_cold.py
+python3 tools/coverage/rust_cold.py
 ```
 
 Generic and macro-expanded code counts once per instantiation. Percentages are a guide, not a gate.

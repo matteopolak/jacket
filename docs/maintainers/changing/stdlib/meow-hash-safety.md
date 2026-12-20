@@ -18,7 +18,7 @@ The diagnostic driver selects an AES-capable x64 host. An ARM portable pass does
 After building `jaic`, run this on Linux x64:
 
 ```sh
-PYTHONPATH=tools python3 tools/meow/validate.py
+python3 tools/meow/validate.py
 ```
 
 It saves commands, exit codes and output under `target/meow-evidence`. It establishes the historical ASan overflow at the native hash callsite (`#expand` instructions inherit callsite debug locations), then runs native suites at O0 and O2 with and without ASan. `CARGO_TARGET_DIR` selects the compiler build directory.
@@ -36,8 +36,8 @@ ASan must instrument the lowered SIMD memory loads, not merely be linked into th
 `tools/meow/benchmark.py` builds matched binaries with one compiler and copied stdlibs, replacing only the baseline finalizer from the pinned revision. Git must retain the pinned baseline. Inputs include padding for the old implementation. On a quiet x64 host:
 
 ```sh
-PYTHONPATH=tools python3 tools/meow/benchmark.py prepare --compiler target/debug/jaic --out /tmp/meow-benchmark
-PYTHONPATH=tools python3 tools/meow/benchmark.py run --out /tmp/meow-benchmark --execution-label 'native Linux x64; inspect instruction lowering'
+python3 tools/meow/benchmark.py prepare --compiler target/debug/jaic --out /tmp/meow-benchmark
+python3 tools/meow/benchmark.py run --out /tmp/meow-benchmark --execution-label 'native Linux x64; inspect instruction lowering'
 ```
 
 The default covers 16 boundary lengths, four offsets, two initial seeds and five one-shot, disjoint, edit and streaming modes. Each timed case hashes 5,000 times below 1 KiB, 2,000 times at 1 KiB, or four times at 1 MiB. One validated warmup pair precedes five interleaved measured pairs.

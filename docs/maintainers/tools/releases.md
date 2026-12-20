@@ -60,7 +60,7 @@ Our Rust code is built with profile-guided optimisation (`tools/dev/build_pgo.py
 - A failed step prints the last 16 KiB of its output (`--verbose` prints all). Any failed step (non-zero exit or timeout) stops the build before the optimised rebuild, so a broken workload can't ship a profile that misses code.
 - The `jailint` training lints `LINT_TRAINING_PATHS` (generic containers, format and parsing modules, time and compression code), a subset of the stdlib: the whole of it is too slow on the Intel macOS runner and bindings and generated code add volume, not coverage. Both lint steps pass `--allow-incomplete`: some stdlib tests insert data that `jacket test` generates first, and some regression programs deliberately do not compile fully. The second step runs the examples and compiler regressions.
 - To check process cleanup on Windows: `gh workflow run ci.yml --ref my-branch -f jobs=docs -f tier=fast -F pgo_processes=true` (runs `tools/ci/check_native_python.py` and the focused Python tests, without building the compiler).
-- Locally: `PYTHONPATH=tools python3 tools/dev/build_pgo.py --jobs 4`. Options: `--llvm dynamic|static|lazy|none`, `--tpde` (x86-64 Linux; TPDE into `jaic`), `--bolt`, `--target`, `--out`, `--profile`. Tests: `tools/dev/test_build_pgo.py`.
+- Locally: `python3 tools/dev/build_pgo.py --jobs 4`. Options: `--llvm dynamic|static|lazy|none`, `--tpde` (x86-64 Linux; TPDE into `jaic`), `--bolt`, `--target`, `--out`, `--profile`. Tests: `tools/dev/test_build_pgo.py`.
 
 ## Release token
 

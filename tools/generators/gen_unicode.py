@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Generate compact normalization, segmentation, terminal column width, line breaking and bidi tables from the shared pinned UCD."""
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from generators.gen_regex_unicode import open_source, data_lines, parse_span, MAX_CP
 from toolkit.repo import ROOT
 from generators.jai_codegen import emit_generated, generator_parser

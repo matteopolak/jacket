@@ -10,9 +10,9 @@ The community servers are third-party and unreviewed, so the build and the run o
 nothing outside this machine's loopback interface is reachable, reads are limited to the system, the
 jacket install, the stdlib and the upstream sources, and writes to a scratch folder.
 
-    PYTHONPATH=tools python3 tools/bench/http_compare.py --out target/compare/http.md
-    PYTHONPATH=tools python3 tools/bench/http_compare.py --servers jacket --connections 1,64
-    PYTHONPATH=tools python3 tools/bench/http_compare.py --update-docs   # rewrites the block in docs/extensions/http-server.md
+    python3 tools/bench/http_compare.py --out target/compare/http.md
+    python3 tools/bench/http_compare.py --servers jacket --connections 1,64
+    python3 tools/bench/http_compare.py --update-docs   # rewrites the block in docs/extensions/http-server.md
 """
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ import threading
 import time
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.doc_results import caption, update_docs
 from bench.sandbox import environment
 from bench.library_compare import ROOT, COMPARE, default_jacket, machine, native_libraries, sandbox_for, scaled

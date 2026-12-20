@@ -97,7 +97,7 @@ The renderer builds a display list (`draw.jai`) of rectangles, glyph quads and c
 ### Testing image rendering
 
 ```sh
-PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-images --require-adapter
+python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-images --require-adapter
 ```
 
 This runs the real upload, shader, blending and readback in interpreted and compiled modes. It needs the native FreeType and wgpu-native libraries. Only a missing adapter exits 77; device and setup failures fail the test.

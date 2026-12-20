@@ -9,7 +9,6 @@ on:
 permissions:
   contents: read
 env:
-  PYTHONPATH: ${{ github.workspace }}/tools
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

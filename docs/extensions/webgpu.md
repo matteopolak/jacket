@@ -56,7 +56,7 @@ Natively, `webgpu_wait` loops `ProcessEvents`. In the browser, all threads share
 `generated.jai` declares the procedures `#foreign libwgpu`. `jaic -interp` loads the shared library from the native-libs directory ([native libraries](../maintainers/tools/native-libs.md)); built programs link the static one, with system libraries listed `link_always` in the per-OS files. Release archives ship wgpu-native ([releases](../tools/install.md)). In a checkout, run:
 
 ```sh
-PYTHONPATH=tools python3 tools/bindings/fetch_wgpu_native.py
+python3 tools/bindings/fetch_wgpu_native.py
 ```
 
 From a worktree, point `jaic` at the checkout's libraries:

@@ -29,9 +29,6 @@ on:
 permissions:
   contents: write
   actions: read
-env:
-  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
-  PYTHONPATH: ${{ github.workspace }}/tools
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false

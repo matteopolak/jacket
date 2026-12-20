@@ -12,13 +12,16 @@ and the code points that decoding gives, in hex, with each maximal subpart of an
 U+FFFD (the Unicode Standard's practice, also the WHATWG Encoding Standard's). The expected values come from
 Python's UTF-8 decoder, which follows that practice.
 
-Example: PYTHONPATH=tools python3 tools/conformance/utf8/fetch.py
+Example: python3 tools/conformance/utf8/fetch.py
 """
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import archive
 

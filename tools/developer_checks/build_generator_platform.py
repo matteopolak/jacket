@@ -5,6 +5,9 @@ import argparse
 from pathlib import Path
 import platform
 import subprocess
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.host import exe_name, require_tool
 from developer_checks import build_developer_bindings
 from developer_checks.dev_common import ROOT

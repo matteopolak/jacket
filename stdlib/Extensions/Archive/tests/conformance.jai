@@ -104,7 +104,7 @@
 
         root := tprint("%/archive-conformance", base);
 
-        require(file_exists(tprint("%/zip", root)), "run `PYTHONPATH=tools python3 tools/portable/build_portable.py data` first");
+        require(file_exists(tprint("%/zip", root)), "run `python3 tools/portable/build_portable.py data` first");
 
         for format: Archive_Format.[.ZIP, .TAR] {
             fixtures: [] Fixture = ifx format == .ZIP then cast([] Fixture) ZIP_FIXTURES else cast([] Fixture) TAR_FIXTURES;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The suite built with `-backend direct`: what passes, what fails, and what direct declines.
 
-Usage: PYTHONPATH=tools python3 tools/ci/direct_default.py --jaic PATH --platform PLATFORM [--parts LIST]
+Usage: python3 tools/ci/direct_default.py --jaic PATH --platform PLATFORM [--parts LIST]
        [--summary FILE] [--json FILE]
 
 Every part passes `-backend direct` through its runner's own options; nothing changes jaic's default.
@@ -41,6 +41,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT, stdlib_env
 
 PARTS = ["stdlib", "examples", "corpus", "regressions", "diff", "bench", "native", "qemu"]
@@ -178,7 +179,6 @@ def main() -> int:
         parser.error(f"unknown parts: {', '.join(sorted(unknown))}")
     jaic = args.jaic.resolve()
     env = {**os.environ, **stdlib_env()}
-    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(ROOT / "tools"), env.get("PYTHONPATH")]))
     results = {}
     found = []
     refused = collections.Counter()

@@ -5,7 +5,7 @@ Workflows that run on a timer (the nightly test tier, fuzzing, the differential 
 The `scheduled report` workflow (`.github/workflows/scheduled-report.yml`) rewrites the page with `tools/ci/scheduled_report.py` when one of those workflows finishes a scheduled run, daily at 12:17 UTC, and by hand. The new repositories come from the `discovered` artifact of the latest successful daily `discover upstreams` run, so the report makes no GitHub search calls; the section shows the date of that run, says when it is more than 3 days old, and says so when no result exists. Nothing else edits the page. A workflow counts when it has a `schedule:` trigger; the report workflow lists the same workflows under `workflow_run`, and `tools/ci/test_scheduled_report.py` fails when the two lists differ.
 
 ```sh
-GITHUB_REPOSITORY=matteopolak/jacket GH_TOKEN=$(gh auth token) PYTHONPATH=tools python3 tools/ci/scheduled_report.py
+GITHUB_REPOSITORY=matteopolak/jacket GH_TOKEN=$(gh auth token) python3 tools/ci/scheduled_report.py
 ```
 
 prints the page (the corpus section needs only the token: no clones or builds); `--discovered FILE` adds the new repositories from a saved result (`gh run download <run> --name discovered`); `--out DIR` writes `DIR/Scheduled-checks.md`.

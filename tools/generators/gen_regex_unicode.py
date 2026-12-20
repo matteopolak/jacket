@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import unicodedata
 import zipfile
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.test_data import archive, source
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT

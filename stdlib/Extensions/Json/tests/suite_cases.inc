@@ -21,7 +21,7 @@ load_suite_cases :: (relative: string) -> [] Suite_Case {
     file, ok := read_entire_file(output_path(relative));
 
     if !ok {
-        print("FAIL: the JSONTestSuite cases are not fetched; run PYTHONPATH=tools python3 tools/portable/build_portable.py data\n");
+        print("FAIL: the JSONTestSuite cases are not fetched; run python3 tools/portable/build_portable.py data\n");
         exit(1);
     }
 

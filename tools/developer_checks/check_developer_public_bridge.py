@@ -8,6 +8,9 @@ import platform
 import subprocess
 import tempfile
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.build_developer_bindings import llvm_prefix
 from developer_checks.driven_sources import driven, driven_matching
 from developer_checks.dev_common import ROOT, sha256_file, cargo_target_dir

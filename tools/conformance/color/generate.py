@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the Color reference tables: seeded sRGB colors with their converted values.
 
-    PYTHONPATH=tools python3 tools/conformance/color/generate.py [--output FILE]
+    python3 tools/conformance/color/generate.py [--output FILE]
 
 The values come from a second implementation that shares no code with the module: the sRGB transfer
 curve in 64-bit floats, the sRGB-to-XYZ matrix as exact fractions, the XYZ-to-LMS and LMS-to-Oklab
@@ -19,6 +19,9 @@ import random
 import argparse
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 SEED = 20240611

@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_file
 
 ARCHIVE = re.compile(r"jacket-(?!vscode-)[a-z0-9-]+\.(?:tar\.gz|zip)")

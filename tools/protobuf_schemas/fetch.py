@@ -30,7 +30,7 @@ import tarfile
 from pathlib import Path, PurePosixPath
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir  # noqa: E402
 from toolkit.download import fetch  # noqa: E402
 from toolkit.test_data import source  # noqa: E402

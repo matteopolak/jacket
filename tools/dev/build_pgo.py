@@ -30,6 +30,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.measure import run_measured
 from toolkit import llvm
 from toolkit.host import exe_name

@@ -10,7 +10,8 @@ stars, push date and `.jai` count and never pins anything. When GitHub rate-limi
 more than 20 minutes in all, it stops there and marks the result partial (`--json`: `"partial": true`).
 Docs: docs/maintainers/tools/upstream-corpus.md.
 
-Usage: PYTHONPATH=tools python3 tools/corpus/discover_upstreams.py [--days 30 | --since YYYY-MM-DD] [--json]
+Usage: python3 tools/corpus/discover_upstreams.py [--days 30 | --since YYYY-MM-DD] [--json]
+       python3 tools/corpus/discover_upstreams.py --render FOUND.json     # the table for a saved `--json` result
 Needs the GitHub CLI (`gh`), signed in.
 """
 
@@ -25,6 +26,9 @@ import time
 from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import fetch_upstreams as fetch
 
 DEFAULT_DAYS = 30
@@ -213,7 +217,11 @@ def main(argv: list[str] | None = None) -> int:
     window.add_argument("--days", type=int, default=DEFAULT_DAYS, help=f"pushed within this many days (default {DEFAULT_DAYS})")
     window.add_argument("--since", help="pushed on or after this date (UTC, YYYY-MM-DD)")
     parser.add_argument("--json", action="store_true", help="print the candidates as JSON")
+    parser.add_argument("--render", type=Path, metavar="FOUND.json", help="print the table for a saved `--json` result, without searching")
     args = parser.parse_args(argv)
+    if args.render:
+        sys.stdout.write(render(json.loads(args.render.read_text())["repositories"]))
+        return 0
     if args.since:
         since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
     else:

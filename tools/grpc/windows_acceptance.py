@@ -1,6 +1,6 @@
 """Run required Windows Io/TLS and HTTP/gRPC cases with verified execution IDs.
 
-Example: PYTHONPATH=tools python tools/grpc/windows_acceptance.py --jacket target/debug/jacket.exe --output target/grpc-windows
+Example: python tools/grpc/windows_acceptance.py --jacket target/debug/jacket.exe --output target/grpc-windows
 """
 
 import argparse
@@ -8,6 +8,9 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 PREREQUISITES = (

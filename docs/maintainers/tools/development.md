@@ -22,7 +22,7 @@ Each dev command has one name, and CI's format and lint steps call the same reci
 | `vscode-try [FOLDER]` | Opens VS Code in a throwaway profile with only the built extension and tools |
 | `profile-report PROFILE` | Summarizes a samply profile ([profiling](benchmarks.md#profiling)) |
 
-The recipes export `PYTHONPATH=<checkout>/tools`. Outside `just`, run scripts as `PYTHONPATH=tools python3 tools/<folder>/x.py` ([module path](tools-layout.md#module-path)).
+Every script runs as `python3 tools/<folder>/x.py` from any folder, with or without `just` ([module path](tools-layout.md#module-path)).
 
 `just build` gives a checkout what a release archive has beside `stdlib/`: it builds the third-party libraries the stdlib binds into `target/native-libs/<platform>` ([native libraries](native-libs.md); the first run is slow, SDL3 alone takes minutes) and the `Bindings_Generator` helpers. Both need the LLVM SDK ([LLVM setup](llvm-setup.md)). A plain `cargo build` only makes the Rust binaries.
 
@@ -63,7 +63,7 @@ While every slot is held, a job prints one line, such as `waiting for a build sl
 | `JACKET_BUILD_SLOTS=N` | Number of slots (default 2); must be a positive number |
 | `JACKET_BUILD_SLOT_DIR=DIR` | Folder for the slot files; tests use it to stay off the machine's slots |
 
-To use a slot from Python: `with build_slot.slot(): ...` (`tools/dev/build_slot.py`); `slot(wait=False)` raises `SlotBusy` instead of waiting. Tests: `python3 -m unittest test_build_slot` in `tools/dev`.
+To use a slot from Python: `with build_slot.slot(): ...` (`tools/dev/build_slot.py`); `slot(wait=False)` raises `SlotBusy` instead of waiting. Tests: `python3 tools/run_tests.py -p tools/dev/test_build_slot.py`.
 
 ## Tests that crash on purpose
 
@@ -149,7 +149,7 @@ Build products, downloads and scratch output go under `target/`. `playground/` i
 
 Cargo only selects crate versions published at least 14 days ago, direct and transitive. A git dependency must pin a full commit hash that is at least 14 days old. The same rule applies to npm packages in `editors/vscode` (pnpm's `minimumReleaseAge`).
 
-`.cargo/config.toml` enables `min-publish-age`, but cargo accepts young entries already in a lockfile, so `PYTHONPATH=tools python3 tools/ci/check_dependency_age.py [--lockfile PATH]` checks every locked crate against the crates.io sparse index (`index.crates.io`, which lists each version's publish time and yank state) and fails on unknown sources, yanked releases, young versions and versions the index doesn't list. It runs before any build in the workflows. It reads the index rather than the crates.io API because the API allows one request a second, which parallel CI jobs exceeded.
+`.cargo/config.toml` enables `min-publish-age`, but cargo accepts young entries already in a lockfile, so `python3 tools/ci/check_dependency_age.py [--lockfile PATH]` checks every locked crate against the crates.io sparse index (`index.crates.io`, which lists each version's publish time and yank state) and fails on unknown sources, yanked releases, young versions and versions the index doesn't list. It runs before any build in the workflows. It reads the index rather than the crates.io API because the API allows one request a second, which parallel CI jobs exceeded.
 
 When a new LLVM is in no crates.io release of `inkwell` yet, pin it to a git commit at least 14 days old (`rev = "<full hash>"`) and set `cargoLock.allowBuiltinFetchGit = true` in `nix/jaic.nix`; switch back to a registry version once one is 14 days old. Put shared dependencies in `[workspace.dependencies]`, prefer exact versions, and never weaken the age policy to resolve a conflict.
 
@@ -160,7 +160,7 @@ When a new LLVM is in no crates.io release of `inkwell` yet, pin it to a git com
 The workspace warns on `unreachable_pub`: a `pub` item no other crate can reach is `pub(crate)`, so `dead_code` sees it unused. `tools/ci/check_unused_exports.py` covers what a crate does export. It reads the `rust-analyzer scip` index of the whole workspace and fails on a `pub` item of a library crate that is written nowhere else in the workspace. Test code, trait impls, members and `#[no_mangle]` items are skipped; an item kept as public API on purpose goes in `ALLOWED` in the script. It needs the `rust-analyzer` rustup component:
 
 ```bash
-PYTHONPATH=tools python3 tools/ci/check_unused_exports.py
+python3 tools/ci/check_unused_exports.py
 ```
 
 ## Fixing reported bugs
@@ -193,7 +193,7 @@ Things to know when editing workflows:
 
 - Every action is pinned by commit SHA with a version comment; keep `permissions: contents: read`. `tools/ci/check_action_pins.py` verifies the pins and applies updates ([action pins](action-pins.md)).
 - Keep each check's step id paired with its `steps.<id>.outcome` test in the job's final enforcement step, or failures are silently ignored.
-- Tool versions the workflows download live in `.github/pins.json`; `PYTHONPATH=tools python3 tools/ci/pins.py check` fails when a workflow disagrees, `pins.py sync` rewrites them.
+- Tool versions the workflows download live in `.github/pins.json`; `python3 tools/ci/pins.py check` fails when a workflow disagrees, `pins.py sync` rewrites them.
 - Workflows call scripts in `tools/ci/` instead of carrying shell logic. A `test_*.py` under `tools/` is picked up by the Python test step; Node tests are added to the job by hand.
 - Apt setup goes through `apt_configure` in `tools/ci/apt_lib.sh`, which isolates the runner's vendor feeds. Register a new required repository there; don't ignore update errors.
 - GitHub runs only five macOS jobs at a time per account, so macOS jobs are merged and the fast tier has exactly five.

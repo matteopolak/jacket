@@ -7,7 +7,7 @@ reference anywhere is dead. A call from a Rust crate outside the workspace (the 
 `fuzz/`) counts as a use. Items of test code, trait impls, enum variants, fields and `main` are not
 checked. An item that is public on purpose (an API for outside users) goes in `ALLOWED`.
 
-    PYTHONPATH=tools python3 tools/ci/check_unused_exports.py [--index FILE] [--rust-analyzer PATH]
+    python3 tools/ci/check_unused_exports.py [--index FILE] [--rust-analyzer PATH]
 
 Without `--index` it runs `rust-analyzer scip .` (the `rust-analyzer` rustup component).
 """
@@ -20,6 +20,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 # `crate/path/to/item` as `symbol_name` returns it, for items the index cannot see used: public API,

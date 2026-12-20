@@ -303,7 +303,7 @@ pub fn built_jaifmt() -> PathBuf {
                 "python3"
             };
             let command = format!(
-                "CARGO_TARGET_DIR={} PYTHONPATH=tools {python} tools/dev/dev.py ensure-jaifmt",
+                "CARGO_TARGET_DIR={} {python} tools/dev/dev.py ensure-jaifmt",
                 target.display()
             );
             // The tests run in separate processes: one builds while the others wait.
@@ -315,7 +315,6 @@ pub fn built_jaifmt() -> PathBuf {
                 .args(["tools/dev/dev.py", "ensure-jaifmt"])
                 .current_dir(&root)
                 .env("CARGO_TARGET_DIR", &target)
-                .env("PYTHONPATH", root.join("tools"))
                 .status()
                 .unwrap_or_else(|e| panic!("cannot run `{command}`: {e}"));
 

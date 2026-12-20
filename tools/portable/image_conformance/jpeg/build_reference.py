@@ -14,6 +14,9 @@ import shutil
 import subprocess
 import tarfile
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.test_data import archive as test_archive
 from toolkit.test_data import source as pin_of

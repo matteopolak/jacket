@@ -144,7 +144,7 @@ The generated code is straight-line per struct and field, with no runtime type s
 
 Vector scans (`Extensions/SIMD`) speed up escaping and string scanning. Texts of at least 256 bytes get a simdjson-style stage 1 index of string extents. Any anomaly falls back to the scalar reader, so errors are identical on every path. `Json_Options.scan` picks the path (`.AUTO`, `.SCALAR`, `.VECTOR` or `.INDEXED`) for tests and benchmarks that compare them, and `index_stats()` counts how the index fared.
 
-`jacket bench --path stdlib/Extensions/Json` has a case per document, operation and scan mode. Fetch the real-world inputs first with `PYTHONPATH=tools python3 tools/dev/json_bench_data.py` (`tools/portable/build_portable.py data` runs it too).
+`jacket bench --path stdlib/Extensions/Json` has a case per document, operation and scan mode. Fetch the real-world inputs first with `python3 tools/dev/json_bench_data.py` (`tools/portable/build_portable.py data` runs it too).
 
 ## Credits
 

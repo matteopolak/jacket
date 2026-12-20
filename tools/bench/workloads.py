@@ -26,7 +26,7 @@ RUNTIME_PROGRAMS = ROOT / 'benchmarks' / 'runtime'
 PROJECT_DRIVERS = ROOT / 'benchmarks' / 'runtime-projects'
 # The upstream smoke's checks: the prebuilt files (`platform_files`) a project needs on a platform.
 UPSTREAM_SMOKE = ROOT / 'corpus' / 'upstreams.json'
-BUILD_NATIVE_LIBS = 'PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py'
+BUILD_NATIVE_LIBS = 'python3 tools/native_libs/build_native_libs.py'
 
 
 def native_libs_dir() -> Path:

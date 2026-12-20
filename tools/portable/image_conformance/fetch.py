@@ -1,6 +1,6 @@
 """Fetch the pinned PNG, BMP, PNM, QOI and ICO corpora and derive their case lists.
 
-    PYTHONPATH=tools python3 tools/portable/image_conformance/fetch.py --output target/image-corpus
+    python3 tools/portable/image_conformance/fetch.py --output target/image-corpus
 
 `manifest.json` names each source set's entry in `tools/test-data.toml` (repository and revision) and holds the SHA-256 of
 every file; the BMP Suite is one pinned zip there. Files are cached by `toolkit.download` and verified before use.
@@ -15,6 +15,9 @@ import zipfile
 
 import shutil
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.download import pinned_to
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.test_data import archive, raw_url

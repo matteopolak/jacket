@@ -102,7 +102,7 @@ gp_configured_path :: (file: string, rebuild: string) -> string, bool {
     if !ok || !gp_valid_text(contents) return "", false;
 
     if !GP_FS.file_exists(contents) {
-        log_error("Bindings_Generator: % names %, which no longer exists.\nRecord the current toolchain again with: PYTHONPATH=tools python3 %\n", file, contents, rebuild);
+        log_error("Bindings_Generator: % names %, which no longer exists.\nRecord the current toolchain again with: python3 %\n", file, contents, rebuild);
     }
 
     return copy_temporary_string(contents), true;

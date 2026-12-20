@@ -39,7 +39,7 @@ suite :: (name: string) -> string {
 
     text, ok := read_entire_file(tprint("%/unicode-conformance/%", base, name));
 
-    expect(ok, "run `PYTHONPATH=tools python3 tools/portable/build_portable.py data` first");
+    expect(ok, "run `python3 tools/portable/build_portable.py data` first");
 
     return text;
 }

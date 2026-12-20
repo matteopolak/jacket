@@ -1,6 +1,6 @@
 """Run every negative HTTP/2 case against the pinned independent peer.
 
-Example: PYTHONPATH=tools python tools/grpc/conformance/run-negative.py --help
+Example: python tools/grpc/conformance/run-negative.py --help
 Supply prebuilt raw/generated clients and the pinned grpc source checkout.
 The caller must acquire the shared heavy-job gate before running this suite.
 """
@@ -12,6 +12,9 @@ import subprocess
 import time
 import traceback
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.sandbox import Sandbox, environment
 from toolkit.repo import ROOT as repo
 from toolkit.test_data import source

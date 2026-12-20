@@ -7,11 +7,11 @@ A type-driven fuzzer for stdlib procedures. Every module under `stdlib/` is fuzz
 Two modes share the generators: a seeded mode under `jaic -interp` (deterministic, no native toolchain) and a coverage-guided mode (`--engine`) that builds the harness natively with `-sanitize address,fuzzer`.
 
 ```sh
-PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py String Unicode Base64 --jaic target/release/jaic --count 2000
-PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py String --engine --time 300
-PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py String --only slice --seed 2 --count 1 --max-len 0   # reproduce
-PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --replay                                              # stored cases
-PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --list                                                # the fuzzed modules
+python3 tools/fuzz/stdlib_fuzz.py String Unicode Base64 --jaic target/release/jaic --count 2000
+python3 tools/fuzz/stdlib_fuzz.py String --engine --time 300
+python3 tools/fuzz/stdlib_fuzz.py String --only slice --seed 2 --count 1 --max-len 0   # reproduce
+python3 tools/fuzz/stdlib_fuzz.py --replay                                              # stored cases
+python3 tools/fuzz/stdlib_fuzz.py --list                                                # the fuzzed modules
 ```
 
 With no module names the driver fuzzes every module it finds. The procedures it cannot generate arguments for (polymorphic, `Any`, `Type`, `Code`, resizable arrays, procedure values, foreign, `#compiler` and `#compile_time`) are listed in each run as `not fuzzable: <reason>`, so the gaps stay visible.

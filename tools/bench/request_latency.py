@@ -2,7 +2,7 @@
 r"""Edit-to-response benchmark for every registered LSP request.
 
 Local gate (shared-runner timing is deliberately not a CI check):
- PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/request_latency.py \
+ JAIC_STDLIB=$PWD/stdlib python3 tools/bench/request_latency.py \
    --server /absolute/path/to/jailsp --formatter /absolute/path/to/jaifmt --rounds 7 --output /tmp/requests.json --max-p50-ms 25 --max-ms 120 \
    examples/basics/structs.jai examples/kvdb/main.jai examples/editor/editor.jai
 
@@ -22,6 +22,7 @@ import statistics
 import sys
 import time
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.lsp_client import Client, capabilities, file_uri
 from bench.lsp_positions import pick_positions, utf16_col
 from toolkit.repo import ROOT

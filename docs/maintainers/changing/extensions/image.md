@@ -18,7 +18,7 @@ Notes for changing the code behind [Image](../../../extensions/image.md).
 - PNG uses 125 generated fixtures. Regenerate them with `python3 stdlib/Extensions/Image/tests/fixtures/generate_png_cases.py`.
 - `malformed.jai` runs every decoder on files cut and mutated at every byte, under a tracking allocator.
 - `stb_png.jai` needs the C libraries, so it runs native and interp only.
-- Fuzz: `PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py Extensions/Image --jaic <jaic>`.
+- Fuzz: `python3 tools/fuzz/stdlib_fuzz.py Extensions/Image --jaic <jaic>`.
 
 JPEG checks real byte-alignment fill bits at observed scan and restart boundaries: each remaining bit must be one. Synthetic refill bits and unread damaged entropy keep the recovery behaviour above. The check does not certify complete encoded MCU rows.
 

@@ -5,12 +5,15 @@ A chapter `docs/book/<name>.md` shows files of the projects under `docs/examples
 first line is a comment naming a file (`// slugs/module.jai`) must be the file, or a run of its consecutive
 lines (a chapter may show a file in pieces); blank lines and trailing spaces do not count.
 
-    PYTHONPATH=tools python3 tools/ci/check_guide_files.py
+    python3 tools/ci/check_guide_files.py
 """
 
 import re
 import sys
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 FENCE = re.compile(r"^```jai\b[^\n]*\n(.*?)^```", re.M | re.S)

@@ -31,6 +31,7 @@ import urllib.parse
 from pathlib import Path
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from native_libs.http_native import ensure_native_libraries
 from repo_output import shared_output_dir
 from toolkit.cli import add_jaic_argument

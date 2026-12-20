@@ -26,6 +26,9 @@ import sys
 import unittest
 from unittest import mock
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_bindings
 from developer_checks.dev_common import ENV, JAIC, JAIFMT, ROOT, run_checked, sha256_file, cargo_binary, output_dir, TRIPLES
 from developer_checks.driven_sources import driven, driven_matching

@@ -280,7 +280,7 @@ run :: (small: Sampling, large_step: s64, large: Sampling, shortest_sampling: Sa
     for SMALL parsed += check_parse(data_path(it), 1, small);
 
     if parsed == 0 {
-        print("no data: run PYTHONPATH=tools python3 tools/portable/build_portable.py data\n");
+        print("no data: run python3 tools/portable/build_portable.py data\n");
         exit(1);
     }
 
@@ -289,7 +289,7 @@ run :: (small: Sampling, large_step: s64, large: Sampling, shortest_sampling: Sa
     shortest := check_shortest(data_path("shortest.txt"), shortest_sampling);
 
     if shortest == 0 {
-        print("no shortest.txt: run PYTHONPATH=tools python3 tools/portable/build_portable.py data\n");
+        print("no shortest.txt: run python3 tools/portable/build_portable.py data\n");
         exit(1);
     }
 

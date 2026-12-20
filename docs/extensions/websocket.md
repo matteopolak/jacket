@@ -158,7 +158,7 @@ The external Python conformance driver uses a separate echo peer:
 ```sh
 jaic stdlib/Extensions/WebSocket/tests/support/peer.jai -exe target/ws-peer
 jaic stdlib/Extensions/WebSocket/tests/support/conformance.jai -exe target/ws-conformance
-PYTHONPATH=tools target/ws-conformance python3.14 target/ws-peer target/ws-interop
+target/ws-conformance python3.14 target/ws-peer target/ws-interop
 ```
 
 The driver asserts the expected ten-result pass list over ws and wss, with and without compression, including no-context-takeover. It uses the pinned Python `websockets` wheel. The `websocket interop` workflow (`.github/workflows/websocket-conformance.yml`) runs it nightly on Linux.
@@ -168,7 +168,7 @@ The driver asserts the expected ten-result pass list over ws and wss, with and w
 The [Autobahn testsuite](https://github.com/crossbario/autobahn-testsuite) (the `crossbario/autobahn-testsuite` 25.10.1 image) tests the server with `fuzzingclient` against an echo server, and the client with `fuzzingserver`, over every case including permessage-deflate:
 
 ```sh
-PYTHONPATH=tools python3 tools/conformance/websocket/autobahn.py
+python3 tools/conformance/websocket/autobahn.py
 ```
 
 No Docker is needed. The script downloads the image's layers from the registry, checks the manifest and each layer against their SHA-256, and unpacks them into a folder. `wstest` runs from that folder, with its own PyPy and libraries, in the `tools/bench` sandbox (`bwrap`) beside `tools/conformance/websocket/autobahn/server.jai` or `client.jai`: no network but their own loopback, no home directory, no repository.

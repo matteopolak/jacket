@@ -40,5 +40,5 @@ if [[ "$level" == O2 ]]; then
     paths+=(--path "stdlib/$module")
   done < tests/compiler/optimized-modules.txt
 fi
-PYTHONPATH=tools python3 -B tools/portable/build_portable.py data
+python3 -B tools/portable/build_portable.py data
 "${display[@]}" "$jacket" test -q --needs "$(ci_test_needs)" --partition "time:$share" --partition-times tools/ci/test-times.json -j 4 "${paths[@]}" -- "-$level" -sanitize address,undefined

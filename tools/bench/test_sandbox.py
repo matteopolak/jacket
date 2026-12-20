@@ -68,5 +68,13 @@ class SeatbeltTests(unittest.TestCase):
         self.assertNotEqual(self.run_inside('/usr/bin/curl', '-s', '--max-time', '5', 'https://example.com'), 0)
 
 
+class AvailabilityScript(unittest.TestCase):
+    def test_the_script_says_whether_this_machine_can_sandbox(self):
+        script = Path(__file__).with_name('sandbox.py')
+        with tempfile.TemporaryDirectory() as elsewhere:
+            said = subprocess.run([sys.executable, str(script)], cwd=elsewhere, text=True, capture_output=True, check=True).stdout.strip()
+        self.assertEqual(said, Sandbox.available() or 'available')
+
+
 if __name__ == '__main__':
     unittest.main()

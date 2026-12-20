@@ -27,7 +27,7 @@ Notes for changing the code behind [Neovim plugin](../../../editors/neovim-plugi
 
 **Gotchas.** `vim.lsp.enable()` doesn't attach to buffers that are already open, so `restart` re-triggers `FileType`. Use `vim.uv`, never `vim.loop`.
 
-**Tests** are [mini.test](https://github.com/echasnovski/mini.test) specs in `editors/nvim/tests/*_spec.lua`, with helpers in `tests/harness.lua`. `PYTHONPATH=tools python3 tools/dev/fetch_mini_test.py` fetches mini.test at the commit pinned as `mini_test_commit` in `.github/pins.json`.
+**Tests** are [mini.test](https://github.com/echasnovski/mini.test) specs in `editors/nvim/tests/*_spec.lua`, with helpers in `tests/harness.lua`. `python3 tools/dev/fetch_mini_test.py` fetches mini.test at the commit pinned as `mini_test_commit` in `.github/pins.json`.
 
 ```sh
 just nvim-test            # builds a debug jailsp, runs everything

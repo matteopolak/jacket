@@ -208,7 +208,7 @@ def runner_args(repo, text):
             elif not token.startswith("-") and f"tools/{token}" in repo.dirs:
                 out.add(f"tools/{token}/**")
     for folder, name in re.findall(
-        r"unittest discover\s+-s\s+(\S+)(?:[^\n|;&]*?\s-p\s+(\S+))?",
+        r"(?:unittest discover|discover_tests\.py)\s+-s\s+(\S+)(?:[^\n|;&]*?\s-p\s+(\S+))?",
         normalize(text, True),
     ):
         out.add(f"{folder.strip(chr(39) + chr(34))}/{name or 'test*.py'}")
@@ -234,8 +234,8 @@ def normalize(text, windows=False):
 def paths_in(repo, text, windows=False):
     """The repo paths and globs `text` names, as patterns (a directory becomes `dir/**`)."""
     out = set()
-    # `unittest discover -s DIR -p FILE` names FILE, not all of DIR (runner_args).
-    text = re.sub(r"unittest discover\s+-s\s+\S+", "unittest discover", text)
+    # `discover_tests.py -s DIR -p FILE` names FILE, not all of DIR (runner_args).
+    text = re.sub(r"(unittest discover|discover_tests\.py)\s+-s\s+\S+", r"\1", text)
     for match in repo.path_rx.findall(normalize(text, windows)):
         path = match.rstrip(".,:;)'\"`").rstrip("/")
         if not path or any(path == g or path.startswith(g + "/") for g in GENERATED):

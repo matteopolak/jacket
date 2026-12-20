@@ -7,12 +7,12 @@ Published test suites and large generated case files are not committed, with one
 `jacket test` fetches what the selected tests need before it runs them. To fetch everything by hand:
 
 ```sh
-PYTHONPATH=tools python3 tools/portable/build_portable.py data
+python3 tools/portable/build_portable.py data
 ```
 
-The tests that draw text (`--needs test_font`) read the font at `JAIC_TEST_FONT_PATH`; `PYTHONPATH=tools python3 tools/conformance/font/fetch.py` unpacks the pinned DejaVu Sans and prints its path.
+The tests that draw text (`--needs test_font`) read the font at `JAIC_TEST_FONT_PATH`; `python3 tools/conformance/font/fetch.py` unpacks the pinned DejaVu Sans and prints its path.
 
-One suite alone: `PYTHONPATH=tools python3 tools/conformance/fetch.py json` (`fetch.py list` names the suites; each suite's own `fetch.py` also runs on its own). A test whose data is missing fails with that command; it never passes without its data. Without a network, the run stops with the download that failed. Once a download is in the cache, no network is needed.
+One suite alone: `python3 tools/conformance/fetch.py json` (`fetch.py list` names the suites; each suite's own `fetch.py` also runs on its own). A test whose data is missing fails with that command; it never passes without its data. Without a network, the run stops with the download that failed. Once a download is in the cache, no network is needed.
 
 Downloads are kept in `$XDG_CACHE_HOME/jaic/` (`~/.cache/jaic/` by default), the same cache as the other pinned downloads. Delete a file there to download it again.
 
@@ -54,8 +54,8 @@ Every fetcher reads its pins from this file, including PostgreSQL, WebSocket, Pr
 The scheduled report lists each `repo` source whose upstream has a newer release (with `tag`) or a newer commit on the default branch, at least 14 days old, on the wiki's [Scheduled checks](scheduled-checks.md) page.
 
 ```sh
-PYTHONPATH=tools:tools/ci python3 tools/ci/check_test_data.py            # list what is behind
-PYTHONPATH=tools:tools/ci python3 tools/ci/check_test_data.py --update   # move the entries to the newest
+python3 tools/ci/check_test_data.py            # list what is behind
+python3 tools/ci/check_test_data.py --update   # move the entries to the newest
 ```
 
 A `url` entry is checked when it has a `feed` and the `version` its `url` spells:

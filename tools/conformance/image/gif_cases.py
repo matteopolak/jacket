@@ -5,12 +5,16 @@ extensions and the loop count, each with the canvas every frame must show. The f
 from the GIF89a description (own LZW encoder), independently of the Jai code. When Pillow is
 installed the plain cases are also checked against its decoder.
 
-    PYTHONPATH=tools python3 tools/conformance/image/generate.py   # all three
+    python3 tools/conformance/image/generate.py   # all three
 """
 
 import random
 import struct
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 

@@ -44,7 +44,6 @@ permissions:
 env:
   # The compilers these jobs build have no stdlib beside them; they use the checkout's.
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
-  PYTHONPATH: ${{ github.workspace }}/tools
   PYTHONUTF8: '1'
 jobs:
   probe:
@@ -151,7 +150,7 @@ jobs:
               echo '```'
             } | tee -a "$GITHUB_STEP_SUMMARY"
           }
-          run_step "Unit tests" python -m unittest discover -s tools/bench -p 'test_windows.py' -v
-          run_step "Sandbox availability" python -c "from bench.sandbox import Sandbox; print(Sandbox.available() or 'AppContainer works')"
+          run_step "Unit tests" python tools/discover_tests.py -s tools/bench -p 'test_windows.py' -v
+          run_step "Sandbox availability" python tools/bench/sandbox.py
           run_step "compile hello, AppContainer sandbox" python tools/bench/main.py compile --compiler "jaic=$JAIC" --only hello --repeat 1 --warmup 0 --phase-repeat 0 --out "$RUNNER_TEMP/bench/sandboxed.json"
           run_step "compile hello, --no-sandbox" python tools/bench/main.py compile --compiler "jaic=$JAIC" --only hello --repeat 1 --warmup 0 --phase-repeat 0 --no-sandbox --out "$RUNNER_TEMP/bench/plain.json"

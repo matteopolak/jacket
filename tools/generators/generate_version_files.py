@@ -10,6 +10,9 @@ release the Neovim plugin downloads. Both are plain text with no formatting step
 
 import argparse
 import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 from toolkit.version import workspace_version
 

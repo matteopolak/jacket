@@ -1,6 +1,11 @@
 """discover_upstreams.py with the GitHub calls stubbed."""
 
+import contextlib
+import io
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from datetime import datetime, timezone
 from unittest import mock
 
@@ -163,6 +168,16 @@ class Discover(unittest.TestCase):
         self.assertEqual(discover.render([]), "No new Jai repositories.\n")
         row = {"repository": "a/b", "stars": 0, "pushed": "2026-11-23", "jai_files": 3, "files": 7}
         self.assertIn("a/b", discover.render([row]))
+
+    def test_render_a_saved_result_needs_no_search(self):
+        row = {"repository": "a/b", "stars": 0, "pushed": "2026-11-23", "jai_files": 3, "files": 7}
+        with tempfile.TemporaryDirectory() as scratch:
+            saved = Path(scratch) / "found.json"
+            saved.write_text(json.dumps({"partial": False, "repositories": [row]}))
+            out = io.StringIO()
+            with mock.patch.object(discover, "discover", side_effect=AssertionError("searched")), contextlib.redirect_stdout(out):
+                self.assertEqual(discover.main(["--render", str(saved)]), 0)
+        self.assertEqual(out.getvalue(), discover.render([row]))
 
 
 if __name__ == "__main__":

@@ -7,11 +7,11 @@ The pins and build recipes of the libraries are in `tools/bindings/sources.json`
 ## Building the libraries
 
 ```sh
-PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py                  # all
-PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py stb_image        # one
-PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py --platform windows-arm64
-PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py --missing        # only what is not built yet
-PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py mbedtls --platform linux-s390x
+python3 tools/native_libs/build_native_libs.py                  # all
+python3 tools/native_libs/build_native_libs.py stb_image        # one
+python3 tools/native_libs/build_native_libs.py --platform windows-arm64
+python3 tools/native_libs/build_native_libs.py --missing        # only what is not built yet
+python3 tools/native_libs/build_native_libs.py mbedtls --platform linux-s390x
 ```
 
 Building needs `cc`, `c++` and `ar` on macOS and Linux, and `clang`, `llvm-lib` and `llvm-nm` on Windows. The first build needs network access.
@@ -37,7 +37,7 @@ Some libraries are the OS's or the user's to install, so they are not shipped: S
 One source is used by tests only and is never built or shipped: the `meow_hash` header that `stdlib/meow_hash/tests/native/c-check.cpp` includes. Fetch it before the portable check (`build_portable.py meow --verify-native`):
 
 ```sh
-PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py --fetch meow_hash
+python3 tools/native_libs/build_native_libs.py --fetch meow_hash
 ```
 
 They land in `target/native-libs/sources/<name>/<revision>/`. The checks call `source_dir(name)`, which stops with this command when the header is missing or its hash differs.

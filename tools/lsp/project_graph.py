@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Audit the compiler's actual project inclusion graph in reproducible file-open orders.
 
-PYTHONPATH=tools python3 tools/lsp/project_graph.py --project ~/repos/focus --entry first.jai --out /tmp/focus-graph
-PYTHONPATH=tools python3 tools/lsp/project_graph.py --upstream --out /tmp/corpus-graphs
+python3 tools/lsp/project_graph.py --project ~/repos/focus --entry first.jai --out /tmp/focus-graph
+python3 tools/lsp/project_graph.py --upstream --out /tmp/corpus-graphs
 """
 
 from __future__ import annotations
@@ -16,6 +16,9 @@ import subprocess
 import tempfile
 import time
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from corpus import upstream_sandbox
 from toolkit.repo import ROOT, cargo_target_dir
 

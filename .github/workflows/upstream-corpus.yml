@@ -15,7 +15,6 @@ permissions:
   contents: read
 env:
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
-  PYTHONPATH: ${{ github.workspace }}/tools
   CARGO_INCREMENTAL: '0'
 jobs:
   sweep:

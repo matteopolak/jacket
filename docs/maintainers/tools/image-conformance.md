@@ -38,7 +38,7 @@ Needs the source-built compiler with its LLVM/sanitizer runtime, a C compiler, C
 python3 -m venv target/image-venv
 . target/image-venv/bin/activate
 python3 -m pip install --only-binary=:all: -r tools/portable/image_conformance/requirements.txt
-PYTHONPATH=tools python3 tools/portable/image_conformance/run.py --jaic target/debug/jaic --output target/image-corpus-run
+python3 tools/portable/image_conformance/run.py --jaic target/debug/jaic --output target/image-corpus-run
 ```
 
 Use a fresh output directory per run; `result.json` from an earlier run is never overwritten. `--modes` is for diagnosis and proves only the modes it names. `--expected-source SHA` requires a clean checkout at that commit. `result.json` records source and compiler identity, input and expected-pixel pins, every case outcome and the independent encoder counts. The JPEG runner takes its corpus, reference and output folders as arguments; see its [README](../../../tools/portable/image_conformance/jpeg/README.md).

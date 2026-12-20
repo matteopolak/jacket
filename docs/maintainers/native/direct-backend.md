@@ -120,7 +120,7 @@ unwind entry is an `rbp` frame over a `push rbp; mov rbp, rsp` prologue.
 On a real machine, one command runs what cannot run here:
 
 ```sh
-PYTHONPATH=tools python3 tools/dev/direct_handover.py
+python3 tools/dev/direct_handover.py
 ```
 
 On a Mac it runs `macho_links`, on Windows `coff_links` (with the ignored tests). Then it builds

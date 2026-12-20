@@ -26,6 +26,7 @@ import time
 import zipfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.download import fetch as http_fetch
 from toolkit.hashing import sha256_file
 from toolkit.host import exe_name

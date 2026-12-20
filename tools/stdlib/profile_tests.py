@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ranks the cases of a `jacket test` run by wall time and shows where each slow case spends it.
 
-    PYTHONPATH=tools python3 tools/stdlib/profile_tests.py [--jacket PATH] [--top N] [--split N]
+    python3 tools/stdlib/profile_tests.py [--jacket PATH] [--top N] [--split N]
         [--json FILE] [--from FILE] [-- JACKET_TEST_ARGS...]
 
 Runs `jacket test --format json` (every stdlib module unless the arguments after `--` narrow it, for
@@ -36,6 +36,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.cli import default_jaic
 from toolkit.host import exe_name
 from toolkit.repo import ROOT

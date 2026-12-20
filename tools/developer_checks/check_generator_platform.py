@@ -5,6 +5,10 @@ import os
 import platform
 import re
 import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_generator_platform
 from developer_checks.build_developer_bindings import llvm_prefix
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_bytes, sha256_file, stdlib_env, cargo_binary, output_dir, TRIPLES

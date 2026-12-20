@@ -3,10 +3,10 @@
 `tools/differential/jaic_meta.py` changes a program in a way the language says must not change its result, compiles both, and fails when the results differ. It needs no expected output. It finds bugs that depend on the order declarations are resolved in, and caches that answer from the wrong place.
 
 ```sh
-PYTHONPATH=tools python3 tools/differential/jaic_meta.py --jaic target/debug/jaic positive negative regressions semantics examples
-PYTHONPATH=tools python3 tools/differential/jaic_meta.py --jaic target/debug/jaic --transforms shuffle,split gen:1:200
-PYTHONPATH=tools python3 tools/differential/jaic_meta.py --jaic target/release/jaic upstream:60 --seed 7
-PYTHONPATH=tools python3 tools/differential/jaic_meta.py --jaic target/debug/jaic path/to/program.jai
+python3 tools/differential/jaic_meta.py --jaic target/debug/jaic positive negative regressions semantics examples
+python3 tools/differential/jaic_meta.py --jaic target/debug/jaic --transforms shuffle,split gen:1:200
+python3 tools/differential/jaic_meta.py --jaic target/release/jaic upstream:60 --seed 7
+python3 tools/differential/jaic_meta.py --jaic target/debug/jaic path/to/program.jai
 ```
 
 ## What is compared
@@ -76,7 +76,7 @@ CI runs it nightly in `differential.yml` (the `metamorphic` job, sharded), with 
 `tools/differential/test_metamorph.py` covers the lexer, the layout, every transformation (including that each kept line comes from the original line it claims), diagnostic mapping and the comparison rules:
 
 ```sh
-PYTHONPATH=tools:tools/differential python3 -m unittest differential.test_metamorph
+python3 tools/run_tests.py -p tools/differential/test_metamorph.py
 ```
 
 A new transformation goes in `tools/differential/metamorph.py` with `@transform("name")`, a row in the table above that says why it cannot change the result, and tests.

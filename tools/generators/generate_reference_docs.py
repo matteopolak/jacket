@@ -15,6 +15,9 @@ import argparse
 import re
 import subprocess
 import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, stdlib_env
 
 OUTPUTS = [

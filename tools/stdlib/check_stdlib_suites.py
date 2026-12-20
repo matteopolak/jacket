@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 from toolkit.repo import cargo_target_dir
 from toolkit.cli import add_jaic_argument

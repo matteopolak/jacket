@@ -15,7 +15,7 @@
 Build the native library for a platform with:
 
 ```sh
-PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py SDL3 --platform <platform>
+python3 tools/native_libs/build_native_libs.py SDL3 --platform <platform>
 ```
 
 `jaic` finds the static archive through `JAIC_NATIVE_LIBS` or `target/native-libs/<platform>`. `link-<os>.jai` names the OS libraries. `jaic -interp` loads the shared library by absolute path. The build uses CMake (`tools/bindings/sdl3_native.py`); Windows needs the Visual Studio C tools. Set `CMAKE_GENERATOR*` to choose a toolchain.

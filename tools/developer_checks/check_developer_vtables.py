@@ -6,6 +6,9 @@ import platform
 import re
 import shutil
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.dev_common import ENV, ROOT, cargo_target_dir, run_checked, TRIPLES
 from repo_output import output_dir
 from developer_checks import build_developer_bindings

@@ -15,7 +15,9 @@ import re
 import sys
 from multiprocessing import Pool
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources.exclusions import load_owners  # noqa: E402
 
 HOST = os.environ.get("JACKET_SOURCES")

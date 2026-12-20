@@ -22,7 +22,7 @@ WORKFLOW = textwrap.dedent(
               python3 tools/build.py --out target/x
               bash tools/step.sh
               python3 tools/run_tests.py -p 'test_a*.py' ci
-              python3 -m unittest discover -s tools/ci -p test_b.py
+              python3 tools/discover_tests.py -s tools/ci -p test_b.py
               cargo build --locked -p app -p other
           - shell: powershell
             run: .\\tools\\win\\run.ps1

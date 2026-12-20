@@ -3,6 +3,9 @@
 from pathlib import Path
 import platform
 import subprocess
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import developer_native_runtime
 from developer_checks.dev_common import ROOT
 from developer_checks.build_developer_bindings import llvm_prefix

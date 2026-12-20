@@ -25,6 +25,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import benchgen
 from bench.sandbox import Sandbox
 from bench.sandbox import environment as sandbox_environment
@@ -122,7 +123,7 @@ def corpus_workloads(scratch: Path, entries):
     missing = sorted({e["path"].split("/")[0] for e in entries if not (CORPUS / e["path"].split("/")[0]).is_dir()})
     if missing:
         raise SystemExit(f"{len(missing)} upstream projects missing from {CORPUS} ({', '.join(missing[:5])}); run "
-                         "PYTHONPATH=tools python3 tools/bench/gate.py --fetch")
+                         "python3 tools/bench/gate.py --fetch")
     if reason := Sandbox.available():
         raise SystemExit(f"the upstream projects run only in the sandbox, which is unavailable: {reason}")
     out = []
@@ -268,7 +269,7 @@ def main() -> int:
     args = parser.parse_args()
     if args.fetch:
         fetch = [sys.executable, str(ROOT / "tools/fetch_upstreams.py"), "--only", *corpus_repositories(corpus_entries())]
-        return subprocess.run(fetch, env={**os.environ, "PYTHONPATH": str(ROOT / "tools")}).returncode
+        return subprocess.run(fetch).returncode
     instructions = wants_instructions(args.no_instructions)
     if not instructions:
         print("instruction counts skipped (--no-instructions)", file=sys.stderr)

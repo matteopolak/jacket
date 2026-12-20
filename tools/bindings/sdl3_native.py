@@ -12,8 +12,11 @@ import re
 import shutil
 import subprocess
 import tarfile
-from toolkit.download import fetch
+import sys
 from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit.download import fetch
 
 from bindings.sdl3_layout import write_layout_header
 from repo_output import output_dir

@@ -164,6 +164,7 @@ def _credential(name: str) -> bool:
     return name in ('GITHUB_TOKEN', 'GH_TOKEN') or name.startswith(('ACTIONS_RUNTIME_', 'ACTIONS_ID_TOKEN_'))
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 def environment(scratch: Path) -> dict[str, str]:
     """The environment for sandboxed runs: the caller's without its credentials, with temporary files, jaic's cache (the
     helpers it unpacks before linking) and the user cache folder (`jacket test`'s recorded inputs) inside the scratch
@@ -180,3 +181,8 @@ def environment(scratch: Path) -> dict[str, str]:
         env.update(developer_prompt())
         env.update(TEMP=str(tmp), TMP=str(tmp))
     return env
+
+
+if __name__ == '__main__':
+    # `python3 tools/bench/sandbox.py`: whether this machine can sandbox, and if not, why.
+    print(Sandbox.available() or 'available')

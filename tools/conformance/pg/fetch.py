@@ -18,6 +18,9 @@ import tarfile
 from pathlib import Path
 
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import shared_output_dir
 from toolkit.test_data import archive, entries
 

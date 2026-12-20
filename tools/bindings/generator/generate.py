@@ -6,7 +6,7 @@ with jaifmt. Every source is pinned in tools/bindings/sources.json, which also h
 so their bindings match the library.
 Docs: docs/maintainers/tools/native-bindings.md.
 
-Usage: PYTHONPATH=tools python3 tools/bindings/generator/generate.py [--module M]... [--check]
+Usage: python3 tools/bindings/generator/generate.py [--module M]... [--check]
 """
 
 import argparse
@@ -29,6 +29,7 @@ import function_macros
 import member_aliases
 import notes
 import part_imports
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import windows_imports
 import gl_procedures
 import libclang_stage
@@ -600,7 +601,7 @@ def require_pinned_libclang():
         return
     folder = ROOT / 'stdlib/internal/developer-tools/clang-bindings'
     hint = (f'stage LLVM {llvm.major()}\'s libclang with `DEVELOPER_TOOLS_LLVM_PREFIX=<LLVM {llvm.major()} install> '
-            'PYTHONPATH=tools python3 tools/developer_checks/build_developer_bindings.py` (Homebrew\'s '
+            'python3 tools/developer_checks/build_developer_bindings.py` (Homebrew\'s '
             f'llvm@{llvm.major()}, apt\'s libclang-{llvm.major()}-dev; docs/maintainers/tools/llvm-setup.md)')
     if sys.platform == 'darwin':
         manifest = folder / 'runtime-sdk.json'

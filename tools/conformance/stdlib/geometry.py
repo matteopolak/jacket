@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the expected values for the Extensions/Geometry tests, computed without the module.
 
-    PYTHONPATH=tools python3 tools/conformance/stdlib/geometry.py [--output FILE]
+    python3 tools/conformance/stdlib/geometry.py [--output FILE]
 
 Seeded random scenes on a grid of quarter units, so float32 holds every input exactly. Whether a ray
 meets a box, sphere or triangle, whether boxes, spheres and 2D segments overlap, and where, come from
@@ -21,6 +21,9 @@ import random
 from fractions import Fraction
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 SEED = 20260101

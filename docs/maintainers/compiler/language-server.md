@@ -119,7 +119,7 @@ Without `entry`, the server infers `build.jai`, `first.jai`, `main.jai` or `src/
 - `JAIC_STDLIB`, `JAIC_PRELUDE`: see [prelude selection](prelude-selection.md).
 - `jai` settings: `completion.autoImport` (true), `completion.callSnippets` (`addParentheses`, `fillArguments`, `none`), `inlayHints.closingBraceMinLines` (25, 0 off), `tests.codeLens` (true), `codeLens.run` (true), `formatter.path` (`jaifmt`; empty looks for it), `trusted` (true; false runs no compile-time code, see [workspace trust](../../editors/workspace-trust.md)), `indexing` (`programs` leaves out test programs, `all`, `open` checks only open and reloaded ones; unset, the first open of a project asks, with `programs` first, checks only open files until answered, and keeps the answer per project in the index store, and `jai/setIndexing` changes it). The initialization option `programStatus` (false) makes `jailsp` send `jai/programs` notifications, `{ checking, programs: [{ uri, unloaded }], indexing, memory?, memoryResident?, memoryLimit?, progress? }`: `progress` is `{ finished, total, percentage?, message }` while the workspace is indexed (the same as the work-done progress, only moving forward, with `percentage` left out when compile-time code runs, and sent whether or not the client shows work-done progress), `memory` is the memory the server holds (`phys_footprint` on macOS, anonymous resident plus swapped on Linux, private bytes on Windows), whether it is in RAM, compressed or swapped; `memoryResident` is the part in RAM now; `memoryLimit` is the cap the allocator counts live bytes against, so `memory` is what compares with it; each is left out when unknown, and a change of `memory` or `memoryResident` alone is sent at most every three seconds. Indexing is also reported as work-done progress titled `jacket`, only for a client that advertises `window.workDoneProgress`; a client that shows `progress` itself (the VS Code extension) leaves that capability out and gets none. The initialization option `handlesUpdates` (false) makes `jailsp` send `jai/updateAvailable` instead of showing a newer-release message itself ([update notice](../../tools/update-notice.md#in-editors)).
 - Cache constants in `semantic.rs` (`CACHED`, `ALTERNATES`, ...); `Limits` caps documents, sizes and messages.
-- Benchmark: `PYTHONPATH=tools python3 tools/bench/main.py lsp`.
+- Benchmark: `python3 tools/bench/main.py lsp`.
 
 ```sh
 cargo run -p jai-language-server --bin jailsp
@@ -140,7 +140,7 @@ cargo build --locked -p jai-language-server --example lsp_scale_worker
 cargo nextest run -p jai-language-server --test scale
 ```
 
-The work limits always apply. `JAILSP_ENFORCE_SCALE_BUDGET=1` requires the pinned corpus instead of skipping without it. Missing optional corpus may skip only in the registered parent; unavailable confinement fails. CI installs bubblewrap on Linux and builds the debug worker before the same scale suite. Change the wrapper and worker together, run `PYTHONPATH=tools python3 -m unittest tools/lsp/test_scale_sandbox.py`, and run the full protected case through the launcher. As with other bench compiler binaries, direct manual worker execution is unsupported; no cryptographic launch attestation is claimed.
+The work limits always apply. `JAILSP_ENFORCE_SCALE_BUDGET=1` requires the pinned corpus instead of skipping without it. Missing optional corpus may skip only in the registered parent; unavailable confinement fails. CI installs bubblewrap on Linux and builds the debug worker before the same scale suite. Change the wrapper and worker together, run `python3 tools/run_tests.py -p tools/lsp/test_scale_sandbox.py`, and run the full protected case through the launcher. As with other bench compiler binaries, direct manual worker execution is unsupported; no cryptographic launch attestation is claimed.
 
 ## Editor session work
 
@@ -150,13 +150,13 @@ CI runs it on the debug `jailsp` over 3,000 lines, 25,000 lines and 60,000 lines
 
 ```sh
 cargo build --release -p jai-language-server --bin jailsp
-PYTHONPATH=tools python3 tools/bench/lsp_editor.py --server target/release/jailsp 25000x6 150000x36
+python3 tools/bench/lsp_editor.py --server target/release/jailsp 25000x6 150000x36
 ```
 
 CI's debug run:
 
 ```sh
 cargo build -p jai-language-server --bin jailsp
-PYTHONPATH=tools python3 tools/bench/lsp_editor.py --server target/debug/jailsp \
+python3 tools/bench/lsp_editor.py --server target/debug/jailsp \
   --rounds 2 --base-mib 350 --mib-per-kloc 12 3000 25000 60000x12
 ```

@@ -11,6 +11,10 @@ Extensions/Regex finds the same matches and capture spans. See docs/extensions/r
 import argparse
 import random
 import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 OUTPUT = ROOT / "stdlib/Extensions/Regex/tests/fixtures/differential_cases.jai"

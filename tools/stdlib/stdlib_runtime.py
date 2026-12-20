@@ -20,6 +20,9 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from stdlib.stdlib_test_catalog import (
     validated_entries,
     unavailable_reason,
@@ -27,7 +30,6 @@ from stdlib.stdlib_test_catalog import (
 )
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from repo_output import host_platform
-from pathlib import Path
 from toolkit.cli import add_jaic_argument, utf8_output
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT

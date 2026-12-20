@@ -31,7 +31,7 @@ main :: () {
 `jaic` links a static `libraylib` built from the pinned source (`raylib` in `tools/bindings/sources.json`) with OpenGL 3.3 and the bundled GLFW. It finds the archive through `JAIC_NATIVE_LIBS` or `target/native-libs/<platform>`. Release archives ship it in `native-libs/`. Build it for the host with:
 
 ```sh
-PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py raylib
+python3 tools/native_libs/build_native_libs.py raylib
 ```
 
 On Linux the build needs the X11 development packages (`libx11-dev`, `libxrandr-dev`, `libxcursor-dev`, `libxi-dev`, `libxinerama-dev`); GLFW loads X11 and OpenGL when the program starts. `link-<os>.jai` names the system libraries and frameworks the archive needs.
@@ -41,7 +41,7 @@ On Linux the build needs the X11 development packages (`libx11-dev`, `libxrandr-
 `declarations.jai` is generated with Bindings_Generator from the headers of the pinned release and is never edited by hand:
 
 ```sh
-PYTHONPATH=tools python3 tools/bindings/generator/generate.py --module Raylib
+python3 tools/bindings/generator/generate.py --module Raylib
 ```
 
 `--check` fails when the committed file is stale. The color constants are `#define RED CLITERAL(Color){ ... }` macros, which Bindings_Generator does not bind, so `tools/bindings/generator/function_macros.py` writes them from the header. The structs have the same layout on every target, so one file serves all of them, and it carries size and offset `#assert`s.

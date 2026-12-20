@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the expected values for the Extensions/Spatial tests, computed without the module.
 
-    PYTHONPATH=tools python3 tools/conformance/stdlib/spatial.py [--output FILE]
+    python3 tools/conformance/stdlib/spatial.py [--output FILE]
 
 Seeded random scenes in 2D and 3D, on a grid of quarter units so float32 holds every input exactly,
 with brute-force answers from exact `fractions.Fraction` arithmetic: which boxes meet a query box,
@@ -25,6 +25,9 @@ import random
 from fractions import Fraction
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 SEED = 20260301

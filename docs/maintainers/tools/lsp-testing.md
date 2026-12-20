@@ -8,9 +8,9 @@ Checks what the language server answers against what the compiler knows, on ever
 
 ```sh
 cargo build --release -p jaic-cli -p jai-language-server --example lsp_compare
-PYTHONPATH=tools python3 tools/lsp/compare.py --sets examples,compiler --jobs 2
-PYTHONPATH=tools python3 tools/lsp/compare.py --sets upstream      # sandboxed
-PYTHONPATH=tools python3 tools/lsp/compare.py path/to/file.jai
+python3 tools/lsp/compare.py --sets examples,compiler --jobs 2
+python3 tools/lsp/compare.py --sets upstream      # sandboxed
+python3 tools/lsp/compare.py path/to/file.jai
 target/release/examples/lsp_compare --probe 12:8 path/to/file.jai  # one position by hand
 ```
 
@@ -66,9 +66,9 @@ The session is set up as an editor has it: the nearest `jacket.toml` above the f
 
 ```sh
 cargo build --release -p jaic-cli -p jai-language-server
-PYTHONPATH=tools python3 tools/lsp/project_compare.py --sets repo --runs 3
-PYTHONPATH=tools python3 tools/lsp/project_compare.py --sets upstream --stress 4   # sandboxed
-PYTHONPATH=tools python3 tools/lsp/project_compare.py --project examples/sitegen --entry main.jai
+python3 tools/lsp/project_compare.py --sets repo --runs 3
+python3 tools/lsp/project_compare.py --sets upstream --stress 4   # sandboxed
+python3 tools/lsp/project_compare.py --project examples/sitegen --entry main.jai
 ```
 
 For each project it runs `jaic -check -no_dce -deps` on the entry (the server checks every body of the project's files, so the compiler does too), starts `jailsp` over stdio, opens the workspace folder, the entry and every project file the program read, then pulls diagnostics for each file and for the workspace (pulling again while the server asks for a refresh). Only error diagnostics from the compiler count; lints and `jacket.toml` problems do not. The project's own `jacket.toml` is used when it names the entry; otherwise the entry (and any `-I` folders of a corpus case) is sent as an open `jacket.toml`, as the single-file comparison does.

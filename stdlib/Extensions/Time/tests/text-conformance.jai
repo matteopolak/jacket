@@ -28,7 +28,7 @@ ttc_unhex :: (text: string) -> string {
 time_text_conformance :: () {
     text, found := read_entire_file(tprint("%/time-text-conformance/cases.txt", output_directory()));
 
-    require(found, "run PYTHONPATH=tools python3 tools/portable/build_portable.py data");
+    require(found, "run python3 tools/portable/build_portable.py data");
     defer free(text);
     lines := split(text, "\n");
 

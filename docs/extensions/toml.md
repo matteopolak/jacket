@@ -85,7 +85,6 @@ The decoder and encoder run the whole applicable `toml-lang/toml-test` inventory
 The runner compares every result id against the profile manifest and rejects missing, duplicate or skipped cases. Decoder errors must exit exactly 1, so a crash is not a valid rejection. The suite checks only millisecond date precision and treats signed float zeros as equal, so local tests cover those. Rust `toml` and Python `tomllib` are the independent parsers the results are compared with.
 
 ```sh
-export PYTHONPATH="$PWD/tools"
 python3 tools/stdlib/toml/run.py --jaic /absolute/path/to/jaic --cache /tmp/toml-suite --report /tmp/toml-result.json
 python3 tools/stdlib/toml/run.py --jaic /absolute/path/to/jaic --cache /tmp/toml-suite --report /tmp/toml-statements.json --record-statements
 python3 tools/stdlib/toml/run_wasi.py --jaic /absolute/path/to/jaic --cache /tmp/toml-wasi --report /tmp/toml-wasi.json

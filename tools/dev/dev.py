@@ -7,7 +7,7 @@
     python3 tools/dev/dev.py editor
     python3 tools/dev/dev.py site-assets [--fix]
     python3 tools/dev/dev.py tools-scripts [--fix]
-    python3 tools/dev/dev.py repo-checks [style|paths|ci-sources|guide-files|format-free|stdlib-docs|stdlib-sources ...]
+    python3 tools/dev/dev.py repo-checks [style|paths|ci-sources|guide-files|format-free|tool-bootstrap|stdlib-docs|stdlib-sources ...]
     python3 tools/dev/dev.py precommit
     python3 tools/dev/dev.py hooks
     python3 tools/dev/dev.py nvim [--unit] [-j N]
@@ -31,6 +31,8 @@ import sys
 import tempfile
 import tomllib
 from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import build_slot
 import check_rust_format
 import path_glob
@@ -54,7 +56,7 @@ JAILINT_SOURCES = ["crates/jailint", "crates/jaic", "crates/jaic-syntax", "crate
 REPO_CHECKS = {"style": "check_source_style", "paths": "check_repo_paths", "ci-sources": "check_ci_sources",
                "stdlib-docs": "check_stdlib_docs", "stdlib-sources": "check_stdlib_sources", "changelog": "check_changelog", "guide-files": "check_guide_files",
                "test-sources": "check_test_sources",
-               "format-free": "check_format_free"}
+               "format-free": "check_format_free", "tool-bootstrap": "check_tool_bootstrap"}
 # Checks that need `jaic` built (they build it when it is not): `repo-checks` runs them, the pre-commit hook does not.
 BUILT_REPO_CHECKS = {"stdlib-docs", "stdlib-sources"}
 
@@ -1068,7 +1070,7 @@ def precommit_checks(everything: list[str]) -> int:
         if not hook.skipped("repo"):
             hook.say("repo checks")
             for script, output in repo_check_failures([n for n in REPO_CHECKS if n not in BUILT_REPO_CHECKS], skip_missing=True, staged=True).items():
-                hook.fail(f"PYTHONPATH=tools python3 {script}", output)
+                hook.fail(f"python3 {script}", output)
         staged_text = "\n".join(everything)
         if (not hook.skipped("locks") and re.search(r"Cargo\.(toml|lock)$", staged_text, re.M)
                 and hook.need_cargo("check the lock files")):

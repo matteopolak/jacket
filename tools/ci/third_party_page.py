@@ -11,6 +11,9 @@ import argparse
 import re
 from pathlib import Path, PurePosixPath
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 BASE = "https://github.com/matteopolak/jacket/blob/main/"

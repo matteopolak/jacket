@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Download the pinned JPEG corpus and attribution files and verify every byte.
 
-    PYTHONPATH=tools python3 tools/portable/image_conformance/jpeg/fetch.py --output target/jpeg-corpus
+    python3 tools/portable/image_conformance/jpeg/fetch.py --output target/jpeg-corpus
 """
 
 import argparse
 import json
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from inventory import cases, check_corpus, sources
 from toolkit.download import pinned_to
 from toolkit.hashing import sha256_file

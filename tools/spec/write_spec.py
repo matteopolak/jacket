@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the language reference (docs/language) from the extracted, cited claims.
 
-    PYTHONPATH=tools python3 tools/spec/write_spec.py [--claims DIR] [--sources DIR] [--only ID,ID] [--force] [--dry-run]
+    python3 tools/spec/write_spec.py [--claims DIR] [--sources DIR] [--only ID,ID] [--force] [--dry-run]
 
 Steps, each on what the previous one left:
 
@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import claims as claim_files
 from sources import media
 from spec import check, model, sections
@@ -184,7 +185,7 @@ def index(outline: list[sections.Section], state: dict[str, dict], out: Path) ->
         "- A claim that states no checkable behaviour is left out, and so is anything the claims do not support.",
         "- Module APIs are not described here; they are cited in the standard library's doc comments.",
         "",
-        "To regenerate: `PYTHONPATH=tools python3 tools/spec/write_spec.py`. See [sources](../sources/README.md).",
+        "To regenerate: `python3 tools/spec/write_spec.py`. See [sources](../sources/README.md).",
     ]
     return "\n".join(lines) + "\n"
 

@@ -9,6 +9,10 @@ not this generator, supplies production glyph metrics and rasterization in tests
 
 import argparse
 import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 

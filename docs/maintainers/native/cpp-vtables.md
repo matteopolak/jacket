@@ -30,7 +30,7 @@ Change metadata construction and its tests together. Declarations come from the 
 The checker uses `JAIC`, `DEVELOPER_TOOLS_LLVM_PREFIX` (or `LLVM_PREFIX`) and `JACKET_OUTPUT_DIR`; use a release `JAIC` on macOS. It needs libclang and the checkout's binding helpers (`tools/developer_checks/build_generator_platform.py`, `build_developer_bindings.py`). On Windows it builds an import archive with `llvm-readobj` and `llvm-dlltool`.
 
 ```
-PYTHONPATH=tools python3 tools/developer_checks/check_developer_tools.py ManifestChecks.test_check_developer_vtables
+python3 tools/developer_checks/check_developer_tools.py ManifestChecks.test_check_developer_vtables
 ```
 
 It generates for Linux and Windows on every host and runs real C++/Jai dispatch on the host at O0, O2 and in the interpreter. Cross-target generation does not exercise the ABI, so run it on each target host too.

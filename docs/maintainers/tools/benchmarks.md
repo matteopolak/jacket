@@ -3,13 +3,13 @@
 `tools/bench/` is the maintainer harness. It times the compiler (and, with `compare`, two jaic builds head to head), the language server, the linter and the formatter. Each subcommand writes JSON and a Markdown summary to `target/bench/` (gitignored), takes the median of N runs, and can compare against an earlier run. To benchmark Jai code, use [`jacket bench`](../../tools/jacket-bench.md).
 
 ```sh
-PYTHONPATH=tools python3 tools/bench/main.py compile --compiler jaic=target/release/jaic
-PYTHONPATH=tools python3 tools/bench/main.py lsp
-PYTHONPATH=tools python3 tools/bench/main.py stress --workspace repo --seed 1
-PYTHONPATH=tools python3 tools/bench/main.py lint
-PYTHONPATH=tools python3 tools/bench/main.py fmt
-PYTHONPATH=tools python3 tools/bench/main.py compile --compare target/bench/old.json   # exit 1 on regressions
-PYTHONPATH=tools python3 tools/bench/main.py compare --baseline OLD/jaic --candidate NEW/jaic
+python3 tools/bench/main.py compile --compiler jaic=target/release/jaic
+python3 tools/bench/main.py lsp
+python3 tools/bench/main.py stress --workspace repo --seed 1
+python3 tools/bench/main.py lint
+python3 tools/bench/main.py fmt
+python3 tools/bench/main.py compile --compare target/bench/old.json   # exit 1 on regressions
+python3 tools/bench/main.py compare --baseline OLD/jaic --candidate NEW/jaic
 ```
 
 Results are never committed. Keep a baseline per machine with `--out` and pass it to `--compare`. To show a platform's compile times on the wiki, see [compiler benchmarks on the wiki](wiki-benchmarks.md).
@@ -36,7 +36,7 @@ Common options: `--only A,B` (substrings of result keys), `--list`, `--timeout`,
   - The first, untimed build of each job runs with `-verbose` and notes the code generator the compiler says wrote it (`info.backend_used`), since a compiler falls back to LLVM for a build the one asked for cannot write.
 
 ```sh
-PYTHONPATH=tools python3 tools/bench/main.py compile --compiler jaic=target/release/jaic \
+python3 tools/bench/main.py compile --compiler jaic=target/release/jaic \
   --backends llvm,cranelift,tpde --modes build --count-instructions --only hello/,jails/,nbody/
 ```
 - **`lsp`**: starts a fresh server over stdio per session and times a fixed script of requests (`lsp_session.py` lists the probes). A null or empty answer is counted as `empty_answers`. `--server NAME=COMMAND` times another server.
@@ -57,7 +57,6 @@ PYTHONPATH=tools python3 tools/bench/main.py compile --compiler jaic=target/rele
 `compile`, `compare`, `lsp`, `stress`, `lint` and `fmt` run on Windows 10 or 11 (x64 or arm64). You need Python 3.11+, the MSVC Build Tools and jaic. Plug in, use the best-performance power mode, and exclude the benchmark folders from Defender, which is the largest noise source and cannot be detected.
 
 ```powershell
-$env:PYTHONPATH = "tools"
 python tools\bench\main.py compile --compiler "old=C:\jacket-old\jaic.exe" --compiler "new=C:\jacket\jaic.exe" --only hello/build --repeat 1
 python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate C:\jacket\jaic.exe --cold-rounds 0
 ```
@@ -84,7 +83,7 @@ python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate
 
 - **Interpreter:** `-profile` counts calls, blocks and instructions per procedure and prints the top 40 to stderr. Counts are comparable across interpreter changes because they count IR.
 - **Native:** `cargo build --profile profiling -p jaic-cli`, then `samply record --save-only --unstable-presymbolicate -o prof.json.gz -- target/profiling/jaic first.jai -check`, then `just profile-report prof.json.gz --top 30` (`--callers NAME`, `--within NAME`, `--without NAME`).
-- **A native backend's cost:** `PYTHONPATH=tools python3 tools/bench/backend_cost.py --jaic target/release/jaic` builds the examples and the fetched upstream projects that make a program, sandboxed and single-threaded, with each backend with and without debug information, and prints callgrind's instruction counts for the whole build and for the backend alone, also per IR instruction, and each linked program's `.text` bytes. `--run examples/raymarch,aoc2022-mimhufford` also runs those programs under callgrind and counts the program's own instructions. Counts, not times: they repeat exactly.
+- **A native backend's cost:** `python3 tools/bench/backend_cost.py --jaic target/release/jaic` builds the examples and the fetched upstream projects that make a program, sandboxed and single-threaded, with each backend with and without debug information, and prints callgrind's instruction counts for the whole build and for the backend alone, also per IR instruction, and each linked program's `.text` bytes. `--run examples/raymarch,aoc2022-mimhufford` also runs those programs under callgrind and counts the program's own instructions. Counts, not times: they repeat exactly.
 - **Comparing two builds:** keep the old binary, alternate both on the same workload at least five times, and compare medians and minimums (`bench compile --compiler before=... --compiler after=...`).
 
 ## Options and environment

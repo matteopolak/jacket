@@ -16,6 +16,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_generator_platform
 from native_libs.build_native_libs import static_name
 from toolkit.repo import ROOT

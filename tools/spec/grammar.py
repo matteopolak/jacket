@@ -4,7 +4,7 @@ Transcripts turn `{` and `}` into `(` and `)` (`Foo :: struct (` ... `)`) and so
 have. A claim is garbled when its code does not parse, neither as declarations nor inside a procedure body, but does parse once
 the block brackets are read as braces. `rejected_claims.json` lists them; `usable` in `sections.py` leaves them out.
 
-    PYTHONPATH=tools python3 tools/spec/grammar.py --jaic PATH [--claims DIR] [--out FILE]
+    python3 tools/spec/grammar.py --jaic PATH [--claims DIR] [--out FILE]
 
 Parsing goes through `jaic -check`, which reports syntax errors as `error[parse-...]`. Code that runs at compile
 time (`#run`, `#insert`, ...) is not checked. Needs `JAIC_STDLIB` pointing at the standard library.
@@ -21,6 +21,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import claims as claim_files
 from spec.sections import REJECTED_PATH
 

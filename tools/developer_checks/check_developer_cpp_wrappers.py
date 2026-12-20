@@ -4,6 +4,10 @@ import os
 import platform
 import shutil
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.dev_common import ENV, JAIC, JAIFMT, ROOT, labeled_runner
 from developer_checks.driven_sources import driven
 from repo_output import output_dir

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Write the manifests of verified claim pairs and on-screen hits: `claims.jsonl` and `ocr.jsonl` in docs/sources/citations.
 
-    PYTHONPATH=tools python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES" --dry-run
-    PYTHONPATH=tools python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES"
-    PYTHONPATH=tools python3 tools/sources/generate_sources.py
+    python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES" --dry-run
+    python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES"
+    python3 tools/sources/generate_sources.py
 
 Input, in the sources folder:
 
@@ -35,6 +35,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import citations as cs
 from sources import claims as claim_files
 from sources import declarations, media

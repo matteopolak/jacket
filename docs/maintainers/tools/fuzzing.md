@@ -10,7 +10,7 @@ python3 tools/fuzz/fuzz.py run typing_session                      # a seeded la
 python3 tools/fuzz/fuzz.py replay                     # every saved crash input
 ```
 
-`run` takes `--seconds`, `--workers` (compiler targets) and `--sanitizer address`; arguments after `--` go to the underlying tool. `seed`, `cmin`, `coverage` and `matrix` serve CI; `python3 tools/fuzz/fuzz.py --help` lists them. `cargo install cargo-fuzz` first. Run the Python with `PYTHONPATH=tools`.
+`run` takes `--seconds`, `--workers` (compiler targets) and `--sanitizer address`; arguments after `--` go to the underlying tool. `seed`, `cmin`, `coverage` and `matrix` serve CI; `python3 tools/fuzz/fuzz.py --help` lists them. `cargo install cargo-fuzz` first.
 
 ## Where things live
 

@@ -3,9 +3,9 @@
 The wiki's [Benchmarks](https://github.com/matteopolak/jacket/wiki/Benchmarks) page shows how fast `jaic` compiles real Jai projects and how fast the programs it builds run, on each platform a maintainer has recorded. Results are never committed to the repository; `tools/bench/wiki.py` records a result on a machine and publishes it to the wiki.
 
 ```sh
-PYTHONPATH=tools python3 tools/bench/wiki.py record                  # writes target/bench/wiki-<platform>.json
-PYTHONPATH=tools python3 tools/bench/wiki.py publish target/bench/wiki-macos-arm64.json
-PYTHONPATH=tools python3 tools/bench/wiki.py render WIKI_CHECKOUT    # the page alone
+python3 tools/bench/wiki.py record                  # writes target/bench/wiki-<platform>.json
+python3 tools/bench/wiki.py publish target/bench/wiki-macos-arm64.json
+python3 tools/bench/wiki.py render WIKI_CHECKOUT    # the page alone
 ```
 
 ## The programs
@@ -67,7 +67,7 @@ The probes are in `tools/bench/wiki_host.py`. Nothing else about the machine is 
 
 - It needs write access to the wiki: a token in `GH_TOKEN` or `GITHUB_TOKEN` (sent as an HTTP header through git's environment, never on a command line or in output), or your own git credentials when no token is set. `--wiki-url` publishes to another repository.
 - If the clone says the repository is not found, the wiki has no pages yet. Create the first page in the web UI (Wiki tab) and publish again.
-- Windows: `$env:PYTHONPATH = "tools"; python tools\bench\wiki.py record`, then `publish` the file from the same shell.
+- Windows: `python tools\bench\wiki.py record`, then `publish` the file.
 
 ## The page
 

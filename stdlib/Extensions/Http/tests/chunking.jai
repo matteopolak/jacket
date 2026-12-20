@@ -4,7 +4,7 @@
 // the same heads, body bytes, trailers and error. Mutated input also has to leave the parser
 // failed or waiting, never stuck or crashed.
 //
-//     PYTHONPATH=tools python3 tools/conformance/http/fetch.py
+//     python3 tools/conformance/http/fetch.py
 //     jaic stdlib/Extensions/Http/tests/chunking.jai -interp
 
 #load "support/support.jai";

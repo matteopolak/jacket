@@ -25,11 +25,11 @@ The module pages come from `jaic -doc_model`, so the sync needs a `jaic`. It nee
 
 ```sh
 cargo build --release --no-default-features -p jaic-cli
-PYTHONPATH=tools python3 tools/wiki/sync.py --jaic target/release/jaic --out /tmp/wiki-pages
+python3 tools/wiki/sync.py --jaic target/release/jaic --out /tmp/wiki-pages
 ```
 
 `--out DIR` writes the whole page set into `DIR` and removes the `.md` pages the docs no longer make. Same docs, same bytes. It never touches the pages other scripts own (`FOREIGN_PAGES`): `Scheduled-checks.md` ([scheduled checks](scheduled-checks.md)) and `Benchmarks.md` with the `benchmarks/` folder ([wiki benchmarks](wiki-benchmarks.md)).
 
 `--push` clones the wiki into a temporary folder, syncs into it, and pushes a `Sync from <commit>` commit when something changed. It reads the token from `GH_TOKEN` or `GITHUB_TOKEN` and gives it to git through its environment. GitHub creates the wiki repository when the first page is saved in the web UI; before that the clone fails, and the message says so. `--also COMMAND` runs a command on the folder (`{wiki}`) before the commit.
 
-The `wiki` workflow runs `--push` on every push to `main` that changes `docs/`, `stdlib/` or `tools/wiki/`. Tests: `PYTHONPATH=tools python3 -m unittest discover -s tools/wiki`.
+The `wiki` workflow runs `--push` on every push to `main` that changes `docs/`, `stdlib/` or `tools/wiki/`. Tests: `python3 tools/discover_tests.py -s tools/wiki`.

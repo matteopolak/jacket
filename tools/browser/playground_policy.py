@@ -1,6 +1,10 @@
 """Browser dispatch consumes the reviewed catalogue before compiler execution."""
 
 import json
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from stdlib.stdlib_test_catalog import (
     ROOT,
     unavailable_reason,

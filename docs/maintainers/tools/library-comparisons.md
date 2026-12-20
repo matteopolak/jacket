@@ -17,7 +17,6 @@ The results table on each page sits between two markers, named after the compari
 The commands that fill every page:
 
 ```sh
-export PYTHONPATH=tools
 python3 tools/bench/library_compare.py json --libraries jacket,borrow,jaison,contiguous --update-docs
 python3 tools/bench/library_compare.py regex --libraries jacket_static,jacket,uniform,rematch,rust,rust_dfa,re2,pcre2,ctre,hyperscan --update-docs
 python3 tools/bench/library_compare.py hash-map --libraries hash_map,hash_table --per-item --update-docs

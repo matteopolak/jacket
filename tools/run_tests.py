@@ -3,8 +3,8 @@
 
 tools/ has no __init__.py, so a plain `discover -s tools` never descends into the subfolders. Every folder, at
 any depth, holding a matching file is discovered on its own (unittest puts that folder on sys.path, so a test
-imports its siblings by bare name), with tools/ on PYTHONPATH so cross-folder imports are folder-qualified
-(`from toolkit.download import fetch`), exactly as they are when a script runs directly.
+imports its siblings by bare name), through tools/discover_tests.py so `tools/` is on the import path and cross-folder
+imports are folder-qualified (`from toolkit.download import fetch`), exactly as they are when a script runs directly.
 
     python3 tools/run_tests.py                                  # every test_*.py
     python3 tools/run_tests.py -p 'test_sdl*.py' -v             # only the matching files, verbosely
@@ -61,8 +61,6 @@ def sdl_environment() -> dict[str, str]:
         [sys.executable, str(prepare), "--scratch", scratch, "--cache", str(cache)],
         text=True,
         capture_output=True,
-        # The script imports `toolkit` and its sibling modules from tools/, as the test workers do.
-        env={**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(TOOLS), os.environ.get("PYTHONPATH", "")]))},
     )
     if result.returncode:
         raise FixtureError(
@@ -208,7 +206,7 @@ def run_task(
             output=f"run_tests.py: {label(folder)} cannot run: {skip}\nFix that, or deselect the folder with `--skip {folder.name}`.\n",
         )
     limit = timeout or FOLDER_TIMEOUTS.get(folder.name, DEFAULT_TIMEOUT)
-    command = [sys.executable, "-m", "unittest", "discover", "-s", str(folder), "-p", pattern]
+    command = [sys.executable, str(TOOLS / "discover_tests.py"), "-s", str(folder), "-p", pattern]
     if verbose:
         command.append("-v")
     code, out, err = run_process(command, env, limit)
@@ -234,7 +232,6 @@ def run_all(
     skip: list[str] | None = None,
 ) -> list[Outcome]:
     base = dict(os.environ if base_env is None else base_env)
-    base["PYTHONPATH"] = os.pathsep.join(filter(None, [str(TOOLS), base.get("PYTHONPATH", "")]))
     fixtures = Fixtures(FIXTURES if table is None else table)
     plain = [split_path(given)[1] for given in patterns]
     tasks = []

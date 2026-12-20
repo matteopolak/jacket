@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the expected values for the Basic S128 comparison test, computed without the module.
 
-    PYTHONPATH=tools python3 tools/conformance/stdlib/word_boundary.py [--output FILE]
+    python3 tools/conformance/stdlib/word_boundary.py [--output FILE]
 
 Every pair of sixteen values at and around the edges of the signed 128-bit range and of the 64-bit
 word halves, then random pairs of full-width values from a fixed seed. The order of two pairs is
@@ -17,6 +17,9 @@ import argparse
 import random
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 SEED = 1282026

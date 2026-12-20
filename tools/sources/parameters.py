@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """List the parameters of standard library procedures that no public call passes.
 
-    PYTHONPATH=tools python3 tools/sources/parameters.py --references refs/references.jsonl --stdlib stdlib \\
+    python3 tools/sources/parameters.py --references refs/references.jsonl --stdlib stdlib \\
         --corpus /path/to/corpus
 
   references  the `references.jsonl` of tools/corpus/stdlib_references.py: one row per use, and for a call

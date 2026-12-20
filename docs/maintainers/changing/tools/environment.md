@@ -14,7 +14,7 @@ Add an entry to `vars!` in `env.rs`, then read the variable through its constant
 Regenerate the page:
 
 ```sh
-PYTHONPATH=tools python3 tools/generators/generate_reference_docs.py
+python3 tools/generators/generate_reference_docs.py
 ```
 
 CI runs the generator with `--check` (`tools/generators/check_generated.py`), so a stale page fails. `crates/jacket-config/examples/env_reference.rs` renders the page. The registry needs only `jacket-config`, clippy for the lint and the generator script.

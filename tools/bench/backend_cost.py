@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Instructions a native backend executes on real programs, whole builds and the backend alone.
 
-Usage: PYTHONPATH=tools python3 tools/bench/backend_cost.py [--jaic PATH] [--backends LIST] [--only NAMES]
+Usage: python3 tools/bench/backend_cost.py [--jaic PATH] [--backends LIST] [--only NAMES]
        [--run NAMES] [--json FILE]
 
 Each workload (examples from the repository and reviewed upstream projects that build a program) is copied into a
@@ -11,7 +11,7 @@ valgrind's callgrind counts the instructions: the whole build, and the backend's
 thread, `jaic::backend::native::generate::with`, and the jobs it runs on `jaic::pool`). The external linker is not
 counted. Per IR instruction divides by the `jaic-codegen-input` count `-timings_raw` prints. A workload whose link
 fails for a missing system library is still measured: everything before the link ran. The upstream projects come
-from `PYTHONPATH=tools python3 tools/bench/gate.py --fetch`. Each linked program's `.text` bytes are reported, and
+from `python3 tools/bench/gate.py --fetch`. Each linked program's `.text` bytes are reported, and
 for the workloads `--run` names (which may include `examples/raymarch`, measured only when named), the built
 program also runs once in the sandbox under callgrind, which counts the program's own instructions. Explained in
 docs/maintainers/tools/benchmarks.md.
@@ -26,6 +26,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.sandbox import Sandbox
 from bench.sandbox import environment as sandbox_environment
 from bench.workloads import CORPUS, copy_tree
@@ -85,7 +86,7 @@ def measure(jaic: Path, scratch: Path, workload, backend: str, run_program: bool
     work = scratch / name.replace("/", "_") / backend
     source = (CORPUS if upstream else ROOT) / folder
     if not source.is_dir():
-        raise SystemExit(f"{source} is missing: run `PYTHONPATH=tools python3 tools/bench/gate.py --fetch`")
+        raise SystemExit(f"{source} is missing: run `python3 tools/bench/gate.py --fetch`")
     copy_tree(source, work / "project")
     directory = work / "project" / Path(entry).parent
     base = backend.removesuffix("-nodebug")

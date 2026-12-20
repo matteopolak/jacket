@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the packaged compiler (PACKAGE_DIR) outside the checkout: formatter, interpreter, linter, bindings
 # generator, WebGPU, SDL3, the shipped native libraries and, on a static-LLVM build, built executables.
-# Needs NAME (the matrix leg), LLVM (the matrix's LLVM archive; empty for none), PACKAGE_DIR and PYTHONPATH=tools.
+# Needs NAME (the matrix leg), LLVM (the matrix's LLVM archive; empty for none), PACKAGE_DIR.
 set -eo pipefail
 exe=""
 if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi

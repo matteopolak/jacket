@@ -15,7 +15,7 @@ excludes that one repository; the lines for repositories with a `jacket.toml` ar
 Refresh the list from the issue tracker (needs `gh`), keeping the reason column and the repository lines, and add the
 repositories under `corpus/upstream` that hold a `jacket.toml`:
 
-    PYTHONPATH=tools python3 tools/sources/exclusions.py --refresh --toml corpus/upstream
+    python3 tools/sources/exclusions.py --refresh --toml corpus/upstream
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 OWNERS = ROOT / "docs/sources/excluded-owners.tsv"

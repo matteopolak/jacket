@@ -52,14 +52,14 @@ When growth is intended, regenerate it on the CI runner type:
 2. Download the `gate-baseline` artifact and replace `tools/bench/gate-baseline.json`.
 3. Commit it with the change that moved the numbers, and say why.
 
-Locally, `PYTHONPATH=tools python3 tools/bench/gate.py --update --baseline /tmp/mine.json` records your own platform without touching the committed file.
+Locally, `python3 tools/bench/gate.py --update --baseline /tmp/mine.json` records your own platform without touching the committed file.
 
 ## Scaling
 
 A fixed workload hides a quadratic term: at a few thousand lines it is noise, in a large project it is a minute. `tools/bench/scaling.py` runs each shape of `tools/bench/scalegen.py` at four sizes (N, 2N, 4N, 8N) and a small floor size, counts the instructions each run executes, and fails when the cost grows faster than the size.
 
 ```
-PYTHONPATH=tools python3 tools/bench/scaling.py --jaic target/release/jaic
+python3 tools/bench/scaling.py --jaic target/release/jaic
 ```
 
 - `--list` shows the shapes, sizes and limits; `--shape NAME` (repeatable) runs some; `-v` prints every size's cost.

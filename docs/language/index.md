@@ -94,4 +94,4 @@ The rules are written from claims extracted from public videos, posts and code. 
 - A claim that states no checkable behaviour is left out, and so is anything the claims do not support.
 - Module APIs are not described here; they are cited in the standard library's doc comments.
 
-To regenerate: `PYTHONPATH=tools python3 tools/spec/write_spec.py`. See [sources](../sources/README.md).
+To regenerate: `python3 tools/spec/write_spec.py`. See [sources](../sources/README.md).

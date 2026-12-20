@@ -2,8 +2,8 @@
 """Write `specs.jsonl` and `specs.md`: the standard library declarations that a published header or format document
 defines under the same name.
 
-    PYTHONPATH=tools python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)"
-    PYTHONPATH=tools python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)" --check
+    python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)"
+    python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)" --check
 
 `docs/sources/specs.json` lists the specs. A key starts with `spec-`; each entry names the header or document, who
 publishes it, where to read it, and where it is found on a machine that has it:
@@ -32,6 +32,7 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import citations as cs
 from sources import declarations
 from toolkit.repo import ROOT

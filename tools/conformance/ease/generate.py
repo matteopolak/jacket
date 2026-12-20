@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the Ease reference tables: reference values for curves, bezier, steps, damp and springs.
 
-    PYTHONPATH=tools python3 tools/conformance/ease/generate.py [--output FILE]
+    python3 tools/conformance/ease/generate.py [--output FILE]
 
 The values come from a second implementation that shares no code with the module, in 64-bit floats and
 exact fractions: the curves written as in the published easing-function collections (Penner's equations
@@ -18,6 +18,9 @@ import random
 import argparse
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 SEED = 20240612

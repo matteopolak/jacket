@@ -6,10 +6,12 @@ are durable products of this source under our own target directory.
 """
 import json
 import ctypes
-from developer_checks import build_developer_bindings
-from pathlib import Path
-import re
 import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from developer_checks import build_developer_bindings
+import re
 from developer_checks import generate_developer_binding_model as model
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_file, output_dir
 

@@ -13,7 +13,7 @@ fptest) come with `--full`, and the test reads every 64th line of them unless `J
 reads back as the same float (closest to it when several have that length), and the exponent of its first digit.
 The digits are worked out exactly here with `fractions` and, for float64, checked against Python's `repr`.
 
-Example: PYTHONPATH=tools python3 tools/conformance/float/fetch.py [--full]
+Example: python3 tools/conformance/float/fetch.py [--full]
 """
 from __future__ import annotations
 
@@ -24,6 +24,9 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import repo_file, source
 

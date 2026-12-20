@@ -7,8 +7,8 @@ The projects are third-party and unreviewed: every `jaic` run goes through `benc
 the stdlib and the project), as the upstream sweep does ([upstream corpus](../../docs/maintainers/tools/upstream-corpus.md#sandbox)).
 A platform without a sandbox refuses unless `--no-sandbox` is passed.
 
-    PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs
-    PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs --filter focus --jobs 2
+    python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs
+    python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs --filter focus --jobs 2
 
 What is checked, per project (a directory under `corpus/upstream` or `<sources>/repos/github`):
   - every case of `corpus/upstreams.json` for it, with its `args` (disabled and review-pending
@@ -38,6 +38,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from corpus import upstream_sandbox as usb
 from toolkit.repo import ROOT
 

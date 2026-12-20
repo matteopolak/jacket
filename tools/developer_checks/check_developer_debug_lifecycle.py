@@ -3,6 +3,10 @@
 import os
 import platform
 import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.build_developer_bindings import llvm_prefix
 from developer_checks.driven_sources import driven
 from developer_checks.dev_common import JAIFMT, ROOT, cargo_target_dir, output_dir

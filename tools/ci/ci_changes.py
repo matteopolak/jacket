@@ -31,6 +31,9 @@ import subprocess
 import sys
 
 import job_inputs
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.platforms import WINDOWS_TRIPLES
 
 # A change to the workflow runs every area but OWN_PATHS_ONLY; the actions a job uses are among

@@ -24,6 +24,9 @@ import re
 import subprocess
 import tempfile
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_bindings
 from generators.jai_codegen import emit_generated, generator_parser
 from toolkit.repo import ROOT

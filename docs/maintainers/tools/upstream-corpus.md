@@ -60,9 +60,9 @@ python3 tools/corpus/sweep_summary.py interpreted=out.json
 `tools/corpus/upstream_smoke.py` builds each project with its own entry point and runs it unattended. Checks are the `smoke` lists of `corpus/upstreams.json` (validated by `test_upstream_smoke.py`); CI runs them in the `upstream-smoke` job.
 
 ```sh
-PYTHONPATH=tools python3 tools/fetch_upstreams.py --only $(PYTHONPATH=tools python3 tools/corpus/upstream_smoke.py --jaic x --projects)
-PYTHONPATH=tools python3 tools/corpus/upstream_smoke.py --jaic target/release/jaic
-PYTHONPATH=tools python3 tools/corpus/upstream_smoke.py --jaic target/release/jaic --filter focus -v
+python3 tools/fetch_upstreams.py --only $(python3 tools/corpus/upstream_smoke.py --jaic x --projects)
+python3 tools/corpus/upstream_smoke.py --jaic target/release/jaic
+python3 tools/corpus/upstream_smoke.py --jaic target/release/jaic --filter focus -v
 ```
 
 Each check copies its project into a scratch directory and runs steps in order. Step `kind`: `jaic` (`outputs` must exist, `contains`/`ordered`/`not_contains`), `run` (default; `stdin`, `exit`), `gui` (still running after `seconds`, and the screen changed), `serve` (free port via `{port}`, fetch `get`), `lsp` (`initialize` over stdio). `needs`, `only` and `skip` limit steps; a check with no steps is a documented skip. Servers, editors and games need `serve` or `gui`, never a bare `run`. GUI programs run under `xvfb-run` on Linux, with Mesa's software `opengl32.dll` beside them on Windows. A bare X server has no window manager, so before a `gui` step the check creates the atoms a window manager would (`desktop_atoms` in `upstream_smoke.py`) and holds them for the step; a program that only looks atoms up would get atom 0 and be stopped by `BadAtom`.
@@ -98,12 +98,12 @@ They are unreviewed:
 `tools/corpus/corpus_updates.py` compares every pin with its repository's default branch head and moves pins. It needs `GH_TOKEN` or `GITHUB_TOKEN` and clones nothing; the daily [Scheduled checks](scheduled-checks.md) page lists the result.
 
 ```sh
-PYTHONPATH=tools python3 tools/corpus/corpus_updates.py status          # table, newest change first
-PYTHONPATH=tools python3 tools/corpus/corpus_updates.py status --json
-PYTHONPATH=tools python3 tools/corpus/corpus_updates.py diff owner/repo --stat
-PYTHONPATH=tools python3 tools/corpus/corpus_updates.py diff owner/repo
-PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull owner/repo
-PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull --all-changed --jobs 8 --sweep --jaic target/release/jaic
+python3 tools/corpus/corpus_updates.py status          # table, newest change first
+python3 tools/corpus/corpus_updates.py status --json
+python3 tools/corpus/corpus_updates.py diff owner/repo --stat
+python3 tools/corpus/corpus_updates.py diff owner/repo
+python3 tools/corpus/corpus_updates.py pull owner/repo
+python3 tools/corpus/corpus_updates.py pull --all-changed --jobs 8 --sweep --jaic target/release/jaic
 ```
 
 - `status` lists each repository that moved with its commits behind, the number of changed pinned files (the files `fetch_upstreams.py` would pin: a binary or vendored base module does not count), the date of its newest commit and a compare link. Deleted or private repositories are marked `missing`. Dependencies held at a consumer's submodule commit (`SUBMODULE_SOURCES` in `fetch_upstreams.py`, each naming its consumer and the submodule's path) are not listed. After a consumer's pin moves, `fetch_upstreams.py --only OWNER/REPO --update` pins the dependency at the commit the consumer's new tree records, with no commit to edit by hand.
@@ -116,7 +116,7 @@ PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull --all-changed --job
 - **Add a project:** add it to `REPOSITORIES`, `DEPENDENCIES` or `LIBRARIES`, run `fetch_upstreams.py`, commit `corpus/upstreams.json` (never `corpus/upstream/`), add `cases` to its entry, and a `smoke` check if it can run. Prefer projects that check themselves.
 - `INVENTORY_REPOSITORIES`: repositories from the GitHub inventory of public Jai code, neither listed nor excluded. Unreviewed, held to `--since`. Repositories with a `high` scan finding are left out of the list until read, and their directories stay in the root.
 - **Add a star or recent repository:** append to `STAR_REPOSITORIES` (5 or more stars) or `RECENT_REPOSITORIES`, fetch, run `scan_upstream.py`, read any `high` finding, then add `"review": "pending"` cases.
-- **Find candidates:** `PYTHONPATH=tools python3 tools/corpus/discover_upstreams.py` (`--days N` or `--since DATE`, `--json`). It searches repositories GitHub labels Jai with 0 to 4 stars and with 5 or more, code search for `.jai` files under any label, and the links of `Jai-Community/awesome-jai`; keeps those pushed within the last 30 days; drops everything `fetch_upstreams.py` lists, excludes or pins as a dependency or submodule; and keeps those where Jai is the substance (a fifth of the files, or 20 or more `.jai` files, and fewer than 1500 files in all). It prints each with stars, push date and `.jai` count and pins nothing. Code search waits out the rate limits GitHub states, for up to 20 minutes in all; past that it stops and the result is marked partial (`"partial": true` in `--json`), and a size bucket ends at its first page with no new repository. A daily workflow (`discover-upstreams.yml`) writes the same list to its job summary and saves the `--json` result as the `discovered` artifact, which the [Scheduled checks](scheduled-checks.md) page shows as "New repositories". Append what is worth pinning to `STAR_REPOSITORIES` (5 or more stars) or `RECENT_REPOSITORIES` (0 to 4 stars, Jai source pushed within 30 days, passes the substance rule), and add the incidental ones to `EXCLUDED_REPOSITORIES`.
+- **Find candidates:** `python3 tools/corpus/discover_upstreams.py` (`--days N` or `--since DATE`, `--json`). It searches repositories GitHub labels Jai with 0 to 4 stars and with 5 or more, code search for `.jai` files under any label, and the links of `Jai-Community/awesome-jai`; keeps those pushed within the last 30 days; drops everything `fetch_upstreams.py` lists, excludes or pins as a dependency or submodule; and keeps those where Jai is the substance (a fifth of the files, or 20 or more `.jai` files, and fewer than 1500 files in all). It prints each with stars, push date and `.jai` count and pins nothing. Code search waits out the rate limits GitHub states, for up to 20 minutes in all; past that it stops and the result is marked partial (`"partial": true` in `--json`), and a size bucket ends at its first page with no new repository. A daily workflow (`discover-upstreams.yml`) writes the same list to its job summary and saves the `--json` result as the `discovered` artifact, which the [Scheduled checks](scheduled-checks.md) page shows as "New repositories". Append what is worth pinning to `STAR_REPOSITORIES` (5 or more stars) or `RECENT_REPOSITORIES` (0 to 4 stars, Jai source pushed within 30 days, passes the substance rule), and add the incidental ones to `EXCLUDED_REPOSITORIES`.
 - **Try it:** the entry point is usually `first.jai` or `build.jai`. Try `jaic -check`, then build, then run. Classify: passes; jaic or stdlib bug (reduce to a test under `tests/compiler/regressions/` and fix); needs native libraries or another platform; broken upstream.
 - Verify on every platform before trusting a smoke check: `-os` flags only type-check. Push a `tmp/...` branch, run CI, delete it.
 
@@ -127,6 +127,6 @@ Needs Python 3.11+ and network access to GitHub; `gh` for searching; clang for c
 `tools/corpus/stdlib_references.py` checks every case of `corpus/upstreams.json`, and entry points of the other projects (under `corpus/upstream` and the cloned reference repositories), with `jaic -check -emit_references` inside the sandbox above. It collects the standard library declarations each project's own files use. A project that does not check is skipped and listed in `units.jsonl`.
 
 ```sh
-PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs
-PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs --filter focus --jobs 2
+python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs
+python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs --filter focus --jobs 2
 ```

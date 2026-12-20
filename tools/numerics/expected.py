@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the program of the Math numeric test: results checked against libm and exact arithmetic.
 
-    PYTHONPATH=tools python3 tools/numerics/expected.py [--output FILE]
+    python3 tools/numerics/expected.py [--output FILE]
 
 The inputs come from a fixed seed, so the output only changes when this script does. The expected
 values are not compared byte for byte (libm may round the last digit differently on another host);
@@ -18,6 +18,9 @@ import struct
 from fractions import Fraction
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 rng = random.Random(0x986831)

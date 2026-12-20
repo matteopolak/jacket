@@ -17,7 +17,6 @@ import { table } from "./report";
 async function measure(spec: string, jailsp: string, root: string): Promise<void> {
   const scratch = mkdtempSync(path.join(tmpdir(), "jai-lat-"));
   const layout = execFileSync("python3", [path.join(root, "tools", "bench", "lsp_workspace.py"), spec, path.join(scratch, "program")], {
-    env: { ...process.env, PYTHONPATH: path.join(root, "tools") },
     encoding: "utf8",
     maxBuffer: 1 << 24,
   });

@@ -43,7 +43,7 @@ runs:
         CPU: ${{ inputs.cpu }}
       run: |
         arch=x86_64; [ "$CPU" = arm64 ] && arch=aarch64
-        PYTHONPATH=tools python tools/ci/pins.py llvm-env >> "$GITHUB_ENV"
+        python tools/ci/pins.py llvm-env >> "$GITHUB_ENV"
         python tools/ci/install_pinned.py llvm-release "clang+llvm-{version}-$arch-pc-windows-msvc.tar.xz"
         llvm="$(cygpath -u "$RUNNER_TEMP")/llvm"
         cygpath -w "$llvm/bin" >> "$GITHUB_PATH"

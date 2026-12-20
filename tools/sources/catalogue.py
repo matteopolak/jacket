@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the citation catalogue in docs/sources from what public projects use of the standard library.
 
-    PYTHONPATH=tools python3 tools/sources/catalogue.py \\
+    python3 tools/sources/catalogue.py \\
         --references refs --audit audit --sources "$JACKET_SOURCES"
 
   refs     the output of tools/corpus/stdlib_references.py (`references.jsonl`);
@@ -31,6 +31,7 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import citations as manifests
 from sources import declarations, exclusions, keys as source_keys, merge
 from toolkit.repo import ROOT

@@ -9,6 +9,9 @@ from concurrent import futures
 from pathlib import Path
 import signal
 import threading
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import grpc
 
 

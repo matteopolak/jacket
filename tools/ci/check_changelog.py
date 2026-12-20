@@ -11,11 +11,14 @@ attribution such as `(#84, @someone)` are not counted, nor are images (`![...](.
 `<img>` table). Released sections are left alone.
 `tools/bump_version.py` runs the same check before it names the section.
 
-    PYTHONPATH=tools python3 tools/ci/check_changelog.py
+    python3 tools/ci/check_changelog.py
 """
 
 import re
 import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.changelog import headings, release_name
 from toolkit.repo import ROOT
 

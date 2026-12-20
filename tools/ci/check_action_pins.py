@@ -11,7 +11,7 @@ and reports a newer stable release when there is one. Only releases at least 14 
 A newer major version is reported as such. Pre-releases and drafts are ignored. Only the newest 100
 releases of a repository are read.
 
-Usage (from the repository root, with `tools/` on `PYTHONPATH`):
+Usage (from the repository root):
 
     python3 tools/ci/check_action_pins.py             # policy and updates
     python3 tools/ci/check_action_pins.py --policy    # policy only; what CI runs
@@ -33,6 +33,9 @@ import urllib.parse
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import shared_output_dir
 from toolkit.age_policy import MIN_AGE, load_cache, parse_time, recent, save_cache
 from toolkit import github
@@ -311,7 +314,7 @@ def main(argv=None):
         print(f"update available: {describe(update)}")
     if updates:
         print(
-            "Apply with: PYTHONPATH=tools python3 tools/ci/check_action_pins.py --update"
+            "Apply with: python3 tools/ci/check_action_pins.py --update"
         )
         return UPDATES
     print(f"Action pins passed ({len(pins)} pins)")

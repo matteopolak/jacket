@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Counts the comment styles of the C headers the bindings are generated from.
 
-    PYTHONPATH=tools python3 tools/bindings/generator/comment_survey.py [LIBRARY...]
+    python3 tools/bindings/generator/comment_survey.py [LIBRARY...]
 
 Reads the headers `tools/bindings/sources.py fetch` put in `.work/bindings` (and the Debian sysroot for the POSIX
 and Linux modules), splits each into its comments and prints, per library, how many comments there are and how many
@@ -15,6 +15,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 CACHE = ROOT / '.work/bindings'

@@ -26,6 +26,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from corpus import upstream_manifest
 from fetch_upstreams import link_folder
 from stdlib.case_capabilities import user_deferred_reason

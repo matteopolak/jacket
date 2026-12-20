@@ -23,6 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import seed_corpus
 import stdlib_fuzz as sf
 from toolkit.repo import ROOT

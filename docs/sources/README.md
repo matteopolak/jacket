@@ -57,8 +57,8 @@ Inside a tier the newest source comes first, then the key, then the location. A 
 The result depends only on the manifests: the same manifests give the same files, in whatever order they are read and however often the generator runs. To take a source away, delete its row (or a whole manifest) and run the generator again: exactly its citations go, and a comment left with none loses its `Sources:` line. A `Sources:` line that no manifest produces is removed. `tools/ci/check_stdlib_sources.py` fails when a file differs from what the manifests generate, when a row is out of order, names a declaration that is not public, a key without a heading here, or a location that does not fit its key.
 
 ```sh
-PYTHONPATH=tools python3 tools/sources/generate_sources.py            # write the lines
-PYTHONPATH=tools python3 tools/sources/generate_sources.py --check    # list the files that would change
+python3 tools/sources/generate_sources.py            # write the lines
+python3 tools/sources/generate_sources.py --check    # list the files that would change
 ```
 
 The manifests are rebuilt from raw inputs that are not in the repository; the inputs only regenerate them.
@@ -73,8 +73,8 @@ The manifests are rebuilt from raw inputs that are not in the repository; the in
 Repositories owned by anyone who opened an issue or pull request on the jacket repository, and repositories with a `jacket.toml`, are never cited. The owners are listed in `excluded-owners.tsv`; `python3 tools/sources/exclusions.py --refresh` rebuilds the list from the issue tracker. `tools/sources/exclusions.py` applies both rules in `catalogue.py`.
 
 ```sh
-PYTHONPATH=tools python3 tools/sources/catalogue.py --references refs --audit audit --sources "$JACKET_SOURCES"
-PYTHONPATH=tools python3 tools/sources/generate_sources.py
+python3 tools/sources/catalogue.py --references refs --audit audit --sources "$JACKET_SOURCES"
+python3 tools/sources/generate_sources.py
 ```
 
 ## Videos and posts
@@ -82,7 +82,7 @@ PYTHONPATH=tools python3 tools/sources/generate_sources.py
 `tools/sources/media.py` reads the extracted claims (see [the language reference](../language/index.md#how-it-is-written)), gives every video and post that has a claim its key (see [Keys](#keys)), and writes `media-keys.json`, `videos.md` and `posts.md`. A video's date is the one in the claim, else the upload date from `inventory/media-dates.json`. Only the sources with claims are listed; running it again changes nothing but newly filled dates.
 
 ```sh
-PYTHONPATH=tools python3 tools/sources/media.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES"
+python3 tools/sources/media.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES"
 ```
 
 ## Language reference
@@ -90,9 +90,9 @@ PYTHONPATH=tools python3 tools/sources/media.py --claims "$JACKET_SOURCES/claims
 `tools/spec/write_spec.py` writes [`docs/language`](../language/index.md) from the claims, one page per section of `tools/spec/sections.toml`. It refreshes the video and post catalogue first, hashes each section's claims, and asks the model to rewrite only the sections whose hash changed (`tools/spec/state.json`). Every page is checked before it is kept: each sentence ends with one to three citations, each citation falls inside a claim of that section, code comes from the claims, and no source's words are copied. A page that fails is asked again with the problems listed, and keeps its old text if it still fails.
 
 ```sh
-JACKET_SOURCES=/path/to/sources PYTHONPATH=tools python3 tools/spec/write_spec.py   # changed sections only
-PYTHONPATH=tools python3 tools/spec/write_spec.py --only defer,using --force        # chosen sections
-PYTHONPATH=tools python3 tools/spec/stats.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES"   # claims per section
+JACKET_SOURCES=/path/to/sources python3 tools/spec/write_spec.py   # changed sections only
+python3 tools/spec/write_spec.py --only defer,using --force        # chosen sections
+python3 tools/spec/stats.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES"   # claims per section
 ```
 
 ## Headers and format documents
@@ -100,7 +100,7 @@ PYTHONPATH=tools python3 tools/spec/stats.py --claims "$JACKET_SOURCES/claims" -
 `tools/sources/specs.py` cites a declaration that a published header defines under the same name: for each declaration of the modules `specs.json` lists, the first header that holds the name outside comments gives one row of `specs.jsonl`. Only headers whose text can be read are used (the macOS SDK; `--sdk` names it), so a row means the name was found there. A name no header defines is not cited.
 
 ```sh
-PYTHONPATH=tools python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)"
+python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)"
 ```
 
 ## Citing videos from claim pairs
@@ -108,7 +108,7 @@ PYTHONPATH=tools python3 tools/sources/specs.py --sdk "$(xcrun --show-sdk-path)"
 `tools/sources/pair_manifest.py` writes `claims.jsonl` and `ocr.jsonl` from claims that were paired with a declaration and checked (`pairing/out/verified.jsonl` in the sources folder: one `{claim, declaration, keep, why}` per line; only `keep: true` is used) and from names read on screen (`pairing/out/ocr-pairs.jsonl`, which `ocr_cite_adapt.py` turns into claims). A hit flagged in `pairing/out/ocr-flags.json` never counts, and a hit whose language check reads `cpp?` counts only when its pane scores more Jai than C++. A claim whose source is `ocr` goes to `ocr.jsonl`; the rest go to `claims.jsonl`, as `spoken` when the claim comes from his own talks, streams (the stream archive included) or posts and as `public` otherwise. Videos and posts it cites that are not in the catalogue yet are added to it. Running it again changes nothing, and `--dry-run` only prints what it would do.
 
 ```sh
-PYTHONPATH=tools python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES" --dry-run
-PYTHONPATH=tools python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES"
-PYTHONPATH=tools python3 tools/sources/generate_sources.py
+python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES" --dry-run
+python3 tools/sources/pair_manifest.py --sources "$JACKET_SOURCES"
+python3 tools/sources/generate_sources.py
 ```

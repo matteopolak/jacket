@@ -12,17 +12,17 @@ A library whose records change size with the pointer width (`stb_image`, `freety
 
 ```sh
 just build --release
-PYTHONPATH=tools python3 tools/bindings/generator/generate.py                    # every module
-PYTHONPATH=tools python3 tools/bindings/generator/generate.py --module lz4        # one
-PYTHONPATH=tools python3 tools/bindings/generator/generate.py --check             # exit 1 when a file is stale
+python3 tools/bindings/generator/generate.py                    # every module
+python3 tools/bindings/generator/generate.py --module lz4        # one
+python3 tools/bindings/generator/generate.py --check             # exit 1 when a file is stale
 ```
 
 The first run downloads the pinned sources into `.work/bindings/`. The generator is built with the release `jaic` (`--jaic` picks another) for each system it generates for. It needs the pinned LLVM's libclang (the `llvm` version in `.github/pins.json`, [LLVM setup](llvm-setup.md)) and the generator's helper library, staged once with:
 
 ```sh
 export DEVELOPER_TOOLS_LLVM_PREFIX=/opt/homebrew/opt/llvm@23   # or /usr/lib/llvm-23
-cd tools && PYTHONPATH=. python3 developer_checks/build_developer_bindings.py
-PYTHONPATH=. python3 developer_checks/build_generator_platform.py
+cd tools && python3 developer_checks/build_developer_bindings.py
+python3 developer_checks/build_generator_platform.py
 ```
 
 ### macOS bindings
@@ -219,10 +219,10 @@ An entry under `sources` holds everything about one upstream:
 The macOS SDK is the one `xcrun` finds, and it must be the SDK of the pinned Xcode ([macOS bindings](#macos-bindings)); its entry records that SDK's version, which is also the deployment minimum the headers are read for. Every module in `generate.py` names its sources, and the generator reads them through the manifest. No header is committed: they are fetched into `.work/bindings/` when a module is generated.
 
 ```sh
-PYTHONPATH=tools python3 tools/bindings/sources.py list                # each source and its pinned version
-PYTHONPATH=tools python3 tools/bindings/sources.py check               # the sources with a newer release; exit 1 when there is one
-PYTHONPATH=tools python3 tools/bindings/sources.py fetch [SOURCE...]   # fill the cache
-PYTHONPATH=tools python3 tools/bindings/sources.py update [SOURCE...]  # move to the newest release and regenerate
+python3 tools/bindings/sources.py list                # each source and its pinned version
+python3 tools/bindings/sources.py check               # the sources with a newer release; exit 1 when there is one
+python3 tools/bindings/sources.py fetch [SOURCE...]   # fill the cache
+python3 tools/bindings/sources.py update [SOURCE...]  # move to the newest release and regenerate
 ```
 
 `check` needs only the network (`git ls-remote`); the scheduled report lists the sources it finds behind on the wiki's [Scheduled checks](scheduled-checks.md) page, and CI changes nothing. `update` moves the named sources, or all of them, to their newest release with no waiting period, since headers are never run. It rewrites only that source's lines in `sources.json`, fetches the new sources, builds the release `jaic` and `jaifmt` if they are missing, regenerates every module that reads them (the GL parts through `GL`) and prints a report: each source's old and new version, the declaration files that changed with the declarations added, removed and changed in each, and any module whose generation failed. Review the changed declarations, run the module's tests, then commit the pin and the declarations together. Sources it cannot read, the sysroot, the NDK and the Aftermath SDK, are moved by hand, and `xxhash070`, `mojoshader`, `rpmalloc`, `webgpu_headers` and `wgpu_native` are held on purpose (the entry says why). Tests: `tools/bindings/test_sources.py` and `tools/toolkit/test_upstream.py`.

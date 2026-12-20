@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tomllib
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.sandbox import Sandbox, environment
 from python_decoder import tagged
 

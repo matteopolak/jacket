@@ -17,7 +17,7 @@ jacket test --path stdlib/Extensions/Noise
 The generator needs only the Python standard library. `jacket test` runs it into `target/noise-conformance/` before building the tests, so the data is not committed. To write the file by hand:
 
 ```sh
-PYTHONPATH=tools python3 tools/conformance/stdlib/noise.py
+python3 tools/conformance/stdlib/noise.py
 ```
 
 `simplex_gradients.jai` holds the gradient tables of OpenSimplex2F, with its CC0 attribution.

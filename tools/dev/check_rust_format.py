@@ -6,6 +6,9 @@ import subprocess
 import sys
 import tomllib
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit.repo import ROOT
+
 
 STANDALONE_MANIFESTS: tuple[str, ...] = ()
 
@@ -33,7 +36,7 @@ def rust_sources(root: Path) -> list[str]:
     """Every tracked Rust source of the workspace crates. `cargo fmt --all` reaches a file only through a `mod`
     item it can read, so a module a macro declares (`rules! { name, ... }`) is formatted by naming it.
 
-    >>> rust_sources(Path(__file__).resolve().parents[2])[0].startswith("crates/")
+    >>> rust_sources(ROOT)[0].startswith("crates/")
     True
     """
     listing = subprocess.run(["git", "-c", "core.quotepath=off", "ls-files", "--", "crates/**/*.rs"], cwd=root,
@@ -42,7 +45,7 @@ def rust_sources(root: Path) -> list[str]:
 
 
 def main() -> int:
-    root = Path(__file__).resolve().parents[2]
+    root = ROOT
     try:
         uncovered = uncovered_packages(root)
         if uncovered:

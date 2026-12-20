@@ -43,7 +43,7 @@ value_of :: (line: string, name: string) -> string {
 check_messages :: ($A: Algorithm, stem: string, file: string) {
     text, found := read_entire_file(tprint("%/digest-conformance/sha/%", output_directory(), file));
 
-    assert(found, "no vectors: build them with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`");
+    assert(found, "no vectors: build them with `python3 tools/portable/build_portable.py data`");
     defer free(text);
     lines := split(text, "\n");
 
@@ -88,7 +88,7 @@ check_messages :: ($A: Algorithm, stem: string, file: string) {
 check_monte :: ($A: Algorithm, stem: string) {
     text, found := read_entire_file(tprint("%/digest-conformance/sha/%Monte.rsp", output_directory(), stem));
 
-    assert(found, "no vectors: build them with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`");
+    assert(found, "no vectors: build them with `python3 tools/portable/build_portable.py data`");
     defer free(text);
     lines := split(text, "\n");
 

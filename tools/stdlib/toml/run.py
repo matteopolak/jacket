@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build and check both TOML adapters against every pinned profile case, without exclusions.
 
-    PYTHONPATH=tools python3 tools/stdlib/toml/run.py --jaic target/debug/jaic --cache /tmp/toml-test --report /tmp/toml.json
+    python3 tools/stdlib/toml/run.py --jaic target/debug/jaic --cache /tmp/toml-test --report /tmp/toml.json
 
 Local callers must use the repository's shared heavy-job gate. Cache downloads are verified
 before extraction/execution; report IDs must exactly match the pinned profile inventory.
@@ -21,6 +21,9 @@ import struct
 import subprocess
 import tarfile
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import download
 from toolkit.hashing import sha256_bytes
 

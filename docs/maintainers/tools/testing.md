@@ -44,7 +44,7 @@ In scope are `tests/compiler/**/*.jai` (helpers under `modules/` and `support/` 
 | a path | that file |
 
 ```sh
-PYTHONPATH=tools python3 tools/differential/jaic_sweep.py --jaic target/debug/jaic corpus negative regressions upstream examples --timeout 900
+python3 tools/differential/jaic_sweep.py --jaic target/debug/jaic corpus negative regressions upstream examples --timeout 900
 ```
 
 Options: `--filter`, `--verbose`, `--timeout`, `--jobs`, `--memory-limit GIB` (default 3), `--native`, `--backend llvm|cranelift|tpde` (implies `--native`; prints how many builds each code generator wrote and why LLVM took over), `--opt O0..O3`, `--sanitize address,undefined` ([sanitizers](../../targets/sanitizers.md)), `--headless`, `--allow-stale`.
@@ -52,7 +52,7 @@ Options: `--filter`, `--verbose`, `--timeout`, `--jobs`, `--memory-limit GIB` (d
 - The memory limit reaches `jaic` as `JAIC_MEMORY_LIMIT`; it exits 120 past it.
 - The sweep refuses a `jaic` older than the compiler sources.
 - CI runs `corpus negative regressions examples` in the `test` job's `diff` part, the sets `tools/dev/build_pgo.py` trains the release compiler on, so a rejected program fails there before a release build does.
-- `upstream` needs `PYTHONPATH=tools python3 tools/fetch_upstreams.py` first.
+- `upstream` needs `python3 tools/fetch_upstreams.py` first.
 - `cargo test -p jaic-cli --test integration examples::` checks every program in `examples/` for each OS its row in `PROGRAMS` lists. A new example fails until it has a row and a case in `tests/corpus/examples.json`.
 - The examples' own tests (`[test] paths` in `examples/jacket.toml`) and the README's project run with `bash tools/ci/example_tests.sh`, built and interpreted, on every CI platform (`MODES=native` or `MODES=interp` runs one; Windows x64 builds them on the first stdlib shard and interprets them on the fourth); the engine's rendering tests load wgpu-native, which CI's `native-libs-cache` action fetches (`tools/bindings/fetch_wgpu_native.py` does it by hand).
 
@@ -78,9 +78,9 @@ Output must not depend on threads or hash order: [determinism](determinism.md). 
 
 ```sh
 cargo build --release -p jaic-cli
-PYTHONPATH=tools python3 tools/browser/build_scripting_wasm.py --release --output /tmp/wasm
-PYTHONPATH=tools python3 tools/differential/jaic_diff.py --jaic target/release/jaic --wasm /tmp/wasm --jobs 3 corpus regressions
-PYTHONPATH=tools python3 tools/differential/jaic_diff.py --jaic target/release/jaic --wasm /tmp/wasm --jobs 3 gen:70000:3000
+python3 tools/browser/build_scripting_wasm.py --release --output /tmp/wasm
+python3 tools/differential/jaic_diff.py --jaic target/release/jaic --wasm /tmp/wasm --jobs 3 corpus regressions
+python3 tools/differential/jaic_diff.py --jaic target/release/jaic --wasm /tmp/wasm --jobs 3 gen:70000:3000
 ```
 
 Sets: `corpus`, `regressions`, `modules`, a file, or `gen:SEED:COUNT` (programs from `jaigen.py`, deterministic, defined behaviour only). Verdicts are `agree`, `DISAGREE`, `invalid` and `skip`; exit 1 on `DISAGREE` or `invalid`. Stdout must match exactly. A failure is compared as a fact only, not its wording. Run one heavy job at a time, and use seeds no earlier campaign used.
@@ -109,9 +109,9 @@ Stdlib tests run under [`jacket test`](../../tools/jacket-test.md) (every folder
 `tools/stdlib/stdlib_runtime.py` runs the compiler regressions in `tests/compiler/regressions/` in modes `interp`, `native`, `wasm-interp`, `wasm-native` and `check`. Each top-level `*.jai` is a case that must build and exit 0. Directive lines at the end of a file, `// test.KEY: JSON`, refine its case (expected output, platform, unsupported modes; the keys are listed in `tools/stdlib/stdlib_test_catalog.py`). A file in a sub-directory is a case only when it has directives, named by its path (`negative/private-name`). They sit at the end so the program's line numbers stay put; `interpreter_only: true` marks a metaprogram that works at compile time. The `check` mode runs `-check -no_dce`, checking code nothing calls; `uses_dead_code_elimination: true` drops `-no_dce` for a case that leaves uncalled code broken on purpose. The checked-operand metadata regression is also covered by `crates/jaic-cli/tests/code_roundtrips.rs`, which compiles and runs it at native O0/O2.
 
 ```sh
-PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py
-PYTHONPATH=tools python3 tools/stdlib/stdlib_runtime.py --jaic target/release/jaic --modes interp,native
-PYTHONPATH=tools python3 tools/stdlib/check_stdlib_suites.py --jaic target/release/jaic --stdlib stdlib
+python3 tools/native_libs/build_native_libs.py
+python3 tools/stdlib/stdlib_runtime.py --jaic target/release/jaic --modes interp,native
+python3 tools/stdlib/check_stdlib_suites.py --jaic target/release/jaic --stdlib stdlib
 ```
 
 On Windows the generator's tests also need libclang beside the libraries: `python tools/ci/package_bindings_helpers.py --platform windows-x64 --llvm-prefix <LLVM> --out target/native-libs/windows-x64`.
@@ -125,9 +125,9 @@ The CI jobs run these with a release build of `jaic` and `jacket`, Windows inclu
 `tools/stdlib/profile_tests.py` runs `jacket test --format json` and ranks the cases by wall time, with totals by kind and module:
 
 ```sh
-PYTHONPATH=tools python3 tools/stdlib/profile_tests.py --jacket target/release/jacket --top 30 --split 40 --json times.json
-PYTHONPATH=tools python3 tools/stdlib/profile_tests.py --from times.json --top 50
-PYTHONPATH=tools python3 tools/stdlib/profile_tests.py --path stdlib/Extensions/Json --interp
+python3 tools/stdlib/profile_tests.py --jacket target/release/jacket --top 30 --split 40 --json times.json
+python3 tools/stdlib/profile_tests.py --from times.json --top 50
+python3 tools/stdlib/profile_tests.py --path stdlib/Extensions/Json --interp
 ```
 
 Arguments the tool does not know go to `jacket test`. A full run uses every core, so its case times include waiting for a CPU. `--split N` builds the N slowest golden and compile-fail cases one at a time with `jaic -timings_raw` and runs them, giving front end, codegen, link and run seconds and the function the backend took longest on (`jaic-slow-function:`). A case whose time is mostly codegen, with one function of tens of thousands of instructions, is a generated function that has grown too large: split it into procedures. Use release builds and keep cargo builds off the machine while it runs.

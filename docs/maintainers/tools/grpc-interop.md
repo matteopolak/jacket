@@ -6,20 +6,20 @@ What checks `Extensions/Grpc` against independent implementations, and how to ru
 
 `tools/grpc/interop.py` runs Jai and grpcio as TLS peers in both directions, with handwritten payloads and generated typed services. Each direction runs unary, server-streaming, client-streaming and bidirectional methods, empty payloads, application errors, initial/repeated/binary metadata, incoming deadlines and cancellation followed by a successful sibling call.
 
-Use the `python_grpc` interpreter from `.github/pins.json` (CI exports it as `GRPC_PEER_PYTHON`; the harness rejects another patch release). Packages are pinned in `tools/grpc/requirements.txt`; `grpc_tools.protoc` is the generator, so no system protoc is used. To change the interpreter pin, edit the manifest and run `PYTHONPATH=tools python3 tools/ci/pins.py sync`.
+Use the `python_grpc` interpreter from `.github/pins.json` (CI exports it as `GRPC_PEER_PYTHON`; the harness rejects another patch release). Packages are pinned in `tools/grpc/requirements.txt`; `grpc_tools.protoc` is the generator, so no system protoc is used. To change the interpreter pin, edit the manifest and run `python3 tools/ci/pins.py sync`.
 
 ```sh
-export JAIC_NATIVE_LIBS="$(PYTHONPATH=tools python3 -c 'from toolkit.repo import cargo_target_dir; from repo_output import host_platform; print(cargo_target_dir(resolve=True) / "http-native" / host_platform())')"
-PYTHONPATH=tools python3 tools/native_libs/http_native.py --out "$JAIC_NATIVE_LIBS"
+export JAIC_NATIVE_LIBS="$(python3 tools/native_libs/http_native.py --print-default-out)"
+python3 tools/native_libs/http_native.py --out "$JAIC_NATIVE_LIBS"
 python3.14 -m venv target/grpc-peer
 target/grpc-peer/bin/python -m pip install --only-binary=:all: -r tools/grpc/requirements.txt
-PYTHONPATH=tools python3 tools/grpc/interop.py --jaic target/debug/jaic \
+python3 tools/grpc/interop.py --jaic target/debug/jaic \
   --peer-python target/grpc-peer/bin/python --output target/grpc-interop
 ```
 
 The native profile builds the hash-pinned MbedTLS archive and C adapter that `Extensions/Tls` uses (needs a C compiler and network for the source cache). The harness needs loopback listeners, trusts the repository's test CA and verifies the server identity, and requires ALPN `h2`. `--timeout` bounds each peer operation and readiness wait (30 s); readiness uses a port file. A teardown timeout is a failure, and failed cases are not retried.
 
-The output folder keeps compile and peer logs, exact invocations, the generated Python codecs and `result.json` (package versions, OS/architecture, compiler and schema hashes, completed directions; no machine paths or hostnames). A failed run writes only a failed outcome and the exception class; raw diagnostics stay in local logs. Privacy tests: `PYTHONPATH=tools python3 -m unittest discover -s tools/grpc`.
+The output folder keeps compile and peer logs, exact invocations, the generated Python codecs and `result.json` (package versions, OS/architecture, compiler and schema hashes, completed directions; no machine paths or hostnames). A failed run writes only a failed outcome and the exception class; raw diagnostics stay in local logs. Privacy tests: `python3 tools/run_tests.py grpc`.
 
 The CI `grpc-interop` job is required for changes to Http, Grpc, Protobuf, Tls, Io or Deflate. It uploads `result.json` and, on failure, an allowlist of native JSON/stderr and peer/compiler logs. The Linux x64 and Windows x64 legs are independent; other Windows architectures have no peer gate. The Windows leg first runs `tools/grpc/windows_acceptance.py` (below).
 
@@ -60,7 +60,7 @@ jaic tools/grpc/conformance/test-service-client.jai -add 'GRPC_PROTO_ROOT :: "/a
 **Negative HTTP/2 peer.** The pinned gRPC negative peer predates Python 3 and current `h2`. `conformance/negative-peer.py` writes a patched copy (original and adapted SHA-256 and a unified diff are kept; the original tree is untouched). It also fixes a defect where a valid empty END_STREAM DATA frame parsed the retained request twice; `negative-peer-regression.py COPY` checks that fix and all five incomplete-prefix lengths. It is a patched fixture, not an unchanged upstream run. It needs `h2==4.3.0`, `Twisted==25.5.0` and the recorded Protobuf runtime. A wrapper terminates test TLS and forwards the HTTP/2 bytes to the cleartext peer. `conformance/run-negative.py` verifies the upstream revision and runs all eight cases in raw and typed mode, failing on any client, peer, setup or timeout failure; each case must record both client and peer exits.
 
 ```sh
-PYTHONPATH=tools python tools/grpc/conformance/run-negative.py \
+python tools/grpc/conformance/run-negative.py \
   --upstream target/grpc-upstream --python target/peer-venv/bin/python \
   --raw-client target/test-service-raw-client --typed-client target/test-service-typed-client \
   --scratch target/negative --output target/negative-results
@@ -71,7 +71,7 @@ Its result exports only the exception class for a harness error. The padded-DATA
 **Windows gate.** `tools/grpc/windows_acceptance.py` runs the real Io/Tls module roots with exact prerequisite IDs, then the Http/Grpc roots, and accepts only complete reports in which every required ID passed. Missing, skipped, duplicate, list-only or unfinished results fail even if the runner exits zero. Each program has a 120 s external watchdog. Rename tests together with the required IDs.
 
 ```sh
-PYTHONPATH=tools python tools/grpc/windows_acceptance.py --jacket target/debug/jacket.exe --output target/grpc-windows
+python tools/grpc/windows_acceptance.py --jacket target/debug/jacket.exe --output target/grpc-windows
 ```
 
 ## Reference peers
@@ -87,7 +87,7 @@ PYTHONPATH=tools python tools/grpc/windows_acceptance.py --jacket target/debug/j
 `tools/grpc/conformance/compare-unary.py` times one unary RPC (271,828-byte request, 314,159-byte response, one reused TLS/HTTP/2 channel) with the same optimized Jai client against an optimized Jai server and the Go TestService server. Both include TLS, so it compares an application task, not server CPU time. The harness alternates provider order, keeps every timing and reports ranges. Build the Jai client and server with `-O2` and the pinned Go peer, wait for a quiet machine, then run it. The server fixture takes `GRPC_PROTO_ROOT`; the client also takes `TYPED :: false`.
 
 ```sh
-PYTHONPATH=tools python tools/grpc/conformance/compare-unary.py \
+python tools/grpc/conformance/compare-unary.py \
   --client target/benchmark-client --jai-server target/benchmark-server \
   --go-server target/test-service-peer --scratch target/grpc-comparison \
   --output target/grpc-comparison-results

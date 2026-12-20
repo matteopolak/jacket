@@ -3,13 +3,16 @@
 
 The font and its license go to `target/test-font/`. Point `JAIC_TEST_FONT_PATH` at the printed path:
 
-    JAIC_TEST_FONT_PATH="$(PYTHONPATH=tools python3 tools/conformance/font/fetch.py)" jacket test --needs test_font
+    JAIC_TEST_FONT_PATH="$(python3 tools/conformance/font/fetch.py)" jacket test --needs test_font
 """
 from __future__ import annotations
 
 import tarfile
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import archive, source
 

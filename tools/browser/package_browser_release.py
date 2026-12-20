@@ -16,6 +16,8 @@ import tempfile
 import tomllib
 import zipfile
 from cargo_build_paths import checked_directory
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from build_scripting_wasm import storage_directory
 from toolkit.hashing import sha256_bytes
 from toolkit.repo import ROOT
@@ -67,10 +69,9 @@ def add_notices(root, stage):
     for name in ("LICENSE", "LICENSE-EXCEPTION"):
         shutil.copyfile(root / name, stage / (name + ".txt"))
     ci = root / "tools/ci"
-    environment = {**os.environ, "PYTHONPATH": str(root / "tools")}
     subprocess.run(
         [sys.executable, str(ci / "third_party_page.py"), "--output", str(stage / "THIRD_PARTY.md")],
-        cwd=root, env=environment, check=True,
+        cwd=root, check=True,
     )
     subprocess.run(
         [
@@ -79,7 +80,7 @@ def add_notices(root, stage):
             "--subject", "the jacket browser compiler",
             "--output", str(stage / "THIRD_PARTY_RUST.txt"),
         ],
-        cwd=root, env=environment, check=True,
+        cwd=root, check=True,
     )
 
 

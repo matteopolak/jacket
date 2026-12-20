@@ -1,6 +1,6 @@
 """Run the established upstream LSP scale case under the bench sandbox, without fallback.
 
-Example: PYTHONPATH=tools python3 tools/lsp/scale_sandbox.py --worker target/debug/examples/lsp_scale_worker \
+Example: python3 tools/lsp/scale_sandbox.py --worker target/debug/examples/lsp_scale_worker \
     --stdlib stdlib --source corpus/upstream/focus-editor--focus/src/main.jai
 Only this case is delegated; generated scale fixtures use the ordinary Rust harness.
 """
@@ -12,6 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.measure import run_measured
 from bench.sandbox import Sandbox, environment
 

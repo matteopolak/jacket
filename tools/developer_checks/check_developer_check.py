@@ -4,6 +4,9 @@ import json
 from pathlib import Path
 import platform
 import re
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_check
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_file, cargo_binary, output_dir, TRIPLES
 from developer_checks.build_developer_bindings import llvm_prefix

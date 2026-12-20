@@ -14,7 +14,7 @@ They go to `target/digest-conformance/`, where the `conformance` tests of `stdli
 - `xxhash.txt`: the tables of the `sanity_test_vectors.h` of xxHash's tests at the pinned v0.8.3 commit, as `kind length
   seed result` (XXH32, XXH64 and XXH3 with a zero seed), with the repository's `LICENSE-xxhash`.
 
-Example: PYTHONPATH=tools python3 tools/conformance/digest/fetch.py
+Example: python3 tools/conformance/digest/fetch.py
 """
 from __future__ import annotations
 
@@ -24,6 +24,9 @@ import zlib
 import zipfile
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import archive as test_archive
 from toolkit.test_data import repo_file

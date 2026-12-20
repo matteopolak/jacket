@@ -3,11 +3,15 @@
 `target/archive-conformance/`, where `stdlib/Extensions/Archive/tests/conformance.jai` reads them.
 `tools/portable/build_portable.py data` runs this too.
 
-Example: PYTHONPATH=tools python3 tools/conformance/archive/fetch.py
+Example: python3 tools/conformance/archive/fetch.py
 """
 import base64
 import tarfile
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import archive as test_archive
 

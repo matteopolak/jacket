@@ -20,8 +20,10 @@ import subprocess
 import sys
 import tempfile
 import urllib.request  # noqa: F401  (the tests patch urlopen through this module)
-from toolkit.download import fetch as fetch_pinned, pinned_archive
 from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit.download import fetch as fetch_pinned, pinned_archive
 
 from repo_output import host_platform, output_dir as repo_output_dir, shared_output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
@@ -628,7 +630,7 @@ def source_dir(name: str) -> Path:
     base = sources_dir() / name / spec['revision']
     if not all((base / rel).is_file() and sha256_file(base / rel) == digest
                for rel, digest in spec['files'].items()):
-        sys.exit(f'{name} is not fetched: run PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py '
+        sys.exit(f'{name} is not fetched: run python3 tools/native_libs/build_native_libs.py '
                  f'--fetch {name}')
     return base
 
@@ -660,11 +662,16 @@ def main() -> None:
     parser.add_argument('--fetch', action='store_true',
                         help='only download and verify the named sources (not libraries), e.g. the '
                              'meow_hash headers the native test checks include')
+    parser.add_argument('--print-out-dir', action='store_true',
+                        help='print this checkout\'s output directory for the platform (what `jaic` links from), and stop')
     parser.add_argument('--missing', action='store_true',
                         help='build only the libraries missing from the default output directory '
                              '(CI restores it from a cache keyed on this manifest)')
     args = parser.parse_args()
     plat = args.platform or host_platform()
+    if args.print_out_dir:
+        print(output_dir(plat))
+        return
     if not is_cross_platform(plat) and plat.split('-')[0] != host_platform().split('-')[0]:
         sys.exit(f'{plat}: libraries are built on the platform they are for '
                  f'(or cross-built for {", ".join([*CROSS_PREFIXES, *WASM_TARGETS])})')

@@ -11,6 +11,9 @@ from pathlib import Path
 import platform
 import shutil
 import urllib.request  # noqa: F401  (the tests patch urlopen through this module)
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.download import fetch, pinned_archive
 from binding_providers.sdl_sdk_headers import prepare_runtime_headers
 from binding_providers.config import RPMALLOC_SDK_BUILD_OPTIONS

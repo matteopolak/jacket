@@ -184,7 +184,7 @@ The tests read generated conformance fixtures, not the system zone files (`/usr/
 Generate the fixtures with:
 
 ```sh
-PYTHONPATH=tools python3 tools/portable/build_portable.py data
+python3 tools/portable/build_portable.py data
 ```
 
 `tests/text-conformance.jai` checks `parse` and `format` of dates, date-times and times against the lists of valid and invalid strings in the JSON Schema Test Suite and the examples of RFC 3339 section 5.8. `tools/conformance/time/text_suite.py` pins them and works out the instant and canonical text of each valid date-time from the calendar. The few cases that only a table of published leap seconds could decide are left out.

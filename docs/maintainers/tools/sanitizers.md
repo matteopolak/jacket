@@ -20,7 +20,7 @@ The compiler's own Rust code under AddressSanitizer, ThreadSanitizer and Miri. T
 
 - A new test runs under Miri with nothing to add. One Miri cannot run gets a `SKIP` entry saying why; prefer moving its foreign calls behind a safe function so the logic stays covered.
 - A sanitizer report is a bug: fix it and add a test that fails without the fix. Suppressions are a last resort and need a comment.
-- Locally: `rustup component add miri` for the pinned nightly, then `PYTHONPATH=tools python3 tools/ci/run_miri.py`. For ASan: `RUSTFLAGS=-Zsanitizer=address cargo test -Zbuild-std --target <host triple> -p jaic --lib` with its own `CARGO_TARGET_DIR`.
+- Locally: `rustup component add miri` for the pinned nightly, then `python3 tools/ci/run_miri.py`. For ASan: `RUSTFLAGS=-Zsanitizer=address cargo test -Zbuild-std --target <host triple> -p jaic --lib` with its own `CARGO_TARGET_DIR`.
 
 ## Reproducing the Linux jobs on a Mac
 

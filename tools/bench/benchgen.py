@@ -21,6 +21,9 @@ import argparse
 import json
 import random
 from pathlib import Path
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 INT_TYPES = ["int", "s32", "u32", "u8", "u16", "s64"]

@@ -1,6 +1,6 @@
 """Require discovery and actual execution of the standalone codec regressions.
 
-PYTHONPATH=tools python3 tools/portable/image_conformance/check_registration.py --jacket target/debug/jacket --output target/image-registration
+python3 tools/portable/image_conformance/check_registration.py --jacket target/debug/jacket --output target/image-registration
 """
 
 import argparse
@@ -11,6 +11,9 @@ from pathlib import Path
 import shlex
 import subprocess
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 IMAGE_CASES = ("jpeg_dnl", "jpeg_structure", "jpeg_padding", "qoi_framing")

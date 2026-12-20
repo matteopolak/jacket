@@ -14,8 +14,8 @@ Notes for changing the code behind [Gltf](../../../extensions/gltf.md).
 Fetch the pinned Khronos sample archive and core validator fixtures through the portable data workflow:
 
 ```sh
-PYTHONPATH=tools python3 tools/portable/build_portable.py data
-PYTHONPATH=tools python3 tools/conformance/gltf/fetch.py --samples
+python3 tools/portable/build_portable.py data
+python3 tools/conformance/gltf/fetch.py --samples
 jacket test --path stdlib/Extensions/Gltf --needs gltf_samples
 jacket test --path stdlib/Extensions/Gltf --interp
 jailint -D warnings stdlib/Extensions/Gltf/*.jai

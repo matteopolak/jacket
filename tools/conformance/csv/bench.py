@@ -1,10 +1,14 @@
-"""Compare the CSV benchmark input with Python csv: PYTHONPATH=tools python3 tools/conformance/csv/bench.py."""
+"""Compare the CSV benchmark input with Python csv: python3 tools/conformance/csv/bench.py."""
 import csv
 import io
 import statistics
 import timeit
 from dataclasses import dataclass
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 

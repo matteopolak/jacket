@@ -2,6 +2,10 @@
 """Generated bitfield storage and accessors against the C compiler's layout of the same header."""
 import platform
 import re
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.driven_sources import driven
 from developer_checks.dev_common import JAIC, JAIFMT, ROOT, labeled_runner, output_dir, TRIPLES
 from developer_checks.build_developer_bindings import llvm_prefix

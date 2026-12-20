@@ -12,6 +12,9 @@ import json
 from pathlib import Path
 import tarfile
 import urllib.request  # noqa: F401  (the tests patch urlopen through this module)
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.download import fetch
 from sdl_test_support import repository_root
 from toolkit.hashing import sha256_bytes, sha256_file

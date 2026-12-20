@@ -25,6 +25,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import citations as manifests
 from sources import media
 from sources import declarations, generate_sources

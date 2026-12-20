@@ -32,6 +32,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from fetch_upstreams import BINARY_MAGIC, BASE_MODULE_NAMES, cache_dir, is_forbidden_file, pinned_blobs, upstream_root
 from toolkit.repo import ROOT
 LEVEL = {"none": 0, "low": 1, "medium": 2, "high": 3}

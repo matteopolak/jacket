@@ -3,7 +3,7 @@
 
 Needs `jaic` on PATH and JAIC_STDLIB set; output goes under `target/archive-differential/`.
 
-Example: PYTHONPATH=tools python3 tools/conformance/archive/differential.py --bench
+Example: python3 tools/conformance/archive/differential.py --bench
 """
 import io
 import subprocess
@@ -15,6 +15,9 @@ import shutil
 import statistics
 import time
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.repo import ROOT
 

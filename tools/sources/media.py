@@ -1,6 +1,6 @@
 """Keys and catalogue pages for videos and posts, the way `catalogue.py` keys code.
 
-    PYTHONPATH=tools python3 tools/sources/media.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES"
+    python3 tools/sources/media.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES"
 
 Reads the extracted claims (tools/sources/claims.py) and `inventory/inventory-media.jsonl` for video authors.
 Writes, in `--out` (default `docs/sources`):
@@ -26,6 +26,7 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from sources import claims as claim_files
 from sources import keys as source_keys
 from toolkit.repo import ROOT

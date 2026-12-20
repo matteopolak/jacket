@@ -397,7 +397,7 @@ graphs all of these.
 
 ## Running
 
-Build the native libraries once (`PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py`) and point
+Build the native libraries once (`python3 tools/native_libs/build_native_libs.py`) and point
 `JAIC_NATIVE_LIBS` at them. Then:
 
 ```bash
@@ -407,7 +407,7 @@ cd examples/engine && jacket test
 The test that plays a game through the system's audio output needs an output device, so it runs only with
 `jacket test --needs audio_device`. The tests that draw with a real font run with `--needs test_font`: they read
 the font at `JAIC_TEST_FONT_PATH`, else DejaVu Sans where Linux keeps it. CI points it at the pinned DejaVu Sans that
-`PYTHONPATH=tools python3 tools/conformance/font/fetch.py` unpacks and prints. The tests that render (scenes, particles,
+`python3 tools/conformance/font/fetch.py` unpacks and prints. The tests that render (scenes, particles,
 editor thumbnails) need a WebGPU adapter, so they run only with `--needs gpu` and fail, not pass, when there is none.
 CI passes it on Linux (Mesa's lavapipe) and Windows (WARP).
 

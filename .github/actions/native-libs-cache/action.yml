@@ -25,9 +25,9 @@ runs:
     - id: key
       shell: bash
       run: |
-        prefix="native-libs-$RUNNER_OS-$RUNNER_ARCH-${{ inputs.variant }}-llvm$(PYTHONPATH=tools python3 tools/ci/pins.py get llvm)"
+        prefix="native-libs-$RUNNER_OS-$RUNNER_ARCH-${{ inputs.variant }}-llvm$(python3 tools/ci/pins.py get llvm)"
         echo "key=$prefix-${{ hashFiles('tools/bindings/sources.json', 'tools/native_libs/**', '!tools/native_libs/test_*.py', '!tools/native_libs/windows_cross.py', '!tools/native_libs/provided_libs.py', '!tools/native_libs/package_native_libs.py', 'tools/native_libs/build_native_libs.py', 'tools/bindings/sdl3_native.py', 'tools/repo_output.py', 'stdlib/internal/bindings/callback-context/**', 'stdlib/internal/audio/native/**', 'stdlib/internal/clipboard/native/**') }}" >> "$GITHUB_OUTPUT"
-        echo "helpers=helpers-$RUNNER_OS-$RUNNER_ARCH-llvm$(PYTHONPATH=tools python3 tools/ci/pins.py get llvm)" >> "$GITHUB_OUTPUT"
+        echo "helpers=helpers-$RUNNER_OS-$RUNNER_ARCH-llvm$(python3 tools/ci/pins.py get llvm)" >> "$GITHUB_OUTPUT"
     - if: github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -49,7 +49,7 @@ runs:
         if [ "$RUNNER_OS" = Windows ]; then
           platform=(--platform "windows-$([ "$RUNNER_ARCH" = ARM64 ] && echo arm64 || echo x64)")
         fi
-        PYTHONPATH=tools python3 tools/bindings/fetch_wgpu_native.py "${platform[@]}"
+        python3 tools/bindings/fetch_wgpu_native.py "${platform[@]}"
     - if: inputs.helpers == 'true' && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:

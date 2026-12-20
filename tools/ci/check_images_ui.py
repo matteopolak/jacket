@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check cross-target macros and runtime dispatch used by images and UI.
 
-    PYTHONPATH=tools python3 tools/ci/check_images_ui.py --jaic target/release/jaic --jacket target/release/jacket
+    python3 tools/ci/check_images_ui.py --jaic target/release/jaic --jacket target/release/jacket
 
 The focused Intel CI job combines these checks with the existing portable producer
 suite and native UI image runner. It does not replace the full stdlib matrix.
@@ -11,6 +11,9 @@ import argparse
 from pathlib import Path
 import platform
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.process import run as toolkit_run
 from toolkit.repo import ROOT, cargo_binary

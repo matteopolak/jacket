@@ -3,8 +3,8 @@
 The Unicode data behind `stdlib/Extensions/Regex`: properties, scripts, Perl classes and case folding. `tools/generators/gen_regex_unicode.py` turns the Unicode Character Database into the committed `stdlib/Extensions/Regex/unicode_data.jai`; `unicode.jai` decodes it.
 
 ```sh
-PYTHONPATH=tools python3 tools/generators/gen_regex_unicode.py          # download (cached), verify, write
-PYTHONPATH=tools python3 tools/generators/gen_regex_unicode.py --check  # exit 1 if the committed file differs
+python3 tools/generators/gen_regex_unicode.py          # download (cached), verify, write
+python3 tools/generators/gen_regex_unicode.py --check  # exit 1 if the committed file differs
 ```
 
 ## Generated file format

@@ -6,12 +6,15 @@ releases its own types, `Json_Value` included, with that procedure. A module-sco
 Basic's `free(*void)` for every caller that imports the module, so a call meant to release a block can pick
 the overload instead. A `free` in `#scope_file` or `#scope_module` is not public and is allowed.
 
-    PYTHONPATH=tools python3 tools/ci/check_format_free.py
+    python3 tools/ci/check_format_free.py
 """
 
 import re
 import sys
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 EXTENSIONS = ROOT / "stdlib/Extensions"

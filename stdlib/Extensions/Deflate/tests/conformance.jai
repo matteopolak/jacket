@@ -52,7 +52,7 @@ expected_kind :: (outcome: string) -> Deflate_Error_Kind {
 conformance :: () {
     text, found := read_entire_file(tprint("%/deflate-conformance/cases.txt", output_directory()));
 
-    assert(found, "no cases: build them with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`");
+    assert(found, "no cases: build them with `python3 tools/portable/build_portable.py data`");
     defer free(text);
     lines := split(text, "\n");
 

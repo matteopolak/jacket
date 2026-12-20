@@ -5,7 +5,6 @@ permissions:
   contents: read
 
 env:
-  PYTHONPATH: tools
   CARGO_BUILD_JOBS: '3'
   MESA_VERSION: 26.2.5
   MESA_SHA256_X64: d1b713ca2a7fba47a50c058099f13c435ddb76a16a422c334e4d787f9755a31d
@@ -52,7 +51,7 @@ jobs:
               echo "JAIC=$PWD/target/debug/jaic"
             fi
             echo "JAIC_STDLIB=$PWD/stdlib"
-            echo "JAIC_NATIVE_LIBS=$(python3 -c 'from native_libs.build_native_libs import output_dir; print(output_dir())')"
+            echo "JAIC_NATIVE_LIBS=$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
             # Keep the frame after the smoke script's temporary directory is removed.
             echo "FRAME=$RUNNER_TEMP/${{ matrix.app }}.png"
             echo "TMPDIR=$RUNNER_TEMP"

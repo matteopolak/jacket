@@ -10,7 +10,7 @@ box_textured :: (b: *Bench) {
     folder := output_path("gltf-conformance/samples/Models/BoxTextured/glTF");
     bytes, ok := read_entire_file(tprint("%/BoxTextured.gltf", folder));
 
-    assert(ok, "run `PYTHONPATH=tools python3 tools/conformance/gltf/fetch.py --samples` first (a 1.1 GB download)");
+    assert(ok, "run `python3 tools/conformance/gltf/fetch.py --samples` first (a 1.1 GB download)");
     defer free(bytes);
     set_bytes(b, bytes.count);
 

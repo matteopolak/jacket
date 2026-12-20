@@ -14,6 +14,9 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import llvm
 from toolkit.download import fetch
 from toolkit.host import require_tool

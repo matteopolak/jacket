@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Fetch pinned Khronos glTF fixtures. Run with PYTHONPATH=tools; pass --samples for the 1.1 GB sample models."""
+"""Fetch pinned Khronos glTF fixtures. Pass --samples for the 1.1 GB sample models."""
 import os
 import shutil
 import sys
 import tarfile
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from toolkit.test_data import archive, source
 

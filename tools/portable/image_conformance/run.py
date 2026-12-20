@@ -1,6 +1,6 @@
 """Run complete pinned PNG/BMP/PNM/QOI/ICO corpora and independent encoder checks.
 
-    PYTHONPATH=tools python3 tools/portable/image_conformance/run.py --jaic target/debug/jaic --output target/image-conformance
+    python3 tools/portable/image_conformance/run.py --jaic target/debug/jaic --output target/image-conformance
 
 The default runs native ASan/UBSan, optimized native, and actual Node WASI. A focused
 --modes invocation is diagnostic evidence only for the modes it names.
@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.measure import run_measured
 from fetch import fetch_all
 from toolkit.hashing import sha256_file

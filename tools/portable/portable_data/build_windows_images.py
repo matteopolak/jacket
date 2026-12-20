@@ -4,6 +4,10 @@ This reads producer pins without editing shared manifests. No Jai source is
 downloaded, and no non-Windows execution is represented as a native build.
 """
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 import argparse
 import os

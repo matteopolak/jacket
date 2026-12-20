@@ -27,8 +27,8 @@ import sys
 import tarfile
 import tomllib
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tools'))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'tools/stdlib/toml'))
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.measure import run_measured
 from bench.sandbox import Sandbox, environment
 from bench.stats import Stat

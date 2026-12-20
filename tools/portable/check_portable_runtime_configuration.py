@@ -7,6 +7,9 @@ Uses the explicitly selected production library without source substitution.
 from pathlib import Path
 import argparse
 import os
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.process import run_expect
 from toolkit.repo import ROOT
 from repo_output import output_dir

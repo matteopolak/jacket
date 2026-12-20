@@ -38,7 +38,6 @@ fn project_with_an_unresolvable_import_still_answers() {
     } else {
         "python3"
     })
-    .env("PYTHONPATH", repo.join("tools"))
     .arg(repo.join("tools/lsp/scale_sandbox.py"))
     .arg("--worker")
     .arg(scale_worker())

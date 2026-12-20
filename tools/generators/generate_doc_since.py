@@ -26,6 +26,7 @@ import re
 import subprocess
 import sys
 import tempfile
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT, cargo_binary
 
 OUTPUTS = ["crates/jacket/src/doc/since.tsv"]

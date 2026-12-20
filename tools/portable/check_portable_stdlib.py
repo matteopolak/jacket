@@ -18,6 +18,7 @@ import signal
 import subprocess
 import sys
 import time
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from portable_toolchain import checked_compiler
 from stdlib.jacket_tests import cross_check
 from toolkit.cli import add_jaic_argument

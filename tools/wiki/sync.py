@@ -5,8 +5,8 @@ Four sections: Learn (docs/book), the language reference (docs/language, citatio
 (the user guides in TOOL_GROUPS) and the standard library (one page per module, from `jaic -doc_model`). Nobody
 edits a wiki page: fix the doc it comes from.
 
-    PYTHONPATH=tools python3 tools/wiki/sync.py --jaic target/release/jaic --out DIR   # write the pages into DIR
-    PYTHONPATH=tools python3 tools/wiki/sync.py --jaic target/release/jaic --push      # clone the wiki, sync, push
+    python3 tools/wiki/sync.py --jaic target/release/jaic --out DIR   # write the pages into DIR
+    python3 tools/wiki/sync.py --jaic target/release/jaic --push      # clone the wiki, sync, push
 
 `--out` removes the pages the docs no longer make, except the ones another script owns (FOREIGN_PAGES). `--push`
 needs `GH_TOKEN` or `GITHUB_TOKEN` and a wiki that exists: GitHub makes `matteopolak/jacket.wiki.git` when the
@@ -28,6 +28,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.cli import add_jaic_argument
 from toolkit.repo import ROOT
 from wiki_citations import Catalogue, move_citations

@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Check header comment emission and the same parameter doc model used by hover.
 
-Run with PYTHONPATH=tools python3 tools/developer_checks/check_developer_doc_comments.py.
+Run with python3 tools/developer_checks/check_developer_doc_comments.py.
 """
 import json
 import subprocess
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.dev_common import ENV, JAIC, ROOT, cargo_binary, output_dir
 
 

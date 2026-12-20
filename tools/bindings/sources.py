@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The upstream sources the generated bindings are read from: check them for newer releases, bump them, fetch them.
 
-    PYTHONPATH=tools python3 tools/bindings/sources.py list
-    PYTHONPATH=tools python3 tools/bindings/sources.py check
-    PYTHONPATH=tools python3 tools/bindings/sources.py fetch [SOURCE...]
-    PYTHONPATH=tools python3 tools/bindings/sources.py update [SOURCE...] [--no-generate]
+    python3 tools/bindings/sources.py list
+    python3 tools/bindings/sources.py check
+    python3 tools/bindings/sources.py fetch [SOURCE...]
+    python3 tools/bindings/sources.py update [SOURCE...] [--no-generate]
 
 `tools/bindings/sources.json` holds every upstream source the repository pins: its version, download address and
 hashes, and how to find its newest release (a tag pattern, the head of a branch, or why it has none). No headers are
@@ -27,7 +27,6 @@ import argparse
 import hashlib
 import io
 import json
-import os
 import re
 import subprocess
 import sys
@@ -36,6 +35,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 from toolkit.upstream import Manifest, pin_of
 
@@ -287,7 +287,7 @@ def generate_modules(modules: list[str]) -> list[tuple[str, str]]:
     failures = []
     for module in modules:
         done = subprocess.run([sys.executable, str(ROOT / "tools/bindings/generator/generate.py"), "--module", module],
-                              cwd=ROOT, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(ROOT / "tools")})
+                              cwd=ROOT, capture_output=True, text=True)
         if done.returncode:
             failures.append((module, (done.stderr or done.stdout).strip().splitlines()[-1]))
     return failures

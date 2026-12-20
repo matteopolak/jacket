@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the expected values for the Extensions/SIMD tests, computed without the module.
 
-    PYTHONPATH=tools python3 tools/conformance/stdlib/simd.py [--output FILE]
+    python3 tools/conformance/stdlib/simd.py [--output FILE]
 
 Every lane type (u8 to u64, s8 to s64, f32, f64) gets seeded input lanes: edge values (zero, one,
 the extremes, all-ones, and for floats the signed zeros, infinities, NaN, subnormals and the largest
@@ -27,6 +27,9 @@ import random
 import struct
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 
 SEED = 20260514

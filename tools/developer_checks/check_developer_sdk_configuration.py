@@ -5,6 +5,9 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks import build_developer_bindings
 from toolkit import llvm
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, sha256_file, cargo_binary, output_dir

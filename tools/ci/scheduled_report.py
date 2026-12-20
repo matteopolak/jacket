@@ -4,7 +4,7 @@ the tool pins that are behind upstream (check_pin_updates.py) and the pinned ups
 repositories whose files changed (tools/corpus/corpus_updates.py) and the public Jai repositories the
 corpus does not pin yet (the saved result of tools/corpus/discover_upstreams.py).
 
-Usage (from the repository root, with `tools/` on `PYTHONPATH`):
+Usage (from the repository root):
 
     python3 tools/ci/scheduled_report.py                 # print the page
     python3 tools/ci/scheduled_report.py --out WIKI_DIR  # write WIKI_DIR/Scheduled-checks.md
@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import check_pin_updates as pins
 import check_test_data
 from bindings import sources as header_sources

@@ -118,7 +118,7 @@ check_uuid :: (text: string, version: s64, variant: string) {
 check_format_cases :: () {
     text, found := read_entire_file(tprint("%/uuid-conformance/format-cases.txt", output_directory()));
 
-    assert(found, "no vectors: build them with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`");
+    assert(found, "no vectors: build them with `python3 tools/portable/build_portable.py data`");
     defer free(text);
     lines := split(text, "\n");
 
@@ -148,7 +148,7 @@ check_format_cases :: () {
 main :: () {
     text, found := read_entire_file(tprint("%/uuid-conformance/vectors.txt", output_directory()));
 
-    assert(found, "no vectors: build them with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`");
+    assert(found, "no vectors: build them with `python3 tools/portable/build_portable.py data`");
     defer free(text);
     lines := split(text, "\n");
 

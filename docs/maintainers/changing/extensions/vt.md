@@ -15,7 +15,7 @@ The state machine and public types are in `stdlib/Extensions/Vt/module.jai`.
 ```sh
 jacket test --path stdlib/Extensions/Vt
 jacket test --path examples/term
-PYTHONPATH=tools python3 tools/conformance/vt/fetch.py   # only to re-derive the ported cases
+python3 tools/conformance/vt/fetch.py   # only to re-derive the ported cases
 jacket bench --path stdlib/Extensions/Vt
 ```
 

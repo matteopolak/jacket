@@ -61,7 +61,6 @@ class PreCommitHookTests(unittest.TestCase):
         # The hook takes a build slot; the tests use their own, not the machine's.
         self.env["JACKET_BUILD_SLOT_DIR"] = str(Path(self.tmp.name) / "build-slots")
         # The copy of tools/ in the throwaway repository is the one dev.py imports from, so ROOT is that repository.
-        self.env["PYTHONPATH"] = str(self.repo / "tools")
         # Keep any real jaifmt/jailint on the developer's PATH out of the tests.
         # A directory that holds one of them (Homebrew's bin) also holds tools cargo needs, such as
         # a compiler cache a rustc-wrapper names (`kache`), so its other entries stay reachable through links.

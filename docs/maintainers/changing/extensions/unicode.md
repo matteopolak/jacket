@@ -9,7 +9,6 @@ Generated files use deduplicated 256-code-point blocks, a first-stage block inde
 Regenerate the tables and fetch the conformance suites (written to `target/unicode-conformance/`), then test:
 
 ```sh
-export PYTHONPATH=tools
 python3 tools/generators/gen_unicode.py --formatter target/jaifmt
 python3 tools/conformance/unicode/fetch.py   # also part of tools/portable/build_portable.py data
 jacket test --path stdlib/Extensions/Unicode

@@ -23,6 +23,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from corpus import upstream_manifest, upstream_sandbox
 from toolkit.repo import ROOT, cargo_target_dir, jaifmt_path
 

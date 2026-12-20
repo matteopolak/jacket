@@ -12,7 +12,7 @@ Notes for changing the code behind [ICO file creation](../../../stdlib/ico-files
 ### Running the filename regression
 
 ```sh
-PYTHONPATH=tools python3 tools/portable/portable_data/wire_consumer.py /tmp/ico-test fixtures
+python3 tools/portable/portable_data/wire_consumer.py /tmp/ico-test fixtures
 jaic -interp stdlib/Ico_File/tests/filename.jai -- /tmp/ico-test /tmp/ico-test
 jaic -os wasm stdlib/Ico_File/tests/filename.jai -exe /tmp/ico-test/filename.wasm
 node --no-warnings tools/wasi_run.ts /tmp/ico-test/filename.wasm /tmp/ico-test /tmp/ico-test

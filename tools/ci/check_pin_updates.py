@@ -8,7 +8,7 @@ Checked pins (docs/maintainers/tools/pin-updates.md):
   just    `just`, against the casey/just releases
   nextest `nextest`, against the nextest-rs/nextest `cargo-nextest-*` releases
 
-Usage (from the repository root, with `tools/` on `PYTHONPATH`):
+Usage (from the repository root):
 
     python3 tools/ci/check_pin_updates.py    # print the pins that are behind
 
@@ -33,6 +33,9 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from http.client import HTTPException
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import github
 from toolkit.age_policy import MIN_AGE, parse_time
 from toolkit.download import fetch

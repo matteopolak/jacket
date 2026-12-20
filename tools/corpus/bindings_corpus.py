@@ -8,7 +8,7 @@ LLVM IR), and compare them.
 The upstream headers are parsed only inside tools/corpus/upstream_sandbox.py. Exits 1 on any mismatch,
 generation error or manifest problem. Docs: docs/maintainers/tools/bindings-corpus.md.
 
-Usage: JAIC=<jaic> PYTHONPATH=tools python3 tools/corpus/bindings_corpus.py [--library ID]... [--triple T]...
+Usage: JAIC=<jaic> python3 tools/corpus/bindings_corpus.py [--library ID]... [--triple T]...
 """
 
 import argparse
@@ -23,6 +23,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import download
 from toolkit.repo import ROOT
 import corpus.upstream_sandbox as usb

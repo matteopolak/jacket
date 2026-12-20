@@ -3,7 +3,7 @@
 something that exists) and fuzz/coverage.json (every crate is fuzzed or exempt with a reason, every
 target belongs to an area).
 
-    PYTHONPATH=tools python3 tools/fuzz/check_targets.py
+    python3 tools/fuzz/check_targets.py
 
 Every module under stdlib/ is fuzzed unless an entry skips it, so the file only holds opt-outs and
 tweaks. An entry is named for a module (`Extensions/Json`) or a glob over module names (`internal/*`).
@@ -12,6 +12,9 @@ import fnmatch
 import json
 import sys
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import stdlib_fuzz as sf
 from toolkit.repo import ROOT
 

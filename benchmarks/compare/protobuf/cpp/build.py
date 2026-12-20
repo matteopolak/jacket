@@ -7,7 +7,7 @@ folder): Google's code is upstream code, like the Jai libraries.
 
 Needs a CMake build of protobuf (its `protoc` and `libprotobuf.a`, with Abseil from Homebrew) and its sources:
 
-    PYTHONPATH=tools python3 benchmarks/compare/protobuf/cpp/build.py \\
+    python3 benchmarks/compare/protobuf/cpp/build.py \\
         --protobuf-source /path/to/protobuf --protobuf-build /path/to/protobuf/build [--out target/compare/protobuf-cpp.md]
 
 Use `/usr/bin/clang++`, not Homebrew's clang, which does not agree with the SDK. The result is a table of
@@ -25,8 +25,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
-sys.path.insert(0, str(ROOT / 'tools'))
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.sandbox import Sandbox, environment  # noqa: E402
 
 CLANG = '/usr/bin/clang++'

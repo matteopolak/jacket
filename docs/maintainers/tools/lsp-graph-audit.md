@@ -4,10 +4,10 @@
 
 ```sh
 cargo build --release -p jaic-cli -p jai-language-server --bin jaic --example ide_coverage
-PYTHONPATH=tools python3 tools/lsp/project_graph.py \
+python3 tools/lsp/project_graph.py \
   --project "$HOME/repos/focus" --entry first.jai \
   --jaic target/release/jaic --out /tmp/focus-graph
-PYTHONPATH=tools python3 tools/lsp/project_graph.py --upstream \
+python3 tools/lsp/project_graph.py --upstream \
   --jaic target/release/jaic --out /tmp/corpus-graphs
 ```
 

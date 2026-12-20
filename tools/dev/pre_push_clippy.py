@@ -24,15 +24,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Run as a script (`python3 tools/dev/pre_push_clippy.py check`) or by the hook, with or without PYTHONPATH=tools.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import build_slot  # noqa: E402
 import dev  # noqa: E402
 from repo_output import output_dir  # noqa: E402
 from toolkit.hashing import sha256_file  # noqa: E402
-from toolkit.repo import cargo_binary, cargo_target_dir  # noqa: E402
+from toolkit.repo import ROOT, cargo_binary, cargo_target_dir  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
 RUSTUP = "https://rustup.rs"
 ZERO = "0" * 40
 # Code gated to x86-64 is not compiled, so not linted, on an arm64 Mac.
@@ -379,7 +377,7 @@ def native_probe_dirs(roots: list[str]) -> list[Path] | None:
             shutil.rmtree(out, ignore_errors=True)
         command = [sys.executable, str(ROOT / script), *(arg.format(out=out) for arg in args)]
         command += [arg for library in wanted or () for arg in ("--library", library)]
-        if subprocess.run(command, cwd=ROOT, env=dict(os.environ, PYTHONPATH=str(ROOT / "tools"))).returncode:
+        if subprocess.run(command, cwd=ROOT, env=os.environ).returncode:
             print(f"pre-push: building the {name} failed: {' '.join(command)}", file=sys.stderr)
             return None
         out.mkdir(parents=True, exist_ok=True)

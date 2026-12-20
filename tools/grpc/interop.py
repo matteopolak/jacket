@@ -2,7 +2,7 @@
 """Run required TLS interop in both directions, with raw and generated services.
 
 Install requirements.txt into the python_grpc environment pinned in .github/pins.json. Example:
-PYTHONPATH=tools python tools/grpc/interop.py --jaic target/debug/jaic --peer-python target/grpc-peer/bin/python
+python tools/grpc/interop.py --jaic target/debug/jaic --peer-python target/grpc-peer/bin/python
 """
 import argparse
 import hashlib
@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from ci.pins import load as load_pins
 from toolkit.process import run as toolkit_run
 from toolkit.repo import ROOT, cargo_target_dir

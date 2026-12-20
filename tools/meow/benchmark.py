@@ -3,8 +3,8 @@
 
 From the repository root, with a built jaic and a fresh output directory:
 
-    PYTHONPATH=tools python3 tools/meow/benchmark.py prepare --compiler target/debug/jaic --out /tmp/meow-benchmark
-    PYTHONPATH=tools python3 tools/meow/benchmark.py run --out /tmp/meow-benchmark --execution-label "native x64 Linux, software AES lowering"
+    python3 tools/meow/benchmark.py prepare --compiler target/debug/jaic --out /tmp/meow-benchmark
+    python3 tools/meow/benchmark.py run --out /tmp/meow-benchmark --execution-label "native x64 Linux, software AES lowering"
 
 Prepare both binaries before timing. Run measurements on a quiet machine with no
 concurrent builds or other benchmarks; see docs/maintainers/tools/benchmarks.md for general
@@ -32,6 +32,9 @@ import statistics
 import subprocess
 import time
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_file
 from toolkit.process import run
 from toolkit.repo import ROOT

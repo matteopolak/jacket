@@ -19,7 +19,6 @@ if ! command -v python3 >/dev/null 2>&1; then
     echo 'pre-push: python3 not found: install it, or skip with JAI_HOOK_SKIP="actions clippy" or git push --no-verify' >&2
     exit 1
 fi
-export PYTHONPATH="$root/tools"
 status=0
 
 # Pins are checked only when the pushed commits add or change a `uses:` line; CI checks them all on every push.

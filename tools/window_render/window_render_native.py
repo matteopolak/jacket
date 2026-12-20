@@ -7,6 +7,10 @@ Does not inspect worktree metadata, other checkouts, supplied binaries or creden
 
 import platform
 import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.download import fetch
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT

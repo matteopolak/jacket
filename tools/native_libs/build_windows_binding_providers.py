@@ -7,6 +7,9 @@ import os
 from pathlib import Path
 import subprocess
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from binding_providers.build_dependencies import prepare_source
 from binding_providers.prepare_rpmalloc import prepare
 from binding_providers.rpmalloc_profiles import PROFILES, c_definitions

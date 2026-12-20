@@ -22,6 +22,7 @@ import argparse
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from native_libs.build_native_libs import static_name, wanted
 from native_libs.provided_libs import bound_names, load_manifest, on_platform, provider_of, providers
 

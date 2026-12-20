@@ -28,6 +28,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 OUTPUTS = ["crates/jaic-asm/tests/fixtures/a64.txt"]

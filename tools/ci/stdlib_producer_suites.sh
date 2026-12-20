@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Runs the producer suites named in SUITES (space separated) against the production build, two groups at a
 # time (check_stdlib_suites.py). TOOLING_PART, when set, shards the tooling suite (K/N).
-# Needs PYTHONPATH=tools, as every CI job has.
 set -e
 suites=(--jobs 2)
 # shellcheck disable=SC2153
@@ -14,6 +13,6 @@ if [[ "$RUNNER_OS" == Linux ]]; then
 else
   font="/System/Library/Fonts/Supplemental/Arial.ttf"
 fi
-native="$(python3 -c 'from native_libs import build_native_libs;print(build_native_libs.output_dir())')"
+native="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
 "${run[@]}" python3 -u tools/stdlib/check_stdlib_suites.py --jaic target/release/jaic --stdlib stdlib \
   --native-libs "$native" --bindings-native-libs target/production-bindings/native --font "$font" "${suites[@]}"

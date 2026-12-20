@@ -26,6 +26,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from native_libs.build_native_libs import output_dir
 import repo_output
 from repo_output import host_platform

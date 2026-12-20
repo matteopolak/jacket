@@ -13,6 +13,9 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bindings.sdl3_layout import active_lines
 from bindings.sdl3_native import ROOT, host, version_number, version_text
 from repo_output import output_dir

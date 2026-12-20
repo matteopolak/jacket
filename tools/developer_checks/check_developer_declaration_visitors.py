@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Public callable omission visitor over real canonical model/closure storage."""
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.dev_common import JAIFMT, ROOT, labeled_runner, cargo_binary, output_dir
 
 

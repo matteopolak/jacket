@@ -9,6 +9,7 @@ import ctypes as C
 import sys
 import json
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.test_data import source
 
 root = Path(sys.argv[1]).resolve()

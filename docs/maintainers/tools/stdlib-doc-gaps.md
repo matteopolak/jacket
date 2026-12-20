@@ -12,9 +12,9 @@
 ## Reporting and shrinking the list
 
 ```sh
-PYTHONPATH=tools python3 tools/ci/check_stdlib_docs.py --report --top 10
-PYTHONPATH=tools python3 tools/ci/check_stdlib_docs.py --report --module Basic
-PYTHONPATH=tools python3 tools/ci/check_stdlib_docs.py --update    # after documenting some
+python3 tools/ci/check_stdlib_docs.py --report --top 10
+python3 tools/ci/check_stdlib_docs.py --report --module Basic
+python3 tools/ci/check_stdlib_docs.py --update    # after documenting some
 ```
 
 Document a listed declaration, run `--update`, commit the shorter list. The rules for public and documented are in `crates/jaic-syntax/src/doc_comments/gaps.rs`; the check and list handling in the script. `python3 tools/dev/dev.py repo-checks stdlib-docs` runs only this check (the pre-commit hook skips it, since it needs `jaic`).

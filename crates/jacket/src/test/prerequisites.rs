@@ -612,7 +612,7 @@ impl Source {
 
         match self {
             Source::Stdlib => format!(
-                "native libraries not built ({list}): PYTHONPATH=tools python3 tools/native_libs/build_native_libs.py"
+                "native libraries not built ({list}): python3 tools/native_libs/build_native_libs.py"
             ),
             Source::Provided => {
                 let recipes: Vec<String> = names
@@ -626,15 +626,15 @@ impl Source {
                     .collect();
 
                 format!(
-                    "native libraries with their own build script not built ({}); `PYTHONPATH=tools python3 tools/native_libs/package_native_libs.py --dry-run --platform <platform> --package <dir> --llvm-prefix <dir>` prints each command",
+                    "native libraries with their own build script not built ({}); `python3 tools/native_libs/package_native_libs.py --dry-run --platform <platform> --package <dir> --llvm-prefix <dir>` prints each command",
                     recipes.join(", ")
                 )
             }
             Source::WindowDrivers => format!(
-                "test-driver probe libraries not built ({list}): PYTHONPATH=tools python3 tools/window_render/window_render_native.py, then add target/window-native to JAIC_NATIVE_LIBS"
+                "test-driver probe libraries not built ({list}): python3 tools/window_render/window_render_native.py, then add target/window-native to JAIC_NATIVE_LIBS"
             ),
             Source::BindingProbes => format!(
-                "test-driver probe libraries not built ({list}): PYTHONPATH=tools python3 tools/native_libs/build_ci_native_bindings.py --output target/production-bindings/native, then add that directory to JAIC_NATIVE_LIBS"
+                "test-driver probe libraries not built ({list}): python3 tools/native_libs/build_ci_native_bindings.py --output target/production-bindings/native, then add that directory to JAIC_NATIVE_LIBS"
             ),
         }
     }
@@ -689,13 +689,13 @@ pub(super) fn missing(outcomes: &[&Outcome]) -> Vec<String> {
 
     if debug_helper {
         lines.push(format!(
-            "`{DEBUG_HELPER}` not built: PYTHONPATH=tools python3 tools/developer_checks/build_developer_debug.py"
+            "`{DEBUG_HELPER}` not built: python3 tools/developer_checks/build_developer_debug.py"
         ));
     }
 
     if fixtures {
         lines.push(
-            "a test could not open a file; if it reads generated fixtures, build them: PYTHONPATH=tools python3 tools/portable/build_portable.py data"
+            "a test could not open a file; if it reads generated fixtures, build them: python3 tools/portable/build_portable.py data"
                 .into(),
         );
     }
@@ -812,13 +812,7 @@ mod local_prerequisite_tests {
                 error.contains("could not build the Debug native helper"),
                 "{error}"
             );
-            assert!(
-                error.contains(&format!(
-                    "PYTHONPATH={}/tools python3 tools/developer_checks",
-                    root.display()
-                )),
-                "{error}"
-            );
+            assert!(error.contains("python3 tools/developer_checks"), "{error}");
         }
         let _ = std::fs::remove_dir_all(&root);
     }

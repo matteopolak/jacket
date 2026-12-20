@@ -9,7 +9,7 @@ the program and that peak memory stays within a budget per thousand lines, and t
 (hover, definition, references, ...) compiles a program or replaces a body: the work per request, which does not
 depend on the machine, is what is checked, not the milliseconds.
 
-  PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py \
+  JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py \
     --server target/release/jailsp 25000x6 152000x36
 """
 from __future__ import annotations
@@ -21,6 +21,7 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.lsp_client import Client, capabilities, file_uri
 from bench.lsp_positions import insert_edit, pick_positions, replace_edit
 from bench.lsp_workloads import GeneratedWorkspace

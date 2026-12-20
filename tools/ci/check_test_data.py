@@ -12,7 +12,7 @@ The entry's `version` is replaced by the newest one in its `url`, and the new `s
 downloaded file. Only a release or commit at least 14 days old counts, the rule `check_action_pins.py` uses. An entry
 with no feed is never listed, nor is one with `follow = false`. Format: docs/maintainers/tools/test-data.md.
 
-Usage (from the repository root, with `tools/` on `PYTHONPATH`):
+Usage (from the repository root):
 
     python3 tools/ci/check_test_data.py             # print the entries that are behind
     python3 tools/ci/check_test_data.py --update    # rewrite them in tools/test-data.toml to the newest eligible
@@ -33,6 +33,9 @@ import urllib.parse
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from check_action_pins import tag_commit, version
 from toolkit import github
 from toolkit.age_policy import MIN_AGE

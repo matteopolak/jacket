@@ -399,7 +399,7 @@ below = "Debug"                           # or when its file is below this stdli
 outputs = ["pack-conformance/expected.jai"]  # `*` at the end: any file name with that start
 root = "output"                           # or "project": outputs are below the folder with jacket.toml
 before-build = true                       # tests read the outputs while they compile
-env = { PYTHONPATH = "{project}/tools" }  # {project} is the folder with jacket.toml
+env = { PACK_SEED = "{project}/seed" }    # {project} is the folder with jacket.toml
 ```
 
 Setups are for the project, so they are not part of a `[test.profile.*]`. With `root = "output"`, an output older than `run` counts as missing, so a script that changed runs again. Entries that use the same `run` and `args` run once.

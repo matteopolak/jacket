@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -53,7 +52,6 @@ main :: () {
 
 def sandboxed(arguments, scratch: Path, reads: list[Path]):
     """(wrap, env) for running untrusted code: reads limited to `reads` and the compiler's install."""
-    sys.path.insert(0, str(HERE.parent))
     from bench.sandbox import Sandbox, environment
     from bench.dialects import parse_compiler
     from bench.cmd_compile import install_reads

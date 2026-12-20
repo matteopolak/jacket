@@ -2,6 +2,10 @@
 """Verify canonical Windows clock SDK ABI/import links; never claim target execution."""
 import json
 import re
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from developer_checks.dev_common import ROOT, labeled_runner, sha256_file, output_dir
 from developer_checks.build_developer_bindings import llvm_prefix, mingw_prefix
 

@@ -10,6 +10,9 @@ import json
 import os
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from native_libs import build_native_libs as native
 from repo_output import host_platform
 from toolkit.repo import cargo_target_dir
@@ -71,6 +74,11 @@ def complete_provider(directory, required, identity, default):
         return False  # Invalid identity is rebuilt; SDK/build failures remain fatal.
 
 
+def default_output(platform=None):
+    """The folder the library is built into when `--out` is not given."""
+    return cargo_target_dir(resolve=True) / "http-native" / (platform or host_platform())
+
+
 def ensure_native_libraries(output=None, cache=None):
     platform = host_platform()
     profile = native_profile()
@@ -85,7 +93,7 @@ def ensure_native_libraries(output=None, cache=None):
         if path
     ]
     target = cargo_target_dir(resolve=True)
-    default = target / "http-native" / platform
+    default = default_output(platform)
     if output is None:
         # An explicit complete provider remains caller-owned. Prefer it as a
         # whole over a preceding partial directory to keep archive/DLL identity.
@@ -134,7 +142,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, help="HTTP native library directory")
     parser.add_argument("--cache", type=Path, help="pinned SDK source cache directory")
+    parser.add_argument("--print-default-out", action="store_true", help="print the folder built into when --out is not given, and stop")
     args = parser.parse_args()
+    if args.print_default_out:
+        print(default_output())
+        return
     print("HTTP native SDK provider:", ensure_native_libraries(args.out, args.cache))
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch the real-world inputs for `jacket bench --path stdlib/Extensions/Json`.
 
-    PYTHONPATH=tools python3 tools/dev/json_bench_data.py
+    python3 tools/dev/json_bench_data.py
 
 Writes target/json-bench-data, or $JACKET_OUTPUT_DIR/json-bench-data. An explicit
 output directory may be passed as the first argument. Files retain their upstream
@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.test_data import repo_file
 from repo_output import output_dir
 

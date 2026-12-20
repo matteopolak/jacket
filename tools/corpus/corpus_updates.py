@@ -32,6 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from corpus import select_upstream_cases
 from fetch_upstreams import SUBMODULE_SOURCES, cache_dir, clone_bare, remote_head, select_paths
 from repo_output import output_dir

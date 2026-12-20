@@ -2,7 +2,7 @@
 """Completion latency while typing: a three-letter prefix of an in-scope identifier, one `didChange` per
 character with a `completion` request right behind each, the way an editor does it.
 
-    PYTHONPATH=tools python3 tools/bench/typing_latency.py --server target/release/jailsp FILE.jai... [--gap-ms 100,150]
+    python3 tools/bench/typing_latency.py --server target/release/jailsp FILE.jai... [--gap-ms 100,150]
         [--rounds 6] [--pull] [--immediate] [--max-p50-ms 50] [--max-ms 100]
 
 With `--immediate` the first key follows the Enter at once (no compile knows the text yet).
@@ -19,6 +19,7 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.lsp_client import Client, capabilities, file_uri
 from bench.lsp_positions import insert_edit, pick_positions
 

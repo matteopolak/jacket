@@ -6,7 +6,7 @@
 // deviation that no longer differs. Fixtures that ran with an llhttp leniency flag may differ
 // (the codec has no lenient mode). Every case also has to give one result however its input is cut.
 //
-//     PYTHONPATH=tools python3 tools/conformance/http/fetch.py
+//     python3 tools/conformance/http/fetch.py
 //     jaic stdlib/Extensions/Http/tests/llhttp.jai -interp
 
 #load "support/support.jai";

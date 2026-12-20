@@ -12,6 +12,9 @@ from pathlib import Path
 import platform
 import subprocess
 import time
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.hashing import sha256_file
 from toolkit.repo import ROOT
 

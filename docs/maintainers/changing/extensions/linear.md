@@ -20,5 +20,5 @@ jacket test --path stdlib/Extensions/Linear
 `tools/conformance/stdlib/linear.py` computes the expected values the tests read. It needs only the Python standard library, and `jacket test` runs it into `target/linear-conformance/` before building the tests, so nothing is committed. To write the file by hand:
 
 ```sh
-PYTHONPATH=tools python3 tools/conformance/stdlib/linear.py
+python3 tools/conformance/stdlib/linear.py
 ```

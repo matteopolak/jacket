@@ -14,8 +14,8 @@ Pinned C libraries that `Bindings_Generator` binds, checked struct by struct aga
 Each library is one row, each triple one column. A cell is `ok`, `MISMATCH`, `ERROR` (generation or the clang check failed) or `skip` (the manifest gives a reason).
 
 ```bash
-JAIC=/path/to/target/debug/jaic PYTHONPATH=tools python3 tools/corpus/bindings_corpus.py
-JAIC=... PYTHONPATH=tools python3 tools/corpus/bindings_corpus.py --library lwip --triple avr --json report.json
+JAIC=/path/to/target/debug/jaic python3 tools/corpus/bindings_corpus.py
+JAIC=... python3 tools/corpus/bindings_corpus.py --library lwip --triple avr --json report.json
 ```
 
 Exit status is 1 on any `MISMATCH` or `ERROR`. Skips do not fail the run.
@@ -62,7 +62,7 @@ Targets without a sysroot (macOS hosts, bare metal) have no C library headers. `
 - New library: add an entry; put its config headers in `corpus/bindings/config/<id>/`. Run the driver with `--library <id>` and fix the first `ERROR` line it prints.
 - New triple: add it to the top-level `triples` with its `os` and flags, then give each library a row (a run or a reason to skip).
 - Changing the generator: rerun the driver. A regression shows as a new `MISMATCH` or `ERROR`.
-- Tests: `PYTHONPATH=tools python3 -m unittest corpus.test_bindings_corpus` covers the manifest checks, the parsers and the comparison. It needs no network and no jaic. One test compiles a packed record with `clang` from `PATH`: a local run skips it without clang, and with `CI` set it fails.
+- Tests: `python3 tools/run_tests.py -p tools/corpus/test_bindings_corpus.py` covers the manifest checks, the parsers and the comparison. It needs no network and no jaic. One test compiles a packed record with `clang` from `PATH`: a local run skips it without clang, and with `CI` set it fails.
 
 ## Environment and options
 

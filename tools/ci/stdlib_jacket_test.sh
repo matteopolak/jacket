@@ -25,7 +25,7 @@ fi
 with_display() {
   "${display[@]}" "$@"
 }
-PYTHONPATH=tools python3 -B tools/portable/build_portable.py data
+python3 -B tools/portable/build_portable.py data
 [[ -n "${JACKET_TEST_TIMES_DIR:-}" ]] && mkdir -p "$JACKET_TEST_TIMES_DIR"
 partition=()
 case "${JACKET_TEST_PARTITION:-all}" in

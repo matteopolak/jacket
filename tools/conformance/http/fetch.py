@@ -4,7 +4,7 @@ writes them as Jai to `target/llhttp-conformance/cases.jai`, which `stdlib/Exten
 while it compiles (so the test needs no file system and runs under wasm too). The licence is kept beside it.
 `jacket test` runs this before building a test that reads `llhttp-conformance/`.
 
-    PYTHONPATH=tools python3 tools/conformance/http/fetch.py
+    python3 tools/conformance/http/fetch.py
 
 Each fixture is an HTTP message (the ```http block, with the escapes llhttp's own runner expands)
 and the events llhttp reported for it (the ```log block). The log is reduced to what the codec can
@@ -20,6 +20,10 @@ import json
 import os
 import re
 
+import sys
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from generators.jai_codegen import literal
 from repo_output import output_dir
 from toolkit.test_data import repo_file, tree_files

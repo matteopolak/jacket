@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Run, on a real Mac or Windows machine, the `-backend direct` checks a Linux host cannot run.
 
-    PYTHONPATH=tools python3 tools/dev/direct_handover.py              # everything this host can run
-    PYTHONPATH=tools python3 tools/dev/direct_handover.py --keep DIR   # keep the built corpus programs in DIR
-    PYTHONPATH=tools python3 tools/dev/direct_handover.py --llvm dynamic   # jaic's default features
+    python3 tools/dev/direct_handover.py              # everything this host can run
+    python3 tools/dev/direct_handover.py --keep DIR   # keep the built corpus programs in DIR
+    python3 tools/dev/direct_handover.py --llvm dynamic   # jaic's default features
 
 On macOS it runs `macho_links` (a Mach-O object of ours linked by the system linker and run); on
 Windows `coff_links` (the same for COFF, an ignored test elsewhere). Then it builds every corpus
@@ -35,6 +35,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 # `jaic-cli`'s features for each `--llvm` choice.

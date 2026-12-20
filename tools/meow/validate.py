@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare the pre-fix exact-buffer failure with sanitized native suites.
 
-Run `PYTHONPATH=tools python3 tools/meow/validate.py` on an AES-capable Linux x64 host after
+Run `python3 tools/meow/validate.py` on an AES-capable Linux x64 host after
 building jaic. Every compiler invocation and run is saved under target/meow-evidence.
 """
 import json
@@ -9,6 +9,9 @@ import re
 from pathlib import Path
 import subprocess
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT, cargo_binary
 from repo_output import output_dir
 

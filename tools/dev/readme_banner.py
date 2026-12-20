@@ -11,7 +11,7 @@ Rerun (needs Node, npm and network access; nothing shipped needs them):
     python3 -m venv /tmp/banner-venv && /tmp/banner-venv/bin/pip install fonttools
     curl -fsSLo /tmp/LilitaOne-Regular.ttf \
       https://raw.githubusercontent.com/google/fonts/main/ofl/lilitaone/LilitaOne-Regular.ttf
-    PYTHONPATH=tools /tmp/banner-venv/bin/python tools/dev/readme_banner.py /tmp/LilitaOne-Regular.ttf
+    /tmp/banner-venv/bin/python tools/dev/readme_banner.py /tmp/LilitaOne-Regular.ttf
 
 Tweak WORD, KERN, ROUGH or the layout constants below and rerun. The output is
 deterministic for a given seed.
@@ -27,6 +27,7 @@ from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 LOGO = ROOT / "docs/images/logo.svg"

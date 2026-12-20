@@ -13,7 +13,6 @@ Tests that touch files (`tests/extraction.jai`, `tests/conformance.jai`, `tests/
 Fetch the Go fixtures into `target/archive-conformance/` (`tools/portable/build_portable.py data` fetches them too), then test.
 
 ```sh
-export PYTHONPATH=tools
 python3 tools/conformance/archive/fetch.py
 jacket test --path stdlib/Extensions/Archive
 python3 tools/conformance/archive/differential.py          # add --bench for the Python comparison
@@ -35,4 +34,4 @@ Dependencies:
 - POSIX directory-relative filesystem operations for extraction.
 - Python's standard library and `tools/toolkit/download.py` for conformance fetching, differential validation and benchmark comparison.
 
-Run benchmarks with `jacket bench --path stdlib/Extensions/Archive`. Cases live in `benches/`: setup goes before the `for b` loop, and inputs and results use `black_box`. Prepare the shared ZIP and TAR payloads with `PYTHONPATH=tools python3 tools/portable/build_portable.py data`. Indexing and extraction are separate cases, and extraction includes removing its output after each sample.
+Run benchmarks with `jacket bench --path stdlib/Extensions/Archive`. Cases live in `benches/`: setup goes before the `for b` loop, and inputs and results use `black_box`. Prepare the shared ZIP and TAR payloads with `python3 tools/portable/build_portable.py data`. Indexing and extraction are separate cases, and extraction includes removing its output after each sample.

@@ -25,6 +25,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from ci.rust_notices import LICENSE_FILE, render_texts
 from native_libs.build_native_libs import output_dir
 from repo_output import host_platform

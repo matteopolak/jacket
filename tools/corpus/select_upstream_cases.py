@@ -14,6 +14,7 @@ and is not `disabled` is selected, so a new Windows-only case needs no workflow 
 import argparse
 import sys
 from pathlib import Path
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from corpus.upstream_manifest import MANIFEST as CASES, cases
 
 

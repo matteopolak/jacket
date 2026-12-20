@@ -14,7 +14,7 @@ The Rust pin is a nightly, so it is compared by date: it is behind when it preda
 ## Run it locally
 
 ```
-PYTHONPATH=tools python3 tools/ci/check_pin_updates.py
+python3 tools/ci/check_pin_updates.py
 ```
 
 Prints each pin that is behind (`GITHUB_TOKEN` raises GitHub's rate limit). Exit status 3 means an upstream answer could not be read.

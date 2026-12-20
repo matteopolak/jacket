@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate crash reports with a synthetic Rust panic, isolated from compiler fuzz inputs.
 
-    PYTHONPATH=tools python3 tools/fuzz/validate_crash_summary.py --out target/panic-summary
+    python3 tools/fuzz/validate_crash_summary.py --out target/panic-summary
 
 Requires rustc. The saved report, replay output and known input form the acceptance artifact.
 The optional phases support an isolated intentionally failing Actions scheduling probe.
@@ -15,6 +15,9 @@ import os
 import subprocess
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import crash_summary as summary
 
 DATA = b"summary probe\n\t\x00\xff```"

@@ -89,7 +89,7 @@ These commands check links, run the examples and list gaps:
 ```sh
 jacket doc --check --module Json        # links and types in signatures
 jacket test --doc --path stdlib/Extensions/Json   # runs the examples
-PYTHONPATH=tools python3 tools/ci/check_stdlib_docs.py --report --examples --module Json
+python3 tools/ci/check_stdlib_docs.py --report --examples --module Json
 ```
 
 The last one lists public items without a doc comment or without an example. [Stdlib doc gaps](../tools/stdlib-doc-gaps.md) explains the CI list of undocumented items. Run `--update` after documenting some.

@@ -72,7 +72,7 @@ Keep these in mind:
 
 ```sh
 rustup target add wasm32-unknown-unknown   # on the toolchain pinned in rust-toolchain.toml
-PYTHONPATH=tools python3 tools/browser/build_scripting_wasm.py --release --output target/scripting-runtime
+python3 tools/browser/build_scripting_wasm.py --release --output target/scripting-runtime
 node tools/browser/check_scripting_wasm.ts target/scripting-runtime/jai_wasm.wasm
 node tools/browser/check_jaifmt_wasm.ts engine target/scripting-runtime
 node tools/browser/check_playground_stdlib.ts target/scripting-runtime
@@ -95,7 +95,7 @@ Other commands:
 `tools/browser/package_browser_release.py` turns one clean commit into a relocatable bundle with a SHA-256 inventory. The portfolio's `jai-web.yml` publishes it as `jai-web-<sha>`.
 
 ```sh
-PYTHONPATH=tools python3 tools/browser/package_browser_release.py --output target/browser-release --jaic target/debug/jaic
+python3 tools/browser/package_browser_release.py --output target/browser-release --jaic target/debug/jaic
 ```
 
 1. The checkout must be clean, the pinned nightly at least 14 days old, and dependencies must pass `tools/ci/check_dependency_age.py`.

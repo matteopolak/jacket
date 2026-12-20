@@ -27,6 +27,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import host_platform
 from toolkit import llvm
 from toolkit.hashing import sha256_bytes, sha256_file
@@ -132,7 +133,7 @@ def archive_fixtures():
 
 
 def zip_fixtures():
-    """Write stable classic ZIP fixtures; `PYTHONPATH=tools python3 tools/portable/build_portable.py zip` regenerates them."""
+    """Write stable classic ZIP fixtures; `python3 tools/portable/build_portable.py zip` regenerates them."""
     directory = output_dir("portable-tests", "zip")
     directory.mkdir(parents=True, exist_ok=True)
     valid = directory / "valid.zip"
@@ -484,7 +485,7 @@ def bench_data(suites=()):
     """The inputs `jacket bench` reads: Archive payloads, real-world JSON files (downloaded) and a large CSV.
     Name suites (archive, json, csv) to prepare only those; `csv` and `archive` work offline.
 
-    Example: `PYTHONPATH=tools python3 tools/portable/build_portable.py bench csv`.
+    Example: `python3 tools/portable/build_portable.py bench csv`.
     """
     from conformance.archive.differential import bench_fixtures
     from conformance.csv.fetch import bench_input

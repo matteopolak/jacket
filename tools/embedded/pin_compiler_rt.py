@@ -4,8 +4,8 @@
 compiler-rt's own `lib/builtins/CMakeLists.txt` builds for a bare-metal target of that CPU, read
 from the pinned release, so the archive has the symbols a CMake build would give it.
 
-    PYTHONPATH=tools python3 tools/embedded/pin_compiler_rt.py            # rewrite the pins
-    PYTHONPATH=tools python3 tools/embedded/pin_compiler_rt.py --check    # fail if they are stale
+    python3 tools/embedded/pin_compiler_rt.py            # rewrite the pins
+    python3 tools/embedded/pin_compiler_rt.py --check    # fail if they are stale
 
 The rules this applies, from CMakeLists.txt, for `COMPILER_RT_BAREMETAL_BUILD`:
 
@@ -28,6 +28,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 OUTPUT = ROOT / "crates/jaic-toolchain/data/compiler-rt.txt"

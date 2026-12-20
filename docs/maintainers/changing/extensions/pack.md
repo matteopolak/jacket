@@ -16,5 +16,5 @@ jacket test --path stdlib/Extensions/Pack
 The generator needs only the Python standard library. `jacket test` runs it before building the tests when the file `target/pack-conformance/expected.jai` is missing, so the values are not committed. To rebuild them after changing the cases:
 
 ```sh
-PYTHONPATH=tools python3 tools/conformance/pack/generate.py
+python3 tools/conformance/pack/generate.py
 ```

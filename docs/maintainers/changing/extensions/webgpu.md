@@ -14,9 +14,9 @@ webgpu.yml --tools/bindings/webgpu_gen.py--> stdlib/Extensions/WebGPU/generated_
 ```
 
 ```sh
-PYTHONPATH=tools python3 tools/bindings/generator/generate.py --module WebGPU
-PYTHONPATH=tools python3 tools/bindings/webgpu_gen.py [--yml webgpu.yml]
-PYTHONPATH=tools python3 tools/bindings/fetch_wgpu_native.py [--platform windows-arm64] [--out DIR] [--force]
+python3 tools/bindings/generator/generate.py --module WebGPU
+python3 tools/bindings/webgpu_gen.py [--yml webgpu.yml]
+python3 tools/bindings/fetch_wgpu_native.py [--platform windows-arm64] [--out DIR] [--force]
 ```
 
 - The header gives the declarations, the defaults of every struct (its `*_INIT` macros: `length: u64 = WGPU_STRLEN`, a chained struct's `sType`), the flag types (`static const WGPUBufferUsage WGPUBufferUsage_CopyDst`), `WGPU_STRLEN` and `WGPU_DEPTH_CLEAR_VALUE_UNDEFINED` (a NaN). `generate.py` reads all of them with Bindings_Generator.
@@ -30,14 +30,14 @@ PYTHONPATH=tools python3 tools/bindings/fetch_wgpu_native.py [--platform windows
 
 They run in the `stdlib-runtime`, `windows-native` and `scripting-wasm` jobs of `.github/workflows/ci.yml`.
 
-- `stdlib/Extensions/WebGPU/tests/driven/headless.jai` covers a triangle into a texture with a pixel check, compute, readback, an invalid shader in an error scope, and a null surface. `window.jai` runs through `PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic [--test window --frames 120] [--require-adapter]`. Exit 77 means no adapter.
+- `stdlib/Extensions/WebGPU/tests/driven/headless.jai` covers a triangle into a texture with a pixel check, compute, readback, an invalid shader in an error scope, and a null surface. `window.jai` runs through `python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic [--test window --frames 120] [--require-adapter]`. Exit 77 means no adapter.
 - The host bridge runs against a mock WebGPU plus `tests/driven/bridge.jai`: `node --experimental-wasm-jspi tools/bindings/test_webgpu_host.ts`. Set `JAI_WASM_DIR` for the end-to-end part.
-- Generator rules, and the host's layout tables against the asserted layouts of both pointer widths: `PYTHONPATH=tools python3 tools/bindings/test_webgpu_gen.py`.
+- Generator rules, and the host's layout tables against the asserted layouts of both pointer widths: `python3 tools/bindings/test_webgpu_gen.py`.
 - Every doc example on wasm32: from `stdlib/Extensions/WebGPU`, `jacket test --runner "node --no-warnings <checkout>/tools/wasi_run.ts" -- -target wasm32-wasi`.
 - Browser bundle packaging: `tools/browser/check_browser_release.ts`.
 - Bridge memory: `cargo test -p jai-wasm`.
-- UI image composition: `PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-images --require-adapter`. The UI-owned `stdlib/Extensions/UI/tests/driven/images.jai` exercises production image uploads and RGBA readback without a window.
-- UI drawn offscreen: `PYTHONPATH=tools python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-gpu --require-adapter`. `stdlib/Extensions/UI/tests/driven/gpu.jai` draws the texture pane, shapes, gradients and shadows offscreen and checks bind-group caching, image uploads and one GPU shared by two renderers. A test that calls the renderer belongs in `driven/`, because the module tests link no wgpu-native.
+- UI image composition: `python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-images --require-adapter`. The UI-owned `stdlib/Extensions/UI/tests/driven/images.jai` exercises production image uploads and RGBA readback without a window.
+- UI drawn offscreen: `python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-gpu --require-adapter`. `stdlib/Extensions/UI/tests/driven/gpu.jai` draws the texture pane, shapes, gradients and shadows offscreen and checks bind-group caching, image uploads and one GPU shared by two renderers. A test that calls the renderer belongs in `driven/`, because the module tests link no wgpu-native.
   - The runner tries the software fallback only after exit 77 (no adapter); an assertion, device failure or timeout fails immediately.
   - Linux and Windows CI require an adapter. macOS may explicitly skip when neither adapter selection succeeds.
   - Software adapter pixel assertions validate the rendering pipeline; hardware Metal and window presentation are separate checks.

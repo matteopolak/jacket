@@ -4,7 +4,7 @@
 // not crash. The choices made for the `i_` cases are listed in docs/extensions/json.md and pinned
 // here, so a change in behavior is noticed.
 //
-//     PYTHONPATH=tools python3 tools/conformance/json/fetch.py
+//     python3 tools/conformance/json/fetch.py
 //     jaic stdlib/Extensions/Json/tests/suite.jai -interp
 
 #import "Basic";

@@ -32,7 +32,7 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 - New channel: add a job that puts the tools in a folder and runs `version` and `project`.
 - New platform: add its runner to the matrices; archive names come from `platform_name()` in `release_smoke.py` ([releases](../../maintainers/tools/releases.md#install-channels)).
 - The project check: `project()` and `hover()` in `release_smoke.py`, using the small JSON-RPC client in `tools/toolkit/lsp.py`.
-- By hand (needs `gh` and `GH_TOKEN`): `PYTHONPATH=tools python3 tools/ci/release_smoke.py fetch --tag v0.20.0 --dest /tmp/smoke`, then `project --bin <printed folder>`.
+- By hand (needs `gh` and `GH_TOKEN`): `python3 tools/ci/release_smoke.py fetch --tag v0.20.0 --dest /tmp/smoke`, then `project --bin <printed folder>`.
 
 ## Pinned Neovim
 

@@ -7,9 +7,6 @@ set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 py := if os() == "windows" { "python" } else { "python3" }
 
-# The Python scripts import their cross-folder helpers as `from toolkit.repo import ROOT`; every recipe sees tools/ on the module path.
-export PYTHONPATH := justfile_directory() / "tools"
-
 # Parallel cargo jobs. 3 suits a 16 GiB machine; JAI_JOBS or --jobs overrides it.
 default_jobs := env("JAI_JOBS", "3")
 
@@ -98,7 +95,7 @@ test suite="all" crate="" jobs=default_jobs *filter:
 hooks:
     {{ py }} tools/dev/dev.py hooks
 
-# The text checks CI runs on every push: style (file length, banners), paths (repo paths named in docs), ci-sources (include_str! inputs), guide-files (guide code blocks against docs/examples), stdlib-docs (undocumented public stdlib declarations; builds jaic), stdlib-sources (unknown `Sources:` keys, and how many declarations have none; builds jaic). Names narrow them.
+# The text checks CI runs on every push: style (file length, banners), paths (repo paths named in docs), ci-sources (include_str! inputs), guide-files (guide code blocks against docs/examples), tool-bootstrap (every tool script can import `tools/` code; no mention of the retired import-path variable), stdlib-docs (undocumented public stdlib declarations; builds jaic), stdlib-sources (unknown `Sources:` keys, and how many declarations have none; builds jaic). Names narrow them.
 [group('check')]
 repo-checks *names:
     {{ py }} tools/dev/dev.py repo-checks {{ names }}

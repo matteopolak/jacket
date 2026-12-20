@@ -18,4 +18,4 @@ if ! command -v python3 >/dev/null 2>&1; then
     echo 'pre-commit: python3 not found: install it, or skip once with git commit --no-verify' >&2
     exit 1
 fi
-PYTHONPATH="$root/tools" exec python3 tools/dev/dev.py precommit "$@"
+exec python3 tools/dev/dev.py precommit "$@"

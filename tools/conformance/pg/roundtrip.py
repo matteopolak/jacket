@@ -26,6 +26,7 @@ import tempfile
 from pathlib import Path
 
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from fetch import VERSIONS, fetch, major_of
 from repo_output import output_dir
 from run import CONFORMANCE, build_regress_lib, pg_config, run_suite

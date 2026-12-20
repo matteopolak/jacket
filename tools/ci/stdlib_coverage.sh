@@ -14,7 +14,7 @@ display=(env)
 if [[ "$(uname -s)" == Linux ]] && command -v xvfb-run > /dev/null; then
   display=(xvfb-run -a -s "-screen 0 1280x1024x24")
 fi
-PYTHONPATH=tools python3 -B tools/portable/build_portable.py data
+python3 -B tools/portable/build_portable.py data
 args=(--coverage --coverage-include stdlib --coverage-by module --coverage-out target/stdlib-coverage.lcov)
 if [[ "${1:-}" == --record ]]; then
   args+=(--coverage-record "$baseline")

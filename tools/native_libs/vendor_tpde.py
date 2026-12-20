@@ -1,6 +1,6 @@
 """Copy the pinned TPDE sources into `crates/tpde-sys/vendor/` (docs/maintainers/native/tpde-backend.md).
 
-    PYTHONPATH=tools python3 tools/native_libs/vendor_tpde.py [--commit HASH]
+    python3 tools/native_libs/vendor_tpde.py [--commit HASH]
 
 Clones TPDE and the submodules its library needs (fadec, disarm, spdlog) at the commits in
 `crates/tpde-sys/vendor/SOURCE.txt`, or at `--commit`, and copies only what `crates/tpde-sys/CMakeLists.txt`
@@ -18,6 +18,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
 
 CRATE = ROOT / 'crates' / 'tpde-sys'

@@ -3,10 +3,13 @@
 
 The source is alacritty/vte at the commit `tools/test-data.toml` pins.
 
-PYTHONPATH=tools python3 tools/conformance/vt/fetch.py
+python3 tools/conformance/vt/fetch.py
 """
 from pathlib import Path
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.download import cache_dir
 from toolkit.test_data import repo_file, source
 
