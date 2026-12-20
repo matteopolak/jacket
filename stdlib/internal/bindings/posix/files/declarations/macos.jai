@@ -856,9 +856,9 @@ ATTR_CMN_OWNERID :: 0x00008000;
 ATTR_CMN_GRPID :: 0x00010000;
 ATTR_CMN_ACCESSMASK :: 0x00020000;
 ATTR_CMN_FLAGS :: 0x00040000;
-// The following were defined as: #define [ATTR_CMN_NAMEDATTRCOUNT]		0x00080000 #define
-// [ATTR_CMN_NAMEDATTRLIST]		0x00100000 These bits have been salvaged for use as: #define
-// `ATTR_CMN_GEN_COUNT`		0x00080000 #define [ATTR_CMN_DOCUMENT_ID]		0x00100000 They can only be used
+// The following were defined as: #define [ATTR_CMN_NAMEDATTRCOUNT] 0x00080000 #define
+// [ATTR_CMN_NAMEDATTRLIST] 0x00100000 These bits have been salvaged for use as: #define
+// `ATTR_CMN_GEN_COUNT` 0x00080000 #define [ATTR_CMN_DOCUMENT_ID] 0x00100000 They can only be used
 // with the [FSOPT_ATTR_CMN_EXTENDED] option flag.
 ATTR_CMN_GEN_COUNT :: 0x00080000;
 ATTR_CMN_DOCUMENT_ID :: 0x00100000;

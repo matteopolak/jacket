@@ -2203,8 +2203,8 @@ TARGET_CPU_SPARC :: 0x0;
 TARGET_CPU_ALPHA :: 0x0;
 // Definitions
 //
-// ioctl description --------------------------------------- DKIOCEJECT eject media DKIOCSYNCHRONIZE
-// flush media
+// ioctl description
+// DKIOCEJECT eject media DKIOCSYNCHRONIZE flush media
 //
 // DKIOCFORMAT format media DKIOCGETFORMATCAPACITIES get media's formattable capacities
 //
@@ -2408,53 +2408,53 @@ DIF_VERSION_2 :: 2; // DIF version 2: Solaris 10 FCS
 DIF_VERSION :: DIF_VERSION_2; // latest DIF instruction set version
 DIF_DIR_NREGS :: 8; // number of DIF integer registers
 DIF_DTR_NREGS :: 8; // number of DIF tuple registers
-DIF_OP_OR :: 1; // or	r1, r2, rd
-DIF_OP_XOR :: 2; // xor	r1, r2, rd
-DIF_OP_AND :: 3; // and	r1, r2, rd
-DIF_OP_SLL :: 4; // sll	r1, r2, rd
-DIF_OP_SRL :: 5; // srl	r1, r2, rd
-DIF_OP_SUB :: 6; // sub	r1, r2, rd
-DIF_OP_ADD :: 7; // add	r1, r2, rd
-DIF_OP_MUL :: 8; // mul	r1, r2, rd
-DIF_OP_SDIV :: 9; // sdiv	r1, r2, rd
+DIF_OP_OR :: 1; // or r1, r2, rd
+DIF_OP_XOR :: 2; // xor r1, r2, rd
+DIF_OP_AND :: 3; // and r1, r2, rd
+DIF_OP_SLL :: 4; // sll r1, r2, rd
+DIF_OP_SRL :: 5; // srl r1, r2, rd
+DIF_OP_SUB :: 6; // sub r1, r2, rd
+DIF_OP_ADD :: 7; // add r1, r2, rd
+DIF_OP_MUL :: 8; // mul r1, r2, rd
+DIF_OP_SDIV :: 9; // sdiv r1, r2, rd
 DIF_OP_UDIV :: 10; // udiv r1, r2, rd
 DIF_OP_SREM :: 11; // srem r1, r2, rd
 DIF_OP_UREM :: 12; // urem r1, r2, rd
-DIF_OP_NOT :: 13; // not	r1, rd
-DIF_OP_MOV :: 14; // mov	r1, rd
-DIF_OP_CMP :: 15; // cmp	r1, r2
+DIF_OP_NOT :: 13; // not r1, rd
+DIF_OP_MOV :: 14; // mov r1, rd
+DIF_OP_CMP :: 15; // cmp r1, r2
 DIF_OP_TST :: 16; // tst r1
-DIF_OP_BA :: 17; // ba	label
-DIF_OP_BE :: 18; // be	label
-DIF_OP_BNE :: 19; // bne	label
-DIF_OP_BG :: 20; // bg	label
-DIF_OP_BGU :: 21; // bgu	label
-DIF_OP_BGE :: 22; // bge	label
-DIF_OP_BGEU :: 23; // bgeu	label
-DIF_OP_BL :: 24; // bl	label
-DIF_OP_BLU :: 25; // blu	label
-DIF_OP_BLE :: 26; // ble	label
-DIF_OP_BLEU :: 27; // bleu	label
-DIF_OP_LDSB :: 28; // ldsb	[r1], rd
-DIF_OP_LDSH :: 29; // ldsh	[r1], rd
+DIF_OP_BA :: 17; // ba label
+DIF_OP_BE :: 18; // be label
+DIF_OP_BNE :: 19; // bne label
+DIF_OP_BG :: 20; // bg label
+DIF_OP_BGU :: 21; // bgu label
+DIF_OP_BGE :: 22; // bge label
+DIF_OP_BGEU :: 23; // bgeu label
+DIF_OP_BL :: 24; // bl label
+DIF_OP_BLU :: 25; // blu label
+DIF_OP_BLE :: 26; // ble label
+DIF_OP_BLEU :: 27; // bleu label
+DIF_OP_LDSB :: 28; // ldsb [r1], rd
+DIF_OP_LDSH :: 29; // ldsh [r1], rd
 DIF_OP_LDSW :: 30; // ldsw [r1], rd
-DIF_OP_LDUB :: 31; // ldub	[r1], rd
-DIF_OP_LDUH :: 32; // lduh	[r1], rd
-DIF_OP_LDUW :: 33; // lduw	[r1], rd
-DIF_OP_LDX :: 34; // ldx	[r1], rd
-DIF_OP_RET :: 35; // ret	rd
+DIF_OP_LDUB :: 31; // ldub [r1], rd
+DIF_OP_LDUH :: 32; // lduh [r1], rd
+DIF_OP_LDUW :: 33; // lduw [r1], rd
+DIF_OP_LDX :: 34; // ldx [r1], rd
+DIF_OP_RET :: 35; // ret rd
 DIF_OP_NOP :: 36; // nop
-DIF_OP_SETX :: 37; // setx	intindex, rd
+DIF_OP_SETX :: 37; // setx intindex, rd
 DIF_OP_SETS :: 38; // sets strindex, rd
-DIF_OP_SCMP :: 39; // scmp	r1, r2
-DIF_OP_LDGA :: 40; // ldga	var, ri, rd
+DIF_OP_SCMP :: 39; // scmp r1, r2
+DIF_OP_LDGA :: 40; // ldga var, ri, rd
 DIF_OP_LDGS :: 41; // ldgs var, rd
 DIF_OP_STGS :: 42; // stgs var, rs
 DIF_OP_LDTA :: 43; // ldta var, ri, rd
 DIF_OP_LDTS :: 44; // ldts var, rd
 DIF_OP_STTS :: 45; // stts var, rs
-DIF_OP_SRA :: 46; // sra	r1, r2, rd
-DIF_OP_CALL :: 47; // call	subr, rd
+DIF_OP_SRA :: 46; // sra r1, r2, rd
+DIF_OP_CALL :: 47; // call subr, rd
 DIF_OP_PUSHTR :: 48; // pushtr type, rs, rr
 DIF_OP_PUSHTV :: 49; // pushtv type, rs, rv
 DIF_OP_POPTS :: 50; // popts
@@ -2463,14 +2463,14 @@ DIF_OP_LDGAA :: 52; // ldgaa var, rd
 DIF_OP_LDTAA :: 53; // ldtaa var, rd
 DIF_OP_STGAA :: 54; // stgaa var, rs
 DIF_OP_STTAA :: 55; // sttaa var, rs
-DIF_OP_LDLS :: 56; // ldls	var, rd
-DIF_OP_STLS :: 57; // stls	var, rs
+DIF_OP_LDLS :: 56; // ldls var, rd
+DIF_OP_STLS :: 57; // stls var, rs
 DIF_OP_ALLOCS :: 58; // allocs r1, rd
 DIF_OP_COPYS :: 59; // copys r1, r2, rd
-DIF_OP_STB :: 60; // stb	r1, [rd]
-DIF_OP_STH :: 61; // sth	r1, [rd]
-DIF_OP_STW :: 62; // stw	r1, [rd]
-DIF_OP_STX :: 63; // stx	r1, [rd]
+DIF_OP_STB :: 60; // stb r1, [rd]
+DIF_OP_STH :: 61; // sth r1, [rd]
+DIF_OP_STW :: 62; // stw r1, [rd]
+DIF_OP_STX :: 63; // stx r1, [rd]
 DIF_OP_ULDSB :: 64; // uldsb [r1], rd
 DIF_OP_ULDSH :: 65; // uldsh [r1], rd
 DIF_OP_ULDSW :: 66; // uldsw [r1], rd
@@ -2893,8 +2893,8 @@ LOG_CRON :: 9 << 3; // clock daemon
 LOG_AUTHPRIV :: 10 << 3; // authorization messages (private)
 // event logging.
 LOG_FTP :: 11 << 3;
-// #define	`LOG_NTP`		(12<<3)	/* NTP subsystem #define	`LOG_SECURITY`	(13<<3) /* security subsystems
-// (firewalling, etc.) #define	`LOG_CONSOLE`	(14<<3) /* /dev/console output
+// #define `LOG_NTP` (12<<3) /* NTP subsystem #define `LOG_SECURITY` (13<<3) /* security subsystems
+// (firewalling, etc.) #define `LOG_CONSOLE` (14<<3) /* /dev/console output
 LOG_NETINFO :: 12 << 3;
 LOG_REMOTEAUTH :: 13 << 3; // remote authentication/authorization
 LOG_INSTALL :: 14 << 3; // installer subsystem
@@ -3258,9 +3258,9 @@ clonefile :: (unknown0: *u8, unknown1: *u8, unknown2: u32) -> s32 #c_call #forei
 _copyfile_state :: struct {} // Native incomplete type; pointers only.
 copyfile_state_t :: *_copyfile_state;
 copyfile_flags_t :: u32;
-// receives: from	path to source file system object to		path to destination file system object
-// state	opaque blob for future extensibility Must be NULL in current implementation
-// flags	(described below) returns: int	negative for error
+// receives: from path to source file system object to path to destination file system object state
+// opaque blob for future extensibility Must be NULL in current implementation flags (described
+// below) returns: int negative for error
 copyfile :: (from: *u8, to: *u8, state: copyfile_state_t, flags: copyfile_flags_t) -> s32 #c_call #foreign libc;
 fcopyfile :: (from_fd: s32, to_fd: s32, unknown2: copyfile_state_t, flags: copyfile_flags_t) -> s32 #c_call #foreign libc;
 copyfile_state_free :: (unknown0: copyfile_state_t) -> s32 #c_call #foreign libc;
@@ -3844,16 +3844,16 @@ sembuf :: struct {
 // Union used as the fourth argment to [semctl] in all cases. Specific member values are used for
 // different values of the third parameter:
 //
-// Command					Member -------------------------------------------	------ GETALL, SETALL				array
-// SETVAL					val [IPC_STAT], [IPC_SET]				buf
+// Command Member
+// GETALL, SETALL array SETVAL val [IPC_STAT], [IPC_SET] buf
 //
 // The union definition is intended to be defined by the user application in conforming
 // applications; it is provided here for two reasons:
 //
-// 1)	Historical source compatability for non-conforming applications expecting this header to
+// 1) Historical source compatability for non-conforming applications expecting this header to
 // declare the union type on their behalf
 //
-// 2)	Documentation; specifically, 64 bit applications that do not pass this structure for 'val',
+// 2) Documentation; specifically, 64 bit applications that do not pass this structure for 'val',
 // or, alternately, a 64 bit type, will not function correctly
 semun :: union {
     val: s32 #align 8; // value for SETVAL

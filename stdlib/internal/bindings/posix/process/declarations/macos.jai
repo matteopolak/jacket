@@ -749,7 +749,7 @@ CPU_ARCH_ABI64_32 :: 0x02000000; // ABI for 64-bit hardware with 32-bit types; L
 // Machine types known by all.
 CPU_TYPE_ANY :: cast,trunc(s32) -1;
 CPU_TYPE_VAX :: cast(s32) 1;
-// skip				(([cpu_type_t]) 5)
+// skip (([cpu_type_t]) 5)
 CPU_TYPE_MC680x0 :: cast(s32) 6;
 CPU_TYPE_X86 :: cast(s32) 7;
 CPU_TYPE_I386 :: CPU_TYPE_X86; // compatibility
@@ -763,7 +763,7 @@ CPU_TYPE_ARM64_32 :: CPU_TYPE_ARM | CPU_ARCH_ABI64_32;
 CPU_TYPE_MC88000 :: cast(s32) 13;
 CPU_TYPE_SPARC :: cast(s32) 14;
 CPU_TYPE_I860 :: cast(s32) 15;
-// skip				(([cpu_type_t]) 17)
+// skip (([cpu_type_t]) 17)
 CPU_TYPE_POWERPC :: cast(s32) 18;
 CPU_TYPE_POWERPC64 :: CPU_TYPE_POWERPC | CPU_ARCH_ABI64;
 // Capability bits used in the definition of `cpu_subtype`.

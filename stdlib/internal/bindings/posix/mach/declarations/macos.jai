@@ -2221,7 +2221,7 @@ MEMORY_OBJECT_COPY_SYMMETRIC :: 4;
 //
 // XXX Not yet safe for non-kernel use.
 MEMORY_OBJECT_COPY_INVALID :: 5;
-// ...	An invalid copy strategy, for external objects which have not been initialized. Allows
+// ... An invalid copy strategy, for external objects which have not been initialized. Allows
 // `copy_strategy` to be examined without also examining `pager_ready` and internal.
 MEMORY_OBJECT_COPY_DELAY_FORK :: 6;
 // Which pages to return to manager this time (`lock_request`)
@@ -8361,12 +8361,12 @@ malloc_type_descriptor_v0_t :: union {
     type_id: malloc_type_id_t;
 }
 
-// *******	Creation and destruction	***********
+// Creation and destruction
 malloc_default_zone :: () -> *malloc_zone_t #c_call #foreign libc;
 malloc_create_zone :: (start_size: vm_size_t, flags: u32) -> *malloc_zone_t #c_call #foreign libc;
 // Creates a new zone with default behavior and registers it
 malloc_destroy_zone :: (zone: *malloc_zone_t) -> void #c_call #foreign libc;
-// *******	Block creation and manipulation	***********
+// Block creation and manipulation
 malloc_zone_malloc :: (zone: *malloc_zone_t, size: u64) -> *void #c_call #foreign libc;
 // Allocates a new pointer of size size; zone must be non-NULL
 malloc_zone_calloc :: (zone: *malloc_zone_t, num_items: u64, size: u64) -> *void #c_call #foreign libc;
@@ -8423,7 +8423,7 @@ print_task_printer_t :: #type (fmt: *u8, varargs_0: ..Any) -> void #c_call;
 
 malloc_printf :: (format: *u8, varargs_0: ..Any) -> void #c_call #foreign libc;
 malloc_get_all_zones :: (task: task_t, reader: memory_reader_t, addresses: **vm_address_t, count: *u32) -> kern_return_t #c_call #foreign libc;
-// *******	Debug helpers	***********
+// Debug helpers
 malloc_zone_print_ptr_info :: (ptr: *void) -> void #c_call #foreign libc;
 malloc_zone_statistics :: (zone: *malloc_zone_t, stats: *malloc_statistics_t) -> void #c_call #foreign libc;
 // Fills statistics for zone; if !zone, sums up all zones
@@ -8486,7 +8486,7 @@ memory_object_copy_strategy_t :: enum s32 {
     // XXX Not yet safe for non-kernel use.
     INVALID :: cast(s32) (5);
     MEMORY_OBJECT_COPY_INVALID :: INVALID;
-    // ...	An invalid copy strategy, for external objects which have not been initialized. Allows
+    // ... An invalid copy strategy, for external objects which have not been initialized. Allows
     // `copy_strategy` to be examined without also examining `pager_ready` and internal.
     DELAY_FORK :: cast(s32) (6);
     MEMORY_OBJECT_COPY_DELAY_FORK :: DELAY_FORK;

@@ -30798,7 +30798,6 @@ SDL_HapticEffectID :: s32;
 //                |__|~')_____('
 //                  [ COMPUTER ]
 //
-//
 //                    North (0,-1)
 //                        ^
 //                        |
@@ -30808,7 +30807,6 @@ SDL_HapticEffectID :: s32;
 //                        |
 //                        v
 //                     South (0,1)
-//
 //
 //                     [ USER ]
 //                       \|||/

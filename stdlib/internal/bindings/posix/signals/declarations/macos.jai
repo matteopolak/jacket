@@ -116,7 +116,7 @@ SI_USER :: 0x10001;
 SI_QUEUE :: 0x10002; // `[CX]` signal from `sigqueue()`
 SI_TIMER :: 0x10003; // `[CX]` timer expiration
 SI_ASYNCIO :: 0x10004; // `[CX]` aio request completion
-SI_MESGQ :: 0x10005; // `[CX]`	from message arrival on empty queue
+SI_MESGQ :: 0x10005; // `[CX]` from message arrival on empty queue
 // Structure used in sigaltstack call.
 SS_ONSTACK :: 0x0001;
 SS_DISABLE :: 0x0004; // disable taking signals on alternate stack
