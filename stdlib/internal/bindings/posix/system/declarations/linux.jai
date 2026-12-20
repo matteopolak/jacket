@@ -95,7 +95,7 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     PPC_FEATURE_ARCH_2_06 :: 0x00000100;
     PPC_FEATURE_HAS_VSX :: 0x00000080;
     PPC_FEATURE_PSERIES_PERFMON_COMPAT :: 0x00000040;
-    // Reserved - do not use		0x00000004
+    // Reserved - do not use 0x00000004
     PPC_FEATURE_TRUE_LE :: 0x00000002;
     PPC_FEATURE_PPC_LE :: 0x00000001;
     // in [AT_HWCAP2]
@@ -304,8 +304,8 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     R_PPC64_TOC16_LO_DS :: 64; // half16ds #lo(S + A - .TOC.) >> 2
     R_PPC64_PLTGOT16_DS :: 65; // half16ds* (M + A) >> 2
     R_PPC64_PLTGOT16_LO_DS :: 66; // half16ds #lo(M + A) >> 2
-    R_PPC64_TLSGD :: 107; // none	(sym+add)@tlsgd
-    R_PPC64_TLSLD :: 108; // none	(sym+add)@tlsld
+    R_PPC64_TLSGD :: 107; // none (sym+add)@tlsgd
+    R_PPC64_TLSLD :: 108; // none (sym+add)@tlsld
     R_PPC64_TOCSAVE :: 109; // none
     R_PPC64_REL16 :: 249; // half16 (sym+add-.)
     R_PPC64_REL16_LO :: 250; // half16 (sym+add-.)@l
@@ -527,8 +527,8 @@ SETVAL :: 16; // set semval
 SETALL :: 17; // set all semval's
 // The user should define a union like the following to use it for arguments for `semctl`.
 //
-// union semun { int val;				<= value for SETVAL struct [semid_ds] *buf;		<= buffer for [IPC_STAT] &
-// [IPC_SET] unsigned short int *array;		<= array for GETALL & SETALL struct seminfo *`__buf`;		<=
+// union semun { int val; <= value for SETVAL struct [semid_ds] *buf; <= buffer for [IPC_STAT] &
+// [IPC_SET] unsigned short int *array; <= array for GETALL & SETALL struct seminfo *`__buf`; <=
 // buffer for [IPC_INFO] };
 //
 // Previous versions of this file used to define this union but this is incorrect. One can test the
@@ -2367,35 +2367,35 @@ R_PPC_SECTOFF_HI :: 35;
 R_PPC_SECTOFF_HA :: 36;
 // PowerPC relocations defined for the TLS access ABI.
 R_PPC_TLS :: 67;
-R_PPC_DTPMOD32 :: 68; // word32	(sym+add)@dtpmod
-R_PPC_TPREL16 :: 69; // half16*	(sym+add)@tprel
-R_PPC_TPREL16_LO :: 70; // half16	(sym+add)@tprel@l
-R_PPC_TPREL16_HI :: 71; // half16	(sym+add)@tprel@h
-R_PPC_TPREL16_HA :: 72; // half16	(sym+add)@tprel@ha
-R_PPC_TPREL32 :: 73; // word32	(sym+add)@tprel
-R_PPC_DTPREL16 :: 74; // half16*	(sym+add)@dtprel
-R_PPC_DTPREL16_LO :: 75; // half16	(sym+add)@dtprel@l
-R_PPC_DTPREL16_HI :: 76; // half16	(sym+add)@dtprel@h
-R_PPC_DTPREL16_HA :: 77; // half16	(sym+add)@dtprel@ha
-R_PPC_DTPREL32 :: 78; // word32	(sym+add)@dtprel
-R_PPC_GOT_TLSGD16 :: 79; // half16*	(sym+add)@got@tlsgd
-R_PPC_GOT_TLSGD16_LO :: 80; // half16	(sym+add)@got@tlsgd@l
-R_PPC_GOT_TLSGD16_HI :: 81; // half16	(sym+add)@got@tlsgd@h
-R_PPC_GOT_TLSGD16_HA :: 82; // half16	(sym+add)@got@tlsgd@ha
-R_PPC_GOT_TLSLD16 :: 83; // half16*	(sym+add)@got@tlsld
-R_PPC_GOT_TLSLD16_LO :: 84; // half16	(sym+add)@got@tlsld@l
-R_PPC_GOT_TLSLD16_HI :: 85; // half16	(sym+add)@got@tlsld@h
-R_PPC_GOT_TLSLD16_HA :: 86; // half16	(sym+add)@got@tlsld@ha
-R_PPC_GOT_TPREL16 :: 87; // half16*	(sym+add)@got@tprel
-R_PPC_GOT_TPREL16_LO :: 88; // half16	(sym+add)@got@tprel@l
-R_PPC_GOT_TPREL16_HI :: 89; // half16	(sym+add)@got@tprel@h
-R_PPC_GOT_TPREL16_HA :: 90; // half16	(sym+add)@got@tprel@ha
-R_PPC_GOT_DTPREL16 :: 91; // half16*	(sym+add)@got@dtprel
-R_PPC_GOT_DTPREL16_LO :: 92; // half16*	(sym+add)@got@dtprel@l
-R_PPC_GOT_DTPREL16_HI :: 93; // half16*	(sym+add)@got@dtprel@h
-R_PPC_GOT_DTPREL16_HA :: 94; // half16*	(sym+add)@got@dtprel@ha
-R_PPC_TLSGD :: 95; // none	(sym+add)@tlsgd
-R_PPC_TLSLD :: 96; // none	(sym+add)@tlsld
+R_PPC_DTPMOD32 :: 68; // word32 (sym+add)@dtpmod
+R_PPC_TPREL16 :: 69; // half16* (sym+add)@tprel
+R_PPC_TPREL16_LO :: 70; // half16 (sym+add)@tprel@l
+R_PPC_TPREL16_HI :: 71; // half16 (sym+add)@tprel@h
+R_PPC_TPREL16_HA :: 72; // half16 (sym+add)@tprel@ha
+R_PPC_TPREL32 :: 73; // word32 (sym+add)@tprel
+R_PPC_DTPREL16 :: 74; // half16* (sym+add)@dtprel
+R_PPC_DTPREL16_LO :: 75; // half16 (sym+add)@dtprel@l
+R_PPC_DTPREL16_HI :: 76; // half16 (sym+add)@dtprel@h
+R_PPC_DTPREL16_HA :: 77; // half16 (sym+add)@dtprel@ha
+R_PPC_DTPREL32 :: 78; // word32 (sym+add)@dtprel
+R_PPC_GOT_TLSGD16 :: 79; // half16* (sym+add)@got@tlsgd
+R_PPC_GOT_TLSGD16_LO :: 80; // half16 (sym+add)@got@tlsgd@l
+R_PPC_GOT_TLSGD16_HI :: 81; // half16 (sym+add)@got@tlsgd@h
+R_PPC_GOT_TLSGD16_HA :: 82; // half16 (sym+add)@got@tlsgd@ha
+R_PPC_GOT_TLSLD16 :: 83; // half16* (sym+add)@got@tlsld
+R_PPC_GOT_TLSLD16_LO :: 84; // half16 (sym+add)@got@tlsld@l
+R_PPC_GOT_TLSLD16_HI :: 85; // half16 (sym+add)@got@tlsld@h
+R_PPC_GOT_TLSLD16_HA :: 86; // half16 (sym+add)@got@tlsld@ha
+R_PPC_GOT_TPREL16 :: 87; // half16* (sym+add)@got@tprel
+R_PPC_GOT_TPREL16_LO :: 88; // half16 (sym+add)@got@tprel@l
+R_PPC_GOT_TPREL16_HI :: 89; // half16 (sym+add)@got@tprel@h
+R_PPC_GOT_TPREL16_HA :: 90; // half16 (sym+add)@got@tprel@ha
+R_PPC_GOT_DTPREL16 :: 91; // half16* (sym+add)@got@dtprel
+R_PPC_GOT_DTPREL16_LO :: 92; // half16* (sym+add)@got@dtprel@l
+R_PPC_GOT_DTPREL16_HI :: 93; // half16* (sym+add)@got@dtprel@h
+R_PPC_GOT_DTPREL16_HA :: 94; // half16* (sym+add)@got@dtprel@ha
+R_PPC_TLSGD :: 95; // none (sym+add)@tlsgd
+R_PPC_TLSLD :: 96; // none (sym+add)@tlsld
 // The remaining relocs are from the Embedded ELF ABI, and are not in the SVR4 ELF ABI.
 R_PPC_EMB_NADDR32 :: 101;
 R_PPC_EMB_NADDR16 :: 102;
@@ -2466,44 +2466,44 @@ R_PPC64_SECTOFF_HA :: R_PPC_SECTOFF_HA;
 // PowerPC64 relocations defined for the TLS access ABI.
 R_PPC64_TLS :: 67;
 R_PPC64_DTPMOD64 :: 68; // doubleword64 (sym+add)@dtpmod
-R_PPC64_TPREL16 :: 69; // half16*	(sym+add)@tprel
-R_PPC64_TPREL16_LO :: 70; // half16	(sym+add)@tprel@l
-R_PPC64_TPREL16_HI :: 71; // half16	(sym+add)@tprel@h
-R_PPC64_TPREL16_HA :: 72; // half16	(sym+add)@tprel@ha
+R_PPC64_TPREL16 :: 69; // half16* (sym+add)@tprel
+R_PPC64_TPREL16_LO :: 70; // half16 (sym+add)@tprel@l
+R_PPC64_TPREL16_HI :: 71; // half16 (sym+add)@tprel@h
+R_PPC64_TPREL16_HA :: 72; // half16 (sym+add)@tprel@ha
 R_PPC64_TPREL64 :: 73; // doubleword64 (sym+add)@tprel
-R_PPC64_DTPREL16 :: 74; // half16*	(sym+add)@dtprel
-R_PPC64_DTPREL16_LO :: 75; // half16	(sym+add)@dtprel@l
-R_PPC64_DTPREL16_HI :: 76; // half16	(sym+add)@dtprel@h
-R_PPC64_DTPREL16_HA :: 77; // half16	(sym+add)@dtprel@ha
+R_PPC64_DTPREL16 :: 74; // half16* (sym+add)@dtprel
+R_PPC64_DTPREL16_LO :: 75; // half16 (sym+add)@dtprel@l
+R_PPC64_DTPREL16_HI :: 76; // half16 (sym+add)@dtprel@h
+R_PPC64_DTPREL16_HA :: 77; // half16 (sym+add)@dtprel@ha
 R_PPC64_DTPREL64 :: 78; // doubleword64 (sym+add)@dtprel
-R_PPC64_GOT_TLSGD16 :: 79; // half16*	(sym+add)@got@tlsgd
-R_PPC64_GOT_TLSGD16_LO :: 80; // half16	(sym+add)@got@tlsgd@l
-R_PPC64_GOT_TLSGD16_HI :: 81; // half16	(sym+add)@got@tlsgd@h
-R_PPC64_GOT_TLSGD16_HA :: 82; // half16	(sym+add)@got@tlsgd@ha
-R_PPC64_GOT_TLSLD16 :: 83; // half16*	(sym+add)@got@tlsld
-R_PPC64_GOT_TLSLD16_LO :: 84; // half16	(sym+add)@got@tlsld@l
-R_PPC64_GOT_TLSLD16_HI :: 85; // half16	(sym+add)@got@tlsld@h
-R_PPC64_GOT_TLSLD16_HA :: 86; // half16	(sym+add)@got@tlsld@ha
-R_PPC64_GOT_TPREL16_DS :: 87; // half16ds*	(sym+add)@got@tprel
+R_PPC64_GOT_TLSGD16 :: 79; // half16* (sym+add)@got@tlsgd
+R_PPC64_GOT_TLSGD16_LO :: 80; // half16 (sym+add)@got@tlsgd@l
+R_PPC64_GOT_TLSGD16_HI :: 81; // half16 (sym+add)@got@tlsgd@h
+R_PPC64_GOT_TLSGD16_HA :: 82; // half16 (sym+add)@got@tlsgd@ha
+R_PPC64_GOT_TLSLD16 :: 83; // half16* (sym+add)@got@tlsld
+R_PPC64_GOT_TLSLD16_LO :: 84; // half16 (sym+add)@got@tlsld@l
+R_PPC64_GOT_TLSLD16_HI :: 85; // half16 (sym+add)@got@tlsld@h
+R_PPC64_GOT_TLSLD16_HA :: 86; // half16 (sym+add)@got@tlsld@ha
+R_PPC64_GOT_TPREL16_DS :: 87; // half16ds* (sym+add)@got@tprel
 R_PPC64_GOT_TPREL16_LO_DS :: 88; // half16ds (sym+add)@got@tprel@l
-R_PPC64_GOT_TPREL16_HI :: 89; // half16	(sym+add)@got@tprel@h
-R_PPC64_GOT_TPREL16_HA :: 90; // half16	(sym+add)@got@tprel@ha
-R_PPC64_GOT_DTPREL16_DS :: 91; // half16ds*	(sym+add)@got@dtprel
+R_PPC64_GOT_TPREL16_HI :: 89; // half16 (sym+add)@got@tprel@h
+R_PPC64_GOT_TPREL16_HA :: 90; // half16 (sym+add)@got@tprel@ha
+R_PPC64_GOT_DTPREL16_DS :: 91; // half16ds* (sym+add)@got@dtprel
 R_PPC64_GOT_DTPREL16_LO_DS :: 92; // half16ds (sym+add)@got@dtprel@l
-R_PPC64_GOT_DTPREL16_HI :: 93; // half16	(sym+add)@got@dtprel@h
-R_PPC64_GOT_DTPREL16_HA :: 94; // half16	(sym+add)@got@dtprel@ha
-R_PPC64_TPREL16_DS :: 95; // half16ds*	(sym+add)@tprel
-R_PPC64_TPREL16_LO_DS :: 96; // half16ds	(sym+add)@tprel@l
-R_PPC64_TPREL16_HIGHER :: 97; // half16	(sym+add)@tprel@higher
-R_PPC64_TPREL16_HIGHERA :: 98; // half16	(sym+add)@tprel@highera
-R_PPC64_TPREL16_HIGHEST :: 99; // half16	(sym+add)@tprel@highest
-R_PPC64_TPREL16_HIGHESTA :: 100; // half16	(sym+add)@tprel@highesta
+R_PPC64_GOT_DTPREL16_HI :: 93; // half16 (sym+add)@got@dtprel@h
+R_PPC64_GOT_DTPREL16_HA :: 94; // half16 (sym+add)@got@dtprel@ha
+R_PPC64_TPREL16_DS :: 95; // half16ds* (sym+add)@tprel
+R_PPC64_TPREL16_LO_DS :: 96; // half16ds (sym+add)@tprel@l
+R_PPC64_TPREL16_HIGHER :: 97; // half16 (sym+add)@tprel@higher
+R_PPC64_TPREL16_HIGHERA :: 98; // half16 (sym+add)@tprel@highera
+R_PPC64_TPREL16_HIGHEST :: 99; // half16 (sym+add)@tprel@highest
+R_PPC64_TPREL16_HIGHESTA :: 100; // half16 (sym+add)@tprel@highesta
 R_PPC64_DTPREL16_DS :: 101; // half16ds* (sym+add)@dtprel
-R_PPC64_DTPREL16_LO_DS :: 102; // half16ds	(sym+add)@dtprel@l
-R_PPC64_DTPREL16_HIGHER :: 103; // half16	(sym+add)@dtprel@higher
-R_PPC64_DTPREL16_HIGHERA :: 104; // half16	(sym+add)@dtprel@highera
-R_PPC64_DTPREL16_HIGHEST :: 105; // half16	(sym+add)@dtprel@highest
-R_PPC64_DTPREL16_HIGHESTA :: 106; // half16	(sym+add)@dtprel@highesta
+R_PPC64_DTPREL16_LO_DS :: 102; // half16ds (sym+add)@dtprel@l
+R_PPC64_DTPREL16_HIGHER :: 103; // half16 (sym+add)@dtprel@higher
+R_PPC64_DTPREL16_HIGHERA :: 104; // half16 (sym+add)@dtprel@highera
+R_PPC64_DTPREL16_HIGHEST :: 105; // half16 (sym+add)@dtprel@highest
+R_PPC64_DTPREL16_HIGHESTA :: 106; // half16 (sym+add)@dtprel@highesta
 // Added when HA and HI relocs were changed to report overflows.
 R_PPC64_ADDR16_HIGH :: 110;
 R_PPC64_ADDR16_HIGHA :: 111;

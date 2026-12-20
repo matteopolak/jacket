@@ -6114,16 +6114,16 @@ XkbRedirectIntoRange :: 0x80;
 // Action flags: Reported in the 'flags' field of most key actions. Interpretation depends on the
 // type of the action; not all actions accept all flags.
 //
-// Option			Used for Actions ------			---------------- ClearLocks		SetMods, LatchMods, SetGroup,
-// LatchGroup LatchToLock		SetMods, LatchMods, SetGroup, LatchGroup LockNoLock		LockMods, ISOLock,
-// LockPtrBtn, LockDeviceBtn LockNoUnlock		LockMods, ISOLock, LockPtrBtn, LockDeviceBtn
-// UseModMapMods		SetMods, LatchMods, LockMods, ISOLock GroupAbsolute		SetGroup, LatchGroup,
-// LockGroup, ISOLock UseDfltButton		PtrBtn, LockPtrBtn NoAcceleration		MovePtr
-// MoveAbsoluteX		MovePtr MoveAbsoluteY		MovePtr ISODfltIsGroup		ISOLock ISONoAffectMods		ISOLock
-// ISONoAffectGroup		ISOLock ISONoAffectPtr		ISOLock ISONoAffectCtrls		ISOLock
-// MessageOnPress		ActionMessage MessageOnRelease		ActionMessage MessageGenKeyEvent	ActionMessage
-// AffectDfltBtn		SetPtrDflt DfltBtnAbsolute		SetPtrDflt SwitchApplication	SwitchScreen
-// SwitchAbsolute		SwitchScreen
+// Option Used for Actions
+// ClearLocks SetMods, LatchMods, SetGroup, LatchGroup LatchToLock SetMods, LatchMods, SetGroup,
+// LatchGroup LockNoLock LockMods, ISOLock, LockPtrBtn, LockDeviceBtn LockNoUnlock LockMods,
+// ISOLock, LockPtrBtn, LockDeviceBtn UseModMapMods SetMods, LatchMods, LockMods, ISOLock
+// GroupAbsolute SetGroup, LatchGroup, LockGroup, ISOLock UseDfltButton PtrBtn, LockPtrBtn
+// NoAcceleration MovePtr MoveAbsoluteX MovePtr MoveAbsoluteY MovePtr ISODfltIsGroup ISOLock
+// ISONoAffectMods ISOLock ISONoAffectGroup ISOLock ISONoAffectPtr ISOLock ISONoAffectCtrls ISOLock
+// MessageOnPress ActionMessage MessageOnRelease ActionMessage MessageGenKeyEvent ActionMessage
+// AffectDfltBtn SetPtrDflt DfltBtnAbsolute SetPtrDflt SwitchApplication SwitchScreen SwitchAbsolute
+// SwitchScreen
 XkbSA_ClearLocks :: 1 << 0x0;
 XkbSA_LatchToLock :: 1 << 1;
 XkbSA_LockNoLock :: 1 << 0x0;

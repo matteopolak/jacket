@@ -1767,7 +1767,7 @@ YXRRSET :: 7;
 NXRRSET :: 8;
 NOTAUTH :: 9;
 NOTZONE :: 10;
-// #define BADTIME		`ns_r_badtime`
+// #define BADTIME `ns_r_badtime`
 DELETE :: 0;
 ADD :: 1;
 T_A :: 1;

@@ -10498,7 +10498,6 @@ ACaptureSessionOutputContainer_remove :: (container: *ACaptureSessionOutputConta
 // `PRIV` | `PREVIEW` | `YUV ` | `PREVIEW` | `JPEG` | `MAXIMUM` | Still capture plus in-app processing.
 // ```
 //
-//
 // Limited-level (`ACAMERA_INFO_SUPPORTED_HARDWARE_LEVEL` `==
 // ``ACAMERA_INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED`) devices support at least the following stream
 // combinations in addition to those for `ACAMERA_INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY` devices:
@@ -10515,7 +10514,6 @@ ACaptureSessionOutputContainer_remove :: (container: *ACaptureSessionOutputConta
 // `YUV ` | `PREVIEW` | `YUV ` | `PREVIEW` | `JPEG` | `MAXIMUM` | Two-input in-app processing with still capture.
 // ```
 //
-//
 // FULL-level (`ACAMERA_INFO_SUPPORTED_HARDWARE_LEVEL` `==
 // ``ACAMERA_INFO_SUPPORTED_HARDWARE_LEVEL_FULL`) devices support at least the following stream
 // combinations in addition to those for `ACAMERA_INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED` devices:
@@ -10531,7 +10529,6 @@ ACaptureSessionOutputContainer_remove :: (container: *ACaptureSessionOutputConta
 // `YUV ` | `640x480` | `PRIV` | `PREVIEW` | `YUV ` | `MAXIMUM` | Standard video recording plus maximum-resolution in-app processing.
 // `YUV ` | `640x480` | `YUV ` | `PREVIEW` | `YUV ` | `MAXIMUM` | Preview plus two-input maximum-resolution in-app processing.
 // ```
-//
 //
 // RAW-capability (`ACAMERA_REQUEST_AVAILABLE_CAPABILITIES` includes
 // `ACAMERA_REQUEST_AVAILABLE_CAPABILITIES_RAW`) devices additionally support at least the following
@@ -10552,7 +10549,6 @@ ACaptureSessionOutputContainer_remove :: (container: *ACaptureSessionOutputConta
 // `YUV ` | `PREVIEW` | `JPEG` | `MAXIMUM` | `RAW ` | `MAXIMUM` | In-app processing with simultaneous JPEG and DNG.
 // ```
 //
-//
 // BURST-capability (`ACAMERA_REQUEST_AVAILABLE_CAPABILITIES` includes
 // `ACAMERA_REQUEST_AVAILABLE_CAPABILITIES_BURST_CAPTURE`) devices support at least the below stream
 // combinations in addition to those for `ACAMERA_INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED` devices.
@@ -10569,7 +10565,6 @@ ACaptureSessionOutputContainer_remove :: (container: *ACaptureSessionOutputConta
 // `YUV ` | `PREVIEW` | `YUV ` | `MAXIMUM` | Maximum-resolution two-input in-app processing.
 // ```
 //
-//
 // LEVEL-3 (`ACAMERA_INFO_SUPPORTED_HARDWARE_LEVEL` `== ``ACAMERA_INFO_SUPPORTED_HARDWARE_LEVEL_3`)
 // support at least the following stream combinations in addition to the combinations for
 // `ACAMERA_INFO_SUPPORTED_HARDWARE_LEVEL_FULL` and for RAW capability
@@ -10582,7 +10577,6 @@ ACaptureSessionOutputContainer_remove :: (container: *ACaptureSessionOutputConta
 // `PRIV` | `PREVIEW` | `PRIV` | `640x480` | `YUV` | `MAXIMUM` | `RAW` | `MAXIMUM` | In-app viewfinder analysis with dynamic selection of output format.
 // `PRIV` | `PREVIEW` | `PRIV` | `640x480` | `JPEG` | `MAXIMUM` | `RAW` | `MAXIMUM` | In-app viewfinder analysis with dynamic selection of output format.
 // ```
-//
 //
 // Since the capabilities of camera devices vary greatly, a given camera device may support target
 // combinations with sizes outside of these guarantees, but this can only be tested for by

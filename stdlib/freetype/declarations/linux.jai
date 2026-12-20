@@ -882,7 +882,6 @@ FT_LONG_MAX :: S64_MAX;
     //     FT_GlyphSlot  slot     = face->glyph;
     //     FT_Pos        origin_x = 0;
     //
-    //
     //     for all glyphs do
     //       <load glyph with `FT_Load_Glyph'>
     //
@@ -905,7 +904,6 @@ FT_LONG_MAX :: S64_MAX;
     //     FT_GlyphSlot  slot           = face->glyph;
     //     FT_Pos        origin_x       = 0;
     //     FT_Pos        prev_rsb_delta = 0;
-    //
     //
     //     for all glyphs do
     //       <compute kern between current and previous glyph
@@ -2319,7 +2317,6 @@ FT_LONG_MAX :: S64_MAX;
     //     FT_GlyphSlot  slot     = face->glyph;
     //     FT_Pos        origin_x = 0;
     //
-    //
     //     for all glyphs do
     //       <load glyph with `FT_Load_Glyph'>
     //
@@ -2342,7 +2339,6 @@ FT_LONG_MAX :: S64_MAX;
     //     FT_GlyphSlot  slot           = face->glyph;
     //     FT_Pos        origin_x       = 0;
     //     FT_Pos        prev_rsb_delta = 0;
-    //
     //
     //     for all glyphs do
     //       <compute kern between current and previous glyph
@@ -5242,7 +5238,6 @@ FT_Slot_Internal :: *FT_Slot_InternalRec_;
 //     FT_GlyphSlot  slot     = face->glyph;
 //     FT_Pos        origin_x = 0;
 //
-//
 //     for all glyphs do
 //       <load glyph with `FT_Load_Glyph'>
 //
@@ -5265,7 +5260,6 @@ FT_Slot_Internal :: *FT_Slot_InternalRec_;
 //     FT_GlyphSlot  slot           = face->glyph;
 //     FT_Pos        origin_x       = 0;
 //     FT_Pos        prev_rsb_delta = 0;
-//
 //
 //     for all glyphs do
 //       <compute kern between current and previous glyph
@@ -5473,7 +5467,6 @@ FT_New_Memory_Face :: (library: FT_Library, file_base: *FT_Byte, file_size: FT_L
 //     FT_Face  face;
 //     FT_Long  i, num_faces;
 //
-//
 //     error = FT_Open_Face( library, args, -1, &face );
 //     if ( error ) { ... }
 //
@@ -5504,11 +5497,9 @@ FT_New_Memory_Face :: (library: FT_Library, file_base: *FT_Byte, file_size: FT_L
 //     FT_Long  face_idx     = 0;
 //     FT_Long  instance_idx = 0;
 //
-//
 //     do
 //     {
 //       FT_Long  id = ( instance_idx << 16 ) + face_idx;
-//
 //
 //       error = FT_Open_Face( library, args, id, &face );
 //       if ( error ) { ... }
@@ -6182,7 +6173,6 @@ FT_Get_Char_Index :: (face: FT_Face, charcode: FT_ULong) -> FT_UInt #c_call #for
 //     FT_ULong  charcode;
 //     FT_UInt   gindex;
 //
-//
 //     charcode = FT_Get_First_Char( face, &gindex );
 //     while ( gindex != 0 )
 //     {
@@ -6257,7 +6247,6 @@ FT_Get_Next_Char :: (face: FT_Face, char_code: FT_ULong, agindex: *FT_UInt) -> F
 //     FT_Parameter         properties[2] = { property1,
 //                                            property2 };
 //
-//
 //     property1.tag  = FT_PARAM_TAG_STEM_DARKENING;
 //     property1.data = &darken_stems;
 //
@@ -6271,7 +6260,6 @@ FT_Get_Next_Char :: (face: FT_Face, char_code: FT_ULong, agindex: *FT_UInt) -> F
 //
 // ```c
 //     FT_Parameter  property;
-//
 //
 //     property.tag  = FT_PARAM_TAG_STEM_DARKENING;
 //     property.data = NULL;
@@ -6831,7 +6819,6 @@ FT_Sfnt_Tag :: FT_Sfnt_Tag_;
 // ```c
 //     TT_VertHeader*  vert_header;
 //
-//
 //     vert_header =
 //       (TT_VertHeader*)FT_Get_Sfnt_Table( face, FT_SFNT_VHEA );
 // ```
@@ -6866,7 +6853,6 @@ FT_Get_Sfnt_Table :: (face: FT_Face, tag: FT_Sfnt_Tag) -> *void #c_call #foreign
 //
 // ```c
 //     FT_ULong  length = 0;
-//
 //
 //     error = FT_Load_Sfnt_Table( face, tag, 0, NULL, &length );
 //     if ( error ) { ... table does not exist ... }

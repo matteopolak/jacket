@@ -2313,7 +2313,7 @@ ETH_P_ERSPAN2 :: 0x22EB; // ERSPAN version 2 (type III)
 ETH_P_IP :: 0x0800; // Internet Protocol packet
 ETH_P_X25 :: 0x0805; // CCITT X.25
 ETH_P_ARP :: 0x0806; // Address Resolution packet
-ETH_P_BPQ :: 0x08FF; // G8BPQ AX.25 Ethernet Packet	\[ NOT AN OFFICIALLY REGISTERED ID ]
+ETH_P_BPQ :: 0x08FF; // G8BPQ AX.25 Ethernet Packet \[ NOT AN OFFICIALLY REGISTERED ID ]
 ETH_P_IEEEPUP :: 0x0a00; // Xerox IEEE802.3 PUP packet
 ETH_P_IEEEPUPAT :: 0x0a01; // Xerox IEEE802.3 PUP Addr Trans packet
 ETH_P_BATMAN :: 0x4305; // B.A.T.M.A.N.-Advanced packet \[ NOT AN OFFICIALLY REGISTERED ID ]
@@ -2698,7 +2698,7 @@ YXRRSET :: 7;
 NXRRSET :: 8;
 NOTAUTH :: 9;
 NOTZONE :: 10;
-// #define BADTIME		`ns_r_badtime`
+// #define BADTIME `ns_r_badtime`
 DELETE :: 0;
 ADD :: 1;
 T_A :: 1;

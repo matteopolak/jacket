@@ -1935,8 +1935,8 @@ GRP_COMDAT :: 0x1;
 VERSYM_VERSION :: 0x7fff;
 VERSYM_HIDDEN :: 0x8000;
 PT_SUNW_UNWIND :: 0x6464e550; // amd64 UNWIND program header
-// android-removed: #define	[PT_GNU_EH_FRAME]	0x6474e550 android-removed:
-// #define	[PT_GNU_STACK]	0x6474e551 android-removed: #define	[PT_GNU_RELRO]	0x6474e552
+// android-removed: #define [PT_GNU_EH_FRAME] 0x6474e550 android-removed: #define [PT_GNU_STACK]
+// 0x6474e551 android-removed: #define [PT_GNU_RELRO] 0x6474e552
 PT_DUMP_DELTA :: 0x6fb5d000;
 PT_LOSUNW :: 0x6ffffffa;
 PT_SUNWBSS :: 0x6ffffffa; // Sun Specific segment
@@ -2132,7 +2132,7 @@ NT_GNU_BUILD_ID :: 3;
 NT_GNU_GOLD_VERSION :: 4;
 GNU_PROPERTY_LOPROC :: cast(u32) (0xc0000000);
 GNU_PROPERTY_HIPROC :: cast(u32) (0xdfffffff);
-// android-removed: #define	[GNU_PROPERTY_AARCH64_FEATURE_1_BTI]	0x00000001
+// android-removed: #define [GNU_PROPERTY_AARCH64_FEATURE_1_BTI] 0x00000001
 GNU_PROPERTY_AARCH64_FEATURE_1_PAC :: 0x00000002;
 GNU_PROPERTY_X86_FEATURE_1_AND :: cast(u32) (0xc0000002);
 GNU_PROPERTY_X86_FEATURE_1_IBT :: 0x00000001;
@@ -2309,85 +2309,85 @@ R_ARM_RBASE :: 255;
 // 	Name			Value	   Field	Calculation
 // ```
 R_IA_64_NONE :: 0x0;
-R_IA_64_IMM14 :: 0x21; // immediate14	S + A
-R_IA_64_IMM22 :: 0x22; // immediate22	S + A
-R_IA_64_IMM64 :: 0x23; // immediate64	S + A
-R_IA_64_DIR32MSB :: 0x24; // word32 MSB	S + A
-R_IA_64_DIR32LSB :: 0x25; // word32 LSB	S + A
-R_IA_64_DIR64MSB :: 0x26; // word64 MSB	S + A
-R_IA_64_DIR64LSB :: 0x27; // word64 LSB	S + A
-R_IA_64_GPREL22 :: 0x2a; // immediate22	@gprel(S + A)
-R_IA_64_GPREL64I :: 0x2b; // immediate64	@gprel(S + A)
-R_IA_64_GPREL32MSB :: 0x2c; // word32 MSB	@gprel(S + A)
-R_IA_64_GPREL32LSB :: 0x2d; // word32 LSB	@gprel(S + A)
-R_IA_64_GPREL64MSB :: 0x2e; // word64 MSB	@gprel(S + A)
-R_IA_64_GPREL64LSB :: 0x2f; // word64 LSB	@gprel(S + A)
-R_IA_64_LTOFF22 :: 0x32; // immediate22	@ltoff(S + A)
-R_IA_64_LTOFF64I :: 0x33; // immediate64	@ltoff(S + A)
-R_IA_64_PLTOFF22 :: 0x3a; // immediate22	@pltoff(S + A)
-R_IA_64_PLTOFF64I :: 0x3b; // immediate64	@pltoff(S + A)
-R_IA_64_PLTOFF64MSB :: 0x3e; // word64 MSB	@pltoff(S + A)
-R_IA_64_PLTOFF64LSB :: 0x3f; // word64 LSB	@pltoff(S + A)
-R_IA_64_FPTR64I :: 0x43; // immediate64	@fptr(S + A)
-R_IA_64_FPTR32MSB :: 0x44; // word32 MSB	@fptr(S + A)
-R_IA_64_FPTR32LSB :: 0x45; // word32 LSB	@fptr(S + A)
-R_IA_64_FPTR64MSB :: 0x46; // word64 MSB	@fptr(S + A)
-R_IA_64_FPTR64LSB :: 0x47; // word64 LSB	@fptr(S + A)
+R_IA_64_IMM14 :: 0x21; // immediate14 S + A
+R_IA_64_IMM22 :: 0x22; // immediate22 S + A
+R_IA_64_IMM64 :: 0x23; // immediate64 S + A
+R_IA_64_DIR32MSB :: 0x24; // word32 MSB S + A
+R_IA_64_DIR32LSB :: 0x25; // word32 LSB S + A
+R_IA_64_DIR64MSB :: 0x26; // word64 MSB S + A
+R_IA_64_DIR64LSB :: 0x27; // word64 LSB S + A
+R_IA_64_GPREL22 :: 0x2a; // immediate22 @gprel(S + A)
+R_IA_64_GPREL64I :: 0x2b; // immediate64 @gprel(S + A)
+R_IA_64_GPREL32MSB :: 0x2c; // word32 MSB @gprel(S + A)
+R_IA_64_GPREL32LSB :: 0x2d; // word32 LSB @gprel(S + A)
+R_IA_64_GPREL64MSB :: 0x2e; // word64 MSB @gprel(S + A)
+R_IA_64_GPREL64LSB :: 0x2f; // word64 LSB @gprel(S + A)
+R_IA_64_LTOFF22 :: 0x32; // immediate22 @ltoff(S + A)
+R_IA_64_LTOFF64I :: 0x33; // immediate64 @ltoff(S + A)
+R_IA_64_PLTOFF22 :: 0x3a; // immediate22 @pltoff(S + A)
+R_IA_64_PLTOFF64I :: 0x3b; // immediate64 @pltoff(S + A)
+R_IA_64_PLTOFF64MSB :: 0x3e; // word64 MSB @pltoff(S + A)
+R_IA_64_PLTOFF64LSB :: 0x3f; // word64 LSB @pltoff(S + A)
+R_IA_64_FPTR64I :: 0x43; // immediate64 @fptr(S + A)
+R_IA_64_FPTR32MSB :: 0x44; // word32 MSB @fptr(S + A)
+R_IA_64_FPTR32LSB :: 0x45; // word32 LSB @fptr(S + A)
+R_IA_64_FPTR64MSB :: 0x46; // word64 MSB @fptr(S + A)
+R_IA_64_FPTR64LSB :: 0x47; // word64 LSB @fptr(S + A)
 R_IA_64_PCREL60B :: 0x48; // immediate60 form1 S + A - P
 R_IA_64_PCREL21B :: 0x49; // immediate21 form1 S + A - P
 R_IA_64_PCREL21M :: 0x4a; // immediate21 form2 S + A - P
 R_IA_64_PCREL21F :: 0x4b; // immediate21 form3 S + A - P
-R_IA_64_PCREL32MSB :: 0x4c; // word32 MSB	S + A - P
-R_IA_64_PCREL32LSB :: 0x4d; // word32 LSB	S + A - P
-R_IA_64_PCREL64MSB :: 0x4e; // word64 MSB	S + A - P
-R_IA_64_PCREL64LSB :: 0x4f; // word64 LSB	S + A - P
-R_IA_64_LTOFF_FPTR22 :: 0x52; // immediate22	@ltoff(@fptr(S + A))
-R_IA_64_LTOFF_FPTR64I :: 0x53; // immediate64	@ltoff(@fptr(S + A))
-R_IA_64_LTOFF_FPTR32MSB :: 0x54; // word32 MSB	@ltoff(@fptr(S + A))
-R_IA_64_LTOFF_FPTR32LSB :: 0x55; // word32 LSB	@ltoff(@fptr(S + A))
-R_IA_64_LTOFF_FPTR64MSB :: 0x56; // word64 MSB	@ltoff(@fptr(S + A))
-R_IA_64_LTOFF_FPTR64LSB :: 0x57; // word64 LSB	@ltoff(@fptr(S + A))
-R_IA_64_SEGREL32MSB :: 0x5c; // word32 MSB	@segrel(S + A)
-R_IA_64_SEGREL32LSB :: 0x5d; // word32 LSB	@segrel(S + A)
-R_IA_64_SEGREL64MSB :: 0x5e; // word64 MSB	@segrel(S + A)
-R_IA_64_SEGREL64LSB :: 0x5f; // word64 LSB	@segrel(S + A)
-R_IA_64_SECREL32MSB :: 0x64; // word32 MSB	@secrel(S + A)
-R_IA_64_SECREL32LSB :: 0x65; // word32 LSB	@secrel(S + A)
-R_IA_64_SECREL64MSB :: 0x66; // word64 MSB	@secrel(S + A)
-R_IA_64_SECREL64LSB :: 0x67; // word64 LSB	@secrel(S + A)
-R_IA_64_REL32MSB :: 0x6c; // word32 MSB	BD + A
-R_IA_64_REL32LSB :: 0x6d; // word32 LSB	BD + A
-R_IA_64_REL64MSB :: 0x6e; // word64 MSB	BD + A
-R_IA_64_REL64LSB :: 0x6f; // word64 LSB	BD + A
-R_IA_64_LTV32MSB :: 0x74; // word32 MSB	S + A
-R_IA_64_LTV32LSB :: 0x75; // word32 LSB	S + A
-R_IA_64_LTV64MSB :: 0x76; // word64 MSB	S + A
-R_IA_64_LTV64LSB :: 0x77; // word64 LSB	S + A
+R_IA_64_PCREL32MSB :: 0x4c; // word32 MSB S + A - P
+R_IA_64_PCREL32LSB :: 0x4d; // word32 LSB S + A - P
+R_IA_64_PCREL64MSB :: 0x4e; // word64 MSB S + A - P
+R_IA_64_PCREL64LSB :: 0x4f; // word64 LSB S + A - P
+R_IA_64_LTOFF_FPTR22 :: 0x52; // immediate22 @ltoff(@fptr(S + A))
+R_IA_64_LTOFF_FPTR64I :: 0x53; // immediate64 @ltoff(@fptr(S + A))
+R_IA_64_LTOFF_FPTR32MSB :: 0x54; // word32 MSB @ltoff(@fptr(S + A))
+R_IA_64_LTOFF_FPTR32LSB :: 0x55; // word32 LSB @ltoff(@fptr(S + A))
+R_IA_64_LTOFF_FPTR64MSB :: 0x56; // word64 MSB @ltoff(@fptr(S + A))
+R_IA_64_LTOFF_FPTR64LSB :: 0x57; // word64 LSB @ltoff(@fptr(S + A))
+R_IA_64_SEGREL32MSB :: 0x5c; // word32 MSB @segrel(S + A)
+R_IA_64_SEGREL32LSB :: 0x5d; // word32 LSB @segrel(S + A)
+R_IA_64_SEGREL64MSB :: 0x5e; // word64 MSB @segrel(S + A)
+R_IA_64_SEGREL64LSB :: 0x5f; // word64 LSB @segrel(S + A)
+R_IA_64_SECREL32MSB :: 0x64; // word32 MSB @secrel(S + A)
+R_IA_64_SECREL32LSB :: 0x65; // word32 LSB @secrel(S + A)
+R_IA_64_SECREL64MSB :: 0x66; // word64 MSB @secrel(S + A)
+R_IA_64_SECREL64LSB :: 0x67; // word64 LSB @secrel(S + A)
+R_IA_64_REL32MSB :: 0x6c; // word32 MSB BD + A
+R_IA_64_REL32LSB :: 0x6d; // word32 LSB BD + A
+R_IA_64_REL64MSB :: 0x6e; // word64 MSB BD + A
+R_IA_64_REL64LSB :: 0x6f; // word64 LSB BD + A
+R_IA_64_LTV32MSB :: 0x74; // word32 MSB S + A
+R_IA_64_LTV32LSB :: 0x75; // word32 LSB S + A
+R_IA_64_LTV64MSB :: 0x76; // word64 MSB S + A
+R_IA_64_LTV64LSB :: 0x77; // word64 LSB S + A
 R_IA_64_PCREL21BI :: 0x79; // immediate21 form1 S + A - P
-R_IA_64_PCREL22 :: 0x7a; // immediate22	S + A - P
-R_IA_64_PCREL64I :: 0x7b; // immediate64	S + A - P
+R_IA_64_PCREL22 :: 0x7a; // immediate22 S + A - P
+R_IA_64_PCREL64I :: 0x7b; // immediate64 S + A - P
 R_IA_64_IPLTMSB :: 0x80; // function descriptor MSB special
 R_IA_64_IPLTLSB :: 0x81; // function descriptor LSB special
-R_IA_64_SUB :: 0x85; // immediate64	A - S
-R_IA_64_LTOFF22X :: 0x86; // immediate22	special
-R_IA_64_LDXMOV :: 0x87; // immediate22	special
-R_IA_64_TPREL14 :: 0x91; // imm14	@tprel(S + A)
-R_IA_64_TPREL22 :: 0x92; // imm22	@tprel(S + A)
-R_IA_64_TPREL64I :: 0x93; // imm64	@tprel(S + A)
-R_IA_64_TPREL64MSB :: 0x96; // word64 MSB	@tprel(S + A)
-R_IA_64_TPREL64LSB :: 0x97; // word64 LSB	@tprel(S + A)
-R_IA_64_LTOFF_TPREL22 :: 0x9a; // imm22	@ltoff(@tprel(S+A))
-R_IA_64_DTPMOD64MSB :: 0xa6; // word64 MSB	@dtpmod(S + A)
-R_IA_64_DTPMOD64LSB :: 0xa7; // word64 LSB	@dtpmod(S + A)
-R_IA_64_LTOFF_DTPMOD22 :: 0xaa; // imm22	@ltoff(@dtpmod(S+A))
-R_IA_64_DTPREL14 :: 0xb1; // imm14	@dtprel(S + A)
-R_IA_64_DTPREL22 :: 0xb2; // imm22	@dtprel(S + A)
-R_IA_64_DTPREL64I :: 0xb3; // imm64	@dtprel(S + A)
-R_IA_64_DTPREL32MSB :: 0xb4; // word32 MSB	@dtprel(S + A)
-R_IA_64_DTPREL32LSB :: 0xb5; // word32 LSB	@dtprel(S + A)
-R_IA_64_DTPREL64MSB :: 0xb6; // word64 MSB	@dtprel(S + A)
-R_IA_64_DTPREL64LSB :: 0xb7; // word64 LSB	@dtprel(S + A)
-R_IA_64_LTOFF_DTPREL22 :: 0xba; // imm22	@ltoff(@dtprel(S+A))
+R_IA_64_SUB :: 0x85; // immediate64 A - S
+R_IA_64_LTOFF22X :: 0x86; // immediate22 special
+R_IA_64_LDXMOV :: 0x87; // immediate22 special
+R_IA_64_TPREL14 :: 0x91; // imm14 @tprel(S + A)
+R_IA_64_TPREL22 :: 0x92; // imm22 @tprel(S + A)
+R_IA_64_TPREL64I :: 0x93; // imm64 @tprel(S + A)
+R_IA_64_TPREL64MSB :: 0x96; // word64 MSB @tprel(S + A)
+R_IA_64_TPREL64LSB :: 0x97; // word64 LSB @tprel(S + A)
+R_IA_64_LTOFF_TPREL22 :: 0x9a; // imm22 @ltoff(@tprel(S+A))
+R_IA_64_DTPMOD64MSB :: 0xa6; // word64 MSB @dtpmod(S + A)
+R_IA_64_DTPMOD64LSB :: 0xa7; // word64 LSB @dtpmod(S + A)
+R_IA_64_LTOFF_DTPMOD22 :: 0xaa; // imm22 @ltoff(@dtpmod(S+A))
+R_IA_64_DTPREL14 :: 0xb1; // imm14 @dtprel(S + A)
+R_IA_64_DTPREL22 :: 0xb2; // imm22 @dtprel(S + A)
+R_IA_64_DTPREL64I :: 0xb3; // imm64 @dtprel(S + A)
+R_IA_64_DTPREL32MSB :: 0xb4; // word32 MSB @dtprel(S + A)
+R_IA_64_DTPREL32LSB :: 0xb5; // word32 LSB @dtprel(S + A)
+R_IA_64_DTPREL64MSB :: 0xb6; // word64 MSB @dtprel(S + A)
+R_IA_64_DTPREL64LSB :: 0xb7; // word64 LSB @dtprel(S + A)
+R_IA_64_LTOFF_DTPREL22 :: 0xba; // imm22 @ltoff(@dtprel(S+A))
 R_MIPS_NONE :: 0x0; // No reloc
 R_MIPS_16 :: 1; // Direct 16 bit
 R_MIPS_32 :: 2; // Direct 32 bit

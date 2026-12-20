@@ -14599,7 +14599,6 @@ SDL_Haptic :: _SDL_Haptic;
 //                |__|~')_____('
 //                  [ COMPUTER ]
 //
-//
 //                    North (0,-1)
 //                        ^
 //                        |
@@ -14609,7 +14608,6 @@ SDL_Haptic :: _SDL_Haptic;
 //                        |
 //                        v
 //                     South (0,1)
-//
 //
 //                     [ USER ]
 //                       \|||/
