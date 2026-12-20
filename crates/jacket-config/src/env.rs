@@ -751,6 +751,57 @@ pub fn lookup(name: &str) -> Option<String> {
     var.get()
 }
 
+/// The names to take out of the environment of a build a test starts, given the `environment`
+/// the test run has: when its Rust or C flags name a sanitizer, `RUSTFLAGS`, `RUSTDOCFLAGS` and the
+/// C flags of a target, and none otherwise. A sanitizer cannot instrument the proc macros of the
+/// program the test builds, which a build without `--target` compiles with the same flags, and
+/// that program is not what the sanitizer tests. Coverage flags stay: the built program's
+/// coverage is wanted.
+///
+/// ```
+/// let sanitized = vec![
+///     ("RUSTFLAGS".to_string(), "-Zsanitizer=address".to_string()),
+///     ("PATH".to_string(), "/bin".to_string()),
+/// ];
+/// let coverage = vec![(
+///     "RUSTFLAGS".to_string(),
+///     "-C instrument-coverage".to_string(),
+/// )];
+///
+/// assert_eq!(
+///     jacket_config::env::sanitizer_flags_in(sanitized),
+///     ["RUSTFLAGS"]
+/// );
+/// assert!(jacket_config::env::sanitizer_flags_in(coverage).is_empty());
+/// ```
+pub fn sanitizer_flags_in(environment: impl IntoIterator<Item = (String, String)>) -> Vec<String> {
+    let instrumenting = |name: &str| {
+        matches!(
+            name,
+            "RUSTFLAGS" | "CARGO_ENCODED_RUSTFLAGS" | "RUSTDOCFLAGS" | "CARGO_ENCODED_RUSTDOCFLAGS"
+        ) || name.starts_with("CFLAGS_")
+            || name.starts_with("CXXFLAGS_")
+    };
+    let all: Vec<(String, String)> = environment.into_iter().collect();
+
+    if !all
+        .iter()
+        .any(|(name, value)| instrumenting(name) && value.contains("sanitize"))
+    {
+        return Vec::new();
+    }
+
+    all.into_iter()
+        .map(|(name, _)| name)
+        .filter(|name| instrumenting(name))
+        .collect()
+}
+
+/// [`sanitizer_flags_in`] for the environment of this process.
+pub fn sanitizer_flags() -> Vec<String> {
+    sanitizer_flags_in(std::env::vars())
+}
+
 /// The value of a variable a program being compiled asks for (`getenv` in compile-time code):
 /// any name.
 pub fn for_program(name: &str) -> Option<String> {
@@ -777,6 +828,34 @@ mod tests {
         assert_eq!(
             output_dir_below(root, Some("out".into())),
             Some(std::path::PathBuf::from("/checkout/out"))
+        );
+    }
+
+    #[test]
+    fn only_a_sanitizer_run_loses_its_flags() {
+        let run = |flags: &str| {
+            [
+                ("RUSTFLAGS", flags),
+                ("CFLAGS_aarch64_apple_darwin", "-fsanitize=thread"),
+                ("RUSTDOCFLAGS", "-Zsanitizer=thread"),
+                ("PATH", "/bin"),
+                ("RUST_BACKTRACE", "1"),
+            ]
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+        };
+
+        assert_eq!(
+            sanitizer_flags_in(run("-Zsanitizer=thread -Cdebuginfo=1")),
+            ["RUSTFLAGS", "CFLAGS_aarch64_apple_darwin", "RUSTDOCFLAGS"]
+        );
+        // Coverage flags alone are not a sanitizer, but another variable naming one still is.
+        assert_eq!(sanitizer_flags_in(run("-C instrument-coverage")).len(), 3);
+        assert!(
+            sanitizer_flags_in([(
+                "RUSTFLAGS".to_string(),
+                "-C instrument-coverage".to_string()
+            )])
+            .is_empty()
         );
     }
 

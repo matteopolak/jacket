@@ -279,6 +279,15 @@ fn profile_dir_of(exe: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
+/// `command`, about to build a program for a test, without the sanitizer flags of this test run.
+fn unsanitized(command: &mut Command) -> &mut Command {
+    for name in jacket_config::env::sanitizer_flags() {
+        command.env_remove(name);
+    }
+
+    command
+}
+
 /// The `jaifmt` of this checkout, `<target directory>/jaifmt`, built the way `dev.py` builds it:
 /// `python3 tools/dev/dev.py ensure-jaifmt` rebuilds it when `jaic` or its sources are newer or
 /// it came from another checkout (once per test process). Never one from `PATH`.
@@ -311,12 +320,12 @@ pub fn built_jaifmt() -> PathBuf {
                 .unwrap_or_else(|e| panic!("cannot make the lock for `{command}`: {e}"));
 
             lock.lock().expect("lock jaifmt.lock");
-            let status = Command::new(python)
-                .args(["tools/dev/dev.py", "ensure-jaifmt"])
-                .current_dir(&root)
-                .env("CARGO_TARGET_DIR", &target)
-                .status()
-                .unwrap_or_else(|e| panic!("cannot run `{command}`: {e}"));
+            let status =
+                unsanitized(Command::new(python).args(["tools/dev/dev.py", "ensure-jaifmt"]))
+                    .current_dir(&root)
+                    .env("CARGO_TARGET_DIR", &target)
+                    .status()
+                    .unwrap_or_else(|e| panic!("cannot run `{command}`: {e}"));
 
             assert!(
                 status.success(),
@@ -391,22 +400,21 @@ fn build_workspace_bin(package: &str, bin: &str) -> PathBuf {
     lock.lock()
         .unwrap_or_else(|e| panic!("cannot take the build lock in {}: {e}", target.display()));
 
-    let status = Command::new("cargo")
-        .args([
-            "build",
-            "--quiet",
-            "--locked",
-            "-p",
-            package,
-            "--bin",
-            bin,
-            "--profile",
-            profile,
-        ])
-        .arg("--target-dir")
-        .arg(target)
-        .status()
-        .unwrap_or_else(|e| panic!("cannot run `{command}`: {e}"));
+    let status = unsanitized(Command::new("cargo").args([
+        "build",
+        "--quiet",
+        "--locked",
+        "-p",
+        package,
+        "--bin",
+        bin,
+        "--profile",
+        profile,
+    ]))
+    .arg("--target-dir")
+    .arg(target)
+    .status()
+    .unwrap_or_else(|e| panic!("cannot run `{command}`: {e}"));
 
     assert!(status.success(), "`{command}` failed");
     let path = profile_dir.join(format!("{bin}{}", std::env::consts::EXE_SUFFIX));
