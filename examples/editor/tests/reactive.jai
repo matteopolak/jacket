@@ -525,3 +525,95 @@ hover_text_is_a_popup_under_the_caret_and_goes_with_the_caret :: (t: *Test) {
     expect(find_label(*ui, "identity :: (value: int) -> int") == null);
     expect(!is_open(ed.hover_popup));
 } @test
+
+a_workspace_edit_changes_open_and_unopened_files_with_one_undo_each :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "old and old\nold\n");
+    write_entire_file(tprint("%/b.txt", root), "x old y\n");
+    ui := headless(.{ width = 900, height = 600, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    click(*ui, find_label(*ui, "file a.txt"));
+    frame(*ui);
+
+    a := tprint("%/a.txt", root);
+    b := tprint("%/b.txt", root);
+    json := tprint("{\"changes\":{%:[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":3}},\"newText\":\"fresh\"},{\"range\":{\"start\":{\"line\":0,\"character\":8},\"end\":{\"line\":0,\"character\":11}},\"newText\":\"fresh\"},{\"range\":{\"start\":{\"line\":1,\"character\":0},\"end\":{\"line\":1,\"character\":3}},\"newText\":\"fresh\"}],%:[{\"range\":{\"start\":{\"line\":0,\"character\":2},\"end\":{\"line\":0,\"character\":5}},\"newText\":\"fresh\"}]}}", Lsp.quote(Lsp.uri(a)), Lsp.quote(Lsp.uri(b)));
+    edit, error := from_json(Json_Value, json);
+
+    defer free_json(*edit);
+    expect_equal(error.kind, Json_Error_Kind.NONE);
+
+    edits, files := apply_workspace_edit(*ed, *edit);
+
+    expect_equal(edits, 4);
+    expect_equal(files, 2);
+    expect_equal(ed.docs.count, 2);
+    expect_equal(active_document(*ed).name, "a.txt");
+    expect_equal(contents(*ed.docs[0].edit), "fresh and fresh\nfresh\n");
+    expect_equal(contents(*ed.docs[1].edit), "x fresh y\n");
+    expect(is_dirty(ed.docs[0]) && is_dirty(ed.docs[1]));
+    expect_equal(read_text_of(b), "x old y\n");
+
+    // One undo takes back a file's whole change, and leaves the other alone.
+    expect(undo_edit(*ed.docs[0].edit));
+    expect_equal(contents(*ed.docs[0].edit), "old and old\nold\n");
+    expect_equal(contents(*ed.docs[1].edit), "x fresh y\n");
+} @test
+
+read_text_of :: (path: string) -> string {
+    text, ok := read_entire_file(path);
+    if !ok return "";
+
+    defer free(text.data);
+
+    return copy_string(text,, temp);
+}
+
+the_rename_prompt_opens_at_the_caret_and_closes_on_escape :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha beta\n");
+    ui := headless(.{ width = 900, height = 600, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    click(*ui, find_label(*ui, "file a.txt"));
+    frame(*ui);
+    frame(*ui);
+
+    doc := active_document(*ed);
+
+    move_caret(*doc.edit, 3);
+    sync_doc(doc);
+    frame(*ui);
+
+    set_contents(*ed.rename_field, "alpha");
+    ed.rename_open = true;
+    bump(ed.popup_rev);
+    frame(*ui);
+    frame(*ui);
+
+    expect(is_open(ed.rename_popup));
+    expect(find_label(*ui, "Rename symbol") != null);
+    expect(find_label(*ui, "Rename symbol").rect.y >= doc.edit.caret_rect.y + doc.edit.caret_rect.h);
+
+    send_key(*ui, .ESCAPE);
+    frame(*ui);
+    frame(*ui);
+
+    expect(!ed.rename_open);
+    expect(!is_open(ed.rename_popup));
+} @test

@@ -144,6 +144,9 @@ Editor :: struct {
     hover: string;
     hover_doc: *Document;
     hover_cursor: int;
+    rename_open: bool; // the rename prompt is showing at the caret
+    rename_field: Text_Edit; // the new name being typed
+    rename_popup: Popup;
     hover_popup: Popup; // the hover text and the completion list, as popups at the caret
     completion_popup: Popup;
     hover_version: int;
@@ -231,6 +234,7 @@ close_editor :: (ed: *Editor) {
     free(ed.back_path);
     free_json(*ed.completions);
     free(*ed.completion_filter);
+    free(*ed.rename_field);
     array_free(ed.completion_shown);
 
     if ed.watcher_initialized deinit(*ed.watcher);

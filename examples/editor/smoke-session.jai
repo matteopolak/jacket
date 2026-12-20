@@ -59,7 +59,7 @@ read_text :: (path: string) -> string {
     return text;
 }
 
-// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `terminal` or `prompt`.
+// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `terminal` or `prompt`.
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     if state == "palette" {
         open_palette(ed);
@@ -87,6 +87,17 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         step(ui);
         set_search_query(ed, "request");
         step(ui);
+    } else if state == "rename" {
+        doc := active_document(ed);
+
+        move_caret(*doc.edit, find_index_from_left(contents(*doc.edit), "request_path") + 4);
+        sync_doc(doc);
+
+        for 1..3 step(ui);
+
+        set_contents(*ed.rename_field, "request_path");
+        ed.rename_open = true;
+        bump(ed.popup_rev);
     } else if state == "hover" || state == "completion" {
         doc := active_document(ed);
 
@@ -485,6 +496,24 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
         undo_edit(*doc.edit);
         sync_doc(doc);
     }
+
+    // Rename a symbol through the server: the prompt takes the new name and every use changes in one undo step.
+    clear_language_popup(ed);
+    source_text := contents(*doc.edit);
+
+    select_range(doc, find_index_from_left(source_text, "identity(7)") + 2, find_index_from_left(source_text, "identity(7)") + 2);
+    begin_symbol_rename(ed);
+    wait_language(ui, ed);
+    check(ed.rename_open && contents(*ed.rename_field) == "identity", "prepare rename offers the name under the caret");
+
+    set_contents(*ed.rename_field, "same");
+    submit_symbol_rename(ed);
+    wait_language(ui, ed);
+    after_rename := contents(*doc.edit);
+
+    check(Str.contains(after_rename, "same :: (value") && Str.contains(after_rename, "same(7)") && !Str.contains(after_rename, "identity"), "rename changes the declaration and its use");
+    check(undo_edit(*doc.edit) && Str.contains(contents(*doc.edit), "identity :: (value") && Str.contains(contents(*doc.edit), "identity(7)"), "one undo restores every use");
+    sync_doc(doc);
 
     // A late response from an older version must never change the hover.
     clear_language_popup(ed);

@@ -68,7 +68,7 @@ Use Cmd on macOS and Ctrl on Windows/Linux unless stated otherwise.
 | Shift+P | Command palette |
 | B / Shift+M | Show or hide the file tree / problems |
 | Ctrl+` | Show or hide the terminal |
-| F2 | Rename the open file |
+| F2 | Rename the symbol at the caret (jailsp), in every file that uses it |
 | Escape | Dismiss popup, palette or path prompt |
 
 Diagnostics have squiggles and a clickable list. Completion uses a filter field and clickable
@@ -97,7 +97,8 @@ when you rename.
   Terminal, which opens the integrated terminal there.
 - Right-click a tab for Close, Close Others, Close All (tabs with unsaved changes stay open), Copy Path,
   Copy Relative Path and Reveal.
-- Right-click the text for Cut, Copy, Paste, Select All, Go to Definition, Show Hover, Trigger
+- F2 on a name asks `jailsp` whether it can be renamed and shows a prompt at the caret; Enter makes the edits in every file that uses the name. Each file opens in a tab with its edits as one undo step and is not saved. Renaming a file is in the tree's menu.
+- Right-click the text for Cut, Copy, Paste, Select All, Go to Definition, Show Hover, Rename Symbol, Trigger
   Completion, Format Document, Find and the palette.
 - The command palette (Shift+P with Cmd or Ctrl) lists every command with its shortcut; typing keeps the
   commands whose letters appear in order.

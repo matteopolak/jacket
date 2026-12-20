@@ -34,6 +34,7 @@ Incremental builds in plain folders.
 - Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
 - The Jacket editor example draws its panes as rounded panels and its sidebar header shows the folder's name.
 - The Jacket editor example shows hover text and completions as popups at the caret.
+- The Jacket editor example renames a symbol with F2 through the language server, in every file that uses it.
 
 ### Fixed
 

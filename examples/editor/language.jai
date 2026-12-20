@@ -183,6 +183,21 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         at := Lsp.byte_offset(contents(*target.edit), Lsp.read_position(Lsp.get(range, "start")));
 
         select_range(target, at, at);
+    } else if pending.method == "textDocument/prepareRename" {
+        range := result;
+        if Lsp.get(result, "range") range = Lsp.get(result, "range");
+
+        text := contents(*doc.edit);
+        start := Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "start")));
+        end := Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "end")));
+
+        set_contents(*ed.rename_field, string.{ end - start, text.data + start });
+        ed.rename_open = true;
+        bump(ed.popup_rev);
+    } else if pending.method == "textDocument/rename" {
+        edits, files := apply_workspace_edit(ed, result);
+
+        set_status(ed, tprint("Renamed in % places in % files; each file's change is one undo step", edits, files));
     } else if pending.method == "textDocument/completion" {
         clear_language_popup(ed);
         items := result;
@@ -237,6 +252,116 @@ language_request :: (ed: *Editor, method: string) {
     pos := Lsp.position(contents(*doc.edit), doc.edit.cursor);
 
     Lsp.request(*ed.language, method, tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}}", Lsp.quote(uri), pos.line, pos.character), uri, doc.edit.buffer.version, doc.edit.cursor);
+}
+
+// F2 on a name: ask the server what the caret is on and whether it can be renamed.
+begin_symbol_rename :: (ed: *Editor) {
+    doc := active_document(ed);
+
+    if !doc || !ed.language.ready || ed.language.failed || !Str.ends_with(doc.path, ".jai") {
+        set_status(ed, "Rename needs the language server and a .jai file");
+        return;
+    }
+
+    language_request(ed, "textDocument/prepareRename");
+}
+
+// The prompt at the caret: the new name, Enter to rename, Escape to leave it.
+rename_prompt :: (ed: *Editor) {
+    for column(.{ gap = 4 }) {
+        label("Rename symbol", .{ muted = true, size = small_size() });
+
+        field := text_field(*ed.rename_field, .{ placeholder = "New name", on_submit = handler(ed, submit_symbol_rename) });
+
+        focus_node(context.ui, field);
+        select_all(*ed.rename_field);
+    }
+}
+
+// Send the new name to the server. The answer is applied by `receive_language`.
+submit_symbol_rename :: (ed: *Editor) {
+    doc := active_document(ed);
+    name := contents(*ed.rename_field);
+
+    ed.rename_open = false;
+    bump(ed.popup_rev);
+
+    if !doc || !name.count return;
+
+    sync_language(ed);
+    uri := Lsp.uri(doc.path);
+    pos := Lsp.position(contents(*doc.edit), doc.edit.cursor);
+
+    Lsp.cancel_document(*ed.language, uri);
+    Lsp.request(*ed.language, "textDocument/rename", tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%},\"newName\":%}", Lsp.quote(uri), pos.line, pos.character, Lsp.quote(name)), uri, doc.edit.buffer.version, doc.edit.cursor);
+}
+
+// Make the edits of a WorkspaceEdit's `changes` (a list of text edits for each file). Each file opens in a tab, open or not,
+// and takes its edits as one undoable step, so the text can be checked and undone file by file; nothing is saved.
+// Returns how many edits were made and in how many files.
+apply_workspace_edit :: (ed: *Editor, edit: *Json_Value) -> edits: int, files: int {
+    changes := Lsp.get(edit, "changes");
+
+    if !changes return 0, 0;
+
+    shown := get(ed.active);
+    edits := 0;
+    files := 0;
+
+    for *member: changes.members {
+        path := Lsp.path_from_uri(member.key);
+
+        if !path.count continue;
+
+        doc := open_document(ed, path);
+
+        edits += apply_text_edits(doc, *member.value);
+        files += 1;
+    }
+
+    set(ed.active, shown);
+
+    return edits, files;
+}
+
+Text_Change :: struct {
+    start: int;
+    end: int;
+    text: string;
+}
+
+// Make the text edits of `list` in `doc` as one undoable step. They are made from the end backwards, so each one's offsets
+// are still right when its turn comes. Returns how many.
+apply_text_edits :: (doc: *Document, list: *Json_Value) -> int {
+    text := contents(*doc.edit);
+    changes: [..] Text_Change;
+    changes.allocator = temp;
+
+    for *item: list.items {
+        range := Lsp.get(item, "range");
+
+        array_add(*changes, .{ start = Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "start"))), end = Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "end"))), text = copy_string(Lsp.text(Lsp.get(item, "newText")),, temp) });
+    }
+
+    quick_sort(changes, (a: Text_Change, b: Text_Change) -> int {
+        return b.start - a.start;
+    });
+
+    caret := doc.edit.cursor;
+
+    begin_group(*doc.edit.buffer);
+
+    for changes {
+        select_range(doc, it.start, it.end);
+        insert_text(*doc.edit, it.text);
+
+        if it.start < caret caret += it.text.count - (it.end - it.start);
+    }
+
+    end_group(*doc.edit.buffer);
+    select_range(doc, clamp(caret, 0, doc.edit.buffer.length), clamp(caret, 0, doc.edit.buffer.length));
+
+    return changes.count;
 }
 
 // The keys that ask the language server for something. `global_keys` offers each key press.
@@ -295,6 +420,7 @@ language_panel :: (pane: *Pane) {
     on_cleanup(pane, (pane: *Pane) {
         close_popup(pane.ed.hover_popup);
         close_popup(pane.ed.completion_popup);
+        close_popup(pane.ed.rename_popup);
     });
 }
 
@@ -310,6 +436,13 @@ language_popups :: (pane: *Pane) {
 
     close_popup(ed.hover_popup);
     close_popup(ed.completion_popup);
+    close_popup(ed.rename_popup);
+
+    if ed.rename_open {
+        ed.rename_popup = caret_popup(ed.ui, *doc.edit, ed, rename_prompt, .{ style = .{ padding = 8, width = 280 }, on_close = handler(ed, (ed: *Editor) {
+            ed.rename_open = false;
+        }) });
+    }
 
     if ed.hover.count {
         ed.hover_popup = caret_popup(ed.ui, *doc.edit, ed, (ed: *Editor) {

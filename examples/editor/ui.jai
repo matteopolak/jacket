@@ -354,6 +354,9 @@ EDITOR_COMMANDS :: Editor_Command.[
     .{ label = "Go Back", icon = .ARROW_LEFT, keys = "Alt+Left", run = (ed: *Editor) {
         go_back(ed);
     } },
+    .{ label = "Rename Symbol", icon = .ARROW_RIGHT, keys = "F2", run = (ed: *Editor) {
+        begin_symbol_rename(ed);
+    } },
     .{ label = "Show Hover", icon = .INFO, keys = "F1", run = (ed: *Editor) {
         language_request(ed, "textDocument/hover");
     } },
@@ -449,13 +452,7 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
     }
 
     if event.key == .F2 {
-        doc := active_document(ed);
-
-        if doc {
-            set_target(ed, doc.path, false);
-            begin_rename(ed);
-        }
-
+        begin_symbol_rename(ed);
         return true;
     }
 
@@ -659,7 +656,7 @@ open_tree_menu :: (ed: *Editor) {
         begin_new_entry(ed, true);
     }) });
     array_add(*entries, menu_separator());
-    array_add(*entries, .{ label = "Rename…", shortcut = "F2", on_select = handler(ed, begin_rename) });
+    array_add(*entries, .{ label = "Rename…", on_select = handler(ed, begin_rename) });
     array_add(*entries, .{ label = "Delete", icon = .TRASH, on_select = handler(ed, (ed: *Editor) {
         trash_entry(ed);
     }) });
@@ -913,6 +910,7 @@ open_text_menu :: (ed: *Editor) {
     array_add(*entries, .{ label = "Show Hover", icon = .INFO, shortcut = "F1", enabled = language, on_select = handler(ed, (ed: *Editor) {
         language_request(ed, "textDocument/hover");
     }) });
+    array_add(*entries, .{ label = "Rename Symbol", shortcut = "F2", enabled = language, on_select = handler(ed, begin_symbol_rename) });
     array_add(*entries, .{ label = "Trigger Completion", shortcut = "Ctrl+Space", enabled = language, on_select = handler(ed, (ed: *Editor) {
         language_request(ed, "textDocument/completion");
     }) });
