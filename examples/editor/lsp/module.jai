@@ -26,6 +26,9 @@ Client :: struct {
     ready: bool;
     failed: bool;
     incremental: bool;
+    semantic_tokens: bool; // the server answers `textDocument/semanticTokens/full`
+    semantic_delta: bool; // and `full/delta`
+    semantic_range: bool; // and `range`
     writer: Thread;
     mutex: Mutex;
     outgoing: [..] string;
@@ -244,6 +247,20 @@ take_frame :: (client: *Client) -> string {
     return result;
 }
 
+// Answer a request of the server: `id` is the request's id as JSON text, `result` the result as JSON text.
+respond :: (client: *Client, id: string, result: string) {
+    if !client.running || client.failed return;
+
+    body := tprint("{\"jsonrpc\":\"2.0\",\"id\":%,\"result\":%}", id, result);
+    packet := tprint("Content-Length: %\r\n\r\n%", body.count, body);
+
+    lock(*client.mutex);
+    defer unlock(*client.mutex);
+
+    array_add(*client.outgoing, copy_string(packet));
+    client.queued_bytes += packet.count;
+}
+
 send :: (client: *Client, method: string, params: string, id: int = 0) {
     if !client.running || client.failed return;
 
@@ -335,10 +352,16 @@ free_pending :: (pending: *Pending) {
     pending.* = .{};
 }
 
-cancel_document :: (client: *Client, uri: string) {
+// Cancel the requests about document `uri`. Requests for its semantic tokens are left alone, unless `tokens` is set, which
+// cancels only those: they are asked for on their own schedule and answered whatever else was asked. With `keep_completion`
+// the requests for a completion list, and for the details of one of its items, are left alone too: the editor takes their
+// answer after the user typed on, as long as the typing only lengthened the word.
+cancel_document :: (client: *Client, uri: string, tokens := false, keep_completion := false) {
     i := client.pending.count - 1;
     while i >= 0 {
-        if client.pending[i].uri == uri {
+        kept := keep_completion && (client.pending[i].method == "textDocument/completion" || client.pending[i].method == "completionItem/resolve");
+
+        if client.pending[i].uri == uri && !kept && begins_with(client.pending[i].method, "textDocument/semanticTokens") == tokens {
             send(client, "$/cancelRequest", tprint("{\"id\":%}", client.pending[i].id));
             free_pending(*client.pending[i]);
             array_ordered_remove_by_index(*client.pending, i);
@@ -366,7 +389,7 @@ start :: (client: *Client, executable: string, root: string) -> bool {
     client.writer.data = client;
     thread_start(*client.writer);
     client.started_at = to_milliseconds(current_time_monotonic());
-    request(client, "initialize", tprint("{\"processId\":null,\"rootUri\":%,\"capabilities\":{\"general\":{\"positionEncodings\":[\"utf-16\"]},\"textDocument\":{\"completion\":{\"completionItem\":{\"snippetSupport\":false}},\"publishDiagnostics\":{\"versionSupport\":true}}},\"initializationOptions\":{\"trusted\":false}}", quote(uri(root))));
+    request(client, "initialize", tprint("{\"processId\":null,\"rootUri\":%,\"capabilities\":{\"workspace\":{\"semanticTokens\":{\"refreshSupport\":true}},\"general\":{\"positionEncodings\":[\"utf-16\"]},\"textDocument\":{\"hover\":{\"contentFormat\":[\"markdown\",\"plaintext\"]},\"completion\":{\"contextSupport\":true,\"completionItem\":{\"snippetSupport\":false,\"documentationFormat\":[\"markdown\",\"plaintext\"],\"labelDetailsSupport\":true,\"resolveSupport\":{\"properties\":[\"documentation\",\"detail\",\"additionalTextEdits\"]}},\"completionItemKind\":{\"valueSet\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]}},\"publishDiagnostics\":{\"versionSupport\":true},\"semanticTokens\":{\"requests\":{\"full\":{\"delta\":true},\"range\":true},\"tokenTypes\":[],\"tokenModifiers\":[],\"formats\":[\"relative\"]}}},\"initializationOptions\":{\"trusted\":false}}", quote(uri(root))));
 
     return true;
 }

@@ -1,10 +1,14 @@
 // Main-thread LSP integration. Replies carry a document version and caret snapshot.
 clear_language_popup :: (ed: *Editor) {
+    clear_hover(ed);
+    end_completion(ed);
+}
+
+// Take the hover text down. The completion list is left alone: it follows the text as it is typed.
+clear_hover :: (ed: *Editor) {
     free(ed.hover);
     ed.hover = string.{};
     ed.hover_doc = null;
-    free_json(*ed.completions);
-    ed.completion_doc = null;
     bump(ed.popup_rev);
 }
 
@@ -14,14 +18,14 @@ sync_language :: (ed: *Editor) {
     for doc: ed.docs {
         if !Str.ends_with(doc.path, ".jai") || doc.lsp_version == doc.edit.buffer.version continue;
 
-        text := contents(*doc.edit);
+        text := contents(view(doc));
         uri := Lsp.uri(doc.path);
         version := doc.edit.buffer.version;
 
         if doc.lsp_version < 0 {
             Lsp.send(*ed.language, "textDocument/didOpen", tprint("{\"textDocument\":{\"uri\":%,\"languageId\":\"jai\",\"version\":%,\"text\":%}}", Lsp.quote(uri), version, Lsp.quote(text)));
         } else {
-            Lsp.cancel_document(*ed.language, uri);
+            Lsp.cancel_document(*ed.language, uri, keep_completion = true);
             change := tprint("{\"text\":%}", Lsp.quote(text));
 
             if ed.language.incremental change = Lsp.change(doc.lsp_text, text);
@@ -32,10 +36,11 @@ sync_language :: (ed: *Editor) {
         free(doc.lsp_text);
         doc.lsp_text = copy_string(text);
         doc.lsp_version = version;
+        request_semantic_tokens(ed, doc);
         free_json(*doc.diagnostics);
         array_reset(*doc.diagnostic_marks);
         bump(doc.diagnostics_rev);
-        if doc == active_document(ed) clear_language_popup(ed);
+        if doc == active_document(ed) clear_hover(ed);
     }
 }
 
@@ -46,8 +51,18 @@ poll_language :: (ed: *Editor) {
 
     if client.failed {
         set_status(ed, "jailsp disconnected: language features unavailable");
+
         clear_language_popup(ed);
         Lsp.stop(client);
+        client.failed = true;
+
+        // What the server said of the files is no longer kept up to date.
+        for doc: ed.docs {
+            free_json(*doc.diagnostics);
+            array_reset(*doc.diagnostic_marks);
+            bump(doc.diagnostics_rev);
+        }
+
         return;
     }
 
@@ -89,7 +104,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
             doc.diagnostics, _ = from_json(Json_Value, encoded);
             free(encoded);
             array_reset(*doc.diagnostic_marks);
-            text := contents(*doc.edit);
+            text := contents(view(doc));
             error_color := theme().error;
 
             for *diagnostic: doc.diagnostics.items {
@@ -101,6 +116,13 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
 
             bump(doc.diagnostics_rev);
         }
+
+        return;
+    }
+
+    // The server asks for something: the only request that matters here is to fetch the tokens again.
+    if method.count {
+        if method == "workspace/semanticTokens/refresh" refresh_semantic_tokens(ed, Lsp.get(message, "id"));
 
         return;
     }
@@ -129,15 +151,67 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
             return;
         }
 
+        provider := Lsp.get(caps, "semanticTokensProvider");
+        if provider set_token_legend(ed, provider);
+
+        read_completion_provider(ed, Lsp.get(caps, "completionProvider"));
+
         Lsp.send(*ed.language, "initialized", "{}");
         ed.language.ready = true;
-        set_status(ed, "jailsp ready | F1 hover, F12 definition, Alt+Left back, Ctrl+Space completion, Ctrl+Shift+F format");
+        set_status(ed, "jailsp ready");
 
         return;
     }
 
+    problem := Lsp.get(message, "error");
+
+    // A refusal of something the user asked for says why.
+    if problem && (pending.method == "textDocument/rename" || pending.method == "textDocument/prepareRename" || pending.method == "textDocument/definition" || pending.method == "textDocument/hover") {
+        set_status(ed, tprint("jailsp: %", Lsp.text(Lsp.get(problem, "message"))));
+
+        if pending.id == ed.mouse_hover.request ed.mouse_hover.request = 0;
+
+        return;
+    }
+
+    // A list that is open stays when asking for a fuller one fails.
+    if problem && pending.method == "textDocument/completion" && !ed.completion.manual {
+        if pending.id == ed.completion.request_id ed.completion.request_id = 0;
+
+        return;
+    }
+
+    if Str.begins_with(pending.method, "textDocument/semanticTokens") {
+        receive_semantic_tokens(ed, pending.method, pending.uri, pending.version, result);
+        return;
+    }
+
+    // The answer to a hover the mouse asked for: it only needs the text to be the same.
+    if pending.method == "textDocument/hover" && pending.id != 0 && pending.id == ed.mouse_hover.request {
+        hovered := find_document(ed, ed.mouse_hover.doc_id);
+
+        if hovered && Lsp.uri(hovered.path) == pending.uri && hovered.edit.buffer.version == pending.version mouse_hover_reply(ed, result);
+
+        return;
+    }
+
+    // A list may be answered after the user typed on, and an item's details after the highlight moved: each checks for itself.
+    if pending.method == "textDocument/completion" {
+        completion_reply(ed, pending, result);
+        return;
+    }
+
+    if pending.method == "completionItem/resolve" {
+        completion_resolved(ed, pending, result);
+        return;
+    }
+
     doc := active_document(ed);
-    if !doc || Lsp.uri(doc.path) != pending.uri || doc.edit.buffer.version != pending.version || doc.edit.cursor != pending.cursor return;
+    if !doc || Lsp.uri(doc.path) != pending.uri || doc.edit.buffer.version != pending.version || view(doc).cursor != pending.cursor {
+        if pending.method == "textDocument/rename" set_status(ed, "The symbol was not renamed: the text or the caret changed first");
+
+        return;
+    }
 
     if !result || result.kind == .NULL {
         set_status(ed, "No language result");
@@ -148,7 +222,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         clear_language_popup(ed);
         ed.hover = copy_string(hover_text(Lsp.get(result, "contents")));
         ed.hover_doc = doc;
-        ed.hover_cursor = doc.edit.cursor;
+        ed.hover_cursor = view(doc).cursor;
         ed.hover_version = doc.edit.buffer.version;
         bump(ed.popup_rev);
     } else if pending.method == "textDocument/definition" {
@@ -162,31 +236,29 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
 
         free(ed.back_path);
         ed.back_path = copy_string(doc.path);
-        ed.back_cursor = doc.edit.cursor;
+        ed.back_cursor = view(doc).cursor;
         target := open_document(ed, path);
+
+        if !target return;
+
         at := Lsp.byte_offset(contents(*target.edit), Lsp.read_position(Lsp.get(range, "start")));
 
         select_range(target, at, at);
-    } else if pending.method == "textDocument/completion" {
-        clear_language_popup(ed);
-        items := result;
-        if result.kind == .OBJECT items = Lsp.get(result, "items");
-        if !items return;
+    } else if pending.method == "textDocument/prepareRename" {
+        range := result;
+        if Lsp.get(result, "range") range = Lsp.get(result, "range");
 
-        encoded := to_json(items.*);
+        text := contents(view(doc));
+        start := Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "start")));
+        end := Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "end")));
 
-        ed.completions, _ = from_json(Json_Value, encoded);
-        free(encoded);
-        ed.completion_doc = doc;
-        ed.completion_version = pending.version;
-        ed.completion_end = doc.edit.cursor;
-        ed.completion_start = doc.edit.cursor;
-        text := contents(*doc.edit);
-        while ed.completion_start > 0 && identifier_byte(text[ed.completion_start - 1]) ed.completion_start -= 1;
-
-        set_contents(*ed.completion_filter, Str.slice(text, ed.completion_start, ed.completion_end - ed.completion_start));
-        bump(ed.filter_rev);
+        set_contents(*ed.rename_field, string.{ end - start, text.data + start });
+        ed.rename_open = true;
         bump(ed.popup_rev);
+    } else if pending.method == "textDocument/rename" {
+        edits, files := apply_workspace_edit(ed, result);
+
+        set_status(ed, tprint("Renamed in % places in % files; each file's change is one undo step", edits, files));
     }
 }
 
@@ -210,27 +282,145 @@ identifier_byte :: (c: u8) -> bool {
     return c >= 128 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95;
 }
 
-language_request :: (ed: *Editor, method: string) {
+// Ask the server about the caret. `extra` is more members for the request's parameters, written as `,"name":value`. Returns the
+// request's id, or 0 when the server is not there to ask.
+language_request :: (ed: *Editor, method: string, extra := "") -> int {
     doc := active_document(ed);
-    if !doc || !ed.language.ready || ed.language.failed || !Str.ends_with(doc.path, ".jai") return;
+    if !doc || !ed.language.ready || ed.language.failed || !Str.ends_with(doc.path, ".jai") return 0;
 
     sync_language(ed);
     uri := Lsp.uri(doc.path);
 
     Lsp.cancel_document(*ed.language, uri);
-    pos := Lsp.position(contents(*doc.edit), doc.edit.cursor);
+    ed.completion.request_id = 0;
+    pos := Lsp.position(contents(view(doc)), view(doc).cursor);
 
-    Lsp.request(*ed.language, method, tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}}", Lsp.quote(uri), pos.line, pos.character), uri, doc.edit.buffer.version, doc.edit.cursor);
+    return Lsp.request(*ed.language, method, tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}%}", Lsp.quote(uri), pos.line, pos.character, extra), uri, doc.edit.buffer.version, view(doc).cursor);
+}
+
+// F2 on a name: ask the server what the caret is on and whether it can be renamed.
+begin_symbol_rename :: (ed: *Editor) {
+    doc := active_document(ed);
+
+    if !doc || !ed.language.ready || ed.language.failed || !Str.ends_with(doc.path, ".jai") {
+        set_status(ed, "Rename needs the language server and a .jai file");
+        return;
+    }
+
+    language_request(ed, "textDocument/prepareRename");
+}
+
+// The prompt at the caret: the new name, Enter to rename, Escape to leave it.
+rename_prompt :: (ed: *Editor) {
+    for column(.{ gap = 4 }) {
+        label("Rename symbol", .{ muted = true, size = small_size() });
+
+        field := text_field(*ed.rename_field, .{ placeholder = "New name", on_submit = handler(ed, submit_symbol_rename) });
+
+        focus_node(context.ui, field);
+        select_all(*ed.rename_field);
+    }
+}
+
+// Send the new name to the server. The answer is applied by `receive_language`.
+submit_symbol_rename :: (ed: *Editor) {
+    doc := active_document(ed);
+    name := contents(*ed.rename_field);
+
+    ed.rename_open = false;
+    bump(ed.popup_rev);
+
+    if !doc || !name.count return;
+
+    sync_language(ed);
+    uri := Lsp.uri(doc.path);
+    pos := Lsp.position(contents(view(doc)), view(doc).cursor);
+
+    Lsp.cancel_document(*ed.language, uri);
+    Lsp.request(*ed.language, "textDocument/rename", tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%},\"newName\":%}", Lsp.quote(uri), pos.line, pos.character, Lsp.quote(name)), uri, doc.edit.buffer.version, view(doc).cursor);
+}
+
+// Make the edits of a WorkspaceEdit's `changes` (a list of text edits for each file). Each file opens in a tab, open or not,
+// and takes its edits as one undoable step, so the text can be checked and undone file by file; nothing is saved.
+// Returns how many edits were made and in how many files.
+apply_workspace_edit :: (ed: *Editor, edit: *Json_Value) -> edits: int, files: int {
+    changes := Lsp.get(edit, "changes");
+
+    if !changes return 0, 0;
+
+    shown := get(ed.active);
+    edits := 0;
+    files := 0;
+
+    for *member: changes.members {
+        path := Lsp.path_from_uri(member.key);
+
+        if !path.count continue;
+
+        doc := open_document(ed, path);
+
+        if !doc continue;
+
+        edits += apply_text_edits(doc, *member.value);
+        files += 1;
+    }
+
+    show_document(ed, shown);
+
+    return edits, files;
+}
+
+Text_Change :: struct {
+    start: int;
+    end: int;
+    text: string;
+}
+
+// Make the text edits of `list` in `doc` as one undoable step. They are made from the end backwards, so each one's offsets
+// are still right when its turn comes. Returns how many.
+apply_text_edits :: (doc: *Document, list: *Json_Value) -> int {
+    text := contents(view(doc));
+    changes: [..] Text_Change;
+    changes.allocator = temp;
+
+    for *item: list.items {
+        range := Lsp.get(item, "range");
+
+        array_add(*changes, .{ start = Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "start"))), end = Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "end"))), text = copy_string(Lsp.text(Lsp.get(item, "newText")),, temp) });
+    }
+
+    quick_sort(changes, (a: Text_Change, b: Text_Change) -> int {
+        return b.start - a.start;
+    });
+
+    caret := view(doc).cursor;
+
+    begin_group(*doc.edit.buffer);
+
+    for changes {
+        select_range(doc, it.start, it.end);
+        insert_text(view(doc), it.text);
+
+        if it.start < caret caret += it.text.count - (it.end - it.start);
+    }
+
+    end_group(*doc.edit.buffer);
+    select_range(doc, clamp(caret, 0, doc.edit.buffer.length), clamp(caret, 0, doc.edit.buffer.length));
+
+    return changes.count;
 }
 
 // The keys that ask the language server for something. `global_keys` offers each key press.
 language_key :: (ed: *Editor, event: Input_Event) {
     if event.key == .F1 language_request(ed, "textDocument/hover");
     if event.key == .F12 language_request(ed, "textDocument/definition");
-    if event.key == .SPACEBAR && event.mods.ctrl language_request(ed, "textDocument/completion");
+    if event.key == .SPACEBAR && event.mods.ctrl completion_request(ed);
 
     if event.key == .ARROW_LEFT && event.mods.alt && ed.back_path.count {
         doc := open_document(ed, ed.back_path);
+
+        if !doc return;
+
         at := min(ed.back_cursor, doc.edit.buffer.length);
         select_range(doc, at, at);
     }
@@ -252,7 +442,7 @@ format_document :: (ed: *Editor) {
         return;
     }
 
-    formatted, problem := Fmt.format_source(contents(*doc.edit), config);
+    formatted, problem := Fmt.format_source(contents(view(doc)), config);
 
     defer free(formatted);
 
@@ -261,10 +451,10 @@ format_document :: (ed: *Editor) {
         return;
     }
 
-    cursor := doc.edit.cursor;
+    cursor := view(doc).cursor;
 
-    select_all(*doc.edit);
-    insert_text(*doc.edit, formatted);
+    select_all(view(doc));
+    insert_text(view(doc), formatted);
     at := min(cursor, doc.edit.buffer.length);
 
     select_range(doc, at, at);
@@ -274,188 +464,51 @@ format_document :: (ed: *Editor) {
 // The hover text, the completion list and the diagnostics of the document in `pane`. Each shows
 // and hides itself: the panel is declared once.
 language_panel :: (pane: *Pane) {
-    show(pane, (pane: *Pane) -> bool {
-        get(pane.ed.popup_rev);
-        return pane.ed.hover.count > 0;
-    }, (pane: *Pane) {
-        for panel(.{ padding = 8 }) {
-            label(pane.ed, (ed: *Editor) -> string {
-                get(ed.popup_rev);
-                return ed.hover;
-            });
-        }
+    effect(pane, language_popups);
+
+    on_cleanup(pane, (pane: *Pane) {
+        close_popup(pane.ed.hover_popup);
+        close_popup(pane.ed.rename_popup);
+
+        if pane.ed.completion.doc == pane.doc && pane.ed.completion.group == pane.group end_completion(pane.ed);
     });
-
-    show(pane, (pane: *Pane) -> bool {
-        ed := pane.ed;
-        doc := pane.doc;
-
-        get(ed.popup_rev);
-        get(doc.version);
-        get(doc.caret);
-
-        return ed.completion_doc == doc && ed.completion_version == doc.edit.buffer.version && ed.completion_end == doc.edit.cursor;
-    }, completion_panel);
-
-    show(pane, (pane: *Pane) -> bool {
-        get(pane.doc.diagnostics_rev);
-        return pane.doc.diagnostics.items.count > 0;
-    }, diagnostics_panel);
 }
 
-completion_panel :: (pane: *Pane) {
+// Show the hover text as a popup hanging from the caret, and take it down when what it describes is stale. It is made again when
+// the language results, the text or the caret change. The completion list follows the same changes, but it stays open while the
+// user types on in its word.
+language_popups :: (pane: *Pane) {
     ed := pane.ed;
-
-    for panel(.{ padding = 6, height = 160 }) {
-        label("Completion filter (click an item to insert)");
-        text_field(*ed.completion_filter, .{ on_change = handler(ed, (ed: *Editor) {
-            bump(ed.filter_rev);
-        }) });
-
-        for scroll(.{ grow = 1 }) {
-            each(pane, completion_count, completion_key, completion_row);
-        }
-    }
-}
-
-// The items that pass the filter, as indexes into the server's list.
-completion_count :: (pane: *Pane) -> int {
-    ed := pane.ed;
+    doc := pane.doc;
 
     get(ed.popup_rev);
-    get(ed.filter_rev);
+    get(doc.version);
+    get(doc.caret);
+    get(ed.focus_group);
 
-    filter := contents(*ed.completion_filter);
+    // Only the side that has the keyboard has popups.
+    if doc != active_document(ed) || pane.group != peek(ed.focus_group) {
+        if ed.completion.doc == doc && ed.completion.group == pane.group end_completion(ed);
 
-    array_reset(*ed.completion_shown);
-
-    for *item, index: ed.completions.items {
-        if Str.contains(Lsp.text(Lsp.get(item, "label")), filter) array_add(*ed.completion_shown, index);
-    }
-
-    return ed.completion_shown.count;
-}
-
-completion_key :: (pane: *Pane, index: int) -> u64 {
-    item := *pane.ed.completions.items[pane.ed.completion_shown[index]];
-
-    return hash_text(Lsp.text(Lsp.get(item, "label")));
-}
-
-// A completion row keeps its label, not a pointer into the list: the server may send another.
-Completion_Row :: struct {
-    pane: *Pane;
-    label: string;
-}
-
-completion_row :: (pane: *Pane, item: *Each_Item) {
-    shown := *pane.ed.completions.items[pane.ed.completion_shown[peek(item.index)]];
-
-    row := scoped_new(Completion_Row);
-    row.pane = pane;
-    row.label = copy_string(Lsp.text(Lsp.get(shown, "label")));
-    on_cleanup(row, (row: *Completion_Row) {
-        free(row.label.data);
-    });
-
-    list_item(row.label, .{ on_click = handler(row, (row: *Completion_Row) {
-        ed := row.pane.ed;
-
-        for *candidate: ed.completions.items {
-            if Lsp.text(Lsp.get(candidate, "label")) == row.label {
-                apply_completion(ed, row.pane.doc, candidate);
-                return;
-            }
-        }
-    }) });
-}
-
-diagnostics_panel :: (pane: *Pane) {
-    for panel(.{ height = 110, padding = 6 }) {
-        label(pane, (pane: *Pane) -> string {
-            get(pane.doc.diagnostics_rev);
-            return tprint("Diagnostics (%)", pane.doc.diagnostics.items.count);
-        });
-
-        for scroll(.{ grow = 1 }) {
-            each(pane, (pane: *Pane) -> int {
-                get(pane.doc.diagnostics_rev);
-                return pane.doc.diagnostics.items.count;
-            }, diagnostic_key, diagnostic_row);
-        }
-    }
-}
-
-diagnostic_key :: (pane: *Pane, index: int) -> u64 {
-    diagnostic := *pane.doc.diagnostics.items[index];
-    pos := Lsp.read_position(Lsp.get(Lsp.get(diagnostic, "range"), "start"));
-
-    return hash_text(Lsp.text(Lsp.get(diagnostic, "message")), cast(u64) (pos.line * 4096 + pos.character) + 1);
-}
-
-// A diagnostic row keeps where it points, so a click needs nothing from the list.
-Diagnostic_Row :: struct {
-    pane: *Pane;
-    line: int;
-    character: int;
-}
-
-diagnostic_row :: (pane: *Pane, item: *Each_Item) {
-    diagnostic := *pane.doc.diagnostics.items[peek(item.index)];
-    pos := Lsp.read_position(Lsp.get(Lsp.get(diagnostic, "range"), "start"));
-
-    row := scoped_new(Diagnostic_Row);
-    row.pane = pane;
-    row.line = pos.line;
-    row.character = pos.character;
-
-    list_item(tprint("%:%  %", pos.line + 1, pos.character + 1, Lsp.text(Lsp.get(diagnostic, "message"))), .{ on_click = handler(row, (row: *Diagnostic_Row) {
-        doc := row.pane.doc;
-        at := Lsp.byte_offset(contents(*doc.edit), .{ line = row.line, character = row.character });
-        select_range(doc, at, at);
-    }) });
-}
-
-apply_completion :: (ed: *Editor, doc: *Document, item: *Json_Value) {
-    if doc.edit.buffer.version != ed.completion_version return;
-
-    // Additional edits (auto-import) are deliberately not silently dropped.
-    extra := Lsp.get(item, "additionalTextEdits");
-    if extra && extra.items.count {
-        set_status(ed, "Completion needs additional edits; choose a local item");
         return;
     }
 
-    if Lsp.number(Lsp.get(item, "insertTextFormat")) == 2 {
-        set_status(ed, "Snippet completion unsupported");
-        return;
+    close_popup(ed.hover_popup);
+    close_popup(ed.rename_popup);
+
+    if ed.rename_open {
+        ed.rename_popup = caret_popup(ed.ui, view(doc), ed, rename_prompt, .{ style = .{ padding = 8, width = 280 }, on_close = handler(ed, (ed: *Editor) {
+            ed.rename_open = false;
+        }) });
     }
 
-    start := ed.completion_start;
-    end := ed.completion_end;
-    insertion := Lsp.text(Lsp.get(item, "insertText"));
-
-    if !insertion.count insertion = Lsp.text(Lsp.get(item, "label"));
-
-    edit := Lsp.get(item, "textEdit");
-    if edit {
-        range := Lsp.get(edit, "range");
-        if !range {
-            set_status(ed, "Unsupported completion edit");
-            return;
-        }
-
-        text := contents(*doc.edit);
-
-        start = Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "start")));
-        end = Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "end")));
-        insertion = Lsp.text(Lsp.get(edit, "newText"));
+    if ed.hover.count {
+        ed.hover_popup = caret_popup(ed.ui, view(doc), ed, (ed: *Editor) {
+            markdown(ed.hover, theme().popup_width);
+        }, .{ style = .{ padding = 8 } });
     }
 
-    select_range(doc, start, end);
-    insert_text(*doc.edit, insertion);
-    sync_doc(doc);
-    clear_language_popup(ed);
+    completion_sync(pane);
 }
 
 read_format_file :: (path: string) -> string, bool {

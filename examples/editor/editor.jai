@@ -21,15 +21,23 @@
 #import "Extensions/Text_Buffer";
 
 Lsp :: #import,dir "lsp";
+Term :: #import "Extensions/Terminal";
 Str :: #import "String";
 Fmt :: #import "Extensions/Jai_Format";
 
 Re :: #import "Extensions/Regex";
 
 #load "config.jai";
+#load "theme.jai";
 #load "highlight.jai";
 #load "language.jai";
+#load "completion.jai";
+#load "semantic.jai";
 #load "native.jai";
+#load "files.jai";
+#load "hover.jai";
+#load "markdown.jai";
+#load "ui.jai";
 
 // Where a document's caret is, for the status line.
 Doc_Caret :: struct {
@@ -42,14 +50,28 @@ Document :: struct {
     id: u64; // never reused, so a tab can name its document after the list changed
     path: string; // empty for a new unsaved document
     name: string;
-    edit: Text_Edit;
+    edit: Text_Edit; // the text, and the view of group 0
+    views: [..] *Text_Edit; // the views of the groups after the first, by group number less one: they share the text of `edit`. See `view_in`.
     saved_version: int; // the buffer version that is on disk
     lsp_version: int = -1;
     lsp_text: string;
     diagnostics: Json_Value;
     diagnostic_version: int = -1;
     diagnostic_marks: [..] Text_Mark;
+    tokens: [..] Semantic_Run; // the language server's semantic tokens, for the text in `token_text`
+    token_text: string;
+    view: [..] Semantic_Run; // `tokens` moved through the edits since, valid for buffer version `view_version`
+    view_version: int = -1;
+    token_data: [..] int; // the numbers of the last full or delta answer, which the next delta changes
+    token_result_id: string; // the server's name for `token_data`
+    token_uri: string; // the document's URI when it was given
+    tokens_version: int = -1; // the version of the text a full or delta answer described
+    sides: int; // the groups that show it, a bit each by group number
+    side: int; // the group whose view the editor acts on
     close_armed: bool; // closing a document with unsaved changes needs a second request
+    armed_version: int; // the text the first request was about: an edit since then needs a new one
+    disk_text: string; // what the file held when it was last read or written; owned
+    on_disk: bool; // `disk_text` is known: the file was read or written
 
     // What the widgets watch. The signals belong to `scope`, and `sync_doc` keeps them current.
     scope: *Scope;
@@ -66,13 +88,26 @@ Tree_Entry :: struct {
     name: string;
     depth: int;
     is_directory: bool;
+    editing: bool; // not an entry: the row where a name is being typed (a new entry, or the renamed one)
+}
+
+// The most editor groups open at once.
+MAX_GROUPS :: 16;
+
+// What the bar under the title bar is asking.
+Question :: enum {
+    NONE;
+    CLOSE_UNSAVED; // the window was closed while documents have unsaved changes
+    SAVE_OVER; // the file of document `asked_doc` changed since it was read
 }
 
 // Everything the editor shows and remembers.
 Editor :: struct {
     ui: *UI_State;
+    dock: *Dock; // the panes: files, the editor, problems
     config: Config;
     config_file: string;
+    config_problem: string; // why `config_file` did not load; while set, it is not written
     root: string;
     docs: [..] *Document;
     retired: [..] *Document; // closed, kept until a frame has taken their widgets down
@@ -92,7 +127,6 @@ Editor :: struct {
     root_rev: *Signal(int);
     tree_rev: *Signal(int); // the tree rows were listed again
     expanded_rev: *Signal(int);
-    sidebar: *Signal(float);
     line_numbers: *Signal(bool);
     status: *Signal(string);
     search_open: *Signal(bool);
@@ -100,11 +134,20 @@ Editor :: struct {
     query_rev: *Signal(int); // the search text changed
     search_rev: *Signal(int); // the matches were found again
     quick_open_open: *Signal(bool);
+    replace_asked: string; // the existing file the Save As prompt was last asked to replace
     prompt_kind: *Signal(Dialog_Kind);
+    question: *Signal(Question);
+    asked_doc: u64;
+    entry_error: *Signal(string); // what is wrong with the name being typed in the tree; empty for nothing
+    entry_rev: *Signal(int); // a name entry began: the tree shows its row
     popup_rev: *Signal(int); // the hover or completion popups changed
-    filter_rev: *Signal(int); // the completion filter changed
-    tick: *Signal(int); // arms the next poll
-    pane_key: *Memo(u64); // which document the pane shows, and how
+    tick: *Signal(int); // the language server or the watcher started, stopped or changed state: what shows them draws again
+    poll_rev: *Signal(int); // arms the next poll; nothing is drawn from it
+    pane_keys: [MAX_GROUPS] *Memo(u64); // which document each editor group shows, and how
+    shown: [MAX_GROUPS] *Signal(u64); // the id of the document each group shows; 0 for none
+    focus_group: *Signal(int); // the group the keyboard and the file tree act on
+    group_panes: [MAX_GROUPS] Group_Pane;
+    groups: Split_Tree; // how the editor groups are split: its leaves are group numbers
 
     search_query: Text_Edit;
     search_marks: [..] Text_Mark;
@@ -112,31 +155,52 @@ Editor :: struct {
     search_error: string;
 
     quick_open_path: Text_Edit;
+    entry_mode: Entry_Mode; // the name being typed in the tree, if any
+    entry_name: Text_Edit;
+    entry_folder: string; // the folder the new entry goes in, or that holds the renamed one
+    entry_key: u64; // names the editing row in the tree
+    tree_list: *Node; // the file tree's list, to scroll it
+    target_path: string; // the file or folder a context menu or the prompt acts on
+    target_directory: bool;
+    trash_folder: string; // where deleted files go; empty is the system's trash (tests name a folder)
+    menu_actions: [32] Menu_Action; // what the menu bar's items of the native model run
+    palette_runs: [EDITOR_COMMANDS.count] Palette_Run;
+    theme_picks: [MAX_THEMES] Theme_Pick; // what the theme picker's lines run
+    terminal: Term.Session; // the integrated terminal's shell and screen
+    terminal_started: bool;
+    terminal_ended: bool; // its shell exited: the next use starts another
+    problems: [..] Problem; // the diagnostics of every open document, listed for the problems pane
 
     language: Lsp.Client;
+    token_types: [..] string; // the server's legend of semantic token types and modifiers
+    token_modifiers: [..] string;
     hover: string;
     hover_doc: *Document;
     hover_cursor: int;
+    rename_open: bool; // the rename prompt is showing at the caret
+    rename_field: Text_Edit; // the new name being typed
+    rename_popup: Popup;
+    mouse_hover: Mouse_Hover; // what the pointer rests on
+    hover_popup: Popup; // the hover text, as a popup at the caret
     hover_version: int;
-    completions: Json_Value;
-    completion_doc: *Document;
-    completion_version: int;
-    completion_start: int;
-    completion_end: int;
-    completion_filter: Text_Edit;
-    completion_shown: [..] int; // indexes into `completions.items` that pass the filter
+    completion: Completion; // the open completion list and the request for the next
     back_path: string;
     back_cursor: int;
 }
 
 // Create the signals the widgets read. It needs the UI that will show them to be current.
 init_state :: (ed: *Editor) {
+    ed.dock = create_dock(ed.ui);
     ed.active = signal(0);
+    ed.focus_group = signal(0);
+    ed.groups = split_tree(0);
+
+    for 0..MAX_GROUPS - 1 ed.shown[it] = signal(cast(u64) 0);
+
     ed.docs_rev = signal(0);
     ed.root_rev = signal(0);
     ed.tree_rev = signal(0);
     ed.expanded_rev = signal(0);
-    ed.sidebar = signal(ed.config.sidebar_width);
     ed.line_numbers = signal(ed.config.line_numbers);
     ed.status = signal("");
     ed.search_open = signal(false);
@@ -145,19 +209,21 @@ init_state :: (ed: *Editor) {
     ed.search_rev = signal(0);
     ed.quick_open_open = signal(false);
     ed.prompt_kind = signal(Dialog_Kind.OPEN);
+    ed.question = signal(Question.NONE);
+    ed.entry_error = signal("");
+    ed.entry_rev = signal(0);
     ed.popup_rev = signal(0);
-    ed.filter_rev = signal(0);
     ed.tick = signal(0);
+    ed.poll_rev = signal(0);
 
     // The settings that are saved on exit follow the signals that change them.
     effect(ed, (ed: *Editor) {
-        ed.config.sidebar_width = get(ed.sidebar);
         ed.config.line_numbers = get(ed.line_numbers);
     });
 
     // The poll of the watcher and the language server: one timer at a time, armed again by `poll_tick`.
     effect(ed, (ed: *Editor) {
-        get(ed.tick);
+        get(ed.poll_rev);
 
         if ed.next_poll > 0 after(ed.next_poll, handler(ed, poll_tick));
     });
@@ -172,9 +238,10 @@ open_editor :: (ed: *Editor, ui: *UI_State, root: string, file: string = "", lan
 
     ed.ui = ui;
     ed.config_file = copy_string(config_path());
-    ed.config = load_config(ed.config_file);
+    load_settings(ed);
     ed.root = copy_string(root);
-    set_theme(default_theme(ifx ed.config.theme == "light" then Theme_Mode.LIGHT else Theme_Mode.DARK));
+    set_theme(saved_theme(ed.config.theme));
+    set_zoom(ui, ed.config.ui_zoom);
     init_state(ed);
 
     ed.watcher_initialized = init(*ed.watcher, on_file_change, ed);
@@ -189,9 +256,33 @@ open_editor :: (ed: *Editor, ui: *UI_State, root: string, file: string = "", lan
     else set_status(ed, "Starting jailsp");
 
     if file.count open_document(ed, file);
+    if ed.config_problem.count set_status(ed, tprint("Settings not saved: %", ed.config_problem));
 
-    plan_poll(ed);
-    bump(ed.tick);
+    restart_poll(ed);
+}
+
+// Read the settings from `ed.config_file` into `ed`.
+load_settings :: (ed: *Editor) {
+    config, problem := load_config(ed.config_file);
+
+    ed.config = config;
+    ed.config_problem = copy_string(problem);
+}
+
+// Write the settings, naming the folder the editor is on. Nothing is written when the file did not load at the start,
+// since the settings in memory are then not the user's, or when it cannot be loaded now. Returns what kept the file
+// from being written, in temporary storage; empty when nothing did.
+save_settings :: (ed: *Editor) -> problem: string {
+    if ed.config_problem.count return ed.config_problem;
+
+    last := ed.config.last_root;
+
+    ed.config.last_root = ed.root;
+    problem := save_config(ed.config, ed.config_file);
+
+    ed.config.last_root = last;
+
+    return problem;
 }
 
 // Release everything the editor owns outside the UI. Free the UI first: its widgets point at the
@@ -200,15 +291,19 @@ close_editor :: (ed: *Editor) {
     Lsp.stop(*ed.language);
     free(ed.hover);
     free(ed.back_path);
-    free_json(*ed.completions);
-    free(*ed.completion_filter);
-    array_free(ed.completion_shown);
+    free(ed.replace_asked);
+    free_completion(ed);
+    free(*ed.rename_field);
+    free_mouse_hover(ed);
 
     if ed.watcher_initialized deinit(*ed.watcher);
 
-    ed.config.last_root = ed.root;
-    save_config(ed.config, ed.config_file);
-    ed.config.last_root = string.{};
+    unsaved := save_settings(ed);
+
+    // The window is gone by now, so this goes to the terminal.
+    if unsaved.count log_error("Settings not saved: %", unsaved);
+
+    free(*ed.groups);
 
     for ed.docs release_document(it);
     for ed.retired release_document(it);
@@ -221,11 +316,29 @@ close_editor :: (ed: *Editor) {
 
     array_free(ed.expanded);
     array_free(ed.search_marks);
+
+    for ed.problems {
+        free(it.message.data);
+        free(it.file.data);
+    }
+
+    array_free(ed.problems);
+    if ed.terminal_started Term.close_session(*ed.terminal);
+
+    free(ed.target_path.data);
     free(*ed.search_query);
     free(*ed.quick_open_path);
+    free(*ed.entry_name);
+    free(ed.entry_folder.data);
     free(ed.config_file.data);
+    free(ed.config_problem.data);
     free(ed.root.data);
     free(ed.search_error.data);
+    for ed.token_types free(it.data);
+    for ed.token_modifiers free(it.data);
+
+    array_free(ed.token_types);
+    array_free(ed.token_modifiers);
     free_json(*ed.config);
 }
 
@@ -263,6 +376,32 @@ find_document :: (ed: *Editor, id: u64) -> *Document {
     return null;
 }
 
+// Whether the document has a tab in `group`.
+in_group :: (doc: *Document, group: int) -> bool {
+    return (doc.sides & (1 << group)) != 0;
+}
+
+// The view of the document in `group`: its own caret, selection and scroll position over the shared text. A group's
+// first view is made when it is asked for.
+view_in :: (doc: *Document, group: int) -> *Text_Edit {
+    if group <= 0 return *doc.edit;
+
+    while doc.views.count < group array_add(*doc.views, cast(*Text_Edit) null);
+
+    if !doc.views[group - 1] {
+        view := New(Text_Edit);
+        share_text(view, *doc.edit);
+        doc.views[group - 1] = view;
+    }
+
+    return doc.views[group - 1];
+}
+
+// The view the editor acts on: the one in the group that last had the keyboard for this document.
+view :: (doc: *Document) -> *Text_Edit {
+    return view_in(doc, doc.side);
+}
+
 // Whether the document has changes that are not on disk.
 is_dirty :: (doc: *Document) -> bool {
     return doc.edit.buffer.version != doc.saved_version;
@@ -274,7 +413,7 @@ sync_doc :: (doc: *Document) {
     if !doc.version return;
 
     doc.close_armed = doc.close_armed && is_dirty(doc);
-    line, col := caret_position(*doc.edit);
+    line, col := caret_position(view(doc));
 
     set(doc.version, doc.edit.buffer.version);
     set(doc.dirty, is_dirty(doc));
@@ -283,8 +422,8 @@ sync_doc :: (doc: *Document) {
 
 // Select the bytes `start` to `end` of the document and show them.
 select_range :: (doc: *Document, start: int, end: int) {
-    move_caret(*doc.edit, start);
-    move_caret(*doc.edit, end, true);
+    move_caret(view(doc), start);
+    move_caret(view(doc), end, true);
     sync_doc(doc);
 }
 
@@ -298,9 +437,17 @@ open_document :: (ed: *Editor, path: string) -> *Document {
 
     for doc, i: ed.docs {
         if doc.path == full {
-            set(ed.active, i);
+            show_document(ed, i);
             return doc;
         }
+    }
+
+    text, ok := read_entire_file(full);
+
+    // What is there and cannot be read is not a new file.
+    if !ok && file_exists(full) {
+        set_status(ed, tprint("Could not read %", full));
+        return null;
     }
 
     entered := enter_ui(ed);
@@ -313,6 +460,8 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     doc.id = ed.next_doc_id;
     doc.path = copy_string(full);
     doc.name = copy_string(file_name_of(full));
+    doc.sides = 1 << peek(ed.focus_group);
+    doc.side = peek(ed.focus_group);
 
     doc.scope = scope();
     push_scope(doc.scope);
@@ -322,10 +471,9 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     doc.diagnostics_rev = signal(0);
     pop_scope();
 
-    text, ok := read_entire_file(full);
-
     if ok {
         set_contents(*doc.edit, text);
+        note_disk(doc, text);
         free(text.data);
     } else {
         set_status(ed, tprint("New file %", full));
@@ -334,22 +482,151 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     doc.saved_version = doc.edit.buffer.version;
     sync_doc(doc);
     array_add(*ed.docs, doc);
-    set(ed.active, ed.docs.count - 1);
     bump(ed.docs_rev);
+    show_document(ed, ed.docs.count - 1);
 
     return doc;
 }
 
-// Write the active document to disk.
+// Keep the open documents of every group in the configuration. Call it with `save_layout`, with the UI alive.
+save_group_files :: (ed: *Editor) {
+    free_json(*ed.config.group_files);
+    free(ed.config.files_root.data);
+    ed.config.files_root = copy_string(ed.root);
+
+    entries: [..] Group_Files;
+
+    for group: split_leaves(*ed.groups) {
+        entry := array_add(*entries);
+        entry.group = group;
+
+        files: [..] string;
+
+        for ed.docs {
+            if !it.path.count || !in_group(it, group) continue;
+
+            relative, inside := Fs.relative_to(it.path, ed.root);
+            name := copy_string(ifx inside then relative else it.path);
+
+            array_add(*files, name);
+            if peek(ed.shown[group]) == it.id entry.active = copy_string(name);
+        }
+
+        entry.files = files;
+    }
+
+    ed.config.group_files = entries;
+}
+
+// Open the documents the configuration kept in each group of the restored split. A file that is gone is skipped, a group
+// left with no tab closes (so a configuration without files, or saved for another folder, gives one group), and the first
+// group has the keyboard.
+restore_documents :: (ed: *Editor) {
+    before := active_document(ed);
+
+    // A file opened before the split was loaded may be on a group the split does not have.
+    for doc, index: ed.docs {
+        for group: 0..MAX_GROUPS - 1 {
+            if !split_has(*ed.groups, group) doc.sides &= ~(1 << group);
+        }
+
+        if !doc.sides show_document(ed, index, split_leaves(*ed.groups)[0]);
+    }
+
+    if ed.config.group_files.count && absolute_path(ed.config.files_root) == absolute_path(ed.root) {
+        for entry: ed.config.group_files {
+            if !split_has(*ed.groups, entry.group) continue;
+
+            set(ed.focus_group, entry.group);
+
+            active: *Document;
+
+            for file: entry.files {
+                full := ifx is_absolute(file) then file else tprint("%/%", ed.root, file);
+
+                if !file_exists(full) continue;
+
+                doc := open_document(ed, full);
+
+                if !doc continue;
+
+                if !in_group(doc, entry.group) {
+                    for ed.docs if it == doc show_document(ed, it_index, entry.group);
+                }
+
+                if file == entry.active active = doc;
+            }
+
+            if active {
+                for ed.docs if it == active show_document(ed, it_index, entry.group);
+            }
+        }
+    }
+
+    leaves: [..] int;
+    leaves.allocator = temp;
+    for split_leaves(*ed.groups) array_add(*leaves, it);
+
+    for leaves close_if_empty(ed, it);
+
+    first := split_leaves(*ed.groups)[0];
+
+    set(ed.focus_group, first);
+
+    // A file named on the command line stays the one in front.
+    shown := find_document(ed, peek(ed.shown[first]));
+    if before shown = before;
+
+    if shown {
+        for ed.docs if it == shown show_document(ed, it_index);
+    }
+}
+
+// Remember what the file of `doc` holds, to see later whether someone else changed it.
+note_disk :: (doc: *Document, text: string) {
+    free(doc.disk_text);
+    doc.disk_text = copy_string(text);
+    doc.on_disk = true;
+}
+
+// Whether writing `doc` would lose a change made to its file by someone else: the file exists and
+// does not hold what was last read or written, nor what would be written. A file that is gone has
+// nothing to lose.
+changed_outside :: (doc: *Document) -> bool {
+    if !doc.path.count || !file_exists(doc.path) return false;
+
+    text, ok := read_entire_file(doc.path);
+
+    if !ok return true;
+
+    defer free(text.data);
+
+    if text == contents(*doc.edit) return false;
+
+    return !doc.on_disk || text != doc.disk_text;
+}
+
+// Write the active document to disk. When its file changed outside the editor, ask first and
+// return false.
 save_document :: (ed: *Editor) -> bool {
     doc := active_document(ed);
     if !doc return false;
 
     if !doc.path.count {
-        set_status(ed, "Open a path with Cmd+O first");
+        set_status(ed, "This file has no path to save to");
         return false;
     }
 
+    if changed_outside(doc) {
+        ask_save_over(ed, doc);
+        return false;
+    }
+
+    return write_document(ed, doc);
+}
+
+// Write `doc` over whatever its file holds.
+write_document :: (ed: *Editor, doc: *Document) -> bool {
     text := contents(*doc.edit);
 
     if !write_entire_file(doc.path, text) {
@@ -357,6 +634,7 @@ save_document :: (ed: *Editor) -> bool {
         return false;
     }
 
+    note_disk(doc, text);
     doc.saved_version = doc.edit.buffer.version;
     sync_doc(doc);
     sync_language(ed);
@@ -368,17 +646,127 @@ save_document :: (ed: *Editor) -> bool {
     return true;
 }
 
+// Take the file's text in place of the document's.
+reload_document :: (ed: *Editor, doc: *Document) {
+    text, ok := read_entire_file(doc.path);
+
+    if !ok {
+        set_status(ed, tprint("Could not read %", doc.path));
+        return;
+    }
+
+    defer free(text.data);
+
+    replace_text(doc, text);
+    set_status(ed, tprint("Reloaded %", doc.name));
+}
+
+// Put the file's `text` in `doc`, keeping each view's caret where it was.
+replace_text :: (doc: *Document, text: string) {
+    note_disk(doc, text);
+
+    if text != contents(*doc.edit) {
+        cursors: [..] int;
+        cursors.allocator = temp;
+        array_add(*cursors, doc.edit.cursor);
+
+        for view: doc.views array_add(*cursors, ifx view then view.cursor else 0);
+
+        set_contents(*doc.edit, text);
+        move_caret(*doc.edit, min(cursors[0], doc.edit.buffer.length));
+
+        for view, index: doc.views if view move_caret(view, min(cursors[index + 1], doc.edit.buffer.length));
+
+    }
+
+    doc.saved_version = doc.edit.buffer.version;
+    sync_doc(doc);
+}
+
+// --- Questions before something is lost ---
+
+ask_save_over :: (ed: *Editor, doc: *Document) {
+    ed.asked_doc = doc.id;
+    set(ed.question, Question.SAVE_OVER);
+}
+
+// The window is being closed. True when nothing would be lost; otherwise ask, and keep it open.
+may_close_window :: (ed: *Editor) -> bool {
+    for ed.docs if is_dirty(it) {
+        set(ed.question, Question.CLOSE_UNSAVED);
+        return false;
+    }
+
+    return true;
+}
+
+// "Save all": write every changed document, then close. A document whose file changed outside is
+// asked about instead, and one that cannot be written keeps the window open.
+save_all_and_close :: (ed: *Editor) {
+    set(ed.question, Question.NONE);
+
+    for ed.docs {
+        if !is_dirty(it) continue;
+
+        if it.path.count && changed_outside(it) {
+            show_document(ed, it_index);
+            ask_save_over(ed, it);
+            return;
+        }
+
+        if !it.path.count || !write_document(ed, it) {
+            show_document(ed, it_index);
+            set_status(ed, tprint("Could not save %, so the editor stays open", it.name));
+            return;
+        }
+    }
+
+    close(ed.ui, MAIN_WINDOW);
+}
+
+discard_and_close :: (ed: *Editor) {
+    set(ed.question, Question.NONE);
+    close(ed.ui, MAIN_WINDOW);
+}
+
+// The answer to "the file changed outside": overwrite it, or take its text.
+answer_save_over :: (ed: *Editor, overwrite: bool) {
+    set(ed.question, Question.NONE);
+
+    for ed.docs if it.id == ed.asked_doc {
+        if overwrite write_document(ed, it);
+        else reload_document(ed, it);
+
+        return;
+    }
+}
+
 // Close the active tab; a document with unsaved changes asks for a second request. The document is
 // kept until the frame that takes its widgets down has run: see `reap_documents`.
 close_active :: (ed: *Editor) {
     doc := active_document(ed);
     if !doc return;
 
-    if is_dirty(doc) && !doc.close_armed {
+    // A document shown on both sides keeps its other tab.
+    if close_tab_of_group(ed, doc) return;
+
+    if is_dirty(doc) && (!doc.close_armed || doc.armed_version != doc.edit.buffer.version) {
         doc.close_armed = true;
+        doc.armed_version = doc.edit.buffer.version;
         set_status(ed, tprint("% has unsaved changes: close again to discard them", doc.name));
         return;
     }
+
+    close_document(ed, doc);
+}
+
+// Close `doc` whatever state it is in, and keep the same tab shown when it was another one.
+close_document :: (ed: *Editor, doc: *Document) {
+    index := -1;
+
+    for ed.docs if it == doc index = it_index;
+
+    if index < 0 return;
 
     if doc.lsp_version >= 0 {
         Lsp.cancel_document(*ed.language, Lsp.uri(doc.path));
@@ -387,14 +775,321 @@ close_active :: (ed: *Editor) {
 
     clear_language_popup(ed);
 
-    index := get(ed.active);
-
     array_ordered_remove_by_index(*ed.docs, index);
     doc.retired_at = ed.ui.reactive.flush_id;
     array_add(*ed.retired, doc);
-
-    set(ed.active, max(min(index, ed.docs.count - 1), 0));
     bump(ed.docs_rev);
+
+    for group: 0..MAX_GROUPS - 1 {
+        if !in_group(doc, group) continue;
+
+        leave_group(ed, doc, group, index);
+        close_if_empty(ed, group);
+    }
+
+    doc.sides = 0;
+    refresh_active(ed);
+}
+
+// Take the tab of `doc` out of `group`, which shows its nearest tab to the left, or the first it has left. `index` is
+// where `doc` was in the list, when it has left it.
+leave_group :: (ed: *Editor, doc: *Document, group: int, index: int) {
+    doc.sides &= ~(1 << group);
+
+    // The caret in use is that of a group that still has the document.
+    if doc.side == group for 0..MAX_GROUPS - 1 if in_group(doc, it) {
+        doc.side = it;
+        break;
+    }
+
+    if peek(ed.shown[group]) != doc.id return;
+
+    next: u64;
+
+    for ed.docs if it != doc && in_group(it, group) && (it_index < index || !next) next = it.id;
+
+    set(ed.shown[group], next);
+}
+
+// A group that has just lost its last tab closes and the split around it collapses, so the group beside it takes the
+// room. The keyboard goes to that group when the closed one had it. The last group stays.
+close_if_empty :: (ed: *Editor, group: int) {
+    if group_has_documents(ed, group) return;
+
+    next := split_remove(*ed.groups, group);
+
+    if next >= 0 && peek(ed.focus_group) == group set(ed.focus_group, next);
+}
+
+// Show the document at `index` of `ed.docs` in `group` and give that group the keyboard. Without a group it is the one that
+// has the keyboard, or the side the document is on. Every place that picks a tab comes here.
+show_document :: (ed: *Editor, index: int, group: int = -1) {
+    if index < 0 || index >= ed.docs.count return;
+
+    doc := ed.docs[index];
+    before := active_document(ed);
+    target := group;
+
+    if target < 0 {
+        target = peek(ed.focus_group);
+
+        if !in_group(doc, target) {
+            for split_leaves(*ed.groups) if in_group(doc, it) {
+                target = it;
+                break;
+            }
+        }
+    }
+
+    doc.sides |= 1 << target;
+    doc.side = target;
+
+    set(ed.shown[target], doc.id);
+    set(ed.focus_group, target);
+    set(ed.active, index);
+
+    // A popup belongs to the text it was made for.
+    if before != doc clear_language_popup(ed);
+}
+
+// Make `ed.active` the document the focused group shows. The documents may have moved in the list.
+refresh_active :: (ed: *Editor) {
+    group := peek(ed.focus_group);
+    id := peek(ed.shown[group]);
+
+    for ed.docs if it.id == id {
+        set(ed.active, it_index);
+        return;
+    }
+
+    // The focused group shows nothing: another group's document has the keyboard, or there is none.
+    for other: split_leaves(*ed.groups) {
+        shown := peek(ed.shown[other]);
+
+        for ed.docs if it.id == shown {
+            set(ed.focus_group, other);
+            set(ed.active, it_index);
+            return;
+        }
+    }
+
+    set(ed.active, 0);
+}
+
+group_has_documents :: (ed: *Editor, group: int) -> bool {
+    for ed.docs if in_group(it, group) return true;
+
+    return false;
+}
+
+// A new empty group on the side `zone` names of `group`, with the keyboard. Returns its number, or -1 when there are
+// already as many groups as there can be.
+add_group :: (ed: *Editor, group: int, zone: Drop_Zone) -> int {
+    fresh := -1;
+
+    for 0..MAX_GROUPS - 1 if !split_has(*ed.groups, it) {
+        fresh = it;
+        break;
+    }
+
+    if fresh < 0 || !split_leaf(*ed.groups, group, zone, fresh) {
+        set_status(ed, tprint("At most % editor groups fit", MAX_GROUPS));
+        return -1;
+    }
+
+    set(ed.focus_group, fresh);
+
+    return fresh;
+}
+
+// Open a group beside the one that has the keyboard, on the side `zone` names, and show the active document in it as well:
+// the tab stays where it is, and both groups edit the same text.
+split_active :: (ed: *Editor, zone: Drop_Zone) {
+    fresh := add_group(ed, peek(ed.focus_group), zone);
+
+    if fresh < 0 return;
+
+    doc := active_document(ed);
+
+    if doc for ed.docs if it == doc show_document(ed, it_index, fresh);
+}
+
+// Split the group that has the keyboard: the new group is on its right.
+split_editor :: (ed: *Editor) {
+    split_active(ed, .RIGHT);
+}
+
+// Split the group that has the keyboard: the new group is under it.
+split_editor_down :: (ed: *Editor) {
+    split_active(ed, .BOTTOM);
+}
+
+documents_in :: (ed: *Editor, group: int) -> int {
+    count := 0;
+
+    for ed.docs if in_group(it, group) count += 1;
+
+    return count;
+}
+
+// Send the active tab to the next group, the one after the group that has the keyboard in the split's order, or to a new
+// group on its right when there is only one.
+move_to_other_group :: (ed: *Editor) {
+    doc := active_document(ed);
+
+    if !doc return;
+
+    groups := split_leaves(*ed.groups);
+    from := peek(ed.focus_group);
+    to := from;
+
+    for groups if it == from to = groups[(it_index + 1) % groups.count];
+
+    if to == from to = add_group(ed, from, .RIGHT);
+
+    if to >= 0 move_tab(ed, doc, from, to);
+}
+
+// Move the tab of `doc` from group `from` to group `to`. The document stays in the other groups that show it. A group left
+// with no tab closes.
+move_tab :: (ed: *Editor, doc: *Document, from: int, to: int) {
+    for ed.docs if it == doc show_document(ed, it_index, to);
+
+    if from != to && in_group(doc, from) {
+        index := 0;
+
+        for ed.docs if it == doc index = it_index;
+
+        leave_group(ed, doc, from, index);
+        close_if_empty(ed, from);
+    }
+
+    bump(ed.docs_rev);
+}
+
+// Move the tab of `doc` from the group `from` to `group`, in front of the tab `before` (0: after the last one of that group).
+// A tab dragged inside its strip keeps its group and only changes place.
+drop_document :: (ed: *Editor, doc: *Document, from: int, group: int, before: u64) {
+    if from != group move_tab(ed, doc, from, group);
+    else for ed.docs if it == doc show_document(ed, it_index, group);
+
+    place_document(ed, doc, before);
+}
+
+// A tab dropped on the text of `group`: in the middle it joins the group; on an edge it gets a group of its own beside
+// this one, on that side.
+drop_on_group :: (ed: *Editor, doc: *Document, from: int, group: int, zone: Drop_Zone) {
+    target := group;
+
+    if zone != .CENTER {
+        // The only tab of a group dropped on its own edge has nothing left to split from.
+        if from == group && documents_in(ed, group) == 1 return;
+
+        target = add_group(ed, group, zone);
+
+        if target < 0 return;
+    }
+
+    drop_document(ed, doc, from, target, 0);
+}
+
+// Move `doc` in the tab order to the front of the tab `before`, or after the last tab of its group when `before` is 0.
+place_document :: (ed: *Editor, doc: *Document, before: u64) {
+    from := -1;
+
+    for ed.docs if it == doc from = it_index;
+
+    if from < 0 || doc.id == before return;
+
+    array_ordered_remove_by_index(*ed.docs, from);
+
+    at := ed.docs.count;
+
+    if before {
+        for ed.docs if it.id == before at = it_index;
+    } else {
+        at = 0;
+
+        for ed.docs if in_group(it, doc.side) at = it_index + 1;
+    }
+
+    array_insert_at(*ed.docs, doc, at);
+    bump(ed.docs_rev);
+    refresh_active(ed);
+}
+
+// Close the group that has the keyboard. Its tabs go to the group that takes its room. The last group stays.
+close_group :: (ed: *Editor) {
+    group := peek(ed.focus_group);
+    beside := split_remove(*ed.groups, group);
+
+    if beside < 0 return;
+
+    for doc, index: ed.docs {
+        if !in_group(doc, group) continue;
+
+        if !in_group(doc, beside) show_document(ed, index, beside);
+
+        leave_group(ed, doc, group, index);
+    }
+
+    bump(ed.docs_rev);
+    set(ed.focus_group, beside);
+    refresh_active(ed);
+}
+
+// Take the tab of the active document out of the group that has the keyboard, when another group shows it too. Returns
+// whether it did.
+close_tab_of_group :: (ed: *Editor, doc: *Document) -> bool {
+    group := peek(ed.focus_group);
+    other := -1;
+
+    for 0..MAX_GROUPS - 1 if it != group && in_group(doc, it) {
+        other = it;
+        break;
+    }
+
+    if other < 0 || !in_group(doc, group) return false;
+
+    index := 0;
+
+    for ed.docs if it == doc index = it_index;
+
+    leave_group(ed, doc, group, index);
+    doc.side = other;
+    bump(ed.docs_rev);
+    set(ed.focus_group, group);
+    close_if_empty(ed, group);
+    refresh_active(ed);
+
+    return true;
+}
+
+// Close every tab but the active one that has no unsaved changes.
+close_others :: (ed: *Editor) {
+    keep := active_document(ed);
+    kept := 0;
+
+    for < ed.docs {
+        if it == keep continue;
+
+        if is_dirty(it) kept += 1;
+        else close_document(ed, it);
+    }
+
+    if kept set_status(ed, tprint("% tabs with unsaved changes stay open", kept));
+}
+
+// Close every tab that has no unsaved changes.
+close_all :: (ed: *Editor) {
+    kept := 0;
+
+    for < ed.docs {
+        if is_dirty(it) kept += 1;
+        else close_document(ed, it);
+    }
+
+    if kept set_status(ed, tprint("% tabs with unsaved changes stay open", kept));
 }
 
 // Free the documents that were closed before the last flush: by now the widgets that showed them
@@ -425,464 +1120,6 @@ set_status :: (ed: *Editor, text: string) {
 set_search_query :: (ed: *Editor, text: string) {
     set_contents(*ed.search_query, text);
     bump(ed.query_rev);
-}
-
-// Replace the completion filter.
-set_completion_filter :: (ed: *Editor, text: string) {
-    set_contents(*ed.completion_filter, text);
-    bump(ed.filter_rev);
-}
-
-// Declare the whole editor. It runs once.
-build :: (ed: *Editor) {
-    ed.ui.on_key = .{ global_keys, ed };
-
-    ed.pane_key = memo(ed, (ed: *Editor) -> u64 {
-        doc := active_document(ed);
-        if !doc return 0;
-
-        return doc.id * 2 + (ifx get(ed.line_numbers) then cast(u64) 1 else cast(u64) 0);
-    });
-
-    for column() {
-        for pane: split(.HORIZONTAL, ed.sidebar, .{ min = 140 }) {
-            if pane == 0 file_tree(ed);
-            else editor_pane(ed);
-        }
-
-        show(ed, (ed: *Editor) -> bool {
-            return get(ed.quick_open_open);
-        }, quick_open_overlay);
-    }
-}
-
-// Shortcuts that work wherever the focus is: Cmd or Ctrl with S, W, O, F, L, and the language keys.
-// It sees keys before the focused widget and returns true for the ones it used.
-global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
-    ed := cast(*Editor) data;
-
-    if event.kind != .KEY || event.repeat return false;
-
-    if primary_held(event.mods) {
-        if event.key == {
-            case cast(Key_Code) #char "S";
-                if event.mods.shift request_path(ed, ui, .SAVE);
-                else save_document(ed);
-
-                return true;
-            case cast(Key_Code) #char "W";
-                close_active(ed);
-                return true;
-            case cast(Key_Code) #char "O";
-                request_path(ed, ui, ifx event.mods.shift then .FOLDER else .OPEN);
-                return true;
-            case cast(Key_Code) #char "F";
-                if event.mods.shift format_document(ed);
-                else set(ed.search_open, !peek(ed.search_open));
-
-                return true;
-            case cast(Key_Code) #char "L";
-                set(ed.line_numbers, !peek(ed.line_numbers));
-                return true;
-        }
-    }
-
-    if event.key == .ESCAPE {
-        set(ed.search_open, false);
-        set(ed.quick_open_open, false);
-        clear_language_popup(ed);
-    }
-
-    language_key(ed, event);
-
-    return false;
-}
-
-// The path prompt that stands in for a native open dialog.
-quick_open_overlay :: (ed: *Editor) {
-    t := theme();
-
-    for column(.{ padding = 60, align = .CENTER }) {
-        for panel(.{ padding = 12, gap = 8, width = 520, radius = t.radius, border = 1, border_color = t.outline }) {
-            label(ed, (ed: *Editor) -> string {
-                kind := get(ed.prompt_kind);
-
-                if kind == .SAVE return "Save as (absolute, or relative to the folder)";
-                if kind == .FOLDER return "Open folder";
-
-                return "Open file (absolute, or relative to the folder)";
-            }, .{ muted = true });
-
-            text_field(*ed.quick_open_path, .{ placeholder = "path/to/file.jai", on_submit = handler(ed, submit_prompt) });
-        }
-    }
-}
-
-submit_prompt :: (ed: *Editor) {
-    path := contents(*ed.quick_open_path);
-    if !path.count return;
-
-    if use_selected_path(ed, peek(ed.prompt_kind), path) {
-        set(ed.quick_open_open, false);
-        set_contents(*ed.quick_open_path, "");
-    }
-}
-
-// The file tree, one row per entry. Rows are built as they scroll into view.
-file_tree :: (ed: *Editor) {
-    for panel(.{ grow = 1 }) {
-        label(ed, (ed: *Editor) -> string {
-            get(ed.root_rev);
-            return file_name_of(ed.root);
-        }, .{ muted = true, padding = 8 });
-
-        // Only the rows in view exist, so a folder of ten thousand files costs what a screenful does.
-        virtual_list(ed, tree_count, tree_key, tree_row, .{ style = .{ grow = 1, padding = 4 } });
-    }
-}
-
-// What a tree row needs after it was built. Its path is a copy: the tree is listed again freely.
-Tree_Row :: struct {
-    ed: *Editor;
-    path: string;
-    depth: int;
-    is_directory: bool;
-    selected: *Memo(bool);
-    expanded: *Memo(bool);
-}
-
-tree_count :: (ed: *Editor) -> int {
-    get(ed.tree_rev);
-    if ed.tree_dirty rebuild_tree(ed);
-
-    return ed.tree.count;
-}
-
-tree_key :: (ed: *Editor, index: int) -> u64 {
-    entry := ed.tree[index];
-
-    return hash_text(entry.path, ifx entry.is_directory then cast(u64) 7 else cast(u64) 3);
-}
-
-tree_row :: (ed: *Editor, item: *Each_Item) {
-    entry := ed.tree[peek(item.index)];
-
-    row := scoped_new(Tree_Row);
-    row.ed = ed;
-    row.path = copy_string(entry.path);
-    row.depth = entry.depth;
-    row.is_directory = entry.is_directory;
-    on_cleanup(row, (row: *Tree_Row) {
-        free(row.path.data);
-    });
-
-    // A memo tells its reader only when the answer changed, so one tab switch or one folder toggle
-    // updates the rows it affects and no others.
-    row.selected = memo(row, (row: *Tree_Row) -> bool {
-        doc := active_document(row.ed);
-        return doc != null && doc.path == row.path;
-    });
-
-    row.expanded = memo(row, (row: *Tree_Row) -> bool {
-        get(row.ed.expanded_rev);
-        return is_expanded(row.ed, row.path);
-    });
-
-    options := List_Item_Options.{ indent = row.depth * 14.0, on_click = handler(row, tree_click) };
-    node := list_item("", row.selected, options);
-
-    bind(node, row, (row: *Tree_Row, node: *Node) {
-        prefix := ifx row.is_directory then (ifx get(row.expanded) then "v " else "> ") else "  ";
-        text := tprint("%%", prefix, file_name_of(row.path));
-
-        set_text(node, text);
-        set_label(node, text);
-    });
-}
-
-tree_click :: (row: *Tree_Row) {
-    if row.is_directory toggle_directory(row.ed, row.path);
-    else open_document(row.ed, row.path);
-}
-
-// Tabs, the search bar, the text and the status line.
-editor_pane :: (ed: *Editor) {
-    for column(.{ grow = 1 }) {
-        for tab_bar() {
-            each(ed, tab_count, tab_key, tab_row);
-        }
-
-        pane_region(ed);
-
-        status_line(ed);
-    }
-}
-
-// What a tab needs: its document by id, which stays right when the list changes.
-Tab_Data :: struct {
-    ed: *Editor;
-    id: u64;
-}
-
-tab_count :: (ed: *Editor) -> int {
-    get(ed.docs_rev);
-    return ed.docs.count;
-}
-
-// A tab is rebuilt when its document is renamed: the caption is made once.
-tab_key :: (ed: *Editor, index: int) -> u64 {
-    doc := ed.docs[index];
-
-    return hash_text(doc.name, doc.id);
-}
-
-tab_row :: (ed: *Editor, item: *Each_Item) {
-    doc := ed.docs[peek(item.index)];
-
-    data := scoped_new(Tab_Data);
-    data.ed = ed;
-    data.id = doc.id;
-
-    options := Tab_Options.{ closable = true, on_select = handler(data, tab_select), on_close = handler(data, tab_close) };
-
-    active := memo(data, (data: *Tab_Data) -> bool {
-        doc := find_document(data.ed, data.id);
-        return doc != null && doc == active_document(data.ed);
-    });
-
-    dirty := memo(data, (data: *Tab_Data) -> bool {
-        doc := find_document(data.ed, data.id);
-        return doc != null && get(doc.dirty);
-    });
-
-    tab(doc.name, active, dirty, options);
-}
-
-tab_select :: (data: *Tab_Data) {
-    for data.ed.docs if it.id == data.id set(data.ed.active, it_index);
-}
-
-tab_close :: (data: *Tab_Data) {
-    for data.ed.docs {
-        if it.id == data.id {
-            set(data.ed.active, it_index);
-            close_active(data.ed);
-            return;
-        }
-    }
-}
-
-// The part of the editor that follows the active document. It is built again when the document
-// changes or the line numbers are switched, and not otherwise; everything in it that changes more
-// often is a binding.
-Pane_Region :: struct {
-    ed: *Editor;
-    fragment: *Node;
-}
-
-pane_region :: (ed: *Editor) {
-    region := scoped_new(Pane_Region);
-    region.ed = ed;
-    region.fragment = widget(.FRAGMENT, .GROUP, .{});
-
-    effect(region, (region: *Pane_Region) {
-        get(region.ed.pane_key);
-
-        // The effect owns what it builds, and builds without depending on what the widgets read.
-        ui := context.ui;
-        outer := context.reactive.current;
-
-        context.reactive.current = null;
-        array_add(*ui.stack, region.fragment);
-        build_pane(region.ed);
-        pop(*ui.stack);
-        context.reactive.current = outer;
-    });
-}
-
-// What the widgets in the pane of one document share.
-Pane :: struct {
-    ed: *Editor;
-    doc: *Document;
-}
-
-build_pane :: (ed: *Editor) {
-    doc := active_document(ed);
-
-    if !doc {
-        for column(.{ grow = 1, align = .CENTER, justify = .CENTER, gap = 6 }) {
-            label("No file open", .{ size = 18 });
-            label("Pick one in the tree or press Cmd+O (Ctrl+O)", .{ muted = true });
-        }
-
-        return;
-    }
-
-    pane := scoped_new(Pane);
-    pane.ed = ed;
-    pane.doc = doc;
-
-    if ed.hover_doc != doc || ed.completion_doc != doc clear_language_popup(ed);
-
-    show(pane, (pane: *Pane) -> bool {
-        return get(pane.ed.search_open);
-    }, (pane: *Pane) {
-        search_bar(pane.ed);
-    });
-
-    options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ed.config.font_size, highlight = highlight_jai, tab_width = ed.config.tab_width };
-    node := text_editor(*doc.edit, options);
-
-    // The widget reports nothing about the caret, so look after each event it handles.
-    watch := scoped_new(Input_Watch);
-    watch.inner = node.on_input;
-    watch.doc = doc;
-    node.on_input = .{ watched_input, watch };
-
-    effect(pane, pane_marks);
-    effect(pane, popup_guard);
-
-    language_panel(pane);
-}
-
-Input_Watch :: struct {
-    inner: Input_Handler;
-    doc: *Document;
-}
-
-watched_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
-    watch := cast(*Input_Watch) data;
-
-    watch.inner.proc(watch.inner.data, ui, node, event);
-    sync_doc(watch.doc);
-}
-
-// The marks over the text: search matches and diagnostics. It finds the matches again when the
-// text, the query or the mode changes.
-pane_marks :: (pane: *Pane) {
-    ed := pane.ed;
-    doc := pane.doc;
-
-    get(doc.version);
-    get(doc.diagnostics_rev);
-    get(ed.query_rev);
-    get(ed.search_regex);
-
-    if get(ed.search_open) {
-        update_search(ed, doc);
-    } else {
-        array_reset(*ed.search_marks);
-        ed.search_current = -1;
-    }
-
-    marks: [..] Text_Mark;
-    marks.allocator = temp;
-    for ed.search_marks array_add(*marks, it);
-    for doc.diagnostic_marks array_add(*marks, it);
-
-    set_marks(*doc.edit, marks);
-    bump(ed.search_rev);
-}
-
-// A hover or completion list belongs to one text and caret; drop it when they change.
-popup_guard :: (pane: *Pane) {
-    ed := pane.ed;
-    doc := pane.doc;
-
-    get(doc.version);
-    get(doc.caret);
-
-    if ed.hover_doc && (ed.hover_doc != doc || ed.hover_version != doc.edit.buffer.version || ed.hover_cursor != doc.edit.cursor) clear_language_popup(ed);
-}
-
-// A row of the theme's surface colour.
-surface_row :: (style: Node_Style) -> Widget_Container {
-    bar := row(style);
-
-    bind(bar.node, bar.node, (node: *Node, bound: *Node) {
-        s := node.style;
-        s.background = theme().surface;
-        set_style(node, s);
-    });
-
-    return bar;
-}
-
-// The search bar: a query field, regex toggle and next/previous.
-search_bar :: (ed: *Editor) {
-    for surface_row(.{ padding = 6, gap = 8, align = .CENTER }) {
-        label("Find", .{ muted = true });
-        text_field(*ed.search_query, .{ placeholder = "text or regex", on_change = handler(ed, (ed: *Editor) {
-            bump(ed.query_rev);
-        }), on_submit = handler(ed, search_next) });
-
-        checkbox(ed.search_regex, "Regex");
-
-        button("Prev", .{ on_click = handler(ed, search_previous) });
-        button("Next", .{ on_click = handler(ed, search_next) });
-
-        summary := label(ed, (ed: *Editor) -> string {
-            get(ed.search_rev);
-
-            if ed.search_error.count return ed.search_error;
-
-            return tprint("% matches", ed.search_marks.count);
-        }, .{ muted = true });
-
-        bind(summary, ed, (ed: *Editor, node: *Node) {
-            get(ed.search_rev);
-
-            style := node.text_style;
-            style.color = ifx ed.search_error.count then theme().error else theme().text_muted;
-            set_text_style(node, style);
-        });
-    }
-}
-
-search_next :: (ed: *Editor) {
-    doc := active_document(ed);
-    if doc step_match(ed, doc, 1);
-}
-
-search_previous :: (ed: *Editor) {
-    doc := active_document(ed);
-    if doc step_match(ed, doc, -1);
-}
-
-// The line below the text: path, caret position and the last message.
-status_line :: (ed: *Editor) {
-    for surface_row(.{ padding_x = 10, padding_y = 4, gap = 16 }) {
-        show(ed, (ed: *Editor) -> bool {
-            return active_document(ed) != null;
-        }, (ed: *Editor) {
-            label(ed, (ed: *Editor) -> string {
-                doc := active_document(ed);
-                if !doc return "";
-
-                return ifx doc.path.count then doc.path else "(untitled)";
-            }, .{ muted = true });
-
-            label(ed, (ed: *Editor) -> string {
-                doc := active_document(ed);
-                if !doc return "";
-
-                caret := get(doc.caret);
-                return tprint("Ln %, Col %", caret.line + 1, caret.column + 1);
-            }, .{ muted = true });
-
-            show(ed, (ed: *Editor) -> bool {
-                doc := active_document(ed);
-                return doc != null && get(doc.dirty);
-            }, (ed: *Editor) {
-                label("modified", .{ color = theme().warning });
-            });
-        });
-
-        spacer();
-        label(ed, (ed: *Editor) -> string {
-            return get(ed.status);
-        }, .{ muted = true });
-    }
 }
 
 #scope_module
@@ -936,7 +1173,7 @@ MAX_MATCHES :: 5000;
 step_match :: (ed: *Editor, doc: *Document, direction: int) {
     if !ed.search_marks.count return;
 
-    start, end := selection_range(*doc.edit);
+    start, end := selection_range(view(doc));
     chosen := -1;
 
     if direction > 0 {
@@ -965,8 +1202,17 @@ step_match :: (ed: *Editor, doc: *Document, direction: int) {
 // of its scope.
 release_document :: (doc: *Document) {
     free(doc.lsp_text);
+    free(doc.disk_text);
+    free_semantic(doc);
     free_json(*doc.diagnostics);
     array_free(doc.diagnostic_marks);
+
+    for view: doc.views if view {
+        free(view);
+        free(cast(*void) view);
+    }
+
+    array_free(doc.views);
     free(*doc.edit);
     free(doc.path.data);
     free(doc.name.data);
@@ -1049,12 +1295,27 @@ list_directory :: (ed: *Editor, directory: string, depth: int) {
 
     for found {
         entry := it;
+
+        // The renamed entry's name is typed where it was; what a renamed folder holds stays below it.
+        if ed.entry_mode == .RENAME && entry.path == ed.target_path {
+            array_add(*ed.tree, .{ depth = depth, is_directory = entry.is_directory, editing = true });
+
+            if entry.is_directory && is_expanded(ed, entry.path) list_directory(ed, entry.path, depth + 1);
+
+            continue;
+        }
+
         entry.path = copy_string(entry.path);
         entry.name = copy_string(entry.name);
         entry.depth = depth;
         array_add(*ed.tree, entry);
 
         if entry.is_directory && is_expanded(ed, entry.path) list_directory(ed, entry.path, depth + 1);
+    }
+
+    // A new entry's name is typed at the bottom of its folder, after everything the folder shows.
+    if (ed.entry_mode == .NEW_FILE || ed.entry_mode == .NEW_FOLDER) && directory == ed.entry_folder {
+        array_add(*ed.tree, .{ depth = depth, is_directory = ed.entry_mode == .NEW_FOLDER, editing = true });
     }
 }
 
@@ -1098,14 +1359,8 @@ on_file_change :: (watcher: *File_Watcher(Editor), change: *File_Change, ed: *Ed
 
         defer free(text.data);
 
-        if text != contents(*it.edit) {
-            cursor := it.edit.cursor;
-
-            set_contents(*it.edit, text);
-            move_caret(*it.edit, min(cursor, it.edit.buffer.length));
-            it.saved_version = it.edit.buffer.version;
-            sync_doc(it);
-        }
+        if text != contents(*it.edit) replace_text(it, text);
+        else note_disk(it, text);
     }
 }
 
@@ -1120,6 +1375,8 @@ plan_poll :: (ed: *Editor) {
 // There is no operating-system wakeup for the watcher or the pipes of the language server, so a
 // timer asks them. It runs again only while one of them is there to ask.
 poll_tick :: (ed: *Editor) {
+    ready, failed, running := ed.language.ready, ed.language.failed, ed.language.running;
+
     reap_documents(ed);
     poll_language(ed);
 
@@ -1131,6 +1388,15 @@ poll_tick :: (ed: *Editor) {
     }
 
     plan_poll(ed);
+    bump(ed.poll_rev);
+
+    if ed.language.ready != ready || ed.language.failed != failed || ed.language.running != running bump(ed.tick);
+}
+
+// Plan the next poll from what is running now, and show the new state.
+restart_poll :: (ed: *Editor) {
+    plan_poll(ed);
+    bump(ed.poll_rev);
     bump(ed.tick);
 }
 

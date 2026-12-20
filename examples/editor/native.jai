@@ -41,6 +41,8 @@ apply_dialog_result :: (ed: *Editor, kind: Dialog_Kind, result: Dialog_Result) {
         set(ed.prompt_kind, kind);
         set(ed.quick_open_open, true);
         set_contents(*ed.quick_open_path, "");
+        free(ed.replace_asked);
+        ed.replace_asked = "";
     }
 }
 
@@ -80,8 +82,7 @@ use_selected_path :: (ed: *Editor, kind: Dialog_Kind, path: string) -> bool {
     bump(ed.root_rev);
     bump(ed.expanded_rev);
     mark_tree_dirty(ed);
-    plan_poll(ed);
-    bump(ed.tick);
+    restart_poll(ed);
 
     return true;
 }
@@ -98,15 +99,34 @@ save_document_as :: (ed: *Editor, path: string) -> bool {
         return false;
     }
 
-    if !write_entire_file(full, contents(*doc.edit)) {
+    if full == doc.path && changed_outside(doc) {
+        ask_save_over(ed, doc);
+        return false;
+    }
+
+    text := contents(view(doc));
+
+    if !write_entire_file(full, text) {
         set_status(ed, tprint("Could not save %", path));
         return false;
     }
 
+    note_disk(doc, text);
+    doc.saved_version = doc.edit.buffer.version;
+    change_document_path(ed, doc, full);
+    if doc.lsp_version >= 0 Lsp.send(*ed.language, "textDocument/didSave", tprint("{\"textDocument\":{\"uri\":%}}", Lsp.quote(Lsp.uri(doc.path))));
+
+    set_status(ed, tprint("Saved %", doc.name));
+
+    return true;
+}
+
+// Give `doc` another path (Save As, or the file was renamed). A path changes the protocol identity too: requests and
+// diagnostics for the old URI are retired and the language server opens the new one.
+change_document_path :: (ed: *Editor, doc: *Document, full: string) {
     replacement := copy_string(full);
     name := copy_string(file_name_of(full));
 
-    // Save As changes protocol identity too: retire requests and diagnostics for the old URI.
     if doc.lsp_version >= 0 {
         Lsp.cancel_document(*ed.language, Lsp.uri(doc.path));
         Lsp.send(*ed.language, "textDocument/didClose", tprint("{\"textDocument\":{\"uri\":%}}", Lsp.quote(Lsp.uri(doc.path))));
@@ -125,15 +145,9 @@ save_document_as :: (ed: *Editor, path: string) -> bool {
     free(doc.name);
     doc.path = replacement;
     doc.name = name;
-    doc.saved_version = doc.edit.buffer.version;
     doc.close_armed = false;
     sync_doc(doc);
     bump(ed.docs_rev);
     mark_tree_dirty(ed);
     sync_language(ed);
-    if doc.lsp_version >= 0 Lsp.send(*ed.language, "textDocument/didSave", tprint("{\"textDocument\":{\"uri\":%}}", Lsp.quote(Lsp.uri(doc.path))));
-
-    set_status(ed, tprint("Saved %", name));
-
-    return true;
 }
