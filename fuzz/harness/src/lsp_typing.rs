@@ -73,6 +73,7 @@ pub fn lsp_typing(data: &[u8]) {
             // Well inside the target's timeout (fuzz/targets.json), which an instrumented build
             // on a busy runner takes several times as long to reach as a release build does.
             deadline: Some(Duration::from_secs(40)),
+            declarations_only: false,
         };
         let report = typing_session::run(&input, config.clone(), Bytes(Unstructured::new(&script)));
         let mut failures = report.failures;
