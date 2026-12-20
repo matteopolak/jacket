@@ -25,14 +25,13 @@ main :: () {
 ```console cwd=../examples/build-profiles/primes
 $ jacket run
 > primes  aarch64-apple-darwin . jaic 0.47.0
-  toolchain          custom stdlib, development build
-  front end            524 ms   88%
-  compile-time code    1.5 ms   <1%
-  prepare output       4.1 ms    1%
-  codegen               33 ms    5%  cranelift 0.134.4 . 10 threads
-  link                  36 ms    6%  /usr/bin/cc 21.0.0
-  output             target/out/host/debug/main
-+ built debug [unoptimized] in 0.60 s
+  toolchain              custom stdlib
+  front end                 11 ms   30%
+  prepare output           1.6 ms    4%
+  codegen                  5.9 ms   17%  cranelift 0.134.4 . 10 threads
+  link                      17 ms   49%  ld 27106.1 (Apple) via cc 21.0.0
+  output                 target/out/host/debug/main
++ built debug [unoptimized] in 0.04 s
   running    target/out/host/debug/main
 2262 primes below 20000
 ```
@@ -40,13 +39,13 @@ $ jacket run
 ```console cwd=../examples/build-profiles/primes
 $ jacket run --release
 > primes  aarch64-apple-darwin . jaic 0.47.0
-  toolchain          custom stdlib, development build
-  front end            482 ms   38%
-  compile-time code    3.0 ms   <1%
-  codegen              703 ms   56%  llvm 23.1.6 . 10 threads
-  link                  67 ms    5%  /usr/bin/cc 21.0.0
-  output             target/out/host/release/main
-+ built optimized in 1.26 s
+  toolchain              custom stdlib
+  front end                 13 ms   10%
+  prepare output           0.6 ms   <1%
+  codegen                  105 ms   77%  llvm 23.1.7 . 10 threads
+  link                      18 ms   13%  ld 27106.1 (Apple) via cc 21.0.0
+  output                 target/out/host/release/main
++ built optimized in 0.14 s
   running    target/out/host/release/main
 2262 primes below 20000
 ```
@@ -99,19 +98,18 @@ Builds write into `target/`: programs to `target/out/<platform>/<profile>/` and 
 ```console cwd=../examples/build-profiles/primes cache
 $ jacket build --release
 > primes  aarch64-apple-darwin . jaic 0.47.0
-  toolchain          custom stdlib, development build
-  front end            512 ms   41%
-  compile-time code    2.0 ms   <1%
-  prepare output       0.7 ms   <1%
-  codegen              675 ms   54%  llvm 23.1.6 . 10 threads
-  link                  49 ms    4%  /usr/bin/cc 21.0.0
-  output             target/out/host/release/main
-+ built optimized in 1.24 s
+  toolchain              custom stdlib
+  front end                 12 ms    9%
+  prepare output           0.5 ms   <1%
+  codegen                  104 ms   77%  llvm 23.1.7 . 10 threads
+  link                      19 ms   14%  ld 27106.1 (Apple) via cc 21.0.0
+  output                 target/out/host/release/main
++ built optimized in 0.14 s
 $ jacket clean --dry-run
 > clean  dry run
-  out        104.2 KiB  1 entry
+  out        127.1 KiB  1 entry
   cache/build 0 B        1 entry
-+ would remove 104.2 KiB from target
++ would remove 127.1 KiB from target
 ```
 
 `[output] max-size` caps the cache, so an old checkout doesn't fill the disk. [The output folder](../tools/output-folder.md) has the details.
