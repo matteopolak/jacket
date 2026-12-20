@@ -117,7 +117,8 @@ Editor :: struct {
     prompt_mode: *Signal(Prompt_Mode); // what the prompt asks for
     popup_rev: *Signal(int); // the hover or completion popups changed
     filter_rev: *Signal(int); // the completion filter changed
-    tick: *Signal(int); // arms the next poll
+    tick: *Signal(int); // the language server or the watcher started, stopped or changed state: what shows them draws again
+    poll_rev: *Signal(int); // arms the next poll; nothing is drawn from it
     pane_key: *Memo(u64); // which document the pane shows, and how
 
     search_query: Text_Edit;
@@ -181,6 +182,7 @@ init_state :: (ed: *Editor) {
     ed.popup_rev = signal(0);
     ed.filter_rev = signal(0);
     ed.tick = signal(0);
+    ed.poll_rev = signal(0);
 
     // The settings that are saved on exit follow the signals that change them.
     effect(ed, (ed: *Editor) {
@@ -189,7 +191,7 @@ init_state :: (ed: *Editor) {
 
     // The poll of the watcher and the language server: one timer at a time, armed again by `poll_tick`.
     effect(ed, (ed: *Editor) {
-        get(ed.tick);
+        get(ed.poll_rev);
 
         if ed.next_poll > 0 after(ed.next_poll, handler(ed, poll_tick));
     });
@@ -222,8 +224,7 @@ open_editor :: (ed: *Editor, ui: *UI_State, root: string, file: string = "", lan
 
     if file.count open_document(ed, file);
 
-    plan_poll(ed);
-    bump(ed.tick);
+    restart_poll(ed);
 }
 
 // Release everything the editor owns outside the UI. Free the UI first: its widgets point at the
@@ -757,6 +758,8 @@ plan_poll :: (ed: *Editor) {
 // There is no operating-system wakeup for the watcher or the pipes of the language server, so a
 // timer asks them. It runs again only while one of them is there to ask.
 poll_tick :: (ed: *Editor) {
+    ready, failed, running := ed.language.ready, ed.language.failed, ed.language.running;
+
     reap_documents(ed);
     poll_language(ed);
 
@@ -768,6 +771,15 @@ poll_tick :: (ed: *Editor) {
     }
 
     plan_poll(ed);
+    bump(ed.poll_rev);
+
+    if ed.language.ready != ready || ed.language.failed != failed || ed.language.running != running bump(ed.tick);
+}
+
+// Plan the next poll from what is running now, and show the new state.
+restart_poll :: (ed: *Editor) {
+    plan_poll(ed);
+    bump(ed.poll_rev);
     bump(ed.tick);
 }
 

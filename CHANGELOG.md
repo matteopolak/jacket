@@ -54,6 +54,7 @@ Incremental builds in plain folders.
 
 #### Tools and editors
 
+- The editor example no longer redraws on every poll of the language server.
 - The language server reports an error typed into a build program that ran before, and drops it when removed.
 - Errors from `jacket build` and `jacket run` suggest `jacket` commands, such as `jacket run -- ...`, not `jaic` ones.
 - The language server recovers its diagnostics and highlighting after a build file that failed at compile time is fixed.

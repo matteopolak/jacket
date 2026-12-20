@@ -81,8 +81,7 @@ use_selected_path :: (ed: *Editor, kind: Dialog_Kind, path: string) -> bool {
     bump(ed.root_rev);
     bump(ed.expanded_rev);
     mark_tree_dirty(ed);
-    plan_poll(ed);
-    bump(ed.tick);
+    restart_poll(ed);
 
     return true;
 }

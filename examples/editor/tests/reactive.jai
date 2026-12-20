@@ -617,3 +617,35 @@ the_rename_prompt_opens_at_the_caret_and_closes_on_escape :: (t: *Test) {
     expect(!ed.rename_open);
     expect(!is_open(ed.rename_popup));
 } @test
+
+polling_the_watcher_repaints_nothing :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha");
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+
+    ed.watcher_initialized = init(*ed.watcher, on_file_change, *ed);
+    ed.watching = ed.watcher_initialized && add_directories(*ed.watcher, root);
+    expect(ed.watching, "the watcher starts on the test folder");
+
+    push_ui(*ui);
+    restart_poll(*ed);
+    pop_ui();
+    frame(*ui);
+    frame(*ui);
+
+    // The poll timer fires and arms the next one; the status bar and everything else have no reason to draw again.
+    for 1..5 {
+        ui.now += 1.0;
+        expect(!frame(*ui), "a poll that finds nothing draws nothing");
+        expect(ui.timers.count > 0, "the next poll is armed");
+    }
+} @test
