@@ -139,8 +139,8 @@ primary_name :: () -> string {
 }
 
 // The text of a shortcut with a letter, such as "Cmd+Shift+S".
-letter_shortcut :: (letter: u8, shift: bool) -> string {
-    return tprint("%+%%", primary_name(), ifx shift then "Shift+" else "", string.{ 1, *letter });
+letter_shortcut :: (letter: u8, shift: bool, alt := false) -> string {
+    return tprint("%+%%%", primary_name(), ifx shift then "Shift+" else "", ifx alt then "Alt+" else "", string.{ 1, *letter });
 }
 
 // The modifiers that make a letter a shortcut: Cmd on macOS and Ctrl elsewhere.
@@ -269,7 +269,7 @@ fill_view_menu :: (data: *void, items: *[..] Menu_Entry) {
     fill_from_model(ed, "View", items);
     array_add(items, menu_separator());
     array_add(items, .{ label = "Split Editor", icon = .ARROW_RIGHT, shortcut = letter_shortcut(#char "\\", false), on_select = handler(ed, split_editor) });
-    array_add(items, .{ label = "Move Tab to Other Group", shortcut = tprint("%+Alt+\\", primary_name()), on_select = handler(ed, move_to_other_group) });
+    array_add(items, .{ label = "Move Tab to Other Group", shortcut = letter_shortcut(#char "\\", false, true), on_select = handler(ed, move_to_other_group) });
     array_add(items, .{ label = "Command Palette…", icon = .SEARCH, shortcut = letter_shortcut(#char "P", true), on_select = handler(ed, open_palette) });
     array_add(items, .{ label = "Explorer", icon = .FOLDER, shortcut = letter_shortcut(#char "B", false), on_select = handler(ed, (ed: *Editor) {
         toggle_pane(ed, "files");
@@ -321,6 +321,7 @@ Editor_Command :: struct {
     icon: Icon;
     letter: u8; // the shortcut's letter, with the primary key; 0 for none
     shift: bool;
+    alt: bool;
     keys: string; // the shortcut's text when it is not a letter
     run: (ed: *Editor);
 }
@@ -352,7 +353,7 @@ EDITOR_COMMANDS :: Editor_Command.[
     .{ label = "Split Editor", icon = .ARROW_RIGHT, letter = #char "\\", run = (ed: *Editor) {
         split_editor(ed);
     } },
-    .{ label = "Move Tab to Other Group", icon = .ARROW_RIGHT, keys = "Cmd+Alt+\\", run = (ed: *Editor) {
+    .{ label = "Move Tab to Other Group", icon = .ARROW_RIGHT, letter = #char "\\", alt = true, run = (ed: *Editor) {
         move_to_other_group(ed);
     } },
     .{ label = "Find", icon = .SEARCH, letter = #char "F", run = (ed: *Editor) {
@@ -420,7 +421,7 @@ open_palette :: (ed: *Editor) {
         run.command = it;
 
         shortcut := it.keys;
-        if it.letter shortcut = letter_shortcut(it.letter, it.shift);
+        if it.letter shortcut = letter_shortcut(it.letter, it.shift, it.alt);
 
         array_add(*commands, .{ label = it.label, shortcut = shortcut, icon = it.icon, on_run = handler(run, (run: *Palette_Run) {
             run.command.run(run.ed);
