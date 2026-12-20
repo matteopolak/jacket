@@ -105,7 +105,7 @@ def native_engines(project: Path, libraries: list[str]) -> list[str]:
 
 
 def build_natives(source: Path, wanted: list[str], folder: Path) -> list[str]:
-    """Builds the shims of `wanted` (native/build.py, which needs the network for the pinned CTRE and the Rust crates,
+    """Builds the shims of `wanted` (native/build.py, which needs the network for the pinned CTRE, RE2, Abseil, PCRE2 and Hyperscan sources and the Rust crates,
     and stops with an install hint when a toolchain or library is missing) into `folder`; returns the linker
     arguments that find them. The shims are our code, so they are built and loaded like any native library."""
     engines = sorted({'rust' if library.startswith('rust') else library for library in wanted})

@@ -360,6 +360,30 @@ tag = "v3.9.0"
 follow = false
 license = "Apache-2.0 WITH LLVM-exception"
 
+# The sources of the regex engines benchmarks/compare/regex/native/build.py builds for the comparison, at the release each
+# result table names. RE2 builds against the pinned `abseil-cpp` below.
+[re2]
+repo = "google/re2"
+commit = "927f5d53caf8111721e734cf24724686bb745f55"
+tag = "2025-11-05"
+follow = false
+license = "BSD-3-Clause"
+
+[pcre2]
+repo = "PCRE2Project/pcre2"
+commit = "f454e231fe5006dd7ff8f4693fd2b8eb94333429"
+tag = "pcre2-10.47"
+follow = false
+license = "BSD-3-Clause WITH PCRE2-exception"
+
+# Intel's Hyperscan builds for x86 only.
+[hyperscan]
+repo = "intel/hyperscan"
+commit = "bc3b191ab56055e8560c7cdc161c289c4d76e3d2"
+tag = "v5.4.2"
+follow = false
+license = "BSD-3-Clause"
+
 # The palettes of the bundled colour themes of Extensions/UI (tools/generators/gen_themes.py). The generated files
 # depend on the commits, so they move by hand with the generator.
 [catppuccin-palette]
