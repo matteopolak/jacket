@@ -296,6 +296,7 @@ fn command_line_mistakes_explain_themselves() {
             &[
                 "error[cli-usage]: `--` hands arguments to the program, which only `-interp` runs",
                 "help: use `jaic ok.jai -interp -- ...`",
+                "help: arguments for the metaprogram go after a lone `-`, as in `jaic ok.jai - release`",
             ],
         ),
         (

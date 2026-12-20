@@ -10,6 +10,12 @@ Incremental builds in plain folders.
 
 - `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.
 
+### Fixed
+
+#### Tools and editors
+
+- Errors from `jacket build` and `jacket run` suggest `jacket` commands, such as `jacket run -- ...`, not `jaic` ones.
+
 ## [0.47.0] - 2026-12-19
 
 Happy holidays!

@@ -3,6 +3,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use argdef::{Args, Shell};
+use jacket_config::driver::Driver;
 use jaic::builtin_keys::BitcodeOptimization;
 use jaic::sema::Options;
 use jaic::target::{Target, TargetCpu, TargetOs};
@@ -543,8 +544,8 @@ impl Cli {
 
             if self.mode == Mode::Interp {
                 error = error.help(format!(
-                    "arguments for the program go after `--`: `jaic {} -interp -- {word}`",
-                    self.file
+                    "arguments for the program go after `--`: `{}`",
+                    Driver::current().run_with(&self.file, &word)
                 ));
             }
 

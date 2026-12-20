@@ -351,13 +351,15 @@ fn place_output<'a>(
     Ok(build)
 }
 
-/// `JACKET_PROJECT`: the name jaic's build status gives the project (its directory's).
+/// What every `jaic` jacket starts is told: `JACKET_DRIVER`, so its suggestions are `jacket`
+/// commands, and `JACKET_PROJECT`, the name its build status gives the project (its directory's).
 fn project_name_env(ctx: &compile::Context) -> Vec<(&'static str, OsString)> {
-    ctx.loaded
+    let project = ctx
+        .loaded
         .and_then(|loaded| loaded.dir().file_name())
-        .map(|name| (jacket_config::env::PROJECT.name, name.to_os_string()))
-        .into_iter()
-        .collect()
+        .map(|name| (jacket_config::env::PROJECT.name, name.to_os_string()));
+
+    tools::driver_env().into_iter().chain(project).collect()
 }
 
 /// Why `jacket run` cannot start `exe`: `target` has no runner. A triple named on the command line

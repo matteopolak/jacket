@@ -697,6 +697,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
+| `JACKET_DRIVER` | Set to `jacket` when `jacket` started this `jaic`, so the commands and options `jaic` suggests are the `jacket` ones a user can type. `jacket` sets it. | unset: jaic words its suggestions as `jaic` command lines | jaic |
 | `JACKET_PROJECT` | The project name `jaic` shows in its header line; `jacket` sets it. | the main file's name | jaic |
 | `JACKET_SHARED_CASE` | The case a shared test program runs: `jacket test` builds a root's doc examples and golden programs as one program and sets it for each run. | unset | jacket |
 | `JACKET_TOOLCHAIN` | Why this `jaic` is not the usual one (pinned by `jacket.toml`, chosen by an override); `jaic` shows it as a `toolchain` row under its header. `jacket` sets it. | unset | jaic |

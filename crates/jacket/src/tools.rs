@@ -49,6 +49,11 @@ pub(crate) fn exec(program: &OsStr, args: &[OsString]) -> ExitCode {
     exec_with_env(program, args, &[])
 }
 
+/// `JACKET_DRIVER`, which tells a `jaic` that jacket started to suggest `jacket` commands.
+pub(crate) fn driver_env() -> Option<(&'static str, OsString)> {
+    Some((jacket_config::env::DRIVER.name, OsString::from("jacket")))
+}
+
 /// `exec` with `env` added to the environment.
 pub(crate) fn exec_with_env(
     program: &OsStr,

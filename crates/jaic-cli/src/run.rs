@@ -1082,7 +1082,8 @@ fn missing_main(
         )
     } else {
         format!(
-            "add `main :: () {{ ... }}` as the program's starting point, or use `jaic {file} -check` to only check the code"
+            "add `main :: () {{ ... }}` as the program's starting point, or use `{}` to only check the code",
+            jacket_config::driver::Driver::current().check(&file)
         )
     };
 

@@ -71,6 +71,8 @@ mod fmt_passthrough;
 mod forwarded_targets;
 #[path = "support/installed.rs"]
 mod installed;
+#[path = "jaic_suggestions.rs"]
+mod jaic_suggestions;
 #[path = "leak_report.rs"]
 mod leak_report;
 #[path = "lint_notes.rs"]

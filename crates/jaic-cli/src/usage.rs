@@ -1,5 +1,6 @@
 //! Help text and command line error messages.
 use argdef::{Args, Row};
+use jacket_config::driver::Driver;
 use jaic_cli_args::cli::Cli;
 use jaic_cli_args::options::{CliError, NO_MAIN_STATUS, NO_NATIVE_BACKEND_STATUS};
 
@@ -50,9 +51,17 @@ internal compiler error",
 
 /// What is wrong with `--`, which only `-interp` takes.
 pub(super) fn program_args_error(file: &str) -> CliError {
-    CliError::new("`--` hands arguments to the program, which only `-interp` runs")
-        .help(format!("use `jaic {file} -interp -- ...`"))
-        .help("arguments for the metaprogram go after a lone `-`")
+    let driver = Driver::current();
+
+    CliError::new(format!(
+        "`--` hands arguments to the program, which only {} runs",
+        driver.runner()
+    ))
+    .help(format!("use `{}`", driver.run_with(file, "...")))
+    .help(format!(
+        "arguments for the metaprogram go after a lone `-`, as in `{}`",
+        driver.build_args(file, "release")
+    ))
 }
 
 /// The error for an option jaic does not know: a bad `-O` level, or a near miss.
@@ -74,11 +83,16 @@ pub(super) fn unknown_option(option: &str) -> CliError {
         error = error.help(format!("did you mean `{near}`?"));
     }
 
-    error.help("options after a `+Plugin` belong to that plugin; `jaic -help` lists jaic's own")
+    error.help(format!(
+        "options after a `+Plugin` belong to that plugin; `{}` lists jaic's own",
+        Driver::current().options()
+    ))
 }
 
 pub(super) fn no_file_error() -> CliError {
+    let driver = Driver::current();
+
     CliError::new("no file to compile")
-        .help("usage: jaic [options] file.jai [options]")
-        .help("`jaic -help` lists the options")
+        .help(format!("usage: {}", driver.usage()))
+        .help(format!("`{}` lists the options", driver.options()))
 }

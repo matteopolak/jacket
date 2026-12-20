@@ -52,8 +52,10 @@ pub fn linker_not_run(linker: &Found, e: &std::io::Error) -> String {
         text += &format!("\nnote: {from} names it");
     }
 
-    text +=
-        "\nnote: `jaic file.jai -interp` needs no linker: it runs the program in the interpreter";
+    text += &format!(
+        "\nnote: `{}` needs no linker: it runs the program in the interpreter",
+        jacket_config::driver::Driver::current().interpret()
+    );
     text
 }
 

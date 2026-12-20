@@ -33,6 +33,7 @@ fn jaic(dir: &Path, command: &[&str], args: &[&str]) -> Output {
         .env_remove("FORCE_COLOR")
         .env_remove("CLICOLOR_FORCE")
         .env_remove("JAIC_DIAGNOSTICS")
+        .env_remove("JACKET_DRIVER")
         .output()
         .unwrap()
 }
@@ -417,5 +418,43 @@ fn a_rejected_construct_in_an_imported_module_is_an_error_too() {
         stderr(&output).contains("error[unnamed-library-directive]"),
         "{}",
         stderr(&output)
+    );
+}
+
+/// Started by `jacket` (`JACKET_DRIVER`), `jaic` suggests the `jacket` commands a user can type.
+#[test]
+fn started_by_jacket_it_suggests_jacket_commands() {
+    let dir = TempDir::new("driver");
+    let run = |args: &[&str]| {
+        let output = test_support::jaic!()
+            .args(args)
+            .current_dir(&dir)
+            .env("JAIC_DIAGNOSTICS", "plain")
+            .env("JACKET_DRIVER", "jacket")
+            .output()
+            .unwrap();
+
+        stderr(&output)
+    };
+
+    std::fs::write(dir.join("ok.jai"), "main :: () {}\n").unwrap();
+    assert_in_order(
+        &run(&["ok.jai", "--", "a"]),
+        &[
+            "error[cli-usage]: `--` hands arguments to the program, which only `jacket run` runs",
+            "help: use `jacket run -- ...`",
+            "help: arguments for the metaprogram go after a lone `-`, as in `jacket build - release`",
+        ],
+    );
+    assert_in_order(
+        &run(&["ok.jai", "-interp", "extra"]),
+        &["help: arguments for the program go after `--`: `jacket run -- extra`"],
+    );
+    assert_in_order(
+        &run(&[]),
+        &[
+            "help: usage: jacket build [options] [file.jai] [options]",
+            "help: `jacket build -help` lists the options",
+        ],
     );
 }

@@ -154,7 +154,9 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<Made, String> {
     argv.push(out.clone().into());
     argv.extend(["-intermediate_path".into(), stage.clone().into()]);
 
-    let env = [(jacket_config::env::PROJECT.name, OsString::from(&named))];
+    let mut env = vec![(jacket_config::env::PROJECT.name, OsString::from(&named))];
+
+    env.extend(crate::tools::driver_env());
     let code = crate::tools::status(jaic.as_os_str(), &argv, &env)
         .map_err(|e| format!("could not start `jaic`: {e}"))?;
 

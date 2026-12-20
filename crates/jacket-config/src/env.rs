@@ -352,6 +352,11 @@ vars! {
         default: "the main file's name",
         summary: "The project name `jaic` shows in its header line; `jacket` sets it.",
     }
+    DRIVER {
+        name: "JACKET_DRIVER", group: Handoff, readers: [Jaic],
+        default: "unset: jaic words its suggestions as `jaic` command lines",
+        summary: "Set to `jacket` when `jacket` started this `jaic`, so the commands and options `jaic` suggests are the `jacket` ones a user can type. `jacket` sets it.",
+    }
     TOOLCHAIN {
         name: "JACKET_TOOLCHAIN", group: Handoff, readers: [Jaic],
         default: "unset",

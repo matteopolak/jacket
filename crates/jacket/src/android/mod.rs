@@ -160,7 +160,9 @@ fn try_build(args: &[OsString], bundle: bool, ctx: &Context) -> Result<Made, Str
         std::fs::create_dir_all(stage.join("obj").join(abi)).map_err(|e| e.to_string())?;
         crate::status::row("building", format!("{abi} ({cpu})"));
 
-        let env = [(jacket_config::env::PROJECT.name, OsString::from(&name))];
+        let mut env = vec![(jacket_config::env::PROJECT.name, OsString::from(&name))];
+
+        env.extend(crate::tools::driver_env());
         let code = crate::tools::status(jaic.as_os_str(), &argv, &env)
             .map_err(|e| format!("could not start `jaic`: {e}"))?;
 
