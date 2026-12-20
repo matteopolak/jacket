@@ -438,6 +438,89 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     return doc;
 }
 
+// Keep the open documents of every group in the configuration. Call it with `save_layout`, with the UI alive.
+save_group_files :: (ed: *Editor) {
+    free_json(*ed.config.group_files);
+    free(ed.config.files_root.data);
+    ed.config.files_root = copy_string(ed.root);
+
+    entries: [..] Group_Files;
+
+    for group: split_leaves(*ed.groups) {
+        entry := array_add(*entries);
+        entry.group = group;
+
+        files: [..] string;
+
+        for ed.docs {
+            if !it.path.count || !in_group(it, group) continue;
+
+            relative, inside := Fs.relative_to(it.path, ed.root);
+            name := copy_string(ifx inside then relative else it.path);
+
+            array_add(*files, name);
+            if peek(ed.shown[group]) == it.id entry.active = copy_string(name);
+        }
+
+        entry.files = files;
+    }
+
+    ed.config.group_files = entries;
+}
+
+// Open the documents the configuration kept in each group of the restored split. A file that is gone is skipped, a group
+// left with no tab closes (so a configuration without files, or saved for another folder, gives one group), and the first
+// group has the keyboard.
+restore_documents :: (ed: *Editor) {
+    before := active_document(ed);
+
+    if ed.config.group_files.count && absolute_path(ed.config.files_root) == absolute_path(ed.root) {
+        for entry: ed.config.group_files {
+            if !split_has(*ed.groups, entry.group) continue;
+
+            set(ed.focus_group, entry.group);
+
+            active: *Document;
+
+            for file: entry.files {
+                full := ifx is_absolute(file) then file else tprint("%/%", ed.root, file);
+
+                if !file_exists(full) continue;
+
+                doc := open_document(ed, full);
+
+                if !in_group(doc, entry.group) {
+                    for ed.docs if it == doc show_document(ed, it_index, entry.group);
+                }
+
+                if file == entry.active active = doc;
+            }
+
+            if active {
+                for ed.docs if it == active show_document(ed, it_index, entry.group);
+            }
+        }
+    }
+
+    leaves: [..] int;
+    leaves.allocator = temp;
+    for split_leaves(*ed.groups) array_add(*leaves, it);
+
+    for leaves close_if_empty(ed, it);
+
+    first := split_leaves(*ed.groups)[0];
+
+    set(ed.focus_group, first);
+
+    // A file named on the command line stays the one in front.
+    shown := find_document(ed, peek(ed.shown[first]));
+    if before shown = before;
+
+    if shown {
+        for ed.docs if it == shown show_document(ed, it_index);
+    }
+}
+
 // Write the active document to disk.
 save_document :: (ed: *Editor) -> bool {
     doc := active_document(ed);

@@ -1332,14 +1332,27 @@ editor_groups_keep_their_ratio_when_the_window_resizes :: (t: *Test) {
 
     two_thirds := "{\"axis\":\"horizontal\",\"ratio\":0.6666667,\"first\":{\"leaf\":0},\"second\":{\"leaf\":1}}";
 
-    with_files(*ui, *ed, root, "", two_thirds);
+    // The split comes back with a file in each group, since a group with none would close.
+    config: Config;
+    config.groups = copy_string(two_thirds);
+    config.files_root = copy_string(root);
+
+    entries: [..] Group_Files;
+
+    for group: 0..1 {
+        entry := array_add(*entries);
+        entry.group = group;
+
+        files: [..] string;
+
+        array_add(*files, copy_string(ifx group == 0 then "a.txt" else "e.txt"));
+        entry.files = files;
+    }
+
+    config.group_files = entries;
+
+    mounted_from(*ui, *ed, root, config);
     expect_equal(split_count(*ed.groups), 2);
-
-    // The empty group on the right takes a tab dropped on its middle.
-    empty := find_label(*ui, "No file open, how about:");
-
-    require(empty != null);
-    drag_tab_to(*ui, find_tab(*ui, "e.txt"), empty.rect.x + empty.rect.w / 2, empty.rect.y);
     expect_equal(documents_in(*ed, 1), 1);
 
     for width: float.[1400, 2000, 1000, 760, 1400] {
@@ -1436,7 +1449,6 @@ the_layout_round_trips_through_the_configuration :: (t: *Test) {
     dividers: [..] UI_Rect;
     dividers.allocator = temp;
 
-    // The documents are not restored, so the dividers show where the groups are.
     for 0..15 {
         divider := find_role(*ui, .SEPARATOR, it);
 
@@ -1455,8 +1467,6 @@ the_layout_round_trips_through_the_configuration :: (t: *Test) {
     expect(save_config(ed.config, path));
 
     loaded := load_config(path);
-
-    defer free_json(*loaded);
     other_ui := headless(.{ width = 1400, height = 900, system_fonts = true });
     other: Editor;
 
@@ -1465,7 +1475,7 @@ the_layout_round_trips_through_the_configuration :: (t: *Test) {
         close_editor(*other);
     }
 
-    mounted(*other_ui, *other, root, loaded.layout, loaded.groups);
+    mounted_from(*other_ui, *other, root, loaded);
     frame(*other_ui);
 
     expect_equal(group_order(*other), order);
@@ -1544,4 +1554,175 @@ closing_an_editor_group_hands_its_tabs_to_the_group_beside_it :: (t: *Test) {
     expect(!split_has(*ed.groups, 1));
 
     for ed.docs expect(it.sides != 0, tprint("% has a group", it.name));
+} @test
+
+// The configuration `ed` saves, read back from a file as the next run reads it.
+saved_config :: (t: *Test, ed: *Editor) -> Config {
+    save_layout(ed);
+
+    path := tprint("%/config.json", temp_dir(t));
+
+    expect(save_config(ed.config, path));
+
+    return load_config(path);
+}
+
+// An editor over `root` that starts from `config`, which it owns from here on.
+mounted_from :: (ui: *UI_State, ed: *Editor, root: string, config: Config) {
+    ed.ui = ui;
+    ed.root = copy_string(root);
+    ed.config = config;
+
+    push_ui(ui);
+    init_state(ed);
+    pop_ui();
+
+    mount(ui, ed, build);
+    frame(ui);
+}
+
+// The names of the tabs of group `group`, in order, as text: "a.txt b.txt".
+group_tabs :: (ed: *Editor, group: int) -> string {
+    text: string;
+
+    for ed.docs if in_group(it, group) text = tprint("%1%2%", text, ifx text.count then " " else "", it.name);
+
+    return text;
+}
+
+// Two groups over the files a.txt to e.txt: c.txt and e.txt in the second, b.txt in front in the first. The first
+// editor is closed and its configuration returned.
+two_groups_saved :: (t: *Test, root: string) -> Config {
+    write_files(root);
+
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    with_files(*ui, *ed, root);
+    drop_tab_on_group(*ui, "e.txt", 0, 0.9, 0.5);
+    drop_tab_on_group(*ui, "c.txt", 1, 0.5, 0.5);
+    click(*ui, find_tab(*ui, "b.txt"));
+    frame(*ui);
+
+    expect_equal(group_order(*ed), "0 1");
+
+    config := saved_config(t, *ed);
+
+    free(*ui);
+    close_editor(*ed);
+
+    return config;
+}
+
+split_groups_come_back_with_their_open_files :: (t: *Test) {
+    root := temp_dir(t);
+    config := two_groups_saved(t, root);
+
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted_from(*ui, *ed, root, config);
+    frame(*ui);
+
+    expect_equal(group_order(*ed), "0 1");
+    expect_equal(group_tabs(*ed, 0), "a.txt b.txt d.txt");
+    expect_equal(group_tabs(*ed, 1), "e.txt c.txt");
+    expect_equal(find_document(*ed, peek(ed.shown[0])).name, "b.txt");
+    expect_equal(find_document(*ed, peek(ed.shown[1])).name, "c.txt");
+    expect(find_label(*ui, "No file open, how about:") == null);
+} @test
+
+a_file_deleted_between_runs_is_not_reopened :: (t: *Test) {
+    root := temp_dir(t);
+    config := two_groups_saved(t, root);
+
+    require(!Fs.failed(Fs.remove_tree(tprint("%/d.txt", root))));
+
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted_from(*ui, *ed, root, config);
+    frame(*ui);
+
+    expect_equal(group_tabs(*ed, 0), "a.txt b.txt");
+    expect_equal(group_tabs(*ed, 1), "e.txt c.txt");
+} @test
+
+a_group_left_with_no_file_is_dropped :: (t: *Test) {
+    root := temp_dir(t);
+    config := two_groups_saved(t, root);
+
+    require(!Fs.failed(Fs.remove_tree(tprint("%/c.txt", root))));
+    require(!Fs.failed(Fs.remove_tree(tprint("%/e.txt", root))));
+
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted_from(*ui, *ed, root, config);
+    frame(*ui);
+
+    expect_equal(split_count(*ed.groups), 1);
+    expect_equal(group_tabs(*ed, 0), "a.txt b.txt d.txt");
+} @test
+
+a_split_saved_without_files_loads_as_one_group :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_files(root);
+
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    // A configuration from before the open files were saved: the split is there, the files are not.
+    config: Config;
+    config.groups = copy_string("{\"axis\":\"horizontal\",\"ratio\":0.5,\"first\":{\"leaf\":0},\"second\":{\"leaf\":1}}");
+
+    mounted_from(*ui, *ed, root, config);
+    frame(*ui);
+
+    expect_equal(split_count(*ed.groups), 1);
+    expect(find_label(*ui, "No file open, how about:") != null);
+} @test
+
+files_saved_for_another_folder_are_not_opened :: (t: *Test) {
+    root := temp_dir(t);
+    config := two_groups_saved(t, root);
+    other := tprint("%/other", root);
+
+    require(!Fs.failed(Fs.make_dir(other)));
+    write_files(other);
+
+    ui := headless(.{ width = 1400, height = 900, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted_from(*ui, *ed, other, config);
+    frame(*ui);
+
+    expect_equal(ed.docs.count, 0);
+    expect_equal(split_count(*ed.groups), 1);
 } @test

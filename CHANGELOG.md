@@ -55,6 +55,7 @@ Incremental builds in plain folders.
 - The Jacket editor example drags tabs to reorder them, move them between groups or split a group on any side.
 - The Jacket editor example splits into nested groups on any side, each keeping its ratio on resize.
 - The Jacket editor example zooms with Cmd or Ctrl and `+`, `-`, `0`, and keeps the zoom.
+- The Jacket editor example reopens the files of each editor group and the split between them on the next start.
 
 ### Fixed
 

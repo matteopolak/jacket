@@ -55,6 +55,8 @@ build :: (ed: *Editor) {
         set(ed.focus_group, split_leaves(*ed.groups)[0]);
     }
 
+    restore_documents(ed);
+
     for column(.{ grow = 1 }) {
         build_title_bar(ed);
 
@@ -128,6 +130,8 @@ save_layout :: (ed: *Editor) {
 
     free(ed.config.groups.data);
     ed.config.groups = split_tree_save(*ed.groups);
+
+    save_group_files(ed);
 }
 
 // Put every pane back where the default layout has it.

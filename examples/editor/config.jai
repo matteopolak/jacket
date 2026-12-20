@@ -2,6 +2,13 @@
 // names another file. A missing or invalid file gives the defaults; the file is written when the
 // editor closes, so a hand edit survives only if made while the editor is not running.
 
+// The documents one editor group had open: paths relative to the folder the editor was on (a path outside it is absolute), in tab order.
+Group_Files :: struct @json(default) {
+    group: int; // the group's number in `Config.groups`
+    files: [] string;
+    active: string; // the file the group showed; empty for none
+}
+
 Config :: struct @json(default) {
     font_size: float; // points; 0 is the theme's code size
     theme: string = DEFAULT_THEME_ID; // the id of a bundled theme; "dark" and "light" from earlier versions still work
@@ -9,6 +16,8 @@ Config :: struct @json(default) {
     line_numbers: bool = true;
     layout: string; // the dock's panes, as the dock saves them
     groups: string; // how the editor groups are split, as `split_tree_save` writes it; empty for one group
+    group_files: [] Group_Files; // the open documents of each group, reopened on start when `files_root` is the folder being opened
+    files_root: string; // the folder `group_files` belongs to
     last_root: string;
     ui_zoom: float = 1; // how big the interface is: 1 is the normal size, see `set_zoom`
 }
