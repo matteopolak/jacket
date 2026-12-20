@@ -520,6 +520,32 @@ impl Session {
             }
 
             self.sync_builds(&cache);
+            drop(cache);
+
+            // The compile is kept for a few programs only, and indexing takes each program's
+            // diagnostics and lints from its compile. Taken here, from this one, indexing finds the
+            // program done and does not compile it again.
+            if self.snapshot_due(&entry)
+                && !jaic::interrupt::fired()
+                && self.snapshot_program(&entry)
+            {
+                self.lint_beside(&entry);
+            }
+
+            // The request waits for the compile of the program `uri` is in, which the next
+            // probes would push out if it were not the one they push out last: the others go
+            // first.
+            let own = self.key(environment, Path::new(uri.path()));
+            let builds_uri = self
+                .index
+                .borrow()
+                .builds
+                .get(&entry)
+                .is_some_and(|facts| facts.sources.contains_key(&own));
+
+            if !builds_uri {
+                self.semantic.borrow_mut().mark_idle(&entry);
+            }
         }
     }
 

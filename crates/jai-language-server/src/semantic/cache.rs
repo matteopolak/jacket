@@ -556,6 +556,14 @@ impl Cache {
         }
     }
 
+    /// Marks the kept compiles of `root` as made for work nobody waits for: they are the first
+    /// to make room for the next compile.
+    pub(crate) fn mark_idle(&mut self, root: &Path) {
+        for entry in self.entries.iter_mut().filter(|a| a.root == root) {
+            entry.idle = true;
+        }
+    }
+
     /// Drop the kept compiles of `root` that nobody waits for and no request holds.
     pub(crate) fn release_idle(&mut self, root: &Path) {
         self.retire(|_, a| a.root == root && a.idle && !a.pinned);
