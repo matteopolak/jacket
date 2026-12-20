@@ -44,10 +44,12 @@
         size := terminal_cell_size(node);
 
         assert(node != null);
-        send_mouse_move(*ui, node.rect.x + 1, node.rect.y + 2);
+        pad := default_theme().padding * 1.25;
+
+        send_mouse_move(*ui, node.rect.x + pad + 1, node.rect.y + pad + 2);
         send_mouse_down(*ui);
         frame(*ui);
-        send_mouse_move(*ui, node.rect.x + size.x * 4 + 1, node.rect.y + 2);
+        send_mouse_move(*ui, node.rect.x + pad + size.x * 4 + 1, node.rect.y + pad + 2);
         frame(*ui);
         send_mouse_up(*ui);
         frame(*ui);
@@ -111,5 +113,43 @@
 
         defer free(text.data);
         expect_equal(text, "");
+    } @test
+
+    colours_come_from_the_theme_and_cells_sit_inside_the_padding :: () {
+        session: Term.Session;
+
+        session.grid = Term.make_grid(4, 2);
+        defer Term.close_session(*session);
+        Term.feed(*session.grid, "\x1b[31mR");
+
+        ui := headless(.{ width = 120, height = 90, system_fonts = true });
+
+        defer free(*ui);
+        mount(*ui, *session, (s: *Term.Session) {
+            terminal_view(s, .{ font_size = 15 });
+        });
+        frame(*ui);
+
+        node := find_label(*ui, "terminal");
+        theme := default_theme();
+        size := terminal_cell_size(node);
+        backgrounds := 0;
+        reds := 0;
+        leftmost := node.rect.x + node.rect.w;
+
+        for ui.draw.cmds {
+            if it.kind != .RECT || it.rect.y < node.rect.y continue;
+
+            if it.color == theme.background backgrounds += 1;
+            if it.rect.h == size.y leftmost = min(leftmost, it.rect.x);
+        }
+
+        for ui.draw.cmds if it.kind == .GLYPH && it.color == theme.error reds += 1;
+
+        // The panel and every blank cell are the theme's background, a red letter is the theme's red, and the first cell
+        // starts a padding in from the edge.
+        expect(backgrounds >= 8);
+        expect(reds >= 1);
+        expect(leftmost >= node.rect.x + theme.padding);
     } @test
 }

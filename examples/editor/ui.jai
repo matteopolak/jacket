@@ -43,17 +43,11 @@ build :: (ed: *Editor) {
     for column(.{ grow = 1 }) {
         build_title_bar(ed);
 
-        for row(.{ grow = 1 }) {
-            build_activity_bar(ed);
+        show(ed, (ed: *Editor) -> bool {
+            return get(ed.quick_open_open);
+        }, quick_open_overlay);
 
-            for column(.{ grow = 1 }) {
-                show(ed, (ed: *Editor) -> bool {
-                    return get(ed.quick_open_open);
-                }, quick_open_overlay);
-
-                dock_view(ed.dock);
-            }
-        }
+        dock_view(ed.dock);
 
         build_status_bar(ed);
     }
@@ -68,10 +62,6 @@ build :: (ed: *Editor) {
 
         ed.problems_shown = total;
     });
-}
-
-ctrl_name_backtick :: () -> string {
-    return "Ctrl+`";
 }
 
 // Show the terminal, or hide it when it is shown. A first use starts a shell in the project folder.
@@ -123,26 +113,6 @@ toggle_pane :: (ed: *Editor, id: string) {
 
     if id == "files" dock_move(ed.dock, id, "editor", .LEFT);
     else show_panel(ed, id);
-}
-
-// --- The activity bar ---
-
-// The strip of icons at the left edge: the explorer, search and problems.
-build_activity_bar :: (ed: *Editor) {
-    t := theme();
-
-    for column(.{ width = 44, padding_y = 6, gap = 4, align = .CENTER, background = t.surface }) {
-        button("", .{ variant = .SUBTLE, icon = .FOLDER, tooltip = "Explorer", on_click = handler(ed, (ed: *Editor) {
-            toggle_pane(ed, "files");
-        }) });
-        button("", .{ variant = .SUBTLE, icon = .SEARCH, tooltip = tprint("Find (%)", letter_shortcut(#char "F", false)), on_click = handler(ed, (ed: *Editor) {
-            set(ed.search_open, true);
-        }) });
-        button("", .{ variant = .SUBTLE, icon = .WARNING, tooltip = "Problems", on_click = handler(ed, (ed: *Editor) {
-            toggle_pane(ed, "problems");
-        }) });
-        button("", .{ variant = .SUBTLE, icon = .TERMINAL, tooltip = tprint("Terminal (%)", ctrl_name_backtick()), on_click = handler(ed, toggle_terminal) });
-    }
 }
 
 // Keep the dock's layout in the configuration. Call it while the UI is alive, before the configuration is saved.
@@ -290,12 +260,13 @@ fill_view_menu :: (data: *void, items: *[..] Menu_Entry) {
     fill_from_model(ed, "View", items);
     array_add(items, menu_separator());
     array_add(items, .{ label = "Command Palette…", icon = .SEARCH, shortcut = letter_shortcut(#char "P", true), on_select = handler(ed, open_palette) });
-    array_add(items, .{ label = "Problems", icon = .WARNING, on_select = handler(ed, (ed: *Editor) {
-        show_panel(ed, "problems");
-    }) });
-    array_add(items, .{ label = "Explorer", icon = .FOLDER, on_select = handler(ed, (ed: *Editor) {
+    array_add(items, .{ label = "Explorer", icon = .FOLDER, shortcut = letter_shortcut(#char "B", false), on_select = handler(ed, (ed: *Editor) {
         toggle_pane(ed, "files");
     }) });
+    array_add(items, .{ label = "Problems", icon = .WARNING, shortcut = letter_shortcut(#char "M", true), on_select = handler(ed, (ed: *Editor) {
+        toggle_pane(ed, "problems");
+    }) });
+    array_add(items, .{ label = "Terminal", icon = .TERMINAL, shortcut = "Ctrl+`", on_select = handler(ed, toggle_terminal) });
     array_add(items, .{ label = "Reset Layout", on_select = handler(ed, reset_layout) });
 }
 
@@ -452,6 +423,14 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
             case cast(Key_Code) #char "L";
                 set(ed.line_numbers, !peek(ed.line_numbers));
                 return true;
+            case cast(Key_Code) #char "B";
+                toggle_pane(ed, "files");
+                return true;
+            case cast(Key_Code) #char "M";
+                if event.mods.shift {
+                    toggle_pane(ed, "problems");
+                    return true;
+                }
             case cast(Key_Code) #char "P";
                 if event.mods.shift {
                     open_palette(ed);
@@ -1177,6 +1156,7 @@ build_status_bar :: (ed: *Editor) {
         spacer();
 
         build_problem_counts(ed);
+        build_terminal_toggle(ed);
 
         modified := label(ed, (ed: *Editor) -> string {
             doc := active_document(ed);
@@ -1237,6 +1217,21 @@ build_problem_counts :: (ed: *Editor) {
         return tprint("%", warnings);
     }, .{ size = small_size(), muted = true });
 
+    end_container(context.ui);
+}
+
+// The status bar's terminal button: it shows or hides the terminal.
+build_terminal_toggle :: (ed: *Editor) {
+    t := theme();
+    item := begin_container(.HORIZONTAL, .BUTTON, .{ gap = 4, align = .CENTER, padding_x = 4, radius = t.radius_small });
+
+    item.pointer = true;
+    item.animated = true;
+    item.on_click = handler(ed, toggle_terminal);
+    tooltip(item, "Terminal (Ctrl+`)");
+
+    set_label(item, "Terminal");
+    icon(.TERMINAL, .{ size = t.icon_size, muted = true });
     end_container(context.ui);
 }
 

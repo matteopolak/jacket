@@ -165,7 +165,7 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 
 ## Terminal
 
-`terminal_view(session, options)` shows an `Extensions/Terminal` session: it polls the shell from a timer, follows its size, paints the cells in the monospace font, and sends keys, text, paste and the wheel to the shell (see [terminal](terminal.md)). `Terminal_Options` sets the font size, whether it takes focus and a handler for the end of the shell; `terminal_version` is a signal for what follows the screen, such as its title.
+`terminal_view(session, options)` shows an `Extensions/Terminal` session: it polls the shell from a timer, follows its size, paints the cells in the monospace font, and sends keys, text, paste and the wheel to the shell (see [terminal](terminal.md)). It draws in the theme's colours: the default background and foreground are the theme's, and the sixteen ANSI colours are mapped to the theme's text, error, success, warning and accent colours; the cells sit a padding in from the edge. `Terminal_Options` sets the font size, whether it takes focus and a handler for the end of the shell; `terminal_version` is a signal for what follows the screen, such as its title.
 
 ## Command palette
 

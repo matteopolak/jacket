@@ -1549,11 +1549,6 @@ editor_paint :: (ui: *UI_State, node: *Node) {
         }
     }
 
-    // The gutter's edge.
-    if gutter > 0 {
-        draw_rect(ui, .{ inner.x + gutter - 4, inner.y, 1, inner.h }, with_alpha(t.outline, 0.6));
-    }
-
     if focused && paint.field {
         draw_rect(ui, rect, .{}, t.radius, t.border_width * 1.5, t.accent);
     }

@@ -41,6 +41,7 @@ Use Cmd on macOS and Ctrl on Windows/Linux unless stated otherwise.
 | Alt+Left | Return from definition (one saved location) |
 | Ctrl+Space | Open completion choices |
 | Shift+P | Command palette |
+| B / Shift+M | Show or hide the file tree / problems |
 | Ctrl+` | Show or hide the terminal |
 | F2 | Rename the open file |
 | Escape | Dismiss popup, palette or path prompt |
@@ -60,9 +61,10 @@ when you rename.
 
 ### Panes and menus
 
-- Files, the editor and problems are panes of a dock; the activity bar at the left edge shows or
-  hides the explorer and problems and starts a search. Problems is closed until diagnostics appear
-  (or you open it), and the status bar counts errors and warnings. Drag a pane's tab to move it,
+- Files, the editor, problems and the terminal are panes of a dock. View > Explorer, Problems and
+  Terminal, the palette, their shortcuts (Cmd or Ctrl with B, and Shift+M; Ctrl+` for the terminal) and
+  the status bar show and hide them. Problems is closed until diagnostics appear (or you open it); the
+  status bar counts errors and warnings and has the terminal button. Drag a pane's tab to move it,
   split a group by dropping on an edge, or pop it out into its own window. The layout is saved in
   the configuration; View > Reset Layout restores it.
 - Right-click a file or folder in the tree for Open, New File, New Folder, Rename, Delete (moves to the
@@ -76,7 +78,7 @@ when you rename.
   commands whose letters appear in order.
 - Problems lists the diagnostics of every open file; a click moves the caret there.
 - The terminal is a bottom pane with a shell in the project folder (`$SHELL`, `%COMSPEC%` on Windows), on a real
-  pseudoterminal through `Extensions/Terminal`. The activity bar button, Ctrl+` and the palette toggle it; its
+  pseudoterminal through `Extensions/Terminal`. The status bar button, Ctrl+` and the palette toggle it; its
   shell is started on first use and a second "Open in Terminal" changes the running shell to that folder.
 
 Opening a folder replaces the file tree and watcher, retaining tabs. Save As writes successfully

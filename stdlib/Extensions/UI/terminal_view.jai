@@ -45,6 +45,7 @@ terminal_view :: (session: *Term.Session, options: Terminal_Options = .{}) -> *N
 
     if view.size <= 0 view.size = theme().mono_size + 1;
 
+    view.pad = theme().padding * 1.25;
     view.cell_h = round_half_up(view.size * 4 / 3);
     view.cell_w = max(1.0, view.size * 0.6);
 
@@ -153,6 +154,7 @@ Terminal_View :: struct {
     size: float;
     cell_w: float;
     cell_h: float;
+    pad: float; // room between the panel's edge and the cells
     version: *Signal(int); // bumped whenever the grid, selection or scroll position changes; the paint reads it
     tick: *Signal(int); // bumped by the polling timer
     exited: bool;
@@ -179,8 +181,8 @@ poll_terminal :: (view: *Terminal_View) {
 
     if node.rect.w <= 0 || node.rect.h <= 0 return;
 
-    cols := max(1, cast(int) (node.rect.w / view.cell_w));
-    rows := max(1, cast(int) (node.rect.h / view.cell_h));
+    cols := max(1, cast(int) ((node.rect.w - 2 * view.pad) / view.cell_w));
+    rows := max(1, cast(int) ((node.rect.h - 2 * view.pad) / view.cell_h));
 
     if (cols != session.grid.cols || rows != session.grid.rows) && Term.resize(session, cols, rows) touch_terminal(view);
 }
@@ -196,8 +198,8 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
         case .MOUSE_MOVE;
             if !ui.input.mouse_down return;
 
-            x := clamp(cast(int) ((ui.input.mouse_x - node.rect.x) / view.cell_w), 0, session.grid.cols - 1);
-            y := clamp(cast(int) ((ui.input.mouse_y - node.rect.y) / view.cell_h), 0, session.grid.rows - 1);
+            x := clamp(cast(int) ((ui.input.mouse_x - node.rect.x - view.pad) / view.cell_w), 0, session.grid.cols - 1);
+            y := clamp(cast(int) ((ui.input.mouse_y - node.rect.y - view.pad) / view.cell_h), 0, session.grid.rows - 1);
             at := y * session.grid.cols + x;
 
             if !session.selecting {
@@ -241,8 +243,40 @@ terminal_key :: (view: *Terminal_View, ui: *UI_State, event: Input_Event) {
     touch_terminal(view); // typing returns to the live screen
 }
 
+// The colour a terminal cell draws in. The sixteen ANSI colours, including the default foreground (7) and background (0),
+// come from the theme: its text and background, and its error, success, warning and accent colours for red, green,
+// yellow and blue, so a terminal looks like the editor around it. Other colours (256-colour and RGB) are drawn as given.
 cell_color :: (rrggbb: u32) -> Color {
+    for 0..15 {
+        if rrggbb == Term.palette(it) return ansi_color(it);
+    }
+
     return palette_color(rrggbb);
+}
+
+ansi_color :: (index: int) -> Color {
+    t := theme();
+    white := Color.{ 1, 1, 1, 1 };
+    bright := 0.22;
+
+    if index == {
+        case 0; return t.background;
+        case 1; return t.error;
+        case 2; return t.success;
+        case 3; return t.warning;
+        case 4; return t.accent;
+        case 5; return mix_color(t.accent, t.error, 0.5);
+        case 6; return mix_color(t.accent, t.success, 0.5);
+        case 7; return t.text;
+        case 8; return mix_color(t.background, t.text, 0.4);
+        case 9; return mix_color(t.error, white, bright);
+        case 10; return mix_color(t.success, white, bright);
+        case 11; return mix_color(t.warning, white, bright);
+        case 12; return mix_color(t.accent, white, bright);
+        case 13; return mix_color(mix_color(t.accent, t.error, 0.5), white, bright);
+        case 14; return mix_color(mix_color(t.accent, t.success, 0.5), white, bright);
+        case; return mix_color(t.text, white, 0.6);
+    }
 }
 
 paint_terminal :: (ui: *UI_State, node: *Node) {
@@ -256,6 +290,11 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
     push_clip(ui, node.rect);
     defer pop_clip(ui);
 
+    origin_x := node.rect.x + view.pad;
+    origin_y := node.rect.y + view.pad;
+
+    draw_rect(ui, node.rect, ansi_color(0));
+
     low := min(session.selection_start, session.selection_end);
     high := max(session.selection_start, session.selection_end);
 
@@ -266,9 +305,9 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
             c := Term.visible_cell(session, at);
             bg := cell_color(ifx c.attr.inverse then c.attr.fg else c.attr.bg);
 
-            if session.selection_start >= 0 && at >= low && at <= high bg = rgb(65, 85, 120);
+            if session.selection_start >= 0 && at >= low && at <= high bg = theme().selection;
 
-            draw_rect(ui, .{ node.rect.x + x * view.cell_w, node.rect.y + y * view.cell_h, view.cell_w, view.cell_h }, bg);
+            draw_rect(ui, .{ origin_x + x * view.cell_w, origin_y + y * view.cell_h, view.cell_w, view.cell_h }, bg);
         }
     }
 
@@ -276,7 +315,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
         for x: 0..grid.cols - 1 {
             at := y * grid.cols + x;
             c := Term.visible_cell(session, at);
-            rect := UI_Rect.{ node.rect.x + x * view.cell_w, node.rect.y + y * view.cell_h, view.cell_w, view.cell_h };
+            rect := UI_Rect.{ origin_x + x * view.cell_w, origin_y + y * view.cell_h, view.cell_w, view.cell_h };
             fg := cell_color(ifx c.attr.inverse then c.attr.bg else c.attr.fg);
 
             if c.width == 0 continue;
@@ -294,7 +333,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
     }
 
     if grid.cursor_visible && session.view_back == 0 {
-        draw_rect(ui, .{ node.rect.x + grid.x * view.cell_w, node.rect.y + grid.y * view.cell_h + view.cell_h - 2, view.cell_w, 2 }, rgb(220, 220, 220));
+        draw_rect(ui, .{ origin_x + grid.x * view.cell_w, origin_y + grid.y * view.cell_h + view.cell_h - 2, view.cell_w, 2 }, theme().caret);
     }
 }
 
