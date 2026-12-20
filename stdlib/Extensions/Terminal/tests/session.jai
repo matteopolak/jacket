@@ -1,0 +1,152 @@
+// Sessions on a real pseudoterminal (a pseudoconsole on Windows): output reaches the grid, input and resizes reach the child,
+// and a session can start in a folder.
+#import "Basic";
+#import "String";
+#import "Extensions/Testing";
+#import "Extensions/Terminal";
+#import "System";
+
+// Run the session until its child has ended and its output is read.
+run_to_the_end :: (session: *Session) {
+    for 0..2999 {
+        pump(session);
+
+        if finished(session) return;
+
+        sleep_milliseconds(2);
+    }
+}
+
+// Whether any row of the screen holds `needle`.
+screen_has :: (session: *Session, needle: string) -> bool {
+    for row: 0..session.grid.rows - 1 {
+        text := row_text(*session.grid, row);
+
+        defer free(text);
+        if contains(text, needle) return true;
+    }
+
+    return false;
+}
+
+// Run the session until the screen shows `needle`.
+wait_for :: (session: *Session, needle: string) -> bool {
+    for 0..2999 {
+        pump(session);
+
+        if screen_has(session, needle) return true;
+
+        sleep_milliseconds(2);
+    }
+
+    return false;
+}
+
+#if OS == .MACOS || OS == .LINUX {
+    output_and_resize_reach_the_grid :: () {
+        session: Session;
+
+        require(start_session(*session, "/bin/sh", "stty size; printf '\\033[31mpty-ok\\033[0m'", 37, 9), "the pseudoterminal opens");
+        defer close_session(*session);
+        run_to_the_end(*session);
+
+        size := row_text(*session.grid, 0);
+        output := row_text(*session.grid, 1);
+
+        defer free(size);
+        defer free(output);
+        expect(begins_with(size, "9 37"), size);
+        expect(begins_with(output, "pty-ok"), output);
+        expect_equal(session.grid.cells[37].attr.fg, palette(1));
+        expect(session.child.exited && session.child.status == 0);
+    } @test
+
+    the_child_starts_in_the_directory_it_was_given :: () {
+        session: Session;
+
+        require(start_session(*session, "/bin/sh", "pwd", 40, 9, "/"), "the pseudoterminal opens");
+        defer close_session(*session);
+        run_to_the_end(*session);
+
+        first := row_text(*session.grid, 0);
+
+        defer free(first);
+        expect(begins_with(first, "/ "), first);
+    } @test
+
+    input_and_foreground_resize_signal :: () {
+        session: Session;
+
+        require(start_session(*session, "/bin/sh", "stty -echo; printf 'ready:%s\\n' \"$TERM\"; read line; printf 'input:%s\\n' \"$line\"; trap 'stty size; exit 0' WINCH; printf armed; while :; do sleep 0.02; done", 80, 24));
+        defer close_session(*session);
+        require(wait_for(*session, "ready:xterm-256color"));
+
+        send_input(*session, "hello\n");
+        require(wait_for(*session, "input:hello"));
+        require(wait_for(*session, "armed"));
+
+        // The child hears the resize as a signal and prints the size it now sees.
+        require(resize(*session, 61, 13));
+        expect(wait_for(*session, "13 61"));
+    } @test
+
+    rejects_bad_sizes_without_starting_a_child :: () {
+        session: Session;
+
+        expect(!start_session(*session, "/bin/sh", "exit", 0, 24));
+        expect(session.child.fd == -1 && session.child.pid == -1);
+
+        // Closing what never started, twice, is safe.
+        close_session(*session);
+        close_session(*session);
+    } @test
+}
+
+#if OS == .WINDOWS {
+    windows_child_output_and_exit_code :: () {
+        session: Session;
+
+        require(start_session(*session, "cmd.exe", "echo pty-ok & exit 3", 40, 9), "the pseudoconsole opens");
+        defer close_session(*session);
+        run_to_the_end(*session);
+
+        expect(screen_has(*session, "pty-ok"));
+        expect(session.child.exited);
+        expect_equal(session.child.status, 3);
+    } @test
+
+    windows_input_and_resize :: () {
+        session: Session;
+
+        require(start_session(*session, "cmd.exe", "", 50, 12));
+        defer close_session(*session);
+        require(resize(*session, 61, 13));
+        send_input(*session, "echo typed-%OS%\r\n");
+        require(wait_for(*session, "typed-Windows_NT"));
+
+        send_input(*session, "exit\r\n");
+        run_to_the_end(*session);
+        expect(session.child.exited);
+    } @test
+
+    windows_close_ends_a_running_child :: () {
+        session: Session;
+
+        require(start_session(*session, "cmd.exe", "ping -n 30 127.0.0.1 > nul", 40, 9));
+        pump(*session);
+        expect(!session.child.exited);
+        close_session(*session);
+        close_session(*session);
+        expect(session.child.windows.process == null);
+    } @test
+
+    windows_rejects_bad_sizes_and_missing_programs :: () {
+        session: Session;
+
+        expect(!start_session(*session, "cmd.exe", "exit", 0, 24));
+        close_session(*session);
+
+        expect(!start_session(*session, "C:\\no-such-folder\\no-such-program.exe", "", 40, 9));
+        close_session(*session);
+    } @test
+}

@@ -315,7 +315,7 @@
   "Extensions/Io": {
     "skip": "touches files, the network, processes, threads or the machine's global state"
   },
-  "Extensions/Pty": {
+  "Extensions/Terminal": {
     "skip": "touches files, the network, processes, threads or the machine's global state"
   },
   "Extensions/Service": {

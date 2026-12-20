@@ -20,11 +20,11 @@ Drag with the left mouse button to select; Cmd+C/V on macOS or Ctrl+Shift+C/V on
 
 ## How it works
 
-The program is a title and one widget. `Extensions/Terminal` owns the screen (streaming UTF-8 decoding, VT parsing, attributes, primary and alternate grids, a bounded ring of scrollback) and the shell session on a pseudoterminal from `Extensions/Pty`. `terminal_view` in `Extensions/UI` paints a session and routes keys, text, the wheel and drag selection to it; see `docs/extensions/terminal.md` for what both do and the controls the parser supports. `terminal.jai` here only builds the window: a title bound to the screen's title and a `terminal_view` whose `on_exit` closes the window.
+The program is a title and one widget. `Extensions/Terminal` owns the screen (streaming UTF-8 decoding, VT parsing, attributes, primary and alternate grids, a bounded ring of scrollback) and the shell session on a pseudoterminal. `terminal_view` in `Extensions/UI` paints a session and routes keys, text, the wheel and drag selection to it; see `docs/extensions/terminal.md` for what both do and the controls the parser supports. `terminal.jai` here only builds the window: a title bound to the screen's title and a `terminal_view` whose `on_exit` closes the window.
 
 ## How to change it
 
-Add sequences in `stdlib/Extensions/Terminal/parser.jai`, with byte-stream snapshots in `stdlib/Extensions/Terminal/tests/parser.jai`. Grid operations and wide-cell invariants belong in `grid.jai` there. Keys, painting and selection live in `stdlib/Extensions/UI/terminal_view.jai`, with their tests in `UI/tests/terminal-view.jai`. Keep PTY lifecycle changes in `stdlib/Extensions/Pty`, with tests in that module. Its allocation is intended before other threads start because `ptsname` and inherited environment strings are borrowed during setup.
+Add sequences in `stdlib/Extensions/Terminal/parser.jai`, with byte-stream snapshots in `stdlib/Extensions/Terminal/tests/parser.jai`. Grid operations and wide-cell invariants belong in `grid.jai` there. Keys, painting and selection live in `stdlib/Extensions/UI/terminal_view.jai`, with their tests in `UI/tests/terminal-view.jai`. Keep PTY lifecycle changes in `child.jai` there, with tests in that module. Starting a session is intended before other threads start because `ptsname` and inherited environment strings are borrowed during setup.
 
 ## Configuration and dependencies
 

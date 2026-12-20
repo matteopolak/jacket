@@ -19,7 +19,7 @@ smoke :: (frame_path: string) {
             sleep_milliseconds(2);
         }
 
-        check(Term.finished(*app.session) && app.session.pty.status == 0, "child exits and output drains");
+        check(Term.finished(*app.session) && app.session.child.status == 0, "child exits and output drains");
         first := Term.row_text(*app.session.grid, 0);
         last := Term.row_text(*app.session.grid, 3);
 
@@ -102,7 +102,7 @@ smoke_input_and_resize :: () {
             sleep_milliseconds(2);
         }
 
-        check(app.session.pty.exited && app.session.pty.status == 0, "input child exits");
+        check(app.session.child.exited && app.session.child.status == 0, "input child exits");
         size := Term.row_text(*app.session.grid, 0);
         input := Term.row_text(*app.session.grid, 1);
 

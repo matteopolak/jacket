@@ -3,8 +3,8 @@
 
 #scope_module
 
-open_windows_session :: (shell: string, command: string, cols: int, rows: int, directory: string) -> Session, bool {
-    result: Session;
+open_windows_child :: (shell: string, command: string, cols: int, rows: int, directory: string) -> Child, bool {
+    result: Child;
 
     if cols < 1 || rows < 1 || cols > 32767 || rows > 32767 || !shell.count return result, false;
 
@@ -52,8 +52,8 @@ open_windows_session :: (shell: string, command: string, cols: int, rows: int, d
     return result, true;
 }
 
-read_windows_session :: (session: *Session, buffer: [] u8) -> int {
-    handles := *session.windows;
+read_windows_session :: (child: *Child, buffer: [] u8) -> int {
+    handles := *child.windows;
 
     if !handles.output return -1;
 
@@ -62,7 +62,7 @@ read_windows_session :: (session: *Session, buffer: [] u8) -> int {
     if W.PeekNamedPipe(handles.output, null, 0, null, *available, null) == .FALSE return -1;
 
     if available == 0 {
-        if !windows_poll_exit(session) return 0;
+        if !windows_poll_exit(child) return 0;
 
         // The child is gone and nothing is waiting. Closing the console makes it flush its last output and then end the
         // pipe, so the reads that follow give what is left and then the end.
@@ -84,44 +84,44 @@ read_windows_session :: (session: *Session, buffer: [] u8) -> int {
     return got;
 }
 
-write_windows_session :: (session: *Session, text: string) -> int {
-    if !session.windows.input || !text.count return 0;
+write_windows_session :: (child: *Child, text: string) -> int {
+    if !child.windows.input || !text.count return 0;
 
     written: u32;
     count := cast(u32) min(cast(s64) text.count, 1 << 16);
 
-    if W.WriteFile(session.windows.input, text.data, count, *written) == .FALSE return 0;
+    if W.WriteFile(child.windows.input, text.data, count, *written) == .FALSE return 0;
 
     return written;
 }
 
-resize_windows_session :: (session: *Session, cols: int, rows: int) -> bool {
-    if cols < 1 || rows < 1 || cols > 32767 || rows > 32767 || !session.windows.console return false;
+resize_windows_session :: (child: *Child, cols: int, rows: int) -> bool {
+    if cols < 1 || rows < 1 || cols > 32767 || rows > 32767 || !child.windows.console return false;
 
-    return W.ResizePseudoConsole(session.windows.console, .{ cast(s16) cols, cast(s16) rows }) >= 0;
+    return W.ResizePseudoConsole(child.windows.console, .{ cast(s16) cols, cast(s16) rows }) >= 0;
 }
 
-windows_poll_exit :: (session: *Session) -> bool {
-    process := session.windows.process;
+windows_poll_exit :: (child: *Child) -> bool {
+    process := child.windows.process;
 
-    if session.exited || !process return session.exited;
+    if child.exited || !process return child.exited;
 
     if W.WaitForSingleObject(process, 0) == W.WAIT_OBJECT_0 {
         code: u32;
 
         W.GetExitCodeProcess(process, *code);
-        session.status = cast,force(s32) code;
-        session.exited = true;
+        child.status = cast,force(s32) code;
+        child.exited = true;
     }
 
-    return session.exited;
+    return child.exited;
 }
 
-close_windows_session :: (session: *Session) {
-    handles := *session.windows;
+close_windows_session :: (child: *Child) {
+    handles := *child.windows;
 
     if handles.process {
-        if !windows_poll_exit(session) {
+        if !windows_poll_exit(child) {
             W.TerminateProcess(handles.process, 1);
             W.WaitForSingleObject(handles.process, 0xffffffff);
         }

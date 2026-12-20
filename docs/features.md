@@ -123,7 +123,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 - [`WebSocket`](extensions/websocket.md) and [`Grpc`](extensions/grpc.md).
 - [`Postgres`](postgres/README.md): a client with [typed queries](postgres/typed-queries.md) checked at compile time, an [ORM](postgres/orm.md), [schema generation](postgres/schema.md), [migrations](postgres/migrations.md) and a [managed throwaway server](postgres/managed.md).
 - [`Web`](extensions/web.md): static sites from compile-time templates, which builds the `jacket doc` theme.
-- [`Pty`](extensions/pty.md): pseudoterminal sessions on macOS and Linux.
+- [`Terminal`](extensions/terminal.md): a windowless terminal emulator (VT parser, screen grid, shell on a pseudoterminal) on macOS, Linux and Windows.
 
 ### Graphics, games and audio
 

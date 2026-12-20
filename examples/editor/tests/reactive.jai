@@ -469,10 +469,10 @@ tab_menu_closes_the_other_tabs_that_are_saved :: (t: *Test) {
         expect(found);
 
         // A second use moves the running shell instead of starting another.
-        shell := ed.terminal.pty.pid;
+        shell := ed.terminal.child.pid;
 
         set_target(*ed, root, true);
         open_terminal_here(*ed);
-        expect_equal(ed.terminal.pty.pid, shell);
+        expect_equal(ed.terminal.child.pid, shell);
     } @test
 }

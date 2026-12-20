@@ -17,7 +17,7 @@
 // ```
 Session :: struct {
     grid: Grid;
-    pty: Pty.Session;
+    child: Child;
     pending: [..] u8; // input not yet written to the child
     sent: int;
     selection_start: int = -1; // cell indexes into the visible screen, -1 for none
@@ -35,12 +35,12 @@ Session :: struct {
 // if start_session(*session, "/bin/sh", "", 80, 24) close_session(*session);
 // ```
 start_session :: (session: *Session, shell: string, command := "", cols := 80, rows := 24, directory := "") -> bool {
-    pty, ok := Pty.open_session(shell, command, cols, rows, directory);
+    child, ok := open_child(shell, command, cols, rows, directory);
 
     if !ok return false;
 
     session.* = .{};
-    session.pty = pty;
+    session.child = child;
     session.grid = make_grid(cols, rows);
 
     return true;
@@ -48,7 +48,7 @@ start_session :: (session: *Session, shell: string, command := "", cols := 80, r
 
 // Close the child and free the screen.
 close_session :: (session: *Session) {
-    Pty.close_session(*session.pty);
+    close_child(*session.child);
     free_grid(*session.grid);
     array_free(session.pending);
 }
@@ -69,14 +69,14 @@ paste_text :: (session: *Session, text: string) {
 // Write queued input to the child and read its output into the grid, a bounded amount each call so a noisy child cannot
 // starve the program. Returns whether the grid or the view changed.
 pump :: (session: *Session) -> changed: bool {
-    if session.pty.fd < 0 return false;
+    if session.child.fd < 0 return false;
 
     changed := false;
     view := session.view_back;
 
     if session.sent < session.pending.count {
         text := string.{ session.pending.count - session.sent, session.pending.data + session.sent };
-        session.sent += Pty.write_session(*session.pty, text);
+        session.sent += write_child(*session.child, text);
     }
 
     if session.sent == session.pending.count {
@@ -87,7 +87,7 @@ pump :: (session: *Session) -> changed: bool {
     buffer: [8192] u8;
 
     for 0..15 {
-        n := Pty.read_session(*session.pty, buffer);
+        n := read_child(*session.child, buffer);
 
         if n < 0 {
             session.eof = true;
@@ -109,21 +109,21 @@ pump :: (session: *Session) -> changed: bool {
     if session.grid.alternate session.view_back = 0;
     else session.view_back = min(session.view_back, session.grid.history.count / session.grid.cols);
 
-    Pty.poll_exit(*session.pty);
+    poll_child(*session.child);
 
     return changed || session.view_back != view;
 }
 
 // Whether the child has ended and everything it wrote has been read.
 finished :: (session: *Session) -> bool {
-    return session.eof && session.pty.exited;
+    return session.eof && session.child.exited;
 }
 
 // Give the screen and the child's terminal another size. Returns false when the child refused it.
 resize :: (session: *Session, cols: int, rows: int) -> bool {
     if cols == session.grid.cols && rows == session.grid.rows return true;
 
-    if session.pty.fd >= 0 && !Pty.resize_session(*session.pty, cols, rows) return false;
+    if session.child.fd >= 0 && !resize_child(*session.child, cols, rows) return false;
 
     resize_grid(*session.grid, cols, rows);
     session.selection_start = -1;

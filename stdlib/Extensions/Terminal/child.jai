@@ -1,16 +1,15 @@
-// Nonblocking pseudoterminal sessions: a child process on a PTY on macOS and Linux, and on a pseudoconsole (ConPTY) on
-// Windows 10 version 1809 and later.
-// @experimental
+// The child process on a pseudoterminal (a pseudoconsole on Windows) that a `Session` runs a shell in. Nonblocking: reading
+// and writing never wait, so a UI frame can poll it.
 
-#import "Basic";
+#scope_export
 
-// A child process and its PTY. Close with `close_session`; do not copy live sessions.
-Session :: struct {
+// A child process and its PTY. Close it with `close_child`; do not copy a live one.
+Child :: struct {
     // Nonblocking master descriptor, or -1 when closed.
     fd: s32 = -1;
-    // Child session leader, or -1 when no child was started.
+    // Session leader of the child, or -1 when no child was started.
     pid: s32 = -1;
-    // True once poll_exit has reaped the child.
+    // True once poll_child has reaped the child.
     exited: bool;
     // Native waitpid status on macOS and Linux, the process's exit code on Windows. Valid after exited becomes true.
     status: s32;
@@ -18,7 +17,7 @@ Session :: struct {
     windows: Windows_Handles;
 }
 
-// What a Windows session holds. Treat it as opaque.
+// What a Windows child holds. Treat it as opaque.
 Windows_Handles :: struct {
     console: *void;
     input: *void; // written to send keys
@@ -26,18 +25,16 @@ Windows_Handles :: struct {
     process: *void;
 }
 
+#scope_module
+
 // Starts `shell` as an interactive shell, or with `-c command` when command is nonempty (`/c command` when `shell` is
 // `cmd` or `cmd.exe`). On macOS and Linux the child inherits the environment with TERM=xterm-256color and the call
 // should come before other threads start. On Windows the child runs on a pseudoconsole and writes the escape sequences
 // a terminal emulator reads, and `shell` is a program found as `CreateProcess` finds it.
 // The child starts in `directory` when one is given (on macOS and Linux a directory that cannot be entered makes the child
 // exit with status 126). Returns false on setup failure, and on Windows before version 1809.
-// ```jai,no_run
-// session, ok := open_session("/bin/sh", "printf hello", 80, 24);
-// if ok close_session(*session);
-// ```
-open_session :: (shell: string, command: string = "", cols: int = 80, rows: int = 24, directory: string = "") -> Session, bool {
-    result: Session;
+open_child :: (shell: string, command: string = "", cols: int = 80, rows: int = 24, directory: string = "") -> Child, bool {
+    result: Child;
 
     #if OS == .MACOS || OS == .LINUX {
         if cols < 1 || rows < 1 || cols > 65535 || rows > 65535 return result, false;
@@ -134,79 +131,79 @@ open_session :: (shell: string, command: string = "", cols: int = 80, rows: int 
 
         return result, true;
     } else #if OS == .WINDOWS {
-        return open_windows_session(shell, command, cols, rows, directory);
+        return open_windows_child(shell, command, cols, rows, directory);
     } else return result, false;
 }
 
 // Reads available output: positive byte count, zero for would-block, -1 for EOF/error. On Windows the end comes once the
 // child has exited and everything it wrote has been read.
-// The caller owns `buffer`. `poll_exit` separately reports the child's exit status.
-read_session :: (session: *Session, buffer: [] u8) -> int {
+// The caller owns `buffer`. `poll_child` separately reports the child's exit status.
+read_child :: (child: *Child, buffer: [] u8) -> int {
     #if OS == .MACOS || OS == .LINUX {
-        n := P_Files.read(session.fd, buffer.data, cast(P_Types.size_t) buffer.count);
+        n := P_Files.read(child.fd, buffer.data, cast(P_Types.size_t) buffer.count);
         if n < 0 && (c_errno_address().* == P_Errno.EAGAIN || c_errno_address().* == P_Errno.EINTR) return 0;
         if n <= 0 return -1;
         return n;
     } else #if OS == .WINDOWS {
-        return read_windows_session(session, buffer);
+        return read_windows_session(child, buffer);
     } else return -1;
 }
 
 // Writes as much input as fits without blocking. Returns bytes written (zero on would-block).
 // Keep the unwritten suffix and retry next frame.
-write_session :: (session: *Session, text: string) -> int {
+write_child :: (child: *Child, text: string) -> int {
     #if OS == .MACOS || OS == .LINUX {
-        n := P_Files.write(session.fd, text.data, cast(P_Types.size_t) text.count);
+        n := P_Files.write(child.fd, text.data, cast(P_Types.size_t) text.count);
         return max(0, n);
     } else #if OS == .WINDOWS {
-        return write_windows_session(session, text);
+        return write_windows_session(child, text);
     } else return 0;
 }
 
 // Changes the PTY size. The kernel sends SIGWINCH to its foreground process group; on Windows the console resizes its buffer.
-resize_session :: (session: *Session, cols: int, rows: int) -> bool {
+resize_child :: (child: *Child, cols: int, rows: int) -> bool {
     #if OS == .MACOS || OS == .LINUX {
         if cols < 1 || rows < 1 || cols > 65535 || rows > 65535 return false;
         size := Window_Size.{ cast(u16) rows, cast(u16) cols, 0, 0 };
-        return native_ioctl(session.fd, SET_SIZE, *size) == 0;
+        return native_ioctl(child.fd, SET_SIZE, *size) == 0;
     } else #if OS == .WINDOWS {
-        return resize_windows_session(session, cols, rows);
+        return resize_windows_session(child, cols, rows);
     } else return false;
 }
 
 // Reaps the child without blocking. `status` is the native wait status on macOS and Linux, and the exit code on Windows.
-poll_exit :: (session: *Session) -> bool {
+poll_child :: (child: *Child) -> bool {
     #if OS == .MACOS || OS == .LINUX {
-        if !session.exited && session.pid > 0 {
-            if P_Process.waitpid(session.pid, *session.status, P_Process.WNOHANG) == session.pid session.exited = true;
+        if !child.exited && child.pid > 0 {
+            if P_Process.waitpid(child.pid, *child.status, P_Process.WNOHANG) == child.pid child.exited = true;
         }
     } else #if OS == .WINDOWS {
-        windows_poll_exit(session);
+        windows_poll_child(child);
     }
 
-    return session.exited;
+    return child.exited;
 }
 
-// Closes the master, terminates a remaining child and reaps it. Safe on an empty session.
-close_session :: (session: *Session) {
+// Closes the master, terminates a remaining child and reaps it. Safe on an empty child.
+close_child :: (child: *Child) {
     #if OS == .MACOS || OS == .LINUX {
-        if session.fd >= 0 P_Files.close(session.fd);
+        if child.fd >= 0 P_Files.close(child.fd);
 
-        if session.pid > 0 && !session.exited {
-            P_Signals.kill(-session.pid, P_Signals.SIGHUP);
-            P_Signals.kill(session.pid, P_Signals.SIGKILL);
-            P_Process.waitpid(session.pid, *session.status, 0);
+        if child.pid > 0 && !child.exited {
+            P_Signals.kill(-child.pid, P_Signals.SIGHUP);
+            P_Signals.kill(child.pid, P_Signals.SIGKILL);
+            P_Process.waitpid(child.pid, *child.status, 0);
         }
     } else #if OS == .WINDOWS {
-        close_windows_session(session);
+        close_windows_session(child);
     }
 
-    session.* = .{};
+    child.* = .{};
 }
 
 #scope_file
 #if OS == .WINDOWS {
-    #load "windows.jai";
+    #load "child-windows.jai";
 }
 
 #if OS == .MACOS || OS == .LINUX {

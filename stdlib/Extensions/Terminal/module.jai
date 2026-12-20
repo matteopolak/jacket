@@ -12,7 +12,7 @@
 //
 // for 0..999 {
 //     Terminal.pump(*session);
-//     if session.eof && session.pty.exited break;
+//     if session.eof && session.child.exited break;
 //     sleep_milliseconds(2);
 // }
 //
@@ -27,11 +27,11 @@
 U :: #import "Unicode";
 Text :: #import "Extensions/Unicode";
 Vt :: #import "Extensions/Vt";
-Pty :: #import "Extensions/Pty";
 #import "Input";
 
 #load "grid.jai";
 #load "parser.jai";
+#load "child.jai";
 #load "session.jai";
 
 #scope_export
