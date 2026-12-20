@@ -75,7 +75,7 @@ Diagnostics have squiggles and a clickable list. Completion uses a filter field 
 items. Snippets and additional edits report a status message. Formatting uses
 `Extensions/Jai_Format` and the nearest `jacket.toml`, including its ignore list.
 
-The File, Edit, View and Go menus are in the title bar and route through the same key path as
+The sidebar header shows the folder's name with its full path as a tooltip. The File, Edit, View and Go menus are in the title bar and route through the same key path as
 physical shortcuts. macOS uses NSOpenPanel/NSSavePanel; Windows uses Unicode common file dialogs and
 the shell folder browser. Linux has no native dialogs; shortcuts and the in-app path prompt work
 there. Unsupported/failed dialogs open the prompt; cancellation leaves it closed. The fallback Save As
@@ -86,7 +86,7 @@ when you rename.
 
 ### Panes and menus
 
-- Files, the editor, problems and the terminal are panes of a dock. View > Explorer, Problems and
+- Every pane is a rounded panel on the window background with a gap between panels: the sidebar a touch lighter, the editor and problems on one surface and the terminal on its own (theme roles `sidebar`, `editor` and `terminal`). Files, the editor, problems and the terminal are panes of a dock. View > Explorer, Problems and
   Terminal, the palette, their shortcuts (Cmd or Ctrl with B, and Shift+M; Ctrl+` for the terminal) and
   the status bar show and hide them. Problems is closed until diagnostics appear (or you open it); the
   status bar counts errors and warnings and has the terminal button. Drag a pane's tab to move it,

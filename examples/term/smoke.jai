@@ -35,7 +35,7 @@ smoke :: (frame_path: string) {
         mount(*ui, *app, build_terminal);
         frame(*ui);
         frame(*ui);
-        check(ui.draw.cmds.count > 320, "offscreen display list includes backgrounds and glyphs");
+        check(ui.draw.cmds.count > 20, "offscreen display list includes the cells");
 
         glyphs := 0;
         for ui.draw.cmds if it.kind == .GLYPH glyphs += 1;
@@ -47,14 +47,14 @@ smoke :: (frame_path: string) {
             if !renderer {
                 check(!missing_device("gpu", "GPU offscreen PNG"), "GPU offscreen PNG");
             } else {
-                image := render_to_image(renderer, *ui, rgb(22, 26, 34));
+                image := render_to_image(renderer, *ui, rgb(17, 17, 17));
 
                 defer array_free(image.pixels);
                 defer close(renderer);
                 check(image.pixels.count == 500 * 240 * 4, "GPU readback size");
                 at := (170 * 500 + 300) * 4;
 
-                check(image.pixels[at] == 22 && image.pixels[at + 1] == 26 && image.pixels[at + 2] == 34, "GPU blank cell background pixel");
+                check(image.pixels[at] == 17 && image.pixels[at + 1] == 17 && image.pixels[at + 2] == 17, "GPU blank cell background pixel");
                 check(write_screenshot(*ui, frame_path), "write offscreen PNG");
             }
         }

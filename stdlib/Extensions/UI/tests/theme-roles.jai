@@ -141,7 +141,8 @@
             if it.kind == .GLYPH && it.color == t.ansi_red red += 1;
         }
 
-        expect(panel >= 6);
+        // The default background is the panel's own, so the view leaves it to the panel instead of painting it again.
+        expect_equal(panel, 0);
         expect(blue == 1);
         expect(red >= 1);
     } @test

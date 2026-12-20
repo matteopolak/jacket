@@ -672,42 +672,13 @@ tree_node_of :: (data: *Tree_Data) -> *Tree_Node {
     return *b.tree[data.index];
 }
 
-tree_paint :: (ui: *UI_State, node: *Node) {
-    data := cast(*Tree_Data) node.paint_data;
-    b := *data.ed.browser;
-
-    if b.sel_signal get(b.sel_signal);
-
-    entry := tree_node_of(data);
-    if !entry return;
-
-    t := theme();
-    interaction := interaction_of(node);
-    r := node.rect;
-    middle := r.y + r.h / 2;
-    row := UI_Rect.{ r.x + 3, r.y + 1, r.w - 6, r.h - 2 };
-
-    draw_item_background(ui, row, interaction.hovered, entry.current, browser_has_focus(data.ed), 4);
-
-    x := r.x + 8 + entry.depth * 14;
-
-    if entry.has_children {
-        draw_icon(ui, ifx entry.expanded then Icon.CHEVRON_DOWN else Icon.CHEVRON_RIGHT, .{ x - 2, middle - 7, 14, 14 }, t.text_muted);
-    }
-
-    draw_icon(ui, entry.icon, .{ x + 14, middle - 8, 16, 16 }, entry.color);
-
-    style := Text_Style.{ font = .SANS, size = t.font_size, color = t.text };
-
-    draw_text_middle(ui, x + 36, middle, elide(ui, entry.label, style, r.x + r.w - x - 42), style);
-}
-
-tree_click :: (data: *Tree_Data) {
-    ed := data.ed;
+// What a click on a tree row does: a chevron opens or closes the node; the rest of the row shows it in the listing.
+tree_click :: (ed: *Editor, index: s64, in_chevron: bool) {
     b := *ed.browser;
-    entry := tree_node_of(data);
 
-    if !entry return;
+    if index < 0 || index >= b.tree.count return;
+
+    entry := *b.tree[index];
 
     // Copies first: the listing and the tree are rebuilt by what follows.
     path := copy_string(entry.path,, temp);
@@ -715,7 +686,6 @@ tree_click :: (data: *Tree_Data) {
     scene := entry.scene;
     group := entry.group;
     expanded := entry.expanded;
-    in_chevron := entry.has_children && ed.ui.hover != null && ed.ui.input.mouse_x < ed.ui.hover.rect.x + 8 + entry.depth * 14 + 14;
 
     if in_chevron {
         set_expanded_path(b, key, !expanded);
@@ -741,35 +711,81 @@ tree_drop :: (data: *Tree_Data, payload: *Drag_Payload, info: Drop_Info) {
     browser_move_into(data.ed, copy_string(payload_path(payload),, temp), copy_string(entry.path,, temp));
 }
 
+// The asset folder tree, as `tree_view` shows it: one row for each node of the browser's tree. A row's key holds the
+// tree's revision and its index, so every change to the browser builds the rows again.
+asset_tree_model :: (ed: *Editor) -> Tree_Model {
+    model := Tree_Model.{ data = ed };
+
+    model.count = (data: *void) -> int {
+        ed := cast(*Editor) data;
+
+        if ed.browser.rev_signal get(ed.browser.rev_signal);
+
+        return browser_tree_cached(ed).count;
+    };
+
+    model.item = (data: *void, index: int) -> Tree_Item {
+        ed := cast(*Editor) data;
+        browser_tree_cached(ed);
+
+        entry := tree_entry(ed, index);
+
+        return .{ key = (cast(u64) ed.browser.rev << 32) | cast(u64) index, label = entry.label, depth = entry.depth, icon = entry.icon, icon_color = entry.color, expandable = entry.has_children };
+    };
+
+    model.selected = (data: *void, key: u64) -> bool {
+        ed := cast(*Editor) data;
+        b := *ed.browser;
+
+        if b.sel_signal get(b.sel_signal);
+
+        return tree_entry(ed, cast(s64) (key & 0xffffffff)).current;
+    };
+
+    model.expanded = (data: *void, key: u64) -> bool {
+        ed := cast(*Editor) data;
+
+        if ed.browser.rev_signal get(ed.browser.rev_signal);
+
+        return tree_entry(ed, cast(s64) (key & 0xffffffff)).expanded;
+    };
+
+    model.activate = (data: *void, key: u64, on_chevron: bool) {
+        tree_click(cast(*Editor) data, cast(s64) (key & 0xffffffff), on_chevron);
+    };
+
+    model.decorate = (data: *void, key: u64, row: *Node) {
+        ed := cast(*Editor) data;
+        entry := tree_entry(ed, cast(s64) (key & 0xffffffff));
+
+        if entry.scene return;
+
+        drop := scoped_new(Tree_Data);
+        drop.ed = ed;
+        drop.index = cast(s64) (key & 0xffffffff);
+
+        drop_target(row, "file", drop_handler(drop, tree_drop));
+    };
+
+    return model;
+}
+
+// The browser's tree node at `index`; a blank one when the tree changed under a row that is going away.
+tree_entry :: (ed: *Editor, index: s64) -> Tree_Node {
+    b := *ed.browser;
+
+    if index < 0 || index >= b.tree.count return .{};
+
+    return b.tree[index];
+}
+
 asset_tree :: (ed: *Editor) {
     t := theme();
 
     style := Node_Style.{ grow = 1, background = with_alpha(t.text, 0.02), radius = t.radius, clip = true };
 
     for column(style) {
-        virtual_list(ed, (ed: *Editor) -> int {
-            if ed.browser.rev_signal get(ed.browser.rev_signal);
-            return browser_tree_cached(ed).count;
-        }, (ed: *Editor, index: int) -> u64 {
-            return (cast(u64) ed.browser.rev << 32) | cast(u64) index;
-        }, (ed: *Editor, item: *Each_Item) {
-            browser_tree_cached(ed);
-            data := scoped_new(Tree_Data);
-            data.ed = ed;
-            data.index = peek(item.index);
-
-            node := widget(.LEAF, .CUSTOM, .{ height = 24 });
-            node.pointer = true;
-            node.paint = tree_paint;
-            node.paint_data = data;
-            node.on_click = handler(data, tree_click);
-            entry := tree_node_of(data);
-
-            if entry {
-                set_label(node, entry.label);
-                if !entry.scene drop_target(node, "file", drop_handler(data, tree_drop));
-            }
-        }, .{ row_height = 24, style = .{ grow = 1, padding_y = 4 } });
+        tree_view(asset_tree_model(ed), .{ grow = 1, padding_y = 4 });
     }
 }
 

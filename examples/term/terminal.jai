@@ -7,7 +7,7 @@ App :: struct {
 }
 
 build_terminal :: (app: *App) {
-    for column(.{ grow = 1, background = rgb(22, 26, 34) }) {
+    for column(.{ grow = 1, background = theme().panel }) {
         label(app, (app: *App) -> string {
             if app.view get(terminal_version(app.view));
 

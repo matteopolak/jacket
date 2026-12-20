@@ -25,6 +25,12 @@ build :: (ed: *Editor) {
     dock_pane(ed.dock, "terminal", "Terminal", ed, build_terminal_pane);
     dock_central(ed.dock, "editor");
 
+    dock_panels(ed.dock);
+    dock_surface(ed.dock, "files", .SIDEBAR);
+    dock_surface(ed.dock, "editor", .EDITOR);
+    dock_surface(ed.dock, "problems", .EDITOR);
+    dock_surface(ed.dock, "terminal", .PANEL);
+
     // The sidebar and the editor are one pane in their group: the sidebar has its own header, and the editor shows
     // only its document tabs.
     dock_hide_header(ed.dock, "files");
@@ -161,7 +167,7 @@ build_title_bar :: (ed: *Editor) {
         .{ label = "Go", fill = fill_go_menu, data = ed },
     ];
 
-    for row(.{ align = .CENTER, background = theme().surface }) {
+    for row(.{ align = .CENTER, background = theme().background }) {
         title_leading_inset();
         menu_bar(menus);
         title_drag_area();
@@ -522,10 +528,17 @@ submit_prompt :: (ed: *Editor) {
 build_files_pane :: (ed: *Editor) {
     for column(.{ grow = 1 }) {
         for row(.{ gap = 2, padding_x = 10, padding_y = 4, align = .CENTER }) {
-            label(ed, (ed: *Editor) -> string {
+            icon(.FOLDER_OPEN, .{ size = theme().control_size - 1, color = icon_tint(.FOLDER) });
+
+            name := label(ed, (ed: *Editor) -> string {
                 get(ed.root_rev);
-                return Str.to_upper_copy(file_name_of(ed.root),, temp);
-            }, .{ muted = true, size = caption_size(), grow = 1 });
+                return file_name_of(ed.root);
+            }, .{ grow = 1 });
+
+            bind(name, ed, (ed: *Editor, node: *Node) {
+                get(ed.root_rev);
+                tooltip(node, ed.root);
+            });
 
             button("", .{ variant = .SUBTLE, icon = .FILE, tooltip = "New File", on_click = handler(ed, (ed: *Editor) {
                 set_target(ed, ed.root, true);
@@ -540,7 +553,7 @@ build_files_pane :: (ed: *Editor) {
         }
 
         // Only the rows in view exist, so a folder of ten thousand files costs what a screenful does.
-        virtual_list(ed, tree_count, tree_key, tree_row, .{ style = .{ grow = 1, padding = 4 } });
+        tree_view(file_tree_model(ed));
     }
 }
 
@@ -552,87 +565,79 @@ collapse_all :: (ed: *Editor) {
     mark_tree_dirty(ed);
 }
 
-// What a tree row needs after it was built. Its path is a copy: the tree is listed again freely.
-Tree_Row :: struct {
-    ed: *Editor;
-    path: string;
-    name: string;
-    depth: int;
-    is_directory: bool;
-    selected: *Memo(bool);
-    expanded: *Memo(bool);
+// The file tree as `tree_view` shows it: a row for each entry of `ed.tree`, keyed by a hash of its path.
+file_tree_model :: (ed: *Editor) -> Tree_Model {
+    model := Tree_Model.{ data = ed };
+
+    model.count = (data: *void) -> int {
+        ed := cast(*Editor) data;
+
+        get(ed.tree_rev);
+        if ed.tree_dirty rebuild_tree(ed);
+
+        return ed.tree.count;
+    };
+
+    model.item = (data: *void, index: int) -> Tree_Item {
+        ed := cast(*Editor) data;
+        entry := ed.tree[index];
+        icon := file_icon(entry.name, entry.is_directory);
+
+        return .{ key = entry_key(entry.path, entry.is_directory), label = entry.name, description = ifx entry.is_directory then "folder" else "file", depth = entry.depth, icon = icon, open_icon = ifx entry.is_directory then Icon.FOLDER_OPEN else .NONE, icon_color = icon_tint(icon), expandable = entry.is_directory };
+    };
+
+    model.selected = (data: *void, key: u64) -> bool {
+        ed := cast(*Editor) data;
+        doc := active_document(ed);
+
+        return doc != null && key == entry_key(doc.path, false);
+    };
+
+    model.expanded = (data: *void, key: u64) -> bool {
+        ed := cast(*Editor) data;
+
+        get(ed.expanded_rev);
+
+        for ed.expanded if entry_key(it, true) == key return true;
+
+        return false;
+    };
+
+    model.activate = (data: *void, key: u64, on_chevron: bool) {
+        ed := cast(*Editor) data;
+        entry := find_tree_entry(ed, key);
+
+        if !entry return;
+
+        // The entry is looked at before the tree is listed again by what follows.
+        path := copy_string(entry.path,, temp);
+
+        if entry.is_directory toggle_directory(ed, path);
+        else open_document(ed, path);
+    };
+
+    model.context = (data: *void, key: u64) {
+        ed := cast(*Editor) data;
+        entry := find_tree_entry(ed, key);
+
+        if !entry return;
+
+        set_target(ed, entry.path, entry.is_directory);
+        open_tree_menu(ed);
+    };
+
+    return model;
 }
 
-tree_count :: (ed: *Editor) -> int {
-    get(ed.tree_rev);
-    if ed.tree_dirty rebuild_tree(ed);
-
-    return ed.tree.count;
+// What names a tree row: its path, and whether it is a folder.
+entry_key :: (path: string, directory: bool) -> u64 {
+    return hash_text(path, ifx directory then cast(u64) 7 else cast(u64) 3);
 }
 
-tree_key :: (ed: *Editor, index: int) -> u64 {
-    entry := ed.tree[index];
+find_tree_entry :: (ed: *Editor, key: u64) -> *Tree_Entry {
+    for *ed.tree if entry_key(it.path, it.is_directory) == key return it;
 
-    return hash_text(entry.path, ifx entry.is_directory then cast(u64) 7 else cast(u64) 3);
-}
-
-tree_row :: (ed: *Editor, item: *Each_Item) {
-    entry := ed.tree[peek(item.index)];
-
-    row := scoped_new(Tree_Row);
-    row.ed = ed;
-    row.path = copy_string(entry.path);
-    row.name = copy_string(entry.name);
-    row.depth = entry.depth;
-    row.is_directory = entry.is_directory;
-    on_cleanup(row, (row: *Tree_Row) {
-        free(row.path.data);
-        free(row.name.data);
-    });
-
-    // A memo tells its reader only when the answer changed, so one tab switch or one folder toggle
-    // updates the rows it affects and no others.
-    row.selected = memo(row, (row: *Tree_Row) -> bool {
-        doc := active_document(row.ed);
-        return doc != null && doc.path == row.path;
-    });
-
-    row.expanded = memo(row, (row: *Tree_Row) -> bool {
-        get(row.ed.expanded_rev);
-        return is_expanded(row.ed, row.path);
-    });
-
-    icon := file_icon(row.name, row.is_directory);
-    options := List_Item_Options.{ indent = row.depth * 14.0, on_click = handler(row, tree_click), icon = icon, icon_color = icon_tint(icon), disclosure = ifx row.is_directory then Disclosure.CLOSED else .LEAF };
-    node := list_item(row.name, row.selected, options);
-
-    set_label(node, tprint("% %", ifx row.is_directory then "folder" else "file", row.name));
-    node.all_buttons = true;
-    node.on_input = .{ tree_row_input, row };
-
-    if row.is_directory {
-        bind(node, row, (row: *Tree_Row, node: *Node) {
-            open := get(row.expanded);
-            kind := file_icon(row.name, true, open);
-
-            set_disclosure(node, ifx open then Disclosure.OPEN else .CLOSED);
-            set_item_icon(node, kind, icon_tint(kind));
-        });
-    }
-}
-
-tree_click :: (row: *Tree_Row) {
-    if row.is_directory toggle_directory(row.ed, row.path);
-    else open_document(row.ed, row.path);
-}
-
-tree_row_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
-    row := cast(*Tree_Row) data;
-
-    if event.kind == .MOUSE_DOWN && event.button == .RIGHT {
-        set_target(row.ed, row.path, row.is_directory);
-        open_tree_menu(row.ed);
-    }
+    return null;
 }
 
 // The menu of a file or folder in the tree.
@@ -679,83 +684,79 @@ reveal_label :: () -> string {
 // The tabs, the search bar, the text and the language panels.
 build_editor_pane :: (ed: *Editor) {
     for column(.{ grow = 1 }) {
-        for tab_bar() {
-            each(ed, tab_count, tab_key, tab_row);
-        }
+        tab_strip(document_tabs_model(ed));
 
         pane_region(ed);
     }
 }
 
-// What a tab needs: its document by id, which stays right when the list changes.
-Tab_Data :: struct {
-    ed: *Editor;
-    id: u64;
-}
+// The open documents as `tab_strip` shows them: a tab for each, keyed by its id, which stays right when the list changes.
+document_tabs_model :: (ed: *Editor) -> Tab_Strip_Model {
+    model := Tab_Strip_Model.{ data = ed };
 
-tab_count :: (ed: *Editor) -> int {
-    get(ed.docs_rev);
-    return ed.docs.count;
-}
+    model.count = (data: *void) -> int {
+        ed := cast(*Editor) data;
 
-// A tab is rebuilt when its document is renamed: the caption is made once.
-tab_key :: (ed: *Editor, index: int) -> u64 {
-    doc := ed.docs[index];
+        get(ed.docs_rev);
 
-    return hash_text(doc.name, doc.id);
-}
+        return ed.docs.count;
+    };
 
-tab_row :: (ed: *Editor, item: *Each_Item) {
-    doc := ed.docs[peek(item.index)];
+    model.item = (data: *void, index: int) -> Tab_Item {
+        ed := cast(*Editor) data;
+        doc := ed.docs[index];
 
-    data := scoped_new(Tab_Data);
-    data.ed = ed;
-    data.id = doc.id;
+        return .{ key = doc.id, label = doc.name, icon = file_icon(doc.name), revision = hash_text(doc.name) };
+    };
 
-    icon := file_icon(doc.name);
-    options := Tab_Options.{ closable = true, icon = icon, on_select = handler(data, tab_select), on_close = handler(data, tab_close) };
+    model.active = (data: *void, key: u64) -> bool {
+        ed := cast(*Editor) data;
+        doc := find_document(ed, key);
 
-    active := memo(data, (data: *Tab_Data) -> bool {
-        doc := find_document(data.ed, data.id);
-        return doc != null && doc == active_document(data.ed);
-    });
+        return doc != null && doc == active_document(ed);
+    };
 
-    dirty := memo(data, (data: *Tab_Data) -> bool {
-        doc := find_document(data.ed, data.id);
+    model.dirty = (data: *void, key: u64) -> bool {
+        ed := cast(*Editor) data;
+        doc := find_document(ed, key);
+
         return doc != null && get(doc.dirty);
-    });
+    };
 
-    node := tab(doc.name, active, dirty, options);
+    model.select = (data: *void, key: u64) {
+        select_document(cast(*Editor) data, key);
+    };
 
-    node.all_buttons = true;
-    node.on_input = .{ tab_input, data };
-}
+    model.close = (data: *void, key: u64) {
+        ed := cast(*Editor) data;
 
-tab_select :: (data: *Tab_Data) {
-    for data.ed.docs if it.id == data.id set(data.ed.active, it_index);
-}
+        if select_document(ed, key) close_active(ed);
+    };
 
-tab_close :: (data: *Tab_Data) {
-    for data.ed.docs {
-        if it.id == data.id {
-            set(data.ed.active, it_index);
-            close_active(data.ed);
-            return;
-        }
-    }
-}
+    model.context = (data: *void, key: u64) {
+        ed := cast(*Editor) data;
+        doc := find_document(ed, key);
 
-tab_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
-    tab := cast(*Tab_Data) data;
-
-    if event.kind == .MOUSE_DOWN && event.button == .RIGHT {
-        doc := find_document(tab.ed, tab.id);
         if !doc return;
 
-        set_target(tab.ed, doc.path, false);
-        tab_select(tab);
-        open_tab_menu(tab.ed);
+        set_target(ed, doc.path, false);
+        select_document(ed, key);
+        open_tab_menu(ed);
+    };
+
+    return model;
+}
+
+// Show the document with this id. Returns whether there is one.
+select_document :: (ed: *Editor, id: u64) -> bool {
+    for ed.docs {
+        if it.id == id {
+            set(ed.active, it_index);
+            return true;
+        }
     }
+
+    return false;
 }
 
 // The menu of a tab.
@@ -1133,65 +1134,67 @@ build_problems_pane :: (ed: *Editor) {
 build_status_bar :: (ed: *Editor) {
     t := theme();
 
-    for row(.{ height = 24, gap = 10, padding_x = 10, align = .CENTER, background = t.surface }) {
-        dot := widget(.LEAF, .CUSTOM, .{ width = 8, height = 8 });
+    for column(.{ padding_x = t.panel_gap, padding_y = t.panel_gap / 2 }) {
+        for row(.{ height = 24, gap = 10, padding_x = 10, align = .CENTER, background = t.surface, radius = t.panel_radius }) {
+            dot := widget(.LEAF, .CUSTOM, .{ width = 8, height = 8 });
 
-        dot.paint_data = ed;
-        dot.paint = (ui: *UI_State, node: *Node) {
-            ed := cast(*Editor) node.paint_data;
+            dot.paint_data = ed;
+            dot.paint = (ui: *UI_State, node: *Node) {
+                ed := cast(*Editor) node.paint_data;
 
-            get(ed.tick);
-            get(ed.popup_rev);
+                get(ed.tick);
+                get(ed.popup_rev);
 
-            t := theme();
-            color := t.text_muted;
+                t := theme();
+                color := t.text_muted;
 
-            if ed.language.ready && !ed.language.failed color = t.success;
-            else if ed.language.failed color = t.error;
+                if ed.language.ready && !ed.language.failed color = t.success;
+                else if ed.language.failed color = t.error;
 
-            draw_circle(ui, .{ node.rect.x + 4, node.rect.y + 4 }, 4, color);
-        };
+                draw_circle(ui, .{ node.rect.x + 4, node.rect.y + 4 }, 4, color);
+            };
 
-        label(ed, (ed: *Editor) -> string {
-            return get(ed.status);
-        }, .{ size = small_size(), muted = true });
+            label(ed, (ed: *Editor) -> string {
+                return get(ed.status);
+            }, .{ size = small_size(), muted = true });
 
-        spacer();
+            spacer();
 
-        build_problem_counts(ed);
-        build_terminal_toggle(ed);
+            build_problem_counts(ed);
+            build_terminal_toggle(ed);
 
-        modified := label(ed, (ed: *Editor) -> string {
-            doc := active_document(ed);
-            return ifx doc != null && get(doc.dirty) then "modified" else "";
-        }, .{ size = small_size() });
+            modified := label(ed, (ed: *Editor) -> string {
+                doc := active_document(ed);
+                return ifx doc != null && get(doc.dirty) then "modified" else "";
+            }, .{ size = small_size() });
 
-        bind(modified, ed, (ed: *Editor, node: *Node) {
-            style := node.text_style;
-            style.color = theme().warning;
-            set_text_style(node, style);
-        });
+            bind(modified, ed, (ed: *Editor, node: *Node) {
+                style := node.text_style;
+                style.color = theme().warning;
+                set_text_style(node, style);
+            });
 
-        label(ed, (ed: *Editor) -> string {
-            doc := active_document(ed);
-            if !doc return "";
+            label(ed, (ed: *Editor) -> string {
+                doc := active_document(ed);
+                if !doc return "";
 
-            caret := get(doc.caret);
-            return tprint("Ln %, Col %", caret.line + 1, caret.column + 1);
-        }, .{ size = small_size(), muted = true });
+                caret := get(doc.caret);
+                return tprint("Ln %, Col %", caret.line + 1, caret.column + 1);
+            }, .{ size = small_size(), muted = true });
 
-        label(ed, (ed: *Editor) -> string {
-            if !active_document(ed) return "";
+            label(ed, (ed: *Editor) -> string {
+                if !active_document(ed) return "";
 
-            return tprint("Spaces: %", ed.config.tab_width);
-        }, .{ size = small_size(), muted = true });
+                return tprint("Spaces: %", ed.config.tab_width);
+            }, .{ size = small_size(), muted = true });
 
-        label(ed, (ed: *Editor) -> string {
-            doc := active_document(ed);
-            if !doc return "";
+            label(ed, (ed: *Editor) -> string {
+                doc := active_document(ed);
+                if !doc return "";
 
-            return language_name(doc.name);
-        }, .{ size = small_size(), muted = true });
+                return language_name(doc.name);
+            }, .{ size = small_size(), muted = true });
+        }
     }
 }
 
