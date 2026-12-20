@@ -30,6 +30,8 @@ Re :: #import "Extensions/Regex";
 #load "highlight.jai";
 #load "language.jai";
 #load "native.jai";
+#load "files.jai";
+#load "ui.jai";
 
 // Where a document's caret is, for the status line.
 Doc_Caret :: struct {
@@ -71,6 +73,7 @@ Tree_Entry :: struct {
 // Everything the editor shows and remembers.
 Editor :: struct {
     ui: *UI_State;
+    dock: *Dock; // the panes: files, the editor, problems
     config: Config;
     config_file: string;
     root: string;
@@ -92,7 +95,6 @@ Editor :: struct {
     root_rev: *Signal(int);
     tree_rev: *Signal(int); // the tree rows were listed again
     expanded_rev: *Signal(int);
-    sidebar: *Signal(float);
     line_numbers: *Signal(bool);
     status: *Signal(string);
     search_open: *Signal(bool);
@@ -101,6 +103,7 @@ Editor :: struct {
     search_rev: *Signal(int); // the matches were found again
     quick_open_open: *Signal(bool);
     prompt_kind: *Signal(Dialog_Kind);
+    prompt_mode: *Signal(Prompt_Mode); // what the prompt asks for
     popup_rev: *Signal(int); // the hover or completion popups changed
     filter_rev: *Signal(int); // the completion filter changed
     tick: *Signal(int); // arms the next poll
@@ -112,6 +115,12 @@ Editor :: struct {
     search_error: string;
 
     quick_open_path: Text_Edit;
+    target_path: string; // the file or folder a context menu or the prompt acts on
+    target_directory: bool;
+    trash_folder: string; // where deleted files go; empty is the system's trash (tests name a folder)
+    menu_actions: [32] Menu_Action; // what the menu bar's items of the native model run
+    palette_runs: [EDITOR_COMMANDS.count] Palette_Run;
+    problems: [..] Problem; // the diagnostics of every open document, listed for the problems pane
 
     language: Lsp.Client;
     hover: string;
@@ -131,12 +140,12 @@ Editor :: struct {
 
 // Create the signals the widgets read. It needs the UI that will show them to be current.
 init_state :: (ed: *Editor) {
+    ed.dock = create_dock(ed.ui);
     ed.active = signal(0);
     ed.docs_rev = signal(0);
     ed.root_rev = signal(0);
     ed.tree_rev = signal(0);
     ed.expanded_rev = signal(0);
-    ed.sidebar = signal(ed.config.sidebar_width);
     ed.line_numbers = signal(ed.config.line_numbers);
     ed.status = signal("");
     ed.search_open = signal(false);
@@ -145,13 +154,13 @@ init_state :: (ed: *Editor) {
     ed.search_rev = signal(0);
     ed.quick_open_open = signal(false);
     ed.prompt_kind = signal(Dialog_Kind.OPEN);
+    ed.prompt_mode = signal(Prompt_Mode.DIALOG);
     ed.popup_rev = signal(0);
     ed.filter_rev = signal(0);
     ed.tick = signal(0);
 
     // The settings that are saved on exit follow the signals that change them.
     effect(ed, (ed: *Editor) {
-        ed.config.sidebar_width = get(ed.sidebar);
         ed.config.line_numbers = get(ed.line_numbers);
     });
 
@@ -174,7 +183,7 @@ open_editor :: (ed: *Editor, ui: *UI_State, root: string, file: string = "", lan
     ed.config_file = copy_string(config_path());
     ed.config = load_config(ed.config_file);
     ed.root = copy_string(root);
-    set_theme(default_theme(ifx ed.config.theme == "light" then Theme_Mode.LIGHT else Theme_Mode.DARK));
+    set_theme(editor_theme(ifx ed.config.theme == "light" then Theme_Mode.LIGHT else Theme_Mode.DARK));
     init_state(ed);
 
     ed.watcher_initialized = init(*ed.watcher, on_file_change, ed);
@@ -221,6 +230,14 @@ close_editor :: (ed: *Editor) {
 
     array_free(ed.expanded);
     array_free(ed.search_marks);
+
+    for ed.problems {
+        free(it.message.data);
+        free(it.file.data);
+    }
+
+    array_free(ed.problems);
+    free(ed.target_path.data);
     free(*ed.search_query);
     free(*ed.quick_open_path);
     free(ed.config_file.data);
@@ -380,6 +397,17 @@ close_active :: (ed: *Editor) {
         return;
     }
 
+    close_document(ed, doc);
+}
+
+// Close `doc` whatever state it is in, and keep the same tab shown when it was another one.
+close_document :: (ed: *Editor, doc: *Document) {
+    index := -1;
+
+    for ed.docs if it == doc index = it_index;
+
+    if index < 0 return;
+
     if doc.lsp_version >= 0 {
         Lsp.cancel_document(*ed.language, Lsp.uri(doc.path));
         Lsp.send(*ed.language, "textDocument/didClose", tprint("{\"textDocument\":{\"uri\":%}}", Lsp.quote(Lsp.uri(doc.path))));
@@ -387,14 +415,43 @@ close_active :: (ed: *Editor) {
 
     clear_language_popup(ed);
 
-    index := get(ed.active);
+    active := get(ed.active);
 
     array_ordered_remove_by_index(*ed.docs, index);
     doc.retired_at = ed.ui.reactive.flush_id;
     array_add(*ed.retired, doc);
 
-    set(ed.active, max(min(index, ed.docs.count - 1), 0));
+    if index < active active -= 1;
+
+    set(ed.active, max(min(active, ed.docs.count - 1), 0));
     bump(ed.docs_rev);
+}
+
+// Close every tab but the active one that has no unsaved changes.
+close_others :: (ed: *Editor) {
+    keep := active_document(ed);
+    kept := 0;
+
+    for < ed.docs {
+        if it == keep continue;
+
+        if is_dirty(it) kept += 1;
+        else close_document(ed, it);
+    }
+
+    if kept set_status(ed, tprint("% tabs with unsaved changes stay open", kept));
+}
+
+// Close every tab that has no unsaved changes.
+close_all :: (ed: *Editor) {
+    kept := 0;
+
+    for < ed.docs {
+        if is_dirty(it) kept += 1;
+        else close_document(ed, it);
+    }
+
+    if kept set_status(ed, tprint("% tabs with unsaved changes stay open", kept));
 }
 
 // Free the documents that were closed before the last flush: by now the widgets that showed them
@@ -431,458 +488,6 @@ set_search_query :: (ed: *Editor, text: string) {
 set_completion_filter :: (ed: *Editor, text: string) {
     set_contents(*ed.completion_filter, text);
     bump(ed.filter_rev);
-}
-
-// Declare the whole editor. It runs once.
-build :: (ed: *Editor) {
-    ed.ui.on_key = .{ global_keys, ed };
-
-    ed.pane_key = memo(ed, (ed: *Editor) -> u64 {
-        doc := active_document(ed);
-        if !doc return 0;
-
-        return doc.id * 2 + (ifx get(ed.line_numbers) then cast(u64) 1 else cast(u64) 0);
-    });
-
-    for column() {
-        for pane: split(.HORIZONTAL, ed.sidebar, .{ min = 140 }) {
-            if pane == 0 file_tree(ed);
-            else editor_pane(ed);
-        }
-
-        show(ed, (ed: *Editor) -> bool {
-            return get(ed.quick_open_open);
-        }, quick_open_overlay);
-    }
-}
-
-// Shortcuts that work wherever the focus is: Cmd or Ctrl with S, W, O, F, L, and the language keys.
-// It sees keys before the focused widget and returns true for the ones it used.
-global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
-    ed := cast(*Editor) data;
-
-    if event.kind != .KEY || event.repeat return false;
-
-    if primary_held(event.mods) {
-        if event.key == {
-            case cast(Key_Code) #char "S";
-                if event.mods.shift request_path(ed, ui, .SAVE);
-                else save_document(ed);
-
-                return true;
-            case cast(Key_Code) #char "W";
-                close_active(ed);
-                return true;
-            case cast(Key_Code) #char "O";
-                request_path(ed, ui, ifx event.mods.shift then .FOLDER else .OPEN);
-                return true;
-            case cast(Key_Code) #char "F";
-                if event.mods.shift format_document(ed);
-                else set(ed.search_open, !peek(ed.search_open));
-
-                return true;
-            case cast(Key_Code) #char "L";
-                set(ed.line_numbers, !peek(ed.line_numbers));
-                return true;
-        }
-    }
-
-    if event.key == .ESCAPE {
-        set(ed.search_open, false);
-        set(ed.quick_open_open, false);
-        clear_language_popup(ed);
-    }
-
-    language_key(ed, event);
-
-    return false;
-}
-
-// The path prompt that stands in for a native open dialog.
-quick_open_overlay :: (ed: *Editor) {
-    t := theme();
-
-    for column(.{ padding = 60, align = .CENTER }) {
-        for panel(.{ padding = 12, gap = 8, width = 520, radius = t.radius, border = 1, border_color = t.outline }) {
-            label(ed, (ed: *Editor) -> string {
-                kind := get(ed.prompt_kind);
-
-                if kind == .SAVE return "Save as (absolute, or relative to the folder)";
-                if kind == .FOLDER return "Open folder";
-
-                return "Open file (absolute, or relative to the folder)";
-            }, .{ muted = true });
-
-            text_field(*ed.quick_open_path, .{ placeholder = "path/to/file.jai", on_submit = handler(ed, submit_prompt) });
-        }
-    }
-}
-
-submit_prompt :: (ed: *Editor) {
-    path := contents(*ed.quick_open_path);
-    if !path.count return;
-
-    if use_selected_path(ed, peek(ed.prompt_kind), path) {
-        set(ed.quick_open_open, false);
-        set_contents(*ed.quick_open_path, "");
-    }
-}
-
-// The file tree, one row per entry. Rows are built as they scroll into view.
-file_tree :: (ed: *Editor) {
-    for panel(.{ grow = 1 }) {
-        label(ed, (ed: *Editor) -> string {
-            get(ed.root_rev);
-            return file_name_of(ed.root);
-        }, .{ muted = true, padding = 8 });
-
-        // Only the rows in view exist, so a folder of ten thousand files costs what a screenful does.
-        virtual_list(ed, tree_count, tree_key, tree_row, .{ style = .{ grow = 1, padding = 4 } });
-    }
-}
-
-// What a tree row needs after it was built. Its path is a copy: the tree is listed again freely.
-Tree_Row :: struct {
-    ed: *Editor;
-    path: string;
-    depth: int;
-    is_directory: bool;
-    selected: *Memo(bool);
-    expanded: *Memo(bool);
-}
-
-tree_count :: (ed: *Editor) -> int {
-    get(ed.tree_rev);
-    if ed.tree_dirty rebuild_tree(ed);
-
-    return ed.tree.count;
-}
-
-tree_key :: (ed: *Editor, index: int) -> u64 {
-    entry := ed.tree[index];
-
-    return hash_text(entry.path, ifx entry.is_directory then cast(u64) 7 else cast(u64) 3);
-}
-
-tree_row :: (ed: *Editor, item: *Each_Item) {
-    entry := ed.tree[peek(item.index)];
-
-    row := scoped_new(Tree_Row);
-    row.ed = ed;
-    row.path = copy_string(entry.path);
-    row.depth = entry.depth;
-    row.is_directory = entry.is_directory;
-    on_cleanup(row, (row: *Tree_Row) {
-        free(row.path.data);
-    });
-
-    // A memo tells its reader only when the answer changed, so one tab switch or one folder toggle
-    // updates the rows it affects and no others.
-    row.selected = memo(row, (row: *Tree_Row) -> bool {
-        doc := active_document(row.ed);
-        return doc != null && doc.path == row.path;
-    });
-
-    row.expanded = memo(row, (row: *Tree_Row) -> bool {
-        get(row.ed.expanded_rev);
-        return is_expanded(row.ed, row.path);
-    });
-
-    options := List_Item_Options.{ indent = row.depth * 14.0, on_click = handler(row, tree_click) };
-    node := list_item("", row.selected, options);
-
-    bind(node, row, (row: *Tree_Row, node: *Node) {
-        prefix := ifx row.is_directory then (ifx get(row.expanded) then "v " else "> ") else "  ";
-        text := tprint("%%", prefix, file_name_of(row.path));
-
-        set_text(node, text);
-        set_label(node, text);
-    });
-}
-
-tree_click :: (row: *Tree_Row) {
-    if row.is_directory toggle_directory(row.ed, row.path);
-    else open_document(row.ed, row.path);
-}
-
-// Tabs, the search bar, the text and the status line.
-editor_pane :: (ed: *Editor) {
-    for column(.{ grow = 1 }) {
-        for tab_bar() {
-            each(ed, tab_count, tab_key, tab_row);
-        }
-
-        pane_region(ed);
-
-        status_line(ed);
-    }
-}
-
-// What a tab needs: its document by id, which stays right when the list changes.
-Tab_Data :: struct {
-    ed: *Editor;
-    id: u64;
-}
-
-tab_count :: (ed: *Editor) -> int {
-    get(ed.docs_rev);
-    return ed.docs.count;
-}
-
-// A tab is rebuilt when its document is renamed: the caption is made once.
-tab_key :: (ed: *Editor, index: int) -> u64 {
-    doc := ed.docs[index];
-
-    return hash_text(doc.name, doc.id);
-}
-
-tab_row :: (ed: *Editor, item: *Each_Item) {
-    doc := ed.docs[peek(item.index)];
-
-    data := scoped_new(Tab_Data);
-    data.ed = ed;
-    data.id = doc.id;
-
-    options := Tab_Options.{ closable = true, on_select = handler(data, tab_select), on_close = handler(data, tab_close) };
-
-    active := memo(data, (data: *Tab_Data) -> bool {
-        doc := find_document(data.ed, data.id);
-        return doc != null && doc == active_document(data.ed);
-    });
-
-    dirty := memo(data, (data: *Tab_Data) -> bool {
-        doc := find_document(data.ed, data.id);
-        return doc != null && get(doc.dirty);
-    });
-
-    tab(doc.name, active, dirty, options);
-}
-
-tab_select :: (data: *Tab_Data) {
-    for data.ed.docs if it.id == data.id set(data.ed.active, it_index);
-}
-
-tab_close :: (data: *Tab_Data) {
-    for data.ed.docs {
-        if it.id == data.id {
-            set(data.ed.active, it_index);
-            close_active(data.ed);
-            return;
-        }
-    }
-}
-
-// The part of the editor that follows the active document. It is built again when the document
-// changes or the line numbers are switched, and not otherwise; everything in it that changes more
-// often is a binding.
-Pane_Region :: struct {
-    ed: *Editor;
-    fragment: *Node;
-}
-
-pane_region :: (ed: *Editor) {
-    region := scoped_new(Pane_Region);
-    region.ed = ed;
-    region.fragment = widget(.FRAGMENT, .GROUP, .{});
-
-    effect(region, (region: *Pane_Region) {
-        get(region.ed.pane_key);
-
-        // The effect owns what it builds, and builds without depending on what the widgets read.
-        ui := context.ui;
-        outer := context.reactive.current;
-
-        context.reactive.current = null;
-        array_add(*ui.stack, region.fragment);
-        build_pane(region.ed);
-        pop(*ui.stack);
-        context.reactive.current = outer;
-    });
-}
-
-// What the widgets in the pane of one document share.
-Pane :: struct {
-    ed: *Editor;
-    doc: *Document;
-}
-
-build_pane :: (ed: *Editor) {
-    doc := active_document(ed);
-
-    if !doc {
-        for column(.{ grow = 1, align = .CENTER, justify = .CENTER, gap = 6 }) {
-            label("No file open", .{ size = 18 });
-            label("Pick one in the tree or press Cmd+O (Ctrl+O)", .{ muted = true });
-        }
-
-        return;
-    }
-
-    pane := scoped_new(Pane);
-    pane.ed = ed;
-    pane.doc = doc;
-
-    if ed.hover_doc != doc || ed.completion_doc != doc clear_language_popup(ed);
-
-    show(pane, (pane: *Pane) -> bool {
-        return get(pane.ed.search_open);
-    }, (pane: *Pane) {
-        search_bar(pane.ed);
-    });
-
-    options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ed.config.font_size, highlight = highlight_jai, tab_width = ed.config.tab_width };
-    node := text_editor(*doc.edit, options);
-
-    // The widget reports nothing about the caret, so look after each event it handles.
-    watch := scoped_new(Input_Watch);
-    watch.inner = node.on_input;
-    watch.doc = doc;
-    node.on_input = .{ watched_input, watch };
-
-    effect(pane, pane_marks);
-    effect(pane, popup_guard);
-
-    language_panel(pane);
-}
-
-Input_Watch :: struct {
-    inner: Input_Handler;
-    doc: *Document;
-}
-
-watched_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
-    watch := cast(*Input_Watch) data;
-
-    watch.inner.proc(watch.inner.data, ui, node, event);
-    sync_doc(watch.doc);
-}
-
-// The marks over the text: search matches and diagnostics. It finds the matches again when the
-// text, the query or the mode changes.
-pane_marks :: (pane: *Pane) {
-    ed := pane.ed;
-    doc := pane.doc;
-
-    get(doc.version);
-    get(doc.diagnostics_rev);
-    get(ed.query_rev);
-    get(ed.search_regex);
-
-    if get(ed.search_open) {
-        update_search(ed, doc);
-    } else {
-        array_reset(*ed.search_marks);
-        ed.search_current = -1;
-    }
-
-    marks: [..] Text_Mark;
-    marks.allocator = temp;
-    for ed.search_marks array_add(*marks, it);
-    for doc.diagnostic_marks array_add(*marks, it);
-
-    set_marks(*doc.edit, marks);
-    bump(ed.search_rev);
-}
-
-// A hover or completion list belongs to one text and caret; drop it when they change.
-popup_guard :: (pane: *Pane) {
-    ed := pane.ed;
-    doc := pane.doc;
-
-    get(doc.version);
-    get(doc.caret);
-
-    if ed.hover_doc && (ed.hover_doc != doc || ed.hover_version != doc.edit.buffer.version || ed.hover_cursor != doc.edit.cursor) clear_language_popup(ed);
-}
-
-// A row of the theme's surface colour.
-surface_row :: (style: Node_Style) -> Widget_Container {
-    bar := row(style);
-
-    bind(bar.node, bar.node, (node: *Node, bound: *Node) {
-        s := node.style;
-        s.background = theme().surface;
-        set_style(node, s);
-    });
-
-    return bar;
-}
-
-// The search bar: a query field, regex toggle and next/previous.
-search_bar :: (ed: *Editor) {
-    for surface_row(.{ padding = 6, gap = 8, align = .CENTER }) {
-        label("Find", .{ muted = true });
-        text_field(*ed.search_query, .{ placeholder = "text or regex", on_change = handler(ed, (ed: *Editor) {
-            bump(ed.query_rev);
-        }), on_submit = handler(ed, search_next) });
-
-        checkbox(ed.search_regex, "Regex");
-
-        button("Prev", .{ on_click = handler(ed, search_previous) });
-        button("Next", .{ on_click = handler(ed, search_next) });
-
-        summary := label(ed, (ed: *Editor) -> string {
-            get(ed.search_rev);
-
-            if ed.search_error.count return ed.search_error;
-
-            return tprint("% matches", ed.search_marks.count);
-        }, .{ muted = true });
-
-        bind(summary, ed, (ed: *Editor, node: *Node) {
-            get(ed.search_rev);
-
-            style := node.text_style;
-            style.color = ifx ed.search_error.count then theme().error else theme().text_muted;
-            set_text_style(node, style);
-        });
-    }
-}
-
-search_next :: (ed: *Editor) {
-    doc := active_document(ed);
-    if doc step_match(ed, doc, 1);
-}
-
-search_previous :: (ed: *Editor) {
-    doc := active_document(ed);
-    if doc step_match(ed, doc, -1);
-}
-
-// The line below the text: path, caret position and the last message.
-status_line :: (ed: *Editor) {
-    for surface_row(.{ padding_x = 10, padding_y = 4, gap = 16 }) {
-        show(ed, (ed: *Editor) -> bool {
-            return active_document(ed) != null;
-        }, (ed: *Editor) {
-            label(ed, (ed: *Editor) -> string {
-                doc := active_document(ed);
-                if !doc return "";
-
-                return ifx doc.path.count then doc.path else "(untitled)";
-            }, .{ muted = true });
-
-            label(ed, (ed: *Editor) -> string {
-                doc := active_document(ed);
-                if !doc return "";
-
-                caret := get(doc.caret);
-                return tprint("Ln %, Col %", caret.line + 1, caret.column + 1);
-            }, .{ muted = true });
-
-            show(ed, (ed: *Editor) -> bool {
-                doc := active_document(ed);
-                return doc != null && get(doc.dirty);
-            }, (ed: *Editor) {
-                label("modified", .{ color = theme().warning });
-            });
-        });
-
-        spacer();
-        label(ed, (ed: *Editor) -> string {
-            return get(ed.status);
-        }, .{ muted = true });
-    }
 }
 
 #scope_module

@@ -1,8 +1,11 @@
 # Jacket editor
 
-A small native editor with tabs, a watched file tree, plain/regex search, native menus and dialogs,
-IME composition, proportional UI text, and language features from this repository's `jailsp`.
-Editing, saving, search and formatting remain available if the server cannot start.
+A small native editor with tabs, a watched file tree with file icons, plain/regex search, a command
+palette, context menus, a problems list, native file dialogs, IME composition, proportional UI text,
+and language features from this repository's `jailsp`. Its windows are built from `Extensions/UI`
+the way the game engine's editor is: the same theme, an integrated title bar that holds the menus,
+and a dock of panes you can drag, split and tab. Editing, saving, search and formatting remain
+available if the server cannot start.
 
 ## Run and configuration
 
@@ -17,7 +20,8 @@ jaic examples/editor/main.jai -exe "$T/editor"
 `Extensions/Args` handles the optional path, `--smoke`, and `--help`. Put `jailsp` on `PATH` or set
 `JAI_EDITOR_SERVER` to its absolute path (`off` disables it). `JAIC_STDLIB` is inherited by the
 server. `JAI_EDITOR_CONFIG` overrides `~/.jai-editor.json`; settings include font size, tab width,
-theme, line numbers and sidebar width. The config path is copied into owned storage across frames.
+theme, line numbers and the dock layout. A font size of 0 (the default) uses the theme's code size.
+The config path is copied into owned storage across frames.
 `JAI_UI_FONT` selects the proportional face; code uses the MONO slot.
 
 ## Keys and menus
@@ -36,36 +40,58 @@ Use Cmd on macOS and Ctrl on Windows/Linux unless stated otherwise.
 | F1 / F12 | Hover at caret / go to definition |
 | Alt+Left | Return from definition (one saved location) |
 | Ctrl+Space | Open completion choices |
-| Escape | Dismiss popup or path prompt |
+| Shift+P | Command palette |
+| F2 | Rename the open file |
+| Escape | Dismiss popup, palette or path prompt |
 
 Diagnostics have squiggles and a clickable list. Completion uses a filter field and clickable
 items. Snippets and additional edits report a status message. Formatting uses
 `Extensions/Jai_Format` and the nearest `jacket.toml`, including its ignore list.
 
-File/Edit/View native menus route through the same key path as physical shortcuts. macOS uses
-NSMenu and NSOpenPanel/NSSavePanel; Windows uses menu/accelerator tables, Unicode common file
-dialogs and the shell folder browser. Linux has no native menus or dialogs; shortcuts and the
-in-app path prompt work there. Unsupported/failed dialogs open the prompt; cancellation leaves
-it closed. The fallback Save As prompt writes directly without overwrite confirmation.
+The File, Edit, View and Go menus are in the title bar and route through the same key path as
+physical shortcuts. macOS uses NSOpenPanel/NSSavePanel; Windows uses Unicode common file dialogs and
+the shell folder browser. Linux has no native dialogs; shortcuts and the in-app path prompt work
+there. Unsupported/failed dialogs open the prompt; cancellation leaves it closed. The fallback Save As
+prompt writes directly without overwrite confirmation.
 
-Opening a folder replaces the sidebar and watcher, retaining tabs. Save As writes successfully
+The same prompt (under the title bar) asks for the name of a new file or folder and for a new name
+when you rename.
+
+### Panes and menus
+
+- Files, the editor and problems are panes of a dock. Drag a tab to move it, split a group by
+  dropping on an edge, or pop a pane out into its own window. The layout is saved in the
+  configuration; View > Reset Layout restores it.
+- Right-click a file or folder in the tree for Open, New File, New Folder, Rename, Delete (moves to the
+  trash on macOS and Linux), Copy Path, Copy Relative Path, Reveal in Finder / File Explorer and Open in
+  Terminal (macOS and Windows).
+- Right-click a tab for Close, Close Others, Close All (tabs with unsaved changes stay open), Copy Path,
+  Copy Relative Path and Reveal.
+- Right-click the text for Cut, Copy, Paste, Select All, Go to Definition, Show Hover, Trigger
+  Completion, Format Document, Find and the palette.
+- The command palette (Shift+P with Cmd or Ctrl) lists every command with its shortcut; typing keeps the
+  commands whose letters appear in order.
+- Problems lists the diagnostics of every open file; a click moves the caret there.
+
+Opening a folder replaces the file tree and watcher, retaining tabs. Save As writes successfully
 before changing identity, rejects another tab's canonical path, and closes/reopens its LSP URI.
 
 ## How it works
 
-`editor.jai` owns documents, tree, search, settings and widget declarations. `native.jai` owns the
-menu model, dialog outcomes and Save As. `main.jai` starts the native loop or the shared headless
+`editor.jai` owns documents, tree, search and settings. `ui.jai` declares the widgets: the title bar,
+the dock's panes, the palette's commands, the context menus and the status bar. `files.jai` creates,
+renames, trashes and reveals files. `native.jai` owns the menu model, dialog outcomes and Save As. `main.jai` starts the native loop or the shared headless
 session in `smoke-session.jai`; `smoke.jai` retains the standalone interpreted entry point.
 
 The widgets are declared once. `build` runs a single time, inside `mount` (or `run_app`), and
 what changes afterwards is a signal that a widget reads. `open_editor(ed, ui, ...)` creates the
-signals (active tab, status text, search and prompt state, sidebar width, line numbers) and
+signals (active tab, status text, search and prompt state, line numbers) and
 `Document` carries three of its own (version, dirty flag, caret) that `sync_doc` keeps current. The
-status line, the tab marks, the match count and the prompt text are `label`/`bind` bindings
+status bar, the tab marks, the match count and the prompt text are `label`/`bind` bindings
 and the signal or memo flags of `tab` and `list_item`, so a keystroke repaints a label or two and
 builds nothing. The file tree and the tabs are `each` lists keyed by path and by document; the
-search bar, the prompt and the language popups are `show` branches. The one part that is built
-again is the pane under the tabs, when the active document or the line-number setting changes (a
+search bar, the prompt and the language popups are `show` branches; problems is an `each` list of
+every open document's diagnostics. The one part that is built again is the pane under the tabs, when the active document or the line-number setting changes (a
 `Text_Edit` can be shown by one editor at a time, so its widget is taken down before the next is
 made). Shortcuts, Escape and the language keys are one `ui.on_key` handler (`global_keys`); the
 file watcher and the language server are read by a timer that arms itself with an effect and runs
@@ -80,7 +106,7 @@ frames. Each poll reads both output pipes with timeout zero and parses at most 3
 joins the writer. `language.jai` synchronizes document lifecycle and incremental changes; replies
 must match document, version and caret. The server starts with `trusted=false`.
 
-`Extensions/Desktop` owns native menus, dialogs and opt-in text services. It temporarily filters
+`Extensions/Desktop` owns native dialogs and opt-in text services (the editor draws its own menu bar). It temporarily filters
 AppKit event retrieval during its pump and subclasses the existing content view for
 NSTextInputClient. Windows subclasses the window procedure and reads IMM32. Other programs keep
 the existing Input/Window_Creation API and behavior. Composition messages carry positions among
@@ -100,12 +126,12 @@ owned JSON. Keep the Client/Process addresses stable until shutdown. Add framing
 in `tests/protocol.jai` and live-server cases in `smoke-session.jai`; never block on pipes in a handler
 or timer.
 
-Add unique IDs and ASCII-letter/Shift shortcuts to `editor_menus`. Application shortcuts belong
-in `global_keys`; focused text actions already go through UI. Extend platform integration in
-`stdlib/Extensions/Desktop/`, with its tests and `UI/tests/native-menus.jai`. Native resources
-belong to the window thread; remove menus and detach text services before destroying the window.
-Menu strings are borrowed during creation, dialog paths are owned, and App_Options borrows its
-menu model until the loop returns. Do not modify Native_Menu's implementation fields.
+Add unique IDs and ASCII-letter/Shift shortcuts to `editor_menus`; its entries fill the menu bar.
+Other commands go in `EDITOR_COMMANDS` (the palette) and, if they need a menu item, in a `fill_*_menu`
+procedure. Application shortcuts belong in `global_keys`; focused text actions already go through UI.
+Extend platform integration in `stdlib/Extensions/Desktop/`, with its tests and
+`UI/tests/native-menus.jai`. Native resources belong to the window thread; detach text services
+before destroying the window. Dialog paths are owned.
 
 Keep preedit outside the document buffer. Text layout changes must update width, offsets,
 hit-testing and drawing together, using real fonts in tests. On macOS, Arial exposes a legacy
@@ -131,7 +157,8 @@ real-font kerning, and live diagnostics/hover/definition/completion/synchronizat
 Absent jailsp skips live checks; `EDITOR_REQUIRE_LSP=1` makes it required for a direct run. The
 session advances the UI's clock by a tenth of a second per frame instead of waiting, so the poll
 timers and the caret blink come due on their own.
-`EDITOR_SMOKE_GPU=1` enables optional screenshot coverage. Native UI appearance and interactive
+`EDITOR_SMOKE_GPU=1` enables optional screenshot coverage; `EDITOR_SMOKE_OPEN` names the file to show
+and `EDITOR_SMOKE_SHOT` where to keep the PNG. Native UI appearance and interactive
 input methods require a desktop session; headless tests cannot verify them.
 
 Dependencies include Process, Thread, Unicode, file/watcher/clipboard modules,

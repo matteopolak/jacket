@@ -296,11 +296,6 @@ language_panel :: (pane: *Pane) {
 
         return ed.completion_doc == doc && ed.completion_version == doc.edit.buffer.version && ed.completion_end == doc.edit.cursor;
     }, completion_panel);
-
-    show(pane, (pane: *Pane) -> bool {
-        get(pane.doc.diagnostics_rev);
-        return pane.doc.diagnostics.items.count > 0;
-    }, diagnostics_panel);
 }
 
 completion_panel :: (pane: *Pane) {
@@ -367,52 +362,6 @@ completion_row :: (pane: *Pane, item: *Each_Item) {
                 return;
             }
         }
-    }) });
-}
-
-diagnostics_panel :: (pane: *Pane) {
-    for panel(.{ height = 110, padding = 6 }) {
-        label(pane, (pane: *Pane) -> string {
-            get(pane.doc.diagnostics_rev);
-            return tprint("Diagnostics (%)", pane.doc.diagnostics.items.count);
-        });
-
-        for scroll(.{ grow = 1 }) {
-            each(pane, (pane: *Pane) -> int {
-                get(pane.doc.diagnostics_rev);
-                return pane.doc.diagnostics.items.count;
-            }, diagnostic_key, diagnostic_row);
-        }
-    }
-}
-
-diagnostic_key :: (pane: *Pane, index: int) -> u64 {
-    diagnostic := *pane.doc.diagnostics.items[index];
-    pos := Lsp.read_position(Lsp.get(Lsp.get(diagnostic, "range"), "start"));
-
-    return hash_text(Lsp.text(Lsp.get(diagnostic, "message")), cast(u64) (pos.line * 4096 + pos.character) + 1);
-}
-
-// A diagnostic row keeps where it points, so a click needs nothing from the list.
-Diagnostic_Row :: struct {
-    pane: *Pane;
-    line: int;
-    character: int;
-}
-
-diagnostic_row :: (pane: *Pane, item: *Each_Item) {
-    diagnostic := *pane.doc.diagnostics.items[peek(item.index)];
-    pos := Lsp.read_position(Lsp.get(Lsp.get(diagnostic, "range"), "start"));
-
-    row := scoped_new(Diagnostic_Row);
-    row.pane = pane;
-    row.line = pos.line;
-    row.character = pos.character;
-
-    list_item(tprint("%:%  %", pos.line + 1, pos.character + 1, Lsp.text(Lsp.get(diagnostic, "message"))), .{ on_click = handler(row, (row: *Diagnostic_Row) {
-        doc := row.pane.doc;
-        at := Lsp.byte_offset(contents(*doc.edit), .{ line = row.line, character = row.character });
-        select_range(doc, at, at);
     }) });
 }
 

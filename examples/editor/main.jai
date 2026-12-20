@@ -48,5 +48,9 @@ main :: () {
     defer close_editor(*ed);
     defer free(*ui);
 
-    if !run_app(.{ title = "Jacket editor", menus = editor_menus, width = 1100, height = 720 }, *ed, build, *ui) exit(1);
+    ran := run_app(.{ title = "Jacket editor", width = 1280, height = 800, title_bar = .INTEGRATED }, *ed, build, *ui);
+
+    save_layout(*ed);
+
+    if !ran exit(1);
 }

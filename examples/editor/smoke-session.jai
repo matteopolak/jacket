@@ -59,6 +59,42 @@ read_text :: (path: string) -> string {
     return text;
 }
 
+// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find` or `prompt`.
+show_state :: (ui: *UI_State, ed: *Editor, state: string) {
+    if state == "palette" {
+        open_palette(ed);
+    } else if state == "tree-menu" {
+        row := find_label(ui, "file ui.jai");
+
+        if !row row = find_role(ui, .LIST_ITEM, 3);
+
+        send_mouse_move(ui, row.rect.x + 60, row.rect.y + row.rect.h / 2);
+        step(ui);
+        set_target(ed, ed.root, true);
+        open_tree_menu(ed);
+    } else if state == "tab-menu" {
+        send_mouse_move(ui, 330, 70);
+        step(ui);
+        open_tab_menu(ed);
+    } else if state == "text-menu" {
+        send_mouse_move(ui, 600, 300);
+        step(ui);
+        open_text_menu(ed);
+    } else if state == "file-menu" {
+        click(ui, find_label(ui, "File"));
+    } else if state == "find" {
+        set(ed.search_open, true);
+        step(ui);
+        set_search_query(ed, "request");
+        step(ui);
+    } else if state == "prompt" {
+        set_target(ed, ed.root, true);
+        begin_new_entry(ed, false);
+    }
+
+    for 1..3 step(ui);
+}
+
 run_smoke :: (gpu_frame: bool = false) {
     base := Files.temp_root();
 
@@ -89,11 +125,11 @@ run_smoke :: (gpu_frame: bool = false) {
     step(*ui);
 
     // The tree lists the folder, and clicking an entry opens it in a tab.
-    check(find_label(*ui, "  hello.jai") != null, "tree lists hello.jai");
-    check(find_label(*ui, "  notes.txt") != null, "tree lists notes.txt");
+    check(find_label(*ui, "file hello.jai") != null, "tree lists hello.jai");
+    check(find_label(*ui, "file notes.txt") != null, "tree lists notes.txt");
     check(find_label(*ui, "No file open") != null, "empty state before opening");
 
-    click(*ui, find_label(*ui, "  hello.jai"));
+    click(*ui, find_label(*ui, "file hello.jai"));
     step(*ui);
     check(ed.docs.count == 1, "click opens a tab");
     check(find_label(*ui, "hello.jai") != null, "tab is titled hello.jai");
@@ -181,7 +217,7 @@ run_smoke :: (gpu_frame: bool = false) {
     check(ed.search_error.count > 0, "invalid regex reports an error");
     set(ed.search_open, false);
     step(*ui);
-    check(find_label(*ui, "Find") == null && ed.search_marks.count == 0, "closing the search bar clears the marks");
+    check(find_role(*ui, .TEXT_FIELD) == null && ed.search_marks.count == 0, "closing the search bar clears the marks");
 
     // Closing the modified first tab needs a second request.
     set(ed.active, 0);
@@ -194,7 +230,7 @@ run_smoke :: (gpu_frame: bool = false) {
     write_entire_file(tprint("%/later.jai", root), "x :: 1;\n");
     mark_tree_dirty(*ed);
     step(*ui);
-    check(find_label(*ui, "  later.jai") != null, "new file shows in the tree");
+    check(find_label(*ui, "file later.jai") != null, "new file shows in the tree");
 
     // The configuration survives a round trip.
     ed.config.font_size = 17;
@@ -228,18 +264,34 @@ run_smoke :: (gpu_frame: bool = false) {
 
     if gpu_frame {
         // One frame on the GPU with real fonts: the picture must contain more than the background.
-        gpu := headless(.{ width = 900, height = 600, system_fonts = true });
+        gpu := headless(.{ width = 1400, height = 900, system_fonts = true });
         shown: Editor;
 
-        open_editor(*shown, *gpu, root, hello, language = false);
+        // EDITOR_SMOKE_OPEN names a file to show instead of the sample, and EDITOR_SMOKE_SHOT where to keep the picture.
+        shown_file := environment_variable("EDITOR_SMOKE_OPEN");
+        shown_root := root;
+
+        if shown_file.count {
+            shown_file = absolute_path(shown_file);
+            shown_root = parent_directory(shown_file);
+        } else shown_file = hello;
+
+        open_editor(*shown, *gpu, shown_root, shown_file, language = false);
         mount(*gpu, *shown, build);
-        step(*gpu);
-        step(*gpu);
+
+        // A few frames: the widgets that appear with a document are built by the frame after it opens.
+        for 1..4 step(*gpu);
+
+        show_state(*gpu, *shown, environment_variable("EDITOR_SMOKE_STATE"));
+
         shot := tprint("%/frame.png", root);
 
         if write_screenshot(*gpu, shot) {
             bytes, ok := read_entire_file(shot);
             check(ok && bytes.count > 4000, "GPU frame rendered to a PNG");
+
+            keep := environment_variable("EDITOR_SMOKE_SHOT");
+            if ok && keep.count write_entire_file(keep, bytes);
         } else {
             check(!missing_device("gpu", "GPU frame screenshot"), "GPU frame screenshot");
         }
@@ -326,7 +378,7 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     language_request(ed, "textDocument/definition");
     wait_language(ui, ed);
     check(active_document(ed) == doc && doc.edit.cursor == 0, "definition selects the declaration");
-    check(ed.back_path == path && ed.back_cursor == origin, "definition records the return location");
+    check(ed.back_path == doc.path && ed.back_cursor == origin, "definition records the return location");
     press(ui, .ARROW_LEFT, .{ alt = true });
     check(doc.edit.cursor == origin, "Alt+Left returns from definition");
     next := ed.language.next_id;

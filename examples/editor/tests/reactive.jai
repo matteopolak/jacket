@@ -15,6 +15,22 @@ mounted :: (ui: *UI_State, ed: *Editor, root: string) {
     frame(ui);
 }
 
+// The editor's tab with this name: the dock's pane headers are tabs too.
+find_tab :: (ui: *UI_State, name: string) -> *Node {
+    index := 0;
+    node := find_role(ui, .TAB, index);
+
+    for 0..63 {
+        if !node return null;
+        if node.label == name return node;
+
+        index += 1;
+        node = find_role(ui, .TAB, index);
+    }
+
+    return null;
+}
+
 opening_a_file_shows_its_tab_text_and_status :: (t: *Test) {
     root := temp_dir(t);
 
@@ -29,13 +45,13 @@ opening_a_file_shows_its_tab_text_and_status :: (t: *Test) {
 
     mounted(*ui, *ed, root);
     expect(find_label(*ui, "No file open") != null);
-    expect(find_label(*ui, "  a.txt") != null);
+    expect(find_label(*ui, "file a.txt") != null);
 
-    click(*ui, find_label(*ui, "  a.txt"));
+    click(*ui, find_label(*ui, "file a.txt"));
     frame(*ui);
 
     expect(find_label(*ui, "No file open") == null);
-    expect_equal(find_label(*ui, "a.txt").value, "selected");
+    expect_equal(find_tab(*ui, "a.txt").value, "selected");
     expect_equal(find_role(*ui, .TEXT_EDITOR).value, "");
     expect(find_label(*ui, "Ln 1, Col 1") != null);
     expect(find_label(*ui, "modified") == null);
@@ -54,7 +70,7 @@ typing_updates_bindings_and_builds_no_widgets :: (t: *Test) {
     }
 
     mounted(*ui, *ed, root);
-    click(*ui, find_label(*ui, "  a.txt"));
+    click(*ui, find_label(*ui, "file a.txt"));
     frame(*ui);
     click(*ui, find_role(*ui, .TEXT_EDITOR));
     frame(*ui);
@@ -86,7 +102,7 @@ a_frame_with_no_change_does_no_work :: (t: *Test) {
     }
 
     mounted(*ui, *ed, root);
-    click(*ui, find_label(*ui, "  a.txt"));
+    click(*ui, find_label(*ui, "file a.txt"));
     frame(*ui);
     frame(*ui);
 
@@ -111,22 +127,24 @@ closing_a_tab_frees_its_document_after_the_frame :: (t: *Test) {
     }
 
     mounted(*ui, *ed, root);
-    click(*ui, find_label(*ui, "  a.txt"));
+    click(*ui, find_label(*ui, "file a.txt"));
     frame(*ui);
-    click(*ui, find_label(*ui, "  b.txt"));
+    click(*ui, find_label(*ui, "file b.txt"));
     frame(*ui);
 
     expect_equal(ed.docs.count, 2);
     expect_equal(find_role(*ui, .TEXT_EDITOR).value, "");
 
-    // The close button of the active tab is the second "Close" in the tab bar.
-    click(*ui, find_role(*ui, .BUTTON, 1));
+    // The close button of the active tab ends its tab.
+    second := find_tab(*ui, "b.txt");
+
+    click(*ui, second.children[second.children.count - 1]);
     frame(*ui);
 
     expect_equal(ed.docs.count, 1);
     expect_equal(ed.retired.count, 1);
-    expect(find_label(*ui, "b.txt") == null);
-    expect_equal(find_label(*ui, "a.txt").value, "selected");
+    expect(find_tab(*ui, "b.txt") == null);
+    expect_equal(find_tab(*ui, "a.txt").value, "selected");
 
     reap_documents(*ed);
     expect_equal(ed.retired.count, 0);
@@ -145,7 +163,7 @@ search_marks_follow_the_query_and_the_text :: (t: *Test) {
     }
 
     mounted(*ui, *ed, root);
-    click(*ui, find_label(*ui, "  a.txt"));
+    click(*ui, find_label(*ui, "file a.txt"));
     frame(*ui);
 
     set(ed.search_open, true);
@@ -180,8 +198,8 @@ a_folder_of_thousands_of_files_builds_only_the_rows_in_view :: (t: *Test) {
 
     mounted(*ui, *ed, root);
 
-    expect(find_label(*ui, "  f10000.txt") != null);
-    expect(find_label(*ui, "  f11999.txt") == null);
+    expect(find_label(*ui, "file f10000.txt") != null);
+    expect(find_label(*ui, "file f11999.txt") == null);
     expect(ui.stats.nodes_created - ui.stats.nodes_destroyed < 600);
 
     tree := find_role(*ui, .SCROLL);
@@ -193,7 +211,209 @@ a_folder_of_thousands_of_files_builds_only_the_rows_in_view :: (t: *Test) {
     send_scroll(*ui, 0, 10_000_000);
     frame(*ui);
 
-    expect(find_label(*ui, "  f11999.txt") != null);
-    expect(find_label(*ui, "  f10000.txt") == null);
+    expect(find_label(*ui, "file f11999.txt") != null);
+    expect(find_label(*ui, "file f10000.txt") == null);
     expect(ui.stats.nodes_created - ui.stats.nodes_destroyed < 600);
+} @test
+
+// Right-click a node.
+right_click :: (ui: *UI_State, node: *Node) {
+    send_mouse_move(ui, node.rect.x + node.rect.w / 2, node.rect.y + node.rect.h / 2);
+    send_mouse_down(ui, .RIGHT);
+    send_mouse_up(ui, .RIGHT);
+    frame(ui);
+    frame(ui);
+}
+
+right_clicking_a_tree_row_opens_its_menu :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha");
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    right_click(*ui, find_label(*ui, "file a.txt"));
+
+    expect(find_label(*ui, "Rename…") != null);
+    expect(find_label(*ui, "Delete") != null);
+    expect(find_label(*ui, "Copy Relative Path") != null);
+    expect_equal(ed.target_path, tprint("%/a.txt", root));
+    expect(!ed.target_directory);
+
+    click(*ui, find_label(*ui, "Rename…"));
+    frame(*ui);
+
+    expect(peek(ed.quick_open_open) && peek(ed.prompt_mode) == .RENAME);
+    expect_equal(contents(*ed.quick_open_path), "a.txt");
+} @test
+
+creating_renaming_and_deleting_files_follow_the_tree_and_the_tabs :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha");
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    ed.trash_folder = tprint("%/bin", root);
+    mounted(*ui, *ed, root);
+
+    // A new file is made in the folder of the target and opens in a tab.
+    set_target(*ed, root, true);
+    begin_new_entry(*ed, false);
+    set_contents(*ed.quick_open_path, "fresh.txt");
+    submit_prompt(*ed);
+    frame(*ui);
+
+    expect(file_exists(tprint("%/fresh.txt", root)));
+    expect_equal(ed.docs.count, 1);
+    expect(find_label(*ui, "file fresh.txt") != null);
+    expect(!peek(ed.quick_open_open));
+
+    // A name that is taken, or holds a slash, is refused and the prompt stays.
+    begin_new_entry(*ed, false);
+    set_contents(*ed.quick_open_path, "fresh.txt");
+    submit_prompt(*ed);
+    expect(peek(ed.quick_open_open));
+    expect(Str.contains(peek(ed.status), "already exists"));
+    set_contents(*ed.quick_open_path, "a/b");
+    submit_prompt(*ed);
+    expect(peek(ed.quick_open_open));
+    set(ed.quick_open_open, false);
+
+    // Renaming moves the file and the open tab with it.
+    set_target(*ed, tprint("%/fresh.txt", root), false);
+    begin_rename(*ed);
+    set_contents(*ed.quick_open_path, "renamed.txt");
+    submit_prompt(*ed);
+    frame(*ui);
+
+    expect(file_exists(tprint("%/renamed.txt", root)) && !file_exists(tprint("%/fresh.txt", root)));
+    expect_equal(active_document(*ed).name, "renamed.txt");
+    expect_equal(active_document(*ed).path, tprint("%/renamed.txt", root));
+    expect(find_label(*ui, "file renamed.txt") != null);
+
+    // Delete moves the file to the trash folder.
+    set_target(*ed, tprint("%/a.txt", root), false);
+    expect(trash_entry(*ed));
+    frame(*ui);
+
+    expect(!file_exists(tprint("%/a.txt", root)));
+    expect(find_label(*ui, "file a.txt") == null);
+    expect(Str.contains(peek(ed.status), "trash"));
+} @test
+
+the_palette_runs_commands_from_the_keyboard :: (t: *Test) {
+    root := temp_dir(t);
+
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    send_key(*ui, cast(Key_Code) #char "P", .{ ctrl = true, super = true, shift = true });
+    frame(*ui);
+
+    expect(find_label(*ui, "Open Folder…") != null);
+    expect(find_label(*ui, "Toggle Line Numbers") != null);
+
+    send_text(*ui, "linenum");
+    frame(*ui);
+    expect(find_label(*ui, "Open Folder…") == null);
+
+    before := peek(ed.line_numbers);
+
+    send_key(*ui, .ENTER);
+    frame(*ui);
+
+    expect(peek(ed.line_numbers) != before);
+    expect(find_label(*ui, "Toggle Line Numbers") == null);
+} @test
+
+the_problems_pane_lists_diagnostics_and_a_click_moves_the_caret :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha\nbeta\n");
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    click(*ui, find_label(*ui, "file a.txt"));
+    frame(*ui);
+
+    expect(find_label(*ui, "No problems") != null);
+
+    doc := active_document(*ed);
+
+    doc.diagnostics, _ = from_json(Json_Value, "[{\"range\":{\"start\":{\"line\":1,\"character\":2},\"end\":{\"line\":1,\"character\":4}},\"severity\":2,\"message\":\"unused name\"}]");
+    bump(doc.diagnostics_rev);
+    frame(*ui);
+
+    expect(find_label(*ui, "1 problem") != null);
+
+    row := find_label(*ui, "unused name   a.txt:2:3");
+
+    expect(row != null);
+    click(*ui, row);
+    frame(*ui);
+
+    expect_equal(doc.edit.cursor, 8);
+} @test
+
+tab_menu_closes_the_other_tabs_that_are_saved :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha");
+    write_entire_file(tprint("%/b.txt", root), "beta");
+    write_entire_file(tprint("%/c.txt", root), "gamma");
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+
+    for name: string.["a.txt", "b.txt", "c.txt"] {
+        click(*ui, find_label(*ui, tprint("file %", name)));
+        frame(*ui);
+    }
+
+    // Edit b so it has unsaved text, then close the others from c's menu.
+    click(*ui, find_tab(*ui, "b.txt"));
+    frame(*ui);
+    insert_text(*ed.docs[1].edit, "!");
+    sync_doc(ed.docs[1]);
+
+    right_click(*ui, find_tab(*ui, "c.txt"));
+    expect(find_label(*ui, "Close Others") != null);
+
+    click(*ui, find_label(*ui, "Close Others"));
+    frame(*ui);
+
+    expect_equal(ed.docs.count, 2);
+    expect_equal(ed.docs[0].name, "b.txt");
+    expect_equal(ed.docs[1].name, "c.txt");
+    expect_equal(active_document(*ed).name, "c.txt");
 } @test

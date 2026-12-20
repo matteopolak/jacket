@@ -3,11 +3,11 @@
 // editor closes, so a hand edit survives only if made while the editor is not running.
 
 Config :: struct @json(default) {
-    font_size: float = 13;
+    font_size: float; // points; 0 is the theme's code size
     theme: string = "dark";
     tab_width: int = 4;
     line_numbers: bool = true;
-    sidebar_width: float = 240;
+    layout: string; // the dock's panes, as the dock saves them
     last_root: string;
 }
 

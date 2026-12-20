@@ -1,0 +1,1118 @@
+// The editor's windows, built from `Extensions/UI` the way the engine editor builds its own: a title bar that holds the
+// menus, a dock of panes (files, the editor, problems), a status bar, a command palette, and context menus on the tree,
+// the tabs and the text. `build` runs once; what changes afterwards is a signal that a widget reads.
+
+// The layout the editor starts with: the files on the left, the editor over the problems on the right.
+DEFAULT_LAYOUT :: #string END
+{"areas":[{"root":{"axis":"horizontal","ratio":0.2,
+ "first":{"tabs":["files"]},
+ "second":{"axis":"vertical","ratio":0.78,"first":{"tabs":["editor"]},"second":{"tabs":["problems"],"active":0}}}}]}
+END
+
+// Declare the whole editor. It runs once.
+build :: (ed: *Editor) {
+    ed.ui.on_key = .{ global_keys, ed };
+
+    ed.pane_key = memo(ed, (ed: *Editor) -> u64 {
+        doc := active_document(ed);
+        if !doc return 0;
+
+        return doc.id * 2 + (ifx get(ed.line_numbers) then cast(u64) 1 else cast(u64) 0);
+    });
+
+    dock_pane(ed.dock, "files", "Files", ed, build_files_pane);
+    dock_pane(ed.dock, "editor", "Editor", ed, build_editor_pane);
+    dock_pane(ed.dock, "problems", "Problems", ed, build_problems_pane);
+    dock_central(ed.dock, "editor");
+
+    for column(.{ grow = 1 }) {
+        build_title_bar(ed);
+
+        show(ed, (ed: *Editor) -> bool {
+            return get(ed.quick_open_open);
+        }, quick_open_overlay);
+
+        dock_view(ed.dock);
+        build_status_bar(ed);
+    }
+
+    layout := ed.config.layout;
+
+    if !layout.count || dock_load(ed.dock, layout).count dock_load(ed.dock, DEFAULT_LAYOUT);
+}
+
+// Keep the dock's layout in the configuration. Call it while the UI is alive, before the configuration is saved.
+save_layout :: (ed: *Editor) {
+    if !ed.dock return;
+
+    free(ed.config.layout.data);
+    ed.config.layout = dock_save(ed.dock);
+}
+
+// Put every pane back where the default layout has it.
+reset_layout :: (ed: *Editor) {
+    dock_load(ed.dock, DEFAULT_LAYOUT);
+}
+
+// The name of the key that the shortcuts use: Cmd on macOS, Ctrl elsewhere.
+primary_name :: () -> string {
+    #if OS == .MACOS return "Cmd";
+    else return "Ctrl";
+}
+
+// The text of a shortcut with a letter, such as "Cmd+Shift+S".
+letter_shortcut :: (letter: u8, shift: bool) -> string {
+    return tprint("%+%%", primary_name(), ifx shift then "Shift+" else "", string.{ 1, *letter });
+}
+
+// The modifiers that make a letter a shortcut: Cmd on macOS and Ctrl elsewhere.
+primary_mods :: (shift := false) -> Modifiers {
+    mods := Modifiers.{ shift = shift };
+
+    #if OS == .MACOS mods.super = true;
+    else mods.ctrl = true;
+
+    return mods;
+}
+
+// --- Title bar and menus ---
+
+// The menu bar is the window's title bar: it clears the system's buttons, the title sits in the middle and the empty
+// space drags the window.
+build_title_bar :: (ed: *Editor) {
+    menus := Menu_Bar_Menu.[
+        .{ label = "File", fill = fill_file_menu, data = ed },
+        .{ label = "Edit", fill = fill_edit_menu, data = ed },
+        .{ label = "View", fill = fill_view_menu, data = ed },
+        .{ label = "Go", fill = fill_go_menu, data = ed },
+    ];
+
+    for row(.{ align = .CENTER, background = theme().surface }) {
+        title_leading_inset();
+        menu_bar(menus);
+        title_drag_area();
+
+        label(ed, title_text, .{ muted = true, size = small_size() });
+
+        title_drag_area();
+
+        button("", .{ variant = .SUBTLE, icon = .SEARCH, tooltip = tprint("Command Palette (%)", letter_shortcut(#char "P", true)), on_click = handler(ed, open_palette) });
+        window_controls();
+    }
+}
+
+// The title: the open file and the folder.
+title_text :: (ed: *Editor) -> string {
+    get(ed.root_rev);
+
+    folder := file_name_of(ed.root);
+    doc := active_document(ed);
+
+    if doc return tprint("%  —  %", doc.name, folder);
+
+    return tprint("%  —  Jacket editor", folder);
+}
+
+// One action of the menus that the native menu model also lists: the menu item runs through the key path, like a shortcut.
+Menu_Action :: struct {
+    ed: *Editor;
+    action: u16;
+}
+
+run_menu_action :: (item: *Menu_Action) {
+    send_menu_action(item.ed.ui, editor_menus, item.action);
+}
+
+// The icon of a menu action in the native model.
+menu_icon :: (action: u16) -> Icon {
+    if action == {
+        case 1; return .FOLDER_OPEN;
+        case 2; return .FOLDER;
+        case 3; return .SAVE;
+        case 4; return .SAVE;
+        case 5; return .CLOSE;
+        case 6; return .UNDO;
+        case 7; return .REDO;
+        case 9; return .COPY;
+        case 12; return .SEARCH;
+        case 13; return .GRID;
+    }
+
+    return .NONE;
+}
+
+// Add the actions of the native menu model that belong to the menu `name`, with a rule between its groups.
+fill_from_model :: (ed: *Editor, name: string, items: *[..] Menu_Entry) {
+    for *editor_menus {
+        if it.menu != name || it.action >= ed.menu_actions.count continue;
+
+        if it.action == 3 || it.action == 5 || it.action == 8 || it.action == 11 array_add(items, menu_separator());
+
+        slot := *ed.menu_actions[it.action];
+
+        slot.ed = ed;
+        slot.action = it.action;
+
+        array_add(items, .{ label = it.title, icon = menu_icon(it.action), shortcut = letter_shortcut(it.key, it.shift), on_select = handler(slot, run_menu_action) });
+    }
+}
+
+fill_file_menu :: (data: *void, items: *[..] Menu_Entry) {
+    ed := cast(*Editor) data;
+
+    fill_from_model(ed, "File", items);
+    array_add(items, menu_separator());
+    array_add(items, .{ label = "New File…", icon = .FILE, on_select = handler(ed, (ed: *Editor) {
+        set_target(ed, ed.root, true);
+        begin_new_entry(ed, false);
+    }) });
+    array_add(items, .{ label = "New Folder…", icon = .FOLDER, on_select = handler(ed, (ed: *Editor) {
+        set_target(ed, ed.root, true);
+        begin_new_entry(ed, true);
+    }) });
+}
+
+fill_edit_menu :: (data: *void, items: *[..] Menu_Entry) {
+    ed := cast(*Editor) data;
+
+    fill_from_model(ed, "Edit", items);
+    array_add(items, menu_separator());
+    array_add(items, .{ label = "Format Document", icon = .SORT, shortcut = letter_shortcut(#char "F", true), on_select = handler(ed, format_document) });
+}
+
+fill_view_menu :: (data: *void, items: *[..] Menu_Entry) {
+    ed := cast(*Editor) data;
+
+    fill_from_model(ed, "View", items);
+    array_add(items, menu_separator());
+    array_add(items, .{ label = "Command Palette…", icon = .SEARCH, shortcut = letter_shortcut(#char "P", true), on_select = handler(ed, open_palette) });
+    array_add(items, .{ label = "Problems", icon = .WARNING, on_select = handler(ed, (ed: *Editor) {
+        dock_select(ed.dock, "problems");
+    }) });
+    array_add(items, .{ label = "Files", icon = .FOLDER, on_select = handler(ed, (ed: *Editor) {
+        dock_select(ed.dock, "files");
+    }) });
+    array_add(items, .{ label = "Reset Layout", on_select = handler(ed, reset_layout) });
+}
+
+fill_go_menu :: (data: *void, items: *[..] Menu_Entry) {
+    ed := cast(*Editor) data;
+    language := ed.language.ready && !ed.language.failed;
+
+    array_add(items, .{ label = "Go to Definition", icon = .ARROW_RIGHT, shortcut = "F12", enabled = language, on_select = handler(ed, (ed: *Editor) {
+        language_request(ed, "textDocument/definition");
+    }) });
+    array_add(items, .{ label = "Go Back", icon = .ARROW_LEFT, shortcut = "Alt+Left", enabled = ed.back_path.count > 0, on_select = handler(ed, go_back) });
+    array_add(items, menu_separator());
+    array_add(items, .{ label = "Show Hover", icon = .INFO, shortcut = "F1", enabled = language, on_select = handler(ed, (ed: *Editor) {
+        language_request(ed, "textDocument/hover");
+    }) });
+    array_add(items, .{ label = "Trigger Completion", shortcut = "Ctrl+Space", enabled = language, on_select = handler(ed, (ed: *Editor) {
+        language_request(ed, "textDocument/completion");
+    }) });
+}
+
+// Return to where the last go to definition started.
+go_back :: (ed: *Editor) {
+    if !ed.back_path.count return;
+
+    doc := open_document(ed, ed.back_path);
+    at := min(ed.back_cursor, doc.edit.buffer.length);
+
+    select_range(doc, at, at);
+}
+
+// --- The command palette ---
+
+// A command of the palette.
+Editor_Command :: struct {
+    label: string;
+    icon: Icon;
+    letter: u8; // the shortcut's letter, with the primary key; 0 for none
+    shift: bool;
+    keys: string; // the shortcut's text when it is not a letter
+    run: (ed: *Editor);
+}
+
+EDITOR_COMMANDS :: Editor_Command.[
+    .{ label = "Open File…", icon = .FOLDER_OPEN, letter = #char "O", run = (ed: *Editor) {
+        request_path(ed, ed.ui, .OPEN);
+    } },
+    .{ label = "Open Folder…", icon = .FOLDER, letter = #char "O", shift = true, run = (ed: *Editor) {
+        request_path(ed, ed.ui, .FOLDER);
+    } },
+    .{ label = "Save", icon = .SAVE, letter = #char "S", run = (ed: *Editor) {
+        save_document(ed);
+    } },
+    .{ label = "Save As…", icon = .SAVE, letter = #char "S", shift = true, run = (ed: *Editor) {
+        request_path(ed, ed.ui, .SAVE);
+    } },
+    .{ label = "Close Tab", icon = .CLOSE, letter = #char "W", run = (ed: *Editor) {
+        close_active(ed);
+    } },
+    .{ label = "New File…", icon = .FILE, run = (ed: *Editor) {
+        set_target(ed, ed.root, true);
+        begin_new_entry(ed, false);
+    } },
+    .{ label = "New Folder…", icon = .FOLDER, run = (ed: *Editor) {
+        set_target(ed, ed.root, true);
+        begin_new_entry(ed, true);
+    } },
+    .{ label = "Find", icon = .SEARCH, letter = #char "F", run = (ed: *Editor) {
+        set(ed.search_open, true);
+    } },
+    .{ label = "Toggle Line Numbers", icon = .GRID, letter = #char "L", run = (ed: *Editor) {
+        set(ed.line_numbers, !peek(ed.line_numbers));
+    } },
+    .{ label = "Format Document", icon = .SORT, letter = #char "F", shift = true, run = (ed: *Editor) {
+        format_document(ed);
+    } },
+    .{ label = "Go to Definition", icon = .ARROW_RIGHT, keys = "F12", run = (ed: *Editor) {
+        language_request(ed, "textDocument/definition");
+    } },
+    .{ label = "Go Back", icon = .ARROW_LEFT, keys = "Alt+Left", run = (ed: *Editor) {
+        go_back(ed);
+    } },
+    .{ label = "Show Hover", icon = .INFO, keys = "F1", run = (ed: *Editor) {
+        language_request(ed, "textDocument/hover");
+    } },
+    .{ label = "Trigger Completion", keys = "Ctrl+Space", run = (ed: *Editor) {
+        language_request(ed, "textDocument/completion");
+    } },
+    .{ label = "Show Problems", icon = .WARNING, run = (ed: *Editor) {
+        dock_select(ed.dock, "problems");
+    } },
+    .{ label = "Show Files", icon = .FOLDER, run = (ed: *Editor) {
+        dock_select(ed.dock, "files");
+    } },
+    .{ label = "Reset Layout", run = (ed: *Editor) {
+        reset_layout(ed);
+    } },
+];
+
+// What a line of the palette runs.
+Palette_Run :: struct {
+    ed: *Editor;
+    command: *Editor_Command;
+}
+
+// Open the palette over the window.
+open_palette :: (ed: *Editor) {
+    commands: [..] Palette_Command;
+    commands.allocator = temp;
+
+    for *EDITOR_COMMANDS {
+        run := *ed.palette_runs[it_index];
+
+        run.ed = ed;
+        run.command = it;
+
+        shortcut := it.keys;
+        if it.letter shortcut = letter_shortcut(it.letter, it.shift);
+
+        array_add(*commands, .{ label = it.label, shortcut = shortcut, icon = it.icon, on_run = handler(run, (run: *Palette_Run) {
+            run.command.run(run.ed);
+        }) });
+    }
+
+    command_palette(ed.ui, commands, .{ placeholder = "Type a command", lines = 10 });
+}
+
+// --- Shortcuts ---
+
+// Shortcuts that work wherever the focus is: Cmd or Ctrl with S, W, O, F, L, P, and the language keys.
+// It sees keys before the focused widget and returns true for the ones it used.
+global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
+    ed := cast(*Editor) data;
+
+    if event.kind != .KEY || event.repeat return false;
+
+    if primary_held(event.mods) {
+        if event.key == {
+            case cast(Key_Code) #char "S";
+                if event.mods.shift request_path(ed, ui, .SAVE);
+                else save_document(ed);
+
+                return true;
+            case cast(Key_Code) #char "W";
+                close_active(ed);
+                return true;
+            case cast(Key_Code) #char "O";
+                request_path(ed, ui, ifx event.mods.shift then .FOLDER else .OPEN);
+                return true;
+            case cast(Key_Code) #char "F";
+                if event.mods.shift format_document(ed);
+                else set(ed.search_open, !peek(ed.search_open));
+
+                return true;
+            case cast(Key_Code) #char "L";
+                set(ed.line_numbers, !peek(ed.line_numbers));
+                return true;
+            case cast(Key_Code) #char "P";
+                if event.mods.shift {
+                    open_palette(ed);
+                    return true;
+                }
+        }
+    }
+
+    if event.key == .F2 {
+        doc := active_document(ed);
+
+        if doc {
+            set_target(ed, doc.path, false);
+            begin_rename(ed);
+        }
+
+        return true;
+    }
+
+    if event.key == .ESCAPE {
+        set(ed.search_open, false);
+        set(ed.quick_open_open, false);
+        clear_language_popup(ed);
+    }
+
+    language_key(ed, event);
+
+    return false;
+}
+
+// --- The prompt ---
+
+// The path prompt: it stands in for a native dialog, and asks for the name of a new file or folder or a new name.
+quick_open_overlay :: (ed: *Editor) {
+    t := theme();
+
+    for row(.{ padding_x = 10, padding_y = 6, gap = 8, align = .CENTER, background = t.surface_raised }) {
+        icon(.CHEVRON_RIGHT, .{ size = t.icon_size, muted = true });
+
+        label(ed, (ed: *Editor) -> string {
+            mode := get(ed.prompt_mode);
+
+            if mode == .NEW_FILE return tprint("New file in %", file_name_of(target_folder(ed)));
+            if mode == .NEW_FOLDER return tprint("New folder in %", file_name_of(target_folder(ed)));
+            if mode == .RENAME return tprint("Rename %", file_name_of(ed.target_path));
+
+            kind := get(ed.prompt_kind);
+
+            if kind == .SAVE return "Save as (absolute, or relative to the folder)";
+            if kind == .FOLDER return "Open folder";
+
+            return "Open file (absolute, or relative to the folder)";
+        }, .{ muted = true });
+
+        field := text_field(*ed.quick_open_path, .{ placeholder = "path/to/file.jai", grow = 1, on_submit = handler(ed, submit_prompt) });
+
+        focus_node(context.ui, field);
+
+        button("", .{ variant = .SUBTLE, icon = .CLOSE, tooltip = "Cancel (Escape)", on_click = handler(ed, (ed: *Editor) {
+            set(ed.quick_open_open, false);
+        }) });
+    }
+}
+
+submit_prompt :: (ed: *Editor) {
+    path := contents(*ed.quick_open_path);
+    if !path.count return;
+
+    mode := peek(ed.prompt_mode);
+    done := false;
+
+    if mode == .NEW_FILE done = create_entry(ed, path, false);
+    else if mode == .NEW_FOLDER done = create_entry(ed, path, true);
+    else if mode == .RENAME done = rename_entry(ed, path);
+    else done = use_selected_path(ed, peek(ed.prompt_kind), path);
+
+    if done {
+        set(ed.quick_open_open, false);
+        set_contents(*ed.quick_open_path, "");
+    }
+}
+
+// --- The files pane ---
+
+// The folder's name and a few buttons over the tree.
+build_files_pane :: (ed: *Editor) {
+    for column(.{ grow = 1 }) {
+        for row(.{ gap = 2, padding_x = 10, padding_y = 4, align = .CENTER }) {
+            label(ed, (ed: *Editor) -> string {
+                get(ed.root_rev);
+                return Str.to_upper_copy(file_name_of(ed.root),, temp);
+            }, .{ muted = true, size = caption_size(), grow = 1 });
+
+            button("", .{ variant = .SUBTLE, icon = .FILE, tooltip = "New File", on_click = handler(ed, (ed: *Editor) {
+                set_target(ed, ed.root, true);
+                begin_new_entry(ed, false);
+            }) });
+            button("", .{ variant = .SUBTLE, icon = .FOLDER, tooltip = "New Folder", on_click = handler(ed, (ed: *Editor) {
+                set_target(ed, ed.root, true);
+                begin_new_entry(ed, true);
+            }) });
+            button("", .{ variant = .SUBTLE, icon = .REFRESH, tooltip = "Refresh", on_click = handler(ed, mark_tree_dirty) });
+            button("", .{ variant = .SUBTLE, icon = .COLLAPSE_ALL, tooltip = "Collapse All", on_click = handler(ed, collapse_all) });
+        }
+
+        // Only the rows in view exist, so a folder of ten thousand files costs what a screenful does.
+        virtual_list(ed, tree_count, tree_key, tree_row, .{ style = .{ grow = 1, padding = 4 } });
+    }
+}
+
+collapse_all :: (ed: *Editor) {
+    for ed.expanded free(it.data);
+
+    array_reset(*ed.expanded);
+    bump(ed.expanded_rev);
+    mark_tree_dirty(ed);
+}
+
+// What a tree row needs after it was built. Its path is a copy: the tree is listed again freely.
+Tree_Row :: struct {
+    ed: *Editor;
+    path: string;
+    name: string;
+    depth: int;
+    is_directory: bool;
+    selected: *Memo(bool);
+    expanded: *Memo(bool);
+}
+
+tree_count :: (ed: *Editor) -> int {
+    get(ed.tree_rev);
+    if ed.tree_dirty rebuild_tree(ed);
+
+    return ed.tree.count;
+}
+
+tree_key :: (ed: *Editor, index: int) -> u64 {
+    entry := ed.tree[index];
+
+    return hash_text(entry.path, ifx entry.is_directory then cast(u64) 7 else cast(u64) 3);
+}
+
+tree_row :: (ed: *Editor, item: *Each_Item) {
+    entry := ed.tree[peek(item.index)];
+
+    row := scoped_new(Tree_Row);
+    row.ed = ed;
+    row.path = copy_string(entry.path);
+    row.name = copy_string(entry.name);
+    row.depth = entry.depth;
+    row.is_directory = entry.is_directory;
+    on_cleanup(row, (row: *Tree_Row) {
+        free(row.path.data);
+        free(row.name.data);
+    });
+
+    // A memo tells its reader only when the answer changed, so one tab switch or one folder toggle
+    // updates the rows it affects and no others.
+    row.selected = memo(row, (row: *Tree_Row) -> bool {
+        doc := active_document(row.ed);
+        return doc != null && doc.path == row.path;
+    });
+
+    row.expanded = memo(row, (row: *Tree_Row) -> bool {
+        get(row.ed.expanded_rev);
+        return is_expanded(row.ed, row.path);
+    });
+
+    icon := file_icon(row.name, row.is_directory);
+    options := List_Item_Options.{ indent = row.depth * 14.0, on_click = handler(row, tree_click), icon = icon, icon_color = icon_tint(icon), disclosure = ifx row.is_directory then Disclosure.CLOSED else .LEAF };
+    node := list_item(row.name, row.selected, options);
+
+    set_label(node, tprint("% %", ifx row.is_directory then "folder" else "file", row.name));
+    node.all_buttons = true;
+    node.on_input = .{ tree_row_input, row };
+
+    if row.is_directory {
+        bind(node, row, (row: *Tree_Row, node: *Node) {
+            open := get(row.expanded);
+            kind := file_icon(row.name, true, open);
+
+            set_disclosure(node, ifx open then Disclosure.OPEN else .CLOSED);
+            set_item_icon(node, kind, icon_tint(kind));
+        });
+    }
+}
+
+tree_click :: (row: *Tree_Row) {
+    if row.is_directory toggle_directory(row.ed, row.path);
+    else open_document(row.ed, row.path);
+}
+
+tree_row_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
+    row := cast(*Tree_Row) data;
+
+    if event.kind == .MOUSE_DOWN && event.button == .RIGHT {
+        set_target(row.ed, row.path, row.is_directory);
+        open_tree_menu(row.ed);
+    }
+}
+
+// The menu of a file or folder in the tree.
+open_tree_menu :: (ed: *Editor) {
+    entries: [..] Menu_Entry;
+    entries.allocator = temp;
+
+    if !ed.target_directory {
+        array_add(*entries, .{ label = "Open", icon = .FILE, on_select = handler(ed, (ed: *Editor) {
+            open_document(ed, ed.target_path);
+        }) });
+        array_add(*entries, menu_separator());
+    }
+
+    array_add(*entries, .{ label = "New File…", icon = .FILE, on_select = handler(ed, (ed: *Editor) {
+        begin_new_entry(ed, false);
+    }) });
+    array_add(*entries, .{ label = "New Folder…", icon = .FOLDER, on_select = handler(ed, (ed: *Editor) {
+        begin_new_entry(ed, true);
+    }) });
+    array_add(*entries, menu_separator());
+    array_add(*entries, .{ label = "Rename…", shortcut = "F2", on_select = handler(ed, begin_rename) });
+    array_add(*entries, .{ label = "Delete", icon = .TRASH, on_select = handler(ed, (ed: *Editor) {
+        trash_entry(ed);
+    }) });
+    array_add(*entries, menu_separator());
+    array_add(*entries, .{ label = "Copy Path", icon = .COPY, on_select = handler(ed, copy_target_path) });
+    array_add(*entries, .{ label = "Copy Relative Path", on_select = handler(ed, copy_target_relative_path) });
+    array_add(*entries, menu_separator());
+    array_add(*entries, .{ label = reveal_label(), icon = .EXTERNAL_LINK, on_select = handler(ed, reveal_target) });
+    array_add(*entries, .{ label = "Open in Terminal", enabled = can_open_terminal(), on_select = handler(ed, open_terminal_here) });
+
+    context_menu(ed.ui, entries, .{ min_width = 200 });
+}
+
+reveal_label :: () -> string {
+    #if OS == .MACOS return "Reveal in Finder";
+    else #if OS == .WINDOWS return "Reveal in File Explorer";
+    else return "Open Containing Folder";
+}
+
+// --- Tabs, search and the text ---
+
+// The tabs, the search bar, the text and the language panels.
+build_editor_pane :: (ed: *Editor) {
+    for column(.{ grow = 1 }) {
+        for tab_bar() {
+            each(ed, tab_count, tab_key, tab_row);
+        }
+
+        pane_region(ed);
+    }
+}
+
+// What a tab needs: its document by id, which stays right when the list changes.
+Tab_Data :: struct {
+    ed: *Editor;
+    id: u64;
+}
+
+tab_count :: (ed: *Editor) -> int {
+    get(ed.docs_rev);
+    return ed.docs.count;
+}
+
+// A tab is rebuilt when its document is renamed: the caption is made once.
+tab_key :: (ed: *Editor, index: int) -> u64 {
+    doc := ed.docs[index];
+
+    return hash_text(doc.name, doc.id);
+}
+
+tab_row :: (ed: *Editor, item: *Each_Item) {
+    doc := ed.docs[peek(item.index)];
+
+    data := scoped_new(Tab_Data);
+    data.ed = ed;
+    data.id = doc.id;
+
+    icon := file_icon(doc.name);
+    options := Tab_Options.{ closable = true, icon = icon, on_select = handler(data, tab_select), on_close = handler(data, tab_close) };
+
+    active := memo(data, (data: *Tab_Data) -> bool {
+        doc := find_document(data.ed, data.id);
+        return doc != null && doc == active_document(data.ed);
+    });
+
+    dirty := memo(data, (data: *Tab_Data) -> bool {
+        doc := find_document(data.ed, data.id);
+        return doc != null && get(doc.dirty);
+    });
+
+    node := tab(doc.name, active, dirty, options);
+
+    node.all_buttons = true;
+    node.on_input = .{ tab_input, data };
+}
+
+tab_select :: (data: *Tab_Data) {
+    for data.ed.docs if it.id == data.id set(data.ed.active, it_index);
+}
+
+tab_close :: (data: *Tab_Data) {
+    for data.ed.docs {
+        if it.id == data.id {
+            set(data.ed.active, it_index);
+            close_active(data.ed);
+            return;
+        }
+    }
+}
+
+tab_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
+    tab := cast(*Tab_Data) data;
+
+    if event.kind == .MOUSE_DOWN && event.button == .RIGHT {
+        doc := find_document(tab.ed, tab.id);
+        if !doc return;
+
+        set_target(tab.ed, doc.path, false);
+        tab_select(tab);
+        open_tab_menu(tab.ed);
+    }
+}
+
+// The menu of a tab.
+open_tab_menu :: (ed: *Editor) {
+    entries: [..] Menu_Entry;
+    entries.allocator = temp;
+
+    array_add(*entries, .{ label = "Close", icon = .CLOSE, shortcut = letter_shortcut(#char "W", false), on_select = handler(ed, (ed: *Editor) {
+        close_active(ed);
+    }) });
+    array_add(*entries, .{ label = "Close Others", enabled = ed.docs.count > 1, on_select = handler(ed, (ed: *Editor) {
+        close_others(ed);
+    }) });
+    array_add(*entries, .{ label = "Close All", on_select = handler(ed, (ed: *Editor) {
+        close_all(ed);
+    }) });
+    array_add(*entries, menu_separator());
+    array_add(*entries, .{ label = "Copy Path", icon = .COPY, enabled = ed.target_path.count > 0, on_select = handler(ed, copy_target_path) });
+    array_add(*entries, .{ label = "Copy Relative Path", enabled = ed.target_path.count > 0, on_select = handler(ed, copy_target_relative_path) });
+    array_add(*entries, menu_separator());
+    array_add(*entries, .{ label = reveal_label(), icon = .EXTERNAL_LINK, enabled = ed.target_path.count > 0, on_select = handler(ed, reveal_target) });
+
+    context_menu(ed.ui, entries, .{ min_width = 190 });
+}
+
+// The part of the editor that follows the active document. It is built again when the document
+// changes or the line numbers are switched, and not otherwise; everything in it that changes more
+// often is a binding.
+Pane_Region :: struct {
+    ed: *Editor;
+    fragment: *Node;
+}
+
+pane_region :: (ed: *Editor) {
+    region := scoped_new(Pane_Region);
+    region.ed = ed;
+    region.fragment = widget(.FRAGMENT, .GROUP, .{});
+
+    effect(region, (region: *Pane_Region) {
+        get(region.ed.pane_key);
+
+        // The effect owns what it builds, and builds without depending on what the widgets read.
+        ui := context.ui;
+        outer := context.reactive.current;
+
+        context.reactive.current = null;
+        array_add(*ui.stack, region.fragment);
+        build_pane(region.ed);
+        pop(*ui.stack);
+        context.reactive.current = outer;
+    });
+}
+
+// What the widgets in the pane of one document share.
+Pane :: struct {
+    ed: *Editor;
+    doc: *Document;
+}
+
+build_pane :: (ed: *Editor) {
+    doc := active_document(ed);
+
+    if !doc {
+        build_empty_state();
+        return;
+    }
+
+    pane := scoped_new(Pane);
+    pane.ed = ed;
+    pane.doc = doc;
+
+    if ed.hover_doc != doc || ed.completion_doc != doc clear_language_popup(ed);
+
+    show(pane, (pane: *Pane) -> bool {
+        return get(pane.ed.search_open);
+    }, (pane: *Pane) {
+        search_bar(pane.ed);
+    });
+
+    options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ed.config.font_size, highlight = highlight_jai, tab_width = ed.config.tab_width };
+    node := text_editor(*doc.edit, options);
+
+    // The widget reports nothing about the caret, so look after each event it handles.
+    watch := scoped_new(Input_Watch);
+    watch.inner = node.on_input;
+    watch.doc = doc;
+    watch.ed = ed;
+    node.on_input = .{ watched_input, watch };
+    node.all_buttons = true;
+
+    effect(pane, pane_marks);
+    effect(pane, popup_guard);
+
+    language_panel(pane);
+}
+
+// What the pane shows before a file is open.
+build_empty_state :: () {
+    t := theme();
+
+    for column(.{ grow = 1, align = .CENTER, justify = .CENTER, gap = 8 }) {
+        icon(.FILE, .{ size = 40, muted = true });
+        label("No file open", .{ size = t.font_size + 5 });
+        label(tprint("Pick one in the tree or press % (%)", "Cmd+O", "Ctrl+O"), .{ muted = true });
+        label(tprint("Command palette: %", letter_shortcut(#char "P", true)), .{ muted = true });
+    }
+}
+
+Input_Watch :: struct {
+    inner: Input_Handler;
+    doc: *Document;
+    ed: *Editor;
+}
+
+watched_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
+    watch := cast(*Input_Watch) data;
+
+    // The right button opens the text's menu; the widget never sees it.
+    if event.kind == .MOUSE_DOWN && event.button == .RIGHT {
+        open_text_menu(watch.ed);
+        return;
+    }
+
+    if event.button == .RIGHT && (event.kind == .MOUSE_UP || event.kind == .MOUSE_MOVE) return;
+
+    watch.inner.proc(watch.inner.data, ui, node, event);
+    sync_doc(watch.doc);
+}
+
+// The menu of the text: the clipboard, the language features and the formatter.
+open_text_menu :: (ed: *Editor) {
+    language := ed.language.ready && !ed.language.failed;
+    ui := ed.ui;
+
+    entries: [..] Menu_Entry;
+    entries.allocator = temp;
+
+    array_add(*entries, .{ label = "Cut", shortcut = letter_shortcut(#char "X", false), on_select = handler(ed, (ed: *Editor) {
+        send_key(ed.ui, cast(Key_Code) #char "X", primary_mods());
+    }) });
+    array_add(*entries, .{ label = "Copy", icon = .COPY, shortcut = letter_shortcut(#char "C", false), on_select = handler(ed, (ed: *Editor) {
+        send_key(ed.ui, cast(Key_Code) #char "C", primary_mods());
+    }) });
+    array_add(*entries, .{ label = "Paste", shortcut = letter_shortcut(#char "V", false), on_select = handler(ed, (ed: *Editor) {
+        send_key(ed.ui, cast(Key_Code) #char "V", primary_mods());
+    }) });
+    array_add(*entries, .{ label = "Select All", shortcut = letter_shortcut(#char "A", false), on_select = handler(ed, (ed: *Editor) {
+        send_key(ed.ui, cast(Key_Code) #char "A", primary_mods());
+    }) });
+    array_add(*entries, menu_separator());
+    array_add(*entries, .{ label = "Go to Definition", icon = .ARROW_RIGHT, shortcut = "F12", enabled = language, on_select = handler(ed, (ed: *Editor) {
+        language_request(ed, "textDocument/definition");
+    }) });
+    array_add(*entries, .{ label = "Show Hover", icon = .INFO, shortcut = "F1", enabled = language, on_select = handler(ed, (ed: *Editor) {
+        language_request(ed, "textDocument/hover");
+    }) });
+    array_add(*entries, .{ label = "Trigger Completion", shortcut = "Ctrl+Space", enabled = language, on_select = handler(ed, (ed: *Editor) {
+        language_request(ed, "textDocument/completion");
+    }) });
+    array_add(*entries, menu_separator());
+    array_add(*entries, .{ label = "Format Document", icon = .SORT, shortcut = letter_shortcut(#char "F", true), on_select = handler(ed, format_document) });
+    array_add(*entries, .{ label = "Find", icon = .SEARCH, shortcut = letter_shortcut(#char "F", false), on_select = handler(ed, (ed: *Editor) {
+        set(ed.search_open, true);
+    }) });
+    array_add(*entries, .{ label = "Command Palette…", shortcut = letter_shortcut(#char "P", true), on_select = handler(ed, open_palette) });
+
+    context_menu(ui, entries, .{ min_width = 210 });
+}
+
+// The marks over the text: search matches and diagnostics. It finds the matches again when the
+// text, the query or the mode changes.
+pane_marks :: (pane: *Pane) {
+    ed := pane.ed;
+    doc := pane.doc;
+
+    get(doc.version);
+    get(doc.diagnostics_rev);
+    get(ed.query_rev);
+    get(ed.search_regex);
+
+    if get(ed.search_open) {
+        update_search(ed, doc);
+    } else {
+        array_reset(*ed.search_marks);
+        ed.search_current = -1;
+    }
+
+    marks: [..] Text_Mark;
+    marks.allocator = temp;
+    for ed.search_marks array_add(*marks, it);
+    for doc.diagnostic_marks array_add(*marks, it);
+
+    set_marks(*doc.edit, marks);
+    bump(ed.search_rev);
+}
+
+// A hover or completion list belongs to one text and caret; drop it when they change.
+popup_guard :: (pane: *Pane) {
+    ed := pane.ed;
+    doc := pane.doc;
+
+    get(doc.version);
+    get(doc.caret);
+
+    if ed.hover_doc && (ed.hover_doc != doc || ed.hover_version != doc.edit.buffer.version || ed.hover_cursor != doc.edit.cursor) clear_language_popup(ed);
+}
+
+// The search bar: a query field, regex toggle, next and previous, and the match count.
+search_bar :: (ed: *Editor) {
+    t := theme();
+
+    for row(.{ padding_x = 10, padding_y = 5, gap = 6, align = .CENTER, background = t.surface }) {
+        icon(.SEARCH, .{ size = t.icon_size, muted = true });
+
+        text_field(*ed.search_query, .{ placeholder = "Find (text or regex)", grow = 1, on_change = handler(ed, (ed: *Editor) {
+            bump(ed.query_rev);
+        }), on_submit = handler(ed, search_next) });
+
+        checkbox(ed.search_regex, "Regex");
+
+        summary := label(ed, (ed: *Editor) -> string {
+            get(ed.search_rev);
+
+            if ed.search_error.count return ed.search_error;
+
+            return tprint("% matches", ed.search_marks.count);
+        }, .{ muted = true, size = small_size() });
+
+        bind(summary, ed, (ed: *Editor, node: *Node) {
+            get(ed.search_rev);
+
+            style := node.text_style;
+            style.color = ifx ed.search_error.count then theme().error else theme().text_muted;
+            set_text_style(node, style);
+        });
+
+        button("", .{ variant = .SUBTLE, icon = .ARROW_UP, tooltip = "Previous Match", on_click = handler(ed, search_previous) });
+        button("", .{ variant = .SUBTLE, icon = .ARROW_DOWN, tooltip = "Next Match", on_click = handler(ed, search_next) });
+        button("", .{ variant = .SUBTLE, icon = .CLOSE, tooltip = "Close (Escape)", on_click = handler(ed, (ed: *Editor) {
+            set(ed.search_open, false);
+        }) });
+    }
+}
+
+search_next :: (ed: *Editor) {
+    doc := active_document(ed);
+    if doc step_match(ed, doc, 1);
+}
+
+search_previous :: (ed: *Editor) {
+    doc := active_document(ed);
+    if doc step_match(ed, doc, -1);
+}
+
+// --- Problems ---
+
+// One diagnostic in the problems pane. The message and the file's name are the pane's own copies.
+Problem :: struct {
+    doc_id: u64;
+    line: int;
+    character: int;
+    severity: int; // 1 error, 2 warning, 3 information, 4 hint
+    message: string;
+    file: string;
+}
+
+// The diagnostics of every open document, as a list again each time one changes.
+problem_count :: (ed: *Editor) -> int {
+    get(ed.docs_rev);
+
+    for ed.problems {
+        free(it.message.data);
+        free(it.file.data);
+    }
+
+    array_reset(*ed.problems);
+
+    for doc: ed.docs {
+        get(doc.diagnostics_rev);
+
+        for *diagnostic: doc.diagnostics.items {
+            pos := Lsp.read_position(Lsp.get(Lsp.get(diagnostic, "range"), "start"));
+            severity := cast(int) Lsp.number(Lsp.get(diagnostic, "severity"));
+
+            array_add(*ed.problems, .{ doc_id = doc.id, line = pos.line, character = pos.character, severity = ifx severity == 0 then 1 else severity, message = copy_string(Lsp.text(Lsp.get(diagnostic, "message"))), file = copy_string(doc.name) });
+        }
+    }
+
+    return ed.problems.count;
+}
+
+// How many diagnostics the open documents have.
+problem_total :: (ed: *Editor) -> int {
+    get(ed.docs_rev);
+
+    count := 0;
+
+    for doc: ed.docs {
+        get(doc.diagnostics_rev);
+        count += doc.diagnostics.items.count;
+    }
+
+    return count;
+}
+
+problem_key :: (ed: *Editor, index: int) -> u64 {
+    problem := ed.problems[index];
+
+    return hash_text(problem.message, hash_text(problem.file, cast(u64) (problem.line * 4096 + problem.character) + 1));
+}
+
+// A problem row keeps where it points, so a click needs nothing from the list.
+Problem_Row :: struct {
+    ed: *Editor;
+    doc_id: u64;
+    line: int;
+    character: int;
+}
+
+problem_row :: (ed: *Editor, item: *Each_Item) {
+    problem := ed.problems[peek(item.index)];
+
+    row := scoped_new(Problem_Row);
+    row.ed = ed;
+    row.doc_id = problem.doc_id;
+    row.line = problem.line;
+    row.character = problem.character;
+
+    t := theme();
+    kind := Icon.ERROR;
+    color := t.error;
+
+    if problem.severity == 2 {
+        kind = .WARNING;
+        color = t.warning;
+    } else if problem.severity > 2 {
+        kind = .INFO;
+        color = t.accent;
+    }
+
+    list_item(tprint("%   %:%:%", problem.message, problem.file, problem.line + 1, problem.character + 1), .{ icon = kind, icon_color = color, on_click = handler(row, (row: *Problem_Row) {
+        doc := find_document(row.ed, row.doc_id);
+        if !doc return;
+
+        for row.ed.docs if it == doc set(row.ed.active, it_index);
+
+        at := Lsp.byte_offset(contents(*doc.edit), .{ line = row.line, character = row.character });
+
+        select_range(doc, at, at);
+    }) });
+}
+
+build_problems_pane :: (ed: *Editor) {
+    for column(.{ grow = 1 }) {
+        for row(.{ gap = 6, padding_x = 10, padding_y = 4, align = .CENTER }) {
+            label(ed, (ed: *Editor) -> string {
+                count := problem_total(ed);
+
+                if count == 0 return "No problems";
+                if count == 1 return "1 problem";
+
+                return tprint("% problems", count);
+            }, .{ muted = true, size = small_size() });
+        }
+
+        for scroll(.{ grow = 1 }) {
+            each(ed, problem_count, problem_key, problem_row);
+        }
+    }
+}
+
+// --- Status bar ---
+
+// The bar along the bottom: the last message on the left; the caret, the language and the settings on the right.
+build_status_bar :: (ed: *Editor) {
+    t := theme();
+
+    for row(.{ height = 24, gap = 10, padding_x = 10, align = .CENTER, background = t.surface }) {
+        dot := widget(.LEAF, .CUSTOM, .{ width = 8, height = 8 });
+
+        dot.paint_data = ed;
+        dot.paint = (ui: *UI_State, node: *Node) {
+            ed := cast(*Editor) node.paint_data;
+
+            get(ed.tick);
+            get(ed.popup_rev);
+
+            t := theme();
+            color := t.text_muted;
+
+            if ed.language.ready && !ed.language.failed color = t.success;
+            else if ed.language.failed color = t.error;
+
+            draw_circle(ui, .{ node.rect.x + 4, node.rect.y + 4 }, 4, color);
+        };
+
+        label(ed, (ed: *Editor) -> string {
+            return get(ed.status);
+        }, .{ size = small_size(), muted = true });
+
+        spacer();
+
+        modified := label(ed, (ed: *Editor) -> string {
+            doc := active_document(ed);
+            return ifx doc != null && get(doc.dirty) then "modified" else "";
+        }, .{ size = small_size() });
+
+        bind(modified, ed, (ed: *Editor, node: *Node) {
+            style := node.text_style;
+            style.color = theme().warning;
+            set_text_style(node, style);
+        });
+
+        label(ed, (ed: *Editor) -> string {
+            doc := active_document(ed);
+            if !doc return "";
+
+            caret := get(doc.caret);
+            return tprint("Ln %, Col %", caret.line + 1, caret.column + 1);
+        }, .{ size = small_size(), muted = true });
+
+        label(ed, (ed: *Editor) -> string {
+            if !active_document(ed) return "";
+
+            return tprint("Spaces: %", ed.config.tab_width);
+        }, .{ size = small_size(), muted = true });
+
+        label(ed, (ed: *Editor) -> string {
+            doc := active_document(ed);
+            if !doc return "";
+
+            return language_name(doc.name);
+        }, .{ size = small_size(), muted = true });
+    }
+}
+
+// The name of the language of a file, by its extension.
+language_name :: (name: string) -> string {
+    if Str.ends_with(name, ".jai") return "Jai";
+    if Str.ends_with(name, ".md") return "Markdown";
+    if Str.ends_with(name, ".json") return "JSON";
+    if Str.ends_with(name, ".toml") return "TOML";
+    if Str.ends_with(name, ".rs") return "Rust";
+
+    return "Plain Text";
+}
