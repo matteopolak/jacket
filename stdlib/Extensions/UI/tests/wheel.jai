@@ -95,4 +95,30 @@
         frame(*ui);
         expect_equal(list.scroll_y, 120.0);
     } @test
+
+    a_list_of_measured_rows_scrolls_three_real_rows_per_notch :: () {
+        ui := headless(.{ width = 200, height = 100 });
+
+        defer free(*ui);
+        list: *Node;
+
+        mount(*ui, *list, (l: **Node) {
+            l.* = virtual_list(l, (l: **Node) -> int {
+                return 100;
+            }, (l: **Node, item: *Each_Item) {
+                for row(.{ height = 40 }) label(tprint("row %", item.key));
+            }, .{});
+        });
+        frame(*ui);
+        frame(*ui);
+
+        tall := 40.0;
+
+        expect(tall > 0);
+
+        send_mouse_move(*ui, 50, 50);
+        send_wheel(*ui, 0, 1);
+        frame(*ui);
+        expect(abs(list.scroll_y - 3 * tall) < 0.5, "a notch is three rows, not three lines of text");
+    } @test
 }

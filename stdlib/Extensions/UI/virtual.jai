@@ -423,6 +423,8 @@ virtual_content :: (node: *Node) -> Vec2 {
                     v.estimate = height;
                     rebuild_tree(v);
                 }
+
+                node.line_height = v.estimate; // a wheel notch scrolls three of the rows as built
             }
 
             index := peek(it.item.index);
