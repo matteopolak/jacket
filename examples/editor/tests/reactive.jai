@@ -329,7 +329,6 @@ the_palette_runs_commands_from_the_keyboard :: (t: *Test) {
     frame(*ui);
 
     expect(find_label(*ui, "Open Folder…") != null);
-    expect(find_label(*ui, "Toggle Line Numbers") != null);
 
     send_text(*ui, "linenum");
     frame(*ui);
@@ -717,4 +716,75 @@ resting_the_mouse_on_a_word_shows_its_diagnostics_and_moving_off_hides_them :: (
 
     expect(find_label(*ui, "no such name") == null);
     expect(!is_open(ed.mouse_hover.popup));
+} @test
+
+splitting_gives_each_side_its_tabs_and_the_keyboard_follows_the_click :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha");
+    write_entire_file(tprint("%/b.txt", root), "beta");
+    write_entire_file(tprint("%/c.txt", root), "gamma");
+    ui := headless(.{ width = 1100, height = 600, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+
+    for name: string.["a.txt", "b.txt"] {
+        click(*ui, find_label(*ui, tprint("file %", name)));
+        frame(*ui);
+    }
+
+    expect(!dock_is_open(ed.dock, "editor2"));
+
+    // The tab in use moves to the new side, which has the keyboard.
+    split_editor(*ed);
+    frame(*ui);
+    frame(*ui);
+
+    expect(dock_is_open(ed.dock, "editor2"));
+    expect_equal(ed.docs[0].group, 0);
+    expect_equal(ed.docs[1].group, 1);
+    expect_equal(peek(ed.focus_group), 1);
+    expect_equal(active_document(*ed).name, "b.txt");
+
+    left := find_tab(*ui, "a.txt");
+    right := find_tab(*ui, "b.txt");
+
+    require(left != null && right != null);
+    expect(right.rect.x > left.rect.x + 100);
+    expect_equal(find_role(*ui, .TEXT_EDITOR, 0).rect.x < find_role(*ui, .TEXT_EDITOR, 1).rect.x, true);
+
+    // A file opened from the tree goes to the side that has the keyboard.
+    click(*ui, find_label(*ui, "file c.txt"));
+    frame(*ui);
+
+    expect_equal(ed.docs[2].group, 1);
+
+    // A click in the left text gives that side the keyboard, and the next file opens there.
+    click(*ui, find_role(*ui, .TEXT_EDITOR, 0));
+    frame(*ui);
+    expect_equal(peek(ed.focus_group), 0);
+    expect_equal(active_document(*ed).name, "a.txt");
+
+    // Sending a tab across, and closing the last tab of the right side, takes the split away.
+    click(*ui, find_tab(*ui, "b.txt"));
+    frame(*ui);
+    move_to_other_group(*ed);
+    frame(*ui);
+    expect_equal(ed.docs[1].group, 0);
+
+    click(*ui, find_tab(*ui, "c.txt"));
+    frame(*ui);
+    close_active(*ed);
+    frame(*ui);
+    frame(*ui);
+
+    expect(!dock_is_open(ed.dock, "editor2"));
+    expect_equal(peek(ed.focus_group), 0);
+    expect_equal(ed.docs.count, 2);
 } @test

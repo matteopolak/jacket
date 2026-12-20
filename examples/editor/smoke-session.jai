@@ -59,7 +59,7 @@ read_text :: (path: string) -> string {
     return text;
 }
 
-// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `terminal` or `prompt`.
+// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `split`, `terminal` or `prompt`.
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     if state == "palette" {
         open_palette(ed);
@@ -87,6 +87,13 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         step(ui);
         set_search_query(ed, "request");
         step(ui);
+    } else if state == "split" {
+        open_document(ed, tprint("%/ui.jai", ed.root));
+        open_document(ed, tprint("%/editor.jai", ed.root));
+        split_editor(ed);
+        for 1..4 step(ui);
+
+        open_document(ed, tprint("%/language.jai", ed.root));
     } else if state == "mouse-hover" {
         doc := active_document(ed);
         text := contents(*doc.edit);
@@ -283,7 +290,7 @@ run_smoke :: (gpu_frame: bool = false) {
     check(find_role(*ui, .TEXT_FIELD) == null && ed.search_marks.count == 0, "closing the search bar clears the marks");
 
     // Closing the modified first tab needs a second request.
-    set(ed.active, 0);
+    show_document(*ed, 0);
     close_active(*ed);
     check(ed.docs.count == 2, "closing a modified tab asks first");
     close_active(*ed);

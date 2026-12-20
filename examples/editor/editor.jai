@@ -63,6 +63,7 @@ Document :: struct {
     token_result_id: string; // the server's name for `token_data`
     token_uri: string; // the document's URI when it was given
     tokens_version: int = -1; // the version of the text a full or delta answer described
+    group: int; // which side of the split shows it: 0 the main editor, 1 the one beside it
     close_armed: bool; // closing a document with unsaved changes needs a second request
 
     // What the widgets watch. The signals belong to `scope`, and `sync_doc` keeps them current.
@@ -120,7 +121,10 @@ Editor :: struct {
     filter_rev: *Signal(int); // the completion filter changed
     tick: *Signal(int); // the language server or the watcher started, stopped or changed state: what shows them draws again
     poll_rev: *Signal(int); // arms the next poll; nothing is drawn from it
-    pane_key: *Memo(u64); // which document the pane shows, and how
+    pane_keys: [2] *Memo(u64); // which document each editor group shows, and how
+    shown: [2] *Signal(u64); // the id of the document each group shows; 0 for none
+    focus_group: *Signal(int); // the group the keyboard and the file tree act on
+    group_panes: [2] Group_Pane;
 
     search_query: Text_Edit;
     search_marks: [..] Text_Mark;
@@ -168,6 +172,9 @@ Editor :: struct {
 init_state :: (ed: *Editor) {
     ed.dock = create_dock(ed.ui);
     ed.active = signal(0);
+    ed.focus_group = signal(0);
+    ed.shown[0] = signal(cast(u64) 0);
+    ed.shown[1] = signal(cast(u64) 0);
     ed.docs_rev = signal(0);
     ed.root_rev = signal(0);
     ed.tree_rev = signal(0);
@@ -350,7 +357,7 @@ open_document :: (ed: *Editor, path: string) -> *Document {
 
     for doc, i: ed.docs {
         if doc.path == full {
-            set(ed.active, i);
+            show_document(ed, i);
             return doc;
         }
     }
@@ -365,6 +372,7 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     doc.id = ed.next_doc_id;
     doc.path = copy_string(full);
     doc.name = copy_string(file_name_of(full));
+    doc.group = peek(ed.focus_group);
 
     doc.scope = scope();
     push_scope(doc.scope);
@@ -386,8 +394,8 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     doc.saved_version = doc.edit.buffer.version;
     sync_doc(doc);
     array_add(*ed.docs, doc);
-    set(ed.active, ed.docs.count - 1);
     bump(ed.docs_rev);
+    show_document(ed, ed.docs.count - 1);
 
     return doc;
 }
@@ -450,16 +458,125 @@ close_document :: (ed: *Editor, doc: *Document) {
 
     clear_language_popup(ed);
 
-    active := get(ed.active);
+    group := doc.group;
+    was_shown := peek(ed.shown[group]) == doc.id;
 
     array_ordered_remove_by_index(*ed.docs, index);
     doc.retired_at = ed.ui.reactive.flush_id;
     array_add(*ed.retired, doc);
-
-    if index < active active -= 1;
-
-    set(ed.active, max(min(active, ed.docs.count - 1), 0));
     bump(ed.docs_rev);
+
+    // The group shows its nearest tab to the left, or the first one it has left.
+    if was_shown {
+        next: u64;
+
+        for ed.docs if it.group == group && (it_index < index || !next) next = it.id;
+
+        set(ed.shown[group], next);
+    }
+
+    // A split side with nothing in it closes, and the keyboard goes back to the main editor.
+    if group == 1 && !group_has_documents(ed, 1) {
+        dock_close_pane(ed.dock, "editor2");
+        set(ed.focus_group, 0);
+    }
+
+    refresh_active(ed);
+}
+
+// Show the document at `index` of `ed.docs` in its group and give that group the keyboard. Every place that picks a tab comes here.
+show_document :: (ed: *Editor, index: int) {
+    if index < 0 || index >= ed.docs.count return;
+
+    doc := ed.docs[index];
+    before := active_document(ed);
+
+    set(ed.shown[doc.group], doc.id);
+    set(ed.focus_group, doc.group);
+    set(ed.active, index);
+
+    // A popup belongs to the text it was made for.
+    if before != doc clear_language_popup(ed);
+}
+
+// Make `ed.active` the document the focused group shows. The documents may have moved in the list.
+refresh_active :: (ed: *Editor) {
+    group := peek(ed.focus_group);
+    id := peek(ed.shown[group]);
+
+    for ed.docs if it.id == id {
+        set(ed.active, it_index);
+        return;
+    }
+
+    // The focused group shows nothing: the other one's document has the keyboard, or there is none.
+    other := peek(ed.shown[1 - group]);
+
+    for ed.docs if it.id == other {
+        set(ed.focus_group, 1 - group);
+        set(ed.active, it_index);
+        return;
+    }
+
+    set(ed.active, 0);
+}
+
+group_has_documents :: (ed: *Editor, group: int) -> bool {
+    for ed.docs if it.group == group return true;
+
+    return false;
+}
+
+// Open the second editor beside the first. The tab being used moves into it when the first has others to show.
+split_editor :: (ed: *Editor) {
+    if !dock_is_open(ed.dock, "editor2") dock_move(ed.dock, "editor2", "editor", .RIGHT);
+
+    doc := active_document(ed);
+
+    if doc && doc.group == 0 && documents_in(ed, 0) > 1 move_to_group(ed, doc, 1);
+    else set(ed.focus_group, 1);
+}
+
+documents_in :: (ed: *Editor, group: int) -> int {
+    count := 0;
+
+    for ed.docs if it.group == group count += 1;
+
+    return count;
+}
+
+// Send the active tab to the other side of the split, opening the split if it is not open.
+move_to_other_group :: (ed: *Editor) {
+    doc := active_document(ed);
+
+    if !doc return;
+
+    if !dock_is_open(ed.dock, "editor2") dock_move(ed.dock, "editor2", "editor", .RIGHT);
+
+    move_to_group(ed, doc, 1 - doc.group);
+}
+
+move_to_group :: (ed: *Editor, doc: *Document, group: int) {
+    if doc.group == group return;
+
+    old := doc.group;
+
+    doc.group = group;
+
+    // The side it left shows another of its tabs.
+    if peek(ed.shown[old]) == doc.id {
+        next: u64;
+
+        for ed.docs if it.group == old && it != doc next = it.id;
+
+        set(ed.shown[old], next);
+    }
+
+    bump(ed.docs_rev);
+
+    for ed.docs if it == doc show_document(ed, it_index);
+
+    if old == 1 && !group_has_documents(ed, 1) dock_close_pane(ed.dock, "editor2");
 }
 
 // Close every tab but the active one that has no unsaved changes.

@@ -42,6 +42,7 @@ Incremental builds in plain folders.
 - The Jacket editor example renames a symbol with F2 through the language server, in every file that uses it.
 - `jacket dep` prints the summary of `jacket build`: header, aligned rows, held-back releases as muted rows, and a verdict line.
 - The Jacket editor example shows diagnostics and hover text when the mouse rests on a word.
+- The Jacket editor example splits into two editors side by side with Cmd or Ctrl and a backslash.
 
 ### Fixed
 

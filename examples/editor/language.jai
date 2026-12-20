@@ -328,7 +328,7 @@ apply_workspace_edit :: (ed: *Editor, edit: *Json_Value) -> edits: int, files: i
         files += 1;
     }
 
-    set(ed.active, shown);
+    show_document(ed, shown);
 
     return edits, files;
 }
@@ -442,6 +442,9 @@ language_popups :: (pane: *Pane) {
     get(ed.popup_rev);
     get(doc.version);
     get(doc.caret);
+
+    // Only the document that has the keyboard has popups.
+    if doc != active_document(ed) return;
 
     close_popup(ed.hover_popup);
     close_popup(ed.completion_popup);

@@ -136,7 +136,7 @@ show_mouse_hover :: (ed: *Editor) {
 
     hover.active = false;
 
-    if !doc || doc != active_document(ed) || !hover.node return;
+    if !doc || !hover.node return;
 
     free(hover.text.data);
     hover.text = "";

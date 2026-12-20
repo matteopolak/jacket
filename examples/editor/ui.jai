@@ -12,15 +12,19 @@ END
 build :: (ed: *Editor) {
     ed.ui.on_key = .{ global_keys, ed };
 
-    ed.pane_key = memo(ed, (ed: *Editor) -> u64 {
-        doc := active_document(ed);
-        if !doc return 0;
+    for group: 0..1 {
+        ed.group_panes[group] = .{ ed, group };
 
-        return doc.id * 2 + (ifx get(ed.line_numbers) then cast(u64) 1 else cast(u64) 0);
-    });
+        ed.pane_keys[group] = memo(*ed.group_panes[group], (pane: *Group_Pane) -> u64 {
+            id := get(pane.ed.shown[pane.group]);
+
+            return id * 2 + (ifx get(pane.ed.line_numbers) then cast(u64) 1 else cast(u64) 0);
+        });
+    }
 
     dock_pane(ed.dock, "files", "Files", ed, build_files_pane);
-    dock_pane(ed.dock, "editor", "Editor", ed, build_editor_pane);
+    dock_pane(ed.dock, "editor", "Editor", *ed.group_panes[0], build_editor_pane);
+    dock_pane(ed.dock, "editor2", "Editor", *ed.group_panes[1], build_editor_pane);
     dock_pane(ed.dock, "problems", "Problems", ed, build_problems_pane);
     dock_pane(ed.dock, "terminal", "Terminal", ed, build_terminal_pane);
     dock_central(ed.dock, "editor");
@@ -28,6 +32,7 @@ build :: (ed: *Editor) {
     dock_panels(ed.dock);
     dock_surface(ed.dock, "files", .SIDEBAR);
     dock_surface(ed.dock, "editor", .EDITOR);
+    dock_surface(ed.dock, "editor2", .EDITOR);
     dock_surface(ed.dock, "problems", .PANEL);
     dock_surface(ed.dock, "terminal", .PANEL);
 
@@ -35,6 +40,7 @@ build :: (ed: *Editor) {
     // only its document tabs.
     dock_hide_header(ed.dock, "files");
     dock_hide_header(ed.dock, "editor");
+    dock_hide_header(ed.dock, "editor2");
 
     // The layout is set before the panes are shown, so a pane that is closed is never built.
     layout := ed.config.layout;
@@ -45,6 +51,9 @@ build :: (ed: *Editor) {
     for id: string.["problems", "terminal"] {
         if !Str.contains(layout, tprint("\"%\"", id)) dock_close_pane(ed.dock, id);
     }
+
+    // The documents are not restored, so a saved split would be an empty side with no way to close it.
+    dock_close_pane(ed.dock, "editor2");
 
     for column(.{ grow = 1 }) {
         build_title_bar(ed);
@@ -270,6 +279,8 @@ fill_view_menu :: (data: *void, items: *[..] Menu_Entry) {
 
     fill_from_model(ed, "View", items);
     array_add(items, menu_separator());
+    array_add(items, .{ label = "Split Editor", icon = .ARROW_RIGHT, shortcut = letter_shortcut(#char "\\", false), on_select = handler(ed, split_editor) });
+    array_add(items, .{ label = "Move Tab to Other Group", shortcut = tprint("%+Alt+\\", primary_name()), on_select = handler(ed, move_to_other_group) });
     array_add(items, .{ label = "Command Palette…", icon = .SEARCH, shortcut = letter_shortcut(#char "P", true), on_select = handler(ed, open_palette) });
     array_add(items, .{ label = "Explorer", icon = .FOLDER, shortcut = letter_shortcut(#char "B", false), on_select = handler(ed, (ed: *Editor) {
         toggle_pane(ed, "files");
@@ -343,6 +354,12 @@ EDITOR_COMMANDS :: Editor_Command.[
     .{ label = "New Folder…", icon = .FOLDER, run = (ed: *Editor) {
         set_target(ed, ed.root, true);
         begin_new_entry(ed, true);
+    } },
+    .{ label = "Split Editor", icon = .ARROW_RIGHT, letter = #char "\\", run = (ed: *Editor) {
+        split_editor(ed);
+    } },
+    .{ label = "Move Tab to Other Group", icon = .ARROW_RIGHT, keys = "Cmd+Alt+\\", run = (ed: *Editor) {
+        move_to_other_group(ed);
     } },
     .{ label = "Find", icon = .SEARCH, letter = #char "F", run = (ed: *Editor) {
         set(ed.search_open, true);
@@ -444,6 +461,11 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
                 return true;
             case cast(Key_Code) #char "B";
                 toggle_pane(ed, "files");
+                return true;
+            case cast(Key_Code) #char "\\";
+                if event.mods.alt move_to_other_group(ed);
+                else split_editor(ed);
+
                 return true;
             case cast(Key_Code) #char "M";
                 if event.mods.shift {
@@ -686,76 +708,96 @@ reveal_label :: () -> string {
 // --- Tabs, search and the text ---
 
 // The tabs, the search bar, the text and the language panels.
-build_editor_pane :: (ed: *Editor) {
+build_editor_pane :: (pane: *Group_Pane) {
     for column(.{ grow = 1 }) {
-        tab_strip(document_tabs_model(ed));
+        tab_strip(document_tabs_model(pane.ed, pane.group));
 
-        pane_region(ed);
+        pane_region(pane);
     }
 }
 
+// One side of the editor: the editor and the side of the split it shows.
+Group_Pane :: struct {
+    ed: *Editor;
+    group: int;
+}
+
 // The open documents as `tab_strip` shows them: a tab for each, keyed by its id, which stays right when the list changes.
-document_tabs_model :: (ed: *Editor) -> Tab_Strip_Model {
-    model := Tab_Strip_Model.{ data = ed };
+document_tabs_model :: (ed: *Editor, group: int) -> Tab_Strip_Model {
+    model := Tab_Strip_Model.{ data = *ed.group_panes[group] };
 
     model.count = (data: *void) -> int {
-        ed := cast(*Editor) data;
+        pane := cast(*Group_Pane) data;
 
-        get(ed.docs_rev);
+        get(pane.ed.docs_rev);
 
-        return ed.docs.count;
+        return documents_in(pane.ed, pane.group);
     };
 
     model.item = (data: *void, index: int) -> Tab_Item {
-        ed := cast(*Editor) data;
-        doc := ed.docs[index];
+        pane := cast(*Group_Pane) data;
+        doc := nth_in_group(pane.ed, pane.group, index);
 
         return .{ key = doc.id, label = doc.name, icon = file_icon(doc.name), revision = hash_text(doc.name) };
     };
 
     model.active = (data: *void, key: u64) -> bool {
-        ed := cast(*Editor) data;
-        doc := find_document(ed, key);
+        pane := cast(*Group_Pane) data;
 
-        return doc != null && doc == active_document(ed);
+        return get(pane.ed.shown[pane.group]) == key;
     };
 
     model.dirty = (data: *void, key: u64) -> bool {
-        ed := cast(*Editor) data;
-        doc := find_document(ed, key);
+        pane := cast(*Group_Pane) data;
+        doc := find_document(pane.ed, key);
 
         return doc != null && get(doc.dirty);
     };
 
     model.select = (data: *void, key: u64) {
-        select_document(cast(*Editor) data, key);
+        select_document(cast(*Group_Pane) data, key);
     };
 
     model.close = (data: *void, key: u64) {
-        ed := cast(*Editor) data;
+        pane := cast(*Group_Pane) data;
 
-        if select_document(ed, key) close_active(ed);
+        if select_document(pane, key) close_active(pane.ed);
     };
 
     model.context = (data: *void, key: u64) {
-        ed := cast(*Editor) data;
-        doc := find_document(ed, key);
+        pane := cast(*Group_Pane) data;
+        doc := find_document(pane.ed, key);
 
         if !doc return;
 
-        set_target(ed, doc.path, false);
-        select_document(ed, key);
-        open_tab_menu(ed);
+        set_target(pane.ed, doc.path, false);
+        select_document(pane, key);
+        open_tab_menu(pane.ed);
     };
 
     return model;
 }
 
-// Show the document with this id. Returns whether there is one.
-select_document :: (ed: *Editor, id: u64) -> bool {
+// The `index`th document of a group, in tab order.
+nth_in_group :: (ed: *Editor, group: int, index: int) -> *Document {
+    count := 0;
+
     for ed.docs {
+        if it.group != group continue;
+
+        if count == index return it;
+
+        count += 1;
+    }
+
+    return null;
+}
+
+// Show the document with this id. Returns whether there is one.
+select_document :: (pane: *Group_Pane, id: u64) -> bool {
+    for pane.ed.docs {
         if it.id == id {
-            set(ed.active, it_index);
+            show_document(pane.ed, it_index);
             return true;
         }
     }
@@ -771,6 +813,7 @@ open_tab_menu :: (ed: *Editor) {
     array_add(*entries, .{ label = "Close", icon = .CLOSE, shortcut = letter_shortcut(#char "W", false), on_select = handler(ed, (ed: *Editor) {
         close_active(ed);
     }) });
+    array_add(*entries, .{ label = "Move to Other Group", icon = .ARROW_RIGHT, on_select = handler(ed, move_to_other_group) });
     array_add(*entries, .{ label = "Close Others", enabled = ed.docs.count > 1, on_select = handler(ed, (ed: *Editor) {
         close_others(ed);
     }) });
@@ -791,16 +834,18 @@ open_tab_menu :: (ed: *Editor) {
 // often is a binding.
 Pane_Region :: struct {
     ed: *Editor;
+    group: int;
     fragment: *Node;
 }
 
-pane_region :: (ed: *Editor) {
+pane_region :: (group_pane: *Group_Pane) {
     region := scoped_new(Pane_Region);
-    region.ed = ed;
+    region.ed = group_pane.ed;
+    region.group = group_pane.group;
     region.fragment = widget(.FRAGMENT, .GROUP, .{});
 
     effect(region, (region: *Pane_Region) {
-        get(region.ed.pane_key);
+        get(region.ed.pane_keys[region.group]);
 
         // The effect owns what it builds, and builds without depending on what the widgets read.
         ui := context.ui;
@@ -808,7 +853,7 @@ pane_region :: (ed: *Editor) {
 
         context.reactive.current = null;
         array_add(*ui.stack, region.fragment);
-        build_pane(region.ed);
+        build_pane(region.ed, region.group);
         pop(*ui.stack);
         context.reactive.current = outer;
     });
@@ -818,10 +863,16 @@ pane_region :: (ed: *Editor) {
 Pane :: struct {
     ed: *Editor;
     doc: *Document;
+    group: int;
 }
 
-build_pane :: (ed: *Editor) {
-    doc := active_document(ed);
+// The document a group shows, or null.
+group_document :: (ed: *Editor, group: int) -> *Document {
+    return find_document(ed, peek(ed.shown[group]));
+}
+
+build_pane :: (ed: *Editor, group: int) {
+    doc := group_document(ed, group);
 
     if !doc {
         build_empty_state();
@@ -831,11 +882,12 @@ build_pane :: (ed: *Editor) {
     pane := scoped_new(Pane);
     pane.ed = ed;
     pane.doc = doc;
+    pane.group = group;
 
-    if ed.hover_doc != doc || ed.completion_doc != doc clear_language_popup(ed);
+    if doc == active_document(ed) && (ed.hover_doc != doc || ed.completion_doc != doc) clear_language_popup(ed);
 
     show(pane, (pane: *Pane) -> bool {
-        return get(pane.ed.search_open);
+        return get(pane.ed.search_open) && get(pane.ed.focus_group) == pane.group;
     }, (pane: *Pane) {
         search_bar(pane.ed);
     });
@@ -878,6 +930,11 @@ Input_Watch :: struct {
 
 watched_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     watch := cast(*Input_Watch) data;
+
+    // A press in a group gives it the keyboard.
+    if event.kind == .MOUSE_DOWN && watch.doc != active_document(watch.ed) {
+        for watch.ed.docs if it == watch.doc show_document(watch.ed, it_index);
+    }
 
     if event.kind == .MOUSE_MOVE && !ui.input.mouse_down && event.button != .RIGHT mouse_moved(watch.ed, watch.doc, node);
     else if event.kind == .MOUSE_DOWN || event.kind == .SCROLL close_mouse_hover(watch.ed);
@@ -946,20 +1003,25 @@ pane_marks :: (pane: *Pane) {
     get(ed.query_rev);
     get(ed.search_regex);
 
-    if get(ed.search_open) {
-        update_search(ed, doc);
-    } else {
-        array_reset(*ed.search_marks);
-        ed.search_current = -1;
+    // The search belongs to the group that has the keyboard; the other one shows only diagnostics.
+    focused := get(ed.focus_group) == pane.group;
+
+    if focused {
+        if get(ed.search_open) {
+            update_search(ed, doc);
+        } else {
+            array_reset(*ed.search_marks);
+            ed.search_current = -1;
+        }
     }
 
     marks: [..] Text_Mark;
     marks.allocator = temp;
-    for ed.search_marks array_add(*marks, it);
+    if focused for ed.search_marks array_add(*marks, it);
     for doc.diagnostic_marks array_add(*marks, it);
 
     set_marks(*doc.edit, marks);
-    bump(ed.search_rev);
+    if focused bump(ed.search_rev);
 }
 
 // A hover or completion list belongs to one text and caret; drop it when they change.
