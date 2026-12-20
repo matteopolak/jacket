@@ -199,7 +199,7 @@ file_type_icon :: (type: File_Type) -> Icon {
         case .AUDIO; return .WAVEFORM;
         case .ANIMATION; return .ANIMATION_CLIP;
         case .FONT; return .FONT;
-        case .SCRIPT; return .SCRIPT;
+        case .SCRIPT; return .JAI_FILE;
         case .TEXT; return .FILE;
         case .OTHER; return .FILE_BLANK;
     }

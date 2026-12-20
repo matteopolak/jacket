@@ -94,6 +94,7 @@ Icon :: enum u8 {
     ANIMATION_CLIP;
     FONT;
     FILE_BLANK; // an unknown file
+    JAI_FILE; // the hand-drawn J of the Jai logo
     // Actions.
     MORE; // a vertical kebab
     MORE_HORIZONTAL;
@@ -143,6 +144,7 @@ icon_tint :: (kind: Icon) -> Color {
         case .WAVEFORM; return to_linear(hex(0xF29CD0FF));
         case .ANIMATION_CLIP; return to_linear(hex(0xFFC857FF));
         case .SCRIPT; return to_linear(hex(0xC9A0FFFF));
+        case .JAI_FILE; return to_linear(hex(0xD9A441FF));
         case; return theme().text_muted;
     }
 }
@@ -181,7 +183,7 @@ file_tint :: (name: string, directory := false) -> Color {
     return icon_tint(file_icon(name));
 }
 
-// The icon for a file or folder by its name: source code is braces, images a texture, audio a waveform, fonts a glyph,
+// The icon for a file or folder by its name: Jai source is the Jai logo, other source code braces, images a texture, audio a waveform, fonts a glyph,
 // shaders a shader, other text and data a page, anything else a blank page.
 //
 // - name: the file's name or path; only the extension counts.
@@ -189,7 +191,8 @@ file_tint :: (name: string, directory := false) -> Color {
 // - open: with `directory`, show it open.
 //
 // ```jai
-// assert(file_icon("main.jai") == .SCRIPT);
+// assert(file_icon("main.jai") == .JAI_FILE);
+// assert(file_icon("main.rs") == .SCRIPT);
 // assert(file_icon("logo.PNG") == .IMAGE);
 // assert(file_icon("notes.txt") == .FILE);
 // assert(file_icon("a.bin") == .FILE_BLANK);
@@ -203,6 +206,8 @@ file_icon :: (name: string, directory := false, open := false) -> Icon {
     kind, found := lowered_extension(name, *lowered);
 
     if !found return .FILE_BLANK;
+
+    if kind == "jai" return .JAI_FILE;
 
     for SCRIPT_EXTENSIONS if kind == it return .SCRIPT;
     for IMAGE_EXTENSIONS if kind == it return .IMAGE;
@@ -432,6 +437,27 @@ pen_poly :: (p: *Icon_Pen, points: [] Vec2) {
     view.count = count;
     view.data = mapped.data;
     draw_polygon(p.ui, view, p.color);
+}
+
+// Fills a shape made of convex pieces: `sizes` holds the corner count of each piece and `corners` all their corners in
+// order, in design units.
+pen_pieces :: (p: *Icon_Pen, sizes: [] u8, corners: [] Vec2) {
+    mapped: [32] Vec2;
+    first := 0;
+
+    for size: sizes {
+        count := cast(int) size;
+
+        assert(count <= mapped.count);
+
+        for 0..count - 1 mapped[it] = pen_point(p, corners[first + it].x, corners[first + it].y);
+
+        view: [] Vec2;
+        view.count = count;
+        view.data = mapped.data;
+        draw_polygon(p.ui, view, p.color);
+        first += count;
+    }
 }
 
 pen_tri :: (p: *Icon_Pen, ax: float, ay: float, bx: float, by: float, cx: float, cy: float) {
@@ -757,6 +783,8 @@ paint_icon :: (p: *Icon_Pen, kind: Icon) {
             pen_poly(p, .[.{ 3.5, 8.8 }, .{ 5.7, 11 }, .{ 3.5, 13.2 }, .{ 1.3, 11 }]);
             pen_poly(p, .[.{ 8, 2.3 }, .{ 10.2, 4.5 }, .{ 8, 6.7 }, .{ 5.8, 4.5 }]);
             pen_poly(p, .[.{ 12.5, 7.3 }, .{ 14.7, 9.5 }, .{ 12.5, 11.7 }, .{ 10.3, 9.5 }]);
+        case .JAI_FILE;
+            pen_pieces(p, JAI_ICON_SIZES, JAI_ICON_CORNERS);
         case .SCRIPT;
             pen_path(p, .[.{ 6.2, 2.5 }, .{ 4.7, 3.2 }, .{ 4.7, 6.8 }, .{ 2.8, 8 }, .{ 4.7, 9.2 }, .{ 4.7, 12.8 }, .{ 6.2, 13.5 }]);
             pen_path(p, .[.{ 9.8, 2.5 }, .{ 11.3, 3.2 }, .{ 11.3, 6.8 }, .{ 13.2, 8 }, .{ 11.3, 9.2 }, .{ 11.3, 12.8 }, .{ 9.8, 13.5 }]);

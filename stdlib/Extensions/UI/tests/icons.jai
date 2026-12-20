@@ -57,6 +57,56 @@
         }
     } @test
 
+    jai_files_get_the_jai_logo :: () {
+        expect(file_icon("a.jai") == .JAI_FILE);
+        expect(file_icon("src/Main.JAI") == .JAI_FILE);
+        expect(file_icon("a.rs") == .SCRIPT);
+
+        ui := headless();
+
+        defer free(*ui);
+        push_ui(*ui);
+        defer pop_ui();
+
+        expect(file_tint("a.jai") == icon_tint(.JAI_FILE));
+        expect(file_tint("a.jai") != icon_tint(.SCRIPT));
+    } @test
+
+    the_jai_logo_fills_its_box_at_every_size :: () {
+        for scale: float.[1, 2, 3] {
+            for size: float.[13, 16, 20, 24] {
+                ui := headless(.{ scale = scale });
+
+                defer free(*ui);
+
+                draw_icon(*ui, .JAI_FILE, .{ 10, 10, size, size }, rgb(255, 255, 255));
+
+                left := 1000.0;
+                top := 1000.0;
+                right := -1000.0;
+                bottom := -1000.0;
+                polygons := 0;
+
+                for cmd: ui.draw.cmds {
+                    if cmd.kind != .POLYGON continue;
+
+                    polygons += 1;
+                    left = min(left, cmd.rect.x);
+                    top = min(top, cmd.rect.y);
+                    right = max(right, cmd.rect.x + cmd.rect.w);
+                    bottom = max(bottom, cmd.rect.y + cmd.rect.h);
+                }
+
+                expect(polygons > 3);
+
+                // The pieces cover most of the height, inside the box (a point of anti-aliasing padding each side).
+                expect(top >= 10 - 1.5 && bottom <= 10 + size + 1.5 && left >= 10 - 1.5 && right <= 10 + size + 1.5);
+                expect(bottom - top > size * 0.8);
+                expect(right - left > size * 0.4);
+            }
+        }
+    } @test
+
     strokes_are_whole_device_pixels :: () {
         for scale: float.[1, 1.5, 2, 3] {
             ui := headless(.{ scale = scale });
@@ -271,7 +321,7 @@
     } @test
 
     file_icons_follow_the_extension :: () {
-        expect(file_icon("main.jai") == .SCRIPT);
+        expect(file_icon("main.jai") == .JAI_FILE);
         expect(file_icon("dir/Logo.PNG") == .IMAGE);
         expect(file_icon("a.wav") == .WAVEFORM);
         expect(file_icon("a.ttf") == .FONT);
