@@ -34,11 +34,12 @@ Two caches are not in the folder: the jaic cache (`JAIC_CACHE_DIR`, the crash ru
 
 ## Which builds use it
 
-`jacket build` and `jacket run` in a project add `-output_path target/out/<platform>/<profile>`, `-intermediate_path target/cache/build/<key>` and `-cache target/cache/units` to jaic's command line. They add neither when:
+`jacket build` and `jacket run` add `-output_path target/out/<platform>/<profile>`, `-intermediate_path target/cache/build/<key>` and `-cache target/cache/units` to jaic's command line. They add none of them when:
 
-- There is no `jacket.toml`. The build is plain `jaic`, with output beside the source.
 - The command writes nothing (`-check`, `-interp`, `-deps`, `-help`).
 - The arguments place the executable (`-output_path DIR`, or `-exe` with a folder).
+
+Without a `jacket.toml` the folder is `target/` beside the entry file jacket builds (`first.jai`, `build.jai`, `main.jai`, or the file you name), and jacket writes a `.gitignore` there so the folder stays out of version control. A build program that sets its own `output_path` keeps writing its executable there. `jacket clean` in the folder empties it.
 
 An `-intermediate_path DIR` that you give replaces only the intermediates' folder. Workspaces that a metaprogram creates write where their own build options say. Raw `jaic` without jacket keeps writing beside the output, and for an unoptimized macOS build its objects go into `.build/`, unless you give `-intermediate_path`.
 

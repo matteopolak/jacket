@@ -304,21 +304,29 @@ pub(crate) fn build_with(
     code
 }
 
-/// The project's output folder, open, when this build writes output jacket places there: a
-/// project build whose arguments name no output folder of their own.
+/// The output folder, open, when this build writes output jacket places there: a build whose
+/// arguments name no output folder of their own. A project's folder is beside its `jacket.toml`;
+/// without one it is beside the entry file.
 fn open_output(
     argv: &[OsString],
     ctx: &compile::Context,
 ) -> Result<Option<output::Session>, String> {
-    let Some(loaded) = ctx.loaded else {
-        return Ok(None);
-    };
-
     if !compile::placement(argv).output {
         return Ok(None);
     }
 
-    output::Session::open(loaded.dir(), Some(&loaded.config), ctx.cwd).map(Some)
+    if let Some(loaded) = ctx.loaded {
+        return output::Session::open(loaded.dir(), Some(&loaded.config), ctx.cwd).map(Some);
+    }
+
+    let Some(input) = compile::named_input(argv) else {
+        return Ok(None);
+    };
+    let Some(dir) = ctx.cwd.join(input).parent().map(Path::to_path_buf) else {
+        return Ok(None);
+    };
+
+    output::Session::open(&dir, None, ctx.cwd).map(Some)
 }
 
 /// Claims the build's entries in `session` and adds the flags that send jaic's output there.

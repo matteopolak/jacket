@@ -30,7 +30,7 @@ Inside a project, `jacket` adds the project's settings to the command:
 - `[experimental]` settings become the matching jaic flags, unless you passed them yourself.
 - The [build profile](build-profiles.md) becomes jaic flags. Choose it with `--profile NAME` or `--release`; the default is `debug`. Each setting applies unless you passed a flag that chooses it. `--print-profile` prints the profile instead of building.
 - `jacket fmt` with no path formats the whole project.
-- `build` and `run` write into the [output folder](output-folder.md). The executable goes to `target/out/<platform>/<profile>/` and object files go to `target/cache/build/<key>/`. Arguments that place the output (`-output_path`, `-exe dir/name`) keep it where they say.
+- `build` and `run` write into the [output folder](output-folder.md). The executable goes to `target/out/<platform>/<profile>/` and object files go to `target/cache/build/<key>/`. The folder is beside `jacket.toml`, or beside the entry file when there is none. Arguments that place the output (`-output_path`, `-exe dir/name`) keep it where they say.
 
 `run` is `jaic <args>` followed by starting the executable. Arguments after `--` go to the program. With `-interp`, `jaic` runs the program itself.
 

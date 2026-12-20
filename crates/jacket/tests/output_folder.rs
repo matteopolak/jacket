@@ -9,20 +9,25 @@ use std::process::{Command, Output};
 use test_support::TempDir;
 
 /// A stand-in `jaic`: logs its arguments, then writes `<stem>` (a script that prints `ran`,
-/// padded to `$PAD` bytes) to `-output_path` and `<stem>.o` to `-intermediate_path`, and reports
+/// padded to `$PAD` bytes; `$OWN_OUT` stands in for a build program's own `output_path`, and a
+/// `-cache` folder gets a line per run) to `-output_path` and `<stem>.o` to `-intermediate_path`, and reports
 /// the executable through `JAIC_REPORT_EXE`.
 const COMPILER: &str = r#"#!/bin/sh
 for a in "$@"; do printf '%s\n' "$a"; done > "$TARGET_LOG"
-out=.; inter=; src=
+out=.; inter=; src=; cache=
 while [ $# -gt 0 ]; do
   case "$1" in
     -output_path) out="$2"; shift ;;
     -intermediate_path) inter="$2"; shift ;;
+    -cache) cache="$2"; shift ;;
     *.jai) src="$1" ;;
   esac
   shift
 done
 stem=$(basename "$src" .jai)
+# A build program that sets its own output_path.
+if [ -n "$OWN_OUT" ]; then out="$OWN_OUT"; fi
+if [ -n "$cache" ]; then mkdir -p "$cache"; echo run >> "$cache/runs"; fi
 mkdir -p "$out"
 printf '#!/bin/sh\necho ran\n#' > "$out/$stem"
 head -c "${PAD:-0}" /dev/zero | tr '\0' x >> "$out/$stem"
@@ -213,21 +218,113 @@ fn an_output_the_arguments_place_is_left_to_them() {
 }
 
 #[test]
-fn a_build_outside_a_project_is_jaics_own() {
+fn a_folder_without_a_project_file_keeps_its_cache_beside_the_entry() {
     let (root, bin) = project("");
 
     std::fs::remove_file(root.join("jacket.toml")).unwrap();
-    let (output, seen) = jacket(&root, &bin, &["build", "m.jai"], &[]);
+    std::fs::rename(root.join("m.jai"), root.join("first.jai")).unwrap();
+
+    let (output, seen) = jacket(&root, &bin, &["build"], &[]);
+
+    assert!(output.status.success(), "{output:?}");
+    let target = canonical(&root.join("target"));
+    let units = Path::new(value(&seen, "-cache").unwrap());
+
+    assert_eq!(canonical(units), target.join("cache/units"));
+    assert_eq!(
+        canonical(Path::new(value(&seen, "-output_path").unwrap())),
+        target.join("out/host/debug")
+    );
+    assert!(target.join("out/host/debug/first").is_file());
+    assert_eq!(
+        std::fs::read_to_string(target.join(".gitignore")).unwrap(),
+        "*\n"
+    );
+    assert!(target.join("CACHEDIR.TAG").is_file());
+    // Nothing lands beside the source.
+    assert!(!root.join("first").exists());
+
+    // The second build is given the same cache, which still holds the first build's entries.
+    let (output, seen) = jacket(&root, &bin, &["build"], &[]);
 
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
-        seen,
-        [
-            "-build_settings",
-            r#"profile = "debug", opt-level = 0, runtime-checks = true, debug-info = true, backend = "auto", jaic-flags = []"#,
-            "m.jai"
-        ]
+        canonical(Path::new(value(&seen, "-cache").unwrap())),
+        target.join("cache/units")
     );
+    assert_eq!(
+        std::fs::read_to_string(target.join("cache/units/runs"))
+            .unwrap()
+            .lines()
+            .count(),
+        2
+    );
+}
+
+#[test]
+fn a_named_file_puts_the_folder_beside_it() {
+    let (root, bin) = project("");
+
+    std::fs::remove_file(root.join("jacket.toml")).unwrap();
+    std::fs::create_dir(root.join("sub")).unwrap();
+    std::fs::rename(root.join("m.jai"), root.join("sub/m.jai")).unwrap();
+
+    let (output, _) = jacket(&root, &bin, &["build", "sub/m.jai"], &[]);
+
+    assert!(output.status.success(), "{output:?}");
+    assert!(root.join("sub/target/cache/units").is_dir());
+    assert!(!root.join("target").exists());
+}
+
+#[test]
+fn a_plain_folder_leaves_arguments_that_place_the_output_alone() {
+    let (root, bin) = project("");
+
+    std::fs::remove_file(root.join("jacket.toml")).unwrap();
+
+    for args in [
+        &["check", "m.jai"][..],
+        &["build", "m.jai", "-output_path", "bin"],
+    ] {
+        let (output, seen) = jacket(&root, &bin, args, &[]);
+
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        assert!(!seen.iter().any(|a| a == "-cache"), "{args:?}: {seen:?}");
+    }
+
+    assert!(!root.join("target").exists());
+}
+
+#[test]
+fn a_build_program_that_sets_its_own_output_path_still_writes_there() {
+    let (root, bin) = project("");
+
+    std::fs::remove_file(root.join("jacket.toml")).unwrap();
+    let own = root.join("build_debug");
+    let (output, _) = jacket(
+        &root,
+        &bin,
+        &["run", "m.jai"],
+        &[("OWN_OUT", own.to_str().unwrap())],
+    );
+
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "ran\n");
+    assert!(own.join("m").is_file());
+    assert!(root.join("target/cache/units").is_dir());
+}
+
+#[test]
+fn clean_empties_a_plain_folders_cache() {
+    let (root, bin) = project("");
+
+    std::fs::remove_file(root.join("jacket.toml")).unwrap();
+    jacket(&root, &bin, &["build", "m.jai"], &[]);
+    assert!(root.join("target/cache/units/runs").is_file());
+
+    let (output, _) = jacket(&root, &bin, &["clean"], &[]);
+
+    assert!(output.status.success(), "{output:?}");
     assert!(!root.join("target").exists());
 }
 

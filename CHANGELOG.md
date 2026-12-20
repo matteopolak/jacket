@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+Incremental builds in plain folders.
+
+### Added
+
+#### Tools and editors
+
+- `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.
+
 ## [0.47.0] - 2026-12-19
 
 Happy holidays!
