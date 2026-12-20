@@ -11,7 +11,7 @@ span_color :: (spans: [] Highlight_Span, from: int) -> Color {
 highlight_line :: (line: string) -> [..] Highlight_Span {
     spans: [..] Highlight_Span;
     spans.allocator = temp;
-    highlight_jai(line, *spans);
+    highlight_jai(line, 0, null, *spans);
 
     return spans;
 }

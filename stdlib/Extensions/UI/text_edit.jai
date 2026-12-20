@@ -47,7 +47,7 @@ Selection_Span :: struct {
 // A coloured range of one line, produced by an editor's highlight procedure.
 //
 // ```jai,no_run
-// paint_comments :: (line: string, spans: *[..] Highlight_Span) {
+// paint_comments :: (line: string, line_start: int, data: *void, spans: *[..] Highlight_Span) {
 //     if line.count >= 2 && line[0] == #char "/" && line[1] == #char "/" {
 //         array_add(spans, .{ 0, line.count, rgb(120, 140, 120) });
 //     }
@@ -59,10 +59,12 @@ Highlight_Span :: struct {
     color: Color;
 }
 
-// A procedure that colours one line of text by appending spans (unlisted text uses the default colour).
+// A procedure that colours one line of text by appending spans (unlisted text uses the default colour). Where spans
+// overlap, the first one appended wins. It gets the byte offset of the line in the whole text and the
+// `Editor_Options.highlight_data` pointer, so a highlighter can look the line up in what it knows of the text.
 //
 // ```jai,no_run
-// paint_comments :: (line: string, spans: *[..] Highlight_Span) {
+// paint_comments :: (line: string, line_start: int, data: *void, spans: *[..] Highlight_Span) {
 //     if line.count >= 2 && line[0] == #char "/" && line[1] == #char "/" {
 //         array_add(spans, .{ 0, line.count, rgb(120, 140, 120) });
 //     }
@@ -70,7 +72,7 @@ Highlight_Span :: struct {
 //
 // options := Editor_Options.{ highlight = paint_comments };
 // ```
-Highlight_Proc :: #type (line: string, spans: *[..] Highlight_Span);
+Highlight_Proc :: #type (line: string, line_start: int, data: *void, spans: *[..] Highlight_Span);
 
 // A range of the text drawn with a background: search results, diagnostics, matching brackets.
 //
@@ -96,6 +98,7 @@ Editor_Options :: struct {
     size: float; // 0: the theme's code size
     line_numbers: bool;
     highlight: Highlight_Proc;
+    highlight_data: *void; // given to `highlight` with each line
     read_only: bool;
     placeholder: string; // shown in an empty field
     grow: float = -1; // share of spare space; -1 takes the widget's own: 1 for an editor, 0 for a field
@@ -1481,7 +1484,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
         // The line's text, in runs of one colour.
         if options.highlight {
             array_reset_keeping_memory(*spans);
-            options.highlight(text, *spans);
+            options.highlight(text, ls, options.highlight_data, *spans);
         }
 
         // The line is shaped whole, so colours never split a ligature or reorder right-to-left text.

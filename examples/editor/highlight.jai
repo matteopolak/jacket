@@ -9,7 +9,7 @@ TYPE_NAMES :: string.["int", "float", "float32", "float64", "bool", "string", "v
 TYPE_DECLARATIONS :: string.["struct", "enum", "enum_flags", "union"];
 
 // The procedure the editor widget calls for each visible line.
-highlight_jai :: (line: string, spans: *[..] Highlight_Span) {
+highlight_jai :: (line: string, line_start: int, data: *void, spans: *[..] Highlight_Span) {
     t := theme();
     i := 0;
 
