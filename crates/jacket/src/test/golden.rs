@@ -857,6 +857,30 @@ pub(super) struct Folders<'a> {
     pub project: &'a Path,
 }
 
+/// The command that type-checks the compile-fail test `source` from `dir`. Its diagnostics are
+/// compared with text written once, so their layout and colours are fixed here and do not follow
+/// the environment of whoever runs the tests (`JAIC_DIAGNOSTICS`, `LANG`, a terminal).
+fn compile_fail_command(
+    source: &Path,
+    root_flags: &[String],
+    toolchain: &Toolchain,
+    dir: &Path,
+) -> std::process::Command {
+    let mut command = toolchain.jaic_command();
+
+    command
+        .arg(source)
+        .arg("-check")
+        .arg("-quiet")
+        .arg("-no_color")
+        .args(&toolchain.flags)
+        .args(root_flags)
+        .env("NO_COLOR", "1")
+        .env(jacket_config::env::DIAGNOSTICS.name, "plain")
+        .current_dir(dir);
+    command
+}
+
 /// Type-checks the compile-fail test `source`: it must fail, printing its expected diagnostics (or, with
 /// `compile_fail(text)`, diagnostics that contain the text). Missing expected diagnostics are written from
 /// what the compiler printed when `create_missing` (`--create-missing`), else it fails.
@@ -872,17 +896,7 @@ pub(super) fn compile_fail(
     // From the test's folder, diagnostics name the file without a path.
     let dir = source.parent().unwrap_or(Path::new("."));
     let mut checked = Checked::default();
-    let output = toolchain
-        .jaic_command()
-        .arg(source)
-        .arg("-check")
-        .arg("-quiet")
-        .arg("-no_color")
-        .args(&toolchain.flags)
-        .args(root_flags)
-        .env("NO_COLOR", "1")
-        .current_dir(dir)
-        .output_one_start();
+    let output = compile_fail_command(source, root_flags, toolchain, dir).output_one_start();
     let output = match output {
         Ok(output) => output,
         Err(error) => {
@@ -951,6 +965,40 @@ pub(super) fn compile_fail(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_compile_fail_test_checks_with_the_plain_layout_whatever_the_environment_says() {
+        let dir = test_support::TempDir::new("golden-layout");
+        let jaic = dir.join("jaic");
+
+        std::fs::write(&jaic, "compiler").unwrap();
+        let toolchain = Toolchain {
+            deps: std::sync::Arc::new(
+                super::super::deps_store::Store::at(dir.join("store"), &jaic).unwrap(),
+            ),
+            jaic,
+            stdlib: PathBuf::from("/stdlib"),
+            flags: Vec::new(),
+            interp: false,
+            runner: Vec::new(),
+            os: "linux".into(),
+            coverage: false,
+            coverage_dir: None,
+            check_only: false,
+            environment_flags: 0,
+        };
+        let command = compile_fail_command(Path::new("bad.jai"), &[], &toolchain, &dir);
+        let env = |name: &str| {
+            command
+                .get_envs()
+                .find(|(key, _)| *key == name)
+                .and_then(|(_, value)| value)
+                .map(|value| value.to_string_lossy().into_owned())
+        };
+
+        assert_eq!(env("JAIC_DIAGNOSTICS").as_deref(), Some("plain"));
+        assert_eq!(env("NO_COLOR").as_deref(), Some("1"));
+    }
 
     #[test]
     fn paths_become_placeholders() {
