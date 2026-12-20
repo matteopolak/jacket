@@ -39,6 +39,7 @@ Incremental builds in plain folders.
 - The Jacket editor example draws its panes as rounded panels and its sidebar header shows the folder's name.
 - The Jacket editor example shows hover text and completions as popups at the caret.
 - The Jacket editor example renames a symbol with F2 through the language server, in every file that uses it.
+- `jacket dep` prints the summary of `jacket build`: header, aligned rows, held-back releases as muted rows, and a verdict line.
 
 ### Fixed
 

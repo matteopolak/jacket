@@ -60,7 +60,11 @@ fn one_member_of_a_multi_module_repository_is_added_by_its_package_name() {
     assert!(toml.contains("module = \"modules/Foo\""), "{toml}");
     assert!(toml.contains("tag-prefix = \"Foo-\""), "{toml}");
     assert!(!toml.contains("Bar"), "{toml}");
-    assert!(run.out.contains("added Foo Foo-v1.0.0"), "{}", run.out);
+    assert!(
+        run.out.contains("added Foo") && run.out.contains("version    Foo-v1.0.0"),
+        "{}",
+        run.out
+    );
 }
 
 #[test]

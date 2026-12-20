@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use jacket_config::Dependency;
+use jaic::progress::view::{Glyph, NARROW, count};
 
 use super::adopt::{fresh_seed, init};
 use super::check;
@@ -10,7 +11,7 @@ use super::dedupe;
 use super::forge::{self, Repo};
 use super::git::Git;
 use super::git::RemoteTag;
-use super::inspect::{Wanted, inspect, requirements};
+use super::inspect::{Wanted, inspect};
 use super::package;
 use super::policy::{self, Policy};
 use super::resolve::{self, Ask, Asked, Reading, Recorded};
@@ -18,6 +19,7 @@ use super::snapshot::Snapshot;
 use super::spec::{self, At, RepoUrl, Source};
 use super::types::{Age, CommitId, SubPath, Target};
 use super::version::{Scheme, Tagged};
+use super::view::Held;
 use super::{Action, Ctx, DepError, Project, Result, manifest};
 
 /// The submodule folder of an entry, relative to the project.
@@ -106,7 +108,7 @@ pub(super) fn dispatch(action: Action, cwd: &Path, ctx: &mut Ctx) -> Result<bool
         Action::List {
             all_tags,
             offline,
-        } => list(ctx, &project, all_tags, offline),
+        } => super::listing::list(ctx, &project, all_tags, offline),
         Action::Update {
             name,
             to,
@@ -151,6 +153,26 @@ pub(super) fn say(ctx: &mut Ctx, text: String) {
     let _ = writeln!(ctx.out, "{text}");
 }
 
+/// Prints `lines`, one to a line.
+pub(super) fn show(ctx: &mut Ctx, lines: &[String]) {
+    for line in lines {
+        say(ctx, line.clone());
+    }
+}
+
+/// The rows a shared copy made while the command ran, then the releases held back, for the
+/// result that is about to print.
+fn extras(ctx: &mut Ctx, label_width: usize) -> Vec<String> {
+    let view = ctx.view;
+    let mut lines = std::mem::take(&mut ctx.rows);
+
+    for held in std::mem::take(&mut ctx.held) {
+        lines.extend(held.lines(view, "held back", label_width));
+    }
+
+    lines
+}
+
 fn newest_list(tags: &[Tagged]) -> String {
     let names: Vec<&str> = tags.iter().take(5).map(|t| t.tag.as_str()).collect();
 
@@ -173,10 +195,10 @@ pub(super) enum Verdict {
 
 /// The policy as it applies to one dependency.
 pub(super) struct Gate {
-    name: String,
-    entry: Dependency,
-    policy: Policy,
-    repo: Option<Repo>,
+    pub(super) name: String,
+    pub(super) entry: Dependency,
+    pub(super) policy: Policy,
+    pub(super) repo: Option<Repo>,
     /// The command takes `--min-release-age`, so the override note names it.
     flag: bool,
 }
@@ -270,6 +292,22 @@ impl Gate {
         said
     }
 
+    /// The release `tag`, `age` seconds old, that must be `required` seconds old.
+    fn held(&self, tag: &str, age: i64, required: i64) -> Held {
+        Held {
+            name: self.name.clone(),
+            tag: tag.to_string(),
+            age,
+            required,
+            min_age: self.policy.min_age.unwrap_or(Age::ZERO).to_string(),
+            jitter: self
+                .policy
+                .jitter
+                .filter(|jitter| *jitter > Age::ZERO)
+                .map(|jitter| jitter.to_string()),
+        }
+    }
+
     /// The error for a version the policy does not accept. `entry` is what the override note
     /// shows: the entry as it would read with the waiver.
     pub(super) fn refuse(&self, subject: &str, verdict: &Verdict, waived: &Dependency) -> DepError {
@@ -296,7 +334,14 @@ impl Gate {
             manifest::line(&self.name, &waived)
         ));
 
-        error.too_new = matches!(verdict, Verdict::TooNew { .. });
+        if let Verdict::TooNew {
+            age,
+            required,
+        } = verdict
+        {
+            error.held = Some(Box::new(self.held(subject, *age, *required)));
+        }
+
         error
     }
 }
@@ -409,9 +454,12 @@ fn pick(
             if !tags.is_empty() {
                 let _ = writeln!(
                     ctx.err,
-                    "warning: {url} has {} but none read as {} versions, so the default branch's commit is pinned\nnote: pin a tag with `@<tag>`, or pass --tag-prefix or --scheme",
-                    plural(tags.len(), "tag"),
-                    scheme_name(reading)
+                    "{}",
+                    ctx.view.warning(&format!(
+                        "{url} has {} but none read as {} versions, so the default branch's commit is pinned\nnote: pin a tag with `@<tag>`, or pass --tag-prefix or --scheme",
+                        plural(tags.len(), "tag"),
+                        scheme_name(reading)
+                    ))
                 );
             }
 
@@ -459,12 +507,7 @@ pub(super) fn accept_newest(
                     },
                 )) = &newest_refusal
                 {
-                    let _ = writeln!(
-                        ctx.err,
-                        "note: {} {tag} is newer but not used: it {}",
-                        gate.name,
-                        gate.too_new(*age, *required)
-                    );
+                    ctx.held.push(gate.held(tag, *age, *required));
                 }
 
                 return Ok(shape(candidate));
@@ -665,7 +708,7 @@ fn add(
         Err(error) => {
             // A refusal for age prints a wait worked out with the new seed, so the seed is kept
             // for the commands that follow; nothing else changes.
-            if error.too_new && project.config.resolver.seed.is_none() {
+            if error.too_new() && project.config.resolver.seed.is_none() {
                 project.save(manifest::set_seed(&project.text, &seed))?;
             }
 
@@ -746,10 +789,6 @@ fn add(
     let shown = resolved_tag(ctx.git, project, &entry, &path, &head)
         .or_else(|| entry.tag.clone())
         .unwrap_or_else(|| format!("rev {}", short(&head)));
-    let asked = entry
-        .version
-        .as_deref()
-        .map_or(String::new(), |v| format!(" ({v})"));
 
     // Sharing can add or move other copies; all of them go if it fails.
     if let Err(error) =
@@ -758,10 +797,21 @@ fn add(
         return Err(undone(ctx, project, &undo, vendored, error));
     }
 
-    say(
-        ctx,
-        format!("added {name} {shown}{asked} at {path} ({})", short(&head)),
-    );
+    let view = ctx.view;
+    let version = match entry.version.as_deref() {
+        Some(range) => format!("{shown}  {}", view.dim(range)),
+        None => shown,
+    };
+    let mut lines = vec![
+        view.header(&name, &url.shown()),
+        view.info("version", &version),
+        view.info("commit", short(&head)),
+        view.info("path", path.as_str()),
+    ];
+
+    lines.extend(extras(ctx, NARROW));
+    lines.push(view.ok(&format!("added {name}")));
+    show(ctx, &lines);
     Ok(())
 }
 
@@ -824,15 +874,16 @@ fn remove(ctx: &mut Ctx, project: &mut Project, name: &str) -> Result<()> {
         return Err(before.restore(ctx, project, error));
     }
 
+    let view = ctx.view;
+    let mut lines = vec![view.header(name, path.as_str())];
+
     if siblings > 0 {
-        say(
-            ctx,
-            format!("removed {name}; {path} stays for the other modules of its repository"),
-        );
-    } else {
-        say(ctx, format!("removed {name} ({path})"));
+        lines.push(view.info("kept", "the other modules of its repository still use it"));
     }
 
+    lines.extend(extras(ctx, NARROW));
+    lines.push(view.ok(&format!("removed {name}")));
+    show(ctx, &lines);
     Ok(())
 }
 
@@ -848,180 +899,6 @@ pub(super) fn resolved_tag(
     let reading = Reading::of(entry).ok()?;
 
     resolve::resolved(&reading, &tags).map(ToString::to_string)
-}
-
-/// What a remote offers beyond the pin, for `list`'s last column.
-fn newer(
-    ctx: &Ctx,
-    gate: &Gate,
-    entry: &Dependency,
-    url: &RepoUrl,
-    resolved: Option<&str>,
-    commit: Option<&CommitId>,
-) -> String {
-    let Ok(tags) = ctx.git.remote_tags(url) else {
-        return "unreachable".into();
-    };
-    let Ok(reading) = Reading::of(entry) else {
-        return "-".into();
-    };
-    let asked = Asked::of(entry).unwrap_or(Asked::Unpinned);
-
-    if let Asked::Range(requirement) = &asked {
-        let range = requirement.range().clone();
-        let current = resolved.and_then(|t| reading.parse(t));
-
-        return match (
-            resolve::matching(&reading, &tags, Some(&range)).first(),
-            current,
-        ) {
-            (Some(best), Some(current)) if best.version > current => {
-                format!(
-                    "{}{}",
-                    best.tag,
-                    age_note(ctx, gate, &best.tag, &best.commit)
-                )
-            }
-            (Some(best), None) if Some(&best.commit) != commit => {
-                format!(
-                    "{}{}",
-                    best.tag,
-                    age_note(ctx, gate, &best.tag, &best.commit)
-                )
-            }
-            _ => "-".into(),
-        };
-    }
-
-    if matches!(asked, Asked::Rev(_)) {
-        return match ctx.git.remote_head(url) {
-            Ok(head) if Some(&head) != commit => format!("{} (new commits)", short(&head)),
-            _ => "-".into(),
-        };
-    }
-
-    "-".into()
-}
-
-/// What the cache alone says about a version's age, for `list` (which never asks a forge).
-fn age_note(ctx: &Ctx, gate: &Gate, tag: &str, commit: &CommitId) -> &'static str {
-    if !gate.active() {
-        return "";
-    }
-
-    match gate
-        .repo
-        .as_ref()
-        .and_then(|r| ctx.cache.known(r, tag, commit))
-    {
-        Some(published) if ctx.now - published >= gate.policy.required(&gate.name, tag) => "",
-        Some(_) => " (too new)",
-        None => " (age unchecked)",
-    }
-}
-
-/// Prints the dependencies; false when a requirement is not met by any copy.
-fn list(ctx: &mut Ctx, project: &Project, all_tags: bool, offline: bool) -> Result<bool> {
-    if project.config.dependencies.is_empty() {
-        say(ctx, "no dependencies".into());
-        return Ok(true);
-    }
-
-    let known = ctx.git.submodules(&project.dir)?;
-    let mut header = ["NAME", "ASKED", "RESOLVED", "COMMIT", "PATH"]
-        .map(String::from)
-        .to_vec();
-
-    if !offline {
-        header.push("NEWER".into());
-    }
-
-    let mut rows = vec![header];
-
-    for (name, entry) in &project.config.dependencies {
-        let path = path_of(name, entry)?;
-        let sub = known.iter().find(|s| s.path == path);
-        let (resolved, commit) = match sub {
-            Some(sub) if ctx.git.initialised(&project.dir, &path)? => (
-                resolved_tag(ctx.git, project, entry, &path, &sub.commit),
-                short(&sub.commit).to_string(),
-            ),
-            Some(sub) => (None, short(&sub.commit).to_string()),
-            None => (None, "-".into()),
-        };
-        let shown = match (sub, &resolved) {
-            (None, _) => "not a submodule".to_string(),
-            (Some(_), Some(tag)) => tag.clone(),
-            (Some(_), None) if !ctx.git.initialised(&project.dir, &path)? => {
-                "not checked out".into()
-            }
-            _ => "-".into(),
-        };
-        let mut row = vec![name.clone(), asked(entry), shown, commit, path.to_string()];
-
-        if !offline {
-            let full = sub.map(|s| &s.commit);
-            let url = url_of(project, entry)?;
-            let gate = Gate::new(project, name, entry, &url)?;
-
-            row.push(newer(ctx, &gate, entry, &url, resolved.as_deref(), full));
-        }
-
-        rows.push(row);
-    }
-
-    let columns = rows[0].len();
-    let widths: Vec<usize> = (0..columns)
-        .map(|c| rows.iter().map(|r| r[c].chars().count()).max().unwrap_or(0))
-        .collect();
-
-    for row in rows {
-        let cells: Vec<String> = row
-            .iter()
-            .zip(&widths)
-            .map(|(cell, w)| format!("{cell:<w$}"))
-            .collect();
-
-        say(ctx, cells.join("  ").trim_end().to_string());
-    }
-
-    // Sharing routes each requirer to a copy, so what its own nested pins say does not apply.
-    let mut met = true;
-
-    if dedupe::enabled(project) {
-        let served = dedupe::served(ctx, project)?;
-
-        for line in served.lines {
-            say(ctx, line);
-        }
-
-        for problem in &served.problems {
-            met = false;
-            let _ = writeln!(ctx.err, "error: {problem}");
-        }
-    } else {
-        for line in requirements(ctx, project, &known)? {
-            say(ctx, line);
-        }
-    }
-
-    if all_tags {
-        for (name, entry) in &project.config.dependencies {
-            let tags = ctx.git.remote_tags(&url_of(project, entry)?)?;
-            let reading = Reading::of(entry)?;
-            let skipped: Vec<&str> = tags
-                .iter()
-                .filter(|t| reading.parse(t.name.as_str()).is_none())
-                .map(|t| t.name.as_str())
-                .collect();
-
-            if !skipped.is_empty() {
-                say(ctx, format!("{name}: not versions: {}", skipped.join(", ")));
-            }
-        }
-    }
-
-    Ok(met)
 }
 
 pub(super) fn moved(name: &str, tag: &str, remote: &CommitId, pinned: &CommitId) -> DepError {
@@ -1042,6 +919,7 @@ struct Planned {
 }
 
 /// Moves one dependency to its planned commit and records it; returns what to say.
+/// Moves one dependency to its planned commit; the result row's text: `v1.2.0 → v1.2.1  233e2c4`.
 fn apply(ctx: &mut Ctx, project: &mut Project, plan: &Planned, keep_range: bool) -> Result<String> {
     let Planned {
         name,
@@ -1050,6 +928,11 @@ fn apply(ctx: &mut Ctx, project: &mut Project, plan: &Planned, keep_range: bool)
         next,
         ..
     } = plan;
+
+    let was = ctx.git.head(&project.dir, path).ok().map(|head| {
+        resolved_tag(ctx.git, project, entry, path, &head)
+            .unwrap_or_else(|| format!("rev {}", short(&head)))
+    });
 
     ctx.git.move_to(&project.dir, path, &next.commit)?;
     let manifest = package::read(&path.under(&project.dir))
@@ -1075,7 +958,13 @@ fn apply(ctx: &mut Ctx, project: &mut Project, plan: &Planned, keep_range: bool)
     let now = resolved_tag(ctx.git, project, &updated, path, &head)
         .unwrap_or_else(|| format!("rev {}", short(&head)));
 
-    Ok(format!("updated {name} to {now} ({})", short(&head)))
+    let view = ctx.view;
+    let moved = match was {
+        Some(was) if was != now => format!("{was} {} {now}", view.dim(view.glyph(Glyph::Arrow))),
+        _ => now,
+    };
+
+    Ok(format!("{moved}  {}", view.dim(short(&head))))
 }
 
 fn update(
@@ -1153,6 +1042,9 @@ fn update(
 
     forge::prefetch(ctx.forge, ctx.cache, &repos);
     let mut plans: Vec<Planned> = Vec::new();
+    // What happened to each dependency, in the order the rows print.
+    let mut outcomes: Vec<(String, String)> = Vec::new();
+    let view = ctx.view;
     // Entries that stay where they are but take a new `min-release-age`.
     let mut recorded: Vec<(String, Dependency)> = Vec::new();
 
@@ -1200,10 +1092,10 @@ fn update(
                     recorded.push((name.clone(), entry.clone()));
                 }
 
-                say(
-                    ctx,
-                    format!("{name} is pinned to {tag}; use --to to change it"),
-                );
+                outcomes.push((
+                    name,
+                    format!("pinned to {tag}  {}", view.dim("use --to to change it")),
+                ));
 
                 continue;
             }
@@ -1236,12 +1128,13 @@ fn update(
                 Ok(pin) => pin,
                 // Newer versions exist but are not old enough yet: the pin stays. A version the
                 // user named is refused instead, with the override.
-                Err(error) if error.too_new && pinned.is_some() && to.is_none() => {
+                Err(error) if error.too_new() && pinned.is_some() && to.is_none() => {
                     if flagged {
                         recorded.push((name.clone(), entry.clone()));
                     }
 
-                    say(ctx, format!("{name}: {}", error.message));
+                    ctx.held.extend(error.held.map(|held| *held));
+                    outcomes.push((name, view.dim("stays at its pin")));
 
                     continue;
                 }
@@ -1254,7 +1147,7 @@ fn update(
                 recorded.push((name.clone(), entry.clone()));
             }
 
-            say(ctx, format!("{name} is up to date"));
+            outcomes.push((name, view.dim("up to date")));
 
             continue;
         }
@@ -1301,10 +1194,11 @@ fn update(
 
     // Every remote has been asked and every version chosen; only now does anything change.
     let before = Snapshot::take(ctx, project)?;
-    let mut lines = Vec::new();
+    let mut moved = 0;
     let result = (|| {
         for plan in &plans {
-            lines.push(apply(ctx, project, plan, to.is_none())?);
+            outcomes.push((plan.name.clone(), apply(ctx, project, plan, to.is_none())?));
+            moved += 1;
         }
 
         for (name, entry) in &recorded {
@@ -1312,9 +1206,12 @@ fn update(
                 .map_err(DepError::new)?;
 
             project.save(text)?;
-            lines.push(format!(
-                "recorded min-release-age = {} on {name}",
-                entry.min_release_age.as_deref().unwrap_or("")
+            outcomes.push((
+                name.clone(),
+                format!(
+                    "recorded min-release-age = {}",
+                    entry.min_release_age.as_deref().unwrap_or("")
+                ),
             ));
         }
 
@@ -1326,10 +1223,41 @@ fn update(
         return Err(before.restore(ctx, project, error));
     }
 
-    for line in lines {
-        say(ctx, line);
+    let width = outcomes
+        .iter()
+        .map(|(name, _)| name.chars().count())
+        .max()
+        .unwrap_or(0)
+        .max(NARROW);
+    let meta = match only {
+        Some(name) => name.to_string(),
+        None => count(outcomes.len(), "dependency", "dependencies"),
+    };
+    let mut lines = vec![view.header("update", &meta)];
+
+    for (name, text) in &outcomes {
+        lines.push(view.row(name, text, width));
+
+        let (mine, rest): (Vec<Held>, Vec<Held>) = std::mem::take(&mut ctx.held)
+            .into_iter()
+            .partition(|held| &held.name == name);
+
+        ctx.held = rest;
+
+        for held in mine {
+            lines.extend(held.lines(view, "held back", width));
+        }
     }
 
+    lines.extend(extras(ctx, width));
+    lines.push(view.ok(&if moved > 0 {
+        format!("updated {}", count(moved, "dependency", "dependencies"))
+    } else if recorded.is_empty() {
+        "nothing to update".to_string()
+    } else {
+        "recorded min-release-age".to_string()
+    }));
+    show(ctx, &lines);
     Ok(())
 }
 
@@ -1352,13 +1280,26 @@ fn sync(ctx: &mut Ctx, project: &Project) -> Result<()> {
         }
     }
 
+    let view = ctx.view;
+
     if paths.is_empty() {
-        say(ctx, "no dependencies".into());
+        show(
+            ctx,
+            &[view.header("sync", "none"), view.ok("no dependencies")],
+        );
         return Ok(());
     }
 
     ctx.git.sync(&project.dir, &paths)?;
     dedupe::checkout_nested(ctx, project)?;
-    say(ctx, format!("checked out {} dependencies", paths.len()));
+    let mut lines = vec![view.header("sync", &count(paths.len(), "dependency", "dependencies"))];
+
+    lines.extend(paths.iter().map(|path| view.info("path", path.as_str())));
+    lines.extend(extras(ctx, NARROW));
+    lines.push(view.ok(&format!(
+        "checked out {}",
+        count(paths.len(), "dependency", "dependencies")
+    )));
+    show(ctx, &lines);
     Ok(())
 }

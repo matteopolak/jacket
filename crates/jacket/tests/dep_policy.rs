@@ -83,9 +83,11 @@ fn a_range_skips_versions_that_are_too_new_and_a_waiver_accepts_one() {
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
     assert!(run.out.contains("v1.2.0"), "{}", run.out);
     assert!(
-        run.err.contains("note: lib v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d"),
+        run.out
+            .contains("held back  v1.3.0 . published 20 h ago, waits ")
+            && run.out.contains("min-release-age 3d + up to 3d of jitter"),
         "{}",
-        run.err
+        run.out
     );
     // Waiving the policy for this entry lets update take the newer one.
     let toml = world.project.toml().replace(
@@ -556,10 +558,10 @@ fn the_first_add_computes_the_wait_with_the_seed_it_writes() {
         "min-release-age = \"3d\"\nrelease-age-jitter = \"2d\"\n",
         &[("v1.0.0", 30 * DAY), ("v1.1.0", 2 * DAY)],
     );
-    let wait = |err: &str| {
-        let at = err.find("this version waits ").expect(err);
+    let wait = |out: &str| {
+        let at = out.find(", waits ").expect(out);
 
-        err[at..].split(')').next().unwrap().to_string()
+        out[at..].lines().next().unwrap().to_string()
     };
     let first = world.run(&["dep", "add", "someone/lib@^1.0"]);
 
@@ -568,7 +570,7 @@ fn the_first_add_computes_the_wait_with_the_seed_it_writes() {
     let later = world.run(&["dep", "update", "lib"]);
 
     assert_eq!(later.code, 0, "{}{}", later.out, later.err);
-    assert_eq!(wait(&first.err), wait(&later.err));
+    assert_eq!(wait(&first.out), wait(&later.out));
 }
 
 #[test]
@@ -581,8 +583,7 @@ fn update_with_the_flag_records_it_on_a_dependency_that_stays_put() {
 
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
     assert!(
-        run.out.contains("lib is up to date")
-            && run.out.contains("recorded min-release-age = 5d on lib"),
+        run.out.contains("up to date") && run.out.contains("recorded min-release-age = 5d"),
         "{}",
         run.out
     );
@@ -638,7 +639,7 @@ fn update_with_the_flag_records_it_when_every_version_is_too_new_and_the_pin_sta
 
     assert_eq!(run.code, 0, "{}{}", run.out, run.err);
     assert!(
-        run.out.contains("recorded min-release-age = 30d on lib"),
+        run.out.contains("recorded min-release-age = 30d"),
         "{}{}",
         run.out,
         run.err
@@ -648,5 +649,106 @@ fn update_with_the_flag_records_it_when_every_version_is_too_new_and_the_pin_sta
     assert!(
         toml.contains("version = \"^1.0\", min-release-age = \"30d\""),
         "{toml}"
+    );
+}
+
+/// What `add` prints under the policy: the summary of `jacket build`, the held-back release as
+/// a muted row, and nothing on standard error.
+#[test]
+fn add_prints_a_summary_with_the_held_back_release_as_a_row() {
+    let world = World::new(
+        "min-release-age = \"3d\"\nrelease-age-jitter = \"0\"\n",
+        &[("v1.2.0", 10 * DAY), ("v1.3.0", 20 * HOUR)],
+    );
+    let run = world.run(&["dep", "add", "someone/lib"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    assert_eq!(run.err, "");
+    let lines: Vec<&str> = run.out.lines().collect();
+
+    assert_eq!(lines.len(), 6, "{}", run.out);
+    assert_eq!(lines[0], "> lib  someone/lib");
+    assert_eq!(lines[1], "  version    v1.2.0  ^1.2.0");
+    assert!(lines[2].starts_with("  commit     "), "{}", run.out);
+    assert_eq!(lines[3], "  path       modules/lib");
+    assert_eq!(
+        lines[4],
+        "  held back  v1.3.0 . published 20 h ago, min-release-age 3d"
+    );
+    assert_eq!(lines[5], "+ added lib");
+}
+
+#[test]
+fn list_is_a_muted_header_over_aligned_rows() {
+    let world = World::new(
+        "min-release-age = \"3d\"\nrelease-age-jitter = \"0\"\n",
+        &[("v1.2.0", 10 * DAY), ("v1.3.0", 20 * HOUR)],
+    );
+
+    assert_eq!(world.run(&["dep", "add", "someone/lib"]).code, 0);
+    let run = world.run(&["dep", "list"]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    let lines: Vec<&str> = run.out.lines().collect();
+
+    assert_eq!(lines.len(), 4, "{}", run.out);
+    assert_eq!(lines[0], "> dependencies  1 dependency");
+    assert_eq!(
+        lines[1],
+        "  name  asked   resolved  commit   path         newer"
+    );
+    assert!(
+        lines[2].starts_with("  lib   ^1.2.0  v1.2.0    ")
+            && lines[2].ends_with("  modules/lib  v1.3.0 held back"),
+        "{}",
+        run.out
+    );
+    assert_eq!(lines[3], "+ 1 dependency checked out");
+}
+
+/// Colour and glyphs follow the rule of the build summary: `FORCE_COLOR` paints, and
+/// `JAIC_DIAGNOSTICS=unicode` spells `❯ ✓ ·`.
+#[test]
+fn the_summary_is_painted_and_spelled_as_the_build_summary_is() {
+    let world = World::new(
+        "min-release-age = \"3d\"\nrelease-age-jitter = \"0\"\n",
+        &[("v1.2.0", 10 * DAY), ("v1.3.0", 20 * HOUR)],
+    );
+    let envs = [
+        ("JACKET_FORGE_API", world.forge.base.as_str()),
+        ("FORCE_COLOR", "1"),
+        ("JAIC_DIAGNOSTICS", "unicode"),
+    ];
+    let run = world
+        .project
+        .jacket_env(&["dep", "add", "someone/lib"], &envs);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    let lines: Vec<&str> = run.out.lines().collect();
+
+    assert_eq!(lines[0], "\x1b[1m❯ lib\x1b[0m  \x1b[2msomeone/lib\x1b[0m");
+    assert!(
+        lines[4].contains("\x1b[33mv1.3.0\x1b[0m \x1b[2m·\x1b[0m \x1b[2mpublished 20 h ago"),
+        "{}",
+        run.out
+    );
+    assert_eq!(lines[5], "\x1b[32m✓\x1b[0m added lib");
+    let refused = world.project.jacket_env(
+        &["dep", "add", "someone/lib@v1.3.0", "--name", "again"],
+        &envs,
+    );
+
+    assert_eq!(refused.code, 2, "{}{}", refused.out, refused.err);
+    assert!(
+        refused
+            .err
+            .starts_with("\x1b[1;31merror:\x1b[0m again v1.3.0 was published 20 hours ago"),
+        "{}",
+        refused.err
+    );
+    assert!(
+        refused.err.contains("\x1b[1;36mnote:\x1b[0m to accept it"),
+        "{}",
+        refused.err
     );
 }

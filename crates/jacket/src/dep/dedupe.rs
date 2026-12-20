@@ -11,8 +11,7 @@ use jacket_config::Dependency;
 use jacket_config::packages::import_name;
 
 use super::commands::{
-    Gate, Pin, accept_newest, asked as asked_text, path_of, resolved_tag, say, short, source_of,
-    url_of,
+    Gate, Pin, accept_newest, asked as asked_text, path_of, resolved_tag, short, source_of, url_of,
 };
 use super::git::RemoteTag;
 use super::package;
@@ -564,7 +563,12 @@ fn round(ctx: &mut Ctx, project: &mut Project, fresh: bool) -> Result<bool> {
         let (text, _) = manifest::remove_dependency(&project.text, project.table, &key);
 
         project.save(text)?;
-        say(ctx, format!("removed shared {key} (no package needs it)"));
+        let row = ctx.view.info(
+            "removed",
+            &format!("shared {key}  {}", ctx.view.dim("no package needs it")),
+        );
+
+        ctx.rows.push(row);
         changed = true;
     }
 
@@ -765,14 +769,16 @@ fn put(
         .clone()
         .unwrap_or_else(|| format!("rev {}", short(&pin.commit)));
 
-    say(
-        ctx,
-        format!(
-            "shared {key} {shown} for {} ({})",
-            by.join(", "),
-            short(&pin.commit)
+    let row = ctx.view.info(
+        "shared",
+        &format!(
+            "{key} {shown}  {}",
+            ctx.view
+                .dim(&format!("{} for {}", short(&pin.commit), by.join(", ")))
         ),
     );
+
+    ctx.rows.push(row);
     Ok(())
 }
 
@@ -829,7 +835,10 @@ fn report_vendored(ctx: &mut Ctx, project: &Project) -> Result<()> {
             if vendored && !copies_of(project, name).is_empty() {
                 let _ = writeln!(
                     ctx.err,
-                    "warning: {by} vendors its own copy of {name} at {inner}, which can't be shared"
+                    "{}",
+                    ctx.view.warning(&format!(
+                        "{by} vendors its own copy of {name} at {inner}, which can't be shared"
+                    ))
                 );
             }
         }

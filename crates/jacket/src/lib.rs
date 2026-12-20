@@ -11,3 +11,4 @@ pub mod highlight;
 pub mod markup;
 pub mod net;
 pub mod prerequisite;
+pub mod style;

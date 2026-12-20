@@ -9,6 +9,7 @@ mod dedupe;
 pub mod forge;
 pub mod git;
 mod inspect;
+mod listing;
 pub mod manifest;
 pub mod package;
 pub mod policy;
@@ -18,6 +19,7 @@ pub mod spec;
 pub mod standing;
 pub mod types;
 pub mod version;
+pub mod view;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -25,6 +27,8 @@ use std::process::ExitCode;
 
 use clap::Subcommand;
 use jacket_config::{Config, Disk, FILE_NAME};
+pub use view::Held;
+use view::View;
 
 #[derive(Subcommand, Debug)]
 pub enum Action {
@@ -96,8 +100,9 @@ pub struct DepError {
     pub message: String,
     /// Printed as `note:` lines after the message; a note's later lines are indented under it.
     pub notes: Vec<String>,
-    /// The policy refused a version that may be fine later (too new), not one that is wrong.
-    pub too_new: bool,
+    /// The policy refused a version that may be fine later (too new), not one that is wrong:
+    /// the release and how long it waits.
+    pub held: Option<Box<Held>>,
 }
 
 impl DepError {
@@ -106,8 +111,13 @@ impl DepError {
         Self {
             message: message.into(),
             notes: Vec::new(),
-            too_new: false,
+            held: None,
         }
+    }
+
+    /// Whether the policy refused a version that may be fine later.
+    pub fn too_new(&self) -> bool {
+        self.held.is_some()
     }
 
     /// Adds a note line.
@@ -129,7 +139,7 @@ impl From<crate::git::GitError> for DepError {
         Self {
             message: error.message,
             notes: error.notes,
-            too_new: false,
+            held: None,
         }
     }
 }
@@ -249,6 +259,13 @@ pub struct Ctx<'a> {
     pub now: i64,
     pub out: &'a mut dyn Write,
     pub err: &'a mut dyn Write,
+    /// How results, warnings and errors are painted.
+    pub view: View,
+    /// Releases the policy held back while choosing versions, for the result to show.
+    pub held: Vec<Held>,
+    /// Rows made while the command runs (a shared copy added or removed), which its result
+    /// prints with its own.
+    pub rows: Vec<String>,
 }
 
 /// Runs `action` in the project at or above `cwd`, printing to the terminal, and returns the
@@ -267,27 +284,21 @@ pub fn run(action: Action, cwd: &Path) -> ExitCode {
         now,
         out: stdout,
         err: stderr,
+        view: View::stdout(),
+        held: Vec::new(),
+        rows: Vec::new(),
     };
     let result = commands::dispatch(action, cwd, &mut ctx);
 
     if let Err(error) = ctx.cache.save() {
-        let _ = writeln!(ctx.err, "warning: {error}");
+        let _ = writeln!(ctx.err, "{}", ctx.view.warning(&error));
     }
 
     match result {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
         Err(error) => {
-            let _ = writeln!(ctx.err, "error: {}", error.message);
-
-            for note in &error.notes {
-                let mut lines = note.lines();
-                let _ = writeln!(ctx.err, "note: {}", lines.next().unwrap_or(""));
-
-                for rest in lines {
-                    let _ = writeln!(ctx.err, "      {rest}");
-                }
-            }
+            let _ = writeln!(ctx.err, "{}", ctx.view.error(&error.message, &error.notes));
 
             ExitCode::from(2)
         }

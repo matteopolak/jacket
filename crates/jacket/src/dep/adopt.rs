@@ -1,7 +1,7 @@
 //! `jacket dep init`: adopting the submodules a project already has.
 use jacket_config::Dependency;
 
-use super::commands::{Gate, Verdict, asked, path_of, resolved_tag, say, short, url_of};
+use super::commands::{Gate, Verdict, asked, path_of, resolved_tag, short, show, url_of};
 use super::{Ctx, DepError, Project, Result, manifest};
 
 /// The module folders a compile searches by itself: `<dir>/modules` and `[project] import_path`.
@@ -55,6 +55,7 @@ pub(super) fn init(ctx: &mut Ctx, project: &mut Project, reseed: bool) -> Result
     };
     let mut text = project.text.clone();
     let mut adopted = 0;
+    let mut rows = Vec::new();
 
     for sub in &known {
         let folder = sub.path.parent().unwrap_or("");
@@ -105,21 +106,20 @@ pub(super) fn init(ctx: &mut Ctx, project: &mut Project, reseed: bool) -> Result
 
         if !matches!(verdict, Verdict::Allowed) {
             let error = gate.refuse(&subject, &verdict, &entry);
-            let _ = writeln!(ctx.err, "warning: {}", error.message);
 
-            for note in &error.notes {
-                let mut lines = note.lines();
-                let _ = writeln!(ctx.err, "note: {}", lines.next().unwrap_or(""));
-
-                for rest in lines {
-                    let _ = writeln!(ctx.err, "      {rest}");
-                }
-            }
+            let _ = writeln!(
+                ctx.err,
+                "{}",
+                ctx.view.warning_with(&error.message, &error.notes)
+            );
         }
 
         text =
             manifest::set_dependency(&text, project.table, &name, &entry).map_err(DepError::new)?;
-        say(ctx, format!("adopted {name} ({})", asked(&entry)));
+        rows.push(ctx.view.info(
+            "adopted",
+            &format!("{name}  {}", ctx.view.dim(&asked(&entry))),
+        ));
         adopted += 1;
     }
 
@@ -150,7 +150,10 @@ pub(super) fn init(ctx: &mut Ctx, project: &mut Project, reseed: bool) -> Result
         vendored.sort();
 
         for path in vendored {
-            say(ctx, format!("vendored, not managed: {path}"));
+            rows.push(ctx.view.info(
+                "vendored",
+                &format!("{path}  {}", ctx.view.dim("not managed")),
+            ));
         }
     }
 
@@ -162,9 +165,18 @@ pub(super) fn init(ctx: &mut Ctx, project: &mut Project, reseed: bool) -> Result
         project.save(text)?;
     }
 
-    if adopted == 0 {
-        say(ctx, "no submodules to adopt".into());
-    }
+    let view = ctx.view;
+    let mut lines = vec![view.header("init", "jacket.toml")];
 
+    lines.extend(rows);
+    lines.push(view.ok(&if adopted == 0 {
+        "no submodules to adopt".to_string()
+    } else {
+        format!(
+            "adopted {}",
+            jaic::progress::view::count(adopted, "dependency", "dependencies")
+        )
+    }));
+    show(ctx, &lines);
     Ok(())
 }

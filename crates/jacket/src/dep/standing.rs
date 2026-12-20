@@ -110,6 +110,9 @@ pub fn lookup(
         now,
         out: &mut std::io::sink(),
         err: &mut std::io::sink(),
+        view: super::view::View::plain(),
+        held: Vec::new(),
+        rows: Vec::new(),
     };
     let found = standing(&mut ctx, dir, name, entry, resolver).map_err(describe);
 
@@ -271,6 +274,9 @@ mod tests {
             now: NOW,
             out: &mut std::io::sink(),
             err: &mut std::io::sink(),
+            view: crate::dep::view::View::plain(),
+            held: Vec::new(),
+            rows: Vec::new(),
         };
         let entry = Dependency {
             git: "someone/jaison".into(),

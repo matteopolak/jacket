@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use jacket_config::Dependency;
 
 use super::adopt::module_folders;
-use super::commands::{moved, path_of, say, short, source_of, url_of};
+use super::commands::{moved, path_of, short, source_of, url_of};
 use super::dedupe;
 use super::git::Submodule;
 use super::resolve::{self, Asked, Reading};
@@ -73,18 +73,29 @@ pub(super) fn check(ctx: &mut Ctx, project: &Project, offline: bool) -> Result<b
     problems.extend(dedupe::problems(ctx, project)?);
 
     if problems.is_empty() {
-        say(
+        let view = ctx.view;
+        let total = project.config.dependencies.len();
+
+        super::commands::show(
             ctx,
-            format!(
-                "{} dependencies agree with their pins",
-                project.config.dependencies.len()
-            ),
+            &[
+                view.header(
+                    "check",
+                    &jaic::progress::view::count(total, "dependency", "dependencies"),
+                ),
+                view.ok(&if total == 1 {
+                    "1 dependency agrees with its pin".to_string()
+                } else {
+                    format!("{total} dependencies agree with their pins")
+                }),
+            ],
         );
+
         return Ok(true);
     }
 
     for problem in problems {
-        let _ = writeln!(ctx.err, "error: {problem}");
+        let _ = writeln!(ctx.err, "{}", ctx.view.error(&problem, &[]));
     }
 
     Ok(false)

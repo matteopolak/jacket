@@ -29,13 +29,15 @@ Commit the changes to `jacket.toml`, `.gitmodules` and the submodules yourself. 
 | `jacket dep check [--offline]` | For CI. Checks that `jacket.toml` and the gitlinks agree, that every tag still points at its pinned commit (here and on the remote), and that every submodule is initialised. |
 | `jacket dep init [--reseed]` | Adopts existing submodules under the module folders into `[dependencies]`, and writes `[resolver] seed`. |
 
+Every command prints the summary `jacket build` does: a header line, aligned rows with muted secondary text and a `✓` line (`+` in ASCII). Colour and glyphs follow the same rules as the build summary (`NO_COLOR`, `FORCE_COLOR`, `JAIC_DIAGNOSTICS`). Piped output is the same text without colour. Errors and warnings go to standard error as `error:` and `warning:` lines.
+
 Details for each command:
 
 - **`add` and the version.** With no version, `add` pins the newest stable one and records `version = "^X.Y.Z"`. Calendar and integer schemes record `tag` instead. A full version (`@1.2.3`) names that version's tag. A partial one (`@1.2`) or one with an operator is a range.
 - **`add --min-release-age AGE`** records that `min-release-age` on the entry. `--min-release-age 0` adds an untagged repository under an active policy.
-- **`list`** asks each remote for its tags to find the newer version. `--offline` skips that. `--all-tags` names the remote tags that are not versions.
+- **`list`** prints a muted header over one row per dependency: what it asks, what it resolved to, its commit and path, and the newer release its remote offers (`held back` when the policy keeps it out). It asks each remote for its tags to find the newer version. `--offline` skips that and drops the column. `--all-tags` names the remote tags that are not versions.
 - **`update --to`** names a version. If the policy refuses it, you get an error with the override note, not a skipped update.
-- **`update --min-release-age`** needs a name. The value is recorded on that entry, also when the dependency stays where it is, whether up to date or held back by the policy (`recorded min-release-age = 5d on lib`).
+- **`update --min-release-age`** needs a name. The value is recorded on that entry, also when the dependency stays where it is, whether up to date or held back by the policy (`recorded min-release-age = 5d`).
 - **`check`** asks the remote for its tags, never a forge API. `--offline` skips the remote.
 
 A build that finds a managed submodule uninitialised fails with the note `run jacket dep sync`.
@@ -45,7 +47,7 @@ A build that finds a managed submodule uninitialised fails with the note `run ja
 `dep init` scans the module folders a compile would search: `<main_dir>/modules` and `[project] import-path`.
 
 - **Submodules** become entries. The pin is the tag that points at the checked-out commit (the highest semver one if several do), else the commit itself.
-- **Vendored copies** (folders with no remote) are listed as "vendored, not managed" and left alone. `jacket dep add <spec> --name <folder>` replaces one with a pinned submodule from a source you name.
+- **Vendored copies** (folders with no remote) are listed as `vendored` rows marked "not managed" and left alone. `jacket dep add <spec> --name <folder>` replaces one with a pinned submodule from a source you name.
 - **The policy applies.** An adopted version that is too new, or whose age can't be checked, is listed with the override note.
 
 ## What `dep` guarantees
@@ -133,10 +135,11 @@ The policy keeps you from taking a release the moment it appears. A version must
 - `release-age-jitter`: adds a per-version offset in `[0, jitter]` to the wait. The default is `3d`. It applies only while `min-release-age` is above `0`. With `0`, from the resolver or the entry, the policy is off and a written jitter is ignored.
 - An entry's `min-release-age` replaces the resolver's. `"0"` on an entry waives the policy and the jitter for it. `add` and `update` write it with `--min-release-age`.
 
-When a range's newest version is too new and an older one is taken, `add` and `update` print a note naming the newer one and its age:
+When a range's newest version is too new and an older one is taken, `add` and `update` show a `held back` row under the dependency, naming the newer release, its age and how long it waits. The second row appears when jitter applies:
 
 ```text
-note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d
+  held back  v1.3.0 · published 20 h ago, waits 4d 2h 11m
+             min-release-age 3d + up to 2d of jitter
 ```
 
 The policy applies to every version, named or not:

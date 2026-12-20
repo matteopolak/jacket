@@ -9,14 +9,34 @@ use sha2::{Digest, Sha256};
 
 use super::types::Age;
 
+/// The whole count and unit of an age in the largest unit that fits: `(20, Hour)`.
+fn rounded(seconds: i64) -> (i64, Unit) {
+    let seconds = seconds.max(0);
+
+    match seconds {
+        s if s < 90 => (s, Unit::Second),
+        s if s < 3600 => ((s + 30) / 60, Unit::Minute),
+        s if s < 129_600 => ((s + 1800) / 3600, Unit::Hour),
+        s => ((s + 43_200) / 86_400, Unit::Day),
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Unit {
+    Second,
+    Minute,
+    Hour,
+    Day,
+}
+
 /// "20 hours ago", "3 days ago".
 pub fn ago(seconds: i64) -> String {
-    let seconds = seconds.max(0);
-    let (n, unit) = match seconds {
-        s if s < 90 => (s, "second"),
-        s if s < 3600 => ((s + 30) / 60, "minute"),
-        s if s < 129_600 => ((s + 1800) / 3600, "hour"),
-        s => ((s + 43_200) / 86_400, "day"),
+    let (n, unit) = rounded(seconds);
+    let unit = match unit {
+        Unit::Second => "second",
+        Unit::Minute => "minute",
+        Unit::Hour => "hour",
+        Unit::Day => "day",
     };
 
     format!(
@@ -27,6 +47,24 @@ pub fn ago(seconds: i64) -> String {
             "s"
         }
     )
+}
+
+/// "20 h ago", "3 d ago", "5 min ago": [`ago`] for a row that has little room.
+///
+/// ```
+/// use jacket_dep::dep::policy::short_ago;
+/// assert_eq!(short_ago(20 * 3600), "20 h ago");
+/// ```
+pub fn short_ago(seconds: i64) -> String {
+    let (n, unit) = rounded(seconds);
+    let unit = match unit {
+        Unit::Second => "s",
+        Unit::Minute => "min",
+        Unit::Hour => "h",
+        Unit::Day => "d",
+    };
+
+    format!("{n} {unit} ago")
 }
 
 /// "3d 5h", "20h", "45m": a duration for messages.
@@ -197,6 +235,10 @@ mod tests {
         assert_eq!(ago(3600), "1 hour ago");
         assert_eq!(ago(3 * 86_400), "3 days ago");
         assert_eq!(ago(300), "5 minutes ago");
+        assert_eq!(short_ago(20 * 3600), "20 h ago");
+        assert_eq!(short_ago(300), "5 min ago");
+        assert_eq!(short_ago(3 * 86_400), "3 d ago");
+        assert_eq!(short_ago(40), "40 s ago");
     }
 
     #[test]

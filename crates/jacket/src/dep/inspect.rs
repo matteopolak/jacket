@@ -90,7 +90,7 @@ pub(super) fn inspect(
     }
 
     if let Some(note) = package::platform_note(&manifest.package, std::env::consts::OS) {
-        let _ = writeln!(ctx.err, "warning: {name}: {note}");
+        let _ = writeln!(ctx.err, "{}", ctx.view.warning(&format!("{name}: {note}")));
     }
 
     if let (Some(version), Some(tag)) = (&manifest.package.version, tag) {
@@ -101,7 +101,10 @@ pub(super) fn inspect(
         {
             let _ = writeln!(
                 ctx.err,
-                "warning: {name}: [package] version is {version}, but the tag is {tag}"
+                "{}",
+                ctx.view.warning(&format!(
+                    "{name}: [package] version is {version}, but the tag is {tag}"
+                ))
             );
         }
     }

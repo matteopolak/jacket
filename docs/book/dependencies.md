@@ -11,8 +11,13 @@ Your project has to be a git repository. Then:
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
-note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
-added library v1.2.1 (^1.2.1) at modules/library (233e2c4)
+> library  someone/library
+  version    v1.2.1  ^1.2.1
+  commit     233e2c4
+  path       modules/library
+  held back  v1.3.0 . published 20 h ago, waits 4d 2h 11m
+             min-release-age 3d + up to 2d of jitter
++ added library
 $ cat jacket.toml
 [project]
 entry = ["main.jai"]
@@ -52,13 +57,22 @@ Add `@` and a version, tag or commit:
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library@^1.2
-note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
-added library v1.2.1 (^1.2) at modules/library (233e2c4)
+> library  someone/library
+  version    v1.2.1  ^1.2
+  commit     233e2c4
+  path       modules/library
+  held back  v1.3.0 . published 20 h ago, waits 4d 2h 11m
+             min-release-age 3d + up to 2d of jitter
++ added library
 ```
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library@1.2.0
-added library v1.2.0 at modules/library (7d10978)
+> library  someone/library
+  version    v1.2.0
+  commit     7d10978
+  path       modules/library
++ added library
 ```
 
 `^1.2` is a range: the newest 1.x from 1.2 up. `1.2.0` is exactly that release. A commit, for projects with no releases, is written the same way and needs `--min-release-age 0` (see below):
@@ -77,16 +91,27 @@ A repository with no version tags is pinned by commit, and `jacket dep update` m
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
-note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
-added library v1.2.1 (^1.2.1) at modules/library (233e2c4)
+> library  someone/library
+  version    v1.2.1  ^1.2.1
+  commit     233e2c4
+  path       modules/library
+  held back  v1.3.0 . published 20 h ago, waits 4d 2h 11m
+             min-release-age 3d + up to 2d of jitter
++ added library
 $ jacket dep list
-NAME     ASKED   RESOLVED  COMMIT   PATH             NEWER
-library  ^1.2.1  v1.2.1    233e2c4  modules/library  v1.3.0 (too new)
+> dependencies  1 dependency
+  name     asked   resolved  commit   path             newer
+  library  ^1.2.1  v1.2.1    233e2c4  modules/library  v1.3.0 held back
++ 1 dependency checked out
 $ jacket dep update library
-note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
-library is up to date
+> update  library
+  library    up to date
+  held back  v1.3.0 . published 20 h ago, waits 4d 2h 11m
+             min-release-age 3d + up to 2d of jitter
++ nothing to update
 $ jacket dep remove library
-removed library (modules/library)
+> library  modules/library
++ removed library
 ```
 
 After cloning a project that has dependencies, check them out with:
@@ -101,10 +126,16 @@ A build never downloads anything. If a dependency isn't checked out, the build f
 
 ```console cwd=../examples/dependencies/app world=../examples/dependencies/world
 $ jacket dep add someone/library
-note: library v1.3.0 is newer but not used: it was published 20 hours ago; min-release-age is 3d, plus up to 2d of jitter (this version waits 4d 2h 11m)
-added library v1.2.1 (^1.2.1) at modules/library (233e2c4)
+> library  someone/library
+  version    v1.2.1  ^1.2.1
+  commit     233e2c4
+  path       modules/library
+  held back  v1.3.0 . published 20 h ago, waits 4d 2h 11m
+             min-release-age 3d + up to 2d of jitter
++ added library
 $ jacket dep check
-1 dependencies agree with their pins
+> check  1 dependency
++ 1 dependency agrees with its pin
 ```
 
 It fails when `jacket.toml` and the pinned commits disagree, when a submodule isn't checked out, or when a release tag on the remote now points at a different commit than the one you pinned.
@@ -124,7 +155,7 @@ release-age-jitter = "2d"
 seed = "k3v9q2xh"
 ```
 
-- `min-release-age`: `add` and `update` skip releases younger than this (default two weeks; `0` turns the policy off). When they skip one for an older version, a note says which release was skipped and why.
+- `min-release-age`: `add` and `update` skip releases younger than this (default two weeks; `0` turns the policy off). When they skip one for an older version, a `held back` row under the dependency says which release was skipped and why.
 - `release-age-jitter`: adds up to this much extra wait (default three days), different for each version. Everyone on the project waits the same amount, because it comes from `seed`. It has no effect when `min-release-age` is `0`.
 - `seed`: random text that `jacket dep init` or the first `jacket dep add` writes. Commit it.
 

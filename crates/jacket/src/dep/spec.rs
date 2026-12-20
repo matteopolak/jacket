@@ -135,6 +135,24 @@ impl RepoUrl {
 
         (!path.is_empty()).then(|| (host.to_ascii_lowercase(), path.to_string()))
     }
+
+    /// The address as a person writes it: `owner/name` on GitHub, `host/owner/name` on other
+    /// forges, and the whole address for anything else.
+    ///
+    /// ```
+    /// use jacket_dep::dep::spec::Source;
+    /// let shown = |text: &str| Source::parse(text).unwrap().url().shown();
+    /// assert_eq!(shown("someone/library"), "someone/library");
+    /// assert_eq!(shown("git@codeberg.org:me/lib"), "codeberg.org/me/lib");
+    /// assert_eq!(shown("/srv/git/lib.git"), "/srv/git/lib.git");
+    /// ```
+    pub fn shown(&self) -> String {
+        match self.host_and_repo() {
+            Some((host, path)) if host == "github.com" => path,
+            Some((host, path)) => format!("{host}/{path}"),
+            None => self.0.clone(),
+        }
+    }
 }
 
 impl fmt::Display for RepoUrl {

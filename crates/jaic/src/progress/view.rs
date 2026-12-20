@@ -74,6 +74,17 @@ impl Look {
         )
     }
 
+    /// The look for standard output: `color` as decided by the caller, glyphs as the diagnostics
+    /// renderer's layout says for a terminal on standard output.
+    pub fn stdout(color: bool) -> Look {
+        use std::io::IsTerminal;
+        Look::detect_with(
+            color,
+            std::io::stdout().is_terminal(),
+            jacket_config::env::lookup,
+        )
+    }
+
     /// [`Look::stderr`] with the terminal test and the environment given (for tests).
     ///
     /// ```
