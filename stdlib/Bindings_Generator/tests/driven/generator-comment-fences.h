@@ -52,3 +52,77 @@ int boxed_title;
  * which is not part of it.                                                  *
  *****************************************************************************/
 int boxed_text;
+
+/* ************************************************************
+ *
+ *
+ * Blank lines
+ *
+ *
+ *
+ * stay single.
+ *
+ *
+ ************************************************************ */
+int blank_runs;
+
+/*
+ * Example:
+ *
+ *     first();
+ *
+ *
+ *
+ *     second();
+ */
+int blank_runs_in_code;
+
+/*
+ *
+ *
+ * Only the text.
+ *
+ *
+ */
+int blank_edges;
+
+/* ******* Creation and destruction ***********/
+int title_one_line;
+
+//	*******	Creation and destruction	***********
+int title_tabs;
+
+/* ===== Rule then text ===== */
+int rule_both_sides;
+
+/*
+ * ----------
+ * Words	separated	by tabs.
+ * ----------
+ */
+int tab_words;
+
+/* A pointer char **argv, a == b, and a -- b are text. */
+int short_runs;
+
+/*
+ * Run `char ***names` and list ----> arrows.
+ *
+ * ```c
+ * char **argv = 0;
+ * ```
+ */
+int code_stars;
+
+/*
+ * | Name | Meaning |
+ * | ---- | ------- |
+ * | a    | first   |
+ */
+int table_rule;
+
+/*
+ * **Bold text** and ****
+ * AddFont*** functions.
+ */
+int stars_in_words;

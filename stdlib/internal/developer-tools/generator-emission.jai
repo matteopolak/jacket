@@ -69,7 +69,10 @@ ge_comment_body :: (line: string) -> string {
     return trim_right(line, " \t\r");
 }
 
-// Whether `word` is made of fence characters only (`-`, `=`, `_`, `~`, `#`, `+`, `/` and `*`) and is at least three long.
+// Whether `word` is made of rule characters only (`-`, `=`, `_`, `~`, `#`, `+`, `/` and `*`) and is at least three long.
+//
+// Three is the shortest run that is a rule: `--` is a dash, `==` a comparison, `**` bold or a pointer to a pointer
+// and `//` a path, while `---` is already a Markdown rule.
 ge_is_fence_word :: (word: string) -> bool {
     if word.count < 3 return false;
 
@@ -78,26 +81,64 @@ ge_is_fence_word :: (word: string) -> bool {
     return true;
 }
 
-// `text`, a trimmed line of a comment, without the fence a header draws around its section titles: `/*-**** Title ****/`
-// leaves `Title`. A line that is only a fence, or the `*` and `**` left of `/***` and `***/` once their markers are cut,
-// is empty.
-ge_strip_comment_fences :: (text: string) -> string {
-    if !text.count return text;
+// Whether `byte` separates the words of a line of a comment.
+ge_is_comment_space :: (byte: u8) -> bool {
+    return byte == #char " " || byte == #char "\t";
+}
+
+// The part of `text`, a trimmed line of a comment, that is left once the fence a header draws around its section
+// titles is cut off: the bounds `low` and `high` of the title, which are `0` and `text.count` when there is no fence.
+//
+// A fence is a run of rule characters (see [ge_is_fence_word]) that stands alone as the first or the last word of the
+// line. A line that is only a fence, or the `*` and `**` left of `/***` and `***/` once their markers are cut, has
+// nothing left. A run inside the text, or part of a word (`AddFont***`, `---->`), belongs to the text.
+ge_fence_bounds :: (text: string) -> low: int, high: int {
+    if !text.count return 0, 0;
 
     stars := true;
     for c: text if c != #char "*" stars = false;
 
-    if stars || ge_is_fence_word(text) return "";
+    if stars || ge_is_fence_word(text) return text.count, text.count;
 
-    result := text;
-    space := find_index_from_left(result, #char " ");
+    low := 0;
+    high := text.count;
 
-    if space > 0 && ge_is_fence_word(slice(result, 0, space)) result = trim_left(slice(result, space, result.count - space));
+    word_end := 0;
 
-    space = find_index_from_right(result, #char " ");
-    if space > 0 && ge_is_fence_word(slice(result, space + 1, result.count - space - 1)) result = trim_right(slice(result, 0, space));
+    while word_end < text.count && !ge_is_comment_space(text[word_end]) word_end += 1;
 
-    return result;
+    word_start := text.count;
+    while word_start > 0 && !ge_is_comment_space(text[word_start - 1]) word_start -= 1;
+
+    // A line of one word has no title between fences.
+    if word_end < text.count {
+        if ge_is_fence_word(slice(text, 0, word_end)) {
+            low = word_end;
+            while low < text.count && ge_is_comment_space(text[low]) low += 1;
+        }
+
+        if word_start >= low && ge_is_fence_word(slice(text, word_start, text.count - word_start)) {
+            high = word_start;
+            while high > low && ge_is_comment_space(text[high - 1]) high -= 1;
+        }
+    }
+
+    return low, high;
+}
+
+// `text`, a trimmed line of a comment, without its fence (see [ge_fence_bounds]), and with every stretch of spaces and
+// tabs between its words a single space.
+//
+//     ge_strip_comment_fences("-**** Title ****")           // "Title"
+//     ge_strip_comment_fences("*******\tCreation\t*******")   // "Creation"
+//     ge_strip_comment_fences("a ---- b")                   // "a ---- b"
+ge_strip_comment_fences :: (text: string) -> string {
+    low, high := ge_fence_bounds(text);
+    result := slice(text, low, max(high - low, 0));
+
+    if !contains(result, "\t") return result;
+
+    return replace(result, "\t", " ");
 }
 
 // Whether `text`, a trimmed line of a comment, ends with the `*` of the right edge of a box: a star after a space.

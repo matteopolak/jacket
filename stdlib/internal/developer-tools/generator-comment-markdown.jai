@@ -1415,6 +1415,10 @@ ge_cs_line :: (state: *Comment_State, bodies: [] string, index: int, blocks: boo
         previous_blank = true;
     }
 
+    // A title indented by a tab after `//` is a line of text, not code, when a fence is drawn around it.
+    low, high := ge_fence_bounds(text);
+    if code_indent && !state.fenced && !state.code && (low > 0 || high < text.count) code_indent = false;
+
     // The decoration of a header's section titles carries no text, and would be joined to the line next to it.
     if !state.code && !state.fenced && !(code_indent && previous_blank) {
         plain := ge_strip_comment_fences(text);
@@ -1507,6 +1511,35 @@ ge_comment_markdown :: (raw: string, width: int, blocks: bool) -> string {
     ge_cs_end_see(*state);
     ge_cs_flush(*state);
 
-    // Ignore delimiter-only edge lines, not meaningful empty lines within the doc.
-    return trim(builder_to_string(*state.output), "\n\r");
+    return ge_collapse_blank_lines(builder_to_string(*state.output));
+}
+
+// `text` with no empty line at its start or end and never more than one empty line in a row, fenced code included.
+// A line of only spaces is empty.
+//
+//     ge_collapse_blank_lines("\n\na\n\n\n\nb\n\n")   // "a\n\nb"
+ge_collapse_blank_lines :: (text: string) -> string {
+    result: String_Builder;
+    previous_blank := true;
+    pending := false;
+
+    for raw: split(text, "\n") {
+        line := trim_right(raw, " \t\r");
+
+        if !line.count {
+            // A blank line is written when the next line with text arrives, so none ends the text.
+            if !previous_blank pending = true;
+            previous_blank = true;
+            continue;
+        }
+
+        if pending append(*result, "\n");
+        if builder_string_length(*result) append(*result, "\n");
+
+        append(*result, line);
+        pending = false;
+        previous_blank = false;
+    }
+
+    return builder_to_string(*result);
 }

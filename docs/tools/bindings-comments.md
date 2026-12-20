@@ -182,6 +182,9 @@ Tags end in a colon (`@description:`), arguments are `name ::` entries under `@i
 | `\defgroup`, `\ingroup`, `\name` and `@name Title`, `\file`, `\author`, `\fn`, `\struct`, `@section:`, `@order:` and the like | dropped, with the paragraph of the tag that names a place or a declaration |
 | a line only of `name() :` | dropped: it names the declaration below |
 | a banner, a separator (`////`, `----`, `****`), a box's edge, the `*` column | dropped |
+| a run of three or more `-`, `=`, `_`, `~`, `#`, `+`, `/` or `*` that is the first or last word of a line, with spaces or tabs around it (`*******<tab>Title<tab>*******`) | dropped; a shorter run (`--`, `==`, `**argv`), a run inside the text or in a word (`AddFont***`, `---->`) and a table's `\| --- \|` row stay |
+| tabs between words | one space |
+| empty lines in a row | one, code fences included; none at the start or end of a comment |
 | a license or copyright notice, including LLVM's file header (`Part of the LLVM Project, under the Apache License`, `SPDX-License-Identifier`) | the whole comment is dropped |
 | an empty comment | no comment |
 
