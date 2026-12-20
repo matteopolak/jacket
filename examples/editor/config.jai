@@ -4,7 +4,7 @@
 
 Config :: struct @json(default) {
     font_size: float; // points; 0 is the theme's code size
-    theme: string = "dark";
+    theme: string = DEFAULT_THEME_ID; // the id of a bundled theme; "dark" and "light" from earlier versions still work
     tab_width: int = 4;
     line_numbers: bool = true;
     layout: string; // the dock's panes, as the dock saves them

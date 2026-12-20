@@ -1,28 +1,23 @@
-// Syntax colouring for Jai source, one line at a time: comments, strings, numbers, keywords,
-// directives and the names declared with `::`. It is a lexical approximation (a block comment or a
-// multi-line string that spans lines is coloured only on the line it starts), which is what a
-// small editor needs; the language server would give exact tokens.
+// Syntax colouring for Jai source, one line at a time: comments, strings, numbers, keywords, directives,
+// notes, operators and the names declared with `::`, each in the colour the theme gives its role. It is a
+// lexical approximation (a block comment or a multi-line string that spans lines is coloured only on the
+// line it starts), which is what a small editor needs; the language server would give exact tokens.
 
-COMMENT_COLOR :: hex(0x6A9955FF);
-STRING_COLOR :: hex(0xCE9178FF);
-NUMBER_COLOR :: hex(0xB5CEA8FF);
-KEYWORD_COLOR :: hex(0xC586C0FF);
-DIRECTIVE_COLOR :: hex(0x9CDCFEFF);
-TYPE_COLOR :: hex(0x4EC9B0FF);
-DECLARATION_COLOR :: hex(0xDCDCAAFF);
-
-KEYWORDS :: string.["if", "else", "then", "for", "while", "return", "break", "continue", "case", "defer", "using", "cast", "xx", "struct", "enum", "enum_flags", "union", "inline", "remove", "push_context", "true", "false", "null", "it", "it_index", "context", "ifx", "size_of", "type_of", "initializer_of", "#run", "#insert"];
+KEYWORDS :: string.["if", "else", "then", "for", "while", "return", "break", "continue", "case", "defer", "using", "cast", "xx", "struct", "enum", "enum_flags", "union", "inline", "remove", "push_context", "it", "it_index", "context", "ifx", "size_of", "type_of", "initializer_of"];
+CONSTANT_NAMES :: string.["true", "false", "null"];
 TYPE_NAMES :: string.["int", "float", "float32", "float64", "bool", "string", "void", "u8", "u16", "u32", "u64", "s8", "s16", "s32", "s64", "Type", "Any", "Code"];
+TYPE_DECLARATIONS :: string.["struct", "enum", "enum_flags", "union"];
 
 // The procedure the editor widget calls for each visible line.
 highlight_jai :: (line: string, spans: *[..] Highlight_Span) {
+    t := theme();
     i := 0;
 
     while i < line.count {
         c := line.data[i];
 
         if c == #char "/" && i + 1 < line.count && line.data[i + 1] == #char "/" {
-            array_add(spans, .{ i, line.count, to_linear(COMMENT_COLOR) });
+            array_add(spans, .{ i, line.count, t.syntax_comment });
             return;
         }
 
@@ -35,7 +30,7 @@ highlight_jai :: (line: string, spans: *[..] Highlight_Span) {
             }
 
             end = min(end + 1, line.count);
-            array_add(spans, .{ i, end, to_linear(STRING_COLOR) });
+            array_add(spans, .{ i, end, t.syntax_string });
             i = end;
             continue;
         }
@@ -44,20 +39,30 @@ highlight_jai :: (line: string, spans: *[..] Highlight_Span) {
             end := i + 1;
             while end < line.count && (is_word(line.data[end]) || line.data[end] == #char ".") end += 1;
 
-            array_add(spans, .{ i, end, to_linear(NUMBER_COLOR) });
+            array_add(spans, .{ i, end, t.syntax_number });
             i = end;
             continue;
         }
 
-        if c == #char "#" || is_word(c) {
+        if c == #char "#" || c == #char "@" || is_word(c) {
             end := i + 1;
             while end < line.count && is_word(line.data[end]) end += 1;
 
             word := string.{ end - i, line.data + i };
-            color := word_color(word, line, end);
 
-            if color.a > 0 array_add(spans, .{ i, end, color });
+            add_span(spans, i, end, word_color(t, word, line, end), t);
 
+            i = end;
+            continue;
+        }
+
+        if operator_char(c) || punctuation_char(c) {
+            symbol := operator_char(c);
+            end := i + 1;
+
+            while end < line.count && operator_char(line.data[end]) == symbol && (symbol || punctuation_char(line.data[end])) end += 1;
+
+            add_span(spans, i, end, ifx symbol then t.syntax_operator else t.syntax_punctuation, t);
             i = end;
             continue;
         }
@@ -76,19 +81,54 @@ is_word :: (c: u8) -> bool {
     return number_char(c) || (c >= #char "a" && c <= #char "z") || (c >= #char "A" && c <= #char "Z") || c == #char "_" || c >= 0x80;
 }
 
-word_color :: (word: string, line: string, end: int) -> Color {
-    for KEYWORDS if it == word return to_linear(KEYWORD_COLOR);
-    for TYPE_NAMES if it == word return to_linear(TYPE_COLOR);
+operator_char :: (c: u8) -> bool {
+    return c == #char "+" || c == #char "-" || c == #char "*" || c == #char "/" || c == #char "%" || c == #char "=" || c == #char "<" || c == #char ">" || c == #char "!" || c == #char "&" || c == #char "|" || c == #char "^" || c == #char "~" || c == #char "?" || c == #char ":";
+}
 
-    if word.data[0] == #char "#" return to_linear(DIRECTIVE_COLOR);
+punctuation_char :: (c: u8) -> bool {
+    return c == #char "(" || c == #char ")" || c == #char "[" || c == #char "]" || c == #char "{" || c == #char "}" || c == #char ";" || c == #char "," || c == #char ".";
+}
 
-    // `name :: ...` and `name := ...` declare something.
+// A span for `[from, to)`, except in the colour of plain text, which the widget already draws.
+add_span :: (spans: *[..] Highlight_Span, from: int, to: int, color: Color, t: *Theme) {
+    if color.a > 0 && color != t.text array_add(spans, .{ from, to, color });
+}
+
+// The colour of a word, or a transparent colour for one with no role of its own.
+word_color :: (t: *Theme, word: string, line: string, end: int) -> Color {
+    if word.data[0] == #char "#" return ifx word.count > 1 then t.syntax_directive else Color.{};
+    if word.data[0] == #char "@" return ifx word.count > 1 then t.syntax_decorator else Color.{};
+
+    for KEYWORDS if it == word return t.syntax_keyword;
+    for CONSTANT_NAMES if it == word return t.syntax_constant;
+    for TYPE_NAMES if it == word return t.syntax_type;
+
+    // `name :: ...` declares a procedure, a type or a constant, and `name := ...` a variable.
     rest := end;
     while rest < line.count && line.data[rest] == #char " " rest += 1;
 
-    if rest + 1 < line.count && line.data[rest] == #char ":" && (line.data[rest + 1] == #char ":" || line.data[rest + 1] == #char "=") {
-        return to_linear(DECLARATION_COLOR);
+    if rest + 1 < line.count && line.data[rest] == #char ":" {
+        if line.data[rest + 1] == #char "=" return t.syntax_variable;
+
+        if line.data[rest + 1] == #char ":" return declared_color(t, line, rest + 2);
     }
 
-    return .{};
+    return t.syntax_variable;
+}
+
+// The colour of a name declared with `::`, from what follows the colons.
+declared_color :: (t: *Theme, line: string, from: int) -> Color {
+    at := from;
+    while at < line.count && line.data[at] == #char " " at += 1;
+
+    if at < line.count && line.data[at] == #char "(" return t.syntax_function;
+
+    end := at;
+    while end < line.count && is_word(line.data[end]) end += 1;
+
+    word := string.{ end - at, line.data + at };
+
+    for TYPE_DECLARATIONS if it == word return t.syntax_type;
+
+    return t.syntax_constant;
 }

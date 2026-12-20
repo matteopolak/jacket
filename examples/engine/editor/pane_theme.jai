@@ -1,5 +1,5 @@
 // The theme editor: every colour, size and spacing of the UI theme as a widget, applied live to
-// every window; presets; and saving and loading the theme as JSON.
+// every window; the bundled themes and presets; and saving and loading the theme as JSON.
 
 // Remembers what the theme pane should say (an owned copy of `text`).
 set_theme_status :: (ed: *Editor, text: string) {
@@ -28,6 +28,15 @@ set_theme_value :: (ed: *Editor, value: Theme, label_text: string) -> bool {
 // Switches to one of the built-in themes.
 theme_preset :: (ed: *Editor, mode: Theme_Mode) {
     set_theme_value(ed, editor_theme(mode), "Theme preset");
+}
+
+// Switches to a bundled theme: its colours, with the sizes of the current theme. Returns false for an unknown id.
+theme_bundled :: (ed: *Editor, id: string) -> bool {
+    theme, found := bundled_theme(id, ed.theme);
+
+    if !found return false;
+
+    return set_theme_value(ed, theme, "Theme");
 }
 
 // Writes the theme as JSON to a file. Returns false if the file cannot be written.
@@ -71,6 +80,37 @@ Preset_Pick :: struct {
     mode: Theme_Mode;
 }
 
+Theme_Pick :: struct {
+    ed: *Editor;
+    id: string;
+}
+
+// How many theme buttons share a row of the pane.
+THEMES_PER_ROW :: 3;
+
+// The bundled themes as rows of buttons.
+theme_buttons :: (ed: *Editor) {
+    themes := bundled_themes();
+    rows := (themes.count + THEMES_PER_ROW - 1) / THEMES_PER_ROW;
+
+    for line: 0..rows - 1 {
+        for row(.{ gap = 4 }) {
+            for column: 0..THEMES_PER_ROW - 1 {
+                at := line * THEMES_PER_ROW + column;
+
+                if at >= themes.count continue;
+
+                pick := scoped_new(Theme_Pick);
+                pick.ed = ed;
+                pick.id = themes[at].id;
+                button(themes[at].name, .{ grow = 1, on_click = handler(pick, (pick: *Theme_Pick) {
+                    theme_bundled(pick.ed, pick.id);
+                }) });
+            }
+        }
+    }
+}
+
 // Builds the theme pane.
 build_theme_pane :: (ed: *Editor) {
     t := theme();
@@ -78,14 +118,16 @@ build_theme_pane :: (ed: *Editor) {
     for scroll(.{ grow = 1 }) {
         for column(.{ gap = 8, padding = 8 }) {
             for section_card() {
-                section_header("Preset", .MATERIAL, t.text_muted);
+                section_header("Theme", .MATERIAL, t.text_muted);
 
                 for section_body() {
-                    for row(.{ gap = 4 }) {
-                        names := string.["Dark", "Light", "Midnight", "Contrast"];
-                        modes := Theme_Mode.[.DARK, .LIGHT, .MIDNIGHT, .HIGH_CONTRAST];
+                    theme_buttons(ed);
 
-                        for 0..3 {
+                    for row(.{ gap = 4 }) {
+                        names := string.["Midnight", "Contrast"];
+                        modes := Theme_Mode.[.MIDNIGHT, .HIGH_CONTRAST];
+
+                        for 0..1 {
                             pick := scoped_new(Preset_Pick);
                             pick.ed = ed;
                             pick.mode = modes[it];

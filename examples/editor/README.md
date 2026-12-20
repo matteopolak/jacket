@@ -20,9 +20,26 @@ jaic examples/editor/main.jai -exe "$T/editor"
 `Extensions/Args` handles the optional path, `--smoke`, and `--help`. Put `jailsp` on `PATH` or set
 `JAI_EDITOR_SERVER` to its absolute path (`off` disables it). `JAIC_STDLIB` is inherited by the
 server. `JAI_EDITOR_CONFIG` overrides `~/.jai-editor.json`; settings include font size, tab width,
-theme, line numbers and the dock layout. A font size of 0 (the default) uses the theme's code size.
+theme (see [Color themes](#color-themes)), line numbers and the dock layout. A font size of 0 (the default) uses the theme's code size.
 The config path is copied into owned storage across frames.
 `JAI_UI_FONT` selects the proportional face; code uses the MONO slot.
+
+## Color themes
+
+Run "Preferences: Color Theme" from the command palette to choose a theme. The list shows each theme as the highlight
+moves through it; Enter keeps one and writes its id to `theme` in the configuration file, and Escape puts back the
+saved theme. Nothing restarts. The themes are the ones `Extensions/UI` bundles: `jacket-dark` (the default),
+`jacket-light`, `catppuccin-mocha`, `catppuccin-latte`, `dracula`, `nord`, `gruvbox-dark`, `tokyo-night`, `one-dark`,
+`solarized-dark` and `solarized-light`; an unknown `theme` value gives the default, and `dark` and `light` from earlier
+versions still mean the two Jacket themes. Source colours come from the theme's code roles (`syntax_keyword`,
+`syntax_string` and the rest), so every theme colours the same tokens.
+
+For a picture in a given theme, set `EDITOR_SMOKE_THEME` to its id beside the usual smoke variables:
+
+```sh
+EDITOR_SMOKE_GPU=1 EDITOR_SMOKE_THEME=nord EDITOR_SMOKE_OPEN=examples/editor/theme.jai \
+  EDITOR_SMOKE_SHOT=nord.png "$T/editor" --smoke
+```
 
 ## Keys and menus
 

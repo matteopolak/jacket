@@ -315,6 +315,32 @@ editor_ui_theme_round_trips_and_applies :: (t: *Test) {
     expect(theme_load(rig.ed, owned_scratch_path(t, "no_such_theme.json")) != "");
 } @test
 
+editor_ui_applies_a_bundled_theme_from_its_pane :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    dock_select(rig.ed.dock, "theme");
+    frame_all(*rig.ui);
+
+    nord, _ := bundled_theme("nord", rig.ed.theme);
+
+    expect(rig.ui.theme_value.background != nord.background);
+    click(*rig.ui, find_label(*rig.ui, "Nord"));
+    frame_all(*rig.ui);
+    expect_equal(rig.ui.theme_value.background, nord.background);
+    expect_equal(rig.ui.theme_value.syntax_keyword, nord.syntax_keyword);
+    expect_equal(rig.ui.theme_value.font_size, rig.ed.theme.font_size); // the sizes stay
+
+    // A bundled theme is one undo step.
+    undo(rig.ed);
+    frame_all(*rig.ui);
+    expect(rig.ui.theme_value.background != nord.background);
+
+    expect(!theme_bundled(rig.ed, "no-such-theme"));
+} @test
+
 editor_ui_dock_layout_round_trips :: (t: *Test) {
     rig: Editor_Rig;
 

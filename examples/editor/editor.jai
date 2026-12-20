@@ -28,6 +28,7 @@ Fmt :: #import "Extensions/Jai_Format";
 Re :: #import "Extensions/Regex";
 
 #load "config.jai";
+#load "theme.jai";
 #load "highlight.jai";
 #load "language.jai";
 #load "native.jai";
@@ -121,6 +122,7 @@ Editor :: struct {
     trash_folder: string; // where deleted files go; empty is the system's trash (tests name a folder)
     menu_actions: [32] Menu_Action; // what the menu bar's items of the native model run
     palette_runs: [EDITOR_COMMANDS.count] Palette_Run;
+    theme_picks: [MAX_THEMES] Theme_Pick; // what the theme picker's lines run
     terminal: Term.Session; // the integrated terminal's shell and screen
     terminal_started: bool;
     terminal_ended: bool; // its shell exited: the next use starts another
@@ -188,7 +190,7 @@ open_editor :: (ed: *Editor, ui: *UI_State, root: string, file: string = "", lan
     ed.config_file = copy_string(config_path());
     ed.config = load_config(ed.config_file);
     ed.root = copy_string(root);
-    set_theme(editor_theme(ifx ed.config.theme == "light" then Theme_Mode.LIGHT else Theme_Mode.DARK));
+    set_theme(saved_theme(ed.config.theme));
     init_state(ed);
 
     ed.watcher_initialized = init(*ed.watcher, on_file_change, ed);

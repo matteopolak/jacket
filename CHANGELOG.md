@@ -15,11 +15,13 @@ Incremental builds in plain folders.
 - `Extensions/UI` has `editor_theme`, `small_size` and `caption_size`: the scaled theme and text sizes the editors use.
 - `Extensions/UI` themes have roles for surfaces, the sixteen terminal colours and code colours (`syntax_color`, `syntax_role`).
 - `Extensions/UI` bundles nine colour themes, listed by `bundled_themes` and read with `bundled_theme`.
+- `Palette_Command.on_preview` runs when the command is highlighted, so a palette can preview a choice.
 - `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
 - `Extensions/UI` has `command_palette`, tree rows with icons and chevrons (`List_Item_Options.icon`, `disclosure`), `file_icon` and `icon_tint`.
 
 #### Tools and editors
 
+- The Jacket editor example and the engine editor switch between bundled colour themes at once.
 - The Jacket editor example has an integrated terminal panel.
 - The Jacket editor example looks like the engine editor: docked panes, activity bar, file icons, command palette, context menus.
 - `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.

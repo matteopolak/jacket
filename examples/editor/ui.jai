@@ -363,6 +363,9 @@ EDITOR_COMMANDS :: Editor_Command.[
     .{ label = "Reset Layout", run = (ed: *Editor) {
         reset_layout(ed);
     } },
+    .{ label = "Preferences: Color Theme", icon = .GEAR, run = (ed: *Editor) {
+        open_theme_picker(ed);
+    } },
 ];
 
 // What a line of the palette runs.

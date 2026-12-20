@@ -304,6 +304,11 @@ run_smoke :: (gpu_frame: bool = false) {
         // The picture's session must not write the user's settings.
         free(shown.config_file.data);
         shown.config_file = "";
+
+        // EDITOR_SMOKE_THEME names the bundled theme to draw it in, such as "catppuccin-mocha".
+        picture_theme := environment_variable("EDITOR_SMOKE_THEME");
+        if picture_theme.count check(choose_theme(*shown, picture_theme), "the picture's theme is a bundled theme");
+
         mount(*gpu, *shown, build);
 
         // A few frames: the widgets that appear with a document are built by the frame after it opens.
