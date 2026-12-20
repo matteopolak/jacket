@@ -36,6 +36,12 @@ pub fn decoration(body: &str) -> bool {
     body.len() >= 4 && body.chars().all(|c| "/=*~#_-+".contains(c))
 }
 
+/// A stdlib citation line (`Sources: [@talk, 1:02:03]`): provenance for maintainers, not
+/// documentation for readers. Every doc-comment reader leaves these lines out.
+pub fn citation(body: &str) -> bool {
+    body.trim_start().starts_with("Sources: [@")
+}
+
 /// Whether `at` can be sliced at in `text`. Offsets come from a compile of the text as it was
 /// (completion data, an index built before an edit), so one can lie past the end or inside a
 /// character once the text has changed; every entry point answers nothing for such an offset.
@@ -444,6 +450,11 @@ fn trailing_in(t: &Trivia, at: usize) -> Option<String> {
         .comment_after(at)
         .filter(|c| c.kind == CommentKind::Line)?;
     let body = t.bodies(comment).pop()?.text;
+
+    if citation(body) {
+        return None;
+    }
+
     let code = t.text[at..Trivia::start(comment)].trim_end();
 
     if code.contains('{') {
@@ -686,6 +697,7 @@ fn header_parameters(t: &Trivia, open: usize) -> Vec<(String, String)> {
                 .into_iter()
                 .flat_map(|c| t.bodies(c))
                 .map(|b| b.text)
+                .filter(|b| !citation(b))
                 .collect()
         };
         let from = if line == open_line {
@@ -698,7 +710,7 @@ fn header_parameters(t: &Trivia, open: usize) -> Vec<(String, String)> {
             .filter(|c| c.kind == CommentKind::Line)
             .and_then(|c| t.bodies(c).pop())
             .map(|b| b.text)
-            .filter(|b| !b.trim().is_empty());
+            .filter(|b| !b.trim().is_empty() && !citation(b));
 
         for (k, (name, _)) in named[at..at + count].iter().enumerate() {
             let mut parts: Vec<&str> = Vec::new();
