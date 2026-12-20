@@ -162,6 +162,22 @@ if [ "$RUNNER_OS" = "Linux" ]; then
   # asks only for glibc versions the oldest supported system has.
   python3 "$GITHUB_WORKSPACE/tools/ci/check_glibc_floor.py" "$GITHUB_WORKSPACE/$PACKAGE_DIR"
 fi
+# A packaged build never reads the stdlib of the checkout it was built from: a lone copy of jaic,
+# with no stdlib beside it, fails and does not name the checkout.
+lone="$RUNNER_TEMP/lone-jaic"
+mkdir -p "$lone"
+cp "$jaic" "$lone/jaic$exe"
+set +e
+(cd "$work" && env -u JAIC_STDLIB "$lone/jaic$exe" -print_stdlib > lone.out 2>&1)
+status=$?
+set -e
+sed 's|\\|/|g' "$work/lone.out" > "$work/lone.norm"
+cat "$work/lone.norm"
+test "$status" != 0
+grep -q "cannot find the standard library" "$work/lone.norm"
+if grep -qF "${GITHUB_WORKSPACE//\\//}" "$work/lone.norm"; then
+  echo "the packaged jaic names the checkout it was built from"; exit 1
+fi
 # Installed the usual way: unpacked elsewhere and linked from a bin folder. The stdlib is
 # found beside the real executable, never in a checkout.
 if [ "$RUNNER_OS" != "Windows" ]; then

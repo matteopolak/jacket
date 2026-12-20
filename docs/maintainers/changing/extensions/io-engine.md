@@ -38,5 +38,5 @@ The shared-port test keeps the first worker's port-zero listener open while it p
 Unexpected setup, accept, read or write errors emit at most `PORT_DIAGNOSTIC_LIMIT` (32) `IO_PORT_FAILURE` rows, with final port, acceptance and failure counts if an operation or final check fails. Successful runs stay quiet. The helper and limit live beside the shared-port test in `tests/support/suite.jai`; change them there when adding a failure stage. Run the check with:
 
 ```sh
-JAIC_STDLIB=$PWD/stdlib jacket test --path stdlib/Extensions/Io --no-doc --exact backends --interp
+jacket test --path stdlib/Extensions/Io --no-doc --exact backends --interp
 ```

@@ -59,7 +59,7 @@ Locally, `PYTHONPATH=tools python3 tools/bench/gate.py --update --baseline /tmp/
 A fixed workload hides a quadratic term: at a few thousand lines it is noise, in a large project it is a minute. `tools/bench/scaling.py` runs each shape of `tools/bench/scalegen.py` at four sizes (N, 2N, 4N, 8N) and a small floor size, counts the instructions each run executes, and fails when the cost grows faster than the size.
 
 ```
-PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/scaling.py --jaic target/release/jaic
+PYTHONPATH=tools python3 tools/bench/scaling.py --jaic target/release/jaic
 ```
 
 - `--list` shows the shapes, sizes and limits; `--shape NAME` (repeatable) runs some; `-v` prints every size's cost.

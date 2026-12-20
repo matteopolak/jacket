@@ -150,13 +150,13 @@ CI runs it on the debug `jailsp` over 3,000 lines, 25,000 lines and 60,000 lines
 
 ```sh
 cargo build --release -p jai-language-server --bin jailsp
-PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py --server target/release/jailsp 25000x6 150000x36
+PYTHONPATH=tools python3 tools/bench/lsp_editor.py --server target/release/jailsp 25000x6 150000x36
 ```
 
 CI's debug run:
 
 ```sh
 cargo build -p jai-language-server --bin jailsp
-PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py --server target/debug/jailsp \
+PYTHONPATH=tools python3 tools/bench/lsp_editor.py --server target/debug/jailsp \
   --rounds 2 --base-mib 350 --mib-per-kloc 12 3000 25000 60000x12
 ```

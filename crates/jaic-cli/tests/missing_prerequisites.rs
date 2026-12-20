@@ -26,6 +26,43 @@ fn a_missing_standard_library_names_the_variable_that_fixes_it() {
     assert!(text.contains("JAIC_STDLIB"), "{text}");
 }
 
+/// A `jaic` built from this checkout reads the checkout's `stdlib/` with `JAIC_STDLIB` unset,
+/// wherever it runs from.
+#[test]
+fn a_source_build_finds_the_checkouts_stdlib_without_jaic_stdlib() {
+    let dir = TempDir::new("source-stdlib");
+
+    std::fs::write(
+        dir.join("hello.jai"),
+        "#import \"Basic\";\nmain :: () { print(\"hello\\n\"); }\n",
+    )
+    .unwrap();
+    let printed = test_support::jaic!()
+        .arg("-print_stdlib")
+        .current_dir(&dir)
+        .env_remove("JAIC_STDLIB")
+        .output()
+        .unwrap();
+
+    assert!(printed.status.success(), "{printed:?}");
+    assert_eq!(
+        std::fs::canonicalize(String::from_utf8_lossy(&printed.stdout).trim()).unwrap(),
+        test_support::repo::stdlib()
+    );
+    let run = test_support::jaic!()
+        .args(["hello.jai", "-interp"])
+        .current_dir(&dir)
+        .env_remove("JAIC_STDLIB")
+        .output()
+        .unwrap();
+
+    assert!(run.status.success(), "{run:?}");
+    assert!(
+        String::from_utf8_lossy(&run.stdout).contains("hello"),
+        "{run:?}"
+    );
+}
+
 /// `jacket run` learns where the executable went from `JAIC_REPORT_EXE`; a report that cannot be
 /// written fails the build, so the caller never runs an older program.
 #[cfg(feature = "llvm")]

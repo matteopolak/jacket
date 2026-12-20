@@ -58,7 +58,7 @@ To extend a codec, add a regression and the full corpus first, then update the p
 [`jpeg_bench.jai`](../../../stdlib/Extensions/Image/benches/jpeg_bench.jai) compares complete decode, allocation and free work against the pinned stb build with equal requested channel counts, on deterministic one- and twelve-megapixel workloads (baseline, progressive, grayscale and restart cases generated through native stb and `cjpeg`). Build the native providers first, and time in a quiet window, never alongside a compile.
 
 ```sh
-JAIC_NATIVE_LIBS=target/native-libs/macos-arm64 JAIC_STDLIB=stdlib \
+JAIC_NATIVE_LIBS=target/native-libs/macos-arm64 \
   jacket bench --path stdlib/Extensions/Image jpeg_
 ```
 

@@ -12,7 +12,7 @@ Tests in `stdlib/Basic/tests/`:
 - `flat-pool-debugging.jai` and `pool-debugging.jai`: reset, release and block tracking.
 
 ```sh
-JAIC_STDLIB="$PWD/stdlib" jacket test --path stdlib/Basic --exact zero-size-pool-debugging --interp
+jacket test --path stdlib/Basic --exact zero-size-pool-debugging --interp
 ```
 
 ## What it relies on

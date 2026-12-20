@@ -260,12 +260,20 @@ impl CanonCache {
     }
 }
 
-/// The standard library directory for a native `jaic`, `jailsp` or `jailint`: `JAIC_STDLIB`,
-/// else `stdlib/` next to the executable (release archives). "Next to the executable" is checked
-/// both where it was started from and, through symlinks, where it really is: an archive unpacked
-/// into `/opt` and linked from `~/bin` finds `/opt/.../stdlib` (macOS reports the symlink's path as
-/// the executable). When neither has one, the answer is the folder next to the executable, which
-/// [`crate::missing_stdlib`] then reports. Development and test builds set `JAIC_STDLIB`.
+/// The standard library directory for a native `jaic`, `jailsp`, `jailint` or `jacket`, first
+/// match wins:
+///
+/// 1. `JAIC_STDLIB`.
+/// 2. `stdlib/` next to the executable (release archives). This is checked both where the
+///    executable was started from and, through symlinks, where it really is: an archive unpacked
+///    into `/opt` and linked from `~/bin` finds `/opt/.../stdlib` (macOS reports the symlink's
+///    path as the executable).
+/// 3. The `stdlib/` of the source tree the binary was built from, see [`source_stdlib`]. Only
+///    builds made from a checkout have one, so `cargo build` output runs from any target folder
+///    and any working directory.
+///
+/// When none has a library, the answer is the source tree's folder for a source build and the
+/// folder next to the executable otherwise, which [`crate::missing_stdlib`] then reports.
 ///
 /// ```
 /// let dir = jaic_syntax::default_stdlib_dir();
@@ -277,20 +285,62 @@ pub fn default_stdlib_dir() -> PathBuf {
     }
 
     let Ok(exe) = std::env::current_exe() else {
-        return PathBuf::from("stdlib");
+        return source_stdlib().unwrap_or_else(|| PathBuf::from("stdlib"));
     };
     let real = std::fs::canonicalize(&exe).ok();
-    let beside = |exe: &Path| exe.parent().map(|dir| dir.join("stdlib"));
-    let expected = beside(&exe).unwrap_or_else(|| PathBuf::from("stdlib"));
-
-    [Some(exe), real]
+    let beside = [Some(exe), real]
         .into_iter()
         .flatten()
-        .filter_map(|exe| beside(&exe))
-        .find(|dir| {
-            dir.is_dir() && crate::find_preload(&crate::filesystem::NativeFs, dir).is_some()
-        })
-        .unwrap_or(expected)
+        .filter_map(|exe| exe.parent().map(|dir| dir.join("stdlib")))
+        .collect::<Vec<_>>();
+
+    choose_stdlib(&beside, source_stdlib(), &|dir| {
+        dir.is_dir() && crate::find_preload(&crate::filesystem::NativeFs, dir).is_some()
+    })
+}
+
+/// The folder a binary reads when `JAIC_STDLIB` is unset: the first of `beside` that is
+/// `usable`, then `source`, else `source` itself (so the error names the source tree) or the
+/// first of `beside`.
+fn choose_stdlib(
+    beside: &[PathBuf],
+    source: Option<PathBuf>,
+    usable: &dyn Fn(&Path) -> bool,
+) -> PathBuf {
+    beside
+        .iter()
+        .chain(source.as_ref())
+        .find(|dir| usable(dir))
+        .cloned()
+        .or(source)
+        .or_else(|| beside.first().cloned())
+        .unwrap_or_else(|| PathBuf::from("stdlib"))
+}
+
+/// The `stdlib/` folder of the source tree this binary was built from, which is where a build
+/// made from a checkout finds its library without `JAIC_STDLIB`. A packaged release is built
+/// with `JACKET_PACKAGED_BUILD` set (`tools/dev/build_pgo.py`) and has none: its library is the
+/// folder in its archive, never a path from the machine that built it.
+///
+/// ```
+/// // A build of this repository from a checkout knows its library.
+/// if let Some(dir) = jaic_syntax::paths::source_stdlib() {
+///     assert!(dir.ends_with("stdlib"));
+/// }
+/// ```
+pub fn source_stdlib() -> Option<PathBuf> {
+    let packaged = option_env!("JACKET_PACKAGED_BUILD").is_some_and(|flag| !flag.is_empty());
+
+    source_stdlib_in(packaged, Path::new(env!("CARGO_MANIFEST_DIR")))
+}
+
+/// [`source_stdlib`] for the crate folder `manifest` (`<repo>/crates/<name>`).
+fn source_stdlib_in(packaged: bool, manifest: &Path) -> Option<PathBuf> {
+    if packaged {
+        return None;
+    }
+
+    manifest.ancestors().nth(2).map(|root| root.join("stdlib"))
 }
 
 /// Whether the last component of `path` starts with a dot.
@@ -554,6 +604,51 @@ mod tests {
         }
 
         assert_eq!(cache.0.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_source_build_names_its_checkout_and_a_packaged_build_none() {
+        let manifest = Path::new("/work/jacket/crates/jaic-syntax");
+
+        assert_eq!(
+            source_stdlib_in(false, manifest),
+            Some(PathBuf::from("/work/jacket/stdlib"))
+        );
+        assert_eq!(source_stdlib_in(true, manifest), None);
+    }
+
+    #[test]
+    fn the_library_is_found_beside_the_executable_then_in_the_source_tree() {
+        let beside = [
+            PathBuf::from("/opt/a/stdlib"),
+            PathBuf::from("/opt/b/stdlib"),
+        ];
+        let source = || Some(PathBuf::from("/src/stdlib"));
+        let all = |_: &Path| true;
+        let none = |_: &Path| false;
+        let only = |wanted: &'static str| move |dir: &Path| dir == Path::new(wanted);
+
+        // The archive's folder wins over the checkout, the real one over nothing.
+        assert_eq!(choose_stdlib(&beside, source(), &all), beside[0]);
+        assert_eq!(
+            choose_stdlib(&beside, source(), &only("/opt/b/stdlib")),
+            beside[1]
+        );
+        assert_eq!(
+            choose_stdlib(&beside, source(), &only("/src/stdlib")),
+            PathBuf::from("/src/stdlib")
+        );
+        // Nothing found: a source build reports its checkout, a packaged one the folder beside it.
+        assert_eq!(
+            choose_stdlib(&beside, source(), &none),
+            PathBuf::from("/src/stdlib")
+        );
+        assert_eq!(choose_stdlib(&beside, None, &none), beside[0]);
+        // A packaged build never reaches for a checkout, even one that exists.
+        assert_eq!(
+            choose_stdlib(&beside, None, &only("/src/stdlib")),
+            beside[0]
+        );
     }
 
     #[test]

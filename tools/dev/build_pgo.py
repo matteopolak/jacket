@@ -144,7 +144,9 @@ def run(cmd, env=None, cwd=ROOT, check=True, **kw):
 
 def build_env(target, environ, target_dir, flags):
     """The environment for a cargo build of `target` with extra rustc `flags`."""
-    env = dict(environ, CARGO_TARGET_DIR=str(target_dir))
+    # A packaged build finds its stdlib beside the executable, never in the checkout it was built
+    # from (crates/jaic-syntax/src/paths.rs, `source_stdlib`).
+    env = dict(environ, CARGO_TARGET_DIR=str(target_dir), JACKET_PACKAGED_BUILD="1")
     var = rustflags_var(target, env)
     env[var] = " ".join(f for f in [env.get(var, "")] + flags if f)
     if "msvc" not in target:

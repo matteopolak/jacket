@@ -9,6 +9,7 @@ Incremental builds in plain folders.
 #### Tools and editors
 
 - `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.
+- Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
 
 ### Fixed
 

@@ -17,7 +17,7 @@ RGB and RGBA decoded formats are accepted. Grayscale and grayscale-alpha outputs
 - Wasm also checks `Image.DEFAULT_MAX_PIXELS` (`1 << 26`) before allocating decoded pixels.
 - Native keeps its decoder's dimension checks and the bridge's integer-overflow checks.
 - No environment options change decoder routing.
-- `JAIC_STDLIB` selects this checkout's stdlib. Native execution requires stb in `JAIC_NATIVE_LIBS`.
+- Native execution requires stb in `JAIC_NATIVE_LIBS`.
 
 ## How pixels become an icon
 

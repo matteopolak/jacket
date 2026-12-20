@@ -25,6 +25,10 @@ class BuildEnvTests(unittest.TestCase):
         self.assertEqual(env["RUSTFLAGS"], "-Ctarget-cpu=native -Cprofile-use=a")
         self.assertNotIn("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS", env)
 
+    def test_packaged_builds_do_not_know_the_checkout_stdlib(self):
+        env = build_pgo.build_env("x86_64-unknown-linux-gnu", {}, "t", [])
+        self.assertEqual(env["JACKET_PACKAGED_BUILD"], "1")
+
     def test_c_code_is_not_instrumented(self):
         env = build_pgo.build_env("aarch64-apple-darwin", {"CFLAGS": "-O2"}, "t", ["-Cprofile-generate=p"])
         self.assertEqual(env["CFLAGS_aarch64_apple_darwin"], "-O2 -fno-profile-generate -fno-profile-use")

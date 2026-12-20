@@ -30,7 +30,7 @@ To add a recipe, give it a doc comment and a `[group(...)]`, keep the body to on
 
 ## Tests
 
-`cargo nextest run --profile ci`. Settings are in `.config/nextest.toml`, which lists tests left out because they need separately supplied sources; add to `default-filter` to skip another. Nextest does not run doctests, so `just test` runs `cargo test --doc` too. `.cargo/config.toml` sets `JAIC_STDLIB` to this checkout's `stdlib` for cargo-run tests, so the language server's stdio tests find a stdlib; a value already in the environment wins. The compiler and stdlib test tools are in [testing](testing.md).
+`cargo nextest run --profile ci`. Settings are in `.config/nextest.toml`, which lists tests left out because they need separately supplied sources; add to `default-filter` to skip another. Nextest does not run doctests, so `just test` runs `cargo test --doc` too. Binaries built from this checkout find its `stdlib/` themselves ([prelude selection](../compiler/prelude-selection.md)), so building and running need no `JAIC_STDLIB`. `.cargo/config.toml` still sets it for cargo-run tests, which read the path from the environment; a value already in the environment wins. The compiler and stdlib test tools are in [testing](testing.md).
 
 Each crate's integration tests build as one binary, `integration`, from `tests/main.rs`: every file in `tests/` is a module there, so the compiler is linked once per crate rather than once per file. The crates set `autotests = false`, so cargo no longer finds a new file by itself. Add it to `tests/main.rs`:
 
