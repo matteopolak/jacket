@@ -1169,6 +1169,89 @@ caret_popup :: (ui: *UI_State, edit: *Text_Edit, data: *$D, build: (*D), options
     return popup(ui, edit.caret_rect, data, build, opened);
 }
 
+// The byte offset of the text under a point of a `text_editor`, and whether the point is over text: inside the widget, right of
+// the line numbers and not past the end of its line. Hover popups use it to find the word under the pointer.
+//
+// - ui: the UI the editor is shown in.
+// - node: the node `text_editor` made.
+// - x: the horizontal position in window points.
+// - y: the vertical position in window points.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 100, system_fonts = true });
+// defer free(*ui);
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "hello world");
+// mount(*ui, *edit, (e: *Text_Edit) {
+//     text_editor(e);
+// });
+// frame(*ui);
+// node := find_role(*ui, .TEXT_EDITOR);
+// at := text_range_rect(*ui, node, 6, 11);
+// offset, over := text_offset_at(*ui, node, at.x + at.w / 2, at.y + at.h / 2);
+// assert(over && offset >= 6 && offset <= 11);
+// _, past := text_offset_at(*ui, node, 290, at.y + 2);
+// assert(!past);
+// ```
+text_offset_at :: (ui: *UI_State, node: *Node, x: float, y: float) -> offset: int, over_text: bool {
+    push_ui(ui);
+    defer pop_ui();
+
+    data := cast(*Editor_Data) node.paint_data;
+    edit := data.edit;
+    style := editor_text_style(ui, data.options);
+    metrics := font_metrics(*ui.text, style.font, style.size);
+    inner, gutter := editor_inner(ui, data, node);
+
+    text_x := x - inner.x - gutter + edit.scroll_x;
+    text_y := y - inner.y + edit.scroll_y;
+    line := clamp(cast(int) floor(text_y / metrics.line_height), 0, line_count(*edit.buffer) - 1);
+    text := line_text(*edit.buffer, line);
+    offset := line_start(*edit.buffer, line) + index_at_x(*ui.text, text, style, text_x);
+
+    over := contains(node.rect, x, y) && x >= inner.x + gutter && text_y >= 0 && text_x >= 0 && text_x <= text_width(*ui.text, text, style);
+
+    return offset, over;
+}
+
+// Where bytes `start` to `end` of one line of a `text_editor` are drawn, in window points; the rectangle of a word for a popup
+// to hang from. A range over several lines gives the first line's part.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 100, system_fonts = true });
+// defer free(*ui);
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "one\ntwo");
+// mount(*ui, *edit, (e: *Text_Edit) {
+//     text_editor(e);
+// });
+// frame(*ui);
+// first := text_range_rect(*ui, find_role(*ui, .TEXT_EDITOR), 0, 3);
+// second := text_range_rect(*ui, find_role(*ui, .TEXT_EDITOR), 4, 7);
+// assert(first.w > 0 && second.y > first.y);
+// ```
+text_range_rect :: (ui: *UI_State, node: *Node, start: int, end: int) -> UI_Rect {
+    push_ui(ui);
+    defer pop_ui();
+
+    data := cast(*Editor_Data) node.paint_data;
+    edit := data.edit;
+    style := editor_text_style(ui, data.options);
+    metrics := font_metrics(*ui.text, style.font, style.size);
+    inner, gutter := editor_inner(ui, data, node);
+
+    line := line_of_offset(*edit.buffer, start);
+    ls := line_start(*edit.buffer, line);
+    text := line_text(*edit.buffer, line);
+    last := min(end, ls + text.count);
+    left := text_offset_x(*ui.text, text, start - ls, style);
+    right := text_offset_x(*ui.text, text, max(last - ls, start - ls), style);
+
+    return .{ inner.x + gutter - edit.scroll_x + left, inner.y + line * metrics.line_height - edit.scroll_y, right - left, metrics.line_height };
+}
+
 #scope_module
 
 Editor_Data :: struct {

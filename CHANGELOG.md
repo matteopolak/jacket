@@ -25,6 +25,7 @@ Incremental builds in plain folders.
 - `Extensions/UI` has `command_palette`, tree rows with icons and chevrons (`List_Item_Options.icon`, `disclosure`), `file_icon` and `icon_tint`.
 - `Extensions/UI` has `caret_popup` and `Text_Edit.caret_rect`, for popups that hang from the caret.
 - `Theme.panel_outline` is the thin border of docked panels, and the bundled themes put the window and editor on one colour.
+- `Extensions/UI` has `text_offset_at` and `text_range_rect`, to find the text under the pointer and where a range is drawn.
 
 #### Tools and editors
 
@@ -40,6 +41,7 @@ Incremental builds in plain folders.
 - The Jacket editor example shows hover text and completions as popups at the caret.
 - The Jacket editor example renames a symbol with F2 through the language server, in every file that uses it.
 - `jacket dep` prints the summary of `jacket build`: header, aligned rows, held-back releases as muted rows, and a verdict line.
+- The Jacket editor example shows diagnostics and hover text when the mouse rests on a word.
 
 ### Fixed
 

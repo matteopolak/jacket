@@ -173,7 +173,7 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 
 ## Popups at the caret
 
-`Text_Edit.caret_rect` is where the caret was last painted, in window points. `caret_popup(ui, edit, data, build)` opens a popup there: below the caret, or above it when there is no room below, for hover text or a completion list. It stays where it opened, so close it when the caret moves.
+`Text_Edit.caret_rect` is where the caret was last painted, in window points. `caret_popup(ui, edit, data, build)` opens a popup there: below the caret, or above it when there is no room below, for hover text or a completion list. It stays where it opened, so close it when the caret moves. `text_offset_at(ui, node, x, y)` gives the byte under a point of a `text_editor` and whether the point is over text, and `text_range_rect(ui, node, start, end)` where a range is drawn: together they find the word under the pointer and anchor a hover popup to it.
 
 ## Command palette
 
