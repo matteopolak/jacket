@@ -7,6 +7,8 @@
 mod android_apk;
 #[path = "android_check.rs"]
 mod android_check;
+#[path = "android_real.rs"]
+mod android_real;
 #[path = "assert_output.rs"]
 mod assert_output;
 #[path = "board_tests.rs"]
