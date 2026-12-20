@@ -129,6 +129,11 @@ impl Document {
             .get_or_init(|| Syntax::new(jaic::source::FileId(0), &self.text))
     }
 
+    /// The syntax of `text`, if something made it already.
+    pub(crate) fn syntax_if_made(&self) -> Option<&Syntax> {
+        self.syntax.get()
+    }
+
     /// The names `text` exports.
     pub(crate) fn scan(&self) -> &Arc<FileScan> {
         self.scan
@@ -500,6 +505,7 @@ mod indexing;
 pub(crate) use indexing::Indexing;
 mod navigation;
 mod parsing;
+pub use parsing::verify_relexing;
 mod programs;
 #[cfg(test)]
 #[path = "stale_build_tests.rs"]

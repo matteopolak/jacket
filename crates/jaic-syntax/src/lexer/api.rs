@@ -225,6 +225,11 @@ impl Tokens {
     pub fn literals(&self) -> &Literals {
         self.all.literals()
     }
+
+    /// The list the tokens are of, the end marker included.
+    pub fn list(&self) -> &TokenList {
+        &self.all
+    }
 }
 
 impl std::ops::Deref for Tokens {
@@ -236,6 +241,37 @@ impl std::ops::Deref for Tokens {
 }
 
 impl Lexed {
+    /// The first way this lexing differs from `other`, a lexing of the same text: the tokens
+    /// (literals by value), their line breaks, the comments and the number of errors.
+    pub fn difference(&self, other: &Self) -> Option<String> {
+        let (a, b) = (&self.tokens, &other.tokens);
+
+        if a.len() != b.len() {
+            return Some(format!("{} tokens, not {}", a.len(), b.len()));
+        }
+
+        for (at, (x, y)) in a.iter().zip(b.iter()).enumerate() {
+            if !a.literals().same_across(x.tok, b.literals(), y.tok)
+                || x.span != y.span
+                || x.newline_before != y.newline_before
+            {
+                return Some(format!("token {at}: {x:?} against {y:?}"));
+            }
+        }
+
+        let (x, y) = (a.list().last(), b.list().last());
+
+        if x.map(|t| (t.span, t.newline_before)) != y.map(|t| (t.span, t.newline_before)) {
+            return Some("the end marker differs".into());
+        }
+
+        if self.comments != other.comments {
+            return Some("the comments differ".into());
+        }
+
+        (self.errors.len() != other.errors.len()).then(|| "the lexical errors differ".into())
+    }
+
     /// Lexes `text` with the editor's error recovery, dropping the end marker.
     pub fn new(file: FileId, text: &str) -> Self {
         let (tokens, comments, errors) = lex_with_trivia(file, text);

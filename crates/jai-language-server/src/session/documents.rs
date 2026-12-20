@@ -108,7 +108,7 @@ impl Session {
             self.parses.opened(&uri, version, text.clone(), key);
             Document::waiting(version, text, key, index)
         } else {
-            let parse = super::parsing::parse(&uri, &text, key, None, self.limits, false);
+            let parse = super::parsing::parse(&uri, &text, key, None, None, self.limits, false);
 
             Document::parsed(version, text, key, index, parse)
         };
@@ -210,7 +210,9 @@ impl Session {
             Document::waiting(version, text, key, index)
         } else {
             let before = Some((&*document.text, document.lexical_damage.as_slice()));
-            let parse = super::parsing::parse(uri, &text, key, before, self.limits, false);
+            let previous = document.syntax_if_made().map(|syntax| &*syntax.lexed);
+            let parse =
+                super::parsing::parse(uri, &text, key, before, previous, self.limits, false);
 
             Document::parsed(version, text, key, index, parse)
         };

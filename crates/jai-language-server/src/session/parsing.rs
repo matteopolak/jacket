@@ -37,9 +37,23 @@ pub(crate) struct Parse {
     pub(crate) recovered: Option<((u64, usize), jaic::ide::EditParse)>,
 }
 
+/// Set by the checkers: every lexing made from an edit is compared with a lexing of the whole
+/// text, and a difference panics.
+static VERIFY_RELEX: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Makes every lexing made from an edit be compared with a lexing of the whole text, panicking
+/// on a difference. For the checkers: it costs a second lexing per edit.
+pub fn verify_relexing(on: bool) {
+    VERIFY_RELEX.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// The text before `text` and its damage: an edit's damage is worked out from them. `None`
 /// for a text just opened, which has none.
 pub(crate) type Before<'a> = Option<(&'a str, &'a [Span])>;
+
+/// What the lexing of the text before gives the lexing of the text after (`Syntax::edited`),
+/// when it is known.
+pub(crate) type Previous<'a> = Option<&'a jaic::lexer::Lexed>;
 
 /// Parses `text`, opened as `uri`. With `ahead`, also what the requests ask of it on the
 /// loop's next turns (doc comment links, the names it exports).
@@ -48,10 +62,26 @@ pub(crate) fn parse(
     text: &str,
     key: (u64, usize),
     before: Before<'_>,
+    previous: Previous<'_>,
     limits: Limits,
     ahead: bool,
 ) -> Parse {
-    let syntax = Syntax::new(jaic::source::FileId(0), text);
+    let syntax = match (before, previous) {
+        (Some((old, _)), Some(lexed)) => {
+            let made = Syntax::edited(jaic::source::FileId(0), text, lexed, old);
+
+            if VERIFY_RELEX.load(std::sync::atomic::Ordering::Relaxed) {
+                let whole = Syntax::new(jaic::source::FileId(0), text);
+
+                if let Some(why) = made.lexed.difference(&whole.lexed) {
+                    panic!("a lexing made from the edit differs from a full one: {why}");
+                }
+            }
+
+            made
+        }
+        _ => Syntax::new(jaic::source::FileId(0), text),
+    };
     let damage = before.map_or_else(Vec::new, |(old, damage)| {
         crate::lexical_recovery::update(old, text, &syntax.lexed, damage)
     });
@@ -134,6 +164,9 @@ pub(crate) fn parse(
         recovered: edit_parse,
     }
 }
+
+/// A document's last text parsed, its damage and its lexing: what its next edit starts from.
+type Last = (Arc<str>, Vec<Span>, Arc<jaic::lexer::Lexed>);
 
 /// The parses of the open documents, made on a thread once [`Parses::use_thread`] is called.
 #[derive(Default)]
@@ -374,7 +407,7 @@ impl Shared {
 
     fn serve(&self) {
         // Each document's last text parsed and its damage, which its next edit starts from.
-        let mut last: BTreeMap<DocumentUri, (Arc<str>, Vec<Span>)> = BTreeMap::new();
+        let mut last: BTreeMap<DocumentUri, Last> = BTreeMap::new();
 
         loop {
             let (uri, job) = {
@@ -414,18 +447,38 @@ impl Shared {
             };
             let before = match &job.base {
                 Base::Opened => None,
-                Base::Last => last.get(&uri).map(|(t, d)| (t.clone(), d.clone())),
+                Base::Last => last.get(&uri).map(|(t, d, _)| (t.clone(), d.clone())),
                 Base::Text(t, d) => Some((t.clone(), d.clone())),
+            };
+            // The lexing of the text the edit starts from, when that is the one parsed last.
+            let previous = match &job.base {
+                Base::Last => last.get(&uri).map(|(_, _, lexed)| lexed.clone()),
+                _ => None,
             };
             let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let before = before.as_ref().map(|(t, d)| (&**t, d.as_slice()));
 
-                parse(&uri, &text, job.key, before, self.limits, true)
+                parse(
+                    &uri,
+                    &text,
+                    job.key,
+                    before,
+                    previous.as_deref(),
+                    self.limits,
+                    true,
+                )
             }))
             .ok();
 
             let outline = if let Some(parse) = &made {
-                last.insert(uri.clone(), (text.clone(), parse.damage.clone()));
+                last.insert(
+                    uri.clone(),
+                    (
+                        text.clone(),
+                        parse.damage.clone(),
+                        parse.syntax.lexed.clone(),
+                    ),
+                );
                 self.encode.get().map(|_| Outline {
                     text,
                     key: parse.analysis.key,

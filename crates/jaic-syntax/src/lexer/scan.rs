@@ -204,6 +204,11 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Whether a line break separates the first token from the one before it (see `relex`).
+    pub(super) fn set_newline(&mut self, newline: bool) {
+        self.newline = newline;
+    }
+
     /// The tokens made so far with their values.
     pub(super) fn finish(&mut self) -> TokenList {
         TokenList::from_parts(

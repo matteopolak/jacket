@@ -74,7 +74,7 @@ pub use semantic::{
     ProgramReads, TextWork,
 };
 pub use semantic::{Environment, SemanticAnalysisContext, SemanticCoverage, SemanticPath};
-pub use session::{Session, Stage};
+pub use session::{Session, Stage, verify_relexing};
 
 const MIB: usize = 1024 * 1024;
 

@@ -10,6 +10,9 @@ mod platform_tests;
 mod punct;
 mod quote;
 mod raw_if;
+mod relex;
+#[cfg(test)]
+mod relex_tests;
 mod scan;
 pub(crate) mod skip;
 mod value_map;
@@ -25,6 +28,7 @@ pub use self::floats::{FloatLiteralPrecision, float_literal_precision, has_big_f
 pub use self::here::{LANGUAGE_TAGS, here_string_tag, names_language};
 pub use self::punct::{P, spellings as punctuation_spellings};
 pub use self::quote::{QuoteMode, quote, quote_bytes};
+pub use self::relex::relex;
 pub use self::scan::STOP_POLL_TOKENS;
 pub(crate) use self::scan::is_ident_char;
 pub use self::value_map::string_value_map;
@@ -169,6 +173,17 @@ impl Literals {
     /// The text of a [`Tok::Note`], without the at-sign.
     pub fn note(&self, lit: Lit) -> &Arc<str> {
         &self.notes[lit.0 as usize]
+    }
+
+    /// Whether token `a` of this table and token `b` of `other` spell the same thing.
+    pub fn same_across(&self, a: Tok, other: &Self, b: Tok) -> bool {
+        match (a, b) {
+            (Tok::Int(a), Tok::Int(b)) => self.int(a) == other.int(b),
+            (Tok::Float(a), Tok::Float(b)) => self.float(a).to_bits() == other.float(b).to_bits(),
+            (Tok::Str(a), Tok::Str(b)) => self.str(a) == other.str(b),
+            (Tok::Note(a), Tok::Note(b)) => self.note(a) == other.note(b),
+            _ => a == b && !matches!(a, Tok::Int(_) | Tok::Float(_) | Tok::Str(_) | Tok::Note(_)),
+        }
     }
 
     /// Whether tokens `a` and `b` of this table spell the same thing: literals are equal when

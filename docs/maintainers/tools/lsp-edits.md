@@ -53,6 +53,8 @@ The rest of the planned work fits the same units. Bodies on demand check a body 
 
 A program a metaprogram built (a project's `first.jai` or `build.jai`) is edited the same way, as long as the metaprogram itself did not load the edited file. Declarations are edited there when the metaprogram reads none of that kind from its messages (`Compiler::ide_declarations_read_by_metaprogram`).
 
+**Lexing an edit.** The parse thread keeps the lexing of the text it parsed last. For an edit, `Syntax::edited` lexes again only the lines the edit touches (widened to whole tokens and comments) and moves the tokens and comments after them by the change in length, so the cost follows the edit instead of the file. A text with lexical errors, or one whose edit makes a parse rescan a literal, is lexed whole. `incremental_fuzz` checks every such lexing against a lexing of the whole text (`verify_relexing`), and `relex_tests` does the same on random edits of fixed texts.
+
 **What still costs more than one body.** References, rename and workspace symbols cost what their matches cost. A signature edit costs what the bodies that use it cost. Deleting a declaration, and the cases of the table above, check the program again. An edit inside code that generates code (`#run`, `#insert`, macros) checks again what it generated. Opening a program checks all of it once.
 
 **Rejected:**

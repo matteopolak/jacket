@@ -39,6 +39,32 @@ impl Syntax {
         }
     }
 
+    /// `Syntax::new(file, text)`, made from `old`, the syntax of `old_text`, when the lines the
+    /// edit touched can be lexed alone (see [`crate::lexer::relex`]): the rest of the tokens and
+    /// the comments are the old ones, moved. The same tokens as a lexing of the whole text.
+    pub fn edited(file: FileId, text: &str, old: &Lexed, old_text: &str) -> Self {
+        if old.errors.is_empty()
+            && let Some((tokens, comments)) =
+                crate::lexer::relex(file, old.tokens.list(), &old.comments, old_text, text)
+        {
+            let parse = parse_tokens_ide(file, text, tokens);
+
+            // A parse that rescans a literal asks for the lexing of the whole text.
+            if parse.rescans.is_empty() {
+                return Self {
+                    lexed: Arc::new(Lexed {
+                        tokens: Tokens::new(parse.tokens.clone()),
+                        comments,
+                        errors: Vec::new(),
+                    }),
+                    parse,
+                };
+            }
+        }
+
+        Self::new(file, text)
+    }
+
     /// Whether the strict parser (`parse_file`) accepts the text.
     pub fn strict(&self) -> bool {
         self.lexed.errors.is_empty() && self.parse.strict

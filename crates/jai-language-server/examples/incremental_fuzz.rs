@@ -37,6 +37,9 @@ fn main() {
 }
 
 fn run() -> i32 {
+    // Each lexing made from an edit is compared with a lexing of the whole text.
+    jai_language_server::verify_relexing(true);
+
     let mut seeds = 0..4u64;
     let mut minutes = None;
     let mut config = Config::default();
