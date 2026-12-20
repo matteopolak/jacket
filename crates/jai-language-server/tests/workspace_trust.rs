@@ -305,3 +305,40 @@ fn an_untrusted_workspace_reads_the_module_folders_from_the_metaprogram_text() {
     assert!(errors.iter().any(|e| e.contains("Computed")), "{errors:?}");
     assert!(!errors.iter().any(|e| e.contains("Literal")), "{errors:?}");
 }
+
+/// A struct holding a `Vec2` from the shipped Linear module, and a local made from it.
+const LINEAR_FIELD: &str = "#import \"Extensions/Linear\";\n\
+    Holder :: struct {\n    position: Vec2;\n    id: s64;\n}\n\
+    make :: () -> Holder {\n    return .{};\n}\n\
+    main :: () {\n    held := make();\n    held;\n}\n";
+
+#[test]
+fn untrusted_workspace_lays_out_the_shipped_stdlib_types() {
+    let dir = project("linear-layout", &[("main.jai", LINEAR_FIELD)]);
+    let (mut s, uri, text) = open_file(&dir, "main.jai");
+
+    s.set_trusted(false);
+    // The alignment of a `Vec2` comes from a `#run` in the shipped module, which is not the
+    // workspace's code: it runs, so the local keeps its type.
+    let held = hover_at(&s, &uri, &text, "held;");
+
+    assert!(held.contains("Holder"), "{held}");
+    assert!(!held.contains('?'), "{held}");
+}
+
+#[test]
+fn untrusted_workspace_does_not_run_its_own_code_through_the_stdlib() {
+    let src = "#import \"Basic\";\n\
+        mark :: () -> s64 {\n    print(\"ran\\n\");\n    return 8;\n}\n\
+        apply :: ($F: () -> s64) -> s64 { return F(); }\n\
+        ANSWER :: #run apply(mark);\n\
+        main :: () {\n    local := ANSWER;\n    local;\n}\n";
+    let dir = project("trust-callback", &[("main.jai", src)]);
+    let (mut s, uri, text) = open_file(&dir, "main.jai");
+
+    s.set_trusted(false);
+    assert!(
+        !hover_at(&s, &uri, &text, "local;").contains(": 8"),
+        "workspace code ran"
+    );
+}

@@ -272,8 +272,11 @@ impl Compiler {
         }
 
         // The one place compile-time code starts running (`#run`, computed `#insert`,
-        // `#modify`, build metaprograms): an untrusted workspace's code never does.
-        if self.ed.refuse_untrusted(span) {
+        // `#modify`, build metaprograms): an untrusted workspace's code never does. The
+        // standard library is not the workspace's code: its `#run`s (a `Vec`'s alignment) run,
+        // and reaching a workspace procedure from one is refused where its body is needed
+        // (`satisfy_body_dependency`).
+        if !self.is_library_file(span.file) && self.ed.refuse_untrusted(span) {
             return Err(Box::new(Diagnostic::new(
                 Code::Untrusted,
                 span,

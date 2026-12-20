@@ -24,7 +24,9 @@
 
 ## What untrusted mode does
 
-In untrusted mode the server refuses every compile-time execution. It treats the result of a refused `#run` as unknown, not as an error.
+In untrusted mode the server refuses every compile-time execution of the workspace's own code. It treats the result of a refused `#run` as unknown, not as an error.
+
+The standard library that ships with `jacket` is not the workspace's code: its `#run`s, such as the alignment of a `Vec`, still run, so its types keep their layout. Library code that reaches a procedure of the workspace, such as a callback it was given, is refused like any other.
 
 Still works as before:
 
