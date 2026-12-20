@@ -318,7 +318,13 @@ impl Compiler {
             func.name = func.origin.thunk_name().into();
         }
 
-        self.preflight_thunk_entry(&func)?;
+        if let Err(error) = self.preflight_thunk_entry(&func) {
+            // The code the run starts with did not check: it never started, and an edit of that
+            // code may let it. Any other run that never started is not noted (`call_thunk`).
+            self.ide_note_run_failed();
+            return Err(error);
+        }
+
         let key = self.span_key(&func.name, span);
         let id = self.out.program.reserve_func(func.name.clone(), key);
 
