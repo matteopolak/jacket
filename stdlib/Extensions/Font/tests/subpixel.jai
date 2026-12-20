@@ -47,7 +47,7 @@
     // Where the left edge of a stem wider than one pixel starts in row `row`, in pixels from the pen: the first
     // covered pixel is covered from the edge to its right side, so its coverage says where the edge is.
     stem_start :: (text: *Text_System, glyph: Glyph, row: int) -> float {
-        bytes, w, h := coverage_of(text, glyph);
+        bytes, w := coverage_of(text, glyph);
 
         for column: 0..w - 1 {
             value := bytes[row * w + column];

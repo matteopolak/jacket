@@ -94,7 +94,9 @@
 
     bundled_themes_say_whether_they_are_dark :: () {
         for bundled_themes() {
-            theme := bundled_theme(it.id);
+            theme, found := bundled_theme(it.id);
+
+            expect(found, it.id);
 
             expect((luminance(theme.editor_surface) < 0.2) == it.dark, it.id);
         }
@@ -102,8 +104,10 @@
 
     bundled_themes_are_readable :: () {
         for bundled_themes() {
-            t := bundled_theme(it.id);
+            t, found := bundled_theme(it.id);
             id := it.id;
+
+            expect(found, id);
 
             for surface: Color.[t.editor_surface, t.sidebar, t.panel, t.surface, t.surface_raised, t.background] {
                 expect(ratio(t.text, surface, surface) >= TEXT_CONTRAST, tprint("% text on a surface: %", id, ratio(t.text, surface, surface)));
@@ -139,8 +143,9 @@
         frame(*ui);
 
         for bundled_themes() {
-            t := bundled_theme(it.id);
+            t, found := bundled_theme(it.id);
 
+            expect(found, it.id);
             set_theme(*ui, t);
             frame(*ui);
 

@@ -92,9 +92,9 @@
         }
 
         // Each role the server can send is reached, and the lexical ones are not.
-        for role: 0..seen.count - 1 {
-            lexical := role == cast(int) Syntax_Role.CONSTANT || role == cast(int) Syntax_Role.COMMENT || role == cast(int) Syntax_Role.DIRECTIVE || role == cast(int) Syntax_Role.PUNCTUATION;
-            expect(seen[role] != lexical, tprint("role %", role));
+        for seen {
+            lexical := it_index == cast(int) Syntax_Role.CONSTANT || it_index == cast(int) Syntax_Role.COMMENT || it_index == cast(int) Syntax_Role.DIRECTIVE || it_index == cast(int) Syntax_Role.PUNCTUATION;
+            expect(it != lexical, tprint("role %", it_index));
         }
 
         role, known := syntax_role("variable", .READONLY | .DECLARATION);

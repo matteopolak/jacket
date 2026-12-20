@@ -130,7 +130,7 @@
         for 0..79 {
             line := tprint("line %\n", it);
 
-            for 0..line.count - 1 array_add(*long, line[it]);
+            for line array_add(*long, it);
         }
 
         views_of(*app, string.{ long.count, long.data });
