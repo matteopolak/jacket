@@ -48,6 +48,7 @@ Theme :: struct {
     sidebar: Color; // the side bar's surface: file trees and other lists beside the editor
     editor_surface: Color; // behind text being edited
     panel: Color; // the surface of a panel: the terminal, the problems list and other docked views
+    panel_outline: Color; // the thin line around a docked panel; the text colour at low alpha when a theme leaves it out
     ansi_black: Color; // the sixteen terminal colours; `terminal_view` draws a session with them
     ansi_red: Color;
     ansi_green: Color;
@@ -98,7 +99,7 @@ Theme :: struct {
     icon_size: float = 13; // the check mark and other glyph icons
     divider_size: float = 6; // the draggable bar of a split: the gap between its panes and where the pointer grabs it
     panel_radius: float = 10; // the corners of a docked panel
-    panel_gap: float = 6; // between docked panels and the window edge
+    panel_gap: float = 3; // between docked panels and the window edge
 }
 
 // The built-in theme for `mode`.
@@ -589,7 +590,8 @@ fill_roles :: (theme: *Theme) {
     if theme.info.a == 0 theme.info = theme.accent;
     if theme.sidebar.a == 0 theme.sidebar = theme.surface;
     if theme.editor_surface.a == 0 theme.editor_surface = theme.background;
-    if theme.panel.a == 0 theme.panel = theme.background;
+    if theme.panel.a == 0 theme.panel = theme.sidebar;
+    if theme.panel_outline.a == 0 theme.panel_outline = with_alpha(theme.text, 0.1);
 
     white := Color.{ 1, 1, 1, 1 };
     bright := 0.22;

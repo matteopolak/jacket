@@ -835,6 +835,14 @@ settle_area :: (erased: *void) {
     area := data.area;
     room := data.content.rect;
 
+    // The panels' margin is not room for the splits.
+    if area.dock.panels {
+        margin := theme().panel_gap;
+
+        room.w -= 2 * margin;
+        room.h -= 2 * margin;
+    }
+
     if !area.estimated || !area.root || room.w <= 0 || room.h <= 0 return;
 
     area.estimated = false;
@@ -1287,14 +1295,14 @@ clear_views :: (area: *Dock_Area) {
 }
 
 build_area :: (area: *Dock_Area) -> *Node {
-    host := begin_container(.STACK, .GROUP, .{ grow = 1, clip = true, padding = ifx area.dock.panels then theme().panel_gap else 0 });
+    host := begin_container(.STACK, .GROUP, .{ grow = 1, clip = true });
 
     defer end_container(context.ui);
 
     data := scoped_new(Area_Data);
     data.area = area;
     data.host = host;
-    data.content = begin_container(.VERTICAL, .GROUP, .{ grow = 1 });
+    data.content = begin_container(.VERTICAL, .GROUP, .{ grow = 1, padding = ifx area.dock.panels then theme().panel_gap else 0 });
     end_container(context.ui);
 
     array_add(*context.ui.layout_hooks, Handler.{ settle_area, data });
@@ -1469,6 +1477,8 @@ build_group :: (area: *Dock_Area, group: *Dock_Node) {
             }
 
             style.radius = t.panel_radius;
+            style.border = 1 / max(context.ui.text.scale, 1);
+            style.border_color = t.panel_outline;
             set_style(node, style);
         });
     }

@@ -18,9 +18,10 @@ END
         scene_builds: int;
     }
 
-    start_editor :: (editor: *Editor) {
+    start_editor :: (editor: *Editor, panels := false) {
         editor.ui = headless(.{ width = 800, height = 600 });
         editor.dock = create_dock(*editor.ui);
+        dock_panels(editor.dock, panels);
 
         dock_pane(editor.dock, "scene", "Scene", editor, (e: *Editor) {
             e.scene_builds += 1;
@@ -712,4 +713,40 @@ END
         expect(shows(*editor.ui, "console body"));
         expect(find_label(*editor.ui, "console body").rect.y > find_label(*editor.ui, "viewport body").rect.y);
     } @test
+
+    a_panel_has_a_hairline_a_radius_and_a_small_gap :: () {
+        editor: Editor;
+
+        start_editor(*editor, true);
+        defer free(*editor.ui);
+
+        t := theme_of(*editor.ui);
+        body := find_label(*editor.ui, "scene body");
+
+        require(body != null);
+
+        panel := body.parent;
+
+        for 0..8 {
+            if !panel || panel.style.border > 0 break;
+
+            panel = panel.parent;
+        }
+
+        require(panel != null && panel.style.border > 0);
+        expect(panel.style.radius == t.panel_radius);
+        expect(panel.style.border_color == t.panel_outline);
+        expect(panel.style.border <= 1);
+
+        // One panel's edge to the window's is the gap and no more.
+        expect(panel.rect.x >= t.panel_gap && panel.rect.x < t.panel_gap + 2);
+        expect_equal(t.panel_gap, 3.0);
+    } @test
+
+    theme_of :: (ui: *UI_State) -> Theme {
+        push_ui(ui);
+        defer pop_ui();
+
+        return theme();
+    }
 }

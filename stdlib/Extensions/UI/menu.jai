@@ -136,12 +136,6 @@ menu_bar :: (menus: [] Menu_Bar_Menu) -> *Node {
 
     defer end_container(context.ui);
 
-    bind(node, node, (node: *Node, bound: *Node) {
-        s := node.style;
-        s.background = theme().surface;
-        set_style(node, s);
-    });
-
     bar := scoped_new(Menu_Bar_State);
     bar.ui = context.ui;
     bar.node = node;

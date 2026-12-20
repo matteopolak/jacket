@@ -1,5 +1,5 @@
 {
-    "background": "#DCE0E8",
+    "background": "#EFF1F5",
     "surface": "#E6E9EF",
     "surface_raised": "#CCD0DA",
     "surface_hover": "#BCC0CC",
@@ -22,6 +22,7 @@
     "sidebar": "#E6E9EF",
     "editor_surface": "#EFF1F5",
     "panel": "#E6E9EF",
+    "panel_outline": "#4C4F691A",
     "ansi_black": "#5C5F77",
     "ansi_red": "#D20F39",
     "ansi_green": "#40A02B",

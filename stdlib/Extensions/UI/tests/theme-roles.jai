@@ -172,4 +172,26 @@
 
         expect(found);
     } @test
+
+    surfaces_follow_the_window_the_editor_shares :: () {
+        t := default_theme();
+
+        // The window, the editor and the bars share the darkest colour; the sidebar and the panels are one step lighter.
+        expect_equal(t.editor_surface, t.background);
+        expect_equal(t.panel, t.sidebar);
+        expect(luminance_of(t.sidebar) > luminance_of(t.background));
+        expect(t.panel_outline.a > 0 && t.panel_outline.a < 0.3);
+
+        for id: string.["catppuccin-mocha", "nord", "gruvbox-dark", "catppuccin-latte", "solarized-light"] {
+            theme, found := bundled_theme(id);
+
+            require(found);
+            expect_equal(theme.editor_surface, theme.background);
+            expect(theme.panel == theme.sidebar && theme.sidebar != theme.background);
+        }
+    } @test
+
+    luminance_of :: (c: Color) -> float {
+        return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    }
 }

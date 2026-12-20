@@ -44,7 +44,7 @@ DOWNLOADS = True
 ROLES = [
     "background", "surface", "surface_raised", "surface_hover", "surface_pressed", "text", "text_muted", "accent",
     "accent_text", "outline", "selection", "caret", "error", "warning", "success", "surface_overlay", "outline_strong",
-    "shadow", "highlight", "info", "sidebar", "editor_surface", "panel",
+    "shadow", "highlight", "info", "sidebar", "editor_surface", "panel", "panel_outline",
     "ansi_black", "ansi_red", "ansi_green", "ansi_yellow", "ansi_blue", "ansi_magenta", "ansi_cyan", "ansi_white",
     "ansi_bright_black", "ansi_bright_red", "ansi_bright_green", "ansi_bright_yellow", "ansi_bright_blue",
     "ansi_bright_magenta", "ansi_bright_cyan", "ansi_bright_white",
@@ -555,6 +555,25 @@ LICENSE_FILES = {
 }
 
 
+def surfaces(spec):
+    """The window, the title bar, the status bar and the editor share one colour, the extreme of the two a palette names (the
+    darkest in a dark theme, the lightest in a light one); the sidebar and the panels are one step in from it."""
+    spec = dict(spec)
+    pick = min if spec["dark"] else max
+    window = pick([spec["background"], spec["editor_surface"]], key=luminance)
+    sidebar = spec["sidebar"]
+
+    if sidebar == window:
+        sidebar = spec["surface"] if spec["surface"] != window else mix(window, spec["text"], 0.05)
+
+    spec["background"] = window
+    spec["editor_surface"] = window
+    spec["sidebar"] = sidebar
+    spec["panel"] = sidebar
+
+    return spec
+
+
 def roles_of(spec):
     """Every colour role of a theme as `#RRGGBB[AA]`, from the palette mapping `spec`."""
     dark = spec["dark"]
@@ -564,10 +583,12 @@ def roles_of(spec):
         out[name] = hexa(color, alpha)
 
     bg = spec["editor_surface"]
+    spec = surfaces(spec)
     for name in ("background", "surface", "surface_raised", "surface_hover", "surface_pressed", "text", "text_muted", "accent",
                  "outline_strong", "caret", "error", "warning", "success", "info", "sidebar", "editor_surface", "panel"):
         put(name, spec[name])
     put("outline", spec["outline"])
+    put("panel_outline", spec["text"], 0.1)
     color, alpha = spec["selection"]
     put("selection", color, alpha)
     accent = spec["accent"]

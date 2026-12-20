@@ -24,6 +24,7 @@ Incremental builds in plain folders.
 - `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
 - `Extensions/UI` has `command_palette`, tree rows with icons and chevrons (`List_Item_Options.icon`, `disclosure`), `file_icon` and `icon_tint`.
 - `Extensions/UI` has `caret_popup` and `Text_Edit.caret_rect`, for popups that hang from the caret.
+- `Theme.panel_outline` is the thin border of docked panels, and the bundled themes put the window and editor on one colour.
 
 #### Tools and editors
 
@@ -50,6 +51,7 @@ Incremental builds in plain folders.
 - The line-number gutter of the text editor widget has no bright rule beside it.
 - Labels inside `show` and `each` branches no longer draw as an ellipsis.
 - `Extensions/UI` text is sharper and evenly spaced, and light text on a dark background keeps its weight.
+- A title row marked with `mark_window_drag` zooms the window on a double click; the menu bar has no background.
 
 #### Language and compiler
 

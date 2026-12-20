@@ -108,4 +108,40 @@
         expect(find_role(*p.ui, .BUTTON, 1) == null);
         expect(find_role(*p.ui, .BUTTON, 0).rect.x < 30);
     } @test
+
+    a_marked_row_is_all_title_bar_but_its_buttons_and_the_bar_has_no_background :: () {
+        ui := headless(.{ width = 400, height = 100, system_fonts = true });
+
+        defer free(*ui);
+
+        mount(*ui, *ui, (u: *UI_State) {
+            for column(.{ grow = 1 }) {
+                bar := row(.{ height = 30, align = .CENTER });
+
+                mark_window_drag(bar.node);
+
+                for bar {
+                    menus: [1] Menu_Bar_Menu = .[.{ label = "File" }];
+
+                    menu_bar(menus);
+                    label("A long title in the middle of the bar");
+                    spacer();
+                }
+
+                label("content");
+            }
+        });
+        frame(*ui);
+
+        title := find_label(*ui, "A long title in the middle of the bar");
+
+        // The title's own text, and the gaps around the menus, drag the window and a double click on them zooms it.
+        expect(window_hit_at(*ui, title.rect.x + 4, title.rect.y + 4) == .CAPTION);
+        expect(window_hit_at(*ui, 395, 10) == .CAPTION);
+        expect(window_hit_at(*ui, 10, 70) == .CLIENT);
+        expect(window_hit_at(*ui, find_label(*ui, "File").rect.x + 2, find_label(*ui, "File").rect.y + 2) == .CLIENT);
+
+        // The menu bar sits on the bar around it.
+        expect_equal(find_role(*ui, .MENU_BAR).style.background.a, 0.0);
+    } @test
 }
