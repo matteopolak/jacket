@@ -935,7 +935,7 @@ build_pane :: (ed: *Editor, group: int) {
     doc := group_document(ed, group);
 
     if !doc {
-        build_empty_state();
+        build_empty_state(ed);
         return;
     }
 
@@ -972,15 +972,23 @@ build_pane :: (ed: *Editor, group: int) {
 }
 
 // What the pane shows before a file is open.
-build_empty_state :: () {
-    t := theme();
+build_empty_state :: (ed: *Editor) {
+    actions: [5] Empty_Action = .[
+        .{ label = "New File", icon = .FILE, on_select = handler(ed, (ed: *Editor) {
+            set_target(ed, ed.root, true);
+            begin_new_entry(ed, false);
+        }) },
+        .{ label = "Open File…", icon = .FOLDER_OPEN, shortcut = letter_shortcut(#char "O", false), on_select = handler(ed, (ed: *Editor) {
+            request_path(ed, ed.ui, .OPEN);
+        }) },
+        .{ label = "Open Folder…", icon = .FOLDER, shortcut = letter_shortcut(#char "O", true), on_select = handler(ed, (ed: *Editor) {
+            request_path(ed, ed.ui, .FOLDER);
+        }) },
+        .{ label = "Open Terminal", icon = .TERMINAL, shortcut = "Ctrl+`", on_select = handler(ed, toggle_terminal) },
+        .{ label = "Command Palette", icon = .SEARCH, shortcut = letter_shortcut(#char "P", true), on_select = handler(ed, open_palette) }
+    ];
 
-    for column(.{ grow = 1, align = .CENTER, justify = .CENTER, gap = 8 }) {
-        icon(.FILE, .{ size = 40, muted = true });
-        label("No file open", .{ size = t.font_size + 5 });
-        label(tprint("Pick one in the tree or press % (%)", "Cmd+O", "Ctrl+O"), .{ muted = true });
-        label(tprint("Command palette: %", letter_shortcut(#char "P", true)), .{ muted = true });
-    }
+    empty_state("No file open, how about:", actions, .{ icon = .FILE, focus = true });
 }
 
 Input_Watch :: struct {

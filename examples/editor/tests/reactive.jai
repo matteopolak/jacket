@@ -50,13 +50,13 @@ opening_a_file_shows_its_tab_text_and_status :: (t: *Test) {
     }
 
     mounted(*ui, *ed, root);
-    expect(find_label(*ui, "No file open") != null);
+    expect(find_label(*ui, "No file open, how about:") != null);
     expect(find_label(*ui, "file a.txt") != null);
 
     click(*ui, find_label(*ui, "file a.txt"));
     frame(*ui);
 
-    expect(find_label(*ui, "No file open") == null);
+    expect(find_label(*ui, "No file open, how about:") == null);
     expect_equal(find_tab(*ui, "a.txt").value, "selected");
     expect_equal(find_role(*ui, .TEXT_EDITOR).value, "");
     expect(find_label(*ui, "Ln 1, Col 1") != null);

@@ -346,11 +346,14 @@ inspector_body :: (ed: *Editor) {
     e := selected_entity(ed);
 
     if !is_valid(e) {
-        for column(.{ grow = 1, align = .CENTER, justify = .CENTER, gap = 10 }) {
-            icon(.SELECT, .{ size = 40, color = faded(theme().text_muted, 0.6) });
-            label("Select an entity to inspect", .{ muted = true });
-        }
+        actions: [2] Empty_Action = .[
+            .{ label = "Add Empty Entity", icon = .PLUS, on_select = handler(ed, (ed: *Editor) {
+                create_entity(ed, .EMPTY, camera_pivot(ed.camera));
+            }) },
+            .{ label = "Select All", icon = .SELECT, shortcut = "Ctrl+A", on_select = handler(ed, select_all) }
+        ];
 
+        empty_state("Nothing selected, how about:", actions, .{ icon = .SELECT });
         return;
     }
 

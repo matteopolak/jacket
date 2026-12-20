@@ -163,6 +163,17 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 - `dropdown(choices, selected)` is a combo box over a `Signal(int)`.
 - `tooltip(node, text)` shows after the pointer rests on the node for `TOOLTIP_DELAY_SECONDS` of the UI's clock. A newline starts a new line, and a line wider than `TOOLTIP_MAX_WIDTH` wraps at spaces. Tests advance `ui.now` instead of sleeping.
 
+## Empty states
+
+A pane with nothing to show says so with a small title and a list of things to do, never a large icon over a title over a muted subtitle. `empty_state(title, actions, options)` draws the title (with an optional small icon, `Empty_State_Options.icon`) above one row for each `Empty_Action`: an icon, a label and the shortcut at the right (`shortcut` is only text; build it with the platform's modifier name). The block is left aligned and centred in the pane. Rows light up under the pointer, run `on_select` when clicked, and take the keyboard: Up, Down, Home and End move, Enter and Space run. With `Empty_State_Options.focus` the first row gets the keyboard when nothing else has it.
+
+A pane with no useful action uses `empty_note(text)`, one muted line:
+
+```jai
+empty_state("No file open, how about:", .[.{ label = "Open File…", icon = .FILE, shortcut = "Ctrl+O", on_select = open_file }], .{ icon = .FILE });
+empty_note("No messages");
+```
+
 ## Tree view and tab strip
 
 `tree_view(model)` shows a tree such as a file tree: rows with an icon (`Tree_Item.icon`, and `open_icon` for an expanded row), a chevron, indentation, a selected look and only the rows in view built. The program lists the tree through a `Tree_Model` of procedures (`count`, `item`, `selected`, `expanded`, and optional `activate`, `context` and `decorate`); it is told which row (by `key`) was clicked, whether on its chevron, or right-clicked, and `decorate` can add a drop target to each row. `tab_strip(model)` does the same for document tabs with a `Tab_Strip_Model` (`count`, `item`, `active`, `dirty`, `select`, `close`, `context`, `drop`): the tab bar, icons, close buttons and the unsaved dot. With `drop` set, tabs can be dragged: a line marks the place between two tabs a tab would take (in front of the one under the pointer's left half, behind it for the right half), the whole strip is tinted for the end, and `drop(data, from, key, before)` is told which strip the tab came from (its `data`), its key and the key it goes in front of (0 for last). Strips with `drop` take each other's tabs; the program moves the document.

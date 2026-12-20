@@ -504,7 +504,7 @@ hierarchy_body :: (ed: *Editor) {
         for rows hierarchy_row_node(ed, it);
 
         if rows.count == 0 && contents(*ed.hierarchy_filter).count {
-            for column(.{ padding = 12, align = .CENTER }) label("No matches", .{ muted = true });
+            empty_note("No matches");
         }
 
         // The space below the rows: clears the selection, opens the create menu, takes drops to the root.

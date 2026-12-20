@@ -90,6 +90,7 @@ Term :: #import "Extensions/Terminal";
 #load "scroll.jai";
 #load "virtual.jai";
 #load "widgets.jai";
+#load "empty_state.jai";
 #load "tree_view.jai";
 #load "tab_strip.jai";
 #load "slider.jai";

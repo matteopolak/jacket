@@ -533,11 +533,31 @@ grid_row :: (ed: *Editor, item: *Each_Item) {
     row_index := peek(item.index);
 
     if !b.view.count {
-        for column(.{ grow = 1, align = .CENTER, justify = .CENTER, gap = 8, padding = 24 }) {
-            icon(.SEARCH, .{ size = 28, muted = true });
-            label(ifx contents(*b.search).count then "No assets match" else "Nothing here yet", .{ muted = true });
+        if contents(*b.search).count {
+            empty_note("No assets match");
+            return;
         }
 
+        actions: [4] Empty_Action = .[
+            .{ label = "New Folder", icon = .FOLDER, on_select = handler(ed, (ed: *Editor) {
+                browser_create_folder(ed);
+                begin_rename_new(ed);
+            }) },
+            .{ label = "New Material", icon = .MATERIAL, on_select = handler(ed, (ed: *Editor) {
+                browser_create_material(ed);
+                begin_rename_new(ed);
+            }) },
+            .{ label = "New Scene", icon = .SCENE, on_select = handler(ed, (ed: *Editor) {
+                browser_create_scene(ed);
+                begin_rename_new(ed);
+            }) },
+            .{ label = "New Script", icon = .SCRIPT, on_select = handler(ed, (ed: *Editor) {
+                browser_create_script(ed);
+                begin_rename_new(ed);
+            }) }
+        ];
+
+        empty_state("Nothing here yet, how about:", actions, .{ icon = .FOLDER });
         return;
     }
 

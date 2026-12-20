@@ -61,7 +61,17 @@ read_text :: (path: string) -> string {
 
 // Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `mouse-hover-text`, `split`, `terminal` or `prompt`.
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
-    if state == "palette" {
+    if state == "no-file" || state == "no-file-hover" {
+        close_active(ed);
+        for 1..4 step(ui);
+
+        if state == "no-file-hover" {
+            row := find_label(ui, "Open Folder…");
+
+            send_mouse_move(ui, row.rect.x + 40, row.rect.y + row.rect.h / 2);
+            for 1..6 step(ui);
+        }
+    } else if state == "palette" {
         open_palette(ed);
         step(ui);
 
@@ -244,7 +254,7 @@ run_smoke :: (gpu_frame: bool = false) {
     // The tree lists the folder, and clicking an entry opens it in a tab.
     check(find_label(*ui, "file hello.jai") != null, "tree lists hello.jai");
     check(find_label(*ui, "file notes.txt") != null, "tree lists notes.txt");
-    check(find_label(*ui, "No file open") != null, "empty state before opening");
+    check(find_label(*ui, "No file open, how about:") != null, "empty state before opening");
 
     click(*ui, find_label(*ui, "file hello.jai"));
     step(*ui);
