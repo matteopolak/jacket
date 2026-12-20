@@ -358,4 +358,35 @@
             expect(contains(script, tprint("% =", it)), tprint("% is defined", it));
         }
     } @test
+
+    append_hex_writes_upper_case_digits_with_leading_zeros :: (t: *Test) {
+        builder: String_Builder;
+
+        Images.append_hex(*builder, 0xBEEF, 4);
+        Images.append_hex(*builder, 0x0a, 4);
+        Images.append_hex(*builder, 0x1ff, 2); // only the low digits fit
+        Images.append_hex(*builder, 0xDEADBEEFCAFEF00D, 16);
+        Images.append_hex(*builder, 0xabc, 0); // no digits, nothing written
+
+        expect_equal(builder_to_string(*builder,, temp), "BEEF000AFFDEADBEEFCAFEF00D");
+    } @test
+
+    put_le_writes_four_bytes_little_endian_and_nothing_else :: (t: *Test) {
+        bytes: [8] u8;
+        for 0..7 bytes[it] = 0xaa;
+
+        Images.put_le(bytes, 2, 0x04030201);
+
+        expected := u8.[0xaa, 0xaa, 0x01, 0x02, 0x03, 0x04, 0xaa, 0xaa];
+        for 0..7 expect_equal(bytes[it], expected[it]);
+
+        Images.put_le(bytes, 0, 0xfffffffe);
+        expect_equal(read_u32(bytes, 0), 0xfffffffe);
+
+        // The u32 maximum and zero survive a round trip through `read_le`.
+        Images.put_le(bytes, 4, 0xffffffff);
+        expect_equal(read_u32(bytes, 4), 0xffffffff);
+        Images.put_le(bytes, 4, 0);
+        expect_equal(read_u32(bytes, 4), 0);
+    } @test
 }

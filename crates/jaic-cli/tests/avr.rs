@@ -133,6 +133,13 @@ fn calls_through_code_pointers_run_on_an_uno() {
     run_program("avr-callbacks.jai", "abc\nok\n");
 }
 
+/// `multiply_32`, the `__mulsi3` the compiler calls for a 32-bit multiply, wraps like `u32`
+/// multiplication, called directly and through the `*` operator.
+#[test]
+fn the_32_bit_multiply_routine_wraps_on_an_uno() {
+    run_program("avr-multiply.jai", ".........\n");
+}
+
 /// The image fits the part: 32 KiB of flash, and `.data` and `.bss` leave room for a stack in
 /// 2 KiB of RAM.
 #[test]

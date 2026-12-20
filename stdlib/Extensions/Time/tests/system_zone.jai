@@ -1,0 +1,129 @@
+// time_zone_system reads TZ, then /etc/localtime. The tests set TZ and TZDIR themselves and put the
+// variables back, and read a zone file written for the test, so no machine zone data is needed.
+
+#if OS != .WINDOWS && OS != .WASM {
+    #import "Basic";
+    #import "File";
+    #import "File_Utilities";
+    #import "Extensions/Testing";
+    System_Time :: #import "Extensions/Time";
+    System_Env :: #import "Extensions/System";
+
+    system_libc :: #system_library "libc"; @native(external)
+    system_setenv :: (name: *u8, value: *u8, overwrite: s32) -> s32 #foreign system_libc "setenv";
+    system_unsetenv :: (name: *u8) -> s32 #foreign system_libc "unsetenv";
+
+    // The zone from the TZif example in `time_zone_from_tzif`'s documentation: one type, +02:00 "MYT".
+    SYSTEM_ZONE_FILE :: u8.[
+        0x54, 0x5a, 0x69, 0x66, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 4,
+        0, 0, 0x1c, 0x20, 0, 0, 0x4d, 0x59, 0x54, 0,
+    ];
+
+    Saved_Variable :: struct {
+        name: string;
+        had: bool;
+        value: string;
+    }
+
+    save_variable :: (name: string) -> Saved_Variable {
+        return .{ name, System_Env.has_environment_variable(name), copy_string(System_Env.environment_variable(name)) };
+    }
+
+    restore_variable :: (saved: Saved_Variable) {
+        if saved.had system_setenv(temp_c_string(saved.name), temp_c_string(saved.value), 1);
+        else system_unsetenv(temp_c_string(saved.name));
+
+        free(saved.value);
+    }
+
+    set_variable :: (name: string, value: string) {
+        system_setenv(temp_c_string(name), temp_c_string(value), 1);
+    }
+
+    system_instant :: (seconds: s64) -> System_Time.Timestamp {
+        instant, _ := System_Time.timestamp_from_seconds(seconds);
+        return instant;
+    }
+
+    system_offset :: (zone: System_Time.Time_Zone, seconds: s64) -> s32 {
+        return System_Time.offset_at(zone, system_instant(seconds)).seconds;
+    }
+
+    // A zone directory holding `Example/Zone`, in the output folder.
+    make_zone_directory :: () -> string {
+        directory := tprint("%/system-zone-test/zoneinfo", System_Env.output_directory());
+        make_directory_if_it_does_not_exist(tprint("%/Example", directory), recursive = true);
+        write_entire_file(tprint("%/Example/Zone", directory), string.{ SYSTEM_ZONE_FILE.count, SYSTEM_ZONE_FILE.data });
+        return directory;
+    }
+
+    system_zone_follows_the_tz_variable :: (t: *Test) {
+        tz := save_variable("TZ");
+        tzdir := save_variable("TZDIR");
+
+        defer restore_variable(tz);
+        defer restore_variable(tzdir);
+
+        set_variable("TZDIR", make_zone_directory());
+        winter :: 1704067200; // 2024-01-01T00:00:00Z
+        summer :: 1719792000; // 2024-07-01T00:00:00Z
+
+        // A POSIX rule.
+        set_variable("TZ", "EST5EDT,M3.2.0/2,M11.1.0/2");
+        zone, e := System_Time.time_zone_system();
+
+        expect_equal(e.kind, System_Time.Time_Error_Kind.NONE);
+        expect_equal(system_offset(zone, winter), -18000);
+        expect_equal(system_offset(zone, summer), -14400);
+        System_Time.time_zone_free(*zone);
+
+        // A name is a zone file below TZDIR, with or without the leading colon.
+        for string.[":Example/Zone", "Example/Zone"] {
+            set_variable("TZ", it);
+            named, ne := System_Time.time_zone_system();
+
+            expect_equal(ne.kind, System_Time.Time_Error_Kind.NONE, it);
+            expect_equal(system_offset(named, winter), 7200, it);
+            expect_equal(System_Time.abbreviation_at(named, system_instant(winter)), "MYT", it);
+            System_Time.time_zone_free(*named);
+        }
+
+        // A variable that is set but empty means UTC, not the machine zone.
+        set_variable("TZ", "");
+        utc, ue := System_Time.time_zone_system();
+
+        expect_equal(ue.kind, System_Time.Time_Error_Kind.NONE);
+        expect_equal(system_offset(utc, summer), 0);
+        System_Time.time_zone_free(*utc);
+
+        // A name that leaves the zone directory, or has no file, is refused.
+        set_variable("TZ", ":../../etc/passwd");
+        _, bad := System_Time.time_zone_system();
+
+        expect(bad.kind != .NONE);
+
+        set_variable("TZ", ":Example/Missing");
+        _, missing := System_Time.time_zone_system();
+
+        expect(missing.kind != .NONE);
+    } @test
+
+    system_zone_without_tz_reads_the_machine_zone_file :: (t: *Test) {
+        tz := save_variable("TZ");
+
+        defer restore_variable(tz);
+
+        system_unsetenv("TZ");
+        zone, e := System_Time.time_zone_system();
+
+        expect_equal(e.kind, System_Time.Time_Error_Kind.NONE, "/etc/localtime must be readable (install tzdata)");
+        defer System_Time.time_zone_free(*zone);
+
+        // Whatever the machine zone is, its offsets are real UTC offsets.
+        for seconds: s64.[0, 1704067200, 1719792000] {
+            offset := system_offset(zone, seconds);
+            expect(offset >= -12 * 3600 && offset <= 14 * 3600);
+        }
+    } @test
+}
