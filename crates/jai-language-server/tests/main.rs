@@ -299,6 +299,8 @@ mod sketch_parameters;
 mod snippet_actions;
 #[path = "source.rs"]
 mod source;
+#[path = "stallable_build_edits.rs"]
+mod stallable_build_edits;
 #[path = "stdio.rs"]
 mod stdio;
 #[path = "stdio_code_lenses.rs"]

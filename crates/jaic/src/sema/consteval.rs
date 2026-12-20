@@ -241,8 +241,24 @@ impl Compiler {
         }
     }
 
-    /// Finish the compile-time function `f` and run it; returns its scalar results.
+    /// Finish the compile-time function `f` and run it; returns its scalar results. A run that
+    /// ends in an error (one that did not run for want of a body that checks included) is noted
+    /// for the editor (`ide_run_failed`).
     pub fn call_thunk(&mut self, f: FnCtx, span: Span) -> Result<Vec<u64>> {
+        let probe = self.ed.type_probe;
+        let result = self.call_thunk_body(f, span);
+
+        if let Err(e) = &result
+            && !probe
+            && e.code != Code::Untrusted
+        {
+            self.ide_note_run_failed();
+        }
+
+        result
+    }
+
+    fn call_thunk_body(&mut self, f: FnCtx, span: Span) -> Result<Vec<u64>> {
         if self.ed.type_probe {
             return err(
                 Code::ContextualTypeInference,

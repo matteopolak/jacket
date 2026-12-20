@@ -240,6 +240,9 @@ pub struct IdeFacts {
     /// The procedures of `ran_funcs`. Compile-time code ran their bodies once; an edited body
     /// would need running again, which a finished compile no longer does.
     pub(crate) ran_procs: HashSet<ProcId>,
+    /// A compile-time run ended in an error (a trap, a report, or a body it needed that failed
+    /// to check): the procedures it would have gone on to run are not in `ran_procs`.
+    pub(crate) run_failed: bool,
     /// The unit of checking that is running, which owns the facts recorded now.
     pub(crate) owner: Owner,
     /// Type of each checked expression of the recorded files, by span, as each owner checked

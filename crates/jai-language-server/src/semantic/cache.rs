@@ -1180,6 +1180,9 @@ impl Cache {
             });
         }
 
+        let ran_failed = std::iter::once(&compiler)
+            .chain(others.iter().map(|p| &p.compiler))
+            .any(jaic::sema::Compiler::ide_run_failed);
         let usable = errors.is_empty()
             || compiler
                 .ed
@@ -1199,13 +1202,7 @@ impl Cache {
             usable,
             cost,
             complete: errors.is_empty() && !stopped,
-            ran_failed: errors.iter().any(|e| {
-                matches!(
-                    e.code,
-                    jaic::diagnostics::Code::RuntimeTrap
-                        | jaic::diagnostics::Code::MetaprogramReport
-                )
-            }),
+            ran_failed,
             errors,
             handed: BTreeMap::new(),
             lints: BTreeMap::new(),

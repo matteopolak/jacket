@@ -33,6 +33,7 @@ Incremental builds in plain folders.
 
 #### Tools and editors
 
+- The language server reports an error typed into a build program that ran before, and drops it when removed.
 - Errors from `jacket build` and `jacket run` suggest `jacket` commands, such as `jacket run -- ...`, not `jaic` ones.
 - The language server recovers its diagnostics and highlighting after a build file that failed at compile time is fixed.
 - A `compiler_report` in a `#run` is an error on the `#run`, with the call as a note.

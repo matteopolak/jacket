@@ -75,6 +75,20 @@ impl Compiler {
         }
     }
 
+    /// Notes that a compile-time run ended in an error, so what it would have run after is
+    /// unknown (see `ide_run_failed`).
+    pub(crate) fn ide_note_run_failed(&mut self) {
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.run_failed = true;
+        }
+    }
+
+    /// Whether a compile-time run of this compile ended in an error. No edit of its bodies may
+    /// be made in place: the edit may let the run go on, which a finished compile does not do.
+    pub fn ide_run_failed(&self) -> bool {
+        self.ed.facts().is_some_and(|facts| facts.run_failed)
+    }
+
     /// Whether compile-time code of this compile could have executed the body of `id`.
     pub(super) fn ide_ran_at_compile_time(&self, id: ProcId) -> bool {
         self.ed
