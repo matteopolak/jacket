@@ -213,11 +213,10 @@ fn every_program_matches() {
 fn cross_fixture(fixture: &str, stem: &str) -> TempDir {
     check_tools();
     let dir = TempDir::new(&format!("direct-a64-{fixture}"));
-    let from = test_support::repo::root()
-        .join("tests/compiler/native")
-        .join(fixture);
+    let from = test_support::generated::native_fixture(fixture);
+    let from = from.path();
 
-    for entry in std::fs::read_dir(&from).unwrap() {
+    for entry in std::fs::read_dir(from).unwrap() {
         let path = entry.unwrap().path();
 
         std::fs::copy(&path, dir.path().join(path.file_name().unwrap())).unwrap();

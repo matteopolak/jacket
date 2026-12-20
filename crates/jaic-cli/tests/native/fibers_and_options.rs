@@ -100,13 +100,14 @@ fn c_variadic_aggregates_with_direct() {
 /// Run a C ABI fixture in the interpreter and natively, built with the extra `jaic` arguments
 /// `args`.
 fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
-    let fixture = repo_root().join("tests/compiler/native").join(fixture_dir);
+    let fixture = test_support::generated::native_fixture(fixture_dir);
+    let fixture = fixture.path();
     let dir = TempDir::new(&format!("native-{fixture_dir}{}", args.join("")));
     // The C file and every program (`<stem>.jai`, or `<stem>_N.jai` when a fixture is split
     // to stay under the interpreter's callback thunk limit).
     let mut programs = Vec::new();
 
-    for entry in std::fs::read_dir(&fixture).unwrap() {
+    for entry in std::fs::read_dir(fixture).unwrap() {
         let name = entry.unwrap().file_name().to_string_lossy().into_owned();
         let program = name.ends_with(".jai") && name.starts_with(stem);
 

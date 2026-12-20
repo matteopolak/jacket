@@ -49,4 +49,4 @@ The LLVM backend puts the `sret` pointer at `Lowered::sret_at`; the interpreter'
 - To compare with clang: `clang --target=<triple> -S -emit-llvm structs.c` next to `jaic ... -target <same triple> -emit_ir out.ll`.
 - Pieces become separate LLVM parameters (`f32, f32`, not `[2 x float]`).
 - Small signed integers are not sign- or zero-extended per the C ABI, because the IR carries no signedness.
-- Tests live in `crates/jaic-cli/tests/native.rs` with fixtures in `tests/native/` (`c-structs-by-value`, `c-aggregate-abi`, `c-variadic-aggregates`, `c-struct-returns`, `c-long-double`). They need `cc` (on Windows `clang` and `llvm-ar`).
+- Tests live in `crates/jaic-cli/tests/native.rs` with fixtures in `tests/native/` (`c-structs-by-value`, `c-struct-returns`, `c-long-double`). They need `cc` (on Windows `clang` and `llvm-ar`). The `c-aggregate-abi` and `c-variadic-aggregates` fixtures are not committed: each test runs `tests/compiler/native/c-aggregate-abi/generate.py` into a temporary folder (`test_support::generated`), so the tests also need Python 3, and fail with an install hint when it is missing.

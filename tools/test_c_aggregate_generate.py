@@ -1,4 +1,4 @@
-"""The c-aggregate-abi generator writes jaifmt-formatted files that match the committed fixtures."""
+"""The c-aggregate-abi generator writes the fixtures the native tests build, and writes them the same each time."""
 
 import subprocess
 import sys
@@ -6,31 +6,30 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from toolkit.repo import ROOT, jaifmt_path
+from toolkit.repo import ROOT
 
-NATIVE = ROOT / "tests/compiler/native"
-GENERATOR = NATIVE / "c-aggregate-abi/generate.py"
+GENERATOR = ROOT / "tests/compiler/native/c-aggregate-abi/generate.py"
 
 
-@unittest.skipUnless(jaifmt_path().exists(), "needs the repository's own jaifmt")
+def generate(out):
+    subprocess.run([sys.executable, str(GENERATOR), "--out", out], check=True)
+    return {p.relative_to(out): p.read_bytes() for p in Path(out).rglob("*") if p.is_file()}
+
+
 class AggregateGenerator(unittest.TestCase):
-    def test_output_is_formatted_and_committed(self):
-        with tempfile.TemporaryDirectory() as scratch:
-            subprocess.run(
-                [sys.executable, str(GENERATOR), "--out", scratch], check=True
-            )
-            out = Path(scratch)
-            names = sorted(
-                p.relative_to(out) for p in out.rglob("*") if p.is_file()
-            )
-            self.assertIn(Path("c-aggregate-abi/shapes_0.jai"), names)
-            self.assertIn(Path("c-variadic-aggregates/variadics.jai"), names)
-            for name in names:
-                self.assertEqual(
-                    (out / name).read_text(),
-                    (NATIVE / name).read_text(),
-                    f"{name} differs from the committed file",
-                )
+    def test_output_has_both_fixtures_and_is_deterministic(self):
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            written = generate(first)
+            self.assertIn(Path("c-aggregate-abi/shapes.c"), written)
+            self.assertIn(Path("c-aggregate-abi/shapes_0.jai"), written)
+            self.assertIn(Path("c-variadic-aggregates/variadics.c"), written)
+            self.assertIn(Path("c-variadic-aggregates/variadics.jai"), written)
+            self.assertEqual(written, generate(second))
+
+    def test_the_output_folder_is_required(self):
+        result = subprocess.run([sys.executable, str(GENERATOR)], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--out", result.stderr)
 
 
 if __name__ == "__main__":

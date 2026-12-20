@@ -23,6 +23,7 @@
 pub mod command;
 pub mod dap;
 pub mod determinism;
+pub mod generated;
 pub mod ir;
 pub mod layout;
 pub mod no_access;
