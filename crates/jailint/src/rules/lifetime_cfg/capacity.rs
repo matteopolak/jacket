@@ -25,11 +25,10 @@ pub(super) fn refine(cx: &Cx, body: &LifetimeBody, blocks: &mut [Block]) {
             };
             let proc = &cx.compiler.pr.procs[callee.0 as usize];
 
-            if !cx
-                .compiler
-                .src
-                .sources
-                .get(proc.span.file)
+            // A procedure with no file (one an edit replaced, or one the compiler made) is not the stdlib's.
+            let file = cx.compiler.src.sources.try_get(proc.span.file)?;
+
+            if !file
                 .path
                 .to_string()
                 .replace('\\', "/")
