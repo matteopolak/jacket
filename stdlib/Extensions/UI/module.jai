@@ -89,6 +89,8 @@ Term :: #import "Extensions/Terminal";
 #load "scroll.jai";
 #load "virtual.jai";
 #load "widgets.jai";
+#load "tree_view.jai";
+#load "tab_strip.jai";
 #load "slider.jai";
 #load "gpu_view.jai";
 #load "dock.jai";

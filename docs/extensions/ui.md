@@ -152,7 +152,7 @@ The user drags a tab to reorder it, onto the middle of another group to join it,
 
 Tests drive a dock with `send_mouse_move`, `send_mouse_down` and `send_mouse_up` on the headless UI and read `dock_save` or the nodes' rectangles (`tests/dock.jai`).
 
-`dock_hide_header(dock, id)` shows a pane without its tab header when it is alone in its group, as an editor area shows only its own tabs. `dock_move` on a closed pane opens it beside the target.
+`dock_panels(dock)` draws each group as a rounded panel on the window, with a gap around and between the panels (`Theme.panel_radius` and `panel_gap`), and `dock_surface(dock, id, surface)` picks a pane's panel colour from the theme roles `surface`, `sidebar`, `editor` or `terminal`; without `dock_panels` the dock is flat, as the engine editor's is. `dock_hide_header(dock, id)` shows a pane without its tab header when it is alone in its group, as an editor area shows only its own tabs. `dock_move` on a closed pane opens it beside the target.
 
 ## Popups and menus
 
@@ -163,6 +163,10 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 - `dropdown(choices, selected)` is a combo box over a `Signal(int)`.
 - `tooltip(node, text)` shows after the pointer rests on the node for `TOOLTIP_DELAY_SECONDS` of the UI's clock. A newline starts a new line, and a line wider than `TOOLTIP_MAX_WIDTH` wraps at spaces. Tests advance `ui.now` instead of sleeping.
 
+## Tree view and tab strip
+
+`tree_view(model)` shows a tree such as a file tree: rows with an icon (`Tree_Item.icon`, and `open_icon` for an expanded row), a chevron, indentation, a selected look and only the rows in view built. The program lists the tree through a `Tree_Model` of procedures (`count`, `item`, `selected`, `expanded`, and optional `activate`, `context` and `decorate`); it is told which row (by `key`) was clicked, whether on its chevron, or right-clicked, and `decorate` can add a drop target to each row. `tab_strip(model)` does the same for document tabs with a `Tab_Strip_Model` (`count`, `item`, `active`, `dirty`, `select`, `close`, `context`): the tab bar, icons, close buttons and the unsaved dot.
+
 ## Terminal
 
 `terminal_view(session, options)` shows an `Extensions/Terminal` session: it polls the shell from a timer, follows its size, paints the cells in the monospace font, and sends keys, text, paste and the wheel to the shell (see [terminal](terminal.md)). It draws in the theme's colours: the default background and foreground are the theme's, and the sixteen ANSI colours are the theme's `ansi_` roles; the cells sit a padding in from the edge. `Terminal_Options` sets the font size, whether it takes focus and a handler for the end of the shell; `terminal_version` is a signal for what follows the screen, such as its title.
@@ -170,6 +174,8 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 ## Command palette
 
 `command_palette(ui, commands, options)` opens a field over a list of `Palette_Command` (`label`, `shortcut`, `icon`, `on_run`, `on_preview`). Typing keeps the commands whose label holds the typed letters in order (`palette_match`), Up and Down move the highlight, Enter or a click runs it after the palette closes, and Escape or a click outside closes it. `on_preview` runs when the arrow keys or typing highlight a command, before it is chosen, so a choice such as a colour theme can show itself; the close handler, which runs before the chosen command, puts things back. `Palette_Options` sets the prompt, the number of lines, the line highlighted on opening (`selected`, which does not preview) and the close handler.
+
+Text in a label, tab, menu item, button or row is centred by the middle of its capital letters (`optical_shift`), whatever the font's ascent, descent and line gap, so it lines up with an icon or a highlight of the same height.
 
 ## Icons
 
