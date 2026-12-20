@@ -863,6 +863,23 @@ pub const DIRECTIVES: &[Directive] = &[
     },
 ];
 
+/// The value of `#char` applied to the string `bytes`: the code point of a one-character
+/// string, or the byte of a one-byte string that is not text. `None` for any other length.
+///
+/// ```
+/// # use jaic_syntax::lexicon::char_literal_value;
+/// assert_eq!(char_literal_value(b"0"), Some(48));
+/// assert_eq!(char_literal_value("é".as_bytes()), Some(233));
+/// assert_eq!(char_literal_value(b"ab"), None);
+/// ```
+pub fn char_literal_value(bytes: &[u8]) -> Option<u32> {
+    match std::str::from_utf8(bytes) {
+        Ok(text) if text.chars().count() == 1 => text.chars().next().map(|c| c as u32),
+        Err(_) if bytes.len() == 1 => Some(u32::from(bytes[0])),
+        _ => None,
+    }
+}
+
 /// The directives with a description, as `(name, description)`.
 pub fn described_directives() -> impl Iterator<Item = (&'static str, &'static str)> {
     DIRECTIVES.iter().filter_map(|d| Some((d.name, d.about?)))

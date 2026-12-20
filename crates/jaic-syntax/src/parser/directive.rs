@@ -535,27 +535,25 @@ impl Parser<'_> {
     fn parse_char(&mut self) -> PResult<Expr> {
         let start = self.bump();
         let (bytes, span) = self.string_lit("after `#char`")?;
-        let value = match std::str::from_utf8(&bytes) {
-            Ok(text) if text.chars().count() == 1 => text.chars().next().map_or(0, |c| c as u32),
-            Err(_) if bytes.len() == 1 => bytes[0] as u32,
-            _ => {
-                let error = crate::diagnostics::Diagnostic::new(
-                    Code::ParseCharNeedsString,
-                    span,
-                    format!(
-                        "`#char` needs a string of exactly one character, found {} bytes",
-                        bytes.len()
-                    ),
-                );
-                // The editor keeps the literal as its first byte, so the error stays on the
-                // string and the declaration it initializes still declares its name.
-                let Some(errors) = self.recovery.as_mut() else {
-                    return Err(error);
-                };
+        let value = if let Some(value) = crate::lexicon::char_literal_value(&bytes) {
+            value
+        } else {
+            let error = crate::diagnostics::Diagnostic::new(
+                Code::ParseCharNeedsString,
+                span,
+                format!(
+                    "`#char` needs a string of exactly one character, found {} bytes",
+                    bytes.len()
+                ),
+            );
+            // The editor keeps the literal as its first byte, so the error stays on the
+            // string and the declaration it initializes still declares its name.
+            let Some(errors) = self.recovery.as_mut() else {
+                return Err(error);
+            };
 
-                errors.push(error);
-                bytes.first().map_or(0, |&b| u32::from(b))
-            }
+            errors.push(error);
+            bytes.first().map_or(0, |&b| u32::from(b))
         };
 
         Ok(mk(ExprKind::Char(value), start.to(span)))

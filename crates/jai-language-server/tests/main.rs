@@ -117,6 +117,8 @@ mod hierarchy;
 mod hints_through_edits;
 #[path = "hover_baked_parameters.rs"]
 mod hover_baked_parameters;
+#[path = "hover_directive_operands.rs"]
+mod hover_directive_operands;
 #[path = "hover_generic_fields.rs"]
 mod hover_generic_fields;
 #[path = "hover_modify.rs"]
