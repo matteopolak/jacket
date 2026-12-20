@@ -166,7 +166,7 @@ Absent jailsp skips live checks; `EDITOR_REQUIRE_LSP=1` makes it required for a 
 session advances the UI's clock by a tenth of a second per frame instead of waiting, so the poll
 timers and the caret blink come due on their own.
 `EDITOR_SMOKE_GPU=1` enables optional screenshot coverage; `EDITOR_SMOKE_OPEN` names the file to show
-and `EDITOR_SMOKE_SHOT` where to keep the PNG. Native UI appearance and interactive
+`EDITOR_SMOKE_SHOT` where to keep the PNG, and `EDITOR_SMOKE_SCALE` the device pixels per point (2 for a Retina picture). Native UI appearance and interactive
 input methods require a desktop session; headless tests cannot verify them.
 
 Dependencies include Process, Thread, Unicode, file/watcher/clipboard modules,

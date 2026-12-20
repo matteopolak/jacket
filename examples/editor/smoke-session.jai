@@ -278,7 +278,16 @@ run_smoke :: (gpu_frame: bool = false) {
 
     if gpu_frame {
         // One frame on the GPU with real fonts: the picture must contain more than the background.
-        gpu := headless(.{ width = 1400, height = 900, system_fonts = true });
+        // EDITOR_SMOKE_SCALE picks the device pixels per point, such as 2 for a Retina display.
+        shown_scale := 1.0;
+        scale_text := environment_variable("EDITOR_SMOKE_SCALE");
+
+        if scale_text.count {
+            parsed, parsed_ok := string_to_float64(scale_text);
+            if parsed_ok shown_scale = cast(float) parsed;
+        }
+
+        gpu := headless(.{ width = 1400, height = 900, scale = shown_scale, system_fonts = true });
         shown: Editor;
 
         // EDITOR_SMOKE_OPEN names a file to show instead of the sample, and EDITOR_SMOKE_SHOT where to keep the picture.
