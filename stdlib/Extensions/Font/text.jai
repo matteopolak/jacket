@@ -1024,7 +1024,7 @@ rasterize_index :: (text: *Text_System, chosen: int, face_index: FT_UInt, pixels
 
     FT_Set_Pixel_Sizes(font.face, 0, cast(FT_UInt) pixels);
 
-    shift := FT_Vector.{ x = phase * 64 / SUBPIXEL_PHASES, y = 0 };
+    shift := FT_Vector.{ x = cast(FT_Pos) (phase * 64 / SUBPIXEL_PHASES), y = 0 };
 
     if phase != 0 FT_Set_Transform(font.face, null, *shift);
 
