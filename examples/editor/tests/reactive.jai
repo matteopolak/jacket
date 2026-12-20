@@ -324,6 +324,7 @@ creating_renaming_and_deleting_files_follow_the_tree_and_the_tabs :: (t: *Test) 
 the_palette_runs_commands_from_the_keyboard :: (t: *Test) {
     root := temp_dir(t);
 
+    write_entire_file(tprint("%/a.txt", root), "alpha");
     ui := headless(.{ width = 900, height = 600 });
     ed: Editor;
 
@@ -332,7 +333,12 @@ the_palette_runs_commands_from_the_keyboard :: (t: *Test) {
         close_editor(*ed);
     }
 
+    // A file is open, so the empty pane's own "Open File…" and "Open Folder…" actions are not on screen.
     mounted(*ui, *ed, root);
+    click(*ui, find_label(*ui, "file a.txt"));
+    frame(*ui);
+    expect(find_label(*ui, "Open Folder…") == null);
+
     send_key(*ui, cast(Key_Code) #char "P", .{ ctrl = true, super = true, shift = true });
     frame(*ui);
 
