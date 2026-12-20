@@ -167,12 +167,15 @@ Text_Options :: struct {
     muted: bool; // use the theme's muted text colour
     padding: float;
     no_elide: bool; // draw all of the text even when it does not fit, instead of ending in "…"
+    wrap_width: float; // points; above 0 the text wraps at spaces (and at newlines) into lines no wider than this, and the label is as wide as its longest line. 0 is one line
 }
 
-// One line of text. When the cell it sits in is too narrow it ends in "…" (see `fit_text`).
+// One line of text. When the cell it sits in is too narrow it ends in "…" (see `fit_text`). With
+// `wrap_width` set it is a paragraph instead: the text breaks into lines no wider than that, and a short
+// text keeps the width it needs.
 //
 // - text: the text. It is copied.
-// - options: size, colour and font.
+// - options: size, colour, font and `wrap_width`.
 //
 // ```jai
 // ui := headless();
@@ -190,6 +193,7 @@ label :: (text: string, options: Text_Options = .{}) -> *Node {
 
     node := widget(.TEXT, .TEXT, style);
     node.no_elide = options.no_elide;
+    node.wrap_width = options.wrap_width;
 
     // Its text names it, so it keeps no copy as a label (see `label_of`).
     set_text(node, text);

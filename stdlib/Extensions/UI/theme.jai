@@ -97,6 +97,7 @@ Theme :: struct {
     border_width: float = 1; // a field's border and a focused control's outline
     control_size: float = 16; // an icon and a slider; a check box is a little smaller
     icon_size: float = 13; // the check mark and other glyph icons
+    popup_width: float = 480; // the widest a popup of text, such as a diagnostic under the pointer, grows before its text wraps
     divider_size: float = 6; // the draggable bar of a split: the gap between its panes and where the pointer grabs it
     panel_radius: float = 10; // the corners of a docked panel
     panel_gap: float = 3; // between docked panels and the window edge
@@ -230,6 +231,7 @@ scaled_theme :: (theme: Theme, factor: float) -> Theme {
     result.field_padding *= factor;
     result.control_size *= factor;
     result.icon_size *= factor;
+    result.popup_width *= factor;
     result.divider_size *= factor;
     result.panel_radius *= factor;
     result.panel_gap *= factor;

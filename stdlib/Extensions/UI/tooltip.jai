@@ -93,6 +93,14 @@ update_tooltip :: (ui: *UI_State) {
     state.shown = overlay.id;
 }
 
+// The lines of a TEXT node with `wrap_width`: its text cut to fit that width less its horizontal padding.
+// Temporary storage.
+wrapped_lines :: (ui: *UI_State, node: *Node) -> [] string {
+    inset := 2 * node.style.padding + 2 * node.style.padding_x;
+
+    return tooltip_lines(ui, node.text, node.text_style, max(node.wrap_width - inset, 1));
+}
+
 // `text` cut into the lines a tooltip shows: at each newline, and at the last space that keeps a
 // line within `max_width`. A word wider than that stays on one line. The lines point into `text`,
 // and the array is in temporary storage.

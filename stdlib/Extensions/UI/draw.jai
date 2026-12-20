@@ -287,9 +287,20 @@ record_node :: (ui: *UI_State, node: *Node) {
 
     if node.kind == .TEXT {
         pad := style.padding;
-        shown := node.text;
-        if !node.no_elide shown = fit_text(ui, node, node.text);
-        draw_text(ui, node.rect.x + pad + style.padding_x, node.rect.y + pad + style.padding_y + optical_shift(ui, node.text_style), shown, node.text_style);
+        x := node.rect.x + pad + style.padding_x;
+        y := node.rect.y + pad + style.padding_y + optical_shift(ui, node.text_style);
+
+        if node.wrap_width > 0 {
+            line_height := font_metrics(*ui.text, node.text_style.font, node.text_style.size).line_height;
+
+            for wrapped_lines(ui, node) {
+                draw_text(ui, x, y + line_height * it_index, it, node.text_style);
+            }
+        } else {
+            shown := node.text;
+            if !node.no_elide shown = fit_text(ui, node, node.text);
+            draw_text(ui, x, y, shown, node.text_style);
+        }
     } else if node.kind == .LEAF && node.paint {
         if !node.paint_watch {
             node.paint_watch = create_watch(node, (node: *Node) {

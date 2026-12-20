@@ -127,7 +127,7 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         at := find_index_from_left(text, "request_path");
         pos := Lsp.position(text, at);
 
-        doc.diagnostics, _ = from_json(Json_Value, tprint("[{\"range\":{\"start\":{\"line\":%,\"character\":%},\"end\":{\"line\":%,\"character\":%}},\"severity\":1,\"message\":\"request_path is declared twice\"},{\"range\":{\"start\":{\"line\":%,\"character\":%},\"end\":{\"line\":%,\"character\":%}},\"severity\":2,\"message\":\"unused procedure\"}]", pos.line, pos.character, pos.line, pos.character + 12, pos.line, pos.character, pos.line, pos.character + 12));
+        doc.diagnostics, _ = from_json(Json_Value, tprint("[{\"range\":{\"start\":{\"line\":%,\"character\":%},\"end\":{\"line\":%,\"character\":%}},\"severity\":1,\"message\":\"request_path is declared twice\"},{\"range\":{\"start\":{\"line\":%,\"character\":%},\"end\":{\"line\":%,\"character\":%}},\"severity\":2,\"message\":\"unused procedure: request_path is never called, so it is not compiled into the program. Remove it, or call it from a procedure that is reachable from main, or mark it with @Used if a plugin calls it by name at compile time\"}]", pos.line, pos.character, pos.line, pos.character + 12, pos.line, pos.character, pos.line, pos.character + 12));
         bump(doc.diagnostics_rev);
 
         for 1..3 step(ui);

@@ -227,13 +227,14 @@ build_hover_popup :: (ed: *Editor) {
             color = t.info;
         }
 
-        for row(.{ gap = 6, align = .CENTER }) {
+        // The icon stays beside the first line when the message wraps.
+        for row(.{ gap = 6, align = .START }) {
             icon(kind, .{ size = t.icon_size, color = color });
-            label(Lsp.text(Lsp.get(diagnostic, "message")), .{ color = color });
+            label(Lsp.text(Lsp.get(diagnostic, "message")), .{ color = color, wrap_width = t.popup_width - t.icon_size - 6 });
         }
     }
 
-    if hover.text.count label(hover.text);
+    if hover.text.count label(hover.text, .{ wrap_width = t.popup_width });
 }
 
 // Take the popup down and forget the word.

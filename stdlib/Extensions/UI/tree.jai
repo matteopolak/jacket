@@ -102,6 +102,7 @@ Node :: struct {
     style: Node_Style;
     text: string; // owned: set with `set_text`
     text_style: Text_Style;
+    wrap_width: float; // a TEXT node breaks its text into lines no wider than this; 0: one line
     no_elide: bool; // a TEXT node draws all of its text, even past its cell, instead of ending in "…"
     tooltip: string; // owned: set with `tooltip`; shown after the pointer rests on the node
     label: string; // owned: names the widget to tests and a later accessibility export

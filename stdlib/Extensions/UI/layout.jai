@@ -105,8 +105,18 @@ natural_size :: (ui: *UI_State, node: *Node) -> Vec2 {
 
     if node.kind == .TEXT {
         metrics := font_metrics(*ui.text, node.text_style.font, node.text_style.size);
-        size.x = shaped_width(*ui.text, node.text, node.text_style) + pad_x(style);
-        size.y = metrics.line_height + pad_y(style);
+
+        if node.wrap_width > 0 {
+            lines := wrapped_lines(ui, node);
+
+            for lines size.x = max(size.x, shaped_width(*ui.text, it, node.text_style));
+
+            size.x += pad_x(style);
+            size.y = metrics.line_height * max(lines.count, 1) + pad_y(style);
+        } else {
+            size.x = shaped_width(*ui.text, node.text, node.text_style) + pad_x(style);
+            size.y = metrics.line_height + pad_y(style);
+        }
     } else if node.kind == .LEAF {
         size = node.paint_size;
 
