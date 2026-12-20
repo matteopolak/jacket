@@ -151,6 +151,7 @@ impl Session {
         }
 
         let old_bytes = document.text.len() + uri.as_str().len();
+        let old_text = document.text.clone();
         let mut text = document.text.to_string();
 
         crate::semantic::copied(text.len());
@@ -203,6 +204,7 @@ impl Session {
         crate::semantic::copied(text.len());
         let text: Arc<str> = Arc::from(text);
         let key = crate::semantic::text_key(&text);
+        let shape_kept = crate::auto_import::shape_kept(&old_text, &text);
         let document = if self.parses.on_thread() {
             self.parses.edited(uri, version, text.clone(), key);
             Document::waiting(version, text, key, index)
@@ -213,7 +215,7 @@ impl Session {
             Document::parsed(version, text, key, index, parse)
         };
 
-        self.buffer_changed(Path::new(uri.path()), false);
+        self.buffer_edited(Path::new(uri.path()), shape_kept);
         let old = self.documents.insert(uri.clone(), document);
 
         if let Some(old) = &old {

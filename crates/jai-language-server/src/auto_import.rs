@@ -314,6 +314,30 @@ impl Index {
         }
     }
 
+    /// The text of `path` changed, and what decides the programs and the files they reach (see
+    /// `shape_kept`) did not: only what is made of the text itself is stale.
+    pub(crate) fn changed_text(&mut self, path: &Path) {
+        self.changed_files.insert(path.to_path_buf());
+        self.files.remove(path);
+        self.import_lists.remove(path);
+        self.warming
+            .retain(|_, module| !module.files.contains(path));
+        self.import_dirs
+            .retain(|_, (_, deps)| !deps.iter().any(|d| d == path));
+
+        if let Some((dir, cache)) = &mut self.stdlib
+            && path.starts_with(dir)
+        {
+            cache.stale.insert(path.to_path_buf());
+        }
+
+        for (dir, cache) in &mut self.module_dirs {
+            if path.starts_with(dir) {
+                cache.stale.insert(path.to_path_buf());
+            }
+        }
+    }
+
     /// `path` was created or deleted: listings of the folders above it are stale too.
     pub(crate) fn created_or_deleted(&mut self, path: &Path) {
         self.changed(path);
@@ -338,6 +362,70 @@ impl Index {
 
         self.graphs.clear();
         self.graph_epoch += 1;
+    }
+}
+
+/// What in a source file decides which programs there are and which files they reach: the
+/// lines that name a directive, a build call, `main` or a test. Words are matched, not
+/// understood, so an edit that mentions one of them is taken to change the shape.
+const SHAPE_WORDS: &[&str] = &[
+    "#load",
+    "#import",
+    "#run",
+    "#insert",
+    "#assert",
+    "#scope",
+    "#module",
+    "#program",
+    "#placeholder",
+    "add_build",
+    "import_path",
+    "main",
+    "test",
+];
+
+/// The lines of `text` that mention one of [`SHAPE_WORDS`].
+pub(crate) fn shape_lines(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .filter(|line| SHAPE_WORDS.iter().any(|word| line.contains(word)))
+}
+
+/// Whether editing `old` into `new` left the lines that decide the programs and what they
+/// reach as they were: only the lines the edit touched are read, unless the file computes
+/// programs at compile time.
+pub(crate) fn shape_kept(old: &str, new: &str) -> bool {
+    // A file that builds programs decides them by what it computes, not by the lines that say
+    // so: any edit of it may change them.
+    if old.contains("add_build") {
+        return false;
+    }
+
+    let (old, new) = (old.as_bytes(), new.as_bytes());
+    let front = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let back = old[front..]
+        .iter()
+        .rev()
+        .zip(new[front..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    // The touched lines, whole.
+    let start = old[..front]
+        .iter()
+        .rposition(|&b| b == b'\n')
+        .map_or(0, |at| at + 1);
+    let end = |text: &[u8]| {
+        let from = text.len() - back;
+
+        text[from..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .map_or(text.len(), |at| from + at)
+    };
+    let (old, new) = (&old[start..end(old)], &new[start..end(new)]);
+
+    match (std::str::from_utf8(old), std::str::from_utf8(new)) {
+        (Ok(old), Ok(new)) => shape_lines(old).eq(shape_lines(new)),
+        _ => false,
     }
 }
 

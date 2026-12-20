@@ -130,7 +130,7 @@ impl Session {
 
     fn memo_key(&self) -> Key {
         (
-            self.generation.get(),
+            self.shape_generation.get(),
             self.index.borrow().epoch(),
             self.workspace_folders.clone(),
         )

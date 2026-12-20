@@ -317,6 +317,13 @@ impl Session {
 
     /// The inputs of a compile may have changed.
     pub(super) fn touch(&self) {
+        self.shape_generation.set(self.shape_generation.get() + 1);
+        self.touch_text();
+    }
+
+    /// The text of a source file changed and its shape did not (see `buffer_edited`): the
+    /// inputs of a compile changed, but the programs and what they reach did not.
+    pub(super) fn touch_text(&self) {
         self.generation.set(self.generation.get() + 1);
         self.inputs.borrow_mut().clear();
         *self.open_file_identities.borrow_mut() = None;
@@ -362,11 +369,18 @@ impl Session {
     /// A file changed on disk (`created_or_deleted` when it appeared or went away): what was
     /// read from it is read again.
     pub fn file_changed(&mut self, path: &Path, created_or_deleted: bool) {
-        self.inputs_changed(path, created_or_deleted, true);
+        self.inputs_changed(path, created_or_deleted, true, false);
     }
 
     pub(super) fn buffer_changed(&mut self, path: &Path, created_or_deleted: bool) {
-        self.inputs_changed(path, created_or_deleted, false);
+        self.inputs_changed(path, created_or_deleted, false, false);
+    }
+
+    /// The text of the open source file `path` was edited, and `shape_kept` says the lines that
+    /// decide which programs there are and which files they reach (`crate::auto_import::shape_lines`)
+    /// are as they were: the programs and what they reach are then as they were too.
+    pub(super) fn buffer_edited(&mut self, path: &Path, shape_kept: bool) {
+        self.inputs_changed(path, false, false, shape_kept);
     }
 
     /// Whether a change of `path` on disk alters nothing the compiles hold: an open document's
@@ -422,7 +436,13 @@ impl Session {
         !seen.is_empty() && seen.iter().all(|stamp| *stamp == Some(now))
     }
 
-    fn inputs_changed(&mut self, path: &Path, created_or_deleted: bool, disk: bool) {
+    fn inputs_changed(
+        &mut self,
+        path: &Path,
+        created_or_deleted: bool,
+        disk: bool,
+        shape_kept: bool,
+    ) {
         if !created_or_deleted
             && path.extension().is_some_and(|e| e == "toml")
             && !self.semantic.borrow().compiles_waiting()
@@ -435,7 +455,11 @@ impl Session {
             return;
         }
 
-        self.touch();
+        if shape_kept {
+            self.touch_text();
+        } else {
+            self.touch();
+        }
 
         if created_or_deleted {
             self.semantic.borrow_mut().forget_paths();
@@ -477,6 +501,8 @@ impl Session {
 
         if created_or_deleted {
             index.created_or_deleted(path);
+        } else if shape_kept {
+            index.changed_text(path);
         } else {
             index.changed(path);
         }

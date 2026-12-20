@@ -267,6 +267,9 @@ pub struct Session {
     /// Bumped by anything that can change a compile's inputs: an open document, a file on
     /// disk, the workspace folders.
     generation: std::cell::Cell<u64>,
+    /// `generation`, but not moved by an edit that leaves the shape of its file as it was
+    /// (`Session::buffer_edited`): what the programs of the workspace are made of.
+    shape_generation: std::cell::Cell<u64>,
     /// The last `compile_inputs` answers, the newest last, with the generation, document and
     /// text each was for: working them out reads folders and copies every open document,
     /// which a burst of requests on one version would otherwise repeat. Two, as completion
@@ -394,6 +397,7 @@ impl Session {
             keys: jaic::paths::CanonCache::new(),
             generated: RefCell::default(),
             generation: std::cell::Cell::new(0),
+            shape_generation: std::cell::Cell::new(0),
             inputs: RefCell::default(),
             open_file_identities: RefCell::default(),
             unreached: RefCell::default(),
