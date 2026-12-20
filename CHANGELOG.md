@@ -39,6 +39,7 @@ Incremental builds in plain folders.
 
 #### Tools and editors
 
+- Compile-time debugging steps by statement when the client asks (`granularity`), reports columns in stack frames and breakpoints.
 - The Jacket editor example and the engine editor switch between bundled colour themes at once.
 - The engine editor remembers the bundled theme chosen in its theme pane.
 - The Jacket editor example paints the language server's semantic tokens in the theme's code colours, by delta and range.

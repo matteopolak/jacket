@@ -336,8 +336,11 @@ impl Interp {
                     file,
                     line,
                     col,
+                    first,
                 } => {
-                    if let Err(trap) = self.debug_line(program, (file, line, col), stack_base) {
+                    if let Err(trap) =
+                        self.debug_line(program, (file, line, col), first, stack_base)
+                    {
                         return Err(self.located(trap, code, here));
                     }
                 }

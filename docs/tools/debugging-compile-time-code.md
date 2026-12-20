@@ -20,7 +20,8 @@ jaic main.jai -debug_compile_time=stdio     # speak the protocol on standard inp
 ## What works today
 
 - **Breakpoints** on lines of `.jai` files, including conditional ones (any expression `Evaluate` accepts, such as `i == 2 && total > 10`), hit counts (`3`, `>= 3`, `% 4`) and log points. A breakpoint is grey (unverified) until the procedure that holds it has been built, which happens when it is first called.
-- **Stopping and going on**: continue, step over, step in, step out and pause. Stepping is by line.
+- **Stopping and going on**: continue, step over, step in, step out and pause. Stepping is by line unless the client asks for the `statement` (or `instruction`) granularity, which stops at each statement of a line such as `a := f(); b := g();`. A client sends it as `granularity` on `next`, `stepIn` and `stepOut`.
+- **Columns.** Stack frames report the column of the statement they are at. A breakpoint may name a `column` and then stops at the statement that starts there; without one it stops once at the first statement of its line.
 - **Call stack** of the interpreter's procedures, without generated procedures that have no source.
 - **Failures.** A failed `assert`, an out-of-bounds index, a null pointer, a division by zero, a runaway recursion or an exhausted `-run_budget` stop the session as an exception with the stack intact. Continue lets the compile report it as usual.
 - **Stepping out of the last frame** of a `#run` ends the step; the compile goes on.

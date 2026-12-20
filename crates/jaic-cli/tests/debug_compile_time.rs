@@ -1036,6 +1036,8 @@ fn a_condition_that_cannot_be_read_stops_and_says_why() {
     );
 }
 
+#[path = "debug_compile_time/granularity.rs"]
+mod granularity;
 #[path = "debug_compile_time/libraries.rs"]
 mod libraries;
 #[path = "debug_compile_time/metaprograms.rs"]

@@ -349,15 +349,16 @@ impl Interp {
         code.source = code::fingerprint(original);
 
         if self.debugging() {
-            let mut lines: Vec<(u32, u32)> = code
+            let mut lines: Vec<(u32, u32, u32, bool)> = code
                 .ops
                 .iter()
                 .filter_map(|op| match *op {
                     code::Op::Line {
                         file,
                         line,
-                        ..
-                    } => Some((file, line)),
+                        col,
+                        first,
+                    } => Some((file, line, col, first)),
                     _ => None,
                 })
                 .collect();

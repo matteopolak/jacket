@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use jaic::debugger::{
-    Breakpoint, Event, FrameInfo, HitCondition, Hub, Request, Resume, StopReason, Stream,
-    VariableInfo,
+    Breakpoint, Event, FrameInfo, Granularity, HitCondition, Hub, Request, Resume, StopReason,
+    Stream, VariableInfo,
 };
 use serde_json::{Value, json};
 
@@ -165,6 +165,10 @@ impl Server {
         for request in &wanted {
             let id = self.next_breakpoint.fetch_add(1, Ordering::Relaxed);
             let line = request["line"].as_u64().unwrap_or(0) as u32;
+            let column = request["column"]
+                .as_u64()
+                .filter(|&c| c > 0)
+                .map(|c| c as u32);
             let text = |key: &str| {
                 request[key]
                     .as_str()
@@ -175,16 +179,26 @@ impl Server {
             list.push(Breakpoint {
                 id,
                 line,
+                column,
                 condition: text("condition"),
                 hit_count: text("hitCondition").and_then(|t| HitCondition::parse(&t)),
                 log_message: text("logMessage"),
             });
-            shown.push(json!({"id": id, "verified": false, "line": line}));
+            shown.push(json!({"id": id, "verified": false, "line": line, "column": column}));
         }
 
         self.hub.set_breakpoints(&path, list);
 
         json!({"breakpoints": shown})
+    }
+
+    /// The unit a step request asks for: `line` unless it says `statement` or `instruction`
+    /// (the interpreter stops between statements only, so the two are one).
+    fn granularity(args: &Value) -> Granularity {
+        match args["granularity"].as_str() {
+            Some("statement" | "instruction") => Granularity::Statement,
+            _ => Granularity::Line,
+        }
     }
 
     fn resume(&self, how: Resume) -> Result<(), String> {
@@ -407,15 +421,22 @@ impl Server {
                     "supportsHitConditionalBreakpoints": true,
                     "supportsLogPoints": true,
                     "supportsEvaluateForHovers": true,
+                    "supportsSteppingGranularity": true,
                 })),
                 "launch" | "attach" => Ok(json!({})),
                 "setBreakpoints" => Ok(self.set_breakpoints(args)),
                 "continue" => self
                     .resume(Resume::Continue)
                     .map(|()| json!({"allThreadsContinued": true})),
-                "next" => self.resume(Resume::Next).map(|()| json!({})),
-                "stepIn" => self.resume(Resume::In).map(|()| json!({})),
-                "stepOut" => self.resume(Resume::Out).map(|()| json!({})),
+                "next" => self
+                    .resume(Resume::Next(Self::granularity(args)))
+                    .map(|()| json!({})),
+                "stepIn" => self
+                    .resume(Resume::In(Self::granularity(args)))
+                    .map(|()| json!({})),
+                "stepOut" => self
+                    .resume(Resume::Out(Self::granularity(args)))
+                    .map(|()| json!({})),
                 "pause" => {
                     self.hub.request_pause();
                     self.explain_a_slow_pause();
@@ -494,12 +515,19 @@ fn pump<W: Write>(events: &std::sync::mpsc::Receiver<Event>, out: &Out<W>, hub: 
             Event::BreakpointVerified {
                 id,
                 line,
+                column,
                 path,
             } => out.event(
                 "breakpoint",
                 json!({
                     "reason": "changed",
-                    "breakpoint": {"id": id, "verified": true, "line": line, "source": {"path": hub.spelling_of(&path)}},
+                    "breakpoint": {
+                        "id": id,
+                        "verified": true,
+                        "line": line,
+                        "column": column,
+                        "source": {"path": hub.spelling_of(&path)},
+                    },
                 }),
             ),
             Event::BreakpointStale {

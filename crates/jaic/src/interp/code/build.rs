@@ -27,9 +27,10 @@ fn lower_locs(
 
     for block in blocks.iter_mut() {
         let (start, end) = (block.start as usize, block.end as usize);
-        // The line the debug form last marked in this block: a statement's several locations
-        // on one line are one stop.
-        let mut marked: Option<(u32, u32)> = None;
+        // The position the debug form last marked in this block. A statement's repeated
+        // locations are one stop; a second statement on a line is a stop that is not `first`.
+        let mut marked: Option<(u32, u32, u32)> = None;
+        let mut marked_line: Option<(u32, u32)> = None;
 
         block.start = kept.len() as u32;
 
@@ -48,13 +49,15 @@ fn lower_locs(
                     });
                     marks.push((kept.len() as u32, current));
 
-                    if debug && marked != Some((file, line)) {
-                        marked = Some((file, line));
+                    if debug && marked != Some(loc) {
+                        marked = Some(loc);
                         kept.push(Op::Line {
                             file,
                             line,
                             col,
+                            first: marked_line != Some((file, line)),
                         });
+                        marked_line = Some((file, line));
                     }
                 }
                 Op::Call {

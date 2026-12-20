@@ -10,7 +10,9 @@ use super::{Call, Interp, Res, TrapKind};
 /// A source position: file, line, column.
 pub(super) type Loc = (u32, u32, u32);
 
-use crate::debugger::{Breakpoint, Event, FrameInfo, Hub, Request, Resume, StopReason, Stream};
+use crate::debugger::{
+    Breakpoint, Event, FrameInfo, Granularity, Hub, Request, Resume, StopReason, Stream,
+};
 use crate::fxhash::HashMap;
 use crate::ir::Program;
 
@@ -33,17 +35,30 @@ enum Step {
     /// Stop at the next line of this frame (`depth`) or a caller that is not `at`.
     Over {
         depth: usize,
-        at: Line,
+        at: Loc,
+        by: Granularity,
     },
     /// Stop at the next line that is not `at`, or in another frame.
     In {
         depth: usize,
-        at: Line,
+        at: Loc,
+        by: Granularity,
     },
     /// Stop at the next line of a caller.
     Out {
         depth: usize,
+        by: Granularity,
     },
+}
+
+impl Step {
+    /// Whether `here` is somewhere other than `at` for a step of this `by`.
+    fn left(by: Granularity, here: Loc, at: Loc) -> bool {
+        match by {
+            Granularity::Line => (here.0, here.1) != (at.0, at.1),
+            Granularity::Statement => here != at,
+        }
+    }
 }
 
 /// Per-interpreter debugging state.
@@ -177,6 +192,7 @@ impl Interp {
         &mut self,
         program: &Program,
         loc: (u32, u32, u32),
+        first: bool,
         stack_base: u64,
     ) -> Res<()> {
         self.loc = Some(loc);
@@ -217,6 +233,12 @@ impl Interp {
         // The list is shared, not copied: a hot line looks here at every pass.
         if let Some(list) = state.table.get(&here).cloned() {
             for bp in list.iter() {
+                // A breakpoint with a column is that statement's; one without is the line's
+                // first.
+                if bp.column.map_or(!first, |column| column != loc.2) {
+                    continue;
+                }
+
                 if self.breakpoint_stops(program, bp) {
                     hit.push(bp.id);
                 }
@@ -240,19 +262,24 @@ impl Interp {
         // A step belongs to the thread that asked for it: the others run meanwhile and stop
         // only at breakpoints.
         if reason.is_none() && stepping_here {
+            // A step by line passes the statements that share their line with an earlier one.
+            let by_line = |by| by == Granularity::Line && !first;
             let stepped = match state.step {
                 Step::Run => false,
                 Step::Over {
                     depth: d,
                     at,
-                } => depth < d || (depth == d && here != at),
+                    by,
+                } => !by_line(by) && (depth < d || (depth == d && Step::left(by, loc, at))),
                 Step::In {
                     depth: d,
                     at,
-                } => depth != d || here != at,
+                    by,
+                } => !by_line(by) && (depth != d || Step::left(by, loc, at)),
                 Step::Out {
                     depth: d,
-                } => depth < d,
+                    by,
+                } => !by_line(by) && depth < d,
             };
 
             if stepped {
@@ -368,7 +395,7 @@ impl Interp {
         });
 
         let depth = self.calls.len();
-        let at = self.loc.map(|l| (l.0, l.1)).unwrap_or_default();
+        let at = self.loc.unwrap_or_default();
         let resumed = loop {
             match hub.next_request() {
                 Some(Request::Resume(how)) => break Some(how),
@@ -419,16 +446,19 @@ impl Interp {
             state.step_thread = thread;
             state.step = match how {
                 Resume::Continue => Step::Run,
-                Resume::Next => Step::Over {
+                Resume::Next(by) => Step::Over {
                     depth,
                     at,
+                    by,
                 },
-                Resume::In => Step::In {
+                Resume::In(by) => Step::In {
                     depth,
                     at,
+                    by,
                 },
-                Resume::Out => Step::Out {
+                Resume::Out(by) => Step::Out {
                     depth,
+                    by,
                 },
             };
         }
@@ -509,7 +539,7 @@ impl Interp {
     }
 
     /// A debug-form procedure was made: tell the client which breakpoints now have code.
-    pub(super) fn debug_built(&mut self, program: &Program, lines: &[(u32, u32)]) {
+    pub(super) fn debug_built(&mut self, program: &Program, lines: &[(u32, u32, u32, bool)]) {
         let Some(state) = self.debug.as_mut() else {
             return;
         };
@@ -522,17 +552,19 @@ impl Interp {
         state.seen = seen;
         state.layouts.get_mut().clear();
 
-        for &line in lines {
+        for &(file, line, col, first) in lines {
             for bp in state
                 .table
-                .get(&line)
+                .get(&(file, line))
                 .into_iter()
                 .flat_map(|list| list.iter())
+                .filter(|bp| bp.column.map_or(first, |column| column == col))
             {
                 state.hub.emit(Event::BreakpointVerified {
                     id: bp.id,
                     line: bp.line,
-                    path: program.file_paths[line.0 as usize].clone(),
+                    column: bp.column,
+                    path: program.file_paths[file as usize].clone(),
                 });
             }
         }
