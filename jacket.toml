@@ -308,6 +308,13 @@ outputs = ["llhttp-conformance/cases.jai"]
 before-build = true
 
 [[test.setup]]
+name = "the Regex differential cases"
+run = "tools/corpus/gen_regex_corpus.py"
+mentions = ["regex-differential/"]
+outputs = ["regex-differential/differential_cases.jai"]
+before-build = true
+
+[[test.setup]]
 name = "the generated Image cases"
 run = "tools/conformance/image/generate.py"
 mentions = ["image-conformance/"]

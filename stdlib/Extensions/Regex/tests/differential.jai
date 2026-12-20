@@ -1,12 +1,16 @@
 // Matches random patterns against random texts and compares every match and capture span with
-// what Rust's regex crate found (data/differential_cases.jai, from tools/corpus/gen_regex_corpus.py).
+// what Rust's regex crate found (regex-differential/differential_cases.jai in the output folder, written by
+// tools/corpus/gen_regex_corpus.py, which `jacket test` runs first and which needs cargo).
 //
 //     jaic stdlib/Extensions/Regex/tests/differential.jai -interp
 
 #import "Basic";
 Regex :: #import "Extensions/Regex";
 
-#load "fixtures/differential_cases.jai";
+Env_Output :: #import "Extensions/System";
+Env_Output_File :: #import "File";
+
+#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("regex-differential/differential_cases.jai"));
 
 Case :: struct {
     pattern: string;

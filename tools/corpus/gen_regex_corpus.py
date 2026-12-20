@@ -1,23 +1,43 @@
 #!/usr/bin/env python3
-"""Writes stdlib/Extensions/Regex/tests/fixtures/differential_cases.jai: random patterns and texts,
-with what Rust's regex crate matches for each (via tools/corpus/regex_rust). The Jai test checks that
-Extensions/Regex finds the same matches and capture spans. See docs/extensions/regex.md.
+"""Writes `target/regex-differential/differential_cases.jai`: random patterns and texts, with what Rust's
+regex crate matches for each (via tools/corpus/regex_rust, which this builds with the pinned
+`Cargo.lock`). The Jai test checks that Extensions/Regex finds the same matches and capture spans.
+`jacket test` runs this before it builds the Regex tests. It needs `cargo` (https://rustup.rs). See
+docs/extensions/regex.md.
 
-    cargo build --release --manifest-path tools/corpus/regex_rust/Cargo.toml
-    python3 tools/corpus/gen_regex_corpus.py --regex-rust tools/corpus/regex_rust/target/release/regex-rust
+    python3 tools/corpus/gen_regex_corpus.py
+    python3 tools/corpus/gen_regex_corpus.py --regex-rust PATH   # use a built regex-rust instead
 """
 
 
 import argparse
+import os
 import random
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
+from repo_output import output_dir
 
-OUTPUT = ROOT / "stdlib/Extensions/Regex/tests/fixtures/differential_cases.jai"
+REFERENCE = ROOT / "tools/corpus/regex_rust"
+
+
+def output_file():
+    return output_dir("regex-differential") / "differential_cases.jai"
+
+
+def build_reference():
+    """Builds the reference program from its pinned lock file and returns it."""
+    if shutil.which("cargo") is None:
+        sys.exit("gen_regex_corpus.py: `cargo` is not installed, and the Regex differential tests build Rust's regex crate "
+                 "to make their expected values. Install Rust from https://rustup.rs (or `apt install cargo`), then run again.")
+    target = output_dir("regex-differential", "regex-rust-build")
+    subprocess.run(["cargo", "build", "--release", "--locked", "--quiet", "--manifest-path", str(REFERENCE / "Cargo.toml"),
+                    "--target-dir", str(target)], check=True)
+    return target / "release" / ("regex-rust.exe" if os.name == "nt" else "regex-rust")
 
 ATOMS = [
     "a",
@@ -198,15 +218,16 @@ def jai_string(s):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--regex-rust", required=True, help="the built tools/corpus/regex_rust binary"
+        "--regex-rust", help="a built tools/corpus/regex_rust binary; without it one is built"
     )
     args = parser.parse_args()
+    reference = args.regex_rust or build_reference()
     all_cases = cases()
     lines = "".join(
         p.encode().hex() + "\t" + t.encode().hex() + "\n" for p, t in all_cases
     )
     result = subprocess.run(
-        [args.regex_rust], input=lines, capture_output=True, text=True, check=True
+        [reference], input=lines, capture_output=True, text=True, check=True
     )
     expected = result.stdout.splitlines()
     assert len(expected) == len(all_cases)
@@ -221,8 +242,10 @@ def main():
             "    .{ %s, %s, %s }," % (jai_string(p), jai_string(t), jai_string(e))
         )
     body.append("];")
-    OUTPUT.write_text("\n".join(body) + "\n")
-    print(f"wrote {len(all_cases)} cases to {OUTPUT.relative_to(ROOT)}")
+    output = output_file()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text("\n".join(body) + "\n")
+    print(f"wrote {len(all_cases)} cases to {output}")
 
 
 if __name__ == "__main__":

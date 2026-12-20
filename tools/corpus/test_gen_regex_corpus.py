@@ -1,0 +1,29 @@
+"""gen_regex_corpus.py builds its reference program itself, and says how to install Rust when it cannot."""
+
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent / "gen_regex_corpus.py"
+
+
+class Prerequisites(unittest.TestCase):
+    def test_a_missing_cargo_names_how_to_install_rust(self):
+        env = dict(os.environ, PATH=os.devnull)
+        result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, env=env)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cargo", result.stderr)
+        self.assertIn("rustup.rs", result.stderr)
+
+    def test_the_output_is_a_folder_of_the_output_directory(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import gen_regex_corpus
+
+        self.assertEqual(gen_regex_corpus.output_file().name, "differential_cases.jai")
+        self.assertEqual(gen_regex_corpus.output_file().parent.name, "regex-differential")
+
+
+if __name__ == "__main__":
+    unittest.main()

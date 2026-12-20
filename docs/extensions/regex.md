@@ -89,4 +89,4 @@ Run-time `Regex` values share a mutable DFA cache, so give each thread its own `
 
 ## Credits
 
-The syntax and matching rules follow Rust's [regex](https://github.com/rust-lang/regex) crate (MIT OR Apache-2.0). `tests/fixtures/differential_cases.jai` records what regex 1.13.1 matched. The Unicode tables come from the Unicode Character Database; its license is `LICENSE-unicode.txt` in `stdlib/Extensions/Regex/`. See [Third-party material](../third-party.md) for every credit in the repository.
+The syntax and matching rules follow Rust's [regex](https://github.com/rust-lang/regex) crate (MIT OR Apache-2.0). The differential test compares against what regex 1.13.1 matches: `jacket test` builds that crate from the pinned `tools/corpus/regex_rust/Cargo.lock` (it needs `cargo`) and writes the cases to `target/regex-differential/`. The Unicode tables come from the Unicode Character Database; its license is `LICENSE-unicode.txt` in `stdlib/Extensions/Regex/`. See [Third-party material](../third-party.md) for every credit in the repository.

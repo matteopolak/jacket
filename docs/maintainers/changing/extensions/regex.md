@@ -9,5 +9,5 @@ Sources are in `stdlib/Extensions/Regex/` (`syntax.jai`, `program.jai`, `search.
 - **Type inference:** `infer_kind`, `number_shape`, `groups_members`, `groups_fill`, `into_fill` in `generate.jai`. The emitted code is plain Jai text; print it to debug.
 - **One-pass rules:** `explore` and `fill_state`. Never accept a conflicting pattern; a wrong table shows up in the differential test or the `fill_slots` assert.
 - **Skips:** `dfa_skip` and its constants. A skip may only move to positions where no match can start; if unsure, return `state = UNKNOWN`.
-- Keep `tests/differential.jai` passing (`tests/data/differential_cases.jai`). Set `DEFAULT_STATE_LIMIT` to 3 temporarily to force the Pike VM.
-- Regenerate the corpus with `tools/corpus/gen_regex_corpus.py` (see `--help`). Unicode data is described in [Regex Unicode tables](../../tools/regex-unicode-tables.md).
+- Keep `tests/differential.jai` passing (its cases are generated into `target/regex-differential/` when the tests run). Set `DEFAULT_STATE_LIMIT` to 3 temporarily to force the Pike VM.
+- The corpus is not committed: `jacket test` runs `tools/corpus/gen_regex_corpus.py`, which builds the reference program with cargo (see `--help`). Unicode data is described in [Regex Unicode tables](../../tools/regex-unicode-tables.md).
