@@ -459,7 +459,7 @@ language_popups :: (pane: *Pane) {
 
     if ed.hover.count {
         ed.hover_popup = caret_popup(ed.ui, view(doc), ed, (ed: *Editor) {
-            label(ed.hover, .{ wrap_width = theme().popup_width });
+            markdown(ed.hover, theme().popup_width);
         }, .{ style = .{ padding = 8 } });
     }
 

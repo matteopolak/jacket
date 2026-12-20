@@ -59,7 +59,7 @@ read_text :: (path: string) -> string {
     return text;
 }
 
-// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `split`, `terminal` or `prompt`.
+// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `mouse-hover-text`, `split`, `terminal` or `prompt`.
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     if state == "palette" {
         open_palette(ed);
@@ -135,6 +135,26 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         word := text_range_rect(ui, find_role(ui, .TEXT_EDITOR), at, at + 12);
 
         send_mouse_move(ui, word.x + word.w / 2, word.y + word.h / 2);
+
+        for 1..8 step(ui);
+    } else if state == "mouse-hover-text" {
+        doc := active_document(ed);
+        text := contents(*doc.edit);
+        at := find_index_from_left(text, "dock_central");
+
+        for 1..3 step(ui);
+
+        word := text_range_rect(ui, find_role(ui, .TEXT_EDITOR), at, at + 12);
+
+        send_mouse_move(ui, word.x + word.w / 2, word.y + word.h / 2);
+
+        for 1..8 step(ui);
+
+        // What the server answers for a procedure, as it writes it.
+        hover := *ed.mouse_hover;
+
+        hover.text = copy_string("```jai\nrequest_path :: (\n    ed: *Editor,\n    ui: *UI_State,\n    kind: Dialog_Kind,\n) -> bool\n```\n\nAsks for a path in a dialog of `kind`. The answer goes to `ed`, which opens it when the user confirms.\n\n- ed: the editor that asks.\n- kind: what the dialog is for.\n\n---\n\n*expands to*\n\n```jai\nopen_dialog(ed, kind);\n```");
+        open_hover_popup(ed, doc);
 
         for 1..8 step(ui);
     } else if state == "rename" {

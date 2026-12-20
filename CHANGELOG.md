@@ -54,6 +54,10 @@ Incremental builds in plain folders.
 
 ### Fixed
 
+#### Examples
+
+- The editor's mouse hover shows the server's answer for words without diagnostics, drawn as highlighted code and lists.
+
 #### Standard library
 
 - An `Extensions/UI` window sets its mouse cursor again on regaining focus, so macOS no longer keeps the arrow over text.

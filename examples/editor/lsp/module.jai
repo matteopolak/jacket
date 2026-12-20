@@ -385,7 +385,7 @@ start :: (client: *Client, executable: string, root: string) -> bool {
     client.writer.data = client;
     thread_start(*client.writer);
     client.started_at = to_milliseconds(current_time_monotonic());
-    request(client, "initialize", tprint("{\"processId\":null,\"rootUri\":%,\"capabilities\":{\"workspace\":{\"semanticTokens\":{\"refreshSupport\":true}},\"general\":{\"positionEncodings\":[\"utf-16\"]},\"textDocument\":{\"completion\":{\"completionItem\":{\"snippetSupport\":false}},\"publishDiagnostics\":{\"versionSupport\":true},\"semanticTokens\":{\"requests\":{\"full\":{\"delta\":true},\"range\":true},\"tokenTypes\":[],\"tokenModifiers\":[],\"formats\":[\"relative\"]}}},\"initializationOptions\":{\"trusted\":false}}", quote(uri(root))));
+    request(client, "initialize", tprint("{\"processId\":null,\"rootUri\":%,\"capabilities\":{\"workspace\":{\"semanticTokens\":{\"refreshSupport\":true}},\"general\":{\"positionEncodings\":[\"utf-16\"]},\"textDocument\":{\"hover\":{\"contentFormat\":[\"markdown\",\"plaintext\"]},\"completion\":{\"completionItem\":{\"snippetSupport\":false}},\"publishDiagnostics\":{\"versionSupport\":true},\"semanticTokens\":{\"requests\":{\"full\":{\"delta\":true},\"range\":true},\"tokenTypes\":[],\"tokenModifiers\":[],\"formats\":[\"relative\"]}}},\"initializationOptions\":{\"trusted\":false}}", quote(uri(root))));
 
     return true;
 }

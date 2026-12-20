@@ -752,6 +752,103 @@ resting_the_mouse_on_a_word_shows_its_diagnostics_and_moving_off_hides_them :: (
     expect(!is_open(ed.mouse_hover.popup));
 } @test
 
+the_servers_answer_opens_the_popup_for_a_word_with_no_diagnostics :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha beta gamma\nsecond line\n");
+    ui := headless(.{ width = 900, height = 600, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    click(*ui, find_label(*ui, "file a.txt"));
+    frame(*ui);
+    frame(*ui);
+
+    word := text_range_rect(*ui, find_role(*ui, .TEXT_EDITOR), 6, 10);
+
+    send_mouse_move(*ui, word.x + word.w / 2, word.y + word.h / 2);
+
+    for 1..6 {
+        ui.now += 0.1;
+        frame(*ui);
+    }
+
+    // The request went out when the pointer had rested; the server has not answered, so nothing shows.
+    expect(!is_open(ed.mouse_hover.popup));
+
+    ed.mouse_hover.request = 7;
+
+    answer, _ := from_json(Json_Value, "{\"contents\":{\"kind\":\"markdown\",\"value\":\"```jai\\nbeta :: 1\\n```\\n\\nThe second word.\"},\"range\":{\"start\":{\"line\":0,\"character\":6},\"end\":{\"line\":0,\"character\":10}}}");
+
+    defer free_json(*answer);
+
+    push_ui(*ui);
+    mouse_hover_reply(*ed, *answer);
+    pop_ui();
+    frame(*ui);
+    frame(*ui);
+
+    expect(is_open(ed.mouse_hover.popup));
+    expect(find_label(*ui, "The second word.") != null);
+    expect(find_label(*ui, "```jai") == null);
+
+    send_mouse_move(*ui, 700, 400);
+
+    for 1..4 {
+        ui.now += 0.1;
+        frame(*ui);
+    }
+
+    expect(!is_open(ed.mouse_hover.popup));
+} @test
+
+an_answer_for_a_word_the_pointer_left_opens_nothing :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha beta gamma\nsecond line\n");
+    ui := headless(.{ width = 900, height = 600, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    click(*ui, find_label(*ui, "file a.txt"));
+    frame(*ui);
+    frame(*ui);
+
+    editor := find_role(*ui, .TEXT_EDITOR);
+    word := text_range_rect(*ui, editor, 6, 10);
+
+    send_mouse_move(*ui, word.x + word.w / 2, word.y + word.h / 2);
+    frame(*ui);
+    ed.mouse_hover.request = 7;
+
+    other := text_range_rect(*ui, editor, 11, 16);
+
+    send_mouse_move(*ui, other.x + other.w / 2, other.y + other.h / 2);
+    frame(*ui);
+
+    answer, _ := from_json(Json_Value, "{\"contents\":\"beta\"}");
+
+    defer free_json(*answer);
+
+    expect(ed.mouse_hover.request == 0);
+    push_ui(*ui);
+    mouse_hover_reply(*ed, *answer);
+    pop_ui();
+    frame(*ui);
+
+    expect(!is_open(ed.mouse_hover.popup));
+} @test
+
 splitting_shows_the_same_document_on_both_sides_and_the_keyboard_follows_the_click :: (t: *Test) {
     root := temp_dir(t);
 

@@ -35,6 +35,7 @@ Re :: #import "Extensions/Regex";
 #load "native.jai";
 #load "files.jai";
 #load "hover.jai";
+#load "markdown.jai";
 #load "ui.jai";
 
 // Where a document's caret is, for the status line.

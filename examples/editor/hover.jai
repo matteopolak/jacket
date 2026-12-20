@@ -39,6 +39,7 @@ mouse_moved :: (ed: *Editor, doc: *Document, node: *Node) {
 
     if start == end {
         hover.active = false;
+        hover.request = 0;
         return;
     }
 
@@ -46,6 +47,9 @@ mouse_moved :: (ed: *Editor, doc: *Document, node: *Node) {
         hover.offset = offset;
         return;
     }
+
+    // An answer still on its way is for the word the pointer has left.
+    if hover.doc_id != doc.id || hover.start != start || hover.end != end hover.request = 0;
 
     hover.active = true;
     hover.doc_id = doc.id;
@@ -159,6 +163,9 @@ mouse_hover_reply :: (ed: *Editor, result: *Json_Value) {
     hover := *ed.mouse_hover;
     doc := find_document(ed, hover.doc_id);
 
+    // A popup that waited for this answer opens now; one already open takes the text in.
+    waiting := hover.request != 0;
+
     hover.request = 0;
 
     if !doc || !result || result.kind == .NULL return;
@@ -166,7 +173,10 @@ mouse_hover_reply :: (ed: *Editor, result: *Json_Value) {
     free(hover.text.data);
     hover.text = copy_string(hover_text(Lsp.get(result, "contents")));
 
-    if is_open(hover.popup) open_hover_popup(ed, doc);
+    if waiting || is_open(hover.popup) open_hover_popup(ed, doc);
+
+    // Once it is open the timer takes it down when the pointer has gone.
+    if is_open(hover.popup) arm_hover_timer(ed);
 }
 
 // Make the popup from the diagnostics on the word and the server's text; made again when the text arrives.
@@ -234,7 +244,7 @@ build_hover_popup :: (ed: *Editor) {
         }
     }
 
-    if hover.text.count label(hover.text, .{ wrap_width = t.popup_width });
+    if hover.text.count markdown(hover.text, t.popup_width);
 }
 
 // Take the popup down and forget the word.
