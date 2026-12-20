@@ -136,10 +136,12 @@ plugin_commands_replace_by_id_and_appear_in_the_menu_and_palette :: (t: *Test) {
     frame_all(*rig.ui);
     expect(ed.plugins.palette.open);
 
-    set_contents(*ed.plugins.palette.query, "beta");
-    palette_query_changed(ed);
-    expect_equal(ed.plugins.palette.items.count, 1);
-    expect(palette_key(ed, .ENTER));
+    send_text(*rig.ui, "beta");
+    frame_all(*rig.ui);
+    expect(find_label(*rig.ui, "Beta") != null);
+    expect(find_label(*rig.ui, "Alpha again") == null);
+    send_key(*rig.ui, .ENTER);
+    frame_all(*rig.ui);
     expect_equal(entity_count(*rig.game.world), 3);
     expect(!ed.plugins.palette.open);
 } @test

@@ -205,21 +205,9 @@ file_type_icon :: (type: File_Type) -> Icon {
     }
 }
 
-// The tint of a file type's icon.
+// The tint of a file type's icon (the library's tint for that icon).
 file_type_color :: (type: File_Type) -> Color {
-    if type == {
-        case .FOLDER; return to_linear(hex(0xE9C46AFF));
-        case .SCENE; return to_linear(hex(0x9AB8FFFF));
-        case .PREFAB; return to_linear(hex(0x5B9BFFFF));
-        case .MESH; return to_linear(hex(0x8FD3FFFF));
-        case .IMAGE; return to_linear(hex(0xFF9F6BFF));
-        case .MATERIAL; return to_linear(hex(0x8FD3FFFF));
-        case .SHADER; return to_linear(hex(0x6BE3D2FF));
-        case .AUDIO; return to_linear(hex(0xF29CD0FF));
-        case .ANIMATION; return to_linear(hex(0xFFC857FF));
-        case .SCRIPT; return to_linear(hex(0xC9A0FFFF));
-        case; return theme().text_muted; // fonts, text and other files
-    }
+    return icon_tint(file_type_icon(type));
 }
 
 // The long name of a type, for the list view and tooltips.

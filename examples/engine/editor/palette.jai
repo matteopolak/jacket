@@ -1,5 +1,5 @@
-// The command palette (Ctrl+Shift+K): a field that filters the editor's commands and the plugins' as you type. Enter
-// runs the highlighted one. The model (`palette_items`, `run_palette_item`) works without a window.
+// The command palette (Ctrl+Shift+K): the library's `command_palette` over the editor's commands and the plugins'.
+// The model (`palette_items`, `run_palette_item`) works without a window.
 
 // A command the editor itself offers in the palette.
 Builtin_Command :: struct {
@@ -55,14 +55,16 @@ Palette_Item :: struct {
     builtin: *Builtin_Command;
 }
 
+// What one line of the open palette runs.
+Palette_Run :: struct {
+    ed: *Editor;
+    item: Palette_Item;
+}
+
 // The palette's state (`Editor.plugins.palette`).
 Palette :: struct {
     open: bool;
-    query: Text_Edit;
-    selected: int; // the highlighted line
-    items: [..] Palette_Item;
-    revision: *Signal(int); // the list is built again when it changes
-    serial: int; // how many times it changed
+    runs: [..] Palette_Run; // what the lines of the open palette run; fixed while it is open
     popup: Popup;
 }
 
@@ -76,11 +78,11 @@ palette_items :: (ed: *Editor, query: string) -> [..] Palette_Item {
     items.allocator = temp;
 
     for ed.plugins.commands {
-        if matches_query(it.label, query) array_add(*items, .{ it.label, it.shortcut_text, it, null });
+        if palette_match(it.label, query) array_add(*items, .{ it.label, it.shortcut_text, it, null });
     }
 
     for *BUILTIN_COMMANDS {
-        if matches_query(it.label, query) array_add(*items, .{ it.label, it.shortcut, null, it });
+        if palette_match(it.label, query) array_add(*items, .{ it.label, it.shortcut, null, it });
     }
 
     return items;
@@ -98,178 +100,32 @@ open_palette :: (ed: *Editor) {
 
     if !ed.ui || palette.open return;
 
-    set_contents(*palette.query, "");
-    palette.selected = 0;
+    palette.runs.count = 0;
+
+    for palette_items(ed, "") array_add(*palette.runs, .{ ed, it });
+
+    commands: [..] Palette_Command;
+    commands.allocator = temp;
+
+    for *palette.runs {
+        array_add(*commands, .{ label = it.item.label, shortcut = it.item.shortcut, on_run = handler(it, (run: *Palette_Run) {
+            run_palette_item(run.ed, run.item);
+        }) });
+    }
+
     palette.open = true;
-    refresh_palette(ed);
-
-    anchor := UI_Rect.{ ed.ui.size.x / 2 - 220, 48, 440, 0 };
-
-    palette.popup = popup(ed.ui, anchor, ed, build_palette, .{ on_close = handler(ed, (ed: *Editor) {
+    palette.popup = command_palette(ed.ui, commands, .{ lines = PALETTE_LINES, placeholder = "Type a command", on_close = handler(ed, (ed: *Editor) {
         ed.plugins.palette.open = false;
     }) });
 }
 
 // Closes the palette.
 close_palette :: (ed: *Editor) {
-    close_palette_popup(ed);
+    close_popup(ed.plugins.palette.popup);
     ed.plugins.palette.open = false;
 }
 
-// A key while the palette is open: arrows move the highlight, Enter runs it, Escape closes. Returns whether the key was
-// the palette's.
-palette_key :: (ed: *Editor, key: Key_Code) -> bool {
-    palette := *ed.plugins.palette;
-    if !palette.open return false;
-
-    if key == .ESCAPE {
-        close_palette(ed);
-        return true;
-    }
-
-    if key == .ARROW_DOWN {
-        palette.selected = min(palette.selected + 1, min(palette.items.count, PALETTE_LINES) - 1);
-        bump_palette(ed);
-        return true;
-    }
-
-    if key == .ARROW_UP {
-        palette.selected = max(palette.selected - 1, 0);
-        bump_palette(ed);
-        return true;
-    }
-
-    if key == .ENTER {
-        palette_confirmed(ed);
-        return true;
-    }
-
-    return false;
-}
-
-// Releases the palette's text and lines.
+// Releases the palette's lines.
 free_palette :: (palette: *Palette) {
-    free(*palette.query);
-    array_free(palette.items);
-}
-
-// Remakes the lines from the query.
-refresh_palette :: (ed: *Editor) {
-    palette := *ed.plugins.palette;
-
-    palette.items.count = 0;
-
-    for palette_items(ed, contents(*palette.query)) {
-        if palette.items.count >= PALETTE_LINES break;
-        array_add(*palette.items, it);
-    }
-
-    palette.selected = clamp(palette.selected, 0, max(palette.items.count - 1, 0));
-}
-
-bump_palette :: (ed: *Editor) {
-    palette := *ed.plugins.palette;
-
-    palette.serial += 1;
-    if palette.revision set(palette.revision, palette.serial);
-}
-
-palette_query_changed :: (ed: *Editor) {
-    ed.plugins.palette.selected = 0;
-    refresh_palette(ed);
-    bump_palette(ed);
-}
-
-#scope_file
-
-// Whether `query`'s letters appear in `label` in order.
-matches_query :: (label: string, query: string) -> bool {
-    at := 0;
-
-    for query {
-        if it == #char " " continue;
-
-        found := false;
-
-        while at < label.count {
-            c := label[at];
-
-            at += 1;
-
-            if lower(c) == lower(it) {
-                found = true;
-                break;
-            }
-        }
-
-        if !found return false;
-    }
-
-    return true;
-}
-
-lower :: (c: u8) -> u8 {
-    return ifx c >= #char "A" && c <= #char "Z" then c + 32 else c;
-}
-
-palette_confirmed :: (ed: *Editor) {
-    palette := *ed.plugins.palette;
-    if palette.selected >= palette.items.count return;
-
-    item := palette.items[palette.selected];
-
-    close_palette(ed);
-    run_palette_item(ed, item);
-}
-
-close_palette_popup :: (ed: *Editor) {
-    close_popup(ed.plugins.palette.popup);
-}
-
-Palette_Row :: struct {
-    ed: *Editor;
-    item: Palette_Item;
-}
-
-palette_row_click :: (row: *Palette_Row) {
-    close_palette(row.ed);
-    run_palette_item(row.ed, row.item);
-}
-
-build_palette :: (ed: *Editor) {
-    palette := *ed.plugins.palette;
-
-    palette.revision = signal(0);
-
-    for column(.{ gap = 6, padding = 8, width = 440 }) {
-        field := text_field(*palette.query, .{ placeholder = "Type a command", on_change = handler(ed, palette_query_changed), on_submit = handler(ed, palette_confirmed) });
-
-        focus_node(ed.ui, field);
-
-        each(ed, (ed: *Editor) -> int {
-            get(ed.plugins.palette.revision);
-            return ed.plugins.palette.items.count;
-        }, (ed: *Editor, index: int) -> u64 {
-            return cast(u64) ed.plugins.palette.serial * 64 + cast(u64) index * 2 + ifx index == ed.plugins.palette.selected then 1 else 0;
-        }, (ed: *Editor, item: *Each_Item) {
-            palette := *ed.plugins.palette;
-            index := cast(int) (item.key % 64) / 2;
-
-            if index >= palette.items.count return;
-
-            entry := scoped_new(Palette_Row);
-            entry.ed = ed;
-            entry.item = palette.items[index];
-
-            line := row(.{ gap = 8, align = .CENTER, padding_x = 6, min_height = 26, radius = 4, background = ifx index == palette.selected then faded(theme().accent, 0.25) else Color.{} });
-
-            line.node.pointer = true;
-            line.node.on_click = handler(entry, palette_row_click);
-
-            for line {
-                label(entry.item.label, .{ grow = 1, padding = 0 });
-                if entry.item.shortcut.count label(entry.item.shortcut, .{ muted = true, size = theme().font_size - 1, padding = 0 });
-            }
-        });
-    }
+    array_free(palette.runs);
 }

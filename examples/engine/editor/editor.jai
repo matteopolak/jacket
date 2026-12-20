@@ -395,7 +395,6 @@ editor_global_key :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
     ed := cast(*Editor) data;
 
     if event.kind != .KEY || event.repeat return false;
-    if palette_key(ed, event.key) return true;
     if zoom_shortcut(ed, event.key, event.mods) return true;
     if browser_has_focus(ed) return false;
     if ui.focus && (ui.focus.role == .TEXT_FIELD || ui.focus.role == .TEXT_EDITOR) return false;
