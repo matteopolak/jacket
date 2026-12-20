@@ -169,7 +169,7 @@ fn build_names_the_backend_on_the_codegen_row() {
     assert!(
         stderr
             .lines()
-            .any(|l| l.starts_with("  codegen ") && l.contains(" llvm ")),
+            .any(|l| l.trim_start().starts_with("codegen ") && l.contains(" llvm ")),
         "{stderr}"
     );
 }
