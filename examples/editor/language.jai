@@ -290,43 +290,62 @@ format_document :: (ed: *Editor) {
 // The hover text, the completion list and the diagnostics of the document in `pane`. Each shows
 // and hides itself: the panel is declared once.
 language_panel :: (pane: *Pane) {
-    show(pane, (pane: *Pane) -> bool {
-        get(pane.ed.popup_rev);
-        return pane.ed.hover.count > 0;
-    }, (pane: *Pane) {
-        for panel(.{ padding = 8 }) {
-            label(pane.ed, (ed: *Editor) -> string {
-                get(ed.popup_rev);
-                return ed.hover;
-            });
-        }
+    effect(pane, language_popups);
+
+    on_cleanup(pane, (pane: *Pane) {
+        close_popup(pane.ed.hover_popup);
+        close_popup(pane.ed.completion_popup);
     });
-
-    show(pane, (pane: *Pane) -> bool {
-        ed := pane.ed;
-        doc := pane.doc;
-
-        get(ed.popup_rev);
-        get(doc.version);
-        get(doc.caret);
-
-        return ed.completion_doc == doc && ed.completion_version == doc.edit.buffer.version && ed.completion_end == doc.edit.cursor;
-    }, completion_panel);
 }
 
-completion_panel :: (pane: *Pane) {
+// Show the hover text and the completion list as popups hanging from the caret, and take them down when what they
+// describe is stale. They are made again when the language results, the text or the caret change.
+language_popups :: (pane: *Pane) {
+    ed := pane.ed;
+    doc := pane.doc;
+
+    get(ed.popup_rev);
+    get(doc.version);
+    get(doc.caret);
+
+    close_popup(ed.hover_popup);
+    close_popup(ed.completion_popup);
+
+    if ed.hover.count {
+        ed.hover_popup = caret_popup(ed.ui, *doc.edit, ed, (ed: *Editor) {
+            label(ed.hover);
+        }, .{ style = .{ padding = 8 } });
+    }
+
+    if ed.completion_doc == doc && ed.completion_version == doc.edit.buffer.version && ed.completion_end == doc.edit.cursor {
+        ed.completion_popup = caret_popup(ed.ui, *doc.edit, pane, completion_popup, .{ style = .{ padding = 6, width = 320 } });
+    }
+}
+
+// The completion list: a filter field over the items that pass it. Enter inserts the first one.
+completion_popup :: (pane: *Pane) {
     ed := pane.ed;
 
-    for panel(.{ padding = 6, height = 160 }) {
-        label("Completion filter (click an item to insert)");
-        text_field(*ed.completion_filter, .{ on_change = handler(ed, (ed: *Editor) {
+    for column(.{ gap = 4 }) {
+        field := text_field(*ed.completion_filter, .{ placeholder = "Filter", on_change = handler(ed, (ed: *Editor) {
             bump(ed.filter_rev);
-        }) });
+        }), on_submit = handler(pane, completion_accept_first) });
 
-        for scroll(.{ grow = 1 }) {
+        focus_node(context.ui, field);
+
+        for scroll(.{ height = 160 }) {
             each(pane, completion_count, completion_key, completion_row);
         }
     }
+}
+
+// Insert the first item that passes the filter.
+completion_accept_first :: (pane: *Pane) {
+    ed := pane.ed;
+
+    if !ed.completion_shown.count return;
+
+    apply_completion(ed, pane.doc, *ed.completions.items[ed.completion_shown[0]]);
 }
 
 // The items that pass the filter, as indexes into the server's list.
@@ -341,7 +360,7 @@ completion_count :: (pane: *Pane) -> int {
     array_reset(*ed.completion_shown);
 
     for *item, index: ed.completions.items {
-        if Str.contains(Lsp.text(Lsp.get(item, "label")), filter) array_add(*ed.completion_shown, index);
+        if !filter.count || Str.contains(Lsp.text(Lsp.get(item, "label")), filter) array_add(*ed.completion_shown, index);
     }
 
     return ed.completion_shown.count;

@@ -144,6 +144,8 @@ Editor :: struct {
     hover: string;
     hover_doc: *Document;
     hover_cursor: int;
+    hover_popup: Popup; // the hover text and the completion list, as popups at the caret
+    completion_popup: Popup;
     hover_version: int;
     completions: Json_Value;
     completion_doc: *Document;

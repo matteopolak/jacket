@@ -59,7 +59,7 @@ read_text :: (path: string) -> string {
     return text;
 }
 
-// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `terminal` or `prompt`.
+// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `terminal` or `prompt`.
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     if state == "palette" {
         open_palette(ed);
@@ -87,6 +87,28 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         step(ui);
         set_search_query(ed, "request");
         step(ui);
+    } else if state == "hover" || state == "completion" {
+        doc := active_document(ed);
+
+        move_caret(*doc.edit, find_index_from_left(contents(*doc.edit), "request_path") + 4);
+        sync_doc(doc);
+
+        for 1..6 step(ui);
+
+        if state == "hover" {
+            ed.hover = copy_string("request_path :: (ed: *Editor, ui: *UI_State, kind: Dialog_Kind)");
+            ed.hover_doc = doc;
+            ed.hover_cursor = doc.edit.cursor;
+            ed.hover_version = doc.edit.buffer.version;
+        } else {
+            ed.completions, _ = from_json(Json_Value, "[{\"label\":\"request_path\"},{\"label\":\"request_close\"},{\"label\":\"requested\"}]");
+            ed.completion_doc = doc;
+            ed.completion_version = doc.edit.buffer.version;
+            ed.completion_start = doc.edit.cursor - 4;
+            ed.completion_end = doc.edit.cursor;
+        }
+
+        bump(ed.popup_rev);
     } else if state == "terminal" {
         show_terminal(ed, ed.root);
 
@@ -106,7 +128,7 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         begin_new_entry(ed, false);
     }
 
-    for 1..3 step(ui);
+    for 1..6 step(ui);
 }
 
 run_smoke :: (gpu_frame: bool = false) {

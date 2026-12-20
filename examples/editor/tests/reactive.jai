@@ -476,3 +476,52 @@ tab_menu_closes_the_other_tabs_that_are_saved :: (t: *Test) {
         expect_equal(ed.terminal.child.pid, shell);
     } @test
 }
+
+hover_text_is_a_popup_under_the_caret_and_goes_with_the_caret :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha\nbeta\ngamma\n");
+    ui := headless(.{ width = 900, height = 600, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    click(*ui, find_label(*ui, "file a.txt"));
+    frame(*ui);
+    frame(*ui);
+
+    doc := active_document(*ed);
+
+    move_caret(*doc.edit, 8);
+    sync_doc(doc);
+    frame(*ui);
+
+    ed.hover = copy_string("identity :: (value: int) -> int");
+    ed.hover_doc = doc;
+    ed.hover_cursor = doc.edit.cursor;
+    ed.hover_version = doc.edit.buffer.version;
+    bump(ed.popup_rev);
+    frame(*ui);
+    frame(*ui);
+
+    hover := find_label(*ui, "identity :: (value: int) -> int");
+
+    require(hover != null);
+    expect(is_open(ed.hover_popup));
+    expect(hover.rect.y >= doc.edit.caret_rect.y + doc.edit.caret_rect.h);
+    expect(hover.rect.x >= doc.edit.caret_rect.x - 1);
+
+    // Moving the caret takes the popup down.
+    move_caret(*doc.edit, 0);
+    sync_doc(doc);
+    clear_language_popup(*ed);
+    frame(*ui);
+    frame(*ui);
+
+    expect(find_label(*ui, "identity :: (value: int) -> int") == null);
+    expect(!is_open(ed.hover_popup));
+} @test
