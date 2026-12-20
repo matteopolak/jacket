@@ -342,3 +342,53 @@ fn untrusted_workspace_does_not_run_its_own_code_through_the_stdlib() {
         "workspace code ran"
     );
 }
+
+/// A `#run` in a library file that calls a procedure of the workspace, passed to it as a
+/// polymorphic parameter, for the length of an array. The workspace's own code holds no
+/// `#run`, so only the check on what a running thunk reaches refuses it. The errors of a
+/// program that reads the length wrongly: one when the length is known, none when it is not.
+fn library_run_reaches(trusted: bool) -> Vec<String> {
+    let stdlib = project(
+        "trust-library",
+        &[(
+            "Probe/module.jai",
+            "Sized :: struct($F: () -> s64) {\n    data: [#run F()] u8;\n}\n",
+        )],
+    );
+    let work = project(
+        "trust-library-work",
+        &[(
+            "main.jai",
+            "#import \"Probe\";\n\
+             mark :: () -> s64 {\n    return 8;\n}\n\
+             main :: () {\n    v: Sized(mark);\n    wrong: [3] u8 = v.data;\n}\n",
+        )],
+    );
+    let root = stdlib.path().to_path_buf();
+    let mut environment = test_support::lsp::lean_environment();
+
+    environment.options = std::sync::Arc::new(move |_| {
+        let mut options = jaic::sema::Options::host();
+
+        options.runtime_support = false;
+        options.stack_trace = false;
+        options.import_paths = vec![root.clone()];
+        options.preload_stdlib = Some(root.clone());
+        options
+    });
+    let mut s = jai_language_server::Session::new(Limits::default(), environment);
+
+    s.set_workspace_folders(vec![work.path().to_path_buf()]);
+    let (uri, _) = test_support::lsp::open_from_disk(&mut s, work.path(), "main.jai");
+
+    s.set_trusted(trusted);
+    check_errors(&s, &uri)
+}
+
+#[test]
+fn untrusted_library_code_does_not_reach_a_workspace_procedure() {
+    let trusted = library_run_reaches(true);
+
+    assert_eq!(trusted.len(), 1, "{trusted:?}");
+    assert_eq!(library_run_reaches(false), Vec::<String>::new());
+}

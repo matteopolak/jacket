@@ -262,6 +262,20 @@ impl Compiler {
         result
     }
 
+    /// In an untrusted workspace, has the interpreter stop at any procedure that is not in a
+    /// library file: library code that runs may be handed a workspace procedure.
+    fn refuse_workspace_files(&mut self) {
+        if !self.ed.is_untrusted() {
+            return;
+        }
+
+        let refused = (0..self.src.sources.len())
+            .map(|file| !self.is_library_file(FileId(file as u32)))
+            .collect();
+
+        self.ct.interp.refuse_files(refused);
+    }
+
     fn call_thunk_body(&mut self, f: FnCtx, span: Span) -> Result<Vec<u64>> {
         if self.ed.type_probe {
             return err(
@@ -274,8 +288,8 @@ impl Compiler {
         // The one place compile-time code starts running (`#run`, computed `#insert`,
         // `#modify`, build metaprograms): an untrusted workspace's code never does. The
         // standard library is not the workspace's code: its `#run`s (a `Vec`'s alignment) run,
-        // and reaching a workspace procedure from one is refused where its body is needed
-        // (`satisfy_body_dependency`).
+        // and reaching a workspace procedure from one stops the interpreter there
+        // (`Interp::refuse_files`).
         if !self.is_library_file(span.file) && self.ed.refuse_untrusted(span) {
             return Err(Box::new(Diagnostic::new(
                 Code::Untrusted,
@@ -287,6 +301,8 @@ impl Compiler {
         if self.ct.interp.host.stop_requested() {
             return Err(Box::new(super::trap_report::stopped(span)));
         }
+
+        self.refuse_workspace_files();
 
         let _observed = crate::progress::run_started(|| self.run_label(span));
         let mut func = f.b.finish();

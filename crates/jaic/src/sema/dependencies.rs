@@ -4,7 +4,6 @@ use super::{
     ir, procs, scope,
 };
 use crate::diagnostics::Code;
-use crate::ide::Recorder;
 
 #[derive(Default)]
 pub(super) struct Dependencies {
@@ -224,20 +223,6 @@ impl Compiler {
                 "internal compiler error: a compile-time dependency has no declared procedure",
             );
         };
-        let info = self.proc(procedure);
-
-        // Library code that runs in an untrusted workspace never reaches the workspace's own
-        // procedures (a callback it was given).
-        let span = info.span;
-
-        if !self.is_library_file(span.file) && self.ed.refuse_untrusted(span) {
-            return err(
-                Code::Untrusted,
-                span,
-                "compile-time code is not run in an untrusted workspace",
-            );
-        }
-
         let info = self.proc(procedure);
 
         if info.body_state == procs::BodyState::Lowering {

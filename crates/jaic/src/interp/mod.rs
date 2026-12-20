@@ -283,6 +283,9 @@ pub struct Interp {
     /// The function a trap found without a body (the compiler may lower it and run again).
     pub missing_func: Option<FuncId>,
     defer_missing_bodies: bool,
+    /// By file index, the files whose procedures compile-time code may not enter (an untrusted
+    /// workspace's own); empty when none are refused.
+    refused_files: Vec<bool>,
     callable_request: Option<(FuncId, bool)>,
     /// The `#dynamic_specialize` site and argument address compile-time code waits at, and then
     /// the `Type` the compiler answered with, for the instruction to return when it runs again.
@@ -560,6 +563,7 @@ impl Interp {
             export_request: None,
             missing_func: None,
             defer_missing_bodies: false,
+            refused_files: Vec::new(),
             callable_request: None,
             specialize_request: None,
             specialized: None,

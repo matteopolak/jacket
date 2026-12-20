@@ -221,9 +221,32 @@ impl Interp {
         match program.funcs.get(id.0 as usize) {
             // Every lowered body has an entry block; one without was released
             // (`Compiler::release_lowered_code`).
-            Some(Some(func)) if !func.blocks.is_empty() => Ok(func),
+            Some(Some(func)) if !func.blocks.is_empty() => {
+                if !self.refused_files.is_empty()
+                    && self.refused_files.get(func.source_file as usize) == Some(&true)
+                {
+                    return self.refused_procedure();
+                }
+
+                Ok(func)
+            }
             _ => self.no_body(program, id),
         }
+    }
+
+    /// Compile-time code reached a procedure of a file it may not run (`refuse_files`): what it
+    /// would have produced is not known.
+    #[cold]
+    fn refused_procedure<T>(&mut self) -> Res<T> {
+        self.trap_of(
+            TrapKind::Unknown,
+            "compile-time code is not run in an untrusted workspace",
+        )
+    }
+
+    /// Makes `body` refuse the procedures of the files marked in `refused` (by file index).
+    pub(crate) fn refuse_files(&mut self, refused: Vec<bool>) {
+        self.refused_files = refused;
     }
 
     #[cold]

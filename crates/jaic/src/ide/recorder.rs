@@ -94,6 +94,9 @@ pub(crate) trait Recorder {
     /// it was (and the refusal is recorded).
     fn refuse_untrusted(&mut self, span: Span) -> bool;
 
+    /// Whether the workspace is untrusted.
+    fn is_untrusted(&self) -> bool;
+
     /// Compile-time code at `span` called something the editor's sandbox does not provide (a
     /// foreign procedure it does not emulate): what it would have produced is unknown, not
     /// wrong, so it is recorded like a refusal. `true` when recording.

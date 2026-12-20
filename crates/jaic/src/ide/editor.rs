@@ -296,6 +296,10 @@ impl Recorder for Editor {
         }
     }
 
+    fn is_untrusted(&self) -> bool {
+        self.facts.as_ref().is_some_and(|facts| facts.untrusted)
+    }
+
     #[inline]
     fn refuse_untrusted(&mut self, span: Span) -> bool {
         match self.facts.as_mut().filter(|facts| facts.untrusted) {
