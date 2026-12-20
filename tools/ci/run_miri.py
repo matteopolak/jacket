@@ -210,6 +210,7 @@ SKIP: dict[str, dict[str, str]] = {
         "console::tests::a_hidden_child_still_runs": SPAWN,
         "env::tests::every_name_in_the_sources_is_declared": SLOW,
         "llvm::tests::prefixes_end_with_platform_defaults": SPAWN,
+        "llvm::tests::the_homebrew_lld_keg_is_searched": SPAWN,
         "pattern::tests::pathological_patterns_stay_fast": SLOW,
     },
 }
