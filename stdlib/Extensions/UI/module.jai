@@ -71,6 +71,7 @@ Term :: #import "Extensions/Terminal";
 #load "reactive.jai";
 #load "types.jai";
 #load "theme.jai";
+#load "themes.jai";
 #load "input.jai";
 #load "tree.jai";
 #load "animate.jai";

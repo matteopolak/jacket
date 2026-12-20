@@ -359,3 +359,48 @@ commit = "eb9577aae3515d14e6c5564f9aeb046d2e7c1124"
 tag = "v3.9.0"
 follow = false
 license = "Apache-2.0 WITH LLVM-exception"
+
+# The palettes of the bundled colour themes of Extensions/UI (tools/generators/gen_themes.py). The generated files
+# depend on the commits, so they move by hand with the generator.
+[catppuccin-palette]
+repo = "catppuccin/palette"
+commit = "07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd"
+license = "MIT"
+follow = false
+
+[dracula-vscode]
+repo = "dracula/visual-studio-code"
+commit = "b50e62e320906d5f57a8bf05fd6ddf23b890d6dd"
+license = "MIT"
+follow = false
+
+[nord]
+repo = "nordtheme/nord"
+commit = "1cef71605416a222e57225b544540ce0fcec18d4"
+license = "MIT"
+follow = false
+
+# The maintained successor of morhetz/gruvbox, which carries no license file.
+[gruvbox]
+repo = "gruvbox-community/gruvbox"
+commit = "180ad85971343df68be3422a5630fa84e45a9ab2"
+license = "MIT"
+follow = false
+
+[tokyo-night]
+repo = "tokyo-night/tokyo-night-vscode-theme"
+commit = "7c0f11eaef322f293621ca7befe462214b7ea468"
+license = "MIT"
+follow = false
+
+[one-dark]
+repo = "Binaryify/OneDark-Pro"
+commit = "c2f18e25bd971c25dbbdb15df153d5fefd62b5cf"
+license = "MIT"
+follow = false
+
+[solarized]
+repo = "altercation/solarized"
+commit = "62f656a02f93c5190a8753159e34b385588d5ff3"
+license = "MIT"
+follow = false

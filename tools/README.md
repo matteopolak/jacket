@@ -303,6 +303,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_generated.py` | Run every generator of checked-in files with --check: each must reproduce its output exactly. | CI, tools |
 | `gen_io_uring.py` | Generate stdlib/Extensions/Io_Uring/bindings.jai from the kernel's UAPI header linux/io_uring.h. | tools |
 | `gen_regex_unicode.py` | Generate stdlib/Extensions/Regex/unicode_data.jai from the Unicode Character Database. | tools |
+| `gen_themes.py` | Generate the bundled colour themes of Extensions/UI from their upstream palettes. | tools |
 | `gen_unicode.py` | Generate compact normalization, segmentation, terminal column width, line breaking and bidi tables from the shared pinned UCD. | tools |
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by float parsing. | tools |

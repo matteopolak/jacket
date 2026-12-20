@@ -195,6 +195,10 @@ Every color, spacing (padding, gap, radius, divider and control sizes) and font 
 
 Colours are named by role, and a theme sets every role. Beside the controls' colours it has surface roles (`sidebar`, `editor_surface`, `panel`, `info`), the sixteen terminal colours (`ansi_black` to `ansi_bright_white`) that `terminal_view` draws with, and the code colours `syntax_keyword`, `syntax_type`, `syntax_function`, `syntax_variable`, `syntax_constant`, `syntax_number`, `syntax_string`, `syntax_comment`, `syntax_directive`, `syntax_operator` and `syntax_punctuation`. `panel_radius` and `panel_gap` size docked panels. A role a palette leaves unset follows the role it derives from (`sidebar` the `surface`, `ansi_red` the `error`). `syntax_color(theme, role)` reads a code colour by `Syntax_Role`. The roles a language server tells apart (`syntax_property`, `syntax_parameter`, `syntax_macro`, `syntax_namespace`, `syntax_type_parameter`, `syntax_enum_member`, `syntax_decorator`, `syntax_format_specifier`) have their own colours, and `syntax_role(token_type, modifiers)` maps a semantic token's legend name and `Semantic_Modifiers` to the role.
 
+
+
+Nine themes are bundled: Jacket Dark and Jacket Light, Catppuccin Mocha and Latte, Dracula, Nord, Gruvbox Dark, Tokyo Night, One Dark, Solarized Dark and Solarized Light. `bundled_themes()` lists them with a stable `id` to save and a `name` to show; `bundled_theme(id, base)` returns one with the sizes of `base` (the editors' theme by default) and `set_theme` applies it at once. Apart from the two Jacket themes, each is a theme file in `stdlib/Extensions/UI/themes/` with the upstream license beside it. `tools/generators/gen_themes.py` writes them from the upstream palettes pinned in `tools/test-data.toml`, so change a mapping there and rerun it instead of editing a file.
+
 `theme_to_json(theme)` and `theme_from_json(text, base)` read and write a theme file: colors are `"#RRGGBB"` or `"#RRGGBBAA"`, sizes are numbers, and a field the text leaves out keeps its value in `base`.
 
 ## Changing it
