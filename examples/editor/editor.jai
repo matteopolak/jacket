@@ -1093,11 +1093,6 @@ list_directory :: (ed: *Editor, directory: string, depth: int) {
     visit_files(directory, false, *found, collect_entry, true, true, false, false);
     quick_sort(found, compare_entries);
 
-    // A new entry's name is typed at the top of its folder.
-    if (ed.entry_mode == .NEW_FILE || ed.entry_mode == .NEW_FOLDER) && directory == ed.entry_folder {
-        array_add(*ed.tree, .{ depth = depth, is_directory = ed.entry_mode == .NEW_FOLDER, editing = true });
-    }
-
     for found {
         entry := it;
 
@@ -1116,6 +1111,11 @@ list_directory :: (ed: *Editor, directory: string, depth: int) {
         array_add(*ed.tree, entry);
 
         if entry.is_directory && is_expanded(ed, entry.path) list_directory(ed, entry.path, depth + 1);
+    }
+
+    // A new entry's name is typed at the bottom of its folder, after everything the folder shows.
+    if (ed.entry_mode == .NEW_FILE || ed.entry_mode == .NEW_FOLDER) && directory == ed.entry_folder {
+        array_add(*ed.tree, .{ depth = depth, is_directory = ed.entry_mode == .NEW_FOLDER, editing = true });
     }
 }
 

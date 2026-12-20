@@ -299,7 +299,7 @@ check_name_entries :: (ed: *Editor, ui: *UI_State, root: string) {
 
     check(field != null && ui.focus == field, "New File puts a focused field in the tree");
     check(find_label(ui, "New file in") == null && !peek(ed.quick_open_open), "New File shows no prompt bar");
-    check(field != null && field.rect.y < find_label(ui, "folder sub").rect.y, "a new entry's row is at the top of the project folder");
+    check(field != null && field.rect.y > find_label(ui, "file notes.txt").rect.y, "a new entry's row is at the bottom of the project folder");
     check(field != null && field.rect.w < 260 && field.rect.h < 40, "the field is compact");
 
     type(ui, "made.txt");
@@ -356,7 +356,7 @@ check_name_entries :: (ed: *Editor, ui: *UI_State, root: string) {
     press(ui, .ESCAPE);
     for 1..3 step(ui);
 
-    // A folder: the row is in the folder, opened, at the top of what it holds.
+    // A folder: the row is in the folder, opened, at the bottom of what it holds.
     set_target(ed, sub, true);
     begin_new_entry(ed, true);
     for 1..3 step(ui);
@@ -365,7 +365,7 @@ check_name_entries :: (ed: *Editor, ui: *UI_State, root: string) {
     folder_row := find_label(ui, "folder sub");
 
     check(field != null && find_label(ui, "file inner.jai") != null, "the folder opens for the new entry");
-    check(field != null && field.rect.y > folder_row.rect.y && field.rect.y < find_label(ui, "file inner.jai").rect.y, "the row is the first of the folder's");
+    check(field != null && field.rect.y > find_label(ui, "file inner.jai").rect.y && field.rect.y < find_label(ui, "file hello.jai").rect.y, "the row is the last of the folder's");
     check(field != null && field.rect.x > folder_row.rect.x + 10, "the row is indented into the folder");
     type(ui, "deep");
     press(ui, .ENTER);
@@ -438,10 +438,10 @@ check_name_entries :: (ed: *Editor, ui: *UI_State, root: string) {
     toggle_directory(ed, wide);
     for 1..3 step(ui);
 
-    scroll_content(ed.tree_list, 0, 100000);
+    scroll_content(ed.tree_list, 0, -100000);
     for 1..3 step(ui);
 
-    check(find_label(ui, "file f1000.txt") == null && find_label(ui, "file f1119.txt") != null, "the tree is scrolled away from the folder's first row");
+    check(find_label(ui, "file f1119.txt") == null, "the tree is scrolled away from the folder's last row");
     begin_new_entry(ed, false);
     for 1..6 step(ui);
 

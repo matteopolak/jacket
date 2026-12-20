@@ -269,8 +269,14 @@ tree_edit_build :: (entry: *Tree_Row, item: Tree_Item) {
 // What is wrong with the name now: the row's item is asked again, so the answer follows the program's signals.
 tree_edit_error :: (row: *Tree_Row) -> string {
     model := row.state.model;
+    index := get(row.index);
 
-    return model.item(model.data, get(row.index)).error;
+    // The tree may have changed under a row that is about to go: then it has no error to show.
+    if index >= model.count(model.data) return "";
+
+    item := model.item(model.data, index);
+
+    return ifx item.key == row.key then item.error else "";
 }
 
 tree_edit_submit :: (row: *Tree_Row) {
