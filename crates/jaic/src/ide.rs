@@ -5,6 +5,7 @@
 mod audit;
 mod completion;
 mod declarations;
+pub(crate) use self::declarations::FailedIndex;
 pub use self::declarations::{DeclarationEdit, DeclarationRefused, DeclarationsEdited};
 mod definition;
 mod describe;

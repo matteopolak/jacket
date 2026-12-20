@@ -118,6 +118,7 @@ impl Compiler {
 
         match result {
             Ok(()) => {
+                self.ide_failure_changed(id);
                 self.pr.lenient_failures.remove(&id);
                 self.ed.facts_mut().unwrap().failed_body_lits.remove(&id);
             }
@@ -129,6 +130,7 @@ impl Compiler {
             {
                 let lit = self.proc(id).lit.clone();
 
+                self.ide_failure_changed(id);
                 self.pr.lenient_failures.insert(id, (epoch, error.clone()));
                 self.ed
                     .facts_mut()

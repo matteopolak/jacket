@@ -384,6 +384,7 @@ impl Compiler {
 
                 match lowered {
                     Ok(()) => {
+                        self.ide_failure_changed(id);
                         self.pr.lenient_failures.remove(&id);
                     }
                     Err(e) => {

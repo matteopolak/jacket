@@ -354,97 +354,200 @@ impl Compiler {
         (changed, all)
     }
 
-    /// The text of each procedure in a file the editor checks whole whose body failed partway,
-    /// or whose signature failed so that the body was not checked at all.
-    pub(super) fn ide_failed_bodies(&mut self) -> Vec<(Span, Option<ProcId>)> {
-        let mut unchecked: Vec<(ProcId, Span)> = Vec::new();
+    /// Brings the index of the bodies that failed (`FailedIndex`) up to date: made whole the
+    /// first time, then only for the procedures made since, those checked again (`failed_dirty`)
+    /// and those taken away.
+    pub(super) fn ide_failed_sync(&mut self) {
+        let total = self.pr.procs.len();
+        let Some(facts) = self.ed.facts_mut() else {
+            return;
+        };
+        let mut index = facts.failed_index.take();
+        let mut todo: Vec<ProcId> = std::mem::take(&mut facts.failed_dirty)
+            .into_iter()
+            .collect();
 
-        for (id, p) in self.pr.iter() {
-            if p.is_poly || p.is_macro || p.bindings.is_some() || !p.lit.has_body() {
-                continue;
-            }
-
-            let end = p.lit.body_span().map_or(p.span.end, |b| b.end);
-            let whole = Span {
-                end: end.max(p.span.end),
-                ..p.span
-            };
-
-            match p.body_state {
-                BodyState::Queued if self.pr.lenient_failures.contains_key(&id) => {
-                    unchecked.push((id, whole));
-                }
-                BodyState::NotNeeded if !self.ide_gone(id) => unchecked.push((id, whole)),
-                _ => {}
-            }
-        }
-
-        let mut failed = Vec::new();
-
-        for (id, whole) in unchecked {
-            let broken = self.pr.lenient_failures.contains_key(&id)
-                || self.signature(id, self.proc(id).span).is_err();
-
-            if broken && self.ide_wants(whole.file) {
-                failed.push((
-                    whole,
-                    self.pr.lenient_failures.contains_key(&id).then_some(id),
-                ));
+        match &index {
+            None => todo = (0..total as u32).map(ProcId).collect(),
+            Some(index) => {
+                todo.extend((index.seen..total as u32).map(ProcId));
+                todo.extend(
+                    index
+                        .bodies
+                        .keys()
+                        .filter(|&&id| self.ide_gone(id))
+                        .copied(),
+                );
             }
         }
 
-        failed
+        let index = index.get_or_insert_with(FailedIndex::default);
+
+        index.seen = total as u32;
+
+        for id in todo {
+            index.remove(id);
+
+            if (id.0 as usize) < total
+                && !self.ide_gone(id)
+                && let Some((whole, lenient)) = self.ide_failed_state(id)
+            {
+                let text = self.src.sources.snippet(whole);
+
+                index.insert(id, lenient, text);
+            }
+        }
+
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.failed_index = Some(std::mem::take(index));
+        }
     }
 
-    /// Whether a body that failed (see `ide_failed_bodies`) names one of `names` that it did not
-    /// look up before it failed: the edit would find the lookups it made, and not the rest.
-    /// A body whose signature failed (`None`) looked nothing up.
-    pub(super) fn ide_names_beyond(
-        &self,
-        failed: (Span, Option<ProcId>),
-        names: &[String],
-    ) -> bool {
-        let (span, id) = failed;
+    /// Whether the body of `id` failed in a file the editor checks whole, and where its text is
+    /// (the whole procedure) and whether it failed partway (else its signature failed and it was
+    /// not checked at all).
+    fn ide_failed_state(&mut self, id: ProcId) -> Option<(Span, bool)> {
+        let p = self.proc(id);
 
-        // Most bodies do not name any of them: the text says so before the lookups are read.
-        if !self.ide_mentions(span, names) {
+        if p.is_poly || p.is_macro || p.bindings.is_some() || !p.lit.has_body() {
+            return None;
+        }
+
+        let end = p.lit.body_span().map_or(p.span.end, |b| b.end);
+        let whole = Span {
+            end: end.max(p.span.end),
+            ..p.span
+        };
+        let lenient = self.pr.lenient_failures.contains_key(&id);
+        let broken = match p.body_state {
+            BodyState::Queued => lenient,
+            BodyState::NotNeeded => self.signature(id, self.proc(id).span).is_err(),
+            _ => false,
+        };
+
+        (broken && self.ide_wants(whole.file)).then_some((whole, lenient))
+    }
+
+    /// The bodies of the index that mention one of `names`.
+    pub(super) fn ide_failed_mentioning(&self, names: &[String]) -> Vec<ProcId> {
+        let Some(index) = self.ed.facts().and_then(|f| f.failed_index.as_ref()) else {
+            return Vec::new();
+        };
+        let mut found: Vec<ProcId> = names
+            .iter()
+            .filter_map(|name| index.words.get(name.as_str()))
+            .flatten()
+            .copied()
+            .collect();
+
+        found.sort_by_key(|id| id.0);
+        found.dedup();
+        found
+    }
+
+    /// Whether the failed body `id` failed partway (else in its signature).
+    pub(super) fn ide_failed_partway(&self, id: ProcId) -> bool {
+        self.ed
+            .facts()
+            .and_then(|f| f.failed_index.as_ref())
+            .and_then(|ix| ix.bodies.get(&id))
+            .is_some_and(|body| body.lenient)
+    }
+
+    /// Notes that whether the body of `id` failed may have changed since the index of the
+    /// failed bodies was brought up to date.
+    pub(crate) fn ide_failure_changed(&mut self, id: ProcId) {
+        if let Some(facts) = self.ed.facts_mut()
+            && facts.failed_index.is_some()
+        {
+            facts.failed_dirty.insert(id);
+        }
+    }
+
+    /// Whether the failed body `id` (see `ide_failed_sync`) names one of `names`, other than by
+    /// a lookup it made before it failed: the edit finds those lookups, and not the rest. A body
+    /// whose signature failed looked nothing up.
+    pub(super) fn ide_failed_names_beyond(&self, id: ProcId, names: &[String]) -> bool {
+        let Some(facts) = self.ed.facts() else {
+            return true;
+        };
+        let Some(body) = facts
+            .failed_index
+            .as_ref()
+            .and_then(|ix| ix.bodies.get(&id))
+        else {
+            return false;
+        };
+        let near: Vec<&String> = names
+            .iter()
+            .filter(|name| body.words.contains(name.as_str()))
+            .collect();
+
+        if near.is_empty() {
             return false;
         }
 
-        let looked: Vec<String> = match (id, self.ed.facts()) {
-            (Some(id), Some(facts)) => facts
-                .lookups
-                .of(Owner::Body(id))
-                .into_iter()
-                .map(|(_, name)| name.as_str().to_string())
-                .collect(),
-            _ => Vec::new(),
-        };
-        let names: Vec<String> = names
-            .iter()
-            .filter(|name| !looked.contains(name))
-            .cloned()
-            .collect();
-
-        self.ide_mentions(span, &names)
-    }
-
-    /// Whether the text at `span` has one of `names` as a word.
-    pub(super) fn ide_mentions(&self, span: Span, names: &[String]) -> bool {
-        if span.file.0 as usize >= self.src.sources.len() {
+        if !body.lenient {
             return true;
         }
 
-        let text = self.src.sources.snippet(span);
+        let looked: Vec<String> = facts
+            .lookups
+            .of(Owner::Body(id))
+            .into_iter()
+            .map(|(_, name)| name.as_str().to_string())
+            .collect();
 
-        // A name that is not in the text at all is not a word of it: searching is cheaper than
-        // splitting a text into words.
-        let near: Vec<&String> = names.iter().filter(|n| text.contains(n.as_str())).collect();
+        near.iter().any(|name| !looked.contains(name))
+    }
+}
 
-        !near.is_empty()
-            && text
-                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
-                .any(|word| near.iter().any(|n| n.as_str() == word))
+/// The bodies that failed, in the files the editor checks whole, by the words their text holds:
+/// what an edit that declares or takes away names looks up to find those it must not leave be.
+/// Kept up to date as bodies are checked again, not made again for each edit.
+#[derive(Default)]
+pub(crate) struct FailedIndex {
+    /// The procedures there were when it was last brought up to date.
+    seen: u32,
+    bodies: crate::fxhash::HashMap<ProcId, FailedBody>,
+    words: crate::fxhash::HashMap<Box<str>, Vec<ProcId>>,
+}
+
+struct FailedBody {
+    /// It failed partway (its lookups before the failure are recorded), not in its signature.
+    lenient: bool,
+    words: HashSet<Box<str>>,
+}
+
+impl FailedIndex {
+    fn insert(&mut self, id: ProcId, lenient: bool, text: &str) {
+        let words: HashSet<Box<str>> = text
+            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .filter(|w| !w.is_empty())
+            .map(Box::from)
+            .collect();
+
+        for word in &words {
+            self.words.entry(word.clone()).or_default().push(id);
+        }
+
+        self.bodies.insert(
+            id,
+            FailedBody {
+                lenient,
+                words,
+            },
+        );
+    }
+
+    fn remove(&mut self, id: ProcId) {
+        if let Some(body) = self.bodies.remove(&id) {
+            for word in &body.words {
+                if let Some(ids) = self.words.get_mut(word) {
+                    ids.retain(|&i| i != id);
+                }
+            }
+        }
     }
 }
 

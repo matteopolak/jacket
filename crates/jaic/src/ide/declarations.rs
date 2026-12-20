@@ -10,8 +10,9 @@
 //! (`IdeFacts::lookups`). The bodies an edit touches are those that looked up one of its names
 //! from a scope that can see the scope the declaration lives in.
 mod checks;
-
 use std::sync::Arc;
+
+pub(crate) use checks::FailedIndex;
 
 use crate::ast;
 use crate::diagnostics::Diagnostic;
@@ -309,20 +310,25 @@ impl Compiler {
         // failure are not recorded. It is read as text: the edit leaves it alone when none of
         // the names the edit touches is written in it.
         let (changed_names, all_names) = self.ide_names_touched(edits);
-        let failed = self.ide_failed_bodies();
+
+        self.ide_failed_sync();
 
         // A body that failed in its signature was never checked by name: what it recorded of the
         // names it uses (the colors of its text) is kept whatever the edit changes of them.
-        if failed.iter().any(|&body| {
-            self.ide_names_beyond(
-                body,
-                if body.1.is_some() {
-                    &changed_names
-                } else {
-                    &all_names
-                },
-            )
-        }) {
+        if self
+            .ide_failed_mentioning(&all_names)
+            .into_iter()
+            .any(|id| {
+                self.ide_failed_names_beyond(
+                    id,
+                    if self.ide_failed_partway(id) {
+                        &changed_names
+                    } else {
+                        &all_names
+                    },
+                )
+            })
+        {
             return Err(DeclarationRefused::FailedBodies);
         }
 
@@ -472,9 +478,10 @@ impl Compiler {
 
         // What was made again may be named in a body that failed, which is not read as text for
         // those names (unless the edit changed none of what they were made from).
-        if failed
-            .iter()
-            .any(|&body| self.ide_names_beyond(body, &redone_names))
+        if self
+            .ide_failed_mentioning(&redone_names)
+            .into_iter()
+            .any(|id| self.ide_failed_names_beyond(id, &redone_names))
         {
             return Err(DeclarationRefused::FailedBodies);
         }

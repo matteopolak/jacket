@@ -83,6 +83,10 @@ pub struct IdeFacts {
     /// The exact body associated with an IDE-final lenient failure. Replacing a
     /// procedure's AST invalidates that failure even without another source load.
     pub(crate) failed_body_lits: HashMap<ProcId, Arc<ast::ProcLit>>,
+    /// The bodies that failed, by the words of their text, once an edit of declarations asked.
+    pub(crate) failed_index: Option<super::FailedIndex>,
+    /// The bodies whose failure changed since the index was brought up to date.
+    pub(crate) failed_dirty: HashSet<ProcId>,
     /// Every identifier recorded, in the order checking reached them (a polymorphic body's
     /// each time it is checked), each under the owner that recorded it.
     pub refs: OwnedLog<IdeRef>,
