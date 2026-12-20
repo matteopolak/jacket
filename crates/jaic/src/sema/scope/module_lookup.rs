@@ -61,15 +61,12 @@ impl Compiler {
             self.caches.module_names_unsettled = true;
         }
 
-        let own: Vec<EntityId> = self
-            .scope_names(scope, name)
-            .map(|ids| {
-                ids.iter()
-                    .copied()
-                    .filter(|&e| self.entity(e).exported)
-                    .collect()
-            })
-            .unwrap_or_default();
+        let own: Vec<EntityId> = self.scope_names(scope, name).map_or_default(|ids| {
+            ids.iter()
+                .copied()
+                .filter(|&e| self.entity(e).exported)
+                .collect()
+        });
         // Procedures the module declares and procedures it re-exports under the same name form
         // one overload set; any other declaration hides what is re-exported.
         let overloads = !own.is_empty() && own.iter().all(|&e| self.entity_is_overloadable(e));

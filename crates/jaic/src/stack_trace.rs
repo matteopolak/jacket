@@ -220,8 +220,7 @@ fn info_global(
     let path = program
         .file_paths
         .get(info.file as usize)
-        .map(|path| crate::paths::program_path(path))
-        .unwrap_or_default();
+        .map_or_default(|path| crate::paths::program_path(path));
     let mut init = vec![0u8; at.size as usize];
     let mut relocs = Vec::new();
 

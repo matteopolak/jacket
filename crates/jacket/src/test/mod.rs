@@ -613,7 +613,7 @@ fn settings(
     cwd: &Path,
     config_dir: Option<&Path>,
 ) -> Result<(Settings, Vec<String>), String> {
-    let mut run_settings = config.map(jacket_config::Test::run).unwrap_or_default();
+    let mut run_settings = config.map_or_default(jacket_config::Test::run);
 
     if let Some(over) = config.and_then(|c| c.profile.get(profile)) {
         run_settings = run_settings.overlaid(over);

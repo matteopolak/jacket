@@ -255,8 +255,7 @@ impl Session {
                 label: form.clone(),
                 parameters: form
                     .split_once(' ')
-                    .map(|(_, ops)| ops.split(", ").map(String::from).collect())
-                    .unwrap_or_default(),
+                    .map_or_default(|(_, ops)| ops.split(", ").map(String::from).collect()),
                 documentation: None,
                 parameter_docs: Vec::new(),
             })

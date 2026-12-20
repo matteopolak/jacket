@@ -259,8 +259,7 @@ pub(super) fn library_args(
         let path = Path::new(name);
         let file = path
             .file_name()
-            .map(|f| f.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|f| f.to_string_lossy().into_owned());
         let dir = Path::new(&lib.base_dir).join(path.parent().unwrap_or(Path::new("")));
         // Like `jai`, a static archive wins over a shared library.
         let candidates: Vec<String> = match linker {
@@ -360,9 +359,8 @@ pub(super) fn library_args(
                 )
             };
             // The driver knows why a library it supplies is missing (an unwritable cache).
-            let why = jaic::interp::missing_library(name)
-                .map(|note| format!("\n{note}"))
-                .unwrap_or_default();
+            let why =
+                jaic::interp::missing_library(name).map_or_default(|note| format!("\n{note}"));
 
             return Err(format!(
                 "library '{name}' not found: looked for {} in {}{elsewhere}{why}",

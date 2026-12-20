@@ -50,8 +50,7 @@ pub fn unbuilt_test_files(crate_dir: &Path) -> Vec<String> {
     let mut candidates = Vec::new();
     let mut support = BTreeSet::new();
     let mut entries: Vec<_> = std::fs::read_dir(&tests)
-        .map(|dir| dir.flatten().map(|entry| entry.path()).collect())
-        .unwrap_or_default();
+        .map_or_default(|dir| dir.flatten().map(|entry| entry.path()).collect());
 
     entries.sort();
 

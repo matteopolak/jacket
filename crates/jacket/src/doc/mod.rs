@@ -400,8 +400,7 @@ fn guide_prefix(doc: &Doc, config_dir: &Path) -> String {
         config_dir,
         "links between guides that leave its folder may not resolve",
     )
-    .map(|g| g.prefix)
-    .unwrap_or_default()
+    .map_or_default(|g| g.prefix)
 }
 
 /// Gives `site` what its source links need from the checkout of `root`: the path in it and,

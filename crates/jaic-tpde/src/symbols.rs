@@ -494,8 +494,7 @@ impl<'n> Symbols<'n> {
             let path = program
                 .file_paths
                 .get(file)
-                .map(|p| jaic::display_path(std::path::Path::new(p)))
-                .unwrap_or_default();
+                .map_or_default(|p| jaic::display_path(std::path::Path::new(p)));
             let start = m.bytes.len() as u32;
 
             m.bytes.extend_from_slice(path.as_bytes());

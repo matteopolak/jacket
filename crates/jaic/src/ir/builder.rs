@@ -123,7 +123,7 @@ impl Builder {
         param_copies.clear();
         blocks.truncate(1);
 
-        let mut insts = blocks.pop().map(|b| b.insts).unwrap_or_default();
+        let mut insts = blocks.pop().map_or_default(|b| b.insts);
 
         insts.clear();
         blocks.push(Block::new(insts, Term::Unreachable));

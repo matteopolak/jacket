@@ -193,7 +193,7 @@ fn pad<E: Emit>(e: &mut E, n: u32) {
         e.nop(15);
     }
 
-    if n % 15 != 0 {
+    if !n.is_multiple_of(15) {
         e.nop((n % 15) as u8);
     }
 }

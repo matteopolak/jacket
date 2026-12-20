@@ -507,8 +507,7 @@ fn sources_of(list: &CompletionList, name: &str) -> Vec<(String, String)> {
                 i.label_description.clone().unwrap_or_default(),
                 i.additional_edits
                     .first()
-                    .map(|e| e.new_text.clone())
-                    .unwrap_or_default(),
+                    .map_or_default(|e| e.new_text.clone()),
             )
         })
         .collect();

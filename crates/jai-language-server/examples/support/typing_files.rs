@@ -17,7 +17,7 @@ pub(crate) fn native_environment(stdlib: PathBuf) -> Environment {
         fs: Arc::new(jaic::sema::NativeFs),
         options: Arc::new(move |main| {
             let mut options = jaic::sema::Options::host();
-            let dir = main.parent().map(PathBuf::from).unwrap_or_default();
+            let dir = main.parent().map_or_default(PathBuf::from);
 
             options.import_paths = jaic::project::import_paths(&dir, &[], &[], &stdlib);
             options.set_stdlib(&jaic::sema::NativeFs, &stdlib);

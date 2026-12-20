@@ -259,8 +259,7 @@ impl Compiler {
             }
             Operand::Procs(ps) => (
                 ps.first()
-                    .map(|&p| self.proc(p).name.to_string())
-                    .unwrap_or_default(),
+                    .map_or_default(|&p| self.proc(p).name.to_string()),
                 "procedure".into(),
                 None,
             ),

@@ -32,8 +32,7 @@ impl Session {
         } else {
             let options = self.options_for(&PathBuf::from(self.root(uri).path()));
             let mut roots: Vec<PathBuf> = options
-                .map(|o| o.import_paths)
-                .unwrap_or_default()
+                .map_or_default(|o| o.import_paths)
                 .into_iter()
                 .map(|p| p.join(folder))
                 .collect();

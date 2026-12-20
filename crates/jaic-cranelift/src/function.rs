@@ -932,7 +932,7 @@ impl<'a, 'f> Cx<'a, 'f> {
     /// themselves, as a call to a function that may be far away; a function compiled for
     /// `Shared::near_isa` cannot make one without a text relocation (`Cx::call_mem`).
     fn small_accesses(size: u64) -> Option<(ir::Type, u64, u64)> {
-        let width = (size & size.wrapping_neg()).min(8);
+        let width = size.isolate_lowest_one().min(8);
         let ty = ir::Type::int((width * 8) as u16).expect("an integer width");
         let count = size / width;
 

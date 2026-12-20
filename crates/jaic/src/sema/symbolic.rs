@@ -65,8 +65,7 @@ impl Compiler {
             .src
             .sources
             .try_get(file)
-            .map(|f| f.path.to_path())
-            .unwrap_or_default();
+            .map_or_default(|f| f.path.to_path());
         let relative = match module
             .and_then(|m| m.path.as_deref())
             .and_then(std::path::Path::parent)

@@ -106,16 +106,13 @@ pub fn digest(
 
 /// The hover and definition answers at the start of every distinct reference in `files`.
 fn answers(c: &mut Compiler, naming: &Naming, files: &[FileId]) -> Vec<(String, Vec<String>)> {
-    let mut starts: Vec<(FileId, u32)> =
-        c.ed.facts()
-            .map(|ide| {
-                ide.refs
-                    .iter()
-                    .filter(|r| files.contains(&r.span.file))
-                    .map(|r| (r.span.file, r.span.start))
-                    .collect()
-            })
-            .unwrap_or_default();
+    let mut starts: Vec<(FileId, u32)> = c.ed.facts().map_or_default(|ide| {
+        ide.refs
+            .iter()
+            .filter(|r| files.contains(&r.span.file))
+            .map(|r| (r.span.file, r.span.start))
+            .collect()
+    });
 
     starts.sort_unstable_by_key(|&(f, s)| (f.0, s));
     starts.dedup();
@@ -153,8 +150,7 @@ fn answers(c: &mut Compiler, naming: &Naming, files: &[FileId]) -> Vec<(String, 
 
 fn scope_spans(c: &Compiler) -> HashMap<ScopeId, Span> {
     c.ed.facts()
-        .map(|ide| ide.scopes.iter().map(|(s, id)| (*id, *s)).collect())
-        .unwrap_or_default()
+        .map_or_default(|ide| ide.scopes.iter().map(|(s, id)| (*id, *s)).collect())
 }
 
 /// The spans written out in `line` (`Span { file: FileId(n), start: a, end: b }`), as the place

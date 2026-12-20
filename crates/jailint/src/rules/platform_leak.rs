@@ -212,8 +212,7 @@ pub(crate) fn display_name(path: &Path) -> String {
         Some("module.jai") => path
             .parent()
             .and_then(Path::file_name)
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
+            .map_or_default(|n| n.to_string_lossy().into_owned()),
         Some(name) => name.to_string(),
         None => path.to_string_lossy().into_owned(),
     }

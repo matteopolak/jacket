@@ -161,7 +161,7 @@ impl Section {
 
         self.data[at..at + 4].copy_from_slice(&len.to_le_bytes());
 
-        while self.data.len() % 4 != 0 {
+        while !self.data.len().is_multiple_of(4) {
             self.data.push(0);
         }
     }
@@ -176,7 +176,7 @@ impl Section {
     fn end_symbol(&mut self) {
         let at = self.record.take().expect("an open symbol record");
 
-        while (self.data.len() - at) % 4 != 0 {
+        while !(self.data.len() - at).is_multiple_of(4) {
             self.data.push(0);
         }
 
@@ -291,7 +291,7 @@ fn numeric_signed(out: &mut Vec<u8>, v: i64) {
 /// Pad a field list member to 4 bytes with `LF_PAD` bytes (members start 4 bytes into the
 /// record, after its length and leaf).
 fn pad_member(out: &mut Vec<u8>) {
-    while out.len() % 4 != 0 {
+    while !out.len().is_multiple_of(4) {
         let left = 4 - out.len() % 4;
 
         out.push(0xf0 | left as u8);
@@ -390,7 +390,7 @@ impl<'p> Writer<'p> {
         let mut body = body.to_vec();
 
         // The record, its 2-byte length included, ends on a multiple of 4.
-        while (body.len() + 2) % 4 != 0 {
+        while !(body.len() + 2).is_multiple_of(4) {
             let left = 4 - (body.len() + 2) % 4;
 
             body.push(0xf0 | left as u8);
@@ -453,9 +453,7 @@ impl<'p> Writer<'p> {
 
     /// `S_OBJNAME`, `S_COMPILE3` and `S_BUILDINFO`.
     pub(crate) fn header(&mut self, out: &mut Section) {
-        let cwd = std::env::current_dir()
-            .map(|d| d.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let cwd = std::env::current_dir().map_or_default(|d| d.to_string_lossy().into_owned());
         let cwd = self.record(Rec::new(LF_STRING_ID).u32(0).name(&cwd));
         let empty = self.record(Rec::new(LF_STRING_ID).u32(0).name(""));
         let info = self.record(
@@ -1172,16 +1170,11 @@ impl<'p> Writer<'p> {
         };
 
         self.ty(owner);
-        let owner_name = self
-            .program
-            .debug_types
-            .get(&owner)
-            .map(|o| {
-                let base = codeview_name(&o.name);
+        let owner_name = self.program.debug_types.get(&owner).map_or_default(|o| {
+            let base = codeview_name(&o.name);
 
-                self.qualified(o, &base)
-            })
-            .unwrap_or_default();
+            self.qualified(o, &base)
+        });
 
         if owner_name.is_empty() {
             name.to_string()

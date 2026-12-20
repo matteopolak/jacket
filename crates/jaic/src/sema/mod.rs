@@ -493,10 +493,7 @@ impl Options {
         inputs: &crate::project::ProgramInputs,
     ) -> Self {
         let mut options = Self::host();
-        let main_dir = main
-            .parent()
-            .map(std::path::Path::to_path_buf)
-            .unwrap_or_default();
+        let main_dir = main.parent().map_or_default(std::path::Path::to_path_buf);
 
         options.import_paths = crate::project::import_paths(
             &main_dir,

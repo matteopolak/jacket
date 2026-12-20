@@ -611,7 +611,7 @@ fn detect(
             if p.is_dir() {
                 p.clone()
             } else {
-                p.parent().map(Path::to_path_buf).unwrap_or_default()
+                p.parent().map_or_default(Path::to_path_buf)
             }
         });
         let module_dirs: Vec<PathBuf> = path

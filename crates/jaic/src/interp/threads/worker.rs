@@ -65,8 +65,7 @@ fn thread_main(shared: &Shared, program: usize, id: usize, func: FuncId, argumen
 
             let at = trap
                 .loc
-                .map(|(_, line, col)| format!(" (line {line}, column {col})"))
-                .unwrap_or_default();
+                .map_or_default(|(_, line, col)| format!(" (line {line}, column {col})"));
 
             crate::progress::release();
             eprintln!("error: runtime error in a thread: {}{at}", trap.message);

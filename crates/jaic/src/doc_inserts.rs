@@ -118,8 +118,9 @@ fn compile(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Expanded {
             .src
             .sources
             .try_get(e.span.file)
-            .map(|s| format!(" ({}:{})", s.path, line_of(&s.text, e.span.start as usize)))
-            .unwrap_or_default();
+            .map_or_default(|s| {
+                format!(" ({}:{})", s.path, line_of(&s.text, e.span.start as usize))
+            });
         format!("{}{at}", e.message)
     });
 

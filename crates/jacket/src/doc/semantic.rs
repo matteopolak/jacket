@@ -200,12 +200,7 @@ impl Checker {
 
         programs
             .iter()
-            .map(|p| {
-                by_text
-                    .get(p.as_str())
-                    .map(|r| (*r).clone())
-                    .unwrap_or_default()
-            })
+            .map(|p| by_text.get(p.as_str()).map_or_default(|r| (*r).clone()))
             .collect()
     }
 

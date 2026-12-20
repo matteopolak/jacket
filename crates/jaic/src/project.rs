@@ -163,7 +163,7 @@ impl Root {
             Root::Module {
                 dir, ..
             } => dir.clone(),
-            Root::Program(p) => p.parent().map(Path::to_path_buf).unwrap_or_default(),
+            Root::Program(p) => p.parent().map_or_default(Path::to_path_buf),
         }
     }
 }

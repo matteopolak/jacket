@@ -147,14 +147,13 @@ fn pulled_until(
             answer["result"]["resultId"].as_str().map(str::to_owned);
         shown = answer["result"]["items"]
             .as_array()
-            .map(|items| {
+            .map_or_default(|items| {
                 items
                     .iter()
                     .filter(|d| d["severity"] == 1)
                     .map(|d| d["message"].as_str().unwrap_or_default().to_string())
                     .collect()
-            })
-            .unwrap_or_default();
+            });
 
         if done(&shown) {
             return shown;

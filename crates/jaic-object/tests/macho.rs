@@ -59,186 +59,196 @@ fn llvm(name: &str, tool: &str, args: &[&str], bytes: &[u8]) -> String {
 fn every_section_kind_binding_and_symbol_reads_back() {
     for machine in [Machine::X64, Machine::A64] {
         let bytes = common_object(machine);
-        let t = read(&bytes, |_| true);
-        let (cpu, sub) = if machine == Machine::X64 {
-            (0x0100_0007, 3)
-        } else {
-            (0x0100_000c, 0)
-        };
 
-        // The header: an object, no flags, four commands (segment, build version, symtab,
-        // dysymtab), the unnamed segment of an object.
-        assert_eq!(t.header, (cpu, sub, 1, 0, 4));
-        assert_eq!(t.commands, [0x19, 0x32, 0x2, 0xb]);
-        assert_eq!(t.build, Some((1, 12 << 16 | 3 << 8, 0)));
-        assert_eq!(t.segment.4, "");
+        assert_layout(machine, &bytes);
+        assert_readers_agree(machine, &bytes);
+    }
+}
 
-        // Sections in creation order, the zero-fill one last, with the flags of the format.
-        let names: Vec<_> = t.order.iter().map(String::as_str).collect();
+/// The header, sections, segment and symbols of `common_object`, as the file holds them.
+fn assert_layout(machine: Machine, bytes: &[u8]) {
+    let t = read(bytes, |_| true);
+    let (cpu, sub) = if machine == Machine::X64 {
+        (0x0100_0007, 3)
+    } else {
+        (0x0100_000c, 0)
+    };
 
-        assert_eq!(
-            names,
-            [
-                TEXT,
-                "__TEXT,__const",
-                "__DATA,__const",
-                "__DATA,__data",
-                "__DWARF,__debug_info",
-                "__DWARF,__debug_abbrev",
-                "__DWARF,__debug_str",
-                "__TEXT,__eh_frame",
-                "__DATA,__custom",
-                "__DATA,__bss"
-            ]
-        );
-        let sec = |n: &str| {
-            let s = &t.sections[n];
+    // The header: an object, no flags, four commands (segment, build version, symtab,
+    // dysymtab), the unnamed segment of an object.
+    assert_eq!(t.header, (cpu, sub, 1, 0, 4));
+    assert_eq!(t.commands, [0x19, 0x32, 0x2, 0xb]);
+    assert_eq!(t.build, Some((1, 12 << 16 | 3 << 8, 0)));
+    assert_eq!(t.segment.4, "");
 
-            (s.addr, s.size, s.align, s.flags)
-        };
+    // Sections in creation order, the zero-fill one last, with the flags of the format.
+    let names: Vec<_> = t.order.iter().map(String::as_str).collect();
 
-        assert_eq!(sec(TEXT), (0, 128, 4, 0x8000_0400));
-        assert_eq!(sec("__TEXT,__const"), (128, 32, 3, 0));
-        assert_eq!(sec("__DATA,__const"), (160, 24, 3, 0));
-        assert_eq!(sec("__DATA,__data"), (184, 24, 3, 0));
-        assert_eq!(sec("__DWARF,__debug_info"), (208, 16, 0, 0x0200_0000));
-        assert_eq!(sec("__DWARF,__debug_abbrev"), (224, 6, 0, 0x0200_0000));
-        assert_eq!(sec("__DWARF,__debug_str"), (230, 12, 0, 0x0200_0000));
-        assert_eq!(sec("__TEXT,__eh_frame"), (248, 24, 3, 0x6800_000b));
-        assert_eq!(sec("__DATA,__custom"), (272, 8, 3, 0));
-        assert_eq!(sec("__DATA,__bss"), (288, 48, 5, 1));
-        assert!(t.sections["__DATA,__bss"].bytes.is_empty());
-        assert_eq!(t.sections["__DATA,__bss"].offset, 0);
+    assert_eq!(
+        names,
+        [
+            TEXT,
+            "__TEXT,__const",
+            "__DATA,__const",
+            "__DATA,__data",
+            "__DWARF,__debug_info",
+            "__DWARF,__debug_abbrev",
+            "__DWARF,__debug_str",
+            "__TEXT,__eh_frame",
+            "__DATA,__custom",
+            "__DATA,__bss"
+        ]
+    );
+    let sec = |n: &str| {
+        let s = &t.sections[n];
 
-        // The segment covers everything; the file has bytes up to the last section with some.
-        assert_eq!(t.segment.0, 0);
-        assert_eq!(t.segment.1, 336);
-        assert_eq!(t.segment.3, 280);
+        (s.addr, s.size, s.align, s.flags)
+    };
 
-        // The file offset of a section is the segment's plus its address.
-        for (name, s) in &t.sections {
-            if s.flags & 0xff != 1 {
-                assert_eq!(u64::from(s.offset), t.segment.2 + s.addr, "{name}");
-            }
+    assert_eq!(sec(TEXT), (0, 128, 4, 0x8000_0400));
+    assert_eq!(sec("__TEXT,__const"), (128, 32, 3, 0));
+    assert_eq!(sec("__DATA,__const"), (160, 24, 3, 0));
+    assert_eq!(sec("__DATA,__data"), (184, 24, 3, 0));
+    assert_eq!(sec("__DWARF,__debug_info"), (208, 16, 0, 0x0200_0000));
+    assert_eq!(sec("__DWARF,__debug_abbrev"), (224, 6, 0, 0x0200_0000));
+    assert_eq!(sec("__DWARF,__debug_str"), (230, 12, 0, 0x0200_0000));
+    assert_eq!(sec("__TEXT,__eh_frame"), (248, 24, 3, 0x6800_000b));
+    assert_eq!(sec("__DATA,__custom"), (272, 8, 3, 0));
+    assert_eq!(sec("__DATA,__bss"), (288, 48, 5, 1));
+    assert!(t.sections["__DATA,__bss"].bytes.is_empty());
+    assert_eq!(t.sections["__DATA,__bss"].offset, 0);
+
+    // The segment covers everything; the file has bytes up to the last section with some.
+    assert_eq!(t.segment.0, 0);
+    assert_eq!(t.segment.1, 336);
+    assert_eq!(t.segment.3, 280);
+
+    // The file offset of a section is the segment's plus its address.
+    for (name, s) in &t.sections {
+        if s.flags & 0xff != 1 {
+            assert_eq!(u64::from(s.offset), t.segment.2 + s.addr, "{name}");
         }
+    }
 
-        // name, type, section, description, value
-        let sym = |n: &str| t.symbols.iter().find(|s| s.name == n).unwrap().clone();
-        let at = |n: &str, ty, sect: &str, desc, value| {
-            let s = sym(n);
+    // name, type, section, description, value
+    let sym = |n: &str| t.symbols.iter().find(|s| s.name == n).unwrap().clone();
+    let at = |n: &str, ty, sect: &str, desc, value| {
+        let s = sym(n);
 
-            assert_eq!(
-                (s.ty, s.sect.as_str(), s.desc, s.value),
-                (ty, sect, desc, value),
-                "{n}"
-            );
-        };
-
-        at("_f1", 0x0f, TEXT, 0, 0);
-        at("_f2", 0x0e, TEXT, 0, 48);
-        at("_f3_hidden", 0x1f, TEXT, 0, 64);
-        at("_weakf", 0x0f, TEXT, 0x80, 80);
-        at("_fn_0", 0x0e, TEXT, 0, 96);
-        at("_fn_1", 0x0e, TEXT, 0, 112);
-        at("_ext", 0x01, "", 0, 0);
-        at("_ro_table", 0x0f, "__TEXT,__const", 0, 128);
-        at("_ro local", 0x0e, "__TEXT,__const", 0, 136);
-        at("_vtable", 0x1f, "__DATA,__const", 0, 160);
-        at("_d_global", 0x0f, "__DATA,__data", 0, 184);
-        at("_d_local", 0x0e, "__DATA,__data", 0, 200);
-        at("_bss_buf", 0x0f, "__DATA,__bss", 0, 288);
-        at("_bss_small", 0x0e, "__DATA,__bss", 0, 328);
-        assert_eq!(t.symbols.len(), 14);
-
-        // Locals, then the external definitions, then the undefined symbols, as `LC_DYSYMTAB`
-        // says, each by symbol number.
-        assert_eq!(t.dysymtab, [0, 6, 6, 7, 13, 1]);
         assert_eq!(
-            t.symtab_order[..6],
-            [
-                "_f2",
-                "_fn_0",
-                "_fn_1",
-                "_ro local",
-                "_d_local",
-                "_bss_small"
-            ]
+            (s.ty, s.sect.as_str(), s.desc, s.value),
+            (ty, sect, desc, value),
+            "{n}"
         );
-        assert_eq!(
-            t.symtab_order[6..13],
-            [
-                "_f1",
-                "_f3_hidden",
-                "_weakf",
-                "_ro_table",
-                "_vtable",
-                "_d_global",
-                "_bss_buf"
-            ]
-        );
-        assert_eq!(t.symtab_order[13..], ["_ext"]);
-        assert_eq!(t.strtab_len % 8, 0);
+    };
 
-        let file = object::File::parse(&*bytes).unwrap();
+    at("_f1", 0x0f, TEXT, 0, 0);
+    at("_f2", 0x0e, TEXT, 0, 48);
+    at("_f3_hidden", 0x1f, TEXT, 0, 64);
+    at("_weakf", 0x0f, TEXT, 0x80, 80);
+    at("_fn_0", 0x0e, TEXT, 0, 96);
+    at("_fn_1", 0x0e, TEXT, 0, 112);
+    at("_ext", 0x01, "", 0, 0);
+    at("_ro_table", 0x0f, "__TEXT,__const", 0, 128);
+    at("_ro local", 0x0e, "__TEXT,__const", 0, 136);
+    at("_vtable", 0x1f, "__DATA,__const", 0, 160);
+    at("_d_global", 0x0f, "__DATA,__data", 0, 184);
+    at("_d_local", 0x0e, "__DATA,__data", 0, 200);
+    at("_bss_buf", 0x0f, "__DATA,__bss", 0, 288);
+    at("_bss_small", 0x0e, "__DATA,__bss", 0, 328);
+    assert_eq!(t.symbols.len(), 14);
 
-        assert_eq!(file.format(), object::BinaryFormat::MachO);
-        assert_eq!(
-            file.architecture(),
-            if machine == Machine::X64 {
-                object::Architecture::X86_64
-            } else {
-                object::Architecture::Aarch64
-            }
-        );
-        let secs: Vec<_> = file
-            .sections()
-            .map(|s| {
-                (
-                    s.segment_name().unwrap().unwrap().to_string(),
-                    s.name().unwrap().to_string(),
-                )
-            })
-            .collect();
-
-        assert_eq!(secs.len(), 10);
-        assert_eq!(secs[0], ("__TEXT".into(), "__text".into()));
-        assert_eq!(secs[9], ("__DATA".into(), "__bss".into()));
-        let mut global = 0;
-        let mut weak = 0;
-        let mut undefined = 0;
-
-        for s in file.symbols() {
-            global += usize::from(s.is_global());
-            weak += usize::from(s.is_weak());
-            undefined += usize::from(s.is_undefined());
-        }
-
-        assert_eq!((global, weak, undefined), (8, 1, 1));
-
-        llvm(
-            &format!("readobj-{machine:?}"),
-            "llvm-readobj",
-            &["--all"],
-            &bytes,
-        );
-        let objdump = llvm(
-            &format!("objdump-{machine:?}"),
-            "llvm-objdump",
-            &["--macho", "-r", "-t", "-h"],
-            &bytes,
-        );
-
-        for want in [
-            "__text",
-            "__bss",
+    // Locals, then the external definitions, then the undefined symbols, as `LC_DYSYMTAB`
+    // says, each by symbol number.
+    assert_eq!(t.dysymtab, [0, 6, 6, 7, 13, 1]);
+    assert_eq!(
+        t.symtab_order[..6],
+        [
+            "_f2",
+            "_fn_0",
+            "_fn_1",
+            "_ro local",
+            "_d_local",
+            "_bss_small"
+        ]
+    );
+    assert_eq!(
+        t.symtab_order[6..13],
+        [
             "_f1",
-            "_ext",
-            "*UND*",
+            "_f3_hidden",
+            "_weakf",
             "_ro_table",
-            "__debug_info",
-        ] {
-            assert!(objdump.contains(want), "{want} in\n{objdump}");
+            "_vtable",
+            "_d_global",
+            "_bss_buf"
+        ]
+    );
+    assert_eq!(t.symtab_order[13..], ["_ext"]);
+    assert_eq!(t.strtab_len % 8, 0);
+}
+
+/// The `object` crate and LLVM's tools read the same object back.
+fn assert_readers_agree(machine: Machine, bytes: &[u8]) {
+    let file = object::File::parse(bytes).unwrap();
+
+    assert_eq!(file.format(), object::BinaryFormat::MachO);
+    assert_eq!(
+        file.architecture(),
+        if machine == Machine::X64 {
+            object::Architecture::X86_64
+        } else {
+            object::Architecture::Aarch64
         }
+    );
+    let secs: Vec<_> = file
+        .sections()
+        .map(|s| {
+            (
+                s.segment_name().unwrap().unwrap().to_string(),
+                s.name().unwrap().to_string(),
+            )
+        })
+        .collect();
+
+    assert_eq!(secs.len(), 10);
+    assert_eq!(secs[0], ("__TEXT".into(), "__text".into()));
+    assert_eq!(secs[9], ("__DATA".into(), "__bss".into()));
+    let mut global = 0;
+    let mut weak = 0;
+    let mut undefined = 0;
+
+    for s in file.symbols() {
+        global += usize::from(s.is_global());
+        weak += usize::from(s.is_weak());
+        undefined += usize::from(s.is_undefined());
+    }
+
+    assert_eq!((global, weak, undefined), (8, 1, 1));
+
+    llvm(
+        &format!("readobj-{machine:?}"),
+        "llvm-readobj",
+        &["--all"],
+        bytes,
+    );
+    let objdump = llvm(
+        &format!("objdump-{machine:?}"),
+        "llvm-objdump",
+        &["--macho", "-r", "-t", "-h"],
+        bytes,
+    );
+
+    for want in [
+        "__text",
+        "__bss",
+        "_f1",
+        "_ext",
+        "*UND*",
+        "_ro_table",
+        "__debug_info",
+    ] {
+        assert!(objdump.contains(want), "{want} in\n{objdump}");
     }
 }
 

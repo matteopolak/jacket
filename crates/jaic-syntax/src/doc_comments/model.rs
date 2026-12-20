@@ -150,8 +150,7 @@ fn asserted_systems(assert: &crate::ast::AssertStmt) -> Vec<String> {
 
     ide_facts::asserted_targets(assert)
         .filter(|_| only_os)
-        .map(|targets| targets.iter().map(|t| t.as_str().to_owned()).collect())
-        .unwrap_or_default()
+        .map_or_default(|targets| targets.iter().map(|t| t.as_str().to_owned()).collect())
 }
 
 /// The systems the module whose entry file is `file` is limited to by its own `#assert`s, as
@@ -529,8 +528,7 @@ fn collapse(text: &str) -> String {
 
 fn slice(text: &str, start: u32, end: u32) -> String {
     text.get(start as usize..end as usize)
-        .map(collapse)
-        .unwrap_or_default()
+        .map_or_default(collapse)
 }
 
 fn class_kind(decl: &Decl) -> &'static str {
@@ -576,9 +574,8 @@ fn describe(
     at: usize,
     doc: &str,
 ) -> (Vec<Param>, Vec<Param>, String) {
-    let mut documented = docs::header_open(text, at)
-        .map(|open| docs::parameters(text, open))
-        .unwrap_or_default();
+    let mut documented =
+        docs::header_open(text, at).map_or_default(|open| docs::parameters(text, open));
 
     // The list in the docs above the header can also name results.
     for (name, item) in docs::list_parameters(doc) {
@@ -591,8 +588,7 @@ fn describe(
         documented
             .iter()
             .find(|(n, _)| n == name)
-            .map(|(_, d)| d.clone())
-            .unwrap_or_default()
+            .map_or_default(|(_, d)| d.clone())
     };
     let params: Vec<Param> = header
         .params
@@ -989,8 +985,8 @@ pub(super) fn module_expanding(
                             continue;
                         };
                         let written = |e: &crate::ast::Expr| slice(&text, e.span.start, e.span.end);
-                        let ty = p.ty.as_ref().map(written).unwrap_or_default();
-                        let default = p.default.as_ref().map(written).unwrap_or_default();
+                        let ty = p.ty.as_ref().map_or_default(written);
+                        let default = p.default.as_ref().map_or_default(written);
                         let refs = reader.type_refs(&file, &format!("{ty} {default}"));
 
                         out.parameters.push(Parameter {

@@ -119,7 +119,7 @@ pub unsafe fn serve(
         }
         Ok(Err(message)) => message,
         Err(_) => {
-            let text = PANIC.lock().map(|t| t.clone()).unwrap_or_default();
+            let text = PANIC.lock().map_or_default(|t| t.clone());
             format!("the code generation backend panicked: {text}")
         }
     };

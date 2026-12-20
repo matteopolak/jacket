@@ -620,19 +620,17 @@ pub(super) fn push_frames(
 
         // A thunk has no statement at its call: it is where it was written.
         let place = loc.or_else(|| debug.map(|d| (d.file, d.line, 1)));
-        let (path, line, column) = place
-            .map(|(file, line, col)| {
-                (
-                    program
-                        .file_paths
-                        .get(file as usize)
-                        .cloned()
-                        .unwrap_or_default(),
-                    line,
-                    col,
-                )
-            })
-            .unwrap_or_default();
+        let (path, line, column) = place.map_or_default(|(file, line, col)| {
+            (
+                program
+                    .file_paths
+                    .get(file as usize)
+                    .cloned()
+                    .unwrap_or_default(),
+                line,
+                col,
+            )
+        });
 
         frames.push(FrameInfo {
             id: if selectable {

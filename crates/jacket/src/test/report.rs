@@ -360,9 +360,7 @@ impl Reporter {
     /// The source line `line` of `file`, trimmed, when the file can be read.
     fn source_line(&mut self, file: &str, line: u32) -> Option<String> {
         let lines = self.sources.entry(file.to_string()).or_insert_with(|| {
-            std::fs::read_to_string(file)
-                .map(|t| t.lines().map(String::from).collect())
-                .unwrap_or_default()
+            std::fs::read_to_string(file).map_or_default(|t| t.lines().map(String::from).collect())
         });
         let text = lines.get((line as usize).checked_sub(1)?)?.trim();
         // A doc example's line is a comment line: show the code.

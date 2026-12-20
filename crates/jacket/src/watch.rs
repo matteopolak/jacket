@@ -567,8 +567,7 @@ impl Proxy {
                 let key = source_key(&request["arguments"]["source"]);
                 let lines: Vec<Value> = request["arguments"]["breakpoints"]
                     .as_array()
-                    .map(|list| list.iter().map(|b| b["line"].clone()).collect())
-                    .unwrap_or_default();
+                    .map_or_default(|list| list.iter().map(|b| b["line"].clone()).collect());
                 let reuse = self.client_ids.get(&key).cloned().unwrap_or_default();
                 let mut ids = Vec::new();
                 let mut list = Vec::new();

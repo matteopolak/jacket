@@ -74,8 +74,7 @@ pub fn check(
         .reach
         .get()
         .and_then(Option::as_ref)
-        .map(|r| r.dead.iter().map(|d| d.file).collect())
-        .unwrap_or_default();
+        .map_or_default(|r| r.dead.iter().map(|d| d.file).collect());
     let files: Vec<FileId> = compiler.src.files.iter().map(|f| f.id).collect();
 
     for file in files {

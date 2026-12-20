@@ -68,7 +68,7 @@ pub fn modules_environment(os: Option<TargetOs>) -> Environment {
                 options.os = os;
             }
 
-            let dir = main.parent().map(PathBuf::from).unwrap_or_default();
+            let dir = main.parent().map_or_default(PathBuf::from);
 
             options.import_paths = jaic::project::import_paths(&dir, &[], &[], &stdlib);
             options.set_stdlib(&jaic::sema::NativeFs, &stdlib);

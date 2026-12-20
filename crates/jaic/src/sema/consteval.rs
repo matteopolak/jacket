@@ -602,9 +602,7 @@ impl Compiler {
 
         self.ct.context_building = false;
         let img = img?;
-        let (init, relocs) = img
-            .map(|a| (a.bytes.clone(), a.relocs.clone()))
-            .unwrap_or_default();
+        let (init, relocs) = img.map_or_default(|a| (a.bytes.clone(), a.relocs.clone()));
         let g = self.out.program.add_global(ir::Global {
             name: "compile_time_context".into(),
             size: size.max(super::compile_time::CONTEXT_CAPACITY),

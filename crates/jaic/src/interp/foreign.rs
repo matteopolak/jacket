@@ -586,7 +586,7 @@ impl Interp {
             let from = foreign
                 .library
                 .map(|l| &program.libraries[l])
-                .map(|library| {
+                .map_or_default(|library| {
                     let dirs = native::library_dirs()
                         .iter()
                         .map(|dir| dir.display().to_string())
@@ -612,8 +612,7 @@ impl Interp {
                             ""
                         }
                     )
-                })
-                .unwrap_or_default();
+                });
             let mut trap = self
                 .trap::<()>(format!(
                     "foreign procedure `{symbol}` is not available here{from}"

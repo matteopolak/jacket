@@ -260,8 +260,7 @@ impl SourceState {
         let dir = path.parent().unwrap_or(Path::new("."));
         let name = path
             .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|n| n.to_string_lossy().into_owned());
         let files: Vec<String> = self
             .fs
             .list_dir(dir)

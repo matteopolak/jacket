@@ -134,9 +134,9 @@ impl Compiler {
                                     LifetimeOperand::result(op).map(|(v, t)| (i, v, t))
                                 })
                                 .collect(),
-                            Ok(op) => LifetimeOperand::result(op)
-                                .map(|(v, t)| vec![(0, v, t)])
-                                .unwrap_or_default(),
+                            Ok(op) => {
+                                LifetimeOperand::result(op).map_or_default(|(v, t)| vec![(0, v, t)])
+                            }
                             Err(_) => Vec::new(),
                         },
                     },
@@ -625,8 +625,7 @@ impl Compiler {
         let declaration = parameters.as_ref().and_then(|p| p.declaration.clone());
         let result_parameters = parameters
             .as_ref()
-            .map(|info| info.returns.clone())
-            .unwrap_or_default();
+            .map_or_default(|info| info.returns.clone());
 
         if parameters.is_none() && args.iter().any(|arg| arg.name.is_some()) {
             return Err(Box::new(
@@ -801,8 +800,7 @@ impl Compiler {
                     })
                     .collect(),
                 op => crate::ide::lifetimes::LifetimeOperand::result(op)
-                    .map(|(v, t)| vec![(0, v, t)])
-                    .unwrap_or_default(),
+                    .map_or_default(|(v, t)| vec![(0, v, t)]),
             };
 
             if let Some(declaration) = declaration

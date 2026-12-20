@@ -859,11 +859,7 @@ pub(super) fn signature_html(site: &Site, name: &str, o: &Overload, here: usize)
 /// type or constant is set to.
 pub(super) fn item_line(item: &Item) -> String {
     match item.kind {
-        Kind::Procedure => item
-            .overloads
-            .first()
-            .map(signature_plain)
-            .unwrap_or_default(),
+        Kind::Procedure => item.overloads.first().map_or_default(signature_plain),
         Kind::Constant | Kind::Type => {
             if item.value.is_empty() {
                 String::new()

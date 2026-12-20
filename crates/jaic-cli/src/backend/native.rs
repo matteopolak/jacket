@@ -361,7 +361,7 @@ impl NativeBackend {
         // output.
         let file_name = output.file_name().unwrap_or_default().to_os_string();
         let intermediate = if settings.intermediate_path.is_empty() {
-            output.parent().map(Path::to_path_buf).unwrap_or_default()
+            output.parent().map_or_default(Path::to_path_buf)
         } else {
             let dir = PathBuf::from(&settings.intermediate_path);
 
@@ -577,14 +577,13 @@ fn linker_exports(program: &jaic::ir::Program, target: Target) -> Vec<String> {
 fn cross_library_dirs(target: Option<Target>) -> Vec<PathBuf> {
     target
         .filter(|target| *target != Target::host())
-        .map(|target| {
+        .map_or_default(|target| {
             jaic_toolchain::native_libs::cross_lib_dirs(
                 &jaic_toolchain::System,
                 &jaic::default_stdlib_dir(),
                 target,
             )
         })
-        .unwrap_or_default()
 }
 
 impl NativeBackend {

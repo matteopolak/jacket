@@ -257,11 +257,9 @@ impl Session {
         let sources = self.sources(env);
         let mut index = self.index.borrow_mut();
 
-        reached
-            .map(|reached| {
-                sources.unreached_files(&mut index, &self.workspace_folders, &entries, &reached)
-            })
-            .unwrap_or_default()
+        reached.map_or_default(|reached| {
+            sources.unreached_files(&mut index, &self.workspace_folders, &entries, &reached)
+        })
     }
 
     /// `root` compiles other files by running a build metaprogram (`add_build_file("x", w)`),

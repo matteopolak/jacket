@@ -205,8 +205,7 @@ impl Sources<'_> {
             .ok()
             .flatten()
             .filter(|loaded| loaded.location.dir == base)
-            .map(|loaded| loaded.config.clone())
-            .unwrap_or_default();
+            .map_or_default(|loaded| loaded.config.clone());
 
         // A file below `tests/` is a test program when it holds an expected-output block.
         let has_expectations = |path: &Path| {
@@ -342,8 +341,7 @@ impl Sources<'_> {
             .ok()
             .flatten()
             .filter(|loaded| loaded.location.dir == folder)
-            .map(|loaded| loaded.config.workspace.modules.clone())
-            .unwrap_or_default()
+            .map_or_default(|loaded| loaded.config.workspace.modules.clone())
             .into_iter()
             .chain([jacket_config::workspace::IMPLICIT_MODULE_ROOT.to_string()])
             .map(|root| self.key(&folder.join(root.trim_start_matches("./"))))
@@ -825,8 +823,7 @@ impl Sources<'_> {
         {
             let configured = config
                 .as_ref()
-                .map(|(_, config)| config.import_dirs(base))
-                .unwrap_or_default();
+                .map_or_default(|(_, config)| config.import_dirs(base));
             let mut dirs = project::existing_dirs(
                 &Listing(self),
                 &project::import_paths(base, &configured, &[], Path::new("")),

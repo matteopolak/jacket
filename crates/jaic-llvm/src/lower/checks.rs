@@ -78,8 +78,7 @@ impl<'ctx> Backend<'ctx, '_> {
                 .program
                 .file_paths
                 .get(file as usize)
-                .map(|p| jaic::display_path(std::path::Path::new(p)))
-                .unwrap_or_default();
+                .map_or_default(|p| jaic::display_path(std::path::Path::new(p)));
             let text = self.ctx.const_string(path.as_bytes(), true);
             let g = self.module.add_global(text.get_type(), None, &name);
 

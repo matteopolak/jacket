@@ -122,8 +122,7 @@ impl Compiler {
                 .path
                 .to_path()
                 .strip_prefix(&stdlib)
-                .map(|p| p.to_string_lossy().replace('\\', "/"))
-                .unwrap_or_default();
+                .map_or_default(|p| p.to_string_lossy().replace('\\', "/"));
             let line = self.src.sources.get(decl.file).line_col(decl.start).0;
             let (use_line, use_col) = self.src.sources.get(file).line_col(start);
             let passed = if kind == "procedure" {

@@ -228,7 +228,7 @@ pub(super) fn compile(
         defer_library_bodies,
         limits,
     } = mode;
-    let dir = root.parent().map(Path::to_path_buf).unwrap_or_default();
+    let dir = root.parent().map_or_default(Path::to_path_buf);
     let open: Vec<PathBuf> = files.keys().cloned().collect();
     let options = || {
         let mut options = (env.options)(root);

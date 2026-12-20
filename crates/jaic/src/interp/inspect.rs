@@ -789,7 +789,7 @@ pub fn children(
             .read(place.addr, 8)
             .map(|b| le(&b))
             .filter(|&p| p != 0)
-            .map(|p| {
+            .map_or_default(|p| {
                 vec![Child {
                     name: "*".into(),
                     place: Place {
@@ -797,12 +797,11 @@ pub fn children(
                         ty: t,
                     },
                 }]
-            })
-            .unwrap_or_default(),
+            }),
         Shape::Any => memory
             .read(place.addr, 16)
             .filter(|b| le(&b[..8]) != 0)
-            .map(|b| {
+            .map_or_default(|b| {
                 vec![Child {
                     name: "value".into(),
                     place: Place {
@@ -810,8 +809,7 @@ pub fn children(
                         ty: INFO | le(&b[..8]),
                     },
                 }]
-            })
-            .unwrap_or_default(),
+            }),
         _ => Vec::new(),
     }
 }

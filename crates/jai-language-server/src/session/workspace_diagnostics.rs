@@ -649,8 +649,7 @@ impl Session {
                 self.lint_items(analysis, &path, &text, &lines)?
             } else {
                 kept.filter(|file| file.stamp == stamp)
-                    .map(|file| file.lints.clone())
-                    .unwrap_or_default()
+                    .map_or_default(|file| file.lints.clone())
             };
 
             files.insert(

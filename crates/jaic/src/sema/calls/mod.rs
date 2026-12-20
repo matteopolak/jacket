@@ -873,8 +873,7 @@ impl Compiler {
 
             let name = procs
                 .first()
-                .map(|&p| self.proc(p).name.to_string())
-                .unwrap_or_default();
+                .map_or_default(|&p| self.proc(p).name.to_string());
 
             if procs.len() == 1 {
                 let error = errors.into_iter().next();

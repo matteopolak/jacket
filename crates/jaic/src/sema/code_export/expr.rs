@@ -713,16 +713,9 @@ impl Exporter<'_> {
                         let text = if matches!(kind, E::File) {
                             crate::paths::program_path(&src.path.to_string())
                         } else {
-                            src.path
-                                .to_path()
-                                .parent()
-                                .map(|p| {
-                                    format!(
-                                        "{}/",
-                                        crate::paths::program_path(&p.display().to_string())
-                                    )
-                                })
-                                .unwrap_or_default()
+                            src.path.to_path().parent().map_or_default(|p| {
+                                format!("{}/", crate::paths::program_path(&p.display().to_string()))
+                            })
                         };
                         let mut rec = self.literal(span, 2);
 

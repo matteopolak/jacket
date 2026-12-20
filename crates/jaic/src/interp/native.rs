@@ -319,12 +319,10 @@ impl Library {
         let mut candidates = Vec::new();
         let file = std::path::Path::new(name)
             .file_name()
-            .map(|f| f.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|f| f.to_string_lossy().into_owned());
         let dir = std::path::Path::new(name)
             .parent()
-            .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|p| p.to_string_lossy().into_owned());
         let joined = |d: &str, f: &str| {
             if d.is_empty() {
                 f.to_string()

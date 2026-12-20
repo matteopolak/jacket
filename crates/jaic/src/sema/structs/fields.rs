@@ -462,14 +462,12 @@ impl Compiler {
             .path
             .as_deref()
             .and_then(std::path::Path::parent)
-            .map(|d| self.src.canon(d))
-            .unwrap_or_default();
+            .map_or_default(|d| self.src.canon(d));
         let file = self
             .src
             .sources
             .try_get(decl.span.file)
-            .map(|f| crate::sema::unit_cache::relative_to(&dir, &f.path.to_path()))
-            .unwrap_or_default();
+            .map_or_default(|f| crate::sema::unit_cache::relative_to(&dir, &f.path.to_path()));
 
         (name.to_string(), module.name.clone(), file, decl.span.start)
     }

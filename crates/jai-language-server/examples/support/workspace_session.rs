@@ -372,7 +372,7 @@ impl Watchdog {
                 let now = epoch.elapsed().as_millis() as u64 + 1;
 
                 if at != 0 && now.saturating_sub(at) > hang.as_millis() as u64 {
-                    let what = label.lock().map(|l| l.clone()).unwrap_or_default();
+                    let what = label.lock().map_or_default(|l| l.clone());
 
                     eprintln!("W6: the server hung for {hang:?} in {what}");
                     std::process::exit(112);
@@ -573,7 +573,7 @@ impl<C: Choices> Rig<'_, C> {
 
                 let rarest = readers.into_iter().min_by_key(|(f, n)| (*n, (*f).clone()));
 
-                Step::Stdlib(rarest.map(|(f, _)| f.clone()).unwrap_or_default(), true)
+                Step::Stdlib(rarest.map_or_default(|(f, _)| f.clone()), true)
             }
         }
     }
@@ -1093,8 +1093,7 @@ impl<C: Choices> Rig<'_, C> {
         if by_name {
             let stem = file
                 .file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|s| s.to_string_lossy().into_owned());
 
             for (root, files) in &self.files_of {
                 let mentions = files

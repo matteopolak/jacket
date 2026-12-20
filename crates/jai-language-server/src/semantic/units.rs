@@ -41,6 +41,5 @@ pub(super) fn note(uses: UnitUses) {
 pub(crate) fn take_logs() -> Vec<String> {
     pending()
         .lock()
-        .map(|mut l| std::mem::take(&mut *l))
-        .unwrap_or_default()
+        .map_or_default(|mut l| std::mem::take(&mut *l))
 }

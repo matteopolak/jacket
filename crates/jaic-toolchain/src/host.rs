@@ -89,8 +89,7 @@ impl Host for System {
     fn path_dirs(&self) -> Vec<PathBuf> {
         jacket_config::env::PATH
             .os()
-            .map(|path| std::env::split_paths(&path).collect())
-            .unwrap_or_default()
+            .map_or_default(|path| std::env::split_paths(&path).collect())
     }
 
     fn program_files(&self) -> Vec<PathBuf> {

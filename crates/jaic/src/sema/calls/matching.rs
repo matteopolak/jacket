@@ -190,7 +190,7 @@ impl Compiler {
             match &slots[i] {
                 Slot::Default => {
                     if param.default.is_none() && !param.variadic {
-                        let name = param.name.map(|n| n.to_string()).unwrap_or_default();
+                        let name = param.name.map_or_default(|n| n.to_string());
 
                         return Err(Box::new(
                             Diagnostic::new(Code::ArgumentCount,

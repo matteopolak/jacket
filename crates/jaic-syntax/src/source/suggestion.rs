@@ -74,8 +74,7 @@ impl Suggestion {
 
         chars
             .next()
-            .map(|c| c.to_uppercase().chain(chars).collect())
-            .unwrap_or_default()
+            .map_or_default(|c| c.to_uppercase().chain(chars).collect())
     }
 
     /// Name the editor's quick fix (see [`Suggestion::action`]).

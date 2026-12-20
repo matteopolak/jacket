@@ -431,10 +431,7 @@ impl DiskStore {
         let mut files: Vec<(String, u64)> = Vec::new();
 
         for segment in &all.segments {
-            for file in read_footer(&segment.path)
-                .map(|(f, _)| f)
-                .unwrap_or_default()
-            {
+            for file in read_footer(&segment.path).map_or_default(|(f, _)| f) {
                 if !files.iter().any(|(path, _)| *path == file.0) {
                     files.push(file);
                 }

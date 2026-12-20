@@ -302,20 +302,16 @@ impl Compiler {
                     && let entities = self.ide_name_entities(file, offset, &r)
                     && entities.len() > 1 =>
             {
-                let types: Vec<(EntityId, TypeId)> = self
-                    .ed
-                    .facts()
-                    .map(|f| {
-                        f.refs_at(file, offset)
-                            .into_iter()
-                            .filter(|o| o.span == r.span)
-                            .filter_map(|o| match o.what {
-                                IdeWhat::Entity(e) => Some((e, o.ty)),
-                                _ => None,
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
+                let types: Vec<(EntityId, TypeId)> = self.ed.facts().map_or_default(|f| {
+                    f.refs_at(file, offset)
+                        .into_iter()
+                        .filter(|o| o.span == r.span)
+                        .filter_map(|o| match o.what {
+                            IdeWhat::Entity(e) => Some((e, o.ty)),
+                            _ => None,
+                        })
+                        .collect()
+                });
                 let mut lines: Vec<String> = Vec::new();
 
                 for e in entities {

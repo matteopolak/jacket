@@ -143,8 +143,7 @@ pub(crate) fn prepare(
         } else {
             compiler
                 .ide_receiver(scope, &names[..names.len() - 1])
-                .map(|r: IdeReceiver| compiler.ide_members(r))
-                .unwrap_or_default()
+                .map_or_default(|r: IdeReceiver| compiler.ide_members(r))
                 .into_iter()
                 .map(|n| n.name)
                 .collect()

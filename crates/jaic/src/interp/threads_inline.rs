@@ -870,8 +870,7 @@ impl Interp {
 
                     let at = trap
                         .loc
-                        .map(|(_, line, col)| format!(" (line {line}, column {col})"))
-                        .unwrap_or_default();
+                        .map_or_default(|(_, line, col)| format!(" (line {line}, column {col})"));
 
                     return Err(trap.map_message(|m| format!("runtime error in a thread: {m}{at}")));
                 }

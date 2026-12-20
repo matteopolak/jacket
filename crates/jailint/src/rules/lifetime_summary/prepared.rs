@@ -355,8 +355,7 @@ impl<'a> Resolver<'a> {
             return_cuts: std::cell::RefCell::new(HashMap::default()),
             return_contracts: all
                 .get(body.procedure)
-                .map(|s| s.returns.clone())
-                .unwrap_or_default(),
+                .map_or_default(|s| s.returns.clone()),
             core: Rc::clone(&prepared.core),
             compiler,
             body,

@@ -319,7 +319,7 @@ fn unescape(text: &str) -> Result<String, String> {
             other => {
                 return Err(format!(
                     "`\\{}` is not an escape; write a backslash as `\\\\`",
-                    other.map(String::from).unwrap_or_default()
+                    other.map_or_default(String::from)
                 ));
             }
         }

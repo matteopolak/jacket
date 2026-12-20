@@ -604,8 +604,7 @@ foo = { git = "x/foo", tag = "v1.4.0", shared = true }
             .packages
             .iter()
             .find(|(dir, _)| dir.ends_with(package))
-            .map(|(_, paths)| paths.clone())
-            .unwrap_or_default()
+            .map_or_default(|(_, paths)| paths.clone())
     }
 
     #[test]

@@ -279,8 +279,7 @@ impl FileSystem for VirtualFs {
     fn list_dir(&self, path: &Path) -> Vec<(String, bool)> {
         self.dirs
             .get(&normalize(path))
-            .map(|names| names.iter().map(|(n, d)| (n.clone(), *d)).collect())
-            .unwrap_or_default()
+            .map_or_default(|names| names.iter().map(|(n, d)| (n.clone(), *d)).collect())
     }
 
     /// The contents of a file, the names inside a folder.

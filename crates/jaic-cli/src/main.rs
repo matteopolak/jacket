@@ -586,8 +586,7 @@ fn install_panic_hook() {
             .unwrap_or_else(|| "unknown panic".into());
         let at = info
             .location()
-            .map(|l| format!(" (at {}:{})", l.file(), l.line()))
-            .unwrap_or_default();
+            .map_or_default(|l| format!(" (at {}:{})", l.file(), l.line()));
         let report = jaic::render::Report::new(
             jaic::diagnostics::Code::InternalError,
             format!("internal compiler error: {message}"),

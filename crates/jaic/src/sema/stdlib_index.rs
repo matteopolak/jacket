@@ -189,16 +189,13 @@ impl StdlibIndex {
     /// compile when nothing it was built from changed, else a new one.
     pub(super) fn shared(fs: &dyn FileSystem, stdlib: &Path) -> Arc<Self> {
         static KEPT_INDEXES: Mutex<Vec<(PathBuf, Arc<StdlibIndex>)>> = Mutex::new(Vec::new());
-        let candidates: Vec<Arc<Self>> = KEPT_INDEXES
-            .lock()
-            .map(|kept| {
-                kept.iter()
-                    .rev()
-                    .filter(|(root, _)| root == stdlib)
-                    .map(|(_, index)| index.clone())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let candidates: Vec<Arc<Self>> = KEPT_INDEXES.lock().map_or_default(|kept| {
+            kept.iter()
+                .rev()
+                .filter(|(root, _)| root == stdlib)
+                .map(|(_, index)| index.clone())
+                .collect()
+        });
 
         let epoch = fs.stdlib_epoch();
         // Reads of files the compile does not count as read: the epoch says when it is stale.

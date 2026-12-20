@@ -105,8 +105,7 @@ fn llvm_install(lookup: &Lookup, target: Target) -> Option<Found> {
             if let Some(file) = candidates.into_iter().find(|c| lookup.host.is_file(c)) {
                 let name = version
                     .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default();
+                    .map_or_default(|n| n.to_string_lossy().into_owned());
 
                 return Some(
                     Found::new(file, Origin::System).with_detail(format!("compiler-rt {name}")),

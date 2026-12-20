@@ -130,8 +130,7 @@ fn identify_line(line: &str) -> Option<Linker> {
 pub fn is_driver(program: &Path) -> bool {
     let name = program
         .file_stem()
-        .map(|name| name.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default();
+        .map_or_default(|name| name.to_string_lossy().to_ascii_lowercase());
     let linkers = ["ld", "lld", "wasm-ld", "mold", "link", "gold", "rust-lld"];
 
     !linkers

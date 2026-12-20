@@ -64,19 +64,17 @@ impl Plan {
             result_after_this = arch == Arch::Win64Arm && after_this && ret_layout.is_some();
             result_in_x0 =
                 arch == Arch::Win64Arm && forced_sret && !result_after_this && ret_layout.is_some();
-            params = cabi
-                .map(|c| {
-                    c.params
-                        .iter()
-                        .map(|l| {
-                            l.as_ref().map(|l| ArgPlan {
-                                regular: abi::classify_arg(arch, l, &host),
-                                vararg: general_only.then(|| abi::classify_vararg(arch, l, &host)),
-                            })
+            params = cabi.map_or_default(|c| {
+                c.params
+                    .iter()
+                    .map(|l| {
+                        l.as_ref().map(|l| ArgPlan {
+                            regular: abi::classify_arg(arch, l, &host),
+                            vararg: general_only.then(|| abi::classify_vararg(arch, l, &host)),
                         })
-                        .collect()
-                })
-                .unwrap_or_default();
+                    })
+                    .collect()
+            });
         }
 
         let wide_ret = ret_pieces.as_ref().is_some_and(|p| {

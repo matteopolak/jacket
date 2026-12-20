@@ -300,7 +300,7 @@ fn tokens(
 
             match found {
                 Some((len, href, _)) if len <= path.len() && path.is_char_boundary(len) => {
-                    let class = role.map(|r| format!(" class=\"{r}\"")).unwrap_or_default();
+                    let class = role.map_or_default(|r| format!(" class=\"{r}\""));
 
                     out.push_str(&format!(
                         "<a href=\"{}\"{class}>{}</a>{}",

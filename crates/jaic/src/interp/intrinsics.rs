@@ -687,13 +687,9 @@ mod tests {
         }
     }
 
-    /// Each overflow intrinsic agrees with the host's checked arithmetic at every width, at the
-    /// edge values: the extremes, zero and one. The product of two maximal 64-bit unsigned
-    /// operands does not fit in 128 bits signed, so it must not be formed there.
-    #[test]
-    fn overflow_intrinsics_match_checked_arithmetic_at_the_edges() {
-        macro_rules! check {
-            ($interp:expr, $t:ty, $signed:expr) => {{
+    macro_rules! check {
+        ($name:ident, $t:ty, $signed:expr) => {
+            fn $name(interp: &mut super::super::Interp) {
                 let edges: [$t; 8] = [
                     <$t>::MIN,
                     <$t>::MIN.wrapping_add(1),
@@ -733,7 +729,7 @@ mod tests {
                             (sub, x.checked_sub(y).is_none()),
                             (mul, x.checked_mul(y).is_none()),
                         ] {
-                            let got = $interp
+                            let got = interp
                                 .intrinsic(op, &[ax, ay, width], None)
                                 .unwrap()
                                 .into_vec();
@@ -742,18 +738,33 @@ mod tests {
                         }
                     }
                 }
-            }};
-        }
+            }
+        };
+    }
 
+    check!(check_u8, u8, false);
+    check!(check_u16, u16, false);
+    check!(check_u32, u32, false);
+    check!(check_u64, u64, false);
+    check!(check_i8, i8, true);
+    check!(check_i16, i16, true);
+    check!(check_i32, i32, true);
+    check!(check_i64, i64, true);
+
+    /// Each overflow intrinsic agrees with the host's checked arithmetic at every width, at the
+    /// edge values: the extremes, zero and one. The product of two maximal 64-bit unsigned
+    /// operands does not fit in 128 bits signed, so it must not be formed there.
+    #[test]
+    fn overflow_intrinsics_match_checked_arithmetic_at_the_edges() {
         let mut interp = super::super::Interp::native(Target::host().data_layout());
 
-        check!(interp, u8, false);
-        check!(interp, u16, false);
-        check!(interp, u32, false);
-        check!(interp, u64, false);
-        check!(interp, i8, true);
-        check!(interp, i16, true);
-        check!(interp, i32, true);
-        check!(interp, i64, true);
+        check_u8(&mut interp);
+        check_u16(&mut interp);
+        check_u32(&mut interp);
+        check_u64(&mut interp);
+        check_i8(&mut interp);
+        check_i16(&mut interp);
+        check_i32(&mut interp);
+        check_i64(&mut interp);
     }
 }

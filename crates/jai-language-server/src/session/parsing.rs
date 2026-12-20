@@ -281,8 +281,7 @@ impl Parses {
     pub(crate) fn take_outlines(&self) -> Vec<(DocumentUri, (u64, usize), Arc<str>)> {
         self.thread
             .as_ref()
-            .map(|shared| std::mem::take(&mut shared.lock().outlined))
-            .unwrap_or_default()
+            .map_or_default(|shared| std::mem::take(&mut shared.lock().outlined))
     }
 
     pub(crate) fn on_thread(&self) -> bool {

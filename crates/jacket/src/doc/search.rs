@@ -33,7 +33,7 @@ fn summary(site: &Site, md: &str, from: &str) -> String {
             }
             _ => None,
         })
-        .map(|text| {
+        .map_or_default(|text| {
             if text.chars().count() > 140 {
                 format!(
                     "{}...",
@@ -43,7 +43,6 @@ fn summary(site: &Site, md: &str, from: &str) -> String {
                 text
             }
         })
-        .unwrap_or_default()
 }
 
 pub(super) fn index(site: &Site) -> String {

@@ -407,8 +407,7 @@ fn signature(text: &str, tokens: &[Token], start: usize) -> String {
 /// The doc comment of the declaration at `at`, as shown next to a completion item.
 fn doc_above(docs: &crate::docs::Docs, at: usize) -> String {
     docs.above(at)
-        .map(|doc| doc.lines().take(DOC_LINES).collect::<Vec<_>>().join("\n"))
-        .unwrap_or_default()
+        .map_or_default(|doc| doc.lines().take(DOC_LINES).collect::<Vec<_>>().join("\n"))
 }
 
 #[cfg(test)]

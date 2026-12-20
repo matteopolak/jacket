@@ -872,8 +872,7 @@ impl Symbols {
             let path = program
                 .file_paths
                 .get(file)
-                .map(|p| jaic::display_path(std::path::Path::new(p)))
-                .unwrap_or_default();
+                .map_or_default(|p| jaic::display_path(std::path::Path::new(p)));
             let mut bytes = path.into_bytes();
 
             bytes.push(0);

@@ -575,7 +575,7 @@ fn enter_main_directory(cli: &mut Cli) -> Result<(PathBuf, PathBuf), ExitCode> {
     }
 
     cli.emit_ir = cli.emit_ir.as_ref().map(absolute);
-    let main_dir = path.parent().map(PathBuf::from).unwrap_or_default();
+    let main_dir = path.parent().map_or_default(PathBuf::from);
     let started_in = std::env::current_dir().unwrap_or_default();
 
     jaic::set_display_base(started_in);

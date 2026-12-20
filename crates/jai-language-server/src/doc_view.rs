@@ -436,8 +436,7 @@ impl Session {
                         .map(|s| {
                             let (path, text, start, _) = a.location(s.span)?;
                             let own = docs::header_open(&text, start)
-                                .map(|open| docs::parameters(&text, open))
-                                .unwrap_or_default();
+                                .map_or_default(|open| docs::parameters(&text, open));
                             let params = s
                                 .param_names
                                 .iter()

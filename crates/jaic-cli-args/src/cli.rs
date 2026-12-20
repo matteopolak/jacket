@@ -151,8 +151,7 @@ impl Plugin {
     pub fn import_parameters(&self) -> String {
         self.parameters
             .as_ref()
-            .map(|parameters| format!("({parameters})"))
-            .unwrap_or_default()
+            .map_or_default(|parameters| format!("({parameters})"))
     }
 }
 

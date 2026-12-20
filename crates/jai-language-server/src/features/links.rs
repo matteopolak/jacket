@@ -37,8 +37,7 @@ impl Session {
                     let root = PathBuf::from(self.root(uri).path());
 
                     self.options_for(&root)
-                        .map(|o| (o.import_paths, o.package_imports))
-                        .unwrap_or_default()
+                        .map_or_default(|o| (o.import_paths, o.package_imports))
                 });
                 let dir = Path::new(uri.path()).parent()?;
 

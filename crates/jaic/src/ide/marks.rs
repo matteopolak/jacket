@@ -513,9 +513,7 @@ impl Compiler {
 
     /// The covered files that declare a variable none of whose instances a name resolved to.
     pub fn marked_files_with_unused(&self) -> HashSet<FileId> {
-        self.marked_scan()
-            .map(|s| s.files.clone())
-            .unwrap_or_default()
+        self.marked_scan().map_or_default(|s| s.files.clone())
     }
 
     /// Whether the compile keeps the calls to `@UseResult` procedures.
@@ -561,15 +559,12 @@ impl Compiler {
         self.ed
             .marks
             .as_ref()
-            .map(|m| m.discards.keys().map(|s| s.file).collect())
-            .unwrap_or_default()
+            .map_or_default(|m| m.discards.keys().map(|s| s.file).collect())
     }
 
     /// The covered files that write an import no lookup went through and no name resolved to.
     pub fn marked_files_with_unused_imports(&self) -> HashSet<FileId> {
-        self.marked_scan()
-            .map(|s| s.imports.clone())
-            .unwrap_or_default()
+        self.marked_scan().map_or_default(|s| s.imports.clone())
     }
 
     /// The runtime variables declared at `span`.

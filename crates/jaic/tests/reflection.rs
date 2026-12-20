@@ -102,12 +102,7 @@ fn context_fields(compiler: &Compiler) -> Vec<(String, u64)> {
 
     info.fields
         .iter()
-        .map(|field| {
-            (
-                field.name.map(|n| n.to_string()).unwrap_or_default(),
-                field.offset,
-            )
-        })
+        .map(|field| (field.name.map_or_default(|n| n.to_string()), field.offset))
         .collect()
 }
 

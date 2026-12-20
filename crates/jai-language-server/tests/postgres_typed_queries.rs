@@ -122,8 +122,7 @@ fn a_typed_row_hovers_as_its_columns() {
     let hover = |s: &Session| {
         s.hover(&uri, at)
             .unwrap()
-            .map(|h| h.contents.value)
-            .unwrap_or_default()
+            .map_or_default(|h| h.contents.value)
     };
     let deadline = Instant::now() + Duration::from_secs(120);
     let mut shown = hover(&s);

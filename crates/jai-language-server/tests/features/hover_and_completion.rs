@@ -173,8 +173,7 @@ main :: () {
     let hover = |s: &mut Session, needle: &str, offset: usize| {
         s.hover(&uri(), at_nth(text, needle, 0, offset))
             .unwrap()
-            .map(|h| h.contents.value)
-            .unwrap_or_default()
+            .map_or_default(|h| h.contents.value)
     };
     let mut wrong = Vec::new();
 
@@ -247,8 +246,7 @@ main :: () {}
     let hover = |s: &mut Session, needle: &str, offset: usize| {
         s.hover(&uri(), at_nth(text, needle, 0, offset))
             .unwrap()
-            .map(|h| h.contents.value)
-            .unwrap_or_default()
+            .map_or_default(|h| h.contents.value)
     };
     let mut wrong = Vec::new();
 
@@ -302,8 +300,7 @@ main :: () {}
     let hover = |s: &mut Session, needle: &str, offset: usize| {
         s.hover(&uri(), at_nth(text, needle, 0, offset))
             .unwrap()
-            .map(|h| h.contents.value)
-            .unwrap_or_default()
+            .map_or_default(|h| h.contents.value)
     };
     let mut wrong = Vec::new();
 
@@ -356,8 +353,7 @@ main :: () {}
     let hover = |s: &mut Session, needle: &str| {
         s.hover(&uri(), at_nth(text, needle, 0, 0))
             .unwrap()
-            .map(|h| h.contents.value)
-            .unwrap_or_default()
+            .map_or_default(|h| h.contents.value)
     };
 
     assert!(hover(&mut s, "text:").contains("text: *u8"));
@@ -388,8 +384,7 @@ main :: () {}
     let shown = s
         .hover(&uri(), at_nth(main, "by *", 0, 0))
         .unwrap()
-        .map(|h| h.contents.value)
-        .unwrap_or_default();
+        .map_or_default(|h| h.contents.value);
 
     assert!(shown.contains("by: s64"), "{shown}");
     let found = s
@@ -400,8 +395,7 @@ main :: () {}
     let shown = s
         .hover(&web, at_nth(web_text, "int", 0, 0))
         .unwrap()
-        .map(|h| h.contents.value)
-        .unwrap_or_default();
+        .map_or_default(|h| h.contents.value);
 
     assert!(shown.contains("int"), "{shown}");
 }
@@ -456,8 +450,7 @@ main :: () {
     let hover = |s: &mut Session, needle: &str, nth: usize, offset: usize| {
         s.hover(&uri(), at_nth(text, needle, nth, offset))
             .unwrap()
-            .map(|h| h.contents.value)
-            .unwrap_or_default()
+            .map_or_default(|h| h.contents.value)
     };
     let definition = |s: &mut Session, needle: &str, nth: usize, offset: usize| {
         s.definition(&uri(), at_nth(text, needle, nth, offset))

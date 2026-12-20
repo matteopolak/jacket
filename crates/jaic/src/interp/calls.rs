@@ -608,8 +608,7 @@ impl Interp {
         let path = program
             .file_paths
             .get(info.file as usize)
-            .map(|path| crate::paths::program_path(path))
-            .unwrap_or_default();
+            .map_or_default(|path| crate::paths::program_path(path));
         let Some(layout) = &program.stack_trace else {
             return 0;
         };

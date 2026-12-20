@@ -350,10 +350,7 @@ impl Compiler {
                         structs::write_agg(&mut m, 0, &img);
                     }
 
-                    let name = field
-                        .name
-                        .map(|n| n.as_str().to_string())
-                        .unwrap_or_default();
+                    let name = field.name.map_or_default(|n| n.as_str().to_string());
 
                     self.set_field(
                         &mut m,

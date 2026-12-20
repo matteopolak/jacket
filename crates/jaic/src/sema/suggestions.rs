@@ -720,14 +720,13 @@ impl Compiler {
             .types
             .as_struct(ty)
             .and_then(|id| self.ty.struct_asts.get(&id))
-            .map(|src| {
+            .map_or_default(|src| {
                 self.scope_all_names(src.scope)
                     .keys()
                     .map(ToString::to_string)
                     .filter(|n| !n.starts_with("__"))
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         self.ty.no_member_with(ty, name, span, declared)
     }
 }

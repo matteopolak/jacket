@@ -634,10 +634,7 @@ fn imports(cx: &Cx, report: &mut Report) {
         .path
         .to_path()
         .into_owned();
-    let dir = path
-        .parent()
-        .map(std::path::Path::to_path_buf)
-        .unwrap_or_default();
+    let dir = path.parent().map_or_default(std::path::Path::to_path_buf);
 
     for stmt in cx.stmts {
         let S::Import(import) = &stmt.kind else {
@@ -666,12 +663,10 @@ fn imports(cx: &Cx, report: &mut Report) {
             let folder = blocker
                 .parent()
                 .and_then(std::path::Path::file_name)
-                .map(|f| f.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|f| f.to_string_lossy().into_owned());
             let file = blocker
                 .file_name()
-                .map(|f| f.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|f| f.to_string_lossy().into_owned());
 
             format!("it needs `{folder}/{file}`, which does not build with `OS == .NONE`")
         } else {

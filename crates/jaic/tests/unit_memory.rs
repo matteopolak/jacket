@@ -87,8 +87,7 @@ fn run_in(
         .begin_sources(&[ProgramSource::File(entry)])
         .and_then(|()| compiler.finish_program())
         .err()
-        .map(|e| e.message.clone())
-        .unwrap_or_default();
+        .map_or_default(|e| e.message.clone());
 
     compiler.fill_unit_cache();
 

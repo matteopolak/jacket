@@ -271,8 +271,7 @@ pub(super) fn unit_name(entry: &Path) -> String {
         Some("module") | None => entry
             .parent()
             .and_then(Path::file_name)
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
+            .map_or_default(|n| n.to_string_lossy().into_owned()),
         Some(stem) => stem.to_owned(),
     }
 }
@@ -348,8 +347,7 @@ impl Compiler {
                     .src
                     .sources
                     .try_get(f)
-                    .map(|s| s.path.to_path().to_path_buf())
-                    .unwrap_or_default();
+                    .map_or_default(|s| s.path.to_path().to_path_buf());
 
                 self.src.canon(&path)
             })
@@ -360,8 +358,7 @@ impl Compiler {
                 .src
                 .sources
                 .try_get(file)
-                .map(|f| f.path.to_path())
-                .unwrap_or_default()
+                .map_or_default(|f| f.path.to_path())
                 .to_path_buf();
             let below = relative_to(&dir, &path);
 

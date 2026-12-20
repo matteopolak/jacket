@@ -418,8 +418,7 @@ impl Compiler {
 
                 sets.push(
                     self.scope_names(target, name)
-                        .map(|ids| ids.to_vec())
-                        .unwrap_or_default(),
+                        .map_or_default(|ids| ids.to_vec()),
                 );
                 index
             });

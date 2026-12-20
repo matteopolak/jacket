@@ -270,7 +270,7 @@ impl Convert<'_, '_> {
                 Some("map") => UsingFilterKind::Map,
                 _ => return Err(Trap::new("unknown private using filter")),
             };
-            let arguments = parsed.map(|(_, arguments)| arguments).unwrap_or_default();
+            let arguments = parsed.map_or_default(|(_, arguments)| arguments);
 
             return self.filter_names(kind, &arguments);
         }

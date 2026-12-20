@@ -59,9 +59,7 @@ impl Compiler {
     /// build started in (`crate::display_base`) with a trailing separator, or empty. Native
     /// failure reports strip it from source paths, so they read like the interpreter's.
     pub(super) fn build_directory_global(&mut self) -> ir::GlobalId {
-        let mut text = crate::display_base()
-            .map(|dir| dir.display().to_string())
-            .unwrap_or_default();
+        let mut text = crate::display_base().map_or_default(|dir| dir.display().to_string());
 
         if !text.is_empty() && !text.ends_with(std::path::MAIN_SEPARATOR) {
             text.push(std::path::MAIN_SEPARATOR);

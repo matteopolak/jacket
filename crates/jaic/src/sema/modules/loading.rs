@@ -248,7 +248,7 @@ impl Compiler {
             .get(self.src.source_origin(file))
             .path
             .to_path();
-        path.parent().map(Path::to_path_buf).unwrap_or_default()
+        path.parent().map_or_default(Path::to_path_buf)
     }
 
     /// Create a module and load its entry file.

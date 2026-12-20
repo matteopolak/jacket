@@ -17,15 +17,12 @@ impl Compiler {
 
     /// Expansions recorded in `file`.
     pub fn ide_expansions(&self, file: FileId) -> Vec<IdeExpansion> {
-        self.ed
-            .facts()
-            .map(|ide| {
-                ide.expansions()
-                    .into_iter()
-                    .filter(|e| e.span.file == file)
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.ed.facts().map_or_default(|ide| {
+            ide.expansions()
+                .into_iter()
+                .filter(|e| e.span.file == file)
+                .collect()
+        })
     }
 
     /// The hints on the names of loops of `file` that touch `within` (byte offsets): (offset,
@@ -67,15 +64,12 @@ impl Compiler {
 
     /// The literals of `file` read for `@Interpolates` holes.
     pub fn ide_interpolations(&self, file: FileId) -> Vec<super::IdeInterpolation> {
-        self.ed
-            .facts()
-            .map(|ide| {
-                ide.interpolations()
-                    .into_iter()
-                    .filter(|i| i.string.file == file)
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.ed.facts().map_or_default(|ide| {
+            ide.interpolations()
+                .into_iter()
+                .filter(|i| i.string.file == file)
+                .collect()
+        })
     }
 
     /// Calls recorded in `file` that touch `within` (byte offsets), described: describing
@@ -84,23 +78,19 @@ impl Compiler {
         let calls: Vec<IdeCall> = self
             .ed
             .facts()
-            .map(|ide| ide.calls_within(file, within).cloned().collect())
-            .unwrap_or_default();
+            .map_or_default(|ide| ide.calls_within(file, within).cloned().collect());
         calls.into_iter().map(|c| self.ide_call_info(&c)).collect()
     }
 
     /// Calls recorded in `file`, each as its span and the span of the procedure it chose:
     /// what `ide_calls` resolves, without describing the candidates.
     pub fn ide_call_targets(&self, file: FileId) -> Vec<(Span, Span)> {
-        self.ed
-            .facts()
-            .map(|ide| {
-                ide.calls()
-                    .filter(|c| c.span.file == file)
-                    .map(|c| (c.span, self.proc(c.chosen).span))
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.ed.facts().map_or_default(|ide| {
+            ide.calls()
+                .filter(|c| c.span.file == file)
+                .map(|c| (c.span, self.proc(c.chosen).span))
+                .collect()
+        })
     }
 
     /// The overload the call whose callee name is at `name` resolved to, out of the set `ps`
@@ -150,7 +140,7 @@ impl Compiler {
         let param_names = header
             .params
             .iter()
-            .map(|param| param.name.map(|n| n.name.to_string()).unwrap_or_default())
+            .map(|param| param.name.map_or_default(|n| n.name.to_string()))
             .collect();
         let head = self.ide_header_text(p);
         let head = head.lines().next().unwrap_or("").trim();
@@ -191,8 +181,7 @@ impl Compiler {
                     .params
                     .get(a.param)
                     .and_then(|p| p.name)
-                    .map(|n| n.name.to_string())
-                    .unwrap_or_default(),
+                    .map_or_default(|n| n.name.to_string()),
                 named: a.named,
                 variadic: a.variadic,
                 spread: a.spread,

@@ -106,11 +106,7 @@ fn parse_arg(attr: &Attribute) -> syn::Result<Arg> {
     let mut arg = Arg::default();
 
     attr.parse_nested_meta(|meta| {
-        let key = meta
-            .path
-            .get_ident()
-            .map(ToString::to_string)
-            .unwrap_or_default();
+        let key = meta.path.get_ident().map_or_default(ToString::to_string);
 
         match key.as_str() {
             "positional" => arg.positional = true,
@@ -405,11 +401,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
 
                 sections.extend(list);
             } else {
-                let key = meta
-                    .path
-                    .get_ident()
-                    .map(ToString::to_string)
-                    .unwrap_or_default();
+                let key = meta.path.get_ident().map_or_default(ToString::to_string);
 
                 return Err(meta.error(format!(
                     "unknown `args` key `{key}` (the keys are name, version, usage and sections)"

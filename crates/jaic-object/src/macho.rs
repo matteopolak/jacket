@@ -757,7 +757,7 @@ impl<'a> MachoSink<'a> {
             }
         }
 
-        while tab.strings.len() % 8 != 0 {
+        while !tab.strings.len().is_multiple_of(8) {
             tab.strings.push(0);
         }
 

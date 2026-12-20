@@ -821,7 +821,7 @@ impl Sources<'_> {
             return Arc::default();
         }
 
-        let scan = Arc::new(text.map(|text| exports::scan(&text)).unwrap_or_default());
+        let scan = Arc::new(text.map_or_default(|text| exports::scan(&text)));
 
         index.keep_scan(path, stamp, scan.clone());
         scan

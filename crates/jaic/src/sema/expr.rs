@@ -1008,10 +1008,9 @@ impl Compiler {
             }
             E::Filepath => {
                 let path = self.src.sources.get(span.file).path.to_path();
-                let dir = path
-                    .parent()
-                    .map(|p| format!("{}/", crate::paths::program_path(&p.display().to_string())))
-                    .unwrap_or_default();
+                let dir = path.parent().map_or_default(|p| {
+                    format!("{}/", crate::paths::program_path(&p.display().to_string()))
+                });
 
                 Ok(Operand::Const {
                     ty: TypeId::STRING,
@@ -1025,10 +1024,7 @@ impl Compiler {
                 Ok(Operand::untyped_int(line as i128))
             }
             E::ProcedureName(_) => {
-                let name = f
-                    .proc
-                    .map(|p| self.proc(p).name.to_string())
-                    .unwrap_or_default();
+                let name = f.proc.map_or_default(|p| self.proc(p).name.to_string());
 
                 Ok(Operand::Const {
                     ty: TypeId::STRING,
