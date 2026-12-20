@@ -7,6 +7,7 @@ Editor_Preferences :: struct {
     ui_zoom: float = 1; @range(0.25,4) // how big the interface is on top of the theme's sizes
     vsync := true; // wait for the display before showing a frame
     frame_rate_limit: s32 = 0; @range(0,360) // frames a second at most; 0: no limit beyond vsync
+    theme: string; // the id of the bundled theme chosen in the theme pane; empty for the default look
     background_frame_rate: s32 = 10; @range(1,120) // frames a second while another app has focus
 }
 
@@ -124,9 +125,30 @@ editor_load_preferences :: (ed: *Editor) -> string {
         return message;
     }
 
+    // The theme is kept as the id the library lists, so the preferences own no text; an id it does not know is dropped.
+    saved := prefs.theme;
+    prefs.theme = "";
+
+    for bundled_themes() if it.id == saved prefs.theme = it.id;
+
+    Basic.free(saved.data);
     ed.preferences = prefs;
 
     return "";
+}
+
+// Puts the theme the preferences name into effect, as the starting theme (no undo step). Returns false when none is named.
+apply_saved_theme :: (ed: *Editor) -> bool {
+    if !ed.preferences.theme.count return false;
+
+    theme, found := bundled_theme(ed.preferences.theme, ed.theme);
+
+    if !found return false;
+
+    ed.theme = theme;
+    apply_theme(ed);
+
+    return true;
 }
 
 // Writes the preferences beside the layout.

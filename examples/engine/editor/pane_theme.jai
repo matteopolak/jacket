@@ -27,16 +27,30 @@ set_theme_value :: (ed: *Editor, value: Theme, label_text: string) -> bool {
 
 // Switches to one of the built-in themes.
 theme_preset :: (ed: *Editor, mode: Theme_Mode) {
+    forget_saved_theme(ed);
     set_theme_value(ed, editor_theme(mode), "Theme preset");
 }
 
-// Switches to a bundled theme: its colours, with the sizes of the current theme. Returns false for an unknown id.
+// Switches to a bundled theme: its colours, with the sizes of the current theme, and remembers it in the preferences.
+// Returns false for an unknown id.
 theme_bundled :: (ed: *Editor, id: string) -> bool {
     theme, found := bundled_theme(id, ed.theme);
 
     if !found return false;
 
+    for bundled_themes() if it.id == id ed.preferences.theme = it.id;
+
+    editor_save_preferences(ed);
+
     return set_theme_value(ed, theme, "Theme");
+}
+
+// Forgets the saved bundled theme: the theme is now a preset or a file, which the preferences do not keep.
+forget_saved_theme :: (ed: *Editor) {
+    if !ed.preferences.theme.count return;
+
+    ed.preferences.theme = "";
+    editor_save_preferences(ed);
 }
 
 // Writes the theme as JSON to a file. Returns false if the file cannot be written.
@@ -69,6 +83,7 @@ theme_load :: (ed: *Editor, path: string) -> string {
         return error;
     }
 
+    forget_saved_theme(ed);
     set_theme_value(ed, loaded, "Load theme");
     set_theme_status(ed, tprint("Loaded %", path));
 

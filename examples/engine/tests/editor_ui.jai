@@ -341,6 +341,52 @@ editor_ui_applies_a_bundled_theme_from_its_pane :: (t: *Test) {
     expect(!theme_bundled(rig.ed, "no-such-theme"));
 } @test
 
+editor_ui_remembers_the_bundled_theme :: (t: *Test) {
+    first: Editor_Rig;
+
+    editor_ui_start(*first);
+
+    expect(theme_bundled(first.ed, "dracula"));
+    expect_equal(first.ed.preferences.theme, "dracula");
+
+    dracula, _ := bundled_theme("dracula", first.ed.theme);
+
+    // A second editor on the same files starts in that theme.
+    second: Editor_Rig;
+
+    editor_ui_start(*second, share = *first);
+    expect_equal(second.ed.theme.background, dracula.background);
+    expect_equal(second.ui.theme_value.background, dracula.background);
+    editor_ui_stop(*second);
+
+    // A preset is not a bundled theme: it is forgotten, so the next start is the default look.
+    theme_preset(first.ed, .MIDNIGHT);
+    expect_equal(first.ed.preferences.theme, "");
+
+    third: Editor_Rig;
+
+    editor_ui_start(*third, share = *first);
+    expect(third.ed.theme.background != dracula.background);
+    editor_ui_stop(*third);
+    editor_ui_stop(*first);
+
+    // An id this version does not know is ignored.
+    path := owned_scratch_path(t, "unknown_theme_preferences.json");
+
+    defer Scratch_Fs.erase(path);
+    write_entire_file(path, "{\"theme\": \"retired-theme\"}");
+
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    rig.ed.config.preferences_path = path;
+    expect_equal(editor_load_preferences(rig.ed), "");
+    expect_equal(rig.ed.preferences.theme, "");
+    expect(!apply_saved_theme(rig.ed));
+} @test
+
 editor_ui_dock_layout_round_trips :: (t: *Test) {
     rig: Editor_Rig;
 

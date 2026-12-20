@@ -359,6 +359,7 @@ editor_build :: (ed: *Editor) {
 
     editor_load_preferences(ed);
     apply_preferences(ed);
+    apply_saved_theme(ed);
 
     if ed.config.drive_frames {
         ed.last_ui_time = ed.ui.now;
