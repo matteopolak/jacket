@@ -24,6 +24,14 @@ theme (see [Color themes](#color-themes)), line numbers and the dock layout. A f
 The config path is copied into owned storage across frames.
 `JAI_UI_FONT` selects the proportional face; code uses the MONO slot.
 
+## Semantic colours
+
+With `jailsp` running, the editor asks it for each `.jai` document's semantic tokens after every change and paints
+them over the lexical colours, through the theme's code roles (`syntax_function`, `syntax_namespace`,
+`syntax_enum_member` and the rest). The last answer stays on screen when the next one is computed, and moves with
+the text typed since, so colours do not flash off; a token that was typed into goes back to its lexical colour
+when the answer arrives. `EDITOR_SMOKE_LANGUAGE=1` starts the server for a smoke picture.
+
 ## Color themes
 
 Run "Preferences: Color Theme" from the command palette to choose a theme. The list shows each theme as the highlight

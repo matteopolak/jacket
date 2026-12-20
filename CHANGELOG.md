@@ -14,6 +14,7 @@ Incremental builds in plain folders.
 - `Extensions/UI` docks can hide a lone pane's tab header (`dock_hide_header`), and `dock_move` opens a closed pane.
 - `Extensions/UI` has `editor_theme`, `small_size` and `caption_size`: the scaled theme and text sizes the editors use.
 - `Extensions/UI` themes have roles for surfaces, the sixteen terminal colours and code colours (`syntax_color`, `syntax_role`).
+- `Highlight_Proc` in `Extensions/UI` also gets the line's byte offset and `Editor_Options.highlight_data`.
 - `Extensions/UI` bundles nine colour themes, listed by `bundled_themes` and read with `bundled_theme`.
 - `Palette_Command.on_preview` runs when the command is highlighted, so a palette can preview a choice.
 - `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
@@ -23,6 +24,7 @@ Incremental builds in plain folders.
 
 - The Jacket editor example and the engine editor switch between bundled colour themes at once.
 - The engine editor remembers the bundled theme chosen in its theme pane.
+- The Jacket editor example paints the language server's semantic tokens in the theme's code colours.
 - The Jacket editor example has an integrated terminal panel.
 - The Jacket editor example looks like the engine editor: docked panes, activity bar, file icons, command palette, context menus.
 - `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.

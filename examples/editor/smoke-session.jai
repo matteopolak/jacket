@@ -299,7 +299,10 @@ run_smoke :: (gpu_frame: bool = false) {
             shown_root = parent_directory(shown_file);
         } else shown_file = hello;
 
-        open_editor(*shown, *gpu, shown_root, shown_file, language = false);
+        // EDITOR_SMOKE_LANGUAGE=1 starts jailsp for the picture, so it shows the semantic colours.
+        with_language := environment_variable("EDITOR_SMOKE_LANGUAGE") == "1";
+
+        open_editor(*shown, *gpu, shown_root, shown_file, language = with_language);
 
         // The picture's session must not write the user's settings.
         free(shown.config_file.data);
@@ -313,6 +316,19 @@ run_smoke :: (gpu_frame: bool = false) {
 
         // A few frames: the widgets that appear with a document are built by the frame after it opens.
         for 1..4 step(*gpu);
+
+        if with_language && shown.language.running {
+            for 0..1499 {
+                step(*gpu);
+
+                shown_doc := active_document(*shown);
+                if (shown_doc && shown_doc.tokens.count) || shown.language.failed break;
+
+                sleep_milliseconds(10);
+            }
+
+            for 1..4 step(*gpu);
+        }
 
         show_state(*gpu, *shown, environment_variable("EDITOR_SMOKE_STATE"));
 
@@ -401,6 +417,17 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     for *diagnostic: doc.diagnostics.items if Lsp.number(Lsp.get(diagnostic, "severity")) == 1 type_errors += 1;
 
     check(type_errors > 0 && doc.diagnostic_marks.count > 0, "type error arrives as diagnostics and squiggles");
+
+    for 0..1499 {
+        step(ui);
+        if doc.tokens.count || ed.language.failed break;
+        sleep_milliseconds(10);
+    }
+
+    functions := 0;
+    for doc.tokens if it.role == .FUNCTION functions += 1;
+
+    check(functions >= 2, "semantic tokens arrive from jailsp as roles");
     select_range(doc, find_index_from_left(source, "identity(7)") + 2, find_index_from_left(source, "identity(7)") + 2);
     language_request(ed, "textDocument/hover");
     wait_language(ui, ed);
@@ -417,7 +444,10 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
 
     language_request(ed, "textDocument/hover");
     language_request(ed, "textDocument/completion");
-    check(ed.language.pending.count == 1 && ed.language.next_id == next + 2, "new request cancels its predecessor and uses a fresh id");
+    asked := 0;
+    for ed.language.pending if !begins_with(it.method, "textDocument/semanticTokens") asked += 1;
+
+    check(asked == 1 && ed.language.next_id == next + 2, "new request cancels its predecessor and uses a fresh id");
     wait_language(ui, ed);
     check(ed.completions.items.count > 0, "completion items arrive from jailsp");
     set_completion_filter(ed, "identity");
@@ -468,7 +498,10 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     renamed := tprint("%/renamed-language.jai", root);
 
     check(save_document_as(ed, renamed), "Save As succeeds for an LSP document");
-    check(doc.path == renamed && doc.lsp_version == doc.edit.buffer.version && ed.language.pending.count == 0, "Save As opens the new LSP identity and retires old requests");
+    others := 0;
+    for ed.language.pending if !begins_with(it.method, "textDocument/semanticTokens") others += 1;
+
+    check(doc.path == renamed && doc.lsp_version == doc.edit.buffer.version && others == 0, "Save As opens the new LSP identity and retires old requests");
 }
 
 wait_language :: (ui: *UI_State, ed: *Editor) {

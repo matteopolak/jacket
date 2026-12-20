@@ -8,9 +8,13 @@ CONSTANT_NAMES :: string.["true", "false", "null"];
 TYPE_NAMES :: string.["int", "float", "float32", "float64", "bool", "string", "void", "u8", "u16", "u32", "u64", "s8", "s16", "s32", "s64", "Type", "Any", "Code"];
 TYPE_DECLARATIONS :: string.["struct", "enum", "enum_flags", "union"];
 
-// The procedure the editor widget calls for each visible line.
+// The procedure the editor widget calls for each visible line. `data` is the `Document` shown, or null: the language
+// server's semantic tokens in it come first, so they win over the lexical colours after them.
 highlight_jai :: (line: string, line_start: int, data: *void, spans: *[..] Highlight_Span) {
     t := theme();
+
+    if data semantic_spans(cast(*Document) data, line_start, line, t, spans);
+
     i := 0;
 
     while i < line.count {

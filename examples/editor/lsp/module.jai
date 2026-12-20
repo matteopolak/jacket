@@ -26,6 +26,7 @@ Client :: struct {
     ready: bool;
     failed: bool;
     incremental: bool;
+    semantic_tokens: bool; // the server answers `textDocument/semanticTokens/full`
     writer: Thread;
     mutex: Mutex;
     outgoing: [..] string;
@@ -335,10 +336,12 @@ free_pending :: (pending: *Pending) {
     pending.* = .{};
 }
 
-cancel_document :: (client: *Client, uri: string) {
+// Cancel the requests about document `uri`. Requests for its semantic tokens are left alone, unless `tokens` is set, which
+// cancels only those: they are asked for on their own schedule and answered whatever else was asked.
+cancel_document :: (client: *Client, uri: string, tokens := false) {
     i := client.pending.count - 1;
     while i >= 0 {
-        if client.pending[i].uri == uri {
+        if client.pending[i].uri == uri && begins_with(client.pending[i].method, "textDocument/semanticTokens") == tokens {
             send(client, "$/cancelRequest", tprint("{\"id\":%}", client.pending[i].id));
             free_pending(*client.pending[i]);
             array_ordered_remove_by_index(*client.pending, i);
@@ -366,7 +369,7 @@ start :: (client: *Client, executable: string, root: string) -> bool {
     client.writer.data = client;
     thread_start(*client.writer);
     client.started_at = to_milliseconds(current_time_monotonic());
-    request(client, "initialize", tprint("{\"processId\":null,\"rootUri\":%,\"capabilities\":{\"general\":{\"positionEncodings\":[\"utf-16\"]},\"textDocument\":{\"completion\":{\"completionItem\":{\"snippetSupport\":false}},\"publishDiagnostics\":{\"versionSupport\":true}}},\"initializationOptions\":{\"trusted\":false}}", quote(uri(root))));
+    request(client, "initialize", tprint("{\"processId\":null,\"rootUri\":%,\"capabilities\":{\"general\":{\"positionEncodings\":[\"utf-16\"]},\"textDocument\":{\"completion\":{\"completionItem\":{\"snippetSupport\":false}},\"publishDiagnostics\":{\"versionSupport\":true},\"semanticTokens\":{\"requests\":{\"full\":true},\"tokenTypes\":[],\"tokenModifiers\":[],\"formats\":[\"relative\"]}}},\"initializationOptions\":{\"trusted\":false}}", quote(uri(root))));
 
     return true;
 }

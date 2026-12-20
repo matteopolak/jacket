@@ -835,7 +835,7 @@ build_pane :: (ed: *Editor) {
         search_bar(pane.ed);
     });
 
-    options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ifx ed.config.font_size > 0 then ed.config.font_size else theme().mono_size + 1, highlight = highlight_jai, tab_width = ed.config.tab_width };
+    options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ifx ed.config.font_size > 0 then ed.config.font_size else theme().mono_size + 1, highlight = highlight_jai, highlight_data = doc, tab_width = ed.config.tab_width };
     node := text_editor(*doc.edit, options);
 
     // The widget reports nothing about the caret, so look after each event it handles.

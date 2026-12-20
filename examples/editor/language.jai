@@ -32,6 +32,7 @@ sync_language :: (ed: *Editor) {
         free(doc.lsp_text);
         doc.lsp_text = copy_string(text);
         doc.lsp_version = version;
+        request_semantic_tokens(ed, doc);
         free_json(*doc.diagnostics);
         array_reset(*doc.diagnostic_marks);
         bump(doc.diagnostics_rev);
@@ -129,10 +130,18 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
             return;
         }
 
+        provider := Lsp.get(caps, "semanticTokensProvider");
+        if provider set_token_legend(ed, provider);
+
         Lsp.send(*ed.language, "initialized", "{}");
         ed.language.ready = true;
         set_status(ed, "jailsp ready | F1 hover, F12 definition, Alt+Left back, Ctrl+Space completion, Ctrl+Shift+F format");
 
+        return;
+    }
+
+    if pending.method == "textDocument/semanticTokens/full" {
+        receive_semantic_tokens(ed, pending.uri, pending.version, result);
         return;
     }
 

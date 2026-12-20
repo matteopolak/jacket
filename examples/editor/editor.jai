@@ -31,6 +31,7 @@ Re :: #import "Extensions/Regex";
 #load "theme.jai";
 #load "highlight.jai";
 #load "language.jai";
+#load "semantic.jai";
 #load "native.jai";
 #load "files.jai";
 #load "ui.jai";
@@ -53,6 +54,10 @@ Document :: struct {
     diagnostics: Json_Value;
     diagnostic_version: int = -1;
     diagnostic_marks: [..] Text_Mark;
+    tokens: [..] Semantic_Run; // the language server's semantic tokens, for the text in `token_text`
+    token_text: string;
+    view: [..] Semantic_Run; // `tokens` moved through the edits since, valid for buffer version `view_version`
+    view_version: int = -1;
     close_armed: bool; // closing a document with unsaved changes needs a second request
 
     // What the widgets watch. The signals belong to `scope`, and `sync_doc` keeps them current.
@@ -130,6 +135,8 @@ Editor :: struct {
     problems: [..] Problem; // the diagnostics of every open document, listed for the problems pane
 
     language: Lsp.Client;
+    token_types: [..] string; // the server's legend of semantic token types and modifiers
+    token_modifiers: [..] string;
     hover: string;
     hover_doc: *Document;
     hover_cursor: int;
@@ -252,6 +259,11 @@ close_editor :: (ed: *Editor) {
     free(ed.config_file.data);
     free(ed.root.data);
     free(ed.search_error.data);
+    for ed.token_types free(it.data);
+    for ed.token_modifiers free(it.data);
+
+    array_free(ed.token_types);
+    array_free(ed.token_modifiers);
     free_json(*ed.config);
 }
 
@@ -579,6 +591,7 @@ step_match :: (ed: *Editor, doc: *Document, direction: int) {
 // of its scope.
 release_document :: (doc: *Document) {
     free(doc.lsp_text);
+    free_semantic(doc);
     free_json(*doc.diagnostics);
     array_free(doc.diagnostic_marks);
     free(*doc.edit);
