@@ -795,7 +795,11 @@ build_menu_bar :: (ed: *Editor) {
 
     // The menu bar is the window's title bar when the window draws its own: it clears the system's
     // buttons, and the empty space drags the window.
-    for row(.{ align = .CENTER, background = theme().surface }) {
+    bar := row(.{ align = .CENTER, background = theme().surface });
+
+    mark_window_drag(bar.node);
+
+    for bar {
         title_leading_inset();
         menu_bar(menus);
         title_drag_area();

@@ -28,7 +28,7 @@ build :: (ed: *Editor) {
     dock_panels(ed.dock);
     dock_surface(ed.dock, "files", .SIDEBAR);
     dock_surface(ed.dock, "editor", .EDITOR);
-    dock_surface(ed.dock, "problems", .EDITOR);
+    dock_surface(ed.dock, "problems", .PANEL);
     dock_surface(ed.dock, "terminal", .PANEL);
 
     // The sidebar and the editor are one pane in their group: the sidebar has its own header, and the editor shows
@@ -167,7 +167,12 @@ build_title_bar :: (ed: *Editor) {
         .{ label = "Go", fill = fill_go_menu, data = ed },
     ];
 
-    for row(.{ align = .CENTER, background = theme().background }) {
+    bar := row(.{ align = .CENTER, background = theme().background });
+
+    // The whole row is the window's title bar, so a drag or a double click on its title or its gaps reaches the window.
+    mark_window_drag(bar.node);
+
+    for bar {
         title_leading_inset();
         menu_bar(menus);
         title_drag_area();
@@ -1132,67 +1137,65 @@ build_problems_pane :: (ed: *Editor) {
 build_status_bar :: (ed: *Editor) {
     t := theme();
 
-    for column(.{ padding_x = t.panel_gap, padding_y = t.panel_gap / 2 }) {
-        for row(.{ height = 24, gap = 10, padding_x = 10, align = .CENTER, background = t.surface, radius = t.panel_radius }) {
-            dot := widget(.LEAF, .CUSTOM, .{ width = 8, height = 8 });
+    for row(.{ height = 24, gap = 10, padding_x = 10, align = .CENTER, background = t.background }) {
+        dot := widget(.LEAF, .CUSTOM, .{ width = 8, height = 8 });
 
-            dot.paint_data = ed;
-            dot.paint = (ui: *UI_State, node: *Node) {
-                ed := cast(*Editor) node.paint_data;
+        dot.paint_data = ed;
+        dot.paint = (ui: *UI_State, node: *Node) {
+            ed := cast(*Editor) node.paint_data;
 
-                get(ed.tick);
-                get(ed.popup_rev);
+            get(ed.tick);
+            get(ed.popup_rev);
 
-                t := theme();
-                color := t.text_muted;
+            t := theme();
+            color := t.text_muted;
 
-                if ed.language.ready && !ed.language.failed color = t.success;
-                else if ed.language.failed color = t.error;
+            if ed.language.ready && !ed.language.failed color = t.success;
+            else if ed.language.failed color = t.error;
 
-                draw_circle(ui, .{ node.rect.x + 4, node.rect.y + 4 }, 4, color);
-            };
+            draw_circle(ui, .{ node.rect.x + 4, node.rect.y + 4 }, 4, color);
+        };
 
-            label(ed, (ed: *Editor) -> string {
-                return get(ed.status);
-            }, .{ size = small_size(), muted = true });
+        label(ed, (ed: *Editor) -> string {
+            return get(ed.status);
+        }, .{ size = small_size(), muted = true });
 
-            spacer();
+        spacer();
 
-            build_problem_counts(ed);
-            build_terminal_toggle(ed);
+        build_problem_counts(ed);
+        build_terminal_toggle(ed);
 
-            modified := label(ed, (ed: *Editor) -> string {
-                doc := active_document(ed);
-                return ifx doc != null && get(doc.dirty) then "modified" else "";
-            }, .{ size = small_size() });
+        modified := label(ed, (ed: *Editor) -> string {
+            doc := active_document(ed);
+            return ifx doc != null && get(doc.dirty) then "modified" else "";
+        }, .{ size = small_size() });
 
-            bind(modified, ed, (ed: *Editor, node: *Node) {
-                style := node.text_style;
-                style.color = theme().warning;
-                set_text_style(node, style);
-            });
+        bind(modified, ed, (ed: *Editor, node: *Node) {
+            style := node.text_style;
+            style.color = theme().warning;
+            set_text_style(node, style);
+        });
 
-            label(ed, (ed: *Editor) -> string {
-                doc := active_document(ed);
-                if !doc return "";
+        label(ed, (ed: *Editor) -> string {
+            doc := active_document(ed);
+            if !doc return "";
 
-                caret := get(doc.caret);
-                return tprint("Ln %, Col %", caret.line + 1, caret.column + 1);
-            }, .{ size = small_size(), muted = true });
+            caret := get(doc.caret);
+            return tprint("Ln %, Col %", caret.line + 1, caret.column + 1);
+        }, .{ size = small_size(), muted = true });
 
-            label(ed, (ed: *Editor) -> string {
-                if !active_document(ed) return "";
+        label(ed, (ed: *Editor) -> string {
+            if !active_document(ed) return "";
 
-                return tprint("Spaces: %", ed.config.tab_width);
-            }, .{ size = small_size(), muted = true });
+            return tprint("Spaces: %", ed.config.tab_width);
+        }, .{ size = small_size(), muted = true });
 
-            label(ed, (ed: *Editor) -> string {
-                doc := active_document(ed);
-                if !doc return "";
+        label(ed, (ed: *Editor) -> string {
+            doc := active_document(ed);
+            if !doc return "";
 
-                return language_name(doc.name);
-            }, .{ size = small_size(), muted = true });
-        }
+            return language_name(doc.name);
+        }, .{ size = small_size(), muted = true });
     }
 }
 
