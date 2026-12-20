@@ -623,6 +623,40 @@ move_to_group :: (ed: *Editor, doc: *Document, group: int) {
     close_empty_side(ed);
 }
 
+// Move the tab of `doc` from the side `from` to `group`, in front of the tab `before` (0: after the last one of that side).
+// A tab dragged inside its strip keeps its group and only changes place.
+drop_document :: (ed: *Editor, doc: *Document, from: int, group: int, before: u64) {
+    if from != group move_to_group(ed, doc, group);
+    else for ed.docs if it == doc show_document(ed, it_index, group);
+
+    place_document(ed, doc, before);
+}
+
+// Move `doc` in the tab order to the front of the tab `before`, or after the last tab of its side when `before` is 0.
+place_document :: (ed: *Editor, doc: *Document, before: u64) {
+    from := -1;
+
+    for ed.docs if it == doc from = it_index;
+
+    if from < 0 || doc.id == before return;
+
+    array_ordered_remove_by_index(*ed.docs, from);
+
+    at := ed.docs.count;
+
+    if before {
+        for ed.docs if it.id == before at = it_index;
+    } else {
+        at = 0;
+
+        for ed.docs if in_group(it, doc.side) at = it_index + 1;
+    }
+
+    array_insert_at(*ed.docs, doc, at);
+    bump(ed.docs_rev);
+    refresh_active(ed);
+}
+
 // Take the tab of the active document out of the group that has the keyboard, when it is also in the other one. Returns
 // whether it did.
 close_tab_of_group :: (ed: *Editor, doc: *Document) -> bool {

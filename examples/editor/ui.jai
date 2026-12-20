@@ -712,8 +712,29 @@ build_editor_pane :: (pane: *Group_Pane) {
     for column(.{ grow = 1 }) {
         tab_strip(document_tabs_model(pane.ed, pane.group));
 
+        // A tab dropped on the text goes to this side; when there is no split yet, the half it is dropped on says which side
+        // of the new split it goes to.
+        body := begin_container(.VERTICAL, .GROUP, .{ grow = 1 });
+
+        body.pointer = true;
+        drop_target(body, "tab", drop_handler(pane, (pane: *Group_Pane, payload: *Drag_Payload, info: Drop_Info) {
+            doc := find_document(pane.ed, cast(u64) payload.id);
+
+            if doc drop_document(pane.ed, doc, (cast(*Group_Pane) payload.data).group, drop_side(pane, info), 0);
+        }), drop_handler(pane, (pane: *Group_Pane, payload: *Drag_Payload, info: Drop_Info) {
+            info.target.drop_target.mark = ifx dock_is_open(pane.ed.dock, "editor2") then Drop_Mark.WHOLE else Drop_Mark.HALF;
+        }));
+
         pane_region(pane);
+        end_container(context.ui);
     }
+}
+
+// The side of the editor a tab dropped on the text of `pane` goes to.
+drop_side :: (pane: *Group_Pane, info: Drop_Info) -> int {
+    if dock_is_open(pane.ed.dock, "editor2") return pane.group;
+
+    return ifx info.fx >= 0.5 then 1 else 0;
 }
 
 // One side of the editor: the editor and the side of the split it shows.
@@ -762,6 +783,13 @@ document_tabs_model :: (ed: *Editor, group: int) -> Tab_Strip_Model {
         pane := cast(*Group_Pane) data;
 
         if select_document(pane, key) close_active(pane.ed);
+    };
+
+    model.drop = (data: *void, from: *void, key: u64, before: u64) {
+        pane := cast(*Group_Pane) data;
+        doc := find_document(pane.ed, key);
+
+        if doc drop_document(pane.ed, doc, (cast(*Group_Pane) from).group, pane.group, before);
     };
 
     model.context = (data: *void, key: u64) {

@@ -844,3 +844,94 @@ splitting_shows_the_same_document_on_both_sides_and_the_keyboard_follows_the_cli
     expect_equal(peek(ed.focus_group), 0);
     expect_equal(ed.docs.count, 1);
 } @test
+
+// Press on a tab and drag it to a point, then release.
+drag_tab_to :: (ui: *UI_State, tab: *Node, x: float, y: float) {
+    send_mouse_move(ui, tab.rect.x + 10, tab.rect.y + tab.rect.h / 2);
+    send_mouse_down(ui);
+    frame(ui);
+    send_mouse_move(ui, x, y);
+    frame(ui);
+    frame(ui);
+    send_mouse_up(ui);
+    frame(ui);
+    frame(ui);
+}
+
+dragging_tabs_reorders_them_and_moves_them_between_the_sides :: (t: *Test) {
+    root := temp_dir(t);
+
+    for name: string.["a.txt", "b.txt", "c.txt", "d.txt"] write_entire_file(tprint("%/%", root, name), name);
+
+    ui := headless(.{ width = 1100, height = 600, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+
+    for name: string.["a.txt", "b.txt", "c.txt", "d.txt"] {
+        click(*ui, find_label(*ui, tprint("file %", name)));
+        frame(*ui);
+    }
+
+    // Dragging a tab onto the left half of another puts it in front.
+    c := find_tab(*ui, "c.txt");
+    a := find_tab(*ui, "a.txt");
+
+    drag_tab_to(*ui, c, a.rect.x + a.rect.w * 0.2, a.rect.y + a.rect.h / 2);
+
+    expect_equal(ed.docs[0].name, "c.txt");
+    expect_equal(ed.docs[1].name, "a.txt");
+    expect_equal(ed.docs.count, 4);
+    expect(find_tab(*ui, "c.txt").rect.x < find_tab(*ui, "a.txt").rect.x);
+    expect_equal(active_document(*ed).name, "c.txt"); // pressing a tab picks it
+
+    // Dragging onto the editor's right half opens the split and moves the tab there.
+    expect(!dock_is_open(ed.dock, "editor2"));
+
+    body := find_role(*ui, .TEXT_EDITOR, 0);
+
+    drag_tab_to(*ui, find_tab(*ui, "a.txt"), body.rect.x + body.rect.w * 0.9, body.rect.y + body.rect.h / 2);
+    frame(*ui);
+
+    a_doc := find_document_named(*ed, "a.txt");
+
+    expect(dock_is_open(ed.dock, "editor2"));
+    expect(!in_group(a_doc, 0) && in_group(a_doc, 1));
+    expect_equal(peek(ed.focus_group), 1);
+
+    // A tab dragged onto the other side's strip goes there, in front of the tab it is dropped on.
+    right_a := find_tab(*ui, "a.txt");
+    d := find_tab(*ui, "d.txt");
+
+    require(right_a != null && d != null);
+
+    drag_tab_to(*ui, d, right_a.rect.x + right_a.rect.w * 0.2, right_a.rect.y + right_a.rect.h / 2);
+
+    d_doc := find_document_named(*ed, "d.txt");
+
+    expect(!in_group(d_doc, 0) && in_group(d_doc, 1));
+    expect(find_tab(*ui, "d.txt").rect.x < find_tab(*ui, "a.txt").rect.x);
+
+    // Dragging the last tab of the right side back to the left strip closes the split.
+    left := find_tab(*ui, "b.txt");
+
+    drag_tab_to(*ui, find_tab(*ui, "a.txt"), left.rect.x + left.rect.w * 0.8, left.rect.y + left.rect.h / 2);
+    drag_tab_to(*ui, find_tab(*ui, "d.txt"), find_tab(*ui, "b.txt").rect.x + 2, find_tab(*ui, "b.txt").rect.y + 8);
+    frame(*ui);
+    frame(*ui);
+
+    expect(!dock_is_open(ed.dock, "editor2"));
+    expect_equal(ed.docs.count, 4);
+    expect_equal(documents_in(*ed, 0), 4);
+} @test
+
+find_document_named :: (ed: *Editor, name: string) -> *Document {
+    for ed.docs if it.name == name return it;
+
+    return null;
+}

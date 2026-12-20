@@ -35,6 +35,17 @@ Drop_Info :: struct {
     fy: float; // 0 at its top, 1 at its bottom: a tree row reads it as before, onto or after
 }
 
+// How a drop target shows that it would take the payload under the pointer.
+//
+// ```jai
+// assert(Drop_Mark.INSERTION != Drop_Mark.WHOLE);
+// ```
+Drop_Mark :: enum {
+    WHOLE; // the whole target is tinted
+    INSERTION; // a line at the edge of the target nearest the pointer: between the items of a list or strip
+    HALF; // the half of the target the pointer is in, left or right
+}
+
 // A procedure that is told about a drag over or onto a target. Make one with `drop_handler`.
 Drop_Handler :: struct {
     proc: (data: *void, payload: *Drag_Payload, info: Drop_Info);
@@ -164,8 +175,9 @@ update_drag_source :: (node: *Node, label: string, id: s64) {
 // frame(*ui);
 // assert(find_label(*ui, "Folder").drop_target != null);
 // ```
-drop_target :: (node: *Node, accepts: string, on_drop: Drop_Handler, on_hover: Drop_Handler = .{}, can_drop: Drop_Check = .{}) -> *Node {
+drop_target :: (node: *Node, accepts: string, on_drop: Drop_Handler, on_hover: Drop_Handler = .{}, can_drop: Drop_Check = .{}, mark: Drop_Mark = .WHOLE) -> *Node {
     target := scoped_new(Drop_Target);
+    target.mark = mark;
     target.accepts = copy_string(accepts);
     target.on_drop = on_drop;
     target.on_hover = on_hover;
@@ -247,6 +259,7 @@ Drop_Target :: struct {
     on_drop: Drop_Handler;
     on_hover: Drop_Handler;
     can_drop: Drop_Check;
+    mark: Drop_Mark;
 }
 
 // The drag in progress. Internal.
@@ -461,7 +474,22 @@ ghost_paint :: (ui: *UI_State, node: *Node) {
     marked := ifx drag.target then drag.target else drag.refused;
 
     if marked {
-        draw_rect(ui, marked.rect, with_alpha(colour, 0.18), t.radius_small, t.border_width * 2, colour);
+        r := marked.rect;
+        mark := ifx drag.target then marked.drop_target.mark else Drop_Mark.WHOLE;
+        after := ui.input.mouse_x >= r.x + r.w / 2;
+
+        if mark == .INSERTION {
+            width := 2 * t.border_width;
+            x := ifx after then r.x + r.w - width / 2 else r.x - width / 2;
+
+            draw_rect(ui, .{ x, r.y + 2, width, max(r.h - 4, 0) }, colour, width / 2);
+        } else if mark == .HALF {
+            half := UI_Rect.{ ifx after then r.x + r.w / 2 else r.x, r.y, r.w / 2, r.h };
+
+            draw_rect(ui, half, with_alpha(colour, 0.18), t.radius_small, t.border_width * 2, colour);
+        } else {
+            draw_rect(ui, r, with_alpha(colour, 0.18), t.radius_small, t.border_width * 2, colour);
+        }
     }
 
     style := Text_Style.{ size = t.font_size, color = t.accent_text };

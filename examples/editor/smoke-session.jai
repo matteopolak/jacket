@@ -104,6 +104,23 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         insert_text(view_in(doc, 1), "x");
         sync_doc(doc);
         for 1..3 step(ui);
+    } else if state == "tab-drag" {
+        open_document(ed, tprint("%/ui.jai", ed.root));
+        open_document(ed, tprint("%/editor.jai", ed.root));
+        split_editor(ed);
+        open_document(ed, tprint("%/language.jai", ed.root));
+        for 1..4 step(ui);
+
+        // A tab from the left strip is held over the tab of the right one.
+        grabbed := find_role(ui, .TAB, 1);
+        target := find_role(ui, .TAB, 3);
+
+        send_mouse_move(ui, grabbed.rect.x + 12, grabbed.rect.y + grabbed.rect.h / 2);
+        send_mouse_down(ui);
+        step(ui);
+        send_mouse_move(ui, target.rect.x + 6, target.rect.y + target.rect.h / 2);
+
+        for 1..4 step(ui);
     } else if state == "mouse-hover" {
         doc := active_document(ed);
         text := contents(*doc.edit);
