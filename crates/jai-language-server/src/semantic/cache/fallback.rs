@@ -15,10 +15,6 @@ pub enum DeclarationFallback {
     /// The edit lies between declarations and is white space, a comment, or text that takes
     /// nothing out of the file.
     BesideDeclarations,
-    /// The edit adds declarations between others in a program that has errors: a body that
-    /// failed on a missing name is checked from where it failed, which a check of the text does
-    /// not do.
-    ProgramHasErrors,
     /// Compile-time code failed in the kept compile (`Analysis::ran_failed`), so what it would
     /// do with the edited text is not known.
     CompileTimeCodeFailed,
@@ -42,6 +38,8 @@ pub enum DeclarationFallback {
     Unresolved,
     /// See `DeclarationRefused::Duplicate`.
     Duplicate,
+    /// See `DeclarationRefused::ReadByMetaprogram`.
+    ReadByMetaprogram,
     /// See `DeclarationRefused::Operator`.
     Operator,
     /// See `DeclarationRefused::EntryPoint`.
@@ -62,7 +60,6 @@ impl DeclarationFallback {
         Self::Placement,
         Self::NoDeclarations,
         Self::BesideDeclarations,
-        Self::ProgramHasErrors,
         Self::CompileTimeCodeFailed,
         Self::NotRecorded,
         Self::NotADeclaration,
@@ -74,6 +71,7 @@ impl DeclarationFallback {
         Self::DependentRanAtCompileTime,
         Self::Unresolved,
         Self::Duplicate,
+        Self::ReadByMetaprogram,
         Self::Operator,
         Self::EntryPoint,
         Self::FailedBodies,
@@ -88,7 +86,6 @@ impl DeclarationFallback {
             Self::Placement => "placement",
             Self::NoDeclarations => "noDeclarations",
             Self::BesideDeclarations => "besideDeclarations",
-            Self::ProgramHasErrors => "programHasErrors",
             Self::CompileTimeCodeFailed => "compileTimeCodeFailed",
             Self::NotRecorded => "notRecorded",
             Self::NotADeclaration => "notADeclaration",
@@ -100,6 +97,7 @@ impl DeclarationFallback {
             Self::DependentRanAtCompileTime => "dependentRanAtCompileTime",
             Self::Unresolved => "unresolved",
             Self::Duplicate => "duplicate",
+            Self::ReadByMetaprogram => "readByMetaprogram",
             Self::Operator => "operator",
             Self::EntryPoint => "entryPoint",
             Self::FailedBodies => "failedBodies",
@@ -123,6 +121,7 @@ impl From<DeclarationRefused> for DeclarationFallback {
             DeclarationRefused::DependentRanAtCompileTime => Self::DependentRanAtCompileTime,
             DeclarationRefused::Unresolved => Self::Unresolved,
             DeclarationRefused::Duplicate => Self::Duplicate,
+            DeclarationRefused::ReadByMetaprogram => Self::ReadByMetaprogram,
             DeclarationRefused::Operator => Self::Operator,
             DeclarationRefused::EntryPoint => Self::EntryPoint,
             DeclarationRefused::FailedBodies => Self::FailedBodies,

@@ -54,6 +54,27 @@ impl Compiler {
             .is_some_and(jaic_syntax::source::NodeReads::reads_bodies)
     }
 
+    /// Whether a metaprogram that built this compile can read what a declaration of the given
+    /// kind holds (`procedures`: a procedure's header and body; else a constant, variable,
+    /// struct or enum), so an edit to one can change what the metaprogram did. `false` for a
+    /// compile no metaprogram built.
+    pub fn ide_declarations_read_by_metaprogram(&self, procedures: bool) -> bool {
+        let read = |reads: &jaic_syntax::source::NodeReads| {
+            if procedures {
+                reads.reads_procedures()
+            } else {
+                reads.reads_declarations()
+            }
+        };
+
+        // What a build drove is kept; a compile the editor made has what the build's other
+        // sources read through the registry its sources report to.
+        match &self.meta.export.node_reads {
+            Some(reads) => read(reads),
+            None => read(&self.src.sources.node_reads_outside()),
+        }
+    }
+
     fn export_typechecked_inner(&mut self, r: &mut Records, contents: Contents) -> Option<i64> {
         let full = contents != Contents::Nothing;
         let mut decls = Vec::new();

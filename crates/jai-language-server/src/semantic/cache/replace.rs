@@ -153,6 +153,7 @@ impl Cache {
         let Some((
             at,
             DeclarationEdit {
+                program,
                 removed,
                 block,
                 block_now,
@@ -169,6 +170,12 @@ impl Cache {
             return None;
         };
         let entry = &mut self.entries[at];
+
+        // The program the file is in answers: it is edited as the answering one is.
+        if let Some(program) = program {
+            entry.answer_from(program);
+        }
+
         let segment = FileId(entry.compiler.src.sources.len() as u32);
         let replaced = jaic::interrupt::shielded(|| {
             entry.compiler.ide_replace_declarations(

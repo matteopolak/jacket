@@ -1008,6 +1008,27 @@ impl NodeReads {
         self.0.contains_key(record) || self.0.contains_key(ALL_RECORDS)
     }
 
+    /// Whether a procedure's header or place in a TYPECHECKED message can be read: its name,
+    /// parameters or result, through the message's procedure lists or the header's own record.
+    pub fn reads_procedures(&self) -> bool {
+        self.reads_bodies()
+            || self.wants("Message_Typechecked", "procedure_headers")
+            || self.wants("Message_Typechecked", "procedures")
+            || self.wants("Message_Typechecked", "all")
+            || self.touches("Code_Procedure_Header")
+    }
+
+    /// Whether the declarations that are not procedures (constants, variables, structs, enums) in
+    /// a TYPECHECKED message can be read.
+    pub fn reads_declarations(&self) -> bool {
+        ["declarations", "structs", "enums", "all"]
+            .iter()
+            .any(|field| self.wants("Message_Typechecked", field))
+            || self.touches("Code_Declaration")
+            || self.touches("Code_Struct")
+            || self.touches("Code_Enum")
+    }
+
     /// Whether the body of a procedure in a TYPECHECKED message can be read: through the message's
     /// lists that hold bodies, the header's `body_or_null`, the nodes under an item, or a body's
     /// own record.

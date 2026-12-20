@@ -26,20 +26,21 @@ Moving spans costs what the program costs because a span is a byte offset into i
 4. **Requests never wait.** Every request answers from the newest compile and parse it has. Work for newer text runs on the workers, and the client is asked to fetch hints, tokens, lenses and diagnostics again when it lands.
 5. **Parses by item.** An item is one top-level statement of a file with the comments and blank lines before it. After an edit, only the items it touches are lexed and parsed again, up to where the tokens line up with an old item; the rest are kept. The result equals a parse of the whole text, which tests check on random edits.
 
-6. **Dependencies by declaration.** An edit that adds, removes or replaces top-level declarations, and lies outside any body, is made in the kept compile (`Compiler::ide_replace_declarations`, `Cache::replace_declaration`). While a body is checked, each name it looks up is recorded with the scope it looked from (`IdeFacts::lookups`, by owner). An edit finds the entities, signatures and struct layouts that read the names it touches, makes each of those again from its own declaration, and checks again the bodies that looked the names up, through the same path as a body edit. A pasted procedure costs what its own body and the bodies that call its name cost: on `focus-editor--focus` (`src/buffer.jai`, 2,265 lines) opening the program costs about 12.2 G instructions and pasting a procedure into the open file about 0.58 G (`tools/bench/lsp_editor.py` probe `did_change_paste`, instructions read from the server process).
+6. **Dependencies by declaration.** An edit that adds, removes or replaces top-level declarations, and lies outside any body, is made in the kept compile (`Compiler::ide_replace_declarations`, `Cache::replace_declaration`). While a body is checked, each name it looks up is recorded with the scope it looked from (`IdeFacts::lookups`, by owner). An edit finds the entities, signatures and struct layouts that read the names it touches, makes each of those again from its own declaration, and checks again the bodies that looked the names up, through the same path as a body edit. A pasted procedure costs what its own body and the bodies that call its name cost: on `focus-editor--focus` (`src/buffer.jai`, 2,265 lines) opening the program costs about 12.2 G instructions, a check of the whole program again about 0.58 G, and pasting a procedure into the file (built from `first.jai`) about 0.24 G (`tools/bench/main.py lsp` probes `did_change_paste` and `did_change_large` report instructions on macOS).
 
    When the edit cannot be made in place, the program is checked again. That is the defined path for these edits, and `jai/stats` says why: `declarations` counts the declarations replaced, and `declarationFallbacks` counts the checks again by reason (`DeclarationFallback`; tests read `Session::compile_work().fallbacks`). The reasons:
 
    | Reason | The edit |
    |---|---|
-   | `placement` | is not one change in one open file the compile still has (several files differ, a metaprogram loaded the file, too many parts replaced since the last check) |
+   | `placement` | is not one change in one open file the compile still has (several files differ, the file is the metaprogram's own, too many parts replaced since the last check) |
    | `noDeclarations`, `besideDeclarations` | reaches no declaration: white space, a comment, text between declarations that takes nothing out |
-   | `programHasErrors`, `failedBodies` | adds declarations in a program that has errors, or the program has a body that failed partway: the names it would have looked up after the failure are not recorded |
+   | `failedBodies` | a body of a file the editor checks whole failed partway (or its signature did, so it was not checked): the names it would have looked up after the failure are not recorded, so the edit is checked again when the body's text names one the edit changes or makes again |
    | `notADeclaration`, `syntax` | holds an `#import`, `#if`, `#load` or other statement, a syntax error, or nothing (a deletion) |
    | `runsCode`, `needsCompileTime`, `ranAtCompileTime`, `dependentRanAtCompileTime`, `compileTimeCodeFailed` | runs or inserts code, or compile-time code ran a procedure the edit changes or checks again, or compile-time code failed in the kept compile: what it did came from the old text |
    | `type` | makes or drops a polymorphic struct, turns a type into something else or the reverse, adds or removes a polymorphic procedure without one replacing it, or a struct holds a type declared in a body |
    | `macro` | takes away a macro, whose expansions hold spans of its text |
    | `duplicate` | declares a name another declaration keeps: which of the two an error calls the first depends on the order of the text |
+   | `readByMetaprogram` | takes away or makes a declaration of a kind the build program reads from the messages of the program it built (`Message_Typechecked`: its `declarations`, `structs`, procedure headers or bodies); pasting a procedure into a built program is made in place when it reads none |
    | `entryPoint` | makes `main` come, go, change its signature or be something other than a procedure |
    | `operator` | adds or removes an operator overload, which is looked up by operand types, not by name |
    | `unresolved` | declares a procedure whose signature does not resolve |
@@ -49,7 +50,7 @@ Moving spans costs what the program costs because a span is a byte offset into i
 
 The rest of the planned work fits the same units. Bodies on demand check a body when a request first needs it. The shared module base shares the parses and checks of modules that several programs read.
 
-A program a metaprogram built (a project's `first.jai` or `build.jai`) is edited the same way, as long as the metaprogram itself did not load the edited file.
+A program a metaprogram built (a project's `first.jai` or `build.jai`) is edited the same way, as long as the metaprogram itself did not load the edited file. Declarations are edited there when the metaprogram reads none of that kind from its messages (`Compiler::ide_declarations_read_by_metaprogram`).
 
 **What still costs more than one body.** References, rename and workspace symbols cost what their matches cost. A signature edit costs what the bodies that use it cost. Deleting a declaration, and the cases of the table above, check the program again. An edit inside code that generates code (`#run`, `#insert`, macros) checks again what it generated. Opening a program checks all of it once.
 
