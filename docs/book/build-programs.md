@@ -72,9 +72,8 @@ Build it with an argument:
 ```console cwd=../examples/build-programs/first/calc
 $ jacket run - trace
 > calc  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              stdlib from checkout
-  front end                 14 ms  100%
-x failed in front end after 0.35 s  1 error
+  front end                7.1 ms  100%
+x failed in front end after 0.20 s  1 error
 
 build.jai:19:75: error[unknown-identifier]: unknown identifier `join`
         add_build_string(tprint("TRACE :: %;\nBUILT_WITH :: \"%\";\n", trace, join(..arguments, " ",, temp)), w);
@@ -96,18 +95,17 @@ A build program is compiled like any other program, so its mistakes are reported
 $ jacket run - trace fast
 > calc  aarch64-apple-darwin . jaic 0.47.0
 build.jai: wrote bin/calc
-  toolchain              stdlib from checkout
-  build.jai                 33 ms   36%  build script
-    compile                7.3 ms    8%
-    run                     26 ms   28%
-  calc                      60 ms   64%
-    parse                  1.0 ms    1%
-    type check              11 ms   12%
-    compile-time code      8.6 ms    9%
-    codegen                7.9 ms    9%  cranelift 0.134.4 . 10 threads
-    link                    31 ms   33%  ld 27106.1 (Apple)
+  build.jai                 23 ms   37%  build script
+    compile                7.0 ms   11%
+    run                     16 ms   26%
+  calc                      40 ms   63%
+    parse                  1.0 ms    2%
+    type check             9.4 ms   15%
+    compile-time code      5.5 ms    9%
+    codegen                5.5 ms    9%  cranelift 0.134.4 . 10 threads
+    link                    18 ms   29%  ld 27106.1 (Apple)
   output                 bin/calc
-+ built debug [unoptimized] in 0.10 s
++ built debug [unoptimized] in 0.06 s
   running    bin/calc
 calc built with: trace fast
   2 MULTIPLY 12 -> 24
@@ -124,18 +122,17 @@ calc built with: trace fast
 $ jacket run --release - trace
 > calc  aarch64-apple-darwin . jaic 0.47.0
 build.jai: wrote bin/calc
-  toolchain              stdlib from checkout
-  build.jai                 37 ms   35%  build script
-    compile                6.1 ms    6%
-    run                     31 ms   29%
-  calc                      68 ms   65%
-    parse                  1.1 ms    1%
-    type check              20 ms   19%
-    compile-time code      9.5 ms    9%
-    codegen                 11 ms   10%  cranelift 0.134.4 . 10 threads
-    link                    26 ms   25%  ld 27106.1 (Apple)
+  build.jai                 23 ms   37%  build script
+    compile                6.8 ms   11%
+    run                     16 ms   26%
+  calc                      38 ms   63%
+    parse                  0.5 ms    1%
+    type check             8.9 ms   15%
+    compile-time code      5.4 ms    9%
+    codegen                5.8 ms   10%  cranelift 0.134.4 . 10 threads
+    link                    18 ms   29%  ld 27106.1 (Apple)
   output                 bin/calc
-+ built debug [unoptimized] in 0.11 s  1 warning
++ built debug [unoptimized] in 0.06 s  1 warning
 
 warning[unapplied-build-profile]: build profile `release` reached no workspace that wrote output
 note: the workspaces that wrote output had their options set by a metaprogram that did not call `apply_build_profile`, so they built with its settings
@@ -222,19 +219,18 @@ on_phase :: (message: *Message_Phase, data: *void) {
 $ jacket run --release - trace
 > calc  aarch64-apple-darwin . jaic 0.47.0
 build.jai: wrote bin/calc
-  toolchain              stdlib from checkout
-  build.jai                 62 ms   13%  build script
-    compile                8.8 ms    2%
-    run                     53 ms   11%
-  calc                     426 ms   87%
-    parse                  1.3 ms   <1%
-    type check              14 ms    3%
-    compile-time code      8.1 ms    2%
-    codegen                292 ms   60%  llvm 23.1.7 . 10 threads
-    link                    28 ms    6%  ld 27106.1 (Apple)
-    debug info              83 ms   17%
+  build.jai                 35 ms   11%  build script
+    compile                8.4 ms    3%
+    run                     26 ms    8%
+  calc                     279 ms   89%
+    parse                  0.8 ms   <1%
+    type check             9.5 ms    3%
+    compile-time code      5.1 ms    2%
+    codegen                207 ms   66%  llvm 23.1.7 . 10 threads
+    link                    19 ms    6%  ld 27106.1 (Apple)
+    debug info              38 ms   12%
   output                 bin/calc
-+ built optimized in 0.49 s
++ built optimized in 0.32 s
   running    bin/calc
 calc built with: trace
   2 MULTIPLY 12 -> 24

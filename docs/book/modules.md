@@ -109,13 +109,12 @@ main :: () {
 ```console cwd=../examples/modules/calc
 $ jacket run main.jai
 > calc  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              stdlib from checkout
-  front end                 17 ms   28%
-  prepare output           2.4 ms    4%
-  codegen                   12 ms   21%  cranelift 0.134.4 . 10 threads
-  link                      28 ms   48%  ld 27106.1 (Apple)
+  front end                 13 ms   33%
+  prepare output           1.6 ms    4%
+  codegen                  6.1 ms   16%  cranelift 0.134.4 . 10 threads
+  link                      18 ms   47%  ld 27106.1 (Apple)
   output                 target/out/host/debug/main
-+ built debug [unoptimized] in 0.06 s
++ built debug [unoptimized] in 0.04 s
   running    target/out/host/debug/main
 max(width, height) - min(width, height) = 7
 abs(3 - width) * 2 = 18
@@ -160,9 +159,8 @@ main :: () {
 ```console cwd=../examples/modules/calc
 $ jacket run private.jai
 > calc  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              stdlib from checkout
-  front end                 21 ms  100%
-x failed in front end after 0.32 s  1 error
+  front end                 13 ms  100%
+x failed in front end after 0.20 s  1 error
 
 private.jai:5:15: error[unknown-identifier]: unknown identifier `tokenize`
         tokens := tokenize("1 + 2");
@@ -189,13 +187,12 @@ main :: () {
 ```console cwd=../examples/modules/calc
 $ jacket run tokens.jai
 > calc  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              stdlib from checkout
-  front end                 18 ms   28%
-  prepare output           2.9 ms    5%
-  codegen                   15 ms   23%  cranelift 0.134.4 . 10 threads
-  link                      29 ms   45%  ld 27106.1 (Apple)
+  front end                 13 ms   34%
+  prepare output           1.6 ms    4%
+  codegen                  5.8 ms   15%  cranelift 0.134.4 . 10 threads
+  link                      18 ms   46%  ld 27106.1 (Apple)
   output                 target/out/host/debug/tokens
-+ built debug [unoptimized] in 0.07 s
++ built debug [unoptimized] in 0.04 s
   running    target/out/host/debug/tokens
 NUMBER `2`
 OPERATOR `*`

@@ -9,7 +9,7 @@
     [
       {
         "command": "jacket check",
-        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2maarch64-apple-darwin . jaic 0.47.0\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib, development build\n  \u001b[2mfront end         \u001b[0m   419 ms  \u001b[2m 99%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   3.0 ms  \u001b[2m  1%\u001b[0m\n\u001b[32m+\u001b[0m checked in \u001b[1m0.42 s\u001b[0m"
+        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2maarch64-apple-darwin . jaic 0.47.0\u001b[0m\n  \u001b[2mfront end             \u001b[0m    12 ms  \u001b[2m100%\u001b[0m\n\u001b[32m+\u001b[0m checked in \u001b[1m0.01 s\u001b[0m"
       }
     ],
     [

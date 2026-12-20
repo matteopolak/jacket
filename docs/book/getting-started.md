@@ -101,17 +101,16 @@ That file, `build.jai`, is itself a small Jai program, which the compiler runs w
 ```console cwd=../examples/getting-started/hello
 $ jacket run
 > hello  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              stdlib from checkout
-  build.jai                 29 ms   20%  build script
-    compile                 12 ms    8%
-    run                     17 ms   12%
-  hello                    116 ms   80%
-    parse                  6.1 ms    4%
-    type check              62 ms   43%
-    codegen                 16 ms   11%  cranelift 0.134.4 . 10 threads
-    link                    32 ms   22%  ld 27106.1 (Apple)
+  build.jai                 17 ms   22%  build script
+    compile                7.9 ms   10%
+    run                    9.0 ms   12%
+  hello                     60 ms   78%
+    parse                  0.7 ms    1%
+    type check              35 ms   46%
+    codegen                5.2 ms    7%  cranelift 0.134.4 . 10 threads
+    link                    19 ms   24%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
-+ built debug [unoptimized] in 0.10 s
++ built debug [unoptimized] in 0.06 s
   running    target/out/host/debug/hello
 Hello from hello!
 ```

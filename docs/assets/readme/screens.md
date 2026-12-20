@@ -5,14 +5,13 @@
 ```console cwd=../../examples/readme/users svg=users cache
 $ jacket run users.jai
 ❯ users  aarch64-apple-darwin · jaic 0.47.0
-  toolchain              stdlib from checkout
-  front end                 25 ms   45%
-  compile-time code        0.9 ms    2%
-  prepare output           2.1 ms    4%
-  codegen                  9.3 ms   17%  cranelift 0.134.4 · 10 threads
-  link                      18 ms   33%  ld 27106.1 (Apple)
+  front end                 33 ms   50%
+  compile-time code        1.1 ms    2%
+  prepare output           2.5 ms    4%
+  codegen                   12 ms   18%  cranelift 0.134.4 · 10 threads
+  link                      18 ms   27%  ld 27106.1 (Apple)
   output                 target/out/host/debug/users
-✓ built debug [unoptimized] in 0.06 s
+✓ built debug [unoptimized] in 0.07 s
   running    target/out/host/debug/users
 Ada writes ["Jai", "C"]
 {"name":"Grace","languages":[]}
@@ -31,18 +30,16 @@ $ jacket new hello
 ```console cwd=../../examples/readme/hello svg=run cache
 $ jacket run
 ❯ hello  aarch64-apple-darwin · jaic 0.47.0
-  toolchain              stdlib from checkout
-  build.jai                 34 ms   22%  build script
-    compile                 18 ms   11%
-    run                     16 ms   10%
-  hello                    121 ms   78%
-    parse                  7.2 ms    5%
-    type check              69 ms   44%
-    compile-time code      0.5 ms   <1%
-    codegen                 12 ms    8%  cranelift 0.134.4 · 10 threads
-    link                    33 ms   21%  ld 27106.1 (Apple)
+  build.jai                 17 ms   22%  build script
+    compile                7.8 ms   10%
+    run                    9.2 ms   12%
+  hello                     59 ms   78%
+    parse                  0.8 ms    1%
+    type check              35 ms   46%
+    codegen                5.0 ms    7%  cranelift 0.134.4 · 10 threads
+    link                    19 ms   24%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
-✓ built debug [unoptimized] in 0.11 s
+✓ built debug [unoptimized] in 0.05 s
   running    target/out/host/debug/hello
 Hello from hello!
 ```
@@ -50,6 +47,6 @@ Hello from hello!
 ```console cwd=../../examples/readme/hello svg=test cache
 $ jacket test
 ❯ hello  test · 1 test · 1 threads
-  ✓ greets_by_name               59 ms
+  ✓ greets_by_name               61 ms
 ✓ 1 passed in 0.06 s
 ```

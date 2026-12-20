@@ -43,13 +43,12 @@ runner = "wasmtime {exe}"
 ```console cwd=../examples/targets/wasm/hello cache
 $ jacket run hello.jai --target wasi
 > hello  wasm32-unknown-wasi . jaic 0.47.0
-  toolchain              stdlib from checkout
-  front end                 21 ms   11%
-  prepare output            13 ms    7%
-  codegen                   74 ms   41%  llvm 23.1.7 (fallback: Cranelift does not support the target `wasm32-unknown-wasi` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
-  link                      72 ms   40%  lld 23.1.7
+  front end                 23 ms   19%
+  prepare output           2.1 ms    2%
+  codegen                   65 ms   54%  llvm 23.1.7 (fallback: Cranelift does not support the target `wasm32-unknown-wasi` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
+  link                      31 ms   25%  lld 23.1.7
   output                 target/out/wasi/debug/hello.wasm
-+ built debug [unoptimized] in 0.19 s
++ built debug [unoptimized] in 0.13 s
   running    target/out/wasi/debug/hello.wasm
 Pointers are 32 bits
 ```
@@ -80,14 +79,13 @@ Then build, and run the program on a Raspberry Pi or under QEMU (`qemu-arm -L /u
 ```console cwd=../examples/targets/linux/hello cache
 $ jacket build hello.jai --target armv7-unknown-linux-gnueabihf
 > hello  armv7-unknown-linux-gnueabihf . jaic 0.47.0
-  toolchain              stdlib from checkout
   sysroot                ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (jacket toolchain)
-  front end                 20 ms    7%
-  prepare output           2.1 ms    1%
-  codegen                   44 ms   16%  llvm 23.1.7 (fallback: Cranelift does not support the target `armv7-unknown-linux-gnueabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
-  link                     215 ms   76%  lld 23.1.7 via cc 21.0.0
+  front end                 13 ms   13%
+  prepare output           1.6 ms    2%
+  codegen                   32 ms   34%  llvm 23.1.7 (fallback: Cranelift does not support the target `armv7-unknown-linux-gnueabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
+  link                      48 ms   51%  lld 23.1.7 via cc 21.0.0
   output                 target/out/armv7-unknown-linux-gnueabihf/debug/hello
-+ built debug [unoptimized] in 0.29 s
++ built debug [unoptimized] in 0.10 s
 ```
 
 For x86 on 64-bit x86 Linux, install `gcc-multilib`, build with `--target i686-unknown-linux-gnu`, and run the program directly.
@@ -128,20 +126,19 @@ reset :: () #c_call #no_context { Board.start(main); }
 ```console cwd=../examples/targets/board/blink cache
 $ jacket run hello.jai --target Mps2_An386
 > blink  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              stdlib from checkout
   builtins               compiler-rt 21.1.8 (cached)
   script                 target/out/Mps2_An386/debug/hello.ld
-  hello.jai                 36 ms   27%  build script
-    compile                 13 ms   10%
-    run                     23 ms   18%
-  Target Program            95 ms   73%
-    parse                  3.7 ms    3%
-    type check             4.6 ms    4%
-    compile-time code      2.5 ms    2%
-    codegen                 36 ms   28%  llvm 23.1.7 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
-    link                    48 ms   37%  lld 23.1.7
+  hello.jai                 22 ms   30%  build script
+    compile                8.5 ms   11%
+    run                     14 ms   18%
+  Target Program            52 ms   70%
+    parse                  0.8 ms    1%
+    type check             0.9 ms    1%
+    compile-time code      2.3 ms    3%
+    codegen                 24 ms   32%  llvm 23.1.7 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
+    link                    24 ms   33%  lld 23.1.7
   output                 target/out/Mps2_An386/debug/hello
-+ built debug [unoptimized] in 0.13 s
++ built debug [unoptimized] in 0.08 s
   running    target/out/Mps2_An386/debug/hello
 Hello, world!
 ```
@@ -209,20 +206,19 @@ Cross and bare-metal builds print where each tool came from. Here the [bare-meta
 ```console cwd=../examples/targets/board/blink cache
 $ jacket build hello.jai --target Mps2_An386
 > blink  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              stdlib from checkout
   builtins               compiler-rt 21.1.8 (cached)
   script                 target/out/Mps2_An386/debug/hello.ld
-  hello.jai                 39 ms   27%  build script
-    compile                 19 ms   13%
-    run                     20 ms   14%
-  Target Program           107 ms   73%
-    parse                  3.7 ms    3%
-    type check             2.1 ms    1%
-    compile-time code      2.5 ms    2%
-    codegen                 39 ms   27%  llvm 23.1.7 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
-    link                    59 ms   41%  lld 23.1.7
+  hello.jai                 23 ms   32%  build script
+    compile                9.1 ms   12%
+    run                     14 ms   19%
+  Target Program            50 ms   68%
+    parse                  0.8 ms    1%
+    type check             1.0 ms    1%
+    compile-time code      2.5 ms    3%
+    codegen                 21 ms   29%  llvm 23.1.7 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
+    link                    25 ms   33%  lld 23.1.7
   output                 target/out/Mps2_An386/debug/hello
-+ built debug [unoptimized] in 0.15 s
++ built debug [unoptimized] in 0.08 s
 ```
 
 Builds for your own machine print these lines only with `-v`.
@@ -254,14 +250,13 @@ Two things have no package on most systems: a Linux C library for another CPU (o
 ```console cwd=../examples/targets/linux/hello cache
 $ jacket build hello.jai --target aarch64-unknown-linux-gnu
 > hello  aarch64-unknown-linux-gnu . jaic 0.47.0
-  toolchain              stdlib from checkout
   sysroot                ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)
-  front end                 22 ms   16%
-  prepare output           5.5 ms    4%
-  codegen                   14 ms   10%  cranelift 0.134.4 . 10 threads
-  link                      95 ms   69%  lld 23.1.7 via cc 21.0.0
+  front end                 14 ms   24%
+  prepare output           1.5 ms    3%
+  codegen                  4.6 ms    8%  cranelift 0.134.4 . 10 threads
+  link                      38 ms   65%  lld 23.1.7 via cc 21.0.0
   output                 target/out/aarch64-unknown-linux-gnu/debug/hello
-+ built debug [unoptimized] in 0.14 s
++ built debug [unoptimized] in 0.06 s
 ```
 
 `jacket toolchain check` reports the same for any target without building, here an Arduino Uno with no AVR builtins installed:

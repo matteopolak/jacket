@@ -69,10 +69,8 @@ The comment above `slugify` is its documentation, and the example inside it is a
 ```console cwd=../examples/projects/slugs
 $ jacket check
 > slugs  aarch64-apple-darwin . jaic 0.47.0
-  toolchain          custom stdlib, development build
-  front end            419 ms   99%
-  compile-time code    3.0 ms    1%
-+ checked in 0.42 s
+  front end                 12 ms  100%
++ checked in 0.01 s
 ```
 
 ## Where imports are found

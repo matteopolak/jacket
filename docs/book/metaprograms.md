@@ -144,18 +144,17 @@ The project's `jacket.toml` sets `build.jai` as its entry, so `jacket run` build
 ```console cwd=../examples/metaprograms/calc
 $ jacket run
 > calc  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              stdlib from checkout
-  build.jai                 33 ms   27%  build script
-    compile                 11 ms    9%
-    run                     21 ms   17%
-  calc                      88 ms   73%
-    parse                  3.2 ms    3%
-    type check              15 ms   13%
-    compile-time code      7.8 ms    6%
-    codegen                 14 ms   12%  cranelift 0.134.4 . 10 threads
-    link                    48 ms   40%  ld 27106.1 (Apple)
+  build.jai                 20 ms   34%  build script
+    compile                8.1 ms   14%
+    run                     12 ms   20%
+  calc                      39 ms   66%
+    parse                  0.7 ms    1%
+    type check             8.8 ms   15%
+    compile-time code      5.2 ms    9%
+    codegen                6.2 ms   11%  cranelift 0.134.4 . 10 threads
+    link                    18 ms   30%  ld 27106.1 (Apple)
   output                 calc
-+ built debug [unoptimized] in 0.12 s
++ built debug [unoptimized] in 0.06 s
   running    calc
 max(width, height) - min(width, height) = 7
 abs(3 - width) * 2 = 18
@@ -196,10 +195,9 @@ double :: (args: [] int) -> int {
 ```console cwd=../examples/metaprograms/misnamed/calc
 $ jacket run
 > calc  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              stdlib from checkout
-  build.jai                 15 ms  100%  build script
-    compile                6.7 ms   43%
-    run                    8.7 ms   57%
+  build.jai                 17 ms  100%  build script
+    compile                9.2 ms   55%
+    run                    7.6 ms   45%
 x failed in front end after 0.03 s  1 error
 
 main.jai:422:1: error[metaprogram-report]: `double` is marked @builtin, so its name must start with `builtin_`
