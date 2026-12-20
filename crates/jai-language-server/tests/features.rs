@@ -797,9 +797,12 @@ fn protocol_exposes_the_new_requests() {
     let send = |json: &mut JsonSession, message: serde_json::Value| -> serde_json::Value {
         let out = json.handle_json(&message.to_string()).unwrap();
 
-        out.last().map_or(serde_json::Value::Null, |m| {
-            serde_json::from_str(m).unwrap()
-        })
+        // The answer, not a notification that came with it: the unit cache's log lines are
+        // process-wide, so any session may carry another test's.
+        out.iter()
+            .map(|m| serde_json::from_str::<serde_json::Value>(m).unwrap())
+            .rfind(|m| m["id"] == message["id"])
+            .unwrap_or(serde_json::Value::Null)
     };
     let init = send(
         &mut json,
