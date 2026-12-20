@@ -612,6 +612,18 @@ impl Types {
         }
     }
 
+    /// Whether `size_of` may be asked about `ty`: no struct in it is left without a layout (one
+    /// whose layout failed, a struct that holds itself).
+    pub fn is_laid_out(&self, ty: TypeId) -> bool {
+        match self.kind(ty) {
+            TypeKind::Struct(s) => self.structs[s.0 as usize].layout == LayoutState::Done,
+            TypeKind::Array {
+                elem, ..
+            } => self.is_laid_out(*elem),
+            _ => true,
+        }
+    }
+
     /// Size in bytes. Structs must already be laid out. Saturates instead of overflowing; sema
     /// rejects types larger than `MAX_SIZE` when it lays them out.
     pub fn size_of(&self, ty: TypeId) -> u64 {
