@@ -40,6 +40,55 @@ init_from_file :: (package: *Load_Package, filename: string) -> bool {
     return true;
 }
 
+// Opens the package file `filename` and reads only its header and table of contents. The entries have their
+// names, sizes and `offset_from_start_of_file`, but their `data` stays empty: read each payload from the file
+// when it is needed. `data` of the returned package holds just the table's bytes (the entry names point into
+// them) and is freed by `free_package` (Extensions/Assets). Returns false, logging an error naming the file, with
+// an empty package when the file can't be read or isn't a valid package.
+//
+// ```jai,no_run
+// loaded, pack := load_table_of_contents_only("assets.pack");
+// assert(loaded);
+// entry := pack.entries[0]; // read its payload later, from `entry.offset_from_start_of_file`
+// ```
+// Sources: [@jai-toolbox/assets, module.jai:67]
+load_table_of_contents_only :: (filename: string) -> bool, Load_Package {
+    package: Load_Package;
+    file, opened := Files.file_open(filename);
+
+    if !opened return fail(filename, 0, "unable to read package"), package;
+
+    defer Files.file_close(*file);
+    length, length_ok := Files.file_length(file);
+    if !length_ok return fail(filename, 0, "unable to read package"), package;
+
+    header_bytes, header_read := read_range(file, 0, B.min(length, 64));
+    if !header_read return fail(filename, 0, "unable to read package"), package;
+
+    valid, header := read_header(header_bytes, filename);
+
+    B.free(header_bytes);
+    if !valid return false, package;
+
+    offset := header.table_of_contents_offset;
+    if offset < 64 || offset > length || length - offset <= 64 return fail(filename, offset, "invalid table-of-contents offset"), package;
+
+    table, table_read := read_range(file, offset, length - offset);
+    if !table_read return fail(filename, offset, "unable to read package"), package;
+
+    package.header = header;
+    if !read_table_entries(*package, .{ table.count, table.data }, null, filename, offset) {
+        B.free(table);
+
+        return false, .{};
+    }
+
+    package.data = .{ table.count, table.data };
+    package.owns_data = true;
+
+    return true, package;
+}
+
 #scope_module
 // Reads the table of contents in `data` into `package.entries` and `package.lookup`. With
 // `base_file_data_if_file_is_loaded`, each entry's `data` is set to point into that copy of the
@@ -119,6 +168,26 @@ read_header :: (bytes: string, name: string) -> bool, Package_Header {
     if header.magic != HEADER_MAGIC || header.version > 1 return fail(name, 0, "unknown package signature or version"), .{};
 
     return true, header;
+}
+
+// The `count` bytes of `file` from `offset`, in a new allocation.
+read_range :: (file: Files.File, offset: s64, count: s64) -> string, bool {
+    bytes := B.alloc_string(count);
+    if count == 0 return bytes, true;
+
+    if !Files.file_seek(file, offset, .START) {
+        B.free(bytes);
+        return "", false;
+    }
+
+    read_ok, bytes_read := Files.file_read(file, bytes.data, count);
+
+    if !read_ok || bytes_read != count {
+        B.free(bytes);
+        return "", false;
+    }
+
+    return bytes, true;
 }
 
 fail :: (name: string, offset: s64, message: string) -> bool {

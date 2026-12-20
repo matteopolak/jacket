@@ -2642,6 +2642,7 @@
 {"declaration": "Simple_Package.init_from_file", "key": "katajisto/trueno", "locator": "modules/Simple_Package_Reader/examples/example.jai:36", "tier": "code", "date": "2026-10-25"}
 {"declaration": "Simple_Package.init_from_file", "key": "qiekn/enigmash", "locator": "src/core/package.jai:24", "tier": "code", "date": "2026-10-10"}
 {"declaration": "Simple_Package.init_from_memory", "key": "jai-toolbox/assets", "locator": "module.jai:82", "tier": "code", "date": "2026-10-15"}
+{"declaration": "Simple_Package.load_table_of_contents_only", "key": "jai-toolbox/assets", "locator": "module.jai:67", "tier": "code", "date": "2026-12-20"}
 {"declaration": "Simple_Package.write", "key": "arjenwitteveen/jai-midi", "locator": "platforms/linux.jai:149", "tier": "code", "date": "2026-10-19"}
 {"declaration": "Simple_Package.write", "key": "demonkingswarn/josh", "locator": "main.jai:766", "tier": "code", "date": "2026-11-15"}
 {"declaration": "Simple_Package.write", "key": "jai-toolbox/assets", "locator": "module.jai:296", "tier": "code", "date": "2026-10-15"}
