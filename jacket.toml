@@ -322,6 +322,13 @@ outputs = ["image-conformance/png_cases.jai"]
 before-build = true
 
 [[test.setup]]
+name = "the generated JPEG fixtures"
+run = "tools/conformance/image/generate_jpeg.py"
+mentions = ["fixtures/jpeg/fixtures.jai"]
+outputs = ["image-conformance/jpeg"]
+before-build = true
+
+[[test.setup]]
 name = "the CSV conformance data"
 run = "tools/portable/build_portable.py"
 args = ["data"]

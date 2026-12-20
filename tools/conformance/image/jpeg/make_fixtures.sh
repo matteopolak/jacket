@@ -1,16 +1,18 @@
 #!/bin/sh
-# Regenerates the JPEG test fixtures in this directory: small synthetic pictures encoded with
+# Writes the JPEG test fixtures into OUTPUT_DIR (`jacket test` runs tools/conformance/image/generate_jpeg.py, which builds
+# cjpeg and djpeg and calls this): small synthetic pictures encoded with
 # cjpeg, and the reference decode of each from djpeg (`-dct int`, fancy upsampling) as raw
 # PPM/PGM next to it. The CMYK/YCCK files are assembled from four grayscale scans by hand (cjpeg
 # cannot write them); their references come from djpeg decodes of the planes.
 #
-#     sh stdlib/Extensions/Image/tests/fixtures/jpeg/make_fixtures.sh
+#     sh tools/conformance/image/jpeg/make_fixtures.sh OUTPUT_DIR
 #
 # Needs libjpeg-turbo's cjpeg and djpeg (3.x for the 12-bit, lossless and arithmetic samples)
 # and python3.
 set -eu
 
-here=$(cd "$(dirname "$0")" && pwd)
+tools=$(cd "$(dirname "$0")" && pwd)
+here=$(mkdir -p "$1" && cd "$1" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -198,4 +200,4 @@ PY
 echo "fixtures: $(cat "$here"/*.jpg "$here"/*.ppm "$here"/*.pgm | wc -c | tr -d ' ') bytes"
 
 # Constant DC-only streams and color-hint goldens need no external encoder.
-python3 "$here/generate_headers.py"
+python3 "$tools/generate_headers.py" "$here"

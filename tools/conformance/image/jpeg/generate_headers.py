@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate tiny JPEG color-hint regressions from constant DC-only blocks.
 
-    python3 stdlib/Extensions/Image/tests/fixtures/jpeg/generate_headers.py
+    python3 tools/conformance/image/jpeg/generate_headers.py OUTPUT_DIR
 
 Each component has one block, quantizers are one, and AC is zero. A constant
 sample v therefore has DC 8*(v-128). This fixes the expected pixels without
@@ -10,8 +10,9 @@ using our decoder or requiring an external JPEG encoder.
 
 from pathlib import Path
 import struct
+import sys
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(sys.argv[1]).resolve()
 JFIF = b"JFIF\0\x01\x01\0\0\x01\0\x01\0\0"
 ADOBE = b"Adobe\0\x64\0\0\0\0"
 

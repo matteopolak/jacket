@@ -1,4 +1,4 @@
-// The JPEG fixtures of make_fixtures.sh, read at compile time so that every way of running a
+// The JPEG fixtures that tools/conformance/image/jpeg/make_fixtures.sh writes, read at compile time so that every way of running a
 // test (interpreter, native, wasm) has them without file access. `reference` is the raw
 // PPM/PGM reference (djpeg, or exact constant-DC header cases), or empty for refused inputs.
 
@@ -24,14 +24,21 @@ jpeg_load_fixtures :: () -> [] Jpeg_Fixture {
     for JPEG_FIXTURE_NAMES {
         fixture: Jpeg_Fixture;
         fixture.name = it;
-        fixture.jpeg = jpeg_read_fixture(tprint("%%.jpg", #filepath, it));
-        fixture.reference = jpeg_read_fixture(tprint("%%.ppm", #filepath, it));
-        if !fixture.reference.count fixture.reference = jpeg_read_fixture(tprint("%%.pgm", #filepath, it));
+        fixture.jpeg = jpeg_read_fixture(tprint("%%.jpg", jpeg_fixture_folder(), it));
+        fixture.reference = jpeg_read_fixture(tprint("%%.ppm", jpeg_fixture_folder(), it));
+        if !fixture.reference.count fixture.reference = jpeg_read_fixture(tprint("%%.pgm", jpeg_fixture_folder(), it));
 
         array_add(*fixtures, fixture);
     }
 
     return fixtures;
+}
+
+Jpeg_Env :: #import "Extensions/System";
+
+// Where tools/conformance/image/generate_jpeg.py wrote the files.
+jpeg_fixture_folder :: () -> string {
+    return tprint("%/", Jpeg_Env.output_path("image-conformance/jpeg"));
 }
 
 jpeg_read_fixture :: (path: string) -> string {
