@@ -351,8 +351,10 @@ pub(crate) struct Symbols {
     pub(crate) globals: Vec<DataId>,
     /// Where each global that lives in the shared read-only object sits in it.
     pub(crate) offsets: Vec<Option<u32>>,
-    /// The bytes of the shared object, kept to the point it is defined.
-    merged: std::sync::Mutex<Vec<u8>>,
+    /// The shared objects, in the order their bytes are kept.
+    shared: Vec<DataId>,
+    /// The bytes of each shared object, kept to the point it is defined.
+    merged: std::sync::Mutex<Vec<Vec<u8>>>,
     pub(crate) helpers: HashMap<Helper, FuncId>,
     /// The path of each source file code is located in, as failed checks print it: a C string.
     pub(crate) check_files: Vec<Option<DataId>>,
@@ -559,37 +561,53 @@ impl Symbols {
             .iter()
             .map(|g| g.global.0 as usize)
             .collect();
-        // The shared object is made once at its size, with room for each constant's alignment:
-        // growing it by doubling would hold up to twice the constants.
-        let room: usize = program
+        // The shared objects are made at their size, with room for each constant's alignment:
+        // growing one by doubling would hold up to twice the constants.
+        let mut room: usize = program
             .globals
             .iter()
             .enumerate()
             .filter(|&(i, g)| mergeable(g) && !described.contains(&i))
             .map(|(_, g)| g.init.len() + g.align.max(1) as usize - 1)
             .sum();
-        let mut merged = Vec::with_capacity(room);
-        let shared = if room > 0 {
-            Some(
-                module
-                    .declare_data("jaic.constants", Linkage::Local, false, false)
-                    .map_err(err)?,
-            )
-        } else {
-            None
-        };
+        // Equal objects: the section they are appended to grows by doubling, so a small one
+        // after a large one would hold up to the large one's size again.
+        let limit = room.div_ceil(room.div_ceil(SHARED_LIMIT).max(1));
+        let mut shared: Vec<DataId> = Vec::new();
+        let mut merged: Vec<Vec<u8>> = Vec::new();
 
         for (i, g) in program.globals.iter().enumerate() {
-            if let Some(shared) = shared
-                && mergeable(g)
-                && !described.contains(&i)
-            {
-                merged.resize(merged.len().next_multiple_of(g.align.max(1) as usize), 0);
-                offsets[i] = u32::try_from(merged.len()).ok();
+            if mergeable(g) && !described.contains(&i) {
+                let align = g.align.max(1) as usize;
+                let fits = merged
+                    .last()
+                    .is_some_and(|m| m.len().next_multiple_of(align) + g.init.len() <= limit);
+
+                // A constant that would end past the limit starts the next object, so no offset
+                // in one reaches it.
+                if !fits {
+                    let name = match shared.len() {
+                        0 => "jaic.constants".to_string(),
+                        n => format!("jaic.constants.{n}"),
+                    };
+
+                    shared.push(
+                        module
+                            .declare_data(&name, Linkage::Local, false, false)
+                            .map_err(err)?,
+                    );
+                    merged.push(Vec::with_capacity(room.min(limit.max(g.init.len()))));
+                }
+
+                let bytes = merged.last_mut().expect("an object was just made");
+
+                bytes.resize(bytes.len().next_multiple_of(align), 0);
+                offsets[i] = u32::try_from(bytes.len()).ok();
 
                 if offsets[i].is_some() {
-                    merged.extend_from_slice(&g.init);
-                    globals.push(shared);
+                    room = room.saturating_sub(g.init.len() + align - 1);
+                    bytes.extend_from_slice(&g.init);
+                    globals.push(*shared.last().expect("an object was just made"));
 
                     continue;
                 }
@@ -653,6 +671,7 @@ impl Symbols {
             foreign_sigs,
             globals,
             offsets,
+            shared,
             merged: std::sync::Mutex::new(merged),
             helpers,
             check_files,
@@ -866,20 +885,15 @@ impl Symbols {
 
         // Last: the object grows its section by doubling when something is appended after the
         // largest constant, which would hold up to the size of the constants again.
-        if let Some(&shared) = self
-            .offsets
-            .iter()
-            .position(Option::is_some)
-            .and_then(|first| self.globals.get(first))
-        {
-            let mut d = DataDescription::new();
+        let merged = std::mem::take(
+            &mut *self
+                .merged
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
 
-            let bytes = std::mem::take(
-                &mut *self
-                    .merged
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner),
-            );
+        for (&shared, bytes) in self.shared.iter().zip(merged) {
+            let mut d = DataDescription::new();
 
             d.define(bytes.into_boxed_slice());
             d.set_align(MERGED_ALIGN);
@@ -899,8 +913,13 @@ enum RelocTo {
     Data(DataId, i64),
 }
 
-/// The alignment of the object that holds the constants.
+/// The alignment of the objects that hold the constants.
 const MERGED_ALIGN: u64 = 16;
+
+/// The most a shared object of constants holds, unless one constant is larger and has an object
+/// of its own. A reference to a constant is the object plus its offset, and arm64 macOS keeps
+/// that addend in 24 signed bits (8 MiB): past it the linker reads an address 16 MiB off.
+const SHARED_LIMIT: usize = 6 << 20;
 
 /// Whether `g` is a constant nothing names: bytes read only, with no pointers in them, no export
 /// and no section. Such globals (string literals, mostly) share one data object, so a program

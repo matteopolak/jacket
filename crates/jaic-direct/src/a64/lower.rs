@@ -383,12 +383,13 @@ impl<'p, E: Emit> A64Lower<'p, E> {
         }
     }
 
-    /// The memory operand of `addr` for an access of `width`; builds what does not fit in `S0`
-    /// (and may use `S1`).
     /// `dst = &sym + disp`. A COFF page relocation carries no offset (the object writer refuses
-    /// one), so on Windows the offset is a separate add, through S2 when it needs a register.
+    /// one) and a Mach-O one only 24 signed bits (8 MiB), so there a far offset is a separate
+    /// add, through S2 when it needs a register.
     fn sym_addr(&mut self, dst: Gpr, sym: SymId, disp: i32) {
-        if self.env.target.os == TargetOs::Windows && disp != 0 {
+        let windows = self.env.target.os == TargetOs::Windows;
+
+        if disp != 0 && (windows || !(-(1 << 23)..1 << 23).contains(&disp)) {
             self.e.adrp_add_sym(dst, sym, 0);
             self.add_const_with(dst, dst, i64::from(disp), S2);
         } else {
@@ -396,6 +397,8 @@ impl<'p, E: Emit> A64Lower<'p, E> {
         }
     }
 
+    /// The memory operand of `addr` for an access of `width`; builds what does not fit in `S0`
+    /// (and may use `S1`).
     pub(super) fn mem(&mut self, addr: &Addr, width: Width) -> Mem {
         let mut disp = i64::from(addr.disp);
         let base = match addr.base {

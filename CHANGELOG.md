@@ -34,6 +34,10 @@ Incremental builds in plain folders.
 - Labels inside `show` and `each` branches no longer draw as an ellipsis.
 - `Extensions/UI` text is sharper and evenly spaced, and light text on a dark background keeps its weight.
 
+#### Language and compiler
+
+- macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
+
 #### Tools and editors
 
 - The language server reports an error typed into a build program that ran before, and drops it when removed.

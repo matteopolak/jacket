@@ -92,6 +92,8 @@ mod interp_counters;
 mod interpreter_assertions;
 #[path = "language_contracts.rs"]
 mod language_contracts;
+#[path = "large_data.rs"]
+mod large_data;
 #[path = "llvm_inbounds.rs"]
 mod llvm_inbounds;
 #[path = "llvm_ir_shape.rs"]

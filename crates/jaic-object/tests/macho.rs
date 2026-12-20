@@ -366,6 +366,64 @@ fn a64_relocations_get_addend_entries_and_resolve_calls_in_the_same_section() {
     assert_eq!(word(text, 20) as u32, 0xf940_0021);
 }
 
+/// An arm64 page and page-offset pair against `sym` with `addend`, as the sink is told.
+fn a64_pair(s: &mut dyn ObjectSink<'_>, addend: i64) {
+    let text = s.section(SectionKind::Text, 4);
+    let data = s.section(SectionKind::ReadOnly, 16);
+    let sym = s.symbol("table", Binding::Local, SymKind::Data);
+
+    s.append(text, &[0; 8], 4);
+    s.append(data, &[0; 16], 16);
+    s.define(sym, data, 0, 16);
+    s.reloc(text, 0, RelocKind::A64Page21, RelocTarget::Sym(sym), addend);
+    s.reloc(
+        text,
+        4,
+        RelocKind::A64PageOff12 {
+            scale: 1,
+        },
+        RelocTarget::Sym(sym),
+        addend,
+    );
+}
+
+#[test]
+fn a64_addends_that_fit_24_signed_bits_are_kept_and_larger_ones_are_refused() {
+    use jaic_object::ObjectError as E;
+
+    // `ARM64_RELOC_ADDEND` holds 24 signed bits: the extremes are written as they are.
+    for addend in [(1 << 23) - 1, -(1 << 23)] {
+        let object = write("a64-addend-edge", spec(Machine::A64, None), |s| {
+            a64_pair(s, addend);
+        });
+        let t = read(&object, |_| true);
+        let rels: Vec<_> = t.relocs[TEXT]
+            .iter()
+            .map(|e| (e.off, e.ty, e.target.clone()))
+            .collect();
+        let want = format!("addend:{addend}");
+
+        assert_eq!(
+            rels,
+            [
+                (0, 10, want.clone()),
+                (0, 3, "_table".to_string()),
+                (4, 10, want),
+                (4, 4, "_table".to_string()),
+            ],
+            "{addend}"
+        );
+    }
+
+    // One more would wrap to the other side of the page 16 MiB away: it is an error, never a
+    // wrong address.
+    for addend in [1 << 23, -(1 << 23) - 1, 1 << 24, 9 << 20, 1 << 40] {
+        let e = failure(Machine::A64, |s| a64_pair(s, addend));
+
+        assert!(matches!(e, E::OutOfRange { .. }), "{addend}: {e}");
+    }
+}
+
 #[test]
 fn x64_resolves_pc_relative_references_into_its_own_section() {
     let bytes = write("inplace-x64", spec(Machine::X64, None), |s| {
