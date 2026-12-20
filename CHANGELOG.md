@@ -8,6 +8,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- `Extensions/UI` has `editor_theme`, `small_size` and `caption_size`: the scaled theme and text sizes the editors use.
 - `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
 - `Extensions/UI` has `command_palette`, tree rows with icons and chevrons (`List_Item_Options.icon`, `disclosure`), `file_icon` and `icon_tint`.
 

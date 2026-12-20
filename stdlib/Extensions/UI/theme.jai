@@ -191,6 +191,44 @@ scaled_theme :: (theme: Theme, factor: float) -> Theme {
     return result;
 }
 
+// The size the editors scale the built-in theme by: body text is 14.3 points at zoom 1.
+EDITOR_THEME_SCALE :: 1.1;
+
+// The theme of the editors built on this library: the built-in theme for `mode`, scaled by `EDITOR_THEME_SCALE`.
+//
+// ```jai
+// assert(editor_theme().font_size == EDITOR_THEME_SCALE * default_theme().font_size);
+// ```
+editor_theme :: (mode: Theme_Mode = .DARK) -> Theme {
+    return scaled_theme(default_theme(mode), EDITOR_THEME_SCALE);
+}
+
+// The size of secondary text: a point under body text. It reads the current UI's theme.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// push_ui(*ui);
+// assert(small_size() == theme().font_size - 1);
+// pop_ui();
+// ```
+small_size :: () -> float {
+    return theme().font_size - 1;
+}
+
+// The size of captions and keycaps: two points under body text. It reads the current UI's theme.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// push_ui(*ui);
+// assert(caption_size() == theme().font_size - 2);
+// pop_ui();
+// ```
+caption_size :: () -> float {
+    return theme().font_size - 2;
+}
+
 // Replace the theme of the UI being built. Every binding and paint procedure that read the theme
 // runs again, and nothing else does.
 //
