@@ -145,10 +145,10 @@
     },
     "freetype": {
       "repository": "freetype/freetype",
-      "revision": "28c9638df3886c45ef9ff59c2d2179d627c0301d",
+      "revision": "696b5265ec9a5c8015d5def6ad46b6472446b76a",
       "archive": {
         "url": "https://github.com/freetype/freetype/archive/{revision}.tar.gz",
-        "sha256": "849b07d8cf06a29165c2100f674e8328685c9ff7db32608ce90043572e2ad563",
+        "sha256": "dea7976888676d3ebcc4fc71a1921da2dcc464334cc5918d34866f965b17cb29",
         "root": "freetype-{revision}"
       },
       "license": ["LICENSE.TXT", "docs/FTL.TXT"],
@@ -187,14 +187,14 @@
     },
     "imgui": {
       "repository": "ocornut/imgui",
-      "revision": "23d6ea12104aa5e08583ff18841b27f7a545a328",
+      "revision": "4ae4a14e113feba6235430a2399253a18da67a60",
       "archive": {
         "url": "https://github.com/ocornut/imgui/archive/{revision}.tar.gz",
-        "sha256": "56a4636fb508908b88ac3d068d6244f6d6c4d3027b1711376f322aabff2f3008",
+        "sha256": "99a82a709b0fafa1cb9a8d78c9ddcc7e350ecfc9c9447a3d01313756c983a183",
         "root": "imgui-{revision}"
       },
       "files": {
-        "imgui.h": "9bcf42f243bb022662863a551b3c81c508ac0b86dd44163028bfb9f165226d72"
+        "imgui.h": "da828e86453c7dc54cd9b681b6cef6450727e039d80ee70d75dc481c4314273d"
       },
       "license": ["LICENSE.txt"],
       "latest": {
@@ -229,11 +229,11 @@
     },
     "vulkan_headers": {
       "repository": "KhronosGroup/Vulkan-Headers",
-      "revision": "v1.4.371",
+      "revision": "v1.4.372",
       "version": "^v(.+)$",
       "archive": {
         "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/{revision}",
-        "sha256": "8f420e53af977e012041f73eb30015bdde48445bfa5661a640ba2e977d091c20",
+        "sha256": "836b7b577972bbc7b263a0f42471dae3763f73b1c9936c07995abf53daaaa182",
         "root": "Vulkan-Headers-{version}"
       },
       "latest": {
@@ -346,11 +346,11 @@
     },
     "win32metadata": {
       "repository": "microsoft/win32metadata",
-      "revision": "v71.0.45-preview",
+      "revision": "v71.0.52-preview",
       "version": "^v(.+)$",
       "archive": {
         "url": "https://github.com/microsoft/win32metadata/releases/download/{revision}/Microsoft.Windows.SDK.Win32Metadata.{version}.nupkg",
-        "sha256": "a41c366df498425d7e0eb0a49f26817f905fc920a81263775375da2dd099e0ca"
+        "sha256": "1f1ea98e975ae864619267f4fd8e82b29e58f2658f1057b986a92af2355d1bb6"
       },
       "winmd": "Windows.Win32.winmd",
       "usage": "Which parameters of each Windows function the metadata marks optional; the Windows bindings default the trailing ones to null. The file is read, never bound",
