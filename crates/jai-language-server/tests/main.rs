@@ -44,6 +44,8 @@ mod compile_time_faults;
 mod compile_time_lints;
 #[path = "compile_time_services.rs"]
 mod compile_time_services;
+#[path = "compiler_report_diagnostics.rs"]
+mod compiler_report_diagnostics;
 #[path = "completion_expected_type.rs"]
 mod completion_expected_type;
 #[path = "completion_member_paths.rs"]

@@ -143,15 +143,32 @@ impl Compiler {
                 .map(|loc| self.src.statement_span(loc))
                 .or(site)
                 .unwrap_or(span);
-            let primary = named.unwrap_or(reporter);
-            let mut d = Diagnostic::new(Code::MetaprogramReport, primary, message);
             let same = |a: Span, b: Span| {
                 self.src.same_file(a.file, b.file) && (a.start, a.end) == (b.start, b.end)
             };
+            // A report at no place, or at the call that made it (what `compiler_report`
+            // names when it is given none), is the compile-time run's: an error on the
+            // directive that started the run, with the call as a note.
+            let by_run = site.is_some()
+                && match named {
+                    None => path.is_empty(),
+                    Some(named) => same(named, reporter),
+                };
+            let primary = match (named, site) {
+                (_, Some(site)) if by_run => site,
+                (Some(named), _) => named,
+                (None, _) => reporter,
+            };
+            let message = if by_run {
+                format!("compile-time code reported an error: {message}")
+            } else {
+                message
+            };
+            let mut d = Diagnostic::new(Code::MetaprogramReport, primary, message);
 
-            if named.is_some()
+            if (named.is_some() || by_run)
                 && !same(reporter, primary)
-                && site.is_none_or(|site| !same(reporter, site))
+                && site.is_none_or(|site| by_run || !same(reporter, site))
             {
                 d = d.with_note(reporter, "reported by the metaprogram here");
             } else if named.is_none() && !path.is_empty() {
@@ -160,6 +177,7 @@ impl Compiler {
 
             // (Not when the report is already inside the directive's own line.)
             if let Some(site) = site
+                && !by_run
                 && !(self.src.same_file(site.file, primary.file)
                     && site.start <= primary.start
                     && primary.end <= site.end)

@@ -62,3 +62,28 @@ fn char_without_a_string_keeps_the_directive_text() {
         "{shown}"
     );
 }
+
+#[test]
+fn a_flag_after_a_directive_hovers_as_the_directive() {
+    let uri = DocumentUri::parse("file:///lsp-test/main.jai").unwrap();
+    let mut s = Session::new(Limits::default(), test_support::lsp::lean_environment());
+
+    s.defer_compiles(true);
+    s.open(uri.clone(), 1, "#run,stallable 1;\n".into())
+        .unwrap();
+
+    for character in [1, 4, 5, 6, 12] {
+        let at = Position {
+            line: 0,
+            character,
+        };
+        let hover = s.hover(&uri, at).unwrap().expect("hover");
+
+        assert!(
+            hover.contents.value.contains("Run code at compile time"),
+            "{character}: {}",
+            hover.contents.value
+        );
+        assert_eq!(hover.range.end.character, 14, "{character}");
+    }
+}

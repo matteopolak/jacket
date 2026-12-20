@@ -374,6 +374,40 @@ fn report_inside_a_string_underlines_the_word() {
     );
 }
 
+/// A report that names no place is an error on the `#run` that started the code, and the call
+/// that made it is a note.
+#[test]
+fn an_unlocated_report_is_an_error_on_the_run() {
+    let dir = TempDir::new("report-on-run");
+    let source = dir.join("run.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Compiler\";\nbuild :: () {\n    compiler_report(\"something is wrong\");\n}\n#run,stallable build();\nmain :: () {}\n",
+    )
+    .unwrap();
+    let output = test_support::jaic!()
+        .arg("-check")
+        .arg(&source)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let lines: Vec<&str> = stderr.lines().collect();
+    let at = lines
+        .iter()
+        .position(|l| {
+            l.contains("run.jai:5:1: error[metaprogram-report]: compile-time code reported an error: something is wrong")
+        })
+        .unwrap_or_else(|| panic!("{stderr}"));
+
+    assert_eq!(lines[at + 1].trim(), "#run,stallable build();", "{stderr}");
+    assert!(
+        stderr.contains("run.jai:3:5: note: reported by the metaprogram here"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("started here"), "{stderr}");
+}
+
 #[test]
 fn a_rejected_construct_in_the_program_file_is_an_error_with_a_fix() {
     let dir = TempDir::new("rejected-construct");
