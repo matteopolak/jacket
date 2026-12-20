@@ -330,6 +330,27 @@ the_palette_runs_commands_from_the_keyboard :: (t: *Test) {
 
     expect(find_label(*ui, "Open Folder…") != null);
 
+    // Every command is in the list, which scrolls: the last one is past the lines that show, and the arrow keys reach it.
+    last := EDITOR_COMMANDS[EDITOR_COMMANDS.count - 1].label;
+
+    expect(find_label(*ui, last) == null);
+
+    for 1..EDITOR_COMMANDS.count - 1 send_key(*ui, .ARROW_DOWN);
+
+    frame(*ui);
+    frame(*ui);
+
+    require(find_label(*ui, last) != null);
+    expect_equal(find_label(*ui, last).value, "selected");
+    expect(find_label(*ui, "Open Folder…") == null);
+
+    for 1..EDITOR_COMMANDS.count - 1 send_key(*ui, .ARROW_UP);
+
+    frame(*ui);
+    frame(*ui);
+
+    expect_equal(find_label(*ui, "Open File…").value, "selected");
+
     send_text(*ui, "linenum");
     frame(*ui);
     expect(find_label(*ui, "Open Folder…") == null);

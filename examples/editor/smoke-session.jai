@@ -63,6 +63,9 @@ read_text :: (path: string) -> string {
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     if state == "palette" {
         open_palette(ed);
+        step(ui);
+
+        for 1..14 send_key(ui, .ARROW_DOWN);
     } else if state == "tree-menu" {
         row := find_label(ui, "file ui.jai");
 

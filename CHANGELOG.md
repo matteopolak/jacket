@@ -60,6 +60,7 @@ Incremental builds in plain folders.
 - Labels inside `show` and `each` branches no longer draw as an ellipsis.
 - `Extensions/UI` text is sharper and evenly spaced, and light text on a dark background keeps its weight.
 - A title row marked with `mark_window_drag` zooms the window on a double click; the menu bar has no background.
+- The command palette scrolls through every match, and the arrow and page keys keep the highlight in view.
 
 #### Language and compiler
 

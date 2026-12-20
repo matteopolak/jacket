@@ -110,7 +110,7 @@
         expect(!palette_match("", "a"));
     } @test
 
-    the_line_count_limits_the_list :: () {
+    the_line_count_sets_how_many_lines_show_at_once :: () {
         ui := headless(.{ width = 800, height = 600 });
 
         defer free(*ui);
@@ -123,7 +123,12 @@
         frame(*ui);
 
         expect(find_label(*ui, "Save File") != null);
-        expect(find_label(*ui, "Save All") == null);
+
+        // The third line is in the list but outside the two lines that show.
+        third := find_label(*ui, "Save All");
+        second := find_label(*ui, "Save File");
+
+        expect(third == null || third.clip.h < 1 || third.rect.y >= second.rect.y + second.rect.h);
     } @test
 
     Previewed :: struct {
@@ -184,5 +189,53 @@
         frame(*ui);
         expect(!is_open(palette));
         expect_equal(seen.closed, 1);
+    } @test
+
+    every_match_is_in_a_list_that_scrolls_with_the_highlight :: () {
+        ui := headless(.{ width = 800, height = 600, system_fonts = true });
+
+        defer free(*ui);
+
+        ran: Ran;
+        commands: [..] Palette_Command;
+
+        defer array_free(commands);
+
+        for 0..39 array_add(*commands, .{ label = tprint("Command %", 100 + it), on_run = handler(*ran, (r: *Ran) {
+            r.open += 1;
+        }) });
+
+        frame(*ui);
+        command_palette(*ui, commands, .{ lines = 6 });
+        frame(*ui);
+
+        // Six lines show at once, and the rest are in the list.
+        expect(find_label(*ui, "Command 100") != null);
+        expect(find_label(*ui, "Command 105") != null);
+        expect(find_label(*ui, "Command 139") == null);
+
+        // The highlight walks to the last of them and the list follows it.
+        for 1..39 send_key(*ui, .ARROW_DOWN);
+
+        frame(*ui);
+        frame(*ui);
+
+        last := find_label(*ui, "Command 139");
+
+        require(last != null);
+        expect_equal(last.value, "selected");
+        expect(find_label(*ui, "Command 100") == null);
+
+        send_key(*ui, .PAGE_UP);
+        frame(*ui);
+        frame(*ui);
+
+        expect(find_label(*ui, "Command 133") != null);
+        expect_equal(find_label(*ui, "Command 133").value, "selected");
+
+        send_key(*ui, .ENTER);
+        frame(*ui);
+
+        expect_equal(ran.open, 1);
     } @test
 }

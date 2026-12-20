@@ -69,7 +69,8 @@ palette_match :: (text: string, query: string) -> bool {
 // - ui: the UI to open it in.
 // - commands: the choices, in the order they list. The labels and shortcuts are copied; the handlers' data must outlive
 //   the palette.
-// - options: the prompt, the number of lines and the close handler.
+// - options: the prompt, the number of lines shown at once and the close handler. Every match is in the list, which scrolls; Up,
+//   Down, Page Up and Page Down move the highlight and keep it in view.
 //
 // ```jai
 // ui := headless(.{ width = 800, height = 600 });
@@ -122,8 +123,9 @@ Palette_State :: struct {
     overlay: u64;
     commands: [..] Palette_Command;
     query: Text_Edit;
-    shown: [..] int; // indexes into `commands`, at most `lines` of them
-    lines: int;
+    shown: [..] int; // indexes into `commands`: every one that matches
+    lines: int; // how many show at once; the list scrolls past them
+    list: *Node; // the scrolling list of lines
     selected: *Signal(int);
     revision: *Signal(int); // the list was made again
 }
@@ -179,20 +181,43 @@ build_palette :: (data: *void, overlay: *Overlay) {
 
         focus_node(overlay.ui, field);
 
-        each(state, (state: *Palette_State) -> int {
+        state.list = virtual_list(state, (state: *Palette_State) -> int {
             get(state.revision);
             return state.shown.count;
         }, (state: *Palette_State, index: int) -> u64 {
-            return cast(u64) state.shown[index] * 64 + cast(u64) index;
-        }, palette_row);
+            // The key holds the line's place as well as its command, so a line that moves is built again.
+            return (cast(u64) state.shown[index] << 20) | cast(u64) index;
+        }, palette_row, .{ row_height = palette_row_height(), style = .{ height = palette_row_height() * min(max(state.shown.count, 1), state.lines) } });
+
+        // The list is as tall as its lines, up to `lines` of them.
+        bind(state.list, state, (state: *Palette_State, list: *Node) {
+            get(state.revision);
+
+            style := list.style;
+
+            style.height = palette_row_height() * min(max(state.shown.count, 1), state.lines);
+            set_style(list, style);
+        });
     }
+}
+
+// The height of one line of the list.
+palette_row_height :: () -> float {
+    t := theme();
+
+    return round_half_up(t.font_size * 1.3) + 2 * (t.item_padding + 1);
+}
+
+// Scroll the list just far enough to show the highlighted line.
+keep_selected_in_view :: (state: *Palette_State) {
+    if state.list scroll_to_index(state.list, peek(state.selected));
 }
 
 palette_row :: (state: *Palette_State, item: *Each_Item) {
     row := scoped_new(Palette_Row);
     row.state = state;
-    row.position = cast(int) (item.key % 64);
-    row.command = cast(int) (item.key / 64);
+    row.position = cast(int) (item.key & 0xFFFFF);
+    row.command = cast(int) (item.key >> 20);
 
     command := state.commands[row.command];
     line := begin_container(.HORIZONTAL, .MENU_ITEM, .{ gap = 8, align = .CENTER, padding_x = 8, padding_y = theme().item_padding + 1, radius = theme().radius_small });
@@ -229,7 +254,6 @@ refilter :: (state: *Palette_State) {
     state.shown.count = 0;
 
     for state.commands {
-        if state.shown.count >= state.lines break;
         if palette_match(it.label, contents(*state.query)) array_add(*state.shown, it_index);
     }
 
@@ -269,15 +293,13 @@ palette_key :: (data: *void, overlay: *Overlay, event: Input_Event) -> bool {
         return true;
     }
 
-    if event.key == .ARROW_DOWN {
-        set(state.selected, min(peek(state.selected) + 1, state.shown.count - 1));
-        preview_selected(state);
-        return true;
-    }
+    if event.key == .ARROW_DOWN || event.key == .ARROW_UP || event.key == .PAGE_DOWN || event.key == .PAGE_UP {
+        step := ifx event.key == .ARROW_DOWN then 1 else ifx event.key == .ARROW_UP then -1 else ifx event.key == .PAGE_DOWN then state.lines else -state.lines;
 
-    if event.key == .ARROW_UP {
-        set(state.selected, max(peek(state.selected) - 1, 0));
+        set(state.selected, clamp(peek(state.selected) + step, 0, max(state.shown.count - 1, 0)));
+        keep_selected_in_view(state);
         preview_selected(state);
+
         return true;
     }
 
