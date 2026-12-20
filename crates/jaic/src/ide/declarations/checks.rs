@@ -405,6 +405,12 @@ impl Compiler {
         names: &[String],
     ) -> bool {
         let (span, id) = failed;
+
+        // Most bodies do not name any of them: the text says so before the lookups are read.
+        if !self.ide_mentions(span, names) {
+            return false;
+        }
+
         let looked: Vec<String> = match (id, self.ed.facts()) {
             (Some(id), Some(facts)) => facts
                 .lookups
@@ -429,11 +435,16 @@ impl Compiler {
             return true;
         }
 
-        self.src
-            .sources
-            .snippet(span)
-            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
-            .any(|word| names.iter().any(|n| n == word))
+        let text = self.src.sources.snippet(span);
+
+        // A name that is not in the text at all is not a word of it: searching is cheaper than
+        // splitting a text into words.
+        let near: Vec<&String> = names.iter().filter(|n| text.contains(n.as_str())).collect();
+
+        !near.is_empty()
+            && text
+                .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .any(|word| near.iter().any(|n| n.as_str() == word))
     }
 }
 

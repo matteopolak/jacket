@@ -93,6 +93,27 @@ impl Session {
         (!config.excluded(path)).then_some(config)
     }
 
+    /// `lint_config` for many files: the settings of a folder are read once, into `folders`.
+    pub(crate) fn lint_config_in(
+        &self,
+        path: &Path,
+        folders: &mut jaic::fxhash::HashMap<
+            std::path::PathBuf,
+            Result<Option<Config>, crate::config::Broken>,
+        >,
+    ) -> Option<Config> {
+        let folder = path.parent()?.to_path_buf();
+        let found = folders
+            .entry(folder)
+            .or_insert_with(|| self.find_lint_config(path));
+        let config = match found {
+            Ok(found) => found.clone().unwrap_or_default(),
+            Err(crate::config::Broken) => return None,
+        };
+
+        (!config.excluded(path)).then_some(config)
+    }
+
     fn find_lint_config(&self, path: &Path) -> Result<Option<Config>, crate::config::Broken> {
         let Some(start) = path.parent() else {
             return Ok(None);

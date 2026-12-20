@@ -95,6 +95,7 @@ impl Cache {
 
         taken_back.extend(entry.handed.remove(&id).unwrap_or_default());
         entry.handed.insert(id, replaced.errors.clone());
+        entry.forget_suggestions(&[], true, &[block]);
         settle_replaced(entry, block, &[], replaced.errors, &taken_back);
 
         entry.enriched = None;
@@ -218,6 +219,10 @@ impl Cache {
         });
         edits.text = new_text;
         entry.edits = Some(edits);
+        let mut gone = replaced.spans.clone();
+
+        gone.push(block);
+        entry.forget_suggestions(&replaced.names, replaced.plain, &gone);
         settle_replaced(
             entry,
             block,

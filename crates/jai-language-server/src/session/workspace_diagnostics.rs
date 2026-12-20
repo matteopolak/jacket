@@ -302,11 +302,24 @@ impl Session {
         let mut old = std::mem::take(&mut self.workspace_diagnostics.borrow_mut().unreached);
         let mut now = BTreeMap::new();
         let mut changed = false;
+        let touched = self.index.borrow_mut().take_changed_files();
 
         for path in wanted {
             let Some(uri) = self.client_uri(&path) else {
                 continue;
             };
+
+            // A closed file nothing reported changed since is what it was: it is not read again.
+            if !touched.contains(&path)
+                && self.document(&uri).is_err()
+                && old.get(&path).is_some_and(|kept| kept.syntax.is_some())
+                && let Some(kept) = old.remove(&path)
+            {
+                now.insert(path, kept);
+
+                continue;
+            }
+
             // What the editor shows when the file is open, else what is on disk.
             let text = match self.document(&uri) {
                 Ok(doc) => doc.text.to_string(),
@@ -530,8 +543,11 @@ impl Session {
         let mut groups: BTreeMap<PathBuf, (jailint::config::Config, Vec<PathBuf>)> =
             BTreeMap::new();
 
+        // The settings that apply to a file are its folder's: read once for each folder.
+        let mut folders = jaic::fxhash::HashMap::default();
+
         for path in paths {
-            if let Some(config) = self.lint_config(path) {
+            if let Some(config) = self.lint_config_in(path, &mut folders) {
                 groups
                     .entry(config.root.clone())
                     .or_insert_with(|| (config, Vec::new()))
@@ -633,10 +649,19 @@ impl Session {
             return false;
         };
         let mut state = self.workspace_diagnostics.borrow_mut();
+        let same_reads = state
+            .roots
+            .get(root)
+            .is_some_and(|before| before.dependencies.same_reads(&snapshot.dependencies));
 
         state.roots.insert(root.to_path_buf(), snapshot);
-        // What the programs record decides what none of them reaches.
-        state.unreached_fresh = false;
+
+        // What the programs record decides what none of them reaches: a program that reads the
+        // files and folders it read before reaches the same ones.
+        if !same_reads {
+            state.unreached_fresh = false;
+        }
+
         true
     }
 

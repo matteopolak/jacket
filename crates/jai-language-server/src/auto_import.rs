@@ -139,6 +139,8 @@ pub(crate) struct Index {
     epoch: u64,
     /// Moves on whenever a file's `#load`s are not what the last scan of it saw.
     graph_epoch: u64,
+    /// The files `changed` was called for since `take_changed_files`.
+    changed_files: BTreeSet<PathBuf>,
     loads_dirty: BTreeSet<PathBuf>,
     /// The `#load` paths each file had when it was last scanned.
     loads_seen: HashMap<PathBuf, Vec<String>>,
@@ -169,11 +171,30 @@ pub(crate) struct Index {
     /// The settings read for each config directory, with a hash of the text they were read from.
     /// `None` for a file that does not read or has problems.
     pub(crate) configs: BTreeMap<PathBuf, (u64, Option<Rc<jacket_config::Loaded>>)>,
+    /// What `config::load` answered for a folder, and the `config_epoch` it did: settings files
+    /// are read again only after one may have changed.
+    pub(crate) config_memo: BTreeMap<PathBuf, (u64, ConfigAnswer)>,
+    /// Counts what may have changed a settings file or the view of one (see `config_changed`).
+    pub(crate) config_epoch: u64,
 }
 
+/// What `config::load` found above a folder.
+pub(crate) type ConfigAnswer = Result<Option<Rc<jacket_config::Loaded>>, crate::config::Broken>;
+
 impl Index {
+    /// A settings file, or what the session shows of one, may have changed.
+    pub(crate) fn config_changed(&mut self) {
+        self.config_epoch += 1;
+    }
+
     pub(crate) fn epoch(&self) -> u64 {
         self.epoch
+    }
+
+    /// The files that changed since the last call, for work that keeps what it made of the
+    /// others.
+    pub(crate) fn take_changed_files(&mut self) -> BTreeSet<PathBuf> {
+        std::mem::take(&mut self.changed_files)
     }
 
     /// The settings file `path` does not read: tell the client once per distinct problem, unless
@@ -261,6 +282,12 @@ impl Index {
     /// `path` changed: its scan and the module index it is part of are stale.
     pub(crate) fn changed(&mut self, path: &Path) {
         self.epoch += 1;
+        self.changed_files.insert(path.to_path_buf());
+
+        if path.extension().is_some_and(|e| e == "toml") {
+            self.config_changed();
+        }
+
         self.source_graphs_dirty.insert(path.to_path_buf());
 
         if path.extension().is_some_and(|e| e == "jai") {
@@ -290,6 +317,7 @@ impl Index {
     /// `path` was created or deleted: listings of the folders above it are stale too.
     pub(crate) fn created_or_deleted(&mut self, path: &Path) {
         self.changed(path);
+        self.config_changed();
         self.source_graphs_topology.insert(path.to_path_buf());
         self.warm = false;
         self.warming.clear();

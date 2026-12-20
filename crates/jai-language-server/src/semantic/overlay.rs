@@ -54,6 +54,22 @@ impl Reads {
         self.files.get(path).is_some_and(|read| read.content)
     }
 
+    /// Whether `other` read the same files and listed the same folders, whatever the files said.
+    pub(crate) fn same_reads(&self, other: &Self) -> bool {
+        // Both maps are in path order: the same files are the same keys, in the same places.
+        // Paths are compared as text, not component by component.
+        self.dirs.len() == other.dirs.len()
+            && self.files.len() == other.files.len()
+            && self
+                .dirs
+                .iter()
+                .zip(&other.dirs)
+                .all(|(a, b)| a.as_os_str() == b.as_os_str())
+            && self.files.iter().zip(&other.files).all(|((a, x), (b, y))| {
+                a.as_os_str() == b.as_os_str() && x.content == y.content && x.exists == y.exists
+            })
+    }
+
     /// What the text of `path` said when the compile read it (`meaning_stamp`).
     pub(crate) fn stamp_of(&self, path: &Path) -> Option<u64> {
         self.files.get(path).and_then(|read| read.stamp)

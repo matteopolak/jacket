@@ -23,6 +23,25 @@ pub(crate) fn load(
     index: &mut Index,
     start: &Path,
 ) -> Result<Option<Rc<Loaded>>, Broken> {
+    if let Some((epoch, answer)) = index.config_memo.get(start)
+        && *epoch == index.config_epoch
+    {
+        return answer.clone();
+    }
+
+    let answer = load_now(files, index, start);
+
+    index
+        .config_memo
+        .insert(start.to_path_buf(), (index.config_epoch, answer.clone()));
+    answer
+}
+
+fn load_now(
+    files: &dyn Files,
+    index: &mut Index,
+    start: &Path,
+) -> Result<Option<Rc<Loaded>>, Broken> {
     let Some(location) = jacket_config::locate(files, start) else {
         return Ok(None);
     };

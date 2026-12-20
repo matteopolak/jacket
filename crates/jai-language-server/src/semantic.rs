@@ -298,6 +298,10 @@ pub(crate) struct Analysis {
     /// `errors` with the help worked out when they are rendered (the imports that declare an
     /// unknown name read the standard library, so it waits for the first use).
     enriched: Option<Enriched>,
+    /// What the help of an error or warning was when it was worked out, by the diagnostic and
+    /// the word it names (`Analysis::suggestion`): an edit that declares or takes away a name
+    /// near the word, or makes a type, works it out again (`Analysis::forget_suggestions`).
+    suggested: RefCell<jaic::fxhash::HashMap<SuggestionKey, Suggested>>,
     /// `file`'s answers by the path asked for: canonicalizing every compiled file's path for
     /// each request was a quarter of a hover.
     found: RefCell<BTreeMap<PathBuf, Option<FileId>>>,
@@ -320,6 +324,12 @@ pub(crate) struct Analysis {
 /// What the findings of a file are made from, worked out once for the compile: its errors with
 /// their help, and the warnings no comment silences. Reading a file's suppression comments
 /// lexes and parses it, so each file must be read once, not once per file asked about.
+/// An error or warning, as `Analysis::suggestion` keys the help worked out for it.
+type SuggestionKey = (jaic::diagnostics::Code, jaic::source::Span, String);
+
+/// The word a diagnostic names, and the diagnostic with its help (`None`: it has none).
+type Suggested = (String, Option<jaic::diagnostics::Diagnostic>);
+
 struct Enriched {
     errors: Vec<jaic::diagnostics::Diagnostic>,
     warnings: Vec<jaic::diagnostics::Diagnostic>,

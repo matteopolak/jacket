@@ -497,6 +497,56 @@ impl Analysis {
         Some(self.check_findings_in(file))
     }
 
+    /// `d` with the help of `Compiler::with_name_suggestion`, kept for the next time it is asked
+    /// for as long as nothing it depends on has changed.
+    fn suggestion(
+        &self,
+        d: &jaic::diagnostics::Diagnostic,
+    ) -> Option<jaic::diagnostics::Diagnostic> {
+        // The answering program's names are what the help reads.
+        if !self.others.is_empty() {
+            return self.compiler.with_name_suggestion(d);
+        }
+
+        let key = (d.code, d.span, d.message.clone());
+
+        if let Some((_, known)) = self.suggested.borrow().get(&key) {
+            return known.clone();
+        }
+
+        let made = self.compiler.with_name_suggestion(d);
+        let wanted = self.compiler.src.sources.snippet(d.span).to_string();
+
+        self.suggested
+            .borrow_mut()
+            .insert(key, (wanted, made.clone()));
+        made
+    }
+
+    /// Takes back the help worked out for what an edit changed: whatever it names that lies in
+    /// `replaced`, and, when the edit declared or took away `names` (all of them procedures
+    /// and constants if `plain`, else types and macros too, which decide more than a name), the
+    /// help for a word that is one of them or near one (`jaic::suggest::closest`).
+    pub(crate) fn forget_suggestions(&mut self, names: &[String], plain: bool, replaced: &[Span]) {
+        let mut suggested = self.suggested.borrow_mut();
+
+        if !plain {
+            suggested.clear();
+
+            return;
+        }
+
+        suggested.retain(|(_, span, _), (wanted, _)| {
+            !replaced
+                .iter()
+                .any(|r| r.file == span.file && r.start <= span.start && span.end <= r.end)
+                && !names.iter().any(|name| {
+                    name == wanted
+                        || jaic::suggest::closest(wanted, std::iter::once(name.as_str())).is_some()
+                })
+        });
+    }
+
     fn check_findings_in(&mut self, file: FileId) -> Vec<CheckFinding> {
         if self.enriched.is_none() {
             // The render-time help (similar names, the imports that declare a name) of the
@@ -509,7 +559,7 @@ impl Analysis {
                     let wanted = i < ENRICHED_ERRORS;
 
                     wanted
-                        .then(|| self.compiler.with_name_suggestion(e))
+                        .then(|| self.suggestion(e))
                         .flatten()
                         .unwrap_or_else(|| e.clone())
                 })
@@ -521,11 +571,7 @@ impl Analysis {
                 .warnings
                 .iter()
                 .filter(|w| !silencer.silences(&self.compiler, w))
-                .map(|w| {
-                    self.compiler
-                        .with_name_suggestion(w)
-                        .unwrap_or_else(|| w.clone())
-                })
+                .map(|w| self.suggestion(w).unwrap_or_else(|| w.clone()))
                 .collect();
 
             self.enriched = Some(Enriched {

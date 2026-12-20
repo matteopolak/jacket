@@ -90,6 +90,7 @@ impl Session {
             let saved = on_disk.clone().unwrap_or_else(|| text.clone());
 
             self.saved_configs.insert(uri.clone(), saved);
+            self.index.borrow_mut().config_changed();
 
             // Opening the file the settings were already read from changes nothing; a file
             // that is only in the editor (the browser build) brings settings the lints lack.
@@ -233,6 +234,7 @@ impl Session {
             let changed = self.saved_configs.get(&key) != Some(&text);
 
             self.saved_configs.insert(key.clone(), text);
+            self.index.borrow_mut().config_changed();
             self.file_changed(Path::new(key.path()), false);
 
             if changed {
@@ -275,6 +277,8 @@ impl Session {
             } else {
                 self.saved_configs.remove(&uri);
             }
+
+            self.index.borrow_mut().config_changed();
 
             self.forget_lints();
         }
@@ -356,6 +360,7 @@ impl Session {
         }
 
         if self.lint_configs.remove(uri).is_some() {
+            self.index.borrow_mut().config_changed();
             let saved = self.saved_configs.remove(uri);
 
             // The settings after the close are the file on disk: the same ones the lints were

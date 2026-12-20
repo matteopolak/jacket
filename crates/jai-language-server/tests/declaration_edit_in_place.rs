@@ -447,3 +447,42 @@ fn a_declaration_taken_out_that_a_body_uses_checks_the_program_again() {
     replace(&mut s, &uri, 4, &mended);
     assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
 }
+
+#[test]
+fn the_help_of_an_unknown_name_follows_the_names_declared_since() {
+    let typo = MAIN.replace("twice(21)", "tweice(21)");
+    let dir = project("declaration-help", &[("main.jai", &typo)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    assert!(check_errors(&s, &uri).iter().any(|e| e.contains("tweice")));
+    // The first edit may still compile the program the file belongs to.
+    let mended = typo.replace("a * 2", "a * 3");
+
+    replace(&mut s, &uri, 2, &mended);
+    assert!(check_errors(&s, &uri).iter().any(|e| e.contains("`twice`")));
+
+    let compiled = s.compile_counts().0;
+    // A name nearer to the typo than `twice` is.
+    let pasted = format!("{mended}tweice_ :: (a: s64) -> s64 {{ return a; }}\n");
+
+    replace(&mut s, &uri, 3, &pasted);
+
+    let (fresh, fresh_uri, _) = {
+        let other = project("declaration-help-fresh", &[("main.jai", &pasted)]);
+
+        open_file(&other, "main.jai")
+    };
+
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    assert_eq!(check_errors(&s, &uri), check_errors(&fresh, &fresh_uri));
+    assert!(
+        check_errors(&s, &uri)
+            .iter()
+            .any(|e| e.contains("`tweice_`"))
+    );
+}

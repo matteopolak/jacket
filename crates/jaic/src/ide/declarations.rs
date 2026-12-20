@@ -151,6 +151,12 @@ pub struct DeclarationsEdited {
     /// file or segment) and the range of the text now, narrower than the one asked for when the
     /// declarations at its ends stayed as they were.
     pub placed: Option<(Span, std::ops::Range<usize>)>,
+    /// The names the edit declared or took away.
+    pub names: Vec<String>,
+    /// Every one of them is a procedure or a constant that is not a type, and nothing was made
+    /// again: what is worked out from names beyond these (an enum's members, the namespaces a
+    /// module exports) is as it was.
+    pub plain: bool,
 }
 
 impl Compiler {
@@ -1104,6 +1110,7 @@ impl Compiler {
         }
 
         let stmts_came = stmts.len();
+        let edit_stmts: Vec<Arc<ast::Stmt>> = stmts.iter().cloned().map(Arc::new).collect();
         let mut news = stmts.into_iter().map(Arc::new);
         let mut edits = Vec::new();
 
@@ -1148,6 +1155,14 @@ impl Compiler {
         }
 
         edited.placed = Some((block, range));
+        edited.names = self.ide_names_touched(&edits).1;
+        edited.plain = edited.redeclared == 0
+            && found.iter().all(|&id| {
+                matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if plain_declaration(decl))
+            })
+            && edit_stmts.iter().all(|stmt| {
+                matches!(&stmt.kind, ast::StmtKind::Decl(d) if plain_declaration(d))
+            });
         Ok(edited)
     }
 
@@ -1310,5 +1325,15 @@ impl Compiler {
                 .flat_map(|&id| ide.errors.retract(Owner::Body(id)))
                 .collect();
         }
+    }
+}
+
+/// Whether `decl` is a procedure (not a macro) or a constant or variable that is not a type: its
+/// name is all it adds to what a name's help reads.
+fn plain_declaration(decl: &ast::Decl) -> bool {
+    match decl.value.get_parsed().map(|v| &v.kind) {
+        Some(ast::ExprKind::Proc(lit)) => !lit.header.flags.expand(),
+        Some(ast::ExprKind::Struct(_) | ast::ExprKind::Enum(_)) => false,
+        _ => true,
     }
 }
