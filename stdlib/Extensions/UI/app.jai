@@ -352,14 +352,14 @@ pointer_wait :: (announced: bool, near: bool) -> float64 {
     return POINTER_FAR_SECONDS;
 }
 
+#scope_module
+
 timer_wait :: (ui: *UI_State, now: float64) -> float64 {
     due := next_wake(ui);
     if due <= 0 return IDLE_CHECK_SECONDS;
 
     return max(due - now, 0.001);
 }
-
-#scope_module
 
 clipboard_window: Window_Type;
 

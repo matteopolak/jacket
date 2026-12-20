@@ -660,6 +660,8 @@ trash :: (path: string, trash_folder := "") -> Fs_Failure {
     return move(path, target);
 }
 
+#scope_file
+
 #if OS == .LINUX {
     pad2 :: (value: s64) -> string {
         return ifx value < 10 then tprint("0%", value) else tprint("%", value);

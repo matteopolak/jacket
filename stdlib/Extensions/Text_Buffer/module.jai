@@ -50,6 +50,7 @@ Text_Buffer :: struct {
 // each step they apply the same way.
 Change_Proc :: #type (data: *void, offset: int, removed: int, inserted: int);
 
+// One registered change callback and the `data` it is called with; see `watch_changes`.
 Watcher :: struct {
     data: *void;
     changed: Change_Proc;
@@ -106,10 +107,6 @@ moved_offset :: (position: int, offset: int, removed: int, inserted: int) -> int
     if position < offset + removed return offset;
 
     return position - removed + inserted;
-}
-
-notify_watchers :: (buffer: *Text_Buffer, offset: int, removed: int, inserted: int) {
-    for buffer.watchers it.changed(it.data, offset, removed, inserted);
 }
 
 // Frees everything the buffer owns and leaves it empty.
@@ -435,6 +432,10 @@ find_text :: (buffer: *Text_Buffer, needle: string, from: int = 0) -> int {
 }
 
 #scope_module
+
+notify_watchers :: (buffer: *Text_Buffer, offset: int, removed: int, inserted: int) {
+    for buffer.watchers it.changed(it.data, offset, removed, inserted);
+}
 
 piece_data :: (buffer: *Text_Buffer, piece: Piece) -> *u8 {
     if piece.from_added return buffer.added.data + piece.start;
