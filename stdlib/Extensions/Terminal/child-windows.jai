@@ -38,7 +38,7 @@ open_windows_child :: (shell: string, command: string, cols: int, rows: int, dir
         return result, false;
     }
 
-    process, started := start_on_console(console, line);
+    process, started := start_on_console(console, line, directory);
 
     if !started {
         W.ClosePseudoConsole(console);
@@ -192,7 +192,7 @@ to_wide :: (text: string) -> *u16 {
     return wide;
 }
 
-start_on_console :: (console: W.HPCON, line: *u16) -> W.HANDLE, bool {
+start_on_console :: (console: W.HPCON, line: *u16, directory: string) -> W.HANDLE, bool {
     size: u64;
 
     // The first call only reports how large the attribute list must be, and fails.
