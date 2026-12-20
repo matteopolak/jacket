@@ -9,6 +9,7 @@ Config :: struct @json(default) {
     line_numbers: bool = true;
     layout: string; // the dock's panes, as the dock saves them
     last_root: string;
+    ui_zoom: float = 1; // how big the interface is: 1 is the normal size, see `set_zoom`
 }
 
 config_path :: () -> string {

@@ -686,15 +686,6 @@ contains_palette_item :: (ed: *Editor, label: string) -> bool {
     return false;
 }
 
-zoom_steps_go_to_the_next_step_in_either_direction :: (t: *Test) {
-    expect_equal(stepped_zoom(1.0, true), 1.1);
-    expect_equal(stepped_zoom(1.0, false), 0.9);
-    expect_equal(stepped_zoom(1.05, true), 1.1);
-    expect_equal(stepped_zoom(1.05, false), 1.0);
-    expect_equal(stepped_zoom(2.0, true), 2.0);
-    expect_equal(stepped_zoom(0.8, false), 0.8);
-} @test
-
 editor_idle_frames_do_no_ui_work :: (t: *Test) {
     rig: Editor_Rig;
 

@@ -386,7 +386,7 @@ the_problems_pane_lists_diagnostics_and_a_click_moves_the_caret :: (t: *Test) {
     click(*ui, find_label(*ui, "file a.txt"));
     frame(*ui);
 
-    // The pane is closed until diagnostics arrive, and then opens by itself.
+    // The pane is closed, and stays closed when diagnostics arrive.
     expect(!dock_is_open(ed.dock, "problems"));
 
     doc := active_document(*ed);
@@ -394,6 +394,13 @@ the_problems_pane_lists_diagnostics_and_a_click_moves_the_caret :: (t: *Test) {
     doc.diagnostics, _ = from_json(Json_Value, "[{\"range\":{\"start\":{\"line\":1,\"character\":2},\"end\":{\"line\":1,\"character\":4}},\"severity\":2,\"message\":\"unused name\"}]");
     bump(doc.diagnostics_rev);
     frame(*ui);
+    frame(*ui);
+
+    expect(!dock_is_open(ed.dock, "problems"));
+    expect(find_label(*ui, "1 problem") == null);
+
+    // The counts in the status bar open it.
+    click(*ui, find_label(*ui, "Problems"));
     frame(*ui);
 
     expect(dock_is_open(ed.dock, "problems"));
@@ -935,3 +942,55 @@ find_document_named :: (ed: *Editor, name: string) -> *Document {
 
     return null;
 }
+
+the_zoom_keys_zoom_the_editor_and_are_kept_in_the_configuration :: (t: *Test) {
+    root := temp_dir(t);
+
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    expect_equal(ui_zoom(*ui), 1.0);
+
+    send_key(*ui, cast(Key_Code) #char "=", primary_mods());
+    frame(*ui);
+
+    expect_equal(ui_zoom(*ui), 1.1);
+    expect_equal(ed.config.ui_zoom, 1.1);
+
+    send_key(*ui, cast(Key_Code) #char "-", primary_mods());
+    send_key(*ui, cast(Key_Code) #char "-", primary_mods());
+    frame(*ui);
+
+    expect_equal(ui_zoom(*ui), 0.9);
+
+    send_key(*ui, cast(Key_Code) #char "0", primary_mods());
+    frame(*ui);
+
+    expect_equal(ui_zoom(*ui), 1.0);
+    expect_equal(ed.config.ui_zoom, 1.0);
+
+    // The palette lists the same steps.
+    send_key(*ui, cast(Key_Code) #char "P", primary_mods(true));
+    frame(*ui);
+    send_text(*ui, "zoom");
+    frame(*ui);
+    expect(find_label(*ui, "Zoom In") != null);
+    expect(find_label(*ui, "Zoom Out") != null);
+    send_key(*ui, .ESCAPE);
+    frame(*ui);
+
+    zoom_in(*ed);
+    expect_equal(ui_zoom(*ui), 1.1);
+    zoom_out(*ed);
+    zoom_in(*ed);
+    zoom_in(*ed);
+    expect_equal(ui_zoom(*ui), 1.25);
+    zoom_reset(*ed);
+    expect_equal(ui_zoom(*ui), 1.0);
+} @test

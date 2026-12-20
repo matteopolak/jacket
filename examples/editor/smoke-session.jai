@@ -332,10 +332,12 @@ run_smoke :: (gpu_frame: bool = false) {
     // The configuration survives a round trip.
     ed.config.font_size = 17;
     ed.config.tab_width = 2;
+    ed.config.ui_zoom = 1.25;
     save_config(ed.config, config);
     loaded := load_config(config);
 
-    check(loaded.font_size == 17 && loaded.tab_width == 2, "config round trips through JSON");
+    check(loaded.font_size == 17 && loaded.tab_width == 2 && loaded.ui_zoom == 1.25, "config round trips through JSON");
+    check(load_config(tprint("%/missing.json", root)).ui_zoom == 1, "a config without a zoom is the normal size");
     check(load_config(tprint("%/missing.json", root)).tab_width == 4, "a missing config gives the defaults");
 
     // Native menu models and their routing are tested without opening a menu or dialog.

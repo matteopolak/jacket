@@ -121,4 +121,49 @@
         expect_equal(second.text.scale, 1.0);
         expect_equal(second.size.x, 400.0);
     } @test
+
+    zoom_steps_go_to_the_next_step_in_either_direction :: () {
+        expect_equal(stepped_zoom(1.0, true), 1.1);
+        expect_equal(stepped_zoom(1.0, false), 0.9);
+        expect_equal(stepped_zoom(1.05, true), 1.1);
+        expect_equal(stepped_zoom(1.05, false), 1.0);
+        expect_equal(stepped_zoom(2.0, true), 2.0);
+        expect_equal(stepped_zoom(0.8, false), 0.8);
+        expect_equal(stepped_zoom(5, false), 2.0);
+        expect_equal(stepped_zoom(0.1, true), 0.8);
+    } @test
+
+    zoom_keys_need_the_primary_key_and_no_alt :: () {
+        primary := Modifiers.{ ctrl = true, super = true };
+        with_alt := Modifiers.{ ctrl = true, super = true, alt = true };
+        plain := Modifiers.{};
+
+        zoom, was := zoom_after_key(1.0, cast(Key_Code) #char "=", primary);
+
+        expect(was);
+        expect_equal(zoom, 1.1);
+
+        zoom, was = zoom_after_key(1.0, cast(Key_Code) #char "+", primary);
+        expect(was);
+        expect_equal(zoom, 1.1);
+
+        zoom, was = zoom_after_key(1.1, cast(Key_Code) #char "-", primary);
+        expect(was);
+        expect_equal(zoom, 1.0);
+
+        zoom, was = zoom_after_key(1.5, cast(Key_Code) #char "0", primary);
+        expect(was);
+        expect_equal(zoom, 1.0);
+
+        zoom, was = zoom_after_key(1.5, cast(Key_Code) #char "=", plain);
+        expect(!was);
+        expect_equal(zoom, 1.5);
+
+        zoom, was = zoom_after_key(1.5, cast(Key_Code) #char "=", with_alt);
+        expect(!was);
+
+        zoom, was = zoom_after_key(1.5, cast(Key_Code) #char "A", primary);
+        expect(!was);
+        expect_equal(zoom, 1.5);
+    } @test
 }

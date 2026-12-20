@@ -22,28 +22,6 @@ Editor_Preferences :: struct {
     ZOOM_RESET_TEXT :: "Ctrl+0";
 }
 
-// The sizes Zoom In and Zoom Out step through.
-ZOOM_STEPS :: float.[0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
-
-// The next zoom after `zoom` in the given direction: the nearest step above (`in`) or below it.
-// At the largest or smallest step it stays there.
-//
-// ```jai
-// assert(stepped_zoom(1.0, true) == 1.1);
-// assert(stepped_zoom(1.0, false) == 0.9);
-// assert(stepped_zoom(2.0, true) == 2.0);
-// ```
-stepped_zoom :: (zoom: float, bigger: bool) -> float {
-    if bigger {
-        for ZOOM_STEPS if it > zoom + ZOOM_EPSILON return it;
-        return ZOOM_STEPS[ZOOM_STEPS.count - 1];
-    }
-
-    for < ZOOM_STEPS if it < zoom - ZOOM_EPSILON return it;
-
-    return ZOOM_STEPS[0];
-}
-
 // Sets the zoom, puts it into effect and saves it with the other preferences.
 editor_set_zoom :: (ed: *Editor, zoom: float) {
     ed.preferences.ui_zoom = clamp(zoom, MIN_ZOOM, MAX_ZOOM);
@@ -72,18 +50,11 @@ editor_zoom_reset :: (ed: *Editor) {
 // The zoom shortcuts: the primary key (Cmd on macOS, Ctrl elsewhere) with `+` or `=`, `-` or `0`.
 // Returns whether the key was one.
 zoom_shortcut :: (ed: *Editor, key: Key_Code, mods: Modifiers) -> bool {
-    if !primary_held(mods) || mods.alt return false;
+    zoom, was_zoom := zoom_after_key(ed.preferences.ui_zoom, key, mods);
 
-    if key == {
-        case cast(Key_Code) #char "="; #through;
-        case cast(Key_Code) #char "+"; editor_zoom_in(ed);
-        case cast(Key_Code) #char "-"; #through;
-        case cast(Key_Code) #char "_"; editor_zoom_out(ed);
-        case cast(Key_Code) #char "0"; editor_zoom_reset(ed);
-        case; return false;
-    }
+    if was_zoom editor_set_zoom(ed, zoom);
 
-    return true;
+    return was_zoom;
 }
 
 // Seconds between the editor's frames: the limit for whether the editor has focus. With no limit
@@ -187,6 +158,3 @@ Preferences_Json :: #import "Extensions/Json";
 
 // How often the editor looks for work when vsync paces it: above any common display rate.
 VSYNC_POLL_RATE :: 240;
-
-// Zoom steps closer than this are the same step.
-ZOOM_EPSILON :: 0.001;

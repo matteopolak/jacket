@@ -143,7 +143,6 @@ Editor :: struct {
     terminal: Term.Session; // the integrated terminal's shell and screen
     terminal_started: bool;
     terminal_ended: bool; // its shell exited: the next use starts another
-    problems_shown: int; // how many diagnostics there were when the problems pane last looked
     problems: [..] Problem; // the diagnostics of every open document, listed for the problems pane
 
     language: Lsp.Client;
@@ -220,6 +219,7 @@ open_editor :: (ed: *Editor, ui: *UI_State, root: string, file: string = "", lan
     ed.config = load_config(ed.config_file);
     ed.root = copy_string(root);
     set_theme(saved_theme(ed.config.theme));
+    set_zoom(ui, ed.config.ui_zoom);
     init_state(ed);
 
     ed.watcher_initialized = init(*ed.watcher, on_file_change, ed);

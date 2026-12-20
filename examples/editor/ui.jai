@@ -2,8 +2,8 @@
 // menus, a dock of panes (files, the editor, problems), a status bar, a command palette, and context menus on the tree,
 // the tabs and the text. `build` runs once; what changes afterwards is a signal that a widget reads.
 
-// The layout the editor starts with: the files on the left of the editor. Problems opens at the bottom when it is asked
-// for or when diagnostics appear.
+// The layout the editor starts with: the files on the left of the editor. Problems opens at the bottom only when it is
+// asked for.
 DEFAULT_LAYOUT :: #string END
 {"areas":[{"root":{"axis":"horizontal","ratio":0.2,"first":{"tabs":["files"]},"second":{"tabs":["editor"]}}}]}
 END
@@ -66,17 +66,6 @@ build :: (ed: *Editor) {
 
         build_status_bar(ed);
     }
-
-    // Diagnostics appearing open the problems pane.
-    ed.problems_shown = problem_total(ed);
-
-    effect(ed, (ed: *Editor) {
-        total := problem_total(ed);
-
-        if total > 0 && ed.problems_shown == 0 show_panel(ed, "problems");
-
-        ed.problems_shown = total;
-    });
 }
 
 // Show the terminal, or hide it when it is shown. A first use starts a shell in the project folder.
@@ -289,6 +278,11 @@ fill_view_menu :: (data: *void, items: *[..] Menu_Entry) {
         toggle_pane(ed, "problems");
     }) });
     array_add(items, .{ label = "Terminal", icon = .TERMINAL, shortcut = "Ctrl+`", on_select = handler(ed, toggle_terminal) });
+    array_add(items, menu_separator());
+    array_add(items, .{ label = "Zoom In", icon = .PLUS, shortcut = letter_shortcut(#char "=", false), on_select = handler(ed, zoom_in) });
+    array_add(items, .{ label = "Zoom Out", icon = .MINUS, shortcut = letter_shortcut(#char "-", false), on_select = handler(ed, zoom_out) });
+    array_add(items, .{ label = "Actual Size", shortcut = letter_shortcut(#char "0", false), on_select = handler(ed, zoom_reset) });
+    array_add(items, menu_separator());
     array_add(items, .{ label = "Reset Layout", on_select = handler(ed, reset_layout) });
 }
 
@@ -385,6 +379,15 @@ EDITOR_COMMANDS :: Editor_Command.[
     .{ label = "Trigger Completion", keys = "Ctrl+Space", run = (ed: *Editor) {
         language_request(ed, "textDocument/completion");
     } },
+    .{ label = "Zoom In", icon = .PLUS, letter = #char "=", run = (ed: *Editor) {
+        zoom_in(ed);
+    } },
+    .{ label = "Zoom Out", icon = .MINUS, letter = #char "-", run = (ed: *Editor) {
+        zoom_out(ed);
+    } },
+    .{ label = "Actual Size", letter = #char "0", run = (ed: *Editor) {
+        zoom_reset(ed);
+    } },
     .{ label = "Show Problems", icon = .WARNING, run = (ed: *Editor) {
         dock_select(ed.dock, "problems");
     } },
@@ -427,9 +430,30 @@ open_palette :: (ed: *Editor) {
     command_palette(ed.ui, commands, .{ placeholder = "Type a command", lines = 10 });
 }
 
+// --- Zoom ---
+
+// Make the whole interface this big (1 is the normal size) and keep it in the configuration.
+set_editor_zoom :: (ed: *Editor, zoom: float) {
+    set_zoom(ed.ui, zoom);
+    ed.config.ui_zoom = ui_zoom(ed.ui);
+}
+
+// Zoom In, Zoom Out and Actual Size: the next step up or down, and the normal size.
+zoom_in :: (ed: *Editor) {
+    set_editor_zoom(ed, stepped_zoom(ui_zoom(ed.ui), true));
+}
+
+zoom_out :: (ed: *Editor) {
+    set_editor_zoom(ed, stepped_zoom(ui_zoom(ed.ui), false));
+}
+
+zoom_reset :: (ed: *Editor) {
+    set_editor_zoom(ed, 1);
+}
+
 // --- Shortcuts ---
 
-// Shortcuts that work wherever the focus is: Cmd or Ctrl with S, W, O, F, L, P, and the language keys.
+// Shortcuts that work wherever the focus is: Cmd or Ctrl with S, W, O, F, L, P, the zoom keys (+, -, 0) and the language keys.
 // It sees keys before the focused widget and returns true for the ones it used.
 global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
     ed := cast(*Editor) data;
@@ -437,6 +461,13 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
     if event.kind != .KEY || event.repeat return false;
 
     close_mouse_hover(ed);
+
+    zoom, was_zoom := zoom_after_key(ui_zoom(ui), event.key, event.mods);
+
+    if was_zoom {
+        set_editor_zoom(ed, zoom);
+        return true;
+    }
 
     if primary_held(event.mods) {
         if event.key == {

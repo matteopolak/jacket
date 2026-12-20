@@ -67,6 +67,7 @@ Use Cmd on macOS and Ctrl on Windows/Linux unless stated otherwise.
 | Ctrl+Space | Open completion choices |
 | Shift+P | Command palette |
 | B / Shift+M | Show or hide the file tree / problems |
+| = / - / 0 | Zoom in / zoom out / actual size; the zoom is saved in the configuration |
 | Ctrl+` | Show or hide the terminal |
 | F2 | Rename the symbol at the caret (jailsp), in every file that uses it |
 | Escape | Dismiss popup, palette or path prompt |
@@ -88,7 +89,7 @@ when you rename.
 
 - Every pane is a rounded panel on the window background with a gap between panels: the sidebar a touch lighter, the editor and problems on one surface and the terminal on its own (theme roles `sidebar`, `editor` and `terminal`). Files, the editor, problems and the terminal are panes of a dock. View > Explorer, Problems and
   Terminal, the palette, their shortcuts (Cmd or Ctrl with B, and Shift+M; Ctrl+` for the terminal) and
-  the status bar show and hide them. Problems is closed until diagnostics appear (or you open it); the
+  the status bar show and hide them. Problems opens only when you ask for it; the
   status bar counts errors and warnings and has the terminal button. Drag a pane's tab to move it,
   split a group by dropping on an edge, or pop it out into its own window. The layout is saved in
   the configuration; View > Reset Layout restores it.

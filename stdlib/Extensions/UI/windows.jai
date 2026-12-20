@@ -408,6 +408,63 @@ ui_zoom :: (ui: *UI_State) -> float {
     return root_ui(ui).zoom;
 }
 
+// The zooms Zoom In and Zoom Out step through, smallest first.
+ZOOM_STEPS :: float.[0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
+
+// The step after `zoom`: the nearest one above it (`bigger`) or below it. The largest and smallest
+// steps stay where they are, and a zoom between two steps goes to the one in the chosen direction.
+//
+// - zoom: the current zoom.
+// - bigger: true for Zoom In, false for Zoom Out.
+//
+// ```jai
+// assert(stepped_zoom(1.0, true) == 1.1);
+// assert(stepped_zoom(1.0, false) == 0.9);
+// assert(stepped_zoom(2.0, true) == 2.0);
+// ```
+stepped_zoom :: (zoom: float, bigger: bool) -> float {
+    // Steps closer than this to the zoom are the zoom itself.
+    EPSILON :: 0.001;
+
+    if bigger {
+        for ZOOM_STEPS if it > zoom + EPSILON return it;
+        return ZOOM_STEPS[ZOOM_STEPS.count - 1];
+    }
+
+    for < ZOOM_STEPS if it < zoom - EPSILON return it;
+
+    return ZOOM_STEPS[0];
+}
+
+// The zoom a key press asks for, if it is a zoom shortcut: the primary key (Cmd on macOS, Ctrl
+// elsewhere) with `+` or `=` to zoom in, `-` to zoom out, `0` for the normal size. A key with Alt held
+// is not one. The caller applies the result (with `set_zoom`) and saves it if it keeps one.
+//
+// - zoom: the current zoom.
+// - key, mods: the key event, from `Input_Event`.
+//
+// Returns the new zoom and whether the key was a zoom shortcut; when it was not, the zoom is unchanged.
+//
+// ```jai
+// zoom, was_zoom := zoom_after_key(1.0, xx #char "=", .{ ctrl = true, super = true });
+// assert(was_zoom && zoom == 1.1);
+// _, was_zoom = zoom_after_key(1.0, xx #char "A", .{ ctrl = true, super = true });
+// assert(!was_zoom);
+// ```
+zoom_after_key :: (zoom: float, key: Key_Code, mods: Modifiers) -> float, bool {
+    if !primary_held(mods) || mods.alt return zoom, false;
+
+    if key == {
+        case cast(Key_Code) #char "="; #through;
+        case cast(Key_Code) #char "+"; return stepped_zoom(zoom, true), true;
+        case cast(Key_Code) #char "-"; #through;
+        case cast(Key_Code) #char "_"; return stepped_zoom(zoom, false), true;
+        case cast(Key_Code) #char "0"; return 1, true;
+    }
+
+    return zoom, false;
+}
+
 // Give a window another pixel scale, as when it moves to a monitor with a different one. Its
 // text is laid out and drawn again at the new scale, times the zoom. The app loop calls this when
 // the desktop reports a change; tests call it to simulate one.
