@@ -52,7 +52,7 @@ pub enum DeclarationRefused {
     /// The compile records no editor facts, or the file is not one of its files.
     NotRecorded,
     /// The statement to add is not a declaration (an `#import`, `#if`, `#run`, ... changes more
-    /// than names).
+    /// than names), or the one to remove is inside one (an `#if` arm).
     NotADeclaration,
     /// No declaration of the file is at the span to remove.
     NoSuchDeclaration,
@@ -974,6 +974,25 @@ impl Compiler {
             && Arc::get_mut(tree).is_none()
         {
             return Err(DeclarationRefused::SharedTree);
+        }
+
+        // A declaration that goes must be a statement of the file itself: one inside an `#if`
+        // (or any other statement) is held by that statement's tree, which the edit does not
+        // change.
+        if self
+            .ed
+            .facts()
+            .and_then(|facts| facts.trees.get(&origin))
+            .is_some_and(|tree| {
+                removed.iter().any(|span| {
+                    span.file == origin
+                        && !tree.file.stmts.iter().any(
+                            |stmt| matches!(&stmt.kind, ast::StmtKind::Decl(d) if d.span == *span),
+                        )
+                })
+            })
+        {
+            return Err(DeclarationRefused::NotADeclaration);
         }
 
         // A statement of the block that is not one of the declarations that go (an `#import`, an
