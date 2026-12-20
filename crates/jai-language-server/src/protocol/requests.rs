@@ -519,13 +519,6 @@ impl JsonSession {
             item["documentation"] = json!({ "kind": "markdown", "value": doc });
         }
 
-        if let Some(data) = &data
-            && let Some(detail) = item.get("detail").and_then(Value::as_str)
-            && let Some(scoped) = self.session.completion_scoped_detail(data, detail)
-        {
-            item["detail"] = json!(scoped);
-        }
-
         item
     }
 

@@ -1,5 +1,5 @@
-//! Hover, signature help, completion and the outline show the scope directive in front of a
-//! top-level signature.
+//! Hover, signature help and the outline show the scope directive in front of a top-level
+//! signature; completion details are the plain signature.
 use test_support::lsp::{at, end_of, open, uri};
 
 const PROGRAM: &str = "shown :: (a: int) -> int { return a; }
@@ -63,7 +63,7 @@ fn signature_help_shows_the_scope_directive() {
 }
 
 #[test]
-fn completion_details_show_the_scope_directive() {
+fn completion_details_are_the_plain_signature() {
     let text = format!("{PROGRAM}\nlater :: () {{ sh }}\n");
     let s = open(&text);
     let list = s.completion(&uri(), end_of(&text, "{ sh")).unwrap();
@@ -76,8 +76,8 @@ fn completion_details_show_the_scope_directive() {
             .clone()
     };
 
-    assert_eq!(detail("shown"), "#scope_export (a: int) -> int");
-    assert_eq!(detail("shared"), "#scope_module (a: int) -> int");
+    assert_eq!(detail("shown"), "(a: int) -> int");
+    assert_eq!(detail("shared"), "(a: int) -> int");
 }
 
 #[test]
@@ -108,20 +108,4 @@ fn outline_details_show_the_scope_directive() {
     assert!(detail("hidden").starts_with("#scope_file hidden :: "));
     assert!(detail("main").starts_with("#scope_file main :: "));
     assert!(detail("local").starts_with("local :: "));
-}
-
-#[test]
-fn a_resolved_completion_item_gets_the_directive() {
-    let text = format!("{PROGRAM}\nlater :: () {{ sh }}\n");
-    let s = open(&text);
-    let list = s.completion(&uri(), end_of(&text, "{ sh")).unwrap();
-    let item = list.items.iter().find(|i| i.label == "shared").unwrap();
-    let data = item.data.as_ref().expect("data");
-    let bare = "(a: int) -> int";
-
-    assert_eq!(
-        s.completion_scoped_detail(data, bare).as_deref(),
-        Some("#scope_module (a: int) -> int")
-    );
-    assert_eq!(s.completion_scoped_detail(data, &item.detail), None);
 }

@@ -521,30 +521,6 @@ impl Session {
 
         texts.get(path)?.as_ref()
     }
-
-    /// `detail` with the scope directive of the declaration a completion item stands for in
-    /// front; `None` for a declaration that is not top-level, or when `detail` has one.
-    pub fn completion_scoped_detail(&self, data: &CompletionData, detail: &str) -> Option<String> {
-        self.completion_scoped_detail_in(data, detail, &mut jaic::fxhash::HashMap::default())
-    }
-
-    /// [`Self::completion_scoped_detail`] for the items of one list (see
-    /// [`Self::completion_documentation_in`]).
-    pub(crate) fn completion_scoped_detail_in(
-        &self,
-        data: &CompletionData,
-        detail: &str,
-        texts: &mut jaic::fxhash::HashMap<String, Option<Arc<str>>>,
-    ) -> Option<String> {
-        if detail.starts_with('#') {
-            return None;
-        }
-
-        let text = self.cached_source(&data.path, texts)?;
-        let scope = crate::scope_directive::visibility_at(text, data.declaration?)?;
-
-        Some(crate::scope_directive::prefixed(Some(scope), detail))
-    }
 }
 
 #[cfg(test)]

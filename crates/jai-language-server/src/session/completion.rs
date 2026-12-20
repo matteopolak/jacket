@@ -647,12 +647,6 @@ impl Session {
                 for item in &mut items {
                     if let Some(data) = &item.data {
                         item.documentation = self.completion_documentation_in(data, &mut texts);
-
-                        if let Some(scoped) =
-                            self.completion_scoped_detail_in(data, &item.detail, &mut texts)
-                        {
-                            item.detail = scoped;
-                        }
                     }
                 }
             }
