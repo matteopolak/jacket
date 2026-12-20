@@ -19,8 +19,8 @@ program="${JACKET:-target/release/jacket}"
 jacket="$(cd "$(dirname "$program")" && pwd)/$(basename "$program")"
 status=0
 modes="${MODES:-native interp}"
-needs=()
-[[ -n "${JAIC_TEST_FONT_PATH:-}" ]] && needs=(--needs test_font)
+source "$(dirname "${BASH_SOURCE[0]}")/test_needs.sh"
+needs=(--needs "$(ci_test_needs)")
 [[ -n "${JACKET_GPU:-}" ]] && needs+=(--needs gpu)
 for dir in examples docs/examples/readme/hello; do
   [[ " $modes " == *" native "* ]] && { (cd "$dir" && "$jacket" test -q "${needs[@]}") || status=1; }

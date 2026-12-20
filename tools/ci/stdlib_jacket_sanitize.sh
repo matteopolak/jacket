@@ -6,14 +6,15 @@
 #
 # -O0 keeps every value in memory, so the sanitizers see each access; -O2 is where LLVM acts on
 # undefined behaviour. Tests that open a window or use the clipboard run: Linux gets a virtual
-# display (xvfb-run). The data files some tests read are written first. The exit status is non-zero
-# if any test failed.
+# display (xvfb-run); with JAIC_TEST_FONT_PATH set, the tests that draw text run too. The data files some
+# tests read are written first. The exit status is non-zero if any test failed.
 set -e
 ulimit -c 0
 # The sweep's options (SANITIZER_ENV in tools/differential/jaic_sweep.py): leaks are not reported,
 # every other report stops the program.
 export ASAN_OPTIONS=detect_leaks=0:halt_on_error=1:abort_on_error=0:detect_stack_use_after_return=1:strict_string_checks=1:check_initialization_order=1
 export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
+source "$(dirname "${BASH_SOURCE[0]}")/test_needs.sh"
 level=${1:?usage: stdlib_jacket_sanitize.sh O0|O2 [K/N]}
 share=${2:-1/1}
 jacket=${JACKET:-target/debug/jacket}
@@ -40,4 +41,4 @@ if [[ "$level" == O2 ]]; then
   done < tests/compiler/optimized-modules.txt
 fi
 PYTHONPATH=tools python3 -B tools/portable/build_portable.py data
-"${display[@]}" "$jacket" test -q --needs display --partition "time:$share" --partition-times tools/ci/test-times.json -j 4 "${paths[@]}" -- "-$level" -sanitize address,undefined
+"${display[@]}" "$jacket" test -q --needs "$(ci_test_needs)" --partition "time:$share" --partition-times tools/ci/test-times.json -j 4 "${paths[@]}" -- "-$level" -sanitize address,undefined

@@ -3,9 +3,11 @@
 # tools/ci/coverage-baseline.json: the run fails when a module, or all of them, cover more than 0.5 points fewer
 # lines. The per-module table goes to the job summary. The coverage this run measured is written to
 # target/coverage-baseline.json, to be uploaded or copied over the baseline.
+# The tests that draw text run when JAIC_TEST_FONT_PATH is set, as in the stdlib test legs (tools/ci/test_needs.sh).
 # `--record` measures and writes tools/ci/coverage-baseline.json instead of comparing with it.
 set -e
 ulimit -c 0
+source "$(dirname "${BASH_SOURCE[0]}")/test_needs.sh"
 jacket=target/release/jacket
 baseline=tools/ci/coverage-baseline.json
 display=(env)
@@ -28,4 +30,4 @@ else
 fi
 # A fixed seed: property tests drawing new values each run cover different shrinking and
 # reporting lines, which moved modules such as Testing by more than the allowed 0.5 points.
-"${display[@]}" "$jacket" test -q --seed 1 --needs display "${args[@]}"
+"${display[@]}" "$jacket" test -q --seed 1 --needs "$(ci_test_needs)" "${args[@]}"

@@ -33,8 +33,8 @@ case "${JACKET_TEST_PARTITION:-all}" in
   time:*) partition=(--partition "$JACKET_TEST_PARTITION" --partition-times tools/ci/test-times.json) ;;
   *) partition=(--partition "$JACKET_TEST_PARTITION") ;;
 esac
-needs=display
-[[ -n "${JAIC_TEST_FONT_PATH:-}" ]] && needs+=,test_font
+source "$(dirname "${BASH_SOURCE[0]}")/test_needs.sh"
+needs="$(ci_test_needs)"
 roots=()
 if [[ "${JACKET_TEST_PLATFORM_ONLY:-}" == true ]]; then
   while IFS= read -r module; do roots+=(--path "$module"); done < <(python3 -B tools/ci/platform_modules.py)
