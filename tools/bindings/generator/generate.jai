@@ -824,6 +824,8 @@ MODULES :: Module.[
         bound_paths = .["/usr/include/EGL/", "/usr/include/KHR/"],
         headers = .["@sdk/usr/include/EGL/egl.h", "@sdk/usr/include/EGL/eglext.h"],
         library = "libegl",
+        // The window and buffer types are `Android`'s: the window the app is given must be the one EGL takes.
+        omit = .["ANativeWindow", "AHardwareBuffer"],
         preamble = "#import \"Android\";\nlibegl :: #library,system \"EGL\"; @native(external)",
     },
     .{
