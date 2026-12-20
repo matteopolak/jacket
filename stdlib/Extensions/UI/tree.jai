@@ -113,6 +113,7 @@ Node :: struct {
     wants_hover: bool; // its `on_input` also sees pointer moves while no button is held
     all_buttons: bool; // its `on_input` also sees the right and middle buttons
     scrolls: bool; // a scroll container
+    line_height: float; // points one line of its content takes, which a mouse wheel notch scrolls three of; 0: a line of the interface font
     list: *Virtual; // set on a `virtual_list`: the rows it builds and where they go
     cursor: Cursor_Kind;
     title_inset: bool; // the leading inset of a title bar row, measured from `UI_State.title_insets`

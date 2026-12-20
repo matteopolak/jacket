@@ -59,6 +59,7 @@ terminal_view :: (session: *Term.Session, options: Terminal_Options = .{}) -> *N
     node.paint_data = view;
     node.on_input = .{ terminal_input, view };
     node.takes_wheel = true;
+    node.line_height = view.cell_h;
 
     if options.focus focus_node(ui, node);
 
@@ -158,6 +159,7 @@ Terminal_View :: struct {
     version: *Signal(int); // bumped whenever the grid, selection or scroll position changes; the paint reads it
     tick: *Signal(int); // bumped by the polling timer
     exited: bool;
+    scroll_rest: float; // scrolled rows not yet applied: less than one
     press_cell: int = -1; // the cell the left button went down on, until it is released
 }
 
@@ -233,7 +235,15 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
 
     if event.kind == {
         case .SCROLL;
-            if Term.scroll_view(session, -cast(int) (event.dy / view.cell_h)) touch_terminal(view);
+            // Points add up across events, so a trackpad's small deltas scroll a row once they reach one.
+            view.scroll_rest -= event.dy / view.cell_h;
+
+            rows := cast(int) view.scroll_rest;
+
+            view.scroll_rest -= cast(float) rows;
+
+            if Term.scroll_view(session, rows) touch_terminal(view);
+            else if rows != 0 view.scroll_rest = 0; // already at the end of the history
         case .MOUSE_DOWN;
             if event.button != .LEFT return;
 
@@ -347,6 +357,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
 
     get(view.version); // the grid is not a signal; every change to it bumps this one
     view.cell_w = max(1.0, glyph_advance(*ui.text, #char "M", .{ font = .MONO, size = view.size }));
+    node.line_height = view.cell_h;
 
     push_clip(ui, node.rect);
     defer pop_clip(ui);

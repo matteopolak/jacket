@@ -40,6 +40,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- Scrolling follows one rule: a trackpad moves content by its own points, and a mouse wheel notch scrolls three lines.
 - `terminal_view` selects nothing on a plain click; drag to select, double-click a word, triple-click a row.
 - Text in labels, tabs, menus and rows is centred by its capital letters, so it lines up with icons.
 - `terminal_view` draws in the theme's colours, with padding around the cells.

@@ -254,4 +254,36 @@
         defer free(row.data);
         expect_equal(row, "hello world ");
     } @test
+
+    the_terminal_scrolls_rows_and_keeps_small_deltas :: () {
+        session: Term.Session;
+        session.grid = Term.make_grid(12, 4);
+        defer Term.close_session(*session);
+
+        for 0..39 Term.feed(*session.grid, tprint("row %\r\n", it));
+
+        ui := headless(.{ width = 200, height = 100 });
+
+        defer free(*ui);
+
+        mount(*ui, *session, (s: *Term.Session) {
+            terminal_view(s, .{ font_size = 15 });
+        });
+        frame(*ui);
+        frame(*ui);
+
+        node := find_label(*ui, "terminal");
+        size := terminal_cell_size(node);
+
+        send_mouse_move(*ui, node.rect.x + 20, node.rect.y + 20);
+        send_wheel(*ui, 0, -1);
+        frame(*ui);
+        expect_equal(session.view_back, 3);
+
+        // A trackpad's small deltas add up to a row instead of being dropped.
+        for 1..4 send_scroll(*ui, 0, size.y / 4);
+
+        frame(*ui);
+        expect_equal(session.view_back, 2);
+    } @test
 }

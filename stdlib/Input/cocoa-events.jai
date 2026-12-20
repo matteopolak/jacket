@@ -254,15 +254,24 @@ translate_mac_event :: (native: *void) {
         mac_motion_x -= cast(float64) dx;
         mac_motion_y -= cast(float64) dy;
     } else if type == NS_EVENT_SCROLL_WHEEL {
-        mac_scroll_y += Cocoa.result_message(native, "scrollingDeltaY", float64);
-        mac_scroll_x += Cocoa.result_message(native, "scrollingDeltaX", float64);
+        // A trackpad reports points; a notched wheel reports lines, which count as a 120th of a notch like Windows does.
+        precise := Cocoa.result_message(native, "hasPreciseScrollingDeltas", s8) != 0;
+
+        if precise {
+            mac_scroll_y += Cocoa.result_message(native, "scrollingDeltaY", float64);
+            mac_scroll_x += Cocoa.result_message(native, "scrollingDeltaX", float64);
+        } else {
+            mac_scroll_y += Cocoa.result_message(native, "deltaY", float64) * MAC_WHEEL_NOTCH;
+            mac_scroll_x += Cocoa.result_message(native, "deltaX", float64) * MAC_WHEEL_NOTCH;
+        }
+
         dy := cast(s32) mac_scroll_y;
         dx := cast(s32) mac_scroll_x;
 
         mac_scroll_y -= cast(float64) dy;
         mac_scroll_x -= cast(float64) dx;
-        if dy != 0 emit_mac_wheel(window, dy, false, flags);
-        if dx != 0 emit_mac_wheel(window, dx, true, flags);
+        if dy != 0 emit_mac_wheel(window, dy, false, precise, flags);
+        if dx != 0 emit_mac_wheel(window, dx, true, precise, flags);
     }
 
     if mac_custom_cursor && window {
@@ -283,13 +292,16 @@ disable_mac_cursor_rects :: (window: Window_Type) {
 mac_motion_x, mac_motion_y: float64;
 mac_scroll_x, mac_scroll_y: float64;
 
-emit_mac_wheel :: (window: Window_Type, delta: s32, horizontal: bool, flags: Event.Modifier_Flags) {
+MAC_WHEEL_NOTCH :: 120;
+
+emit_mac_wheel :: (window: Window_Type, delta: s32, horizontal: bool, precise: bool, flags: Event.Modifier_Flags) {
     event: Event;
     event.type = .MOUSE_WHEEL;
     event.window = window;
     event.modifier_flags = flags;
-    event.typical_wheel_delta = 1;
+    event.typical_wheel_delta = cast(s32) ifx precise then 1 else MAC_WHEEL_NOTCH;
     event.wheel_delta = delta;
+    event.wheel_precise = precise;
 
     if horizontal {
         mouse_wheel_delta.horizontal += delta;

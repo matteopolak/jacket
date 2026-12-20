@@ -1257,6 +1257,8 @@ editor_look :: (data: *Editor_Data, node: *Node) {
     style := editor_text_style(ui, data.options);
     metrics := font_metrics(*ui.text, style.font, style.size);
 
+    node.line_height = metrics.line_height;
+
     // A field has the shared input look, with its ring while it is being edited.
     layout: Node_Style;
 

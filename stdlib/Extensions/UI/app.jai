@@ -445,14 +445,23 @@ translate_event :: (ui: *UI_State, event: Event) {
         case .WINDOW;
             if event.window_event_type == .LOST_FOCUS set_focus(ui, null);
         case .MOUSE_WHEEL;
-            #if OS == .MACOS {
-                amount := -cast(float) event.wheel_delta;
-            } else {
-                amount := -cast(float) event.wheel_delta * WHEEL_NOTCH_POINTS / WHEEL_NOTCH_UNITS;
-            }
+            // A trackpad's points move the content by as many points on screen; a notched wheel moves it by lines.
+            amount := -cast(float) event.wheel_delta;
 
-            if event.key_code == .UNKNOWN send_scroll(ui, amount, 0);
-            else send_scroll(ui, 0, amount);
+            if event.wheel_precise {
+                amount /= ui.zoom;
+
+                if event.key_code == .UNKNOWN send_scroll(ui, amount, 0);
+                else send_scroll(ui, 0, amount);
+            } else {
+                scale := cast(float) abs(event.typical_wheel_delta);
+                if scale == 0 scale = 1;
+
+                amount /= scale;
+
+                if event.key_code == .UNKNOWN send_wheel(ui, amount, 0);
+                else send_wheel(ui, 0, amount);
+            }
         case; // Other members deliberately do nothing.
     }
 }
@@ -508,9 +517,5 @@ copy_string_to_temp :: (text: string) -> string {
     return copy_string(text,, temp);
 }
 
-// A wheel notch is 120 units on Windows and Linux; it scrolls this many points.
 IDLE_WAIT_MS: s32 : 4;
 BACKGROUND_WAIT_MS: s32 : 25;
-
-WHEEL_NOTCH_UNITS :: 120.0;
-WHEEL_NOTCH_POINTS :: 40.0;

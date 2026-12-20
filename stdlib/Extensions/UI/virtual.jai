@@ -80,6 +80,7 @@ virtual_list :: (data: *$D, count: (*D) -> int, key: (*D, int) -> u64, row: (*D,
     node := begin_container(.VERTICAL, .SCROLL, style);
     node.scrolls = true;
     node.pointer = true;
+    node.line_height = options.row_height;
     node.list = v;
     end_container(context.ui);
 

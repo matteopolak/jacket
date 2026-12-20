@@ -73,8 +73,9 @@ Input_Event :: struct {
     repeat: bool;
     character: u32;
     mods: Modifiers;
-    dx: float; // scroll amount in points
+    dx: float; // scroll amount in points, or in wheel notches when `notches` is set
     dy: float;
+    notches: bool; // a SCROLL counts notches of a mouse wheel; a handler never sees this, it gets points
     composition: string; // owned by the input queue
     composition_cursor: int = -1;
     commit: bool;
@@ -198,6 +199,31 @@ send_mouse_up :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
 // ```
 send_scroll :: (ui: *UI_State, dx: float, dy: float) {
     array_add(*ui.input.events, .{ kind = .SCROLL, dx = dx, dy = dy });
+}
+
+// Queue turns of a notched mouse wheel. Each notch scrolls `WHEEL_NOTCH_LINES` lines of the widget under the pointer: a text
+// editor's line, a terminal's row, a list's row. Precise deltas from a trackpad go through `send_scroll`.
+//
+// - ui: the UI to queue the event on.
+// - dx: horizontal notches.
+// - dy: vertical notches; positive scrolls the content up (towards its end).
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     for scroll(.{ height = 100 }) {
+//         for 0..29 label(tprint("line %", it));
+//     }
+// });
+// frame(*ui);
+// send_mouse_move(*ui, 50, 50);
+// send_wheel(*ui, 0, 1);
+// frame(*ui);
+// assert(find_role(*ui, .SCROLL).scroll_y > 0);
+// ```
+send_wheel :: (ui: *UI_State, dx: float, dy: float) {
+    array_add(*ui.input.events, .{ kind = .SCROLL, dx = dx, dy = dy, notches = true });
 }
 
 // Queue a key press.
@@ -486,18 +512,39 @@ scroll_at_pointer :: (ui: *UI_State, event: Input_Event) {
     node := hit_test(ui, ui.input.mouse_x, ui.input.mouse_y);
 
     while node {
+        // Notches become points here, by the line height of the node that takes them: the one rule every scroller shares.
+        points := event;
+
+        if event.notches {
+            line := wheel_line_height(ui, node);
+
+            points.dx = event.dx * WHEEL_NOTCH_LINES * line;
+            points.dy = event.dy * WHEEL_NOTCH_LINES * line;
+            points.notches = false;
+        }
+
         if node.on_input.proc && node.takes_wheel {
-            node.on_input.proc(node.on_input.data, ui, node, event);
+            node.on_input.proc(node.on_input.data, ui, node, points);
             return;
         }
 
-        if node.scrolls && can_scroll(node, event.dx, event.dy) {
-            scroll_by(node, event.dx, event.dy);
+        if node.scrolls && can_scroll(node, points.dx, points.dy) {
+            scroll_by(node, points.dx, points.dy);
             return;
         }
 
         node = node.parent;
     }
+}
+
+// Lines one notch of a mouse wheel scrolls.
+WHEEL_NOTCH_LINES :: 3.0;
+
+// The points one line of `node`'s content takes: its own `line_height`, else a line of the interface font.
+wheel_line_height :: (ui: *UI_State, node: *Node) -> float {
+    if node.line_height > 0 return node.line_height;
+
+    return font_metrics(*ui.text, .SANS, theme().font_size).line_height;
 }
 
 // Whether scrolling `node` by (`dx`, `dy`) would move its content.
