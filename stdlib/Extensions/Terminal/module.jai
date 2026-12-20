@@ -55,6 +55,20 @@ Cell :: struct {
     attr: Attr;
 }
 
+// The shape programs ask for with `CSI Ps SP q`; a new grid has a block. `Grid.cursor_blink` says whether it blinks.
+//
+// ```jai
+// g := make_grid(8, 2);
+// defer free_grid(*g);
+// feed(*g, "\x1b[5 q");
+// assert(g.cursor_shape == .BAR && g.cursor_blink);
+// ```
+Cursor_Shape :: enum u8 {
+    BLOCK;
+    UNDERLINE;
+    BAR;
+}
+
 // The screen a parser fills: `rows` lines of `cols` cells, the cursor, the scrollback and the modes the program has
 // set. Make one with [make_grid] and release it with [free_grid].
 Grid :: struct {
@@ -79,6 +93,8 @@ Grid :: struct {
     application_cursor: bool;
     replies: [..] u8;
     cursor_visible: bool = true;
+    cursor_shape: Cursor_Shape;
+    cursor_blink: bool = true;
     wrap_pending: bool;
     parser: Vt.Vt_Parser;
     params: [32] int;

@@ -37,6 +37,11 @@ terminal_action :: (data: *void, action: Vt.Vt_Action) {
 
         g.wrap_pending = false;
     } else if action.kind == .CSI_DISPATCH {
+        if action.intermediates == " " {
+            if byte == #char "q" && action.private_marker == 0 set_cursor_style(g, ifx action.params.count > 0 then action.params[0].value else 0);
+            return;
+        }
+
         if action.intermediates.count != 0 return;
 
         g.params = .{};
@@ -91,6 +96,14 @@ terminal_action :: (data: *void, action: Vt.Vt_Action) {
     }
 }
 
+// DECSCUSR: 0 and 1 are a blinking block, 2 a steady block, 3 and 4 an underline, 5 and 6 a bar (odd values blink).
+set_cursor_style :: (g: *Grid, style: int) {
+    if style < 0 || style > 6 return;
+
+    g.cursor_shape = ifx style <= 2 then Cursor_Shape.BLOCK else ifx style <= 4 then Cursor_Shape.UNDERLINE else Cursor_Shape.BAR;
+    g.cursor_blink = style == 0 || style % 2 == 1;
+}
+
 csi :: (g: *Grid, final: u8) {
     n := max(1, g.params[0]);
 
@@ -105,6 +118,7 @@ csi :: (g: *Grid, final: u8) {
                 if p == 1 g.application_cursor = enabled;
                 if p == 2004 g.bracketed = enabled;
                 if p == 25 g.cursor_visible = enabled;
+                if p == 12 g.cursor_blink = enabled;
 
                 if p == 1049 && enabled != g.alternate {
                     swap(*g.cells, *g.saved);

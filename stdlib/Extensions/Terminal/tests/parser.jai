@@ -165,3 +165,30 @@ cursor_queries_and_delayed_wrap :: () {
     expect_equal(string.{ g.replies.count, g.replies.data }, "\x1b[2;2R\x1b[0n");
     expect(g.application_cursor);
 } @test
+
+cursor_style_follows_decscusr :: () {
+    g := make_grid(8, 2);
+
+    defer free_grid(*g);
+    expect(g.cursor_shape == .BLOCK && g.cursor_blink, "a new cursor is a blinking block");
+    feed(*g, "\x1b[2 q");
+    expect(g.cursor_shape == .BLOCK && !g.cursor_blink);
+    feed(*g, "\x1b[3 q");
+    expect(g.cursor_shape == .UNDERLINE && g.cursor_blink);
+    feed(*g, "\x1b[4 q");
+    expect(g.cursor_shape == .UNDERLINE && !g.cursor_blink);
+    feed(*g, "\x1b[5 q");
+    expect(g.cursor_shape == .BAR && g.cursor_blink);
+    feed(*g, "\x1b[6 q");
+    expect(g.cursor_shape == .BAR && !g.cursor_blink);
+    feed(*g, "\x1b[ q");
+    expect(g.cursor_shape == .BLOCK && g.cursor_blink, "no parameter is the default");
+    feed(*g, "\x1b[9 q");
+    expect(g.cursor_shape == .BLOCK && g.cursor_blink, "an unknown style changes nothing");
+    feed(*g, "\x1b[?12l");
+    expect(!g.cursor_blink);
+    feed(*g, "\x1b[?12h");
+    expect(g.cursor_blink);
+    feed(*g, "ab");
+    expect_equal(g.x, 2);
+} @test
