@@ -39,7 +39,6 @@ apply_dialog_result :: (ed: *Editor, kind: Dialog_Kind, result: Dialog_Result) {
         use_selected_path(ed, kind, result.path);
     } else if result.status == .UNSUPPORTED || result.status == .FAILED {
         set(ed.prompt_kind, kind);
-        set(ed.prompt_mode, .DIALOG);
         set(ed.quick_open_open, true);
         set_contents(*ed.quick_open_path, "");
     }

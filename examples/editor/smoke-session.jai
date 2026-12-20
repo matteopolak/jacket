@@ -59,7 +59,7 @@ read_text :: (path: string) -> string {
     return text;
 }
 
-// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `mouse-hover-text`, `split`, `splits`, `edge-drop`, `terminal` or `prompt`.
+// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `mouse-hover-text`, `split`, `splits`, `edge-drop`, `terminal`, `new-file`, `new-folder`, `new-file-error`, `tree-rename` or `empty-new-file`.
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     if state == "no-file" || state == "no-file-hover" {
         close_active(ed);
@@ -240,12 +240,199 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
             step(ui);
             sleep_milliseconds(15);
         }
-    } else if state == "prompt" {
-        set_target(ed, ed.root, true);
-        begin_new_entry(ed, false);
+    } else if state == "new-file" || state == "new-folder" || state == "new-file-error" {
+        // A name typed in a folder of the tree: the project's `tools` folder when it has one. The error is a name that is taken.
+        folder := tprint("%/tools", ed.root);
+
+        if !Files.is_directory(folder) || state == "new-file-error" folder = ed.root;
+
+        set_target(ed, folder, true);
+        begin_new_entry(ed, state == "new-folder");
+        for 1..4 step(ui);
+
+        if state == "new-file-error" {
+            type(ui, "ui.jai");
+            press(ui, .ENTER);
+        } else type(ui, ifx state == "new-folder" then "assets" else "main_test.jai");
+    } else if state == "tree-rename" {
+        set_target(ed, tprint("%/hover.jai", ed.root), false);
+        begin_rename(ed);
+    } else if state == "empty-new-file" {
+        close_active(ed);
+        for 1..4 step(ui);
+        click(ui, find_label(ui, "New File"));
     }
 
     for 1..6 step(ui);
+}
+
+// A name for a new file or folder, or for a rename, is typed in a row of the file tree.
+check_name_entries :: (ed: *Editor, ui: *UI_State, root: string) {
+    open_before := ed.docs.count;
+    sub := tprint("%/sub", root);
+
+    check(!Files.failed(Files.make_dir(sub)), "a folder for the name entries");
+    write_entire_file(tprint("%/sub/inner.jai", root), "x :: 1;\n");
+    set_target(ed, root, true);
+    begin_new_entry(ed, false);
+    for 1..3 step(ui);
+
+    field := find_role(ui, .TEXT_FIELD);
+
+    check(field != null && ui.focus == field, "New File puts a focused field in the tree");
+    check(find_label(ui, "New file in") == null && !peek(ed.quick_open_open), "New File shows no prompt bar");
+    check(field != null && field.rect.y < find_label(ui, "folder sub").rect.y, "a new entry's row is at the top of the project folder");
+    check(field != null && field.rect.w < 260 && field.rect.h < 40, "the field is compact");
+
+    type(ui, "made.txt");
+    press(ui, .ENTER);
+    for 1..3 step(ui);
+
+    check(file_exists(tprint("%/made.txt", root)), "Enter creates the file");
+    check(ed.entry_mode == .NONE && find_role(ui, .TEXT_FIELD) == null, "the field leaves the tree");
+    check(ed.docs.count == open_before + 1 && ends_with(active_document(ed).path, "made.txt"), "the new file opens");
+    check(find_label(ui, "file made.txt") != null, "the new file is in the tree");
+
+    // Escape and a click elsewhere leave without creating anything.
+    begin_new_entry(ed, false);
+    for 1..3 step(ui);
+
+    type(ui, "never.txt");
+    press(ui, .ESCAPE);
+    for 1..3 step(ui);
+
+    check(ed.entry_mode == .NONE && find_role(ui, .TEXT_FIELD) == null && !file_exists(tprint("%/never.txt", root)), "Escape leaves the name");
+
+    begin_new_entry(ed, false);
+    for 1..3 step(ui);
+
+    type(ui, "never.txt");
+    click(ui, find_label(ui, "file notes.txt"));
+    for 1..3 step(ui);
+
+    check(ed.entry_mode == .NONE && find_role(ui, .TEXT_FIELD) == null && !file_exists(tprint("%/never.txt", root)), "a click elsewhere leaves the name");
+
+    // A name that cannot be used stays in the row, with the reason under it in the error colour.
+    begin_new_entry(ed, false);
+    for 1..3 step(ui);
+
+    type(ui, "notes.txt");
+    press(ui, .ENTER);
+    for 1..3 step(ui);
+
+    message := find_label(ui, "notes.txt already exists");
+
+    field = find_role(ui, .TEXT_FIELD);
+
+    check(message != null && field != null && message.rect.y >= field.rect.y + field.rect.h - 1, "an existing name shows its error under the field");
+    check(message != null && message.text_style.color == ui.theme_cell.value.error, "the error is in the error colour");
+    check(ed.entry_mode == .NEW_FILE && ui.focus == field, "the field stays open to fix the name");
+
+    for 1..9 press(ui, .BACKSPACE);
+
+    type(ui, "a/b");
+    press(ui, .ENTER);
+    for 1..3 step(ui);
+
+    check(find_label(ui, "A name cannot be empty or hold a slash") != null, "a name with a slash is refused");
+    press(ui, .ESCAPE);
+    for 1..3 step(ui);
+
+    // A folder: the row is in the folder, opened, at the top of what it holds.
+    set_target(ed, sub, true);
+    begin_new_entry(ed, true);
+    for 1..3 step(ui);
+
+    field = find_role(ui, .TEXT_FIELD);
+    folder_row := find_label(ui, "folder sub");
+
+    check(field != null && find_label(ui, "file inner.jai") != null, "the folder opens for the new entry");
+    check(field != null && field.rect.y > folder_row.rect.y && field.rect.y < find_label(ui, "file inner.jai").rect.y, "the row is the first of the folder's");
+    check(field != null && field.rect.x > folder_row.rect.x + 10, "the row is indented into the folder");
+    type(ui, "deep");
+    press(ui, .ENTER);
+    for 1..3 step(ui);
+
+    check(Files.is_directory(tprint("%/sub/deep", root)), "Enter creates the folder");
+    check(find_label(ui, "folder deep") != null, "the new folder is in the tree");
+
+    // Rename edits the name in place; a file's name is selected up to its extension.
+    renamed_from := tprint("%/made.txt", root);
+
+    set_target(ed, renamed_from, false);
+    begin_rename(ed);
+    for 1..3 step(ui);
+
+    field = find_role(ui, .TEXT_FIELD);
+    check(field != null && contents(*ed.entry_name) == "made.txt" && selected_text(*ed.entry_name) == "made", "Rename selects the name up to the extension");
+    check(find_label(ui, "file made.txt") == null, "the renamed row is the field");
+    type(ui, "kept");
+    press(ui, .ENTER);
+    for 1..3 step(ui);
+
+    check(!file_exists(renamed_from) && file_exists(tprint("%/kept.txt", root)), "Enter renames the file");
+    check(find_label(ui, "file kept.txt") != null && find_role(ui, .TEXT_FIELD) == null, "the tree shows the new name");
+
+    set_target(ed, tprint("%/kept.txt", root), false);
+    begin_rename(ed);
+    for 1..3 step(ui);
+
+    press(ui, .ESCAPE);
+    for 1..3 step(ui);
+
+    check(file_exists(tprint("%/kept.txt", root)) && find_label(ui, "file kept.txt") != null, "Escape keeps the old name");
+
+    // From a menu: the field keeps the focus after the menu has closed.
+    set_target(ed, root, true);
+    open_tree_menu(ed);
+    for 1..3 step(ui);
+
+    click(ui, find_label(ui, "New Folder…"));
+    for 1..4 step(ui);
+
+    field = find_role(ui, .TEXT_FIELD);
+    check(ed.entry_mode == .NEW_FOLDER && field != null && ui.focus == field, "New Folder from the tree menu keeps a focused field");
+    press(ui, .ESCAPE);
+    for 1..3 step(ui);
+
+    open_palette(ed);
+    for 1..3 step(ui);
+
+    type(ui, "New File");
+    press(ui, .ENTER);
+    for 1..4 step(ui);
+
+    field = find_role(ui, .TEXT_FIELD);
+    check(ed.entry_mode == .NEW_FILE && field != null && ui.focus == field, "New File from the palette keeps a focused field");
+    press(ui, .ESCAPE);
+    for 1..3 step(ui);
+
+    check(ed.entry_mode == .NONE, "Escape leaves the palette's new file");
+
+    // A row far out of view is scrolled to.
+    wide := tprint("%/wide", root);
+
+    check(!Files.failed(Files.make_dir(wide)), "a folder with many files");
+    for 0..119 write_entire_file(tprint("%/f%.txt", wide, it + 1000), "");
+
+    mark_tree_dirty(ed);
+    set_target(ed, wide, true);
+    toggle_directory(ed, wide);
+    for 1..3 step(ui);
+
+    scroll_content(ed.tree_list, 0, 100000);
+    for 1..3 step(ui);
+
+    check(find_label(ui, "file f1000.txt") == null && find_label(ui, "file f1119.txt") != null, "the tree is scrolled away from the folder's first row");
+    begin_new_entry(ed, false);
+    for 1..6 step(ui);
+
+    field = find_role(ui, .TEXT_FIELD);
+    check(field != null && field.rect.y >= ed.tree_list.rect.y && field.rect.y + field.rect.h <= ed.tree_list.rect.y + ed.tree_list.rect.h, "a new entry's row scrolls into view");
+    press(ui, .ESCAPE);
+    for 1..3 step(ui);
+
+    for 1..ed.docs.count - open_before close_active(ed);
 }
 
 run_smoke :: (gpu_frame: bool = false) {
@@ -384,6 +571,8 @@ run_smoke :: (gpu_frame: bool = false) {
     mark_tree_dirty(*ed);
     step(*ui);
     check(find_label(*ui, "file later.jai") != null, "new file shows in the tree");
+
+    check_name_entries(*ed, *ui, root);
 
     // The configuration survives a round trip.
     ed.config.font_size = 17;

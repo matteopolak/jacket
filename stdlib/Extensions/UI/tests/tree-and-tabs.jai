@@ -248,6 +248,146 @@
         return baseline - capital / 2;
     }
 
+    // A tree whose second row is a name being typed: "src", the field (inside src), "main.jai".
+    Naming :: struct {
+        edit: Text_Edit;
+        error: string;
+        submitted: int;
+        cancelled: int;
+        clicked: int;
+    }
+
+    start_naming :: (ui: *UI_State, naming: *Naming) {
+        mount(ui, naming, (n: *Naming) {
+            model := Tree_Model.{ data = n };
+
+            model.count = (data: *void) -> int {
+                return 3;
+            };
+
+            model.item = (data: *void, index: int) -> Tree_Item {
+                n := cast(*Naming) data;
+
+                if index == 1 return .{ key = 99, depth = 1, icon = .FILE, edit = *n.edit, error = n.error };
+                if index == 0 return .{ key = 1, label = "src", description = "folder", icon = .FOLDER, expandable = true };
+
+                return .{ key = 3, label = "main.jai", description = "file", depth = 1, icon = .FILE };
+            };
+
+            model.activate = (data: *void, key: u64, on_chevron: bool) {
+                n := cast(*Naming) data;
+                n.clicked += 1;
+            };
+
+            model.submit = (data: *void, key: u64) {
+                n := cast(*Naming) data;
+                n.submitted += 1;
+            };
+
+            model.cancel = (data: *void, key: u64) {
+                n := cast(*Naming) data;
+                n.cancelled += 1;
+            };
+
+            tree_view(model);
+        });
+    }
+
+    an_editing_row_holds_a_field_between_its_neighbours :: () {
+        ui := headless(.{ width = 300, height = 200 });
+
+        defer free(*ui);
+
+        naming: Naming;
+
+        defer free(*naming.edit);
+
+        start_naming(*ui, *naming);
+        frame(*ui);
+        frame(*ui);
+
+        field := find_role(*ui, .TEXT_FIELD);
+        folder := find_label(*ui, "folder src");
+        file := find_label(*ui, "file main.jai");
+
+        expect(field != null);
+        expect(ui.focus == field);
+        expect(field.rect.y >= folder.rect.y + folder.rect.h - 1);
+        expect(field.rect.y + field.rect.h <= file.rect.y + 1);
+
+        // The field sits inside the folder: right of the folder's own icon.
+        expect(field.rect.x > folder.rect.x + 14);
+    } @test
+
+    enter_submits_and_escape_cancels_an_editing_row :: () {
+        ui := headless(.{ width = 300, height = 200 });
+
+        defer free(*ui);
+
+        naming: Naming;
+
+        defer free(*naming.edit);
+
+        start_naming(*ui, *naming);
+        frame(*ui);
+        frame(*ui);
+
+        send_text(*ui, "new.jai");
+        frame(*ui);
+        expect(contents(*naming.edit) == "new.jai");
+        expect(naming.submitted == 0 && naming.cancelled == 0);
+
+        send_key(*ui, .ENTER);
+        frame(*ui);
+        expect(naming.submitted == 1 && naming.cancelled == 0);
+
+        send_key(*ui, .ESCAPE);
+        frame(*ui);
+        expect(naming.submitted == 1 && naming.cancelled == 1);
+    } @test
+
+    clicking_away_cancels_an_editing_row :: () {
+        ui := headless(.{ width = 300, height = 200 });
+
+        defer free(*ui);
+
+        naming: Naming;
+
+        defer free(*naming.edit);
+
+        start_naming(*ui, *naming);
+        frame(*ui);
+        frame(*ui);
+
+        click(*ui, find_label(*ui, "file main.jai"));
+        frame(*ui);
+
+        expect(naming.cancelled == 1 && naming.submitted == 0);
+        expect(naming.clicked == 1);
+    } @test
+
+    an_editing_rows_error_shows_under_its_field_in_the_error_colour :: () {
+        ui := headless(.{ width = 300, height = 200 });
+
+        defer free(*ui);
+
+        naming: Naming;
+
+        defer free(*naming.edit);
+
+        naming.error = "main.jai already exists";
+        start_naming(*ui, *naming);
+        frame(*ui);
+        frame(*ui);
+
+        field := find_role(*ui, .TEXT_FIELD);
+        message := find_label(*ui, "main.jai already exists");
+
+        expect(message != null);
+        expect(message.rect.y >= field.rect.y + field.rect.h - 1);
+        expect(message.text_style.color == ui.theme_cell.value.error);
+    } @test
+
     text_is_centred_on_its_row_and_its_icon :: () {
         ui := headless(.{ width = 300, height = 200, system_fonts = true });
 

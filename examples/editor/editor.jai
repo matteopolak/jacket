@@ -84,6 +84,7 @@ Tree_Entry :: struct {
     name: string;
     depth: int;
     is_directory: bool;
+    editing: bool; // not an entry: the row where a name is being typed (a new entry, or the renamed one)
 }
 
 // The most editor groups open at once.
@@ -122,7 +123,8 @@ Editor :: struct {
     search_rev: *Signal(int); // the matches were found again
     quick_open_open: *Signal(bool);
     prompt_kind: *Signal(Dialog_Kind);
-    prompt_mode: *Signal(Prompt_Mode); // what the prompt asks for
+    entry_error: *Signal(string); // what is wrong with the name being typed in the tree; empty for nothing
+    entry_rev: *Signal(int); // a name entry began: the tree shows its row
     popup_rev: *Signal(int); // the hover or completion popups changed
     filter_rev: *Signal(int); // the completion filter changed
     tick: *Signal(int); // the language server or the watcher started, stopped or changed state: what shows them draws again
@@ -139,6 +141,11 @@ Editor :: struct {
     search_error: string;
 
     quick_open_path: Text_Edit;
+    entry_mode: Entry_Mode; // the name being typed in the tree, if any
+    entry_name: Text_Edit;
+    entry_folder: string; // the folder the new entry goes in, or that holds the renamed one
+    entry_key: u64; // names the editing row in the tree
+    tree_list: *Node; // the file tree's list, to scroll it
     target_path: string; // the file or folder a context menu or the prompt acts on
     target_directory: bool;
     trash_folder: string; // where deleted files go; empty is the system's trash (tests name a folder)
@@ -195,7 +202,8 @@ init_state :: (ed: *Editor) {
     ed.search_rev = signal(0);
     ed.quick_open_open = signal(false);
     ed.prompt_kind = signal(Dialog_Kind.OPEN);
-    ed.prompt_mode = signal(Prompt_Mode.DIALOG);
+    ed.entry_error = signal("");
+    ed.entry_rev = signal(0);
     ed.popup_rev = signal(0);
     ed.filter_rev = signal(0);
     ed.tick = signal(0);
@@ -288,6 +296,8 @@ close_editor :: (ed: *Editor) {
     free(ed.target_path.data);
     free(*ed.search_query);
     free(*ed.quick_open_path);
+    free(*ed.entry_name);
+    free(ed.entry_folder.data);
     free(ed.config_file.data);
     free(ed.root.data);
     free(ed.search_error.data);
@@ -1099,8 +1109,23 @@ list_directory :: (ed: *Editor, directory: string, depth: int) {
     visit_files(directory, false, *found, collect_entry, true, true, false, false);
     quick_sort(found, compare_entries);
 
+    // A new entry's name is typed at the top of its folder.
+    if (ed.entry_mode == .NEW_FILE || ed.entry_mode == .NEW_FOLDER) && directory == ed.entry_folder {
+        array_add(*ed.tree, .{ depth = depth, is_directory = ed.entry_mode == .NEW_FOLDER, editing = true });
+    }
+
     for found {
         entry := it;
+
+        // The renamed entry's name is typed where it was; what a renamed folder holds stays below it.
+        if ed.entry_mode == .RENAME && entry.path == ed.target_path {
+            array_add(*ed.tree, .{ depth = depth, is_directory = entry.is_directory, editing = true });
+
+            if entry.is_directory && is_expanded(ed, entry.path) list_directory(ed, entry.path, depth + 1);
+
+            continue;
+        }
+
         entry.path = copy_string(entry.path);
         entry.name = copy_string(entry.name);
         entry.depth = depth;

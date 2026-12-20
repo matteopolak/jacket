@@ -111,6 +111,7 @@ Editor_Options :: struct {
     tab_width: int = 4;
     on_change: Handler; // runs after the user's typing, pasting or undo changed the text
     on_submit: Handler; // runs when Enter is pressed in a text field
+    compact: bool; // a field for a row of a list: a little padding, as tall as the row
     single_line: bool; // behave as a field: Enter submits and line breaks are refused; `text_field` sets it
 }
 
@@ -1453,8 +1454,10 @@ editor_look :: (data: *Editor_Data, node: *Node) {
         node.animated = true;
         layout = input_appearance(node, editing = true);
         layout.padding_x = t.padding;
-        layout.padding_y = t.field_padding;
-        layout.height = metrics.line_height + 2 * t.field_padding;
+        pad := ifx data.options.compact then 3.0 else t.field_padding;
+
+        layout.padding_y = pad;
+        layout.height = metrics.line_height + 2 * pad;
         layout.min_width = FIELD_MIN_WIDTH;
     } else {
         layout.background = t.editor_surface;

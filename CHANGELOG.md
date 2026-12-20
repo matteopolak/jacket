@@ -12,6 +12,7 @@ Incremental builds in plain folders.
 
 - `Extensions/UI` has `empty_state` and `empty_note`: a title above clickable, keyboard-reachable action rows with shortcuts.
 - `Extensions/UI` has `tree_view` and `tab_strip`.
+- `Extensions/UI` `tree_view` rows can hold a name being typed (`Tree_Item.edit`), with an inline error.
 - `Extensions/UI` labels can wrap (`Text_Options.wrap_width`), and the editor's hover popups wrap long messages.
 - The `Extensions/UI` text editor has scrollbars that fade, drag and page, with ticks for diagnostics.
 - `Extensions/Desktop` has `wait_for_events`, which sleeps until an event or a timeout on macOS, Windows and Linux.

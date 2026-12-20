@@ -4,15 +4,15 @@
 Fs :: #import "Extensions/File";
 System :: #import "Extensions/System";
 
-// What a prompt (the bar under the title) asks for.
-Prompt_Mode :: enum u8 {
-    DIALOG; // a path for the open and save dialogs' fallback
+// What the name typed in the file tree is for.
+Entry_Mode :: enum u8 {
+    NONE;
     NEW_FILE;
     NEW_FOLDER;
     RENAME;
 }
 
-// Remember the file or folder a menu or a prompt acts on. `ed.target_path` owns the copy.
+// Remember the file or folder a menu or a name entry acts on. `ed.target_path` owns the copy.
 set_target :: (ed: *Editor, path: string, directory: bool) {
     free(ed.target_path.data);
     ed.target_path = copy_string(path);
@@ -26,48 +26,92 @@ target_folder :: (ed: *Editor) -> string {
     return parent_directory(ed.target_path);
 }
 
-// Open the prompt for a new file or folder in the target's folder (the project folder when there is no target).
+// Show a row in the file tree to type the name of a new file or folder in the target's folder (the project folder when
+// there is no target). Enter creates it, Escape or a click elsewhere leaves it.
 begin_new_entry :: (ed: *Editor, directory: bool) {
     if !ed.target_path.count set_target(ed, ed.root, true);
 
-    set(ed.prompt_mode, ifx directory then Prompt_Mode.NEW_FOLDER else .NEW_FILE);
-    set_contents(*ed.quick_open_path, "");
-    set(ed.quick_open_open, true);
+    start_entry_edit(ed, ifx directory then Entry_Mode.NEW_FOLDER else .NEW_FILE, target_folder(ed), "");
 }
 
-// Open the prompt to rename the target.
+// Show the target's name in the file tree, to be typed over. A file's name is selected up to its extension.
 begin_rename :: (ed: *Editor) {
     if !ed.target_path.count return;
 
-    set(ed.prompt_mode, .RENAME);
-    set_contents(*ed.quick_open_path, file_name_of(ed.target_path));
-    set(ed.quick_open_open, true);
+    start_entry_edit(ed, .RENAME, parent_directory(ed.target_path), file_name_of(ed.target_path));
 }
 
-// Create the file or folder named in the prompt. A file opens in a tab.
+start_entry_edit :: (ed: *Editor, mode: Entry_Mode, folder: string, name: string) {
+    ed.entry_mode = mode;
+    free(ed.entry_folder.data);
+    ed.entry_folder = copy_string(folder);
+    ed.entry_key = hash_text(ifx mode == .RENAME then ed.target_path else folder, cast(u64) mode + 11);
+
+    set_contents(*ed.entry_name, name);
+    move_caret(*ed.entry_name, 0);
+
+    stem := name.count;
+
+    if mode == .RENAME && !ed.target_directory {
+        dot := find_index_from_right(name, #char ".");
+        if dot > 0 stem = dot;
+    }
+
+    move_caret(*ed.entry_name, stem, true);
+    set(ed.entry_error, "");
+
+    // The folder opens and the files pane shows it.
+    expand_to(ed, folder);
+
+    if !dock_is_open(ed.dock, "files") toggle_pane(ed, "files");
+    else if !dock_selected(ed.dock, "files") dock_select(ed.dock, "files");
+
+    mark_tree_dirty(ed);
+    bump(ed.entry_rev);
+}
+
+// Stop typing a name: the row leaves the tree.
+end_entry_edit :: (ed: *Editor) {
+    if ed.entry_mode == .NONE return;
+
+    ed.entry_mode = .NONE;
+    set(ed.entry_error, "");
+    mark_tree_dirty(ed);
+}
+
+// Enter in the name: create the entry, or rename the target. A name that cannot be used stays in the row, with the reason.
+submit_entry_edit :: (ed: *Editor) {
+    name := contents(*ed.entry_name);
+
+    if ed.entry_mode == .RENAME rename_entry(ed, name);
+    else if ed.entry_mode != .NONE create_entry(ed, name, ed.entry_mode == .NEW_FOLDER);
+}
+
+// Create the file or folder `name` in the entry's folder. A file opens in a tab. When it cannot be made the reason shows
+// in the row.
 create_entry :: (ed: *Editor, name: string, directory: bool) -> bool {
     if !valid_entry_name(name) {
-        set_status(ed, "A name cannot be empty or hold a slash");
+        set(ed.entry_error, "A name cannot be empty or hold a slash");
         return false;
     }
 
-    folder := target_folder(ed);
+    folder := ed.entry_folder;
     full := Fs.join(folder, name);
 
     if Fs.exists(full) {
-        set_status(ed, tprint("% already exists", name));
+        set(ed.entry_error, tprint("% already exists", name));
         return false;
     }
 
     failure := ifx directory then Fs.make_dir(full, parents = true) else Fs.write_text(full, "");
 
     if Fs.failed(failure) {
-        set_status(ed, tprint("Could not create %: %", name, Fs.describe(failure)));
+        set(ed.entry_error, tprint("Could not create %: %", name, Fs.describe(failure)));
         return false;
     }
 
+    end_entry_edit(ed);
     expand_to(ed, folder);
-    mark_tree_dirty(ed);
 
     if !directory open_document(ed, full);
 
@@ -98,24 +142,34 @@ expand_to :: (ed: *Editor, folder: string) {
     bump(ed.expanded_rev);
 }
 
-// Rename the target to `name`, in its folder. Open documents follow.
+// Rename the target to `name`, in its folder. Open documents follow. When it cannot be renamed the reason shows in the row.
 rename_entry :: (ed: *Editor, name: string) -> bool {
     if !valid_entry_name(name) {
-        set_status(ed, "A name cannot be empty or hold a slash");
+        set(ed.entry_error, "A name cannot be empty or hold a slash");
         return false;
     }
 
     from := ed.target_path;
     to := Fs.join(parent_directory(from), name);
 
-    if to == from return true;
+    if to == from {
+        end_entry_edit(ed);
+        return true;
+    }
+
+    if Fs.exists(to) && compare_names(to, from) != 0 {
+        set(ed.entry_error, tprint("% already exists", name));
+        return false;
+    }
 
     failure := Fs.move(from, to);
 
     if Fs.failed(failure) {
-        set_status(ed, tprint("Could not rename %: %", file_name_of(from), Fs.describe(failure)));
+        set(ed.entry_error, tprint("Could not rename %: %", file_name_of(from), Fs.describe(failure)));
         return false;
     }
+
+    end_entry_edit(ed);
 
     // A document inside a renamed folder moves with it.
     for doc: ed.docs {

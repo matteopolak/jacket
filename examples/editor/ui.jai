@@ -545,7 +545,7 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
 
 // --- The prompt ---
 
-// The path prompt: it stands in for a native dialog, and asks for the name of a new file or folder or a new name.
+// The path prompt: it stands in for a native dialog that the system cannot show.
 quick_open_overlay :: (ed: *Editor) {
     t := theme();
 
@@ -553,12 +553,6 @@ quick_open_overlay :: (ed: *Editor) {
         icon(.CHEVRON_RIGHT, .{ size = t.icon_size, muted = true });
 
         label(ed, (ed: *Editor) -> string {
-            mode := get(ed.prompt_mode);
-
-            if mode == .NEW_FILE return tprint("New file in %", file_name_of(target_folder(ed)));
-            if mode == .NEW_FOLDER return tprint("New folder in %", file_name_of(target_folder(ed)));
-            if mode == .RENAME return tprint("Rename %", file_name_of(ed.target_path));
-
             kind := get(ed.prompt_kind);
 
             if kind == .SAVE return "Save as (absolute, or relative to the folder)";
@@ -581,15 +575,7 @@ submit_prompt :: (ed: *Editor) {
     path := contents(*ed.quick_open_path);
     if !path.count return;
 
-    mode := peek(ed.prompt_mode);
-    done := false;
-
-    if mode == .NEW_FILE done = create_entry(ed, path, false);
-    else if mode == .NEW_FOLDER done = create_entry(ed, path, true);
-    else if mode == .RENAME done = rename_entry(ed, path);
-    else done = use_selected_path(ed, peek(ed.prompt_kind), path);
-
-    if done {
+    if use_selected_path(ed, peek(ed.prompt_kind), path) {
         set(ed.quick_open_open, false);
         set_contents(*ed.quick_open_path, "");
     }
@@ -626,7 +612,16 @@ build_files_pane :: (ed: *Editor) {
         }
 
         // Only the rows in view exist, so a folder of ten thousand files costs what a screenful does.
-        tree_view(file_tree_model(ed));
+        ed.tree_list = tree_view(file_tree_model(ed));
+
+        // The row for a name is brought into view once the tree has listed it.
+        effect(ed, (ed: *Editor) {
+            get(ed.entry_rev);
+
+            if ed.entry_mode != .NONE after(0, handler(ed, (ed: *Editor) {
+                if ed.entry_mode != .NONE && ed.tree_list scroll_to(ed.tree_list, ed.entry_key);
+            }));
+        });
     }
 }
 
@@ -654,6 +649,14 @@ file_tree_model :: (ed: *Editor) -> Tree_Model {
     model.item = (data: *void, index: int) -> Tree_Item {
         ed := cast(*Editor) data;
         entry := ed.tree[index];
+
+        if entry.editing {
+            name := ifx ed.entry_mode == .RENAME then file_name_of(ed.target_path) else "";
+            icon := file_icon(name, entry.is_directory);
+
+            return .{ key = ed.entry_key, depth = entry.depth, icon = icon, icon_color = icon_tint(icon), edit = *ed.entry_name, error = get(ed.entry_error) };
+        }
+
         icon := file_icon(entry.name, entry.is_directory);
 
         return .{ key = entry_key(entry.path, entry.is_directory), label = entry.name, description = ifx entry.is_directory then "folder" else "file", depth = entry.depth, icon = icon, open_icon = ifx entry.is_directory then Icon.FOLDER_OPEN else .NONE, icon_color = file_tint(entry.name, entry.is_directory), expandable = entry.is_directory };
@@ -687,6 +690,19 @@ file_tree_model :: (ed: *Editor) -> Tree_Model {
 
         if entry.is_directory toggle_directory(ed, path);
         else open_document(ed, path);
+    };
+
+    model.submit = (data: *void, key: u64) {
+        ed := cast(*Editor) data;
+
+        if key == ed.entry_key submit_entry_edit(ed);
+    };
+
+    // A row that was replaced by another entry's name is not the current one.
+    model.cancel = (data: *void, key: u64) {
+        ed := cast(*Editor) data;
+
+        if key == ed.entry_key end_entry_edit(ed);
     };
 
     model.context = (data: *void, key: u64) {
