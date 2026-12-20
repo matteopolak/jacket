@@ -64,6 +64,30 @@ palette_match :: (text: string, query: string) -> bool {
     return true;
 }
 
+// Which bytes of `text` the letters of `query` match: the next letter of the query, skipping spaces, is matched by the next
+// letter of the text that equals it, ignoring case. These are the letters a palette draws in the accent colour. The array is in
+// temporary storage.
+//
+// ```jai
+// matched := palette_matches("Save As", "sa s");
+// assert(matched.count == 7 && matched[0] && matched[1] && !matched[2] && !matched[3] && matched[6]);
+// ```
+palette_matches :: (text: string, query: string) -> [] bool {
+    matched := NewArray(text.count, bool,, temp);
+    at := 0;
+
+    for text {
+        while at < query.count && query[at] == #char " " at += 1;
+
+        if at < query.count && lower_ascii(it) == lower_ascii(query[at]) {
+            matched[it_index] = true;
+            at += 1;
+        }
+    }
+
+    return matched;
+}
+
 // Open a command palette over the window, with its field focused.
 //
 // - ui: the UI to open it in.
@@ -135,6 +159,31 @@ Palette_Row :: struct {
     command: int;
     position: int;
 }
+
+#scope_module
+
+// Draw `text` with its top left at (`x`, `y`): the letters `query` matches in `hit`, the rest in `regular`. Returns the width.
+draw_matched_text :: (ui: *UI_State, x: float, y: float, text: string, query: string, regular: Text_Style, hit: Text_Style) -> float {
+    matched := palette_matches(text, query);
+    start := 0;
+    drawn := 0.0;
+
+    for 0..text.count {
+        if it < text.count && (it == start || matched[it] == matched[start]) continue;
+
+        if it > start {
+            piece := string.{ it - start, text.data + start };
+
+            drawn += draw_text(ui, x + drawn, y, piece, ifx matched[start] then hit else regular);
+        }
+
+        start = it;
+    }
+
+    return drawn;
+}
+
+#scope_file
 
 lower_ascii :: (c: u8) -> u8 {
     return ifx c >= #char "A" && c <= #char "Z" then c + 32 else c;
@@ -278,36 +327,8 @@ match_label :: (state: *Palette_State, text: string) -> *Node {
         regular := Text_Style.{ size = t.font_size, color = t.text };
         hit := Text_Style.{ font = .SANS_SEMIBOLD, size = t.font_size, color = t.accent };
         line := font_metrics(*ui.text, regular.font, regular.size).line_height;
-        y := node.rect.y + (node.rect.h - line) / 2;
-        x := node.rect.x;
-        at := 0;
-        start := 0;
-        in_hit := false;
 
-        for 0..data.text.count {
-            matched := false;
-
-            if it < data.text.count {
-                // The next query letter, skipping spaces, is matched by the next text letter that equals it.
-                while at < query.count && query[at] == #char " " at += 1;
-
-                if at < query.count && lower_ascii(data.text[it]) == lower_ascii(query[at]) {
-                    matched = true;
-                    at += 1;
-                }
-            }
-
-            if it == data.text.count || matched != in_hit {
-                if it > start {
-                    piece := string.{ it - start, data.text.data + start };
-                    x += draw_text(ui, x, y, piece, ifx in_hit then hit else regular);
-                }
-
-                start = it;
-                in_hit = matched;
-            }
-        }
-
+        draw_matched_text(ui, node.rect.x, node.rect.y + (node.rect.h - line) / 2, data.text, query, regular, hit);
     };
 
     bind(node, data, (data: *Match_Label, node: *Node) {

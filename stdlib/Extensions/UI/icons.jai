@@ -83,6 +83,18 @@ Icon :: enum u8 {
     DECAL;
     REFLECTION_PROBE;
     TERRAIN;
+    // Code symbols, for completions and outlines.
+    SYMBOL_VARIABLE; // square brackets around a dot
+    SYMBOL_FIELD; // a cell in a row
+    SYMBOL_STRUCT; // a box holding a box
+    SYMBOL_INTERFACE; // a ring on a stem
+    SYMBOL_CONSTANT; // an equals sign
+    SYMBOL_ENUM; // a list of bullets
+    SYMBOL_ENUM_MEMBER; // one bullet in a frame
+    SYMBOL_KEYWORD; // a key
+    SYMBOL_SNIPPET; // a dashed frame
+    SYMBOL_EVENT; // a bolt
+    SYMBOL_OPERATOR; // a plus and a minus
     // File types.
     FOLDER_OPEN;
     SCENE; // a clapperboard
@@ -818,6 +830,49 @@ paint_icon :: (p: *Icon_Pen, kind: Icon) {
         case .TERRAIN;
             pen_tri(p, 1, 13.5, 6, 4, 11, 13.5);
             pen_tri(p, 7.5, 13.5, 11.5, 6.5, 15, 13.5);
+        case .SYMBOL_VARIABLE;
+            pen_path(p, .[.{ 6, 3.5 }, .{ 3, 3.5 }, .{ 3, 12.5 }, .{ 6, 12.5 }]);
+            pen_path(p, .[.{ 10, 3.5 }, .{ 13, 3.5 }, .{ 13, 12.5 }, .{ 10, 12.5 }]);
+            pen_disc(p, 8, 8, 1.4);
+        case .SYMBOL_FIELD;
+            pen_frame(p, 1.5, 4.5, 13, 7, 1.2);
+            pen_line(p, 6, 4.5, 6, 11.5, 0.9);
+        case .SYMBOL_STRUCT;
+            pen_frame(p, 2, 2, 12, 12, 1.5);
+            pen_fill(p, 5, 5, 6, 6, 1);
+        case .SYMBOL_INTERFACE;
+            pen_ring(p, 10, 8, 3.2);
+            pen_line(p, 2, 8, 6.8, 8);
+        case .SYMBOL_CONSTANT;
+            pen_line(p, 3.5, 6, 12.5, 6);
+            pen_line(p, 3.5, 10, 12.5, 10);
+        case .SYMBOL_ENUM;
+            for row: 0..2 {
+                pen_fill(p, 2, 2.9 + row * 4.4, 3, 2.4, 0.6);
+                pen_line(p, 7, 4.1 + row * 4.4, 14, 4.1 + row * 4.4, 0.9);
+            }
+        case .SYMBOL_ENUM_MEMBER;
+            pen_frame(p, 1.5, 4.5, 13, 7, 1.2);
+            pen_disc(p, 5, 8, 1.3);
+            pen_line(p, 8, 8, 11.5, 8, 0.9);
+        case .SYMBOL_KEYWORD;
+            pen_ring(p, 4.8, 8, 2.6);
+            pen_line(p, 7.4, 8, 14, 8);
+            pen_line(p, 11, 8, 11, 11, 0.9);
+            pen_line(p, 13.5, 8, 13.5, 11, 0.9);
+        case .SYMBOL_SNIPPET;
+            pen_path(p, .[.{ 2.5, 6 }, .{ 2.5, 2.5 }, .{ 6, 2.5 }]);
+            pen_path(p, .[.{ 10, 2.5 }, .{ 13.5, 2.5 }, .{ 13.5, 6 }]);
+            pen_path(p, .[.{ 13.5, 10 }, .{ 13.5, 13.5 }, .{ 10, 13.5 }]);
+            pen_path(p, .[.{ 6, 13.5 }, .{ 2.5, 13.5 }, .{ 2.5, 10 }]);
+        case .SYMBOL_EVENT;
+            pen_tri(p, 9.5, 1.5, 4, 9, 8.5, 9);
+            pen_tri(p, 7.5, 7, 12, 7, 6.5, 14.5);
+        case .SYMBOL_OPERATOR;
+            pen_line(p, 2.5, 5, 7.5, 5);
+            pen_line(p, 5, 2.5, 5, 7.5);
+            pen_line(p, 8.5, 11, 13.5, 11);
+            pen_line(p, 13, 3, 3, 13, 0.8);
         case .FOLDER_OPEN;
             pen_fill(p, 1.5, 2.5, 5.5, 4, 1);
             pen_poly(p, .[.{ 3.6, 6.5 }, .{ 15, 6.5 }, .{ 12.6, 13.5 }, .{ 1.2, 13.5 }]);

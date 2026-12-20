@@ -8,6 +8,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- `Extensions/UI` has `suggest_list`: kind icons, matched letters, details and a documentation panel.
 - `Extensions/UI` has a type scale, semibold text (`Text_Options.weight`) and strong, secondary and accent-wash colours, so the editor reads in levels.
 
 - `Extensions/UI` has `empty_state` and `empty_note`: a muted title above clickable, keyboard-reachable action rows with shortcuts.
@@ -40,6 +41,7 @@ Incremental builds in plain folders.
 
 #### Tools and editors
 
+- The Jacket editor example's completion list has kind icons and a documentation panel, and types on in the text.
 - Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.
 - The Jacket editor example and the engine editor switch between bundled colour themes at once.
 - The engine editor remembers the bundled theme chosen in its theme pane.

@@ -31,6 +31,7 @@ Re :: #import "Extensions/Regex";
 #load "theme.jai";
 #load "highlight.jai";
 #load "language.jai";
+#load "completion.jai";
 #load "semantic.jai";
 #load "native.jai";
 #load "files.jai";
@@ -126,7 +127,6 @@ Editor :: struct {
     entry_error: *Signal(string); // what is wrong with the name being typed in the tree; empty for nothing
     entry_rev: *Signal(int); // a name entry began: the tree shows its row
     popup_rev: *Signal(int); // the hover or completion popups changed
-    filter_rev: *Signal(int); // the completion filter changed
     tick: *Signal(int); // the language server or the watcher started, stopped or changed state: what shows them draws again
     poll_rev: *Signal(int); // arms the next poll; nothing is drawn from it
     pane_keys: [MAX_GROUPS] *Memo(u64); // which document each editor group shows, and how
@@ -167,16 +167,9 @@ Editor :: struct {
     rename_field: Text_Edit; // the new name being typed
     rename_popup: Popup;
     mouse_hover: Mouse_Hover; // what the pointer rests on
-    hover_popup: Popup; // the hover text and the completion list, as popups at the caret
-    completion_popup: Popup;
+    hover_popup: Popup; // the hover text, as a popup at the caret
     hover_version: int;
-    completions: Json_Value;
-    completion_doc: *Document;
-    completion_version: int;
-    completion_start: int;
-    completion_end: int;
-    completion_filter: Text_Edit;
-    completion_shown: [..] int; // indexes into `completions.items` that pass the filter
+    completion: Completion; // the open completion list and the request for the next
     back_path: string;
     back_cursor: int;
 }
@@ -205,7 +198,6 @@ init_state :: (ed: *Editor) {
     ed.entry_error = signal("");
     ed.entry_rev = signal(0);
     ed.popup_rev = signal(0);
-    ed.filter_rev = signal(0);
     ed.tick = signal(0);
     ed.poll_rev = signal(0);
 
@@ -259,11 +251,9 @@ close_editor :: (ed: *Editor) {
     Lsp.stop(*ed.language);
     free(ed.hover);
     free(ed.back_path);
-    free_json(*ed.completions);
-    free(*ed.completion_filter);
+    free_completion(ed);
     free(*ed.rename_field);
     free_mouse_hover(ed);
-    array_free(ed.completion_shown);
 
     if ed.watcher_initialized deinit(*ed.watcher);
 
@@ -931,12 +921,6 @@ set_status :: (ed: *Editor, text: string) {
 set_search_query :: (ed: *Editor, text: string) {
     set_contents(*ed.search_query, text);
     bump(ed.query_rev);
-}
-
-// Replace the completion filter.
-set_completion_filter :: (ed: *Editor, text: string) {
-    set_contents(*ed.completion_filter, text);
-    bump(ed.filter_rev);
 }
 
 #scope_module

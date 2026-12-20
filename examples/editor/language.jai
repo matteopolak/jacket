@@ -1,10 +1,14 @@
 // Main-thread LSP integration. Replies carry a document version and caret snapshot.
 clear_language_popup :: (ed: *Editor) {
+    clear_hover(ed);
+    end_completion(ed);
+}
+
+// Take the hover text down. The completion list is left alone: it follows the text as it is typed.
+clear_hover :: (ed: *Editor) {
     free(ed.hover);
     ed.hover = string.{};
     ed.hover_doc = null;
-    free_json(*ed.completions);
-    ed.completion_doc = null;
     bump(ed.popup_rev);
 }
 
@@ -21,7 +25,7 @@ sync_language :: (ed: *Editor) {
         if doc.lsp_version < 0 {
             Lsp.send(*ed.language, "textDocument/didOpen", tprint("{\"textDocument\":{\"uri\":%,\"languageId\":\"jai\",\"version\":%,\"text\":%}}", Lsp.quote(uri), version, Lsp.quote(text)));
         } else {
-            Lsp.cancel_document(*ed.language, uri);
+            Lsp.cancel_document(*ed.language, uri, keep_completion = true);
             change := tprint("{\"text\":%}", Lsp.quote(text));
 
             if ed.language.incremental change = Lsp.change(doc.lsp_text, text);
@@ -36,7 +40,7 @@ sync_language :: (ed: *Editor) {
         free_json(*doc.diagnostics);
         array_reset(*doc.diagnostic_marks);
         bump(doc.diagnostics_rev);
-        if doc == active_document(ed) clear_language_popup(ed);
+        if doc == active_document(ed) clear_hover(ed);
     }
 }
 
@@ -140,6 +144,8 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         provider := Lsp.get(caps, "semanticTokensProvider");
         if provider set_token_legend(ed, provider);
 
+        read_completion_provider(ed, Lsp.get(caps, "completionProvider"));
+
         Lsp.send(*ed.language, "initialized", "{}");
         ed.language.ready = true;
         set_status(ed, "jailsp ready");
@@ -158,6 +164,17 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
 
         if hovered && Lsp.uri(hovered.path) == pending.uri && hovered.edit.buffer.version == pending.version mouse_hover_reply(ed, result);
 
+        return;
+    }
+
+    // A list may be answered after the user typed on, and an item's details after the highlight moved: each checks for itself.
+    if pending.method == "textDocument/completion" {
+        completion_reply(ed, pending, result);
+        return;
+    }
+
+    if pending.method == "completionItem/resolve" {
+        completion_resolved(ed, pending, result);
         return;
     }
 
@@ -207,26 +224,6 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         edits, files := apply_workspace_edit(ed, result);
 
         set_status(ed, tprint("Renamed in % places in % files; each file's change is one undo step", edits, files));
-    } else if pending.method == "textDocument/completion" {
-        clear_language_popup(ed);
-        items := result;
-        if result.kind == .OBJECT items = Lsp.get(result, "items");
-        if !items return;
-
-        encoded := to_json(items.*);
-
-        ed.completions, _ = from_json(Json_Value, encoded);
-        free(encoded);
-        ed.completion_doc = doc;
-        ed.completion_version = pending.version;
-        ed.completion_end = view(doc).cursor;
-        ed.completion_start = view(doc).cursor;
-        text := contents(view(doc));
-        while ed.completion_start > 0 && identifier_byte(text[ed.completion_start - 1]) ed.completion_start -= 1;
-
-        set_contents(*ed.completion_filter, Str.slice(text, ed.completion_start, ed.completion_end - ed.completion_start));
-        bump(ed.filter_rev);
-        bump(ed.popup_rev);
     }
 }
 
@@ -250,9 +247,11 @@ identifier_byte :: (c: u8) -> bool {
     return c >= 128 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 95;
 }
 
-language_request :: (ed: *Editor, method: string) {
+// Ask the server about the caret. `extra` is more members for the request's parameters, written as `,"name":value`. Returns the
+// request's id, or 0 when the server is not there to ask.
+language_request :: (ed: *Editor, method: string, extra := "") -> int {
     doc := active_document(ed);
-    if !doc || !ed.language.ready || ed.language.failed || !Str.ends_with(doc.path, ".jai") return;
+    if !doc || !ed.language.ready || ed.language.failed || !Str.ends_with(doc.path, ".jai") return 0;
 
     sync_language(ed);
     uri := Lsp.uri(doc.path);
@@ -260,7 +259,7 @@ language_request :: (ed: *Editor, method: string) {
     Lsp.cancel_document(*ed.language, uri);
     pos := Lsp.position(contents(view(doc)), view(doc).cursor);
 
-    Lsp.request(*ed.language, method, tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}}", Lsp.quote(uri), pos.line, pos.character), uri, doc.edit.buffer.version, view(doc).cursor);
+    return Lsp.request(*ed.language, method, tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}%}", Lsp.quote(uri), pos.line, pos.character, extra), uri, doc.edit.buffer.version, view(doc).cursor);
 }
 
 // F2 on a name: ask the server what the caret is on and whether it can be renamed.
@@ -377,7 +376,7 @@ apply_text_edits :: (doc: *Document, list: *Json_Value) -> int {
 language_key :: (ed: *Editor, event: Input_Event) {
     if event.key == .F1 language_request(ed, "textDocument/hover");
     if event.key == .F12 language_request(ed, "textDocument/definition");
-    if event.key == .SPACEBAR && event.mods.ctrl language_request(ed, "textDocument/completion");
+    if event.key == .SPACEBAR && event.mods.ctrl completion_request(ed);
 
     if event.key == .ARROW_LEFT && event.mods.alt && ed.back_path.count {
         doc := open_document(ed, ed.back_path);
@@ -428,13 +427,15 @@ language_panel :: (pane: *Pane) {
 
     on_cleanup(pane, (pane: *Pane) {
         close_popup(pane.ed.hover_popup);
-        close_popup(pane.ed.completion_popup);
         close_popup(pane.ed.rename_popup);
+
+        if pane.ed.completion.doc == pane.doc && pane.ed.completion.group == pane.group end_completion(pane.ed);
     });
 }
 
-// Show the hover text and the completion list as popups hanging from the caret, and take them down when what they
-// describe is stale. They are made again when the language results, the text or the caret change.
+// Show the hover text as a popup hanging from the caret, and take it down when what it describes is stale. It is made again when
+// the language results, the text or the caret change. The completion list follows the same changes, but it stays open while the
+// user types on in its word.
 language_popups :: (pane: *Pane) {
     ed := pane.ed;
     doc := pane.doc;
@@ -445,10 +446,13 @@ language_popups :: (pane: *Pane) {
     get(ed.focus_group);
 
     // Only the side that has the keyboard has popups.
-    if doc != active_document(ed) || pane.group != peek(ed.focus_group) return;
+    if doc != active_document(ed) || pane.group != peek(ed.focus_group) {
+        if ed.completion.doc == doc && ed.completion.group == pane.group end_completion(ed);
+
+        return;
+    }
 
     close_popup(ed.hover_popup);
-    close_popup(ed.completion_popup);
     close_popup(ed.rename_popup);
 
     if ed.rename_open {
@@ -463,129 +467,7 @@ language_popups :: (pane: *Pane) {
         }, .{ style = .{ padding = 8 } });
     }
 
-    if ed.completion_doc == doc && ed.completion_version == doc.edit.buffer.version && ed.completion_end == view(doc).cursor {
-        ed.completion_popup = caret_popup(ed.ui, view(doc), pane, completion_popup, .{ style = .{ padding = 6, width = 320 } });
-    }
-}
-
-// The completion list: a filter field over the items that pass it. Enter inserts the first one.
-completion_popup :: (pane: *Pane) {
-    ed := pane.ed;
-
-    for column(.{ gap = 4 }) {
-        field := text_field(*ed.completion_filter, .{ placeholder = "Filter", on_change = handler(ed, (ed: *Editor) {
-            bump(ed.filter_rev);
-        }), on_submit = handler(pane, completion_accept_first) });
-
-        focus_node(context.ui, field);
-
-        for scroll(.{ height = 160 }) {
-            each(pane, completion_count, completion_key, completion_row);
-        }
-    }
-}
-
-// Insert the first item that passes the filter.
-completion_accept_first :: (pane: *Pane) {
-    ed := pane.ed;
-
-    if !ed.completion_shown.count return;
-
-    apply_completion(ed, pane.doc, *ed.completions.items[ed.completion_shown[0]]);
-}
-
-// The items that pass the filter, as indexes into the server's list.
-completion_count :: (pane: *Pane) -> int {
-    ed := pane.ed;
-
-    get(ed.popup_rev);
-    get(ed.filter_rev);
-
-    filter := contents(*ed.completion_filter);
-
-    array_reset(*ed.completion_shown);
-
-    for *item, index: ed.completions.items {
-        if !filter.count || Str.contains(Lsp.text(Lsp.get(item, "label")), filter) array_add(*ed.completion_shown, index);
-    }
-
-    return ed.completion_shown.count;
-}
-
-completion_key :: (pane: *Pane, index: int) -> u64 {
-    item := *pane.ed.completions.items[pane.ed.completion_shown[index]];
-
-    return hash_text(Lsp.text(Lsp.get(item, "label")));
-}
-
-// A completion row keeps its label, not a pointer into the list: the server may send another.
-Completion_Row :: struct {
-    pane: *Pane;
-    label: string;
-}
-
-completion_row :: (pane: *Pane, item: *Each_Item) {
-    shown := *pane.ed.completions.items[pane.ed.completion_shown[peek(item.index)]];
-
-    row := scoped_new(Completion_Row);
-    row.pane = pane;
-    row.label = copy_string(Lsp.text(Lsp.get(shown, "label")));
-    on_cleanup(row, (row: *Completion_Row) {
-        free(row.label.data);
-    });
-
-    list_item(row.label, .{ on_click = handler(row, (row: *Completion_Row) {
-        ed := row.pane.ed;
-
-        for *candidate: ed.completions.items {
-            if Lsp.text(Lsp.get(candidate, "label")) == row.label {
-                apply_completion(ed, row.pane.doc, candidate);
-                return;
-            }
-        }
-    }) });
-}
-
-apply_completion :: (ed: *Editor, doc: *Document, item: *Json_Value) {
-    if doc.edit.buffer.version != ed.completion_version return;
-
-    // Additional edits (auto-import) are deliberately not silently dropped.
-    extra := Lsp.get(item, "additionalTextEdits");
-    if extra && extra.items.count {
-        set_status(ed, "Completion needs additional edits; choose a local item");
-        return;
-    }
-
-    if Lsp.number(Lsp.get(item, "insertTextFormat")) == 2 {
-        set_status(ed, "Snippet completion unsupported");
-        return;
-    }
-
-    start := ed.completion_start;
-    end := ed.completion_end;
-    insertion := Lsp.text(Lsp.get(item, "insertText"));
-
-    if !insertion.count insertion = Lsp.text(Lsp.get(item, "label"));
-
-    edit := Lsp.get(item, "textEdit");
-    if edit {
-        range := Lsp.get(edit, "range");
-        if !range {
-            set_status(ed, "Unsupported completion edit");
-            return;
-        }
-
-        text := contents(view(doc));
-
-        start = Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "start")));
-        end = Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "end")));
-        insertion = Lsp.text(Lsp.get(edit, "newText"));
-    }
-
-    select_range(doc, start, end);
-    insert_text(view(doc), insertion);
-    sync_doc(doc);
-    clear_language_popup(ed);
+    completion_sync(pane);
 }
 
 read_format_file :: (path: string) -> string, bool {

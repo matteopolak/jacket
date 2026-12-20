@@ -80,6 +80,7 @@ Term :: #import "Extensions/Terminal";
 #load "title_bar.jai";
 #load "menu.jai";
 #load "palette.jai";
+#load "suggest.jai";
 #load "drag.jai";
 #load "layout.jai";
 #load "scrollbar.jai";

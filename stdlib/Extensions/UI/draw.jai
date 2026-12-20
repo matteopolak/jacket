@@ -564,13 +564,27 @@ fit_text :: (ui: *UI_State, node: *Node, text: string) -> string {
         if edge < right right = edge;
     }
 
-    room := right - left;
-    if text.count == 0 || shaped_width(*ui.text, text, node.text_style) <= room + 0.01 return text;
+    return ellipsize(ui, text, node.text_style, right - left);
+}
+
+// `text` shortened with a trailing "…" so it is at most `room` points wide in `style`. Text that fits comes back unchanged.
+//
+// ```jai
+// #import "Extensions/Font";
+// ui := headless();
+// defer free(*ui);
+// style := Text_Style.{ size = 10 };
+// assert(ellipsize(*ui, "hello", style, 100) == "hello");
+// cut := ellipsize(*ui, "hello world", style, 40);
+// assert(cut.count < "hello world".count + 3 && cut != "hello world");
+// ```
+ellipsize :: (ui: *UI_State, text: string, style: Text_Style, room: float) -> string {
+    if text.count == 0 || shaped_width(*ui.text, text, style) <= room + 0.01 return text;
 
     ellipsis := "…";
+    left := room - shaped_width(*ui.text, ellipsis, style);
 
-    room -= shaped_width(*ui.text, ellipsis, node.text_style);
-    if room <= 0 return ellipsis;
+    if left <= 0 return ellipsis;
 
     // The longest prefix, cut on a character boundary, that fits.
     low := 0;
@@ -584,7 +598,7 @@ fit_text :: (ui: *UI_State, node: *Node, text: string) -> string {
             break;
         }
 
-        if shaped_width(*ui.text, string.{ mid, text.data }, node.text_style) <= room low = mid;
+        if shaped_width(*ui.text, string.{ mid, text.data }, style) <= left low = mid;
         else high = mid - 1;
     }
 

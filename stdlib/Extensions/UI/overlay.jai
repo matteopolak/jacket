@@ -34,6 +34,8 @@ Popup_Options :: struct {
     style: Node_Style; // of the popup's container; a zero background gets the theme's raised surface
     dismiss_outside: bool = true; // a click outside, or Escape, closes it
     captures_keys: bool; // swallows every key and text event while it is the newest popup
+    keeps_focus: bool; // a press inside it leaves the keyboard focus where it was, for a popup that the text beneath keeps typing into
+    click_through: bool; // a click outside closes it and then reaches what is under it, instead of only closing it
     on_close: Handler; // runs once, when it is closed, whichever way
 }
 
@@ -328,11 +330,34 @@ overlay_mouse_down :: (ui: *UI_State, button: Mouse_Button) -> bool {
         if it.keeps_open_over && pressed_inside(ui, it.keeps_open_over) return false;
     }
 
+    closed := false;
+    through := true;
+
     for ui.overlays {
-        if !it.closing && (it.kind == .POPUP || it.kind == .MENU) && it.options.dismiss_outside close_overlay(it);
+        if !it.closing && (it.kind == .POPUP || it.kind == .MENU) && it.options.dismiss_outside {
+            closed = true;
+            if !it.options.click_through through = false;
+
+            close_overlay(it);
+        }
     }
 
-    return button == .LEFT;
+    return button == .LEFT && !(closed && through);
+}
+
+// Whether a press on `node` leaves the keyboard focus alone: it is inside a popup that asked for that.
+presses_keep_focus :: (ui: *UI_State, node: *Node) -> bool {
+    for ui.overlays {
+        if it.closing || !it.options.keeps_focus continue;
+
+        inside := node;
+
+        while inside && inside != it.node inside = inside.parent;
+
+        if inside return true;
+    }
+
+    return false;
 }
 
 // Whether the pointer is on something that takes clicks inside `node`, not on its bare background.

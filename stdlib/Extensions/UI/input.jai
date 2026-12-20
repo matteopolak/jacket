@@ -368,7 +368,8 @@ process_input :: (ui: *UI_State) {
                 set_pressed(ui, ui.hover);
                 drag_press(ui);
                 count_clicks(ui, input.mouse_x, input.mouse_y);
-                set_focus(ui, focusable_at(ui.hover));
+                if !presses_keep_focus(ui, ui.hover) set_focus(ui, focusable_at(ui.hover));
+
                 route_to_pressed(ui, event);
             case .MOUSE_UP;
                 if event.button != .LEFT {

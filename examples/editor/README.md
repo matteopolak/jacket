@@ -72,8 +72,10 @@ Use Cmd on macOS and Ctrl on Windows/Linux unless stated otherwise.
 | F2 | Rename the symbol at the caret (jailsp), in every file that uses it |
 | Escape | Dismiss popup, palette or path prompt |
 
-Diagnostics have squiggles and a clickable list. Completion uses a filter field and clickable
-items. Snippets and additional edits report a status message. Formatting uses
+Diagnostics have squiggles and a clickable list. Completion opens when you type a character the server names (such as `.`) or press Ctrl+Space,
+and narrows as you keep typing the word; Up, Down, Enter, Tab and Escape drive the list, Ctrl or Cmd
+with Space shows or hides the documentation beside it, and the server's `textEdit` and
+`additionalTextEdits` are applied as one undo step. Snippets report a status message. Formatting uses
 `Extensions/Jai_Format` and the nearest `jacket.toml`, including its ignore list.
 
 The sidebar header shows the folder's name with its full path as a tooltip. The File, Edit, View and Go menus are in the title bar and route through the same key path as

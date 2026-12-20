@@ -308,7 +308,7 @@ fill_go_menu :: (data: *void, items: *[..] Menu_Entry) {
         language_request(ed, "textDocument/hover");
     }) });
     array_add(items, .{ label = "Trigger Completion", shortcut = "Ctrl+Space", enabled = language, on_select = handler(ed, (ed: *Editor) {
-        language_request(ed, "textDocument/completion");
+        completion_request(ed);
     }) });
 }
 
@@ -393,7 +393,7 @@ EDITOR_COMMANDS :: Editor_Command.[
         language_request(ed, "textDocument/hover");
     } },
     .{ label = "Trigger Completion", keys = "Ctrl+Space", run = (ed: *Editor) {
-        language_request(ed, "textDocument/completion");
+        completion_request(ed);
     } },
     .{ label = "Zoom In", icon = .PLUS, letter = #char "=", run = (ed: *Editor) {
         zoom_in(ed);
@@ -954,6 +954,7 @@ Pane :: struct {
     ed: *Editor;
     doc: *Document;
     group: int;
+    node: *Node; // the text editor
 }
 
 // The document a group shows, or null.
@@ -974,7 +975,8 @@ build_pane :: (ed: *Editor, group: int) {
     pane.doc = doc;
     pane.group = group;
 
-    if doc == active_document(ed) && (ed.hover_doc != doc || ed.completion_doc != doc) clear_language_popup(ed);
+    if doc == active_document(ed) && ed.hover_doc != doc clear_hover(ed);
+    if doc == active_document(ed) && ed.completion.doc != null && ed.completion.doc != doc end_completion(ed);
 
     show(pane, (pane: *Pane) -> bool {
         return get(pane.ed.search_open) && get(pane.ed.focus_group) == pane.group;
@@ -984,6 +986,8 @@ build_pane :: (ed: *Editor, group: int) {
 
     options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ifx ed.config.font_size > 0 then ed.config.font_size else theme().mono_size + 1, highlight = highlight_jai, highlight_data = doc, tab_width = ed.config.tab_width };
     node := text_editor(view_in(doc, group), options);
+
+    pane.node = node;
 
     // The widget reports nothing about the caret, so look after each event it handles.
     watch := scoped_new(Input_Watch);
@@ -1049,6 +1053,9 @@ watched_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
 
     watch.inner.proc(watch.inner.data, ui, node, event);
     sync_doc(watch.doc);
+
+    // Typing a character the server names asks it for a list.
+    if event.kind == .TEXT completion_typed(watch.ed, watch.doc, event.character);
 }
 
 // The menu of the text: the clipboard, the language features and the formatter.
@@ -1080,7 +1087,7 @@ open_text_menu :: (ed: *Editor) {
     }) });
     array_add(*entries, .{ label = "Rename Symbol", shortcut = "F2", enabled = language, on_select = handler(ed, begin_symbol_rename) });
     array_add(*entries, .{ label = "Trigger Completion", shortcut = "Ctrl+Space", enabled = language, on_select = handler(ed, (ed: *Editor) {
-        language_request(ed, "textDocument/completion");
+        completion_request(ed);
     }) });
     array_add(*entries, menu_separator());
     array_add(*entries, .{ label = "Format Document", icon = .SORT, shortcut = letter_shortcut(#char "F", true), on_select = handler(ed, format_document) });
@@ -1124,7 +1131,7 @@ pane_marks :: (pane: *Pane) {
     if focused bump(ed.search_rev);
 }
 
-// A hover or completion list belongs to one text and caret; drop it when they change.
+// A hover belongs to one text and caret; drop it when they change. The completion list follows the text as it is typed.
 popup_guard :: (pane: *Pane) {
     ed := pane.ed;
     doc := pane.doc;
@@ -1132,7 +1139,7 @@ popup_guard :: (pane: *Pane) {
     get(doc.version);
     get(doc.caret);
 
-    if ed.hover_doc && (ed.hover_doc != doc || ed.hover_version != doc.edit.buffer.version || ed.hover_cursor != view(doc).cursor) clear_language_popup(ed);
+    if ed.hover_doc && (ed.hover_doc != doc || ed.hover_version != doc.edit.buffer.version || ed.hover_cursor != view(doc).cursor) clear_hover(ed);
 }
 
 // The search bar: a query field, regex toggle, next and previous, and the match count.

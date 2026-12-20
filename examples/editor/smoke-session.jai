@@ -59,6 +59,25 @@ read_text :: (path: string) -> string {
     return text;
 }
 
+// A completion list with several kinds of item, as a server would send it: signatures, documentation and sort text.
+SMOKE_COMPLETIONS :: #string END
+[
+ {"label":"request_path","kind":3,"detail":"(ed: *Editor, ui: *UI_State, kind: Dialog_Kind)","sortText":"1","documentation":{"kind":"markdown","value":"Opens the path prompt for `kind`.\n\n- `.OPEN` picks a file\n- `.SAVE` names a new one\n\n```jai\nrequest_path(ed, ui, .SAVE);\n```"}},
+ {"label":"request_close","kind":3,"detail":"(ed: *Editor)","sortText":"2"},
+ {"label":"requested","kind":6,"detail":"bool","sortText":"3"},
+ {"label":"request_line","kind":5,"detail":"int","sortText":"4"},
+ {"label":"Request_State","kind":22,"detail":"struct","sortText":"5"},
+ {"label":"Request_Kind","kind":13,"detail":"enum","sortText":"6"},
+ {"label":"REQUEST_FAILED","kind":20,"detail":"Request_Kind = 2","sortText":"7"},
+ {"label":"REQUEST_LIMIT","kind":21,"detail":"int","sortText":"8"},
+ {"label":"Requests","kind":9,"detail":"Extensions/Http","sortText":"9"},
+ {"label":"requires","kind":14,"sortText":"a"},
+ {"label":"request_snippet","kind":15,"detail":"for ... { }","sortText":"b"},
+ {"label":"Request_T","kind":25,"sortText":"c"},
+ {"label":"request.jai","kind":17,"sortText":"d"}
+]
+END
+
 // Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `mouse-hover-text`, `split`, `splits`, `edge-drop`, `terminal`, `new-file`, `new-folder`, `new-file-error`, `tree-rename` or `empty-new-file`.
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     if state == "no-file" || state == "no-file-hover" {
@@ -218,11 +237,10 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
             ed.hover_cursor = doc.edit.cursor;
             ed.hover_version = doc.edit.buffer.version;
         } else {
-            ed.completions, _ = from_json(Json_Value, "[{\"label\":\"request_path\"},{\"label\":\"request_close\"},{\"label\":\"requested\"}]");
-            ed.completion_doc = doc;
-            ed.completion_version = doc.edit.buffer.version;
-            ed.completion_start = doc.edit.cursor - 4;
-            ed.completion_end = doc.edit.cursor;
+            items, _ := from_json(Json_Value, SMOKE_COMPLETIONS);
+
+            defer free_json(*items);
+            adopt_completion(ed, doc, *items, false, contents(*doc.edit), doc.edit.cursor, doc.edit.cursor - 4);
         }
 
         bump(ed.popup_rev);
@@ -773,18 +791,17 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     next := ed.language.next_id;
 
     language_request(ed, "textDocument/hover");
-    language_request(ed, "textDocument/completion");
+    completion_request(ed);
     asked := 0;
     for ed.language.pending if !begins_with(it.method, "textDocument/semanticTokens") asked += 1;
 
     check(asked == 1 && ed.language.next_id == next + 2, "new request cancels its predecessor and uses a fresh id");
     wait_language(ui, ed);
-    check(ed.completions.items.count > 0, "completion items arrive from jailsp");
-    set_completion_filter(ed, "identity");
+    check(ed.completion.items.items.count > 0, "completion items arrive from jailsp");
     step(ui);
     item := find_label(ui, "identity");
 
-    check(item != null, "completion filter shows the matching item");
+    check(item != null && find_role(ui, .TEXT_FIELD) == null, "the list shows the matching item and has no filter field");
 
     if item {
         click(ui, item);
