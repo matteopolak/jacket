@@ -47,7 +47,8 @@ fn a_source_build_finds_the_checkouts_stdlib_without_jaic_stdlib() {
     assert!(printed.status.success(), "{printed:?}");
     assert_eq!(
         std::fs::canonicalize(String::from_utf8_lossy(&printed.stdout).trim()).unwrap(),
-        test_support::repo::stdlib()
+        // Both sides spelled the same way: Windows canonical paths start with `\\?\`.
+        std::fs::canonicalize(test_support::repo::stdlib()).unwrap()
     );
     let run = test_support::jaic!()
         .args(["hello.jai", "-interp"])
