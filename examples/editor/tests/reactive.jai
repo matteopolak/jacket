@@ -360,14 +360,17 @@ the_problems_pane_lists_diagnostics_and_a_click_moves_the_caret :: (t: *Test) {
     click(*ui, find_label(*ui, "file a.txt"));
     frame(*ui);
 
-    expect(find_label(*ui, "No problems") != null);
+    // The pane is closed until diagnostics arrive, and then opens by itself.
+    expect(!dock_is_open(ed.dock, "problems"));
 
     doc := active_document(*ed);
 
     doc.diagnostics, _ = from_json(Json_Value, "[{\"range\":{\"start\":{\"line\":1,\"character\":2},\"end\":{\"line\":1,\"character\":4}},\"severity\":2,\"message\":\"unused name\"}]");
     bump(doc.diagnostics_rev);
     frame(*ui);
+    frame(*ui);
 
+    expect(dock_is_open(ed.dock, "problems"));
     expect(find_label(*ui, "1 problem") != null);
 
     row := find_label(*ui, "unused name   a.txt:2:3");

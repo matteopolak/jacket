@@ -2,11 +2,10 @@
 // menus, a dock of panes (files, the editor, problems), a status bar, a command palette, and context menus on the tree,
 // the tabs and the text. `build` runs once; what changes afterwards is a signal that a widget reads.
 
-// The layout the editor starts with: the files on the left, the editor over the problems on the right.
+// The layout the editor starts with: the files on the left of the editor. Problems opens at the bottom when it is asked
+// for or when diagnostics appear.
 DEFAULT_LAYOUT :: #string END
-{"areas":[{"root":{"axis":"horizontal","ratio":0.2,
- "first":{"tabs":["files"]},
- "second":{"axis":"vertical","ratio":0.78,"first":{"tabs":["editor"]},"second":{"tabs":["problems"],"active":0}}}}]}
+{"areas":[{"root":{"axis":"horizontal","ratio":0.2,"first":{"tabs":["files"]},"second":{"tabs":["editor"]}}}]}
 END
 
 // Declare the whole editor. It runs once.
@@ -25,20 +24,94 @@ build :: (ed: *Editor) {
     dock_pane(ed.dock, "problems", "Problems", ed, build_problems_pane);
     dock_central(ed.dock, "editor");
 
+    // The sidebar and the editor are one pane in their group: the sidebar has its own header, and the editor shows
+    // only its document tabs.
+    dock_hide_header(ed.dock, "files");
+    dock_hide_header(ed.dock, "editor");
+
     for column(.{ grow = 1 }) {
         build_title_bar(ed);
 
-        show(ed, (ed: *Editor) -> bool {
-            return get(ed.quick_open_open);
-        }, quick_open_overlay);
+        for row(.{ grow = 1 }) {
+            build_activity_bar(ed);
 
-        dock_view(ed.dock);
+            for column(.{ grow = 1 }) {
+                show(ed, (ed: *Editor) -> bool {
+                    return get(ed.quick_open_open);
+                }, quick_open_overlay);
+
+                dock_view(ed.dock);
+            }
+        }
+
         build_status_bar(ed);
     }
 
     layout := ed.config.layout;
 
     if !layout.count || dock_load(ed.dock, layout).count dock_load(ed.dock, DEFAULT_LAYOUT);
+
+    // A layout lists the panes it shows; the problems pane stays closed unless the layout had it.
+    if !Str.contains(layout, "\"problems\"") dock_close_pane(ed.dock, "problems");
+
+    // Diagnostics appearing open the problems pane.
+    ed.problems_shown = problem_total(ed);
+
+    effect(ed, (ed: *Editor) {
+        total := problem_total(ed);
+
+        if total > 0 && ed.problems_shown == 0 show_panel(ed, "problems");
+
+        ed.problems_shown = total;
+    });
+}
+
+// Show a pane in the bottom panel: beside the panes already there, or under the editor.
+show_panel :: (ed: *Editor, id: string) {
+    if dock_is_open(ed.dock, id) {
+        dock_select(ed.dock, id);
+        return;
+    }
+
+    for other: string.["problems"] {
+        if other != id && dock_is_open(ed.dock, other) {
+            dock_move(ed.dock, id, other, .CENTER);
+            dock_select(ed.dock, id);
+            return;
+        }
+    }
+
+    dock_move(ed.dock, id, "editor", .BOTTOM);
+}
+
+// Show or hide a pane that has a button on the activity bar.
+toggle_pane :: (ed: *Editor, id: string) {
+    if dock_is_open(ed.dock, id) {
+        dock_close_pane(ed.dock, id);
+        return;
+    }
+
+    if id == "files" dock_move(ed.dock, id, "editor", .LEFT);
+    else show_panel(ed, id);
+}
+
+// --- The activity bar ---
+
+// The strip of icons at the left edge: the explorer, search and problems.
+build_activity_bar :: (ed: *Editor) {
+    t := theme();
+
+    for column(.{ width = 44, padding_y = 6, gap = 4, align = .CENTER, background = t.surface }) {
+        button("", .{ variant = .SUBTLE, icon = .FOLDER, tooltip = "Explorer", on_click = handler(ed, (ed: *Editor) {
+            toggle_pane(ed, "files");
+        }) });
+        button("", .{ variant = .SUBTLE, icon = .SEARCH, tooltip = tprint("Find (%)", letter_shortcut(#char "F", false)), on_click = handler(ed, (ed: *Editor) {
+            set(ed.search_open, true);
+        }) });
+        button("", .{ variant = .SUBTLE, icon = .WARNING, tooltip = "Problems", on_click = handler(ed, (ed: *Editor) {
+            toggle_pane(ed, "problems");
+        }) });
+    }
 }
 
 // Keep the dock's layout in the configuration. Call it while the UI is alive, before the configuration is saved.
@@ -187,10 +260,10 @@ fill_view_menu :: (data: *void, items: *[..] Menu_Entry) {
     array_add(items, menu_separator());
     array_add(items, .{ label = "Command Palette…", icon = .SEARCH, shortcut = letter_shortcut(#char "P", true), on_select = handler(ed, open_palette) });
     array_add(items, .{ label = "Problems", icon = .WARNING, on_select = handler(ed, (ed: *Editor) {
-        dock_select(ed.dock, "problems");
+        show_panel(ed, "problems");
     }) });
-    array_add(items, .{ label = "Files", icon = .FOLDER, on_select = handler(ed, (ed: *Editor) {
-        dock_select(ed.dock, "files");
+    array_add(items, .{ label = "Explorer", icon = .FOLDER, on_select = handler(ed, (ed: *Editor) {
+        toggle_pane(ed, "files");
     }) });
     array_add(items, .{ label = "Reset Layout", on_select = handler(ed, reset_layout) });
 }
@@ -749,7 +822,7 @@ build_pane :: (ed: *Editor) {
         search_bar(pane.ed);
     });
 
-    options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ed.config.font_size, highlight = highlight_jai, tab_width = ed.config.tab_width };
+    options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ifx ed.config.font_size > 0 then ed.config.font_size else theme().mono_size + 1, highlight = highlight_jai, tab_width = ed.config.tab_width };
     node := text_editor(*doc.edit, options);
 
     // The widget reports nothing about the caret, so look after each event it handles.
@@ -1072,6 +1145,8 @@ build_status_bar :: (ed: *Editor) {
 
         spacer();
 
+        build_problem_counts(ed);
+
         modified := label(ed, (ed: *Editor) -> string {
             doc := active_document(ed);
             return ifx doc != null && get(doc.dirty) then "modified" else "";
@@ -1104,6 +1179,55 @@ build_status_bar :: (ed: *Editor) {
             return language_name(doc.name);
         }, .{ size = small_size(), muted = true });
     }
+}
+
+// The count of errors and warnings in the status bar; a click opens the problems pane.
+build_problem_counts :: (ed: *Editor) {
+    t := theme();
+    item := begin_container(.HORIZONTAL, .BUTTON, .{ gap = 4, align = .CENTER, padding_x = 4, radius = t.radius_small });
+
+    item.pointer = true;
+    item.animated = true;
+    item.on_click = handler(ed, (ed: *Editor) {
+        show_panel(ed, "problems");
+    });
+
+    set_label(item, "Problems");
+
+    icon(.ERROR, .{ size = t.icon_size, color = t.error });
+    label(ed, (ed: *Editor) -> string {
+        errors, _ := problem_severities(ed);
+        return tprint("%", errors);
+    }, .{ size = small_size(), muted = true });
+
+    icon(.WARNING, .{ size = t.icon_size, color = t.warning });
+    label(ed, (ed: *Editor) -> string {
+        _, warnings := problem_severities(ed);
+        return tprint("%", warnings);
+    }, .{ size = small_size(), muted = true });
+
+    end_container(context.ui);
+}
+
+// How many errors and warnings the open documents have.
+problem_severities :: (ed: *Editor) -> errors: int, warnings: int {
+    get(ed.docs_rev);
+
+    errors := 0;
+    warnings := 0;
+
+    for doc: ed.docs {
+        get(doc.diagnostics_rev);
+
+        for *diagnostic: doc.diagnostics.items {
+            severity := cast(int) Lsp.number(Lsp.get(diagnostic, "severity"));
+
+            if severity == 2 warnings += 1;
+            else if severity <= 1 errors += 1;
+        }
+    }
+
+    return errors, warnings;
 }
 
 // The name of the language of a file, by its extension.

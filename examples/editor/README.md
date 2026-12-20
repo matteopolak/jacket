@@ -59,9 +59,11 @@ when you rename.
 
 ### Panes and menus
 
-- Files, the editor and problems are panes of a dock. Drag a tab to move it, split a group by
-  dropping on an edge, or pop a pane out into its own window. The layout is saved in the
-  configuration; View > Reset Layout restores it.
+- Files, the editor and problems are panes of a dock; the activity bar at the left edge shows or
+  hides the explorer and problems and starts a search. Problems is closed until diagnostics appear
+  (or you open it), and the status bar counts errors and warnings. Drag a pane's tab to move it,
+  split a group by dropping on an edge, or pop it out into its own window. The layout is saved in
+  the configuration; View > Reset Layout restores it.
 - Right-click a file or folder in the tree for Open, New File, New Folder, Rename, Delete (moves to the
   trash on macOS and Linux), Copy Path, Copy Relative Path, Reveal in Finder / File Explorer and Open in
   Terminal (macOS and Windows).

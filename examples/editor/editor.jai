@@ -120,6 +120,7 @@ Editor :: struct {
     trash_folder: string; // where deleted files go; empty is the system's trash (tests name a folder)
     menu_actions: [32] Menu_Action; // what the menu bar's items of the native model run
     palette_runs: [EDITOR_COMMANDS.count] Palette_Run;
+    problems_shown: int; // how many diagnostics there were when the problems pane last looked
     problems: [..] Problem; // the diagnostics of every open document, listed for the problems pane
 
     language: Lsp.Client;

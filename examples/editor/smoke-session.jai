@@ -93,6 +93,10 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     }
 
     for 1..3 step(ui);
+
+    node := find_label(ui, "Ln 1, Col 1");
+    if node print("DEBUGLABEL rect=% natural=% text=%\n", node.rect, node.natural, node.text);
+    else print("DEBUGLABEL none\n");
 }
 
 run_smoke :: (gpu_frame: bool = false) {
