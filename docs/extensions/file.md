@@ -23,7 +23,7 @@ Every call that can fail returns an `Fs_Failure`: `error` says why (`NOT_FOUND`,
 | Whole files | `read_all`, `read_text`, `read_lines`, `write_all`, `write_text`, `write_builder`, `strip_bom` |
 | Streams | `open`, `close`, `read`, `read_exact`, `read_at`, `read_line`, `write`, `write_string`, `seek`, `position`, `size`, `truncate`, `flush`, `sync`, `sync_directory` |
 | Metadata | `stat`, `exists`, `is_file`, `is_directory`, `working_directory`, `same_file`, `set_modified`, `set_permissions`, `make_link`, `make_hard_link`, `read_link`, `disk_space` (the last six not on wasm) |
-| Changing | `make_dir`, `erase`, `remove_tree`, `copy`, `copy_tree`, `move`, `replace` |
+| Changing | `make_dir`, `erase`, `remove_tree`, `copy`, `copy_tree`, `move`, `replace`, `trash` |
 | Listing | `list` and `free_entries`, `walk` |
 | Paths | `join`, `parent`, `file_name`, `stem`, `extension`, `with_extension`, `components`, `normalize`, `relative_to`, `is_within`, `is_absolute`, `absolute` |
 | Temporary | `temp_root`, `make_temp_file`, `make_temp_dir`, `remove_temp_file`, `remove_temp_dir` |
@@ -39,6 +39,7 @@ Every call that can fail returns an `Fs_Failure`: `error` says why (`NOT_FOUND`,
 - `truncate` cuts or zero-extends; the position does not move.
 - `list` and `walk` give paths relative to the folder, in byte order, the same on every machine. A folder's own entry comes right before what is inside it. Links to folders are listed and never entered. `walk` can skip a folder or stop; a failure while reading one folder does not end the walk and is returned at the end.
 - `remove_tree` and `copy_tree` never follow links. `copy_tree` skips links and special files and refuses to copy a folder into itself.
+- `trash` moves a file or folder to the user's trash (`~/.Trash` on macOS, the freedesktop trash on Linux, with its `info` record). Windows has no trash folder to move into and fails with `UNSUPPORTED`. Pass a folder to use another trash.
 - `move` checks that the target is free before it renames, so another program can still create it in between. A folder cannot be moved across volumes.
 - `make_temp_file` and `make_temp_dir` make something new each time, private to your user where the system has owners. Remove them with `remove_temp_file` and `remove_temp_dir`.
 - `map` maps a whole file. `unmap` releases it. A writable mapping reaches the file; `flush_mapping` waits for that.

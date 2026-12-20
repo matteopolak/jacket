@@ -8,6 +8,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
 - `Extensions/UI` has `command_palette`, tree rows with icons and chevrons (`List_Item_Options.icon`, `disclosure`), `file_icon` and `icon_tint`.
 
 #### Tools and editors

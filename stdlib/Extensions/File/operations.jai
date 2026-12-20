@@ -571,3 +571,97 @@ replace :: (from: string, to: string) -> Fs_Failure {
         return first_device == second_device && first_number == second_number, .{};
     }
 }
+
+// Moves `path` to the user's trash, where the user can still get it back.
+//
+// - path: the file or folder.
+// - trash_folder: where the trash is. Empty is the system's: `<home>/.Trash` on macOS and `<data>/Trash` on Linux (the
+//   freedesktop layout, with a `files` folder and an `info` folder that records the old place). Windows has no
+//   trash folder to move into and fails with `UNSUPPORTED`.
+//
+// A name already in the trash gets a number after it. The trash must be on the same volume as `path`, or this fails with
+// `CROSS_DEVICE`.
+//
+// ```jai
+// folder := make_temp_dir("jai-doc-trash-");
+// defer remove_temp_dir(*folder);
+// path := join(folder.path, "old.txt");
+// bin := join(folder.path, "bin");
+//
+// assert(!failed(write_text(path, "x")));
+// assert(!failed(trash(path, bin)));
+// assert(!exists(path));
+// ```
+trash :: (path: string, trash_folder := "") -> Fs_Failure {
+    _, there := stat(path, follow_links = false);
+
+    if failed(there) return there;
+
+    folder := trash_folder;
+
+    if !folder.count {
+        #if OS == .WINDOWS {
+            return .{ .UNSUPPORTED, 0, path };
+        } else #if OS == .MACOS {
+            if !home_directory().count return .{ .NOT_FOUND, 0, path };
+
+            folder = join(home_directory(), ".Trash");
+        } else {
+            data := Env.environment_variable("XDG_DATA_HOME");
+
+            if !data.count || data[0] != #char "/" {
+                if !home_directory().count return .{ .NOT_FOUND, 0, path };
+
+                data = join(home_directory(), ".local/share");
+            }
+
+            folder = join(data, "Trash");
+        }
+    }
+
+    #if OS == .LINUX {
+        files := join(folder, "files");
+        info := join(folder, "info");
+    } else {
+        files := folder;
+    }
+
+    made := make_dir(files, parents = true);
+
+    if failed(made) return made;
+
+    #if OS == .LINUX {
+        made = make_dir(info, parents = true);
+
+        if failed(made) return made;
+    }
+
+    name := file_name(path);
+    target := join(files, name);
+
+    for 2..1000 {
+        if !exists(target) break;
+
+        target = join(files, tprint("% %", name, it));
+    }
+
+    #if OS == .LINUX {
+        whole, resolved := absolute(path);
+
+        if failed(resolved) return resolved;
+
+        now := to_calendar(current_time_consensus(), .LOCAL);
+        record := tprint("[Trash Info]\nPath=%\nDeletionDate=%-%-%T%:%:%\n", whole, now.year, pad2(now.month_starting_at_0 + 1), pad2(now.day_of_month_starting_at_0 + 1), pad2(now.hour), pad2(now.minute), pad2(now.second));
+        written := write_text(join(info, tprint("%.trashinfo", file_name(target))), record);
+
+        if failed(written) return written;
+    }
+
+    return move(path, target);
+}
+
+#if OS == .LINUX {
+    pad2 :: (value: s64) -> string {
+        return ifx value < 10 then tprint("0%", value) else tprint("%", value);
+    }
+}
