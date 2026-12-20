@@ -178,7 +178,7 @@ poll_child :: (child: *Child) -> bool {
             if P_Process.waitpid(child.pid, *child.status, P_Process.WNOHANG) == child.pid child.exited = true;
         }
     } else #if OS == .WINDOWS {
-        windows_poll_child(child);
+        windows_poll_exit(child);
     }
 
     return child.exited;
