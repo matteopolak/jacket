@@ -30,7 +30,7 @@ With `jailsp` running, the editor asks it for each `.jai` document's semantic to
 them over the lexical colours, through the theme's code roles (`syntax_function`, `syntax_namespace`,
 `syntax_enum_member` and the rest). The last answer stays on screen when the next one is computed, and moves with
 the text typed since, so colours do not flash off; a token that was typed into goes back to its lexical colour
-when the answer arrives. `EDITOR_SMOKE_LANGUAGE=1` starts the server for a smoke picture.
+when the answer arrives. After the first answer the editor asks only for what changed (`full/delta`, with the server's result id), and a document with no colours yet also asks for the lines in view (`range`), so a big file is coloured at once. It answers the server's `workspace/semanticTokens/refresh`, which the server sends when a change elsewhere recolours open files, by asking again. `EDITOR_SMOKE_LANGUAGE=1` starts the server for a smoke picture.
 
 ## Color themes
 

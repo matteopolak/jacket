@@ -30,52 +30,159 @@ set_token_legend :: (ed: *Editor, provider: *Json_Value) {
     if types for *name: types.items array_add(*ed.token_types, copy_string(Lsp.text(name)));
     if modifiers for *name: modifiers.items array_add(*ed.token_modifiers, copy_string(Lsp.text(name)));
 
-    ed.language.semantic_tokens = ed.token_types.count > 0 && Lsp.get(provider, "full") != null;
+    full := Lsp.get(provider, "full");
+
+    ed.language.semantic_tokens = ed.token_types.count > 0 && full != null;
+    ed.language.semantic_delta = Lsp.get(full, "delta") != null;
+    ed.language.semantic_range = Lsp.get(provider, "range") != null;
 }
 
 // Ask for the tokens of `doc`, whose text the server has at version `doc.lsp_version`. An older request is cancelled.
+// After a first answer the server is asked only for what changed since its result id (`full/delta`). A document with
+// no colours yet also asks for the lines in view (`range`), so a big file shows colours before the whole answer is ready.
 request_semantic_tokens :: (ed: *Editor, doc: *Document) {
     if !ed.language.semantic_tokens || doc.lsp_version < 0 return;
 
     uri := Lsp.uri(doc.path);
+    document := tprint("\"textDocument\":{\"uri\":%}", Lsp.quote(uri));
 
     Lsp.cancel_document(*ed.language, uri, tokens = true);
-    Lsp.request(*ed.language, "textDocument/semanticTokens/full", tprint("{\"textDocument\":{\"uri\":%}}", Lsp.quote(uri)), uri, doc.lsp_version, 0);
+
+    if ed.language.semantic_delta && doc.token_result_id.count && doc.token_uri == uri {
+        Lsp.request(*ed.language, "textDocument/semanticTokens/full/delta", tprint("{%,\"previousResultId\":%}", document, Lsp.quote(doc.token_result_id)), uri, doc.lsp_version, 0);
+    } else {
+        Lsp.request(*ed.language, "textDocument/semanticTokens/full", tprint("{%}", document), uri, doc.lsp_version, 0);
+    }
+
+    if ed.language.semantic_range && doc.tokens.count == 0 {
+        // The lines in view, with some around them; the editor widget does not say which they are.
+        height := max(10.0, (ed.ui.theme_value.mono_size + 1) * 1.4);
+        first := max(cast(int) (doc.edit.scroll_y / height) - 10, 0);
+
+        Lsp.request(*ed.language, "textDocument/semanticTokens/range", tprint("{%,\"range\":{\"start\":{\"line\":%,\"character\":0},\"end\":{\"line\":%,\"character\":0}}}", document, first, first + 90), uri, doc.lsp_version, 0);
+    }
 }
 
-// Take the answer to a token request: replace the document's tokens when it is for the text the server was last
-// given, and drop it otherwise (a newer request is on its way).
-receive_semantic_tokens :: (ed: *Editor, uri: string, version: int, result: *Json_Value) {
+// Take the answer to a token request. It counts when it is for the text the server was last given; an older one is
+// dropped, because a newer request is on its way. A `full` or `delta` answer is the whole document and is kept with its
+// result id; a `range` answer only fills in a document that has no colours yet.
+receive_semantic_tokens :: (ed: *Editor, method: string, uri: string, version: int, result: *Json_Value) {
     for doc: ed.docs {
         if Lsp.uri(doc.path) != uri continue;
 
         if version != doc.lsp_version || !result return;
 
+        if method == "textDocument/semanticTokens/range" {
+            data := Lsp.get(result, "data");
+
+            if data && doc.tokens_version < 0 {
+                decode_semantic_tokens(ed, doc, token_numbers(data), doc.lsp_text);
+            }
+
+            return;
+        }
+
         data := Lsp.get(result, "data");
+        edits := Lsp.get(result, "edits");
 
-        if !data return;
+        if edits && method == "textDocument/semanticTokens/full/delta" {
+            if !apply_token_edits(*doc.token_data, edits) {
+                // The edits do not fit what we hold: forget it, and ask for everything.
+                array_reset(*doc.token_data);
+                free(doc.token_result_id);
+                doc.token_result_id = "";
+                request_semantic_tokens(ed, doc);
 
-        decode_semantic_tokens(ed, doc, data, doc.lsp_text);
+                return;
+            }
+        } else if data {
+            array_reset(*doc.token_data);
+            for token_numbers(data) array_add(*doc.token_data, it);
+        } else return;
+
+        free(doc.token_result_id);
+        free(doc.token_uri);
+        doc.token_result_id = copy_string(Lsp.text(Lsp.get(result, "resultId")));
+        doc.token_uri = copy_string(uri);
+        doc.tokens_version = version;
+
+        decode_semantic_tokens(ed, doc, doc.token_data, doc.lsp_text);
 
         return;
     }
 }
 
+// The server asks for every document's tokens again: a change it saw recolours them. The request is answered, and
+// each document is asked for its tokens.
+refresh_semantic_tokens :: (ed: *Editor, id: *Json_Value) {
+    encoded := to_json(id.*);
+
+    Lsp.respond(*ed.language, encoded, "null");
+    free(encoded);
+
+    for doc: ed.docs request_semantic_tokens(ed, doc);
+}
+
+// The numbers of a token array, in temporary storage.
+token_numbers :: (data: *Json_Value) -> [] int {
+    numbers: [..] int;
+    numbers.allocator = temp;
+
+    for *item: data.items array_add(*numbers, Lsp.number(item));
+
+    return numbers;
+}
+
+// Apply the edits of a `full/delta` answer to the numbers of the answer before: each replaces `deleteCount` numbers at
+// `start` with its `data`, and they are listed by position, so applying them last to first leaves the starts valid.
+// Returns false, changing nothing, when an edit does not fit.
+apply_token_edits :: (numbers: *[..] int, edits: *Json_Value) -> bool {
+    previous := -1;
+    length := numbers.count;
+
+    for *edit: edits.items {
+        start := Lsp.number(Lsp.get(edit, "start"));
+        removed := Lsp.number(Lsp.get(edit, "deleteCount"));
+
+        if start < 0 || removed < 0 || start + removed > length || start < previous return false;
+
+        previous = start + removed;
+    }
+
+    for < *edit: edits.items {
+        start := Lsp.number(Lsp.get(edit, "start"));
+        removed := Lsp.number(Lsp.get(edit, "deleteCount"));
+        inserted := token_numbers(Lsp.get(edit, "data"));
+        tail: [..] int;
+
+        tail.allocator = temp;
+
+        for start + removed..numbers.count - 1 array_add(*tail, numbers.*[it]);
+
+        numbers.count = start;
+
+        for inserted array_add(numbers, it);
+        for tail array_add(numbers, it);
+    }
+
+    return true;
+}
+
 // The runs of a token array: five numbers a token, each relative to the one before (line, start, length in UTF-16
 // units, type, modifiers). `text` is the document text the numbers describe; it is kept for shifting the runs.
-decode_semantic_tokens :: (ed: *Editor, doc: *Document, data: *Json_Value, text: string) {
+decode_semantic_tokens :: (ed: *Editor, doc: *Document, numbers: [] int, text: string) {
     array_reset(*doc.tokens);
 
     at := 0; // byte offset of the last token's start
     units := 0; // UTF-16 units from the start of its line to `at`
-    count := data.items.count / 5;
+    count := numbers.count / 5;
 
     for token: 0..count - 1 {
-        delta_line := Lsp.number(*data.items[token * 5]);
-        delta_start := Lsp.number(*data.items[token * 5 + 1]);
-        length := Lsp.number(*data.items[token * 5 + 2]);
-        type := Lsp.number(*data.items[token * 5 + 3]);
-        bits := Lsp.number(*data.items[token * 5 + 4]);
+        delta_line := numbers[token * 5];
+        delta_start := numbers[token * 5 + 1];
+        length := numbers[token * 5 + 2];
+        type := numbers[token * 5 + 3];
+        bits := numbers[token * 5 + 4];
 
         if delta_line > 0 {
             at = line_start_after(text, at, delta_line);
@@ -179,7 +286,10 @@ semantic_spans :: (doc: *Document, line_start: int, line: string, t: *Theme, spa
 free_semantic :: (doc: *Document) {
     array_free(doc.tokens);
     array_free(doc.view);
+    array_free(doc.token_data);
     free(doc.token_text);
+    free(doc.token_result_id);
+    free(doc.token_uri);
 }
 
 #scope_file

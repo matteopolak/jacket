@@ -58,6 +58,10 @@ Document :: struct {
     token_text: string;
     view: [..] Semantic_Run; // `tokens` moved through the edits since, valid for buffer version `view_version`
     view_version: int = -1;
+    token_data: [..] int; // the numbers of the last full or delta answer, which the next delta changes
+    token_result_id: string; // the server's name for `token_data`
+    token_uri: string; // the document's URI when it was given
+    tokens_version: int = -1; // the version of the text a full or delta answer described
     close_armed: bool; // closing a document with unsaved changes needs a second request
 
     // What the widgets watch. The signals belong to `scope`, and `sync_doc` keeps them current.

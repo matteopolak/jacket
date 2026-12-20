@@ -106,6 +106,13 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         return;
     }
 
+    // The server asks for something: the only request that matters here is to fetch the tokens again.
+    if method.count {
+        if method == "workspace/semanticTokens/refresh" refresh_semantic_tokens(ed, Lsp.get(message, "id"));
+
+        return;
+    }
+
     id := Lsp.number(Lsp.get(message, "id"));
     pending, found := Lsp.finish(*ed.language, id);
 
@@ -140,8 +147,8 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         return;
     }
 
-    if pending.method == "textDocument/semanticTokens/full" {
-        receive_semantic_tokens(ed, pending.uri, pending.version, result);
+    if Str.begins_with(pending.method, "textDocument/semanticTokens") {
+        receive_semantic_tokens(ed, pending.method, pending.uri, pending.version, result);
         return;
     }
 

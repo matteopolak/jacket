@@ -27,6 +27,8 @@ Client :: struct {
     failed: bool;
     incremental: bool;
     semantic_tokens: bool; // the server answers `textDocument/semanticTokens/full`
+    semantic_delta: bool; // and `full/delta`
+    semantic_range: bool; // and `range`
     writer: Thread;
     mutex: Mutex;
     outgoing: [..] string;
@@ -245,6 +247,20 @@ take_frame :: (client: *Client) -> string {
     return result;
 }
 
+// Answer a request of the server: `id` is the request's id as JSON text, `result` the result as JSON text.
+respond :: (client: *Client, id: string, result: string) {
+    if !client.running || client.failed return;
+
+    body := tprint("{\"jsonrpc\":\"2.0\",\"id\":%,\"result\":%}", id, result);
+    packet := tprint("Content-Length: %\r\n\r\n%", body.count, body);
+
+    lock(*client.mutex);
+    defer unlock(*client.mutex);
+
+    array_add(*client.outgoing, copy_string(packet));
+    client.queued_bytes += packet.count;
+}
+
 send :: (client: *Client, method: string, params: string, id: int = 0) {
     if !client.running || client.failed return;
 
@@ -369,7 +385,7 @@ start :: (client: *Client, executable: string, root: string) -> bool {
     client.writer.data = client;
     thread_start(*client.writer);
     client.started_at = to_milliseconds(current_time_monotonic());
-    request(client, "initialize", tprint("{\"processId\":null,\"rootUri\":%,\"capabilities\":{\"general\":{\"positionEncodings\":[\"utf-16\"]},\"textDocument\":{\"completion\":{\"completionItem\":{\"snippetSupport\":false}},\"publishDiagnostics\":{\"versionSupport\":true},\"semanticTokens\":{\"requests\":{\"full\":true},\"tokenTypes\":[],\"tokenModifiers\":[],\"formats\":[\"relative\"]}}},\"initializationOptions\":{\"trusted\":false}}", quote(uri(root))));
+    request(client, "initialize", tprint("{\"processId\":null,\"rootUri\":%,\"capabilities\":{\"workspace\":{\"semanticTokens\":{\"refreshSupport\":true}},\"general\":{\"positionEncodings\":[\"utf-16\"]},\"textDocument\":{\"completion\":{\"completionItem\":{\"snippetSupport\":false}},\"publishDiagnostics\":{\"versionSupport\":true},\"semanticTokens\":{\"requests\":{\"full\":{\"delta\":true},\"range\":true},\"tokenTypes\":[],\"tokenModifiers\":[],\"formats\":[\"relative\"]}}},\"initializationOptions\":{\"trusted\":false}}", quote(uri(root))));
 
     return true;
 }

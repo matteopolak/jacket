@@ -487,6 +487,14 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     for *diagnostic: doc.diagnostics.items if Lsp.number(Lsp.get(diagnostic, "severity")) == 1 errors += 1;
 
     check(doc.diagnostic_version == doc.edit.buffer.version && errors == 0, "unsaved incremental edit clears the error");
+
+    for 0..1499 {
+        step(ui);
+        if doc.tokens_version == doc.edit.buffer.version || ed.language.failed break;
+        sleep_milliseconds(10);
+    }
+
+    check(doc.tokens_version == doc.edit.buffer.version && doc.token_result_id.count > 0 && doc.tokens.count > 0, "semantic tokens follow the edit with a result id");
     before := copy_string(contents(*doc.edit));
 
     format_document(ed);
