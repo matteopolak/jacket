@@ -332,7 +332,15 @@ process_input :: (ui: *UI_State) {
                 input.mouse_y = event.y;
                 set_hover(ui, hit_test(ui, event.x, event.y));
 
-                if drag_update(ui) {
+                if drag_scrollbar(ui) {
+                    // a held thumb owns the pointer
+                } else if !input.mouse_down && !ui.pressed {
+                    hover_scrollbars(ui);
+                }
+
+                if ui.bar_drag {
+                    // the thumb moved the view
+                } else if drag_update(ui) {
                     // a drag owns the pointer
                 } else if ui.pressed {
                     route_to_pressed(ui, event);
@@ -354,6 +362,9 @@ process_input :: (ui: *UI_State) {
                 input.drag_start_x = input.mouse_x;
                 input.drag_start_y = input.mouse_y;
                 set_hover(ui, hit_test(ui, input.mouse_x, input.mouse_y));
+
+                if press_scrollbar(ui) continue;
+
                 set_pressed(ui, ui.hover);
                 drag_press(ui);
                 count_clicks(ui, input.mouse_x, input.mouse_y);
@@ -366,6 +377,11 @@ process_input :: (ui: *UI_State) {
                 }
 
                 set_hover(ui, hit_test(ui, input.mouse_x, input.mouse_y));
+
+                if release_scrollbar(ui) {
+                    input.mouse_down = false;
+                    continue;
+                }
 
                 if drag_release(ui) {
                     input.mouse_down = false;
@@ -565,6 +581,7 @@ scroll_by :: (node: *Node, dx: float, dy: float) {
     node.scroll_x += dx;
     node.scroll_y += dy;
     mark_arrange(node);
+    wake_scrollbar(node);
 }
 
 DOUBLE_CLICK_SECONDS :: 0.4;

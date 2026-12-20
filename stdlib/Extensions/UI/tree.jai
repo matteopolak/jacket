@@ -113,6 +113,7 @@ Node :: struct {
     wants_hover: bool; // its `on_input` also sees pointer moves while no button is held
     all_buttons: bool; // its `on_input` also sees the right and middle buttons
     scrolls: bool; // a scroll container
+    bars: *[2] Scrollbar; // a scroll container's scrollbars, vertical then horizontal; their state, not their size
     line_height: float; // points one line of its content takes, which a mouse wheel notch scrolls three of; 0: a line of the interface font
     list: *Virtual; // set on a `virtual_list`: the rows it builds and where they go
     cursor: Cursor_Kind;
@@ -245,6 +246,10 @@ UI_State :: struct {
     dirty_paint: [..] *Node;
     timers: [..] *Timer;
     virtuals: [..] *Node; // the `virtual_list`s, which build their rows during layout
+    bar_live: [..] *Node; // scroll containers whose scrollbar is showing or fading, drawn again every few frames
+    bar_due: float64; // when they are next drawn again
+    bar_hot: *Node; // the container whose scrollbar the pointer is on
+    bar_drag: *Node; // the container whose thumb is held
     layout_hooks: [..] Handler; // called after every layout, to fix what depends on the rectangles laid out
     gpu_views: [..] *Node; // the `gpu_view` panes, which are told their size after layout
     quit: bool;
@@ -336,6 +341,7 @@ free :: (ui: *UI_State) {
     array_free(ui.animating);
     array_free(ui.timers);
     array_free(ui.virtuals);
+    array_free(ui.bar_live);
     array_free(ui.stack);
     array_free(ui.dirty_paint);
     array_free(ui.local_clips);
@@ -473,6 +479,7 @@ frame :: (ui: *UI_State) -> bool {
 
     process_input(ui);
     run_timers(ui);
+    update_scrollbars(ui);
     update_tooltip(ui);
     update_animations(ui);
     update_overlays(ui);
@@ -528,6 +535,7 @@ next_wake :: (ui: *UI_State) -> float64 {
 
     due := tooltip_due(ui);
     if due > 0 && (wake == 0 || due < wake) wake = due;
+    if ui.bar_live.count && (wake == 0 || ui.bar_due < wake) wake = ui.bar_due;
 
     return wake;
 }

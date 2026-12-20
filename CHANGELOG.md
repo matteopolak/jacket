@@ -45,6 +45,7 @@ Incremental builds in plain folders.
 
 - An idle `Extensions/UI` program on macOS sleeps until an event or timer, and a quiet `terminal_view` is polled less.
 - A mouse wheel notch scrolls three rows of a `virtual_list` or `tree_view` whose rows are measured.
+- `scroll` containers and `virtual_list` have the editor's scrollbar: it fades, drags and pages.
 - Scrolling follows one rule: a trackpad moves content by its own points, and a mouse wheel notch scrolls three lines.
 - `terminal_view` selects nothing on a plain click; drag to select, double-click a word, triple-click a row.
 - Text in labels, tabs, menus and rows is centred by its capital letters, so it lines up with icons.

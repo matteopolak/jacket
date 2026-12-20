@@ -31,6 +31,14 @@
         return .{};
     }
 
+    // Moves the pointer onto a bar's strip, which shows the bar: a bar is hidden until the view moves or the pointer is on it.
+    reveal :: (ui: *UI_State, node: *Node, vertical: bool) {
+        if vertical send_mouse_move(ui, node.rect.x + node.rect.w - 4, node.rect.y + 4);
+        else send_mouse_move(ui, node.rect.x + 4, node.rect.y + node.rect.h - 4);
+
+        frame(ui);
+    }
+
     Bars :: struct {
         edit: Text_Edit;
     }
@@ -58,6 +66,8 @@
         mount_editor(*ui, *bars, text);
 
         node := find_role(*ui, .TEXT_EDITOR);
+
+        reveal(*ui, node, true);
         thumb := thumb_of(*ui, node, true);
         line := node.line_height;
         content := 200 * line;
@@ -141,6 +151,8 @@
         node := find_role(*ui, .TEXT_EDITOR);
         line := node.line_height;
         content := 200 * line;
+
+        reveal(*ui, node, true);
         thumb := thumb_of(*ui, node, true);
         x := thumb.x + thumb.w / 2;
 
@@ -195,6 +207,8 @@
         mount_editor(*ui, *bars, text);
 
         node := find_role(*ui, .TEXT_EDITOR);
+
+        reveal(*ui, node, false);
         horizontal := thumb_of(*ui, node, false);
 
         expect(horizontal.w > 0, "a line wider than the view has a thumb");
@@ -242,5 +256,67 @@
         }
 
         expect_equal(ticks, 1);
+    } @test
+
+    scroll_containers_and_lists_share_the_interactive_bar :: () {
+        ui := headless(.{ width = 200, height = 100 });
+
+        defer free(*ui);
+        list: *Node;
+
+        mount(*ui, *list, (l: **Node) {
+            l.* = virtual_list(l, (l: **Node) -> int {
+                return 100;
+            }, (l: **Node, item: *Each_Item) {
+                label(tprint("row %", item.key));
+            }, .{ row_height = 20 });
+        });
+        frame(*ui);
+
+        expect_equal(thumb_of(*ui, list, true).h, 0.0, "a list at rest shows no thumb");
+
+        send_mouse_move(*ui, 50, 50);
+        send_scroll(*ui, 0, 40);
+        frame(*ui);
+
+        thumb := thumb_of(*ui, list, true);
+
+        expect(thumb.h > 0, "scrolling shows it");
+
+        for 1..40 {
+            ui.now += 0.1;
+            frame(*ui);
+        }
+
+        expect_equal(thumb_of(*ui, list, true).h, 0.0);
+        expect(!needs_frame(*ui), "a faded bar leaves the app idle");
+
+        // The pointer on the strip shows it again, and pressing the track pages the list.
+        x := list.rect.x + list.rect.w - 4;
+
+        send_mouse_move(*ui, x, 90);
+        frame(*ui);
+        thumb = thumb_of(*ui, list, true);
+        expect(thumb.h > 0, "the pointer on the bar shows it");
+
+        before := list.scroll_y;
+
+        send_mouse_down(*ui);
+        send_mouse_up(*ui);
+        frame(*ui);
+        expect(list.scroll_y > before + 20, "a press on the track pages the list");
+        expect(find_label(*ui, "row 0") == null || list.scroll_y > 0);
+
+        // A held thumb drags the list with the pointer, also past the end of the bar.
+        frame(*ui);
+        thumb = thumb_of(*ui, list, true);
+        send_mouse_move(*ui, x, thumb.y + thumb.h / 2);
+        send_mouse_down(*ui);
+        frame(*ui);
+        send_mouse_move(*ui, x, 5000);
+        frame(*ui);
+        send_mouse_up(*ui);
+        frame(*ui);
+        expect(abs(list.scroll_y - (list.content.y - list.rect.h)) < 0.5, "the thumb drags to the end");
     } @test
 }

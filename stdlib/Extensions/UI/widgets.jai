@@ -148,6 +148,8 @@ scroll :: (style: Node_Style = .{}, axis: Layout_Axis = .VERTICAL) -> Widget_Con
     node := begin_container(axis, .SCROLL, style);
     node.scrolls = true;
     node.pointer = true;
+    make_scrollbars(node);
+
     return .{ node };
 }
 

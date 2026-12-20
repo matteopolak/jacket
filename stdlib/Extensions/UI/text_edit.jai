@@ -1353,14 +1353,7 @@ editor_content :: (ui: *UI_State, edit: *Text_Edit, gutter: float, style: Text_S
 // The two scrollbars of an editor over `inner`, the vertical one first. The vertical bar leaves the corner free when the
 // horizontal one shows.
 editor_bar_rects :: (data: *Editor_Data, inner: UI_Rect, content_w: float, content_h: float) -> vertical: Scrollbar_Rects, horizontal: Scrollbar_Rects {
-    edit := data.edit;
-    thin_v := scrollbar_rects(inner, true, content_h, edit.scroll_y);
-    thin_h := scrollbar_rects(inner, false, content_w, edit.scroll_x);
-
-    vertical := scrollbar_rects(inner, true, content_h, edit.scroll_y, ifx data.bars[0].hot || data.bars[0].dragging then SCROLLBAR_THICK else SCROLLBAR_THICKNESS, ifx thin_h.shown then SCROLLBAR_ZONE else 0.0);
-    horizontal := scrollbar_rects(inner, false, content_w, edit.scroll_x, ifx data.bars[1].hot || data.bars[1].dragging then SCROLLBAR_THICK else SCROLLBAR_THICKNESS, ifx thin_v.shown then SCROLLBAR_ZONE else 0.0);
-
-    return vertical, horizontal;
+    return scrollbar_pair_rects(*data.bars, inner, content_w, content_h, data.edit.scroll_x, data.edit.scroll_y);
 }
 
 // Show the scrollbars again and keep them timed for a while: a key or the wheel may be about to scroll.
@@ -1395,10 +1388,8 @@ editor_bar_input :: (ui: *UI_State, data: *Editor_Data, event: Input_Event, inne
 
             return true;
         case .MOUSE_MOVE;
-            if data.bars[0].dragging {
-                edit.scroll_y = scrollbar_offset(vertical, true, y, data.bars[0].grab, content_h, inner.h);
-            } else if data.bars[1].dragging {
-                edit.scroll_x = scrollbar_offset(horizontal, false, x, data.bars[1].grab, content_w, inner.w);
+            if scrollbar_pair_drag(*data.bars, vertical, horizontal, x, y, inner, content_w, content_h, ui.now, *edit.scroll_x, *edit.scroll_y) {
+                // a held thumb moved the view
             } else if !ui.input.mouse_down {
                 hot_v := scrollbar_part(vertical, true, x, y) != .NONE;
                 hot_h := scrollbar_part(horizontal, false, x, y) != .NONE;
@@ -1409,8 +1400,6 @@ editor_bar_input :: (ui: *UI_State, data: *Editor_Data, event: Input_Event, inne
             } else {
                 return false;
             }
-
-            for *data.bars scrollbar_wake(it, ui.now);
 
             editor_watch_scroll(ui, data);
             touch(edit);

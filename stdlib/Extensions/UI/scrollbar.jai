@@ -73,15 +73,19 @@ scrollbar_color :: (hot: bool, strength: float = 1) -> Color {
     return color;
 }
 
+// The colour behind a thumb while the pointer is on its bar.
+scrollbar_track_color :: (strength: float) -> Color {
+    color := theme().text;
+    color.a *= 0.06 * strength;
+
+    return color;
+}
+
 // Draws the thumb and, behind it while the pointer is on the bar, its track.
 draw_scrollbar :: (ui: *UI_State, rects: Scrollbar_Rects, hot: bool, strength: float) {
     if !rects.shown || strength <= 0 return;
 
-    if hot {
-        color := theme().text;
-        color.a *= 0.06 * strength;
-        draw_rect(ui, rects.track, color);
-    }
+    if hot draw_rect(ui, rects.track, scrollbar_track_color(strength));
 
     draw_rect(ui, rects.thumb, scrollbar_color(hot, strength), min(rects.thumb.w, rects.thumb.h) / 2);
 }
@@ -89,7 +93,8 @@ draw_scrollbar :: (ui: *UI_State, rects: Scrollbar_Rects, hot: bool, strength: f
 // How visible a bar is at `now`: 1 while it is held, under the pointer or recently used, then fading to 0.
 scrollbar_strength :: (bar: *Scrollbar, now: float64) -> float {
     if bar.dragging || bar.hot return 1;
-    if now <= bar.until return 1;
+    if bar.until <= 0 return 0; // never shown
+    if now < bar.until return 1;
 
     return clamp(1 - cast(float) ((now - bar.until) / SCROLLBAR_FADE_SECONDS), 0, 1);
 }
@@ -147,6 +152,193 @@ scrollbar_press :: (bar: *Scrollbar, rects: Scrollbar_Rects, vertical: bool, x: 
 
         offset.* = clamp(offset.* + direction * page, 0, content - view);
     }
+
+    return true;
+}
+
+// The two scrollbars of a view over `area`, the vertical one first. `content_w` or `content_h` of 0 leaves that bar out. The
+// bar under the pointer or held is thicker, and the vertical bar leaves the corner free when the horizontal one shows.
+//
+// ```jai
+// bars: [2] Scrollbar;
+// vertical, horizontal := scrollbar_pair_rects(*bars, .{ 0, 0, 100, 100 }, 400, 400, 0, 0);
+// assert(vertical.shown && horizontal.shown);
+// assert(vertical.track.h < 100);
+// ```
+scrollbar_pair_rects :: (bars: *[2] Scrollbar, area: UI_Rect, content_w: float, content_h: float, offset_x: float, offset_y: float) -> vertical: Scrollbar_Rects, horizontal: Scrollbar_Rects {
+    thin_v := scrollbar_rects(area, true, content_h, offset_y);
+    thin_h := scrollbar_rects(area, false, content_w, offset_x);
+    thick_v := bars.*[0].hot || bars.*[0].dragging;
+    thick_h := bars.*[1].hot || bars.*[1].dragging;
+
+    vertical := scrollbar_rects(area, true, content_h, offset_y, ifx thick_v then SCROLLBAR_THICK else SCROLLBAR_THICKNESS, ifx thin_h.shown then SCROLLBAR_ZONE else 0.0);
+    horizontal := scrollbar_rects(area, false, content_w, offset_x, ifx thick_h then SCROLLBAR_THICK else SCROLLBAR_THICKNESS, ifx thin_v.shown then SCROLLBAR_ZONE else 0.0);
+
+    return vertical, horizontal;
+}
+
+// Moves a held thumb to the pointer at (`x`, `y`). Returns whether a thumb is held.
+scrollbar_pair_drag :: (bars: *[2] Scrollbar, vertical: Scrollbar_Rects, horizontal: Scrollbar_Rects, x: float, y: float, area: UI_Rect, content_w: float, content_h: float, now: float64, offset_x: *float, offset_y: *float) -> bool {
+    if bars.*[0].dragging {
+        offset_y.* = scrollbar_offset(vertical, true, y, bars.*[0].grab, content_h, area.h);
+    } else if bars.*[1].dragging {
+        offset_x.* = scrollbar_offset(horizontal, false, x, bars.*[1].grab, content_w, area.w);
+    } else {
+        return false;
+    }
+
+    for *bars.* scrollbar_wake(it, now);
+
+    return true;
+}
+
+// Whether a bar still needs drawing again as it fades, at `now`.
+scrollbar_pair_fading :: (bars: *[2] Scrollbar, now: float64) -> bool {
+    for bars.* if now < scrollbar_done(*it) return true;
+
+    return false;
+}
+
+// --- Scroll containers: `scroll` and `virtual_list` nodes share the behaviour of the editor's bars. The pointer, the wheel
+// and the clock are handled here for every container; each keeps its `Node.bars` state.
+
+// Give a scroll container its scrollbar state. Call once, as the container is made.
+make_scrollbars :: (node: *Node) {
+    node.bars = scoped_new([2] Scrollbar);
+
+    on_cleanup(node, (node: *Node) {
+        ui := node.ui;
+
+        if ui.bar_hot == node ui.bar_hot = null;
+        if ui.bar_drag == node ui.bar_drag = null;
+        remove_value(*ui.bar_live, node);
+    });
+}
+
+// The container's two bars, from where it is scrolled. A container scrolls along its axis only, so the other bar is left out.
+container_bar_rects :: (node: *Node) -> vertical: Scrollbar_Rects, horizontal: Scrollbar_Rects {
+    horizontal := node.axis == .HORIZONTAL;
+
+    return scrollbar_pair_rects(node.bars, node.rect, ifx horizontal then node.content.x else 0.0, ifx horizontal then 0.0 else node.content.y, node.scroll_x, node.scroll_y);
+}
+
+// Show the container's bar for the hold time and draw it again as it fades.
+wake_scrollbar :: (node: *Node) {
+    if !node.bars return;
+
+    ui := node.ui;
+
+    for *node.bars.* scrollbar_wake(it, ui.now);
+
+    if !array_find(ui.bar_live, node) {
+        if !ui.bar_live.count ui.bar_due = ui.now + SCROLLBAR_FRAME_SECONDS;
+        array_add(*ui.bar_live, node);
+    }
+
+    invalidate_paint(node);
+}
+
+SCROLLBAR_FRAME_SECONDS :: 0.033;
+
+// Draw each showing or fading bar again, a few times a second, and let go of the ones that have faded.
+update_scrollbars :: (ui: *UI_State) {
+    if !ui.bar_live.count || ui.now < ui.bar_due return;
+
+    ui.bar_due = ui.now + SCROLLBAR_FRAME_SECONDS;
+
+    for < ui.bar_live {
+        invalidate_paint(it);
+
+        if !scrollbar_pair_fading(it.bars, ui.now) remove it;
+    }
+}
+
+// The scroll container, from `node` outward, whose bar is under the point, and which of its bars it is (0 vertical).
+container_bar_at :: (node: *Node, x: float, y: float) -> *Node, int {
+    while node {
+        if node.scrolls && node.bars {
+            vertical, horizontal := container_bar_rects(node);
+
+            if scrollbar_part(vertical, true, x, y) != .NONE return node, 0;
+            if scrollbar_part(horizontal, false, x, y) != .NONE return node, 1;
+        }
+
+        node = node.parent;
+    }
+
+    return null, 0;
+}
+
+// The pointer moved with no button held: the bar under it shows firmly, the one it left fades.
+hover_scrollbars :: (ui: *UI_State) {
+    node, which := container_bar_at(ui.hover, ui.input.mouse_x, ui.input.mouse_y);
+    old := ui.bar_hot;
+
+    if node == old && (!node || node.bars.*[which].hot) return;
+
+    if old {
+        for *old.bars.* it.hot = false;
+        wake_scrollbar(old);
+    }
+
+    ui.bar_hot = node;
+
+    if node {
+        node.bars.*[which].hot = true;
+        wake_scrollbar(node);
+    }
+}
+
+// A left press on a bar: takes the thumb, or pages the view towards the press. Returns whether the press was on a bar.
+press_scrollbar :: (ui: *UI_State) -> bool {
+    node, which := container_bar_at(ui.hover, ui.input.mouse_x, ui.input.mouse_y);
+
+    if !node return false;
+
+    vertical, horizontal := container_bar_rects(node);
+    line := wheel_line_height(ui, node);
+    offset := ifx which == 0 then node.scroll_y else node.scroll_x;
+    start := offset;
+
+    if which == 0 scrollbar_press(*node.bars.*[0], vertical, true, ui.input.mouse_x, ui.input.mouse_y, node.content.y, node.rect.h, max(node.rect.h - line, line), *offset);
+    else scrollbar_press(*node.bars.*[1], horizontal, false, ui.input.mouse_x, ui.input.mouse_y, node.content.x, node.rect.w, max(node.rect.w - line, line), *offset);
+
+    if node.bars.*[which].dragging ui.bar_drag = node;
+    if which == 0 scroll_by(node, 0, offset - start);
+    else scroll_by(node, offset - start, 0);
+
+    wake_scrollbar(node);
+
+    return true;
+}
+
+// The pointer moved with a thumb held. Returns whether one is.
+drag_scrollbar :: (ui: *UI_State) -> bool {
+    node := ui.bar_drag;
+
+    if !node return false;
+
+    vertical, horizontal := container_bar_rects(node);
+    x := node.scroll_x;
+    y := node.scroll_y;
+
+    scrollbar_pair_drag(node.bars, vertical, horizontal, ui.input.mouse_x, ui.input.mouse_y, node.rect, node.content.x, node.content.y, ui.now, *x, *y);
+    scroll_by(node, x - node.scroll_x, y - node.scroll_y);
+    wake_scrollbar(node);
+
+    return true;
+}
+
+// The left button went up: lets go of a held thumb. Returns whether one was held.
+release_scrollbar :: (ui: *UI_State) -> bool {
+    node := ui.bar_drag;
+
+    if !node return false;
+
+    for *node.bars.* it.dragging = false;
+
+    ui.bar_drag = null;
+    wake_scrollbar(node);
 
     return true;
 }
