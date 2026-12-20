@@ -25,13 +25,13 @@ main :: () {
 ```console cwd=../examples/build-profiles/primes
 $ jacket run
 > primes  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              custom stdlib
-  front end                 11 ms   30%
-  prepare output           1.6 ms    4%
-  codegen                  5.9 ms   17%  cranelift 0.134.4 . 10 threads
-  link                      17 ms   49%  ld 27106.1 (Apple) via cc 21.0.0
+  toolchain              stdlib from checkout
+  front end                 13 ms   26%
+  prepare output           2.1 ms    4%
+  codegen                  7.3 ms   15%  cranelift 0.134.4 . 10 threads
+  link                      26 ms   54%  ld 27106.1 (Apple)
   output                 target/out/host/debug/main
-+ built debug [unoptimized] in 0.04 s
++ built debug [unoptimized] in 0.05 s
   running    target/out/host/debug/main
 2262 primes below 20000
 ```
@@ -39,13 +39,13 @@ $ jacket run
 ```console cwd=../examples/build-profiles/primes
 $ jacket run --release
 > primes  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              custom stdlib
-  front end                 13 ms   10%
+  toolchain              stdlib from checkout
+  front end                 14 ms    8%
   prepare output           0.6 ms   <1%
-  codegen                  105 ms   77%  llvm 23.1.7 . 10 threads
-  link                      18 ms   13%  ld 27106.1 (Apple) via cc 21.0.0
+  codegen                  131 ms   79%  llvm 23.1.7 . 10 threads
+  link                      21 ms   13%  ld 27106.1 (Apple)
   output                 target/out/host/release/main
-+ built optimized in 0.14 s
++ built optimized in 0.17 s
   running    target/out/host/release/main
 2262 primes below 20000
 ```
@@ -98,13 +98,13 @@ Builds write into `target/`: programs to `target/out/<platform>/<profile>/` and 
 ```console cwd=../examples/build-profiles/primes cache
 $ jacket build --release
 > primes  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              custom stdlib
-  front end                 12 ms    9%
-  prepare output           0.5 ms   <1%
-  codegen                  104 ms   77%  llvm 23.1.7 . 10 threads
-  link                      19 ms   14%  ld 27106.1 (Apple) via cc 21.0.0
+  toolchain              stdlib from checkout
+  front end                 14 ms    8%
+  prepare output           0.8 ms   <1%
+  codegen                  125 ms   76%  llvm 23.1.7 . 10 threads
+  link                      25 ms   15%  ld 27106.1 (Apple)
   output                 target/out/host/release/main
-+ built optimized in 0.14 s
++ built optimized in 0.17 s
 $ jacket clean --dry-run
 > clean  dry run
   out        127.1 KiB  1 entry

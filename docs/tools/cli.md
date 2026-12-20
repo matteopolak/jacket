@@ -55,17 +55,17 @@ jaic build.jai +Check - release -- arg1 arg2
 ```console cwd=../examples/readme/hello unicode cache
 $ jacket build
 ❯ hello  aarch64-apple-darwin · jaic 0.47.0
-  toolchain              custom stdlib
-  build.jai                 14 ms   20%  build script
-    compile                5.6 ms    8%
-    run                    8.8 ms   12%
-  hello                     59 ms   80%
-    parse                  1.0 ms    1%
-    type check              35 ms   47%
-    codegen                5.2 ms    7%  cranelift 0.134.4 · 10 threads
-    link                    18 ms   25%  ld 27106.1 (Apple) via cc 21.0.0
+  toolchain              stdlib from checkout
+  build.jai                 31 ms   24%  build script
+    compile                 11 ms    9%
+    run                     20 ms   15%
+  hello                     97 ms   76%
+    parse                  5.1 ms    4%
+    type check              52 ms   41%
+    codegen                 10 ms    8%  cranelift 0.134.4 · 10 threads
+    link                    30 ms   23%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
-✓ built debug [unoptimized] in 0.05 s
+✓ built debug [unoptimized] in 0.09 s
 ```
 
 - The header is the project's name, the target and the jaic version. A `toolchain` row follows it only when this `jaic` is unusual: it differs from the jacket that started it, reads its standard library from the source tree it was built from (`stdlib from checkout`) or from a `JAIC_STDLIB` that names another folder (`custom stdlib (JAIC_STDLIB)`), or is a development build. An installed release, whose library sits beside it, shows no row.

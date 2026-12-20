@@ -37,18 +37,18 @@ The recipes share one shape. The build program turns its own output off, takes t
 ```console cwd=../examples/build-recipes/output
 $ jacket run
 > output  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              custom stdlib
-  build.jai                 22 ms   37%  build script
-    compile                6.9 ms   12%
-    run                     15 ms   26%
-  Program                   37 ms   63%
-    parse                  1.0 ms    2%
-    type check             6.0 ms   10%
-    compile-time code      5.2 ms    9%
-    codegen                5.6 ms    9%  cranelift 0.134.4 . 10 threads
-    link                    19 ms   33%  ld 27106.1 (Apple) via cc 21.0.0
+  toolchain              stdlib from checkout
+  build.jai                 27 ms   33%  build script
+    compile                7.8 ms    9%
+    run                     19 ms   23%
+  Program                   55 ms   67%
+    parse                  1.4 ms    2%
+    type check             9.3 ms   11%
+    compile-time code      7.1 ms    9%
+    codegen                7.3 ms    9%  cranelift 0.134.4 . 10 threads
+    link                    30 ms   37%  ld 27106.1 (Apple)
   output                 bin/hello
-+ built debug [unoptimized] in 0.06 s
++ built debug [unoptimized] in 0.08 s
   running    bin/hello
 hello
 ```
@@ -289,18 +289,18 @@ The build program makes the workspace itself, so it can add the string before th
 ```console cwd=../examples/build-recipes/generated
 $ jacket run
 > generated  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              custom stdlib
-  build.jai                 20 ms   36%  build script
-    compile                6.3 ms   11%
-    run                     14 ms   25%
-  hello                     37 ms   64%
-    parse                  1.2 ms    2%
-    type check             6.5 ms   11%
-    compile-time code      6.0 ms   10%
-    codegen                5.7 ms   10%  cranelift 0.134.4 . 10 threads
-    link                    17 ms   31%  ld 27106.1 (Apple) via cc 21.0.0
+  toolchain              stdlib from checkout
+  build.jai                 23 ms   33%  build script
+    compile                7.3 ms   10%
+    run                     16 ms   23%
+  hello                     47 ms   67%
+    parse                  1.8 ms    3%
+    type check             6.7 ms   10%
+    compile-time code      5.7 ms    8%
+    codegen                7.6 ms   11%  cranelift 0.134.4 . 10 threads
+    link                    25 ms   36%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
-+ built debug [unoptimized] in 0.06 s
++ built debug [unoptimized] in 0.07 s
   running    target/out/host/debug/hello
 hello from build.jai
 squares: [1, 4, 9, 16, 25, 36]
@@ -341,18 +341,18 @@ Words after a lone `-` go to the build program, which reads them from `compile_t
 ```console cwd=../examples/build-recipes/arguments
 $ jacket run - goodbye
 > arguments  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              custom stdlib
-  build.jai                 21 ms   38%  build script
-    compile                6.4 ms   12%
-    run                     15 ms   26%
-  hello                     35 ms   62%
-    parse                  0.9 ms    2%
-    type check             6.1 ms   11%
-    compile-time code      5.4 ms   10%
-    codegen                5.1 ms    9%  cranelift 0.134.4 . 10 threads
-    link                    17 ms   31%  ld 27106.1 (Apple) via cc 21.0.0
+  toolchain              stdlib from checkout
+  build.jai                 31 ms   41%  build script
+    compile                7.5 ms   10%
+    run                     23 ms   31%
+  hello                     44 ms   59%
+    parse                  0.9 ms    1%
+    type check             6.5 ms    9%
+    compile-time code      5.7 ms    8%
+    codegen                6.2 ms    8%  cranelift 0.134.4 . 10 threads
+    link                    24 ms   33%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
-+ built debug [unoptimized] in 0.06 s
++ built debug [unoptimized] in 0.08 s
   running    target/out/host/debug/hello
 goodbye
 ```
@@ -388,19 +388,19 @@ Arguments after `--` go to the program instead.
 ```console cwd=../examples/build-recipes/cross cache
 $ jacket build
 > cross  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              custom stdlib
+  toolchain              stdlib from checkout
   sysroot                ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)
-  build.jai                 22 ms    9%  build script
-    compile                5.7 ms    2%
-    run                     16 ms    7%
-  Program                  220 ms   91%
-    parse                  2.1 ms    1%
-    type check             6.1 ms    3%
-    compile-time code      5.8 ms    2%
-    codegen                4.7 ms    2%  cranelift 0.134.4 . 10 threads
-    link                   201 ms   83%  lld 23.1.7 via cc 21.0.0
+  build.jai                 28 ms   11%  build script
+    compile                7.2 ms    3%
+    run                     21 ms    8%
+  Program                  217 ms   89%
+    parse                  2.4 ms    1%
+    type check             6.6 ms    3%
+    compile-time code      6.0 ms    2%
+    codegen                5.7 ms    2%  cranelift 0.134.4 . 10 threads
+    link                   196 ms   80%  lld 23.1.7 via cc 21.0.0
   output                 bin/hello
-+ built debug [unoptimized] in 0.24 s
++ built debug [unoptimized] in 0.25 s
 ```
 
 The program can't run here, so use `jacket build`. Linking for another system needs that system's linker and C library; [Toolchains](other-targets.md#toolchains) says how Jacket finds them. For targets with a name, such as `wasm32-wasi` and the boards, `jacket build --target NAME` sets everything at once ([Other targets](other-targets.md)).
@@ -433,28 +433,28 @@ Call `build_program` once for each program. The options are a value, so change t
 ```console cwd=../examples/build-recipes/several
 $ jacket build
 > several  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              custom stdlib
-  build.jai                 25 ms   26%  build script
-    compile                5.9 ms    6%
-    run                     19 ms   20%
-  server                    36 ms   38%
-    parse                  0.7 ms    1%
-    type check             6.4 ms    7%
-    compile-time code      5.3 ms    6%
-    codegen                5.7 ms    6%  cranelift 0.134.4 . 10 threads
-    link                    18 ms   19%  ld 27106.1 (Apple) via cc 21.0.0
-  client                    35 ms   36%
+  toolchain              stdlib from checkout
+  build.jai                 28 ms   24%  build script
+    compile                6.7 ms    6%
+    run                     21 ms   18%
+  server                    42 ms   36%
+    parse                  0.8 ms    1%
+    type check             6.3 ms    5%
+    compile-time code      5.8 ms    5%
+    codegen                7.7 ms    7%  cranelift 0.134.4 . 10 threads
+    link                    21 ms   18%  ld 27106.1 (Apple)
+  client                    47 ms   40%
     parse                  1.2 ms    1%
-    type check             2.5 ms    3%
-    compile-time code      6.1 ms    6%
-    codegen                5.8 ms    6%  cranelift 0.134.4 . 10 threads
-      lower                1.6 ms    2%
-      emit                 4.1 ms    4%
-      unit                 0.1 ms   <1%
-    link                    19 ms   20%  ld 27106.1 (Apple) via cc 21.0.0
+    type check             3.2 ms    3%
+    compile-time code      6.5 ms    6%
+    codegen                7.1 ms    6%  cranelift 0.134.4 . 10 threads
+      lower                1.6 ms    1%
+      emit                 5.2 ms    5%
+      unit                 0.3 ms   <1%
+    link                    29 ms   25%  ld 27106.1 (Apple)
   output                 bin/server
   output                 bin/client
-+ built debug [unoptimized] in 0.10 s
++ built debug [unoptimized] in 0.12 s
 ```
 
 `jacket run` runs the program built last, here `bin/client`.
@@ -492,19 +492,19 @@ A build program can run `jacket test` and stop the build when it fails. `compile
 ```console cwd=../examples/build-recipes/tests
 $ jacket build
 > tests  aarch64-apple-darwin . jaic 0.47.0
-  toolchain              custom stdlib
-  build.jai                7.15 s   99%  build script
-    compile                7.0 ms   <1%
-    run                     35 ms   <1%
-    programs run           7.11 s   98%  jacket (7.11 s)
-  Program                   89 ms    1%
-    parse                  4.9 ms   <1%
-    type check             9.9 ms   <1%
-    compile-time code      7.9 ms   <1%
-    codegen                 27 ms   <1%  cranelift 0.134.4 . 10 threads
-    link                    39 ms    1%  ld 27106.1 (Apple) via cc 21.0.0
+  toolchain              stdlib from checkout
+  build.jai                7.24 s   99%  build script
+    compile                7.9 ms   <1%
+    run                     40 ms    1%
+    programs run           7.19 s   98%  jacket (7.19 s)
+  Program                   77 ms    1%
+    parse                  5.7 ms   <1%
+    type check              14 ms   <1%
+    compile-time code       12 ms   <1%
+    codegen                 13 ms   <1%  cranelift 0.134.4 . 10 threads
+    link                    31 ms   <1%  ld 27106.1 (Apple)
   output                 target/out/host/debug/hello
-+ built debug [unoptimized] in 7.24 s
++ built debug [unoptimized] in 7.32 s
 ```
 
 The tests are in `tests/add.jai`, which loads `main.jai` ([Testing](testing.md)).
