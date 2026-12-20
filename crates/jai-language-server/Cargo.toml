@@ -47,6 +47,10 @@ name = "integration"
 path = "tests/main.rs"
 
 [[test]]
+name = "index_warning_files"
+path = "tests/index_warning_files.rs"
+
+[[test]]
 name = "interrupts"
 path = "tests/interrupts.rs"
 

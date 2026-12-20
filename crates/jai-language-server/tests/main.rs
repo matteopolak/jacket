@@ -139,8 +139,6 @@ mod import_paths;
 mod inactive_arm_hover;
 #[path = "incremental_fresh.rs"]
 mod incremental_fresh;
-#[path = "index_warning_files.rs"]
-mod index_warning_files;
 #[path = "indexing_choice.rs"]
 mod indexing_choice;
 #[path = "indexing_progress.rs"]
