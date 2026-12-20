@@ -45,6 +45,9 @@ jobs:
       # own handler), which ASan would report as a crash.
       ASAN_OPTIONS: detect_leaks=0:detect_stack_use_after_return=1:abort_on_error=0:handle_segv=0
       TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+      # An instrumented build's frames are several times as large, and the tests compile on their
+      # own threads: the default 2 MiB stack overflows where a program nests macros 64 deep.
+      RUST_MIN_STACK: '134217728'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
