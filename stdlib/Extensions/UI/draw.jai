@@ -265,7 +265,7 @@ paint_box :: (ui: *UI_State, rect: UI_Rect, style: Node_Style) {
 
     if style.highlight.a > 0 {
         inset := min(style.radius * 0.7, rect.w / 4);
-        draw_rect(ui, .{ rect.x + inset, rect.y + style.border, rect.w - 2 * inset, 1 }, style.highlight);
+        draw_rect(ui, .{ rect.x + inset, rect.y + style.border, rect.w - 2 * inset, ifx style.highlight_width > 0 then style.highlight_width else 1.0 }, style.highlight);
     }
 
     if style.outline.a > 0 && style.outline_width > 0 {

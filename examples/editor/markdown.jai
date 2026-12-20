@@ -186,10 +186,18 @@ markdown :: (source: string, width: float) {
     for block: markdown_blocks(source) {
         if block.kind == {
             case .PARAGRAPH;
-                label(block.text, .{ wrap_width = width, muted = block.muted });
+                // An emphasised phrase on its own line titles the part below it.
+                options := Text_Options.{ wrap_width = width, muted = block.muted };
+
+                if block.muted {
+                    options.weight = .SEMIBOLD;
+                    options.size = caption_size();
+                }
+
+                label(block.text, options);
             case .ITEM;
                 for row(.{ gap = 6, align = .START }) {
-                    label("•", .{ muted = true });
+                    label("•", .{ accent = true });
                     label(block.text, .{ wrap_width = width - 14 });
                 }
             case .RULE;

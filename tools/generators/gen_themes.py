@@ -52,6 +52,7 @@ ROLES = [
     "syntax_string", "syntax_comment", "syntax_directive", "syntax_operator", "syntax_punctuation", "syntax_property",
     "syntax_parameter", "syntax_macro", "syntax_namespace", "syntax_type_parameter", "syntax_enum_member",
     "syntax_decorator", "syntax_format_specifier",
+    "text_strong", "text_secondary", "accent_soft",
 ]
 ANSI = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
 
@@ -594,6 +595,12 @@ def roles_of(spec):
     accent = spec["accent"]
     candidates = [bg, (0, 0, 0), (255, 255, 255)]
     put("accent_text", max(candidates, key=lambda c: contrast(c, accent)))
+    # The emphasis roles: titles and what is current go a step past the text colour, secondary text sits halfway to the muted one,
+    # and the accent washes a selected row.
+    pole = (255, 255, 255) if dark else (0, 0, 0)
+    put("text_strong", mix(spec["text"], pole, 0.7))
+    put("text_secondary", mix(spec["text"], spec["text_muted"], 0.5))
+    put("accent_soft", accent, 0.18)
     put("surface_overlay", spec["surface_raised"])
     put("shadow", (0, 0, 0), 0.5 if dark else 0.18)
     put("highlight", (255, 255, 255), 0.05 if dark else 0.9)

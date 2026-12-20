@@ -232,7 +232,7 @@ Labels end in "…" when their cell is too narrow (`Text_Options.no_elide` turns
 
 ## Theme
 
-Every color, spacing (padding, gap, radius, divider and control sizes) and font size comes from `Theme`. `set_theme(ui, theme)` repaints all windows. `default_theme(mode)` has `.DARK`, `.LIGHT`, `.MIDNIGHT` and `.HIGH_CONTRAST`. The dark and light themes use a few elevation steps (`background`, `surface`, `surface_raised`, `surface_overlay`), a blue accent, and soft `outline`, `outline_strong`, `shadow` and `highlight` colours; `radius_small`, `radius` and `radius_large` set the corners. `scaled_theme(theme, factor)` multiplies every length in a theme and keeps the colours. `editor_theme(mode)` is the built-in theme scaled by `EDITOR_THEME_SCALE` (1.1), which the engine editor and the text editor use; `small_size()` and `caption_size()` are the sizes one and two points under body text. 
+Every color, spacing (padding, gap, radius, divider and control sizes) and font size comes from `Theme`. `set_theme(ui, theme)` repaints all windows. `default_theme(mode)` has `.DARK`, `.LIGHT`, `.MIDNIGHT` and `.HIGH_CONTRAST`. The dark and light themes use a few elevation steps (`background`, `surface`, `surface_raised`, `surface_overlay`), a blue accent, and soft `outline`, `outline_strong`, `shadow` and `highlight` colours; `radius_small`, `radius` and `radius_large` set the corners. `scaled_theme(theme, factor)` multiplies every length in a theme and keeps the colours. `editor_theme(mode)` is the built-in theme scaled by `EDITOR_THEME_SCALE` (1.1), which the engine editor and the text editor use; `small_size()` is one point under body text, and `caption_size()` and `title_size()` read the theme's caption and title sizes.
 
 Colours are named by role, and a theme sets every role. Beside the controls' colours it has surface roles (`sidebar`, `editor_surface`, `panel`, `info`), the sixteen terminal colours (`ansi_black` to `ansi_bright_white`) that `terminal_view` draws with, and the code colours `syntax_keyword`, `syntax_type`, `syntax_function`, `syntax_variable`, `syntax_constant`, `syntax_number`, `syntax_string`, `syntax_comment`, `syntax_directive`, `syntax_operator` and `syntax_punctuation`. `panel_radius` (10) and `panel_gap` (3) size docked panels and `panel_outline` is their thin border. The bundled themes make the window, the title and status bars and the editor one colour (the darkest in a dark theme), with the sidebar and the panels one step lighter. A role a palette leaves unset follows the role it derives from (`sidebar` the `surface`, `ansi_red` the `error`). `syntax_color(theme, role)` reads a code colour by `Syntax_Role`. The roles a language server tells apart (`syntax_property`, `syntax_parameter`, `syntax_macro`, `syntax_namespace`, `syntax_type_parameter`, `syntax_enum_member`, `syntax_decorator`, `syntax_format_specifier`) have their own colours, and `syntax_role(token_type, modifiers)` maps a semantic token's legend name and `Semantic_Modifiers` to the role.
 
@@ -241,6 +241,18 @@ Colours are named by role, and a theme sets every role. Beside the controls' col
 Nine themes are bundled: Jacket Dark and Jacket Light, Catppuccin Mocha and Latte, Dracula, Nord, Gruvbox Dark, Tokyo Night, One Dark, Solarized Dark and Solarized Light. `bundled_themes()` lists them with a stable `id` to save and a `name` to show; `bundled_theme(id, base)` returns one with the sizes of `base` (the editors' theme by default) and `set_theme` applies it at once. Apart from the two Jacket themes, each is a theme file in `stdlib/Extensions/UI/themes/` with the upstream license beside it. `tools/generators/gen_themes.py` writes them from the upstream palettes pinned in `tools/test-data.toml`, so change a mapping there and rerun it instead of editing a file.
 
 `theme_to_json(theme)` and `theme_from_json(text, base)` read and write a theme file: colors are `"#RRGGBB"` or `"#RRGGBBAA"`, sizes are numbers, and a field the text leaves out keeps its value in `base`.
+
+### Type scale and emphasis
+
+Text has three sizes and two weights, so a screen reads in levels instead of one grey.
+
+| Role | Size | Use |
+| --- | --- | --- |
+| Caption | `caption_size` (11) | shortcut chips, section labels in a hover popup |
+| Body | `font_size` (13) | labels, file names, menus, tab titles |
+| Title | `title_size` (15), semibold | pane headers, the project name over a file tree, the empty-state title |
+
+`Text_Options.weight` is `.REGULAR` or `.SEMIBOLD` (see [Font](font.md) for how a face is found). Text colours go from `text_strong` (titles and what is current: the open tab, a selected row, error counts) through `text` (body) and `text_secondary` (tabs that are not open, status text) to `text_muted` (hints, line numbers); `Text_Options` has `strong`, `secondary`, `muted` and `accent` to pick one, and `shortcut_chip(text)` draws a shortcut as a keycap. The accent colour marks what is current or primary: the open tab's top rule (`Node_Style.highlight_width` sets its thickness), the wash `accent_soft` behind a selected row, the highlighted line in a palette or menu, the letters a palette query matched, empty-state icons and the language in the status bar. Folders in a tree are semibold, files regular, and `file_tint(name)` colours a file's icon by its type. Every bundled theme sets `text_strong`, `text_secondary` and `accent_soft`; `gen_themes.py` mixes them from the palette's text, muted and accent colours.
 
 ## Changing it
 

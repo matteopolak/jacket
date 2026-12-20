@@ -30,8 +30,8 @@ Theme :: struct {
     surface_raised: Color; // controls: buttons, fields
     surface_hover: Color;
     surface_pressed: Color;
-    text: Color;
-    text_muted: Color;
+    text: Color; // body text: labels, file names, list rows
+    text_muted: Color; // hints, line numbers and other text that should recede
     accent: Color;
     accent_text: Color; // text on the accent colour
     outline: Color;
@@ -84,8 +84,13 @@ Theme :: struct {
     syntax_enum_member: Color;
     syntax_decorator: Color;
     syntax_format_specifier: Color;
+    text_strong: Color; // titles and what is current: the open tab, a heading, a matched letter; brighter than `text`
+    text_secondary: Color; // between `text` and `text_muted`: tabs that are not open, folder names, a row's detail
+    accent_soft: Color; // the accent colour as a wash: a selected row, the open tab's underlay, a focused group's rule
     font_size: float = 13;
     mono_size: float = 12;
+    caption_size: float = 11; // small print: the status bar, shortcuts, section labels and counts
+    title_size: float = 15; // pane headers, dialog titles and the empty-state title; drawn semibold
     radius: float = 6; // controls
     radius_large: float = 8; // panels, popups and menus
     radius_small: float = 4; // list items and check boxes
@@ -149,6 +154,8 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
         theme.warning = palette_color(0xFFD400);
         theme.border_width = 2;
         theme.font_size = 15;
+        theme.caption_size = 12;
+        theme.title_size = 18;
     } else if mode == .DARK {
         // Neutral greys; colour comes from icons, axes and states, not from the chrome.
         theme.background = palette_color(0x111111);
@@ -157,13 +164,15 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
         theme.surface_hover = palette_color(0x2A2A2A);
         theme.surface_pressed = palette_color(0x1D1D1D);
         theme.surface_overlay = palette_color(0x1F1F1F, 0.985);
-        theme.text = palette_color(0xEDEDED, 0.92);
-        theme.text_muted = palette_color(0xEDEDED, 0.52);
-        theme.accent = palette_color(0xE4E4E4);
-        theme.accent_text = palette_color(0x141414);
+        theme.text = palette_color(0xD6D6D6);
+        theme.text_muted = palette_color(0x808080);
+        theme.text_strong = palette_color(0xFFFFFF);
+        theme.text_secondary = palette_color(0xA6A6A6);
+        theme.accent = palette_color(0x6C9BF2);
+        theme.accent_text = palette_color(0x0B1220);
         theme.outline = palette_color(0xFFFFFF, 0.065);
         theme.outline_strong = palette_color(0xFFFFFF, 0.11);
-        theme.selection = palette_color(0xFFFFFF, 0.2);
+        theme.selection = palette_color(0x6C9BF2, 0.3);
         theme.caret = palette_color(0xF2F2F2);
         theme.error = palette_color(0xF07171);
         theme.warning = palette_color(0xE8B455);
@@ -179,11 +188,12 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
         theme.surface_overlay = palette_color(0xFFFFFF, 0.99);
         theme.text = palette_color(0x171717, 0.92);
         theme.text_muted = palette_color(0x171717, 0.72);
-        theme.accent = palette_color(0x1C1C1C);
+        theme.accent = palette_color(0x2D6BE0);
         theme.accent_text = palette_color(0xFFFFFF);
+        theme.text_strong = palette_color(0x000000);
         theme.outline = palette_color(0x000000, 0.08);
         theme.outline_strong = palette_color(0x000000, 0.14);
-        theme.selection = palette_color(0x000000, 0.14);
+        theme.selection = palette_color(0x2D6BE0, 0.22);
         theme.caret = palette_color(0x171717);
         theme.error = palette_color(0xD14343);
         theme.warning = palette_color(0xB07A1C);
@@ -221,6 +231,8 @@ scaled_theme :: (theme: Theme, factor: float) -> Theme {
 
     result.font_size *= factor;
     result.mono_size *= factor;
+    result.caption_size *= factor;
+    result.title_size *= factor;
     result.radius *= factor;
     result.radius_large *= factor;
     result.radius_small *= factor;
@@ -379,17 +391,31 @@ small_size :: () -> float {
     return theme().font_size - 1;
 }
 
-// The size of captions and keycaps: two points under body text. It reads the current UI's theme.
+// The size of captions, keycaps and other small print: the theme's `caption_size`. It reads the current UI's theme.
 //
 // ```jai
 // ui := headless();
 // defer free(*ui);
 // push_ui(*ui);
-// assert(caption_size() == theme().font_size - 2);
+// assert(caption_size() == theme().caption_size);
+// assert(caption_size() < small_size());
 // pop_ui();
 // ```
 caption_size :: () -> float {
-    return theme().font_size - 2;
+    return theme().caption_size;
+}
+
+// The size of titles: the theme's `title_size`. Draw it semibold. It reads the current UI's theme.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// push_ui(*ui);
+// assert(title_size() > theme().font_size);
+// pop_ui();
+// ```
+title_size :: () -> float {
+    return theme().title_size;
 }
 
 // Replace the theme of the UI being built. Every binding and paint procedure that read the theme
@@ -594,6 +620,12 @@ fill_roles :: (theme: *Theme) {
     if theme.editor_surface.a == 0 theme.editor_surface = theme.background;
     if theme.panel.a == 0 theme.panel = theme.sidebar;
     if theme.panel_outline.a == 0 theme.panel_outline = with_alpha(theme.text, 0.1);
+
+    pole := ifx luminance(theme.background) < 0.2 then Color.{ 1, 1, 1, 1 } else Color.{ 0, 0, 0, 1 };
+
+    if theme.text_strong.a == 0 theme.text_strong = mix_color(theme.text, pole, 0.7);
+    if theme.text_secondary.a == 0 theme.text_secondary = mix_color(theme.text, theme.text_muted, 0.5);
+    if theme.accent_soft.a == 0 theme.accent_soft = with_alpha(theme.accent, 0.18);
 
     white := Color.{ 1, 1, 1, 1 };
     bright := 0.22;

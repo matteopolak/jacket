@@ -5,6 +5,7 @@
     #import "Extensions/Testing";
     #import "Extensions/UI";
     #import "Extensions/Terminal";
+    #import "Extensions/Color";
 
     every_built_in_theme_sets_every_colour :: () {
         for mode: Theme_Mode.[.DARK, .LIGHT, .MIDNIGHT, .HIGH_CONTRAST] {
@@ -22,6 +23,33 @@
 
             expect(colours >= 50);
         }
+    } @test
+
+    the_type_scale_steps_up_from_caption_to_title :: () {
+        for mode: Theme_Mode.[.DARK, .LIGHT, .MIDNIGHT, .HIGH_CONTRAST] {
+            t := default_theme(mode);
+
+            expect(t.caption_size < t.font_size, tprint("%", mode));
+            expect(t.font_size < t.title_size, tprint("%", mode));
+        }
+
+        scaled := scaled_theme(default_theme(), 2);
+
+        expect_equal(scaled.caption_size, 2 * default_theme().caption_size);
+        expect_equal(scaled.title_size, 2 * default_theme().title_size);
+    } @test
+
+    emphasis_roles_derive_from_the_text_and_accent :: () {
+        t := default_theme(.MIDNIGHT);
+
+        expect(luminance(t.text_strong) > luminance(t.text));
+        expect(luminance(t.text_secondary) < luminance(t.text) && luminance(t.text_secondary) > luminance(t.text_muted));
+        expect_equal(t.accent_soft.r, t.accent.r);
+        expect(t.accent_soft.a < 0.5);
+
+        light := default_theme(.LIGHT);
+
+        expect(luminance(light.text_strong) < luminance(light.text));
     } @test
 
     unset_roles_follow_the_colours_they_derive_from :: () {

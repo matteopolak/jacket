@@ -445,7 +445,7 @@ build_menu :: (data: *void, overlay: *Overlay) {
             item := ref.state.items[ref.index];
             active := get(ref.state.active) == ref.index && item.enabled;
             s := row.style;
-            s.background = ifx active then with_alpha(theme().accent, 0.14) else Color.{};
+            s.background = ifx active then theme().accent_soft else Color.{};
             set_style(row, s);
             set_value(row, ifx item.checked then "checked" else "");
         });
@@ -467,7 +467,7 @@ build_menu :: (data: *void, overlay: *Overlay) {
         };
 
         label(it.label, .{ grow = 1, muted = !it.enabled });
-        if it.shortcut.count label(it.shortcut, .{ muted = true });
+        if it.shortcut.count label(it.shortcut, .{ muted = true, size = small_size() });
         if it.submenu.count icon(.CHEVRON_RIGHT, .{ size = 12, muted = true });
 
         end_container(context.ui);

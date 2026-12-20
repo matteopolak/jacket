@@ -234,7 +234,7 @@ palette_row :: (state: *Palette_State, item: *Each_Item) {
         style := line.style;
         chosen := get(row.state.selected) == row.position;
 
-        style.background = ifx chosen then with_alpha(theme().accent, 0.18) else with_alpha(theme().surface_hover, 0.9 * interaction_of(line).hover_t);
+        style.background = ifx chosen then theme().accent_soft else with_alpha(theme().surface_hover, 0.9 * interaction_of(line).hover_t);
         set_style(line, style);
         set_value(line, ifx chosen then "selected" else "");
     });
@@ -243,10 +243,79 @@ palette_row :: (state: *Palette_State, item: *Each_Item) {
 
     if command.icon != .NONE icon(command.icon, .{ size = theme().control_size - 1, muted = true });
 
-    label(command.label, .{ grow = 1 });
-    if command.shortcut.count label(command.shortcut, .{ muted = true, size = theme().font_size - 1 });
+    match_label(row.state, command.label);
+    if command.shortcut.count shortcut_chip(command.shortcut);
 
     end_container(context.ui);
+}
+
+Match_Label :: struct {
+    state: *Palette_State;
+    text: string; // a command's label, which the palette keeps
+}
+
+// The command's label with the letters the query matched in semibold accent colour.
+match_label :: (state: *Palette_State, text: string) -> *Node {
+    data := scoped_new(Match_Label);
+    data.state = state;
+    data.text = text;
+
+    node := widget(.LEAF, .CUSTOM, .{ grow = 1 });
+
+    node.paint_data = data;
+    node.measure = (ui: *UI_State, node: *Node) -> Vec2 {
+        data := cast(*Match_Label) node.paint_data;
+        t := theme();
+        style := Text_Style.{ size = t.font_size };
+
+        return .{ text_width(*ui.text, data.text, style), font_metrics(*ui.text, style.font, style.size).line_height };
+    };
+
+    node.paint = (ui: *UI_State, node: *Node) {
+        data := cast(*Match_Label) node.paint_data;
+        t := theme();
+        query := contents(*data.state.query);
+        regular := Text_Style.{ size = t.font_size, color = t.text };
+        hit := Text_Style.{ font = .SANS_SEMIBOLD, size = t.font_size, color = t.accent };
+        line := font_metrics(*ui.text, regular.font, regular.size).line_height;
+        y := node.rect.y + (node.rect.h - line) / 2;
+        x := node.rect.x;
+        at := 0;
+        start := 0;
+        in_hit := false;
+
+        for 0..data.text.count {
+            matched := false;
+
+            if it < data.text.count {
+                // The next query letter, skipping spaces, is matched by the next text letter that equals it.
+                while at < query.count && query[at] == #char " " at += 1;
+
+                if at < query.count && lower_ascii(data.text[it]) == lower_ascii(query[at]) {
+                    matched = true;
+                    at += 1;
+                }
+            }
+
+            if it == data.text.count || matched != in_hit {
+                if it > start {
+                    piece := string.{ it - start, data.text.data + start };
+                    x += draw_text(ui, x, y, piece, ifx in_hit then hit else regular);
+                }
+
+                start = it;
+                in_hit = matched;
+            }
+        }
+
+    };
+
+    bind(node, data, (data: *Match_Label, node: *Node) {
+        get(data.state.revision);
+        invalidate_paint(node);
+    });
+
+    return node;
 }
 
 // Lists the commands that match the query, the first `lines` of them.

@@ -606,7 +606,7 @@ build_files_pane :: (ed: *Editor) {
             name := label(ed, (ed: *Editor) -> string {
                 get(ed.root_rev);
                 return file_name_of(ed.root);
-            }, .{ grow = 1 });
+            }, .{ grow = 1, weight = .SEMIBOLD, strong = true });
 
             bind(name, ed, (ed: *Editor, node: *Node) {
                 get(ed.root_rev);
@@ -656,7 +656,7 @@ file_tree_model :: (ed: *Editor) -> Tree_Model {
         entry := ed.tree[index];
         icon := file_icon(entry.name, entry.is_directory);
 
-        return .{ key = entry_key(entry.path, entry.is_directory), label = entry.name, description = ifx entry.is_directory then "folder" else "file", depth = entry.depth, icon = icon, open_icon = ifx entry.is_directory then Icon.FOLDER_OPEN else .NONE, icon_color = icon_tint(icon), expandable = entry.is_directory };
+        return .{ key = entry_key(entry.path, entry.is_directory), label = entry.name, description = ifx entry.is_directory then "folder" else "file", depth = entry.depth, icon = icon, open_icon = ifx entry.is_directory then Icon.FOLDER_OPEN else .NONE, icon_color = file_tint(entry.name, entry.is_directory), expandable = entry.is_directory };
     };
 
     model.selected = (data: *void, key: u64) -> bool {
@@ -1310,7 +1310,7 @@ build_status_bar :: (ed: *Editor) {
 
         label(ed, (ed: *Editor) -> string {
             return get(ed.status);
-        }, .{ size = small_size(), muted = true });
+        }, .{ size = small_size(), secondary = true });
 
         spacer();
 
@@ -1334,20 +1334,20 @@ build_status_bar :: (ed: *Editor) {
 
             caret := get(doc.caret);
             return tprint("Ln %, Col %", caret.line + 1, caret.column + 1);
-        }, .{ size = small_size(), muted = true });
+        }, .{ size = small_size(), secondary = true });
 
         label(ed, (ed: *Editor) -> string {
             if !active_document(ed) return "";
 
             return tprint("Spaces: %", ed.config.tab_width);
-        }, .{ size = small_size(), muted = true });
+        }, .{ size = small_size(), secondary = true });
 
         label(ed, (ed: *Editor) -> string {
             doc := active_document(ed);
             if !doc return "";
 
             return language_name(doc.name);
-        }, .{ size = small_size(), muted = true });
+        }, .{ size = small_size(), weight = .SEMIBOLD, accent = true });
     }
 }
 
@@ -1365,16 +1365,30 @@ build_problem_counts :: (ed: *Editor) {
     set_label(item, "Problems");
 
     icon(.ERROR, .{ size = t.icon_size, color = t.error });
-    label(ed, (ed: *Editor) -> string {
+    errors_label := label(ed, (ed: *Editor) -> string {
         errors, _ := problem_severities(ed);
         return tprint("%", errors);
-    }, .{ size = small_size(), muted = true });
+    }, .{ size = small_size(), weight = .SEMIBOLD });
+
+    bind(errors_label, ed, (ed: *Editor, node: *Node) {
+        errors, _ := problem_severities(ed);
+        style := node.text_style;
+        style.color = ifx errors > 0 then theme().error else theme().text_secondary;
+        set_text_style(node, style);
+    });
 
     icon(.WARNING, .{ size = t.icon_size, color = t.warning });
-    label(ed, (ed: *Editor) -> string {
+    warnings_label := label(ed, (ed: *Editor) -> string {
         _, warnings := problem_severities(ed);
         return tprint("%", warnings);
-    }, .{ size = small_size(), muted = true });
+    }, .{ size = small_size(), weight = .SEMIBOLD });
+
+    bind(warnings_label, ed, (ed: *Editor, node: *Node) {
+        _, warnings := problem_severities(ed);
+        style := node.text_style;
+        style.color = ifx warnings > 0 then theme().warning else theme().text_secondary;
+        set_text_style(node, style);
+    });
 
     end_container(context.ui);
 }

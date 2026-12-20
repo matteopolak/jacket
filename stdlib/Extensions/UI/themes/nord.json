@@ -57,5 +57,8 @@
     "syntax_type_parameter": "#8FBCBB",
     "syntax_enum_member": "#B48EAD",
     "syntax_decorator": "#D08770",
-    "syntax_format_specifier": "#EBCB8B"
+    "syntax_format_specifier": "#EBCB8B",
+    "text_strong": "#F3F5F8",
+    "text_secondary": "#BCC3D0",
+    "accent_soft": "#88C0D02E"
 }

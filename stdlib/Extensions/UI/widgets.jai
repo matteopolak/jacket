@@ -163,11 +163,50 @@ Text_Options :: struct {
     size: float; // points; 0 is the theme's size
     color: Color; // alpha 0 is the theme's text colour
     font: Font_Id;
+    weight: Font_Weight; // `.SEMIBOLD` for titles and emphasis
     grow: float;
     muted: bool; // use the theme's muted text colour
+    strong: bool; // use the theme's strong text colour, for a title or what is current
+    accent: bool; // use the theme's accent colour, for a link or a current choice
+    secondary: bool; // use the theme's secondary text colour: less than body text, more than muted
     padding: float;
     no_elide: bool; // draw all of the text even when it does not fit, instead of ending in "…"
     wrap_width: float; // points; above 0 the text wraps at spaces (and at newlines) into lines no wider than this, and the label is as wide as its longest line. 0 is one line
+}
+
+// A keyboard shortcut as a small keycap: caption-sized secondary text on a faint plate. Menus, palettes and empty states
+// show their shortcuts with it.
+//
+// - text: the shortcut as text, such as "Cmd+P". It is copied.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     shortcut_chip("Cmd+P");
+// });
+// frame(*ui);
+// assert(find_label(*ui, "Cmd+P") != null);
+// ```
+shortcut_chip :: (text: string) -> *Node {
+    chip := begin_container(.HORIZONTAL, .GROUP, .{ padding_x = 5, padding_y = 1, align = .CENTER });
+
+    defer end_container(context.ui);
+
+    bind(chip, chip, (chip: *Node, node: *Node) {
+        t := theme();
+        style := node.style;
+
+        style.radius = t.radius_small;
+        style.background = with_alpha(t.text, 0.07);
+        style.border = t.border_width;
+        style.border_color = t.outline;
+        set_style(node, style);
+    });
+
+    label(text, .{ size = caption_size(), secondary = true });
+
+    return chip;
 }
 
 // One line of text. When the cell it sits in is too narrow it ends in "…" (see `fit_text`). With
@@ -1112,6 +1151,7 @@ icon_list_item :: (text: string, selected: Flag, options: List_Item_Options) -> 
     look.selected = selected;
     look.indent = options.indent;
     look.container = true;
+    look.folder = options.disclosure == .OPEN || options.disclosure == .CLOSED;
     bind(node, look, list_item_look);
 
     parts := scoped_new(List_Item_Parts);
@@ -1126,7 +1166,18 @@ icon_list_item :: (text: string, selected: Flag, options: List_Item_Options) -> 
         parts.icon = icon(options.icon, .{ size = theme().control_size - 1, color = options.icon_color, muted = options.icon_color.a == 0 });
     }
 
-    label(text);
+    caption := label(text);
+
+    // A selected row reads strongest; a folder is heavier than the files in it.
+    bind(caption, look, (look: *List_Item_Look, caption: *Node) {
+        t := theme();
+        style := caption.text_style;
+        selected := read_flag(look.selected);
+
+        style.color = ifx selected || look.folder then t.text_strong else t.text;
+        style.font = weighted(.SANS, ifx look.folder then Font_Weight.SEMIBOLD else .REGULAR);
+        set_text_style(caption, style);
+    });
 
     return node;
 }
@@ -1183,6 +1234,7 @@ tab_node :: (text: string, active: Flag, dirty: Flag, options: Tab_Options) -> *
     bind(caption, look, (look: *Tab_Look, caption: *Node) {
         style := caption.text_style;
         style.color = tab_text_color(look);
+        style.font = weighted(.SANS, ifx read_flag(look.active) then Font_Weight.SEMIBOLD else .REGULAR);
         set_text_style(caption, style);
     });
 
@@ -1228,6 +1280,7 @@ List_Item_Look :: struct {
     selected: Flag;
     indent: float;
     container: bool; // an icon row: the caption is its own node
+    folder: bool; // a row that expands: its caption is heavier
 }
 
 Tab_Look :: struct {
@@ -1258,7 +1311,7 @@ Divider_Data :: struct {
 resolve_text :: (options: Text_Options) -> Text_Style {
     t := theme();
     style: Text_Style;
-    style.font = options.font;
+    style.font = weighted(options.font, options.weight);
     style.size = options.size;
 
     if style.size == 0 style.size = ifx options.font == .MONO then t.mono_size else t.font_size;
@@ -1267,6 +1320,12 @@ resolve_text :: (options: Text_Options) -> Text_Style {
         style.color = options.color;
     } else if options.muted {
         style.color = t.text_muted;
+    } else if options.strong {
+        style.color = t.text_strong;
+    } else if options.accent {
+        style.color = t.accent;
+    } else if options.secondary {
+        style.color = t.text_secondary;
     } else {
         style.color = t.text;
     }
@@ -1306,6 +1365,7 @@ button_appearance :: (options: Button_Options, node: *Node) -> Node_Style, Text_
 
     if options.variant == .PRIMARY {
         text_style.color = t.accent_text;
+        text_style.font = .SANS_SEMIBOLD;
 
         top := mix_color(mix_color(t.accent, t.accent_text, 0.06 - 0.06 * hover), t.accent_text, 0.14 * press);
         bottom := mix_color(top, t.accent_text, 0.08);
@@ -1407,7 +1467,7 @@ list_item_look :: (look: *List_Item_Look, node: *Node) {
     style.radius = t.radius_small;
 
     if selected {
-        style.background = with_alpha(t.accent, 0.11 + 0.04 * interaction.hover_t);
+        style.background = mix_color(t.accent_soft, t.accent, 0.1 * interaction.hover_t);
     } else {
         style.background = with_alpha(t.surface_hover, 0.9 * interaction.hover_t);
     }
@@ -1421,7 +1481,7 @@ list_item_look :: (look: *List_Item_Look, node: *Node) {
     if look.container style.gap = t.gap - 2;
 
     set_style(node, style);
-    if !look.container set_text_style(node, .{ size = t.font_size, color = t.text });
+    if !look.container set_text_style(node, .{ size = t.font_size, color = ifx selected then t.text_strong else t.text });
 
     set_value(node, ifx selected then "selected" else "");
 }
@@ -1438,19 +1498,20 @@ tab_look :: (look: *Tab_Look, node: *Node) {
     style.padding_y = t.tab_padding - 3; // with the bar's own padding, as tall as a plain tab row
     style.gap = t.tab_padding - 2;
     style.radius = t.radius_small + 1;
-    style.highlight = .{};
-    style.background = with_alpha(t.text, ifx active then 0.075 else 0.04 * hover);
+    style.highlight = ifx active then t.accent else Color.{};
+    style.highlight_width = 2;
+    style.background = ifx active then with_alpha(t.text, 0.075) else with_alpha(t.text, 0.04 * hover);
 
     set_style(node, style);
     set_value(node, ifx active then "selected" else "");
 }
 
-// The text colour of a tab: full when active, muted otherwise and lifted by the pointer.
+// The text colour of a tab: strong when active, secondary otherwise and lifted by the pointer.
 tab_text_color :: (look: *Tab_Look) -> Color {
     t := theme();
-    if read_flag(look.active) return t.text;
+    if read_flag(look.active) return t.text_strong;
 
-    return mix_color(t.text_muted, t.text, 0.7 * interaction_of(look.tab).hover_t);
+    return mix_color(t.text_secondary, t.text, 0.7 * interaction_of(look.tab).hover_t);
 }
 
 // The close button of a tab: a small cross shown on the active or hovered tab, on a faint disc

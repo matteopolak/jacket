@@ -5,16 +5,51 @@
 // synthetic fixed metrics: layout and tests work without any font file or native library.
 
 // Names a font in a `Text_System`. `.SANS` and `.MONO` are the default interface and code fonts, which
-// `load_system_fonts` fills; every other value comes from `load_font` or `load_font_data`. An id
-// belongs to the text system that made it.
+// `load_system_fonts` fills; `.SANS_SEMIBOLD` and `.MONO_SEMIBOLD` are their heavier faces, which draw as the
+// regular font until a heavier face of the same family is found. Every other value comes from
+// `load_font` or `load_font_data`. An id belongs to the text system that made it.
 //
 // ```jai
 // style := Text_Style.{ font = .MONO, size = 14 };
 // assert(style.font == .MONO);
+// heading := Text_Style.{ font = .SANS_SEMIBOLD, size = 16 };
+// assert(heading.font != style.font);
 // ```
 Font_Id :: enum u32 {
     SANS; // the interface font
     MONO; // the code font
+    SANS_SEMIBOLD; // the interface font in a heavier weight, for titles and emphasis
+    MONO_SEMIBOLD; // the code font in a heavier weight
+}
+
+// How heavy a font draws. `.SEMIBOLD` is the face of the font's family nearest weight 600 (the bold face when
+// the family has no semibold), found when the system fonts load; a family with no heavier face draws as regular.
+//
+// ```jai
+// assert(weighted(.SANS, .SEMIBOLD) == Font_Id.SANS_SEMIBOLD);
+// assert(weighted(.MONO, .REGULAR) == Font_Id.MONO);
+// ```
+Font_Weight :: enum u8 {
+    REGULAR;
+    SEMIBOLD;
+}
+
+// The font `font` in `weight`: `.SANS` and `.MONO` become their heavier faces, and a font from `load_font`
+// stays itself.
+//
+// - font: the font to draw.
+// - weight: how heavy to draw it.
+//
+// ```jai
+// style := Text_Style.{ font = weighted(.SANS, .SEMIBOLD), size = 16 };
+// assert(style.font == .SANS_SEMIBOLD);
+// ```
+weighted :: (font: Font_Id, weight: Font_Weight) -> Font_Id {
+    if weight == .REGULAR return font;
+    if font == .SANS return .SANS_SEMIBOLD;
+    if font == .MONO return .MONO_SEMIBOLD;
+
+    return font;
 }
 
 // How text is drawn.
@@ -91,6 +126,8 @@ Text_System :: struct {
     fonts: [..] *Font; // every loaded font; a `Font_Id` past MONO names one by position
     sans: int = -1; // the position in `fonts` of SANS, or -1 before one is set
     mono: int = -1; // the same for MONO; -1 makes MONO the sans font
+    sans_strong: int = -1; // the position in `fonts` of SANS_SEMIBOLD; -1 draws it in the regular font
+    mono_strong: int = -1; // the same for MONO_SEMIBOLD
     fallbacks: [..] int; // positions in `fonts` searched, in order, for a glyph the font lacks
     glyphs: Table(u64, Glyph);
     metrics: Table(u64, Font_Metrics);
@@ -206,8 +243,13 @@ set_default_font :: (text: *Text_System, role: Font_Id, font: Font_Id) {
 
     index := font_index(text, font);
 
-    if role == .SANS text.sans = index;
-    else text.mono = index;
+    if role == .SANS {
+        text.sans = index;
+        text.sans_strong = -1;
+    } else {
+        text.mono = index;
+        text.mono_strong = -1;
+    }
 
     forget_glyphs(text);
 }
@@ -338,6 +380,106 @@ system_font_files :: () -> sans: [] string, mono: [] string, fallback: [] string
 
 #scope_module
 
+// Files that may hold a heavier face of the interface font or the code font, tried after the faces in the
+// font's own file. A file is used only when its family is the one `load_system_fonts` chose.
+strong_font_files :: (sans: bool) -> [] string {
+    paths: [..] string;
+    paths.allocator = temp;
+
+    #if OS != .MACOS && OS != .WINDOWS {
+        if sans {
+            array_add(*paths, "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf");
+            array_add(*paths, "/usr/share/fonts/inter/Inter-SemiBold.otf");
+            array_add(*paths, "/usr/share/fonts/opentype/inter/Inter-Bold.otf");
+            array_add(*paths, "/usr/share/fonts/inter/Inter-Bold.otf");
+            array_add(*paths, "/usr/share/fonts/truetype/noto/NotoSans-SemiBold.ttf");
+            array_add(*paths, "/usr/share/fonts/noto/NotoSans-SemiBold.ttf");
+            array_add(*paths, "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/noto/NotoSans-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf");
+            array_add(*paths, "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/liberation/LiberationSans-Bold.ttf");
+        } else {
+            array_add(*paths, "/usr/share/fonts/truetype/noto/NotoSansMono-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/noto/NotoSansMono-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/truetype/ubuntu/UbuntuMono-B.ttf");
+            array_add(*paths, "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/dejavu/DejaVuSansMono-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/TTF/DejaVuSansMono-Bold.ttf");
+            array_add(*paths, "/usr/share/fonts/liberation/LiberationMono-Bold.ttf");
+        }
+    }
+
+    #if OS == .WINDOWS {
+        if sans {
+            array_add(*paths, "C:/Windows/Fonts/seguisb.ttf");
+            array_add(*paths, "C:/Windows/Fonts/segoeuib.ttf");
+            array_add(*paths, "C:/Windows/Fonts/arialbd.ttf");
+        } else {
+            array_add(*paths, "C:/Windows/Fonts/consolab.ttf");
+            array_add(*paths, "C:/Windows/Fonts/courbd.ttf");
+        }
+    }
+
+    return paths;
+}
+
+// The heavier face of the font at position `base` in `fonts`, loaded: the upright face of its family nearest
+// weight 600 that is at least 600, found among the faces of the font's own file and then `strong_font_files`.
+// -1 when the family has none, so a heavier style draws in the regular font instead of a smeared copy.
+find_strong_face :: (text: *Text_System, base: int, sans: bool) -> int {
+    font := text.fonts[base];
+
+    if !font.face || !font.name.count return -1;
+
+    own, own_ok := font_info(font.name, font.face_index);
+    if !own_ok return -1;
+
+    defer free(*own);
+
+    best_path := "";
+    best_index := 0;
+    best_weight := 0;
+
+    candidates: [..] string;
+    candidates.allocator = temp;
+    array_add(*candidates, font.name);
+    for strong_font_files(sans) array_add(*candidates, it);
+
+    for path: candidates {
+        count := ifx path == font.name then own.face_count else 1;
+
+        for face_index: 0..count - 1 {
+            info, ok := font_info(path, face_index);
+            if !ok continue;
+
+            defer free(*info);
+
+            if info.italic || info.weight < 600 || !same_name(info.family, own.family) continue;
+
+            nearer := abs(info.weight - 600) < abs(best_weight - 600);
+            heavier := abs(info.weight - 600) == abs(best_weight - 600) && info.weight > best_weight;
+
+            if best_weight == 0 || nearer || heavier {
+                best_path = path;
+                best_index = face_index;
+                best_weight = info.weight;
+            }
+        }
+    }
+
+    if best_weight == 0 return -1;
+
+    loaded, loaded_ok := load_font(text, best_path, best_index);
+    if !loaded_ok return -1;
+
+    return font_index(text, loaded);
+}
+
+#scope_module
+
 // `load_system_fonts` for these candidate files: the first sans file that loads, the first
 // monospace file that loads, then every fallback that loads. Nothing changes when either of the
 // first two is missing.
@@ -376,6 +518,8 @@ load_fonts_from :: (text: *Text_System, sans_paths: [] string, mono_paths: [] st
 
     text.sans = font_index(text, sans);
     text.mono = font_index(text, mono);
+    text.sans_strong = find_strong_face(text, text.sans, true);
+    text.mono_strong = find_strong_face(text, text.mono, false);
     array_reset(*text.fallbacks);
 
     for fallback_paths {
@@ -415,8 +559,11 @@ forget_glyphs :: (text: *Text_System) {
     table_reset(*text.kerning);
 }
 
+// `Font_Id` values below this name a role; the rest name a loaded font by position.
+FIRST_LOADED_FONT :: 4;
+
 font_id :: (index: int) -> Font_Id {
-    return cast(Font_Id) (index + 2);
+    return cast(Font_Id) (index + FIRST_LOADED_FONT);
 }
 
 #scope_export
@@ -903,18 +1050,22 @@ clear_atlas :: (atlas: *Atlas) {
 // loaded at all the system gets a synthetic one so every call works. An id past the loaded fonts is a
 // bug (it came from another text system, or the font was never loaded), so it stops with a message.
 font_index :: (text: *Text_System, font: Font_Id) -> int {
-    if font == .SANS || font == .MONO {
-        index := ifx font == .MONO && text.mono >= 0 then text.mono else text.sans;
+    if cast(int) font < FIRST_LOADED_FONT {
+        mono := font == .MONO || font == .MONO_SEMIBOLD;
+        index := ifx mono && text.mono >= 0 then text.mono else text.sans;
 
         if index < 0 {
             add_synthetic_font(text);
             index = text.sans;
         }
 
+        if font == .SANS_SEMIBOLD && text.sans_strong >= 0 return text.sans_strong;
+        if font == .MONO_SEMIBOLD && text.mono_strong >= 0 return text.mono_strong;
+
         return index;
     }
 
-    index := cast(int) font - 2;
+    index := cast(int) font - FIRST_LOADED_FONT;
 
     assert(index < text.fonts.count, "Font_Id % names no font: this text system has % fonts", cast(int) font, text.fonts.count);
 

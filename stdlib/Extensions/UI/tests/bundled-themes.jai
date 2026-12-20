@@ -73,6 +73,25 @@
         }
     } @test
 
+    every_bundled_theme_has_an_emphasis_ladder :: () {
+        for bundled_themes() {
+            t := bundled_theme(it.id);
+            id := it.id;
+            bg := t.editor_surface;
+
+            // Strong text is at least as readable as body text, which is more readable than secondary, then muted.
+            expect(ratio(t.text_strong, bg, bg) >= ratio(t.text, bg, bg), tprint("% strong text", id));
+            expect(ratio(t.text, bg, bg) > ratio(t.text_secondary, bg, bg), tprint("% secondary text", id));
+            expect(ratio(t.text_secondary, bg, bg) >= ratio(t.text_muted, bg, bg), tprint("% muted text", id));
+            expect(ratio(t.text_secondary, bg, bg) >= MUTED_CONTRAST, tprint("% secondary text contrast", id));
+
+            // The accent wash is the accent colour made faint.
+            expect(t.accent_soft.a > 0 && t.accent_soft.a < 0.5, id);
+            expect_equal(t.accent_soft.r, t.accent.r);
+            expect(t.caption_size < t.font_size && t.font_size < t.title_size, id);
+        }
+    } @test
+
     bundled_themes_say_whether_they_are_dark :: () {
         for bundled_themes() {
             theme := bundled_theme(it.id);

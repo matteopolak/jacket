@@ -64,9 +64,9 @@ empty_state :: (title: string, actions: [] Empty_Action, options: Empty_State_Op
     defer end_container(context.ui);
 
     begin_container(.HORIZONTAL, .GROUP, .{ gap = t.gap, padding_x = t.padding, align = .CENTER });
-    if options.icon != .NONE icon(options.icon, .{ size = t.control_size, muted = true });
+    if options.icon != .NONE icon(options.icon, .{ size = t.control_size + 2, accent = true });
 
-    label(title, .{ size = t.font_size + 1 });
+    label(title, .{ size = t.title_size, weight = .SEMIBOLD, strong = true });
     end_container(context.ui);
 
     state := scoped_new(Empty_State);
@@ -95,11 +95,11 @@ empty_state :: (title: string, actions: [] Empty_Action, options: Empty_State_Op
         look.container = true;
         bind(row, look, list_item_look);
 
-        if it.icon != .NONE icon(it.icon, .{ size = t.control_size - 1, muted = true });
+        if it.icon != .NONE icon(it.icon, .{ size = t.control_size - 1, accent = true });
         else widget(.LEAF, .GROUP, .{ width = t.control_size - 1, height = 1 });
 
         label(it.label, .{ grow = 1 });
-        if it.shortcut.count label(it.shortcut, .{ muted = true });
+        if it.shortcut.count shortcut_chip(it.shortcut);
 
         end_container(context.ui);
         array_add(*state.rows, row);

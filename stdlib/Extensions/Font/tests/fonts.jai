@@ -18,6 +18,40 @@
         return Files.file_name(path) == "DejaVuSans.ttf";
     }
 
+    a_weight_names_the_heavier_face_of_a_role :: () {
+        expect(weighted(.SANS, .REGULAR) == Font_Id.SANS);
+        expect(weighted(.SANS, .SEMIBOLD) == Font_Id.SANS_SEMIBOLD);
+        expect(weighted(.MONO, .SEMIBOLD) == Font_Id.MONO_SEMIBOLD);
+
+        text: Text_System;
+
+        defer free(*text);
+
+        // With no heavier face loaded, a heavier style draws in the regular font.
+        regular := text_width(*text, "Heading", .{ font = .SANS, size = 16 });
+        heavy := text_width(*text, "Heading", .{ font = .SANS_SEMIBOLD, size = 16 });
+
+        expect_equal(heavy, regular);
+    } @test
+
+    #if OS == .MACOS {
+        system_fonts_load_a_heavier_face :: () {
+            text: Text_System;
+
+            defer free(*text);
+
+            expect_equal(load_system_fonts(*text), "");
+
+            regular := text_width(*text, "Heading", .{ font = .SANS, size = 16 });
+            heavy := text_width(*text, "Heading", .{ font = .SANS_SEMIBOLD, size = 16 });
+            code := text_width(*text, "Heading", .{ font = .MONO, size = 16 });
+            heavy_code := text_width(*text, "Heading", .{ font = .MONO_SEMIBOLD, size = 16 });
+
+            expect(heavy > regular);
+            expect_equal(code, heavy_code); // a monospace face keeps its advance
+        } @test
+    }
+
     loading_a_file_twice_gives_one_handle :: (t: *Test) {
         text: Text_System;
 

@@ -147,6 +147,40 @@ icon_tint :: (kind: Icon) -> Color {
     }
 }
 
+// The colour of the icon for a file or folder by its name: `icon_tint` of its icon, with the data and markup formats
+// told apart (JSON, Markdown, configuration and web files each have their own), and a few languages their own.
+//
+// - name: the file's name or path; only the extension counts.
+// - directory: the name is a folder.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// push_ui(*ui);
+// assert(file_tint("a.json") != file_tint("a.md"));
+// assert(file_tint("src", true) == icon_tint(.FOLDER));
+// assert(file_tint("a.bin") == icon_tint(.FILE_BLANK));
+// pop_ui();
+// ```
+file_tint :: (name: string, directory := false) -> Color {
+    if directory return icon_tint(.FOLDER);
+
+    lowered: [8] u8;
+    kind, found := lowered_extension(name, *lowered);
+
+    if found {
+        if kind == "rs" return to_linear(hex(0xE8926BFF));
+        if kind == "py" return to_linear(hex(0x6FB1E8FF));
+        if kind == "js" || kind == "ts" || kind == "tsx" || kind == "jsx" return to_linear(hex(0xE8D26BFF));
+        if kind == "json" return to_linear(hex(0xE8C26BFF));
+        if kind == "md" return to_linear(hex(0x6FB1E8FF));
+        if kind == "toml" || kind == "yaml" || kind == "yml" || kind == "ini" || kind == "cfg" return to_linear(hex(0xE8926BFF));
+        if kind == "html" || kind == "css" || kind == "xml" return to_linear(hex(0x6BCFE3FF));
+    }
+
+    return icon_tint(file_icon(name));
+}
+
 // The icon for a file or folder by its name: source code is braces, images a texture, audio a waveform, fonts a glyph,
 // shaders a shader, other text and data a page, anything else a blank page.
 //
@@ -165,29 +199,10 @@ icon_tint :: (kind: Icon) -> Color {
 file_icon :: (name: string, directory := false, open := false) -> Icon {
     if directory return ifx open then Icon.FOLDER_OPEN else .FOLDER;
 
-    dot := -1;
-
-    if !name.count return .FILE_BLANK;
-
-    for < name {
-        if it == #char "." || it == #char "/" || it == #char "\\" {
-            dot = it_index;
-            break;
-        }
-    }
-
-    if dot < 0 || name[dot] != #char "." return .FILE_BLANK;
-
-    extension := string.{ name.count - dot - 1, name.data + dot + 1 };
     lowered: [8] u8;
+    kind, found := lowered_extension(name, *lowered);
 
-    if extension.count > lowered.count return .FILE_BLANK;
-
-    for extension {
-        lowered[it_index] = ifx it >= #char "A" && it <= #char "Z" then it + 32 else it;
-    }
-
-    kind := string.{ extension.count, lowered.data };
+    if !found return .FILE_BLANK;
 
     for SCRIPT_EXTENSIONS if kind == it return .SCRIPT;
     for IMAGE_EXTENSIONS if kind == it return .IMAGE;
@@ -197,6 +212,31 @@ file_icon :: (name: string, directory := false, open := false) -> Icon {
     for TEXT_EXTENSIONS if kind == it return .FILE;
 
     return .FILE_BLANK;
+}
+
+// The extension of `name` in lower case, written into `buffer`. False for a name with no extension or one longer than
+// the buffer.
+lowered_extension :: (name: string, buffer: *[8] u8) -> string, bool {
+    dot := -1;
+
+    for < name {
+        if it == #char "." || it == #char "/" || it == #char "\\" {
+            dot = it_index;
+            break;
+        }
+    }
+
+    if dot < 0 || name[dot] != #char "." return "", false;
+
+    extension := string.{ name.count - dot - 1, name.data + dot + 1 };
+
+    if extension.count > buffer.count return "", false;
+
+    for extension {
+        buffer.*[it_index] = ifx it >= #char "A" && it <= #char "Z" then it + 32 else it;
+    }
+
+    return .{ extension.count, buffer.data }, true;
 }
 
 SCRIPT_EXTENSIONS :: string.["jai", "rs", "c", "h", "cc", "cpp", "hpp", "cs", "go", "py", "js", "ts", "tsx", "jsx", "java", "kt", "swift", "rb", "lua", "sh", "zig", "ps1"];
@@ -216,6 +256,7 @@ Icon_Options :: struct {
     size: float; // points, square; 0 is the theme's `control_size`
     color: Color; // alpha 0 is the theme's text colour
     muted: bool; // use the theme's muted text colour
+    accent: bool; // use the theme's accent colour
 }
 
 // A small icon.
@@ -246,6 +287,7 @@ icon :: (kind: Icon, options: Icon_Options = .{}) -> *Node {
         color := t.text;
 
         if data.options.color.a > 0 color = data.options.color;
+        else if data.options.accent color = t.accent;
         else if data.options.muted color = t.text_muted;
 
         draw_icon(ui, data.kind, node.rect, color);

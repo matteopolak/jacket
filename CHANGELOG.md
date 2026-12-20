@@ -8,6 +8,8 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- `Extensions/UI` has a type scale, semibold text (`Text_Options.weight`) and strong, secondary and accent-wash colours, so the editor reads in levels.
+
 - `Extensions/UI` has `empty_state` and `empty_note`: a title above clickable, keyboard-reachable action rows with shortcuts.
 - `Extensions/UI` has `tree_view` and `tab_strip`.
 - `Extensions/UI` labels can wrap (`Text_Options.wrap_width`), and the editor's hover popups wrap long messages.

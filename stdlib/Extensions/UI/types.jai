@@ -208,6 +208,7 @@ Node_Style :: struct {
     outline_width: float;
     outline_offset: float; // the gap between the rectangle and the ring
     opacity: float; // 0 is opaque (1); the node and everything below it are drawn this strong
+    highlight_width: float; // points; 0 is one. How thick the `highlight` line is
 }
 
 // A soft shadow behind a node. See `draw_shadow`.
