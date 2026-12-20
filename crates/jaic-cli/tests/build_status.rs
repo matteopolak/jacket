@@ -397,8 +397,8 @@ fn the_verdict_names_the_optimization_of_a_workspace_linked_by_the_build_file() 
 }
 
 /// A build program that creates a workspace and runs a program: the summary has a `programs run`
-/// row naming the program (and how many others ran), and the build script's own compile is its
-/// own row, so the wait is not left in a residual.
+/// row naming the program (and how many others ran) in the build program's group, beside its
+/// `compile` and `run`, so the wait is not left in a residual.
 #[cfg(unix)]
 #[test]
 fn programs_a_build_script_runs_are_named_in_the_summary() {
@@ -436,8 +436,13 @@ fn programs_a_build_script_runs_are_named_in_the_summary() {
     assert!(output.status.success(), "{text}");
     assert!(programs.contains("sleep ("), "{programs}\n{text}");
     assert!(programs.ends_with("1 more"), "{programs}\n{text}");
-    assert!(row("build script compile").is_some(), "{text}");
-    assert!(row("build script other").is_some(), "{text}");
+    // The build program is a group named for its file, with its compile, run and programs.
+    assert!(
+        row("build.jai").is_some_and(|line| line.ends_with("build script")),
+        "{text}"
+    );
+    assert!(row("compile").is_some(), "{text}");
+    assert!(row("run").is_some(), "{text}");
 }
 
 /// A build program that runs no program has no `programs run` row.
@@ -462,4 +467,84 @@ fn a_build_script_that_runs_nothing_shows_no_programs_row() {
 
     assert!(output.status.success(), "{text}");
     assert!(!text.contains("programs run"), "{text}");
+}
+
+/// Seconds in a summary's time column: `1.23 s`, `412 ms` or `4.2 ms`.
+#[cfg(unix)]
+fn time_of(text: &str) -> Option<f64> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+
+    words.windows(2).find_map(|pair| {
+        let number: f64 = pair[0].parse().ok()?;
+
+        match pair[1] {
+            "s" => Some(number),
+            "ms" => Some(number / 1000.0),
+            _ => None,
+        }
+    })
+}
+
+/// What a build program does after its workspace has finished (`compiler_end_intercept`) is
+/// part of the build: the program it runs there is a `programs run` row, and the rows add up to
+/// the build's wall time.
+#[cfg(unix)]
+#[test]
+fn what_a_build_script_does_after_its_workspace_finished_is_in_the_rows() {
+    let dir = TempDir::new("build-status-tail");
+
+    std::fs::write(
+        dir.join("build.jai"),
+        r#"#import "Compiler";
+#import "Process";
+build :: () {
+    set_build_options_dc(.{ do_output = false });
+    w := compiler_create_workspace("program");
+    options := get_build_options(w);
+    options.output_executable_name = "program";
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_file("main.jai", w);
+    while true {
+        message := compiler_wait_for_message();
+        if message.kind == .COMPLETE break;
+    }
+    compiler_end_intercept(w);
+    run_command("/bin/sleep", "0.8");
+}
+#run,stallable build();
+"#,
+    )
+    .unwrap();
+    std::fs::write(dir.join("main.jai"), "main :: () {}\n").unwrap();
+
+    let output = test_support::jaic!()
+        .args(["build.jai", "-no_color"])
+        .current_dir(&dir)
+        .env("JAIC_PROGRESS", "plain")
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{text}");
+
+    let rows: Vec<&str> = text
+        .lines()
+        .filter(|l| l.starts_with("  ") && !l.starts_with("    ") && l.contains('%'))
+        .collect();
+    let programs = text
+        .lines()
+        .find(|l| l.trim_start().starts_with("programs run"))
+        .unwrap_or_else(|| panic!("no programs row in {text}"));
+    let total = text
+        .lines()
+        .find_map(|l| l.split(" in ").nth(1).and_then(time_of))
+        .unwrap_or_else(|| panic!("no total in {text}"));
+    let shown: f64 = rows.iter().filter_map(|row| time_of(row)).sum();
+
+    assert!(programs.contains("sleep ("), "{programs}\n{text}");
+    // The program ran for most of the build, so most of the build is in the rows: the groups'
+    // totals and whatever is left over (`unaccounted`).
+    assert!(shown >= total * 0.8, "{shown} of {total} s:\n{text}");
+    assert!(shown <= total * 1.05, "{shown} of {total} s:\n{text}");
 }

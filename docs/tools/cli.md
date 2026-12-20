@@ -68,7 +68,7 @@ $ jacket build
 ```
 
 - The header is the project's name, the target and the jaic version. A `toolchain` row follows it only when this `jaic` is unusual: it differs from the jacket that started it, uses a custom `JAIC_STDLIB`, or is a development build.
-- Each phase row has its time, its share of the build and, for `codegen` and `link`, the backend and the linker. A phase under 0.5 ms and a phase that did not run (a check has only the front end) are left out. The shares add up to 100%. They show once the build ends: a terminal first shows each row without its share, then redraws the rows with it.
+- Each phase row has its time, its share of the build and, for `codegen` and `link`, the backend and the linker that runs (`ld 1167.5 (Apple) via cc 21.0.0`, `lld 21.1.8 via clang`, `GNU ld 2.38 via cc`, `mold`, `gold`, `link.exe`); a driver is asked once and the answer is kept beside the toolchains. A phase under 0.5 ms and a phase that did not run (a check has only the front end) are left out. The shares add up to 100%. They show once the build ends: a terminal first shows each row without its share, then redraws the rows with it.
 - The verdict is `✓ built debug [unoptimized] in 0.76 s`, `✓ checked in 0.3 s` or `✓ compiled in 0.3 s` (`-interp`), `✓ built optimized in 0.76 s` when the output written was optimized, whatever the command line asked for (a build file sets the options of the workspaces it creates), with a yellow `1 warning` after it when there were any. A failed build says where it stopped: `× failed in front end after 0.11 s  1 error · 1 warning`.
 - Diagnostics print after the verdict, never between status lines.
 - On a terminal, the last line is a live line redrawn in place: a spinner, what the compiler is doing (`parsing 38 files`, `checking 5,120 procedures`, `generating code`, `linking`), the seconds so far and, once there are any, `N warnings`. It appears after 150 ms, so a fast build never shows it. Rows, diagnostics and program output erase it first. While the line is shown on a terminal, standard output and error of compile-time code (and of every program it starts) are pseudo-terminals that jaic copies to the real terminal, so they still see a terminal and keep their colours and the window size. Whatever they print, by any means, takes the line down and it comes back once output has stopped for a moment; compile-time code that prints nothing leaves it up. On Windows the output goes through a pipe that jaic copies the same way, for the handles and for the C runtime's descriptors 1 and 2; the line comes down for what they print and returns after it, but a program that asks finds no console, so it prints no colours and cannot read the window size. jaic turns on escape-code processing for the console when it draws the line.
@@ -88,22 +88,25 @@ When to print:
 The rows do not overlap, so the shares add up to 100%:
 
 - `front end` is parsing, semantic analysis and lowering to IR. `compile-time code` is the time `#run` and metaprograms spent running. It happens in the middle of semantic analysis, so its time is taken out of the front end, not added.
-- When a build program (`build.jai`) creates workspaces, its own time is split into what each part took:
-  - `build script compile` is the time before compile-time code first ran: parsing and checking the build program.
-  - `programs run` is the time spent waiting for programs the build program started (`run_command`, `create_process`, `system`), from the start of each program to the moment the build program collected it. The note names the slowest program and counts the other runs: `hdiutil (5.60 s) · 3 more`. Programs running at the same time count once, and time inside a workspace's compile belongs to the workspace. The row is left out when no program ran.
-  - `compile-time code` is what the build program ran itself, without the programs.
-  - `build script other` is the rest of the build program's time, which the compiler does not measure further: code it pulls in lazily, handling a workspace's messages, and file access.
+- When a build program (`build.jai`) creates workspaces, the rows are grouped by what was built. Each group is a row with its total and, under it, its parts. The build program's group is named for its file and tagged `build script`:
+  - `compile` is the time before compile-time code first ran: parsing and checking the build program.
+  - `run` is the build program running itself, apart from the programs it waited for.
+  - `programs run` is the time spent waiting for programs the build program started (`run_command`, `create_process`, `system`), from the start of each program to the moment the build program collected it. The note names the slowest program and counts the other runs: `hdiutil (5.50 s) · 3 more`. Programs running at the same time count once, and time inside a workspace's compile belongs to the workspace. The row is left out when no program ran.
 
-  Each workspace it creates shows as its own phases: `parse`, `check` and `compile-time code` (named after the workspace when there is one). With several workspaces, each is a row of its own with those phases under it. After the build program has finished, time outside a workspace's compile is `workspaces`.
+  Each workspace it creates is a group named for the workspace, with `parse`, `type check` and `compile-time code`, and, for the workspace that wrote the output (the last one stepped), `prepare output`, `codegen`, `link` and `debug info`. A time that no row accounts for is the `unaccounted` row, shown when it is at least 20 ms and 3% of the build. The shares are of the whole build.
 
   ```text
-    build script compile   0.19 s    3%
-    build script other     0.21 s    4%
-    workspaces              40 ms    1%
-    parse                   61 ms    1%
-    check                  1.63 s   28%
-    programs run           1.20 s   20%  hdiutil (1.10 s) · 3 more
-    compile-time code      2.80 s   44%  focus
+    first.jai               0.30 s    3%  build script
+      compile               11 ms   <1%
+      run                  276 ms    3%
+      programs run         5.60 s   57%  hdiutil (5.50 s) · 3 more
+    focus                  3.70 s   37%
+      parse                 18 ms   <1%
+      type check           473 ms    5%
+      compile-time code    241 ms    2%
+      codegen              2.71 s   28%  llvm 23.1 · 10 threads
+      link                 138 ms    1%  ld 1167.5 (Apple) via cc 21.0.0
+      debug info           131 ms    1%
   ```
   A `#run` that starts programs in a build without workspaces gets the same `programs run` row, taken out of its `compile-time code`. Programs are timed on Linux and macOS; a Windows build shows none.
 - `prepare output` finishes the IR for the backend, `load backend` opens the code generator's library (a `lazy-llvm` build), and `codegen` writes the objects. Under `codegen`, dim rows give each stage (`lower`, `optimize`, `emit`, `unit`) its share of the summed CPU time, applied to `codegen`'s wall time, so they add up to the `codegen` row.

@@ -885,6 +885,7 @@ fn compile_front_end(
         timings::time("front end", || {
             let compiled = compiler.compile_sources(&sources);
 
+            timings::set_script(path);
             timings::set_workspaces(workspaces.borrow().created_workspaces());
             compiled
         })
@@ -894,6 +895,7 @@ fn compile_front_end(
         timings::time("front end", || {
             let compiled = compiler.compile_sources(&[ProgramSource::Generated(source)]);
 
+            timings::set_script(path);
             timings::set_workspaces(workspaces.borrow().created_workspaces());
             compiled
         })

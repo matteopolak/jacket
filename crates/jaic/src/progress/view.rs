@@ -39,7 +39,7 @@ pub enum Glyph {
 }
 
 /// The column info rows pad their label to, in a build with phase rows.
-pub const WIDE: usize = 18;
+pub const WIDE: usize = 22;
 
 /// The column the other commands' info rows pad their label to.
 pub const NARROW: usize = 10;
@@ -190,7 +190,7 @@ impl Look {
     /// let look = Look::new(false, true);
     /// assert_eq!(
     ///     look.phase("codegen", "53 ms", "7%", "cranelift 0.134.4"),
-    ///     "  codegen               53 ms    7%  cranelift 0.134.4"
+    ///     "  codegen                   53 ms    7%  cranelift 0.134.4"
     /// );
     /// ```
     pub fn phase(self, label: &str, time: &str, share: &str, note: &str) -> String {
@@ -207,12 +207,18 @@ impl Look {
         )
     }
 
-    /// A detail row under a phase: all dim, the label indented two more.
-    pub fn detail(self, label: &str, time: &str, share: &str) -> String {
+    /// A detail row under a phase: all dim, the label indented two more, then the notes.
+    pub fn detail(self, label: &str, time: &str, share: &str, note: &str) -> String {
+        let note = if note.is_empty() {
+            String::new()
+        } else {
+            format!("  {note}")
+        };
+
         format!(
             "  {}",
             self.dim(&format!(
-                "{:<WIDE$} {time:>8}  {share:>4}",
+                "{:<WIDE$} {time:>8}  {share:>4}{note}",
                 format!("  {label}")
             ))
         )
@@ -459,11 +465,11 @@ mod tests {
     fn phase_rows_line_up() {
         assert_eq!(
             ASCII.phase("front end", "330 ms", "43%", ""),
-            "  front end            330 ms   43%"
+            "  front end                330 ms   43%"
         );
         assert_eq!(
-            ASCII.detail("lower", "6.4 ms", "1%"),
-            "    lower              6.4 ms    1%"
+            ASCII.detail("lower", "6.4 ms", "1%", ""),
+            "    lower                  6.4 ms    1%"
         );
     }
 

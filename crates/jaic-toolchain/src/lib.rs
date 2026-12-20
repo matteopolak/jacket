@@ -10,6 +10,7 @@ pub mod cache;
 pub mod found;
 pub mod host;
 pub mod linker;
+pub mod linker_name;
 pub mod lookup;
 pub mod msvc;
 pub mod names;

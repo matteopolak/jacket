@@ -77,6 +77,9 @@ mod timings {
     /// When the front end began, to tell how long a build program took to compile before it ran.
     static FRONT_END_START: Mutex<Option<Instant>> = Mutex::new(None);
 
+    /// The build program's file name, once a build program made workspaces.
+    static SCRIPT: Mutex<Option<String>> = Mutex::new(None);
+
     /// Workspaces a build program created.
     static WORKSPACES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -176,6 +179,10 @@ mod timings {
 
     /// Tell the rows how many workspaces the build program created, so the front end is named
     /// for what it is.
+    pub(crate) fn set_script(path: &std::path::Path) {
+        *SCRIPT.lock().unwrap() = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    }
+
     pub(crate) fn set_workspaces(count: usize) {
         WORKSPACES.store(count, Ordering::Relaxed);
     }
@@ -292,6 +299,7 @@ mod timings {
             workspaces: WORKSPACES.load(Ordering::Relaxed),
             workspace_times: jaic::progress::workspace_times(),
             programs: jaic::progress::programs::runs(),
+            script: SCRIPT.lock().unwrap().clone(),
             script_compile: jaic::progress::programs::first_compile_time_run()
                 .zip(*FRONT_END_START.lock().unwrap())
                 .map(|(ran, began)| ran.saturating_duration_since(began).as_secs_f64()),
@@ -312,6 +320,13 @@ mod timings {
                     label,
                     seconds,
                 } => jaic::progress::detail_row(&label, seconds),
+                Line::Member {
+                    group,
+                    tag,
+                    label,
+                    seconds,
+                    note,
+                } => jaic::progress::member_row(&group, &tag, &label, seconds, note),
                 Line::Info {
                     label,
                     value,

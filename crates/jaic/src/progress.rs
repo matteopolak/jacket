@@ -12,12 +12,14 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
+mod block;
 mod capture;
 mod observe;
 pub mod programs;
 pub mod view;
 mod workspaces;
 
+pub use block::{render_block, unaccounted};
 pub use observe::{
     ActivityGuard, Observation, RunGuard, Stepping, expect_files, expect_procedures, observe,
     procedure_queued, reset as reset_observed, run_started, snapshot, work,
@@ -367,6 +369,15 @@ pub enum Line {
         label: String,
         seconds: f64,
     },
+    /// A row of the group `group` (the build program, a workspace). The finished block shows
+    /// each group as a row with its members under it; `tag` is shown after the group's share.
+    Member {
+        group: String,
+        tag: String,
+        label: String,
+        seconds: f64,
+        note: Vec<String>,
+    },
 }
 
 impl Line {
@@ -394,121 +405,21 @@ impl Line {
                 label,
                 &view::duration(*seconds),
                 &view::percent(*seconds, whole),
+                "",
+            ),
+            Line::Member {
+                label,
+                seconds,
+                note,
+                ..
+            } => look.detail(
+                label,
+                &view::duration(*seconds),
+                &view::percent(*seconds, whole),
+                &look.joined(note),
             ),
         }
     }
-}
-
-/// Where a row stands in the block: phases in the order a build runs them, the build's output
-/// last, anything else (`toolchain`, `sysroot`) first.
-fn rank(line: &Line) -> u8 {
-    match line {
-        Line::Info {
-            label, ..
-        } if label == "output" => 99,
-        Line::Info {
-            ..
-        } => 0,
-        Line::Phase {
-            label, ..
-        } => match label.as_str() {
-            "build script" | "build script compile" | "build script other" => 1,
-            "workspaces" => 2,
-            "front end" => 3,
-            "parse" => 4,
-            "check" => 5,
-            "compile-time code" | "programs run" => 6,
-            "prepare output" => 7,
-            "load backend" => 8,
-            "codegen" => 9,
-            "link" => 10,
-            _ => 11,
-        },
-        Line::Detail {
-            ..
-        } => 0,
-    }
-}
-
-/// The rows in display order: a phase's detail rows stay under it.
-fn ordered(lines: &[Line]) -> Vec<Line> {
-    let mut groups: Vec<Vec<Line>> = Vec::new();
-
-    for line in lines {
-        match (line, groups.last_mut()) {
-            (
-                Line::Detail {
-                    ..
-                },
-                Some(group),
-            ) => group.push(line.clone()),
-            _ => groups.push(vec![line.clone()]),
-        }
-    }
-
-    // A phase that ran in two places (compile-time code of the build script and of the program)
-    // is one row with the total.
-    let mut merged: Vec<Vec<Line>> = Vec::new();
-
-    for group in groups {
-        let twin = match &group[0] {
-            Line::Phase {
-                label, ..
-            } => merged
-                .iter()
-                .position(|m| matches!(&m[0], Line::Phase { label: other, .. } if other == label)),
-            _ => None,
-        };
-
-        match (twin, &group[0]) {
-            (
-                Some(at),
-                Line::Phase {
-                    seconds: more,
-                    note: notes,
-                    ..
-                },
-            ) => {
-                if let Line::Phase {
-                    seconds,
-                    note,
-                    ..
-                } = &mut merged[at][0]
-                {
-                    *seconds += more;
-
-                    for text in notes {
-                        if !note.contains(text) {
-                            note.push(text.clone());
-                        }
-                    }
-                }
-
-                merged[at].extend(group.into_iter().skip(1));
-            }
-            _ => merged.push(group),
-        }
-    }
-
-    merged.sort_by_key(|group| rank(&group[0]));
-    merged.into_iter().flatten().collect()
-}
-
-/// The rows as text, in display order, shares of the time the phase rows add up to.
-pub fn render_block(lines: &[Line], look: Look) -> Vec<String> {
-    let lines = &ordered(lines);
-
-    let whole: f64 = lines
-        .iter()
-        .map(|line| match line {
-            Line::Phase {
-                seconds, ..
-            } => *seconds,
-            _ => 0.0,
-        })
-        .sum();
-
-    lines.iter().map(|line| line.render(look, whole)).collect()
 }
 
 /// The terminal side, behind one lock that only output and the ticker take.
@@ -757,6 +668,18 @@ pub fn detail_row(label: &str, seconds: f64) {
     });
 }
 
+/// A row of the group `group` (`tag` is shown after the group's share), `seconds` long, with
+/// `note`s after its share.
+pub fn member_row(group: &str, tag: &str, label: &str, seconds: f64, note: Vec<String>) {
+    push(Line::Member {
+        group: group.into(),
+        tag: tag.into(),
+        label: label.into(),
+        seconds,
+        note,
+    });
+}
+
 /// Whether a status is shown, so callers can skip clocking phases nobody sees.
 pub fn shown() -> bool {
     lock().mode != Mode::Off
@@ -986,7 +909,17 @@ pub fn finish(verb: &str, what: &str, tag: &str) {
         return;
     };
     let (look, warnings) = {
-        let term = lock();
+        let mut term = lock();
+        let missing = unaccounted(&term.lines, elapsed);
+
+        // Time no row accounts for is said so, not hidden in another row.
+        if let Some(missing) = missing.filter(|_| term.mode != Mode::Off) {
+            term.lines.push(Line::Phase {
+                label: "unaccounted".into(),
+                seconds: missing,
+                note: Vec::new(),
+            });
+        }
 
         (term.look, term.warnings)
     };
@@ -1151,7 +1084,7 @@ mod tests {
         assert!(block[0].ends_with("75%"), "{block:?}");
         assert!(block[1].contains("25%  cranelift 0.134.4"), "{block:?}");
         assert!(block[2].contains("6%"), "{block:?}");
-        assert_eq!(block[3], "  output             target/out");
+        assert_eq!(block[3], "  output                 target/out");
     }
 
     fn live_term() -> Term {
@@ -1325,7 +1258,7 @@ mod tests {
 
         assert_eq!(
             line.render(Look::new(false, true), 0.0),
-            "  link                  47 ms      "
+            "  link                      47 ms      "
         );
     }
 
@@ -1372,5 +1305,78 @@ mod tests {
         let off: &[(&str, &str)] = &[("TERM", "xterm"), ("JAIC_PROGRESS", "off")];
 
         assert_eq!(mode_with(true, false, false, env(off)), Mode::Off);
+    }
+
+    fn member(group: &str, tag: &str, label: &str, seconds: f64) -> Line {
+        Line::Member {
+            group: group.into(),
+            tag: tag.into(),
+            label: label.into(),
+            seconds,
+            note: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn members_show_under_a_row_for_their_group_with_its_total() {
+        let lines = [
+            Line::Info {
+                label: "toolchain".into(),
+                value: "x".into(),
+            },
+            // The workspace's rows come first, as a build makes them.
+            member("focus", "", "codegen", 3.0),
+            Line::Detail {
+                label: "lower".into(),
+                seconds: 1.0,
+            },
+            member("focus", "", "parse", 0.5),
+            member("focus", "", "type check", 0.5),
+            member("first.jai", "build script", "run", 0.3),
+            member("first.jai", "build script", "compile", 0.1),
+            member("first.jai", "build script", "programs run", 5.6),
+        ];
+        let block = render_block(&lines, Look::new(false, false));
+        let words: Vec<String> = block
+            .iter()
+            .map(|line| line.trim().split("  ").next().unwrap().to_string())
+            .collect();
+
+        // The build program's group first, members in the order a build runs them, a
+        // member's own details under it.
+        assert_eq!(
+            words,
+            [
+                "toolchain",
+                "first.jai",
+                "compile",
+                "run",
+                "programs run",
+                "focus",
+                "parse",
+                "type check",
+                "codegen",
+                "lower"
+            ],
+            "{block:#?}"
+        );
+        // Shares are of the total, so the two groups add up to the whole.
+        assert!(
+            block[1].contains("60%") && block[1].ends_with("build script"),
+            "{block:#?}"
+        );
+        assert!(block[5].contains("40%"), "{block:#?}");
+    }
+
+    #[test]
+    fn a_member_made_twice_is_one_row() {
+        let lines = [
+            member("focus", "", "compile-time code", 0.2),
+            member("focus", "", "compile-time code", 0.3),
+        ];
+        let block = render_block(&lines, Look::new(false, false));
+
+        assert_eq!(block.len(), 2, "{block:#?}");
+        assert!(block[0].contains("500 ms"), "{block:#?}");
     }
 }
