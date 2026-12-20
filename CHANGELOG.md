@@ -12,6 +12,7 @@ Incremental builds in plain folders.
 - `Extensions/UI` has a type scale, semibold text (`Text_Options.weight`) and strong, secondary and accent-wash colours, so the editor reads in levels.
 
 - `Extensions/UI` has `empty_state` and `empty_note`: a muted title above clickable, keyboard-reachable action rows with shortcuts.
+- `Android/GLES` has the OpenGL ES 2 entry points, generated from the NDK's headers.
 - `Extensions/UI` has `tree_view` and `tab_strip`.
 - `Extensions/UI` `tree_view` rows can hold a name being typed (`Tree_Item.edit`), with an inline error.
 - `Extensions/UI` labels can wrap (`Text_Options.wrap_width`), and the editor's hover popups wrap long messages.
@@ -73,6 +74,9 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- On Android, `print` and `log` write to logcat.
+- On Android, programs that use `Extensions/Io` load: they asked bionic for a symbol it lacks.
+- `Android/EGL` takes the window type of `Android`, so `egl_create_context` accepts the app's window.
 - An `Extensions/UI` window sets its mouse cursor again on regaining focus, so macOS no longer keeps the arrow over text.
 - `Extensions/Desktop` has `watch_pointer`; on macOS and Linux an idle `Extensions/UI` program is woken by the pointer, not by polling it.
 - An idle `Extensions/UI` program on macOS sleeps until an event or timer, and a quiet `terminal_view` is polled less.
@@ -94,6 +98,8 @@ Incremental builds in plain folders.
 
 #### Tools and editors
 
+- `jacket test --os android` runs the test of `Extensions/Android_App`.
+- A doc example that imports its module under a name no longer gets a second, default import.
 - `jailsp` no longer reports an ambiguous overload on a call with an argument of unknown type.
 - An untrusted workspace runs the shipped standard library's `#run`s, so `Vec2` and structs holding it keep their types.
 - The editor example no longer redraws on every poll of the language server.
