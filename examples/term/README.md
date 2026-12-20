@@ -1,6 +1,6 @@
 # term
 
-A small terminal emulator for macOS, Linux and Windows. It runs `$SHELL` (`%COMSPEC%` on Windows, through ConPTY) on a real pseudoterminal and paints a cell grid with `Extensions/UI`.
+A small terminal emulator for macOS, Linux and Windows. It runs `$SHELL` (`%COMSPEC%` on Windows, through ConPTY) on a real pseudoterminal, with `Extensions/Terminal` for the screen and `terminal_view` from `Extensions/UI` to paint it.
 
 ```sh
 jaic examples/term/main.jai -exe "$T/term"
@@ -20,18 +20,11 @@ Drag with the left mouse button to select; Cmd+C/V on macOS or Ctrl+Shift+C/V on
 
 ## How it works
 
-- `vt/` owns streaming UTF-8 decoding, VT parsing, attributes, primary/alternate grids and a bounded ring of scrollback rows. It has no UI or PTY dependency. `Unicode` encodes grid scalars back to UTF-8 for display and copying.
-- `terminal.jai` queues input, drains at most 128 KiB of PTY output per frame, resizes both the grid and PTY, routes mouse/keyboard events, and paints cells. The widgets are built once; a self-re-arming `after` timer polls the PTY, and a `version` signal (bumped by anything that changes the grid, selection or scroll position) is what the paint reads, so only the terminal leaf repaints. Keys, text, wheel and drag arrive through the leaf's `on_input` handler, so each is handled exactly once.
-- `Extensions/Pty` allocates and unlocks a master, opens the slave, forks, creates a controlling terminal/session, duplicates standard descriptors and execs the shell. It prepares arguments/environment before fork and sets `TERM=xterm-256color` only in the child's environment. The nonblocking master retains partial input writes. `TIOCSWINSZ` makes the kernel signal the foreground process group with SIGWINCH.
-- A custom UI leaf (`widget(.LEAF, ...)` with a `paint` procedure that reads `version`) paints cell backgrounds, glyphs, selection, underline and cursor. Fixed cell positions bypass proportional text layout while retaining UI's FreeType atlas and glyph cache. Bold uses a second glyph draw; italic uses sheared horizontal strips of the same cached glyph. No extra public UI API is needed.
-
-Supported controls: CR, LF/VT/FF, BS and tab; ESC index/reverse index/next line, save/restore and charset designation consumption; CSI cursor movement/position, erase display/line/characters, insert/delete characters and lines, scroll up/down and margins; SGR reset, 16/256/RGB colors, bold/italic/underline/inverse; OSC 0/2 title (BEL or ST terminator); DEC 1049 alternate screen, 2004 bracketed paste, 25 cursor visibility and 1 application cursor keys; status/cursor/device queries. Unknown CSI finals are consumed. Parameters, OSC strings and pending query replies are bounded.
+The program is a title and one widget. `Extensions/Terminal` owns the screen (streaming UTF-8 decoding, VT parsing, attributes, primary and alternate grids, a bounded ring of scrollback) and the shell session on a pseudoterminal from `Extensions/Pty`. `terminal_view` in `Extensions/UI` paints a session and routes keys, text, the wheel and drag selection to it; see `docs/extensions/terminal.md` for what both do and the controls the parser supports. `terminal.jai` here only builds the window: a title bound to the screen's title and a `terminal_view` whose `on_exit` closes the window.
 
 ## How to change it
 
-Add sequences in `vt/parser.jai`, with byte-stream snapshots in `tests/parser.jai`. Grid operations and wide-cell invariants belong in `vt/grid.jai`. Add keys, painting and selection behavior in `terminal.jai`; `tests/interface.jai` exercises the actual custom leaf with synthetic input and clipboard hooks. Keep PTY lifecycle changes in `stdlib/Extensions/Pty`, with tests in that module. Its allocation is intended before other threads start because `ptsname` and inherited environment strings are borrowed during setup.
-
-Resize preserves overlapping cells, clamps cursors and clears scrollback rather than reflowing old lines. Cell widths come from `Extensions/Unicode` (`code_point_width`): East Asian wide and emoji characters take two cells and combining marks none. Combining marks are dropped rather than drawn on the previous cell, and grapheme clusters such as flags and joined emoji are not merged.
+Add sequences in `stdlib/Extensions/Terminal/parser.jai`, with byte-stream snapshots in `stdlib/Extensions/Terminal/tests/parser.jai`. Grid operations and wide-cell invariants belong in `grid.jai` there. Keys, painting and selection live in `stdlib/Extensions/UI/terminal_view.jai`, with their tests in `UI/tests/terminal-view.jai`. Keep PTY lifecycle changes in `stdlib/Extensions/Pty`, with tests in that module. Its allocation is intended before other threads start because `ptsname` and inherited environment strings are borrowed during setup.
 
 ## Configuration and dependencies
 

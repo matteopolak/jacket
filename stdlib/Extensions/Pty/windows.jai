@@ -3,7 +3,7 @@
 
 #scope_module
 
-open_windows_session :: (shell: string, command: string, cols: int, rows: int) -> Session, bool {
+open_windows_session :: (shell: string, command: string, cols: int, rows: int, directory: string) -> Session, bool {
     result: Session;
 
     if cols < 1 || rows < 1 || cols > 32767 || rows > 32767 || !shell.count return result, false;
@@ -222,7 +222,13 @@ start_on_console :: (console: W.HPCON, line: *u16) -> W.HANDLE, bool {
     startup.StartupInfo.hStdError = W.INVALID_HANDLE_VALUE;
     info: W.PROCESS_INFORMATION;
 
-    if W.CreateProcessW(null, line, null, null, .FALSE, W.EXTENDED_STARTUPINFO_PRESENT | W.CREATE_UNICODE_ENVIRONMENT, null, null, *startup.StartupInfo, *info) == .FALSE return null, false;
+    directory_wide: *u16;
+
+    if directory.count directory_wide = to_wide(directory);
+
+    defer free(directory_wide);
+
+    if W.CreateProcessW(null, line, null, null, .FALSE, W.EXTENDED_STARTUPINFO_PRESENT | W.CREATE_UNICODE_ENVIRONMENT, null, directory_wide, *startup.StartupInfo, *info) == .FALSE return null, false;
 
     W.CloseHandle(info.hThread);
 

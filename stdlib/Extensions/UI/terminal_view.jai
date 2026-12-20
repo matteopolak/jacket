@@ -1,0 +1,326 @@
+// A terminal as a widget: the cells of an `Extensions/Terminal` session painted in the monospace font, with a cursor, a
+// selection, scrollback by the wheel, and keys, text and paste going to the shell.
+
+// Options for `terminal_view`.
+//
+// ```jai
+// options := Terminal_Options.{ font_size = 14 };
+// assert(options.font_size == 14);
+// ```
+Terminal_Options :: struct {
+    font_size: float; // points; 0 is one over the theme's code size
+    focus: bool = true; // take the keyboard focus when built
+    on_exit: Handler; // runs once, when the shell has ended and its output is read
+}
+
+// Show a terminal session. The widget polls the shell from a timer, follows its own size (the shell is told when it
+// changes), and handles input while it is focused: typed text, keys, the wheel, a drag to select, and Cmd+C / Cmd+V (Ctrl+Shift+C and
+// Ctrl+Shift+V elsewhere) for the clipboard. The session must outlive the widget.
+//
+// - session: the session to show; start it with `Terminal.start_session`.
+// - options: the font size, focus and the handler for the end of the shell.
+//
+// ```jai,no_run
+// Term :: #import "Extensions/Terminal";
+//
+// session: Term.Session;
+// Term.start_session(*session, "/bin/sh");
+// defer Term.close_session(*session);
+// ui := headless(.{ width = 400, height = 200 });
+// defer free(*ui);
+// mount(*ui, *session, (s: *Term.Session) {
+//     terminal_view(s);
+// });
+// frame(*ui);
+// ```
+terminal_view :: (session: *Term.Session, options: Terminal_Options = .{}) -> *Node {
+    ui := current_ui();
+
+    view := scoped_new(Terminal_View);
+    view.session = session;
+    view.options = options;
+    view.size = options.font_size;
+    view.version = signal(0);
+    view.tick = signal(0);
+
+    if view.size <= 0 view.size = theme().mono_size + 1;
+
+    view.cell_h = round_half_up(view.size * 4 / 3);
+    view.cell_w = max(1.0, view.size * 0.6);
+
+    node := widget(.LEAF, .CUSTOM, .{ grow = 1, clip = true });
+
+    view.node = node;
+    set_label(node, "terminal");
+    node.pointer = true;
+    node.focusable = true;
+    node.paint = paint_terminal;
+    node.paint_data = view;
+    node.on_input = .{ terminal_input, view };
+    node.takes_wheel = true;
+
+    if options.focus focus_node(ui, node);
+
+    // The shell is polled by a timer that re-arms itself: the effect reads `tick`, so each tick runs it again, which
+    // disposes the spent timer and starts the next.
+    effect(view, (view: *Terminal_View) {
+        get(view.tick);
+        after(0.016, handler(view, (view: *Terminal_View) {
+            poll_terminal(view);
+            set(view.tick, peek(view.tick) + 1);
+        }));
+    });
+
+    return node;
+}
+
+// The size in points of one cell of a terminal made by `terminal_view`.
+//
+// ```jai
+// Term :: #import "Extensions/Terminal";
+// session: Term.Session;
+// session.grid = Term.make_grid(10, 2);
+// defer Term.close_session(*session);
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *session, (s: *Term.Session) {
+//     terminal_view(s);
+// });
+// frame(*ui);
+// size := terminal_cell_size(find_label(*ui, "terminal"));
+// assert(size.x > 0 && size.y > size.x);
+// ```
+terminal_cell_size :: (node: *Node) -> Vec2 {
+    view := cast(*Terminal_View) node.paint_data;
+
+    return .{ view.cell_w, view.cell_h };
+}
+
+// A signal that changes whenever the terminal's screen, selection or scroll position does; read it in a binding to show
+// something that follows the screen, such as its title.
+//
+// ```jai
+// Term :: #import "Extensions/Terminal";
+// session: Term.Session;
+// session.grid = Term.make_grid(10, 2);
+// defer Term.close_session(*session);
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *session, (s: *Term.Session) {
+//     terminal_view(s);
+// });
+// frame(*ui);
+// version := terminal_version(find_label(*ui, "terminal"));
+// before := peek(version);
+// terminal_changed(find_label(*ui, "terminal"));
+// assert(peek(version) == before + 1);
+// ```
+terminal_version :: (node: *Node) -> *Signal(int) {
+    view := cast(*Terminal_View) node.paint_data;
+
+    return view.version;
+}
+
+// Repaint a terminal after its session was changed from outside the widget (a test feeding the grid).
+//
+// ```jai
+// Term :: #import "Extensions/Terminal";
+// session: Term.Session;
+// session.grid = Term.make_grid(10, 2);
+// defer Term.close_session(*session);
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *session, (s: *Term.Session) {
+//     terminal_view(s);
+// });
+// frame(*ui);
+// Term.feed(*session.grid, "text");
+// terminal_changed(find_label(*ui, "terminal"));
+// frame(*ui);
+// ```
+terminal_changed :: (node: *Node) {
+    view := cast(*Terminal_View) node.paint_data;
+
+    touch_terminal(view);
+}
+
+#scope_module
+
+Terminal_View :: struct {
+    session: *Term.Session;
+    options: Terminal_Options;
+    node: *Node;
+    size: float;
+    cell_w: float;
+    cell_h: float;
+    version: *Signal(int); // bumped whenever the grid, selection or scroll position changes; the paint reads it
+    tick: *Signal(int); // bumped by the polling timer
+    exited: bool;
+}
+
+touch_terminal :: (view: *Terminal_View) {
+    if view.version set(view.version, peek(view.version) + 1);
+}
+
+// One poll: drain the shell, follow the widget's size and tell the program when the shell is done.
+poll_terminal :: (view: *Terminal_View) {
+    session := view.session;
+
+    if Term.pump(session) touch_terminal(view);
+
+    if !view.exited && Term.finished(session) {
+        view.exited = true;
+
+        handler := view.options.on_exit;
+        if handler.proc handler.proc(handler.data);
+    }
+
+    node := view.node;
+
+    if node.rect.w <= 0 || node.rect.h <= 0 return;
+
+    cols := max(1, cast(int) (node.rect.w / view.cell_w));
+    rows := max(1, cast(int) (node.rect.h / view.cell_h));
+
+    if (cols != session.grid.cols || rows != session.grid.rows) && Term.resize(session, cols, rows) touch_terminal(view);
+}
+
+terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
+    view := cast(*Terminal_View) data;
+    session := view.session;
+
+    if event.kind == {
+        case .SCROLL;
+            if Term.scroll_view(session, -cast(int) (event.dy / view.cell_h)) touch_terminal(view);
+        case .MOUSE_DOWN; #through;
+        case .MOUSE_MOVE;
+            if !ui.input.mouse_down return;
+
+            x := clamp(cast(int) ((ui.input.mouse_x - node.rect.x) / view.cell_w), 0, session.grid.cols - 1);
+            y := clamp(cast(int) ((ui.input.mouse_y - node.rect.y) / view.cell_h), 0, session.grid.rows - 1);
+            at := y * session.grid.cols + x;
+
+            if !session.selecting {
+                session.selection_start = at;
+                session.selecting = true;
+            }
+
+            session.selection_end = at;
+            touch_terminal(view);
+        case .MOUSE_UP;
+            session.selecting = false;
+        case .TEXT;
+            buffer: [4] u8;
+            n := Utf8.encode(event.character, buffer.data);
+
+            Term.send_input(session, .{ n, buffer.data });
+        case .KEY;
+            terminal_key(view, ui, event);
+        case;
+            // The terminal takes no commands or composition, and nothing happens when it loses focus.
+    }
+}
+
+terminal_key :: (view: *Terminal_View, ui: *UI_State, event: Input_Event) {
+    session := view.session;
+    shortcut := primary_held(event.mods);
+
+    #if OS != .MACOS shortcut = shortcut && event.mods.shift;
+
+    if shortcut && event.key == cast(Key_Code) #char "C" {
+        text := Term.selected_text(session);
+
+        defer free(text.data);
+        if ui.hooks.clipboard_set ui.hooks.clipboard_set(text);
+    } else if shortcut && event.key == cast(Key_Code) #char "V" {
+        if ui.hooks.clipboard_get Term.paste_text(session, ui.hooks.clipboard_get());
+    } else {
+        Term.send_key(session, event.key, event.mods.ctrl);
+    }
+
+    touch_terminal(view); // typing returns to the live screen
+}
+
+cell_color :: (rrggbb: u32) -> Color {
+    return palette_color(rrggbb);
+}
+
+paint_terminal :: (ui: *UI_State, node: *Node) {
+    view := cast(*Terminal_View) node.paint_data;
+    session := view.session;
+    grid := *session.grid;
+
+    get(view.version); // the grid is not a signal; every change to it bumps this one
+    view.cell_w = max(1.0, glyph_advance(*ui.text, #char "M", .{ font = .MONO, size = view.size }));
+
+    push_clip(ui, node.rect);
+    defer pop_clip(ui);
+
+    low := min(session.selection_start, session.selection_end);
+    high := max(session.selection_start, session.selection_end);
+
+    // Paint every background first so trailing wide cells cannot cover a glyph's right half.
+    for y: 0..grid.rows - 1 {
+        for x: 0..grid.cols - 1 {
+            at := y * grid.cols + x;
+            c := Term.visible_cell(session, at);
+            bg := cell_color(ifx c.attr.inverse then c.attr.fg else c.attr.bg);
+
+            if session.selection_start >= 0 && at >= low && at <= high bg = rgb(65, 85, 120);
+
+            draw_rect(ui, .{ node.rect.x + x * view.cell_w, node.rect.y + y * view.cell_h, view.cell_w, view.cell_h }, bg);
+        }
+    }
+
+    for y: 0..grid.rows - 1 {
+        for x: 0..grid.cols - 1 {
+            at := y * grid.cols + x;
+            c := Term.visible_cell(session, at);
+            rect := UI_Rect.{ node.rect.x + x * view.cell_w, node.rect.y + y * view.cell_h, view.cell_w, view.cell_h };
+            fg := cell_color(ifx c.attr.inverse then c.attr.bg else c.attr.fg);
+
+            if c.width == 0 continue;
+
+            buffer: [4] u8;
+            n := Utf8.encode(c.code, buffer.data);
+            text := string.{ n, buffer.data };
+            style := Text_Style.{ font = .MONO, size = view.size, color = fg };
+
+            draw_cell_text(ui, rect.x, rect.y, text, style, c.attr.italic);
+            // Synthetic bold shares the same cached glyph and preserves terminal advances.
+            if c.attr.bold draw_cell_text(ui, rect.x + 0.6, rect.y, text, style, c.attr.italic);
+            if c.attr.underline draw_rect(ui, .{ rect.x, rect.y + view.cell_h - 3, view.cell_w * c.width, 1 }, fg);
+        }
+    }
+
+    if grid.cursor_visible && session.view_back == 0 {
+        draw_rect(ui, .{ node.rect.x + grid.x * view.cell_w, node.rect.y + grid.y * view.cell_h + view.cell_h - 2, view.cell_w, 2 }, rgb(220, 220, 220));
+    }
+}
+
+// Shear cached glyphs by emitting horizontal strips; no extra font faces or atlas entries.
+draw_cell_text :: (ui: *UI_State, x: float, y: float, text: string, style: Text_Style, italic: bool) {
+    sink := sink_of(ui);
+    start := sink.count;
+
+    draw_text(ui, x, y, text, style);
+    if !italic || sink.count == start return;
+
+    glyph := sink.*[sink.count - 1];
+
+    sink.count -= 1;
+    rows := max(1, cast(int) (glyph.rect.h * ui.text.scale));
+
+    for row: 0..rows - 1 {
+        strip := glyph;
+        fraction := cast(float) row / rows;
+        next := cast(float) (row + 1) / rows;
+
+        strip.rect.y = glyph.rect.y + fraction * glyph.rect.h;
+        strip.rect.h = glyph.rect.h / rows;
+        strip.rect.x += (1 - fraction) * glyph.rect.h * 0.2;
+        strip.uv.y = glyph.uv.y + fraction * (glyph.uv.w - glyph.uv.y);
+        strip.uv.w = glyph.uv.y + next * (glyph.uv.w - glyph.uv.y);
+        array_add(sink, strip);
+    }
+}

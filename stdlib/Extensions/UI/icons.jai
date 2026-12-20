@@ -116,6 +116,7 @@ Icon :: enum u8 {
     RECORD;
     DEBUG; // a bug
     KEYBOARD;
+    TERMINAL; // a prompt in a window
 }
 
 // The colour the editors give an icon of a kind of file or thing: folders gold, scripts violet, images orange. Other icons
@@ -878,5 +879,9 @@ paint_icon :: (p: *Icon_Pen, kind: Icon) {
             for col: 0..2 pen_fill(p, 3.75 + col * 3.25, 5.25, 2, 2, 0.4);
 
             pen_line(p, 5, 10, 11, 10);
+        case .TERMINAL;
+            pen_frame(p, 1, 2.5, 14, 11, 2);
+            pen_path(p, .[.{ 4.5, 5.5 }, .{ 7, 8 }, .{ 4.5, 10.5 }]);
+            pen_line(p, 8.5, 10.5, 11.5, 10.5);
     }
 }

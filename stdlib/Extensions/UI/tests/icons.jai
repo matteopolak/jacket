@@ -17,7 +17,7 @@
 
         count := 0;
 
-        for kind: 1..cast(int) Icon.KEYBOARD {
+        for kind: 1..cast(int) Icon.TERMINAL {
             before := ui.draw.cmds.count;
 
             draw_icon(*ui, cast(Icon) kind, .{ 0, 0, 16, 16 }, rgb(255, 255, 255));
@@ -37,7 +37,7 @@
 
             defer free(*ui);
 
-            for kind: 1..cast(int) Icon.KEYBOARD {
+            for kind: 1..cast(int) Icon.TERMINAL {
                 reset_draw_list(*ui.draw);
                 draw_icon(*ui, cast(Icon) kind, .{ 10, 10, size, size }, rgb(255, 255, 255));
 

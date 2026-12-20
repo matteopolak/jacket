@@ -1,10 +1,40 @@
-// Streaming VT parser and bounded grid. No window, PTY or UI dependencies.
+// A terminal emulator without a window: a screen grid that a streaming VT parser fills, scrollback, and a `Session`
+// that runs a shell on a pseudoterminal, feeds its output to the grid and encodes keys back to it. A view (such as
+// `terminal_view` in Extensions/UI) paints the grid.
+//
+// ```jai,only(linux, macos)
+// #import "String";
+// Terminal :: #import "Extensions/Terminal";
+//
+// session: Terminal.Session;
+// assert(Terminal.start_session(*session, "/bin/sh", "printf hi", 20, 4));
+// defer Terminal.close_session(*session);
+//
+// for 0..999 {
+//     Terminal.pump(*session);
+//     if session.eof && session.pty.exited break;
+//     sleep_milliseconds(2);
+// }
+//
+// text := Terminal.row_text(*session.grid, 0);
+// defer free(text);
+// assert(begins_with(text, "hi"));
+// ```
+
+#scope_module
+
 #import "Basic";
 U :: #import "Unicode";
 Text :: #import "Extensions/Unicode";
 Vt :: #import "Extensions/Vt";
+Pty :: #import "Extensions/Pty";
+#import "Input";
+
 #load "grid.jai";
 #load "parser.jai";
+#load "session.jai";
+
+#scope_export
 
 Attr :: struct {
     fg: u32 = 0xd8dee9;

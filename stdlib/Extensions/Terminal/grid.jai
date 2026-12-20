@@ -1,3 +1,7 @@
+#scope_module
+
+#scope_export
+
 make_grid :: (cols: int, rows: int) -> Grid {
     assert(cols > 0 && rows > 0);
     g := Grid.{ cols = cols, rows = rows, bottom = rows - 1 };
@@ -8,6 +12,10 @@ make_grid :: (cols: int, rows: int) -> Grid {
     return g;
 }
 
+#scope_module
+
+#scope_export
+
 free_grid :: (g: *Grid) {
     array_free(g.cells);
     array_free(g.saved);
@@ -16,6 +24,8 @@ free_grid :: (g: *Grid) {
     free(g.title);
     g.* = .{};
 }
+
+#scope_module
 
 clear_row :: (g: *Grid, row: int) {
     for x: 0..g.cols - 1 g.cells[row * g.cols + x] = .{ attr = g.attr };
@@ -96,6 +106,8 @@ put_code :: (g: *Grid, code: u32) {
     }
 }
 
+#scope_export
+
 resize_grid :: (g: *Grid, cols: int, rows: int) {
     if cols == g.cols && rows == g.rows return;
 
@@ -129,6 +141,10 @@ resize_grid :: (g: *Grid, cols: int, rows: int) {
     g.wrap_pending = false;
 }
 
+#scope_module
+
+#scope_export
+
 row_text :: (g: *Grid, row: int) -> string {
     b: String_Builder;
 
@@ -146,7 +162,13 @@ row_text :: (g: *Grid, row: int) -> string {
     return builder_to_string(*b);
 }
 
+#scope_module
+
+#scope_export
+
 // A logical cell in scrollback, oldest first; storage is a row-aligned ring.
 history_cell :: (g: *Grid, index: int) -> Cell {
     return g.history[(g.history_head + index) % g.history.count];
 }
+
+#scope_module

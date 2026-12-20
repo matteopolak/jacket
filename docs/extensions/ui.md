@@ -163,6 +163,10 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 - `dropdown(choices, selected)` is a combo box over a `Signal(int)`.
 - `tooltip(node, text)` shows after the pointer rests on the node for `TOOLTIP_DELAY_SECONDS` of the UI's clock. A newline starts a new line, and a line wider than `TOOLTIP_MAX_WIDTH` wraps at spaces. Tests advance `ui.now` instead of sleeping.
 
+## Terminal
+
+`terminal_view(session, options)` shows an `Extensions/Terminal` session: it polls the shell from a timer, follows its size, paints the cells in the monospace font, and sends keys, text, paste and the wheel to the shell (see [terminal](terminal.md)). `Terminal_Options` sets the font size, whether it takes focus and a handler for the end of the shell; `terminal_version` is a signal for what follows the screen, such as its title.
+
 ## Command palette
 
 `command_palette(ui, commands, options)` opens a field over a list of `Palette_Command` (`label`, `shortcut`, `icon`, `on_run`). Typing keeps the commands whose label holds the typed letters in order (`palette_match`), Up and Down move the highlight, Enter or a click runs it after the palette closes, and Escape or a click outside closes it. `Palette_Options` sets the prompt, the number of lines and a close handler.

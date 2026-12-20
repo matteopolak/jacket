@@ -5,6 +5,28 @@
     #import "Extensions/Pty";
     #import "System";
 
+    the_child_starts_in_the_directory_it_was_given :: () {
+        s, ok := open_session("/bin/sh", "pwd", 40, 9, "/");
+
+        require(ok, "PTY opens");
+        defer close_session(*s);
+        output: String_Builder;
+        buffer: [1024] u8;
+
+        for 0..499 {
+            n := read_session(*s, buffer);
+            if n > 0 append(*output, buffer.data, n);
+            if n < 0 break;
+
+            sleep_milliseconds(2);
+        }
+
+        text := builder_to_string(*output);
+
+        defer free(text);
+        expect(begins_with(text, "/\r\n"), text);
+    } @test
+
     real_pty_output_and_resize :: () {
         s, ok := open_session("/bin/sh", "stty size; printf '\\033[31mpty-ok\\033[0m'", 37, 9);
 

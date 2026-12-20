@@ -63,6 +63,7 @@ WT :: #import "Window_Type";
 #import "Extensions/Image";
 #import "Extensions/Color";
 Json :: #import "Extensions/Json";
+Term :: #import "Extensions/Terminal";
 
 #assert OS != .WASM "Extensions/UI needs a native window and GPU, and has no WebAssembly backend yet";
 
@@ -91,6 +92,7 @@ Json :: #import "Extensions/Json";
 #load "gpu_view.jai";
 #load "dock.jai";
 #load "text_edit.jai";
+#load "terminal_view.jai";
 #load "color_picker.jai";
 #load "headless.jai";
 #load "gpu.jai";

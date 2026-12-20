@@ -30,12 +30,13 @@ Windows_Handles :: struct {
 // `cmd` or `cmd.exe`). On macOS and Linux the child inherits the environment with TERM=xterm-256color and the call
 // should come before other threads start. On Windows the child runs on a pseudoconsole and writes the escape sequences
 // a terminal emulator reads, and `shell` is a program found as `CreateProcess` finds it.
-// Returns false on setup failure, and on Windows before version 1809.
+// The child starts in `directory` when one is given (on macOS and Linux a directory that cannot be entered makes the child
+// exit with status 126). Returns false on setup failure, and on Windows before version 1809.
 // ```jai,no_run
 // session, ok := open_session("/bin/sh", "printf hello", 80, 24);
 // if ok close_session(*session);
 // ```
-open_session :: (shell: string, command: string = "", cols: int = 80, rows: int = 24) -> Session, bool {
+open_session :: (shell: string, command: string = "", cols: int = 80, rows: int = 24, directory: string = "") -> Session, bool {
     result: Session;
 
     #if OS == .MACOS || OS == .LINUX {
@@ -58,9 +59,11 @@ open_session :: (shell: string, command: string = "", cols: int = 80, rows: int 
         // Prepare all storage before fork: the child only calls async-signal-safe libc APIs.
         shell_z := to_c_string(shell);
         command_z := to_c_string(command);
+        directory_z := to_c_string(directory);
 
         defer free(shell_z);
         defer free(command_z);
+        defer free(directory_z);
         args: [4] *u8;
         args[0] = shell_z;
         args[1] = ifx command.count then cast(*u8) "-c\0".data else cast(*u8) "-i\0".data;
@@ -103,6 +106,8 @@ open_session :: (shell: string, command: string = "", cols: int = 80, rows: int 
             for i: 0..2 if P_Files.dup2(slave, cast(s32) i) < 0 P_Files._exit(126);
             if slave > 2 P_Files.close(slave);
 
+            if directory.count && P_Files.chdir(directory_z) != 0 P_Files._exit(126);
+
             P_Files.execve(shell_z, args.data, env.data);
             P_Files._exit(127);
         }
@@ -129,7 +134,7 @@ open_session :: (shell: string, command: string = "", cols: int = 80, rows: int 
 
         return result, true;
     } else #if OS == .WINDOWS {
-        return open_windows_session(shell, command, cols, rows);
+        return open_windows_session(shell, command, cols, rows, directory);
     } else return result, false;
 }
 

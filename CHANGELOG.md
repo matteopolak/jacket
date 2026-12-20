@@ -8,6 +8,8 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- `Extensions/Pty.open_session` can start the shell in a folder.
+- `Extensions/Terminal` is a terminal emulator without a window; `Extensions/UI` has `terminal_view` to show a session.
 - macOS programs built on `Extensions/UI` have an application menu with About, Hide and Quit (Cmd+Q).
 - `Extensions/UI` docks can hide a lone pane's tab header (`dock_hide_header`), and `dock_move` opens a closed pane.
 - `Extensions/UI` has `editor_theme`, `small_size` and `caption_size`: the scaled theme and text sizes the editors use.

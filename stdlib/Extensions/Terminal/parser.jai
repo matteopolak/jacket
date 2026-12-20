@@ -1,6 +1,12 @@
+#scope_module
+
+#scope_export
+
 feed :: (g: *Grid, bytes: string) {
     Vt.vt_feed(*g.parser, bytes, terminal_action, g);
 }
+
+#scope_module
 
 terminal_action :: (data: *void, action: Vt.Vt_Action) {
     g := cast(*Grid) data;
@@ -211,6 +217,8 @@ repair_row :: (g: *Grid, y: int) {
     }
 }
 
+#scope_export
+
 palette :: (index: int) -> u32 {
     basic := u32.[0x161a22, 0xbf616a, 0xa3be8c, 0xebcb8b, 0x81a1c1, 0xb48ead, 0x88c0d0, 0xd8dee9, 0x4c566a, 0xff6b6b, 0xb5e48c, 0xffdf80, 0x99c1f1, 0xd0a5db, 0xa4e5e0, 0xffffff];
     i := clamp(index, 0, 255);
@@ -229,6 +237,8 @@ palette :: (index: int) -> u32 {
 
     return (cube(r) << 16) | (cube(green) << 8) | cube(b);
 }
+
+#scope_module
 
 cube :: (n: int) -> u32 {
     return cast(u32) (ifx n == 0 then 0 else 55 + n * 40);

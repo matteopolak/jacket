@@ -4,9 +4,6 @@
 #import "String";
 #import "Extensions/UI";
 #import "Extensions/Font";
-#import "Input";
-#import,dir "vt";
-Pty :: #import "Extensions/Pty";
 Args :: #import "Extensions/Args";
 #load "terminal.jai";
 #load "smoke.jai";
@@ -45,15 +42,13 @@ main :: () {
         if cli.command.count > 0 shell = "/bin/sh";
     }
 
-    app: Terminal;
-    app.grid = make_grid(80, 24);
-    ok: bool;
-    app.session, ok = Pty.open_session(shell, cli.command);
-    if !ok {
+    app: App;
+
+    if !Term.start_session(*app.session, shell, cli.command) {
         print("term: cannot open PTY\n");
         exit(1);
     }
 
-    defer close_terminal(*app);
+    defer Term.close_session(*app.session);
     if !run_app(.{ title = "Jacket terminal", width = 820, height = 540 }, *app, build_terminal) exit(1);
 }

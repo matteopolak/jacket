@@ -1,7 +1,7 @@
 #import "Basic";
 #import "String";
 #import "Extensions/Testing";
-#import,dir "../vt";
+#import "Extensions/Terminal";
 
 cursor_erase_and_attributes :: () {
     g := make_grid(8, 3);
