@@ -158,6 +158,46 @@ Terminal_View :: struct {
     version: *Signal(int); // bumped whenever the grid, selection or scroll position changes; the paint reads it
     tick: *Signal(int); // bumped by the polling timer
     exited: bool;
+    press_cell: int = -1; // the cell the left button went down on, until it is released
+}
+
+// The cell index (row * columns + column) under the pointer, clamped to the screen.
+cell_under_pointer :: (view: *Terminal_View, ui: *UI_State, node: *Node) -> int {
+    grid := *view.session.grid;
+    x := clamp(cast(int) ((ui.input.mouse_x - node.rect.x - view.pad) / view.cell_w), 0, grid.cols - 1);
+    y := clamp(cast(int) ((ui.input.mouse_y - node.rect.y - view.pad) / view.cell_h), 0, grid.rows - 1);
+
+    return y * grid.cols + x;
+}
+
+// The first and last cell of the run of word characters, or of blanks, or of symbols, around `at`.
+word_around :: (session: *Term.Session, at: int) -> first: int, last: int {
+    cols := session.grid.cols;
+    row := at - at % cols;
+    kind := cell_kind(Term.visible_cell(session, at).code);
+    first := at;
+    last := at;
+
+    for 1..at - row {
+        i := at - it;
+        if cell_kind(Term.visible_cell(session, i).code) != kind break;
+        first = i;
+    }
+
+    for 1..row + cols - 1 - at {
+        i := at + it;
+        if cell_kind(Term.visible_cell(session, i).code) != kind break;
+        last = i;
+    }
+
+    return first, last;
+}
+
+cell_kind :: (code: u32) -> int {
+    if code == 0 || code == #char " " return 0;
+    if code == #char "_" || (code >= #char "0" && code <= #char "9") || (code >= #char "a" && code <= #char "z") || (code >= #char "A" && code <= #char "Z") || code > 127 return 1;
+
+    return 2;
 }
 
 touch_terminal :: (view: *Terminal_View) {
@@ -194,16 +234,37 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
     if event.kind == {
         case .SCROLL;
             if Term.scroll_view(session, -cast(int) (event.dy / view.cell_h)) touch_terminal(view);
-        case .MOUSE_DOWN; #through;
+        case .MOUSE_DOWN;
+            if event.button != .LEFT return;
+
+            // A plain click selects nothing and clears the old selection; a double click picks the word, a triple click the row.
+            at := cell_under_pointer(view, ui, node);
+
+            view.press_cell = at;
+            session.selecting = false;
+            session.selection_start = -1;
+            session.selection_end = -1;
+
+            if ui.click_count >= 3 {
+                row := at - at % session.grid.cols;
+
+                session.selection_start = row;
+                session.selection_end = row + session.grid.cols - 1;
+            } else if ui.click_count == 2 {
+                session.selection_start, session.selection_end = word_around(session, at);
+            }
+
+            touch_terminal(view);
         case .MOUSE_MOVE;
-            if !ui.input.mouse_down return;
+            if !ui.input.mouse_down || view.press_cell < 0 || ui.click_count >= 2 return;
 
-            x := clamp(cast(int) ((ui.input.mouse_x - node.rect.x - view.pad) / view.cell_w), 0, session.grid.cols - 1);
-            y := clamp(cast(int) ((ui.input.mouse_y - node.rect.y - view.pad) / view.cell_h), 0, session.grid.rows - 1);
-            at := y * session.grid.cols + x;
+            at := cell_under_pointer(view, ui, node);
 
+            // The selection begins once the pointer leaves the cell it went down on.
             if !session.selecting {
-                session.selection_start = at;
+                if at == view.press_cell return;
+
+                session.selection_start = view.press_cell;
                 session.selecting = true;
             }
 
@@ -211,6 +272,7 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
             touch_terminal(view);
         case .MOUSE_UP;
             session.selecting = false;
+            view.press_cell = -1;
         case .TEXT;
             buffer: [4] u8;
             n := Utf8.encode(event.character, buffer.data);

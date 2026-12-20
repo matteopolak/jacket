@@ -156,4 +156,102 @@
         expect(reds >= 1);
         expect(leftmost >= node.rect.x + theme.padding);
     } @test
+
+    // Mounts a 12 by 3 terminal showing "hello world" and returns the point at the middle of cell `column` on the first row.
+    selection_fixture :: (session: *Term.Session, ui: *UI_State) {
+        session.grid = Term.make_grid(12, 3);
+        Term.feed(*session.grid, "hello world");
+
+        ui.* = headless(.{ width = 150, height = 90 });
+        mount(ui, session, (s: *Term.Session) {
+            terminal_view(s, .{ font_size = 15 });
+        });
+        frame(ui);
+        frame(ui);
+    }
+
+    cell_point :: (ui: *UI_State, column: int) -> x: float, y: float {
+        node := find_label(ui, "terminal");
+        size := terminal_cell_size(node);
+        pad := default_theme().padding * 1.25;
+
+        return node.rect.x + pad + size.x * (column + 0.5), node.rect.y + pad + size.y * 0.5;
+    }
+
+    a_click_selects_nothing_and_clears_the_selection :: () {
+        session: Term.Session;
+        ui: UI_State;
+
+        selection_fixture(*session, *ui);
+        defer free(*ui);
+        defer Term.close_session(*session);
+
+        x0, y := cell_point(*ui, 0);
+        x4, _ := cell_point(*ui, 4);
+
+        send_mouse_move(*ui, x0, y);
+        send_mouse_down(*ui);
+        frame(*ui);
+        send_mouse_move(*ui, x4, y);
+        frame(*ui);
+        send_mouse_up(*ui);
+        frame(*ui);
+
+        text := Term.selected_text(*session);
+
+        defer free(text.data);
+        expect_equal(text, "hello");
+
+        // A press and release in one cell leaves no selection, and drops the one before it.
+        x2, _ := cell_point(*ui, 2);
+
+        send_mouse_move(*ui, x2, y);
+        send_mouse_down(*ui);
+        frame(*ui);
+        send_mouse_move(*ui, x2 + 1, y);
+        frame(*ui);
+        send_mouse_up(*ui);
+        frame(*ui);
+
+        none := Term.selected_text(*session);
+
+        defer free(none.data);
+        expect_equal(none, "");
+        expect_equal(session.selection_start, -1);
+    } @test
+
+    a_double_click_selects_a_word_and_a_triple_click_the_row :: () {
+        session: Term.Session;
+        ui: UI_State;
+
+        selection_fixture(*session, *ui);
+        defer free(*ui);
+        defer Term.close_session(*session);
+
+        x7, y := cell_point(*ui, 7);
+
+        send_mouse_move(*ui, x7, y);
+
+        for 1..2 {
+            send_mouse_down(*ui);
+            frame(*ui);
+            send_mouse_up(*ui);
+            frame(*ui);
+        }
+
+        word := Term.selected_text(*session);
+
+        defer free(word.data);
+        expect_equal(word, "world");
+
+        send_mouse_down(*ui);
+        frame(*ui);
+        send_mouse_up(*ui);
+        frame(*ui);
+
+        row := Term.selected_text(*session);
+
+        defer free(row.data);
+        expect_equal(row, "hello world ");
+    } @test
 }
