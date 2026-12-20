@@ -69,6 +69,9 @@ c_getenv :: (name: *u8) -> *u8 #foreign libc "getenv";
 // The calling thread's `errno`; read or set it through the pointer.
 #if OS == .MACOS {
     c_errno_address :: () -> *s32 #foreign libc "__error";
+} else #if OS == .ANDROID {
+    // Bionic has no `__errno_location`.
+    c_errno_address :: () -> *s32 #foreign libc "__errno";
 } else #if OS == .WINDOWS {
     c_errno_address :: () -> *s32 #foreign libc "_errno";
 } else {
