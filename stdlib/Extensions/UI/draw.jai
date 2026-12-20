@@ -507,9 +507,10 @@ draw_gpu_view :: (ui: *UI_State, rect: UI_Rect, view: WGPUTextureView) {
     array_add(sink_of(ui), .{ kind = .GPU_VIEW, rect = rect, view = view, color = .{ 1, 1, 1, 1 }, uv = .{ 0, 0, 1, 1 } });
 }
 
-// How far a line of text in a text node is moved down from the top of its line box so that the middle of its capital
-// letters sits on the middle of the box, whatever the font's own ascent, descent and line gap are. Centring by the box
-// alone leaves text that looks a little high or low next to an icon or a highlight of the same height. The one rule for
+// How far a line of text in a text node is moved down from the top of its line box so that the middle of its letters,
+// halfway between the top of a capital and the top of a lowercase "x", sits on the middle of the box, whatever the
+// font's own ascent, descent and line gap are. Centring by the box alone leaves text that looks a little high or low
+// next to an icon or a highlight of the same height, and centring on the capitals alone leaves lowercase text low. The one rule for
 // every label, tab, menu item, button and row. It is a whole number of device pixels.
 //
 // ```jai
@@ -524,9 +525,15 @@ optical_shift :: (ui: *UI_State, style: Text_Style) -> float {
 
     if !run.glyphs.count || !run.glyphs[0].glyph.visible return 0;
 
+    small := shaped_run(*ui.text, "x", style);
+
     scale := ui.text.scale;
     capital := run.glyphs[0].glyph.top / scale;
-    shift := metrics.line_height / 2 + capital / 2 - metrics.ascent;
+    lower := capital;
+
+    if small.glyphs.count && small.glyphs[0].glyph.visible lower = small.glyphs[0].glyph.top / scale;
+
+    shift := metrics.line_height / 2 + (capital + lower) / 4 - metrics.ascent;
 
     return round_half_up(shift * scale) / scale;
 }

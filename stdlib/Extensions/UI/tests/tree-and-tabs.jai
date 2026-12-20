@@ -237,11 +237,12 @@
         expect_equal(docs.menu, 3);
     } @test
 
-    // The middle of a row's capital letters, from the baseline the draw puts them on.
+    // The middle of a row's letters, halfway between capital and lowercase height, from the baseline the draw puts them on.
     text_middle :: (ui: *UI_State, node: *Node) -> float {
         metrics := font_metrics(*ui.text, node.text_style.font, node.text_style.size);
         run := shaped_run(*ui.text, "H", node.text_style);
-        capital := run.glyphs[0].glyph.top / ui.text.scale;
+        small := shaped_run(*ui.text, "x", node.text_style);
+        capital := (run.glyphs[0].glyph.top + small.glyphs[0].glyph.top) / 2 / ui.text.scale;
         baseline := node.rect.y + node.style.padding + node.style.padding_y + optical_shift(ui, node.text_style) + metrics.ascent;
 
         return baseline - capital / 2;

@@ -62,7 +62,7 @@ Incremental builds in plain folders.
 - `scroll` containers and `virtual_list` have the editor's scrollbar: it fades, drags and pages.
 - Scrolling follows one rule: a trackpad moves content by its own points, and a mouse wheel notch scrolls three lines.
 - `terminal_view` selects nothing on a plain click; drag to select, double-click a word, triple-click a row.
-- Text in labels, tabs, menus and rows is centred by its capital letters, so it lines up with icons.
+- Text in labels, tabs, menus and rows is centred between capital and lowercase height, lining up with icons.
 - `terminal_view` draws in the theme's colours, with padding around the cells.
 - The line-number gutter of the text editor widget has no bright rule beside it.
 - Labels inside `show` and `each` branches no longer draw as an ellipsis.
