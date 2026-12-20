@@ -43,7 +43,8 @@ fn run(mut command: Command, dir: &Path, progress: Option<&str>, args: &[&str]) 
 
 /// Standard error as its shape: the header as `> name`, a phase row as its label (a note after
 /// the time is kept, without versions), the verdict without its time, and the `toolchain` row
-/// (which depends on how the test's jaic was started) dropped. Times and shares are left out.
+/// (which depends on how the test's jaic was started) dropped. Times and shares are left out, and
+/// so is the `unaccounted` row, which only a slow or loaded machine produces.
 fn stderr(output: &Output) -> String {
     let text = String::from_utf8_lossy(&output.stderr);
 
@@ -57,6 +58,7 @@ fn stderr(output: &Output) -> String {
                 "prepare output",
                 "load backend",
                 "debug info",
+                "unaccounted",
             ]
             .iter()
             .any(|label| row.starts_with(label))
