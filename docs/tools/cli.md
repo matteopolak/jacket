@@ -56,14 +56,15 @@ jaic build.jai +Check - release -- arg1 arg2
 $ jacket build
 ❯ hello  aarch64-apple-darwin · jaic 0.47.0
   toolchain          custom stdlib
-  build script          20 ms   12%
-  parse                1.5 ms    1%
-  check                 75 ms   48%
-  compile-time code    0.9 ms    1%
-  codegen               11 ms    7%  cranelift 0.134.4 · 10 threads
-  link                  50 ms   32%  /usr/bin/cc 21.0.0
+  build script compile   5.1 ms    6%
+  build script other   8.0 ms    9%
+  parse                0.8 ms    1%
+  check                 44 ms   48%
+  compile-time code    0.5 ms    1%
+  codegen              5.4 ms    6%  cranelift 0.134.4 · 10 threads
+  link                  28 ms   30%  /usr/bin/cc 21.0.0
   output             target/out/host/debug/hello
-✓ built debug [unoptimized] in 0.13 s
+✓ built debug [unoptimized] in 0.06 s
 ```
 
 - The header is the project's name, the target and the jaic version. A `toolchain` row follows it only when this `jaic` is unusual: it differs from the jacket that started it, uses a custom `JAIC_STDLIB`, or is a development build.

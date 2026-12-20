@@ -43,14 +43,13 @@ runner = "wasmtime {exe}"
 ```console cwd=../examples/targets/wasm/hello cache
 $ jacket run hello.jai --target wasi
 > hello  wasm32-unknown-wasi . jaic 0.47.0
-  toolchain          custom stdlib, development build
-  front end            126 ms   39%
-  compile-time code    1.2 ms   <1%
-  prepare output       8.1 ms    3%
-  codegen               75 ms   23%  llvm 23.1.6 (fallback: Cranelift does not support the target `wasm32-unknown-wasi` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
-  link                 110 ms   34%  /opt/homebrew/opt/lld/bin/wasm-ld 23.1.6
+  toolchain          custom stdlib
+  front end             23 ms   14%
+  prepare output       2.7 ms    2%
+  codegen               84 ms   51%  llvm 23.1.7 (fallback: Cranelift does not support the target `wasm32-unknown-wasi` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
+  link                  54 ms   33%  /opt/homebrew/opt/lld@23/bin/wasm-ld 23.1.7
   output             target/out/wasi/debug/hello.wasm
-+ built debug [unoptimized] in 0.32 s
++ built debug [unoptimized] in 0.17 s
   running    target/out/wasi/debug/hello.wasm
 Pointers are 32 bits
 ```
@@ -81,15 +80,14 @@ Then build, and run the program on a Raspberry Pi or under QEMU (`qemu-arm -L /u
 ```console cwd=../examples/targets/linux/hello cache
 $ jacket build hello.jai --target armv7-unknown-linux-gnueabihf
 > hello  armv7-unknown-linux-gnueabihf . jaic 0.47.0
-  toolchain          custom stdlib, development build
+  toolchain          custom stdlib
   sysroot            ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (jacket toolchain)
-  front end            167 ms   44%
-  compile-time code    1.0 ms   <1%
-  prepare output       6.4 ms    2%
-  codegen               72 ms   19%  llvm 23.1.6 (fallback: Cranelift does not support the target `armv7-unknown-linux-gnueabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
-  link                 129 ms   34%  /usr/bin/cc 21.0.0
+  front end             20 ms   10%
+  prepare output       2.2 ms    1%
+  codegen               69 ms   33%  llvm 23.1.7 (fallback: Cranelift does not support the target `armv7-unknown-linux-gnueabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
+  link                 116 ms   56%  /usr/bin/cc 21.0.0
   output             target/out/armv7-unknown-linux-gnueabihf/debug/hello
-+ built debug [unoptimized] in 0.38 s
++ built debug [unoptimized] in 0.21 s
 ```
 
 For x86 on 64-bit x86 Linux, install `gcc-multilib`, build with `--target i686-unknown-linux-gnu`, and run the program directly.
@@ -108,7 +106,9 @@ You need:
 
 ```console cwd=../examples/targets/board/blink cache
 $ jacket toolchain add thumbv7em-none-eabihf
-    Builtins compiler-rt 21.1.8 (cached)
+> toolchain  add thumbv7em-none-eabihf
+  builtins   compiler-rt 21.1.8 (cached)
++ up to date
 ```
 
 Then the program:
@@ -128,15 +128,18 @@ reset :: () #c_call #no_context { Board.start(main); }
 ```console cwd=../examples/targets/board/blink cache
 $ jacket run hello.jai --target Mps2_An386
 > blink  aarch64-apple-darwin . jaic 0.47.0
-  toolchain          custom stdlib, development build
+  toolchain          custom stdlib
   builtins           compiler-rt 21.1.8 (cached)
   script             target/out/Mps2_An386/debug/hello.ld
-  build script         751 ms   71%
-  compile-time code    6.3 ms    1%
-  codegen              192 ms   18%  llvm 23.1.6 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
-  link                 110 ms   10%  /opt/homebrew/opt/lld/bin/ld.lld 23.1.6
+  build script compile   7.7 ms    8%
+  build script other    17 ms   17%
+  parse                1.1 ms    1%
+  check                1.2 ms    1%
+  compile-time code    2.4 ms    2%  Target Program
+  codegen               27 ms   27%  llvm 23.1.7 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
+  link                  43 ms   43%  /opt/homebrew/opt/lld@23/bin/ld.lld 23.1.7
   output             target/out/Mps2_An386/debug/hello
-+ built debug [unoptimized] in 1.06 s
++ built debug [unoptimized] in 0.10 s
   running    target/out/Mps2_An386/debug/hello
 Hello, world!
 ```
@@ -204,15 +207,18 @@ Cross and bare-metal builds print where each tool came from. Here the [bare-meta
 ```console cwd=../examples/targets/board/blink cache
 $ jacket build hello.jai --target Mps2_An386
 > blink  aarch64-apple-darwin . jaic 0.47.0
-  toolchain          custom stdlib, development build
+  toolchain          custom stdlib
   builtins           compiler-rt 21.1.8 (cached)
   script             target/out/Mps2_An386/debug/hello.ld
-  build script         509 ms   70%
-  compile-time code    6.2 ms    1%
-  codegen               80 ms   11%  llvm 23.1.6 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
-  link                 131 ms   18%  /opt/homebrew/opt/lld/bin/ld.lld 23.1.6
+  build script compile   6.1 ms    6%
+  build script other    17 ms   18%
+  parse                1.1 ms    1%
+  check                1.0 ms    1%
+  compile-time code    2.0 ms    2%  Target Program
+  codegen               23 ms   25%  llvm 23.1.7 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) . 10 threads
+  link                  44 ms   47%  /opt/homebrew/opt/lld@23/bin/ld.lld 23.1.7
   output             target/out/Mps2_An386/debug/hello
-+ built debug [unoptimized] in 0.73 s
++ built debug [unoptimized] in 0.10 s
 ```
 
 Builds for your own machine print these lines only with `-v`.
@@ -221,18 +227,15 @@ Builds for your own machine print these lines only with `-v`.
 
 ```console cwd=../examples/targets/board/blink cache
 $ jacket toolchain
-TARGET             FROM      TRIPLE                     LINKER                                   LIBRARIES                    RUNNER
-host               -         aarch64-apple-darwin       /usr/bin/cc 21.0.0                       -                            -
-Arduino_Uno        built in  avr-none-elf               /opt/homebrew/opt/lld/bin/ld.lld 23.1.6  missing                      /opt/homebrew/bin/qemu-system-avr 11.1.3
-Qemu_Virt_Aarch64  built in  aarch64-none-elf           /opt/homebrew/opt/lld/bin/ld.lld 23.1.6  missing                      /opt/homebrew/bin/qemu-system-aarch64 11.1.3
-Mps2_An386         built in  thumbv7em-none-eabihf      /opt/homebrew/opt/lld/bin/ld.lld 23.1.6  compiler-rt 21.1.8 (cached)  /opt/homebrew/bin/qemu-system-arm 11.1.3
-Mps2_An505         built in  thumbv8m.main-none-eabihf  /opt/homebrew/opt/lld/bin/ld.lld 23.1.6  missing                      /opt/homebrew/bin/qemu-system-arm 11.1.3
+TARGET             FROM      TRIPLE                     LINKER                                      LIBRARIES                    RUNNER
+host               -         aarch64-apple-darwin       /usr/bin/cc 21.0.0                          -                            -
+Arduino_Uno        built in  avr-none-elf               /opt/homebrew/opt/lld@23/bin/ld.lld 23.1.7  missing                      /opt/homebrew/bin/qemu-system-avr 11.1.4
+Qemu_Virt_Aarch64  built in  aarch64-none-elf           /opt/homebrew/opt/lld@23/bin/ld.lld 23.1.7  compiler-rt 21.1.8 (cached)  /opt/homebrew/bin/qemu-system-aarch64 11.1.4
+Mps2_An386         built in  thumbv7em-none-eabihf      /opt/homebrew/opt/lld@23/bin/ld.lld 23.1.7  compiler-rt 21.1.8 (cached)  /opt/homebrew/bin/qemu-system-arm 11.1.4
+Mps2_An505         built in  thumbv8m.main-none-eabihf  /opt/homebrew/opt/lld@23/bin/ld.lld 23.1.7  missing                      /opt/homebrew/bin/qemu-system-arm 11.1.4
 
 Arduino_Uno: no builtins for avr-none-elf
 note: run `jacket toolchain add avr-none-elf` to build its builtins, or install the AVR GNU toolchain with `brew install osx-cross/avr/avr-gcc`
-
-Qemu_Virt_Aarch64: no builtins for aarch64-none-elf
-note: run `jacket toolchain add aarch64-none-elf` to build its builtins
 
 Mps2_An505: no builtins for thumbv8m.main-none-eabihf
 note: run `jacket toolchain add thumbv8m.main-none-eabihf` to build its builtins, or install the GNU Arm embedded toolchain with `brew install --cask gcc-arm-embedded`
@@ -247,23 +250,22 @@ Two things have no package on most systems: a Linux C library for another CPU (o
 ```console cwd=../examples/targets/linux/hello cache
 $ jacket build hello.jai --target aarch64-unknown-linux-gnu
 > hello  aarch64-unknown-linux-gnu . jaic 0.47.0
-  toolchain          custom stdlib, development build
+  toolchain          custom stdlib
   sysroot            ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)
-  front end            338 ms   63%
-  compile-time code    7.2 ms    1%
-  prepare output       5.3 ms    1%
-  codegen               41 ms    8%  cranelift 0.134.4 . 10 threads
-  link                 143 ms   27%  /usr/bin/cc 21.0.0
+  front end             12 ms   18%
+  prepare output       1.8 ms    3%
+  codegen              5.9 ms    8%  cranelift 0.134.4 . 10 threads
+  link                  50 ms   71%  /usr/bin/cc 21.0.0
   output             target/out/aarch64-unknown-linux-gnu/debug/hello
-+ built debug [unoptimized] in 0.54 s
++ built debug [unoptimized] in 0.08 s
 ```
 
 `jacket toolchain check` reports the same for any target without building, here an Arduino Uno with no AVR builtins installed:
 
 ```console cwd=../examples/targets/board/blink cache
 $ jacket toolchain check Arduino_Uno
-TARGET       FROM      TRIPLE        LINKER                                   LIBRARIES  RUNNER
-Arduino_Uno  built in  avr-none-elf  /opt/homebrew/opt/lld/bin/ld.lld 23.1.6  missing    /opt/homebrew/bin/qemu-system-avr 11.1.3
+TARGET       FROM      TRIPLE        LINKER                                      LIBRARIES  RUNNER
+Arduino_Uno  built in  avr-none-elf  /opt/homebrew/opt/lld@23/bin/ld.lld 23.1.7  missing    /opt/homebrew/bin/qemu-system-avr 11.1.4
 
 Arduino_Uno: no builtins for avr-none-elf
 note: run `jacket toolchain add avr-none-elf` to build its builtins, or install the AVR GNU toolchain with `brew install osx-cross/avr/avr-gcc`
@@ -290,6 +292,8 @@ An `add` for something the cache already holds says `(cached)` and downloads not
 $ jacket toolchain list
 ~/Library/Caches/jacket/toolchains
 TARGET                         SYSROOT   BUILTINS
+aarch64-none-elf               -         compiler-rt 21.1.8
+aarch64-unknown-linux-gnu      yes       -
 armv7-unknown-linux-gnueabihf  yes       -
 i686-unknown-linux-gnu         yes       -
 thumbv7em-none-eabihf          -         compiler-rt 21.1.8
@@ -305,8 +309,8 @@ The cache is `jacket/toolchains` in your user cache folder (`~/Library/Caches` o
 
 ```console cwd=../examples/targets/board/blink cache
 $ jacket toolchain check thumbv7em-none-eabihf --tool qemu-system-arm
-TARGET                 FROM      TRIPLE                 LINKER                                   LIBRARIES                    RUNNER
-thumbv7em-none-eabihf  built in  thumbv7em-none-eabihf  /opt/homebrew/opt/lld/bin/ld.lld 23.1.6  compiler-rt 21.1.8 (cached)  -
+TARGET                 FROM      TRIPLE                 LINKER                                      LIBRARIES                    RUNNER
+thumbv7em-none-eabihf  built in  thumbv7em-none-eabihf  /opt/homebrew/opt/lld@23/bin/ld.lld 23.1.7  compiler-rt 21.1.8 (cached)  -
 qemu-system-arm: /opt/homebrew/bin/qemu-system-arm
 ```
 
