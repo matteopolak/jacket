@@ -135,6 +135,9 @@ pub fn cursor_context_in(text: &str, offset: u32, lexed: &Lexed) -> CursorContex
     if let Some(dot) = first
         .checked_sub(1)
         .filter(|&d| tokens[d].tok == Tok::Punct(P::Dot))
+        // A name on a line below the dot starts a statement of its own: the access was left
+        // unfinished.
+        .filter(|&d| !text[tokens[d].span.end as usize..word.start as usize].contains('\n'))
     {
         let (receiver, chain) = receiver_before(tokens, dot);
 
