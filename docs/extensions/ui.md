@@ -152,6 +152,8 @@ The user drags a tab to reorder it, onto the middle of another group to join it,
 
 Tests drive a dock with `send_mouse_move`, `send_mouse_down` and `send_mouse_up` on the headless UI and read `dock_save` or the nodes' rectangles (`tests/dock.jai`).
 
+`dock_hide_header(dock, id)` shows a pane without its tab header when it is alone in its group, as an editor area shows only its own tabs. `dock_move` on a closed pane opens it beside the target.
+
 ## Popups and menus
 
 A popup is a node tree on an overlay layer above the main tree. `popup(ui, anchor, data, build, options)` opens one at `anchor` (a rectangle or a point; `Popup_Options.placement` is `.BELOW`, `.AT_POINT`, `.RIGHT_OF` or `.FILL`) and returns a `Popup` handle. It flips to the other side when it would not fit and is clamped to the window. It gets input first: a click outside or Escape closes it, and `close_popup(handle)` does it by code. A handle that is already closed is safe to use. A handler may close its own popup.

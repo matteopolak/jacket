@@ -524,7 +524,8 @@ fit_text :: (ui: *UI_State, node: *Node, text: string) -> string {
     left := node.rect.x + style.padding + style.padding_x;
     right := node.rect.x + node.rect.w - style.padding - style.padding_x;
 
-    parent := node.parent;
+    // A fragment (a `show` or `each` branch) has no rectangle of its own: the room ends at the container around it.
+    parent := layout_parent(node);
 
     if parent {
         edge := parent.rect.x + parent.rect.w - parent.style.padding - parent.style.padding_x;

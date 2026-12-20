@@ -1,6 +1,8 @@
-// Installs a menu on a native window; null for unsupported, invalid or failed creation.
-create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_Menu {
-    if !window || !items.count || !valid_menu(items) || !Cocoa_Window.initialize_application() return null;
+// Installs a menu on a native window; null for unsupported, invalid or failed creation. The application menu (About, Hide,
+// Quit) is always part of it, named `name`, so a program that draws its own menus in the window still has Cmd+Q: with no
+// `items` the menu is only that one.
+create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item, name := "") -> *Native_Menu {
+    if !window || (items.count && !valid_menu(items)) || !Cocoa_Window.initialize_application() return null;
     // AppKit has one application menu; replacing a live installation would leave stale targets.
     if menus.count return null;
 
@@ -42,10 +44,23 @@ create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_M
     application_item := add_item(menu.handle, "Application", "", false);
 
     Cocoa_Window.argument_message(application_item, "setSubmenu:", application_menu);
-    hide_item := add_item(application_menu, "Hide", "h", false);
+    app_name := ifx name.count then name else "Application";
+    about_item := add_item(application_menu, tprint("About %", app_name), "", false);
+
+    Cocoa_Window.argument_message(about_item, "setAction:", Objc_Api.selector("orderFrontStandardAboutPanel:"));
+    Cocoa_Window.argument_message(about_item, "setTarget:", app);
+    Cocoa_Window.argument_message(application_menu, "addItem:", Cocoa_Window.result_message(Objc_Api.objc_getClass("NSMenuItem"), "separatorItem", *void));
+
+    hide_item := add_item(application_menu, tprint("Hide %", app_name), "h", false);
 
     Cocoa_Window.argument_message(hide_item, "setAction:", Objc_Api.selector("hide:"));
     Cocoa_Window.argument_message(hide_item, "setTarget:", app);
+    Cocoa_Window.argument_message(application_menu, "addItem:", Cocoa_Window.result_message(Objc_Api.objc_getClass("NSMenuItem"), "separatorItem", *void));
+
+    // Quit closes the key window, so the program's loop ends and cleans up as it does for the close button.
+    quit_item := add_item(application_menu, tprint("Quit %", app_name), "q", false);
+
+    Cocoa_Window.argument_message(quit_item, "setAction:", Objc_Api.selector("performClose:"));
     Cocoa_Window.release(application_menu);
 
     nodes := layout_menu(items);

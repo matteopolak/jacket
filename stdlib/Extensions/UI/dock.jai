@@ -123,6 +123,39 @@ dock_pane :: (dock: *Dock, id: string, title: string, app: *$T, build: (app: *T)
     }
 }
 
+// Show a pane with no tab header when it is alone in its group, the way an editor area shows only its own
+// document tabs. The header comes back when another pane joins the group, so the tabs can still be dragged apart.
+// It is not saved; call it after `dock_pane`.
+//
+// - dock: the dock.
+// - id: the pane. An id with no pane changes nothing.
+//
+// ```jai
+// ui := headless(.{ width = 400, height = 300 });
+// defer free(*ui);
+// dock := create_dock(*ui);
+// dock_pane(dock, "scene", "Scene", *ui, (u: *UI_State) {
+//     label("a scene");
+// });
+// dock_hide_header(dock, "scene");
+// mount(*ui, dock, (d: *Dock) {
+//     dock_view(d);
+// });
+// frame_all(*ui);
+// assert(find_label(*ui, "Scene") == null && find_label(*ui, "a scene") != null);
+// ```
+dock_hide_header :: (dock: *Dock, id: string) {
+    pane := find_pane(dock, id);
+
+    if !pane return;
+
+    pane.headerless = true;
+
+    group := locate(dock, pane);
+
+    if group touch_group(group);
+}
+
 // Mark the pane that takes the space a window gains or gives up, the scene or game view of an editor.
 // Splits that hold it keep the size of their other side, so the side panes stay as they are while
 // the window resizes, until the central pane reaches its smallest. Without one, the larger side of
@@ -311,7 +344,7 @@ dock_remove_pane :: (dock: *Dock, id: string) {
     }
 }
 
-// Move a pane next to another pane's group: into its tabs, or splitting it on one side.
+// Move a pane next to another pane's group: into its tabs, or splitting it on one side. A closed pane is opened there.
 //
 // - dock: the dock.
 // - id: the pane to move.
@@ -339,6 +372,9 @@ dock_move :: (dock: *Dock, id: string, beside: string, zone: Dock_Zone, index: i
     target := locate(dock, other);
 
     if !target return;
+
+    // A closed pane is opened where it can be taken from, then placed.
+    if !locate(dock, pane) append_to_main(dock, pane);
 
     move_pane(dock, pane, target, zone, index);
 }
@@ -570,6 +606,7 @@ Dock_Pane :: struct {
     build: (data: *void);
     mark: bool; // scratch for `dock_load`
     central: bool; // the pane that takes the space a window gains; see `dock_central`
+    headerless: bool; // alone in its group it shows no tab header; see `dock_hide_header`
 }
 
 // One node of a window's layout: a split of two nodes, or a group of tabs.
@@ -1371,10 +1408,8 @@ build_group :: (area: *Dock_Area, group: *Dock_Node) {
     });
 }
 
-build_group_body :: (data: *Group_Data) {
-    group := data.group;
-    view := find_view(data.area, group);
-
+// The tab bar of a group: a tab for each pane and the button that pops the selected one out.
+build_group_header :: (data: *Group_Data, group: *Dock_Node, view: *Group_View) {
     bar := tab_bar();
 
     view.header = bar.node;
@@ -1427,6 +1462,17 @@ build_group_body :: (data: *Group_Data) {
     set_label(pop, "Pop out");
 
     end_container(context.ui);
+}
+
+build_group_body :: (data: *Group_Data) {
+    group := data.group;
+    view := find_view(data.area, group);
+
+    if group.panes.count == 1 && group.panes[0].headerless {
+        view.header = null;
+    } else {
+        build_group_header(data, group, view);
+    }
 
     begin_container(.VERTICAL, .GROUP, .{ grow = 1, clip = true });
     pane := group.panes[group.active];

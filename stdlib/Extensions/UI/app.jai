@@ -87,7 +87,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 
     defer integrated_ui = null;
     defer ui.native_window = NO_WINDOW;
-    menu := create_native_menu(window, options.menus);
+    menu := create_native_menu(window, options.menus, options.title);
 
     defer destroy_native_menu(menu);
 

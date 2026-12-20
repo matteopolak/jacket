@@ -660,4 +660,56 @@ END
         expect(dock_is_open(editor.dock, "assets"));
         expect(shows(*editor.ui, "assets body"));
     } @test
+
+    a_pane_without_a_header_shows_its_header_when_another_joins :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        dock_load(editor.dock, LAYOUT);
+        dock_hide_header(editor.dock, "viewport");
+        frame_all(*editor.ui);
+
+        // Alone in its group, the viewport has no tab; the scene and assets group keeps its tabs.
+        expect(find_tab_named(*editor.ui, "Viewport") == null);
+        expect(find_tab_named(*editor.ui, "Scene") != null);
+        expect(shows(*editor.ui, "viewport body"));
+
+        dock_move(editor.dock, "console", "viewport", .CENTER);
+        frame_all(*editor.ui);
+
+        expect(find_tab_named(*editor.ui, "Viewport") != null);
+        expect(find_tab_named(*editor.ui, "Console") != null);
+    } @test
+
+    find_tab_named :: (ui: *UI_State, name: string) -> *Node {
+        for 0..31 {
+            node := find_role(ui, .TAB, it);
+
+            if !node return null;
+            if node.label == name return node;
+        }
+
+        return null;
+    }
+
+    moving_a_closed_pane_opens_it_beside_the_target :: () {
+        editor: Editor;
+
+        start_editor(*editor);
+        defer free(*editor.ui);
+
+        dock_load(editor.dock, LAYOUT);
+        dock_close_pane(editor.dock, "console");
+        frame_all(*editor.ui);
+        expect(!dock_is_open(editor.dock, "console"));
+
+        dock_move(editor.dock, "console", "viewport", .BOTTOM);
+        frame_all(*editor.ui);
+
+        expect(dock_is_open(editor.dock, "console"));
+        expect(shows(*editor.ui, "console body"));
+        expect(find_label(*editor.ui, "console body").rect.y > find_label(*editor.ui, "viewport body").rect.y);
+    } @test
 }

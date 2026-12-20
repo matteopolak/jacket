@@ -160,7 +160,7 @@ poll_native_menu :: (menu: *Native_Menu) -> u16 {
     #load "x11-titlebar.jai";
 
     // Linux has no native menu backend; returns null.
-    create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_Menu {
+    create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item, name := "") -> *Native_Menu {
         return null;
     }
 

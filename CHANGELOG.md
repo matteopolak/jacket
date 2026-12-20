@@ -8,6 +8,8 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- macOS programs built on `Extensions/UI` have an application menu with About, Hide and Quit (Cmd+Q).
+- `Extensions/UI` docks can hide a lone pane's tab header (`dock_hide_header`), and `dock_move` opens a closed pane.
 - `Extensions/UI` has `editor_theme`, `small_size` and `caption_size`: the scaled theme and text sizes the editors use.
 - `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
 - `Extensions/UI` has `command_palette`, tree rows with icons and chevrons (`List_Item_Options.icon`, `disclosure`), `file_icon` and `icon_tint`.
@@ -19,6 +21,10 @@ Incremental builds in plain folders.
 - Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
 
 ### Fixed
+
+#### Standard library
+
+- Labels inside `show` and `each` branches no longer draw as an ellipsis.
 
 #### Tools and editors
 

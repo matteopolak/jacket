@@ -1,5 +1,5 @@
 // Installs a menu on a native window; null for unsupported, invalid or failed creation.
-create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item) -> *Native_Menu {
+create_native_menu :: (window: WT.Window_Type, items: [] Menu_Item, name := "") -> *Native_Menu {
     if !window || !items.count || !valid_menu(items) return null;
     for installed: menus if installed.window == window return null;
 
