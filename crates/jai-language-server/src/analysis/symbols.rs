@@ -9,14 +9,16 @@ use crate::{DiagnosticCode, DiagnosticSeverity, DocumentUri, SymbolKind, positio
 impl Analysis {
     pub(super) fn top_level(
         &mut self,
-        file: &jaic::ast::File,
+        tree: &jaic::parser::Tree,
         uri: &DocumentUri,
         index: &LineIndex,
         context: &Context,
     ) {
         let whole = Span::new(0, context.text.len());
 
-        for item in ide_facts::top_level(file) {
+        for item in tree.top_level() {
+            // The item's own spans are in its frame; where it is in the text is not.
+            let context = &context.in_frame(item.frame);
             let span = span_of(item.span);
             let private = item.visibility == Visibility::File;
 
@@ -42,7 +44,7 @@ impl Analysis {
                                 name: name.name,
                                 kind: SymbolKind::Namespace,
                                 location: span,
-                                selection: span_of(name.span),
+                                selection: context.span(name.span),
                                 scope: whole,
                                 parent: None,
                                 local: false,
@@ -106,7 +108,7 @@ impl Analysis {
                     name: name.name,
                     kind,
                     location: span,
-                    selection: span_of(name.span),
+                    selection: context.span(name.span),
                     scope,
                     parent,
                     local,
@@ -125,7 +127,7 @@ impl Analysis {
 
             match &value.kind {
                 ExprKind::Proc(lit) => {
-                    let inner = span_of(lit.header.span.to(value.span));
+                    let inner = context.span(lit.header.span.to(value.span));
 
                     for param in &lit.header.params {
                         if let Some(param_name) = param.name {
@@ -133,8 +135,8 @@ impl Analysis {
                                 SymbolRow {
                                     name: param_name.name,
                                     kind: SymbolKind::Variable,
-                                    location: span_of(param.span),
-                                    selection: span_of(param_name.span),
+                                    location: context.span(param.span),
+                                    selection: context.span(param_name.span),
                                     scope: inner,
                                     parent: Some(id),
                                     local: true,
@@ -163,9 +165,9 @@ impl Analysis {
                                     SymbolRow {
                                         name: member.name.name,
                                         kind: SymbolKind::EnumMember,
-                                        location: span_of(member.name.span),
-                                        selection: span_of(member.name.span),
-                                        scope: span_of(lit.span),
+                                        location: context.span(member.name.span),
+                                        selection: context.span(member.name.span),
+                                        scope: context.span(lit.span),
                                         parent: Some(id),
                                         local: false,
                                         parameter: false,
@@ -194,7 +196,7 @@ impl Analysis {
     }
 
     pub(super) fn record(&mut self, record: &StructLit, parent: usize, context: &Context) {
-        let scope = span_of(record.span);
+        let scope = context.span(record.span);
         let mut pending: Vec<&Stmt> = record.body.iter().rev().collect();
 
         while let Some(stmt) = pending.pop() {
@@ -219,8 +221,8 @@ impl Analysis {
                             SymbolRow {
                                 name: name.name,
                                 kind,
-                                location: span_of(stmt.span),
-                                selection: span_of(name.span),
+                                location: context.span(stmt.span),
+                                selection: context.span(name.span),
                                 scope,
                                 parent: Some(parent),
                                 local: false,
@@ -255,7 +257,7 @@ impl Analysis {
     }
 
     pub(super) fn block(&mut self, block: &Block, parent: Option<usize>, context: &Context) {
-        self.statements(&block.stmts, span_of(block.span), parent, context);
+        self.statements(&block.stmts, context.span(block.span), parent, context);
     }
 
     pub(super) fn statements(
@@ -271,7 +273,7 @@ impl Analysis {
     }
 
     pub(super) fn nested(&mut self, stmt: &Stmt, parent: Option<usize>, context: &Context) {
-        let scope = span_of(stmt.span);
+        let scope = context.span(stmt.span);
 
         match &stmt.kind {
             StmtKind::Block(block) => self.statements(&block.stmts, scope, parent, context),
@@ -290,7 +292,7 @@ impl Analysis {
             StmtKind::Decl(decl) => {
                 self.declaration(
                     decl,
-                    span_of(stmt.span),
+                    context.span(stmt.span),
                     Placement {
                         scope,
                         parent,
@@ -313,7 +315,7 @@ impl Analysis {
                 }
             }
             StmtKind::Block(block) => {
-                self.statements(&block.stmts, span_of(stmt.span), parent, context);
+                self.statements(&block.stmts, context.span(stmt.span), parent, context);
             }
             StmtKind::While(w) => self.nested(&w.body, parent, context),
             StmtKind::Defer {
@@ -321,7 +323,7 @@ impl Analysis {
             } => self.nested(body, parent, context),
             StmtKind::PushContext(p) => self.nested(&p.body, parent, context),
             StmtKind::For(for_loop) => {
-                let span = span_of(stmt.span);
+                let span = context.span(stmt.span);
 
                 for name in [for_loop.it, for_loop.index].into_iter().flatten() {
                     self.add(
@@ -329,7 +331,7 @@ impl Analysis {
                             name: name.name,
                             kind: SymbolKind::Variable,
                             location: span,
-                            selection: span_of(name.span),
+                            selection: context.span(name.span),
                             scope: span,
                             parent,
                             local: true,
@@ -350,7 +352,7 @@ impl Analysis {
                 } = &**boxed;
 
                 for case in cases {
-                    self.statements(&case.body, span_of(case.span), parent, context);
+                    self.statements(&case.body, context.span(case.span), parent, context);
                 }
             }
             StmtKind::Expr(_)
@@ -365,7 +367,7 @@ impl Analysis {
             | StmtKind::Remove(_)
             | StmtKind::Empty => {}
             // Unknown scope producers must not let a global masquerade as a local binding.
-            _ => self.opaque_scopes.push(span_of(stmt.span)),
+            _ => self.opaque_scopes.push(context.span(stmt.span)),
         }
     }
 }

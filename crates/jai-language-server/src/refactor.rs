@@ -122,7 +122,7 @@ impl Session {
             return Vec::new();
         }
 
-        let file = &syntax.parse.file;
+        let file = syntax.file(&doc.text);
         let mut bodies = Vec::new();
 
         proc_bodies(&file.stmts, &mut bodies);

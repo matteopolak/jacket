@@ -76,16 +76,14 @@ fn agree(edited: &Syntax, whole: &Syntax) -> Result<(), String> {
         return Err(why);
     }
 
+    if let Some(why) = edited.difference(whole) {
+        return Err(why);
+    }
+
     let (x, y) = (edited.parse.tokens.last(), whole.parse.tokens.last());
 
     if x.map(|t| (t.span, t.newline_before)) != y.map(|t| (t.span, t.newline_before)) {
         return Err("the parser's end marker differs".into());
-    }
-
-    if edited.parse.diagnostics.len() != whole.parse.diagnostics.len()
-        || edited.parse.file.stmts.len() != whole.parse.file.stmts.len()
-    {
-        return Err("the parses differ".into());
     }
 
     Ok(())
@@ -119,7 +117,7 @@ fn run(source: &str, seeds: std::ops::Range<u64>, steps: usize) -> usize {
             next.replace_range(at..end, piece);
 
             let whole = Syntax::new(FileId(0), &next);
-            let edited = Syntax::edited(FileId(0), &next, &syntax.lexed, &text);
+            let edited = Syntax::edited(FileId(0), &next, &syntax.basis(), &text);
 
             if let Err(why) = agree(&edited, &whole) {
                 panic!("seed {seed} step {step}: {why}\nedit {at}..{end} to {piece:?}");

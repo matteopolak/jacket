@@ -112,6 +112,7 @@ impl Parser<'_> {
         };
 
         self.reach(close + 1);
+        self.mark_read(close + 1);
 
         let after = &self.toks[(close + 1).min(self.toks.len() - 1)].tok;
 
@@ -133,6 +134,14 @@ impl Parser<'_> {
     /// would otherwise be read to the end by each statement before the next, and recovery from
     /// text being typed reaches many of them.
     pub(super) fn matching_paren(&mut self, n: usize) -> Option<usize> {
+        let found = self.find_matching_paren(n);
+
+        // The scan read every token up to the `)`, or all of them when there is none.
+        self.mark_read(found.unwrap_or(self.toks.len() - 1));
+        found
+    }
+
+    fn find_matching_paren(&mut self, n: usize) -> Option<usize> {
         let start = self.pos + n;
 
         // A parse that lexes as it goes reads on until the `)`, making the tokens it needs.
@@ -470,6 +479,7 @@ impl Parser<'_> {
         if self.at(P::LParen) && !self.paren_starts_header(0) {
             let closes_type = self.matching_paren(0).is_some_and(|close| {
                 self.reach(close + 1);
+                self.mark_read(close + 1);
 
                 matches!(
                     self.toks[close + 1].tok,
@@ -692,6 +702,7 @@ impl Parser<'_> {
 
             let token = &self.toks[at];
 
+            self.mark_read(at);
             at += 1;
 
             match &token.tok {
@@ -717,6 +728,7 @@ impl Parser<'_> {
         };
 
         self.reach(close + 1);
+        self.mark_read(close + 1);
 
         !matches!(
             self.toks[(close + 1).min(self.toks.len() - 1)].tok,

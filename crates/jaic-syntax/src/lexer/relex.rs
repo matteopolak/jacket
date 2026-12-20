@@ -10,6 +10,25 @@ use crate::source::FileId;
 /// the whole text.
 const SPARE_LITERALS: usize = 1024;
 
+/// Where a relexing replaced tokens: the old tokens `first..old_next` became the new tokens
+/// `first..new_next`, the ones before are the same, and the ones from `old_next` on are the same
+/// but moved `growth` bytes (and `new_next - old_next` places in the list).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Splice {
+    pub first: usize,
+    pub old_next: usize,
+    pub new_next: usize,
+    pub growth: i64,
+}
+
+/// What [`relex`] made.
+pub struct Relexed {
+    /// The tokens, with the end marker.
+    pub tokens: TokenList,
+    pub comments: Vec<Comment>,
+    pub splice: Splice,
+}
+
 /// The tokens (with the end marker) and the comments of `new`, made from those of `old`, the
 /// lexing of `old_text`, when both lex without error: `None` otherwise, or when the lines the
 /// edit touches cannot be told apart from what is around them (a multi-line token or comment is
@@ -26,7 +45,7 @@ pub fn relex(
     comments: &[Comment],
     old_text: &str,
     new: &str,
-) -> Option<(TokenList, Vec<Comment>)> {
+) -> Option<Relexed> {
     let (before, after) = (old_text.as_bytes(), new.as_bytes());
     let end_marker = old.last().filter(|t| t.tok == Tok::Eof)?;
     let tokens = &old[..old.len() - 1];
@@ -147,7 +166,16 @@ pub fn relex(
             }),
     );
 
-    Some((TokenList::from_parts(out, list_literals), all_comments))
+    Some(Relexed {
+        tokens: TokenList::from_parts(out, list_literals),
+        comments: all_comments,
+        splice: Splice {
+            first,
+            old_next: next,
+            new_next: at + made.len(),
+            growth,
+        },
+    })
 }
 
 /// The start of the line after the one holding byte `at` (the end of the text when it is the last).

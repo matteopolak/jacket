@@ -292,7 +292,7 @@ impl Session {
     ) -> Result<Vec<CallHierarchyItem>, Error> {
         let doc = self.document(uri)?;
         let byte = doc.index.byte(&doc.text, position);
-        let here = sites(&doc.text, &doc.syntax().parse.file);
+        let here = sites(&doc.text, doc.syntax().file(&doc.text));
 
         if let Some(site) = here.iter().find(|s| contains(s.name_span, byte)) {
             return Ok(site_item(uri.as_str(), &doc.text, site)
@@ -449,7 +449,7 @@ impl Session {
             let Ok(doc) = self.document(&caller_uri) else {
                 continue;
             };
-            let here = sites(&doc.text, &doc.syntax().parse.file);
+            let here = sites(&doc.text, doc.syntax().file(&doc.text));
             let shift =
                 crate::semantic::DocMap::between(graph.file.text.as_bytes(), doc.text.as_bytes());
 
@@ -494,7 +494,7 @@ impl Session {
         let Ok((uri, doc)) = self.document_entry(&requested) else {
             return Ok(Vec::new());
         };
-        let here = sites(&doc.text, &doc.syntax().parse.file);
+        let here = sites(&doc.text, doc.syntax().file(&doc.text));
         let start = doc.index.byte(&doc.text, item.selection_range.start);
         let Some(me) = here.iter().find(|site| contains(site.name_span, start)) else {
             return Ok(Vec::new());

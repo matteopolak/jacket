@@ -186,7 +186,7 @@ pub(crate) fn scan_syntax(text: &str, syntax: &jaic::parser::Syntax) -> FileScan
         ..FileScan::default()
     };
 
-    for item in ide_facts::top_level(&parsed.file) {
+    for item in parsed.tree.top_level() {
         match item.kind {
             TopLevelKind::Decl(decl) => out.declaration(text, &docs, tokens, decl, &item),
             TopLevelKind::Import(import) => match &import.source {
@@ -262,7 +262,7 @@ impl FileScan {
             self.symbols.push(Symbol {
                 name: name_text.into(),
                 kind,
-                offset: name.span.start as usize,
+                offset: item.frame.start(name.span),
             });
             self.decls.push(Decl {
                 name: name_text.into(),

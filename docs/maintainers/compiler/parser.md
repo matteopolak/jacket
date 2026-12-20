@@ -34,7 +34,7 @@ Lookahead decisions:
 
 ## Editor recovery
 
-`parse_file_ide` (`parser/ide.rs`) runs only after the strict parse fails, and only for the editor. It reports a failing statement and resumes at the next one, so the rest of the file still becomes a tree.
+`parse_file_ide` (`parser/ide.rs`) is for the editor only. It reads each statement of the top level with the strict parser, and a statement that fails is read again with recovery: the error is reported and the parse resumes at the next statement, so the rest of the file still becomes a tree. The editor's `Syntax` keeps these statements as the separately shared items of a `Tree` (`parser/items.rs`), so an edit reads only the ones it touches (see [Editor requests in constant time](../tools/lsp-edits.md)).
 
 An ordinary `"` string missing its closing quote runs on to the next quote, possibly many lines down. When the statement holding such a string fails and the string crossed a line, recovery drops that statement and relexes the rest of the file once, from the next line, with `lexer::lex_ide_line_strings`: every ordinary string there ends at the end of its line. No string in that relexed text crosses a line, so a file is relexed at most once and recovery takes time linear in its length.
 

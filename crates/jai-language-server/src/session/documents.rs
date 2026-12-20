@@ -210,9 +210,16 @@ impl Session {
             Document::waiting(version, text, key, index)
         } else {
             let before = Some((&*document.text, document.lexical_damage.as_slice()));
-            let previous = document.syntax_if_made().map(|syntax| &*syntax.lexed);
-            let parse =
-                super::parsing::parse(uri, &text, key, before, previous, self.limits, false);
+            let previous = document.syntax_if_made().map(jaic::parser::Syntax::basis);
+            let parse = super::parsing::parse(
+                uri,
+                &text,
+                key,
+                before,
+                previous.as_ref(),
+                self.limits,
+                false,
+            );
 
             Document::parsed(version, text, key, index, parse)
         };

@@ -1,9 +1,10 @@
 //! The file-level structure the declaration rows do not hold: scope sections, `#if`/`#else`
 //! blocks, `#run`, `#insert`, `#placeholder` and `#load`. `Session::document_symbols` nests the
 //! rows and these sections by the spans they cover.
-use jaic::ast::{File, ScopeKind, Stmt, StmtKind};
+use jaic::ast::{ScopeKind, Stmt, StmtKind};
+use jaic::parser::{Frame, Tree};
 
-use super::{Analysis, Span, span_of};
+use super::{Analysis, Span};
 use crate::SymbolKind;
 
 /// A part of the outline that is not a declaration.
@@ -18,7 +19,7 @@ pub(crate) struct Section {
     pub selection: Span,
 }
 
-/// An expression's source on one line, cut at `max` characters.
+/// An expression's source on one line, cut at `max` characters. `span` is in the text.
 fn excerpt(text: &str, span: jaic::source::Span, max: usize) -> String {
     let source = text
         .get(span.start as usize..span.end as usize)
@@ -46,17 +47,40 @@ fn excerpt(text: &str, span: jaic::source::Span, max: usize) -> String {
 }
 
 impl Analysis {
-    pub(super) fn outline_of(&mut self, file: &File, text: &str) {
+    pub(super) fn outline_of(&mut self, tree: &Tree, text: &str) {
+        let items = tree.items();
+        // Where the first scope directive after each item starts: where a directive of the
+        // item stops holding, when none follows it in the item.
+        let mut next = text.len();
+        let mut ends = vec![next; items.len()];
+
+        for (item, end) in items.iter().zip(&mut ends).rev() {
+            *end = next;
+
+            if let Some(scope) = item
+                .stmts()
+                .iter()
+                .find(|stmt| matches!(stmt.kind, StmtKind::Scope(_)))
+            {
+                next = item.frame().start(scope.span);
+            }
+        }
+
         let mut sections = Vec::new();
 
-        collect(&file.stmts, text.len(), text, &mut sections);
+        for (item, end) in items.iter().zip(ends) {
+            collect(item.stmts(), item.frame(), end, text, &mut sections);
+        }
+
         self.outline = sections;
     }
 }
 
-/// The sections of `stmts`, a list that ends at `end`: a scope directive holds until the next
-/// one in the list.
-fn collect(stmts: &[Stmt], end: usize, text: &str, out: &mut Vec<Section>) {
+/// The sections of `stmts`, a list read in `frame` that ends at `end`: a scope directive holds
+/// until the next one in the list.
+fn collect(stmts: &[Stmt], frame: Frame, end: usize, text: &str, out: &mut Vec<Section>) {
+    let span_of = |span| super::span_of(frame.span(span));
+
     for (at, stmt) in stmts.iter().enumerate() {
         let span = span_of(stmt.span);
 
@@ -65,7 +89,7 @@ fn collect(stmts: &[Stmt], end: usize, text: &str, out: &mut Vec<Section>) {
                 let closes = stmts[at + 1..]
                     .iter()
                     .find(|s| matches!(s.kind, StmtKind::Scope(_)))
-                    .map_or(end, |s| s.span.start as usize);
+                    .map_or(end, |s| frame.start(s.span));
                 let name = match kind {
                     ScopeKind::File => "#scope_file",
                     ScopeKind::Export => "#scope_export",
@@ -85,7 +109,7 @@ fn collect(stmts: &[Stmt], end: usize, text: &str, out: &mut Vec<Section>) {
                 let condition = span_of(branches.cond.span);
 
                 out.push(Section {
-                    name: format!("#if {}", excerpt(text, branches.cond.span, 48)),
+                    name: format!("#if {}", excerpt(text, frame.span(branches.cond.span), 48)),
                     detail: String::new(),
                     kind: SymbolKind::Boolean,
                     location: Span::new(span.start.min(then.start), span.end.max(then.end)),
@@ -94,7 +118,7 @@ fn collect(stmts: &[Stmt], end: usize, text: &str, out: &mut Vec<Section>) {
                         condition.end.clamp(then.start, span.end.max(then.end)),
                     ),
                 });
-                collect(&branches.then_branch, then.end, text, out);
+                collect(&branches.then_branch, frame, then.end, text, out);
 
                 if let Some(arm) = branches.else_arm {
                     let arm = span_of(arm);
@@ -106,18 +130,21 @@ fn collect(stmts: &[Stmt], end: usize, text: &str, out: &mut Vec<Section>) {
                         location: arm,
                         selection: Span::new(arm.start, (arm.start + 4).min(arm.end)),
                     });
-                    collect(&branches.else_branch, arm.end, text, out);
+                    collect(&branches.else_branch, frame, arm.end, text, out);
                 }
             }
             StmtKind::Run(expression) => out.push(Section {
-                name: format!("#run {}", excerpt(text, expression.span, 48)),
+                name: format!("#run {}", excerpt(text, frame.span(expression.span), 48)),
                 detail: String::new(),
                 kind: SymbolKind::Event,
                 location: span,
                 selection: Span::new(span.start, (span.start + 4).min(span.end)),
             }),
             StmtKind::Insert(insert) => out.push(Section {
-                name: format!("#insert {}", excerpt(text, insert.value.span, 48)),
+                name: format!(
+                    "#insert {}",
+                    excerpt(text, frame.span(insert.value.span), 48)
+                ),
                 detail: String::new(),
                 kind: SymbolKind::Event,
                 location: span,

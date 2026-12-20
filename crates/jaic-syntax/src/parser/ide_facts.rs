@@ -15,6 +15,7 @@ use crate::ast::{
 };
 use crate::intern::Sym;
 use crate::lexer::{P, Tok, Token};
+use crate::parser::{Frame, Tree};
 use crate::source::Span;
 
 /// What a declaration's value makes it.
@@ -135,7 +136,7 @@ pub enum TopLevelKind<'a> {
     Decl(&'a Decl),
     /// `#import "X";` or `X :: #import "X";`.
     Import(&'a Import),
-    /// `#load "x.jai";`, and the directive's span.
+    /// `#load "x.jai";`, and the directive's span in the text.
     Load(&'a str, Span),
     /// `#assert cond;`
     Assert(&'a AssertStmt),
@@ -155,8 +156,12 @@ pub struct TargetTest {
 /// A statement of a file's top level, `#if` branches included.
 #[derive(Clone, Debug)]
 pub struct TopLevel<'a> {
+    /// The statement. The spans inside it (a declaration's names, say) are in `frame`.
     pub kind: TopLevelKind<'a>,
+    /// The span of the statement, in the text.
     pub span: Span,
+    /// What turns a span inside `kind` into a span of the text.
+    pub frame: Frame,
     pub visibility: Visibility,
     /// Inside a top-level `#if` branch rather than directly at the top level.
     pub nested: bool,
@@ -171,13 +176,25 @@ pub struct TopLevel<'a> {
 /// directive inside an `#if` branch holds to the end of that branch. The declarations in a
 /// `#module_parameters` body follow it as items of the module.
 pub fn top_level(file: &File) -> Vec<TopLevel<'_>> {
+    top_level_in(&file.stmts, Frame::WHOLE, Visibility::Export).0
+}
+
+/// [`top_level`] of `stmts`, a part of a file read in `frame` that starts where `visibility`
+/// holds, and the visibility that holds after it: the scope directives of the top level carry
+/// from one part to the next.
+pub fn top_level_in(
+    stmts: &[Stmt],
+    frame: Frame,
+    visibility: Visibility,
+) -> (Vec<TopLevel<'_>>, Visibility) {
     fn walk<'a>(
         stmts: &'a [Stmt],
+        frame: Frame,
         mut visibility: Visibility,
         nested: bool,
         when: &[TargetTest],
         out: &mut Vec<TopLevel<'a>>,
-    ) {
+    ) -> Visibility {
         for stmt in stmts {
             let kind = match &stmt.kind {
                 StmtKind::Scope(kind) => {
@@ -188,8 +205,15 @@ pub fn top_level(file: &File) -> Vec<TopLevel<'_>> {
                     let mut then_when = when.to_vec();
 
                     then_when.extend(target_tests(&branches.cond).unwrap_or_default());
-                    walk(&branches.then_branch, visibility, true, &then_when, out);
-                    walk(&branches.else_branch, visibility, true, when, out);
+                    walk(
+                        &branches.then_branch,
+                        frame,
+                        visibility,
+                        true,
+                        &then_when,
+                        out,
+                    );
+                    walk(&branches.else_branch, frame, visibility, true, when, out);
 
                     continue;
                 }
@@ -198,7 +222,7 @@ pub fn top_level(file: &File) -> Vec<TopLevel<'_>> {
                 StmtKind::Load {
                     path,
                     span,
-                } => TopLevelKind::Load(path, *span),
+                } => TopLevelKind::Load(path, frame.span(*span)),
                 StmtKind::Assert(assert) => TopLevelKind::Assert(assert),
                 StmtKind::ModuleParameters(params) => TopLevelKind::ModuleParameters(params),
                 _ => continue,
@@ -206,7 +230,8 @@ pub fn top_level(file: &File) -> Vec<TopLevel<'_>> {
 
             out.push(TopLevel {
                 kind,
-                span: stmt.span,
+                span: frame.span(stmt.span),
+                frame,
                 visibility,
                 nested,
                 when: when.to_vec(),
@@ -217,15 +242,42 @@ pub fn top_level(file: &File) -> Vec<TopLevel<'_>> {
             if let StmtKind::ModuleParameters(params) = &stmt.kind
                 && let Some(body) = &params.body
             {
-                walk(&body.stmts, Visibility::Export, nested, when, out);
+                walk(&body.stmts, frame, Visibility::Export, nested, when, out);
             }
         }
+
+        visibility
     }
 
     let mut out = Vec::new();
+    let visibility = walk(stmts, frame, visibility, false, &[], &mut out);
 
-    walk(&file.stmts, Visibility::Export, false, &[], &mut out);
-    out
+    (out, visibility)
+}
+
+impl Tree {
+    /// [`top_level`] of the whole tree: each item's statements read in the item's own frame.
+    pub fn top_level(&self) -> Vec<TopLevel<'_>> {
+        let mut out = Vec::new();
+        let mut visibility = Visibility::Export;
+
+        for item in self.items() {
+            let (found, after) = top_level_in(item.stmts(), item.frame(), visibility);
+
+            out.extend(found);
+            visibility = after;
+        }
+
+        out
+    }
+
+    /// [`procedures`] of the whole tree.
+    pub fn procedures(&self) -> Vec<Procedure<'_>> {
+        self.items()
+            .iter()
+            .flat_map(|item| procedures_in(item.stmts(), item.frame()))
+            .collect()
+    }
 }
 
 /// The target comparisons an `#if` condition is made of (`OS == .LINUX && CPU == .X64`), or
@@ -323,8 +375,10 @@ pub struct Procedure<'a> {
     pub header: &'a ProcHeader,
     /// The notes after the declaration (`f :: () {} @Note`); the header has those before its body.
     pub notes: &'a [Note],
-    /// The whole declaration statement.
+    /// The whole declaration statement, in the text.
     pub span: Span,
+    /// What turns a span inside `header` and `notes` into a span of the text.
+    pub frame: Frame,
 }
 
 impl Procedure<'_> {
@@ -340,8 +394,13 @@ impl Procedure<'_> {
 
 /// Every named procedure of `file`, nested ones (in bodies, `#if` branches and structs) included.
 pub fn procedures(file: &File) -> Vec<Procedure<'_>> {
+    procedures_in(&file.stmts, Frame::WHOLE)
+}
+
+/// [`procedures`] of `stmts`, a part of a file read in `frame`.
+pub fn procedures_in(stmts: &[Stmt], frame: Frame) -> Vec<Procedure<'_>> {
     let mut out = Vec::new();
-    let mut pending: Vec<&Stmt> = file.stmts.iter().rev().collect();
+    let mut pending: Vec<&Stmt> = stmts.iter().rev().collect();
 
     while let Some(stmt) = pending.pop() {
         let before = pending.len();
@@ -355,7 +414,8 @@ pub fn procedures(file: &File) -> Vec<Procedure<'_>> {
                 name,
                 header,
                 notes: &decl.notes,
-                span: stmt.span,
+                span: frame.span(stmt.span),
+                frame,
             }));
         }
 

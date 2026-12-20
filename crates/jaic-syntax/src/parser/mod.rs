@@ -25,6 +25,9 @@ mod directive_stmt;
 mod expr;
 mod ide;
 pub mod ide_facts;
+mod items;
+#[cfg(test)]
+mod items_tests;
 mod procedure;
 mod stmt;
 mod stub;
@@ -39,20 +42,27 @@ pub use ide::{
     parse_tokens_ide,
 };
 pub use ide::{parse_block_callees_ide, parse_callees_ide};
+pub use items::{Frame, ITEM_FILE, Item, Tree};
 pub use stmt::check_bits;
 pub use stub::{StubShape, StubSource, stub_shape, stub_stmt};
-pub use syntax::Syntax;
+pub use syntax::{Basis, Parsed, Syntax};
 
 use crate::ast::{File, Ident, Note, Stmt};
 use crate::diagnostics::Diagnostic;
 use crate::diagnostics::{Code, Data};
 pub use crate::lexer::PlatformTarget;
+pub(crate) use crate::lexer::Splice;
 use crate::lexer::{Literals, P, Tok, Token, TokenList, lex};
 use crate::source::{Applicability, FileId, Span, Suggestion};
 
 /// How many tokens past `pos` the parser reads without asking for them (`tok_at`, `at_n`): a
 /// parse that lexes as it goes keeps this many made.
 const LOOKAHEAD: usize = 16;
+
+/// How many tokens from the position a read may reach without saying so: the ones the parser
+/// looks at beside the current one (`tok_at(1)`, `at_n(2, ..)`, `kw_at(3)`). A scan that goes further calls
+/// `Parser::ensure` or `Parser::mark_read` first.
+const NEAR_READS: usize = 4;
 
 pub(crate) type PResult<T> = Result<T, Diagnostic>;
 
@@ -441,7 +451,18 @@ pub(crate) struct Parser<'a> {
     depth: usize,
     /// Set only by the editor entry points. Strict parsing never resynchronizes.
     recovery: Option<Vec<Diagnostic>>,
+    /// The `{` (by start) known to be closed by a `}` of the tokens.
     ide_closed_braces: crate::fxhash::HashSet<u32>,
+    /// The `{` known to have no `}`; a brace in neither set is matched when asked about
+    /// (`ide_brace_closed`) unless `ide_braces_indexed`.
+    ide_unclosed_braces: crate::fxhash::HashSet<u32>,
+    /// Every brace of the tokens is in one of the two sets.
+    ide_braces_indexed: bool,
+    /// One past the furthest token a scan read, beyond the ones next to the position
+    /// (`mark_read`).
+    reads: std::cell::Cell<usize>,
+    /// The parse reads items (`Parser::begin_item`) and says what it read (`reads_to`).
+    reading_items: bool,
     /// Only an IDE query sets this: the `(` of each call whose real callee to capture before
     /// argument parsing fails.
     ide_call_opens: crate::fxhash::HashSet<u32>,
@@ -516,6 +537,10 @@ impl<'a> Parser<'a> {
             depth: 0,
             recovery: None,
             ide_closed_braces: crate::fxhash::HashSet::default(),
+            ide_unclosed_braces: crate::fxhash::HashSet::default(),
+            ide_braces_indexed: false,
+            reads: std::cell::Cell::new(0),
+            reading_items: false,
             ide_call_opens: crate::fxhash::HashSet::default(),
             ide_call_callees: crate::fxhash::HashMap::default(),
             ide_rescans: Vec::new(),
@@ -645,6 +670,7 @@ impl<'a> Parser<'a> {
 
     /// Makes the tokens through offset `n` from `pos`, for a scan about to read them.
     fn ensure(&mut self, n: usize) {
+        self.mark_read(self.pos + n);
         self.reach(self.pos + n);
     }
 
@@ -678,12 +704,7 @@ impl<'a> Parser<'a> {
     }
 
     fn tok_at(&self, n: usize) -> &Tok {
-        crate::work::visit(1);
-        debug_assert!(
-            self.pos + n < self.toks.len() || self.feed.as_ref().is_none_or(|f| f.done()),
-            "a read {n} tokens ahead is past the tokens made"
-        );
-        &self.toks[(self.pos + n).min(self.toks.len() - 1)].tok
+        &self.token_at(n).tok
     }
 
     fn token_at(&self, n: usize) -> &Token {
@@ -692,7 +713,34 @@ impl<'a> Parser<'a> {
             self.pos + n < self.toks.len() || self.feed.as_ref().is_none_or(|f| f.done()),
             "a read {n} tokens ahead is past the tokens made"
         );
-        &self.toks[(self.pos + n).min(self.toks.len() - 1)]
+
+        let at = (self.pos + n).min(self.toks.len() - 1);
+
+        // A read past the tokens next to the position is a scan, and a scan says how far it went
+        // (`mark_read`): an item kept for an edit is read from those tokens alone. (A strict
+        // parse only moves forward, so the position is the furthest it has been.)
+        debug_assert!(
+            !self.reading_items
+                || self.recovery.is_some()
+                || at < self.pos + NEAR_READS
+                || at < self.reads.get(),
+            "a read {n} tokens ahead of {} went unnoticed",
+            self.pos
+        );
+
+        &self.toks[at]
+    }
+
+    /// Notes that a scan read the tokens up to the one at `index`.
+    fn mark_read(&self, index: usize) {
+        if index >= self.reads.get() {
+            self.reads.set(index + 1);
+        }
+    }
+
+    /// One past the last token a strict parse of an item that ended here read.
+    fn reads_to(&self) -> usize {
+        self.reads.get().max(self.pos + NEAR_READS)
     }
 
     fn span(&self) -> Span {
