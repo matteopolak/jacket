@@ -15,9 +15,7 @@ fn unit_test_coverage_includes_compile_time_generators() {
     }
 
     let root = scratch("compile-coverage");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let project = root.join("project");
 
     std::fs::create_dir_all(project.join("tests")).unwrap();
@@ -72,9 +70,7 @@ fn a_line_after_an_assert_is_covered_when_it_runs() {
     }
 
     let root = scratch("coverage-after-assert");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let project = root.join("project");
 
     std::fs::create_dir_all(project.join("tests")).unwrap();
@@ -131,9 +127,7 @@ fn lines_run_by_a_forked_copy_are_covered() {
     }
 
     let root = scratch("coverage-forked-copy");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let project = root.join("project");
 
     std::fs::create_dir_all(project.join("tests")).unwrap();

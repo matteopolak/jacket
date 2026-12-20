@@ -217,7 +217,10 @@ fn direct_dwarf_describes_procedures_variables_and_types() {
 #[cfg(not(windows))]
 fn dwarf_describes(dir: &str, backend: &str) {
     let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
         return;
     };
     let (_dir, exe) = build(dir, "prog", &["-backend", backend], None, true);
@@ -270,7 +273,10 @@ fn describes(tool: &Path, file: &Path) {
 #[test]
 fn dwarf_is_valid_with_split_codegen() {
     let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
         return;
     };
     let (_dir, exe) = build(
@@ -300,7 +306,10 @@ fn dwarf_is_valid_with_split_codegen() {
 #[cfg(feature = "llvm")]
 fn cranelift_dwarf_of_a_large_program_has_several_valid_units() {
     let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
         return;
     };
     let dir = TempDir::new("debug-info-cranelift-units");
@@ -389,7 +398,7 @@ fn cranelift_dwarf_of_a_large_program_has_several_valid_units() {
     let text = String::from_utf8_lossy(&out.stdout);
 
     if text.contains("error: process launch failed") {
-        eprintln!("skipped: lldb cannot launch processes here");
+        toolchain::skip("lldb cannot launch processes here");
         return;
     }
 
@@ -407,7 +416,10 @@ fn cranelift_dwarf_of_a_large_program_has_several_valid_units() {
 #[test]
 fn files_named_like_the_main_file_keep_their_own_line_table_entry() {
     let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
         return;
     };
     let dir = TempDir::new("debug-info-same-name");
@@ -600,7 +612,10 @@ fn dwarf_of_a_divided_build_that_takes_kept_bodies_is_the_dwarf_of_the_build_tha
 #[cfg(not(windows))]
 fn kept_bodies_write_the_same_dwarf(extra: &[&str]) {
     let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
         return;
     };
     let dir = TempDir::new("debug-info-cached");
@@ -795,7 +810,7 @@ fn direct_dwarf_of_a_large_program_has_several_valid_units() {
     let text = String::from_utf8_lossy(&out.stdout);
 
     if text.contains("error: process launch failed") {
-        eprintln!("skipped: lldb cannot launch processes here");
+        toolchain::skip("lldb cannot launch processes here");
         return;
     }
 
@@ -838,7 +853,10 @@ fn direct_lldb_breakpoints_backtraces_and_variables() {
 
 fn lldb_session(dir: &str, backend: &str) {
     if !lldb_available() {
-        eprintln!("skipped: lldb not found");
+        toolchain::unavailable(
+            "`lldb` is not installed",
+            "install it (Debian: `apt install lldb`)",
+        );
         return;
     }
 
@@ -855,15 +873,15 @@ fn lldb_session(dir: &str, backend: &str) {
 
     match launched {
         None => {
-            eprintln!(
-                "skipped: lldb could not run a program in {LLDB_LIMIT:?} (no debugger access?)"
-            );
+            toolchain::skip(&format!(
+                "lldb could not run a program in {LLDB_LIMIT:?} (no debugger access?)"
+            ));
             return;
         }
         Some(out)
             if String::from_utf8_lossy(&out.stdout).contains("error: process launch failed") =>
         {
-            eprintln!("skipped: lldb cannot launch processes here");
+            toolchain::skip("lldb cannot launch processes here");
             return;
         }
         Some(_) => {}
@@ -886,7 +904,7 @@ fn lldb_session(dir: &str, backend: &str) {
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
 
     if text.contains("error: process launch failed") {
-        eprintln!("skipped: lldb cannot launch processes here:\n{text}");
+        toolchain::skip(&format!("lldb cannot launch processes here:\n{text}"));
         return;
     }
 
@@ -961,7 +979,10 @@ fn direct_gdb_breaks_by_line_steps_and_backtraces() {
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn check_tpde_dwarf(backend: &str) {
     let Some(tool) = dwarfdump() else {
-        eprintln!("skipped: llvm-dwarfdump not found");
+        toolchain::unavailable(
+            "`llvm-dwarfdump` is not installed",
+            "install LLVM and point `LLVM_PREFIX` at it",
+        );
         return;
     };
     let (_dir, exe) = build(
@@ -1015,7 +1036,10 @@ fn check_gdb(backend: &str) {
         .output()
         .is_ok_and(|o| o.status.success())
     {
-        eprintln!("skipped: gdb not found");
+        toolchain::unavailable(
+            "`gdb` is not installed",
+            "install it (Debian: `apt install gdb`)",
+        );
         return;
     }
 
@@ -1058,7 +1082,7 @@ fn check_gdb(backend: &str) {
     text.push_str(&String::from_utf8_lossy(&out.stderr));
 
     if text.contains("ptrace: Operation not permitted") || text.contains("Couldn't get registers") {
-        eprintln!("skipped: gdb cannot trace processes here:\n{text}");
+        toolchain::skip(&format!("gdb cannot trace processes here:\n{text}"));
         return;
     }
 
@@ -1106,7 +1130,10 @@ fn direct_lldb_shows_caller_locals_inside_a_macro_expansion() {
 
 fn macro_locals_session(dir: &str, backend: &str) {
     if !lldb_available() {
-        eprintln!("skipped: lldb not found");
+        toolchain::unavailable(
+            "`lldb` is not installed",
+            "install it (Debian: `apt install lldb`)",
+        );
         return;
     }
 
@@ -1139,7 +1166,7 @@ fn macro_locals_session(dir: &str, backend: &str) {
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
 
     if text.contains("error: process launch failed") {
-        eprintln!("skipped: lldb cannot launch processes here:\n{text}");
+        toolchain::skip(&format!("lldb cannot launch processes here:\n{text}"));
         return;
     }
 

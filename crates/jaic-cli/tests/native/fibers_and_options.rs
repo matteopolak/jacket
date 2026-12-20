@@ -146,7 +146,10 @@ fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
 
     for step in &mut steps {
         let Ok(output) = step.current_dir(&dir).output() else {
-            eprintln!("skipping: no C compiler");
+            test_support::toolchain::unavailable(
+                "no C compiler",
+                "install `cc` (Debian: `apt install clang`)",
+            );
             return;
         };
 

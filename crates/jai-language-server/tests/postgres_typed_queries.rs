@@ -36,7 +36,7 @@ main :: () {}
 #[test]
 fn a_bad_column_is_reported_once_the_describe_answer_arrives() {
     if database_url().is_none() {
-        eprintln!("skipped: needs JACKET_DATABASE_URL");
+        test_support::toolchain::skip("needs a Postgres database: set JACKET_DATABASE_URL");
         return;
     }
 
@@ -100,7 +100,7 @@ main :: () {}
 #[test]
 fn a_typed_row_hovers_as_its_columns() {
     if database_url().is_none() {
-        eprintln!("skipped: needs JACKET_DATABASE_URL");
+        test_support::toolchain::skip("needs a Postgres database: set JACKET_DATABASE_URL");
         return;
     }
 

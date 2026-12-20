@@ -3,13 +3,6 @@ use std::process::Command;
 
 use test_support::TempDir;
 
-fn target_dir() -> PathBuf {
-    Path::new(env!("CARGO_BIN_EXE_jacket"))
-        .parent()
-        .expect("jacket lives in a directory")
-        .to_path_buf()
-}
-
 pub(crate) fn stdlib() -> PathBuf {
     test_support::repo::stdlib()
 }
@@ -22,16 +15,11 @@ pub(crate) fn scratch(name: &str) -> TempDir {
     dir
 }
 
-/// `jacket` and `jaic` copied into a fresh directory, as an unpacked archive has them. `None`
-/// when `jaic` has not been built (`cargo test -p jacket` alone does not build it).
-pub(crate) fn archive(root: &Path) -> Option<PathBuf> {
+/// `jacket` and `jaic` copied into a fresh directory, as an unpacked archive has them. `jaic`
+/// is built first when this test run has not built it.
+pub(crate) fn archive(root: &Path) -> PathBuf {
     let suffix = std::env::consts::EXE_SUFFIX;
-    let jaic = target_dir().join(format!("jaic{suffix}"));
-
-    if !jaic.is_file() {
-        eprintln!("skipped: build `jaic` first (`cargo build -p jaic-cli`)");
-        return None;
-    }
+    let jaic = test_support::toolchain::built_jaic();
 
     let bin = root.join("archive");
 
@@ -40,7 +28,7 @@ pub(crate) fn archive(root: &Path) -> Option<PathBuf> {
     let jacket = bin.join(format!("jacket{suffix}"));
 
     std::fs::copy(env!("CARGO_BIN_EXE_jacket"), &jacket).expect("copy jacket");
-    Some(jacket)
+    jacket
 }
 
 pub(crate) fn jacket(exe: &Path, dir: &Path, args: &[&str]) -> std::process::Output {

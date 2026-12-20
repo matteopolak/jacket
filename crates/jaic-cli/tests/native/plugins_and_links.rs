@@ -234,7 +234,7 @@ fn backtrace_sees_compiled_callers() {
     }
 
     if let Err(reason) = ensure_debug_helper() {
-        eprintln!("skipping: the native Debug helper is not built and {reason}");
+        test_support::toolchain::unavailable("the native Debug helper is not built", &reason);
         return;
     }
 
@@ -639,7 +639,10 @@ fn library_search_directory_added_by_a_metaprogram() {
         .current_dir(&dir)
         .output()
     else {
-        eprintln!("skipping: no C compiler");
+        test_support::toolchain::unavailable(
+            "no C compiler",
+            "install `cc` (Debian: `apt install clang`)",
+        );
         return;
     };
 

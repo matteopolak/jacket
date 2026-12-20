@@ -128,7 +128,10 @@ fn c_structs_by_value() {
 
     for step in &mut steps {
         let Ok(output) = step.current_dir(&dir).output() else {
-            eprintln!("skipping: no C compiler");
+            test_support::toolchain::unavailable(
+                "no C compiler",
+                "install `cc` (Debian: `apt install clang`)",
+            );
             return;
         };
 
@@ -734,7 +737,10 @@ fn cpp_non_pod_results_use_the_hidden_pointer() {
     }
 
     let Ok(output) = compile.current_dir(&dir).output() else {
-        eprintln!("skipping: no C++ compiler");
+        test_support::toolchain::unavailable(
+            "no C++ compiler",
+            "install `c++` (Debian: `apt install clang`)",
+        );
         return;
     };
 
@@ -838,7 +844,10 @@ fn cpp_non_pod_callback_results() {
     }
 
     let Ok(output) = compile.current_dir(&dir).output() else {
-        eprintln!("skipping: no C++ compiler");
+        test_support::toolchain::unavailable(
+            "no C++ compiler",
+            "install `c++` (Debian: `apt install clang`)",
+        );
         return;
     };
 
@@ -919,7 +928,10 @@ fn c_long_double() {
         cc.current_dir(&dir).output()
     };
     let Ok(output) = compile(&[]) else {
-        eprintln!("skipping: no C compiler");
+        test_support::toolchain::unavailable(
+            "no C compiler",
+            "install `cc` (Debian: `apt install clang`)",
+        );
         return;
     };
 

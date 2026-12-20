@@ -10,9 +10,7 @@ use crate::installed;
 #[test]
 fn run_starts_the_program_a_new_project_builds() {
     let root = scratch("new");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let made = jacket(&exe, &root, &["new", "demo"]);
 
     assert!(made.status.success(), "{made:?}");
@@ -31,9 +29,7 @@ fn run_starts_the_program_a_new_project_builds() {
 #[test]
 fn a_new_project_builds_its_program_with_the_profile() {
     let root = scratch("new-release");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let made = jacket(&exe, &root, &["new", "demo"]);
 
     assert!(made.status.success(), "{made:?}");
@@ -52,9 +48,7 @@ fn a_new_project_builds_its_program_with_the_profile() {
 #[test]
 fn run_starts_a_program_built_from_one_file() {
     let root = scratch("file");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
 
     std::fs::write(
         root.join("hi.jai"),
@@ -71,9 +65,7 @@ fn run_starts_a_program_built_from_one_file() {
 #[test]
 fn run_shows_the_build_status() {
     let root = scratch("status");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let made = jacket(&exe, &root, &["new", "demo"]);
 
     assert!(made.status.success(), "{made:?}");
@@ -107,9 +99,7 @@ fn run_shows_the_build_status() {
 #[test]
 fn run_paints_each_kind_of_status_line() {
     let root = scratch("colours");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let made = jacket(&exe, &root, &["new", "demo"]);
 
     assert!(made.status.success(), "{made:?}");
@@ -143,9 +133,7 @@ fn run_paints_each_kind_of_status_line() {
 #[test]
 fn build_names_the_backend_on_the_codegen_row() {
     let root = scratch("build-toolchain");
-    let Some(exe) = archive(&root) else {
-        return;
-    };
+    let exe = archive(&root);
     let made = jacket(&exe, &root, &["new", "demo"]);
 
     assert!(made.status.success(), "{made:?}");

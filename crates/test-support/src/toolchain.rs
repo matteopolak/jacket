@@ -153,6 +153,32 @@ pub fn skip(reason: &str) {
     eprintln!("skipped: {reason}");
 }
 
+/// A prerequisite of the current test (`what`) is missing, and `hint` says how to get it. On a
+/// [`strict`] host that fails the test with both; elsewhere it prints the skip and returns, and
+/// the test returns after it. Every test that cannot run for a missing tool, built binary or
+/// service goes through this, never a bare `return`.
+///
+/// ```ignore
+/// let Some(url) = database_url() else {
+///     toolchain::unavailable("a database", "set JACKET_DATABASE_URL");
+///     return;
+/// };
+/// ```
+///
+/// # Panics
+/// On a [`strict`] host.
+pub fn unavailable(what: &str, hint: &str) {
+    settle(strict(), what, hint);
+}
+
+fn settle(must_exist: bool, what: &str, hint: &str) {
+    assert!(
+        !must_exist,
+        "required test prerequisite is missing: {what}\nnote: {hint}"
+    );
+    skip(&format!("{what}\nnote: {hint}"));
+}
+
 /// The tool `name`, or `None` (after a note) when this host lacks it and the test may skip.
 /// Panics instead on a [`strict`] host.
 #[must_use]
@@ -182,13 +208,10 @@ pub fn require_pinned_llvm(name: &str) -> Option<PathBuf> {
             jacket_config::llvm::MAJOR
         );
 
-        assert!(
-            !strict(),
-            "required test tool `{name}` from the pinned LLVM is not installed\nnote: {note}"
+        unavailable(
+            &format!("`{name}` from the pinned LLVM is not installed"),
+            &note,
         );
-        skip(&format!(
-            "`{name}` from the pinned LLVM is not installed\nnote: {note}"
-        ));
     }
 
     found
@@ -221,11 +244,7 @@ fn resolve(name: &str, must_exist: bool) -> Option<PathBuf> {
         let lookup = lookup();
         let note = Need::for_program(name).note(lookup.host.os(), PackageManager::detect(&lookup));
 
-        assert!(
-            !must_exist,
-            "required test tool `{name}` is not installed\nnote: {note}"
-        );
-        skip(&format!("`{name}` is not installed\nnote: {note}"));
+        settle(must_exist, &format!("`{name}` is not installed"), &note);
     }
 
     found
@@ -671,5 +690,27 @@ mod tests {
     fn a_target_is_buildable_when_the_host_can_link_it() {
         // The host's own target always links where the tests run.
         assert!(buildable(&jaic::target::Target::host().to_string()));
+    }
+}
+
+#[cfg(test)]
+mod unavailable_tests {
+    use super::settle;
+
+    #[test]
+    #[should_panic(expected = "build `jaic` first")]
+    fn a_strict_host_fails_with_the_hint() {
+        settle(true, "`jaic` is not built", "build `jaic` first");
+    }
+
+    #[test]
+    #[should_panic(expected = "`jaic` is not built")]
+    fn a_strict_host_names_what_is_missing() {
+        settle(true, "`jaic` is not built", "build `jaic` first");
+    }
+
+    #[test]
+    fn a_lenient_host_skips() {
+        settle(false, "`jaic` is not built", "build `jaic` first");
     }
 }
