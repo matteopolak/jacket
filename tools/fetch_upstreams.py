@@ -303,6 +303,7 @@ RECENT_REPOSITORIES = (
     "churchianity/jaini",
     "clibc/JaiGameOfLife",
     "commrade-goad/jai-wasm-dom",
+    "commrade-goad/xidle",
     "constantitus/jai_modules",
     "CoolDove/jl",
     "corruptmemory/jai-fun",
@@ -393,6 +394,7 @@ RECENT_REPOSITORIES = (
     "Murky15/codebase",
     "myri4/WC-Path-tracer",
     "nahuakang/handmade",
+    "nathany/jai-examples",
     "NemoInfo/life",
     "NemoInfo/tensor",
     "nohenry/jai_os",
@@ -479,6 +481,7 @@ RECENT_REPOSITORIES = (
 EXCLUDED_REPOSITORIES = {
     "abhiramasonny/jaithon": "its own language that happens to use the .jai extension",
     "matteopolak/jacket": "this project",
+    "sstadick/jaiverse": "built with jacket (it has a jacket.toml), so it is not a source",
     "MarkRebane/learn-jai-docs": "a documentation repository, not a project",
     "Stuart-Mouse/Stuart-Mouse.github.io": "a website repository with one small incidental game",
     "tim-programmer/ojay": "a language implementation; its .jai files are its own test programs, not a Jai project",

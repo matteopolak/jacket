@@ -688,9 +688,9 @@
     },
     {
       "repository": "gabrielmfern/forbear",
-      "revision": "3edd0684750365a79a2b72ace7d11ad23bf71e42",
-      "latest_jai_change": "2026-12-16T08:34:16-03:00",
-      "source_of_truth": "https://github.com/gabrielmfern/forbear/tree/3edd0684750365a79a2b72ace7d11ad23bf71e42",
+      "revision": "deb4614db7483a80ba3235ddfb20aecb9ed0f18a",
+      "latest_jai_change": "2026-12-17T08:59:25-03:00",
+      "source_of_truth": "https://github.com/gabrielmfern/forbear/tree/deb4614db7483a80ba3235ddfb20aecb9ed0f18a",
       "selection": "recent-source",
       "file_count": 586,
       "cases": [
@@ -1521,11 +1521,11 @@
     },
     {
       "repository": "Stuart-Mouse/jai-utils",
-      "revision": "66b70d13970bb77d9b41a864fc36c02277d072c4",
-      "latest_jai_change": "2026-12-15T23:11:41-06:00",
-      "source_of_truth": "https://github.com/Stuart-Mouse/jai-utils/tree/66b70d13970bb77d9b41a864fc36c02277d072c4",
+      "revision": "d899f762e009f4811535d98c728ff35c7081de4c",
+      "latest_jai_change": "2026-12-17T10:26:25-06:00",
+      "source_of_truth": "https://github.com/Stuart-Mouse/jai-utils/tree/d899f762e009f4811535d98c728ff35c7081de4c",
       "selection": "recent-source",
-      "file_count": 14,
+      "file_count": 16,
       "cases": [
         {"id": "jai-utils-closure", "path": "Stuart-Mouse--jai-utils/closure.jai", "mode": "run", "disabled": "upstream-broken: closure.jai:102 ends `arguments := New()` without a `;` before the next statement (work in progress)"}
       ],
@@ -1653,9 +1653,9 @@
     },
     {
       "repository": "rluba/uniform",
-      "revision": "9059cd1dd192158cb068cbf41b49c9a08c61ac7f",
-      "latest_jai_change": "2026-12-03T10:02:52+01:00",
-      "source_of_truth": "https://github.com/rluba/uniform/tree/9059cd1dd192158cb068cbf41b49c9a08c61ac7f",
+      "revision": "ffb1ed6de28893933554f3d088cdb333bc75464d",
+      "latest_jai_change": "2026-12-17T18:18:24+01:00",
+      "source_of_truth": "https://github.com/rluba/uniform/tree/ffb1ed6de28893933554f3d088cdb333bc75464d",
       "selection": "recent-source",
       "file_count": 25,
       "cases": [
@@ -1719,9 +1719,9 @@
     },
     {
       "repository": "rluba/stubborn",
-      "revision": "a74d422f6290ca734e13510b827824b843bd0a42",
-      "latest_jai_change": "2026-02-04T19:54:45+01:00",
-      "source_of_truth": "https://github.com/rluba/stubborn/tree/a74d422f6290ca734e13510b827824b843bd0a42",
+      "revision": "a18db92546268d11e045cf164c7930c606194760",
+      "latest_jai_change": "2026-12-18T08:21:08+01:00",
+      "source_of_truth": "https://github.com/rluba/stubborn/tree/a18db92546268d11e045cf164c7930c606194760",
       "selection": "recent-source",
       "file_count": 14,
       "cases": [
@@ -1730,9 +1730,9 @@
     },
     {
       "repository": "rluba/hyperserve",
-      "revision": "91ad7651cabdc009a3b7aefb78cc79ca0db966d4",
-      "latest_jai_change": "2026-12-03T10:05:56+01:00",
-      "source_of_truth": "https://github.com/rluba/hyperserve/tree/91ad7651cabdc009a3b7aefb78cc79ca0db966d4",
+      "revision": "c1644e2bd5e745f0f37f0d9eb107d3eca0f2ed59",
+      "latest_jai_change": "2026-12-18T13:58:29+01:00",
+      "source_of_truth": "https://github.com/rluba/hyperserve/tree/c1644e2bd5e745f0f37f0d9eb107d3eca0f2ed59",
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
@@ -1961,9 +1961,9 @@
     },
     {
       "repository": "OrangeLightning219/jai-format",
-      "revision": "fadd46813b3d7a47012ba7d373f715bc3fc92e28",
-      "latest_jai_change": "2026-12-11T13:12:48+01:00",
-      "source_of_truth": "https://github.com/OrangeLightning219/jai-format/tree/fadd46813b3d7a47012ba7d373f715bc3fc92e28",
+      "revision": "ef2086415a7f8aad30b02b0b36391f9db7963265",
+      "latest_jai_change": "2026-12-18T12:36:01+01:00",
+      "source_of_truth": "https://github.com/OrangeLightning219/jai-format/tree/ef2086415a7f8aad30b02b0b36391f9db7963265",
       "selection": "recent-source",
       "file_count": 19,
       "cases": [
@@ -2019,9 +2019,9 @@
     },
     {
       "repository": "segcore/jai-protobuf",
-      "revision": "8c48ea930424ddd5e05325383f5f01bdb15b9bfb",
-      "latest_jai_change": "2026-09-23T23:18:10+08:00",
-      "source_of_truth": "https://github.com/segcore/jai-protobuf/tree/8c48ea930424ddd5e05325383f5f01bdb15b9bfb",
+      "revision": "7ccdeebc05e0f66636917182bdcba45ed8eb5eb2",
+      "latest_jai_change": "2026-12-20T23:29:54+08:00",
+      "source_of_truth": "https://github.com/segcore/jai-protobuf/tree/7ccdeebc05e0f66636917182bdcba45ed8eb5eb2",
       "selection": "recent-source",
       "file_count": 23,
       "cases": [
@@ -2258,11 +2258,11 @@
     },
     {
       "repository": "mimhufford/AdventOfCode",
-      "revision": "1b2b45b004b95d1e3b97e7d70782e6cacc8f29a5",
-      "latest_jai_change": "2026-12-16T20:13:28Z",
-      "source_of_truth": "https://github.com/mimhufford/AdventOfCode/tree/1b2b45b004b95d1e3b97e7d70782e6cacc8f29a5",
+      "revision": "3b203e2e0b9fb82815606fc665e2c62cb06f1cb4",
+      "latest_jai_change": "2026-12-19T11:07:16Z",
+      "source_of_truth": "https://github.com/mimhufford/AdventOfCode/tree/3b203e2e0b9fb82815606fc665e2c62cb06f1cb4",
       "selection": "recent-source",
-      "file_count": 563,
+      "file_count": 564,
       "cases": [
         {"id": "star-advent-of-code-2015-2015", "path": "mimhufford--AdventOfCode/2015/2015.jai", "mode": "check", "why_check": "run attempt fails: timeout"},
         {"id": "star-advent-of-code-2016-2016", "path": "mimhufford--AdventOfCode/2016/2016.jai", "mode": "check", "why_check": "run attempt fails: timeout"},
@@ -2716,9 +2716,9 @@
     },
     {
       "repository": "farzher/clipman",
-      "revision": "e90cf13da9f729229d4e9f3af43dc6fcdc82beb9",
-      "latest_jai_change": "2026-08-03T23:38:46-04:00",
-      "source_of_truth": "https://github.com/farzher/clipman/tree/e90cf13da9f729229d4e9f3af43dc6fcdc82beb9",
+      "revision": "f2e886079a48a8884f0c7a01b86ab647135eef05",
+      "latest_jai_change": "2026-12-19T00:54:46-05:00",
+      "source_of_truth": "https://github.com/farzher/clipman/tree/f2e886079a48a8884f0c7a01b86ab647135eef05",
       "selection": "recent-source",
       "file_count": 27,
       "cases": [
@@ -3112,9 +3112,9 @@
     },
     {
       "repository": "colinbellino/sokol-jai",
-      "revision": "5d1f445f84f8ad7be60656b5992fc86cc97d732e",
-      "latest_jai_change": "2026-12-13T19:11:19Z",
-      "source_of_truth": "https://github.com/colinbellino/sokol-jai/tree/5d1f445f84f8ad7be60656b5992fc86cc97d732e",
+      "revision": "ab0bdb6b553670e0cc74231996e7b1273d6bdc77",
+      "latest_jai_change": "2026-12-20T14:15:18Z",
+      "source_of_truth": "https://github.com/colinbellino/sokol-jai/tree/ab0bdb6b553670e0cc74231996e7b1273d6bdc77",
       "selection": "recent-source",
       "file_count": 88,
       "cases": [
@@ -3770,11 +3770,11 @@
     },
     {
       "repository": "creikey/fastcord",
-      "revision": "b595afec57feefe5149bcd4d6e06da08cecb6ef0",
-      "latest_jai_change": "2026-12-17T02:21:00+04:00",
-      "source_of_truth": "https://github.com/creikey/fastcord/tree/b595afec57feefe5149bcd4d6e06da08cecb6ef0",
+      "revision": "7ae035e0cfecdf401addf0abea04f0489c73c00d",
+      "latest_jai_change": "2026-12-20T12:46:30+01:00",
+      "source_of_truth": "https://github.com/creikey/fastcord/tree/7ae035e0cfecdf401addf0abea04f0489c73c00d",
       "selection": "recent-source",
-      "file_count": 4749,
+      "file_count": 4756,
       "cases": [
         {"id": "recent-fastcord-build", "disabled": "upstream-broken: build.jai downloads a cross compiler from github.com with `curl`, so it cannot run offline", "path": "creikey--fastcord/build.jai", "mode": "check", "review": "pending"}
       ]
@@ -3861,11 +3861,11 @@
     },
     {
       "repository": "4iwen/raytracing",
-      "revision": "5ae086a16f7f0b0a69f5e347cac0e9982c1d0e07",
-      "latest_jai_change": "2026-12-16T22:12:40+01:00",
-      "source_of_truth": "https://github.com/4iwen/raytracing/tree/5ae086a16f7f0b0a69f5e347cac0e9982c1d0e07",
+      "revision": "86d8dc94b6283836ceed7b7b8c90ab9c841cb4c5",
+      "latest_jai_change": "2026-12-17T20:46:47+01:00",
+      "source_of_truth": "https://github.com/4iwen/raytracing/tree/86d8dc94b6283836ceed7b7b8c90ab9c841cb4c5",
       "selection": "recent-source",
-      "file_count": 32,
+      "file_count": 35,
       "cases": [
         {"id": "recent-raytracing-main", "path": "4iwen--raytracing/src/main.jai", "mode": "check", "review": "pending"}
       ]
@@ -4089,11 +4089,11 @@
     },
     {
       "repository": "bSalmon842/loam",
-      "revision": "5c0b75627513564c2fe1f9ae92cf220baf61035f",
-      "latest_jai_change": "2026-09-29T22:26:03+10:00",
-      "source_of_truth": "https://github.com/bSalmon842/loam/tree/5c0b75627513564c2fe1f9ae92cf220baf61035f",
+      "revision": "9283d4537f3985b6f0bc82dbb2aef1ee77a704c3",
+      "latest_jai_change": "2026-12-20T22:11:26+10:00",
+      "source_of_truth": "https://github.com/bSalmon842/loam/tree/9283d4537f3985b6f0bc82dbb2aef1ee77a704c3",
       "selection": "recent-source",
-      "file_count": 90,
+      "file_count": 91,
       "cases": [
         {"id": "recent-loam-code-module", "path": "recent-loam-code-module.jai", "mode": "check", "review": "pending", "copy": [], "link": ["bSalmon842--loam"], "files": {"recent-loam-code-module.jai": "tools/corpus/upstream-drivers/recent-loam-code-module.jai"}, "disabled": "unpinned-dependency: module.jai:571:1: error[module-not]: module `gltf_parser` not found"}
       ]
@@ -4199,9 +4199,9 @@
     },
     {
       "repository": "corruptmemory/jai-wayland",
-      "revision": "806b16496fe7df77b2d7d0c6902e13385cf23b04",
-      "latest_jai_change": "2026-12-03T13:08:01-05:00",
-      "source_of_truth": "https://github.com/corruptmemory/jai-wayland/tree/806b16496fe7df77b2d7d0c6902e13385cf23b04",
+      "revision": "9ff529ca21e939a4d5b1589359456a365f48e827",
+      "latest_jai_change": "2026-12-20T14:32:53-05:00",
+      "source_of_truth": "https://github.com/corruptmemory/jai-wayland/tree/9ff529ca21e939a4d5b1589359456a365f48e827",
       "selection": "recent-source",
       "file_count": 458,
       "cases": [
@@ -4580,9 +4580,9 @@
     },
     {
       "repository": "Grouflon/yae-jai",
-      "revision": "618085bdee6270b0ac3dfb1313f1f8e97860df3b",
-      "latest_jai_change": "2026-12-09T17:19:45+01:00",
-      "source_of_truth": "https://github.com/Grouflon/yae-jai/tree/618085bdee6270b0ac3dfb1313f1f8e97860df3b",
+      "revision": "f744d10cfc3a4b0fcb8a99dda5bd813f1cb32443",
+      "latest_jai_change": "2026-12-20T15:41:12+01:00",
+      "source_of_truth": "https://github.com/Grouflon/yae-jai/tree/f744d10cfc3a4b0fcb8a99dda5bd813f1cb32443",
       "selection": "recent-source",
       "file_count": 84,
       "cases": [
@@ -4591,9 +4591,9 @@
     },
     {
       "repository": "GufNZ/jai",
-      "revision": "24d46a206fc7d31f9cb2a695e08a34776a1b0a9c",
-      "latest_jai_change": "2026-11-30T20:25:36+13:00",
-      "source_of_truth": "https://github.com/GufNZ/jai/tree/24d46a206fc7d31f9cb2a695e08a34776a1b0a9c",
+      "revision": "7bc247fa9972ed655934093c7a313707d7bd27f0",
+      "latest_jai_change": "2026-12-18T12:44:40+13:00",
+      "source_of_truth": "https://github.com/GufNZ/jai/tree/7bc247fa9972ed655934093c7a313707d7bd27f0",
       "selection": "recent-source",
       "file_count": 49,
       "cases": [
@@ -4603,11 +4603,11 @@
     },
     {
       "repository": "GufNZ/JaiModules-Jai_Parser",
-      "revision": "f21a1425b73d555291113573ade8580984e23c83",
-      "latest_jai_change": "2026-12-13T11:51:52+13:00",
-      "source_of_truth": "https://github.com/GufNZ/JaiModules-Jai_Parser/tree/f21a1425b73d555291113573ade8580984e23c83",
+      "revision": "d41837c5329f083c3d811cb508bfe0e4d086bec6",
+      "latest_jai_change": "2026-12-20T00:00:19+13:00",
+      "source_of_truth": "https://github.com/GufNZ/JaiModules-Jai_Parser/tree/d41837c5329f083c3d811cb508bfe0e4d086bec6",
       "selection": "recent-source",
-      "file_count": 168
+      "file_count": 162
     },
     {
       "repository": "GufNZ/JaiModules-Units",
@@ -5357,9 +5357,9 @@
     },
     {
       "repository": "spanzeri/jai-vulkan-bindings-generator",
-      "revision": "f66a90517e0a956579c82dc4ff3785ecf18f6cae",
-      "latest_jai_change": "2026-11-11T09:34:57+01:00",
-      "source_of_truth": "https://github.com/spanzeri/jai-vulkan-bindings-generator/tree/f66a90517e0a956579c82dc4ff3785ecf18f6cae",
+      "revision": "b4422cc71f23daff890da3ae989d82e6b032838a",
+      "latest_jai_change": "2026-12-20T22:17:53+01:00",
+      "source_of_truth": "https://github.com/spanzeri/jai-vulkan-bindings-generator/tree/b4422cc71f23daff890da3ae989d82e6b032838a",
       "selection": "recent-source",
       "file_count": 19,
       "cases": [
@@ -5560,11 +5560,11 @@
     },
     {
       "repository": "TraceMyers/Ack",
-      "revision": "5f73e091966e30f2e1b9ef590857b63dc0c89ebd",
-      "latest_jai_change": "2026-12-16T18:48:12-05:00",
-      "source_of_truth": "https://github.com/TraceMyers/Ack/tree/5f73e091966e30f2e1b9ef590857b63dc0c89ebd",
+      "revision": "1131767d427a0df8b8417b54e3237d63c7661887",
+      "latest_jai_change": "2026-12-19T23:52:18-05:00",
+      "source_of_truth": "https://github.com/TraceMyers/Ack/tree/1131767d427a0df8b8417b54e3237d63c7661887",
       "selection": "recent-source",
-      "file_count": 191
+      "file_count": 219
     },
     {
       "repository": "TraceMyers/Big-Mango",
@@ -6183,9 +6183,9 @@
     },
     {
       "repository": "apilatosba/jai_stable_index_array",
-      "revision": "b2599acfa9b728dc144da8dfc94dd3a5473eb83c",
-      "latest_jai_change": "2026-10-15T12:38:09+02:00",
-      "source_of_truth": "https://github.com/apilatosba/jai_stable_index_array/tree/b2599acfa9b728dc144da8dfc94dd3a5473eb83c",
+      "revision": "956f570a95fbcaf268118327c107c340404719c7",
+      "latest_jai_change": "2026-12-18T13:47:59+01:00",
+      "source_of_truth": "https://github.com/apilatosba/jai_stable_index_array/tree/956f570a95fbcaf268118327c107c340404719c7",
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
@@ -7101,9 +7101,9 @@
     },
     {
       "repository": "jai-toolbox/assets",
-      "revision": "c45e65eb05f69b337def1ce1c467c18f2e5e4b00",
-      "latest_jai_change": "2026-10-15T06:18:44-04:00",
-      "source_of_truth": "https://github.com/jai-toolbox/assets/tree/c45e65eb05f69b337def1ce1c467c18f2e5e4b00",
+      "revision": "b592a906234a1554ef8fe5f52764ee2ba09b3b09",
+      "latest_jai_change": "2026-12-18T20:39:45-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/assets/tree/b592a906234a1554ef8fe5f52764ee2ba09b3b09",
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
@@ -7134,9 +7134,9 @@
     },
     {
       "repository": "jai-toolbox/collision",
-      "revision": "f59553f688b6a5668249692ffa28b7dcb15ba137",
-      "latest_jai_change": "2026-11-25T19:45:53-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/collision/tree/f59553f688b6a5668249692ffa28b7dcb15ba137",
+      "revision": "931e1b36f90fb81148244cf6ef0245e044e4c89f",
+      "latest_jai_change": "2026-12-18T21:32:28-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/collision/tree/931e1b36f90fb81148244cf6ef0245e044e4c89f",
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
@@ -7145,9 +7145,9 @@
     },
     {
       "repository": "jai-toolbox/configuration",
-      "revision": "1e5ed91adb67e7de405986b0ef39767e8257645c",
-      "latest_jai_change": "2026-09-15T01:57:45-04:00",
-      "source_of_truth": "https://github.com/jai-toolbox/configuration/tree/1e5ed91adb67e7de405986b0ef39767e8257645c",
+      "revision": "9ff3cc52e7b80093abfbe78cb798a4eeb5d86ffe",
+      "latest_jai_change": "2026-12-20T11:10:43-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/configuration/tree/9ff3cc52e7b80093abfbe78cb798a4eeb5d86ffe",
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
@@ -7156,11 +7156,11 @@
     },
     {
       "repository": "jai-toolbox/engine",
-      "revision": "92f1e0336c1c10c8deb00b8dafd91ed61c15be88",
-      "latest_jai_change": "2026-12-10T22:52:49-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/engine/tree/92f1e0336c1c10c8deb00b8dafd91ed61c15be88",
+      "revision": "3211e7c4d221525e54b0eedac1b1b0bb2fa5c2a3",
+      "latest_jai_change": "2026-12-20T12:00:13-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/engine/tree/3211e7c4d221525e54b0eedac1b1b0bb2fa5c2a3",
       "selection": "recent-source",
-      "file_count": 38,
+      "file_count": 39,
       "cases": [
         {"id": "inventory-jai-toolbox-engine-module", "path": "jai-toolbox--engine/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:25 imports module `tbx/movement`, which is a submodule whose repository is not public.", "args": ["-I", "../_modules"]}
       ]
@@ -7288,9 +7288,9 @@
     },
     {
       "repository": "jai-toolbox/math",
-      "revision": "959126d9b7328c83a97075a79abe954377770030",
-      "latest_jai_change": "2026-12-12T01:34:49-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/math/tree/959126d9b7328c83a97075a79abe954377770030",
+      "revision": "3fd985e51e335d37508ea139ca338eea24a20d89",
+      "latest_jai_change": "2026-12-18T21:53:13-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/math/tree/3fd985e51e335d37508ea139ca338eea24a20d89",
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
@@ -7299,9 +7299,9 @@
     },
     {
       "repository": "jai-toolbox/model_loading",
-      "revision": "4955b1520e478b72ae51e28e538f4005dcc9edf2",
-      "latest_jai_change": "2026-12-10T22:54:24-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/model_loading/tree/4955b1520e478b72ae51e28e538f4005dcc9edf2",
+      "revision": "ce0d6ed9d2e47e637237262d45e1c0a24c3c04df",
+      "latest_jai_change": "2026-12-18T21:58:47-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/model_loading/tree/ce0d6ed9d2e47e637237262d45e1c0a24c3c04df",
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
@@ -7530,11 +7530,11 @@
     },
     {
       "repository": "jai-toolbox/serialize",
-      "revision": "55397720a19992e119823ad84a5c4177b87867e2",
-      "latest_jai_change": "2026-11-08T20:35:21-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/serialize/tree/55397720a19992e119823ad84a5c4177b87867e2",
+      "revision": "3d79f9cd6813214b2e30015c06ebe363a2858435",
+      "latest_jai_change": "2026-12-19T01:30:10-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/serialize/tree/3d79f9cd6813214b2e30015c06ebe363a2858435",
       "selection": "recent-source",
-      "file_count": 5,
+      "file_count": 8,
       "cases": [
         {"id": "inventory-jai-toolbox-serialize-module", "path": "jai-toolbox--serialize/module.jai", "mode": "check", "review": "pending"}
       ]
@@ -7563,9 +7563,9 @@
     },
     {
       "repository": "jai-toolbox/tbx",
-      "revision": "dfce46bc5bacaec582df4b608676281ad6ef269f",
+      "revision": "9f93e5756d9d41f46344b4ebec3134d78a43e283",
       "latest_jai_change": "2026-12-12T01:41:22-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/tbx/tree/dfce46bc5bacaec582df4b608676281ad6ef269f",
+      "source_of_truth": "https://github.com/jai-toolbox/tbx/tree/9f93e5756d9d41f46344b4ebec3134d78a43e283",
       "selection": "recent-source",
       "file_count": 2
     },
@@ -7692,11 +7692,11 @@
     },
     {
       "repository": "jai-toolbox/ui",
-      "revision": "ccdeda1ea622954fe2c669dc71e740d5cd064846",
-      "latest_jai_change": "2026-12-12T00:51:07-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/ui/tree/ccdeda1ea622954fe2c669dc71e740d5cd064846",
+      "revision": "a1d7ec6b68bcb152302de2633b2e2921d2bb86d2",
+      "latest_jai_change": "2026-12-20T12:16:48-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/ui/tree/a1d7ec6b68bcb152302de2633b2e2921d2bb86d2",
       "selection": "recent-source",
-      "file_count": 5,
+      "file_count": 6,
       "cases": [
         {"id": "inventory-jai-toolbox-ui-module", "path": "jai-toolbox--ui/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: msdf.jai:12 imports module `tbx/distance_field_generation`, which is a submodule whose repository is not public."}
       ]
@@ -7834,11 +7834,11 @@
     },
     {
       "repository": "Kyn21kx/Total-Chaos-Remastered",
-      "revision": "42dcd4b79b7bc03c9c25d75fa77b5c1b94ad7cc4",
-      "latest_jai_change": "2026-12-11T15:52:26-06:00",
-      "source_of_truth": "https://github.com/Kyn21kx/Total-Chaos-Remastered/tree/42dcd4b79b7bc03c9c25d75fa77b5c1b94ad7cc4",
+      "revision": "40716018d82e7df8a81a9996ee508b23db98cf85",
+      "latest_jai_change": "2026-12-18T11:29:12-06:00",
+      "source_of_truth": "https://github.com/Kyn21kx/Total-Chaos-Remastered/tree/40716018d82e7df8a81a9996ee508b23db98cf85",
       "selection": "recent-source",
-      "file_count": 91
+      "file_count": 97
     },
     {
       "repository": "LainLayer/debugging-jai-bullshit",
@@ -8258,11 +8258,11 @@
     },
     {
       "repository": "NullDonut/tm",
-      "revision": "1f570c46e462ec8999743a07fd58669a792feaf1",
-      "latest_jai_change": "2026-12-07T14:23:57+00:00",
-      "source_of_truth": "https://github.com/NullDonut/tm/tree/1f570c46e462ec8999743a07fd58669a792feaf1",
+      "revision": "2745c3a602f1a879eb9631ce0356d0e2ed78c171",
+      "latest_jai_change": "2026-12-19T18:07:08Z",
+      "source_of_truth": "https://github.com/NullDonut/tm/tree/2745c3a602f1a879eb9631ce0356d0e2ed78c171",
       "selection": "recent-source",
-      "file_count": 18,
+      "file_count": 19,
       "cases": [
         {"id": "inventory-nulldonut-tm-main", "path": "NullDonut--tm/main.jai", "mode": "check", "review": "pending"}
       ]
@@ -8361,9 +8361,9 @@
     },
     {
       "repository": "Sam-Hedges/Advent-of-Code-2026",
-      "revision": "4a852d995ce91133d09723e98f9a3c8907d23afc",
-      "latest_jai_change": "2026-12-06T00:22:40+00:00",
-      "source_of_truth": "https://github.com/Sam-Hedges/Advent-of-Code-2026/tree/4a852d995ce91133d09723e98f9a3c8907d23afc",
+      "revision": "d77db86f7e82896331a407eef5b6af1232b0916c",
+      "latest_jai_change": "2026-12-17T10:16:30Z",
+      "source_of_truth": "https://github.com/Sam-Hedges/Advent-of-Code-2026/tree/d77db86f7e82896331a407eef5b6af1232b0916c",
       "selection": "recent-source",
       "file_count": 8
     },
@@ -8495,9 +8495,9 @@
     },
     {
       "repository": "Stuart-Mouse/jai-code-format",
-      "revision": "a88408dfdd09194d804d8dc53af279499aa59521",
-      "latest_jai_change": "2026-12-15T16:08:44-06:00",
-      "source_of_truth": "https://github.com/Stuart-Mouse/jai-code-format/tree/a88408dfdd09194d804d8dc53af279499aa59521",
+      "revision": "eeeecb26eea628574de146297b66a6f797209cd9",
+      "latest_jai_change": "2026-12-16T20:39:33-06:00",
+      "source_of_truth": "https://github.com/Stuart-Mouse/jai-code-format/tree/eeeecb26eea628574de146297b66a6f797209cd9",
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
@@ -9039,11 +9039,11 @@
     },
     {
       "repository": "Grouflon/pluebrint",
-      "revision": "a23c34b9b6ad4daea9a361820f4d5bef421ae6c8",
-      "latest_jai_change": "2026-12-15T13:08:28+01:00",
-      "source_of_truth": "https://github.com/Grouflon/pluebrint/tree/a23c34b9b6ad4daea9a361820f4d5bef421ae6c8",
+      "revision": "614330deebcbd15e61a302bac3316e0b5a05d41e",
+      "latest_jai_change": "2026-12-20T15:41:54+01:00",
+      "source_of_truth": "https://github.com/Grouflon/pluebrint/tree/614330deebcbd15e61a302bac3316e0b5a05d41e",
       "selection": "recent-source",
-      "file_count": 22
+      "file_count": 24
     },
     {
       "repository": "Grouflon/yae-bootstrap",
@@ -9066,19 +9066,19 @@
     },
     {
       "repository": "jai-toolbox/opengl",
-      "revision": "f71b43b984e4d9b7e820ffcfbddc604097330476",
-      "latest_jai_change": "2026-12-12T01:35:22-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/opengl/tree/f71b43b984e4d9b7e820ffcfbddc604097330476",
+      "revision": "2553db213bc35ed6c2282b332da851a578b1d394",
+      "latest_jai_change": "2026-12-18T21:59:52-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/opengl/tree/2553db213bc35ed6c2282b332da851a578b1d394",
       "selection": "recent-source",
       "file_count": 261
     },
     {
       "repository": "loochio/wheel",
-      "revision": "581f29a81ee11a3a9301223ad9050c2a5d62dbf4",
-      "latest_jai_change": "2026-12-10T09:47:01+01:00",
-      "source_of_truth": "https://github.com/loochio/wheel/tree/581f29a81ee11a3a9301223ad9050c2a5d62dbf4",
+      "revision": "84dae1d1b821694745320fb253081e424aaa82d1",
+      "latest_jai_change": "2026-12-17T05:41:35+01:00",
+      "source_of_truth": "https://github.com/loochio/wheel/tree/84dae1d1b821694745320fb253081e424aaa82d1",
       "selection": "recent-source",
-      "file_count": 1174
+      "file_count": 1173
     },
     {
       "repository": "max3a3/WGPU-jai-examples",
@@ -9098,9 +9098,9 @@
     },
     {
       "repository": "NullDonut/img_proc",
-      "revision": "4efc771bd689f9efa9480d59a9074ec989726793",
-      "latest_jai_change": "2026-12-05T13:18:40Z",
-      "source_of_truth": "https://github.com/NullDonut/img_proc/tree/4efc771bd689f9efa9480d59a9074ec989726793",
+      "revision": "314ac53ab54f23595852f9cbf251505620f3f8a1",
+      "latest_jai_change": "2026-12-18T14:17:50Z",
+      "source_of_truth": "https://github.com/NullDonut/img_proc/tree/314ac53ab54f23595852f9cbf251505620f3f8a1",
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
@@ -9341,9 +9341,9 @@
     },
     {
       "repository": "AkifSahn/jaiui",
-      "revision": "31cd8132724633a8d33dd32f24356b04eef76356",
-      "latest_jai_change": "2026-12-14T15:18:03+03:00",
-      "source_of_truth": "https://github.com/AkifSahn/jaiui/tree/31cd8132724633a8d33dd32f24356b04eef76356",
+      "revision": "212d6657c3ddd24f2f9d197005f675f840182eb9",
+      "latest_jai_change": "2026-12-18T23:34:32+03:00",
+      "source_of_truth": "https://github.com/AkifSahn/jaiui/tree/212d6657c3ddd24f2f9d197005f675f840182eb9",
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
@@ -9449,6 +9449,31 @@
       "cases": [
         {"id": "mano-heartview-build", "disabled": "needs-native-lib: build.jai:55 compiles the shaders with `dxc`, which the sandbox does not have.", "path": "Mano-Liaoyan--jai/projects/heartview/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "mano-demo-build", "path": "Mano-Liaoyan--jai/projects/demo/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
+      ]
+    },
+    {
+      "repository": "commrade-goad/xidle",
+      "revision": "aa2f2783064a635e0a915263a70955de1bf774ca",
+      "latest_jai_change": "2026-12-18T17:18:03Z",
+      "source_of_truth": "https://github.com/commrade-goad/xidle/tree/aa2f2783064a635e0a915263a70955de1bf774ca",
+      "selection": "recent-source",
+      "file_count": 11,
+      "cases": [
+        {"id": "recent-xidle-main", "path": "commrade-goad--xidle/src/main.jai", "mode": "check", "review": "pending", "only": ["linux-x64", "linux-arm64"], "only_reason": "binds the X11 and D-Bus system libraries, which only Linux provides"}
+      ]
+    },
+    {
+      "repository": "nathany/jai-examples",
+      "revision": "d717e10ff10ee745df6efd5e7cd5f678f8857005",
+      "latest_jai_change": "2026-12-18T16:40:56-06:00",
+      "source_of_truth": "https://github.com/nathany/jai-examples/tree/d717e10ff10ee745df6efd5e7cd5f678f8857005",
+      "selection": "recent-source",
+      "file_count": 22,
+      "cases": [
+        {"id": "inventory-jai-examples-four-gig", "path": "nathany--jai-examples/bad_code/numbers/four_gig/four_gig.jai", "mode": "check", "review": "pending"},
+        {"id": "inventory-jai-examples-type-mismatch", "path": "nathany--jai-examples/bad_code/numbers/type_mismatch/type_mismatch.jai", "mode": "check", "review": "pending"},
+        {"id": "inventory-jai-examples-uaf", "path": "nathany--jai-examples/bad_code/memory/uaf/uaf.jai", "mode": "check", "review": "pending"},
+        {"id": "inventory-jai-examples-leak", "path": "nathany--jai-examples/bad_code/memory/leak/leak.jai", "mode": "check", "review": "pending"}
       ]
     }
   ]
