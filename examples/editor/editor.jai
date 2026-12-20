@@ -34,6 +34,7 @@ Re :: #import "Extensions/Regex";
 #load "semantic.jai";
 #load "native.jai";
 #load "files.jai";
+#load "hover.jai";
 #load "ui.jai";
 
 // Where a document's caret is, for the status line.
@@ -148,6 +149,7 @@ Editor :: struct {
     rename_open: bool; // the rename prompt is showing at the caret
     rename_field: Text_Edit; // the new name being typed
     rename_popup: Popup;
+    mouse_hover: Mouse_Hover; // what the pointer rests on
     hover_popup: Popup; // the hover text and the completion list, as popups at the caret
     completion_popup: Popup;
     hover_version: int;
@@ -236,6 +238,7 @@ close_editor :: (ed: *Editor) {
     free_json(*ed.completions);
     free(*ed.completion_filter);
     free(*ed.rename_field);
+    free_mouse_hover(ed);
     array_free(ed.completion_shown);
 
     if ed.watcher_initialized deinit(*ed.watcher);

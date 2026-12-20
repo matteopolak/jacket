@@ -59,7 +59,7 @@ read_text :: (path: string) -> string {
     return text;
 }
 
-// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `terminal` or `prompt`.
+// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `hover`, `completion`, `rename`, `mouse-hover`, `terminal` or `prompt`.
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     if state == "palette" {
         open_palette(ed);
@@ -87,6 +87,22 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         step(ui);
         set_search_query(ed, "request");
         step(ui);
+    } else if state == "mouse-hover" {
+        doc := active_document(ed);
+        text := contents(*doc.edit);
+        at := find_index_from_left(text, "request_path");
+        pos := Lsp.position(text, at);
+
+        doc.diagnostics, _ = from_json(Json_Value, tprint("[{\"range\":{\"start\":{\"line\":%,\"character\":%},\"end\":{\"line\":%,\"character\":%}},\"severity\":1,\"message\":\"request_path is declared twice\"},{\"range\":{\"start\":{\"line\":%,\"character\":%},\"end\":{\"line\":%,\"character\":%}},\"severity\":2,\"message\":\"unused procedure\"}]", pos.line, pos.character, pos.line, pos.character + 12, pos.line, pos.character, pos.line, pos.character + 12));
+        bump(doc.diagnostics_rev);
+
+        for 1..3 step(ui);
+
+        word := text_range_rect(ui, find_role(ui, .TEXT_EDITOR), at, at + 12);
+
+        send_mouse_move(ui, word.x + word.w / 2, word.y + word.h / 2);
+
+        for 1..8 step(ui);
     } else if state == "rename" {
         doc := active_document(ed);
 
@@ -496,6 +512,25 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
         undo_edit(*doc.edit);
         sync_doc(doc);
     }
+
+    // Resting the mouse on a name asks the server too, without moving the caret.
+    clear_language_popup(ed);
+    use_at := find_index_from_left(contents(*doc.edit), "identity(7)");
+    word := text_range_rect(ui, find_role(ui, .TEXT_EDITOR), use_at, use_at + 8);
+    caret_before := doc.edit.cursor;
+
+    send_mouse_move(ui, word.x + word.w / 2, word.y + word.h / 2);
+
+    for 0..399 {
+        step(ui);
+        if ed.mouse_hover.text.count break;
+        sleep_milliseconds(10);
+    }
+
+    check(contains(ed.mouse_hover.text, "identity") && doc.edit.cursor == caret_before, "mouse hover shows the server's text and leaves the caret");
+    close_mouse_hover(ed);
+    send_mouse_move(ui, 5, 5);
+    step(ui);
 
     // Rename a symbol through the server: the prompt takes the new name and every use changes in one undo step.
     clear_language_popup(ed);

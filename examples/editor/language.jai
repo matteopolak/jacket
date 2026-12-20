@@ -152,6 +152,15 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         return;
     }
 
+    // The answer to a hover the mouse asked for: it only needs the text to be the same.
+    if pending.method == "textDocument/hover" && pending.id != 0 && pending.id == ed.mouse_hover.request {
+        hovered := find_document(ed, ed.mouse_hover.doc_id);
+
+        if hovered && Lsp.uri(hovered.path) == pending.uri && hovered.edit.buffer.version == pending.version mouse_hover_reply(ed, result);
+
+        return;
+    }
+
     doc := active_document(ed);
     if !doc || Lsp.uri(doc.path) != pending.uri || doc.edit.buffer.version != pending.version || doc.edit.cursor != pending.cursor return;
 

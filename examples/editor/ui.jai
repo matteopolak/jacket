@@ -419,6 +419,8 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
 
     if event.kind != .KEY || event.repeat return false;
 
+    close_mouse_hover(ed);
+
     if primary_held(event.mods) {
         if event.key == {
             case cast(Key_Code) #char "S";
@@ -848,6 +850,7 @@ build_pane :: (ed: *Editor) {
     watch.ed = ed;
     node.on_input = .{ watched_input, watch };
     node.all_buttons = true;
+    node.wants_hover = true;
 
     effect(pane, pane_marks);
     effect(pane, popup_guard);
@@ -875,6 +878,9 @@ Input_Watch :: struct {
 
 watched_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     watch := cast(*Input_Watch) data;
+
+    if event.kind == .MOUSE_MOVE && !ui.input.mouse_down && event.button != .RIGHT mouse_moved(watch.ed, watch.doc, node);
+    else if event.kind == .MOUSE_DOWN || event.kind == .SCROLL close_mouse_hover(watch.ed);
 
     // The right button opens the text's menu; the widget never sees it.
     if event.kind == .MOUSE_DOWN && event.button == .RIGHT {

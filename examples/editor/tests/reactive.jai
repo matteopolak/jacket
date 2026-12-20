@@ -649,3 +649,72 @@ polling_the_watcher_repaints_nothing :: (t: *Test) {
         expect(ui.timers.count > 0, "the next poll is armed");
     }
 } @test
+
+resting_the_mouse_on_a_word_shows_its_diagnostics_and_moving_off_hides_them :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha beta gamma\nsecond line\n");
+    ui := headless(.{ width = 900, height = 600, system_fonts = true });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    click(*ui, find_label(*ui, "file a.txt"));
+    frame(*ui);
+    frame(*ui);
+
+    doc := active_document(*ed);
+
+    // An error on "beta" (bytes 6 to 10) and a warning on the same range.
+    doc.diagnostics, _ = from_json(Json_Value, "[{\"range\":{\"start\":{\"line\":0,\"character\":6},\"end\":{\"line\":0,\"character\":10}},\"severity\":1,\"message\":\"no such name\"},{\"range\":{\"start\":{\"line\":0,\"character\":6},\"end\":{\"line\":0,\"character\":10}},\"severity\":2,\"message\":\"unused\"}]");
+    bump(doc.diagnostics_rev);
+    frame(*ui);
+    frame(*ui);
+
+    editor := find_role(*ui, .TEXT_EDITOR);
+    word := text_range_rect(*ui, editor, 6, 10);
+
+    send_mouse_move(*ui, word.x + word.w / 2, word.y + word.h / 2);
+    frame(*ui);
+
+    // Not yet: the pointer has to rest.
+    for 1..2 {
+        ui.now += 0.1;
+        frame(*ui);
+    }
+
+    expect(find_label(*ui, "no such name") == null);
+
+    for 1..4 {
+        ui.now += 0.1;
+        frame(*ui);
+    }
+
+    expect(find_label(*ui, "no such name") != null);
+    expect(find_label(*ui, "unused") != null);
+    expect(find_label(*ui, "no such name").rect.y >= word.y + word.h);
+
+    // A step toward the popup is still on the word's side of the gap; far away is not.
+    send_mouse_move(*ui, word.x + word.w / 2, word.y + word.h + 4);
+
+    for 1..3 {
+        ui.now += 0.1;
+        frame(*ui);
+    }
+
+    expect(find_label(*ui, "no such name") != null);
+
+    send_mouse_move(*ui, 700, 400);
+
+    for 1..4 {
+        ui.now += 0.1;
+        frame(*ui);
+    }
+
+    expect(find_label(*ui, "no such name") == null);
+    expect(!is_open(ed.mouse_hover.popup));
+} @test

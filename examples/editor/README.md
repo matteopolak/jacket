@@ -97,6 +97,7 @@ when you rename.
   Terminal, which opens the integrated terminal there.
 - Right-click a tab for Close, Close Others, Close All (tabs with unsaved changes stay open), Copy Path,
   Copy Relative Path and Reveal.
+- Resting the mouse on a word for 0.4 s shows a popup under it with the diagnostics on that range, coloured by severity, and the language server's hover text; moving off the word and the popup hides it. F1 shows the same at the caret.
 - F2 on a name asks `jailsp` whether it can be renamed and shows a prompt at the caret; Enter makes the edits in every file that uses the name. Each file opens in a tab with its edits as one undo step and is not saved. Renaming a file is in the tree's menu.
 - Right-click the text for Cut, Copy, Paste, Select All, Go to Definition, Show Hover, Rename Symbol, Trigger
   Completion, Format Document, Find and the palette.
