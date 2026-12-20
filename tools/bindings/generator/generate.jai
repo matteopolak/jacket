@@ -829,6 +829,14 @@ MODULES :: Module.[
         preamble = "#import \"Android\";\nlibegl :: #library,system \"EGL\"; @native(external)",
     },
     .{
+        name = "Android_GLES",
+        host_sdk = true,
+        bound_paths = .["/usr/include/GLES2/", "/usr/include/KHR/"],
+        headers = .["@sdk/usr/include/GLES2/gl2.h", "@sdk/usr/include/GLES2/gl2ext.h"],
+        library = "libgles2",
+        preamble = "libgles2 :: #library,system \"GLESv2\"; @native(external)",
+    },
+    .{
         name = "macOS",
         host_sdk = true,
         // Types of the kernel and security headers that the CoreFoundation functions take.

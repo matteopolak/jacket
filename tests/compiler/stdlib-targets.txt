@@ -33,6 +33,13 @@ Android/EGL macos-x64: Android/EGL/module.jai: #assert failed: Android/EGL requi
 Android/EGL wasm: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL windows-arm64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
 Android/EGL windows-x64: Android/EGL/module.jai: #assert failed: Android/EGL requires its documented native platform
+Android/GLES linux-arm64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
+Android/GLES linux-x64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
+Android/GLES macos-arm64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
+Android/GLES macos-x64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
+Android/GLES wasm: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
+Android/GLES windows-arm64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
+Android/GLES windows-x64: Android/GLES/module.jai: #assert failed: Android/GLES requires its documented native platform
 Android/Toolchain wasm: Process/module.jai: #assert failed: `OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID` is false
 Autorun android-arm64: Autorun/module.jai: #assert failed: Autorun requires a native Process backend
 Autorun android-x64: Autorun/module.jai: #assert failed: Autorun requires a native Process backend

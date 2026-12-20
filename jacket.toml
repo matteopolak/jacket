@@ -620,7 +620,7 @@ modules = [
 [[doc.group]]
 name = "Platform bindings"
 modules = [
-    "stdlib/Android/AAudio", "stdlib/Android/EGL", "stdlib/Android/Toolchain", "stdlib/Android",
+    "stdlib/Android/AAudio", "stdlib/Android/EGL", "stdlib/Android/GLES", "stdlib/Android/Toolchain", "stdlib/Android",
     "stdlib/Toolchains/Android", "stdlib/Toolchains/iOS", "stdlib/Toolchains/macOS",
     "stdlib/Linux", "stdlib/Windows", "stdlib/macOS", "stdlib/iOS", "stdlib/Objective_C",
     "stdlib/Objective_C/AppKit", "stdlib/POSIX", "stdlib/X11", "stdlib/Metal", "stdlib/Vulkan",

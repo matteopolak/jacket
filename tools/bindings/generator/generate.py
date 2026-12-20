@@ -101,6 +101,7 @@ MODULES = {
     'Android': ['android_ndk'],
     'Android_AAudio': ['android_ndk'],
     'Android_EGL': ['android_ndk'],
+    'Android_GLES': ['android_ndk'],
     'Vulkan': ['vulkan_headers', 'debian_sysroot'],
     'Windows': ['mingw_w64', 'win32metadata'],
     'GL': ['libglvnd', 'opengl_registry', 'egl_registry'],
@@ -236,7 +237,7 @@ ANDROID_CPUS = {
 
 # Android modules read from the NDK sysroot, and the folder of the stdlib each one is written to. The 64-bit
 # CPUs agree on every layout these headers use, so one CPU's headers stand for both.
-ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL'}
+ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL', 'Android_GLES': 'Android/GLES'}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
 HOST_SDK = {'macOS', 'POSIX_macos', 'Metal'}
