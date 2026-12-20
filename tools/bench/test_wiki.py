@@ -365,6 +365,13 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual(data['results']['focus/build/llvm']['lines_per_second']['front end'], 200.0)
         self.assertEqual(data['results']['hello/check']['status'], 'failed')
 
+    def test_a_host_name_is_found_as_a_whole_token_only(self):
+        for host in ('mac', 'Mac', 'mac-mini', 'macbook'):
+            with self.subTest(host=host):
+                labels = {'os': 'macOS 15', 'cpu': 'Apple M-series', 'platform': 'macos-arm64', 'kind': 'macbookpro'}
+                self.assertEqual(wiki_record.leaks(labels, [host]), [])
+                self.assertEqual(len(wiki_record.leaks({'note': f'built on {host.upper()}.'}, [host])), 1)
+
     def test_a_build_another_backend_wrote_is_not_a_result_of_the_one_asked_for(self):
         report = Report('compile', {'repeat': 1, 'warmup': 0}, {'jaic': {}})
         report.results['focus/build/jaic.cranelift'] = Result(

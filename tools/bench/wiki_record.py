@@ -61,6 +61,16 @@ def safely(function) -> str:
         return ''
 
 
+def occurrence(value: str) -> re.Pattern:
+    """A pattern for `value` as a whole token: a host name `macbook` is found in `on macbook` but `mac` is not
+    found in `macOS`, and a user name is not found inside a longer word.
+
+    >>> bool(occurrence('mac').search('macOS')), bool(occurrence('mac').search('an Apple Mac'))
+    (False, True)
+    """
+    return re.compile(r'(?<![A-Za-z0-9])' + re.escape(value) + r'(?![A-Za-z0-9])', re.IGNORECASE)
+
+
 def scrub(text: str, limit: int = 300) -> str:
     """`text` without anything path-like or machine-specific, cut to `limit` characters.
 
@@ -68,7 +78,7 @@ def scrub(text: str, limit: int = 300) -> str:
     'cannot read <path>: denied'
     """
     for value in private_values():
-        text = text.replace(value, '<path>')
+        text = occurrence(value).sub('<path>', text)
     text = PATH_LIKE.sub('<path>', text)
     return text[:limit]
 
@@ -78,7 +88,7 @@ def leaks(data, values: list[str] | None = None) -> list[str]:
     values = private_values() if values is None else values
     found = []
     if isinstance(data, str):
-        found += [f'{value!r} in {data[:60]!r}' for value in values if value.lower() in data.lower()]
+        found += [f'{value!r} in {data[:60]!r}' for value in values if occurrence(value).search(data)]
         if PATH_LIKE.search(data):
             found.append(f'a path in {data[:60]!r}')
     elif isinstance(data, dict):
