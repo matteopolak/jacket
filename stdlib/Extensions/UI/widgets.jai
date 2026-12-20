@@ -385,6 +385,77 @@ checkbox :: (value: *Signal(bool), text: string = "", on_change: Handler = .{}) 
 List_Item_Options :: struct {
     indent: float;
     on_click: Handler;
+    icon: Icon; // drawn before the caption (a file, a folder)
+    icon_color: Color; // alpha 0 is the theme's muted text colour
+    disclosure: Disclosure; // a chevron before the icon, for the rows of a tree
+}
+
+// The chevron of a tree row. `LEAF` keeps its room, so rows with and without children line up.
+//
+// ```jai
+// options := List_Item_Options.{ icon = .FOLDER, disclosure = .CLOSED };
+// assert(options.disclosure == .CLOSED);
+// ```
+Disclosure :: enum u8 {
+    NONE; // no chevron and no room for one
+    LEAF;
+    CLOSED;
+    OPEN;
+}
+
+// Shows another chevron on a row made with `List_Item_Options.disclosure`, such as when its folder opens.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     list_item("src", .{ icon = .FOLDER, disclosure = .CLOSED });
+// });
+// frame(*ui);
+// row := find_label(*ui, "src");
+// set_disclosure(row, .OPEN);
+// frame(*ui);
+// assert(find_label(*ui, "CHEVRON_DOWN") != null);
+// ```
+set_disclosure :: (item: *Node, state: Disclosure) {
+    parts := cast(*List_Item_Parts) item.paint_data;
+    if !parts || !parts.chevron return;
+
+    data := cast(*Icon_Data) parts.chevron.paint_data;
+    kind := disclosure_icon(state);
+
+    if data.kind == kind return;
+
+    data.kind = kind;
+    set_label(parts.chevron, tprint("%", kind));
+    invalidate_paint(parts.chevron);
+}
+
+// Shows another icon (and colour; alpha 0 is the muted text colour) on a row made with `List_Item_Options.icon`,
+// such as an open folder.
+//
+// ```jai
+// ui := headless(.{ width = 200, height = 100 });
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     list_item("src", .{ icon = .FOLDER });
+// });
+// frame(*ui);
+// set_item_icon(find_label(*ui, "src"), .FOLDER_OPEN, icon_tint(.FOLDER_OPEN));
+// frame(*ui);
+// assert(find_label(*ui, "FOLDER_OPEN") != null);
+// ```
+set_item_icon :: (item: *Node, kind: Icon, color: Color = .{}) {
+    parts := cast(*List_Item_Parts) item.paint_data;
+    if !parts || !parts.icon return;
+
+    data := cast(*Icon_Data) parts.icon.paint_data;
+
+    data.kind = kind;
+    data.options.color = color;
+    data.options.muted = color.a == 0;
+    set_label(parts.icon, tprint("%", kind));
+    invalidate_paint(parts.icon);
 }
 
 // A row of text that is never selected.
@@ -987,7 +1058,56 @@ Text_Bind :: struct {
     text: (data: *void) -> string;
 }
 
+List_Item_Parts :: struct {
+    chevron: *Node;
+    icon: *Node;
+}
+
+disclosure_icon :: (state: Disclosure) -> Icon {
+    if state == {
+        case .CLOSED; return .CHEVRON_RIGHT;
+        case .OPEN; return .CHEVRON_DOWN;
+        case; return .NONE;
+    }
+}
+
+// A row with an icon: the row is a container of the chevron, the icon and the caption.
+icon_list_item :: (text: string, selected: Flag, options: List_Item_Options) -> *Node {
+    node := begin_container(.HORIZONTAL, .LIST_ITEM, .{ align = .CENTER });
+
+    defer end_container(context.ui);
+
+    node.pointer = true;
+    node.animated = true;
+    node.on_click = options.on_click;
+    set_label(node, text);
+
+    look := scoped_new(List_Item_Look);
+    look.selected = selected;
+    look.indent = options.indent;
+    look.container = true;
+    bind(node, look, list_item_look);
+
+    parts := scoped_new(List_Item_Parts);
+
+    node.paint_data = parts;
+
+    if options.disclosure != .NONE {
+        parts.chevron = icon(disclosure_icon(options.disclosure), .{ size = theme().icon_size, muted = true });
+    }
+
+    if options.icon != .NONE {
+        parts.icon = icon(options.icon, .{ size = theme().control_size - 1, color = options.icon_color, muted = options.icon_color.a == 0 });
+    }
+
+    label(text);
+
+    return node;
+}
+
 list_item_node :: (text: string, selected: Flag, options: List_Item_Options) -> *Node {
+    if options.icon != .NONE || options.disclosure != .NONE return icon_list_item(text, selected, options);
+
     node := widget(.TEXT, .LIST_ITEM, .{});
 
     set_text(node, text);
@@ -1081,6 +1201,7 @@ Button_Look :: struct {
 List_Item_Look :: struct {
     selected: Flag;
     indent: float;
+    container: bool; // an icon row: the caption is its own node
 }
 
 Tab_Look :: struct {
@@ -1271,8 +1392,11 @@ list_item_look :: (look: *List_Item_Look, node: *Node) {
         style.outline_offset = 0;
     }
 
+    if look.container style.gap = t.gap - 2;
+
     set_style(node, style);
-    set_text_style(node, .{ size = t.font_size, color = t.text });
+    if !look.container set_text_style(node, .{ size = t.font_size, color = t.text });
+
     set_value(node, ifx selected then "selected" else "");
 }
 

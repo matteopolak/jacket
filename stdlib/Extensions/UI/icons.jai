@@ -118,6 +118,93 @@ Icon :: enum u8 {
     KEYBOARD;
 }
 
+// The colour the editors give an icon of a kind of file or thing: folders gold, scripts violet, images orange. Other icons
+// get the theme's muted text colour.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// push_ui(*ui);
+// assert(icon_tint(.FOLDER) == icon_tint(.FOLDER_OPEN));
+// assert(icon_tint(.FILE) == theme().text_muted);
+// pop_ui();
+// ```
+icon_tint :: (kind: Icon) -> Color {
+    if kind == {
+        case .FOLDER; #through;
+        case .FOLDER_OPEN; return to_linear(hex(0xE9C46AFF));
+        case .SCENE; return to_linear(hex(0x9AB8FFFF));
+        case .PREFAB; return to_linear(hex(0x5B9BFFFF));
+        case .MESH; #through;
+        case .MATERIAL; return to_linear(hex(0x8FD3FFFF));
+        case .IMAGE; return to_linear(hex(0xFF9F6BFF));
+        case .SHADER; return to_linear(hex(0x6BE3D2FF));
+        case .WAVEFORM; return to_linear(hex(0xF29CD0FF));
+        case .ANIMATION_CLIP; return to_linear(hex(0xFFC857FF));
+        case .SCRIPT; return to_linear(hex(0xC9A0FFFF));
+        case; return theme().text_muted;
+    }
+}
+
+// The icon for a file or folder by its name: source code is braces, images a texture, audio a waveform, fonts a glyph,
+// shaders a shader, other text and data a page, anything else a blank page.
+//
+// - name: the file's name or path; only the extension counts.
+// - directory: the name is a folder.
+// - open: with `directory`, show it open.
+//
+// ```jai
+// assert(file_icon("main.jai") == .SCRIPT);
+// assert(file_icon("logo.PNG") == .IMAGE);
+// assert(file_icon("notes.txt") == .FILE);
+// assert(file_icon("a.bin") == .FILE_BLANK);
+// assert(file_icon("src", true) == .FOLDER);
+// assert(file_icon("src", true, true) == .FOLDER_OPEN);
+// ```
+file_icon :: (name: string, directory := false, open := false) -> Icon {
+    if directory return ifx open then Icon.FOLDER_OPEN else .FOLDER;
+
+    dot := -1;
+
+    if !name.count return .FILE_BLANK;
+
+    for < name {
+        if it == #char "." || it == #char "/" || it == #char "\\" {
+            dot = it_index;
+            break;
+        }
+    }
+
+    if dot < 0 || name[dot] != #char "." return .FILE_BLANK;
+
+    extension := string.{ name.count - dot - 1, name.data + dot + 1 };
+    lowered: [8] u8;
+
+    if extension.count > lowered.count return .FILE_BLANK;
+
+    for extension {
+        lowered[it_index] = ifx it >= #char "A" && it <= #char "Z" then it + 32 else it;
+    }
+
+    kind := string.{ extension.count, lowered.data };
+
+    for SCRIPT_EXTENSIONS if kind == it return .SCRIPT;
+    for IMAGE_EXTENSIONS if kind == it return .IMAGE;
+    for AUDIO_EXTENSIONS if kind == it return .WAVEFORM;
+    for FONT_EXTENSIONS if kind == it return .FONT;
+    for SHADER_EXTENSIONS if kind == it return .SHADER;
+    for TEXT_EXTENSIONS if kind == it return .FILE;
+
+    return .FILE_BLANK;
+}
+
+SCRIPT_EXTENSIONS :: string.["jai", "rs", "c", "h", "cc", "cpp", "hpp", "cs", "go", "py", "js", "ts", "tsx", "jsx", "java", "kt", "swift", "rb", "lua", "sh", "zig", "ps1"];
+IMAGE_EXTENSIONS :: string.["png", "jpg", "jpeg", "gif", "bmp", "tga", "webp", "ico", "svg", "hdr"];
+AUDIO_EXTENSIONS :: string.["wav", "mp3", "ogg", "flac", "aac", "m4a"];
+FONT_EXTENSIONS :: string.["ttf", "otf", "woff", "woff2"];
+SHADER_EXTENSIONS :: string.["wgsl", "glsl", "hlsl", "vert", "frag", "comp", "metal"];
+TEXT_EXTENSIONS :: string.["txt", "md", "json", "toml", "yaml", "yml", "xml", "html", "css", "csv", "ini", "cfg", "lock", "log"];
+
 // Options for the `icon` widget.
 //
 // ```jai

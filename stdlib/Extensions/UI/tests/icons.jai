@@ -238,4 +238,50 @@
         expect_equal(find_label(*ui, "Scene").children.count, find_label(*ui, "Plain").children.count + 1);
         expect(find_label(*ui, "Scene").children[0].role == .ICON);
     } @test
+
+    list_items_can_carry_an_icon_and_a_chevron :: () {
+        ui := headless(.{ width = 300, height = 100 });
+
+        defer free(*ui);
+
+        mount(*ui, *ui, (u: *UI_State) {
+            list_item("src", true, .{ icon = .FOLDER, icon_color = icon_tint(.FOLDER), disclosure = .CLOSED });
+            list_item("main.jai", false, .{ icon = .SCRIPT, disclosure = .LEAF });
+            list_item("plain");
+        });
+        frame(*ui);
+
+        row := find_label(*ui, "src");
+
+        expect_equal(row.value, "selected");
+        expect_equal(row.children.count, 3);
+        expect(row.children[0].role == .ICON);
+        expect_equal(find_label(*ui, "main.jai").value, "");
+        expect_equal(find_label(*ui, "plain").children.count, 0);
+
+        // Both rows have a chevron's room, so their captions line up.
+        expect_equal(find_label(*ui, "main.jai").children[2].rect.x, row.children[2].rect.x);
+
+        set_disclosure(row, .OPEN);
+        set_item_icon(row, .FOLDER_OPEN, icon_tint(.FOLDER_OPEN));
+        frame(*ui);
+
+        expect(find_label(*ui, "CHEVRON_DOWN") != null);
+        expect(find_label(*ui, "FOLDER_OPEN") != null);
+    } @test
+
+    file_icons_follow_the_extension :: () {
+        expect(file_icon("main.jai") == .SCRIPT);
+        expect(file_icon("dir/Logo.PNG") == .IMAGE);
+        expect(file_icon("a.wav") == .WAVEFORM);
+        expect(file_icon("a.ttf") == .FONT);
+        expect(file_icon("a.wgsl") == .SHADER);
+        expect(file_icon("notes.txt") == .FILE);
+        expect(file_icon("Makefile") == .FILE_BLANK);
+        expect(file_icon("dir.d/Makefile") == .FILE_BLANK);
+        expect(file_icon("a.verylongextension") == .FILE_BLANK);
+        expect(file_icon("") == .FILE_BLANK);
+        expect(file_icon("src", true) == .FOLDER);
+        expect(file_icon("src", true, true) == .FOLDER_OPEN);
+    } @test
 }

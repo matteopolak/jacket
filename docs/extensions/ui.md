@@ -161,9 +161,13 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 - `dropdown(choices, selected)` is a combo box over a `Signal(int)`.
 - `tooltip(node, text)` shows after the pointer rests on the node for `TOOLTIP_DELAY_SECONDS` of the UI's clock. A newline starts a new line, and a line wider than `TOOLTIP_MAX_WIDTH` wraps at spaces. Tests advance `ui.now` instead of sleeping.
 
+## Command palette
+
+`command_palette(ui, commands, options)` opens a field over a list of `Palette_Command` (`label`, `shortcut`, `icon`, `on_run`). Typing keeps the commands whose label holds the typed letters in order (`palette_match`), Up and Down move the highlight, Enter or a click runs it after the palette closes, and Escape or a click outside closes it. `Palette_Options` sets the prompt, the number of lines and a close handler.
+
 ## Icons
 
-`Icon` is a set of vector icons: tools, entity and component kinds, file types, actions and console levels. They are strokes and polygons, not images or fonts, so they stay crisp at any scale. `icon(kind, .{size, color, muted})` is a widget, `draw_icon(ui, kind, rect, color)` draws one from a `paint` proc, and `Button_Options.icon`, `Tab_Options.icon` and `Menu_Entry.icon` take one. A new icon is an `Icon` value and a case in `paint_icon` (`icons.jai`).
+`Icon` is a set of vector icons: tools, entity and component kinds, file types, actions and console levels. They are strokes and polygons, not images or fonts, so they stay crisp at any scale. `icon(kind, .{size, color, muted})` is a widget, `draw_icon(ui, kind, rect, color)` draws one from a `paint` proc, and `Button_Options.icon`, `Tab_Options.icon`, `List_Item_Options.icon` and `Menu_Entry.icon` take one. `file_icon(name, directory, open)` picks the icon for a file or folder by extension and `icon_tint(kind)` gives the colour the editors use for it. A tree row also takes `List_Item_Options.disclosure` for a chevron; `set_disclosure` and `set_item_icon` change both after the row exists. A new icon is an `Icon` value and a case in `paint_icon` (`icons.jai`).
 
 ## Drawing shapes
 

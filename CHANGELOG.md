@@ -6,6 +6,10 @@ Incremental builds in plain folders.
 
 ### Added
 
+#### Standard library
+
+- `Extensions/UI` has `command_palette`, tree rows with icons and chevrons (`List_Item_Options.icon`, `disclosure`), `file_icon` and `icon_tint`.
+
 #### Tools and editors
 
 - `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.

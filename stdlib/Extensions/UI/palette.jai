@@ -1,0 +1,269 @@
+// The command palette: a text field over a list of commands that narrows as you type. Arrow keys move the highlight, Enter
+// runs it, Escape or a click outside closes it. A program lists its commands, opens the palette from a shortcut and
+// leaves the rest to it.
+
+// One line of a command palette.
+//
+// ```jai
+// command := Palette_Command.{ label = "Save", shortcut = "Ctrl+S", icon = .SAVE };
+// assert(command.label == "Save");
+// ```
+Palette_Command :: struct {
+    label: string;
+    shortcut: string; // shown right-aligned and muted; it is only text, the app handles the keys
+    icon: Icon;
+    on_run: Handler; // runs after the palette closes
+}
+
+// Options for `command_palette`.
+//
+// ```jai
+// options := Palette_Options.{ placeholder = "Go to file" };
+// assert(options.lines == 10);
+// ```
+Palette_Options :: struct {
+    placeholder: string = "Type a command";
+    lines: int = 10; // how many matches show at once
+    width: float = 480;
+    top: float = 48; // the distance from the top of the window
+    on_close: Handler; // runs once when the palette closes, whether or not a command ran
+}
+
+// Whether the letters of `query` appear in `text` in order, ignoring case and spaces: "sv as" finds "Save As".
+//
+// ```jai
+// assert(palette_match("Save As", "svas"));
+// assert(palette_match("Save As", "SAVE a"));
+// assert(!palette_match("Save As", "sa vv"));
+// assert(palette_match("anything", ""));
+// ```
+palette_match :: (text: string, query: string) -> bool {
+    at := 0;
+
+    for query {
+        if it == #char " " continue;
+
+        found := false;
+
+        while at < text.count {
+            c := text[at];
+
+            at += 1;
+
+            if lower_ascii(c) == lower_ascii(it) {
+                found = true;
+                break;
+            }
+        }
+
+        if !found return false;
+    }
+
+    return true;
+}
+
+// Open a command palette over the window, with its field focused.
+//
+// - ui: the UI to open it in.
+// - commands: the choices, in the order they list. The labels and shortcuts are copied; the handlers' data must outlive
+//   the palette.
+// - options: the prompt, the number of lines and the close handler.
+//
+// ```jai
+// ui := headless(.{ width = 800, height = 600 });
+// defer free(*ui);
+// frame(*ui);
+// ran := 0;
+// commands: [2] Palette_Command = .[
+//     .{ label = "Open File", on_run = handler(*ran, (n: *int) {
+//         n.* += 1;
+//     }) },
+//     .{ label = "Save File", on_run = handler(*ran, (n: *int) {
+//         n.* += 10;
+//     }) },
+// ];
+// palette := command_palette(*ui, commands);
+// frame(*ui);
+// assert(find_label(*ui, "Save File") != null);
+// send_text(*ui, "sav");
+// frame(*ui);
+// assert(find_label(*ui, "Open File") == null);
+// send_key(*ui, .ENTER);
+// frame(*ui);
+// assert(ran == 10 && !is_open(palette));
+// ```
+command_palette :: (ui: *UI_State, commands: [] Palette_Command, options: Palette_Options = .{}) -> Popup {
+    request: Palette_Request;
+    request.commands = commands;
+    request.options = options;
+
+    popup_options: Popup_Options;
+    popup_options.placement = .AT_POINT;
+    popup_options.on_close = options.on_close;
+    popup_options.style = .{ padding = 8, width = options.width };
+
+    anchor := UI_Rect.{ max((ui.size.x - options.width) / 2, 0), options.top, options.width, 0 };
+    overlay := open_overlay(ui, anchor, .POPUP, .POPUP, popup_options, *request, build_palette);
+
+    return .{ ui, overlay.id };
+}
+
+#scope_file
+
+Palette_Request :: struct {
+    commands: [] Palette_Command;
+    options: Palette_Options;
+}
+
+Palette_State :: struct {
+    ui: *UI_State;
+    overlay: u64;
+    commands: [..] Palette_Command;
+    query: Text_Edit;
+    shown: [..] int; // indexes into `commands`, at most `lines` of them
+    lines: int;
+    selected: *Signal(int);
+    revision: *Signal(int); // the list was made again
+}
+
+Palette_Row :: struct {
+    state: *Palette_State;
+    command: int;
+    position: int;
+}
+
+lower_ascii :: (c: u8) -> u8 {
+    return ifx c >= #char "A" && c <= #char "Z" then c + 32 else c;
+}
+
+build_palette :: (data: *void, overlay: *Overlay) {
+    request := cast(*Palette_Request) data;
+
+    state := scoped_new(Palette_State);
+    state.ui = overlay.ui;
+    state.overlay = overlay.id;
+    state.lines = max(request.options.lines, 1);
+    state.selected = signal(0);
+    state.revision = signal(0);
+    overlay.keys = .{ palette_key, state };
+
+    for request.commands {
+        copy := it;
+        copy.label = copy_string(it.label);
+        copy.shortcut = copy_string(it.shortcut);
+        array_add(*state.commands, copy);
+    }
+
+    on_cleanup(state, (state: *Palette_State) {
+        for state.commands {
+            free(it.label.data);
+            free(it.shortcut.data);
+        }
+
+        array_free(state.commands);
+        array_free(state.shown);
+        free(*state.query);
+    });
+
+    refilter(state);
+
+    for column(.{ gap = 6 }) {
+        field := text_field(*state.query, .{ placeholder = request.options.placeholder, on_change = handler(state, (state: *Palette_State) {
+            set(state.selected, 0);
+            refilter(state);
+        }) });
+
+        focus_node(overlay.ui, field);
+
+        each(state, (state: *Palette_State) -> int {
+            get(state.revision);
+            return state.shown.count;
+        }, (state: *Palette_State, index: int) -> u64 {
+            return cast(u64) state.shown[index] * 64 + cast(u64) index;
+        }, palette_row);
+    }
+}
+
+palette_row :: (state: *Palette_State, item: *Each_Item) {
+    row := scoped_new(Palette_Row);
+    row.state = state;
+    row.position = cast(int) (item.key % 64);
+    row.command = cast(int) (item.key / 64);
+
+    command := state.commands[row.command];
+    line := begin_container(.HORIZONTAL, .MENU_ITEM, .{ gap = 8, align = .CENTER, padding_x = 8, padding_y = theme().item_padding + 1, radius = theme().radius_small });
+
+    line.pointer = true;
+    line.on_click = handler(row, (row: *Palette_Row) {
+        set(row.state.selected, row.position);
+        run_selected(row.state);
+    });
+
+    set_label(line, command.label);
+
+    bind(line, row, (row: *Palette_Row, line: *Node) {
+        style := line.style;
+        chosen := get(row.state.selected) == row.position;
+
+        style.background = ifx chosen then with_alpha(theme().accent, 0.18) else with_alpha(theme().surface_hover, 0.9 * interaction_of(line).hover_t);
+        set_style(line, style);
+        set_value(line, ifx chosen then "selected" else "");
+    });
+
+    line.animated = true;
+
+    if command.icon != .NONE icon(command.icon, .{ size = theme().control_size - 1, muted = true });
+
+    label(command.label, .{ grow = 1 });
+    if command.shortcut.count label(command.shortcut, .{ muted = true, size = theme().font_size - 1 });
+
+    end_container(context.ui);
+}
+
+// Lists the commands that match the query, the first `lines` of them.
+refilter :: (state: *Palette_State) {
+    state.shown.count = 0;
+
+    for state.commands {
+        if state.shown.count >= state.lines break;
+        if palette_match(it.label, contents(*state.query)) array_add(*state.shown, it_index);
+    }
+
+    if peek(state.selected) >= state.shown.count set(state.selected, max(state.shown.count - 1, 0));
+
+    set(state.revision, peek(state.revision) + 1);
+}
+
+run_selected :: (state: *Palette_State) {
+    at := peek(state.selected);
+    if at < 0 || at >= state.shown.count return;
+
+    command := state.commands[state.shown[at]];
+    overlay := find_overlay(state.ui, state.overlay);
+
+    if overlay close_overlay(overlay);
+    if command.on_run.proc command.on_run.proc(command.on_run.data);
+}
+
+palette_key :: (data: *void, overlay: *Overlay, event: Input_Event) -> bool {
+    state := cast(*Palette_State) data;
+
+    if event.kind != .KEY return false;
+
+    if event.key == .ENTER {
+        run_selected(state);
+        return true;
+    }
+
+    if event.key == .ARROW_DOWN {
+        set(state.selected, min(peek(state.selected) + 1, state.shown.count - 1));
+        return true;
+    }
+
+    if event.key == .ARROW_UP {
+        set(state.selected, max(peek(state.selected) - 1, 0));
+        return true;
+    }
+
+    return false;
+}
