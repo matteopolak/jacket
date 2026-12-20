@@ -2,6 +2,17 @@
 
 #scope_export
 
+// Runs the bytes a program wrote through the escape sequence parser, drawing them on `g`. A sequence may be split
+// across calls.
+//
+// ```jai
+// #import "Extensions/Terminal";
+//
+// g := make_grid(6, 1);
+// defer free_grid(*g);
+// feed(*g, "ab\x1b[1;1HX");
+// assert(g.cells[0].code == 88 && g.cells[1].code == 98); // X and b
+// ```
 feed :: (g: *Grid, bytes: string) {
     Vt.vt_feed(*g.parser, bytes, terminal_action, g);
 }
@@ -219,6 +230,16 @@ repair_row :: (g: *Grid, y: int) {
 
 #scope_export
 
+// The colour of entry `index` in the 256 colour palette as 0xRRGGBB: the 16 named colours, the 6x6x6 colour cube, then
+// 24 greys. An index outside 0 to 255 is clamped.
+//
+// ```jai
+// #import "Extensions/Terminal";
+//
+// assert(palette(15) == 0xffffff);
+// assert(palette(196) == 0xff0000);
+// assert(palette(1000) == palette(255));
+// ```
 palette :: (index: int) -> u32 {
     basic := u32.[0x161a22, 0xbf616a, 0xa3be8c, 0xebcb8b, 0x81a1c1, 0xb48ead, 0x88c0d0, 0xd8dee9, 0x4c566a, 0xff6b6b, 0xb5e48c, 0xffdf80, 0x99c1f1, 0xd0a5db, 0xa4e5e0, 0xffffff];
     i := clamp(index, 0, 255);

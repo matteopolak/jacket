@@ -2,6 +2,15 @@
 
 #scope_export
 
+// A blank screen of `cols` by `rows` cells with the cursor at the top left. Both must be positive.
+//
+// ```jai
+// #import "Extensions/Terminal";
+//
+// g := make_grid(80, 24);
+// defer free_grid(*g);
+// assert(g.cols == 80 && g.rows == 24);
+// ```
 make_grid :: (cols: int, rows: int) -> Grid {
     assert(cols > 0 && rows > 0);
     g := Grid.{ cols = cols, rows = rows, bottom = rows - 1 };
@@ -16,6 +25,15 @@ make_grid :: (cols: int, rows: int) -> Grid {
 
 #scope_export
 
+// Releases the cells, scrollback, queued replies and title of `g` and leaves it empty.
+//
+// ```jai
+// #import "Extensions/Terminal";
+//
+// g := make_grid(4, 2);
+// free_grid(*g);
+// assert(g.cells.count == 0);
+// ```
 free_grid :: (g: *Grid) {
     array_free(g.cells);
     array_free(g.saved);
@@ -108,6 +126,17 @@ put_code :: (g: *Grid, code: u32) {
 
 #scope_export
 
+// Changes the screen to `cols` by `rows`, keeping the cells that still fit. A wide character cut by the new right
+// edge becomes blank.
+//
+// ```jai
+// #import "Extensions/Terminal";
+//
+// g := make_grid(4, 2);
+// defer free_grid(*g);
+// resize_grid(*g, 8, 3);
+// assert(g.cols == 8 && g.rows == 3);
+// ```
 resize_grid :: (g: *Grid, cols: int, rows: int) {
     if cols == g.cols && rows == g.rows return;
 
@@ -145,6 +174,19 @@ resize_grid :: (g: *Grid, cols: int, rows: int) {
 
 #scope_export
 
+// The text of one screen row, one character per cell (the trailing half of a wide character adds none). The caller
+// frees it.
+//
+// ```jai
+// #import "Extensions/Terminal";
+//
+// g := make_grid(4, 1);
+// defer free_grid(*g);
+// feed(*g, "ab");
+// text := row_text(*g, 0);
+// defer free(text);
+// assert(text == "ab  ");
+// ```
 row_text :: (g: *Grid, row: int) -> string {
     b: String_Builder;
 

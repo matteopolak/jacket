@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "a terminal needs a pseudoterminal, which wasm does not have")
 // Sessions on a real pseudoterminal (a pseudoconsole on Windows): output reaches the grid, input and resizes reach the child,
 // and a session can start in a folder.
 #import "Basic";

@@ -21,6 +21,8 @@
 // assert(begins_with(text, "hi"));
 // ```
 
+// test: skip_on(.WASM, reason = "a terminal needs a pseudoterminal, which wasm does not have")
+
 #scope_module
 
 #import "Basic";
@@ -36,6 +38,7 @@ Vt :: #import "Extensions/Vt";
 
 #scope_export
 
+// How a cell is drawn: its colours as 0xRRGGBB and the text styles the escape sequences switch on.
 Attr :: struct {
     fg: u32 = 0xd8dee9;
     bg: u32 = 0x161a22;
@@ -45,12 +48,15 @@ Attr :: struct {
     inverse: bool;
 }
 
+// One character position on the screen.
 Cell :: struct {
     code: u32 = 32;
     width: int = 1; // 0 is the trailing half of a wide glyph
     attr: Attr;
 }
 
+// The screen a parser fills: `rows` lines of `cols` cells, the cursor, the scrollback and the modes the program has
+// set. Make one with [make_grid] and release it with [free_grid].
 Grid :: struct {
     cols: int;
     rows: int;

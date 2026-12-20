@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "a terminal needs a pseudoterminal, which wasm does not have")
 #import "Basic";
 #import "String";
 #import "Extensions/Testing";
