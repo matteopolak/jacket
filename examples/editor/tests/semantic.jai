@@ -330,3 +330,32 @@ refresh_asks_again_and_is_answered :: (t: *Test) {
     expect(!queued(*ed, "semanticTokens/full\""));
 
 } @test
+
+the_ready_status_names_the_server_and_lists_no_shortcuts :: (t: *Test) {
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        ed.language.running = false;
+        destroy(*ed.language.mutex);
+
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    semantic_fixture(t, *ui, *ed);
+
+    init(*ed.language.mutex);
+    ed.language.running = true;
+
+    id := Lsp.request(*ed.language, "initialize", "{}");
+    reply, error := from_json(Json_Value, tprint("{\"jsonrpc\":\"2.0\",\"id\":%,\"result\":{\"capabilities\":{}}}", id));
+
+    defer free_json(*reply);
+    expect(error.kind == .NONE);
+
+    receive_language(*ed, *reply);
+
+    expect(ed.language.ready);
+    expect_equal(peek(ed.status), "jailsp ready");
+} @test

@@ -537,7 +537,7 @@ save_document :: (ed: *Editor) -> bool {
     if !doc return false;
 
     if !doc.path.count {
-        set_status(ed, "Open a path with Cmd+O first");
+        set_status(ed, "This file has no path to save to");
         return false;
     }
 

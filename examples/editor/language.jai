@@ -142,7 +142,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
 
         Lsp.send(*ed.language, "initialized", "{}");
         ed.language.ready = true;
-        set_status(ed, "jailsp ready | F1 hover, F12 definition, Alt+Left back, Ctrl+Space completion, Ctrl+Shift+F format");
+        set_status(ed, "jailsp ready");
 
         return;
     }
