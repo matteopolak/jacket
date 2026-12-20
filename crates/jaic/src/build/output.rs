@@ -187,6 +187,7 @@ pub(super) fn write_now(
 
             return match objects {
                 Ok(o) => {
+                    crate::progress::output_written(settings.is_optimized());
                     let mut strings: Vec<Vec<u8>> = Vec::new();
 
                     for list in [&o.objects, &o.system_libraries, &o.user_libraries] {

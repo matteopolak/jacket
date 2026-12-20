@@ -345,3 +345,53 @@ fn the_verdict_names_the_optimization_of_the_workspace_that_wrote_the_output() {
     assert!(text.contains("+ built optimized in "), "{text}");
     assert!(!text.contains("[unoptimized]"), "{text}");
 }
+
+/// The same when the build file links the objects itself (`use_custom_link_command`).
+#[cfg(unix)]
+#[test]
+fn the_verdict_names_the_optimization_of_a_workspace_linked_by_the_build_file() {
+    let dir = TempDir::new("build-status-custom-link");
+
+    std::fs::write(
+        dir.join("build.jai"),
+        r#"#import "Basic";
+#import "Compiler";
+#import "Process";
+#run {
+    set_build_options_dc(.{ do_output = false });
+    w := compiler_create_workspace("program");
+    options := get_build_options(w);
+    options.output_executable_name = "program";
+    options.use_custom_link_command = true;
+    set_optimization(*options, .VERY_OPTIMIZED);
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_file("main.jai", w);
+    while true {
+        message := compiler_wait_for_message();
+        if message.kind == .PHASE {
+            phase := cast(*Message_Phase) message;
+            if phase.phase == .READY_FOR_CUSTOM_LINK_COMMAND {
+                args: [..] string;
+                array_add(*args, "cc", "-o", phase.executable_name);
+                array_add(*args, ..phase.compiler_generated_object_files);
+                array_add(*args, ..phase.system_libraries);
+                array_add(*args, ..phase.user_libraries);
+                result := run_command(..args);
+                phase.linker_exit_code = result.exit_code;
+                compiler_custom_link_command_is_complete(w);
+            }
+        }
+        if message.kind == .COMPLETE break;
+    }
+    compiler_end_intercept(w);
+}
+"#,
+    )
+    .unwrap();
+    std::fs::write(dir.join("main.jai"), HELLO).unwrap();
+    let output = jaic(&dir, Some("plain"), &["build.jai"]);
+    let text = String::from_utf8_lossy(&output.stderr);
+
+    assert!(text.contains("+ built optimized in "), "{text}");
+}
