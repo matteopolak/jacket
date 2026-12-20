@@ -87,7 +87,7 @@ Status goes to standard error. Every command that reports progress follows one g
 - **Header:** bold `❯ name`, then dim meta: the target and jaic version for a build, `test · 4 tests · 8 threads` for `jacket test`, `bench · baseline main` for `jacket bench`, `new program` for `jacket new`.
 - **Rows:** indented two spaces, a dim label (`created`, `next`, `output`, `running`) and a plain value. A build shows a row per phase as it finishes ([jaic's output](cli.md#output)).
 - **Live line:** the last line on a terminal, redrawn in place: a spinner, what is running and the seconds so far.
-- **Verdict:** replaces the live line: `✓ built debug [unoptimized] in 0.76 s`, or `× failed in front end after 0.11 s  1 error · 1 warning`. Diagnostics print after it.
+- **Verdict:** replaces the live line: `✓ built debug [unoptimized] in 0.76 s` (`built optimized` when the output written was optimized, including by a build file's own options), or `× failed in front end after 0.11 s  1 error · 1 warning`. Diagnostics print after it.
 
 ```text
 ❯ hello  new program

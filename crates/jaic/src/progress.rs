@@ -194,6 +194,22 @@ pub fn procedure_checked() {
     }
 }
 
+/// The last output written: 0 none, 1 unoptimized, 2 optimized.
+static WRITTEN: AtomicU8 = AtomicU8::new(0);
+
+/// An output was written, optimized or not. The verdict names the last one written.
+pub fn output_written(optimized: bool) {
+    WRITTEN.store(1 + u8::from(optimized), Ordering::Relaxed);
+}
+
+/// Whether the last output written was optimized; `None` when none was written.
+pub fn written_optimized() -> Option<bool> {
+    match WRITTEN.load(Ordering::Relaxed) {
+        0 => None,
+        level => Some(level == 2),
+    }
+}
+
 /// The machine code about to be generated is optimized.
 pub fn set_optimized(optimized: bool) {
     OPTIMIZED.store(optimized, Ordering::Relaxed);

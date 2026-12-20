@@ -326,3 +326,22 @@ fn live_status_steps_aside_for_a_child_process() {
 
     assert_eq!(without_erasing(shown), "from child", "{text:?}");
 }
+
+/// The verdict names the build that wrote the output: a workspace the build file made and
+/// optimized is optimized, whatever the command line asked for.
+#[test]
+fn the_verdict_names_the_optimization_of_the_workspace_that_wrote_the_output() {
+    let dir = TempDir::new("build-status-workspace-optimized");
+
+    std::fs::write(
+        dir.join("build.jai"),
+        "#import \"Compiler\";\nbuild :: () {\n    set_build_options_dc(.{ do_output = false });\n    w := compiler_create_workspace(\"program\");\n    options := get_build_options(w);\n    options.output_executable_name = \"program\";\n    set_optimization(*options, .VERY_OPTIMIZED);\n    set_build_options(options, w);\n    add_build_file(\"main.jai\", w);\n}\n#run build();\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("main.jai"), HELLO).unwrap();
+    let output = jaic(&dir, Some("plain"), &["build.jai"]);
+    let text = String::from_utf8_lossy(&output.stderr);
+
+    assert!(text.contains("+ built optimized in "), "{text}");
+    assert!(!text.contains("[unoptimized]"), "{text}");
+}

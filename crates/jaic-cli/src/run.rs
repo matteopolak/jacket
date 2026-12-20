@@ -415,6 +415,10 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
             let code = write_program(&mut compiler, &cli, &path, settings, created);
 
             if code == ExitCode::SUCCESS {
+                // The output that was written says what the build was: a metaprogram's
+                // workspace sets its own options.
+                let optimized = jaic::progress::written_optimized().unwrap_or(optimized);
+
                 if optimized {
                     jaic::progress::finish("built", "optimized", "");
                 } else {

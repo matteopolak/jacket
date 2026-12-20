@@ -234,7 +234,10 @@ pub(super) fn write_now(
     };
 
     match &written {
-        Ok(()) => Workspaces::note_output_written(shared, id),
+        Ok(()) => {
+            crate::progress::output_written(settings.is_optimized());
+            Workspaces::note_output_written(shared, id);
+        }
         Err(message) => (shared.borrow_mut().env.report)(
             ReportSeverity::Error,
             &format!("error: writing {}: {message}", output.display()),

@@ -178,6 +178,7 @@ pub(super) fn build(
     }
 
     backend.write_output(&mut compiler.out.program, &settings, &output)?;
+    jaic::progress::output_written(settings.is_optimized());
 
     if cli.verbose {
         eprintln!("jaic: wrote {}", shown(&output));

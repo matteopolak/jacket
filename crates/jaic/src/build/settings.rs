@@ -74,6 +74,14 @@ pub struct BuildSettings {
 }
 
 impl BuildSettings {
+    /// Whether the program is built with optimization on.
+    pub fn is_optimized(&self) -> bool {
+        !matches!(
+            self.optimization,
+            BitcodeOptimization::O0 | BitcodeOptimization::Unset
+        )
+    }
+
     /// The value a metaprogram gave the `llvm_options` switch `flag` (`LlvmEnableLoopUnrolling`...).
     pub fn llvm_switch(&self, flag: WorkspaceFlag) -> Option<bool> {
         self.llvm_switches
