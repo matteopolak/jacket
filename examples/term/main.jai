@@ -4,6 +4,7 @@
 #import "String";
 #import "Extensions/UI";
 #import "Extensions/Font";
+Color_Space :: #import "Extensions/Color";
 Args :: #import "Extensions/Args";
 #load "terminal.jai";
 #load "smoke.jai";

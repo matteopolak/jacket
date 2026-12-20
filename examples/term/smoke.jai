@@ -54,7 +54,13 @@ smoke :: (frame_path: string) {
                 check(image.pixels.count == 500 * 240 * 4, "GPU readback size");
                 at := (170 * 500 + 300) * 4;
 
-                check(image.pixels[at] == 17 && image.pixels[at + 1] == 17 && image.pixels[at + 2] == 17, "GPU blank cell background pixel");
+                // A blank cell takes the panel the terminal sits in.
+                push_ui(*ui);
+                panel := Color_Space.to_srgba8(theme().panel);
+
+                pop_ui();
+
+                check(image.pixels[at] == panel.r && image.pixels[at + 1] == panel.g && image.pixels[at + 2] == panel.b, "GPU blank cell background pixel");
                 check(write_screenshot(*ui, frame_path), "write offscreen PNG");
             }
         }
