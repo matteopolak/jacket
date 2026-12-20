@@ -59,7 +59,7 @@ read_text :: (path: string) -> string {
     return text;
 }
 
-// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find` or `prompt`.
+// Put the editor in a state worth a picture: `palette`, `tree-menu`, `tab-menu`, `text-menu`, `file-menu`, `find`, `terminal` or `prompt`.
 show_state :: (ui: *UI_State, ed: *Editor, state: string) {
     if state == "palette" {
         open_palette(ed);
@@ -87,16 +87,26 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         step(ui);
         set_search_query(ed, "request");
         step(ui);
+    } else if state == "terminal" {
+        show_terminal(ed, ed.root);
+
+        for 1..60 {
+            step(ui);
+            sleep_milliseconds(15);
+        }
+
+        Term.send_input(*ed.terminal, "ls\r");
+
+        for 1..40 {
+            step(ui);
+            sleep_milliseconds(15);
+        }
     } else if state == "prompt" {
         set_target(ed, ed.root, true);
         begin_new_entry(ed, false);
     }
 
     for 1..3 step(ui);
-
-    node := find_label(ui, "Ln 1, Col 1");
-    if node print("DEBUGLABEL rect=% natural=% text=%\n", node.rect, node.natural, node.text);
-    else print("DEBUGLABEL none\n");
 }
 
 run_smoke :: (gpu_frame: bool = false) {
@@ -281,6 +291,10 @@ run_smoke :: (gpu_frame: bool = false) {
         } else shown_file = hello;
 
         open_editor(*shown, *gpu, shown_root, shown_file, language = false);
+
+        // The picture's session must not write the user's settings.
+        free(shown.config_file.data);
+        shown.config_file = "";
         mount(*gpu, *shown, build);
 
         // A few frames: the widgets that appear with a document are built by the frame after it opens.

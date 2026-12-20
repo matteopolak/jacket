@@ -420,3 +420,59 @@ tab_menu_closes_the_other_tabs_that_are_saved :: (t: *Test) {
     expect_equal(ed.docs[1].name, "c.txt");
     expect_equal(active_document(*ed).name, "c.txt");
 } @test
+
+#if OS == .MACOS || OS == .LINUX {
+    open_in_terminal_starts_a_shell_in_the_folder_and_shows_its_output :: (t: *Test) {
+        root := temp_dir(t);
+
+        make_directory_if_it_does_not_exist(tprint("%/sub", root));
+        ui := headless(.{ width = 900, height = 600 });
+        ed: Editor;
+
+        defer {
+            free(*ui);
+            close_editor(*ed);
+        }
+
+        mounted(*ui, *ed, root);
+        expect(!dock_is_open(ed.dock, "terminal"));
+
+        set_target(*ed, tprint("%/sub", root), true);
+        open_terminal_here(*ed);
+        frame(*ui);
+
+        expect(dock_is_open(ed.dock, "terminal"));
+        expect(ed.terminal_started);
+        expect(find_label(*ui, "terminal") != null);
+
+        Term.send_input(*ed.terminal, "printf 'at:%s\\n' \"$(basename \"$PWD\")\"\r");
+
+        found := false;
+
+        for 1..300 {
+            ui.now += 0.1;
+            frame(*ui);
+
+            for row: 0..ed.terminal.grid.rows - 1 {
+                text := Term.row_text(*ed.terminal.grid, row);
+
+                if Str.contains(text, "at:sub") found = true;
+
+                free(text.data);
+            }
+
+            if found break;
+
+            sleep_milliseconds(10);
+        }
+
+        expect(found);
+
+        // A second use moves the running shell instead of starting another.
+        shell := ed.terminal.pty.pid;
+
+        set_target(*ed, root, true);
+        open_terminal_here(*ed);
+        expect_equal(ed.terminal.pty.pid, shell);
+    } @test
+}

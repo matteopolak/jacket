@@ -41,6 +41,7 @@ Use Cmd on macOS and Ctrl on Windows/Linux unless stated otherwise.
 | Alt+Left | Return from definition (one saved location) |
 | Ctrl+Space | Open completion choices |
 | Shift+P | Command palette |
+| Ctrl+` | Show or hide the terminal |
 | F2 | Rename the open file |
 | Escape | Dismiss popup, palette or path prompt |
 
@@ -66,7 +67,7 @@ when you rename.
   the configuration; View > Reset Layout restores it.
 - Right-click a file or folder in the tree for Open, New File, New Folder, Rename, Delete (moves to the
   trash on macOS and Linux), Copy Path, Copy Relative Path, Reveal in Finder / File Explorer and Open in
-  Terminal (macOS and Windows).
+  Terminal, which opens the integrated terminal there.
 - Right-click a tab for Close, Close Others, Close All (tabs with unsaved changes stay open), Copy Path,
   Copy Relative Path and Reveal.
 - Right-click the text for Cut, Copy, Paste, Select All, Go to Definition, Show Hover, Trigger
@@ -74,6 +75,9 @@ when you rename.
 - The command palette (Shift+P with Cmd or Ctrl) lists every command with its shortcut; typing keeps the
   commands whose letters appear in order.
 - Problems lists the diagnostics of every open file; a click moves the caret there.
+- The terminal is a bottom pane with a shell in the project folder (`$SHELL`, `%COMSPEC%` on Windows), on a real
+  pseudoterminal through `Extensions/Terminal`. The activity bar button, Ctrl+` and the palette toggle it; its
+  shell is started on first use and a second "Open in Terminal" changes the running shell to that folder.
 
 Opening a folder replaces the file tree and watcher, retaining tabs. Save As writes successfully
 before changing identity, rejects another tab's canonical path, and closes/reopens its LSP URI.

@@ -22,12 +22,23 @@ build :: (ed: *Editor) {
     dock_pane(ed.dock, "files", "Files", ed, build_files_pane);
     dock_pane(ed.dock, "editor", "Editor", ed, build_editor_pane);
     dock_pane(ed.dock, "problems", "Problems", ed, build_problems_pane);
+    dock_pane(ed.dock, "terminal", "Terminal", ed, build_terminal_pane);
     dock_central(ed.dock, "editor");
 
     // The sidebar and the editor are one pane in their group: the sidebar has its own header, and the editor shows
     // only its document tabs.
     dock_hide_header(ed.dock, "files");
     dock_hide_header(ed.dock, "editor");
+
+    // The layout is set before the panes are shown, so a pane that is closed is never built.
+    layout := ed.config.layout;
+
+    if !layout.count || dock_load(ed.dock, layout).count dock_load(ed.dock, DEFAULT_LAYOUT);
+
+    // A layout lists the panes it shows; the problems pane stays closed unless the layout had it.
+    for id: string.["problems", "terminal"] {
+        if !Str.contains(layout, tprint("\"%\"", id)) dock_close_pane(ed.dock, id);
+    }
 
     for column(.{ grow = 1 }) {
         build_title_bar(ed);
@@ -47,13 +58,6 @@ build :: (ed: *Editor) {
         build_status_bar(ed);
     }
 
-    layout := ed.config.layout;
-
-    if !layout.count || dock_load(ed.dock, layout).count dock_load(ed.dock, DEFAULT_LAYOUT);
-
-    // A layout lists the panes it shows; the problems pane stays closed unless the layout had it.
-    if !Str.contains(layout, "\"problems\"") dock_close_pane(ed.dock, "problems");
-
     // Diagnostics appearing open the problems pane.
     ed.problems_shown = problem_total(ed);
 
@@ -66,6 +70,32 @@ build :: (ed: *Editor) {
     });
 }
 
+ctrl_name_backtick :: () -> string {
+    return "Ctrl+`";
+}
+
+// Show the terminal, or hide it when it is shown. A first use starts a shell in the project folder.
+toggle_terminal :: (ed: *Editor) {
+    if dock_is_open(ed.dock, "terminal") {
+        dock_close_pane(ed.dock, "terminal");
+        return;
+    }
+
+    show_terminal(ed, ed.root);
+}
+
+// What the terminal pane shows: the shell's screen. The shell starts when the pane first opens.
+build_terminal_pane :: (ed: *Editor) {
+    ensure_terminal(ed, ed.root);
+
+    if !ed.terminal_started return;
+
+    terminal_view(*ed.terminal, .{ on_exit = handler(ed, (ed: *Editor) {
+        ed.terminal_ended = true;
+        dock_close_pane(ed.dock, "terminal");
+    }) });
+}
+
 // Show a pane in the bottom panel: beside the panes already there, or under the editor.
 show_panel :: (ed: *Editor, id: string) {
     if dock_is_open(ed.dock, id) {
@@ -73,7 +103,7 @@ show_panel :: (ed: *Editor, id: string) {
         return;
     }
 
-    for other: string.["problems"] {
+    for other: string.["problems", "terminal"] {
         if other != id && dock_is_open(ed.dock, other) {
             dock_move(ed.dock, id, other, .CENTER);
             dock_select(ed.dock, id);
@@ -111,6 +141,7 @@ build_activity_bar :: (ed: *Editor) {
         button("", .{ variant = .SUBTLE, icon = .WARNING, tooltip = "Problems", on_click = handler(ed, (ed: *Editor) {
             toggle_pane(ed, "problems");
         }) });
+        button("", .{ variant = .SUBTLE, icon = .TERMINAL, tooltip = tprint("Terminal (%)", ctrl_name_backtick()), on_click = handler(ed, toggle_terminal) });
     }
 }
 
@@ -650,7 +681,7 @@ open_tree_menu :: (ed: *Editor) {
     array_add(*entries, .{ label = "Copy Relative Path", on_select = handler(ed, copy_target_relative_path) });
     array_add(*entries, menu_separator());
     array_add(*entries, .{ label = reveal_label(), icon = .EXTERNAL_LINK, on_select = handler(ed, reveal_target) });
-    array_add(*entries, .{ label = "Open in Terminal", enabled = can_open_terminal(), on_select = handler(ed, open_terminal_here) });
+    array_add(*entries, .{ label = "Open in Terminal", on_select = handler(ed, open_terminal_here) });
 
     context_menu(ed.ui, entries, .{ min_width = 200 });
 }

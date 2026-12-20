@@ -18,6 +18,7 @@ Incremental builds in plain folders.
 
 #### Tools and editors
 
+- The Jacket editor example has an integrated terminal panel.
 - The Jacket editor example looks like the engine editor: docked panes, activity bar, file icons, command palette, context menus.
 - `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.
 - Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.

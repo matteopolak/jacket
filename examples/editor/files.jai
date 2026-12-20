@@ -193,27 +193,71 @@ reveal_target :: (ed: *Editor) {
     if result.status == .NOT_STARTED set_status(ed, "Could not start the file manager");
 }
 
-// Whether a terminal can be opened for the target on this system.
-can_open_terminal :: () -> bool {
-    #if OS == .MACOS || OS == .WINDOWS return true;
-    else return false;
-}
-
-// Open the system's terminal in the target's folder.
+// Open the integrated terminal in the target's folder: a shell that is already running changes to it, and none starts one.
 open_terminal_here :: (ed: *Editor) {
     folder := target_folder(ed);
 
-    #if OS == .MACOS {
-        result := System.run("open", "-a", "Terminal", folder, timeout_ms = 5000);
-    } else #if OS == .WINDOWS {
-        result := System.run("cmd", "/c", "start", "cmd.exe", "/k", tprint("cd /d \"%\"", replace_slashes(folder)), timeout_ms = 5000);
+    show_terminal(ed, folder);
+}
+
+// The shell the terminal runs: `$SHELL`, or `%COMSPEC%` on Windows.
+terminal_shell :: () -> string {
+    #if OS == .WINDOWS {
+        shell := environment_variable("COMSPEC");
+
+        return ifx shell.count then shell else "cmd.exe";
     } else {
-        return;
+        shell := environment_variable("SHELL");
+
+        return ifx shell.count then shell else "/bin/sh";
+    }
+}
+
+// Make sure a shell is running: start one in `folder` when there is none, or when the last one exited. Returns whether
+// it was started now.
+ensure_terminal :: (ed: *Editor, folder: string) -> bool {
+    if ed.terminal_started && ed.terminal_ended {
+        Term.close_session(*ed.terminal);
+        ed.terminal_started = false;
     }
 
-    defer System.free_run(*result);
+    if ed.terminal_started return false;
 
-    if result.status == .NOT_STARTED set_status(ed, "Could not start the terminal");
+    ed.terminal_ended = false;
+
+    if !Term.start_session(*ed.terminal, terminal_shell(), "", 80, 24, folder) {
+        set_status(ed, "Could not start a terminal");
+        return false;
+    }
+
+    ed.terminal_started = true;
+
+    return true;
+}
+
+// Show the terminal pane, starting a shell in `folder` when none is running and otherwise moving the running one there.
+show_terminal :: (ed: *Editor, folder: string) {
+    started := ensure_terminal(ed, folder);
+
+    if ed.terminal_started && !started && folder.count {
+        #if OS == .WINDOWS Term.send_input(*ed.terminal, tprint("cd /d \"%\"\r", replace_slashes(folder)));
+        else Term.send_input(*ed.terminal, tprint("cd '%'\r", replace_single_quotes(folder)));
+    }
+
+    show_panel(ed, "terminal");
+}
+
+// `text` for inside single quotes in a shell: each quote becomes close, escaped quote, reopen.
+replace_single_quotes :: (text: string) -> string {
+    b: String_Builder;
+    b.allocator = temp;
+
+    for text {
+        if it == #char "'" append(*b, "'\\''");
+        else append(*b, string.{ 1, *it });
+    }
+
+    return builder_to_string(*b,, temp);
 }
 
 replace_slashes :: (path: string) -> string {

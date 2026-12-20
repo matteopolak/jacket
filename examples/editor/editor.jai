@@ -21,6 +21,7 @@
 #import "Extensions/Text_Buffer";
 
 Lsp :: #import,dir "lsp";
+Term :: #import "Extensions/Terminal";
 Str :: #import "String";
 Fmt :: #import "Extensions/Jai_Format";
 
@@ -120,6 +121,9 @@ Editor :: struct {
     trash_folder: string; // where deleted files go; empty is the system's trash (tests name a folder)
     menu_actions: [32] Menu_Action; // what the menu bar's items of the native model run
     palette_runs: [EDITOR_COMMANDS.count] Palette_Run;
+    terminal: Term.Session; // the integrated terminal's shell and screen
+    terminal_started: bool;
+    terminal_ended: bool; // its shell exited: the next use starts another
     problems_shown: int; // how many diagnostics there were when the problems pane last looked
     problems: [..] Problem; // the diagnostics of every open document, listed for the problems pane
 
@@ -238,6 +242,8 @@ close_editor :: (ed: *Editor) {
     }
 
     array_free(ed.problems);
+    if ed.terminal_started Term.close_session(*ed.terminal);
+
     free(ed.target_path.data);
     free(*ed.search_query);
     free(*ed.quick_open_path);
