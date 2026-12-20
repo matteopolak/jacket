@@ -22,6 +22,7 @@ import sys
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
+from generators import exact_math as em
 
 SEED = 20240612
 GRID = [k / 20 for k in range(21)]
@@ -49,23 +50,23 @@ def out_bounce(x):
 
 def power_family(p):
     def easy_in(x):
-        return x**p
+        return em.power(x, p)
 
     def easy_out(x):
-        return 1 - (1 - x) ** p
+        return 1 - em.power(1 - x, p)
 
     def easy_in_out(x):
-        return 2 ** (p - 1) * x**p if x < 0.5 else 1 - (-2 * x + 2) ** p / 2
+        return em.power(2.0, p - 1) * em.power(x, p) if x < 0.5 else 1 - em.power(-2 * x + 2, p) / 2
 
     return easy_in, easy_out, easy_in_out
 
 
 def expo_in(x):
-    return 0 if x == 0 else 2 ** (10 * x - 10)
+    return 0 if x == 0 else em.exp2(10 * x - 10)
 
 
 def expo_out(x):
-    return 1 if x == 1 else 1 - 2 ** (-10 * x)
+    return 1 if x == 1 else 1 - em.exp2(-10 * x)
 
 
 def expo_in_out(x):
@@ -73,43 +74,43 @@ def expo_in_out(x):
         return 0
     if x == 1:
         return 1
-    return 2 ** (20 * x - 10) / 2 if x < 0.5 else (2 - 2 ** (-20 * x + 10)) / 2
+    return em.exp2(20 * x - 10) / 2 if x < 0.5 else (2 - em.exp2(-20 * x + 10)) / 2
 
 
 def elastic_in(x):
     if x in (0, 1):
         return x
-    return -(2 ** (10 * x - 10)) * math.sin((x * 10 - 10.75) * C4)
+    return -em.exp2(10 * x - 10) * em.sin((x * 10 - 10.75) * C4)
 
 
 def elastic_out(x):
     if x in (0, 1):
         return x
-    return 2 ** (-10 * x) * math.sin((x * 10 - 0.75) * C4) + 1
+    return em.exp2(-10 * x) * em.sin((x * 10 - 0.75) * C4) + 1
 
 
 def elastic_in_out(x):
     if x in (0, 1):
         return x
     if x < 0.5:
-        return -(2 ** (20 * x - 10) * math.sin((20 * x - 11.125) * C5)) / 2
-    return 2 ** (-20 * x + 10) * math.sin((20 * x - 11.125) * C5) / 2 + 1
+        return -(em.exp2(20 * x - 10) * em.sin((20 * x - 11.125) * C5)) / 2
+    return em.exp2(-20 * x + 10) * em.sin((20 * x - 11.125) * C5) / 2 + 1
 
 
 CURVES = {
     "linear": lambda x: x,
-    "in_sine": lambda x: 1 - math.cos(x * math.pi / 2),
-    "out_sine": lambda x: math.sin(x * math.pi / 2),
-    "in_out_sine": lambda x: -(math.cos(math.pi * x) - 1) / 2,
+    "in_sine": lambda x: 1 - em.cos(x * math.pi / 2),
+    "out_sine": lambda x: em.sin(x * math.pi / 2),
+    "in_out_sine": lambda x: -(em.cos(math.pi * x) - 1) / 2,
     "in_expo": expo_in,
     "out_expo": expo_out,
     "in_out_expo": expo_in_out,
     "in_circ": lambda x: 1 - math.sqrt(1 - x * x),
-    "out_circ": lambda x: math.sqrt(1 - (x - 1) ** 2),
-    "in_out_circ": lambda x: (1 - math.sqrt(1 - (2 * x) ** 2)) / 2 if x < 0.5 else (math.sqrt(1 - (-2 * x + 2) ** 2) + 1) / 2,
-    "in_back": lambda x: C3 * x**3 - C1 * x * x,
-    "out_back": lambda x: 1 + C3 * (x - 1) ** 3 + C1 * (x - 1) ** 2,
-    "in_out_back": lambda x: ((2 * x) ** 2 * ((C2 + 1) * 2 * x - C2)) / 2 if x < 0.5 else ((2 * x - 2) ** 2 * ((C2 + 1) * (x * 2 - 2) + C2) + 2) / 2,
+    "out_circ": lambda x: math.sqrt(1 - em.power(x - 1, 2)),
+    "in_out_circ": lambda x: (1 - math.sqrt(1 - em.power(2 * x, 2))) / 2 if x < 0.5 else (math.sqrt(1 - em.power(-2 * x + 2, 2)) + 1) / 2,
+    "in_back": lambda x: C3 * em.power(x, 3) - C1 * x * x,
+    "out_back": lambda x: 1 + C3 * em.power(x - 1, 3) + C1 * em.power(x - 1, 2),
+    "in_out_back": lambda x: (em.power(2 * x, 2) * ((C2 + 1) * 2 * x - C2)) / 2 if x < 0.5 else (em.power(2 * x - 2, 2) * ((C2 + 1) * (x * 2 - 2) + C2) + 2) / 2,
     "in_elastic": elastic_in,
     "out_elastic": elastic_out,
     "in_out_elastic": elastic_in_out,
@@ -153,7 +154,7 @@ def bezier(x1, y1, x2, y2, x):
 
     def point(p1, p2, s):
         u = 1 - s
-        return 3 * u * u * s * p1 + 3 * u * s * s * p2 + s**3
+        return 3 * u * u * s * p1 + 3 * u * s * s * p2 + em.power(s, 3)
 
     low, high = 0.0, 1.0
     for _ in range(80):
@@ -223,7 +224,7 @@ def damp_rows(rng):
     for _ in range(40):
         start, target = round(rng.uniform(-50, 50), 3), round(rng.uniform(-50, 50), 3)
         rate, dt = round(rng.uniform(0.5, 20), 3), round(rng.uniform(0.001, 0.5), 4)
-        want = target + (start - target) * math.exp(-rate * dt)
+        want = target + (start - target) * em.exp(-rate * dt)
         rows.append([short(start, 3), short(target, 3), short(rate, 3), short(dt, 4), decimal(want)])
     return rows
 
@@ -237,7 +238,7 @@ def spring_rows(rng):
         t = round(rng.uniform(0.001, 0.6), 4)
         offset = start - target
         carry = velocity + omega * offset
-        decay = math.exp(-omega * t)
+        decay = em.exp(-omega * t)
         position = target + (offset + carry * t) * decay
         speed = (velocity - omega * carry * t) * decay
         rows.append([short(omega, 3), short(start, 3), short(velocity, 3), short(target, 3), short(t, 4), decimal(position), decimal(speed)])

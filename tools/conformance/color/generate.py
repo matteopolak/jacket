@@ -23,6 +23,7 @@ import sys
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
+from generators import exact_math as em
 
 SEED = 20240611
 COUNT = 300
@@ -52,7 +53,7 @@ def decode(byte):
     value = byte / 255
     if value <= 0.04045:
         return value / 12.92
-    return ((value + 0.055) / 1.055) ** 2.4
+    return em.real_power((value + 0.055) / 1.055, 2.4)
 
 
 def multiply(matrix, vector):
@@ -60,7 +61,7 @@ def multiply(matrix, vector):
 
 
 def cube_root(x):
-    return math.copysign(abs(x) ** (1 / 3), x)
+    return em.cbrt(x)
 
 
 def oklab(linear):
@@ -99,8 +100,8 @@ def single(value):
 def row(r, g, b):
     linear = [decode(c) for c in (r, g, b)]
     lab = oklab(linear)
-    chroma = math.hypot(lab[1], lab[2])
-    hue = math.degrees(math.atan2(lab[2], lab[1])) % 360
+    chroma = em.hypot(lab[1], lab[2])
+    hue = math.degrees(em.atan2(lab[2], lab[1])) % 360
     hsl, hsv = hsl_hsv(r / 255, g / 255, b / 255)
     luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
     contrast = 1.05 / (luminance + 0.05)
