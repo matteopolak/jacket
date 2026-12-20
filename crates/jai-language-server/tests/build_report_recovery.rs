@@ -109,3 +109,92 @@ fn an_assertion_in_the_build_program_does_not_outlast_the_edit_back() {
 fn a_report_typed_into_the_build_body_does_not_outlast_the_edit_back() {
     recovers("report-body", &build(1, "compiler_report(\"too new\");"));
 }
+
+fn naming(file: &str) -> String {
+    format!(
+        "#import \"Basic\";\n#import \"Compiler\";\n#run build();\nbuild :: () {{\n    \
+         set_build_options_dc(.{{do_output = false}});\n    w := compiler_create_workspace(\"app\");\n    \
+         options := get_build_options(w);\n    options.output_type = .NO_OUTPUT;\n    \
+         set_build_options(options, w);\n    add_build_file(\"{file}\", w);\n}}\n"
+    )
+}
+
+#[test]
+fn a_body_that_names_the_built_file_is_run_again_when_edited() {
+    let first = naming("src/a.jai");
+    let dir = project(
+        "names-file",
+        &[
+            ("build.jai", &first),
+            (
+                "src/a.jai",
+                "#import \"Basic\";\nmain :: () {\n    only_in_a := 1;\n}\n",
+            ),
+            (
+                "src/b.jai",
+                "#import \"Basic\";\nmain :: () {\n    only_in_b := 2;\n}\n",
+            ),
+        ],
+    );
+    let mut s = workspace_session(&dir);
+    let (build_uri, _) = open_from_disk(&mut s, &dir, "build.jai");
+    let (a, _) = open_from_disk(&mut s, &dir, "src/a.jai");
+    let (b, _) = open_from_disk(&mut s, &dir, "src/b.jai");
+    let mentions = |s: &Session, uri: &DocumentUri, name: &str| {
+        shown(s, uri).iter().any(|(_, m)| m.contains(name))
+    };
+
+    assert!(mentions(&s, &a, "only_in_a"));
+    assert!(!mentions(&s, &b, "only_in_b"));
+    replace(&mut s, &build_uri, 2, &naming("src/b.jai"));
+    assert!(mentions(&s, &b, "only_in_b"));
+    assert!(!mentions(&s, &a, "only_in_a"));
+}
+
+fn through_a_constant(file: &str) -> String {
+    naming("FILE").replace("\"FILE\"", "FILE") + &format!("FILE :: \"{file}\";\n")
+}
+
+fn through_a_helper(file: &str) -> String {
+    naming("x").replace("\"x\"", "chosen()")
+        + &format!("chosen :: () -> string {{\n    return \"{file}\";\n}}\n")
+}
+
+fn builds_what_it_names(name: &str, text: &dyn Fn(&str) -> String) {
+    let dir = project(
+        name,
+        &[
+            ("build.jai", &text("src/a.jai")),
+            (
+                "src/a.jai",
+                "#import \"Basic\";\nmain :: () {\n    only_in_a := 1;\n}\n",
+            ),
+            (
+                "src/b.jai",
+                "#import \"Basic\";\nmain :: () {\n    only_in_b := 2;\n}\n",
+            ),
+        ],
+    );
+    let mut s = workspace_session(&dir);
+    let (build_uri, _) = open_from_disk(&mut s, &dir, "build.jai");
+    let (a, _) = open_from_disk(&mut s, &dir, "src/a.jai");
+    let (b, _) = open_from_disk(&mut s, &dir, "src/b.jai");
+    let mentions = |s: &Session, uri: &DocumentUri, name: &str| {
+        shown(s, uri).iter().any(|(_, m)| m.contains(name))
+    };
+
+    assert!(mentions(&s, &a, "only_in_a"));
+    replace(&mut s, &build_uri, 2, &text("src/b.jai"));
+    assert!(mentions(&s, &b, "only_in_b"), "{name}");
+    assert!(!mentions(&s, &a, "only_in_a"), "{name}");
+}
+
+#[test]
+fn a_constant_the_build_reads_is_run_again_when_edited() {
+    builds_what_it_names("names-constant", &through_a_constant);
+}
+
+#[test]
+fn a_procedure_the_build_calls_is_run_again_when_edited() {
+    builds_what_it_names("names-helper", &through_a_helper);
+}
