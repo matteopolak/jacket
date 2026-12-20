@@ -82,6 +82,7 @@ Term :: #import "Extensions/Terminal";
 #load "palette.jai";
 #load "drag.jai";
 #load "layout.jai";
+#load "scrollbar.jai";
 #load "draw.jai";
 #load "icons.jai";
 #load "shapes.jai";

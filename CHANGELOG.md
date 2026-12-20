@@ -9,6 +9,7 @@ Incremental builds in plain folders.
 #### Standard library
 
 - `Extensions/UI` has `tree_view` and `tab_strip`.
+- The `Extensions/UI` text editor has scrollbars that fade, drag and page, with ticks for diagnostics.
 - `Extensions/Desktop` has `wait_for_events`, which sleeps until an event or a timeout.
 - `Extensions/UI` docks can draw panes as rounded panels (`dock_panels`, `dock_surface`) in new theme roles; `mix_color` is public.
 - `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.

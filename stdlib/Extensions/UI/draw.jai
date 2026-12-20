@@ -444,31 +444,14 @@ assemble_node :: (ui: *UI_State, node: *Node, parent_opacity: float) {
 // The thin, rounded, translucent thumb that shows where a scroll container's view sits in its
 // content. It draws over the content's edge and only when the content overflows.
 scroll_thumb :: (ui: *UI_State, node: *Node, opacity: float) {
-    rect := node.rect;
     horizontal := node.axis == .HORIZONTAL;
-
-    view := ifx horizontal then rect.w else rect.h;
     total := ifx horizontal then node.content.x else node.content.y;
-
-    if total <= view + 0.5 || view <= 0 return;
-
     offset := ifx horizontal then node.scroll_x else node.scroll_y;
+    bar := scrollbar_rects(node.rect, !horizontal, total, offset);
 
-    track := view - 8;
-    length := max(track * view / total, 24.0);
-    length = min(length, track);
-    start := 4 + (track - length) * clamp(offset / (total - view), 0, 1);
+    if !bar.shown return;
 
-    thickness := 4.0;
-    thumb: UI_Rect;
-
-    if horizontal thumb = .{ rect.x + start, rect.y + rect.h - thickness - 2, length, thickness };
-    else thumb = .{ rect.x + rect.w - thickness - 2, rect.y + start, thickness, length };
-
-    color := theme().text;
-    color.a *= 0.28;
-
-    array_add(*ui.draw.cmds, faded(Draw_Cmd.{ kind = .RECT, rect = thumb, color = color, radius = thickness / 2 }, opacity));
+    array_add(*ui.draw.cmds, faded(Draw_Cmd.{ kind = .RECT, rect = bar.thumb, color = scrollbar_color(false), radius = SCROLLBAR_THICKNESS / 2 }, opacity));
 }
 
 #scope_export

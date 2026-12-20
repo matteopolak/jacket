@@ -32,6 +32,10 @@ Text_Edit :: struct {
     caret_rect: UI_Rect; // where the caret was last painted, in window points: anchor a popup to it; zero until painted
     caret_time: float64; // the last time the caret moved, so it is solid while moving
     marks: [..] Text_Mark; // ranges drawn with a background or an underline: see `set_marks`
+    wide_version: int = -1; // the buffer version, font and size `wide_width` was measured for
+    wide_font: Font_Id;
+    wide_size: float;
+    wide_width: float; // the width of the longest line
     scope: *Scope; // owns the signals below; made when a widget or a reader first watches this edit
     revision: *Signal(int); // bumped by every change; null until watched
     caret: *Signal(int);
@@ -1172,6 +1176,9 @@ Editor_Data :: struct {
     options: Editor_Options;
     field: bool;
     blink: *Signal(int);
+    bar_rev: *Signal(int); // the scrollbars changed: drawn again, and timed while they fade
+    bars: [2] Scrollbar; // vertical, horizontal
+    watch_until: float64; // keep checking for a scroll until this time
 }
 
 // Tell the editor showing `edit`, if any, that it changed.
@@ -1238,14 +1245,17 @@ edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role) -> *
     data.options = options;
     data.field = role == .TEXT_FIELD;
     data.blink = signal(0);
+    data.bar_rev = signal(0);
 
     node.paint_data = data;
     node.on_input = .{ editor_input, data };
     node.takes_wheel = !data.field;
+    node.wants_hover = !data.field;
 
     bind(node, data, editor_look);
     bind(node, data, editor_value);
     bind(node, data, editor_blink);
+    if !data.field bind(node, data, editor_bars);
 
     return node;
 }
@@ -1311,6 +1321,175 @@ editor_inner :: (ui: *UI_State, data: *Editor_Data, node: *Node) -> inner: UI_Re
     return inner, editor_gutter(ui, data.edit, data.options, style);
 }
 
+// The width of the longest line of `edit` in `style`, measured again only when the text or the font changed.
+editor_text_width :: (ui: *UI_State, edit: *Text_Edit, style: Text_Style) -> float {
+    if edit.wide_version == edit.buffer.version && edit.wide_font == style.font && abs(edit.wide_size - style.size) < 0.001 return edit.wide_width;
+
+    widest := 0;
+    index := 0;
+
+    for line: 0..line_count(*edit.buffer) - 1 {
+        length := line_end(*edit.buffer, line) - line_start(*edit.buffer, line);
+
+        if length > widest {
+            widest = length;
+            index = line;
+        }
+    }
+
+    edit.wide_version = edit.buffer.version;
+    edit.wide_font = style.font;
+    edit.wide_size = style.size;
+    edit.wide_width = ifx widest > 0 then text_width(*ui.text, line_text(*edit.buffer, index), style) else 0.0;
+
+    return edit.wide_width;
+}
+
+// The size of everything an editor scrolls through: the width of the gutter and the longest line, and the height of all lines.
+editor_content :: (ui: *UI_State, edit: *Text_Edit, gutter: float, style: Text_Style, metrics: Font_Metrics) -> width: float, height: float {
+    return gutter + editor_text_width(ui, edit, style) + SCROLL_MARGIN, line_count(*edit.buffer) * metrics.line_height;
+}
+
+// The two scrollbars of an editor over `inner`, the vertical one first. The vertical bar leaves the corner free when the
+// horizontal one shows.
+editor_bar_rects :: (data: *Editor_Data, inner: UI_Rect, content_w: float, content_h: float) -> vertical: Scrollbar_Rects, horizontal: Scrollbar_Rects {
+    edit := data.edit;
+    thin_v := scrollbar_rects(inner, true, content_h, edit.scroll_y);
+    thin_h := scrollbar_rects(inner, false, content_w, edit.scroll_x);
+
+    vertical := scrollbar_rects(inner, true, content_h, edit.scroll_y, ifx data.bars[0].hot || data.bars[0].dragging then SCROLLBAR_THICK else SCROLLBAR_THICKNESS, ifx thin_h.shown then SCROLLBAR_ZONE else 0.0);
+    horizontal := scrollbar_rects(inner, false, content_w, edit.scroll_x, ifx data.bars[1].hot || data.bars[1].dragging then SCROLLBAR_THICK else SCROLLBAR_THICKNESS, ifx thin_v.shown then SCROLLBAR_ZONE else 0.0);
+
+    return vertical, horizontal;
+}
+
+// Show the scrollbars again and keep them timed for a while: a key or the wheel may be about to scroll.
+editor_watch_scroll :: (ui: *UI_State, data: *Editor_Data) {
+    data.watch_until = ui.now + 0.5;
+    set(data.bar_rev, peek(data.bar_rev) + 1);
+}
+
+// Presses, drags and hovering on the scrollbars. Returns whether the event was theirs, so the text does not see it.
+editor_bar_input :: (ui: *UI_State, data: *Editor_Data, event: Input_Event, inner: UI_Rect, gutter: float, style: Text_Style, metrics: Font_Metrics) -> bool {
+    edit := data.edit;
+    content_w, content_h := editor_content(ui, edit, gutter, style, metrics);
+    vertical, horizontal := editor_bar_rects(data, inner, content_w, content_h);
+    x := ui.input.mouse_x;
+    y := ui.input.mouse_y;
+
+    if event.kind == {
+        case .MOUSE_DOWN;
+            if event.button != .LEFT return false;
+
+            page_y := max(inner.h - metrics.line_height, metrics.line_height);
+            page_x := max(inner.w - gutter, 1.0);
+            taken := scrollbar_press(*data.bars[0], vertical, true, x, y, content_h, inner.h, page_y, *edit.scroll_y) || scrollbar_press(*data.bars[1], horizontal, false, x, y, content_w, inner.w, page_x, *edit.scroll_x);
+
+            if !taken return false;
+
+            edit.dragging = false;
+            for *data.bars scrollbar_wake(it, ui.now);
+
+            editor_watch_scroll(ui, data);
+            touch(edit);
+
+            return true;
+        case .MOUSE_MOVE;
+            if data.bars[0].dragging {
+                edit.scroll_y = scrollbar_offset(vertical, true, y, data.bars[0].grab, content_h, inner.h);
+            } else if data.bars[1].dragging {
+                edit.scroll_x = scrollbar_offset(horizontal, false, x, data.bars[1].grab, content_w, inner.w);
+            } else if !ui.input.mouse_down {
+                hot_v := scrollbar_part(vertical, true, x, y) != .NONE;
+                hot_h := scrollbar_part(horizontal, false, x, y) != .NONE;
+
+                if hot_v != data.bars[0].hot || hot_h != data.bars[1].hot set(data.bar_rev, peek(data.bar_rev) + 1);
+
+                return false;
+            } else {
+                return false;
+            }
+
+            for *data.bars scrollbar_wake(it, ui.now);
+
+            editor_watch_scroll(ui, data);
+            touch(edit);
+
+            return true;
+        case .MOUSE_UP;
+            released := data.bars[0].dragging || data.bars[1].dragging;
+
+            for *data.bars it.dragging = false;
+            if released set(data.bar_rev, peek(data.bar_rev) + 1);
+
+            return released;
+        case;
+            return false;
+    }
+}
+
+// Draws the scrollbars over the text, and a tick on the vertical one for each diagnostic.
+editor_draw_bars :: (ui: *UI_State, data: *Editor_Data, node: *Node, inner: UI_Rect, gutter: float, style: Text_Style, metrics: Font_Metrics) {
+    edit := data.edit;
+    content_w, content_h := editor_content(ui, edit, gutter, style, metrics);
+    hovered := interaction_of(node).hovered;
+    offsets := float.[edit.scroll_y, edit.scroll_x];
+
+    // Pass one finds which bar the pointer is on; the thickness it was given decides the strip, so look again with it.
+    vertical, horizontal := editor_bar_rects(data, inner, content_w, content_h);
+
+    data.bars[0].hot = hovered && scrollbar_part(vertical, true, ui.input.mouse_x, ui.input.mouse_y) != .NONE;
+    data.bars[1].hot = hovered && scrollbar_part(horizontal, false, ui.input.mouse_x, ui.input.mouse_y) != .NONE;
+    vertical, horizontal = editor_bar_rects(data, inner, content_w, content_h);
+
+    for *bar, i: data.bars {
+        if abs(offsets[i] - bar.seen) > 0.001 {
+            bar.seen = offsets[i];
+            scrollbar_wake(bar, ui.now);
+        }
+
+        if bar.hot || bar.dragging scrollbar_wake(bar, ui.now);
+    }
+
+    if vertical.shown {
+        along := vertical.track.h - 2 * SCROLLBAR_END;
+        edge := inner.x + inner.w - SCROLLBAR_MARGIN - 3;
+        last := -1000.0;
+
+        // Diagnostics stay on the bar when it has faded: they are the reason to look at it.
+        for mark: edit.marks {
+            if !mark.underline continue;
+
+            y := vertical.track.y + SCROLLBAR_END + along * line_of_offset(*edit.buffer, mark.start) * metrics.line_height / content_h;
+            if y - last < 2 continue;
+
+            last = y;
+            color := mark.color;
+            color.a = 1;
+            draw_rect(ui, .{ edge, y, 3, 2 }, color);
+        }
+    }
+
+    draw_scrollbar(ui, vertical, data.bars[0].hot, scrollbar_strength(*data.bars[0], ui.now));
+    draw_scrollbar(ui, horizontal, data.bars[1].hot, scrollbar_strength(*data.bars[1], ui.now));
+}
+
+// While a scrollbar is showing or fading, or a scroll may be coming, draw again every few frames; then stop.
+editor_bars :: (data: *Editor_Data, node: *Node) {
+    ui := node.ui;
+
+    get(data.bar_rev);
+
+    live := max(data.watch_until, max(scrollbar_done(*data.bars[0]), scrollbar_done(*data.bars[1])));
+    if data.bars[0].hot || data.bars[1].hot || data.bars[0].dragging || data.bars[1].dragging live = ui.now + 1;
+
+    if ui.now >= live return;
+
+    after(0.033, handler(data, (data: *Editor_Data) {
+        set(data.bar_rev, peek(data.bar_rev) + 1);
+    }));
+}
+
 editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     data := cast(*Editor_Data) raw;
     edit := data.edit;
@@ -1318,6 +1497,11 @@ editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     style := editor_text_style(ui, options);
     metrics := font_metrics(*ui.text, style.font, style.size);
     inner, gutter := editor_inner(ui, data, node);
+
+    if !data.field {
+        if editor_bar_input(ui, data, event, inner, gutter, style, metrics) return;
+        if event.kind == .KEY || event.kind == .TEXT || event.kind == .COMMAND editor_watch_scroll(ui, data);
+    }
 
     if event.kind == {
         case .KEY; #through;
@@ -1361,8 +1545,11 @@ editor_input :: (raw: *void, ui: *UI_State, node: *Node, event: Input_Event) {
             edit.dragging = false;
         case .SCROLL;
             if !data.field {
-                edit.scroll_y = max(edit.scroll_y + event.dy, 0);
-                edit.scroll_x = max(edit.scroll_x + event.dx, 0);
+                content_w, content_h := editor_content(ui, edit, gutter, style, metrics);
+
+                edit.scroll_y = clamp(edit.scroll_y + event.dy, 0, max(content_h - inner.h, 0));
+                edit.scroll_x = clamp(edit.scroll_x + event.dx, 0, max(content_w - inner.w, 0));
+                editor_watch_scroll(ui, data);
                 touch(edit);
             }
         case .FOCUS_LOST;
@@ -1430,6 +1617,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
 
     get(edit.revision);
     get(paint.blink);
+    get(paint.bar_rev);
     style := editor_text_style(ui, options);
     metrics := font_metrics(*ui.text, style.font, style.size);
     rect := node.rect;
@@ -1535,6 +1723,8 @@ editor_paint :: (ui: *UI_State, node: *Node) {
             draw_text(ui, inner.x + gutter - width - 10, y, number, number_style);
         }
     }
+
+    if !paint.field editor_draw_bars(ui, paint, node, inner, gutter, style, metrics);
 
     // The placeholder of an empty field.
     if paint.field && edit.buffer.length == 0 && !focused && options.placeholder.count {
