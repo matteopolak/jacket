@@ -29,6 +29,7 @@ Text_Edit :: struct {
     dragging: bool; // a mouse drag is selecting
     follow_version: int; // the buffer version and caret the view last scrolled to show
     follow_cursor: int = -1;
+    caret_rect: UI_Rect; // where the caret was last painted, in window points: anchor a popup to it; zero until painted
     caret_time: float64; // the last time the caret moved, so it is solid while moving
     marks: [..] Text_Mark; // ranges drawn with a background or an underline: see `set_marks`
     scope: *Scope; // owns the signals below; made when a widget or a reader first watches this edit
@@ -1130,6 +1131,40 @@ visible_lines :: (ui: *UI_State, edit: *Text_Edit, node: *Node, options: Editor_
     return first, last, line_height;
 }
 
+// A popup anchored at the caret of `edit`: hover text, a completion list. It opens below the caret and flips above it when
+// there is no room under it, and it stays where it opened (close it when the caret moves). The caret is where it was last
+// painted, so open it after a frame has shown the editor.
+//
+// - ui: the UI to open it in.
+// - edit: the text whose caret it hangs from; it must be shown by a `text_editor`.
+// - data: passed to `build`. It must outlive the popup.
+// - build: declares the popup's widgets.
+// - options: dismissal; placement is always at the caret.
+//
+// ```jai
+// ui := headless(.{ width = 300, height = 200 });
+// defer free(*ui);
+// edit: Text_Edit;
+// defer free(*edit);
+// set_contents(*edit, "one\ntwo");
+// mount(*ui, *edit, (e: *Text_Edit) {
+//     text_editor(e);
+// });
+// frame(*ui);
+// shown := caret_popup(*ui, *edit, *ui, (u: *UI_State) {
+//     label("a hint");
+// });
+// frame(*ui);
+// assert(is_open(shown) && find_label(*ui, "a hint").rect.y >= edit.caret_rect.y + edit.caret_rect.h);
+// ```
+caret_popup :: (ui: *UI_State, edit: *Text_Edit, data: *$D, build: (*D), options: Popup_Options = .{}) -> Popup {
+    opened := options;
+
+    opened.placement = .BELOW;
+
+    return popup(ui, edit.caret_rect, data, build, opened);
+}
+
 #scope_module
 
 Editor_Data :: struct {
@@ -1506,7 +1541,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
         draw_text(ui, inner.x, inner.y, options.placeholder, muted);
     }
 
-    if focused && !options.read_only {
+    {
         offset := edit.cursor;
         if edit.composing offset = min(edit.cursor, edit.anchor);
 
@@ -1515,8 +1550,12 @@ editor_paint :: (ui: *UI_State, node: *Node) {
 
         if edit.composing x += text_offset_x(*ui.text, edit.composition, edit.composition_cursor, style);
 
-        ui.ime_active = true;
-        ui.ime_rect = .{ x, inner.y + line * metrics.line_height - edit.scroll_y, 1, metrics.line_height };
+        edit.caret_rect = .{ x, inner.y + line * metrics.line_height - edit.scroll_y, 1, metrics.line_height };
+
+        if focused && !options.read_only {
+            ui.ime_active = true;
+            ui.ime_rect = edit.caret_rect;
+        }
     }
 
     // Preedit overlays the caret without changing the document, selection or undo history.

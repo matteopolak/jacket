@@ -21,6 +21,7 @@ Incremental builds in plain folders.
 - `Palette_Command.on_preview` runs when the command is highlighted, so a palette can preview a choice.
 - `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
 - `Extensions/UI` has `command_palette`, tree rows with icons and chevrons (`List_Item_Options.icon`, `disclosure`), `file_icon` and `icon_tint`.
+- `Extensions/UI` has `caret_popup` and `Text_Edit.caret_rect`, for popups that hang from the caret.
 
 #### Tools and editors
 

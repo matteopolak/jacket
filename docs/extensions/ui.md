@@ -171,6 +171,10 @@ A popup is a node tree on an overlay layer above the main tree. `popup(ui, ancho
 
 `terminal_view(session, options)` shows an `Extensions/Terminal` session: it polls the shell from a timer, follows its size, paints the cells in the monospace font, and sends keys, text, paste and the wheel to the shell (see [terminal](terminal.md)). It draws in the theme's colours: the default background and foreground are the theme's, and the sixteen ANSI colours are the theme's `ansi_` roles; the cells sit a padding in from the edge. `Terminal_Options` sets the font size, whether it takes focus and a handler for the end of the shell; `terminal_version` is a signal for what follows the screen, such as its title.
 
+## Popups at the caret
+
+`Text_Edit.caret_rect` is where the caret was last painted, in window points. `caret_popup(ui, edit, data, build)` opens a popup there: below the caret, or above it when there is no room below, for hover text or a completion list. It stays where it opened, so close it when the caret moves.
+
 ## Command palette
 
 `command_palette(ui, commands, options)` opens a field over a list of `Palette_Command` (`label`, `shortcut`, `icon`, `on_run`, `on_preview`). Typing keeps the commands whose label holds the typed letters in order (`palette_match`), Up and Down move the highlight, Enter or a click runs it after the palette closes, and Escape or a click outside closes it. `on_preview` runs when the arrow keys or typing highlight a command, before it is chosen, so a choice such as a colour theme can show itself; the close handler, which runs before the chosen command, puts things back. `Palette_Options` sets the prompt, the number of lines, the line highlighted on opening (`selected`, which does not preview) and the close handler.
