@@ -64,11 +64,13 @@ terminal_view :: (session: *Term.Session, options: Terminal_Options = .{}) -> *N
     if options.focus focus_node(ui, node);
 
     // The shell is polled by a timer that re-arms itself: the effect reads `tick`, so each tick runs it again, which
-    // disposes the spent timer and starts the next.
+    // disposes the spent timer and starts the next. A quiet shell is asked less and less often.
     effect(view, (view: *Terminal_View) {
         get(view.tick);
-        after(0.016, handler(view, (view: *Terminal_View) {
-            poll_terminal(view);
+        after(view.poll_seconds, handler(view, (view: *Terminal_View) {
+            if poll_terminal(view) view.poll_seconds = POLL_BUSY_SECONDS;
+            else view.poll_seconds = min(view.poll_seconds * 2, POLL_QUIET_SECONDS);
+
             set(view.tick, peek(view.tick) + 1);
         }));
     });
@@ -160,6 +162,7 @@ Terminal_View :: struct {
     tick: *Signal(int); // bumped by the polling timer
     exited: bool;
     scroll_rest: float; // scrolled rows not yet applied: less than one
+    poll_seconds: float = POLL_BUSY_SECONDS; // the wait before the next look at the shell
     press_cell: int = -1; // the cell the left button went down on, until it is released
 }
 
@@ -206,11 +209,17 @@ touch_terminal :: (view: *Terminal_View) {
     if view.version set(view.version, peek(view.version) + 1);
 }
 
-// One poll: drain the shell, follow the widget's size and tell the program when the shell is done.
-poll_terminal :: (view: *Terminal_View) {
-    session := view.session;
+// A shell that just spoke or heard from the user is asked again this soon, and a quiet one at most this late.
+POLL_BUSY_SECONDS :: 0.016;
+POLL_QUIET_SECONDS :: 0.25;
 
-    if Term.pump(session) touch_terminal(view);
+// One poll: drain the shell, follow the widget's size and tell the program when the shell is done. Returns whether the
+// shell had anything to say.
+poll_terminal :: (view: *Terminal_View) -> bool {
+    session := view.session;
+    active := Term.pump(session);
+
+    if active touch_terminal(view);
 
     if !view.exited && Term.finished(session) {
         view.exited = true;
@@ -221,12 +230,23 @@ poll_terminal :: (view: *Terminal_View) {
 
     node := view.node;
 
-    if node.rect.w <= 0 || node.rect.h <= 0 return;
+    if node.rect.w <= 0 || node.rect.h <= 0 return active;
 
     cols := max(1, cast(int) ((node.rect.w - 2 * view.pad) / view.cell_w));
     rows := max(1, cast(int) ((node.rect.h - 2 * view.pad) / view.cell_h));
 
-    if (cols != session.grid.cols || rows != session.grid.rows) && Term.resize(session, cols, rows) touch_terminal(view);
+    if (cols != session.grid.cols || rows != session.grid.rows) && Term.resize(session, cols, rows) {
+        touch_terminal(view);
+        active = true;
+    }
+
+    return active;
+}
+
+// Send what was typed to the shell and listen for its answer soon: the next poll comes at the busy pace, now.
+hurry_terminal :: (view: *Terminal_View) {
+    view.poll_seconds = POLL_BUSY_SECONDS;
+    set(view.tick, peek(view.tick) + 1);
 }
 
 terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
@@ -288,6 +308,7 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
             n := Utf8.encode(event.character, buffer.data);
 
             Term.send_input(session, .{ n, buffer.data });
+            hurry_terminal(view);
         case .KEY;
             terminal_key(view, ui, event);
         case;
@@ -313,6 +334,7 @@ terminal_key :: (view: *Terminal_View, ui: *UI_State, event: Input_Event) {
     }
 
     touch_terminal(view); // typing returns to the live screen
+    hurry_terminal(view);
 }
 
 // The colour a terminal cell draws in. The sixteen ANSI colours come from the theme's `ansi_` roles; other colours

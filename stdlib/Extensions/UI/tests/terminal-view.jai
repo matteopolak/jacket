@@ -286,4 +286,32 @@
         frame(*ui);
         expect_equal(session.view_back, 2);
     } @test
+
+    a_quiet_shell_is_polled_less_often_until_the_user_types :: () {
+        session: Term.Session;
+        session.grid = Term.make_grid(12, 4);
+        defer Term.close_session(*session);
+
+        ui := headless(.{ width = 200, height = 100 });
+
+        defer free(*ui);
+
+        mount(*ui, *session, (s: *Term.Session) {
+            terminal_view(s, .{ font_size = 15 });
+        });
+        frame(*ui);
+
+        for 1..12 {
+            ui.now = next_wake(*ui);
+            frame(*ui);
+        }
+
+        expect(next_wake(*ui) - ui.now >= 0.2, "a shell with nothing to say is asked about four times a second at most");
+
+        send_mouse_move(*ui, 20, 20);
+        click(*ui, find_label(*ui, "terminal"));
+        send_text(*ui, "a");
+        frame(*ui);
+        expect(next_wake(*ui) - ui.now < 0.02, "typing is answered at once");
+    } @test
 }

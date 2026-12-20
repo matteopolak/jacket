@@ -47,6 +47,8 @@ while running {
 - Windows: `WM_DPICHANGED`.
 - Linux: a change of the root window's `RESOURCE_MANAGER` property, which is where `Xft.dpi` lives. Xlib has one scale per screen, so a window never changes scale by moving. RandR is not used.
 
+`wait_for_events(seconds)` blocks until the system has an event or the time is up, so a program with nothing to draw sleeps between timers. On macOS it waits in the event queue; on Windows and Linux it sleeps up to 4 milliseconds.
+
 Only `update_events` sees these changes. The plain `Input` pump drops them.
 
 ## Monitors and window rectangles
@@ -103,7 +105,7 @@ macOS uses one NSMenu per application. Predicates answer AppKit's `validateMenuI
 
 ## Events
 
-`update_events` wraps `Input.update_window_events`. On macOS it filters AppKit's event retrieval for the length of the pump; on Windows it subclasses the window procedure; on Linux it sets a filter that `Input` offers each X11 event to, for the length of the pump. Programs that never import this module keep the plain `Input` behaviour.
+`update_events` wraps `Input.update_window_events`. On macOS it replaces AppKit's event retrieval once and filters it only for the length of the pump; on Windows it subclasses the window procedure; on Linux it sets a filter that `Input` offers each X11 event to, for the length of the pump. Programs that never import this module keep the plain `Input` behaviour.
 
 ## Mouse cursor
 

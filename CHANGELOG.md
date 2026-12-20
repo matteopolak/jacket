@@ -9,6 +9,7 @@ Incremental builds in plain folders.
 #### Standard library
 
 - `Extensions/UI` has `tree_view` and `tab_strip`.
+- `Extensions/Desktop` has `wait_for_events`, which sleeps until an event or a timeout.
 - `Extensions/UI` docks can draw panes as rounded panels (`dock_panels`, `dock_surface`) in new theme roles; `mix_color` is public.
 - `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
 - `Extensions/Terminal` is a terminal emulator without a window; `Extensions/UI` has `terminal_view` to show a session.
@@ -40,6 +41,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- An idle `Extensions/UI` program on macOS sleeps until an event or timer, and a quiet `terminal_view` is polled less.
 - Scrolling follows one rule: a trackpad moves content by its own points, and a mouse wheel notch scrolls three lines.
 - `terminal_view` selects nothing on a plain click; drag to select, double-click a word, triple-click a row.
 - Text in labels, tabs, menus and rows is centred by its capital letters, so it lines up with icons.

@@ -227,8 +227,8 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
         if !work {
             reap_windows(ui);
 
-            // Look for input often while the user is here; behind another app, a few times a frame.
-            sleep_milliseconds(ifx app_focused(ui) then IDLE_WAIT_MS else BACKGROUND_WAIT_MS);
+            // Sleep until an event, the next timer or the next look at the pointer.
+            wait_for_events(idle_wait_seconds(ui, seconds_since_init()));
             continue;
         }
 
@@ -298,6 +298,47 @@ send_menu_action :: (ui: *UI_State, items: [] Menu_Item, action: u16) {
 
         return;
     }
+}
+
+// The pointer is read, not announced, so an idle program looks at it this often while it is over a window or a button is
+// held, and this often otherwise to notice it coming back.
+POINTER_NEAR_SECONDS :: 0.016;
+POINTER_FAR_SECONDS :: 0.05;
+
+// How long an idle program may sleep: until the earliest timer of any window, or the next look at the pointer.
+//
+// - owner: the first window's UI.
+// - now: the clock `ui.now` follows.
+//
+// ```jai
+// ui := headless();
+// defer free(*ui);
+// mount(*ui, *ui, (u: *UI_State) {
+//     after(0.01, handler(u, (u: *UI_State) {}));
+// });
+// assert(idle_wait_seconds(*ui, 0) <= 0.01 + 0.000001);
+// ```
+idle_wait_seconds :: (owner: *UI_State, now: float64) -> float64 {
+    wait: float64 = POINTER_FAR_SECONDS;
+
+    if !owner.windows.count return min(wait, timer_wait(owner, now));
+
+    for win: owner.windows {
+        if win.closing continue;
+
+        if win.pointer_inside || win.ui.input.mouse_down wait = min(wait, POINTER_NEAR_SECONDS);
+
+        wait = min(wait, timer_wait(win.ui, now));
+    }
+
+    return wait;
+}
+
+timer_wait :: (ui: *UI_State, now: float64) -> float64 {
+    due := next_wake(ui);
+    if due <= 0 return POINTER_FAR_SECONDS;
+
+    return max(due - now, 0.001);
 }
 
 #scope_module
@@ -516,6 +557,3 @@ platform_clipboard_set :: (text: string) {
 copy_string_to_temp :: (text: string) -> string {
     return copy_string(text,, temp);
 }
-
-IDLE_WAIT_MS: s32 : 4;
-BACKGROUND_WAIT_MS: s32 : 25;

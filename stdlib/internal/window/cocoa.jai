@@ -121,6 +121,21 @@ next_event :: () -> *void {
     return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, default_runloop_mode, 1);
 }
 
+// Block until an event is waiting or `seconds` have passed, leaving the event in the queue.
+wait_for_event :: (seconds: float64) {
+    if !initialize_application() return;
+
+    Next :: #type (receiver: *void, selector: Objc_Api.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call;
+    next := cast(Next) native_send;
+    pool := autorelease_pool();
+
+    defer release(pool);
+
+    date := argument_result_message(native_class("NSDate"), "dateWithTimeIntervalSinceNow:", seconds, *void);
+
+    next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, default_runloop_mode, 0);
+}
+
 dispatch_event :: (event: *void) {
     argument_message(application, "sendEvent:", event);
 }

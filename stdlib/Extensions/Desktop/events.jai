@@ -32,6 +32,26 @@ update_events :: () {
     else pump_x11();
 }
 
+// Waits until the system has an event for the program or `seconds` have passed, whichever comes first, so a program with
+// nothing to draw sleeps instead of asking again and again. Call it on the window thread instead of pumping when there
+// is nothing to do; the event stays queued for the next `update_events`.
+//
+// - seconds: the longest to wait, such as the time to the next timer.
+//
+// - macOS: blocks in the application's event queue and wakes for any event.
+// - Windows and Linux: sleep for at most 4 milliseconds, then return.
+//
+// ```jai,no_run
+// #import "Window_Creation";
+// window := create_window(800, 600, "wait");
+// wait_for_events(0.25);
+// update_events();
+// ```
+wait_for_events :: (seconds: float64) {
+    #if OS == .MACOS wait_cocoa(seconds);
+    else sleep_milliseconds(cast(s32) clamp(seconds * 1000, 1, 4));
+}
+
 // Starts reporting scale changes of `window` through `scale_events`. Returns false for no window or one that is already
 // watched. Call it on the window thread, and only pump with `update_events`: the plain `Input` pump never sees the
 // change. `close_window` ends the watch.

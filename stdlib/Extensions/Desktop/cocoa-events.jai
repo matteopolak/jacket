@@ -4,13 +4,23 @@
 Next_Event :: #type (receiver: *void, selector: Objc_Api.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call;
 previous_next: Next_Event;
 
-pump_cocoa :: () {
-    cls := Objc_Api.objc_getClass("NSApplication");
-    method := get_instance_method(cls, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"));
+// The application's event method is replaced once; the replacement only acts while `update_events` pumps.
+intercepting: bool;
 
-    previous_next = cast(Next_Event) replace_implementation(method, cast(Objc_Api.IMP) desktop_next_event);
-    defer replace_implementation(method, cast(Objc_Api.IMP) previous_next);
+pump_cocoa :: () {
+    if !intercepting {
+        cls := Objc_Api.objc_getClass("NSApplication");
+        method := get_instance_method(cls, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"));
+
+        previous_next = cast(Next_Event) replace_implementation(method, cast(Objc_Api.IMP) desktop_next_event);
+        intercepting = true;
+    }
+
     I.update_window_events();
+}
+
+wait_cocoa :: (seconds: float64) {
+    Cocoa_Window.wait_for_event(seconds);
 }
 
 desktop_next_event :: (receiver: *void, selector: Objc_Api.Selector, mask: u64, until: *void, mode: *void, dequeue: s8) -> *void #c_call {
@@ -18,7 +28,7 @@ desktop_next_event :: (receiver: *void, selector: Objc_Api.Selector, mask: u64, 
 
     while true {
         event := previous_next(receiver, selector, mask, until, mode, dequeue);
-        if !event || !dequeue return event;
+        if !pumping_events || !event || !dequeue return event;
         if result_message(event, "type", u64) != 10 return event;
 
         window := result_message(event, "window", *void);
