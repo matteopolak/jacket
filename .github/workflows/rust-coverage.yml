@@ -42,8 +42,11 @@ jobs:
           lld: 'true'
           font: 'false'
           # QEMU for the freestanding tests (qemu-system-misc has the AVR one), and llvm-ar for
-          # the compiler-rt build below.
-          apt-packages: qemu-system-arm qemu-system-misc llvm
+          # the compiler-rt build below. The debugger tests need gdb and lldb, and the native ones
+          # qemu-user with the arm64 and 32-bit C libraries (as ci.yml's rust jobs install).
+          apt-packages: >-
+            qemu-system-arm qemu-system-misc llvm gdb gdb-multiarch lldb qemu-user
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross libc6-dev-i386 lib32gcc-13-dev
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/cache/jacket
