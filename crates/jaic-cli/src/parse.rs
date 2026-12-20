@@ -42,7 +42,11 @@ pub(super) fn parse(args: &[OsString]) -> Result<Request, CliError> {
     // source file, like a built program's executable path.
     if let Some(rest) = cli.after_dashes.take() {
         if !cli.interp {
-            return Err(program_args_error(file.as_deref().unwrap_or("file.jai")));
+            return Err(program_args_error(
+                &file
+                    .as_deref()
+                    .map_or_else(|| "file.jai".into(), |file| shown(Path::new(file))),
+            ));
         }
 
         cli.program_args.push(file.clone().unwrap_or_default());

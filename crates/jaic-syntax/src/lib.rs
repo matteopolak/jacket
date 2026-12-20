@@ -233,8 +233,19 @@ pub fn display_path(path: &std::path::Path) -> String {
         return name.to_string_lossy().into_owned();
     }
 
+    // Before the project is known (a command-line error), paths read relative to where jaic
+    // was started.
+    let here = DISPLAY_BASE
+        .get()
+        .is_none()
+        .then(|| std::env::current_dir().ok())
+        .flatten();
+
     display_path_in(
-        DISPLAY_BASE.get().map(std::path::PathBuf::as_path),
+        DISPLAY_BASE
+            .get()
+            .map(std::path::PathBuf::as_path)
+            .or(here.as_deref()),
         DISPLAY_STDLIB.get().map_or(&[], Vec::as_slice),
         DISPLAY_MODULES.get().map_or(&[], Vec::as_slice),
         path,

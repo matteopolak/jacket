@@ -458,3 +458,29 @@ fn started_by_jacket_it_suggests_jacket_commands() {
         ],
     );
 }
+
+/// A file named by its absolute path is shown relative to the working directory in help lines.
+#[test]
+fn help_lines_show_files_relative_to_the_working_directory() {
+    let dir = TempDir::new("relative-help");
+    let file = dir.join("ok.jai");
+
+    std::fs::write(&file, "x :: 1;\n").unwrap();
+    let path = file.to_str().unwrap();
+
+    for (args, expected) in [
+        (vec![path, "-exe", "out"], "or use `jaic ok.jai -check`"),
+        (
+            vec![path, "--", "a"],
+            "help: use `jaic ok.jai -interp -- ...`",
+        ),
+        (
+            vec![path, "-interp", "extra"],
+            "`jaic ok.jai -interp -- extra`",
+        ),
+    ] {
+        let text = stderr(&jaic(&dir, &args, &[]));
+
+        assert!(text.contains(expected), "{args:?}: {text}");
+    }
+}

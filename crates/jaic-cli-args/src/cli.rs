@@ -545,7 +545,7 @@ impl Cli {
             if self.mode == Mode::Interp {
                 error = error.help(format!(
                     "arguments for the program go after `--`: `{}`",
-                    Driver::current().run_with(&self.file, &word)
+                    Driver::current().run_with(&jaic::display_path(Path::new(&self.file)), &word)
                 ));
             }
 
