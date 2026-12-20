@@ -349,3 +349,36 @@ fn a_declaration_with_the_name_of_another_checks_the_program_again() {
         s.compile_work().fallbacks
     );
 }
+
+#[test]
+fn an_error_elsewhere_is_not_a_failed_compile_time_run() {
+    use jai_language_server::DeclarationFallback;
+
+    // The import is not there: the compile has errors, and no compile-time code failed.
+    let text = format!("#import \"Missing_Module_For_Test\";\n{MAIN}");
+    let dir = project("declaration-error-elsewhere", &[("main.jai", &text)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    let _ = check_errors(&s, &uri);
+    // The first edit may still compile the program the file belongs to.
+    let mended = text.replace("a * 2", "a * 3");
+
+    replace(&mut s, &uri, 2, &mended);
+    let _ = check_errors(&s, &uri);
+
+    let compiled = s.compile_counts().0;
+    let pasted = format!("{mended}thrice :: (a: s64) -> s64 {{ return a * 3; }}\n");
+
+    replace(&mut s, &uri, 3, &pasted);
+    let _ = check_errors(&s, &uri);
+
+    assert_eq!(
+        s.compile_work()
+            .fallbacks
+            .count(DeclarationFallback::CompileTimeCodeFailed),
+        0,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    assert_eq!(s.compile_counts().0, compiled);
+}

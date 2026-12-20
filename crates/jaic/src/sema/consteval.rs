@@ -242,15 +242,19 @@ impl Compiler {
     }
 
     /// Finish the compile-time function `f` and run it; returns its scalar results. A run that
-    /// ends in an error (one that did not run for want of a body that checks included) is noted
-    /// for the editor (`ide_run_failed`).
+    /// started and ended in an error is noted for the editor (`ide_run_failed`): what it would
+    /// have run after is not known. Not one that never started (it did not check, or the
+    /// workspace is untrusted), nor one a finished compile refused.
     pub fn call_thunk(&mut self, f: FnCtx, span: Span) -> Result<Vec<u64>> {
         let probe = self.ed.type_probe;
+        let started = self.ct.executions;
         let result = self.call_thunk_body(f, span);
 
         if let Err(e) = &result
             && !probe
+            && self.ct.executions != started
             && e.code != Code::Untrusted
+            && !e.message.contains(crate::interp::CLOSED)
         {
             self.ide_note_run_failed();
         }
