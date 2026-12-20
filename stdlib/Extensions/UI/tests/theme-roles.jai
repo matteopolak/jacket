@@ -52,6 +52,24 @@
         expect(luminance(light.text_strong) < luminance(light.text));
     } @test
 
+    the_jacket_accent_is_restrained :: () {
+        for mode: Theme_Mode.[.DARK, .LIGHT] {
+            t := default_theme(mode);
+            // Colours are linear; saturation is judged on the gamma-encoded values a picker shows.
+            r := pow(t.accent.r, 1.0 / 2.2);
+            g := pow(t.accent.g, 1.0 / 2.2);
+            b := pow(t.accent.b, 1.0 / 2.2);
+            high := max(r, max(g, b));
+            low := min(r, min(g, b));
+
+            // Blue-leaning but desaturated: the earlier bright blues were 0.55 and 0.80.
+            expect(b == high, tprint("% accent is blue", mode));
+            expect((high - low) / high < 0.5, tprint("% accent saturation %", mode, (high - low) / high));
+            expect(t.accent.a > 0 && t.selection.a < 0.5, tprint("%", mode));
+            expect_equal(t.selection.b, t.accent.b);
+        }
+    } @test
+
     unset_roles_follow_the_colours_they_derive_from :: () {
         t := default_theme(.DARK);
 

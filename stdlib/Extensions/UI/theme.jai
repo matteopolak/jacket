@@ -85,8 +85,8 @@ Theme :: struct {
     syntax_decorator: Color;
     syntax_format_specifier: Color;
     text_strong: Color; // titles and what is current: the open tab, a heading, a matched letter; brighter than `text`
-    text_secondary: Color; // between `text` and `text_muted`: tabs that are not open, folder names, a row's detail
-    accent_soft: Color; // the accent colour as a wash: a selected row, the open tab's underlay, a focused group's rule
+    text_secondary: Color; // between `text` and `text_muted`: tabs that are not open, a row's detail
+    accent_soft: Color; // the accent colour as a wash: a selected row, the open tab's underlay
     font_size: float = 13;
     mono_size: float = 12;
     caption_size: float = 11; // small print: the status bar, shortcuts, section labels and counts
@@ -157,7 +157,7 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
         theme.caption_size = 12;
         theme.title_size = 18;
     } else if mode == .DARK {
-        // Neutral greys; colour comes from icons, axes and states, not from the chrome.
+        // Neutral greys with one restrained slate-blue accent for focus and selection; other colour comes from icons, axes and states.
         theme.background = palette_color(0x111111);
         theme.surface = palette_color(0x181818);
         theme.surface_raised = palette_color(0x222222);
@@ -168,11 +168,11 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
         theme.text_muted = palette_color(0x808080);
         theme.text_strong = palette_color(0xFFFFFF);
         theme.text_secondary = palette_color(0xA6A6A6);
-        theme.accent = palette_color(0x6C9BF2);
+        theme.accent = palette_color(0x7C93C4);
         theme.accent_text = palette_color(0x0B1220);
         theme.outline = palette_color(0xFFFFFF, 0.065);
         theme.outline_strong = palette_color(0xFFFFFF, 0.11);
-        theme.selection = palette_color(0x6C9BF2, 0.3);
+        theme.selection = palette_color(0x7C93C4, 0.3);
         theme.caret = palette_color(0xF2F2F2);
         theme.error = palette_color(0xF07171);
         theme.warning = palette_color(0xE8B455);
@@ -188,12 +188,12 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
         theme.surface_overlay = palette_color(0xFFFFFF, 0.99);
         theme.text = palette_color(0x171717, 0.92);
         theme.text_muted = palette_color(0x171717, 0.72);
-        theme.accent = palette_color(0x2D6BE0);
+        theme.accent = palette_color(0x4F6699);
         theme.accent_text = palette_color(0xFFFFFF);
         theme.text_strong = palette_color(0x000000);
         theme.outline = palette_color(0x000000, 0.08);
         theme.outline_strong = palette_color(0x000000, 0.14);
-        theme.selection = palette_color(0x2D6BE0, 0.22);
+        theme.selection = palette_color(0x4F6699, 0.22);
         theme.caret = palette_color(0x171717);
         theme.error = palette_color(0xD14343);
         theme.warning = palette_color(0xB07A1C);
