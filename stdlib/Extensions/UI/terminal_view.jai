@@ -243,39 +243,38 @@ terminal_key :: (view: *Terminal_View, ui: *UI_State, event: Input_Event) {
     touch_terminal(view); // typing returns to the live screen
 }
 
-// The colour a terminal cell draws in. The sixteen ANSI colours, including the default foreground (7) and background (0),
-// come from the theme: its text and background, and its error, success, warning and accent colours for red, green,
-// yellow and blue, so a terminal looks like the editor around it. Other colours (256-colour and RGB) are drawn as given.
-cell_color :: (rrggbb: u32) -> Color {
+// The colour a terminal cell draws in. The sixteen ANSI colours come from the theme's `ansi_` roles; other colours
+// (256-colour and RGB) are drawn as given. A session cannot tell a default colour from black or white, so black as a
+// background and white as text are the panel surface and the text colour, and black as text and white as a
+// background (inverse video of the defaults) are `ansi_black` and `ansi_white`.
+cell_color :: (rrggbb: u32, background: bool) -> Color {
     for 0..15 {
-        if rrggbb == Term.palette(it) return ansi_color(it);
+        if rrggbb == Term.palette(it) return ansi_color(it, background);
     }
 
     return palette_color(rrggbb);
 }
 
-ansi_color :: (index: int) -> Color {
+ansi_color :: (index: int, background: bool) -> Color {
     t := theme();
-    white := Color.{ 1, 1, 1, 1 };
-    bright := 0.22;
 
     if index == {
-        case 0; return t.background;
-        case 1; return t.error;
-        case 2; return t.success;
-        case 3; return t.warning;
-        case 4; return t.accent;
-        case 5; return mix_color(t.accent, t.error, 0.5);
-        case 6; return mix_color(t.accent, t.success, 0.5);
-        case 7; return t.text;
-        case 8; return mix_color(t.background, t.text, 0.4);
-        case 9; return mix_color(t.error, white, bright);
-        case 10; return mix_color(t.success, white, bright);
-        case 11; return mix_color(t.warning, white, bright);
-        case 12; return mix_color(t.accent, white, bright);
-        case 13; return mix_color(mix_color(t.accent, t.error, 0.5), white, bright);
-        case 14; return mix_color(mix_color(t.accent, t.success, 0.5), white, bright);
-        case; return mix_color(t.text, white, 0.6);
+        case 0; return ifx background then t.panel else t.ansi_black;
+        case 1; return t.ansi_red;
+        case 2; return t.ansi_green;
+        case 3; return t.ansi_yellow;
+        case 4; return t.ansi_blue;
+        case 5; return t.ansi_magenta;
+        case 6; return t.ansi_cyan;
+        case 7; return ifx background then t.ansi_white else t.text;
+        case 8; return t.ansi_bright_black;
+        case 9; return t.ansi_bright_red;
+        case 10; return t.ansi_bright_green;
+        case 11; return t.ansi_bright_yellow;
+        case 12; return t.ansi_bright_blue;
+        case 13; return t.ansi_bright_magenta;
+        case 14; return t.ansi_bright_cyan;
+        case; return t.ansi_bright_white;
     }
 }
 
@@ -293,7 +292,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
     origin_x := node.rect.x + view.pad;
     origin_y := node.rect.y + view.pad;
 
-    draw_rect(ui, node.rect, ansi_color(0));
+    draw_rect(ui, node.rect, ansi_color(0, true));
 
     low := min(session.selection_start, session.selection_end);
     high := max(session.selection_start, session.selection_end);
@@ -303,7 +302,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
         for x: 0..grid.cols - 1 {
             at := y * grid.cols + x;
             c := Term.visible_cell(session, at);
-            bg := cell_color(ifx c.attr.inverse then c.attr.fg else c.attr.bg);
+            bg := cell_color(ifx c.attr.inverse then c.attr.fg else c.attr.bg, true);
 
             if session.selection_start >= 0 && at >= low && at <= high bg = theme().selection;
 
@@ -316,7 +315,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
             at := y * grid.cols + x;
             c := Term.visible_cell(session, at);
             rect := UI_Rect.{ origin_x + x * view.cell_w, origin_y + y * view.cell_h, view.cell_w, view.cell_h };
-            fg := cell_color(ifx c.attr.inverse then c.attr.bg else c.attr.fg);
+            fg := cell_color(ifx c.attr.inverse then c.attr.bg else c.attr.fg, false);
 
             if c.width == 0 continue;
 

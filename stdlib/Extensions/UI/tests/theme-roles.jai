@@ -1,0 +1,148 @@
+// Ours: the named colour roles of a theme: surfaces, terminal colours and code colours, their defaults, and where the widgets read them.
+#if OS != .WASM {
+    #import "Basic";
+    #import "Extensions/Linear";
+    #import "Extensions/Testing";
+    #import "Extensions/UI";
+    #import "Extensions/Terminal";
+
+    every_built_in_theme_sets_every_colour :: () {
+        for mode: Theme_Mode.[.DARK, .LIGHT, .MIDNIGHT, .HIGH_CONTRAST] {
+            t := default_theme(mode);
+            info := cast(*Type_Info_Struct) type_info(Theme);
+            colours := 0;
+
+            for info.members {
+                if it.type != type_info(Color) continue;
+
+                colours += 1;
+                value := <<cast(*Color) (cast(*u8) *t + it.offset_in_bytes);
+                expect(value.a > 0, tprint("% of mode % is unset", it.name, mode));
+            }
+
+            expect(colours >= 50);
+        }
+    } @test
+
+    unset_roles_follow_the_colours_they_derive_from :: () {
+        t := default_theme(.DARK);
+
+        expect_equal(t.info, t.accent);
+        expect_equal(t.sidebar, t.surface);
+        expect_equal(t.editor_surface, t.background);
+        expect_equal(t.ansi_red, t.error);
+        expect_equal(t.ansi_white, t.text);
+        expect_equal(t.syntax_variable, t.text);
+        expect_equal(t.syntax_property, t.syntax_variable);
+        expect_equal(t.syntax_enum_member, t.syntax_constant);
+        expect_equal(t.syntax_namespace, t.syntax_type);
+
+        light := default_theme(.LIGHT);
+
+        expect(light.syntax_comment != t.syntax_comment);
+    } @test
+
+    code_roles_read_from_the_theme :: () {
+        t := default_theme();
+
+        t.syntax_keyword = rgb(1, 2, 3);
+        t.syntax_format_specifier = rgb(4, 5, 6);
+        expect_equal(syntax_color(*t, .KEYWORD), rgb(1, 2, 3));
+        expect_equal(syntax_color(*t, .FORMAT_SPECIFIER), rgb(4, 5, 6));
+        expect_equal(syntax_color(*t, .NUMBER), t.syntax_number);
+    } @test
+
+    semantic_tokens_map_to_roles :: () {
+        types := string.["keyword", "string", "number", "variable", "function", "type", "property", "parameter", "macro", "operator", "namespace", "typeParameter", "enumMember", "decorator", "formatSpecifier"];
+        seen: [Syntax_Role.FORMAT_SPECIFIER + 1] bool;
+
+        for types {
+            role, known := syntax_role(it);
+
+            expect(known, it);
+            seen[role] = true;
+        }
+
+        // Each role the server can send is reached, and the lexical ones are not.
+        for role: 0..seen.count - 1 {
+            lexical := role == cast(int) Syntax_Role.CONSTANT || role == cast(int) Syntax_Role.COMMENT || role == cast(int) Syntax_Role.DIRECTIVE || role == cast(int) Syntax_Role.PUNCTUATION;
+            expect(seen[role] != lexical, tprint("role %", role));
+        }
+
+        role, known := syntax_role("variable", .READONLY | .DECLARATION);
+
+        expect(known && role == .CONSTANT);
+
+        role, known = syntax_role("function", .MACRO);
+        expect(known && role == .MACRO);
+
+        role, known = syntax_role("function", .DEPRECATED);
+        expect(known && role == .FUNCTION);
+
+        _, known = syntax_role("lifetime");
+        expect(!known);
+    } @test
+
+    roles_survive_json_and_scaling :: () {
+        t := default_theme();
+
+        t.syntax_string = rgb(10, 20, 30);
+        t.ansi_bright_cyan = rgb(40, 50, 60);
+        t.panel = rgb(70, 80, 90);
+
+        text := theme_to_json(t);
+
+        defer free(text);
+
+        loaded, error := theme_from_json(text);
+
+        expect_equal(error, "");
+        expect_equal(loaded.syntax_string, rgb(10, 20, 30));
+        expect_equal(loaded.ansi_bright_cyan, rgb(40, 50, 60));
+        expect_equal(loaded.panel, rgb(70, 80, 90));
+        expect_equal(loaded.panel_radius, t.panel_radius);
+
+        bigger := scaled_theme(t, 2);
+
+        expect_equal(bigger.panel_radius, 2 * t.panel_radius);
+        expect_equal(bigger.panel_gap, 2 * t.panel_gap);
+    } @test
+
+    terminal_cells_use_the_ansi_roles :: () {
+        session: Session;
+
+        session.grid = make_grid(4, 2);
+        defer close_session(*session);
+        feed(*session.grid, "\x1b[31mR\x1b[104mB");
+
+        ui := headless(.{ width = 120, height = 90, system_fonts = true });
+
+        defer free(*ui);
+
+        t := default_theme();
+
+        t.ansi_red = rgb(250, 10, 20);
+        t.ansi_bright_blue = rgb(10, 20, 250);
+        t.panel = rgb(30, 31, 32);
+        set_theme(*ui, t);
+
+        mount(*ui, *session, (s: *Session) {
+            terminal_view(s, .{ font_size = 15 });
+        });
+        frame(*ui);
+
+        panel := 0;
+        blue := 0;
+        red := 0;
+
+        for ui.draw.cmds {
+            if it.kind == .RECT && it.color == t.panel panel += 1;
+            if it.kind == .RECT && it.color == t.ansi_bright_blue blue += 1;
+            if it.kind == .GLYPH && it.color == t.ansi_red red += 1;
+        }
+
+        expect(panel >= 6);
+        expect(blue == 1);
+        expect(red >= 1);
+    } @test
+}
