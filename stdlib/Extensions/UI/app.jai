@@ -460,6 +460,8 @@ poll_pointers :: (owner: *UI_State) {
             send_mouse_move(target, win.last_x / zoom, win.last_y / zoom);
         }
 
+        if inside && !win.pointer_inside refresh_cursor(target);
+
         win.pointer_inside = inside;
     }
 }
@@ -504,6 +506,7 @@ translate_event :: (ui: *UI_State, event: Event) {
             array_add(*ui.input.events, .{ kind = .TEXT, character = event.utf32, mods = mods });
         case .WINDOW;
             if event.window_event_type == .LOST_FOCUS set_focus(ui, null);
+            if event.window_event_type == .GAINED_FOCUS refresh_cursor(ui);
         case .MOUSE_WHEEL;
             // A trackpad's points move the content by as many points on screen; a notched wheel moves it by lines.
             amount := -cast(float) event.wheel_delta;
@@ -550,7 +553,7 @@ platform_set_cursor :: (window: Window_Type, kind: Cursor_Kind) {
         case .HAND; cursor = .HAND;
     }
 
-    set_mouse_cursor(window, cursor);
+    set_mouse_cursor(window, cursor, force = true);
 }
 
 platform_clipboard_get :: () -> string {

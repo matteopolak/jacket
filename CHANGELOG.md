@@ -55,6 +55,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- An `Extensions/UI` window sets its mouse cursor again on regaining focus, so macOS no longer keeps the arrow over text.
 - `Extensions/Desktop` has `watch_pointer`; on macOS and Linux an idle `Extensions/UI` program is woken by the pointer, not by polling it.
 - An idle `Extensions/UI` program on macOS sleeps until an event or timer, and a quiet `terminal_view` is polled less.
 - A mouse wheel notch scrolls three rows of a `virtual_list` or `tree_view` whose rows are measured.

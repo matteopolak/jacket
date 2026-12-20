@@ -1080,6 +1080,16 @@ set_hover :: (ui: *UI_State, node: *Node) {
     tooltip_hover(ui, node);
 }
 
+// Sends the shape under the pointer to the platform again, whether or not it changed. The system forgets the shape when
+// the app is deactivated or the pointer leaves the window, so a remembered shape cannot be trusted after either.
+refresh_cursor :: (ui: *UI_State) {
+    wanted := cursor_for(ui.hover);
+
+    ui.input.cursor = wanted;
+    ui.applied_cursor = wanted;
+    if ui.hooks.set_cursor ui.hooks.set_cursor(ui.native_window, wanted);
+}
+
 // The shape the pointer shows over `node`: the one the node asks for, else a hand for anything
 // that reacts to a click, else the arrow.
 cursor_for :: (node: *Node) -> Cursor_Kind {

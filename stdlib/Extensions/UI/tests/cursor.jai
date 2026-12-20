@@ -112,4 +112,41 @@
         expect_equal(cast(int) state.last, cast(int) Cursor_Kind.RESIZE_HORIZONTAL);
     } @test
 
+    regaining_focus_applies_the_shape_again :: () {
+        state := New(Cursor_Probe);
+
+        defer free(state);
+
+        context.cursor_probe = state;
+        state.ui = headless(.{ width = 400, height = 300 });
+
+        defer {
+            free(*state.ui);
+            free(*state.edit);
+        }
+
+        state.ui.hooks.set_cursor = record_cursor;
+
+        mount(*state.ui, state, (p: *Cursor_Probe) {
+            text_field(*p.edit);
+        });
+        frame(*state.ui);
+
+        field := find_role(*state.ui, .TEXT_FIELD);
+
+        expect(field != null);
+        hover_node(field);
+        expect_equal(state.calls, 1);
+
+        // The system resets the pointer when the app is deactivated; coming back must set the shape again.
+        event: Event;
+        event.type = .WINDOW;
+        event.window_event_type = .LOST_FOCUS;
+        route_event(*state.ui, event);
+        event.window_event_type = .GAINED_FOCUS;
+        route_event(*state.ui, event);
+        expect_equal(state.calls, 2);
+        expect_equal(cast(int) state.last, cast(int) Cursor_Kind.TEXT);
+    } @test
+
 }

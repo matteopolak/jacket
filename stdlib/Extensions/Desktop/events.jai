@@ -122,7 +122,9 @@ Mouse_Cursor :: enum u8 {
 }
 
 // Shows `cursor` over the content of `window` from now on. The system keeps the shape across pointer moves, so call it
-// when the wanted shape changes. Call it on the window thread; `close_window` forgets the setting.
+// when the wanted shape changes. Asking for the shape already set does nothing unless `force` is true, which sets it
+// again; use that after the system may have reset it (the app was deactivated, the pointer left the window). Call it on
+// the window thread; `close_window` forgets the setting.
 //
 // - macOS: a cursor rectangle over the content view, which AppKit re-applies as the pointer moves.
 // - Windows: the window answers WM_SETCURSOR over its client area.
@@ -134,11 +136,11 @@ Mouse_Cursor :: enum u8 {
 // set_mouse_cursor(window, .HAND);
 // assert(get_mouse_cursor(window) == .HAND);
 // ```
-set_mouse_cursor :: (window: WT.Window_Type, cursor: Mouse_Cursor) {
+set_mouse_cursor :: (window: WT.Window_Type, cursor: Mouse_Cursor, force := false) {
     if window == WT.INVALID_WINDOW return;
 
     for *window_cursors if it.window == window {
-        if it.cursor == cursor return;
+        if it.cursor == cursor && !force return;
 
         it.cursor = cursor;
         apply_cursor(window, cursor);
