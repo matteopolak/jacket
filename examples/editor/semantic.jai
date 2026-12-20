@@ -57,7 +57,7 @@ request_semantic_tokens :: (ed: *Editor, doc: *Document) {
     if ed.language.semantic_range && doc.tokens.count == 0 {
         // The lines in view, with some around them; the editor widget does not say which they are.
         height := max(10.0, (ed.ui.theme_value.mono_size + 1) * 1.4);
-        first := max(cast(int) (doc.edit.scroll_y / height) - 10, 0);
+        first := max(cast(int) (view(doc).scroll_y / height) - 10, 0);
 
         Lsp.request(*ed.language, "textDocument/semanticTokens/range", tprint("{%,\"range\":{\"start\":{\"line\":%,\"character\":0},\"end\":{\"line\":%,\"character\":0}}}", document, first, first + 90), uri, doc.lsp_version, 0);
     }
@@ -232,7 +232,7 @@ current_runs :: (doc: *Document) -> [] Semantic_Run {
 
     if doc.view_version == version return doc.view;
 
-    text := contents(*doc.edit);
+    text := contents(view(doc));
     old := doc.token_text;
     shortest := min(old.count, text.count);
     prefix := 0;

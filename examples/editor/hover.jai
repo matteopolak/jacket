@@ -61,7 +61,7 @@ mouse_moved :: (ed: *Editor, doc: *Document, node: *Node) {
 hover_target :: (doc: *Document, offset: int, over: bool) -> start: int, end: int {
     if !over return 0, 0;
 
-    text := contents(*doc.edit);
+    text := contents(view(doc));
 
     for *diagnostic: doc.diagnostics.items {
         range := Lsp.get(diagnostic, "range");
@@ -146,9 +146,9 @@ show_mouse_hover :: (ed: *Editor) {
     if ed.language.ready && !ed.language.failed && Str.ends_with(doc.path, ".jai") {
         sync_language(ed);
         uri := Lsp.uri(doc.path);
-        pos := Lsp.position(contents(*doc.edit), hover.offset);
+        pos := Lsp.position(contents(view(doc)), hover.offset);
 
-        hover.request = Lsp.request(*ed.language, "textDocument/hover", tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}}", Lsp.quote(uri), pos.line, pos.character), uri, doc.edit.buffer.version, doc.edit.cursor);
+        hover.request = Lsp.request(*ed.language, "textDocument/hover", tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}}", Lsp.quote(uri), pos.line, pos.character), uri, doc.edit.buffer.version, view(doc).cursor);
     }
 
     open_hover_popup(ed, doc);
@@ -194,7 +194,7 @@ diagnostics_at :: (doc: *Document, start: int, end: int) -> [] *Json_Value {
     found: [..] *Json_Value;
     found.allocator = temp;
 
-    text := contents(*doc.edit);
+    text := contents(view(doc));
 
     for *diagnostic: doc.diagnostics.items {
         range := Lsp.get(diagnostic, "range");

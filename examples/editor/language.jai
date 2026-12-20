@@ -14,7 +14,7 @@ sync_language :: (ed: *Editor) {
     for doc: ed.docs {
         if !Str.ends_with(doc.path, ".jai") || doc.lsp_version == doc.edit.buffer.version continue;
 
-        text := contents(*doc.edit);
+        text := contents(view(doc));
         uri := Lsp.uri(doc.path);
         version := doc.edit.buffer.version;
 
@@ -90,7 +90,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
             doc.diagnostics, _ = from_json(Json_Value, encoded);
             free(encoded);
             array_reset(*doc.diagnostic_marks);
-            text := contents(*doc.edit);
+            text := contents(view(doc));
             error_color := theme().error;
 
             for *diagnostic: doc.diagnostics.items {
@@ -162,7 +162,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
     }
 
     doc := active_document(ed);
-    if !doc || Lsp.uri(doc.path) != pending.uri || doc.edit.buffer.version != pending.version || doc.edit.cursor != pending.cursor return;
+    if !doc || Lsp.uri(doc.path) != pending.uri || doc.edit.buffer.version != pending.version || view(doc).cursor != pending.cursor return;
 
     if !result || result.kind == .NULL {
         set_status(ed, "No language result");
@@ -173,7 +173,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         clear_language_popup(ed);
         ed.hover = copy_string(hover_text(Lsp.get(result, "contents")));
         ed.hover_doc = doc;
-        ed.hover_cursor = doc.edit.cursor;
+        ed.hover_cursor = view(doc).cursor;
         ed.hover_version = doc.edit.buffer.version;
         bump(ed.popup_rev);
     } else if pending.method == "textDocument/definition" {
@@ -187,7 +187,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
 
         free(ed.back_path);
         ed.back_path = copy_string(doc.path);
-        ed.back_cursor = doc.edit.cursor;
+        ed.back_cursor = view(doc).cursor;
         target := open_document(ed, path);
         at := Lsp.byte_offset(contents(*target.edit), Lsp.read_position(Lsp.get(range, "start")));
 
@@ -196,7 +196,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         range := result;
         if Lsp.get(result, "range") range = Lsp.get(result, "range");
 
-        text := contents(*doc.edit);
+        text := contents(view(doc));
         start := Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "start")));
         end := Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "end")));
 
@@ -219,9 +219,9 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         free(encoded);
         ed.completion_doc = doc;
         ed.completion_version = pending.version;
-        ed.completion_end = doc.edit.cursor;
-        ed.completion_start = doc.edit.cursor;
-        text := contents(*doc.edit);
+        ed.completion_end = view(doc).cursor;
+        ed.completion_start = view(doc).cursor;
+        text := contents(view(doc));
         while ed.completion_start > 0 && identifier_byte(text[ed.completion_start - 1]) ed.completion_start -= 1;
 
         set_contents(*ed.completion_filter, Str.slice(text, ed.completion_start, ed.completion_end - ed.completion_start));
@@ -258,9 +258,9 @@ language_request :: (ed: *Editor, method: string) {
     uri := Lsp.uri(doc.path);
 
     Lsp.cancel_document(*ed.language, uri);
-    pos := Lsp.position(contents(*doc.edit), doc.edit.cursor);
+    pos := Lsp.position(contents(view(doc)), view(doc).cursor);
 
-    Lsp.request(*ed.language, method, tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}}", Lsp.quote(uri), pos.line, pos.character), uri, doc.edit.buffer.version, doc.edit.cursor);
+    Lsp.request(*ed.language, method, tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%}}", Lsp.quote(uri), pos.line, pos.character), uri, doc.edit.buffer.version, view(doc).cursor);
 }
 
 // F2 on a name: ask the server what the caret is on and whether it can be renamed.
@@ -299,10 +299,10 @@ submit_symbol_rename :: (ed: *Editor) {
 
     sync_language(ed);
     uri := Lsp.uri(doc.path);
-    pos := Lsp.position(contents(*doc.edit), doc.edit.cursor);
+    pos := Lsp.position(contents(view(doc)), view(doc).cursor);
 
     Lsp.cancel_document(*ed.language, uri);
-    Lsp.request(*ed.language, "textDocument/rename", tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%},\"newName\":%}", Lsp.quote(uri), pos.line, pos.character, Lsp.quote(name)), uri, doc.edit.buffer.version, doc.edit.cursor);
+    Lsp.request(*ed.language, "textDocument/rename", tprint("{\"textDocument\":{\"uri\":%},\"position\":{\"line\":%,\"character\":%},\"newName\":%}", Lsp.quote(uri), pos.line, pos.character, Lsp.quote(name)), uri, doc.edit.buffer.version, view(doc).cursor);
 }
 
 // Make the edits of a WorkspaceEdit's `changes` (a list of text edits for each file). Each file opens in a tab, open or not,
@@ -342,7 +342,7 @@ Text_Change :: struct {
 // Make the text edits of `list` in `doc` as one undoable step. They are made from the end backwards, so each one's offsets
 // are still right when its turn comes. Returns how many.
 apply_text_edits :: (doc: *Document, list: *Json_Value) -> int {
-    text := contents(*doc.edit);
+    text := contents(view(doc));
     changes: [..] Text_Change;
     changes.allocator = temp;
 
@@ -356,13 +356,13 @@ apply_text_edits :: (doc: *Document, list: *Json_Value) -> int {
         return b.start - a.start;
     });
 
-    caret := doc.edit.cursor;
+    caret := view(doc).cursor;
 
     begin_group(*doc.edit.buffer);
 
     for changes {
         select_range(doc, it.start, it.end);
-        insert_text(*doc.edit, it.text);
+        insert_text(view(doc), it.text);
 
         if it.start < caret caret += it.text.count - (it.end - it.start);
     }
@@ -402,7 +402,7 @@ format_document :: (ed: *Editor) {
         return;
     }
 
-    formatted, problem := Fmt.format_source(contents(*doc.edit), config);
+    formatted, problem := Fmt.format_source(contents(view(doc)), config);
 
     defer free(formatted);
 
@@ -411,10 +411,10 @@ format_document :: (ed: *Editor) {
         return;
     }
 
-    cursor := doc.edit.cursor;
+    cursor := view(doc).cursor;
 
-    select_all(*doc.edit);
-    insert_text(*doc.edit, formatted);
+    select_all(view(doc));
+    insert_text(view(doc), formatted);
     at := min(cursor, doc.edit.buffer.length);
 
     select_range(doc, at, at);
@@ -442,28 +442,29 @@ language_popups :: (pane: *Pane) {
     get(ed.popup_rev);
     get(doc.version);
     get(doc.caret);
+    get(ed.focus_group);
 
-    // Only the document that has the keyboard has popups.
-    if doc != active_document(ed) return;
+    // Only the side that has the keyboard has popups.
+    if doc != active_document(ed) || pane.group != peek(ed.focus_group) return;
 
     close_popup(ed.hover_popup);
     close_popup(ed.completion_popup);
     close_popup(ed.rename_popup);
 
     if ed.rename_open {
-        ed.rename_popup = caret_popup(ed.ui, *doc.edit, ed, rename_prompt, .{ style = .{ padding = 8, width = 280 }, on_close = handler(ed, (ed: *Editor) {
+        ed.rename_popup = caret_popup(ed.ui, view(doc), ed, rename_prompt, .{ style = .{ padding = 8, width = 280 }, on_close = handler(ed, (ed: *Editor) {
             ed.rename_open = false;
         }) });
     }
 
     if ed.hover.count {
-        ed.hover_popup = caret_popup(ed.ui, *doc.edit, ed, (ed: *Editor) {
+        ed.hover_popup = caret_popup(ed.ui, view(doc), ed, (ed: *Editor) {
             label(ed.hover);
         }, .{ style = .{ padding = 8 } });
     }
 
-    if ed.completion_doc == doc && ed.completion_version == doc.edit.buffer.version && ed.completion_end == doc.edit.cursor {
-        ed.completion_popup = caret_popup(ed.ui, *doc.edit, pane, completion_popup, .{ style = .{ padding = 6, width = 320 } });
+    if ed.completion_doc == doc && ed.completion_version == doc.edit.buffer.version && ed.completion_end == view(doc).cursor {
+        ed.completion_popup = caret_popup(ed.ui, view(doc), pane, completion_popup, .{ style = .{ padding = 6, width = 320 } });
     }
 }
 
@@ -574,7 +575,7 @@ apply_completion :: (ed: *Editor, doc: *Document, item: *Json_Value) {
             return;
         }
 
-        text := contents(*doc.edit);
+        text := contents(view(doc));
 
         start = Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "start")));
         end = Lsp.byte_offset(text, Lsp.read_position(Lsp.get(range, "end")));
@@ -582,7 +583,7 @@ apply_completion :: (ed: *Editor, doc: *Document, item: *Json_Value) {
     }
 
     select_range(doc, start, end);
-    insert_text(*doc.edit, insertion);
+    insert_text(view(doc), insertion);
     sync_doc(doc);
     clear_language_popup(ed);
 }

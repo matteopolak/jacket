@@ -43,6 +43,73 @@ Text_Buffer :: struct {
     line_starts: [..] int; // offset of the start of each line; line 0 starts at 0 (empty until first use)
     version: int; // counts edits, so caches keyed on the text know when it changed
     history: History;
+    watchers: [..] Watcher; // told of every change: see `watch_changes`
+}
+
+// A procedure told that `removed` bytes at `offset` were replaced by `inserted` bytes. Undo and redo report
+// each step they apply the same way.
+Change_Proc :: #type (data: *void, offset: int, removed: int, inserted: int);
+
+Watcher :: struct {
+    data: *void;
+    changed: Change_Proc;
+}
+
+// Have `changed` called, with `data`, after every change to the text. Views of one buffer use it to keep
+// their carets in place when another view edits. A watcher stays on the buffer till `stop_watching`.
+//
+// ```jai
+// Seen :: struct {
+//     offset: int;
+//     removed: int;
+//     inserted: int;
+// }
+//
+// buffer: Text_Buffer;
+// defer free_buffer(*buffer);
+// seen: Seen;
+// watch_changes(*buffer, *seen, (data: *void, offset: int, removed: int, inserted: int) {
+//     (cast(*Seen) data).* = .{ offset, removed, inserted };
+// });
+// set_text(*buffer, "hello");
+// insert(*buffer, 5, "!");
+// assert(seen.offset == 5 && seen.removed == 0 && seen.inserted == 1);
+// erase(*buffer, 0, 2);
+// assert(seen.offset == 0 && seen.removed == 2 && seen.inserted == 0);
+// ```
+watch_changes :: (buffer: *Text_Buffer, data: *void, changed: Change_Proc) {
+    stop_watching(buffer, data);
+    array_add(*buffer.watchers, .{ data, changed });
+}
+
+// Stop calling the watcher that was given `data`.
+stop_watching :: (buffer: *Text_Buffer, data: *void) {
+    for buffer.watchers {
+        if it.data == data {
+            array_unordered_remove_by_index(*buffer.watchers, it_index);
+            return;
+        }
+    }
+}
+
+// Where `position` is after `removed` bytes at `offset` were replaced by `inserted` bytes. A position inside
+// the removed bytes moves to `offset`, and one at `offset` stays before the new text.
+//
+// ```jai
+// assert(moved_offset(10, 4, 0, 3) == 13); // text inserted before it
+// assert(moved_offset(10, 4, 2, 0) == 8); // text removed before it
+// assert(moved_offset(5, 4, 3, 0) == 4); // inside the removed text
+// assert(moved_offset(4, 4, 0, 3) == 4); // at the insertion
+// ```
+moved_offset :: (position: int, offset: int, removed: int, inserted: int) -> int {
+    if position <= offset return position;
+    if position < offset + removed return offset;
+
+    return position - removed + inserted;
+}
+
+notify_watchers :: (buffer: *Text_Buffer, offset: int, removed: int, inserted: int) {
+    for buffer.watchers it.changed(it.data, offset, removed, inserted);
 }
 
 // Frees everything the buffer owns and leaves it empty.
@@ -51,6 +118,7 @@ free_buffer :: (buffer: *Text_Buffer) {
     array_free(buffer.added);
     array_free(buffer.pieces);
     array_free(buffer.line_starts);
+    array_free(buffer.watchers);
     free_history(*buffer.history);
     buffer.* = .{};
 }
@@ -69,6 +137,8 @@ set_text :: (buffer: *Text_Buffer, text: string) {
     array_reset(*buffer.pieces);
     free_history(*buffer.history);
 
+    replaced := buffer.length;
+
     array_resize(*buffer.original, text.count);
     if text.count memcpy(buffer.original.data, text.data, text.count);
 
@@ -77,6 +147,7 @@ set_text :: (buffer: *Text_Buffer, text: string) {
     buffer.length = text.count;
     buffer.version += 1;
     rebuild_lines(buffer);
+    notify_watchers(buffer, 0, replaced, text.count);
 }
 
 // The number of lines: one more than the newlines, so an empty buffer has one empty line.
@@ -452,6 +523,7 @@ apply_insert :: (buffer: *Text_Buffer, offset: int, text: string) {
 
     buffer.length += text.count;
     buffer.version += 1;
+    notify_watchers(buffer, offset, 0, text.count);
 }
 
 apply_erase :: (buffer: *Text_Buffer, offset: int, count: int) {
@@ -480,4 +552,5 @@ apply_erase :: (buffer: *Text_Buffer, offset: int, count: int) {
     buffer.line_starts.count = keep;
     buffer.length -= count;
     buffer.version += 1;
+    notify_watchers(buffer, offset, count, 0);
 }

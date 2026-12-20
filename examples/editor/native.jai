@@ -98,7 +98,7 @@ save_document_as :: (ed: *Editor, path: string) -> bool {
         return false;
     }
 
-    if !write_entire_file(full, contents(*doc.edit)) {
+    if !write_entire_file(full, contents(view(doc))) {
         set_status(ed, tprint("Could not save %", path));
         return false;
     }

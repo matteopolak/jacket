@@ -783,7 +783,7 @@ nth_in_group :: (ed: *Editor, group: int, index: int) -> *Document {
     count := 0;
 
     for ed.docs {
-        if it.group != group continue;
+        if !in_group(it, group) continue;
 
         if count == index return it;
 
@@ -797,7 +797,7 @@ nth_in_group :: (ed: *Editor, group: int, index: int) -> *Document {
 select_document :: (pane: *Group_Pane, id: u64) -> bool {
     for pane.ed.docs {
         if it.id == id {
-            show_document(pane.ed, it_index);
+            show_document(pane.ed, it_index, pane.group);
             return true;
         }
     }
@@ -893,12 +893,13 @@ build_pane :: (ed: *Editor, group: int) {
     });
 
     options := Editor_Options.{ line_numbers = peek(ed.line_numbers), size = ifx ed.config.font_size > 0 then ed.config.font_size else theme().mono_size + 1, highlight = highlight_jai, highlight_data = doc, tab_width = ed.config.tab_width };
-    node := text_editor(*doc.edit, options);
+    node := text_editor(view_in(doc, group), options);
 
     // The widget reports nothing about the caret, so look after each event it handles.
     watch := scoped_new(Input_Watch);
     watch.inner = node.on_input;
     watch.doc = doc;
+    watch.group = group;
     watch.ed = ed;
     node.on_input = .{ watched_input, watch };
     node.all_buttons = true;
@@ -925,6 +926,7 @@ build_empty_state :: () {
 Input_Watch :: struct {
     inner: Input_Handler;
     doc: *Document;
+    group: int;
     ed: *Editor;
 }
 
@@ -932,8 +934,8 @@ watched_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     watch := cast(*Input_Watch) data;
 
     // A press in a group gives it the keyboard.
-    if event.kind == .MOUSE_DOWN && watch.doc != active_document(watch.ed) {
-        for watch.ed.docs if it == watch.doc show_document(watch.ed, it_index);
+    if event.kind == .MOUSE_DOWN && (watch.doc != active_document(watch.ed) || watch.group != peek(watch.ed.focus_group)) {
+        for watch.ed.docs if it == watch.doc show_document(watch.ed, it_index, watch.group);
     }
 
     if event.kind == .MOUSE_MOVE && !ui.input.mouse_down && event.button != .RIGHT mouse_moved(watch.ed, watch.doc, node);
@@ -1020,7 +1022,7 @@ pane_marks :: (pane: *Pane) {
     if focused for ed.search_marks array_add(*marks, it);
     for doc.diagnostic_marks array_add(*marks, it);
 
-    set_marks(*doc.edit, marks);
+    set_marks(view_in(doc, pane.group), marks);
     if focused bump(ed.search_rev);
 }
 
@@ -1032,7 +1034,7 @@ popup_guard :: (pane: *Pane) {
     get(doc.version);
     get(doc.caret);
 
-    if ed.hover_doc && (ed.hover_doc != doc || ed.hover_version != doc.edit.buffer.version || ed.hover_cursor != doc.edit.cursor) clear_language_popup(ed);
+    if ed.hover_doc && (ed.hover_doc != doc || ed.hover_version != doc.edit.buffer.version || ed.hover_cursor != view(doc).cursor) clear_language_popup(ed);
 }
 
 // The search bar: a query field, regex toggle, next and previous, and the match count.
@@ -1174,7 +1176,7 @@ problem_row :: (ed: *Editor, item: *Each_Item) {
 
         for row.ed.docs if it == doc set(row.ed.active, it_index);
 
-        at := Lsp.byte_offset(contents(*doc.edit), .{ line = row.line, character = row.character });
+        at := Lsp.byte_offset(contents(view(doc)), .{ line = row.line, character = row.character });
 
         select_range(doc, at, at);
     }) });

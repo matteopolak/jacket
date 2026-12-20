@@ -96,7 +96,14 @@ show_state :: (ui: *UI_State, ed: *Editor, state: string) {
         split_editor(ed);
         for 1..4 step(ui);
 
-        open_document(ed, tprint("%/language.jai", ed.root));
+        // Each side keeps its own caret in the one text, and what is typed on the right shows on the left.
+        doc := active_document(ed);
+
+        move_caret(view_in(doc, 0), 0);
+        move_caret(view_in(doc, 1), find_index_from_left(contents(*doc.edit), "open_document"));
+        insert_text(view_in(doc, 1), "x");
+        sync_doc(doc);
+        for 1..3 step(ui);
     } else if state == "mouse-hover" {
         doc := active_document(ed);
         text := contents(*doc.edit);
