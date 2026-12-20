@@ -145,7 +145,7 @@ impl Interp {
         Ok(())
     }
 
-    fn c_string(&self, address: u64) -> Res<String> {
+    pub(super) fn c_string(&self, address: u64) -> Res<String> {
         let mut bytes = Vec::new();
 
         loop {

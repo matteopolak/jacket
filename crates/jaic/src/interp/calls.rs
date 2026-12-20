@@ -105,6 +105,10 @@ impl Interp {
         let started =
             (self.compile_time && self.call_nesting == 0).then(crate::platform::Stopwatch::start);
 
+        if started.is_some() {
+            crate::progress::programs::compile_time_began();
+        }
+
         self.call_nesting += 1;
 
         let held =

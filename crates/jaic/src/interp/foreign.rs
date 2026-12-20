@@ -385,7 +385,60 @@ impl Interp {
         flags
     }
 
+    /// Calls foreign procedure `id`, noting for the build summary the programs it starts and the
+    /// ones it waits for to end (`progress::programs`).
     pub(super) fn call_foreign(
+        &mut self,
+        program: &Program,
+        id: ForeignId,
+        args: &[u64],
+        sig: &ir::Sig,
+    ) -> Res<Rets> {
+        if !self.compile_time || !crate::progress::programs::timing() {
+            return self.call_foreign_untimed(program, id, args, sig);
+        }
+
+        let symbol = program.foreigns[id.0 as usize].symbol.as_str();
+
+        match symbol {
+            "posix_spawn" | "posix_spawnp" => {
+                let path = self
+                    .c_string(args.get(1).copied().unwrap_or(0))
+                    .unwrap_or_default();
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+
+                if result.first().is_some_and(|&code| code as i32 == 0)
+                    && let Ok(pid) = self.load(ir::Ty::I32, args.first().copied().unwrap_or(0))
+                {
+                    crate::progress::programs::started(i64::from(pid as i32), &path);
+                }
+
+                Ok(result)
+            }
+            "waitpid" | "wait4" => {
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+
+                if let Some(&pid) = result.first().filter(|&&pid| pid as i32 > 0) {
+                    crate::progress::programs::collected(i64::from(pid as i32));
+                }
+
+                Ok(result)
+            }
+            "system" => {
+                let command = self
+                    .c_string(args.first().copied().unwrap_or(0))
+                    .unwrap_or_default();
+                let start = std::time::Instant::now();
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+
+                crate::progress::programs::ran(&command, start);
+                Ok(result)
+            }
+            _ => self.call_foreign_untimed(program, id, args, sig),
+        }
+    }
+
+    fn call_foreign_untimed(
         &mut self,
         program: &Program,
         id: ForeignId,

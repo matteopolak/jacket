@@ -87,15 +87,24 @@ When to print:
 The rows do not overlap, so the shares add up to 100%:
 
 - `front end` is parsing, semantic analysis and lowering to IR. `compile-time code` is the time `#run` and metaprograms spent running. It happens in the middle of semantic analysis, so its time is taken out of the front end, not added.
-- When a build program (`build.jai`) creates workspaces, `build script` is the time spent compiling and running the build program itself. Each workspace it creates shows as its own phases: `parse`, `check` and `compile-time code` (named after the workspace when there is one). With several workspaces, each is a row of its own with those phases under it. The time the build program spends handling a workspace's messages belongs to `build script`; after the build program has finished, time outside a workspace's compile is `workspaces`.
+- When a build program (`build.jai`) creates workspaces, its own time is split into what each part took:
+  - `build script compile` is the time before compile-time code first ran: parsing and checking the build program.
+  - `programs run` is the time spent waiting for programs the build program started (`run_command`, `create_process`, `system`), from the start of each program to the moment the build program collected it. The note names the slowest program and counts the other runs: `hdiutil (5.60 s) · 3 more`. Programs running at the same time count once, and time inside a workspace's compile belongs to the workspace. The row is left out when no program ran.
+  - `compile-time code` is what the build program ran itself, without the programs.
+  - `build script other` is the rest of the build program's time, which the compiler does not measure further: code it pulls in lazily, handling a workspace's messages, and file access.
+
+  Each workspace it creates shows as its own phases: `parse`, `check` and `compile-time code` (named after the workspace when there is one). With several workspaces, each is a row of its own with those phases under it. After the build program has finished, time outside a workspace's compile is `workspaces`.
 
   ```text
-    build script         1.31 s   22%
-    workspaces            40 ms    1%
-    parse                 61 ms    1%
-    check                1.63 s   28%
-    compile-time code    2.80 s   48%  focus
+    build script compile   0.19 s    3%
+    build script other     0.21 s    4%
+    workspaces              40 ms    1%
+    parse                   61 ms    1%
+    check                  1.63 s   28%
+    programs run           1.20 s   20%  hdiutil (1.10 s) · 3 more
+    compile-time code      2.80 s   44%  focus
   ```
+  A `#run` that starts programs in a build without workspaces gets the same `programs run` row, taken out of its `compile-time code`. Programs are timed on Linux and macOS; a Windows build shows none.
 - `prepare output` finishes the IR for the backend, `load backend` opens the code generator's library (a `lazy-llvm` build), and `codegen` writes the objects. Under `codegen`, dim rows give each stage (`lower`, `optimize`, `emit`, `unit`) its share of the summed CPU time, applied to `codegen`'s wall time, so they add up to the `codegen` row.
 - `link` runs the linker and `debug info` collects macOS debug information.
 

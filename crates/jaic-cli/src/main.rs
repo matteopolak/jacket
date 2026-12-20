@@ -74,6 +74,9 @@ mod timings {
 
     /// The time of the phases that ran inside each phase still open, so a row shows only its own.
     static NESTED: Mutex<Vec<f64>> = Mutex::new(Vec::new());
+    /// When the front end began, to tell how long a build program took to compile before it ran.
+    static FRONT_END_START: Mutex<Option<Instant>> = Mutex::new(None);
+
     /// Workspaces a build program created.
     static WORKSPACES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -198,6 +201,11 @@ mod timings {
 
         NESTED.lock().unwrap().push(0.0);
         let (start, before) = (Instant::now(), tally());
+
+        if phase == "front end" {
+            *FRONT_END_START.lock().unwrap() = Some(start);
+        }
+
         let result = f();
         let (elapsed, allocated) = (start.elapsed(), tally().since(before));
         let inside = {
@@ -283,6 +291,10 @@ mod timings {
             interp_total: jaic::interp::compile_time_spent().0.as_secs_f64(),
             workspaces: WORKSPACES.load(Ordering::Relaxed),
             workspace_times: jaic::progress::workspace_times(),
+            programs: jaic::progress::programs::runs(),
+            script_compile: jaic::progress::programs::first_compile_time_run()
+                .zip(*FRONT_END_START.lock().unwrap())
+                .map(|(ran, began)| ran.saturating_duration_since(began).as_secs_f64()),
             backend: jaic::progress::tool_note("backend"),
             linker: jaic::progress::tool_note("linker"),
             threads: std::thread::available_parallelism().map_or(1, usize::from),

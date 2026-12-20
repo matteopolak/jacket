@@ -395,3 +395,71 @@ fn the_verdict_names_the_optimization_of_a_workspace_linked_by_the_build_file() 
 
     assert!(text.contains("+ built optimized in "), "{text}");
 }
+
+/// A build program that creates a workspace and runs a program: the summary has a `programs run`
+/// row naming the program (and how many others ran), and the build script's own compile is its
+/// own row, so the wait is not left in a residual.
+#[cfg(unix)]
+#[test]
+fn programs_a_build_script_runs_are_named_in_the_summary() {
+    let dir = TempDir::new("build-status-programs");
+
+    std::fs::write(
+        dir.join("build.jai"),
+        "#import \"Compiler\";\n#import \"Process\";\n\
+         build :: () {\n\
+         \x20   set_build_options_dc(.{ do_output = false });\n\
+         \x20   run_command(\"/bin/sleep\", \"0.4\");\n\
+         \x20   run_command(\"/usr/bin/true\");\n\
+         \x20   w := compiler_create_workspace(\"program\");\n\
+         \x20   add_build_file(\"main.jai\", w);\n\
+         }\n\
+         #run build();\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("main.jai"), "main :: () {}\n").unwrap();
+
+    let output = test_support::jaic!()
+        .args(["build.jai", "-no_color"])
+        .current_dir(&dir)
+        .env("JAIC_PROGRESS", "plain")
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stderr);
+    let row = |label: &str| {
+        text.lines()
+            .map(str::trim_start)
+            .find(|line| line.starts_with(label))
+    };
+    let programs = row("programs run").unwrap_or_else(|| panic!("no programs row in {text}"));
+
+    assert!(output.status.success(), "{text}");
+    assert!(programs.contains("sleep ("), "{programs}\n{text}");
+    assert!(programs.ends_with("1 more"), "{programs}\n{text}");
+    assert!(row("build script compile").is_some(), "{text}");
+    assert!(row("build script other").is_some(), "{text}");
+}
+
+/// A build program that runs no program has no `programs run` row.
+#[test]
+fn a_build_script_that_runs_nothing_shows_no_programs_row() {
+    let dir = TempDir::new("build-status-no-programs");
+
+    std::fs::write(
+        dir.join("build.jai"),
+        "#import \"Compiler\";\nbuild :: () {\n    set_build_options_dc(.{ do_output = false });\n    w := compiler_create_workspace(\"program\");\n    add_build_file(\"main.jai\", w);\n}\n#run build();\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("main.jai"), "main :: () {}\n").unwrap();
+
+    let output = test_support::jaic!()
+        .args(["build.jai", "-no_color"])
+        .current_dir(&dir)
+        .env("JAIC_PROGRESS", "plain")
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{text}");
+    assert!(!text.contains("programs run"), "{text}");
+}

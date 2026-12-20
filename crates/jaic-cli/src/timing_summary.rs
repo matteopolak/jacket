@@ -5,6 +5,7 @@
 //! row is exclusive: compile-time code is taken out of the front end (or the workspaces, where a
 //! build program runs it), the backend's load out of code generation, so the rows add up to
 //! the build. See `docs/tools/cli.md`.
+use jaic::progress::programs::ProgramRun;
 use jaic::progress::{Line, WorkspaceTime};
 
 /// One stage of code generation and the time every unit spent in it, added up.
@@ -26,6 +27,12 @@ pub(crate) struct Context {
     pub workspaces: usize,
     /// What each of those workspaces took of the build so far, by phase.
     pub workspace_times: Vec<WorkspaceTime>,
+    /// The programs compile-time code ran and waited for so far, with the wall time of each that
+    /// no workspace step covers.
+    pub programs: Vec<ProgramRun>,
+    /// Seconds from the start of the front end to the first run of compile-time code: what the
+    /// build program's own parse and check took, when it is a build program.
+    pub script_compile: Option<f64>,
     /// What `tool` reported: `cranelift 0.134.4`.
     pub backend: Option<String>,
     pub linker: Option<String>,
@@ -41,6 +48,10 @@ pub(crate) struct Tracker {
     interp_taken: f64,
     /// Workspace time already taken out of the build script's rows.
     workspaces_taken: f64,
+    /// How many of the programs in `Context::programs` a row already shows.
+    programs_shown: usize,
+    /// Whether the build program's compile is already a row.
+    script_compile_shown: bool,
 }
 
 impl Tracker {
@@ -48,6 +59,8 @@ impl Tracker {
         Tracker {
             interp_taken: 0.0,
             workspaces_taken: 0.0,
+            programs_shown: 0,
+            script_compile_shown: false,
         }
     }
 
@@ -64,16 +77,22 @@ impl Tracker {
         let mut rows = Vec::new();
 
         match phase {
-            "front end" | "workspaces" if !ctx.workspace_times.is_empty() => {
+            "front end" if ctx.workspaces > 0 || !ctx.workspace_times.is_empty() => {
+                self.with_workspaces(&mut rows, phase, seconds, ctx);
+            }
+            "workspaces" if !ctx.workspace_times.is_empty() => {
                 self.with_workspaces(&mut rows, phase, seconds, ctx);
             }
             "front end" | "workspaces" => {
-                let inside = (ctx.interp_total - self.interp_taken).max(0.0).min(seconds);
+                let mut inside = (ctx.interp_total - self.interp_taken).max(0.0).min(seconds);
 
                 self.interp_taken += inside;
-                let (label, note) = names(phase, ctx);
 
-                push(&mut rows, label, seconds - inside, note);
+                let (label, note) = names(phase, ctx);
+                let programs = self.programs(ctx, seconds, &mut inside);
+
+                push(&mut rows, label, seconds - inside - programs.seconds, note);
+                programs.push(&mut rows);
                 push(&mut rows, "compile-time code", inside, Vec::new());
             }
             "prepare output" | "debug info" => push(&mut rows, phase, seconds, Vec::new()),
@@ -109,11 +128,36 @@ impl Tracker {
 }
 
 impl Tracker {
-    /// The rows of the front end when a build program created workspaces. The build program's
-    /// own compile and run is whatever the workspaces' steps did not take, so `build script`
-    /// counts only that; each workspace's time shows under the phase it was in (`parse`, `check`,
-    /// `compile-time code`), grouped under its name when there are several. The workspaces' rows
-    /// come with the `workspaces` phase, which ends after the last step.
+    /// The programs that ended since the last row, at most `available` seconds of them. They ran
+    /// inside compile-time code, so `own` (what the phase's compile-time code ran by itself)
+    /// gives up what they took; the rest comes out of the residual row the caller computes.
+    fn programs(&mut self, ctx: &Context, available: f64, own: &mut f64) -> Programs {
+        let new = ctx.programs.get(self.programs_shown..).unwrap_or_default();
+
+        self.programs_shown = ctx.programs.len();
+
+        let seconds = new
+            .iter()
+            .map(|run| run.seconds)
+            .sum::<f64>()
+            .min(available);
+        let from_own = seconds.min(*own);
+
+        *own -= from_own;
+
+        Programs {
+            seconds,
+            note: program_note(new),
+        }
+    }
+
+    /// The rows of the front end when a build program created workspaces. What the workspaces'
+    /// steps did not take is the build program's own: its compile (up to the first run of
+    /// compile-time code), the programs it ran, the compile-time code it ran itself, and what
+    /// none of those measures is `build script other`. Each workspace's time shows under the
+    /// phase it was in (`parse`, `check`, `compile-time code`), grouped under its name when there
+    /// are several. The workspaces' rows come with the `workspaces` phase, which ends after the
+    /// last step.
     fn with_workspaces(&mut self, rows: &mut Vec<Line>, phase: &str, seconds: f64, ctx: &Context) {
         let total: f64 = ctx.workspace_times.iter().map(WorkspaceTime::total).sum();
         let inside = (total - self.workspaces_taken).clamp(0.0, seconds);
@@ -123,20 +167,87 @@ impl Tracker {
         if phase == "front end" {
             // Compile-time code the build program ran itself, not what its workspaces ran.
             let theirs: f64 = ctx.workspace_times.iter().map(|w| w.run).sum();
-            let own = (ctx.interp_total - theirs - self.interp_taken)
+            let mut own = (ctx.interp_total - theirs - self.interp_taken)
                 .max(0.0)
                 .min(seconds - inside);
 
             self.interp_taken += own;
-            push(rows, "build script", seconds - inside - own, Vec::new());
+
+            let programs = self.programs(ctx, seconds - inside, &mut own);
+            let compile = if self.script_compile_shown {
+                0.0
+            } else {
+                ctx.script_compile
+                    .unwrap_or(0.0)
+                    .clamp(0.0, seconds - inside - own - programs.seconds)
+            };
+
+            self.script_compile_shown |= ctx.script_compile.is_some();
+            push(rows, "build script compile", compile, Vec::new());
+            push(
+                rows,
+                "build script other",
+                seconds - inside - own - programs.seconds - compile,
+                Vec::new(),
+            );
+            programs.push(rows);
             push(rows, "compile-time code", own, Vec::new());
 
             return;
         }
 
-        push(rows, "workspaces", seconds - inside, Vec::new());
+        let mut none = 0.0;
+        let programs = self.programs(ctx, seconds - inside, &mut none);
+
+        push(
+            rows,
+            "workspaces",
+            seconds - inside - programs.seconds,
+            Vec::new(),
+        );
+        programs.push(rows);
         workspace_rows(rows, &ctx.workspace_times);
     }
+}
+
+/// The `programs run` row: the seconds and what to say of the programs behind them.
+struct Programs {
+    seconds: f64,
+    note: Vec<String>,
+}
+
+impl Programs {
+    fn push(self, rows: &mut Vec<Line>) {
+        push(rows, "programs run", self.seconds, self.note);
+    }
+}
+
+/// The slowest program by name with its time, and how many other runs there were:
+/// `hdiutil (5.6 s)`, `3 more`. A program that ran several times is one name.
+fn program_note(runs: &[ProgramRun]) -> Vec<String> {
+    let mut by_name: Vec<(&str, f64)> = Vec::new();
+
+    for run in runs {
+        match by_name.iter_mut().find(|(name, _)| *name == run.name) {
+            Some((_, seconds)) => *seconds += run.seconds,
+            None => by_name.push((&run.name, run.seconds)),
+        }
+    }
+
+    let Some(&(name, seconds)) = by_name.iter().max_by(|a, b| a.1.total_cmp(&b.1)) else {
+        return Vec::new();
+    };
+    let more = runs.len() - runs.iter().filter(|run| run.name == name).count();
+    let mut note = vec![format!(
+        "{name} ({})",
+        jaic::progress::view::duration(seconds)
+    )];
+
+    if more > 0 {
+        note.push(format!("{more} more"));
+    }
+
+    note
 }
 
 /// One row per phase of a lone workspace, or a row per workspace with its phases under it.
@@ -181,12 +292,11 @@ fn workspace_rows(rows: &mut Vec<Line>, times: &[WorkspaceTime]) {
     }
 }
 
-/// The label and note of the front end's row: a build program's own compile is the `build
-/// script`, and what it created is the front end of the program being built.
+/// The label and note of a phase's row when no workspace was stepped: what a build program
+/// created is the front end of the program being built.
 fn names(phase: &str, ctx: &Context) -> (&'static str, Vec<String>) {
     match (phase, ctx.workspaces) {
         ("front end", 0) => ("front end", Vec::new()),
-        ("front end", _) => ("build script", Vec::new()),
         (_, 0) => ("workspaces", Vec::new()),
         (_, 1) => ("front end", Vec::new()),
         (_, n) => ("front end", vec![format!("{n} workspaces")]),
@@ -311,7 +421,7 @@ mod tests {
 
         assert_eq!(
             labels(&Tracker::default().finished("front end", 0.2, &one)),
-            ["build script"]
+            ["build script other"]
         );
         assert_eq!(
             labels(&Tracker::default().finished("workspaces", 0.2, &one)),
@@ -355,7 +465,7 @@ mod tests {
         let front = tracker.finished("front end", 1.2, &ctx);
 
         // 1.2 s, of which the workspace took 0.8 s; the build program ran 0.2 s of its own.
-        assert_eq!(labels(&front), ["build script", "compile-time code"]);
+        assert_eq!(labels(&front), ["build script other", "compile-time code"]);
         assert!((seconds(&front[0]) - 0.2).abs() < 1e-9, "{front:?}");
         assert!((seconds(&front[1]) - 0.2).abs() < 1e-9, "{front:?}");
 
@@ -372,6 +482,153 @@ mod tests {
         assert!((seconds(&after[1]) - 0.2).abs() < 1e-9);
         assert!((seconds(&after[2]) - 0.5).abs() < 1e-9);
         assert!((seconds(&after[3]) - 0.1).abs() < 1e-9);
+    }
+
+    fn ran(name: &str, seconds: f64) -> ProgramRun {
+        ProgramRun {
+            name: name.into(),
+            seconds,
+        }
+    }
+
+    fn note(row: &Line) -> &[String] {
+        match row {
+            Line::Phase {
+                note, ..
+            } => note,
+            _ => &[],
+        }
+    }
+
+    #[test]
+    fn programs_the_build_script_ran_are_named_and_taken_out_of_it() {
+        let mut tracker = Tracker::default();
+        let ctx = Context {
+            interp_total: 6.0,
+            workspaces: 1,
+            workspace_times: vec![timed("app", 0.1, 0.2, 0.1)],
+            programs: vec![
+                ran("hdiutil", 5.5),
+                ran("mkdir", 0.01),
+                ran("ln", 0.02),
+                ran("rm", 0.03),
+            ],
+            script_compile: Some(0.3),
+            ..Context::default()
+        };
+        let rows = tracker.finished("front end", 7.0, &ctx);
+
+        assert_eq!(
+            labels(&rows),
+            [
+                "build script compile",
+                "build script other",
+                "programs run",
+                "compile-time code"
+            ],
+            "{rows:?}"
+        );
+        // The workspace took 0.4 s and the programs 5.56 s; the build program ran 5.9 s of
+        // compile-time code, which includes its programs.
+        assert!((seconds(&rows[0]) - 0.3).abs() < 1e-9, "{rows:?}");
+        assert!((seconds(&rows[2]) - 5.56).abs() < 1e-9, "{rows:?}");
+        assert!((seconds(&rows[3]) - 0.34).abs() < 1e-9, "{rows:?}");
+        assert_eq!(note(&rows[2]), ["hdiutil (5.50 s)", "3 more"]);
+
+        let sum: f64 = rows.iter().map(seconds).sum();
+
+        assert!((sum - 6.6).abs() < 1e-9, "{sum}: {rows:?}");
+    }
+
+    #[test]
+    fn programs_taken_from_the_residual_when_compile_time_code_did_not_hold_them() {
+        let ctx = Context {
+            workspaces: 1,
+            workspace_times: vec![timed("app", 0.0, 0.5, 0.0)],
+            programs: vec![ran("hdiutil", 2.0)],
+            ..Context::default()
+        };
+        let rows = Tracker::default().finished("front end", 3.0, &ctx);
+
+        assert_eq!(
+            labels(&rows),
+            ["build script other", "programs run"],
+            "{rows:?}"
+        );
+        assert!((seconds(&rows[0]) - 0.5).abs() < 1e-9, "{rows:?}");
+        assert_eq!(note(&rows[1]), ["hdiutil (2.00 s)"]);
+    }
+
+    #[test]
+    fn no_programs_no_row_and_each_program_shows_once() {
+        let mut tracker = Tracker::default();
+        let mut ctx = Context {
+            workspaces: 1,
+            workspace_times: vec![timed("app", 0.0, 0.1, 0.0)],
+            ..Context::default()
+        };
+
+        assert!(!labels(&tracker.finished("front end", 1.0, &ctx)).contains(&"programs run"));
+
+        ctx.programs = vec![ran("sleep", 0.4), ran("sleep", 0.3)];
+
+        let after = tracker.finished("workspaces", 0.8, &ctx);
+
+        // Two runs of one program are one name: no `more`.
+        assert_eq!(labels(&after)[..2], ["workspaces", "programs run"]);
+        assert_eq!(note(&after[1]), ["sleep (700 ms)"]);
+        assert!((seconds(&after[0]) - 0.1).abs() < 1e-9, "{after:?}");
+        assert!(!labels(&tracker.finished("workspaces", 0.1, &ctx)).contains(&"programs run"));
+    }
+
+    #[test]
+    fn the_build_programs_compile_shows_once_and_never_exceeds_what_is_left() {
+        let mut tracker = Tracker::default();
+        let ctx = Context {
+            workspaces: 2,
+            workspace_times: vec![timed("a", 0.0, 0.5, 0.0)],
+            script_compile: Some(9.0),
+            ..Context::default()
+        };
+        let rows = tracker.finished("front end", 1.0, &ctx);
+
+        assert_eq!(labels(&rows), ["build script compile"], "{rows:?}");
+        assert!((seconds(&rows[0]) - 0.5).abs() < 1e-9, "{rows:?}");
+        assert!(
+            !labels(&tracker.finished("front end", 1.0, &ctx)).contains(&"build script compile")
+        );
+    }
+
+    #[test]
+    fn programs_without_workspaces_come_out_of_compile_time_code() {
+        let ctx = Context {
+            interp_total: 1.0,
+            programs: vec![ran("git", 0.6), ran("sh", 0.1)],
+            ..Context::default()
+        };
+        let rows = Tracker::default().finished("front end", 1.5, &ctx);
+
+        assert_eq!(
+            labels(&rows),
+            ["front end", "programs run", "compile-time code"]
+        );
+        assert!((seconds(&rows[0]) - 0.5).abs() < 1e-9, "{rows:?}");
+        assert!((seconds(&rows[1]) - 0.7).abs() < 1e-9, "{rows:?}");
+        assert!((seconds(&rows[2]) - 0.3).abs() < 1e-9, "{rows:?}");
+        assert_eq!(note(&rows[1]), ["git (600 ms)", "1 more"]);
+    }
+
+    #[test]
+    fn programs_under_the_minimum_are_left_out() {
+        let ctx = Context {
+            programs: vec![ran("true", MIN_SECONDS / 2.0)],
+            ..Context::default()
+        };
+
+        assert_eq!(
+            labels(&Tracker::default().finished("front end", 0.2, &ctx)),
+            ["front end"]
+        );
     }
 
     #[test]

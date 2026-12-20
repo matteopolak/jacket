@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 mod capture;
 mod observe;
+pub mod programs;
 pub mod view;
 mod workspaces;
 
@@ -411,12 +412,12 @@ fn rank(line: &Line) -> u8 {
         Line::Phase {
             label, ..
         } => match label.as_str() {
-            "build script" => 1,
+            "build script" | "build script compile" | "build script other" => 1,
             "workspaces" => 2,
             "front end" => 3,
             "parse" => 4,
             "check" => 5,
-            "compile-time code" => 6,
+            "compile-time code" | "programs run" => 6,
             "prepare output" => 7,
             "load backend" => 8,
             "codegen" => 9,
