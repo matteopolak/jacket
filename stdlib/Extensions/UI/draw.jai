@@ -289,7 +289,7 @@ record_node :: (ui: *UI_State, node: *Node) {
         pad := style.padding;
         shown := node.text;
         if !node.no_elide shown = fit_text(ui, node, node.text);
-        draw_text(ui, node.rect.x + pad + style.padding_x, node.rect.y + pad + style.padding_y, shown, node.text_style);
+        draw_text(ui, node.rect.x + pad + style.padding_x, node.rect.y + pad + style.padding_y + optical_shift(ui, node.text_style), shown, node.text_style);
     } else if node.kind == .LEAF && node.paint {
         if !node.paint_watch {
             node.paint_watch = create_watch(node, (node: *Node) {
@@ -515,6 +515,30 @@ draw_image :: (ui: *UI_State, rect: UI_Rect, image: Image, version: u64 = 0) {
 draw_gpu_view :: (ui: *UI_State, rect: UI_Rect, view: WGPUTextureView) {
     if rect.w <= 0 || rect.h <= 0 || !view return;
     array_add(sink_of(ui), .{ kind = .GPU_VIEW, rect = rect, view = view, color = .{ 1, 1, 1, 1 }, uv = .{ 0, 0, 1, 1 } });
+}
+
+// How far a line of text in a text node is moved down from the top of its line box so that the middle of its capital
+// letters sits on the middle of the box, whatever the font's own ascent, descent and line gap are. Centring by the box
+// alone leaves text that looks a little high or low next to an icon or a highlight of the same height. The one rule for
+// every label, tab, menu item, button and row. It is a whole number of device pixels.
+//
+// ```jai
+// ui := headless(.{ system_fonts = true });
+// defer free(*ui);
+// shift := optical_shift(*ui, .{ size = 14 });
+// assert(shift > -3 && shift < 3);
+// ```
+optical_shift :: (ui: *UI_State, style: Text_Style) -> float {
+    metrics := font_metrics(*ui.text, style.font, style.size);
+    run := shaped_run(*ui.text, "H", style);
+
+    if !run.glyphs.count || !run.glyphs[0].glyph.visible return 0;
+
+    scale := ui.text.scale;
+    capital := run.glyphs[0].glyph.top / scale;
+    shift := metrics.line_height / 2 + capital / 2 - metrics.ascent;
+
+    return round_half_up(shift * scale) / scale;
 }
 
 // `text` shortened with a trailing "…" so it fits the room `node` has: its own width, and no further
