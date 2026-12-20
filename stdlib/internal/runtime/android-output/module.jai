@@ -68,17 +68,50 @@ flush_queue :: (queue: *Queue, fd: s32, force: bool) #no_context {
 }
 
 emit :: (queue: *Queue, fd: s32, amount: s64) #no_context {
-    cursor: s64;
-    while cursor < amount {
-        written := c_write(fd, queue.bytes.data + cursor, cast(u64) (amount - cursor));
-        // Text the stream won't take is dropped, as on other targets.
-        if written <= 0 break;
+    #if OS == .ANDROID {
+        log_lines(queue, fd, amount);
+    } else {
+        cursor: s64;
+        while cursor < amount {
+            written := c_write(fd, queue.bytes.data + cursor, cast(u64) (amount - cursor));
+            // Text the stream won't take is dropped, as on other targets.
+            if written <= 0 break;
 
-        cursor += written;
+            cursor += written;
+        }
     }
 
     remaining := queue.count - amount;
     for index: 0..remaining - 1 queue.bytes[index] = queue.bytes[amount + index];
 
     queue.count = remaining;
+}
+
+#if OS == .ANDROID {
+    // An Android app has no console, so standard output goes to the system log as information and standard error as
+    // errors, one entry per line, under the tag `jai`.
+    log_lines :: (queue: *Queue, fd: s32, amount: s64) #no_context {
+        priority: s32 = 4;
+        if fd == 2 priority = 6;
+
+        tag: [4] u8 = .[#char "j", #char "a", #char "i", 0];
+        line: [4097] u8;
+        cursor: s64;
+
+        while cursor < amount {
+            end := cursor;
+            while end < amount && queue.bytes[end] != 10 end += 1;
+
+            count := end - cursor;
+
+            // An empty line has nothing to show.
+            if count > 0 {
+                for index: 0..count - 1 line[index] = queue.bytes[cursor + index];
+                line[count] = 0;
+                c_android_log_write(priority, tag.data, line.data);
+            }
+
+            cursor = end + 1;
+        }
+    }
 }

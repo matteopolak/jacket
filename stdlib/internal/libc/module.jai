@@ -25,6 +25,11 @@ memmove :: (destination: *void, source: *void, count: C_Size) -> *void #foreign 
     write :: (fd: s32, data: *void, count: C_Size) -> C_Signed_Size #foreign libc; @WritesOutput(0)
 }
 
+#if OS == .ANDROID {
+    liblog :: #system_library "liblog"; @native(external)
+    android_log_write :: (priority: s32, tag: *u8, text: *u8) -> s32 #foreign liblog "__android_log_write";
+}
+
 #scope_export
 c_malloc :: inline (size: u64) -> *void #no_context {
     return malloc(cast,trunc(C_Size) size);
@@ -82,5 +87,13 @@ c_getenv :: (name: *u8) -> *u8 #foreign libc "getenv";
     // Write up to `count` bytes of `data` to `fd`; the count written, or -1.
     c_write :: inline (fd: s32, data: *void, count: u64) -> s64 #no_context {
         return write(fd, data, cast,trunc(C_Size) count);
+    }
+}
+
+#if OS == .ANDROID {
+    // Writes the zero-terminated `text` to the system log, which `adb logcat -s tag` shows. `priority` is 4 for info and
+    // 6 for error. A program on Android has no console: the descriptors 1 and 2 lead nowhere that a person reads.
+    c_android_log_write :: inline (priority: s32, tag: *u8, text: *u8) -> s32 #no_context {
+        return android_log_write(priority, tag, text);
     }
 }
