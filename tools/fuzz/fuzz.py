@@ -84,6 +84,22 @@ def cargo_fuzz(args: list[str]) -> int:
     return subprocess.run(["cargo", "fuzz", *args], cwd=FUZZ, env=rust.nightly_env()).returncode
 
 
+def fuzz_flags(sanitizer: str) -> list[str]:
+    """The flags `cargo fuzz build` and `cargo fuzz run` share, so a build step makes the binary the run uses."""
+    return ["--sanitizer", sanitizer, "--debug-assertions", "--target", host_triple()]
+
+
+def build_command(target: str, sanitizer: str) -> list[str]:
+    return ["build", *fuzz_flags(sanitizer), target]
+
+
+def command_build(args) -> int:
+    """Builds a compiler target without running it, so a job can time the build apart from the fuzzing."""
+    if kind_of(args.target) != "compiler":
+        raise SystemExit(f"{args.target} is not a compiler target")
+    return cargo_fuzz(build_command(args.target, args.sanitizer))
+
+
 def run_compiler(target: str, args) -> int:
     settings = compiler_targets()[target]
     corpus, artifacts = FUZZ / "corpus" / target, FUZZ / "artifacts" / target
@@ -108,7 +124,7 @@ def run_compiler(target: str, args) -> int:
         os.environ.setdefault("ASAN_OPTIONS", "detect_leaks=0:handle_segv=0:abort_on_error=1")
         extra.append("-handle_segv=0")
     status = cargo_fuzz([
-        "run", "--sanitizer", args.sanitizer, "--debug-assertions", "--target", host_triple(), target, f"corpus/{target}", "--",
+        "run", *fuzz_flags(args.sanitizer), target, f"corpus/{target}", "--",
         *extra, "-dict=jai.dict", f"-artifact_prefix=artifacts/{target}/", f"-max_total_time={args.seconds}",
         f"-timeout={timeout}", f"-report_slow_units={timeout}", f"-rss_limit_mb={rss_limit}", f"-max_len={settings['max_len']}",
         f"-fork={args.workers}", "-ignore_crashes=1", "-ignore_timeouts=1", "-ignore_ooms=1", "-print_final_stats=1", *args.rest,
@@ -204,6 +220,10 @@ def main() -> int:
     p.add_argument("--workers", type=int, default=1, help="fork-mode workers (compiler targets)")
     p.add_argument("--sanitizer", choices=("none", "address"), default=os.environ.get("FUZZ_SANITIZER", "none"))
     p.set_defaults(run=command_run)
+    p = sub.add_parser("build", help="build one compiler target for `run`, without running it")
+    p.add_argument("target")
+    p.add_argument("--sanitizer", choices=("none", "address"), default=os.environ.get("FUZZ_SANITIZER", "none"))
+    p.set_defaults(run=command_build)
     p = sub.add_parser("seed", help="build the starting corpora of compiler targets")
     p.add_argument("targets", nargs="*")
     p.set_defaults(run=command_seed)
@@ -221,7 +241,7 @@ def main() -> int:
     args.rest = [a for a in rest if a != "--"]
     if args.command not in ("run", "replay") and args.rest:
         parser.error(f"unexpected arguments: {' '.join(args.rest)}")
-    if shutil.which("cargo") is None and args.command in ("run", "cmin", "coverage"):
+    if shutil.which("cargo") is None and args.command in ("run", "build", "cmin", "coverage"):
         raise SystemExit("cargo is not installed")
     return args.run(args)
 

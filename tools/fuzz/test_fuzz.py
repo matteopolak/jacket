@@ -35,5 +35,14 @@ class Listing(unittest.TestCase):
             self.assertEqual(fuzz.kind_of(row["target"]), row["kind"])
 
 
+class Build(unittest.TestCase):
+    def test_a_build_and_a_run_pass_cargo_fuzz_the_same_flags(self):
+        """A separate build step must produce the binary the run step uses, or the run builds again."""
+        flags = fuzz.fuzz_flags("address")
+        self.assertEqual(flags[:3], ["--sanitizer", "address", "--debug-assertions"])
+        self.assertEqual(flags[3], "--target")
+        self.assertEqual(fuzz.build_command("check", "address"), ["build", *flags, "check"])
+
+
 if __name__ == "__main__":
     unittest.main()

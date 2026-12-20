@@ -60,6 +60,13 @@ jobs:
           path: fuzz/corpus/${{ matrix.target }}
       - name: Add seeds from the repository
         run: python3 tools/fuzz/fuzz.py seed ${{ matrix.target }}
+      # The instrumented build takes up to ten minutes: it has its own limit, so the next step's
+      # is only the fuzzing and the corpus it starts from.
+      - name: Build under AddressSanitizer
+        timeout-minutes: 25
+        env:
+          FUZZ_SANITIZER: address
+        run: python3 tools/fuzz/fuzz.py build ${{ matrix.target }}
       - name: Fuzz under AddressSanitizer
         timeout-minutes: 45
         env:

@@ -5,6 +5,7 @@ Every panic, abort, hang, stack overflow and runaway allocation is a bug: bad in
 ```sh
 python3 tools/fuzz/fuzz.py list                       # every target and its kind
 python3 tools/fuzz/fuzz.py run check --seconds 1200 --workers 4
+python3 tools/fuzz/fuzz.py build check --sanitizer address     # only build it, as the weekly job does before it fuzzes
 python3 tools/fuzz/fuzz.py run Extensions/Json --seconds 300      # a stdlib module
 python3 tools/fuzz/fuzz.py run typing_session                      # a seeded language-server session
 python3 tools/fuzz/fuzz.py replay                     # every saved crash input
