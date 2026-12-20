@@ -33,6 +33,7 @@ case "${JACKET_TEST_PARTITION:-all}" in
   time:*) partition=(--partition "$JACKET_TEST_PARTITION" --partition-times tools/ci/test-times.json) ;;
   *) partition=(--partition "$JACKET_TEST_PARTITION") ;;
 esac
+# shellcheck source=test_needs.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_needs.sh"
 needs="$(ci_test_needs)"
 roots=()

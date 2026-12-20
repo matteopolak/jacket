@@ -19,6 +19,7 @@ program="${JACKET:-target/release/jacket}"
 jacket="$(cd "$(dirname "$program")" && pwd)/$(basename "$program")"
 status=0
 modes="${MODES:-native interp}"
+# shellcheck source=test_needs.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_needs.sh"
 needs=(--needs "$(ci_test_needs)")
 [[ -n "${JACKET_GPU:-}" ]] && needs+=(--needs gpu)

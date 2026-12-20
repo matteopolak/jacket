@@ -1902,7 +1902,7 @@ jobs:
         # *.sh and files with a sh/bash shebang, as the pre-commit hook picks them.
         run: |
           shellcheck --version
-          sh tools/dev/staged-files.sh shell-all | xargs shellcheck
+          sh tools/dev/staged-files.sh shell-all | xargs shellcheck -x -P SCRIPTDIR
   install-sh:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'install-sh')

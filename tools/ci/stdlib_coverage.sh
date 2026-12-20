@@ -7,6 +7,7 @@
 # `--record` measures and writes tools/ci/coverage-baseline.json instead of comparing with it.
 set -e
 ulimit -c 0
+# shellcheck source=test_needs.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test_needs.sh"
 jacket=target/release/jacket
 baseline=tools/ci/coverage-baseline.json
