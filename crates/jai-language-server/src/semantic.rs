@@ -305,6 +305,9 @@ pub(crate) struct Analysis {
     /// `file`'s answers by the path asked for: canonicalizing every compiled file's path for
     /// each request was a quarter of a hover.
     found: RefCell<BTreeMap<PathBuf, Option<FileId>>>,
+    /// The workspace's files and their texts, for the folders and the number of sources of the
+    /// compiles it was made for (`Analysis::workspace_sources`).
+    workspace: RefCell<Option<WorkspaceFiles>>,
     /// The programs the metaprogram built (`compiler_create_workspace`, as a `first.jai` does):
     /// the files they compiled are answered from them (see `focus`).
     others: Vec<Program>,
@@ -324,6 +327,10 @@ pub(crate) struct Analysis {
 /// What the findings of a file are made from, worked out once for the compile: its errors with
 /// their help, and the warnings no comment silences. Reading a file's suppression comments
 /// lexes and parses it, so each file must be read once, not once per file asked about.
+/// The workspace files of an analysis: the folders asked for, how many sources its compiles
+/// had, and the files with the text each was last compiled from.
+type WorkspaceFiles = (Vec<PathBuf>, usize, Arc<BTreeMap<PathBuf, Arc<str>>>);
+
 /// An error or warning, as `Analysis::suggestion` keys the help worked out for it.
 type SuggestionKey = (jaic::diagnostics::Code, jaic::source::Span, String);
 

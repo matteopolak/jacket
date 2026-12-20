@@ -23,9 +23,19 @@ pub(crate) fn load(
     index: &mut Index,
     start: &Path,
 ) -> Result<Option<Rc<Loaded>>, Broken> {
+    // The last folder asked about is asked about again (the files of one folder, one after another).
+    if let Some((folder, epoch, answer)) = &index.config_last
+        && *epoch == index.config_epoch
+        && folder.as_os_str() == start.as_os_str()
+    {
+        return answer.clone();
+    }
+
     if let Some((epoch, answer)) = index.config_memo.get(start)
         && *epoch == index.config_epoch
     {
+        index.config_last = Some((start.to_path_buf(), *epoch, answer.clone()));
+
         return answer.clone();
     }
 
@@ -34,6 +44,7 @@ pub(crate) fn load(
     index
         .config_memo
         .insert(start.to_path_buf(), (index.config_epoch, answer.clone()));
+    index.config_last = Some((start.to_path_buf(), index.config_epoch, answer.clone()));
     answer
 }
 

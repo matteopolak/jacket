@@ -270,6 +270,11 @@ pub struct Session {
     /// `generation`, but not moved by an edit that leaves the shape of its file as it was
     /// (`Session::buffer_edited`): what the programs of the workspace are made of.
     shape_generation: std::cell::Cell<u64>,
+    /// The lint settings found for each folder, as of a `config_epoch` (`Session::lint_config_shared`).
+    pub(crate) lint_settings: RefCell<LintSettings>,
+    /// The hash and line index of the text of each workspace file the diagnostics snapshots
+    /// read, by the text they were made from (`Session::text_facts`).
+    pub(crate) snapshot_texts: RefCell<jaic::fxhash::HashMap<PathBuf, SnapshotText>>,
     /// The last `compile_inputs` answers, the newest last, with the generation, document and
     /// text each was for: working them out reads folders and copies every open document,
     /// which a burst of requests on one version would otherwise repeat. Two, as completion
@@ -348,6 +353,18 @@ pub(crate) type PublishedLints = (Arc<str>, Vec<jailint::Lint>);
 /// The open files, the root file and the module folders of a compile.
 type CompileInputs = (semantic::Buffers, PathBuf, Vec<PathBuf>);
 
+/// What `lint_config_shared` found: the epoch of the settings it read, and each folder's.
+pub(crate) type LintSettings = (
+    u64,
+    jaic::fxhash::HashMap<
+        PathBuf,
+        Result<std::rc::Rc<jailint::config::Config>, crate::config::Broken>,
+    >,
+);
+
+/// A file's text, its hash and its line index.
+pub(crate) type SnapshotText = (Arc<str>, u64, std::rc::Rc<crate::position::LineIndex>);
+
 /// `compile_inputs`' last answer: generation, document, its text (`None` for the document's
 /// own) and the inputs.
 type InputsMemo = (u64, DocumentUri, Option<String>, CompileInputs);
@@ -398,6 +415,8 @@ impl Session {
             generated: RefCell::default(),
             generation: std::cell::Cell::new(0),
             shape_generation: std::cell::Cell::new(0),
+            lint_settings: RefCell::default(),
+            snapshot_texts: RefCell::default(),
             inputs: RefCell::default(),
             open_file_identities: RefCell::default(),
             unreached: RefCell::default(),

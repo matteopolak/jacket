@@ -86,30 +86,36 @@ impl Session {
     /// the defaults when there is none; `None` when it excludes the document, or when the file
     /// is broken (its problems are its own diagnostics).
     pub(crate) fn lint_config(&self, path: &Path) -> Option<Config> {
-        let config = match self.find_lint_config(path) {
-            Ok(found) => found.unwrap_or_default(),
-            Err(crate::config::Broken) => return None,
-        };
-        (!config.excluded(path)).then_some(config)
+        self.lint_config_shared(path)
+            .map(|config| (*config).clone())
     }
 
-    /// `lint_config` for many files: the settings of a folder are read once, into `folders`.
-    pub(crate) fn lint_config_in(
-        &self,
-        path: &Path,
-        folders: &mut jaic::fxhash::HashMap<
-            std::path::PathBuf,
-            Result<Option<Config>, crate::config::Broken>,
-        >,
-    ) -> Option<Config> {
-        let folder = path.parent()?.to_path_buf();
-        let found = folders
-            .entry(folder)
-            .or_insert_with(|| self.find_lint_config(path));
-        let config = match found {
-            Ok(found) => found.clone().unwrap_or_default(),
-            Err(crate::config::Broken) => return None,
+    /// `lint_config`, shared: the settings of a folder are made once, until a settings file may
+    /// have changed (`Index::config_changed`).
+    pub(crate) fn lint_config_shared(&self, path: &Path) -> Option<std::rc::Rc<Config>> {
+        let folder = path.parent()?;
+        let epoch = self.index.borrow().config_epoch;
+        let known = {
+            let mut memo = self.lint_settings.borrow_mut();
+
+            if memo.0 != epoch {
+                *memo = (epoch, jaic::fxhash::HashMap::default());
+            }
+
+            memo.1.get(folder).cloned()
         };
+        let found = known.unwrap_or_else(|| {
+            let made = self
+                .find_lint_config(path)
+                .map(|found| std::rc::Rc::new(found.unwrap_or_default()));
+
+            self.lint_settings
+                .borrow_mut()
+                .1
+                .insert(folder.to_path_buf(), made.clone());
+            made
+        });
+        let config = found.ok()?;
 
         (!config.excluded(path)).then_some(config)
     }

@@ -176,6 +176,8 @@ pub(crate) struct Index {
     pub(crate) config_memo: BTreeMap<PathBuf, (u64, ConfigAnswer)>,
     /// Counts what may have changed a settings file or the view of one (see `config_changed`).
     pub(crate) config_epoch: u64,
+    /// The last answer `config::load` gave, with its folder and epoch.
+    pub(crate) config_last: Option<(PathBuf, u64, ConfigAnswer)>,
 }
 
 /// What `config::load` found above a folder.

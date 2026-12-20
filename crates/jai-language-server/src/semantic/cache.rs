@@ -1221,6 +1221,7 @@ impl Cache {
             summaries: jailint::ProgramSummaries::new(),
             enriched: None,
             suggested: RefCell::default(),
+            workspace: RefCell::default(),
             found: RefCell::default(),
             others: others.into_iter().map(Into::into).collect(),
             edits: None,

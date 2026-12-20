@@ -116,9 +116,22 @@ impl Analysis {
     /// `keep` accepts (the library's thousands are left out before they are copied and sorted).
     pub(crate) fn workspace_sources(
         &self,
-        keep: impl Fn(&Path) -> bool,
-    ) -> BTreeMap<PathBuf, Arc<str>> {
-        self.polymorph_compilers()
+        folders: &[PathBuf],
+    ) -> Arc<BTreeMap<PathBuf, Arc<str>>> {
+        let sources: usize = self
+            .polymorph_compilers()
+            .map(|(compiler, _)| compiler.src.sources.len())
+            .sum();
+
+        if let Some((seen, count, files)) = &*self.workspace.borrow()
+            && seen == folders
+            && *count == sources
+        {
+            return files.clone();
+        }
+
+        let files: BTreeMap<PathBuf, Arc<str>> = self
+            .polymorph_compilers()
             .flat_map(|(compiler, _)| {
                 (0..compiler.src.sources.len() as u32).filter_map(|id| {
                     let source = compiler.src.sources.get(FileId(id));
@@ -126,11 +139,15 @@ impl Analysis {
                     source
                         .path
                         .as_file()
-                        .filter(|path| keep(path))
+                        .filter(|path| folders.iter().any(|dir| path.starts_with(dir)))
                         .map(|path| (path.to_path_buf(), source.text.clone()))
                 })
             })
-            .collect()
+            .collect();
+        let files = Arc::new(files);
+
+        *self.workspace.borrow_mut() = Some((folders.to_vec(), sources, files.clone()));
+        files
     }
 
     /// The syntax diagnostics of the closed workspace file `path` it read, made beside the

@@ -1,6 +1,7 @@
 //! Completed workspace diagnostic snapshots, independent of which files the editor opens.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use super::Session;
@@ -20,6 +21,10 @@ struct FileDiagnostics {
     /// The syntax of a closed file, which the next snapshot takes again while its text is the
     /// same.
     syntax: Option<Arc<ClosedSyntax>>,
+    /// The syntax's own items (`Session::syntax_items`), and the index epoch they were made at:
+    /// which loads can be read changes with the files there are.
+    syntax_items: Vec<Diagnostic>,
+    syntax_epoch: u64,
     /// The lints, kept apart: taken after the rest (`Snapshot::linted`).
     lints: Vec<Diagnostic>,
 }
@@ -224,7 +229,7 @@ impl Session {
         text: &str,
         lines: &LineIndex,
     ) -> Option<Vec<Diagnostic>> {
-        let Some(config) = self.lint_config(path) else {
+        let Some(config) = self.lint_config_shared(path) else {
             return Some(Vec::new());
         };
 
@@ -349,6 +354,8 @@ impl Session {
                         stamp,
                         items,
                         syntax,
+                        syntax_items: Vec::new(),
+                        syntax_epoch: 0,
                         lints: Vec::new(),
                     }
                 }
@@ -488,10 +495,8 @@ impl Session {
         env: &crate::semantic::Environment,
         root: &Path,
         analysis: &crate::semantic::Analysis,
-    ) -> BTreeMap<PathBuf, Arc<str>> {
-        let scope = self.workspace_scope(env, root);
-
-        analysis.workspace_sources(|path| scope.iter().any(|dir| path.starts_with(dir)))
+    ) -> Arc<BTreeMap<PathBuf, Arc<str>>> {
+        analysis.workspace_sources(&self.workspace_scope(env, root))
     }
 
     /// The folders whose files of the program `root` the workspace's diagnostics cover.
@@ -543,14 +548,11 @@ impl Session {
         let mut groups: BTreeMap<PathBuf, (jailint::config::Config, Vec<PathBuf>)> =
             BTreeMap::new();
 
-        // The settings that apply to a file are its folder's: read once for each folder.
-        let mut folders = jaic::fxhash::HashMap::default();
-
         for path in paths {
-            if let Some(config) = self.lint_config_in(path, &mut folders) {
+            if let Some(config) = self.lint_config_shared(path) {
                 groups
                     .entry(config.root.clone())
-                    .or_insert_with(|| (config, Vec::new()))
+                    .or_insert_with(|| ((*config).clone(), Vec::new()))
                     .1
                     .push(path.clone());
             }
@@ -560,9 +562,27 @@ impl Session {
     }
 
     /// The text of `path` the editor shows: the open document's, else what was compiled.
-    fn shown_text(&self, uri: &DocumentUri, compiled: &str) -> String {
+    fn shown_text(&self, uri: &DocumentUri, compiled: &Arc<str>) -> Arc<str> {
         self.document(uri)
-            .map_or_else(|_| compiled.to_owned(), |doc| doc.text.to_string())
+            .map_or_else(|_| compiled.clone(), |doc| doc.text.clone())
+    }
+
+    /// The hash and the line index of `text`, the text of `path`: made again only when the file's
+    /// text is another one than last time (not the same `Arc`).
+    fn text_facts(&self, path: &Path, text: &Arc<str>) -> (u64, Rc<LineIndex>) {
+        let mut known = self.snapshot_texts.borrow_mut();
+
+        if let Some((seen, stamp, lines)) = known.get(path)
+            && Arc::ptr_eq(seen, text)
+        {
+            return (*stamp, lines.clone());
+        }
+
+        let stamp = text_hash(text.as_bytes());
+        let lines = Rc::new(LineIndex::new(text));
+
+        known.insert(path.to_path_buf(), (text.clone(), stamp, lines.clone()));
+        (stamp, lines)
     }
 
     /// The diagnostics of every workspace file the program `root` holds, none when it is not
@@ -581,26 +601,45 @@ impl Session {
         let before = state.roots.get(root).map(|s| &s.files);
         let mut files = BTreeMap::new();
 
-        for (path, compiled_text) in sources {
+        for (path, compiled_text) in sources.iter() {
             if jaic::interrupt::should_stop() {
                 return None;
             }
 
+            let path = path.clone();
             let uri = self.client_uri(&path)?;
-            let text = self.shown_text(&uri, &compiled_text);
-            let stamp = text_hash(text.as_bytes());
-            let lines = LineIndex::new(&text);
+            let text = self.shown_text(&uri, compiled_text);
+            let (stamp, lines) = self.text_facts(&path, &text);
             let kept = before.and_then(|files| files.get(&path));
-            let (mut items, syntax) = if let Some(open) = self.analysis_for(&uri) {
-                (open.diagnostics.clone(), None)
+            let epoch = self.index.borrow().epoch();
+            let (mut items, syntax, own) = if let Some(open) = self.analysis_for(&uri) {
+                (open.diagnostics.clone(), None, Vec::new())
             } else {
-                let made = [
-                    analysis.closed_syntax(&path),
-                    kept.and_then(|f| f.syntax.as_ref()),
-                ];
-                let syntax = self.closed_file_syntax(made, &uri, &text);
+                match kept {
+                    // The syntax of a text the last snapshot read, and what it said of it, are
+                    // what they were while no file came or went.
+                    Some(file)
+                        if file.stamp == stamp
+                            && file.syntax.is_some()
+                            && file.syntax_epoch == epoch =>
+                    {
+                        (
+                            file.syntax_items.clone(),
+                            file.syntax.clone(),
+                            file.syntax_items.clone(),
+                        )
+                    }
+                    _ => {
+                        let made = [
+                            analysis.closed_syntax(&path),
+                            kept.and_then(|f| f.syntax.as_ref()),
+                        ];
+                        let syntax = self.closed_file_syntax(made, &uri, &text);
+                        let items = self.syntax_items(&syntax, &text, &lines);
 
-                (self.syntax_items(&syntax, &text, &lines), Some(syntax))
+                        (items.clone(), Some(syntax), items)
+                    }
+                }
             };
             let semantic = self.semantic_items(analysis, &path, &text, &lines, &items);
 
@@ -620,6 +659,8 @@ impl Session {
                     stamp,
                     items,
                     syntax,
+                    syntax_items: own,
+                    syntax_epoch: epoch,
                     lints,
                 },
             );
@@ -686,16 +727,16 @@ impl Session {
             let analysis = cache.analyze(env, root, &dirs, buffers)?;
             let mut lints = BTreeMap::new();
 
-            for (path, compiled_text) in sources {
-                let Some(uri) = self.client_uri(&path) else {
+            for (path, compiled_text) in sources.iter() {
+                let Some(uri) = self.client_uri(path) else {
                     continue;
                 };
-                let text = self.shown_text(&uri, &compiled_text);
-                let lines = LineIndex::new(&text);
+                let text = self.shown_text(&uri, compiled_text);
+                let (_, lines) = self.text_facts(path, &text);
 
                 lints.insert(
                     path.clone(),
-                    self.lint_items(analysis, &path, &text, &lines)?,
+                    self.lint_items(analysis, path, &text, &lines)?,
                 );
             }
 
