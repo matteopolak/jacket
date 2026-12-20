@@ -292,8 +292,6 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
     origin_x := node.rect.x + view.pad;
     origin_y := node.rect.y + view.pad;
 
-    draw_rect(ui, node.rect, ansi_color(0, true));
-
     low := min(session.selection_start, session.selection_end);
     high := max(session.selection_start, session.selection_end);
 
@@ -306,7 +304,8 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
 
             if session.selection_start >= 0 && at >= low && at <= high bg = theme().selection;
 
-            draw_rect(ui, .{ origin_x + x * view.cell_w, origin_y + y * view.cell_h, view.cell_w, view.cell_h }, bg);
+            // The default background is the panel's own; only cells that differ from it are painted.
+            if bg != theme().panel draw_rect(ui, .{ origin_x + x * view.cell_w, origin_y + y * view.cell_h, view.cell_w, view.cell_h }, bg);
         }
     }
 

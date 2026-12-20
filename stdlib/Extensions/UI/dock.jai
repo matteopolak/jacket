@@ -22,6 +22,17 @@ Dock_Zone :: enum u8 {
     BOTTOM;
 }
 
+// Which theme colour a docked panel is drawn in, when the dock shows its groups as panels.
+//
+// ```jai
+// assert(Dock_Surface.SIDEBAR != Dock_Surface.EDITOR);
+// ```
+Dock_Surface :: enum u8 {
+    PANEL; // `Theme.panel`: the terminal, the problems list and other docked views
+    SIDEBAR; // `Theme.sidebar`
+    EDITOR; // `Theme.editor_surface`
+}
+
 // The docking layout of a UI. Make it with `create_dock`; it lives as long as the UI.
 //
 // ```jai
@@ -36,6 +47,7 @@ Dock :: struct {
     areas: [..] *Dock_Area; // the first is the main window's
     dead: [..] *Dock_Area; // closed areas, freed on the next change
     drag: Dock_Drag;
+    panels: bool; // each group is a rounded panel on the window, with a gap around it; see `dock_panels`
 }
 
 // Make the dock of a UI. Register panes with `dock_pane`, place them with `dock_load` (or leave
@@ -121,6 +133,57 @@ dock_pane :: (dock: *Dock, id: string, title: string, app: *$T, build: (app: *T)
     } else {
         touch_pane(dock, pane);
     }
+}
+
+// Draw every group of the dock as a rounded panel on the window: a background of its pane's `dock_surface` colour, the
+// corners of `Theme.panel_radius`, and `Theme.panel_gap` around and between the panels, so the window's own background
+// shows in the gaps. Call it before `dock_view`. Without it a dock draws flat, as the engine editor's does.
+//
+// - dock: the dock.
+// - on: whether to draw panels.
+//
+// ```jai
+// ui := headless(.{ width = 400, height = 300 });
+// defer free(*ui);
+// dock := create_dock(*ui);
+// dock_pane(dock, "scene", "Scene", *ui, (u: *UI_State) {
+//     label("a scene");
+// });
+// dock_panels(dock, true);
+// mount(*ui, dock, (d: *Dock) {
+//     dock_view(d);
+// });
+// frame_all(*ui);
+// assert(find_label(*ui, "a scene").rect.x >= default_theme().panel_gap);
+// ```
+dock_panels :: (dock: *Dock, on := true) {
+    dock.panels = on;
+}
+
+// Choose the theme colour of a pane's panel (see `dock_panels`). A group takes the colour of its selected pane. It is not
+// saved; call it after `dock_pane`.
+//
+// - dock: the dock.
+// - id: the pane. An id with no pane changes nothing.
+// - surface: which colour.
+//
+// ```jai
+// ui := headless(.{ width = 400, height = 300 });
+// defer free(*ui);
+// dock := create_dock(*ui);
+// dock_pane(dock, "files", "Files", *ui, (u: *UI_State) {});
+// dock_surface(dock, "files", .SIDEBAR);
+// ```
+dock_surface :: (dock: *Dock, id: string, surface: Dock_Surface) {
+    pane := find_pane(dock, id);
+
+    if !pane return;
+
+    pane.surface = surface;
+
+    group := locate(dock, pane);
+
+    if group touch_group(group);
 }
 
 // Show a pane with no tab header when it is alone in its group, the way an editor area shows only its own
@@ -607,6 +670,7 @@ Dock_Pane :: struct {
     mark: bool; // scratch for `dock_load`
     central: bool; // the pane that takes the space a window gains; see `dock_central`
     headerless: bool; // alone in its group it shows no tab header; see `dock_hide_header`
+    surface: Dock_Surface; // the panel colour of a group whose selected pane this is; see `dock_surface`
 }
 
 // One node of a window's layout: a split of two nodes, or a group of tabs.
@@ -1223,7 +1287,7 @@ clear_views :: (area: *Dock_Area) {
 }
 
 build_area :: (area: *Dock_Area) -> *Node {
-    host := begin_container(.STACK, .GROUP, .{ grow = 1, clip = true });
+    host := begin_container(.STACK, .GROUP, .{ grow = 1, clip = true, padding = ifx area.dock.panels then theme().panel_gap else 0 });
 
     defer end_container(context.ui);
 
@@ -1389,6 +1453,25 @@ build_group :: (area: *Dock_Area, group: *Dock_Node) {
     data.node = node;
 
     group.version = signal(0);
+
+    if area.dock.panels {
+        bind(node, data, (data: *Group_Data, node: *Node) {
+            get(data.group.version);
+
+            t := theme();
+            style := node.style;
+            pane := data.group.panes[min(data.group.active, data.group.panes.count - 1)];
+
+            if #complete pane.surface == {
+                case .PANEL; style.background = t.panel;
+                case .SIDEBAR; style.background = t.sidebar;
+                case .EDITOR; style.background = t.editor_surface;
+            }
+
+            style.radius = t.panel_radius;
+            set_style(node, style);
+        });
+    }
 
     effect(data, (data: *Group_Data) {
         get(data.group.version);

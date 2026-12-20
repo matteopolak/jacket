@@ -120,7 +120,7 @@
 
         session.grid = Term.make_grid(4, 2);
         defer Term.close_session(*session);
-        Term.feed(*session.grid, "\x1b[31mR");
+        Term.feed(*session.grid, "\x1b[31mR\x1b[0m\x1b[44m ");
 
         ui := headless(.{ width = 120, height = 90, system_fonts = true });
 
@@ -133,22 +133,26 @@
         node := find_label(*ui, "terminal");
         theme := default_theme();
         size := terminal_cell_size(node);
-        backgrounds := 0;
+        panel_cells := 0;
+        blue_cells := 0;
         reds := 0;
         leftmost := node.rect.x + node.rect.w;
 
         for ui.draw.cmds {
-            if it.kind != .RECT || it.rect.y < node.rect.y continue;
+            if it.kind == .RECT && it.rect.y >= node.rect.y && it.rect.h == size.y {
+                leftmost = min(leftmost, it.rect.x);
 
-            if it.color == theme.background backgrounds += 1;
-            if it.rect.h == size.y leftmost = min(leftmost, it.rect.x);
+                if it.color == theme.panel panel_cells += 1;
+                if it.color == theme.accent blue_cells += 1;
+            }
+
+            if it.kind == .GLYPH && it.color == theme.error reds += 1;
         }
 
-        for ui.draw.cmds if it.kind == .GLYPH && it.color == theme.error reds += 1;
-
-        // The panel and every blank cell are the theme's background, a red letter is the theme's red, and the first cell
-        // starts a padding in from the edge.
-        expect(backgrounds >= 8);
+        // The default background is the panel's own and is not painted again; a cell with another background is, in the
+        // theme's colour for it. A red letter is the theme's red, and the first painted cell starts a padding in from the edge.
+        expect_equal(panel_cells, 0);
+        expect_equal(blue_cells, 1);
         expect(reds >= 1);
         expect(leftmost >= node.rect.x + theme.padding);
     } @test

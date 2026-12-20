@@ -631,7 +631,7 @@ tab_bar :: (style: Node_Style = .{}) -> Widget_Container {
     if style.background.a == 0 {
         bind(node, node, (node: *Node, bound: *Node) {
             s := node.style;
-            s.background = theme().background;
+            s.background = theme().editor_surface;
             set_style(node, s);
         });
     }
@@ -975,6 +975,26 @@ draw_checkbox :: (ui: *UI_State, rect: UI_Rect, checked: bool, hover: float = 0,
 // ```
 draw_input_box :: (ui: *UI_State, rect: UI_Rect, hover: float = 0, ring: float = 0) {
     paint_box(ui, rect, input_look(hover, ring));
+}
+
+// The colour a fraction `t` of the way from `a` to `b`, mixed the way the eye does (in sRGB, not in the linear values the
+// theme holds). `t` 0 is `a` and 1 is `b`; alpha mixes straight.
+//
+// ```jai
+// white := Color.{ 1, 1, 1, 1 };
+// black := Color.{ 0, 0, 0, 1 };
+// assert(mix_color(black, white, 0) == black);
+// assert(mix_color(black, white, 1) == white);
+// middle := mix_color(black, white, 0.5);
+// assert(middle.r > 0.2 && middle.r < 0.3); // sRGB 50% grey is about 21% in linear light
+// ```
+mix_color :: (a: Color, b: Color, t: float) -> Color {
+    channel :: (x: float, y: float) -> float #expand {
+        from := srgb_encode(x);
+        return srgb_decode(from + (srgb_encode(y) - from) * t);
+    }
+
+    return .{ channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b), a.a + (b.a - a.a) * t };
 }
 
 #scope_module
@@ -1532,11 +1552,3 @@ fixed_pane_size :: (node: *Node, size: float, extent: float, bar: float) -> floa
 
 // The colour `t` of the way from `a` to `b`, mixed on the encoded sRGB values as a CSS gradient
 // does, so the in-between shades of the theme stay the ones it was designed with.
-mix_color :: (a: Color, b: Color, t: float) -> Color {
-    channel :: (x: float, y: float) -> float #expand {
-        from := srgb_encode(x);
-        return srgb_decode(from + (srgb_encode(y) - from) * t);
-    }
-
-    return .{ channel(a.r, b.r), channel(a.g, b.g), channel(a.b, b.b), a.a + (b.a - a.a) * t };
-}
