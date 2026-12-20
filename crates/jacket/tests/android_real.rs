@@ -33,14 +33,15 @@ impl Real {
             return None;
         }
 
-        let folder = |var: &str| {
-            std::env::var_os(var)
+        let folder = |var: &jacket_config::env::Var| {
+            var.non_empty()
                 .map(PathBuf::from)
                 .filter(|dir| dir.is_dir())
         };
-        let sdk = folder("ANDROID_HOME");
-        let ndk = folder("ANDROID_NDK_HOME");
-        let bundletool = std::env::var_os("BUNDLETOOL_JAR")
+        let sdk = folder(&jacket_config::env::ANDROID_HOME);
+        let ndk = folder(&jacket_config::env::ANDROID_NDK_HOME);
+        let bundletool = jacket_config::env::BUNDLETOOL_JAR
+            .non_empty()
             .map(PathBuf::from)
             .or_else(|| sdk.as_ref().map(|s| s.join("bundletool/bundletool.jar")))
             .filter(|jar| jar.is_file());
@@ -152,7 +153,8 @@ fn build_sample(real: &Real, args: &[&str]) -> (TempDir, PathBuf, PathBuf) {
 /// The machine field of an ELF file's header (`e_machine`).
 fn elf_machine(bytes: &[u8]) -> u16 {
     assert_eq!(&bytes[..4], b"\x7fELF");
-    u16::from_le_bytes([bytes[18], bytes[19]])
+    // Read byte by byte: these ELF files are for little-endian CPUs whatever the host is.
+    u16::from(bytes[18]) | u16::from(bytes[19]) << 8
 }
 
 const EM_X86_64: u16 = 62;

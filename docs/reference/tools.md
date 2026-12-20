@@ -681,7 +681,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_PRELUDE` | The prelude file to load instead of the library's own, as a path (relative paths are taken from the library root). | the library's `prelude/module.jai`, else `Preload.jai` | jaic, jailint, jailsp |
 | `JAIC_PROC_SCRAMBLE` | A seed that makes the compiler leave gaps between the procedure ids it hands out, so output that depends on procedure order rather than on the procedures changes (`tools/differential/determinism.py`). | unset | jaic |
 | `JAIC_PROGRESS` | The build status lines: `off`, `plain` or `live`, whatever stderr is (`-quiet` still wins). | by terminal: a live status line on one, nothing otherwise | jaic, jacket |
-| `JAIC_STDLIB` | The standard library directory; a relative path is taken from the working directory. `jacket test` also hands it, made absolute, to every `jaic` it starts. | the `stdlib/` next to the executable (through symlinks); in a build made from a checkout, that checkout's `stdlib/` | jaic, jacket, jailint, jailsp, tests |
+| `JAIC_STDLIB` | The standard library directory; a relative path is taken from the working directory. `jacket test` also hands it, made absolute, to every `jaic` it starts. | the `stdlib/` next to the executable (through symlinks) | jaic, jacket, jailint, jailsp, tests |
 | `JAIC_SYM_SCRAMBLE` | A seed that spreads the interner's symbol numbers apart, so output that depends on them rather than spellings changes (`tools/differential/determinism.py`). | unset | jaic |
 | `JAIC_SYSROOT` | The Linux sysroot a cross build links against, and a runner's `{sysroot}` stands for. Also the `-sysroot` flag. | the system's cross packages, else the one `jacket toolchain add` fetched | jaic |
 | `JAIC_TCPLISTEN` | Comma-separated `host:port` addresses a `-interp -os wasm` run listens on. Each becomes a pre-opened socket the program accepts connections from, numbered 3, 4, ... in order, and `LISTEN_FDS` holds how many there are (the convention of wasmtime's `--tcplisten`). | unset: a `-interp -os wasm` run has no sockets | jaic |
@@ -710,6 +710,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
+| `BUNDLETOOL_JAR` | The bundletool jar the Android tests validate the app bundle with (`tools/ci/install_android_sdk.py` installs it). | `bundletool/bundletool.jar` in `ANDROID_HOME`, else the Android tests that need it skip (fail with `JACKET_TEST_REQUIRE_TOOLS`) | tests |
 | `EXPECTED_PRELUDE` | The prelude the child process of the prelude-selection tests must find, or `missing`. | unset | tests |
 | `JACKET_DATABASE_URL` | A PostgreSQL connection URL for the typed-query tests. | unset: the Postgres tests skip | tests |
 | `JACKET_FORGE_API` | A base URL (`http://127.0.0.1:8080`) that replaces the API host of every forge `jacket dep` asks for release times. | each forge's own API host | jacket, tests |

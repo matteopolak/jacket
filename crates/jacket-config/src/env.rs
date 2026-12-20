@@ -397,6 +397,11 @@ vars! {
         default: "unset: a test whose tool is missing skips",
         summary: "When set, a Rust test whose external tool (a linker, `llvm-pdbutil`, a cross compiler) is missing fails instead of skipping. CI sets it.",
     }
+    BUNDLETOOL_JAR {
+        name: "BUNDLETOOL_JAR", group: Testing, readers: [Tests],
+        default: "`bundletool/bundletool.jar` in `ANDROID_HOME`, else the Android tests that need it skip (fail with `JACKET_TEST_REQUIRE_TOOLS`)",
+        summary: "The bundletool jar the Android tests validate the app bundle with (`tools/ci/install_android_sdk.py` installs it).",
+    }
     TEST_REQUIRE_DEBUGGERS {
         name: "JACKET_TEST_REQUIRE_DEBUGGERS", group: Testing, readers: [Tests],
         default: "unset: a visualizer test whose debugger is missing skips",
