@@ -195,6 +195,26 @@ fn strip_escapes(text: &str) -> String {
     out
 }
 
+/// A capture of `jacket` saying that a tool it starts is not installed is an error naming how to
+/// build the tool, not something to write into a guide.
+fn reject_missing_tool(command: &str, output: &str) -> Result<(), String> {
+    for tool in crate::tools::ALL {
+        if output.contains(&format!("`{tool}` is not installed")) {
+            let how = if tool == crate::tools::JAIFMT {
+                "`jaic jaifmt/main.jai -O2 -exe <the folder that holds jacket>/jaifmt`".to_string()
+            } else {
+                format!("`cargo build --release -p {tool}` in the target folder of this `jacket`")
+            };
+
+            return Err(format!(
+                "`{command}` needs `{tool}`, which is not beside this jacket; build it first: {how}"
+            ));
+        }
+    }
+
+    Ok(())
+}
+
 /// What a capture must not show: a toolchain row that tells the reader this was not an installed
 /// jacket. Such output means the commands ran against a checkout, so it is an error and not
 /// written into a guide.
@@ -390,7 +410,7 @@ static HEADER: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new
 
 static PHASE: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
     regex_lite::Regex::new(
-        r"^  (?:toolchain |(?:  )?[a-z][a-z0-9 _.-]*? {2,}[0-9.]+ m?s +<?[0-9]+%)",
+        r"^  (?:toolchain |(?: {2,})?[A-Za-z][A-Za-z0-9 _.-]*? {2,}[0-9.]+ m?s +<?[0-9]+%)",
     )
     .expect("valid pattern")
 });
@@ -398,8 +418,8 @@ static PHASE: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(
 /// What two outputs are compared as: line breaks as `\n`, no spaces at line ends, and times
 /// (`12 ms`, `0.31 s`) as `[time]`, since they differ from run to run. A status header keeps
 /// only its name (`> hello  [machine]`): the rest names the target and versions of the machine
-/// that ran it. The rows of a build's phases (`front end`, `codegen`, `link` and their detail
-/// rows) and its `toolchain` row are left out, since which of them show depends on how long
+/// that ran it. The rows of a build's phases (`front end`, `codegen`, `link`, a group's row such
+/// as `build.jai` or `hello`, and the rows under them) and its `toolchain` row are left out, since which of them show depends on how long
 /// each took. The `slowest:` list `jacket test` prints for tests over a second is left out for
 /// the same reason.
 pub(super) fn normal(text: &str) -> String {
@@ -617,6 +637,7 @@ fn run_command(
     let text = String::from_utf8_lossy(&out).into_owned();
 
     reject_checkout_toolchain(command, &text)?;
+    reject_missing_tool(command, &text)?;
     Ok(text)
 }
 

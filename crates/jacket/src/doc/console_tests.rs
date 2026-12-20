@@ -126,6 +126,16 @@ fn rows_of_workspaces_are_left_out_whatever_they_are_called() {
 }
 
 #[test]
+fn the_rows_of_grouped_builds_are_left_out_at_any_depth() {
+    assert_eq!(
+        normal(
+            "> hello  x\n  build.jai                 14 ms   19%  build script\n    compile                5.3 ms    7%\n  Program                  60 ms   81%\n    codegen                5.2 ms    7%  llvm\n      lower                1.2 ms    2%\n  unaccounted             30 ms    2%\n  output                 bin/hello\n+ built debug in 0.7 s"
+        ),
+        "> hello  [machine]\n  output                 bin/hello\n+ built debug in [time]"
+    );
+}
+
+#[test]
 fn the_slowest_tests_list_is_left_out() {
     assert_eq!(
         normal("  + a  1.2 s\nslowest:\n     1.143s a\n    12.000s b\n+ 1 passed in 1.2 s"),
@@ -483,4 +493,24 @@ fn the_programs_run_from_a_folder_laid_out_like_an_installation() {
     drop(installed);
 
     assert!(!folder.exists());
+}
+
+#[test]
+fn a_tool_that_is_not_installed_is_an_error_naming_how_to_build_it() {
+    let said = crate::tools::not_installed("jailint", "jacket lint");
+    let err = reject_missing_tool("jacket lint", &format!("error: {said}\n")).unwrap_err();
+
+    assert!(
+        err.contains("needs `jailint`") && err.contains("cargo build --release -p jailint"),
+        "{err}"
+    );
+
+    let err = reject_missing_tool(
+        "jacket fmt",
+        &crate::tools::not_installed("jaifmt", "jacket fmt"),
+    )
+    .unwrap_err();
+
+    assert!(err.contains("jaic jaifmt/main.jai -O2"), "{err}");
+    assert!(reject_missing_tool("jacket lint", "+ linted 1 file").is_ok());
 }
