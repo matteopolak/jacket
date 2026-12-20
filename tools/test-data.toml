@@ -15,7 +15,7 @@ license = "MIT"
 
 [json-schema-test-suite]
 repo = "json-schema-org/JSON-Schema-Test-Suite"
-commit = "b529d5fbf5e200f4723c3a7f895ca1e8aeb07572"
+commit = "e2a68a15cd490750fd6b95e604e4054d7d978d1f"
 path = "tests"
 license = "MIT"
 
@@ -34,14 +34,14 @@ license = "BSD-3-Clause"
 
 [zlib]
 repo = "madler/zlib"
-commit = "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
-tag = "v1.3.1"
+commit = "99623ef7097352da7993ba614161fd6a311e046e"
+tag = "v1.4"
 license = "Zlib"
 
 [xxhash]
 repo = "Cyan4973/xxHash"
-commit = "e626a72bc2321cd320e953a0ccf1584cad60f363"
-tag = "v0.8.3"
+commit = "c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0"
+tag = "v0.8.4"
 license = "BSD-2-Clause"
 
 [parse-number-fxx-test-data]
@@ -59,13 +59,13 @@ large_files = [
 
 [gltf-validator]
 repo = "KhronosGroup/glTF-Validator"
-commit = "602c54043ba66856b2e68c40fdf2bced975cdb8a"
+commit = "40a561dad1bfaee4f1adbcb3d0fb0718fdf6b200"
 license = "Apache-2.0"
 
 # The sample models are a 1.1 GB download; each asset has its own licence.
 [gltf-sample-assets]
 repo = "KhronosGroup/glTF-Sample-Assets"
-commit = "8f492390ddc7a2ae221a1369ef560589cf8c70fb"
+commit = "e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea"
 license = "per asset"
 
 # The font the tests that draw text use (`--needs test_font`); tools/conformance/font/fetch.py unpacks it.
@@ -106,33 +106,33 @@ license = "none stated; parameters and check values only"
 
 # PostgreSQL's source tarballs, for its regression, TAP and psql suites. Each major follows its own minor releases.
 [postgresql-15]
-url = "https://ftp.postgresql.org/pub/source/v15.19/postgresql-15.19.tar.bz2"
-sha256 = "e1a64a87a46b825b88c082e4518161a47aab53c45694964f8ba1df28f7859f89"
-version = "15.19"
+url = "https://ftp.postgresql.org/pub/source/v15.20/postgresql-15.20.tar.bz2"
+sha256 = "30e65cbbb771a39b553ed2df7e65622e65647aed55dbc19bd0fe853ff0a08442"
+version = "15.20"
 feed = "github-tags:postgres/postgres"
 tag_pattern = "REL_(15)_(\\d+)"
 license = "PostgreSQL"
 
 [postgresql-16]
-url = "https://ftp.postgresql.org/pub/source/v16.15/postgresql-16.15.tar.bz2"
-sha256 = "c1575341fa7bd40f5274ea465b34390f4dc64cdd0770af327005caaeb9f6b7ed"
-version = "16.15"
+url = "https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2"
+sha256 = "9d5cd8633043b75740d5d59749c6b7365e6aeb53c47098b1a5e80bb18f87881a"
+version = "16.16"
 feed = "github-tags:postgres/postgres"
 tag_pattern = "REL_(16)_(\\d+)"
 license = "PostgreSQL"
 
 [postgresql-17]
-url = "https://ftp.postgresql.org/pub/source/v17.11/postgresql-17.11.tar.bz2"
-sha256 = "dd27f2b3c59e73ed14aa3324901242bf69a032a6347805f274e6260322d42979"
-version = "17.11"
+url = "https://ftp.postgresql.org/pub/source/v17.12/postgresql-17.12.tar.bz2"
+sha256 = "9cf136a703d8ee2f83465c43be4e9e8e7930c82b0bfba13be7e2537be769ac55"
+version = "17.12"
 feed = "github-tags:postgres/postgres"
 tag_pattern = "REL_(17)_(\\d+)"
 license = "PostgreSQL"
 
 [postgresql-18]
-url = "https://ftp.postgresql.org/pub/source/v18.6/postgresql-18.6.tar.bz2"
-sha256 = "555610c24d53e4316da5b7d3fc25c279d96856d5e0e23ee308c328c5fa881d9f"
-version = "18.6"
+url = "https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.bz2"
+sha256 = "441dfae4280cae3e0425e5f876f80559fb0731c140f1aae22b3e5a54d0411bfd"
+version = "18.7"
 feed = "github-tags:postgres/postgres"
 tag_pattern = "REL_(18)_(\\d+)"
 license = "PostgreSQL"
@@ -152,9 +152,9 @@ version = "20231003.0"
 license = "Artistic-1.0-Perl OR GPL-1.0-or-later"
 
 [websockets]
-url = "https://files.pythonhosted.org/packages/fa/a8/5b41e0da817d64113292ab1f8247140aac61cbf6cfd085d6a0fa77f4984f/websockets-15.0.1-py3-none-any.whl"
-sha256 = "f7a866fbc1e97b5c617ee4116daaa09b722101d4a3c170c787450ba409f9736f"
-version = "15.0.1"
+url = "https://files.pythonhosted.org/packages/eb/27/9db924cb0dbf22eade78d98fbae77790f9bf6bc729e6ab29aef9d68e4156/websockets-17.4-py3-none-any.whl"
+sha256 = "c6bd2c9781915592b209160d0f017d4c7c82ad53075e6b0c24d2a89299e7f9e9"
+version = "17.4"
 feed = "pypi:websockets"
 license = "BSD-3-Clause"
 
@@ -181,7 +181,7 @@ license = "Unicode-3.0"
 
 [simdjson]
 repo = "simdjson/simdjson"
-commit = "f46c7b0dfd6dc76c6acbd40d6523c93d72808757"
+commit = "cc7c81040d244810d3798d3b4a5027016f705bbf"
 license = "Apache-2.0"
 
 [nativejson-benchmark]
