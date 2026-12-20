@@ -743,6 +743,50 @@ END
         expect_equal(t.panel_gap, 3.0);
     } @test
 
+    a_headed_panel_is_rounded_on_every_side_with_its_tabs_above :: () {
+        editor: Editor;
+
+        start_editor(*editor, true);
+        defer free(*editor.ui);
+
+        t := theme_of(*editor.ui);
+        body := find_label(*editor.ui, "scene body");
+        tab := find_label(*editor.ui, "Scene");
+
+        require(body != null && tab != null);
+
+        panel := body.parent;
+
+        for 0..8 {
+            if !panel || panel.style.border > 0 break;
+
+            panel = panel.parent;
+        }
+
+        require(panel != null && panel.style.border > 0);
+
+        // The tab row is above the panel rect and paints nothing behind the tabs, so the window shows around them.
+        expect(tab.rect.y + tab.rect.h <= panel.rect.y, "the tabs sit above the panel");
+        expect(tab.parent.rect.y + tab.parent.rect.h <= panel.rect.y + 0.01);
+        expect(tab.parent.style.background.a == 0, "the tab row has no surface of its own");
+
+        // The panel is the one rounded rectangle, so all four corners are rounded, and nothing around it is.
+        expect(panel.style.radius == t.panel_radius);
+        expect(panel.parent.style.radius == 0 && panel.parent.style.border == 0 && panel.parent.style.background.a == 0, "the group itself is not drawn");
+
+        drawn := 0;
+
+        // Drawn rectangles are snapped to whole pixels.
+        for editor.ui.draw.cmds {
+            if it.kind == .RECT && abs(it.rect.x - panel.rect.x) <= 0.5 && abs(it.rect.y - panel.rect.y) <= 0.5 && abs(it.rect.w - panel.rect.w) <= 0.5 && abs(it.rect.h - panel.rect.h) <= 0.5 {
+                drawn += 1;
+                expect(it.radius == t.panel_radius);
+            }
+        }
+
+        expect(drawn > 0, "the panel is drawn at its own rect");
+    } @test
+
     theme_of :: (ui: *UI_State) -> Theme {
         push_ui(ui);
         defer pop_ui();

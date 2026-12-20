@@ -659,6 +659,12 @@ spacer :: (grow: float = 1) {
 // assert(find_label(*ui, "One").value == "selected");
 // ```
 tab_bar :: (style: Node_Style = .{}) -> Widget_Container {
+    return make_tab_bar(style, false);
+}
+
+// A tab bar on the window rather than on the editor surface: with `floating`, nothing is painted behind the tabs, so a
+// panel below them shows with its own edge.
+make_tab_bar :: (style: Node_Style, floating: bool) -> Widget_Container {
     s := style;
     s.clip = true;
 
@@ -673,7 +679,7 @@ tab_bar :: (style: Node_Style = .{}) -> Widget_Container {
 
     node := begin_container(.HORIZONTAL, .TAB_LIST, s);
 
-    if style.background.a == 0 {
+    if style.background.a == 0 && !floating {
         bind(node, node, (node: *Node, bound: *Node) {
             s := node.style;
             s.background = theme().editor_surface;

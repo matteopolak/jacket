@@ -691,6 +691,7 @@ Group_View :: struct {
     group: *Dock_Node;
     node: *Node; // the whole group
     header: *Node; // its tab bar
+    panel: *Node; // the rounded panel; with panels on and a header, the header floats above it
     tabs: [..] *Node;
 }
 
@@ -1457,24 +1458,13 @@ build_group :: (area: *Dock_Area, group: *Dock_Node) {
 
     group.version = signal(0);
 
+    // A group with a tab header floats the header on the window and makes the pane's body the panel; one without
+    // is a panel as a whole.
     if area.dock.panels {
         bind(node, data, (data: *Group_Data, node: *Node) {
             get(data.group.version);
-
-            t := theme();
-            style := node.style;
-            pane := data.group.panes[min(data.group.active, data.group.panes.count - 1)];
-
-            if #complete pane.surface == {
-                case .PANEL; style.background = t.panel;
-                case .SIDEBAR; style.background = t.sidebar;
-                case .EDITOR; style.background = t.editor_surface;
-            }
-
-            style.radius = t.panel_radius;
-            style.border = 1 / max(context.ui.text.scale, 1);
-            style.border_color = t.panel_outline;
-            set_style(node, style);
+            node.style = panel_style(node.style, data.group, !floats_header(data.group));
+            set_style(node, node.style);
         });
     }
 
@@ -1496,9 +1486,39 @@ build_group :: (area: *Dock_Area, group: *Dock_Node) {
     });
 }
 
+// Whether a group in a dock with panels shows its tab bar above its panel, not inside it.
+floats_header :: (group: *Dock_Node) -> bool {
+    return !(group.panes.count == 1 && group.panes[0].headerless);
+}
+
+// `style` with the look of a docked panel (the pane's surface, the rounded corners and the thin outline), or with none of it.
+panel_style :: (style: Node_Style, group: *Dock_Node, on: bool) -> Node_Style {
+    t := theme();
+    result := style;
+    pane := group.panes[min(group.active, group.panes.count - 1)];
+
+    result.background = .{};
+    result.radius = 0;
+    result.border = 0;
+
+    if !on return result;
+
+    if #complete pane.surface == {
+        case .PANEL; result.background = t.panel;
+        case .SIDEBAR; result.background = t.sidebar;
+        case .EDITOR; result.background = t.editor_surface;
+    }
+
+    result.radius = t.panel_radius;
+    result.border = 1 / max(context.ui.text.scale, 1);
+    result.border_color = t.panel_outline;
+
+    return result;
+}
+
 // The tab bar of a group: a tab for each pane and the button that pops the selected one out.
 build_group_header :: (data: *Group_Data, group: *Dock_Node, view: *Group_View) {
-    bar := tab_bar();
+    bar := make_tab_bar(.{}, data.dock.panels);
 
     view.header = bar.node;
 
@@ -1562,8 +1582,18 @@ build_group_body :: (data: *Group_Data) {
         build_group_header(data, group, view);
     }
 
-    begin_container(.VERTICAL, .GROUP, .{ grow = 1, clip = true });
+    body := begin_container(.VERTICAL, .GROUP, .{ grow = 1, clip = true });
     pane := group.panes[group.active];
+
+    view.panel = body;
+
+    if data.dock.panels && view.header {
+        bind(body, data, (data: *Group_Data, body: *Node) {
+            get(data.group.version);
+            body.style = panel_style(body.style, data.group, true);
+            set_style(body, body.style);
+        });
+    }
 
     pane.build(pane.app);
     end_container(context.ui);
