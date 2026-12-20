@@ -145,4 +145,30 @@
         expect(blue == 1);
         expect(red >= 1);
     } @test
+
+    text_editors_sit_on_the_editor_surface :: () {
+        ui := headless(.{ width = 300, height = 200 });
+
+        defer free(*ui);
+
+        t := default_theme();
+
+        t.editor_surface = rgb(12, 34, 56);
+        set_theme(*ui, t);
+
+        edit: Text_Edit;
+
+        defer free(*edit);
+
+        mount(*ui, *edit, (edit: *Text_Edit) {
+            text_editor(edit);
+        });
+        frame(*ui);
+
+        found := false;
+
+        for ui.draw.cmds if it.kind == .RECT && it.color == t.editor_surface found = true;
+
+        expect(found);
+    } @test
 }

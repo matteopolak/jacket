@@ -1230,7 +1230,7 @@ editor_look :: (data: *Editor_Data, node: *Node) {
         layout.height = metrics.line_height + 2 * t.field_padding;
         layout.min_width = FIELD_MIN_WIDTH;
     } else {
-        layout.background = t.background;
+        layout.background = t.editor_surface;
     }
 
     layout.grow = data.options.grow;
@@ -1525,7 +1525,7 @@ editor_paint :: (ui: *UI_State, node: *Node) {
         y := inner.y + line * metrics.line_height - edit.scroll_y;
         width := text_width(*ui.text, edit.composition, style);
 
-        draw_rect(ui, .{ x, y, max(width, 2), metrics.line_height }, t.background);
+        draw_rect(ui, .{ x, y, max(width, 2), metrics.line_height }, t.editor_surface);
         draw_text(ui, x, y, edit.composition, style);
         draw_rect(ui, .{ x, y + metrics.line_height - 2, max(width, 2), 1 }, t.accent);
     }
