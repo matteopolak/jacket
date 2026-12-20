@@ -17,13 +17,14 @@ width := text_width(*text, "Hello", style);
 
 - A `Text_System` owns the fonts, the glyph caches and two atlases. `free` releases all of it.
 - `load_font` and `load_font_data` return a `Font_Id`. Loading the same file or bytes again returns the same id.
-- `.SANS` and `.MONO` are the default fonts. `load_system_fonts` fills them from the platform's fonts, and `JAI_UI_FONT` and `JAI_UI_MONO_FONT` override them. `set_default_font` points either one at a loaded font.
+- `.SANS` and `.MONO` are the default fonts. `load_system_fonts` fills them from the platform's fonts (Helvetica Neue and Menlo on macOS, Segoe UI and Consolas on Windows, the first of Inter, Noto, Ubuntu, DejaVu and Liberation that is installed on Linux), and `JAI_UI_FONT` and `JAI_UI_MONO_FONT` override them. `set_default_font` points either one at a loaded font.
 - `add_fallback` adds a font that is searched for glyphs the chosen font lacks.
 - With no font file loaded, every font has synthetic fixed metrics, so layout and tests need no file. `add_synthetic_font` asks for that on purpose.
 
 ## Measuring and drawing
 
-- Sizes are points. `set_scale` sets how many device pixels a point is, and glyphs are rasterized at that many pixels.
+- Sizes are points. `set_scale` sets how many device pixels a point is, and glyphs are rasterized at that many pixels: a 14 point font on a 2x display is a 28 pixel bitmap, not a 14 pixel one scaled up.
+- A glyph is anti-aliased coverage, hinted lightly: the outline is fitted to the pixel rows and left alone across, so a glyph keeps the width the shaper measured. `glyph_at_phase` gives the same glyph shifted right by a quarter, half or three quarters of a pixel (`SUBPIXEL_PHASES` positions), so text placed between pixels keeps even spacing; each phase is rasterized on first use and cached. The UI draws every glyph on the nearest phase, with its baseline on a whole pixel.
 - `text_width`, `glyph_advance`, `text_offset_x` and `index_at_x` measure and hit-test a line. `font_metrics` gives ascent, descent and line height.
 - `caret_step` moves a caret one place left or right as the line shows it, and `range_extents` gives the stretches a byte range covers on screen, more than one where the direction changes.
 - `shaped_run` lays a string out once and caches it. Drawing reads the run's glyphs, each with its place in the coverage atlas (`Text_System.atlas`) and its offset from the pen. A renderer uploads an atlas when its `version` changes.

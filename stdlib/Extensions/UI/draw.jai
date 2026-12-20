@@ -561,12 +561,25 @@ fit_text :: (ui: *UI_State, node: *Node, text: string) -> string {
 
 #scope_module
 
-// One glyph of a shaped run whose line starts at `x`, snapped to device pixels.
+// The whole device pixel a glyph at device position `x` is placed on, and the quarter pixel past it, as a phase
+// for `glyph_at_phase`.
+glyph_cell :: (x: float) -> float, int {
+    cell := floor(x);
+    phase := cast(int) ((x - cell) * SUBPIXEL_PHASES + 0.5);
+
+    if phase >= SUBPIXEL_PHASES return cell + 1, 0;
+
+    return cell, phase;
+}
+
+// One glyph of a shaped run whose line starts at `x`. The baseline sits on a whole device pixel, and across the
+// glyph goes to the nearest quarter pixel, drawn from the bitmap rasterized for that quarter.
 add_glyph :: (ui: *UI_State, x: float, baseline: float, shaped: Shaped_Glyph, color: Color) {
     scale := ui.text.scale;
-    glyph := shaped.glyph;
+    px, phase := glyph_cell((x + shaped.x) * scale);
+    glyph := glyph_at_phase(*ui.text, shaped.glyph, phase);
 
-    px := round_half_up((x + shaped.x) * scale + glyph.left);
+    px += glyph.left;
     py := round_half_up((baseline - shaped.y) * scale - glyph.top);
     rect := UI_Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
 

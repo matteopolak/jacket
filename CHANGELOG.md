@@ -30,6 +30,7 @@ Incremental builds in plain folders.
 - `terminal_view` draws in the theme's colours, with padding around the cells.
 - The line-number gutter of the text editor widget has no bright rule beside it.
 - Labels inside `show` and `each` branches no longer draw as an ellipsis.
+- `Extensions/UI` text is sharper and evenly spaced, and light text on a dark background keeps its weight.
 
 #### Tools and editors
 

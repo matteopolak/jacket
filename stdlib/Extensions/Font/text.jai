@@ -54,7 +54,14 @@ Glyph :: struct {
     u1: float;
     v1: float;
     visible: bool; // false: nothing to draw (a space)
+    font: int; // the position in `Text_System.fonts` of the font that drew it
+    index: u32; // its glyph index in that font
+    pixels: int; // the pixel size it was rasterized at
 }
+
+// How many positions across a pixel a glyph is drawn at. A glyph is rasterized once for each of them, so text
+// placed between two pixels keeps its even spacing instead of snapping to a whole pixel.
+SUBPIXEL_PHASES :: 4;
 
 // Vertical metrics in points.
 Font_Metrics :: struct {
@@ -290,8 +297,9 @@ system_font_files :: () -> sans: [] string, mono: [] string, fallback: [] string
     if mono.count array_add(*mono_paths, mono);
 
     #if OS == .MACOS || OS == .WASM {
-        array_add(*sans_paths, "/System/Library/Fonts/Helvetica.ttc");
+        array_add(*sans_paths, "/System/Library/Fonts/HelveticaNeue.ttc");
         array_add(*sans_paths, "/System/Library/Fonts/SFNS.ttf");
+        array_add(*sans_paths, "/System/Library/Fonts/Helvetica.ttc");
         array_add(*mono_paths, "/System/Library/Fonts/Menlo.ttc");
         array_add(*mono_paths, "/System/Library/Fonts/SFNSMono.ttf");
         array_add(*fallback_paths, "/System/Library/Fonts/Apple Symbols.ttf");
@@ -309,10 +317,16 @@ system_font_files :: () -> sans: [] string, mono: [] string, fallback: [] string
     #if OS != .MACOS && OS != .WINDOWS {
         array_add(*sans_paths, "/usr/share/fonts/opentype/inter/Inter-Regular.otf");
         array_add(*sans_paths, "/usr/share/fonts/inter/Inter-Regular.otf");
+        array_add(*sans_paths, "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf");
+        array_add(*sans_paths, "/usr/share/fonts/noto/NotoSans-Regular.ttf");
+        array_add(*sans_paths, "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf");
         array_add(*sans_paths, "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf");
         array_add(*sans_paths, "/usr/share/fonts/dejavu/DejaVuSans.ttf");
         array_add(*sans_paths, "/usr/share/fonts/TTF/DejaVuSans.ttf");
         array_add(*sans_paths, "/usr/share/fonts/liberation/LiberationSans-Regular.ttf");
+        array_add(*mono_paths, "/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf");
+        array_add(*mono_paths, "/usr/share/fonts/noto/NotoSansMono-Regular.ttf");
+        array_add(*mono_paths, "/usr/share/fonts/truetype/ubuntu/UbuntuMono-R.ttf");
         array_add(*mono_paths, "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf");
         array_add(*mono_paths, "/usr/share/fonts/dejavu/DejaVuSansMono.ttf");
         array_add(*mono_paths, "/usr/share/fonts/TTF/DejaVuSansMono.ttf");
@@ -817,6 +831,39 @@ get_glyph_by_index :: (text: *Text_System, index: int, glyph_index: u32, pixels:
 
 #scope_export
 
+// `glyph` drawn `phase / SUBPIXEL_PHASES` of a pixel to the right of the pixel it is placed on, rasterized on first use.
+// Phase 0 is `glyph` itself.
+//
+// - text: the text system holding the fonts and atlas.
+// - glyph: a glyph of a shaped run.
+// - phase: 0 to `SUBPIXEL_PHASES` - 1.
+//
+// ```jai,no_run
+// text: Text_System;
+// defer free(*text);
+// assert(load_system_fonts(*text) == "");
+// run := shaped_run(*text, "a", .{ size = 12 });
+// half := glyph_at_phase(*text, run.glyphs[0].glyph, 2); // the "a" half a pixel to the right
+// assert(half.visible);
+// ```
+glyph_at_phase :: (text: *Text_System, glyph: Glyph, phase: int) -> Glyph {
+    if phase <= 0 || !glyph.visible return glyph;
+
+    assert(phase < SUBPIXEL_PHASES, "glyph_at_phase: phase % is not below %", phase, SUBPIXEL_PHASES);
+
+    key := (cast(u64) 1 << 63) | (cast(u64) glyph.font << 40) | (cast(u64) glyph.pixels << 24) | (cast(u64) phase << 21) | glyph.index;
+    found := table_find_pointer(*text.glyphs, key);
+
+    if found return found.*;
+
+    shifted := rasterize_index(text, glyph.font, glyph.index, glyph.pixels, phase);
+
+    // A full atlas gives an empty glyph that the next frame retries; do not keep it.
+    if !text.atlas.full table_set(*text.glyphs, key, shifted);
+
+    return shifted;
+}
+
 // Forget the cached glyphs and clear the atlases that ran out of room (the coverage atlas and the SDF
 // atlas). Called at the start of a frame. Returns whether either was cleared.
 //
@@ -960,16 +1007,32 @@ rasterize :: (text: *Text_System, code: u32, primary: int, pixels: int) -> Glyph
     return rasterize_index(text, chosen, face_index, pixels);
 }
 
-// The glyph with index `face_index` in font `chosen`, rasterized into the atlas.
-rasterize_index :: (text: *Text_System, chosen: int, face_index: FT_UInt, pixels: int) -> Glyph {
+// The glyph with index `face_index` in font `chosen`, rasterized into the atlas, shifted right by
+// `phase / SUBPIXEL_PHASES` of a pixel.
+//
+// Hinting is light: it fits the outline to the pixel rows and leaves it alone across, so a glyph keeps the
+// width the shaper measured and the shifted copies of it stay even.
+rasterize_index :: (text: *Text_System, chosen: int, face_index: FT_UInt, pixels: int, phase: int = 0) -> Glyph {
     glyph: Glyph;
     font := text.fonts[chosen];
+
+    glyph.font = chosen;
+    glyph.index = face_index;
+    glyph.pixels = pixels;
 
     if !font.face return glyph;
 
     FT_Set_Pixel_Sizes(font.face, 0, cast(FT_UInt) pixels);
 
-    if FT_Load_Glyph(font.face, face_index, FT_LOAD_DEFAULT) != 0 return glyph;
+    shift := FT_Vector.{ x = phase * 64 / SUBPIXEL_PHASES, y = 0 };
+
+    if phase != 0 FT_Set_Transform(font.face, null, *shift);
+
+    loaded := FT_Load_Glyph(font.face, face_index, FT_LOAD_TARGET_LIGHT);
+
+    if phase != 0 FT_Set_Transform(font.face, null, null);
+
+    if loaded != 0 return glyph;
 
     slot := font.face.glyph;
 

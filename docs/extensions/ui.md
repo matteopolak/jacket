@@ -81,7 +81,7 @@ Run the module's own tests with `jacket test --path stdlib/Extensions/UI`. They 
 
 ## Rendering and images
 
-The renderer builds a display list (`draw.jai`) of rectangles, glyph quads and clips, with one instance per entry and one draw per clip. A single WGSL pipeline draws rounded rectangles as signed distances and samples the atlas for glyphs. `render_to_image` and `write_screenshot` draw offscreen.
+The renderer builds a display list (`draw.jai`) of rectangles, glyph quads and clips, with one instance per entry and one draw per clip. A single WGSL pipeline draws rounded rectangles as signed distances and samples the atlas for glyphs. Glyph coverage is adjusted by the text colour before it blends, so light text on a dark background keeps the weight it has in linear light; a target that encodes on write (an sRGB surface) already blends that way and is left alone. `render_to_image` and `write_screenshot` draw offscreen.
 
 `draw_image(ui, rect, image)` stretches borrowed straight-alpha RGBA8 pixels into a rectangle. Keep the pixels alive until presentation or offscreen readback completes.
 

@@ -375,7 +375,7 @@ write_screenshot :: (ui: *UI_State, path: string) -> bool {
 #scope_module
 
 SHADER :: #string WGSL
-struct Globals { size: vec2f, pad: vec2f }
+struct Globals { size: vec2f, linear_target: f32, pad: f32 }
 struct Inst { rect: vec4f, uv: vec4f, color: vec4f, border_color: vec4f, params: vec4f, color2: vec4f }
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -539,7 +539,7 @@ fn shape_distance(inst: Inst, idx: u32, p: vec2f) -> f32 {
     }
 
     if (inst.params.z > 0.5) {
-        let a = textureSampleLevel(atlas, samp, in.uv, 0.0).r * inst.color.a;
+        let a = text_coverage(textureSampleLevel(atlas, samp, in.uv, 0.0).r, inst.color.rgb) * inst.color.a;
         return vec4f(inst.color.rgb * a, a);
     }
 
@@ -559,6 +559,24 @@ fn shape_distance(inst: Inst, idx: u32, p: vec2f) -> f32 {
     }
 
     return fill * outer;
+}
+
+// Glyph coverage as the blend wants it. Light text on a dark background blended by encoded value looks
+// thin, because a half-covered pixel is darker than half the light. The coverage becomes the one whose
+// encoded blend equals the blend done in linear light, against the background of opposite brightness;
+// dark text keeps its coverage. A target that encodes on write (`linear_target`) already blends in linear light.
+fn text_coverage(coverage: f32, color: vec3f) -> f32 {
+    if (g.linear_target > 0.5) {
+        return coverage;
+    }
+
+    let l = clamp(dot(color, vec3f(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+    let t = clamp((l - 0.5) * 2.0, 0.0, 1.0);
+    let bg = 1.0 - l;
+    let blended = pow(coverage * pow(l, 2.2) + (1.0 - coverage) * pow(bg, 2.2), 1.0 / 2.2);
+    let linear = clamp((blended - bg) / max(l - bg, 0.01), 0.0, 1.0);
+
+    return mix(coverage, linear, t);
 }
 
 fn premultiply(c: vec4f) -> vec4f {
@@ -846,7 +864,7 @@ encode :: (r: *Renderer, ui: *UI_State, view: WGPUTextureView, clear: Color) {
         r.atlas_version = ui.text.atlas.version;
     }
 
-    globals := Vec4.{ cast(float) r.width, cast(float) r.height, 0, 0 };
+    globals := Vec4.{ cast(float) r.width, cast(float) r.height, ifx srgb then 1.0 else 0.0, 0 };
 
     wgpuQueueWriteBuffer(r.queue, r.uniforms, 0, *globals, 16);
 
