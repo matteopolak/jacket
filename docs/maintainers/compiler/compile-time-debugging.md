@@ -59,7 +59,7 @@ Debugging runs the same code a normal compile runs, plus statement markers. Code
 
 ## Stepping and the stack
 
-- **Frames.** `calls` already holds the procedure and the call site of each active frame. A frame's base address is not stored; the debugger recomputes it by walking `calls` and adding each frame's `size`, `node_size` and register bytes. If measuring shows that is fragile (native callbacks, fibers), the debug form stores the base in the existing tuple, which costs one word per call only there.
+- **Frames.** `calls` already holds the procedure and the call site of each active frame. A frame's base address is stored in the debug state, not recomputed (see Decisions).
 - **Source mapping.** A frame's location is the last `Line` it passed; a caller's is the call site from `calls`. Procedures with no `FuncDebug` (generated thunks, `#no_debug`) are hidden frames, like the ones crash notes already hide. `inline` procedures have no frame, as in stack traces, and step as part of the caller.
 - **Step over / in / out** are depth and line comparisons at the next `Op::Line`, nothing else. Step in on a call that enters a foreign procedure or a `compiler_*` operation acts as step over: there is no source to show.
 - **Traps.** `Res::Err(Trap)` already carries its location. In debug mode the run loop reports the trap to the session before unwinding, and the session may pause there with the frames still on the stack. `continue` then lets the trap proceed to the normal diagnostic.
@@ -138,19 +138,19 @@ Each step ships by itself, passes CI, and the later ones need the earlier ones.
 
 ## Decisions
 
-The owner settled these; the doc above follows them.
-
-- **Statement granularity: by line.** One `Op::Line` per `Inst::Loc` that starts a new line of a statement, no column-level stepping. A one-line `for` steps as a unit.
-- **Budget.** A debug session raises the default `-run_budget` to a large step count (a runaway loop still ends); `-run_budget` still overrides it.
-- **Inspection: one formatter.** `interp/inspect.rs` is shared by the adapter and by the language server's hover on `#run` results.
-- **Security.** A one-time token in the announce line and the address file, required by the client (see Starting a session).
-- **`#insert` locations (decided from the code).** Statements of inserted text keep their own source: lowering emits `Inst::Loc` for a statement of a virtual source even though the procedure lives in another file, but only while a debugger is attached, so native debug information is unchanged. A stop inside generated code therefore shows the generated text and line. The insertion site is not repeated as an inline frame in this step.
+- **`#insert` locations: show the generated text and link back to the insertion site.** Generated code is the code that runs, so that is what the debugger shows; the link says where it came from. A frame inside inserted text has the generated text as its source, named by its address, and the source's `origin` and `adapterData.insertedAt` give the file, line and column of the `#insert`. Statements of inserted text keep their own source: lowering emits `Inst::Loc` for a statement of a virtual source even though the procedure lives in another file, but only while a debugger is attached, so native debug information is unchanged.
+- **Stepping granularity: line by default, statements when the client asks.** Most people step by line, and a client can ask for the finer step. Every statement start is an `Op::Line` in the debug form, and the op says whether it is the first on its line. The `granularity` of `next`, `stepIn` and `stepOut` picks the unit: `line` (the default) ignores a statement that starts on the line already shown; `statement` stops at each one, so `a := f(); b := g();` steps twice. `instruction` is taken as `statement`, since the interpreter has no stop between statements. Stack frames and breakpoints carry columns: a breakpoint with a `column` stops at the statement that starts there, and one without stops at the first statement of its line. `stepInTargets` is not offered: the debug form marks statements, not call sites, so it could not list the calls of a line without a second kind of marker.
+- **Frame bases: stored per frame, not recomputed.** Recomputing from the call list breaks with native callbacks and fibers. The base is stored in the debug state when the frame's first statement runs and stays right until the frame returns; normal-form code stores nothing.
+- **Suspended metaprograms: the step finishes when the run resumes.** A stallable metaprogram that parks in the middle of a step (waiting for a message or a missing body) keeps its step; the compiler's own work in the meantime stops only at breakpoints, and the step ends at the next statement once the metaprogram runs again.
+- **Step budget: one, with a setting.** A runaway loop must still end under a debugger. A session raises the default `-run_budget` a hundredfold and `-run_budget` changes it (0 for no limit); stops and `Op::Line` are not charged.
+- **Value formatter: shared with hover.** One formatter (`interp/inspect.rs`) serves the Variables view, `evaluate` and the language server's hover, so a value reads the same everywhere.
+- **Loopback port: the one-time token stays.** Other users of the machine can reach a loopback port, and the token costs the editor nothing since it reads it from the announce line or the address file. See Starting a session.
 - **Labels are not unique across workspaces.** Two workspaces each add "added string 1"; the session names the text by label and keeps the newest. A breakpoint on a label applies to every source with it.
 - **Lock-step in `compiler_*` calls.** Nothing extra is needed: only the interpreter that holds the baton runs, and a stepped call to `compiler_wait_for_message` finishes in the metaprogram's interpreter while the other one runs to its own breakpoints or the end of its step.
 
 ## Measured answers
 
-`#insert` locations, frame bases and lock-step in `compiler_*` are settled in Decisions and the Status steps above.
+`#insert` locations, frame bases and lock-step in `compiler_*` are settled in Decisions.
 
 Instruction counts (valgrind's cachegrind, release `jaic`, `tools/bench/debug_cost.py`; never seconds). The compile is the standard library's `Basic`, `Math` and `String` plus a `#run` that loops a million times, checked single-threaded:
 
