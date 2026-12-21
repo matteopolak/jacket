@@ -65,6 +65,39 @@ main :: () {
     check(error_kind_of(.REQUEST, request_of("Transfer-Encoding: chunkedchunked")) == .BAD_TRANSFER_ENCODING, "chunkedchunked is no coding name");
     check(error_kind_of(.REQUEST, request_of("Transfer-Encoding: gzip, chunkedchunked")) == .BAD_TRANSFER_ENCODING, "chunkedchunked after another coding");
 
+    // ---- Responses: chunked last frames the body by chunks; otherwise it ends with the connection (6.3).
+    f := make_driver(.RESPONSE);
+
+    defer free_driver(f);
+
+    drive(f, "HTTP/1.1 200 OK\r\nTransfer-Encoding: deflate, chunked\r\n\r\n5\r\nWorld\r\n0\r\n\r\n");
+    check(f.parser.head.body == .CHUNKED && f.ends == 1 && body_text(f) == "World", "a response coded and chunked");
+    check(codings_of(f) == "DEFLATE,CHUNKED", "the codings of a coded, chunked response");
+
+    for 0..3 {
+        text: string;
+
+        if it == 0 text = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, deflate\r\n\r\nWorld";
+        if it == 1 text = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\n\r\nWorld";
+        if it == 2 text = "HTTP/1.1 200 OK\r\nTransfer-Encoding: pigeons\r\n\r\nWorld";
+        if it == 3 text = "HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\nWorld";
+
+        g := make_driver(.RESPONSE);
+
+        defer free_driver(g);
+
+        drive(g, text);
+
+        check(g.parser.head.body == .UNTIL_CLOSE, tprint("a response whose last coding is not chunked ends with the connection: %", it));
+        check(!g.parser.head.keep_alive, tprint("and the connection cannot be reused: %", it));
+        check(body_text(g) == "World" && g.ends == 0, tprint("the body is handed over undecoded: %", it));
+        check(parse_eof(*g.parser).kind == .END, tprint("and the close ends it: %", it));
+    }
+
+    check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunkedchunked\r\n\r\n2\r\nOK\r\n0\r\n\r\n") == .BAD_TRANSFER_ENCODING, "chunkedchunked in a response");
+    check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, chunked\r\n\r\n") == .BAD_TRANSFER_ENCODING, "chunked twice in a response");
+    check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nTransfer-Encoding: \r\n\r\n") == .BAD_TRANSFER_ENCODING, "an empty list in a response");
+
     finish();
 }
 

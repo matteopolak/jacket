@@ -1059,6 +1059,9 @@ scripted :: (base: string, server: *Server) {
     array_add(*script.replies, "garbage that is not http\r\n\r\n");
     array_add(*script.replies, "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabcd");
     array_add(*script.replies, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n8\r\n[1,2,3,4\r\n8\r\n,5,6,7,8\r\n1\r\n]\r\n0\r\n\r\n");
+    array_add(*script.replies, "HTTP/1.1 200 OK\r\nTransfer-Encoding: deflate, chunked\r\n\r\n5\r\nWorld\r\n0\r\n\r\n");
+    array_add(*script.replies, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, deflate\r\n\r\nWorld");
+    array_add(*script.replies, "HTTP/1.1 200 OK\r\nTransfer-Encoding: pigeons\r\n\r\nWorld");
 
     Io.spawn(scripted_server, *script);
 
@@ -1107,6 +1110,23 @@ scripted :: (base: string, server: *Server) {
     _, limit_error := read_json(*response, [] int);
 
     check(limit_error.kind == .TOO_LARGE, "a chunked body over the limit: %", error_text(limit_error));
+    close(*response);
+
+    // A coding under chunked does not change the framing, and the body comes back as it was sent (a coded body is not decoded for the caller).
+    response, send_error = send(*api, .{ url = url });
+    text, read_error = read_text(*response);
+    check(send_error.kind == .NONE && read_error.kind == .NONE && text == "World", "deflate, chunked is read by its chunks: % %", text, error_text(send_error));
+    close(*response);
+
+    // When chunked is not the last coding, or the last one is unknown, the body ends with the connection (RFC 9112 6.3).
+    response, send_error = send(*api, .{ url = url });
+    text, read_error = read_text(*response);
+    check(send_error.kind == .NONE && read_error.kind == .NONE && text == "World", "chunked, deflate ends with the connection: % %", text, error_text(send_error));
+    close(*response);
+
+    response, send_error = send(*api, .{ url = url });
+    text, read_error = read_text(*response);
+    check(send_error.kind == .NONE && read_error.kind == .NONE && text == "World", "an unknown coding ends with the connection: % %", text, error_text(send_error));
     close(*response);
 
     Io.close(script.listener);

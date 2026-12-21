@@ -76,6 +76,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- An `Http` response whose last transfer coding is not `chunked` ends with the connection.
 - On Android, `print` and `log` write to logcat.
 - On Android, programs that use `Extensions/Io` load: they asked bionic for a symbol it lacks.
 - `Android/EGL` takes the window type of `Android`, so `egl_create_context` accepts the app's window.

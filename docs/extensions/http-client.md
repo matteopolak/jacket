@@ -57,6 +57,7 @@ Redirects:
 Read the body once through the response:
 
 - `read_text` and `read_bytes` refuse a body over `max_response_size` (64 MiB).
+- The client does not decode transfer codings. A response with `Transfer-Encoding: gzip, chunked` is read by its chunks and arrives still compressed. A response whose last coding is not `chunked` ends when the server closes the connection (RFC 9112 6.3), and the connection is not reused.
 - `read_json` decodes a body.
 - `read_some` streams a body.
 - `error_for_status` turns a status into an error.

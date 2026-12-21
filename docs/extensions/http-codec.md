@@ -41,6 +41,8 @@ The parser frames a body by its last transfer coding (RFC 9112 6.3). It never de
 | request | `chunked`, with `deflate` or `gzip` before it | framed by chunks; `codings` lists the rest |
 | request | `chunked`, with another coding before it | 501 (RFC 9112 6.1), before the body |
 | request | anything but `chunked`, or `chunked` followed by another coding | 400 |
+| response | `chunked` | framed by chunks, whatever precedes it |
+| response | another coding, known or not, or `chunked` followed by another | the body runs to the end of the connection, undecoded |
 
 A name that only contains `chunked`, such as `chunkedchunked`, is refused with 400 in both directions, as is `chunked` twice, an empty list element and more than 16 codings.
 

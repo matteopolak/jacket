@@ -1217,7 +1217,7 @@ finish_head :: (p: *Parser) -> int {
     if no_body {
         kind = .NONE;
     } else if encoding_seen {
-        kind = .CHUNKED;
+        kind = ifx p.coding_list[p.coding_list.count - 1] == .CHUNKED then Body_Kind.CHUNKED else Body_Kind.UNTIL_CLOSE;
     } else if content_length_seen {
         if content_length > 0 kind = .LENGTH;
     } else if p.kind == .RESPONSE {
@@ -1407,9 +1407,13 @@ find_nocase :: (text: string, needle: string) -> int {
 }
 
 // What the Transfer-Encoding lines of the message allow. A request must end in chunked (RFC 9112 6.3: its length
-// cannot be known otherwise) and may only have codings that can be undone (6.1: 501 otherwise).
+// cannot be known otherwise) and may only have codings that can be undone (6.1: 501 otherwise). A response whose
+// last coding is not chunked ends with the connection, and a coding that is not understood is for the reader to
+// deal with.
 judge_codings :: (p: *Parser) -> Parse_Error {
     verdict: Parse_Error;
+
+    if p.kind == .RESPONSE return verdict;
 
     list := p.coding_list;
 
