@@ -185,3 +185,48 @@ main :: () { take(Namespace.work); }
 
     assert_eq!(untyped, 0);
 }
+
+#[test]
+fn an_operator_in_a_macro_body_has_its_type() {
+    let untyped = untyped_binary_operators(
+        r#"
+bump :: () #expand { `value = `value + 1; }
+#add_context level: s64;
+set_level :: (to: s64) #expand {
+    previous := context.level;
+    context.level = to;
+    `defer context.level = previous;
+}
+#program_export "entry"
+main :: () { value := 1; bump(); set_level(3); }
+"#,
+    );
+
+    assert_eq!(untyped, 0);
+}
+
+#[test]
+fn a_union_of_flags_named_by_inferred_members_has_its_type() {
+    let untyped = untyped_binary_operators(
+        r#"
+Flags :: enum_flags u32 { A; B; C; }
+#program_export "entry"
+main :: () { both := cast(*void) cast(u64) (Flags.A | .B | .C); }
+"#,
+    );
+
+    assert_eq!(untyped, 0);
+}
+
+#[test]
+fn the_target_of_an_assignment_through_the_context_has_its_type() {
+    let untyped = untyped_binary_operators(
+        r#"
+#add_context level: s64;
+#program_export "entry"
+main :: () { context.level = 3; }
+"#,
+    );
+
+    assert_eq!(untyped, 0);
+}

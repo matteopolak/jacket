@@ -295,6 +295,8 @@ pub struct FnCtx {
     /// Lexical owner of checked compile-time expressions outside a procedure body.
     pub expression_scope: Option<ScopeId>,
     pub(in crate::sema) expression_code: Option<usize>,
+    /// While a `` `defer `` of a macro runs after the macro: the macro, whose body it is part of.
+    pub(in crate::sema) deferred_macro: Option<ProcId>,
     pub runtime_storage_constants: Vec<i64>,
     /// The stack copies lowering made to give a constant an address (`Compiler::spill_temporary`),
     /// with the expression each holds: their addresses must not leave the procedure
@@ -590,6 +592,7 @@ impl FnCtx {
             proc: None,
             expression_scope: None,
             expression_code: None,
+            deferred_macro: None,
             runtime_storage_constants: Vec::new(),
             temporaries: Vec::new(),
             context: None,

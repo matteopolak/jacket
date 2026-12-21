@@ -426,8 +426,11 @@ impl Compiler {
                         let inner = self.new_hidden_scope(entry.scope);
                         let saved_backtick =
                             std::mem::replace(&mut f.backtick_scope, entry.caller_scope);
+                        let saved_macro =
+                            std::mem::replace(&mut f.deferred_macro, self.macro_of_scope(inner));
                         let result = self.check_stmt(f, inner, stmt);
 
+                        f.deferred_macro = saved_macro;
                         f.backtick_scope = saved_backtick;
                         result?;
                     }

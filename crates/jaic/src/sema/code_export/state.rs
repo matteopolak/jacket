@@ -234,17 +234,33 @@ impl crate::sema::Compiler {
         ty: TypeId,
         refine: bool,
     ) {
-        self.record_expression_type_in(
-            Expression {
-                code: f.expression_code,
-                proc: f.proc,
-                scope: f.expression_scope,
-                type_only: f.type_only,
-            },
-            span,
-            ty,
-            refine,
-        );
+        let at = Expression {
+            code: f.expression_code,
+            proc: f.proc,
+            scope: f.expression_scope,
+            type_only: f.type_only,
+        };
+
+        self.record_expression_type_in(at, span, ty, refine);
+
+        // A macro is checked where it is expanded, in the caller's procedure, and typed code
+        // reports its own body: what it has in each expansion is kept for the macro too.
+        if let Some(macro_proc) = f
+            .deferred_macro
+            .or_else(|| f.macros.last().map(|frame| frame.proc))
+            && at.code.is_none()
+        {
+            self.record_expression_type_in(
+                Expression {
+                    proc: Some(macro_proc),
+                    scope: None,
+                    ..at
+                },
+                span,
+                ty,
+                refine,
+            );
+        }
     }
 
     /// Whether the type of an expression held as `at` says is kept. Only code export reads these
@@ -256,6 +272,23 @@ impl crate::sema::Compiler {
                 && (self.options.keep_expression_types()
                     || self.src.sources.may_export_typed_code())))
             && !self.ed.sketching()
+    }
+
+    /// The macro whose expansion `scope` is in, if any.
+    pub(in crate::sema) fn macro_of_scope(&self, scope: ScopeId) -> Option<ProcId> {
+        let mut owner = Some(scope);
+
+        while let Some(current) = owner {
+            let info = self.scope(current);
+
+            if info.kind == crate::sema::scope::ScopeKind::Macro {
+                return info.proc;
+            }
+
+            owner = info.parent;
+        }
+
+        None
     }
 
     /// `record_expression_type` for an expression a function context would hold as `at` says,
