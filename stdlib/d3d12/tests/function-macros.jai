@@ -1,0 +1,27 @@
+// test: only(.WINDOWS)
+// The shader component mapping helpers of d3d12.h are procedures, and the default mapping is the constant the header
+// gives: the encoding of the identity swizzle.
+#import "Basic";
+D3D12 :: #import "d3d12";
+
+main :: () {
+    assert(D3D12.D3D12_ENCODE_SHADER_4_COMPONENT_MAPPING(0, 1, 2, 3) == D3D12.D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING);
+
+    mapping := D3D12.D3D12_ENCODE_SHADER_4_COMPONENT_MAPPING(2, 4, 5, 0);
+
+    assert(D3D12.D3D12_DECODE_SHADER_4_COMPONENT_MAPPING(0, mapping) == .FROM_MEMORY_COMPONENT_2);
+    assert(D3D12.D3D12_DECODE_SHADER_4_COMPONENT_MAPPING(1, mapping) == .FORCE_VALUE_0);
+    assert(D3D12.D3D12_DECODE_SHADER_4_COMPONENT_MAPPING(2, mapping) == .FORCE_VALUE_1);
+    assert(D3D12.D3D12_DECODE_SHADER_4_COMPONENT_MAPPING(3, mapping) == .FROM_MEMORY_COMPONENT_0);
+
+    filter := D3D12.D3D12_ENCODE_BASIC_FILTER(1, 0, 1, 0);
+
+    assert(D3D12.D3D12_DECODE_MIN_FILTER(cast(s32) filter) == .LINEAR);
+    assert(D3D12.D3D12_DECODE_MAG_FILTER(cast(s32) filter) == .POINT);
+    assert(D3D12.D3D12_DECODE_MIP_FILTER(cast(s32) filter) == .LINEAR);
+    print("ok\n");
+}
+
+// Ours: Direct3D binding generated from the headers
+//= stdout
+//| ok

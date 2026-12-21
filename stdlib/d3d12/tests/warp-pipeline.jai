@@ -62,6 +62,10 @@ main :: () {
     increment := D3D12.ID3D12Device_GetDescriptorHandleIncrementSize(device, .RTV);
 
     check(increment > 0, "RTV increment size is positive");
+
+    heap_back := D3D12.ID3D12DescriptorHeap_GetDesc(heap);
+
+    check(heap_back.Type == .RTV && heap_back.NumDescriptors == 2 && heap_back.Flags == .NONE, "heap desc round trips");
     print("rtv heap: ok\n");
 
     default_props: D3D12.D3D12_HEAP_PROPERTIES;
@@ -107,6 +111,10 @@ main :: () {
     queue_iid := Guid.guid_from_text(D3D12.ID3D12CommandQueue_UUID);
 
     succeeded(D3D12.ID3D12Device_CreateCommandQueue(device, *queue_desc, *queue_iid, cast(**void) *queue), "CreateCommandQueue");
+
+    queue_back := D3D12.ID3D12CommandQueue_GetDesc(queue);
+
+    check(queue_back.Type == .DIRECT, "queue desc round trips");
 
     allocator: *D3D12.ID3D12CommandAllocator;
     allocator_iid := Guid.guid_from_text(D3D12.ID3D12CommandAllocator_UUID);

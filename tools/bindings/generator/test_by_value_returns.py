@@ -36,3 +36,8 @@ class StructReturningMethods(unittest.TestCase):
         self.assertIn(("GetDesc", "D3D12_RESOURCE_DESC"), results)
         self.assertIn(("GetResourceAllocationInfo", "D3D12_RESOURCE_ALLOCATION_INFO"), results)
         self.assertIn(("GetAdapterLuid", "LUID"), results)
+
+    def test_the_shader_mapping_macros_are_procedures_and_the_default_stays_a_constant(self):
+        self.assertIn("D3D12_ENCODE_SHADER_4_COMPONENT_MAPPING :: inline (x: s32, y: s32, z: s32, w: s32) -> u32 {", DECLARATIONS)
+        self.assertIn("D3D12_DECODE_SHADER_4_COMPONENT_MAPPING :: inline (i: s32, mapping: u32) -> D3D12_SHADER_COMPONENT_MAPPING {", DECLARATIONS)
+        self.assertIn("D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING :: 5768;", DECLARATIONS)
