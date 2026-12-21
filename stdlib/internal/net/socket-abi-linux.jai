@@ -1,4 +1,5 @@
-// The socket declarations of Linux: each name is the generated declaration in internal/bindings/posix.
+// Binding names written by hand beside the generated declarations: the socket names of Linux, each the generated
+// declaration in internal/bindings/posix.
 #scope_file
 #import "internal/bindings/posix/types";
 Posix_Api_Files :: #import "internal/bindings/posix/files";

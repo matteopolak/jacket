@@ -1,6 +1,6 @@
-// Wrappers over the generated declarations: the typed epoll operation, the inotify setup call that takes its flags,
-// and the io_uring system calls, which have no C library wrapper. They use the system call numbers POSIX declares for
-// the CPU.
+// Binding names written by hand beside the generated declarations: the typed epoll operation, the inotify setup call
+// that takes its flags, and the io_uring system calls, which have no C library wrapper. They use the system call
+// numbers POSIX declares for the CPU.
 
 #scope_file
 #import "POSIX";

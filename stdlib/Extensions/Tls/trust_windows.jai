@@ -96,6 +96,7 @@ system_verify :: (chain: [][] u8, server_name: string, data: *void) -> string {
     return windows_verify_message(status.dwError);
 }
 
+// Why CryptoAPI refused a chain, in words, from the error code its SSL policy check reports.
 windows_verify_message :: (code: u32) -> string {
     if code == {
         case 0x800B0101; return "the certificate has expired or is not yet valid";
