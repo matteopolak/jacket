@@ -99,8 +99,34 @@ pub(in crate::sema) enum ExpressionOwner {
 /// `get` is built on a read, and again if more were recorded since.
 #[derive(Default)]
 pub(in crate::sema) struct ExpressionTypes {
-    log: Vec<(Span, TypeId, bool)>,
+    log: Vec<(Span, Recorded, bool)>,
+    /// Whether `log` has a procedure name that has not been given its type.
+    unsettled: bool,
     table: std::cell::RefCell<(usize, HashMap<Span, ExpressionTypeHistory>)>,
+}
+
+/// What checking an expression left for its type.
+#[derive(Clone, Copy)]
+pub(in crate::sema) enum Recorded {
+    Type(TypeId),
+    /// A name standing for one procedure. Its type is made when typed code reads it
+    /// (`Compiler::settle_expression_types`): making it while checking would lay out the types
+    /// the signature names before the program is ready for them.
+    Procedure(ProcId),
+    /// A procedure name that had no type to give.
+    Unknown,
+}
+
+impl From<TypeId> for Recorded {
+    fn from(ty: TypeId) -> Self {
+        Self::Type(ty)
+    }
+}
+
+impl From<ProcId> for Recorded {
+    fn from(procedure: ProcId) -> Self {
+        Self::Procedure(procedure)
+    }
 }
 
 struct ExpressionTypeHistory {
@@ -110,13 +136,36 @@ struct ExpressionTypeHistory {
 }
 
 impl ExpressionTypes {
-    pub(in crate::sema) fn record(&mut self, span: Span, ty: TypeId) {
+    pub(in crate::sema) fn record(&mut self, span: Span, ty: Recorded) {
+        self.unsettled |= matches!(ty, Recorded::Procedure(_));
         self.log.push((span, ty, false));
+    }
+
+    /// The procedure names recorded and not yet given their type: (entry, name, span).
+    fn pending(&self) -> Vec<(usize, ProcId, Span)> {
+        if !self.unsettled {
+            return Vec::new();
+        }
+
+        self.log
+            .iter()
+            .enumerate()
+            .filter_map(|(at, &(span, ty, _))| match ty {
+                Recorded::Procedure(procedure) => Some((at, procedure, span)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Gives the entry `at` that `pending` listed its type.
+    fn settle(&mut self, at: usize, ty: Option<TypeId>) {
+        self.log[at].1 = ty.map_or(Recorded::Unknown, Recorded::Type);
+        *self.table.borrow_mut() = (0, HashMap::default());
     }
 
     /// Settle the most recent check, keeping earlier expansions separate. Logging remains
     /// constant-time; the exporter builds the lookup only when a metaprogram reads it.
-    pub(in crate::sema) fn refine(&mut self, span: Span, ty: TypeId) {
+    pub(in crate::sema) fn refine(&mut self, span: Span, ty: Recorded) {
         self.log.push((span, ty, true));
     }
 
@@ -128,6 +177,10 @@ impl ExpressionTypes {
             let (done, map) = &mut *table;
 
             for &(span, ty, refine) in &self.log[*done..] {
+                let Recorded::Type(ty) = ty else {
+                    continue;
+                };
+
                 if refine {
                     if let Some(history) = map.get_mut(&span) {
                         history.current = ty;
@@ -180,6 +233,14 @@ impl ExportState {
         }
     }
 
+    fn expression_types_if_any(&mut self, owner: ExpressionOwner) -> Option<&mut ExpressionTypes> {
+        match owner {
+            ExpressionOwner::Procedure(p) => self.expression_types.get_mut(&p),
+            ExpressionOwner::Scope(scope) => self.scope_expression_types.get_mut(&scope),
+            ExpressionOwner::Code(code) => self.code_expression_types.get_mut(&code),
+        }
+    }
+
     /// Forget cached name lookups when entities were added since they were made.
     pub(super) fn refresh_name_caches(&mut self, entities: usize) {
         if self.name_lookups_at != entities {
@@ -226,14 +287,40 @@ impl Expression {
 pub type FileEvent = (i64, i64);
 
 impl crate::sema::Compiler {
+    /// Gives the procedure names recorded for `owner` their types, so a read of the types finds
+    /// them. A name whose procedure has no type (its signature fails) has none.
+    pub(in crate::sema) fn settle_expression_types(&mut self, owner: ExpressionOwner) {
+        let Some(pending) = self
+            .meta
+            .export
+            .expression_types_if_any(owner)
+            .map(|types| {
+                // Names the lookups below record are for the next call.
+                let pending = types.pending();
+
+                types.unsettled = false;
+                pending
+            })
+        else {
+            return;
+        };
+
+        for (at, procedure, span) in pending {
+            let ty = self.proc_type(procedure, span).ok();
+
+            self.meta.export.expression_types_mut(owner).settle(at, ty);
+        }
+    }
+
     /// Retain actual semantic results; exporting syntax must not recheck it in another scope.
     pub(in crate::sema) fn record_expression_type(
         &mut self,
         f: &crate::sema::lower::FnCtx,
         span: Span,
-        ty: TypeId,
+        ty: impl Into<Recorded>,
         refine: bool,
     ) {
+        let ty = ty.into();
         let at = Expression {
             code: f.expression_code,
             proc: f.proc,
@@ -297,10 +384,12 @@ impl crate::sema::Compiler {
         &mut self,
         at: Expression,
         span: Span,
-        ty: TypeId,
+        ty: impl Into<Recorded>,
         refine: bool,
     ) {
-        if !self.expression_types_wanted(at) || ty == TypeId::COMPILE_TIME {
+        let ty = ty.into();
+
+        if !self.expression_types_wanted(at) || matches!(ty, Recorded::Type(TypeId::COMPILE_TIME)) {
             return;
         }
 
@@ -425,24 +514,76 @@ mod tests {
         assert!(kept(&format!("{plain}// compiler_get_nodes\n"), false));
     }
 
+    /// Checking a program that names a procedure does not make the procedure's signature for
+    /// typed code: that lays out the types it names early, which made the check of a large
+    /// project four times slower. The type is made when typed code reads the name.
+    #[test]
+    fn a_procedure_name_has_its_type_made_when_typed_code_reads_it() {
+        let mut options = Options::host();
+
+        options.runtime_support = false;
+        options.keep_expression_types = true;
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+
+        compiler
+            .compile_sources(&[ProgramSource::String(
+                "Namespace :: struct { work :: () {} }\n\
+                 take :: (p: () -> ()) {}\n\
+                 main :: () { take(Namespace.work); }\n"
+                    .into(),
+            )])
+            .unwrap();
+
+        let main = compiler
+            .pr
+            .ids()
+            .find(|&id| compiler.proc(id).name.as_str() == "main")
+            .unwrap();
+        let owner = ExpressionOwner::Procedure(main);
+        let pending = compiler.meta.export.expression_types_mut(owner).pending();
+
+        // The names are checked to their procedures; made eagerly, none would wait.
+        assert!(!pending.is_empty());
+
+        compiler.settle_expression_types(owner);
+
+        for (_, procedure, span) in pending {
+            let ty = compiler.proc_type(procedure, span).unwrap();
+
+            assert_eq!(
+                compiler.meta.export.expression_types_mut(owner).get(span),
+                Some(Some(ty))
+            );
+        }
+
+        assert!(
+            compiler
+                .meta
+                .export
+                .expression_types_mut(owner)
+                .pending()
+                .is_empty()
+        );
+    }
+
     #[test]
     fn contextual_refinements_preserve_expansion_ambiguity_across_reads() {
         let mut types = ExpressionTypes::default();
         let at = Span::NONE;
 
-        types.record(at, TypeId::S64);
-        types.refine(at, TypeId::U8);
+        types.record(at, TypeId::S64.into());
+        types.refine(at, TypeId::U8.into());
         assert_eq!(types.get(at), Some(Some(TypeId::U8)));
-        types.record(at, TypeId::S64);
-        types.refine(at, TypeId::U8);
+        types.record(at, TypeId::S64.into());
+        types.refine(at, TypeId::U8.into());
         assert_eq!(types.get(at), Some(Some(TypeId::U8)));
-        types.record(at, TypeId::S64);
-        types.refine(at, TypeId::U16);
+        types.record(at, TypeId::S64.into());
+        types.refine(at, TypeId::U16.into());
         assert_eq!(types.get(at), Some(None));
-        types.refine(at, TypeId::U8);
+        types.refine(at, TypeId::U8.into());
         assert_eq!(types.get(at), Some(Some(TypeId::U8)));
-        types.record(at, TypeId::U16);
-        types.record(at, TypeId::U8);
+        types.record(at, TypeId::U16.into());
+        types.record(at, TypeId::U8.into());
         assert_eq!(types.get(at), Some(None));
     }
 }

@@ -1,6 +1,6 @@
 //! Exporting type instantiations, lists, filters and literals.
-use super::Exporter;
 use super::constants::{inst_flags, node, node_flags};
+use super::{Exporter, ExpressionOwner};
 use crate::builtin_keys::SyntaxKey;
 use crate::records::{Field, FieldRef, Item, Record, RecordTag};
 use crate::sema::{Span, TypeId, ast, procs};
@@ -370,6 +370,8 @@ impl Exporter<'_> {
             return;
         };
 
+        c.settle_expression_types(ExpressionOwner::Code(code));
+
         if c.meta
             .export
             .code_expression_types
@@ -407,6 +409,18 @@ impl Exporter<'_> {
 
         // Use the result of actual checking in the correct instance/scope, not
         // another check in the global scope (which loses locals and overloads).
+        let owner = if let Some(procedure) = self.procedure {
+            ExpressionOwner::Procedure(procedure)
+        } else if let Some(code) = self.code {
+            ExpressionOwner::Code(code)
+        } else {
+            ExpressionOwner::Scope(self.scope)
+        };
+
+        if let Some(c) = self.c.as_deref_mut() {
+            c.settle_expression_types(owner);
+        }
+
         let checked = self.c.as_ref().and_then(|c| {
             let types = if let Some(procedure) = self.procedure {
                 c.meta.export.expression_types.get(&procedure)

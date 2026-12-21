@@ -7,6 +7,7 @@ mod unary;
 
 use super::binary::Binary;
 use super::cast_shift::starts_with_shift;
+use super::code_export::Recorded;
 use super::lower::{FnCtx, Operand, Origin};
 use super::{Arc, Compiler, Result, ScopeId, Sym, TypeId, Value, ast, err, ir};
 use crate::ast::{BinOp, ExprKind as E};
@@ -73,34 +74,19 @@ fn implicit_then_expr(cond: &ast::Expr) -> Option<&ast::Expr> {
 const EXPR_POLL_INTERVAL: u8 = 63;
 
 impl Compiler {
-    /// The type an expression that checked to `op` has for typed code: a name that stands for one
-    /// procedure, not a polymorphic one, has that procedure's type, as the callee of a call does.
-    fn expression_type(&mut self, f: &FnCtx, op: &Operand, span: crate::source::Span) -> TypeId {
-        let ty = op.ty();
-
-        if ty != TypeId::COMPILE_TIME {
-            return ty;
-        }
-
-        let Operand::Procs(procs) = op else {
-            return ty;
-        };
-        let [procedure] = procs.as_slice() else {
-            return ty;
-        };
-
-        if self.proc(*procedure).is_poly
-            || !self.expression_types_wanted(crate::sema::code_export::Expression {
-                code: f.expression_code,
-                proc: f.proc,
-                scope: f.expression_scope,
-                type_only: f.type_only,
-            })
+    /// What an expression that checked to `op` has for typed code: its type, or for a name that
+    /// stands for one procedure, not a polymorphic one, the procedure, whose type is made when
+    /// typed code reads it, as the callee of a call has it.
+    fn expression_type(&self, op: &Operand) -> Recorded {
+        if op.ty() == TypeId::COMPILE_TIME
+            && let Operand::Procs(procs) = op
+            && let [procedure] = procs.as_slice()
+            && !self.proc(*procedure).is_poly
         {
-            return ty;
+            return Recorded::Procedure(*procedure);
         }
 
-        self.proc_type(*procedure, span).unwrap_or(ty)
+        Recorded::Type(op.ty())
     }
 
     /// A procedure name casts like the procedure value it denotes, and has that value's type as
@@ -186,7 +172,7 @@ impl Compiler {
         }
 
         if let Ok(op) = &result {
-            let ty = self.expression_type(f, op, expr.span);
+            let ty = self.expression_type(op);
 
             self.record_expression_type(f, expr.span, ty, false);
         }
