@@ -272,10 +272,34 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     string_compare: true,
 };
 
-/// Whether a lowering exists for `target`.
+/// Whether a lowering exists for `target`: x86-64 on Linux, Android, macOS and Windows, arm64 on Linux,
+/// macOS and Windows, and wasm32 and wasm64. These are the targets `check` scans for.
+///
+/// ```
+/// use jaic::target::{Target, TargetCpu, TargetOs};
+///
+/// assert!(jaic_direct::supports(Target::new(
+///     TargetOs::Windows,
+///     TargetCpu::X64
+/// )));
+/// assert!(!jaic_direct::supports(Target::new(
+///     TargetOs::IOS,
+///     TargetCpu::Arm64
+/// )));
+/// ```
 pub fn supports(target: Target) -> bool {
-    (matches!(target.cpu, TargetCpu::X64 | TargetCpu::Arm64) && target.os == TargetOs::Linux)
-        || target.cpu == TargetCpu::Wasm
+    match target.cpu {
+        TargetCpu::X64 => matches!(
+            target.os,
+            TargetOs::Linux | TargetOs::Android | TargetOs::MacOS | TargetOs::Windows
+        ),
+        TargetCpu::Arm64 => matches!(
+            target.os,
+            TargetOs::Linux | TargetOs::MacOS | TargetOs::Windows
+        ),
+        TargetCpu::Wasm => true,
+        _ => false,
+    }
 }
 
 fn target_of(options: &Options) -> Target {
