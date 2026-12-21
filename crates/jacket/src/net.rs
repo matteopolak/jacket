@@ -217,15 +217,29 @@ impl<'a> Curl<'a> {
             .wait_with_output()
             .map_err(|e| format!("curl failed: {e}"))?;
 
-        if output.status.success() {
-            Ok(output.stdout)
-        } else {
-            Err(format!(
-                "could not fetch {}: {}",
-                self.url,
-                String::from_utf8_lossy(&output.stderr).trim()
-            ))
-        }
+        // Some `curl` builds exit 0 after an HTTP error when `--retry` is given (and print the
+        // error), so a file that was asked for and is not there is a failure as well.
+        let saved = self.output.is_none_or(Path::exists);
+
+        outcome(
+            self.url,
+            output.status.success() && saved,
+            output.stdout,
+            &output.stderr,
+        )
+    }
+}
+
+/// The body of a request that `succeeded`, else the error that names `url` and what `curl`
+/// printed.
+fn outcome(url: &str, succeeded: bool, body: Vec<u8>, stderr: &[u8]) -> Result<Vec<u8>, String> {
+    if succeeded {
+        Ok(body)
+    } else {
+        Err(format!(
+            "could not fetch {url}: {}",
+            String::from_utf8_lossy(stderr).trim()
+        ))
     }
 }
 
@@ -310,6 +324,26 @@ pub fn untar(archive: &Path, dest: &Path, command: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_request_names_the_address_and_what_curl_printed() {
+        let error = outcome(
+            "https://h/f",
+            false,
+            Vec::new(),
+            b"curl: (22) The requested URL returned error: 404\n",
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            error,
+            "could not fetch https://h/f: curl: (22) The requested URL returned error: 404"
+        );
+        assert_eq!(
+            outcome("https://h/f", true, b"x".to_vec(), b"").unwrap(),
+            b"x"
+        );
+    }
 
     fn args(curl: &Curl) -> Vec<String> {
         curl.arguments().unwrap().0
