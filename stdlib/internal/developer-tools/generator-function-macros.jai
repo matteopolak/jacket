@@ -1077,6 +1077,25 @@ fm_procedure :: (state: *FM_State, entry: *FM_Entry) -> string {
 
 INTEGERS :: string.["s8", "u8", "s16", "u16", "s32", "u32", "s64", "u64"];
 
+// The value of the enumerator `name` of one of the headers' enums, written as a number.
+fm_enumerator_value :: (state: *FM_State, name: string) -> string, bool {
+    for member: state.generator.global_scope.members {
+        if !member || member.kind != .ENUM continue;
+
+        for value: (cast(*Enum) member).enumerates {
+            if !value || value.decl_flags & .OMIT_FROM_OUTPUT || value.name != name || !value.expression continue;
+            if value.expression.kind != .LITERAL continue;
+
+            literal := cast(*Literal) value.expression;
+
+            if literal.literal_kind == .INTEGER return sprint("%", literal.int_value), true;
+            if literal.literal_kind == .UNSIGNED_INTEGER return sprint("%", literal.uint_value), true;
+        }
+    }
+
+    return "", false;
+}
+
 fm_write :: (state: *FM_State, entry: *FM_Entry, node: *FM_Node) -> FM_Text, bool {
     if node.kind == {
         case .PARAMETER;
@@ -1087,7 +1106,15 @@ fm_write :: (state: *FM_State, entry: *FM_Entry, node: *FM_Node) -> FM_Text, boo
             if node.text == "NULL" return .{ "null", .PRIMARY }, true;
 
             found, output := find_and_check_macro_identifier(node.text);
-            if !found return .{}, false;
+
+            if !found {
+                // An enumerator is an integer constant in C: its value fits the parameter it is passed to and the
+                // enum it is compared with, which the enum's own constant does not.
+                number, is_enumerator := fm_enumerator_value(state, node.text);
+                if is_enumerator return .{ number, .PRIMARY }, true;
+
+                return .{}, false;
+            }
 
             return .{ output, .PRIMARY }, true;
 

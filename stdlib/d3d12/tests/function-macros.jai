@@ -19,6 +19,14 @@ main :: () {
     assert(D3D12.D3D12_DECODE_MIN_FILTER(cast(s32) filter) == .LINEAR);
     assert(D3D12.D3D12_DECODE_MAG_FILTER(cast(s32) filter) == .POINT);
     assert(D3D12.D3D12_DECODE_MIP_FILTER(cast(s32) filter) == .LINEAR);
+
+    // The anisotropic filter is linear in all three, and a comparison filter has the comparison reduction.
+    anisotropic := D3D12.D3D12_ENCODE_ANISOTROPIC_FILTER(0);
+
+    assert(D3D12.D3D12_DECODE_IS_ANISOTROPIC_FILTER(cast(s32) anisotropic));
+    assert(!D3D12.D3D12_DECODE_IS_ANISOTROPIC_FILTER(cast(s32) filter));
+    assert(!D3D12.D3D12_DECODE_IS_COMPARISON_FILTER(cast(s32) anisotropic));
+    assert(D3D12.D3D12_DECODE_IS_COMPARISON_FILTER(cast(s32) D3D12.D3D12_ENCODE_BASIC_FILTER(1, 1, 1, 1)));
     print("ok\n");
 }
 

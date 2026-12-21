@@ -653,17 +653,19 @@ MODULES :: Module.[
         headers = .["d3d12.h", "d3d12sdklayers.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         // The shader component mapping and filter helpers of `d3d12.h`: their bodies mask and shift untyped integers, so the
-        // parameters are written here. The mapping is the `UINT` a view description holds. The helpers whose bodies name a
-        // filter type value (`D3D12_FILTER_TYPE_LINEAR`) are not bound.
+        // parameters are written here. The mapping is the `UINT` a view description holds.
         function_macros = true,
         function_macro_types = .[
             .{ name = "D3D12_ENCODE_SHADER_4_COMPONENT_MAPPING", parameters = .["s32", "s32", "s32", "s32"], result = "u32" },
             .{ name = "D3D12_DECODE_SHADER_4_COMPONENT_MAPPING", parameters = .["s32", "u32"] },
             .{ name = "D3D12_ENCODE_BASIC_FILTER", parameters = .["s32", "s32", "s32", "s32"] },
+            .{ name = "D3D12_ENCODE_ANISOTROPIC_FILTER", parameters = .["s32"] },
             .{ name = "D3D12_DECODE_MAG_FILTER", parameters = .["s32"] },
             .{ name = "D3D12_DECODE_MIN_FILTER", parameters = .["s32"] },
             .{ name = "D3D12_DECODE_MIP_FILTER", parameters = .["s32"] },
+            .{ name = "D3D12_DECODE_IS_ANISOTROPIC_FILTER", parameters = .["s32"] },
             .{ name = "D3D12_DECODE_FILTER_REDUCTION", parameters = .["s32"] },
+            .{ name = "D3D12_DECODE_IS_COMPARISON_FILTER", parameters = .["s32"] },
         ],
         cplusplus = true,
         com_interfaces = true,
