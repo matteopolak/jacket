@@ -1,6 +1,6 @@
 //! A session edited into a text answers hover and definition exactly like a fresh session opened
 //! on that text, wherever the edit only moved the layout.
-use jai_language_server::{Range, Session, TextChange};
+use jai_language_server::{Range, Session, Stage, TextChange};
 use test_support::lsp::{open, position, uri};
 
 /// The byte offsets of the lines that get a blank line before them: every line that has code
@@ -198,4 +198,30 @@ sum :: ($$n: int, k: int) -> int {
     );
 
     assert_eq!(edited.len(), fresh.len());
+}
+
+/// What a request answers does not wait on the lints: a field of an instance of a polymorphic
+/// struct is described the same before and after the library bodies the lints lower are checked.
+#[test]
+fn a_hover_does_not_change_when_the_lints_have_run() {
+    let source = "Buffer :: struct($N: int)
+#modify {
+    if N > 4 then return false, \"too large\";
+    return true;
+} {
+    values: [N] int;
+}
+
+#add_context buffer: *Buffer(9);
+
+main :: () {}
+";
+    let s = open(source);
+    let at = position(source, source.find("values").unwrap() + 1);
+    let _ = s.diagnostics_at(&uri(), Stage::Compile).unwrap();
+    let before = s.hover(&uri(), at).unwrap().map(|h| h.contents.value);
+    let _ = s.diagnostics_at(&uri(), Stage::Full).unwrap();
+    let after = s.hover(&uri(), at).unwrap().map(|h| h.contents.value);
+
+    assert_eq!(before, after);
 }

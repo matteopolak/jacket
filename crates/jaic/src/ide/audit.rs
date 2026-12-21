@@ -163,6 +163,38 @@ impl Compiler {
             errors.push(*e);
         }
 
+        // The instances of polymorphic structs the program made are laid out when something needs
+        // them whole (a type's information, built when a library body is lowered), which may be
+        // after the editor answers: lay them out here, so the facts of their fields are the same
+        // whenever a request asks. Their errors are the ones that use of them reports.
+        let instances: Vec<(crate::types::StructId, Span)> = (0..self.ty.types.structs.len())
+            .map(|i| crate::types::StructId(i as u32))
+            .filter(|&s| {
+                let info = self.ty.types.struct_info(s);
+
+                !info.poly_args.is_empty() && !laid_out.contains(&s)
+            })
+            .map(|s| (s, self.ty.types.struct_info(s).span))
+            .collect();
+        let before = (
+            self.ed.facts().map_or(0, |ide| ide.errors.len()),
+            self.diag.warnings.len(),
+            self.diag.deferred_errors.len(),
+        );
+
+        for (s, span) in instances {
+            if self.ide_wants(span.file) && laid_out.insert(s) {
+                let _ = self.layout_struct(s, span);
+            }
+        }
+
+        if let Some(ide) = self.ed.facts_mut() {
+            ide.errors.truncate(before.0);
+        }
+
+        self.diag.warnings.truncate(before.1);
+        self.diag.deferred_errors.truncate(before.2);
+
         // Field defaults are evaluated when a value of the struct is first made, so a struct
         // nothing uses has none: evaluate them for their facts (`void` in `t: Type = void` is a
         // type either way), keeping quiet about their errors as compilation does.
