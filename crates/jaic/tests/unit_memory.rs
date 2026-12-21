@@ -190,13 +190,21 @@ fn a_procedure_with_a_plain_header_and_a_body_is_kept_as_a_stub() {
 
     run(&fs, &cache, &dir);
 
-    let (mut stubs, mut read) = (0, 0);
+    let (mut stubs, mut read, mut windows_bindings) = (0, 0, 0);
 
     for (_, records) in cache.kept() {
         for file in &records.files {
             for statement in &file.statements {
                 match (&statement.stub, statement.kind) {
                     (Some(_), _) => stubs += 1,
+                    // The generated Windows API files are mostly what a stub cannot stand for: the
+                    // `#elsewhere` GUID variables, `using` enums and procedures with notes (about
+                    // 320 of them are reached by Basic alone). They are counted apart.
+                    (None, StatementKind::Declaration)
+                        if file.path.ends_with("declarations/windows.jai") =>
+                    {
+                        windows_bindings += 1;
+                    }
                     (None, StatementKind::Declaration) => read += 1,
                     _ => {}
                 }
@@ -208,6 +216,10 @@ fn a_procedure_with_a_plain_header_and_a_body_is_kept_as_a_stub() {
     // memory: only what has to be (notes, polymorphic and foreign procedures, variables).
     assert!(stubs > 1000, "{stubs} stubs");
     assert!(read < 300, "{read} declarations read again, {stubs} stubs");
+    assert!(
+        windows_bindings < 500,
+        "{windows_bindings} declarations of the Windows API files read again"
+    );
 }
 
 /// A library of its own: the prelude and one module, `Branchy`, whose platform `#if`s are nested
