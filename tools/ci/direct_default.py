@@ -22,12 +22,11 @@ Parts (`--parts`, comma-separated, default every part the platform has):
 - `qemu`: on linux-x64 only, arm64 Linux programs built by direct and run under qemu
   (`cargo test -p jaic-direct --test a64_programs`).
 
-A function direct declines fails its build with `direct does not support WHAT, in 'FUNCTION'`, and
-`(N functions declined in all)` when more than one is. The report counts the declined functions over
-every part and lists them by reason. A build direct refuses as a whole (a target it has no lowering
-for) says `direct does not support WHAT` alone; the report counts the `jaic-cli` tests that failed
-on one, by reason, and those alone do not fail the part. The exit status is 1 when a part fails; the CI job that runs
-this does not block (crates/jaic-direct/src/lib.rs).
+A build that names `-backend direct` and that direct cannot write fails with `direct does not
+support WHAT, in 'FUNCTION'`, and `(N functions declined in all)` when more than one function is.
+The report counts the declined functions over every part and lists them by reason. In the `native`
+part direct is only the default, so what it refuses goes to LLVM there (crates/jaic-direct/src/lib.rs,
+"Fallback"). The exit status is 1 when a part fails; the CI job that runs this does not block.
 """
 
 import argparse
@@ -62,36 +61,12 @@ FAILED_TEST = re.compile(r"^\s*FAIL \[[^\]]*\] \([^)]*\) (\S+ \S+)", re.M)
 SUMMARY = re.compile(r"Summary \[[^\]]*\] (\d+) tests? run: (\d+) passed")
 
 
-REFUSAL = re.compile(r"direct does not support ([^\n]+)")
-FAIL_HEADER = re.compile(r"^\s*FAIL \[[^\]]*\] \([^)]*\) \S+ \S+\s*$", re.M)
-
-
-def refusals(text: str) -> collections.Counter:
-    """How many failing tests of a nextest run `text` failed first on a build direct refuses as a
-    whole (a flag or a target it does not support, not a declined function), by reason."""
-    found = collections.Counter()
-    for block in FAIL_HEADER.split(text)[1:]:
-        for reason in REFUSAL.findall(block):
-            if ", in '" not in reason:
-                # A test that prints the error through `{:?}` ends it with `\n"` and more.
-                found[re.split(r'\\n|"', reason)[0].strip()] += 1
-                break
-    return found
-
-
 def failed_tests(text: str) -> list[str]:
     """The nextest summary of `text` and the tests it failed, each once, in order."""
     names = list(dict.fromkeys(FAILED_TEST.findall(text)))
     summary = SUMMARY.search(text)
     head = [f"{summary.group(2)} of {summary.group(1)} tests passed"] if summary else []
     return head + [f"failed: `{name}`" for name in names]
-
-
-def only_refusals(text: str) -> bool:
-    """Whether every test the nextest run `text` failed failed on a build direct refuses as a
-    whole: what direct does not do yet, which the report tallies instead of failing the part."""
-    failed = len(dict.fromkeys(FAILED_TEST.findall(text)))
-    return failed > 0 and sum(refusals(text).values()) == failed
 
 
 def run(command: list[str], env: dict, cwd: Path = ROOT, tail: int | None = 20000) -> tuple[bool, str]:
@@ -183,7 +158,6 @@ def main() -> int:
     env = {**os.environ, **stdlib_env()}
     results = {}
     found = []
-    refused = collections.Counter()
     with tempfile.TemporaryDirectory(prefix="direct-default-") as scratch:
         scratch = Path(scratch)
         for part in parts:
@@ -217,12 +191,6 @@ def main() -> int:
                                "--final-status-level", "fail", "--failure-output", "immediate", "-p",
                                "jaic-cli"], {**env, "JACKET_TEST_BACKEND": "direct"}, tail=None)
                 notes = failed_tests(out)
-                refused.update(refusals(out))
-
-                # A refused build is tallied below, by reason; only another failure fails the part.
-                if not ok and only_refusals(out):
-                    ok = True
-                    notes.insert(0, "every failure is a build direct refuses as a whole")
             else:
                 ok, out = run(["cargo", "test", "--locked", "-p", "jaic-direct", "--test", "a64_programs", "--",
                                "--include-ignored"], env)
@@ -243,10 +211,6 @@ def main() -> int:
         for _, what, func, _ in found:
             first.setdefault(what, func)
         lines += [f"| {what} | {n} | `{first[what]}` |" for what, n in by_reason.most_common()]
-    if refused:
-        lines += ["", f"`jaic-cli` tests whose build direct refused as a whole: {sum(refused.values())}.", "",
-                  "| Direct does not support | Tests |", "| --- | ---: |"]
-        lines += [f"| {reason} | {n} |" for reason, n in refused.most_common()]
     for part, r in results.items():
         lines += [f"- {part}: {note}" for note in r["notes"]]
     text = "\n".join(lines) + "\n"
@@ -256,7 +220,7 @@ def main() -> int:
             f.write(text)
     if args.json:
         args.json.write_text(json.dumps({"parts": results, "declined": total,
-                                         "declines": [list(d) for d in found], "refused": dict(refused)},
+                                         "declines": [list(d) for d in found]},
                                         indent=1), encoding="utf-8")
     return 0 if all(r["passed"] for r in results.values()) else 1
 

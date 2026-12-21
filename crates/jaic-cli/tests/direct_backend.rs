@@ -203,3 +203,95 @@ fn direct_as_the_unoptimized_backend_leaves_optimized_builds_to_llvm() {
         assert_eq!(String::from_utf8_lossy(&ran.stdout), "hello\n", "{args:?}");
     }
 }
+
+/// What `jaic` prints as the backend of a build of `source` into `dir` with `args`, direct being
+/// the default of unoptimized builds (`-unoptimized_backend direct`). The build must succeed.
+fn backend_of(dir: &TempDir, source: &std::path::Path, args: &[&str]) -> String {
+    let out = test_support::jaic!()
+        .env("JAIC_PROGRESS", "plain")
+        .args(["-unoptimized_backend", "direct"])
+        .args(args)
+        .arg("-exe")
+        .arg(dir.path().join("out"))
+        .arg(source)
+        .output()
+        .expect("jaic runs");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+
+    assert!(out.status.success(), "{args:?}: {stderr}");
+    test_support::status::backend(&stderr)
+        .unwrap_or_else(|| panic!("{args:?}: no backend: {stderr}"))
+}
+
+/// Asserts that LLVM wrote a build direct refused, and that the backend line says why.
+fn assert_fell_back(line: &str, why: &str) {
+    assert!(line.starts_with("llvm "), "{line}");
+    assert!(
+        line.contains("(fallback: direct does not support ") && line.contains(why),
+        "{line}"
+    );
+}
+
+/// A target direct has no lowering for is LLVM's when direct is only the default. The object
+/// needs no linker or C library of the target.
+#[test]
+fn as_the_default_a_target_without_a_lowering_falls_back_to_llvm() {
+    let dir = TempDir::new("direct-fallback-target");
+    let source = dir.write(
+        "o.jai",
+        "#import \"Basic\";\nmain :: () { print(\"hello\\n\"); }\n\
+         #run { b :: #import \"Compiler\"; o := b.get_build_options(); o.output_type = .OBJECT_FILE; b.set_build_options(o); }\n",
+    );
+
+    let line = backend_of(&dir, &source, &["-target", "i686-linux-gnu"]);
+
+    assert_fell_back(&line, "the X86 Linux target");
+}
+
+/// An option direct cannot honour sends the build to LLVM when direct is only the default, and
+/// the program's module assembly still goes with it.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn as_the_default_a_refused_option_falls_back_to_llvm() {
+    let dir = TempDir::new("direct-fallback-option");
+    let source = dir.write(
+        "main.jai",
+        "add_seven_text :: \".text\\n.globl add_seven\\nadd_seven:\\n    leaq 7(%rdi), %rax\\n    ret\\n\"; @Module_Asm\n\
+         add_seven :: (x: s64) -> s64 #elsewhere #c_call;\n\
+         #import \"Basic\";\n\
+         main :: () { print(\"%\\n\", add_seven(35)); }\n",
+    );
+
+    for (args, why) in [
+        (&["-sanitize", "address"][..], "sanitizers and coverage"),
+        (&["-coverage"][..], "sanitizers and coverage"),
+    ] {
+        assert_fell_back(&backend_of(&dir, &source, args), why);
+
+        let ran = std::process::Command::new(dir.path().join("out"))
+            // A `-coverage` program writes its data file where it runs.
+            .current_dir(dir.path())
+            .output()
+            .expect("the program runs");
+
+        assert_eq!(String::from_utf8_lossy(&ran.stdout), "42\n", "{args:?}");
+    }
+}
+
+/// A function direct declines sends the whole build to LLVM when direct is only the default: an
+/// arm64 barrier is an `llvm.*` procedure only LLVM compiles.
+#[test]
+fn as_the_default_a_declined_function_falls_back_to_llvm() {
+    let dir = TempDir::new("direct-fallback-function");
+    let source = dir.write(
+        "one.jai",
+        "barrier :: (domain: s32) #intrinsic \"llvm.aarch64.dmb\";\n\
+         #program_export\n\
+         fence :: () #c_call { barrier(11); }\n\
+         main :: () {}\n\
+         #run { b :: #import \"Compiler\"; o := b.get_build_options(); o.output_type = .OBJECT_FILE; b.set_build_options(o); }\n",
+    );
+    let line = backend_of(&dir, &source, &["-target", "aarch64-unknown-linux-gnu"]);
+
+    assert_fell_back(&line, "in 'fence'");
+}

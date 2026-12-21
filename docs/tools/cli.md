@@ -23,7 +23,7 @@ Every option is in the [reference](../reference/tools.md#compiling). These behav
 - `-profile`, `-profile_ops` and `-coverage` (with `-interp`) count what the interpreter runs (coverage).
 - `-dev_*` flags study the compiler itself and may change at any time.
 - A build flavor (`-od`, `-o`, `-very_debug`) overrides a build metaprogram's optimization level. Don't combine it with `-O0` to `-O3`.
-- Cranelift writes unoptimized builds and hands LLVM what it cannot build. `-backend llvm` uses LLVM for unoptimized builds too (Cranelift backend). `-backend tpde` has TPDE compile jaic's IR to an unoptimized x86-64 Linux build and fails on anything it cannot write (TPDE backend). `-backend direct` uses jaic's own code generator, written here: about half the compiler instructions of Cranelift for an unoptimized build, baseline CPU only (`-cpu` and target features are refused), and like TPDE it fails, naming the construct, on what it cannot write (direct backend).
+- Cranelift writes unoptimized builds and hands LLVM what it cannot build. `-backend llvm` uses LLVM for unoptimized builds too (Cranelift backend). `-backend tpde` has TPDE compile jaic's IR to an unoptimized x86-64 Linux build and fails on anything it cannot write (TPDE backend). `-backend direct` uses jaic's own code generator, written here: about half the compiler instructions of Cranelift for an unoptimized build, baseline CPU only (`-cpu` and target features are refused), and like TPDE it fails, naming the construct, on what it cannot write; with `-unoptimized_backend direct`, llvm writes such a build instead (direct backend).
 
 ### Where the executable goes
 

@@ -51,31 +51,6 @@ class ReportTests(unittest.TestCase):
             self.assertTrue(direct_default.missing_library(message), message)
         self.assertFalse(direct_default.missing_library("error: unresolved external symbol main"))
 
-    def test_a_refused_build_counts_once_per_test_by_reason(self):
-        self.assertEqual(
-            dict(direct_default.refusals(RUN)),
-            {
-                "optimized builds (`-o`, `-od`, `-O1` and above)": 1,
-                "the X86 Linux target (only x86-64 and arm64 have a lowering so far)": 1,
-            },
-        )
-
-    def test_a_reason_printed_as_a_debug_string_counts_with_the_plain_one(self):
-        run = (
-            "        FAIL [   0.1s] ( 1/2) jaic-cli::native a::one\n"
-            "    error: direct does not support optimized builds (`-o`)\n"
-            "        FAIL [   0.1s] ( 2/2) jaic-cli::native a::two\n"
-            '    Output { stderr: "error: direct does not support optimized builds (`-o`)\\n" }\n'
-        )
-        self.assertEqual(dict(direct_default.refusals(run)), {"optimized builds (`-o`)": 2})
-
-    def test_a_run_whose_failures_are_all_refused_builds_is_tallied_not_failed(self):
-        refused_only = RUN.split("        FAIL [   0.300s]")[0]
-        self.assertTrue(direct_default.only_refusals(refused_only))
-        # A declined function is a failure of its own.
-        self.assertFalse(direct_default.only_refusals(RUN))
-        self.assertFalse(direct_default.only_refusals("     Summary [   1.0s] 3 tests run: 3 passed, 0 skipped\n"))
-
     def test_declined_functions_are_counted_apart_from_refused_builds(self):
         self.assertEqual(direct_default.declines(RUN), [("SYSCALL_SYSRET", "write_one", 2)])
 

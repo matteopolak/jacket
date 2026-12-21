@@ -23,38 +23,40 @@ mod generate {
     use jaic_native::{OptLevel, Options};
 
     /// Write `program` as `path` and, for LLVM, the objects of its other codegen units (`whole`:
-    /// one object). Cranelift writes unoptimized builds unless `-backend llvm` or `-backend tpde`
-    /// was given; a build it cannot write goes to LLVM, and the `Backend` line marks it
-    /// `(fallback: ...)`. TPDE compiles jaic IR, and a build it cannot write fails: it is only
-    /// ever asked for by name. The line shows with the other status lines, and under `-verbose`
-    /// everywhere.
+    /// one object). [`crate::backend::UNOPTIMIZED_DEFAULT`] writes unoptimized builds unless a flag names
+    /// another. `named`: `backend` came from `-backend` (or a profile), not from a default.
+    /// A build Cranelift cannot write goes to LLVM, and so does one `direct` cannot write when
+    /// it is only the default; the `Backend` line marks it `(fallback: ...)`. `-backend direct`
+    /// and `-backend tpde` fail instead. The line shows with the other status lines, and under
+    /// `-verbose` everywhere.
     pub(super) fn with(
         backend: Option<CodegenBackend>,
+        named: bool,
         program: &mut Program,
         options: &Options,
         path: &Path,
         whole: bool,
     ) -> Result<Vec<PathBuf>, String> {
         let chosen = backend.unwrap_or(if options.opt_level == OptLevel::O0 {
-            CodegenBackend::Cranelift
+            crate::backend::UNOPTIMIZED_DEFAULT
         } else {
             CodegenBackend::Llvm
         });
-        let reason = match chosen {
-            CodegenBackend::Llvm => None,
+        let written = match chosen {
+            CodegenBackend::Llvm => Ok(None),
             CodegenBackend::Tpde => return tpde(program, options, path),
-            CodegenBackend::Direct => return direct(program, options, path),
-            CodegenBackend::Cranelift => match cranelift(program, options, path)? {
-                Ok(objects) => {
-                    jaic::progress::tool(
-                        "Backend",
-                        &format!("cranelift {}", cranelift_version()),
-                        true,
-                    );
-                    return Ok(objects);
-                }
-                Err(reason) => Some(reason),
-            },
+            CodegenBackend::Direct => direct(program, options, path, named)?.map(Some),
+            CodegenBackend::Cranelift => cranelift(program, options, path)?.map(|objects| {
+                let version = format!("cranelift {}", cranelift_version());
+
+                jaic::progress::tool("Backend", &version, true);
+                Some(objects)
+            }),
+        };
+        let reason = match written {
+            Ok(Some(objects)) => return Ok(objects),
+            Ok(None) => None,
+            Err(reason) => Some(reason),
         };
         let objects = if whole {
             object(program, options, path).map(|()| vec![path.into()])?
@@ -107,8 +109,9 @@ mod generate {
         }
     }
 
-    /// The `direct` backend's objects compiled from jaic IR (`-backend direct`). A build it cannot
-    /// write fails, naming the first instruction it refuses: it is only ever asked for by name.
+    /// The `direct` backend's objects compiled from jaic IR, or (inner `Err`) why it cannot
+    /// write this build and LLVM should: the program is then whole. With `named` there is no
+    /// such answer, and the build fails naming the first instruction it refuses.
     ///
     /// `direct` has no assembler for text, so the program's module assembly (`@Module_Asm`) goes
     /// to LLVM's, the one `-backend llvm` parses it with, as an object of its own.
@@ -116,10 +119,21 @@ mod generate {
         program: &mut Program,
         options: &Options,
         path: &Path,
-    ) -> Result<Vec<PathBuf>, String> {
+        named: bool,
+    ) -> Result<Result<Vec<PathBuf>, String>, String> {
         let module_asm = std::mem::take(&mut program.module_asm);
-        let objects = jaic_direct::emit_objects(program, options, path).map_err(|e| e.to_string());
-        let mut objects = objects?;
+        let mut objects = match jaic_direct::emit_objects(program, options, path) {
+            Ok(objects) => objects,
+            Err(
+                e @ jaic_direct::Error::Unsupported {
+                    ..
+                },
+            ) if !named => {
+                program.module_asm = module_asm;
+                return Ok(Err(e.to_string()));
+            }
+            Err(e) => return Err(e.to_string()),
+        };
 
         if !module_asm.is_empty() {
             let assembly = Program {
@@ -133,7 +147,7 @@ mod generate {
         }
 
         jaic::progress::tool("Backend", "direct", true);
-        Ok(objects)
+        Ok(Ok(objects))
     }
 
     /// TPDE's objects compiled from jaic IR (`-backend tpde`). A build it cannot write fails:
@@ -699,6 +713,7 @@ impl OutputBackend for NativeBackend {
         let objects = timings::time("codegen", || {
             generate::with(
                 self.codegen_for(options.opt_level == jaic_native::OptLevel::O0),
+                self.codegen.is_some(),
                 program,
                 &options,
                 &object,
@@ -831,6 +846,7 @@ impl OutputBackend for NativeBackend {
         let objects = timings::time("codegen", || {
             generate::with(
                 self.codegen_for(prepared.options.opt_level == jaic_native::OptLevel::O0),
+                self.codegen.is_some(),
                 program,
                 &prepared.options,
                 &prepared.object,

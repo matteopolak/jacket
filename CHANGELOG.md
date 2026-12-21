@@ -114,6 +114,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - Checking a program with large integer tables is faster.
 - The compiler and language server hold large programs in less memory.
 - Compiling and editing use less memory.
+- `-unoptimized_backend direct` now has LLVM write builds `direct` cannot, instead of failing.
 
 ### Fixed
 

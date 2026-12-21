@@ -6,12 +6,22 @@
 //! System V, arm64 and wasm. [`emit_objects`] compiles x86-64, arm64 and wasm through the binary
 //! encoders and the object writers, with unwind tables and debug information.
 //!
-//! `-backend direct` is by name only. It is never the default and never the fallback of another
-//! backend. A build it cannot write fails and names the first thing it refuses (see Refusals):
+//! `direct` is by name only: it is not yet the default, and it is never the fallback of another
+//! backend. A build `-backend direct` cannot write fails and names the first thing it refuses
+//! (see Refusals):
 //!
 //! ```text
 //! error[cli-failure]: direct does not support `cpuid`, an x86-64 instruction, on aarch64-linux (arm64), in 'main'
 //! ```
+//! ## Fallback
+//!
+//! When `direct` is only the default of a build (`-unoptimized_backend direct`, and as the
+//! unoptimized default once it is one), nothing it refuses fails the build: every
+//! [`Error::Unsupported`], whether an option (`-sanitize`, `-coverage`, `-cpu` features,
+//! `-emit_ir`), a target without a lowering or a declined function, leaves the program whole, LLVM
+//! writes the whole build, and the backend line says `llvm ... (fallback: direct does not support
+//! ...)`. The tests are `as_the_default_*` in `crates/jaic-cli/tests/direct_backend.rs`.
+//!
 //! ## The crates
 //!
 //! | Crate | What it holds |
@@ -144,7 +154,7 @@
 //!
 //! ## Refusals
 //!
-//! A build `direct` cannot write fails before any object is written and names the construct
+//! A build `direct` cannot write is refused before any object is written, naming the construct
 //! (`direct does not support ..., in 'name'`); each refusal below has a test that names it.
 //!
 //! - **x86-64:** 128-bit division, remainder and float conversions without `Runtime_Support` on an OS

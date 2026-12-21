@@ -81,6 +81,12 @@ impl From<String> for BuildFailure {
 pub(crate) const NO_NATIVE_BACKEND: &str =
     "this jaic was built without the `llvm` feature and cannot write native output";
 
+/// The code generator of an unoptimized build that neither `-backend` nor `-unoptimized_backend`
+/// names.
+#[cfg(feature = "llvm")]
+pub(crate) const UNOPTIMIZED_DEFAULT: jaic_cli_args::cli::CodegenBackend =
+    jaic_cli_args::cli::CodegenBackend::Cranelift;
+
 /// What the backend that writes a build lowers itself: `-backend`'s, or without it Cranelift for
 /// an unoptimized build and LLVM otherwise. A build Cranelift cannot write goes to LLVM, which
 /// lowers every construct, so what Cranelift lacks is prepared for it and costs nothing there.
@@ -100,7 +106,7 @@ pub(crate) fn capabilities(
         #[cfg(feature = "llvm")]
         Some(CodegenBackend::Cranelift) => jaic_cranelift::CAPABILITIES,
         #[cfg(feature = "llvm")]
-        None if unoptimized => jaic_cranelift::CAPABILITIES,
+        None if unoptimized => capabilities(Some(UNOPTIMIZED_DEFAULT), true),
         _ => jaic::ir::Capabilities::ALL,
     }
 }
