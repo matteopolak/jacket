@@ -225,3 +225,40 @@ main :: () {}
 
     assert_eq!(before, after);
 }
+
+/// A struct made again by an edit beside the structs it holds is found by the edits of those:
+/// a name another declaration binds to the struct (`T` in `New(Derived)`) is not taken for the
+/// declaration of it.
+#[test]
+fn a_struct_holding_another_is_made_again_when_that_one_is_edited() {
+    assert_same(
+        "#import \"Basic\";
+
+Kind :: enum {
+    A;
+    B;
+    C;
+}
+
+Base :: struct {
+    kind: Kind;
+    extra: int = 7;
+}
+
+Derived :: struct {
+    #as using base: Base;
+    kind = .B;
+    value: int;
+}
+
+main :: () {
+    d: Derived;
+    n := New(Derived);
+
+    assert(d.kind == .B);
+    assert(n.kind == .B);
+    assert(d.extra == 7);
+}
+",
+    );
+}

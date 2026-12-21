@@ -835,7 +835,9 @@ impl Compiler {
             .collect()
     }
 
-    /// The entity whose declaration made each struct.
+    /// The entity whose declaration made each struct: not a name that only stands for it (`T`
+    /// bound to it in an instance, an alias), which has no declaration of the struct to make
+    /// again.
     fn ide_structs_made(&self) -> HashMap<crate::types::StructId, EntityId> {
         (0..self.ns.entities.len() as u32)
             .map(EntityId)
@@ -844,7 +846,11 @@ impl Compiler {
                     value: Value::Type(t),
                     ..
                 }) => match *self.ty.types.kind(*t) {
-                    TypeKind::Struct(s) => Some((s, id)),
+                    TypeKind::Struct(s)
+                        if self.ty.types.struct_info(s).name == self.entity(id).name =>
+                    {
+                        Some((s, id))
+                    }
                     _ => None,
                 },
                 _ => None,
