@@ -111,7 +111,7 @@ jobs:
           export JAIC="$GITHUB_WORKSPACE/target/debug/jaic" PSQL="$PG_BIN/psql"
           sh stdlib/Extensions/Postgres/tests/typed/run.sh
           sh stdlib/Extensions/Postgres/tests/schema/run.sh
-          JACKET_DATABASE_URL=postgres://postgres@127.0.0.1:54329/jai_typed_test cargo test --locked -p jai-language-server --test postgres_typed_queries -- --nocapture
+          JACKET_TEST_REQUIRE_DATABASE=1 JACKET_DATABASE_URL=postgres://postgres@127.0.0.1:54329/jai_typed_test cargo test --locked -p jai-language-server --test postgres_typed_queries -- --nocapture
           "$PG_BIN/pg_ctl" -D "$RUNNER_TEMP/pg" stop
       - name: Regression suite through psql and the shim
         run: python3 -u tools/conformance/pg/run.py --jaic target/debug/jaic --pg-config "$PG_BIN/pg_config"

@@ -462,6 +462,11 @@ vars! {
         default: "unset: the Postgres tests skip",
         summary: "A PostgreSQL connection URL for the typed-query tests.",
     }
+    TEST_REQUIRE_DATABASE {
+        name: "JACKET_TEST_REQUIRE_DATABASE", group: Testing, readers: [Tests],
+        default: "unset: a Postgres test without `JACKET_DATABASE_URL` skips",
+        summary: "When set, a Postgres test fails instead of skipping when `JACKET_DATABASE_URL` is unset or empty. Only the CI job that starts a database sets it.",
+    }
     CORPUS_ROOT {
         name: "JAIC_CORPUS_ROOT", group: Testing, readers: [Tests],
         default: "the repository",

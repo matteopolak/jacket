@@ -255,6 +255,39 @@ pub fn debuggers_required() -> bool {
     jacket_config::env::TEST_REQUIRE_DEBUGGERS.is_set()
 }
 
+/// The connection URL of the test database, `JACKET_DATABASE_URL`, or `None` (after a note) when
+/// it is unset or empty and the test may skip. Fails the test instead when
+/// `JACKET_TEST_REQUIRE_DATABASE` is set, as in the CI job that starts a database: a lost
+/// variable there must not turn the Postgres tests into passes.
+///
+/// ```ignore
+/// let Some(url) = toolchain::database_url() else { return };
+/// ```
+///
+/// # Panics
+/// When the URL is missing and the database is required.
+#[must_use]
+pub fn database_url() -> Option<String> {
+    database_url_or_note(
+        jacket_config::env::DATABASE_URL.get(),
+        jacket_config::env::TEST_REQUIRE_DATABASE.is_set(),
+    )
+}
+
+fn database_url_or_note(url: Option<String>, required: bool) -> Option<String> {
+    let url = url.filter(|url| !url.is_empty());
+
+    if url.is_none() {
+        settle(
+            required,
+            "a Postgres database",
+            "set JACKET_DATABASE_URL to a database holding stdlib/Extensions/Postgres/tests/typed/schema.sql",
+        );
+    }
+
+    url
+}
+
 /// The tool `name`, or `None` (after a note) when this host lacks it. Never fails the test.
 #[must_use]
 pub fn optional(name: &str) -> Option<PathBuf> {
@@ -719,7 +752,28 @@ mod tests {
 
 #[cfg(test)]
 mod unavailable_tests {
-    use super::settle;
+    use super::{database_url_or_note, settle};
+
+    #[test]
+    #[should_panic(expected = "JACKET_DATABASE_URL")]
+    fn a_missing_database_url_fails_where_the_database_is_required() {
+        let _ = database_url_or_note(None, true);
+    }
+
+    #[test]
+    #[should_panic(expected = "JACKET_DATABASE_URL")]
+    fn an_empty_database_url_counts_as_missing() {
+        let _ = database_url_or_note(Some(String::new()), true);
+    }
+
+    #[test]
+    fn a_missing_database_url_skips_elsewhere_and_a_set_one_is_used() {
+        assert_eq!(database_url_or_note(None, false), None);
+        assert_eq!(
+            database_url_or_note(Some("postgres://x".into()), true),
+            Some("postgres://x".into())
+        );
+    }
 
     #[test]
     #[should_panic(expected = "build `jaic` first")]
