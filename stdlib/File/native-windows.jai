@@ -474,7 +474,8 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 
 // The absolute form of `relative_path`, in a new string from `context.allocator` that the caller frees, and whether it worked.
 //
-// The path need not exist and links are not followed; `.` and `..` are resolved textually. The result uses `/` as separator,
+// The path need not exist and links are not followed; `.` and `..` are resolved textually, and a path that exists has its
+// 8.3 short names replaced by the long ones. The result uses `/` as separator,
 // as on other targets, so it can go into a string literal or a `#load`.
 //
 // ```jai,only(windows)
@@ -498,7 +499,27 @@ get_absolute_path :: inline (relative_path: string) -> string, success: bool {
         if count == 0 return "", false;
 
         if count < capacity {
-            result, ok := Text.utf8_text(buffer, count);
+            // A path that exists is given with its long names, not the 8.3 ones it may have been written with.
+            source := buffer;
+            length := count;
+            long: *u16;
+
+            defer free(long);
+
+            long_capacity := Windows_Api.GetLongPathNameW(buffer, null, 0);
+
+            if long_capacity > 0 {
+                long = cast(*u16) alloc(cast(s64) long_capacity * 2);
+
+                long_count := Windows_Api.GetLongPathNameW(buffer, long, long_capacity);
+
+                if long_count > 0 && long_count < long_capacity {
+                    source = long;
+                    length = long_count;
+                }
+            }
+
+            result, ok := Text.utf8_text(source, length);
 
             // `/` as on every other target, so a path can go into a string literal or a `#load`.
             if ok {
