@@ -253,7 +253,7 @@ id = "procedure-types"
 order = 29
 title = "Procedure types and values"
 scope = "Procedure types, pointers and values."
-subject = ['(function|procedure) (types?|pointers?|values?|references?|header type|signatures?)', '^#type', '#type ']
+subject = ['(function|procedure) (types?|pointers?|values?|references?|header type|signatures?)', '^#type(?!_info)', '#type ']
 
 [[section]]
 id = "compile-time-procedures"
@@ -281,7 +281,7 @@ id = "procedures"
 order = 25
 title = "Procedures"
 scope = "Procedure declarations, types, calls, inlining and notes."
-subject = ['procedure', 'function', '\bcalls?\b', 'caller_location', '#caller', '^main$', '#type', '^inline$', 'program entry', 'entry point', '^inlin']
+subject = ['procedure', 'function', '\bcalls?\b', 'caller_location', '#caller', '^main$', '#type(?!_info)', '^inline$', 'program entry', 'entry point', '^inlin']
 
 [[section]]
 id = "directives-run"
@@ -407,7 +407,7 @@ id = "operators"
 order = 14
 title = "Operators and expressions"
 scope = "Operators, precedence and the conditional expression `ifx`."
-subject = ['operator', 'shift', 'bitwise', 'arithmetic', 'assignment', 'question mark', 'expression', 'comparison', 'precedence', 'parenthes', 'swizzl', 'non-checked', 'logical xor', '^(addition|division|equal|sum|round)$']
+subject = ['operator', 'shift', 'bitwise', 'arithmetic', 'assignment', 'question mark', 'expression', 'comparison', 'precedence', 'parenthes', 'swizzl', 'non-checked', 'logical xor', '^(addition|division|equal|sum|round)$', 'integer division', 'division', 'remainder', 'modulo']
 
 [[section]]
 id = "lexical"

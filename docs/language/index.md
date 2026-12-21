@@ -1,6 +1,6 @@
 # Language reference
 
-What the Jai language and its compiler do, one page per topic. Every paragraph ends with the public sources it comes from.
+What the Jai language and its compiler do, one page per topic. Every paragraph ends with the public sources it comes from. A citation is a key in square brackets after an at sign, with the time in the video after a comma; the key names a video, post or repository in the [source catalogue](../sources/README.md).
 
 ## Sections
 
@@ -10,16 +10,16 @@ What the Jai language and its compiler do, one page per topic. Every paragraph e
 - [Initialization](initialization.md): Default initialization, initializers, `---` and zero values. 20 rules.
 - [Scopes and identifiers](scopes.md): Scopes, file and global scope, identifier lookup, shadowing and export. 47 rules.
 - [Scope export and visibility](scope-export.md): Exporting declarations from a scope and what is visible where. 7 rules.
-- [Types](types.md): Built-in and user-defined types: integers, floats, bool, `any`, optional, aliases and `size_of`. 71 rules.
-- [Pointers](pointers.md): Pointers, dereferencing, relative pointers and null. 47 rules.
+- [Types](types.md): Built-in and user-defined types: integers, floats, bool, `any`, optional, aliases and `size_of`. 61 rules.
+- [Pointers](pointers.md): Pointers, dereferencing, relative pointers and null. 23 rules.
 - [Arrays and slices](arrays.md): Fixed, resizable and dynamic arrays, slices, bucket arrays and bounds checking. 63 rules.
 - [Strings](strings.md): The `string` type: data, comparison and conversion. 29 rules.
 - [Casts and conversions](casts.md): Explicit casts, `xx`, implicit conversions and numeric conversions. 35 rules.
 - [Type inference](type-inference.md): How the compiler infers the type of a declaration or expression. 16 rules.
-- [Type information and reflection](type-info.md): `Type_Info`, `type_of`, runtime type information and reflection. 67 rules.
-- [Operators and expressions](operators.md): Operators, precedence and the conditional expression `ifx`. 60 rules.
+- [Type information and reflection](type-info.md): `Type_Info`, `type_of`, runtime type information and reflection. 65 rules.
+- [Operators and expressions](operators.md): Operators, precedence and the conditional expression `ifx`. 73 rules.
 - [Comparison and assignment](comparison.md): Comparison, equality and assignment operators. 29 rules.
-- [Bitwise operators and shifts](bit-operators.md): Bitwise operators, shifts and swizzling. 14 rules.
+- [Bitwise operators and shifts](bit-operators.md): Bitwise operators, shifts and swizzling. 20 rules.
 - [Operator overloading](operator-overloading.md): Defining operators for your own types. 20 rules.
 - [Structs](structs.md): Struct declarations, members, nesting, pointers to structs and comparison. 51 rules.
 - [Struct members and access](struct-members.md): Members, fields, member access and dereferencing struct pointers. 28 rules.
@@ -27,12 +27,12 @@ What the Jai language and its compiler do, one page per topic. Every paragraph e
 - [Struct layout and data layout](struct-layout.md): Alignment, padding, packing, size, placement, SOA and bitfields. 16 rules.
 - [Enums](enums.md): Enum declarations, values, flags and `is_set`. 62 rules.
 - [Unions and tagged unions](unions.md): Union and tagged-union declarations and use. 21 rules.
-- [Constructors and destructors](constructors.md): Struct constructors and destructors and when they run. 3 rules.
-- [Procedures](procedures.md): Procedure declarations, types, calls, inlining and notes. 38 rules.
+- [Constructors and destructors](constructors.md): Struct constructors and destructors and when they run. 29 rules.
+- [Procedures](procedures.md): Procedure declarations, types, calls, inlining and notes. 37 rules.
 - [Procedure calls](procedure-calls.md): Calling procedures: call syntax, resolution and evaluation. 27 rules.
 - [Procedure declarations and bodies](procedure-declarations.md): Declaring procedures: headers, bodies, signatures and notes. 38 rules.
 - [Compile-time procedures](compile-time-procedures.md): Procedures that run at compile time and compiler-provided procedures. 8 rules.
-- [Procedure types and values](procedure-types.md): Procedure types, pointers and values. 19 rules.
+- [Procedure types and values](procedure-types.md): Procedure types, pointers and values. 21 rules.
 - [The program entry point](entry-point.md): `main` and how the compiler picks the entry point. 9 rules.
 - [Inlining](inlining.md): `inline` procedures and calls. 12 rules.
 - [Variadic arguments](varargs.md): Variadic parameters, spreading arrays into arguments and `..`. 15 rules.
@@ -68,7 +68,7 @@ What the Jai language and its compiler do, one page per topic. Every paragraph e
 - [Directives and notes](directives.md): Other `#` directives and `@` notes. 46 rules.
 - [#run](directives-run.md): The `#run` directive and `#run_and_insert`. 69 rules.
 - [#insert and body text](directives-insert.md): `#insert`, `#body_text` and here strings. 42 rules.
-- [Static if](static-if.md): Compile-time `#if`. 24 rules.
+- [Static if](static-if.md): Compile-time `#if`. 23 rules.
 - [Imports, loads and file scopes](imports.md): `#import`, `#load`, module lookup and the file, module and export scopes. 68 rules.
 - [Compile-time execution](compile-time-execution.md): Running code at compile time: what can run, what it can touch and what it returns. 47 rules.
 - [The metaprogram](metaprogram.md): Metaprograms, plugins, the `Compiler` module interface and test runners. 56 rules.
@@ -84,8 +84,6 @@ What the Jai language and its compiler do, one page per topic. Every paragraph e
 - [Targets and platforms](targets.md): Targets, cross-compilation and platform selection. 18 rules.
 
 ## How it is written
-
-A citation is a key in square brackets after an at sign, with the time in the video after a comma; the key names a video, post or repository in the [source catalogue](../sources/README.md).
 
 The rules are written from claims extracted from public videos, posts and code. Each claim has a source and a place in it; a rule cites the claims it states, up to three. The pages are regenerated as claims arrive; a page is rewritten only when its claims change.
 

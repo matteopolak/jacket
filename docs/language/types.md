@@ -2,37 +2,23 @@
 
 Built-in and user-defined types: integers, floats, bool, `any`, optional, aliases and `size_of`.
 
-## Static typing
-
-Constants, variables and expressions each carry a type, which is settled during compilation because Jai is statically typed. A value's type fixes how the value is represented and which operations can be applied to it. Type decisions are made at compile time, not at run time, and every type must be known at compile time. Jai has no type classes. [@data-types-variables-2026-11-20-learning-jai-programming-episode-3, 0:04:21] [@data-types-variables-2026-11-20-learning-jai-programming-episode-3, 0:01:50] [@jblow-stream-2019-01-29-libraries-discussion, 1:24:00] [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 0:48:57] [@jblow-stream-2019-01-29-compiler-debugging, 0:12:13]
-
 ## Types as values
 
-Every type has the type `type`, and `type` itself has the type `type`. Types are first-class values that can be passed by value, including anonymous struct and enum types. Arrays may contain types, and a type such as `s32` can be stored in a variable. [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 0:31:25] [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 0:31:11] [@jblow-stream-2019-01-29-compiler-progress-report-demo, 0:55:42] [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 1:33:01] [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 1:33:11]
+Each type has the type `type`, and `type` is also its own type. Types are first-class values, so a procedure can take one as an argument, and an array can hold types as its elements. A type such as `s32` may be stored in a variable. [@steven-mccauley-2026-11-22-learning-jai-programming-episode-5, 0:31:25] [@jblow-stream-2019-01-29-compiler-progress-report-demo, 0:55:42] [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 1:33:11] [@valigo-2025-02-28-bootstrapping-my-jai-opengl-loader, 1:33:01]
 
-## Types at run time
+A value's type fixes both its representation and the operations that may be applied to it. The language is statically typed, and the compiler fixes the type of each constant, variable and expression during compilation. Every type is determined at compile time, and type decisions are made then rather than at runtime. Code that runs at compile time can compute a type, and a variable declaration can then use that type. [@data-types-variables-2026-11-20-learning-jai-programming-episode-3, 0:01:50] [@data-types-variables-2026-11-20-learning-jai-programming-episode-3, 0:04:21] [@jblow-stream-2019-01-29-libraries-discussion, 1:24:00] [@valigo-2026-05-19-world-not-ready-jai, 0:14:35] [@jblow-stream-2021-09-20-value-4, 1:29:33]
 
-A type can be used both at compile time and at run time. At run time, a type value is an integer that identifies one of the compiler's types. Types can be inspected at run time as well as at compile time, and no new types come into existence while the program runs. [@jblow-stream-2019-01-29-compiler-programming-tired-stream-just-looking, 3:30:52] [@jblow-stream-2019-01-29-compiler-programming-tired-stream-just-looking, 3:32:54] [@reddit-2021-03-29-soa-memory-layout-still-focus-jai-gsqmqbi] [@jblow-clips-2026-10-19-why-cs-typedef-makes-parsing-harder, 0:06:30]
+Types can be used both during compilation and at runtime, and while the program runs, a type value is stored as an integer that names one of the compiler's types. The language never creates types at runtime, but user code can build a pointer to type information and fill it in, even when that pointer corresponds to no type the program knows. [@jblow-stream-2019-01-29-compiler-programming-tired-stream-just-looking, 3:30:52] [@jblow-stream-2019-01-29-compiler-programming-tired-stream-just-looking, 3:32:54] [@reddit-2021-03-29-soa-memory-layout-still-focus-jai-gsqmqbi] [@jblow-clips-2026-10-19-why-cs-typedef-makes-parsing-harder, 0:06:30] [@jblow-2022-12-21-programming-language-q-december-2022, 0:23:26]
 
-## Literals
+## Type declarations
 
-Literals have sensible default types. A non-constant literal is allowed only at imperative scope. [@jblow-stream-2024-10-05-vrholio, 1:35:53] [@jblow-stream-2023-08-23-compiler-short-stream, 0:18:17]
-
-## Type definitions
-
-Types are symbols, and the parser reads them as expressions. The compiler can tell from an expression's position that it names a type, even when that type's definition has not yet been processed. A procedure type may be preceded by `#type`, which marks the expression as a type and not a function pointer. [@jblow-2015-04-09-rewriting-dependency-system, 0:40:17] [@wookash-podcast-2026-01-24-jonathan-blow-sips-golden-monkey-talks, 2:14:31] [@reddit-2022-09-30-questions-about-jai-pt-3-iqitir7]
-
-### Named definitions
-
-A type definition places `::` between the name and the type it names. The example below shows `Pid` defined as `u32`. [@jblow-2018-07-29-game-engine-programming-undo-system-improvements, 1:43:32]
+A type is declared by placing `::` between the name and its definition. The type position of a declaration is expected to hold a constant type. [@jblow-2018-07-29-game-engine-programming-undo-system-improvements, 1:43:32] [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4, 0:51:47]
 
 ```jai
 Pid :: u32;
 ```
 
-### Struct types
-
-A struct type is declared as `struct` followed by a body in braces that contains its members. The example below shows `Lily_Move_Info` declared with a pointer member `lily` and a `Vector3` member `target_position`. [@jblow-stream-2025-09-29-kick-out-jams, 0:12:45]
+A declaration whose right-hand side is `int` binds its name to a type value, because `int` is itself of type `Type`. Struct types are introduced by the keyword `struct`, and their members sit between braces. A variable whose initial value is a struct instance takes that struct as its type. [@handmade-deciding-upon-odins-general-declaration-syntax-hmn-02] [@jblow-stream-2025-09-29-kick-out-jams, 0:12:45] [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 1:35:31]
 
 ```jai
 Lily_Move_Info :: struct {
@@ -41,109 +27,85 @@ Lily_Move_Info :: struct {
 }
 ```
 
-### Anonymous types
+## Anonymous types
 
-Any type may be anonymous, so a type does not need a name. Built-in types are not restricted to structs: procedures, integers, floats, arrays and pointers are also built-in types. [@jblow-stream-2021-03-21-compiler-attacc-bacc-end-2, 0:00:27] [@jblow-stream-2021-05-08-how-make-gems-hover-stuff, 1:44:11]
+Any type can be anonymous. Type lists are a native structure and need no variadics. Struct and enum types that are anonymous can be handed around as type values. [@jblow-stream-2021-03-21-compiler-attacc-bacc-end-2, 0:00:27] [@hn-2023-09-03-focus-simple-fast-text-editor-written-37369342] [@jblow-stream-2019-01-29-compiler-progress-report-demo, 0:55:42]
 
-## Declarations
+## Type identity
 
-The type position of a declaration expects a constant type. A variable declared from an instance of a struct takes that struct's type. A type may be computed during compilation, and a variable can then be declared with it. [@jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4, 0:51:47] [@jblow-stream-2019-09-04-compiler-cleanups-restructurings, 1:35:31] [@jblow-stream-2021-09-20-value-4, 1:29:33]
+Type checking compares the types themselves, not their names. The language does not rely on nominal typing, so types that share a name are not automatically compatible. Aliases that name the same underlying type are not separate types when type checking. The language also has no type classes. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 1:56:07] [@jblow-stream-2021-12-10-documenting-continued, 2:57:50] [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 2:22:20] [@jblow-stream-2025-02-25-compiler-work-cool-inline-assembly-feature-bumxq9akfg, 0:48:57]
 
-## Type identity and aliases
+## Type expressions
 
-Type checking compares types themselves, not the names attached to them. The language has no nominal typing rule, so a shared name never makes two types equal. [@jblow-stream-2022-10-21-finishing-documenting-compiler-stuff-starbucks, 1:56:07] [@jblow-stream-2021-12-10-documenting-continued, 2:57:50]
+The compiler can tell from where an expression appears whether it denotes a type, even though that type's definition comes later in compilation. Each type is a symbol that the parser treats as an expression. Writing `#type` before a procedure type marks the expression as a type rather than a function pointer. [@wookash-podcast-2026-01-24-jonathan-blow-sips-golden-monkey-talks, 2:14:31] [@jblow-2015-04-09-rewriting-dependency-system, 0:40:17] [@reddit-2022-09-30-questions-about-jai-pt-3-iqitir7]
 
-Type aliases that reach the same underlying type form no separate type during type checking. `S64` is the type that `int` abbreviates. The example below binds `Foo` to `int`, so `Foo` names that type. [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 2:22:20] [@jblow-stream-2020-06-22-programming-discussion-making-programming, 4:43:59] [@handmade-deciding-upon-odins-general-declaration-syntax-hmn-02]
+## Built-in types
+
+Structs are not the only kind of type, since integers, floating-point numbers, procedures, arrays and pointers are types too. The operand of `size_of` is a type, which avoids ambiguity. [@jblow-stream-2021-05-08-how-make-gems-hover-stuff, 1:44:11] [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:25:36]
+
+## Integer types
+
+The name `int` is an alias for `S64`. Integer types widen automatically. Integers of different types may be combined in one expression, but an integer and a floating-point value cannot be. [@jblow-stream-2020-06-22-programming-discussion-making-programming, 4:43:59] [@reddit-2025-05-19-why-dont-jai-users-share-their-mt38mp3] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:35]
+
+### Signedness
+
+The compiler applies strict checks to mismatched signedness in subtraction. Values of an unsigned type are never below zero. [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 1:49:50] [@jblow-stream-2025-03-28-late-night-overhead-map-club, 1:05:00]
+
+## Literals and floating-point constants
+
+A literal that is not constant may appear only inside imperative scope. A float constant takes no `F` suffix. [@jblow-stream-2023-08-23-compiler-short-stream, 0:18:17] [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 1:54:36]
+
+## Overflow
+
+Math overflow checks are enabled. Some integer operations wrap by definition of the language, so wrapping is a defined result rather than undefined behavior. [@jblow-stream-2023-09-16-nightpiler, 1:31:03] [@x-2023-08-26-1695482639350907300]
+
+## Booleans
+
+The compiler rejects `signed` combined with type `bool`. The integer literal `0` cannot initialize a `bool` directly. [@reddit-2024-02-20-can-booleans-be-declared-as-0-krc9zlx] [@jblow-stream-2021-03-25-crank-session-lets-make-bytecode-debugger, 2:22:47]
 
 ```jai
-Foo :: int;
+value : bool = 0;
 ```
+
+Negation turns `true` into `false` and `false` into `true`. A boolean AND is true exactly when both of its operands are true. A boolean OR is false exactly when both of its operands are false. Adding a Boolean to an integer is rejected, because the language is strongly typed. [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:01] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:11] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:16] [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 1:43:24]
+
+## The `any` type
+
+The `any` type holds values whose type cannot be fixed beforehand, and it is handled at runtime. The same `any` can contain a string or a value of another type. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:24:54] [@tsoding-daily-2026-06-11-stealing-ideas-from-nixos, 0:10:22]
+
+Internally an `any` value is a two-member struct: its first member points to type information, and its second member is a void pointer to the value. Its type is reachable as `any.type`, and the value's address as `any.value`. Runtime type information is kept in one of these fields. [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:12:34] [@jblow-2015-05-08-replacing-printf-part-3, 1:39:35] [@tsoding-daily-2026-06-11-stealing-ideas-from-nixos, 0:11:46]
+
+A value converted implicitly to `any` yields two pointers: one to its type data and one to the value itself. Passing an argument of type `any` does not make the procedure polymorphic. The compiler performs this implicit conversion for any value. [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:12:48] [@jblow-2017-07-23-demo-implicit-polymorphism-stronger-type-info, 0:20:49]
 
 ## Distinct types
 
-A type declared with `#type, distinct` is separate from the type it is based on. Numeric literals convert implicitly to such a type, but a value of it does not convert implicitly to or from `u32`. The example below declares `Handle` as a distinct `u32` and assigns the literal `5` to a variable of that type. [@jblow-stream-2021-11-27-blast-processing, 1:40:42]
+A distinct type declared over `u32` is not implicitly converted to or from `u32`, but numeric literals convert implicitly to it. [@jblow-stream-2021-11-27-blast-processing, 1:40:42]
 
 ```jai
 Handle :: #type, distinct u32;
 a: Handle = 5;
 ```
 
-Built-in math operators accept integer literals alongside a distinct integer without a cast. A value that is not a literal does not convert implicitly to a distinct type such as `Handle`, so an explicit cast is required. The example below shows an explicit cast of `b` to `Handle`. [@jblow-stream-2021-11-27-blast-processing, 1:40:42]
+Values that are not literals never convert implicitly to `Handle`, so `cast` must be used. Applying `cast` to a string literal yields a value of the named distinct type. Built-in arithmetic operators accept a distinct integer together with integer literals, without a cast. [@jblow-stream-2021-11-27-blast-processing, 1:40:42] [@jblow-stream-2021-11-27-blast-processing, 0:02:02]
 
-```jai
-a = cast(Handle) b;
-```
+## isa types
 
-## Implicit conversions
+A type declared as `isa Filename` implicitly converts to `Filename`, and `Filename` implicitly converts to `string`. `Velocity3` and `Position3` each implicitly convert to `Vector3`, and neither implicitly converts to the other. Casting the integer `3` to `Fully_Pathed` does not yield a value of that type. [@jblow-stream-2021-11-27-blast-processing, 1:40:42] [@jblow-stream-2021-11-27-blast-processing, 0:02:02]
 
-`Velocity3` and `Position3` each convert implicitly to `Vector3`, but neither converts implicitly to the other. `Fully_Pathed` converts implicitly to `Filename`, which converts implicitly to `string`. A value of type `Fully_Pathed` cannot be created by casting the integer `3`. The example below shows `Fully_Pathed` declared with `isa` as a type based on `Filename`. [@jblow-stream-2021-11-27-blast-processing, 1:40:42] [@jblow-stream-2021-11-27-blast-processing, 0:02:02]
+## Type restrictions
 
-```jai
-Fully_Pathed :: #type, isa Filename;
-```
+If an argument's type differs from the one a restriction requires, the compiler can report an error. A variant currently cannot be used with a type restriction. [@jblow-2016-03-17-demo-structs-parameters, 0:09:26] [@jblow-stream-2021-11-27-blast-processing, 1:24:26]
 
-A cast to `Filename` applied to a string literal creates a `Filename` value. The example below shows the string literal `"*/cake"` cast to `Filename` and bound to `name`. [@jblow-stream-2021-11-27-blast-processing, 0:02:02]
+## Optional access
 
-```jai
-name := cast(Filename) "*/cake";
-```
-
-## Integers
-
-Operands of different integer types may be combined. Integer types widen automatically. [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:35] [@reddit-2025-05-19-why-dont-jai-users-share-their-mt38mp3]
-
-Integer division truncates its result. The minus operator is strict about signedness mismatches between its operands. A value of an unsigned type is never less than zero. [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:05] [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 1:49:50] [@jblow-stream-2025-03-28-late-night-overhead-map-club, 1:05:00]
-
-Arithmetic overflow checks are enabled, and they can be triggered during compile-time execution. The language specifies which integer operations may wrap; wrapping in those operations is not undefined behavior. [@jblow-stream-2023-09-16-nightpiler, 1:31:03] [@jblow-stream-2023-09-01-morning-compiler, 0:39:56] [@x-2023-08-26-1695482639350907300]
-
-## Floating-point numbers
-
-Float constants are written without an `F` suffix. Integer and floating-point types cannot be mixed. [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 1:54:36] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:29:35]
-
-A variable, parameter or member declared from an untyped float constant (`x := 1.0;`) is a `float32`. A constant declaration (`X :: 1.0;`) stays untyped and keeps `float64` precision, and a declared type wins. See [untyped float constants](../extensions/float-locals.md).
-
-A `0h` bit pattern is not an untyped constant: its digit count gives its type and its bits are kept exactly. 4 digits are a `float16`, 8 a `float32`, 16 a `float64` and 32 a `float128`, so `x := 0h3FF0_0000_0000_0000;` is a `float64`. Other digit counts are an error.
-
-```jai
-x := 1.0;           // float32
-X :: 0.1;           // untyped: cast(float64) X == 0.1
-y: float64 = 1.0;   // float64
-```
-
-## Booleans
-
-Boolean AND yields true solely if both operands hold true. Boolean OR yields false solely if both operands are false. Boolean negation flips the value: true becomes false, and false becomes true. [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:11] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:16] [@understanding-types-time-2026-11-20-learning-jai-programming-episode-4, 0:05:01]
-
-Booleans and integers cannot be added together. The compiler rejects `signed` when it is applied to `bool`. A `bool` cannot be initialized directly from the integer literal `0`. The example below shows that rejected initialization. [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line, 1:43:24] [@jblow-stream-2021-03-25-crank-session-lets-make-bytecode-debugger, 2:22:47] [@reddit-2024-02-20-can-booleans-be-declared-as-0-krc9zlx]
-
-```jai
-value : bool = 0;
-```
-
-## any
-
-A value whose type is unknown until run time can be stored in `any`. A single `any` can hold a string as well as values of other types. Its type information is stored in `any.type`, and the address of its value is stored in `any.value_pointer`. [@jblow-stream-2019-01-29-demo-implicit-polymorphism-stronger-type-info, 0:24:54] [@tsoding-daily-2026-06-11-stealing-ideas-from-nixos, 0:10:22] [@tsoding-daily-2026-06-11-stealing-ideas-from-nixos, 0:11:46] [@jblow-2015-05-08-replacing-printf-part-3, 1:39:35]
-
-The compiler treats `any` as a struct with special handling. Any value converts implicitly to `any`, and the first field holds a pointer to type information while the second is an untyped pointer to the data. [@jblow-stream-2020-12-03-compiler-bug-fixin-maybe-string-surgery, 0:50:50] [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:12:48] [@jblow-2015-02-12-demo-run-time-compile-time-type, 0:12:34]
-
-A procedure parameter of type `any` does not make the procedure polymorphic. The argument is passed as two pointers, one to the data and one to the type information. Code can also construct a pointer to type information and fill it in, even when it matches no type the program knows. [@jblow-2017-07-23-demo-implicit-polymorphism-stronger-type-info, 0:20:49] [@jblow-2022-12-21-programming-language-q-december-2022, 0:23:26]
-
-In embedded builds without run-time type information, the type information carried by an `any` argument is opaque. Its contents do not disclose which struct it describes or what members that struct has. [@jblow-2018-02-13-demo-arguments-after-varargs-array-bool, 0:54:10]
-
-## optional
-
-`optional` is not predefined: naming it without a declaration is an unknown identifier. A program can write such a helper itself; given a `Code` argument, it produces a result whose type is the type of that argument. The example below shows the signature of `optional`, whose result type is `code.type`. [@reddit-2026-07-20-optional-chaining-jai-1v1ljmd]
-
-```jai
-optional :: ($code: Code) -> code.type
-```
-
-If the receiver or a member along the access chain is a null pointer, the result is a zeroed value whose type matches the last member. The example below applies `optional` to the access chain `person.address.country.name`. [@reddit-2026-07-20-optional-chaining-jai-1v1ljmd]
+The `optional` macro takes a member access chain. When a null pointer occurs anywhere along the chain, starting at the receiver, the result is a zeroed value whose type is that of the final member. [@reddit-2026-07-20-optional-chaining-jai-1v1ljmd]
 
 ```jai
 optional(person.address.country.name)
 ```
 
-## size_of
+`optional` takes an argument of kind `Code`, and its result has the type of that argument. The signature shows `$code` as a parameter of type `Code` and `code.type` as the return type. [@reddit-2026-07-20-optional-chaining-jai-1v1ljmd]
 
-The operand of `size_of` must be a type. Element types have a size fixed at compile time, and that size is used when an element's address is computed. [@jblow-stream-2021-03-21-spooky-halloween-documentating-snacks-starring, 2:25:36] [@jblow-stream-2020-12-04-debug-then-maybe-lets-documenting-then, 1:01:20]
+```jai
+optional :: ($code: Code) -> code.type
+```
