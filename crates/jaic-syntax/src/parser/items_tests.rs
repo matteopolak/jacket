@@ -596,3 +596,12 @@ fn items_file_after_an_edit_reads_the_edited_item_in_the_new_text() {
     );
     assert!(read.stmts[0].span.end as usize > at);
 }
+
+#[test]
+fn a_return_of_named_values_in_parentheses_notes_the_token_after_them() {
+    // Reading the item runs the debug check that every read past the near tokens was noted.
+    let text = "pair :: () -> (int, int) {\n    return (first = 1, second = 2);\n}\n";
+    let file = crate::parser::parse_file_ide(FileId(0), text).file;
+
+    assert_eq!(file.stmts.len(), 1);
+}

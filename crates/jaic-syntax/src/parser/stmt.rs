@@ -1025,7 +1025,7 @@ impl Parser<'_> {
             && self.matching_paren(0).is_some_and(|close| {
                 let after = close + 1 - self.pos;
 
-                self.reach(close + 1);
+                self.ensure(after);
 
                 self.has_top_level_comma(self.pos + 1, close)
                     && matches!(self.tok_at(after), Tok::Punct(P::Semi | P::RBrace))
