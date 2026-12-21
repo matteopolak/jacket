@@ -117,6 +117,9 @@ pub struct LinkRequest<'a> {
     pub exports: &'a [String],
     /// The program has a `#program_export`, in an object or in `exports`.
     pub exports_procedures: bool,
+    /// The build is unoptimized, so its link is a large share of it: on Linux lld links it when
+    /// found (`faster_link::lld_arguments`).
+    pub unoptimized: bool,
 }
 
 /// Link object files into an executable (or shared library) for `target` (`None`: the
@@ -136,6 +139,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         cross_library_dirs,
         exports,
         exports_procedures,
+        unoptimized,
     } = *request;
     let toolchain = toolchain_for(target);
     let linker = toolchain.linker;
@@ -348,6 +352,12 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     }
 
     if driver == Driver::C {
+        cmd.args(crate::faster_link::lld_arguments(
+            &lookup,
+            &linker_found,
+            unoptimized && !cross && !sanitize.any(),
+            &extra_args.driver,
+        ));
         cmd.args(extra_args.driver);
     } else {
         cmd.args(extra_args.linker);

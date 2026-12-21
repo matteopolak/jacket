@@ -748,6 +748,7 @@ impl OutputBackend for NativeBackend {
                         .iter()
                         .flatten()
                         .any(|f| matches!(f.linkage, jaic::ir::Linkage::Export(_))),
+                    unoptimized: options.opt_level == jaic_native::OptLevel::O0,
                 })
             }
             OutputType::StaticLibrary => jaic_native::archive(&objects, output, target),

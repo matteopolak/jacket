@@ -11,6 +11,7 @@ mod allocator;
 mod apple_ld;
 pub mod backend;
 pub mod codeview_names;
+mod faster_link;
 mod freestanding;
 mod link;
 mod link_options;
