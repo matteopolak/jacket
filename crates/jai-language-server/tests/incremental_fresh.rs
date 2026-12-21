@@ -541,3 +541,18 @@ fn writing_a_procedure_over_another_keeps_the_unknown_names_of_a_struct() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `format.jai`, seed 4: removing a procedure
+/// leaves the names that used it coloured as procedures.
+#[test]
+fn removing_a_procedure_leaves_the_names_that_used_it_coloured_as_unknown() {
+    let difference = replay(
+        "stdlib/Extensions/Jai_Format/format.jai",
+        vec![step(Op::Change {
+            doc: 0,
+            edits: vec![edit((19, 0), (82, 0), "")],
+        })],
+    );
+
+    assert_eq!(difference, None);
+}

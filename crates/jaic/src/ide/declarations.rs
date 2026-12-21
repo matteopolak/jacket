@@ -27,7 +27,6 @@ use crate::sema::{Compiler, Value};
 use crate::source::{FileId, Span};
 use crate::types::TypeKind;
 
-
 /// One change to the top-level declarations of a file.
 #[derive(Clone, Debug)]
 pub struct DeclarationEdit {
@@ -447,8 +446,14 @@ impl Compiler {
             let mut proc_of: Option<HashMap<ProcId, EntityId>> = None;
             let mut struct_of: Option<HashMap<crate::types::StructId, EntityId>> = None;
 
+            let mut asked = Vec::new();
+
             for owner in self.ide_owners_looking_up(&fresh, &mut reach) {
                 let id = match owner {
+                    Owner::Callees(_) => {
+                        asked.push(owner);
+                        None
+                    }
                     Owner::Entity(id) => Some(id),
                     Owner::Signature(p) | Owner::Sketch(p) => {
                         let p = self.proc(p).generic.unwrap_or(p);
@@ -473,6 +478,14 @@ impl Compiler {
                     redone_names.push(self.entity(id).name.as_str().to_string());
                     edits.push(redo);
                     redeclared += 1;
+                }
+            }
+
+            // What the editor asked of the calls of bodies nothing checked read the old
+            // declarations: it asks again.
+            if let Some(facts) = self.ed.facts_mut() {
+                for owner in asked {
+                    facts.retract(owner);
                 }
             }
         }

@@ -359,6 +359,27 @@ impl Compiler {
             .filter(|(id, _)| !self.ide_ran_at_compile_time(*id))
     }
 
+    /// The owner of what is recorded for the calls in the innermost procedure body containing
+    /// `start..end` of `file` that no check has run (a library procedure nothing reaches),
+    /// `None` when there is none.
+    pub(super) fn ide_unchecked_body_containing(
+        &self,
+        file: crate::source::FileId,
+        start: u32,
+        end: u32,
+    ) -> Option<crate::ide::Owner> {
+        self.pr
+            .iter()
+            .filter(|(id, p)| {
+                matches!(p.body_state, BodyState::NotNeeded | BodyState::Deferred)
+                    && !self.ed.facts().is_some_and(|facts| facts.gone.contains(id))
+            })
+            .filter_map(|(id, p)| Some((id, p.lit.body_span()?)))
+            .filter(|(_, span)| span.file == file && span.start < start && end < span.end)
+            .min_by_key(|(_, span)| span.end - span.start)
+            .map(|(id, _)| crate::ide::Owner::Callees(id))
+    }
+
     /// The body of `id` was checked, and either passed or failed in a way the editor check
     /// recorded (it is checked again as a whole when something asks).
     pub(super) fn body_was_checked(&self, id: ProcId) -> bool {

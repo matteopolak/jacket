@@ -391,9 +391,11 @@ impl Compiler {
         // when the body is checked again (`ide_replace_body`).
         let owner = self
             .ide_body_containing(file, callee.span.start, callee.span.end)
-            .map_or(crate::ide::Owner::Top, |(id, _)| {
-                crate::ide::Owner::Body(id)
-            });
+            .map(|(id, _)| crate::ide::Owner::Body(id))
+            .or_else(|| {
+                self.ide_unchecked_body_containing(file, callee.span.start, callee.span.end)
+            })
+            .unwrap_or(crate::ide::Owner::Top);
         let frame = self.ed.enter(owner);
         let operand = self.check_expr_no_emit(scope, callee);
 

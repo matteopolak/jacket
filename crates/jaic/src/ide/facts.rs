@@ -1053,6 +1053,8 @@ impl IdeFacts {
         self.failed_exprs.retain(|_, by| *by != owner);
 
         if let Owner::Body(id) = owner {
+            // Checking the body makes what the editor asked of its calls before it again.
+            self.retract(Owner::Callees(id));
             self.audited.retain(|(by, _)| *by != id);
             self.provisional_errors.remove(&id);
             self.forget_lifetime_body(id);

@@ -37,6 +37,10 @@ pub enum Owner {
     Sketch(ProcId),
     /// The audit that checks what the program does not reach (`ide_check_all`).
     Audit,
+    /// The calls of a procedure whose body no check has run, which the editor asked about (to
+    /// colour their callees): what resolving the callees recorded. A declaration they looked up
+    /// that changes takes it back; they are asked about again when something needs them.
+    Callees(ProcId),
 }
 
 /// Where a fact of an `OwnedLog` is in the source, for `OwnedLog::within`: `None` for one that
