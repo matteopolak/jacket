@@ -219,13 +219,16 @@ impl StdlibIndex {
             return found;
         }
 
-        let mut built = match &quiet {
-            Some(quiet) => Self::build(&**quiet, stdlib),
-            None => Self::build(fs, stdlib),
-        };
+        // Kept for the compiles after this one: not made among this compile's blocks.
+        let built = crate::placement::long_lived(|| {
+            let mut built = match &quiet {
+                Some(quiet) => Self::build(&**quiet, stdlib),
+                None => Self::build(fs, stdlib),
+            };
 
-        built.epoch = AtomicU64::new(epoch.unwrap_or(NO_EPOCH));
-        let built = Arc::new(built);
+            built.epoch = AtomicU64::new(epoch.unwrap_or(NO_EPOCH));
+            Arc::new(built)
+        });
 
         if (built.deps.is_some() || epoch.is_some())
             && let Ok(mut kept) = KEPT_INDEXES.lock()
@@ -235,7 +238,7 @@ impl StdlibIndex {
                     || old.epoch.load(Ordering::Relaxed) != NO_EPOCH
                     || old.is_current(fs)
             });
-            kept.push((stdlib.to_path_buf(), built.clone()));
+            crate::placement::long_lived(|| kept.push((stdlib.to_path_buf(), built.clone())));
 
             if kept.len() > KEPT {
                 kept.remove(0);
@@ -384,17 +387,20 @@ impl StdlibIndex {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        memo.entry(excluded.to_vec())
-            .or_insert_with(|| {
-                Arc::new(super::module_rank::count_importers(
-                    self.modules
-                        .iter()
-                        .enumerate()
-                        .filter(|(i, _)| !excluded.contains(i))
-                        .map(|(_, m)| (m.name.as_str(), m.imports.iter().map(String::as_str))),
-                ))
-            })
-            .clone()
+        // The index is shared with later compiles, and so is what it remembers.
+        crate::placement::long_lived(|| {
+            memo.entry(excluded.to_vec())
+                .or_insert_with(|| {
+                    Arc::new(super::module_rank::count_importers(
+                        self.modules
+                            .iter()
+                            .enumerate()
+                            .filter(|(i, _)| !excluded.contains(i))
+                            .map(|(_, m)| (m.name.as_str(), m.imports.iter().map(String::as_str))),
+                    ))
+                })
+                .clone()
+        })
     }
 }
 

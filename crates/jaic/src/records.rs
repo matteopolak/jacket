@@ -142,7 +142,10 @@ impl Name {
 
         let id = Name::find(name).unwrap_or_else(|| Name::add(name));
 
-        SEEN.with_borrow_mut(|seen| seen.by_address.insert(key, id));
+        // The table lives as long as the thread: its growth is not the compile's.
+        crate::placement::long_lived(|| {
+            SEEN.with_borrow_mut(|seen| seen.by_address.insert(key, id))
+        });
         id
     }
 
@@ -159,14 +162,15 @@ impl Name {
 
         let (&text, &id) = names().by_text.get_key_value(name)?;
 
-        SEEN.with_borrow_mut(|seen| seen.by_text.insert(text, id));
+        crate::placement::long_lived(|| SEEN.with_borrow_mut(|seen| seen.by_text.insert(text, id)));
         Some(id)
     }
 
     /// The name `name`, interned on first use: for names that are not literals, from a
     /// small set (a leaked copy is kept).
     pub fn intern(name: &str) -> Name {
-        Name::find(name).unwrap_or_else(|| Name::add(Box::leak(name.into())))
+        Name::find(name)
+            .unwrap_or_else(|| Name::add(crate::placement::long_lived(|| Box::leak(name.into()))))
     }
 
     fn add(name: &'static str) -> Name {
@@ -178,8 +182,10 @@ impl Name {
 
         let id = Name(u16::try_from(names.list.len()).expect("too many record field names"));
 
-        names.list.push(name);
-        names.by_text.insert(name, id);
+        crate::placement::long_lived(|| {
+            names.list.push(name);
+            names.by_text.insert(name, id);
+        });
         id
     }
 
@@ -192,7 +198,7 @@ impl Name {
                 let names = names();
                 let known = seen.list.len();
 
-                seen.list.extend_from_slice(&names.list[known..]);
+                crate::placement::long_lived(|| seen.list.extend_from_slice(&names.list[known..]));
             }
 
             seen.list[at]
