@@ -42,6 +42,7 @@ class Observation(unittest.TestCase):
                 stderr=subprocess.PIPE,
                 text=True,
                 errors="replace",
+                encoding="utf-8",
             )
             process.communicate.assert_called_once_with(timeout=17)
             process.kill.assert_not_called()
