@@ -18,13 +18,13 @@
 // ```jai
 // Io :: #import "Extensions/Io";
 //
-// address, ok := parse_address("[::1]:8080");
+// address, ok := Io.parse_address("[::1]:8080");
 // assert(ok && address.family == .IPV6 && address.port == 8080);
 //
-// address, ok = parse_address("127.0.0.1:80");
+// address, ok = Io.parse_address("127.0.0.1:80");
 // assert(ok && address.family == .IPV4);
 //
-// address, ok = parse_address("not an address");
+// address, ok = Io.parse_address("not an address");
 // assert(!ok && address.family == .NONE);
 // ```
 Address_Family :: enum u8 {
@@ -93,11 +93,11 @@ Tcp_Stream :: struct {
 // ```jai
 // Io :: #import "Extensions/Io";
 //
-// address := address_v4(127, 0, 0, 1, 8080);
+// address := Io.address_v4(127, 0, 0, 1, 8080);
 //
 // assert(address.family == .IPV4);
 // assert(address.bytes[0] == 127 && address.bytes[3] == 1);
-// assert(address_to_string(address) == "127.0.0.1:8080");
+// assert(Io.address_to_string(address) == "127.0.0.1:8080");
 // ```
 address_v4 :: (a: u8, b: u8, c: u8, d: u8, port: u16) -> Address {
     address: Address;
