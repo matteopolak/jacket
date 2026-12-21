@@ -1545,6 +1545,11 @@ editor_watch_scroll :: (ui: *UI_State, data: *Editor_Data) {
 // Presses, drags and hovering on the scrollbars. Returns whether the event was theirs, so the text does not see it.
 editor_bar_input :: (ui: *UI_State, data: *Editor_Data, event: Input_Event, inner: UI_Rect, gutter: float, style: Text_Style, metrics: Font_Metrics) -> bool {
     edit := data.edit;
+
+    // Only the pointer meets the bars. Measuring the longest line for each key would shape it again for every
+    // character typed.
+    if event.kind != .MOUSE_DOWN && event.kind != .MOUSE_MOVE && event.kind != .MOUSE_UP return false;
+
     content_w, content_h := editor_content(ui, edit, gutter, style, metrics);
     vertical, horizontal := editor_bar_rects(data, inner, content_w, content_h);
     x := ui.input.mouse_x;

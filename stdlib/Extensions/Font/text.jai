@@ -137,6 +137,7 @@ Text_System :: struct {
     sdf_atlas: Atlas = .{ width = SDF_ATLAS_SIZE, height = SDF_ATLAS_SIZE }; // for `get_sdf_glyph`
     scale: float = 1; // device pixels per point
     runs: Table(u64, *Shaped_Run); // strings already shaped, by font, size and text
+    runs_shaped: s64; // strings `shaped_run` has had to shape, not found among `runs`
     sdf_runs: Table(u64, *Sdf_Run); // strings already shaped for SDF glyphs, by text, fonts and direction
     shaping: *hb_buffer_t; // the buffer HarfBuzz shapes in, made on first use
     run_allocator: Allocator; // where shaped runs are made; set before the first run, or `context.allocator` is used
@@ -1437,6 +1438,7 @@ shaped_run :: (text: *Text_System, string_to_shape: string, style: Text_Style) -
 
     run.font = style.font;
     run.size = style.size;
+    text.runs_shaped += 1;
     shape(text, run, string_to_shape, style);
 
     if keep {
