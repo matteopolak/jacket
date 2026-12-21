@@ -88,6 +88,18 @@
         "head": true
       }
     },
+    "pl_mpeg": {
+      "repository": "phoboslab/pl_mpeg",
+      "revision": "c871f2be022ece7ef4f64230b4fb8e1fb9eb6023",
+      "files": {
+        "pl_mpeg.h": "3a8cb30c83c2a1147719c30fe0c8b93da2987aa43140077c575b39aaa75fc2c9"
+      },
+      "license": [{"file": "pl_mpeg.h", "head": 4, "as": "LICENSE.txt"}],
+      "latest": {
+        "git": "https://github.com/phoboslab/pl_mpeg.git",
+        "head": true
+      }
+    },
     "meshoptimizer": {
       "repository": "zeux/meshoptimizer",
       "revision": "67a14bf4845963b35b67f857234ab3baf62260d9",
@@ -659,6 +671,10 @@
     "stb_vorbis": {
       "source": "stb",
       "code": "#include \"stb_vorbis.c\"\n"
+    },
+    "pl_mpeg": {
+      "source": "pl_mpeg",
+      "code": "#include <stddef.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#define PL_MPEG_IMPLEMENTATION\n#include \"pl_mpeg.h\"\n"
     },
     "xxhash070": {
       "source": "xxhash070",

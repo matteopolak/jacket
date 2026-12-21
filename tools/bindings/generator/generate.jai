@@ -534,6 +534,14 @@ MODULES :: Module.[
         preamble = "libstb_vorbis :: #library,system \"stb_vorbis\";\n// C's stream type; only pointers to it cross the API.\nFILE :: struct {}",
     },
     .{
+        name = "pl_mpeg",
+        headers = .["pl_mpeg/pl_mpeg.h"],
+        // The header leaves its C library includes to the file that includes it.
+        forced_includes = .["stddef.h", "stdint.h", "stdio.h"],
+        library = "libpl_mpeg",
+        preamble = "libpl_mpeg :: #library,system \"pl_mpeg\";\n// C's stream type; only pointers to it cross the API.\nFILE :: struct {}",
+    },
+    .{
         name = "meshoptimizer",
         headers = .["meshoptimizer/src/meshoptimizer.h"],
         library = "libmeshoptimizer",

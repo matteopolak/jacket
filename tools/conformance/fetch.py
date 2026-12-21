@@ -29,6 +29,7 @@ SUITES = {
     "uuid": ("conformance.uuid.fetch", "fetch"),
     "time_text": ("conformance.time.text_suite", "fetch"),
     "json": ("conformance.json.fetch", "fetch"),
+    "pl_mpeg": ("conformance.pl_mpeg.fetch", "fetch"),
 }
 
 

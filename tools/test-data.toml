@@ -99,6 +99,12 @@ url = "https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validat
 sha256 = "929ef80b7b3418aca026643f6f248815913b60e01741a44bba9e118067f4c9b8"
 license = "US government work"
 
+# The MPEG-1 clip the pl_mpeg decode test reads (tools/conformance/pl_mpeg/fetch.py).
+[pl-mpeg-sample]
+url = "https://fate-suite.ffmpeg.org/mpeg1/full_pel.m1v"
+sha256 = "d502ebb19dc1bd4e8e994010187b2db84b9d946765d8049a2dba2c61d0c50c05"
+license = "none stated; test sample of the FFmpeg FATE suite"
+
 [reveng-crc-catalogue]
 url = "https://reveng.sourceforge.io/crc-catalogue/all.htm"
 sha256 = "18b47f524998ae38890ed5f83d2feb17fa97a0130aff1df2b1af7e29ed269e5d"

@@ -294,6 +294,7 @@ mentions = [
     "uuid-conformance/",
     "time-text-conformance/",
     "json-conformance/",
+    "pl_mpeg-conformance/",
 ]
 outputs = [
     "utf8-conformance/cases.txt",
@@ -303,6 +304,7 @@ outputs = [
     "uuid-conformance/format-cases.txt",
     "time-text-conformance/cases.txt",
     "json-conformance/cases.txt",
+    "pl_mpeg-conformance/full_pel.m1v",
 ]
 
 [[test.setup]]
@@ -589,7 +591,7 @@ modules = [
 [[doc.group]]
 name = "Audio and video"
 modules = [
-    "stdlib/Adpcm", "stdlib/Sound_Player", "stdlib/Wav_File", "stdlib/stb_vorbis",
+    "stdlib/Adpcm", "stdlib/Sound_Player", "stdlib/Wav_File", "stdlib/stb_vorbis", "stdlib/pl_mpeg",
     "stdlib/Extensions/Audio",
 ]
 

@@ -75,6 +75,7 @@ MODULES = {
     'stb_image_resize': ['stb'],
     'stb_image_write': ['stb'],
     'stb_vorbis': ['stb'],
+    'pl_mpeg': ['pl_mpeg'],
     'meshoptimizer': ['meshoptimizer'],
     'MojoShader': ['mojoshader'],
     'freetype': ['freetype', 'debian_sysroot'],
