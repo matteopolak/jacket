@@ -194,6 +194,12 @@ impl Compiler {
         Some([info.scope, self.ns.modules[info.module.0 as usize].scope])
     }
 
+    /// Whether compile-time code ran in this compile (a `#run`, a `#assert`, a metaprogram): what
+    /// it read, it read from the files of the compile or the editor's open texts.
+    pub fn ide_ran_compile_time_code(&self) -> bool {
+        self.ct.executions > 0
+    }
+
     /// Applies `edits` to the finished compile and checks again the bodies that looked up a name
     /// they touched. An edit that is refused changes nothing, nor do the ones after it.
     pub fn ide_edit_declarations(

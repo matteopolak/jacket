@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 
 use jaic::source::{FileId, Span};
 
-use super::body_edit::{BodyEdit, DeclarationEdit, body_edit, declaration_edit};
+use super::body_edit::{
+    BodyEdit, DeclarationEdit, body_edit, declaration_edit, leaves_program_alone,
+};
 use super::fallback::DeclarationFallback;
 use super::inputs::Inputs;
 use super::{Cache, CompileKind, CompileRecord};
@@ -143,33 +145,44 @@ impl Cache {
                 return None;
             }
 
+            if leaves_program_alone(a, inputs) {
+                return Some((at, None));
+            }
+
             match declaration_edit(a, inputs) {
-                Ok(edit) => Some((at, edit)),
+                Ok(edit) => Some((at, Some(edit))),
                 Err(reason) => {
                     why.get_or_insert(reason);
                     None
                 }
             }
         });
-        let Some((
-            at,
-            DeclarationEdit {
-                program,
-                removed,
-                after,
-                block,
-                block_now,
-                growth,
-                new_text,
-                mut edits,
-            },
-        )) = found
-        else {
+        let Some((at, edit)) = found else {
             if let Some(reason) = why {
                 self.fallbacks.note(reason);
             }
 
             return None;
+        };
+        // Nothing the program read changed: it answers for the new inputs as it is.
+        let Some(DeclarationEdit {
+            program,
+            removed,
+            after,
+            block,
+            block_now,
+            growth,
+            new_text,
+            mut edits,
+        }) = edit
+        else {
+            let entry = &mut self.entries[at];
+
+            entry.key = inputs.key;
+            entry.files = inputs.files.clone();
+            entry.quick = Some((inputs.quick, given.clone()));
+
+            return Some(at);
         };
         let entry = &mut self.entries[at];
 

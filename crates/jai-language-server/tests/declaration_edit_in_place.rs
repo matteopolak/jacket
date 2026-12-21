@@ -808,3 +808,48 @@ fn game_pair(main: &str, extras: &str) -> Vec<(&'static str, String)> {
     files[0].1 = main.to_string();
     files
 }
+
+#[test]
+fn an_edit_to_a_file_the_program_no_longer_loads_leaves_the_kept_compile_alone() {
+    let main = "#import \"Basic\";\n#load \"extra.jai\";\nmain :: () {\n    print(\"%\\n\", bonus());\n}\n";
+    let extra = "bonus :: () -> s64 { return 1; }\n";
+    let dir = project("unloaded-edit", &[("main.jai", main), ("extra.jai", extra)]);
+    let mut s = test_support::lsp::workspace_session(&dir);
+    let (main_uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "main.jai");
+    let (extra_uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "extra.jai");
+
+    assert_eq!(check_errors(&s, &main_uri), Vec::<String>::new());
+
+    // The load is gone: the program no longer reads `extra.jai`.
+    let broken = main.replace("#load \"extra.jai\";\n", "");
+
+    replace(&mut s, &main_uri, 2, &broken);
+    let _ = check_errors(&s, &main_uri);
+
+    let compiled = s.compile_counts().0;
+    let changed = extra.replace("return 1", "return 2");
+
+    replace(&mut s, &extra_uri, 2, &changed);
+
+    let fresh = game_errors_of(
+        "unloaded-edit-fresh",
+        &[("main.jai", broken.clone()), ("extra.jai", changed.clone())],
+        "main.jai",
+    );
+
+    // The folders differ in the notes that say where a file was looked for.
+    let first_lines = |errors: Vec<String>| -> Vec<String> {
+        errors
+            .into_iter()
+            .map(|e| e.lines().next().unwrap_or_default().to_string())
+            .collect()
+    };
+
+    assert_eq!(first_lines(check_errors(&s, &main_uri)), first_lines(fresh));
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+}

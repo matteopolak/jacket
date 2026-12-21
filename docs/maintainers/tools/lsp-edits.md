@@ -32,7 +32,7 @@ Moving spans costs what the program costs because a span is a byte offset into i
 
    | Reason | The edit |
    |---|---|
-   | `placement` | is not one change in one open file the compile still has (several files differ, the file is the metaprogram's own, a metaprogram that loaded the file may have built the program from it, or too many parts replaced in the file since the last check; each file keeps the map of its own replaced parts, so edits that alternate between two files stay in place) |
+   | `placement` | is not one change in one open file the compile still has (several files differ, the file is the metaprogram's own, a metaprogram that loaded the file may have built the program from it, or too many parts replaced in the file since the last check; an edit to a file the program did not read (its import is gone now) leaves the compile as it is, unless compile-time code ran; each file keeps the map of its own replaced parts, so edits that alternate between two files stay in place) |
    | `noDeclarations`, `besideDeclarations` | reaches no declaration: white space, a comment, text between declarations that takes nothing out |
    | `failedBodies` | a procedure of a file the editor checks whole has a signature that did not resolve, its header names one the edit changes, and the declaration that made it is not written in a file of the compile (one whose declaration is, is made again in place with what read the name). A body that failed partway is not a reason: the names it would have looked up after the failure are not recorded, so the edit checks it again when its text names one the edit changes |
    | `notADeclaration`, `syntax` | holds an `#import`, `#if`, `#load` or other statement, a syntax error, or nothing where nothing was |

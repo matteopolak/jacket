@@ -125,6 +125,46 @@ pub(super) fn locate(entry: &Analysis, inputs: &Inputs, bodies: bool) -> Option<
     })
 }
 
+/// Whether `inputs` differ from what `entry` read only in files its programs did not read: a
+/// file that no `#import` or `#load` of the program reached (one whose import is gone now)
+/// changes nothing the program was made from, unless compile-time code ran: it may have read
+/// the open text of any file (`#run read_entire_file`).
+pub(super) fn leaves_program_alone(entry: &Analysis, inputs: &Inputs) -> bool {
+    if !entry.files.keys().eq(inputs.files.keys())
+        || entry.compiler.ide_ran_compile_time_code()
+        || entry
+            .others
+            .iter()
+            .any(|p| p.compiler.ide_ran_compile_time_code())
+    {
+        return false;
+    }
+
+    let mut changed = false;
+
+    for (path, new) in &inputs.files {
+        let old = &entry.files[path];
+
+        if Arc::ptr_eq(old, new) || old == new {
+            continue;
+        }
+
+        let read = entry.file(path).is_some()
+            || entry
+                .others
+                .iter()
+                .any(|p| crate::semantic::compile::find_file(&p.compiler, path).is_some());
+
+        if read {
+            return false;
+        }
+
+        changed = true;
+    }
+
+    changed
+}
+
 /// The body edit (see `Cache::replace_body`) that makes `entry` answer for `inputs`: when a
 /// single open file differs from what it read, inside one body it checked.
 pub(super) fn body_edit(entry: &Analysis, inputs: &Inputs) -> Option<BodyEdit> {
