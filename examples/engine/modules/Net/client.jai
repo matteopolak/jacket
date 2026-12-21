@@ -25,7 +25,7 @@ client_receive :: (net: *Net) {
 
     if net.state == .CONNECTING && net.now - net.connect_started > net.config.timeout {
         net.state = .DISCONNECTED;
-        net.reject_reason = "no answer from the server";
+        set_reason(net, "no answer from the server", context.allocator);
         if net.config.on_disconnected net.config.on_disconnected(net, net.reject_reason);
     }
 }
