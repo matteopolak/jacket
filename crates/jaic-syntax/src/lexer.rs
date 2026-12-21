@@ -15,6 +15,7 @@ mod relex;
 mod relex_tests;
 mod scan;
 pub(crate) mod skip;
+pub use skip::identifier_counts;
 mod value_map;
 
 use std::sync::Arc;

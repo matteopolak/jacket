@@ -272,3 +272,70 @@ fn an_aggregate_followed_by_a_name_on_the_next_line_ends_there() {
     assert!(value("S :: struct { } T :: 1;", true).is_none());
     assert!(value("S :: struct { } /* \n */ T :: 1;", true).is_some());
 }
+
+#[test]
+fn identifiers_are_counted_outside_what_the_lexer_reads_whole() {
+    let counts = identifier_counts(
+        "a :: b + a; // c\n/* d */ e := \"f\" + @\"g\" + 0x1f + 2e3;\n#foreign h; x.y.x @note(i) j :: #string END\nk\nEND\n;",
+    )
+    .unwrap();
+    let mut found: Vec<_> = counts.into_iter().collect();
+
+    found.sort_unstable();
+    assert_eq!(
+        found,
+        [
+            ("a", 2),
+            ("b", 1),
+            ("e", 1),
+            ("h", 1),
+            ("j", 1),
+            ("x", 2),
+            ("y", 1)
+        ]
+    );
+}
+
+#[test]
+fn identifiers_are_not_counted_in_text_the_scan_cannot_follow() {
+    for text in ["a := \"open;", "a /* open", "a\\_b := 1;", "a := @\"open"] {
+        assert_eq!(identifier_counts(text), None, "{text:?}");
+    }
+}
+
+/// Every standard library file is counted as its tokens count it.
+#[test]
+fn identifier_counts_equal_the_counts_of_the_tokens_of_the_standard_library() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../stdlib");
+    let mut files = Vec::new();
+
+    jai_files(&root, &mut files);
+    let mut compared = 0;
+
+    for path in files {
+        let text = std::fs::read_to_string(&path).unwrap();
+        let Ok(tokens) = lex(FileId(0), &text) else {
+            continue;
+        };
+        let Some(counts) = identifier_counts(&text) else {
+            continue;
+        };
+        let mut expected = crate::fxhash::HashMap::<String, usize>::default();
+
+        for token in &tokens {
+            if let Tok::Ident(name) = &token.tok {
+                *expected.entry(name.as_str().to_string()).or_insert(0) += 1;
+            }
+        }
+
+        let found: crate::fxhash::HashMap<String, usize> = counts
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect();
+
+        assert!(found == expected, "{}", path.display());
+        compared += 1;
+    }
+
+    assert!(compared > 400, "compared {compared} files");
+}

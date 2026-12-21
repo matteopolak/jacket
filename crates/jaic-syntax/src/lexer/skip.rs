@@ -510,5 +510,146 @@ pub(crate) fn skip_value(
     }
 }
 
+/// Bytes an identifier scan stops at: the starts of strings, notes, comments and directives, and
+/// the `\` that joins the parts of an identifier.
+static WORD_STOPS: [bool; 256] = stops(b"\"@/#\\");
+
+/// How often each identifier is written in `text`, as the tokens of a lexing of it count them,
+/// found without making any. Identifiers in strings, comments, notes, directives and
+/// here-strings are not counted, nor are the words of a number.
+///
+/// `None` where the text is not one the scan can follow: not valid to the lexer (a string or
+/// comment that never closes), or an identifier written with a `\` in it, which the lexer
+/// joins. The caller lexes it then.
+///
+/// ```
+/// use jaic_syntax::lexer::identifier_counts;
+///
+/// let counts = identifier_counts("a :: b + a; // a\nc := \"b\" + 0x1f;").unwrap();
+///
+/// assert_eq!(counts["a"], 2);
+/// assert_eq!(counts["b"], 1);
+/// assert_eq!(counts.get("x1f"), None);
+/// ```
+#[must_use]
+pub fn identifier_counts(text: &str) -> Option<crate::fxhash::HashMap<&str, usize>> {
+    let src = text.as_bytes();
+    let mut counts = crate::fxhash::HashMap::default();
+    let mut words = |from: usize, to: usize| {
+        let mut at = from;
+
+        while at < to {
+            if !is_ident_char(src[at]) {
+                at += 1;
+                continue;
+            }
+
+            let end = at
+                + src[at..to]
+                    .iter()
+                    .take_while(|&&b| is_ident_char(b))
+                    .count();
+
+            // A word that starts with a digit is a number.
+            if !src[at].is_ascii_digit() {
+                *counts.entry(&text[at..end]).or_insert(0) += 1;
+            }
+
+            at = end;
+        }
+    };
+    // The byte order mark and a `#!` line are no tokens.
+    let mut start = if src.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        3
+    } else {
+        0
+    };
+
+    if src[start..].starts_with(b"#!") {
+        start = src[start..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .map_or(src.len(), |i| start + i);
+    }
+
+    let (mut plain, mut at) = (start, start);
+
+    while let Some(found) = src[at..].iter().position(|&b| WORD_STOPS[b as usize]) {
+        let stop = at + found;
+
+        match src[stop] {
+            b'\\' => return None,
+            b'"' => {
+                words(plain, stop);
+                at = string_end(src, stop + 1)?;
+                plain = at;
+            }
+            b'@' => {
+                words(plain, stop);
+                at = if src.get(stop + 1) == Some(&b'"') {
+                    string_end(src, stop + 2)?
+                } else {
+                    let end = note_end(src, stop + 1).ok()?;
+
+                    let quotes = src[stop + 1..end]
+                        .iter()
+                        .fold(0usize, |n, &b| n + usize::from(b == b'"'));
+
+                    if quotes % 2 == 1 {
+                        return None;
+                    }
+
+                    end
+                };
+                plain = at;
+            }
+            b'/' if src.get(stop + 1) == Some(&b'/') => {
+                words(plain, stop);
+                at = src[stop..]
+                    .iter()
+                    .position(|&b| b == b'\n')
+                    .map_or(src.len(), |i| stop + i);
+                plain = at;
+            }
+            b'/' if src.get(stop + 1) == Some(&b'*') => {
+                words(plain, stop);
+                at = block_comment_end(src, stop)?;
+                plain = at;
+            }
+            b'#' => {
+                let mut name = stop + 1;
+
+                while matches!(src.get(name), Some(b' ' | b'\t')) {
+                    name += 1;
+                }
+
+                if !src.get(name).copied().is_some_and(is_ident_start) {
+                    at = stop + 1;
+                    continue;
+                }
+
+                words(plain, stop);
+                let mut end = name;
+
+                while src.get(end).copied().is_some_and(is_ident_char) {
+                    end += 1;
+                }
+
+                at = if &src[name..end] == b"string" {
+                    here_string_end(src, end)?
+                } else {
+                    end
+                };
+                plain = at;
+            }
+            _ => at = stop + 1,
+        }
+    }
+
+    words(plain, src.len());
+
+    Some(counts)
+}
+
 #[cfg(test)]
 mod tests;

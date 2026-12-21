@@ -83,7 +83,7 @@ impl Kept {
 
         let facts = match tokens {
             Some(tokens) => Some(Arc::new(FileFacts::of(tokens))),
-            None => file_facts(text),
+            None => file_facts_of_text(text),
         };
 
         self.files.insert(file, (text.clone(), facts.clone()));
@@ -399,7 +399,7 @@ fn module_identifiers(
         }
 
         while let Some((path, text)) = queue.pop() {
-            let Some(facts) = file_facts(&text) else {
+            let Some(facts) = file_facts_of_text(&text) else {
                 continue;
             };
 
@@ -456,6 +456,24 @@ thread_local! {
 
 /// The most files remembered.
 const FILES_KEPT: usize = 256;
+
+/// `FileFacts` of a file the compile did not read, which must lex: the words are counted in the
+/// text where it names no file to `#load`, which is most of them, and nothing is lexed.
+fn file_facts_of_text(text: &str) -> Option<Arc<FileFacts>> {
+    if !text.contains("#load")
+        && let Some(counts) = crate::lexer::identifier_counts(text)
+    {
+        return Some(Arc::new(FileFacts {
+            identifiers: counts
+                .into_iter()
+                .map(|(word, n)| (Sym::intern(word), n))
+                .collect(),
+            links: Vec::new(),
+        }));
+    }
+
+    file_facts(text)
+}
 
 /// `FileFacts` of `text`, which must lex.
 fn file_facts(text: &str) -> Option<Arc<FileFacts>> {

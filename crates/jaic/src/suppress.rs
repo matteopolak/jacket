@@ -337,6 +337,19 @@ impl Silencer {
 
             let source = compiler.src.sources.try_get(file)?;
             let text = &source.text;
+
+            // The compile kept what it read of its own files: nothing is read again.
+            if let (Some(ast), Some(lexed)) =
+                (compiler.marked_tree(file), compiler.marked_lexed(file))
+            {
+                return Some(Suppressions::new(
+                    text,
+                    &lexed.tokens,
+                    &lexed.comments,
+                    &ast,
+                ));
+            }
+
             let (tokens, comments, errors) = crate::lexer::lex_with_trivia(file, text);
 
             if !errors.is_empty() {
