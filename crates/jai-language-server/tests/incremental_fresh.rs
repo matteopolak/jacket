@@ -757,3 +757,109 @@ fn removing_declarations_after_a_constant_was_added_leaves_the_tokens() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `examples/chat`, seed 0: constants, structs and an
+/// enum added, written over and taken away, and a declaration renamed, leave a definition naming
+/// the library code that read a note.
+#[test]
+fn declarations_added_written_over_and_renamed_leave_the_definitions() {
+    let difference = replay_with(
+        "examples/chat/main.jai",
+        vec![
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((4, 0), (4, 0), "zz_11_0 :: 1;\n")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((7, 0), (7, 7), "zz_13_1")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((70, 0), (70, 0), "zz_15_2 :: 3;\n")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((70, 0), (71, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((7, 0), (7, 7), "Command")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((4, 0), (5, 0), "")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((27, 0), (27, 0), "zz_24_0 :: 1;\n")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (6, 0),
+                    (6, 0),
+                    "Bot_Args :: struct {\n    address: string = \"127.0.0.1:7979\";\n    roots: string;\n    nick: string = \"bot\";\n    room: string = \"lobby\";\n    duration: s64 = -1; @value=MS\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((22, 0), (22, 0), "zz_28_2 :: 3;\n")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((22, 0), (23, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((6, 0), (13, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((27, 0), (28, 0), "")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (6, 0),
+                    (14, 0),
+                    "Command :: struct {\n    port: s64 = 2525; @range(1,65535)\n    file: string = \"digest.eml\";\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (6, 0),
+                    (10, 0),
+                    "Command :: enum {\n    SERVE;\n    CLIENT;\n    BOT;\n    LOAD;\n    STATS;\n    SMTP_SINK;\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (79, 0),
+                    (91, 0),
+                    "main :: struct {\n    address: string = \"127.0.0.1:7979\";\n    roots: string;\n    clients: s64 = 4; @range(1,64)\n    rounds: s64 = 10; @range(1,10000)\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((27, 0), (27, 11), "zz_40_1")],
+            }),
+        ],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}

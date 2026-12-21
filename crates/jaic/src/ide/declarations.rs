@@ -1266,9 +1266,16 @@ impl Compiler {
             _ => None,
         };
 
+        let instances = self.ide_forget_instances_made_for(id);
+
         if let Some(facts) = self.ed.facts_mut() {
             errors.extend(facts.errors_of(Owner::Entity(id)));
             facts.retract(Owner::Entity(id));
+
+            for s in instances {
+                errors.extend(facts.errors_of(Owner::Layout(s)));
+                facts.retract(Owner::Layout(s));
+            }
 
             if let Some(s) = laid_out {
                 errors.extend(facts.errors_of(Owner::Layout(s)));

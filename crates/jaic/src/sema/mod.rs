@@ -645,6 +645,13 @@ pub struct InstanceKeyValue {
     value: Value,
 }
 
+impl InstanceKeyValue {
+    /// Whether the argument is the type `t`, or of it.
+    pub(crate) fn mentions(&self, t: TypeId) -> bool {
+        self.ty == t || matches!(self.value, Value::Type(v) if v == t)
+    }
+}
+
 fn instance_key_value(value: &Value, ty: TypeId) -> InstanceKeyValue {
     InstanceKeyValue {
         ty,

@@ -38,6 +38,48 @@ impl Compiler {
             .map(|(_, &id)| id)
     }
 
+    /// Takes the instances of polymorphic structs made for the type `id` declares (`Help(Cli)`
+    /// for `Cli`) out of the compile's tables, and those made with them, and returns their
+    /// structs. They are keyed by the type, so nothing asks for them again, and what laying them
+    /// out recorded is not what a fresh check leaves.
+    pub(super) fn ide_forget_instances_made_for(&mut self, id: EntityId) -> Vec<StructId> {
+        let EntityState::Done(Resolved::Const {
+            value: Value::Type(t),
+            ..
+        }) = self.entity(id).state
+        else {
+            return Vec::new();
+        };
+        let mut gone = vec![t];
+        let mut structs = Vec::new();
+
+        for at in 0.. {
+            let Some(&t) = gone.get(at) else {
+                break;
+            };
+
+            for ps in &mut self.ty.poly_structs {
+                let keys: Vec<_> = ps
+                    .instances
+                    .iter()
+                    .filter(|(key, _)| key.iter().any(|k| k.mentions(t)))
+                    .map(|(key, &instance)| (key.clone(), instance))
+                    .collect();
+
+                for (key, instance) in keys {
+                    ps.instances.remove(&key);
+                    gone.push(instance);
+
+                    if let TypeKind::Struct(s) = *self.ty.types.kind(instance) {
+                        structs.push(s);
+                    }
+                }
+            }
+        }
+
+        structs
+    }
+
     /// The structs written inside `span`: the one a declaration makes and those it makes of its
     /// own text (an anonymous union of the members of a tagged union), whose members are laid
     /// out under an owner each.

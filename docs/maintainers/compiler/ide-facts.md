@@ -34,6 +34,8 @@ Facts are recorded by the unit of checking that is running (`Owner`). `Recorder:
 | `Callees(proc)` | `ide_call_target_at`, for a call in a body no check ran or in a procedure's header (a `#modify` block, a default argument) | what resolving the callees the editor asked about recorded. A declaration they looked up that changes takes it back, and they are asked about again |
 | `Audit` | `ide_check_all` | what the audit reaches outside any other frame |
 
+An instance of a polymorphic struct is keyed by its arguments. When a declaration that is a type argument goes or is made again (`Cli` in `Help(Cli)`), `ide_forget_struct_instances` takes the instances made for it out of the tables and `Owner::Layout` of each back, so what laying them out recorded (the notes it read, its members) is not kept for a type nothing asks about.
+
 Checking a body again declares its constants and writes its lambdas again, as new entities and procedures. `Compiler::ide_recheck_body` takes back the facts of the old ones (`Owner::Entity` of the constants, the lambdas' bodies and signatures, marked `gone`) and the next `ide_drop_unused` takes back the instances only they used.
 
 A library body that is checked only for those that use it, and that no code uses (the program does: `runtime_entry` calls `main`), reports no error when an edit checks it again: its failures are for the lints, as they are in a fresh check (`main` taking parameters is found only there).
