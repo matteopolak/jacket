@@ -89,11 +89,10 @@ build_leak_report_locked :: (options: Leak_Report_Options, for_visualizer: bool)
             a := item.allocation;
             if a.stops_ownership continue;
 
-            for offset: 0..a.size - size_of(*void) {
-                pointer: *void;
+            words := aligned_words(cast(*u8) a.memory, a.size);
 
-                memcpy(*pointer, cast(*u8) a.memory + offset, size_of(*void));
-                child := containing_allocation(pointer, *addresses);
+            for word: words {
+                child := containing_allocation(word, *addresses);
                 if !child || child.allocation == a || child.entry.owner continue;
                 if child.entry.exempt && !for_visualizer continue;
 
@@ -558,12 +557,20 @@ containing_allocation :: (pointer: *void, index: *Address_Index) -> *Report_Allo
     return *index.work[position];
 }
 
+// The pointer-aligned words that lie wholly inside `size` bytes at `data`: what a conservative scan reads.
+// A read at any other byte joins halves of two neighbouring words, and on a 32-bit CPU such a value can
+// fall in the heap. A pointer stored unaligned, as in a `#no_padding` struct, is therefore not followed.
+aligned_words :: (data: *u8, size: s64) -> [] *void {
+    skip := cast(s64) ((size_of(*void) - cast(u64) data % size_of(*void)) % size_of(*void));
+    count := max(size - skip, 0) / size_of(*void);
+
+    return .{ count, cast(**void) (data + skip) };
+}
+
 mark_range :: (data: *u8, size: s64, index: *Address_Index, root := false) {
-    for offset: 0..size - size_of(*void) {
-        pointer: *void;
+    words := aligned_words(data, size);
 
-        memcpy(*pointer, data + offset, size_of(*void));
-
+    for pointer: words {
         // A pointer reaches the block it lies in and the range it lies in.
         if pointer {
             address := cast(u64) pointer;

@@ -123,6 +123,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - A program using `Gamepad` closes again on Ctrl+C and `SIGTERM`.
 - On Linux, a missing graphics adapter error now says to install a Vulkan driver.
 - Engine games and `run_app` windows fill the screen under gamescope, as on the Steam Deck.
+- The memory debugger's leak report no longer hides leaks behind false pointers on 32-bit targets.
 - The `SDL`, `lz4`, `stb_vorbis`, `pl_mpeg`, `meshoptimizer` and `MojoShader` bindings compile for 32-bit Linux and WebAssembly.
 - On Windows, moving the pointer over a window no longer fails with a cast overflow (#113, @max3a3).
 - In the browser, `load_asset` follows redirects and sends cookies, so it works behind Codespaces port forwarding (#112, @max3a3).

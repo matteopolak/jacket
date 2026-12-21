@@ -83,8 +83,9 @@ add_allocation_to_table :: (memory: *void, size: s64, allocator: Allocator, trac
 // Allocations made before [allocations_before_this_call_will_not_be_considered_leaks] or marked
 // with [this_allocation_is_not_a_leak] are counted apart, not listed. The report allocates with the
 // context allocator; free it with [deinit]. It takes about `O(n log n)` time in the number of
-// live allocations, plus a scan of global data and of every leaked byte. [report_memory_leaks]
-// makes one and logs it.
+// live allocations, plus a scan of global data and of leaked allocations. [report_memory_leaks]
+// makes one and logs it. The scans follow only pointers stored at pointer-aligned addresses, so
+// one kept unaligned, as in a `#no_padding` struct, does not keep its allocation off the report.
 //
 // - for_visualizer: skips the scans and the exemptions and counts this frame's allocations, for the
 //   memory viewer.
