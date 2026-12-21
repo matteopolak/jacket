@@ -115,6 +115,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_glibc_floor.py` | Fail when a packaged Linux executable or library needs a newer glibc than the release floor. | CI |
 | `check_guide_files.py` | Check that a book chapter's `jai` block headed `// <path>.jai` is a stretch of that file in the chapter's examples. | tools |
 | `check_images_ui.py` | Check cross-target macros and runtime dispatch used by images and UI. | CI, tools |
+| `check_mutants_excludes.py` | Fail when an `exclude_re` pattern of .cargo/mutants.toml that names a file or a function no longer matches any mutant. | CI |
 | `check_native_libs.py` | Every native library the shipped standard library binds must come with the release archive. | tools |
 | `check_native_python.py` | Fail when Python on a Windows runner is emulated or the runner's CPU is not the expected one. | CI |
 | `check_pin_updates.py` | Compare the tool pins with the latest upstream stable release and list the ones behind. | tools |

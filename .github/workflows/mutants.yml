@@ -12,7 +12,7 @@ on:
         type: string
         default: ''
       full_suite:
-        description: Run every jaic test against each mutant (about a minute each) instead of the fast subset
+        description: Run every jaic test against each mutant instead of the fast subset
         type: boolean
         default: false
 permissions:
@@ -49,6 +49,8 @@ jobs:
           font: 'false'
       - name: Install cargo-mutants
         run: python3 tools/ci/install_pinned.py cargo-mutants
+      - name: The exclusions still match mutants
+        run: python3 tools/ci/check_mutants_excludes.py
       - name: Mutate
         env:
           SCOPE: ${{ inputs.scope }}
