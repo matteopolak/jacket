@@ -1210,6 +1210,7 @@ impl Compiler {
                 errors.extend(facts.errors_of(Owner::Body(p)));
                 errors.extend(facts.errors_of(Owner::Signature(p)));
                 used.extend(facts.selected_polymorphs.of(Owner::Body(p)));
+                used.extend(facts.tried_instances.of(Owner::Body(p)));
                 used.extend(facts.needed_bodies.of(Owner::Body(p)));
                 facts.polymorph_summaries = None;
                 facts.gone.insert(p);
@@ -1278,6 +1279,7 @@ impl Compiler {
                 errors.extend(facts.errors_of(Owner::Body(p)));
                 errors.extend(facts.errors_of(Owner::Signature(p)));
                 used.extend(facts.selected_polymorphs.of(Owner::Body(p)));
+                used.extend(facts.tried_instances.of(Owner::Body(p)));
                 used.extend(facts.needed_bodies.of(Owner::Body(p)));
                 // The summaries of the polymorphic procedures were kept as they stood; one that
                 // goes is made again from the live compile when they are asked for.
@@ -1318,7 +1320,14 @@ impl Compiler {
         let used: Vec<ProcId> = self.ed.facts().map_or_else(Vec::new, |facts| {
             first
                 .iter()
-                .flat_map(|&id| facts.selected_polymorphs.of(Owner::Body(id)))
+                .flat_map(|&id| {
+                    let owner = Owner::Body(id);
+
+                    let mut asked = facts.selected_polymorphs.of(owner);
+
+                    asked.extend(facts.tried_instances.of(owner));
+                    asked
+                })
                 .collect()
         });
 

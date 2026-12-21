@@ -73,17 +73,11 @@ impl Compiler {
         {
             let p = self.proc(id);
             let (file, scope) = (p.span.file, p.scope);
-            let expanded = |c: &Self, i: &ProcId| {
-                c.ed.facts()
-                    .is_some_and(|ide| ide.expanded_macros.contains(i))
-            };
 
             if !chosen(self, id)
                 || !(p.is_poly || p.is_macro)
                 || p.bindings.is_some()
-                || p.instances.values().any(|&i| self.ide_body_checked(i))
-                || (p.is_macro
-                    && (expanded(self, &id) || p.instances.values().any(|i| expanded(self, i))))
+                || self.ide_instantiated(id)
                 || !p.lit.has_body()
                 || self.inside_instance(scope)
                 || !self.ide_wants_pub(file)
@@ -121,6 +115,21 @@ impl Compiler {
             ide.sketch_types.clear();
             ide.sketch_tried.clear();
         }
+    }
+
+    /// Whether something instantiated the polymorphic procedure or macro `id` for real, which a
+    /// fresh check does not sketch: an instance whose body was checked, or a macro that was
+    /// expanded. Overload resolution also makes instances that nothing goes on to use.
+    pub(super) fn ide_instantiated(&self, id: ProcId) -> bool {
+        let p = self.proc(id);
+        let expanded = |i: &ProcId| {
+            self.ed
+                .facts()
+                .is_some_and(|ide| ide.expanded_macros.contains(i))
+        };
+
+        p.instances.values().any(|&i| self.ide_body_checked(i))
+            || (p.is_macro && (expanded(&id) || p.instances.values().any(expanded)))
     }
 
     /// The body of instance `id` was checked to its end. Overload resolution makes instances

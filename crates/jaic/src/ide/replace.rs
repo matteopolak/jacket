@@ -172,6 +172,7 @@ impl Compiler {
             let owner = crate::ide::Owner::Body(id);
             let mut used = facts.selected_polymorphs.of(owner);
 
+            used.extend(facts.tried_instances.of(owner));
             used.extend(facts.needed_bodies.of(owner));
             used
         });
@@ -261,6 +262,9 @@ impl Compiler {
             .iter()
             .filter(|(_, p)| p.instances.values().any(|i| reached.contains(i)))
             .map(|(origin, _)| origin)
+            // An instance that only overload resolution made (a call that did not pick it) is
+            // not one a fresh check leaves the sketch out for.
+            .filter(|&origin| self.ide_instantiated(origin))
             .collect();
 
         if let Some(facts) = self.ed.facts_mut() {
@@ -324,6 +328,7 @@ impl Compiler {
             let owners = facts
                 .selected_polymorphs
                 .owners_of(&used)
+                .chain(facts.tried_instances.owners_of(&used))
                 .chain(facts.needed_bodies.owners_of(&used));
 
             for owner in owners {

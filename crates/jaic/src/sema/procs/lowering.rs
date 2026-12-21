@@ -820,6 +820,7 @@ impl Compiler {
             key.clear();
             self.meta.instance_key = key;
             self.meta.perf.poly_request(id, true, span);
+            self.ide_note_tried_instance(inst);
 
             return Ok(inst);
         }
@@ -904,6 +905,7 @@ impl Compiler {
             },
         );
         self.pr.procs[id.0 as usize].instances.insert(key, inst);
+        self.ide_note_tried_instance(inst);
 
         if signature_only {
             self.ed.signature_only(inst);

@@ -145,6 +145,10 @@ pub struct IdeFacts {
     pub(crate) passed: Contributions<Span, Vec<String>>,
     /// Actual selections, before per-site merging or display limits discard instances.
     pub(crate) selected_polymorphs: OwnedSet<ProcId>,
+    /// The instances of polymorphic procedures each owner asked for, whether its call chose
+    /// them or not: overload resolution makes an instance for each candidate it tries, and the
+    /// header of one that was not chosen has its facts too.
+    pub(crate) tried_instances: OwnedSet<ProcId>,
     /// The library procedures each owner used whose bodies are checked only for those that
     /// use them (`Compiler::library_body`).
     pub(crate) needed_bodies: OwnedSet<ProcId>,
@@ -1066,6 +1070,7 @@ impl IdeFacts {
         self.expanded_macros.retract(owner);
         self.macro_returners.retract(owner);
         self.selected_polymorphs.retract(owner);
+        self.tried_instances.retract(owner);
         self.needed_bodies.retract(owner);
         self.lookups.retract(owner);
         self.errors.retract(owner);

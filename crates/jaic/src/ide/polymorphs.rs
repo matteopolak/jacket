@@ -96,6 +96,18 @@ impl Compiler {
         }
     }
 
+    /// The running owner asked for instance `id` of a polymorphic procedure (a call may go on
+    /// to choose another, or none).
+    pub(crate) fn ide_note_tried_instance(&mut self, id: ProcId) {
+        if self.ed.sketching() {
+            return;
+        }
+
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.tried_instances.insert(facts.owner, id);
+        }
+    }
+
     /// A selected call or procedure value, never a trial instantiation or sketch.
     pub(crate) fn ide_note_polymorph(&mut self, id: ProcId) {
         if self.ed.sketching() || self.proc(id).bindings.is_none() {

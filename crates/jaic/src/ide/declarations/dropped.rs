@@ -72,6 +72,7 @@ impl Compiler {
 
             for owner in [Owner::Body(id), Owner::Signature(id)] {
                 work.extend(facts.selected_polymorphs.of(owner));
+                work.extend(facts.tried_instances.of(owner));
                 work.extend(facts.needed_bodies.of(owner));
                 errors.extend(facts.errors_of(owner));
                 facts.retract(owner);
@@ -116,6 +117,7 @@ impl Compiler {
         if let Some(facts) = self.ed.facts_mut() {
             for owner in [Owner::Body(id), Owner::Signature(id)] {
                 work.extend(facts.selected_polymorphs.of(owner));
+                work.extend(facts.tried_instances.of(owner));
                 work.extend(facts.needed_bodies.of(owner));
                 errors.extend(facts.errors_of(owner));
                 facts.retract(owner);

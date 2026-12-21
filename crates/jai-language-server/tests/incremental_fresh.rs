@@ -703,3 +703,30 @@ fn constants_and_a_struct_added_and_taken_away_leave_the_definitions() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `tests/lsp/partial/custom_iteration.jai`,
+/// seed 0: a `for_expansion` written over by a struct and a constant added beside the loop leave
+/// the loop's `count` a variable where a fresh server finds a property.
+#[test]
+fn a_for_expansion_written_over_and_a_constant_added_leave_the_loops_tokens() {
+    let difference = replay_with(
+        "tests/lsp/partial/custom_iteration.jai",
+        vec![
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (6, 0),
+                    (12, 0),
+                    "for_expansion :: struct {\n    count: int;\n}\n",
+                )],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((2, 0), (2, 0), "zz_6_1 :: walk;\n")],
+            }),
+        ],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}

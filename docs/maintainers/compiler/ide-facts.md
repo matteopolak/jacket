@@ -51,7 +51,7 @@ Every family keeps each owner's contribution apart, and `IdeFacts::retract(owner
 | `static_branches` | `Contributions<Span, bool>` | ran in any owner |
 | `body_evals`, `dead_runs` | `Contributions<_, u32>` | sum over owners |
 | `assigned` | `Contributions<EntityId, Vec<Span>>` | every owner's writes |
-| `used`, `used_imports`, `member_uses`, `expanded_macros`, `macro_returners`, `selected_polymorphs`, `addr_taken` | `OwnedSet` | in the set while any owner noted it |
+| `used`, `used_imports`, `member_uses`, `expanded_macros`, `macro_returners`, `selected_polymorphs`, `tried_instances`, `addr_taken` | `OwnedSet` | in the set while any owner noted it |
 | `refs`, `calls`, `errors` | `OwnedLog<_>` | recording order; derefs to a slice |
 | `failed_exprs` | `HashMap<Span, Owner>` | the owner whose check failed last |
 | `provisional_errors` | `HashMap<ProcId, _>` | a body's last failed attempt, dropped with the body |
@@ -63,6 +63,8 @@ Also per owner: `type_names` (recorded, like references, only for the files the 
 Not per owner: `sketch_types` and `sketch_tried` (cleared when each sketch ends), the IR-global relocations of the lifetime sidecar (`lifetime_globals`, `lifetime_procedure_globals`; they describe the program, not a body), `lifetime_reach` and `last_entity`/`last_using_member` (one-slot hand-offs). A fact skipped because another owner already did the work (`param_names`) is not recorded again when that owner is retracted, so retract and re-check both owners together.
 
 To convert a family, add the accessor, route the writer through it, retract it in `IdeFacts::retract`, add it to `ide::verify`, and compare digests of the examples and regressions before and after (`ide_facts_golden::sweep` with `JAIC_DIGEST_DIR`).
+
+`tried_instances` holds every instance of a polymorphic procedure an owner asked for, chosen or not: overload resolution makes one for each candidate it tries. When an owner is checked again, the instances only it asked for are taken back with the instances it selected, so a call that tries a candidate leaves one instance, as a fresh check does. A polymorphic procedure keeps its sketch unless an instance was checked to the end or the macro was expanded (`Compiler::ide_instantiated`), whichever way the instance came to be.
 
 ## Replacing one body
 
