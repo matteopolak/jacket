@@ -81,6 +81,7 @@ create_window :: (width: int, height: int, window_name: string, window_x := 0, w
 
     defer Basic.free(title);
     XStoreName(display, window, title);
+    set_ewmh_properties(display, window, window_name);
     close_atom := XInternAtom(display, "WM_DELETE_WINDOW", 0);
     if close_atom == None || XSetWMProtocols(display, window, *close_atom, 1) == 0 {
         XDestroyWindow(display, window);
@@ -100,6 +101,17 @@ create_window :: (width: int, height: int, window_name: string, window_x := 0, w
 CWBackPixel :: cast(u64) 1 << 1;
 
 Basic :: #import "Basic";
+Posix :: #import "POSIX";
 Link :: #import "internal/window/x11-link";
 
 visual_for_config :: glXGetVisualFromFBConfig;
+
+// The properties window managers and automation read: the title as UTF-8 (`WM_NAME` holds Latin-1
+// only) and the process that owns the window.
+set_ewmh_properties :: (display: *Display, window: Window, title: string) {
+    XChangeProperty(display, window, XInternAtom(display, "_NET_WM_NAME", 0), XInternAtom(display, "UTF8_STRING", 0), 8, PropModeReplace, title.data, cast(s32) title.count);
+
+    pid := cast(u64) Posix.getpid();
+
+    XChangeProperty(display, window, XInternAtom(display, "_NET_WM_PID", 0), XA_CARDINAL, 32, PropModeReplace, cast(*u8) *pid, 1);
+}
