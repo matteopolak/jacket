@@ -703,6 +703,10 @@ impl Compiler {
             checked.push(id);
         }
 
+        // A procedure without a body (`#foreign`) has its parameters and library recorded from
+        // its signature, as a check of the whole program does.
+        self.ide_note_bodiless(procs_before);
+
         // The bodies the checks above queued are lowered now, as the end of a check does.
         while self.pr.body_queue.len() > queued {
             let Some(next) = self.pr.body_queue.pop() else {

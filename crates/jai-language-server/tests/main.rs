@@ -85,6 +85,8 @@ mod doc_comments;
 mod early_body_checks_in_build;
 #[path = "edit_corpus.rs"]
 mod edit_corpus;
+#[path = "edited_matches_fresh.rs"]
+mod edited_matches_fresh;
 #[path = "editor_audit.rs"]
 mod editor_audit;
 #[path = "editor_mode_waits.rs"]

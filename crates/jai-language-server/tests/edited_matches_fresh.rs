@@ -1,0 +1,154 @@
+//! A session edited into a text answers hover and definition exactly like a fresh session opened
+//! on that text, wherever the edit only moved the layout.
+use jai_language_server::{Range, Session, TextChange};
+use test_support::lsp::{open, position, uri};
+
+/// The byte offsets of the lines that get a blank line before them: every line that has code
+/// and does not follow a comment.
+fn blank_line_offsets(text: &str) -> Vec<usize> {
+    let mut at = Vec::new();
+    let mut offset = 0;
+    let mut previous = "";
+
+    for line in text.split_inclusive('\n') {
+        if offset > 0 && !line.trim().is_empty() && !previous.contains("//") {
+            at.push(offset);
+        }
+
+        if !line.trim().is_empty() {
+            previous = line;
+        }
+
+        offset += line.len();
+    }
+
+    at
+}
+
+fn word_starts(text: &str) -> Vec<usize> {
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let bytes = text.as_bytes();
+
+    (0..bytes.len())
+        .filter(|&i| {
+            word(bytes[i]) && (i == 0 || !word(bytes[i - 1])) && !bytes[i].is_ascii_digit()
+        })
+        .collect()
+}
+
+fn answers(s: &Session, text: &str) -> Vec<String> {
+    word_starts(text)
+        .into_iter()
+        .map(|i| {
+            let at = position(text, i);
+            let hover = s.hover(&uri(), at).unwrap().map(|h| h.contents.value);
+            let mut defs: Vec<_> = s
+                .definition(&uri(), at)
+                .unwrap()
+                .into_iter()
+                .map(|l| format!("{}:{}", l.range.start.line, l.range.start.character))
+                .collect();
+
+            defs.sort();
+            let end = text[i..]
+                .find(|c: char| !c.is_alphanumeric() && c != '_')
+                .map_or(text.len(), |n| i + n);
+
+            format!("{} at {:?}: {hover:?} {defs:?}", &text[i..end], at)
+        })
+        .collect()
+}
+
+/// Asks about `source`, edits it into a copy with blank lines in four requests (a request for
+/// something else after each), and returns the answers of the edited session and of a fresh one.
+fn edited_and_fresh(source: &str) -> (Vec<String>, Vec<String>) {
+    let mut edited = open(source);
+    let _ = answers(&edited, source);
+    let at = blank_line_offsets(source);
+    let mut current = source.to_owned();
+    let per = at.len().div_ceil(4).max(1);
+    let mut chunks: Vec<&[usize]> = at.chunks(per).collect();
+    let mut version = 1;
+
+    // Later lines first, so earlier offsets stay valid.
+    chunks.reverse();
+
+    for chunk in chunks {
+        let mut changes = Vec::new();
+
+        for &i in chunk.iter().rev() {
+            let place = position(&current, i);
+
+            current.insert(i, '\n');
+            changes.push(TextChange {
+                range: Some(Range {
+                    start: place,
+                    end: place,
+                }),
+                range_length: None,
+                text: "\n".into(),
+            });
+        }
+
+        version += 1;
+        edited.change(&uri(), version, &changes).unwrap();
+        let _ = edited.diagnostics(&uri());
+        let _ = edited.hover(&uri(), position(&current, current.len() / 2));
+    }
+
+    let fresh = open(&current);
+
+    (answers(&edited, &current), answers(&fresh, &current))
+}
+
+/// Every hover and definition of the edited session is the fresh session's.
+fn assert_same(source: &str) {
+    let (edited, fresh) = edited_and_fresh(source);
+    let differing: Vec<String> = edited
+        .iter()
+        .zip(&fresh)
+        .filter(|(e, f)| e != f)
+        .map(|(e, f)| format!("edited {e}\n  fresh {f}"))
+        .collect();
+
+    assert_eq!(edited.len(), fresh.len());
+    assert!(differing.is_empty(), "{}", differing.join("\n"));
+}
+
+/// A foreign procedure made again by an edit beside it has its parameters and library
+/// recorded as a check of the whole program records them.
+#[test]
+fn foreign_procedures_keep_their_parameters_and_library_after_blank_lines() {
+    assert_same(
+        "libc :: #system_library \"libc\";
+qsort :: (base: *void, count: u64, compare: (*void, *void) -> s32 #c_call) #foreign libc;
+
+by_value :: (a: *void, b: *void) -> s32 #c_call {
+    return 0;
+}
+
+main :: () {
+    xs := s32.[5, 3, 9];
+    qsort(xs.data, xs.count, by_value);
+}
+",
+    );
+}
+
+/// A procedure that names a library does not keep pointing at the library's old declaration
+/// when only that declaration is edited.
+#[test]
+fn a_library_declaration_edited_alone_is_found_by_the_foreign_procedures_naming_it() {
+    assert_same(
+        "#import \"Basic\";
+
+libc :: #system_library \"libc\";
+qsort :: (base: *void, count: u64) #foreign libc;
+
+main :: () {
+    xs := s32.[5, 3, 9, 1, 7];
+    qsort(xs.data, xs.count);
+}
+",
+    );
+}

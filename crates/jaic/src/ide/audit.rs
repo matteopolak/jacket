@@ -226,7 +226,7 @@ impl Compiler {
         }
 
         errors.extend(self.drain_bodies_lenient().map(|e| *e));
-        self.ide_note_bodiless();
+        self.ide_note_bodiless(0);
         let mut failed: Vec<_> = self
             .pr
             .lenient_failures_list()
@@ -247,9 +247,10 @@ impl Compiler {
 
     /// Procedures without a body (`#foreign`, `#elsewhere`, `#compiler`): no body declares
     /// their parameters, so their names are recorded from the signature, as is the library
-    /// `#foreign` names.
-    fn ide_note_bodiless(&mut self) {
-        let ids: Vec<ProcId> = self.pr.ids().collect();
+    /// `#foreign` names. Of the procedures from number `first` on: a declaration edit notes the
+    /// ones it made.
+    pub(super) fn ide_note_bodiless(&mut self, first: usize) {
+        let ids: Vec<ProcId> = self.pr.ids().skip(first).collect();
 
         for id in ids {
             if !self.ide_wants(self.proc(id).span.file) {
@@ -268,6 +269,10 @@ impl Compiler {
             if !self.ide_wants(span.file) {
                 continue;
             }
+
+            // What the signature reads is the signature's: an edit of the library's declaration
+            // makes it again.
+            let frame = self.ed.enter(Owner::Signature(id));
 
             if let Ok(sig) = self.signature(id, span) {
                 for (param, sp) in header.params.iter().zip(&sig.params) {
@@ -290,6 +295,8 @@ impl Compiler {
                     alias: None,
                 });
             }
+
+            self.ed.leave(frame);
         }
     }
 
