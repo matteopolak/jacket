@@ -58,7 +58,7 @@ mimalloc = ["dep:mimalloc", "jaic-native?/mimalloc"]
 
 [dev-dependencies]
 test-support = { path = "../test-support" }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 
 [lints]
 workspace = true

@@ -24,7 +24,7 @@ jaic = { path = "../jaic" }
 jacket-config = { path = "../jacket-config" }
 argdef = { path = "../argdef", optional = true }
 jaic-cli-args = { path = "../jaic-cli-args", optional = true }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 # The binary runs roots on several threads; the system allocator serialises them.
 mimalloc = { version = "=0.1.52", optional = true, default-features = false }
 

@@ -9,16 +9,6 @@ all-features = true
 version = 2
 # A yanked crate is an error: the lock file pins exact versions, so a yank is an actionable signal.
 yanked = "deny"
-ignore = [
-    # serde_json reads the private `RawValue` key only with its `raw_value` feature, which nothing
-    # here enables. The fix (1.0.157) is not 14 days old yet (tools/ci/check_dependency_age.py); update
-    # serde_json and drop these entries once it is.
-    "RUSTSEC-2026-0649",
-    "RUSTSEC-2026-0650",
-    # A bool-keyed map read from JSON text: nothing here deserializes into one. Fixed in 1.0.156,
-    # which is not 14 days old yet either.
-    "RUSTSEC-2026-0659",
-]
 
 [licenses]
 version = 2
