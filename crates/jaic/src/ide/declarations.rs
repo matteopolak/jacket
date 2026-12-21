@@ -863,6 +863,11 @@ impl Compiler {
             return None;
         };
         let span = decl.span;
+
+        // A declaration the compile made for itself (a parameter baked into an instance) is
+        // written in no file: the instance that holds it is made again, not it.
+        self.src.sources.try_get(span.file)?;
+
         let origin = self.ide_origin_file(span.file);
 
         if redone.contains(&span) {

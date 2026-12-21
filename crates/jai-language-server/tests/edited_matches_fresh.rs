@@ -9,10 +9,16 @@ fn blank_line_offsets(text: &str) -> Vec<usize> {
     let mut at = Vec::new();
     let mut offset = 0;
     let mut previous = "";
+    let mut candidates = 0;
 
     for line in text.split_inclusive('\n') {
         if offset > 0 && !line.trim().is_empty() && !previous.contains("//") {
-            at.push(offset);
+            candidates += 1;
+
+            // Every third, as a layout change that leaves most lines alone.
+            if candidates % 3 == 1 {
+                at.push(offset);
+            }
         }
 
         if !line.trim().is_empty() {
@@ -168,4 +174,28 @@ main :: () {
 }
 ",
     );
+}
+
+/// A parameter baked into an instance is declared in no file: editing a declaration the
+/// instance reads does not try to make it again from its text.
+#[test]
+fn editing_beside_a_baked_instance_does_not_remake_its_parameter() {
+    let (edited, fresh) = edited_and_fresh(
+        "
+stub :: ($$x: int) -> bool {
+    return is_constant(x);
+}
+sum :: ($$n: int, k: int) -> int {
+    assert(!stub(v));
+    assert(sum(3, 4) == 7);
+    p5 :: #procedure_of_call stub(v + 1);
+    assert(p1 == p4);
+    assert(p1 != p2);
+    assert(p3 == p5);
+    print(\"ok\n\");
+}
+",
+    );
+
+    assert_eq!(edited.len(), fresh.len());
 }
