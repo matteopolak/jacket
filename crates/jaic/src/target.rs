@@ -294,43 +294,45 @@ pub fn data_layouts() -> &'static [DataLayout] {
     static LAYOUTS: std::sync::OnceLock<Vec<DataLayout>> = std::sync::OnceLock::new();
 
     LAYOUTS.get_or_init(|| {
-        let oses = [
-            TargetOs::Windows,
-            TargetOs::Linux,
-            TargetOs::MacOS,
-            TargetOs::Wasm,
-            TargetOs::Android,
-            TargetOs::None,
-        ];
-        let cpus = [
-            TargetCpu::X64,
-            TargetCpu::Arm64,
-            TargetCpu::X86,
-            TargetCpu::S390x,
-            TargetCpu::PowerPc64,
-            TargetCpu::Arm,
-            TargetCpu::Avr,
-            TargetCpu::Wasm,
-        ];
-        let mut layouts: Vec<DataLayout> = Vec::new();
+        crate::placement::long_lived(|| {
+            let oses = [
+                TargetOs::Windows,
+                TargetOs::Linux,
+                TargetOs::MacOS,
+                TargetOs::Wasm,
+                TargetOs::Android,
+                TargetOs::None,
+            ];
+            let cpus = [
+                TargetCpu::X64,
+                TargetCpu::Arm64,
+                TargetCpu::X86,
+                TargetCpu::S390x,
+                TargetCpu::PowerPc64,
+                TargetCpu::Arm,
+                TargetCpu::Avr,
+                TargetCpu::Wasm,
+            ];
+            let mut layouts: Vec<DataLayout> = Vec::new();
 
-        for os in oses {
-            for cpu in cpus {
-                for memory32 in [false, true] {
-                    let mut target = Target::new(os, cpu);
+            for os in oses {
+                for cpu in cpus {
+                    for memory32 in [false, true] {
+                        let mut target = Target::new(os, cpu);
 
-                    target.memory32 = memory32;
+                        target.memory32 = memory32;
 
-                    let layout = target.data_layout();
+                        let layout = target.data_layout();
 
-                    if !layouts.contains(&layout) {
-                        layouts.push(layout);
+                        if !layouts.contains(&layout) {
+                            layouts.push(layout);
+                        }
                     }
                 }
             }
-        }
 
-        layouts
+            layouts
+        })
     })
 }
 

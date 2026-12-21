@@ -254,11 +254,12 @@ impl Compiler {
         let Some(cache) = self.options.unit_cache.clone() else {
             return;
         };
-        let Some(stored) = values
-            .iter()
-            .map(StoredValue::of_value)
-            .collect::<Option<Vec<_>>>()
-        else {
+        let Some(stored) = crate::placement::long_lived(|| {
+            values
+                .iter()
+                .map(StoredValue::of_value)
+                .collect::<Option<Vec<_>>>()
+        }) else {
             return;
         };
         let Some((key, run)) = self.ide_run_key(span) else {

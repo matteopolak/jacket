@@ -195,7 +195,8 @@ impl Compiler {
                 *left -= size;
             }
 
-            match self.export_records(module, complete) {
+            // Kept for the compiles that follow: made apart from this compile's own memory.
+            match crate::placement::long_lived(|| self.export_records(module, complete)) {
                 Ok(records) => {
                     cache.put(&at, epoch, std::sync::Arc::new(records));
                     self.count_use(|u| u.built += 1);

@@ -186,7 +186,10 @@ impl Table {
 
     fn grow(&mut self) {
         let capacity = (self.entries.len() * 2).max(64);
-        let old = std::mem::replace(&mut self.entries, vec![Entry::FREE; capacity]);
+        let old = std::mem::replace(
+            &mut self.entries,
+            crate::placement::long_lived(|| vec![Entry::FREE; capacity]),
+        );
 
         for entry in old.into_iter().filter(|entry| entry.sym.0 != FREE) {
             self.place(entry);
@@ -286,6 +289,13 @@ fn global(hash: u64, text: &str) -> Entry {
         return entry;
     }
 
+    // The table lives as long as the process: a spelling is never made among a compile's own
+    // blocks (see `placement`).
+    crate::placement::long_lived(|| new_spelling(&mut shard, hash, text))
+}
+
+/// Adds `text`, which the shard does not know, to the table.
+fn new_spelling(shard: &mut Shard, hash: u64, text: &str) -> Entry {
     let spelling = shard.spellings.keep(text);
     let mut gap = 0;
 

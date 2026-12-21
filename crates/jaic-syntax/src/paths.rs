@@ -256,7 +256,11 @@ impl CanonCache {
             map.clear();
         }
 
-        map.insert(path.to_path_buf(), found);
+        // The cache outlives the compile asking: the entry and the table's growth are made
+        // apart from the compile's own blocks (see `placement`).
+        crate::placement::long_lived(|| {
+            map.insert(path.to_path_buf(), found.clone());
+        });
     }
 }
 

@@ -87,7 +87,7 @@ impl Compiler {
         epoch: u64,
     ) {
         let tainted = self.pr.effects.last().is_some_and(|log| log.tainted);
-        let stored = self.effects_end(id, lowered && !tainted);
+        let stored = crate::placement::long_lived(|| self.effects_end(id, lowered && !tainted));
 
         // A body that failed is checked again, as it may succeed later.
         if !lowered {

@@ -202,7 +202,8 @@ impl DeferredBody {
     }
 
     pub(crate) fn parsed(&self) -> &ParsedBody {
-        self.parsed.get_or_init(|| self.parse())
+        self.parsed
+            .get_or_init(|| crate::placement::long_lived(|| self.parse()))
     }
 
     pub(crate) fn parsed_mut(&mut self) -> &mut ParsedBody {
@@ -328,7 +329,8 @@ impl DeferredValue {
     }
 
     pub(crate) fn parsed(&self) -> &ParsedValue {
-        self.parsed.get_or_init(|| Box::new(self.parse()))
+        self.parsed
+            .get_or_init(|| crate::placement::long_lived(|| Box::new(self.parse())))
     }
 
     pub(crate) fn parsed_mut(&mut self) -> &mut ParsedValue {

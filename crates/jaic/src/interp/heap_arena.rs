@@ -119,7 +119,9 @@ impl Arena {
     pub(crate) fn shared() -> Option<Arc<Arena>> {
         static SHARED: std::sync::OnceLock<Option<Arc<Arena>>> = std::sync::OnceLock::new();
 
-        SHARED.get_or_init(Arena::new).clone()
+        SHARED
+            .get_or_init(|| crate::placement::long_lived(Arena::new))
+            .clone()
     }
 
     fn new() -> Option<Arc<Arena>> {

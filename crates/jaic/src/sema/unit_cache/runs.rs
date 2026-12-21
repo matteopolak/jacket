@@ -159,7 +159,8 @@ impl Compiler {
         let Some(cache) = self.options.unit_cache.clone() else {
             return;
         };
-        let stored: Option<Vec<StoredValue>> = values.iter().map(StoredValue::of_value).collect();
+        let stored: Option<Vec<StoredValue>> =
+            crate::placement::long_lived(|| values.iter().map(StoredValue::of_value).collect());
         let kept = stored
             .filter(|_| self.run_only_computed(mark))
             .map(Arc::new);
@@ -590,7 +591,7 @@ impl Compiler {
         let Some(cache) = self.options.unit_cache.clone() else {
             return;
         };
-        let answer = self.modify_answer(result, what);
+        let answer = crate::placement::long_lived(|| self.modify_answer(result, what));
 
         match slot {
             ModifySlot::Missing(key, epoch) => {

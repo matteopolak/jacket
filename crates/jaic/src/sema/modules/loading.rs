@@ -32,10 +32,12 @@ impl Compiler {
         }
 
         // `from_utf8` checks a word at a time; the lossy form walks every byte.
-        let text: Arc<str> = match std::str::from_utf8(&bytes) {
+        // The parse trees kept for later compiles refer to this text (library bodies are parsed
+        // from it on first use), so it is not made among this compile's own blocks.
+        let text: Arc<str> = crate::placement::long_lived(|| match std::str::from_utf8(&bytes) {
             Ok(text) => text.into(),
             Err(_) => String::from_utf8_lossy(&bytes).into(),
-        };
+        });
         let file = self.src.sources.add(path, text);
         let source = self.src.sources.get(file);
 

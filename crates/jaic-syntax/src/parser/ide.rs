@@ -640,11 +640,16 @@ impl ParseReuse {
         lines: &crate::source::LineIndex,
     ) {
         if text.as_bytes() == bytes {
+            // Kept for the compiles after this one: not made among its own blocks. The text was
+            // read long-lived (`read_source`), so it is shared, not copied.
+            let lines = crate::placement::long_lived(|| lines.clone());
+            let text = text.clone();
+
             self.sources.insert(
                 path.to_path_buf(),
                 KeptSource {
-                    text: text.clone(),
-                    lines: lines.clone(),
+                    text,
+                    lines,
                     used: compile,
                 },
             );
@@ -687,10 +692,12 @@ impl ParseReuse {
         let key = (path.to_path_buf(), file, platform);
 
         if self.kept.get(&key).is_none_or(|kept| kept.used != compile) {
+            let text = crate::placement::long_lived(|| std::sync::Arc::<str>::from(&**text));
+
             self.kept.insert(
                 key,
                 KeptParse {
-                    text: text.clone(),
+                    text,
                     parse: parse.clone(),
                     used: compile,
                 },
@@ -713,7 +720,7 @@ impl ParseReuse {
             return kept;
         }
 
-        let parse = parse_shared(file, platform, text);
+        let parse = crate::placement::long_lived(|| parse_shared(file, platform, text));
 
         self.store(compile, path, file, platform, text, &parse);
         parse
@@ -785,7 +792,8 @@ impl SharedParseReuse {
         text: &std::sync::Arc<str>,
         lines: &crate::source::LineIndex,
     ) {
-        self.lock().keep_source(compile, path, bytes, text, lines);
+        // The maps outlive the compile: they grow among long-lived blocks.
+        crate::placement::long_lived(|| self.lock().keep_source(compile, path, bytes, text, lines));
     }
 
     /// See [`ParseReuse::parse`].
@@ -801,10 +809,12 @@ impl SharedParseReuse {
             return kept;
         }
 
-        let parse = parse_shared(file, platform, text);
+        let parse = crate::placement::long_lived(|| parse_shared(file, platform, text));
 
-        self.lock()
-            .store(compile, path, file, platform, text, &parse);
+        crate::placement::long_lived(|| {
+            self.lock()
+                .store(compile, path, file, platform, text, &parse);
+        });
         parse
     }
 }
