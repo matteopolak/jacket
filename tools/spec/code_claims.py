@@ -38,11 +38,11 @@ import json
 import subprocess
 import sys
 import tempfile
-import tomllib
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.repo import ROOT
+import tomllib
 
 EVIDENCE = Path(__file__).with_name("code_evidence.toml")
 KEYS = ROOT / "docs/sources/keys.json"
