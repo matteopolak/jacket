@@ -1135,7 +1135,7 @@ impl Parser<'_> {
             let scope = if self.at(P::LParen)
                 && self.span().start == self.prev_span().end
                 && self.matching_paren(0).is_some_and(|close| {
-                    self.reach(close + 1);
+                    self.ensure(close + 1 - self.pos);
 
                     !matches!(self.tok_at(close + 1 - self.pos), Tok::Punct(P::Semi))
                 }) {

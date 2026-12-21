@@ -111,8 +111,7 @@ impl Parser<'_> {
             return false;
         };
 
-        self.reach(close + 1);
-        self.mark_read(close + 1);
+        self.ensure(close + 1 - self.pos);
 
         let after = &self.toks[(close + 1).min(self.toks.len() - 1)].tok;
 
@@ -478,8 +477,7 @@ impl Parser<'_> {
     pub(super) fn parse_param_type(&mut self) -> PResult<Expr> {
         if self.at(P::LParen) && !self.paren_starts_header(0) {
             let closes_type = self.matching_paren(0).is_some_and(|close| {
-                self.reach(close + 1);
-                self.mark_read(close + 1);
+                self.ensure(close + 1 - self.pos);
 
                 matches!(
                     self.toks[close + 1].tok,
@@ -727,8 +725,7 @@ impl Parser<'_> {
             return false;
         };
 
-        self.reach(close + 1);
-        self.mark_read(close + 1);
+        self.ensure(close + 1 - self.pos);
 
         !matches!(
             self.toks[(close + 1).min(self.toks.len() - 1)].tok,

@@ -605,3 +605,11 @@ fn a_return_of_named_values_in_parentheses_notes_the_token_after_them() {
 
     assert_eq!(file.stmts.len(), 1);
 }
+
+#[test]
+fn a_defer_pop_scope_notes_the_token_after_its_parentheses() {
+    let text = "run :: () {\n    push_context,defer_pop(scope_a + scope_b + scope_c) context;\n}\n";
+    let file = crate::parser::parse_file_ide(FileId(0), text).file;
+
+    assert_eq!(file.stmts.len(), 1);
+}
