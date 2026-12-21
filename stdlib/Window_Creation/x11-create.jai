@@ -102,5 +102,4 @@ CWBackPixel :: cast(u64) 1 << 1;
 Basic :: #import "Basic";
 Link :: #import "internal/window/x11-link";
 
-glx_native :: #library,system "GLX"; @native(external)
-visual_for_config :: (display: *Display, config: GLXFBConfig) -> *XVisualInfo #foreign glx_native "glXGetVisualFromFBConfig";
+visual_for_config :: glXGetVisualFromFBConfig;

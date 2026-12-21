@@ -252,9 +252,8 @@ Lifecycle :: #import "internal/window/lifecycle";
     X :: #import "X11";
     Link :: #import "internal/window/x11-link";
 
-    native_glx :: #library,system "GLX"; @native(external)
-    current_display :: () -> *X.Display #foreign native_glx "glXGetCurrentDisplay";
-    current_drawable :: () -> X.GLXDrawable #foreign native_glx "glXGetCurrentDrawable";
+    current_display :: X.glXGetCurrentDisplay;
+    current_drawable :: X.glXGetCurrentDrawable;
 }
 
 #if OS == .WINDOWS {

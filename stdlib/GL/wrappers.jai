@@ -480,10 +480,9 @@ binding_context_failure :: () {
     Window_Type :: WT.Window_Type;
     GLXContext :: X.GLXContext;
     GLXFBConfig :: X.GLXFBConfig;
-    binding_glx_lib :: #library,system "GLX"; @native(external)
-    binding_glx_visual :: (display: *X.Display, config: X.GLXFBConfig) -> *X.XVisualInfo #foreign binding_glx_lib "glXGetVisualFromFBConfig";
-    binding_glx_extensions :: (display: *X.Display, screen: s32) -> *u8 #foreign binding_glx_lib "glXQueryExtensionsString";
-    binding_glx_version :: (display: *X.Display, major: *s32, minor: *s32) -> s32 #foreign binding_glx_lib "glXQueryVersion";
+    binding_glx_visual :: X.glXGetVisualFromFBConfig;
+    binding_glx_extensions :: X.glXQueryExtensionsString;
+    binding_glx_version :: X.glXQueryVersion;
 
     Binding_GLX_Create :: #type (display: *X.Display, config: X.GLXFBConfig,
                                 share: X.GLXContext, direct: s32, options: *s32) -> X.GLXContext #c_call;
@@ -542,7 +541,9 @@ binding_debug_message :: (source: GLenum, type: GLenum, id: GLuint, severity: GL
 }
 
 #if OS == .MACOS {
-    binding_dlsym :: (handle: *void, name: *u8) -> *void #foreign libc "dlsym";
+    Posix_Dynamic_Loading :: #import "internal/bindings/posix/dynamic-loading";
+
+    binding_dlsym :: Posix_Dynamic_Loading.dlsym;
 }
 
 binding_starts_with :: (text: string, prefix: string) -> bool {
