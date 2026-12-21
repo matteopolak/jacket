@@ -63,12 +63,12 @@ env:
   MESA_SHA256_X64: d1b713ca2a7fba47a50c058099f13c435ddb76a16a422c334e4d787f9755a31d
   MESA_SHA256_ARM64: e7df75398d50e07a68bbffa5cff2ece4c85e5f8ef8bda497f560dd04fe60cbbd
   GALLIUM_DRIVER: llvmpipe
-# A newer push (to main or a pull request) cancels the older run there, so only the latest commit
-# is checked. Nightly and manual runs each get their own group and are never cancelled by a push.
+# A newer push to a pull request or branch cancels the older run there, so only its latest commit is
+# checked. Every push to main gets its own run that finishes, so each commit on main has results.
+# Nightly and manual runs also get their own group.
 concurrency:
-  group: ${{ github.workflow }}-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
-  # A push to main finishes its run; a newer push waits instead of cancelling it, so main gets complete results.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref != 'refs/heads/main')) && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   changes:
     # Which of the path-gated jobs below run (tools/ci/ci_changes.py lists the paths).
