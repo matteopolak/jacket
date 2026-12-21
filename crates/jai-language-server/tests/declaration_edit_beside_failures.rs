@@ -133,3 +133,33 @@ fn a_declaration_a_procedure_with_a_bad_signature_names_is_replaced_in_place() {
         fresh_errors("bad-signature-declared", &declared)
     );
 }
+
+#[test]
+fn the_help_of_the_first_errors_is_the_same_after_an_edit_in_place_as_in_a_fresh_session() {
+    // More errors than get help, the first procedure's among them: an edit that replaces it
+    // finds its error after the others, which must not take its help away.
+    let mut text = String::from(
+        "#import \"Basic\";\ntarget :: (a: s64) -> s64 { return a; }\nfirst :: () {\n    target(1);\n    trim(\"first\");\n}\n",
+    );
+
+    for n in 0..60 {
+        text.push_str(&format!("other_{n} :: () {{\n    trim(\"{n}\");\n}}\n"));
+    }
+
+    text.push_str("main :: () {\n    first();\n}\n");
+
+    let (mut s, uri, text, compiled) = opened("help-order", &text, "a; }", "a + 1; }");
+    let edited = text.replace("trim(\"first\")", "trim(\"again\")");
+
+    replace(&mut s, &uri, 3, &edited);
+    assert_eq!(
+        check_errors(&s, &uri),
+        fresh_errors("help-order-fresh", &edited)
+    );
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+}

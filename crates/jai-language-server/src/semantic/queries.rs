@@ -569,12 +569,38 @@ impl Analysis {
         if self.enriched.is_none() {
             // The render-time help (similar names, the imports that declare a name) of the
             // first errors: working out each one reads the standard library.
+            // The first by place in the text, not by the order the compile found them in: an
+            // edit made in place finds them in another order than a check of the program does.
+            let mut by_place: Vec<usize> = (0..self.errors.len()).collect();
+
+            by_place.sort_by_cached_key(|&i| {
+                let e = &self.errors[i];
+                let span = self.doc_span(e.span).unwrap_or(e.span);
+
+                (
+                    self.compiler
+                        .src
+                        .sources
+                        .try_get(span.file)
+                        .map_or_else(String::new, |f| f.path.to_string()),
+                    span.start,
+                    span.end,
+                    e.message.clone(),
+                )
+            });
+
+            let mut rank = vec![0; self.errors.len()];
+
+            for (place, &i) in by_place.iter().enumerate() {
+                rank[i] = place;
+            }
+
             let errors = self
                 .errors
                 .iter()
                 .enumerate()
                 .map(|(i, e)| {
-                    let wanted = i < ENRICHED_ERRORS;
+                    let wanted = rank[i] < ENRICHED_ERRORS;
 
                     wanted
                         .then(|| self.suggestion(e))
