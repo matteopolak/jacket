@@ -2,6 +2,11 @@
 // second run equals the first. Prints "ok" and the number of files.
 //
 //     jaic stdlib/Extensions/Jai_Format/tests/stdlib-idempotent.jai -exe target/stdlib-idempotent
+//
+// Compiled only: the result does not depend on how jaifmt runs, and interpreting it over
+// the whole library takes minutes.
+
+// test: native_only
 
 #import "Basic";
 #import "String";
