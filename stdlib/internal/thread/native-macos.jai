@@ -3,7 +3,7 @@
 
 #scope_file
 Types :: #import "internal/bindings/posix/types";
-Mach :: #import "internal/bindings/posix/mach";
+Mach :: #import "internal/bindings/posix/mach_semaphore";
 Threads :: #import "internal/bindings/posix/threads";
 
 #scope_export

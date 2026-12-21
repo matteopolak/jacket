@@ -27,4 +27,5 @@ using Posix_Text :: #import "internal/bindings/posix/text";
 using Posix_Files :: #import "internal/bindings/posix/files";
 using Posix_Syscalls :: #import "internal/bindings/posix/syscalls";
 using Posix_Mach :: #import "internal/bindings/posix/mach";
+using Posix_Mach_Semaphore :: #import "internal/bindings/posix/mach_semaphore";
 using Posix_System :: #import "internal/bindings/posix/system";

@@ -164,6 +164,7 @@ The `POSIX` declarations of every system are written as parts, one module each b
 | `files` | `unistd.h`, `fcntl.h`, `sys/stat.h`, `dirent.h`, `stdio.h`, `sys/statvfs.h`, `sys/uio.h` |
 | `syscalls` | `sys/syscall.h` and the kernel's `asm/unistd`: the `SYS_` and `__NR_` system call numbers, which only code that makes raw system calls imports |
 | `platform` | placed by name, not by header: `sysctlbyname`, `getauxval`, `getentropy`, `_NSGetExecutablePath` and `_NSGetEnviron`, so `Extensions/SIMD`, `Process`, `System` and the system random generator do not parse `system` for them |
+| `mach_semaphore` | macOS and iOS: placed by name, `semaphore_create`, `semaphore_destroy`, `SYNC_POLICY_FIFO` and `mach_task_self_`, so `Thread` does not parse `mach` for its semaphores |
 | `mach` | macOS only: the `mach/` headers and `malloc/` |
 | `system` | every other header: `elf.h`, `link.h`, `sys/mount.h`, `libproc.h`, `sys/kdebug.h`, `sys/sysctl.h`, `availability.h` |
 

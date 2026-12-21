@@ -365,5 +365,5 @@ monotonic_milliseconds :: () -> s64, bool #no_context {
 
 #scope_file
 #if OS == .MACOS || OS == .IOS {
-    Mach :: #import "internal/bindings/posix/mach";
+    Mach :: #import "internal/bindings/posix/mach_semaphore";
 }

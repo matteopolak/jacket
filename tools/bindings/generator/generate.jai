@@ -290,6 +290,9 @@ POSIX_PARTS :: Output_Group.[
     // features (`sysctlbyname`, `getauxval`), the random bytes (`getentropy`) and the executable path and environment block on
     // Apple systems. They are placed by name, so those modules do not parse the whole of `system` and `files` for them.
     .{ name = "platform", names = .["sysctlbyname", "getauxval", "getentropy", "_NSGetExecutablePath", "_NSGetEnviron"] },
+    // The Mach semaphores that `Thread` makes its semaphores from, and the task they belong to. Placed by name, so a program that
+    // starts a thread does not parse the whole `mach` part (about 600 KB) for them.
+    .{ name = "mach_semaphore", names = .["semaphore_create", "semaphore_destroy", "SYNC_POLICY_FIFO", "mach_task_self_"] },
     .{ name = "errno", paths = .[
         "/errno.h", "/bits/errno", "/asm/errno", "/asm-generic/errno", "/linux/errno", "/sys/errno.h",
         "/_errno", "/sys/_types/_errno_t",

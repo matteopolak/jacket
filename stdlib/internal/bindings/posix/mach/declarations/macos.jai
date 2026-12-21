@@ -10,6 +10,7 @@ libc :: #library,system "c"; @native(external)
 
 #scope_export
 
+using Posix_Mach_semaphore :: #import "internal/bindings/posix/mach_semaphore";
 using Posix_Process :: #import "internal/bindings/posix/process";
 using Posix_Types :: #import "internal/bindings/posix/types";
 
@@ -2767,8 +2768,6 @@ NAME_SERVER_SLOT :: 0x0;
 ENVIRONMENT_SLOT :: 1;
 SERVICE_SLOT :: 2;
 MACH_PORTS_SLOTS_USED :: 3;
-// These options define the wait ordering of the synchronizers
-SYNC_POLICY_FIFO :: 0x0;
 SYNC_POLICY_FIXED_PRIORITY :: 0x1;
 SYNC_POLICY_REVERSED :: 0x2;
 SYNC_POLICY_ORDER_MASK :: 0x3;
@@ -4062,7 +4061,6 @@ dyld_kernel_image_info_array_t :: *dyld_kernel_image_info_t;
 mach_host_self :: () -> mach_port_t #c_call #foreign libc;
 mach_thread_self :: () -> mach_port_t #c_call #foreign libc;
 host_page_size :: (unknown0: host_t, unknown1: *vm_size_t) -> kern_return_t #c_call #foreign libc;
-mach_task_self_: mach_port_t #elsewhere libc;
 clock_sleep_trap :: (clock_name: mach_port_name_t, sleep_type: sleep_type_t, sleep_sec: s32, sleep_nsec: s32, wakeup_time: *mach_timespec_t) -> kern_return_t #c_call #foreign libc;
 _kernelrpc_mach_vm_allocate_trap :: (target: mach_port_name_t, addr: *mach_vm_offset_t, size: mach_vm_size_t, flags: s32) -> kern_return_t #c_call #foreign libc;
 _kernelrpc_mach_vm_deallocate_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t) -> kern_return_t #c_call #foreign libc;
@@ -5124,8 +5122,6 @@ task_get_exception_ports :: (task: task_t, exception_mask: exception_mask_t, mas
 task_swap_exception_ports :: (task: task_t, exception_mask: exception_mask_t, new_port: mach_port_t, behavior: exception_behavior_t, new_flavor: thread_state_flavor_t, masks: exception_mask_array_t, masksCnt: *mach_msg_type_number_t, old_handlers: exception_handler_array_t, old_behaviors: exception_behavior_array_t, old_flavors: exception_flavor_array_t) -> kern_return_t #c_call #foreign libc;
 lock_set_create :: (task: task_t, new_lock_set: *lock_set_t, n_ulocks: s32, policy: s32) -> kern_return_t #c_call #foreign libc;
 lock_set_destroy :: (task: task_t, lock_set: lock_set_t) -> kern_return_t #c_call #foreign libc;
-semaphore_create :: (task: task_t, semaphore: *semaphore_t, policy: s32, value: s32) -> kern_return_t #c_call #foreign libc;
-semaphore_destroy :: (task: task_t, semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
 task_policy_set :: (task: task_policy_set_t, flavor: task_policy_flavor_t, policy_info: task_policy_t, policy_infoCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 task_sample :: (task: task_t, reply: mach_port_t) -> kern_return_t #c_call #foreign libc;
 task_set_emulation :: (target_port: task_t, routine_entry_pt: vm_address_t, routine_number: s32) -> kern_return_t #c_call #foreign libc;

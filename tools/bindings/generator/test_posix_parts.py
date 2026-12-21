@@ -9,7 +9,7 @@ PARTS = STDLIB / "internal/bindings/posix"
 IMPORT = re.compile(r'^\s*(?:#if [^{]*? |else )?(\w+) :: #import "internal/bindings/posix/([\w-]+)";', re.M)
 # The parts of the declarations that the code every program loads may import: the rest is parsed only by the
 # programs that name it.
-ALWAYS_LOADED_PARTS = {"errno", "files", "mach", "memory", "threads", "time", "types"}
+ALWAYS_LOADED_PARTS = {"errno", "files", "mach_semaphore", "memory", "threads", "time", "types"}
 ALWAYS_LOADED = [
     "Basic",
     "Shared_Memory_Channel",
@@ -85,6 +85,19 @@ class PosixParts(unittest.TestCase):
         for name in ["sysctlbyname", "getauxval", "getentropy", "_NSGetExecutablePath", "_NSGetEnviron"]:
             with self.subTest(name=name):
                 self.assertNotIn(f'"{name}"', text)
+
+    def test_the_mach_semaphore_part_holds_what_the_thread_module_calls(self):
+        for system in ("macos", "ios"):
+            text = (PARTS / "mach_semaphore/declarations" / f"{system}.jai").read_text(encoding="utf-8")
+            for name in ("semaphore_create", "semaphore_destroy", "SYNC_POLICY_FIFO", "mach_task_self_"):
+                with self.subTest(system=system, name=name):
+                    self.assertRegex(text, rf"(?m)^{name}(?: ::|:)")
+
+    def test_the_thread_module_imports_the_mach_semaphore_part_and_not_the_whole_mach_part(self):
+        for file in [STDLIB / "internal/thread/native-macos.jai", STDLIB / "internal/thread/synchronization.jai"]:
+            text = file.read_text(encoding="utf-8")
+            with self.subTest(file=str(file.relative_to(ROOT))):
+                self.assertNotIn('"internal/bindings/posix/mach"', text)
 
     def test_the_modules_that_query_the_platform_import_its_part_and_not_system(self):
         for file in [
