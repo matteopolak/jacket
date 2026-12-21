@@ -68,7 +68,7 @@ def main(argv):
     args = parser.parse_args(argv)
     flags = args.flags[1:] if args.flags[:1] == ["--"] else args.flags
     cargo_flags, test_flags = (flags[: flags.index("--")], flags[flags.index("--") + 1 :]) if "--" in flags else (flags, [])
-    metadata = json.loads(subprocess.run(["cargo", "metadata", "--no-deps", "--format-version", "1"], check=True, capture_output=True, text=True).stdout)
+    metadata = json.loads(subprocess.run(["cargo", "metadata", "--no-deps", "--format-version", "1"], check=True, capture_output=True, text=True, encoding="utf-8").stdout)
     first_failure = 0
 
     def record(code):
@@ -91,6 +91,7 @@ def main(argv):
         check=False,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
 
     if listing.returncode != 0:

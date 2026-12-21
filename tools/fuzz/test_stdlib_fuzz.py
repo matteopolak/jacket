@@ -57,7 +57,7 @@ class EngineRoundsTests(unittest.TestCase):
             def run(remaining):
                 seen.append(remaining)
                 if len(seen) == 1:
-                    (artifacts / 'crash-1').write_text('x')
+                    (artifacts / 'crash-1').write_text('x', encoding='utf-8')
                 return f'round {len(seen)}'
 
             now = iter([0.0, 0.0, 10.0])
@@ -72,7 +72,7 @@ class EngineRoundsTests(unittest.TestCase):
             artifacts = Path(tmp)
 
             def run(remaining):
-                (artifacts / f'crash-{remaining}').write_text('x')
+                (artifacts / f'crash-{remaining}').write_text('x', encoding='utf-8')
                 return ''
 
             now = iter([0.0, 0.0, 59.5])
