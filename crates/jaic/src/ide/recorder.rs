@@ -90,6 +90,10 @@ pub(crate) trait Recorder {
         error: &crate::diagnostics::Diagnostic,
     );
 
+    /// The declaration `id` is resolved again after it failed: what the failed try recorded
+    /// (`entity_failed`) is taken back, and the new try records its own.
+    fn entity_retrying(&mut self, id: crate::sema::scope::EntityId);
+
     /// The running unit asks whether the parameter of `proc` whose type is written at `span`
     /// takes code: `true` when no unit that is still there asked before, so the question has to
     /// be worked out for its facts. Never when nothing is recorded.

@@ -272,7 +272,16 @@ impl Recorder for Editor {
 
             if !known {
                 facts.errors.push(Owner::Entity(id), error.clone());
+                facts.failed_entities.insert(id);
             }
+        }
+    }
+
+    fn entity_retrying(&mut self, id: crate::sema::scope::EntityId) {
+        if let Some(facts) = &mut self.facts
+            && facts.failed_entities.remove(&id)
+        {
+            facts.errors.retract(Owner::Entity(id));
         }
     }
 

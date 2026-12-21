@@ -253,6 +253,9 @@ pub struct IdeFacts {
     /// (`Compiler::release_lowered_code`), by whatever was being checked: a body, or a
     /// declaration or struct instance it reached for the first time.
     pub(crate) closed_calls: u64,
+    /// The declarations whose failed try left an error, to take back when they are resolved
+    /// again (`Recorder::entity_retrying`).
+    pub(crate) failed_entities: HashSet<EntityId>,
     /// The compiled functions that compile-time code could have executed: what each run's entry
     /// reaches by calls and by the procedure values its data holds.
     pub(crate) ran_funcs: HashSet<crate::ir::FuncId>,

@@ -90,6 +90,7 @@ impl Compiler {
         }
 
         self.entity_mut(id).state = EntityState::Resolving;
+        self.ed.entity_retrying(id);
         let traps = self.ct.traps;
 
         self.epochs.resolving_depth += 1;

@@ -185,6 +185,8 @@ mod loaded_fragments;
 mod long_polymorph_names;
 #[path = "macro_overflow_hang.rs"]
 mod macro_overflow_hang;
+#[path = "mapped_import_names.rs"]
+mod mapped_import_names;
 #[path = "member_completion_receivers.rs"]
 mod member_completion_receivers;
 #[path = "members.rs"]
