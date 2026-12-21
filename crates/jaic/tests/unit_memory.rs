@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use jaic::sema::FileSystem;
 use jaic::sema::unit_cache::{UnitCache, UnitUses, export_unit_with, loaded_units};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
+use jaic::target::TargetOs;
 
 /// The real files, in a library state that the test changes by hand, as an editor's would.
 struct Epoch(AtomicU64);
@@ -61,21 +62,23 @@ struct Run {
 fn run(fs: &Arc<Epoch>, cache: &Arc<UnitCache>, dir: &Path) -> Run {
     let stdlib = test_support::repo::root().join("stdlib");
 
-    run_in(fs, cache, dir, &stdlib, PROGRAM)
+    run_in(fs, cache, dir, &stdlib, PROGRAM, None)
 }
 
-/// [`run`] for `program` and the library found at `stdlib`.
+/// [`run`] for `program` and the library found at `stdlib`, checked for `os` or this machine's.
 fn run_in(
     fs: &Arc<Epoch>,
     cache: &Arc<UnitCache>,
     dir: &Path,
     stdlib: &Path,
     program: &str,
+    os: Option<TargetOs>,
 ) -> Run {
     let entry = dir.join("program.jai");
     let stdlib = stdlib.to_path_buf();
     let mut options = Options::host();
 
+    jaic::target::select_os_cpu(&mut options, os, None);
     std::fs::write(&entry, program).unwrap();
     // The library is found first, and the repository's stands behind it for what it does not hold.
     options.import_paths = vec![stdlib.clone(), test_support::repo::root().join("stdlib")];
@@ -180,46 +183,64 @@ fn units_made_from_the_compile_that_declared_them_are_those_a_compile_of_each_ma
     assert!(compared > 5, "{compared} units compared");
 }
 
-#[test]
-fn a_procedure_with_a_plain_header_and_a_body_is_kept_as_a_stub() {
+/// How many declarations of the library units a compile for `os` kept have a stub, and the files
+/// of those that have none.
+fn declarations_kept(os: Option<TargetOs>) -> (usize, Vec<String>) {
     use jaic::sema::unit_cache::records::StatementKind;
 
     let dir = test_support::TempDir::new("unit-memory-stubs");
     let fs = Arc::new(Epoch(AtomicU64::new(1)));
     let cache = Arc::new(UnitCache::default());
+    let stdlib = test_support::repo::root().join("stdlib");
 
-    run(&fs, &cache, &dir);
+    run_in(&fs, &cache, &dir, &stdlib, PROGRAM, os);
 
-    let (mut stubs, mut read, mut windows_bindings) = (0, 0, 0);
+    let (mut stubs, mut read) = (0, Vec::new());
 
     for (_, records) in cache.kept() {
         for file in &records.files {
             for statement in &file.statements {
                 match (&statement.stub, statement.kind) {
                     (Some(_), _) => stubs += 1,
-                    // The generated Windows API files are mostly what a stub cannot stand for: the
-                    // `#elsewhere` GUID variables, `using` enums and procedures with notes (about
-                    // 320 of them are reached by Basic alone). They are counted apart.
-                    (None, StatementKind::Declaration)
-                        if file.path.ends_with("declarations/windows.jai") =>
-                    {
-                        windows_bindings += 1;
+                    (None, StatementKind::Declaration) => {
+                        read.push(format!("{}/{}", records.unit.path, file.path));
                     }
-                    (None, StatementKind::Declaration) => read += 1,
                     _ => {}
                 }
             }
         }
     }
 
-    // What is read again from its range costs a parse each time the library is declared from
-    // memory: only what has to be (notes, polymorphic and foreign procedures, variables).
-    assert!(stubs > 1000, "{stubs} stubs");
-    assert!(read < 300, "{read} declarations read again, {stubs} stubs");
-    assert!(
-        windows_bindings < 500,
-        "{windows_bindings} declarations of the Windows API files read again"
-    );
+    (stubs, read)
+}
+
+/// What is read again from its range costs a parse each time the library is declared from
+/// memory: only what has to be (notes, polymorphic and foreign procedures, variables). The
+/// generated Windows API files are held to the same budget, whatever machine this runs on.
+#[test]
+fn most_declarations_are_kept_as_stubs() {
+    for os in [None, Some(TargetOs::Windows)] {
+        let (stubs, read) = declarations_kept(os);
+        let generated = read
+            .iter()
+            .filter(|path| path.ends_with("declarations/windows.jai"))
+            .count();
+        let read = read.len();
+
+        // The generated Windows files alone hold thousands: fewer means they were not loaded.
+        let least = if os.is_some() {
+            5000
+        } else {
+            1000
+        };
+
+        assert!(stubs > least, "{os:?}: {stubs} stubs");
+        assert!(
+            read < 300,
+            "{os:?}: {read} declarations read again ({generated} of the generated Windows API \
+             files), {stubs} stubs"
+        );
+    }
 }
 
 /// A library of its own: the prelude and one module, `Branchy`, whose platform `#if`s are nested
@@ -276,7 +297,7 @@ fn a_platform_if_is_kept_as_the_declarations_of_the_branch_it_took() {
     let program = "#import \"Branchy\";\n\
         main :: () { x := add_0(1, 2) + twice_0(3) + Limit + Width; }\n";
 
-    run_in(&fs, &cache, &dir, &stdlib, program);
+    run_in(&fs, &cache, &dir, &stdlib, program, None);
 
     let (mut nested_stubs, mut nested_read, mut platform_ifs) = (0, 0, Vec::new());
     let mut seen = 0;

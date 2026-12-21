@@ -176,3 +176,59 @@ fn a_using_declaration_after_a_dropped_platform_branch_exports() {
         assert!(records.is_ok(), "{cpu}: {:?}", records.err());
     }
 }
+
+/// The names a compile has to know of a `using` enum and a foreign variable come from the
+/// record, and reading neither is needed for the program to load.
+#[test]
+fn a_using_enum_and_a_foreign_variable_load_without_being_read() {
+    use jaic::ast::ExprKind;
+    use jaic::sema::scope::EntityKind;
+
+    let imported = load(true);
+    let scope = unit_scope(&imported);
+    let entity = |name: &str| {
+        let ids = imported
+            .scope_names(scope, Sym::intern(name))
+            .unwrap_or_else(|| panic!("`{name}` is declared"));
+
+        assert_eq!(ids.len(), 1, "{name}");
+        imported.entity(ids[0])
+    };
+    let decl = |name: &str| {
+        let EntityKind::Decl {
+            decl, ..
+        } = &entity(name).kind
+        else {
+            panic!("`{name}` is no declaration")
+        };
+
+        decl.clone()
+    };
+
+    let shape = decl("Shape");
+
+    assert!(shape.using && shape.value.is_pending(), "Shape was read");
+
+    for member in ["ROUND", "SQUARE"] {
+        assert!(matches!(
+            decl(member).value.get().map(|v| &v.kind),
+            Some(ExprKind::Member(..))
+        ));
+    }
+
+    for name in ["origin", "corner"] {
+        assert!(decl(name).foreign().is_some(), "{name}");
+    }
+
+    let records = export_unit(options(), fs(), Path::new(ENTRY)).expect("exports");
+    let stubbed: Vec<_> = records.files[0]
+        .statements
+        .iter()
+        .filter_map(|s| s.stub.as_ref())
+        .map(|stub| stub.name.name.as_str())
+        .collect();
+
+    for name in ["Shape", "origin", "corner"] {
+        assert!(stubbed.contains(&name), "{name} is not among {stubbed:?}");
+    }
+}

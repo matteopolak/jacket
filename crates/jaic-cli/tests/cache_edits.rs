@@ -1,0 +1,470 @@
+//! Ours: a build with `-cache` after an edit gives the functions, the output and the diagnostics
+//! a build without a cache gives, whatever kind of declaration was edited, and what it kept
+//! before the edit does not show in it. The data of the two is not compared: a build that took
+//! an answer from the cache does not make the constants that computing it made.
+use std::path::{Path, PathBuf};
+
+/// A variable every C library of the OS exports: Windows's has no `environ` to link.
+#[cfg(not(windows))]
+macro_rules! data_symbol {
+    () => {
+        "environ"
+    };
+}
+
+#[cfg(windows)]
+macro_rules! data_symbol {
+    () => {
+        "__security_cookie"
+    };
+}
+
+/// The library module the edits change. It is cached with the rest of the library.
+const MODULE: &str = concat!(
+    r#"#import "Basic";
+libc :: #library,system "libc";
+
+LIMIT :: 10;
+TABLE :: #run make_table();
+Name :: "first";
+
+using Color :: enum u8 {
+    RED :: 1;
+    GREEN;
+    BLUE :: GREEN + 5;
+}
+
+Point :: struct {
+    x: s32;
+    y: s32 = 7;
+}
+
+environ_a: **u8 #elsewhere libc ""#,
+    data_symbol!(),
+    r#"";
+
+make_table :: () -> [4] s64 {
+    t: [4] s64;
+    for *t { it.* = it_index * 3; }
+    return t;
+}
+
+plain :: (a: s64) -> s64 {
+    return a + 1;
+}
+
+small :: inline (a: s64) -> s64 {
+    return a * 2;
+}
+
+twice :: (code: Code) #expand {
+    #insert code;
+    #insert code;
+}
+
+pick :: (a: s64) -> string { return "s64"; }
+
+generic :: (a: $T) -> T {
+    return a + 1;
+}
+"#
+);
+
+/// The program: it reads each thing [`MODULE`] declares, and `extra` is there to be reached or not.
+const PROGRAM: &str = r#"#import "Basic";
+#import "Edited";
+
+main :: () {
+    p: Point;
+    n := 0;
+    twice(#code { n += 1; });
+    print("% % %\n", LIMIT, TABLE, Name);
+    print("% % % %\n", RED, GREEN, BLUE, cast(int) BLUE);
+    print("% % %\n", p, size_of(Point), environ_a != null);
+    print("% % % % %\n", plain(3), small(4), n, pick(cast(u8) 3), generic(5));
+}
+"#;
+
+type Edit = (&'static str, &'static str, &'static str, &'static str);
+
+/// Each edit: what it is, the text it replaces in the module, and what the program then prints
+/// that it did not before (or the error it gives).
+const EDITS: &[Edit] = &[
+    (
+        "a body",
+        "return a + 1;\n}\n\nsmall",
+        "return a + 100;\n}\n\nsmall",
+        "103 8 2",
+    ),
+    (
+        "a signature",
+        "plain :: (a: s64) -> s64 {",
+        "plain :: (a: s64, b := 40) -> s64 { a += b;",
+        "44 8 2",
+    ),
+    (
+        "a constant",
+        "LIMIT :: 10;",
+        "LIMIT :: 11;",
+        "11 [0, 3, 6, 9]",
+    ),
+    ("a string", "\"first\"", "\"other\"", "] other"),
+    (
+        "a struct's layout",
+        "    x: s32;\n",
+        "    w: s64;\n    x: s32;\n",
+        "{0, 0, 7} 16",
+    ),
+    (
+        "a member's default",
+        "y: s32 = 7;",
+        "y: s32 = 8;",
+        "{0, 8} 8",
+    ),
+    ("an inline body", "return a * 2;", "return a * 3;", "4 12 2"),
+    (
+        "a macro's body",
+        "    #insert code;\n    #insert code;\n",
+        "    #insert code;\n    #insert code;\n    #insert code;\n",
+        "4 8 3",
+    ),
+    (
+        "what a `#run` calls",
+        "it_index * 3",
+        "it_index * 5",
+        "[0, 5, 10, 15]",
+    ),
+    (
+        "a new overload",
+        "pick :: (a: s64)",
+        "pick :: (a: u8) -> string { return \"u8\"; }\npick :: (a: s64)",
+        "4 8 2 u8 6",
+    ),
+    (
+        "a polymorphic body",
+        "-> T {\n    return a + 1;",
+        "-> T {\n    return a + 30;",
+        "s64 35",
+    ),
+    (
+        "a member's value",
+        "RED :: 1;",
+        "RED :: 3;",
+        "RED GREEN BLUE 9",
+    ),
+    (
+        "a member's name",
+        "    GREEN;\n    BLUE :: GREEN + 5;",
+        "    GREY;\n    BLUE :: GREY + 5;",
+        "error",
+    ),
+    (
+        "a new member",
+        "    GREEN;\n",
+        "    TEAL;\n    GREEN;\n",
+        "RED GREEN BLUE 8",
+    ),
+    (
+        "a member moved to a constant",
+        "    GREEN;\n    BLUE :: GREEN + 5;\n}",
+        "    BLUE :: 9;\n}\nGREEN :: \"no member\";",
+        "RED no member BLUE 9",
+    ),
+    (
+        "`using` taken off the enum",
+        "using Color ::",
+        "Color ::",
+        "error",
+    ),
+    (
+        "a foreign symbol",
+        concat!("libc \"", data_symbol!(), "\""),
+        "libc \"no_such_symbol_here\"",
+        "error",
+    ),
+    (
+        "a foreign variable's type",
+        "environ_a: **u8",
+        "environ_a: Point",
+        "error",
+    ),
+    (
+        "a foreign variable's library",
+        concat!("#elsewhere libc \"", data_symbol!(), "\""),
+        concat!("#elsewhere missing \"", data_symbol!(), "\""),
+        "error",
+    ),
+    ("a deleted declaration", "LIMIT :: 10;\n", "", "error"),
+];
+
+struct Built {
+    /// The executable's functions in the order they are placed, when there is one that lists
+    /// them ([`lists_functions`]).
+    functions: Vec<String>,
+    /// What the compiler wrote, and what the program printed.
+    text: String,
+}
+
+/// Whether an executable built with `flags` lists its functions. A Windows one holds no symbol
+/// table: they are listed in its PDB, which a build without debug information does not write.
+fn lists_functions(flags: &[&str]) -> bool {
+    !(cfg!(windows) && flags.contains(&"-no_debug_info"))
+}
+
+fn build(dir: &Path, library: &Path, cache: Option<&Path>, flags: &[&str]) -> Built {
+    // One path for every build: the executable may hold it.
+    let exe = dir.join(format!("program{}", std::env::consts::EXE_SUFFIX));
+
+    std::fs::remove_file(&exe).ok();
+    // Windows's linker counts up a number in the executable for every write of an old PDB.
+    std::fs::remove_file(exe.with_extension("pdb")).ok();
+    let mut command = test_support::jaic!();
+
+    command
+        .env("JAIC_STDLIB", library)
+        .args(["-quiet", "-exe"])
+        .arg(&exe)
+        .args(flags)
+        .arg(dir.join("program.jai"))
+        .current_dir(dir);
+
+    if let Some(cache) = cache {
+        command.arg("-cache").arg(cache);
+    }
+
+    let output = command.output().unwrap();
+    let mut text = String::from_utf8_lossy(&output.stderr).into_owned();
+
+    if !output.status.success() {
+        return Built {
+            functions: Vec::new(),
+            text: format!("error\n{text}"),
+        };
+    }
+
+    let ran = std::process::Command::new(&exe).output().unwrap();
+
+    text += &String::from_utf8_lossy(&ran.stdout);
+    Built {
+        functions: if lists_functions(flags) {
+            test_support::toolchain::function_symbols(&exe)
+        } else {
+            Vec::new()
+        },
+        text,
+    }
+}
+
+/// A library that holds what `PROGRAM` reads of the standard library, and the module `Edited`.
+fn library(dir: &Path) -> PathBuf {
+    let real = std::fs::canonicalize(test_support::repo::root().join("stdlib")).unwrap();
+    let library = dir.join("stdlib");
+    let probe = dir.join("probe.jai");
+
+    std::fs::write(
+        &probe,
+        "#import \"Basic\";\n#import \"Compiler\";\nmain :: () { print(\"%\", 1); }\n",
+    )
+    .unwrap();
+    let out = test_support::jaic!()
+        .env("JAIC_STDLIB", &real)
+        .args(["-deps", "-exe", "unused"])
+        .arg(&probe)
+        .output()
+        .unwrap();
+    let listed = String::from_utf8_lossy(&out.stdout);
+    let mut files: Vec<PathBuf> = listed.lines().map(PathBuf::from).collect();
+    let mut copied = 0;
+
+    // An optimized build's settings are read by the metaprogram the compiler adds itself.
+    for file in std::fs::read_dir(real.join("internal/build-settings")).unwrap() {
+        files.push(file.unwrap().path());
+    }
+
+    for file in files {
+        let Ok(path) = std::fs::canonicalize(file) else {
+            continue;
+        };
+        let Ok(below) = path.strip_prefix(&real) else {
+            continue;
+        };
+        let to = library.join(below);
+
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(&path, to).unwrap();
+        copied += 1;
+    }
+
+    assert!(copied > 20, "{copied} files copied: {out:?}");
+    std::fs::create_dir_all(library.join("Edited")).unwrap();
+    library
+}
+
+/// Builds each edit over a cache that was filled before it, and again without a cache.
+fn edits_agree(edits: &[Edit], flags: &[&str]) {
+    let dir = test_support::TempDir::new("cache-edits");
+    let dir = std::fs::canonicalize(dir.path()).unwrap();
+    let library = library(&dir);
+    let module = library.join("Edited/module.jai");
+    let cache = dir.join("cache");
+    let write = |text: &str| std::fs::write(&module, text).unwrap();
+
+    std::fs::write(dir.join("program.jai"), PROGRAM).unwrap();
+    write(MODULE);
+
+    let clean = build(&dir, &library, None, flags);
+
+    // A build keeps a share of what it read: the cache is full after a few.
+    for _ in 0..4 {
+        let kept = build(&dir, &library, Some(&cache), flags);
+
+        assert_eq!(kept.text, clean.text);
+        assert!(
+            kept.functions == clean.functions,
+            "{flags:?}: a cached build differs"
+        );
+    }
+
+    assert!(clean.functions.len() > 10, "{}", clean.text);
+
+    for (what, from, to, shows) in edits {
+        assert_eq!(MODULE.matches(from).count(), 1, "{what}");
+        assert!(
+            !clean.text.contains(shows),
+            "{what}: `{shows}` always shows"
+        );
+        write(&MODULE.replace(from, to));
+
+        let cached = build(&dir, &library, Some(&cache), flags);
+        let alone = build(&dir, &library, None, flags);
+
+        assert!(
+            alone.text.contains(shows),
+            "{what}: no `{shows}` in {}",
+            alone.text
+        );
+        assert_eq!(cached.text, alone.text, "{flags:?}: {what}");
+        assert!(
+            cached.functions == alone.functions,
+            "{flags:?}: {what}: the functions differ"
+        );
+
+        write(MODULE);
+        let back = build(&dir, &library, Some(&cache), flags);
+
+        assert_eq!(back.text, clean.text, "{flags:?}: {what} taken back");
+        assert!(
+            back.functions == clean.functions,
+            "{flags:?}: {what} taken back differs"
+        );
+    }
+}
+
+/// A module that reads another's `using` enum and foreign variable, cached beside it: an edit of
+/// either reaches the module and the program that only imports it.
+#[test]
+fn an_edit_reaches_a_cached_module_that_uses_the_edited_one() {
+    const RELAY: &str = "#import \"Basic\";\n#import \"Edited\";\n\
+        relayed :: () { print(\"% % %\\n\", RED, cast(int) BLUE, size_of(type_of(environ_a))); }\n";
+
+    let dir = test_support::TempDir::new("cache-relay");
+    let dir = std::fs::canonicalize(dir.path()).unwrap();
+    let library = library(&dir);
+    let module = library.join("Edited/module.jai");
+    let cache = dir.join("cache");
+
+    std::fs::create_dir_all(library.join("Relay")).unwrap();
+    std::fs::write(library.join("Relay/module.jai"), RELAY).unwrap();
+    std::fs::write(
+        dir.join("program.jai"),
+        "#import \"Relay\";\nmain :: () { relayed(); }\n",
+    )
+    .unwrap();
+    std::fs::write(&module, MODULE).unwrap();
+
+    let clean = build(&dir, &library, None, &[]);
+
+    assert!(clean.text.contains("RED 7 8"), "{}", clean.text);
+
+    for _ in 0..6 {
+        assert_eq!(build(&dir, &library, Some(&cache), &[]).text, clean.text);
+    }
+
+    for (from, to, shows) in [
+        ("BLUE :: GREEN + 5;", "BLUE :: GREEN + 7;", "RED 9 8"),
+        ("    RED :: 1;", "    PINK :: 1;", "error"),
+        ("environ_a: **u8", "environ_a: [3] s32", "RED 7 12"),
+        (
+            concat!("libc \"", data_symbol!(), "\""),
+            concat!("missing \"", data_symbol!(), "\""),
+            "error",
+        ),
+    ] {
+        std::fs::write(&module, MODULE.replace(from, to)).unwrap();
+
+        let cached = build(&dir, &library, Some(&cache), &[]);
+        let alone = build(&dir, &library, None, &[]);
+
+        assert!(alone.text.contains(shows), "{to}: {}", alone.text);
+        assert_eq!(cached.text, alone.text, "{to}");
+        std::fs::write(&module, MODULE).unwrap();
+        assert_eq!(build(&dir, &library, Some(&cache), &[]).text, clean.text);
+    }
+}
+
+#[test]
+fn a_cached_debug_build_after_each_edit_is_the_clean_build() {
+    edits_agree(EDITS, &[]);
+}
+
+// An optimized build takes several times longer: two tests, which run beside each other.
+#[test]
+fn a_cached_optimized_build_after_an_early_edit_is_the_clean_build() {
+    edits_agree(&EDITS[..EDITS.len() / 2], &["-O2"]);
+}
+
+#[test]
+fn a_cached_optimized_build_after_a_late_edit_is_the_clean_build() {
+    edits_agree(&EDITS[EDITS.len() / 2..], &["-O2"]);
+}
+
+/// One cache serves builds with different flags, and none takes what another's flags made.
+#[test]
+fn builds_with_other_flags_over_one_cache_are_the_clean_builds() {
+    let dir = test_support::TempDir::new("cache-flags");
+    let library = library(dir.path());
+    let cache = dir.path().join("cache");
+
+    std::fs::write(dir.path().join("program.jai"), PROGRAM).unwrap();
+    std::fs::write(library.join("Edited/module.jai"), MODULE).unwrap();
+
+    let flags: [&[&str]; 6] = [
+        &[],
+        &["-no_debug_info"],
+        &["-O1"],
+        &["-O2"],
+        &["-O2", "-no_debug_info"],
+        &["-O2", "-codegen_units", "3"],
+    ];
+    let clean: Vec<Built> = flags
+        .iter()
+        .map(|flags| build(dir.path(), &library, None, flags))
+        .collect();
+
+    for _ in 0..2 {
+        for (flags, clean) in flags.iter().zip(&clean) {
+            let cached = build(dir.path(), &library, Some(&cache), flags);
+
+            assert!(
+                clean.functions.len() > 10 || !lists_functions(flags),
+                "{flags:?}: {}",
+                clean.text
+            );
+            assert_eq!(cached.text, clean.text, "{flags:?}");
+            assert!(
+                cached.functions == clean.functions,
+                "{flags:?}: the functions differ"
+            );
+        }
+    }
+}

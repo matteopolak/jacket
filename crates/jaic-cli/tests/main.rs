@@ -24,6 +24,8 @@ mod build_status;
 mod build_strings;
 #[path = "c_call_extension.rs"]
 mod c_call_extension;
+#[path = "cache_edits.rs"]
+mod cache_edits;
 #[path = "cache_order.rs"]
 mod cache_order;
 #[path = "cache_stats.rs"]

@@ -1,5 +1,5 @@
 //! The value of a [`Decl`](super::Decl), which the parser may leave to be parsed on first use.
-use super::{BodyFindings, Expr, Span};
+use super::{BodyFindings, EnumItem, Expr, ExprKind, Ident, Span};
 
 /// The value of a declaration: `None` to default-initialize, `Some(Uninit)` for `---`. A
 /// library file's parse may leave a constant's value to be parsed the first time it is read
@@ -11,6 +11,32 @@ pub struct DeclValue(Value);
 enum Value {
     Parsed(Option<Expr>),
     Deferred(crate::parser::DeferredValue),
+    /// The enum of a `using` declaration's stub. Boxed: `Decl` holds this, and few values are one.
+    NamedEnum(Box<NamedEnum>),
+}
+
+/// An enum still to be parsed, whose members' names are known.
+#[derive(Clone)]
+struct NamedEnum {
+    value: crate::parser::DeferredValue,
+    /// The spans name the file the value was made for (`DeclValue::enum_member_names`).
+    members: Vec<Ident>,
+}
+
+/// A value by whether the file's parse read it.
+enum Read<'a> {
+    Parsed(&'a Option<Expr>),
+    Deferred(&'a crate::parser::DeferredValue),
+}
+
+impl Value {
+    fn read(&self) -> Read<'_> {
+        match self {
+            Value::Parsed(value) => Read::Parsed(value),
+            Value::Deferred(deferred) => Read::Deferred(deferred),
+            Value::NamedEnum(named) => Read::Deferred(&named.value),
+        }
+    }
 }
 
 impl From<Option<Expr>> for DeclValue {
@@ -35,9 +61,9 @@ impl Default for DeclValue {
 /// however its values were parsed.
 impl std::fmt::Debug for DeclValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match &self.0 {
-            Value::Parsed(value) => value.fmt(f),
-            Value::Deferred(deferred) => {
+        match self.0.read() {
+            Read::Parsed(value) => value.fmt(f),
+            Read::Deferred(deferred) => {
                 let parsed = deferred.parsed();
 
                 match &parsed.error {
@@ -61,11 +87,16 @@ impl structeq::StructEq<crate::parser::Compare> for DeclValue {
         }
 
         if !cx.read_deferred {
-            match (&self.0, &other.0) {
-                (Value::Deferred(a), Value::Deferred(b)) => return a.parts() == b.parts(),
-                (Value::Deferred(_), _) | (_, Value::Deferred(_)) => return false,
+            match (self.0.read(), other.0.read()) {
+                (Read::Deferred(a), Read::Deferred(b)) => return a.parts() == b.parts(),
+                (Read::Deferred(_), _) | (_, Read::Deferred(_)) => return false,
                 _ => {}
             }
+        }
+
+        // What a stub says of an enum's members must be what its text says.
+        if !self.names_its_members() || !other.names_its_members() {
+            return false;
         }
 
         match (self.findings().error, other.findings().error) {
@@ -105,9 +136,9 @@ impl DeclValue {
     /// ```
     #[must_use]
     pub fn get(&self) -> Option<&Expr> {
-        match &self.0 {
-            Value::Parsed(value) => value.as_ref(),
-            Value::Deferred(deferred) => deferred.parsed().value.as_ref(),
+        match self.0.read() {
+            Read::Parsed(value) => value.as_ref(),
+            Read::Deferred(deferred) => deferred.parsed().value.as_ref(),
         }
     }
 
@@ -119,7 +150,13 @@ impl DeclValue {
     /// The value as an `Option` to edit or replace, parsed now if the parser deferred it. What
     /// the parse found ([`DeclValue::findings`]) is dropped.
     pub fn slot(&mut self) -> &mut Option<Expr> {
-        if let Value::Deferred(deferred) = &mut self.0 {
+        let deferred = match &mut self.0 {
+            Value::Parsed(_) => None,
+            Value::Deferred(deferred) => Some(deferred),
+            Value::NamedEnum(named) => Some(&mut named.value),
+        };
+
+        if let Some(deferred) = deferred {
             let value = deferred.parsed_mut().value.take();
 
             self.0 = Value::Parsed(value);
@@ -127,7 +164,7 @@ impl DeclValue {
 
         match &mut self.0 {
             Value::Parsed(value) => value,
-            Value::Deferred(_) => unreachable!("made parsed above"),
+            Value::Deferred(_) | Value::NamedEnum(_) => unreachable!("made parsed above"),
         }
     }
 
@@ -144,9 +181,9 @@ impl DeclValue {
     /// Whether there is a value (`x: T;` has none). Never parses a deferred value.
     #[must_use]
     pub fn is_some(&self) -> bool {
-        match &self.0 {
-            Value::Parsed(value) => value.is_some(),
-            Value::Deferred(_) => true,
+        match self.0.read() {
+            Read::Parsed(value) => value.is_some(),
+            Read::Deferred(_) => true,
         }
     }
 
@@ -161,18 +198,46 @@ impl DeclValue {
     /// reads (an exported procedure, a library, an import).
     #[must_use]
     pub fn get_parsed(&self) -> Option<&Expr> {
-        match &self.0 {
-            Value::Parsed(value) => value.as_ref(),
-            Value::Deferred(deferred) if deferred.is_parsed() => deferred.parsed().value.as_ref(),
-            Value::Deferred(_) => None,
+        match self.0.read() {
+            Read::Parsed(value) => value.as_ref(),
+            Read::Deferred(deferred) if deferred.is_parsed() => deferred.parsed().value.as_ref(),
+            Read::Deferred(_) => None,
         }
+    }
+
+    /// The name of each member when the value is an enum that has nothing else in it (no
+    /// `#insert`, `using` or `#if`). Never parses a deferred value: `None` for one still
+    /// waiting, unless it was made with the names ([`crate::parser::StubKind::UsingEnum`]).
+    #[must_use]
+    pub fn enum_member_names(&self) -> Option<Vec<Ident>> {
+        if let Value::NamedEnum(named) = &self.0 {
+            // The file may have moved since the value was made.
+            let file = named.value.file();
+            let members = named.members.iter().map(|member| Ident {
+                name: member.name,
+                span: Span {
+                    file,
+                    ..member.span
+                },
+            });
+
+            return Some(members.collect());
+        }
+
+        written_members(self.get_parsed()?)
+    }
+
+    /// Whether the member names the value was made with, if it was, are those its text has.
+    fn names_its_members(&self) -> bool {
+        !matches!(&self.0, Value::NamedEnum(_))
+            || self.get().and_then(written_members) == self.enum_member_names()
     }
 
     /// Where a value still waiting is, and the parser state it will be read in, for
     /// [`crate::parser::stub_shape`].
     pub(crate) fn pending_parts(&self) -> Option<(u32, u32, bool, [u16; 3])> {
-        match &self.0 {
-            Value::Deferred(deferred) if !deferred.is_parsed() => Some(deferred.parts()),
+        match self.0.read() {
+            Read::Deferred(deferred) if !deferred.is_parsed() => Some(deferred.parts()),
             _ => None,
         }
     }
@@ -182,19 +247,27 @@ impl DeclValue {
         Self(Value::Deferred(value))
     }
 
+    /// [`DeclValue::stubbed`] for an enum whose members are named `members`.
+    pub(crate) fn stubbed_enum(value: crate::parser::DeferredValue, members: Vec<Ident>) -> Self {
+        Self(Value::NamedEnum(Box::new(NamedEnum {
+            value,
+            members,
+        })))
+    }
+
     /// Whether the value is still waiting to be parsed.
     #[must_use]
     pub fn is_pending(&self) -> bool {
-        matches!(&self.0, Value::Deferred(deferred) if !deferred.is_parsed())
+        matches!(self.0.read(), Read::Deferred(deferred) if !deferred.is_parsed())
     }
 
     /// The value's span; never parses a deferred value (whose span runs from its first token to
     /// its last).
     #[must_use]
     pub fn span(&self) -> Option<Span> {
-        match &self.0 {
-            Value::Parsed(value) => value.as_ref().map(|v| v.span),
-            Value::Deferred(deferred) => Some(deferred.span()),
+        match self.0.read() {
+            Read::Parsed(value) => value.as_ref().map(|v| v.span),
+            Read::Deferred(deferred) => Some(deferred.span()),
         }
     }
 
@@ -202,8 +275,8 @@ impl DeclValue {
     /// Parses it now if it has not been; empty for a value parsed with its file.
     #[must_use]
     pub fn findings(&self) -> BodyFindings<'_> {
-        match &self.0 {
-            Value::Deferred(deferred) => {
+        match self.0.read() {
+            Read::Deferred(deferred) => {
                 let parsed = deferred.parsed();
 
                 BodyFindings {
@@ -211,15 +284,30 @@ impl DeclValue {
                     lenient: &parsed.lenient,
                 }
             }
-            Value::Parsed(_) => BodyFindings::default(),
+            Read::Parsed(_) => BodyFindings::default(),
         }
     }
 
     /// The deferred value still waiting to be parsed, if that is what this is.
     pub(crate) fn pending(&self) -> Option<&crate::parser::DeferredValue> {
-        match &self.0 {
-            Value::Deferred(deferred) if !deferred.is_parsed() => Some(deferred),
+        match self.0.read() {
+            Read::Deferred(deferred) if !deferred.is_parsed() => Some(deferred),
             _ => None,
         }
     }
+}
+
+/// The names of the members of the enum `value`, when it is one with only members in it.
+fn written_members(value: &Expr) -> Option<Vec<Ident>> {
+    let ExprKind::Enum(lit) = &value.kind else {
+        return None;
+    };
+
+    lit.items
+        .iter()
+        .map(|item| match item {
+            EnumItem::Member(member) => Some(member.name),
+            _ => None,
+        })
+        .collect()
 }

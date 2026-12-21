@@ -300,7 +300,8 @@ impl Compiler {
                     self.entity_mut(id).home = file_scope;
 
                     // A value the parser left for later is none of those read here (an
-                    // exported procedure, a library, a `using` enum, a body that imports).
+                    // exported procedure, a library, a body that imports). A `using` enum left
+                    // for later was made with its member names (`enum_member_names`).
                     if let Some(ast::Expr {
                         kind: ast::ExprKind::Proc(lit),
                         ..
@@ -361,25 +362,15 @@ impl Compiler {
                 if decl.using
                     && decl.kind == ast::DeclKind::Const
                     && let [name] = decl.names.as_slice()
-                    && let Some(ast::Expr {
-                        kind: ast::ExprKind::Enum(lit),
-                        ..
-                    }) = decl.value.get_parsed()
-                    && lit
-                        .items
-                        .iter()
-                        .all(|i| matches!(i, ast::EnumItem::Member(_)))
+                    && let Some(members) = decl.value.enum_member_names()
                 {
                     // `using E :: enum { A; B; }`: the member names are known now, so declare
                     // `A :: E.A;` aliases at once; other declarations (even other enums'
                     // values) may refer to them before the enum itself is checked.
-                    for item in &lit.items {
-                        let ast::EnumItem::Member(member) = item else {
-                            continue;
-                        };
-                        let span = member.name.span;
+                    for member in members {
+                        let span = member.span;
                         let alias = const_alias(
-                            member.name,
+                            member,
                             ast::Expr {
                                 kind: ast::ExprKind::Member(
                                     Box::new(ast::Expr {
@@ -387,7 +378,7 @@ impl Compiler {
                                         span,
                                         parens: None,
                                     }),
-                                    member.name,
+                                    member,
                                 ),
                                 span,
                                 parens: None,
@@ -395,7 +386,7 @@ impl Compiler {
                         );
                         let id = self.add_entity(
                             target,
-                            member.name.name,
+                            member.name,
                             span,
                             EntityKind::Decl {
                                 decl: alias,

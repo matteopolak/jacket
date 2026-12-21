@@ -358,7 +358,8 @@ pub struct StatementRecord {
     /// again is told (the branch itself is not recorded: only the one taken is read).
     pub nested: u16,
     /// What the statement can be made from again without reading it, when it is a plain
-    /// constant whose value nothing needs until a name is looked up.
+    /// constant whose value nothing needs until a name is looked up, a `using` enum or a
+    /// foreign variable.
     pub stub: Option<crate::parser::StubShape>,
 }
 

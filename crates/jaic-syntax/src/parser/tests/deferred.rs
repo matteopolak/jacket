@@ -529,7 +529,7 @@ fn stubs_of_the_standard_library_read_as_a_full_parse() {
                 super::super::same_shape(&made, whole),
                 "{}: `{}` reads differently as a stub\n{}",
                 path.display(),
-                shape.name,
+                shape.name.name,
                 {
                     let (a, b) = (debug_shape(&made), debug_shape(whole));
                     let at = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count();
@@ -566,6 +566,149 @@ fn a_stub_reads_as_its_statement_without_parsing_the_bodies() {
 
     assert!(stub.body_pending(), "the stub's body was parsed");
     assert!(statement.body_pending(), "the statement's body was parsed");
+}
+
+/// What `src`, one statement, is made from again and what the stub gives back, once it is
+/// compared with the statement as `same_shape` compares them.
+fn through_stub(src: &str) -> Option<crate::ast::Stmt> {
+    use super::super::{StubSource, same_shape, stub_shape, stub_stmt};
+
+    let text: Arc<str> = src.into();
+    let file = parse_library_file(FileId(1), &text, TARGET, true).unwrap();
+    let shape = stub_shape(&file.stmts[0], &text)?;
+    let made = stub_stmt(&StubSource::new(text.clone(), FileId(7), TARGET), &shape);
+    let whole = parse_library_file(FileId(1), &text, TARGET, false).unwrap();
+
+    assert!(same_shape(&made, &whole.stmts[0]), "`{src}`");
+    Some(made)
+}
+
+/// The declaration `stmt` is.
+fn single_decl(stmt: &crate::ast::Stmt) -> &crate::ast::Decl {
+    let StmtKind::Decl(decl) = &stmt.kind else {
+        unreachable!()
+    };
+
+    decl
+}
+
+#[test]
+fn a_using_enum_is_a_stub_that_names_its_members_without_reading_them() {
+    for src in [
+        "using Color :: enum { RED; GREEN :: 5; BLUE; }\n",
+        "using Color :: /* why */ enum u8 #specified {\n    // first\n    RED :: 1;\n    GREEN :: RED + 1; @Note\n    BLUE :: 9;\n}\n",
+        "using Color ::\n    enum_flags u32 { RED; GREEN; BLUE; }\n",
+    ] {
+        let made = through_stub(src).expect("a `using` enum is offered as a stub");
+        let decl = single_decl(&made);
+
+        assert!(decl.using);
+
+        let members = decl.value.enum_member_names().expect("its members");
+        let names: Vec<_> = members.iter().map(|m| m.name.as_str()).collect();
+
+        assert_eq!(names, ["RED", "GREEN", "BLUE"]);
+
+        for member in &members {
+            let range = member.span.start as usize..member.span.end as usize;
+
+            assert_eq!(member.span.file, FileId(7));
+            assert_eq!(&src[range], member.name.as_str());
+        }
+    }
+
+    // Asking for the names reads nothing.
+    let text: Arc<str> = "using Color :: enum { RED; }\n".into();
+    let file = parse_library_file(FileId(1), &text, TARGET, true).unwrap();
+    let shape = super::super::stub_shape(&file.stmts[0], &text).unwrap();
+    let source = super::super::StubSource::new(text.clone(), FileId(7), TARGET);
+    let made = super::super::stub_stmt(&source, &shape);
+    let decl = single_decl(&made);
+
+    assert_eq!(decl.value.enum_member_names().unwrap().len(), 1);
+    assert!(decl.value.is_pending(), "the enum was parsed");
+}
+
+#[test]
+fn a_stub_whose_members_are_not_the_enums_reads_differently() {
+    use super::super::{StubKind, StubSource, same_shape, stub_shape, stub_stmt};
+
+    let text: Arc<str> = "using Color :: enum { RED; GREEN; }\n".into();
+    let file = parse_library_file(FileId(1), &text, TARGET, true).unwrap();
+    let shape = stub_shape(&file.stmts[0], &text).unwrap();
+    let source = StubSource::new(text.clone(), FileId(7), TARGET);
+    let changed = |change: &dyn Fn(&mut Vec<super::super::StubName>)| {
+        let mut shape = shape.clone();
+        let StubKind::UsingEnum {
+            members, ..
+        } = &mut shape.kind
+        else {
+            unreachable!()
+        };
+
+        change(members);
+        same_shape(&stub_stmt(&source, &shape), &file.stmts[0])
+    };
+
+    assert!(changed(&|_| {}));
+    assert!(!changed(&|m| {
+        m.pop();
+    }));
+    assert!(!changed(&|m| m[0].name = "BLUE".into()));
+    assert!(!changed(&|m| m[1].start += 1));
+    assert!(!changed(&|m| m.swap(0, 1)));
+}
+
+#[test]
+fn a_using_enum_whose_members_are_not_all_written_is_no_stub() {
+    for src in [
+        "using Color :: enum { RED; #insert \"GREEN;\"; }\n",
+        "Base :: enum { A; }\n",
+    ] {
+        let made = through_stub(src);
+
+        assert!(made.is_none_or(|made| !single_decl(&made).using), "`{src}`");
+    }
+
+    assert!(through_stub("using,except(RED) Color :: enum { RED; GREEN; }\n").is_none());
+    assert!(through_stub("using Point :: struct { x: s64; }\n").is_none());
+}
+
+#[test]
+fn a_foreign_variable_is_a_stub() {
+    for (src, stars) in [
+        ("GUID_X: GUID #elsewhere kernel32;\n", 0),
+        ("GUID_X: GUID #elsewhere;\n", 0),
+        ("stdin: *FILE #elsewhere libc \"__stdinp\";\n", 1),
+        ("table: * *FILE /* two */ #elsewhere libc;\n", 2),
+    ] {
+        let made = through_stub(src).expect("a foreign variable is offered as a stub");
+        let decl = single_decl(&made);
+        let mut ty = decl.ty.as_ref().expect("its type");
+        let mut found = 0;
+
+        while let ExprKind::Unary(_, inner) = &ty.kind {
+            ty = inner;
+            found += 1;
+        }
+
+        assert_eq!(found, stars, "`{src}`");
+        assert!(decl.value.is_none() && decl.foreign().is_some());
+    }
+
+    // What a stub does not hold is read from the text.
+    for src in [
+        "x: s64;\n",
+        "x: s64 = 3;\n",
+        "x: s64 #align 16 #elsewhere libc;\n",
+        "x: s64 #elsewhere libc #no_reset;\n",
+        "x: s64 #elsewhere libc; @Note\n",
+        "x: [4] s64 #elsewhere libc;\n",
+        "x: (s64) #elsewhere libc;\n",
+        "x, y: s64 #elsewhere libc;\n",
+    ] {
+        assert!(through_stub(src).is_none(), "`{src}`");
+    }
 }
 
 /// The procedure `stmt` declares.
