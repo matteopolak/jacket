@@ -10,7 +10,7 @@ Fixed single-threaded compiles (`-serial_parse -threads 1`):
 - corpus-shaped `tools/bench/benchgen.py` programs ([`tools/bench/corpus-shape.json`](../../../tools/bench/corpus-shape.json)): 2,000 lines (`-check` and native), 10,000 lines (`-check` and native), and 60,000 lines in one file and in eight (`-check`);
 - `gen-2k/meta`, a metaprogram that reads every `Message_Typechecked` (guards the export of code trees to metaprograms);
 - the examples `game2d/game`, `editor`, `sitegen` and `kvdb` with `-check`, for what generated code lacks: modules, polymorphs and compile-time code. A change to these examples moves their numbers, so it updates the baseline too;
-- about 60 reviewed [upstream projects](upstream-corpus.md) with `-check`, one entry file each, from Jails and generated-code libraries down to small examples.
+- about 60 reviewed [upstream projects](upstream-corpus.md) with `-check`, one entry file each, from Jails and generated-code libraries down to small examples. `focus-editor--focus/first.jai` is a build program that reads every `Message_Typechecked`, which no other workload does, so a slowdown of the export of typed code shows there.
 
 All workloads run; a failure lists every workload that failed, with the end of its output.
 
