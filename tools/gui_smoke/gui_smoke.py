@@ -140,7 +140,7 @@ class Run:
         exe = self.work / (self.app.name + (".exe" if PLATFORM == "windows" else ""))
         command = [self.args.jaic, str(ROOT / self.app.source), "-exe", str(exe), "-quiet", *BUILD_MODES[self.args.mode], *self.args.build_arg]
         started = time.monotonic()
-        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=self.args.build_timeout)
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=self.args.build_timeout)
         (self.work / "build.log").write_text(result.stdout + result.stderr, encoding="utf-8")
         if result.returncode != 0 or not exe.exists():
             raise Failure(f"build failed ({result.returncode}): " + tail(result.stdout + result.stderr, 12))
@@ -251,7 +251,7 @@ class Run:
     def output_tail(self):
         self.out.flush()
         self.err.flush()
-        return tail((self.work / "stderr.log").read_text(errors="replace"), 12) or tail((self.work / "stdout.log").read_text(errors="replace"), 8)
+        return tail((self.work / "stderr.log").read_text(encoding="utf-8", errors="replace"), 12) or tail((self.work / "stdout.log").read_text(encoding="utf-8", errors="replace"), 8)
 
     def drive(self):
         steps = make_plan(f"{self.args.seed}:{self.app.name}", self.args.budget)
@@ -292,7 +292,7 @@ class Run:
         self.out.close()
         self.err.close()
         for name, pattern in (("stderr", STDERR_FAIL), ("stdout", STDOUT_FAIL)):
-            for line in (self.work / f"{name}.log").read_text(errors="replace").splitlines():
+            for line in (self.work / f"{name}.log").read_text(encoding="utf-8", errors="replace").splitlines():
                 if pattern.search(line) and not any(re.search(p, line) for p in (*HOST_NOISE, *self.app.ignore)):
                     raise Failure(f"{name}: {line.strip()[:300]}")
 
@@ -327,7 +327,7 @@ def symbolize(exe, text):
     unique = sorted(set(addresses))
     try:
         result = subprocess.run([tool, f"--obj={exe}", "--relative-address", "--functions=short", "--inlining=false", *unique],
-                                capture_output=True, text=True, timeout=120)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     except (OSError, subprocess.SubprocessError):
         return text.replace("APP+", f"{Path(exe).name}+")
     groups = [group.strip().replace("\n", " at ") for group in result.stdout.strip().split("\n\n")]

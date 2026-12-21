@@ -150,7 +150,7 @@ class InventoryTests(unittest.TestCase):
                 continue
             program = main.parent
             sources = [p for p in program.rglob("*.jai") if "tests" not in p.parts and "tools" not in p.parts]
-            if not any(WINDOW_CALLS.search(p.read_text(errors="replace")) for p in sources):
+            if not any(WINDOW_CALLS.search(p.read_text(encoding="utf-8", errors="replace")) for p in sources):
                 continue
             if relative.parent.as_posix() not in driven:
                 missing.append(relative.as_posix())
