@@ -77,7 +77,9 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
     window := create_window(options.width, options.height, options.title);
     if !window return false;
 
-    defer detach_text_input(window);
+    // The window goes when the loop ends, after the renderer and the menu that use it: a program that goes on
+    // after `run_app` (the engine editor restarts into a new build) must not leave it on the screen.
+    defer close_window(window);
     ui.native_window = window;
 
     if options.title_bar == .INTEGRATED {
