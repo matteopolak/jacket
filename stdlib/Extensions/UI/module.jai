@@ -1,6 +1,9 @@
 // A native user interface library for jaic programs.
 // @experimental
 //
+// On Android the app's window comes from `Extensions/Android_App`; `run_app`, native menus and the clipboard are desktop
+// only, and a window the UI would open itself cannot be made.
+//
 // Windows, rendering and text are our own: the window comes from `Window_Creation`, drawing from
 // `Extensions/WebGPU` (Metal, Vulkan or D3D12 natively, the page's WebGPU in the playground) and
 // text from FreeType into a glyph atlas. Widgets are built once. What changes over time lives in
@@ -8,7 +11,7 @@
 // redone alone when it changes. A frame with nothing changed does nothing. Containers are `for`
 // blocks.
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(android)
 // #import "Basic";
 // #import "Extensions/UI";
 //
@@ -58,8 +61,15 @@ Utf8 :: #import "Extensions/Text";
 #import "Window_Type";
 WT :: #import "Window_Type";
 #import "Window_Creation";
-#import "Extensions/Desktop";
-#import "Clipboard";
+
+// Native menus, dialogs and the clipboard come from the desktop systems only.
+#if OS == .MACOS || OS == .WINDOWS || OS == .LINUX {
+    #import "Extensions/Desktop";
+    #import "Clipboard";
+} else {
+    #import "internal/window/title-bar";
+}
+
 #import "Extensions/Image";
 #import "Extensions/Color";
 Json :: #import "Extensions/Json";
@@ -106,4 +116,13 @@ Term :: #import "Extensions/Terminal";
 #load "gpu.jai";
 #load "windows.jai";
 #load "render.jai";
-#load "app.jai";
+#load "idle.jai";
+#load "translate.jai";
+
+// The application loop opens a native window and sleeps on its events, which only the desktop systems offer; an Android
+// app starts from `Extensions/Android_App`.
+#if OS == .MACOS || OS == .WINDOWS || OS == .LINUX {
+    #load "app.jai";
+} else {
+    #load "native-none.jai";
+}

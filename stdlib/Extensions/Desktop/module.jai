@@ -8,6 +8,7 @@
 #import "Basic";
 WT :: #import "Window_Type";
 Scale :: #import "internal/window/pixel-scale";
+Title :: #import "internal/window/title-bar";
 
 // Whether an item can be chosen right now. It runs when the user opens the menu or presses the item's shortcut, so the
 // answer is always current. Keep it quick and do not touch menus from it.

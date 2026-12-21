@@ -4,6 +4,8 @@
     #import "Extensions/Testing";
     #import "Extensions/UI";
 
+    #if OS != .MACOS && OS != .WINDOWS && OS != .LINUX #import "internal/window/title-bar";
+
     Title_Probe :: struct {
         ui: UI_State;
         actions: [..] Window_Action;

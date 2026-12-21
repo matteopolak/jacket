@@ -485,6 +485,11 @@ webgpu_format_is_srgb :: (format: WGPUTextureFormat) -> bool {
     webgpu_window_size :: (window: Window_Type) -> width: s32, height: s32 {
         #if OS == .MACOS {
             return webgpu_macos_drawable_size(window);
+        } else #if OS == .ANDROID {
+            A :: #import "Android";
+            if !window return 0, 0;
+
+            return A.ANativeWindow_getWidth(window), A.ANativeWindow_getHeight(window);
         } else {
             WC :: #import "Window_Creation";
             _, _, w, h, ok := WC.get_dimensions(window, false);

@@ -65,5 +65,6 @@ jobs:
         run: |
           export PATH="$GITHUB_WORKSPACE/target/debug:$PATH"
           jacket test --check-only --os android Android_App
+          (cd stdlib/Extensions/UI && jacket test --check-only --os android)
       - name: Run it on the emulator
         run: tools/ci/android_emulator_smoke.sh examples/android-hello/target/out/android/debug/hello.apk

@@ -32,7 +32,7 @@ Gpu :: struct {
 //   Leave it out for offscreen use.
 // - adapter_options: optional adapter selection, such as forcing software rendering. Null takes the default.
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(android)
 // #import "Window_Creation";
 //
 // window := create_window(800, 600, "engine");

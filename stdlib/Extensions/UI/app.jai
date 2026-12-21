@@ -3,7 +3,7 @@
 
 // Options for `run_app`.
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(android)
 // options := App_Options.{ title = "Notes", width = 900, height = 600 };
 // ```
 App_Options :: struct {
@@ -29,7 +29,7 @@ App_Options :: struct {
 // - custom_ui: a UI the caller owns, to set the theme or hooks first or to inspect it after. It is
 //   not freed on return. When null, `run_app` makes one and releases it.
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(android)
 // #import "Basic";
 // #import "Extensions/UI";
 //
@@ -57,7 +57,7 @@ App_Options :: struct {
 //
 // With a UI of your own:
 //
-// ```jai,no_run
+// ```jai,no_run,skip_on(android)
 // main :: () {
 //     ui := headless();
 //     app: int;
@@ -278,7 +278,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
 // Queues a native menu selection through the same input path as its shortcut. Items without
 // a key produce COMMAND events. Unknown IDs are ignored. Useful for headless menu tests too.
 //
-// ```jai
+// ```jai,skip_on(android)
 // ui := headless();
 // defer free(*ui);
 // #import "Extensions/Desktop";
@@ -301,65 +301,7 @@ send_menu_action :: (ui: *UI_State, items: [] Menu_Item, action: u16) {
     }
 }
 
-// The pointer is read, not announced, so an idle program looks at it this often while it is over a window or a button is
-// held, and this often otherwise to notice it coming back.
-POINTER_NEAR_SECONDS :: 0.016;
-POINTER_FAR_SECONDS :: 0.05;
-
-// Where the system announces the pointer, an idle program still looks up this often, for what has no event (a monitor change).
-IDLE_CHECK_SECONDS :: 0.5;
-
-// How long an idle program may sleep: until the earliest timer of any window, or the next look at the pointer.
-//
-// - owner: the first window's UI.
-// - now: the clock `ui.now` follows.
-//
-// ```jai
-// ui := headless();
-// defer free(*ui);
-// mount(*ui, *ui, (u: *UI_State) {
-//     after(0.01, handler(u, (u: *UI_State) {}));
-// });
-// assert(idle_wait_seconds(*ui, 0) <= 0.01 + 0.000001);
-// ```
-idle_wait_seconds :: (owner: *UI_State, now: float64) -> float64 {
-    wait: float64 = IDLE_CHECK_SECONDS;
-
-    if !owner.windows.count return min(POINTER_FAR_SECONDS, timer_wait(owner, now));
-
-    for win: owner.windows {
-        if win.closing continue;
-
-        wait = min(wait, pointer_wait(win.pointer_events, win.pointer_inside || win.ui.input.mouse_down));
-        wait = min(wait, timer_wait(win.ui, now));
-    }
-
-    return wait;
-}
-
-// How long a window lets an idle program sleep for the pointer's sake: not at all where the system announces the pointer,
-// else the time to the next look at it.
-//
-// ```jai
-// assert(pointer_wait(true, true) == IDLE_CHECK_SECONDS);
-// assert(pointer_wait(false, true) == POINTER_NEAR_SECONDS);
-// assert(pointer_wait(false, false) == POINTER_FAR_SECONDS);
-// ```
-pointer_wait :: (announced: bool, near: bool) -> float64 {
-    if announced return IDLE_CHECK_SECONDS;
-    if near return POINTER_NEAR_SECONDS;
-
-    return POINTER_FAR_SECONDS;
-}
-
 #scope_module
-
-timer_wait :: (ui: *UI_State, now: float64) -> float64 {
-    due := next_wake(ui);
-    if due <= 0 return IDLE_CHECK_SECONDS;
-
-    return max(due - now, 0.001);
-}
 
 clipboard_window: Window_Type;
 
@@ -476,57 +418,6 @@ window_points :: (window: Window_Type) -> width: s32, height: s32 {
     _, _, w, h, ok := get_dimensions(window, false);
     if !ok return 0, 0;
     return w, h;
-}
-
-translate_event :: (ui: *UI_State, event: Event) {
-    mods: Modifiers;
-    mods.shift = event.shift_pressed;
-    mods.ctrl = event.ctrl_pressed;
-    mods.alt = event.alt_pressed;
-    mods.super = event.cmd_meta_pressed;
-
-    if event.type == {
-        case .QUIT;
-            ui.quit = true;
-        case .KEYBOARD;
-            if event.key_code == .MOUSE_BUTTON_LEFT || event.key_code == .MOUSE_BUTTON_RIGHT || event.key_code == .MOUSE_BUTTON_MIDDLE {
-                button := Mouse_Button.LEFT;
-                if event.key_code == .MOUSE_BUTTON_RIGHT button = .RIGHT;
-                if event.key_code == .MOUSE_BUTTON_MIDDLE button = .MIDDLE;
-
-                if event.key_pressed send_mouse_down(ui, button);
-                else send_mouse_up(ui, button);
-            } else if event.key_pressed {
-                send_key(ui, event.key_code, mods, event.repeat);
-            }
-        case .TEXT_INPUT;
-            // Shortcuts (Cmd+C, Ctrl+V) arrive as text too; they are keys, not typing.
-            if primary_held(mods) && !mods.alt return;
-
-            array_add(*ui.input.events, .{ kind = .TEXT, character = event.utf32, mods = mods });
-        case .WINDOW;
-            if event.window_event_type == .LOST_FOCUS set_focus(ui, null);
-            if event.window_event_type == .GAINED_FOCUS refresh_cursor(ui);
-        case .MOUSE_WHEEL;
-            // A trackpad's points move the content by as many points on screen; a notched wheel moves it by lines.
-            amount := -cast(float) event.wheel_delta;
-
-            if event.wheel_precise {
-                amount /= ui.zoom;
-
-                if event.key_code == .UNKNOWN send_scroll(ui, amount, 0);
-                else send_scroll(ui, 0, amount);
-            } else {
-                scale := cast(float) abs(event.typical_wheel_delta);
-                if scale == 0 scale = 1;
-
-                amount /= scale;
-
-                if event.key_code == .UNKNOWN send_wheel(ui, amount, 0);
-                else send_wheel(ui, 0, amount);
-            }
-        case; // Other members deliberately do nothing.
-    }
 }
 
 platform_create_window :: (width: int, height: int, title: string, x: int, y: int) -> Window_Type {

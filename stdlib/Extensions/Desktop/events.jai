@@ -161,43 +161,21 @@ get_mouse_cursor :: (window: WT.Window_Type) -> Mouse_Cursor {
 }
 
 // What a point of a window is, for dragging and resizing a window that draws its own title bar.
-Window_Hit :: enum u8 {
-    CLIENT; // the window's own content takes the pointer
-    CAPTION; // dragging moves the window and a double click maximizes it
-    MINIMIZE; // the program draws these three buttons; they act as clicks on the content
-    MAXIMIZE; // on Windows 11 this is what shows the snap layouts
-    CLOSE;
-    LEFT;
-    RIGHT;
-    TOP;
-    BOTTOM;
-    TOP_LEFT;
-    TOP_RIGHT;
-    BOTTOM_LEFT;
-    BOTTOM_RIGHT;
-}
+Window_Hit :: Title.Window_Hit;
 
 // Answers what lies at a point of the window, in the units `Input` reports the mouse in with the origin at the top
 // left of the content. Called on the window thread whenever the system asks.
-Window_Hit_Proc :: #type (window: WT.Window_Type, x: float, y: float) -> Window_Hit;
+Window_Hit_Proc :: Title.Window_Hit_Proc;
 
 // Space a window's own title bar leaves for the system's controls, in points.
 //
 // - height: the title bar's height.
 // - left: width at the left edge taken by the close, minimize and zoom buttons (macOS).
 // - right: width at the right edge for the program to draw its minimize, maximize and close buttons (Windows).
-Title_Insets :: struct {
-    height: float;
-    left: float;
-    right: float;
-}
+Title_Insets :: Title.Title_Insets;
 
 // The things a title bar's buttons ask of the window.
-Window_Action :: enum u8 {
-    MINIMIZE;
-    TOGGLE_MAXIMIZE; // maximizes, or restores a maximized window (zooms on macOS)
-    CLOSE;
-}
+Window_Action :: Title.Window_Action;
 
 // Makes the title bar part of the window's content, and returns the space the system's controls need. Call it right after
 // creating the window, on the window thread, before sizing anything to the content.

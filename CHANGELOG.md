@@ -8,6 +8,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- `Extensions/UI` and its tests compile for Android; `run_app`, native menus and the clipboard stay desktop only.
 - `pl_mpeg` binds the pl_mpeg MPEG-1 video and MP2 audio decoder, generated from its header.
 - The `Http` client decodes `gzip` and `deflate` transfer codings and reports one it cannot decode as a `.DECODE` error.
 - `Extensions/iOS_App` starts a UIKit app with a Metal layer; on iOS `print` also writes to the unified log.

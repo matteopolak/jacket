@@ -1,5 +1,5 @@
 // These tests use native windows or worker threads, which wasm cannot provide.
-#if OS != .WASM {
+#if OS == .MACOS || OS == .WINDOWS || OS == .LINUX {
     #import "Input";
     #import "Extensions/Desktop";
     #import "Extensions/UI";
