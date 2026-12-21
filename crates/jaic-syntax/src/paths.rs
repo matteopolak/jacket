@@ -152,7 +152,7 @@ pub fn native_spelling(path: &str, windows: bool) -> Option<String> {
 }
 
 /// The identity of the file at `path` on `fs`: its canonical path (links resolved when the file
-/// system can) in [`native_spelling`] form. File names keep their case, since canonicalization
+/// system can; a path that is not there yet resolves through its nearest folder that is) in [`native_spelling`] form. File names keep their case, since canonicalization
 /// already knows the real spelling and some Windows folders are case-sensitive. The language
 /// server, the linter and the compiler's own file table all compare files through this, so one
 /// file reached through a link, a verbatim prefix or a different drive-letter case is one file.
@@ -166,7 +166,26 @@ pub fn file_identity_on(
     path: &Path,
     windows: bool,
 ) -> PathBuf {
-    identity_spelling_on(&fs.canonical(path), windows)
+    let canonical = fs.canonical(path);
+
+    if canonical != normalize(path) || fs.is_file(path) || fs.is_dir(path) {
+        return identity_spelling_on(&canonical, windows);
+    }
+
+    // A path that is not there yet (a file the editor opened before it was saved) is where it
+    // will be: under its nearest folder that exists, which is what the file will resolve to.
+    for parent in path.ancestors().skip(1) {
+        if fs.is_dir(parent) {
+            let suffix = path.strip_prefix(parent).expect("an ancestor is a prefix");
+
+            return identity_spelling_on(
+                &file_identity_on(fs, parent, windows).join(suffix),
+                windows,
+            );
+        }
+    }
+
+    identity_spelling_on(&canonical, windows)
 }
 
 /// [`native_spelling`] of an already canonical path, left as it is when it has no plain form.
@@ -633,6 +652,41 @@ mod tests {
 
         assert!(real.ends_with("src/lib.rs") || real.ends_with(r"src\lib.rs"));
         assert!(canonicalize(manifest.join("no/such/file.jai")).is_err());
+    }
+
+    #[test]
+    fn a_file_keeps_its_identity_when_it_is_created() {
+        let dir = std::env::temp_dir().join(format!("jaic-identity-{}", std::process::id()));
+        let real = dir.join("real");
+
+        std::fs::create_dir_all(&real).unwrap();
+
+        // A folder reached through a link, as the temporary folder is on macOS.
+        #[cfg(unix)]
+        let reached = {
+            let link = dir.join("link");
+
+            let _ = std::fs::remove_file(&link);
+
+            std::os::unix::fs::symlink(&real, &link).unwrap();
+            link
+        };
+        #[cfg(not(unix))]
+        let reached = real.clone();
+        let fs = crate::filesystem::NativeFs;
+        let file = reached.join("sub/new.jai");
+        let before = file_identity(&fs, &file);
+
+        std::fs::create_dir_all(real.join("sub")).unwrap();
+        std::fs::write(real.join("sub/new.jai"), "main :: () {}\n").unwrap();
+
+        let cache = CanonCache::new();
+        let after = file_identity(&fs, &file);
+
+        assert_eq!(before, after);
+        assert_eq!(cache.identity(&fs, &file), after);
+        assert_eq!(after, file_identity(&fs, &real.join("sub/new.jai")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

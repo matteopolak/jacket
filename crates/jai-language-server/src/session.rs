@@ -262,10 +262,11 @@ pub struct Session {
     /// Reads the stdlib's module index on a thread of its own once compiles go to workers.
     pub(crate) stdlib_reader: RefCell<crate::auto_import::StdlibReader>,
     pub(crate) workspace_scanner: RefCell<crate::auto_import::WorkspaceScanner>,
-    /// What `auto_import::canonical_key` answered for each path asked about, so a file is
-    /// resolved once, not once per request. Paths keep their identity until a file is created
-    /// or deleted (`inputs_changed`), which empties it, as it does the folder listings.
-    pub(crate) keys: jaic::paths::CanonCache,
+    /// The identity of each path asked about (`jaic::paths::file_identity`), so a file is
+    /// resolved once, not once per request: the cache of `semantic`, which every compile reads
+    /// too. A path keeps its identity till a file is created or deleted (`inputs_changed`),
+    /// which empties it, as it does the folder listings.
+    pub(crate) keys: Arc<jaic::paths::CanonCache>,
     /// The text of each generated source (`add_build_string`, `#import,string`) a location
     /// pointed into, by the `jai-generated:` URI it was given (`generated_uri`).
     generated: RefCell<std::collections::BTreeMap<String, std::sync::Arc<str>>>,
@@ -379,7 +380,7 @@ type InputsMemo = (u64, DocumentUri, Option<String>, CompileInputs);
 type Completions = (String, Vec<IdeName>, BTreeMap<u32, String>);
 
 impl Session {
-    /// `auto_import::canonical_key` of `path`, from the session's cache of them.
+    /// `jaic::paths::file_identity` of `path`, from the session's cache of them.
     pub(crate) fn key(&self, env: &Environment, path: &std::path::Path) -> PathBuf {
         crate::auto_import::memo_key(&self.keys, env, path)
     }
@@ -387,6 +388,8 @@ impl Session {
     /// A session over `environment`, which the type-checked answers read their files and
     /// compiler options from.
     pub fn new(limits: Limits, environment: Environment) -> Self {
+        let semantic = semantic::Cache::default();
+        let keys = semantic.canonical().clone();
         let session = Self {
             limits,
             documents: BTreeMap::new(),
@@ -394,7 +397,7 @@ impl Session {
             analyses: BTreeMap::new(),
             parsed: BTreeMap::new(),
             environment,
-            semantic: RefCell::default(),
+            semantic: RefCell::new(semantic),
             call_graphs: RefCell::default(),
             polymorph_index: RefCell::default(),
             synced_builds: std::cell::Cell::new(0),
@@ -416,7 +419,7 @@ impl Session {
             index: RefCell::default(),
             stdlib_reader: RefCell::default(),
             workspace_scanner: RefCell::default(),
-            keys: jaic::paths::CanonCache::new(),
+            keys,
             generated: RefCell::default(),
             generation: std::cell::Cell::new(0),
             shape_generation: std::cell::Cell::new(0),
@@ -506,6 +509,9 @@ pub(crate) use indexing::Indexing;
 mod navigation;
 mod parsing;
 pub use parsing::verify_relexing;
+#[cfg(test)]
+#[path = "path_identity_tests.rs"]
+mod path_identity_tests;
 mod programs;
 #[cfg(test)]
 #[path = "stale_build_tests.rs"]

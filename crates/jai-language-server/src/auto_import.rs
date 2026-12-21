@@ -478,7 +478,7 @@ pub(crate) struct Sources<'a> {
     pub(crate) trusted: bool,
     pub(crate) env: &'a Environment,
     pub(crate) open: HashMap<PathBuf, Open<'a>>,
-    /// `canonical_key` of the paths asked about, each a few file system calls: the session's,
+    /// `file_identity` of the paths asked about, each a few file system calls: the session's,
     /// kept between requests (`Session::keys`).
     keys: &'a jaic::paths::CanonCache,
     /// Where the stdlib's module list is kept between runs of the server, when it is.
@@ -562,33 +562,11 @@ impl<'a> Sources<'a> {
 }
 
 pub(crate) fn memo_key(keys: &jaic::paths::CanonCache, env: &Environment, path: &Path) -> PathBuf {
-    keys.get_or_insert_with(path, |path| canonical_key(env, path))
+    keys.identity(&*env.fs, path)
 }
 
 pub(crate) fn hash(text: &str) -> u64 {
     crate::semantic::text_hash(text.as_bytes())
-}
-
-/// Filesystem identity for index keys, including unsaved or not-yet-created files.
-/// Existing ancestors establish alias identity; spelling and case are otherwise preserved.
-pub(crate) fn canonical_key(env: &Environment, path: &Path) -> PathBuf {
-    let canonical = env.fs.canonical(path);
-
-    if canonical != project::normalize(path) || env.fs.is_file(path) || env.fs.is_dir(path) {
-        return jaic::paths::identity_spelling(&canonical);
-    }
-
-    for parent in path.ancestors().skip(1) {
-        if env.fs.is_dir(parent) {
-            let suffix = path.strip_prefix(parent).expect("ancestor prefix");
-
-            return jaic::paths::identity_spelling(
-                &jaic::paths::file_identity(&*env.fs, parent).join(suffix),
-            );
-        }
-    }
-
-    jaic::paths::identity_spelling(&canonical)
 }
 
 impl Sources<'_> {

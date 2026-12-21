@@ -522,6 +522,11 @@ impl Cache {
         self.retired.extend(out);
     }
 
+    /// The canonical forms of the paths asked about, shared with the session's keys.
+    pub(crate) fn canonical(&self) -> &Arc<jaic::paths::CanonCache> {
+        &self.canonical
+    }
+
     /// Files appeared or went away: canonical paths are asked for again.
     pub(crate) fn forget_paths(&mut self) {
         self.canonical.clear();
