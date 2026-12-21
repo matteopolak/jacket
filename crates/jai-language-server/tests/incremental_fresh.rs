@@ -908,3 +908,29 @@ fn a_procedure_written_over_by_a_struct_leaves_no_assert_failures_after_a_consta
 
     assert_eq!(difference, None);
 }
+
+/// Found by `lsp_typing`: the second call of a procedure taken away takes back the instance its
+/// body was checked in; a name typed where the call stood makes it again. The body of the
+/// procedure is coloured by that instance, which the tokens of the edited body alone do not
+/// carry over.
+#[test]
+fn a_call_taken_away_and_a_name_typed_in_its_place_leave_the_instances_tokens() {
+    let difference = replay_with(
+        "fuzz/regressions/lsp_typing/type-after-a-call-cut-short-in-a-shorter-body",
+        vec![
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((3, 29), (3, 61), "")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((3, 29), (3, 29), " rea")],
+            }),
+        ],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}

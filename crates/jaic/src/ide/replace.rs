@@ -40,6 +40,10 @@ pub struct Replaced {
     /// the body: an error in a library's compile-time code, reported because the old body
     /// instantiated it, is the old body's.
     pub taken_back: Vec<Diagnostic>,
+    /// Whether the instances and library bodies the body uses are not the ones the old body used:
+    /// an instance was made or taken back, so the facts of other bodies changed with it. What was
+    /// classified or answered from the compile before cannot be spliced with the new body's.
+    pub reaches_beyond: bool,
 }
 
 impl Refused {
@@ -228,6 +232,25 @@ impl Compiler {
         // What only the old body used (an instance) is not what a fresh compile makes.
         taken_back.extend(self.ide_drop_unused(&used));
 
+        let uses_now = |facts: &crate::ide::IdeFacts| {
+            let owner = crate::ide::Owner::Body(id);
+            let mut now = facts.selected_polymorphs.of(owner);
+
+            now.extend(facts.tried_instances.of(owner));
+            now.extend(facts.needed_bodies.of(owner));
+            now.sort();
+            now.dedup();
+            now
+        };
+        let mut before = used;
+
+        before.sort();
+        before.dedup();
+
+        let reaches_beyond = self
+            .ed
+            .facts()
+            .is_some_and(|facts| uses_now(facts) != before);
         let Some(ide) = self.ed.facts_mut() else {
             return Ok(Replaced::default());
         };
@@ -238,6 +261,7 @@ impl Compiler {
                 .flat_map(|owner| ide.errors.retract(owner))
                 .collect(),
             taken_back,
+            reaches_beyond,
         })
     }
 

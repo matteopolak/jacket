@@ -95,6 +95,8 @@ impl Cache {
         entry.edits.set(edits);
         let mut taken_back = replaced.taken_back;
 
+        self.reaching += usize::from(replaced.reaches_beyond);
+
         taken_back.extend(entry.handed.remove(&id).unwrap_or_default());
         entry.handed.insert(id, replaced.errors.clone());
         entry.forget_suggestions(&[], true, &[block]);

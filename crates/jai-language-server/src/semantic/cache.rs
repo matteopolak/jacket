@@ -116,6 +116,8 @@ pub(crate) struct Cache {
     record_log: bool,
     /// Bodies and declarations replaced in kept compiles so far (`CompileWork`).
     replaced: (usize, usize),
+    /// Bodies replaced so far whose new text used other instances than the old (`Replaced::reaches_beyond`).
+    reaching: usize,
     /// Edits that checked a kept program again instead of replacing declarations, by reason.
     fallbacks: DeclarationFallbacks,
     /// Parsed files compiles share: most files are the same from one compile to the next.
@@ -213,6 +215,7 @@ impl Default for Cache {
             log: Vec::new(),
             record_log: false,
             replaced: (0, 0),
+            reaching: 0,
             fallbacks: DeclarationFallbacks::default(),
             parses: shared_parses(),
             untrusted: false,
@@ -435,6 +438,12 @@ impl Cache {
     /// Programs compiled so far, and compiles alive now.
     pub(crate) fn counts(&self) -> (usize, usize) {
         (self.compiles, self.entries.len() + self.aside.len())
+    }
+
+    /// How many body replacements changed more than their own body: what was classified before
+    /// one does not hold after it, whatever the text of the other bodies.
+    pub(crate) fn reaching(&self) -> usize {
+        self.reaching
     }
 
     /// The compiles so far: how many started, how many were stopped for newer input, and the

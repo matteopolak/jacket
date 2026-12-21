@@ -106,6 +106,12 @@ impl Session {
         self.semantic.borrow().counts()
     }
 
+    /// How many edits inside one body changed the facts of other bodies too, as one that made or
+    /// took back an instance does.
+    pub(crate) fn reaching_edits(&self) -> usize {
+        self.semantic.borrow().reaching()
+    }
+
     /// The hashes made and bytes copied for text on this thread so far (for tests and the
     /// benchmark): an edit hashes its document once and copies it into one shared text.
     pub fn text_work(&self) -> crate::semantic::TextWork {
