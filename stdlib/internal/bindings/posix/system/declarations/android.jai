@@ -815,7 +815,7 @@ RB_POWER_OFF :: LINUX_REBOOT_CMD_POWER_OFF;
     // `uint64_t` whose value is equal to getauxval([AT_HWCAP]) | [_IFUNC_ARG_HWCAP]. The second is a
     // pointer to a data structure of this type.
     //
-    // Code that wishes to be compatible with API levels before 30 must call [getauxval] itself.
+    // Code that wishes to be compatible with API levels before 30 must call `getauxval()` itself.
     __ifunc_arg_t :: struct {
         // Set to sizeof([__ifunc_arg_t]).
         _size: u64 #align 8;
@@ -3477,12 +3477,6 @@ sendfile :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u64) -> s64 #
 // Like [sendfile] but allows using a 64-bit offset even from a 32-bit process without
 // `_FILE_OFFSET_BITS=64`.
 sendfile64 :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u64) -> s64 #c_call #foreign libc;
-// [getauxval(3)](http://man7.org/linux/man-pages/man3/getauxval.3.html) returns values from the ELF
-// auxiliary vector passed by the kernel.
-//
-// Returns the corresponding value on success, and returns 0 and sets `errno` to `ENOENT` on
-// failure.
-getauxval :: (__type: u64) -> u64 #c_call #foreign libc;
 
 sysinfo :: struct {
     uptime: s64 #align 8;

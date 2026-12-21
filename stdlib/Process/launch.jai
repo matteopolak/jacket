@@ -636,3 +636,7 @@ spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8,
         return spawn_by_copy(handles, argv, envp, directory, change_directory);
     }
 }
+
+#if OS == .MACOS || OS == .IOS {
+    c_environment_location :: Posix_Api_Platform._NSGetEnviron;
+}

@@ -51,7 +51,7 @@
     Posix_Api_Process :: #import "internal/bindings/posix/process";
     Posix_Api_Signals :: #import "internal/bindings/posix/signals";
     Posix_Api_Stdlib :: #import "internal/bindings/posix/stdlib";
-    #import "internal/libc";
+    #if OS == .MACOS || OS == .IOS Posix_Api_Platform :: #import "internal/bindings/posix/platform";
     Posix_Api_Time :: #import "internal/bindings/posix/time";
     Posix_Api_Types :: #import "internal/bindings/posix/types";
 }

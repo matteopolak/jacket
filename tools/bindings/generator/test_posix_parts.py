@@ -66,6 +66,38 @@ class PosixParts(unittest.TestCase):
                     with self.subTest(file=str(file.relative_to(ROOT)), part=part):
                         self.assertIn(part, ALWAYS_LOADED_PARTS)
 
+    def test_the_platform_part_holds_the_queries_the_small_modules_make(self):
+        # Each is declared by the system headers of one or more systems, and no other part declares it.
+        expected = {
+            "macos": {"sysctlbyname", "getentropy", "_NSGetExecutablePath", "_NSGetEnviron"},
+            "ios": {"sysctlbyname", "_NSGetExecutablePath", "_NSGetEnviron"},
+            "linux": {"getauxval", "getentropy"},
+            "android": {"getauxval"},
+        }
+        for system, names in expected.items():
+            text = (PARTS / "platform/declarations" / f"{system}.jai").read_text(encoding="utf-8")
+            for name in names:
+                with self.subTest(system=system, name=name):
+                    self.assertRegex(text, rf"(?m)^\s*{name} ::")
+
+    def test_the_c_library_facade_declares_none_of_the_platform_queries(self):
+        text = (STDLIB / "internal/libc/module.jai").read_text(encoding="utf-8")
+        for name in ["sysctlbyname", "getauxval", "getentropy", "_NSGetExecutablePath", "_NSGetEnviron"]:
+            with self.subTest(name=name):
+                self.assertNotIn(f'"{name}"', text)
+
+    def test_the_modules_that_query_the_platform_import_its_part_and_not_system(self):
+        for file in [
+            STDLIB / "Extensions/SIMD/cpu.jai",
+            STDLIB / "internal/crypto/random.jai",
+            STDLIB / "System/unix.jai",
+            STDLIB / "Process/module.jai",
+        ]:
+            text = file.read_text(encoding="utf-8")
+            with self.subTest(file=str(file.relative_to(ROOT))):
+                self.assertIn('"internal/bindings/posix/platform"', text)
+                self.assertNotIn('"internal/bindings/posix/system"', text)
+
 
 if __name__ == "__main__":
     unittest.main()

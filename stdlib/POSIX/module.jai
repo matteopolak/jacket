@@ -9,6 +9,7 @@
 // `#import "POSIX"` names everything the C headers declare. The library's own code imports just the parts it uses, so a
 // project that ships its own `POSIX` module never reaches the library internals.
 using Posix_Types :: #import "internal/bindings/posix/types";
+using Posix_Platform :: #import "internal/bindings/posix/platform";
 using Posix_Limits :: #import "internal/bindings/posix/limits";
 using Posix_Errno :: #import "internal/bindings/posix/errno";
 using Posix_Time :: #import "internal/bindings/posix/time";

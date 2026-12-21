@@ -3546,11 +3546,9 @@ loadavg :: struct {
 
 averunnable: loadavg #elsewhere libc;
 sysctl :: (unknown0: *s32, unknown1: u32, unknown2: *void, oldlenp: *u64, unknown4: *void, newlen: u64) -> s32 #c_call #foreign libc;
-sysctlbyname :: (unknown0: *u8, unknown1: *void, oldlenp: *u64, unknown3: *void, newlen: u64) -> s32 #c_call #foreign libc;
 sysctlnametomib :: (unknown0: *u8, unknown1: *s32, sizep: *u64) -> s32 #c_call #foreign libc;
 _NSGetArgv :: () -> ***u8 #c_call #foreign libc;
 _NSGetArgc :: () -> *s32 #c_call #foreign libc;
-_NSGetEnviron :: () -> ***u8 #c_call #foreign libc;
 _NSGetProgname :: () -> **u8 #c_call #foreign libc;
 
 mach_header_64 :: struct {
@@ -4026,15 +4024,6 @@ NSVersionOfRunTimeLibrary :: (libraryName: *u8) -> s32 #c_call #foreign libc;
 // and "Foo" for /path/Foo.framework/Versions/A/Foo. It returns -1 if the main executable did not
 // link against the specified library.
 NSVersionOfLinkTimeLibrary :: (libraryName: *u8) -> s32 #c_call #foreign libc;
-// `_NSGetExecutablePath()` copies the path of the main executable into the buffer. The bufsize
-// parameter should initially be the size of the buffer. The function returns 0 if the path was
-// successfully copied, and *bufsize is left unchanged. It returns -1 if the buffer is not large
-// enough, and *bufsize is set to the size required.
-//
-// Note that _NSGetExecutablePath will return "a path" to the executable not a "real path" to the
-// executable. That is the path may be a symbolic link and not the real file. With deep directories
-// the total bufsize needed could be more than MAXPATHLEN.
-_NSGetExecutablePath :: (buf: *u8, bufsize: *u32) -> s32 #c_call #foreign libc;
 // Registers a function to be called when the current thread terminates. Called by c++ compiler to
 // implement destructors on `thread_local` object variables.
 _tlv_atexit :: (termFunc: (objAddr: *void) -> void #c_call, objAddr: *void) -> void #c_call #foreign libc;
@@ -4802,7 +4791,6 @@ proc_set_csm :: (flags: u32) -> s32 #c_call #foreign libc;
 // Set CPU security mitigation on the current thread
 proc_setthread_csm :: (flags: u32) -> s32 #c_call #foreign libc;
 proc_udata_info :: (pid: s32, flavor: s32, buffer: *void, buffersize: s32) -> s32 #c_call #foreign libc;
-getentropy :: (buffer: *void, size: u64) -> s32 #c_call #foreign libc;
 
 ipc_perm :: struct {
     uid: uid_t #align 4;

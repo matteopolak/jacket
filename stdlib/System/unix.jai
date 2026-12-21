@@ -270,6 +270,11 @@ temporary_copy :: (source: string) -> string {
 }
 
 #if OS == .MACOS || OS == .IOS {
+    Posix_Api_Platform :: #import "internal/bindings/posix/platform";
+
+    c_executable_path :: Posix_Api_Platform._NSGetExecutablePath;
+    c_sysctlbyname :: Posix_Api_Platform.sysctlbyname;
+
     query_count :: (name: string) -> s32, bool {
         value: s32;
         bytes: u64 = 4;

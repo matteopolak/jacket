@@ -74,31 +74,6 @@ c_memmove :: inline (destination: *void, source: *void, count: u64) -> *void #no
     c_malloc_size :: (memory: *void) -> C_Size #foreign libc "malloc_size";
 }
 
-// The system's own report of what the processor can do: `sysctlbyname` reads a zero-terminated name such as
-// "hw.optional.arm.FEAT_SHA256" into `old`, and `getauxval` reads an entry of the auxiliary vector (16 is `AT_HWCAP`).
-// They are declared here, not taken from the generated POSIX parts: those parts hold the whole of the system's
-// declarations, and `Extensions/SIMD` is loaded by every program that searches text.
-#if OS == .MACOS || OS == .IOS {
-    c_sysctlbyname :: (name: *u8, old: *void, old_size: *u64, new: *void, new_size: u64) -> s32 #foreign libc "sysctlbyname";
-}
-
-#if OS == .LINUX || OS == .ANDROID {
-    c_getauxval :: (kind: u64) -> u64 #foreign libc "getauxval";
-}
-
-// The path of the main executable, which `c_executable_path` copies into `buffer` of `*size` bytes (0, or -1 with the size
-// that is needed in `size`), and where the process's environment block (`environ`) is: Apple's libraries do not export
-// the variable itself.
-#if OS == .MACOS || OS == .IOS {
-    c_executable_path :: (buffer: *u8, size: *u32) -> s32 #foreign libc "_NSGetExecutablePath";
-    c_environment_location :: () -> ***u8 #foreign libc "_NSGetEnviron";
-}
-
-// Fills `length` bytes of `buffer` (at most 256) with random bytes from the system; 0, or -1 with `errno` set.
-#if OS == .LINUX || OS == .MACOS {
-    c_getentropy :: (buffer: *void, length: C_Size) -> s32 #foreign libc "getentropy";
-}
-
 c_abort :: () #foreign libc "abort"; @Exits
 
 // Ends the process with `status` after the C library's exit handlers run.

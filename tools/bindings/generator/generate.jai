@@ -286,6 +286,10 @@ WINDOWS_PARTS :: Output_Group.[
 // the headers it names. A path fragment is lowercase, the way the generator reads header locations. `system` takes
 // the headers no other part selects, and `types` what has no header: the declarations that a macro expands to.
 POSIX_PARTS :: Output_Group.[
+    // The few system queries that `Extensions/SIMD`, the system random generator, `Process` and `System` make: the processor
+    // features (`sysctlbyname`, `getauxval`), the random bytes (`getentropy`) and the executable path and environment block on
+    // Apple systems. They are placed by name, so those modules do not parse the whole of `system` and `files` for them.
+    .{ name = "platform", names = .["sysctlbyname", "getauxval", "getentropy", "_NSGetExecutablePath", "_NSGetEnviron"] },
     .{ name = "errno", paths = .[
         "/errno.h", "/bits/errno", "/asm/errno", "/asm-generic/errno", "/linux/errno", "/sys/errno.h",
         "/_errno", "/sys/_types/_errno_t",

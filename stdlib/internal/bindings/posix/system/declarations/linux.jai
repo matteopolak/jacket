@@ -4364,8 +4364,6 @@ GPROF_GMONPARAM :: 4; // struct: profiling parameters (see above)
 TSS_DTOR_ITERATIONS :: 4;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
-    // Write LENGTH bytes of randomness starting at BUFFER. Return 0 on success or -1 on error.
-    getentropy :: (__buffer: *void, __length: u32) -> s32 #c_call #foreign libc;
     process_vm_readv :: (__pid: pid_t, __lvec: *iovec, __liovcnt: u32, __rvec: *iovec, __riovcnt: u32, __flags: u32) -> s32 #c_call #foreign libc;
     process_vm_writev :: (__pid: pid_t, __lvec: *iovec, __liovcnt: u32, __rvec: *iovec, __riovcnt: u32, __flags: u32) -> s32 #c_call #foreign libc;
 
@@ -4474,9 +4472,6 @@ TSS_DTOR_ITERATIONS :: 4;
     fmtmsg :: (__classification: s32, __label: *u8, __severity: s32, __text: *u8, __action: *u8, __tag: *u8) -> s32 #c_call #foreign libc;
     sendfile :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u32) -> s32 #c_call #foreign libc "sendfile64";
     sendfile64 :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u32) -> s32 #c_call #foreign libc;
-    // Return the value associated with an Elf*`_auxv_t` type from the auxv list passed to the program
-    // on startup. If TYPE was not present in the auxv list, returns zero and sets errno to ENOENT.
-    getauxval :: (__type: u32) -> u32 #c_call #foreign libc;
 
     sysinfo :: struct {
         uptime: s32 #align 4;
@@ -4611,8 +4606,6 @@ TSS_DTOR_ITERATIONS :: 4;
     mtx_timedlock :: (__mutex: *mtx_t, __time_point: *timespec) -> s32 #c_call #foreign libc "__mtx_timedlock64";
     cnd_timedwait :: (__cond: *cnd_t, __mutex: *mtx_t, __time_point: *timespec) -> s32 #c_call #foreign libc "__cnd_timedwait64";
 } else {
-    // Write LENGTH bytes of randomness starting at BUFFER. Return 0 on success or -1 on error.
-    getentropy :: (__buffer: *void, __length: u64) -> s32 #c_call #foreign libc;
     process_vm_readv :: (__pid: pid_t, __lvec: *iovec, __liovcnt: u64, __rvec: *iovec, __riovcnt: u64, __flags: u64) -> s64 #c_call #foreign libc;
     process_vm_writev :: (__pid: pid_t, __lvec: *iovec, __liovcnt: u64, __rvec: *iovec, __riovcnt: u64, __flags: u64) -> s64 #c_call #foreign libc;
 
@@ -4732,9 +4725,6 @@ TSS_DTOR_ITERATIONS :: 4;
     fmtmsg :: (__classification: s64, __label: *u8, __severity: s32, __text: *u8, __action: *u8, __tag: *u8) -> s32 #c_call #foreign libc;
     sendfile :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u64) -> s64 #c_call #foreign libc;
     sendfile64 :: (__out_fd: s32, __in_fd: s32, __offset: *s64, __count: u64) -> s64 #c_call #foreign libc;
-    // Return the value associated with an Elf*`_auxv_t` type from the auxv list passed to the program
-    // on startup. If TYPE was not present in the auxv list, returns zero and sets errno to ENOENT.
-    getauxval :: (__type: u64) -> u64 #c_call #foreign libc;
 
     sysinfo :: struct {
         uptime: s64 #align 8;

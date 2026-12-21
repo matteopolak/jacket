@@ -52,9 +52,11 @@ random_bytes :: (out: [] u8) -> bool {
 
     #import "internal/libc";
 } else #if OS == .LINUX || OS == .MACOS {
-    #import "internal/libc";
+    Posix_Platform :: #import "internal/bindings/posix/platform";
 
-    getentropy :: c_getentropy;
+    getentropy :: Posix_Platform.getentropy;
+
+    #import "internal/libc";
 } else {
     // Android's generated part leaves `getentropy` out (its header declares it from API level 28), and WASI's
     // C library has no generated module yet.
