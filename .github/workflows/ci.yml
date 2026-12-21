@@ -420,7 +420,7 @@ jobs:
           font: 'false'
           # QEMU for the freestanding tests (qemu-system-misc has the AVR one), and llvm-ar for
           # the compiler-rt build below.
-          apt-packages: ${{ startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,')) && format('qemu-system-arm qemu-system-misc llvm {0} {1}', contains(matrix.parts, ',rust,') && env.DEBUGGER_PACKAGES || '', contains(matrix.parts, ',rust,') && matrix.architecture == 'x86_64' && env.X64_RUNNER_PACKAGES || '') || '' }}
+          apt-packages: ${{ startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,') || contains(matrix.parts, ',split,')) && format('qemu-system-arm qemu-system-misc llvm {0} {1}', (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',split,')) && env.DEBUGGER_PACKAGES || '', contains(matrix.parts, ',rust,') && matrix.architecture == 'x86_64' && env.X64_RUNNER_PACKAGES || '') || '' }}
       # The builds depend only on the pinned source list and the host, so a cache hit skips the
       # download and the compile.
       - if: ${{ (startsWith(matrix.runner, 'ubuntu-24.04') && (contains(matrix.parts, ',rust,') || contains(matrix.parts, ',targets,'))) || startsWith(matrix.runner, 'macos') }}
