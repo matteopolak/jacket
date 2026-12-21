@@ -2,6 +2,7 @@
 //
 // ```jai
 // Map :: #import "Extensions/Hash_Map";
+// using,only(for_expansion) Map;
 //
 // ages: Map.Map(string, int);
 // defer Map.free(*ages);
@@ -52,6 +53,7 @@
 //
 // ```jai
 // Hash_Map :: #import "Extensions/Hash_Map";
+// using,only(for_expansion) Hash_Map;
 //
 // map: Hash_Map.Map(string, int);
 // defer Hash_Map.free(*map);
@@ -309,6 +311,7 @@ free :: (map: *Map) {
 //
 // ```jai
 // Hash_Map :: #import "Extensions/Hash_Map";
+// using,only(for_expansion) Hash_Map;
 //
 // map: Hash_Map.Map(int, int);
 // defer Hash_Map.free(*map);
