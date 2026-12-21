@@ -686,6 +686,20 @@ fn difference_kind(difference: &str) -> Option<&'static str> {
     .find(|kind| difference.contains(kind))
 }
 
+/// The messages of the diagnostics a difference prints, sorted and without repeats: two
+/// differences in diagnostics are the same one when they are about the same messages.
+fn diagnostic_messages(difference: &str) -> Vec<&str> {
+    let mut found: Vec<&str> = difference
+        .split("message: \"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("\", related").map(|(message, _)| message))
+        .collect();
+
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
 /// The fewest of `script`'s edits that still leave the edited server different from a fresh one,
 /// by delta debugging. `None` when the whole script does not show a difference.
 fn minimise(
@@ -698,10 +712,11 @@ fn minimise(
     let budget = std::time::Duration::from_mins(15);
     // The shorter script has to differ in the same kind of answer: one that differs elsewhere
     // is another bug, and would replace the one that was found.
-    let kind = difference_kind(message);
+    let kind = (difference_kind(message), diagnostic_messages(message));
     let fails = |actions: &[Action]| {
         started.elapsed() < budget
-            && replay(input, actions, config).is_some_and(|d| difference_kind(&d) == kind)
+            && replay(input, actions, config)
+                .is_some_and(|d| (difference_kind(&d), diagnostic_messages(&d)) == kind)
     };
 
     if script.is_empty() || !fails(script) {
