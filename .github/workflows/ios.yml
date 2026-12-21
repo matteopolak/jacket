@@ -1,0 +1,76 @@
+name: iOS
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'stdlib/Extensions/iOS_App/**'
+      - 'stdlib/Metal/**'
+      - 'stdlib/Objective_C/**'
+      - 'stdlib/internal/runtime/system-log-output/**'
+      - 'stdlib/internal/runtime/os-log/**'
+      - 'examples/ios-hello/**'
+      - 'crates/jacket/src/ios/**'
+      - 'crates/jacket/tests/ios_*.rs'
+      - 'crates/jaic-toolchain/src/apple.rs'
+      - 'crates/jaic/src/target.rs'
+      - 'tools/ci/ios_simulator_smoke.sh'
+      - '.github/pins.json'
+      - '.github/workflows/ios.yml'
+permissions:
+  contents: read
+
+env:
+  CARGO_BUILD_JOBS: '3'
+  # A Rust test whose tool is missing fails here instead of skipping (`JACKET_TEST_REQUIRE_TOOLS`).
+  JACKET_TEST_REQUIRE_TOOLS: '1'
+  # The checks of the language server and linter stop after 10 s of wall clock by default, which shared runners can pass.
+  JACKET_CHECK_TIME_LIMIT: '0'
+
+jobs:
+  ios:
+    name: build, validate and run in the iOS simulator
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      # Selects the Xcode of .github/pins.json, which has the iOS SDKs and the simulator runtime the job uses.
+      - uses: ./.github/actions/setup-unix
+        with:
+          font: 'false'
+      - name: The iOS SDKs and simulators
+        run: |
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphonesimulator --show-sdk-path
+          xcrun simctl list runtimes available
+      - name: Build jacket and jaic
+        run: cargo build --locked -j 3 -p jacket -p jaic-cli
+      - name: Build the app for the simulator
+        working-directory: examples/ios-hello
+        env:
+          JAIC_STDLIB: ${{ github.workspace }}/stdlib
+        run: |
+          export PATH="$GITHUB_WORKSPACE/target/debug:$PATH"
+          jacket build --target ios-simulator
+          ls -l target/out/ios-simulator/debug/hello.app
+      # vtool, plutil and codesign check what was built, and the app runs in the simulator.
+      - name: Validate the app and run it in the simulator
+        env:
+          IOS_SMOKE_OUT: ${{ runner.temp }}/ios-smoke
+        run: cargo nextest run --profile ci --ignore-default-filter --locked -p jacket --test integration -E 'test(/^ios_/)'
+      - name: Type-check the iOS modules
+        env:
+          JAIC_STDLIB: ${{ github.workspace }}/stdlib
+        run: |
+          export PATH="$GITHUB_WORKSPACE/target/debug:$PATH"
+          jacket test --check-only --os ios iOS_App
+      - name: Run the sample and keep its screenshot
+        env:
+          IOS_SMOKE_OUT: ${{ runner.temp }}/ios-smoke
+        run: tools/ci/ios_simulator_smoke.sh examples/ios-hello/target/out/ios-simulator/debug/hello.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-hello-screenshot
+          path: ${{ runner.temp }}/ios-smoke/ios-hello.png
+          if-no-files-found: ignore
