@@ -104,6 +104,7 @@ fn a_gnu_cross_driver_links_a_linux_target_on_linux() {
     let mut host = FakeHost::debian();
 
     host.file("/usr/bin/arm-linux-gnueabihf-gcc");
+    host.file("/usr/arm-linux-gnueabihf/lib/crt1.o");
     let found = find(&host, ARMHF).unwrap();
 
     assert_eq!(
@@ -111,6 +112,23 @@ fn a_gnu_cross_driver_links_a_linux_target_on_linux() {
         PathBuf::from("/usr/bin/arm-linux-gnueabihf-gcc")
     );
     assert!(found.args.is_empty());
+}
+
+#[test]
+fn a_gnu_cross_driver_without_its_c_library_does_not_link() {
+    // `gcc-arm-linux-gnueabihf` alone (apt installs the C library only as a recommendation).
+    let mut host = FakeHost::debian();
+
+    host.file("/usr/bin/arm-linux-gnueabihf-gcc");
+    host.dir("/usr/arm-linux-gnueabihf/lib");
+    let error = find(&host, ARMHF).unwrap_err();
+
+    assert_eq!(error.what, format!("no linker for {ARMHF}"));
+    assert!(
+        error
+            .to_string()
+            .contains("apt install gcc-arm-linux-gnueabihf")
+    );
 }
 
 #[test]
@@ -203,7 +221,7 @@ fn a_sysroot_override_wins_over_the_cache() {
 fn qemu_runs_against_the_systems_cross_libraries_first() {
     let mut host = FakeHost::debian();
 
-    host.dir("/usr/arm-linux-gnueabihf/lib");
+    host.file("/usr/arm-linux-gnueabihf/lib/libc.so.6");
     let found = find_sysroot(
         &Lookup::new(&host),
         target(ARMHF),
@@ -225,6 +243,22 @@ fn qemu_runs_against_the_systems_cross_libraries_first() {
         .unwrap()
         .is_none()
     );
+}
+
+#[test]
+fn qemu_needs_the_cross_c_library_not_just_the_folder_binutils_makes() {
+    let mut host = FakeHost::debian();
+
+    host.dir("/usr/arm-linux-gnueabihf/lib");
+    let found = find_sysroot(
+        &Lookup::new(&host),
+        target(ARMHF),
+        &Overrides::default(),
+        SysrootUse::Run,
+    )
+    .unwrap();
+
+    assert!(found.is_none());
 }
 
 #[test]

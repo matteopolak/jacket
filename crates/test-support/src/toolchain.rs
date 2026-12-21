@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use jaic_toolchain::builtins::find_builtins;
-use jaic_toolchain::linker::find_linker;
+use jaic_toolchain::linker::{SysrootUse, find_linker, find_sysroot};
 use jaic_toolchain::package::{Need, PackageManager};
 use jaic_toolchain::{Lookup, Overrides, System};
 
@@ -94,6 +94,30 @@ pub fn buildable(triple: &str) -> bool {
     assert!(!strict(), "cannot build for {triple} on this host:\n{text}");
     skip(&format!("cannot build for {triple}:\n{text}"));
     false
+}
+
+/// The `-L` folder to run programs built for Linux `triple` under a user-mode emulator
+/// (`qemu-i386 -L <folder> exe`): the override, the system's cross C library or the fetched
+/// sysroot. `None` when there is none, as on an x86-64 host that runs 32-bit programs against its
+/// own `lib32` libraries.
+///
+/// ```ignore
+/// let mut emulator = Command::new(qemu);
+///
+/// if let Some(sysroot) = toolchain::emulator_sysroot("i686-unknown-linux-gnu") {
+///     emulator.arg("-L").arg(sysroot);
+/// }
+/// ```
+///
+/// # Panics
+/// When `triple` does not parse or the override is not a folder.
+#[must_use]
+pub fn emulator_sysroot(triple: &str) -> Option<PathBuf> {
+    let target = jaic::target::Target::parse(triple).unwrap_or_else(|e| panic!("{e}"));
+
+    find_sysroot(&lookup(), target, &Overrides::from_env(), SysrootUse::Run)
+        .unwrap_or_else(|missing| panic!("{missing}"))
+        .map(|found| found.program)
 }
 
 /// The words `jaic` reports when the LLVM it links has no backend for the target.

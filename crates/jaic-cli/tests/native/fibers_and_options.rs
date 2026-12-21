@@ -396,9 +396,21 @@ fn fibers_switch_stacks_on_i686() {
         "{}",
         String::from_utf8_lossy(&build.stderr)
     );
-    let run = Command::new(qemu).arg(&exe).output().unwrap();
+    let mut emulator = Command::new(qemu);
 
-    assert!(run.status.success());
+    // A host that is not x86 has no 32-bit loader of its own: the emulator runs the program
+    // against the cross C library.
+    if let Some(sysroot) = toolchain::emulator_sysroot("i686-unknown-linux-gnu") {
+        emulator.arg("-L").arg(sysroot);
+    }
+
+    let run = emulator.arg(&exe).output().unwrap();
+
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
     let stdout = String::from_utf8_lossy(&run.stdout);
 
     assert!(stdout.ends_with("hops 3\nok\n"), "{stdout}");

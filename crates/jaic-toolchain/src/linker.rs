@@ -186,8 +186,11 @@ fn unix(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result<Found,
 
 /// A Linux target on a machine whose `cc` does not build for it.
 fn cross_linux(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result<Found, Missing> {
+    // The driver alone is not a linker: `gcc-i686-linux-gnu` installs without its C library (apt
+    // only recommends it), and the link then fails to find `crt1.o`.
     if let Some(gnu) = pins::gnu_triple(target)
         && let Some(driver) = lookup.tool(&format!("{gnu}-gcc"))
+        && lookup.host.is_file(&cross_root(gnu).join("lib/crt1.o"))
     {
         return Ok(Found::new(driver, Origin::System));
     }
@@ -246,6 +249,11 @@ fn cross_linux(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result
     Err(missing(lookup, what, &needs))
 }
 
+/// Where Debian's and Fedora's cross packages put the files of the GNU triple `gnu`.
+fn cross_root(gnu: &str) -> PathBuf {
+    PathBuf::from("/usr").join(gnu)
+}
+
 /// What a sysroot is wanted for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SysrootUse {
@@ -285,9 +293,10 @@ pub fn find_sysroot(
     if purpose == SysrootUse::Run
         && let Some(gnu) = pins::gnu_triple(target)
     {
-        let system = PathBuf::from("/usr").join(gnu);
+        let system = cross_root(gnu);
 
-        if lookup.host.os() == Os::Linux && lookup.host.is_dir(&system.join("lib")) {
+        // `binutils-<gnu>` makes `lib/` too; the C library is what a program runs against.
+        if lookup.host.os() == Os::Linux && lookup.host.is_file(&system.join("lib/libc.so.6")) {
             return Ok(Some(Found::new(system, Origin::System)));
         }
     }
