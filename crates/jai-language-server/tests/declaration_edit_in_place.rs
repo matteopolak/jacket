@@ -528,3 +528,121 @@ fn the_help_of_an_unknown_name_follows_the_names_declared_since() {
             .any(|e| e.contains("`tweice_`"))
     );
 }
+
+const GAME_MAIN: &str = "#import \"Basic\";\n\
+    #import,dir \"../modules/Shapes\";\n\
+    #load \"extras.jai\";\n\
+    main :: () {\n    shape: Shape;\n    print(\"%\\n\", area(shape) + bonus() + other());\n}\n";
+
+const SHAPE_TYPES: &str = "Shape :: struct {\n    width: float;\n    solid: bool;\n}\n\
+    unit :: () -> float { return 1.0; }\n\
+    other :: () -> float { return 2.0; }\n";
+
+const SHAPE_AREA: &str = "area :: (shape: Shape) -> float {\n    return shape.width * unit();\n}\n";
+const EXTRAS: &str = "bonus :: () -> float { return 1.0; }\n";
+
+/// The files of the program of `GAME_MAIN` with the given texts for the two that are edited.
+fn game(types: &str, extras: &str) -> Vec<(&'static str, String)> {
+    vec![
+        ("game/main.jai", GAME_MAIN.to_string()),
+        ("game/extras.jai", extras.to_string()),
+        (
+            "modules/Shapes/module.jai",
+            "#load \"types.jai\";\n#load \"area.jai\";\n".to_string(),
+        ),
+        ("modules/Shapes/types.jai", types.to_string()),
+        ("modules/Shapes/area.jai", SHAPE_AREA.to_string()),
+    ]
+}
+
+/// The errors of the main file in a session opened on `files`.
+fn game_errors(name: &str, files: &[(&str, String)]) -> Vec<String> {
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
+    let dir = project(name, &files);
+    let (s, uri, _) = open_file(&dir, "game/main.jai");
+
+    check_errors(&s, &uri)
+}
+
+/// Edits `edited` (a file of `game`) with each of `texts` in turn, the main file and that file
+/// open, and checks that every answer is a fresh session's and no program was compiled again.
+fn edits_to_a_file_of_the_game(name: &str, edited: &str, texts: &[String]) {
+    let (types, extras) = (SHAPE_TYPES.to_string(), EXTRAS.to_string());
+    let files = game(&types, &extras);
+    let refs: Vec<(&str, &str)> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
+    let dir = project(name, &refs);
+    let mut s = test_support::lsp::workspace_session(&dir);
+    let (main_uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "game/main.jai");
+    let (uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, edited);
+
+    assert_eq!(check_errors(&s, &main_uri), Vec::<String>::new());
+
+    // The first edit may still compile the program the files belong to.
+    replace(&mut s, &uri, 2, &texts[0]);
+    let _ = check_errors(&s, &main_uri);
+
+    let compiled = s.compile_counts().0;
+
+    for (n, text) in texts.iter().enumerate().skip(1) {
+        replace(&mut s, &uri, 3 + n as i32, text);
+
+        let (types, extras) = if edited.ends_with("types.jai") {
+            (text.as_str(), EXTRAS)
+        } else {
+            (SHAPE_TYPES, text.as_str())
+        };
+
+        assert_eq!(
+            check_errors(&s, &main_uri),
+            game_errors(&format!("{name}-fresh"), &game(types, extras)),
+            "edit {n}"
+        );
+    }
+
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    // The edits to a body are replaced as bodies, the others as declarations.
+    assert_eq!(
+        s.compile_work().bodies + s.compile_work().declarations,
+        texts.len(),
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    assert!(s.compile_work().declarations > 0);
+}
+
+#[test]
+fn declarations_of_a_module_file_are_replaced_in_the_kept_compile() {
+    let head = SHAPE_TYPES.split("other ::").next().unwrap();
+    // A header and body the users still match, then a header they match differently.
+    let texts: Vec<String> = [
+        ("float", "3.0"),
+        ("float", "4.0"),
+        ("float64", "4.0"),
+        ("float", "4.0"),
+    ]
+    .iter()
+    .map(|(returns, value)| format!("{head}other :: () -> {returns} {{ return {value}; }}\n"))
+    .collect();
+
+    edits_to_a_file_of_the_game("declaration-module", "modules/Shapes/types.jai", &texts);
+}
+
+#[test]
+fn declarations_of_a_loaded_file_are_replaced_in_the_kept_compile() {
+    let texts: Vec<String> = [
+        "bonus :: () -> float { return 2.0; }\n",
+        "bonus :: () -> float64 { return 2.0; }\n",
+        "bonus :: (x: float) -> float { return x; }\n",
+        "bonus :: () -> float { return 1.0; }\n",
+    ]
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+
+    edits_to_a_file_of_the_game("declaration-loaded", "game/extras.jai", &texts);
+}
