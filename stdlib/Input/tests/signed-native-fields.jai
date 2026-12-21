@@ -8,6 +8,7 @@ main :: () {
         if encoded >= 32768 expected -= 65536;
 
         assert(signed_word(cast(u64) encoded) == expected);
+        assert(low_word(0x02000000 | cast(u64) encoded) == cast(u32) encoded);
         narrow: s32 = cast(s32) encoded;
         native_word: u64 = cast(u64) narrow;
         packed := 0xfedcba980000007f | (native_word << 16);

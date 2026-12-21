@@ -20,9 +20,12 @@ cursor_handle :: (cursor: Mouse_Cursor) -> W.HCURSOR {
     return W.LoadCursorW(null, id);
 }
 
+HTCLIENT :: 1;
+
 // WM_SETCURSOR with the pointer over the client area (hit test HTCLIENT). True when the cursor was set.
 set_client_cursor :: (window: W.HWND, lparam: W.LPARAM) -> bool {
-    if cast(u16) lparam != 1 return false;
+    // The hit test is the low word; the high word holds the mouse message.
+    if Native_Fields.low_word(cast,no_check(u64) lparam) != HTCLIENT return false;
 
     for window_cursors if it.window == window {
         W.SetCursor(cursor_handle(it.cursor));

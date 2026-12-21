@@ -165,7 +165,7 @@ menu_command :: (window: W.HWND, command: u64, control: s64) -> bool {
     if control != 0 return false;
 
     for menu: menus if menu.window == window {
-        queue_action(menu, cast(u16) (command & 0xffff));
+        queue_action(menu, cast(u16) Native_Fields.low_word(command));
         return true;
     }
 
@@ -243,6 +243,7 @@ native_file_dialog :: (window: WT.Window_Type, kind: Dialog_Kind, directory: str
 
 #scope_module
 W :: #import "internal/bindings/windows-api/user";
+Native_Fields :: #import "internal/input/native-fields";
 Text :: #import "internal/files/windows-text";
 
 Windows_Com :: #import "internal/bindings/windows-api/com";

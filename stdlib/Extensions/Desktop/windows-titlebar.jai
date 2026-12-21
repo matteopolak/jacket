@@ -54,7 +54,8 @@ title_bar_client_size :: (window: W.HWND, lparam: W.LPARAM) -> s64 {
 }
 
 title_bar_hit_test :: (window: W.HWND, lparam: W.LPARAM, hit: Window_Hit_Proc) -> s64 {
-    point := W.POINT.{ cast(s32) cast(s16) (lparam & 0xffff), cast(s32) cast(s16) ((lparam >> 16) & 0xffff) };
+    packed := cast,no_check(u64) lparam;
+    point := W.POINT.{ Native_Fields.signed_word(packed), Native_Fields.high_signed_word(packed) };
     client: W.RECT;
 
     W.ScreenToClient(window, *point);
