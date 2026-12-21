@@ -44,7 +44,7 @@ The parser frames a body by its last transfer coding (RFC 9112 6.3). It never de
 | response | `chunked` | framed by chunks, whatever precedes it |
 | response | another coding, known or not, or `chunked` followed by another | the body runs to the end of the connection, undecoded |
 
-A name that only contains `chunked`, such as `chunkedchunked`, is refused with 400 in both directions, as is `chunked` twice, an empty list element and more than 16 codings. A `Connection` value that is not a token list but holds the word `close` still closes the connection.
+A name that only contains `chunked`, such as `chunkedchunked`, is refused with 400 in both directions, as is `chunked` twice, an empty list element and more than 16 codings. A 1xx or 204 response and a response to HEAD have no body, and a 101 is an upgrade, whatever framing headers it carries (RFC 9112 6.3, RFC 9110 15.2). A `Connection` value that is not a token list but holds the word `close` still closes the connection.
 
 ## Writing
 

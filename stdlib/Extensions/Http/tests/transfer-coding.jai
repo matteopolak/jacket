@@ -98,6 +98,27 @@ main :: () {
     check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, chunked\r\n\r\n") == .BAD_TRANSFER_ENCODING, "chunked twice in a response");
     check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nTransfer-Encoding: \r\n\r\n") == .BAD_TRANSFER_ENCODING, "an empty list in a response");
 
+    // ---- A 101 or other 1xx has no content, whatever the framing headers say (RFC 9112 6.3, RFC 9110 15.2).
+    for 0..1 {
+        text := ifx it == 0 then "HTTP/1.1 101 Switching Protocols\r\nConnection: upgrade\r\nUpgrade: h2c\r\nContent-Length: 4\r\n\r\nbodyproto" else "HTTP/1.1 101 Switching Protocols\r\nConnection: upgrade\r\nUpgrade: h2c\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nbo\r\n0\r\n\r\nproto";
+
+        g := make_driver(.RESPONSE);
+
+        defer free_driver(g);
+
+        drive(g, text);
+
+        check(g.parser.head.body == .NONE && body_text(g) == "", tprint("a 101 has no body: %", it));
+        check(g.last == .SWITCHED && g.ends == 1, tprint("a 101 is an upgrade: %", it));
+    }
+
+    h := make_driver(.RESPONSE);
+
+    defer free_driver(h);
+
+    drive(h, "HTTP/1.1 100 Continue\r\nContent-Length: 4\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi");
+    check(h.heads == 2 && body_text(h) == "hi" && h.ends == 2, "a 100 ends at its header section");
+
     // ---- A Connection value that is not a token list still closes when it holds close.
     k := make_driver(.REQUEST);
 

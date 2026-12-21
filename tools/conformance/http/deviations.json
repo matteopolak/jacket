@@ -66,7 +66,20 @@
     "request/connection.md:980": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
     "request/transfer-encoding.md:523": "an unknown coding is refused with 501 when the head is read (RFC 9112 6.1); llhttp reports the head and fails when the body arrives",
     "request/transfer-encoding.md:927": "`chunkedchunked` is not a coding name (RFC 9112 7), so the head is refused; llhttp reports the head and fails when the body arrives",
-    "response/transfer-encoding.md:174": "`chunkedchunked` is not a coding name (RFC 9112 7), so the head is refused; llhttp reads the body until the connection closes"
+    "response/transfer-encoding.md:174": "`chunkedchunked` is not a coding name (RFC 9112 7), so the head is refused; llhttp reads the body until the connection closes",
+
+    "request/transfer-encoding.md:838": "a fragment is never part of a request target (RFC 9112 3.2), so a target with # is refused",
+    "request/transfer-encoding.md:880": "a fragment is never part of a request target (RFC 9112 3.2), so a target with # is refused",
+    "request/connection.md:710": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+    "request/connection.md:847": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+    "request/connection.md:881": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+    "request/connection.md:921": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+    "request/connection.md:980": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+    "request/transfer-encoding.md:523": "an unknown coding is refused with 501 when the head is read (RFC 9112 6.1); llhttp reports the head and fails when the body arrives",
+    "request/transfer-encoding.md:927": "`chunkedchunked` is not a coding name (RFC 9112 7), so the head is refused; llhttp reports the head and fails when the body arrives",
+    "response/transfer-encoding.md:174": "`chunkedchunked` is not a coding name (RFC 9112 7), so the head is refused; llhttp reads the body until the connection closes",
+    "response/connection.md:323": "a 101 has no content, whatever its framing headers say (RFC 9112 6.3, RFC 9110 15.2): the codec ends the message at the header section and reports SWITCHED; llhttp ends it and then reports a pause",
+    "response/connection.md:361": "a 101 has no content, whatever its framing headers say (RFC 9112 6.3, RFC 9110 15.2): the codec ends the message at the header section and reports SWITCHED; llhttp ends it and then reports a pause"
   },
   "rules": []
 }
