@@ -360,6 +360,8 @@ jobs:
           font: 'false'
           brew: mingw-w64
       - uses: ./.github/actions/native-libs-cache
+      - name: Digest of the SDK headers
+        run: cd tools && python3 -m toolkit.xcode digest
       - name: Build the native helper libraries
         run: bash tools/native_libs/ci_native_deps.sh developer
       - name: Generated bindings are current

@@ -1023,7 +1023,8 @@
   "host": {
     "macos_sdk": {
       "minimum_version": "15.5",
-      "note": "The macOS SDK of the Xcode pinned in `.github/pins.json`, found with `xcrun --show-sdk-path`: it is not downloaded, and any other version stops the generator. `macOS`, `Metal`, `POSIX` and SDL3 read it, so only a Mac regenerates them; the `bindings-macos` CI job does so on the pinned Xcode. `minimum_version` is that SDK's version, and the headers are read for macOS at it, so the deployment target the output records is this one and not the version of the Mac that generates."
+      "headers_sha256": "670424fe70f131d16ae74d217baa943b65dd8f9101849cd8c48f19b9c6c03b5e",
+      "note": "The macOS SDK of the Xcode pinned in `.github/pins.json`, found with `xcrun --show-sdk-path`: it is not downloaded, and any other version, or the same version with other headers (`headers_sha256`, from `cd tools && python3 -m toolkit.xcode digest`), stops the generator. `macOS`, `Metal`, `POSIX` and SDL3 read it, so only a Mac regenerates them; the `bindings-macos` CI job does so on the pinned Xcode. `minimum_version` is that SDK's version, and the headers are read for macOS at it, so the deployment target the output records is this one and not the version of the Mac that generates."
     }
   }
 }

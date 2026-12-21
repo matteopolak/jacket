@@ -29,7 +29,9 @@ python3 developer_checks/build_generator_platform.py
 
 ### macOS bindings
 
-The `macOS`, `Metal`, `POSIX` and SDL3 modules read the macOS SDK, so they come from one Xcode: the `xcode` version in `.github/pins.json`, which every macOS CI job selects (`DEVELOPER_DIR`, in `.github/actions/setup-unix`). The generator stops on any other SDK and names the Xcode to select. Do not regenerate them on a Mac with another Xcode.
+The `macOS`, `Metal`, `POSIX` and SDL3 modules read the macOS SDK, so they come from one Xcode: the `xcode` version in `.github/pins.json`, which every macOS CI job selects (`DEVELOPER_DIR`, in `.github/actions/setup-unix`). The generator stops on any other SDK and names the Xcode to select, and on an SDK of the right version whose headers differ: `host.macos_sdk.headers_sha256` in `tools/bindings/sources.json` is the sha256 of the SDK's `usr/include` and framework `Headers` folders (`cd tools && python3 -m toolkit.xcode digest [SDK]` prints it), so the output depends on that SDK alone. Do not regenerate them on a Mac with another Xcode.
+
+To iterate on a Mac that lacks the pinned Xcode, `generate.py --unpinned-sdk <MacOSX.sdk folder>` reads that SDK instead. It marks each file it writes with a line saying so, refuses `--check`, and is for local development only: never commit its output. The pinned output comes from the CI job below.
 
 To regenerate, run the `bindings-macos` job by hand (`gh workflow run ci.yml --ref BRANCH -f jobs=bindings-macos -f bindings_patch=true`), download its `macos-bindings` artifact and apply it with `git apply macos-bindings.patch`. The job pushes nothing; commit the result yourself.
 

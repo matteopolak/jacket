@@ -20,5 +20,20 @@ class MacosTarget(unittest.TestCase):
         self.assertIn(generate.macos_target(), generate.SYSWM_MACOS_ARGUMENTS)
 
 
+class UnpinnedSdk(unittest.TestCase):
+    def test_a_development_sdk_is_taken_without_the_pin_and_marks_the_output(self):
+        from pathlib import Path
+        generate.UNPINNED_SDK = Path('/somewhere/MacOSX.sdk')
+        try:
+            self.assertEqual(generate.macos_sdk(), '/somewhere/MacOSX.sdk')
+        finally:
+            generate.UNPINNED_SDK = None
+        self.assertIn('never commit', generate.UNPINNED_NOTE)
+
+    def test_the_manifest_pins_the_headers_of_the_sdk(self):
+        digest = generate.MANIFEST.host('macos_sdk')['headers_sha256']
+        self.assertRegex(digest, '^[0-9a-f]{64}$')
+
+
 if __name__ == '__main__':
     unittest.main()

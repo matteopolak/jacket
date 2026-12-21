@@ -394,12 +394,22 @@ def ndk_sysroot(source, cpu, multiarch):
     return base
 
 
+# The SDK `--unpinned-sdk` names. Set only for a run that writes development output (see `macos_sdk`).
+UNPINNED_SDK = None
+UNPINNED_NOTE = '// Generated from an unpinned macOS SDK for local development: never commit this file.\n'
+
+
 def macos_sdk():
     """The folder of the macOS SDK: `SDKROOT` when set, else the one `xcrun` selects. It must be the SDK the manifest
-    pins (`host.macos_sdk`, the one of the Xcode in `.github/pins.json`); any other stops the run."""
+    pins (`host.macos_sdk`, the one of the Xcode in `.github/pins.json`) and match its hash; any other stops the run.
+    `--unpinned-sdk` is the one way around that: a development aid for a Mac without the pinned Xcode, whose output
+    carries `UNPINNED_NOTE` so that `--check` and the repository checks reject it."""
+    if UNPINNED_SDK:
+        return str(UNPINNED_SDK)
     sdk = os.environ.get('SDKROOT') or subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True,
                                                       check=True).stdout.strip()
     xcode.require_sdk(sdk, MANIFEST.host('macos_sdk')['minimum_version'])
+    xcode.require_sdk_hash(sdk, MANIFEST.host('macos_sdk')['headers_sha256'])
     return sdk
 
 
@@ -700,7 +710,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         (CACHE / 'windows-metadata-types.txt').write_text(windows_metadata_types(
             MANIFEST.pin('win32metadata'), Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'))
     header = scratch / (module + '.header')
-    header.write_text(header_comment(sources))
+    header.write_text(header_comment(sources) + (UNPINNED_NOTE if UNPINNED_SDK and module in HOST_SDK else ''))
     extra = ['--', *clang_arguments] if clang_arguments else []
     exe = str(driver(jaic, scratch, system))
     groups = subprocess.run([exe, '--groups', module], cwd=ROOT, env=stdlib_env(), capture_output=True, text=True,
@@ -860,9 +870,15 @@ def main():
     parser.add_argument('--module', action='append', choices=sorted(set(MODULES) - GL_PARTS))
     parser.add_argument('--aftermath-sdk', type=Path, help='an NVIDIA Nsight Aftermath SDK archive pinned in the manifest, or the folder it unpacks to; needed to generate nvidia_aftermath')
     parser.add_argument('--check', action='store_true', help='exit 1 when a committed file differs')
+    parser.add_argument('--unpinned-sdk', type=Path, help='a macOS SDK folder that is not the pinned one, to iterate on a Mac without the pinned Xcode; the output says so and cannot be checked or committed')
     parser.add_argument('--jaic', type=Path, help='jaic to run the generator with (default: the release build)')
     parser.add_argument('--formatter', type=Path, help="jaifmt to format with (default: the checkout's own)")
     args = parser.parse_args()
+    if args.unpinned_sdk:
+        if args.check:
+            sys.exit('--unpinned-sdk output is for development only and cannot be checked against committed files')
+        global UNPINNED_SDK
+        UNPINNED_SDK = args.unpinned_sdk.resolve()
     jaic = require(args.jaic or cargo_binary('jaic', 'release'), 'build it with `just build --release`')
     jaifmt = require(args.formatter or jaifmt_path(), 'build it with `just fmt`')
     require_pinned_libclang()
