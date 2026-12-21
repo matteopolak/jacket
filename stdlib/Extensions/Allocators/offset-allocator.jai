@@ -534,6 +534,7 @@ find_block :: (heap: *Offset_Allocator, size: s64, alignment: s64) -> s32 {
     first, second = size_class_to_search(padded);
     if first >= FIRST_LEVELS return NONE;
 
+    // A cast takes the shift after its operand, so the parentheses keep `~cast(u32) 0` whole.
     row := cast(u32) heap.second_level[first] & ((~cast(u32) 0) << cast(u32) second);
 
     if row != 0 {

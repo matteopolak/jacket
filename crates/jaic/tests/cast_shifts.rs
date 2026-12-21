@@ -36,3 +36,19 @@ fn shift_use_does_not_remove_checked_cast_errors() {
         assert!(error.message.contains(expected), "{rendered}");
     }
 }
+
+#[test]
+fn a_prefix_operator_before_a_cast_applies_to_the_casts_shift() {
+    let mut c = compiler();
+
+    if let Err(error) = c.compile_sources(&[ProgramSource::String(
+        "shifted :: (n: u64) -> u64 { return ~cast(u64) 0 << n; }
+        parenthesized :: (n: u64) -> u64 { return (~cast(u64) 0) << n; }
+        #assert(shifted(3) == 0xffff_ffff_ffff_ffff);
+        #assert(parenthesized(3) == 0xffff_ffff_ffff_fff8);
+        #assert((~cast(u64) 0 << 3) == 0xffff_ffff_ffff_ffff);"
+            .into(),
+    )]) {
+        panic!("{}", error.render(&c.src.sources));
+    }
+}

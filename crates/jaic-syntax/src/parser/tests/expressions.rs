@@ -241,6 +241,34 @@ fn prefix_cast_takes_bitwise_and_shift_operators() {
     assert_eq!(top_op("x := cast(u32, a) << 16;"), (BinOp::Shl, true));
 }
 
+/// A prefix operator before a cast applies to the whole cast, and the cast takes the shift after
+/// its operand: `~cast(u64) 0 << n` is `~(cast(u64) (0 << n))`.
+#[test]
+fn a_prefix_operator_before_a_cast_takes_the_casts_shift() {
+    for (src, op) in [
+        ("x := ~cast(u64) 0 << n;", UnOp::BitNot),
+        ("x := -cast(s32) 1 << n;", UnOp::Neg),
+        ("x := !cast(bool) a & b;", UnOp::Not),
+    ] {
+        let ExprKind::Unary(found, inner) = value(src).kind else {
+            panic!("expected a prefix operator: {src}")
+        };
+
+        assert_eq!(found, op, "{src}");
+        assert!(
+            matches!(&inner.kind, ExprKind::Cast { value, .. }
+                if matches!(value.kind, ExprKind::Binary(..))),
+            "{src}"
+        );
+    }
+
+    // Parentheses around the cast move the shift outside it.
+    assert!(matches!(
+        value("x := (~cast(u64) 0) << n;").kind,
+        ExprKind::Binary(BinOp::Shl, ..)
+    ));
+}
+
 #[test]
 fn unary_and_cast_forms() {
     assert!(matches!(
