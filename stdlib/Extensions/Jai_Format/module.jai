@@ -19,8 +19,8 @@ Brace_Style :: enum u8 {
 }
 
 // The formatter's settings, which are the keys of the `[format]` table in `jacket.toml`. The
-// defaults are what you get with no config. Lines are never rewrapped; `max_width` only feeds
-// [count_long_lines].
+// defaults are what you get with no config. Lines are never rewrapped; `max_width` is the
+// widest line a list is joined onto, and what [count_long_lines] counts.
 //
 // ```jai
 // config: Format_Config;
@@ -33,7 +33,7 @@ Format_Config :: struct @toml(default,rename_all=kebab-case) {
     case_indent := -1; @toml(range=0..16,message="case-indent~must~be~an~integer~from~0~to~16") // `case` lines inside `if x == {`; -1: indent_width
     case_body_indent := -1; @toml(range=0..16,message="case-body-indent~must~be~an~integer~from~0~to~16") // statements under a `case`; -1: indent_width
     max_blank_lines := 2; @toml(range=0..100,message="max-blank-lines~must~be~an~integer~from~0~to~100")
-    max_width := 100; @toml(range=10..10000,message="max-width~must~be~an~integer~from~10~to~10000") // only reported (count_long_lines); lines are never rewrapped
+    max_width := 100; @toml(range=10..10000,message="max-width~must~be~an~integer~from~10~to~10000") // a list is joined onto one line only if it fits; lines are never rewrapped
     brace_style := Brace_Style.SAME_LINE; @toml(message="brace-style~must~be~\"same_line\"~or~\"preserve\"")
     blank_lines_between_items := true; @toml(message="blank-lines-between-items~must~be~true~or~false") // a blank line around multi-line file-level items and import groups
     blank_line_after_declarations := false; @toml(message="blank-line-after-declarations~must~be~true~or~false") // in code blocks: a blank line after a run of declarations

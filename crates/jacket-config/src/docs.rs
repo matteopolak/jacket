@@ -446,7 +446,7 @@ const DOCS: &[(&str, &str, &str)] = &[
         "max-blank-lines",
         "The most consecutive blank lines kept.",
     ),
-    ("format", "max-width", "The column lists and calls wrap at."),
+    ("format", "max-width", "The column a joined list must fit."),
     (
         "format",
         "brace-style",

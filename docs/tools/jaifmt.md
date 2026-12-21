@@ -1,6 +1,6 @@
 # jaifmt (Jai formatter)
 
-`jaifmt` formats Jai source. It is written in Jai. The output depends on the input's tokens, comments and blank lines, not on its spacing. Lines are never re-wrapped. If the output's token stream would differ from the input's, `jaifmt` refuses to write it, so formatting can't change what a program means.
+`jaifmt` formats Jai source. It is written in Jai. The output depends on the input's tokens, comments and blank lines, not on its spacing. Lines are never re-wrapped; a trailing comma steers lists (see [Lists](#lists)). If the output's token stream would differ from the input's, `jaifmt` refuses to write it, so formatting can't change what a program means.
 
 ## Formatting files
 
@@ -38,6 +38,23 @@ Exit status:
 
 Files are formatted in parallel, one worker per logical core. `-j N` sets the worker count, and `-j 1` stays on one thread. Output, totals and exit status are the same for any `-j`, because the main thread reports results in sorted path order.
 
+## Lists
+
+The comma after a list's last item picks its layout, as in `zig fmt`. This covers call arguments, parameter and return lists, and `.{ }`, `.[ ]` and `{ }` literals.
+
+```jai
+f(a, b,
+  c,);        // one item per line, `)` on its own line
+f(a,
+  b, c);      // f(a, b, c);
+```
+
+- With the comma, each item gets its own line and the closing bracket goes on its own line. The items of an array literal without named items stay on the lines they were written on, so tables keep their rows.
+- Without it, a list written over several lines is joined onto one line when the line fits `max-width`. If it doesn't fit, the list keeps its line breaks; `jaifmt` never wraps it.
+- Every list follows its own comma, so nested lists can differ.
+- A list holding a comment or a `{ }` body is never joined. Comments stay where they are.
+- A list with a procedure type's `->` directly in it keeps its line breaks.
+
 [Format rules](jaifmt-rules.md) shows every rule and setting with the code before and after.
 
 ## Settings
@@ -50,7 +67,7 @@ indent-width = 4          # 1-16
 case-indent = 4           # default indent_width
 case-body-indent = 4      # default indent_width
 max-blank-lines = 2
-max-width = 100           # only reported by --verbose
+max-width = 100           # joined lists must fit; --verbose reports longer lines
 brace-style = "same_line" # or "preserve"
 blank-lines-between-items = true
 blank-line-after-declarations = false   # plus blank_lines_around_blocks, blank_line_between_cases,
@@ -70,7 +87,7 @@ Ignore globs follow the same rules as lint paths ([jailint](jailint.md#configuri
 
 ### What the formatter changes
 
-- **Lines.** Non-empty `{ ... }` bodies go on their own lines. `brace-style = "same_line"` joins a lone `{` to its header. `;`-separated statements are split. Kept as written: `.{ }` and `.[ ]` literals, braceless bodies, continued expressions and trailing comments.
+- **Lines.** Non-empty `{ ... }` bodies go on their own lines. `brace-style = "same_line"` joins a lone `{` to its header. `;`-separated statements are split. Lists follow their trailing comma (see [Lists](#lists)). Kept as written: braceless bodies, continued expressions and trailing comments.
 - **Blank lines.** Trailing whitespace is removed, runs are capped at `max-blank-lines`, and the file ends with one newline. Blank lines are only added where a break already exists, and never removed. `blank-lines-between-items` (default on) separates file-level items. The `blank_line_*` options are opt-in.
 - **Indentation** follows bracket nesting. Continuation lines keep their offset from the bracket or statement start.
 - **Spacing** is none or one space, with no alignment. It follows the dominant style of `stdlib/`.

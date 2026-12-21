@@ -47,6 +47,7 @@ Incremental builds in plain folders.
 
 #### Tools and editors
 
+- `jaifmt` puts a list with a trailing comma on one line per item, and joins one without it. (#114, @sstadick)
 - The docs site and the wiki have a Specification section: language rules by topic, with keyword, directive and operator indexes.
 - `jacket doc` sites get a working playground with no setup: the release archive holds the compiler. `--no-playground` skips it.
 - `-os ios` builds for iPhone, iPad and the simulator, and `jacket build --target ios-simulator` or `--target ios` makes an `.app`.

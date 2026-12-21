@@ -45,16 +45,41 @@ format_text :: (src: string, config: Format_Config) -> Format_Result {
         return result;
     }
 
-    init_string_builder(*f.out, src.count + src.count / 8 + 64);
-    defer free_buffers(*f.out);
+    // A list written over several lines without a trailing comma is joined onto one line, unless
+    // the joined line is too wide. Those lists are found while writing, so the file is written
+    // again with them left as written (`f.denied`) until no joined line is too wide.
+    array_resize(*f.denied, lexed.tokens.count);
+    defer array_free(f.denied);
 
-    ok, message := run(*f);
-    if !ok {
-        result.error = .{ kind = .SYNTAX, message = message, line = f.error_line, column = f.error_column };
-        return result;
+    for 1..lexed.tokens.count + 1 {
+        f.retry = false;
+        f.error_line = 0;
+        f.error_column = 0;
+        f.prev_sig = -1;
+        f.line_new = 0;
+        f.line_orig = 0;
+        f.column = 0;
+        f.emitted_any = false;
+        f.operator_decl = false;
+        f.joined_open = -1;
+        f.code_width = 0;
+
+        init_string_builder(*f.out, src.count + src.count / 8 + 64);
+
+        ok, message := run(*f);
+        if !ok {
+            free_buffers(*f.out);
+            result.error = .{ kind = .SYNTAX, message = message, line = f.error_line, column = f.error_column };
+            return result;
+        }
+
+        if !f.retry break;
+
+        free_buffers(*f.out);
     }
 
     result.output = builder_to_string(*f.out);
+    free_buffers(*f.out);
 
     equivalent, why := check_equivalent(src, result.output);
     if !equivalent {
@@ -205,12 +230,13 @@ check_equivalent :: (before: string, after: string) -> bool, string {
 // declaration's flags. A break may therefore be added or removed after a block's `{`, after `;`
 // (not before a note, which attaches to the declaration), before `}`, between `}` and a word
 // (`} else`, a statement after a block) and after a note; and removed before a `{` (joining it
-// to its header). `current` and `previous` are code tokens of `src`; `removed`: `src` has the break.
+// to its header). Lists move their items: a break may also change after `,` and after an opening
+// bracket, and before `)` and `]`. `current` and `previous` are code tokens of `src`; `removed`: `src` has the break.
 break_change_allowed :: (src: string, tokens: [] Tok, previous: int, current: int, removed: bool) -> bool {
     tok := tokens[current];
     if tok.kind == .PUNCT {
         text := token_text(src, tok);
-        if text == "}" return true;
+        if text == "}" || text == ")" || text == "]" return true;
         if text == "{" && removed return true;
     }
 
@@ -221,7 +247,7 @@ break_change_allowed :: (src: string, tokens: [] Tok, previous: int, current: in
     if prev.kind != .PUNCT return false;
 
     text := token_text(src, prev);
-    if text == "{" return true;
+    if text == "{" || text == ".{" || text == "(" || text == "[" || text == ".[" || text == "," return true;
     if text == ";" return tok.kind != .NOTE;
     if text == "}" return tok.kind == .IDENT;
 
@@ -362,6 +388,9 @@ Frame :: struct {
     content: int; // output indentation of a statement inside a block
     stmt_new: int; // the current statement's first line, output / source indentation
     stmt_orig: int;
+    item_new: int; // the last item of a list with a trailing comma that starts a line, output / source column
+    item_orig: int;
+    has_item: bool;
 }
 
 Context_Kind :: enum u8 {
@@ -387,6 +416,12 @@ Formatter :: struct {
     breaks: [..] s32; // line breaks to write before each token (plan_lines)
     columns: [..] s32; // each token's column in the source (tabs count 4)
     last_on_line: [..] bool; // in the output
+    layout: [..] Layout; // lists laid out by their trailing comma (plan_lists)
+    joined: [..] bool; // an opener whose list is written on one line (plan_lists)
+    denied: [..] bool; // a joined list that did not fit, so it keeps its line breaks (see format_text)
+    retry: bool; // a joined list did not fit: write the file again
+    code_width: int; // output column after the last code token written
+    joined_open := -1; // the outermost joined list on the output line being written
     literal_brace: [..] bool; // a `{` that opens a struct literal written without the dot
     operand_end: [..] Context_Kind; // what an operator after token i would follow
     prev_sig := -1; // previous non-comment token
@@ -399,9 +434,8 @@ Formatter :: struct {
 
 KEYWORDS_BEFORE_OPERAND :: string.[
     "if", "ifx", "then", "else", "case", "return", "while", "for", "xx", "cast", "using", "defer",
-    "inline", "no_inline", "push_context", "struct", "union", "enum", "enum_flags", "operator",
-    "remove", "break", "continue", "interface", "size_of", "type_of", "type_info", "initializer_of",
-    "is_constant", "code_of", "auto_cast",
+    "inline", "no_inline", "push_context", "struct", "union", "enum", "enum_flags", "operator", "remove", "break", "continue", "interface",
+    "size_of", "type_of", "type_info", "initializer_of", "is_constant", "code_of", "auto_cast",
 ];
 
 // Keywords that take a space before `(` or `[` (`if (x)`, `xx (a + b)`); other words are calls,
@@ -738,12 +772,176 @@ plan_lines :: (f: *Formatter) {
         f.breaks[j] = 1;
     }
 
+    plan_lists(f, partner, enclosing);
+
     if f.config.blank_lines_between_items separate_items(f, partner, enclosing, 0, n, -1);
 
     c := f.config;
     if c.blank_line_after_declarations || c.blank_lines_around_blocks || c.blank_line_between_cases || c.blank_line_before_comments || c.blank_line_after_guards || c.blank_line_before_return {
         separate_statements(f, partner, enclosing, 0, n, .FILE, -1);
     }
+}
+
+Layout :: enum u8 {
+    NONE;
+    ITEM; // the first token of a line that starts an item (or a comment above it) of a list
+    CLOSER; // the bracket that closes a list laid out one item per line
+}
+
+// The lists the programmer lays out: a comma-separated list in `( )`, `[ ]`, `.[ ]`, `.{ }` or a
+// dotless `{ }` literal.
+// - With a comma after its last item, it is written with one item per line and the closing
+//   bracket on a line of its own. The items of an array literal stay on the lines they were
+//   written on.
+// - Without one, it is joined onto a single line, unless it holds a comment, a block, a line
+//   break that is not between two items, or the joined line is wider than `max_width` (see
+//   `check_joined_width`). Then it keeps the line breaks it had.
+// Inner lists are planned before the lists around them. Only line breaks change.
+plan_lists :: (f: *Formatter, partner: [] int, enclosing: [] int) {
+    n := f.tokens.count;
+
+    array_resize(*f.layout, n);
+    array_resize(*f.joined, n);
+
+    hard: [..] bool; // a line break that a list's trailing comma asks for
+
+    defer array_free(hard);
+    array_resize(*hard, n);
+
+    for c: 1..n - 1 {
+        o := partner[c];
+        if o < 0 || o > c || !is_list_opener(f, o) continue;
+        plan_list(f, partner, enclosing, hard, o, c);
+    }
+}
+
+is_list_opener :: (f: *Formatter, o: int) -> bool {
+    if f.verbatim[o] return false;
+
+    text := text_of(f, o);
+    return text == "(" || text == "[" || text == ".[" || text == ".{" || (text == "{" && f.literal_brace[o]);
+}
+
+// The first token of the item after token `from` (the opener or a comma). A comment that ends
+// the line `from` is on belongs to the item before.
+first_of_item :: (f: *Formatter, from: int, close: int) -> int {
+    k := from + 1;
+
+    for 1..close {
+        if k >= close || !trailing_comment(f, k) break;
+        k += 1;
+    }
+
+    return k;
+}
+
+plan_list :: (f: *Formatter, partner: [] int, enclosing: [] int, hard: [] bool, o: int, c: int) {
+    starts: [..] int; // the first token of each item
+    commas: [..] int; // the commas after the items
+
+    starts.allocator = temp;
+    commas.allocator = temp;
+
+    has_comment := false;
+    keeps_layout := false; // a block or text over several lines: the list is not joined
+    named := false;
+    last := -1;
+
+    for j: o + 1..c - 1 {
+        if f.verbatim[j] return;
+
+        if is_comment(f, j) {
+            has_comment = true;
+            continue;
+        }
+
+        last = j;
+        t := f.tokens[j];
+
+        if (t.kind == .STRING || t.kind == .HERE_STRING) && contains_newline(f.src, t.start, t.end) keeps_layout = true;
+        if is_punct(f, j, "{") && !f.literal_brace[j] && partner[j] > j + 1 keeps_layout = true;
+        if enclosing[j] != o continue;
+        if is_punct(f, j, ",,") || is_punct(f, j, "->") return; // a return list's commas are not items
+        if is_punct(f, j, "=") named = true;
+        if is_punct(f, j, ",") && !is_flag_comma(f, j) array_add(*commas, j);
+    }
+
+    if last < 0 return;
+
+    trailing := commas.count > 0 && last == commas[commas.count - 1];
+
+    array_add(*starts, first_of_item(f, o, c));
+    for commas if it != last array_add(*starts, first_of_item(f, it, c));
+
+    if trailing {
+        plan_trailing(f, hard, o, c, starts, commas, named);
+        return;
+    }
+
+    if has_comment || keeps_layout || f.denied[o] || f.zone[o] return;
+
+    for commas if f.zone[it] return;
+
+    // Line breaks may be before an item or the closing bracket, or be where an inner list asked
+    // for one.
+    broken := f.breaks[c] > 0;
+    next := 0;
+
+    for j: o + 1..c - 1 {
+        for 1..starts.count {
+            if next >= starts.count || starts[next] >= j break;
+            next += 1;
+        }
+
+        if f.breaks[j] == 0 || hard[j] continue;
+        if next >= starts.count || starts[next] != j return;
+
+        broken = true;
+    }
+
+    if !broken return;
+
+    for starts f.breaks[it] = 0;
+
+    f.breaks[c] = 0;
+    f.joined[o] = true;
+}
+
+// A list with a comma after its last item: one item per line. The items of an array literal (no
+// named items) stay on the lines they were written on.
+plan_trailing :: (f: *Formatter, hard: [] bool, o: int, c: int, starts: [] int, commas: [] int, named: bool) {
+    keep_rows := (is_punct(f, o, ".[") || is_punct(f, o, ".{") || is_punct(f, o, "{")) && !named;
+
+    for start, index: starts {
+        if keep_rows && index > 0 && f.breaks[start] == 0 continue;
+
+        // Comments above the first code token of the item are lines of their own.
+        j := start;
+
+        for start..c - 1 {
+            if f.breaks[j] > 0 || j == start {
+                f.breaks[j] = max(f.breaks[j], 1);
+                f.layout[j] = .ITEM;
+                hard[j] = true;
+            }
+
+            if !is_comment(f, j) break;
+
+            j += 1;
+        }
+    }
+
+    // Comments on lines of their own after the last comma.
+    for j: first_of_item(f, commas[commas.count - 1], c)..c - 1 {
+        if f.breaks[j] > 0 {
+            f.layout[j] = .ITEM;
+            hard[j] = true;
+        }
+    }
+
+    f.breaks[c] = max(f.breaks[c], 1);
+    f.layout[c] = .CLOSER;
+    hard[c] = true;
 }
 
 // A file-level declaration or directive (`blank_lines_between_items`): its first and last code
@@ -1269,22 +1467,24 @@ put :: (f: *Formatter, text: string) {
 run :: (f: *Formatter) -> bool, string {
     mark_verbatim(f);
     mark_columns(f);
+    f.zone = directive_zone(f.tokens, f.src);
     plan_lines(f);
     mark_line_ends(f);
     array_resize(*f.operand_end, f.tokens.count);
-    f.zone = directive_zone(f.tokens, f.src);
 
     root: Frame;
     root.block = true;
     array_add(*f.frames, root);
-    defer array_free(f.frames);
-    defer array_free(f.verbatim);
-    defer array_free(f.columns);
-    defer array_free(f.breaks);
-    defer array_free(f.last_on_line);
-    defer array_free(f.literal_brace);
-    defer array_free(f.operand_end);
-    defer array_free(f.zone);
+    defer array_reset(*f.frames);
+    defer array_reset(*f.verbatim);
+    defer array_reset(*f.columns);
+    defer array_reset(*f.breaks);
+    defer array_reset(*f.last_on_line);
+    defer array_reset(*f.layout);
+    defer array_reset(*f.joined);
+    defer array_reset(*f.literal_brace);
+    defer array_reset(*f.operand_end);
+    defer array_reset(*f.zone);
 
     // A byte order mark stays in front.
     if f.src.count >= 3 && f.src[0] == 0xEF && f.src[1] == 0xBB && f.src[2] == 0xBF append(*f.out, slice(f.src, 0, 3));
@@ -1301,6 +1501,8 @@ run :: (f: *Formatter) -> bool, string {
                 f.line_orig = tok.column;
             }
         } else if f.breaks[i] > 0 || !f.emitted_any {
+            check_joined_width(f);
+
             ok, message := start_line(f, i);
             if !ok return false, message;
         } else {
@@ -1314,8 +1516,11 @@ run :: (f: *Formatter) -> bool, string {
             ok, message := track(f, i);
             if !ok return false, message;
             f.prev_sig = i;
+            f.code_width = f.column;
         }
     }
+
+    check_joined_width(f);
 
     if f.frames.count > 1 {
         top := f.frames[f.frames.count - 1];
@@ -1326,6 +1531,19 @@ run :: (f: *Formatter) -> bool, string {
     if f.emitted_any put(f, f.newline);
 
     return true, "";
+}
+
+// Called as an output line ends. When a list joined onto it makes the code wider than
+// `max_width`, that list (the outermost one on the line) is left as written the next time.
+check_joined_width :: (f: *Formatter) {
+    if f.joined_open < 0 return;
+
+    if f.code_width > f.config.max_width {
+        f.denied[f.joined_open] = true;
+        f.retry = true;
+    }
+
+    f.joined_open = -1;
 }
 
 // Writes the line break(s) and indentation before token i, which starts a line.
@@ -1401,9 +1619,11 @@ relative :: inline (base_new: int, base_orig: int, column: int) -> int {
 }
 
 // A continuation line inside `(`, `[` or a one-line `{`: aligned after the opener, it stays
-// aligned with it; otherwise it keeps its offset from the line that holds the opener.
+// aligned with it; otherwise it keeps its offset from the line that holds the opener. In a list
+// with a trailing comma it keeps its offset from the item's first line.
 continuation_indent :: (f: *Formatter, frame: *Frame, i: int) -> int {
     column := f.columns[i];
+    if frame.has_item return max(frame.item_new, relative(frame.item_new, frame.item_orig, column));
     if column > frame.open_orig return frame.open_new + column - frame.open_orig;
     return relative(frame.line_new, frame.line_orig, column);
 }
@@ -1411,6 +1631,26 @@ continuation_indent :: (f: *Formatter, frame: *Frame, i: int) -> int {
 line_indent :: (f: *Formatter, i: int) -> indent: int, ok: bool, message: string {
     tok := f.tokens[i];
     top := *f.frames[f.frames.count - 1];
+
+    // The items of a list with a trailing comma are one level in from the line holding its opener,
+    // and its closing bracket is level with that line.
+    if i < f.layout.count && f.layout[i] != .NONE && f.frames.count > 1 {
+        if f.layout[i] == .CLOSER return ifx top.block then top.base else top.line_new, true, "";
+
+        indent := ifx top.block then top.content else top.line_new + f.config.indent_width;
+
+        // Lines that continue the item keep their offset from its first line.
+        if top.block {
+            top.stmt_new = indent;
+            top.stmt_orig = f.columns[i];
+        } else {
+            top.item_new = indent;
+            top.item_orig = f.columns[i];
+            top.has_item = true;
+        }
+
+        return indent, true, "";
+    }
 
     if tok.kind == .PUNCT {
         text := text_of(f, i);
@@ -1512,6 +1752,8 @@ track :: (f: *Formatter, i: int) -> bool, string {
     if text == ";" || text == "," top.colons = 0;
 
     if is_opener(text) {
+        if i < f.joined.count && f.joined[i] && f.joined_open < 0 f.joined_open = i;
+
         frame: Frame;
         frame.open_offset = tok.start;
         frame.open = ifx text == "{" && i < f.literal_brace.count && f.literal_brace[i] then ".{" else text;

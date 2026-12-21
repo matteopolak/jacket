@@ -163,6 +163,22 @@ fn a_document_is_formatted_with_edits_for_the_changed_lines_only() {
     assert!(end <= 10, "{edits}");
 }
 
+const LISTS: &str = "main :: () {\n    add(1, 2,\n        3,);\n    add(1,\n        2);\n}\n";
+
+#[test]
+fn a_trailing_comma_picks_the_layout_of_a_list() {
+    let jaifmt = toolchain::built_jaifmt();
+    let dir = TempDir::new("jailsp-format-lists");
+    let mut editor = Editor::open(&dir, Some(&jaifmt), LISTS);
+    let replies = editor.format(&dir, None);
+
+    assert!(logs(&replies).is_empty(), "{:?}", logs(&replies));
+    assert_eq!(
+        apply(LISTS, &response(&replies)["result"]),
+        "main :: () {\n    add(\n        1,\n        2,\n        3,\n    );\n    add(1, 2);\n}\n"
+    );
+}
+
 #[test]
 fn formatted_text_has_no_edits() {
     let jaifmt = toolchain::built_jaifmt();
