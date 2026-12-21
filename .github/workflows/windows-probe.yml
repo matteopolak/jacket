@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: 'release: install the published tag below (about a minute); branch: build the dispatched ref (a few minutes)'
+        description: 'release: install the published tag below; branch: build the dispatched ref'
         type: choice
         options: [branch, release]
         default: branch
