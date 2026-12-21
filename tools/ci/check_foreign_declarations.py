@@ -55,7 +55,6 @@ ALLOWED: dict[str, str] = {
     "Bindings_Generator/native-parser-api.jai": "libclang: tools/developer_checks/generate_developer_binding_model.py still writes it; the clang-c headers are not pinned",
     "Extensions/Allocators/mimalloc.jai": "mimalloc: no generator module for its v2.2.4 pin yet",
     "Extensions/Fuzz/runner.jai": "libFuzzer's `LLVMFuzzerRunDriver`: no pinned header declares it",
-    "Gamepad/sdl.jai": "SDL3's `SDL_SetMainReady`: the SDL3 release headers are not reachable from this repository's Linux runs",
     "internal/bindings/sdl-native/module.jai": "SDL2's `SDL_RWFromFile` and `SDL_LoadBMP_RW` are macros over functions the SDL module leaves out",
     "internal/libc/module.jai": "the C library facade: no module generates `malloc`, `free`, `abort` and `exit` for every system yet (POSIX leaves them out for Basic)",
     "GL/wrappers.jai": "`printf`, `sscanf`, `fflush` and `strlen` on every system: " + CRT,

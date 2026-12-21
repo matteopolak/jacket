@@ -5,7 +5,7 @@ init_gamepad :: () {
 
     owns_event_queue := SDL.SDL_WasInit(SDL.SDL_INIT_EVENTS) == 0;
 
-    sdl_set_main_ready();
+    SDL.SDL_SetMainReady();
     result := SDL.SDL_InitSubSystem(SDL.SDL_INIT_GAMECONTROLLER);
 
     Basic.assert(result == 0, "SDL2 game-controller initialization failed");
@@ -89,8 +89,6 @@ update_gamepad :: () {
 }
 
 #scope_module
-sdk_lifetime :: #library,system "SDL2";
-sdl_set_main_ready :: () #foreign sdk_lifetime "SDL_SetMainReady";
 initialized := false;
 controller: *SDL.SDL_GameController;
 button_storage: [Input.GAMEPAD_BUTTON_COUNT] Key_Current_State;
