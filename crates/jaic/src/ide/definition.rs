@@ -269,9 +269,7 @@ impl Compiler {
             let mut here = ide.refs_at(file, offset);
 
             self.ide_prefer_own_parameters(&mut here);
-            here.into_iter()
-                .min_by_key(|r| r.span.end - r.span.start)
-                .cloned()
+            here.into_iter().min_by_key(|r| r.innermost_key()).cloned()
         }) else {
             // No fact was recorded here (a body that failed before reaching this name): a
             // module alias still names its module wherever it is used.

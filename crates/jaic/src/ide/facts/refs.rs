@@ -38,6 +38,28 @@ pub enum IdeWhat {
     Module(ModuleId),
 }
 
+impl IdeWhat {
+    /// Which of two names recorded at the same span an answer takes: the facts come in the order
+    /// the checks ran, which an edit changes, so the kind decides before the order does.
+    pub(crate) fn rank(&self) -> u8 {
+        match self {
+            Self::Entity(_) => 0,
+            Self::Procs(_) => 1,
+            Self::Member(_) => 2,
+            Self::Type(_) => 3,
+            Self::Module(_) => 4,
+        }
+    }
+}
+
+impl IdeRef {
+    /// The key the innermost of the names at a place is taken by: the smallest span, then the
+    /// kind (`IdeWhat::rank`).
+    pub(crate) fn innermost_key(&self) -> (u32, u8) {
+        (self.span.end - self.span.start, self.what.rank())
+    }
+}
+
 /// What kind of thing an `IdeName` is, for completion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IdeKind {

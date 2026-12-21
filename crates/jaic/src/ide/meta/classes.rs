@@ -361,7 +361,7 @@ impl Compiler {
             .refs
             .iter()
             .filter(|r| r.span.file == file && r.span.start <= offset && offset <= r.span.end)
-            .min_by_key(|r| r.span.end - r.span.start)
+            .min_by_key(|r| r.innermost_key())
             .cloned()
     }
 

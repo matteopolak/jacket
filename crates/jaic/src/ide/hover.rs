@@ -83,10 +83,7 @@ impl Compiler {
         }
 
         self.ide_prefer_own_parameters(&mut here);
-        let r = here
-            .iter()
-            .copied()
-            .min_by_key(|r| r.span.end - r.span.start)?;
+        let r = here.iter().copied().min_by_key(|r| r.innermost_key())?;
         let same = here.iter().filter(|o| o.span == r.span).all(|o| {
             o.ty == r.ty
                 && (same_what(&o.what, &r.what)

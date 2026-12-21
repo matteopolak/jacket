@@ -256,6 +256,18 @@ main :: () {
     ));
 }
 
+/// Of the names recorded at one place, the one an answer takes does not depend on the order the
+/// checks recorded them in, which an edit changes.
+#[test]
+fn the_name_at_a_place_does_not_depend_on_the_order_it_was_recorded_in() {
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/poly-default-lambda-instance.jai"
+    ));
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/dollar-on-declared-type-bakes.jai"
+    ));
+}
+
 /// What a request answers does not wait on the lints: a field of an instance of a polymorphic
 /// struct is described the same before and after the library bodies the lints lower are checked.
 #[test]

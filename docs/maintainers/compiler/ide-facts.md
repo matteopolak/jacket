@@ -7,6 +7,7 @@ While `Compiler::ed` records, checking keeps what each name resolved to, each ex
 Each lookup is a `Compiler` method, built on first use and shared until the record changes.
 
 - `ide_entities_at(span)`: what the name at `span` resolved to (several for polymorphic instances).
+- Where several names are recorded at one span, an answer takes the smallest span, then the kind (`IdeWhat::rank`: an entity, procedures, a member, a type, a module), not the first recorded: an edit changes the order checks ran in.
 - `ide_locals_declared_at(span)`: runtime variables declared there.
 - `ide_procs_with_header(span)` / `ide_procs_named_at(span)` / `ide_uses_of_proc(proc)`: procedures by header, by name, and where a procedure is named.
 - `ide_body_is_clean(span)`: the body checked to the end in every instance.
