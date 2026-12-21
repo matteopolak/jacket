@@ -46,6 +46,9 @@ Module :: struct {
     omit: [] string;
     // Names to leave out by prefix.
     omit_prefixes: [] string;
+    // The only top-level declarations to write, by name, when the list is not empty: a module that binds a few
+    // symbols of headers that declare far more. What they name from elsewhere must resolve where the file is loaded.
+    only: [] string;
     // Headers whose declarations another module holds, and this one imports: each declaration from one is left out.
     shared_headers: [] string;
     // Headers whose related integer macros are also written as enums (`Bindings_Generator`'s `infer_macro_enums`).
@@ -94,6 +97,12 @@ Module :: struct {
     cplusplus: bool;
     // Parses the headers as Objective-C, so that classes and protocols are bound.
     objective_c: bool;
+    // With `objc_methods_only`, an Objective-C class or protocol keeps only the methods `objc_methods` names, as {class,
+    // selectors}: a module binds what the standard library calls and not a whole framework. A class that is not named
+    // stays as a record with no methods, so that the types the others name resolve. An entry without selectors binds
+    // every method of its class. A selector is written as the header does (`setTitle:`).
+    objc_methods_only: bool;
+    objc_methods: [] Objc_Methods;
     // The headers declare COM interfaces: their non-virtual member functions are inline helpers with no symbol.
     com_interfaces: bool;
     // `typedef int X;` next to `enum X_ { ... }`: the enum is named X and stands for the typedef.
@@ -116,7 +125,8 @@ Module :: struct {
     printf_wrappers: bool;
     // More headers and defines when the declarations are for Windows.
     // Typedefs the module declares differently without changing the size: `bool` for a byte, or an
-    // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's.
+    // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's (a
+    // typedef of `bool` then becomes a byte).
     typedef_overrides: [][2] string;
     // Typedefs declared as distinct integer types that take other integers as their own bits, as {C name, types}:
     // `.{"GLsizei", .["s32", "u32"]}` writes `GLsizei :: #type,isa s32 #from(s32, u32);` (docs/extensions/distinct-from.md).
@@ -176,6 +186,12 @@ Module :: struct {
     // The group that holds what no group selects, including a declaration that a macro expands to and so has no
     // header. The module's own file is then empty and is not written.
     remainder: string;
+}
+
+// The methods of one Objective-C class that a module binds (`Module.objc_methods`).
+Objc_Methods :: struct {
+    class: string;
+    selectors: [] string;
 }
 
 // The types of one function-like macro, as `function_like_macro_types` takes them.
@@ -1778,6 +1794,11 @@ leave_out :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration)
         return true;
     }
 
+    if !parent && state.module.only.count && !array_find(state.module.only, decl.name) {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return true;
+    }
+
     if !parent && (array_find(state.module.omit, decl.name) || omitted_by_prefix(state.module, decl.name)) {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return true;
@@ -1793,6 +1814,12 @@ leave_out :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration)
         return true;
     }
 
+    // The methods of an Objective-C class that the module does not name are not bound (`Module.objc_methods_only`).
+    if parent && state.module.objc_methods_only && decl.kind == .FUNCTION && !objc_method_wanted(state.module, parent, decl) {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return true;
+    }
+
     // The flag operators of a C++ header's enums are inline definitions: the library has no symbol for them.
     if !parent && decl.kind == .FUNCTION && begins_with(decl.name, "operator") {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
@@ -1804,6 +1831,23 @@ leave_out :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration)
     if parent && state.module.com_interfaces && decl.kind == .FUNCTION && ((cast(*B.Function) decl).flags & .VIRTUAL) == 0 {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return true;
+    }
+
+    return false;
+}
+
+// Whether `method`, a member of the Objective-C class or protocol `owner`, is one the module binds: its selector is in
+// the module's list for `owner`, or the list names `owner` with no selectors.
+objc_method_wanted :: (module: *Module, owner: *B.Declaration, method: *B.Declaration) -> bool {
+    if owner.kind != .STRUCT return true;
+
+    flags := (cast(*B.Struct) owner).flags;
+    if (flags & (.OBJC_INTERFACE | .OBJC_PROTOCOL | .OBJC_CATEGORY)) == 0 return true;
+
+    for module.objc_methods {
+        if it.class != owner.name continue;
+        if !it.selectors.count return true;
+        return array_find(it.selectors, method.name);
     }
 
     return false;
@@ -1843,6 +1887,13 @@ override_typedef :: (state: *Visit_State, decl: *B.Declaration) {
             overridden.flags |= .BOOL;
         } else {
             assert(it[1].count > 1 && (it[1][0] == #char "u" || it[1][0] == #char "s"), "typedef override % is not bool or an integer type", it[1]);
+
+            // A typedef of `bool` is written as the byte, with the width a number carries.
+            if overridden.flags & .BOOL {
+                overridden.flags &= ~ .BOOL;
+                overridden.number_flags |= ._8BIT;
+            }
+
             if it[1][0] == #char "u" overridden.number_flags &= ~ .SIGNED;
             else overridden.number_flags |= .SIGNED;
         }
