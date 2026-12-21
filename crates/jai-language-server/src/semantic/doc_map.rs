@@ -155,13 +155,23 @@ impl DocMap {
 
     /// Where `at` of `text` is against the runs, `bias` deciding an offset on an edge.
     fn locate(&self, at: usize, bias: Bias, text: Text) -> Located {
-        self.locate_skipping(at, bias, text, false)
+        self.locate_skipping(at, bias, text, false, false)
     }
 
     /// [`Self::locate`], `taken_out` leaving a block of the document that has no text (a
     /// declaration taken out) out of the offsets that lie in a run: an offset at its edge is in
     /// the text beside it.
-    fn locate_skipping(&self, at: usize, bias: Bias, text: Text, taken_out: bool) -> Located {
+    ///
+    /// `line_start`: `at` begins a line, so an offset at the end of a block that has text is the
+    /// start of what follows it, not the end of the block.
+    fn locate_skipping(
+        &self,
+        at: usize,
+        bias: Bias,
+        text: Text,
+        taken_out: bool,
+        line_start: bool,
+    ) -> Located {
         let mut growth = 0isize;
 
         for run in &self.runs {
@@ -170,7 +180,9 @@ impl DocMap {
                 Text::Doc => run.doc,
             };
 
-            if taken_out && range.0 == range.1 && run.segment.is_some() {
+            let ends_here = line_start && range.0 < range.1 && at == range.1;
+
+            if ((taken_out && range.0 == range.1) || ends_here) && run.segment.is_some() {
                 if at < range.0 {
                     break;
                 }
@@ -329,8 +341,8 @@ impl DocMap {
     /// [`Self::place`] for a request about the text: a block that has no text (a declaration
     /// taken out) holds nothing a cursor can be in, so an offset at its edge is in the text
     /// after it.
-    pub(crate) fn place_in_text(&self, doc: usize) -> Place {
-        match self.locate_skipping(doc, Bias::Inside, Text::Doc, true) {
+    pub(crate) fn place_in_text(&self, doc: usize, line_start: bool) -> Place {
+        match self.locate_skipping(doc, Bias::Inside, Text::Doc, true, line_start) {
             Located::Outside(growth) => Place::Checked(doc.wrapping_add_signed(growth)),
             Located::In(run) => match run.segment {
                 Some(segment) => Place::Replaced(segment, doc.wrapping_sub_signed(run.shift)),
@@ -501,8 +513,19 @@ mod tests {
         map.replace((0, 0), -14, SEG);
         // An edit typed there goes into the block, a cursor there is in `fn b`.
         assert_eq!(map.place(0), Place::Replaced(SEG, 0));
-        assert_eq!(map.place_in_text(0), Place::Checked(14));
-        assert_eq!(map.place_in_text(5), Place::Checked(19));
+        assert_eq!(map.place_in_text(0, false), Place::Checked(14));
+        assert_eq!(map.place_in_text(5, false), Place::Checked(19));
+    }
+
+    #[test]
+    fn a_request_at_the_start_of_a_line_after_a_block_reads_the_text_after_it() {
+        // checked `fn a() {}\nfn b() {}\n`: `fn a() {}\n` (10 bytes) became 20.
+        let mut map = DocMap::default();
+
+        map.replace((0, 20), 10, SEG);
+        assert_eq!(map.place_in_text(20, false), Place::Replaced(SEG, 20));
+        assert_eq!(map.place_in_text(20, true), Place::Checked(10));
+        assert_eq!(map.place_in_text(19, true), Place::Replaced(SEG, 19));
     }
 
     #[test]

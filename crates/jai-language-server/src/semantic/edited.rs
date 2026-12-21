@@ -57,6 +57,15 @@ impl Edits {
         ))
     }
 
+    /// Where a request about byte `offset` of the file's text now is: see `DocMap::place_in_text`.
+    /// An offset after a line break is the start of the line, in what follows a block that ends
+    /// there.
+    pub(crate) fn place_in_text(&self, offset: usize) -> super::doc_map::Place {
+        let line_start = offset > 0 && self.text.as_bytes().get(offset - 1) == Some(&b'\n');
+
+        self.map.place_in_text(offset, line_start)
+    }
+
     /// Where `offset` of `file` (the edited file or a replaced body's segment) is in the text
     /// now, `None` when it lies in another file or in what an edit replaced.
     pub(crate) fn to_doc(&self, file: FileId, offset: u32) -> Option<u32> {
@@ -117,7 +126,7 @@ impl Placement {
         let old = self.shift.to_compile(doc, Bias::Outside)?;
         let (file, at) = match &self.edits {
             None => (self.file, old),
-            Some(edits) => match edits.map.place_in_text(old) {
+            Some(edits) => match edits.place_in_text(old) {
                 super::doc_map::Place::Checked(at) => (self.file, at),
                 super::doc_map::Place::Replaced(segment, at) => (segment, at),
             },

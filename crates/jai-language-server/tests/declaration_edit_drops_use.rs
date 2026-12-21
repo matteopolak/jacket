@@ -34,10 +34,7 @@ fn answers(s: &Session, uri: &DocumentUri, text: &str) -> Vec<String> {
     (0..bytes.len())
         .filter(|&i| word(bytes[i]) && (i == 0 || !word(bytes[i - 1])))
         .map(|i| {
-            // One character in, so that a cursor at the edge of a pasted declaration is not
-            // between two parts of the compile.
-            let inside = i + usize::from(bytes.get(i + 1).is_some_and(|&b| word(b)));
-            let at = position(text, inside);
+            let at = position(text, i);
             let hover = s.hover(uri, at).unwrap().map(|h| h.contents.value);
             let defs: Vec<_> = s
                 .definition(uri, at)
