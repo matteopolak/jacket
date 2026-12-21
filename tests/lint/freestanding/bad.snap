@@ -1,7 +1,7 @@
 ---
 source: crates/jailint/tests/rules.rs
 ---
-warning[freestanding]: `Thread` needs an operating system: it builds only for WINDOWS, MACOS, LINUX and ANDROID
+warning[freestanding]: `Thread` needs an operating system: it builds only for WINDOWS, MACOS, IOS, LINUX and ANDROID
   --> tests/lint/freestanding/bad.jai:2:1
    |
  2 | #import "Thread";
