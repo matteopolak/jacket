@@ -68,9 +68,17 @@ open_project :: (ed: *Editor, project: string) {
 
     Basic.free(s.project.data);
 
-    path, failure := Script_Fs.absolute(project);
+    // The compiler names the files it loads by their resolved paths, so the project goes by that name: errors in its files
+    // then come out relative to it.
+    resolved, found := Script_File.get_absolute_path(project);
 
-    s.project = copy_string(ifx Script_Fs.failed(failure) then project else path);
+    if found {
+        s.project = resolved;
+    } else {
+        path, failure := Script_Fs.absolute(project);
+
+        s.project = copy_string(ifx Script_Fs.failed(failure) then project else path);
+    }
 
     assets := Script_Fs.join(s.project, "assets");
     if Script_Fs.is_directory(assets) ed.game.assets.root = copy_string(assets);
@@ -945,9 +953,13 @@ parse_error_line :: (line: string, project: string) -> Script_Error, bool {
     if !ok1 || !ok2 return error, false;
 
     file := slice(location, 0, first);
-    prefix := tprint("%/", project);
 
-    if project.count && begins_with(file, prefix) file = slice(file, prefix.count, file.count - prefix.count);
+    // Either separator and any spelling of the folder, as the compiler's messages and the project path may differ on Windows.
+    if project.count && file.count && Script_Fs.is_within(file, project) {
+        relative, ok := Script_Fs.relative_to(file, project);
+
+        if ok file = relative;
+    }
 
     error.file = copy_string(file);
     error.line = cast(s32) line_number;
@@ -1017,6 +1029,7 @@ END
 
 Script_Process :: #import "Process";
 Script_Fs :: #import "Extensions/File";
+Script_File :: #import "File";
 Json :: #import "Extensions/Json";
 Sys :: #import "Extensions/System";
 Native_Sys :: #import "System";
