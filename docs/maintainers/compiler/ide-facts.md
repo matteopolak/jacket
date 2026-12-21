@@ -35,6 +35,8 @@ Facts are recorded by the unit of checking that is running (`Owner`). `Recorder:
 
 Checking a body again declares its constants and writes its lambdas again, as new entities and procedures. `Compiler::ide_recheck_body` takes back the facts of the old ones (`Owner::Entity` of the constants, the lambdas' bodies and signatures, marked `gone`) and the next `ide_drop_unused` takes back the instances only they used.
 
+A library body that is checked only for those that use it, and that no code uses (the program does: `runtime_entry` calls `main`), reports no error when an edit checks it again: its failures are for the lints, as they are in a fresh check (`main` taking parameters is found only there).
+
 A declaration that failed and is resolved again (the names it waited for arrived) takes back the error of the failed try (`Recorder::entity_retrying`), so what is left is what a fresh compile leaves.
 
 Every family keeps each owner's contribution apart, and `IdeFacts::retract(owner)` takes one owner's back so its unit can be checked again: `Compiler::ide_recheck_body` retracts a body and lowers it again, and the digest then equals a fresh compile's (`rechecking_a_body_restores_the_facts` checks every body of several examples). Readers go through accessors that fold the contributions, so they see what a merged map showed:

@@ -1346,12 +1346,30 @@ impl Compiler {
             None => Err(DeclarationRefused::DropsUse),
         };
 
+        // A library body checked only for those that use it, which no code does (the program
+        // itself does: `runtime_entry` calls `main`), is one a check of the text leaves for the
+        // lints: what it fails with is theirs to report, and no answer shows it.
+        let unreported: Vec<ProcId> = out
+            .bodies
+            .iter()
+            .copied()
+            .filter(|&id| self.ide_on_demand(id) && !self.ide_used(id, false))
+            .collect();
+
         if let Some(ide) = self.ed.facts_mut() {
-            out.errors = out
-                .bodies
-                .iter()
-                .flat_map(|&id| ide.errors.retract(Owner::Body(id)))
-                .collect();
+            out.errors = Vec::new();
+
+            for &id in &out.bodies {
+                let errors = ide.errors.retract(Owner::Body(id));
+
+                if unreported.contains(&id) {
+                    for error in errors {
+                        ide.errors.push(Owner::Body(id), error);
+                    }
+                } else {
+                    out.errors.extend(errors);
+                }
+            }
         }
 
         dropped

@@ -1,6 +1,6 @@
 //! A session edited into a text answers hover and definition exactly like a fresh session opened
 //! on that text, wherever the edit only moved the layout.
-use jai_language_server::{Range, Session, Stage, TextChange};
+use jai_language_server::{Position, Range, Session, Stage, TextChange};
 use test_support::lsp::{open, position, uri};
 
 /// The byte offsets of the lines that get a blank line before them: every line that has code
@@ -300,6 +300,72 @@ fn the_tags_of_a_union_stay_when_the_body_that_read_its_type_info_is_replaced() 
         answers(&edited, &current),
         answers(&open(&current), &current)
     );
+}
+
+/// The entry point the library calls is `main`, whatever its parameters: that is for the lints to
+/// find, not for the edit that adds a declaration beside it.
+#[test]
+fn a_main_with_parameters_has_the_same_diagnostics_after_a_declaration_is_added() {
+    let before = "#import \"Basic\";
+
+main :: () {
+    heading(\"a\");
+}
+
+heading :: (title: string) {
+    print(\"%\\n\", title);
+}
+";
+    let mut edited = open(before);
+    let _ = diagnostics_of(&edited);
+    let at = |line: u32| Position {
+        line,
+        character: 0,
+    };
+
+    // `main` is written over with a procedure that takes a parameter.
+    edited
+        .change(
+            &uri(),
+            2,
+            &[TextChange {
+                range: Some(Range {
+                    start: at(2),
+                    end: Position {
+                        line: 4,
+                        character: 1,
+                    },
+                }),
+                range_length: None,
+                text: "main :: (title: string) {\n    print(\"%\\n\", title);\n}".into(),
+            }],
+        )
+        .unwrap();
+    let _ = diagnostics_of(&edited);
+
+    // A copy of it is added above.
+    let copy = "copy :: (title: string) {\n    print(\"%\\n\", title);\n}\n";
+
+    edited
+        .change(
+            &uri(),
+            3,
+            &[TextChange {
+                range: Some(Range {
+                    start: at(2),
+                    end: at(2),
+                }),
+                range_length: None,
+                text: copy.into(),
+            }],
+        )
+        .unwrap();
+
+    let text = format!(
+        "#import \"Basic\";\n\n{copy}main :: (title: string) {{\n    print(\"%\\n\", title);\n}}\n\nheading :: (title: string) {{\n    print(\"%\\n\", title);\n}}\n"
+    );
+
+    assert_eq!(diagnostics_of(&edited), diagnostics_of(&open(&text)));
 }
 
 /// What a request answers does not wait on the lints: a field of an instance of a polymorphic

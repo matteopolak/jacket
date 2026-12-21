@@ -314,6 +314,12 @@ impl Compiler {
     /// demand (`ide_on_demand`): some owner uses it that is neither, or one that is itself still
     /// used so.
     pub(super) fn ide_still_used(&self, id: ProcId) -> bool {
+        self.ide_used(id, true)
+    }
+
+    /// [`Self::ide_still_used`]; `by_program` says whether the program itself (a procedure the
+    /// compiler calls, as the entry point) counts as a user.
+    pub(super) fn ide_used(&self, id: ProcId, by_program: bool) -> bool {
         let Some(facts) = self.ed.facts() else {
             return true;
         };
@@ -337,6 +343,7 @@ impl Compiler {
                             work.push(by);
                         }
                     }
+                    crate::ide::Owner::Top if !by_program => {}
                     _ => return true,
                 }
             }
