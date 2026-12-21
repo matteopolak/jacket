@@ -1,4 +1,5 @@
 import unittest
+import re
 from pathlib import Path
 
 import stdlib_fuzz as sf
@@ -112,6 +113,13 @@ class TargetsTests(unittest.TestCase):
         self.assertNotIn('String', fuzzed)
         self.assertFalse([m for m in fuzzed if m.startswith('internal/')])
         self.assertIn('Unicode', fuzzed)
+
+    def test_a_module_for_another_system_is_not_fuzzed(self):
+        """The nightly runs on Linux, so a module that asserts another OS would only fail to build there."""
+        for module in sf.fuzzed_modules(sf.load_config()):
+            source = (sf.ROOT / 'stdlib' / module / 'module.jai').read_text(encoding='utf-8')
+            asserted = re.findall(r'^#assert\(?\s*OS == \.(\w+)\s*[,;)]', source, re.M)
+            self.assertIn(asserted[:1], ([], ['LINUX']), module)
 
     def test_exact_entry_beats_glob(self):
         config = {'internal/*': {'skip': 'private'}, 'internal/hash': {'deny': {}}}

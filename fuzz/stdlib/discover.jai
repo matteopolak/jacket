@@ -80,7 +80,8 @@ type_text_at :: (info: *Type_Info, exported: [] string, depth: s64) -> string {
             return "";
         case .STRUCT;
             s := cast(*Type_Info_Struct) info;
-            if !listed(exported, s.name) return "";
+            // An instance of a polymorphic struct carries the bare name, which does not name a type.
+            if s.polymorph_source_struct || !listed(exported, s.name) return "";
 
             for m: s.members {
                 if m.flags & .CONSTANT continue;
@@ -199,7 +200,8 @@ Target_Proc :: struct {
             continue;
         }
 
-        if info.procedure_flags & .ELSEWHERE {
+        // Nor does the type say a body is foreign: the header behind the name does.
+        if d.expression.kind == .PROCEDURE_HEADER && (cast(*Code_Procedure_Header) d.expression).procedure_flags & .ELSEWHERE {
             print("SKIP % foreign\n", name);
             continue;
         }

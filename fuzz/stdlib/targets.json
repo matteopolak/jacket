@@ -243,6 +243,12 @@
   "Extensions/Allocators": {
     "hooks": "properties/Allocators.jai"
   },
+  "Extensions/Android_App": {
+    "skip": "builds only for Android, and the nightly runs on Linux"
+  },
+  "Extensions/iOS_App": {
+    "skip": "builds only for iOS, and the nightly runs on Linux"
+  },
   "Window_Creation": {
     "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
   },
