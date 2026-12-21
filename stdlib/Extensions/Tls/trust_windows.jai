@@ -7,115 +7,54 @@
 // Windows may download missing intermediates or roots while it builds the chain, so this can block
 // the scheduler thread for a moment (there is no way to run it asynchronously).
 
-crypt32 :: #system_library "crypt32"; @native(external)
-
-X509_ASN_ENCODING :: 0x00000001;
-CERT_STORE_PROV_MEMORY :: 2;
-CERT_STORE_ADD_ALWAYS :: 4;
-CERT_CHAIN_CACHE_END_CERT :: 0x00000001;
-CERT_CHAIN_POLICY_SSL :: 4;
-USAGE_MATCH_TYPE_AND :: 0;
-AUTHTYPE_SERVER :: 2;
-
-Cert_Enhkey_Usage :: struct {
-    count: u32;
-    identifiers: **u8;
-}
-
-Cert_Usage_Match :: struct {
-    type: u32;
-    usage: Cert_Enhkey_Usage;
-}
-
-// CERT_CHAIN_PARA up to `pftCacheResync`, the part every Windows version since Vista reads.
-Cert_Chain_Para :: struct {
-    size: u32;
-    requested_usage: Cert_Usage_Match;
-    requested_issuance_policy: Cert_Usage_Match;
-    url_retrieval_timeout: u32;
-    check_revocation_freshness_time: s32;
-    revocation_freshness_time: u32;
-    cache_resync: *void;
-}
-
-Cert_Chain_Policy_Para :: struct {
-    size: u32;
-    flags: u32;
-    extra: *void;
-}
-
-// HTTPSPolicyCallbackData
-Https_Policy_Data :: struct {
-    size: u32;
-    auth_type: u32;
-    checks: u32;
-    server_name: *u16;
-}
-
-Cert_Chain_Policy_Status :: struct {
-    size: u32;
-    error: u32;
-    chain_index: s32;
-    element_index: s32;
-    extra: *void;
-}
-
-CertOpenStore :: (provider: *u8, encoding: u32, crypto_provider: *void, flags: u32, parameter: *void) -> *void #foreign crypt32;
-CertCloseStore :: (store: *void, flags: u32) -> s32 #foreign crypt32;
-CertCreateCertificateContext :: (encoding: u32, encoded: *u8, length: u32) -> *void #foreign crypt32;
-CertAddCertificateContextToStore :: (store: *void, certificate: *void, disposition: u32, result: **void) -> s32 #foreign crypt32;
-CertFreeCertificateContext :: (certificate: *void) -> s32 #foreign crypt32;
-CertGetCertificateChain :: (engine: *void, certificate: *void, time: *void, store: *void, parameters: *Cert_Chain_Para, flags: u32, reserved: *void, chain: **void) -> s32 #foreign crypt32;
-CertFreeCertificateChain :: (chain: *void) #foreign crypt32;
-CertVerifyCertificateChainPolicy :: (policy: *u8, chain: *void, parameters: *Cert_Chain_Policy_Para, status: *Cert_Chain_Policy_Status) -> s32 #foreign crypt32;
+Crypto :: #import "internal/bindings/windows-api/crypto";
 
 // Asks CryptoAPI whether `chain` (DER, the server's certificate first) is a valid chain for
 // `server_name`. "" if it is, else why not.
 system_verify :: (chain: [][] u8, server_name: string, data: *void) -> string {
-    store := CertOpenStore(cast(*u8) CERT_STORE_PROV_MEMORY, 0, null, 0, null);
+    store := Crypto.CertOpenStore(Crypto.CERT_STORE_PROV_MEMORY, 0, 0, 0, null);
 
     if !store return "CertOpenStore failed";
 
-    defer CertCloseStore(store, 0);
+    defer Crypto.CertCloseStore(store, 0);
 
-    leaf: *void;
+    leaf: Crypto.PCCERT_CONTEXT;
 
-    defer if leaf CertFreeCertificateContext(leaf);
+    defer if leaf Crypto.CertFreeCertificateContext(leaf);
 
     // Every certificate the server sent goes in the store, so the intermediates are found.
     for der, index: chain {
-        certificate := CertCreateCertificateContext(X509_ASN_ENCODING, der.data, cast(u32) der.count);
+        certificate := Crypto.CertCreateCertificateContext(Crypto.X509_ASN_ENCODING, der.data, cast(u32) der.count);
 
         if !certificate return "the server sent a certificate Windows cannot read";
 
         if index == 0 {
             leaf = certificate;
         } else {
-            CertAddCertificateContextToStore(store, certificate, CERT_STORE_ADD_ALWAYS, null);
-            CertFreeCertificateContext(certificate);
+            Crypto.CertAddCertificateContextToStore(store, certificate, Crypto.CERT_STORE_ADD_ALWAYS, null);
+            Crypto.CertFreeCertificateContext(certificate);
         }
     }
 
     // The server's identity, as the TLS server authentication usage.
-    server_auth := "1.3.6.1.5.5.7.3.1\0";
     usages: [1] *u8;
 
-    usages[0] = server_auth.data;
+    usages[0] = temp_c_string(Crypto.szOID_PKIX_KP_SERVER_AUTH);
 
-    parameters: Cert_Chain_Para;
+    parameters: Crypto.CERT_CHAIN_PARA;
 
-    parameters.size = size_of(Cert_Chain_Para);
-    parameters.requested_usage.type = USAGE_MATCH_TYPE_AND;
-    parameters.requested_usage.usage.count = 1;
-    parameters.requested_usage.usage.identifiers = usages.data;
+    parameters.cbSize = size_of(Crypto.CERT_CHAIN_PARA);
+    parameters.RequestedUsage.dwType = Crypto.USAGE_MATCH_TYPE_AND;
+    parameters.RequestedUsage.Usage.cUsageIdentifier = 1;
+    parameters.RequestedUsage.Usage.rgpszUsageIdentifier = usages.data;
 
-    chain_context: *void;
+    chain_context: Crypto.PCCERT_CHAIN_CONTEXT;
 
-    if CertGetCertificateChain(null, leaf, null, store, *parameters, CERT_CHAIN_CACHE_END_CERT, null, *chain_context) == 0 {
+    if Crypto.CertGetCertificateChain(null, leaf, null, store, *parameters, Crypto.CERT_CHAIN_CACHE_END_CERT, null, *chain_context) == 0 {
         return "Windows could not build a certificate chain";
     }
 
-    defer CertFreeCertificateChain(chain_context);
+    defer Crypto.CertFreeCertificateChain(chain_context);
 
     // The name is UTF-16 and ends in a zero. Host names are ASCII (internationalised ones arrive
     // as punycode).
@@ -133,28 +72,28 @@ system_verify :: (chain: [][] u8, server_name: string, data: *void) -> string {
 
     name[server_name.count] = 0;
 
-    https: Https_Policy_Data;
+    https: Crypto.HTTPSPolicyCallbackData;
 
-    https.size = size_of(Https_Policy_Data);
-    https.auth_type = AUTHTYPE_SERVER;
-    https.server_name = ifx server_name.count > 0 then name else null;
+    https.cbSize = size_of(Crypto.HTTPSPolicyCallbackData);
+    https.dwAuthType = Crypto.AUTHTYPE_SERVER;
+    https.pwszServerName = ifx server_name.count > 0 then name else null;
 
-    policy: Cert_Chain_Policy_Para;
+    policy: Crypto.CERT_CHAIN_POLICY_PARA;
 
-    policy.size = size_of(Cert_Chain_Policy_Para);
-    policy.extra = *https;
+    policy.cbSize = size_of(Crypto.CERT_CHAIN_POLICY_PARA);
+    policy.pvExtraPolicyPara = *https;
 
-    status: Cert_Chain_Policy_Status;
+    status: Crypto.CERT_CHAIN_POLICY_STATUS;
 
-    status.size = size_of(Cert_Chain_Policy_Status);
+    status.cbSize = size_of(Crypto.CERT_CHAIN_POLICY_STATUS);
 
-    if CertVerifyCertificateChainPolicy(cast(*u8) CERT_CHAIN_POLICY_SSL, chain_context, *policy, *status) == 0 {
+    if Crypto.CertVerifyCertificateChainPolicy(Crypto.CERT_CHAIN_POLICY_SSL, chain_context, *policy, *status) == 0 {
         return "Windows could not check the certificate chain";
     }
 
-    if status.error == 0 return "";
+    if status.dwError == 0 return "";
 
-    return windows_verify_message(status.error);
+    return windows_verify_message(status.dwError);
 }
 
 windows_verify_message :: (code: u32) -> string {

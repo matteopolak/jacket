@@ -95,10 +95,8 @@ Instance_Table :: struct {
     path: (this: *Instance, result: **u16) -> s32 #cpp_method;
 }
 
-ole :: #library,system "ole32"; @native(external)
-automation :: #library,system "oleaut32"; @native(external)
-CoInitializeEx :: (reserved: *void, mode: u32) -> s32 #foreign ole;
-CoUninitialize :: () #foreign ole;
-CoCreateInstance :: (class_id: *Windows_Api.GUID, outer: *Windows_Api_Com.IUnknown, _context: u32, interface_id: *Windows_Api.GUID, result: **void) -> s32 #foreign ole;
-SysFreeString :: (text: *u16) #foreign automation;
-SysStringLen :: (text: *u16) -> u32 #foreign automation;
+CoInitializeEx :: Windows_Api_Com.CoInitializeEx;
+CoUninitialize :: Windows_Api_Com.CoUninitialize;
+CoCreateInstance :: Windows_Api_Com.CoCreateInstance;
+SysFreeString :: Windows_Api_Com.SysFreeString;
+SysStringLen :: Windows_Api_Com.SysStringLen;

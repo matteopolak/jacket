@@ -3794,7 +3794,9 @@ GUID :: _GUID;
 LPGUID :: *GUID;
 LPCGUID :: *GUID;
 IID :: GUID;
+LPIID :: *IID;
 CLSID :: GUID;
+LPCLSID :: *CLSID;
 FMTID :: GUID;
 
 _OBJECTID :: struct {
@@ -10616,6 +10618,10 @@ HDROP__ :: struct {
     unused: s32 #align 4;
 }
 
+CO_MTA_USAGE_COOKIE__ :: struct {
+    unused: s32 #align 4;
+}
+
 SC_HANDLE__ :: struct {
     unused: s32 #align 4;
 }
@@ -10646,6 +10652,31 @@ HPSXA__ :: struct #no_padding {
     unused: s32 #align 1;
 }
 
+_PROFILEINFOA :: struct {
+    dwSize: u32 #align 8;
+    dwFlags: u32;
+    lpUserName: LPSTR;
+    lpProfilePath: LPSTR;
+    lpDefaultPath: LPSTR;
+    lpServerName: LPSTR;
+    lpPolicyPath: LPSTR;
+    hProfile: HANDLE;
+}
+
+LPPROFILEINFOA :: *_PROFILEINFOA;
+
+_PROFILEINFOW :: struct {
+    dwSize: u32 #align 8;
+    dwFlags: u32;
+    lpUserName: LPWSTR;
+    lpProfilePath: LPWSTR;
+    lpDefaultPath: LPWSTR;
+    lpServerName: LPWSTR;
+    lpPolicyPath: LPWSTR;
+    hProfile: HANDLE;
+}
+
+LPPROFILEINFOW :: *_PROFILEINFOW;
 _ACTIVATION_CONTEXT :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
@@ -13738,6 +13769,9 @@ _ACTIVATION_CONTEXT :: struct {} // Native incomplete type; pointers only.
 #assert(size_of(HDROP__) == 4);
 #assert(align_of(HDROP__) == 4);
 #assert(offset_of(HDROP__, "unused") == 0);
+#assert(size_of(CO_MTA_USAGE_COOKIE__) == 4);
+#assert(align_of(CO_MTA_USAGE_COOKIE__) == 4);
+#assert(offset_of(CO_MTA_USAGE_COOKIE__, "unused") == 0);
 
 #assert(size_of(SC_HANDLE__) == 4);
 #assert(align_of(SC_HANDLE__) == 4);
@@ -13760,6 +13794,27 @@ _ACTIVATION_CONTEXT :: struct {} // Native incomplete type; pointers only.
 #assert(size_of(HPSXA__) == 4);
 #assert(align_of(HPSXA__) == 1);
 #assert(offset_of(HPSXA__, "unused") == 0);
+
+#assert(size_of(_PROFILEINFOA) == 56);
+#assert(align_of(_PROFILEINFOA) == 8);
+#assert(offset_of(_PROFILEINFOA, "dwSize") == 0);
+#assert(offset_of(_PROFILEINFOA, "dwFlags") == 4);
+#assert(offset_of(_PROFILEINFOA, "lpUserName") == 8);
+#assert(offset_of(_PROFILEINFOA, "lpProfilePath") == 16);
+#assert(offset_of(_PROFILEINFOA, "lpDefaultPath") == 24);
+#assert(offset_of(_PROFILEINFOA, "lpServerName") == 32);
+#assert(offset_of(_PROFILEINFOA, "lpPolicyPath") == 40);
+#assert(offset_of(_PROFILEINFOA, "hProfile") == 48);
+#assert(size_of(_PROFILEINFOW) == 56);
+#assert(align_of(_PROFILEINFOW) == 8);
+#assert(offset_of(_PROFILEINFOW, "dwSize") == 0);
+#assert(offset_of(_PROFILEINFOW, "dwFlags") == 4);
+#assert(offset_of(_PROFILEINFOW, "lpUserName") == 8);
+#assert(offset_of(_PROFILEINFOW, "lpProfilePath") == 16);
+#assert(offset_of(_PROFILEINFOW, "lpDefaultPath") == 24);
+#assert(offset_of(_PROFILEINFOW, "lpServerName") == 32);
+#assert(offset_of(_PROFILEINFOW, "lpPolicyPath") == 40);
+#assert(offset_of(_PROFILEINFOW, "hProfile") == 48);
 
 #scope_export
 

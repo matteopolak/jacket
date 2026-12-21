@@ -6,7 +6,7 @@ random_bytes :: (out: [] u8) -> bool {
         while offset < out.count {
             step := out.count - offset;
             if step > 0x10000000 step = 0x10000000;
-            if bcrypt_fill(null, out.data + offset, cast(u32) step, USE_SYSTEM_PREFERRED_RNG) != 0 return false;
+            if Windows_Crypto.BCryptGenRandom(null, out.data + offset, cast(u32) step, .BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0 return false;
             offset += step;
         }
 
@@ -27,9 +27,7 @@ random_bytes :: (out: [] u8) -> bool {
 #scope_file
 
 #if OS == .WINDOWS {
-    bcrypt :: #system_library "bcrypt"; @native(external)
-    bcrypt_fill :: (algorithm: *void, buffer: *u8, count: u32, flags: u32) -> s32 #foreign bcrypt "BCryptGenRandom";
-    USE_SYSTEM_PREFERRED_RNG: u32 : 0x2;
+    Windows_Crypto :: #import "internal/bindings/windows-api/crypto";
 } else #if OS == .LINUX || OS == .MACOS {
     Posix_System :: #import "internal/bindings/posix/system";
 
@@ -37,7 +35,7 @@ random_bytes :: (out: [] u8) -> bool {
 
     #import "internal/libc";
 } else {
-    // Android's generated part leaves `getentropy` out (its header declares it from API level 28) and WASI's
+    // Android's generated part leaves `getentropy` out (its header declares it from API level 28), and WASI's
     // C library has no generated module yet.
     libc :: #library,system "c"; @native(external)
     getentropy :: (buffer: *void, length: C_Size) -> s32 #foreign libc;

@@ -270,12 +270,12 @@ ERROR_BUFFER_OVERFLOW :: 111;
 Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Text :: #import "internal/files/windows-text";
 
-advapi32 :: #system_library "advapi32"; @native(external)
-userenv :: #system_library "userenv"; @native(external)
+Windows_Api_Com :: #import "internal/bindings/windows-api/com";
+
 #if CPU == .X64 rdtsc :: () -> u64 #intrinsic;
 
-GetUserProfileDirectoryW :: (token: Windows_Api.HANDLE, path: *u16, count: *u32) -> s32 #foreign userenv;
-ConvertSidToStringSidW :: (sid: *void, text: **u16) -> s32 #foreign advapi32;
+GetUserProfileDirectoryW :: Windows_Api_Com.GetUserProfileDirectoryW;
+ConvertSidToStringSidW :: Windows_Api.ConvertSidToStringSidW;
 
 temporary_text :: (text: *u16, count: s64) -> string, bool {
     result, ok := Text.utf8_text(text, count);

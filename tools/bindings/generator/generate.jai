@@ -226,6 +226,7 @@ WINDOWS_PARTS :: Output_Group.[
         "/namedpipeapi.h", "/heapapi.h", "/processenv.h", "/jobapi.h", "/securitybaseapi.h", "/wow64apiset.h",
         "/threadpoolapiset.h", "/debugapi.h", "/realtimeapiset.h", "/stringapiset.h", "/consoleapi", "/wincon.h",
         "/wincontypes.h", "/winnls.h", "/winreg.h", "/winver.h", "/winioctl.h", "/virtdisk.h", "/winperf.h",
+        "/sddl.h",
     ] },
     .{ name = "process-tools", paths = .[
         "/psapi.h", "/tlhelp32.h", "/winsvc.h", "/dbghelp.h", "/_dbg_",
@@ -248,6 +249,8 @@ WINDOWS_PARTS :: Output_Group.[
         "/unknwnbase.h", "/rpcndr.h", "/rpcdce.h", "/rpcdcep.h", "/rpcasync.h", "/propidl.h", "/propsys.h",
         "/docobj.h", "/exdisp.h", "/ole2.h", "/oleauto.h", "/objbase.h", "/combaseapi.h", "/comcat.h", "/msxml.h",
         "/urlmon.h", "/structuredquerycondition.h", "/objectarray.h",
+        // The user profile functions: the policy ones take the WMI interfaces of `wbemcli.h`, which userenv.h includes.
+        "/userenv.h", "/wbemcli.h",
     ] },
     .{ name = "user", paths = .[
         "/winuser.h", "/shlobj.h", "/shtypes.h", "/shellscalingapi.h", "/commdlg.h", "/imm.h", "/dwmapi.h",
@@ -944,10 +947,10 @@ MODULES :: Module.[
         omit = .["IUnknown", "IUnknownVtbl"],
         omit_bitfield_helpers = true,
         folder = "mingw_w64/mingw-w64-headers/include",
-        headers = .["windows.h", "dbghelp.h", "shlwapi.h", "dwmapi.h", "setupapi.h", "commdlg.h", "shellapi.h", "mmsystem.h", "winioctl.h", "hidsdi.h", "dbt.h", "xinput.h", "shlobj.h", "shellscalingapi.h", "psapi.h", "tlhelp32.h", "imm.h", "timeapi.h", "hidpi.h", "winsvc.h"],
+        headers = .["windows.h", "dbghelp.h", "shlwapi.h", "dwmapi.h", "setupapi.h", "commdlg.h", "shellapi.h", "mmsystem.h", "winioctl.h", "hidsdi.h", "dbt.h", "xinput.h", "shlobj.h", "shellscalingapi.h", "psapi.h", "tlhelp32.h", "imm.h", "timeapi.h", "hidpi.h", "winsvc.h", "bcrypt.h", "wincrypt.h", "userenv.h", "sddl.h", "objbase.h", "oleauto.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         bind_referenced_types = true,
-        bound_paths = .["/winuser.h", "/wingdi.h", "/winbase.h", "/winnt.h", "/minwinbase.h", "/minwindef.h", "/windef.h", "/basetsd.h", "/winerror.h", "/winnls.h", "/winreg.h", "/winsvc.h", "/wincon.h", "/wincontypes.h", "/consoleapi.h", "/consoleapi2.h", "/consoleapi3.h", "/winver.h", "/processthreadsapi.h", "/fileapi.h", "/synchapi.h", "/memoryapi.h", "/libloaderapi.h", "/handleapi.h", "/errhandlingapi.h", "/sysinfoapi.h", "/timezoneapi.h", "/profileapi.h", "/ioapiset.h", "/namedpipeapi.h", "/heapapi.h", "/consoleapi.h", "/processenv.h", "/jobapi.h", "/securitybaseapi.h", "/wow64apiset.h", "/threadpoolapiset.h", "/debugapi.h", "/realtimeapiset.h", "/stringapiset.h", "/shellapi.h", "/shlobj.h", "/shtypes.h", "/shellscalingapi.h", "/dwmapi.h", "/xinput.h", "/mmsystem.h", "/mmeapi.h", "/timeapi.h", "/playsoundapi.h", "/dbghelp.h", "/shlwapi.h", "/setupapi.h", "/commdlg.h", "/winioctl.h", "/_dbg_common.h", "/_dbg_LOAD_IMAGE.h", "/hidsdi.h", "/hidpi.h", "/hidusage.h", "/dbt.h", "/imm.h", "/psapi.h", "/tlhelp32.h"],
+        bound_paths = .["/winuser.h", "/wingdi.h", "/winbase.h", "/winnt.h", "/minwinbase.h", "/minwindef.h", "/windef.h", "/basetsd.h", "/winerror.h", "/winnls.h", "/winreg.h", "/winsvc.h", "/wincon.h", "/wincontypes.h", "/consoleapi.h", "/consoleapi2.h", "/consoleapi3.h", "/winver.h", "/processthreadsapi.h", "/fileapi.h", "/synchapi.h", "/memoryapi.h", "/libloaderapi.h", "/handleapi.h", "/errhandlingapi.h", "/sysinfoapi.h", "/timezoneapi.h", "/profileapi.h", "/ioapiset.h", "/namedpipeapi.h", "/heapapi.h", "/consoleapi.h", "/processenv.h", "/jobapi.h", "/securitybaseapi.h", "/wow64apiset.h", "/threadpoolapiset.h", "/debugapi.h", "/realtimeapiset.h", "/stringapiset.h", "/shellapi.h", "/shlobj.h", "/shtypes.h", "/shellscalingapi.h", "/dwmapi.h", "/xinput.h", "/mmsystem.h", "/mmeapi.h", "/timeapi.h", "/playsoundapi.h", "/dbghelp.h", "/shlwapi.h", "/setupapi.h", "/commdlg.h", "/winioctl.h", "/_dbg_common.h", "/_dbg_LOAD_IMAGE.h", "/hidsdi.h", "/hidpi.h", "/hidusage.h", "/dbt.h", "/imm.h", "/psapi.h", "/tlhelp32.h", "/bcrypt.h", "/wincrypt.h", "/userenv.h", "/sddl.h", "/combaseapi.h", "/objbase.h", "/oleauto.h"],
         libraries_file = ".work/bindings/windows-libraries.txt",
         optional_arguments_file = ".work/bindings/windows-optional-arguments.txt",
         parameter_names_file = ".work/bindings/windows-parameter-names.txt",

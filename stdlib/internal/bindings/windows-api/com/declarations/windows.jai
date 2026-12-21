@@ -4,15 +4,217 @@
 
 #scope_file
 
+kernel32 :: #library,system "kernel32"; @native(external)
+userenv :: #library,system "userenv"; @native(external)
+oleaut32 :: #library,system "oleaut32"; @native(external)
+ole32 :: #library,system "ole32"; @native(external)
+
 #scope_export
 
+using Windows_Api_Kernel :: #import "internal/bindings/windows-api/kernel";
 using Windows_Api_Types :: #import "internal/bindings/windows-api/types";
 
+CLSCTX_INPROC :: 3;
+CLSCTX_ALL :: 23;
+CLSCTX_SERVER :: 21;
+COM_RIGHTS_EXECUTE :: 1;
+COM_RIGHTS_EXECUTE_LOCAL :: 2;
+COM_RIGHTS_EXECUTE_REMOTE :: 4;
+COM_RIGHTS_ACTIVATE_LOCAL :: 8;
+COM_RIGHTS_ACTIVATE_REMOTE :: 16;
+CWMO_MAX_HANDLES :: 56;
+MARSHALINTERFACE_MIN :: 500;
+CWCSTORAGENAME :: 32;
+STGM_DIRECT :: 0;
+STGM_TRANSACTED :: 65536;
+STGM_SIMPLE :: 134217728;
+STGM_READ :: 0;
+STGM_WRITE :: 1;
+STGM_READWRITE :: 2;
+STGM_SHARE_DENY_NONE :: 64;
+STGM_SHARE_DENY_READ :: 48;
+STGM_SHARE_DENY_WRITE :: 32;
+STGM_SHARE_EXCLUSIVE :: 16;
+STGM_PRIORITY :: 262144;
+STGM_DELETEONRELEASE :: 67108864;
+STGM_NOSCRATCH :: 1048576;
+STGM_CREATE :: 4096;
+STGM_CONVERT :: 131072;
+STGM_FAILIFTHERE :: 0;
+STGM_NOSNAPSHOT :: 2097152;
+STGM_DIRECT_SWMR :: 4194304;
+ASYNC_MODE_COMPATIBILITY :: 1;
+ASYNC_MODE_DEFAULT :: 0;
+STGTY_REPEAT :: 256;
+STG_TOEND :: cast(u32) (0xffffffff);
+STG_LAYOUT_SEQUENTIAL :: 0;
+STG_LAYOUT_INTERLEAVED :: 1;
+STGFMT_STORAGE :: 0x0;
+STGFMT_NATIVE :: 1;
+STGFMT_FILE :: 3;
+STGFMT_ANY :: 4;
+STGFMT_DOCFILE :: 5;
+STGFMT_DOCUMENT :: 0x0;
+STGOPTIONS_VERSION :: 2;
+STDOLE_MAJORVERNUM :: 0x1;
+STDOLE_MINORVERNUM :: 0x0;
+STDOLE_LCID :: 0x0000;
+STDOLE2_MAJORVERNUM :: 0x2;
+STDOLE2_MINORVERNUM :: 0x0;
+STDOLE2_LCID :: 0x0000;
+VARIANT_NOVALUEPROP :: 0x01;
+VARIANT_ALPHABOOL :: 0x02;
+VARIANT_NOUSEROVERRIDE :: 0x04;
+VARIANT_CALENDAR_HIJRI :: 0x08;
+VARIANT_LOCALBOOL :: 0x10;
+VARIANT_CALENDAR_THAI :: 0x20;
+VARIANT_CALENDAR_GREGORIAN :: 0x40;
+VARIANT_USE_NLS :: 0x80;
+VAR_TIMEVALUEONLY :: cast(u32) 0x00000001;
+VAR_DATEVALUEONLY :: cast(u32) 0x00000002;
+VAR_VALIDDATE :: cast(u32) 0x00000004;
+VAR_CALENDAR_HIJRI :: cast(u32) 0x00000008;
+VAR_LOCALBOOL :: cast(u32) 0x00000010;
+VAR_FORMAT_NOSUBSTITUTE :: cast(u32) 0x00000020;
+VAR_FOURDIGITYEARS :: cast(u32) 0x00000040;
+LOCALE_USE_NLS :: 0x10000000;
+VAR_CALENDAR_THAI :: cast(u32) 0x00000080;
+VAR_CALENDAR_GREGORIAN :: cast(u32) 0x00000100;
+VTDATEGRE_MAX :: 2958465;
+VTDATEGRE_MIN :: -657434;
+NUMPRS_LEADING_WHITE :: 0x0001;
+NUMPRS_TRAILING_WHITE :: 0x0002;
+NUMPRS_LEADING_PLUS :: 0x0004;
+NUMPRS_TRAILING_PLUS :: 0x0008;
+NUMPRS_LEADING_MINUS :: 0x0010;
+NUMPRS_TRAILING_MINUS :: 0x0020;
+NUMPRS_HEX_OCT :: 0x0040;
+NUMPRS_PARENS :: 0x0080;
+NUMPRS_DECIMAL :: 0x0100;
+NUMPRS_THOUSANDS :: 0x0200;
+NUMPRS_CURRENCY :: 0x0400;
+NUMPRS_EXPONENT :: 0x0800;
+NUMPRS_USE_ALL :: 0x1000;
+NUMPRS_STD :: 0x1FFF;
+NUMPRS_NEG :: 0x10000;
+NUMPRS_INEXACT :: 0x20000;
+VTBIT_I1 :: 65536;
+VTBIT_UI1 :: 131072;
+VTBIT_I2 :: 4;
+VTBIT_UI2 :: 262144;
+VTBIT_I4 :: 8;
+VTBIT_UI4 :: 524288;
+VTBIT_I8 :: 1048576;
+VTBIT_UI8 :: 2097152;
+VTBIT_R4 :: 16;
+VTBIT_R8 :: 32;
+VTBIT_CY :: 64;
+VTBIT_DECIMAL :: 16384;
+VARCMP_LT :: 0x0;
+VARCMP_EQ :: 1;
+VARCMP_GT :: 2;
+VARCMP_NULL :: 3;
+VT_HARDTYPE :: 32768;
+MEMBERID_NIL :: -1;
+ID_DEFAULTINST :: -2;
+DISPATCH_METHOD :: 0x1;
+DISPATCH_PROPERTYGET :: 0x2;
+DISPATCH_PROPERTYPUT :: 0x4;
+DISPATCH_PROPERTYPUTREF :: 0x8;
+LOAD_TLB_AS_32BIT :: 0x20;
+LOAD_TLB_AS_64BIT :: 0x40;
+MASK_TO_RESET_TLB_BITS :: ~(LOAD_TLB_AS_32BIT | LOAD_TLB_AS_64BIT);
+ACTIVEOBJECT_STRONG :: 0x0;
+ACTIVEOBJECT_WEAK :: 0x1;
+PI_NOUI :: 0x00000001;
+PI_APPLYPOLICY :: 0x00000002;
+PT_TEMPORARY :: 0x00000001;
+PT_ROAMING :: 0x00000002;
+PT_MANDATORY :: 0x00000004;
+RP_FORCE :: 1;
+RP_SYNC :: 2;
+GPC_BLOCK_POLICY :: 0x00000001;
+GPO_FLAG_DISABLE :: 0x00000001;
+GPO_FLAG_FORCE :: 0x00000002;
+GPO_LIST_FLAG_MACHINE :: 0x00000001;
+GPO_LIST_FLAG_SITEONLY :: 0x00000002;
+GPO_LIST_FLAG_NO_WMIFILTERS :: 0x00000004;
+GPO_LIST_FLAG_NO_SECURITYFILTERS :: 0x00000008;
+GPO_INFO_FLAG_MACHINE :: 0x00000001;
+GPO_INFO_FLAG_BACKGROUND :: 0x00000010;
+GPO_INFO_FLAG_SLOWLINK :: 0x00000020;
+GPO_INFO_FLAG_VERBOSE :: 0x00000040;
+GPO_INFO_FLAG_NOCHANGES :: 0x00000080;
+GPO_INFO_FLAG_LINKTRANSITION :: 0x00000100;
+GPO_INFO_FLAG_LOGRSOP_TRANSITION :: 0x00000200;
+GPO_INFO_FLAG_FORCED_REFRESH :: 0x00000400;
+GPO_INFO_FLAG_SAFEMODE_BOOT :: 0x00000800;
+GPO_INFO_FLAG_ASYNC_FOREGROUND :: 0x00001000;
+FLAG_NO_GPO_FILTER :: cast(u32) (0x80000000);
+FLAG_NO_CSE_INVOKE :: 0x40000000;
+FLAG_ASSUME_SLOW_LINK :: 0x20000000;
+FLAG_LOOPBACK_MERGE :: 0x10000000;
+FLAG_LOOPBACK_REPLACE :: 0x08000000;
+FLAG_ASSUME_USER_WQLFILTER_TRUE :: 0x04000000;
+FLAG_ASSUME_COMP_WQLFILTER_TRUE :: 0x02000000;
+FLAG_PLANNING_MODE :: 0x01000000;
+FLAG_NO_USER :: 0x00000001;
+FLAG_NO_COMPUTER :: 0x00000002;
+FLAG_FORCE_CREATENAMESPACE :: 0x00000004;
+RSOP_USER_ACCESS_DENIED :: 0x00000001;
+RSOP_COMPUTER_ACCESS_DENIED :: 0x00000002;
+RSOP_TEMPNAMESPACE_EXISTS :: 0x00000004;
 UUID :: GUID;
+RPC_AUTH_IDENTITY_HANDLE :: *void;
+RPC_AUTHZ_HANDLE :: *void;
 byte :: u8;
+
+IRpcStubBuffer :: struct {
+    lpVtbl: *IRpcStubBufferVtbl #align 8;
+}
+
+using tagREGCLS :: enum u32 {
+    REGCLS_SINGLEUSE :: cast(u32) (0);
+    REGCLS_MULTIPLEUSE :: cast(u32) (1);
+    REGCLS_MULTI_SEPARATE :: cast(u32) (2);
+    REGCLS_SUSPENDED :: cast(u32) (4);
+    REGCLS_SURROGATE :: cast(u32) (8);
+}
+
+REGCLS :: tagREGCLS;
+
+using tagCOINITBASE :: enum u32 {
+    COINITBASE_MULTITHREADED :: cast(u32) (0);
+}
+
+COINITBASE :: tagCOINITBASE;
 OLECHAR :: u16;
 LPOLESTR :: *OLECHAR;
 LPCOLESTR :: *OLECHAR;
+
+_COAUTHIDENTITY :: struct {
+    User: *u16 #align 8;
+    UserLength: u32;
+    Domain: *u16;
+    DomainLength: u32;
+    Password: *u16;
+    PasswordLength: u32;
+    Flags: u32;
+}
+
+COAUTHIDENTITY :: _COAUTHIDENTITY;
+
+_COAUTHINFO :: struct {
+    dwAuthnSvc: u32 #align 8;
+    dwAuthzSvc: u32;
+    pwszServerPrincName: LPWSTR;
+    dwAuthnLevel: u32;
+    dwImpersonationLevel: u32;
+    pAuthIdentityData: *COAUTHIDENTITY;
+    dwCapabilities: u32;
+}
+
+COAUTHINFO :: _COAUTHINFO;
 SCODE :: s32;
 
 _BYTE_BLOB :: struct {
@@ -30,6 +232,14 @@ tagBLOB :: struct {
 BLOB :: tagBLOB;
 LPUNKNOWN :: *IUnknown;
 
+IMarshal :: struct {
+    lpVtbl: *IMarshalVtbl #align 8;
+}
+
+IAgileReference :: struct {
+    lpVtbl: *IAgileReferenceVtbl #align 8;
+}
+
 IMalloc :: struct {
     lpVtbl: *IMallocVtbl #align 8;
 }
@@ -41,6 +251,45 @@ IEnumString :: struct {
 IStream :: struct {
     lpVtbl: *IStreamVtbl #align 8;
 }
+
+IChannelHook :: struct {
+    lpVtbl: *IChannelHookVtbl #align 8;
+}
+
+ISurrogate :: struct {
+    lpVtbl: *ISurrogateVtbl #align 8;
+}
+
+_COSERVERINFO :: struct {
+    dwReserved1: u32 #align 8;
+    pwszName: LPWSTR;
+    pAuthInfo: *COAUTHINFO;
+    dwReserved2: u32;
+}
+
+COSERVERINFO :: _COSERVERINFO;
+LPMARSHAL :: *IMarshal;
+
+IMarshalVtbl :: struct {
+    QueryInterface: (This: *IMarshal, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IMarshal) -> u32 #c_call;
+    Release: (This: *IMarshal) -> u32 #c_call;
+    GetUnmarshalClass: (This: *IMarshal, riid: *IID, pv: *void, dwDestContext: u32, pvDestContext: *void, mshlflags: u32, pCid: *CLSID) -> HRESULT #c_call;
+    GetMarshalSizeMax: (This: *IMarshal, riid: *IID, pv: *void, dwDestContext: u32, pvDestContext: *void, mshlflags: u32, pSize: *u32) -> HRESULT #c_call;
+    MarshalInterface: (This: *IMarshal, pStm: *IStream, riid: *IID, pv: *void, dwDestContext: u32, pvDestContext: *void, mshlflags: u32) -> HRESULT #c_call;
+    UnmarshalInterface: (This: *IMarshal, pStm: *IStream, riid: *IID, ppv: **void) -> HRESULT #c_call;
+    ReleaseMarshalData: (This: *IMarshal, pStm: *IStream) -> HRESULT #c_call;
+    DisconnectObject: (This: *IMarshal, dwReserved: u32) -> HRESULT #c_call;
+}
+
+IAgileReferenceVtbl :: struct {
+    QueryInterface: (This: *IAgileReference, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IAgileReference) -> u32 #c_call;
+    Release: (This: *IAgileReference) -> u32 #c_call;
+    Resolve: (This: *IAgileReference, riid: *IID, ppv: **void) -> HRESULT #c_call;
+}
+
+LPMALLOC :: *IMalloc;
 
 IMallocVtbl :: struct {
     QueryInterface: (This: *IMalloc, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
@@ -54,6 +303,14 @@ IMallocVtbl :: struct {
     HeapMinimize: (This: *IMalloc) -> void #c_call;
 }
 
+tagMULTI_QI :: struct {
+    pIID: *IID #align 8;
+    pItf: *IUnknown;
+    hr: HRESULT;
+}
+
+MULTI_QI :: tagMULTI_QI;
+
 IEnumStringVtbl :: struct {
     QueryInterface: (This: *IEnumString, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
     AddRef: (This: *IEnumString) -> u32 #c_call;
@@ -63,6 +320,8 @@ IEnumStringVtbl :: struct {
     Reset: (This: *IEnumString) -> HRESULT #c_call;
     Clone: (This: *IEnumString, ppenum: **IEnumString) -> HRESULT #c_call;
 }
+
+LPSTREAM :: *IStream;
 
 tagSTATSTG :: struct {
     pwcsName: LPOLESTR #align 8;
@@ -96,6 +355,188 @@ IStreamVtbl :: struct {
     Stat: (This: *IStream, pstatstg: *STATSTG, grfStatFlag: u32) -> HRESULT #c_call;
     Clone: (This: *IStream, ppstm: **IStream) -> HRESULT #c_call;
 }
+
+RPCOLEDATAREP :: u32;
+
+tagRPCOLEMESSAGE :: struct {
+    reserved1: *void #align 8;
+    dataRepresentation: RPCOLEDATAREP;
+    Buffer: *void;
+    cbBuffer: u32;
+    iMethod: u32;
+    reserved2: [5] *void;
+    rpcFlags: u32;
+}
+
+RPCOLEMESSAGE :: tagRPCOLEMESSAGE;
+
+IRpcChannelBufferVtbl :: struct {
+    QueryInterface: (This: *IRpcChannelBuffer, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IRpcChannelBuffer) -> u32 #c_call;
+    Release: (This: *IRpcChannelBuffer) -> u32 #c_call;
+    GetBuffer: (This: *IRpcChannelBuffer, pMessage: *RPCOLEMESSAGE, riid: *IID) -> HRESULT #c_call;
+    SendReceive: (This: *IRpcChannelBuffer, pMessage: *RPCOLEMESSAGE, pStatus: *u32) -> HRESULT #c_call;
+    FreeBuffer: (This: *IRpcChannelBuffer, pMessage: *RPCOLEMESSAGE) -> HRESULT #c_call;
+    GetDestCtx: (This: *IRpcChannelBuffer, pdwDestContext: *u32, ppvDestContext: **void) -> HRESULT #c_call;
+    IsConnected: (This: *IRpcChannelBuffer) -> HRESULT #c_call;
+}
+
+IRpcChannelBuffer :: struct {
+    lpVtbl: *IRpcChannelBufferVtbl #align 8;
+}
+
+IRpcStubBufferVtbl :: struct {
+    QueryInterface: (This: *IRpcStubBuffer, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IRpcStubBuffer) -> u32 #c_call;
+    Release: (This: *IRpcStubBuffer) -> u32 #c_call;
+    Connect: (This: *IRpcStubBuffer, pUnkServer: *IUnknown) -> HRESULT #c_call;
+    Disconnect: (This: *IRpcStubBuffer) -> void #c_call;
+    Invoke: (This: *IRpcStubBuffer, _prpcmsg: *RPCOLEMESSAGE, _pRpcChannelBuffer: *IRpcChannelBuffer) -> HRESULT #c_call;
+    IsIIDSupported: (This: *IRpcStubBuffer, riid: *IID) -> *IRpcStubBuffer #c_call;
+    CountRefs: (This: *IRpcStubBuffer) -> u32 #c_call;
+    DebugServerQueryInterface: (This: *IRpcStubBuffer, ppv: **void) -> HRESULT #c_call;
+    DebugServerRelease: (This: *IRpcStubBuffer, pv: *void) -> void #c_call;
+}
+
+IChannelHookVtbl :: struct {
+    QueryInterface: (This: *IChannelHook, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IChannelHook) -> u32 #c_call;
+    Release: (This: *IChannelHook) -> u32 #c_call;
+    ClientGetSize: (This: *IChannelHook, uExtent: *GUID, riid: *IID, pDataSize: *u32) -> void #c_call;
+    ClientFillBuffer: (This: *IChannelHook, uExtent: *GUID, riid: *IID, pDataSize: *u32, pDataBuffer: *void) -> void #c_call;
+    ClientNotify: (This: *IChannelHook, uExtent: *GUID, riid: *IID, cbDataSize: u32, pDataBuffer: *void, lDataRep: u32, hrFault: HRESULT) -> void #c_call;
+    ServerNotify: (This: *IChannelHook, uExtent: *GUID, riid: *IID, cbDataSize: u32, pDataBuffer: *void, lDataRep: u32) -> void #c_call;
+    ServerGetSize: (This: *IChannelHook, uExtent: *GUID, riid: *IID, hrFault: HRESULT, pDataSize: *u32) -> void #c_call;
+    ServerFillBuffer: (This: *IChannelHook, uExtent: *GUID, riid: *IID, pDataSize: *u32, pDataBuffer: *void, hrFault: HRESULT) -> void #c_call;
+}
+
+tagSOLE_AUTHENTICATION_SERVICE :: struct {
+    dwAuthnSvc: u32 #align 8;
+    dwAuthzSvc: u32;
+    pPrincipalName: *OLECHAR;
+    hr: HRESULT;
+}
+
+SOLE_AUTHENTICATION_SERVICE :: tagSOLE_AUTHENTICATION_SERVICE;
+LPSURROGATE :: *ISurrogate;
+
+ISurrogateVtbl :: struct {
+    QueryInterface: (This: *ISurrogate, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *ISurrogate) -> u32 #c_call;
+    Release: (This: *ISurrogate) -> u32 #c_call;
+    LoadDllServer: (This: *ISurrogate, Clsid: *IID) -> HRESULT #c_call;
+    FreeSurrogate: (This: *ISurrogate) -> HRESULT #c_call;
+}
+
+using _APTTYPEQUALIFIER :: enum u32 {
+    APTTYPEQUALIFIER_NONE :: cast(u32) (0);
+    APTTYPEQUALIFIER_IMPLICIT_MTA :: cast(u32) (1);
+    APTTYPEQUALIFIER_NA_ON_MTA :: cast(u32) (2);
+    APTTYPEQUALIFIER_NA_ON_STA :: cast(u32) (3);
+    APTTYPEQUALIFIER_NA_ON_IMPLICIT_MTA :: cast(u32) (4);
+    APTTYPEQUALIFIER_NA_ON_MAINSTA :: cast(u32) (5);
+    APTTYPEQUALIFIER_APPLICATION_STA :: cast(u32) (6);
+}
+
+APTTYPEQUALIFIER :: _APTTYPEQUALIFIER;
+
+using _APTTYPE :: enum s32 {
+    APTTYPE_CURRENT :: cast(s32) (-1);
+    APTTYPE_STA :: cast(s32) (0);
+    APTTYPE_MTA :: cast(s32) (1);
+    APTTYPE_NA :: cast(s32) (2);
+    APTTYPE_MAINSTA :: cast(s32) (3);
+}
+
+APTTYPE :: _APTTYPE;
+
+tagServerInformation :: struct {
+    dwServerPid: u32 #align 8;
+    dwServerTid: u32;
+    ui64ServerAddress: u64;
+}
+
+ServerInformation :: tagServerInformation;
+PServerInformation :: *tagServerInformation;
+CO_MTA_USAGE_COOKIE :: *CO_MTA_USAGE_COOKIE__;
+CreateStreamOnHGlobal :: (hGlobal: HGLOBAL = null, fDeleteOnRelease: WINBOOL, ppstm: *LPSTREAM) -> HRESULT #c_call #foreign ole32;
+GetHGlobalFromStream :: (pstm: LPSTREAM, phglobal: *HGLOBAL) -> HRESULT #c_call #foreign ole32;
+CoUninitialize :: () -> void #c_call #foreign ole32;
+CoInitializeEx :: (pvReserved: LPVOID = null, dwCoInit: u32) -> HRESULT #c_call #foreign ole32;
+CoGetCurrentLogicalThreadId :: (pguid: *GUID) -> HRESULT #c_call #foreign ole32;
+CoGetContextToken :: (pToken: *u64) -> HRESULT #c_call #foreign ole32;
+CoGetApartmentType :: (pAptType: *APTTYPE, pAptQualifier: *APTTYPEQUALIFIER) -> HRESULT #c_call #foreign ole32;
+CoGetObjectContext :: (riid: *IID, ppv: *LPVOID) -> HRESULT #c_call #foreign ole32;
+CoRegisterClassObject :: (rclsid: *IID, pUnk: LPUNKNOWN, dwClsContext: u32, flags: u32, lpdwRegister: LPDWORD) -> HRESULT #c_call #foreign ole32;
+CoRevokeClassObject :: (dwRegister: u32) -> HRESULT #c_call #foreign ole32;
+CoResumeClassObjects :: () -> HRESULT #c_call #foreign ole32;
+CoSuspendClassObjects :: () -> HRESULT #c_call #foreign ole32;
+CoGetMalloc :: (dwMemContext: u32, ppMalloc: *LPMALLOC) -> HRESULT #c_call #foreign ole32;
+CoGetCurrentProcess :: () -> u32 #c_call #foreign ole32;
+CoGetCallerTID :: (lpdwTID: LPDWORD) -> HRESULT #c_call #foreign ole32;
+CoGetDefaultContext :: (aptType: APTTYPE, riid: *IID, ppv: **void) -> HRESULT #c_call #foreign ole32;
+CoDecodeProxy :: (dwClientPid: u32, ui64ProxyAddress: u64, pServerInformation: PServerInformation) -> HRESULT #c_call #foreign ole32;
+CoWaitForMultipleObjects :: (dwFlags: u32, dwTimeout: u32, cHandles: u32, pHandles: *HANDLE, lpdwindex: LPDWORD) -> HRESULT #c_call #foreign ole32;
+CoAllowUnmarshalerCLSID :: (clsid: *IID) -> HRESULT #c_call #foreign ole32;
+CoGetClassObject :: (rclsid: *IID, dwClsContext: u32, pvReserved: LPVOID = null, riid: *IID, ppv: *LPVOID) -> HRESULT #c_call #foreign ole32;
+CoAddRefServerProcess :: () -> u32 #c_call #foreign ole32;
+CoReleaseServerProcess :: () -> u32 #c_call #foreign ole32;
+CoGetPSClsid :: (riid: *IID, pClsid: *CLSID) -> HRESULT #c_call #foreign ole32;
+CoRegisterPSClsid :: (riid: *IID, rclsid: *IID) -> HRESULT #c_call #foreign ole32;
+CoRegisterSurrogate :: (pSurrogate: LPSURROGATE) -> HRESULT #c_call #foreign ole32;
+CoMarshalHresult :: (pstm: LPSTREAM, hresult: HRESULT) -> HRESULT #c_call #foreign ole32;
+CoUnmarshalHresult :: (pstm: LPSTREAM, phresult: *HRESULT) -> HRESULT #c_call #foreign ole32;
+CoLockObjectExternal :: (pUnk: LPUNKNOWN, fLock: WINBOOL, fLastUnlockReleases: WINBOOL) -> HRESULT #c_call #foreign ole32;
+CoGetStdMarshalEx :: (pUnkOuter: LPUNKNOWN, smexflags: u32, ppUnkInner: *LPUNKNOWN) -> HRESULT #c_call #foreign ole32;
+CoIncrementMTAUsage :: (pCookie: *CO_MTA_USAGE_COOKIE) -> HRESULT #c_call #foreign ole32;
+CoDecrementMTAUsage :: (Cookie: CO_MTA_USAGE_COOKIE) -> HRESULT #c_call #foreign ole32;
+
+using tagSTDMSHLFLAGS :: enum u32 {
+    SMEXF_SERVER :: cast(u32) (1);
+    SMEXF_HANDLER :: cast(u32) (2);
+}
+
+STDMSHLFLAGS :: tagSTDMSHLFLAGS;
+CoGetMarshalSizeMax :: (pulSize: *u32, riid: *IID, pUnk: LPUNKNOWN, dwDestContext: u32, pvDestContext: LPVOID = null, mshlflags: u32) -> HRESULT #c_call #foreign ole32;
+CoMarshalInterface :: (pStm: LPSTREAM, riid: *IID, pUnk: LPUNKNOWN, dwDestContext: u32, pvDestContext: LPVOID = null, mshlflags: u32) -> HRESULT #c_call #foreign ole32;
+CoUnmarshalInterface :: (pStm: LPSTREAM, riid: *IID, ppv: *LPVOID) -> HRESULT #c_call #foreign ole32;
+CoReleaseMarshalData :: (pStm: LPSTREAM) -> HRESULT #c_call #foreign ole32;
+CoDisconnectObject :: (pUnk: LPUNKNOWN, dwReserved: u32) -> HRESULT #c_call #foreign ole32;
+CoGetStandardMarshal :: (riid: *IID, pUnk: LPUNKNOWN = null, dwDestContext: u32, pvDestContext: LPVOID = null, mshlflags: u32, ppMarshal: *LPMARSHAL) -> HRESULT #c_call #foreign ole32;
+CoMarshalInterThreadInterfaceInStream :: (riid: *IID, pUnk: LPUNKNOWN, ppStm: *LPSTREAM) -> HRESULT #c_call #foreign ole32;
+CoGetInterfaceAndReleaseStream :: (pStm: LPSTREAM, iid: *IID, ppv: *LPVOID) -> HRESULT #c_call #foreign ole32;
+CoCreateFreeThreadedMarshaler :: (punkOuter: LPUNKNOWN = null, ppunkMarshal: *LPUNKNOWN) -> HRESULT #c_call #foreign ole32;
+CoFreeUnusedLibraries :: () -> void #c_call #foreign ole32;
+CoFreeUnusedLibrariesEx :: (dwUnloadDelay: u32, dwReserved: u32) -> void #c_call #foreign ole32;
+CoInitializeSecurity :: (pSecDesc: PSECURITY_DESCRIPTOR = null, cAuthSvc: s32, asAuthSvc: *SOLE_AUTHENTICATION_SERVICE = null, pReserved1: *void = null, dwAuthnLevel: RPC_C_AUTHN_LEVEL, dwImpLevel: RPC_C_IMP_LEVEL, pAuthList: *void = null, dwCapabilities: u32, pReserved3: *void = null) -> HRESULT #c_call #foreign ole32;
+CoSwitchCallContext :: (pNewObject: *IUnknown = null, ppOldObject: **IUnknown) -> HRESULT #c_call #foreign ole32;
+CoCreateInstanceFromApp :: (Clsid: *IID, punkOuter: *IUnknown = null, dwClsCtx: u32, reserved: PVOID = null, dwCount: u32, pResults: *MULTI_QI) -> HRESULT #c_call #foreign ole32;
+CoIsHandlerConnected :: (pUnk: LPUNKNOWN) -> WINBOOL #c_call #foreign ole32;
+CoDisconnectContext :: (dwTimeout: u32) -> HRESULT #c_call #foreign ole32;
+CoGetCallContext :: (riid: *IID, ppInterface: **void) -> HRESULT #c_call #foreign ole32;
+CoQueryProxyBlanket :: (pProxy: *IUnknown, pwAuthnSvc: *u32 = null, pAuthzSvc: *u32 = null, pServerPrincName: *LPOLESTR = null, pAuthnLevel: *u32 = null, pImpLevel: *u32 = null, pAuthInfo: *RPC_AUTH_IDENTITY_HANDLE = null, pCapabilites: *u32 = null) -> HRESULT #c_call #foreign ole32;
+CoSetProxyBlanket :: (pProxy: *IUnknown, dwAuthnSvc: u32, dwAuthzSvc: u32, pServerPrincName: *OLECHAR = null, dwAuthnLevel: RPC_C_AUTHN_LEVEL, dwImpLevel: RPC_C_IMP_LEVEL, pAuthInfo: RPC_AUTH_IDENTITY_HANDLE = null, dwCapabilities: u32) -> HRESULT #c_call #foreign ole32;
+CoCopyProxy :: (pProxy: *IUnknown, ppCopy: **IUnknown) -> HRESULT #c_call #foreign ole32;
+CoQueryClientBlanket :: (pAuthnSvc: *u32 = null, pAuthzSvc: *u32 = null, pServerPrincName: *LPOLESTR = null, pAuthnLevel: *u32 = null, pImpLevel: *u32 = null, pPrivs: *RPC_AUTHZ_HANDLE = null, pCapabilities: *u32 = null) -> HRESULT #c_call #foreign ole32;
+CoImpersonateClient :: () -> HRESULT #c_call #foreign ole32;
+CoRevertToSelf :: () -> HRESULT #c_call #foreign ole32;
+CoQueryAuthenticationServices :: (pcAuthSvc: *u32, asAuthSvc: **SOLE_AUTHENTICATION_SERVICE) -> HRESULT #c_call #foreign ole32;
+CoCreateInstance :: (rclsid: *IID, pUnkOuter: LPUNKNOWN = null, dwClsContext: u32, riid: *IID, ppv: *LPVOID) -> HRESULT #c_call #foreign ole32;
+CoCreateInstanceEx :: (Clsid: *IID, punkOuter: *IUnknown = null, dwClsCtx: u32, pServerInfo: *COSERVERINFO = null, dwCount: u32, pResults: *MULTI_QI) -> HRESULT #c_call #foreign ole32;
+CoGetCancelObject :: (dwThreadId: u32, iid: *IID, ppUnk: **void) -> HRESULT #c_call #foreign ole32;
+CoSetCancelObject :: (pUnk: *IUnknown = null) -> HRESULT #c_call #foreign ole32;
+CoCancelCall :: (dwThreadId: u32, ulTimeout: u32) -> HRESULT #c_call #foreign ole32;
+CoTestCancel :: () -> HRESULT #c_call #foreign ole32;
+CoEnableCallCancellation :: (pReserved: LPVOID = null) -> HRESULT #c_call #foreign ole32;
+CoDisableCallCancellation :: (pReserved: LPVOID = null) -> HRESULT #c_call #foreign ole32;
+StringFromCLSID :: (rclsid: *IID, lplpsz: *LPOLESTR) -> HRESULT #c_call #foreign ole32;
+CLSIDFromString :: (lpsz: LPCOLESTR, pclsid: LPCLSID) -> HRESULT #c_call #foreign ole32;
+StringFromIID :: (rclsid: *IID, lplpsz: *LPOLESTR) -> HRESULT #c_call #foreign ole32;
+IIDFromString :: (lpsz: LPCOLESTR, lpiid: LPIID) -> HRESULT #c_call #foreign ole32;
+ProgIDFromCLSID :: (clsid: *IID, lplpszProgID: *LPOLESTR) -> HRESULT #c_call #foreign ole32;
+CLSIDFromProgID :: (lpszProgID: LPCOLESTR, lpclsid: LPCLSID) -> HRESULT #c_call #foreign ole32;
+StringFromGUID2 :: (rguid: *GUID, lpsz: LPOLESTR, cchMax: s32) -> s32 #c_call #foreign ole32;
+CoCreateGuid :: (pguid: *GUID) -> HRESULT #c_call #foreign ole32;
 
 tagPROPVARIANT :: struct {
     using anonymous_0: union {
@@ -184,6 +625,57 @@ tagPROPVARIANT :: struct {
 }
 
 PROPVARIANT :: tagPROPVARIANT;
+PropVariantCopy :: (pvarDest: *PROPVARIANT, pvarSrc: *PROPVARIANT) -> HRESULT #c_call #foreign ole32;
+PropVariantClear :: (pvar: *PROPVARIANT) -> HRESULT #c_call #foreign ole32;
+FreePropVariantArray :: (cVariants: u32, rgvars: *PROPVARIANT) -> HRESULT #c_call #foreign ole32;
+CoWaitForMultipleHandles :: (dwFlags: u32, dwTimeout: u32, cHandles: u32, pHandles: LPHANDLE, lpdwindex: LPDWORD) -> HRESULT #c_call #foreign ole32;
+
+using tagCOWAIT_FLAGS :: enum u32 {
+    COWAIT_DEFAULT :: cast(u32) (0);
+    COWAIT_WAITALL :: cast(u32) (1);
+    COWAIT_ALERTABLE :: cast(u32) (2);
+    COWAIT_INPUTAVAILABLE :: cast(u32) (4);
+    COWAIT_DISPATCH_CALLS :: cast(u32) (8);
+    COWAIT_DISPATCH_WINDOW_MESSAGES :: cast(u32) (16);
+}
+
+COWAIT_FLAGS :: tagCOWAIT_FLAGS;
+
+using CWMO_FLAGS :: enum u32 {
+    CWMO_DEFAULT :: cast(u32) (0);
+    CWMO_DISPATCH_CALLS :: cast(u32) (1);
+    CWMO_DISPATCH_WINDOW_MESSAGES :: cast(u32) (2);
+}
+
+CoGetTreatAsClass :: (clsidOld: *IID, pClsidNew: LPCLSID) -> HRESULT #c_call #foreign ole32;
+CoInvalidateRemoteMachineBindings :: (pszMachineName: LPOLESTR) -> HRESULT #c_call #foreign ole32;
+
+using AgileReferenceOptions :: enum u32 {
+    AGILEREFERENCE_DEFAULT :: cast(u32) (0);
+    AGILEREFERENCE_DELAYEDMARSHAL :: cast(u32) (1);
+}
+
+RoGetAgileReference :: (options: AgileReferenceOptions, riid: *IID, pUnk: *IUnknown, ppAgileReference: **IAgileReference) -> HRESULT #c_call #foreign ole32;
+LPFNGETCLASSOBJECT :: #type (unknown0: *IID, unknown1: *IID, unknown2: *LPVOID) -> HRESULT #c_call;
+LPFNCANUNLOADNOW :: #type () -> HRESULT #c_call;
+DllGetClassObject :: (rclsid: *IID, riid: *IID, ppv: *LPVOID) -> HRESULT #c_call #foreign oleaut32;
+DllCanUnloadNow :: () -> HRESULT #c_call #foreign oleaut32;
+CoTaskMemAlloc :: (cb: SIZE_T) -> LPVOID #c_call #foreign ole32;
+CoTaskMemRealloc :: (pv: LPVOID = null, cb: SIZE_T) -> LPVOID #c_call #foreign ole32;
+CoTaskMemFree :: (pv: LPVOID = null) -> void #c_call #foreign ole32;
+
+using tagCOINIT :: enum u32 {
+    COINIT_APARTMENTTHREADED :: cast(u32) (2);
+    COINIT_MULTITHREADED :: cast(u32) (0);
+    COINIT_DISABLE_OLE1DDE :: cast(u32) (4);
+    COINIT_SPEED_OVER_MEMORY :: cast(u32) (8);
+}
+
+COINIT :: tagCOINIT;
+
+IMallocSpy :: struct {
+    lpVtbl: *IMallocSpyVtbl #align 8;
+}
 
 IBindCtx :: struct {
     lpVtbl: *IBindCtxVtbl #align 8;
@@ -209,6 +701,10 @@ IStorage :: struct {
     lpVtbl: *IStorageVtbl #align 8;
 }
 
+ILockBytes :: struct {
+    lpVtbl: *ILockBytesVtbl #align 8;
+}
+
 IEnumFORMATETC :: struct {
     lpVtbl: *IEnumFORMATETCVtbl #align 8;
 }
@@ -225,6 +721,22 @@ IDataObject :: struct {
     lpVtbl: *IDataObjectVtbl #align 8;
 }
 
+IDataAdviseHolder :: struct {
+    lpVtbl: *IDataAdviseHolderVtbl #align 8;
+}
+
+IMessageFilter :: struct {
+    lpVtbl: *IMessageFilterVtbl #align 8;
+}
+
+IFillLockBytes :: struct {
+    lpVtbl: *IFillLockBytesVtbl #align 8;
+}
+
+IInitializeSpy :: struct {
+    lpVtbl: *IInitializeSpyVtbl #align 8;
+}
+
 CLIPFORMAT :: u16;
 HMETAFILEPICT :: *void;
 DATE :: float64;
@@ -238,6 +750,7 @@ tagCY :: union {
 }
 
 CY :: tagCY;
+LPCY :: *CY;
 
 tagDEC :: struct {
     wReserved: u16 #align 8;
@@ -259,7 +772,9 @@ tagDEC :: struct {
 }
 
 DECIMAL :: tagDEC;
+LPDECIMAL :: *DECIMAL;
 BSTR :: *OLECHAR;
+LPBSTR :: *BSTR;
 VARIANT_BOOL :: s16;
 
 tagBSTRBLOB :: struct {
@@ -285,6 +800,68 @@ _tagpropertykey :: struct {
 }
 
 PROPERTYKEY :: _tagpropertykey;
+
+tagCSPLATFORM :: struct {
+    dwPlatformId: u32 #align 4;
+    dwVersionHi: u32;
+    dwVersionLo: u32;
+    dwProcessorArch: u32;
+}
+
+CSPLATFORM :: tagCSPLATFORM;
+
+tagQUERYCONTEXT :: struct {
+    dwContext: u32 #align 4;
+    Platform: CSPLATFORM;
+    Locale: LCID;
+    dwVersionHi: u32;
+    dwVersionLo: u32;
+}
+
+QUERYCONTEXT :: tagQUERYCONTEXT;
+
+__WIDL_wtypes_generated_name_0000000B :: struct {
+    tyspec: u32 #align 8;
+    __WIDL_wtypes_generated_name_0000000A :: union {
+        clsid: CLSID #align 8;
+        pFileExt: LPOLESTR;
+        pMimeType: LPOLESTR;
+        pProgId: LPOLESTR;
+        pFileName: LPOLESTR;
+        ByName: struct {
+            pPackageName: LPOLESTR #align 8;
+            PolicyId: GUID;
+        };
+        ByObjectId: struct {
+            ObjectId: GUID #align 4;
+            PolicyId: GUID;
+        };
+    }
+    tagged_union: __WIDL_wtypes_generated_name_0000000A;
+}
+
+uCLSSPEC :: __WIDL_wtypes_generated_name_0000000B;
+LPMALLOCSPY :: *IMallocSpy;
+
+IMallocSpyVtbl :: struct {
+    QueryInterface: (This: *IMallocSpy, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IMallocSpy) -> u32 #c_call;
+    Release: (This: *IMallocSpy) -> u32 #c_call;
+    PreAlloc: (This: *IMallocSpy, cbRequest: SIZE_T) -> SIZE_T #c_call;
+    PostAlloc: (This: *IMallocSpy, pActual: *void) -> *void #c_call;
+    PreFree: (This: *IMallocSpy, pRequest: *void, fSpyed: WINBOOL) -> *void #c_call;
+    PostFree: (This: *IMallocSpy, fSpyed: WINBOOL) -> void #c_call;
+    PreRealloc: (This: *IMallocSpy, pRequest: *void, cbRequest: SIZE_T, ppNewRequest: **void, fSpyed: WINBOOL) -> SIZE_T #c_call;
+    PostRealloc: (This: *IMallocSpy, pActual: *void, fSpyed: WINBOOL) -> *void #c_call;
+    PreGetSize: (This: *IMallocSpy, pRequest: *void, fSpyed: WINBOOL) -> *void #c_call;
+    PostGetSize: (This: *IMallocSpy, cbActual: SIZE_T, fSpyed: WINBOOL) -> SIZE_T #c_call;
+    PreDidAlloc: (This: *IMallocSpy, pRequest: *void, fSpyed: WINBOOL) -> *void #c_call;
+    PostDidAlloc: (This: *IMallocSpy, pRequest: *void, fSpyed: WINBOOL, fActual: s32) -> s32 #c_call;
+    PreHeapMinimize: (This: *IMallocSpy) -> void #c_call;
+    PostHeapMinimize: (This: *IMallocSpy) -> void #c_call;
+}
+
+LPBC :: *IBindCtx;
 
 tagBIND_OPTS :: struct {
     cbStruct: u32 #align 4;
@@ -321,6 +898,8 @@ IEnumMonikerVtbl :: struct {
     Clone: (This: *IEnumMoniker, ppenum: **IEnumMoniker) -> HRESULT #c_call;
 }
 
+LPRUNNINGOBJECTTABLE :: *IRunningObjectTable;
+
 IRunningObjectTableVtbl :: struct {
     QueryInterface: (This: *IRunningObjectTable, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
     AddRef: (This: *IRunningObjectTable) -> u32 #c_call;
@@ -333,6 +912,8 @@ IRunningObjectTableVtbl :: struct {
     GetTimeOfLastChange: (This: *IRunningObjectTable, pmkObjectName: *IMoniker, pfiletime: *FILETIME) -> HRESULT #c_call;
     EnumRunning: (This: *IRunningObjectTable, ppenumMoniker: **IEnumMoniker) -> HRESULT #c_call;
 }
+
+LPMONIKER :: *IMoniker;
 
 IMonikerVtbl :: struct {
     QueryInterface: (This: *IMoniker, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
@@ -391,6 +972,19 @@ IStorageVtbl :: struct {
     SetClass: (This: *IStorage, clsid: *IID) -> HRESULT #c_call;
     SetStateBits: (This: *IStorage, grfStateBits: u32, grfMask: u32) -> HRESULT #c_call;
     Stat: (This: *IStorage, pstatstg: *STATSTG, grfStatFlag: u32) -> HRESULT #c_call;
+}
+
+ILockBytesVtbl :: struct {
+    QueryInterface: (This: *ILockBytes, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *ILockBytes) -> u32 #c_call;
+    Release: (This: *ILockBytes) -> u32 #c_call;
+    ReadAt: (This: *ILockBytes, ulOffset: ULARGE_INTEGER, pv: *void, cb: u32, pcbRead: *u32) -> HRESULT #c_call;
+    WriteAt: (This: *ILockBytes, ulOffset: ULARGE_INTEGER, pv: *void, cb: u32, pcbWritten: *u32) -> HRESULT #c_call;
+    Flush: (This: *ILockBytes) -> HRESULT #c_call;
+    SetSize: (This: *ILockBytes, cb: ULARGE_INTEGER) -> HRESULT #c_call;
+    LockRegion: (This: *ILockBytes, libOffset: ULARGE_INTEGER, cb: ULARGE_INTEGER, dwLockType: u32) -> HRESULT #c_call;
+    UnlockRegion: (This: *ILockBytes, libOffset: ULARGE_INTEGER, cb: ULARGE_INTEGER, dwLockType: u32) -> HRESULT #c_call;
+    Stat: (This: *ILockBytes, pstatstg: *STATSTG, grfStatFlag: u32) -> HRESULT #c_call;
 }
 
 tagDVTARGETDEVICE :: struct {
@@ -486,6 +1080,140 @@ IDataObjectVtbl :: struct {
     EnumDAdvise: (This: *IDataObject, ppenumAdvise: **IEnumSTATDATA) -> HRESULT #c_call;
 }
 
+LPDATAADVISEHOLDER :: *IDataAdviseHolder;
+
+IDataAdviseHolderVtbl :: struct {
+    QueryInterface: (This: *IDataAdviseHolder, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IDataAdviseHolder) -> u32 #c_call;
+    Release: (This: *IDataAdviseHolder) -> u32 #c_call;
+    Advise: (This: *IDataAdviseHolder, pDataObject: *IDataObject, pFetc: *FORMATETC, advf: u32, pAdvise: *IAdviseSink, pdwConnection: *u32) -> HRESULT #c_call;
+    Unadvise: (This: *IDataAdviseHolder, dwConnection: u32) -> HRESULT #c_call;
+    EnumAdvise: (This: *IDataAdviseHolder, ppenumAdvise: **IEnumSTATDATA) -> HRESULT #c_call;
+    SendOnDataChange: (This: *IDataAdviseHolder, pDataObject: *IDataObject, dwReserved: u32, advf: u32) -> HRESULT #c_call;
+}
+
+LPMESSAGEFILTER :: *IMessageFilter;
+
+tagINTERFACEINFO :: struct {
+    pUnk: *IUnknown #align 8;
+    iid: IID;
+    wMethod: u16;
+}
+
+LPINTERFACEINFO :: *tagINTERFACEINFO;
+
+IMessageFilterVtbl :: struct {
+    QueryInterface: (This: *IMessageFilter, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IMessageFilter) -> u32 #c_call;
+    Release: (This: *IMessageFilter) -> u32 #c_call;
+    HandleInComingCall: (This: *IMessageFilter, dwCallType: u32, htaskCaller: HTASK, dwTickCount: u32, lpInterfaceInfo: LPINTERFACEINFO) -> u32 #c_call;
+    RetryRejectedCall: (This: *IMessageFilter, htaskCallee: HTASK, dwTickCount: u32, dwRejectType: u32) -> u32 #c_call;
+    MessagePending: (This: *IMessageFilter, htaskCallee: HTASK, dwTickCount: u32, dwPendingType: u32) -> u32 #c_call;
+}
+
+IFillLockBytesVtbl :: struct {
+    QueryInterface: (This: *IFillLockBytes, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IFillLockBytes) -> u32 #c_call;
+    Release: (This: *IFillLockBytes) -> u32 #c_call;
+    FillAppend: (This: *IFillLockBytes, pv: *void, cb: u32, pcbWritten: *u32) -> HRESULT #c_call;
+    FillAt: (This: *IFillLockBytes, ulOffset: ULARGE_INTEGER, pv: *void, cb: u32, pcbWritten: *u32) -> HRESULT #c_call;
+    SetFillSize: (This: *IFillLockBytes, ulSize: ULARGE_INTEGER) -> HRESULT #c_call;
+    Terminate: (This: *IFillLockBytes, bCanceled: WINBOOL) -> HRESULT #c_call;
+}
+
+LPINITIALIZESPY :: *IInitializeSpy;
+
+IInitializeSpyVtbl :: struct {
+    QueryInterface: (This: *IInitializeSpy, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IInitializeSpy) -> u32 #c_call;
+    Release: (This: *IInitializeSpy) -> u32 #c_call;
+    PreInitialize: (This: *IInitializeSpy, dwCoInit: u32, dwCurThreadAptRefs: u32) -> HRESULT #c_call;
+    PostInitialize: (This: *IInitializeSpy, hrCoInit: HRESULT, dwCoInit: u32, dwNewThreadAptRefs: u32) -> HRESULT #c_call;
+    PreUninitialize: (This: *IInitializeSpy, dwCurThreadAptRefs: u32) -> HRESULT #c_call;
+    PostUninitialize: (This: *IInitializeSpy, dwNewThreadAptRefs: u32) -> HRESULT #c_call;
+}
+
+CoBuildVersion :: () -> u32 #c_call #foreign ole32;
+CoInitialize :: (pvReserved: LPVOID = null) -> HRESULT #c_call #foreign ole32;
+CoRegisterMallocSpy :: (pMallocSpy: LPMALLOCSPY) -> HRESULT #c_call #foreign ole32;
+CoRevokeMallocSpy :: () -> HRESULT #c_call #foreign ole32;
+CoCreateStandardMalloc :: (memctx: u32, ppMalloc: **IMalloc) -> HRESULT #c_call #foreign kernel32;
+CoRegisterInitializeSpy :: (pSpy: LPINITIALIZESPY, puliCookie: *ULARGE_INTEGER) -> HRESULT #c_call #foreign ole32;
+CoRevokeInitializeSpy :: (uliCookie: ULARGE_INTEGER) -> HRESULT #c_call #foreign ole32;
+
+using tagCOMSD :: enum u32 {
+    SD_LAUNCHPERMISSIONS :: cast(u32) (0);
+    SD_ACCESSPERMISSIONS :: cast(u32) (1);
+    SD_LAUNCHRESTRICTIONS :: cast(u32) (2);
+    SD_ACCESSRESTRICTIONS :: cast(u32) (3);
+}
+
+COMSD :: tagCOMSD;
+CoGetSystemSecurityPermissions :: (comSDType: COMSD, ppSD: *PSECURITY_DESCRIPTOR) -> HRESULT #c_call #foreign ole32;
+CoLoadLibrary :: (lpszLibName: LPOLESTR, bAutoFree: WINBOOL) -> HINSTANCE #c_call #foreign ole32;
+CoFreeLibrary :: (hInst: HINSTANCE) -> void #c_call #foreign ole32;
+CoFreeAllLibraries :: () -> void #c_call #foreign ole32;
+CoGetInstanceFromFile :: (pServerInfo: *COSERVERINFO = null, pClsid: *CLSID = null, punkOuter: *IUnknown = null, dwClsCtx: u32, grfMode: u32, pwszName: *OLECHAR, dwCount: u32, pResults: *MULTI_QI) -> HRESULT #c_call #foreign ole32;
+CoGetInstanceFromIStorage :: (pServerInfo: *COSERVERINFO = null, pClsid: *CLSID = null, punkOuter: *IUnknown = null, dwClsCtx: u32, pstg: *IStorage, dwCount: u32, pResults: *MULTI_QI) -> HRESULT #c_call #foreign ole32;
+CoAllowSetForegroundWindow :: (pUnk: *IUnknown, lpvReserved: LPVOID = null) -> HRESULT #c_call #foreign ole32;
+DcomChannelSetHResult :: (pvReserved: LPVOID = null, pulReserved: *u32 = null, appsHR: HRESULT) -> HRESULT #c_call #foreign ole32;
+CoIsOle1Class :: (rclsid: *IID) -> WINBOOL #c_call #foreign ole32;
+CLSIDFromProgIDEx :: (lpszProgID: LPCOLESTR, lpclsid: LPCLSID) -> HRESULT #c_call #foreign ole32;
+CoFileTimeToDosDateTime :: (lpFileTime: *FILETIME, lpDosDate: LPWORD, lpDosTime: LPWORD) -> WINBOOL #c_call #foreign ole32;
+CoDosDateTimeToFileTime :: (nDosDate: u16, nDosTime: u16, lpFileTime: *FILETIME) -> WINBOOL #c_call #foreign ole32;
+CoFileTimeNow :: (lpFileTime: *FILETIME) -> HRESULT #c_call #foreign ole32;
+CoRegisterMessageFilter :: (lpMessageFilter: LPMESSAGEFILTER = null, lplpMessageFilter: *LPMESSAGEFILTER = null) -> HRESULT #c_call #foreign ole32;
+CoRegisterChannelHook :: (ExtensionUuid: *GUID, pChannelHook: *IChannelHook) -> HRESULT #c_call #foreign ole32;
+CoTreatAsClass :: (clsidOld: *IID, clsidNew: *IID) -> HRESULT #c_call #foreign ole32;
+CreateDataAdviseHolder :: (ppDAHolder: *LPDATAADVISEHOLDER) -> HRESULT #c_call #foreign ole32;
+CreateDataCache :: (pUnkOuter: LPUNKNOWN = null, rclsid: *IID, iid: *IID, ppv: *LPVOID) -> HRESULT #c_call #foreign ole32;
+StgOpenLayoutDocfile :: (pwcsDfName: *OLECHAR, grfMode: u32, reserved: u32, ppstgOpen: **IStorage) -> HRESULT #c_call #foreign kernel32;
+StgCreateDocfile :: (pwcsName: *u16 = null, grfMode: u32, reserved: u32, ppstgOpen: **IStorage) -> HRESULT #c_call #foreign ole32;
+StgCreateDocfileOnILockBytes :: (plkbyt: *ILockBytes, grfMode: u32, reserved: u32, ppstgOpen: **IStorage) -> HRESULT #c_call #foreign ole32;
+StgOpenStorage :: (pwcsName: *u16 = null, pstgPriority: *IStorage = null, grfMode: u32, snbExclude: SNB = null, reserved: u32, ppstgOpen: **IStorage) -> HRESULT #c_call #foreign ole32;
+StgOpenStorageOnILockBytes :: (plkbyt: *ILockBytes, pstgPriority: *IStorage = null, grfMode: u32, snbExclude: SNB = null, reserved: u32, ppstgOpen: **IStorage) -> HRESULT #c_call #foreign ole32;
+StgIsStorageFile :: (pwcsName: *u16) -> HRESULT #c_call #foreign ole32;
+StgIsStorageILockBytes :: (plkbyt: *ILockBytes) -> HRESULT #c_call #foreign ole32;
+StgSetTimes :: (lpszName: *u16, pctime: *FILETIME = null, patime: *FILETIME = null, pmtime: *FILETIME = null) -> HRESULT #c_call #foreign ole32;
+StgOpenAsyncDocfileOnIFillLockBytes :: (pflb: *IFillLockBytes, grfMode: u32, asyncFlags: u32, ppstgOpen: **IStorage) -> HRESULT #c_call #foreign ole32;
+StgGetIFillLockBytesOnILockBytes :: (pilb: *ILockBytes, ppflb: **IFillLockBytes) -> HRESULT #c_call #foreign ole32;
+StgGetIFillLockBytesOnFile :: (pwcsName: *OLECHAR, ppflb: **IFillLockBytes) -> HRESULT #c_call #foreign ole32;
+
+tagSTGOPTIONS :: struct {
+    usVersion: u16 #align 8;
+    reserved: u16;
+    ulSectorSize: u32;
+    pwcsTemplateFile: *u16;
+}
+
+STGOPTIONS :: tagSTGOPTIONS;
+StgCreateStorageEx :: (pwcsName: *u16 = null, grfMode: u32, stgfmt: STGFMT, grfAttrs: u32, pStgOptions: *STGOPTIONS = null, pSecurityDescriptor: PSECURITY_DESCRIPTOR = null, riid: *IID, ppObjectOpen: **void) -> HRESULT #c_call #foreign ole32;
+StgOpenStorageEx :: (pwcsName: *u16, grfMode: u32, stgfmt: STGFMT, grfAttrs: u32, pStgOptions: *STGOPTIONS = null, pSecurityDescriptor: PSECURITY_DESCRIPTOR = null, riid: *IID, ppObjectOpen: **void) -> HRESULT #c_call #foreign ole32;
+BindMoniker :: (pmk: LPMONIKER, grfOpt: u32, iidResult: *IID, ppvResult: *LPVOID) -> HRESULT #c_call #foreign ole32;
+CoGetObject :: (pszName: LPCWSTR, pBindOptions: *BIND_OPTS = null, riid: *IID, ppv: **void) -> HRESULT #c_call #foreign ole32;
+MkParseDisplayName :: (pbc: LPBC, szUserName: LPCOLESTR, pchEaten: *u32, ppmk: *LPMONIKER) -> HRESULT #c_call #foreign ole32;
+MonikerRelativePathTo :: (pmkSrc: LPMONIKER, pmkDest: LPMONIKER, ppmkRelPath: *LPMONIKER, dwReserved: WINBOOL) -> HRESULT #c_call #foreign ole32;
+MonikerCommonPrefixWith :: (pmkThis: LPMONIKER, pmkOther: LPMONIKER, ppmkCommon: *LPMONIKER) -> HRESULT #c_call #foreign ole32;
+CreateBindCtx :: (reserved: u32, ppbc: *LPBC) -> HRESULT #c_call #foreign ole32;
+CreateGenericComposite :: (pmkFirst: LPMONIKER = null, pmkRest: LPMONIKER = null, ppmkComposite: *LPMONIKER) -> HRESULT #c_call #foreign ole32;
+GetClassFile :: (szFilename: LPCOLESTR, pclsid: *CLSID) -> HRESULT #c_call #foreign ole32;
+CreateClassMoniker :: (rclsid: *IID, ppmk: *LPMONIKER) -> HRESULT #c_call #foreign ole32;
+CreateFileMoniker :: (lpszPathName: LPCOLESTR, ppmk: *LPMONIKER) -> HRESULT #c_call #foreign ole32;
+CreateItemMoniker :: (lpszDelim: LPCOLESTR, lpszItem: LPCOLESTR, ppmk: *LPMONIKER) -> HRESULT #c_call #foreign ole32;
+CreateAntiMoniker :: (ppmk: *LPMONIKER) -> HRESULT #c_call #foreign ole32;
+CreatePointerMoniker :: (punk: LPUNKNOWN = null, ppmk: *LPMONIKER) -> HRESULT #c_call #foreign ole32;
+CreateObjrefMoniker :: (punk: LPUNKNOWN = null, ppmk: *LPMONIKER) -> HRESULT #c_call #foreign ole32;
+CoInstall :: (pbc: *IBindCtx, dwFlags: u32, pClassSpec: *uCLSSPEC, pQuery: *QUERYCONTEXT, pszCodeBase: LPWSTR) -> HRESULT #c_call #foreign ole32;
+GetRunningObjectTable :: (reserved: u32, pprot: *LPRUNNINGOBJECTTABLE) -> HRESULT #c_call #foreign ole32;
+
+IBinding :: struct {
+    lpVtbl: *IBindingVtbl #align 8;
+}
+
+IBindStatusCallback :: struct {
+    lpVtbl: *IBindStatusCallbackVtbl #align 8;
+}
+
 IDropSource :: struct {
     lpVtbl: *IDropSourceVtbl #align 8;
 }
@@ -521,6 +1249,18 @@ IDropTargetVtbl :: struct {
     Drop: (This: *IDropTarget, pDataObj: *IDataObject, grfKeyState: u32, pt: POINTL, pdwEffect: *u32) -> HRESULT #c_call;
 }
 
+ICreateTypeInfo :: struct {
+    lpVtbl: *ICreateTypeInfoVtbl #align 8;
+}
+
+ICreateTypeLib :: struct {
+    lpVtbl: *ICreateTypeLibVtbl #align 8;
+}
+
+ICreateTypeLib2 :: struct {
+    lpVtbl: *ICreateTypeLib2Vtbl #align 8;
+}
+
 IDispatch :: struct {
     lpVtbl: *IDispatchVtbl #align 8;
 }
@@ -535,6 +1275,14 @@ ITypeInfo :: struct {
 
 ITypeLib :: struct {
     lpVtbl: *ITypeLibVtbl #align 8;
+}
+
+IErrorInfo :: struct {
+    lpVtbl: *IErrorInfoVtbl #align 8;
+}
+
+ICreateErrorInfo :: struct {
+    lpVtbl: *ICreateErrorInfoVtbl #align 8;
 }
 
 IRecordInfo :: struct {
@@ -622,6 +1370,7 @@ tagVARIANT :: struct {
 }
 
 VARIANT :: tagVARIANT;
+LPVARIANT :: *VARIANT;
 VARIANTARG :: VARIANT;
 DISPID :: s32;
 MEMBERID :: DISPID;
@@ -810,6 +1559,85 @@ tagVARDESC :: struct {
 
 VARDESC :: tagVARDESC;
 
+tagCUSTDATAITEM :: struct {
+    guid: GUID #align 8;
+    varValue: VARIANTARG;
+}
+
+LPCUSTDATAITEM :: *tagCUSTDATAITEM;
+
+tagCUSTDATA :: struct {
+    cCustData: u32 #align 8;
+    prgCustData: LPCUSTDATAITEM;
+}
+
+LPCUSTDATA :: *tagCUSTDATA;
+
+ICreateTypeInfoVtbl :: struct {
+    QueryInterface: (This: *ICreateTypeInfo, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *ICreateTypeInfo) -> u32 #c_call;
+    Release: (This: *ICreateTypeInfo) -> u32 #c_call;
+    SetGuid: (This: *ICreateTypeInfo, guid: *GUID) -> HRESULT #c_call;
+    SetTypeFlags: (This: *ICreateTypeInfo, uTypeFlags: u32) -> HRESULT #c_call;
+    SetDocString: (This: *ICreateTypeInfo, pStrDoc: LPOLESTR) -> HRESULT #c_call;
+    SetHelpContext: (This: *ICreateTypeInfo, dwHelpContext: u32) -> HRESULT #c_call;
+    SetVersion: (This: *ICreateTypeInfo, wMajorVerNum: u16, wMinorVerNum: u16) -> HRESULT #c_call;
+    AddRefTypeInfo: (This: *ICreateTypeInfo, pTInfo: *ITypeInfo, phRefType: *HREFTYPE) -> HRESULT #c_call;
+    AddFuncDesc: (This: *ICreateTypeInfo, index: u32, pFuncDesc: *FUNCDESC) -> HRESULT #c_call;
+    AddImplType: (This: *ICreateTypeInfo, index: u32, hRefType: HREFTYPE) -> HRESULT #c_call;
+    SetImplTypeFlags: (This: *ICreateTypeInfo, index: u32, implTypeFlags: s32) -> HRESULT #c_call;
+    SetAlignment: (This: *ICreateTypeInfo, cbAlignment: u16) -> HRESULT #c_call;
+    SetSchema: (This: *ICreateTypeInfo, pStrSchema: LPOLESTR) -> HRESULT #c_call;
+    AddVarDesc: (This: *ICreateTypeInfo, index: u32, pVarDesc: *VARDESC) -> HRESULT #c_call;
+    SetFuncAndParamNames: (This: *ICreateTypeInfo, index: u32, rgszNames: *LPOLESTR, cNames: u32) -> HRESULT #c_call;
+    SetVarName: (This: *ICreateTypeInfo, index: u32, szName: LPOLESTR) -> HRESULT #c_call;
+    SetTypeDescAlias: (This: *ICreateTypeInfo, pTDescAlias: *TYPEDESC) -> HRESULT #c_call;
+    DefineFuncAsDllEntry: (This: *ICreateTypeInfo, index: u32, szDllName: LPOLESTR, szProcName: LPOLESTR) -> HRESULT #c_call;
+    SetFuncDocString: (This: *ICreateTypeInfo, index: u32, szDocString: LPOLESTR) -> HRESULT #c_call;
+    SetVarDocString: (This: *ICreateTypeInfo, index: u32, szDocString: LPOLESTR) -> HRESULT #c_call;
+    SetFuncHelpContext: (This: *ICreateTypeInfo, index: u32, dwHelpContext: u32) -> HRESULT #c_call;
+    SetVarHelpContext: (This: *ICreateTypeInfo, index: u32, dwHelpContext: u32) -> HRESULT #c_call;
+    SetMops: (This: *ICreateTypeInfo, index: u32, bstrMops: BSTR) -> HRESULT #c_call;
+    SetTypeIdldesc: (This: *ICreateTypeInfo, pIdlDesc: *IDLDESC) -> HRESULT #c_call;
+    LayOut: (This: *ICreateTypeInfo) -> HRESULT #c_call;
+}
+
+ICreateTypeLibVtbl :: struct {
+    QueryInterface: (This: *ICreateTypeLib, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *ICreateTypeLib) -> u32 #c_call;
+    Release: (This: *ICreateTypeLib) -> u32 #c_call;
+    CreateTypeInfo: (This: *ICreateTypeLib, szName: LPOLESTR, tkind: TYPEKIND, ppCTInfo: **ICreateTypeInfo) -> HRESULT #c_call;
+    SetName: (This: *ICreateTypeLib, szName: LPOLESTR) -> HRESULT #c_call;
+    SetVersion: (This: *ICreateTypeLib, wMajorVerNum: u16, wMinorVerNum: u16) -> HRESULT #c_call;
+    SetGuid: (This: *ICreateTypeLib, guid: *GUID) -> HRESULT #c_call;
+    SetDocString: (This: *ICreateTypeLib, szDoc: LPOLESTR) -> HRESULT #c_call;
+    SetHelpFileName: (This: *ICreateTypeLib, szHelpFileName: LPOLESTR) -> HRESULT #c_call;
+    SetHelpContext: (This: *ICreateTypeLib, dwHelpContext: u32) -> HRESULT #c_call;
+    SetLcid: (This: *ICreateTypeLib, lcid: LCID) -> HRESULT #c_call;
+    SetLibFlags: (This: *ICreateTypeLib, uLibFlags: u32) -> HRESULT #c_call;
+    SaveAllChanges: (This: *ICreateTypeLib) -> HRESULT #c_call;
+}
+
+ICreateTypeLib2Vtbl :: struct {
+    QueryInterface: (This: *ICreateTypeLib2, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *ICreateTypeLib2) -> u32 #c_call;
+    Release: (This: *ICreateTypeLib2) -> u32 #c_call;
+    CreateTypeInfo: (This: *ICreateTypeLib2, szName: LPOLESTR, tkind: TYPEKIND, ppCTInfo: **ICreateTypeInfo) -> HRESULT #c_call;
+    SetName: (This: *ICreateTypeLib2, szName: LPOLESTR) -> HRESULT #c_call;
+    SetVersion: (This: *ICreateTypeLib2, wMajorVerNum: u16, wMinorVerNum: u16) -> HRESULT #c_call;
+    SetGuid: (This: *ICreateTypeLib2, guid: *GUID) -> HRESULT #c_call;
+    SetDocString: (This: *ICreateTypeLib2, szDoc: LPOLESTR) -> HRESULT #c_call;
+    SetHelpFileName: (This: *ICreateTypeLib2, szHelpFileName: LPOLESTR) -> HRESULT #c_call;
+    SetHelpContext: (This: *ICreateTypeLib2, dwHelpContext: u32) -> HRESULT #c_call;
+    SetLcid: (This: *ICreateTypeLib2, lcid: LCID) -> HRESULT #c_call;
+    SetLibFlags: (This: *ICreateTypeLib2, uLibFlags: u32) -> HRESULT #c_call;
+    SaveAllChanges: (This: *ICreateTypeLib2) -> HRESULT #c_call;
+    DeleteTypeInfo: (This: *ICreateTypeLib2, szName: LPOLESTR) -> HRESULT #c_call;
+    SetCustData: (This: *ICreateTypeLib2, guid: *GUID, pVarVal: *VARIANT) -> HRESULT #c_call;
+    SetHelpStringContext: (This: *ICreateTypeLib2, dwHelpStringContext: u32) -> HRESULT #c_call;
+    SetHelpStringDll: (This: *ICreateTypeLib2, szFileName: LPOLESTR) -> HRESULT #c_call;
+}
+
 IDispatchVtbl :: struct {
     QueryInterface: (This: *IDispatch, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
     AddRef: (This: *IDispatch) -> u32 #c_call;
@@ -908,6 +1736,28 @@ ITypeLibVtbl :: struct {
     ReleaseTLibAttr: (This: *ITypeLib, pTLibAttr: *TLIBATTR) -> void #c_call;
 }
 
+IErrorInfoVtbl :: struct {
+    QueryInterface: (This: *IErrorInfo, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IErrorInfo) -> u32 #c_call;
+    Release: (This: *IErrorInfo) -> u32 #c_call;
+    GetGUID: (This: *IErrorInfo, pGUID: *GUID) -> HRESULT #c_call;
+    GetSource: (This: *IErrorInfo, pBstrSource: *BSTR) -> HRESULT #c_call;
+    GetDescription: (This: *IErrorInfo, pBstrDescription: *BSTR) -> HRESULT #c_call;
+    GetHelpFile: (This: *IErrorInfo, pBstrHelpFile: *BSTR) -> HRESULT #c_call;
+    GetHelpContext: (This: *IErrorInfo, pdwHelpContext: *u32) -> HRESULT #c_call;
+}
+
+ICreateErrorInfoVtbl :: struct {
+    QueryInterface: (This: *ICreateErrorInfo, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *ICreateErrorInfo) -> u32 #c_call;
+    Release: (This: *ICreateErrorInfo) -> u32 #c_call;
+    SetGUID: (This: *ICreateErrorInfo, rguid: *GUID) -> HRESULT #c_call;
+    SetSource: (This: *ICreateErrorInfo, szSource: LPOLESTR) -> HRESULT #c_call;
+    SetDescription: (This: *ICreateErrorInfo, szDescription: LPOLESTR) -> HRESULT #c_call;
+    SetHelpFile: (This: *ICreateErrorInfo, szHelpFile: LPOLESTR) -> HRESULT #c_call;
+    SetHelpContext: (This: *ICreateErrorInfo, dwHelpContext: u32) -> HRESULT #c_call;
+}
+
 IRecordInfoVtbl :: struct {
     QueryInterface: (This: *IRecordInfo, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
     AddRef: (This: *IRecordInfo) -> u32 #c_call;
@@ -928,6 +1778,51 @@ IRecordInfoVtbl :: struct {
     RecordCreate: (This: *IRecordInfo) -> PVOID #c_call;
     RecordCreateCopy: (This: *IRecordInfo, pvSource: PVOID, ppvDest: *PVOID) -> HRESULT #c_call;
     RecordDestroy: (This: *IRecordInfo, pvRecord: PVOID) -> HRESULT #c_call;
+}
+
+IBindingVtbl :: struct {
+    QueryInterface: (This: *IBinding, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IBinding) -> u32 #c_call;
+    Release: (This: *IBinding) -> u32 #c_call;
+    Abort: (This: *IBinding) -> HRESULT #c_call;
+    Suspend: (This: *IBinding) -> HRESULT #c_call;
+    Resume: (This: *IBinding) -> HRESULT #c_call;
+    SetPriority: (This: *IBinding, nPriority: s32) -> HRESULT #c_call;
+    GetPriority: (This: *IBinding, pnPriority: *s32) -> HRESULT #c_call;
+    GetBindResult: (This: *IBinding, pclsidProtocol: *CLSID, pdwResult: *u32, pszResult: *LPOLESTR, pdwReserved: *u32) -> HRESULT #c_call;
+}
+
+_tagBINDINFO :: struct {
+    cbSize: u32 #align 8;
+    szExtraInfo: LPWSTR;
+    stgmedData: STGMEDIUM;
+    grfBindInfoF: u32;
+    dwBindVerb: u32;
+    szCustomVerb: LPWSTR;
+    cbstgmedData: u32;
+    dwOptions: u32;
+    dwOptionsFlags: u32;
+    dwCodePage: u32;
+    securityAttributes: SECURITY_ATTRIBUTES;
+    iid: IID;
+    pUnk: *IUnknown;
+    dwReserved: u32;
+}
+
+BINDINFO :: _tagBINDINFO;
+
+IBindStatusCallbackVtbl :: struct {
+    QueryInterface: (This: *IBindStatusCallback, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IBindStatusCallback) -> u32 #c_call;
+    Release: (This: *IBindStatusCallback) -> u32 #c_call;
+    OnStartBinding: (This: *IBindStatusCallback, dwReserved: u32, pib: *IBinding) -> HRESULT #c_call;
+    GetPriority: (This: *IBindStatusCallback, pnPriority: *s32) -> HRESULT #c_call;
+    OnLowResource: (This: *IBindStatusCallback, reserved: u32) -> HRESULT #c_call;
+    OnProgress: (This: *IBindStatusCallback, ulProgress: u32, ulProgressMax: u32, ulStatusCode: u32, szStatusText: LPCWSTR) -> HRESULT #c_call;
+    OnStopBinding: (This: *IBindStatusCallback, hresult: HRESULT, szError: LPCWSTR) -> HRESULT #c_call;
+    GetBindInfo: (This: *IBindStatusCallback, grfBINDF: *u32, pbindinfo: *BINDINFO) -> HRESULT #c_call;
+    OnDataAvailable: (This: *IBindStatusCallback, grfBSCF: u32, dwSize: u32, pformatetc: *FORMATETC, pstgmed: *STGMEDIUM) -> HRESULT #c_call;
+    OnObjectAvailable: (This: *IBindStatusCallback, riid: *IID, punk: *IUnknown) -> HRESULT #c_call;
 }
 
 _tagSOFTDISTINFO :: struct {
@@ -1206,6 +2101,429 @@ IEnumSTATPROPSETSTGVtbl :: struct {
     Clone: (This: *IEnumSTATPROPSETSTG, ppenum: **IEnumSTATPROPSETSTG) -> HRESULT #c_call;
 }
 
+CreateStdProgressIndicator :: (hwndParent: HWND, pszTitle: LPCOLESTR, pIbscCaller: *IBindStatusCallback, ppIbsc: **IBindStatusCallback) -> HRESULT #c_call #foreign ole32;
+IID_StdOle: IID #elsewhere kernel32;
+SysAllocString :: (unknown0: *OLECHAR) -> BSTR #c_call #foreign oleaut32;
+SysReAllocString :: (unknown0: *BSTR, unknown1: *OLECHAR) -> s32 #c_call #foreign oleaut32;
+SysAllocStringLen :: (unknown0: *OLECHAR, unknown1: u32) -> BSTR #c_call #foreign oleaut32;
+SysReAllocStringLen :: (unknown0: *BSTR, unknown1: *OLECHAR, unknown2: u32) -> s32 #c_call #foreign oleaut32;
+SysFreeString :: (unknown0: BSTR) -> void #c_call #foreign oleaut32;
+SysStringLen :: (unknown0: BSTR) -> u32 #c_call #foreign oleaut32;
+SysStringByteLen :: (bstr: BSTR = null) -> u32 #c_call #foreign oleaut32;
+SysAllocStringByteLen :: (psz: LPCSTR = null, len: u32) -> BSTR #c_call #foreign oleaut32;
+DosDateTimeToVariantTime :: (wDosDate: u16, wDosTime: u16, pvtime: *float64) -> s32 #c_call #foreign oleaut32;
+VariantTimeToDosDateTime :: (vtime: float64, pwDosDate: *u16, pwDosTime: *u16) -> s32 #c_call #foreign oleaut32;
+SystemTimeToVariantTime :: (lpSystemTime: LPSYSTEMTIME, pvtime: *float64) -> s32 #c_call #foreign oleaut32;
+VariantTimeToSystemTime :: (vtime: float64, lpSystemTime: LPSYSTEMTIME) -> s32 #c_call #foreign oleaut32;
+SafeArrayAllocDescriptor :: (cDims: u32, ppsaOut: **SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayAllocDescriptorEx :: (vt: VARTYPE, cDims: u32, ppsaOut: **SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayAllocData :: (psa: *SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayCreate :: (vt: VARTYPE, cDims: u32, rgsabound: *SAFEARRAYBOUND) -> *SAFEARRAY #c_call #foreign oleaut32;
+SafeArrayCreateEx :: (vt: VARTYPE, cDims: u32, rgsabound: *SAFEARRAYBOUND, pvExtra: PVOID) -> *SAFEARRAY #c_call #foreign oleaut32;
+SafeArrayCopyData :: (psaSource: *SAFEARRAY, psaTarget: *SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayDestroyDescriptor :: (psa: *SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayDestroyData :: (psa: *SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayDestroy :: (psa: *SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayRedim :: (psa: *SAFEARRAY, psaboundNew: *SAFEARRAYBOUND) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayGetDim :: (psa: *SAFEARRAY) -> u32 #c_call #foreign oleaut32;
+SafeArrayGetElemsize :: (psa: *SAFEARRAY) -> u32 #c_call #foreign oleaut32;
+SafeArrayGetUBound :: (psa: *SAFEARRAY, nDim: u32, plUbound: *s32) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayGetLBound :: (psa: *SAFEARRAY, nDim: u32, plLbound: *s32) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayLock :: (psa: *SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayUnlock :: (psa: *SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayAccessData :: (psa: *SAFEARRAY, ppvData: **void) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayUnaccessData :: (psa: *SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayGetElement :: (psa: *SAFEARRAY, rgIndices: *s32, pv: *void) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayPutElement :: (psa: *SAFEARRAY, rgIndices: *s32, pv: *void) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayCopy :: (psa: *SAFEARRAY, ppsaOut: **SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayPtrOfIndex :: (psa: *SAFEARRAY, rgIndices: *s32, ppvData: **void) -> HRESULT #c_call #foreign oleaut32;
+SafeArraySetRecordInfo :: (psa: *SAFEARRAY, prinfo: *IRecordInfo) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayGetRecordInfo :: (psa: *SAFEARRAY, prinfo: **IRecordInfo) -> HRESULT #c_call #foreign oleaut32;
+SafeArraySetIID :: (psa: *SAFEARRAY, guid: *GUID) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayGetIID :: (psa: *SAFEARRAY, pguid: *GUID) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayGetVartype :: (psa: *SAFEARRAY, pvt: *VARTYPE) -> HRESULT #c_call #foreign oleaut32;
+SafeArrayCreateVector :: (vt: VARTYPE, lLbound: s32, cElements: u32) -> *SAFEARRAY #c_call #foreign oleaut32;
+SafeArrayCreateVectorEx :: (vt: VARTYPE, lLbound: s32, cElements: u32, pvExtra: PVOID) -> *SAFEARRAY #c_call #foreign oleaut32;
+VariantInit :: (pvarg: *VARIANTARG) -> void #c_call #foreign oleaut32;
+VariantClear :: (pvarg: *VARIANTARG) -> HRESULT #c_call #foreign oleaut32;
+VariantCopy :: (pvargDest: *VARIANTARG, pvargSrc: *VARIANTARG) -> HRESULT #c_call #foreign oleaut32;
+VariantCopyInd :: (pvarDest: *VARIANT, pvargSrc: *VARIANTARG) -> HRESULT #c_call #foreign oleaut32;
+VariantChangeType :: (pvargDest: *VARIANTARG, pvarSrc: *VARIANTARG, wFlags: u16, vt: VARTYPE) -> HRESULT #c_call #foreign oleaut32;
+VariantChangeTypeEx :: (pvargDest: *VARIANTARG, pvarSrc: *VARIANTARG, lcid: LCID, wFlags: u16, vt: VARTYPE) -> HRESULT #c_call #foreign oleaut32;
+VectorFromBstr :: (bstr: BSTR, ppsa: **SAFEARRAY) -> HRESULT #c_call #foreign oleaut32;
+BstrFromVector :: (psa: *SAFEARRAY, pbstr: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromI2 :: (sIn: s16, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromI4 :: (lIn: s32, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromI8 :: (i64In: LONG64, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromR4 :: (fltIn: float32, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromR8 :: (dblIn: float64, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromCy :: (cyIn: CY, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromDate :: (dateIn: DATE, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromDisp :: (pdispIn: *IDispatch, lcid: LCID, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromBool :: (boolIn: VARIANT_BOOL, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromI1 :: (cIn: u8, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromUI2 :: (uiIn: u16, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromUI4 :: (ulIn: u32, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromUI8 :: (ui64In: u64, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI1FromDec :: (pdecIn: *DECIMAL, pbOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromUI1 :: (bIn: u8, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromI4 :: (lIn: s32, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromI8 :: (i64In: LONG64, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromR4 :: (fltIn: float32, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromR8 :: (dblIn: float64, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromCy :: (cyIn: CY, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromDate :: (dateIn: DATE, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromDisp :: (pdispIn: *IDispatch, lcid: LCID, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromBool :: (boolIn: VARIANT_BOOL, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromI1 :: (cIn: u8, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromUI2 :: (uiIn: u16, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromUI4 :: (ulIn: u32, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromUI8 :: (ui64In: u64, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI2FromDec :: (pdecIn: *DECIMAL, psOut: *s16) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromUI1 :: (bIn: u8, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromI2 :: (sIn: s16, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromI8 :: (i64In: LONG64, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromR4 :: (fltIn: float32, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromR8 :: (dblIn: float64, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromCy :: (cyIn: CY, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromDate :: (dateIn: DATE, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromDisp :: (pdispIn: *IDispatch, lcid: LCID, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromBool :: (boolIn: VARIANT_BOOL, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromI1 :: (cIn: u8, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromUI2 :: (uiIn: u16, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromUI4 :: (ulIn: u32, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromUI8 :: (ui64In: u64, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromDec :: (pdecIn: *DECIMAL, plOut: *s32) -> HRESULT #c_call #foreign oleaut32;
+VarI4FromInt :: (intIn: s32, plOut: *s32) -> HRESULT #c_call #foreign kernel32;
+VarI8FromUI1 :: (bIn: u8, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromI2 :: (sIn: s16, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromI4 :: (lIn: s32, pi64Out: *LONG64) -> HRESULT #c_call #foreign kernel32;
+VarI8FromR4 :: (fltIn: float32, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromR8 :: (dblIn: float64, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromCy :: (cyIn: CY, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromDate :: (dateIn: DATE, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromDisp :: (pdispIn: *IDispatch, lcid: LCID, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromBool :: (boolIn: VARIANT_BOOL, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromI1 :: (cIn: u8, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromUI2 :: (uiIn: u16, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromUI4 :: (ulIn: u32, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromUI8 :: (ui64In: u64, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromDec :: (pdecIn: *DECIMAL, pi64Out: *LONG64) -> HRESULT #c_call #foreign oleaut32;
+VarI8FromInt :: (intIn: s32, pi64Out: *LONG64) -> HRESULT #c_call #foreign kernel32;
+VarR4FromUI1 :: (bIn: u8, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromI2 :: (sIn: s16, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromI4 :: (lIn: s32, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromI8 :: (i64In: LONG64, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromR8 :: (dblIn: float64, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromCy :: (cyIn: CY, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromDate :: (dateIn: DATE, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromDisp :: (pdispIn: *IDispatch, lcid: LCID, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromBool :: (boolIn: VARIANT_BOOL, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromI1 :: (cIn: u8, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromUI2 :: (uiIn: u16, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromUI4 :: (ulIn: u32, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromUI8 :: (ui64In: u64, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR4FromDec :: (pdecIn: *DECIMAL, pfltOut: *float32) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromUI1 :: (bIn: u8, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromI2 :: (sIn: s16, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromI4 :: (lIn: s32, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromI8 :: (i64In: LONG64, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromR4 :: (fltIn: float32, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromCy :: (cyIn: CY, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromDate :: (dateIn: DATE, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromDisp :: (pdispIn: *IDispatch, lcid: LCID, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromBool :: (boolIn: VARIANT_BOOL, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromI1 :: (cIn: u8, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromUI2 :: (uiIn: u16, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromUI4 :: (ulIn: u32, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromUI8 :: (ui64In: u64, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8FromDec :: (pdecIn: *DECIMAL, pdblOut: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromUI1 :: (bIn: u8, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromI2 :: (sIn: s16, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromI4 :: (lIn: s32, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromI8 :: (i64In: LONG64, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromR4 :: (fltIn: float32, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromR8 :: (dblIn: float64, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromCy :: (cyIn: CY, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromDisp :: (pdispIn: *IDispatch, lcid: LCID, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromBool :: (boolIn: VARIANT_BOOL, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromI1 :: (cIn: u8, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromUI2 :: (uiIn: u16, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromUI4 :: (ulIn: u32, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromUI8 :: (ui64In: u64, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromDec :: (pdecIn: *DECIMAL, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromUI1 :: (bIn: u8, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromI2 :: (sIn: s16, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromI4 :: (lIn: s32, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromI8 :: (i64In: LONG64, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromR4 :: (fltIn: float32, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromR8 :: (dblIn: float64, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromDate :: (dateIn: DATE, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromDisp :: (pdispIn: *IDispatch, lcid: LCID, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromBool :: (boolIn: VARIANT_BOOL, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromI1 :: (cIn: u8, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromUI2 :: (uiIn: u16, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromUI4 :: (ulIn: u32, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromUI8 :: (ui64In: u64, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFromDec :: (pdecIn: *DECIMAL, pcyOut: *CY) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromUI1 :: (bVal: u8, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromI2 :: (iVal: s16, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromI4 :: (lIn: s32, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromI8 :: (i64In: LONG64, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromR4 :: (fltIn: float32, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromR8 :: (dblIn: float64, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromCy :: (cyIn: CY, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromDate :: (dateIn: DATE, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromDisp :: (pdispIn: *IDispatch, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromBool :: (boolIn: VARIANT_BOOL, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromI1 :: (cIn: u8, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromUI2 :: (uiIn: u16, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromUI4 :: (ulIn: u32, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromUI8 :: (ui64In: u64, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrFromDec :: (pdecIn: *DECIMAL, lcid: LCID, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromUI1 :: (bIn: u8, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromI2 :: (sIn: s16, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromI4 :: (lIn: s32, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromI8 :: (i64In: LONG64, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromR4 :: (fltIn: float32, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromR8 :: (dblIn: float64, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromDate :: (dateIn: DATE, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromCy :: (cyIn: CY, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromDisp :: (pdispIn: *IDispatch, lcid: LCID, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromI1 :: (cIn: u8, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromUI2 :: (uiIn: u16, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromUI4 :: (ulIn: u32, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromUI8 :: (i64In: u64, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarBoolFromDec :: (pdecIn: *DECIMAL, pboolOut: *VARIANT_BOOL) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromUI1 :: (bIn: u8, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromI2 :: (uiIn: s16, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromI4 :: (lIn: s32, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromI8 :: (i64In: LONG64, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromR4 :: (fltIn: float32, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromR8 :: (dblIn: float64, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromDate :: (dateIn: DATE, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromCy :: (cyIn: CY, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromDisp :: (pdispIn: *IDispatch, lcid: LCID, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromBool :: (boolIn: VARIANT_BOOL, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromUI2 :: (uiIn: u16, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromUI4 :: (ulIn: u32, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromUI8 :: (i64In: u64, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarI1FromDec :: (pdecIn: *DECIMAL, pcOut: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromUI1 :: (bIn: u8, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromI2 :: (uiIn: s16, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromI4 :: (lIn: s32, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromI8 :: (i64In: LONG64, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromR4 :: (fltIn: float32, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromR8 :: (dblIn: float64, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromDate :: (dateIn: DATE, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromCy :: (cyIn: CY, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromDisp :: (pdispIn: *IDispatch, lcid: LCID, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromBool :: (boolIn: VARIANT_BOOL, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromI1 :: (cIn: u8, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromUI4 :: (ulIn: u32, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromUI8 :: (i64In: u64, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI2FromDec :: (pdecIn: *DECIMAL, puiOut: *u16) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromUI1 :: (bIn: u8, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromI2 :: (uiIn: s16, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromI4 :: (lIn: s32, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromI8 :: (i64In: LONG64, plOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromR4 :: (fltIn: float32, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromR8 :: (dblIn: float64, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromDate :: (dateIn: DATE, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromCy :: (cyIn: CY, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromDisp :: (pdispIn: *IDispatch, lcid: LCID, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromBool :: (boolIn: VARIANT_BOOL, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromI1 :: (cIn: u8, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromUI2 :: (uiIn: u16, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromUI8 :: (ui64In: u64, plOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI4FromDec :: (pdecIn: *DECIMAL, pulOut: *u32) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromUI1 :: (bIn: u8, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromI2 :: (sIn: s16, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromI4 :: (lIn: s32, pi64Out: *u64) -> HRESULT #c_call #foreign kernel32;
+VarUI8FromI8 :: (ui64In: LONG64, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromR4 :: (fltIn: float32, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromR8 :: (dblIn: float64, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromCy :: (cyIn: CY, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromDate :: (dateIn: DATE, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromDisp :: (pdispIn: *IDispatch, lcid: LCID, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromBool :: (boolIn: VARIANT_BOOL, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromI1 :: (cIn: u8, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromUI2 :: (uiIn: u16, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromUI4 :: (ulIn: u32, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromDec :: (pdecIn: *DECIMAL, pi64Out: *u64) -> HRESULT #c_call #foreign oleaut32;
+VarUI8FromInt :: (intIn: s32, pi64Out: *u64) -> HRESULT #c_call #foreign kernel32;
+VarDecFromUI1 :: (bIn: u8, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromI2 :: (uiIn: s16, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromI4 :: (lIn: s32, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromI8 :: (i64In: LONG64, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromR4 :: (fltIn: float32, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromR8 :: (dblIn: float64, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromDate :: (dateIn: DATE, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromCy :: (cyIn: CY, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromDisp :: (pdispIn: *IDispatch, lcid: LCID, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromBool :: (boolIn: VARIANT_BOOL, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromI1 :: (cIn: u8, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromUI2 :: (uiIn: u16, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromUI4 :: (ulIn: u32, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFromUI8 :: (ui64In: u64, pdecOut: *DECIMAL) -> HRESULT #c_call #foreign oleaut32;
+
+NUMPARSE :: struct {
+    cDig: s32 #align 4;
+    dwInFlags: u32;
+    dwOutFlags: u32;
+    cchUsed: s32;
+    nBaseShift: s32;
+    nPwr10: s32;
+}
+
+VarParseNumFromStr :: (strIn: LPCOLESTR, lcid: LCID, dwFlags: u32, pnumprs: *NUMPARSE, rgbDig: *u8) -> HRESULT #c_call #foreign oleaut32;
+VarNumFromParseNum :: (pnumprs: *NUMPARSE, rgbDig: *u8, dwVtBits: u32, pvar: *VARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarAdd :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarAnd :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarCat :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarDiv :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarEqv :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarIdiv :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarImp :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarMod :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarMul :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarOr :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarPow :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarSub :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarXor :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarAbs :: (pvarIn: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarFix :: (pvarIn: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarInt :: (pvarIn: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarNeg :: (pvarIn: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarNot :: (pvarIn: LPVARIANT, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarRound :: (pvarIn: LPVARIANT, cDecimals: s32, pvarResult: LPVARIANT) -> HRESULT #c_call #foreign oleaut32;
+VarCmp :: (pvarLeft: LPVARIANT, pvarRight: LPVARIANT, lcid: LCID, dwFlags: u32) -> HRESULT #c_call #foreign oleaut32;
+VarDecAdd :: (pdecLeft: LPDECIMAL, pdecRight: LPDECIMAL, pdecResult: LPDECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecDiv :: (pdecLeft: LPDECIMAL, pdecRight: LPDECIMAL, pdecResult: LPDECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecMul :: (pdecLeft: LPDECIMAL, pdecRight: LPDECIMAL, pdecResult: LPDECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecSub :: (pdecLeft: LPDECIMAL, pdecRight: LPDECIMAL, pdecResult: LPDECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecAbs :: (pdecIn: LPDECIMAL, pdecResult: LPDECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecFix :: (pdecIn: LPDECIMAL, pdecResult: LPDECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecInt :: (pdecIn: LPDECIMAL, pdecResult: LPDECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecNeg :: (pdecIn: LPDECIMAL, pdecResult: LPDECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecRound :: (pdecIn: LPDECIMAL, cDecimals: s32, pdecResult: LPDECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecCmp :: (pdecLeft: LPDECIMAL, pdecRight: LPDECIMAL) -> HRESULT #c_call #foreign oleaut32;
+VarDecCmpR8 :: (pdecLeft: LPDECIMAL, dblRight: float64) -> HRESULT #c_call #foreign oleaut32;
+VarCyAdd :: (cyLeft: CY, cyRight: CY, pcyResult: LPCY) -> HRESULT #c_call #foreign oleaut32;
+VarCyMul :: (cyLeft: CY, cyRight: CY, pcyResult: LPCY) -> HRESULT #c_call #foreign oleaut32;
+VarCyMulI4 :: (cyLeft: CY, lRight: s32, pcyResult: LPCY) -> HRESULT #c_call #foreign oleaut32;
+VarCyMulI8 :: (cyLeft: CY, lRight: LONG64, pcyResult: LPCY) -> HRESULT #c_call #foreign oleaut32;
+VarCySub :: (cyLeft: CY, cyRight: CY, pcyResult: LPCY) -> HRESULT #c_call #foreign oleaut32;
+VarCyAbs :: (cyIn: CY, pcyResult: LPCY) -> HRESULT #c_call #foreign oleaut32;
+VarCyFix :: (cyIn: CY, pcyResult: LPCY) -> HRESULT #c_call #foreign oleaut32;
+VarCyInt :: (cyIn: CY, pcyResult: LPCY) -> HRESULT #c_call #foreign oleaut32;
+VarCyNeg :: (cyIn: CY, pcyResult: LPCY) -> HRESULT #c_call #foreign oleaut32;
+VarCyRound :: (cyIn: CY, cDecimals: s32, pcyResult: LPCY) -> HRESULT #c_call #foreign oleaut32;
+VarCyCmp :: (cyLeft: CY, cyRight: CY) -> HRESULT #c_call #foreign oleaut32;
+VarCyCmpR8 :: (cyLeft: CY, dblRight: float64) -> HRESULT #c_call #foreign oleaut32;
+VarBstrCat :: (bstrLeft: BSTR, bstrRight: BSTR, pbstrResult: LPBSTR) -> HRESULT #c_call #foreign oleaut32;
+VarBstrCmp :: (bstrLeft: BSTR, bstrRight: BSTR, lcid: LCID, dwFlags: u32) -> HRESULT #c_call #foreign oleaut32;
+VarR8Pow :: (dblLeft: float64, dblRight: float64, pdblResult: *float64) -> HRESULT #c_call #foreign oleaut32;
+VarR4CmpR8 :: (fltLeft: float32, dblRight: float64) -> HRESULT #c_call #foreign oleaut32;
+VarR8Round :: (dblIn: float64, cDecimals: s32, pdblResult: *float64) -> HRESULT #c_call #foreign oleaut32;
+
+UDATE :: struct {
+    st: SYSTEMTIME #align 2;
+    wDayOfYear: u16;
+}
+
+VarDateFromUdate :: (pudateIn: *UDATE, dwFlags: u32, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarDateFromUdateEx :: (pudateIn: *UDATE, lcid: LCID, dwFlags: u32, pdateOut: *DATE) -> HRESULT #c_call #foreign oleaut32;
+VarUdateFromDate :: (dateIn: DATE, dwFlags: u32, pudateOut: *UDATE) -> HRESULT #c_call #foreign oleaut32;
+GetAltMonthNames :: (lcid: LCID, prgp: **LPOLESTR) -> HRESULT #c_call #foreign oleaut32;
+VarFormat :: (pvarIn: LPVARIANT, pstrFormat: LPOLESTR = null, iFirstDay: VARFORMAT_FIRST_DAY, iFirstWeek: VARFORMAT_FIRST_WEEK, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarFormatDateTime :: (pvarIn: LPVARIANT, iNamedFormat: VARFORMAT_NAMED_FORMAT, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarFormatNumber :: (pvarIn: LPVARIANT, iNumDig: s32, iIncLead: VARFORMAT_LEADING_DIGIT, iUseParens: VARFORMAT_PARENTHESES, iGroup: VARFORMAT_GROUP, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarFormatPercent :: (pvarIn: LPVARIANT, iNumDig: s32, iIncLead: VARFORMAT_LEADING_DIGIT, iUseParens: VARFORMAT_PARENTHESES, iGroup: VARFORMAT_GROUP, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarFormatCurrency :: (pvarIn: LPVARIANT, iNumDig: s32, iIncLead: s32, iUseParens: s32, iGroup: s32, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarWeekdayName :: (iWeekday: s32, fAbbrev: s32, iFirstDay: s32, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarMonthName :: (iMonth: s32, fAbbrev: s32, dwFlags: u32, pbstrOut: *BSTR) -> HRESULT #c_call #foreign oleaut32;
+VarFormatFromTokens :: (pvarIn: LPVARIANT, pstrFormat: LPOLESTR = null, pbTokCur: LPBYTE, dwFlags: u32, pbstrOut: *BSTR, lcid: LCID) -> HRESULT #c_call #foreign oleaut32;
+VarTokenizeFormatString :: (pstrFormat: LPOLESTR = null, rgbTok: LPBYTE, cbTok: s32, iFirstDay: VARFORMAT_FIRST_DAY, iFirstWeek: VARFORMAT_FIRST_WEEK, lcid: LCID, pcbActual: *s32 = null) -> HRESULT #c_call #foreign oleaut32;
+LHashValOfNameSysA :: (syskind: SYSKIND, lcid: LCID, szName: LPCSTR) -> u32 #c_call #foreign oleaut32;
+LHashValOfNameSys :: (syskind: SYSKIND, lcid: LCID, szName: *OLECHAR) -> u32 #c_call #foreign oleaut32;
+LoadTypeLib :: (szFile: LPCOLESTR, pptlib: **ITypeLib) -> HRESULT #c_call #foreign oleaut32;
+
+using tagREGKIND :: enum u32 {
+    REGKIND_DEFAULT :: cast(u32) (0);
+    REGKIND_REGISTER :: cast(u32) (1);
+    REGKIND_NONE :: cast(u32) (2);
+}
+
+REGKIND :: tagREGKIND;
+LoadTypeLibEx :: (szFile: LPCOLESTR, regkind: REGKIND, pptlib: **ITypeLib) -> HRESULT #c_call #foreign oleaut32;
+LoadRegTypeLib :: (rguid: *GUID, wVerMajor: u16, wVerMinor: u16, lcid: LCID, pptlib: **ITypeLib) -> HRESULT #c_call #foreign oleaut32;
+QueryPathOfRegTypeLib :: (guid: *GUID, wMaj: u16, wMin: u16, lcid: LCID, lpbstrPathName: LPBSTR) -> HRESULT #c_call #foreign oleaut32;
+RegisterTypeLib :: (ptlib: *ITypeLib, szFullPath: LPCOLESTR, szHelpDir: LPCOLESTR = null) -> HRESULT #c_call #foreign oleaut32;
+UnRegisterTypeLib :: (libID: *GUID, wVerMajor: u16, wVerMinor: u16, lcid: LCID, syskind: SYSKIND) -> HRESULT #c_call #foreign oleaut32;
+CreateTypeLib :: (syskind: SYSKIND, szFile: LPCOLESTR, ppctlib: **ICreateTypeLib) -> HRESULT #c_call #foreign oleaut32;
+CreateTypeLib2 :: (syskind: SYSKIND, szFile: LPCOLESTR, ppctlib: **ICreateTypeLib2) -> HRESULT #c_call #foreign oleaut32;
+
+tagPARAMDATA :: struct {
+    szName: *OLECHAR #align 8;
+    vt: VARTYPE;
+}
+
+PARAMDATA :: tagPARAMDATA;
+LPPARAMDATA :: *tagPARAMDATA;
+
+tagMETHODDATA :: struct {
+    szName: *OLECHAR #align 8;
+    ppdata: *PARAMDATA;
+    dispid: DISPID;
+    iMeth: u32;
+    cc: CALLCONV;
+    cArgs: u32;
+    wFlags: u16;
+    vtReturn: VARTYPE;
+}
+
+METHODDATA :: tagMETHODDATA;
+LPMETHODDATA :: *tagMETHODDATA;
+
+tagINTERFACEDATA :: struct {
+    pmethdata: *METHODDATA #align 8;
+    cMembers: u32;
+}
+
+INTERFACEDATA :: tagINTERFACEDATA;
+LPINTERFACEDATA :: *tagINTERFACEDATA;
+DispGetParam :: (pdispparams: *DISPPARAMS, position: u32, vtTarg: VARTYPE, pvarResult: *VARIANT, puArgErr: *u32 = null) -> HRESULT #c_call #foreign oleaut32;
+DispGetIDsOfNames :: (ptinfo: *ITypeInfo, rgszNames: *LPOLESTR, cNames: u32, rgdispid: *DISPID) -> HRESULT #c_call #foreign oleaut32;
+DispInvoke :: (_this: *void, ptinfo: *ITypeInfo, dispidMember: DISPID, wFlags: u16, pparams: *DISPPARAMS, pvarResult: *VARIANT, pexcepinfo: *EXCEPINFO, puArgErr: *u32) -> HRESULT #c_call #foreign oleaut32;
+CreateDispTypeInfo :: (pidata: *INTERFACEDATA, lcid: LCID, pptinfo: **ITypeInfo) -> HRESULT #c_call #foreign oleaut32;
+CreateStdDispatch :: (punkOuter: *IUnknown, pvThis: *void, ptinfo: *ITypeInfo, ppunkStdDisp: **IUnknown) -> HRESULT #c_call #foreign oleaut32;
+DispCallFunc :: (pvInstance: *void = null, oVft: u64, cc: CALLCONV, vtReturn: VARTYPE, cActuals: u32, prgvt: *VARTYPE, prgpvarg: **VARIANTARG, pvargResult: *VARIANT) -> HRESULT #c_call #foreign oleaut32;
+RegisterActiveObject :: (punk: *IUnknown, rclsid: *IID, dwFlags: u32, pdwRegister: *u32) -> HRESULT #c_call #foreign oleaut32;
+RevokeActiveObject :: (dwRegister: u32, pvReserved: *void) -> HRESULT #c_call #foreign oleaut32;
+GetActiveObject :: (rclsid: *IID, pvReserved: *void, ppunk: **IUnknown) -> HRESULT #c_call #foreign oleaut32;
+SetErrorInfo :: (dwReserved: u32, perrinfo: *IErrorInfo) -> HRESULT #c_call #foreign ole32;
+GetErrorInfo :: (dwReserved: u32, pperrinfo: **IErrorInfo) -> HRESULT #c_call #foreign ole32;
+CreateErrorInfo :: (pperrinfo: **ICreateErrorInfo) -> HRESULT #c_call #foreign ole32;
+GetRecordInfoFromTypeInfo :: (pTypeInfo: *ITypeInfo, ppRecInfo: **IRecordInfo) -> HRESULT #c_call #foreign oleaut32;
+GetRecordInfoFromGuids :: (rGuidTypeLib: *GUID, uVerMajor: u32, uVerMinor: u32, lcid: LCID, rGuidTypeInfo: *GUID, ppRecInfo: **IRecordInfo) -> HRESULT #c_call #foreign oleaut32;
+OaBuildVersion :: () -> u32 #c_call #foreign oleaut32;
+ClearCustData :: (pCustData: LPCUSTDATA) -> void #c_call #foreign oleaut32;
+
 IConnectionPoint :: struct {
     lpVtbl: *IConnectionPointVtbl #align 8;
 }
@@ -1270,7 +2588,311 @@ IConnectionPointContainerVtbl :: struct {
     FindConnectionPoint: (This: *IConnectionPointContainer, riid: *IID, ppCP: **IConnectionPoint) -> HRESULT #c_call;
 }
 
+IWbemClassObject :: struct {
+    lpVtbl: *IWbemClassObjectVtbl #align 8;
+}
+
+IWbemQualifierSet :: struct {
+    lpVtbl: *IWbemQualifierSetVtbl #align 8;
+}
+
+IWbemObjectSink :: struct {
+    lpVtbl: *IWbemObjectSinkVtbl #align 8;
+}
+
+IEnumWbemClassObject :: struct {
+    lpVtbl: *IEnumWbemClassObjectVtbl #align 8;
+}
+
+IWbemContext :: struct {
+    lpVtbl: *IWbemContextVtbl #align 8;
+}
+
+IWbemCallResult :: struct {
+    lpVtbl: *IWbemCallResultVtbl #align 8;
+}
+
+IWbemServices :: struct {
+    lpVtbl: *IWbemServicesVtbl #align 8;
+}
+
+CIMTYPE :: s32;
+
+IWbemClassObjectVtbl :: struct {
+    QueryInterface: (This: *IWbemClassObject, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IWbemClassObject) -> u32 #c_call;
+    Release: (This: *IWbemClassObject) -> u32 #c_call;
+    GetQualifierSet: (This: *IWbemClassObject, ppQualSet: **IWbemQualifierSet) -> HRESULT #c_call;
+    Get: (This: *IWbemClassObject, wszName: LPCWSTR, lFlags: s32, pVal: *VARIANT, pType: *CIMTYPE, plFlavor: *s32) -> HRESULT #c_call;
+    Put: (This: *IWbemClassObject, wszName: LPCWSTR, lFlags: s32, pVal: *VARIANT, Type: CIMTYPE) -> HRESULT #c_call;
+    Delete: (This: *IWbemClassObject, wszName: LPCWSTR) -> HRESULT #c_call;
+    GetNames: (This: *IWbemClassObject, wszQualifierName: LPCWSTR, lFlags: s32, pQualifierVal: *VARIANT, pNames: **SAFEARRAY) -> HRESULT #c_call;
+    BeginEnumeration: (This: *IWbemClassObject, lEnumFlags: s32) -> HRESULT #c_call;
+    Next: (This: *IWbemClassObject, lFlags: s32, strName: *BSTR, pVal: *VARIANT, pType: *CIMTYPE, plFlavor: *s32) -> HRESULT #c_call;
+    EndEnumeration: (This: *IWbemClassObject) -> HRESULT #c_call;
+    GetPropertyQualifierSet: (This: *IWbemClassObject, wszProperty: LPCWSTR, ppQualSet: **IWbemQualifierSet) -> HRESULT #c_call;
+    Clone: (This: *IWbemClassObject, ppCopy: **IWbemClassObject) -> HRESULT #c_call;
+    GetObjectText: (This: *IWbemClassObject, lFlags: s32, pstrObjectText: *BSTR) -> HRESULT #c_call;
+    SpawnDerivedClass: (This: *IWbemClassObject, lFlags: s32, ppNewClass: **IWbemClassObject) -> HRESULT #c_call;
+    SpawnInstance: (This: *IWbemClassObject, lFlags: s32, ppNewInstance: **IWbemClassObject) -> HRESULT #c_call;
+    CompareTo: (This: *IWbemClassObject, lFlags: s32, pCompareTo: *IWbemClassObject) -> HRESULT #c_call;
+    GetPropertyOrigin: (This: *IWbemClassObject, wszName: LPCWSTR, pstrClassName: *BSTR) -> HRESULT #c_call;
+    InheritsFrom: (This: *IWbemClassObject, strAncestor: LPCWSTR) -> HRESULT #c_call;
+    GetMethod: (This: *IWbemClassObject, wszName: LPCWSTR, lFlags: s32, ppInSignature: **IWbemClassObject, ppOutSignature: **IWbemClassObject) -> HRESULT #c_call;
+    PutMethod: (This: *IWbemClassObject, wszName: LPCWSTR, lFlags: s32, pInSignature: *IWbemClassObject, pOutSignature: *IWbemClassObject) -> HRESULT #c_call;
+    DeleteMethod: (This: *IWbemClassObject, wszName: LPCWSTR) -> HRESULT #c_call;
+    BeginMethodEnumeration: (This: *IWbemClassObject, lEnumFlags: s32) -> HRESULT #c_call;
+    NextMethod: (This: *IWbemClassObject, lFlags: s32, pstrName: *BSTR, ppInSignature: **IWbemClassObject, ppOutSignature: **IWbemClassObject) -> HRESULT #c_call;
+    EndMethodEnumeration: (This: *IWbemClassObject) -> HRESULT #c_call;
+    GetMethodQualifierSet: (This: *IWbemClassObject, wszMethod: LPCWSTR, ppQualSet: **IWbemQualifierSet) -> HRESULT #c_call;
+    GetMethodOrigin: (This: *IWbemClassObject, wszMethodName: LPCWSTR, pstrClassName: *BSTR) -> HRESULT #c_call;
+}
+
+IWbemQualifierSetVtbl :: struct {
+    QueryInterface: (This: *IWbemQualifierSet, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IWbemQualifierSet) -> u32 #c_call;
+    Release: (This: *IWbemQualifierSet) -> u32 #c_call;
+    Get: (This: *IWbemQualifierSet, wszName: LPCWSTR, lFlags: s32, pVal: *VARIANT, plFlavor: *s32) -> HRESULT #c_call;
+    Put: (This: *IWbemQualifierSet, wszName: LPCWSTR, pVal: *VARIANT, lFlavor: s32) -> HRESULT #c_call;
+    Delete: (This: *IWbemQualifierSet, wszName: LPCWSTR) -> HRESULT #c_call;
+    GetNames: (This: *IWbemQualifierSet, lFlags: s32, pNames: **SAFEARRAY) -> HRESULT #c_call;
+    BeginEnumeration: (This: *IWbemQualifierSet, lFlags: s32) -> HRESULT #c_call;
+    Next: (This: *IWbemQualifierSet, lFlags: s32, pstrName: *BSTR, pVal: *VARIANT, plFlavor: *s32) -> HRESULT #c_call;
+    EndEnumeration: (This: *IWbemQualifierSet) -> HRESULT #c_call;
+}
+
+IWbemObjectSinkVtbl :: struct {
+    QueryInterface: (This: *IWbemObjectSink, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IWbemObjectSink) -> u32 #c_call;
+    Release: (This: *IWbemObjectSink) -> u32 #c_call;
+    Indicate: (This: *IWbemObjectSink, lObjectCount: s32, apObjArray: **IWbemClassObject) -> HRESULT #c_call;
+    SetStatus: (This: *IWbemObjectSink, lFlags: s32, hResult: HRESULT, strParam: BSTR, pObjParam: *IWbemClassObject) -> HRESULT #c_call;
+}
+
+IEnumWbemClassObjectVtbl :: struct {
+    QueryInterface: (This: *IEnumWbemClassObject, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IEnumWbemClassObject) -> u32 #c_call;
+    Release: (This: *IEnumWbemClassObject) -> u32 #c_call;
+    Reset: (This: *IEnumWbemClassObject) -> HRESULT #c_call;
+    Next: (This: *IEnumWbemClassObject, lTimeout: s32, uCount: u32, apObjects: **IWbemClassObject, puReturned: *u32) -> HRESULT #c_call;
+    NextAsync: (This: *IEnumWbemClassObject, uCount: u32, pSink: *IWbemObjectSink) -> HRESULT #c_call;
+    Clone: (This: *IEnumWbemClassObject, ppEnum: **IEnumWbemClassObject) -> HRESULT #c_call;
+    Skip: (This: *IEnumWbemClassObject, lTimeout: s32, nCount: u32) -> HRESULT #c_call;
+}
+
+IWbemContextVtbl :: struct {
+    QueryInterface: (This: *IWbemContext, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IWbemContext) -> u32 #c_call;
+    Release: (This: *IWbemContext) -> u32 #c_call;
+    Clone: (This: *IWbemContext, ppNewCopy: **IWbemContext) -> HRESULT #c_call;
+    GetNames: (This: *IWbemContext, lFlags: s32, pNames: **SAFEARRAY) -> HRESULT #c_call;
+    BeginEnumeration: (This: *IWbemContext, lFlags: s32) -> HRESULT #c_call;
+    Next: (This: *IWbemContext, lFlags: s32, pstrName: *BSTR, pValue: *VARIANT) -> HRESULT #c_call;
+    EndEnumeration: (This: *IWbemContext) -> HRESULT #c_call;
+    SetValue: (This: *IWbemContext, wszName: LPCWSTR, lFlags: s32, pValue: *VARIANT) -> HRESULT #c_call;
+    GetValue: (This: *IWbemContext, wszName: LPCWSTR, lFlags: s32, pValue: *VARIANT) -> HRESULT #c_call;
+    DeleteValue: (This: *IWbemContext, wszName: LPCWSTR, lFlags: s32) -> HRESULT #c_call;
+    DeleteAll: (This: *IWbemContext) -> HRESULT #c_call;
+}
+
+IWbemCallResultVtbl :: struct {
+    QueryInterface: (This: *IWbemCallResult, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IWbemCallResult) -> u32 #c_call;
+    Release: (This: *IWbemCallResult) -> u32 #c_call;
+    GetResultObject: (This: *IWbemCallResult, lTimeout: s32, ppResultObject: **IWbemClassObject) -> HRESULT #c_call;
+    GetResultString: (This: *IWbemCallResult, lTimeout: s32, pstrResultString: *BSTR) -> HRESULT #c_call;
+    GetResultServices: (This: *IWbemCallResult, lTimeout: s32, ppServices: **IWbemServices) -> HRESULT #c_call;
+    GetCallStatus: (This: *IWbemCallResult, lTimeout: s32, plStatus: *s32) -> HRESULT #c_call;
+}
+
+IWbemServicesVtbl :: struct {
+    QueryInterface: (This: *IWbemServices, riid: *IID, ppvObject: **void) -> HRESULT #c_call #align 8;
+    AddRef: (This: *IWbemServices) -> u32 #c_call;
+    Release: (This: *IWbemServices) -> u32 #c_call;
+    OpenNamespace: (This: *IWbemServices, strNamespace: BSTR, lFlags: s32, pCtx: *IWbemContext, ppWorkingNamespace: **IWbemServices, ppResult: **IWbemCallResult) -> HRESULT #c_call;
+    CancelAsyncCall: (This: *IWbemServices, pSink: *IWbemObjectSink) -> HRESULT #c_call;
+    QueryObjectSink: (This: *IWbemServices, lFlags: s32, ppResponseHandler: **IWbemObjectSink) -> HRESULT #c_call;
+    GetObjectA: (This: *IWbemServices, strObjectPath: BSTR, lFlags: s32, pCtx: *IWbemContext, ppObject: **IWbemClassObject, ppCallResult: **IWbemCallResult) -> HRESULT #c_call;
+    GetObjectAsync: (This: *IWbemServices, strObjectPath: BSTR, lFlags: s32, pCtx: *IWbemContext, pResponseHandler: *IWbemObjectSink) -> HRESULT #c_call;
+    PutClass: (This: *IWbemServices, pObject: *IWbemClassObject, lFlags: s32, pCtx: *IWbemContext, ppCallResult: **IWbemCallResult) -> HRESULT #c_call;
+    PutClassAsync: (This: *IWbemServices, pObject: *IWbemClassObject, lFlags: s32, pCtx: *IWbemContext, pResponseHandler: *IWbemObjectSink) -> HRESULT #c_call;
+    DeleteClass: (This: *IWbemServices, strClass: BSTR, lFlags: s32, pCtx: *IWbemContext, ppCallResult: **IWbemCallResult) -> HRESULT #c_call;
+    DeleteClassAsync: (This: *IWbemServices, strClass: BSTR, lFlags: s32, pCtx: *IWbemContext, pResponseHandler: *IWbemObjectSink) -> HRESULT #c_call;
+    CreateClassEnum: (This: *IWbemServices, strSuperclass: BSTR, lFlags: s32, pCtx: *IWbemContext, ppEnum: **IEnumWbemClassObject) -> HRESULT #c_call;
+    CreateClassEnumAsync: (This: *IWbemServices, strSuperclass: BSTR, lFlags: s32, pCtx: *IWbemContext, pResponseHandler: *IWbemObjectSink) -> HRESULT #c_call;
+    PutInstance: (This: *IWbemServices, pInst: *IWbemClassObject, lFlags: s32, pCtx: *IWbemContext, ppCallResult: **IWbemCallResult) -> HRESULT #c_call;
+    PutInstanceAsync: (This: *IWbemServices, pInst: *IWbemClassObject, lFlags: s32, pCtx: *IWbemContext, pResponseHandler: *IWbemObjectSink) -> HRESULT #c_call;
+    DeleteInstance: (This: *IWbemServices, strObjectPath: BSTR, lFlags: s32, pCtx: *IWbemContext, ppCallResult: **IWbemCallResult) -> HRESULT #c_call;
+    DeleteInstanceAsync: (This: *IWbemServices, strObjectPath: BSTR, lFlags: s32, pCtx: *IWbemContext, pResponseHandler: *IWbemObjectSink) -> HRESULT #c_call;
+    CreateInstanceEnum: (This: *IWbemServices, strFilter: BSTR, lFlags: s32, pCtx: *IWbemContext, ppEnum: **IEnumWbemClassObject) -> HRESULT #c_call;
+    CreateInstanceEnumAsync: (This: *IWbemServices, strFilter: BSTR, lFlags: s32, pCtx: *IWbemContext, pResponseHandler: *IWbemObjectSink) -> HRESULT #c_call;
+    ExecQuery: (This: *IWbemServices, strQueryLanguage: BSTR, strQuery: BSTR, lFlags: s32, pCtx: *IWbemContext, ppEnum: **IEnumWbemClassObject) -> HRESULT #c_call;
+    ExecQueryAsync: (This: *IWbemServices, strQueryLanguage: BSTR, strQuery: BSTR, lFlags: s32, pCtx: *IWbemContext, pResponseHandler: *IWbemObjectSink) -> HRESULT #c_call;
+    ExecNotificationQuery: (This: *IWbemServices, strQueryLanguage: BSTR, strQuery: BSTR, lFlags: s32, pCtx: *IWbemContext, ppEnum: **IEnumWbemClassObject) -> HRESULT #c_call;
+    ExecNotificationQueryAsync: (This: *IWbemServices, strQueryLanguage: BSTR, strQuery: BSTR, lFlags: s32, pCtx: *IWbemContext, pResponseHandler: *IWbemObjectSink) -> HRESULT #c_call;
+    ExecMethod: (This: *IWbemServices, strObjectPath: BSTR, strMethodName: BSTR, lFlags: s32, pCtx: *IWbemContext, pInParams: *IWbemClassObject, ppOutParams: **IWbemClassObject, ppCallResult: **IWbemCallResult) -> HRESULT #c_call;
+    ExecMethodAsync: (This: *IWbemServices, strObjectPath: BSTR, strMethodName: BSTR, lFlags: s32, pCtx: *IWbemContext, pInParams: *IWbemClassObject, pResponseHandler: *IWbemObjectSink) -> HRESULT #c_call;
+}
+
+LoadUserProfileA :: (hToken: HANDLE, lpProfileInfo: LPPROFILEINFOA) -> WINBOOL #c_call #foreign userenv;
+LoadUserProfileW :: (hToken: HANDLE, lpProfileInfo: LPPROFILEINFOW) -> WINBOOL #c_call #foreign userenv;
+UnloadUserProfile :: (hToken: HANDLE, hProfile: HANDLE) -> WINBOOL #c_call #foreign userenv;
+GetProfilesDirectoryA :: (lpProfileDir: LPSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
+GetProfilesDirectoryW :: (lpProfileDir: LPWSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
+GetProfileType :: (dwFlags: *u32) -> WINBOOL #c_call #foreign userenv;
+DeleteProfileA :: (lpSidString: LPCSTR, lpProfilePath: LPCSTR = null, lpComputerName: LPCSTR = null) -> WINBOOL #c_call #foreign userenv;
+DeleteProfileW :: (lpSidString: LPCWSTR, lpProfilePath: LPCWSTR = null, lpComputerName: LPCWSTR = null) -> WINBOOL #c_call #foreign userenv;
+GetDefaultUserProfileDirectoryA :: (lpProfileDir: LPSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
+GetDefaultUserProfileDirectoryW :: (lpProfileDir: LPWSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
+GetAllUsersProfileDirectoryA :: (lpProfileDir: LPSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
+GetAllUsersProfileDirectoryW :: (lpProfileDir: LPWSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
+GetUserProfileDirectoryA :: (hToken: HANDLE, lpProfileDir: LPSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
+GetUserProfileDirectoryW :: (hToken: HANDLE, lpProfileDir: LPWSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
+CreateEnvironmentBlock :: (lpEnvironment: *LPVOID, hToken: HANDLE = null, bInherit: WINBOOL) -> WINBOOL #c_call #foreign userenv;
+DestroyEnvironmentBlock :: (lpEnvironment: LPVOID) -> WINBOOL #c_call #foreign userenv;
+ExpandEnvironmentStringsForUserA :: (hToken: HANDLE = null, lpSrc: LPCSTR, lpDest: LPSTR, dwSize: u32) -> WINBOOL #c_call #foreign userenv;
+ExpandEnvironmentStringsForUserW :: (hToken: HANDLE = null, lpSrc: LPCWSTR, lpDest: LPWSTR, dwSize: u32) -> WINBOOL #c_call #foreign userenv;
+RefreshPolicy :: (bMachine: WINBOOL) -> WINBOOL #c_call #foreign userenv;
+RefreshPolicyEx :: (bMachine: WINBOOL, dwOptions: u32) -> WINBOOL #c_call #foreign userenv;
+EnterCriticalPolicySection :: (bMachine: WINBOOL) -> HANDLE #c_call #foreign userenv;
+LeaveCriticalPolicySection :: (hSection: HANDLE) -> WINBOOL #c_call #foreign userenv;
+RegisterGPNotification :: (hEvent: HANDLE, bMachine: WINBOOL) -> WINBOOL #c_call #foreign userenv;
+UnregisterGPNotification :: (hEvent: HANDLE) -> WINBOOL #c_call #foreign userenv;
+CreateProfile :: (pszUserSid: LPCWSTR, pszUserName: LPCWSTR, pszProfilePath: LPWSTR, cchProfilePath: u32) -> HRESULT #c_call #foreign userenv;
+
+using _GPO_LINK :: enum u32 {
+    GPLinkUnknown :: cast(u32) (0);
+    GPLinkMachine :: cast(u32) (1);
+    GPLinkSite :: cast(u32) (2);
+    GPLinkDomain :: cast(u32) (3);
+    GPLinkOrganizationalUnit :: cast(u32) (4);
+}
+
+GPO_LINK :: _GPO_LINK;
+PGPO_LINK :: *_GPO_LINK;
+
+_GROUP_POLICY_OBJECTA :: struct {
+    dwOptions: u32 #align 8;
+    dwVersion: u32;
+    lpDSPath: LPSTR;
+    lpFileSysPath: LPSTR;
+    lpDisplayName: LPSTR;
+    szGPOName: [50] u8;
+    GPOLink: GPO_LINK;
+    lParam: LPARAM;
+    pNext: *_GROUP_POLICY_OBJECTA;
+    pPrev: *_GROUP_POLICY_OBJECTA;
+    lpExtensions: LPSTR;
+    lParam2: LPARAM;
+    lpLink: LPSTR;
+}
+
+GROUP_POLICY_OBJECTA :: _GROUP_POLICY_OBJECTA;
+PGROUP_POLICY_OBJECTA :: *_GROUP_POLICY_OBJECTA;
+
+_GROUP_POLICY_OBJECTW :: struct {
+    dwOptions: u32 #align 8;
+    dwVersion: u32;
+    lpDSPath: LPWSTR;
+    lpFileSysPath: LPWSTR;
+    lpDisplayName: LPWSTR;
+    szGPOName: [50] u16;
+    GPOLink: GPO_LINK;
+    lParam: LPARAM;
+    pNext: *_GROUP_POLICY_OBJECTW;
+    pPrev: *_GROUP_POLICY_OBJECTW;
+    lpExtensions: LPWSTR;
+    lParam2: LPARAM;
+    lpLink: LPWSTR;
+}
+
+GROUP_POLICY_OBJECTW :: _GROUP_POLICY_OBJECTW;
+PGROUP_POLICY_OBJECTW :: *_GROUP_POLICY_OBJECTW;
+GROUP_POLICY_OBJECT :: GROUP_POLICY_OBJECTA;
+PGROUP_POLICY_OBJECT :: PGROUP_POLICY_OBJECTA;
+GetGPOListA :: (hToken: HANDLE = null, lpName: LPCSTR = null, lpHostName: LPCSTR = null, lpComputerName: LPCSTR = null, dwFlags: u32, pGPOList: *PGROUP_POLICY_OBJECTA) -> WINBOOL #c_call #foreign userenv;
+GetGPOListW :: (hToken: HANDLE = null, lpName: LPCWSTR = null, lpHostName: LPCWSTR = null, lpComputerName: LPCWSTR = null, dwFlags: u32, pGPOList: *PGROUP_POLICY_OBJECTW) -> WINBOOL #c_call #foreign userenv;
+FreeGPOListA :: (pGPOList: PGROUP_POLICY_OBJECTA) -> WINBOOL #c_call #foreign userenv;
+FreeGPOListW :: (pGPOList: PGROUP_POLICY_OBJECTW) -> WINBOOL #c_call #foreign userenv;
+GetAppliedGPOListA :: (dwFlags: u32, pMachineName: LPCSTR = null, pSidUser: PSID = null, pGuidExtension: *GUID, ppGPOList: *PGROUP_POLICY_OBJECTA) -> u32 #c_call #foreign userenv;
+GetAppliedGPOListW :: (dwFlags: u32, pMachineName: LPCWSTR = null, pSidUser: PSID = null, pGuidExtension: *GUID, ppGPOList: *PGROUP_POLICY_OBJECTW) -> u32 #c_call #foreign userenv;
+ASYNCCOMPLETIONHANDLE :: u64;
+PFNSTATUSMESSAGECALLBACK :: #type (bVerbose: WINBOOL, lpMessage: LPWSTR) -> u32 #c_call;
+PFNPROCESSGROUPPOLICY :: #type (dwFlags: u32, hToken: HANDLE, hKeyRoot: HKEY, pDeletedGPOList: PGROUP_POLICY_OBJECT, pChangedGPOList: PGROUP_POLICY_OBJECT, pHandle: ASYNCCOMPLETIONHANDLE, pbAbort: *WINBOOL, pStatusCallback: PFNSTATUSMESSAGECALLBACK) -> u32 #c_call;
+PFNPROCESSGROUPPOLICYEX :: #type (dwFlags: u32, hToken: HANDLE, hKeyRoot: HKEY, pDeletedGPOList: PGROUP_POLICY_OBJECT, pChangedGPOList: PGROUP_POLICY_OBJECT, pHandle: ASYNCCOMPLETIONHANDLE, pbAbort: *WINBOOL, pStatusCallback: PFNSTATUSMESSAGECALLBACK, pWbemServices: *IWbemServices, pRsopStatus: *HRESULT) -> u32 #c_call;
+PRSOPTOKEN :: PVOID;
+
+_RSOP_TARGET :: struct {
+    pwszAccountName: *u16 #align 8;
+    pwszNewSOM: *u16;
+    psaSecurityGroups: *SAFEARRAY;
+    pRsopToken: PRSOPTOKEN;
+    pGPOList: PGROUP_POLICY_OBJECT;
+    pWbemServices: *IWbemServices;
+}
+
+RSOP_TARGET :: _RSOP_TARGET;
+PRSOP_TARGET :: *_RSOP_TARGET;
+PFNGENERATEGROUPPOLICY :: #type (dwFlags: u32, pbAbort: *WINBOOL, pwszSite: *u16, pComputerTarget: PRSOP_TARGET, pUserTarget: PRSOP_TARGET) -> u32 #c_call;
+REFGPEXTENSIONID :: *GUID;
+ProcessGroupPolicyCompleted :: (extensionId: REFGPEXTENSIONID, pAsyncHandle: ASYNCCOMPLETIONHANDLE, dwStatus: u32) -> u32 #c_call #foreign userenv;
+ProcessGroupPolicyCompletedEx :: (extensionId: REFGPEXTENSIONID, pAsyncHandle: ASYNCCOMPLETIONHANDLE, dwStatus: u32, RsopStatus: HRESULT) -> u32 #c_call #foreign userenv;
+RsopAccessCheckByType :: (pSecurityDescriptor: PSECURITY_DESCRIPTOR, pPrincipalSelfSid: PSID = null, pRsopToken: PRSOPTOKEN, dwDesiredAccessMask: u32, pObjectTypeList: POBJECT_TYPE_LIST = null, ObjectTypeListLength: u32, pGenericMapping: PGENERIC_MAPPING, pPrivilegeSet: PPRIVILEGE_SET = null, pdwPrivilegeSetLength: LPDWORD = null, pdwGrantedAccessMask: LPDWORD, pbAccessStatus: LPBOOL) -> HRESULT #c_call #foreign userenv;
+RsopFileAccessCheck :: (pszFileName: LPWSTR, pRsopToken: PRSOPTOKEN, dwDesiredAccessMask: u32, pdwGrantedAccessMask: LPDWORD, pbAccessStatus: LPBOOL) -> HRESULT #c_call #foreign userenv;
+
+using _SETTINGSTATUS :: enum u32 {
+    RSOPUnspecified :: cast(u32) (0);
+    RSOPApplied :: cast(u32) (1);
+    RSOPIgnored :: cast(u32) (2);
+    RSOPFailed :: cast(u32) (3);
+    RSOPSubsettingFailed :: cast(u32) (4);
+}
+
+SETTINGSTATUS :: _SETTINGSTATUS;
+
+_POLICYSETTINGSTATUSINFO :: struct {
+    szKey: LPWSTR #align 8;
+    szEventSource: LPWSTR;
+    szEventLogName: LPWSTR;
+    dwEventID: u32;
+    dwErrorCode: u32;
+    status: SETTINGSTATUS;
+    timeLogged: SYSTEMTIME;
+}
+
+POLICYSETTINGSTATUSINFO :: _POLICYSETTINGSTATUSINFO;
+LPPOLICYSETTINGSTATUSINFO :: *_POLICYSETTINGSTATUSINFO;
+RsopSetPolicySettingStatus :: (dwFlags: u32, pServices: *IWbemServices, pSettingInstance: *IWbemClassObject, nInfo: u32, pStatus: *POLICYSETTINGSTATUSINFO) -> HRESULT #c_call #foreign userenv;
+RsopResetPolicySettingStatus :: (dwFlags: u32, pServices: *IWbemServices, pSettingInstance: *IWbemClassObject) -> HRESULT #c_call #foreign userenv;
+GenerateGPNotification :: (bMachine: WINBOOL, lpwszMgmtProduct: LPCWSTR, dwMgmtProductOptions: u32) -> u32 #c_call #foreign userenv;
+CreateAppContainerProfile :: (pszAppContainerName: PCWSTR, pszDisplayName: PCWSTR, pszDescription: PCWSTR, pCapabilities: PSID_AND_ATTRIBUTES = null, dwCapabilityCount: u32, ppSidAppContainerSid: *PSID) -> HRESULT #c_call #foreign userenv;
+DeleteAppContainerProfile :: (pszAppContainerName: PCWSTR) -> HRESULT #c_call #foreign userenv;
+GetAppContainerRegistryLocation :: (desiredAccess: REGSAM, phAppContainerKey: PHKEY) -> HRESULT #c_call #foreign userenv;
+GetAppContainerFolderPath :: (pszAppContainerSid: PCWSTR, ppszPath: *PWSTR) -> HRESULT #c_call #foreign userenv;
+DeriveAppContainerSidFromAppContainerName :: (pszAppContainerName: PCWSTR, ppsidAppContainerSid: *PSID) -> HRESULT #c_call #foreign userenv;
+
 #scope_file
+#assert(size_of(IRpcStubBuffer) == 8);
+#assert(align_of(IRpcStubBuffer) == 8);
+#assert(offset_of(IRpcStubBuffer, "lpVtbl") == 0);
+#assert(size_of(_COAUTHIDENTITY) == 48);
+#assert(align_of(_COAUTHIDENTITY) == 8);
+#assert(offset_of(_COAUTHIDENTITY, "User") == 0);
+#assert(offset_of(_COAUTHIDENTITY, "UserLength") == 8);
+#assert(offset_of(_COAUTHIDENTITY, "Domain") == 16);
+#assert(offset_of(_COAUTHIDENTITY, "DomainLength") == 24);
+#assert(offset_of(_COAUTHIDENTITY, "Password") == 32);
+#assert(offset_of(_COAUTHIDENTITY, "PasswordLength") == 40);
+#assert(offset_of(_COAUTHIDENTITY, "Flags") == 44);
+#assert(size_of(_COAUTHINFO) == 40);
+#assert(align_of(_COAUTHINFO) == 8);
+#assert(offset_of(_COAUTHINFO, "dwAuthnSvc") == 0);
+#assert(offset_of(_COAUTHINFO, "dwAuthzSvc") == 4);
+#assert(offset_of(_COAUTHINFO, "pwszServerPrincName") == 8);
+#assert(offset_of(_COAUTHINFO, "dwAuthnLevel") == 16);
+#assert(offset_of(_COAUTHINFO, "dwImpersonationLevel") == 20);
+#assert(offset_of(_COAUTHINFO, "pAuthIdentityData") == 24);
+#assert(offset_of(_COAUTHINFO, "dwCapabilities") == 32);
 #assert(size_of(_BYTE_BLOB) == 8);
 #assert(align_of(_BYTE_BLOB) == 4);
 #assert(offset_of(_BYTE_BLOB, "clSize") == 0);
@@ -1279,6 +2901,12 @@ IConnectionPointContainerVtbl :: struct {
 #assert(align_of(tagBLOB) == 8);
 #assert(offset_of(tagBLOB, "cbSize") == 0);
 #assert(offset_of(tagBLOB, "pBlobData") == 8);
+#assert(size_of(IMarshal) == 8);
+#assert(align_of(IMarshal) == 8);
+#assert(offset_of(IMarshal, "lpVtbl") == 0);
+#assert(size_of(IAgileReference) == 8);
+#assert(align_of(IAgileReference) == 8);
+#assert(offset_of(IAgileReference, "lpVtbl") == 0);
 #assert(size_of(IMalloc) == 8);
 #assert(align_of(IMalloc) == 8);
 #assert(offset_of(IMalloc, "lpVtbl") == 0);
@@ -1288,6 +2916,35 @@ IConnectionPointContainerVtbl :: struct {
 #assert(size_of(IStream) == 8);
 #assert(align_of(IStream) == 8);
 #assert(offset_of(IStream, "lpVtbl") == 0);
+#assert(size_of(IChannelHook) == 8);
+#assert(align_of(IChannelHook) == 8);
+#assert(offset_of(IChannelHook, "lpVtbl") == 0);
+#assert(size_of(ISurrogate) == 8);
+#assert(align_of(ISurrogate) == 8);
+#assert(offset_of(ISurrogate, "lpVtbl") == 0);
+#assert(size_of(_COSERVERINFO) == 32);
+#assert(align_of(_COSERVERINFO) == 8);
+#assert(offset_of(_COSERVERINFO, "dwReserved1") == 0);
+#assert(offset_of(_COSERVERINFO, "pwszName") == 8);
+#assert(offset_of(_COSERVERINFO, "pAuthInfo") == 16);
+#assert(offset_of(_COSERVERINFO, "dwReserved2") == 24);
+#assert(size_of(IMarshalVtbl) == 72);
+#assert(align_of(IMarshalVtbl) == 8);
+#assert(offset_of(IMarshalVtbl, "QueryInterface") == 0);
+#assert(offset_of(IMarshalVtbl, "AddRef") == 8);
+#assert(offset_of(IMarshalVtbl, "Release") == 16);
+#assert(offset_of(IMarshalVtbl, "GetUnmarshalClass") == 24);
+#assert(offset_of(IMarshalVtbl, "GetMarshalSizeMax") == 32);
+#assert(offset_of(IMarshalVtbl, "MarshalInterface") == 40);
+#assert(offset_of(IMarshalVtbl, "UnmarshalInterface") == 48);
+#assert(offset_of(IMarshalVtbl, "ReleaseMarshalData") == 56);
+#assert(offset_of(IMarshalVtbl, "DisconnectObject") == 64);
+#assert(size_of(IAgileReferenceVtbl) == 32);
+#assert(align_of(IAgileReferenceVtbl) == 8);
+#assert(offset_of(IAgileReferenceVtbl, "QueryInterface") == 0);
+#assert(offset_of(IAgileReferenceVtbl, "AddRef") == 8);
+#assert(offset_of(IAgileReferenceVtbl, "Release") == 16);
+#assert(offset_of(IAgileReferenceVtbl, "Resolve") == 24);
 #assert(size_of(IMallocVtbl) == 72);
 #assert(align_of(IMallocVtbl) == 8);
 #assert(offset_of(IMallocVtbl, "QueryInterface") == 0);
@@ -1299,6 +2956,11 @@ IConnectionPointContainerVtbl :: struct {
 #assert(offset_of(IMallocVtbl, "GetSize") == 48);
 #assert(offset_of(IMallocVtbl, "DidAlloc") == 56);
 #assert(offset_of(IMallocVtbl, "HeapMinimize") == 64);
+#assert(size_of(tagMULTI_QI) == 24);
+#assert(align_of(tagMULTI_QI) == 8);
+#assert(offset_of(tagMULTI_QI, "pIID") == 0);
+#assert(offset_of(tagMULTI_QI, "pItf") == 8);
+#assert(offset_of(tagMULTI_QI, "hr") == 16);
 #assert(size_of(IEnumStringVtbl) == 56);
 #assert(align_of(IEnumStringVtbl) == 8);
 #assert(offset_of(IEnumStringVtbl, "QueryInterface") == 0);
@@ -1337,8 +2999,74 @@ IConnectionPointContainerVtbl :: struct {
 #assert(offset_of(IStreamVtbl, "UnlockRegion") == 88);
 #assert(offset_of(IStreamVtbl, "Stat") == 96);
 #assert(offset_of(IStreamVtbl, "Clone") == 104);
+#assert(size_of(tagRPCOLEMESSAGE) == 80);
+#assert(align_of(tagRPCOLEMESSAGE) == 8);
+#assert(offset_of(tagRPCOLEMESSAGE, "reserved1") == 0);
+#assert(offset_of(tagRPCOLEMESSAGE, "dataRepresentation") == 8);
+#assert(offset_of(tagRPCOLEMESSAGE, "Buffer") == 16);
+#assert(offset_of(tagRPCOLEMESSAGE, "cbBuffer") == 24);
+#assert(offset_of(tagRPCOLEMESSAGE, "iMethod") == 28);
+#assert(offset_of(tagRPCOLEMESSAGE, "reserved2") == 32);
+#assert(offset_of(tagRPCOLEMESSAGE, "rpcFlags") == 72);
+#assert(size_of(IRpcChannelBufferVtbl) == 64);
+#assert(align_of(IRpcChannelBufferVtbl) == 8);
+#assert(offset_of(IRpcChannelBufferVtbl, "QueryInterface") == 0);
+#assert(offset_of(IRpcChannelBufferVtbl, "AddRef") == 8);
+#assert(offset_of(IRpcChannelBufferVtbl, "Release") == 16);
+#assert(offset_of(IRpcChannelBufferVtbl, "GetBuffer") == 24);
+#assert(offset_of(IRpcChannelBufferVtbl, "SendReceive") == 32);
+#assert(offset_of(IRpcChannelBufferVtbl, "FreeBuffer") == 40);
+#assert(offset_of(IRpcChannelBufferVtbl, "GetDestCtx") == 48);
+#assert(offset_of(IRpcChannelBufferVtbl, "IsConnected") == 56);
+#assert(size_of(IRpcChannelBuffer) == 8);
+#assert(align_of(IRpcChannelBuffer) == 8);
+#assert(offset_of(IRpcChannelBuffer, "lpVtbl") == 0);
+#assert(size_of(IRpcStubBufferVtbl) == 80);
+#assert(align_of(IRpcStubBufferVtbl) == 8);
+#assert(offset_of(IRpcStubBufferVtbl, "QueryInterface") == 0);
+#assert(offset_of(IRpcStubBufferVtbl, "AddRef") == 8);
+#assert(offset_of(IRpcStubBufferVtbl, "Release") == 16);
+#assert(offset_of(IRpcStubBufferVtbl, "Connect") == 24);
+#assert(offset_of(IRpcStubBufferVtbl, "Disconnect") == 32);
+#assert(offset_of(IRpcStubBufferVtbl, "Invoke") == 40);
+#assert(offset_of(IRpcStubBufferVtbl, "IsIIDSupported") == 48);
+#assert(offset_of(IRpcStubBufferVtbl, "CountRefs") == 56);
+#assert(offset_of(IRpcStubBufferVtbl, "DebugServerQueryInterface") == 64);
+#assert(offset_of(IRpcStubBufferVtbl, "DebugServerRelease") == 72);
+#assert(size_of(IChannelHookVtbl) == 72);
+#assert(align_of(IChannelHookVtbl) == 8);
+#assert(offset_of(IChannelHookVtbl, "QueryInterface") == 0);
+#assert(offset_of(IChannelHookVtbl, "AddRef") == 8);
+#assert(offset_of(IChannelHookVtbl, "Release") == 16);
+#assert(offset_of(IChannelHookVtbl, "ClientGetSize") == 24);
+#assert(offset_of(IChannelHookVtbl, "ClientFillBuffer") == 32);
+#assert(offset_of(IChannelHookVtbl, "ClientNotify") == 40);
+#assert(offset_of(IChannelHookVtbl, "ServerNotify") == 48);
+#assert(offset_of(IChannelHookVtbl, "ServerGetSize") == 56);
+#assert(offset_of(IChannelHookVtbl, "ServerFillBuffer") == 64);
+#assert(size_of(tagSOLE_AUTHENTICATION_SERVICE) == 24);
+#assert(align_of(tagSOLE_AUTHENTICATION_SERVICE) == 8);
+#assert(offset_of(tagSOLE_AUTHENTICATION_SERVICE, "dwAuthnSvc") == 0);
+#assert(offset_of(tagSOLE_AUTHENTICATION_SERVICE, "dwAuthzSvc") == 4);
+#assert(offset_of(tagSOLE_AUTHENTICATION_SERVICE, "pPrincipalName") == 8);
+#assert(offset_of(tagSOLE_AUTHENTICATION_SERVICE, "hr") == 16);
+#assert(size_of(ISurrogateVtbl) == 40);
+#assert(align_of(ISurrogateVtbl) == 8);
+#assert(offset_of(ISurrogateVtbl, "QueryInterface") == 0);
+#assert(offset_of(ISurrogateVtbl, "AddRef") == 8);
+#assert(offset_of(ISurrogateVtbl, "Release") == 16);
+#assert(offset_of(ISurrogateVtbl, "LoadDllServer") == 24);
+#assert(offset_of(ISurrogateVtbl, "FreeSurrogate") == 32);
+#assert(size_of(tagServerInformation) == 16);
+#assert(align_of(tagServerInformation) == 8);
+#assert(offset_of(tagServerInformation, "dwServerPid") == 0);
+#assert(offset_of(tagServerInformation, "dwServerTid") == 4);
+#assert(offset_of(tagServerInformation, "ui64ServerAddress") == 8);
 #assert(size_of(tagPROPVARIANT) == 24);
 #assert(align_of(tagPROPVARIANT) == 8);
+#assert(size_of(IMallocSpy) == 8);
+#assert(align_of(IMallocSpy) == 8);
+#assert(offset_of(IMallocSpy, "lpVtbl") == 0);
 #assert(size_of(IBindCtx) == 8);
 #assert(align_of(IBindCtx) == 8);
 #assert(offset_of(IBindCtx, "lpVtbl") == 0);
@@ -1357,6 +3085,9 @@ IConnectionPointContainerVtbl :: struct {
 #assert(size_of(IStorage) == 8);
 #assert(align_of(IStorage) == 8);
 #assert(offset_of(IStorage, "lpVtbl") == 0);
+#assert(size_of(ILockBytes) == 8);
+#assert(align_of(ILockBytes) == 8);
+#assert(offset_of(ILockBytes, "lpVtbl") == 0);
 #assert(size_of(IEnumFORMATETC) == 8);
 #assert(align_of(IEnumFORMATETC) == 8);
 #assert(offset_of(IEnumFORMATETC, "lpVtbl") == 0);
@@ -1369,6 +3100,18 @@ IConnectionPointContainerVtbl :: struct {
 #assert(size_of(IDataObject) == 8);
 #assert(align_of(IDataObject) == 8);
 #assert(offset_of(IDataObject, "lpVtbl") == 0);
+#assert(size_of(IDataAdviseHolder) == 8);
+#assert(align_of(IDataAdviseHolder) == 8);
+#assert(offset_of(IDataAdviseHolder, "lpVtbl") == 0);
+#assert(size_of(IMessageFilter) == 8);
+#assert(align_of(IMessageFilter) == 8);
+#assert(offset_of(IMessageFilter, "lpVtbl") == 0);
+#assert(size_of(IFillLockBytes) == 8);
+#assert(align_of(IFillLockBytes) == 8);
+#assert(offset_of(IFillLockBytes, "lpVtbl") == 0);
+#assert(size_of(IInitializeSpy) == 8);
+#assert(align_of(IInitializeSpy) == 8);
+#assert(offset_of(IInitializeSpy, "lpVtbl") == 0);
 #assert(size_of(tagCY) == 8);
 #assert(align_of(tagCY) == 8);
 #assert(offset_of(tagCY, "int64") == 0);
@@ -1389,6 +3132,49 @@ IConnectionPointContainerVtbl :: struct {
 #assert(align_of(_tagpropertykey) == 4);
 #assert(offset_of(_tagpropertykey, "fmtid") == 0);
 #assert(offset_of(_tagpropertykey, "pid") == 16);
+#assert(size_of(tagCSPLATFORM) == 16);
+#assert(align_of(tagCSPLATFORM) == 4);
+#assert(offset_of(tagCSPLATFORM, "dwPlatformId") == 0);
+#assert(offset_of(tagCSPLATFORM, "dwVersionHi") == 4);
+#assert(offset_of(tagCSPLATFORM, "dwVersionLo") == 8);
+#assert(offset_of(tagCSPLATFORM, "dwProcessorArch") == 12);
+#assert(size_of(tagQUERYCONTEXT) == 32);
+#assert(align_of(tagQUERYCONTEXT) == 4);
+#assert(offset_of(tagQUERYCONTEXT, "dwContext") == 0);
+#assert(offset_of(tagQUERYCONTEXT, "Platform") == 4);
+#assert(offset_of(tagQUERYCONTEXT, "Locale") == 20);
+#assert(offset_of(tagQUERYCONTEXT, "dwVersionHi") == 24);
+#assert(offset_of(tagQUERYCONTEXT, "dwVersionLo") == 28);
+#assert(size_of(__WIDL_wtypes_generated_name_0000000B) == 40);
+#assert(align_of(__WIDL_wtypes_generated_name_0000000B) == 8);
+#assert(offset_of(__WIDL_wtypes_generated_name_0000000B, "tyspec") == 0);
+#assert(offset_of(__WIDL_wtypes_generated_name_0000000B, "tagged_union") == 8);
+#assert(size_of(__WIDL_wtypes_generated_name_0000000B.__WIDL_wtypes_generated_name_0000000A) == 32);
+#assert(align_of(__WIDL_wtypes_generated_name_0000000B.__WIDL_wtypes_generated_name_0000000A) == 8);
+#assert(offset_of(__WIDL_wtypes_generated_name_0000000B.__WIDL_wtypes_generated_name_0000000A, "clsid") == 0);
+#assert(offset_of(__WIDL_wtypes_generated_name_0000000B.__WIDL_wtypes_generated_name_0000000A, "pFileExt") == 0);
+#assert(offset_of(__WIDL_wtypes_generated_name_0000000B.__WIDL_wtypes_generated_name_0000000A, "pMimeType") == 0);
+#assert(offset_of(__WIDL_wtypes_generated_name_0000000B.__WIDL_wtypes_generated_name_0000000A, "pProgId") == 0);
+#assert(offset_of(__WIDL_wtypes_generated_name_0000000B.__WIDL_wtypes_generated_name_0000000A, "pFileName") == 0);
+#assert(offset_of(__WIDL_wtypes_generated_name_0000000B.__WIDL_wtypes_generated_name_0000000A, "ByName") == 0);
+#assert(offset_of(__WIDL_wtypes_generated_name_0000000B.__WIDL_wtypes_generated_name_0000000A, "ByObjectId") == 0);
+#assert(size_of(IMallocSpyVtbl) == 120);
+#assert(align_of(IMallocSpyVtbl) == 8);
+#assert(offset_of(IMallocSpyVtbl, "QueryInterface") == 0);
+#assert(offset_of(IMallocSpyVtbl, "AddRef") == 8);
+#assert(offset_of(IMallocSpyVtbl, "Release") == 16);
+#assert(offset_of(IMallocSpyVtbl, "PreAlloc") == 24);
+#assert(offset_of(IMallocSpyVtbl, "PostAlloc") == 32);
+#assert(offset_of(IMallocSpyVtbl, "PreFree") == 40);
+#assert(offset_of(IMallocSpyVtbl, "PostFree") == 48);
+#assert(offset_of(IMallocSpyVtbl, "PreRealloc") == 56);
+#assert(offset_of(IMallocSpyVtbl, "PostRealloc") == 64);
+#assert(offset_of(IMallocSpyVtbl, "PreGetSize") == 72);
+#assert(offset_of(IMallocSpyVtbl, "PostGetSize") == 80);
+#assert(offset_of(IMallocSpyVtbl, "PreDidAlloc") == 88);
+#assert(offset_of(IMallocSpyVtbl, "PostDidAlloc") == 96);
+#assert(offset_of(IMallocSpyVtbl, "PreHeapMinimize") == 104);
+#assert(offset_of(IMallocSpyVtbl, "PostHeapMinimize") == 112);
 #assert(size_of(tagBIND_OPTS) == 16);
 #assert(align_of(tagBIND_OPTS) == 4);
 #assert(offset_of(tagBIND_OPTS, "cbStruct") == 0);
@@ -1485,6 +3271,18 @@ IConnectionPointContainerVtbl :: struct {
 #assert(offset_of(IStorageVtbl, "SetClass") == 120);
 #assert(offset_of(IStorageVtbl, "SetStateBits") == 128);
 #assert(offset_of(IStorageVtbl, "Stat") == 136);
+#assert(size_of(ILockBytesVtbl) == 80);
+#assert(align_of(ILockBytesVtbl) == 8);
+#assert(offset_of(ILockBytesVtbl, "QueryInterface") == 0);
+#assert(offset_of(ILockBytesVtbl, "AddRef") == 8);
+#assert(offset_of(ILockBytesVtbl, "Release") == 16);
+#assert(offset_of(ILockBytesVtbl, "ReadAt") == 24);
+#assert(offset_of(ILockBytesVtbl, "WriteAt") == 32);
+#assert(offset_of(ILockBytesVtbl, "Flush") == 40);
+#assert(offset_of(ILockBytesVtbl, "SetSize") == 48);
+#assert(offset_of(ILockBytesVtbl, "LockRegion") == 56);
+#assert(offset_of(ILockBytesVtbl, "UnlockRegion") == 64);
+#assert(offset_of(ILockBytesVtbl, "Stat") == 72);
 #assert(size_of(tagDVTARGETDEVICE) == 16);
 #assert(align_of(tagDVTARGETDEVICE) == 4);
 #assert(offset_of(tagDVTARGETDEVICE, "tdSize") == 0);
@@ -1552,6 +3350,58 @@ IConnectionPointContainerVtbl :: struct {
 #assert(offset_of(IDataObjectVtbl, "DAdvise") == 72);
 #assert(offset_of(IDataObjectVtbl, "DUnadvise") == 80);
 #assert(offset_of(IDataObjectVtbl, "EnumDAdvise") == 88);
+#assert(size_of(IDataAdviseHolderVtbl) == 56);
+#assert(align_of(IDataAdviseHolderVtbl) == 8);
+#assert(offset_of(IDataAdviseHolderVtbl, "QueryInterface") == 0);
+#assert(offset_of(IDataAdviseHolderVtbl, "AddRef") == 8);
+#assert(offset_of(IDataAdviseHolderVtbl, "Release") == 16);
+#assert(offset_of(IDataAdviseHolderVtbl, "Advise") == 24);
+#assert(offset_of(IDataAdviseHolderVtbl, "Unadvise") == 32);
+#assert(offset_of(IDataAdviseHolderVtbl, "EnumAdvise") == 40);
+#assert(offset_of(IDataAdviseHolderVtbl, "SendOnDataChange") == 48);
+#assert(size_of(tagINTERFACEINFO) == 32);
+#assert(align_of(tagINTERFACEINFO) == 8);
+#assert(offset_of(tagINTERFACEINFO, "pUnk") == 0);
+#assert(offset_of(tagINTERFACEINFO, "iid") == 8);
+#assert(offset_of(tagINTERFACEINFO, "wMethod") == 24);
+#assert(size_of(IMessageFilterVtbl) == 48);
+#assert(align_of(IMessageFilterVtbl) == 8);
+#assert(offset_of(IMessageFilterVtbl, "QueryInterface") == 0);
+#assert(offset_of(IMessageFilterVtbl, "AddRef") == 8);
+#assert(offset_of(IMessageFilterVtbl, "Release") == 16);
+#assert(offset_of(IMessageFilterVtbl, "HandleInComingCall") == 24);
+#assert(offset_of(IMessageFilterVtbl, "RetryRejectedCall") == 32);
+#assert(offset_of(IMessageFilterVtbl, "MessagePending") == 40);
+#assert(size_of(IFillLockBytesVtbl) == 56);
+#assert(align_of(IFillLockBytesVtbl) == 8);
+#assert(offset_of(IFillLockBytesVtbl, "QueryInterface") == 0);
+#assert(offset_of(IFillLockBytesVtbl, "AddRef") == 8);
+#assert(offset_of(IFillLockBytesVtbl, "Release") == 16);
+#assert(offset_of(IFillLockBytesVtbl, "FillAppend") == 24);
+#assert(offset_of(IFillLockBytesVtbl, "FillAt") == 32);
+#assert(offset_of(IFillLockBytesVtbl, "SetFillSize") == 40);
+#assert(offset_of(IFillLockBytesVtbl, "Terminate") == 48);
+#assert(size_of(IInitializeSpyVtbl) == 56);
+#assert(align_of(IInitializeSpyVtbl) == 8);
+#assert(offset_of(IInitializeSpyVtbl, "QueryInterface") == 0);
+#assert(offset_of(IInitializeSpyVtbl, "AddRef") == 8);
+#assert(offset_of(IInitializeSpyVtbl, "Release") == 16);
+#assert(offset_of(IInitializeSpyVtbl, "PreInitialize") == 24);
+#assert(offset_of(IInitializeSpyVtbl, "PostInitialize") == 32);
+#assert(offset_of(IInitializeSpyVtbl, "PreUninitialize") == 40);
+#assert(offset_of(IInitializeSpyVtbl, "PostUninitialize") == 48);
+#assert(size_of(tagSTGOPTIONS) == 16);
+#assert(align_of(tagSTGOPTIONS) == 8);
+#assert(offset_of(tagSTGOPTIONS, "usVersion") == 0);
+#assert(offset_of(tagSTGOPTIONS, "reserved") == 2);
+#assert(offset_of(tagSTGOPTIONS, "ulSectorSize") == 4);
+#assert(offset_of(tagSTGOPTIONS, "pwcsTemplateFile") == 8);
+#assert(size_of(IBinding) == 8);
+#assert(align_of(IBinding) == 8);
+#assert(offset_of(IBinding, "lpVtbl") == 0);
+#assert(size_of(IBindStatusCallback) == 8);
+#assert(align_of(IBindStatusCallback) == 8);
+#assert(offset_of(IBindStatusCallback, "lpVtbl") == 0);
 #assert(size_of(IDropSource) == 8);
 #assert(align_of(IDropSource) == 8);
 #assert(offset_of(IDropSource, "lpVtbl") == 0);
@@ -1577,6 +3427,15 @@ IConnectionPointContainerVtbl :: struct {
 #assert(offset_of(IDropTargetVtbl, "DragOver") == 32);
 #assert(offset_of(IDropTargetVtbl, "DragLeave") == 40);
 #assert(offset_of(IDropTargetVtbl, "Drop") == 48);
+#assert(size_of(ICreateTypeInfo) == 8);
+#assert(align_of(ICreateTypeInfo) == 8);
+#assert(offset_of(ICreateTypeInfo, "lpVtbl") == 0);
+#assert(size_of(ICreateTypeLib) == 8);
+#assert(align_of(ICreateTypeLib) == 8);
+#assert(offset_of(ICreateTypeLib, "lpVtbl") == 0);
+#assert(size_of(ICreateTypeLib2) == 8);
+#assert(align_of(ICreateTypeLib2) == 8);
+#assert(offset_of(ICreateTypeLib2, "lpVtbl") == 0);
 #assert(size_of(IDispatch) == 8);
 #assert(align_of(IDispatch) == 8);
 #assert(offset_of(IDispatch, "lpVtbl") == 0);
@@ -1589,6 +3448,12 @@ IConnectionPointContainerVtbl :: struct {
 #assert(size_of(ITypeLib) == 8);
 #assert(align_of(ITypeLib) == 8);
 #assert(offset_of(ITypeLib, "lpVtbl") == 0);
+#assert(size_of(IErrorInfo) == 8);
+#assert(align_of(IErrorInfo) == 8);
+#assert(offset_of(IErrorInfo, "lpVtbl") == 0);
+#assert(size_of(ICreateErrorInfo) == 8);
+#assert(align_of(ICreateErrorInfo) == 8);
+#assert(offset_of(ICreateErrorInfo, "lpVtbl") == 0);
 #assert(size_of(IRecordInfo) == 8);
 #assert(align_of(IRecordInfo) == 8);
 #assert(offset_of(IRecordInfo, "lpVtbl") == 0);
@@ -1687,6 +3552,76 @@ IConnectionPointContainerVtbl :: struct {
 #assert(offset_of(tagVARDESC, "elemdescVar") == 24);
 #assert(offset_of(tagVARDESC, "wVarFlags") == 56);
 #assert(offset_of(tagVARDESC, "varkind") == 60);
+#assert(size_of(tagCUSTDATAITEM) == 40);
+#assert(align_of(tagCUSTDATAITEM) == 8);
+#assert(offset_of(tagCUSTDATAITEM, "guid") == 0);
+#assert(offset_of(tagCUSTDATAITEM, "varValue") == 16);
+#assert(size_of(tagCUSTDATA) == 16);
+#assert(align_of(tagCUSTDATA) == 8);
+#assert(offset_of(tagCUSTDATA, "cCustData") == 0);
+#assert(offset_of(tagCUSTDATA, "prgCustData") == 8);
+#assert(size_of(ICreateTypeInfoVtbl) == 208);
+#assert(align_of(ICreateTypeInfoVtbl) == 8);
+#assert(offset_of(ICreateTypeInfoVtbl, "QueryInterface") == 0);
+#assert(offset_of(ICreateTypeInfoVtbl, "AddRef") == 8);
+#assert(offset_of(ICreateTypeInfoVtbl, "Release") == 16);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetGuid") == 24);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetTypeFlags") == 32);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetDocString") == 40);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetHelpContext") == 48);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetVersion") == 56);
+#assert(offset_of(ICreateTypeInfoVtbl, "AddRefTypeInfo") == 64);
+#assert(offset_of(ICreateTypeInfoVtbl, "AddFuncDesc") == 72);
+#assert(offset_of(ICreateTypeInfoVtbl, "AddImplType") == 80);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetImplTypeFlags") == 88);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetAlignment") == 96);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetSchema") == 104);
+#assert(offset_of(ICreateTypeInfoVtbl, "AddVarDesc") == 112);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetFuncAndParamNames") == 120);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetVarName") == 128);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetTypeDescAlias") == 136);
+#assert(offset_of(ICreateTypeInfoVtbl, "DefineFuncAsDllEntry") == 144);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetFuncDocString") == 152);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetVarDocString") == 160);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetFuncHelpContext") == 168);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetVarHelpContext") == 176);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetMops") == 184);
+#assert(offset_of(ICreateTypeInfoVtbl, "SetTypeIdldesc") == 192);
+#assert(offset_of(ICreateTypeInfoVtbl, "LayOut") == 200);
+#assert(size_of(ICreateTypeLibVtbl) == 104);
+#assert(align_of(ICreateTypeLibVtbl) == 8);
+#assert(offset_of(ICreateTypeLibVtbl, "QueryInterface") == 0);
+#assert(offset_of(ICreateTypeLibVtbl, "AddRef") == 8);
+#assert(offset_of(ICreateTypeLibVtbl, "Release") == 16);
+#assert(offset_of(ICreateTypeLibVtbl, "CreateTypeInfo") == 24);
+#assert(offset_of(ICreateTypeLibVtbl, "SetName") == 32);
+#assert(offset_of(ICreateTypeLibVtbl, "SetVersion") == 40);
+#assert(offset_of(ICreateTypeLibVtbl, "SetGuid") == 48);
+#assert(offset_of(ICreateTypeLibVtbl, "SetDocString") == 56);
+#assert(offset_of(ICreateTypeLibVtbl, "SetHelpFileName") == 64);
+#assert(offset_of(ICreateTypeLibVtbl, "SetHelpContext") == 72);
+#assert(offset_of(ICreateTypeLibVtbl, "SetLcid") == 80);
+#assert(offset_of(ICreateTypeLibVtbl, "SetLibFlags") == 88);
+#assert(offset_of(ICreateTypeLibVtbl, "SaveAllChanges") == 96);
+#assert(size_of(ICreateTypeLib2Vtbl) == 136);
+#assert(align_of(ICreateTypeLib2Vtbl) == 8);
+#assert(offset_of(ICreateTypeLib2Vtbl, "QueryInterface") == 0);
+#assert(offset_of(ICreateTypeLib2Vtbl, "AddRef") == 8);
+#assert(offset_of(ICreateTypeLib2Vtbl, "Release") == 16);
+#assert(offset_of(ICreateTypeLib2Vtbl, "CreateTypeInfo") == 24);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetName") == 32);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetVersion") == 40);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetGuid") == 48);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetDocString") == 56);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetHelpFileName") == 64);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetHelpContext") == 72);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetLcid") == 80);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetLibFlags") == 88);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SaveAllChanges") == 96);
+#assert(offset_of(ICreateTypeLib2Vtbl, "DeleteTypeInfo") == 104);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetCustData") == 112);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetHelpStringContext") == 120);
+#assert(offset_of(ICreateTypeLib2Vtbl, "SetHelpStringDll") == 128);
 #assert(size_of(IDispatchVtbl) == 56);
 #assert(align_of(IDispatchVtbl) == 8);
 #assert(offset_of(IDispatchVtbl, "QueryInterface") == 0);
@@ -1755,6 +3690,26 @@ IConnectionPointContainerVtbl :: struct {
 #assert(offset_of(ITypeLibVtbl, "IsName") == 80);
 #assert(offset_of(ITypeLibVtbl, "FindName") == 88);
 #assert(offset_of(ITypeLibVtbl, "ReleaseTLibAttr") == 96);
+#assert(size_of(IErrorInfoVtbl) == 64);
+#assert(align_of(IErrorInfoVtbl) == 8);
+#assert(offset_of(IErrorInfoVtbl, "QueryInterface") == 0);
+#assert(offset_of(IErrorInfoVtbl, "AddRef") == 8);
+#assert(offset_of(IErrorInfoVtbl, "Release") == 16);
+#assert(offset_of(IErrorInfoVtbl, "GetGUID") == 24);
+#assert(offset_of(IErrorInfoVtbl, "GetSource") == 32);
+#assert(offset_of(IErrorInfoVtbl, "GetDescription") == 40);
+#assert(offset_of(IErrorInfoVtbl, "GetHelpFile") == 48);
+#assert(offset_of(IErrorInfoVtbl, "GetHelpContext") == 56);
+#assert(size_of(ICreateErrorInfoVtbl) == 64);
+#assert(align_of(ICreateErrorInfoVtbl) == 8);
+#assert(offset_of(ICreateErrorInfoVtbl, "QueryInterface") == 0);
+#assert(offset_of(ICreateErrorInfoVtbl, "AddRef") == 8);
+#assert(offset_of(ICreateErrorInfoVtbl, "Release") == 16);
+#assert(offset_of(ICreateErrorInfoVtbl, "SetGUID") == 24);
+#assert(offset_of(ICreateErrorInfoVtbl, "SetSource") == 32);
+#assert(offset_of(ICreateErrorInfoVtbl, "SetDescription") == 40);
+#assert(offset_of(ICreateErrorInfoVtbl, "SetHelpFile") == 48);
+#assert(offset_of(ICreateErrorInfoVtbl, "SetHelpContext") == 56);
 #assert(size_of(IRecordInfoVtbl) == 152);
 #assert(align_of(IRecordInfoVtbl) == 8);
 #assert(offset_of(IRecordInfoVtbl, "QueryInterface") == 0);
@@ -1776,6 +3731,46 @@ IConnectionPointContainerVtbl :: struct {
 #assert(offset_of(IRecordInfoVtbl, "RecordCreate") == 128);
 #assert(offset_of(IRecordInfoVtbl, "RecordCreateCopy") == 136);
 #assert(offset_of(IRecordInfoVtbl, "RecordDestroy") == 144);
+#assert(size_of(IBindingVtbl) == 72);
+#assert(align_of(IBindingVtbl) == 8);
+#assert(offset_of(IBindingVtbl, "QueryInterface") == 0);
+#assert(offset_of(IBindingVtbl, "AddRef") == 8);
+#assert(offset_of(IBindingVtbl, "Release") == 16);
+#assert(offset_of(IBindingVtbl, "Abort") == 24);
+#assert(offset_of(IBindingVtbl, "Suspend") == 32);
+#assert(offset_of(IBindingVtbl, "Resume") == 40);
+#assert(offset_of(IBindingVtbl, "SetPriority") == 48);
+#assert(offset_of(IBindingVtbl, "GetPriority") == 56);
+#assert(offset_of(IBindingVtbl, "GetBindResult") == 64);
+#assert(size_of(_tagBINDINFO) == 128);
+#assert(align_of(_tagBINDINFO) == 8);
+#assert(offset_of(_tagBINDINFO, "cbSize") == 0);
+#assert(offset_of(_tagBINDINFO, "szExtraInfo") == 8);
+#assert(offset_of(_tagBINDINFO, "stgmedData") == 16);
+#assert(offset_of(_tagBINDINFO, "grfBindInfoF") == 40);
+#assert(offset_of(_tagBINDINFO, "dwBindVerb") == 44);
+#assert(offset_of(_tagBINDINFO, "szCustomVerb") == 48);
+#assert(offset_of(_tagBINDINFO, "cbstgmedData") == 56);
+#assert(offset_of(_tagBINDINFO, "dwOptions") == 60);
+#assert(offset_of(_tagBINDINFO, "dwOptionsFlags") == 64);
+#assert(offset_of(_tagBINDINFO, "dwCodePage") == 68);
+#assert(offset_of(_tagBINDINFO, "securityAttributes") == 72);
+#assert(offset_of(_tagBINDINFO, "iid") == 96);
+#assert(offset_of(_tagBINDINFO, "pUnk") == 112);
+#assert(offset_of(_tagBINDINFO, "dwReserved") == 120);
+#assert(size_of(IBindStatusCallbackVtbl) == 88);
+#assert(align_of(IBindStatusCallbackVtbl) == 8);
+#assert(offset_of(IBindStatusCallbackVtbl, "QueryInterface") == 0);
+#assert(offset_of(IBindStatusCallbackVtbl, "AddRef") == 8);
+#assert(offset_of(IBindStatusCallbackVtbl, "Release") == 16);
+#assert(offset_of(IBindStatusCallbackVtbl, "OnStartBinding") == 24);
+#assert(offset_of(IBindStatusCallbackVtbl, "GetPriority") == 32);
+#assert(offset_of(IBindStatusCallbackVtbl, "OnLowResource") == 40);
+#assert(offset_of(IBindStatusCallbackVtbl, "OnProgress") == 48);
+#assert(offset_of(IBindStatusCallbackVtbl, "OnStopBinding") == 56);
+#assert(offset_of(IBindStatusCallbackVtbl, "GetBindInfo") == 64);
+#assert(offset_of(IBindStatusCallbackVtbl, "OnDataAvailable") == 72);
+#assert(offset_of(IBindStatusCallbackVtbl, "OnObjectAvailable") == 80);
 #assert(size_of(_tagSOFTDISTINFO) == 72);
 #assert(align_of(_tagSOFTDISTINFO) == 8);
 #assert(offset_of(_tagSOFTDISTINFO, "cbSize") == 0);
@@ -1956,6 +3951,36 @@ IConnectionPointContainerVtbl :: struct {
 #assert(offset_of(IEnumSTATPROPSETSTGVtbl, "Skip") == 32);
 #assert(offset_of(IEnumSTATPROPSETSTGVtbl, "Reset") == 40);
 #assert(offset_of(IEnumSTATPROPSETSTGVtbl, "Clone") == 48);
+#assert(size_of(NUMPARSE) == 24);
+#assert(align_of(NUMPARSE) == 4);
+#assert(offset_of(NUMPARSE, "cDig") == 0);
+#assert(offset_of(NUMPARSE, "dwInFlags") == 4);
+#assert(offset_of(NUMPARSE, "dwOutFlags") == 8);
+#assert(offset_of(NUMPARSE, "cchUsed") == 12);
+#assert(offset_of(NUMPARSE, "nBaseShift") == 16);
+#assert(offset_of(NUMPARSE, "nPwr10") == 20);
+#assert(size_of(UDATE) == 18);
+#assert(align_of(UDATE) == 2);
+#assert(offset_of(UDATE, "st") == 0);
+#assert(offset_of(UDATE, "wDayOfYear") == 16);
+#assert(size_of(tagPARAMDATA) == 16);
+#assert(align_of(tagPARAMDATA) == 8);
+#assert(offset_of(tagPARAMDATA, "szName") == 0);
+#assert(offset_of(tagPARAMDATA, "vt") == 8);
+#assert(size_of(tagMETHODDATA) == 40);
+#assert(align_of(tagMETHODDATA) == 8);
+#assert(offset_of(tagMETHODDATA, "szName") == 0);
+#assert(offset_of(tagMETHODDATA, "ppdata") == 8);
+#assert(offset_of(tagMETHODDATA, "dispid") == 16);
+#assert(offset_of(tagMETHODDATA, "iMeth") == 20);
+#assert(offset_of(tagMETHODDATA, "cc") == 24);
+#assert(offset_of(tagMETHODDATA, "cArgs") == 28);
+#assert(offset_of(tagMETHODDATA, "wFlags") == 32);
+#assert(offset_of(tagMETHODDATA, "vtReturn") == 34);
+#assert(size_of(tagINTERFACEDATA) == 16);
+#assert(align_of(tagINTERFACEDATA) == 8);
+#assert(offset_of(tagINTERFACEDATA, "pmethdata") == 0);
+#assert(offset_of(tagINTERFACEDATA, "cMembers") == 8);
 #assert(size_of(IConnectionPoint) == 8);
 #assert(align_of(IConnectionPoint) == 8);
 #assert(offset_of(IConnectionPoint, "lpVtbl") == 0);
@@ -2007,8 +4032,203 @@ IConnectionPointContainerVtbl :: struct {
 #assert(offset_of(IConnectionPointContainerVtbl, "Release") == 16);
 #assert(offset_of(IConnectionPointContainerVtbl, "EnumConnectionPoints") == 24);
 #assert(offset_of(IConnectionPointContainerVtbl, "FindConnectionPoint") == 32);
+#assert(size_of(IWbemClassObject) == 8);
+#assert(align_of(IWbemClassObject) == 8);
+#assert(offset_of(IWbemClassObject, "lpVtbl") == 0);
+#assert(size_of(IWbemQualifierSet) == 8);
+#assert(align_of(IWbemQualifierSet) == 8);
+#assert(offset_of(IWbemQualifierSet, "lpVtbl") == 0);
+#assert(size_of(IWbemObjectSink) == 8);
+#assert(align_of(IWbemObjectSink) == 8);
+#assert(offset_of(IWbemObjectSink, "lpVtbl") == 0);
+#assert(size_of(IEnumWbemClassObject) == 8);
+#assert(align_of(IEnumWbemClassObject) == 8);
+#assert(offset_of(IEnumWbemClassObject, "lpVtbl") == 0);
+#assert(size_of(IWbemContext) == 8);
+#assert(align_of(IWbemContext) == 8);
+#assert(offset_of(IWbemContext, "lpVtbl") == 0);
+#assert(size_of(IWbemCallResult) == 8);
+#assert(align_of(IWbemCallResult) == 8);
+#assert(offset_of(IWbemCallResult, "lpVtbl") == 0);
+#assert(size_of(IWbemServices) == 8);
+#assert(align_of(IWbemServices) == 8);
+#assert(offset_of(IWbemServices, "lpVtbl") == 0);
+#assert(size_of(IWbemClassObjectVtbl) == 216);
+#assert(align_of(IWbemClassObjectVtbl) == 8);
+#assert(offset_of(IWbemClassObjectVtbl, "QueryInterface") == 0);
+#assert(offset_of(IWbemClassObjectVtbl, "AddRef") == 8);
+#assert(offset_of(IWbemClassObjectVtbl, "Release") == 16);
+#assert(offset_of(IWbemClassObjectVtbl, "GetQualifierSet") == 24);
+#assert(offset_of(IWbemClassObjectVtbl, "Get") == 32);
+#assert(offset_of(IWbemClassObjectVtbl, "Put") == 40);
+#assert(offset_of(IWbemClassObjectVtbl, "Delete") == 48);
+#assert(offset_of(IWbemClassObjectVtbl, "GetNames") == 56);
+#assert(offset_of(IWbemClassObjectVtbl, "BeginEnumeration") == 64);
+#assert(offset_of(IWbemClassObjectVtbl, "Next") == 72);
+#assert(offset_of(IWbemClassObjectVtbl, "EndEnumeration") == 80);
+#assert(offset_of(IWbemClassObjectVtbl, "GetPropertyQualifierSet") == 88);
+#assert(offset_of(IWbemClassObjectVtbl, "Clone") == 96);
+#assert(offset_of(IWbemClassObjectVtbl, "GetObjectText") == 104);
+#assert(offset_of(IWbemClassObjectVtbl, "SpawnDerivedClass") == 112);
+#assert(offset_of(IWbemClassObjectVtbl, "SpawnInstance") == 120);
+#assert(offset_of(IWbemClassObjectVtbl, "CompareTo") == 128);
+#assert(offset_of(IWbemClassObjectVtbl, "GetPropertyOrigin") == 136);
+#assert(offset_of(IWbemClassObjectVtbl, "InheritsFrom") == 144);
+#assert(offset_of(IWbemClassObjectVtbl, "GetMethod") == 152);
+#assert(offset_of(IWbemClassObjectVtbl, "PutMethod") == 160);
+#assert(offset_of(IWbemClassObjectVtbl, "DeleteMethod") == 168);
+#assert(offset_of(IWbemClassObjectVtbl, "BeginMethodEnumeration") == 176);
+#assert(offset_of(IWbemClassObjectVtbl, "NextMethod") == 184);
+#assert(offset_of(IWbemClassObjectVtbl, "EndMethodEnumeration") == 192);
+#assert(offset_of(IWbemClassObjectVtbl, "GetMethodQualifierSet") == 200);
+#assert(offset_of(IWbemClassObjectVtbl, "GetMethodOrigin") == 208);
+#assert(size_of(IWbemQualifierSetVtbl) == 80);
+#assert(align_of(IWbemQualifierSetVtbl) == 8);
+#assert(offset_of(IWbemQualifierSetVtbl, "QueryInterface") == 0);
+#assert(offset_of(IWbemQualifierSetVtbl, "AddRef") == 8);
+#assert(offset_of(IWbemQualifierSetVtbl, "Release") == 16);
+#assert(offset_of(IWbemQualifierSetVtbl, "Get") == 24);
+#assert(offset_of(IWbemQualifierSetVtbl, "Put") == 32);
+#assert(offset_of(IWbemQualifierSetVtbl, "Delete") == 40);
+#assert(offset_of(IWbemQualifierSetVtbl, "GetNames") == 48);
+#assert(offset_of(IWbemQualifierSetVtbl, "BeginEnumeration") == 56);
+#assert(offset_of(IWbemQualifierSetVtbl, "Next") == 64);
+#assert(offset_of(IWbemQualifierSetVtbl, "EndEnumeration") == 72);
+#assert(size_of(IWbemObjectSinkVtbl) == 40);
+#assert(align_of(IWbemObjectSinkVtbl) == 8);
+#assert(offset_of(IWbemObjectSinkVtbl, "QueryInterface") == 0);
+#assert(offset_of(IWbemObjectSinkVtbl, "AddRef") == 8);
+#assert(offset_of(IWbemObjectSinkVtbl, "Release") == 16);
+#assert(offset_of(IWbemObjectSinkVtbl, "Indicate") == 24);
+#assert(offset_of(IWbemObjectSinkVtbl, "SetStatus") == 32);
+#assert(size_of(IEnumWbemClassObjectVtbl) == 64);
+#assert(align_of(IEnumWbemClassObjectVtbl) == 8);
+#assert(offset_of(IEnumWbemClassObjectVtbl, "QueryInterface") == 0);
+#assert(offset_of(IEnumWbemClassObjectVtbl, "AddRef") == 8);
+#assert(offset_of(IEnumWbemClassObjectVtbl, "Release") == 16);
+#assert(offset_of(IEnumWbemClassObjectVtbl, "Reset") == 24);
+#assert(offset_of(IEnumWbemClassObjectVtbl, "Next") == 32);
+#assert(offset_of(IEnumWbemClassObjectVtbl, "NextAsync") == 40);
+#assert(offset_of(IEnumWbemClassObjectVtbl, "Clone") == 48);
+#assert(offset_of(IEnumWbemClassObjectVtbl, "Skip") == 56);
+#assert(size_of(IWbemContextVtbl) == 96);
+#assert(align_of(IWbemContextVtbl) == 8);
+#assert(offset_of(IWbemContextVtbl, "QueryInterface") == 0);
+#assert(offset_of(IWbemContextVtbl, "AddRef") == 8);
+#assert(offset_of(IWbemContextVtbl, "Release") == 16);
+#assert(offset_of(IWbemContextVtbl, "Clone") == 24);
+#assert(offset_of(IWbemContextVtbl, "GetNames") == 32);
+#assert(offset_of(IWbemContextVtbl, "BeginEnumeration") == 40);
+#assert(offset_of(IWbemContextVtbl, "Next") == 48);
+#assert(offset_of(IWbemContextVtbl, "EndEnumeration") == 56);
+#assert(offset_of(IWbemContextVtbl, "SetValue") == 64);
+#assert(offset_of(IWbemContextVtbl, "GetValue") == 72);
+#assert(offset_of(IWbemContextVtbl, "DeleteValue") == 80);
+#assert(offset_of(IWbemContextVtbl, "DeleteAll") == 88);
+#assert(size_of(IWbemCallResultVtbl) == 56);
+#assert(align_of(IWbemCallResultVtbl) == 8);
+#assert(offset_of(IWbemCallResultVtbl, "QueryInterface") == 0);
+#assert(offset_of(IWbemCallResultVtbl, "AddRef") == 8);
+#assert(offset_of(IWbemCallResultVtbl, "Release") == 16);
+#assert(offset_of(IWbemCallResultVtbl, "GetResultObject") == 24);
+#assert(offset_of(IWbemCallResultVtbl, "GetResultString") == 32);
+#assert(offset_of(IWbemCallResultVtbl, "GetResultServices") == 40);
+#assert(offset_of(IWbemCallResultVtbl, "GetCallStatus") == 48);
+#assert(size_of(IWbemServicesVtbl) == 208);
+#assert(align_of(IWbemServicesVtbl) == 8);
+#assert(offset_of(IWbemServicesVtbl, "QueryInterface") == 0);
+#assert(offset_of(IWbemServicesVtbl, "AddRef") == 8);
+#assert(offset_of(IWbemServicesVtbl, "Release") == 16);
+#assert(offset_of(IWbemServicesVtbl, "OpenNamespace") == 24);
+#assert(offset_of(IWbemServicesVtbl, "CancelAsyncCall") == 32);
+#assert(offset_of(IWbemServicesVtbl, "QueryObjectSink") == 40);
+#assert(offset_of(IWbemServicesVtbl, "GetObjectA") == 48);
+#assert(offset_of(IWbemServicesVtbl, "GetObjectAsync") == 56);
+#assert(offset_of(IWbemServicesVtbl, "PutClass") == 64);
+#assert(offset_of(IWbemServicesVtbl, "PutClassAsync") == 72);
+#assert(offset_of(IWbemServicesVtbl, "DeleteClass") == 80);
+#assert(offset_of(IWbemServicesVtbl, "DeleteClassAsync") == 88);
+#assert(offset_of(IWbemServicesVtbl, "CreateClassEnum") == 96);
+#assert(offset_of(IWbemServicesVtbl, "CreateClassEnumAsync") == 104);
+#assert(offset_of(IWbemServicesVtbl, "PutInstance") == 112);
+#assert(offset_of(IWbemServicesVtbl, "PutInstanceAsync") == 120);
+#assert(offset_of(IWbemServicesVtbl, "DeleteInstance") == 128);
+#assert(offset_of(IWbemServicesVtbl, "DeleteInstanceAsync") == 136);
+#assert(offset_of(IWbemServicesVtbl, "CreateInstanceEnum") == 144);
+#assert(offset_of(IWbemServicesVtbl, "CreateInstanceEnumAsync") == 152);
+#assert(offset_of(IWbemServicesVtbl, "ExecQuery") == 160);
+#assert(offset_of(IWbemServicesVtbl, "ExecQueryAsync") == 168);
+#assert(offset_of(IWbemServicesVtbl, "ExecNotificationQuery") == 176);
+#assert(offset_of(IWbemServicesVtbl, "ExecNotificationQueryAsync") == 184);
+#assert(offset_of(IWbemServicesVtbl, "ExecMethod") == 192);
+#assert(offset_of(IWbemServicesVtbl, "ExecMethodAsync") == 200);
+#assert(size_of(_GROUP_POLICY_OBJECTA) == 136);
+#assert(align_of(_GROUP_POLICY_OBJECTA) == 8);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "dwOptions") == 0);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "dwVersion") == 4);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "lpDSPath") == 8);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "lpFileSysPath") == 16);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "lpDisplayName") == 24);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "szGPOName") == 32);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "GPOLink") == 84);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "lParam") == 88);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "pNext") == 96);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "pPrev") == 104);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "lpExtensions") == 112);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "lParam2") == 120);
+#assert(offset_of(_GROUP_POLICY_OBJECTA, "lpLink") == 128);
+#assert(size_of(_GROUP_POLICY_OBJECTW) == 184);
+#assert(align_of(_GROUP_POLICY_OBJECTW) == 8);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "dwOptions") == 0);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "dwVersion") == 4);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "lpDSPath") == 8);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "lpFileSysPath") == 16);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "lpDisplayName") == 24);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "szGPOName") == 32);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "GPOLink") == 132);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "lParam") == 136);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "pNext") == 144);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "pPrev") == 152);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "lpExtensions") == 160);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "lParam2") == 168);
+#assert(offset_of(_GROUP_POLICY_OBJECTW, "lpLink") == 176);
+#assert(size_of(_RSOP_TARGET) == 48);
+#assert(align_of(_RSOP_TARGET) == 8);
+#assert(offset_of(_RSOP_TARGET, "pwszAccountName") == 0);
+#assert(offset_of(_RSOP_TARGET, "pwszNewSOM") == 8);
+#assert(offset_of(_RSOP_TARGET, "psaSecurityGroups") == 16);
+#assert(offset_of(_RSOP_TARGET, "pRsopToken") == 24);
+#assert(offset_of(_RSOP_TARGET, "pGPOList") == 32);
+#assert(offset_of(_RSOP_TARGET, "pWbemServices") == 40);
+#assert(size_of(_POLICYSETTINGSTATUSINFO) == 56);
+#assert(align_of(_POLICYSETTINGSTATUSINFO) == 8);
+#assert(offset_of(_POLICYSETTINGSTATUSINFO, "szKey") == 0);
+#assert(offset_of(_POLICYSETTINGSTATUSINFO, "szEventSource") == 8);
+#assert(offset_of(_POLICYSETTINGSTATUSINFO, "szEventLogName") == 16);
+#assert(offset_of(_POLICYSETTINGSTATUSINFO, "dwEventID") == 24);
+#assert(offset_of(_POLICYSETTINGSTATUSINFO, "dwErrorCode") == 28);
+#assert(offset_of(_POLICYSETTINGSTATUSINFO, "status") == 32);
+#assert(offset_of(_POLICYSETTINGSTATUSINFO, "timeLogged") == 36);
 
 #scope_export
+
+RPC_C_AUTHN_LEVEL :: enum u32 {
+    RPC_C_AUTHN_LEVEL_DEFAULT :: 0;
+    RPC_C_AUTHN_LEVEL_NONE :: 1;
+    RPC_C_AUTHN_LEVEL_CONNECT :: 2;
+    RPC_C_AUTHN_LEVEL_CALL :: 3;
+    RPC_C_AUTHN_LEVEL_PKT :: 4;
+    RPC_C_AUTHN_LEVEL_PKT_INTEGRITY :: 5;
+    RPC_C_AUTHN_LEVEL_PKT_PRIVACY :: 6;
+}
+
+RPC_C_IMP_LEVEL :: enum u32 {
+    RPC_C_IMP_LEVEL_DEFAULT :: 0;
+    RPC_C_IMP_LEVEL_ANONYMOUS :: 1;
+    RPC_C_IMP_LEVEL_IDENTIFY :: 2;
+    RPC_C_IMP_LEVEL_IMPERSONATE :: 3;
+    RPC_C_IMP_LEVEL_DELEGATE :: 4;
+}
 
 STGFMT :: enum u32 {
     STGFMT_STORAGE :: 0;
@@ -2019,27 +4239,90 @@ STGFMT :: enum u32 {
     STGFMT_DOCUMENT :: 0;
 }
 
+VARFORMAT_FIRST_DAY :: enum s32 {
+    VARFORMAT_FIRST_DAY_SYSTEMDEFAULT :: 0;
+    VARFORMAT_FIRST_DAY_MONDAY :: 1;
+    VARFORMAT_FIRST_DAY_TUESDAY :: 2;
+    VARFORMAT_FIRST_DAY_WEDNESDAY :: 3;
+    VARFORMAT_FIRST_DAY_THURSDAY :: 4;
+    VARFORMAT_FIRST_DAY_FRIDAY :: 5;
+    VARFORMAT_FIRST_DAY_SATURDAY :: 6;
+    VARFORMAT_FIRST_DAY_SUNDAY :: 7;
+}
+
+VARFORMAT_FIRST_WEEK :: enum s32 {
+    VARFORMAT_FIRST_WEEK_SYSTEMDEFAULT :: 0;
+    VARFORMAT_FIRST_WEEK_CONTAINS_JANUARY_FIRST :: 1;
+    VARFORMAT_FIRST_WEEK_LARGER_HALF_IN_CURRENT_YEAR :: 2;
+    VARFORMAT_FIRST_WEEK_HAS_SEVEN_DAYS :: 3;
+}
+
+VARFORMAT_GROUP :: enum s32 {
+    VARFORMAT_GROUP_SYSTEMDEFAULT :: -2;
+    VARFORMAT_GROUP_THOUSANDS :: -1;
+    VARFORMAT_GROUP_NOTTHOUSANDS :: 0;
+}
+
+VARFORMAT_LEADING_DIGIT :: enum s32 {
+    VARFORMAT_LEADING_DIGIT_SYSTEMDEFAULT :: -2;
+    VARFORMAT_LEADING_DIGIT_INCLUDED :: -1;
+    VARFORMAT_LEADING_DIGIT_NOTINCLUDED :: 0;
+}
+
+VARFORMAT_NAMED_FORMAT :: enum s32 {
+    VARFORMAT_NAMED_FORMAT_GENERALDATE :: 0;
+    VARFORMAT_NAMED_FORMAT_LONGDATE :: 1;
+    VARFORMAT_NAMED_FORMAT_SHORTDATE :: 2;
+    VARFORMAT_NAMED_FORMAT_LONGTIME :: 3;
+    VARFORMAT_NAMED_FORMAT_SHORTTIME :: 4;
+}
+
+VARFORMAT_PARENTHESES :: enum s32 {
+    VARFORMAT_PARENTHESES_SYSTEMDEFAULT :: -2;
+    VARFORMAT_PARENTHESES_USED :: -1;
+    VARFORMAT_PARENTHESES_NOTUSED :: 0;
+}
+
 #scope_export
 
+IRpcStubBuffer_UUID :: "d5f56afc-593b-101a-b569-08002b2dbf7a";
+IMarshal_UUID :: "00000003-0000-0000-c000-000000000046";
+IAgileReference_UUID :: "c03f6a43-65a4-9818-987e-e0b810d2a6f2";
 IMalloc_UUID :: "00000002-0000-0000-c000-000000000046";
 IEnumString_UUID :: "00000101-0000-0000-c000-000000000046";
 IStream_UUID :: "0000000c-0000-0000-c000-000000000046";
+IChannelHook_UUID :: "1008c4a0-7613-11cf-9af1-0020af6e72f4";
+ISurrogate_UUID :: "00000022-0000-0000-c000-000000000046";
+IRpcChannelBuffer_UUID :: "d5f56b60-593b-101a-b569-08002b2dbf7a";
+IMallocSpy_UUID :: "0000001d-0000-0000-c000-000000000046";
 IBindCtx_UUID :: "0000000e-0000-0000-c000-000000000046";
 IEnumMoniker_UUID :: "00000102-0000-0000-c000-000000000046";
 IRunningObjectTable_UUID :: "00000010-0000-0000-c000-000000000046";
 IMoniker_UUID :: "0000000f-0000-0000-c000-000000000046";
 IEnumSTATSTG_UUID :: "0000000d-0000-0000-c000-000000000046";
 IStorage_UUID :: "0000000b-0000-0000-c000-000000000046";
+ILockBytes_UUID :: "0000000a-0000-0000-c000-000000000046";
 IEnumFORMATETC_UUID :: "00000103-0000-0000-c000-000000000046";
 IEnumSTATDATA_UUID :: "00000105-0000-0000-c000-000000000046";
 IAdviseSink_UUID :: "0000010f-0000-0000-c000-000000000046";
 IDataObject_UUID :: "0000010e-0000-0000-c000-000000000046";
+IDataAdviseHolder_UUID :: "00000110-0000-0000-c000-000000000046";
+IMessageFilter_UUID :: "00000016-0000-0000-c000-000000000046";
+IFillLockBytes_UUID :: "99caf010-415e-11cf-8814-00aa00b569f5";
+IInitializeSpy_UUID :: "00000034-0000-0000-c000-000000000046";
+IBinding_UUID :: "79eac9c0-baf9-11ce-8c82-00aa004ba90b";
+IBindStatusCallback_UUID :: "79eac9c1-baf9-11ce-8c82-00aa004ba90b";
 IDropSource_UUID :: "00000121-0000-0000-c000-000000000046";
 IDropTarget_UUID :: "00000122-0000-0000-c000-000000000046";
+ICreateTypeInfo_UUID :: "00020405-0000-0000-c000-000000000046";
+ICreateTypeLib_UUID :: "00020406-0000-0000-c000-000000000046";
+ICreateTypeLib2_UUID :: "0002040f-0000-0000-c000-000000000046";
 IDispatch_UUID :: "00020400-0000-0000-c000-000000000046";
 ITypeComp_UUID :: "00020403-0000-0000-c000-000000000046";
 ITypeInfo_UUID :: "00020401-0000-0000-c000-000000000046";
 ITypeLib_UUID :: "00020402-0000-0000-c000-000000000046";
+IErrorInfo_UUID :: "1cf2b120-547d-101b-8e65-08002b2bd119";
+ICreateErrorInfo_UUID :: "22f03340-547d-101b-8e65-08002b2bd119";
 IRecordInfo_UUID :: "0000002f-0000-0000-c000-000000000046";
 IPropertyStorage_UUID :: "00000138-0000-0000-c000-000000000046";
 IPropertySetStorage_UUID :: "0000013a-0000-0000-c000-000000000046";
@@ -2049,3 +4332,10 @@ IConnectionPoint_UUID :: "b196b286-bab4-101a-b69c-00aa00341d07";
 IEnumConnections_UUID :: "b196b287-bab4-101a-b69c-00aa00341d07";
 IEnumConnectionPoints_UUID :: "b196b285-bab4-101a-b69c-00aa00341d07";
 IConnectionPointContainer_UUID :: "b196b284-bab4-101a-b69c-00aa00341d07";
+IWbemClassObject_UUID :: "dc12a681-737f-11cf-884d-00aa004b2e24";
+IWbemQualifierSet_UUID :: "dc12a680-737f-11cf-884d-00aa004b2e24";
+IWbemObjectSink_UUID :: "7c857801-7381-11cf-884d-00aa004b2e24";
+IEnumWbemClassObject_UUID :: "027947e1-d731-11ce-a357-000000000001";
+IWbemContext_UUID :: "44aca674-e8fc-11d0-a07c-00c04fb68820";
+IWbemCallResult_UUID :: "44aca675-e8fc-11d0-a07c-00c04fb68820";
+IWbemServices_UUID :: "9556dc99-828c-11cf-a37e-00aa003240c7";

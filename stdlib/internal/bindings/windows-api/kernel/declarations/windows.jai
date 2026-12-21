@@ -2479,6 +2479,13 @@ FILE_PROVIDER_COMPRESSION_XPRESS4K :: 0x0;
 FILE_PROVIDER_COMPRESSION_LZX :: 1;
 FILE_PROVIDER_COMPRESSION_XPRESS8K :: 2;
 FILE_PROVIDER_COMPRESSION_XPRESS16K :: 3;
+SDDL_REVISION_1 :: 1;
+SDDL_REVISION :: SDDL_REVISION_1;
+SDDL_ALIAS_SIZE :: 2;
+SDDL_SEPERATORC :: 59;
+SDDL_DELIMINATORC :: 58;
+SDDL_ACE_BEGINC :: 40;
+SDDL_ACE_ENDC :: 41;
 VerSetConditionMask :: (ConditionMask: u64, TypeMask: u32, Condition: u8) -> u64 #c_call #foreign kernel32;
 DebugBreak :: () -> void #c_call #foreign kernel32;
 IsDebuggerPresent :: () -> WINBOOL #c_call #foreign kernel32;
@@ -8572,6 +8579,14 @@ DEVPKEY_Storage_Partition_Number: DEVPROPKEY #elsewhere kernel32;
 DEVPKEY_Storage_Mbr_Type: DEVPROPKEY #elsewhere kernel32;
 DEVPKEY_Storage_Gpt_Type: DEVPROPKEY #elsewhere kernel32;
 DEVPKEY_Storage_Gpt_Name: DEVPROPKEY #elsewhere kernel32;
+ConvertSidToStringSidA :: (Sid: PSID, StringSid: *LPSTR) -> WINBOOL #c_call #foreign advapi32;
+ConvertSidToStringSidW :: (Sid: PSID, StringSid: *LPWSTR) -> WINBOOL #c_call #foreign advapi32;
+ConvertStringSidToSidA :: (StringSid: LPCSTR, Sid: *PSID) -> WINBOOL #c_call #foreign advapi32;
+ConvertStringSidToSidW :: (StringSid: LPCWSTR, Sid: *PSID) -> WINBOOL #c_call #foreign advapi32;
+ConvertStringSecurityDescriptorToSecurityDescriptorA :: (StringSecurityDescriptor: LPCSTR, StringSDRevision: u32, SecurityDescriptor: *PSECURITY_DESCRIPTOR, SecurityDescriptorSize: PULONG = null) -> WINBOOL #c_call #foreign advapi32;
+ConvertStringSecurityDescriptorToSecurityDescriptorW :: (StringSecurityDescriptor: LPCWSTR, StringSDRevision: u32, SecurityDescriptor: *PSECURITY_DESCRIPTOR, SecurityDescriptorSize: PULONG = null) -> WINBOOL #c_call #foreign advapi32;
+ConvertSecurityDescriptorToStringSecurityDescriptorA :: (SecurityDescriptor: PSECURITY_DESCRIPTOR, RequestedStringSDRevision: u32, SecurityInformation: SECURITY_INFORMATION, StringSecurityDescriptor: *LPSTR, StringSecurityDescriptorLen: PULONG = null) -> WINBOOL #c_call #foreign advapi32;
+ConvertSecurityDescriptorToStringSecurityDescriptorW :: (SecurityDescriptor: PSECURITY_DESCRIPTOR, RequestedStringSDRevision: u32, SecurityInformation: SECURITY_INFORMATION, StringSecurityDescriptor: *LPWSTR, StringSecurityDescriptorLen: PULONG = null) -> WINBOOL #c_call #foreign advapi32;
 
 #scope_file
 #assert(size_of(_BY_HANDLE_FILE_INFORMATION) == 52);
@@ -11050,23 +11065,6 @@ REG_SAVE_FORMAT :: enum u32 {
     REG_STANDARD_FORMAT :: 1;
     REG_LATEST_FORMAT :: 2;
     REG_NO_COMPRESSION :: 4;
-}
-
-REG_VALUE_TYPE :: enum u32 {
-    REG_NONE :: 0;
-    REG_SZ :: 1;
-    REG_EXPAND_SZ :: 2;
-    REG_BINARY :: 3;
-    REG_DWORD :: 4;
-    REG_DWORD_LITTLE_ENDIAN :: 4;
-    REG_DWORD_BIG_ENDIAN :: 5;
-    REG_LINK :: 6;
-    REG_MULTI_SZ :: 7;
-    REG_RESOURCE_LIST :: 8;
-    REG_FULL_RESOURCE_DESCRIPTOR :: 9;
-    REG_RESOURCE_REQUIREMENTS_LIST :: 10;
-    REG_QWORD :: 11;
-    REG_QWORD_LITTLE_ENDIAN :: 11;
 }
 
 REPORT_EVENT_TYPE :: enum u16 {

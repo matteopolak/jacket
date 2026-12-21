@@ -582,13 +582,11 @@ ERROR_HANDLE_EOF :: 38;
 
 Text :: #import "internal/files/windows-text";
 
-ole32 :: #system_library "ole32"; @native(external)
-CoTaskMemFree :: (memory: *void) #foreign ole32;
+Windows_Api_Com :: #import "internal/bindings/windows-api/com";
+Windows_Api_User :: #import "internal/bindings/windows-api/user";
 
-// shlobj.h: declared here, because its Windows declarations sit in the part with the windowing declarations that most
-// programs do not use.
-shell32 :: #system_library "shell32"; @native(external)
-SHGetKnownFolderPath :: (rfid: *Windows_Api.GUID, dwFlags: u32, hToken: Windows_Api.HANDLE = null, ppszPath: *Windows_Api.PWSTR) -> Windows_Api.HRESULT #c_call #foreign shell32;
+CoTaskMemFree :: Windows_Api_Com.CoTaskMemFree;
+SHGetKnownFolderPath :: Windows_Api_User.SHGetKnownFolderPath;
 
 known_folder_path :: (id: *Windows_Api.GUID) -> string {
     path: *u16;
