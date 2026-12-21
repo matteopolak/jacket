@@ -127,6 +127,7 @@ MODULES = {
     'Curl': ['curl', 'debian_sysroot'],
     'ImGui': ['imgui', 'debian_sysroot'],
     'Raylib': ['raylib'],
+    'mimalloc': ['mimalloc'],
     'SDL3': ['sdl3'],
     'WebGPU': ['webgpu_headers'],
     # Our own C libraries: the header beside the source (a library of sources.json, not a source).
@@ -136,7 +137,7 @@ MODULES = {
 }
 
 # Modules written below another folder of the stdlib than their own name.
-FOLDERS = {'Raylib': 'Extensions/Raylib', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU',
+FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimalloc', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU',
            'Audio_Output': 'internal/bindings/audio-output', 'Portable_Watch': 'internal/bindings/portable-watch', 'Callback_Context': 'internal/bindings/callback-context'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
@@ -1052,6 +1053,8 @@ def main():
             if module == 'mbedtls':
                 folder = 'internal/bindings/mbedtls'
                 outputs = [('module.jai', 'OS', [macos_target()] if sys.platform == 'darwin' else [])]
+            if module == 'mimalloc':
+                outputs = [('module.jai', 'OS', [])]
             if module == 'rpmalloc':
                 folder = 'internal/bindings/rpmalloc-sdk'
                 outputs = [('module.jai', 'OS', [])]

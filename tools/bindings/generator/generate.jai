@@ -1156,6 +1156,14 @@ MODULES :: Module.[
         library = "libraylib",
         preamble = "libraylib :: #library,system \"raylib\";",
     },
+    // The allocator `Extensions/Allocators` binds, read from the release it is built with.
+    .{
+        name = "mimalloc",
+        folder = "mimalloc/include",
+        headers = .["mimalloc.h"],
+        library = "libmimalloc",
+        preamble = "libmimalloc :: #library,system \"mimalloc\";",
+    },
     .{
         name = "Curl",
         enum_prefixes = .[.["CURLcode", "CURLE_"]],
