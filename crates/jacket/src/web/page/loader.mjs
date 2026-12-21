@@ -4,7 +4,7 @@
 // "running", "exited" (with `exitCode`) or "failed" (with `error`).
 import { instantiateProgram } from "./aot_host.mjs";
 import { createWebGPUHost } from "./webgpu_host.mjs";
-import { attachCanvasInput } from "./canvas_input.mjs";
+import { attachCanvasInput, fitCanvas } from "./canvas_input.mjs";
 import { pointerSize } from "./wasm_imports.mjs";
 import { createAudioHost } from "./audio_host.mjs";
 import { createWebSocketHost } from "./websocket_host.mjs";
@@ -21,14 +21,11 @@ function stop(error) {
   say(state.error);
 }
 
-// Keep the canvas's pixels matching its size on screen.
-function fit() {
-  const scale = window.devicePixelRatio || 1;
-  canvas.width = Math.max(1, Math.round(canvas.clientWidth * scale));
-  canvas.height = Math.max(1, Math.round(canvas.clientHeight * scale));
-}
-fit();
-new ResizeObserver(fit).observe(canvas);
+// Keep the canvas's pixels matching its size on screen. Once the program has its host, each new
+// size goes to it too (`jai_canvas_size`, and a resize event for Input).
+let host;
+fitCanvas(canvas);
+new ResizeObserver(() => fitCanvas(canvas, event => host?.input(event))).observe(canvas);
 
 async function run() {
   if (!navigator.gpu) throw new Error("This browser has no WebGPU.");
@@ -51,7 +48,7 @@ async function run() {
 
   // The program's pointers are 4 bytes in a wasm32 build and 8 in a wasm64 one; the host lays out structs to match.
   const pointerBytes = pointerSize(new Uint8Array(bytes));
-  const host = createWebGPUHost({ canvas, output, pointerBytes, onSurface: surface => { if (surface) { state.state = "running"; say("Running"); } } });
+  host = createWebGPUHost({ canvas, output, pointerBytes, onSurface: surface => { if (surface) { state.state = "running"; say("Running"); } } });
   attachCanvasInput(canvas, event => host.input(event));
   // Sound starts at the first click or key. Multiplayer goes over WebSocket: a browser has no UDP.
   Object.assign(host.functions, createAudioHost().functions, createWebSocketHost().functions);

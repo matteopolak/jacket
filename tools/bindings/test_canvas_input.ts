@@ -12,9 +12,12 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   attachCanvasInput,
+  fitCanvas,
   CANVAS_FOCUS,
   CANVAS_KEY,
   CANVAS_POINTER,
+  CANVAS_QUIT,
+  CANVAS_RESIZE,
   CANVAS_TEXT,
   CANVAS_WHEEL,
   keyCode,
@@ -111,6 +114,47 @@ test('a canvas sends keys, text, pointer, buttons, wheel and focus', () => {
   assert.equal(canvas.listeners.size, 0);
 });
 
+test('the event kinds agree between the page, the host and Input', async () => {
+  const jai = await readFile(path.join(ROOT, 'stdlib/Input/wasm-events.jai'), 'utf8');
+  const kinds = Object.fromEntries(
+    [...jai.matchAll(/^(CANVAS_[A-Z]+) :: (\d+);/gm)].map((m) => [m[1], Number(m[2])]),
+  );
+  assert.deepEqual(kinds, {
+    CANVAS_KEY,
+    CANVAS_TEXT,
+    CANVAS_FOCUS,
+    CANVAS_WHEEL,
+    CANVAS_QUIT,
+    CANVAS_POINTER,
+    CANVAS_RESIZE,
+  });
+  assert.equal(new Set(Object.values(kinds)).size, Object.keys(kinds).length, 'kinds are distinct');
+  // The host reads these kinds by number; its copies must be the same.
+  const host = await readFile(path.join(ROOT, 'crates/jai-wasm/js/webgpu_host.mjs'), 'utf8');
+  for (const name of ['CANVAS_KEY', 'CANVAS_POINTER', 'CANVAS_RESIZE'] as const) {
+    const copy = new RegExp(`^const ${name} = (\\d+);`, 'm').exec(host);
+    assert.equal(Number(copy?.[1]), kinds[name], `${name} in webgpu_host.mjs`);
+  }
+});
+
+test('a resized canvas tells the host once, in canvas pixels', () => {
+  const canvas = { width: 200, height: 100, clientWidth: 150, clientHeight: 80 };
+  const sent: Sent[] = [];
+  globalThis.devicePixelRatio = 2;
+  try {
+    fitCanvas(canvas, (e: Sent) => sent.push(e));
+    assert.deepEqual([canvas.width, canvas.height], [300, 160]);
+    assert.deepEqual(sent, [{ type: CANVAS_RESIZE, x: 300, y: 160 }]);
+    fitCanvas(canvas, (e: Sent) => sent.push(e));
+    assert.equal(sent.length, 1, 'an unchanged size sends nothing');
+    canvas.clientWidth = 0;
+    fitCanvas(canvas);
+    assert.deepEqual([canvas.width, canvas.height], [1, 160], 'a collapsed canvas keeps one pixel');
+  } finally {
+    delete (globalThis as { devicePixelRatio?: number }).devicePixelRatio;
+  }
+});
+
 const bundle = process.env.JAI_WASM_DIR;
 const jspi = typeof (WebAssembly as { Suspending?: unknown }).Suspending === 'function';
 test(
@@ -136,6 +180,7 @@ test(
       { type: CANVAS_KEY, key: 168, pressed: true },
       { type: CANVAS_WHEEL, y: 120 },
       { type: CANVAS_FOCUS, pressed: false },
+      { type: CANVAS_RESIZE, x: 1280, y: 688 },
     ])
       host.input(e);
 
@@ -156,6 +201,7 @@ test(
         'key 87 0',
         'key 168 0',
         'pointer 15 18 moved 5 -2',
+        'resize 1280 688',
         'w down false',
         '',
       ].join('\n'),

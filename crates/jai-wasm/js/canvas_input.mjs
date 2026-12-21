@@ -16,6 +16,7 @@ export const CANVAS_FOCUS = 3;
 export const CANVAS_WHEEL = 4;
 export const CANVAS_QUIT = 5;
 export const CANVAS_POINTER = 6;
+export const CANVAS_RESIZE = 7;
 
 // One notch of a wheel, as Input counts it (`WHEEL_DELTA`).
 const WHEEL_DELTA = 120;
@@ -64,6 +65,22 @@ function canvasPoint(canvas, event) {
 export function wheelUnits(event) {
   const scale = event.deltaMode === 1 ? WHEEL_DELTA / 3 : event.deltaMode === 2 ? WHEEL_DELTA * 10 : WHEEL_DELTA / 100;
   return Math.round(-event.deltaY * scale);
+}
+
+// Makes the canvas's pixels match its size on screen (CSS size times the display's pixel ratio) and,
+// when that changed them, calls send({ type: CANVAS_RESIZE, x: width, y: height }). Run it from a
+// ResizeObserver on the canvas, with `event => host.input(event)` as `send`; the host then reports
+// the new size to the program (`jai_canvas_size`) and Input records it for `get_window_resizes`.
+//
+//   new ResizeObserver(() => fitCanvas(canvas, event => host.input(event))).observe(canvas);
+export function fitCanvas(canvas, send) {
+  const scale = globalThis.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(canvas.clientWidth * scale));
+  const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+  if (width === canvas.width && height === canvas.height) return;
+  canvas.width = width;
+  canvas.height = height;
+  send?.({ type: CANVAS_RESIZE, x: width, y: height });
 }
 
 export function attachCanvasInput(canvas, send) {

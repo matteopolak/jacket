@@ -575,6 +575,16 @@ function suite(pointer: number) {
     const size = s.w.at(8);
     s.call('jai_canvas_size', size, size + 4);
     assert.deepEqual([s.w.d.getUint32(size, true), s.w.d.getUint32(size + 4, true)], [320, 200]);
+    // The program is told too, with a kind of its own (5 is the page going away).
+    const event = s.w.at(32);
+    assert.equal(s.call('jai_canvas_poll_event', event), 1);
+    assert.deepEqual(
+      [s.w.d.getUint32(event, true), s.w.d.getInt32(event + 16, true), s.w.d.getInt32(event + 20, true)],
+      [7, 320, 200],
+    );
+    s.host.input({ type: 7, x: 640, y: 360 });
+    s.call('jai_canvas_size', size, size + 4);
+    assert.deepEqual([s.w.d.getUint32(size, true), s.w.d.getUint32(size + 4, true)], [640, 360]);
     const without = makeHost({ gpu: undefined });
     assert.equal(without.functions.jai_webgpu_available([], s.memory), false);
   });

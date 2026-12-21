@@ -161,7 +161,7 @@ platform_frame :: (game: *Game) -> float {
     }
 
     #if OS == .WASM {
-        // The page resizes its canvas without an event: compare every frame.
+        // Read the canvas size every frame.
         width, height := surface_size(platform);
         if width != platform.width || height != platform.height resize(game, platform, width, height);
 

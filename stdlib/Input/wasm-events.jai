@@ -26,6 +26,7 @@ CANVAS_FOCUS :: 3; // the canvas gained (`pressed` 1) or lost (0) the keyboard f
 CANVAS_WHEEL :: 4; // the wheel turned: `y` in `WHEEL_DELTA` units, positive away from the user
 CANVAS_QUIT :: 5; // the page is going away
 CANVAS_POINTER :: 6; // the pointer moved to `x`, `y` (canvas pixels from the top left)
+CANVAS_RESIZE :: 7; // the canvas now has `x` by `y` pixels
 
 // One event as the host writes it.
 Canvas_Event :: struct {
@@ -118,6 +119,10 @@ handle_canvas_event :: (native: Canvas_Event) {
             canvas_pointer_x = native.x;
             canvas_pointer_y = native.y;
             canvas_pointer_known = true;
+
+        case CANVAS_RESIZE;
+            // The one canvas has no handle: every window value names it.
+            add_resize_record(WT.INVALID_WINDOW, native.x, native.y);
 
         case; // A kind from a newer page: ignored.
     }

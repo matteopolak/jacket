@@ -22,5 +22,7 @@ main :: () {
     x, y, _ := WC.get_mouse_pointer_position(WT.INVALID_WINDOW, false);
 
     print("pointer % % moved % %\n", x, y, mouse_delta_x, mouse_delta_y);
+    for get_window_resizes() print("resize % %\n", it.width, it.height);
+
     print("w down %\n", (input_button_states[#char "W"] & .DOWN) != .NONE);
 }

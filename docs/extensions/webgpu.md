@@ -67,7 +67,7 @@ JAIC_NATIVE_LIBS=<checkout>/target/native-libs/macos-arm64 jaic examples/webgpu-
 
 ## Embedding in a browser page
 
-Browser embedders pass `createEngine(bytes, { host: createWebGPUHost({ canvas, output, onSurface }) })`, run with `playAsync`, and forward events with `host.input(event)` and `host.resize(w, h)`. Without a host or `navigator.gpu`, `webgpu_available()` is false.
+Browser embedders pass `createEngine(bytes, { host: createWebGPUHost({ canvas, output, onSurface }) })`, run with `playAsync`, and forward events with `host.input(event)`. When the page resizes the canvas, call `fitCanvas(canvas, event => host.input(event))` from `canvas_input.mjs` (or `host.resize(w, h)` with the new pixel size): `webgpu_canvas_size` then returns the new size and `Input` lists it in `get_window_resizes`. Without a host or `navigator.gpu`, `webgpu_available()` is false.
 
 ## Pointer width
 
@@ -88,7 +88,7 @@ The program runs in the interpreter inside `jai_wasm.wasm`, in a worker that own
 2. `crates/jai-wasm/js/webgpu_host.mjs` interprets the generated tables, turns C structs into JS dictionaries and calls the same-named method. Objects cross as reference-counted integer handles. `OVERRIDES` covers API differences: surfaces, mapping, `writeBuffer` argument order and device callbacks.
 3. If a host function returns a promise, the bridge calls `jai_host.wait`, a `WebAssembly.Suspending` function, so JSPI suspends the whole module until the promise settles.
 4. JS cannot call Jai, so callbacks are queued. A callback-taking function returns a `WGPUFuture`, and `wgpuInstanceProcessEvents` and `WaitAny` in `wasm.jai` wait, poll finished records and dispatch them.
-5. For input, the page turns DOM events into canvas events with `attachCanvasInput` from `crates/jai-wasm/js/canvas_input.mjs` and posts them to `host.input`; `update_window_events` in `stdlib/Input/wasm-events.jai` reads them.
+5. For input, the page turns DOM events into canvas events with `attachCanvasInput` from `crates/jai-wasm/js/canvas_input.mjs` and posts them to `host.input`; `update_window_events` in `stdlib/Input/wasm-events.jai` reads them. A canvas resize is the event `CANVAS_RESIZE`, which becomes a resize record.
 
 ## Pointer widths
 
