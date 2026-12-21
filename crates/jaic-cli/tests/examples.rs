@@ -256,9 +256,11 @@ fn every_example_is_a_listed_program_or_loaded_by_one() {
     }
 }
 
-#[test]
-fn every_example_program_checks_on_its_oses() {
-    let cases: Vec<(&str, &[&str], &str)> = PROGRAMS
+/// Checks every example program that supports `os` (and the builds with their arguments) with
+/// `jaic -check -os`. One test per OS, so the OSes run side by side and none outlasts a test limit
+/// in a slow (instrumented) build.
+fn every_example_program_checks_on(os: &str) {
+    let cases: Vec<(&str, &[&str])> = PROGRAMS
         .iter()
         .map(|(program, oses, _)| (*program, &[][..], *oses))
         .chain(
@@ -266,44 +268,86 @@ fn every_example_program_checks_on_its_oses() {
                 .iter()
                 .map(|(program, args, oses, _)| (*program, *args, *oses)),
         )
-        .flat_map(|(program, args, oses)| oses.iter().map(move |os| (program, args, *os)))
+        .filter(|(.., oses)| oses.contains(&os))
+        .map(|(program, args, _)| (program, args))
         .collect();
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let failures = std::sync::Mutex::new(Vec::new());
+    let mut failures = Vec::new();
 
-    std::thread::scope(|scope| {
-        for _ in 0..3 {
-            scope.spawn(|| {
-                loop {
-                    let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    let Some((program, args, os)) = cases.get(index) else {
-                        break;
-                    };
-                    let output = test_support::jaic!()
-                        .arg(examples_dir().join(program))
-                        .args(["-check", "-quiet", "-os", os])
-                        // What follows `-` is the build's own command line.
-                        .args(if args.is_empty() {
-                            vec![]
-                        } else {
-                            [&["-"][..], args].concat()
-                        })
-                        .output()
-                        .unwrap();
+    for (program, args) in cases {
+        let output = test_support::jaic!()
+            .arg(examples_dir().join(program))
+            .args(["-check", "-quiet", "-os", os])
+            // What follows `-` is the build's own command line.
+            .args(if args.is_empty() {
+                vec![]
+            } else {
+                [&["-"][..], args].concat()
+            })
+            .output()
+            .unwrap();
 
-                    if !output.status.success() {
-                        failures.lock().unwrap().push(format!(
-                            "examples/{program} -os {os}:\n{}",
-                            String::from_utf8_lossy(&output.stderr)
-                        ));
-                    }
-                }
-            });
+        if !output.status.success() {
+            failures.push(format!(
+                "examples/{program} -os {os}:\n{}",
+                String::from_utf8_lossy(&output.stderr)
+            ));
         }
-    });
-    let failures = failures.into_inner().unwrap();
+    }
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn every_example_program_checks_on_linux() {
+    every_example_program_checks_on("linux");
+}
+
+#[test]
+fn every_example_program_checks_on_windows() {
+    every_example_program_checks_on("windows");
+}
+
+#[test]
+fn every_example_program_checks_on_macos() {
+    every_example_program_checks_on("macos");
+}
+
+#[test]
+fn every_example_program_checks_on_wasm() {
+    every_example_program_checks_on("wasm");
+}
+
+#[test]
+fn every_example_program_checks_on_android() {
+    every_example_program_checks_on("android");
+}
+
+#[test]
+fn every_example_program_checks_on_ios() {
+    every_example_program_checks_on("ios");
+}
+
+/// The tests above cover every OS an example is listed for.
+#[test]
+fn every_os_an_example_lists_has_a_test_of_its_own() {
+    let tested = ["linux", "windows", "macos", "wasm", "android", "ios"];
+
+    for (program, oses, _) in PROGRAMS
+        .iter()
+        .map(|(program, oses, reason)| (program, oses, reason))
+        .chain(
+            BUILDS
+                .iter()
+                .map(|(program, _, oses, reason)| (program, oses, reason)),
+        )
+    {
+        for os in *oses {
+            assert!(
+                tested.contains(os),
+                "examples/{program} is checked for {os}, which no test runs"
+            );
+        }
+    }
 }
 
 /// Whether git ignores `path` (false when git is not available).
