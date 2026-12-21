@@ -160,10 +160,14 @@ update_window :: (window: Window_Type) {
         _, _, width, height, ok := Windows_API.get_dimensions(window, false);
 
         assert(ok);
-        info.window_width = width;
-        info.window_height = height;
         info.pixel_scale = Scale.get_pixel_scale(window);
         Contexts.update(window);
+
+        // A minimized window has no drawing area. Keep its last size: restoring it reports a resize.
+        if width <= 0 || height <= 0 return;
+
+        info.window_width = width;
+        info.window_height = height;
 
         if immediate_state.texture_render_target == null && immediate_state.current_window_info.window == window {
             immediate_flush();
