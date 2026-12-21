@@ -280,6 +280,9 @@
       "scan_font_folders": "reads every font file under each generated folder, so a generated \"/\" reads the whole filesystem; tests/ scans a folder of its own"
     }
   },
+  "pl_mpeg": {
+    "hooks": "properties/Pl_Mpeg.jai"
+  },
   "Window_Creation": {
     "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
   },
