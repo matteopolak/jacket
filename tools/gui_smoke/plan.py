@@ -55,10 +55,6 @@ FRAME_SPOTS = {
     "top_left": (-0.003, -0.045),
 }
 
-# The steps a small plan leaves out: the ones that make a window larger, and minimising, after which the engine's
-# games on a software GPU stop answering for minutes.
-SIZE_GROWING = {"maximize", "minimize"}
-
 # What each action kind weighs among the random steps.
 WEIGHTS = [
     ("move", 14), ("click", 10), ("double", 3), ("drag", 6), ("wheel", 6), ("key", 10), ("combo", 6),
@@ -89,24 +85,14 @@ WINDOW_TOUR = [
     Step("focus_loss"),
 ]
 
-def shrunk(step):
-    """The tour's step with a drag that only makes the window smaller."""
-    if step.kind == "drag_resize" and step.args["dx"] > 0:
-        return Step("drag_resize", {**step.args, "dx": -step.args["dx"]})
-    return step
-
-
 def grid_points(columns, rows):
     """Cell centres of a `columns` by `rows` grid over the client area, as fractions."""
     return [((c + 0.5) / columns, (r + 0.5) / rows) for r in range(rows) for c in range(columns)]
 
 
-def make_plan(seed, budget, grid=(6, 4), small=False):
+def make_plan(seed, budget, grid=(6, 4)):
     """The steps of one run: a pointer sweep, a click in every grid cell, a visit to each part of the
-    frame, `budget` random steps and a restore and a close. The same `seed` and `budget` always give the same plan.
-
-    `small` is for a program that draws a frame in seconds on a software GPU: its window is never
-    maximised, minimised or made larger than 640 by 480, since each frame would take minutes."""
+    frame, `budget` random steps and a restore and a close. The same `seed` and `budget` always give the same plan."""
     rng = random.Random(seed)
     steps = [Step("settle")]
     points = grid_points(*grid)
@@ -118,12 +104,11 @@ def make_plan(seed, budget, grid=(6, 4), small=False):
         steps.append(Step("frame_move", {"spot": name}))
     steps.append(Step("move", {"x": -0.3, "y": 0.5}))
     steps.append(Step("move", {"x": 0.5, "y": 0.5}))
-    steps += [s if not small else shrunk(s) for s in WINDOW_TOUR if not (small and s.kind in SIZE_GROWING)]
-    weights = [(k, w) for k, w in WEIGHTS if not (small and k in SIZE_GROWING)]
-    kinds = [k for k, _ in weights]
-    odds = [w for _, w in weights]
+    steps += WINDOW_TOUR
+    kinds = [k for k, _ in WEIGHTS]
+    odds = [w for _, w in WEIGHTS]
     for _ in range(budget):
-        steps.append(random_step(rng, rng.choices(kinds, odds)[0], small))
+        steps.append(random_step(rng, rng.choices(kinds, odds)[0]))
     steps.append(Step("restore"))
     steps.append(Step("close"))
     return steps
@@ -140,8 +125,8 @@ def inside(rng):
     return {"x": rng.uniform(0.0, 1.0), "y": rng.uniform(0.0, 1.0)}
 
 
-def random_step(rng, kind, small=False):
-    """One random step of `kind`; `small` keeps the window small."""
+def random_step(rng, kind):
+    """One random step of `kind`."""
     if kind == "move":
         return Step("move", at(rng))
     if kind == "click":
@@ -165,14 +150,9 @@ def random_step(rng, kind, small=False):
     if kind == "frame_move":
         return Step("frame_move", {"spot": rng.choice(sorted(FRAME_SPOTS))})
     if kind == "resize":
-        if small:
-            return Step("resize", {"width": rng.randint(160, 640), "height": rng.randint(120, 480)})
         return Step("resize", {"width": rng.randint(160, 1500), "height": rng.randint(120, 1000)})
     if kind == "drag_resize":
         spot = rng.choice(["right_edge", "bottom_edge", "bottom_right", "left_edge", "top_left"])
-        if small:
-            return Step("drag_resize", {"spot": spot, "dx": rng.randint(-60, 0) if "left" not in spot else rng.randint(0, 60),
-                                        "dy": rng.randint(-60, 0) if "top" not in spot else rng.randint(0, 60)})
         return Step("drag_resize", {"spot": spot, "dx": rng.randint(-200, 240), "dy": rng.randint(-160, 200)})
     if kind == "title_drag":
         return Step("title_drag", {"dx": rng.randint(-120, 120), "dy": rng.randint(-80, 80)})

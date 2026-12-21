@@ -41,14 +41,6 @@ class PlanTests(unittest.TestCase):
             if step.kind in ("click", "hold", "drag"):
                 self.assertTrue(0 <= step.args["x"] <= 1 and 0 <= step.args["y"] <= 1, step)
 
-    def test_a_small_plan_never_makes_the_window_large(self):
-        for step in plan.make_plan("4:a", 3000, small=True):
-            self.assertNotIn(step.kind, ("maximize", "minimize"))
-            if step.kind == "resize":
-                self.assertTrue(step.args["width"] <= 640 and step.args["height"] <= 480, step)
-            if step.kind == "drag_resize":
-                self.assertTrue(abs(step.args["dx"]) <= 60 and abs(step.args["dy"]) <= 60, step)
-
     def test_a_long_plan_uses_every_kind_of_input(self):
         kinds = {s.kind for s in plan.make_plan("1:a", 4000)}
         wanted = {name for name, _ in plan.WEIGHTS} - {"double", "combo"} | {"click", "key"}

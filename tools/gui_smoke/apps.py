@@ -24,8 +24,6 @@ class App:
     gl: bool = False  # needs OpenGL 3.3 (Mesa's software driver on a Windows runner)
     ignore: tuple = ()  # stderr lines that match one of these are not failures
     settle: float = 4.0  # seconds before the window is expected
-    slow: bool = False  # draws a few frames a second on a software GPU: a short plan and long waits
-    heavy: bool = False  # frames take minutes on a software GPU at some window sizes: run only with --heavy
     timed: bool = False  # ends by itself after a fixed time, so exiting with 0 before the plan ends is a pass
     reason: str = ""  # why a platform is left out
 
@@ -46,13 +44,13 @@ APPS = [
     App("webgpu-triangle", "examples/webgpu-triangle/main.jai", gpu=True),
     App("webgpu-raymarch", "examples/webgpu-raymarch/main.jai", gpu=True),
     App("raymarch-gpu", "examples/raymarch-gpu/main.jai", gpu=True, timed=True),
-    App("engine-editor", "examples/engine/editor/main.jai", cwd="examples/engine/editor", gpu=True, slow=True, heavy=True),
-    App("engine-hello", "examples/engine/games/hello/main.jai", cwd="examples/engine/games/hello", gpu=True, slow=True),
-    App("engine-nav-demo", "examples/engine/games/nav_demo/main.jai", cwd="examples/engine/games/nav_demo", gpu=True, slow=True),
-    App("engine-net-minimal", "examples/engine/games/net_minimal/main.jai", cwd="examples/engine/games/net_minimal", gpu=True, slow=True),
-    App("engine-particles", "examples/engine/games/particles_demo/main.jai", cwd="examples/engine/games/particles_demo", gpu=True, slow=True, heavy=True),
-    App("engine-web-demo", "examples/engine/games/web_demo/main.jai", cwd="examples/engine/games/web_demo", gpu=True, slow=True),
-    App("engine-arena", "examples/engine/games/arena/main.jai", cwd="examples/engine/games/arena", gpu=True, slow=True),
+    App("engine-editor", "examples/engine/editor/main.jai", cwd="examples/engine/editor", gpu=True),
+    App("engine-hello", "examples/engine/games/hello/main.jai", cwd="examples/engine/games/hello", gpu=True),
+    App("engine-nav-demo", "examples/engine/games/nav_demo/main.jai", cwd="examples/engine/games/nav_demo", gpu=True),
+    App("engine-net-minimal", "examples/engine/games/net_minimal/main.jai", cwd="examples/engine/games/net_minimal", gpu=True),
+    App("engine-particles", "examples/engine/games/particles_demo/main.jai", cwd="examples/engine/games/particles_demo", gpu=True),
+    App("engine-web-demo", "examples/engine/games/web_demo/main.jai", cwd="examples/engine/games/web_demo", gpu=True),
+    App("engine-arena", "examples/engine/games/arena/main.jai", cwd="examples/engine/games/arena", gpu=True),
 ]
 
 # Windowed programs the harness does not drive, and why.
@@ -79,9 +77,9 @@ def by_name(name):
     raise KeyError(name)
 
 
-def for_platform(platform, heavy=False):
-    """The apps that run on `platform`; the heavy ones only when asked for."""
-    return [app for app in APPS if platform in app.platforms and (heavy or not app.heavy)]
+def for_platform(platform):
+    """The apps that run on `platform`."""
+    return [app for app in APPS if platform in app.platforms]
 
 
 def inventory():

@@ -2699,7 +2699,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gui-smoke"
           libs="$(python3 tools/native_libs/build_native_libs.py --print-out-dir)"
           export JAIC_NATIVE_LIBS="$libs"
-          xvfb-run -a -s "-screen 0 1280x1024x24" python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 --heavy \
+          xvfb-run -a -s "-screen 0 1280x1024x24" python3 -u tools/gui_smoke/gui_smoke.py --jaic target/release/jaic --seed "$SEED" --budget 40 \
             --work "$RUNNER_TEMP/gui-smoke" --json "$RUNNER_TEMP/gui-smoke/result.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && !cancelled() }}

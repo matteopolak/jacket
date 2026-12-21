@@ -153,7 +153,7 @@ class Run:
             self.note(f"closing extra window {extra}")
             self.desktop.dismiss(extra)
         self.extras = extras - self.extras
-        timeout = self.args.hang_timeout * (3 if self.app.slow else 1)
+        timeout = self.args.hang_timeout
         if self.window is None or not self.desktop.responsive(self.window, timeout):
             try:
                 self.process.wait(timeout=3)  # a window that vanishes with its program ending is no hang
@@ -180,12 +180,9 @@ class Run:
         return tail((self.work / "stderr.log").read_text(errors="replace"), 12) or tail((self.work / "stdout.log").read_text(errors="replace"), 8)
 
     def drive(self):
-        if self.app.slow:
-            steps = make_plan(f"{self.args.seed}:{self.app.name}", self.args.budget // 3, grid=(3, 2), small=True)
-        else:
-            steps = make_plan(f"{self.args.seed}:{self.app.name}", self.args.budget)
+        steps = make_plan(f"{self.args.seed}:{self.app.name}", self.args.budget)
         self.steps = steps
-        deadline = time.monotonic() + self.args.run_timeout * (3 if self.app.slow else 1)
+        deadline = time.monotonic() + self.args.run_timeout
         for index, step in enumerate(steps):
             if time.monotonic() > deadline:
                 raise Failure(f"the plan did not finish in {self.args.run_timeout} s (stopped at step {index} of {len(steps)})")
@@ -207,7 +204,7 @@ class Run:
         self.desktop.request_close(self.window)
         for attempt in ("the keyboard", "WM_CLOSE"):
             try:
-                self.process.wait(timeout=60 if self.app.slow else 10)
+                self.process.wait(timeout=10)
                 break
             except subprocess.TimeoutExpired:
                 self.note(f"still running after a close from {attempt}")
@@ -409,7 +406,6 @@ def parse_args(argv=None):
     parser.add_argument("--hang-timeout", type=float, default=20)
     parser.add_argument("--build-timeout", type=float, default=900)
     parser.add_argument("--run-timeout", type=float, default=240, help="seconds for one app's plan")
-    parser.add_argument("--heavy", action="store_true", help="also run the apps that take minutes a frame on a software GPU")
     parser.add_argument("--list", action="store_true", help="print the apps and exit")
     parser.add_argument("--json", default=None, help="write the results here")
     return parser.parse_args(argv)
@@ -420,11 +416,11 @@ def main(argv=None):
         stream.reconfigure(encoding="utf-8", errors="replace")  # steps print text in many scripts; a console may not take them
     args = parse_args(argv)
     own = [apps.App(Path(f).stem, str(Path(f).resolve())) for f in args.file]
-    selected = [apps.by_name(n) for n in args.app] if args.app else (apps.for_platform(PLATFORM, args.heavy) if not own else [])
+    selected = [apps.by_name(n) for n in args.app] if args.app else (apps.for_platform(PLATFORM) if not own else [])
     selected += own
     if args.list:
         for app in selected:
-            print(app.name, app.source, ",".join(app.platforms), "(heavy)" if app.heavy else "")
+            print(app.name, app.source, ",".join(app.platforms))
         return 0
     work = Path(args.work) if args.work else Path(os.environ.get("TMPDIR", "/tmp")) / f"gui_smoke_{os.getpid()}"
     work.mkdir(parents=True, exist_ok=True)
