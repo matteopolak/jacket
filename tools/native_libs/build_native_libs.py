@@ -256,24 +256,6 @@ def fetch(source: dict, cache: Path) -> Path:
     return base
 
 
-def generate_parser(lib: dict, src: Path, tmp: Path, plat: str) -> Path:
-    """Run the Lemon parser generator (`lemon` in the manifest: its C source, the parser template
-    and the grammar, all inside the library's source) for a library that includes the parser it
-    writes. Lemon is built for the machine running this script (also when cross-building) and
-    writes beside the grammar, so the grammar is copied into a directory of its own, which the
-    library's units then get as an include directory."""
-    spec = lib['lemon']
-    generated = tmp / 'generated'
-    generated.mkdir()
-    program = tmp / ('lemon.exe' if sys.platform == 'win32' else 'lemon')
-    subprocess.run(['clang' if sys.platform == 'win32' else 'cc', '-O1', '-w', str(src / spec['program']),
-                    '-o', str(program)], check=True)
-    grammar = generated / Path(spec['grammar']).name
-    shutil.copy(src / spec['grammar'], grammar)
-    subprocess.run([str(program), '-q', f"-T{src / spec['template']}", str(grammar)], check=True)
-    return generated
-
-
 def prepare_xxhash_arm64_source(src: Path, tmp: Path) -> Path:
     """Audit-patched v0.7.0 build copy; __emulu is an x86/x64-only intrinsic.
 
@@ -402,8 +384,6 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
     flags += [f'-I{src / d}' for d in lib.get('include', [])]
     if 'local' in lib:
         flags.append(f'-I{ROOT / lib["local"]}')
-    if 'lemon' in lib:
-        flags.append(f'-I{generate_parser(lib, src, tmp, plat)}')
     flags += [f'-D{d}' for d in lib.get('defines', [])]
     flags += lib.get('cflags', [])
     if plat in WASM_TARGETS:

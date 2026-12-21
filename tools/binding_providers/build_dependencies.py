@@ -211,7 +211,7 @@ def main():
     for shared in (False, True):
         build = args.output/('mojoshader-shared' if shared else 'mojoshader-static')
         run(['cmake','-S',mojo,'-B',build,'-DCMAKE_BUILD_TYPE=Release',
-             '-DCMAKE_POLICY_VERSION_MINIMUM=3.5','-DCMAKE_C_FLAGS='+identity,'-DCOMPILER_SUPPORT=ON','-DEFFECT_SUPPORT=ON',
+             '-DCMAKE_POLICY_VERSION_MINIMUM=3.5','-DCMAKE_C_FLAGS='+identity,'-DEFFECT_SUPPORT=ON',
              '-DBUILD_SHARED_LIBS='+('ON' if shared else 'OFF')], env=configure_env)
         run(['cmake','--build',build,'--target','mojoshader','--parallel','4'])
         suffix = ('.dylib' if platform.system()=='Darwin' else '.so') if shared else '.a'

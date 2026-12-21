@@ -141,19 +141,21 @@
     },
     "mojoshader": {
       "repository": "icculus/mojoshader",
-      "revision": "cf2661bcb55d9a8732e86f79922592d7efdf5383",
+      "revision": "d4b40d87737d770fd62f256f9e718a65d223504f",
       "archive": {
         "url": "https://github.com/icculus/mojoshader/archive/{revision}.tar.gz",
-        "sha256": "a8ae7c9a7ec09e855b46b80f6dcddd65a94bb09188a53a1500fbd0381423c729",
+        "sha256": "5208f406f2863fead3e976d55ffbd8280d5213f960cdec17c13c8496f913596a",
         "root": "mojoshader-{revision}"
       },
       "files": {
-        "mojoshader.h": "f4f658f0aa37c9ffebf777952d4b17a47da56a91eb00d228deb568e6835dd253",
-        "LICENSE.txt": "5ed333fa2c0bcfa3e593b69545998426cdf5ba3d100892b1387206e0565dae27"
+        "mojoshader.h": "35c9b65e6b36dc8cc2749ce90aab1c1ef51c150f3f06692dbf97fadad8fcc022",
+        "LICENSE.txt": "a783cf2a552bacda09ff62961a1aa6c947cd26d4c6657446873c8e9d04303b85"
       },
       "license": ["LICENSE.txt"],
-      "latest": null,
-      "why": "held: newer revisions drop the shader compiler, preprocessor and assembler that the module's tests and its native library are built from"
+      "latest": {
+        "git": "https://github.com/icculus/mojoshader.git",
+        "head": true
+      }
     },
     "freetype": {
       "repository": "freetype/freetype",
@@ -848,26 +850,18 @@
       "defines": [
         "MOJOSHADER_NO_VERSION_INCLUDE",
         "MOJOSHADER_EFFECT_SUPPORT",
-        "MOJOSHADER_CHANGESET=\"git-cf2661bc\"",
+        "MOJOSHADER_CHANGESET=\"git-d4b40d87\"",
         "SUPPORT_PROFILE_HLSL=0",
         "SUPPORT_PROFILE_METAL=0",
         "SUPPORT_PROFILE_SPIRV=0",
         "SUPPORT_PROFILE_GLSPIRV=0"
       ],
-      "lemon": {
-        "program": "misc/lemon.c",
-        "template": "misc/lempar.c",
-        "grammar": "mojoshader_parser_hlsl.lemon"
-      },
       "units": [
         "mojoshader.c",
         "mojoshader_common.c",
         "mojoshader_opengl.c",
         "mojoshader_effects.c",
-        "mojoshader_compiler.c",
-        "mojoshader_preprocessor.c",
-        "mojoshader_lexer.c",
-        "mojoshader_assembler.c",
+        "mojoshader_d3d11.c",
         "profiles/mojoshader_profile_arb1.c",
         "profiles/mojoshader_profile_bytecode.c",
         "profiles/mojoshader_profile_common.c",
