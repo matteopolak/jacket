@@ -72,48 +72,20 @@ finish_error_checking :: () {
 #import "Basic";
 #import "Compiler";
 
-// Kind codes the native signature reader writes.
-Binding_Native_Kind :: enum s32 {
-    VOID;
-    BOOL;
-    SIGNED;
-    UNSIGNED;
-    FLOAT;
-    POINTER;
-    NAMED;
-    FIXED_ARRAY;
-    PROCEDURE;
-}
+// The records and the reader of the helper library, from its header `check-native/check.h`.
+Check_Native :: #import "internal/bindings/check-native";
 
-Binding_Native_Type :: struct {
-    kind: Binding_Native_Kind;
-    bytes: s32;
-    child: *Binding_Native_Type;
-    name: *u8;
-    extent: s64;
-    arguments: **Binding_Native_Type;
-    argument_count: s64;
-}
+Binding_Native_Type :: Check_Native.developer_check_type;
+Binding_Signature :: Check_Native.developer_check_signature;
+binding_parse :: Check_Native.developer_check_parse;
 
-Binding_Signature :: struct {
-    result: *Binding_Native_Type;
-    arguments: **Binding_Native_Type;
-    argument_count: s64;
-    used_bytes: s64;
-    status: s32;
-    error: *u8;
-}
-
-// These mirror the native parser's records, so they have the host's layout. With narrower
-// pointers (a wasm32 target) `verify_elsewhere_binding` has already returned: the target is not
-// one the parser supports.
+// The records have a 64-bit host's layout. With narrower pointers (a wasm32 target) `verify_elsewhere_binding` has
+// already returned: the target is not one the parser supports.
 #if size_of(*void) == 8 {
     #assert size_of(Binding_Native_Type) == 48;
     #assert size_of(Binding_Signature) == 48;
 }
 
-binding_native :: #library "check-native/developer_tools_check"; @native(developer)
-binding_parse :: (name: *u8, count: s64, windows: s32, long_bytes: s32, char_signed: s32) -> *Binding_Signature #foreign binding_native "developer_check_parse";
 binding_pool_peak: s64;
 binding_pool_total: s64;
 binding_target_reported: bool;

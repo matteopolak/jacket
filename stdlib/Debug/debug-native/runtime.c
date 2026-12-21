@@ -9,6 +9,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
+#include "debug.h"
 #ifdef __APPLE__
 #include <sys/ucontext.h>
 #include <mach/mach.h>
@@ -19,10 +20,7 @@
 #include <sys/uio.h>
 #endif
 
-typedef struct {
-  int64_t count;
-  unsigned char *data;
-} Trace_String;
+typedef developer_debug_string Trace_String;
 
 int64_t developer_debug_backtrace(void **trace, int64_t maxcount,
                                   int64_t skip) {

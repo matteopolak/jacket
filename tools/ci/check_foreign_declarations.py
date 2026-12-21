@@ -41,17 +41,6 @@ ALLOWED: dict[str, str] = {
     "Android/EGL/wrappers.jai": ANDROID,
     "internal/net/socket-abi-android.jai": ANDROID,
     # Our own C shims
-    "Check/check-bindings.jai": SHIM + " (check-native)",
-    "Clipboard/linux.jai": SHIM + " (the portable clipboard)",
-    "Debug/debug-assertions.jai": SHIM + " (debug-native)",
-    "Debug/debug-lifecycle.jai": SHIM + " (debug-native)",
-    "Debug/debug-native.jai": SHIM + " (debug-native)",
-    "Runtime_Support_Crash_Handler/crash-handler.jai": SHIM + " (crash-native)",
-    "Runtime_Support_Crash_Handler/windows-crash-handler.jai": SHIM + " (crash-native)",
-    "internal/runtime/crash-report/posix.jai": SHIM + " (crash-native)",
-    "internal/runtime/crash-report/windows.jai": SHIM + " (crash-native)",
-    "internal/runtime/windows-crash-cleanup/module.jai": SHIM + " (crash-native)",
-    "internal/developer-tools/generator-platform.jai": SHIM + " (generator_platform)",
     "internal/bindings/rpmalloc-heaps/module.jai": SHIM + " (the rpmalloc facade): tools/binding_providers/rpmalloc_profiles.py still writes it",
     "internal/bindings/rpmalloc-callbacks/module.jai": SHIM + " (the rpmalloc facade): tools/binding_providers/rpmalloc_profiles.py still writes it",
     # Libraries without a generator module yet

@@ -10,15 +10,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include "debug.h"
 
 #define EXPORT __declspec(dllexport)
 #define SYMBOL_CHARS 1024
 #define FRAME_BYTES (SYMBOL_CHARS * 4 + 40)
 
-typedef struct {
-  int64_t count;
-  unsigned char *data;
-} Trace_String;
+typedef developer_debug_string Trace_String;
 
 _Static_assert(sizeof(Trace_String) == 16, "64-bit Jai string ABI");
 _Static_assert(sizeof(WCHAR) == 2, "Windows Unicode ABI");

@@ -550,9 +550,11 @@ GP_Process :: #import "Process";
 GP_String :: #import "String";
 GP_FS :: #import "File_Utilities";
 
-gp_native :: #library "generator_platform"; @native(packaged)
-gp_write_temp :: (data: *void, size: u64, path: *u8, capacity: u64) -> s32 #foreign gp_native;
-gp_library_open :: (path: *u8) -> *void #foreign gp_native;
-gp_library_symbol :: (handle: *void, name: *u8) -> s32 #foreign gp_native;
-gp_library_close :: (handle: *void) #foreign gp_native;
-gp_environment :: (name: *u8) -> *u8 #foreign gp_native;
+// The helper library, from its header `generator-platform.h`.
+GP_Native :: #import "internal/bindings/generator-platform";
+
+gp_write_temp :: GP_Native.gp_write_temp;
+gp_library_open :: GP_Native.gp_library_open;
+gp_library_symbol :: GP_Native.gp_library_symbol;
+gp_library_close :: GP_Native.gp_library_close;
+gp_environment :: GP_Native.gp_environment;

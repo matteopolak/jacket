@@ -101,7 +101,7 @@ def verify_clipboard_build(native, root):
     receipt = json.loads((native / "portable-clipboard-build.json").read_text(encoding="utf-8"))
     inputs = {
         "stdlib/internal/clipboard/native/" + name
-        for name in ["data.c", "data.h", "x11.c"]
+        for name in ["clipboard.h", "data.c", "data.h", "x11.c"]
     }
     if set(receipt["inputs"]) != inputs or any(
         sha256_file(root / name) != receipt["inputs"][name] for name in inputs

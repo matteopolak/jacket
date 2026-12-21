@@ -185,6 +185,8 @@ Module :: struct {
     // The group that holds what no group selects, including a declaration that a macro expands to and so has no
     // header. The module's own file is then empty and is not written.
     remainder: string;
+    // Leaves out the `#assert`s of record layouts, which hold for the CPU the headers were read for only.
+    no_layout_checks: bool;
 }
 
 // The methods of one Objective-C class that a module binds (`Module.objc_methods`).
@@ -1132,6 +1134,53 @@ MODULES :: Module.[
         library = "bridge",
         preamble = "bridge :: #library,system \"binding_callback_context\";",
     },
+    // The Debug helper library (stdlib/Debug/debug-native), which `Debug` calls.
+    .{
+        name = "Debug_Native",
+        headers = .["developer_debug/debug.h"],
+        record_aliases = .[.["developer_debug_string", "string"]],
+        library = "native",
+        preamble = "native :: #library \"../../../Debug/debug-native/developer_tools_debug\"; @native(developer)",
+    },
+    // The signature reader of `Check` (stdlib/Check/check-native).
+    .{
+        name = "Check_Native",
+        headers = .["developer_check/check.h"],
+        // The records have a 64-bit host's layout, which `Check` asserts where pointers are that wide.
+        no_layout_checks = true,
+        library = "binding_native",
+        preamble = "binding_native :: #library \"../../../Check/check-native/developer_tools_check\"; @native(developer)",
+    },
+    // The X11 clipboard library of `Clipboard` (stdlib/internal/clipboard/native). `unsigned long` and `size_t` are as
+    // wide as a pointer, which the preamble says for each CPU.
+    .{
+        name = "Clipboard_X11",
+        headers = .["portable_clipboard/clipboard.h"],
+        library = "backend",
+        omit = .["portable_clipboard_window", "portable_clipboard_size"],
+        preamble = "#import \"X11\";\nportable_clipboard_window :: Window;\n#if size_of(*void) == 4 {\n    portable_clipboard_size :: u32;\n} else {\n    portable_clipboard_size :: u64;\n}\nbackend :: #library,system \"portable_clipboard\";",
+    },
+    // The POSIX crash runtime (stdlib/internal/runtime/crash-native), which `jaic` carries.
+    .{
+        name = "Crash_Posix",
+        headers = .["crash_native/crash.h"],
+        library = "native_runtime",
+        preamble = "native_runtime :: #library \"../../runtime/crash-native/portable_crash\"; @native(embedded)",
+    },
+    // The Windows crash provider (stdlib/internal/runtime/crash-native).
+    .{
+        name = "Crash_Windows",
+        headers = .["crash_native/crash-windows.h"],
+        library = "native_runtime",
+        preamble = "native_runtime :: #library \"../../runtime/crash-native/platform_io_windows_crash\"; @native(runtime,windows)",
+    },
+    // Bindings_Generator's own helper library (stdlib/internal/developer-tools).
+    .{
+        name = "Generator_Platform",
+        headers = .["developer_tools/generator-platform.h"],
+        library = "gp_native",
+        preamble = "gp_native :: #library \"../../developer-tools/generator_platform\"; @native(packaged)",
+    },
     .{
         name = "ImGui",
         cplusplus = true,
@@ -1303,6 +1352,7 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
     options.generate_bitfield_helpers = !module.omit_bitfield_helpers;
     options.generate_printf_wrappers = module.printf_wrappers;
     options.generate_library_declarations = false;
+    if module.no_layout_checks options.generate_compile_time_struct_checks = false;
     // Constants such as `VK_API_VERSION_1_0` are written through function-like macros and are bound by value.
     options.bind_function_like_macro_uses = true;
 

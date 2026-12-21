@@ -8,18 +8,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "generator-platform.h"
 #if defined(_WIN32)
 #include <windows.h>
 #else
 #include <dlfcn.h>
 #include <unistd.h>
-#endif
-
-/* A Windows DLL exports only what is marked; elsewhere every non-static function is visible. */
-#if defined(_WIN32)
-#define GP_EXPORT __declspec(dllexport)
-#else
-#define GP_EXPORT
 #endif
 
 #if defined(_WIN32)

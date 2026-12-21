@@ -13,6 +13,7 @@ attach_crash_stack :: () #c_call {
 #scope_file
 #import "Basic";
 
-native_runtime :: #library "../crash-native/portable_crash"; @native(embedded)
-native_init :: () -> s32 #foreign native_runtime "portable_crash_init";
-native_attach :: () -> s32 #foreign native_runtime "portable_crash_attach_thread";
+Crash_Posix :: #import "internal/bindings/crash-posix";
+
+native_init :: Crash_Posix.portable_crash_init;
+native_attach :: Crash_Posix.portable_crash_attach_thread;

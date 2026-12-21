@@ -77,12 +77,12 @@ trace_assert :: (loc: Source_Code_Location, message: string) {
 #import "Basic";
 Runtime :: #import "Runtime_Support";
 
-lifecycle_native :: #library "debug-native/developer_tools_debug"; @native(developer)
-Lifecycle_Callback :: #type (trace: *string, count: s64, data: *void) #c_call;
-lifecycle_enable :: (callback: Lifecycle_Callback, data: *void, count: s64) -> s32 #foreign lifecycle_native "developer_debug_enable_handlers";
-lifecycle_disable :: () -> s32 #foreign lifecycle_native "developer_debug_disable_handlers";
-#if OS == .WINDOWS lifecycle_initialize :: () -> s32 #foreign lifecycle_native "developer_debug_initialize";
-#if OS == .WINDOWS lifecycle_output :: (text: *u8, count: s64) -> s32 #foreign lifecycle_native "developer_debug_output";
+Debug_Native :: #import "internal/bindings/debug-native";
+
+lifecycle_enable :: Debug_Native.developer_debug_enable_handlers;
+lifecycle_disable :: Debug_Native.developer_debug_disable_handlers;
+#if OS == .WINDOWS lifecycle_initialize :: Debug_Native.developer_debug_initialize;
+#if OS == .WINDOWS lifecycle_output :: Debug_Native.developer_debug_output;
 
 deliver_crash :: (trace: *string, count: s64, data: *void) #c_call {
     // Native storage is a byte snapshot; restore into target-aligned Jai storage.

@@ -14,6 +14,7 @@ handle_exception :: (pExceptionInfo: *EXCEPTION_POINTERS) -> s32 #c_call {
 #scope_file
 State :: #import "internal/runtime/crash-state";
 
-native_runtime :: #library "../internal/runtime/crash-native/platform_io_windows_crash"; @native(runtime,windows)
-native_backtrace :: (ctx: *void, skips: s32, process: *void) #foreign native_runtime "platform_io_windows_crash_backtrace";
-native_handle :: (info: *void, snapshot: *void, process: *void) -> s32 #foreign native_runtime "platform_io_windows_crash_handle";
+Crash_Windows :: #import "internal/bindings/crash-windows";
+
+native_backtrace :: Crash_Windows.platform_io_windows_crash_backtrace;
+native_handle :: Crash_Windows.platform_io_windows_crash_handle;

@@ -11,27 +11,13 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "check.h"
 
 namespace I = llvm::itanium_demangle;
 namespace M = llvm::ms_demangle;
 
-struct Native_Type {
-  int32_t kind = 99;
-  int32_t bytes = 0;
-  Native_Type *child = nullptr;
-  const char *name = nullptr;
-  int64_t extent = 0;
-  Native_Type **arguments = nullptr;
-  int64_t argument_count = 0;
-};
-struct Native_Signature {
-  Native_Type *result = nullptr;
-  Native_Type **arguments = nullptr;
-  int64_t argument_count = 0;
-  int64_t used_bytes = 0;
-  int32_t status = 1;
-  const char *error = "invalid mangled function";
-};
+using Native_Type = developer_check_type;
+using Native_Signature = developer_check_signature;
 static_assert(sizeof(Native_Type) == 48, "private 64-bit normalized type ABI");
 static_assert(sizeof(Native_Signature) == 48, "private 64-bit signature ABI");
 
@@ -92,7 +78,7 @@ struct Parser {
 
   Native_Type *scalar(int kind, int bytes) {
     auto type = pool.make<Native_Type>();
-    type->kind = kind; type->bytes = bytes;
+    type->kind = static_cast<developer_check_kind>(kind); type->bytes = bytes;
     return type;
   }
   Native_Type *primitive(std::string_view name) {
@@ -239,16 +225,11 @@ struct Parser {
   }
 };
 
-#ifdef _WIN32
-#define EXPORT __declspec(dllexport)
-#else
-#define EXPORT
-#endif
-extern "C" EXPORT const Native_Signature *developer_check_parse(
+extern "C" DEVELOPER_CHECK_API const Native_Signature *developer_check_parse(
     const char *name, int64_t count, int32_t windows, int32_t long_bytes, int32_t char_signed) {
   thread_local Parser parser;
   parser.pool.reset();
-  parser.signature = Native_Signature();
+  parser.signature = {nullptr, nullptr, 0, 0, 1, "invalid mangled function"};
   struct Usage {
     Parser &parser;
     ~Usage() { parser.signature.used_bytes = static_cast<int64_t>(parser.pool.used); }
@@ -264,7 +245,7 @@ extern "C" EXPORT const Native_Signature *developer_check_parse(
       if (demangler.Error || !symbol || !spelling.empty() || !M::FunctionSymbolNode::classof(symbol)) return &parser.signature;
       auto function = static_cast<M::FunctionSymbolNode *>(symbol)->Signature;
       auto normalized = parser.microsoft(function);
-      if (normalized->kind != 8) return &parser.signature;
+      if (normalized->kind != DEVELOPER_CHECK_PROCEDURE) return &parser.signature;
       parser.signature.result = function->ReturnType ? normalized->child : nullptr;
       parser.signature.arguments = normalized->arguments;
       parser.signature.argument_count = normalized->argument_count;

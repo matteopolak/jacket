@@ -1060,6 +1060,26 @@
       "source": "repo",
       "local": "stdlib/internal/watching/native",
       "note": "Headers of C code the repository builds elsewhere: `File_Watcher` binds watch.h, and tools/portable/build_portable.py builds watch.c."
+    },
+    "developer_debug": {
+      "source": "repo",
+      "local": "stdlib/Debug/debug-native",
+      "note": "`Debug` binds debug.h; tools/developer_checks/build_developer_debug.py builds the library."
+    },
+    "developer_check": {
+      "source": "repo",
+      "local": "stdlib/Check/check-native",
+      "note": "`Check` binds check.h; tools/developer_checks/build_developer_check.py builds the library."
+    },
+    "crash_native": {
+      "source": "repo",
+      "local": "stdlib/internal/runtime/crash-native",
+      "note": "The crash handlers bind crash.h and crash-windows.h."
+    },
+    "developer_tools": {
+      "source": "repo",
+      "local": "stdlib/internal/developer-tools",
+      "note": "`Bindings_Generator` binds generator-platform.h; tools/developer_checks/build_generator_platform.py builds the library."
     }
   },
   "host": {

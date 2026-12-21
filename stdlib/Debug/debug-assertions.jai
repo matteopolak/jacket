@@ -74,7 +74,8 @@ Reporting :: #import,file "../internal/debug-state/reporting.jai";
 Tables :: #import "Hash_Table";
 
 #if OS == .WINDOWS {
-    native :: #library "debug-native/developer_tools_debug"; @native(developer)
-    attach_native :: (graphics: bool) -> s32 #foreign native "developer_debug_attach";
-    dialog_native :: (text: *u8, count: s64) -> s32 #foreign native "developer_debug_dialog";
+    Debug_Native :: #import "internal/bindings/debug-native";
+
+    attach_native :: Debug_Native.developer_debug_attach;
+    dialog_native :: Debug_Native.developer_debug_dialog;
 }

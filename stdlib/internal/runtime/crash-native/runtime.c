@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include "crash.h"
 #if defined(__linux__) && !defined(__ANDROID__)
 #include <link.h>
 #endif

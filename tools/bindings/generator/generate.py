@@ -138,12 +138,20 @@ MODULES = {
     'Audio_Output': ['jai_audio_output'],
     'Portable_Watch': ['portable_watch'],
     'Callback_Context': ['binding_callback_context'],
+    'Debug_Native': ['developer_debug'],
+    'Check_Native': ['developer_check'],
+    'Clipboard_X11': ['portable_clipboard'],
+    'Crash_Posix': ['crash_native'],
+    'Crash_Windows': ['crash_native'],
+    'Generator_Platform': ['developer_tools'],
 }
 
 # Modules written below another folder of the stdlib than their own name.
-FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimalloc', 'rpmalloc2': 'internal/bindings/rpmalloc2',
-           'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU',
-           'Audio_Output': 'internal/bindings/audio-output', 'Portable_Watch': 'internal/bindings/portable-watch', 'Callback_Context': 'internal/bindings/callback-context'}
+FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimalloc', 'rpmalloc2': 'internal/bindings/rpmalloc2', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU',
+           'Audio_Output': 'internal/bindings/audio-output', 'Portable_Watch': 'internal/bindings/portable-watch', 'Callback_Context': 'internal/bindings/callback-context',
+           'Debug_Native': 'internal/bindings/debug-native', 'Check_Native': 'internal/bindings/check-native',
+           'Clipboard_X11': 'internal/bindings/clipboard-x11', 'Crash_Posix': 'internal/bindings/crash-posix',
+           'Crash_Windows': 'internal/bindings/crash-windows', 'Generator_Platform': 'internal/bindings/generator-platform'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
 SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
@@ -297,7 +305,7 @@ IOS_SDK = {'IOS_Symbols', 'Os_Log', 'POSIX_ios'}
 IOS_SIMULATOR_SDK = {'POSIX_ios'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
-WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler'}
+WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler', 'Crash_Windows'}
 
 # Modules read once for each system and written as one file: what the systems read alike once, and each difference in
 # an `#if OS` block (`merge_systems.py`).

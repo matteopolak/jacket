@@ -26,7 +26,7 @@ class NativePreparation(unittest.TestCase):
             native = root / "native"
             native.mkdir()
             inputs = {}
-            for name in ["data.c", "data.h", "x11.c"]:
+            for name in ["clipboard.h", "data.c", "data.h", "x11.c"]:
                 relative = "stdlib/internal/clipboard/native/" + name
                 path = root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -227,7 +227,7 @@ class NativePreparation(unittest.TestCase):
                 json.dumps({"platform": "linux-x64", "artifacts": audio}), encoding="utf-8"
             )
             inputs = {}
-            for name in ["data.c", "data.h", "x11.c"]:
+            for name in ["clipboard.h", "data.c", "data.h", "x11.c"]:
                 relative = "stdlib/internal/clipboard/native/" + name
                 path = root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)

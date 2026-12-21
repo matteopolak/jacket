@@ -40,7 +40,7 @@ JAI = [
     "stdlib/Clipboard/tests/driven/linux-window-source.jai",
 ]
 C = [
-    "stdlib/internal/clipboard/native/" + name for name in ["x11.c", "data.c", "data.h"]
+    "stdlib/internal/clipboard/native/" + name for name in ["x11.c", "data.c", "data.h", "clipboard.h"]
 ]
 TEST_C = [
     "stdlib/Clipboard/tests/native/data.c",
