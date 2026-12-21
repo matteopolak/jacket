@@ -84,6 +84,8 @@ jobs:
       - uses: ./.github/actions/upstream-cache
         if: always()
         with: {job: perf-gate, save: 'true'}
+      - name: Build the native library Focus loads at compile time
+        run: python3 tools/native_libs/build_native_libs.py stb_image
       # The lazy pair release archives ship (docs/maintainers/compiler/lazy-backend.md), so the gate counts
       # what a release runs, including opening the backend library.
       - name: Build the release compiler

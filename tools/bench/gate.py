@@ -28,6 +28,7 @@ from pathlib import Path
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 import benchgen
 from bench.sandbox import Sandbox
+from bench.workloads import native_libs_dir
 from bench.sandbox import environment as sandbox_environment
 from bench.workloads import CORPUS, copy_tree
 from toolkit.cli import add_jaic_argument
@@ -200,8 +201,14 @@ def measure(jaic: Path, scratch: Path, workload, instructions: bool):
     wrap = list
     if sandboxed:
         # No network; reads limited to the system, the compiler and the stdlib; writes to the scratch folder.
-        sandbox = Sandbox(reads=[jaic.parent, Path(env["JAIC_STDLIB"])], writes=[scratch])
+        reads = [jaic.parent, Path(env["JAIC_STDLIB"])]
         env = {**sandbox_environment(scratch / "sandbox"), "JAIC_STDLIB": env["JAIC_STDLIB"]}
+        # The native libraries a project's compile-time code loads (Focus decodes images at compile time).
+        libs = native_libs_dir()
+        if libs.is_dir():
+            reads.append(libs)
+            env["JAIC_NATIVE_LIBS"] = str(libs)
+        sandbox = Sandbox(reads=reads, writes=[scratch])
         wrap = sandbox.wrap
     run = subprocess.run(wrap(command), cwd=directory, capture_output=True, text=True, env=env, timeout=600, encoding="utf-8")
     if run.returncode:

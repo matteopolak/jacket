@@ -25,7 +25,7 @@ All workloads run; a failure lists every workload that failed, with the end of i
 
 An entry whose check fails on purpose, because jaic applies a strict rule, carries `"expected_failure": {"reason": "...", "output_contains": "..."}`. While the compile fails with output containing `output_contains`, the gate reports it and skips it: no measurement, no baseline entry. A different failure still fails the gate. A compile that succeeds fails the gate until the entry is removed.
 
-`gate.py --fetch` fetches them (`tools/fetch_upstreams.py --only`, with the projects they link). Each is copied into the scratch folder and compiled in the `tools/bench` sandbox: no network, writes only to the scratch folder. A missing project or sandbox fails with the command that fixes it.
+`gate.py --fetch` fetches them (`tools/fetch_upstreams.py --only`, with the projects they link). The native libraries built by `tools/native_libs/build_native_libs.py` are readable in the sandbox and found through `JAIC_NATIVE_LIBS`, since Focus decodes an image at compile time (`stb_image`; the workflow builds it). Each is copied into the scratch folder and compiled in the `tools/bench` sandbox: no network, writes only to the scratch folder. A missing project or sandbox fails with the command that fixes it.
 
 To add one:
 
