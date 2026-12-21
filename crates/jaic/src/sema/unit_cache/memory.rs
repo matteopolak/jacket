@@ -99,6 +99,10 @@ impl UnitUses {
 
     /// Applies `count` to these counts and to the total of the process.
     pub(in crate::sema) fn note(&mut self, count: impl Fn(&mut UnitUses)) {
+        static SETTLED: std::sync::Once = std::sync::Once::new();
+
+        // The process's lock is boxed where long-lived data is, not in the first compile's blocks.
+        SETTLED.call_once(|| drop(crate::placement::lock(&TOTAL_USES)));
         count(self);
         count(
             &mut TOTAL_USES
@@ -205,13 +209,13 @@ impl UnitCache {
 
     pub fn new(limit: usize) -> Self {
         Self {
-            held: Mutex::new(Held::default()),
-            bodies: Mutex::default(),
-            runs: Mutex::default(),
-            modifies: Mutex::default(),
-            codes: Mutex::default(),
-            snapshots: Mutex::default(),
-            disk: Mutex::new(None),
+            held: crate::placement::mutex(Held::default()),
+            bodies: crate::placement::mutex(crate::fxhash::HashMap::default()),
+            runs: crate::placement::mutex(crate::fxhash::HashMap::default()),
+            modifies: crate::placement::mutex(crate::fxhash::HashMap::default()),
+            codes: crate::placement::mutex(CodeLog::default()),
+            snapshots: crate::placement::mutex(crate::fxhash::HashMap::default()),
+            disk: crate::placement::mutex(None),
             limit,
             hits: AtomicU64::new(0),
             misses: AtomicU64::new(0),
@@ -680,7 +684,16 @@ impl UnitCache {
             held.clear();
         }
 
-        held.insert(key, Arc::new(snapshot));
+        // What the cache keeps is for the compiles after this one: its key, the program's
+        // command line and the table's growth are made apart from this compile's blocks.
+        crate::placement::long_lived(|| {
+            let kept = super::RunSnapshot {
+                ran: snapshot.ran.clone(),
+                ..snapshot
+            };
+
+            held.insert(key.clone(), Arc::new(kept));
+        });
     }
 
     /// Forgets every snapshot of a run (the editor's settings changed).

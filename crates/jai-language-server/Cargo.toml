@@ -73,3 +73,7 @@ path = "tests/startup_compiles_once.rs"
 [[test]]
 name = "region_freed"
 path = "tests/region_freed.rs"
+
+[[test]]
+name = "region_freed_runs"
+path = "tests/region_freed_runs.rs"

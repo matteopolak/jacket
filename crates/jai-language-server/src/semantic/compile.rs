@@ -481,7 +481,8 @@ pub(super) fn compile(
     recorded.sort_by_key(|(id, _)| *id);
     let facts = (ran_to_the_end && !stopped).then(|| {
         crate::region::outside(|| BuildFacts {
-            programs: recorded.into_iter().map(|(_, p)| p).collect(),
+            // Copies: the paths of `recorded` were made among this compile's blocks.
+            programs: recorded.iter().map(|(_, p)| p.clone()).collect(),
             sources: std::iter::once(&compiler)
                 .chain(others.iter().map(|p| &p.compiler))
                 .flat_map(|compiler| {

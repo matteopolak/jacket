@@ -32,7 +32,8 @@ impl StoredValue {
         Some(match value {
             Value::Int(n) => StoredValue::Int(*n),
             Value::Bool(b) => StoredValue::Bool(*b),
-            Value::String(s) => StoredValue::String(s.clone()),
+            // A copy: the value is the compile's, what is stored is for later compiles.
+            Value::String(s) => StoredValue::String(Arc::from(&s[..])),
             Value::Bytes(a) if a.relocs.is_empty() => StoredValue::Bytes(a.bytes.as_slice().into()),
             _ => return None,
         })

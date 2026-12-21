@@ -209,23 +209,26 @@ impl Name {
     pub fn syntax(key: SyntaxKey) -> Name {
         static SYNTAX_NAMES: OnceLock<Vec<Name>> = OnceLock::new();
         SYNTAX_NAMES.get_or_init(|| {
-            SyntaxKey::ALL
-                .iter()
-                .map(|key| {
-                    let member = format!("{key:?}");
-                    let mut field = String::from("__syntax_");
+            // For the process: not made among the blocks of the compile that asks first.
+            crate::placement::long_lived(|| {
+                SyntaxKey::ALL
+                    .iter()
+                    .map(|key| {
+                        let member = format!("{key:?}");
+                        let mut field = String::from("__syntax_");
 
-                    for (at, c) in member.chars().enumerate() {
-                        if c.is_ascii_uppercase() && at > 0 {
-                            field.push('_');
+                        for (at, c) in member.chars().enumerate() {
+                            if c.is_ascii_uppercase() && at > 0 {
+                                field.push('_');
+                            }
+
+                            field.push(c.to_ascii_lowercase());
                         }
 
-                        field.push(c.to_ascii_lowercase());
-                    }
-
-                    Name::intern(&field)
-                })
-                .collect()
+                        Name::intern(&field)
+                    })
+                    .collect()
+            })
         })[key as usize]
     }
 }

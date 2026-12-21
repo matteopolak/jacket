@@ -757,8 +757,19 @@ pub fn parse_shared(
 /// A [`ParseReuse`] that several threads share: roots linted at once take each other's
 /// parses, so the standard library is parsed once however many workers there are. Parsing
 /// happens outside the lock. Clones share the same store.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct SharedParseReuse(std::sync::Arc<std::sync::Mutex<ParseReuse>>);
+
+impl Default for SharedParseReuse {
+    fn default() -> Self {
+        // The store and its lock are for every compile after the one that asks first.
+        crate::placement::long_lived(|| {
+            Self(std::sync::Arc::new(crate::placement::mutex(
+                ParseReuse::default(),
+            )))
+        })
+    }
+}
 
 impl SharedParseReuse {
     fn lock(&self) -> std::sync::MutexGuard<'_, ParseReuse> {

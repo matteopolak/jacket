@@ -138,7 +138,7 @@ impl Arena {
         Some(Arc::new(Arena {
             base,
             shadow,
-            state: Mutex::new(State {
+            state: crate::placement::mutex(State {
                 bump: 0,
                 committed: 0,
                 shadow_committed: 0,
@@ -171,15 +171,18 @@ impl Arena {
         });
 
         if let Some((at, len, start)) = reused {
-            state.free.remove(&at);
+            // The arena outlives every compile: its free list grows among long-lived blocks.
+            crate::placement::long_lived(|| {
+                state.free.remove(&at);
 
-            if start > at {
-                state.free.insert(at, start - at);
-            }
+                if start > at {
+                    state.free.insert(at, start - at);
+                }
 
-            if start + size < at + len {
-                state.free.insert(start + size, at + len - start - size);
-            }
+                if start + size < at + len {
+                    state.free.insert(start + size, at + len - start - size);
+                }
+            });
 
             // SAFETY: `start..start + size` is committed arena memory that nothing owns.
             unsafe { std::ptr::write_bytes((self.base + start) as *mut u8, 0, block) };
@@ -240,19 +243,22 @@ impl Arena {
         self.mark_body(at, size - GRANULE, true);
         self.mark(at + size - GRANULE, GRANULE, FREED, true);
 
-        if let Some((&before, &before_len)) = state.free.range(..at).next_back()
-            && before + before_len == at
-        {
-            state.free.remove(&before);
-            at = before;
-            len += before_len;
-        }
+        // The arena outlives every compile: its free list grows among long-lived blocks.
+        crate::placement::long_lived(|| {
+            if let Some((&before, &before_len)) = state.free.range(..at).next_back()
+                && before + before_len == at
+            {
+                state.free.remove(&before);
+                at = before;
+                len += before_len;
+            }
 
-        if let Some(after_len) = state.free.remove(&(at + len)) {
-            len += after_len;
-        }
+            if let Some(after_len) = state.free.remove(&(at + len)) {
+                len += after_len;
+            }
 
-        state.free.insert(at, len);
+            state.free.insert(at, len);
+        });
     }
 
     /// Set or clear `bits` in the shadow of the granules in `offset..offset + size`, one atomic

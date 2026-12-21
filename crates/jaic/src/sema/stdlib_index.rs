@@ -189,13 +189,14 @@ impl StdlibIndex {
     /// compile when nothing it was built from changed, else a new one.
     pub(super) fn shared(fs: &dyn FileSystem, stdlib: &Path) -> Arc<Self> {
         static KEPT_INDEXES: Mutex<Vec<(PathBuf, Arc<StdlibIndex>)>> = Mutex::new(Vec::new());
-        let candidates: Vec<Arc<Self>> = KEPT_INDEXES.lock().map_or_default(|kept| {
-            kept.iter()
-                .rev()
-                .filter(|(root, _)| root == stdlib)
-                .map(|(_, index)| index.clone())
-                .collect()
-        });
+        let candidates: Vec<Arc<Self>> =
+            crate::placement::lock(&KEPT_INDEXES).map_or_default(|kept| {
+                kept.iter()
+                    .rev()
+                    .filter(|(root, _)| root == stdlib)
+                    .map(|(_, index)| index.clone())
+                    .collect()
+            });
 
         let epoch = fs.stdlib_epoch();
         // Reads of files the compile does not count as read: the epoch says when it is stale.
@@ -231,7 +232,7 @@ impl StdlibIndex {
         });
 
         if (built.deps.is_some() || epoch.is_some())
-            && let Ok(mut kept) = KEPT_INDEXES.lock()
+            && let Ok(mut kept) = crate::placement::lock(&KEPT_INDEXES)
         {
             kept.retain(|(root, old)| {
                 root != stdlib
@@ -274,7 +275,7 @@ impl StdlibIndex {
             files: Vec::new(),
             declaring: Declaring::default(),
             operators: HashMap::default(),
-            importers: Mutex::new(HashMap::default()),
+            importers: crate::placement::mutex(HashMap::default()),
         };
 
         for (name, is_dir) in listed {

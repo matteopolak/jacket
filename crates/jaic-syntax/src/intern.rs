@@ -281,6 +281,17 @@ impl Sym {
 /// The entry for `text` from its shard, numbering it (and keeping a copy of the spelling) the
 /// first time.
 fn global(hash: u64, text: &str) -> Entry {
+    static SETTLED: std::sync::Once = std::sync::Once::new();
+
+    // Where a mutex boxes itself on its first lock, the boxes are made once, where long-lived
+    // data is, and not in the blocks of whichever compile first takes each shard.
+    SETTLED.call_once(|| {
+        crate::placement::long_lived(|| {
+            for shard in &SHARD {
+                drop(shard.lock());
+            }
+        });
+    });
     let mut shard = SHARD[(hash >> 58) as usize % SHARDS]
         .lock()
         .unwrap_or_else(PoisonError::into_inner);

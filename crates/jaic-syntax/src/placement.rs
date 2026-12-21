@@ -34,6 +34,37 @@ pub fn long_lived<R>(make: impl FnOnce() -> R) -> R {
     made.expect("the host ran the closure")
 }
 
+/// A mutex that has been locked once where long-lived data is allocated. Where a mutex boxes
+/// itself on its first lock (macOS), that box is made here and not among the blocks of
+/// whichever compile first takes the lock, which it would otherwise keep in its chunk after the
+/// compile is gone.
+///
+/// ```
+/// let counts = jaic_syntax::placement::mutex(0u32);
+///
+/// *counts.lock().unwrap() += 1;
+/// assert_eq!(*counts.lock().unwrap(), 1);
+/// ```
+pub fn mutex<T>(value: T) -> std::sync::Mutex<T> {
+    let mutex = std::sync::Mutex::new(value);
+
+    long_lived(|| drop(mutex.lock()));
+    mutex
+}
+
+/// Locks `mutex`, which has no constructor to run [`mutex`] (a `static`), boxing it first where
+/// long-lived data is allocated.
+///
+/// ```
+/// static LOG: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+///
+/// jaic_syntax::placement::lock(&LOG).unwrap().push(1);
+/// assert_eq!(*LOG.lock().unwrap(), [1]);
+/// ```
+pub fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::LockResult<std::sync::MutexGuard<'_, T>> {
+    long_lived(|| mutex.lock())
+}
+
 #[cfg(test)]
 mod tests {
     use super::long_lived;
