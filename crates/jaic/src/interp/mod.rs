@@ -53,6 +53,8 @@ mod last_error;
 pub mod line_cover;
 mod memory;
 mod native;
+#[cfg(windows)]
+pub(crate) use native::archive_has_no_dll;
 pub mod note_watch;
 mod platform;
 mod posix;

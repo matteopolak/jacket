@@ -33,6 +33,14 @@ pub(super) use windows::set_last_error;
 mod plan;
 #[cfg(windows)]
 mod windows_imports;
+
+/// Whether the COFF archive `data` for `machine` names no DLL: a static library of data, as
+/// `Uuid.lib` is, whose symbols are defined in its own objects.
+#[cfg(windows)]
+pub(crate) fn archive_has_no_dll(data: &[u8], machine: u16) -> bool {
+    windows_imports::archive(data, machine).is_ok_and(|archive| archive.providers.is_empty())
+}
+
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
 pub(super) use plan::Plan;
 mod words;

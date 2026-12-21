@@ -217,7 +217,8 @@ impl Toolchain {
     }
 
     /// Whether a foreign variable of the library `name` is imported through its DLL. A system
-    /// library is a DLL on Windows; the runtime follows `runtime_data`.
+    /// library is a DLL on Windows unless the SDK's library for it is static data (`Uuid.lib`); the
+    /// runtime follows `runtime_data`.
     pub fn imports_data(&self, name: &str, system: bool) -> bool {
         if !system || !self.linker.is_windows() {
             return false;
@@ -231,7 +232,7 @@ impl Toolchain {
                 } => only.contains(&name.to_ascii_lowercase().as_str()),
             }
         } else {
-            true
+            !discover::is_static_data_library(name)
         }
     }
 

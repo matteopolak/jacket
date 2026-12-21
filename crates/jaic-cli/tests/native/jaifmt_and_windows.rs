@@ -755,3 +755,37 @@ fn the_interpreter_reads_data_from_a_static_system_library() {
     assert!(!absent.status.success());
     assert!(text.contains("No_Such_Guid_In_Uuid"), "{text}");
 }
+
+/// Data a static system library defines (`Uuid.lib`'s GUIDs) is referenced by its own name, not
+/// through `__imp_` as a DLL's variables are, so a native build links and reads it, with each
+/// code generator.
+#[test]
+fn a_native_build_reads_data_from_a_static_system_library() {
+    if !cfg!(all(windows, target_env = "msvc")) {
+        return;
+    }
+
+    for backend in ["direct", "cranelift", "llvm"] {
+        let dir = TempDir::new(&format!("native-static-data-{backend}"));
+        let source = dir.join("static_guid.jai");
+
+        std::fs::write(
+            &source,
+            "#import \"Basic\";\n\
+             GUID :: struct { a: u32; b: u16; c: u16; d: [8] u8; }\n\
+             uuid :: #library,system \"uuid\";\n\
+             IID_IUnknown: GUID #elsewhere uuid;\n\
+             main :: () { print(\"% % % %\\n\", IID_IUnknown.a, IID_IUnknown.d[0], IID_IUnknown.d[7], size_of(GUID)); }\n",
+        )
+        .unwrap();
+        let output = build_and_run_with(&source, &dir, "static_guid", &["-backend", backend])
+            .unwrap_or_else(|e| panic!("{backend}: {e}"));
+
+        // 00000000-0000-0000-C000-000000000046
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).replace('\r', ""),
+            "0 192 70 16\n",
+            "{backend}"
+        );
+    }
+}

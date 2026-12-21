@@ -19,6 +19,46 @@ pub fn arch_dir(cpu: crate::target::TargetCpu) -> &'static str {
     }
 }
 
+/// Whether the Windows SDK's library for the system library `name` has no DLL behind it: a static
+/// library of data such as `Uuid.lib`, whose variables are defined in its own objects and are
+/// not reached through `__imp_`. Where no such library is found (a cross build, a library the
+/// SDK lacks) it is taken to be a DLL's import library.
+#[cfg(windows)]
+pub fn is_static_data_library(name: &str) -> bool {
+    static KNOWN: std::sync::Mutex<Vec<(String, bool)>> = std::sync::Mutex::new(Vec::new());
+
+    let key = name.to_ascii_lowercase();
+
+    if let Ok(known) = KNOWN.lock()
+        && let Some((_, answer)) = known.iter().find(|(known, _)| *known == key)
+    {
+        return *answer;
+    }
+
+    let cpu = crate::sema::Options::host().cpu;
+    let machine = if cpu == crate::target::TargetCpu::Arm64 {
+        0xaa64
+    } else {
+        0x8664
+    };
+    let answer = library_dirs(arch_dir(cpu))
+        .iter()
+        .find_map(|dir| std::fs::read(dir.join(format!("{key}.lib"))).ok())
+        .is_some_and(|data| crate::interp::archive_has_no_dll(&data, machine));
+
+    if let Ok(mut known) = KNOWN.lock() {
+        known.push((key, answer));
+    }
+
+    answer
+}
+
+/// See the Windows version: no SDK is read on another host.
+#[cfg(not(windows))]
+pub fn is_static_data_library(_name: &str) -> bool {
+    false
+}
+
 fn lib_is_set() -> bool {
     jacket_config::env::LIB.os().is_some_and(|v| !v.is_empty())
 }
