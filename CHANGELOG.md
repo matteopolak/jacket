@@ -44,7 +44,6 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `Extensions/UI` has `Split_Tree` and `split_view`: nested splits that keep their ratio on resize and save as JSON.
 - `Drop_Mark.ZONES`, `Drop_Zone` and `drop_zone_in` mark and read the middle and four edges of a drop target.
 - `Extensions/UI` has `stepped_zoom` and `zoom_after_key` for the Cmd or Ctrl with `+`, `-`, `0` zoom shortcuts.
-- `Extensions/Allocators` has a mimalloc binding.
 - `Extensions/WebGPU` has `Frame_Queue` and `webgpu_surface_step` to pace frames while a window resizes or minimises.
 
 #### Tools and editors
