@@ -526,15 +526,16 @@ static WORD_STOPS: [bool; 256] = stops(b"\"@/#\\");
 /// use jaic_syntax::lexer::identifier_counts;
 ///
 /// let counts = identifier_counts("a :: b + a; // a\nc := \"b\" + 0x1f;").unwrap();
+/// let count = |word| counts.iter().find(|(w, _)| *w == word).map(|&(_, n)| n);
 ///
-/// assert_eq!(counts["a"], 2);
-/// assert_eq!(counts["b"], 1);
-/// assert_eq!(counts.get("x1f"), None);
+/// assert_eq!(count("a"), Some(2));
+/// assert_eq!(count("b"), Some(1));
+/// assert_eq!(count("x1f"), None);
 /// ```
 #[must_use]
-pub fn identifier_counts(text: &str) -> Option<crate::fxhash::HashMap<&str, usize>> {
+pub fn identifier_counts(text: &str) -> Option<Vec<(&str, usize)>> {
     let src = text.as_bytes();
-    let mut counts = crate::fxhash::HashMap::default();
+    let mut counts = WordCounts::default();
     let mut words = |from: usize, to: usize| {
         let mut at = from;
 
@@ -552,7 +553,7 @@ pub fn identifier_counts(text: &str) -> Option<crate::fxhash::HashMap<&str, usiz
 
             // A word that starts with a digit is a number.
             if !src[at].is_ascii_digit() {
-                *counts.entry(&text[at..end]).or_insert(0) += 1;
+                counts.add(&text[at..end]);
             }
 
             at = end;
@@ -648,7 +649,94 @@ pub fn identifier_counts(text: &str) -> Option<crate::fxhash::HashMap<&str, usiz
 
     words(plain, src.len());
 
-    Some(counts)
+    Some(counts.into_vec())
+}
+
+/// Words and how often each was added, in a table that probes a hash of the bytes: a file
+/// holds some fifty thousand words of a few thousand kinds, and each costs one probe.
+#[derive(Default)]
+struct WordCounts<'a> {
+    /// A power of two long, or empty. A slot holds the hash, the word and its count.
+    slots: Vec<(u64, &'a str, usize)>,
+    kinds: usize,
+}
+
+impl<'a> WordCounts<'a> {
+    fn add(&mut self, word: &'a str) {
+        if (self.kinds + 1) * 2 > self.slots.len() {
+            self.grow();
+        }
+
+        let hash = word_hash(word.as_bytes());
+        let mask = self.slots.len() - 1;
+        let mut at = (hash >> 24) as usize & mask;
+
+        loop {
+            let slot = &mut self.slots[at];
+
+            if slot.2 == 0 {
+                *slot = (hash, word, 1);
+                self.kinds += 1;
+
+                return;
+            }
+
+            if slot.0 == hash && slot.1 == word {
+                slot.2 += 1;
+
+                return;
+            }
+
+            at = (at + 1) & mask;
+        }
+    }
+
+    fn grow(&mut self) {
+        let old = std::mem::take(&mut self.slots);
+
+        self.slots = vec![(0, "", 0); (old.len() * 2).max(1024)];
+        let mask = self.slots.len() - 1;
+
+        for slot in old.into_iter().filter(|slot| slot.2 != 0) {
+            let mut at = (slot.0 >> 24) as usize & mask;
+
+            while self.slots[at].2 != 0 {
+                at = (at + 1) & mask;
+            }
+
+            self.slots[at] = slot;
+        }
+    }
+
+    fn into_vec(self) -> Vec<(&'a str, usize)> {
+        self.slots
+            .into_iter()
+            .filter(|slot| slot.2 != 0)
+            .map(|(_, word, n)| (word, n))
+            .collect()
+    }
+}
+
+/// A hash of `bytes`: eight at a time, multiplied and folded in.
+fn word_hash(bytes: &[u8]) -> u64 {
+    const K: u64 = 0x517c_c1b7_2722_0a95;
+
+    let mut hash = bytes.len() as u64;
+    let (chunks, rest) = bytes.as_chunks::<8>();
+
+    for chunk in chunks {
+        let word = chunk.iter().fold(0u64, |word, &b| word << 8 | u64::from(b));
+
+        hash = (hash.rotate_left(5) ^ word).wrapping_mul(K);
+    }
+
+    let mut tail = 0u64;
+
+    for &b in rest {
+        tail = tail << 8 | u64::from(b);
+    }
+
+    (hash.rotate_left(5) ^ tail).wrapping_mul(K)
 }
 
 #[cfg(test)]
