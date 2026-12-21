@@ -1,6 +1,6 @@
 # Module cache and incremental compilation
 
-Status: design. Step 0 is built ([results](#step-0-results)); the rest is not.
+Status: step 0 ([results](#step-0-results)), the unit cache and the function cache are built, and parts of steps (a), (b) and (e).
 
 Every compile today parses and declares every module it imports again, and checks the library bodies it reaches. On `examples/` that is about half of compile time, and `jailsp` pays it for each program it indexes although most import the same modules. This note designs a cache of module artifacts in a `jaic` format, used by `jaic`, `jacket build` and `jailsp`, and the steps that build it.
 
