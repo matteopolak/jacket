@@ -40,8 +40,8 @@ console_pid=
 cleanup() {
   [[ -n $log_pid ]] && kill "$log_pid" 2>/dev/null || true
   [[ -n $console_pid ]] && kill "$console_pid" 2>/dev/null || true
-  [[ -n $udid ]] && xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true
-  [[ -n $booted_here ]] && xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
+  if [[ -n $udid ]]; then xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true; fi
+  if [[ -n $booted_here ]]; then xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; fi
   rm -rf "$work"
 }
 trap cleanup EXIT
