@@ -13,6 +13,18 @@ from toolkit.repo import ROOT
 
 
 class ScriptingWasmBuildTests(unittest.TestCase):
+    def test_release_module_loses_only_its_name_section(self):
+        header = b"\x00asm\x01\x00\x00\x00"
+        code = b"\x0a\x03abc"
+        names = b"\x00\x05\x04name"
+        producers = b"\x00\x0a\x09producers"
+        self.assertEqual(wasm.without_names(header + code + names + producers), header + code + producers)
+        self.assertEqual(wasm.without_names(header + code), header + code)
+        with self.assertRaises(ValueError):
+            wasm.without_names(b"not wasm")
+        with self.assertRaises(ValueError):
+            wasm.without_names(header + b"\x0a\x09ab")
+
     def test_raymarch_bundle_contains_shared_scene(self):
         root = ROOT
         with tempfile.TemporaryDirectory() as temporary:

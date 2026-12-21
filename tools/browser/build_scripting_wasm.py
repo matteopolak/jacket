@@ -15,13 +15,51 @@ import sys
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from repo_output import output_dir
 from cargo_build_paths import checked_directory, configured_target_directory, pinned_cargo_command
-from toolkit.hashing import sha256_file
+from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.repo import ROOT
 
 BUNDLED_GLUE = ("engine.mjs", "webgpu_host.mjs", "webgpu_bindings.generated.mjs", "canvas_input.mjs", "audio_host.mjs", "websocket_host.mjs", "README.md")
 
 
 MAX_RELEASE_WASM_BYTES = 24 * 1024 * 1024
+
+
+def leb128(data, offset):
+    """The unsigned LEB128 number at `offset` and the offset after it."""
+    value = 0
+    for shift in range(0, 70, 7):
+        byte = data[offset]
+        offset += 1
+        value |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            return value, offset
+    raise ValueError("malformed WebAssembly number")
+
+
+def without_names(module):
+    """`module` without its `name` custom section, which only labels functions for debuggers.
+
+    It is about an eighth of the release module, which is what keeps that under the size cap of static hosts.
+    """
+    if module[:8] != b"\x00asm\x01\x00\x00\x00":
+        raise ValueError("not a WebAssembly module")
+    kept = [module[:8]]
+    offset = 8
+    for _ in range(len(module)):
+        if offset >= len(module):
+            break
+        start = offset
+        section = module[offset]
+        size, body = leb128(module, offset + 1)
+        offset = body + size
+        if offset > len(module):
+            raise ValueError("truncated WebAssembly section")
+        if section == 0:
+            length, text = leb128(module, body)
+            if module[text:text + length] == b"name":
+                continue
+        kept.append(module[start:offset])
+    return b"".join(kept)
 
 
 def storage_directory(path):
@@ -145,9 +183,12 @@ def main():
     with wasm.open("rb") as compiled:
         if compiled.read(8) != b"\x00asm\x01\x00\x00\x00":
             raise SystemExit("compiler output is not a WebAssembly module")
+    module = wasm.read_bytes()
+    if args.release:
+        module = without_names(module)
     # Static hosts cap file sizes (Cloudflare Pages at 25 MiB); keep the release module under that.
-    if args.release and wasm.stat().st_size > MAX_RELEASE_WASM_BYTES:
-        raise SystemExit(f"jai_wasm.wasm is {wasm.stat().st_size} bytes, over the {MAX_RELEASE_WASM_BYTES}-byte limit; "
+    if args.release and len(module) > MAX_RELEASE_WASM_BYTES:
+        raise SystemExit(f"jai_wasm.wasm is {len(module)} bytes, over the {MAX_RELEASE_WASM_BYTES}-byte limit; "
                          "check what crates/jai-wasm/build.rs bundles (the stdlib sources are compressed)")
     output.mkdir(parents=True, exist_ok=True)
     # The bundle is the module plus the glue an embedder needs; the hosted UI lives elsewhere
@@ -168,8 +209,8 @@ def main():
     # The example workspaces the playground lists, and their index.
     stage_examples(root, output)
     staged = output / "jai_wasm.wasm"
-    shutil.copy2(wasm, staged)
-    expected = sha256_file(wasm)
+    staged.write_bytes(module)
+    expected = sha256_bytes(module)
     if sha256_file(staged) != expected:
         raise RuntimeError("WebAssembly output changed while staging it")
     receipt = {"build_command": command, "target_directory": target.receipt(),
