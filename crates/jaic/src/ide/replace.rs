@@ -373,7 +373,15 @@ impl Compiler {
 
         match self.proc(id).body_state {
             BodyState::Done => true,
-            BodyState::Queued => self.pr.lenient_failures.contains_key(&id),
+            // A body that failed while it waited for something in progress (its own signature)
+            // is not remembered as a lenient failure, but its attempt reported errors.
+            BodyState::Queued => {
+                self.pr.lenient_failures.contains_key(&id)
+                    || self
+                        .ed
+                        .facts()
+                        .is_some_and(|facts| facts.provisional_errors.contains_key(&id))
+            }
             _ => false,
         }
     }

@@ -401,3 +401,124 @@ fn removing_a_loaded_declarations_return_type_reports_the_same_warnings() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations`, seed 1: a failed body keeps the errors it made
+/// about a declaration that is replaced again, and the help of the errors that follow an edit in
+/// place is the one a fresh server gives.
+#[test]
+fn declarations_replaced_again_leave_no_old_text_in_the_errors_of_bodies_that_failed() {
+    let difference = replay(
+        "tests/lsp/typing/main.jai",
+        vec![
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit(
+                    (0, 0),
+                    (4, 0),
+                    "Shape :: (body: Body) -> float {\n    if body.shape == .CIRCLE return 3.14159 * body.size * body.size; // jailint: allow(approx_constant)\n    return body.size * body.size;\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit(
+                    (17, 0),
+                    (17, 0),
+                    "zz_2_1 :: (body: Body) -> float {\n    if body.shape == .CIRCLE return 3.14159 * body.size * body.size; // jailint: allow(approx_constant)\n    return body.size * body.size;\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit(
+                    (5, 0),
+                    (5, 0),
+                    "area :: (body: Body) -> float {\n    if body.shape == .CIRCLE return 3.14159 * body.size * body.size; // jailint: allow(approx_constant)\n    return body.size * body.size;\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit((5, 0), (9, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit((17, 0), (21, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit(
+                    (0, 0),
+                    (4, 0),
+                    "Shape :: enum u8 {\n    CIRCLE;\n    SQUARE;\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit(
+                    (11, 0),
+                    (11, 0),
+                    "zz_13_0 :: struct {\n    shape: Shape;\n    size: float;\n    name: string;\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit((22, 0), (22, 31), "area :: (body: Body) -> int {")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit(
+                    (0, 0),
+                    (0, 0),
+                    "scaled :: (body: Body, factor: float) -> Body {\n    result := body;\n    result.size = body.size * factor;\n    return result;\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit((0, 0), (5, 0), "")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit(
+                    (0, 0),
+                    (0, 0),
+                    "scaled :: (body: Body, factor: float) -> Body {\n    result := body;\n    result.size = body.size * factor;\n    return result;\n}\n",
+                )],
+            }),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit((0, 0), (5, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit((22, 0), (22, 29), "area :: (body: Body) -> float {")],
+            }),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit((11, 0), (16, 0), "")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit(
+                    (5, 0),
+                    (10, 0),
+                    "Body :: (body: Body) -> float {\n    if body.shape == .CIRCLE return 3.14159 * body.size * body.size; // jailint: allow(approx_constant)\n    return body.size * body.size;\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit((21, 0), (24, 0), "")],
+            }),
+            step(Op::Observe),
+        ],
+    );
+
+    assert_eq!(difference, None);
+}

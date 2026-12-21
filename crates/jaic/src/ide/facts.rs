@@ -968,6 +968,23 @@ impl IdeFacts {
             mark.refs -= dropped.partition_point(|&i| i < mark.refs);
         }
 
+        // What a body's failed attempt reported at the text that goes, or in a note pointing
+        // there, is not kept for its next attempt to find again.
+        for errors in self.provisional_errors.values_mut() {
+            errors.retain(|d| {
+                let inside =
+                    |s: Span| s.file == span.file && span.start <= s.start && s.end <= span.end;
+
+                !(inside(d.span) || d.notes.iter().any(|(s, _)| inside(*s)))
+            });
+        }
+
+        self.audited.retain(|(_, d)| {
+            let inside =
+                |s: Span| s.file == span.file && span.start <= s.start && s.end <= span.end;
+
+            !(inside(d.span) || d.notes.iter().any(|(s, _)| inside(*s)))
+        });
         drop_in(&mut self.scopes, span);
         drop_in(&mut self.calls, span);
         drop_in(&mut self.interpolation_notes, span);
