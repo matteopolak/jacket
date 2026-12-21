@@ -165,7 +165,7 @@ impl Rebase<'_> {
         });
         let file = self.file;
         let to_doc = self.to_doc;
-        let mut moved = |(line, col): (u32, u32)| {
+        let moved = |(line, col): (u32, u32)| {
             let index = (line.max(1) as usize - 1).min(before.line_count() - 1);
             let start = before.line_range(index).map_or(0, |r| r.0);
             let at = (start + col.max(1) as usize - 1).min(old.len());
