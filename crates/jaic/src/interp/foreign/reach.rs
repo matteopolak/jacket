@@ -104,7 +104,9 @@ fn is_host_library(os: crate::target::TargetOs, cpu: Option<crate::target::Targe
     let posix = |os| {
         matches!(
             os,
-            crate::target::TargetOs::Linux | crate::target::TargetOs::MacOS
+            crate::target::TargetOs::Linux
+                | crate::target::TargetOs::MacOS
+                | crate::target::TargetOs::IOS
         )
     };
 
@@ -133,7 +135,7 @@ pub(super) fn reach(program: &Program, foreign: &ir::Foreign) -> Option<Reach> {
         return Some(Reach::Native);
     }
 
-    let posix = |os| matches!(os, TargetOs::Linux | TargetOs::MacOS);
+    let posix = |os| matches!(os, TargetOs::Linux | TargetOs::MacOS | TargetOs::IOS);
 
     // Android's bionic is a POSIX library whose streams, descriptors and paths mean what they
     // mean in glibc's on its 64-bit targets. `posix::native` does not answer it in its ABI, so

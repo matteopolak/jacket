@@ -499,7 +499,10 @@ impl SandboxHost {
     /// `sysconf` query numbers. Wasm uses the library's Linux-compatible ABI.
     /// Call before running a different target's code.
     pub fn set_file_target(&mut self, os: crate::target::TargetOs) {
-        self.darwin_files = os == crate::target::TargetOs::MacOS;
+        self.darwin_files = matches!(
+            os,
+            crate::target::TargetOs::MacOS | crate::target::TargetOs::IOS
+        );
     }
 
     /// Select the CPU whose C library records (`struct stat`) the guest uses.

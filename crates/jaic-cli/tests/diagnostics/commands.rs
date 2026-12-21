@@ -232,7 +232,9 @@ fn command_line_mistakes_explain_themselves() {
         (&["-check"], &["error[cli-usage]: no file to compile"]),
         (
             &["ok.jai", "-os"],
-            &["error[cli-usage]: `-os` needs an OS name: linux, windows, macos, wasm or android"],
+            &[
+                "error[cli-usage]: `-os` needs an OS name: linux, windows, macos, ios, wasm or android",
+            ],
         ),
         (
             &["ok.jai", "-os", "linus"],

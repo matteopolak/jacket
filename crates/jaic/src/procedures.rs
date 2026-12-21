@@ -41,6 +41,7 @@ impl Target {
                 TargetOs::Windows => "WINDOWS",
                 TargetOs::Linux => "LINUX",
                 TargetOs::MacOS => "MACOS",
+                TargetOs::IOS => "IOS",
                 TargetOs::Wasm => "WASM",
                 TargetOs::Android => "ANDROID",
                 TargetOs::None => "NONE",

@@ -241,7 +241,7 @@ impl PosixAbi {
     #[cfg(unix)]
     pub(super) fn of(os: TargetOs, cpu: TargetCpu) -> Option<PosixAbi> {
         match os {
-            TargetOs::MacOS => Some(PosixAbi {
+            TargetOs::MacOS | TargetOs::IOS => Some(PosixAbi {
                 darwin: true,
                 cpu,
             }),

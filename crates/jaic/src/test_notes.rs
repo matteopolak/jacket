@@ -27,7 +27,6 @@ pub fn in_compile_fail_folder(path: &Path) -> bool {
         && folder.and_then(Path::parent).and_then(Path::file_name) == Some("tests".as_ref())
 }
 
-
 /// The test root `file` is a test program of, when `jacket test` builds it as a program of its
 /// own: a `.jai` file directly in `<root>/tests/` (a unit-test file, or a golden-output one), in
 /// `<root>/tests/compile_fail/`, or anywhere below `tests/` that holds an expected-output block
@@ -111,7 +110,7 @@ pub struct Target {
 }
 
 /// Target OS names a test note may name.
-pub const OS_NAMES: [&str; 5] = ["linux", "macos", "windows", "wasm", "android"];
+pub const OS_NAMES: [&str; 6] = ["linux", "macos", "windows", "wasm", "android", "ios"];
 /// Target CPU names a test note may name.
 pub const CPU_NAMES: [&str; 2] = ["x64", "arm64"];
 /// Run modes a test note may name.
@@ -189,7 +188,7 @@ impl TargetFilter {
                 .any(|names| names.contains(&name.as_str()))
             {
                 return Err(format!(
-                    "`@{call}` does not know the target `{name}`; use .LINUX, .MACOS, .WINDOWS, .WASM, .ANDROID, .X64, .ARM64, .INTERP or .NATIVE, and `mode =` or `cpu =` to narrow them"
+                    "`@{call}` does not know the target `{name}`; use .LINUX, .MACOS, .WINDOWS, .WASM, .ANDROID, .IOS, .X64, .ARM64, .INTERP or .NATIVE, and `mode =` or `cpu =` to narrow them"
                 ));
             }
 
@@ -412,7 +411,6 @@ fn dotted(names: &[&str]) -> String {
     let named: Vec<String> = names.iter().map(|n| n.to_ascii_uppercase()).collect();
     format!(".{}", named.join(" or ."))
 }
-
 
 /// A note's argument as written (case kept), without the quotes around it. Inside quotes, `\"` is a
 /// quote and `\\` a backslash; an unquoted argument is taken as it is.

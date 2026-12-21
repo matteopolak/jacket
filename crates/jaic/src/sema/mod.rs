@@ -410,7 +410,7 @@ pub fn long_double_for(
     match (os, cpu) {
         (TargetOs::Windows, TargetCpu::X64) if windows_gnu => Some(WideFloat::X87),
         (TargetOs::Windows, _) => None,
-        (TargetOs::MacOS, TargetCpu::Arm64) => None,
+        (TargetOs::MacOS | TargetOs::IOS, TargetCpu::Arm64) => None,
         (TargetOs::Android, TargetCpu::X64 | TargetCpu::Arm64) => Some(WideFloat::Binary128),
         (_, TargetCpu::X64) => Some(WideFloat::X87),
         (TargetOs::Linux | TargetOs::None, TargetCpu::Arm64)

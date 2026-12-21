@@ -179,8 +179,9 @@ mod tests {
         };
         let msvc = BuildTarget::windows(TargetCpu::X64, true).toolchain();
         let mingw = BuildTarget::windows(TargetCpu::X64, false).toolchain();
-        let args =
-            |name: &str, toolchain| library_args(&lib(name), toolchain, true, false, &[]).unwrap();
+        let args = |name: &str, toolchain| {
+            library_args(&lib(name), toolchain, true, false, &[], None).unwrap()
+        };
 
         assert_eq!(
             args("kernel32", mingw),
@@ -234,7 +235,7 @@ mod tests {
             base_dir: dir.join("elsewhere").display().to_string(),
         };
         let msvc = BuildTarget::windows(TargetCpu::X64, true).toolchain();
-        let args = library_args(&lib, msvc, false, true, &[]).unwrap();
+        let args = library_args(&lib, msvc, false, true, &[], None).unwrap();
 
         assert_eq!(
             args,
@@ -243,7 +244,7 @@ mod tests {
             )]
         );
         // A target other than the host does not use the host's helpers.
-        assert!(library_args(&lib, msvc, true, false, &[]).is_err());
+        assert!(library_args(&lib, msvc, true, false, &[], None).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -261,7 +262,7 @@ mod tests {
         let toolchain = BuildTarget::parse("i686-unknown-linux-gnu")
             .unwrap()
             .toolchain();
-        let args = library_args(&lib, toolchain, true, false, &[]).unwrap();
+        let args = library_args(&lib, toolchain, true, false, &[], None).unwrap();
         // ARM's EABI unwinder finds no frame in code built without unwind tables, so the
         // runtime's own `backtrace` call would come back empty.
         let [LinkArg::Option(flag), LinkArg::File(source)] = args.as_slice() else {

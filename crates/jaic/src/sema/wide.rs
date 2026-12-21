@@ -47,9 +47,9 @@ pub(crate) fn float16_needs_runtime(os: TargetOs, cpu: TargetCpu) -> bool {
 }
 
 /// Whether the target's toolchain lacks the 128-bit integer routines (`__divti3`, `__ashlti3`,
-/// `__floattidf`...) that native `i128` code calls: Linux and macOS on x86-64 and arm64 link them.
+/// `__floattidf`...) that native `i128` code calls: Linux, macOS and iOS on x86-64 and arm64 link them.
 pub(crate) fn int128_needs_runtime(os: TargetOs, cpu: TargetCpu) -> bool {
-    !(matches!(os, TargetOs::Linux | TargetOs::MacOS)
+    !(matches!(os, TargetOs::Linux | TargetOs::MacOS | TargetOs::IOS)
         && matches!(cpu, TargetCpu::X64 | TargetCpu::Arm64))
 }
 

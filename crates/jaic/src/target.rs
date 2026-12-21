@@ -11,6 +11,9 @@ pub enum TargetOs {
     Windows,
     Linux,
     MacOS,
+    /// iPhone and iPad (`Operating_System_Tag.IOS`), on a device or in the simulator
+    /// ([`TargetAbi::AppleSimulator`]): Darwin with `UIKit` instead of `AppKit`.
+    IOS,
     Wasm,
     /// Android on a 64-bit CPU: Linux with Bionic (`Operating_System_Tag.ANDROID`).
     Android,
@@ -49,16 +52,23 @@ impl TargetCpu {
 /// (`aarch64-unknown-linux-android24`).
 pub const ANDROID_API_LEVEL: u32 = 24;
 
-/// The names `-os` accepts.
-pub const OS_NAMES: [&str; 6] = ["linux", "windows", "macos", "wasm", "android", "none"];
+/// The iOS release programs are built for: the oldest one with the `Metal` and `UIKit` interfaces
+/// jaic's iOS modules use. Every iOS triple carries it (`aarch64-apple-ios16.0`).
+pub const IOS_MIN_VERSION: &str = "16.0";
 
-/// The OS named `name` (`linux`, `windows`, `macos`, `wasm`, `android` or `none`), or `None` for any other
-/// name.
+/// The names `-os` accepts.
+pub const OS_NAMES: [&str; 7] = [
+    "linux", "windows", "macos", "ios", "wasm", "android", "none",
+];
+
+/// The OS named `name` (`linux`, `windows`, `macos`, `ios`, `wasm`, `android` or `none`), or `None` for any
+/// other name.
 pub fn parse_os(name: &str) -> Option<TargetOs> {
     match name {
         "linux" => Some(TargetOs::Linux),
         "windows" => Some(TargetOs::Windows),
         "macos" => Some(TargetOs::MacOS),
+        "ios" => Some(TargetOs::IOS),
         "wasm" => Some(TargetOs::Wasm),
         "android" => Some(TargetOs::Android),
         "none" => Some(TargetOs::None),
@@ -87,6 +97,7 @@ pub fn os_name(os: TargetOs) -> &'static str {
         TargetOs::Windows => "windows",
         TargetOs::Linux => "linux",
         TargetOs::MacOS => "macos",
+        TargetOs::IOS => "ios",
         TargetOs::Wasm => "wasm",
         TargetOs::Android => "android",
         TargetOs::None => "none",
@@ -133,6 +144,7 @@ pub fn os_member(os: TargetOs) -> &'static str {
         TargetOs::Windows => "WINDOWS",
         TargetOs::Linux => "LINUX",
         TargetOs::MacOS => "MACOS",
+        TargetOs::IOS => "IOS",
         TargetOs::Wasm => "WASM",
         TargetOs::Android => "ANDROID",
         TargetOs::None => "NONE",
@@ -181,8 +193,11 @@ pub enum TargetAbi {
     Musl,
     /// Android with Bionic.
     Android,
-    /// macOS (Mach-O, Apple's frame-record and linker conventions).
+    /// macOS and iOS devices (Mach-O, Apple's frame-record and linker conventions).
     Apple,
+    /// The iOS simulator: Apple's conventions, linked against the simulator SDK and recorded in
+    /// the object as a simulator platform.
+    AppleSimulator,
     /// A WebAssembly System Interface command.
     Wasi,
     /// A WebAssembly program a web page runs (`wasm64-unknown-web`): a WASI command, except that the
@@ -299,6 +314,7 @@ pub fn data_layouts() -> &'static [DataLayout] {
                 TargetOs::Windows,
                 TargetOs::Linux,
                 TargetOs::MacOS,
+                TargetOs::IOS,
                 TargetOs::Wasm,
                 TargetOs::Android,
                 TargetOs::None,
@@ -343,7 +359,7 @@ impl Target {
         let abi = match os {
             TargetOs::Windows => TargetAbi::Msvc,
             TargetOs::Linux => TargetAbi::Gnu,
-            TargetOs::MacOS => TargetAbi::Apple,
+            TargetOs::MacOS | TargetOs::IOS => TargetAbi::Apple,
             TargetOs::Wasm => TargetAbi::Wasi,
             TargetOs::Android => TargetAbi::Android,
             TargetOs::None => TargetAbi::Unknown,
@@ -369,6 +385,14 @@ impl Target {
         }
 
         target
+    }
+
+    /// The iOS simulator on `cpu`: Apple silicon Macs run the arm64 one, Intel Macs the x86-64 one.
+    pub fn ios_simulator(cpu: TargetCpu) -> Target {
+        Target {
+            abi: TargetAbi::AppleSimulator,
+            ..Target::new(TargetOs::IOS, cpu)
+        }
     }
 
     /// A Windows build for `cpu`: the MSVC environment on a Windows host, MinGW-w64 (whose
@@ -501,6 +525,35 @@ impl Target {
                     TargetAbi::Gnu
                 } else {
                     TargetAbi::Msvc
+                },
+            )
+        } else if parts.iter().any(|p| p.starts_with("ios")) {
+            // `aarch64-apple-ios16.0`, `arm64-apple-ios-simulator`, `x86_64-apple-ios-sim`.
+            if let Some(version) = parts.iter().find_map(|p| p.strip_prefix("ios"))
+                && !version.is_empty()
+                && version != IOS_MIN_VERSION
+            {
+                return Err(format!(
+                    "unsupported iOS version in `{triple}`: jaic builds for iOS {IOS_MIN_VERSION}"
+                ));
+            }
+
+            let simulator = parts.iter().any(|p| matches!(*p, "simulator" | "sim"));
+
+            if !matches!(cpu, TargetCpu::X64 | TargetCpu::Arm64)
+                || (cpu == TargetCpu::X64 && !simulator)
+            {
+                return Err(format!(
+                    "unsupported target CPU in `{triple}`: iOS devices are arm64, and the simulator is arm64 or x86_64"
+                ));
+            }
+
+            (
+                TargetOs::IOS,
+                if simulator {
+                    TargetAbi::AppleSimulator
+                } else {
+                    TargetAbi::Apple
                 },
             )
         } else if parts
@@ -715,9 +768,24 @@ impl Target {
         self.os == TargetOs::None
     }
 
-    /// Whether the OS is macOS.
+    /// Whether the OS is macOS or iOS: Mach-O, Apple's linker and Apple's calling conventions.
     pub fn is_apple(self) -> bool {
+        matches!(self.os, TargetOs::MacOS | TargetOs::IOS)
+    }
+
+    /// Whether the OS is macOS.
+    pub fn is_macos(self) -> bool {
         self.os == TargetOs::MacOS
+    }
+
+    /// Whether the OS is iOS, a device or the simulator.
+    pub fn is_ios(self) -> bool {
+        self.os == TargetOs::IOS
+    }
+
+    /// Whether this is the iOS simulator.
+    pub fn is_ios_simulator(self) -> bool {
+        self.abi == TargetAbi::AppleSimulator
     }
 
     /// The calling-convention family for native code on this target; `None` for a 32-bit
@@ -768,6 +836,10 @@ impl std::fmt::Display for Target {
             (TargetOs::Windows, TargetAbi::Gnu) => "pc-windows-gnu",
             (TargetOs::Windows, _) => "pc-windows-msvc",
             (TargetOs::MacOS, _) => "apple-darwin",
+            (TargetOs::IOS, TargetAbi::AppleSimulator) => {
+                return write!(f, "{arch}-apple-ios{IOS_MIN_VERSION}-simulator");
+            }
+            (TargetOs::IOS, _) => return write!(f, "{arch}-apple-ios{IOS_MIN_VERSION}"),
             (TargetOs::Linux, TargetAbi::Gnu) if self.cpu == TargetCpu::Arm => {
                 "unknown-linux-gnueabihf"
             }
@@ -832,6 +904,11 @@ impl Selection {
                 host_os == TargetOs::Windows,
             ))),
             _ if !native => Ok(None),
+            TargetOs::IOS if cpu == TargetCpu::Arm64 => Ok(Some(Target::new(TargetOs::IOS, cpu))),
+            TargetOs::IOS => Err(
+                "an iOS device is arm64: pass -cpu arm64, or -target x86_64-apple-ios-simulator for the Intel simulator"
+                    .into(),
+            ),
             TargetOs::Android if matches!(cpu, TargetCpu::X64 | TargetCpu::Arm64) => {
                 Ok(Some(Target::new(TargetOs::Android, cpu)))
             }
@@ -881,7 +958,7 @@ pub fn select_os_cpu(options: &mut Options, os: Option<TargetOs>, cpu: Option<Ta
     options.cpu = match options.os() {
         TargetOs::Wasm => TargetCpu::Wasm,
         // The one CPU a freestanding build supports.
-        TargetOs::None => cpu.unwrap_or(TargetCpu::Arm64),
+        TargetOs::None | TargetOs::IOS => cpu.unwrap_or(TargetCpu::Arm64),
         os => cpu.unwrap_or(if os == host_os {
             options.cpu()
         } else {
@@ -906,423 +983,4 @@ pub fn select_os_cpu(options: &mut Options, os: Option<TargetOs>, cpu: Option<Ta
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn android_is_an_os_of_the_64_bit_cpus() {
-        assert_eq!(parse_os("android"), Some(TargetOs::Android));
-        assert_eq!(os_member(TargetOs::Android), "ANDROID");
-        assert!(OS_NAMES.contains(&"android"));
-
-        for (triple, cpu) in [
-            ("aarch64-linux-android24", TargetCpu::Arm64),
-            ("x86_64-linux-android", TargetCpu::X64),
-        ] {
-            let target = Target::parse(triple).unwrap();
-
-            assert_eq!((target.os, target.cpu), (TargetOs::Android, cpu));
-            assert_eq!(target.data_layout().pointer_size, 8);
-            assert_eq!(target.data_layout().c.long, 8);
-        }
-
-        assert!(Target::parse("armv7-linux-androideabi").is_err());
-        assert!(
-            Target::parse("aarch64-linux-android21")
-                .unwrap_err()
-                .contains("API level 24")
-        );
-        assert_eq!(
-            Target::parse("x86_64-linux-android").unwrap().to_string(),
-            "x86_64-unknown-linux-android24"
-        );
-
-        let mut options = Options::host();
-
-        select_os_cpu(
-            &mut options,
-            Some(TargetOs::Android),
-            Some(TargetCpu::Arm64),
-        );
-        assert_eq!(
-            (options.os(), options.cpu()),
-            (TargetOs::Android, TargetCpu::Arm64)
-        );
-    }
-
-    #[test]
-    fn an_android_build_is_native_for_both_cpus() {
-        let build = |cpu| {
-            Selection {
-                os: Some(TargetOs::Android),
-                cpu,
-                triple: None,
-            }
-            .build_target(TargetOs::Linux, TargetCpu::X64, true)
-        };
-
-        assert_eq!(
-            build(Some(TargetCpu::Arm64)).unwrap().unwrap().to_string(),
-            "aarch64-unknown-linux-android24"
-        );
-        // Without `-cpu`, the x64 default every other OS has, which runs in the emulator.
-        assert_eq!(build(None).unwrap().unwrap().cpu, TargetCpu::X64);
-        assert!(
-            build(Some(TargetCpu::X86))
-                .unwrap_err()
-                .contains("-cpu arm64")
-        );
-    }
-
-    #[test]
-    fn effective_mode_targets_match_host_and_cross_defaults() {
-        for host_cpu in [TargetCpu::X64, TargetCpu::Arm64] {
-            let mut host = Options::host();
-
-            host.os = TargetOs::MacOS;
-            host.cpu = host_cpu;
-
-            for (selection, native, os, cpu) in [
-                (Selection::default(), true, TargetOs::MacOS, host_cpu),
-                (
-                    Selection {
-                        os: Some(TargetOs::MacOS),
-                        ..Selection::default()
-                    },
-                    false,
-                    TargetOs::MacOS,
-                    host_cpu,
-                ),
-                (
-                    Selection {
-                        os: Some(TargetOs::Linux),
-                        ..Selection::default()
-                    },
-                    false,
-                    TargetOs::Linux,
-                    TargetCpu::X64,
-                ),
-                (
-                    Selection {
-                        os: Some(TargetOs::Windows),
-                        ..Selection::default()
-                    },
-                    true,
-                    TargetOs::Windows,
-                    TargetCpu::X64,
-                ),
-                (
-                    Selection {
-                        os: Some(TargetOs::Wasm),
-                        ..Selection::default()
-                    },
-                    true,
-                    TargetOs::Wasm,
-                    TargetCpu::Wasm,
-                ),
-                (
-                    Selection {
-                        os: Some(TargetOs::Wasm),
-                        cpu: Some(TargetCpu::Arm64),
-                        ..Selection::default()
-                    },
-                    false,
-                    TargetOs::Wasm,
-                    TargetCpu::Wasm,
-                ),
-                (
-                    Selection {
-                        os: Some(TargetOs::Wasm),
-                        cpu: Some(TargetCpu::X64),
-                        ..Selection::default()
-                    },
-                    false,
-                    TargetOs::Wasm,
-                    TargetCpu::Wasm,
-                ),
-                (
-                    Selection {
-                        os: Some(TargetOs::Windows),
-                        cpu: Some(TargetCpu::Arm64),
-                        triple: Some("wasm64-unknown-wasi".into()),
-                    },
-                    true,
-                    TargetOs::Wasm,
-                    TargetCpu::Wasm,
-                ),
-            ] {
-                let mut options = host.clone();
-
-                selection.apply_for_mode(&mut options, native).unwrap();
-                assert_eq!((options.os(), options.cpu()), (os, cpu));
-            }
-
-            let invalid = Selection {
-                triple: Some("not-a-target".into()),
-                ..Selection::default()
-            };
-
-            assert!(invalid.apply_for_mode(&mut host, true).is_err());
-        }
-    }
-
-    #[test]
-    fn a_freestanding_target_is_the_none_operating_system() {
-        let target = Target::parse("aarch64-none-elf").unwrap();
-
-        assert!(target.is_freestanding());
-        assert!(!Target::host().is_freestanding());
-        assert_eq!(os_member(TargetOs::None), "NONE");
-        assert_eq!(
-            Target::new(TargetOs::None, TargetCpu::Arm64),
-            target,
-            "the usual environment of a freestanding target"
-        );
-    }
-
-    #[test]
-    fn a_cortex_m_triple_is_a_freestanding_arm_target_with_the_hard_float_abi() {
-        for (triple, core, cpu) in [
-            ("thumbv7em-none-eabihf", CortexM::V7em, "cortex-m4"),
-            ("thumbv8m.main-none-eabihf", CortexM::V8mMain, "cortex-m33"),
-        ] {
-            let target = Target::parse(triple).unwrap();
-
-            assert_eq!(
-                (target.os, target.cpu, target.abi),
-                (TargetOs::None, TargetCpu::Arm, TargetAbi::CortexM(core)),
-                "{triple}"
-            );
-            assert_eq!(target.to_string(), triple);
-            assert_eq!(core.llvm_cpu(), cpu);
-            assert_eq!(target.arch(), Some(crate::abi::Arch::Arm32));
-            assert_eq!(target.data_layout().pointer_size, 4);
-        }
-
-        // Only the hard-float bare-metal triple is a target; Linux armv7 stays a different one.
-        for triple in [
-            "thumbv7em-none-eabi",
-            "thumbv7em-none-elf",
-            "thumbv7em-unknown-linux-gnueabihf",
-            "thumbv8m.main-none-eabihf-extra",
-        ] {
-            assert!(Target::parse(triple).is_err(), "{triple}");
-        }
-
-        assert_eq!(
-            Target::parse("armv7-unknown-linux-gnueabihf").unwrap().abi,
-            TargetAbi::Gnu
-        );
-    }
-
-    #[test]
-    fn names_round_trip() {
-        for os in [
-            TargetOs::Windows,
-            TargetOs::Linux,
-            TargetOs::MacOS,
-            TargetOs::Wasm,
-            TargetOs::None,
-        ] {
-            assert_eq!(parse_os(os_name(os)), Some(os));
-        }
-
-        for cpu in [TargetCpu::X64, TargetCpu::Arm64, TargetCpu::Wasm] {
-            assert_eq!(parse_cpu(cpu_name(cpu)), Some(cpu));
-        }
-    }
-
-    #[test]
-    fn another_os_defaults_to_x64_and_the_hosts_os_keeps_its_cpu() {
-        let mut host = Options::host();
-
-        host.cpu = TargetCpu::Arm64;
-        let other = if host.os == TargetOs::Linux {
-            TargetOs::MacOS
-        } else {
-            TargetOs::Linux
-        };
-        let mut options = host.clone();
-
-        select_os_cpu(&mut options, Some(other), None);
-        assert_eq!((options.os(), options.cpu()), (other, TargetCpu::X64));
-        let mut options = host.clone();
-
-        select_os_cpu(&mut options, Some(host.os), None);
-        assert_eq!(options.cpu(), TargetCpu::Arm64);
-        let mut options = host.clone();
-
-        select_os_cpu(&mut options, Some(TargetOs::Wasm), None);
-        assert_eq!(options.cpu(), TargetCpu::Wasm);
-        let mut options = host.clone();
-
-        select_os_cpu(&mut options, Some(other), Some(TargetCpu::Arm64));
-        assert_eq!(options.cpu(), TargetCpu::Arm64);
-        let mut options = host;
-
-        select_os_cpu(&mut options, Some(TargetOs::None), None);
-        assert_eq!(
-            (options.os(), options.cpu()),
-            (TargetOs::None, TargetCpu::Arm64)
-        );
-    }
-
-    #[test]
-    fn triples_name_an_os_cpu_and_environment() {
-        for (triple, os, cpu, abi, text) in [
-            (
-                "x86_64-pc-windows-msvc",
-                TargetOs::Windows,
-                TargetCpu::X64,
-                TargetAbi::Msvc,
-                "x86_64-pc-windows-msvc",
-            ),
-            (
-                "aarch64-w64-mingw32",
-                TargetOs::Windows,
-                TargetCpu::Arm64,
-                TargetAbi::Gnu,
-                "aarch64-pc-windows-gnu",
-            ),
-            (
-                "x86_64-apple-darwin",
-                TargetOs::MacOS,
-                TargetCpu::X64,
-                TargetAbi::Apple,
-                "x86_64-apple-darwin",
-            ),
-            (
-                "arm64-apple-macosx",
-                TargetOs::MacOS,
-                TargetCpu::Arm64,
-                TargetAbi::Apple,
-                "aarch64-apple-darwin",
-            ),
-            (
-                "aarch64-unknown-linux-gnu",
-                TargetOs::Linux,
-                TargetCpu::Arm64,
-                TargetAbi::Gnu,
-                "aarch64-unknown-linux-gnu",
-            ),
-            (
-                "x86_64-unknown-linux-musl",
-                TargetOs::Linux,
-                TargetCpu::X64,
-                TargetAbi::Musl,
-                "x86_64-unknown-linux-musl",
-            ),
-            (
-                "aarch64-none-elf",
-                TargetOs::None,
-                TargetCpu::Arm64,
-                TargetAbi::Unknown,
-                "aarch64-none-elf",
-            ),
-            (
-                "wasm32-unknown-unknown",
-                TargetOs::Wasm,
-                TargetCpu::Wasm,
-                TargetAbi::Unknown,
-                "wasm32-unknown-unknown",
-            ),
-            (
-                "wasm64-unknown-wasi",
-                TargetOs::Wasm,
-                TargetCpu::Wasm,
-                TargetAbi::Wasi,
-                "wasm64-unknown-wasi",
-            ),
-            (
-                "wasm32-web",
-                TargetOs::Wasm,
-                TargetCpu::Wasm,
-                TargetAbi::Web,
-                "wasm32-unknown-web",
-            ),
-        ] {
-            let target = Target::parse(triple).unwrap();
-
-            assert_eq!(
-                (target.os, target.cpu, target.abi),
-                (os, cpu, abi),
-                "{triple}"
-            );
-            assert_eq!(target.to_string(), text, "{triple}");
-            assert_eq!(Target::parse(text), Ok(target), "{triple}");
-        }
-
-        assert!(Target::parse("riscv64-unknown-linux-gnu").is_err());
-        assert!(Target::parse("x86_64-unknown-freebsd").is_err());
-        // A freestanding target needs a CPU jaic has an embedded ABI for.
-        assert!(Target::parse("x86_64-none-elf").is_err());
-        assert!(Target::parse("aarch64-none").is_err());
-    }
-
-    #[test]
-    fn calling_conventions_follow_the_target() {
-        use crate::abi::Arch;
-
-        for (triple, arch) in [
-            ("x86_64-pc-windows-msvc", Some(Arch::Win64)),
-            ("x86_64-w64-windows-gnu", Some(Arch::Win64)),
-            ("aarch64-pc-windows-gnu", Some(Arch::Win64Arm)),
-            ("aarch64-unknown-linux-gnu", Some(Arch::Aarch64)),
-            ("aarch64-none-elf", Some(Arch::Aarch64)),
-            ("x86_64-unknown-linux-gnu", Some(Arch::X86_64)),
-            ("wasm64-unknown-unknown", Some(Arch::Wasm)),
-            ("wasm32-unknown-unknown", Some(Arch::Wasm)),
-        ] {
-            assert_eq!(Target::parse(triple).unwrap().arch(), arch, "{triple}");
-        }
-    }
-
-    /// The `long` time fields follow C's `long`, except on wasm32, whose stdlib C library keeps
-    /// them 8 bytes: the sandbox and the thread calls read `timespec` by this one width.
-    #[test]
-    fn time_fields_have_the_stdlib_c_library_width() {
-        for (triple, long, time_long) in [
-            ("x86_64-unknown-linux-gnu", 8, 8),
-            ("i686-unknown-linux-gnu", 4, 4),
-            ("armv7-unknown-linux-gnueabihf", 4, 4),
-            ("wasm32-wasi", 4, 8),
-            ("x86_64-pc-windows-msvc", 4, 4),
-        ] {
-            let c = Target::parse(triple).unwrap().data_layout().c;
-
-            assert_eq!((c.long, c.time_long), (long, time_long), "{triple}");
-        }
-    }
-
-    /// `i686` is 32-bit x86 on Linux with 4-byte pointers, `s64` and `float64` aligned to 4 and
-    /// a 12-byte `long double`; any other OS is refused.
-    #[test]
-    fn i686_linux_is_a_32_bit_x86_target() {
-        for triple in [
-            "i686-unknown-linux-gnu",
-            "i686-unknown-linux-musl",
-            "i386-linux-gnu",
-        ] {
-            let target = Target::parse(triple).unwrap();
-
-            assert_eq!((target.os, target.cpu), (TargetOs::Linux, TargetCpu::X86));
-            let layout = target.data_layout();
-
-            assert_eq!(
-                (layout.pointer_size, layout.c.long, layout.c.size_t),
-                (4, 4, 4)
-            );
-            assert_eq!((layout.int_align_of(8), layout.float_align_of(8)), (4, 4));
-            assert_eq!((layout.f80_size, layout.f80_align), (12, 4));
-        }
-
-        assert_eq!(
-            Target::parse("i686-unknown-linux-musl")
-                .unwrap()
-                .to_string(),
-            "i686-unknown-linux-musl"
-        );
-        assert!(Target::parse("i686-pc-windows-msvc").is_err());
-        assert!(Target::parse("i686-apple-darwin").is_err());
-    }
-}
+mod tests;

@@ -187,6 +187,45 @@ impl Xcode {
     }
 }
 
+/// The iOS SDK of the selected Xcode: the device's (`iPhoneOS.sdk`) or the simulator's
+/// (`iPhoneSimulator.sdk`). Only a full Xcode has them; the Command Line Tools carry the macOS
+/// SDK alone, so a missing folder says how to get one. `SDKROOT` is not read: it names a macOS
+/// SDK for the programs `cc` links for the Mac.
+///
+/// ```
+/// use jaic_toolchain::{System, apple};
+///
+/// // `Err` on a machine without Xcode; the error names what to install.
+/// let _ = apple::ios_sdk(&System, true);
+/// ```
+pub fn ios_sdk(host: &dyn Host, simulator: bool) -> Result<PathBuf, Missing> {
+    let developer = developer_dir(host);
+    let (platform, sdk) = if simulator {
+        ("iPhoneSimulator", "iPhoneSimulator.sdk")
+    } else {
+        ("iPhoneOS", "iPhoneOS.sdk")
+    };
+    let path = developer.join(format!(
+        "Platforms/{platform}.platform/Developer/SDKs/{sdk}"
+    ));
+
+    if host.is_dir(&path) {
+        return Ok(path);
+    }
+
+    Err(Missing::new(
+        format!(
+            "the selected developer folder {} has no {}",
+            developer.display(),
+            path.display()
+        ),
+        vec![
+            "install Xcode from the App Store or developer.apple.com, open it once to accept the licence, and download the iOS platform (`xcodebuild -downloadPlatform iOS`)".into(),
+            select_note(),
+        ],
+    ))
+}
+
 /// The version of the running macOS, three numbers, as `cc` passes it to `ld`.
 pub fn macos_version(host: &dyn Host) -> Option<String> {
     let plist = host.read_to_string(Path::new(
@@ -411,6 +450,35 @@ mod tests {
             missing.starts_with("MACOSX_DEPLOYMENT_TARGET is `thirteen`"),
             "{missing}"
         );
+    }
+
+    #[test]
+    fn the_ios_sdks_are_in_the_xcode_platforms() {
+        let mut host = FakeHost::mac();
+
+        host.dir(XCODE_APP);
+        let missing = ios_sdk(&host, false).unwrap_err().to_string();
+
+        assert!(missing.contains("iPhoneOS.platform"), "{missing}");
+        assert!(
+            missing.contains("xcodebuild -downloadPlatform iOS"),
+            "{missing}"
+        );
+        host.dir(&format!(
+            "{XCODE_APP}/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk"
+        ));
+        assert!(ios_sdk(&host, false).is_err());
+        assert_eq!(
+            ios_sdk(&host, true).unwrap(),
+            PathBuf::from(format!(
+                "{XCODE_APP}/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk"
+            ))
+        );
+        // The Command Line Tools have no iOS SDK.
+        let mut tools = FakeHost::mac();
+
+        tools.dir(&format!("{COMMAND_LINE_TOOLS}/SDKs/MacOSX.sdk"));
+        assert!(ios_sdk(&tools, true).is_err());
     }
 
     #[test]

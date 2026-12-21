@@ -118,6 +118,18 @@ fn unix(lookup: &Lookup, target: Target, overrides: &Overrides) -> Result<Found,
             .ok_or_else(|| missing(lookup, no_linker(), &[Need::CDriver]))?;
         let found = Found::new(cc, Origin::System);
 
+        // iOS: Apple's `cc` picks the platform's linker options and runtime from the triple, and
+        // the SDK is the device's or the simulator's, never the Mac's.
+        if target.is_ios() {
+            let sdk = crate::apple::ios_sdk(lookup.host, target.is_ios_simulator())?;
+
+            return Ok(found.with_args([
+                OsString::from(format!("--target={target}")),
+                OsString::from("-isysroot"),
+                sdk.into_os_string(),
+            ]));
+        }
+
         // The other architecture of a Mac (run through Rosetta, and the reverse): Apple's `cc`
         // is clang and links either.
         return Ok(if target == host {

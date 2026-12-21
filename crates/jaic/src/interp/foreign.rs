@@ -691,6 +691,7 @@ impl Interp {
     fn foreign_c_library_trap(&mut self, program: &Program, id: ForeignId) -> Res<u64> {
         let name = |os| match os {
             crate::target::TargetOs::MacOS => "macOS",
+            crate::target::TargetOs::IOS => "iOS",
             crate::target::TargetOs::Windows => "Windows",
             crate::target::TargetOs::Android => "Android",
             _ => "Linux",

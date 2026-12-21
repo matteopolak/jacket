@@ -620,7 +620,10 @@ fn timed_out_for(program: &Program, code: u64) -> u64 {
         return code;
     }
 
-    let darwin = program.target_os == Some(crate::target::TargetOs::MacOS);
+    let darwin = matches!(
+        program.target_os,
+        Some(crate::target::TargetOs::MacOS | crate::target::TargetOs::IOS)
+    );
 
     PosixAbi::new(darwin, program.target_cpu).errno(ETIMEDOUT)
 }

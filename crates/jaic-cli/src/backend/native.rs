@@ -395,8 +395,9 @@ impl NativeBackend {
             jaic_native::Sanitize::parse(&self.sanitize)?
         };
         let macos = target.unwrap_or_else(Target::host).is_apple();
-        let macos_version = (macos && !settings.minimum_os_version.is_empty())
-            .then(|| settings.minimum_os_version.clone());
+        let macos_version = (target.unwrap_or_else(Target::host).is_macos()
+            && !settings.minimum_os_version.is_empty())
+        .then(|| settings.minimum_os_version.clone());
         let mut extra_link_args = Vec::new();
 
         if let Some(version) = &macos_version {

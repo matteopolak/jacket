@@ -51,7 +51,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_dce` | type-check unreferenced module code too |
 | `-no_check` | accepted and ignored: jaic does not run the Check plugin unless asked |
 | `-no_check_bindings` | set CHECK_BINDINGS=false on a +Check plugin, if there is one |
-| `-os <os>` | target OS: linux, windows, macos, wasm or android |
+| `-os <os>` | target OS: linux, windows, macos, ios, wasm or android |
 | `-cpu <cpu>` | target CPU: x64 or arm64 |
 | `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
 | `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |
@@ -253,7 +253,7 @@ jailint [options] [paths...]
 
 | Option | Meaning |
 | --- | --- |
-| `-os <os>` | target OS: linux, windows, macos, wasm or android |
+| `-os <os>` | target OS: linux, windows, macos, ios, wasm or android |
 | `-cpu <cpu>` | target CPU: x64 or arm64 |
 | `-target <triple>` | build for an LLVM target triple (overrides -os and -cpu) |
 | `-import_dir <dir>` | also look for modules in &lt;dir&gt; (repeatable; short form -I) |

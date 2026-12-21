@@ -62,8 +62,9 @@ fn library_group(
     cross: bool,
     helpers: bool,
     cross_dirs: &[PathBuf],
+    frameworks: Option<&Path>,
 ) -> Result<Vec<LinkArg>, String> {
-    let mut args = library_args(lib, toolchain, cross, helpers, cross_dirs)?;
+    let mut args = library_args(lib, toolchain, cross, helpers, cross_dirs, frameworks)?;
 
     if lib.link_always
         && toolchain.linker == Linker::Unix
@@ -75,6 +76,25 @@ fn library_group(
     }
 
     Ok(args)
+}
+
+/// The folder whose `<name>.framework` folders are the Apple frameworks a build for `target` (`None`:
+/// the host) links: the Mac's own, or the iOS SDK's for an iOS target. `None` when there are none to
+/// link (another OS, or an iOS target whose SDK is missing, which the linker lookup reports).
+fn framework_dir(target: Option<BuildTarget>) -> Option<PathBuf> {
+    let target = target.unwrap_or_else(BuildTarget::host);
+
+    if target.is_ios() {
+        return jaic_toolchain::apple::ios_sdk(
+            crate::toolchain::system(),
+            target.is_ios_simulator(),
+        )
+        .ok()
+        .map(|sdk| sdk.join("System/Library/Frameworks"));
+    }
+
+    (cfg!(target_os = "macos") && target == BuildTarget::host())
+        .then(|| PathBuf::from("/System/Library/Frameworks"))
 }
 
 /// What [`link`] joins into one output.
@@ -118,6 +138,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     let linker = toolchain.linker;
     let cross = target.is_some_and(|t| t != BuildTarget::host());
     let helpers = uses_compiler_helpers(target, BuildTarget::host());
+    let frameworks = framework_dir(target);
 
     if sanitize.any() {
         check_sanitizer_target(target)?;
@@ -127,7 +148,14 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     let mut seen: Vec<Vec<LinkArg>> = Vec::new();
 
     for lib in libraries {
-        let args = library_group(lib, toolchain, cross, helpers, cross_library_dirs)?;
+        let args = library_group(
+            lib,
+            toolchain,
+            cross,
+            helpers,
+            cross_library_dirs,
+            frameworks.as_deref(),
+        )?;
 
         if !args.is_empty() && !seen.contains(&args) {
             seen.push(args);
@@ -453,10 +481,18 @@ pub fn link_inputs(
     let linker = toolchain.linker;
     let cross = target.is_some_and(|t| t != BuildTarget::host());
     let helpers = uses_compiler_helpers(target, BuildTarget::host());
+    let frameworks = framework_dir(target);
     let mut seen: Vec<Vec<LinkArg>> = Vec::new();
 
     for lib in libraries {
-        let args = library_group(lib, toolchain, cross, helpers, cross_dirs)?;
+        let args = library_group(
+            lib,
+            toolchain,
+            cross,
+            helpers,
+            cross_dirs,
+            frameworks.as_deref(),
+        )?;
 
         if !args.is_empty() && !seen.contains(&args) {
             seen.push(args);

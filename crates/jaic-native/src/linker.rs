@@ -234,7 +234,8 @@ pub fn check_sanitizer_target(target: Option<BuildTarget>) -> Result<(), String>
 /// Linker inputs for one Jai library reference. `cross`: the target is not the host, so the
 /// host's library directories (Homebrew, native-libs builds, frameworks) do not apply.
 /// `helpers`: the compiler's own helper libraries do ([`uses_compiler_helpers`]). `cross_dirs`:
-/// where libraries built for the target are.
+/// where libraries built for the target are. `frameworks`: the folder of the Apple frameworks the
+/// target links (the host's, or an iOS SDK's), whose names link with `-framework`.
 ///
 /// [`uses_compiler_helpers`]: crate::link::uses_compiler_helpers
 pub(super) fn library_args(
@@ -243,6 +244,7 @@ pub(super) fn library_args(
     cross: bool,
     helpers: bool,
     cross_dirs: &[PathBuf],
+    frameworks: Option<&Path>,
 ) -> Result<Vec<LinkArg>, String> {
     let name = lib.name.as_str();
 
@@ -415,10 +417,7 @@ pub(super) fn library_args(
 
     // Apple frameworks (`AppKit`, `Metal`...) link with `-framework`; their directories exist on
     // disk even though the binaries live in the shared cache.
-    if cfg!(target_os = "macos")
-        && !cross
-        && Path::new(&format!("/System/Library/Frameworks/{name}.framework")).exists()
-    {
+    if frameworks.is_some_and(|dir| dir.join(format!("{name}.framework")).exists()) {
         return Ok(vec![LinkArg::Framework(name.to_string())]);
     }
 

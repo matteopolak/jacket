@@ -132,7 +132,7 @@ pub(super) fn cpu_and_features(
 }
 
 /// The oldest CPU every machine running `target` has: x86-64 (SSE2) on x86-64, the Pentium 4 (SSE2) on i686, the M1 on arm64
-/// macOS (macOS 11, the deployment target, runs only on Apple silicon there), and LLVM's
+/// macOS (macOS 11, the deployment target, runs only on Apple silicon there), the A11 on arm64 iOS, and LLVM's
 /// `generic` (armv8-a, the wasm MVP) elsewhere.
 pub(super) fn baseline_cpu(target: BuildTarget) -> &'static str {
     use jaic::target::{TargetAbi, TargetCpu};
@@ -144,6 +144,9 @@ pub(super) fn baseline_cpu(target: BuildTarget) -> &'static str {
     match (target.cpu, target.is_apple()) {
         // Every Intel Mac (and Rosetta) has SSSE3.
         (TargetCpu::X64, true) => "core2",
+        // The oldest iPhone iOS 16 runs on (the A11), whose build the simulator on an M-series Mac
+        // runs as well.
+        (TargetCpu::Arm64, true) if target.is_ios() => "apple-a11",
         (TargetCpu::X64, false) => "x86-64",
         // `generic` 32-bit x86 has no SSE2, so `float64` math would run on the x87 unit in extended
         // precision and round twice. Every x86 machine since 2001 has SSE2.

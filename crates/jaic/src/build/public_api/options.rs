@@ -301,6 +301,7 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
             crate::target::TargetOs::Linux => crate::builtin_keys::OsTag::Linux as u64,
             crate::target::TargetOs::Android => crate::builtin_keys::OsTag::Android as u64,
             crate::target::TargetOs::MacOS => crate::builtin_keys::OsTag::MacOS as u64,
+            crate::target::TargetOs::IOS => crate::builtin_keys::OsTag::IOS as u64,
             crate::target::TargetOs::Wasm => crate::builtin_keys::OsTag::Wasm as u64,
             crate::target::TargetOs::None => crate::builtin_keys::OsTag::None as u64,
         };
@@ -546,6 +547,7 @@ fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
                 (Number::OsTarget, Some("LINUX")) => crate::builtin_keys::OsTag::Linux as u64,
                 (Number::OsTarget, Some("ANDROID")) => crate::builtin_keys::OsTag::Android as u64,
                 (Number::OsTarget, Some("MACOS")) => crate::builtin_keys::OsTag::MacOS as u64,
+                (Number::OsTarget, Some("IOS")) => crate::builtin_keys::OsTag::IOS as u64,
                 (Number::OsTarget, Some("WASM")) => crate::builtin_keys::OsTag::Wasm as u64,
                 (Number::OsTarget, Some("NONE")) => crate::builtin_keys::OsTag::None as u64,
                 (Number::CpuTarget, Some("X64")) => crate::builtin_keys::CpuTag::X64 as u64,
@@ -714,7 +716,9 @@ fn snapshot(
             } => {}
             Kind::Array {
                 count: None, ..
-            } => return Err(Trap::new("unsupported build option view schema")),
+            } => {
+                return Err(Trap::new("unsupported build option view schema"));
+            }
             _ => {}
         }
 
