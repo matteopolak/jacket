@@ -425,6 +425,46 @@ fn a_pasted_declaration_taken_out_again_is_dropped_and_pasted_again_in_place() {
     assert_eq!(s.compile_work().fallbacks.total(), 0);
 }
 
+#[test]
+fn a_declaration_deleted_and_typed_back_is_replaced_in_place() {
+    let text = include_str!("../../../tests/lsp/declarations/main.jai")
+        .replace("n * 2", "n * 3")
+        .replace(
+            "describe_color :: ",
+            "spare :: (n: int) -> int {\n    return n + 1;\n}\n\ndescribe_color :: ",
+        );
+    let dir = project("declaration-undo-delete", &[("main.jai", &text)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    // The first edit may still compile the program the file belongs to.
+    replace(&mut s, &uri, 2, &text.replace("n * 3", "n * 4"));
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    replace(&mut s, &uri, 3, &text);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+
+    let compiled = s.compile_counts().0;
+    let start = text.find("spare :: ").unwrap();
+    let end = text.find("describe_color :: ").unwrap();
+    // Nothing calls it.
+    let deleted = format!("{}{}", &text[..start], &text[end..]);
+
+    for round in 0..3 {
+        replace(&mut s, &uri, 4 + 2 * round, &deleted);
+        assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+        replace(&mut s, &uri, 5 + 2 * round, &text);
+        assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    }
+
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    assert_eq!(s.compile_work().fallbacks.total(), 0);
+}
+
 const CHAIN: &str = "#import \"Basic\";\n\
     leaf :: () -> s64 { return 7; }\n\
     middle :: () -> s64 { return leaf() + 1; }\n\

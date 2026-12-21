@@ -156,6 +156,7 @@ impl Cache {
             DeclarationEdit {
                 program,
                 removed,
+                after,
                 block,
                 block_now,
                 growth,
@@ -178,13 +179,18 @@ impl Cache {
         }
 
         let segment = FileId(entry.compiler.src.sources.len() as u32);
-        let replaced = jaic::interrupt::shielded(|| {
-            entry.compiler.ide_replace_declarations(
+        let replaced = jaic::interrupt::shielded(|| match after {
+            Some(after) => {
+                entry
+                    .compiler
+                    .ide_declare_after(after, block, &new_text, block_now.0..block_now.1)
+            }
+            None => entry.compiler.ide_replace_declarations(
                 &removed,
                 block,
                 &new_text,
                 block_now.0..block_now.1,
-            )
+            ),
         });
 
         let replaced = match replaced {
@@ -214,9 +220,17 @@ impl Cache {
         // What a pasted declaration was taken out of reads as the text the compile has again.
         let checked = entry.compiler.src.sources.get(edits.file).text.clone();
 
-        edits.map.take_back(now.start, |compile, doc| {
-            checked.get(compile.0..compile.1) == new_text.get(doc.0..doc.1)
-        });
+        // Declarations made again are in the new segment, not in the checked text, which they
+        // read as: only a block that holds none goes back to it.
+        if new_text
+            .get(now.start..now.end)
+            .is_some_and(|text| text.trim().is_empty())
+        {
+            edits.map.take_back(now.start, |compile, doc| {
+                checked.get(compile.0..compile.1) == new_text.get(doc.0..doc.1)
+            });
+        }
+
         edits.text = new_text;
         entry.edits = Some(edits);
         let mut gone = replaced.spans.clone();

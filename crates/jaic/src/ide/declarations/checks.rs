@@ -585,3 +585,13 @@ pub(super) fn declares_type(decl: &ast::Decl) -> bool {
         Some(ast::ExprKind::Struct(_) | ast::ExprKind::Enum(_))
     )
 }
+
+/// Whether `decl` is a procedure (not a macro) or a constant or variable that is not a type: its
+/// name is all it adds to what a name's help reads.
+pub(super) fn plain_declaration(decl: &ast::Decl) -> bool {
+    match decl.value.get_parsed().map(|v| &v.kind) {
+        Some(ast::ExprKind::Proc(lit)) => !lit.header.flags.expand(),
+        Some(ast::ExprKind::Struct(_) | ast::ExprKind::Enum(_)) => false,
+        _ => true,
+    }
+}

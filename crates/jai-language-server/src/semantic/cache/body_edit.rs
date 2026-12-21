@@ -171,6 +171,9 @@ pub(super) struct DeclarationEdit {
     /// The declarations that go, as the compile has them, and the block from the start of the
     /// first to the end of the last (or the whole of the edit, when it lies between them).
     pub(super) removed: Vec<Span>,
+    /// When `removed` is empty (the block holds no declaration, as after a deletion): the
+    /// declaration before the block, which the new ones follow.
+    pub(super) after: Option<Span>,
     pub(super) block: Span,
     pub(super) block_now: (usize, usize),
     pub(super) growth: isize,
@@ -215,6 +218,7 @@ pub(super) fn declaration_edit(
     }
 
     // A block replaced before is replaced whole: the declarations it holds, and its extent.
+    let mut after = None;
     let (removed, hull) = if target == edits.file {
         compiler
             .ide_declarations_touching(target, from, to)
@@ -224,18 +228,41 @@ pub(super) fn declaration_edit(
             .map
             .segment_extent(target)
             .ok_or(DeclarationFallback::Placement)?;
-        let (removed, _) = compiler
-            .ide_declarations_touching(target, start as u32, end as u32)
-            .ok_or(DeclarationFallback::NoDeclarations)?;
+        let hull = Span {
+            file: target,
+            start: start as u32,
+            end: end as u32,
+        };
+        let removed = if let Some((removed, _)) =
+            compiler.ide_declarations_touching(target, hull.start, hull.end)
+        {
+            removed
+        } else {
+            // Every declaration of the block was taken out: what is typed there follows the
+            // declaration before it in the text.
+            let (at, _) = edits
+                .place(Span {
+                    end: hull.start,
+                    ..hull
+                })
+                .ok_or(DeclarationFallback::Placement)?;
 
-        (
-            removed,
-            Span {
-                file: target,
-                start: start as u32,
-                end: end as u32,
-            },
-        )
+            after = compiler
+                .ide_declaration_spans(edits.file)
+                .into_iter()
+                .filter_map(|d| Some((edits.place(d)?.1, d)))
+                .filter(|&(end, _)| end <= at)
+                .max_by_key(|&(end, _)| end)
+                .map(|(_, d)| d);
+
+            if after.is_none() {
+                return Err(DeclarationFallback::NoDeclarations);
+            }
+
+            Vec::new()
+        };
+
+        (removed, hull)
     };
     // White space between two declarations changes nothing to declare.
     // Text between declarations that is not white space (a comment) is read with what follows
@@ -263,6 +290,7 @@ pub(super) fn declaration_edit(
     Ok(DeclarationEdit {
         program,
         removed,
+        after,
         block,
         block_now: (start, end.wrapping_add_signed(growth)),
         growth,

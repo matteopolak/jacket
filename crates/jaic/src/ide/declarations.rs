@@ -9,11 +9,13 @@
 //! While the editor records, each body notes the names it looks up and the scope it looks from
 //! (`IdeFacts::lookups`). The bodies an edit touches are those that looked up one of its names
 //! from a scope that can see the scope the declaration lives in.
+mod after;
 mod checks;
 mod structs;
 use std::sync::Arc;
 
 pub(crate) use checks::FailedIndex;
+use checks::plain_declaration;
 
 use crate::ast;
 use crate::diagnostics::Diagnostic;
@@ -167,6 +169,16 @@ impl Compiler {
             let owner = facts.owner;
 
             facts.lookups.insert(owner, (scope, name));
+        }
+    }
+
+    /// What the editor asked of the calls of bodies nothing checked read the old declarations:
+    /// it asks again.
+    fn ide_ask_again(&mut self, asked: &[Owner]) {
+        if let Some(facts) = self.ed.facts_mut() {
+            for &owner in asked {
+                facts.retract(owner);
+            }
         }
     }
 
@@ -481,13 +493,7 @@ impl Compiler {
                 }
             }
 
-            // What the editor asked of the calls of bodies nothing checked read the old
-            // declarations: it asks again.
-            if let Some(facts) = self.ed.facts_mut() {
-                for owner in asked {
-                    facts.retract(owner);
-                }
-            }
+            self.ide_ask_again(&asked);
         }
 
         // What was made again may be named in a body that failed: one that failed partway is
@@ -949,7 +955,18 @@ impl Compiler {
         // What the edit leaves as it was (the declarations before and after the ones that
         // change) stays in the compile: only the rest is made again.
         let (removed, block, range, anchor) = self.ide_trim_unchanged(removed, block, text, range);
-        let removed = &removed[..];
+
+        self.ide_replace_trimmed(&removed, block, text, range, anchor)
+    }
+
+    fn ide_replace_trimmed(
+        &mut self,
+        removed: &[Span],
+        block: Span,
+        text: &Arc<str>,
+        range: std::ops::Range<usize>,
+        anchor: Option<Span>,
+    ) -> Result<DeclarationsEdited, DeclarationRefused> {
         let origin = self.ide_origin_file(block.file);
         let mut found = Vec::new();
 
@@ -1362,15 +1379,5 @@ impl Compiler {
                 .flat_map(|&id| ide.errors.retract(Owner::Body(id)))
                 .collect();
         }
-    }
-}
-
-/// Whether `decl` is a procedure (not a macro) or a constant or variable that is not a type: its
-/// name is all it adds to what a name's help reads.
-fn plain_declaration(decl: &ast::Decl) -> bool {
-    match decl.value.get_parsed().map(|v| &v.kind) {
-        Some(ast::ExprKind::Proc(lit)) => !lit.header.flags.expand(),
-        Some(ast::ExprKind::Struct(_) | ast::ExprKind::Enum(_)) => false,
-        _ => true,
     }
 }
