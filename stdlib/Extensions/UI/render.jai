@@ -37,6 +37,7 @@ Renderer :: struct {
     frame_id: int;
     stats: Renderer_Stats;
     vsync := true; // a surface waits for the display before showing a frame; see `set_vsync`
+    frames: Frame_Queue; // frames `present` submitted that the GPU has not finished
 }
 
 // What the renderer did, counted since the last `reset_stats`. Tests assert on these; they count
@@ -178,6 +179,9 @@ create_offscreen_renderer :: (width: int, height: int, adapter_options: *WGPUReq
 // close(renderer);
 // ```
 close :: (r: *Renderer) {
+    // The GPU's callbacks write to `r.frames`: let them finish first.
+    webgpu_frames_drain(*r.frames, r.instance);
+
     drop_cached(r);
 
     if r.target_view wgpuTextureViewRelease(r.target_view);
@@ -301,6 +305,7 @@ present :: (r: *Renderer, ui: *UI_State, clear: Color) -> bool {
     view := wgpuTextureCreateView(frame.texture, null);
 
     encode(r, ui, view, clear);
+    webgpu_frame_submitted(*r.frames, r.queue);
     webgpu_present(r.surface);
     wgpuTextureViewRelease(view);
     wgpuTextureRelease(frame.texture);

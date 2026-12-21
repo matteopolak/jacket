@@ -194,8 +194,13 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
             send_menu_action(ui, options.menus, action);
         }
 
+        for win: ui.windows if win.renderer webgpu_frames_update(*win.renderer.frames, win.renderer.instance);
+
         // A window that moved or changed size may also have a new monitor and so a new scale.
         for get_window_resizes() sync_native_window(ui, it.window);
+
+        // A surface follows its window once the GPU holds no frame: configuring it waits for them.
+        for win: ui.windows if win.resize_pending && win.renderer.frames.in_flight == 0 sync_native_window(ui, win.native);
 
         for get_window_moves() {
             refresh_geometry(window_for_native(ui, it.window));
@@ -238,6 +243,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
         reset_temporary_storage();
 
         index := 0;
+        gpu_behind := false;
 
         while index < ui.windows.count {
             win := ui.windows[index];
@@ -245,6 +251,13 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
             index += 1;
 
             if win.closing || !win.renderer continue;
+
+            // A GPU with frames queued (a software one, a large window) is given time to catch up: a window
+            // that drew on top of them would only make the next resize or close wait longer.
+            if win.resize_pending || !webgpu_frames_have_room(*win.renderer.frames) {
+                gpu_behind = true;
+                continue;
+            }
 
             target := win.ui;
 
@@ -270,6 +283,8 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T), custom_ui: *UI_Sta
         }
 
         reap_windows(ui);
+
+        if gpu_behind sleep_milliseconds(1);
 
         if options.frame_limit > 0 && frames >= options.frame_limit break;
     }
@@ -373,9 +388,14 @@ sync_native_window :: (owner: *UI_State, native: Window_Type) {
     zoom := target.zoom;
 
     if pixel_w != win.renderer.width || pixel_h != win.renderer.height || abs(cast(float) point_w / zoom - target.size.x) > 0.001 || abs(cast(float) point_h / zoom - target.size.y) > 0.001 {
+        // Configuring the surface waits for the GPU's frames: do it when it has none.
+        win.resize_pending = win.renderer.frames.in_flight > 0 && pixel_w > 0 && pixel_h > 0 && (pixel_w != win.renderer.width || pixel_h != win.renderer.height);
+        if win.resize_pending return;
+
         resize_target(win.renderer, pixel_w, pixel_h);
         resize(target, cast(float) point_w / zoom, cast(float) point_h / zoom);
         if target.root invalidate_all_paint(target.root);
+
         win.must_draw = true;
     }
 

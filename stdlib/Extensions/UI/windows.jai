@@ -91,6 +91,7 @@ UI_Window :: struct {
     pointer_inside: bool;
     pointer_events: bool; // the system announces the pointer, so an idle app need not look at it
     focused := true; // the OS window has keyboard focus (until the system says otherwise)
+    resize_pending: bool; // the OS window changed size while the GPU still held frames: match the surface once it has none
 }
 
 // Open another window on `ui`, and build its widgets with `build(app)`. Returns its id, or
