@@ -312,12 +312,15 @@ impl Session {
 
         let answering = self.set_answering(false);
         let found = (|| {
-            let key =
-                known(self.run_semantic(uri, &doc.text, |analysis, _| Some(analysis.key())))??;
+            let (key, declarations) = known(self.run_semantic(uri, &doc.text, |analysis, _| {
+                Some((analysis.key(), analysis.declarations_edited()))
+            }))??;
 
             // The rules read the file's tree and text whole, so the bodies an edit replaced move
-            // into the file first, as for the lint pass (`Session::lints`).
-            if !self.semantic.borrow_mut().settle(key) {
+            // into the file first, as for the lint pass (`Session::lints`). A replaced declaration
+            // is left as it is: the lint pass settles it, and the next edit of declarations
+            // replaces it from the compile as the edit left it.
+            if declarations || !self.semantic.borrow_mut().settle(key) {
                 return None;
             }
 

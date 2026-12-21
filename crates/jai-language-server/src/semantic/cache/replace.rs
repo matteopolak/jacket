@@ -248,6 +248,7 @@ impl Cache {
 
         edits.text = new_text;
         entry.edits.set(edits);
+        entry.declarations_edited = true;
         let mut gone = replaced.spans.clone();
 
         gone.push(block);
@@ -385,6 +386,7 @@ fn settle_answering(analysis: &mut Analysis) -> bool {
     }
 
     analysis.enriched = None;
+    analysis.declarations_edited = false;
     analysis.lints.clear();
 
     // Only the summaries the replaced bodies and moved spans touch are solved again.

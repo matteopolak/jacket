@@ -1248,6 +1248,7 @@ impl Cache {
             found: RefCell::default(),
             others: others.into_iter().map(Into::into).collect(),
             edits: super::edited::EditedFiles::default(),
+            declarations_edited: false,
             pinned: false,
             idle,
         })

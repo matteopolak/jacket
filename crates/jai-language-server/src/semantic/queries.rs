@@ -175,6 +175,13 @@ impl Analysis {
         self.key
     }
 
+    /// Whether a declaration was replaced in this compile since its check. The spans of such a
+    /// declaration do not come out of settling the way a fresh check's do, so the next edit of
+    /// declarations is made from a compile that was not settled in between.
+    pub(crate) fn declarations_edited(&self) -> bool {
+        self.declarations_edited
+    }
+
     /// Whether some file of `groups` has no lints found yet, or a library body the lints read
     /// is left unchecked.
     pub(crate) fn lints_missing(&self, groups: &[(jailint::config::Config, Vec<PathBuf>)]) -> bool {

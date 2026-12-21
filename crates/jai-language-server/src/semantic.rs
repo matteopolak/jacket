@@ -314,6 +314,10 @@ pub(crate) struct Analysis {
     /// Set when bodies of one file were replaced since the check: its facts stay in the
     /// compile's own offsets, and queries read them through `at` and `doc_span`.
     edits: edited::EditedFiles,
+    /// Whether a declaration was replaced since the check: the compile then holds the new
+    /// declaration in a segment of its own, which only the next check of the program puts back
+    /// into its file (see `Analysis::declarations_edited`).
+    declarations_edited: bool,
     /// Made on a worker for something that waits for it: room is not made by dropping it
     /// until `Cache::unpin`, so a request that needs several programs does not lose the first
     /// while the next one compiles.

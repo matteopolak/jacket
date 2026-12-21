@@ -1001,6 +1001,11 @@ impl Compiler {
         } else {
             ast::ScopeKind::Module
         };
+
+        // The library bodies the lints ask for are lowered while the file is as the index holds it:
+        // the segment below changes the files of its document, and lowering follows the index.
+        self.lower_deferred_bodies();
+
         let (file, first_line, last_line) = self.block_lines(block);
         let path = self.src.sources.get(block.file).path.clone();
         let source = crate::source::SourceFile::segment(
