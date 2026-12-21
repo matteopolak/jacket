@@ -54,11 +54,13 @@ pub enum DeclarationFallback {
     Type,
     /// See `DeclarationRefused::Macro`.
     Macro,
+    /// See `DeclarationRefused::ReadByDirective`.
+    ReadByDirective,
 }
 
 impl DeclarationFallback {
     /// Every reason, in the order of the counts.
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Placement,
         Self::NoDeclarations,
         Self::BesideDeclarations,
@@ -81,6 +83,7 @@ impl DeclarationFallback {
         Self::RunsCode,
         Self::Type,
         Self::Macro,
+        Self::ReadByDirective,
     ];
 
     /// The reason's name in `jai/stats`.
@@ -108,6 +111,7 @@ impl DeclarationFallback {
             Self::RunsCode => "runsCode",
             Self::Type => "type",
             Self::Macro => "macro",
+            Self::ReadByDirective => "readByDirective",
         }
     }
 }
@@ -133,6 +137,7 @@ impl From<DeclarationRefused> for DeclarationFallback {
             DeclarationRefused::RunsCode => Self::RunsCode,
             DeclarationRefused::Type => Self::Type,
             DeclarationRefused::Macro => Self::Macro,
+            DeclarationRefused::ReadByDirective => Self::ReadByDirective,
         }
     }
 }

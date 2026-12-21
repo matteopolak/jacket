@@ -51,6 +51,6 @@ pub use self::facts::{
     SketchRun,
 };
 pub(crate) use self::member_notes::for_header_types;
-pub use self::owned::{Contributions, OwnedLog, Owner};
+pub use self::owned::{Contributions, Directive, OwnedLog, Owner};
 pub(crate) use self::recorder::Recorder;
 pub(crate) use self::values::{AInfo, Narrowing};

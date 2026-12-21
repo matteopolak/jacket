@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use super::position_index::PositionIndex;
 use crate::fxhash::{HashMap, HashSet};
-use crate::sema::scope::EntityId;
+use crate::sema::scope::{EntityId, ScopeId};
 use crate::sema::value::{PolyStructId, ProcId};
 use crate::source::{FileId, Span};
 use crate::types::StructId;
@@ -45,6 +45,24 @@ pub enum Owner {
     /// parameter of each candidate). The answer is kept, so it is recorded for the first
     /// asker; it stays while any body that asked is there (`IdeFacts::note_probe`).
     Probe(ProcId),
+    /// A check the compile makes once, as the program loads, that belongs to no declaration or
+    /// body: a static `#if`, a `using`, a top-level `#run` or `#assert`. What it read is not
+    /// checked again by an edit, so an edit to a name it looked up is checked as a program.
+    Directive(Directive),
+}
+
+/// One check of a top-level directive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Directive {
+    /// A conditional, `#insert` or `using` of a scope, by its place among the scope's items.
+    Item(ScopeId, u32),
+    /// An unnamed import of a scope, by its place among the scope's imports: its arguments and
+    /// its `using` filter. A named import is the entity that holds it.
+    Import(ScopeId, u32),
+    /// The top-level `#run` at this place among the runs.
+    Run(u32),
+    /// The top-level `#assert` at this place among the asserts.
+    Assert(u32),
 }
 
 /// Where a fact of an `OwnedLog` is in the source, for `OwnedLog::within`: `None` for one that

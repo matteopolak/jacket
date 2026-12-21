@@ -344,3 +344,67 @@ fn a_context_member_is_moved_with_its_file_after_an_edit() {
 
     assert_eq!(edited.len(), fresh.len());
 }
+
+/// An `#if` that compares an enum with an inferred member is checked once, before the module
+/// parameters it picks: the member it names is the enum's declaration after an edit too.
+#[test]
+fn a_static_if_on_an_enum_names_the_enum_after_blank_lines() {
+    assert_same(
+        "#import \"Math\";
+
+Build :: enum u8 {
+    DEBUG;
+    SHIPPING;
+}
+
+BUILD :: Build.DEBUG;
+
+#if BUILD == .SHIPPING {
+    #import \"Basic\"()(MEMORY_DEBUGGER = false);
+} else {
+    #import \"Basic\"()(MEMORY_DEBUGGER = true);
+}
+
+main :: () {
+    assert(sin(0.0) == 0);
+    print(\"ok\\n\");
+}
+",
+    );
+}
+
+/// A `using` of a global is checked once, when its file loads: the members it brings in are the
+/// ones of the struct now declared after an edit.
+#[test]
+fn a_using_global_names_the_members_of_the_struct_after_blank_lines() {
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/using-global-of-own-struct.jai"
+    ));
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/using-global-of-struct-laid-out-after-its-field.jai"
+    ));
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/howto-using-literal-and-this-in-macro.jai"
+    ));
+}
+
+/// A `#run` at the top of a file is checked once: what it names is the declaration now there
+/// after an edit.
+#[test]
+fn a_top_level_run_names_the_declarations_after_blank_lines() {
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/no-reset-globals-baked.jai"
+    ));
+}
+
+/// The arguments of an `#import` are checked once: a type they name is the declaration now
+/// there after an edit.
+#[test]
+fn the_arguments_of_an_import_name_the_declarations_after_blank_lines() {
+    assert_same(include_str!(
+        "../../../tests/compiler/semantics/pending-basic-program-interface.jai"
+    ));
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/enum-condition-after-nested-static-if.jai"
+    ));
+}

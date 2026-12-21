@@ -846,7 +846,8 @@ impl Compiler {
                 let executions = self.ct.executions;
 
                 self.diag.dependencies.running_runs.insert(index);
-                let result = self.eval_const(scope, &expr, None);
+                let run = crate::ide::Directive::Run(index as u32);
+                let result = self.ide_in_directive(run, |c| c.eval_const(scope, &expr, None));
 
                 self.diag.dependencies.running_runs.remove(&index);
 
@@ -891,7 +892,8 @@ impl Compiler {
                 args,
             } = &*assert;
             let misses = self.epochs.placeholder_misses;
-            let holds = self.eval_assert_condition(scope, cond);
+            let at = crate::ide::Directive::Assert(self.ct.asserts_done as u32);
+            let holds = self.ide_in_directive(at, |c| c.eval_assert_condition(scope, cond));
 
             if let Err(error) = &holds
                 && !self.epochs.placeholders_final

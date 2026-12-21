@@ -40,6 +40,7 @@ Moving spans costs what the program costs because a span is a byte offset into i
    | `runsCode`, `needsCompileTime`, `ranAtCompileTime`, `dependentRanAtCompileTime`, `compileTimeCodeFailed` | runs or inserts code, or compile-time code ran a procedure the edit changes or checks again, or compile-time code failed in the kept compile: what it did came from the old text |
    | `type` | makes or drops a polymorphic struct, turns a type into something else or the reverse, adds or removes a polymorphic procedure without one replacing it, or a struct holds a type declared in a body |
    | `macro` | takes away a macro, whose expansions hold spans of its text |
+   | `readByDirective` | makes again a name that a check made once as the program loaded read: a static `#if`, an `#import`'s arguments, a `using`, a top-level `#run` or `#assert` |
    | `duplicate` | declares a name another declaration keeps: which of the two an error calls the first depends on the order of the text |
    | `readByMetaprogram` | takes away or makes a declaration of a kind the build program reads from the messages of the program it built (`Message_Typechecked`: its `declarations`, `structs`, procedure headers or bodies); pasting a procedure into a built program is made in place when it reads none |
    | `entryPoint` | makes `main` come, go, change its signature or be something other than a procedure |

@@ -1,6 +1,7 @@
 //! Expanding pending declarations and plain static ifs.
 use super::model::{EntityKind, EntityState, PendingState, ScopeId};
 use crate::diagnostics::Code;
+use crate::ide::Directive;
 use crate::sema::Epochs;
 use crate::sema::namespaces::Expanding;
 use crate::sema::{Compiler, Result, ast};
@@ -238,8 +239,11 @@ impl Compiler {
                 let budget_traps = self.ct.interp.budget_traps;
                 let in_progress = self.epochs.in_progress_misses;
                 let order = self.scope(scope).pending[i].order;
+                let item = Directive::Item(scope, i as u32);
                 let result = self.expanding(order, scope, file_scope, |c| {
-                    c.expand_pending_item(scope, file_scope, &stmt, exported)
+                    c.ide_in_directive(item, |c| {
+                        c.expand_pending_item(scope, file_scope, &stmt, exported)
+                    })
                 });
                 // Retry only unresolved semantic work. A generator that executed
                 // and failed is terminal, even while its enclosing body is lowering.
@@ -347,8 +351,11 @@ impl Compiler {
 
             self.scope_mut(scope).pending[i].state = PendingState::Expanding;
             let order = self.scope(scope).pending[i].order;
+            let item = Directive::Item(scope, i as u32);
             let result = self.expanding(order, scope, file_scope, |c| {
-                c.expand_pending_item(scope, file_scope, &stmt, exported)
+                c.ide_in_directive(item, |c| {
+                    c.expand_pending_item(scope, file_scope, &stmt, exported)
+                })
             });
 
             self.scope_mut(scope).pending[i].state = if result.is_ok() {
@@ -401,7 +408,9 @@ impl Compiler {
             // The condition must resolve from what is already declared; if it needs a name that
             // another pending item declares, the item waits for the ordinary lazy expansion.
             let saved = std::mem::replace(&mut self.epochs.lookup_without_expansion, true);
-            let branch = self.select_plain_branch(scope, file_scope, &stmt);
+            let item = Directive::Item(scope, i as u32);
+            let branch =
+                self.ide_in_directive(item, |c| c.select_plain_branch(scope, file_scope, &stmt));
             let ready = branch.is_some();
 
             self.epochs.lookup_without_expansion = saved;
@@ -420,7 +429,7 @@ impl Compiler {
                 let order = self.scope(scope).pending[i].order;
 
                 self.expanding(order, scope, file_scope, |c| {
-                    c.declare_stmts(scope, file_scope, &branch, vis)
+                    c.ide_in_directive(item, |c| c.declare_stmts(scope, file_scope, &branch, vis))
                 })
                 .map(|_| ())
             } else {

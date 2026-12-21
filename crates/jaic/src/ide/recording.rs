@@ -7,7 +7,7 @@ use super::facts::{
 };
 use crate::ast;
 use crate::diagnostics::Diagnostic;
-use crate::ide::Recorder;
+use crate::ide::{Owner, Recorder};
 use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityId, EntityKind, ScopeId};
 use crate::sema::value::ProcId;
@@ -19,6 +19,21 @@ use crate::types::TypeId;
 use crate::types::TypeKind;
 
 impl Compiler {
+    /// Runs `f` as the check of a top-level directive: what it records is the directive's, and
+    /// the names it looks up are noted for it.
+    #[inline]
+    pub(crate) fn ide_in_directive<T>(
+        &mut self,
+        directive: crate::ide::Directive,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let frame = self.ed.enter(Owner::Directive(directive));
+        let out = f(self);
+
+        self.ed.leave(frame);
+        out
+    }
+
     fn ide_missing_module_epoch(&self) -> IdeMissingModuleEpoch {
         (
             self.src.added,

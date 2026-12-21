@@ -39,29 +39,30 @@ impl Compiler {
                 ..
             }
         );
-        let resolved = (|| -> Result<ModuleId> {
-            let module = self.resolve_import(entry.from_scope, &entry.import)?;
+        let directive = crate::ide::Directive::Import(scope, index as u32);
+        let resolved = self.ide_in_directive(directive, |this| -> Result<ModuleId> {
+            let module = this.resolve_import(entry.from_scope, &entry.import)?;
 
             if mapping {
                 // The mapper is compile-time code that may need names of this very module
                 // (through the program's types); until it has run they are visible unmapped.
-                self.scope_mut(scope).imports[index].module = Some(module);
+                this.scope_mut(scope).imports[index].module = Some(module);
             }
 
-            self.epochs.mapping_imports += u32::from(mapping);
-            let filter = self.resolve_module_filter(
+            this.epochs.mapping_imports += u32::from(mapping);
+            let filter = this.resolve_module_filter(
                 entry.from_scope,
                 module,
                 &entry.filter,
                 entry.import.span,
             );
 
-            self.epochs.mapping_imports -= u32::from(mapping);
+            this.epochs.mapping_imports -= u32::from(mapping);
             let filter = filter?;
 
-            self.scope_mut(scope).imports[index].filter = filter;
+            this.scope_mut(scope).imports[index].filter = filter;
             Ok(module)
-        })();
+        });
 
         self.scope_mut(scope).imports[index].loading = false;
         let module = match resolved {

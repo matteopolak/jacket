@@ -11,6 +11,7 @@
 //! from a scope that can see the scope the declaration lives in.
 mod after;
 mod checks;
+mod lookups;
 mod structs;
 use std::sync::Arc;
 
@@ -114,6 +115,11 @@ pub enum DeclarationRefused {
     Type,
     /// A macro (`#expand`) is what goes: its expansions in other bodies hold spans of its text.
     Macro,
+    /// What a check made once as the program loaded read (a static `#if`, an `#import`'s
+    /// arguments, a `using`, a top-level `#run`) is a name the edit made again: that check is
+    /// not made again by an edit, so its facts would name the declaration that went. The compile
+    /// has changed.
+    ReadByDirective,
 }
 
 impl DeclarationRefused {
@@ -126,6 +132,7 @@ impl DeclarationRefused {
                 | Self::Unresolved
                 | Self::FailedBodies
                 | Self::DropsUse
+                | Self::ReadByDirective
         )
     }
 }
@@ -180,99 +187,6 @@ impl Compiler {
                 facts.retract(owner);
             }
         }
-    }
-
-    /// The scopes a lookup from `start` can reach declarations in: `start`, the scopes around
-    /// it, and the modules those import (and the modules those import, for `using`).
-    fn ide_reachable(&self, start: ScopeId) -> HashSet<ScopeId> {
-        let mut seen = HashSet::default();
-        let mut work = vec![start];
-
-        while let Some(scope) = work.pop() {
-            if !seen.insert(scope) {
-                continue;
-            }
-
-            let s = self.scope(scope);
-
-            work.extend(s.parent);
-            work.extend(s.inserted_into);
-            work.extend(s.fallbacks.iter().copied());
-
-            for import in &s.imports {
-                if let Some(module) = import.module {
-                    work.push(self.ns.modules[module.0 as usize].scope);
-                }
-            }
-        }
-
-        seen
-    }
-
-    /// The bodies that looked up `name` from a scope that can see declarations of `scope`: what
-    /// adding or removing a declaration of `name` there can change the check of.
-    #[must_use]
-    pub fn ide_bodies_looking_up(&self, scope: ScopeId, name: Sym) -> Vec<ProcId> {
-        self.ide_bodies_looking_up_any(&[(scope, name)])
-    }
-
-    /// The owners that looked up one of `names` from a scope that reaches the name's scope,
-    /// found in one pass over the recorded lookups.
-    fn ide_owners_looking_up(
-        &self,
-        names: &[(ScopeId, Sym)],
-        reach: &mut HashMap<ScopeId, HashSet<ScopeId>>,
-    ) -> Vec<Owner> {
-        let Some(facts) = self.ed.facts() else {
-            return Vec::new();
-        };
-        let mut wanted: HashMap<Sym, Vec<ScopeId>> = HashMap::default();
-
-        for &(scope, name) in names {
-            let scopes = wanted.entry(name).or_default();
-
-            if !scopes.contains(&scope) {
-                scopes.push(scope);
-            }
-        }
-
-        let mut found: Vec<Owner> = Vec::new();
-
-        for &(from, looked) in facts.lookups.keys() {
-            let Some(scopes) = wanted.get(&looked) else {
-                continue;
-            };
-            let reached = reach
-                .entry(from)
-                .or_insert_with(|| self.ide_reachable(from));
-
-            if !scopes.iter().any(|s| reached.contains(s)) {
-                continue;
-            }
-
-            for owner in facts.lookups.owners_of(&(from, looked)) {
-                if !found.contains(&owner) {
-                    found.push(owner);
-                }
-            }
-        }
-
-        found
-    }
-
-    /// The bodies that looked up any of `names` (see `ide_bodies_looking_up`), in id order.
-    fn ide_bodies_looking_up_any(&self, names: &[(ScopeId, Sym)]) -> Vec<ProcId> {
-        let mut bodies: Vec<ProcId> = self
-            .ide_owners_looking_up(names, &mut HashMap::default())
-            .into_iter()
-            .filter_map(|o| match o {
-                Owner::Body(id) => Some(id),
-                _ => None,
-            })
-            .collect();
-
-        bodies.sort_by_key(|id| id.0);
-        bodies
     }
 
     /// The scopes a file's top-level declarations are in: its own and its module's.
@@ -460,7 +374,7 @@ impl Compiler {
 
             let mut asked = Vec::new();
 
-            for owner in self.ide_owners_looking_up(&fresh, &mut reach) {
+            for owner in self.ide_owners_to_redo(&fresh, &mut reach)? {
                 let id = match owner {
                     Owner::Callees(_) => {
                         asked.push(owner);
