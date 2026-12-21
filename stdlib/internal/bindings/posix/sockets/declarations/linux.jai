@@ -172,6 +172,23 @@ _SS_SIZE :: 128;
         __ss_align: u32;
     }
 
+    msghdr :: struct {
+        msg_name: *void #align 4;
+        msg_namelen: socklen_t;
+        msg_iov: *iovec;
+        msg_iovlen: u32;
+        msg_control: *void;
+        msg_controllen: u32;
+        msg_flags: s32;
+    }
+
+    cmsghdr :: struct {
+        cmsg_len: u32 #align 4;
+        cmsg_level: s32;
+        cmsg_type: s32;
+        __cmsg_data: [0] u8;
+    }
+
     __SOCKADDR_ARG :: union {
         __sockaddr__: *sockaddr #align 4;
         __sockaddr_at__: *sockaddr_at;
@@ -203,6 +220,39 @@ _SS_SIZE :: 128;
         __sockaddr_un__: *sockaddr_un;
         __sockaddr_x25__: *sockaddr_x25;
     }
+
+    // For `recvmmsg` and `sendmmsg`.
+    mmsghdr :: struct {
+        msg_hdr: msghdr #align 4; // Actual message header.
+        // Number of received or sent bytes for the entry.
+        msg_len: u32;
+    }
+
+    // Send N bytes of BUF to socket FD. Returns the number sent or -1.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    send :: (__fd: s32, __buf: *void, __n: u32, __flags: MSG) -> s32 #c_call #foreign libc;
+    // Read N bytes into BUF from socket FD. Returns the number read or -1 for errors.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    recv :: (__fd: s32, __buf: *void, __n: u32, __flags: MSG) -> s32 #c_call #foreign libc;
+    // Send N bytes of BUF on socket FD to peer at address ADDR (which is `ADDR_LEN` bytes long).
+    // Returns the number sent, or -1 for errors.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    sendto :: (__fd: s32, __buf: *void, __n: u32, __flags: MSG, __addr: *sockaddr, __addr_len: socklen_t) -> s32 #c_call #foreign libc;
+    // Read N bytes into BUF through socket FD. If ADDR is not NULL, fill in *`ADDR_LEN` bytes of it
+    // with tha address of the sender, and store the actual size of the address in *`ADDR_LEN`. Returns
+    // the number of bytes read or -1 for errors.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    recvfrom :: (__fd: s32, __buf: *void, __n: u32, __flags: MSG, __addr: *sockaddr, __addr_len: *socklen_t) -> s32 #c_call #foreign libc;
+    sendmsg :: (__fd: s32, __message: *msghdr, __flags: MSG) -> s32 #c_call #foreign libc "__sendmsg64";
+    sendmmsg :: (__fd: s32, __vmessages: *mmsghdr, __vlen: u32, __flags: MSG) -> s32 #c_call #foreign libc "__sendmmsg64";
+    recvmsg :: (__fd: s32, __message: *msghdr, __flags: MSG) -> s32 #c_call #foreign libc "__recvmsg64";
+    recvmmsg :: (__fd: s32, __vmessages: *mmsghdr, __vlen: u32, __flags: MSG, __tmo: *timespec) -> s32 #c_call #foreign libc "__recvmmsg64";
+    getsockopt :: (__fd: s32, __level: s32, __optname: s32, __optval: *void, __optlen: *socklen_t) -> s32 #c_call #foreign libc "__getsockopt64";
+    setsockopt :: (__fd: s32, __level: s32, __optname: s32, __optval: *void, __optlen: socklen_t) -> s32 #c_call #foreign libc "__setsockopt64";
 
     // Multicast group request.
     group_req :: struct {
@@ -243,11 +293,25 @@ _SS_SIZE :: 128;
         tcpm_key: [80] u8; // Key (binary).
     }
 
+    // Format a network number NET into presentation format and place result in buffer starting at BUF
+    // with length of LEN bytes.
+    inet_neta :: (__net: in_addr_t, __buf: *u8, __len: u32) -> *u8 #c_call #foreign libc;
+    // Convert network number for interface type AF in buffer starting at CP to presentation format. The
+    // result will specifiy BITS bits of the number.
+    inet_net_ntop :: (__af: s32, __cp: *void, __bits: s32, __buf: *u8, __len: u32) -> *u8 #c_call #foreign libc;
+    // Convert network number for interface type AF from presentation in buffer starting at CP to
+    // network format and store result int buffer starting at BUF of size LEN.
+    inet_net_pton :: (__af: s32, __cp: *u8, __buf: *void, __len: u32) -> s32 #c_call #foreign libc;
+
     rpcent :: struct {
         r_name: *u8 #align 4;
         r_aliases: **u8;
         r_number: s32;
     }
+
+    getrpcbyname_r :: (__name: *u8, __result_buf: *rpcent, __buffer: *u8, __buflen: u32, __result: **rpcent) -> s32 #c_call #foreign libc;
+    getrpcbynumber_r :: (__number: s32, __result_buf: *rpcent, __buffer: *u8, __buflen: u32, __result: **rpcent) -> s32 #c_call #foreign libc;
+    getrpcent_r :: (__result_buf: *rpcent, __buffer: *u8, __buflen: u32, __result: **rpcent) -> s32 #c_call #foreign libc;
 
     netent :: struct {
         n_name: *u8 #align 4;
@@ -265,6 +329,28 @@ _SS_SIZE :: 128;
         h_addr_list: **u8; // List of addresses from name server.
     }
 
+    // Reentrant versions of the functions above. The additional arguments specify a buffer of BUFLEN
+    // starting at BUF. The last argument is a pointer to a variable which gets the value which would be
+    // stored in the global variable `herrno` by the non-reentrant functions.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    gethostent_r :: (__result_buf: *hostent, __buf: *u8, __buflen: u32, __result: **hostent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    gethostbyaddr_r :: (__addr: *void, __len: u32, __type: s32, __result_buf: *hostent, __buf: *u8, __buflen: u32, __result: **hostent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    gethostbyname_r :: (__name: *u8, __result_buf: *hostent, __buf: *u8, __buflen: u32, __result: **hostent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    gethostbyname2_r :: (__name: *u8, __af: s32, __result_buf: *hostent, __buf: *u8, __buflen: u32, __result: **hostent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    // Reentrant versions of the functions above. The additional arguments specify a buffer of BUFLEN
+    // starting at BUF. The last argument is a pointer to a variable which gets the value which would be
+    // stored in the global variable `herrno` by the non-reentrant functions.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    getnetent_r :: (__result_buf: *netent, __buf: *u8, __buflen: u32, __result: **netent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    getnetbyaddr_r :: (__net: u32, __type: s32, __result_buf: *netent, __buf: *u8, __buflen: u32, __result: **netent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    getnetbyname_r :: (__name: *u8, __result_buf: *netent, __buf: *u8, __buflen: u32, __result: **netent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+
     // Description of data base entry for a single service.
     servent :: struct {
         s_name: *u8 #align 4; // Official service name.
@@ -273,12 +359,38 @@ _SS_SIZE :: 128;
         s_proto: *u8; // Protocol to use.
     }
 
+    // Reentrant versions of the functions above. The additional arguments specify a buffer of BUFLEN
+    // starting at BUF.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    getservent_r :: (__result_buf: *servent, __buf: *u8, __buflen: u32, __result: **servent) -> s32 #c_call #foreign libc;
+    getservbyname_r :: (__name: *u8, __proto: *u8, __result_buf: *servent, __buf: *u8, __buflen: u32, __result: **servent) -> s32 #c_call #foreign libc;
+    getservbyport_r :: (__port: s32, __proto: *u8, __result_buf: *servent, __buf: *u8, __buflen: u32, __result: **servent) -> s32 #c_call #foreign libc;
+
     // Description of data base entry for a single service.
     protoent :: struct {
         p_name: *u8 #align 4; // Official protocol name.
         p_aliases: **u8; // Alias list.
         p_proto: s32; // Protocol number.
     }
+
+    // Reentrant versions of the functions above. The additional arguments specify a buffer of BUFLEN
+    // starting at BUF.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    getprotoent_r :: (__result_buf: *protoent, __buf: *u8, __buflen: u32, __result: **protoent) -> s32 #c_call #foreign libc;
+    getprotobyname_r :: (__name: *u8, __result_buf: *protoent, __buf: *u8, __buflen: u32, __result: **protoent) -> s32 #c_call #foreign libc;
+    getprotobynumber_r :: (__proto: s32, __result_buf: *protoent, __buf: *u8, __buflen: u32, __result: **protoent) -> s32 #c_call #foreign libc;
+    // Reentrant version of `getnetgrent` where result is placed in BUFFER.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    getnetgrent_r :: (__hostp: **u8, __userp: **u8, __domainp: **u8, __buffer: *u8, __buflen: u32) -> s32 #c_call #foreign libc;
 
     // Structure to contain information about address of a service provider.
     addrinfo :: struct {
@@ -481,6 +593,20 @@ _SS_SIZE :: 128;
         siglen: s32;
     }
 
+    ns_get32 :: (unknown0: *u8) -> u32 #c_call #foreign libc;
+    ns_put32 :: (unknown0: u32, unknown1: *u8) -> void #c_call #foreign libc;
+    ns_sprintrr :: (unknown0: *ns_msg, unknown1: *ns_rr, unknown2: *u8, unknown3: *u8, unknown4: *u8, unknown5: u32) -> s32 #c_call #foreign libc;
+    ns_sprintrrf :: (unknown0: *u8, unknown1: u32, unknown2: *u8, unknown3: ns_class, unknown4: ns_type, unknown5: u32, unknown6: *u8, unknown7: u32, unknown8: *u8, unknown9: *u8, unknown10: *u8, unknown11: u32) -> s32 #c_call #foreign libc;
+    ns_format_ttl :: (unknown0: u32, unknown1: *u8, unknown2: u32) -> s32 #c_call #foreign libc;
+    ns_parse_ttl :: (unknown0: *u8, unknown1: *u32) -> s32 #c_call #foreign libc;
+    ns_name_ntol :: (unknown0: *u8, unknown1: *u8, unknown2: u32) -> s32 #c_call #foreign libc;
+    ns_name_ntop :: (unknown0: *u8, unknown1: *u8, unknown2: u32) -> s32 #c_call #foreign libc;
+    ns_name_pton :: (unknown0: *u8, unknown1: *u8, unknown2: u32) -> s32 #c_call #foreign libc;
+    ns_name_unpack :: (unknown0: *u8, unknown1: *u8, unknown2: *u8, unknown3: *u8, unknown4: u32) -> s32 #c_call #foreign libc;
+    ns_name_uncompress :: (unknown0: *u8, unknown1: *u8, unknown2: *u8, unknown3: *u8, unknown4: u32) -> s32 #c_call #foreign libc;
+    ns_name_compress :: (unknown0: *u8, unknown1: *u8, unknown2: u32, unknown3: **u8, unknown4: **u8) -> s32 #c_call #foreign libc;
+    ns_makecanon :: (unknown0: *u8, unknown1: *u8, unknown2: u32) -> s32 #c_call #foreign libc;
+
     __res_state :: struct {
         retrans: s32 #align 4;
         retry: s32;
@@ -546,6 +672,23 @@ _SS_SIZE :: 128;
         __ss_align: u64;
     }
 
+    msghdr :: struct {
+        msg_name: *void #align 8;
+        msg_namelen: socklen_t;
+        msg_iov: *iovec;
+        msg_iovlen: u64;
+        msg_control: *void;
+        msg_controllen: u64;
+        msg_flags: s32;
+    }
+
+    cmsghdr :: struct {
+        cmsg_len: u64 #align 8;
+        cmsg_level: s32;
+        cmsg_type: s32;
+        __cmsg_data: [0] u8;
+    }
+
     __SOCKADDR_ARG :: union {
         __sockaddr__: *sockaddr #align 8;
         __sockaddr_at__: *sockaddr_at;
@@ -577,6 +720,39 @@ _SS_SIZE :: 128;
         __sockaddr_un__: *sockaddr_un;
         __sockaddr_x25__: *sockaddr_x25;
     }
+
+    // For `recvmmsg` and `sendmmsg`.
+    mmsghdr :: struct {
+        msg_hdr: msghdr #align 8; // Actual message header.
+        // Number of received or sent bytes for the entry.
+        msg_len: u32;
+    }
+
+    // Send N bytes of BUF to socket FD. Returns the number sent or -1.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    send :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #c_call #foreign libc;
+    // Read N bytes into BUF from socket FD. Returns the number read or -1 for errors.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    recv :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #c_call #foreign libc;
+    // Send N bytes of BUF on socket FD to peer at address ADDR (which is `ADDR_LEN` bytes long).
+    // Returns the number sent, or -1 for errors.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    sendto :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG, __addr: *sockaddr, __addr_len: socklen_t) -> s64 #c_call #foreign libc;
+    // Read N bytes into BUF through socket FD. If ADDR is not NULL, fill in *`ADDR_LEN` bytes of it
+    // with tha address of the sender, and store the actual size of the address in *`ADDR_LEN`. Returns
+    // the number of bytes read or -1 for errors.
+    //
+    // This function is a cancellation point and therefore not marked with `__THROW`.
+    recvfrom :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG, __addr: *sockaddr, __addr_len: *socklen_t) -> s64 #c_call #foreign libc;
+    sendmsg :: (__fd: s32, __message: *msghdr, __flags: MSG) -> s64 #c_call #foreign libc;
+    sendmmsg :: (__fd: s32, __vmessages: *mmsghdr, __vlen: u32, __flags: MSG) -> s32 #c_call #foreign libc;
+    recvmsg :: (__fd: s32, __message: *msghdr, __flags: MSG) -> s64 #c_call #foreign libc;
+    recvmmsg :: (__fd: s32, __vmessages: *mmsghdr, __vlen: u32, __flags: MSG, __tmo: *timespec) -> s32 #c_call #foreign libc;
+    getsockopt :: (__fd: s32, __level: s32, __optname: s32, __optval: *void, __optlen: *socklen_t) -> s32 #c_call #foreign libc;
+    setsockopt :: (__fd: s32, __level: s32, __optname: s32, __optval: *void, __optlen: socklen_t) -> s32 #c_call #foreign libc;
 
     // Multicast group request.
     group_req :: struct {
@@ -617,11 +793,25 @@ _SS_SIZE :: 128;
         tcpm_key: [80] u8; // Key (binary).
     }
 
+    // Format a network number NET into presentation format and place result in buffer starting at BUF
+    // with length of LEN bytes.
+    inet_neta :: (__net: in_addr_t, __buf: *u8, __len: u64) -> *u8 #c_call #foreign libc;
+    // Convert network number for interface type AF in buffer starting at CP to presentation format. The
+    // result will specifiy BITS bits of the number.
+    inet_net_ntop :: (__af: s32, __cp: *void, __bits: s32, __buf: *u8, __len: u64) -> *u8 #c_call #foreign libc;
+    // Convert network number for interface type AF from presentation in buffer starting at CP to
+    // network format and store result int buffer starting at BUF of size LEN.
+    inet_net_pton :: (__af: s32, __cp: *u8, __buf: *void, __len: u64) -> s32 #c_call #foreign libc;
+
     rpcent :: struct {
         r_name: *u8 #align 8;
         r_aliases: **u8;
         r_number: s32;
     }
+
+    getrpcbyname_r :: (__name: *u8, __result_buf: *rpcent, __buffer: *u8, __buflen: u64, __result: **rpcent) -> s32 #c_call #foreign libc;
+    getrpcbynumber_r :: (__number: s32, __result_buf: *rpcent, __buffer: *u8, __buflen: u64, __result: **rpcent) -> s32 #c_call #foreign libc;
+    getrpcent_r :: (__result_buf: *rpcent, __buffer: *u8, __buflen: u64, __result: **rpcent) -> s32 #c_call #foreign libc;
 
     netent :: struct {
         n_name: *u8 #align 8;
@@ -639,6 +829,28 @@ _SS_SIZE :: 128;
         h_addr_list: **u8; // List of addresses from name server.
     }
 
+    // Reentrant versions of the functions above. The additional arguments specify a buffer of BUFLEN
+    // starting at BUF. The last argument is a pointer to a variable which gets the value which would be
+    // stored in the global variable `herrno` by the non-reentrant functions.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    gethostent_r :: (__result_buf: *hostent, __buf: *u8, __buflen: u64, __result: **hostent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    gethostbyaddr_r :: (__addr: *void, __len: u32, __type: s32, __result_buf: *hostent, __buf: *u8, __buflen: u64, __result: **hostent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    gethostbyname_r :: (__name: *u8, __result_buf: *hostent, __buf: *u8, __buflen: u64, __result: **hostent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    gethostbyname2_r :: (__name: *u8, __af: s32, __result_buf: *hostent, __buf: *u8, __buflen: u64, __result: **hostent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    // Reentrant versions of the functions above. The additional arguments specify a buffer of BUFLEN
+    // starting at BUF. The last argument is a pointer to a variable which gets the value which would be
+    // stored in the global variable `herrno` by the non-reentrant functions.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    getnetent_r :: (__result_buf: *netent, __buf: *u8, __buflen: u64, __result: **netent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    getnetbyaddr_r :: (__net: u32, __type: s32, __result_buf: *netent, __buf: *u8, __buflen: u64, __result: **netent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+    getnetbyname_r :: (__name: *u8, __result_buf: *netent, __buf: *u8, __buflen: u64, __result: **netent, __h_errnop: *s32) -> s32 #c_call #foreign libc;
+
     // Description of data base entry for a single service.
     servent :: struct {
         s_name: *u8 #align 8; // Official service name.
@@ -647,12 +859,38 @@ _SS_SIZE :: 128;
         s_proto: *u8; // Protocol to use.
     }
 
+    // Reentrant versions of the functions above. The additional arguments specify a buffer of BUFLEN
+    // starting at BUF.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    getservent_r :: (__result_buf: *servent, __buf: *u8, __buflen: u64, __result: **servent) -> s32 #c_call #foreign libc;
+    getservbyname_r :: (__name: *u8, __proto: *u8, __result_buf: *servent, __buf: *u8, __buflen: u64, __result: **servent) -> s32 #c_call #foreign libc;
+    getservbyport_r :: (__port: s32, __proto: *u8, __result_buf: *servent, __buf: *u8, __buflen: u64, __result: **servent) -> s32 #c_call #foreign libc;
+
     // Description of data base entry for a single service.
     protoent :: struct {
         p_name: *u8 #align 8; // Official protocol name.
         p_aliases: **u8; // Alias list.
         p_proto: s32; // Protocol number.
     }
+
+    // Reentrant versions of the functions above. The additional arguments specify a buffer of BUFLEN
+    // starting at BUF.
+    //
+    // These functions are not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation they are cancellation points and
+    // therefore not marked with `__THROW`.
+    getprotoent_r :: (__result_buf: *protoent, __buf: *u8, __buflen: u64, __result: **protoent) -> s32 #c_call #foreign libc;
+    getprotobyname_r :: (__name: *u8, __result_buf: *protoent, __buf: *u8, __buflen: u64, __result: **protoent) -> s32 #c_call #foreign libc;
+    getprotobynumber_r :: (__proto: s32, __result_buf: *protoent, __buf: *u8, __buflen: u64, __result: **protoent) -> s32 #c_call #foreign libc;
+    // Reentrant version of `getnetgrent` where result is placed in BUFFER.
+    //
+    // This function is not part of POSIX and therefore no official cancellation point. But due to
+    // similarity with an POSIX interface or due to the implementation it is a cancellation point and
+    // therefore not marked with `__THROW`.
+    getnetgrent_r :: (__hostp: **u8, __userp: **u8, __domainp: **u8, __buffer: *u8, __buflen: u64) -> s32 #c_call #foreign libc;
 
     // Structure to contain information about address of a service provider.
     addrinfo :: struct {
@@ -854,6 +1092,20 @@ _SS_SIZE :: 128;
         sig: [512] u8;
         siglen: s32;
     }
+
+    ns_get32 :: (unknown0: *u8) -> u64 #c_call #foreign libc;
+    ns_put32 :: (unknown0: u64, unknown1: *u8) -> void #c_call #foreign libc;
+    ns_sprintrr :: (unknown0: *ns_msg, unknown1: *ns_rr, unknown2: *u8, unknown3: *u8, unknown4: *u8, unknown5: u64) -> s32 #c_call #foreign libc;
+    ns_sprintrrf :: (unknown0: *u8, unknown1: u64, unknown2: *u8, unknown3: ns_class, unknown4: ns_type, unknown5: u64, unknown6: *u8, unknown7: u64, unknown8: *u8, unknown9: *u8, unknown10: *u8, unknown11: u64) -> s32 #c_call #foreign libc;
+    ns_format_ttl :: (unknown0: u64, unknown1: *u8, unknown2: u64) -> s32 #c_call #foreign libc;
+    ns_parse_ttl :: (unknown0: *u8, unknown1: *u64) -> s32 #c_call #foreign libc;
+    ns_name_ntol :: (unknown0: *u8, unknown1: *u8, unknown2: u64) -> s32 #c_call #foreign libc;
+    ns_name_ntop :: (unknown0: *u8, unknown1: *u8, unknown2: u64) -> s32 #c_call #foreign libc;
+    ns_name_pton :: (unknown0: *u8, unknown1: *u8, unknown2: u64) -> s32 #c_call #foreign libc;
+    ns_name_unpack :: (unknown0: *u8, unknown1: *u8, unknown2: *u8, unknown3: *u8, unknown4: u64) -> s32 #c_call #foreign libc;
+    ns_name_uncompress :: (unknown0: *u8, unknown1: *u8, unknown2: *u8, unknown3: *u8, unknown4: u64) -> s32 #c_call #foreign libc;
+    ns_name_compress :: (unknown0: *u8, unknown1: *u8, unknown2: u64, unknown3: **u8, unknown4: **u8) -> s32 #c_call #foreign libc;
+    ns_makecanon :: (unknown0: *u8, unknown1: *u8, unknown2: u64) -> s32 #c_call #foreign libc;
 
     __res_state :: struct {
         retrans: s32 #align 8;
@@ -1360,7 +1612,7 @@ NETDB_SUCCESS :: 0x0; // No problem.
 NO_ADDRESS :: NO_DATA; // No address, look for MX record.
 // Highest reserved Internet port number.
 IPPORT_RESERVED :: 1024;
-// Scope delimiter for `getaddrinfo()`, `getnameinfo()`.
+// Scope delimiter for [getaddrinfo], [getnameinfo].
 SCOPE_DELIMITER :: 37;
 // Lookup mode.
 GAI_WAIT :: 0x0;
@@ -2929,6 +3181,8 @@ MSG :: enum_flags u32 {
     MSG_CMSG_CLOEXEC :: CMSG_CLOEXEC;
 }
 
+__cmsg_nxthdr :: (__mhdr: *msghdr, __cmsg: *cmsghdr) -> *cmsghdr #c_call #foreign libc;
+
 SCM :: enum u32 {
     RIGHTS :: cast(u32) (1);
     SCM_RIGHTS :: RIGHTS;
@@ -2962,6 +3216,49 @@ SHUT :: enum u32 {
     SHUT_RDWR :: RDWR;
 }
 
+// Create a new socket of type TYPE in domain DOMAIN, using protocol PROTOCOL. If PROTOCOL is zero,
+// one is chosen automatically. Returns a file descriptor for the new socket, or -1 for errors.
+socket :: (__domain: s32, __type: __socket_type, __protocol: IPPROTO) -> s32 #c_call #foreign libc;
+// Create two new sockets, of type TYPE in domain DOMAIN and using protocol PROTOCOL, which are
+// connected to each other, and put file descriptors for them in FDS[0] and FDS[1]. If PROTOCOL is
+// zero, one will be chosen automatically. Returns 0 on success, -1 for errors.
+socketpair :: (__domain: s32, __type: __socket_type, __protocol: IPPROTO, __fds: *[2] s32) -> s32 #c_call #foreign libc;
+// Give the socket FD the local address ADDR (which is LEN bytes long).
+bind :: (__fd: s32, __addr: *sockaddr, __len: socklen_t) -> s32 #c_call #foreign libc;
+// Put the local address of FD into *ADDR and its length in *LEN.
+getsockname :: (__fd: s32, __addr: *sockaddr, __len: *socklen_t) -> s32 #c_call #foreign libc;
+// Open a connection on socket FD to peer at ADDR (which LEN bytes long). For connectionless socket
+// types, just set the default address to send to and the only address from which to accept
+// transmissions. Return 0 on success, -1 for errors.
+//
+// This function is a cancellation point and therefore not marked with `__THROW`.
+connect :: (__fd: s32, __addr: *sockaddr, __len: socklen_t) -> s32 #c_call #foreign libc;
+// Put the address of the peer connected to socket FD into *ADDR (which is *LEN bytes long), and its
+// actual length into *LEN.
+getpeername :: (__fd: s32, __addr: *sockaddr, __len: *socklen_t) -> s32 #c_call #foreign libc;
+// Prepare to accept connections on socket FD. N connection requests will be queued before further
+// requests are refused. Returns 0 on success, -1 for errors.
+listen :: (__fd: s32, __n: s32) -> s32 #c_call #foreign libc;
+// Await a connection on socket FD. When a connection arrives, open a new socket to communicate with
+// it, set *ADDR (which is *`ADDR_LEN` bytes long) to the address of the connecting peer and
+// *`ADDR_LEN` to the address's actual length, and return the new socket's descriptor, or -1 for
+// errors.
+//
+// This function is a cancellation point and therefore not marked with `__THROW`.
+accept :: (__fd: s32, __addr: *sockaddr, __addr_len: *socklen_t) -> s32 #c_call #foreign libc;
+// Similar to 'accept' but takes an additional parameter to specify flags.
+//
+// This function is a cancellation point and therefore not marked with `__THROW`.
+accept4 :: (__fd: s32, __addr: *sockaddr, __addr_len: *socklen_t, __flags: __socket_type) -> s32 #c_call #foreign libc;
+// Shut down all or part of the connection open on socket FD. HOW determines what to shut down:
+// [SHUT_RD] = No more receptions; [SHUT_WR] = No more transmissions; [SHUT_RDWR] = No more
+// receptions or transmissions. Returns 0 on success, -1 for errors.
+shutdown :: (__fd: s32, __how: SHUT) -> s32 #c_call #foreign libc;
+// Determine whether socket is at a out-of-band mark.
+sockatmark :: (__fd: s32) -> s32 #c_call #foreign libc;
+// FDTYPE is `S_IFSOCK` or another `S_IF`* macro defined in <sys/stat.h>; returns 1 if FD is open on
+// an object of the indicated type, 0 if not, or -1 for errors (setting errno).
+isfdtype :: (__fd: s32, __fdtype: s32) -> s32 #c_call #foreign libc;
 // Internet address.
 in_addr_t :: u32;
 
@@ -3206,6 +3503,20 @@ ip_msfilter :: struct {
     imsf_slist: [1] in_addr;
 }
 
+// Functions to convert between host and network byte order.
+//
+// Please note that these functions normally take `unsigned long int` or `unsigned short int` values
+// as arguments and also return them. But this was a short-sighted decision since on different
+// systems the types may have different representations but the values are always the same.
+ntohl :: (__netlong: u32) -> u32 #c_call #foreign libc;
+ntohs :: (__netshort: u16) -> u16 #c_call #foreign libc;
+htonl :: (__hostlong: u32) -> u32 #c_call #foreign libc;
+htons :: (__hostshort: u16) -> u16 #c_call #foreign libc;
+// Bind socket to a privileged IP port.
+bindresvport :: (__sockfd: s32, __sock_in: *sockaddr_in) -> s32 #c_call #foreign libc;
+// The IPv6 version of this function.
+bindresvport6 :: (__sockfd: s32, __sock_in: *sockaddr_in6) -> s32 #c_call #foreign libc;
+
 // IPv6 packet information.
 in6_pktinfo :: struct {
     ipi6_addr: in6_addr #align 4; // src/dst IPv6 address
@@ -3218,6 +3529,36 @@ ip6_mtuinfo :: struct {
     ip6m_mtu: u32; // path MTU in host byte order
 }
 
+// Obsolete hop-by-hop and Destination Options Processing (RFC 2292).
+inet6_option_space :: (__nbytes: s32) -> s32 #c_call #foreign libc;
+inet6_option_init :: (__bp: *void, __cmsgp: **cmsghdr, __type: s32) -> s32 #c_call #foreign libc;
+inet6_option_append :: (__cmsg: *cmsghdr, __typep: *u8, __multx: s32, __plusy: s32) -> s32 #c_call #foreign libc;
+inet6_option_alloc :: (__cmsg: *cmsghdr, __datalen: s32, __multx: s32, __plusy: s32) -> *u8 #c_call #foreign libc;
+inet6_option_next :: (__cmsg: *cmsghdr, __tptrp: **u8) -> s32 #c_call #foreign libc;
+inet6_option_find :: (__cmsg: *cmsghdr, __tptrp: **u8, __type: s32) -> s32 #c_call #foreign libc;
+// Hop-by-Hop and Destination Options Processing (RFC 3542).
+inet6_opt_init :: (__extbuf: *void, __extlen: socklen_t) -> s32 #c_call #foreign libc;
+inet6_opt_append :: (__extbuf: *void, __extlen: socklen_t, __offset: s32, __type: u8, __len: socklen_t, __align: u8, __databufp: **void) -> s32 #c_call #foreign libc;
+inet6_opt_finish :: (__extbuf: *void, __extlen: socklen_t, __offset: s32) -> s32 #c_call #foreign libc;
+inet6_opt_set_val :: (__databuf: *void, __offset: s32, __val: *void, __vallen: socklen_t) -> s32 #c_call #foreign libc;
+inet6_opt_next :: (__extbuf: *void, __extlen: socklen_t, __offset: s32, __typep: *u8, __lenp: *socklen_t, __databufp: **void) -> s32 #c_call #foreign libc;
+inet6_opt_find :: (__extbuf: *void, __extlen: socklen_t, __offset: s32, __type: u8, __lenp: *socklen_t, __databufp: **void) -> s32 #c_call #foreign libc;
+inet6_opt_get_val :: (__databuf: *void, __offset: s32, __val: *void, __vallen: socklen_t) -> s32 #c_call #foreign libc;
+// Routing Header Option (RFC 3542).
+inet6_rth_space :: (__type: s32, __segments: s32) -> socklen_t #c_call #foreign libc;
+inet6_rth_init :: (__bp: *void, __bp_len: socklen_t, __type: s32, __segments: s32) -> *void #c_call #foreign libc;
+inet6_rth_add :: (__bp: *void, __addr: *in6_addr) -> s32 #c_call #foreign libc;
+inet6_rth_reverse :: (__in: *void, __out: *void) -> s32 #c_call #foreign libc;
+inet6_rth_segments :: (__bp: *void) -> s32 #c_call #foreign libc;
+inet6_rth_getaddr :: (__bp: *void, __index: s32) -> *in6_addr #c_call #foreign libc;
+// Get IPv4 source filter.
+getipv4sourcefilter :: (__s: s32, __interface_addr: in_addr, __group: in_addr, __fmode: *u32, __numsrc: *u32, __slist: *in_addr) -> s32 #c_call #foreign libc;
+// Set IPv4 source filter.
+setipv4sourcefilter :: (__s: s32, __interface_addr: in_addr, __group: in_addr, __fmode: u32, __numsrc: u32, __slist: *in_addr) -> s32 #c_call #foreign libc;
+// Get source filter.
+getsourcefilter :: (__s: s32, __interface_addr: u32, __group: *sockaddr, __grouplen: socklen_t, __fmode: *u32, __numsrc: *u32, __slist: *sockaddr_storage) -> s32 #c_call #foreign libc;
+// Set source filter.
+setsourcefilter :: (__s: s32, __interface_addr: u32, __group: *sockaddr, __grouplen: socklen_t, __fmode: u32, __numsrc: u32, __slist: *sockaddr_storage) -> s32 #c_call #foreign libc;
 tcp_seq :: u32;
 
 TCP :: enum u32 {
@@ -3351,11 +3692,292 @@ tcp_repair_window :: struct {
     }
 }
 
+// Convert Internet host address from numbers-and-dots notation in CP into binary data in network
+// byte order.
+inet_addr :: (__cp: *u8) -> in_addr_t #c_call #foreign libc;
+// Return the local host address part of the Internet address in IN_sockets.
+inet_lnaof :: (__in: in_addr) -> in_addr_t #c_call #foreign libc;
+// Make Internet host address in network byte order by combining the network number NET with the
+// local address HOST.
+inet_makeaddr :: (__net: in_addr_t, __host: in_addr_t) -> in_addr #c_call #foreign libc;
+// Return network number part of the Internet address IN_sockets.
+inet_netof :: (__in: in_addr) -> in_addr_t #c_call #foreign libc;
+// Extract the network number in network byte order from the address in numbers-and-dots natation
+// starting at CP.
+inet_network :: (__cp: *u8) -> in_addr_t #c_call #foreign libc;
+// Convert Internet number in IN_sockets to ASCII representation. The return value is a pointer to an
+// internal array containing the string.
+inet_ntoa :: (__in: in_addr) -> *u8 #c_call #foreign libc;
+// Convert from presentation format of an Internet number in buffer starting at CP to the binary
+// network format and store result for interface type AF in buffer starting at BUF.
+inet_pton :: (__af: s32, __cp: *u8, __buf: *void) -> s32 #c_call #foreign libc;
+// Convert a Internet address in binary network format for interface type AF in buffer starting at
+// CP to presentation form and place result in buffer of length LEN astarting at BUF.
+inet_ntop :: (__af: s32, __cp: *void, __buf: *u8, __len: socklen_t) -> *u8 #c_call #foreign libc;
+// Convert Internet host address from numbers-and-dots notation in CP into binary data and store the
+// result in the structure INP.
+inet_aton :: (__cp: *u8, __inp: *in_addr) -> s32 #c_call #foreign libc;
+// Convert ASCII representation in hexadecimal form of the Internet address to binary form and place
+// result in buffer of length LEN starting at BUF.
+inet_nsap_addr :: (__cp: *u8, __buf: *u8, __len: s32) -> u32 #c_call #foreign libc;
+// Convert internet address in binary form in LEN bytes starting at CP a presentation form and place
+// result in BUF.
+inet_nsap_ntoa :: (__len: s32, __cp: *u8, __buf: *u8) -> *u8 #c_call #foreign libc;
+
+setrpcent :: (__stayopen: s32) -> void #c_call #foreign libc;
+endrpcent :: () -> void #c_call #foreign libc;
+getrpcbyname :: (__name: *u8) -> *rpcent #c_call #foreign libc;
+getrpcbynumber :: (__number: s32) -> *rpcent #c_call #foreign libc;
+getrpcent :: () -> *rpcent #c_call #foreign libc;
+// Function to get address of global `h_errno` variable.
+__h_errno_location :: () -> *s32 #c_call #foreign libc;
+// Print error indicated by `h_errno` variable on standard error. STR if non-null is printed before
+// the error string.
+herror :: (__str: *u8) -> void #c_call #foreign libc;
+// Return string associated with error `ERR_NUM`.
+hstrerror :: (__err_num: s32) -> *u8 #c_call #foreign libc;
+
+// Open host data base files and mark them as staying open even after a later search if `STAY_OPEN`
+// is non-zero.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+sethostent :: (__stay_open: s32) -> void #c_call #foreign libc;
+// Close host data base files and clear `stay open` flag.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+endhostent :: () -> void #c_call #foreign libc;
+// Get next entry from host data base file. Open data base if necessary.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+gethostent :: () -> *hostent #c_call #foreign libc;
+// Return entry from host data base which address match ADDR with length LEN and type TYPE.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+gethostbyaddr :: (__addr: *void, __len: u32, __type: s32) -> *hostent #c_call #foreign libc;
+// Return entry from host data base for host with NAME.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+gethostbyname :: (__name: *u8) -> *hostent #c_call #foreign libc;
+// Return entry from host data base for host with NAME. AF must be set to the address type which is
+// `AF_INET` for IPv4 or `AF_INET6` for IPv6.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+gethostbyname2 :: (__name: *u8, __af: s32) -> *hostent #c_call #foreign libc;
+// Open network data base files and mark them as staying open even after a later search if
+// `STAY_OPEN` is non-zero.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+setnetent :: (__stay_open: s32) -> void #c_call #foreign libc;
+// Close network data base files and clear `stay open` flag.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+endnetent :: () -> void #c_call #foreign libc;
+// Get next entry from network data base file. Open data base if necessary.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getnetent :: () -> *netent #c_call #foreign libc;
+// Return entry from network data base which address match NET and type TYPE.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getnetbyaddr :: (__net: u32, __type: s32) -> *netent #c_call #foreign libc;
+// Return entry from network data base for network with NAME.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getnetbyname :: (__name: *u8) -> *netent #c_call #foreign libc;
+// Open service data base files and mark them as staying open even after a later search if
+// `STAY_OPEN` is non-zero.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+setservent :: (__stay_open: s32) -> void #c_call #foreign libc;
+// Close service data base files and clear `stay open` flag.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+endservent :: () -> void #c_call #foreign libc;
+// Get next entry from service data base file. Open data base if necessary.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getservent :: () -> *servent #c_call #foreign libc;
+// Return entry from network data base for network with NAME and protocol PROTO.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getservbyname :: (__name: *u8, __proto: *u8) -> *servent #c_call #foreign libc;
+// Return entry from service data base which matches port PORT and protocol PROTO.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getservbyport :: (__port: s32, __proto: *u8) -> *servent #c_call #foreign libc;
+// Open protocol data base files and mark them as staying open even after a later search if
+// `STAY_OPEN` is non-zero.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+setprotoent :: (__stay_open: s32) -> void #c_call #foreign libc;
+// Close protocol data base files and clear `stay open` flag.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+endprotoent :: () -> void #c_call #foreign libc;
+// Get next entry from protocol data base file. Open data base if necessary.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getprotoent :: () -> *protoent #c_call #foreign libc;
+// Return entry from protocol data base for network with NAME.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getprotobyname :: (__name: *u8) -> *protoent #c_call #foreign libc;
+// Return entry from protocol data base which number is PROTO.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getprotobynumber :: (__proto: s32) -> *protoent #c_call #foreign libc;
+// Establish network group NETGROUP for enumeration.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+setnetgrent :: (__netgroup: *u8) -> s32 #c_call #foreign libc;
+// Free all space allocated by previous `setnetgrent` call.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+endnetgrent :: () -> void #c_call #foreign libc;
+// Get next member of netgroup established by last `setnetgrent` call and return pointers to
+// elements in HOSTP, USERP, and DOMAINP.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+getnetgrent :: (__hostp: **u8, __userp: **u8, __domainp: **u8) -> s32 #c_call #foreign libc;
+// Test whether NETGROUP contains the triple (HOST,USER,DOMAIN).
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+innetgr :: (__netgroup: *u8, __host: *u8, __user: *u8, __domain: *u8) -> s32 #c_call #foreign libc;
+// Call `rshd` at port RPORT on remote machine *AHOST to execute CMD. The local user is LOCUSER, on
+// the remote machine the command is executed as REMUSER. In *FD2P the descriptor to the socket for
+// the connection is returned. The caller must have the right to use a reserved port. When the
+// function returns *AHOST contains the official host name.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+rcmd :: (__ahost: **u8, __rport: u16, __locuser: *u8, __remuser: *u8, __cmd: *u8, __fd2p: *s32) -> s32 #c_call #foreign libc;
+// This is the equivalent function where the protocol can be selected and which therefore can be
+// used for IPv6.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+rcmd_af :: (__ahost: **u8, __rport: u16, __locuser: *u8, __remuser: *u8, __cmd: *u8, __fd2p: *s32, __af: sa_family_t) -> s32 #c_call #foreign libc;
+// Call `rexecd` at port RPORT on remote machine *AHOST to execute CMD. The process runs at the
+// remote machine using the ID of user NAME whose cleartext password is PASSWD. In *FD2P the
+// descriptor to the socket for the connection is returned. When the function returns *AHOST
+// contains the official host name.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+rexec :: (__ahost: **u8, __rport: s32, __name: *u8, __pass: *u8, __cmd: *u8, __fd2p: *s32) -> s32 #c_call #foreign libc;
+// This is the equivalent function where the protocol can be selected and which therefore can be
+// used for IPv6.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+rexec_af :: (__ahost: **u8, __rport: s32, __name: *u8, __pass: *u8, __cmd: *u8, __fd2p: *s32, __af: sa_family_t) -> s32 #c_call #foreign libc;
+// Check whether user REMUSER on system RHOST is allowed to login as LOCUSER. If SUSER is not zero
+// the user tries to become superuser. Return 0 if it is possible.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+ruserok :: (__rhost: *u8, __suser: s32, __remuser: *u8, __locuser: *u8) -> s32 #c_call #foreign libc;
+// This is the equivalent function where the protocol can be selected and which therefore can be
+// used for IPv6.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+ruserok_af :: (__rhost: *u8, __suser: s32, __remuser: *u8, __locuser: *u8, __af: sa_family_t) -> s32 #c_call #foreign libc;
+// Check whether user REMUSER on system indicated by IPv4 address RADDR is allowed to login as
+// LOCUSER. Non-IPv4 (e.g., IPv6) are not supported. If SUSER is not zero the user tries to become
+// superuser. Return 0 if it is possible.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+iruserok :: (__raddr: u32, __suser: s32, __remuser: *u8, __locuser: *u8) -> s32 #c_call #foreign libc;
+// This is the equivalent function where the pfamiliy if the address pointed to by RADDR is
+// determined by the value of AF. It therefore can be used for IPv6
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+iruserok_af :: (__raddr: *void, __suser: s32, __remuser: *u8, __locuser: *u8, __af: sa_family_t) -> s32 #c_call #foreign libc;
+// Try to allocate reserved port, returning a descriptor for a socket opened at this port or -1 if
+// unsuccessful. The search for an available port will start at ALPORT and continues with lower
+// numbers.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+rresvport :: (__alport: *s32) -> s32 #c_call #foreign libc;
+// This is the equivalent function where the protocol can be selected and which therefore can be
+// used for IPv6.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+rresvport_af :: (__alport: *s32, __af: sa_family_t) -> s32 #c_call #foreign libc;
+
+// Translate name of a service location and/or a service name to set of socket addresses.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getaddrinfo :: (__name: *u8, __service: *u8, __req: *addrinfo, __pai: **addrinfo) -> s32 #c_call #foreign libc;
+// Free `addrinfo` structure AI including associated storage.
+freeaddrinfo :: (__ai: *addrinfo) -> void #c_call #foreign libc;
+// Convert error return from [getaddrinfo] to a string.
+gai_strerror :: (__ecode: s32) -> *u8 #c_call #foreign libc;
+// Translate a socket address to a location and service name.
+//
+// This function is a possible cancellation point and therefore not marked with `__THROW`.
+getnameinfo :: (__sa: *sockaddr, __salen: socklen_t, __host: *u8, __hostlen: socklen_t, __serv: *u8, __servlen: socklen_t, __flags: s32) -> s32 #c_call #foreign libc;
+// Enqueue ENT requests from the LIST. If MODE is [GAI_WAIT] wait until all requests are handled. If
+// WAIT is [GAI_NOWAIT] return immediately after queueing the requests and signal completion
+// according to SIG.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+getaddrinfo_a :: (__mode: s32, __list: **gaicb, __ent: s32, __sig: *sigevent) -> s32 #c_call #foreign libc;
+// Suspend execution of the thread until at least one of the ENT requests in LIST is handled. If
+// TIMEOUT is not a null pointer it specifies the longest time the function keeps waiting before
+// returning with an error.
+//
+// This function is not part of POSIX and therefore no official cancellation point. But due to
+// similarity with an POSIX interface or due to the implementation it is a cancellation point and
+// therefore not marked with `__THROW`.
+gai_suspend :: (__list: **gaicb, __ent: s32, __timeout: *timespec) -> s32 #c_call #foreign libc;
+// Get the error status of the request REQ.
+gai_error :: (__req: *gaicb) -> s32 #c_call #foreign libc;
+// Cancel the requests associated with GAICBP.
+gai_cancel :: (__gaicbp: *gaicb) -> s32 #c_call #foreign libc;
+
 // Structure describing the address of an [AF_LOCAL] (aka [AF_UNIX]) socket.
 sockaddr_un :: struct {
     sun_family: sa_family_t #align 2;
     sun_path: [108] u8; // Path name.
 }
+
+// Create a linked list of `struct ifaddrs` structures, one for each network interface on the host
+// machine. If successful, store the list in *IFAP and return 0. On errors, return -1 and set
+// `errno`.
+//
+// The storage returned in *IFAP is allocated dynamically and can only be properly freed by passing
+// it to `freeifaddrs`.
+getifaddrs :: (__ifap: **ifaddrs) -> s32 #c_call #foreign libc;
+// Reclaim the storage allocated by a previous `getifaddrs` call.
+freeifaddrs :: (__ifa: *ifaddrs) -> void #c_call #foreign libc;
 
 // Standard interface flags.
 IFF :: enum_flags u32 {
@@ -3396,6 +4018,14 @@ IFF :: enum_flags u32 {
     DYNAMIC :: cast(u32) (32768); // Dialup device with changing addresses.
     IFF_DYNAMIC :: DYNAMIC;
 }
+
+// Convert an interface name to an index, and vice versa.
+if_nametoindex :: (__ifname: *u8) -> u32 #c_call #foreign libc;
+if_indextoname :: (__ifindex: u32, __ifname: *[16] u8) -> *u8 #c_call #foreign libc;
+// Return a list of all interfaces and their indices.
+if_nameindex_ :: () -> *if_nameindex #c_call #foreign libc "if_nameindex";
+// Free the data returned from [if_nameindex].
+if_freenameindex :: (__ptr: *if_nameindex) -> void #c_call #foreign libc;
 
 // UDP header as specified by RFC 768, August 1980.
 udphdr :: struct {
@@ -3825,6 +4455,19 @@ nd_opt_home_agent_info :: struct {
     nd_opt_home_agent_info_lifetime: u16;
 }
 
+// Convert 48 bit Ethernet ADDRess to ASCII.
+ether_ntoa :: (__addr: *ether_addr) -> *u8 #c_call #foreign libc;
+ether_ntoa_r :: (__addr: *ether_addr, __buf: *u8) -> *u8 #c_call #foreign libc;
+// Convert ASCII string S to 48 bit Ethernet address.
+ether_aton :: (__asc: *u8) -> *ether_addr #c_call #foreign libc;
+ether_aton_r :: (__asc: *u8, __addr: *ether_addr) -> *ether_addr #c_call #foreign libc;
+// Map 48 bit Ethernet number ADDR to HOSTNAME.
+ether_ntohost :: (__hostname: *u8, __addr: *ether_addr) -> s32 #c_call #foreign libc;
+// Map HOSTNAME to 48 bit Ethernet address.
+ether_hostton :: (__hostname: *u8, __addr: *ether_addr) -> s32 #c_call #foreign libc;
+// Scan LINE and set ADDR and HOSTNAME.
+ether_line :: (__line: *u8, __addr: *ether_addr, __hostname: *u8) -> s32 #c_call #foreign libc;
+
 igmp :: struct {
     igmp_type: u8 #align 4; // IGMP type
     igmp_code: u8; // routing code
@@ -4187,6 +4830,19 @@ __ns_cert_types :: enum u32 {
 }
 
 ns_cert_types :: __ns_cert_types;
+ns_msg_getflag :: (unknown0: ns_msg, unknown1: s32) -> s32 #c_call #foreign libc;
+ns_get16 :: (unknown0: *u8) -> u32 #c_call #foreign libc;
+ns_put16 :: (unknown0: u32, unknown1: *u8) -> void #c_call #foreign libc;
+ns_initparse :: (unknown0: *u8, unknown1: s32, unknown2: *ns_msg) -> s32 #c_call #foreign libc;
+ns_skiprr :: (unknown0: *u8, unknown1: *u8, unknown2: ns_sect, unknown3: s32) -> s32 #c_call #foreign libc;
+ns_parserr :: (unknown0: *ns_msg, unknown1: ns_sect, unknown2: s32, unknown3: *ns_rr) -> s32 #c_call #foreign libc;
+ns_datetosecs :: (unknown0: *u8, unknown1: *s32) -> u32 #c_call #foreign libc;
+ns_name_pack :: (unknown0: *u8, unknown1: *u8, unknown2: s32, unknown3: **u8, unknown4: **u8) -> s32 #c_call #foreign libc;
+ns_name_skip :: (unknown0: **u8, unknown1: *u8) -> s32 #c_call #foreign libc;
+ns_name_rollback :: (unknown0: *u8, unknown1: **u8, unknown2: **u8) -> void #c_call #foreign libc;
+ns_samedomain :: (unknown0: *u8, unknown1: *u8) -> s32 #c_call #foreign libc;
+ns_subdomain :: (unknown0: *u8, unknown1: *u8) -> s32 #c_call #foreign libc;
+ns_samename :: (unknown0: *u8, unknown1: *u8) -> s32 #c_call #foreign libc;
 
 res_state :: *__res_state;
 
@@ -6764,10 +7420,26 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
     #assert(align_of(sockaddr_storage) == 4);
     #assert(offset_of(sockaddr_storage, "__ss_align") == 124);
+    #assert(size_of(msghdr) == 28);
+    #assert(align_of(msghdr) == 4);
+    #assert(offset_of(msghdr, "msg_namelen") == 4);
+    #assert(offset_of(msghdr, "msg_iov") == 8);
+    #assert(offset_of(msghdr, "msg_iovlen") == 12);
+    #assert(offset_of(msghdr, "msg_control") == 16);
+    #assert(offset_of(msghdr, "msg_controllen") == 20);
+    #assert(offset_of(msghdr, "msg_flags") == 24);
+    #assert(size_of(cmsghdr) == 12);
+    #assert(align_of(cmsghdr) == 4);
+    #assert(offset_of(cmsghdr, "cmsg_level") == 4);
+    #assert(offset_of(cmsghdr, "cmsg_type") == 8);
+    #assert(offset_of(cmsghdr, "__cmsg_data") == 12);
     #assert(size_of(__SOCKADDR_ARG) == 4);
     #assert(align_of(__SOCKADDR_ARG) == 4);
     #assert(size_of(__CONST_SOCKADDR_ARG) == 4);
     #assert(align_of(__CONST_SOCKADDR_ARG) == 4);
+    #assert(size_of(mmsghdr) == 32);
+    #assert(align_of(mmsghdr) == 4);
+    #assert(offset_of(mmsghdr, "msg_len") == 28);
     #assert(size_of(group_req) == 132);
     #assert(align_of(group_req) == 4);
     #assert(offset_of(group_req, "gr_group") == 4);
@@ -6919,10 +7591,26 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 } else {
     #assert(align_of(sockaddr_storage) == 8);
     #assert(offset_of(sockaddr_storage, "__ss_align") == 120);
+    #assert(size_of(msghdr) == 56);
+    #assert(align_of(msghdr) == 8);
+    #assert(offset_of(msghdr, "msg_namelen") == 8);
+    #assert(offset_of(msghdr, "msg_iov") == 16);
+    #assert(offset_of(msghdr, "msg_iovlen") == 24);
+    #assert(offset_of(msghdr, "msg_control") == 32);
+    #assert(offset_of(msghdr, "msg_controllen") == 40);
+    #assert(offset_of(msghdr, "msg_flags") == 48);
+    #assert(size_of(cmsghdr) == 16);
+    #assert(align_of(cmsghdr) == 8);
+    #assert(offset_of(cmsghdr, "cmsg_level") == 8);
+    #assert(offset_of(cmsghdr, "cmsg_type") == 12);
+    #assert(offset_of(cmsghdr, "__cmsg_data") == 16);
     #assert(size_of(__SOCKADDR_ARG) == 8);
     #assert(align_of(__SOCKADDR_ARG) == 8);
     #assert(size_of(__CONST_SOCKADDR_ARG) == 8);
     #assert(align_of(__CONST_SOCKADDR_ARG) == 8);
+    #assert(size_of(mmsghdr) == 64);
+    #assert(align_of(mmsghdr) == 8);
+    #assert(offset_of(mmsghdr, "msg_len") == 56);
     #assert(size_of(group_req) == 136);
     #assert(align_of(group_req) == 8);
     #assert(offset_of(group_req, "gr_group") == 8);
@@ -7075,6 +7763,8 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 
 #assert(offset_of(sockaddr_storage, "ss_family") == 0);
 #assert(offset_of(sockaddr_storage, "__ss_padding") == 2);
+#assert(offset_of(msghdr, "msg_name") == 0);
+#assert(offset_of(cmsghdr, "cmsg_len") == 0);
 #assert(size_of(ucred) == 12);
 #assert(align_of(ucred) == 4);
 #assert(offset_of(ucred, "pid") == 0);
@@ -7114,6 +7804,7 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(__CONST_SOCKADDR_ARG, "__sockaddr_ns__") == 0);
 #assert(offset_of(__CONST_SOCKADDR_ARG, "__sockaddr_un__") == 0);
 #assert(offset_of(__CONST_SOCKADDR_ARG, "__sockaddr_x25__") == 0);
+#assert(offset_of(mmsghdr, "msg_hdr") == 0);
 #assert(size_of(in_addr) == 4);
 #assert(align_of(in_addr) == 4);
 #assert(offset_of(in_addr, "s_addr") == 0);

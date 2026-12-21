@@ -46,8 +46,6 @@ Module :: struct {
     omit: [] string;
     // Names to leave out by prefix.
     omit_prefixes: [] string;
-    // Functions from a header whose path holds one of these are left out, for headers that another module owns.
-    omit_paths: [] string;
     // Headers whose declarations another module holds, and this one imports: each declaration from one is left out.
     shared_headers: [] string;
     // Headers whose related integer macros are also written as enums (`Bindings_Generator`'s `infer_macro_enums`).
@@ -398,6 +396,33 @@ POSIX_PARTS :: Output_Group.[
     ] },
 ];
 
+// The parameters of the socket calls that hold the values of an enum the socket headers' macros give (`infer_macro_enums`),
+// as {function, parameter, type}. glibc names the socket type's enum `__socket_type`; the other systems' macros give `SOCK`.
+SOCKET_PARAMETERS_LINUX :: [3] string.[
+    .["socket", "__type", "__socket_type"], .["socket", "__protocol", "IPPROTO"],
+    .["socketpair", "__type", "__socket_type"], .["socketpair", "__protocol", "IPPROTO"],
+    .["accept4", "__flags", "__socket_type"], .["shutdown", "__how", "SHUT"],
+    .["send", "__flags", "MSG"], .["sendto", "__flags", "MSG"], .["sendmsg", "__flags", "MSG"], .["sendmmsg", "__flags", "MSG"],
+    .["recv", "__flags", "MSG"], .["recvfrom", "__flags", "MSG"], .["recvmsg", "__flags", "MSG"], .["recvmmsg", "__flags", "MSG"],
+];
+
+// The macOS SDK names no parameter of the socket calls, so the generator names them by position (`unknown1`).
+SOCKET_PARAMETERS_MACOS :: [3] string.[
+    .["socket", "unknown1", "SOCK"], .["socket", "unknown2", "IPPROTO"],
+    .["socketpair", "unknown1", "SOCK"], .["socketpair", "unknown2", "IPPROTO"], .["shutdown", "unknown1", "SHUT"],
+    .["send", "unknown3", "MSG"], .["sendto", "unknown3", "MSG"], .["sendmsg", "unknown2", "MSG"],
+    .["recv", "unknown3", "MSG"], .["recvfrom", "unknown3", "MSG"], .["recvmsg", "unknown2", "MSG"],
+];
+
+// Bionic's names for the same parameters.
+SOCKET_PARAMETERS_ANDROID :: [3] string.[
+    .["socket", "__type", "SOCK"], .["socket", "__protocol", "IPPROTO"],
+    .["socketpair", "__type", "SOCK"], .["socketpair", "__protocol", "IPPROTO"],
+    .["accept4", "__flags", "SOCK"], .["shutdown", "__how", "SHUT"],
+    .["send", "__flags", "MSG"], .["sendto", "__flags", "MSG"], .["sendmsg", "__flags", "MSG"], .["sendmmsg", "__flags", "MSG"],
+    .["recv", "__flags", "MSG"], .["recvfrom", "__flags", "MSG"], .["recvmsg", "__flags", "MSG"], .["recvmmsg", "__flags", "MSG"],
+];
+
 MODULES :: Module.[
     .{
         name = "rpmalloc",
@@ -711,11 +736,13 @@ MODULES :: Module.[
         member_types = .[.["addrinfo", "ai_flags", "AI"], .["addrinfo", "ai_socktype", "SOCK"], .["addrinfo", "ai_protocol", "IPPROTO"]],
         bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
-        omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h"],
+        // The flags, type, protocol and direction parameters of the socket calls take the enums the macros of their headers
+        // give, as the `Socket` module's callers pass them (`socket(AF_INET, .SOCK_STREAM, .TCP)`).
+        parameter_types = SOCKET_PARAMETERS_MACOS,
         infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h"],
         renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"], .["wait", "wait_t"], .["__stdinp", "stdin"], .["__stdoutp", "stdout"], .["__stderrp", "stderr"]],
         omit_functions = .["pause"],
-        omit = .["pipe", "msghdr", "cmsghdr", "kevent64", "kevent64_s", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit", "acos", "asin", "atan", "atan2", "ceil", "cos", "exp", "floor", "isinf", "isnan", "ldexp", "pow", "sin", "sqrt", "tan"],
+        omit = .["pipe", "kevent64", "kevent64_s", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit", "acos", "asin", "atan", "atan2", "ceil", "cos", "exp", "floor", "isinf", "isnan", "ldexp", "pow", "sin", "sqrt", "tan"],
         bound_paths = .["/usr/include/"],
         headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/stdio.h", "@sdk/usr/include/string.h", "@sdk/usr/include/strings.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/fcntl.h", "@sdk/usr/include/sys/stat.h", "@sdk/usr/include/sys/types.h", "@sdk/usr/include/sys/mman.h", "@sdk/usr/include/dirent.h", "@sdk/usr/include/signal.h", "@sdk/usr/include/pthread.h", "@sdk/usr/include/dlfcn.h", "@sdk/usr/include/errno.h", "@sdk/usr/include/time.h", "@sdk/usr/include/sys/time.h", "@sdk/usr/include/sys/socket.h", "@sdk/usr/include/netinet/in.h", "@sdk/usr/include/netinet/tcp.h", "@sdk/usr/include/arpa/inet.h", "@sdk/usr/include/netdb.h", "@sdk/usr/include/poll.h", "@sdk/usr/include/sys/select.h", "@sdk/usr/include/sys/wait.h", "@sdk/usr/include/sys/resource.h", "@sdk/usr/include/sys/ioctl.h", "@sdk/usr/include/termios.h", "@sdk/usr/include/sys/event.h", "@sdk/usr/include/sys/sysctl.h", "@sdk/usr/include/sys/uio.h", "@sdk/usr/include/sys/un.h", "@sdk/usr/include/semaphore.h", "@sdk/usr/include/spawn.h", "@sdk/usr/include/sched.h", "@sdk/usr/include/locale.h", "@sdk/usr/include/wchar.h", "@sdk/usr/include/ctype.h", "@sdk/usr/include/setjmp.h", "@sdk/usr/include/sys/syscall.h", "@sdk/usr/include/sys/attr.h", "@sdk/usr/include/sys/utsname.h", "@sdk/usr/include/sys/param.h", "@sdk/usr/include/libgen.h", "@sdk/usr/include/glob.h", "@sdk/usr/include/fnmatch.h", "@sdk/usr/include/ifaddrs.h", "@sdk/usr/include/net/if.h", "@sdk/usr/include/sys/mount.h", "@sdk/usr/include/sys/statvfs.h", "@sdk/usr/include/utime.h", "@sdk/usr/include/wordexp.h", "@sdk/usr/include/regex.h", "@sdk/usr/include/fts.h", "@sdk/usr/include/sys/file.h", "@sdk/usr/include/sys/ttycom.h", "@sdk/usr/include/sys/fcntl.h", "@sdk/usr/include/sys/signal.h", "@sdk/usr/include/sys/clonefile.h", "@sdk/usr/include/copyfile.h", "@sdk/usr/include/sys/proc_info.h", "@sdk/usr/include/libproc.h", "@sdk/usr/include/mach/mach.h", "@sdk/usr/include/mach/mach_time.h", "@sdk/usr/include/sys/kdebug.h", "@sdk/usr/include/sys/random.h", "@sdk/usr/include/sys/sem.h", "@sdk/usr/include/sys/shm.h", "@sdk/usr/include/sys/msg.h", "@sdk/usr/include/sys/ipc.h", "@sdk/usr/include/sys/lock.h", "@sdk/usr/include/sys/sockio.h", "@sdk/usr/include/net/route.h", "@sdk/usr/include/netinet/ip.h", "@sdk/usr/include/netinet/udp.h", "@sdk/usr/include/netinet/ip_icmp.h", "@sdk/usr/include/netinet/in_systm.h", "@sdk/usr/include/netinet/ip6.h", "@sdk/usr/include/sys/cdefs.h", "@sdk/usr/include/sys/timeb.h", "@sdk/usr/include/sys/times.h", "@sdk/usr/include/pwd.h", "@sdk/usr/include/grp.h", "@sdk/usr/include/langinfo.h", "@sdk/usr/include/iconv.h", "@sdk/usr/include/inttypes.h", "@sdk/usr/include/stdint.h", "@sdk/usr/include/stddef.h", "@sdk/usr/include/limits.h", "@sdk/usr/include/float.h", "@sdk/usr/include/math.h", "@sdk/usr/include/complex.h", "@sdk/usr/include/fenv.h", "@sdk/usr/include/assert.h", "@sdk/usr/include/getopt.h", "@sdk/usr/include/monetary.h", "@sdk/usr/include/nl_types.h", "@sdk/usr/include/paths.h", "@sdk/usr/include/pthread/pthread_spis.h", "@sdk/usr/include/pthread/qos.h", "@sdk/usr/include/os/lock.h", "@sdk/usr/include/libkern/OSAtomic.h", "@sdk/usr/include/malloc/malloc.h", "@sdk/usr/include/sys/disk.h", "@sdk/usr/include/sys/vnode.h", "@sdk/usr/include/sys/acl.h", "@sdk/usr/include/sys/xattr.h", "@sdk/usr/include/sys/vm.h", "@sdk/usr/include/sys/queue.h", "@sdk/usr/include/sys/reboot.h", "@sdk/usr/include/sys/ptrace.h", "@sdk/usr/include/sys/utfconv.h", "@sdk/usr/include/sys/dtrace.h", "@sdk/usr/include/xlocale.h", "@sdk/usr/include/uuid/uuid.h", "@sdk/usr/include/utmpx.h", "@sdk/usr/include/syslog.h", "@sdk/usr/include/ulimit.h", "@sdk/usr/include/tzfile.h", "@sdk/usr/include/search.h", "@sdk/usr/include/stringlist.h", "@sdk/usr/include/err.h", "@sdk/usr/include/sysexits.h", "@sdk/usr/include/ar.h", "@sdk/usr/include/aio.h", "@sdk/usr/include/tar.h", "@sdk/usr/include/cpio.h", "@sdk/usr/include/fmtmsg.h", "@sdk/usr/include/ftw.h", "@sdk/usr/include/sys/ucred.h"],
         library = "libc",
@@ -730,11 +757,12 @@ MODULES :: Module.[
         member_types = .[.["addrinfo", "ai_flags", "AI"], .["addrinfo", "ai_socktype", "__socket_type"], .["addrinfo", "ai_protocol", "IPPROTO"]],
         bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
-        omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
+        // The flags, type, protocol and direction parameters of the socket calls take the enums the macros of their headers
+        // give, as the `Socket` module's callers pass them (`socket(AF_INET, .SOCK_STREAM, .TCP)`).
+        parameter_types = SOCKET_PARAMETERS_LINUX,
         infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
         renames = .[.["stat", "stat_t"], .["stat64", "stat64_t"], .["sigaction", "sigaction_t"], .["statx", "statx_t"]],
         omit_functions = .["stat", "lstat", "fstat", "pause", "pipe", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit", "acos", "asin", "atan", "atan2", "ceil", "cos", "exp", "floor", "isinf", "isnan", "ldexp", "pow", "sin", "sqrt", "tan"],
-        omit = .["msghdr", "cmsghdr", "mmsghdr"],
         defines = .["_GNU_SOURCE"],
         bound_paths = .["/usr/include/"],
         prefix_libraries = .[.["dl", "libdl"], .["pthread_", "libpthread"], .["__sched_", "libpthread"], .["clone", "libpthread"], .["aio_", "librt"], .["lio_", "librt"], .["timer_", "librt"], .["shm_", "librt"], .["mq_", "librt"]],
@@ -784,7 +812,9 @@ MODULES :: Module.[
         member_types = .[.["addrinfo", "ai_flags", "AI"], .["addrinfo", "ai_socktype", "SOCK"], .["addrinfo", "ai_protocol", "IPPROTO"]],
         bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
-        omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
+        // The flags, type, protocol and direction parameters of the socket calls take the enums the macros of their headers
+        // give, as the `Socket` module's callers pass them (`socket(AF_INET, .SOCK_STREAM, .TCP)`).
+        parameter_types = SOCKET_PARAMETERS_ANDROID,
         infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
         renames = .[.["stat", "stat_t"], .["stat64", "stat64_t"], .["sigaction", "sigaction_t"], .["statx", "statx_t"]],
         // `linux/hdlc/ioctl.h` also defines `CLOCK_*` (modes of a serial line), so the headers alone do not place them.
@@ -1658,18 +1688,6 @@ in_shared_header :: (module: *Module, decl: *B.Declaration) -> bool {
     return false;
 }
 
-// Whether the module leaves the function `decl` out because the header it is from belongs to another module.
-omitted_by_path :: (module: *Module, decl: *B.Declaration) -> bool {
-    if !module.omit_paths.count || !decl.location.file return false;
-    if decl.kind != .FUNCTION return false;
-
-    location := B.to_string(decl.location);
-
-    for module.omit_paths if contains(location, it) return true;
-
-    return false;
-}
-
 // Writes the integer members of records and the integer typedefs that the module's `member_types` and `typedef_types`
 // name as the enums it declares. `parent` is the record of a member, and null for a typedef.
 apply_enum_types :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration) {
@@ -1734,11 +1752,6 @@ leave_out :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration)
     }
 
     if !parent && in_shared_header(state.module, decl) {
-        decl.decl_flags |= .OMIT_FROM_OUTPUT;
-        return true;
-    }
-
-    if !parent && omitted_by_path(state.module, decl) {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return true;
     }
