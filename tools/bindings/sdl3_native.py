@@ -135,6 +135,7 @@ def require_cmake(found_text=None):
             check=True,
             capture_output=True,
             text=True,
+            encoding="utf-8",
         ).stdout
 
     found = re.search(r"version (\d+)\.(\d+)", found_text)
