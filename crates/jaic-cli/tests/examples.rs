@@ -19,6 +19,11 @@ const PROGRAMS: &[(&str, &[&str], &str)] = &[
         &["android"],
         "an Android app: it builds with `jacket build --target android`",
     ),
+    (
+        "ios-hello/main.jai",
+        &["ios"],
+        "an iOS app: it builds with `jacket build --target ios-simulator`",
+    ),
     ("arrays-and-strings/main.jai", ALL, ""),
     ("basics/main.jai", ALL, ""),
     ("compile-time-record/main.jai", ALL, ""),

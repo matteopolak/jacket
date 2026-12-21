@@ -126,6 +126,9 @@ portable = ["stdlib/**"]
 # Android (the compiler checks Linux, macOS and Windows; Android has no target of its own).
 "stdlib/Android/**" = []
 "stdlib/Extensions/Android_App/**" = []
+# iOS (the compiler checks Linux, macOS and Windows; iOS has no target of its own there).
+"stdlib/Extensions/iOS_App/**" = []
+"stdlib/internal/runtime/os-log/**" = []
 "stdlib/Toolchains/Android/**" = []
 # WebAssembly only.
 "stdlib/internal/wasi-runtime/**" = []
@@ -576,7 +579,7 @@ modules = [
     "stdlib/GL", "stdlib/Simp", "stdlib/GetRect", "stdlib/GetRect_LeftHanded",
     "stdlib/Window_Creation", "stdlib/Window_Type", "stdlib/Input", "stdlib/Keymap",
     "stdlib/Gamepad", "stdlib/Gamepad/SDL_Input_Map", "stdlib/Icon", "stdlib/Ico_File",
-    "stdlib/ImGui", "stdlib/SDL", "stdlib/Extensions/SDL3", "stdlib/Extensions/UI", "stdlib/Extensions/Desktop", "stdlib/Extensions/Android_App",
+    "stdlib/ImGui", "stdlib/SDL", "stdlib/Extensions/SDL3", "stdlib/Extensions/UI", "stdlib/Extensions/Desktop", "stdlib/Extensions/Android_App", "stdlib/Extensions/iOS_App",
     "stdlib/Extensions/Image", "stdlib/Extensions/WebGPU", "stdlib/Extensions/Gltf", "stdlib/Extensions/Raylib",
 ]
 

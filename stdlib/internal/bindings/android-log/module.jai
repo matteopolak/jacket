@@ -14,6 +14,6 @@ write :: (message: string, info: Log_Info, sink: Sink) {
 }
 
 #scope_file
-Runtime :: #import "internal/runtime/android-output";
+Runtime :: #import "internal/runtime/system-log-output";
 Native_Memory :: #import "internal/bindings/native";
 Policy :: #import "internal/bindings/android-policy";

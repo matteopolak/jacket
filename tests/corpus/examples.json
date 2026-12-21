@@ -406,6 +406,20 @@
       "stdout_contains": []
     },
     {
+      "id": "ios-hello",
+      "bundle": false,
+      "directory": "examples/ios-hello",
+      "main": "main.jai",
+      "title": "iOS hello",
+      "summary": "A UIKit app that logs a line and clears the screen to red with Metal; build it with jacket build --target ios-simulator (iOS only).",
+      "mode": "check",
+      "args": [
+        "-os",
+        "ios"
+      ],
+      "stdout_contains": []
+    },
+    {
       "id": "chat",
       "directory": "examples/chat",
       "main": "main.jai",

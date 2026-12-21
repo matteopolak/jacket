@@ -1,6 +1,10 @@
-// Private Runtime-owned pending bytes, shared canonically with Android logging.
+// Private Runtime-owned pending bytes, shared canonically with the system log of Android and iOS.
 // The sink preserves Runtime's ordinary raw descriptor output; discard performs
 // no sink call. No dependency on Basic or the Android facade is introduced.
+//
+// An Android app has no console, so its output goes to logcat in place of the descriptors. An iOS app keeps
+// its descriptors (`simctl launch --console` shows them) and every line also goes to the unified log, which
+// `log stream` and Console show.
 append :: (s: string, to_standard_error := false) #no_context {
     Lock.acquire();
     defer unlock();
@@ -68,7 +72,7 @@ flush_queue :: (queue: *Queue, fd: s32, force: bool) #no_context {
 }
 
 emit :: (queue: *Queue, fd: s32, amount: s64) #no_context {
-    #if OS == .ANDROID {
+    #if OS == .ANDROID || OS == .IOS {
         log_lines(queue, fd, amount);
     } else {
         cursor: s64;
@@ -110,6 +114,43 @@ emit :: (queue: *Queue, fd: s32, amount: s64) #no_context {
                 line[count] = 0;
                 c_android_log_write(priority, tag.data, line.data);
             }
+
+            cursor = end + 1;
+        }
+    }
+}
+
+#if OS == .IOS {
+    Os_Log :: #import "internal/runtime/os-log";
+
+    standard_output_log: Os_Log.Log;
+    standard_error_log: Os_Log.Log;
+
+    // Standard output as default messages and standard error as errors, one entry per line, in the categories
+    // `stdout` and `stderr` of the subsystem `jai`.
+    log_lines :: (queue: *Queue, fd: s32, amount: s64) #no_context {
+        log := *standard_output_log;
+        type := Os_Log.Type.DEFAULT;
+
+        if fd == 2 {
+            log = *standard_error_log;
+            type = .ERROR;
+        }
+
+        if !log.handle {
+            category: *u8 = "stdout";
+            if fd == 2 category = "stderr";
+            log.* = Os_Log.open(category);
+        }
+
+        cursor: s64;
+
+        while cursor < amount {
+            end := cursor;
+            while end < amount && queue.bytes[end] != 10 end += 1;
+
+            // An empty line has nothing to show.
+            if end > cursor Os_Log.write(log.*, type, queue.bytes.data + cursor, end - cursor);
 
             cursor = end + 1;
         }

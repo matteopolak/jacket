@@ -2,8 +2,8 @@
 // Independent host control for the real shared Runtime queues and logger core.
 // The sink writes actual host descriptors; this is not an Android SDK mock.
 Log :: #import "internal/bindings/android-log";
-Output :: #import "internal/runtime/android-output";
-SameOutput :: #import "internal/runtime/android-output";
+Output :: #import "internal/runtime/system-log-output";
+SameOutput :: #import "internal/runtime/system-log-output";
 #import "Basic";
 P :: #import "POSIX";
 

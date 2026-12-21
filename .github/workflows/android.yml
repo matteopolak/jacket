@@ -6,7 +6,7 @@ on:
       - 'stdlib/Android/**'
       - 'stdlib/Extensions/Android_App/**'
       - 'stdlib/Toolchains/Android/**'
-      - 'stdlib/internal/runtime/android-output/**'
+      - 'stdlib/internal/runtime/system-log-output/**'
       - 'examples/android-hello/**'
       - 'crates/jacket/src/android/**'
       - 'crates/jacket/tests/android_*.rs'
