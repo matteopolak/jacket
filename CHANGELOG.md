@@ -8,6 +8,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- The `Http` client decodes `gzip` and `deflate` transfer codings and reports one it cannot decode as a `.DECODE` error.
 - `Extensions/iOS_App` starts a UIKit app with a Metal layer; on iOS `print` also writes to the unified log.
 - The `Http` server decodes `gzip, chunked` and `deflate, chunked` request bodies and answers 501 for other codings.
 - `Extensions/UI` has `suggest_list`: kind icons, matched letters, details and a documentation panel.

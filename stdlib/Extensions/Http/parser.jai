@@ -1396,6 +1396,39 @@ coding_named :: (name: string) -> Transfer_Coding {
     return .OTHER;
 }
 
+// The name of `coding` as it is written in Transfer-Encoding.
+coding_name :: (coding: Transfer_Coding) -> string {
+    if coding == .CHUNKED return "chunked";
+    if coding == .DEFLATE return "deflate";
+    if coding == .GZIP return "gzip";
+
+    return "other";
+}
+
+// The first coding the Transfer-Encoding headers name that the codec cannot decode, or an empty string.
+first_unknown_coding :: (headers: [] Header_Field) -> string {
+    for header: headers {
+        if !equal_nocase(header.name, "transfer-encoding") continue;
+
+        start := 0;
+
+        for 0..header.value.count {
+            if it < header.value.count && header.value[it] != #char "," continue;
+
+            item := slice(header.value, start, it - start);
+
+            while item.count > 0 && is_ows(item[0]) item = slice(item, 1, item.count - 1);
+            while item.count > 0 && is_ows(item[item.count - 1]) item.count -= 1;
+
+            if item.count > 0 && coding_named(item) == .OTHER return item;
+
+            start = it + 1;
+        }
+    }
+
+    return "";
+}
+
 find_nocase :: (text: string, needle: string) -> int {
     if needle.count == 0 return 0;
 

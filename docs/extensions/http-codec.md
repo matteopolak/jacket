@@ -34,7 +34,7 @@ while true {
 
 ## Transfer codings
 
-The parser frames a body by its last transfer coding (RFC 9112 6.3). It never decodes `deflate` or `gzip`: `BODY` events carry the bytes with those codings still applied, and `head.codings` says what to undo, last first. The [server](http-server.md#request-bodies) does so for a handler.
+The parser frames a body by its last transfer coding (RFC 9112 6.3). It never decodes `deflate` or `gzip`: `BODY` events carry the bytes with those codings still applied, and `head.codings` says what to undo, last first. The [server](http-server.md#request-bodies) does so for a handler, and the [client](http-client.md) for a response.
 
 | Message | Last coding | Result |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ The parser frames a body by its last transfer coding (RFC 9112 6.3). It never de
 | request | `chunked`, with another coding before it | 501 (RFC 9112 6.1), before the body |
 | request | anything but `chunked`, or `chunked` followed by another coding | 400 |
 | response | `chunked` | framed by chunks, whatever precedes it |
-| response | another coding, known or not, or `chunked` followed by another | the body runs to the end of the connection, undecoded |
+| response | another coding, known or not, or `chunked` followed by another | the body runs to the end of the connection; the [client](http-client.md) decodes what it can |
 
 A name that only contains `chunked`, such as `chunkedchunked`, is refused with 400 in both directions, as is `chunked` twice, an empty list element and more than 16 codings. A 1xx or 204 response and a response to HEAD have no body, and a 101 is an upgrade, whatever framing headers it carries (RFC 9112 6.3, RFC 9110 15.2). A `Connection` value that is not a token list but holds the word `close` still closes the connection.
 

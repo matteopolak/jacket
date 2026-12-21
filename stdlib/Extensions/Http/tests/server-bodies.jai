@@ -163,44 +163,6 @@ reading :: (base: string, server: *Server) {
     Io.close(stream);
 }
 
-// The chunks of `data`, `piece` bytes each.
-chunked_text :: (data: [] u8, piece: int) -> string {
-    builder: String_Builder;
-    at := 0;
-
-    while at < data.count {
-        count := min(piece, data.count - at);
-
-        append(*builder, tprint("%\r\n", hex_of(count)));
-        append(*builder, string.{ count, data.data + at });
-        append(*builder, "\r\n");
-
-        at += count;
-    }
-
-    append(*builder, "0\r\n\r\n");
-
-    return builder_to_string(*builder,, temp);
-}
-
-hex_of :: (value: int) -> string {
-    digits := "0123456789abcdef";
-    builder: String_Builder;
-    started := false;
-
-    for < 0..15 {
-        digit := (value >> (it * 4)) & 15;
-
-        if digit != 0 started = true;
-
-        if started append(*builder, digits[digit]);
-    }
-
-    if !started return "0";
-
-    return builder_to_string(*builder,, temp);
-}
-
 // A request whose body is `data` under `Transfer-Encoding: <header>`, in chunks of `piece` bytes.
 coded_request :: (path: string, header: string, data: [] u8, piece: int) -> string {
     return tprint("POST % HTTP/1.1\r\nHost: t\r\n%\r\n\r\n%", path, header, chunked_text(data, piece));

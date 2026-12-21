@@ -297,7 +297,7 @@ Client_Error_Kind :: enum u8 {
     INVALID_URL; // the URL cannot be requested
     TLS; // the TLS handshake or the check of the server's certificate failed (`message` says why)
     REDIRECTS; // too many redirects
-    DECODE; // the body was not what `read_json` asked for (`json` says why)
+    DECODE; // the body was not what `read_json` asked for (`json` says why), or its transfer coding cannot be decoded (`message` says why)
     BODY; // the body cannot be read: it was read already, or the response was closed
     TOO_LARGE; // the body is longer than the request's `max_response_size`
     STATUS; // `error_for_status`: the response was not 2xx
@@ -2075,6 +2075,7 @@ converse :: (client: *Client, stream: Link, method: Method, method_text: string,
 
     source.kind = source.parser.head.body;
     source.length = source.parser.head.content_length;
+    note_codings(source, headers_list);
     source.keep_alive = source.parser.head.keep_alive;
     source.held = true;
 
@@ -2226,6 +2227,11 @@ Body_Source :: struct {
 
     max_size: int;
     deadline_ms: s64; // an absolute `now_ms()` (0: none)
+
+    // Transfer codings other than plain chunked: the body is collected and decoded before the first read.
+    undo: [..] Transfer_Coding;
+    undone := false;
+    unknown_coding: string; // the first coding that cannot be decoded
 }
 
 SAMPLE_KEPT :: 512;
@@ -2304,6 +2310,9 @@ discard_source :: (source: *Body_Source) {
 
     array_reset(*source.stored);
     array_reset(*source.sample);
+    array_reset(*source.undo);
+
+    if source.unknown_coding.count free(source.unknown_coding.data);
 
     release_retained(*source.deferred);
 
@@ -2538,7 +2547,91 @@ readable :: (response: *Client_Response) -> *Body_Source, Client_Error {
 
     if source.done return null, client_error(.BODY, .NONE, "the body was already read: a body can be read once");
 
+    if source.undo.count > 0 && !source.undone {
+        error := undo_body(source);
+
+        if error.kind != .NONE return null, error;
+    }
+
     return source, .{};
+}
+
+// Notes the transfer codings of the response head: anything but plain chunked has to be undone before the body is read.
+note_codings :: (source: *Body_Source, headers: [] Header_Field) {
+    codings := source.parser.head.codings;
+
+    if codings.count == 0 || (codings.count == 1 && codings[0] == .CHUNKED) return;
+
+    array_add(*source.undo, ..codings);
+
+    unknown := first_unknown_coding(headers);
+
+    if unknown.count > 0 source.unknown_coding = copy_string(unknown);
+}
+
+// Reads the whole body, undoes its transfer codings last applied first (RFC 9112 6) and keeps the result as the stored
+// body, so every way of reading sees the decoded bytes. The limit counts the decoded size. A coding the client cannot
+// decode, or chunked inside another coding, is an error that names it.
+undo_body :: (source: *Body_Source) -> Client_Error {
+    source.undone = true;
+
+    names: [..] string;
+
+    for source.undo array_add(*names, coding_name(it),, temp);
+
+    list := join(..names, ", ",, temp);
+
+    if source.unknown_coding.count > 0 {
+        return fail_source(source, client_error(.DECODE, .NONE, tprint("the response uses the transfer coding `%` (%), which the client cannot decode", source.unknown_coding, list)));
+    }
+
+    for source.undo {
+        if it == .CHUNKED && it_index != source.undo.count - 1 {
+            return fail_source(source, client_error(.DECODE, .NONE, tprint("the response applies chunked before another coding (%), which the client cannot decode", list)));
+        }
+    }
+
+    if !source.has_stored {
+        source.reading = true;
+
+        error := read_all(source, *source.stored);
+
+        source.reading = false;
+
+        if error.kind != .NONE return error;
+
+        source.has_stored = true;
+    }
+
+    raw: [] u8 = .{ source.stored.count - source.stored_at, source.stored.data + source.stored_at };
+
+    plain, failure := undo_codings(source.undo, raw, source.max_size);
+
+    if failure.kind != .NONE {
+        array_reset(*source.stored);
+
+        source.stored_at = 0;
+        source.has_stored = false;
+
+        if failure.kind == .TOO_LARGE {
+            return fail_source(source, client_error(.TOO_LARGE, .NONE, tprint("the decoded body is longer than the limit of % bytes (max_response_size)", source.max_size)));
+        }
+
+        return fail_source(source, client_error(.DECODE, .NONE, tprint("the response body is not valid data for its transfer codings (%): %", list, failure.message)));
+    }
+
+    array_reset(*source.stored);
+
+    source.stored_at = 0;
+
+    array_add(*source.stored, ..plain);
+    free(plain.data);
+
+    // What the sample kept is the coded bytes.
+    source.sample.count = 0;
+    source.sample_total = 0;
+
+    return .{};
 }
 
 // The body held in memory without using it up, for the expectations: the same bytes can be
@@ -2547,6 +2640,12 @@ peek_body :: (response: *Client_Response) -> string, string {
     source := response.source;
 
     if !source return "", "the response has no body";
+
+    if source.undo.count > 0 && !source.undone && source.deferred.kind == .NONE && !source.released && !source.failed && !source.done {
+        error := undo_body(source);
+
+        if error.kind != .NONE return "", error_text(error);
+    }
 
     if source.has_stored return string.{ source.stored.count - source.stored_at, source.stored.data + source.stored_at }, "";
 

@@ -9,6 +9,7 @@
 api: Client;
 
 #import "Extensions/Json";
+Compress :: #import "Extensions/Deflate";
 
 User :: struct {
     id: int;
@@ -1059,9 +1060,27 @@ scripted :: (base: string, server: *Server) {
     array_add(*script.replies, "garbage that is not http\r\n\r\n");
     array_add(*script.replies, "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Length: 4\r\n\r\nabcd");
     array_add(*script.replies, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n8\r\n[1,2,3,4\r\n8\r\n,5,6,7,8\r\n1\r\n]\r\n0\r\n\r\n");
-    array_add(*script.replies, "HTTP/1.1 200 OK\r\nTransfer-Encoding: deflate, chunked\r\n\r\n5\r\nWorld\r\n0\r\n\r\n");
+    // Bodies under transfer codings: what the server sent is the payload, packed.
+    payload := coded_payload();
+    gzipped := Compress.deflate(payload, .GZIP);
+    zlibbed := Compress.deflate(payload, .ZLIB);
+
+    array_add(*script.replies, tprint("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n%", chunked_text(gzipped, 40)));
+    array_add(*script.replies, tprint("HTTP/1.1 200 OK\r\nTransfer-Encoding: deflate\r\nTransfer-Encoding: chunked\r\n\r\n%", chunked_text(zlibbed, 1000)));
+    array_add(*script.replies, tprint("HTTP/1.1 200 OK\r\nTransfer-Encoding: x-gzip, chunked\r\n\r\n%", chunked_text(gzipped, 7)));
+    array_add(*script.replies, tprint("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\n%", string.{ gzipped.count, gzipped.data }));
+    array_add(*script.replies, "HTTP/1.1 200 OK\r\nTransfer-Encoding: pigeons, chunked\r\n\r\n5\r\nWorld\r\n0\r\n\r\n");
     array_add(*script.replies, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, deflate\r\n\r\nWorld");
-    array_add(*script.replies, "HTTP/1.1 200 OK\r\nTransfer-Encoding: pigeons\r\n\r\nWorld");
+    array_add(*script.replies, "HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n5\r\nWorld\r\n0\r\n\r\n");
+
+    zeros: [..] u8;
+
+    for 1..200_000 array_add(*zeros, 0);
+
+    bomb := Compress.deflate(zeros, .GZIP);
+
+    array_add(*script.replies, tprint("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n%", chunked_text(bomb, 100)));
+    array_add(*script.replies, tprint("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n%", chunked_text(gzipped, 40)));
 
     Io.spawn(scripted_server, *script);
 
@@ -1112,24 +1131,71 @@ scripted :: (base: string, server: *Server) {
     check(limit_error.kind == .TOO_LARGE, "a chunked body over the limit: %", error_text(limit_error));
     close(*response);
 
-    // A coding under chunked does not change the framing, and the body comes back as it was sent (a coded body is not decoded for the caller).
+    // A coding under chunked is undone after the chunks, last applied first.
+    for which: 0..3 {
+        response, send_error = send(*api, .{ url = url });
+        text, read_error = read_text(*response);
+
+        names := string.["gzip, chunked", "deflate, chunked on two lines", "x-gzip, chunked", "gzip alone, read until the connection closes"];
+
+        check(send_error.kind == .NONE && read_error.kind == .NONE && text == string.{ payload.count, payload.data }, "%: % %", names[which], error_text(read_error), text.count);
+        close(*response);
+    }
+
+    // A coding the client cannot decode is an error that names it, and so is chunked inside another coding.
     response, send_error = send(*api, .{ url = url });
+    check(send_error.kind == .NONE && response.status == 200, "the head of a response with an unknown coding: %", error_text(send_error));
+
     text, read_error = read_text(*response);
-    check(send_error.kind == .NONE && read_error.kind == .NONE && text == "World", "deflate, chunked is read by its chunks: % %", text, error_text(send_error));
+    check(read_error.kind == .DECODE && contains(read_error.message, "pigeons") && text.count == 0, "an unknown coding: %", error_text(read_error));
     close(*response);
 
-    // When chunked is not the last coding, or the last one is unknown, the body ends with the connection (RFC 9112 6.3).
     response, send_error = send(*api, .{ url = url });
     text, read_error = read_text(*response);
-    check(send_error.kind == .NONE && read_error.kind == .NONE && text == "World", "chunked, deflate ends with the connection: % %", text, error_text(send_error));
+    check(read_error.kind == .DECODE && contains(read_error.message, "chunked"), "chunked inside another coding: %", error_text(read_error));
     close(*response);
 
+    // Data that is not the coding it names.
     response, send_error = send(*api, .{ url = url });
     text, read_error = read_text(*response);
-    check(send_error.kind == .NONE && read_error.kind == .NONE && text == "World", "an unknown coding ends with the connection: % %", text, error_text(send_error));
+    check(read_error.kind == .DECODE && contains(read_error.message, "gzip"), "a body that is not gzip: %", error_text(read_error));
+    close(*response);
+
+    // The limit counts decoded bytes.
+    response, send_error = send(*api, .{ url = url, max_response_size = 2000 });
+    text, read_error = read_text(*response);
+    check(read_error.kind == .TOO_LARGE, "a decoded body over max_response_size: %", error_text(read_error));
+    close(*response);
+
+    // Streaming reads get the decoded body too.
+    response, send_error = send(*api, .{ url = url });
+
+    streamed: [..] u8;
+    piece: [100] u8;
+
+    for 1..10_000 {
+        count, piece_error := read_some(*response, piece);
+
+        check(piece_error.kind == .NONE, "read_some of a coded body: %", error_text(piece_error));
+
+        if piece_error.kind != .NONE || count == 0 break;
+
+        for 0..count - 1 array_add(*streamed, piece[it]);
+    }
+
+    check(string.{ streamed.count, streamed.data } == string.{ payload.count, payload.data }, "read_some of a coded body: %", streamed.count);
     close(*response);
 
     Io.close(script.listener);
+}
+
+// What the coded responses carry: a few thousand bytes that compress and still tell their order.
+coded_payload :: () -> [] u8 {
+    data: [..] u8;
+
+    for 0..2999 array_add(*data, cast(u8) (it % 23 + 40));
+
+    return .{ data.count, data.data };
 }
 
 main :: () {
