@@ -181,8 +181,10 @@ pub fn describe_sized<S: Copy + Send + Sync>(
 }
 
 /// Units built at the same moment. Each holds its share of the debug tree until it is encoded, so
-/// all of them at once hold the whole tree; two keep the pool busy and make the rest wait.
-const MAX_ENCODING: usize = 2;
+/// all of them at once hold the whole tree; four keep the pool busy and make the rest wait. With
+/// two, `examples/editor` spent 28 ms in this step and with four 20 ms (8 threads), its peak
+/// memory the same within 1% and that of `Jails` 2.4% higher (143.7 MB to 147.2 MB).
+const MAX_ENCODING: usize = 4;
 
 /// Lets a few callers in at a time.
 struct Gate {
