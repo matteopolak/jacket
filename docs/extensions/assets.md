@@ -16,7 +16,8 @@ Configure the browser side with `createEngine(bytes, { assets: { base, limit } }
 In the playground, the module calls the host procedure `jai_asset_fetch`, which suspends the program while the page fetches the file and so needs JSPI. `engine.mjs`:
 
 - resolves the path under `assets.base` and refuses results outside it,
-- fetches with `credentials: "omit"` and `redirect: "error"`,
+- fetches with `credentials: "same-origin"` and `redirect: "follow"`, so a host that authenticates by cookie or redirects (GitHub Codespaces port forwarding) still serves the files,
+- refuses a response whose final URL, after redirects, is on another origin or outside `assets.base`,
 - caps the size at `assets.limit` (16 MiB by default).
 
 ## Packages

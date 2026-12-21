@@ -9,8 +9,11 @@
 // (`crypto.getRandomValues`); a host function of the same name takes its place.
 //
 // `assets` (optional) lets Extensions/Assets fetch files: `{ base, limit }`. `load_asset(path)`
-// fetches `path` resolved against the `base` URL (a directory), with no credentials and no
-// redirects, refusing paths that leave it and responses over `limit` bytes (16 MiB by default).
+// fetches `path` resolved against the `base` URL (a directory), refusing paths that leave it and
+// responses over `limit` bytes (16 MiB by default). The request carries the page's own credentials
+// (cookies, for hosts such as GitHub Codespaces port forwarding that authenticate every request)
+// and follows redirects, but only the files of `base` are handed over: when a redirect ended
+// anywhere else, on another origin or outside `base`, the response is dropped.
 // The engine also answers `jai_host_provides` for every function it and `host` offer.
 export async function createEngine(wasmBytes, { host, assets } = {}) {
   const module = await WebAssembly.compile(wasmBytes);
@@ -199,8 +202,12 @@ export function assetFunctions({ base, limit = 16 * 1024 * 1024 }, view, address
     const url = new URL(path, root);
     if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return 0;
     try {
-      const response = await fetch(url, { credentials: "omit", redirect: "error" });
+      const response = await fetch(url, { credentials: "same-origin", redirect: "follow" });
       if (!response.ok) return 0;
+      if (response.redirected) {
+        const final = new URL(response.url);
+        if (final.origin !== root.origin || !final.pathname.startsWith(root.pathname)) return 0;
+      }
       const declared = Number(response.headers.get("content-length") ?? 0);
       if (declared > limit) return 0;
       const bytes = new Uint8Array(await response.arrayBuffer());
