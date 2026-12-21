@@ -38,6 +38,19 @@ second :: () -> int {
     return helper();
 }
 
+// Two tables alike in all of their content that point at strings: only their users tell them apart.
+names_a :: () -> int {
+    names := string.["red", "green"];
+
+    return names.count;
+}
+
+names_b :: () -> int {
+    names := string.["red", "green"];
+
+    return names.count + 1;
+}
+
 main :: () {
     x: Box(int);
     x.v = 4;
@@ -48,6 +61,7 @@ main :: () {
     show(get(x));
     show(get(y));
     show(first() + second());
+    show(names_a() + names_b());
     f := first;
 
     show(f());
