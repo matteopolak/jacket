@@ -9527,8 +9527,8 @@
       "selection": "recent-source",
       "file_count": 25,
       "cases": [
-        {"id": "recent-ttrss-build", "path": "bSalmon842--ttrss/code/build.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "disabled": "unpinned-dependency: main.jai:1006:1: error[module-not]: module `Logger` not found"},
-        {"id": "recent-ttrss-main", "path": "bSalmon842--ttrss/code/main.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "disabled": "unpinned-dependency: main.jai:1006:1: error[module-not]: module `Logger` not found"},
+        {"id": "recent-ttrss-build", "path": "bSalmon842--ttrss/code/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../../bs_modules", "-os", "windows", "-cpu", "x64"], "disabled": "unpinned-dependency: the `pl_mpeg` module it imports is a binding with the `plm_` prefix stripped and the implementation's record layouts (`Plm.video_decoder.framerate`), which no pinned repository ships; stdlib/pl_mpeg binds the header as it is: thread.jai:20:18: error[unknown-identifier]: unknown identifier `Plm`"},
+        {"id": "recent-ttrss-main", "path": "bSalmon842--ttrss/code/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../../bs_modules", "-os", "windows", "-cpu", "x64"], "disabled": "unpinned-dependency: the `pl_mpeg` module it imports is a binding with the `plm_` prefix stripped and the implementation's record layouts (`Plm.video_decoder.framerate`), which no pinned repository ships; stdlib/pl_mpeg binds the header as it is: main.jai:785:24: error[unknown-identifier]: unknown identifier `create_with_memory`"},
         {"id": "recent-ttrss-asset-editor", "path": "bSalmon842--ttrss/code/asset_editor/asset_editor.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run: it reads the iRacing telemetry of a Windows simulator", "disabled": "needs-older-version: asset_editor.jai:97 uses `SelectableFlags.AllowItemOverlap`, which ImGui renamed `AllowOverlap`; the code is written for the ImGui before that rename."}
       ]
     },
