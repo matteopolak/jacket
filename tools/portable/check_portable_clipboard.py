@@ -26,6 +26,9 @@ from toolkit.hashing import sha256_file
 from toolkit.host import brew_prefix
 from toolkit.repo import ROOT, cargo_target_dir
 
+# Seconds a build of the tools into an empty target folder may take; every other command gets 240.
+BUILD_TIMEOUT = 1800
+
 JAI = [
     "stdlib/Clipboard/module.jai",
     "stdlib/Clipboard/linux.jai",
@@ -97,15 +100,33 @@ def main():
     source = inputs()
     rows = []
 
-    def run(name, command, status=0, diagnostic=None):
-        result = subprocess.run(
-            list(map(str, command)),
-            cwd=ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=240, encoding="utf-8",
-        )
+    def run(name, command, status=0, diagnostic=None, timeout=240):
+        try:
+            result = subprocess.run(
+                list(map(str, command)),
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                encoding="utf-8",
+            )
+        except subprocess.TimeoutExpired as expired:
+            # What the command wrote before it was stopped, and a line saying why it was.
+            def written(data):
+                return (
+                    data.decode("utf-8", "replace")
+                    if isinstance(data, bytes)
+                    else data or ""
+                )
+
+            result = subprocess.CompletedProcess(
+                expired.cmd,
+                -1,
+                written(expired.stdout),
+                written(expired.stderr)
+                + f"\n{name} timed out after {timeout} seconds\n",
+            )
         passed = result.returncode == status and (
             diagnostic is None or diagnostic in result.stderr
         )
@@ -119,7 +140,9 @@ def main():
                 passed=passed,
             )
         )
-        (work / "commands.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+        (work / "commands.json").write_text(
+            json.dumps(rows, indent=2) + "\n", encoding="utf-8"
+        )
         print(name, "PASS" if passed else "FAIL", flush=True)
         if not passed:
             failures = [
@@ -140,6 +163,8 @@ def main():
     built = run(
         "fresh-tools",
         ["cargo", "build", "--locked", "--offline", "-p", "jaic-cli", "-p", "jailint"],
+        # A build into an empty target folder compiles every dependency of both tools.
+        timeout=BUILD_TIMEOUT,
     )
     compiler = target / "debug/jaic"
     lint = target / "debug/jailint"
@@ -375,7 +400,9 @@ def main():
         linux_runtime_executed=args.linux_runtime,
         passed=not drift and all(row["passed"] for row in rows),
     )
-    (work / "summary.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    (work / "summary.json").write_text(
+        json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
+    )
     print(work / "summary.json", flush=True)
     return 0 if receipt["passed"] else 1
 
