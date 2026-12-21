@@ -12,9 +12,7 @@ A deferred statement can also be an expression such as `1 + 8`, or a compound as
 defer doing_level_init = false;
 ```
 
-### Conditional defer
-
-`defer if` applies a condition to the deferred statement, so the statement executes only when the condition holds. The example below defers a conditional call to `reset`. [@jblow-stream-2023-12-18-game-n-compiler, 0:20:14]
+A deferred statement can also be an `if` statement, since `if` is an ordinary statement and has no separate form with `defer`. The example below defers an `if` statement that calls `reset` when `do_reset` holds. [@jblow-stream-2020-12-04-programming-oceananigans-8, 1:07:03] [@jblow-stream-2023-12-18-game-n-compiler, 0:20:14]
 
 ```jai
 defer if do_reset reset(builder);
