@@ -9,7 +9,7 @@ PARTS = STDLIB / "internal/bindings/posix"
 IMPORT = re.compile(r'^\s*(?:#if [^{]*? |else )?(\w+) :: #import "internal/bindings/posix/([\w-]+)";', re.M)
 # The parts of the declarations that the code every program loads may import: the rest is parsed only by the
 # programs that name it.
-ALWAYS_LOADED_PARTS = {"errno", "files", "memory", "threads", "time", "types"}
+ALWAYS_LOADED_PARTS = {"errno", "files", "mach", "memory", "threads", "time", "types"}
 ALWAYS_LOADED = [
     "Basic",
     "Shared_Memory_Channel",
