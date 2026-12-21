@@ -355,7 +355,7 @@ pub(crate) struct TestArgs {
     #[arg(long)]
     pub interp: bool,
     /// Target OS, as jaic's -os (also spelt `-os`)
-    #[arg(long, value_name = "OS", value_parser = ["linux", "windows", "macos", "wasm", "android"])]
+    #[arg(long, value_name = "OS", value_parser = ["linux", "windows", "macos", "ios", "wasm", "android"])]
     pub os: Option<String>,
     /// Target CPU, as jaic's -cpu (also spelt `-cpu`)
     #[arg(long, value_name = "CPU", value_parser = parse_cpu)]

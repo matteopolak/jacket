@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use jacket_config::Loaded;
+pub(crate) use manifest::identifiers;
 
 use crate::compile::{self, Context};
 
@@ -325,7 +326,7 @@ fn sign_bundle(key: &Path, unsigned: &Path, signed: &Path) -> Result<(), String>
 }
 
 /// The name of the project: `[package] name`, else its folder's.
-fn project_name(loaded: &Loaded) -> String {
+pub(crate) fn project_name(loaded: &Loaded) -> String {
     loaded
         .config
         .package

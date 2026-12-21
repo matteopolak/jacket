@@ -73,6 +73,10 @@ mod fmt_passthrough;
 mod forwarded_targets;
 #[path = "support/installed.rs"]
 mod installed;
+#[path = "ios_check.rs"]
+mod ios_check;
+#[path = "ios_real.rs"]
+mod ios_real;
 #[path = "jaic_suggestions.rs"]
 mod jaic_suggestions;
 #[path = "leak_report.rs"]

@@ -5,7 +5,7 @@
 fail-fast = false
 
 # CI: every failure is reported, and the tests that need the separately supplied reference
-# sources, or run in their own CI step (stdlib targets, Objective-C selectors and the real Android SDK), are left out.
+# sources, or run in their own CI step (stdlib targets, Objective-C selectors, the real Android SDK and the real Xcode), are left out.
 # Run them with `cargo nextest run --ignore-default-filter -E 'test(name)'`.
 [profile.ci]
 fail-fast = false
@@ -22,6 +22,7 @@ not (
   | test(selectors_take_the_arguments_they_are_sent_with)
   | test(selectors_exist_in_the_objective_c_runtime)
   | test(/^android_real::/)
+  | test(/^ios_real::/)
 )
 """
 

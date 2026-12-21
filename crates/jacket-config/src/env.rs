@@ -232,6 +232,16 @@ vars! {
         default: "unset",
         summary: "The older name of `ANDROID_HOME`, read when that one is not set.",
     }
+    IOS_IDENTITY {
+        name: "JACKET_IOS_IDENTITY", group: Settings, readers: [Jacket],
+        default: "unset: `jacket build --target ios` stops and says how to name one (the simulator app is signed ad hoc and needs none)",
+        summary: "The code-signing identity (a name such as `Apple Development: Your Name (TEAMID)`, or its SHA-1) that signs an app built for an iOS device. Jacket never makes certificates.",
+    }
+    IOS_PROFILE {
+        name: "JACKET_IOS_PROFILE", group: Settings, readers: [Jacket],
+        default: "`ios/embedded.mobileprovision` beside `jacket.toml`",
+        summary: "The provisioning profile (`.mobileprovision`) an app built for an iOS device carries and is signed with. The profile names the app's bundle identifier, the devices and the entitlements; download it from your Apple developer account.",
+    }
     MEMORY_LIMIT {
         name: "JAIC_MEMORY_LIMIT", group: Settings, readers: [Jaic],
         default: "unset: the program's own `malloc` calls stop at the machine's physical memory",
