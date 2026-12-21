@@ -67,6 +67,11 @@ c_memmove :: inline (destination: *void, source: *void, count: u64) -> *void #no
     c_getauxval :: (kind: u64) -> u64 #foreign libc "getauxval";
 }
 
+// Fills `length` bytes of `buffer` (at most 256) with random bytes from the system; 0, or -1 with `errno` set.
+#if OS == .LINUX || OS == .MACOS {
+    c_getentropy :: (buffer: *void, length: C_Size) -> s32 #foreign libc "getentropy";
+}
+
 c_abort :: () #foreign libc "abort"; @Exits
 
 // Ends the process with `status` after the C library's exit handlers run.
