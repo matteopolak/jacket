@@ -1,0 +1,98 @@
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+sys.path.insert(1, str(Path(__file__).resolve().parent))
+
+import apps
+import plan
+from toolkit.repo import ROOT
+
+WINDOW_CALLS = re.compile(r"\b(run_app|run_game|create_window)\s*\(")
+
+
+class PlanTests(unittest.TestCase):
+    def test_same_seed_same_plan(self):
+        self.assertEqual(plan.make_plan("7:ui", 80), plan.make_plan("7:ui", 80))
+
+    def test_different_seeds_differ(self):
+        self.assertNotEqual(plan.make_plan("7:ui", 80), plan.make_plan("8:ui", 80))
+
+    def test_plan_ends_by_closing(self):
+        steps = plan.make_plan("1:a", 5)
+        self.assertEqual([s.kind for s in steps[-2:]], ["restore", "close"])
+
+    def test_sweep_clicks_every_grid_cell_and_visits_the_frame(self):
+        steps = plan.make_plan("1:a", 0, grid=(3, 2))
+        clicks = [(s.args["x"], s.args["y"]) for s in steps if s.kind == "click"]
+        self.assertEqual(clicks, plan.grid_points(3, 2))
+        spots = {s.args["spot"] for s in steps if s.kind == "frame_move"}
+        self.assertEqual(spots, set(plan.FRAME_SPOTS))
+
+    def test_every_plan_tours_the_window_operations(self):
+        kinds = [s.kind for s in plan.make_plan("9:a", 0)]
+        for kind in ("maximize", "minimize", "resize", "drag_resize", "title_drag", "focus_loss"):
+            self.assertIn(kind, kinds)
+
+    def test_presses_start_inside_the_client_area(self):
+        for step in plan.make_plan("6:a", 3000):
+            if step.kind in ("click", "hold", "drag"):
+                self.assertTrue(0 <= step.args["x"] <= 1 and 0 <= step.args["y"] <= 1, step)
+
+    def test_a_small_plan_never_makes_the_window_large(self):
+        for step in plan.make_plan("4:a", 3000, small=True):
+            self.assertNotIn(step.kind, ("maximize", "minimize"))
+            if step.kind == "resize":
+                self.assertTrue(step.args["width"] <= 640 and step.args["height"] <= 480, step)
+            if step.kind == "drag_resize":
+                self.assertTrue(abs(step.args["dx"]) <= 60 and abs(step.args["dy"]) <= 60, step)
+
+    def test_a_long_plan_uses_every_kind_of_input(self):
+        kinds = {s.kind for s in plan.make_plan("1:a", 4000)}
+        wanted = {name for name, _ in plan.WEIGHTS} - {"double", "combo"} | {"click", "key"}
+        self.assertTrue(wanted <= kinds, wanted - kinds)
+
+    def test_random_keys_never_quit_or_open_dialogs(self):
+        for step in plan.make_plan("3:a", 2000):
+            if step.kind == "key":
+                self.assertNotEqual(step.args["name"], "escape")
+                if "ctrl" in step.args.get("modifiers", ""):
+                    self.assertNotIn(step.args["name"], {"o", "n", "s", "w", "q"})
+
+    def test_coordinates_stay_near_the_window(self):
+        for step in plan.make_plan("5:a", 2000):
+            for key in ("x", "y", "x2", "y2"):
+                if key in step.args:
+                    self.assertTrue(-0.5 < step.args[key] < 1.5, step)
+
+
+class InventoryTests(unittest.TestCase):
+    def test_every_app_source_exists(self):
+        for app in apps.APPS:
+            self.assertTrue(apps.exists(ROOT, app), app.source)
+
+    def test_names_are_unique(self):
+        names = [app.name for app in apps.APPS]
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_every_windowed_example_is_listed(self):
+        """A program under examples/ that opens a window must be driven here or say why it is not."""
+        driven = {Path(app.source).parent.as_posix() for app in apps.APPS} | set(apps.NOT_DRIVEN)
+        missing = []
+        for main in sorted((ROOT / "examples").rglob("main.jai")):
+            relative = main.relative_to(ROOT)
+            if "tests" in relative.parts or "tools" in relative.parts:
+                continue
+            program = main.parent
+            sources = [p for p in program.rglob("*.jai") if "tests" not in p.parts and "tools" not in p.parts]
+            if not any(WINDOW_CALLS.search(p.read_text(errors="replace")) for p in sources):
+                continue
+            if relative.parent.as_posix() not in driven:
+                missing.append(relative.as_posix())
+        self.assertEqual(missing, [], "windowed examples the harness neither drives nor excuses")
+
+
+if __name__ == "__main__":
+    unittest.main()

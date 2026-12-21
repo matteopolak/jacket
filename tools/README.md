@@ -97,6 +97,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `build_scripting_wasm.py` | Build the real Rust compiler as wasm and stage the browser bundle (module, glue, formatter driver, examples). | CI, just, tools |
 | `package_browser_release.py` | Build, execute and package a clean exact-commit browser compiler bundle (Wasm, glue, formatter driver and | CI |
+| `package_doc_runtime.py` | Pack the browser compiler bundle that `jacket doc` copies into a site as `jacket-playground-<version>.tar.gz`. | CI |
 | `playground_policy.py` | Browser dispatch consumes the reviewed catalogue before compiler execution. | tools |
 
 ## `ci/`
@@ -109,6 +110,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
 | `check_dependency_age.py` | Fail closed for every registry dependency, including existing lock entries. | CI, tools |
 | `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it (docs/maintainers/tools/diagnostic-coverage.md). | CI |
+| `check_foreign_declarations.py` | Fail when a `.jai` file under `stdlib/` declares a foreign symbol by hand. | tools |
 | `check_format_free.py` | Fail when a format module declares a public `free` overload. | tools |
 | `check_glibc_floor.py` | Fail when a packaged Linux executable or library needs a newer glibc than the release floor. | CI |
 | `check_guide_files.py` | Check that a book chapter's `jai` block headed `// <path>.jai` is a stretch of that file in the chapter's examples. | tools |
@@ -126,6 +128,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_unused_exports.py` | Fail when a `pub` item of a workspace library crate is referenced nowhere in the workspace. | CI |
 | `ci_changes.py` | Decide which path-gated CI jobs run, and write `<area>=true\|false` lines to $GITHUB_OUTPUT. | CI, tools |
 | `direct_default.py` | The suite built with `-backend direct`: what passes, what fails, and what direct declines. | CI |
+| `install_android_sdk.py` | Install the Android SDK, NDK, emulator image and bundletool at the versions .github/pins.json pins. | CI, tools |
 | `install_pinned.py` | Install a tool at the version .github/pins.json pins, verifying what it downloads. | CI, tools |
 | `job_inputs.py` | The files each CI job reads, computed from the workflow instead of listed by hand. | tools |
 | `package_bindings_helpers.py` | Put the native helpers Bindings_Generator needs into a release archive's native-libs/<platform>. | CI, tools |
@@ -158,8 +161,10 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `gltf/fetch.py` | Fetch pinned Khronos glTF fixtures. Pass --samples for the 1.1 GB sample models. | CI |
 | `http/fetch.py` | Fetches llhttp's request and response fixtures (nodejs/llhttp, MIT, at the commit `tools/test-data.toml` pins) and | CI, tools |
 | `image/generate.py` | Write the Image tests' generated PNG, GIF and ICO cases to `target/image-conformance/`. | tools |
+| `image/generate_jpeg.py` | Writes the Image tests' JPEG fixtures to `target/image-conformance/jpeg/`. | tools |
 | `image/gif_cases.py` | Writes `target/image-conformance/gif_cases.jai`, which the Image tests insert while they compile: small GIF files covering palette sizes, LZW code-size growth and table | tools |
 | `image/ico_cases.py` | Writes `target/image-conformance/ico_cases.jai`, which the Image tests insert while they compile: small ICO files covering palette (1, 4 and 8 bit) and BI_BITFIELDS | tools |
+| `image/jpeg/generate_headers.py` | Generate tiny JPEG color-hint regressions from constant DC-only blocks. | - |
 | `image/png_cases.py` | Writes `target/image-conformance/png_cases.jai`, which the Image tests insert while they compile: small PNG files covering every colour type, bit depth, filter, interlace | tools |
 | `json/fetch.py` | Fetch the JSONTestSuite parsing cases and write them for the Json tests. | - |
 | `pack/generate.py` | Write the expected values for the Extensions/Pack tests, computed without the module. | - |
@@ -192,7 +197,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `bindings_corpus.py` | Checks Bindings_Generator's struct sizes, alignments and field offsets against clang for pinned C libraries. | - |
 | `corpus_updates.py` | See what changed in the pinned upstream repositories, look at it, and move pins. | CI, tools |
 | `discover_upstreams.py` | List public Jai repositories the upstream corpus does not know yet. | CI, tools |
-| `gen_regex_corpus.py` | Writes target/regex-differential/differential_cases.jai: random patterns and texts, | tools |
+| `gen_regex_corpus.py` | Writes `target/regex-differential/differential_cases.jai`: random patterns and texts, with what Rust's | tools |
 | `scan_upstream.py` | Static risk scan of pinned upstream Jai sources. Reads files, never runs or builds anything. | tools |
 | `select_upstream_cases.py` | Which upstream sweep cases run on a platform, and which repositories they need. | CI, tools |
 | `stdlib_references.py` | Check public Jai projects with `jaic -check -emit_references` and collect the standard library | tools |
@@ -302,6 +307,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `asm_fixtures_a64.py` | Generate `crates/jaic-asm/tests/fixtures/a64.txt`: arm64 operand cases and the bytes `llvm-mc` gives them. | tools |
 | `check_generated.py` | Run every generator of checked-in files with --check: each must reproduce its output exactly. | CI, tools |
 | `gen_io_uring.py` | Generate stdlib/Extensions/Io_Uring/bindings.jai from the kernel's UAPI header linux/io_uring.h. | tools |
+| `gen_jai_icon.py` | Generate the vector data of the Jai file icon from the logo drawn in the VS Code extension. | tools |
 | `gen_regex_unicode.py` | Generate stdlib/Extensions/Regex/unicode_data.jai from the Unicode Character Database. | tools |
 | `gen_themes.py` | Generate the bundled colour themes of Extensions/UI from their upstream palettes. | tools |
 | `gen_unicode.py` | Generate compact normalization, segmentation, terminal column width, line breaking and bidi tables from the shared pinned UCD. | tools |
@@ -322,11 +328,18 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `peer.py` | Independent grpcio peer using public generic-service APIs and opaque payloads. | tools |
 | `windows_acceptance.py` | Run required Windows Io/TLS and HTTP/gRPC cases with verified execution IDs. | CI |
 
+## `gui_smoke/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `gui_smoke.py` | Drive every windowed example with real operating-system input and fail on a crash. | CI, tools |
+
 ## `lsp/`
 
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `compare.py` | Language-server comparison over every file `jaic -check` accepts (docs/maintainers/tools/lsp-testing.md). | CI, tools |
+| `index_sandbox.py` | Run the language-server start-up measurement on a project under the bench sandbox. | - |
 | `project_compare.py` | Whole-project language-server check against `jaic -check` (docs/maintainers/tools/lsp-testing.md#whole-projects). | CI |
 | `project_graph.py` | Audit the compiler's actual project inclusion graph in reproducible file-open orders. | CI |
 | `scale_sandbox.py` | Run the established upstream LSP scale case under the bench sandbox, without fallback. | - |
@@ -364,7 +377,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_portable_watcher.py` | Build and execute the real FSEvents watcher tests against the production stdlib (macOS). | tools |
 | `image_conformance/check_registration.py` | Require discovery and actual execution of the standalone codec regressions. | CI |
 | `image_conformance/fetch.py` | Fetch the pinned PNG, BMP, PNM, QOI and ICO corpora and derive their case lists. | - |
-| `image_conformance/jpeg/build_reference.py` | Build and test the exact libjpeg-turbo release used by the independent JPEG comparison. | CI |
+| `image_conformance/jpeg/build_reference.py` | Build and test the exact libjpeg-turbo release used by the independent JPEG comparison. | CI, tools |
 | `image_conformance/jpeg/check.py` | Check pinned inventory and gate-policy invariants without running a compiler or decoder. | CI |
 | `image_conformance/jpeg/check_node_sandbox.py` | Exercise the Linux sandbox with setup-node's external installation. | CI |
 | `image_conformance/jpeg/fetch.py` | Download the pinned JPEG corpus and attribution files and verify every byte. | CI |

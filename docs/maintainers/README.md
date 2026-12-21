@@ -34,7 +34,7 @@ How the compiler, the standard library and the tools are built, tested and relea
 - Fuzzing: [fuzzing](tools/fuzzing.md) (layout, runner, CI), [stdlib fuzzing](tools/stdlib-fuzzing.md), [language server testing](tools/lsp-testing.md).
 - Performance: [benchmarks and profiling](tools/benchmarks.md), [benchmarks on the wiki](tools/wiki-benchmarks.md), [stdlib benchmarks](tools/stdlib-benchmarks.md), [library comparisons](tools/library-comparisons.md), [performance gate](tools/perf-gate.md).
 - Conformance: [image codecs](tools/image-conformance.md), [gRPC interoperability](tools/grpc-interop.md).
-- Corpus and releases: [upstream corpus](tools/upstream-corpus.md), [bindings corpus](tools/bindings-corpus.md), [dogfood applications](tools/dogfood.md), [releases](tools/releases.md), [release smoke tests](tools/release-smoke.md), [distro smoke tests](tools/distro-smoke.md), [Windows probe](tools/windows-probe.md), [license](../license.md), [third-party material](../third-party.md).
+- Corpus and releases: [upstream corpus](tools/upstream-corpus.md), [bindings corpus](tools/bindings-corpus.md), [dogfood applications](tools/dogfood.md), [releases](tools/releases.md), [release smoke tests](tools/release-smoke.md), [distro smoke tests](tools/distro-smoke.md), [Windows probe](tools/windows-probe.md), [driving the windowed examples](tools/gui-smoke.md), [license](../license.md), [third-party material](../third-party.md).
 
 ## Changing a feature
 

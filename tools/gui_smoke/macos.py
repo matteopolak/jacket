@@ -1,0 +1,212 @@
+"""The macOS driver: CGEvent posted to the HID event tap, so AppKit sees the events of a real mouse and keyboard.
+
+The process that runs it needs the Accessibility permission (System Settings > Privacy & Security),
+and the session must be logged in with the screen unlocked. Windows are found with
+`CGWindowListCopyWindowInfo` (no Screen Recording permission is needed for window bounds). Standard
+library only (ctypes). A window that stops answering is not detected here: AppKit has no public call
+for it, so the runner relies on the process exiting.
+"""
+
+import ctypes
+import ctypes.util
+import subprocess
+import time
+
+from desktop import Desktop
+
+cg = ctypes.CDLL(ctypes.util.find_library("CoreGraphics"))
+cf = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
+app_services = ctypes.CDLL(ctypes.util.find_library("ApplicationServices"))
+
+cf.CFStringCreateWithCString.restype = ctypes.c_void_p
+cf.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+cf.CFArrayGetCount.argtypes = [ctypes.c_void_p]
+cf.CFArrayGetCount.restype = ctypes.c_long
+cf.CFArrayGetValueAtIndex.argtypes = [ctypes.c_void_p, ctypes.c_long]
+cf.CFArrayGetValueAtIndex.restype = ctypes.c_void_p
+cf.CFDictionaryGetValue.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+cf.CFDictionaryGetValue.restype = ctypes.c_void_p
+cf.CFNumberGetValue.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+cf.CFRelease.argtypes = [ctypes.c_void_p]
+cg.CGWindowListCopyWindowInfo.restype = ctypes.c_void_p
+cg.CGWindowListCopyWindowInfo.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+cg.CGEventCreateMouseEvent.restype = ctypes.c_void_p
+cg.CGEventCreateMouseEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_double * 2, ctypes.c_uint32]
+cg.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
+cg.CGEventCreateKeyboardEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
+cg.CGEventCreateScrollWheelEvent.restype = ctypes.c_void_p
+cg.CGEventCreateScrollWheelEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_int32, ctypes.c_int32]
+cg.CGEventKeyboardSetUnicodeString.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_uint16)]
+cg.CGEventSetFlags.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
+cg.CGEventSetIntegerValueField.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int64]
+cg.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+cg.CGMainDisplayID.restype = ctypes.c_uint32
+cg.CGDisplayPixelsWide.argtypes = [ctypes.c_uint32]
+cg.CGDisplayPixelsWide.restype = ctypes.c_size_t
+cg.CGDisplayPixelsHigh.argtypes = [ctypes.c_uint32]
+cg.CGDisplayPixelsHigh.restype = ctypes.c_size_t
+app_services.AXIsProcessTrusted.restype = ctypes.c_bool
+
+K_UTF8 = 0x08000100
+ON_SCREEN_ONLY, EXCLUDE_DESKTOP = 1, 16
+HID_TAP = 0
+NUMBER_INT, NUMBER_DOUBLE = 3, 13
+MOUSE = {"left": (1, 2, 6, 0), "right": (3, 4, 7, 1), "middle": (25, 26, 27, 2)}  # down, up, dragged, button
+MOUSE_MOVED = 5
+CLICK_STATE, SCROLL_UNIT_LINE = 1, 1
+FLAGS = {"shift": 0x20000, "ctrl": 0x40000, "alt": 0x80000, "cmd": 0x100000}
+TITLE_BAR = 28  # points a system title bar takes at the top of a window's bounds
+
+KEY_CODES = {
+    "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13,
+    "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "=": 24, "9": 25,
+    "7": 26, "-": 27, "8": 28, "0": 29, "]": 30, "o": 31, "u": 32, "[": 33, "i": 34, "p": 35, "enter": 36,
+    "l": 37, "j": 38, "k": 40, "/": 44, "n": 45, "m": 46, ",": 43, ".": 47, "tab": 48, "space": 49,
+    "backspace": 51, "escape": 53, "delete": 117, "left": 123, "right": 124, "down": 125, "up": 126,
+    "home": 115, "end": 119, "pageup": 116, "pagedown": 121, "f4": 118,
+    "shift": 56, "ctrl": 59, "alt": 58, "cmd": 55,
+}
+
+
+def key_string(text):
+    return ctypes.c_void_p(cf.CFStringCreateWithCString(None, text.encode(), K_UTF8))
+
+
+def dict_number(dictionary, name, kind=NUMBER_INT):
+    value = cf.CFDictionaryGetValue(dictionary, key_string(name))
+    if not value:
+        return None
+    out = ctypes.c_double() if kind == NUMBER_DOUBLE else ctypes.c_int64()
+    cf.CFNumberGetValue(value, 4 if kind == NUMBER_INT else 6, ctypes.byref(out))
+    return out.value
+
+
+class MacDesktop(Desktop):
+    name = "macos"
+
+    def __init__(self):
+        if not app_services.AXIsProcessTrusted():
+            raise SystemExit("gui_smoke: this process needs the Accessibility permission to post input "
+                             "(System Settings > Privacy & Security > Accessibility)")
+        self.flags = 0
+        self.position = (0.0, 0.0)
+        self.down = None
+
+    def windows_of(self, pid):
+        info = cg.CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP, 0)
+        found = []
+        for index in range(cf.CFArrayGetCount(info)):
+            entry = cf.CFArrayGetValueAtIndex(info, index)
+            if dict_number(entry, "kCGWindowOwnerPID") != pid or dict_number(entry, "kCGWindowLayer") != 0:
+                continue
+            bounds = cf.CFDictionaryGetValue(entry, key_string("kCGWindowBounds"))
+            x, y, w, h = (dict_number(bounds, key, NUMBER_DOUBLE) for key in ("X", "Y", "Width", "Height"))
+            if w and h and w > 8 and h > 8:
+                found.append((int(dict_number(entry, "kCGWindowNumber")), pid, (x, y, w, h)))
+        cf.CFRelease(info)
+        return [(number, owner) for number, owner, _ in sorted(found)]
+
+    def bounds(self, window):
+        info = cg.CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP, 0)
+        try:
+            for index in range(cf.CFArrayGetCount(info)):
+                entry = cf.CFArrayGetValueAtIndex(info, index)
+                if dict_number(entry, "kCGWindowNumber") == window[0]:
+                    bounds = cf.CFDictionaryGetValue(entry, key_string("kCGWindowBounds"))
+                    return tuple(dict_number(bounds, key, NUMBER_DOUBLE) for key in ("X", "Y", "Width", "Height"))
+        finally:
+            cf.CFRelease(info)
+        return (0, 0, 1, 1)
+
+    def client_rect(self, window):
+        x, y, w, h = self.bounds(window)
+        return round(x), round(y + TITLE_BAR), round(w), max(round(h - TITLE_BAR), 1)
+
+    def responsive(self, window, timeout):
+        return any(w == window for w in self.windows_of(window[1]))
+
+    def focus(self, window):
+        script = f'tell application "System Events" to set frontmost of (first process whose unix id is {window[1]}) to true'
+        subprocess.run(["osascript", "-e", script], capture_output=True, timeout=10)
+
+    def lose_focus(self, window):
+        subprocess.run(["osascript", "-e", 'tell application "Finder" to activate'], capture_output=True, timeout=10)
+        time.sleep(0.4)
+        self.focus(window)
+
+    def screen_size(self):
+        display = cg.CGMainDisplayID()
+        return cg.CGDisplayPixelsWide(display), cg.CGDisplayPixelsHigh(display)
+
+    def post(self, event):
+        cg.CGEventSetFlags(event, self.flags)
+        cg.CGEventPost(HID_TAP, event)
+        cf.CFRelease(event)
+
+    def move(self, x, y):
+        width, height = self.screen_size()
+        self.position = (float(min(max(x, 0), width - 1)), float(min(max(y, 0), height - 1)))
+        kind = MOUSE[self.down][2] if self.down else MOUSE_MOVED
+        self.post(cg.CGEventCreateMouseEvent(None, kind, (ctypes.c_double * 2)(*self.position), MOUSE[self.down or "left"][3]))
+
+    def button(self, name, down):
+        kind = MOUSE[name][0 if down else 1]
+        event = cg.CGEventCreateMouseEvent(None, kind, (ctypes.c_double * 2)(*self.position), MOUSE[name][3])
+        cg.CGEventSetIntegerValueField(event, 1, CLICK_STATE)
+        self.down = name if down else None
+        self.post(event)
+
+    def wheel(self, dx, dy):
+        self.post(cg.CGEventCreateScrollWheelEvent(None, SCROLL_UNIT_LINE, 2, dy, dx))
+
+    def key(self, name, down):
+        if name in FLAGS:
+            self.flags = self.flags | FLAGS[name] if down else self.flags & ~FLAGS[name]
+        self.post(cg.CGEventCreateKeyboardEvent(None, KEY_CODES[name], down))
+
+    def text(self, text):
+        units = text.encode("utf-16-le")
+        codes = (ctypes.c_uint16 * (len(units) // 2)).from_buffer_copy(units)
+        for pair in (True, False):
+            event = cg.CGEventCreateKeyboardEvent(None, 0, pair)
+            cg.CGEventKeyboardSetUnicodeString(event, len(codes), codes)
+            self.post(event)
+
+    def maximize(self, window):
+        x, y, w, _ = self.bounds(window)
+        self.move(x + w / 2, y + TITLE_BAR / 2)
+        for _ in range(2):  # a double click on the title bar zooms the window
+            self.button("left", True)
+            self.button("left", False)
+
+    def minimize(self, window):
+        self.focus(window)
+        self.key("cmd", True)
+        self.key("m", True)
+        self.key("m", False)
+        self.key("cmd", False)
+
+    def restore(self, window):
+        self.focus(window)
+
+    def resize(self, window, width, height):
+        x, y, w, h = self.bounds(window)
+        self.move(x + w - 2, y + h - 2)
+        self.button("left", True)
+        self.move(x + width, y + height)
+        self.button("left", False)
+
+    def request_close(self, window):
+        self.focus(window)
+        self.key("cmd", True)
+        self.key("q", True)
+        self.key("q", False)
+        self.key("cmd", False)
+
+    def force_close(self, window):
+        subprocess.run(["kill", "-TERM", str(window[1])], capture_output=True)
+
+    def dismiss(self, window):
+        self.focus(window)
+        self.key("escape", True)
+        self.key("escape", False)
