@@ -56,7 +56,7 @@ Each driver is one module that fills in `desktop.Desktop`; `plan.py` and `gui_sm
 
 `apps.py` lists every example that opens a window: `ui-gallery`, `editor`, `imageview`, `music`, `traceview`, `term` (macOS and Linux), `chip8`, `game2d`, `game3d`, `textured-cube`, `webgpu-triangle`, `webgpu-raymarch`, `raymarch-gpu`, `engine-editor` and the engine's games. `scripted_demo` and `showcase` are built by their own `build.jai` and are not driven. `test_gui_smoke.py` fails when a program under `examples/` calls `run_app`, `run_game` or `create_window` and is in neither list. Test programs that open windows (the `Desktop`, `Input`, `Window_Creation`, `Simp` and `Extensions/UI` tests) feed their own events and run under `jacket test`.
 
-The engine's games and editor draw a frame in seconds on a runner's software GPU, so each frame is queued behind the last. They hold back new frames while two are in flight and configure the surface for a new window size only once the GPU has finished them (`Extensions/WebGPU`'s `Frame_Queue` and `webgpu_surface_step`), so a minimise, a maximise or a large resize leaves the window answering. The window of an app that starts a second program and hands over to it (the engine editor, which restarts into a build with its scripts) is followed to the new process.
+The engine's games and editor draw a frame in seconds on a runner's software GPU, so each frame is queued behind the last. They hold back new frames while two are in flight and configure the surface for a new window size only once the GPU has finished them (`Extensions/WebGPU`'s `Frame_Queue` and `webgpu_surface_step`), so a minimise, a maximise or a large resize leaves the window answering. The window of an app that starts a second program and hands over to it (the engine editor, which restarts into a build with its scripts) is followed to the new process: a window that goes away while the program lives is not a hang if the program opens another that answers.
 
 To add an example, add an `App` to `apps.py` with the arguments that make it open its window and run on its own, and `gpu` or `gl` when it needs a device.
 
@@ -209,12 +209,32 @@ class Run:
         self.extras = extras - self.extras
         timeout = self.args.hang_timeout
         if self.window is None or not self.desktop.responsive(self.window, timeout):
+            if self.follow_new_window(step, timeout):
+                return
             try:
                 self.process.wait(timeout=3)  # a window that vanishes with its program ending is no hang
             except subprocess.TimeoutExpired:
                 pass
             self.check_alive(f"during {step}")
             raise Failure(f"window did not answer in {timeout:.0f} s (hung) during {step}\n" + symbolize(self.exe, self.desktop.describe(self.window)) + "\n" + self.output_tail())
+
+    def follow_new_window(self, step, timeout):
+        """Whether the window that stopped answering was replaced by a new one that answers. A program that restarts
+        into another build (the engine editor) destroys its window and opens another: that is not a hang. A window
+        that is still listed and does not answer is, and so is a program that opens no new window in `timeout`."""
+        deadline = time.monotonic() + timeout
+        while True:
+            windows = self.desktop.windows_of(self.process.pid)
+            if self.window in windows:
+                return False
+            if windows:
+                self.note(f"window {self.window} was replaced by {windows[0]}")
+                self.window = windows[0]
+                return self.desktop.responsive(self.window, max(deadline - time.monotonic(), 1))
+            if time.monotonic() > deadline:
+                raise Failure(f"the window disappeared while the program kept running, during {step}\n" + self.output_tail())
+            self.check_alive(f"during {step}")
+            time.sleep(0.05)
 
     def wait_for_windows(self, step):
         """The program's windows; a program may replace its window, so an empty list is given a few seconds."""

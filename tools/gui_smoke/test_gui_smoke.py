@@ -7,6 +7,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 sys.path.insert(1, str(Path(__file__).resolve().parent))
 
 import apps
+import gui_smoke
 import plan
 from toolkit.repo import ROOT
 
@@ -58,6 +59,76 @@ class PlanTests(unittest.TestCase):
             for key in ("x", "y", "x2", "y2"):
                 if key in step.args:
                     self.assertTrue(-0.5 < step.args[key] < 1.5, step)
+
+
+class FakeProcess:
+    pid = 1
+
+    def poll(self):
+        return None
+
+    def wait(self, timeout=None):
+        raise gui_smoke.subprocess.TimeoutExpired("fake", timeout)
+
+
+class FakeDesktop:
+    """Windows of one program: `windows_of` returns the lists in turn (the last one for good), `answering` are the windows that reply."""
+
+    def __init__(self, windows, answering):
+        self.lists = [list(w) for w in windows]
+        self.answering = set(answering)
+        self.described = False
+
+    def windows_of(self, pid):
+        return self.lists.pop(0) if len(self.lists) > 1 else list(self.lists[0])
+
+    def responsive(self, window, timeout):
+        return window in self.answering
+
+    def describe(self, window):
+        self.described = True
+        return "described"
+
+    def dismiss(self, window):
+        pass
+
+
+def fake_run(desktop, window):
+    args = type("Args", (), {"hang_timeout": 0.2})()
+    run = gui_smoke.Run(apps.App("fake", "x.jai"), args, desktop, Path("."))
+    run.process = FakeProcess()
+    run.window = window
+    run.exe = "fake.exe"
+    run.started = 0
+    run.output_tail = lambda: ""
+    return run
+
+
+class HealthTests(unittest.TestCase):
+    def test_a_window_that_answers_is_healthy(self):
+        run = fake_run(FakeDesktop([[5]], [5]), 5)
+        run.check_healthy("step")
+        self.assertEqual(run.window, 5)
+
+    def test_a_window_that_stays_but_does_not_answer_is_a_hang(self):
+        desktop = FakeDesktop([[5]], [])
+        run = fake_run(desktop, 5)
+        with self.assertRaisesRegex(gui_smoke.Failure, "hung"):
+            run.check_healthy("step")
+        self.assertTrue(desktop.described)
+
+    def test_a_window_handed_over_to_a_new_one_is_followed(self):
+        """A program that restarts into another build closes its window and opens a new one: not a hang."""
+        desktop = FakeDesktop([[5], [9]], [9])  # window 5 is listed, then gone with window 9 in its place
+        run = fake_run(desktop, 5)
+        run.check_healthy("step")
+        self.assertEqual(run.window, 9)
+
+    def test_a_window_that_goes_and_is_not_replaced_fails(self):
+        desktop = FakeDesktop([[5], []], [])
+        run = fake_run(desktop, 5)
+        with self.assertRaisesRegex(gui_smoke.Failure, "disappeared"):
+            run.check_healthy("step")
 
 
 class InventoryTests(unittest.TestCase):
