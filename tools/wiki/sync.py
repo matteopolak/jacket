@@ -24,12 +24,12 @@ import shlex
 import subprocess
 import sys
 import tempfile
-import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.cli import add_jaic_argument
+import tomllib
 from toolkit.repo import ROOT
 from wiki_citations import Catalogue, move_citations
 from wiki_markdown import (

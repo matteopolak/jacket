@@ -4,11 +4,11 @@ from fnmatch import fnmatch
 from pathlib import Path
 import subprocess
 import sys
-import tomllib
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import rust
 from toolkit.repo import ROOT
+import tomllib
 
 
 STANDALONE_MANIFESTS: tuple[str, ...] = ()

@@ -13,13 +13,13 @@ import stat
 import subprocess
 import sys
 import tempfile
-import tomllib
 import zipfile
 from cargo_build_paths import checked_directory
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from build_scripting_wasm import storage_directory
 from toolkit.hashing import sha256_bytes
+import tomllib
 from toolkit.repo import ROOT
 
 ARCHIVE = "jai-playground.zip"

@@ -27,7 +27,6 @@ import argparse
 import json
 import re
 import sys
-import tomllib
 import urllib.error
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -37,6 +36,7 @@ from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit import github
+import tomllib
 from toolkit.age_policy import MIN_AGE, parse_time
 from toolkit.download import fetch
 from toolkit.github import LookupFailed

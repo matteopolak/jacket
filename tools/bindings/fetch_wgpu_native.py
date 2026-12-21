@@ -20,7 +20,6 @@ import argparse
 import io
 import sys
 import tarfile
-import tomllib
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -30,6 +29,7 @@ from ci.rust_notices import LICENSE_FILE, render_texts
 from native_libs.build_native_libs import output_dir
 from repo_output import host_platform
 from toolkit.download import fetch as download
+import tomllib
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.upstream import Manifest
 

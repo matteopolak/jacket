@@ -11,9 +11,10 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-import tomllib
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+import toolkit  # noqa: F401 (stops with an install hint on a Python without `tomllib`)
+import tomllib
 from bench.sandbox import Sandbox, environment
 from python_decoder import tagged
 

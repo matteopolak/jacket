@@ -7,13 +7,13 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
-import tomllib
 
 
 import sys
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from toolkit.age_policy import MIN_AGE, parse_time
+import tomllib
 from toolkit import github
 from toolkit.download import fetch
 

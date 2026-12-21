@@ -23,7 +23,6 @@ import shutil
 import subprocess
 import sys
 import time
-import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,6 +31,7 @@ from bench.lsp_client import Client, MemoryLimit, ServerExited, Timeout, capabil
 from corpus import upstream_manifest, upstream_sandbox
 from lsp import compare
 from toolkit.process import NEW_GROUP, kill_tree
+import tomllib
 from toolkit.repo import ROOT, cargo_target_dir
 
 SETS = ("repo", "upstream")

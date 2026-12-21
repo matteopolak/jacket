@@ -430,6 +430,36 @@ class LspFraming(unittest.TestCase):
 
 
 
+class RequirePython(unittest.TestCase):
+    def test_a_python_older_than_3_11_stops_with_what_to_install(self):
+        import toolkit
+
+        with self.assertRaises(SystemExit) as stopped:
+            toolkit.require_python((3, 10, 12))
+
+        message = str(stopped.exception)
+        self.assertIn("Python 3.11 or newer", message)
+        self.assertIn("3.10.12", message)
+        self.assertIn("install", message.lower())
+
+    def test_a_python_of_3_11_or_newer_passes(self):
+        import toolkit
+
+        toolkit.require_python((3, 11, 0))
+        toolkit.require_python((3, 14, 2))
+
+    def test_the_scripts_that_read_toml_import_toolkit_first(self):
+        # `import tomllib` on a Python without it fails before the hint could be shown.
+        for path in ROOT.joinpath("tools").rglob("*.py"):
+            lines = path.read_text(encoding="utf-8").splitlines()
+            if "import tomllib" not in lines or path.name == "dev.py":
+                continue
+            first = next(i for i, line in enumerate(lines) if line == "import tomllib")
+            earlier = "\n".join(lines[:first])
+            if "sys.path.insert(1" in "\n".join(lines):
+                self.assertRegex(earlier, r"(?m)^(from toolkit|import toolkit)", str(path.relative_to(ROOT)))
+
+
 class PinnedArchive(unittest.TestCase):
     def archive(self, kind="tar"):
         buffer = io.BytesIO()
