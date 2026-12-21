@@ -10,7 +10,7 @@
     #load "declarations/android.jai";
 }
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     #load "declarations/macos.jai";
 }
 

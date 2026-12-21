@@ -126,7 +126,7 @@
 
     SIGNAL_SEGV :: 11;
 
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         SIGNAL_BUS :: 10;
         FLAG_SIGINFO :: 0x40;
         FLAG_ONSTACK :: 0x1;
@@ -171,7 +171,7 @@
 
     // The faulting address of a SIGSEGV or SIGBUS.
     fault_address :: (info: *POSIX_Signals.siginfo_t) -> u64 #c_call {
-        #if OS == .MACOS return cast(u64) info.si_addr;
+        #if OS == .MACOS || OS == .IOS return cast(u64) info.si_addr;
         else #if OS == .ANDROID return cast(u64) info._sifields._sigfault._addr;
         else return cast(u64) info._sifields._sigfault.si_addr;
     }

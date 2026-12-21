@@ -469,7 +469,7 @@ helper_main :: (thread: *Thread.Thread) -> s64 {
         address: *Sock_Storage;
         next: *Addrinfo;
     }
-} else #if OS == .MACOS {
+} else #if OS == .MACOS || OS == .IOS {
     Addrinfo :: struct {
         flags: s32;
         family: s32;

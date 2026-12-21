@@ -602,7 +602,7 @@ trash :: (path: string, trash_folder := "") -> Fs_Failure {
     if !folder.count {
         #if OS == .WINDOWS {
             return .{ .UNSUPPORTED, 0, path };
-        } else #if OS == .MACOS {
+        } else #if OS == .MACOS || OS == .IOS {
             if !home_directory().count return .{ .NOT_FOUND, 0, path };
 
             folder = join(home_directory(), ".Trash");

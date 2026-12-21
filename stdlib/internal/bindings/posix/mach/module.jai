@@ -2,6 +2,6 @@
 // One of the parts of the POSIX declarations (docs/maintainers/tools/native-bindings.md); `POSIX` imports them all.
 #assert OS == .LINUX || OS == .MACOS || OS == .ANDROID || OS == .IOS, "These bindings require their native platform";
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     #load "declarations/macos.jai";
 }

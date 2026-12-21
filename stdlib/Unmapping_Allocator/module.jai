@@ -15,7 +15,7 @@
 
 // test: skip_on(.WASM, reason = "needs virtual-memory unmapping, which wasm lacks")
 
-#assert OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS;
+#assert OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS;
 
 #scope_file
 #load "unmapping.jai";

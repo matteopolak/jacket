@@ -67,7 +67,7 @@ resolve_places :: (place: Place, home: string, windows_folder: string, xdg: stri
     } else {
         if !home.count return "";
 
-        #if OS == .MACOS {
+        #if OS == .MACOS || OS == .IOS {
             if place == .CONFIG return tprint("%/Library/Application Support", home);
             return tprint("%/Library/Caches", home);
         } else {

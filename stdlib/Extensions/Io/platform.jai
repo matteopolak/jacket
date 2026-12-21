@@ -11,7 +11,7 @@
 // Internal result for "this system has no implementation". Not an errno.
 E_UNSUPPORTED :: 0x7fff_0001;
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     E_PERM :: 1;
     E_NOENT :: 2;
     E_INTR :: 4;
@@ -195,7 +195,7 @@ MAX_TRANSFER :: 0x4000_0000;
     c_pipe :: (fds: *s32) -> s32 #foreign libc "pipe";
     c_sysconf :: Posix_Files.sysconf;
 
-    #if OS != .MACOS {
+    #if OS != .MACOS && OS != .IOS {
         c_accept4 :: (fd: s32, address: *void, length: *u32, flags: s32) -> s32 #foreign libc "accept4";
     }
 
@@ -232,7 +232,7 @@ MAX_TRANSFER :: 0x4000_0000;
             if c_fcntl(fd, F_SETFD, cast(s32) FD_CLOEXEC) < 0 return -cast(s64) errno_now();
         }
 
-        #if OS == .MACOS {
+        #if OS == .MACOS || OS == .IOS {
             one: s32 = 1;
             c_setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, *one, 4);
         }
@@ -367,14 +367,14 @@ MAX_TRANSFER :: 0x4000_0000;
         while true {
             length.* = size_of(Sock_Storage);
 
-            #if OS == .MACOS {
+            #if OS == .MACOS || OS == .IOS {
                 accepted := c_accept(cast(s32) fd, address, length);
             } else {
                 accepted := c_accept4(cast(s32) fd, address, length, O_NONBLOCK | O_CLOEXEC);
             }
 
             if accepted >= 0 {
-                #if OS == .MACOS {
+                #if OS == .MACOS || OS == .IOS {
                     result := prepare_socket(accepted, true);
                     if result < 0 {
                         c_close(accepted);
@@ -432,7 +432,7 @@ MAX_TRANSFER :: 0x4000_0000;
 
     sys_send :: (fd: s64, buffer: *void, length: s64) -> s64 {
         while true {
-            #if OS == .MACOS flags: s32 = 0;
+            #if OS == .MACOS || OS == .IOS flags: s32 = 0;
             else flags: s32 = 0x4000; // MSG_NOSIGNAL
             result := c_send(cast(s32) fd, buffer, cast(Size) min(length, MAX_TRANSFER), flags);
             if result >= 0 return result;

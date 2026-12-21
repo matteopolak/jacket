@@ -87,7 +87,7 @@ env_number :: (name: *u8, fallback: s64) -> s64 {
     return value;
 }
 
-#if OS == .LINUX || OS == .MACOS {
+#if OS == .LINUX || OS == .MACOS || OS == .IOS {
     pool_lock :: () {
         while !compare_and_swap(*file_pool_lock, cast(s32) 0, cast(s32) 1) {
             sleep_milliseconds(0);

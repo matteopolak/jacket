@@ -3,7 +3,7 @@
 
 #if OS == .WINDOWS {
     Profile_Windows :: #import "internal/bindings/windows-api/kernel";
-} else #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
+} else #if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID {
     Profile_POSIX_Time :: #import "internal/bindings/posix/time";
     Profile_POSIX_Types :: #import "internal/bindings/posix/types";
 }
@@ -17,7 +17,7 @@ profile_clock_frequency :: () -> s64, bool {
         }
 
         return frequency, true;
-    } else #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
+    } else #if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID {
         return 1_000_000_000, true;
     } else {
         log_error("Iprof: no native profiling clock for this target\n");
@@ -34,7 +34,7 @@ profile_clock_ticks :: () -> s64, bool {
         }
 
         return count, true;
-    } else #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
+    } else #if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID {
         time: Profile_POSIX_Types.timespec;
         if Profile_POSIX_Time.clock_gettime(cast(Profile_POSIX_Time.clockid_t) Profile_POSIX_Time.CLOCK_MONOTONIC, *time) != 0 {
             log_error("Iprof: native monotonic clock read failed\n");

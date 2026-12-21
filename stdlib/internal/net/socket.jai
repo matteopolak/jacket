@@ -10,7 +10,7 @@
     #load "socket-cmsg.jai";
 }
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     #load "socket-abi-macos.jai";
 }
 
@@ -299,7 +299,7 @@ bind :: (s: Socket, address: string, port: u16, family: type_of(sockaddr_in.sin_
 bind :: (s: Socket, address: u32, port: u16) -> s32 {
     addr: sockaddr_in;
 
-    #if OS == .MACOS addr.sin_len = size_of(sockaddr_in);
+    #if OS == .MACOS || OS == .IOS addr.sin_len = size_of(sockaddr_in);
     addr.sin_family = AF_INET;
     addr.sin_port = host_port(port);
     write_ipv4(*addr.sin_addr, address);
@@ -332,7 +332,7 @@ bind :: (s: Socket, address: u32, port: u16) -> s32 {
 bind :: (s: Socket, address: [16] u8, port: u16) -> s32 {
     addr: sockaddr_in6;
 
-    #if OS == .MACOS addr.sin6_len = size_of(sockaddr_in6);
+    #if OS == .MACOS || OS == .IOS addr.sin6_len = size_of(sockaddr_in6);
     addr.sin6_family = AF_INET6;
     addr.sin6_port = host_port(port);
     memcpy(*addr.sin6_addr, address.data, 16);

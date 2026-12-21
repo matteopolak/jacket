@@ -198,7 +198,7 @@ engine_start :: (scheduler: *Scheduler) {
 
         epoll_start(engine);
         pool_configure(engine);
-    } else #if OS == .MACOS {
+    } else #if OS == .MACOS || OS == .IOS {
         if request != .NONE && request != .KQUEUE refuse_backend(request, "macOS does not have it");
 
         kqueue_start(engine);

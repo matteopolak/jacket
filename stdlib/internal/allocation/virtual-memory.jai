@@ -22,7 +22,7 @@
     release :: (start: *u8, bytes: u64) -> bool {
         return Windows_Api.VirtualFree(start, 0, Windows_Api.MEM_RELEASE) != 0;
     }
-} else #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
+} else #if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID {
     page_size :: () -> s64 {
         return Posix_Api_Files.sysconf(Posix_Api_Files._SC_PAGESIZE);
     }
@@ -49,7 +49,7 @@
 #scope_file
 #if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api/kernel";
 
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID {
     Posix_Api_Files :: #import "internal/bindings/posix/files";
     Posix_Api_Memory :: #import "internal/bindings/posix/memory";
     Posix_Api_Types :: #import "internal/bindings/posix/types";

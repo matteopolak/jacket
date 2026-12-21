@@ -189,13 +189,13 @@ detect :: () {
             found.sha512 = found.sha2 && (hardware & (1 << 21)) != 0;
         }
 
-        #if OS == .MACOS {
+        #if OS == .MACOS || OS == .IOS {
             found.sha2 = mac_has_feature("hw.optional.arm.FEAT_SHA1\0") && mac_has_feature("hw.optional.arm.FEAT_SHA256\0");
             found.sha512 = found.sha2 && mac_has_feature("hw.optional.arm.FEAT_SHA512\0");
         }
     }
 
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         Posix_System :: #import "internal/bindings/posix/system";
 
         c_sysctlbyname :: Posix_System.sysctlbyname;

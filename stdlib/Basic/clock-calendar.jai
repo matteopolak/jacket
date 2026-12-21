@@ -1,4 +1,4 @@
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WASM {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID || OS == .WASM {
     // Converts a C `timespec` to an `Apollo_Time`.
     // Sources: [@gmoshkin/dotfiles, jai/modules/Process_Info/macos.jai:230]
     timespec_to_apollo :: (ts: Clock_Native_Types.timespec) -> Apollo_Time {
@@ -159,7 +159,7 @@ calendar_failure :: (message: string, time_zone: Time_Zone) -> Calendar_Time {
 #scope_export
 
 #scope_file
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID {
     Clock_Native_Time :: #import "internal/bindings/posix/time";
     Clock_Native_Types :: #import "internal/bindings/posix/types";
 }

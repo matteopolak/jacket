@@ -28,7 +28,7 @@ random_bytes :: (out: [] u8) -> bool {
 
 #if OS == .WINDOWS {
     Windows_Crypto :: #import "internal/bindings/windows-api/crypto";
-} else #if OS == .LINUX || OS == .MACOS {
+} else #if OS == .LINUX || OS == .MACOS || OS == .IOS {
     Posix_System :: #import "internal/bindings/posix/system";
 
     getentropy :: Posix_System.getentropy;

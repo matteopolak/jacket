@@ -80,7 +80,7 @@
 #load "windows-calendar.jai";
 #load "elapsed-time.jai";
 #load "temporary.jai";
-#if OS == .LINUX || OS == .ANDROID || OS == .MACOS #load "filesystem.jai";
+#if OS == .LINUX || OS == .ANDROID || OS == .MACOS || OS == .IOS #load "filesystem.jai";
 #if OS == .WINDOWS #load "filesystem-windows.jai";
 #if OS == .WASM #load "process-wasm.jai";
 #if OS == .WASM #load "filesystem-wasm.jai";

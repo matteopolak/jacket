@@ -125,7 +125,7 @@ set_keepalive :: (s: Socket, keepalive: bool, idle_seconds_before_keepalive: s32
     if !keepalive return true;
 
     if idle_seconds_before_keepalive > 0 {
-        #if OS == .MACOS {
+        #if OS == .MACOS || OS == .IOS {
             option :: TCP_KEEPALIVE;
         } else {
             option :: TCP_KEEPIDLE;

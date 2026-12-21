@@ -64,7 +64,7 @@ regrow_contents :: (contents: *void, size: s64, prefix: s64) -> *void {
 // Whether `contents` is a block that [obtain_contents] made from the malloc region `region`, judged without
 // reading anything that malloc does not own: `region` must be a live malloc block large enough to hold the words
 // before `contents`.
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     is_block_of_region :: (contents: *void, region: *void) -> bool {
         if !c_malloc_zone_from_ptr(region) return false;
 

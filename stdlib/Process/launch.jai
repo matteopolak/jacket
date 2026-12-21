@@ -173,7 +173,7 @@ deinit :: (process: *Process) {
     close_pipe(*process.output);
     close_pipe(*process.error);
     process.pid = 0;
-    #if OS == .MACOS close_fd(*process.kevent_queue);
+    #if OS == .MACOS || OS == .IOS close_fd(*process.kevent_queue);
 }
 
 // Closes one pipe of a process, for instance `process.input` so that a child reading its standard input sees the end of the file
@@ -514,11 +514,11 @@ register_watch :: (pid: Posix_Api_Types.pid_t) -> bool {
 
 // The environment a child starts with when it is given none of its own: this program's own.
 current_environment :: () -> **u8 {
-    #if OS == .MACOS return c_environment_location().*;
+    #if OS == .MACOS || OS == .IOS return c_environment_location().*;
     else return Posix_Api_Files.environ;
 }
 
-#if OS != .MACOS {
+#if OS != .MACOS && OS != .IOS {
     // The program is started by a copy of this one that sets up its descriptors and replaces itself. The copy reports a failure to
     // start through a pipe that closes on `exec`, so `exec` working is the pipe closing with nothing in it. `posix_spawn` could not
     // say: it reports a failed `exec` through memory the child shares with its parent, which an emulator that runs the child as a
@@ -628,7 +628,7 @@ current_environment :: () -> **u8 {
 // Starts the program with the pipes as its standard streams, in `directory` when asked, and returns its id and `0`, or `0` and the
 // error number. Compile-time code runs under an interpreter that answers `posix_spawn` and cannot make a copy of itself.
 spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8, change_directory: bool) -> Posix_Api_Types.pid_t, s32 {
-    #if OS == .MACOS return spawn_by_system(handles, argv, envp, directory, change_directory);
+    #if OS == .MACOS || OS == .IOS return spawn_by_system(handles, argv, envp, directory, change_directory);
     else #if OS == .ANDROID return spawn_by_copy(handles, argv, envp, directory, change_directory);
     else {
         if #compile_time return spawn_by_system(handles, argv, envp, directory, change_directory);
@@ -637,7 +637,7 @@ spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8,
     }
 }
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     libc :: #library,system "c";
     c_environment_location :: () -> ***u8 #foreign libc "_NSGetEnviron";
 }

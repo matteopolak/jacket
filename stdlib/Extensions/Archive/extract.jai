@@ -116,7 +116,7 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
         }
     }
 
-    #if OS == .MACOS || OS == .LINUX {
+    #if OS == .MACOS || OS == .IOS || OS == .LINUX {
         root := Posix_Files.open(temp_c_string(dest_dir), Posix_Files.O_RDONLY | Posix_Files.O_DIRECTORY | Posix_Files.O_NOFOLLOW | Posix_Files.O_CLOEXEC);
         if root < 0 return problem(.IO, "cannot open extraction directory");
 
@@ -176,7 +176,7 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}, strip_co
 }
 
 #scope_module
-#if OS == .MACOS || OS == .LINUX {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX {
     Posix_Files :: #import "internal/bindings/posix/files";
     Posix_Types :: #import "internal/bindings/posix/types";
 

@@ -21,7 +21,7 @@
 // free(err);
 // ```
 
-#assert OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID;
+#assert OS == .WINDOWS || OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID;
 
 #load "arguments.jai";
 #load "run.jai";

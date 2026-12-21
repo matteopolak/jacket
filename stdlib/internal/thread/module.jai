@@ -30,7 +30,7 @@ else #load "synchronization.jai";
     Posix_Api_Types :: #import "internal/bindings/posix/types";
 }
 
-#if OS == .MACOS M :: #import "internal/thread/native-macos";
+#if OS == .MACOS || OS == .IOS M :: #import "internal/thread/native-macos";
 
 Crash :: #import "internal/runtime/crash-report";
 Naming :: #import "internal/thread-naming";

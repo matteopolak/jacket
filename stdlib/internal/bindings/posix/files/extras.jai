@@ -8,11 +8,11 @@
 libc :: #library,system "c"; @native(external)
 #scope_export
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     SYSCALL_MACH_BASE :: 0x1000000;
 }
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     SYSCALL_UNIX_BASE :: 0x2000000;
 }
 

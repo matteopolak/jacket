@@ -72,5 +72,5 @@ vis_update_if_it_has_been_long_enough :: () {
 
 #scope_module
 UPDATE_INTERVAL :: 250_000_000;
-VISUALIZATION_NATIVE :: OS == .MACOS || OS == .LINUX || OS == .WINDOWS;
+VISUALIZATION_NATIVE :: OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .WINDOWS;
 VISUALIZATION_ENABLED :: MEMORY_DEBUGGER && VISUALIZE_MEMORY_DEBUGGER && REPLACEMENT_INTERFACE == Own_Debugger_Interface;

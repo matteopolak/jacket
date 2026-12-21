@@ -48,7 +48,7 @@ c_memmove :: inline (destination: *void, source: *void, count: u64) -> *void #no
 // The malloc zone that owns the block starting at `memory`, or null when no zone does; safe for any address.
 // Interior pointers may be reported as foreign. With [c_malloc_size] this is how a pointer is checked against the
 // C allocator without reading it.
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     c_malloc_zone_from_ptr :: (memory: *void) -> *void #foreign libc "malloc_zone_from_ptr";
 
     // The size of the malloc block starting at `memory`, or 0 when `memory` does not start a live block.
@@ -67,7 +67,7 @@ c_strerror :: (error: s32) -> *u8 #foreign libc "strerror";
 c_getenv :: (name: *u8) -> *u8 #foreign libc "getenv";
 
 // The calling thread's `errno`; read or set it through the pointer.
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     c_errno_address :: () -> *s32 #foreign libc "__error";
 } else #if OS == .ANDROID {
     // Bionic has no `__errno_location`.

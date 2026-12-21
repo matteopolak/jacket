@@ -1,4 +1,4 @@
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS || OS == .WASM {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS || OS == .WASM {
     // Seconds since the first call to this procedure, from the monotonic clock. A quick stopwatch: call it once to start and
     // again to read.
     //

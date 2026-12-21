@@ -105,7 +105,7 @@ get_machinename :: () -> string {
 // ```
 // Sources: [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 2:18:32], [@konnortimmons1297/code_searcher, code_search.jai:465], [@orangelightning219/jai-modules, assimp/generate.jai:22]
 get_path_of_running_executable :: () -> string {
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         required: u32 = 1;
         initial: u8;
 
@@ -166,7 +166,7 @@ get_path_of_running_executable :: () -> string {
 // ```
 // Sources: [@davidcolson/photon, source/async.jai:228], [@kujukuju/jaiparallel, module.jai:10], [@ivo-balbaert/the_way_to_jai, examples/31/31.5_num_threads.jai:5]
 get_number_of_processors :: ($type: Processors.Processor_Kind = .PERFORMANCE_LOGICAL) -> count: s32 {
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         name := "hw.logicalcpu";
 
         #if type == .ALL_PHYSICAL || type == .PERFORMANCE_PHYSICAL name = "hw.physicalcpu";
@@ -269,7 +269,7 @@ temporary_copy :: (source: string) -> string {
     return result;
 }
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     c_executable_path :: (buffer: *u8, size: *u32) -> s32 #foreign libc "_NSGetExecutablePath";
     c_sysctlbyname :: (name: *u8, old: *void, old_size: *u64, new: *void, new_size: u64) -> s32 #foreign libc "sysctlbyname";
 

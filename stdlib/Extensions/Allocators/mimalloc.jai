@@ -1,4 +1,4 @@
-#if OS == .MACOS || OS == .LINUX {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX {
     // Allocates from the calling thread's own heap and may be used from every thread. Memory can be freed from any thread.
     //
     // ```jai,only(linux, macos)

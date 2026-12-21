@@ -203,7 +203,7 @@ to_sockaddr :: (address: Udp_Address) -> sockaddr_in {
     result.sin_port = htons(address.port);
     bits := htonl(address.ip);
 
-    #if OS == .MACOS result.sin_len = size_of(sockaddr_in);
+    #if OS == .MACOS || OS == .IOS result.sin_len = size_of(sockaddr_in);
     #if OS == .WINDOWS result.sin_addr.S_un.S_addr = bits;
     else result.sin_addr.s_addr = bits;
 

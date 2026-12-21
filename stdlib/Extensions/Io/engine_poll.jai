@@ -353,7 +353,7 @@ Timespec :: struct {
 KQ_READ :: -1;
 KQ_WRITE :: -2;
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     EV_ADD :: 0x1;
     EV_ONESHOT :: 0x10;
     EV_ERROR :: 0x4000;

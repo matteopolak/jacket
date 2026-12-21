@@ -42,7 +42,7 @@ Flat_Pool :: struct {
     address_limit: *u8;
 }
 
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS {
     // Reserves `reserve` bytes of address space for the pool (256 MiB by default) and sets it up. No memory is used until `get`
     // touches pages.
     //
@@ -229,4 +229,4 @@ Flat_Pool :: struct {
 #import "Basic";
 Debug_Context :: #import "internal/basic-context";
 
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS Virtual_Memory :: #import "internal/allocation/virtual-memory";
+#if OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID || OS == .WINDOWS Virtual_Memory :: #import "internal/allocation/virtual-memory";

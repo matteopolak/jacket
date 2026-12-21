@@ -564,7 +564,7 @@ canonical_destination :: (path: string) -> string, bool {
 }
 
 stat_timestamp :: (stat: Posix_Api_Files.stat_t) -> Apollo_Time #no_aoc {
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         modified := stat.st_mtimespec;
     } else #if OS == .LINUX || OS == .ANDROID {
         modified := stat.st_mtim;

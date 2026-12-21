@@ -79,7 +79,7 @@ Stack :: struct {
 
     map_stack :: (size: s64, guard: s64) -> *void {
         // MAP_PRIVATE | MAP_ANONYMOUS, not reserving swap (MAP_NORESERVE); Linux also gets MAP_STACK.
-        #if OS == .MACOS flags: s32 = 0x1002 | 0x40;
+        #if OS == .MACOS || OS == .IOS flags: s32 = 0x1002 | 0x40;
         else flags: s32 = 0x22 | 0x4000 | 0x20000;
         base := mmap(null, cast(Length) size, 3, flags, -1, 0);
         if base == cast(*void) -1 return null;
@@ -100,7 +100,7 @@ Stack :: struct {
     discard_pages :: (address: *void, size: s64) {
         // macOS keeps the pages of a madvise range resident until it is short of memory, so a fresh
         // zero-fill mapping goes over the old one instead.
-        #if OS == .MACOS mmap(address, cast(Length) size, 3, 0x1002 | 0x40 | 0x10, -1, 0);
+        #if OS == .MACOS || OS == .IOS mmap(address, cast(Length) size, 3, 0x1002 | 0x40 | 0x10, -1, 0);
         else madvise(address, cast(Length) size, 4); // MADV_DONTNEED
     }
 }

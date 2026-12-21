@@ -238,7 +238,7 @@ protected_write :: (fd: s32, data: *void, count: s64) -> bool, s64 {
 }
 
 #scope_file
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     Posix_Api_Threads :: #import "internal/bindings/posix/threads";
 
     c_pthread_sigmask :: Posix_Api_Threads.pthread_sigmask;

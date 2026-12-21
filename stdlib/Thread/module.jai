@@ -37,7 +37,7 @@
 
 // test: skip_on(.WASM, reason = "Thread has no wasm target (no OS threads)")
 
-#assert OS == .WINDOWS || OS == .MACOS || OS == .LINUX || OS == .ANDROID;
+#assert OS == .WINDOWS || OS == .MACOS || OS == .IOS || OS == .LINUX || OS == .ANDROID;
 
 #load "../internal/thread/module.jai";
 

@@ -1149,7 +1149,7 @@ release_race :: (race: *Connect_Race) {
     release_owned(race, race.allocator);
 }
 
-#if OS == .MACOS UNIX_PATH_MAX :: 104;
+#if OS == .MACOS || OS == .IOS UNIX_PATH_MAX :: 104;
 else UNIX_PATH_MAX :: 108;
 
 // Writes a `sockaddr_un` for `path` into `storage` and returns its length, 0 if the path is
@@ -1164,7 +1164,7 @@ unix_sockaddr :: (path: string, storage: *Sock_Storage) -> u32 {
 
     length := cast(u32) (2 + path.count + 1);
 
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         bytes[0] = cast(u8) length;
         bytes[1] = AF_UNIX;
     } else {
@@ -1352,7 +1352,7 @@ to_sockaddr :: (address: Address, storage: *Sock_Storage) -> u32 {
     bytes := cast(*u8) storage;
 
     if address.family == .IPV4 {
-        #if OS == .MACOS {
+        #if OS == .MACOS || OS == .IOS {
             bytes[0] = SOCKADDR_IN_SIZE;
             bytes[1] = AF_INET;
         } else {
@@ -1367,7 +1367,7 @@ to_sockaddr :: (address: Address, storage: *Sock_Storage) -> u32 {
     }
 
     if address.family == .IPV6 {
-        #if OS == .MACOS {
+        #if OS == .MACOS || OS == .IOS {
             bytes[0] = SOCKADDR_IN6_SIZE;
             bytes[1] = AF_INET6;
         } else {
@@ -1391,7 +1391,7 @@ from_sockaddr :: (storage: *Sock_Storage) -> Address {
     bytes := cast(*u8) storage;
     address: Address;
 
-    #if OS == .MACOS family := bytes[1];
+    #if OS == .MACOS || OS == .IOS family := bytes[1];
     else family := bytes[FAMILY_BYTE];
 
     if family == AF_INET {

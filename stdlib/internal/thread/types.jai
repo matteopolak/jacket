@@ -82,7 +82,7 @@ Condition_Variable :: struct {
     Semaphore :: struct {
         event: Windows_Api.HANDLE;
     }
-} else #if OS == .MACOS {
+} else #if OS == .MACOS || OS == .IOS {
     // A counter threads can wait on; see the Windows variant.
     // Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:302], [@kujukuju/jaiparallel, module.jai:202], [@tsoding/voronoi-browser, voronoi.jai:276]
     Semaphore :: struct {

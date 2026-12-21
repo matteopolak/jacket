@@ -20,7 +20,7 @@ init :: (m: *Mutex, desired_name := "", desired_order: Mutex_Order = -1) {
 
     if !sdk_ok(result, "pthread mutex attribute initialization failed") return;
 
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         recursive :: Posix_Api_Threads.PTHREAD_MUTEX_RECURSIVE;
     } else {
         recursive :: cast(s32) Posix_Api_Threads.PTHREAD_MUTEX.RECURSIVE;
@@ -227,7 +227,7 @@ signal :: (s: *Semaphore) {
 
 #scope_module
 signal_semaphore :: (s: *Semaphore) -> bool {
-    #if OS == .MACOS result := M.semaphore_signal(s.event);
+    #if OS == .MACOS || OS == .IOS result := M.semaphore_signal(s.event);
     else result := Posix_Api_Threads.sem_post(*s.semaphore);
     return sdk_ok(result, "semaphore signal failed");
 }
@@ -246,7 +246,7 @@ signal_semaphore :: (s: *Semaphore) -> bool {
 // - milliseconds: how long to wait at most. 0 only tries; -1 waits as long as it takes.
 // Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:126], [@kujukuju/jaiparallel, module.jai:216], [@tsoding/voronoi-browser, voronoi.jai:189]
 wait_for :: (s: *Semaphore, milliseconds: s32 = -1) -> Wait_For_Result #no_context {
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         deadline: s64;
 
         if milliseconds >= 0 {
@@ -313,7 +313,7 @@ sdk_ok :: (result: s32, message: string) -> bool {
 initialize_semaphore :: (s: *Semaphore, initial_value: s32) -> bool {
     if initial_value < 0 return sdk_ok(-1, "semaphore initial count is negative");
 
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         owner := mach_task_self_;
         event: M.semaphore_t;
         result := M.semaphore_create(owner, *event, M.SYNC_POLICY_FIFO, initial_value);
@@ -331,7 +331,7 @@ initialize_semaphore :: (s: *Semaphore, initial_value: s32) -> bool {
 }
 
 destroy_semaphore :: (s: *Semaphore) -> bool {
-    #if OS == .MACOS {
+    #if OS == .MACOS || OS == .IOS {
         result := M.semaphore_destroy(s.owner, s.event);
         if !sdk_ok(result, "Mach semaphore destruction failed") return false;
         s.event = 0;
@@ -364,7 +364,7 @@ monotonic_milliseconds :: () -> s64, bool #no_context {
 }
 
 #scope_file
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     libc :: #system_library "libc"; @native(external)
     mach_task_self_: M.task_t #elsewhere libc;
 }

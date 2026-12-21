@@ -8,7 +8,7 @@
 libc :: #library,system "c"; @native(external)
 #scope_export
 
-#if OS == .MACOS {
+#if OS == .MACOS || OS == .IOS {
     // What an event is about; the values are the `EVFILT_` constants.
     Kevent_Filter :: enum s16 {
         READ :: -1;
