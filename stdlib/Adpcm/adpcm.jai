@@ -118,10 +118,7 @@ step_table: [89] s32 : .[
 
 // The change to the state index after each 4-bit code.
 // Sources: [@jblow-2015-09-28-livestream-asynchronous-ogg-decompression-adpcm, 1:45:56]
-index_table: [16] s8 : .[
-    -1, -1, -1, -1, 2, 4, 6, 8,
-    -1, -1, -1, -1, 2, 4, 6, 8
-];
+index_table: [16] s8 : .[-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
 
 #scope_file
 

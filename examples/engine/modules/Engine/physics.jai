@@ -632,10 +632,17 @@ create_body :: (service: *Physics_Service, game: *Game, e: Entity, rb: *Rigid_Bo
 
     link := ensure_link(service, id);
     link.* = .{
-        entity = e, generation = id.generation,
-        prev_position = t.position, prev_rotation = t.rotation, position = t.position, rotation = t.rotation,
-        last_position = t.position, last_rotation = t.rotation,
-        body = rb.*, collider = collider, scale = t.scale,
+        entity = e,
+        generation = id.generation,
+        prev_position = t.position,
+        prev_rotation = t.rotation,
+        position = t.position,
+        rotation = t.rotation,
+        last_position = t.position,
+        last_rotation = t.rotation,
+        body = rb.*,
+        collider = collider,
+        scale = t.scale,
     };
 
     rb.handle = pack_body(id);

@@ -785,7 +785,10 @@ tool_group :: () -> Widget_Container {
     t := theme();
 
     return row(.{
-        gap = 2, padding = 3, align = .CENTER, radius = 8,
+        gap = 2,
+        padding = 3,
+        align = .CENTER,
+        radius = 8,
         background = with_alpha(t.surface_overlay, 0.82),
         highlight = with_alpha(t.highlight, 0.6),
         shadow = .{ color = with_alpha(t.shadow, 0.35), blur = 16, offset_y = 4 },

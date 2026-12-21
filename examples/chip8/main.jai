@@ -23,10 +23,14 @@ HELP :: Args.Help(Cli).{
     about = "CHIP-8 and SUPER-CHIP emulator. P pause, N step, R reset, Escape quit.",
     rom = "ROM file (assemble programs with tools/asm)",
     preset = "chip8, schip, or modern (default)",
-    seed = "PCG random seed", cycles_per_frame = "CPU cycles per 60 Hz frame",
-    cycles = "Headless instruction budget", scale = "Integer scale at 128x64",
-    foreground = "Pixel RGB hex", background = "Background RGB hex",
-    no_audio = "Do not open an audio device", smoke = "Headless: print Meow framebuffer digest",
+    seed = "PCG random seed",
+    cycles_per_frame = "CPU cycles per 60 Hz frame",
+    cycles = "Headless instruction budget",
+    scale = "Integer scale at 128x64",
+    foreground = "Pixel RGB hex",
+    background = "Background RGB hex",
+    no_audio = "Do not open an audio device",
+    smoke = "Headless: print Meow framebuffer digest",
     window_frames = "Close after N rendered frames (window smoke)",
 };
 

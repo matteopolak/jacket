@@ -22,8 +22,7 @@ main :: () {
     #assert type_of(invalid_samples) == s32;
 
     class_name: [7] u16 = .[83, 84, 65, 84, 73, 67, 0];
-    window := W.CreateWindowExW(0, class_name.data, null, 0, 0, 0, 64, 64,
-                                null, null, null, null);
+    window := W.CreateWindowExW(0, class_name.data, null, 0, 0, 0, 64, 64, null, null, null, null);
 
     check(window != null);
     defer check(W.DestroyWindow(window) != 0);

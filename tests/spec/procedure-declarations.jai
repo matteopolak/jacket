@@ -39,7 +39,11 @@ single_named :: (n: int) -> (doubled: int) {
     return doubled;
 }
 
-with_default :: (a: int, handle: *void = null, scale := 3,) -> int {
+with_default :: (
+    a: int,
+    handle: *void = null,
+    scale := 3,
+) -> int {
     if handle return a;
 
     return a * scale;

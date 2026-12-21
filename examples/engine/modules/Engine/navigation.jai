@@ -800,8 +800,12 @@ sync_crowd :: (service: *Navigation_Service, game: *Game) {
             feet := t.position - Vec3.{ 0, offset, 0 };
 
             params := Nav.Nav_Agent_Params.{
-                radius = agent.radius, height = agent.height, max_speed = agent.speed, max_acceleration = agent.acceleration,
-                stopping_distance = agent.stopping_distance, avoid = agent.avoidance,
+                radius = agent.radius,
+                height = agent.height,
+                max_speed = agent.speed,
+                max_acceleration = agent.acceleration,
+                stopping_distance = agent.stopping_distance,
+                avoid = agent.avoidance,
             };
             params.filter.cost = service.costs;
             params.filter.allowed = agent.area_mask;

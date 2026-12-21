@@ -514,7 +514,11 @@ editor_ui_timer_drives_frames :: (t: *Test) {
     defer free(*ui);
 
     ed := create_editor(game, *ui, null, .{
-        layout_path = owned_scratch_path(t, "layout.json"), preferences_path = owned_scratch_path(t, "preferences.json"), demo_scene = false, external_mount = true, drive_frames = true,
+        layout_path = owned_scratch_path(t, "layout.json"),
+        preferences_path = owned_scratch_path(t, "preferences.json"),
+        demo_scene = false,
+        external_mount = true,
+        drive_frames = true,
     });
 
     defer close_editor(ed);

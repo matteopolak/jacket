@@ -413,18 +413,28 @@ create_body_2d :: (service: *Physics_2D_Service, e: Entity, rb: *Rigid_Body_2D, 
     };
 
     material := P2.Material2D.{
-        density = rb.density, friction = rb.friction, restitution = rb.restitution,
-        layer = rb.layer, mask = rb.mask, sensor = rb.sensor,
+        density = rb.density,
+        friction = rb.friction,
+        restitution = rb.restitution,
+        layer = rb.layer,
+        mask = rb.mask,
+        sensor = rb.sensor,
     };
 
     id := P2.add_body(service.world, def, to_shape_2d(collider, t.scale), material);
 
     link := ensure_link_2d(service, id);
     link.* = .{
-        entity = e, generation = id.generation,
-        prev_position = truncate(t.position), prev_angle = def.angle, position = truncate(t.position), angle = def.angle,
-        last_position = t.position, last_rotation = t.rotation,
-        body = rb.*, collider = collider,
+        entity = e,
+        generation = id.generation,
+        prev_position = truncate(t.position),
+        prev_angle = def.angle,
+        position = truncate(t.position),
+        angle = def.angle,
+        last_position = t.position,
+        last_rotation = t.rotation,
+        body = rb.*,
+        collider = collider,
     };
 
     rb.handle = pack_body_2d(id);

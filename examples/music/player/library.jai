@@ -108,10 +108,14 @@ collect_track :: (info: *File_Visit_Info, library: *Library) {
 
     defer Audio.close(*reader);
     array_add(*library.tracks, .{
-        path = copy_string(info.full_name), artist = copy_string(reader.artist),
+        path = copy_string(info.full_name),
+        artist = copy_string(reader.artist),
         album = copy_string(reader.album),
         title = copy_string(ifx reader.title.count then reader.title else info.short_name),
-        genre = copy_string(reader.genre), date = copy_string(reader.date), number = copy_string(reader.track),
-        frames = reader.frames, rate = reader.rate,
+        genre = copy_string(reader.genre),
+        date = copy_string(reader.date),
+        number = copy_string(reader.track),
+        frames = reader.frames,
+        rate = reader.rate,
     });
 }
