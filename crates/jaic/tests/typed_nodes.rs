@@ -8,7 +8,9 @@ use jaic::{
 };
 use test_support::compiler::bare_compiler;
 
-fn binary_result_types(source: &str) -> (Vec<String>, usize) {
+/// Calls `visit` with every binary operator node of the instantiated procedure bodies the program
+/// reports, and returns how many source templates were skipped.
+fn for_each_binary(source: &str, mut visit: impl FnMut(&Records, i64)) -> usize {
     let mut compiler = bare_compiler();
 
     compiler.options.keep_expression_types = true;
@@ -23,7 +25,6 @@ fn binary_result_types(source: &str) -> (Vec<String>, usize) {
         messages.push(message);
     }
 
-    let mut results = Vec::new();
     let mut templates = 0;
 
     for message in messages {
@@ -63,23 +64,45 @@ fn binary_result_types(source: &str) -> (Vec<String>, usize) {
                     continue;
                 }
 
-                let Some(FieldRef::Ref(ty)) = records.field(node, "type") else {
-                    panic!(
-                        "checked binary has no result descriptor: {:?}",
-                        records.get(node)
-                    )
-                };
-                let Some(FieldRef::Str(name)) = records.field(ty, "__builtin") else {
-                    panic!("missing builtin name")
-                };
-
-                results.push(String::from_utf8_lossy(name).into_owned());
+                visit(&records, node);
             }
         }
     }
 
+    templates
+}
+
+fn binary_result_types(source: &str) -> (Vec<String>, usize) {
+    let mut results = Vec::new();
+    let templates = for_each_binary(source, |records, node| {
+        let Some(FieldRef::Ref(ty)) = records.field(node, "type") else {
+            panic!(
+                "checked binary has no result descriptor: {:?}",
+                records.get(node)
+            )
+        };
+        let Some(FieldRef::Str(name)) = records.field(ty, "__builtin") else {
+            panic!("missing builtin name")
+        };
+
+        results.push(String::from_utf8_lossy(name).into_owned());
+    });
+
     results.sort();
     (results, templates)
+}
+
+/// How many binary operator nodes the program's bodies report without a type.
+fn untyped_binary_operators(source: &str) -> usize {
+    let mut untyped = 0;
+
+    for_each_binary(source, |records, node| {
+        if !matches!(records.field(node, "type"), Some(FieldRef::Ref(ty)) if ty != 0) {
+            untyped += 1;
+        }
+    });
+
+    untyped
 }
 
 #[test]
@@ -147,4 +170,18 @@ fn invalid_local_expression_still_reports_original_type_error() {
         "{}",
         error.render(&compiler.src.sources)
     );
+}
+
+#[test]
+fn a_procedure_named_through_a_scope_has_its_type_as_an_argument() {
+    let untyped = untyped_binary_operators(
+        r#"
+Namespace :: struct { work :: () {} }
+take :: (p: () -> ()) {}
+#program_export "entry"
+main :: () { take(Namespace.work); }
+"#,
+    );
+
+    assert_eq!(untyped, 0);
 }

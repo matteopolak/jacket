@@ -73,6 +73,36 @@ fn implicit_then_expr(cond: &ast::Expr) -> Option<&ast::Expr> {
 const EXPR_POLL_INTERVAL: u8 = 63;
 
 impl Compiler {
+    /// The type an expression that checked to `op` has for typed code: a name that stands for one
+    /// procedure, not a polymorphic one, has that procedure's type, as the callee of a call does.
+    fn expression_type(&mut self, f: &FnCtx, op: &Operand, span: crate::source::Span) -> TypeId {
+        let ty = op.ty();
+
+        if ty != TypeId::COMPILE_TIME {
+            return ty;
+        }
+
+        let Operand::Procs(procs) = op else {
+            return ty;
+        };
+        let [procedure] = procs.as_slice() else {
+            return ty;
+        };
+
+        if self.proc(*procedure).is_poly
+            || !self.expression_types_wanted(crate::sema::code_export::Expression {
+                code: f.expression_code,
+                proc: f.proc,
+                scope: f.expression_scope,
+                type_only: f.type_only,
+            })
+        {
+            return ty;
+        }
+
+        self.proc_type(*procedure, span).unwrap_or(ty)
+    }
+
     /// A procedure name casts like the procedure value it denotes, and has that value's type as
     /// an expression (`cast(*void) Module.procedure`).
     fn cast_procedure_operand(
@@ -156,7 +186,9 @@ impl Compiler {
         }
 
         if let Ok(op) = &result {
-            self.record_expression_type(f, expr.span, op.ty(), false);
+            let ty = self.expression_type(f, op, expr.span);
+
+            self.record_expression_type(f, expr.span, ty, false);
         }
 
         f.lifetime_metadata_base = metadata_base;

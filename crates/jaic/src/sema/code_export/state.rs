@@ -247,6 +247,17 @@ impl crate::sema::Compiler {
         );
     }
 
+    /// Whether the type of an expression held as `at` says is kept. Only code export reads these
+    /// types: a code tree being exported always records, a procedure body or constant only when
+    /// compile-time code can ask for typed trees.
+    pub(in crate::sema) fn expression_types_wanted(&self, at: Expression) -> bool {
+        (at.code.is_some()
+            || (!at.type_only
+                && (self.options.keep_expression_types()
+                    || self.src.sources.may_export_typed_code())))
+            && !self.ed.sketching()
+    }
+
     /// `record_expression_type` for an expression a function context would hold as `at` says,
     /// when none is built because the answer is known without one.
     pub(in crate::sema) fn record_expression_type_in(
@@ -256,15 +267,7 @@ impl crate::sema::Compiler {
         ty: TypeId,
         refine: bool,
     ) {
-        // Only code export reads these types: a code tree being exported always records,
-        // a procedure body or constant only when compile-time code can ask for typed trees.
-        if (at.code.is_none()
-            && (at.type_only
-                || !(self.options.keep_expression_types()
-                    || self.src.sources.may_export_typed_code())))
-            || self.ed.sketching()
-            || ty == TypeId::COMPILE_TIME
-        {
+        if !self.expression_types_wanted(at) || ty == TypeId::COMPILE_TIME {
             return;
         }
 
