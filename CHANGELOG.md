@@ -2,31 +2,31 @@
 
 ## [Unreleased]
 
-Incremental builds in plain folders.
+Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor example and incremental builds in plain folders.
 
 ### Added
 
 #### Standard library
 
 - `Extensions/UI` and its tests compile for Android; `run_app`, native menus and the clipboard stay desktop only.
-- `pl_mpeg` binds the pl_mpeg MPEG-1 video and MP2 audio decoder, generated from its header.
+- `pl_mpeg` binds the MPEG-1 video and MP2 audio decoder.
 - The `Http` client decodes `gzip` and `deflate` transfer codings and reports one it cannot decode as a `.DECODE` error.
 - `Extensions/iOS_App` starts a UIKit app with a Metal layer; on iOS `print` also writes to the unified log.
+- `POSIX`, `Thread`, `File` and `Time` compile for iOS.
 - The `Http` server decodes `gzip, chunked` and `deflate, chunked` request bodies and answers 501 for other codings.
 - `Extensions/UI` has `suggest_list`: kind icons, matched letters, details and a documentation panel.
-- `Extensions/UI` has a type scale, semibold text (`Text_Options.weight`) and strong, secondary and accent-wash colours, so the editor reads in levels.
-
-- `Extensions/UI` has `empty_state` and `empty_note`: a muted title above clickable, keyboard-reachable action rows with shortcuts.
-- `Android/GLES` has the OpenGL ES 2 entry points, generated from the NDK's headers.
+- `Extensions/UI` has a type scale, semibold text (`Text_Options.weight`) and emphasis colours for the editor.
+- `Extensions/UI` has `empty_state` and `empty_note`: a muted title above clickable, keyboard-reachable action rows.
+- `Android/GLES` has the OpenGL ES 2 entry points.
 - `Extensions/UI` has `tree_view` and `tab_strip`.
 - `Extensions/UI` `tree_view` rows can hold a name being typed (`Tree_Item.edit`), with an inline error.
 - `Extensions/UI` labels can wrap (`Text_Options.wrap_width`), and the editor's hover popups wrap long messages.
 - The `Extensions/UI` text editor has scrollbars that fade, drag and page, with ticks for diagnostics.
 - `Extensions/Desktop` has `wait_for_events`, which sleeps until an event or a timeout on macOS, Windows and Linux.
+- `Extensions/Desktop` has `watch_pointer`: on macOS and Linux, an idle program wakes on pointer movement.
 - `Extensions/UI` docks can draw panes as rounded panels (`dock_panels`, `dock_surface`) in new theme roles; `mix_color` is public.
-- `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
-- `Extensions/Terminal` follows `CSI Ps SP q` for the cursor shape and blink; `terminal_view` draws a blinking block.
 - `Extensions/Terminal` is a terminal emulator without a window; `Extensions/UI` has `terminal_view` to show a session.
+- `Extensions/Terminal` follows `CSI Ps SP q` for the cursor shape and blink; `terminal_view` draws a blinking block.
 - macOS programs built on `Extensions/UI` have an application menu with About, Hide and Quit (Cmd+Q).
 - `Extensions/UI` docks can hide a lone pane's tab header (`dock_hide_header`), and `dock_move` opens a closed pane.
 - `Extensions/UI` has `editor_theme`, `small_size` and `caption_size`: the scaled theme and text sizes the editors use.
@@ -37,21 +37,24 @@ Incremental builds in plain folders.
 - `Extensions/File` has `trash`, which moves a file or folder to the user's trash on macOS and Linux.
 - `Extensions/UI` has `command_palette`, tree rows with icons and chevrons (`List_Item_Options.icon`, `disclosure`), `file_icon` and `icon_tint`.
 - `Extensions/UI` has `caret_popup` and `Text_Edit.caret_rect`, for popups that hang from the caret.
-- `Theme.panel_outline` is the thin border of docked panels, and the bundled themes put the window and editor on one colour.
+- `Theme.panel_outline` is the border of docked panels; bundled themes share one window and editor colour.
 - `Extensions/UI` has `text_offset_at` and `text_range_rect`, to find the text under the pointer and where a range is drawn.
 - `Extensions/UI` text views can share one text with `share_text`, and `Text_Buffer` has `watch_changes` and `moved_offset`.
 - `tab_strip` tabs drag to reorder or move between strips with `Tab_Strip_Model.drop`; `drop_target` takes a `Drop_Mark`.
 - `Extensions/UI` has `Split_Tree` and `split_view`: nested splits that keep their ratio on resize and save as JSON.
 - `Drop_Mark.ZONES`, `Drop_Zone` and `drop_zone_in` mark and read the middle and four edges of a drop target.
-- `Extensions/UI` has `stepped_zoom` and `zoom_after_key`: the zoom steps and the Cmd or Ctrl with `+`, `-`, `0` shortcuts.
+- `Extensions/UI` has `stepped_zoom` and `zoom_after_key` for the Cmd or Ctrl with `+`, `-`, `0` zoom shortcuts.
+- `Extensions/Allocators` has a mimalloc binding.
+- `Extensions/WebGPU` has `Frame_Queue` and `webgpu_surface_step` to pace frames while a window resizes or minimises.
 
 #### Tools and editors
 
 - `jaifmt` puts a list with a trailing comma on one line per item, and joins one without it. (#114, @sstadick)
 - The docs site and the wiki have a Specification section: language rules by topic, with keyword, directive and operator indexes.
+- Every docs page shows its place as a breadcrumb above its title.
 - `jacket doc` sites get a working playground with no setup: the release archive holds the compiler. `--no-playground` skips it.
 - `-os ios` builds for iPhone, iPad and the simulator, and `jacket build --target ios-simulator` or `--target ios` makes an `.app`.
-- The Jacket editor example's completion list has kind icons and a documentation panel, and types on in the text.
+- The Jacket editor example's completion list has kind icons and a documentation panel.
 - Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.
 - The Jacket editor example and the engine editor switch between bundled colour themes at once.
 - The engine editor remembers the bundled theme chosen in its theme pane.
@@ -59,10 +62,13 @@ Incremental builds in plain folders.
 - The Jacket editor example has an integrated terminal panel.
 - Docks with panels draw a group's tab row above its rounded panel, on the window.
 - The Jacket editor example looks like the engine editor: docked panes, activity bar, file icons, command palette, context menus.
+- The Jacket editor example types new file, folder and rename names in its tree, and shows the Jai logo.
 - `jacket build` and `jacket run` keep the incremental cache in folders without a jacket.toml, beside the entry file.
+- `jacket build` summary groups rows by what was built and names the linker and the programs a build script ran.
+- Lints that check one statement at a time also run on code before a compile failure.
 - The language server adds and replaces procedures in the compile it keeps, also in programs a build script made.
 - Undoing a paste in the language server drops the declaration from the kept compile, as pasting added it.
-- A paste in the language server costs a fifth of what it did: help, settings and unreached files are kept.
+- A paste in the language server no longer rechecks help, settings and unreached files.
 - Tools built from a checkout find its `stdlib/` without `JAIC_STDLIB`.
 - The Jacket editor example draws its panes as rounded panels and its sidebar header shows the folder's name.
 - The Jacket editor example shows hover text and completions as popups at the caret.
@@ -79,6 +85,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
 - `MojoShader` has no HLSL compiler, assembler or preprocessor: `MOJOSHADER_compile`, `_assemble`, `_preprocess` and `_parseAst` are gone.
 
 ### Fixed
@@ -101,7 +108,6 @@ Incremental builds in plain folders.
 - `Android/EGL` takes the window type of `Android`, so `egl_create_context` accepts the app's window.
 - A bordered, clipping `Extensions/UI` node draws its border over its children; `begin_panel` makes a docked-style panel.
 - An `Extensions/UI` window sets its mouse cursor again on regaining focus, so macOS no longer keeps the arrow over text.
-- `Extensions/Desktop` has `watch_pointer`; on macOS and Linux an idle `Extensions/UI` program is woken by the pointer, not by polling it.
 - An idle `Extensions/UI` program on macOS sleeps until an event or timer, and a quiet `terminal_view` is polled less.
 - A mouse wheel notch scrolls three rows of a `virtual_list` or `tree_view` whose rows are measured.
 - `scroll` containers and `virtual_list` have the editor's scrollbar: it fades, drags and pages.
@@ -133,6 +139,7 @@ Incremental builds in plain folders.
 - A `compiler_report` in a `#run` is an error on the `#run`, with the call as a note.
 - The language server shows the warnings, notes and continuable errors a `#run` reports with `compiler_report` at the place they name.
 - Hovering `#run,flag` shows the directive, and hovering `#char` shows its literal and value.
+- Language server edits give the same errors, hovers and lints as a fresh check of the program.
 
 ## [0.47.0] - 2026-12-19
 
