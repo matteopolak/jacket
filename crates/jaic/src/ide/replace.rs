@@ -391,6 +391,31 @@ impl Compiler {
             .map(|(id, _)| crate::ide::Owner::Callees(id))
     }
 
+    /// The owner of what is recorded for a call in the header of a procedure (a `#modify` block, a
+    /// default argument): the procedure's, taken back with the calls of a body that no check has
+    /// run when a declaration they looked up changes. `None` when `start..end` of `file` is not
+    /// in a header.
+    pub(super) fn ide_header_containing(
+        &self,
+        file: crate::source::FileId,
+        start: u32,
+        end: u32,
+    ) -> Option<crate::ide::Owner> {
+        self.pr
+            .iter()
+            .filter(|(id, p)| {
+                p.span.file == file
+                    && p.span.start <= start
+                    && end <= p.span.end
+                    && p.lit
+                        .body_span()
+                        .is_none_or(|b| !(b.start <= start && end <= b.end))
+                    && !self.ed.facts().is_some_and(|facts| facts.gone.contains(id))
+            })
+            .min_by_key(|(id, p)| (p.span.end - p.span.start, id.0))
+            .map(|(id, _)| crate::ide::Owner::Callees(id))
+    }
+
     /// The body of `id` was checked, and either passed or failed in a way the editor check
     /// recorded (it is checked again as a whole when something asks).
     pub(super) fn body_was_checked(&self, id: ProcId) -> bool {

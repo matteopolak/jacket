@@ -31,6 +31,7 @@ Facts are recorded by the unit of checking that is running (`Owner`). `Recorder:
 | `PolyStruct(ps)` | creating an instance in `instantiate_struct` | binding the instance's parameters |
 | `Sketch(proc)` | `ide_sketch_polymorphs` | the stand-in check of a polymorphic procedure no call instantiated |
 | `Directive(d)` | `ide_in_directive`: a conditional, `#insert` or `using` item of a scope as it expands, an unnamed import as it resolves, a top-level `#run` or `#assert` | what a check made once as the program loads read. An edit does not make these checks again: when it makes again a name one of them looked up (or the entity of a named import does), the program is checked (`DeclarationRefused::ReadByDirective`), as when it makes again a name the layout of the `Context` read |
+| `Callees(proc)` | `ide_call_target_at`, for a call in a body no check ran or in a procedure's header (a `#modify` block, a default argument) | what resolving the callees the editor asked about recorded. A declaration they looked up that changes takes it back, and they are asked about again |
 | `Audit` | `ide_check_all` | what the audit reaches outside any other frame |
 
 Checking a body again declares its constants and writes its lambdas again, as new entities and procedures. `Compiler::ide_recheck_body` takes back the facts of the old ones (`Owner::Entity` of the constants, the lambdas' bodies and signatures, marked `gone`) and the next `ide_drop_unused` takes back the instances only they used.

@@ -730,3 +730,30 @@ fn a_for_expansion_written_over_and_a_constant_added_leave_the_loops_tokens() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `tests/lsp/audit/child-output-modify`, seed 1:
+/// a constant added and two declarations taken away leave a name the program uses colored as a
+/// variable where a fresh server colors it as a function.
+#[test]
+fn removing_declarations_after_a_constant_was_added_leaves_the_tokens() {
+    let difference = replay_with(
+        "tests/lsp/audit/child-output-modify/input.jai",
+        vec![
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((0, 0), (0, 0), "zz_10_1 :: 2;\n")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((16, 0), (20, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((1, 0), (4, 0), "")],
+            }),
+        ],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}

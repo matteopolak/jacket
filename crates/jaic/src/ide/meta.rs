@@ -395,6 +395,7 @@ impl Compiler {
             .or_else(|| {
                 self.ide_unchecked_body_containing(file, callee.span.start, callee.span.end)
             })
+            .or_else(|| self.ide_header_containing(file, callee.span.start, callee.span.end))
             .unwrap_or(crate::ide::Owner::Top);
         let frame = self.ed.enter(owner);
         let operand = self.check_expr_no_emit(scope, callee);
