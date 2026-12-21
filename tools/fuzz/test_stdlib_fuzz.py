@@ -47,11 +47,26 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(report.skipped, ['x takes a pointer'])
 
 
+class ReplayTests(unittest.TestCase):
+    def test_a_replay_that_hangs_reports_no_exit_code(self):
+        code, _, err = sf.replay_artifact(['sh', '-c', 'echo CASE A.f; exec sleep 5'], {}, Path('.'), 0.3)
+        self.assertIsNone(code)
+        self.assertEqual(sf.signature_of(code, err), 'timeout')
+
+    def test_a_replay_that_ends_reports_its_output(self):
+        done = sf.replay_artifact(['sh', '-c', 'echo out; echo err >&2; exit 3'], {}, Path('.'), 5)
+        self.assertEqual(done, (3, 'out\n', 'err\n'))
+
+
 class EngineLogTests(unittest.TestCase):
     def test_the_lines_that_report_a_stop_are_kept(self):
         log = 'INFO: x\n==1== ERROR: libFuzzer: deadly signal\n#5: cov: 1 ft: 2 corp: 3\nSUMMARY: libFuzzer: deadly signal\n'
         self.assertEqual(sf.engine_errors(log), ['==1== ERROR: libFuzzer: deadly signal', 'SUMMARY: libFuzzer: deadly signal'])
         self.assertEqual(sf.engine_errors('#1: cov: 1\n'), [])
+
+    def test_the_frames_of_a_sanitizer_report_are_kept(self):
+        log = '==1==ERROR: AddressSanitizer: SEGV on unknown address 0x0\n    #0 0x55 in fuzzer::GlobalEnv::RunOneMergeJob(fuzzer::FuzzJob*) f.cpp:1\n    #1 0x56 in main\nnoise\n'
+        self.assertEqual(len(sf.engine_errors(log)), 3)
 
 
 class TargetsTests(unittest.TestCase):

@@ -373,9 +373,11 @@ def engine_signature(stderr: str) -> str:
 
 
 def engine_errors(log: str) -> list[str]:
-    """The lines of a libFuzzer log that report a stop: errors, runtime errors, sanitizer summaries and exits."""
+    """The lines of a libFuzzer log that report a stop: errors, runtime errors, sanitizer summaries,
+    exits and the stack frames of a sanitizer report (what shows which code died)."""
     keys = ('ERROR:', 'runtime error', 'SUMMARY:', 'exiting', 'ALARM', 'deadly signal')
-    return [line for line in log.splitlines() if any(key in line for key in keys)][-20:]
+    frame = re.compile(r'^\s*#\d+ 0x[0-9a-f]+ ')
+    return [line for line in log.splitlines() if frame.match(line) or any(key in line for key in keys)][-40:]
 
 
 def build_engine(runner: Runner, module: str, harness: Path, opt: str) -> Path | None:
@@ -389,6 +391,16 @@ def build_engine(runner: Runner, module: str, harness: Path, opt: str) -> Path |
         print(f'engine build for {module} failed:\n{err or out}', file=sys.stderr)
         return None
     return binary
+
+
+def replay_artifact(command: list[str], env: dict, cwd: Path, timeout: float) -> tuple[int | None, str, str]:
+    """Run the engine binary on one stored input: (exit code, stdout, stderr). The code is None when
+    the replay does not end within `timeout` seconds; the output is what it printed until then."""
+    try:
+        done = subprocess.run(command, capture_output=True, env=env, cwd=cwd, timeout=timeout)
+    except subprocess.TimeoutExpired as hung:
+        return None, (hung.stdout or b'').decode('utf-8', 'replace'), (hung.stderr or b'').decode('utf-8', 'replace')
+    return done.returncode, done.stdout.decode('utf-8', 'replace'), done.stderr.decode('utf-8', 'replace')
 
 
 def engine_module(runner: Runner, module: str) -> Report:
@@ -430,14 +442,13 @@ def engine_module(runner: Runner, module: str) -> Report:
     for crash in sorted(set(artifacts.iterdir()) - before):
         if not crash.name.startswith(('crash-', 'timeout-', 'oom-', 'leak-')):
             continue
-        repro = subprocess.run(runner.sandbox.wrap([str(binary), '--trace', *only, str(crash)]) if runner.sandbox
-                               else [str(binary), '--trace', *only, str(crash)],
-                               capture_output=True, env=env, cwd=runner.scratch, timeout=args.timeout + 30)
-        text = repro.stderr.decode('utf-8', 'replace')
-        cases = re.findall(r'^CASE (\S+)', repro.stdout.decode('utf-8', 'replace'), re.M)
+        command = [str(binary), '--trace', *only, str(crash)]
+        returncode, stdout, text = replay_artifact(runner.sandbox.wrap(command) if runner.sandbox else command,
+                                                   env, runner.scratch, args.timeout + 30)
+        cases = re.findall(r'^CASE (\S+)', stdout, re.M)
         proc = cases[-1] if cases else '?'
-        signature = engine_signature(text)
-        if signature == 'unknown crash' and repro.returncode == 0:
+        signature = 'timeout' if returncode is None else engine_signature(text)
+        if signature == 'unknown crash' and returncode == 0:
             # The engine died with the artifact's input (the empty one when no input was running)
             # and the input runs clean alone: what stopped the engine is in its own log.
             signature = 'artifact runs clean alone'
