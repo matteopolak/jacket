@@ -39,9 +39,8 @@ fn cold_and_warm_place_functions_alike(backend: &str) {
             );
             test_support::toolchain::function_symbols(&exe)
         };
-        let (Some(cold), Some(warm)) = (build("cold"), build("warm")) else {
-            return;
-        };
+        let cold = build("cold");
+        let warm = build("warm");
 
         assert!(cold.len() > 10, "{program}: {cold:?}");
         assert_eq!(cold, warm, "{program}");

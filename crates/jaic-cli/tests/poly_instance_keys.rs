@@ -3,10 +3,19 @@
 //! a build that takes kept bodies from `-cache` hands out in another order than the build that
 //! kept them.
 
-/// The functions the executable `exe` defines, sorted by name; `None` where the host's
-/// executables have no symbol table to read them from.
+/// The functions the executable `exe` defines, sorted by name; `None` on Windows, where the
+/// `.pdb` names a function by its source name and the executable keeps no linker symbol names,
+/// which carry the instance keys these tests read.
 fn defined(exe: &std::path::Path) -> Option<Vec<String>> {
-    let mut names: Vec<String> = test_support::toolchain::function_symbols(exe)?
+    if cfg!(windows) {
+        test_support::toolchain::skip(
+            "a Windows executable keeps source names, not the linker symbols that hold instance keys",
+        );
+
+        return None;
+    }
+
+    let mut names: Vec<String> = test_support::toolchain::function_symbols(exe)
         .into_iter()
         .map(|name| {
             // Mach-O puts an underscore before every C symbol.

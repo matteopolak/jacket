@@ -578,18 +578,32 @@ pub fn llvm_tool(name: &str) -> Result<PathBuf, String> {
 }
 
 /// The functions the executable `exe` defines, by address, as the symbol table spells their
-/// names (with Mach-O's leading underscore). `None` (after a note) on Windows, whose executables
-/// have no symbol table: the linker keeps only the public names, in the `.pdb`, and the internal
-/// functions a test asks about have none.
+/// names (with Mach-O's leading underscore). A Windows executable has no symbol table, so its
+/// functions come from the procedure records of the `.pdb` beside it (`exe` built with debug
+/// information, which is the default).
 ///
 /// # Panics
-/// When the LLVM tool that lists them is not installed or cannot read `exe`.
+/// When the LLVM tool that lists them is not installed or cannot read `exe` (on Windows, its
+/// `.pdb`).
 #[must_use]
-pub fn function_symbols(exe: &Path) -> Option<Vec<String>> {
+pub fn function_symbols(exe: &Path) -> Vec<String> {
     if cfg!(windows) {
-        skip("a Windows executable has no symbol table to list its internal functions from");
+        let pdbutil = llvm_tool("llvm-pdbutil").unwrap_or_else(|e| panic!("{e}"));
+        let pdb = exe.with_extension("pdb");
+        let dump = Command::new(&pdbutil)
+            .args(["dump", "--symbols"])
+            .arg(&pdb)
+            .output()
+            .expect("llvm-pdbutil runs");
 
-        return None;
+        assert!(
+            dump.status.success(),
+            "llvm-pdbutil cannot read {}: {}",
+            pdb.display(),
+            String::from_utf8_lossy(&dump.stderr)
+        );
+
+        return pdb_function_names(&String::from_utf8_lossy(&dump.stdout));
     }
 
     let nm = llvm_tool("llvm-nm").unwrap_or_else(|e| panic!("{e}"));
@@ -599,17 +613,52 @@ pub fn function_symbols(exe: &Path) -> Option<Vec<String>> {
         .output()
         .expect("llvm-nm runs");
 
-    Some(
-        String::from_utf8_lossy(&listed.stdout)
-            .lines()
-            .filter_map(
-                |line| match line.split_whitespace().collect::<Vec<_>>()[..] {
-                    [_, "t" | "T", name] => Some(name.to_string()),
-                    _ => None,
-                },
+    String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .filter_map(
+            |line| match line.split_whitespace().collect::<Vec<_>>()[..] {
+                [_, "t" | "T", name] => Some(name.to_string()),
+                _ => None,
+            },
+        )
+        .collect()
+}
+
+/// The procedures in the output of `llvm-pdbutil dump --symbols`, by address.
+///
+/// Each is an `S_GPROC32` or `S_LPROC32` record with the function's name between backticks, and
+/// `addr = SEGMENT:OFFSET` on the line after it.
+fn pdb_function_names(dump: &str) -> Vec<String> {
+    let mut found: Vec<(u32, u32, String)> = Vec::new();
+    let mut pending: Option<String> = None;
+
+    for line in dump.lines() {
+        if let Some((_, record)) = line.split_once("| ")
+            && (record.starts_with("S_GPROC32 ") || record.starts_with("S_LPROC32 "))
+        {
+            pending = record
+                .split_once('`')
+                .and_then(|(_, rest)| rest.rsplit_once('`'))
+                .map(|(name, _)| name.to_string());
+
+            continue;
+        }
+
+        if let Some(name) = pending.take_if(|_| line.contains("addr = "))
+            && let Some((_, rest)) = line.split_once("addr = ")
+            && let Some((segment, rest)) = rest.split_once(':')
+            && let (Ok(segment), Some(offset)) = (
+                u32::from_str_radix(segment, 16),
+                rest.split(|c: char| !c.is_ascii_hexdigit()).next(),
             )
-            .collect(),
-    )
+            && let Ok(offset) = u32::from_str_radix(offset, 16)
+        {
+            found.push((segment, offset, name));
+        }
+    }
+
+    found.sort();
+    found.into_iter().map(|(_, _, name)| name).collect()
 }
 
 /// `wasm-ld`, the linker for WebAssembly objects.
@@ -680,6 +729,27 @@ pub fn node() -> Option<Command> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_functions_of_a_pdb_are_listed_by_address() {
+        let dump = "\
+  Mod 0000 | `C:\\work\\a.exe.o`:
+       4 | S_OBJNAME [size = 12] sig=0, ``
+      64 | S_LPROC32 [size = 68] `second`
+           parent = 0, end = 272, addr = 0001:0592, code size = 56
+     164 | S_LOCAL [size = 20] `builder`
+           type=0x1003 (String_Builder*), flags = param
+     276 | S_GPROC32 [size = 60] `first#1.2`
+           parent = 0, end = 368, addr = 0001:00ff, code size = 56
+     400 | S_LPROC32 [size = 60] `other_segment`
+           parent = 0, end = 368, addr = 0002:0000, code size = 56
+";
+
+        assert_eq!(
+            pdb_function_names(dump),
+            ["first#1.2", "second", "other_segment"]
+        );
+    }
 
     #[test]
     fn building_a_binary_that_is_current_leaves_it_as_it_was() {
