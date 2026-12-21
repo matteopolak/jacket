@@ -285,13 +285,9 @@ Extensions/SDL3 ios-arm64: Extensions/SDL3/module.jai: #assert failed: Extension
 Extensions/SDL3 wasm: Extensions/SDL3/module.jai: #assert failed: SDL3 supports x64 and arm64 release targets
 Extensions/Terminal ios-arm64: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
 Extensions/Tls wasm: Extensions/Tls/module.jai: #assert failed: Extensions/Tls runs on fibers over Io, and WebAssembly has neither
-Extensions/UI android-arm64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
-Extensions/UI android-x64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
-Extensions/UI ios-arm64: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows on macOS, Windows and Linux
+Extensions/UI ios-arm64: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
 Extensions/UI wasm: Extensions/UI/module.jai: #assert failed: Extensions/UI needs a native window and GPU, and has no WebAssembly backend yet
 Extensions/Web wasm: Extensions/Web/module.jai: #assert failed: Extensions/Web writes pages from worker threads, and WebAssembly has none
-Extensions/WebGPU android-arm64: Extensions/WebGPU/module.jai: module `Window_Creation` has no exported member `get_dimensions`
-Extensions/WebGPU android-x64: Extensions/WebGPU/module.jai: module `Window_Creation` has no exported member `get_dimensions`
 Extensions/WebGPU ios-arm64: Window_Type/module.jai: #assert failed: Window_Type has no native handle for this target
 Extensions/iOS_App android-arm64: Extensions/iOS_App/module.jai: #assert failed: Extensions/iOS_App builds only for iOS
 Extensions/iOS_App android-x64: Extensions/iOS_App/module.jai: #assert failed: Extensions/iOS_App builds only for iOS
