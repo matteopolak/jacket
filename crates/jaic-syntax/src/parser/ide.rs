@@ -692,12 +692,11 @@ impl ParseReuse {
         let key = (path.to_path_buf(), file, platform);
 
         if self.kept.get(&key).is_none_or(|kept| kept.used != compile) {
-            let text = crate::placement::long_lived(|| std::sync::Arc::<str>::from(&**text));
-
+            // The text was read long-lived (`read_source`): shared, not copied.
             self.kept.insert(
                 key,
                 KeptParse {
-                    text,
+                    text: text.clone(),
                     parse: parse.clone(),
                     used: compile,
                 },
