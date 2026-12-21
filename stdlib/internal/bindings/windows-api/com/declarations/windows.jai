@@ -662,7 +662,6 @@ DllGetClassObject :: (rclsid: *IID, riid: *IID, ppv: *LPVOID) -> HRESULT #c_call
 DllCanUnloadNow :: () -> HRESULT #c_call #foreign oleaut32;
 CoTaskMemAlloc :: (cb: SIZE_T) -> LPVOID #c_call #foreign ole32;
 CoTaskMemRealloc :: (pv: LPVOID = null, cb: SIZE_T) -> LPVOID #c_call #foreign ole32;
-CoTaskMemFree :: (pv: LPVOID = null) -> void #c_call #foreign ole32;
 
 using tagCOINIT :: enum u32 {
     COINIT_APARTMENTTHREADED :: cast(u32) (2);
@@ -2747,7 +2746,6 @@ GetDefaultUserProfileDirectoryW :: (lpProfileDir: LPWSTR = null, lpcchSize: LPDW
 GetAllUsersProfileDirectoryA :: (lpProfileDir: LPSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
 GetAllUsersProfileDirectoryW :: (lpProfileDir: LPWSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
 GetUserProfileDirectoryA :: (hToken: HANDLE, lpProfileDir: LPSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
-GetUserProfileDirectoryW :: (hToken: HANDLE, lpProfileDir: LPWSTR = null, lpcchSize: LPDWORD) -> WINBOOL #c_call #foreign userenv;
 CreateEnvironmentBlock :: (lpEnvironment: *LPVOID, hToken: HANDLE = null, bInherit: WINBOOL) -> WINBOOL #c_call #foreign userenv;
 DestroyEnvironmentBlock :: (lpEnvironment: LPVOID) -> WINBOOL #c_call #foreign userenv;
 ExpandEnvironmentStringsForUserA :: (hToken: HANDLE = null, lpSrc: LPCSTR, lpDest: LPSTR, dwSize: u32) -> WINBOOL #c_call #foreign userenv;

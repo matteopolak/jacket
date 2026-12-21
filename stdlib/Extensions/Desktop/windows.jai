@@ -246,9 +246,9 @@ W :: #import "internal/bindings/windows-api/user";
 Native_Fields :: #import "internal/input/native-fields";
 Text :: #import "internal/files/windows-text";
 
-Windows_Com :: #import "internal/bindings/windows-api/com";
+Windows_Profile :: #import "internal/bindings/windows-api/profile";
 
-win_free_task :: Windows_Com.CoTaskMemFree;
+win_free_task :: Windows_Profile.CoTaskMemFree;
 
 // The folder browser's callback: when the dialog opens, select the folder `data` points to (UTF-16, zero ended).
 select_start_folder :: (window: W.HWND, message: u32, parameter: W.LPARAM, data: W.LPARAM) -> s32 #c_call {

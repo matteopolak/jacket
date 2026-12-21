@@ -270,11 +270,11 @@ ERROR_BUFFER_OVERFLOW :: 111;
 Windows_Api :: #import "internal/bindings/windows-api/kernel";
 Text :: #import "internal/files/windows-text";
 
-Windows_Api_Com :: #import "internal/bindings/windows-api/com";
+Windows_Api_Profile :: #import "internal/bindings/windows-api/profile";
 
 #if CPU == .X64 rdtsc :: () -> u64 #intrinsic;
 
-GetUserProfileDirectoryW :: Windows_Api_Com.GetUserProfileDirectoryW;
+GetUserProfileDirectoryW :: Windows_Api_Profile.GetUserProfileDirectoryW;
 ConvertSidToStringSidW :: Windows_Api.ConvertSidToStringSidW;
 
 temporary_text :: (text: *u16, count: s64) -> string, bool {

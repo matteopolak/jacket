@@ -232,6 +232,9 @@ WINDOWS_PARTS :: Output_Group.[
     // What the parts below share with `user`: the message record the window procedures and the COM interfaces take,
     // and the first message number of an application.
     .{ name = "types", names = .["MSG", "tagMSG", "LPMSG", "PMSG", "NPMSG", "WM_USER"] },
+    // The calls the library makes for the folders of the user and the memory the shell gives back: the whole of `com` and
+    // `user` hold the other 40 000 lines of the headers that declare them.
+    .{ name = "profile", names = .["CoTaskMemFree", "SHGetKnownFolderPath", "GetUserProfileDirectoryW", "KNOWNFOLDERID"] },
     .{ name = "errors", names = .["RPC_STATUS"], paths = .[
         "/winerror.h",
     ] },

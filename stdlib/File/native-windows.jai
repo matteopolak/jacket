@@ -603,11 +603,10 @@ ERROR_HANDLE_EOF :: 38;
 
 Text :: #import "internal/files/windows-text";
 
-Windows_Api_Com :: #import "internal/bindings/windows-api/com";
-Windows_Api_User :: #import "internal/bindings/windows-api/user";
+Windows_Api_Profile :: #import "internal/bindings/windows-api/profile";
 
-CoTaskMemFree :: Windows_Api_Com.CoTaskMemFree;
-SHGetKnownFolderPath :: Windows_Api_User.SHGetKnownFolderPath;
+CoTaskMemFree :: Windows_Api_Profile.CoTaskMemFree;
+SHGetKnownFolderPath :: Windows_Api_Profile.SHGetKnownFolderPath;
 
 known_folder_path :: (id: *Windows_Api.GUID) -> string {
     path: *u16;

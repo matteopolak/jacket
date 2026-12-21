@@ -85,6 +85,22 @@ class WindowsParts(unittest.TestCase):
                     with self.subTest(file=str(file.relative_to(ROOT)), part=part):
                         self.assertIn(part, ALWAYS_LOADED_PARTS)
 
+    def test_file_and_system_import_no_large_part(self):
+        # They need three calls of the shell and COM headers, which the `profile` part holds: `com` and `user` are
+        # 40 000 lines that every program using `File` or `System` would parse.
+        for folder in ["File", "System"]:
+            for file in (STDLIB / folder).rglob("*.jai"):
+                if "tests" in file.relative_to(STDLIB).parts:
+                    continue
+                for _, part in IMPORT.findall(file.read_text(encoding="utf-8")):
+                    with self.subTest(file=str(file.relative_to(ROOT)), part=part):
+                        self.assertNotIn(part, {"com", "user", "gdi", "devices", "network", "crypto"})
+
+    def test_the_profile_part_holds_the_calls_the_library_makes_for_user_folders(self):
+        text = (PARTS / "profile/declarations/windows.jai").read_text(encoding="utf-8")
+        for name in ["CoTaskMemFree", "SHGetKnownFolderPath", "GetUserProfileDirectoryW"]:
+            self.assertRegex(text, rf"(?m)^{name} ::", name)
+
 
 if __name__ == "__main__":
     unittest.main()

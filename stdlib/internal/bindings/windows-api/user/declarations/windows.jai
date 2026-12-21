@@ -23,6 +23,7 @@ using Windows_Api_Enums :: #import "internal/bindings/windows-api/enums";
 using Windows_Api_Gdi :: #import "internal/bindings/windows-api/gdi";
 using Windows_Api_Kernel :: #import "internal/bindings/windows-api/kernel";
 using Windows_Api_Network :: #import "internal/bindings/windows-api/network";
+using Windows_Api_Profile :: #import "internal/bindings/windows-api/profile";
 using Windows_Api_Shell_Api :: #import "internal/bindings/windows-api/shell-api";
 using Windows_Api_Types :: #import "internal/bindings/windows-api/types";
 
@@ -7483,7 +7484,6 @@ _COMDLG_FILTERSPEC :: struct {
 }
 
 COMDLG_FILTERSPEC :: _COMDLG_FILTERSPEC;
-KNOWNFOLDERID :: GUID;
 KF_REDIRECT_FLAGS :: u32;
 FOLDERTYPEID :: GUID;
 TASKOWNERID :: GUID;
@@ -9098,7 +9098,6 @@ using KNOWN_FOLDER_FLAG :: enum u32 {
 
 SHGetKnownFolderIDList :: (rfid: *KNOWNFOLDERID, dwFlags: u32, hToken: HANDLE = null, ppidl: *LPITEMIDLIST) -> HRESULT #c_call #foreign shell32;
 SHSetKnownFolderPath :: (rfid: *KNOWNFOLDERID, dwFlags: u32, hToken: HANDLE = null, pszPath: PCWSTR) -> HRESULT #c_call #foreign shell32;
-SHGetKnownFolderPath :: (rfid: *KNOWNFOLDERID, dwFlags: u32, hToken: HANDLE = null, ppszPath: *PWSTR) -> HRESULT #c_call #foreign shell32;
 SHGetKnownFolderItem :: (rfid: *KNOWNFOLDERID, flags: KNOWN_FOLDER_FLAG, hToken: HANDLE = null, riid: *IID, ppv: **void) -> HRESULT #c_call #foreign shell32;
 
 SHFOLDERCUSTOMSETTINGS :: struct {
