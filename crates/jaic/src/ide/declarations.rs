@@ -92,10 +92,6 @@ pub enum DeclarationRefused {
     /// what only the old one reached would stay checked, and what only the new one reaches would
     /// not be.
     EntryPoint,
-    /// The declarations the edit takes away are used: bodies looked their names up, and what the
-    /// check of the new text says of those depends on which of them failed first. The compile
-    /// has changed.
-    Used,
     /// The declarations the edit takes away leave a procedure, or a polymorphic instance, that
     /// only they used and nothing else reaches: a check of the whole program would not check it.
     /// The compile has changed.
@@ -128,7 +124,6 @@ impl DeclarationRefused {
                 | Self::Unresolved
                 | Self::FailedBodies
                 | Self::DropsUse
-                | Self::Used
         )
     }
 }
@@ -1145,7 +1140,6 @@ impl Compiler {
             }
         }
 
-        let stmts_came = stmts.len();
         let edit_stmts: Vec<Arc<ast::Stmt>> = stmts.iter().cloned().map(Arc::new).collect();
         let mut news = stmts.into_iter().map(Arc::new);
         let mut edits = Vec::new();
@@ -1183,12 +1177,6 @@ impl Compiler {
         }));
 
         let mut edited = self.ide_edit_declarations(&edits)?;
-
-        // Taking declarations out that something uses: the users are checked again in a
-        // compile of the text, and which of their errors come first is its order.
-        if stmts_came == 0 && (!edited.bodies.is_empty() || edited.redeclared > 0) {
-            return Err(DeclarationRefused::Used);
-        }
 
         edited.placed = Some((block, range));
         edited.names = self.ide_names_touched(&edits).1;

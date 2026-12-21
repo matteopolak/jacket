@@ -31,6 +31,14 @@ fn check_errors(s: &Session, uri: &DocumentUri) -> Vec<String> {
         .collect()
 }
 
+/// What a session opened on `text` says, to compare an edited one with.
+fn fresh_errors(name: &str, text: &str) -> Vec<String> {
+    let dir = project(name, &[("main.jai", text)]);
+    let (s, uri, _) = open_file(&dir, "main.jai");
+
+    check_errors(&s, &uri)
+}
+
 #[test]
 fn a_changed_declaration_is_replaced_in_the_kept_compile() {
     let dir = project("declaration-edit", &[("main.jai", MAIN)]);
@@ -417,35 +425,69 @@ fn a_pasted_declaration_taken_out_again_is_dropped_and_pasted_again_in_place() {
     assert_eq!(s.compile_work().fallbacks.total(), 0);
 }
 
-#[test]
-fn a_declaration_taken_out_that_a_body_uses_checks_the_program_again() {
-    use jai_language_server::DeclarationFallback;
+const CHAIN: &str = "#import \"Basic\";\n\
+    leaf :: () -> s64 { return 7; }\n\
+    middle :: () -> s64 { return leaf() + 1; }\n\
+    other :: () -> s64 { return 3; }\n\
+    main :: () {\n    print(\"%\\n\", other());\n}\n";
 
-    let dir = project("declaration-removed-used", &[("main.jai", MAIN)]);
+#[test]
+fn a_declaration_taken_out_with_the_only_declaration_that_used_it_is_dropped_in_place() {
+    let dir = project("declaration-removed-chain", &[("main.jai", CHAIN)]);
     let (mut s, uri, _) = open_file(&dir, "main.jai");
 
     assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
     // The first edit may still compile the program the file belongs to.
-    let mended = MAIN.replace("a * 2", "a * 3");
-
-    replace(&mut s, &uri, 2, &mended);
+    replace(&mut s, &uri, 2, &CHAIN.replace("return 7", "return 8"));
     assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
 
-    let without = mended.replace("other :: () -> s64 { return 7; }\n", "");
+    let compiled = s.compile_counts().0;
+    // `middle` called `leaf`; both go.
+    let without = CHAIN
+        .replace("leaf :: () -> s64 { return 7; }\n", "")
+        .replace("middle :: () -> s64 { return leaf() + 1; }\n", "");
 
     replace(&mut s, &uri, 3, &without);
-    assert!(
-        check_errors(&s, &uri).iter().any(|e| e.contains("other")),
-        "main calls other"
+    assert_eq!(
+        check_errors(&s, &uri),
+        fresh_errors("declaration-removed-chain-fresh", &without)
     );
     assert_eq!(
-        s.compile_work().fallbacks.count(DeclarationFallback::Used),
-        1,
+        s.compile_counts().0,
+        compiled,
         "{:?}",
         s.compile_work().fallbacks
     );
-    replace(&mut s, &uri, 4, &mended);
+}
+
+#[test]
+fn a_declaration_taken_out_that_a_body_uses_is_reported_where_it_is_used_as_in_a_fresh_session() {
+    let dir = project("declaration-removed-reported", &[("main.jai", CHAIN)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
     assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    replace(&mut s, &uri, 2, &CHAIN.replace("return 7", "return 8"));
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+
+    let compiled = s.compile_counts().0;
+    // `middle` still calls it.
+    let without = CHAIN.replace("leaf :: () -> s64 { return 7; }\n", "");
+
+    replace(&mut s, &uri, 3, &without);
+
+    let found = check_errors(&s, &uri);
+
+    assert_eq!(
+        found,
+        fresh_errors("declaration-removed-reported-fresh", &without)
+    );
+    assert!(found.iter().any(|m| m.contains("leaf")), "{found:?}");
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
 }
 
 #[test]

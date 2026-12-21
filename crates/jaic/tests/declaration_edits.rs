@@ -417,7 +417,7 @@ fn a_declaration_pasted_after_another_leaves_it_and_its_users_alone() {
 /// A declaration taken out of the text is taken out of the compile when nothing uses it; one a
 /// body uses is refused, and the compile is not kept.
 #[test]
-fn a_declaration_taken_out_is_dropped_unless_something_uses_it() {
+fn a_declaration_taken_out_is_dropped_and_what_uses_it_is_checked_again() {
     let source = "\
 used :: () -> s64 { return 1; }
 alone :: () -> s64 { return 2; }
@@ -444,7 +444,7 @@ main :: () { used(); }
     let text: Arc<str> = source
         .replace("used :: () -> s64 { return 1; }\n", "")
         .into();
-    let refused = program
+    let removed = program
         .compiler
         .ide_replace_declarations(
             &[used],
@@ -455,10 +455,14 @@ main :: () { used(); }
             &text,
             used.start as usize..used.start as usize,
         )
-        .unwrap_err();
+        .unwrap();
 
-    assert_eq!(refused, DeclarationRefused::Used);
-    assert!(refused.changed_compile());
+    assert_eq!(removed.bodies.len(), 1, "main is checked again");
+    assert!(
+        removed.errors.iter().any(|e| e.message.contains("used")),
+        "{:?}",
+        removed.errors
+    );
 }
 
 const SKETCHED: &str = "\
