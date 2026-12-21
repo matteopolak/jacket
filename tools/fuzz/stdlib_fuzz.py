@@ -394,6 +394,10 @@ def engine_module(runner: Runner, module: str) -> Report:
     if harness is None:
         report.error = 'the harness does not build'
         return report
+    if not report.procs:
+        # An engine with no cases has nothing to pick: its first input divides by zero and the run
+        # ends in "fuzz target exited". The skipped procedures are already in the report.
+        return report
     binary = build_engine(runner, module, harness, args.opt)
     if binary is None:
         report.error = 'the engine build fails'

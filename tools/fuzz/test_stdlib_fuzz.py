@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 import stdlib_fuzz as sf
 class SignatureTests(unittest.TestCase):
@@ -23,6 +24,27 @@ class SignatureTests(unittest.TestCase):
         settings = {'known': {'slice': ['index >= 0']}}
         self.assertTrue(sf.is_known(settings, 'String.slice', 'x: assertion failed: `index >= 0`'))
         self.assertFalse(sf.is_known(settings, 'String.split', 'x: assertion failed: `index >= 0`'))
+
+
+class EngineTests(unittest.TestCase):
+    def test_a_module_without_fuzzable_procedures_is_not_run_under_the_engine(self):
+        import argparse
+        import types
+        runner = types.SimpleNamespace(
+            args=argparse.Namespace(only='', corpus='c', artifacts='a'),
+            config={},
+            build=lambda module, settings: (Path('harness.jai'), [], ['x takes a pointer']),
+        )
+        built = []
+        original = sf.build_engine
+        sf.build_engine = lambda *a: built.append(a)
+        try:
+            report = sf.engine_module(runner, 'Xar')
+        finally:
+            sf.build_engine = original
+        self.assertEqual(built, [])
+        self.assertEqual((report.error, report.findings), ('', []))
+        self.assertEqual(report.skipped, ['x takes a pointer'])
 
 
 class TargetsTests(unittest.TestCase):

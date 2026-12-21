@@ -96,6 +96,11 @@ run_cases :: (cases: [] Case) -> s32 {
 //
 //   harness corpus/ -max_len=1024 -max_total_time=60 -artifact_prefix=crashes/
 run_engine :: (cases: [] Case) -> s32 {
+    if cases.count == 0 {
+        print("no cases to fuzz\n");
+        return 2;
+    }
+
     engine_cases = cases;
     engine_only = -1;
 

@@ -684,6 +684,56 @@ fn fuzzer_engine_runs_a_case_of_the_program() {
     assert!(stderr.contains("Done 20 runs"), "{stderr}");
 }
 
+/// An engine run with no cases says so and exits, instead of picking a case from an empty table
+/// (a division by zero that libFuzzer reports as "fuzz target exited").
+#[test]
+fn fuzzer_engine_without_cases_refuses_to_run() {
+    if cfg!(windows) {
+        return;
+    }
+
+    let dir = TempDir::new("native-fuzzer-no-cases");
+
+    std::fs::write(
+        dir.join("engine.jai"),
+        "#import \"Basic\";\n\
+         #import \"Extensions/Fuzz\";\n\
+         main :: () {\n\
+             cases: [] Case;\n\
+             exit(run_engine(cases));\n\
+         }\n",
+    )
+    .unwrap();
+    let exe = exe_path(&dir, "engine");
+    let built = jaic!()
+        .args(["-backend", "llvm"])
+        .args(["engine.jai", "-sanitize", "address,fuzzer", "-exe"])
+        .arg(&exe)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    let run = Command::new(&exe)
+        .args(["-runs=5"])
+        .env("ASAN_OPTIONS", "detect_leaks=0")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert_eq!(run.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&run.stdout).contains("no cases to fuzz"),
+        "{}",
+        String::from_utf8_lossy(&run.stdout)
+    );
+}
+
 /// `#cpp_return_type_is_non_pod`: a C++ class with a copy constructor or destructor comes back
 /// through the hidden result pointer even when it would fit in registers. Compiled code used to
 /// expect it in registers, so the callee wrote through whatever the result register held (found
