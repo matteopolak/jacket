@@ -67,7 +67,8 @@ env:
 # is checked. Nightly and manual runs each get their own group and are never cancelled by a push.
 concurrency:
   group: ${{ github.workflow }}-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref || github.run_id }}
-  cancel-in-progress: true
+  # A push to main finishes its run; a newer push waits instead of cancelling it, so main gets complete results.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   changes:
     # Which of the path-gated jobs below run (tools/ci/ci_changes.py lists the paths).
