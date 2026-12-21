@@ -822,6 +822,7 @@ fn direct_dwarf_of_a_large_program_has_several_valid_units() {
 /// How long lldb gets to run the debug session; without permission to debug it can wait forever.
 const LLDB_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
 
+#[cfg(not(windows))]
 fn lldb_available() -> bool {
     toolchain::command("lldb")
         .arg("--version")
@@ -830,15 +831,17 @@ fn lldb_available() -> bool {
 }
 
 /// Breakpoints by `file:line` in both files, backtraces with Jai names and locations,
-/// and variables of many types, through a real debugger.
+/// and variables of many types, through a real debugger. Windows builds carry `CodeView`, which
+/// these sessions do not read (`msvc_builds_write_a_pdb` covers it).
 #[test]
+#[cfg(not(windows))]
 fn lldb_breakpoints_backtraces_and_variables() {
     lldb_session("debug-info-lldb", "llvm");
 }
 
 /// The same for the Cranelift code generator's DWARF.
 #[test]
-#[cfg(feature = "llvm")]
+#[cfg(all(feature = "llvm", not(windows)))]
 fn cranelift_lldb_breakpoints_backtraces_and_variables() {
     lldb_session("debug-info-lldb-cranelift", "cranelift");
 }
@@ -851,6 +854,7 @@ fn direct_lldb_breakpoints_backtraces_and_variables() {
     lldb_session("debug-info-lldb-direct", "direct");
 }
 
+#[cfg(not(windows))]
 fn lldb_session(dir: &str, backend: &str) {
     if !lldb_available() {
         toolchain::unavailable(
@@ -1109,13 +1113,14 @@ fn check_gdb(backend: &str) {
 /// A breakpoint inside a `#expand` body shows the locals of the procedure that called the macro
 /// and the locals the body declares.
 #[test]
+#[cfg(not(windows))]
 fn lldb_shows_caller_locals_inside_a_macro_expansion() {
     macro_locals_session("debug-info-macro-llvm", "llvm");
 }
 
 /// The same for the Cranelift code generator's DWARF.
 #[test]
-#[cfg(feature = "llvm")]
+#[cfg(all(feature = "llvm", not(windows)))]
 fn cranelift_lldb_shows_caller_locals_inside_a_macro_expansion() {
     macro_locals_session("debug-info-macro-cranelift", "cranelift");
 }
@@ -1128,6 +1133,7 @@ fn direct_lldb_shows_caller_locals_inside_a_macro_expansion() {
     macro_locals_session("debug-info-macro-direct", "direct");
 }
 
+#[cfg(not(windows))]
 fn macro_locals_session(dir: &str, backend: &str) {
     if !lldb_available() {
         toolchain::unavailable(
