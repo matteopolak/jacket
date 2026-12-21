@@ -8,10 +8,11 @@ use test_support::lsp::uri_of;
 
 use super::stdio_undo_clears_error::Server;
 
-/// A program with three `#run`s that each count to thirty million: compile-time code, which
-/// nothing says the length of, for long enough for the progress to be shown (it waits half a
-/// second before it begins one). The counts start from a stamp, so no stored result of an
-/// earlier test run stands in for running them.
+/// A program with three `#run`s that each keep the interpreter busy for a second and a half by
+/// the clock: compile-time code, which nothing says the length of, for long enough for the
+/// progress to be shown (it waits half a second before it begins one) however fast the
+/// interpreter is; a count to a fixed number took minutes in an instrumented build. Each prints a
+/// stamp, so no stored result of an earlier test run stands in for running them.
 fn indexed(initialization: Value) -> (Vec<Value>, Vec<Value>) {
     let dir = test_support::TempDir::new("jailsp-stdio-indexing-progress");
     let stamp = std::time::SystemTime::now()
@@ -22,7 +23,7 @@ fn indexed(initialization: Value) -> (Vec<Value>, Vec<Value>) {
 
     for _ in 0..3 {
         source.push_str(&format!(
-            "#run {{\n    total := {stamp};\n    for 1..30000000 total += it;\n    print(\"%\\n\", total);\n}};\n\n"
+            "#run {{\n    start := current_time_monotonic();\n    while to_float64_seconds(current_time_monotonic() - start) < 1.5 {{}}\n    print(\"%\\n\", {stamp});\n}};\n\n"
         ));
     }
 
