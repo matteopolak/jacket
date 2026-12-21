@@ -80,7 +80,22 @@ xcrun simctl install "$udid" "$app"
 # The unified log's lines of the app (`log stream` in the simulator), and the app's own console.
 xcrun simctl spawn "$udid" log stream --style compact --predicate 'subsystem == "jai"' >"$work/log.txt" 2>&1 &
 log_pid=$!
-sleep 3
+# The app logs each line once, as it starts, so it is launched only after `log stream` has opened its stream, which
+# it announces with the line naming its filter.
+ready=
+for _ in $(seq 100); do
+  if grep -qF 'Filtering the log data' "$work/log.txt"; then
+    ready=1
+    break
+  fi
+  if ! kill -0 "$log_pid" 2>/dev/null; then break; fi
+  sleep 0.2
+done
+if [[ -z $ready ]]; then
+  echo "error: \`log stream\` did not start in the simulator:" >&2
+  cat "$work/log.txt" >&2
+  exit 1
+fi
 xcrun simctl launch --console "$udid" "$bundle_id" >"$work/console.txt" 2>&1 &
 console_pid=$!
 
