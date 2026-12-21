@@ -4,17 +4,31 @@ Pointers, dereferencing, relative pointers and null.
 
 ## Pointer types
 
-The `*` symbol precedes the pointed-to type in a pointer type. A pointer type may be formed from a type known during compilation. Declaring a pointer type does not require the size of the pointed-to type, and pointers in Jai occupy 8 bytes. The declaration below gives `manager` the type `*Entity_Manager`.[1][2][3][4]
+A pointer type places `*` in front of the type it points to, and the star belongs to the type rather than to the variable name, which differs from C. The example below declares a variable whose type is a pointer to `Entity_Manager`.[1][2]
 
 ```jai
 manager: *Entity_Manager
 ```
 
-## Address-taking and dereference
+Declaring a pointer type does not require the size of the type it points to. Pointer types are built on types that are constant at compile time. In Jai, a pointer occupies 8 bytes. A void pointer receives other pointers through implicit conversion.[3][4][5][6]
 
-Jai uses the `*` symbol for both pointer types and address-taking. Taking a pointer to a value lets code change the pointed-to value, and otherwise the code works on a copy of the value.[5][6]
+## Dereference
 
-The `*` operator applied to a pointer yields the value at the location the pointer refers to, and an explicit dereference is a unary operator. Writing `*value_pointer` on the left of an assignment stores into that location.[7][8][9]
+A pointer is dereferenced by prefixing it with the `*` operator, and an explicit pointer dereference is a unary operator. The same symbol is also used to take the address of a value. After a pointer is retargeted to `uint32`, dereferencing it produces an integer-typed value rather than a float.[7][8][9][10]
+
+Postfix `.*` is another way to dereference a pointer, and used as an operand it evaluates to the value stored at the pointer's target. The example below copies the value behind `sp` into a new variable `s`.[11]
+
+```jai
+s := sp.*;
+```
+
+When `.*` stands on the left side of an assignment, the assignment stores through the pointer. The example below writes `pair_index` into the location that `val` refers to.[12]
+
+```jai
+val.* = pair_index;
+```
+
+Reading and writing through a pointer both use the prefix `*`. The example below reads the value at `value_pointer`, sets it to zero when it is negative, and writes it back through the pointer.[13]
 
 ```jai
 value := *value_pointer;
@@ -22,80 +36,70 @@ if value < 0 value = 0;
 *value_pointer = value;
 ```
 
+## Auto-dereference
+
+Only structs are subject to auto-dereference. A parameter can be marked for automatic dereference, and calling a function with such a parameter is an implicit dereference.[14][15]
+
+## Pointer arithmetic and constant pointers
+
+Subtracting one pointer from another may produce an integer giving the difference between the two addresses. A pointer counts as constant if its value is settled during compilation, or if the linker rewrites it afterwards. A constant added to a pointer, or subtracted from one, gives a constant result, and a constant offset applied to a constant pointer keeps it known at compile time. Casting a constant pointer to another pointer type keeps it constant. Reading the value behind a constant pointer yields a non-constant result, and the difference of two pointers is non-constant.[16][17][18][19][20]
+
 ## Null
 
-A struct declared without a value gives each of its pointer members the value null. An empty array literal has a count of 0, and its data pointer is null.[10][11]
-
-Setting a `*s64` variable to `null` clears it. An `if` condition can test a pointer against `null` with `==`, and an assertion using `!=` passes for any pointer that is not `null`.[12][13][14]
+Assigning `null` to a pointer clears the value it stored. The example below assigns `null` to a pointer variable of type `*s64`.[21]
 
 ```jai
-if window == null {
+n2 := New(int);   // (5)
+n2 = null;  // (7) to really wipe out the previous value in that memory location
 ```
 
-## Passing pointers to functions
+A pointer is compared with `null` using `==` in an `if` condition, and using `!=` in an `assert`, which holds when the pointer is not null.[22][23]
 
-When a parameter has a pointer type, the argument at the call site must be a pointer. A pointer parameter lets the callee change the state it receives, because writing through the pointer changes the original value. To let a callee alter an array, the parameter has a pointer type that refers to a fixed-size array.[15][16][17][18]
+A struct declared without a value has its pointer members set to `null`, so printing it shows each pointer as null. The count of an empty array literal is 0, and its data pointer is displayed as null.[24][25]
 
-## Implicit dereference and casts
+## Pointer parameters
 
-Only struct types are auto-dereferenced. Pointers to strings and arrays are not auto-dereferenced.[19][20]
-
-Calling a function with a parameter that is dereferenced automatically is an implicit dereference. A void pointer performs implicit casts on pointers of other types. Using an expression of type `u8` where `[] u8` is expected is an error, which the compiler reports as a mismatch in levels of indirection.[21][22][23]
-
-## Constant pointers
-
-A pointer is treated as known at compile time if its value is fixed by then, or if the linker fills it in later. Casting a constant pointer to another pointer type keeps it constant. Reading the value a constant pointer refers to gives a non-constant result.[24][25][26]
-
-## Pointer arithmetic
-
-Adding a constant to a pointer, or subtracting one, produces a constant. The result of pointer subtraction does not count as a constant. Subtracting pointers may give an integer expressing how far apart they are. The `+=` operator can increment `cursor.data`.[26][27][28]
-
-```jai
-cursor.data += one
-```
+Passing a pointer lets the function modify the value the pointer refers to, whereas passing a value gives the function a copy. A call must supply a pointer whenever the parameter type is a pointer. A callee that must modify an array needs an argument typed as a pointer to an array of fixed length.[26][27][28]
 
 ## Relative pointers
 
-### Declaration and storage
+### Declaration
 
-A relative pointer holds a signed integer that measures the distance from its own storage location to its target, so the target can lie before or after the pointer. Because the stored value is an integer, loading or transmitting data containing it requires no fixup. The `*~` form is followed by the offset type and then the pointed-to type, and `*~$32` makes the offset an `s32`. The declaration below gives `p` a relative pointer to `float`.[29][30][31][32]
+A relative pointer type uses the `*~` modifier, followed by the offset type and then the pointed-to type, as in `*~s16 s64`. With `*~$32`, the offset is a signed 32-bit integer. Relative pointers cannot be used with fixed arrays. The example below declares a relative pointer to `float`.[29][30][31]
 
 ```jai
 p: *~$32 float;
 ```
 
+### Representation
+
+A relative pointer stores a signed integer offset counted from its own storage address, so the target may precede or follow that address. Since the stored value is an integer, no repair step is needed when the enclosing data is loaded or sent elsewhere.[32][33][34]
+
 ### Range
 
-With a signed 32-bit offset, a relative pointer reaches 2GB in either direction from its storage location. With a signed 16-bit offset, it reaches 32767 bytes in either direction.[31][33]
+A relative pointer with a signed 32-bit offset can address targets up to 2GB away in either direction from its storage location. A signed 16-bit offset limits the target to 32767 bytes before or after the storage location.[30][32]
 
-### Assignment
+### Targets, null and printing
 
-Assignments to a relative pointer are not checked for overflow. An out-of-range assignment can fail silently, and the fault is noticed only on a later read of the value.[34][35]
+A value with no memory location cannot be the target of a relative pointer. A relative pointer whose integer value is zero refers to null. Printing a relative pointer produces the same output as printing an ordinary pointer, and a null one appears as `null`.[35][36][37]
 
-### Null values
+### Reading and casting
 
-A relative pointer whose stored integer is zero points at null. A relative pointer prints the same way a non-relative pointer does, and printing a null relative pointer shows `null`.[36][37]
+Dereferencing a relative pointer yields the value it refers to. Dereferencing a relative pointer that is stored inside a struct yields a non-relative pointer. The example below declares `pint` as a relative pointer to `s64` and initializes it from `*my_int`.[29][38]
 
 ```jai
-p: *~$32 float = null;
-print("p is %\n", p);
+pint : *~s16 s64 = *my_int;
 ```
 
-### Dereference and casts
-
-Dereferencing a relative pointer gives access to the value it targets, and dereferencing one held as a struct member produces a non-relative pointer. A relative pointer converted to a float pointer gives the same value a full-size pointer would give. Applying `*` to `p` and casting the result to `*s32` exposes the integer that `p` stores.[32][38][39][29]
+A relative pointer's stored integer can be read by casting the address of the pointer to `*s32`. Converting a relative pointer to a `float` pointer yields the same value that a full-size pointer would give. The example below casts `*p` to `*s32` and assigns the result to `spy`.[33][39]
 
 ```jai
 spy := cast(*s32) *p;
 ```
 
-### Restrictions
-
-Relative pointers cannot be used with fixed arrays. A value that has no memory location cannot be a relative pointer.[40][41]
-
 ## Relative strings
 
-A string or array may take a relative representation when it holds pointers. A string whose type is not marked as relative is treated as an ordinary string. A cast converts a full-sized string to a relative string, and the reverse cast is supported. A relative string converts implicitly to an absolute string.[42][43][44][45]
+A string or array that contains pointers can use a relative representation. A full-size string converts to a relative string, and the reverse conversion is supported. A string whose type gives no relative-pointer information is handled as an ordinary string. A relative string converts implicitly to an absolute string. The example below assigns `holder.names[2]` to a `string` variable.[40][41][42][43]
 
 ```jai
 s: string = holder.names[2];
@@ -103,52 +107,56 @@ s: string = holder.names[2];
 
 ## Smart pointers
 
-Jai has no smart pointer types. It also provides no automatic error handling, so the programmer remains responsible for those concerns.[46][47]
+Jai does not provide smart pointers or automatic error handling. The programmer is responsible for managing these concerns.[44]
+
+## Errors
+
+Supplying a `u8` expression where a `[] u8` is required makes the compiler report a mismatch in levels of indirection. No overflow check is performed on writes through a relative pointer, so an out-of-range write can fail silently and the failure appears only when the value is later read.[45][46][47]
 
 [1]: @jblow-stream-2026-07-08-mirror-beam-stream-maybe-pizza 1:59:26
-[2]: @jblow-stream-2019-01-29-compiler-demo-small-features-improvements 0:49:20
+[2]: @jblow-clips-2026-11-20-jonathan-blow-why-cs-declaration-syntax 0:13:38
 [3]: @jblow-stream-2019-05-15-working-that-compiler-stuff-4 1:39:50
-[4]: @raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation-jfadhzhge8 1:45:18
-[5]: @andreherman-2026-11-18-pong-from-scratch-jai-1 1:02:52
-[6]: @jblow-stream-2025-02-07-drilling-holes-ocean 1:18:07
+[4]: @jblow-stream-2019-01-29-compiler-demo-small-features-improvements 0:49:20
+[5]: @raphael-luba-2023-11-16-jai-compiler-figuring-out-wasm-situation-jfadhzhge8 1:45:18
+[6]: @jblow-stream-2020-07-23-compiler-lets-documenting-2 0:48:02
 [7]: @valigo-2026-05-19-world-not-ready-jai 0:30:41
 [8]: @valigo-2025-02-02-jai-metaprogramming-detecting-implicit 0:22:16
-[9]: @jblow-2023-05-09-improving-invaders 1:04:51
-[10]: @ivo-balbaert/the_way_to_jai examples/17/17.16_recursive_this.jai:15
-[11]: @ivo-balbaert/the_way_to_jai examples/18/18.1_array_literals.jai:38
-[12]: @ivo-balbaert/the_way_to_jai examples/11/11.4_memory.jai:23
-[13]: @ivo-balbaert/the_way_to_jai examples/33/33.5_gl_sdl.jai:15
-[14]: @ivo-balbaert/the_way_to_jai examples/33/33.8_load_font.jai:10
-[15]: @andreherman-2026-11-26-pong-from-scratch-jai-2-final 0:53:18
-[16]: @andreherman-2026-11-29-space-invaders-from-scratch-jai-part 0:22:08
-[17]: @andreherman-2026-11-26-pong-from-scratch-jai-2-final 0:53:10
-[18]: @judah-2024-07-03-random-compile-time-bindings-generator-jai 0:05:24
-[19]: @jblow-2023-05-11-improving-invaders 0:09:32
-[20]: @jblow-stream-2025-02-27-we-have-been-kicking-compiler-butt 0:22:39
-[21]: @valigo-2025-02-02-jai-metaprogramming-detecting-implicit 1:14:30
-[22]: @jblow-stream-2020-07-23-compiler-lets-documenting-2 0:48:02
-[23]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays-2 4:10:02
-[24]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:18:53
-[25]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:00:33
-[26]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:39:24
-[27]: @jblow-2020-01-15-compiler-livestream-using-metaprogramming-scan 0:16:27
-[28]: @jblow-stream-2021-10-02-line-must-be-drawn-here-jean 4:54:12
-[29]: @jblow-stream-2022-01-10-delivering-value-people 0:50:02
-[30]: @jblow-stream-2022-01-10-delivering-value-people 1:44:17
-[31]: @jblow-stream-2022-01-10-delivering-value-people 0:47:01
-[32]: @jblow-stream-2021-05-15-bugsnax-from-mailbag 2:00:30
-[33]: @jblow-stream-2022-01-10-delivering-value-people 1:33:57
-[34]: @jblow-stream-2022-01-10-delivering-value-people 2:06:42
-[35]: @jblow-stream-2022-01-10-delivering-value-people 2:07:05
+[9]: @andreherman-2026-11-18-pong-from-scratch-jai-1 1:02:52
+[10]: @tsoding-daily-2023-02-22-i-thought-this-was-impossible-without 0:22:25
+[11]: @52gearsent-svg/focus modules/uniform/parse.jai:2148
+[12]: @44434241/editool main.jai:826
+[13]: @jblow-2023-05-09-improving-invaders 1:04:51
+[14]: @jblow-2023-05-11-improving-invaders 0:09:32
+[15]: @valigo-2025-02-02-jai-metaprogramming-detecting-implicit 1:14:30
+[16]: @jblow-2020-01-15-compiler-livestream-using-metaprogramming-scan 0:16:27
+[17]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:18:53
+[18]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:20:02
+[19]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:39:24
+[20]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:00:33
+[21]: @ivo-balbaert/the_way_to_jai examples/11/11.4_memory.jai:23
+[22]: @ivo-balbaert/the_way_to_jai examples/33/33.5_gl_sdl.jai:15
+[23]: @ivo-balbaert/the_way_to_jai examples/33/33.8_load_font.jai:10
+[24]: @ivo-balbaert/the_way_to_jai examples/17/17.16_recursive_this.jai:15
+[25]: @ivo-balbaert/the_way_to_jai examples/18/18.1_array_literals.jai:38
+[26]: @jblow-stream-2025-02-07-drilling-holes-ocean 1:18:07
+[27]: @andreherman-2026-11-26-pong-from-scratch-jai-2-final 0:53:18
+[28]: @judah-2024-07-03-random-compile-time-bindings-generator-jai 0:05:24
+[29]: @jblow-stream-2021-05-15-bugsnax-from-mailbag 2:00:30
+[30]: @jblow-stream-2022-01-10-delivering-value-people 0:47:01
+[31]: @jblow-stream-2022-01-10-delivering-value-people 2:26:19
+[32]: @jblow-stream-2022-01-10-delivering-value-people 1:33:57
+[33]: @jblow-stream-2022-01-10-delivering-value-people 0:50:02
+[34]: @jblow-stream-2022-01-10-delivering-value-people 1:44:17
+[35]: @jblow-stream-2019-01-29-compiler-debugging-simplification-4 0:57:31
 [36]: @jblow-stream-2022-01-10-delivering-value-people 1:13:09
 [37]: @jblow-stream-2022-01-10-delivering-value-people 0:47:22
 [38]: @jblow-clips-2026-11-20-jonathan-blow-why-cs-declaration-syntax 0:09:18
 [39]: @jblow-stream-2022-01-10-delivering-value-people 1:29:37
-[40]: @jblow-stream-2022-01-10-delivering-value-people 2:26:19
-[41]: @jblow-stream-2019-01-29-compiler-debugging-simplification-4 0:57:31
-[42]: @jblow-stream-2022-01-10-delivering-value-people 1:34:53
-[43]: @jblow-2017-05-25-q-relative-pointers 0:11:56
-[44]: @jblow-stream-2019-01-29-compiler-debugging-simplification-programming 4:12:55
-[45]: @jblow-stream-2019-01-29-compiler-debugging-simplification-programming 2:46:19
-[46]: @steven-mccauley-2026-11-22-learning-jai-programming-episode-5 0:41:46
-[47]: @valigo-2025-02-22-jai-enterprise-opengl-can-we-actually 5:36:35
+[40]: @jblow-stream-2022-01-10-delivering-value-people 1:34:53
+[41]: @jblow-stream-2019-01-29-compiler-debugging-simplification-programming 4:12:55
+[42]: @jblow-2017-05-25-q-relative-pointers 0:11:56
+[43]: @jblow-stream-2019-01-29-compiler-debugging-simplification-programming 2:46:19
+[44]: @valigo-2025-02-22-jai-enterprise-opengl-can-we-actually 5:36:35
+[45]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays-2 4:10:02
+[46]: @jblow-stream-2022-01-10-delivering-value-people 2:06:42
+[47]: @jblow-stream-2022-01-10-delivering-value-people 2:07:05

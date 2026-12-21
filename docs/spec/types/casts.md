@@ -2,99 +2,89 @@
 
 Explicit casts, `xx`, implicit conversions and numeric conversions.
 
-## Cast syntax
+## Explicit casts
 
-An expression is cast with the form `cast(DestinationType, expression)`. The `cast` keyword is special syntax, not a compiler intrinsic procedure, and it binds tightly enough to have high operator precedence.[1][2][3]
+Casting uses dedicated syntax rather than a call to an intrinsic procedure. The form is `cast(DestinationType, expression)`, which names the destination type first. A cast has high operator precedence: in an expression that divides a cast of `clock` by 90000.0, the cast is applied before the division.[1][2][3][4]
 
-## Numeric conversions
-
-A value greater than `2**64` is not preserved when it is cast to `s64`. A floating-point value cast to an integer type rounds toward zero; when the value is nonnegative, the result equals its floor.[4][5][6]
-
-```jai
-j := cast(s64) (x/PI04);
-```
-
-### Runtime checks and cast modifiers
-
-Every numeric cast can receive a runtime check when that check is requested at compile time. Giving the same cast modifier flag more than once is an error. A cast marked with `no_check` turns off overflow checking, so a value that does not fit the destination produces no error.[7][8][9]
+Specifying a modifier flag that is already set is an error. The `no_check` modifier applies to a cast and turns off overflow checking, so a value that does not fit the destination type produces no error.[5][6]
 
 ```jai
 cast, no_check (Key_Code) #char "D"
 ```
 
-## Casts to any
+## Numeric conversions
 
-A cast of a value to `any` stores that value's type information with it. When a `Variant` is cast to `any`, the resulting `any` carries the Variant's concrete type information, not that of its base type.[10][11]
-
-## Pointer casts
-
-A pointer cast makes the compiler regard a memory location as holding a value of another type. A cast of a `float` pointer to a `uint32` pointer makes the compiler interpret the bits behind it under the new type, and the stored value is left unchanged.[12][13][14]
-
-The compiler accepts a cast from an integer to a pointer, and a pointer to `Type_Info` can be cast to `Type_Info_Pointer`. A relative pointer converted to its underlying integer type produces the integer held inside it.[15][16][17]
-
-The compiler accepts casts from a pointer to an array type. Such a cast produces a stack-allocated duplicate of the array, so writes to the duplicate leave the data at the original pointer unchanged.[18][19]
-
-## Auto casts
-
-The auto cast is written `xx expression`, and the compiler infers its destination type. It is handled as though an explicit cast had been written, so the compiler must know how to convert between the two types, and it rejects the cast when no such conversion is known. An auto cast applies between types that can legitimately be cast, but not between two structs passed by value. A declaration whose inferred type comes from an auto cast produces a compile error at that declaration.[1][20][21][22][23]
-
-## Casts to bool
-
-Applied to the literals 1 and 0, `xx` produces a `bool`. Applying `!!` to an integer yields a `bool`. Any nonzero value becomes true, and zero becomes false.[24]
-
-```jai
-foo : bool = !!1;
-bar : bool = !!0;
-```
-
-An array cast to `bool` is false when it is empty and true otherwise. When the array's contents are known at compile time, the cast is evaluated at compile time. An array-to-`bool` cast is never applied implicitly when an array is passed to a procedure expecting `bool`, and that use is a compile-time error.[25][26][27]
+A cast from a floating-point type to an integer truncates toward zero, so a nonnegative input gives the same integer as `floor`. A value above `2**64` is not kept by a cast to `s64`. A runtime check can be added to each numeric cast at compile time on request.[7][8][9]
 
 ## Implicit conversions
 
-Jai does not implicitly convert an integer to a float; the programmer must request that cast explicitly. The compiler never carries out, on its own, a conversion that costs something at runtime.[28][29][30]
+The compiler does not implicitly convert an integer variable to a float, so the programmer must write a cast for that conversion. Numeric values may be assigned without a cast to a wider type whenever that type can represent them. A conversion is refused when the destination is too narrow, and also when a signed integer would be converted to an unsigned type.[10][11][12]
 
-A numeric literal or variable converts implicitly into a wider type whenever that wider type has room for its value. Conversion is refused when the destination is too small, and a signed integer is refused when converted to an unsigned type. A literal needs no cast where a typed variable would need one. Passing an `Action_Icon` where a `u32` is expected is a type mismatch error.[31][32][33][34]
+Passing an `Action_Icon` value where `u32` is expected yields a type mismatch error. A numeric constant does not convert implicitly into an integer type alias in the case in question. Conversions with a runtime cost are not performed automatically.[13][14][15]
 
-The type checker may insert an implicit cast at an expression position. An array is implicitly cast to a pointer, and Jai checks that conversion in procedure calls and in assignments. A cast that is not an easy cast remains explicit rather than being hidden as an implicit conversion.[35][36][37]
+During type checking, an implicit cast may be placed in an expression slot. Jai examines implicit array-to-pointer casts in procedure calls and in assignments. A value of a struct can be converted implicitly to a substruct.[16][17][18]
 
-The compiler converts a value to a substruct type without a cast written in the source. A numeric constant is not accepted when implicitly converted to an alias of an integer type.[38][39]
+## Auto casts
 
-[1]: @reddit-2026-03-13-how-would-you-describe-compare-jais-oa6a9hu
-[2]: @jblow-stream-2021-03-21-morning-compiler-programming 2:53:50
+The form `xx expression` is an auto cast, and the destination type is deduced by the compiler. An AutoCast is handled as though a cast had been spelled out, so an AutoCast with no known conversion between the types is rejected.[2][19][20]
+
+An AutoCast is available for pairs of types that a cast may legitimately connect, but two structs passed by value are excluded. An AutoCast used to infer a declaration's type is an error reported at that declaration.[21][22]
+
+## Boolean conversions
+
+Applying `!!` to an integer yields a `bool`: nonzero inputs produce true, and zero produces false. Integer literals with values `1` and `0` are accepted by `xx` where a `bool` is expected.[23][24]
+
+```jai
+foo : bool = xx 1;
+bar : bool = xx 0;
+```
+
+Casting an array to `bool` is resolved during compilation when the array is known at compile time. An empty array converts to `false` under a `bool` cast, and a nonempty array converts to `true`. The array-to-bool conversion never happens implicitly: a procedure parameter of type `bool` rejects an array argument at compile time.[25][26][27]
+
+## Pointer casts
+
+A pointer cast makes an address be treated as pointing to another type. Retargeting a pointer from `float` to `uint32` leaves the value in memory unchanged. The compiler accepts a cast from a pointer to an array type, but the result of such a cast may be incorrect. Such a cast copies the array onto the stack, so changes to the copy do not modify the data the original pointer refers to.[28][29][30][31]
+
+An integer can be cast to a pointer. A pointer to `Type_Info` can be cast to `Type_Info_Pointer`. The result of casting a constant pointer to an integer remains a constant. A relative pointer converted to the integer type used for its storage yields the integer held inside that pointer.[32][33][34][35]
+
+## Casts to any
+
+A cast to `any` records the type information required to handle the original value. A `Variant` converted to `Any` produces an `Any` holding the variant's own type_info, not the type_info of its base type.[36][37]
+
+[1]: @jblow-stream-2021-03-21-morning-compiler-programming 2:53:50
+[2]: @reddit-2026-03-13-how-would-you-describe-compare-jais-oa6a9hu
 [3]: @jblow-stream-2022-03-14-ui-situation 1:42:43
-[4]: @jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math 2:17:01
-[5]: @jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math 0:24:31
-[6]: @jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math 0:25:45
-[7]: @jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features 0:28:41
-[8]: @jblow-stream-2022-07-31-value-go-brrrrrrr 1:43:23
-[9]: @jblow-stream-2021-05-15-bugsnax-from-mailbag 0:24:56
-[10]: @jblow-stream-2019-01-29-compiler-programming-splitting-atom-table-remove 3:45:36
-[11]: @jblow-stream-2021-12-19-delivering-value-people-short-stream 0:57:19
-[12]: @steven-mccauley-2026-11-22-learning-jai-programming-episode-5 1:04:41
-[13]: @tsoding-daily-2023-02-22-i-thought-this-was-impossible-without 0:22:14
-[14]: @tsoding-daily-2023-02-22-i-thought-this-was-impossible-without 0:22:11
-[15]: @jblow-stream-2019-01-29-christmastream-compiler-programming-1 6:24:56
-[16]: @valigo-2026-05-19-world-not-ready-jai 0:44:46
-[17]: @jblow-stream-2022-01-10-delivering-value-people 1:31:08
-[18]: @jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party 0:08:57
-[19]: @jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party 0:44:38
-[20]: @jblow-stream-2019-01-29-game-engine-programming-sound-hud 1:07:18
-[21]: @jblow-2018-07-26-game-engine-programming-sound-hud 0:59:23
-[22]: @jblow-2017-02-07-compiler-debugging-x64-stuff-implicit-cast 2:40:17
-[23]: @jblow-2015-04-24-auto-cast 1:20:19
-[24]: @reddit-2024-02-20-can-booleans-be-declared-as-0-krc9zlx
-[25]: @jblow-2018-02-13-demo-arguments-after-varargs-array-bool 0:07:08
-[26]: @jblow-2018-02-13-demo-arguments-after-varargs-array-bool 0:08:22
+[4]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays-2 0:55:41
+[5]: @jblow-stream-2022-07-31-value-go-brrrrrrr 1:43:23
+[6]: @jblow-stream-2021-05-15-bugsnax-from-mailbag 0:24:56
+[7]: @jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math 2:17:01
+[8]: @jblow-stream-2020-12-04-compiler-lets-make-this-cephes-math 0:53:15
+[9]: @jblow-stream-2019-09-04-compiler-pro-gramming-important-safety-features 0:28:41
+[10]: @jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2 2:20:29
+[11]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:29:49
+[12]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:30:13
+[13]: @jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long 3:46:02
+[14]: @jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead 1:53:40
+[15]: @jblow-stream-2019-01-29-compiler-demo 0:45:09
+[16]: @jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4 1:13:50
+[17]: @jblow-stream-2021-03-22-metaprogram-stuff 0:12:36
+[18]: @jblow-stream-2019-01-29-new-years-streamve-compiler-programming 2:12:31
+[19]: @jblow-stream-2019-01-29-game-engine-programming-sound-hud 1:07:18
+[20]: @jblow-2018-07-26-game-engine-programming-sound-hud 0:59:23
+[21]: @jblow-2017-02-07-compiler-debugging-x64-stuff-implicit-cast 2:40:17
+[22]: @jblow-2015-04-24-auto-cast 1:20:19
+[23]: @reddit-2024-02-20-can-booleans-be-declared-as-0-krc9zlx
+[24]: @beattiecameron/gltf_parser modules/jaison/module.jai:262
+[25]: @jblow-2018-02-13-demo-arguments-after-varargs-array-bool 0:08:22
+[26]: @jblow-2018-02-13-demo-arguments-after-varargs-array-bool 0:07:08
 [27]: @jblow-2018-02-13-demo-arguments-after-varargs-array-bool 0:07:18
-[28]: @jblow-2018-02-05-super-stream-sunday-more-compiler-debugging 2:17:23
-[29]: @jblow-stream-2019-01-29-super-stream-sunday-compiler-debugging-2 2:20:29
-[30]: @jblow-stream-2019-01-29-compiler-demo 0:45:09
-[31]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:29:49
-[32]: @understanding-types-time-2026-11-20-learning-jai-programming-episode-4 0:30:13
-[33]: @jblow-stream-2022-11-01-delivering-value-people 0:38:03
-[34]: @jblow-stream-2021-12-08-new-rewind-ui-streaming-as-long 3:46:02
-[35]: @jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by-kuemxj1hb4 1:13:50
-[36]: @jblow-stream-2021-03-22-metaprogram-stuff 0:12:36
-[37]: @jblow-stream-2019-01-29-super-stream-sunday-launcher-box 0:30:49
-[38]: @jblow-stream-2019-01-29-new-years-streamve-compiler-programming 2:12:31
-[39]: @jblow-stream-2018-08-28-compiler-programming-jon-blow-plays-dead 1:53:40
+[28]: @steven-mccauley-2026-11-22-learning-jai-programming-episode-5 1:04:41
+[29]: @tsoding-daily-2023-02-22-i-thought-this-was-impossible-without 0:22:11
+[30]: @jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party 0:08:57
+[31]: @jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party 0:44:38
+[32]: @jblow-stream-2019-01-29-christmastream-compiler-programming-1 6:24:56
+[33]: @valigo-2026-05-19-world-not-ready-jai 0:44:46
+[34]: @jblow-stream-2020-12-03-programming-compiler-stuff-maybe-ship 7:39:24
+[35]: @jblow-stream-2022-01-10-delivering-value-people 1:31:08
+[36]: @jblow-stream-2019-01-29-compiler-programming-splitting-atom-table-remove 3:45:36
+[37]: @jblow-stream-2021-12-19-delivering-value-people-short-stream 0:57:19

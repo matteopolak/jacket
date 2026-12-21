@@ -12,7 +12,7 @@ reserved = [
     "if", "ifx", "else", "then", "case", "switch", "for", "while", "break", "continue", "return", "remove", "goto", "defer",
     "using", "cast", "xx", "inline", "no_inline", "push_context", "struct", "union", "enum", "enum_flags", "operator",
     "new", "delete", "size_of", "type_of", "is_constant", "code_of", "initializer_of", "assert", "true", "false", "null",
-    "or_else", "or_return", "or_continue", "or_break", "it", "it_index", "context",
+    "or_else", "or_return", "it", "it_index", "context",
 ]
 
 # Names that start with `#` in the pages but are not directives.
@@ -108,7 +108,7 @@ goto = "control-flow#goto"
 defer = "defer#Syntax"
 delete = "constructors#delete"
 using = "using#Statements"
-cast = "casts#Cast syntax"
+cast = "casts#Explicit casts"
 xx = "casts#Auto casts"
 inline = "inlining#Declaring inline procedures"
 no_inline = "inlining#Suppressing inlining"
@@ -211,18 +211,18 @@ context = "context#The context keyword"
 "%" = "operators#Arithmetic"
 
 [operators.Comparison]
-"==" = "comparison#Form"
-"!=" = "comparison#Equality"
-"<" = "comparison#Comparison operators"
-">" = "comparison#Comparison operators"
-"<=" = "comparison#Comparison operators"
-">=" = "comparison#Comparison operators"
+"==" = "comparison#Results and equality"
+"!=" = "comparison#Results and equality"
+"<" = "comparison#Ordering"
+">" = "comparison#Ordering"
+"<=" = "comparison#Ordering"
+">=" = "comparison#Ordering"
 
 [operators.Logical]
 "&&" = "operators#Precedence and associativity"
 "||" = "operators#Precedence and associativity"
 "!" = "operators#Logical operators"
-"!!" = "casts#Casts to bool"
+"!!" = "casts#Boolean conversions"
 
 [operators.Bitwise]
 "&" = "bit-operators#Bitwise operators"
@@ -236,14 +236,20 @@ context = "context#The context keyword"
 
 [operators.Assignment]
 "=" = "declarations"
-"+=" = "comparison#Compound assignment"
-"-=" = "for-expansion#Loop controls"
-"*=" = "comparison#Compound assignment"
+"+=" = "comparison#Compound assignment operators"
+"-=" = "comparison#Compound assignment operators"
+"*=" = "comparison#Compound assignment operators"
+"/=" = "comparison#Compound assignment operators"
+"%=" = "comparison#Compound assignment operators"
+"&=" = "comparison#Compound assignment operators"
+"|=" = "comparison#Compound assignment operators"
+"^=" = "comparison#Compound assignment operators"
+"<<=" = "comparison#Compound assignment operators"
 ">>=" = "bit-operators#Shift operators"
-"||=" = "operators#Logical operators"
+"||=" = "comparison#Compound assignment operators"
 
 [operators."Pointers, members and subscripts"]
-".*" = "for-loops#Iterating by pointer"
+".*" = "pointers#Dereference"
 "." = "operators#Member access and subscripts"
 "[]" = "arrays#Subscripting"
 "[..]" = "arrays#Dynamically sized and unsized arrays"
@@ -254,7 +260,7 @@ context = "context#The context keyword"
 [symbols]
 "[" = "directives#Syntax"
 "]" = "directives#Syntax"
-"*~" = "pointers#Declaration and storage"
+"*~" = "pointers#Declaration"
 "%%" = "strings#Format strings and interpolation"
 "$" = "polymorphic-types"
 "$$" = "polymorphic-parameters#Compile-time parameters"

@@ -120,20 +120,20 @@
    "used": 95
   },
   "casts": {
-   "citations": 40,
+   "citations": 38,
    "claims": 85,
    "dropped": {
-    "conflict": 7,
-    "duplicate": 7,
-    "unsupported": 21,
-    "vague": 5,
-    "weak": 2
+    "conflict": 9,
+    "duplicate": 10,
+    "unsupported": 17,
+    "vague": 2,
+    "weak": 4
    },
    "hash": "cb7b3aa17dcd8489",
    "merge": "af95c2d31c57b7b1",
    "rules": 36,
-   "rules_draft": 41,
-   "used": 43
+   "rules_draft": 39,
+   "used": 42
   },
   "code-values": {
    "citations": 46,
@@ -152,19 +152,20 @@
    "used": 50
   },
   "comparison": {
-   "citations": 35,
-   "claims": 62,
+   "citations": 44,
+   "claims": 70,
    "dropped": {
-    "conflict": 7,
+    "conflict": 5,
+    "duplicate": 3,
     "unsupported": 14,
     "vague": 1,
-    "weak": 4
+    "weak": 6
    },
-   "hash": "86c349aaad35eaea",
+   "hash": "1660a51e7c1c71e5",
    "merge": "af95c2d31c57b7b1",
-   "rules": 31,
-   "rules_draft": 36,
-   "used": 36
+   "rules": 47,
+   "rules_draft": 54,
+   "used": 41
   },
   "compilation-model": {
    "citations": 29,
@@ -755,19 +756,18 @@
   },
   "pointers": {
    "citations": 51,
-   "claims": 108,
+   "claims": 110,
    "dropped": {
-    "conflict": 4,
-    "duplicate": 12,
-    "unsupported": 32,
-    "vague": 3,
-    "weak": 1
+    "conflict": 5,
+    "duplicate": 14,
+    "unsupported": 31,
+    "vague": 3
    },
-   "hash": "8940d2c7df3abbb3",
+   "hash": "8594b2477a87fa54",
    "merge": "af95c2d31c57b7b1",
-   "rules": 48,
-   "rules_draft": 56,
-   "used": 55
+   "rules": 56,
+   "rules_draft": 61,
+   "used": 54
   },
   "polymorph-solving": {
    "citations": 46,
