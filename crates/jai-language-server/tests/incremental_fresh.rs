@@ -1058,3 +1058,28 @@ fn a_constant_added_after_a_modify_block_leaves_its_definitions() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations`, seed 19: removing the struct a module's
+/// procedures take and renaming `abs` leaves the calls of `abs` colored as variables, where a
+/// fresh server colors them as functions.
+#[test]
+fn a_struct_removed_and_a_procedure_renamed_leave_the_tokens_of_its_calls() {
+    for doc in [1, 2] {
+        let difference = replay_with(
+            "tests/lsp/incremental/main.jai",
+            vec![
+                step(Op::Change {
+                    doc,
+                    edits: vec![edit((0, 0), (5, 0), "")],
+                }),
+                step(Op::Change {
+                    doc,
+                    edits: vec![edit((11, 0), (11, 3), "zz_12_1")],
+                }),
+            ],
+            Config::default(),
+        );
+
+        assert_eq!(difference, None, "doc {doc}");
+    }
+}
