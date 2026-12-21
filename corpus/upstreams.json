@@ -9644,7 +9644,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "recent-jai-closure-main", "path": "Stuart-Mouse--jai-closure/closure.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: closure.jai:214 passes a polymorphic procedure type, `#type (*$T)`, as the argument of a struct instantiation"}
+        {"id": "recent-jai-closure-main", "path": "Stuart-Mouse--jai-closure/closure.jai", "mode": "check", "review": "pending"}
       ]
     }
   ]

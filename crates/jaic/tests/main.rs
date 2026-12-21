@@ -256,6 +256,8 @@ mod poly_body_note;
 mod poly_default_check;
 #[path = "poly_inference_errors.rs"]
 mod poly_inference_errors;
+#[path = "poly_proc_type_struct_argument.rs"]
+mod poly_proc_type_struct_argument;
 #[path = "poly_tracking.rs"]
 mod poly_tracking;
 #[path = "polymorph_hints.rs"]

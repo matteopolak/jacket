@@ -881,6 +881,13 @@ impl Compiler {
                 ty,
                 from,
             } => {
+                if let (ast::TypeModifier::Plain, E::ProcType(header)) = (modifier, &ty.kind)
+                    && from.is_empty()
+                    && crate::sema::procs::has_poly(ty)
+                {
+                    return Ok(Operand::Type(self.poly_shape_alias(scope, header)));
+                }
+
                 let base = self.eval_type_in(f, scope, ty)?;
                 let from = from
                     .iter()

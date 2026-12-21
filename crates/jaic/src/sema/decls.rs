@@ -516,9 +516,7 @@ impl Compiler {
                         "internal compiler error: a procedure type shape is not a procedure type",
                     );
                 };
-                let ty = self.poly_header_type(scope, header);
-
-                self.ty.poly_aliases.insert(ty);
+                let ty = self.poly_shape_alias(scope, header);
 
                 return Ok(Resolved::Const {
                     value: Value::Type(ty),

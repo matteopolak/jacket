@@ -728,6 +728,21 @@ impl Compiler {
         self.poly_header_type(scope, &header)
     }
 
+    /// The shape `#type (value: *$T)` names: a procedure type whose parts that depend on a type
+    /// variable stand for any type. It matches types and is not itself a value, so it is
+    /// recorded as a pattern. As the argument of a polymorphic struct it makes one instance,
+    /// the same one wherever the same shape is written.
+    pub(in crate::sema) fn poly_shape_alias(
+        &mut self,
+        scope: ScopeId,
+        header: &ast::ProcHeader,
+    ) -> TypeId {
+        let ty = self.poly_header_type(scope, header);
+
+        self.ty.poly_aliases.insert(ty);
+        ty
+    }
+
     /// The type of a header that has type variables (`type_of(poly)`, or a `#type` alias with
     /// `$T` in it), with the parts that depend on them shown as `$`.
     pub(in crate::sema) fn poly_header_type(
