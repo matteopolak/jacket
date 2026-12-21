@@ -127,7 +127,9 @@ def archive_fixtures():
     (ARCHIVE_OUT / "bad-name.a").write_bytes(magic + member("/0", b"abc"))
     (ARCHIVE_OUT / "unsupported64.a").write_bytes(magic + member("/SYM64/", b""))
     source = ARCHIVE_OUT / "original.c"
-    source.write_text("int portable_archive_answer(void) { return 42; }\n", encoding="utf-8")
+    source.write_text(
+        "int portable_archive_answer(void) { return 42; }\n", encoding="utf-8"
+    )
     compiler = llvm.require("clang")
     # GNU ar does not index objects of a foreign architecture (such as ARM64 COFF); llvm-ar does.
     archive_tool = llvm.require("llvm-ar")
