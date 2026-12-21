@@ -43,7 +43,7 @@ pub enum ExportError {
         unit: String,
         reasons: Vec<(Reason, String)>,
     },
-    /// A kind of declaration later parts of step (a) write.
+    /// A kind of declaration the records cannot hold.
     Unsupported(String),
 }
 

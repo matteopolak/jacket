@@ -10,7 +10,7 @@
 //!
 //! ### Codegen at `-O0`
 //!
-//! - **`FastISel`** (`use_fast_isel`, `jaic-llvm/src/lib.rs`): LLVM's default instruction selector dominated codegen. Jai-convention `i8`/`i16` results are marked `zeroext` so `FastISel` keeps the function; C-convention results are not, because a C callee need not extend. Find remaining fallbacks with `llc -O0 -fast-isel -fast-isel-report-on-fallback` on `-emit_ir` output.
+//! - **`FastISel`** (`use_fast_isel`, `jaic-llvm/src/machine.rs`): LLVM's default instruction selector dominated codegen. Jai-convention `i8`/`i16` results are marked `zeroext` so `FastISel` keeps the function; C-convention results are not, because a C callee need not extend. Find remaining fallbacks with `llc -O0 -fast-isel -fast-isel-report-on-fallback` on `-emit_ir` output.
 //! - **Lazy declarations:** a codegen unit declares only the symbols it references. Look symbols up by name only after `declare_named`, and never iterate the whole program per unit.
 //! - **Unit size** is 5,000 instructions (`INSTS_PER_UNIT`), up to three units per core (`UNITS_PER_CORE`). Total CPU is the same for any unit count, so build time is parallel efficiency: extra units let fast cores take more on a machine with efficiency cores. A build with one thread keeps one unit.
 //! - Direct `ld` on macOS for plain executable links, the LLVM verifier off in release (`-dev_verify_ir` turns it on), no LLVM value names, no `dsymutil` at `-O0` on macOS.

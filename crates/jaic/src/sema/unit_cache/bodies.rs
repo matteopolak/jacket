@@ -1,5 +1,5 @@
 //! Lowered library bodies kept for the compiles that follow (module
-//! cache (`crates/jaic/src/sema/unit_cache/mod.rs`), "Caching beyond the parse").
+//! cache (`crates/jaic/src/sema/unit_cache/mod.rs`), "Bodies").
 //!
 //! A body is stored with the effects its lowering had: the procedures it needed, in the order it
 //! asked for them, and the string literals it made. A compile that finds it asks for the same

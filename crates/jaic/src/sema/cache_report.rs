@@ -1,7 +1,7 @@
 //! Which modules a module cache could not serve, and why
 //! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
-//! Nothing is cached yet. While a program compiles, the places that see something a cached
+//! While a program compiles, the places that see something a cached
 //! module could not replay mark the module they happened for with a [`Reason`], and
 //! [`Compiler::cache_report`] lists every imported module as cached or rerun with its reasons.
 use std::collections::BTreeMap;
@@ -34,7 +34,7 @@ pub enum Reason {
 }
 
 impl Reason {
-    /// The code the design names it by.
+    /// The code `-cache_stats` prints for it.
     pub fn code(self) -> &'static str {
         match self {
             Reason::HostCall => "host-call",
