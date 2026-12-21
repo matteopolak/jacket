@@ -372,6 +372,12 @@ def engine_signature(stderr: str) -> str:
     return 'unknown crash'
 
 
+def engine_errors(log: str) -> list[str]:
+    """The lines of a libFuzzer log that report a stop: errors, runtime errors, sanitizer summaries and exits."""
+    keys = ('ERROR:', 'runtime error', 'SUMMARY:', 'exiting', 'ALARM', 'deadly signal')
+    return [line for line in log.splitlines() if any(key in line for key in keys)][-20:]
+
+
 def build_engine(runner: Runner, module: str, harness: Path, opt: str) -> Path | None:
     """Compile the harness with coverage instrumentation and the libFuzzer engine, ASan on."""
     source = runner.scratch / f'engine-{file_stem(module)}.jai'
@@ -431,6 +437,11 @@ def engine_module(runner: Runner, module: str) -> Report:
         cases = re.findall(r'^CASE (\S+)', repro.stdout.decode('utf-8', 'replace'), re.M)
         proc = cases[-1] if cases else '?'
         signature = engine_signature(text)
+        if signature == 'unknown crash' and repro.returncode == 0:
+            # The engine died with the artifact's input (the empty one when no input was running)
+            # and the input runs clean alone: what stopped the engine is in its own log.
+            signature = 'artifact runs clean alone'
+            text += '\n'.join(['', 'engine log:', *engine_errors(log)])
         if (proc, signature) in seen:
             continue
         seen.add((proc, signature))
@@ -529,6 +540,8 @@ def main() -> int:
             label = 'known' if f.known else 'FOUND'
             where = f'input={f.input}' if f.input else f'seed={f.seed} max_len={f.max_len}'
             print(f'  {label} {f.proc} {where}: {f.signature}')
+            if f.signature == 'artifact runs clean alone':
+                print('    ' + f.stderr.replace('\n', '\n    ').rstrip())
             if not f.known:
                 new += 1
                 if args.write_regressions:

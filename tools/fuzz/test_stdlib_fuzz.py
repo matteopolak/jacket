@@ -47,6 +47,13 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(report.skipped, ['x takes a pointer'])
 
 
+class EngineLogTests(unittest.TestCase):
+    def test_the_lines_that_report_a_stop_are_kept(self):
+        log = 'INFO: x\n==1== ERROR: libFuzzer: deadly signal\n#5: cov: 1 ft: 2 corp: 3\nSUMMARY: libFuzzer: deadly signal\n'
+        self.assertEqual(sf.engine_errors(log), ['==1== ERROR: libFuzzer: deadly signal', 'SUMMARY: libFuzzer: deadly signal'])
+        self.assertEqual(sf.engine_errors('#1: cov: 1\n'), [])
+
+
 class TargetsTests(unittest.TestCase):
     def test_every_module_is_fuzzed_unless_skipped(self):
         modules = sf.discover_modules()
