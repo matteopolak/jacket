@@ -274,23 +274,21 @@ impl Session {
         Ok(())
     }
 
-    /// Commit an open settings buffer; ordinary source saves need no additional analysis.
+    /// Commit an open settings buffer; ordinary source saves need no additional analysis. Text
+    /// the lints were already made under changes nothing.
     pub fn save(&mut self, uri: &DocumentUri) -> Result<(), Error> {
         let key = self.document_uri(uri).ok_or(Error::MissingDocument)?;
 
         if let Some(config) = self.lint_configs.get(&key) {
             let text = config.text.to_string();
-            let changed = self.saved_configs.get(&key) != Some(&text);
 
-            self.saved_configs.insert(key.clone(), text);
-            self.index.borrow_mut().config_changed();
-            self.file_changed(Path::new(key.path()), false);
-
-            if changed {
+            if self.saved_configs.get(&key) != Some(&text) {
+                self.saved_configs.insert(key.clone(), text);
+                self.index.borrow_mut().config_changed();
+                self.file_changed(Path::new(key.path()), false);
                 self.forget_lints();
+                self.rebuild();
             }
-
-            self.rebuild();
         }
 
         Ok(())
@@ -316,12 +314,20 @@ impl Session {
         })
     }
 
-    /// Watch notifications describe disk state, never the unfinished editor buffer.
+    /// Watch notifications describe disk state, never the unfinished editor buffer. An open
+    /// settings file whose text on disk is the text already read (the echo of a save, or a late
+    /// event for an earlier write) changes nothing.
     pub fn saved_file_changed(&mut self, path: &Path, created_or_deleted: bool) {
         if let Some(uri) = self.open_file_uri(path)
             && self.saved_configs.contains_key(&uri)
         {
-            if let Some(text) = self.config_on_disk(path) {
+            let text = self.config_on_disk(path);
+
+            if text.as_ref() == self.saved_configs.get(&uri) {
+                return;
+            }
+
+            if let Some(text) = text {
                 self.saved_configs.insert(uri, text);
             } else {
                 self.saved_configs.remove(&uri);
