@@ -276,6 +276,19 @@ impl Recorder for Editor {
         }
     }
 
+    fn layout_failed(&mut self, s: crate::types::StructId, error: &crate::diagnostics::Diagnostic) {
+        if let Some(facts) = &mut self.facts {
+            let known = facts
+                .errors
+                .iter()
+                .any(|e| e.span == error.span && e.message == error.message);
+
+            if !known {
+                facts.errors.push(Owner::Layout(s), error.clone());
+            }
+        }
+    }
+
     #[inline]
     fn error(&mut self, error: &crate::diagnostics::Diagnostic) {
         if let Some(facts) = &mut self.facts {
@@ -285,7 +298,7 @@ impl Recorder for Editor {
             let owned_by_a_declaration =
                 matches!(facts.owner, Owner::Body(_) | Owner::Signature(_))
                     && facts.errors.iter_owned().any(|(owner, e)| {
-                        matches!(owner, Owner::Entity(_))
+                        matches!(owner, Owner::Entity(_) | Owner::Layout(_))
                             && e.span == error.span
                             && e.message == error.message
                     });

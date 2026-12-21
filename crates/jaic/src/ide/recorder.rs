@@ -90,6 +90,10 @@ pub(crate) trait Recorder {
         error: &crate::diagnostics::Diagnostic,
     );
 
+    /// The layout of struct `s` failed with `error`: the error is the struct's, and stays when
+    /// the body or signature that asked for it first is replaced.
+    fn layout_failed(&mut self, s: crate::types::StructId, error: &crate::diagnostics::Diagnostic);
+
     /// Compile-time code at `span` was refused because the workspace is untrusted: `true` when
     /// it was (and the refusal is recorded).
     fn refuse_untrusted(&mut self, span: Span) -> bool;

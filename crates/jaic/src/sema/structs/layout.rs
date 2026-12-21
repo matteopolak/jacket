@@ -146,6 +146,7 @@ impl Compiler {
 
         if let Err(error) = &result {
             crate::stats::STRUCT_LAYOUT_FAILURES.bump();
+            self.ed.layout_failed(s, error);
             self.ty.types.struct_info_mut(s).layout = LayoutState::Pending;
 
             // A name or module member nothing declares yet fails again until a declaration appears; any other

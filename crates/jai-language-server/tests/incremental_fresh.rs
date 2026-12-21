@@ -522,3 +522,22 @@ fn declarations_replaced_again_leave_no_old_text_in_the_errors_of_bodies_that_fa
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `format.jai`, seed 5: a procedure written over
+/// another leaves the unknown name in a struct's member out of the errors.
+#[test]
+fn writing_a_procedure_over_another_keeps_the_unknown_names_of_a_struct() {
+    let difference = replay(
+        "stdlib/Extensions/Jai_Format/format.jai",
+        vec![step(Op::Change {
+            doc: 0,
+            edits: vec![edit(
+                (89, 0),
+                (107, 0),
+                "nesting_limit_offset :: (text: string, max_width: int) -> int {\n    count := 0;\n    width := 0;\n\n    for text {\n        c := it;\n        if c == #char \"\\n\" {\n            if width > max_width count += 1;\n            width = 0;\n        } else if c != #char \"\\r\" && (c & 0xC0) != 0x80 {\n            width += 1; // counts code points, not bytes\n        }\n    }\n\n    if width > max_width count += 1;\n\n    return count;\n}\n",
+            )],
+        })],
+    );
+
+    assert_eq!(difference, None);
+}
