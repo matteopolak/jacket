@@ -207,3 +207,9 @@ short_characters_are_accepted_as_the_full_decoder_accepts_them :: () {
         }
     }
 } @test
+
+// A value past the code space has no class of its own, so it reads as left to right, the class of an unassigned
+// character outside the right-to-left blocks.
+a_value_past_the_code_space_has_a_bidi_class :: () {
+    for cp: u32.[0x110000, 0x7FFF_FFFF, 0xFFFF_FFFF] assert(bidi_class(cp) == .L);
+} @test

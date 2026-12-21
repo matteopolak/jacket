@@ -141,8 +141,10 @@ bidi_runs :: (levels: Bidi_Levels, start: int, end: int, runs: *[..] Bidi_Run) -
     return .{};
 }
 
-// The bidirectional class of `cp` from the UCD.
+// The bidirectional class of `cp` from the UCD; `.L` for a value past U+10FFFF.
 bidi_class :: (cp: u32) -> Bidi_Class {
+    if cp > 0x10FFFF return .L;
+
     return cast(Bidi_Class) ((layout_property(cp) >> 10) & 31);
 }
 
