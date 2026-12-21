@@ -96,9 +96,18 @@ jobs:
           # Fail before the builds rather than after them.
           [ "$EDITOR_VALID" = true ] || { echo "editor_version must be x.y.z, got $EDITOR_VERSION" >&2; exit 1; }
 
+  # The browser compiler `jacket doc` copies into a site, built once: every build below pins its
+  # SHA-256, and `publish` attaches it as jacket-playground-<version>.tar.gz.
+  playground:
+    needs: validate-release
+    if: github.event_name != 'push' || !github.event.forced
+    uses: ./.github/workflows/playground-asset.yml
+    with:
+      ref: ${{ inputs.tag || github.ref }}
+
   build:
     name: ${{ matrix.name }}
-    needs: validate-release
+    needs: [validate-release, playground]
     if: github.event_name != 'push' || !github.event.forced
     strategy:
       fail-fast: false
@@ -224,6 +233,9 @@ jobs:
       # the llvm-bolt that ships in the official LLVM release (elsewhere: PGO only).
       - name: Build (PGO, and BOLT on Linux x86-64)
         id: build
+        env:
+          # The archive `jacket doc` downloads for this version is checked against it.
+          JACKET_PLAYGROUND_SHA256: ${{ needs.playground.outputs.sha256 }}
         run: |
           llvm=none
           if [ -n "${{ matrix.llvm }}" ]; then llvm=lazy; fi
@@ -337,7 +349,7 @@ jobs:
       pack: true
 
   publish:
-    needs: [release-meta, validate-release, build, vscode, docs]
+    needs: [release-meta, validate-release, build, vscode, docs, playground]
     if: >-
       needs.release-meta.outputs.is_current_release == 'true' &&
       (github.event_name == 'workflow_dispatch' || !github.event.forced)
@@ -354,7 +366,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           # The Pages deployment tar is not a release distribution.
-          pattern: '{linux-*,macos-*,windows-*,vscode-extension,docs-site}'
+          pattern: '{linux-*,macos-*,windows-*,vscode-extension,docs-site,playground-asset}'
           path: dist
           merge-multiple: true
       - name: Release notes from CHANGELOG.md

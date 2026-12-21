@@ -4,6 +4,7 @@
 //! `jaic -doc_model` reads each library with the compiler's own parser and prints what its pages
 //! say as JSON; this module turns that into HTML, a search index and the files the pages load
 //! (style, script, the example programs, and optionally the browser compiler that runs them).
+mod asset;
 mod categories;
 mod console;
 mod console_svg;
@@ -841,8 +842,9 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             }
         }
 
-        let library = args.runtime.is_some() && root != stdlib;
-        let bundle = playground::site_bundle(args.runtime.as_deref(), library.then_some(&root))?;
+        let (has_playground, runtime) = asset::for_site(args, &stdlib)?;
+        let library = has_playground && root != stdlib;
+        let bundle = playground::site_bundle(runtime.as_deref(), library.then_some(&root))?;
         let version = args.version.clone().unwrap_or_default();
 
         if let Some(since) = &doc.since
@@ -869,7 +871,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             version.clone(),
             args.source_ref.clone().unwrap_or_default(),
             pick(&args.playground_url, &doc.playground),
-            args.runtime.is_some(),
+            has_playground,
         );
 
         site.categories = layout.categories;
@@ -1290,7 +1292,6 @@ fn write_site(
 
     Ok(())
 }
-
 
 /// Makes the home file the front page: it keeps the front page's place, title and sidebar.
 fn use_home(guides: &mut Vec<view::PageView>, index: &mut view::PageView) {

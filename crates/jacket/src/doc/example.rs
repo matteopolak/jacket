@@ -34,7 +34,8 @@ fn why_not_run(block: &Block) -> Option<String> {
     None
 }
 
-const NO_RUNTIME: &str = "This copy of the docs has no browser compiler, so it can't run examples.";
+const NO_RUNTIME: &str =
+    "This copy of the docs was built without the playground, so it can't run examples.";
 
 /// Why `jacket test` would skip the block on WebAssembly, which is what the browser runs.
 fn browser_skip(block: &Block) -> Option<String> {

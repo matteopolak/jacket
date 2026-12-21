@@ -63,7 +63,7 @@ DISTRIBUTIONS = frozenset(
     f"jacket-{platform}" + (".zip" if platform in WINDOWS else ".tar.gz")
     for platform in BUILD_PLATFORMS
 ) | {"SHA256SUMS", "toolchain-manifest.json"}
-VERSIONED_DISTRIBUTION = re.compile(r"jacket-(?:docs-\d+\.\d+\.\d+\.tar\.gz|vscode-\d+\.\d+\.\d+\.vsix)")
+VERSIONED_DISTRIBUTION = re.compile(r"jacket-(?:(?:docs|playground)-\d+\.\d+\.\d+\.tar\.gz|vscode-\d+\.\d+\.\d+\.vsix)")
 # What `all` runs, after the build and packaging jobs.
 PUBLISHING = ("publish", "marketplace", "open-vsx", "homebrew", "scoop", "nvim-stamp", "nvim-mirror", "portfolio")
 

@@ -567,7 +567,7 @@ the_playground_page_loads_its_own_assets_and_the_options_are_controls :: () {
     expect(!contains(other, "wrap wide"));
 } @test
 
-a_site_without_the_compiler_says_how_to_build_one :: () {
+a_site_without_the_playground_says_how_to_add_it :: () {
     site := fixture(Site_View, "site");
     view := fixture(Page_View, "playground");
     defer {
@@ -578,8 +578,8 @@ a_site_without_the_compiler_says_how_to_build_one :: () {
     content.ready = false;
     page := render(*site, *view);
     defer free(page);
-    expect(contains(page, "built without the browser compiler"));
-    expect(contains(page, "jacket doc --runtime &lt;dir&gt;"));
+    expect(contains(page, "built without the playground"));
+    expect(contains(page, "<code>--no-playground</code>"));
     expect(!contains(page, "id=\"pg\""));
     expect(!contains(page, "playground.js"));
 } @test

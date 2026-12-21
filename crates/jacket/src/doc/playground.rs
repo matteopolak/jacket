@@ -24,7 +24,7 @@ pub(super) fn bundle(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let read = |name: &str| {
         std::fs::read(dir.join(name)).map_err(|e| {
             format!(
-                "--runtime: cannot read {} ({e}); build the bundle with\n  {}",
+                "the playground bundle: cannot read {} ({e}); build one with\n  {}",
                 dir.join(name).display(),
                 BUILD_HINT.replace('\n', "\n  ")
             )
@@ -41,7 +41,7 @@ pub(super) fn bundle(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
         .and_then(|text| serde_json::from_str::<serde_json::Value>(text).ok())
         .ok_or_else(|| {
             format!(
-                "--runtime: {} is not valid JSON",
+                "the playground bundle: {} is not valid JSON",
                 dir.join("examples.json").display()
             )
         })?;
@@ -65,7 +65,7 @@ pub(super) fn bundle(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
 
             if !safe(&path) {
                 return Err(format!(
-                    "--runtime: examples.json lists an unsafe path `{path}`"
+                    "the playground bundle: examples.json lists an unsafe path `{path}`"
                 ));
             }
 
@@ -159,7 +159,7 @@ pub(super) fn page(site: &Site, nav: &[NavCategory]) -> PageView {
         outline: Vec::new(),
         content: Content::Playground {
             ready: site.runtime,
-            hint: BUILD_HINT.into(),
+            hint: "jacket doc".into(),
             runtime_url: site.href("runtime.json"),
         },
     }

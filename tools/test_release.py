@@ -243,8 +243,8 @@ class Publish(unittest.TestCase):
         self.assertIn(str(self.dist / "jacket-docs-1.2.3.tar.gz"), self.calls[1])
 
     def test_only_named_release_distributions_are_uploaded(self):
-        diagnostics = ("diagnostic.zip", "pgo.tar.gz", "jacket-debug.tar.gz", "jacket-docs-debug.tar.gz", "jacket-vscode-debug.vsix", "jacket-windows-x64.tar.gz")
-        expected = ("jacket-macos-arm64.tar.gz", "jacket-docs-1.2.3.tar.gz", "jacket-vscode-2.3.4.vsix", "SHA256SUMS", "toolchain-manifest.json")
+        diagnostics = ("diagnostic.zip", "pgo.tar.gz", "jacket-debug.tar.gz", "jacket-docs-debug.tar.gz", "jacket-playground-debug.tar.gz", "jacket-vscode-debug.vsix", "jacket-windows-x64.tar.gz")
+        expected = ("jacket-macos-arm64.tar.gz", "jacket-docs-1.2.3.tar.gz", "jacket-playground-1.2.3.tar.gz", "jacket-vscode-2.3.4.vsix", "SHA256SUMS", "toolchain-manifest.json")
         for name in diagnostics + expected:
             (self.dist / name).write_text("")
         self.publish(done(1, "", "release not found"))

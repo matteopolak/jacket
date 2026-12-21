@@ -1001,7 +1001,7 @@ fn the_playground_page_says_whether_the_site_has_a_compiler() {
         json["content"]["hint"]
             .as_str()
             .unwrap()
-            .contains("--runtime")
+            .contains("jacket doc")
     );
     assert_eq!(json["content"]["runtime_url"], "/docs/runtime.json");
     site.runtime = true;

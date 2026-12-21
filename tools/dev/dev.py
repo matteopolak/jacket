@@ -295,7 +295,7 @@ def cmd_docs(args) -> int:
         return 1
     if cargo_build(["--release", "-p", "jacket", "-p", "jaic-cli"], args.jobs):
         return 1
-    flags = ["--runtime", str(runtime)] if args.wasm else []
+    flags = ["--runtime", str(runtime)] if args.wasm else ["--no-playground"]
     if args.no_test_examples:
         flags.append("--no-test-examples")
     if run([str(cargo_binary("jacket", "release")), "doc", "--base-url", "/", "--out", str(site), *flags]):

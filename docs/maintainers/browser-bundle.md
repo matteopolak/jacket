@@ -1,6 +1,6 @@
 # The browser bundle
 
-`crates/jai-wasm` compiles the compiler core `crates/jaic` and the shared language server to `wasm32-unknown-unknown`, with the full `stdlib/` embedded, so `#import "Basic"` works offline. This repository ships the module, a small JavaScript glue file (`engine.mjs`), the example workspaces and the release packaging. The playground is a page of the docs site that `jacket doc --runtime <bundle>` builds ([the page](../tools/jacket-doc.md#playground)). The project's own is at https://jacket.matteopolak.com/playground.
+`crates/jai-wasm` compiles the compiler core `crates/jaic` and the shared language server to `wasm32-unknown-unknown`, with the full `stdlib/` embedded, so `#import "Basic"` works offline. This repository ships the module, a small JavaScript glue file (`engine.mjs`), the example workspaces and the release packaging. The playground is a page of every docs site `jacket doc` builds ([the page](../tools/jacket-doc.md#playground)); `jacket doc --runtime <bundle>` uses a bundle you built instead of the released one. The project's own is at https://jacket.matteopolak.com/playground.
 
 ```js
 const engine = await createEngine(wasmBytes);

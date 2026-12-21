@@ -132,7 +132,7 @@ Platform limits go after a comma: `jai,skip_on(wasm)`, `jai,only(linux, macos)`,
 #import "Basic";
 ```
 
-On the site every example has Copy and, when the site is built with a browser compiler, Run and an editor: change the code in place and press Run (or Ctrl/Cmd+Enter). Give `--runtime DIR` a [browser bundle](../maintainers/browser-bundle.md) to enable it; the site then has its own [playground](../tools/jacket-doc.md#playground), and examples get an "Open in playground" link (`playground` in `[doc]` points them elsewhere). Without a bundle the Run button is disabled and says why.
+On the site every example has Copy, Run and an editor: change the code in place and press Run (or Ctrl/Cmd+Enter). The browser compiler comes with `jacket`: the first `jacket doc` downloads it once, and later runs work offline. The site has its own [playground](../tools/jacket-doc.md#playground), and examples get an "Open in playground" link (`playground` in `[doc]` points them elsewhere). `--no-playground` leaves it out, and then the Run button is disabled and says why.
 
 Don't indent code to show it. An indented block is never run, and `jacket doc` warns about it.
 

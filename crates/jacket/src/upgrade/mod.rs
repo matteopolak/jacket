@@ -7,6 +7,7 @@
 pub(crate) mod checksum;
 mod managed;
 mod net;
+pub(crate) use net::REPO;
 mod swap;
 mod version;
 

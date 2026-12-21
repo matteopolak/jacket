@@ -59,6 +59,7 @@ mod doc {
         let run = |extra: &[&str]| {
             Command::new(&jacket)
                 .arg("doc")
+                .arg("--no-playground")
                 .args(extra)
                 .arg("--out")
                 .arg(temp.join("site"))
@@ -202,7 +203,7 @@ mod doc {
         let index = |config: &str| {
             temp.write("jacket.toml", config);
             let output = Command::new(&jacket)
-                .args(["doc", "--out"])
+                .args(["doc", "--no-playground", "--out"])
                 .arg(temp.join("site"))
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -268,6 +269,7 @@ mod doc {
             Command::new(&jacket)
                 .args([
                     "doc",
+                    "--no-playground",
                     "--version",
                     version,
                     "--out",
@@ -413,7 +415,14 @@ mod doc {
 
         for base in ["/", "/reference/"] {
             let output = Command::new(&jacket)
-                .args(["doc", "--base-url", base, "--out", "site"])
+                .args([
+                    "doc",
+                    "--no-playground",
+                    "--base-url",
+                    base,
+                    "--out",
+                    "site",
+                ])
                 .current_dir(&temp)
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -428,7 +437,7 @@ mod doc {
                 String::from_utf8_lossy(&output.stderr)
             );
             let checked = Command::new(&jacket)
-                .args(["doc", "--check", "--base-url", base])
+                .args(["doc", "--no-playground", "--check", "--base-url", base])
                 .current_dir(&temp)
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -488,7 +497,14 @@ mod doc {
 
         for base in ["/", "/reference/"] {
             let output = Command::new(&jacket)
-                .args(["doc", "--base-url", base, "--out", "site"])
+                .args([
+                    "doc",
+                    "--no-playground",
+                    "--base-url",
+                    base,
+                    "--out",
+                    "site",
+                ])
                 .current_dir(&temp)
                 .env("JAIC_STDLIB", repo().join("stdlib"))
                 .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -556,7 +572,7 @@ mod doc {
         temp.write("book/calc.jai", "#import \"Basic\";\n\nmain :: () {\n    print(\"sum %\\n\", add(1, 2));\n}\n\nadd :: (a: int, b: int) -> int {\n    return a + b;\n}\n");
         temp.write("lib/Core/module.jai", "// Core.\n\nVALUE :: 1;\n");
         let output = Command::new(&jacket)
-            .args(["doc", "--out", "site"])
+            .args(["doc", "--no-playground", "--out", "site"])
             .current_dir(&temp)
             .env("JAIC_STDLIB", repo().join("stdlib"))
             .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -622,7 +638,7 @@ mod doc {
             "# Hello\n\n```jai\nmain :: () { y: int = \"text\"; }\n```\n",
         );
         let failed = Command::new(&jacket)
-            .args(["doc", "--out", "site"])
+            .args(["doc", "--no-playground", "--out", "site"])
             .current_dir(&temp)
             .env("JAIC_STDLIB", repo().join("stdlib"))
             .env("XDG_CACHE_HOME", temp.join("cache"))
@@ -642,7 +658,7 @@ mod doc {
             "# Hello\n\n```jai program=calc.jai\nadd :: (a: int) -> int {\n```\n",
         );
         let failed = Command::new(&jacket)
-            .args(["doc", "--out", "site"])
+            .args(["doc", "--no-playground", "--out", "site"])
             .current_dir(&temp)
             .env("JAIC_STDLIB", repo().join("stdlib"))
             .env("XDG_CACHE_HOME", temp.join("cache"))

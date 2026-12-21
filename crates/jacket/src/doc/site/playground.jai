@@ -15,12 +15,12 @@ Toc :: (out: *Out, page: *Page(Content_Playground)) {
     PageToc(out, page.view);
 }
 
-// A site built without the browser compiler cannot run code; it says how to add one.
+// A site built without the browser compiler cannot run code; it says how to add it.
 PlaygroundMissing :: (out: *Out, c: *Content_Playground) {
     html(out, #run trim(#string HTML
 <div class="prose guide"><h1>Playground</h1>
-<p>This copy of the docs was built without the browser compiler, so it cannot run code.</p>
-<p>Build the compiler bundle, then pass it to <code>jacket doc</code>:</p>
+<p>This copy of the docs was built without the playground, so it cannot run code.</p>
+<p>Build the site again without <code>--no-playground</code> and the browser compiler is added:</p>
 <pre class="code"><code>{esc(c.hint)}</code></pre>
 </div>
 HTML

@@ -42,6 +42,7 @@ make :: () -> string { return "Bare :: struct { x: int; }\n"; }
 fn run(jacket: &Path, temp: &TempDir, extra: &[&str]) -> Output {
     Command::new(jacket)
         .arg("doc")
+        .arg("--no-playground")
         .args(extra)
         .env("JAIC_STDLIB", repo().join("stdlib"))
         .env("XDG_CACHE_HOME", temp.join("cache"))

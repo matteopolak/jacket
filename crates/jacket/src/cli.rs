@@ -461,12 +461,16 @@ pub(crate) struct DocArgs {
     /// `<URL>/blob/<ref>/<file>` [default: none, and no Source links]
     #[arg(long, value_name = "URL")]
     pub repo: Option<String>,
-    /// A browser bundle (`tools/browser/build_scripting_wasm.py --output DIR`) to copy into the
-    /// site, so the Run buttons and the playground work; without it they say how to build one.
-    /// The examples are then tested in that compiler under Node, given the library's own modules (an error
-    /// without `node`)
-    #[arg(long, value_name = "DIR")]
+    /// A browser compiler bundle you built (`tools/browser/build_scripting_wasm.py --output DIR`)
+    /// to copy into the site in place of this jacket's own playground. The examples are then
+    /// tested in that compiler under Node, given the library's own modules (an error without
+    /// `node`)
+    #[arg(long, value_name = "DIR", conflicts_with = "no_playground")]
     pub runtime: Option<std::path::PathBuf>,
+    /// Build the site without the playground: the Run buttons and the Playground page say it is
+    /// not there, and nothing is downloaded
+    #[arg(long)]
+    pub no_playground: bool,
     /// Where "open in playground" and the Playground link go, over `[doc] playground`
     /// [default: the site's own playground page]
     #[arg(long, value_name = "URL")]

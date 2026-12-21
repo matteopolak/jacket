@@ -478,7 +478,7 @@ jacket test [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--partition-times <FILE>` | A JSON object of seconds per test name, which `--partition time:K/N` balances the parts by |
 | `--partition-reserve <K=SECONDS>` | Seconds part K spends on other work, `K=SECONDS`, which `--partition time:K/N` counts before it deals the tests (repeatable) |
 | `--interp` | Run the tests in jaic's interpreter |
-| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, wasm, android] |
+| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, ios, wasm, android] |
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
@@ -550,7 +550,7 @@ jacket bench [OPTIONS] [FILTER]... [-- <FLAGS>...]
 | `--partition-times <FILE>` | A JSON object of seconds per test name, which `--partition time:K/N` balances the parts by |
 | `--partition-reserve <K=SECONDS>` | Seconds part K spends on other work, `K=SECONDS`, which `--partition time:K/N` counts before it deals the tests (repeatable) |
 | `--interp` | Run the tests in jaic's interpreter |
-| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, wasm, android] |
+| `--os <OS>` | Target OS, as jaic's -os (also spelt `-os`) [possible values: linux, windows, macos, ios, wasm, android] |
 | `--cpu <CPU>` | Target CPU, as jaic's -cpu (also spelt `-cpu`) |
 | `--runner <COMMAND>` | Command that runs test programs built for another target (`node tools/wasi_run.ts`) |
 | `--target <NAME>` | A `[target.NAME]` of jacket.toml or an LLVM triple: builds for it, and runs the tests with its runner unless `--runner` is given |
@@ -611,7 +611,8 @@ jacket doc [OPTIONS] [PATH] [-- <FLAGS>...]
 | `--logo <FILE>` | An SVG or PNG for the header and the page icon, over `[doc] logo` [default: none] |
 | `--icon <FILE>` | An SVG or PNG for the page icon alone, over `[doc] icon` [default: the logo] |
 | `--repo <URL>` | The repository's web address, over `[doc] repo`; Source links go to `<URL>/blob/<ref>/<file>` [default: none, and no Source links] |
-| `--runtime <DIR>` | A browser bundle (`tools/browser/build_scripting_wasm.py --output DIR`) to copy into the site, so the Run buttons and the playground work; without it they say how to build one. The examples are then tested in that compiler under Node, given the library's own modules (an error without `node`) |
+| `--runtime <DIR>` | A browser compiler bundle you built (`tools/browser/build_scripting_wasm.py --output DIR`) to copy into the site in place of this jacket's own playground. The examples are then tested in that compiler under Node, given the library's own modules (an error without `node`) |
+| `--no-playground` | Build the site without the playground: the Run buttons and the Playground page say it is not there, and nothing is downloaded |
 | `--playground-url <URL>` | Where "open in playground" and the Playground link go, over `[doc] playground` [default: the site's own playground page] |
 | `--source-ref <REF>` | The tag, branch or commit Source links point at [default: the checkout's commit] |
 | `--module <NAME>` | Document only these modules (`String`, `Extensions/Http`); repeatable |
@@ -660,6 +661,8 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `ANDROID_NDK_ROOT` | The older name of `ANDROID_NDK_HOME`, read when that one is not set. | unset | jaic, jacket |
 | `ANDROID_SDK_ROOT` | The older name of `ANDROID_HOME`, read when that one is not set. | unset | jacket |
 | `JACKET_CHECK_TIME_LIMIT` | Seconds one program check may take when the linter or language server runs compile-time code (`0`: no limit). CI sets it to `0`. | none | jailint, jailsp |
+| `JACKET_IOS_IDENTITY` | The code-signing identity (a name such as `Apple Development: Your Name (TEAMID)`, or its SHA-1) that signs an app built for an iOS device. Jacket never makes certificates. | unset: `jacket build --target ios` stops and says how to name one (the simulator app is signed ad hoc and needs none) | jacket |
+| `JACKET_IOS_PROFILE` | The provisioning profile (`.mobileprovision`) an app built for an iOS device carries and is signed with. The profile names the app's bundle identifier, the devices and the entitlements; download it from your Apple developer account. | `ios/embedded.mobileprovision` beside `jacket.toml` | jacket |
 | `JACKET_NO_UPDATE_CHECK` | Any non-empty value stops `jacket` and `jailsp` from looking for a newer release in the background and from telling you about one (docs/tools/update-notice.md). | unset | jacket, jailsp |
 | `JACKET_OUTPUT_DIR` | Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory. | `target/` in the project | jaic, jacket |
 | `JACKET_TARGET_DIR` | The project output folder `jacket build`, `run`, `test`, `bench` and `doc` write to (docs/tools/output-folder.md). A relative path is from the working directory. | `[output] dir`, else `target/` beside `jacket.toml` | jacket |

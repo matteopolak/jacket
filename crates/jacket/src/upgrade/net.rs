@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::net::Curl;
 
-pub(super) const REPO: &str = "matteopolak/jacket";
+pub(crate) const REPO: &str = "matteopolak/jacket";
 
 pub(crate) trait Source {
     /// The releases API's JSON for the latest release, or for `tag`.
