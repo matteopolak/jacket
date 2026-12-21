@@ -664,3 +664,36 @@ fn pdb_is_written(args: &[&str], name: &str) {
     );
     assert!(!pdb.exists(), "-no_debug_info still wrote a PDB");
 }
+
+/// An MSVC executable that exports a procedure links without the import library and export file
+/// the linker would write for it: the output folder holds the program and its PDB.
+#[test]
+fn an_executable_with_a_program_export_leaves_no_import_library() {
+    if !cfg!(all(windows, target_env = "msvc")) {
+        return;
+    }
+
+    let dir = TempDir::new("native-exe-exports");
+    let source = dir.join("with_export.jai");
+
+    std::fs::write(
+        &source,
+        "#import \"Basic\";\n\
+         #program_export\n\
+         exported :: () -> s32 #no_context { return 42; }\n\
+         main :: () { print(\"%\\n\", exported()); }\n",
+    )
+    .unwrap();
+    let output = build_and_run_with(&source, &dir, "with_export", &[]).unwrap();
+
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout).replace('\r', ""),
+        "42\n"
+    );
+
+    for extension in ["lib", "exp"] {
+        let left = dir.join(format!("with_export.{extension}"));
+
+        assert!(!left.exists(), "the linker left {}", left.display());
+    }
+}

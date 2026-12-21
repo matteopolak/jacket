@@ -115,6 +115,8 @@ pub struct LinkRequest<'a> {
     /// `#program_export` names the objects do not mark, passed as `/EXPORT:` arguments
     /// (`Target::exports_through_linker`).
     pub exports: &'a [String],
+    /// The program has a `#program_export`, in an object or in `exports`.
+    pub exports_procedures: bool,
 }
 
 /// Link object files into an executable (or shared library) for `target` (`None`: the
@@ -133,6 +135,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         debug_info,
         cross_library_dirs,
         exports,
+        exports_procedures,
     } = *request;
     let toolchain = toolchain_for(target);
     let linker = toolchain.linker;
@@ -242,6 +245,29 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         } else {
             "/SUBSYSTEM:CONSOLE"
         });
+
+        // An executable with exports gets an import library and an export file beside it, which
+        // nothing links against. `link.exe` writes both; `lld-link` writes only the library.
+        if exports_procedures
+            && !dynamic_library
+            && driver == Driver::MsvcLink
+            && !extra_args.linker.iter().any(|arg| {
+                arg.to_string_lossy()
+                    .get(..8)
+                    .is_some_and(|start| start.eq_ignore_ascii_case("/IMPLIB:"))
+            })
+        {
+            cmd.arg("/NOIMPLIB");
+
+            if linker_found
+                .program
+                .file_stem()
+                .is_some_and(|stem| stem.eq_ignore_ascii_case("link"))
+            {
+                cmd.arg("/NOEXP");
+            }
+        }
+
         cmd.args(&runtime.link);
     } else {
         if dynamic_library {

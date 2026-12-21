@@ -743,6 +743,11 @@ impl OutputBackend for NativeBackend {
                     debug_info,
                     cross_library_dirs: &cross_library_dirs,
                     exports: &exports,
+                    exports_procedures: program
+                        .funcs
+                        .iter()
+                        .flatten()
+                        .any(|f| matches!(f.linkage, jaic::ir::Linkage::Export(_))),
                 })
             }
             OutputType::StaticLibrary => jaic_native::archive(&objects, output, target),
