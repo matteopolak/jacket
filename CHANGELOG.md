@@ -129,6 +129,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Tools and editors
 
+- `jaifmt` writes a named return inside a list as `-> a: int`, not `-> a : int`.
 - `jacket test --os android` runs the test of `Extensions/Android_App`.
 - A doc example that imports its module under a name no longer gets a second, default import.
 - `jailsp` no longer reports an ambiguous overload on a call with an argument of unknown type.

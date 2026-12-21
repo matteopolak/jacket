@@ -1749,7 +1749,7 @@ track :: (f: *Formatter, i: int) -> bool, string {
     text := text_of(f, i);
     if text == "::" f.operator_decl = false;
     if text == ":" top.colons += 1;
-    if text == ";" || text == "," top.colons = 0;
+    if text == ";" || text == "," || text == "->" top.colons = 0;
 
     if is_opener(text) {
         if i < f.joined.count && f.joined[i] && f.joined_open < 0 f.joined_open = i;
