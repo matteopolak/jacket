@@ -288,6 +288,11 @@ fn catalogue_programs_run_or_reject_as_recorded() {
         ),
         ("metaprograms/binary-result-type.jai", &[], Run(0, "")),
         (
+            "metaprograms/binary-result-type-static-if.jai",
+            &[],
+            Run(0, ""),
+        ),
+        (
             "metaprograms/binary-result-type-procedure-cast.jai",
             &[],
             Run(0, ""),

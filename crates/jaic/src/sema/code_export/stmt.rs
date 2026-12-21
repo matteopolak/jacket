@@ -274,7 +274,12 @@ impl Exporter<'_> {
                     .c
                     .as_deref_mut()
                     .and_then(|c| c.eval_static_condition(scope, cond).ok());
+                // The condition is evaluated whole, which leaves the operands of `||` and `&&`
+                // with no recorded type: they are checked here for theirs.
+                let in_default = std::mem::replace(&mut self.in_default, true);
                 let cond = self.expr(cond);
+
+                self.in_default = in_default;
                 // The branch not taken was never checked: it stays in the tree but not among
                 // the body's subexpressions, whose nodes all have types.
                 let start = self.sub.len();

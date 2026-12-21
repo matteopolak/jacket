@@ -205,13 +205,52 @@ impl Exporter<'_> {
         })
     }
 
+    /// Gives an operand written as a member without its enum (`OS == .MACOS`) the type of the
+    /// other operand when it has none: an operand that was never evaluated (the right of a `||`
+    /// that already held) has no type of its own to read. Each operand is its expression and its
+    /// record.
+    fn type_inferred_operands(
+        &mut self,
+        op: ast::BinOp,
+        left: (&ast::Expr, i64),
+        right: (&ast::Expr, i64),
+    ) {
+        if !matches!(
+            op,
+            ast::BinOp::Eq
+                | ast::BinOp::Ne
+                | ast::BinOp::BitAnd
+                | ast::BinOp::BitOr
+                | ast::BinOp::BitXor
+        ) {
+            return;
+        }
+
+        for ((written, member), (_, sibling)) in [(left, right), (right, left)] {
+            if !matches!(written.kind, ast::ExprKind::InferredMember(..))
+                || !matches!(self.r.field(member, "type"), None | Some(FieldRef::Ref(0)))
+            {
+                continue;
+            }
+
+            if let Some(FieldRef::Ref(ty)) = self.r.field(sibling, "type")
+                && ty != 0
+                && let Some(record) = self.r.get_mut(member)
+            {
+                record.set("type", Field::Item(Item::Ref(ty)));
+            }
+        }
+    }
+
     fn expr_operator_record(&mut self, e: &ast::Expr) -> std::result::Result<Record, i64> {
         use ast::ExprKind as E;
         let span = e.span;
 
         Ok(match &e.kind {
-            E::Binary(op, a, b) => {
-                let (a, b) = (self.expr(a), self.expr(b));
+            E::Binary(op, left, right) => {
+                let (a, b) = (self.expr(left), self.expr(right));
+
+                self.type_inferred_operands(*op, (left, a), (right, b));
                 let mut rec = self.node(RecordTag::CodeBinaryOperator, node::BINARY_OPERATOR, span);
 
                 rec.int("operator_type", bin_op(*op))
