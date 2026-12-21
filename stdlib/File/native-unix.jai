@@ -26,7 +26,7 @@ File :: struct {
 //   between reading and writing on one file.
 //
 // `name` is a path in bytes: the C library takes them as they are. A name with a NUL byte in it is refused. A failure
-// (a missing directory, no permission, a directory where a file is wanted for writing) is returned and, when `log_errors`
+// (a missing directory, no permission, a folder where a file is wanted) is returned and, when `log_errors`
 // is `true`, also logged as an error through `context.logger`.
 //
 // ```jai
@@ -77,6 +77,12 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
         create_mode := to_c_string("w+b");
         defer free(create_mode);
         handle = Posix_Api_Files.fopen(cname, create_mode);
+    }
+
+    // Some C libraries open a folder for reading, and report its length as the largest integer.
+    if handle && !for_writing && is_folder(cname) {
+        Posix_Api_Files.fclose(handle);
+        handle = null;
     }
 
     if !handle && log_errors context.logger("file_open failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
@@ -461,6 +467,13 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
     defer free(cname);
     if Posix_Api_Files.mkdir(cname, cast(Posix_Api_Types.mode_t) 511) == 0 return true;
 
+    return is_folder(cname);
+}
+
+#scope_file
+
+// Whether `cname` names a folder, or a link to one.
+is_folder :: (cname: *u8) -> bool {
     #if OS == .WASM {
         directory := Posix_Api_Files.opendir(cname);
         if !directory return false;
@@ -470,6 +483,8 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
         return Posix_Api_Files.stat(cname, *stat) == 0 && Posix_Api_Files.S_ISDIR(stat.st_mode);
     }
 }
+
+#scope_export
 
 // The absolute form of `relative_path`, in a new string from `context.allocator` that the caller frees, and whether it worked.
 //

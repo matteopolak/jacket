@@ -13,6 +13,13 @@ main :: () {
 
     assert(!opened);
 
+    // A folder is not a file to read, though the C library of some systems opens one and reports an endless length.
+    _, opened = F.file_open(".");
+    assert(!opened);
+
+    _, ok = F.read_entire_file(".");
+    assert(!ok);
+
     info, mapped := F.map_entire_file_start(name);
 
     assert(!mapped && info.data.count == 0);
