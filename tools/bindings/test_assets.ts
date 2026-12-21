@@ -9,7 +9,6 @@ import test from 'node:test';
 import { assetFunctions } from '../../crates/jai-wasm/js/engine.mjs';
 
 type Handler = (request: http.IncomingMessage, response: http.ServerResponse) => void;
-type Assets = Record<string, (args: bigint[]) => number | bigint | Promise<number | bigint>>;
 
 /** Serves `handler` on a free local port; `origin` is its address. */
 async function serve(handler: Handler) {
@@ -24,15 +23,15 @@ function setup(base: string, limit?: number) {
   const memory = new Uint8Array(1 << 16);
   const view = (_type: unknown, at: number | bigint, count: number) =>
     new Uint8Array(memory.buffer, Number(at), count);
-  const assets = assetFunctions({ base, limit }, view, (v: number | bigint) => Number(v)) as Assets;
+  const assets = assetFunctions({ base, limit }, view, (v: number | bigint) => Number(v));
   const fetchPath = (path: string) => {
     const bytes = new TextEncoder().encode(path);
     memory.set(bytes, 16);
-    return assets.jai_asset_fetch!([16n, BigInt(bytes.length)]);
+    return assets.jai_asset_fetch([16n, BigInt(bytes.length)]);
   };
   const take = (handle: number | bigint) => {
-    const size = Number(assets.jai_asset_size!([BigInt(handle)]));
-    assert.equal(assets.jai_asset_take!([BigInt(handle), 1024n, BigInt(size)]), 1);
+    const size = Number(assets.jai_asset_size([BigInt(handle)]));
+    assert.equal(assets.jai_asset_take([BigInt(handle), 1024n, BigInt(size)]), 1);
     return new TextDecoder().decode(memory.slice(1024, 1024 + size));
   };
   return { fetchPath, take };
@@ -76,7 +75,7 @@ test('a redirect that stays under base succeeds; one that leaves it is refused',
       case '/secret/key.txt':
         return void response.end('secret');
       default:
-        response.writeHead(404).end();
+        return void response.writeHead(404).end();
     }
   });
   try {

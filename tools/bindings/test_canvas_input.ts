@@ -31,6 +31,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 type Listener = (event: Record<string, unknown>) => void;
 type Sent = Record<string, unknown>;
+type Resize = { type: number; x: number; y: number };
 
 /** A canvas twice as many pixels wide as its CSS box, at the page's origin. */
 function mockCanvas() {
@@ -139,13 +140,13 @@ test('the event kinds agree between the page, the host and Input', async () => {
 
 test('a resized canvas tells the host once, in canvas pixels', () => {
   const canvas = { width: 200, height: 100, clientWidth: 150, clientHeight: 80 };
-  const sent: Sent[] = [];
+  const sent: Resize[] = [];
   globalThis.devicePixelRatio = 2;
   try {
-    fitCanvas(canvas, (e: Sent) => sent.push(e));
+    fitCanvas(canvas, (e: Resize) => sent.push(e));
     assert.deepEqual([canvas.width, canvas.height], [300, 160]);
     assert.deepEqual(sent, [{ type: CANVAS_RESIZE, x: 300, y: 160 }]);
-    fitCanvas(canvas, (e: Sent) => sent.push(e));
+    fitCanvas(canvas, (e: Resize) => sent.push(e));
     assert.equal(sent.length, 1, 'an unchanged size sends nothing');
     canvas.clientWidth = 0;
     fitCanvas(canvas);

@@ -50,6 +50,7 @@ interface HostOptions {
 interface WebGPUHost {
   functions: Record<string, HostFunction>;
   resize(width: number, height: number): void;
+  input(event: { type: number; x: number; y: number }): void;
 }
 const makeHost = createWebGPUHost as unknown as (options: HostOptions) => WebGPUHost;
 
@@ -579,7 +580,11 @@ function suite(pointer: number) {
     const event = s.w.at(32);
     assert.equal(s.call('jai_canvas_poll_event', event), 1);
     assert.deepEqual(
-      [s.w.d.getUint32(event, true), s.w.d.getInt32(event + 16, true), s.w.d.getInt32(event + 20, true)],
+      [
+        s.w.d.getUint32(event, true),
+        s.w.d.getInt32(event + 16, true),
+        s.w.d.getInt32(event + 20, true),
+      ],
       [7, 320, 200],
     );
     s.host.input({ type: 7, x: 640, y: 360 });
