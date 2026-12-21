@@ -608,3 +608,52 @@ physics2d_one_way_platform_body :: (t: *Test) {
     expect(peak > 3, "the ball passed up through the platform");
     expect(abs(P2.body_position(w, ball).y - 2.35) < 0.05, "and came to rest on top of it");
 } @test
+
+physics2d_body_slot_retires_before_its_generation_wraps :: (t: *Test) {
+    w := P2.create_world();
+
+    defer P2.close_world(w);
+    w.generation_limit = 2;
+    shape := P2.circle_shape(0.5);
+
+    first := P2.add_body(w, .{}, shape);
+
+    P2.destroy_body(w, first);
+
+    // The second use of the slot reaches the limit, so releasing it retires the slot.
+    second := P2.add_body(w, .{}, shape);
+
+    expect(second.index == first.index && second.generation == 2);
+    P2.destroy_body(w, second);
+
+    third := P2.add_body(w, .{}, shape);
+
+    expect(third.index != second.index, "a retired slot is not reused");
+    expect(!P2.is_valid(w, first) && !P2.is_valid(w, second), "stale handles stay stale");
+    expect(P2.is_valid(w, third));
+} @test
+
+physics2d_joint_slot_retires_before_its_generation_wraps :: (t: *Test) {
+    w := P2.create_world();
+
+    defer P2.close_world(w);
+    w.generation_limit = 2;
+    a := P2.add_body(w, .{ kind = .STATIC }, P2.circle_shape(0.1));
+    b := P2.add_body(w, .{ position = .{ 2, 0 } }, P2.circle_shape(0.2));
+    def := P2.distance_joint_def(w, a, b, .{ 0, 0 }, .{ 2, 0 });
+
+    first := P2.add_joint(w, def);
+
+    P2.destroy_joint(w, first);
+
+    second := P2.add_joint(w, def);
+
+    expect(second.index == first.index && second.generation == 2);
+    P2.destroy_joint(w, second);
+
+    third := P2.add_joint(w, def);
+
+    expect(third.index != second.index, "a retired slot is not reused");
+    expect(!P2.is_joint_valid(w, first) && !P2.is_joint_valid(w, second), "stale handles stay stale");
+    expect(P2.is_joint_valid(w, third));
+} @test

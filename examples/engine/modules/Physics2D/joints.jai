@@ -221,12 +221,12 @@ destroy_joint_at :: (w: *World2D, index: s32) {
     if ia >= 0 wake_body(w, ia);
     if ib >= 0 wake_body(w, ib);
 
-    gen := j.generation + 1;
-    if gen == 0 gen = 1;
+    retire := j.generation >= w.generation_limit;
+    gen := ifx retire then j.generation else j.generation + 1;
 
     j.* = .{};
     j.generation = gen;
-    push(*w.free_joints, index, w.alloc);
+    if !retire push(*w.free_joints, index, w.alloc);
 }
 
 // Solves a 2x2 system `[k11 k12; k12 k22] x = b`.
