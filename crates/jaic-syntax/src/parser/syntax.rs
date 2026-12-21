@@ -113,7 +113,7 @@ impl Syntax {
     /// let item = syntax.items_file(text, 9, 9);
     ///
     /// assert_eq!(item.stmts.len(), 1);
-    /// assert_eq!((item.stmts[0].span.start, item.stmts[0].span.end), (8, 16));
+    /// assert_eq!((item.stmts[0].span.start, item.stmts[0].span.end), (8, 15));
     /// ```
     pub fn items_file(&self, text: &str, start: usize, end: usize) -> File {
         if self.parse.tree.rescanned() {

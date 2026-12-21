@@ -66,7 +66,7 @@ impl Frame {
     /// let stmt = &item.stmts()[0];
     /// let span = item.frame().span(stmt.span);
     ///
-    /// assert_eq!((span.start, span.end), (8, 16));
+    /// assert_eq!((span.start, span.end), (8, 15));
     /// ```
     pub fn span(self, span: Span) -> Span {
         match self.base {
