@@ -1,12 +1,12 @@
 # Sources
 
-Doc comments of the standard library and the [language reference](../language/index.md) cite the public source of what they say. In the standard library a citation is the last line of a declaration's doc comment:
+Doc comments of the standard library and the [language spec](../spec/) cite the public source of what they say. In the standard library a citation is the last line of a declaration's doc comment:
 
 ```jai
 // Sources: [@tsoding/markut, src/main.jai:40], [@jblow-stream-2019-06-12-color-animation-editor, 1:02:03]
 ```
 
-Each `[@key, location]` is a key from this folder and a place inside that source. `jacket doc` pages and editor hovers show each one as a link to that place: code opens at the line at the catalogued commit, a video at the cited time, a post or spec at its page (`jaic_syntax::citations` reads the `## key` entries below). At most three are listed, most important first (see [Manifests](#manifests)). The language reference puts the same citations at the end of each rule.
+Each `[@key, location]` is a key from this folder and a place inside that source. `jacket doc` pages and editor hovers show each one as a link to that place: code opens at the line at the catalogued commit, a video at the cited time, a post or spec at its page (`jaic_syntax::citations` reads the `## key` entries below). At most three are listed, most important first (see [Manifests](#manifests)). The spec numbers its citations instead: a rule ends with `[1][2]`, and the lines `[1]: @key 0:20:14` at the end of the page say which source and place each number is (see `tools/spec/build.py`).
 
 ## Keys
 
@@ -79,15 +79,17 @@ python3 tools/sources/generate_sources.py
 
 ## Videos and posts
 
-`tools/sources/media.py` reads the extracted claims (see [the language reference](../language/index.md#how-it-is-written)), gives every video and post that has a claim its key (see [Keys](#keys)), and writes `media-keys.json`, `videos.md` and `posts.md`. A video's date is the one in the claim, else the upload date from `inventory/media-dates.json`. Only the sources with claims are listed; running it again changes nothing but newly filled dates.
+`tools/sources/media.py` reads the extracted claims (see [the language spec](#language-spec)), gives every video and post that has a claim its key (see [Keys](#keys)), and writes `media-keys.json`, `videos.md` and `posts.md`. A video's date is the one in the claim, else the upload date from `inventory/media-dates.json`. Only the sources with claims are listed; running it again changes nothing but newly filled dates.
 
 ```sh
 python3 tools/sources/media.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES"
 ```
 
-## Language reference
+## Language spec
 
-`tools/spec/write_spec.py` writes [`docs/language`](../language/index.md) from the claims, one page per section of `tools/spec/sections.toml`. It refreshes the video and post catalogue first, hashes each section's claims, and asks the model to rewrite only the sections whose hash changed (`tools/spec/state.json`). Every page is checked before it is kept: each sentence ends with one to three citations, each citation falls inside a claim of that section, code comes from the claims, and no source's words are copied. A page that fails is asked again with the problems listed, and keeps its old text if it still fails.
+`tools/spec/write_spec.py` writes [`docs/spec`](../spec/) from the claims, one page per section of `tools/spec/sections.toml`, in the folder of its group in `tools/spec/index.toml`. It refreshes the video and post catalogue first, hashes each section's claims, and asks the model to rewrite only the sections whose hash changed (`tools/spec/state.json`). The pages are the spec itself, not a copy: a person can edit one, and the next run rewrites it only when its claims change. Every page is checked before it is kept: each sentence ends with one to six citations, each citation falls inside a claim of that section, code comes from the claims, and no source's words are copied. A page that fails is asked again with the problems listed, and keeps its old text if it still fails.
+
+Rules are written from claims extracted from public videos, posts and code. When sources disagree, the newest dated source wins and only the current behaviour is stated. Rules from high-confidence claims are preferred, a medium-confidence claim is used only when nothing better covers the point, and a low-confidence claim is never used alone. A claim that states no checkable behaviour is left out, and so is anything the claims do not support. Module APIs are not described in the spec; they are cited in the standard library's doc comments.
 
 ```sh
 JACKET_SOURCES=/path/to/sources python3 tools/spec/write_spec.py   # changed sections only

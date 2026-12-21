@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/linking.md
+// Spec conformance: docs/spec/modules/linking.md
 #import "Basic";
 
 libc :: #system_library "libc";

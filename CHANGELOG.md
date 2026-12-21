@@ -541,7 +541,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 ### Highlights
 
-- Every standard library API and [language reference](docs/language) rule links the [public code or talk](docs/sources/README.md) it comes from.
+- Every standard library API and [language reference](docs/spec) rule links the [public code or talk](docs/sources/README.md) it comes from.
 - Macros take the caller's scope with `#scope_caller` and name others with `#scope_current`, `#scope_make` and `#scope_bind`.
 - `return,invoker`, `defer,scope(s)` and `body_scope` replace backtick forms, which now warn; `jacket migrate` rewrites them.
 - Built with `--features tpde`, `-backend tpde` writes unoptimized Linux programs with codegen twice as fast ([TPDE](docs/maintainers/native/tpde-backend.md)).

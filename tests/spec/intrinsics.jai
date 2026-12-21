@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/intrinsics.md
+// Spec conformance: docs/spec/foreign/intrinsics.md
 #import "Basic";
 #import "Bit_Operations";
 

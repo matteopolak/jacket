@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/macros.md.
+// Conformance checks for docs/spec/macros/macros.md.
 #import "Basic";
 
 // Declaration: `#expand` follows the parameter list, or the return type.

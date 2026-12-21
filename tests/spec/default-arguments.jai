@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/default-arguments.md.
+// Checks the rules of docs/spec/procedures/default-arguments.md.
 #import "Basic";
 
 Entity_Manager :: struct {

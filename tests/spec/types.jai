@@ -1,4 +1,4 @@
-// Conformance for docs/language/types.md.
+// Conformance for docs/spec/types/types.md.
 #import "Basic";
 
 // Type definitions: a name for a type, a struct, procedure types with `#type`.

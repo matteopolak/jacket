@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/plugins.md. A metaprogram creates plugins, drives their
+// Conformance checks for docs/spec/compile-time/plugins.md. A metaprogram creates plugins, drives their
 // hooks over the messages of a workspace, and keeps their state in a struct of its own.
 #import "Basic";
 #import "Compiler";

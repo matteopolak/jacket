@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/baking.md.
+// Checks the rules of docs/spec/polymorphism/baking.md.
 #import "Basic";
 
 proc :: (x: int, y: int) -> int {

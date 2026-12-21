@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/constructors.md.
+// Checks the rules of docs/spec/structs/constructors.md.
 #import "Basic";
 
 Tracked :: struct {

@@ -5,7 +5,7 @@ Usage: tools/ci/check_stdlib_sources.py
 
 - Fails when a `[@key, ...]` in a `// Sources:` comment line names a key with no `## key` heading in
   `docs/sources/*.md`.
-- Fails when a `[@key` in a page under `docs/language` names a key with no heading there.
+- Fails when a reference line `[n]: @key place` in a page under `docs/spec` names a key with no heading there.
 - Fails when the `Sources:` lines of `stdlib/` differ from what `tools/sources/generate_sources.py` writes from the
   manifests in `docs/sources/citations/`, or when a manifest has a row that is not sorted, names a declaration that
   is not public, a key with no heading or a location that does not fit the key. Run the generator to fix the files.
@@ -35,7 +35,7 @@ from toolkit.repo import ROOT
 
 STDLIB = ROOT / "stdlib"
 CATALOGUE = ROOT / "docs/sources"
-REFERENCE = ROOT / "docs/language"
+REFERENCE = ROOT / "docs/spec"
 CITATION = re.compile(r"\[@([^\s,\]]+)(?:,\s*([^\]]*?))?\s*\]")
 HEADING = re.compile(r"^## (\S+)\s*$", re.M)
 FORMAT_SOURCES = re.compile(r"^//\s*Format sources:\s*(.*)$")
@@ -65,7 +65,7 @@ def unknown_keys(files: dict[Path, str], known: set[str], root: Path = ROOT) -> 
 
 
 def reference_problems(pages: Path, known: set[str], root: Path = ROOT) -> list[str]:
-    """`page:line: key` for each citation in a page of the language reference that names a key with no heading."""
+    """`page:line: key` for each reference line in a page of the language spec that names a key with no heading."""
     problems = []
     for page in sorted(pages.rglob("*.md")):
         for number, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):

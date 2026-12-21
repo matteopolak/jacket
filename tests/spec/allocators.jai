@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/allocators.md.
+// Checks the rules of docs/spec/memory/allocators.md.
 #import "Basic";
 #import "Pool";
 

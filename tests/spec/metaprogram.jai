@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/metaprogram.md.
+// Conformance checks for docs/spec/compile-time/metaprogram.md.
 #import "Basic";
 #import "Compiler";
 

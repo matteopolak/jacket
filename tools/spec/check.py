@@ -1,7 +1,9 @@
 """Mechanical checks of a section the model wrote.
 
-A page is the body of one section: headings, sentences that each end in one to three citations, and code
-blocks. `check_page` returns the problems it finds; an empty list means the page may be kept.
+A page is the body of one section: headings, sentences that each end in one to `MAX_CITATIONS` citations, and code
+blocks. `check_page` takes the model's form, `Text. [@key, h:mm:ss]`. `check_stored` takes a page of docs/spec, whose
+citations are numbered (`Text.[1]` and `[1]: @key h:mm:ss` at the end), and its numbering is checked too. Both return the
+problems they find; an empty list means the page may be kept.
 
 - every paragraph or list item outside headings and code ends with a group of one to `MAX_CITATIONS` different
   `[@key, h:mm:ss]` citations, and a paragraph may carry more than one group, each after the sentences it covers;
@@ -17,6 +19,7 @@ import re
 from dataclasses import dataclass, field
 
 from sources import media
+from toolkit.specdoc.citations import reference_problems, split_references, to_inline
 
 CITATION = re.compile(r"\[@([^\s,\]]+)(?:,\s*([^\]]*?))?\s*\]")
 CITE_RUN = re.compile(r"(?:\s*\[@[^\]]*\])+")
@@ -167,6 +170,14 @@ def check_page(body: str, claims: list[dict]) -> Result:
                 problem(f"code line is in no claim: `{line.strip()[:80]}`")
     if not result.rules:
         problem("the page has no cited sentence")
+    return result
+
+
+def check_stored(text: str, claims: list[dict]) -> Result:
+    """`check_page` of a stored page's body (its title and scope line already removed), after the numbering of its
+    references is checked: a number with no line, a line nothing uses, numbers out of order."""
+    result = check_page(to_inline(text), claims)
+    result.problems[:0] = reference_problems(split_references(text), "page")
     return result
 
 

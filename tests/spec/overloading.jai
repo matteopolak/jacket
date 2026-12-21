@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/overloading.md.
+// Conformance checks for docs/spec/procedures/overloading.md.
 #import "Basic";
 
 // Overloaded procedures: procedures share a name and differ by their argument types.

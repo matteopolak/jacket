@@ -402,13 +402,13 @@ mod doc {
         };
         let temp = TempDir::new("doc-context");
 
-        temp.write("jacket.toml", "[doc]\npath='lib'\nname='Tiny'\nhome='docs/home.md'\n[[doc.page]]\nfile='docs/language/context.md'\nname='Implicit context'\n");
+        temp.write("jacket.toml", "[doc]\npath='lib'\nname='Tiny'\nhome='docs/home.md'\n[[doc.page]]\nfile='docs/spec/memory/context.md'\nname='Implicit context'\n");
         temp.write(
             "docs/home.md",
-            "# Tiny\n\nRead the [implicit context](language/context.md).\n",
+            "# Tiny\n\nRead the [implicit context](spec/memory/context.md).\n",
         );
         temp.write(
-            "docs/language/context.md",
+            "docs/spec/memory/context.md",
             "# Implicit context\n\n`#Context` is synthesized; `context` is active.\n",
         );
         temp.write("lib/Tiny/module.jai", "// An owned library.\n\n// An ordinary user type.\nContext :: struct { field: int; }\n\n// An alias to the program type.\nActive :: #Context;\n\n// Uses the implicit type.\nuse :: (active: *#Context, alias: *Active, ordinary: *Context) {}\n");
@@ -817,14 +817,14 @@ mod doc {
         temp.write("book/hello.md", "# Hello\n\nText.\n");
         temp.write(
             "spec/README.md",
-            "# Spec\n\nThe rules.\n\n## Basics\n\n- [Defer](defer.md): The `defer` statement.\n\n## Types\n\n- [Pointers](pointers.md): Pointers.\n",
+            "# Spec\n\nThe rules.\n\n## Basics\n\n- [Defer](basics/defer.md): The `defer` statement.\n\n## Types\n\n- [Pointers](types/pointers.md): Pointers.\n",
         );
         temp.write(
-            "spec/defer.md",
-            "# defer\n\nA statement.[\\[1\\]](#ref-1)\n\n## Forms\n\n```jai\ndefer x = 1;\n```\n\n```jai editor\n#import \"Basic\";\nmain :: () { print(\"opted in\\n\"); }\n```\n\n## Forms\n\nSee [pointers](pointers.md#pointer-types).\n\n## References\n\n1. {#ref-1} [A video, at 0:01](https://example.com/v?t=1s)\n",
+            "spec/basics/defer.md",
+            "# defer\n\nA statement.[\\[1\\]](#ref-1)\n\n## Forms\n\n```jai\ndefer x = 1;\n```\n\n```jai editor\n#import \"Basic\";\nmain :: () { print(\"opted in\\n\"); }\n```\n\n## Forms\n\nSee [pointers](../types/pointers.md#pointer-types).\n\n## References\n\n1. {#ref-1} [A video, at 0:01](https://example.com/v?t=1s)\n",
         );
         temp.write(
-            "spec/pointers.md",
+            "spec/types/pointers.md",
             "# Pointers\n\n## Pointer types\n\nText.\n",
         );
         temp.write("lib/Core/module.jai", "// Core.\n\nVALUE :: 1;\n");

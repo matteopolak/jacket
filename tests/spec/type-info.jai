@@ -1,4 +1,4 @@
-// Conformance for docs/language/type-info.md.
+// Conformance for docs/spec/types/type-info.md.
 #import "Basic";
 #import "Compiler";
 

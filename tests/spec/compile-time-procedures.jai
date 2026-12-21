@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/compile-time-procedures.md.
+// Checks the rules of docs/spec/compile-time/compile-time-procedures.md.
 #import "Basic";
 #import "Compiler";
 

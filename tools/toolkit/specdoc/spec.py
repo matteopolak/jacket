@@ -1,9 +1,11 @@
-"""The language spec as pages: the topics of docs/language grouped, indexes of what they define, and links between topics.
+"""The language spec as pages: the topics of docs/spec grouped, indexes of what they define, and links between topics.
 
-`tools/spec/index.toml` names the groups, and the place that defines each keyword, directive, operator and symbol
-(`page#Heading`, the heading as written, or just `page`). Everything shown comes from the pages: an entry's summary is
-the first sentence of the section it points at, and a check fails when an entry points at a section that never
-mentions its term, or when a page uses a keyword or directive the index does not list.
+The topics are `docs/spec/<group>/<topic>.md`. `tools/spec/index.toml` names the groups (a folder and a title each, in
+order) and the place that defines each keyword, directive, operator and symbol (`page#Heading`, the heading as
+written, or just `page`). Everything shown comes from the pages: the contents page, the four indexes, an entry's
+summary (the first sentence of the section it points at), the links from a mention to its definition, the breadcrumb
+and the references. A check fails when an entry points at a section that never mentions its term, or when a page
+uses a keyword or directive the index does not list.
 """
 
 import posixpath
@@ -13,13 +15,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from toolkit.specdoc.citations import CITATION, Catalogue, CitationError, number_citations, reference_item
+from toolkit.specdoc.citations import MARKER, Catalogue, CitationError, Parsed, link_references, reference_item, reference_problems, references, split_references
 from toolkit.specdoc.markdown import CODE_SPAN, HEADING, Heading, fenced_lines, first_paragraph, first_sentence, headings, map_prose
 
 REPO_URL = "https://github.com/matteopolak/jacket"
-LANGUAGE_DIR = "docs/language"
+SPEC_DIR = "docs/spec"
 INDEX_FILE = "tools/spec/index.toml"
-TITLE = "Language specification"
+TITLE = "Specification"
 LINK = re.compile(r"(?P<bang>!?)\[(?P<text>(?:[^\[\]]|\\.)*)\]\((?P<url><[^>]*>|[^)\s]*)(?P<title>\s+\"[^\"]*\")?\)")
 LINK_OR_CODE = re.compile(r"(?P<link>\[(?:[^\[\]]|\\.)*\]\([^)]*\))|(?P<ticks>`+)(?P<code>.+?)(?<!`)(?P=ticks)(?!`)")
 DIRECTIVE = re.compile(r"(?<![\w\"#])#[a-z_][a-z_0-9]*")
@@ -53,12 +55,18 @@ FLAVORS = {"site": SITE, "wiki": WIKI}
 
 @dataclass
 class Page:
-    """A topic: `stem.md` of docs/language, its title and its headings."""
+    """A topic: `<group>/<stem>.md` of docs/spec, its title, its headings and the references at its end."""
 
     stem: str
-    text: str
+    group: str  # the folder of its group
+    text: str  # without the reference lines
     title: str
     headings: list[Heading]
+    references: Parsed
+
+    @property
+    def path(self) -> str:
+        return f"{self.group}/{self.stem}.md"
 
     @property
     def lines(self) -> list[str]:
@@ -94,9 +102,9 @@ class Target:
     page: Page
     heading: Heading | None
 
-    @property
-    def href(self) -> str:
-        return f"{self.page.stem}.md" + (f"#{self.heading.anchor}" if self.heading else "")
+    def href(self, folder: str = "") -> str:
+        """The link to this place from a page in `folder` (the contents page and the indexes are in the root)."""
+        return rel(self.page.path, folder) + (f"#{self.heading.anchor}" if self.heading else "")
 
     @property
     def place(self) -> str:
@@ -114,6 +122,7 @@ class Target:
 @dataclass
 class Group:
     title: str
+    folder: str
     pages: list[str]
 
 
@@ -128,23 +137,26 @@ class Spec:
     operators: dict[str, dict[str, str]]
     symbols: dict[str, str]
     catalogue: Catalogue
+    duplicates: list[str] = field(default_factory=list)
     _targets: dict[str, Target | None] = field(default_factory=dict)
 
     @classmethod
-    def load(cls, root: Path, language: str = LANGUAGE_DIR, index: str = INDEX_FILE) -> "Spec":
-        """The spec of a checkout: the pages of `language` (not its `index.md`), `index`, and the source catalogue."""
+    def load(cls, root: Path, spec: str = SPEC_DIR, index: str = INDEX_FILE) -> "Spec":
+        """The spec of a checkout: the pages of `spec`, `index`, and the source catalogue."""
         config = tomllib.loads((root / index).read_text(encoding="utf-8"))
-        pages = {}
-        for file in sorted((root / language).glob("*.md")):
-            if file.name == "index.md":
+        pages: dict[str, Page] = {}
+        duplicates = []
+        for file in sorted((root / spec).glob("*/*.md")):
+            if file.stem in pages:
+                duplicates.append(f"{file.parent.name}/{file.name}")
                 continue
-            text = file.read_text(encoding="utf-8").replace("\r\n", "\n")
-            found = headings(text)
+            parsed = split_references(file.read_text(encoding="utf-8"))
+            found = headings(parsed.body)
             titles = [h for h in found if h.level == 1]
-            pages[file.stem] = Page(file.stem, text, titles[0].title if titles else file.stem, found)
+            pages[file.stem] = Page(file.stem, file.parent.name, parsed.body, titles[0].title if titles else file.stem, found, parsed)
         return cls(
             pages,
-            [Group(g["title"], list(g["pages"])) for g in config.get("group", [])],
+            [Group(g["title"], g["dir"], list(g["pages"])) for g in config.get("group", [])],
             dict(config.get("keywords", {})),
             list(config.get("reserved", [])),
             dict(config.get("directives", {})),
@@ -152,6 +164,7 @@ class Spec:
             {group: dict(entries) for group, entries in config.get("operators", {}).items()},
             dict(config.get("symbols", {})),
             Catalogue.read(root / "docs" / "sources"),
+            duplicates,
         )
 
     # Targets
@@ -197,11 +210,19 @@ class Spec:
         out: list[str] = []
         listed = [stem for group in self.groups for stem in group.pages]
         for stem in sorted(set(self.pages) - set(listed)):
-            out.append(f"{INDEX_FILE}: the page {stem}.md is in no group")
+            out.append(f"{INDEX_FILE}: the page {self.pages[stem].path} is in no group")
         for stem in sorted({s for s in listed if listed.count(s) > 1}):
             out.append(f"{INDEX_FILE}: the page {stem}.md is in more than one group")
-        for stem in sorted(set(listed) - set(self.pages)):
-            out.append(f"{INDEX_FILE}: a group lists {stem}.md, which is not a page of {LANGUAGE_DIR}")
+        for group in self.groups:
+            for stem in group.pages:
+                if stem not in self.pages:
+                    out.append(f"{INDEX_FILE}: a group lists {stem}.md, which is not a page of {SPEC_DIR}/{group.folder}")
+                elif self.pages[stem].group != group.folder:
+                    out.append(f"{INDEX_FILE}: {stem}.md is listed in {group.folder} but is the file {SPEC_DIR}/{self.pages[stem].path}")
+        for path in self.duplicates:
+            out.append(f"{SPEC_DIR}/{path}: another page has the same name; a page name is unique across the groups")
+        for page in self.pages.values():
+            out += reference_problems(page.references, f"{SPEC_DIR}/{page.path}")
         for label, table in (("keywords", self.keywords), ("directives", self.directives), ("symbols", self.symbols), *((f"operators.{g}", t) for g, t in self.operators.items())):
             for term, spec in table.items():
                 if self.target(term, spec) is None:
@@ -237,35 +258,50 @@ class Spec:
                         directives.setdefault(word, set()).add(page.stem)
                     if not code and span in self.reserved:
                         words.setdefault(span, set()).add(page.stem)
-        return words, directives  # type: ignore[return-value]
+        return words, directives
 
     # Rendering
 
     def render(self, flavor: str = "site") -> dict[str, str]:
-        """The pages by file name: `README.md` (the contents), the four indexes, and one file per topic."""
+        """The pages by path: `README.md` (the contents), the four indexes, and `<group>/<topic>.md` for each topic."""
         how = FLAVORS[flavor]
         terms = self.terms()
-        files = {"README.md": self.contents()}
-        files.update(self.index_pages())
+        files = self.generated()
         group_of = {stem: group for group in self.groups for stem in group.pages}
         order = [stem for group in self.groups for stem in group.pages]
         for stem in order:
-            files[f"{stem}.md"] = self.topic(self.pages[stem], group_of[stem], terms, how)
+            files[self.pages[stem].path] = self.topic(self.pages[stem], group_of[stem], terms, how)
         return files
 
+    def generated(self) -> dict[str, str]:
+        """The pages made from the topics, in `docs/spec` itself: `README.md` (the contents) and the four indexes."""
+        return {"README.md": self.contents(), **self.index_pages()}
+
+    def stale(self, folder: Path) -> list[str]:
+        """The generated pages of `folder` (docs/spec) that are missing or differ from `generated()`."""
+        out = []
+        for name, text in self.generated().items():
+            file = folder / name
+            if not file.is_file():
+                out.append(f"{SPEC_DIR}/{name} is missing; run `python3 tools/spec/build.py --write`")
+            elif file.read_text(encoding="utf-8").replace("\r\n", "\n") != text:
+                out.append(f"{SPEC_DIR}/{name} is out of date; run `python3 tools/spec/build.py --write`")
+        return out
+
     def topic(self, page: Page, group: Group, terms: dict[str, tuple[str, Target]], how: Flavor) -> str:
+        found = references(page.references, self.catalogue, f"{SPEC_DIR}/{page.path}")
         text = self.link_terms(page, terms)
         if how.name == "site":
-            # The site reads the pages from another folder, so a link out of docs/language cannot stay relative.
-            text = leave_folder(text)
-        text, references = number_citations(text, self.catalogue, f"{LANGUAGE_DIR}/{page.stem}.md", how.mark)
+            # The site reads the pages from another folder, so a link out of docs/spec cannot stay relative.
+            text = leave_folder(text, page)
+        text = link_references(text, {r.number for r in found}, how.mark)
         lines = text.rstrip("\n").split("\n")
         lines += ["", "## See also", ""]
         lines += [f"- [{self.pages[s].title}]({s}.md)" for s in group.pages if s != page.stem]
-        lines += [f"- [{title}]({stem}.md)" for stem, title, _ in INDEXES.values()]
-        if references:
+        lines += [f"- [{title}](../{stem}.md)" for stem, title, _ in INDEXES.values()]
+        if found:
             lines += ["", "## References", ""]
-            lines += [reference_item(r, how.target) for r in references]
+            lines += [reference_item(r, how.target) for r in found]
         return "\n".join(lines) + "\n"
 
     def link_terms(self, page: Page, terms: dict[str, tuple[str, Target]]) -> str:
@@ -287,7 +323,7 @@ class Spec:
             if target.page.stem == page.stem:
                 return match.group(0)
             seen.add(base)
-            return f"[{match.group(0)}]({target.href})"
+            return f"[{match.group(0)}]({target.href(page.group)})"
 
         for line, code in fenced_lines(page.text):
             if code:
@@ -303,8 +339,8 @@ class Spec:
         out = [
             f"# {TITLE}",
             "",
-            "The rules of the language, one page per topic. Each rule ends with numbered references that open the public "
-            "video, post or code it comes from.",
+            "The rules of the language, one page per topic. Each rule ends with numbered references to the public "
+            "video, post or code it comes from; the list at the end of a page names each.",
             "",
             "## Indexes",
             "",
@@ -314,7 +350,7 @@ class Spec:
             out += ["", f"## {group.title}", ""]
             for stem in group.pages:
                 page = self.pages[stem]
-                out.append(f"- [{page.title}]({stem}.md): {first_sentence(page.intro())}")
+                out.append(f"- [{page.title}]({page.path}): {first_sentence(page.intro())}")
         return "\n".join(out) + "\n"
 
     def index_pages(self) -> dict[str, str]:
@@ -334,7 +370,7 @@ class Spec:
                     target = self.target(term, table[term])
                     if target is None:
                         continue
-                    out.append(f"| [{code_span(term)}]({target.href}) | {cell(target.summary())} | [{cell(target.place)}]({target.href}) |")
+                    out.append(f"| [{code_span(term)}]({target.href()}) | {cell(target.summary())} | [{cell(target.place)}]({target.href()}) |")
             if kind == "operators":
                 out += ["", *self.precedence()]
             files[f"{stem}.md"] = "\n".join(out) + "\n"
@@ -344,14 +380,20 @@ class Spec:
         """The spec's own words on precedence, linked: the first paragraph of each heading that names it."""
         out = ["## Precedence", ""]
         found = False
-        for page in self.pages.values():
+        for page in (self.pages[stem] for group in self.groups for stem in group.pages if stem in self.pages):
             for heading in page.headings:
                 if re.search(r"preceden", heading.title, re.I):
                     paragraph = clean(first_paragraph("\n".join(page.section(heading))))
                     if paragraph:
-                        out.append(f"- [{page.title}: {heading.title}]({page.stem}.md#{heading.anchor}): {paragraph}")
+                        out.append(f"- [{page.title}: {heading.title}]({page.path}#{heading.anchor}): {paragraph}")
                         found = True
         return out if found else []
+
+
+def page_folders(index: Path) -> dict[str, str]:
+    """The folder of docs/spec that holds each page, by the groups of the index file `index`."""
+    config = tomllib.loads(index.read_text(encoding="utf-8"))
+    return {stem: group["dir"] for group in config.get("group", []) for stem in group["pages"]}
 
 
 def sort_key(term: str) -> tuple[str, str]:
@@ -371,8 +413,13 @@ def cell(text: str) -> str:
 
 
 def clean(text: str) -> str:
-    """`text` without its citations."""
-    return " ".join(CITATION.sub("", text).split())
+    """`text` without its reference numbers."""
+    return " ".join(map_prose(text, lambda prose: MARKER.sub("", prose)).split())
+
+
+def rel(path: str, folder: str) -> str:
+    """`path` (from the root of the published pages) as a link from a page in `folder` (the root when empty)."""
+    return posixpath.relpath(path, folder or ".")
 
 
 OPERATOR_CHARS = "+-*/%=!<>&|^~.?:@#$"
@@ -397,13 +444,13 @@ def mentions(lines: list[str], term: str, heading: str) -> bool:
                 return True
         elif any(pattern.search(m.group(0).strip("`")) for m in CODE_SPAN.finditer(line)):
             return True
-        elif word and pattern.search(CITATION.sub("", line)):
+        elif word and pattern.search(line):
             return True
     return False
 
 
-def leave_folder(text: str) -> str:
-    """`text` with each link that leaves docs/language pointing at its file on GitHub, so a page reads the same anywhere."""
+def leave_folder(text: str, page: Page) -> str:
+    """`text` with each link that leaves the topics of docs/spec pointing at its file on GitHub, so a page reads the same anywhere."""
 
     def one(match: re.Match[str]) -> str:
         url = match.group("url")
@@ -411,8 +458,8 @@ def leave_folder(text: str) -> str:
         if not raw or raw.startswith("#") or SCHEME.match(raw):
             return match.group(0)
         path, _, fragment = raw.partition("#")
-        resolved = posixpath.normpath(posixpath.join(LANGUAGE_DIR, path))
-        if posixpath.dirname(resolved) == LANGUAGE_DIR:
+        resolved = posixpath.normpath(posixpath.join(SPEC_DIR, page.group, path))
+        if posixpath.dirname(posixpath.dirname(resolved)) == SPEC_DIR:
             return match.group(0)
         suffix = f"#{fragment}" if fragment else ""
         return f"{match.group('bang')}[{match.group('text')}]({REPO_URL}/blob/main/{resolved}{suffix})"
@@ -433,7 +480,7 @@ def check_links(files: dict[str, str]) -> list[str]:
                 if SCHEME.match(url):
                     continue
                 path, _, fragment = url.partition("#")
-                target = path or name
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) if path else name
                 if target not in files:
                     out.append(f"{name}: the link {url} names a page that does not exist")
                 elif fragment and fragment not in anchors[target]:

@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/constants.md.
+// Checks the rules of docs/spec/basics/constants.md.
 #import "Basic";
 
 // Declaration syntax: `::` declares a constant, and it stays constant when its value uses other constants.

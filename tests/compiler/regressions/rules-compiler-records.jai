@@ -1,4 +1,4 @@
-// Claims of docs/language/compiler-interface.md: messages of an intercepted workspace
+// Claims of docs/spec/compile-time/compiler-interface.md: messages of an intercepted workspace
 // and node trees from compiler_get_nodes.
 #import "Basic";
 #import "Compiler";

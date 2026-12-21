@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the language reference (docs/language) from the extracted, cited claims.
+"""Write the language spec (docs/spec) from the extracted, cited claims.
 
     python3 tools/spec/write_spec.py [--claims DIR] [--sources DIR] [--only ID,ID] [--force] [--dry-run]
 
@@ -19,7 +19,9 @@ Steps, each on what the previous one left:
    goes, rules are ordered from form to errors. The merged page goes through the same checks and must keep a quarter
    of the rules. A merge that fails keeps the draft and is tried again next run. A merged section is not merged
    again until `merge_prompt.md` changes, so a changed prompt re-merges the existing pages without rewriting them.
-7. Write one page per section and `index.md`, and save the state.
+7. Write one page per section into the folder of its group in `index.toml` (`docs/spec/<group>/<section>.md`), with
+   its citations as numbered references (`rule.[1]` and `[1]: @key h:mm:ss` at the end), and save the state. The model
+   writes and reads `[@key, h:mm:ss]` after each sentence; only the stored page is numbered.
 
 `--sources` and `--claims` default to `$JACKET_SOURCES` and its `claims` folder. `--dry-run` assigns and prints
 what would be written without calling the model.
@@ -41,12 +43,15 @@ from sources import claims as claim_files
 from sources import media
 from spec import check, model, sections
 from toolkit.repo import ROOT
+from toolkit.specdoc.citations import to_inline, to_numbered
+from toolkit.specdoc.spec import page_folders
 
 HERE = Path(__file__).parent
 STATE_PATH = HERE / "state.json"
 PROMPT_PATH = HERE / "prompt.md"
 MERGE_PROMPT_PATH = HERE / "merge_prompt.md"
-OUT = ROOT / "docs/language"
+OUT = ROOT / "docs/spec"
+INDEX_PATH = HERE / "index.toml"
 MAX_CLAIMS = 200
 
 
@@ -148,46 +153,20 @@ def merge(claims: list[dict], body: str, call: Callable[[str, str], str], system
 
 
 def body_of(text: str) -> str:
-    """The body of a written page: what follows the title and the scope line."""
+    """The body of a written page in the model's form: what follows the title and the scope line, with its numbered
+    references written out as `[@key, place]`."""
+    text = to_inline(text)
     return text.split("\n\n", 2)[2] if text.count("\n\n") >= 2 else text
 
 
 def page(section: sections.Section, body: str) -> str:
-    return f"# {section.title}\n\n{section.scope}\n\n{body.strip()}\n"
+    """The stored page: title, scope line and the body with its citations numbered."""
+    return to_numbered(f"# {section.title}\n\n{section.scope}\n\n{body.strip()}\n")
 
 
-def index(outline: list[sections.Section], state: dict[str, dict], out: Path) -> str:
-    lines = [
-        "# Language reference",
-        "",
-        "What the Jai language and its compiler do, one page per topic. Every paragraph ends with the public sources it "
-        "comes from. A citation is a key in square brackets after an at sign, with the time in the video after a comma; "
-        "the key names a video, post or repository in the [source catalogue](../sources/README.md).",
-        "",
-        "## Sections",
-        "",
-    ]
-    for section in outline:
-        entry = state.get(section.id, {})
-        if (out / f"{section.id}.md").exists() and entry.get("rules"):
-            lines.append(f"- [{section.title}]({section.id}.md): {section.scope} {entry['rules']} rule{'' if entry['rules'] == 1 else 's'}.")
-    lines += [
-        "",
-        "## How it is written",
-        "",
-        "The rules are written from claims extracted from public videos, posts and code. Each claim has a "
-        "source and a place in it; a rule cites the claims it states, up to three. The pages are regenerated "
-        "as claims arrive; a page is rewritten only when its claims change.",
-        "",
-        "- When sources disagree, the newest dated source wins and only the current behaviour is stated.",
-        "- Rules from high-confidence claims are preferred. A medium-confidence claim is used only when nothing "
-        "better covers the point, and a low-confidence claim is never used alone.",
-        "- A claim that states no checkable behaviour is left out, and so is anything the claims do not support.",
-        "- Module APIs are not described here; they are cited in the standard library's doc comments.",
-        "",
-        "To regenerate: `python3 tools/spec/write_spec.py`. See [sources](../sources/README.md).",
-    ]
-    return "\n".join(lines) + "\n"
+def folders(index: Path = INDEX_PATH) -> dict[str, str]:
+    """The folder of each page, by the groups of `index.toml`."""
+    return page_folders(index)
 
 
 def load_state(path: Path) -> dict:
@@ -217,9 +196,12 @@ def summarize(claims: list[dict], outcome: Outcome) -> dict:
 
 def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], call: Callable[[str, str], str] | None,
         state: dict, out: Path, only: set[str] | None = None, force: bool = False, workers: int = 2,
-        attempts: int = 3, log=lambda message: None, save: Callable[[dict], None] = lambda state: None) -> dict:
-    """Assign, write what changed, write the index; returns the new state. `call=None` writes nothing. `save` gets
-    the state after every section, so an interrupted run keeps what it finished."""
+        attempts: int = 3, log=lambda message: None, save: Callable[[dict], None] = lambda state: None,
+        where: dict[str, str] | None = None) -> dict:
+    """Assign and write what changed under `out`, in the folder `where` gives each section (default: the groups of
+    `index.toml`); returns the new state. `call=None` writes nothing. `save` gets the state after every section, so
+    an interrupted run keeps what it finished. A section that no group lists is an error."""
+    where = folders() if where is None else where
     attach_keys(claims, keys)
     by_section, left_out = sections.assign(claims, smap)
     state = {"sections": dict(state.get("sections", {})), "left_out": {k: len(v) for k, v in sorted(left_out.items())}}
@@ -234,7 +216,7 @@ def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], 
     merge_id = hashlib.sha256(merge_system.encode()).hexdigest()[:16]
     todo_set = set(todo)
     merge_only = [sid for sid, rows in by_section.items()
-                  if rows and sid not in todo_set and (not only or sid in only) and (out / f"{sid}.md").exists()
+                  if rows and sid not in todo_set and (not only or sid in only) and sid in where and (out / where[sid] / f"{sid}.md").exists()
                   and state["sections"].get(sid, {}).get("hash") == sections.section_hash(rows)
                   and state["sections"][sid].get("merge") != merge_id]
     log(f"{len(todo)} of {len(smap)} sections to write: {', '.join(todo) or 'none'}")
@@ -247,7 +229,7 @@ def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], 
             if draft.problems:
                 return draft, None
         else:
-            draft = Outcome(body=body_of((out / f"{sid}.md").read_text(encoding="utf-8")))
+            draft = Outcome(body=body_of((out / where[sid] / f"{sid}.md").read_text(encoding="utf-8")))
             draft.result = check.check_page(draft.body, by_section[sid])
             draft.dropped = {}
         if not draft.result or not draft.result.rules:
@@ -278,8 +260,11 @@ def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], 
                 else:
                     entry["merge"] = merge_id
                 state["sections"][sid] = entry
-                target = out / f"{sid}.md"
+                if entry["rules"] and sid not in where:
+                    raise SystemExit(f"section {sid} wrote a page, but no group of tools/spec/index.toml lists it: add it to one")
+                target = out / where.get(sid, "") / f"{sid}.md"
                 if entry["rules"]:
+                    target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text(page(by_id[sid], final.body), encoding="utf-8")
                 elif target.exists():
                     target.unlink()
@@ -287,9 +272,6 @@ def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], 
                 note = f" (merge failed: {merged.problems[0]})" if merged.problems else ""
                 log(f"{sid}: {entry['rules_draft']} -> {entry['rules']} rules, {entry['citations']} citations, "
                     f"{entry['used']} of {entry['claims']} claims used{note}")
-    if call is not None:
-        out.mkdir(parents=True, exist_ok=True)
-        (out / "index.md").write_text(index(sections.outline(smap), state["sections"], out), encoding="utf-8")
     return state
 
 
@@ -339,7 +321,7 @@ def main() -> int:
     if call is not None:
         save_state(args.state, state)
     if call is not None:
-        media.catalogue_cited(claims, args.sources, catalogue_dir, ROOT / "docs/language")
+        media.catalogue_cited(claims, args.sources, catalogue_dir, ROOT / "docs/spec")
         print(f"model usage: {json.dumps(call.usage)}", file=sys.stderr)
     print(json.dumps(totals(state), indent=1, sort_keys=True))
     return 1 if totals(state)["failed"] else 0

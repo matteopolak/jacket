@@ -1,4 +1,4 @@
-// Conformance for docs/language/unions.md.
+// Conformance for docs/spec/types/unions.md.
 #import "Basic";
 
 // Declaration: `union` where a struct declaration would say `struct`.

@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/context.md.
+// Checks the rules of docs/spec/memory/context.md.
 #import "Basic";
 
 #add_context depth: int = 7;

@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/foreign.md
+// Spec conformance: docs/spec/foreign/foreign.md
 #import "Basic";
 #import "String";
 

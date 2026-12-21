@@ -222,4 +222,4 @@ operator_for :: (c: u8) -> apply: Operator, ok: bool {
 
 `4 $ 4` and `2 +` are now reported instead of skipped. `1 + 2 * 3` gives 9, because operators are applied from left to right; [Structs, enums and unions](structs-and-enums.md) fixes that with a tree. A token's kind is a character, so `#char "0"` for a number and `0` for the end are one typo away from a bug. `operator_for` is a chain of `if`s that the compiler does not check: an operator added to `next_token` and forgotten here is only found by running the program. The next chapter replaces both with an enum and a switch the compiler checks.
 
-The [procedures reference](../language/procedures.md) covers overload ranking, `#caller_location` and calling conventions.
+The [procedures reference](../spec/procedures/procedures.md) covers overload ranking, `#caller_location` and calling conventions.

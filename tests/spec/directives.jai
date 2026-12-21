@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/directives.md
+// Spec conformance: docs/spec/compile-time/directives.md
 #import "Basic";
 #import "Compiler";
 

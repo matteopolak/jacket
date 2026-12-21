@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/backticks.md.
+// Checks the rules of docs/spec/macros/backticks.md.
 #import "Basic";
 
 // Name resolution in macros: a backticked name is looked up in the scope the macro was expanded in.

@@ -1,13 +1,17 @@
 """Citations of the language spec as numbered references, by the rules of crates/jaic-syntax/src/citations.rs.
 
-A citation `[@key, location]` names a source of docs/sources/{code,videos,posts,specs}.md:
+A page of docs/spec cites with numbers: `rule text.[1][2]` in the text, and at the end of the page one line per
+number, `[1]: @key location`. The key names a source of docs/sources/{code,videos,posts,specs}.md and the location
+is the place in it:
 
   code    https://github.com/<repo>/blob/<commit>/<path>#L<line>
   video   the video at the second the location starts (a range: its start)
   post    the post's page (also a spec's)
 
-`number_citations` replaces the citations of a page with numbers, in order of first appearance, and gives the
-references they number: `[1]` in the text, and a list at the end of the page that links each to its source.
+Numbers run through the page in order of first appearance, and one source and place has one number. The model that
+writes a page (tools/spec/write_spec.py) uses the inline form `Text. [@key, location]`; `to_numbered` and
+`to_inline` convert between the two. `split_references` reads a page, `reference_problems` checks its numbering and
+`link_references` replaces each number with what a published page shows.
 """
 
 import re
@@ -17,7 +21,9 @@ from pathlib import Path
 
 from toolkit.specdoc.markdown import fenced_lines, map_prose
 
-CITATION = re.compile(r"\s*\[@([^\]\s,][^\]]*)\]")
+INLINE = re.compile(r"[ \t]*\[@([^\]\s,][^\]]*)\]")
+MARKER = re.compile(r"\[(\d+)\](?!\()")
+DEFINITION = re.compile(r"^\[(\d+)\]: @(\S+)(?:[ \t]+(\S.*?))?[ \t]*$")
 ESCAPED = " ()<>#?%[]\""
 CATALOGUE_FILES = ("code", "videos", "posts", "specs")
 
@@ -152,34 +158,134 @@ class Reference:
     label: str
 
 
-def number_citations(text: str, catalogue: Catalogue, source: str, mark: Callable[[int], str]) -> tuple[str, list[Reference]]:
-    """`text` with each citation replaced by `mark(number)`, and the references numbered.
+@dataclass(frozen=True)
+class Cite:
+    """What a number of a page stands for: a source key and a place in it (empty for a post or a page)."""
 
-    The same source and place get one number on a page. Fenced code and inline code are left alone. A citation whose
-    key the catalogue does not have raises `CitationError` naming `source` and the line.
-    """
-    references: list[Reference] = []
-    numbers: dict[tuple[str, str], int] = {}
+    key: str
+    location: str = ""
 
-    def one(match: re.Match[str], line: int) -> str:
+    def inline(self) -> str:
+        """`[@key, location]`, the form the model writes."""
+        return f"[@{self.key}, {self.location}]" if self.location else f"[@{self.key}]"
+
+    def definition(self, number: int) -> str:
+        """`[number]: @key location`, the line at the end of a page."""
+        return f"[{number}]: @{self.key}" + (f" {self.location}" if self.location else "")
+
+
+@dataclass
+class Parsed:
+    """A page split into its text and its reference lines: `(number, cite, line)`, with the line one-based."""
+
+    body: str
+    entries: list[tuple[int, Cite, int]]
+
+    @property
+    def cites(self) -> dict[int, Cite]:
+        return {number: cite for number, cite, _ in self.entries}
+
+
+def split_references(text: str) -> Parsed:
+    """`text` without the lines `[n]: @key location` that end it, and those lines."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    end = len(lines)
+    while end and not lines[end - 1].strip():
+        end -= 1
+    start = end
+    while start and DEFINITION.match(lines[start - 1]):
+        start -= 1
+    entries = []
+    for at in range(start, end):
+        found = DEFINITION.match(lines[at])
+        assert found is not None
+        entries.append((int(found.group(1)), Cite(found.group(2), (found.group(3) or "").strip()), at + 1))
+    body = "\n".join(lines[:start]).rstrip("\n")
+    return Parsed(body + "\n" if body else "", entries)
+
+
+def uses(body: str) -> list[tuple[int, int]]:
+    """`(line, number)` of each `[n]` the prose of `body` writes, in order; the line is one-based."""
+    found: list[tuple[int, int]] = []
+    for at, (line, code) in enumerate(fenced_lines(body)):
+        if not code:
+            map_prose(line, lambda prose, at=at: MARKER.sub(lambda m: found.append((at + 1, int(m.group(1)))) or m.group(0), prose))
+    return found
+
+
+def reference_problems(parsed: Parsed, source: str) -> list[str]:
+    """What is wrong with the numbering of a page: a number with no line, a line nothing uses, a number out of order
+    or defined twice, a source and place that two numbers share."""
+    out: list[str] = []
+    cites: dict[int, Cite] = {}
+    for number, cite, line in parsed.entries:
+        if number in cites:
+            out.append(f"{source}:{line}: the reference [{number}] is defined twice")
+        cites[number] = cite
+    seen: dict[Cite, int] = {}
+    for number, cite, line in parsed.entries:
+        if cite in seen and seen[cite] != number:
+            out.append(f"{source}:{line}: [{number}] repeats [{seen[cite]}]: one source and place has one number")
+        seen.setdefault(cite, number)
+    used = uses(parsed.body)
+    last = 0
+    for line, number in used:
+        if number not in cites:
+            out.append(f"{source}:{line}: [{number}] has no line `[{number}]: @key location` at the end of the page")
+        elif number > last:
+            if number != last + 1:
+                out.append(f"{source}:{line}: [{number}] comes before [{last + 1}]: numbers run in order of first appearance")
+            last = number
+    for number, _, line in parsed.entries:
+        if number not in {n for _, n in used}:
+            out.append(f"{source}:{line}: [{number}] is defined and never used")
+    return out
+
+
+def to_inline(text: str) -> str:
+    """A page with each `[n]` written as ` [@key, location]` and its reference lines removed: the form the model reads."""
+    cites = split_references(text).cites
+
+    def one(match: re.Match[str]) -> str:
+        cite = cites.get(int(match.group(1)))
+        return " " + cite.inline() if cite else match.group(0)
+
+    body = split_references(text).body
+    return "\n".join(line if code else map_prose(line, lambda prose: MARKER.sub(one, prose)) for line, code in fenced_lines(body))
+
+
+def to_numbered(text: str) -> str:
+    """A page with each citation `Text. [@key, location]` written as `Text.[1]`, numbered in order of first appearance,
+    and its reference lines added at the end. Code is left alone."""
+    numbers: dict[Cite, int] = {}
+
+    def one(match: re.Match[str]) -> str:
         key, _, location = match.group(1).partition(",")
-        key, location = key.strip(), location.strip()
-        url = catalogue.url(key, location)
-        if url is None:
-            raise CitationError(f"{source}:{line + 1}: the source catalogue has no key `{key}`")
-        number = numbers.get((key, location))
-        if number is None:
-            number = numbers[(key, location)] = len(references) + 1
-            references.append(Reference(number, key, location, url, catalogue.label(key, location)))
-        return mark(number)
+        return f"[{numbers.setdefault(Cite(key.strip(), location.strip()), len(numbers) + 1)}]"
 
+    body = "\n".join(line if code else map_prose(line, lambda prose: INLINE.sub(one, prose)) for line, code in fenced_lines(text)).rstrip("\n")
+    if not numbers:
+        return body + "\n"
+    return body + "\n\n" + "\n".join(cite.definition(number) for cite, number in numbers.items()) + "\n"
+
+
+def references(parsed: Parsed, catalogue: Catalogue, source: str) -> list[Reference]:
+    """The references a page numbers, in order. A key the catalogue lacks raises `CitationError` naming `source` and the line."""
     out = []
-    for line, (text_line, code) in enumerate(fenced_lines(text)):
-        if code:
-            out.append(text_line)
-        else:
-            out.append(map_prose(text_line, lambda prose, n=line: CITATION.sub(lambda m: one(m, n), prose)))
-    return "\n".join(out), references
+    for number, cite, line in parsed.entries:
+        url = catalogue.url(cite.key, cite.location)
+        if url is None:
+            raise CitationError(f"{source}:{line}: the source catalogue has no key `{cite.key}`")
+        out.append(Reference(number, cite.key, cite.location, url, catalogue.label(cite.key, cite.location)))
+    return out
+
+
+def link_references(text: str, numbers: set[int], mark: Callable[[int], str]) -> str:
+    """`text` with each `[n]` of `numbers` written as `mark(n)`. Fenced code and inline code are left alone."""
+    return "\n".join(
+        line if code else map_prose(line, lambda prose: MARKER.sub(lambda m: mark(int(m.group(1))) if int(m.group(1)) in numbers else m.group(0), prose))
+        for line, code in fenced_lines(text)
+    )
 
 
 def reference_item(reference: Reference, target: Callable[[int], str]) -> str:

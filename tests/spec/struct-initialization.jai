@@ -1,4 +1,4 @@
-// Conformance for docs/language/struct-initialization.md.
+// Conformance for docs/spec/structs/struct-initialization.md.
 #import "Basic";
 
 Vec :: struct {

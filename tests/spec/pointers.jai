@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/pointers.md.
+// Conformance checks for docs/spec/types/pointers.md.
 #import "Basic";
 
 // Pointer types: the pointee need not be sized when the pointer is declared, so a struct can point to itself.

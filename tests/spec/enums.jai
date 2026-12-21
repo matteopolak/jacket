@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/enums.md
+// Spec conformance: docs/spec/types/enums.md
 #import "Basic";
 #import "String";
 

@@ -1,10 +1,11 @@
-# How the pages of docs/language are grouped and indexed for the docs site and the wiki (tools/spec/build.py).
+# How the pages of docs/spec are grouped and indexed (tools/spec/build.py).
 #
-# A group is a part of the contents page, in order; every page is in exactly one. An index entry says where its term
-# is defined: `page` (the first section that mentions it) or `page#Heading` (the heading as written). The summary
-# shown is the first sentence of that section, so nothing here is prose. `python3 tools/spec/build.py --check`
-# fails when a page is in no group, when an entry points at a section that never mentions its term, and when a page
-# uses a keyword or directive that has no entry.
+# A group is a part of the contents page, in order, and the folder `docs/spec/<dir>` that holds its pages; every page
+# is in exactly one group and its name is unique across the groups. An index entry says where its term is defined:
+# `page` (the first section that mentions it) or `page#Heading` (the heading as written). The summary shown is the
+# first sentence of that section, so nothing here is prose. `python3 tools/spec/build.py --check` fails when a page is
+# in no group, when an entry points at a section that never mentions its term, and when a page uses a keyword or
+# directive that has no entry.
 
 # Every word the language reserves. A page that writes one as inline code needs an entry under [keywords].
 reserved = [
@@ -18,26 +19,32 @@ reserved = [
 not-directives = []
 
 [[group]]
+dir = "basics"
 title = "Basic concepts"
 pages = ["lexical", "declarations", "constants", "initialization", "scopes", "scope-export", "using", "errors"]
 
 [[group]]
+dir = "types"
 title = "Types"
 pages = ["types", "pointers", "arrays", "strings", "enums", "unions", "casts", "type-inference", "type-info"]
 
 [[group]]
+dir = "structs"
 title = "Structs"
 pages = ["structs", "struct-members", "struct-initialization", "struct-layout", "constructors"]
 
 [[group]]
+dir = "expressions"
 title = "Expressions and operators"
 pages = ["operators", "comparison", "bit-operators", "operator-overloading", "or-operators"]
 
 [[group]]
+dir = "statements"
 title = "Statements and control flow"
 pages = ["control-flow", "for-loops", "for-expansion", "defer"]
 
 [[group]]
+dir = "procedures"
 title = "Procedures"
 pages = [
     "procedures", "procedure-declarations", "procedure-calls", "procedure-types", "arguments", "default-arguments",
@@ -45,10 +52,12 @@ pages = [
 ]
 
 [[group]]
+dir = "memory"
 title = "Context and memory"
 pages = ["context", "allocators"]
 
 [[group]]
+dir = "polymorphism"
 title = "Polymorphism"
 pages = [
     "polymorphism", "polymorphic-types", "polymorphic-parameters", "polymorphic-functions", "polymorphic-structs",
@@ -56,10 +65,12 @@ pages = [
 ]
 
 [[group]]
+dir = "macros"
 title = "Macros and code"
 pages = ["macros", "macro-calls", "macro-scope", "scope-values", "backticks", "code-values", "syntax-trees"]
 
 [[group]]
+dir = "compile-time"
 title = "Compile-time execution and metaprogramming"
 pages = [
     "compile-time-execution", "compile-time-procedures", "directives", "directives-run", "directives-insert", "static-if",
@@ -67,10 +78,12 @@ pages = [
 ]
 
 [[group]]
+dir = "modules"
 title = "Modules and building"
 pages = ["imports", "build-system", "targets", "linking"]
 
 [[group]]
+dir = "foreign"
 title = "Foreign code and low-level"
 pages = ["foreign", "intrinsics"]
 

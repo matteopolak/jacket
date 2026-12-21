@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/comparison.md.
+// Checks the rules of docs/spec/expressions/comparison.md.
 #import "Basic";
 
 Point :: struct {

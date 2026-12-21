@@ -178,18 +178,18 @@ def catalogue(claims: list[dict], sources: Path, out: Path, only: set[str] | Non
     return ordered
 
 
-CITED = re.compile(r"\[@([^\s,\]]+)")
+CITED = re.compile(r"^\[\d+\]: @(\S+)", re.M)
 
 
 def cited_keys(pages: Path) -> set[str]:
-    """The keys cited as `[@key` in the Markdown pages under `pages` (the language reference)."""
+    """The keys of the reference lines `[n]: @key place` of the Markdown pages under `pages` (the language spec)."""
     return {key for page in sorted(pages.rglob("*.md")) for key in CITED.findall(page.read_text(encoding="utf-8"))}
 
 
 def catalogue_cited(claims: list[dict], sources: Path, out: Path, pages: Path) -> dict[str, str]:
     """`catalogue` with every source that the pages under `pages` cite added to the ones already listed, so each
     cited key has a heading. A key the pages cite that no claim has is an error. Example: after the spec is written,
-    `catalogue_cited(claims, sources, ROOT / "docs/sources", ROOT / "docs/language")`."""
+    `catalogue_cited(claims, sources, ROOT / "docs/sources", ROOT / "docs/spec")`."""
     keys_path = out / "media-keys.json"
     existing = json.loads(keys_path.read_text(encoding="utf-8")) if keys_path.exists() else {}
     _, planned = plan_catalogue(claims, sources, existing)

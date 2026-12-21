@@ -19,7 +19,7 @@ pub(super) fn mk(kind: ExprKind, span: Span) -> Expr {
 /// tighter than `*` (`1 << 2 + 3` is 7, `1 | 2 & 4` is 0), and `%` sits between `*`/`/`
 /// and `+`/`-` (`10 % 3 * 2` is 4, `n - i % n` takes the remainder first). Prefix operators
 /// bind tighter still; a prefix `cast`/`xx` sits at `CAST_PREC`. Each relation is
-/// documented in docs/language/operators.md.
+/// documented in docs/spec/expressions/operators.md.
 fn binary_op(p: P) -> Option<(u8, BinOp)> {
     Some(match p {
         P::OrOr => (1, BinOp::Or),

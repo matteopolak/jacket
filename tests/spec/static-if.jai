@@ -1,4 +1,4 @@
-// Conformance for docs/language/static-if.md.
+// Conformance for docs/spec/compile-time/static-if.md.
 #import "Basic";
 
 // Conditions: comparisons joined with `||`, `else #if` chains, a bare compile-time parameter.

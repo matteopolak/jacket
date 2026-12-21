@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/procedure-types.md.
+// Conformance checks for docs/spec/procedures/procedure-types.md.
 #import "Basic";
 
 // Procedure type syntax: argument types in parentheses, each with or without a name, then an

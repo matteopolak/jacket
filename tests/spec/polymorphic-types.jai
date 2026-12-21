@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/polymorphic-types.md.
+// Conformance checks for docs/spec/polymorphism/polymorphic-types.md.
 #import "Basic";
 
 // Type variables: the first `$T` fixes the type, which then checks the other parameters and the

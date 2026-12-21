@@ -853,7 +853,7 @@ sqrt :: (x: float32) -> float32 #intrinsic;
 sqrt :: (x: float64) -> float64 #intrinsic;
 
 // Compiler intrinsics: a 16-byte table lookup per 16-byte block (indices of 16 and up give 0), and
-// the top bit of each byte packed into an integer. See docs/language/intrinsics.md.
+// the top bit of each byte packed into an integer. See docs/spec/foreign/intrinsics.md.
 byte_lookup :: (dest: *u8, table: *u8, indices: *u8, width: s64) #intrinsic;
 sign_mask :: (source: *u8, width: s64) -> u64 #intrinsic;
 

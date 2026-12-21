@@ -10,16 +10,16 @@ class ReferenceTests(unittest.TestCase):
     def test_a_cited_key_without_a_heading_is_reported_with_its_page_and_line(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            pages = root / "docs/language"
+            pages = root / "docs/spec/statements"
             pages.mkdir(parents=True)
-            (pages / "defer.md").write_text("# defer\n\nRuns at exit. [@a-2019-01-01-t, 0:01:02] [@b-2019-01-01-gone]\n", encoding="utf-8")
+            (pages / "defer.md").write_text("# defer\n\nRuns at exit.[1][2]\n\n[1]: @a-2019-01-01-t 0:01:02\n[2]: @b-2019-01-01-gone\n", encoding="utf-8")
             problems = check.reference_problems(pages, {"a-2019-01-01-t"}, root)
-            self.assertEqual(problems, [f"{Path('docs/language/defer.md')}:3: `b-2019-01-01-gone` has no heading in docs/sources"])
+            self.assertEqual(problems, [f"{Path('docs/spec/statements/defer.md')}:6: `b-2019-01-01-gone` has no heading in docs/sources"])
 
     def test_a_page_whose_keys_all_have_headings_passes(self):
         with tempfile.TemporaryDirectory() as d:
             pages = Path(d)
-            (pages / "x.md").write_text("Rule. [@a-2019-01-01-t, 0:01:02]\n", encoding="utf-8")
+            (pages / "x.md").write_text("Rule.[1]\n\n[1]: @a-2019-01-01-t 0:01:02\n", encoding="utf-8")
             self.assertEqual(check.reference_problems(pages, {"a-2019-01-01-t"}, pages), [])
 
 

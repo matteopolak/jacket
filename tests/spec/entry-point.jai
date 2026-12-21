@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/entry-point.md
+// Spec conformance: docs/spec/procedures/entry-point.md
 #import "Basic";
 
 ran_main := false;

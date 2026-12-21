@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/control-flow.md.
+// Checks the rules of docs/spec/statements/control-flow.md.
 #import "Basic";
 
 Hue :: enum {

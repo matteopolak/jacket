@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/lambdas.md
+// Spec conformance: docs/spec/procedures/lambdas.md
 #import "Basic";
 
 n: int;

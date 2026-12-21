@@ -1,4 +1,4 @@
-// Conformance for docs/language/structs.md.
+// Conformance for docs/spec/structs/structs.md.
 #import "Basic";
 #import "String";
 

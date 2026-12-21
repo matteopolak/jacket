@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/lexical.md
+// Spec conformance: docs/spec/basics/lexical.md
 #import "Basic";
 
 BIG :: 9223372036854775807;

@@ -1,4 +1,4 @@
-// Conformance for docs/language/struct-layout.md.
+// Conformance for docs/spec/structs/struct-layout.md.
 #import "Basic";
 
 // Field order: members stay in declaration order; padding goes between them.

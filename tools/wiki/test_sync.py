@@ -37,15 +37,17 @@ modules = ["stdlib/Extensions/Json"]
 
 ARRAYS = (
     "# Arrays and slices\n\n"
-    f"An array has a count. [@{VIDEO}, 0:27:46] [@tsoding/markut, src/main.jai:40]\n\n"
+    "An array has a count.[1][2]\n\n"
     "```jai\nx: [8] int;\n```\n\n"
-    f"## Cleanup\n\nA resizable array is freed with `defer`. [@{VIDEO}, 0:27:46]\n\n"
-    "See [strings](strings.md), [tools](../tools/jacket.md#run) and [the source](../../crates/x/src/lib.rs).\n"
+    "## Cleanup\n\nA resizable array is freed with `defer`.[1]\n\n"
+    "See [strings](strings.md), [tools](../../tools/jacket.md#run) and [the source](../../../crates/x/src/lib.rs).\n\n"
+    f"[1]: @{VIDEO} 0:27:46\n[2]: @tsoding/markut src/main.jai:40\n"
 )
 INDEX = """
 reserved = ["defer"]
 
 [[group]]
+dir = "types"
 title = "Data"
 pages = ["arrays", "strings"]
 
@@ -67,12 +69,11 @@ FILES = {
     "docs/reference/tools.md": "# Tools\n\n`jacket` runs the tools.\n",
     "docs/tools/jacket.md": "# jacket\n\nThe front door.\n\n## Changing it\n\nInternal notes.\n",
     "docs/book/README.md": "# Learn\n\nThe book.\n\n## Start\n\n1. [First look](first.md): a start.\n2. [Second](second.md): more.\n",
-    "docs/book/first.md": "# First look\n\nRead [the second](second.md#part) and [the language](../language/arrays.md).\n\n```jai program=calc/x.jai\nmain :: () {}\n```\n",
+    "docs/book/first.md": "# First look\n\nRead [the second](second.md#part) and [the language](../spec/types/arrays.md).\n\n```jai program=calc/x.jai\nmain :: () {}\n```\n",
     "docs/book/second.md": "# Second\n\n## Part\n\nText.\n",
     "tools/spec/index.toml": INDEX,
-    "docs/language/index.md": "# Language reference\n\nWhat the language does.\n",
-    "docs/language/arrays.md": ARRAYS,
-    "docs/language/strings.md": "# Strings\n\nA string is bytes. [@spec-dwarfstd-dwarf5, DW_TAG_member]\n\n## Freeing\n\nA string is freed with `defer` or by hand. Then `defer` again.\n",
+    "docs/spec/types/arrays.md": ARRAYS,
+    "docs/spec/types/strings.md": "# Strings\n\nA string is bytes.[1]\n\n## Freeing\n\nA string is freed with `defer` or by hand. Then `defer` again.\n\n[1]: @spec-dwarfstd-dwarf5 DW_TAG_member\n",
     "stdlib/Basic/module.jai": "",
     "stdlib/Extensions/Json/module.jai": "",
     "stdlib/Basic/internal/module.jai": "",
@@ -120,13 +121,13 @@ class Fixture(unittest.TestCase):
 
 
 class LinkTests(unittest.TestCase):
-    PAGES = {"docs/language/arrays.md": "Specification-Arrays-and-slices", "docs/book/first.md": "Learn-First-look"}
+    PAGES = {"docs/spec/types/arrays.md": "Specification-Arrays-and-slices", "docs/book/first.md": "Learn-First-look"}
 
     def rewrite(self, text, source="docs/book/first.md"):
         return rewrite_links(text, source, self.PAGES, lambda path: path.endswith("examples"))
 
     def test_doc_links_become_page_links_with_their_fragment(self):
-        self.assertEqual(self.rewrite("[a](../language/arrays.md#x) [b](first.md)"), "[a](Specification-Arrays-and-slices#x) [b](Learn-First-look)")
+        self.assertEqual(self.rewrite("[a](../spec/types/arrays.md#x) [b](first.md)"), "[a](Specification-Arrays-and-slices#x) [b](Learn-First-look)")
 
     def test_other_repository_files_go_to_github(self):
         out = self.rewrite("[s](../../crates/x/lib.rs#L3) [e](../examples/) [t](../tools/a.md)")
@@ -224,7 +225,7 @@ class PageTests(Fixture):
         self.assertIn("- [Keyword index](Specification-Keyword-index): ", page)
 
     def test_the_spec_is_not_built_from_pages_that_disagree_with_its_index(self):
-        (self.root / "docs/language/lonely.md").write_text("# Lonely\n\nNo group.\n", encoding="utf-8")
+        (self.root / "docs/spec/types/lonely.md").write_text("# Lonely\n\nNo group.\n", encoding="utf-8")
 
         with self.assertRaisesRegex(SystemExit, "lonely.md is in no group"):
             self.build()

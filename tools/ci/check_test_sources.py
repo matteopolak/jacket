@@ -14,7 +14,7 @@ line in their `//!` header.
 
 In scope: `tests/compiler/**/*.jai` (not helper files under `modules/` or `support/`, nor `*-input.jai`),
 `crates/jaic/tests/*.rs` and `stdlib/<Module>/tests/*.jai` of a module that is not under `Extensions` or `internal`.
-`tests/spec` is covered by the language reference pages it names.
+`tests/spec` is covered by the language spec pages it names.
 
 - Fails when a `Cites:` key has no heading in `docs/sources` or its location does not fit the key.
 - Fails when a file in scope has neither line and is not listed in `tests/unsourced.txt`.

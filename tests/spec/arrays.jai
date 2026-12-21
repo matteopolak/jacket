@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/arrays.md.
+// Checks the rules of docs/spec/types/arrays.md.
 #import "Basic";
 #import "Bucket_Array";
 

@@ -104,7 +104,7 @@ helper :: () {
 }
 ```
 
-`helper` takes no parameters and was written with no idea of what logger it would get. The caller chooses the logger, or the allocator, for code it does not control. The [implicit context reference](../language/context.md) lists every field and the exact rules.
+`helper` takes no parameters and was written with no idea of what logger it would get. The caller chooses the logger, or the allocator, for code it does not control. The [implicit context reference](../spec/memory/context.md) lists every field and the exact rules.
 
 For a single call, `,,` after the arguments sets context fields for that call only. `calculate(source, variables,, temp)` runs the calculator with temporary storage as its allocator, because `temp` is an allocator and the bare form sets `context.allocator`; `allocator = temp` spells the field out, and several fields can be set at once.
 
@@ -209,4 +209,4 @@ The program decides when temporary storage is reset: once per frame in a game, o
 
 The calculator now has variables and no leaks. Functions such as `max(width, height)` need a second table looked up by name, and a third kind of node, which needs a third copy of the code that allocates a node and sets its kind. The next chapter writes each of those once, for every type.
 
-Reference: [context](../language/context.md), the `Default_Allocator` module and the `MEMORY_DEBUGGER` parameter of `Basic` in the API reference.
+Reference: [context](../spec/memory/context.md), the `Default_Allocator` module and the `MEMORY_DEBUGGER` parameter of `Basic` in the API reference.

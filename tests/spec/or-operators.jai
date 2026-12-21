@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/or-operators.md. `or_else` and `or_return` are macros written
+// Conformance checks for docs/spec/expressions/or-operators.md. `or_else` and `or_return` are macros written
 // in user code: the call arrives as code, and the macro reads the call's last return value.
 #import "Basic";
 

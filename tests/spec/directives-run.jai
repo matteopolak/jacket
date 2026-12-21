@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/directives-run.md
+// Spec conformance: docs/spec/compile-time/directives-run.md
 #import "Basic";
 #import "String";
 

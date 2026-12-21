@@ -608,7 +608,7 @@ fn collect_book(
     let (md, consoles) = read(dir, &book.file).map_err(|e| {
         if kind == Kind::Spec {
             format!(
-                "{table}: {e}; the specification's pages are generated, see docs/tools/jacket-doc.md#specification"
+                "{table}: {e}; the specification's contents page is written by tools/spec/build.py, see docs/tools/jacket-doc.md#specification"
             )
         } else {
             e

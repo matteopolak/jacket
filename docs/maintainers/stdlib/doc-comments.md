@@ -69,7 +69,7 @@ Mark what callers should stop using with `#deprecated` and keep it working. The 
 NewArray :: (count: s64, $T: Type, $initialize := true, $initialized := true #deprecated "use initialize") -> [] T { ... }
 ```
 
-A procedure, a constant, a type alias or a parameter can be deprecated; struct members cannot. A parameter is marked after its default and warns where a call passes an argument for it, by name or by position. A deprecated parameter goes last so positional calls never fill it, and the body honours both (`initialize && initialized`). A declaration that replaces another keeps both names with `Old :: New #deprecated;`, and `jacket migrate` rewrites each use from the warning. See [directives and notes](../../language/directives.md).
+A procedure, a constant, a type alias or a parameter can be deprecated; struct members cannot. A parameter is marked after its default and warns where a call passes an argument for it, by name or by position. A deprecated parameter goes last so positional calls never fill it, and the body honours both (`initialize && initialized`). A declaration that replaces another keeps both names with `Old :: New #deprecated;`, and `jacket migrate` rewrites each use from the warning. See [directives and notes](../../spec/compile-time/directives.md).
 
 ## Sources line
 

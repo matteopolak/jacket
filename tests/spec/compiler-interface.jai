@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/compiler-interface.md. The Compiler module is a library for code that
+// Checks the rules of docs/spec/compile-time/compiler-interface.md. The Compiler module is a library for code that
 // runs at compile time, so the checks are #run blocks.
 #import "Basic";
 #import "Compiler";

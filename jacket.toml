@@ -496,7 +496,7 @@ color-dark = "oklch(77.12% 0.0876 210.7deg)"
 [doc.book]
 file = "docs/book/README.md"
 
-# Written by `python3 tools/spec/build.py --out target/spec` (tools/spec/build.py).
+# Published from docs/spec by `python3 tools/spec/build.py --out target/spec` (tools/spec/build.py).
 [doc.spec]
 file = "target/spec/README.md"
 

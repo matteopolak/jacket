@@ -87,8 +87,8 @@ class CitedKeyTests(unittest.TestCase):
     def test_the_keys_cited_in_pages_are_collected_once(self):
         with tempfile.TemporaryDirectory() as d:
             pages = Path(d)
-            (pages / "a.md").write_text("Rule. [@jblow-2019-06-12-color, 0:41:07] [@hn-2015-10-08-t-2]\n", encoding="utf-8")
-            (pages / "b.md").write_text("Rule. [@jblow-2019-06-12-color, 0:50:00]\nPlain text.\n", encoding="utf-8")
+            (pages / "a.md").write_text("Rule.[1][2]\n\n[1]: @jblow-2019-06-12-color 0:41:07\n[2]: @hn-2015-10-08-t-2\n", encoding="utf-8")
+            (pages / "b.md").write_text("Rule.[1]\nPlain text. [@not-a-reference]\n\n[1]: @jblow-2019-06-12-color 0:50:00\n", encoding="utf-8")
             self.assertEqual(media.cited_keys(pages), {"jblow-2019-06-12-color", "hn-2015-10-08-t-2"})
 
 

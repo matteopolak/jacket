@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/errors.md
+// Spec conformance: docs/spec/basics/errors.md
 #import "Basic";
 #import "Compiler";
 

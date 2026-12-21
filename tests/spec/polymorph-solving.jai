@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/polymorph-solving.md.
+// Conformance checks for docs/spec/polymorphism/polymorph-solving.md.
 #import "Basic";
 
 // Matching calls: each argument is matched against the shape of its parameter, and the output

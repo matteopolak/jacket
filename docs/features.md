@@ -6,23 +6,23 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 ## The language
 
-- [All of core Jai](language/index.md): types, procedures, structs, enums, unions, arrays, strings, pointers and casts, with the public source of each rule cited.
-- [Polymorphism](language/polymorphism.md): `$T` parameters, polymorphic structs, [baking arguments](language/baking.md) and [`#modify`](language/modify.md) to constrain or rewrite a procedure's types.
-- [Macros](language/macros.md) and [`#code`](language/code-values.md): code that runs in its caller's scope, with [`for_expansion`](language/for-expansion.md) for custom loops.
-- [The context](language/context.md) and [allocators](language/allocators.md): an implicit per-thread value that carries the allocator, the logger and temporary storage.
-- [`defer`](language/defer.md), [`using`](language/using.md), [`or_else` and `or_return`](language/or-operators.md), [operator overloading](language/operator-overloading.md) and [varargs](language/varargs.md).
-- [`Any` and type info](language/type-info.md): inspect any type at run time or compile time.
-- [Foreign code](language/foreign.md): call C libraries, export procedures and link statically or dynamically.
-- [SIMD, intrinsics and `#asm`](language/intrinsics.md): `#asm` covers SSE through AVX2, FMA, AES, SHA, F16C, GFNI and common AVX-512, and runs the same on every CPU, in the interpreter and in the browser.
+- [All of core Jai](spec/): types, procedures, structs, enums, unions, arrays, strings, pointers and casts, with the public source of each rule cited.
+- [Polymorphism](spec/polymorphism/polymorphism.md): `$T` parameters, polymorphic structs, [baking arguments](spec/polymorphism/baking.md) and [`#modify`](spec/polymorphism/modify.md) to constrain or rewrite a procedure's types.
+- [Macros](spec/macros/macros.md) and [`#code`](spec/macros/code-values.md): code that runs in its caller's scope, with [`for_expansion`](spec/statements/for-expansion.md) for custom loops.
+- [The context](spec/memory/context.md) and [allocators](spec/memory/allocators.md): an implicit per-thread value that carries the allocator, the logger and temporary storage.
+- [`defer`](spec/statements/defer.md), [`using`](spec/basics/using.md), [`or_else` and `or_return`](spec/expressions/or-operators.md), [operator overloading](spec/expressions/operator-overloading.md) and [varargs](spec/procedures/varargs.md).
+- [`Any` and type info](spec/types/type-info.md): inspect any type at run time or compile time.
+- [Foreign code](spec/foreign/foreign.md): call C libraries, export procedures and link statically or dynamically.
+- [SIMD, intrinsics and `#asm`](spec/foreign/intrinsics.md): `#asm` covers SSE through AVX2, FMA, AES, SHA, F16C, GFNI and common AVX-512, and runs the same on every CPU, in the interpreter and in the browser.
 - [Runtime checks](tools/diagnostics.md) for overflow, array bounds, narrowing casts and missed `#complete` cases. A failure prints a call stack and the line.
 - [Untyped float constants](extensions/float-locals.md) and [distinct types built from integers](extensions/distinct-from.md).
 
 ## Compile-time programming
 
-- [`#run`](language/directives-run.md), [`#insert`](language/directives-insert.md) and [`#if`](language/static-if.md): compute values, generate code and branch on constants while compiling.
-- [The compiler interface](language/compiler-interface.md): [metaprograms](language/metaprogram.md) with [workspaces](language/workspaces.md), compiler [messages](language/messages.md), [syntax trees](language/syntax-trees.md) and [plugins](language/plugins.md).
-- [Build programs](language/build-system.md): a `build.jai` sets the output, the optimization level and which files make up the program. [Build recipes](book/build-recipes.md) show the common jobs.
-- [Compile-time execution](language/compile-time-execution.md) can call C libraries, and C can call back into Jai, even from its own threads.
+- [`#run`](spec/compile-time/directives-run.md), [`#insert`](spec/compile-time/directives-insert.md) and [`#if`](spec/compile-time/static-if.md): compute values, generate code and branch on constants while compiling.
+- [The compiler interface](spec/compile-time/compiler-interface.md): [metaprograms](spec/compile-time/metaprogram.md) with [workspaces](spec/compile-time/workspaces.md), compiler [messages](spec/compile-time/messages.md), [syntax trees](spec/macros/syntax-trees.md) and [plugins](spec/compile-time/plugins.md).
+- [Build programs](spec/modules/build-system.md): a `build.jai` sets the output, the optimization level and which files make up the program. [Build recipes](book/build-recipes.md) show the common jobs.
+- [Compile-time execution](spec/compile-time/compile-time-execution.md) can call C libraries, and C can call back into Jai, even from its own threads.
 - [Compile-time limits](tools/compile-time-limits.md): a step budget and a deadline stop a runaway `#run`, and `-profile_runs` finds the slow one.
 - [Services](extensions/service.md): long-lived helper programs that compile-time code can ask questions.
 

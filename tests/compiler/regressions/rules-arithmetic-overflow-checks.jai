@@ -1,4 +1,4 @@
-// Checks behaviour described in docs/language/operators.md.
+// Checks behaviour described in docs/spec/expressions/operators.md.
 // arithmetic-overflow-check.jai: what the check leaves alone, and the compound operators.
 #import "Basic";
 #import "Compiler";

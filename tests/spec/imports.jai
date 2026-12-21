@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/imports.md
+// Spec conformance: docs/spec/modules/imports.md
 #import "Basic";
 
 // Import directive: the module name is searched for in the modules folder, as `Name.jai` or

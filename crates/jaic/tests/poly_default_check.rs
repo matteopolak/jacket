@@ -1,5 +1,5 @@
 //! A default of a polymorphic parameter is checked once for every instantiation, whether or not
-//! the call passes that parameter. See docs/language/procedures.md.
+//! the call passes that parameter. See docs/spec/procedures/procedures.md.
 use jaic::diagnostics::Diagnostic;
 use jaic::source::Span;
 use test_support::compiler::compile_source;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn the repository's docs into the pages of the GitHub wiki, mechanically (tools/wiki/sync.py).
 
-Four sections: Learn (docs/book), the specification (docs/language grouped, with indexes and numbered references), the tools
+Four sections: Learn (docs/book), the specification (docs/spec, with contents, indexes and numbered references), the tools
 (the user guides in TOOL_GROUPS) and the standard library (one page per module, from `jaic -doc_model`). Nobody
 edits a wiki page: fix the doc it comes from.
 
@@ -20,7 +20,7 @@ The [wiki](https://github.com/matteopolak/jacket/wiki) is the docs as pages GitH
 | Wiki section | Source | Pages |
 |---|---|---|
 | Learn | `docs/book/`, in the order of `docs/book/README.md` | `Learn`, `Learn-<chapter>` |
-| Spec | `docs/language/`, grouped by `tools/spec/index.toml` (spec pages) | `Spec`, `Spec-<topic>`, `Spec-Keyword-index`, `Spec-Directive-index`, `Spec-Operator-index`, `Spec-Symbol-index` |
+| Specification | `docs/spec/`, grouped by `tools/spec/index.toml` (see `tools/spec/build.py`) | `Specification`, `Specification-<topic>`, `Specification-Keyword-index`, `Specification-Directive-index`, `Specification-Operator-index`, `Specification-Symbol-index` |
 | Tools | the user guides listed in `TOOL_GROUPS` in `sync.py`, plus the command-line and lint rule references | `Tools`, `Tools-<guide>`, `Tools-Lint-rules-<category>` |
 | Standard library | one page per module `jacket doc` documents | `Standard-library`, `Stdlib-<module>` |
 
@@ -28,7 +28,7 @@ The [wiki](https://github.com/matteopolak/jacket/wiki) is the docs as pages GitH
 
 - Page names are the title with spaces as hyphens and no punctuation (`Language-Arrays-and-slices`, `Stdlib-Extensions-Json`). A link between docs becomes a link between pages, with its `#fragment`. A link to a repository file that is not a page goes to GitHub, and an image to its raw file.
 - A chapter of the book links to its page on the docs site, where its programs run. Code blocks are plain `jai` blocks. A `console` block shows the output recorded in `<chapter>.console.json`, without colours.
-- The spec pages are the ones the docs site shows (`toolkit/specdoc`, see spec pages): the contents page lists the topics by part, the four indexes list keywords, directives, operators and symbols, and each topic has a breadcrumb, links to the definitions of the keywords and directives it mentions, and "See also". A citation is a raised `[1]` after its sentence, numbered over the page, and the references at the page's end link the video at the second, the code at the line of the catalogued commit, or the post. A key the catalogue lacks stops the sync with the file and line, and so does a page, keyword or directive that `tools/spec/index.toml` does not cover. The sidebar folds one group per part.
+- The spec pages are the ones the docs site shows (`toolkit/specdoc`, see `tools/spec/build.py`): the contents page lists the topics by part, the four indexes list keywords, directives, operators and symbols, and each topic has a breadcrumb, links to the definitions of the keywords and directives it mentions, and "See also". A citation is a raised `[1]` after its sentence, numbered over the page, and the references at the page's end link the video at the second, the code at the line of the catalogued commit, or the post. A key the catalogue lacks stops the sync with the file and line, and so does a page, keyword or directive that `tools/spec/index.toml` does not cover. The sidebar folds one group per part.
 - A module page has its doc comment, its `#import` line, its parameters, and a table of its public declarations with a one-line summary, under a link to the module's page on the docs site. Declarations with no description are counted, not listed.
 - Sections of a doc named `Changing it` are for maintainers and stay out. Which tool docs are on the wiki is the `TOOL_GROUPS` list. A guide marked `split=True` there (the lint rules) gets one page per `## ` section, and links to its headings go to the page that holds them.
 
@@ -64,7 +64,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 from toolkit.cli import add_jaic_argument
 import tomllib
 from toolkit.repo import ROOT
-from toolkit.specdoc.spec import LANGUAGE_DIR, Spec
+from toolkit.specdoc.spec import SPEC_DIR, Spec
 from wiki_markdown import (
     REPO_URL,
     anchor,
@@ -319,7 +319,7 @@ def build(root: Path, models: dict[str, dict] | None = None, jaic: Path | None =
         docs.names[path] = page_name("Learn", plain(title_of(docs.read(path))))
     spec_files = spec.render("wiki")
     for name, text in spec_files.items():
-        docs.names[f"{LANGUAGE_DIR}/{name}"] = SPEC if name == "README.md" else page_name(SPEC, plain(title_of(text)))
+        docs.names[f"{SPEC_DIR}/{name}"] = SPEC if name == "README.md" else page_name(SPEC, plain(title_of(text)))
     for _, guides in tools:
         for item in guides:
             docs.names[item.path] = page_name("Tools", item.label)
@@ -358,17 +358,17 @@ def build(root: Path, models: dict[str, dict] | None = None, jaic: Path | None =
 
 def add_spec(site: Site, docs: Docs, spec: Spec, files: dict[str, str]) -> None:
     """The Specification section: its contents page, its indexes and its topics, each under its group of the contents page, each with a breadcrumb line."""
-    group_of = {f"{stem}.md": group.title for group in spec.groups for stem in group.pages}
+    group_of = {spec.pages[stem].path: group.title for group in spec.groups for stem in group.pages}
     for name, text in files.items():
-        path = f"{LANGUAGE_DIR}/{name}"
+        path = f"{SPEC_DIR}/{name}"
         label = "Contents" if name == "README.md" else plain(title_of(text))
         text = rewrite_links(normalize_fences(text, path), path, docs.names, docs.is_dir)
         if name == "README.md":
-            note = f"Generated from [`{LANGUAGE_DIR}/`]({REPO_URL}/tree/main/{LANGUAGE_DIR}) and `tools/spec/index.toml`."
+            note = f"Generated from [`{SPEC_DIR}/`]({REPO_URL}/tree/main/{SPEC_DIR}) and `tools/spec/index.toml`."
         elif name in group_of:
-            note = f"Generated from [`{path}`]({REPO_URL}/blob/main/{path})."
+            note = f"Source: [`{path}`]({REPO_URL}/blob/main/{path}), published with its references linked."
         else:
-            note = f"Generated from the pages of [`{LANGUAGE_DIR}/`]({REPO_URL}/tree/main/{LANGUAGE_DIR}) and `tools/spec/index.toml`."
+            note = f"Generated from the pages of [`{SPEC_DIR}/`]({REPO_URL}/tree/main/{SPEC_DIR}) and `tools/spec/index.toml`."
         text = drop_title(text).strip("\n") + f"\n\n---\n\n{note}\n"
         if name != "README.md":
             text = f"{spec_crumbs(label, group_of.get(name))}\n\n{text}"

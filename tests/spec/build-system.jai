@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/build-system.md with a metaprogram: the checks run at compile time
+// Checks the rules of docs/spec/modules/build-system.md with a metaprogram: the checks run at compile time
 // and the program only has to build.
 #import "Basic";
 #import "Compiler";

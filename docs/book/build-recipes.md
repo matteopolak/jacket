@@ -204,7 +204,7 @@ main :: () {
 }
 ```
 
-A library that ships with the program can instead be named in the source with `#library` ([Foreign procedures and C calls](../language/foreign.md)).
+A library that ships with the program can instead be named in the source with `#library` ([Foreign procedures and C calls](../spec/foreign/foreign.md)).
 
 ## Stripping symbols
 

@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/messages.md. Each check runs a workspace at compile time
+// Conformance checks for docs/spec/compile-time/messages.md. Each check runs a workspace at compile time
 // and reads its messages.
 #import "Basic";
 #import "Compiler";

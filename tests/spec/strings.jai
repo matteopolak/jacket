@@ -1,4 +1,4 @@
-// Conformance for docs/language/strings.md.
+// Conformance for docs/spec/types/strings.md.
 #import "Basic";
 #import "Compiler";
 

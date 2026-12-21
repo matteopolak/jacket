@@ -1,4 +1,4 @@
-// Conformance for docs/language/targets.md. The checks run at compile time, in `#run` blocks.
+// Conformance for docs/spec/modules/targets.md. The checks run at compile time, in `#run` blocks.
 #import "Basic";
 #import "Compiler";
 

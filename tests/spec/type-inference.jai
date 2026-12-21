@@ -1,4 +1,4 @@
-// Conformance for docs/language/type-inference.md.
+// Conformance for docs/spec/types/type-inference.md.
 #import "Basic";
 
 two_values :: () -> int, string {

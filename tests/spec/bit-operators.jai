@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/bit-operators.md.
+// Checks the rules of docs/spec/expressions/bit-operators.md.
 #import "Basic";
 #import "Math";
 

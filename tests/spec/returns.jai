@@ -1,4 +1,4 @@
-// Conformance for docs/language/returns.md.
+// Conformance for docs/spec/procedures/returns.md.
 #import "Basic";
 
 // Return types.

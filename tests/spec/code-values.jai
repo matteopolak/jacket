@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/code-values.md.
+// Checks the rules of docs/spec/macros/code-values.md.
 #import "Basic";
 #import "Compiler";
 

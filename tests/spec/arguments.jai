@@ -1,4 +1,4 @@
-// Checks the rules of docs/language/arguments.md.
+// Checks the rules of docs/spec/procedures/arguments.md.
 #import "Basic";
 
 Viewpoint :: struct {

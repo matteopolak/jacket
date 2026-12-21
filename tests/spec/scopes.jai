@@ -1,4 +1,4 @@
-// Conformance for docs/language/scopes.md.
+// Conformance for docs/spec/basics/scopes.md.
 #import "Basic";
 using SP :: #import "Scope_Pack";
 using Mth :: #import "Math";

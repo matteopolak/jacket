@@ -158,7 +158,7 @@ The contents file lists the pages as a book's does: the first link to a local `.
 
 A numbered reference is written `[\[1\]](#ref-1)` in the text and `1. {#ref-1} [source](url)` in the list at the page's end. `{#id}` at the start of an item is an anchor for `#id` links, and the site draws the number small and raised.
 
-The repository's specification is written from `docs/language` before the site is built, because the pages are generated: `python3 tools/spec/build.py --out target/spec` (see spec pages). `jacket doc` stops with that pointer when the contents file is missing.
+The repository's specification is `docs/spec`. Its contents page, indexes and links to the sources are made when the site is built, so run `python3 tools/spec/build.py --out target/spec` first (see `tools/spec/build.py`). `jacket doc` stops with that pointer when the contents file is missing.
 
 ### Breadcrumbs
 

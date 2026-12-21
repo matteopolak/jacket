@@ -10,8 +10,8 @@ New to Jai or Jacket? Install it ([install channels](tools/install.md)) and read
 
 ## The language
 
-- [Language reference](language/index.md): one page per topic, each citing the public source of its rules.
-- [Compile-time execution](language/compile-time-execution.md), [the compiler interface](language/compiler-interface.md) and [build programs](language/build-system.md).
+- [Language reference](spec/): one page per topic, each citing the public source of its rules.
+- [Compile-time execution](spec/compile-time/compile-time-execution.md), [the compiler interface](spec/compile-time/compiler-interface.md) and [build programs](spec/modules/build-system.md).
 - Additions of `jaic`: [float constants](extensions/float-locals.md) and [distinct integer types](extensions/distinct-from.md).
 - [Code, video and post sources](sources/README.md) that the reference cites.
 

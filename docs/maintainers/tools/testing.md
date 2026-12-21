@@ -20,13 +20,13 @@ A test of what Jai or its standard library does must say why that is right, and 
 // Ours: how jaic words the diagnostic for a missing #complete case
 ```
 
-`Cites:` takes the same `[@key, location]` entries as the [`Sources:` lines](../../sources/README.md) of the standard library; a Rust test file puts its line in the `//!` header. The language reference already cites each rule, so a test can reuse the citations of the rule it checks. `Ours:` is for jaic's diagnostics, tools, Extensions modules and internal representations.
+`Cites:` takes the same `[@key, location]` entries as the [`Sources:` lines](../../sources/README.md) of the standard library; a Rust test file puts its line in the `//!` header. The spec already cites each rule, so a test can reuse the citations of the rule it checks. `Ours:` is for jaic's diagnostics, tools, Extensions modules and internal representations.
 
 In scope are `tests/compiler/**/*.jai` (helpers under `modules/` and `support/` excluded), `crates/jaic/tests/*.rs` and the tests of each stdlib module outside `Extensions`. `tests/spec` is covered by the reference pages it is named after. `tests/unsourced.txt` lists the files that have neither line yet. `tools/ci/check_test_sources.py` fails for a file that has no line and is not in the list, and for a listed file that has one. A test with no public basis stays in the list; a test that contradicts a public source is a bug in the test.
 
 ## Fixture folders
 
-- `tests/spec/` has one program per page of the [language reference](../../language/index.md), named after the page (`structs.jai` for `structs.md`). Each checks its page's rules with `assert`, in the page's order. A rule that must be rejected gets `negative/<page>-<rule>.jai` ending in `// test.mode: "check-fail"` and `// test.diagnostic_contains: "text the error must contain"`. `jaic_sweep.py regressions` runs them as cases named `spec/...`.
+- `tests/spec/` has one program per page of the [language spec](../../spec/), named after the page (`structs.jai` for `structs.md`). Each checks its page's rules with `assert`, in the page's order. A rule that must be rejected gets `negative/<page>-<rule>.jai` ending in `// test.mode: "check-fail"` and `// test.diagnostic_contains: "text the error must contain"`. `jaic_sweep.py regressions` runs them as cases named `spec/...`.
 - `tests/compiler/language/manifest.json` lists the language-contract cases that `cargo nextest run -p jaic-cli --test integration language_contracts` runs. A row's `mode` is `interp` (exit 0, stdout equals `expected_stdout`), `check` (`-check` passes), `check_error` (`-check` fails with `expected_stderr_contains`) or `native` (built and run like `interp`). `flags` adds jaic flags; `modules/` is an import folder for every row, and a case's own `modules/` is found beside its `main.jai`.
 - `tests/compiler/semantics/` holds positive sources shared by the Rust core, CLI and LLVM regressions. Cases that must fail to compile stay in the Rust harnesses.
 

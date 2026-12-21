@@ -1,4 +1,4 @@
-// Conformance checks for docs/language/modify.md.
+// Conformance checks for docs/spec/polymorphism/modify.md.
 #import "Basic";
 
 // Placement and evaluation: the block sits between the header and the body and runs for each call

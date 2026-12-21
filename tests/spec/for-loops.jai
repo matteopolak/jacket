@@ -1,4 +1,4 @@
-// Spec conformance: docs/language/for-loops.md
+// Spec conformance: docs/spec/statements/for-loops.md
 #import "Basic";
 
 LAST :: 4;

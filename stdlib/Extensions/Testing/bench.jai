@@ -150,7 +150,7 @@ resume_timer :: (b: *Bench) {
 // Returns `value` and hides it from the optimizer: the compiler cannot know the result, and
 // cannot drop the work that made it, so wrap what a bench computes and the inputs it must not
 // see through. It is an intrinsic that costs no instruction: an empty assembly block takes the
-// value and may change it (and any memory), see docs/language/intrinsics.md.
+// value and may change it (and any memory), see docs/spec/foreign/intrinsics.md.
 black_box :: (value: $T) -> T #intrinsic;
 
 // Each iteration handles `count` bytes, so the report shows a rate in bytes per second.
