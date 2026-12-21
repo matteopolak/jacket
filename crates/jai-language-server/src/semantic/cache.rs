@@ -1085,6 +1085,7 @@ impl Cache {
                 run_in_editor: self.run_in_editor,
                 defer_library_bodies: self.defer_library_bodies,
                 limits: self.limits,
+                region: self.priority != Priority::Urgent,
             },
             syntax: self.syntax.clone(),
         };

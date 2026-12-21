@@ -1,13 +1,15 @@
-//! What a compile allocates is its own memory: it is held while the compile is kept, and all of
-//! it goes back when the compile is retired. An allocation-count test: the blocks the regions
-//! hold are counted, so a block copied out of a compile that outlives it shows up as a block
-//! that is not freed.
+//! What a compile nobody waits for allocates is its own memory: all of it goes back when the
+//! compile is retired. An allocation-count test: the blocks the regions hold are counted, so a
+//! block copied out of a compile that outlives it shows up as a block that is not freed. A
+//! compile an open document waits for is not made in a region.
 //!
 //! A test binary of its own: it installs the region allocator and counts the whole process.
 use std::alloc::System;
 
 use jai_language_server::region::{RegionAlloc, stats};
-use test_support::lsp::{project, session, uri_of};
+use jai_language_server::{JsonSession, Limits};
+use serde_json::{Value, json};
+use test_support::lsp::{environment, project, session, uri_of};
 
 #[global_allocator]
 static ALLOCATOR: RegionAlloc<System> = RegionAlloc(System);
@@ -28,77 +30,76 @@ fn program(n: usize) -> String {
         ));
     }
 
+    // A missing operator makes the compile look up the standard library's index, which later
+    // compiles share.
+    text.push_str("S :: struct { x: int; }\nbad :: () { s: S; t := s + 1; }\n");
+
     text
 }
 
+fn send(json: &mut JsonSession, message: &Value) {
+    json.handle_json(&message.to_string()).unwrap();
+}
+
 #[test]
-fn a_retired_compile_gives_back_every_block_it_made() {
+fn indexing_compiles_leave_no_block_behind_and_an_open_document_makes_none() {
     let big = program(400);
-    let small = program(2);
-    let dir = project(
-        "region-freed",
-        &[("big.jai", big.as_str()), ("small.jai", small.as_str())],
-    );
-    let before = stats();
+    let dir = project("region-freed", &[("main.jai", big.as_str())]);
+    let path = dir.join("main.jai");
+
+    // A compile an open document waits for is made among the system allocator's blocks.
     let mut s = session();
+    let uri = uri_of(&path);
 
-    assert_eq!(before.blocks, 0, "nothing is held before a compile");
-    let compile = |s: &mut jai_language_server::Session, name: &str, text: &str| {
-        let uri = uri_of(&dir.join(name));
+    s.open(uri.clone(), 1, big.clone()).unwrap();
+    let _ = s.diagnostics(&uri).unwrap();
 
-        s.open(uri.clone(), 1, text.to_string()).unwrap();
-        let _ = s.diagnostics(&uri).unwrap();
+    s.background_work();
 
-        // The compile a check replaced is freed when the server is idle.
-        s.background_work();
-
-        (uri, stats())
-    };
-    let (small_uri, first) = compile(&mut s, "small.jai", &small);
-
-    assert_eq!(first.regions, 1, "the compile has one region: {first:?}");
-    assert!(
-        first.blocks > 1_000,
-        "a compile makes many blocks: {first:?}"
-    );
-
-    // The small compile is retired and the next one frees it.
-    s.unload_program(&dir.join("small.jai"));
-    s.close(&small_uri).unwrap();
-    let (big_uri, held) = compile(&mut s, "big.jai", &big);
+    let urgent = stats();
 
     assert_eq!(
-        held.regions, 1,
-        "the retired compile's region is gone: {held:?}"
+        urgent.allocations, 0,
+        "an open document's compile is not a region's: {urgent:?}"
     );
-    assert!(
-        held.blocks > first.blocks * 2,
-        "a larger program holds more: {first:?} then {held:?}"
-    );
-
-    s.unload_program(&dir.join("big.jai"));
-    s.close(&big_uri).unwrap();
-    let (_, after) = compile(&mut s, "small.jai", &small);
-
-    assert_eq!(
-        after.regions, 1,
-        "only the new compile's region is left: {after:?}"
-    );
-    assert!(
-        after.blocks * 2 < held.blocks,
-        "the retired compile's blocks are freed: {first:?} then {held:?} then {after:?}"
-    );
-    assert!(
-        after.chunk_bytes < held.chunk_bytes,
-        "{held:?} then {after:?}"
-    );
-
     drop(s);
-    let end = stats();
 
+    // Indexing compiles each program with nobody waiting: the compile is a region's, and once
+    // indexing is over nothing of it is left.
+    let mut json = JsonSession::new(Limits::default(), environment());
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "capabilities": {},
+            "initializationOptions": {"indexing": "all"},
+            "workspaceFolders": [{"uri": uri_of(&dir).as_str(), "name": "w"}]}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+
+    for _ in 0..2000 {
+        if json.indexing_finished() && !json.has_background_work() {
+            break;
+        }
+
+        if json.has_background_work() {
+            json.background_work().unwrap();
+        }
+    }
+
+    assert!(json.indexing_finished(), "indexing never ended");
+    let indexed = stats();
+
+    assert!(
+        indexed.allocations > 1_000,
+        "indexing compiles in a region: {indexed:?}"
+    );
     assert_eq!(
-        (end.regions, end.blocks, end.chunk_bytes),
+        (indexed.regions, indexed.blocks, indexed.chunk_bytes),
         (0, 0, 0),
-        "dropping the session leaves nothing held: {end:?}"
+        "a retired compile leaves nothing held: {indexed:?}"
     );
 }

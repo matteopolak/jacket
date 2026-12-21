@@ -197,6 +197,10 @@ pub(super) struct Mode {
     /// (`jaic::sema::Options::defer_library_bodies`); not while a library file is open.
     pub(super) defer_library_bodies: bool,
     pub(super) limits: CheckLimits,
+    /// Make the compile's memory its own, freed with it (see `crate::region`). For a compile
+    /// that is retired soon: a compile kept for an open document keeps the blocks its own work
+    /// freed, which nothing else may take, so it is made among the system allocator's.
+    pub(super) region: bool,
 }
 
 /// What every compile of a session shares: the parsed files (most are the same from one
@@ -221,7 +225,7 @@ pub(super) fn compile(
     // (see `jaic::placement`) and what it hands to the session below; its memory goes back to
     // the system when the compile is dropped.
     crate::region::register_home();
-    let _region = crate::region::enter();
+    let _region = mode.region.then(crate::region::enter);
     let Reuse {
         parses,
         canonical,
@@ -232,6 +236,7 @@ pub(super) fn compile(
         run_in_editor,
         defer_library_bodies,
         limits,
+        region: _,
     } = mode;
     let dir = root.parent().map_or_default(Path::to_path_buf);
     let open: Vec<PathBuf> = files.keys().cloned().collect();
