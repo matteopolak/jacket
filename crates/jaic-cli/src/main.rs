@@ -532,6 +532,14 @@ fn main() -> ExitCode {
 
             print!("{}", jaic::procedures::records(&found));
 
+            let tests = jaic::procedures::test_procedures(
+                &dirs,
+                os.unwrap_or(host_os),
+                cpu.unwrap_or(host_cpu),
+            );
+
+            print!("{}", jaic::procedures::test_records(&tests));
+
             return ExitCode::SUCCESS;
         }
         Err(error) => return report_cli_error(error),

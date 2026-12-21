@@ -122,7 +122,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-doc_comments <dir>` | print the doc comments of the library in &lt;dir&gt; as records, for `jacket test`; -import_dir folders are searched for the modules it imports |
 | `-doc_gaps <dir>` | print which public declarations of the library in &lt;dir&gt; have docs and an example; -import_dir folders are searched for the modules it imports |
 | `-doc_model <dir>` | print the documentation of the library in &lt;dir&gt; (items, signatures, docs) as JSON, with what its public top-level `#insert`s declare (compiled once with default module parameters), for `jacket doc` |
-| `-procedures <dirs>` | print every procedure with a body below the folders &lt;dirs&gt; (a path list) as records, for `jacket test --coverage`; `-os` and `-cpu` pick the `#if` branches |
+| `-procedures <dirs>` | print every procedure with a body below the folders &lt;dirs&gt; (a path list) as records, and the line ranges of their `@test` and `@bench` procedures, for `jacket test --coverage`; `-os` and `-cpu` pick the `#if` branches |
 | `--color <when>` | colour in diagnostics: auto, always or never |
 | `-profile` | count what the interpreter runs per procedure and print the busiest |
 | `-profile_runs` | print the compile-time runs (#run, constants, metaprograms) by the work they did |

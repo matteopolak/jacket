@@ -516,8 +516,9 @@ pub struct Cli {
     /// (compiled once with default module parameters), for `jacket doc`
     #[arg(name = "-doc_model", synopsis = "-doc_model <dir>")]
     pub doc_model: bool,
-    /// print every procedure with a body below the folders <dirs> (a path list) as records,
-    /// for `jacket test --coverage`; `-os` and `-cpu` pick the `#if` branches
+    /// print every procedure with a body below the folders <dirs> (a path list) as records, and
+    /// the line ranges of their `@test` and `@bench` procedures, for `jacket test --coverage`;
+    /// `-os` and `-cpu` pick the `#if` branches
     #[arg(name = "-procedures", synopsis = "-procedures <dirs>")]
     pub procedures: bool,
     #[arg(positional)]

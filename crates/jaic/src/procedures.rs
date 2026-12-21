@@ -27,6 +27,8 @@ pub struct Procedure {
     /// The lines of the statements in the body (the declaration's too), without those of
     /// the procedures declared inside it. They are what a call of the procedure would run.
     pub lines: Vec<u32>,
+    /// Whether it carries the note `@test` or `@bench`.
+    pub test: bool,
 }
 
 /// The names `OS` and `CPU` have for the target in `#if` conditions.
@@ -213,6 +215,53 @@ pub fn library_procedures(
     out
 }
 
+/// Whether `note` is `@test` or `@bench`, with or without arguments.
+fn is_test_note(note: &ast::Note) -> bool {
+    matches!(
+        note.text.split('(').next().unwrap_or_default().trim(),
+        "test" | "bench"
+    )
+}
+
+/// The `@test` and `@bench` procedures written beside the code in the files below `dirs` (the
+/// files of folders named `tests` are test files as a whole), for the target. Coverage leaves their
+/// lines out of the code it reports.
+pub fn test_procedures(dirs: &[PathBuf], os: TargetOs, cpu: TargetCpu) -> Vec<Procedure> {
+    let target = Target::new(os, cpu);
+    let mut files = Vec::new();
+
+    for dir in dirs {
+        jai_files(dir, &mut files);
+    }
+
+    let mut out = Vec::new();
+
+    for file in files {
+        let Ok(text) = std::fs::read_to_string(&file) else {
+            continue;
+        };
+
+        if !text.contains("@test") && !text.contains("@bench") {
+            continue;
+        }
+
+        let file = crate::paths::canonicalize(&file).unwrap_or(file);
+        let parsed = parse_file_ide(FileId(0), &text);
+        let lines = Lines::new(&text);
+
+        Walk {
+            target: &target,
+            lines: &lines,
+            file: &file,
+            out: &mut out,
+        }
+        .statements(&parsed.file.stmts);
+    }
+
+    out.retain(|p| p.test);
+    out
+}
+
 /// How a file reaches another: by `#load "file.jai"` or by `#import "Module"`.
 enum Edge<'a> {
     Load(&'a str),
@@ -360,6 +409,7 @@ impl Walk<'_> {
                     line: self.lines.of(start),
                     end: self.lines.of(body.span.end.saturating_sub(1)),
                     lines,
+                    test: decl.notes.iter().chain(&lit.header.notes).any(is_test_note),
                 });
                 self.statements(&body.stmts);
             }
@@ -449,6 +499,25 @@ pub fn records(procedures: &[Procedure]) -> String {
             p.line,
             p.end,
             lines.join(",")
+        );
+    }
+
+    text
+}
+
+/// The `@test` and `@bench` procedures as records, one per line: `test`, file, name, first line and
+/// last line, separated by tabs.
+pub fn test_records(procedures: &[Procedure]) -> String {
+    let mut text = String::new();
+
+    for p in procedures {
+        let _ = writeln!(
+            text,
+            "test\t{}\t{}\t{}\t{}",
+            p.file.display(),
+            p.name,
+            p.line,
+            p.end
         );
     }
 
@@ -613,8 +682,50 @@ mod tests {
             line: 3,
             end: 9,
             lines: vec![3, 4, 8],
+            test: false,
         };
 
         assert_eq!(records(&[p]), "procedure\t/m/a.jai\tf\t3\t9\t3,4,8\n");
+    }
+
+    #[test]
+    fn test_procedures_are_found_beside_the_code() {
+        let dir =
+            std::env::temp_dir().join(format!("jaic-procedures-tests-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        std::fs::create_dir_all(dir.join("tests")).unwrap();
+        std::fs::write(
+            dir.join("a.jai"),
+            "add :: (a: int, b: int) -> int {\n    return a + b;\n}\n\nadds :: () {\n    x := add(1, 2);\n} @test\n\nspeed :: () {\n    y := add(3, 4);\n} @bench\n\nnamed :: () {\n    z := 1;\n} @test(\"n\")\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("tests/b.jai"),
+            "checks :: () {\n    x := 1;\n} @test\n",
+        )
+        .unwrap();
+        let found = test_procedures(std::slice::from_ref(&dir), TargetOs::Linux, TargetCpu::X64);
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut ranges: Vec<_> = found
+            .iter()
+            .map(|p| (p.name.as_str(), p.line, p.end))
+            .collect();
+
+        ranges.sort_unstable();
+        assert_eq!(
+            ranges,
+            [("adds", 5, 7), ("named", 13, 15), ("speed", 9, 11)]
+        );
+        assert_eq!(
+            test_records(&found[..1]),
+            format!(
+                "test\t{}\t{}\t{}\t{}\n",
+                found[0].file.display(),
+                found[0].name,
+                found[0].line,
+                found[0].end
+            )
+        );
     }
 }

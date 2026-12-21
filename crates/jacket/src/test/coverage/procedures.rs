@@ -21,6 +21,55 @@ pub(super) struct Procedure {
     pub lines: Vec<u32>,
 }
 
+/// The lines of one `@test` or `@bench` procedure, which are not code under test.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct TestRange {
+    pub file: PathBuf,
+    pub first: u32,
+    pub last: u32,
+}
+
+/// The `test` records `jaic -procedures` prints: file, name, first line and last line.
+pub(super) fn parse_tests(text: &str) -> Vec<TestRange> {
+    text.lines()
+        .filter_map(|line| {
+            let mut fields = line.split('\t');
+
+            (fields.next()? == "test").then_some(())?;
+            let file = PathBuf::from(fields.next()?);
+
+            fields.next()?;
+            let first = fields.next()?.parse().ok()?;
+            let last = fields.next()?.parse().ok()?;
+
+            Some(TestRange {
+                file,
+                first,
+                last,
+            })
+        })
+        .collect()
+}
+
+/// Takes the lines of the test procedures out of `files` (hits, entries or the tests that ran).
+pub(super) fn remove_tests<V>(
+    files: &mut BTreeMap<PathBuf, BTreeMap<u32, V>>,
+    tests: &[TestRange],
+) {
+    for range in tests {
+        if let Some(lines) = files.get_mut(&range.file) {
+            lines.retain(|line, _| !(range.first..=range.last).contains(line));
+        }
+    }
+}
+
+/// Whether `procedure` is one of the test procedures.
+pub(super) fn is_test(procedure: &Procedure, tests: &[TestRange]) -> bool {
+    tests
+        .iter()
+        .any(|t| t.file == procedure.file && t.first == procedure.line)
+}
+
 /// The records `jaic -procedures` prints: `procedure`, file, name, first line, last line and the
 /// running lines, separated by tabs.
 pub(super) fn parse(text: &str) -> Vec<Procedure> {
@@ -50,12 +99,12 @@ fn parse_record(line: &str) -> Option<Procedure> {
     })
 }
 
-/// Asks `jaic` for the procedures declared below `folders`.
+/// Asks `jaic` for the procedures declared below `folders`, and the lines of those that are tests.
 pub(super) fn list(
     (jaic, stdlib): (&Path, &Path),
     folders: &[PathBuf],
     flags: &[String],
-) -> Result<Vec<Procedure>, String> {
+) -> Result<(Vec<Procedure>, Vec<TestRange>), String> {
     let dirs = std::env::join_paths(folders)
         .map_err(|e| format!("cannot pass the coverage folders to jaic: {e}"))?;
     let output = Command::new(jaic)
@@ -74,7 +123,9 @@ pub(super) fn list(
         ));
     }
 
-    Ok(parse(&String::from_utf8_lossy(&output.stdout)))
+    let text = String::from_utf8_lossy(&output.stdout);
+
+    Ok((parse(&text), parse_tests(&text)))
 }
 
 /// The procedures none of whose lines are among the lines of `files`: no program has code of
@@ -177,6 +228,68 @@ mod tests {
             end: lines[lines.len() - 1] + 1,
             lines: lines.to_vec(),
         }
+    }
+
+    #[test]
+    fn test_records_become_line_ranges() {
+        let found = parse_tests(
+            "procedure\t/m/a.jai\tadd\t3\t9\t3\ntest\t/m/a.jai\tadds\t11\t14\ntest\tbad\n",
+        );
+
+        assert_eq!(
+            found,
+            [TestRange {
+                file: PathBuf::from("/m/a.jai"),
+                first: 11,
+                last: 14,
+            }]
+        );
+    }
+
+    #[test]
+    fn the_lines_of_test_procedures_are_taken_out_and_the_rest_stay() {
+        let ranges = [TestRange {
+            file: PathBuf::from("/m/a.jai"),
+            first: 11,
+            last: 14,
+        }];
+        let mut files = Files::new();
+
+        files.insert(
+            PathBuf::from("/m/a.jai"),
+            [(3, 4), (10, 1), (11, 2), (13, 0), (14, 2), (15, 1)].into(),
+        );
+        files.insert(PathBuf::from("/m/b.jai"), [(12, 1)].into());
+        remove_tests(&mut files, &ranges);
+
+        assert_eq!(
+            files[Path::new("/m/a.jai")]
+                .keys()
+                .copied()
+                .collect::<Vec<_>>(),
+            [3, 10, 15]
+        );
+        assert_eq!(files[Path::new("/m/b.jai")].len(), 1);
+    }
+
+    #[test]
+    fn a_test_procedure_is_not_listed_as_code() {
+        let found = [
+            procedure("/m/a.jai", "add", &[3, 4]),
+            procedure("/m/a.jai", "adds", &[11, 12]),
+        ];
+        let ranges = [TestRange {
+            file: PathBuf::from("/m/a.jai"),
+            first: 11,
+            last: 14,
+        }];
+        let kept: Vec<&str> = found
+            .iter()
+            .filter(|p| !is_test(p, &ranges))
+            .map(|p| p.name.as_str())
+            .collect();
+
+        assert_eq!(kept, ["add"]);
     }
 
     #[test]

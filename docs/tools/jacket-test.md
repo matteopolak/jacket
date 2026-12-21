@@ -310,7 +310,7 @@ On macOS and Linux the run also builds the small C probe libraries some stdlib t
 - It writes lcov (`--coverage-out FILE`, default `out/coverage/lcov.info` in the [output folder](output-folder.md)). With `--coverage-format html` it writes one self-contained page: a file tree with each folder's and file's share of lines run, the files that miss the most, and each file's source coloured as Jai with how often each line ran. `n` and `p` jump between missed blocks; when the runs tell tests apart, clicking a count lists the tests that ran the line.
 - `--coverage-by file|module` groups the table.
 - `--coverage-include DIR` adds folders to report (`stdlib` for the whole standard library).
-- Files under `tests` or `benches` are not reported.
+- Files under `tests` or `benches` are not reported, and neither are the lines of a `@test` or `@bench` procedure written beside the code.
 
 Every program the run executes is built with `jaic -coverage` (coverage), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run, except those the target cannot build: code in a branch of `#if OS` or `#if CPU` the target drops, and files that are only `#load`ed or `#import`ed there (a `windows.jai` loaded under `#if OS == .WINDOWS`, a module `Desktop` imports only on macOS) do not count on Linux. The run also records which tests ran each line (coverage).
 
