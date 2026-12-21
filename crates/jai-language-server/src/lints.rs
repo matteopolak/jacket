@@ -206,6 +206,7 @@ impl Session {
         }
 
         Diagnostic {
+            compiler_code: None,
             range,
             severity: match l.level {
                 Level::Deny => DiagnosticSeverity::Error,

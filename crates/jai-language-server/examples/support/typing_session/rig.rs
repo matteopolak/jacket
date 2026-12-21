@@ -686,6 +686,7 @@ impl<'a, C: Choices> Rig<'a, C> {
                 .filter(|x| !in_list(&was_elsewhere, x))
                 .filter_map(|x| {
                     Some(Diagnostic {
+                        compiler_code: None,
                         range: self.map_range(doc, x.range)?,
                         ..x.clone()
                     })

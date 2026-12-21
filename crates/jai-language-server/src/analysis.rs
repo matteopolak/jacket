@@ -347,6 +347,10 @@ impl Analysis {
             &error.message,
         );
 
+        for made in &mut self.diagnostics[before..] {
+            made.compiler_code = Some(error.code);
+        }
+
         if error.suggestions().is_empty() || self.diagnostics.len() == before {
             return;
         }
@@ -465,6 +469,7 @@ pub(crate) fn diagnostic_at(
     let end = message.floor_char_boundary(message.len().min(2048));
 
     Some(Diagnostic {
+        compiler_code: None,
         range,
         severity,
         code,

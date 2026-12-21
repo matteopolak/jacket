@@ -44,6 +44,7 @@ impl Session {
                 });
 
                 Some(Diagnostic {
+                    compiler_code: None,
                     range: doc
                         .index
                         .range(&doc.text, Span::new(span.start, span.end))

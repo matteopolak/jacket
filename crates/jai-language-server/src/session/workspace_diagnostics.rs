@@ -65,6 +65,7 @@ pub(super) fn not_in_program(text: &str) -> Diagnostic {
     let lines = LineIndex::new(text);
 
     Diagnostic {
+        compiler_code: None,
         range: lines.range(text, Span::new(0, end)).unwrap_or_default(),
         severity: DiagnosticSeverity::Information,
         code: DiagnosticCode::NotInProgram,
@@ -187,7 +188,7 @@ impl Session {
                 continue;
             };
 
-            if syntax.say(&range, &finding.message) {
+            if syntax.say(&range, finding.code) {
                 continue;
             }
 
@@ -197,6 +198,7 @@ impl Session {
         for (start, end) in analysis.unreachable(path) {
             if let Ok(range) = lines.range(text, Span::new(start, end)) {
                 items.push(Diagnostic {
+                    compiler_code: None,
                     range,
                     severity: DiagnosticSeverity::Warning,
                     code: DiagnosticCode::rule("unreachable_statements"),
@@ -209,6 +211,7 @@ impl Session {
         for (start, end) in analysis.inactive(path) {
             if let Ok(range) = lines.range(text, Span::new(start, end)) {
                 items.push(Diagnostic {
+                    compiler_code: None,
                     range,
                     severity: DiagnosticSeverity::Hint,
                     code: DiagnosticCode::Inactive,
@@ -1051,6 +1054,7 @@ mod tests {
         };
 
         Diagnostic {
+            compiler_code: None,
             range: Range {
                 start: position,
                 end: position,

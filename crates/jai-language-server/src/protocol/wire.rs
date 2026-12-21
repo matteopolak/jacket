@@ -183,6 +183,7 @@ fn note_hints<'a>(
                 .map(|(_, other)| other.clone());
 
             Diagnostic {
+                compiler_code: None,
                 range: note.range,
                 severity: DiagnosticSeverity::Hint,
                 code: diagnostic.code,
@@ -750,6 +751,7 @@ mod deprecated_tests {
             character: 0,
         };
         let make = |code| Diagnostic {
+            compiler_code: None,
             range: Range {
                 start: at,
                 end: at,
@@ -784,6 +786,7 @@ mod deprecated_tests {
 
         for info in jaic::lints::lints() {
             let wire = diagnostic_wire(&Diagnostic {
+                compiler_code: None,
                 range: Range {
                     start: at,
                     end: at,
@@ -813,6 +816,7 @@ mod deprecated_tests {
             character: 0,
         };
         let wire = diagnostic_wire(&Diagnostic {
+            compiler_code: None,
             range: Range {
                 start: at,
                 end: at,
@@ -835,6 +839,7 @@ mod deprecated_tests {
             character: 0,
         };
         let lint = |rule| Diagnostic {
+            compiler_code: None,
             range: Range {
                 start: at,
                 end: at,

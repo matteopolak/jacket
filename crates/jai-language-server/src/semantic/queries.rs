@@ -23,12 +23,12 @@ pub(crate) struct CheckFinding {
     /// The byte range it is shown at.
     pub start: usize,
     pub end: usize,
-    /// The message alone: what the syntax layer's duplicate is compared with.
-    pub message: String,
     /// The message with its unlocated notes and help lines, as the editor shows it.
     pub display: String,
     /// How serious it is: an error, a warning, or a note a metaprogram reported.
     pub severity: jaic::diagnostics::Severity,
+    /// What the compiler calls the problem.
+    pub code: jaic::diagnostics::Code,
     /// A use of a declaration marked `#deprecated`: the editor strikes it through.
     pub deprecated: bool,
     /// Notes that have a location.
@@ -728,13 +728,13 @@ impl Analysis {
         Some(CheckFinding {
             start,
             end,
-            message: base,
             display,
             severity: if warning {
                 d.severity
             } else {
                 jaic::diagnostics::Severity::Error
             },
+            code: d.code,
             deprecated: d.code == jaic::diagnostics::Code::DeprecatedUse,
             related,
             suggestions,

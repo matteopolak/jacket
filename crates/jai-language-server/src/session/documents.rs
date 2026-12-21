@@ -18,24 +18,62 @@ pub(crate) struct Finding {
     pub suggestions: Vec<jaic::source::Suggestion>,
 }
 
-/// The lexer's and parser's errors of a document, to leave out what the compiler says again
-/// at the same place in the same words.
-pub(super) struct SyntaxErrors<'a>(jaic::fxhash::HashSet<(crate::Position, &'a str)>);
+/// The lexer's and parser's errors of a document, to leave out what the compiler says again at
+/// the same place under the same code.
+pub(super) struct SyntaxErrors(jaic::fxhash::HashSet<(crate::Position, jaic::diagnostics::Code)>);
 
-impl<'a> SyntaxErrors<'a> {
-    pub(super) fn new(syntax: &'a [Diagnostic]) -> Self {
+impl SyntaxErrors {
+    pub(super) fn new(syntax: &[Diagnostic]) -> Self {
         Self(
             syntax
                 .iter()
                 .filter(|d| matches!(d.code, DiagnosticCode::Lexer | DiagnosticCode::Parser))
-                .map(|d| (d.range.start, d.message.as_str()))
+                .filter_map(|d| Some((d.range.start, d.compiler_code?)))
                 .collect(),
         )
     }
 
-    /// Whether a syntax error starts at `range` with this `message`.
-    pub(super) fn say(&self, range: &crate::Range, message: &str) -> bool {
-        self.0.contains(&(range.start, message))
+    /// Whether a syntax error of `code` starts at `range`.
+    pub(super) fn say(&self, range: &crate::Range, code: jaic::diagnostics::Code) -> bool {
+        self.0.contains(&(range.start, code))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jaic::diagnostics::Code;
+
+    use super::*;
+    use crate::{Position, Range};
+
+    fn at(line: u32) -> Range {
+        Range {
+            start: Position {
+                line,
+                character: 2,
+            },
+            end: Position {
+                line,
+                character: 6,
+            },
+        }
+    }
+
+    #[test]
+    fn a_syntax_error_hides_the_compilers_finding_of_its_code_at_its_start() {
+        let syntax = SyntaxErrors::new(&[Diagnostic {
+            compiler_code: Some(Code::ParseCaseOutsideSwitch),
+            range: at(3),
+            severity: DiagnosticSeverity::Error,
+            code: DiagnosticCode::Parser,
+            message: "expected `;`".into(),
+            related: Vec::new(),
+        }]);
+
+        assert!(syntax.say(&at(3), Code::ParseCaseOutsideSwitch));
+        assert!(!syntax.say(&at(4), Code::ParseCaseOutsideSwitch));
+        assert!(!syntax.say(&at(3), Code::TypeMismatch));
+        assert!(!syntax.say(&at(3), Code::ParseDeferNeedsStatement));
     }
 }
 
@@ -510,7 +548,7 @@ impl Session {
             .filter_map(|f| {
                 let range = self.range_of(uri, Span::new(f.start, f.end))?;
 
-                if syntax.say(&range, &f.message) {
+                if syntax.say(&range, f.code) {
                     return None;
                 }
 
@@ -540,6 +578,7 @@ impl Session {
 
         Finding {
             diagnostic: Diagnostic {
+                compiler_code: None,
                 range,
                 severity: match f.severity {
                     jaic::diagnostics::Severity::Error => DiagnosticSeverity::Error,
@@ -576,6 +615,7 @@ impl Session {
                 .into_iter()
                 .filter_map(|(start, end)| {
                     Some(Diagnostic {
+                        compiler_code: None,
                         range: self.range_of(uri, Span::new(start, end))?,
                         severity,
                         code,
