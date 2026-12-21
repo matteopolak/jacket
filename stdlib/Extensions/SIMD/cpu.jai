@@ -196,9 +196,9 @@ detect :: () {
     }
 
     #if OS == .MACOS || OS == .IOS {
-        Posix_System :: #import "internal/bindings/posix/system";
+        Libc :: #import "internal/libc";
 
-        c_sysctlbyname :: Posix_System.sysctlbyname;
+        c_sysctlbyname :: Libc.c_sysctlbyname;
 
         // Whether the 0-terminated sysctl `name` reads as 1.
         mac_has_feature :: (name: string) -> bool {
@@ -212,8 +212,8 @@ detect :: () {
     }
 
     #if OS == .LINUX || OS == .ANDROID {
-        Posix_System :: #import "internal/bindings/posix/system";
+        Libc :: #import "internal/libc";
 
-        c_getauxval :: Posix_System.getauxval;
+        c_getauxval :: Libc.c_getauxval;
     }
 }

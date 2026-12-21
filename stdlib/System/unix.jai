@@ -273,7 +273,6 @@ temporary_copy :: (source: string) -> string {
     Posix_Api_System :: #import "internal/bindings/posix/system";
 
     c_executable_path :: Posix_Api_System._NSGetExecutablePath;
-    c_sysctlbyname :: Posix_Api_System.sysctlbyname;
 
     query_count :: (name: string) -> s32, bool {
         value: s32;

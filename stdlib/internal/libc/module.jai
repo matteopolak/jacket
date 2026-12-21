@@ -55,6 +55,18 @@ c_memmove :: inline (destination: *void, source: *void, count: u64) -> *void #no
     c_malloc_size :: (memory: *void) -> C_Size #foreign libc "malloc_size";
 }
 
+// The system's own report of what the processor can do: `sysctlbyname` reads a zero-terminated name such as
+// "hw.optional.arm.FEAT_SHA256" into `old`, and `getauxval` reads an entry of the auxiliary vector (16 is `AT_HWCAP`).
+// They are declared here, not taken from the generated POSIX parts: those parts hold the whole of the system's
+// declarations, and `Extensions/SIMD` is loaded by every program that searches text.
+#if OS == .MACOS || OS == .IOS {
+    c_sysctlbyname :: (name: *u8, old: *void, old_size: *u64, new: *void, new_size: u64) -> s32 #foreign libc "sysctlbyname";
+}
+
+#if OS == .LINUX || OS == .ANDROID {
+    c_getauxval :: (kind: u64) -> u64 #foreign libc "getauxval";
+}
+
 c_abort :: () #foreign libc "abort"; @Exits
 
 // Ends the process with `status` after the C library's exit handlers run.
