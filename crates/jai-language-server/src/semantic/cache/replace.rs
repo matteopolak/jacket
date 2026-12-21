@@ -90,7 +90,7 @@ impl Cache {
 
         edits.map.replace(block_now, growth, segment);
         edits.text = new_text;
-        entry.edits = Some(edits);
+        entry.edits.set(edits);
         let mut taken_back = replaced.taken_back;
 
         taken_back.extend(entry.handed.remove(&id).unwrap_or_default());
@@ -232,7 +232,7 @@ impl Cache {
         }
 
         edits.text = new_text;
-        entry.edits = Some(edits);
+        entry.edits.set(edits);
         let mut gone = replaced.spans.clone();
 
         gone.push(block);
@@ -337,7 +337,7 @@ fn settle_replaced(
 pub(in crate::semantic) fn settle(analysis: &mut Analysis) -> bool {
     // Each program holds its own edits: the one answering, and those a metaprogram built.
     for at in 0..analysis.others.len() {
-        if analysis.others[at].edits.is_none() {
+        if analysis.others[at].edits.is_empty() {
             continue;
         }
 
@@ -357,9 +357,32 @@ pub(in crate::semantic) fn settle(analysis: &mut Analysis) -> bool {
 
 /// `settle` for the program that answers.
 fn settle_answering(analysis: &mut Analysis) -> bool {
-    let Some(edits) = analysis.edits.take() else {
+    let edited = analysis.edits.take();
+
+    if edited.is_empty() {
         return true;
-    };
+    }
+
+    for edits in &edited {
+        if !settle_file(analysis, edits) {
+            return false;
+        }
+    }
+
+    analysis.enriched = None;
+    analysis.lints.clear();
+
+    // Only the summaries the replaced bodies and moved spans touch are solved again.
+    for edits in &edited {
+        analysis.summaries.moved(edits.file);
+    }
+
+    analysis.found.borrow_mut().clear();
+    true
+}
+
+/// `settle_answering` for one file.
+fn settle_file(analysis: &mut Analysis, edits: &crate::semantic::edited::Edits) -> bool {
     let to_doc = |file, offset| edits.to_doc(file, offset);
 
     if analysis
@@ -389,11 +412,6 @@ fn settle_answering(analysis: &mut Analysis) -> bool {
         });
     }
 
-    analysis.enriched = None;
-    analysis.lints.clear();
-    // Only the summaries the replaced bodies and moved spans touch are solved again.
-    analysis.summaries.moved(edits.file);
-    analysis.found.borrow_mut().clear();
     true
 }
 

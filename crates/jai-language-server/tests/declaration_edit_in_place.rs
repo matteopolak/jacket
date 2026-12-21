@@ -686,3 +686,125 @@ fn declarations_of_a_loaded_file_are_replaced_in_the_kept_compile() {
 
     edits_to_a_file_of_the_game("declaration-loaded", "game/extras.jai", &texts);
 }
+
+/// The errors of `file` in a session opened on `files`.
+fn game_errors_of(name: &str, files: &[(&str, String)], file: &str) -> Vec<String> {
+    let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
+    let dir = project(name, &files);
+    let (s, uri, _) = open_file(&dir, file);
+
+    check_errors(&s, &uri)
+}
+
+#[test]
+fn declaration_edits_alternating_between_two_files_stay_in_the_kept_compile() {
+    let main = |helper: &str, call: &str| {
+        format!(
+            "#import \"Basic\";\n#import,dir \"../modules/Shapes\";\n#load \"extras.jai\";\n\
+             {helper}\
+             main :: () {{\n    shape: Shape;\n    print(\"%\\n\", area(shape) + {call} + other());\n}}\n"
+        )
+    };
+    let extras = |returns: &str, value: &str| {
+        format!(
+            "bonus :: () -> {returns} {{ return {value}; }}\nmore :: () -> float {{ return 3.0; }}\n"
+        )
+    };
+    let twice = |by: &str| format!("twice :: (x: float) -> float {{ return x * {by}; }}\n");
+    // Each step changes one file: the main file on the even steps, the loaded file on the odd.
+    let steps = [
+        (main("", "bonus()"), extras("float", "1.0")),
+        (main("", "bonus()"), extras("float", "2.0")),
+        (
+            main(&twice("2.0"), "twice(bonus())"),
+            extras("float", "2.0"),
+        ),
+        (
+            main(&twice("2.0"), "twice(bonus())"),
+            extras("float", "3.0"),
+        ),
+        (
+            main(&twice("3.0"), "twice(bonus())"),
+            extras("float", "3.0"),
+        ),
+        (
+            main(&twice("3.0"), "twice(bonus())"),
+            extras("float64", "3.0"),
+        ),
+        (
+            main(&twice("3.0"), "twice(bonus()) + more()"),
+            extras("float64", "3.0"),
+        ),
+        (
+            main(&twice("3.0"), "twice(bonus()) + more()"),
+            extras("float", "3.0"),
+        ),
+    ];
+    let files = game_pair(&steps[0].0, &steps[0].1);
+    let refs: Vec<(&str, &str)> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
+    let dir = project("declaration-alternate", &refs);
+    let mut s = test_support::lsp::workspace_session(&dir);
+    let (main_uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "game/main.jai");
+    let (extras_uri, _) = test_support::lsp::open_from_disk(&mut s, &dir, "game/extras.jai");
+
+    assert_eq!(check_errors(&s, &main_uri), Vec::<String>::new());
+
+    // The first edit may still compile the program the files belong to.
+    replace(&mut s, &extras_uri, 2, &steps[1].1);
+    let _ = check_errors(&s, &main_uri);
+
+    let compiled = s.compile_counts().0;
+    let mut versions = (1, 2);
+
+    for (n, (main_text, extras_text)) in steps.iter().enumerate().skip(2) {
+        if n % 2 == 0 {
+            versions.0 += 1;
+            replace(&mut s, &main_uri, versions.0, main_text);
+        } else {
+            versions.1 += 1;
+            replace(&mut s, &extras_uri, versions.1, extras_text);
+        }
+
+        let files = game_pair(main_text, extras_text);
+
+        assert_eq!(
+            check_errors(&s, &main_uri),
+            game_errors_of(
+                &format!("declaration-alternate-main-{n}"),
+                &files,
+                "game/main.jai"
+            ),
+            "edit {n}"
+        );
+        assert_eq!(
+            check_errors(&s, &extras_uri),
+            game_errors_of(
+                &format!("declaration-alternate-extras-{n}"),
+                &files,
+                "game/extras.jai"
+            ),
+            "edit {n} in the loaded file"
+        );
+    }
+
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    assert_eq!(
+        s.compile_work().fallbacks.total(),
+        0,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+}
+
+/// The main file of the game and its loaded file with the given texts.
+fn game_pair(main: &str, extras: &str) -> Vec<(&'static str, String)> {
+    let mut files = game(SHAPE_TYPES, extras);
+
+    files[0].1 = main.to_string();
+    files
+}

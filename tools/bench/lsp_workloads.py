@@ -81,6 +81,7 @@ WORKLOADS: list[LspWorkload] = [
     GeneratedWorkspace('gen-60k', 60_000, 12),
     GeneratedWorkspace('gen-240k', 240_000, 48, default=False),
     GeneratedWorkspace('large-25k', 25_000, 1),
+    GeneratedWorkspace('large-25k-split', 25_000, 3, default=False),
     GeneratedWorkspace('large-100k', 100_000, 1, default=False),
     RepositoryWorkspace(),
     CorpusWorkspace('focus', 'focus-editor--focus', 'src/buffer.jai'),

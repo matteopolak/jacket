@@ -17,6 +17,36 @@ pub(crate) struct Edits {
     pub text: Arc<str>,
 }
 
+/// The edits of each file whose parts were replaced since the analysis' last full check, at
+/// most one `Edits` for a file. Edits alternating between files each keep their file's map.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct EditedFiles(Vec<Edits>);
+
+impl EditedFiles {
+    /// Whether no file has been edited since the check.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The edits of `file`, as the compile has it.
+    pub(crate) fn of(&self, file: FileId) -> Option<&Edits> {
+        self.0.iter().find(|e| e.file == file)
+    }
+
+    /// Keeps `edits` as its file's, in place of what was kept for the file.
+    pub(crate) fn set(&mut self, edits: Edits) {
+        match self.0.iter_mut().find(|e| e.file == edits.file) {
+            Some(held) => *held = edits,
+            None => self.0.push(edits),
+        }
+    }
+
+    /// The files' edits, to be settled one after the other.
+    pub(crate) fn take(&mut self) -> Vec<Edits> {
+        std::mem::take(&mut self.0)
+    }
+}
+
 impl Edits {
     /// The byte range of `span` in the text now, `None` when it lies in another file or in
     /// what an edit replaced.

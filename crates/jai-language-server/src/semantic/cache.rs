@@ -1238,7 +1238,7 @@ impl Cache {
             workspace: RefCell::default(),
             found: RefCell::default(),
             others: others.into_iter().map(Into::into).collect(),
-            edits: None,
+            edits: super::edited::EditedFiles::default(),
             pinned: false,
             idle,
         })

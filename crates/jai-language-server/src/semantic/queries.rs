@@ -396,7 +396,7 @@ impl Analysis {
 
         // The lints read the file's tree and text whole: they wait for the replaced bodies to
         // be settled (`warm_lints` does that first).
-        if self.edits.is_some() {
+        if !self.edits.is_empty() {
             return None;
         }
 
@@ -434,7 +434,7 @@ impl Analysis {
 
         // The lints read the file's tree and text whole: they wait for the replaced bodies to
         // be settled.
-        if self.edits.is_some() {
+        if !self.edits.is_empty() {
             return None;
         }
 
@@ -867,7 +867,7 @@ impl Analysis {
 
     /// Bodies were replaced since the check (see `at`).
     pub(crate) fn is_edited(&self) -> bool {
-        self.edits.is_some() || self.others.iter().any(|p| p.edits.is_some())
+        !self.edits.is_empty() || self.others.iter().any(|p| !p.edits.is_empty())
     }
 
     /// Where this compile's spans of `file` are in its text now: through the bodies replaced
@@ -875,7 +875,7 @@ impl Analysis {
     pub(crate) fn placement(&self, file: FileId) -> super::Placement {
         super::Placement {
             file,
-            edits: self.edits.clone().filter(|e| e.file == file),
+            edits: self.edits.of(file).cloned(),
             shift: super::DocMap::none(),
         }
     }
@@ -884,7 +884,7 @@ impl Analysis {
     /// in the file, or in the segment of a body replaced in it since the check.
     pub(crate) fn at(&self, path: &Path, offset: usize) -> Option<(FileId, u32)> {
         let file = self.file(path)?;
-        let (file, offset) = match self.edits.as_ref().filter(|e| e.file == file) {
+        let (file, offset) = match self.edits.of(file) {
             Some(edits) => match edits.map.place_in_text(offset) {
                 Place::Checked(at) => (file, at),
                 Place::Replaced(segment, at) => (segment, at),
@@ -899,11 +899,7 @@ impl Analysis {
     /// a replaced body's segment, moves to the file's text now (`None` where that text was
     /// replaced since); any other stays.
     pub(crate) fn doc_span(&self, span: Span) -> Option<Span> {
-        let Some(edits) = self
-            .edits
-            .as_ref()
-            .filter(|e| self.is_of(span.file, e.file))
-        else {
+        let Some(edits) = self.edits_of_part(span.file) else {
             return Some(span);
         };
         let (start, end) = edits.place(span)?;
@@ -915,16 +911,21 @@ impl Analysis {
         })
     }
 
-    /// Whether `part` is `file` or the segment of a body replaced in it.
-    fn is_of(&self, part: FileId, file: FileId) -> bool {
-        part == file
-            || self
-                .compiler
-                .src
-                .sources
-                .try_get(part)
-                .and_then(jaic::source::SourceFile::segment_of)
-                .is_some_and(|s| s.of == file)
+    /// The edits of the file `part` is: the file itself or the segment of a body replaced in it.
+    fn edits_of_part(&self, part: FileId) -> Option<&super::edited::Edits> {
+        if self.edits.is_empty() {
+            return None;
+        }
+
+        let file = self
+            .compiler
+            .src
+            .sources
+            .try_get(part)
+            .and_then(jaic::source::SourceFile::segment_of)
+            .map_or(part, |s| s.of);
+
+        self.edits.of(file)
     }
 
     /// `doc_span` of the spans of `names`; a doc comment with no place now is dropped.
@@ -991,7 +992,7 @@ impl Analysis {
     pub(crate) fn location(&self, span: Span) -> Option<Decl> {
         let span = self.doc_span(span)?;
         let source = self.compiler.src.sources.try_get(span.file)?;
-        let text = match self.edits.as_ref().filter(|e| e.file == span.file) {
+        let text = match self.edits.of(span.file) {
             Some(edits) => edits.text.clone(),
             None => source.text.clone(),
         };
@@ -1057,7 +1058,7 @@ impl Analysis {
     pub(crate) fn text(&self, path: &Path) -> Option<&str> {
         let file = self.file(path)?;
 
-        match self.edits.as_ref().filter(|e| e.file == file) {
+        match self.edits.of(file) {
             Some(edits) => Some(&*edits.text),
             None => Some(&*self.compiler.src.sources.try_get(file)?.text),
         }
@@ -1152,7 +1153,7 @@ impl Analysis {
     /// Whether bodies were replaced in this compile since its last full check: what the
     /// compile-time code it would make reads is then missing (a finished compile runs none).
     pub(crate) fn has_replaced_bodies(&self) -> bool {
-        self.edits.is_some() || self.others.iter().any(|p| p.edits.is_some())
+        !self.edits.is_empty() || self.others.iter().any(|p| !p.edits.is_empty())
     }
 
     /// The procedures the scope at `offset` gives the bare name written there, by an ordinary

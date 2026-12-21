@@ -313,7 +313,7 @@ pub(crate) struct Analysis {
     others: Vec<Program>,
     /// Set when bodies of one file were replaced since the check: its facts stay in the
     /// compile's own offsets, and queries read them through `at` and `doc_span`.
-    edits: Option<edited::Edits>,
+    edits: edited::EditedFiles,
     /// Made on a worker for something that waits for it: room is not made by dropping it
     /// until `Cache::unpin`, so a request that needs several programs does not lose the first
     /// while the next one compiles.
@@ -353,7 +353,7 @@ struct Program {
     summaries: jailint::ProgramSummaries,
     enriched: Option<Enriched>,
     /// The bodies replaced in this program since its check (`Analysis::edits` of the one answering).
-    edits: Option<edited::Edits>,
+    edits: edited::EditedFiles,
 }
 
 impl From<compile::Checked> for Program {
@@ -373,7 +373,7 @@ impl From<compile::Checked> for Program {
             lints: BTreeMap::new(),
             summaries: jailint::ProgramSummaries::new(),
             enriched: None,
-            edits: None,
+            edits: edited::EditedFiles::default(),
         }
     }
 }

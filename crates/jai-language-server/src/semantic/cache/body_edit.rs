@@ -79,12 +79,12 @@ pub(super) fn locate(entry: &Analysis, inputs: &Inputs, bodies: bool) -> Option<
         .collect();
     let old = &entry.files[path];
     let (program, held) = match (entry.file(path), holders.as_slice()) {
-        (Some(file), []) => (None, (file, entry.edits.as_ref())),
+        (Some(file), []) => (None, (file, entry.edits.of(file))),
         (None, [at]) if !bodies || !entry.others[*at].compiler.ide_bodies_read_by_metaprogram() => {
             let other = &entry.others[*at];
             let file = crate::semantic::compile::find_file(&other.compiler, path)?;
 
-            (Some(*at), (file, other.edits.as_ref()))
+            (Some(*at), (file, other.edits.of(file)))
         }
         _ => return None,
     };
@@ -93,9 +93,8 @@ pub(super) fn locate(entry: &Analysis, inputs: &Inputs, bodies: bool) -> Option<
     let (start, old_end) = (prefix, old.len() - suffix);
     let growth = new.len() as isize - old.len() as isize;
 
-    // Parts replaced in another file, or many in this one: a check of the program starts the
-    // map over.
-    if held.is_some_and(|e| e.file != file || e.map.len() >= MAX_REPLACED) {
+    // Many parts replaced in this file: a check of the program starts the map over.
+    if held.is_some_and(|e| e.map.len() >= MAX_REPLACED) {
         return None;
     }
 

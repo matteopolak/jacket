@@ -48,6 +48,7 @@ class Session:
         self.push_wait = push_wait
         self.uri = file_uri(document.path)
         self.version = 1
+        self.versions: dict[str, int] = {}  # the other open documents the probes change
         self.server_capabilities: dict = {}
         self.last_token_result: str | None = None
         self.empty_answers = 0  # answers that were null or empty: a fast one may be an answer to nothing
@@ -71,28 +72,33 @@ class Session:
 
     # ------------------------------------------------------------------------------ edits
 
-    def change(self, edits: list[dict]) -> float:
-        """Send a didChange; the time it was sent."""
-        self.version += 1
+    def change(self, edits: list[dict], uri: str | None = None) -> float:
+        """Send a didChange to the document (or to the other open document `uri`); the time it was sent."""
+        if uri is None or uri == self.uri:
+            uri = self.uri
+            self.version += 1
+            version = self.version
+        else:
+            version = self.versions[uri] = self.versions.get(uri, 1) + 1
         return self.client.notify('textDocument/didChange', {
-            'textDocument': {'uri': self.uri, 'version': self.version}, 'contentChanges': edits})
+            'textDocument': {'uri': uri, 'version': version}, 'contentChanges': edits})
 
-    def diagnostics_since(self, start: float, seen: int) -> float:
+    def diagnostics_since(self, start: float, seen: int, uri: str | None = None) -> float:
         """Seconds from `start` until the server's diagnostics for the document arrive: the next
         publishDiagnostics after notification number `seen`, or the answer to a pull request."""
         if self.pull:
             self.request('textDocument/diagnostic', self.whole_document())
             return time.perf_counter() - start
         try:
-            return self.client.wait_notification('textDocument/publishDiagnostics', self.uri, start,
+            return self.client.wait_notification('textDocument/publishDiagnostics', uri or self.uri, start,
                                                  self.push_wait, seen)
         except Timeout:
             raise ProbeFailed(f'no publishDiagnostics within {self.push_wait:g} s') from None
 
-    def timed_edit(self, edits: list[dict]) -> float:
+    def timed_edit(self, edits: list[dict], uri: str | None = None) -> float:
         """Seconds from sending `edits` until the new diagnostics arrive."""
         seen = len(self.client.notifications)
-        return self.diagnostics_since(self.change(edits), seen)
+        return self.diagnostics_since(self.change(edits, uri), seen, uri)
 
     def apply(self, edits: list[dict]) -> None:
         """Send `edits` and wait for their diagnostics, so nothing from them is pending in the next
@@ -157,9 +163,9 @@ def pasted_procedure(session: Session) -> str:
     return '\n'.join(body) + '\n'
 
 
-def append_edits(session: Session, text: str) -> tuple[list[dict], list[dict]]:
-    """(an edit that appends `text` to the document, the edit that removes it again)."""
-    lines = session.document.lines
+def append_edits(session: Session, text: str, lines: list[str] | None = None) -> tuple[list[dict], list[dict]]:
+    """(an edit that appends `text` to the document, or to a text of `lines`, the edit that removes it again)."""
+    lines = lines or session.document.lines
     end = (len(lines) - 1, len(lines[-1]))
     added = text.split('\n')
     last = (end[0] + len(added) - 1, len(added[-1]) if len(added) > 1 else end[1] + len(text))
@@ -190,6 +196,20 @@ def delete_and_undo(session: Session) -> list[float]:
     text = '\n'.join(lines[first:last + 1]) + '\n'
     return [session.timed_edit([replace_edit(first, 0, last + 1, 0, '')]),
             session.timed_edit([replace_edit(first, 0, first, 0, text)])]
+
+
+def two_files(session: Session) -> list[float]:
+    """A procedure pasted into the document, another into a second open file, and both taken out again: four
+    edits that alternate between two files."""
+    if not session.document.also:
+        raise Unsupported('the workspace has one open file')
+    other = session.document.also[0]
+    other_uri = file_uri(other)
+    other_lines = other.read_text(encoding='utf-8', errors='replace').split('\n')
+    paste_here, undo_here = append_edits(session, '\n' + pasted_procedure(session))
+    paste_there, undo_there = append_edits(session, '\nbench_second_file :: () -> int { return 1; }\n', other_lines)
+    return [session.timed_edit(paste_here), session.timed_edit(paste_there, other_uri),
+            session.timed_edit(undo_here), session.timed_edit(undo_there, other_uri)]
 
 
 def large_edit(session: Session) -> list[float]:
@@ -324,6 +344,7 @@ PROBES = [
     Probe('did_change_keystroke', 'one typed character, until diagnostics', keystroke),
     Probe('did_change_paste', 'paste a whole procedure, until diagnostics', paste),
     Probe('did_change_delete', 'take a procedure out and type it back, until diagnostics', delete_and_undo),
+    Probe('did_change_two_files', 'paste a procedure into each of two open files and take both out', two_files),
     Probe('did_change_large', 'paste a fifth of the file, until diagnostics', large_edit),
     Probe('completion_member', 'completion after `.`', completion_member, 'completionProvider'),
     Probe('completion_global', 'completion of a name typed in a body', completion_global, 'completionProvider'),
