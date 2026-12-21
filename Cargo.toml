@@ -50,7 +50,7 @@ rayon = "1.10"
 # Opening shared libraries (`dlopen`, `LoadLibraryExW`) behind a safe handle that closes on drop.
 libloading = "0.8.9"
 # System calls on Unix (page mappings, page size, terminal size) without hand-written constants.
-rustix = { version = "=1.1.6", default-features = false, features = ["std"] }
+rustix = { version = "=1.1.6", default-features = false, features = ["std", "use-libc-auxv"] }
 # Win32 declarations.
 windows-sys = "0.61.2"
 find-msvc-tools = "0.1.12"
