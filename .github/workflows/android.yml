@@ -11,6 +11,9 @@ on:
       - 'crates/jacket/src/android/**'
       - 'crates/jacket/tests/android_*.rs'
       - 'crates/jaic-toolchain/src/android.rs'
+      - 'crates/jaic-direct/**'
+      - 'crates/jaic-cli/tests/native.rs'
+      - 'crates/jaic-cli/tests/native/c_abi_android.rs'
       - 'tools/ci/install_android_sdk.py'
       - 'tools/ci/android_emulator_smoke.sh'
       - '.github/pins.json'
@@ -66,5 +69,11 @@ jobs:
           export PATH="$GITHUB_WORKSPACE/target/debug:$PATH"
           jacket test --check-only --os android Android_App
           (cd stdlib/Extensions/UI && jacket test --check-only --os android)
+      # `-backend direct` (crates/jaic-direct) for both Android CPUs: the corpus and the C `long double`
+      # fixture, linked statically against bionic, x86-64 run here and arm64 under qemu.
+      - name: Install qemu-user
+        run: bash tools/ci/apt_install.sh qemu-user
+      - name: Run Android programs built by direct
+        run: cargo nextest run --profile ci --locked -p jaic-cli --test native --run-ignored all -E 'test(/android/)'
       - name: Run it on the emulator
         run: tools/ci/android_emulator_smoke.sh examples/android-hello/target/out/android/debug/hello.apk

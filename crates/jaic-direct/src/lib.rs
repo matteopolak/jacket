@@ -37,7 +37,7 @@
 //!
 //! ## Targets
 //!
-//! x86-64 and arm64: Linux (System V, AAPCS64), macOS, Windows (Microsoft x64, arm64 Windows), x86-64
+//! x86-64 and arm64: Linux (System V, AAPCS64), macOS, Windows (Microsoft x64, arm64 Windows),
 //! Android. wasm32 and wasm64 (WASI) through the wasm writer. Baseline CPU only: SSE2 scalar code on
 //! x86-64 (the SSE4.2 string compare is written with baseline instructions), NEON where arm64 needs
 //! it, no SIMD on wasm; `-cpu` and target features are refused, and `#target_features` only gates the
@@ -105,6 +105,9 @@
 //! - **`@Module_Asm`** text has no assembler in `direct`: `jaic` assembles it with LLVM's, the one
 //!   `-backend llvm` parses it with, into an object of its own beside direct's
 //!   (`module_assembly_links_beside_the_direct_objects`).
+//! - **Android on arm64** is arm64 Linux's code too. Nothing here uses `x18`, which Android keeps
+//!   for itself. `corpus_runs_natively_for_arm64_android_with_direct` (ignored: the NDK and
+//!   `qemu-aarch64`) links statically against bionic and runs under qemu.
 //! - 32-bit x86 and other CPUs have no lowering and are refused by name. A freestanding x86-64
 //!   target does not exist in jaic (only aarch64, Cortex-M and AVR are freestanding).
 //!
@@ -282,8 +285,8 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     string_compare: true,
 };
 
-/// Whether a lowering exists for `target`: x86-64 on Linux, Android, macOS and Windows, arm64 on Linux,
-/// macOS and Windows, and wasm32 and wasm64. These are the targets `check` scans for.
+/// Whether a lowering exists for `target`: x86-64 and arm64 on Linux, Android, macOS and Windows, and
+/// wasm32 and wasm64. These are the targets `check` scans for.
 ///
 /// ```
 /// use jaic::target::{Target, TargetCpu, TargetOs};
@@ -305,7 +308,7 @@ pub fn supports(target: Target) -> bool {
         ),
         TargetCpu::Arm64 => matches!(
             target.os,
-            TargetOs::Linux | TargetOs::MacOS | TargetOs::Windows
+            TargetOs::Linux | TargetOs::Android | TargetOs::MacOS | TargetOs::Windows
         ),
         TargetCpu::Wasm => true,
         _ => false,

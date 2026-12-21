@@ -1,5 +1,5 @@
 //! Ours: `jaic_direct::supports` names the targets the scan in `check.rs` lowers: x86-64 on Linux,
-//! Android, macOS and Windows, arm64 on Linux, macOS and Windows, and wasm.
+//! Android, macOS and Windows, arm64 on the same four, and wasm.
 
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_direct::supports;
@@ -12,6 +12,7 @@ fn the_targets_the_backend_writes_are_supported() {
         (TargetOs::MacOS, TargetCpu::X64),
         (TargetOs::Windows, TargetCpu::X64),
         (TargetOs::Linux, TargetCpu::Arm64),
+        (TargetOs::Android, TargetCpu::Arm64),
         (TargetOs::MacOS, TargetCpu::Arm64),
         (TargetOs::Windows, TargetCpu::Arm64),
         (TargetOs::Wasm, TargetCpu::Wasm),
@@ -24,7 +25,6 @@ fn the_targets_the_backend_writes_are_supported() {
 fn the_targets_it_refuses_are_not() {
     for (os, cpu) in [
         (TargetOs::IOS, TargetCpu::Arm64),
-        (TargetOs::Android, TargetCpu::Arm64),
         (TargetOs::None, TargetCpu::Arm64),
         (TargetOs::Linux, TargetCpu::X86),
         (TargetOs::Linux, TargetCpu::Arm),

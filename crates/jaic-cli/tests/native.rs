@@ -110,13 +110,18 @@ fn corpus_cases() -> Vec<Case> {
 }
 
 fn matches(case: &Case, output: &std::process::Output) -> bool {
+    matches_printing(case, output, &case.stdout)
+}
+
+/// [`matches`], with `stdout` in place of the case's.
+fn matches_printing(case: &Case, output: &std::process::Output, stdout: &str) -> bool {
     let status = match &case.error {
         Some(error) => {
             !output.status.success() && String::from_utf8_lossy(&output.stderr).contains(error)
         }
         None => output.status.code() == Some(case.exit_code),
     };
-    status && String::from_utf8_lossy(&output.stdout) == case.stdout
+    status && String::from_utf8_lossy(&output.stdout) == stdout
 }
 
 /// The path of executable `name` in `dir` (`name.exe` on Windows, where `jaic` adds it).
@@ -136,6 +141,17 @@ fn build_and_run_with(
     name: &str,
     args: &[&str],
 ) -> Result<std::process::Output, String> {
+    build_and_run_under(source, dir, name, args, None)
+}
+
+/// [`build_and_run_with`], the program run by `emulator` when this host cannot run it itself.
+fn build_and_run_under(
+    source: &Path,
+    dir: &Path,
+    name: &str,
+    args: &[&str],
+    emulator: Option<&str>,
+) -> Result<std::process::Output, String> {
     let exe = exe_path(dir, name);
     let build = jaic!()
         .args(args)
@@ -153,7 +169,17 @@ fn build_and_run_with(
         ));
     }
 
-    quiet_crash::quiet(&mut Command::new(&exe))
+    let mut program = match emulator {
+        Some(emulator) => {
+            let mut command = Command::new(emulator);
+
+            command.arg(&exe);
+            command
+        }
+        None => Command::new(&exe),
+    };
+
+    quiet_crash::quiet(&mut program)
         .output()
         .map_err(|e| e.to_string())
 }
@@ -192,21 +218,54 @@ fn corpus_runs_natively_with_direct() {
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 #[ignore = "needs the Android NDK (docs/targets/android.md); run with --run-ignored all"]
 fn corpus_runs_natively_for_android_with_direct() {
-    corpus_runs_natively_with(
-        "native-corpus-android-direct",
+    corpus_runs_on_android_with_direct("x86_64-linux-android", None);
+}
+
+/// The same for arm64 Android, the programs run under `qemu-aarch64`.
+#[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[ignore = "needs the Android NDK (docs/targets/android.md) and qemu-aarch64; run with --run-ignored all"]
+fn corpus_runs_natively_for_arm64_android_with_direct() {
+    corpus_runs_on_android_with_direct("aarch64-linux-android", Some("qemu-aarch64"));
+}
+
+/// The corpus built by direct for the Android `triple` against static bionic. Its output is read
+/// as logcat would show it (`c_abi_android::logged`).
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn corpus_runs_on_android_with_direct(triple: &str, emulator: Option<&str>) {
+    let dir = TempDir::new("native-corpus-android-liblog");
+    let liblog = c_abi_android::static_liblog(dir.path(), triple);
+
+    corpus_runs_natively_under(
+        &format!("native-corpus-direct-{triple}"),
         &[
             "-backend",
             "direct",
             "-target",
-            "x86_64-linux-android",
+            triple,
             "-link_arg",
             "-static",
+            "-link_arg",
+            &liblog,
         ],
+        emulator,
+        |case| c_abi_android::logged(&case.stdout),
     );
 }
 
 /// Every corpus case the interpreter passes, built natively with `args` and run, passes too.
 fn corpus_runs_natively_with(scratch: &str, args: &[&str]) {
+    corpus_runs_natively_under(scratch, args, None, |case| case.stdout.clone());
+}
+
+/// [`corpus_runs_natively_with`], each program run by `emulator` when one is given and expected to
+/// print `shown` of its case.
+fn corpus_runs_natively_under(
+    scratch: &str,
+    args: &[&str],
+    emulator: Option<&str>,
+    shown: fn(&Case) -> String,
+) {
     let dir = TempDir::new(scratch);
     let (mut checked, mut failures) = (0, Vec::new());
 
@@ -225,8 +284,8 @@ fn corpus_runs_natively_with(scratch: &str, args: &[&str]) {
 
         checked += 1;
 
-        match build_and_run_with(&case.source, &dir, &case.id, args) {
-            Ok(native) if matches(&case, &native) => {}
+        match build_and_run_under(&case.source, &dir, &case.id, args, emulator) {
+            Ok(native) if matches_printing(&case, &native, &shown(&case)) => {}
             Ok(native) => failures.push(format!(
                 "{}: native exit {:?}, stdout {:?} (expected exit {}, stdout {:?})",
                 case.id,

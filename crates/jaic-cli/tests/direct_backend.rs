@@ -295,3 +295,43 @@ fn as_the_default_a_declined_function_falls_back_to_llvm() {
 
     assert_fell_back(&line, "in 'fence'");
 }
+
+/// Android on arm64, the main Android CPU, is direct's to write: an ELF object for `aarch64`, with
+/// no NDK needed to make it. (`corpus_runs_natively_for_arm64_android_with_direct` runs programs.)
+#[test]
+// The bytes of an ELF header, not a program's data.
+#[allow(clippy::disallowed_methods)]
+fn arm64_android_objects_are_direct_objects() {
+    let dir = TempDir::new("direct-backend-arm64-android");
+    let source = dir.write(
+        "o.jai",
+        "#import \"Basic\";\nmain :: () { print(\"hello\\n\"); }\n\
+         #run { b :: #import \"Compiler\"; o := b.get_build_options(); o.output_type = .OBJECT_FILE; b.set_build_options(o); }\n",
+    );
+    let object = dir.path().join("out.o");
+    let out = test_support::jaic!()
+        .args([
+            "-backend",
+            "direct",
+            "-target",
+            "aarch64-linux-android",
+            "-quiet",
+            "-exe",
+        ])
+        .arg(&object)
+        .arg(&source)
+        .output()
+        .expect("jaic runs");
+
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let bytes = std::fs::read(&object).expect("the object");
+
+    // `\x7fELF`, then `e_machine` 183 (AArch64) at offset 18.
+    assert_eq!(&bytes[..4], b"\x7fELF");
+    assert_eq!(u16::from_le_bytes([bytes[18], bytes[19]]), 183);
+}

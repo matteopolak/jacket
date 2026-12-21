@@ -176,7 +176,7 @@ pub fn scan_finding(
         Some(Arch::Aarch64 | Arch::Win64Arm)
             if matches!(
                 target.os,
-                TargetOs::Linux | TargetOs::MacOS | TargetOs::Windows
+                TargetOs::Linux | TargetOs::Android | TargetOs::MacOS | TargetOs::Windows
             ) =>
         {
             // arm64 lowers the SSE4.2 string compares itself (`a64/strcmp.rs`).

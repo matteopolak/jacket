@@ -115,6 +115,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - The compiler and language server hold large programs in less memory.
 - Compiling and editing use less memory.
 - `-unoptimized_backend direct` now has LLVM write builds `direct` cannot, instead of failing.
+- `-backend direct` builds for arm64 Android.
 
 ### Fixed
 
