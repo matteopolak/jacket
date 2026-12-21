@@ -132,6 +132,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 #### Language and compiler
 
 - A compile error in a cross build no longer crashes jaic.
+- A rebuild with a warm cache no longer crashes with `struct not laid out`.
 - macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
 
 #### Tools and editors

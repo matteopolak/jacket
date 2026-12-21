@@ -273,7 +273,12 @@ impl Compiler {
             Some(_) => self.ty.types.full_name(ty),
             None => self.ty.types.debug_name(ty),
         };
+        // A struct nothing laid out yet, alone or held in an array, is described by its members
+        // all the same: what is described must not depend on whether a body happened to need its
+        // size. A type that cannot be laid out has no size to give.
+        let complete = self.ensure_complete(ty, Span::NONE).is_ok();
         let kind = match self.ty.types.kind(ty).clone() {
+            _ if !complete => DebugTypeKind::Void,
             TypeKind::Bool => DebugTypeKind::Bool,
             TypeKind::Int {
                 signed, ..
@@ -342,14 +347,9 @@ impl Compiler {
                 }
             }
             TypeKind::Struct(s) => {
-                // A struct nothing laid out yet is described by its members all the same: what is
-                // described must not depend on whether a body happened to need its size.
-                if self.ty.types.struct_info(s).layout != LayoutState::Done {
-                    let _ = self.size_of(ty, Span::NONE);
-                }
-
                 let info = self.ty.types.struct_info(s);
 
+                // Still not done: a struct inside its own layout, which only a `#modify` reaches.
                 if info.layout == LayoutState::Done {
                     let fields = info
                         .fields
