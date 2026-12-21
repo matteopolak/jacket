@@ -176,7 +176,7 @@ remove_joint_at :: (world: *Physics_World, i: int) {
 
     world.joints.count -= 1;
     world.joint_dense[j.id.index] = -1;
-    array_add(*world.joint_free, j.id.index);
+    if world.joint_generation[j.id.index] < world.generation_limit array_add(*world.joint_free, j.id.index);
 
     rebuild_joint_pairs(world);
 }

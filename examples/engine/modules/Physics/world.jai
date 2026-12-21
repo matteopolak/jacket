@@ -86,6 +86,9 @@ Physics_World :: struct {
     shapes: [..] *Shape;
     bodies: Body_Store;
     slot_generation: [..] u32;
+    // A slot whose generation reaches this is retired when released, so a stale handle never turns valid again.
+    // Lower it before the first body or joint is added to retire slots sooner.
+    generation_limit: u32 = 0xffffffff;
     slot_dense: [..] s32;
     free_slots: [..] u32;
 
@@ -337,7 +340,7 @@ remove_body :: (world: *Physics_World, id: Body_Id) {
     if i != last world.slot_dense[moved.index] = cast(s32) i;
 
     world.slot_dense[id.index] = -1;
-    array_add(*world.free_slots, id.index);
+    if world.slot_generation[id.index] < world.generation_limit array_add(*world.free_slots, id.index);
 }
 
 // Recomputes inverse mass and inertia of a body from its shape and density.
