@@ -69,7 +69,7 @@ paste_text :: (session: *Session, text: string) {
 // Write queued input to the child and read its output into the grid, a bounded amount each call so a noisy child cannot
 // starve the program. Returns whether the grid or the view changed.
 pump :: (session: *Session) -> changed: bool {
-    if session.child.fd < 0 return false;
+    if !child_is_open(*session.child) return false;
 
     changed := false;
     view := session.view_back;
@@ -123,7 +123,7 @@ finished :: (session: *Session) -> bool {
 resize :: (session: *Session, cols: int, rows: int) -> bool {
     if cols == session.grid.cols && rows == session.grid.rows return true;
 
-    if session.child.fd >= 0 && !resize_child(*session.child, cols, rows) return false;
+    if child_is_open(*session.child) && !resize_child(*session.child, cols, rows) return false;
 
     resize_grid(*session.grid, cols, rows);
     session.selection_start = -1;

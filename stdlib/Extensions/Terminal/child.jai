@@ -135,6 +135,12 @@ open_child :: (shell: string, command: string = "", cols: int = 80, rows: int = 
     } else return result, false;
 }
 
+// Whether `child` was started and not yet closed: a descriptor on macOS and Linux, the pseudoconsole's pipes on Windows.
+child_is_open :: (child: *Child) -> bool {
+    #if OS == .WINDOWS return child.windows.input != null;
+    else return child.fd >= 0;
+}
+
 // Reads available output: positive byte count, zero for would-block, -1 for EOF/error. On Windows the end comes once the
 // child has exited and everything it wrote has been read.
 // The caller owns `buffer`. `poll_child` separately reports the child's exit status.
