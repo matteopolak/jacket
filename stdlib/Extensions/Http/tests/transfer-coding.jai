@@ -98,6 +98,14 @@ main :: () {
     check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked, chunked\r\n\r\n") == .BAD_TRANSFER_ENCODING, "chunked twice in a response");
     check(error_kind_of(.RESPONSE, "HTTP/1.1 200 OK\r\nTransfer-Encoding: \r\n\r\n") == .BAD_TRANSFER_ENCODING, "an empty list in a response");
 
+    // ---- A Connection value that is not a token list still closes when it holds close.
+    k := make_driver(.REQUEST);
+
+    defer free_driver(k);
+
+    drive(k, "GET / HTTP/1.1\r\nHost: a\r\nConnection: close foo\r\n\r\nGET / HTTP/1.1\r\nHost: a\r\n\r\n");
+    check(!k.parser.head.keep_alive && k.last == .ERROR && k.parser.error.kind == .DATA_AFTER_CLOSE, "`close foo` closes the connection");
+
     finish();
 }
 

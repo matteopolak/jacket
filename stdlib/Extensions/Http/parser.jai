@@ -1309,7 +1309,7 @@ note_header :: (p: *Parser, id: Header_Name, value: string) -> bool {
             }
 
         case .CONNECTION;
-            if has_token(value, "close") p.close = true;
+            if has_token(value, "close") || has_word(value, "close") p.close = true;
             if has_token(value, "keep-alive") p.keep_alive_token = true;
             if has_token(value, "upgrade") p.upgrade_token = true;
 
@@ -1441,6 +1441,23 @@ judge_codings :: (p: *Parser) -> Parse_Error {
     }
 
     return verdict;
+}
+
+// Whether `word` is one of the blank-separated words of `value`. A Connection value such as `close foo` is not a
+// token list, but it still asks for the connection to close: reading past it as keep-alive would let the bytes
+// after the message be taken for the next request.
+has_word :: (value: string, word: string) -> bool {
+    start := 0;
+
+    for 0..value.count {
+        if it < value.count && !is_ows(value[it]) && value[it] != #char "," continue;
+
+        if it > start && equal_nocase(slice(value, start, it - start), word) return true;
+
+        start = it + 1;
+    }
+
+    return false;
 }
 
 // A Host value may not hold blanks, userinfo or path separators.
