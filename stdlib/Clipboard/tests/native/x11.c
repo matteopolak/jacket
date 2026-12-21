@@ -59,9 +59,11 @@ static unsigned char *read_selection(Display *display, Window window,
                                     &remaining, &data);
     assert(status == Success && remaining == 0);
     if (type == incr) {
+      // Reading with `delete` set is what starts the transfer (ICCCM 2.7.2): a
+      // second XDeleteProperty here would race the owner's first chunk and
+      // delete it unread.
       assert(format == 32);
       incremental = 1;
-      XDeleteProperty(display, window, property);
     } else {
       assert(type == target && format == 8);
       unsigned char *grown = realloc(result, *size + count + 1);
