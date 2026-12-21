@@ -13,7 +13,7 @@ thread_local! {
 }
 
 /// The thread's stack pointer. A local's address would do in a plain build, but a sanitizer that
-/// keeps frames on its own heap (AddressSanitizer's use-after-return detection) puts locals
+/// keeps frames on its own heap (`AddressSanitizer`'s use-after-return detection) puts locals
 /// off the stack, and the distance between two of them says nothing about the stack used.
 #[cfg(target_arch = "x86_64")]
 #[inline(always)]
