@@ -1,19 +1,18 @@
-//! Experimental Cranelift backend for unoptimized jaic builds (`-backend cranelift`).
+//! Cranelift backend for unoptimized jaic builds (`-backend cranelift`, the default at `-O0`).
 //!
 //! [`emit_objects`] lowers an `ir::Program` to Cranelift IR, compiles its functions in parallel on
 //! jaic's thread pool and writes them as one object file, which the caller links exactly as it
 //! links LLVM's objects. It covers what an `-O0` build of a native program needs; anything else
 //! (optimized builds, sanitizers, other targets, `#asm`-only instructions...) is an
 //! [`Error::Unsupported`] naming the construct, and the driver builds with LLVM instead
-//! (`crates/jaic-cranelift/src/lib.rs`).
+//! (`crates/jaic-cli/src/backend/native.rs`).
 //!
-//! `crates/jaic-cranelift` is the code generator for unoptimized native builds. It writes the objects with [Cranelift](https://cranelift.dev); linking is the same as for the LLVM backend. Optimized builds, and any build Cranelift cannot write, are written by LLVM. `-backend llvm` makes LLVM write unoptimized builds too.
+//! `jaic-cranelift` is the code generator for unoptimized native builds. It writes the objects with [Cranelift](https://cranelift.dev); linking is the same as for the LLVM backend. Optimized builds, and any build Cranelift cannot write, are written by LLVM. `-backend llvm` makes LLVM write unoptimized builds too.
 //!
 //! What to expect:
 //!
-//! - **Debug information.** Cranelift builds carry line tables, procedures, lexical scopes, variables, globals and types, as LLVM's `-O0` builds do (debug info): DWARF on Linux and macOS, `CodeView` on Windows. Frame pointers are kept, so debuggers and stack traces can walk the stack through them; Linux and Windows objects also have unwind tables.
-//! - **Slower programs.** Generated code takes 1.0 to 1.7 times the cycles of LLVM's `-O0` output.
-//! - **Single-pass register allocation.** Cranelift's fastest allocator, which is why code generation is fast and the code is slower.
+//! - **Debug information.** Cranelift builds carry line tables, procedures, lexical scopes, variables, globals and types, as LLVM's `-O0` builds do: DWARF on Linux and macOS, `CodeView` on Windows. Frame pointers are kept, so debuggers and stack traces can walk the stack through them; Linux and Windows objects also have unwind tables.
+//! - **Single-pass register allocation.** `isa.rs` sets Cranelift's `opt_level` to `none` and `regalloc_algorithm` to `single_pass`.
 //!
 //! ## How objects are written
 //!
@@ -59,22 +58,12 @@
 //! - Microsoft C++ member results
 //! - the address of a DLL's variable in a global's initializer
 //!
-//! Each of these is an `Error::Unsupported`. Options, the constructs `jaic_cranelift::CAPABILITIES` leaves out (`jaic::ir::first_gap`: `float16`, `float128` and `long double` arithmetic, the 128-bit routines a Windows toolchain lacks; and by value, as `jaic::abi::SigPlan::gap` finds them, the `#asm` SSE4.2 string compares (`pcmpistri` and its kin), a C `long double` (or a struct holding only one) passed or returned by value on x86-64, as in a call to `sqrtl`, whose result is in `st(0)` and whose argument is 16-byte aligned on the stack, and a struct of binary128 `long double`s on `AArch64`, which Cranelift has no vector register for) and `llvm.*` operations `jaic::ir::LlvmIntrinsic` does not name (`check_options`, `check_program`) are found before any function is compiled, so LLVM takes the build without the wasted Cranelift work; the call signatures and operations that depend on their operands are found by `check_lowering`, before any function is compiled. The driver (`generate::with` in `crates/jaic-cli/src/backend.rs`) then has LLVM write the build and says so on the `Backend` line:
+//! Each of these is an `Error::Unsupported`. Options, the constructs `jaic_cranelift::CAPABILITIES` leaves out (`jaic::ir::first_gap`: `float16`, `float128` and `long double` arithmetic, the 128-bit routines a Windows toolchain lacks; and by value, as `jaic::abi::SigPlan::gap` finds them, the `#asm` SSE4.2 string compares (`pcmpistri` and its kin), a C `long double` (or a struct holding only one) passed or returned by value on x86-64, as in a call to `sqrtl`, whose result is in `st(0)` and whose argument is 16-byte aligned on the stack, and a struct of binary128 `long double`s on `AArch64`, which Cranelift has no vector register for) and `llvm.*` operations `jaic::ir::LlvmIntrinsic` does not name (`check_options`, `check_program`) are found before any function is compiled, so LLVM takes the build without the wasted Cranelift work; the call signatures and operations that depend on their operands are found by `check_lowering`, before any function is compiled. The driver (`generate::with` in `crates/jaic-cli/src/backend/native.rs`) then has LLVM write the build and says so on the `codegen` row:
 //!
 //! ```text
-//!   codegen              llvm 23.1.6 (fallback: Cranelift does not support optimized builds (`-o`, `-od`, `-O1` and above))
+//!   codegen              llvm <version> (fallback: Cranelift does not support optimized builds (`-o`, `-od`, `-O1` and above))
 //! ```
-//! The backend is on the `codegen` row, which shows with the other status rows (a terminal, or `JAIC_PROGRESS`), and under `-verbose` as a `backend` row in any output. A Cranelift build shows `cranelift 0.134.4`.
-//!
-//! ### How often LLVM takes over
-//!
-//! Measured on macOS arm64 by building every program with `-backend cranelift` and counting the backend on the `codegen` row:
-//!
-//! | Programs | Builds | Written by LLVM | Why |
-//! | --- | --- | --- | --- |
-//! | `tools/differential/jaic_sweep.py --backend cranelift corpus regressions upstream examples` | 741 | 2 | `StringCompare` (the two `asm-string-compare` regressions) |
-//!
-//! Before fibers were supported they were the third corpus fallback (`http`). A `..` spread next to other arguments for one variadic parameter is an error in programs and in modules, and what follows it lowers into code nothing reaches, so no backend sees it. Both backends pass and fail the same corpus cases and stdlib tests.
+//! The backend is on the `codegen` row, which shows with the other status rows (a terminal, or `JAIC_PROGRESS`), and under `-verbose` as a `backend` row in any output. A Cranelift build shows `cranelift <version>`.
 //!
 //! `-codegen_units` does not apply: there is one object. `#target_features` procedures are compiled for the baseline, since this backend emits no vector instructions that the features would allow.
 //!
@@ -88,8 +77,8 @@
 //!
 //! ## Choosing the backend
 //!
-//! - `-backend llvm|cranelift|tpde` (`jaic-cli-args`). `tpde` is never chosen without the flag (TPDE backend). Without it, unoptimized builds use Cranelift and optimized builds LLVM (`generate::with` in `crates/jaic-cli/src/backend.rs`), decided from the build's final options, so a metaprogram's `optimization_level` counts.
-//! - The `cranelift` feature of `jaic-cli` (on by default) builds it in. Without it, `-backend cranelift` builds with LLVM and says why.
+//! - `-backend llvm|cranelift|tpde|direct` (`jaic-cli-args`). `tpde` and `direct` are never chosen without the flag. Without it, unoptimized builds use Cranelift and optimized builds LLVM (`generate::with` in `crates/jaic-cli/src/backend/native.rs`), decided from the build's final options, so a metaprogram's `optimization_level` counts.
+//! - The `llvm` feature of `jaic-cli` (on by default through `dynamic-llvm`) builds it in. Without it jaic only checks and interprets.
 //! - `MACOSX_DEPLOYMENT_TARGET` sets the macOS version recorded in objects, as for LLVM (`jaic_native::macos_deployment_target`).
 //!
 //! ## Crates it uses

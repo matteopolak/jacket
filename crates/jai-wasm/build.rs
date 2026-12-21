@@ -5,7 +5,7 @@
 //! `tests/` directories hold the stdlib's own tests and fixtures; they are not part of a
 //! module and are never bundled.
 //!
-//! `crates/jai-wasm` compiles the compiler core `crates/jaic` and the shared language server to `wasm32-unknown-unknown`, with the full `stdlib/` embedded, so `#import "Basic"` works offline. This repository ships the module, a small JavaScript glue file (`engine.mjs`), the example workspaces and the release packaging. The playground is a page of every docs site `jacket doc` builds (the page); `jacket doc --runtime <bundle>` uses a bundle you built instead of the released one. The project's own is at <https://jacket.matteopolak.com/playground>.
+//! `crates/jai-wasm` compiles the compiler core `crates/jaic` and the shared language server to `wasm32-unknown-unknown`, with the full `stdlib/` embedded, so `#import "Basic"` works offline. This repository ships the module, a small JavaScript glue file (`engine.mjs`), the example workspaces and the release packaging. The playground is a page of every docs site `jacket doc` builds; `jacket doc --runtime <bundle>` uses a bundle you built instead of the released one.
 //!
 //! ```js
 //! const engine = await createEngine(wasmBytes);
@@ -24,13 +24,13 @@
 //! | `webgpu_host.mjs`, `webgpu_bindings.generated.mjs` | Page host functions for WebGPU and canvas input |
 //! | `websocket_host.mjs` | `createWebSocketHost()` returns host functions for the WebSocket client |
 //! | `engine.mjs` | `createEngine(bytes)` returns `play` and `lsp` |
-//! | `jaifmt-playground.jai`, `jaifmt.wasm` | The formatter (jaifmt). The wasm64 build is much faster and needs Memory64 |
+//! | `jaifmt-playground.jai`, `jaifmt.wasm` | The formatter (jaifmt). The wasm64 build needs Memory64 |
 //! | `build-metadata.json` | commit, toolchain, Wasm SHA-256 |
 //! | `examples.json`, `<name>/**` | The examples the playground lists |
 //!
 //! ## What happens in a run
 //!
-//! 1. The first call expands the embedded stdlib. `crates/jai-wasm/build.rs` embeds the `.jai` sources, deflate-compressed into one blob that `play.rs` expands once on first use, in about 20 ms. It also links a 256 MiB shadow stack, because the compiler recurses deeply.
+//! 1. The first call expands the embedded stdlib. `crates/jai-wasm/build.rs` embeds the `.jai` sources, deflate-compressed into one blob that `play.rs` expands once on first use. It also links a 256 MiB shadow stack, because the compiler recurses deeply.
 //! 2. `play.rs::run(files, main)` compiles and runs the program:
 //!    - It builds a `VirtualFs` with the stdlib at `/stdlib/...` and user files at `/workspace/<path>`.
 //!    - It uses `Options::for_program` (target WASM, `OS == .WASM`) and installs a `SandboxHost` (libc shims, in-memory files, captured output).
@@ -49,8 +49,8 @@
 //! - **Clock.** There is no real clock. `#cycle_counter` counts calls, and `SandboxHost` gives a virtual clock (+1 microsecond per call) whose sleeps never block.
 //! - **Foreign procedures.** Other native `#foreign` symbols fail with ``foreign procedure `x` is not available here``.
 //! - **Files.** Reads see `/workspace` (the cwd) and `/stdlib`. Writes go to an in-memory overlay (`/tmp` exists) that lasts one `play`.
-//! - **Assets.** Example assets (`.png`, at most 256 KiB) are not sources. The program fetches them with `load_asset` when the page creates the engine with `assets: { base: "<name>/" }` (assets).
-//! - **Threads.** They take turns on one host thread (interpreter). A busy wait must poll (atomic read, `pause`, `sched_yield`).
+//! - **Assets.** Example assets (`.png`, at most 256 KiB) are not sources. The program fetches them with `load_asset` when the page creates the engine with `assets: { base: "<name>/" }`.
+//! - **Threads.** They take turns on one host thread. A busy wait must poll (atomic read, `pause`, `sched_yield`).
 //!
 //! ## Examples
 //!
@@ -76,14 +76,14 @@
 //!
 //! ```sh
 //! rustup target add wasm32-unknown-unknown   # on the toolchain pinned in rust-toolchain.toml
-//! python3 `tools/browser/build_scripting_wasm.py` --release --output target/scripting-runtime
-//! node `tools/browser/check_scripting_wasm.ts` target/scripting-runtime/jai_wasm.wasm
-//! node `tools/browser/check_jaifmt_wasm.ts` engine target/scripting-runtime
-//! node `tools/browser/check_playground_stdlib.ts` target/scripting-runtime
+//! python3 tools/browser/build_scripting_wasm.py --release --output target/scripting-runtime
+//! node tools/browser/check_scripting_wasm.ts target/scripting-runtime/jai_wasm.wasm
+//! node tools/browser/check_jaifmt_wasm.ts engine target/scripting-runtime
+//! node tools/browser/check_playground_stdlib.ts target/scripting-runtime
 //! ```
-//! The build is offline, locked and non-incremental, and needs 2 GiB free. `--jaic <native jaic>` also builds `jaifmt.wasm`. A release module over 24 MiB fails (`MAX_RELEASE_WASM_BYTES`), because Cloudflare Pages rejects 25 MiB.
+//! The build is offline, locked and non-incremental, and needs 2 GiB free. `--jaic <native jaic>` also builds `jaifmt.wasm`. A release module over 24 MiB fails (`MAX_RELEASE_WASM_BYTES`).
 //!
-//! To try a build, run `jacket doc --runtime <bundle dir> --out <site>` and serve `<site>` with `python3 tools/dev/doc_serve.py --directory <site>`. The playground is at `<site>/playground`. The native test is `cargo test -p jai-wasm play`.
+//! To try a build, run `jacket doc --runtime <bundle dir> --out <site>` and serve `<site>` with `python3 tools/dev/doc_serve.py --directory <site>`. The playground is at `<site>/playground`. The native test is `cargo nextest run -p jai-wasm play`.
 //!
 //! `check_playground_stdlib.ts` runs every stdlib and regression test through `engine.play` with a fresh instance. A test that needs something the browser lacks skips that part with a runtime `if OS == .WASM`. A test with nothing left to run lists the modes in `unsupported_modes` in a `// test.unsupported_modes: [...]` line at the end of its file. `PLAYGROUND_VERBOSE=1` prints one test's output.
 //!
@@ -95,10 +95,10 @@
 //!
 //! ## Browser releases
 //!
-//! `tools/browser/package_browser_release.py` turns one clean commit into a relocatable bundle with a SHA-256 inventory. The portfolio's `jai-web.yml` publishes it as `jai-web-<sha>`.
+//! `tools/browser/package_browser_release.py` turns one clean commit into a relocatable bundle with a SHA-256 inventory.
 //!
 //! ```sh
-//! python3 `tools/browser/package_browser_release.py` --output target/browser-release --jaic target/debug/jaic
+//! python3 tools/browser/package_browser_release.py --output target/browser-release --jaic target/debug/jaic
 //! ```
 //! 1. The checkout must be clean, the pinned Rust an exact stable version (a pinned nightly must be at least 14 days old), and dependencies must pass `tools/ci/check_dependency_age.py`.
 //! 2. The script stages `build_scripting_wasm.py --release` output with a relocatable `build-metadata.json`. Only `.wasm`, `.mjs`, `.jai`, `.json`, `.md`, `.toml` (and `.png` assets) are accepted. At most 160 files, 64 MiB each and 128 MiB total.
@@ -106,7 +106,7 @@
 //! 4. The ZIP has fixed timestamps, so identical inputs give identical bytes. It ships with `jai-playground.manifest.json`.
 //! 5. The ZIP also carries `LICENSE.txt`, `LICENSE-EXCEPTION.txt`, `THIRD_PARTY.md` and `THIRD_PARTY_RUST.txt`, the license texts of the Rust crates compiled into `jai_wasm.wasm`.
 //!
-//! `.github/workflows/browser-release.yml` runs this for one SHA on manual dispatch.
+//! `.github/workflows/browser-release.yml` verifies the browser compiler bundle on release tags and, by manual dispatch, for one commit.
 //!
 //! ## Requirements
 //!

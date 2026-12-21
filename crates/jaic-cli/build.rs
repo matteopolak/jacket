@@ -5,14 +5,13 @@
 //! the source tree) and re-made only when the C sources change. `src/crash_runtime.rs` unpacks
 //! them into the user cache on first use and adds that directory to the library search path.
 //! Targets without a POSIX crash runtime (Windows, cross builds) embed nothing.
-//! See `crates/jaic-cli/build.rs`.
 //!
-//! `stdlib/Runtime_Support_Crash_Handler/crash-handler.jai` binds a private C library, `crash-native/portable_crash` (source `runtime.c`), on macOS and Linux. `cargo build -p jaic-cli` compiles it and embeds it in the `jaic` binary; nothing is run by hand and nothing is written to the source tree. Windows has its own DLL path (Windows) and embeds nothing.
+//! `stdlib/Runtime_Support_Crash_Handler/crash-handler.jai` binds a private C library, `crash-native/portable_crash` (source `runtime.c`), on macOS and Linux. `cargo build -p jaic-cli` compiles it and embeds it in the `jaic` binary; nothing is run by hand and nothing is written to the source tree. Windows embeds nothing.
 //!
 //! ## Building and unpacking the runtime
 //!
 //! - `crates/jaic-cli/build.rs` compiles `runtime.c` once (`CC`, default `cc`) into `libportable_crash.a` and `.dylib`/`.so` under `OUT_DIR`. It reruns only when the C sources change. A compile failure on a supported target fails the build; unsupported or cross targets embed nothing and warn.
-//! - `crash_runtime.rs` embeds the files with `include_bytes!` and a digest. `crates/jaic-cli/src/crash_runtime.rs` unpacks them on first use to `<cache>/crash-runtime/<digest>/` (`JAIC_CACHE_DIR`, else `jaic` in `jacket_config::user_cache_dir()`: `$XDG_CACHE_HOME/jaic`, else `~/Library/Caches/jaic` or `~/.cache/jaic`) and puts that folder first among native library directories, so a stale copy in `JAIC_NATIVE_LIBS` never shadows it. Files are written then renamed, so concurrent runs are safe. When the folder cannot be written there is no other place: a program that loads the runtime, or a link that needs it, fails with the folder, the reason and `set JAIC_CACHE_DIR to a writable folder`.
+//! - The generated `crash_runtime.rs` embeds the files with `include_bytes!` and a digest. `crates/jaic-cli/src/crash_runtime.rs` unpacks them on first use to `<cache>/crash-runtime/<digest>/` (`JAIC_CACHE_DIR`, else `jaic` in `jacket_config::user_cache_dir()`) and puts that folder first among native library directories, so a stale copy in `JAIC_NATIVE_LIBS` never shadows it. Files are written then renamed, so concurrent runs are safe. When the folder cannot be written there is no other place: a program that loads the runtime, or a link that needs it, fails with the folder, the reason and `set JAIC_CACHE_DIR to a writable folder`.
 //! - A relative `#library "dir/name"` is looked for beside the source, then in the library directories. The static `.a` wins when linking, so executables carry the runtime and need no cache at run time.
 //!
 //! The macOS file watcher backend (`stdlib/internal/watching/native/watch.c`) is built and unpacked the same way by `build_watcher` in `build.rs`.

@@ -13,7 +13,7 @@
 //!
 //! - Compiler hooks and portable keys: `jaic::ide::polymorphs`. Aggregate before per-site facts discard repeats, and keep nominal identity apart from display text.
 //! - Server aggregation and dependency snapshots: `jai-language-server::polymorphs` (`Session::polymorph_need`).
-//! - Don't grow the compiler cache to keep counts, and don't compile programs that can't contribute to the requested file. `tests/polymorph_instances.rs` counts compiles to check this.
+//! - Don't grow the compiler cache to keep counts, and don't compile programs that can't contribute to the requested file. `crates/jai-language-server/tests/polymorph_instances.rs` counts compiles to check this.
 //!
 //! ## Inference failure notes
 //!

@@ -1,6 +1,6 @@
 //! The standard library's units a server keeps in memory for the compiles it runs
-//! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)): one cache for the process, which
-//! every worker's compile is given, and the log lines that say what it did.
+//! in the module cache (`crates/jaic/src/sema/unit_cache/mod.rs`): one cache for the process,
+//! which every worker's compile is given, and the log lines that say what a compile did with it.
 
 use std::sync::{Arc, Mutex, OnceLock};
 

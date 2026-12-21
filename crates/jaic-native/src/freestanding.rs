@@ -14,7 +14,7 @@
 //!   - Failed asserts and checks write their detail to the console, then call `panic_hook`, then halt in a breakpoint loop.
 //!
 //! Another freestanding CPU or core: `Target::parse` (and `CortexM` for another Cortex-M), `emulation` here, the LLVM CPU in
-//! `baseline_cpu` of `jaic-llvm/src/machine.rs`, and the compiler-rt file name in `toolchain/freestanding.rs`.
+//! `baseline_cpu` of `jaic-llvm/src/machine.rs`, and the compiler-rt file name (`builtins_file` in `crates/jaic-toolchain/src/builtins.rs`).
 //!
 //! There is no C driver, libc or startup file: the program defines its own entry point, and a
 //! linker script places its sections. `ld.lld` is the only linker used; if it is missing the

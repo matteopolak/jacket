@@ -8,7 +8,7 @@
 //! call, except `#c_call` procedures under native linking, whose values are
 //! C-callable thunks (`native/callbacks.rs`).
 //!
-//! `crates/jaic/src/interp` runs IR: `#run` and other compile-time code, `jaic -interp` programs, and the browser playground. Memory is real host memory. Foreign procedures are called natively (`native.rs`) or through a `Host` shim where there is no dynamic linker (wasm).
+//! The interpreter (`crates/jaic/src/interp`) runs IR: `#run` and other compile-time code, `jaic -interp` programs, and the browser playground. Memory is real host memory. Foreign procedures are called natively (`native.rs`) or through a `Host` shim where there is no dynamic linker (wasm).
 //!
 //! ```sh
 //! jaic file.jai -interp -- a b     # main gets argc/argv: [file.jai, a, b]
@@ -20,18 +20,18 @@
 //! `Interp::new(host, layout)` takes the program's `DataLayout`. Compiler reads and writes of program memory (`read_u64`, `read_ptr`, `read_view`, `put_ptr`) go through it. Targets with the host's pointer width and byte order use host addresses. A narrower target (wasm32) runs in an **address window** (`interp/window.rs`): one 3 GiB host region shared by the whole process, where a program address is the offset from the region's base, so a 4-byte pointer holds every address the program can name. The low 64 KiB is never mapped, so null and small integers trap. The next 256 MiB is a pool of 16 read-only slots (16 MiB each) for compile-time constants (`ReadOnlyData`); the rest is the heap, committed 1 MiB at a time with a free list.
 //!
 //! - `Interp::set_host` attaches the window to any host, so `SandboxHost` and a native host see the same addresses. `host_addr`/`program_addr` convert; loads and stores add the base.
-//! - Procedure values are `0xE000_0000 | id` (interpreted) and `0xF000_0000 | id` (foreign), outside the heap.
+//! - In the 4-byte-pointer window procedure values are `0xE000_0000 | id` (interpreted) and `0xF000_0000 | id` (foreign), outside the heap (`interp/proc_addr.rs`).
 //! - Data the compiler hands to compile-time code (syntax strings, `Compiler` records) must live in the window: use `keep_narrow`, `zeroed_block` and `Interp::keep`, not host allocations.
-//! - A big-endian program's loads, stores and atomics are swapped. Which helper moves which value is in interpreter memory model.
+//! - A big-endian program's loads, stores and atomics are swapped. The table below says which helper moves which value.
 //!
 //! ## Execution
 //!
-//! `Interp::call` is the entry from the compiler; `run_code` (`interp/code.rs`) runs a body.
+//! `Interp::call` is the entry from the compiler; `run_code` (`interp/code/run.rs`) runs a body.
 //!
 //! ### Code form
 //!
 //! - The IR is shaped for LLVM (every local in a stack slot), so on a procedure's first call `code::build` turns each block into 16-byte `Op`s: slot loads and stores become register ops, constants fold, and compare-and-branch pairs fuse. A 64-bit division or remainder by a non-zero constant is its own op, so it never looks at its type at run time.
-//! - `promote.rs` turns scalar slots whose address is never taken into registers; `ir/sink.rs` drops dead local stores and moves the setup of temporaries into the branch that uses them (compiled output gets the same move, see IR).
+//! - `code/promote.rs` turns scalar slots whose address is never taken into registers; `ir/sink.rs` drops dead local stores and moves the setup of temporaries into the branch that uses them (compiled output gets the same move).
 //! - Registers live on the interpreter stack, so a call allocates nothing.
 //! - Locations are positional: a `Loc` op sets the location of every op after it, and blocks without one inherit from the first block that branches to them.
 //! - The program's last-error value (`GetLastError`, `errno`) is shared with the interpreter and preserved across the interpreter's own system calls.
@@ -40,7 +40,7 @@
 //!
 //! - `debug_break()` stops the program with a runtime error, so a failed `assert` ends it.
 //! - Bounds checks are the `BoundsCheck` intrinsic (pointers and arrays); pointer indexing is never checked.
-//! - `step_budget` counts steps: loop back-edges, calls and `switch` jumps, plus one step for every 1,024 bytes a call hands out, copies or fills (`Host::take_work`, `memcpy`, `memset`), and traps with `execution budget exhausted`. The language server, jailint and the playground set it; `jaic` does too unless `-run_budget 0` (limits).
+//! - `step_budget` counts steps: loop back-edges, calls and `switch` jumps, plus one step for every 1,024 bytes a call hands out, copies or fills (`Host::take_work`, `memcpy`, `memset`), and traps with `execution budget exhausted`. The language server, jailint and the playground set it; `jaic` does too unless `-run_budget 0`.
 //! - String literals and other `read_only` globals live in one page-protected region, so a write traps instead of changing every equal literal.
 //! - A load, store or copy through a pointer into the stack above the running frame traps with `use of stack memory after its procedure returned: read at 0x...`. That memory belongs to procedures that have returned. The check is one comparison per access, so a pointer to a dead frame that a later call has reused is not caught.
 //!
@@ -54,11 +54,11 @@
 //!
 //! ### Compile-time code for another target
 //!
-//! `#run` runs on the compiling machine whatever `-os` says. In a cross build, plain `#run` is evaluated by a second compiler with the host `OS` and `CPU` (the host twin) and the results are converted for the target (compile-time host execution).
+//! `#run` runs on the compiling machine whatever `-os` says. In a cross build, plain `#run` is evaluated by a second compiler with the host `OS` and `CPU` (the host twin) and the results are converted for the target (`sema/host_twin.rs`).
 //!
 //! Compile-time code that stays on the target compiler was built against the target's system API, and native calls have to match it:
 //!
-//! - **Windows target on another host**: Win32 file, time and memory calls are answered over real host files (`windows_native.rs`, sharing `windows.rs` with the sandbox).
+//! - **Windows target on another host**: Win32 file, time and memory calls are answered over real host files (`interp/windows_native.rs`, sharing `interp/windows.rs` with the sandbox).
 //! - **A target whose OS is not the host's**: the C libraries (`c`, `libc`, `m`, `pthread`, `dl`) differ in symbols (`open64`, `stat$INODE64`), records (`struct stat`, `struct dirent`), flags (`O_CREAT` is `0x40` on Linux and `0x200` on macOS), `errno` numbers and system call numbers. `reach` in `foreign.rs` decides each procedure once:
 //!   - `SAME_IN_EVERY_C_LIBRARY` (memory, strings, numbers every library sizes alike, `getenv`, exit) runs natively everywhere, the Windows C runtime included.
 //!   - Between Linux and macOS, `SAME_IN_POSIX_C_LIBRARIES` (`long` numbers, descriptor reads and writes, `FILE*` streams, path calls such as `mkdir`, `mkdtemp` and `rename`) runs natively too, and `POSIX_RENAMED` maps a name only one library has (`fopen64`, `realpath$DARWIN_EXTSN`) to the other's name for the same procedure.
@@ -78,7 +78,7 @@
 //! - A foreign procedure's call plan (`native::Plan`, kept in `ForeignPlan`) is made on its first call: the C ABI classification of its result and aggregate arguments, its scheduling kind and, on macOS, whether the callee needs the main thread. Later calls only marshal arguments. `foreign_flags` also records once per symbol whether `call_foreign` must look at its name (thread, process-ending and executable-path calls: `is_special`), so an ordinary C call does no name matching, and a `Host` whose `answers_foreign` is false (`NativeHost`) is not asked. A call whose arguments and result are all scalars that fit the registers (`Plan::scalar`) skips the stack slots and takes `register_call`. Change how a signature is classified in `Plan::new`, not in the call path; `native::call` makes a throwaway plan for calls through a procedure pointer.
 //! - A `#c_call` procedure's value is a real C thunk (`native/callbacks.rs`): 64 per return shape, freed with the interpreter. Any other procedure value stays a tagged id that native code cannot call, so an interpreted program cannot hand such values to a library it loads: the engine's hot-reload and editor-plugin tests, which pass the program's allocator and callbacks to a built library, run natively only.
 //! - On macOS `jaic` parks the main thread and runs the compiler on a 1 GiB worker. Foreign calls into a system framework, the Objective-C runtime or a library that links one of them or a UI framework (`AppKit`, `Cocoa`, `UIKit`, `Carbon`, `WebKit`, `MetalKit`) go to the main thread; libc calls and other libraries stay on the worker, so a callback from them can park its fiber.
-//! - A fault in native code is caught and reported (diagnostics).
+//! - A fault in native code is caught and reported.
 //!
 //! ### Threads
 //!
@@ -101,7 +101,7 @@
 //!
 //! ## Changing the interpreter
 //!
-//! - New IR instruction: add it to `inst_vals` in `code.rs` (definitions and uses; a missing use lets a needed definition be dropped), then translate it to an `Op` or fall back to `Op::Ir`.
+//! - New IR instruction: add it to `inst_vals` in `ir/analysis.rs` (definitions and uses; a missing use lets a needed definition be dropped), then translate it to an `Op` or fall back to `Op::Ir`.
 //! - New op: keep `Op` at 16 bytes. An op that folds a register away calls `fold`; one reading an uncounted register adds to `uses`.
 //! - Native call shapes: `call_as` in `native.rs` and the matching thunk family in `native/callbacks.rs` must stay mirror images.
 //! - Threads: anything touching `Interp` from a thread holds the baton; never hold the `Shared` lock across a native call. A new blocking primitive needs a `Block` variant and a case in `Sched::expire_waits`.
@@ -113,13 +113,13 @@
 //! ## Limits and profiling
 //!
 //! - `STACK_SIZE` (32 MiB) and `MAX_DEPTH` (20,000 frames) in `interp/mod.rs`; thread and fiber sizes in `threads.rs`, `fibers.rs`.
-//! - `-profile` counts calls, blocks and instructions per procedure (benchmarks); `-coverage` writes line counts at exit (coverage).
+//! - `-profile` counts calls, blocks and instructions per procedure; `-coverage` writes line counts at exit.
 //!
 //! ## Related code and tests
 //!
 //! `ir`, `build.rs`, the platform's dynamic loader, `stdlib/Thread/`, `stdlib/Atomics/`. Tests: `tests/compiler/regressions/threads-*.jai`, `tests/compiler/native/fibers/`, `crates/jaic-cli/tests/{cli,native}.rs`.
 //!
-//! Compile-time code, `jaic -interp` and the playground see program memory as the target lays it out: the target's pointer width, byte order and record layouts, from its `DataLayout` (targets). This page says which part of the interpreter owns each of those facts, so a new path that touches program memory knows which helper to use.
+//! Compile-time code, `jaic -interp` and the playground see program memory as the target lays it out: the target's pointer width, byte order and record layouts, from its `DataLayout`. The table below says which part of the interpreter owns each of those facts, so a new path that touches program memory knows which helper to use.
 //!
 //! Program memory is host memory that holds the target's bytes. Three facts can differ from the host:
 //!
@@ -151,14 +151,14 @@
 //! - **Interpreted code.** `Interp::load`/`store` and the frame accessors in `code/run.rs` take a program address, map it with `AddressMap::host` and swap. Lowering (`code/build.rs`) turns every `Ptr` in an instruction into `int_ty(Ptr)`, and on a narrow target a pointer add becomes an add at that width. A fault caught by the guard is reported through `AddressMap::reported`, as is a crash inside a foreign call (`crash.rs`). A frame slot of type `Ptr` is accessed at the target's pointer width. Atomics (`interp/atomics.rs`) swap too: exchange, compare-exchange and the bitwise operations work on swapped operands directly; add and subtract on swapped memory run as a compare-exchange loop.
 //! - **The compiler.** `Interp::read_*`/`put_*`, `peek`/`poke` and the freezer read and write with the target `DataLayout`. The freezer asks `Interp::is_integer_address` whether a pointer can name compile-time memory at all: on a narrow target, values below the window's first offset or past its span are integers cast to pointers (`SIG_ERR`, registry roots).
 //! - **The emulated C library.** Stand-ins in `interp/sandbox` reach memory only through `sandbox/guest.rs`. A call runs inside `guest::with_memory`, which sets the program's `AddressMap` and `DataLayout` for that call. `read_word`/`write_word` move pointers, `read_size`/`write_size` move `size_t`, and `read_uint`/`write_uint` move a field of any width in the program's byte order.
-//! - **Records the library fills.** `struct stat`, `struct tm` and `struct timespec` are member lists placed with `DataLayout::pack` (`sandbox/records.rs`, `sandbox/time.rs`), so one list serves every CPU whose C library declares the record the same way; the alignment of a 64-bit field on i686 and armv7 comes from the layout. A C `long` is `guest::layout().c.long` bytes, except on wasm, whose private C ABI keeps `long` fields at 8 bytes (`SandboxHost::long_bytes`).
+//! - **Records the library fills.** `struct stat`, `struct tm` and `struct timespec` are member lists placed with `DataLayout::pack` (`posix/records.rs`, `sandbox/time.rs`), so one list serves every CPU whose C library declares the record the same way; the alignment of a 64-bit field on i686 and armv7 comes from the layout. A C `long` is `guest::layout().c.long` bytes, and a time field `layout().c.time_long` bytes (8 on wasm).
 //! - **Addresses the interpreter hands out.** Anything the program gets a pointer to (a `setlocale` result, an allocation, a mapping) lives in program memory: `SandboxHost::alloc` and the window's page allocator. A host static's address is not a program address on a narrow target.
 //! - **Mappings.** `mmap`, `mprotect` and `munmap` reserve and commit host pages through `interp/host_pages.rs` on every host, or take pages from the window. Unmapping part of a mapping decommits that part; the reservation is released with the last part.
 //!
 //! ## Changing the memory model
 //!
 //! - New libc stand-in: read and write through `guest`; use `write_word` for pointers and `write_size` for `size_t`, never `write_u64` for them.
-//! - New filled record: add its member list to `sandbox/records.rs` and pick it by OS and CPU in the matching `*_members` function; check it against the stdlib's declaration for every CPU (the unit test there compares record sizes).
+//! - New filled record: add its member list to `posix/records.rs` and pick it by OS and CPU in the matching `*_members` function (`stat_members`); check it against the stdlib's declaration for every CPU (the unit test there compares record sizes).
 //! - New time64 entry point of a 32-bit C library (`__clock_gettime64` and friends): alias it in `sandbox/symbols.rs` to the call it stands for.
 //! - New interpreted memory access (an intrinsic that writes memory): go through `Interp::store` or call `in_register_order` yourself.
 //! - New way to make or show an address (an op, a host call returning a pointer, an error naming an address): go through `AddressMap`; never add the window base or mask by hand.

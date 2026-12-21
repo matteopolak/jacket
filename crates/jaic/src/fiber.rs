@@ -1,9 +1,9 @@
-//! The stack-switching code behind fibers (`crates/jaic/src/interp/mod.rs`).
+//! The stack-switching code behind fibers.
 //!
 //! A fiber's saved state is a [`Context`] (`Fiber_Context` in `stdlib/Extensions/Io/fiber_context.jai`):
 //! the stack pointer, with the callee-saved registers pushed on that stack, plus the stack bounds
 //! that Windows keeps in the thread information block. Two routines, written once per CPU and
-//! calling convention (`fiber/<cpu>-<abi>.s`), do all of it:
+//! calling convention (`crates/jaic/src/fiber/<cpu>-<abi>.s`), do all of it:
 //!
 //! - `jaic_fiber_switch(from, to)` pushes the callee-saved registers, stores the stack pointer in
 //!   `from`, loads it from `to`, pops the registers it finds there and returns on the new stack;
@@ -33,7 +33,7 @@
 //!
 //! ## Adding a target
 //!
-//! A new target needs a `.s` file and a case in `module_asm` and `host`. Keep the `Context` offsets (0, 8, 16, 24) in sync with the assembly. Tests: `fiber::tests`, `crates/jaic-llvm/tests/fiber_asm.rs`. Interpreter fiber stack sizes are constants in `interp/fibers.rs`.
+//! A new target needs a `.s` file and a case in `module_asm` and `host`. Keep `Context` and `offsets` in sync with the assembly. Tests: `fiber::tests`, `crates/jaic-llvm/tests/fiber_asm.rs`. Interpreter fiber stack sizes are constants in `interp/fibers.rs`.
 
 /// What the routines save per fiber. The layout is `Fiber_Context`'s.
 #[repr(C)]

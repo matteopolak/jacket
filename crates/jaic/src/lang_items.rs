@@ -3,7 +3,7 @@
 //! The prelude and a few modules are written in Jai, but the compiler reaches into them by
 //! name: the types it builds descriptors from, the modules it loads itself, and the record
 //! fields a metaprogram reads. Every such name is written here once, so the contract has one
-//! place to read and to check. `tests/lang_items.rs` resolves each [`PreludeType`] against the
+//! place to read and to check. `crates/jaic/tests/lang_items.rs` resolves each [`PreludeType`] against the
 //! real prelude and checks the sizes `crate::layout` assumes; the unit test below checks that
 //! the prelude's sources declare every name.
 //!

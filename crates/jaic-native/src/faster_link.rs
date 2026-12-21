@@ -1,8 +1,7 @@
 //! lld for the link of an unoptimized build on Linux.
 //!
 //! An unoptimized build is mostly the front end and code generation, and the link of the result is
-//! a tenth to a third of what is left: lld needs about half the instructions the system linker
-//! does. The system `cc` stays the driver, so libraries, startup files and the C library come
+//! a part of what is left, and lld needs fewer instructions than the system linker. The system `cc` stays the driver, so libraries, startup files and the C library come
 //! from it as before; it is only told which linker to start.
 use std::ffi::OsString;
 use std::path::Path;

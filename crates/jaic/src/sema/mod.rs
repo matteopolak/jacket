@@ -11,9 +11,7 @@
 //! into `Operand::Const`. Compile-time evaluation (`#run`, constant aggregates,
 //! global initializers) lowers a thunk procedure and runs it in `interp`.
 //!
-//! Notes on `crates/jaic/src/sema`: module loading, declarations, calls and polymorphism, macros, and the end-of-compile checks. User-facing behaviour is in the language docs; this page is for people changing the checker.
-//!
-//! Sema is demand-driven: a declaration is resolved when something needs it, and checking a body lowers it to IR in the same pass.
+//! The modules of `crates/jaic/src/sema` cover module loading, declarations, calls and polymorphism, macros, and the end-of-compile checks.
 //!
 //! ## Checker structure
 //!
@@ -31,7 +29,7 @@
 //! - `expand_all` first expands imports and `#if` items whose condition is a plain constant, so `#add_context` lands before a `#run` lays out the Context. It reruns after each source a metaprogram adds, visiting only unsettled scopes.
 //! - `context_type` lays out the Context once: the base members, then every `#add_context` sorted by member name, so the layout depends on which declarations exist, not on load order. Two builds of the same modules (a program and its hot-reload library) agree. A `#add_context` met after compile-time code used the Context is appended by `extend_context`, which keeps earlier offsets and grows the compile-time context in place.
 //! - Queue scope items with `push_pending`/`push_import`, never directly.
-//! - Import search: `<main file dir>/modules`, `-I` directories, then the stdlib; `<importing file dir>/modules` is tried first.
+//! - Import search order: `<importing file dir>/modules`, the importing package's own folders, then `Options::import_paths` (`<main file dir>/modules`, configured and `-I` folders, then the stdlib); see `crates/jaic/src/project.rs`.
 //! - An item that fails mid-lowering is retried; if the program fails first, the error carries the deferred item's error as a note.
 //!
 //! ### Declarations
@@ -60,7 +58,7 @@
 //!
 //! ### Unreachable code
 //!
-//! The editor fades code that cannot run, and batch compiles warn after `return`, `break` and `continue`. The walk is `reachability.rs`; value knowledge comes from editor facts (`ide/values.rs`, `ide/interval.rs`), so a batch compile decides by jumps alone.
+//! The editor fades code that cannot run, and batch compiles warn after `return`, `break` and `continue`. The walk is `sema/reachability.rs`; value knowledge comes from editor facts (`ide/values.rs`, `ide/interval.rs`), so a batch compile decides by jumps alone.
 //!
 //! - Each integer or bool expression gets an `Interval` from its type, constants and arithmetic. Unknown must stay "no information", never a guess.
 //! - Dead: code after an exit, a branch whose condition has one value, an infinite loop's tail. A polymorphic body is walked per instance and shown dead only if dead in all.
@@ -75,7 +73,7 @@
 //! G := 4;
 //! A :: G;          // error: constant declaration needs a constant value, but `G` is a variable
 //! ```
-//! - Contexts that need a constant (`#if` conditions, `::` values, array sizes, enum values, `$` arguments, `#insert` operands) go through `eval_const` in `sema/decls.rs`. Reading a global variable there is an error.
+//! - Contexts that need a constant (`#if` conditions, `::` values, array sizes, enum values, `$` arguments, `#insert` operands) go through `eval_const` in `sema/const_exprs.rs`. Reading a global variable there is an error.
 //! - Exempt on purpose: `#run` bodies, `#assert`, global initializers (`eval_const_or_run`), `type_of`/`size_of` operands, and address-of (`*G`, `*G.field`).
 //! - A new constant context calls `eval_const`, or `eval_const_as` with its own wording. A context that may read variables at compile time uses `eval_const_or_run`. Test: `crates/jaic/tests/cleanroom_variable_constness.rs`.
 //!
@@ -103,7 +101,7 @@
 //! - Per-module state goes on `Module`. Anything needed before compile-time code runs belongs in the plain pass of `expand_all`, which must stay free of calls.
 //! - New operator forms go next to `try_operator_assign`; `#modify` features in `run_modify_block`; a binary-operator rule in the `check_binary` phase it belongs to.
 //! - `StructInfo::fields` is an `Rc<[Field]>`: clone it to walk fields while calling `&mut self` methods.
-//! - A new condition form for unreachability needs a rule in both `compute_ainfo` and `IdeFacts::eval`.
+//! - A new condition form for unreachability needs a rule in both `compute_ainfo` and `IdeFacts::eval` (`ide/values.rs`).
 //! - Tests: `tests/compiler/regressions/` (`module-member-resolution.jai`, ...), `tests/spec/` (`modify.jai`) and `tests/corpus/negative/`.
 //!
 //! ## Related code

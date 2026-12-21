@@ -1,4 +1,4 @@
-//! Which compile-time code read which notes (note readers (`crates/jaic/src/ide/note_readers.rs`)).
+//! Which compile-time code read which notes.
 //!
 //! While `Compiler::ed` records, every compile-time run watches the text of the `Code_Note`s
 //! handed to it (`interp::note_watch`). After the run the reads become `NoteReader`s: the
@@ -59,7 +59,6 @@
 //! ## Related code and limits
 //!
 //! - `record_build.rs` (the only path that gives metaprograms `Code_Note`s), `sema/typeinfo/views.rs`, `interp/globals.rs`, `interp/code/run.rs`, `interp/intrinsics.rs`, `interp/ir_fallback.rs`.
-//! - IDE facts, language server.
 //! - Readers kept per analysis: 16384 (`MAX_READERS`).
 use std::sync::Arc;
 

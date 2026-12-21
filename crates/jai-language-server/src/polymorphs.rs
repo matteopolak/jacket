@@ -2,7 +2,7 @@
 //!
 //! Each entry program keeps a summary of its instances and of the paths its compile read. An
 //! edit makes a summary stale without dropping it: a lens request recompiles only the stale
-//! programs that read the requested file, and leaves the others to `polymorph_background`,
+//! programs that read the requested file, and leaves the others to `Session::background_work`,
 //! labelling its answer incomplete until they are done.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -53,7 +53,7 @@ impl Snapshot {
 #[derive(Default)]
 pub(crate) struct Index {
     programs: BTreeMap<PathBuf, Snapshot>,
-    /// Stale programs a lens request did not recompile: `polymorph_background` does.
+    /// Stale programs a lens request did not recompile: `Session::background_work` does.
     pending: BTreeSet<PathBuf>,
 }
 
@@ -82,7 +82,7 @@ impl Index {
         }
     }
 
-    /// Stale programs are waiting for `Session::polymorph_background`.
+    /// Stale programs are waiting for `Session::background_work`.
     pub(crate) fn has_pending(&self) -> bool {
         !self.pending.is_empty()
     }

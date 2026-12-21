@@ -2,10 +2,9 @@
 //!
 //! `jaic` built without LLVM opens this library the first time a build writes native code
 //! (`jaic_native::backend`). It exports three functions: the stamp that says which sources and
-//! compiler built it, the version of the LLVM it links, and the emit entry point. Everything else stays inside; see
-//! `crates/jaic-backend/src/lib.rs`.
+//! compiler built it, the version of the LLVM it links, and the emit entry point. Everything else stays inside.
 //!
-//! A release `jaic` does not link LLVM. Native code generation lives in a shared library, `libjaic_backend` (`jaic_backend.dll` on Windows), that sits beside the executable and is opened the first time LLVM writes a build: an optimized build, `-backend llvm`, or one Cranelift cannot write (Cranelift backend). Cranelift is linked into `jaic`. `-check`, `-interp`, the language server, `jailint` and the browser build never open the library.
+//! A release `jaic` does not link LLVM. Native code generation lives in a shared library, `libjaic_backend` (`jaic_backend.dll` on Windows), that sits beside the executable and is opened the first time LLVM writes a build: an optimized build, `-backend llvm`, or one Cranelift cannot write. Cranelift is linked into `jaic`. `-check`, `-interp`, the language server, `jailint` and the browser build never open the library.
 //!
 //! ## Crates and the library boundary
 //!
@@ -18,7 +17,7 @@
 //! | `crates/jaic-backend` | A `cdylib` with three exports, `jaic_backend_stamp`, `jaic_backend_version` (the linked LLVM's version, for the build's `Backend` line) and `jaic_backend_emit`, over `jaic-llvm`. |
 //! | `crates/jaic-cli` | Links `jaic-native` always, and `jaic-llvm` only when LLVM is built in. |
 //!
-//! The driver calls code generation from one place, `generate::object(s)` in `crates/jaic-cli/src/backend.rs`. With the `lazy-llvm` feature that call opens the library (once), then hands it an `EmitRequest`. `-timings_raw` shows the open as a `load backend` phase; a run that prints no such line never loaded it.
+//! The driver calls code generation from one place, `NativeBackend` in `crates/jaic-cli/src/backend/native.rs`. With the `lazy-llvm` feature that call opens the library (once), then hands it an `EmitRequest`. `-timings_raw` shows the open as a `load backend` phase; a run that prints no such line never loaded it.
 //!
 //! **Sharing the IR.** The request holds `&ir::Program` and `&Options`, passed by pointer; nothing is serialized. That is only sound when both sides came from the same sources and compiler, so the library exports a stamp and `load` refuses a library whose stamp differs from the driver's. The stamp is the crate version, the `rustc` release, a hash of `crates/jaic/src/ir*`, `target.rs`, `abi.rs` and the `jaic-native` options and loader, and `size_of` of the shared types. `crates/jaic-native/build.rs` computes it, so both sides get it from the same crate.
 //!
@@ -44,9 +43,9 @@
 //! | Setting | Effect |
 //! | --- | --- |
 //! | `JAIC_BACKEND` | Path of the library to open instead of the one beside `jaic`. |
-//! | `jaic-cli` feature `lazy-llvm` | Open the library (release archives). Not combinable with `dynamic-llvm` or `static-llvm`. |
+//! | `jaic-cli` feature `lazy-llvm` | Open the library. Not combinable with `dynamic-llvm` or `static-llvm`. |
 //! | `jaic-cli` features `dynamic-llvm` (default), `static-llvm` | LLVM linked into `jaic`. `cargo build -p jaic-cli` is a complete compiler, and every test runs against it. |
-//! | `jaic-backend` features `dynamic` (default), `static` | How LLVM links into the library. Release archives use `static`. |
+//! | `jaic-backend` features `dynamic` (default), `static` | How LLVM links into the library: shared libraries (development) or the static libraries of an official LLVM release. |
 //!
 //! Build the lazy pair by hand:
 //!
@@ -55,11 +54,11 @@
 //!   --features jaic-cli/lazy-llvm,jaic-backend/dynamic
 //! target/release/jaic hello.jai -timings_raw   # prints "jaic-timing: load backend"
 //! ```
-//! `tools/dev/build_pgo.py --llvm lazy` builds the release pair, with PGO (and BOLT on Linux x86-64) applied to the library too (releases).
+//! `tools/dev/build_pgo.py --llvm lazy` builds the release pair, with PGO (and BOLT with `--bolt`) applied to the library too.
 //!
 //! ## Effect on startup
 //!
-//! A release `jaic` is a small executable plus the library, so `-check` and `-interp` start without mapping the static LLVM image. A native build opens the library once and takes the same time as an in-process build. Measure with `tools/bench`: `compare` for `-check` and build of a generated program, `compile --only hello` for start-up.
+//! A release `jaic` is a small executable plus the library, so `-check` and `-interp` start without mapping the static LLVM image. A native build opens the library once.
 //!
 //! ## Why the default stays in-process
 //!
@@ -67,7 +66,7 @@
 //!
 //! ## Crates
 //!
-//! `jaic-native` uses `jaic` and `jacket-config`. `jaic-backend` uses `jaic-llvm` (Inkwell, LLVM 23) and `jaic-native`. See LLVM backend for what the library does with the IR and releases for how it is packaged.
+//! `jaic-native` uses `jaic` and `jacket-config`. `jaic-backend` uses `jaic-llvm` (Inkwell, LLVM 23) and `jaic-native`. `jaic-llvm` documents what the library does with the IR.
 #![allow(unsafe_code)]
 
 use std::ffi::c_void;

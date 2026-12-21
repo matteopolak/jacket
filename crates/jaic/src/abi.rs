@@ -1,8 +1,8 @@
 //! C ABI classification for aggregates passed or returned by value.
 //!
-//! Covers the 64-bit ABIs the compiler targets: `AArch64` AAPCS64 (Apple and
-//! Linux), its Windows variant, x86-64 System V, the Microsoft x64 convention
-//! (Windows) and the WebAssembly C ABI (wasm64). The IR
+//! Covers the conventions of `Arch`: `AArch64` AAPCS64 (Apple and Linux) and its
+//! Windows variant, x86-64 System V, the Microsoft x64 convention, 32-bit x86,
+//! s390x, 64-bit PowerPC, 32-bit ARM, AVR and the WebAssembly C ABI. The IR
 //! describes an aggregate only by its flattened scalar fields (`AggLayout`),
 //! which is all these ABIs look at.
 //!
@@ -10,7 +10,7 @@
 //!
 //! ## Classification rules
 //!
-//! `crates/jaic/src/abi.rs` (`classify_arg`, `classify_vararg`, `classify_ret`) classifies an `AggLayout` (size, alignment, flattened scalar fields) under one of four conventions, chosen by `Target::arch` for builds or `Arch::host()` for the interpreter.
+//! `crates/jaic/src/abi.rs` (`classify_arg`, `classify_vararg`, `classify_ret`) classifies an `AggLayout` (size, alignment, flattened scalar fields) under the convention of an `Arch`, chosen by `Target::arch` for builds or `Arch::host()` for the interpreter. The table gives three of them; the rest are described on the `Arch` variants.
 //!
 //! | | `AArch64` (`Aarch64`; `Win64Arm` with Windows variadics) | x86-64 System V (`X86_64`) | Microsoft x64 (`Win64`) |
 //! |---|---|---|---|
@@ -18,11 +18,11 @@
 //! | otherwise | caller copy, pointer passed | `byval` pointer | caller copy, pointer passed |
 //! | return | chunks in registers, else `sret` | same | same |
 //!
-//! - `agg_layout` (`sema/procs.rs`) drops repeated fields at the same offset and type, so overlaid members (`Vector2`'s `x, y` over `component: [2] float`) count once.
+//! - `agg_layout` (`sema/procs/abi.rs`) drops repeated fields at the same offset and type, so overlaid members (`Vector2`'s `x, y` over `component: [2] float`) count once.
 //! - `#no_padding` and `#align 1` members are C's packed attribute. System V puts an aggregate with a misaligned member in memory however small; the others look only at size.
 //! - An aggregate needing more registers than remain goes entirely on the stack. On x86-64 `abi::RegBudget` counts registers in `lower_sig`; on `AArch64` a multi-piece aggregate is one array parameter (`ParamPlan::AggArray`) that gets all its registers or none.
 //! - Variadic calls (`args: ..Any` on a `#foreign` procedure) follow the platform's variadic rules (`classify_vararg`): Apple arm64 puts variadic arguments on the stack, Win64 duplicates doubles into integer registers. A struct passed through `...` travels by value.
-//! - `sema/procs.rs` attaches a `CAbi` (`params`, `ret`, `ret_indirect`) to each `Conv::C` signature. The IR passes aggregates by pointer, so the boundary converts: `interp/native.rs` (interpreter) and `bind_params` plus call lowering in the LLVM backend.
+//! - `sema/procs/abi.rs` attaches a `CAbi` (`params`, `ret`, `ret_indirect`) to each `Conv::C` signature. The IR passes aggregates by pointer, so the boundary converts: `interp/native.rs` (interpreter) and `bind_params` plus call lowering in the LLVM backend.
 //! - Callback thunks in the interpreter are fixed-prototype `extern "C"` functions behind a naked entry stub. Results over 512 bytes pass their pointer explicitly.
 //!
 //! ### `long double`
@@ -36,7 +36,7 @@
 //! ```jai,ignore
 //! Vtable :: struct { add: #type (this: *Obj, x: s32) -> s32 #cpp_method; }
 //! ```
-//! `#cpp_return_type_is_non_pod` on a foreign procedure forces a struct result through the hidden result pointer whatever its size (`CAbi::ret_indirect`). For vtable layout see C++ vtables.
+//! `#cpp_return_type_is_non_pod` on a foreign procedure forces a struct result through the hidden result pointer whatever its size (`CAbi::ret_indirect`).
 //!
 //! On the Microsoft toolchain (`Options::msvc`: Windows, not MinGW) a `#cpp_method` returns every struct, however small, through a hidden pointer passed right after the object (`CAbi::ret_after_this`). A D3D12 descriptor handle (8 bytes) comes back this way:
 //!
@@ -45,15 +45,15 @@
 //! // MSVC: call void %f(ptr %this, ptr sret([8 x i8]) %result)
 //! // MinGW, macOS, Linux: call i64 %f(ptr %this)
 //! ```
-//! The LLVM backend puts the `sret` pointer at `Lowered::sret_at`; the interpreter's Windows calls (`native/windows.rs`, `native.rs` on arm64) and callbacks place it the same way.
+//! The LLVM backend puts the `sret` pointer at `Lowered::sret_at` (`crates/jaic-llvm/src/lower/plan.rs`); the interpreter's Windows calls (`interp/native/windows.rs`, `interp/native.rs` on arm64) and callbacks place it the same way.
 //!
 //! ## Changing the ABI code
 //!
 //! - New architecture or rule: extend `abi.rs` (it has unit tests), then `bind_params` and call lowering in `crates/jaic-llvm/src/lower.rs`, and `interp/native.rs`. Keep all three in step.
 //! - To compare with clang: `clang --target=<triple> -S -emit-llvm structs.c` next to `jaic ... -target <same triple> -emit_ir out.ll`.
 //! - Pieces become separate LLVM parameters (`f32, f32`, not `[2 x float]`).
-//! - Small signed integers are not sign- or zero-extended per the C ABI, because the IR carries no signedness.
-//! - Tests live in `crates/jaic-cli/tests/native.rs` with fixtures in `tests/native/` (`c-structs-by-value`, `c-struct-returns`, `c-long-double`). They need `cc` (on Windows `clang` and `llvm-ar`). The `c-aggregate-abi` and `c-variadic-aggregates` fixtures are not committed: each test runs `tests/compiler/native/c-aggregate-abi/generate.py` into a temporary folder (`test_support::generated`), so the tests also need Python 3, and fail with an install hint when it is missing.
+//! - Only targets whose C ABI has the caller widen narrow integers (s390x and 64-bit PowerPC, `TargetCpu::caller_extends_integers`) extend them, through `CAbi::extend` and `CAbi::ret_extend`; other targets pass them as the IR holds them.
+//! - Tests live in `crates/jaic-cli/tests/native.rs` with fixtures in `tests/compiler/native/` (`c-structs-by-value`, `c-struct-returns`, `c-long-double`). They need `cc` (on Windows `clang` and `llvm-ar`). The `c-aggregate-abi` and `c-variadic-aggregates` fixtures are not committed: each test runs `tests/compiler/native/c-aggregate-abi/generate.py` into a temporary folder (`test_support::generated`), so the tests also need Python 3, and fail with an install hint when it is missing.
 use crate::ir::{AggLayout, Ty};
 use crate::layout::DataLayout;
 

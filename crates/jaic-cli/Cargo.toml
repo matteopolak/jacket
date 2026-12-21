@@ -26,20 +26,19 @@ jaic-direct = { path = "../jaic-direct" }
 jaic-toolchain = { path = "../jaic-toolchain" }
 mimalloc = { version = "=0.1.52", optional = true, default-features = false }
 
-# On macOS also replace the C `malloc` family, so LLVM's C++ allocations (about a fifth of a
-# build's user time through the system allocator) use mimalloc. Not on Linux: newer glibc frees
+# On macOS also replace the C `malloc` family, so LLVM's C++ allocations use mimalloc. Not on Linux: newer glibc frees
 # its own allocations through the exported `free` during startup, and the crate cannot override
 # on Windows.
 #
-# The global allocator is `memory_limit::CountingAllocator<A>`, which counts live bytes for `JAIC_MEMORY_LIMIT` and forwards to `A`. `A` is mimalloc through the `jaic-cli` feature `mimalloc`, on with both LLVM features. It is faster overall at the cost of some peak memory.
+# The global allocator is `memory_limit::CountingAllocator<A>`, which counts live bytes for `JAIC_MEMORY_LIMIT` and forwards to `A`. `A` is mimalloc through the `jaic-cli` feature `mimalloc`, on with `static-llvm` and `lazy-llvm` (and by default).
 #
-# On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `free`, so LLVM's C++ allocations use mimalloc too. That registers a malloc zone whose `reinit_lock` hook is null, which crashed every `fork` (compile-time `run_command`). `jaic_llvm::fix_malloc_zone_for_fork` (`malloc_zone.rs`) patches it first thing in `main`.
+# On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `free`, so LLVM's C++ allocations use mimalloc too. That registers a malloc zone whose `reinit_lock` hook is null, which crashed every `fork` (compile-time `run_command`). `jaic_native::fix_malloc_zone_for_fork` (`crates/jaic-native/src/malloc_zone.rs`) patches it first thing in `main`.
 [target.'cfg(target_os = "macos")'.dependencies]
 mimalloc = { version = "=0.1.52", optional = true, default-features = false, features = ["override"] }
 
 [features]
-# `JAIC_MOVE_REALLOC` makes every `realloc` move its block, to find a pointer kept across a growth
-# (docs/maintainers/tools/development.md); a build without it pays nothing for the check.
+# `JAIC_MOVE_REALLOC` makes every `realloc` move its block, to find a pointer kept across a growth;
+# a build without it pays nothing for the check.
 move-realloc = []
 default = ["dynamic-llvm", "mimalloc"]
 # Native output (`jaic`): Cranelift for unoptimized builds, LLVM for the rest

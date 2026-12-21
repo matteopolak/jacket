@@ -18,7 +18,7 @@
 //!
 //! `session/indexing.rs` schedules entries, and `session/workspace_diagnostics.rs` caches whole-program diagnostic batches. `auto_import/programs.rs` selects their owning program, and `session/compile.rs` records build facts. Keep compiler-recorded edges authoritative and invalidate derived loader graphs when those edges change.
 //!
-//! Lifetime lint queries memoize shared temporary-value paths by value and depth; write-summary propagation, the lifetime CFG build and the lifetime dataflow check for interruption so edits can stop the diagnostics batch. The batch hands each file's lints to the analysis cache as soon as that file is done (`jailint::lint_each`), so a batch that an edit interrupted skips the files it finished and repeats only the shared summaries and the unfinished files.
+//! The batch hands each file's lints to the analysis cache as soon as that file is done (`jailint::lint_each`), so a batch that an edit interrupted skips the files it finished and repeats only the shared summaries and the unfinished files.
 //!
 //! `protocol/progress.rs` owns the progress lifecycle and the monotonic percentage; `Session::indexing_counts` combines the counts that `index_workspace` and `index_workspace_diagnostics` record; `main.rs` flushes its begin notification before starting idle work. Progress must not block requests while indexing is interrupted by new input. Feature refreshes are sent when indexing completes, rather than after each attempted or interrupted step: a refresh response is itself input and must not restart the same unfinished work. Checks already completed for code lenses also satisfy indexing. Background workspace diagnostic polls and server-request acknowledgements wait for ongoing checks; interactive messages interrupt them. Framing happens on the input thread so partial frames cannot cause repeated restarts. The native transport registers cancellations for the queued batch, then flushes each reply as it finishes; an expensive diagnostic request cannot hold back hints and tokens already answered earlier in that batch.
 //!
@@ -26,7 +26,7 @@
 //!
 //! The entry set (`Session::workspace_entry_set`) is memoized on the session generation, the index epoch (disk changes and newly recorded build facts) and the workspace folders, so progress checks and idle work do not re-walk the open files' projects. A file changed on disk without a notification is noticed when one of those moves; `tests/entry_traversals.rs` bounds the walks.
 //!
-//! Use the graph audit to check every included repository file in several open orders.
+//! `tools/lsp/project_graph.py` checks every included file of a project in several open orders.
 //!
 //! ## Configuring entries
 //!
@@ -37,7 +37,7 @@
 //! ```
 //! A folder holding `module.jai` is a module: its files, and everything they `#load`, are never inferred entries, whatever their names, so a module's `build.jai` is checked as part of the programs that use the module. Test programs in a `tests/` folder stay test programs.
 //!
-//! Explicit entries override inference. Existing compile-time budgets and workspace trust settings still apply. The checker has no executable output backend; indexing follows build metaprograms without linking their output.
+//! Explicit entries override inference. Existing compile-time budgets and workspace trust settings still apply.
 //!
 //! ## Components used
 //!

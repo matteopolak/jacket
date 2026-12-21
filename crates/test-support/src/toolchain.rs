@@ -9,9 +9,9 @@
 //!
 //! Two strengths decide what a missing tool does:
 //!
-//! - [`require`]: a tool every CI host has. Missing on CI (`CI` is set), the test fails;
-//!   elsewhere it is skipped.
-//! - [`optional`]: a tool only some hosts have (MinGW, `node`, `lld-link`). Always skipped.
+//! - [`require`]: a tool every CI host has. Missing with `JACKET_TEST_REQUIRE_TOOLS` set,
+//!   the test fails; otherwise it is skipped.
+//! - [`optional`]: a tool only some hosts have (MinGW, `node`, `lld-link`). Missing, it is skipped and never fails.
 //!
 //! [`buildable`] asks the same question of a whole target: can `jaic` link for it here, with the
 //! linker, sysroot and builtins its lookup finds? The answer and the install notes come from

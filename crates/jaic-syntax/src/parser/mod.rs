@@ -35,7 +35,7 @@
 //! - `.{` is one token, so `T.{..}` is always a literal. A bare `{1, .A}` in expression position is a literal (`brace_is_struct_literal`) unless it has a `;`, starts with a statement keyword or declaration, or follows `=>`.
 //! - `if x == {` is a switch: `peek_binary_op` refuses `==` before `{`.
 //! - `a=, b := f()` is one `Decl` with `existing` set per name.
-//! - `cast(T)` / `xx` reach is `parse_cast_value` (casts).
+//! - `cast(T)` / `xx` reach is `parse_cast_value`.
 //!
 //! ## Deferred bodies and values
 //!
@@ -51,7 +51,7 @@
 //!
 //! ## Editor recovery
 //!
-//! `parse_file_ide` (`parser/ide.rs`) is for the editor only. It reads each statement of the top level with the strict parser, and a statement that fails is read again with recovery: the error is reported and the parse resumes at the next statement, so the rest of the file still becomes a tree. The editor's `Syntax` keeps these statements as the separately shared items of a `Tree` (`parser/items.rs`), so an edit reads only the ones it touches (see Editor requests in constant time).
+//! `parse_file_ide` (`parser/ide.rs`) is for the editor only. It reads each statement of the top level with the strict parser, and a statement that fails is read again with recovery: the error is reported and the parse resumes at the next statement, so the rest of the file still becomes a tree. The editor's `Syntax` keeps these statements as the separately shared items of a `Tree` (`parser/items.rs`), so an edit reads only the ones it touches.
 //!
 //! An ordinary `"` string missing its closing quote runs on to the next quote, possibly many lines down. When the statement holding such a string fails and the string crossed a line, recovery drops that statement and relexes the rest of the file once, from the next line, with `lexer::lex_ide_line_strings`: every ordinary string there ends at the end of its line. No string in that relexed text crosses a line, so a file is relexed at most once and recovery takes time linear in its length.
 //!
@@ -60,7 +60,7 @@
 //! ## Changing the parser
 //!
 //! - Expression directive: an arm in `parse_directive_expr` (`directive.rs`) and an `ExprKind` variant. Statement directive: `parse_directive_stmt`.
-//! - Procedure flag: `apply_directive_flag` plus a `ProcFlags` field, or `OTHER_FLAGS`. Declaration flag: `DECL_FLAGS` in `decl.rs`.
+//! - Procedure flag: a `ProcFlag` variant in `procedure.rs` plus a `ProcFlags` field, or kept by name in `ProcFlags::other` (`ProcFlag::kept_by_name`). Declaration flag: `DECL_FLAGS` in `decl.rs`.
 //! - Add tests in `parser/tests.rs`. A form that holds sub-expressions also goes in `ast/walk.rs` (`children`), the walker jailint and the language server share.
 //! - A new declaration form needs a case in `decl_class` (`parser/ide_facts.rs`) for editor facts.
 //!

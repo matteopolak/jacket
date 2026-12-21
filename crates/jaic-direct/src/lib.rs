@@ -1,29 +1,16 @@
 //! `-backend direct`: jaic IR to machine code in one pass, with no code generator library.
 //!
-//! What exists is in `crates/jaic-direct/src/lib.rs`. A function is lowered by
-//! [`func::lower::lower_func`] through a [`func::lower::TargetLower`] (`x64`, `a64`) written
-//! once over the emitter traits of `jaic-asm`, so the same lowering produces assembly text (for
-//! tests) and machine code.
-//!
-//! x86-64 System V and arm64 have a lowering so far, only through the text emitters: see
-//! [`emit_text`]. [`emit_objects`] refuses what the lowering refuses, then names the missing
-//! object writer.
-//!
-//! `-backend direct` is a code generator written here: jaic IR to machine code in one pass, with no
-//! code generator library. This page says what is in the tree, how the
-//! pieces fit, how each part is tested and who owns which file.
-//!
-//! Status: Phases 0 to 2 are landed for the targets listed in Targets. `emit_objects`
-//! compiles x86-64 and arm64 (Linux, macOS, Windows, Android where a section below says so) and wasm
-//! through the binary encoders and the object writers, with unwind tables and debug information, and
-//! the suites below pass with the same pass and fail sets as Cranelift (LLVM for wasm). The optimizer,
-//! the switch of the default and a few refusals (see Refusals) are not done.
+//! A function is lowered by [`func::lower::lower_func`] through a [`func::lower::TargetLower`]
+//! (`x64`, `a64`) written once over the emitter traits of `jaic-asm`, so the same lowering
+//! produces assembly text (for tests) and machine code. [`emit_text`] writes the text for x86-64
+//! System V, arm64 and wasm. [`emit_objects`] compiles x86-64, arm64 and wasm through the binary
+//! encoders and the object writers, with unwind tables and debug information.
 //!
 //! `-backend direct` is by name only. It is never the default and never the fallback of another
-//! backend. A build it cannot write fails and names the first thing it refuses:
+//! backend. A build it cannot write fails and names the first thing it refuses (see Refusals):
 //!
 //! ```text
-//! error[cli-failure]: direct does not support Store (null-pointer checks are not emitted yet), in 'runtime_entry'
+//! error[cli-failure]: direct does not support `cpuid`, an x86-64 instruction, on aarch64-linux (arm64), in 'main'
 //! ```
 //! ## The crates
 //!
@@ -32,7 +19,7 @@
 //! | `jaic-object` | `ObjectSink`, the symbol, section and relocation types, the ELF, Mach-O, COFF and wasm writers (`create`), the unwind-table writers (`unwind_writer`, from one `FrameDesc` per function), and `text::AsmSink`, which writes assembly text for tests. |
 //! | `jaic-asm` | `CodeBuf` (bytes, labels, patching), the `Code` supertrait, the `x64::Emit` and `a64::Emit` traits with their operand types, the binary encoders `x64::Asm` and `a64::Asm`, and `Text` for both. |
 //! | `jaic-codeview` | `CodeView` records from the same function descriptions DWARF uses. |
-//! | `jaic-direct` | `check` (what is refused, found before anything is released), `units` (tasks, one arena per task), `symbols`, `data`, `reg`, `func/*` (analysis, frame, the two allocators, calls, the lowering loop), `abi/*` (System V, Microsoft x64, AAPCS64 with its Apple and Windows variants, wasm), `x64/`, `a64/` and `wasm/` (the lowerings), `debug/` (the DWARF and `CodeView` writers). |
+//! | `jaic-direct` | `check` (what is refused, found before anything is released), `units` (tasks, one arena per task), `symbols`, `data`, `reg`, `func/*` (analysis, frame, the two allocators, calls, null checks, the lowering loop), `abi/*` (System V, Microsoft x64, AAPCS64 with its Apple and Windows variants, wasm), `x64/`, `a64/` and `wasm/` (the lowerings), `debug/` (the DWARF and `CodeView` writers). |
 //!
 //! Lowering is generic over the emitter, so the same code writes text (tests) and bytes (product).
 //! Lowering and encoding run in parallel over runs of functions (`units`), and the object is the same
@@ -45,7 +32,7 @@
 //! x86-64 (the SSE4.2 string compare is written with baseline instructions), NEON where arm64 needs
 //! it, no SIMD on wasm; `-cpu` and target features are refused, and `#target_features` only gates the
 //! SHA instructions. Everything that runs here is run: x86-64 natively, arm64 under `qemu-aarch64`,
-//! wasm under Node 24; Windows and macOS objects are read back with LLVM's tools and
+//! wasm under Node (`tools/wasi_run.ts`); Windows and macOS objects are read back with LLVM's tools and
 //! handed over to a real machine.
 //!
 //! ## The allocator
@@ -57,7 +44,7 @@
 //! and every prologue is the same. The moves it asks a target for (`Moves`) may come between the
 //! target's own instructions, so they never touch the target's scratch registers. The reference
 //! allocator (`func/reference.rs`) keeps every value in an 8-byte home and loads it for each use; it is
-//! slow on purpose and stays as the second opinion (`emit_text_with`, `Via::TextAsmReference`).
+//! slow by design; it is the second allocator the tests compare against (`emit_text_with`, `Via::TextAsmReference`).
 //!
 //! A register handed to an instruction is held until the instruction ends, so a call holds its
 //! argument registers. On arm64 everything else a call passes goes through scratch registers
@@ -76,11 +63,11 @@
 //! - **The allocator** is tested on hand-built and random functions with a recording `Moves` whose
 //!   record a checker executes symbolically (`crates/jaic-direct/tests/allocator.rs`, the
 //!   `direct_alloc` fuzz target), and both allocators run the x86-64 and arm64 lowering tests against
-//!   the interpreter. `crates/jaic-direct/tests/codegen_cost.rs` is a synthetic program for measuring
-//!   code generation with callgrind.
+//!   the interpreter. `crates/jaic-direct/tests/codegen_cost.rs` builds a synthetic program for
+//!   counting code generation instructions with callgrind.
 //! - **Targets this host cannot run** use `test_support::direct::build` and read-back checks; their run
 //!   tests are the same functions on a host that can. A missing tool is an `Err` with the install
-//!   command, never a skip. Runners: native; arm64 Linux from an x86-64 Linux host through `qemu-aarch64 -L /usr/aarch64-linux-gnu`, linked with `aarch64-linux-gnu-gcc` (Debian: `qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross`; a missing piece is an error with that hint, never a fall back); `tools/wasi_run.ts` (Node 24) for wasm. A test that runs x86-64 or arm64 Linux output is ignored on a host that cannot run it (`cfg_attr(..., ignore = "...")`, shown as skipped; `--run-ignored all` forces it, and `run` then says which host it needs). LLVM tools (`clang`, `wasm-ld`) are found the way `jaic` finds them, and a missing one is an error with the install command, and assembly text is assembled with an explicit `--target`.
+//!   command, never a skip. Runners: native; arm64 Linux from an x86-64 Linux host through `qemu-aarch64 -L /usr/aarch64-linux-gnu`, linked with `aarch64-linux-gnu-gcc` (Debian: `qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross`; a missing piece is an error with that hint, never a fall back); `tools/wasi_run.ts` (Node) for wasm. A test that runs x86-64 or arm64 Linux output is ignored on a host that cannot run it (`cfg_attr(..., ignore = "...")`, shown as skipped; `--run-ignored all` forces it, and `run` then says which host it needs). LLVM tools (`clang`, `wasm-ld`) are found the way `jaic` finds them, and a missing one is an error with the install command, and assembly text is assembled with an explicit `--target`.
 //! - `Via::Objects` is the product path (binary encoders and object writers); `same_as_interp` runs a
 //!   hand-built program through the text path and through it. Whole Jai programs run through
 //!   `crates/jaic-direct/tests/{x64,a64,wasm}_programs.rs` (a sample, and an ignored test over every
@@ -127,7 +114,7 @@
 //! On a real machine, one command runs what cannot run here:
 //!
 //! ```sh
-//! python3 `tools/dev/direct_handover.py`
+//! python3 tools/dev/direct_handover.py
 //! ```
 //! On a Mac it runs `macho_links`, on Windows `coff_links` (with the ignored tests). Then it builds
 //! every corpus program the interpreter passes with `-backend direct`, runs it and compares it with
@@ -136,8 +123,8 @@
 //! (emulated on arm64). It prints a line per step and a pass/fail summary, and exits 1 when
 //! something failed. Windows can keep a program's file open for a moment after the program exits
 //! (on arm64 the x86-64 emulator's cache service reads it; an antivirus scan does the same), so the
-//! programs' folder is removed with retries for about 30 seconds, each retry printed as a `NOTE`;
-//! a folder still in use after that is left, with a `WARNING` naming it.
+//! programs' folder is removed with retries, each printed as a `NOTE`; a folder still in use
+//! after the last one is left, with a `WARNING` naming it.
 //!
 //! jaic is built the way CI builds it on that OS. On Windows that is
 //! `--no-default-features --features static-llvm` for the host's MSVC target, with
@@ -153,7 +140,7 @@
 //!   `Build_Backend.DIRECT` in `stdlib/internal/build-settings/module.jai`, which
 //!   `Extensions/Build_Profile` re-exports as `Settings.Build_Backend`.
 //! - `--backend direct` in `tools/differential/jaic_sweep.py` and `direct` in `tools/bench`'s
-//!   `--backends`. The wiki benchmark does not list it yet.
+//!   `--backends`.
 //!
 //! ## Refusals
 //!
@@ -176,8 +163,8 @@
 //!   writes them as Jai code on wasm), and `llvm.*` names outside the known set.
 //! - **Everywhere:** `-cpu` and target features (baseline CPU only), and 32-bit targets.
 //!
-//! Where the reference compilers disagree with `direct` and the reference is the one at fault, the
-//! disagreement is a named test with a minimal repro: binary128 `0 / 0` gives the Arm default NaN
+//! Where another backend disagrees with `direct` and `direct` is right, the disagreement is a
+//! named test with a minimal repro: binary128 `0 / 0` gives the Arm default NaN
 //! under `direct` and Cranelift and a different NaN under LLVM's libgcc routine
 //! (`quad_nan_of_zero_by_zero_is_the_arm_default_nan`); wasm64's assembler type-checks a 64-bit
 //! `call_indirect` index against a 32-bit table (llvm/llvm-project#242985), so wasm64 text is assembled
