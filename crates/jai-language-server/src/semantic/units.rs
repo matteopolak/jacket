@@ -10,7 +10,9 @@ use jaic::sema::unit_cache::{UnitCache, UnitUses};
 pub(crate) fn shared() -> Arc<UnitCache> {
     static CACHE: OnceLock<Arc<UnitCache>> = OnceLock::new();
 
-    CACHE.get_or_init(Arc::default).clone()
+    CACHE
+        .get_or_init(|| crate::region::outside(Arc::default))
+        .clone()
 }
 
 fn pending() -> &'static Mutex<Vec<String>> {

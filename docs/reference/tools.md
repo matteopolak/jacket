@@ -688,6 +688,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_TYPE_SCRAMBLE` | A seed that makes the type table leave gaps between the type ids it hands out, so output that depends on type order rather than on the types changes (`tools/differential/determinism.py`). | unset | jaic |
 | `JAILINT_LIFETIME_MEMORY` | With the lifetime_memory example and one worker, measure selected lifetime facts separately from all other lint facts after each compiler finishes linting. | No destructive retained-fact profiling. | jailint, tests |
 | `JAILINT_LIFETIME_STATS` | Print per-file body, CFG, candidate and rejection counts for the lifetime rules. | No lifetime coverage counters. | jailint |
+| `JAILSP_REGIONS` | Set to `off` to make the language server allocate each compile from the system allocator instead of its own region, to compare memory use. | on (Unix only) | jailsp |
 | `JAI_BASE_URL` | Where the installers fetch `v<version>/SHA256SUMS` and the archive from, for a mirror or a `file://` folder; it needs `JAI_VERSION`. | the repository's GitHub releases | installers |
 | `JAI_BIN_DIR` | The folder `install.sh` puts its symlinks to the tools in. | `~/.local/bin` | installers |
 | `JAI_INSTALL_DIR` | Where the installers unpack each version. | `~/.local/share/jai` (`install.sh`), `%LOCALAPPDATA%\Programs\jai` (`install.ps1`) | installers |

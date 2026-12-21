@@ -217,6 +217,11 @@ pub(super) fn compile(
     reuse: Reuse,
     mode: Mode,
 ) -> Option<Compiled> {
+    // Everything this compile makes is its own, apart from what it keeps for later compiles
+    // (see `jaic::placement`) and what it hands to the session below; its memory goes back to
+    // the system when the compile is dropped.
+    crate::region::register_home();
+    let _region = crate::region::enter();
     let Reuse {
         parses,
         canonical,
@@ -469,25 +474,27 @@ pub(super) fn compile(
     }
 
     recorded.sort_by_key(|(id, _)| *id);
-    let facts = (ran_to_the_end && !stopped).then(|| BuildFacts {
-        programs: recorded.into_iter().map(|(_, p)| p).collect(),
-        sources: std::iter::once(&compiler)
-            .chain(others.iter().map(|p| &p.compiler))
-            .flat_map(|compiler| {
-                (0..compiler.src.sources.len() as u32).filter_map(|id| {
-                    let source = compiler.src.sources.get(FileId(id));
+    let facts = (ran_to_the_end && !stopped).then(|| {
+        crate::region::outside(|| BuildFacts {
+            programs: recorded.into_iter().map(|(_, p)| p).collect(),
+            sources: std::iter::once(&compiler)
+                .chain(others.iter().map(|p| &p.compiler))
+                .flat_map(|compiler| {
+                    (0..compiler.src.sources.len() as u32).filter_map(|id| {
+                        let source = compiler.src.sources.get(FileId(id));
 
-                    source.path.as_file().map(|path| {
-                        (
-                            canonical.identity(&*env.fs, path),
-                            super::text_hash(source.text.as_bytes()),
-                        )
+                        source.path.as_file().map(|path| {
+                            (
+                                canonical.identity(&*env.fs, path),
+                                super::text_hash(source.text.as_bytes()),
+                            )
+                        })
                     })
                 })
-            })
-            .collect(),
-        dependencies: reads.borrow().clone(),
-        checked: 0,
+                .collect(),
+            dependencies: reads.borrow().clone(),
+            checked: 0,
+        })
     });
 
     Some(Compiled {

@@ -69,3 +69,7 @@ path = "tests/incremental_memory.rs"
 [[test]]
 name = "startup_compiles_once"
 path = "tests/startup_compiles_once.rs"
+
+[[test]]
+name = "region_freed"
+path = "tests/region_freed.rs"

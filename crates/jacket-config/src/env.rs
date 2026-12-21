@@ -172,6 +172,11 @@ vars! {
         default: "No lifetime coverage counters.",
         summary: "Print per-file body, CFG, candidate and rejection counts for the lifetime rules.",
     }
+    REGIONS {
+        name: "JAILSP_REGIONS", group: Settings, readers: [Jailsp],
+        default: "on (Unix only)",
+        summary: "Set to `off` to make the language server allocate each compile from the system allocator instead of its own region, to compare memory use.",
+    }
     STDLIB {
         name: "JAIC_STDLIB", group: Settings, readers: [Jaic, Jacket, Jailint, Jailsp, Tests],
         default: "the `stdlib/` next to the executable (through symlinks)",

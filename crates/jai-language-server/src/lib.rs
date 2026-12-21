@@ -37,6 +37,7 @@ mod position;
 mod project;
 mod protocol;
 mod refactor;
+pub mod region;
 mod run_lenses;
 mod scope_directive;
 mod selection;

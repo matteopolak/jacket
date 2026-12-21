@@ -130,7 +130,10 @@ impl StdlibWatch {
         if let Ok(mut roots) = self.roots.lock()
             && !roots.contains(&root)
         {
-            roots.push(root);
+            // The list outlives every compile: its entries are not a compile's blocks.
+            let kept = crate::region::outside(|| root.clone());
+
+            crate::region::outside(|| roots.push(kept));
         }
     }
 
