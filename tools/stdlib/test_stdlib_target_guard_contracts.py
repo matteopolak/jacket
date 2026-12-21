@@ -12,6 +12,7 @@ TARGETS = (
     "windows-arm64",
     "android-arm64",
     "android-x64",
+    "ios-arm64",
     "wasm",
 )
 SUPPORTED_OS = {
@@ -46,7 +47,7 @@ class ReviewedTargetGuards(unittest.TestCase):
             if target.split("-")[0] not in supported
         }
         self.assertEqual(actual, expected)
-        self.assertEqual(len(expected), 12)
+        self.assertEqual(len(expected), 14)
         for module, supported in SUPPORTED_OS.items():
             for target in TARGETS:
                 if target.split("-")[0] in supported:
