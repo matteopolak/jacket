@@ -447,6 +447,13 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
         } else {
             name
         };
+        // A `.pdb` keeps only this name, so a polymorphic instance (`name#key`) carries its key in it.
+        let name = match func.name.strip_prefix(name) {
+            Some(rest) if rest.starts_with('#') && matches!(self.format, DebugFormat::CodeView) => {
+                func.name.as_str()
+            }
+            _ => name,
+        };
         // No linkage name: debuggers would show the internal symbol (`name.index`) instead.
         let sp = raw::function(
             self.builder,

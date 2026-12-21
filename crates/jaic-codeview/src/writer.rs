@@ -513,11 +513,21 @@ impl<'p> Writer<'p> {
             return;
         };
         let debug = func.debug.as_deref();
-        let name = debug
+        let source = debug
             .map(|d| d.name.as_str())
             .filter(|n| !n.is_empty())
-            .unwrap_or(f.name.as_str())
-            .to_string();
+            .unwrap_or(f.name.as_str());
+        // A polymorphic instance is `name#key` (its display name): the key tells instances apart in
+        // the `.pdb`, which keeps no other symbol names.
+        let name = if f
+            .name
+            .strip_prefix(source)
+            .is_some_and(|rest| rest.starts_with('#'))
+        {
+            f.name.clone()
+        } else {
+            source.to_string()
+        };
         let id = self.record(Rec::new(LF_FUNC_ID).u32(0).u32(self.proc_type).name(&name));
 
         out.begin_subsection(DEBUG_S_SYMBOLS);
