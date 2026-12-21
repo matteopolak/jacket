@@ -60,6 +60,7 @@ GATED = {
     "windows-stdlib",
     "windows-smoke",
     "windows-gui",
+    "linux-gui",
 }
 
 # The packages each job builds with `cargo -p` (or through Nix). Their path dependencies follow.
@@ -80,6 +81,7 @@ CRATES = {
     "windows-stdlib": ["jaic-cli", "jacket"],
     "windows-smoke": ["jaic-cli"],
     "windows-gui": ["jaic-cli"],
+    "linux-gui": ["jaic-cli"],
 }
 # Files every job that builds a crate reads.
 CARGO_FILES = ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]
@@ -120,6 +122,7 @@ WHOLE_STDLIB = (
     "windows-stdlib",
     "windows-smoke",
     "windows-gui",
+    "linux-gui",
 )
 for _job in WHOLE_STDLIB:
     EXTRA[_job] = EXTRA.get(_job, []) + ["stdlib/**"]
