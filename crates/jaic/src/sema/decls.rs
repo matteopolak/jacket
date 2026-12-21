@@ -114,7 +114,15 @@ impl Compiler {
         self.epochs.resolving_depth -= 1;
 
         match &result {
-            Ok(r) => self.entity_mut(id).state = EntityState::Done(r.clone()),
+            Ok(r) => {
+                self.entity_mut(id).state = EntityState::Done(r.clone());
+
+                if !self.ct.parked_asserts.is_empty() {
+                    let (home, name) = (self.entity(id).home, self.entity(id).name);
+
+                    self.unpark_layout_asserts(home, name);
+                }
+            }
             Err(e) if self.ct.traps != traps => {
                 self.entity_mut(id).state = EntityState::Failed(e.clone());
             }

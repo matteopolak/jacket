@@ -46,6 +46,8 @@ enum Hit {
         at: usize,
         p: P,
         newline: bool,
+        /// Where the last token or the plain bytes before this one end.
+        before: usize,
     },
     /// A directive other than `#string`: the range of its name.
     Directive(Range<usize>),
@@ -65,6 +67,8 @@ struct Scan<'a> {
     seg: usize,
     /// A block comment with a newline in it, and nothing but blanks and comments since.
     carry: bool,
+    /// Where the last token ends, comments not counted.
+    last: usize,
 }
 
 /// Whether `b` is a blank the lexer steps over between tokens (no-break space aside).
@@ -79,6 +83,7 @@ impl<'a> Scan<'a> {
             at,
             seg: at,
             carry: false,
+            last: at,
         }
     }
 
@@ -110,6 +115,7 @@ impl<'a> Scan<'a> {
         }
 
         self.carry = false;
+        self.last = end;
 
         newline
     }
@@ -117,6 +123,7 @@ impl<'a> Scan<'a> {
     /// A token ends at `end`.
     fn token(&mut self, end: usize) {
         self.carry = false;
+        self.last = end;
         self.seg = end;
         self.at = end;
     }
@@ -219,12 +226,15 @@ impl<'a> Scan<'a> {
                         return None;
                     }
 
+                    let before = self.last;
+
                     self.token(at + len);
 
                     return Some(Hit::Punct {
                         at,
                         p,
                         newline,
+                        before,
                     });
                 }
             }
@@ -315,16 +325,20 @@ fn here_string_end(src: &[u8], from: usize) -> Option<usize> {
 }
 
 /// The `}` that matches a `{` that ends just before `from`. `None` when the text is not valid
-/// to the lexer before then, when it holds `#import` and `imports` is false (a body that imports is read as it is
-/// lexed, unless nothing of it is kept), or when the `}` is not there.
-pub(crate) fn skip_body(src: &[u8], from: usize, imports: bool) -> Option<BodyEnd> {
+/// to the lexer before then, when it holds a directive named in `reject` (a body that imports
+/// is read as it is lexed, unless nothing of it is kept), or when the `}` is not there.
+pub(crate) fn skip_body(src: &[u8], from: usize, reject: &[&str]) -> Option<BodyEnd> {
     let mut scan = Scan::new(src, from);
     let mut depth = 0usize;
 
     loop {
         match scan.next(&BODY_STOPS)? {
             Hit::End => return None,
-            Hit::Directive(name) if !imports && &src[name.start..name.end] == b"import" => {
+            Hit::Directive(name)
+                if reject
+                    .iter()
+                    .any(|r| r.as_bytes() == &src[name.start..name.end]) =>
+            {
                 return None;
             }
             Hit::Punct {
@@ -334,6 +348,7 @@ pub(crate) fn skip_body(src: &[u8], from: usize, imports: bool) -> Option<BodyEn
                 p: P::RBrace,
                 at,
                 newline,
+                ..
             } => {
                 if depth == 0 {
                     return Some(BodyEnd {
@@ -345,6 +360,152 @@ pub(crate) fn skip_body(src: &[u8], from: usize, imports: bool) -> Option<BodyEn
                 depth -= 1;
             }
             _ => {}
+        }
+    }
+}
+
+/// Bytes a value scan stops at: the starts of what it counts (brackets and braces, `;`, `,`, and
+/// the `.` of `.{` and `.[`), strings, notes, comments and directives.
+static VALUE_STOPS: [bool; 256] = stops(b"(){}[];,.\"@/#");
+
+/// Where the value after a `::` is, when it is one a parse can leave for later.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ValueEnd {
+    /// The byte offsets of the start of the first token and the end of the last.
+    pub start: usize,
+    pub end: usize,
+    /// Whether a newline separates the first token from the `::`.
+    pub newline: bool,
+    /// For an aggregate, whether a newline separates its closing `}` from the token before it.
+    pub close_newline: bool,
+}
+
+/// Steps over blanks and comments from `at` and returns where the next token starts and whether
+/// a line ended on the way.
+fn trivia_end(src: &[u8], mut at: usize) -> (usize, bool) {
+    let mut newline = false;
+
+    for _ in 0..=src.len() {
+        match src.get(at) {
+            Some(b'\n') => {
+                newline = true;
+                at += 1;
+            }
+            Some(&b) if blank(b) => at += 1,
+            Some(0xc2) if src.get(at + 1) == Some(&0xa0) => at += 2,
+            Some(b'/') if src.get(at + 1) == Some(&b'/') => {
+                at = src[at..]
+                    .iter()
+                    .position(|&b| b == b'\n')
+                    .map_or(src.len(), |i| at + i);
+            }
+            Some(b'/') if src.get(at + 1) == Some(&b'*') => {
+                let Some(end) = block_comment_end(src, at) else {
+                    return (at, newline);
+                };
+
+                newline |= src[at..end].contains(&b'\n');
+                at = end;
+            }
+            _ => return (at, newline),
+        }
+    }
+
+    (at, newline)
+}
+
+/// Whether the token that follows the end of an aggregate's body, which starts at or after
+/// `from`, ends the declaration: a `;`, a `}`, a note, the end of the text, or a name or
+/// directive on a later line.
+fn ends_declaration(src: &[u8], from: usize) -> bool {
+    let (at, newline) = trivia_end(src, from);
+
+    match src.get(at) {
+        None | Some(b';' | b'}' | b'@') => true,
+        Some(&b) if is_ident_start(b) => newline,
+        Some(b'#') => {
+            let mut name = at + 1;
+
+            while matches!(src.get(name), Some(b' ' | b'\t')) {
+                name += 1;
+            }
+
+            src.get(name).copied().is_some_and(is_ident_start)
+                && newline
+                && !src[name..].starts_with(b"string")
+        }
+        _ => false,
+    }
+}
+
+/// Finds the end of the value that starts at the first token after `from` (just past a `::`),
+/// without making its tokens: up to the `;` that ends it, or for an `aggregate` (a `struct`,
+/// `union` or `enum`) the `}` that closes its body. It finds what a token scan of the same text
+/// finds, and declines (`None`) wherever that scan would not defer the value or the text is not
+/// one the lexer reads without error:
+///
+/// - a `,` or a note outside brackets, a `{` outside brackets unless the value is an aggregate,
+///   and a here-string;
+/// - a directive in `reject`, anywhere, or in `suffix`, outside brackets;
+/// - an aggregate followed by something other than the end of its declaration.
+pub(crate) fn skip_value(
+    src: &[u8],
+    from: usize,
+    aggregate: bool,
+    reject: &[&str],
+    suffix: &[&str],
+) -> Option<ValueEnd> {
+    let (start, newline) = trivia_end(src, from);
+    let mut scan = Scan::new(src, start);
+    let mut depth = 0usize;
+
+    loop {
+        match scan.next(&VALUE_STOPS)? {
+            Hit::End | Hit::HereString => return None,
+            Hit::Note if depth == 0 => return None,
+            Hit::Note => {}
+            Hit::Directive(name) => {
+                let name = &src[name];
+
+                if reject.iter().any(|r| r.as_bytes() == name)
+                    || (depth == 0 && suffix.iter().any(|r| r.as_bytes() == name))
+                {
+                    return None;
+                }
+            }
+            Hit::Punct {
+                p,
+                at,
+                before,
+                newline: close_newline,
+            } => match p {
+                P::LParen | P::LBracket | P::DotBracket | P::DotBrace => depth += 1,
+                P::LBrace if depth == 0 && !aggregate => return None,
+                P::LBrace => depth += 1,
+                P::RParen | P::RBracket => depth = depth.checked_sub(1)?,
+                P::RBrace => {
+                    depth = depth.checked_sub(1)?;
+
+                    if depth == 0 && aggregate {
+                        return ends_declaration(src, at + 1).then_some(ValueEnd {
+                            start,
+                            end: at + 1,
+                            newline,
+                            close_newline,
+                        });
+                    }
+                }
+                P::Semi if depth == 0 => {
+                    return (before > start).then_some(ValueEnd {
+                        start,
+                        end: before,
+                        newline,
+                        close_newline: false,
+                    });
+                }
+                P::Comma if depth == 0 => return None,
+                _ => {}
+            },
         }
     }
 }

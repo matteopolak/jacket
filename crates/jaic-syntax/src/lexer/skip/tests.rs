@@ -7,7 +7,7 @@ use crate::source::FileId;
 fn body(text: &str) -> Option<BodyEnd> {
     let open = text.find('{').unwrap();
 
-    skip_body(text.as_bytes(), open + 1, false)
+    skip_body(text.as_bytes(), open + 1, &["import"])
 }
 
 fn close_of(text: &str) -> Option<usize> {
@@ -154,7 +154,7 @@ fn a_skip_ends_where_lexing_the_body_ends() {
             let imports = tokens[i..close]
                 .iter()
                 .any(|t| matches!(&t.tok, Tok::Directive(d) if d.as_str() == "import"));
-            let found = skip_body(text.as_bytes(), token.span.end as usize, false);
+            let found = skip_body(text.as_bytes(), token.span.end as usize, &["import"]);
 
             if imports {
                 assert_eq!(found, None, "{} at {}", path.display(), token.span.start);
@@ -181,4 +181,94 @@ fn a_skip_ends_where_lexing_the_body_ends() {
         skipped > 10_000 && declined > 0,
         "{skipped} skipped, {declined} declined"
     );
+}
+
+/// Where the value after the first `::` of `text` ends, as the text between its first and last
+/// token.
+fn value(text: &str, aggregate: bool) -> Option<&str> {
+    let from = text.find("::").unwrap() + 2;
+    let reject = ["program_export", "library", "system_library", "import"];
+    let suffix = [
+        "align",
+        "elsewhere",
+        "no_reset",
+        "deprecated",
+        "program_export",
+        "type_info_none",
+    ];
+    let end = skip_value(text.as_bytes(), from, aggregate, &reject, &suffix)?;
+
+    Some(&text[end.start..end.end])
+}
+
+#[test]
+fn a_value_ends_at_the_semicolon_outside_brackets() {
+    for (text, found) in [
+        ("A :: 1;", "1"),
+        ("A :: 1 + 2 ;", "1 + 2"),
+        ("A :: (1, 2)[0];", "(1, 2)[0]"),
+        ("A :: \";\" ;", "\";\""),
+        ("A :: /* ; */ 3 /* ; */ ;", "3"),
+        ("A :: 3 // ;\n;", "3"),
+        ("A :: .{ 1, 2 };", ".{ 1, 2 }"),
+        (
+            "A :: (x: s32) -> s32 #foreign lib;",
+            "(x: s32) -> s32 #foreign lib",
+        ),
+        ("A ::\n\n  4;", "4"),
+    ] {
+        assert_eq!(value(text, false), Some(found), "{text:?}");
+    }
+}
+
+#[test]
+fn an_aggregate_value_ends_at_its_closing_brace() {
+    for (text, found) in [
+        ("S :: struct { a: s32; }", "struct { a: s32; }"),
+        (
+            "S :: struct { a: [2] s32; b: struct { c: u8; }; }\n",
+            "struct { a: [2] s32; b: struct { c: u8; }; }",
+        ),
+        ("S :: struct { s := \"}\"; } ;", "struct { s := \"}\"; }"),
+        ("E :: enum u8 { A; B; }\nT :: 1;", "enum u8 { A; B; }"),
+        (
+            "S :: struct($T: Type) { a: T; }",
+            "struct($T: Type) { a: T; }",
+        ),
+        ("S :: struct { a: s32; } // done\n", "struct { a: s32; }"),
+    ] {
+        assert_eq!(value(text, true), Some(found), "{text:?}");
+    }
+}
+
+#[test]
+fn a_value_a_token_scan_would_not_defer_is_declined() {
+    for (text, aggregate) in [
+        ("A :: 1, 2;", false),
+        ("A :: f() { }", false),
+        ("A :: 1 @note;", false),
+        ("A :: #library \"c\";", false),
+        ("A :: #import \"Basic\";", false),
+        ("A :: 1 #deprecated;", false),
+        ("A :: #string END\nx\nEND\n;", false),
+        ("A :: ;", false),
+        ("A :: 1", false),
+        ("A :: \"open;", false),
+        ("S :: struct { a: s32; } #no_padding", true),
+        ("S :: struct { a: s32; } + 1;", true),
+        ("S :: struct #modify { return true; } { a: s32; }", true),
+        ("S :: struct { #library \"c\"; }", true),
+        ("S :: struct { a: s32;", true),
+        ("S :: struct { a: s32; } S2 :: 1;", true),
+    ] {
+        assert_eq!(value(text, aggregate), None, "{text:?}");
+    }
+}
+
+#[test]
+fn an_aggregate_followed_by_a_name_on_the_next_line_ends_there() {
+    assert!(value("S :: struct { }\nT :: 1;", true).is_some());
+    assert!(value("S :: struct { }\n#assert 1;", true).is_some());
+    assert!(value("S :: struct { } T :: 1;", true).is_none());
+    assert!(value("S :: struct { } /* \n */ T :: 1;", true).is_some());
 }

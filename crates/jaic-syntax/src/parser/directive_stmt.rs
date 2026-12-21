@@ -240,7 +240,7 @@ impl Parser<'_> {
             && self
                 .feed
                 .as_mut()
-                .is_some_and(|feed| feed.skip_body(&mut self.toks, at, true))
+                .is_some_and(|feed| feed.skip_body(&mut self.toks, at, &[]))
         {
             self.paren_closes.take();
             self.pos = at + 2;

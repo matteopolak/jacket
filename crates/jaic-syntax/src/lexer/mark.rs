@@ -54,7 +54,7 @@ impl Lexer<'_> {
     /// over its body to the matching `}`, which becomes the next token. False, with nothing
     /// changed, when the lexer cannot go back there (no mark, or more than `MARK_DEPTH`
     /// `}` were made after it) or the body does not end where a scan can tell.
-    pub(super) fn skip_body_at(&mut self, tok: usize, imports: bool) -> bool {
+    pub(super) fn skip_body_at(&mut self, tok: usize, reject: &[&str]) -> bool {
         let Some(index) = self.marks.iter().rposition(|m| m.tok == tok) else {
             return false;
         };
@@ -71,7 +71,7 @@ impl Lexer<'_> {
             return false;
         }
 
-        let Some(end) = super::skip::skip_body(self.src, mark.at, imports) else {
+        let Some(end) = super::skip::skip_body(self.src, mark.at, reject) else {
             return false;
         };
 
@@ -92,5 +92,33 @@ impl Lexer<'_> {
         self.track_brace(P::RBrace);
 
         true
+    }
+
+    /// With the `::` just lexed the last token: steps over the value after it, up to the token
+    /// that ends it, which is not made (`skip::skip_value`), or for an aggregate through its `}`,
+    /// which is. `None`, with nothing changed, when
+    /// the last token is not a `::` or the value is not one a scan can find the end of.
+    pub(super) fn skip_value_after_colons(
+        &mut self,
+        aggregate: bool,
+        reject: &[&str],
+        suffix: &[&str],
+    ) -> Option<super::skip::ValueEnd> {
+        if self.out.last().map(|t| &t.tok) != Some(&Tok::Punct(P::ColonColon)) {
+            return None;
+        }
+
+        let end = super::skip::skip_value(self.src, self.at, aggregate, reject, suffix)?;
+
+        self.at = end.end;
+
+        // An aggregate's `}` is the last token of the value, as the token scan has it. The `{`
+        // it closes was not made, so the braces `track_brace` follows are not told of it.
+        if aggregate {
+            self.newline = end.close_newline;
+            self.push(Tok::Punct(P::RBrace), end.end - 1);
+        }
+
+        Some(end)
     }
 }

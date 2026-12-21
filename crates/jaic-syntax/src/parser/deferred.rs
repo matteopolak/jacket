@@ -75,6 +75,18 @@ struct DeferredRange {
 }
 
 impl DeferredRange {
+    /// The text from byte `start` to `end`, whose first token follows a line break when `newline`,
+    /// when `parser`'s parse defers.
+    fn of_text(parser: &Parser<'_>, start: usize, end: usize, newline: bool) -> Option<Self> {
+        Some(Self {
+            source: parser.deferred.clone()?,
+            start: u32::try_from(start).ok()?,
+            end: u32::try_from(end).ok()?,
+            newline,
+            context: ParseContext::of(parser)?,
+        })
+    }
+
     /// Tokens `first` to `last` of the parse `parser`, when that parse defers.
     fn new(parser: &Parser<'_>, first: usize, last: usize) -> Option<Self> {
         Some(Self {
@@ -395,6 +407,77 @@ const DECL_SUFFIX: &[&str] = &[
 ];
 
 impl Parser<'_> {
+    /// Whether this parse defers the value of `decl`, a constant it has read up to the `::`: it
+    /// defers, `decl` declares one plain name at file level, and nothing else reads the value.
+    fn may_defer_value(&self, decl: &Decl) -> bool {
+        self.deferred.is_some()
+            && self.recovery.is_none()
+            && !self.in_code_stmt
+            && self.depth == self.file_level_depth
+            && decl.kind == DeclKind::Const
+            && decl.names.len() == 1
+            && !decl.using
+            && !decl.as_
+            && !decl.backtick
+            && decl.rare.is_none()
+            && self.pending_operator.is_none()
+    }
+
+    /// At the `::` of `decl`, which the lexer stopped after: steps over the value that follows
+    /// in the text, without making its tokens, as [`Parser::defer_value`] does with the tokens,
+    /// and passes the `::` and the value. `None` leaves everything as it was, for `defer_value`
+    /// to look again after the `::` is passed.
+    pub(super) fn defer_value_in_text(&mut self, decl: &Decl) -> Option<DeferredValue> {
+        if !self.may_defer_value(decl)
+            || self.feed.is_none()
+            || self.pos + 1 != self.toks.len()
+            || !self.at(P::ColonColon)
+        {
+            return None;
+        }
+
+        ParseContext::of(self)?;
+
+        let aggregate = self.value_is_aggregate(self.toks[self.pos].span.end as usize);
+        let feed = self.feed.as_mut()?;
+        let end = feed.skip_value(&mut self.toks, aggregate, READ_AT_LOAD, DECL_SUFFIX)?;
+        let range = DeferredRange::of_text(self, end.start, end.end, end.newline)?;
+
+        self.paren_closes.take();
+
+        // The `::`, and an aggregate's closing `}`, are the value's own: the parse goes on after.
+        self.bump();
+
+        if aggregate {
+            self.bump();
+        }
+
+        Some(DeferredValue {
+            range,
+            defer_inner: false,
+            parsed: OnceLock::new(),
+        })
+    }
+
+    /// Whether the first word at or after byte `from` starts the value of a `struct`, `union` or
+    /// `enum`.
+    fn value_is_aggregate(&self, from: usize) -> bool {
+        let rest = &self.src.as_bytes()[from.min(self.src.len())..];
+        let at = rest
+            .iter()
+            .position(|b| !b.is_ascii_whitespace())
+            .unwrap_or(rest.len());
+        let word = rest[at..]
+            .iter()
+            .take_while(|&&b| b.is_ascii_alphanumeric() || b == b'_')
+            .count();
+
+        matches!(
+            &rest[at..at + word],
+            b"struct" | b"union" | b"enum" | b"enum_flags"
+        )
+    }
+
     /// At the `{` of a procedure body: step over it to its matching `}` and return it deferred,
     /// when this parse defers bodies and nothing at load time needs this one. A body that
     /// `#import`s is parsed now, since its imports join the module's when the file loads.
@@ -416,7 +499,7 @@ impl Parser<'_> {
             let skipped = self
                 .feed
                 .as_mut()
-                .is_some_and(|feed| feed.skip_body(&mut self.toks, open, false));
+                .is_some_and(|feed| feed.skip_body(&mut self.toks, open, &["import"]));
 
             if skipped {
                 self.paren_closes.take();
@@ -477,28 +560,12 @@ impl Parser<'_> {
     /// procedure's is deferred by itself), several values, a here-string, or a token
     /// `parse_decl_suffix` would read.
     pub(super) fn defer_value(&mut self, decl: &Decl) -> Option<DeferredValue> {
-        self.deferred.as_ref()?;
-
-        if self.recovery.is_some()
-            || self.in_code_stmt
-            || self.depth != self.file_level_depth
-            || decl.kind != DeclKind::Const
-            || decl.names.len() != 1
-            || decl.using
-            || decl.as_
-            || decl.backtick
-            || decl.rare.is_some()
-            || self.pending_operator.is_some()
-        {
+        if !self.may_defer_value(decl) {
             return None;
         }
 
         let first = self.pos;
-        let aggregate = match self.kw() {
-            Some("struct" | "union") => return None,
-            Some("enum" | "enum_flags") => true,
-            _ => false,
-        };
+        let aggregate = matches!(self.kw(), Some("struct" | "union" | "enum" | "enum_flags"));
         let mut depth = 0usize;
         let mut last = None;
 

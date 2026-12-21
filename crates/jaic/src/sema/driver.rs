@@ -563,6 +563,9 @@ impl Compiler {
             }
         }
 
+        // Types used while checking the last bodies may have unparked layout checks.
+        self.run_top_level()?;
+
         // Root workspace setters may have changed target initialization options
         // while settling or lowering. Update the private target data last.
         self.finalize_runtime_configuration()
@@ -838,7 +841,12 @@ impl Compiler {
             else {
                 continue;
             };
-            // The parser leaves no struct value for later.
+            // A library file's parse leaves the value for later; it is read now.
+            let (scope, span) = (e.scope, e.span);
+            let decl = decl.clone();
+
+            self.parse_decl_value(scope, &decl)?;
+
             let is_plain_struct = decl.kind == ast::DeclKind::Const
                 && matches!(
                     decl.value.get_parsed().map(|v| &v.kind),
@@ -848,8 +856,6 @@ impl Compiler {
             if !is_plain_struct {
                 continue;
             }
-
-            let span = e.span;
 
             if let Resolved::Const {
                 value: Value::Type(t),

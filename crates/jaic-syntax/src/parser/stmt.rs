@@ -421,7 +421,10 @@ impl Parser<'_> {
                     Some(d) => depth = d,
                     None => return false,
                 },
-                Tok::Punct(P::Semi | P::LBrace | P::RBrace | P::Colon) if depth == 0 => {
+                // A `::` ends the look too: a tag is an expression, which holds none.
+                Tok::Punct(P::Semi | P::LBrace | P::RBrace | P::Colon | P::ColonColon)
+                    if depth == 0 =>
+                {
                     return false;
                 }
                 Tok::Punct(P::Comma) if depth == 0 => {

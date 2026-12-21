@@ -410,13 +410,41 @@ impl<'a> LazyLexer<'a> {
         std::mem::swap(&mut self.lexer.lits, lits);
     }
 
-    /// At the `{` that is `toks[open]`: drops the tokens after it and steps over the body to
-    /// its matching `}`, which becomes `toks[open + 1]`. False, with nothing changed, when the
-    /// body is one the lexer reads itself (`skip::skip_body`) or the lexer cannot go back.
-    pub(crate) fn skip_body(&mut self, toks: &mut Vec<Token>, open: usize, imports: bool) -> bool {
+    /// With the `::` that is the last of `toks` just made (the lexer stops after one, see
+    /// `Lexer::run_to`): steps over the value after it without making its tokens, up to the token
+    /// that ends it. `None`, with nothing changed, when the value is not one a scan can find the
+    /// end of (`skip::skip_value`) or the lexer has gone past the `::`.
+    pub(crate) fn skip_value(
+        &mut self,
+        toks: &mut Vec<Token>,
+        aggregate: bool,
+        reject: &[&str],
+        suffix: &[&str],
+    ) -> Option<super::skip::ValueEnd> {
         std::mem::swap(&mut self.lexer.out, toks);
 
-        let skipped = self.lexer.skip_body_at(open, imports);
+        let end = self
+            .lexer
+            .skip_value_after_colons(aggregate, reject, suffix);
+
+        std::mem::swap(&mut self.lexer.out, toks);
+
+        end
+    }
+
+    /// At the `{` that is `toks[open]`: drops the tokens after it and steps over the body to
+    /// its matching `}`, which becomes `toks[open + 1]`. False, with nothing changed, when the
+    /// body is one the lexer reads itself (`skip::skip_body`), holds a directive in `reject`, or the
+    /// lexer cannot go back.
+    pub(crate) fn skip_body(
+        &mut self,
+        toks: &mut Vec<Token>,
+        open: usize,
+        reject: &[&str],
+    ) -> bool {
+        std::mem::swap(&mut self.lexer.out, toks);
+
+        let skipped = self.lexer.skip_body_at(open, reject);
 
         std::mem::swap(&mut self.lexer.out, toks);
 

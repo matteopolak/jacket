@@ -192,7 +192,11 @@ fn values_read_when_the_file_loads_are_parsed_with_it() {
         .map(|d| d.names[0].name.as_str())
         .collect();
 
-    assert_eq!(pending, ["Q"], "only `Q` is plain");
+    assert_eq!(
+        pending,
+        ["S", "U", "Q"],
+        "`S`, `U` and `Q` are plain; the rest are read at load or have more after the body"
+    );
 }
 
 #[test]
@@ -638,4 +642,49 @@ fn a_range_of_declarations_is_read_as_each_of_them() {
     let half: Arc<str> = "a :: 1;\nf :: (x: s64) -> s64 { return".into();
 
     assert!(crate::parser::parse_stmts_range(FileId(1), &half, 0..half.len()).is_err());
+}
+
+/// What `StmtKind::Decl` statements of `src` read as, with each value's pending state.
+fn pending_names(src: &str) -> Vec<(String, bool)> {
+    let file = parse_file_for_target(FileId(0), &src.into(), TARGET).expect("parses");
+
+    decls(&file)
+        .iter()
+        .map(|d| (d.names[0].name.as_str().to_string(), d.value.is_pending()))
+        .collect()
+}
+
+#[test]
+fn a_value_stepped_over_in_the_text_reads_as_one_parsed_from_tokens() {
+    let src = concat!(
+        "// first\nA :: 1 + 2;\n",
+        "S :: struct {\n    a: s32; // }\n    b: *u8;\n}\n",
+        "E :: enum u8 { X; Y; }\n",
+        "f :: (a: s32, b: s32) -> s32 #foreign lib;\n",
+        "T :: struct #modify { return true; } { c: s32; }\n",
+        "U :: union { d: s32; e: float32; } // trailing\n",
+        "B :: 5;\n",
+    );
+    let (names, state): (Vec<_>, Vec<_>) = pending_names(src).into_iter().unzip();
+
+    assert_eq!(names, ["A", "S", "E", "f", "T", "U", "B"]);
+    // `T` has more than a body before its fields, so it is parsed now.
+    assert_eq!(state, [true, true, true, true, false, true, true]);
+
+    let full = parse_library_file(FileId(1), &src.into(), TARGET, false).expect("parses");
+    let lazy = parse_library_file(FileId(1), &src.into(), TARGET, true).expect("parses");
+
+    assert!(shape(&full) == shape(&lazy), "the same tree either way");
+}
+
+#[test]
+fn the_token_after_a_stepped_over_aggregate_starts_the_next_statement() {
+    let src = "S :: struct { a: s32; }\nT :: 1;\nU :: struct { b: s32; } V :: 2;\n";
+    let lazy = parse_library_file(FileId(1), &src.into(), TARGET, true);
+
+    // `V` follows `U`'s body on its line: not a statement of its own, as in a full parse.
+    assert_eq!(
+        lazy.is_err(),
+        parse_library_file(FileId(1), &src.into(), TARGET, false).is_err()
+    );
 }

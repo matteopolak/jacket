@@ -8,6 +8,60 @@ use crate::sema::{Arc, Compiler, EntityId, Result, ScopeId, Sym, ast, err, lower
 use crate::sema::{MODULE_ASM_NOTE, SECTION_NOTE};
 
 impl Compiler {
+    /// The type `assert` measures, when the assert is one of the standard library's layout checks
+    /// (`size_of(T) == 8`, `align_of(T) == 8`, `offset_of(T, "a") == 0`, `offset_of(T.a) == 0`) and
+    /// need not run until that type is used: the bindings write thousands, each laying out a
+    /// struct the program may never name. The check then runs when the declaration of `T` in the
+    /// file is resolved (`Compiler::unpark_layout_asserts`), so a program that uses the type gets
+    /// the same error as before. All of them still run under `dead_code_elimination = .NONE`, with
+    /// the editor attached, and for a program whose code is exported to compile-time code.
+    fn parks_layout_assert(&self, assert: &ast::AssertStmt) -> Option<Sym> {
+        let ast::ExprKind::Binary(ast::BinOp::Eq, lhs, rhs) = &assert.cond.kind else {
+            return None;
+        };
+        let (
+            ast::ExprKind::Call {
+                callee,
+                args,
+                ..
+            },
+            ast::ExprKind::Int(..),
+        ) = (&lhs.kind, &rhs.kind)
+        else {
+            return None;
+        };
+        let ast::ExprKind::Ident(function) = &callee.kind else {
+            return None;
+        };
+
+        if !matches!(function.as_str(), "size_of" | "align_of" | "offset_of")
+            || args.is_empty()
+            || self.ed.is_live()
+            || self.options.dead_code() == crate::sema::DeadCode::None
+            || self.src.sources.may_export_typed_code()
+            || !self.is_library_file(assert.cond.span.file)
+        {
+            return None;
+        }
+
+        match &args[0].value.kind {
+            ast::ExprKind::Ident(name) => Some(*name),
+            ast::ExprKind::Member(base, _) => match &base.kind {
+                ast::ExprKind::Ident(name) => Some(*name),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The layout checks parked for `name` in `file_scope` become the compile's own: the name was
+    /// just resolved.
+    pub(in crate::sema) fn unpark_layout_asserts(&mut self, file_scope: ScopeId, name: Sym) {
+        if let Some(asserts) = self.ct.parked_asserts.remove(&(file_scope, name)) {
+            self.ct.asserts.extend(asserts);
+        }
+    }
+
     /// An error for an `#add_context` that declares a member an earlier one already declared,
     /// at the later declaration with a note at the first.
     fn reject_repeated_context_member(&self, decl: &ast::Decl) -> Result<()> {
@@ -674,7 +728,15 @@ impl Compiler {
                 );
             }
             ast::StmtKind::Run(expr) => self.ct.top_level_runs.push(((**expr).clone(), file_scope)),
-            ast::StmtKind::Assert(assert) => self.ct.asserts.push((assert.clone(), file_scope)),
+            ast::StmtKind::Assert(assert) => match self.parks_layout_assert(assert) {
+                Some(name) => self
+                    .ct
+                    .parked_asserts
+                    .entry((file_scope, name))
+                    .or_default()
+                    .push((assert.clone(), file_scope)),
+                None => self.ct.asserts.push((assert.clone(), file_scope)),
+            },
             ast::StmtKind::AddContext(decl) => {
                 self.reject_repeated_context_member(decl)?;
                 self.ns.add_contexts.push((decl.clone(), file_scope));

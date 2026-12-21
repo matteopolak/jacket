@@ -35,6 +35,10 @@ pub struct CompileTime {
     pub top_level_runs: Vec<(ast::Expr, ScopeId)>,
     /// Top-level `#assert`s.
     pub asserts: Vec<TopLevelAssert>,
+    /// The layout `#assert`s of library files that wait for the type they measure, by the file
+    /// scope and the name of that type (`Compiler::parks_layout_assert`). They join `asserts` when
+    /// the declaration of the name is resolved.
+    pub(crate) parked_asserts: HashMap<(ScopeId, crate::intern::Sym), Vec<TopLevelAssert>>,
     /// How many of `top_level_runs`/`asserts` already executed.
     pub(crate) runs_done: usize,
     pub(crate) asserts_done: usize,
@@ -63,6 +67,7 @@ impl CompileTime {
             traps: 0,
             top_level_runs: Vec::default(),
             asserts: Vec::default(),
+            parked_asserts: HashMap::default(),
             runs_done: 0,
             asserts_done: 0,
             frozen: HashMap::default(),

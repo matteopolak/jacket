@@ -180,6 +180,8 @@ mod lexicon_json;
 mod libc_stand_in_bounds;
 #[path = "library_bodies.rs"]
 mod library_bodies;
+#[path = "library_layout_asserts.rs"]
+mod library_layout_asserts;
 #[path = "library_phases.rs"]
 mod library_phases;
 #[path = "literals.rs"]

@@ -643,8 +643,9 @@ impl<'a> Parser<'a> {
     // -- token access -----------------------------------------------------
 
     /// Makes the tokens through `pos + LOOKAHEAD` when this parse lexes as it goes, stopping
-    /// after a `{` that has not been passed: whether to step over its body is for
-    /// `defer_body` to say, and a token read past it has to ask (`reach`).
+    /// after a `{` or `::` that has not been passed: whether to step over the body or value after
+    /// it is for `defer_body` and `defer_value_in_text` to say, and a token read past it has to
+    /// ask (`reach`).
     #[inline]
     fn fill_ahead(&mut self) {
         let Some(feed) = self.feed.as_mut() else {
@@ -654,7 +655,7 @@ impl<'a> Parser<'a> {
         if self
             .toks
             .last()
-            .is_some_and(|t| t.tok == Tok::Punct(P::LBrace))
+            .is_some_and(|t| matches!(t.tok, Tok::Punct(P::LBrace | P::ColonColon)))
             && !feed.done()
         {
             return;

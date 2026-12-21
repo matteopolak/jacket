@@ -387,11 +387,13 @@ impl<'a> Lexer<'a> {
                 return Ok(true);
             }
 
+            // After a `{` the parser may step over the body, and after a `::` over the value
+            // (`LazyLexer::skip_value`); the tokens of neither are made before it says.
             if (pause || self.out.len() >= want)
-                && self
-                    .out
-                    .last()
-                    .is_some_and(|t| t.tok == Tok::Punct(P::LBrace))
+                && self.out.last().is_some_and(|t| {
+                    t.tok == Tok::Punct(P::LBrace)
+                        || (self.lazy && t.tok == Tok::Punct(P::ColonColon))
+                })
             {
                 return Ok(false);
             }

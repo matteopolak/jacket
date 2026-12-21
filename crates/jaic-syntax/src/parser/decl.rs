@@ -69,18 +69,24 @@ impl Parser<'_> {
                 _ => i += 1,
             }
 
-            self.ensure(i + 1);
+            self.ensure(i);
 
-            match (self.tok_at(i), self.tok_at(i + 1)) {
-                (Tok::Punct(P::Eq), Tok::Punct(P::Comma | P::ColonEq)) => {
-                    assigned_marker = true;
-                    i += 1;
+            // Nothing after a `::` is read: the lexer stops there, for the parse to step over a
+            // value in the text.
+            if matches!(self.tok_at(i), Tok::Punct(P::Eq | P::Colon)) {
+                self.ensure(i + 1);
+
+                match (self.tok_at(i), self.tok_at(i + 1)) {
+                    (Tok::Punct(P::Eq), Tok::Punct(P::Comma | P::ColonEq)) => {
+                        assigned_marker = true;
+                        i += 1;
+                    }
+                    (Tok::Punct(P::Colon), Tok::Punct(P::Comma)) => {
+                        declared_marker = true;
+                        i += 1;
+                    }
+                    _ => {}
                 }
-                (Tok::Punct(P::Colon), Tok::Punct(P::Comma)) => {
-                    declared_marker = true;
-                    i += 1;
-                }
-                _ => {}
             }
 
             if !matches!(self.tok_at(i), Tok::Punct(P::Comma)) {
@@ -104,7 +110,11 @@ impl Parser<'_> {
         let mut i = n + 1;
 
         loop {
-            self.ensure(i + 1);
+            self.ensure(i);
+
+            if matches!(self.tok_at(i), Tok::Punct(P::Dot)) {
+                self.ensure(i + 1);
+            }
 
             match self.tok_at(i) {
                 Tok::Punct(P::Dot) if matches!(self.tok_at(i + 1), Tok::Ident(_)) => i += 2,
@@ -305,16 +315,21 @@ impl Parser<'_> {
 
         match self.tok() {
             Tok::Punct(P::ColonColon) => {
-                self.bump();
                 decl.kind = DeclKind::Const;
 
-                if self.at_directive("import") {
-                    return self.parse_import(decl.names.first().copied(), start);
-                }
+                if let Some(value) = self.defer_value_in_text(&decl) {
+                    decl.value = DeclValue::deferred(value);
+                } else {
+                    self.bump();
 
-                match self.defer_value(&decl) {
-                    Some(value) => decl.value = DeclValue::deferred(value),
-                    None => self.parse_decl_values(&mut decl)?,
+                    if self.at_directive("import") {
+                        return self.parse_import(decl.names.first().copied(), start);
+                    }
+
+                    match self.defer_value(&decl) {
+                        Some(value) => decl.value = DeclValue::deferred(value),
+                        None => self.parse_decl_values(&mut decl)?,
+                    }
                 }
             }
             Tok::Punct(P::ColonEq) => {
@@ -330,6 +345,14 @@ impl Parser<'_> {
 
         self.parse_decl_suffix(&mut decl)?;
         decl.span = start.to(self.prev_span());
+
+        // A value stepped over in the text has no tokens of its own to end the span.
+        if let Some(value) = decl.value.span()
+            && value.end > decl.span.end
+        {
+            decl.span.end = value.end;
+        }
+
         decl.trim_rare();
         let span = decl.span;
         Ok(stmt(StmtKind::Decl(Arc::new(decl)), span))
