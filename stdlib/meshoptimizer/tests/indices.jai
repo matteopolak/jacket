@@ -7,6 +7,9 @@
 #import "Sort";
 #import "meshoptimizer";
 
+// The C `size_t`, which is 32 bits on a 32-bit target.
+Size :: type_of(meshopt_Stream.size);
+
 GRID :: 12;
 
 Vertex :: struct {
@@ -68,7 +71,7 @@ triangle_keys :: (indices: [] u32) -> [] u64 {
 
 main :: () {
     soup := make_soup();
-    index_count := cast(u64) soup.count;
+    index_count := cast(Size) soup.count;
 
     assert(index_count == GRID * GRID * 6);
 
@@ -150,7 +153,7 @@ main :: () {
 
     // Index buffer codec.
     encoded := NewArray(cast(s64) meshopt_encodeIndexBufferBound(index_count, unique), u8);
-    encoded_size := meshopt_encodeIndexBuffer(encoded.data, cast(u64) encoded.count, optimized.data, index_count);
+    encoded_size := meshopt_encodeIndexBuffer(encoded.data, cast(Size) encoded.count, optimized.data, index_count);
 
     assert(encoded_size > 0 && encoded_size < index_count * 4 / 2, "% bytes for % indices", encoded_size, index_count);
     decoded := NewArray(soup.count, u32);
@@ -168,7 +171,7 @@ main :: () {
 
     // Vertex buffer codec.
     vencoded := NewArray(cast(s64) meshopt_encodeVertexBufferBound(unique, size_of(Vertex)), u8);
-    vsize := meshopt_encodeVertexBuffer(vencoded.data, cast(u64) vencoded.count, vertices.data, unique, size_of(Vertex));
+    vsize := meshopt_encodeVertexBuffer(vencoded.data, cast(Size) vencoded.count, vertices.data, unique, size_of(Vertex));
 
     assert(vsize > 0 && vsize < unique * size_of(Vertex), "% bytes for % vertices", vsize, unique);
     vdecoded := NewArray(cast(s64) unique, Vertex);

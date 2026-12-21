@@ -7,7 +7,13 @@
 
 #assert OS == .WINDOWS || OS == .LINUX || OS == .MACOS, "SDL requires its documented native platform";
 
-#load "declarations.jai";
+// The records follow the width of a pointer, so Linux loads the declarations read for each of its CPUs, and the other systems
+// the file read for the host.
+#if OS == .LINUX {
+    #load "declarations/linux.jai";
+} else {
+    #load "declarations.jai";
+}
 
 // The window handles of SDL_GetWindowWMInfo are those of the windowing system the program runs on.
 #if OS == .WINDOWS {

@@ -11,13 +11,16 @@
 #import "Extensions/System";
 #import "pl_mpeg";
 
+// The C `size_t`, which is 32 bits on a 32-bit target.
+Size :: type_of(plm_packet_t.length);
+
 main :: () {
     data, found := read_entire_file(tprint("%/pl_mpeg-conformance/full_pel.m1v", output_directory()));
 
     assert(found, "no clip: fetch it with `python3 tools/portable/build_portable.py data`");
 
     // The decoder reads the bytes in place, so they stay allocated until it is destroyed.
-    buffer := plm_buffer_create_with_memory(data.data, cast(u64) data.count, 0);
+    buffer := plm_buffer_create_with_memory(data.data, cast(Size) data.count, 0);
     video := plm_video_create_with_buffer(buffer, 1);
 
     assert(plm_video_has_header(video) != 0, "the clip has a sequence header");

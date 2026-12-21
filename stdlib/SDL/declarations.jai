@@ -18168,6 +18168,15 @@ SDL_AtomicDecRef :: inline (a: *SDL_atomic_t) -> bool {
     return SDL_AtomicAdd(a, -1) == 1;
 }
 
+// Private error reporting function - used internally.
+SDL_OutOfMemory :: inline () -> s32 {
+    return SDL_Error(0);
+}
+
+SDL_Unsupported :: inline () -> s32 {
+    return SDL_Error(4);
+}
+
 SDL_mutexP :: inline (m: *SDL_mutex) -> s32 {
     return SDL_LockMutex(m);
 }

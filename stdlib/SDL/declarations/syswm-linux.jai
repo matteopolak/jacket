@@ -10,22 +10,68 @@
 
 #scope_export
 
-// The custom window manager information structure.
-//
-// When this structure is returned, it holds information about which low level system it is using,
-// and will be one of [SDL_SYSWM_TYPE].
-SDL_SysWMinfo :: struct {
-    version: SDL_version #align 8;
-    subsystem: SDL_SYSWM_TYPE;
-    info: union {
-        x11: struct {
-            display: *Display #align 8; // The X11 display
-            window: Window; // The X11 window
-        } #align 8;
-        // Make sure this union is always 64 bytes (8 64-bit pointers). Be careful not to overflow this if
-        // you add a new target!
-        dummy: [64] Uint8;
-    };
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    // The custom window manager information structure.
+    //
+    // When this structure is returned, it holds information about which low level system it is using,
+    // and will be one of [SDL_SYSWM_TYPE].
+    SDL_SysWMinfo :: struct {
+        version: SDL_version #align 4;
+        subsystem: SDL_SYSWM_TYPE;
+        info: union {
+            x11: struct {
+                display: *Display #align 4; // The X11 display
+                window: Window; // The X11 window
+            } #align 4;
+            // Make sure this union is always 64 bytes (8 64-bit pointers). Be careful not to overflow this if
+            // you add a new target!
+            dummy: [64] Uint8;
+        };
+    }
+
+    // The custom event structure.
+    SDL_SysWMmsg :: struct {
+        version: SDL_version #align 4;
+        subsystem: SDL_SYSWM_TYPE;
+        msg: union {
+            x11: struct {
+                event: XEvent #align 4;
+            } #align 4;
+            // Can't have an empty union
+            dummy: s32;
+        };
+    }
+} else {
+    // The custom window manager information structure.
+    //
+    // When this structure is returned, it holds information about which low level system it is using,
+    // and will be one of [SDL_SYSWM_TYPE].
+    SDL_SysWMinfo :: struct {
+        version: SDL_version #align 8;
+        subsystem: SDL_SYSWM_TYPE;
+        info: union {
+            x11: struct {
+                display: *Display #align 8; // The X11 display
+                window: Window; // The X11 window
+            } #align 8;
+            // Make sure this union is always 64 bytes (8 64-bit pointers). Be careful not to overflow this if
+            // you add a new target!
+            dummy: [64] Uint8;
+        };
+    }
+
+    // The custom event structure.
+    SDL_SysWMmsg :: struct {
+        version: SDL_version #align 8;
+        subsystem: SDL_SYSWM_TYPE;
+        msg: union {
+            x11: struct {
+                event: XEvent #align 8;
+            } #align 8;
+            // Can't have an empty union
+            dummy: s32;
+        };
+    }
 }
 
 // These are the various supported windowing subsystems
@@ -78,19 +124,6 @@ SDL_SYSWM_HAIKU :: 12;
 SDL_SYSWM_KMSDRM :: 13;
 SDL_SYSWM_RISCOS :: 14;
 
-// The custom event structure.
-SDL_SysWMmsg :: struct {
-    version: SDL_version #align 8;
-    subsystem: SDL_SYSWM_TYPE;
-    msg: union {
-        x11: struct {
-            event: XEvent #align 8;
-        } #align 8;
-        // Can't have an empty union
-        dummy: s32;
-    };
-}
-
 // Get driver-specific information about a window.
 //
 // You must include SDL_syswm.h for the declaration of [SDL_SysWMinfo].
@@ -111,12 +144,20 @@ SDL_GetWindowWMInfo :: (window: *SDL_Window, info: *SDL_SysWMinfo) -> SDL_bool #
 
 #scope_file
 #assert(size_of(SDL_SysWMinfo) == 72);
-#assert(align_of(SDL_SysWMinfo) == 8);
+
+#if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
+    #assert(align_of(SDL_SysWMinfo) == 4);
+    #assert(size_of(SDL_SysWMmsg) == 104);
+    #assert(align_of(SDL_SysWMmsg) == 4);
+} else {
+    #assert(align_of(SDL_SysWMinfo) == 8);
+    #assert(size_of(SDL_SysWMmsg) == 200);
+    #assert(align_of(SDL_SysWMmsg) == 8);
+}
+
 #assert(offset_of(SDL_SysWMinfo, "version") == 0);
 #assert(offset_of(SDL_SysWMinfo, "subsystem") == 4);
 #assert(offset_of(SDL_SysWMinfo, "info") == 8);
-#assert(size_of(SDL_SysWMmsg) == 200);
-#assert(align_of(SDL_SysWMmsg) == 8);
 #assert(offset_of(SDL_SysWMmsg, "version") == 0);
 #assert(offset_of(SDL_SysWMmsg, "subsystem") == 4);
 #assert(offset_of(SDL_SysWMmsg, "msg") == 8);

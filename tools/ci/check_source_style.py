@@ -67,6 +67,7 @@ HOST_PATH_ALLOWED = {
     "stdlib/Extensions/Postgres/tests/managed.jai": "per-OS cache folder for fake homes",
     "stdlib/Extensions/SDL3/declarations.jai": "SDL's own documentation comments show example home folders",
     "stdlib/SDL/declarations.jai": "SDL's own documentation comments show example home folders",
+    "stdlib/SDL/declarations/linux.jai": "SDL's own documentation comments show example home folders",
     "stdlib/macOS/declarations.jai": "the SDK's own documentation comments show example volume paths",
     "tools/bench/test_compare_cmd.py": "sample `ps` output",
     "tools/bench/test_workloads.py": "a Windows-style symlink target",

@@ -68,16 +68,16 @@ def macos_target(cpu='arm64'):
 # headers, defines and libraries of a module are in generate.jai, which names a header by its pin: `lz4/lib/lz4.h`.
 MODULES = {
     'rpmalloc': ['rpmalloc'],
-    'lz4': ['lz4'],
+    'lz4': ['lz4', 'debian_sysroot'],
     'xxHash': ['xxhash070'],
     'mbedtls': ['mbedtls'],
     'stb_image': ['stb', 'debian_sysroot'],
     'stb_image_resize': ['stb'],
     'stb_image_write': ['stb'],
-    'stb_vorbis': ['stb'],
-    'pl_mpeg': ['pl_mpeg'],
-    'meshoptimizer': ['meshoptimizer'],
-    'MojoShader': ['mojoshader'],
+    'stb_vorbis': ['stb', 'debian_sysroot'],
+    'pl_mpeg': ['pl_mpeg', 'debian_sysroot'],
+    'meshoptimizer': ['meshoptimizer', 'debian_sysroot'],
+    'MojoShader': ['mojoshader', 'debian_sysroot'],
     'freetype': ['freetype', 'debian_sysroot'],
     'harfbuzz': ['harfbuzz'],
     'dxgi': ['mingw_w64'],
@@ -87,7 +87,7 @@ MODULES = {
     'd3d_compiler': ['mingw_w64'],
     'd3d11': ['mingw_w64'],
     'd3d12': ['mingw_w64'],
-    'SDL': ['sdl2-runtime-headers'],
+    'SDL': ['sdl2-runtime-headers', 'debian_sysroot'],
     'SDL_syswm': ['sdl2-runtime-headers', 'x11', 'xorgproto',
                   'mingw_w64', 'debian_sysroot'],
     'X11': ['x11', 'xorgproto', 'libglvnd', 'opengl_registry', 'egl_registry', 'debian_sysroot'],
@@ -149,7 +149,16 @@ CPU_CONDITIONS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHIT
 # Modules read once for each CPU, written as one file with each difference in an `#if CPU` block, so what the CPUs
 # share is stored once (`merge_systems.fold`): `declarations/linux-x64.jai`, `-arm64.jai` and the rest of X11 become
 # `declarations/linux.jai`. A module that is read for a CPU and has no difference gets the text itself.
-CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime'}
+# Bindings of C libraries whose records follow the width of a pointer or of `size_t`. Each is read for the host (`declarations.jai`),
+# for every Linux CPU (`declarations/linux.jai`) and for WebAssembly's memory (`declarations/wasm.jai`), so the 32-bit
+# targets have layouts of their own.
+LAYOUT_MODULES = {'lz4', 'stb_vorbis', 'pl_mpeg', 'meshoptimizer', 'MojoShader', 'SDL'}
+
+# SDL_config.h would include the configure script's output, which a header pin lacks: the C library headers `SDL_stdinc.h`
+# needs are named here instead. SDL has no WebAssembly build.
+SDL_LINUX_DEFINES = ['-DSDL_config_h_', '-DHAVE_STDINT_H=1', '-DHAVE_STDLIB_H=1', '-DHAVE_STDIO_H=1', '-DHAVE_STRING_H=1']
+
+CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', *LAYOUT_MODULES}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -236,9 +245,9 @@ LINUX_CPUS = {
 
 # Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `X11` has
 # no other file; `Curl`, `freetype`, `Vulkan`, `ImGui` and `nvidia_aftermath` keep `declarations.jai` for the Mac, which only a Mac writes.
-HOST_AND_LINUX = {'Curl', 'freetype', 'stb_image', 'Vulkan', 'ImGui', 'nvidia_aftermath'}
+HOST_AND_LINUX = {'Curl', 'freetype', 'stb_image', 'Vulkan', 'ImGui', 'nvidia_aftermath', *LAYOUT_MODULES}
 LINUX_MODULES = {'POSIX_linux': 'POSIX', 'Curl': 'Curl', 'freetype': 'freetype', 'stb_image': 'stb_image', 'Vulkan': 'Vulkan', 'ImGui': 'ImGui',
-                 'nvidia_aftermath': 'nvidia_aftermath', 'X11': 'X11'}
+                 'nvidia_aftermath': 'nvidia_aftermath', 'X11': 'X11', **{name: name for name in LAYOUT_MODULES}}
 
 # Modules with a WebAssembly file, `declarations/wasm.jai`, and the library of tools/bindings/sources.json they bind.
 # Their headers are read for each memory width as `build_native_libs.py` compiles the library for it: freestanding,
@@ -935,8 +944,18 @@ def main():
                 for cpu, (triple, multiarch, defines) in LINUX_CPUS.items():
                     root = debian_sysroot(source, cpu, multiarch)
                     outputs.append((f'declarations/linux-{cpu}.jai', 'Operating_System_Tag.LINUX',
-                                    [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines]))
+                                    [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines,
+                                     *(SDL_LINUX_DEFINES if module == 'SDL' else [])]))
                     sysroots[f'declarations/linux-{cpu}.jai'] = root
+            if module in LAYOUT_MODULES and module != 'SDL':
+                # The headers name no WebAssembly C library, and nothing the layouts use comes from the C library headers
+                # but `size_t` and the fixed-width integers, which the target gives: the 32-bit x86 ones stand in, as for WebGPU.
+                multiarch = LINUX_CPUS['x86'][1]
+                root = debian_sysroot(MANIFEST.pin('debian_sysroot'), 'x86', multiarch)
+                for cpu in ('wasm32', 'wasm64'):
+                    outputs.append((f'declarations/wasm-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-unknown', '-nostdlibinc', f'-isystem{root / "usr/include"}',
+                                                                          f'-isystem{root / "usr/include" / multiarch}']))
+                    sysroots[f'declarations/wasm-{cpu}.jai'] = root
             if module == 'WebGPU':
                 # The layout of the header's records follows the pointer width and that of `size_t`, so it is read
                 # for each CPU the stdlib has a Linux file for, and for WebAssembly's 32-bit memory.
@@ -980,21 +999,19 @@ def main():
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}']))
                     sysroots[f'declarations/android-{cpu}.jai'] = root
             if module == 'SDL_syswm':
-                # SDL_SysWMinfo holds the handles of the windowing system the header is read for: a file per system.
+                # SDL_SysWMinfo holds the handles of the windowing system the header is read for: a file per system, and
+                # for Linux one for every CPU, since the handles are as wide as a pointer.
                 folder = 'SDL'
                 source = MANIFEST.pin('debian_sysroot')
-                triple, multiarch, defines = LINUX_CPUS['x64']
-                root = debian_sysroot(source, 'x64', multiarch)
                 outputs = [('declarations/syswm-macos.jai', 'OS', SYSWM_MACOS_ARGUMENTS),
-                           ('declarations/syswm-linux.jai', 'Operating_System_Tag.LINUX',
-                            [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', '-DSDL_VIDEO_DRIVER_X11',
-                             # SDL_config.h would include the configure script's output, which a header pin lacks:
-                             # the C library headers SDL_stdinc.h needs are named here instead.
-                             '-DSDL_config_h_', '-DHAVE_STDINT_H=1', '-DHAVE_STDLIB_H=1', '-DHAVE_STDIO_H=1',
-                             '-DHAVE_STRING_H=1']),
                            ('declarations/syswm-windows.jai', 'Operating_System_Tag.WINDOWS',
                             [*windows, '-DSDL_VIDEO_DRIVER_WINDOWS'])]
-                sysroots['declarations/syswm-linux.jai'] = root
+                for cpu, (triple, multiarch, defines) in LINUX_CPUS.items():
+                    root = debian_sysroot(source, cpu, multiarch)
+                    outputs.append((f'declarations/syswm-linux-{cpu}.jai', 'Operating_System_Tag.LINUX',
+                                    [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines,
+                                     '-DSDL_VIDEO_DRIVER_X11', *SDL_LINUX_DEFINES]))
+                    sysroots[f'declarations/syswm-linux-{cpu}.jai'] = root
             if module == 'mbedtls':
                 folder = 'internal/bindings/mbedtls'
                 outputs = [('module.jai', 'OS', [macos_target()] if sys.platform == 'darwin' else [])]

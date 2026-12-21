@@ -717,6 +717,19 @@ jobs:
           cd stdlib
           # `env` is the runner: jacket test refuses a target that is not the machine's without one, and the kernel starts the program.
           bash ../tools/ci/cross_roots.sh ../tools/dev/i686-roots.txt env i686-unknown-linux-gnu
+      - name: C library bindings on 32-bit targets
+        id: bindings-32
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
+        # SDL, lz4, stb_vorbis, pl_mpeg, meshoptimizer and MojoShader have declarations read for each Linux CPU, so their tests
+        # type-check for the 32-bit ones too (the native libraries are not built for them).
+        run: |
+          cargo build --locked -p jaic-cli -p jacket
+          cd stdlib
+          for root in SDL lz4 stb_vorbis pl_mpeg meshoptimizer MojoShader; do
+            for triple in i686-unknown-linux-gnu armv7-unknown-linux-gnueabihf; do
+              (cd "$root" && "$GITHUB_WORKSPACE/target/debug/jacket" test --check-only -- -target "$triple") || exit 1
+            done
+          done
       - name: Compiler on an i686 host
         id: i686-host
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
