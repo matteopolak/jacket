@@ -44,7 +44,8 @@ def main():
             capture_output=True,
             text=True,
             timeout=30,
-            env=dict(os.environ, TMPDIR=str(work)), encoding="utf-8",
+            env=dict(os.environ, TMPDIR=str(work)),
+            encoding="utf-8",
         )
         passed = result.returncode == 0 and (
             diagnostic is None or diagnostic in result.stderr
@@ -123,7 +124,9 @@ def main():
         passed=not drift and all(row["passed"] for row in rows),
         scope="Native clock/queue/cleanup unit proof; no Display or clipboard operation",
     )
-    (work / "summary.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    (work / "summary.json").write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+    )
     print(work / "summary.json", flush=True)
     return 0 if report["passed"] else 1
 
