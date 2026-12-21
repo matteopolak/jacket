@@ -581,7 +581,8 @@ jobs:
   # plugin managers need a repository whose root is the plugin. The mirror's main branch is
   # replaced by the plugin's files with its version and the release's toolchain manifest stamped in, and
   # tagged vX.Y.Z. It pushes only when the NVIM_MIRROR_DEPLOY_KEY secret (a write-enabled
-  # deploy key of that repository) is set; see docs/maintainers/changing/editors/neovim-plugin.md#publishing.
+  # deploy key of that repository) is set. Existing tags never move: an identical rerun is fine, and different
+  # content under a tag fails and needs a new `editor_version`.
   neovim:
     needs: [release-meta, build, publish, vscode]
     if: >-

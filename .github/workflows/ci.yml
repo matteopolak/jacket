@@ -326,7 +326,7 @@ jobs:
           node tools/browser/check_jaifmt_wasm.ts engine target/ci-wasm/jai_wasm.wasm
           node --test tools/browser/test_*.ts tools/dev/test_chrome_startup.ts tools/dev/test_doc_samples.ts tools/dev/test_doc_sidebar.ts tools/dev/test_doc_search.ts tools/dev/test_doc_editor.ts
       - name: WebGPU host bridge (mock WebGPU; the engine suspends through JSPI)
-        # docs/maintainers/changing/extensions/webgpu.md#tests. Node 24 has JSPI behind a V8 flag, so the file runs
+        # tools/bindings/run_webgpu_native.py lists the WebGPU tests. Node 24 has JSPI behind a V8 flag, so the file runs
         # directly (node:test in this process) rather than in a `--test` child without the flag.
         run: |
           JAI_WASM_DIR=target/ci-wasm node --experimental-wasm-jspi tools/bindings/test_webgpu_host.ts
@@ -2344,7 +2344,7 @@ jobs:
           python -u tools/native_libs/check_windows_d3dcompiler_provider.py --jaic $env:JAIC --stdlib stdlib --import-library "$importLibrary" --report "target/d3dcompiler-$env:CPU/provider.json"
           if ($LASTEXITCODE -ne 0) { throw 'D3DCompiler provider interpreter/native check failed' }
       - name: WebGPU without a window (wgpu-native on D3D12's WARP adapter)
-        # stdlib/Extensions/WebGPU/tests/driven/headless.jai interpreted and built; docs/maintainers/changing/extensions/webgpu.md#tests.
+        # stdlib/Extensions/WebGPU/tests/driven/headless.jai interpreted and built; tools/bindings/run_webgpu_native.py.
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.part == 'graphics' }}
         run: python -u tools/bindings/run_webgpu_native.py --jaic "$JAIC" --platform windows-${{ matrix.cpu }} --require-adapter
       - name: UI image blend and stretch readback (WARP)

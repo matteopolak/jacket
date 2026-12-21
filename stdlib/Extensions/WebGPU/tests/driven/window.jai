@@ -3,7 +3,7 @@
 // WebGPU error. Where the surface can be copied from, the last frame is also read back before
 // it is presented: the middle must be the triangle's color and the corners the clear color. Run
 // by CI on Linux under Xvfb with Mesa's lavapipe and on Windows with D3D12's WARP adapter
-// (docs/maintainers/changing/extensions/webgpu.md#tests):
+// (tools/bindings/run_webgpu_native.py):
 //
 //     jaic stdlib/Extensions/WebGPU/tests/driven/window.jai -interp -- frames 30
 //     jaic stdlib/Extensions/WebGPU/tests/driven/window.jai -exe ./window && ./window frames 30

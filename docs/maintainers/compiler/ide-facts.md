@@ -125,7 +125,7 @@ Test: `rebasing_matches_a_fresh_compile` in `crates/jaic/tests/ide_facts_golden.
 
 `edit_bench` (in `crates/jai-language-server/examples`) runs the round an editor asks for after an edit and prints, for each round, how many programs it compiled. Checking the program costs 1 compile per round; replacing the body costs 0, on `examples/game2d` (`game/main.jai:97`) and on `benchgen.py --lines 20000 --seed 1` (`main.jai:20252`). The summary updates and the lint reuse below cut the work inside that round, which `-timings_raw` or callgrind counts show, not the compile count.
 
-The lint pass runs again on the settled compile, reusing the findings of the statements the edit did not touch ([lint reuse](../changing/tools/jailint.md#lint-reuse-in-the-language-server)). What is left per request on the generated program is mostly lexing the 20,000-line file again for each of them, the UTF-16 position of every semantic token, and comparing the whole text in the doc-comment cache (`jaic_syntax::docs::trivia`). Read the cost of a change in `jai/stats` counts or callgrind instruction counts, not in the milliseconds the tool also prints.
+The lint pass runs again on the settled compile, reusing the findings of the statements the edit did not touch (lint reuse). What is left per request on the generated program is mostly lexing the 20,000-line file again for each of them, the UTF-16 position of every semantic token, and comparing the whole text in the doc-comment cache (`jaic_syntax::docs::trivia`). Read the cost of a change in `jai/stats` counts or callgrind instruction counts, not in the milliseconds the tool also prints.
 
 ```sh
 cargo run --release -p jai-language-server --example edit_bench -- examples/game2d examples/game2d/game/main.jai 97

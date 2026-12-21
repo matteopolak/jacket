@@ -149,7 +149,7 @@ push :: (items: *[..] int, value: int) {
 
 The Discovery plugin (`Discovery/module.jai`, run as `+Extensions/Testing/Discovery`) collects `@test` and `@bench` procedures after type checking. It adds a table and an entry point, `__jacket_test_main`, that calls `run_tests`; the program's own `main` is not called.
 
-Run by hand, the program runs everything and prints a summary. `--list` names the cases and `--run NAME...` reports to `jacket test`. The protocol is in [jacket test](../maintainers/changing/tools/jacket-test.md#how-a-test-run-works).
+Run by hand, the program runs everything and prints a summary. `--list` names the cases and `--run NAME...` reports to `jacket test`. The protocol is in [jacket test](../tools/jacket-test.md#how-a-test-run-works).
 
 ## Requirements
 

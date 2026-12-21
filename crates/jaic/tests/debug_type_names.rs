@@ -1,6 +1,6 @@
 //! Debug information nests a struct declared in another's body inside its owner, so each
 //! `Box(T)` has its own `Item` and a debugger never takes one for the other
-//! (docs/maintainers/changing/targets/debug-info.md).
+//! (`crates/jaic-llvm/src/debuginfo.rs`).
 //!
 //! Ours: jaic's internals: interpreter, memory, IR and compile limits
 

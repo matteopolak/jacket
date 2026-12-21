@@ -15,7 +15,23 @@ host has no adapter; each mode then tries again asking for the fallback (softwar
 Without --require-adapter, no adapter at all is a skip (macOS runners are VMs that may have no
 Metal device); with it, a failure. The window test opens a Window_Creation window and presents
 --frames frames to its surface, so it needs a display (Xvfb on Linux CI); it exits 2 when it
-cannot open a window. See docs/maintainers/changing/extensions/webgpu.md#tests.
+cannot open a window.
+
+The other WebGPU tests (CI jobs `stdlib-runtime`, `windows-native` and `scripting-wasm`):
+
+They run in the `stdlib-runtime`, `windows-native` and `scripting-wasm` jobs of `.github/workflows/ci.yml`.
+
+- `stdlib/Extensions/WebGPU/tests/driven/headless.jai` covers a triangle into a texture with a pixel check, compute, readback, an invalid shader in an error scope, and a null surface. `window.jai` runs through `python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic [--test window --frames 120] [--require-adapter]`. Exit 77 means no adapter.
+- The host bridge runs against a mock WebGPU plus `stdlib/Extensions/WebGPU/tests/driven/bridge.jai`: `node --experimental-wasm-jspi tools/bindings/test_webgpu_host.ts`. Set `JAI_WASM_DIR` for the end-to-end part.
+- Generator rules, and the host's layout tables against the asserted layouts of both pointer widths: `python3 tools/bindings/test_webgpu_gen.py`.
+- Every doc example on wasm32: from `stdlib/Extensions/WebGPU`, `jacket test --runner "node --no-warnings <checkout>/tools/wasi_run.ts" -- -target wasm32-wasi`.
+- Browser bundle packaging: `tools/browser/check_browser_release.ts`.
+- Bridge memory: `cargo test -p jai-wasm`.
+- UI image composition: `python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-images --require-adapter`. The UI-owned `stdlib/Extensions/UI/tests/driven/images.jai` exercises production image uploads and RGBA readback without a window.
+- UI drawn offscreen: `python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-gpu --require-adapter`. `stdlib/Extensions/UI/tests/driven/gpu.jai` draws the texture pane, shapes, gradients and shadows offscreen and checks bind-group caching, image uploads and one GPU shared by two renderers. A test that calls the renderer belongs in `driven/`, because the module tests link no wgpu-native.
+  - The runner tries the software fallback only after exit 77 (no adapter); an assertion, device failure or timeout fails immediately.
+  - Linux and Windows CI require an adapter. macOS may explicitly skip when neither adapter selection succeeds.
+  - Software adapter pixel assertions validate the rendering pipeline; hardware Metal and window presentation are separate checks.
 """
 
 from __future__ import annotations
