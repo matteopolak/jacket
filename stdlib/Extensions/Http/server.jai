@@ -890,6 +890,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
         body.collected = *body_buffer;
         body.config = config;
         body.limit = config.max_body_size;
+        body.codings = head.codings;
         body.length = ifx head.body == .LENGTH then head.content_length else -1;
         body.body.content_length = body.length;
         body.continue_pending = head.expect_continue;

@@ -35,7 +35,10 @@
     "request/transfer-encoding.md:869": "`chunkedchunked` is no known coding: refused at the head (llhttp refuses when the body arrives)",
     "response/transfer-encoding.md:70": "chunked must be the last coding: the codec refuses `chunked, deflate`, where RFC 9112 6.1 would read the response until close (a smuggling risk)",
     "response/transfer-encoding.md:101": "chunked must be the last coding: the codec refuses it followed by another Transfer-Encoding line, where RFC 9112 6.1 would read the response until close (a smuggling risk)",
-    "response/transfer-encoding.md:139": "`chunkedchunked` is no known coding: refused at the head, where llhttp reads the response until close"
+    "response/transfer-encoding.md:139": "`chunkedchunked` is no known coding: refused at the head, where llhttp reads the response until close",
+
+    "request/transfer-encoding.md:838": "a fragment is never part of a request target (RFC 9112 3.2), so a target with # is refused",
+    "request/transfer-encoding.md:880": "a fragment is never part of a request target (RFC 9112 3.2), so a target with # is refused"
   },
   "rules": []
 }

@@ -287,6 +287,11 @@ Body_Frame :: struct {
     carry: [] u8; // the rest of a piece `read` has not copied out yet
     hold: [] u8; // a piece of the read buffer `read_all` still points into
 
+    // Transfer codings under chunked (`Transfer-Encoding: gzip, chunked`): the chunked body is collected, decoded
+    // once the last chunk has arrived, and handed out whole.
+    codings: [] Transfer_Coding;
+    decoded: bool; // the decoded body has been handed out
+
     finished: bool; // the parser reported the end of the body
     continue_pending: bool; // the client asked for `100 Continue` and has not had it
     failure: Http_Error; // sticky: the first thing that went wrong
@@ -345,6 +350,8 @@ take_piece :: (frame: *Body_Frame) -> [] u8, Http_Error {
 
     if frame.limit >= 0 && frame.length > frame.limit return .[], too_large(frame);
 
+    if frame.codings.count > 1 return take_decoded(frame);
+
     piece, error := next_piece(frame);
 
     if error.kind != .NONE return .[], error;
@@ -354,6 +361,70 @@ take_piece :: (frame: *Body_Frame) -> [] u8, Http_Error {
     if frame.limit >= 0 && frame.total > frame.limit return .[], too_large(frame);
 
     return piece, .{};
+}
+
+// The body of a request whose codings sit under chunked, decoded: the first call collects the chunked body and
+// undoes the codings, the second reports the end. The size limit applies to the decoded bytes, which is what the
+// handler gets, and to the bytes collected before decoding.
+take_decoded :: no_inline (frame: *Body_Frame) -> [] u8, Http_Error {
+    if frame.decoded return .[], .{};
+
+    encoded: [..] u8;
+
+    defer array_reset(*encoded);
+
+    while true {
+        piece, error := next_piece(frame);
+
+        if error.kind != .NONE return .[], error;
+
+        if piece.count == 0 break;
+
+        if frame.limit >= 0 && encoded.count + piece.count > frame.limit return .[], too_large(frame);
+
+        array_add(*encoded, ..piece);
+    }
+
+    plain, failure := undo_codings(frame.codings, .{ encoded.count, encoded.data }, frame.limit,, temp);
+
+    frame.decoded = true;
+
+    if failure.kind == .TOO_LARGE return .[], too_large(frame);
+
+    if failure.kind != .NONE return .[], refuse(frame, http_error(400, tprint("the request body is not valid % data: %", frame.codings[0], failure.message)));
+
+    frame.total += plain.count;
+
+    return plain, .{};
+}
+
+// Undoes `codings` (as `Head.codings` lists them, the last being chunked, which framing has already removed) on `data`,
+// the last applied first. The result is allocated with the current allocator; `max_output` caps what any step may expand
+// to (negative: Deflate's own cap).
+undo_codings :: (codings: [] Transfer_Coding, data: [] u8, max_output: s64) -> [] u8, Deflate.Deflate_Error {
+    options: Deflate.Inflate_Options;
+
+    if max_output >= 0 options.max_output = max_output;
+
+    current := data;
+    owned := false;
+
+    for < codings {
+        if it == .CHUNKED continue;
+
+        container := ifx it == .GZIP then Deflate.Deflate_Container.GZIP else Deflate.Deflate_Container.ZLIB;
+
+        next, error := Deflate.inflate(current, container, options);
+
+        if owned free(current.data);
+
+        if error.kind != .NONE return .[], error;
+
+        current = next;
+        owned = true;
+    }
+
+    return current, .{};
 }
 
 // The next piece of the body as the parser finds it, reading from the connection when it needs

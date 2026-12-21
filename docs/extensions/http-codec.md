@@ -25,11 +25,24 @@ while true {
 
 - The head is copied into a parser-owned buffer and stays valid until the next message's first byte. Body bytes are never copied.
 - Framing follows RFC 9112 6.3. Set `parser.response_to` to the request method when parsing the answer to a HEAD or CONNECT request.
+- `Transfer-Encoding` is read as a list of codings, in the order the sender applied them, in `head.codings`: `.CHUNKED`, `.DEFLATE` (zlib), `.GZIP` (also `x-gzip`) and `.OTHER`. The last coding frames the body. See [Transfer codings](#transfer-codings).
 - After a `keep_alive = false` message, the parser takes no more bytes.
 - Each refusal has a `Parse_Error_Kind`. `error_status(kind)` gives the status to send: 400, 413, 414, 431, 417, 501 or 505.
 - `Limits`, passed to `init`, cap line, head, header count, trailer, chunk extension and body sizes. The body default is 16 MiB.
 - Known headers are a `Header_Name` enum: `find_header(head.headers, .CONTENT_TYPE)`.
 - Lines are found with a vector scan for CR and LF (`scan.jai`, with scalar twins; `Limits.scalar_scan` switches between them), so one-byte feeds cost the same as whole feeds.
+
+## Transfer codings
+
+The parser frames a body by its last transfer coding (RFC 9112 6.3). It never decodes `deflate` or `gzip`: `BODY` events carry the bytes with those codings still applied, and `head.codings` says what to undo, last first. The [server](http-server.md#request-bodies) does so for a handler.
+
+| Message | Last coding | Result |
+| --- | --- | --- |
+| request | `chunked`, with `deflate` or `gzip` before it | framed by chunks; `codings` lists the rest |
+| request | `chunked`, with another coding before it | 501 (RFC 9112 6.1), before the body |
+| request | anything but `chunked`, or `chunked` followed by another coding | 400 |
+
+A name that only contains `chunked`, such as `chunkedchunked`, is refused with 400 in both directions, as is `chunked` twice, an empty list element and more than 16 codings.
 
 ## Writing
 

@@ -8,6 +8,7 @@ Incremental builds in plain folders.
 
 #### Standard library
 
+- The `Http` server decodes `gzip, chunked` and `deflate, chunked` request bodies and answers 501 for other codings.
 - `Extensions/UI` has `suggest_list`: kind icons, matched letters, details and a documentation panel.
 - `Extensions/UI` has a type scale, semibold text (`Text_Options.weight`) and strong, secondary and accent-wash colours, so the editor reads in levels.
 

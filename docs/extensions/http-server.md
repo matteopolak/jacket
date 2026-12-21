@@ -181,6 +181,7 @@ post(*app, "/files/{name}", upload, max_body = 1 << 30);
 
 - A route reads at most `max_body` bytes. 0 means `config.max_body_size`, and -1 means no limit. The parser itself has no body limit.
 - An oversize `Content-Length` is a 413 before anything is read. Chunked bodies are counted as they arrive.
+- A body sent as `Transfer-Encoding: gzip, chunked` (or `deflate`, `x-gzip`, several in a row) is decoded for the handler, which reads the decoded bytes. `max_body` counts decoded bytes and the bytes collected before decoding, so a small compressed body that expands past it is a 413. Data that is not in the coding it names is a 400, and a coding other than `deflate`, `gzip` and `chunked` is a 501 before the body is read. `content_length` is -1 for these bodies.
 - After the handler returns, an unread body up to 64 KiB is dropped so the connection can continue. A larger one closes the connection.
 - `Expect: 100-continue` is answered when the handler first asks for body bytes, so a handler that refuses without reading never triggers the upload.
 

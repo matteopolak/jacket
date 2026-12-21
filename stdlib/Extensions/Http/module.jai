@@ -95,6 +95,7 @@ Text :: #import "Extensions/Text";
     Io :: #import "Extensions/Io";
     Files :: #import "Extensions/File";
     Tls :: #import "Extensions/Tls";
+    Deflate :: #import "Extensions/Deflate";
     #import "Extensions/Json";
     #import "Compiler";
     #import "Atomics";

@@ -59,6 +59,7 @@ HTTP_CONFORMANCE_TESTS = (
     "server-routing",
     "smuggling",
     "testing",
+    "transfer-coding",
 )
 
 # The `jacket test` options of each mode this harness runs (the same legs as CI's stdlib job).

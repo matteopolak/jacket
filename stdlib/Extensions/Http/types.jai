@@ -104,6 +104,27 @@ version_name :: (version: Version) -> string {
     return "HTTP/1.1";
 }
 
+// A transfer coding (RFC 9112 7) named in a Transfer-Encoding header. `Head.codings` lists them in the order the
+// sender applied them, so the last one frames the body and the others are undone in reverse after it.
+//
+// ```jai
+// parser: Parser;
+// init(*parser, .REQUEST);
+// defer free(*parser);
+//
+// text := "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: gzip, chunked\r\n\r\n";
+// parse(*parser, .{ text.count, text.data });
+//
+// assert(parser.head.codings.count == 2);
+// assert(parser.head.codings[0] == .GZIP && parser.head.codings[1] == .CHUNKED);
+// ```
+Transfer_Coding :: enum u8 {
+    CHUNKED;
+    DEFLATE; // the zlib format (RFC 1950), as `deflate` means in HTTP
+    GZIP; // also `x-gzip`
+    OTHER; // any other name: a request that uses it is refused with 501
+}
+
 // What shape the request target has (RFC 9112 3.2).
 //
 // ```jai
@@ -568,8 +589,8 @@ Parse_Error_Kind :: enum u8 {
     BAD_CONTENT_LENGTH; // 400: not 1*DIGIT, or too big for 63 bits
     DUPLICATE_CONTENT_LENGTH; // 400
     CONTENT_LENGTH_WITH_TRANSFER_ENCODING; // 400: request smuggling
-    BAD_TRANSFER_ENCODING; // 400: empty, repeated chunked, or chunked not last
-    UNSUPPORTED_TRANSFER_ENCODING; // 501: gzip, deflate... around chunked
+    BAD_TRANSFER_ENCODING; // 400: empty, repeated chunked, or chunked not last in a request
+    UNSUPPORTED_TRANSFER_ENCODING; // 501: a request coding that is not deflate, gzip or chunked
     BAD_EXPECT; // 417: an expectation other than 100-continue
     BAD_CHUNK; // 400: chunk size, extension or framing
     CHUNK_SIZE_OVERFLOW; // 400: more than 63 bits of chunk size
@@ -707,6 +728,7 @@ Head :: struct {
 
     version: Version;
     headers: [] Header_Field;
+    codings: [] Transfer_Coding; // the Transfer-Encoding codings in order, or empty; valid with the head
 
     // How the body is delimited and what the connection should do afterwards.
     body: Body_Kind;
