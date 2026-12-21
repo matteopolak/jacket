@@ -210,8 +210,8 @@ fn every_unit_a_program_loads_can_be_read_from_the_store() {
 }
 
 /// A struct of a stored unit is read and laid out when something names it, not when the unit is
-/// declared: a program that names none of `Basic`'s structs lays out fewer than the same program
-/// compiled from source, which lays out every top-level struct of every unit it loads.
+/// declared, as one compiled from source is: a program that names none of `Basic`'s structs lays
+/// out no more from the store than from source.
 #[test]
 fn a_stored_units_structs_are_laid_out_only_when_named() {
     let dir = std::env::temp_dir().join(format!("jaic-unit-structs-{}", std::process::id()));
@@ -254,7 +254,7 @@ fn a_stored_units_structs_are_laid_out_only_when_named() {
 
     println!("struct layouts: {from_source} from source, {from_store} from the store");
     assert!(
-        from_store * 2 < from_source,
+        from_store <= from_source,
         "{from_store} layouts from the store, {from_source} from source"
     );
 
