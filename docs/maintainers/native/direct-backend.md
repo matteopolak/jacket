@@ -1,8 +1,7 @@
 # The direct backend: what exists
 
 `-backend direct` is a code generator written here: jaic IR to machine code in one pass, with no
-code generator library. The plan, the reasons and the order of work are in
-[direct-backend-plan.md](direct-backend-plan.md). This page says what is in the tree, how the
+code generator library. This page says what is in the tree, how the
 pieces fit, how each part is tested and who owns which file.
 
 Status: Phases 0 to 2 are landed for the targets listed in [Targets](#targets). `emit_objects`

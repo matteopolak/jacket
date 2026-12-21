@@ -1,6 +1,6 @@
 # Debugging compile-time code
 
-`jaic -debug_compile_time` lets an editor stop inside code the compiler runs while it compiles: a `#run`, a metaprogram, a build script. It speaks the [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/), so any editor with a DAP client can use it. The design is in [compile-time debugging](../maintainers/compiler/compile-time-debugging.md); this page says what works today.
+`jaic -debug_compile_time` lets an editor stop inside code the compiler runs while it compiles: a `#run`, a metaprogram, a build script. It speaks the [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/), so any editor with a DAP client can use it. This page says what works today.
 
 ## Start a session
 
@@ -65,7 +65,7 @@ Any DAP client can start `jaic FILE -debug_compile_time=stdio` (or `jacket build
 
 ## What it costs
 
-Nothing when you do not ask for it: a compile without `-debug_compile_time` executes the same instructions as before the debugger existed. In a session, a line with a conditional breakpoint costs about 4,400 instructions each time the program passes it, so put a condition on a line a loop passes ten million times only when you can wait for it; every statement of a debugged compile also pays a small line check. The measurement is in [compile-time debugging](../maintainers/compiler/compile-time-debugging.md#measured-answers).
+Nothing when you do not ask for it: a compile without `-debug_compile_time` executes the same instructions as before the debugger existed. In a session, a line with a conditional breakpoint costs about 4,400 instructions each time the program passes it, so put a condition on a line a loop passes ten million times only when you can wait for it; every statement of a debugged compile also pays a small line check.
 
 ## Safety
 

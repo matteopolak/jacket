@@ -1,5 +1,5 @@
 //! A Debug Adapter Protocol server for the code `jaic` runs while it compiles
-//! (docs/maintainers/compiler/compile-time-debugging.md). The compiler side is `jaic::debugger`.
+//! (docs/tools/debugging-compile-time-code.md). The compiler side is `jaic::debugger`.
 mod server;
 mod transport;
 mod wire;

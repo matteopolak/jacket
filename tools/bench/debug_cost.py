@@ -3,7 +3,7 @@
 
 Usage: tools/bench/debug_cost.py --base JAIC_BEFORE [--jaic JAIC_AFTER]
 
-Two questions (docs/maintainers/compiler/compile-time-debugging.md, "Cost when not debugging"):
+Two questions (docs/tools/debugging-compile-time-code.md):
 
 1. Does a compile that is not debugged execute more instructions than before the debugger existed? The
    same compile (the standard library and a `#run` that loops a million times) is counted under

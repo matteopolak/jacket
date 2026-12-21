@@ -1,5 +1,5 @@
 //! The meeting point between the interpreter and a debugger attached to this `jaic`
-//! (`-debug_compile_time`, docs/maintainers/compiler/compile-time-debugging.md).
+//! (`-debug_compile_time`, docs/tools/debugging-compile-time-code.md).
 //!
 //! The interpreter never speaks a protocol. It owns a [`Hub`] and exchanges plain data with
 //! whoever serves the other end (the `jaic-debug` crate speaks the Debug Adapter Protocol). The

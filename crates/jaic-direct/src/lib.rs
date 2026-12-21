@@ -1,7 +1,6 @@
 //! `-backend direct`: jaic IR to machine code in one pass, with no code generator library.
 //!
-//! The pieces are laid out in `docs/maintainers/native/direct-backend-plan.md` and what exists
-//! is in `docs/maintainers/native/direct-backend.md`. A function is lowered by
+//! What exists is in `docs/maintainers/native/direct-backend.md`. A function is lowered by
 //! [`func::lower::lower_func`] through a [`func::lower::TargetLower`] (`x64`, `a64`) written
 //! once over the emitter traits of `jaic-asm`, so the same lowering produces assembly text (for
 //! tests) and machine code.
