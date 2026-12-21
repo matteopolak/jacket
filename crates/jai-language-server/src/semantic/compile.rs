@@ -99,8 +99,31 @@ fn check_rest(
     mut errors: Vec<jaic::diagnostics::Diagnostic>,
 ) -> Vec<jaic::diagnostics::Diagnostic> {
     let mut seen: HashSet<_> = errors.iter().map(|e| (e.span, e.message.clone())).collect();
+    let mut found: Vec<jaic::diagnostics::Diagnostic> = Vec::new();
+    let mut at: jaic::fxhash::HashMap<_, usize> = jaic::fxhash::HashMap::default();
 
     for e in compiler.ide_check_all() {
+        // The same error from two instances of a polymorphic procedure differs in the note that
+        // says where each was made: the report keeps the earliest in the source, not whichever
+        // body the compile checked first.
+        let key = |e: &jaic::diagnostics::Diagnostic| {
+            e.notes
+                .iter()
+                .map(|(span, _)| (span.file.0, span.start, span.end))
+                .collect::<Vec<_>>()
+        };
+
+        if let Some(&i) = at.get(&(e.span, e.message.clone())) {
+            if key(&e) < key(&found[i]) {
+                found[i] = e;
+            }
+        } else {
+            at.insert((e.span, e.message.clone()), found.len());
+            found.push(e);
+        }
+    }
+
+    for e in found {
         if seen.insert((e.span, e.message.clone())) {
             errors.push(e);
         }

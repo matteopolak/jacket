@@ -69,6 +69,8 @@ To convert a family, add the accessor, route the writer through it, retract it i
 
 The body of an instance a sketch made (stand-in types) records its lookups under its own `Body`; when an edit touches a name it looked up, it counts as the sketch looking it up (`Owner::Sketch`), which is made again with its procedure, and the body is not checked as a real one.
 
+When two instances of a polymorphic procedure fail with the same error, the whole-program check reports the one whose notes (where each was instantiated) come first in the source, not the one whose body was lowered first (`check_rest` in the language server).
+
 `tried_instances` holds every instance of a polymorphic procedure an owner asked for, chosen or not: overload resolution makes one for each candidate it tries. When an owner is checked again, the instances only it asked for are taken back with the instances it selected, so a call that tries a candidate leaves one instance, as a fresh check does. A polymorphic procedure keeps its sketch unless an instance was checked to the end or the macro was expanded (`Compiler::ide_instantiated`), whichever way the instance came to be.
 
 ## Replacing one body

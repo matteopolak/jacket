@@ -934,3 +934,26 @@ fn a_call_taken_away_and_a_name_typed_in_its_place_leave_the_instances_tokens() 
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `examples/polymorphism`, seed 1: a declaration
+/// renamed and a constant added in the loaded file leave the note of an instance error naming
+/// another call than a fresh server's.
+#[test]
+fn a_renamed_declaration_and_an_added_constant_leave_the_instance_notes() {
+    let difference = replay_with(
+        "examples/polymorphism/main.jai",
+        vec![
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit((16, 0), (16, 4), "zz_2_1")],
+            }),
+            step(Op::Change {
+                doc: 1,
+                edits: vec![edit((67, 0), (67, 0), "zz_4_2 :: 3;\n")],
+            }),
+        ],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}
