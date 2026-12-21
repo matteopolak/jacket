@@ -87,7 +87,7 @@ impl Placement {
         let old = self.shift.to_compile(doc, Bias::Outside)?;
         let (file, at) = match &self.edits {
             None => (self.file, old),
-            Some(edits) => match edits.map.place(old) {
+            Some(edits) => match edits.map.place_in_text(old) {
                 super::doc_map::Place::Checked(at) => (self.file, at),
                 super::doc_map::Place::Replaced(segment, at) => (segment, at),
             },

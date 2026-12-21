@@ -58,6 +58,8 @@ mod completion_receivers;
 mod completion_struct_literal;
 #[path = "compound_assignment.rs"]
 mod compound_assignment;
+#[path = "declaration_edit_hovers.rs"]
+mod declaration_edit_hovers;
 #[path = "declaration_edit_in_built_program.rs"]
 mod declaration_edit_in_built_program;
 #[path = "declaration_edit_in_place.rs"]

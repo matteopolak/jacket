@@ -859,7 +859,7 @@ impl Analysis {
     pub(crate) fn at(&self, path: &Path, offset: usize) -> Option<(FileId, u32)> {
         let file = self.file(path)?;
         let (file, offset) = match self.edits.as_ref().filter(|e| e.file == file) {
-            Some(edits) => match edits.map.place(offset) {
+            Some(edits) => match edits.map.place_in_text(offset) {
                 Place::Checked(at) => (file, at),
                 Place::Replaced(segment, at) => (segment, at),
             },
