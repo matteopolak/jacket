@@ -78,9 +78,11 @@ class Reading(Fixture):
         committed = Manifest()
         for name in committed.names():
             self.assertTrue(committed.pin(name).get("revision"), name)
+        # A module also reads the headers of a library of this repository, or C code it builds elsewhere.
+        known = set(committed.names()) | set(committed.libraries()) | set(committed.data.get("repo_headers", {}))
         for module, names in generate.MODULES.items():
             for name in names:
-                self.assertIn(name, committed.names(), f"{module} reads {name}")
+                self.assertIn(name, known, f"{module} reads {name}")
 
     def test_every_source_is_regenerated_by_modules_the_generator_accepts(self):
         import sys

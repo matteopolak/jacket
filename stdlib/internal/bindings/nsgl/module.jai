@@ -103,8 +103,11 @@ release_object :: (value: *void) {
 }
 
 diagnostic :: (text: *u8) {
-    if native_printf("%s\n", text) < 0 c_abort();
-    if native_fflush(null) != 0 c_abort();
+    length: s64;
+    while text[length] length += 1;
+
+    if c_write(1, text, cast(u64) length) != length c_abort();
+    if c_write(1, "\n".data, 1) != 1 c_abort();
 }
 
 #scope_file
@@ -113,11 +116,7 @@ diagnostic :: (text: *u8) {
 Objc_Api :: #import "internal/bindings/objc-api";
 
 link_appkit :: #library,system,link_always "AppKit"; @native(external)
-libobjc :: #library,system "objc"; @native(external)
-message :: () #foreign libobjc "objc_msgSend";
-libc :: #library,system "c"; @native(external)
-native_printf :: (fmt: *u8, args: ..Any) -> s32 #foreign libc "printf"; @WritesOutput
-native_fflush :: (stream: *void) -> s32 #foreign libc "fflush";
+message :: Objc_Api.objc_msgSend;
 
 #import "internal/libc";
 

@@ -98,8 +98,8 @@ read_synchronized :: (board: *void, flavor: *void) -> (success: bool, text: stri
     return false, "", "The native clipboard contains no UTF-8 text flavor", false;
 }
 
-core_foundation :: #system_library "CoreFoundation"; @native(external)
-application_services :: #system_library "ApplicationServices"; @native(external)
+Mac :: #import "macOS";
+Posix_Process :: #import "internal/bindings/posix/files";
 
 make_cf_string :: (text: string) -> *void {
     return CFStringCreateWithBytes(null, text.data, text.count, 0x08000100, 0);
@@ -128,17 +128,54 @@ open_board :: () -> (board: *void, error: string) {
     return board, "";
 }
 
-libc :: #system_library "c"; @native(external)
-getpid :: () -> s32 #foreign libc;
-CFRelease :: (object: *void) #foreign core_foundation;
-CFStringCreateWithBytes :: (allocator: *void, bytes: *u8, length: s64, encoding: u32, external_representation: u8) -> *void #foreign core_foundation;
-CFDataCreate :: (allocator: *void, bytes: *u8, length: s64) -> *void #foreign core_foundation;
-CFDataGetLength :: (data: *void) -> s64 #foreign core_foundation;
-CFDataGetBytePtr :: (data: *void) -> *u8 #foreign core_foundation;
-PasteboardCreate :: (name: *void, board: **void) -> s32 #foreign application_services;
-PasteboardSynchronize :: (board: *void) -> u32 #foreign application_services;
-PasteboardClear :: (board: *void) -> s32 #foreign application_services;
-PasteboardGetItemCount :: (board: *void, count: *u64) -> s32 #foreign application_services;
-PasteboardGetItemIdentifier :: (board: *void, index: s64, item: **void) -> s32 #foreign application_services;
-PasteboardPutItemFlavor :: (board: *void, item: *void, flavor: *void, data: *void, flags: u32) -> s32 #foreign application_services;
-PasteboardCopyItemFlavorData :: (board: *void, item: *void, flavor: *void, data: **void) -> s32 #foreign application_services;
+getpid :: () -> s32 {
+    return Posix_Process.getpid();
+}
+
+CFRelease :: (object: *void) {
+    Mac.CFRelease(object);
+}
+
+CFStringCreateWithBytes :: (allocator: *void, bytes: *u8, length: s64, encoding: u32, external_representation: u8) -> *void {
+    return cast(*void) Mac.CFStringCreateWithBytes(cast(Mac.CFAllocatorRef) allocator, bytes, length, encoding, cast(Mac.Boolean) external_representation);
+}
+
+CFDataCreate :: (allocator: *void, bytes: *u8, length: s64) -> *void {
+    return cast(*void) Mac.CFDataCreate(cast(Mac.CFAllocatorRef) allocator, bytes, length);
+}
+
+CFDataGetLength :: (data: *void) -> s64 {
+    return Mac.CFDataGetLength(cast(Mac.CFDataRef) data);
+}
+
+CFDataGetBytePtr :: (data: *void) -> *u8 {
+    return Mac.CFDataGetBytePtr(cast(Mac.CFDataRef) data);
+}
+
+PasteboardCreate :: (name: *void, board: **void) -> s32 {
+    return Mac.PasteboardCreate(cast(Mac.CFStringRef) name, cast(*Mac.PasteboardRef) board);
+}
+
+PasteboardSynchronize :: (board: *void) -> u32 {
+    return Mac.PasteboardSynchronize(cast(Mac.PasteboardRef) board);
+}
+
+PasteboardClear :: (board: *void) -> s32 {
+    return Mac.PasteboardClear(cast(Mac.PasteboardRef) board);
+}
+
+PasteboardGetItemCount :: (board: *void, count: *u64) -> s32 {
+    return Mac.PasteboardGetItemCount(cast(Mac.PasteboardRef) board, count);
+}
+
+PasteboardGetItemIdentifier :: (board: *void, index: s64, item: **void) -> s32 {
+    return Mac.PasteboardGetItemIdentifier(cast(Mac.PasteboardRef) board, index, item);
+}
+
+PasteboardPutItemFlavor :: (board: *void, item: *void, flavor: *void, data: *void, flags: u32) -> s32 {
+    return Mac.PasteboardPutItemFlavor(cast(Mac.PasteboardRef) board, item, cast(Mac.CFStringRef) flavor, cast(Mac.CFDataRef) data, flags);
+}
+
+PasteboardCopyItemFlavorData :: (board: *void, item: *void, flavor: *void, data: **void) -> s32 {
+    return Mac.PasteboardCopyItemFlavorData(cast(Mac.PasteboardRef) board, item, cast(Mac.CFStringRef) flavor, cast(*Mac.CFDataRef) data);
+}

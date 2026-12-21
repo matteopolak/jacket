@@ -46,17 +46,35 @@ objc_getClass :: (name: string) -> *void {
     return objc_getClass_c(buffer.data);
 }
 
-objc :: #system_library "libobjc"; @native(external)
-
 Objc :: #import "internal/objc-runtime";
 
 sel_registerName :: Objc.sel_registerName;
 objc_getClass_c :: Objc.objc_getClass;
-msg_ptr :: (receiver: *void, selector: *void) -> *void #foreign objc "objc_msgSend";
-msg_f64 :: (receiver: *void, selector: *void) -> float64 #foreign objc "objc_msgSend";
-msg_set_ptr :: (receiver: *void, selector: *void, value: *void) #foreign objc "objc_msgSend";
-msg_set_bool :: (receiver: *void, selector: *void, value: s8) #foreign objc "objc_msgSend";
-msg_set_f64 :: (receiver: *void, selector: *void, value: float64) #foreign objc "objc_msgSend";
+
+msg_ptr :: (receiver: *void, selector: *void) -> *void #c_call {
+    send := cast((receiver: *void, selector: *void) -> *void #c_call) Objc.objc_msgSend;
+    return send(receiver, selector);
+}
+
+msg_f64 :: (receiver: *void, selector: *void) -> float64 #c_call {
+    send := cast((receiver: *void, selector: *void) -> float64 #c_call) Objc.objc_msgSend;
+    return send(receiver, selector);
+}
+
+msg_set_ptr :: (receiver: *void, selector: *void, value: *void) #c_call {
+    send := cast((receiver: *void, selector: *void, value: *void) #c_call) Objc.objc_msgSend;
+    send(receiver, selector, value);
+}
+
+msg_set_bool :: (receiver: *void, selector: *void, value: s8) #c_call {
+    send := cast((receiver: *void, selector: *void, value: s8) #c_call) Objc.objc_msgSend;
+    send(receiver, selector, value);
+}
+
+msg_set_f64 :: (receiver: *void, selector: *void, value: float64) #c_call {
+    send := cast((receiver: *void, selector: *void, value: float64) #c_call) Objc.objc_msgSend;
+    send(receiver, selector, value);
+}
 
 // What the static libwgpu_native.a needs when `jaic` links it.
 wgpu_metal :: #system_library,link_always "Metal"; @native(external)

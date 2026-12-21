@@ -92,6 +92,9 @@ MODULES = {
     'X11': ['x11', 'xorgproto', 'libglvnd', 'opengl_registry', 'egl_registry', 'debian_sysroot'],
     'macOS': [],
     'Metal': [],
+    'ObjC_Runtime': [],
+    'Cocoa': [],
+    'Foundation_Symbols': [],
     'POSIX_macos': [],
     'POSIX_linux': ['debian_sysroot'],
     'POSIX_android': ['android_ndk'],
@@ -116,12 +119,13 @@ MODULES = {
     'WebGPU': ['webgpu_headers'],
     # Our own C libraries: the header beside the source (a library of sources.json, not a source).
     'Audio_Output': ['jai_audio_output'],
+    'Portable_Watch': ['portable_watch'],
     'Callback_Context': ['binding_callback_context'],
 }
 
 # Modules written below another folder of the stdlib than their own name.
 FOLDERS = {'Raylib': 'Extensions/Raylib', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU',
-           'Audio_Output': 'internal/bindings/audio-output', 'Callback_Context': 'internal/bindings/callback-context'}
+           'Audio_Output': 'internal/bindings/audio-output', 'Portable_Watch': 'internal/bindings/portable-watch', 'Callback_Context': 'internal/bindings/callback-context'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
 SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
@@ -144,7 +148,7 @@ CPU_CONDITIONS = {'x64': 'CPU == .X64', 'arm64': 'CPU == .ARM64', 'x86': 'ARCHIT
 # Modules read once for each CPU, written as one file with each difference in an `#if CPU` block, so what the CPUs
 # share is stored once (`merge_systems.fold`): `declarations/linux-x64.jai`, `-arm64.jai` and the rest of X11 become
 # `declarations/linux.jai`. A module that is read for a CPU and has no difference gets the text itself.
-CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_linux', 'POSIX_android', 'WebGPU'}
+CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime'}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -210,6 +214,10 @@ WINDOWS_CPUS = {'x64': 'x86_64-w64-mingw32', 'arm64': 'aarch64-w64-mingw32'}
 TARGETS = {
     'POSIX_macos': ('POSIX', [('declarations/macos-arm64.jai', [macos_target('arm64')]),
                               ('declarations/macos-x64.jai', [macos_target('x86_64')])]),
+    'Cocoa': ('Objective_C/AppKit', [('symbols.jai', [macos_target()])]),
+    'Foundation_Symbols': ('Objective_C', [('symbols.jai', [macos_target()])]),
+    'ObjC_Runtime': ('internal/bindings/objc-sdk', [('declarations/macos-arm64.jai', [macos_target('arm64')]),
+                                                    ('declarations/macos-x64.jai', [macos_target('x86_64')])]),
 }
 
 # `POSIX_linux` is one file per CPU, each read from that CPU's glibc and kernel headers (the `debian_sysroot` pin):
@@ -249,7 +257,7 @@ ANDROID_CPUS = {
 ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL', 'Android_GLES': 'Android/GLES'}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
-HOST_SDK = {'macOS', 'POSIX_macos', 'Metal'}
+HOST_SDK = {'macOS', 'POSIX_macos', 'Metal', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler'}
@@ -676,7 +684,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             # A module with a file for the Mac or Windows too names the C library headers only in the Linux files.
             # One folded across systems names them in the one file every reading shares.
             continue
-        library = MANIFEST.libraries().get(pin, {})
+        library = MANIFEST.libraries().get(pin) or MANIFEST.data.get('repo_headers', {}).get(pin, {})
         if library.get('source') == 'repo':
             # One of our own libraries: its headers are beside its source in the repository, where sources.json says.
             sources.append(library)

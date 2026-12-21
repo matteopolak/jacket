@@ -65,5 +65,7 @@ libc :: #library,system "c"; @native(external)
 
     // Registers the `nchanges` events of `changelist` and waits for up to `nevents` of them into `eventlist`,
     // for at most `timeout`; returns how many were stored, or -1 and sets `errno`.
-    kevent64 :: (kq: s32, changelist: *Kevent64, nchanges: s32, eventlist: *Kevent64, nevents: s32, flags: u32, timeout: *timespec) -> s32 #foreign libc;
+    kevent64 :: (kq: s32, changelist: *Kevent64, nchanges: s32, eventlist: *Kevent64, nevents: s32, flags: u32, timeout: *timespec) -> s32 #c_call {
+        return c_kevent64(kq, cast(*kevent64_s) changelist, nchanges, cast(*kevent64_s) eventlist, nevents, flags, timeout);
+    }
 }

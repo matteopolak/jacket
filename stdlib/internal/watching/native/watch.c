@@ -1,5 +1,6 @@
 // Independently authored native FSEvents lifecycle and queue implementation.
 // Public SDK headers provide native ABI layouts; no external implementation copied.
+#include "watch.h"
 #include <CoreServices/CoreServices.h>
 #include <dispatch/dispatch.h>
 #include <errno.h>

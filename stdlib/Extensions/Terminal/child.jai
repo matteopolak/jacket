@@ -216,6 +216,7 @@ close_child :: (child: *Child) {
     #import "internal/libc";
 
     P_Stdlib :: #import "internal/bindings/posix/stdlib";
+    P_System :: #import "internal/bindings/posix/system";
 
     posix_openpt :: P_Stdlib.posix_openpt;
     grantpt :: P_Stdlib.grantpt;
@@ -235,8 +236,7 @@ close_child :: (child: *Child) {
     }
 
     #if OS == .MACOS {
-        libc :: #library,system "c";
-        native_environment :: () -> ***u8 #foreign libc "_NSGetEnviron";
+        native_environment :: P_System._NSGetEnviron;
         SET_SIZE :: 0x80087467;
         SET_CTTY :: 0x20007461;
     } else {

@@ -86,4 +86,6 @@ cursor_reset_rects :: (view: *void, selector: *void) #c_call {
     add(view, Objc_Api.selector("addCursorRect:cursor:"), result_message(view, "bounds", Objc_Api.NSRect), shape);
 }
 
-method_implementation :: (method: *void) -> Objc_Api.IMP #foreign objc "method_getImplementation";
+method_implementation :: (method: *void) -> Objc_Api.IMP #c_call {
+    return Objc_Api.method_getImplementation(cast(Objc_Api.Method) method);
+}

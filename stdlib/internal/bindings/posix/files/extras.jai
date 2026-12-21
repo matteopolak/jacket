@@ -51,9 +51,3 @@ S_ISREG :: inline (mode: mode_t) -> bool {
 S_ISSOCK :: inline (mode: mode_t) -> bool {
     return (mode & S_IFMT) == S_IFSOCK;
 }
-
-#if OS != .LINUX {
-    // Creates a pipe: `fds[0]` is its read end and `fds[1]` its write end. The generated parts of macOS and Android
-    // declare it once they are regenerated on the Mac; Linux's already does.
-    pipe :: (fds: *[2] s32) -> s32 #foreign libc;
-}

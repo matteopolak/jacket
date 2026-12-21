@@ -55,8 +55,13 @@ desktop_next_event :: (receiver: *void, selector: Objc_Api.Selector, mask: u64, 
     }
 }
 
-get_instance_method :: (class: Objc_Api.Class, selector: Objc_Api.Selector) -> *void #foreign objc "class_getInstanceMethod";
-replace_implementation :: (method: *void, implementation: Objc_Api.IMP) -> Objc_Api.IMP #foreign objc "method_setImplementation";
+get_instance_method :: (class: Objc_Api.Class, selector: Objc_Api.Selector) -> *void #c_call {
+    return cast(*void) Objc_Api.class_getInstanceMethod(class, cast(Objc_Api.SEL) selector);
+}
+
+replace_implementation :: (method: *void, implementation: Objc_Api.IMP) -> Objc_Api.IMP #c_call {
+    return Objc_Api.method_setImplementation(cast(Objc_Api.Method) method, implementation);
+}
 
 // Input's lifecycle observer announces the close from NSWindowWillCloseNotification.
 close_native_window :: (window: WT.Window_Type) {

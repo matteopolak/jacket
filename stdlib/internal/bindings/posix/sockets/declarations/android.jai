@@ -716,7 +716,7 @@ EAI_BADHINTS :: 12; // invalid value for hints
 EAI_PROTOCOL :: 13; // resolved protocol is unknown
 EAI_OVERFLOW :: 14; // argument buffer overflow
 EAI_MAX :: 15;
-AI_PASSIVE :: 0x00000001; // get address to use `bind()`
+AI_PASSIVE :: 0x00000001; // get address to use [bind]
 AI_CANONNAME :: 0x00000002; // fill `ai_canonname`
 AI_NUMERICHOST :: 0x00000004; // prevent host name resolution
 AI_NUMERICSERV :: 0x00000008; // prevent service name resolution
@@ -728,10 +728,10 @@ AI_ADDRCONFIG :: 0x00000400; // only if any address is assigned
 AI_V4MAPPED :: 0x00000800; // accept IPv4-mapped IPv6 address
 // special recommended flags for getipnodebyname
 AI_DEFAULT :: AI_V4MAPPED_CFG | AI_ADDRCONFIG;
-// Constants for `getnameinfo()`
+// Constants for [getnameinfo]
 NI_MAXHOST :: 1025;
 NI_MAXSERV :: 32;
-// Flag values for `getnameinfo()`
+// Flag values for [getnameinfo]
 NI_NOFQDN :: 0x00000001;
 NI_NUMERICHOST :: 0x00000002;
 NI_NAMEREQD :: 0x00000004;
@@ -1869,11 +1869,34 @@ cmsghdr :: struct {
     cmsg_type: s32;
 }
 
+__cmsg_nxthdr :: (__msg: *msghdr, __cmsg: *cmsghdr) -> *cmsghdr #c_call #foreign libc;
+
 ucred :: struct {
     pid: pid_t #align 4;
     uid: uid_t;
     gid: gid_t;
 }
+
+accept :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t) -> s32 #c_call #foreign libc;
+accept4 :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t, __flags: SOCK) -> s32 #c_call #foreign libc;
+bind :: (__fd: s32, __addr: *sockaddr, __addr_length: socklen_t) -> s32 #c_call #foreign libc;
+connect :: (__fd: s32, __addr: *sockaddr, __addr_length: socklen_t) -> s32 #c_call #foreign libc;
+getpeername :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t) -> s32 #c_call #foreign libc;
+getsockname :: (__fd: s32, __addr: *sockaddr, __addr_length: *socklen_t) -> s32 #c_call #foreign libc;
+getsockopt :: (__fd: s32, __level: s32, __option: s32, __value: *void, __value_length: *socklen_t) -> s32 #c_call #foreign libc;
+listen :: (__fd: s32, __backlog: s32) -> s32 #c_call #foreign libc;
+recvmmsg :: (__fd: s32, __msgs: *mmsghdr, __msg_count: u32, __flags: MSG, __timeout: *timespec) -> s32 #c_call #foreign libc;
+recvmsg :: (__fd: s32, __msg: *msghdr, __flags: MSG) -> s64 #c_call #foreign libc;
+sendmmsg :: (__fd: s32, __msgs: *mmsghdr, __msg_count: u32, __flags: MSG) -> s32 #c_call #foreign libc;
+sendmsg :: (__fd: s32, __msg: *msghdr, __flags: MSG) -> s64 #c_call #foreign libc;
+setsockopt :: (__fd: s32, __level: s32, __option: s32, __value: *void, __value_length: socklen_t) -> s32 #c_call #foreign libc;
+shutdown :: (__fd: s32, __how: SHUT) -> s32 #c_call #foreign libc;
+socket :: (__af: s32, __type: SOCK, __protocol: IPPROTO) -> s32 #c_call #foreign libc;
+socketpair :: (__af: s32, __type: SOCK, __protocol: IPPROTO, __fds: *s32) -> s32 #c_call #foreign libc;
+recv :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #c_call #foreign libc;
+send :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG) -> s64 #c_call #foreign libc;
+sendto :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG, __dst_addr: *sockaddr, __dst_addr_length: socklen_t) -> s64 #c_call #foreign libc;
+recvfrom :: (__fd: s32, __buf: *void, __n: u64, __flags: MSG, __src_addr: *sockaddr, __src_addr_length: *socklen_t) -> s64 #c_call #foreign libc;
 
 in6_addr :: struct {
     in6_u: union {
@@ -2235,6 +2258,7 @@ DEVCONF :: enum u32 {
 }
 
 in_port_t :: u16;
+bindresvport :: (__fd: s32, __sin: *sockaddr_in) -> s32 #c_call #foreign libc;
 
 tcphdr :: struct {
     using anonymous_0: union {
@@ -2628,6 +2652,18 @@ TCP_2 :: enum u32 {
     TCP_CLOSING :: CLOSING;
 }
 
+inet_addr :: (__s: *u8) -> in_addr_t #c_call #foreign libc;
+inet_aton :: (__s: *u8, __addr: *in_addr) -> s32 #c_call #foreign libc;
+inet_lnaof :: (__addr: in_addr) -> in_addr_t #c_call #foreign libc;
+inet_makeaddr :: (__net: in_addr_t, __host: in_addr_t) -> in_addr #c_call #foreign libc;
+inet_netof :: (__addr: in_addr) -> in_addr_t #c_call #foreign libc;
+inet_network :: (__s: *u8) -> in_addr_t #c_call #foreign libc;
+inet_ntoa :: (__addr: in_addr) -> *u8 #c_call #foreign libc;
+inet_ntop :: (__af: s32, __src: *void, __dst: *u8, __size: socklen_t) -> *u8 #c_call #foreign libc;
+inet_nsap_addr :: (__ascii: *u8, __binary: *u8, __n: s32) -> u32 #c_call #foreign libc;
+inet_nsap_ntoa :: (__binary_length: s32, __binary: *u8, __ascii: *u8) -> *u8 #c_call #foreign libc;
+inet_pton :: (__af: s32, __src: *u8, __dst: *void) -> s32 #c_call #foreign libc;
+
 hostent :: struct {
     h_name: *u8 #align 8; // official name of host
     h_aliases: **u8; // alias list
@@ -2666,6 +2702,30 @@ addrinfo :: struct {
     ai_addr: *sockaddr; // binary address
     ai_next: *addrinfo; // next structure in linked list
 }
+
+getaddrinfo :: (__node: *u8, __service: *u8, __hints: *addrinfo, __result: **addrinfo) -> s32 #c_call #foreign libc;
+freeaddrinfo :: (__ptr: *addrinfo) -> void #c_call #foreign libc;
+// Android ABI error: POSIX getnameinfo(3) uses `socklen_t` rather than `size_t`.
+getnameinfo :: (__sa: *sockaddr, __sa_length: socklen_t, __host: *u8, __host_length: u64, __service: *u8, __service_length: u64, __flags: s32) -> s32 #c_call #foreign libc;
+gai_strerror :: (__error: s32) -> *u8 #c_call #foreign libc;
+__get_h_errno :: () -> *s32 #c_call #foreign libc;
+herror :: (__s: *u8) -> void #c_call #foreign libc;
+hstrerror :: (__error: s32) -> *u8 #c_call #foreign libc;
+gethostbyaddr :: (__addr: *void, __length: socklen_t, __type: s32) -> *hostent #c_call #foreign libc;
+gethostbyname :: (__name: *u8) -> *hostent #c_call #foreign libc;
+gethostbyname_r :: (__name: *u8, __ret: *hostent, __buf: *u8, __buf_size: u64, __result: **hostent, __h_errno_ptr: *s32) -> s32 #c_call #foreign libc;
+gethostbyname2 :: (__name: *u8, __af: s32) -> *hostent #c_call #foreign libc;
+gethostent :: () -> *hostent #c_call #foreign libc;
+getnetbyaddr :: (__net: u32, __type: s32) -> *netent #c_call #foreign libc;
+getnetbyname :: (__name: *u8) -> *netent #c_call #foreign libc;
+getprotobyname :: (__name: *u8) -> *protoent #c_call #foreign libc;
+getprotobynumber :: (__proto: s32) -> *protoent #c_call #foreign libc;
+// These functions return entries from a built-in database.
+endservent :: () -> void #c_call #foreign libc;
+getservbyname :: (__name: *u8, __proto: *u8) -> *servent #c_call #foreign libc;
+getservbyport :: (__port_in_network_order: s32, __proto: *u8) -> *servent #c_call #foreign libc;
+getservent :: () -> *servent #c_call #foreign libc;
+setservent :: (__stay_open: s32) -> void #c_call #foreign libc;
 
 sockaddr_un :: struct {
     sun_family: u16 #align 2;
@@ -2890,6 +2950,9 @@ if_nameindex :: struct {
     if_index: u32 #align 8;
     if_name: *u8;
 }
+
+if_indextoname :: (__index: u32, __buf: *u8) -> *u8 #c_call #foreign libc;
+if_nametoindex :: (__name: *u8) -> u32 #c_call #foreign libc;
 
 rtentry :: struct {
     rt_pad1: u64 #align 8;
@@ -4905,6 +4968,27 @@ icmp6_filter :: struct {
     icmp6_filt: [8] u32 #align 4;
 }
 
+// [ether_ntoa(3)](http://man7.org/linux/man-pages/man3/ether_ntoa.3.html) returns a string
+// representation of the given Ethernet (MAC) address.
+//
+// Returns a pointer to a static buffer.
+ether_ntoa :: (__addr: *ether_addr) -> *u8 #c_call #foreign libc;
+// [ether_ntoa_r(3)](http://man7.org/linux/man-pages/man3/ether_ntoa_r.3.html) returns a string
+// representation of the given Ethernet (MAC) address.
+//
+// Returns a pointer to the given buffer.
+ether_ntoa_r :: (__addr: *ether_addr, __buf: *u8) -> *u8 #c_call #foreign libc;
+// [ether_aton(3)](http://man7.org/linux/man-pages/man3/ether_aton.3.html) returns an `ether_addr`
+// corresponding to the given Ethernet (MAC) address string.
+//
+// Returns a pointer to a static buffer, or NULL if the given string isn't a valid MAC address.
+ether_aton :: (__ascii: *u8) -> *ether_addr #c_call #foreign libc;
+// [ether_aton_r(3)](http://man7.org/linux/man-pages/man3/ether_aton_r.3.html) returns an
+// `ether_addr` corresponding to the given Ethernet (MAC) address string.
+//
+// Returns a pointer to the given buffer, or NULL if the given string isn't a valid MAC address.
+ether_aton_r :: (__ascii: *u8, __addr: *ether_addr) -> *ether_addr #c_call #foreign libc;
+
 __ns_sect :: enum u32 {
     qd :: cast(u32) (0);
     ns_s_qd :: qd;
@@ -6142,7 +6226,7 @@ EAI :: enum u32 {
 }
 
 AI :: enum_flags u32 {
-    PASSIVE :: cast(u32) (0x00000001); // get address to use `bind()`
+    PASSIVE :: cast(u32) (0x00000001); // get address to use [bind]
     AI_PASSIVE :: PASSIVE;
     CANONNAME :: cast(u32) (0x00000002); // fill `ai_canonname`
     AI_CANONNAME :: CANONNAME;
@@ -6167,15 +6251,15 @@ AI :: enum_flags u32 {
     AI_DEFAULT :: DEFAULT;
 }
 
-// Constants for `getnameinfo()`
+// Constants for [getnameinfo]
 NI :: enum_flags u32 {
-    // Constants for `getnameinfo()`
+    // Constants for [getnameinfo]
     MAXHOST :: cast(u32) (1025);
     NI_MAXHOST :: MAXHOST;
     MAXSERV :: cast(u32) (32);
     NI_MAXSERV :: MAXSERV;
 
-    // Flag values for `getnameinfo()`
+    // Flag values for [getnameinfo]
     NOFQDN :: cast(u32) (0x00000001);
     NI_NOFQDN :: NOFQDN;
     NUMERICHOST :: cast(u32) (0x00000002);

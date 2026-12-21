@@ -1021,8 +1021,6 @@ kCGUtilityWindowLevel: CGWindowLevel;
 kCGAssistiveTechHighWindowLevel: CGWindowLevel;
 kCGMaximumWindowLevel: CGWindowLevel;
 
-CGWindowLevelForKey :: (key: CGWindowLevelKey) -> CGWindowLevel #foreign CoreGraphics;
-
 init_core_graphics_runtime_constants :: () {
     if kCGBaseWindowLevel return;
 
@@ -1216,9 +1214,13 @@ initialize_selectors :: () {
 #scope_file
 O :: #import "Objective_C";
 
-libobjc :: #library,system "objc"; @native(external)
-CoreGraphics :: #library,system "CoreGraphics"; @native(external)
-binding_class :: (name: *u8) -> *void #foreign libobjc "objc_getClass";
-binding_selector :: (name: *u8) -> O.Selector #foreign libobjc "sel_registerName";
-binding_send :: () #foreign libobjc "objc_msgSend";
-#if CPU == .X64 binding_send_stret :: () #foreign libobjc "objc_msgSend_stret";
+binding_class :: (name: *u8) -> *void #c_call {
+    return cast(*void) O.objc_getClass(name);
+}
+
+binding_selector :: (name: *u8) -> O.Selector #c_call {
+    return cast(O.Selector) O.sel_registerName(name);
+}
+
+binding_send :: O.objc_msgSend;
+#if CPU == .X64 binding_send_stret :: O.objc_msgSend_stret;

@@ -1020,6 +1020,13 @@
       ]
     }
   },
+  "repo_headers": {
+    "portable_watch": {
+      "source": "repo",
+      "local": "stdlib/internal/watching/native",
+      "note": "Headers of C code the repository builds elsewhere: `File_Watcher` binds watch.h, and tools/portable/build_portable.py builds watch.c."
+    }
+  },
   "host": {
     "macos_sdk": {
       "minimum_version": "15.5",

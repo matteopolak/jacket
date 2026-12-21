@@ -71,7 +71,7 @@ SOCK_RAW :: 3; // raw-protocol interface
 SOCK_RDM :: 4; // reliably-delivered message
 SOCK_SEQPACKET :: 5; // sequenced packet stream
 SO_DEBUG :: 0x0001; // turn on debugging info recording
-SO_ACCEPTCONN :: 0x0002; // socket has had `listen()`
+SO_ACCEPTCONN :: 0x0002; // socket has had [listen]
 SO_REUSEADDR :: 0x0004; // allow local address reuse
 SO_KEEPALIVE :: 0x0008; // keep connections alive
 SO_DONTROUTE :: 0x0010; // just use interface addresses
@@ -131,7 +131,7 @@ SAE_ASSOCID_ANY :: 0x0;
 SAE_ASSOCID_ALL :: cast(u32) (0xffffffff);
 SAE_CONNID_ANY :: 0x0;
 SAE_CONNID_ALL :: cast(u32) (0xffffffff);
-CONNECT_RESUME_ON_READ_WRITE :: 0x1; // resume `connect()` on read/write
+CONNECT_RESUME_ON_READ_WRITE :: 0x1; // resume [connect] on read/write
 CONNECT_DATA_IDEMPOTENT :: 0x2; // data is idempotent
 CONNECT_DATA_AUTHENTICATED :: 0x4; // data includes security that replaces the TFO-cookie
 SONPX_SETOPTSHUT :: 0x000000001; // flag for allowing setsockopt after shutdown
@@ -631,7 +631,7 @@ IPV6_MAX_GROUP_SRC_FILTER :: 512;
 IPV6_MAX_SOCK_SRC_FILTER :: 128; // sources per socket/group
 // Argument for [IPV6_PORTRANGE]:
 //
-// - which range to search when port is unspecified at `bind()` or `connect()`
+// - which range to search when port is unspecified at [bind] or [connect]
 IPV6_PORTRANGE_DEFAULT :: 0x0;
 IPV6_PORTRANGE_HIGH :: 1; // "high" - request firewall bypass
 IPV6_PORTRANGE_LOW :: 2; // "low" - vouchsafe security
@@ -801,7 +801,7 @@ EAI_BADHINTS :: 12; // invalid value for hints
 EAI_PROTOCOL :: 13; // resolved protocol is unknown
 EAI_OVERFLOW :: 14; // argument buffer overflow
 EAI_MAX :: 15;
-AI_PASSIVE :: 0x00000001; // get address to use `bind()`
+AI_PASSIVE :: 0x00000001; // get address to use [bind]
 AI_CANONNAME :: 0x00000002; // fill `ai_canonname`
 AI_NUMERICHOST :: 0x00000004; // prevent host name resolution
 AI_NUMERICSERV :: 0x00001000; // prevent service name resolution
@@ -814,7 +814,7 @@ AI_DEFAULT :: AI_V4MAPPED_CFG | AI_ADDRCONFIG;
 AI_UNUSABLE :: 0x10000000; // return addresses even if unusable (i.e. opposite of [AI_DEFAULT])
 NI_MAXHOST :: 1025;
 NI_MAXSERV :: 32;
-// Flag values for `getnameinfo()`
+// Flag values for [getnameinfo]
 NI_NOFQDN :: 0x00000001;
 NI_NUMERICHOST :: 0x00000002;
 NI_NAMEREQD :: 0x00000004;
@@ -1337,6 +1337,27 @@ sockaddr_storage :: struct {
     __ss_pad2: [112] u8;
 }
 
+// `[XSI]` Message header for recvmsg and sendmsg calls. Used value-result for recvmsg, value only
+// for sendmsg.
+msghdr :: struct {
+    msg_name: *void #align 8; // `[XSI]` optional address
+    msg_namelen: socklen_t; // `[XSI]` size of address
+    msg_iov: *iovec; // `[XSI]` scatter/gather array
+    msg_iovlen: s32; // `[XSI]` # elements in `msg_iov`
+    msg_control: *void; // `[XSI]` ancillary data, see below
+    msg_controllen: socklen_t; // `[XSI]` ancillary data buffer len
+    msg_flags: s32; // `[XSI]` flags on received message
+}
+
+// Header for ancillary data objects in `msg_control` buffer. Used for additional information
+// with/about a datagram not expressible by flags. The format is a sequence of message elements
+// headed by cmsghdr structures.
+cmsghdr :: struct {
+    cmsg_len: socklen_t #align 4; // `[XSI]` data byte count, including hdr
+    cmsg_level: s32; // `[XSI]` originating protocol
+    cmsg_type: s32; // `[XSI]` protocol-specific type
+}
+
 // sendfile(2) header/trailer struct
 sf_hdtr :: struct {
     headers: *iovec #align 8; // pointer to an array of header struct iovec's
@@ -1344,6 +1365,29 @@ sf_hdtr :: struct {
     trailers: *iovec; // pointer to an array of trailer struct iovec's
     trl_cnt: s32; // number of trailer iovec's
 }
+
+accept :: (unknown0: s32, unknown1: *sockaddr, unknown2: *socklen_t) -> s32 #c_call #foreign libc;
+bind :: (unknown0: s32, unknown1: *sockaddr, unknown2: socklen_t) -> s32 #c_call #foreign libc;
+connect :: (unknown0: s32, unknown1: *sockaddr, unknown2: socklen_t) -> s32 #c_call #foreign libc;
+getpeername :: (unknown0: s32, unknown1: *sockaddr, unknown2: *socklen_t) -> s32 #c_call #foreign libc;
+getsockname :: (unknown0: s32, unknown1: *sockaddr, unknown2: *socklen_t) -> s32 #c_call #foreign libc;
+getsockopt :: (unknown0: s32, unknown1: s32, unknown2: s32, unknown3: *void, unknown4: *socklen_t) -> s32 #c_call #foreign libc;
+listen :: (unknown0: s32, unknown1: s32) -> s32 #c_call #foreign libc;
+recv :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG) -> s64 #c_call #foreign libc;
+recvfrom :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG, unknown4: *sockaddr, unknown5: *socklen_t) -> s64 #c_call #foreign libc;
+recvmsg :: (unknown0: s32, unknown1: *msghdr, unknown2: MSG) -> s64 #c_call #foreign libc;
+send :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG) -> s64 #c_call #foreign libc;
+sendmsg :: (unknown0: s32, unknown1: *msghdr, unknown2: MSG) -> s64 #c_call #foreign libc;
+sendto :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG, unknown4: *sockaddr, unknown5: socklen_t) -> s64 #c_call #foreign libc;
+setsockopt :: (unknown0: s32, unknown1: s32, unknown2: s32, unknown3: *void, unknown4: socklen_t) -> s32 #c_call #foreign libc;
+shutdown :: (unknown0: s32, unknown1: SHUT) -> s32 #c_call #foreign libc;
+sockatmark :: (unknown0: s32) -> s32 #c_call #foreign libc;
+socket :: (unknown0: s32, unknown1: SOCK, unknown2: IPPROTO) -> s32 #c_call #foreign libc;
+socketpair :: (unknown0: s32, unknown1: SOCK, unknown2: IPPROTO, unknown3: *[2] s32) -> s32 #c_call #foreign libc;
+sendfile :: (unknown0: s32, unknown1: s32, unknown2: s64, unknown3: *s64, unknown4: *sf_hdtr, unknown5: s32) -> s32 #c_call #foreign libc;
+pfctlinput :: (unknown0: s32, unknown1: *sockaddr) -> void #c_call #foreign libc;
+connectx :: (unknown0: s32, unknown1: *sa_endpoints_t, unknown2: sae_associd_t, unknown3: u32, unknown4: *iovec, unknown5: u32, unknown6: *u64, unknown7: *sae_connid_t) -> s32 #c_call #foreign libc;
+disconnectx :: (unknown0: s32, unknown1: sae_associd_t, unknown2: sae_connid_t) -> s32 #c_call #foreign libc;
 
 // Internet address (a structure for historical reasons)
 in_addr :: struct {
@@ -1413,6 +1457,13 @@ __msfilterreq :: struct #no_padding {
     msfr_srcs: *sockaddr_storage #align 4;
 }
 
+// Advanced (Full-state) APIs `[RFC3678]` The RFC specifies `uint_t` for the 6th argument to
+// [sg]`etsourcefilter()`. We use `uint32_t` here to be consistent.
+setipv4sourcefilter :: (unknown0: s32, unknown1: in_addr, unknown2: in_addr, unknown3: u32, unknown4: u32, unknown5: *in_addr) -> s32 #c_call #foreign libc;
+getipv4sourcefilter :: (unknown0: s32, unknown1: in_addr, unknown2: in_addr, unknown3: *u32, unknown4: *u32, unknown5: *in_addr) -> s32 #c_call #foreign libc;
+setsourcefilter :: (unknown0: s32, unknown1: u32, unknown2: *sockaddr, unknown3: socklen_t, unknown4: u32, unknown5: u32, unknown6: *sockaddr_storage) -> s32 #c_call #foreign libc;
+getsourcefilter :: (unknown0: s32, unknown1: u32, unknown2: *sockaddr, unknown3: socklen_t, unknown4: *u32, unknown5: *u32, unknown6: *sockaddr_storage) -> s32 #c_call #foreign libc;
+
 // [IP_PKTINFO]: Packet information (equivalent to RFC2292 sec 5 for IPv4) This structure is used
 // for
 //
@@ -1475,6 +1526,34 @@ ip6_mtuinfo :: struct {
     ip6m_mtu: u32;
 }
 
+inet6_option_space :: (unknown0: s32) -> s32 #c_call #foreign libc;
+inet6_option_init :: (unknown0: *void, unknown1: **cmsghdr, unknown2: s32) -> s32 #c_call #foreign libc;
+inet6_option_append :: (unknown0: *cmsghdr, unknown1: *u8, unknown2: s32, unknown3: s32) -> s32 #c_call #foreign libc;
+inet6_option_alloc :: (unknown0: *cmsghdr, unknown1: s32, unknown2: s32, unknown3: s32) -> *u8 #c_call #foreign libc;
+inet6_option_next :: (unknown0: *cmsghdr, unknown1: **u8) -> s32 #c_call #foreign libc;
+inet6_option_find :: (unknown0: *cmsghdr, unknown1: **u8, unknown2: s32) -> s32 #c_call #foreign libc;
+inet6_rthdr_space :: (unknown0: s32, unknown1: s32) -> u64 #c_call #foreign libc;
+inet6_rthdr_init :: (unknown0: *void, unknown1: s32) -> *cmsghdr #c_call #foreign libc;
+inet6_rthdr_add :: (unknown0: *cmsghdr, unknown1: *in6_addr, unknown2: u32) -> s32 #c_call #foreign libc;
+inet6_rthdr_lasthop :: (unknown0: *cmsghdr, unknown1: u32) -> s32 #c_call #foreign libc;
+inet6_rthdr_segments :: (unknown0: *cmsghdr) -> s32 #c_call #foreign libc;
+inet6_rthdr_getaddr :: (unknown0: *cmsghdr, unknown1: s32) -> *in6_addr #c_call #foreign libc;
+inet6_rthdr_getflags :: (unknown0: *cmsghdr, unknown1: s32) -> s32 #c_call #foreign libc;
+inet6_opt_init :: (unknown0: *void, unknown1: socklen_t) -> s32 #c_call #foreign libc;
+inet6_opt_append :: (unknown0: *void, unknown1: socklen_t, unknown2: s32, unknown3: u8, unknown4: socklen_t, unknown5: u8, unknown6: **void) -> s32 #c_call #foreign libc;
+inet6_opt_finish :: (unknown0: *void, unknown1: socklen_t, unknown2: s32) -> s32 #c_call #foreign libc;
+inet6_opt_set_val :: (unknown0: *void, unknown1: s32, unknown2: *void, unknown3: socklen_t) -> s32 #c_call #foreign libc;
+inet6_opt_next :: (unknown0: *void, unknown1: socklen_t, unknown2: s32, unknown3: *u8, unknown4: *socklen_t, unknown5: **void) -> s32 #c_call #foreign libc;
+inet6_opt_find :: (unknown0: *void, unknown1: socklen_t, unknown2: s32, unknown3: u8, unknown4: *socklen_t, unknown5: **void) -> s32 #c_call #foreign libc;
+inet6_opt_get_val :: (unknown0: *void, unknown1: s32, unknown2: *void, unknown3: socklen_t) -> s32 #c_call #foreign libc;
+inet6_rth_space :: (unknown0: s32, unknown1: s32) -> socklen_t #c_call #foreign libc;
+inet6_rth_init :: (unknown0: *void, unknown1: socklen_t, unknown2: s32, unknown3: s32) -> *void #c_call #foreign libc;
+inet6_rth_add :: (unknown0: *void, unknown1: *in6_addr) -> s32 #c_call #foreign libc;
+inet6_rth_reverse :: (unknown0: *void, unknown1: *void) -> s32 #c_call #foreign libc;
+inet6_rth_segments :: (unknown0: *void) -> s32 #c_call #foreign libc;
+inet6_rth_getaddr :: (unknown0: *void, unknown1: s32) -> *in6_addr #c_call #foreign libc;
+bindresvport :: (unknown0: s32, unknown1: *sockaddr_in) -> s32 #c_call #foreign libc;
+bindresvport_sa :: (unknown0: s32, unknown1: *sockaddr) -> s32 #c_call #foreign libc;
 tcp_seq :: u32;
 tcp_cc :: u32;
 
@@ -1540,6 +1619,22 @@ tcp_connection_info :: struct {
     tcpi_txretransmitpackets: u64;
 }
 
+inet_addr :: (unknown0: *u8) -> in_addr_t #c_call #foreign libc;
+inet_ntoa :: (unknown0: in_addr) -> *u8 #c_call #foreign libc;
+inet_ntop :: (unknown0: s32, unknown1: *void, unknown2: *u8, __size: socklen_t) -> *u8 #c_call #foreign libc;
+inet_pton :: (unknown0: s32, unknown1: *u8, unknown2: *void) -> s32 #c_call #foreign libc;
+ascii2addr :: (unknown0: s32, unknown1: *u8, unknown2: *void) -> s32 #c_call #foreign libc;
+addr2ascii :: (unknown0: s32, unknown1: *void, __size: s32, unknown3: *u8) -> *u8 #c_call #foreign libc;
+inet_aton :: (unknown0: *u8, unknown1: *in_addr) -> s32 #c_call #foreign libc;
+inet_lnaof :: (unknown0: in_addr) -> in_addr_t #c_call #foreign libc;
+inet_makeaddr :: (unknown0: in_addr_t, unknown1: in_addr_t) -> in_addr #c_call #foreign libc;
+inet_netof :: (unknown0: in_addr) -> in_addr_t #c_call #foreign libc;
+inet_network :: (unknown0: *u8) -> in_addr_t #c_call #foreign libc;
+inet_net_ntop :: (unknown0: s32, unknown1: *void, unknown2: s32, unknown3: *u8, __size: u64) -> *u8 #c_call #foreign libc;
+inet_net_pton :: (unknown0: s32, unknown1: *u8, unknown2: *void, __size: u64) -> s32 #c_call #foreign libc;
+inet_neta :: (unknown0: in_addr_t, unknown1: *u8, __size: u64) -> *u8 #c_call #foreign libc;
+inet_nsap_addr :: (unknown0: *u8, unknown1: *u8, __maxlen: s32) -> u32 #c_call #foreign libc;
+inet_nsap_ntoa :: (__binlen: s32, unknown1: *u8, unknown2: *u8) -> *u8 #c_call #foreign libc;
 h_errno: s32 #elsewhere libc;
 
 // Structures returned by network data base library. All addresses are supplied in host order, and
@@ -1589,6 +1684,47 @@ rpcent :: struct {
     r_aliases: **u8; // alias list
     r_number: s32; // rpc program number
 }
+
+endhostent :: () -> void #c_call #foreign libc;
+endnetent :: () -> void #c_call #foreign libc;
+endprotoent :: () -> void #c_call #foreign libc;
+endservent :: () -> void #c_call #foreign libc;
+freeaddrinfo :: (unknown0: *addrinfo) -> void #c_call #foreign libc;
+gai_strerror :: (unknown0: s32) -> *u8 #c_call #foreign libc;
+getaddrinfo :: (unknown0: *u8, unknown1: *u8, unknown2: *addrinfo, unknown3: **addrinfo) -> s32 #c_call #foreign libc;
+gethostbyaddr :: (unknown0: *void, unknown1: socklen_t, unknown2: s32) -> *hostent #c_call #foreign libc;
+gethostbyname :: (unknown0: *u8) -> *hostent #c_call #foreign libc;
+gethostent :: () -> *hostent #c_call #foreign libc;
+getnameinfo :: (unknown0: *sockaddr, unknown1: socklen_t, unknown2: *u8, unknown3: socklen_t, unknown4: *u8, unknown5: socklen_t, unknown6: s32) -> s32 #c_call #foreign libc;
+getnetbyaddr :: (unknown0: u32, unknown1: s32) -> *netent #c_call #foreign libc;
+getnetbyname :: (unknown0: *u8) -> *netent #c_call #foreign libc;
+getnetent :: () -> *netent #c_call #foreign libc;
+getprotobyname :: (unknown0: *u8) -> *protoent #c_call #foreign libc;
+getprotobynumber :: (unknown0: s32) -> *protoent #c_call #foreign libc;
+getprotoent :: () -> *protoent #c_call #foreign libc;
+getservbyname :: (unknown0: *u8, unknown1: *u8) -> *servent #c_call #foreign libc;
+getservbyport :: (unknown0: s32, unknown1: *u8) -> *servent #c_call #foreign libc;
+getservent :: () -> *servent #c_call #foreign libc;
+sethostent :: (unknown0: s32) -> void #c_call #foreign libc;
+// void sethostfile(const char *);
+setnetent :: (unknown0: s32) -> void #c_call #foreign libc;
+setprotoent :: (unknown0: s32) -> void #c_call #foreign libc;
+setservent :: (unknown0: s32) -> void #c_call #foreign libc;
+freehostent :: (unknown0: *hostent) -> void #c_call #foreign libc;
+gethostbyname2 :: (unknown0: *u8, unknown1: s32) -> *hostent #c_call #foreign libc;
+getipnodebyaddr :: (unknown0: *void, unknown1: u64, unknown2: s32, unknown3: *s32) -> *hostent #c_call #foreign libc;
+getipnodebyname :: (unknown0: *u8, unknown1: s32, unknown2: s32, unknown3: *s32) -> *hostent #c_call #foreign libc;
+getrpcbyname :: (name: *u8) -> *rpcent #c_call #foreign libc;
+getrpcbynumber :: (number: s32) -> *rpcent #c_call #foreign libc;
+getrpcent :: () -> *rpcent #c_call #foreign libc;
+setrpcent :: (stayopen: s32) -> void #c_call #foreign libc;
+endrpcent :: () -> void #c_call #foreign libc;
+herror :: (unknown0: *u8) -> void #c_call #foreign libc;
+hstrerror :: (unknown0: s32) -> *u8 #c_call #foreign libc;
+innetgr :: (unknown0: *u8, unknown1: *u8, unknown2: *u8, unknown3: *u8) -> s32 #c_call #foreign libc;
+getnetgrent :: (unknown0: **u8, unknown1: **u8, unknown2: **u8) -> s32 #c_call #foreign libc;
+endnetgrent :: () -> void #c_call #foreign libc;
+setnetgrent :: (unknown0: *u8) -> void #c_call #foreign libc;
 
 net_event_data :: struct {
     if_family: u32 #align 4;
@@ -1834,6 +1970,11 @@ if_nameindex :: struct {
     if_name: *u8;
 }
 
+if_nametoindex :: (unknown0: *u8) -> u32 #c_call #foreign libc;
+if_indextoname :: (unknown0: u32, unknown1: *u8) -> *u8 #c_call #foreign libc;
+if_nameindex_ :: () -> *if_nameindex #c_call #foreign libc "if_nameindex";
+if_freenameindex :: (unknown0: *if_nameindex) -> void #c_call #foreign libc;
+
 // `[XSI]` Definitions for UNIX IPC domain.
 sockaddr_un :: struct {
     sun_len: u8 #align 1; // sockaddr len including null
@@ -1857,6 +1998,11 @@ ifmaddrs :: struct {
     ifma_addr: *sockaddr;
     ifma_lladdr: *sockaddr;
 }
+
+getifaddrs :: (unknown0: **ifaddrs) -> s32 #c_call #foreign libc;
+freeifaddrs :: (unknown0: *ifaddrs) -> void #c_call #foreign libc;
+getifmaddrs :: (unknown0: **ifmaddrs) -> s32 #c_call #foreign libc;
+freeifmaddrs :: (unknown0: *ifmaddrs) -> void #c_call #foreign libc;
 
 rt_metrics :: struct {
     rmx_locks: u32 #align 4;
@@ -2270,7 +2416,7 @@ SOCK :: enum u32 {
 SO :: enum u32 {
     DEBUG :: cast(u32) (0x0001); // turn on debugging info recording
     SO_DEBUG :: DEBUG;
-    ACCEPTCONN :: cast(u32) (0x0002); // socket has had `listen()`
+    ACCEPTCONN :: cast(u32) (0x0002); // socket has had [listen]
     SO_ACCEPTCONN :: ACCEPTCONN;
     REUSEADDR :: cast(u32) (0x0004); // allow local address reuse
     SO_REUSEADDR :: REUSEADDR;
@@ -2428,7 +2574,7 @@ SAE :: enum u32 {
 }
 
 CONNECT :: enum_flags u32 {
-    RESUME_ON_READ_WRITE :: cast(u32) (0x1); // resume `connect()` on read/write
+    RESUME_ON_READ_WRITE :: cast(u32) (0x1); // resume [connect] on read/write
     CONNECT_RESUME_ON_READ_WRITE :: RESUME_ON_READ_WRITE;
     DATA_IDEMPOTENT :: cast(u32) (0x2); // data is idempotent
     CONNECT_DATA_IDEMPOTENT :: DATA_IDEMPOTENT;
@@ -3352,7 +3498,7 @@ IPV6 :: enum u32 {
 
     // Argument for `IPV6_PORTRANGE`:
     //
-    // - which range to search when port is unspecified at `bind()` or `connect()`
+    // - which range to search when port is unspecified at [bind] or [connect]
     PORTRANGE_DEFAULT :: cast(u32) (0x0);
     IPV6_PORTRANGE_DEFAULT :: PORTRANGE_DEFAULT;
     PORTRANGE_HIGH :: cast(u32) (1); // "high" - request firewall bypass
@@ -3694,7 +3840,7 @@ EAI :: enum u32 {
 }
 
 AI :: enum_flags u32 {
-    PASSIVE :: cast(u32) (0x00000001); // get address to use `bind()`
+    PASSIVE :: cast(u32) (0x00000001); // get address to use [bind]
     AI_PASSIVE :: PASSIVE;
     CANONNAME :: cast(u32) (0x00000002); // fill `ai_canonname`
     AI_CANONNAME :: CANONNAME;
@@ -3724,7 +3870,7 @@ NI :: enum u32 {
     NI_MAXHOST :: MAXHOST;
     MAXSERV :: cast(u32) (32);
     NI_MAXSERV :: MAXSERV;
-    // Flag values for `getnameinfo()`
+    // Flag values for [getnameinfo]
     NOFQDN :: cast(u32) (0x00000001);
     NI_NOFQDN :: NOFQDN;
     NUMERICHOST :: cast(u32) (0x00000002);
@@ -4454,6 +4600,20 @@ IP6F :: enum u32 {
 #assert(offset_of(sockaddr_storage, "__ss_pad1") == 2);
 #assert(offset_of(sockaddr_storage, "__ss_align") == 8);
 #assert(offset_of(sockaddr_storage, "__ss_pad2") == 16);
+#assert(size_of(msghdr) == 48);
+#assert(align_of(msghdr) == 8);
+#assert(offset_of(msghdr, "msg_name") == 0);
+#assert(offset_of(msghdr, "msg_namelen") == 8);
+#assert(offset_of(msghdr, "msg_iov") == 16);
+#assert(offset_of(msghdr, "msg_iovlen") == 24);
+#assert(offset_of(msghdr, "msg_control") == 32);
+#assert(offset_of(msghdr, "msg_controllen") == 40);
+#assert(offset_of(msghdr, "msg_flags") == 44);
+#assert(size_of(cmsghdr) == 12);
+#assert(align_of(cmsghdr) == 4);
+#assert(offset_of(cmsghdr, "cmsg_len") == 0);
+#assert(offset_of(cmsghdr, "cmsg_level") == 4);
+#assert(offset_of(cmsghdr, "cmsg_type") == 8);
 #assert(size_of(sf_hdtr) == 32);
 #assert(align_of(sf_hdtr) == 8);
 #assert(offset_of(sf_hdtr, "headers") == 0);

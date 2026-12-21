@@ -1225,15 +1225,6 @@ KERN_INVALID_KC :: 55;
 KERN_NOT_FOUND :: 56;
 // A search or query operation did not return a result
 KERN_RETURN_MAX :: 0x100;
-GRAFTDMG_SECURE_BOOT_CRYPTEX_ARGS_VERSION :: 1;
-MAX_GRAFT_ARGS_SIZE :: 512;
-// Flag values for secure_boot_cryptex_args.sbc_flags
-SBC_PRESERVE_MOUNT :: 0x0001;
-SBC_ALTERNATE_SHARED_REGION :: 0x0002; // Binaries within should use alternate shared region
-SBC_SYSTEM_CONTENT :: 0x0004; // Cryptex contains system content
-SBC_PANIC_ON_AUTHFAIL :: 0x0008; // On failure to authenticate, panic
-SBC_STRICT_AUTH :: 0x0010; // Strict authentication mode
-SBC_PRESERVE_GRAFT :: 0x0020; // Preserve graft itself until unmount
 PPNUM_MAX :: cast(u32) (0xffffffff);
 VM_MAP_NULL :: cast(mach_port_t) 0x0;
 VM_MAP_INSPECT_NULL :: cast(mach_port_t) 0x0;
@@ -1299,6 +1290,15 @@ THREAD_FLAVOR_INSPECT :: 2; // a [thread_inspect_t]
 THREAD_FLAVOR_MAX :: THREAD_FLAVOR_INSPECT;
 LEDGER_ITEM_INFINITY :: cast(u32) (0xffffffff);
 LEDGER_LIMIT_INFINITY :: cast(s64) ((1 << 63) - 1);
+GRAFTDMG_SECURE_BOOT_CRYPTEX_ARGS_VERSION :: 1;
+MAX_GRAFT_ARGS_SIZE :: 512;
+// Flag values for secure_boot_cryptex_args.sbc_flags
+SBC_PRESERVE_MOUNT :: 0x0001;
+SBC_ALTERNATE_SHARED_REGION :: 0x0002; // Binaries within should use alternate shared region
+SBC_SYSTEM_CONTENT :: 0x0004; // Cryptex contains system content
+SBC_PANIC_ON_AUTHFAIL :: 0x0008; // On failure to authenticate, panic
+SBC_STRICT_AUTH :: 0x0010; // Strict authentication mode
+SBC_PRESERVE_GRAFT :: 0x0020; // Preserve graft itself until unmount
 OSATOMIC_DEPRECATED :: 1;
 OSSPINLOCK_DEPRECATED :: 1;
 // The default value for an `[OSSpinLock]`.
@@ -1608,127 +1608,33 @@ mach_port_guard_exception_codes :: enum_flags u32 {
     kGUARD_EXC_REQUIRE_REPLY_PORT_SEMANTICS :: REQUIRE_REPLY_PORT_SEMANTICS;
 }
 
-ipc_info_space :: struct {
-    iis_genno_mask: u32 #align 4;
-    iis_table_size: u32;
-    iis_table_next: u32;
-    iis_tree_size: u32;
-    iis_tree_small: u32;
-    iis_tree_hash: u32;
+anon_enum :: enum u32 {
+    OSUnknownByteOrder :: cast(u32) (0);
+    OSLittleEndian :: cast(u32) (1);
+    OSBigEndian :: cast(u32) (2);
 }
 
-ipc_info_space_t :: ipc_info_space;
-
-ipc_info_space_basic :: struct {
-    iisb_genno_mask: u32 #align 4;
-    iisb_table_size: u32;
-    iisb_table_next: u32;
-    iisb_table_inuse: u32;
-    iisb_reserved: [2] u32;
-}
-
-ipc_info_space_basic_t :: ipc_info_space_basic;
-
-ipc_info_name :: struct {
-    iin_name: mach_port_name_t #align 4;
-    iin_collision: s32;
-    iin_type: mach_port_type_t;
-    iin_urefs: mach_port_urefs_t;
-    iin_object: u32;
-    iin_next: u32;
-    iin_hash: u32;
-}
-
-ipc_info_name_t :: ipc_info_name;
-ipc_info_name_array_t :: *ipc_info_name_t;
-
-ipc_info_tree_name :: struct {
-    iitn_name: ipc_info_name_t #align 4;
-    iitn_lchild: mach_port_name_t;
-    iitn_rchild: mach_port_name_t;
-}
-
-ipc_info_tree_name_t :: ipc_info_tree_name;
-ipc_info_tree_name_array_t :: *ipc_info_tree_name_t;
-
-ipc_info_port :: struct {
-    iip_port_object: u32 #align 4;
-    iip_receiver_object: u32;
-}
-
-ipc_info_port_t :: ipc_info_port;
-exception_handler_info_array_t :: *ipc_info_port_t;
-_xlocale :: struct {} // Native incomplete type; pointers only.
-locale_t :: *_xlocale;
-mbstate_t :: __mbstate_t;
-wint_t :: s32;
-wctype_t :: u32;
-
-fsobj_id :: struct {
-    fid_objno: u32 #align 4;
-    fid_generation: u32;
-}
-
-fsobj_id_t :: fsobj_id;
-os_function_t :: #type (unknown0: *void) -> void #c_call;
-os_block_t :: Block;
-
-fsid :: struct {
-    val: [2] s32 #align 4;
-}
-
-fsid_t :: fsid;
-
-secure_boot_cryptex_args :: struct #no_padding {
-    sbc_version: u32 #align 4;
-    sbc_4cc: u32;
-    sbc_authentic_manifest_fd: s32;
-    sbc_user_manifest_fd: s32;
-    sbc_payload_fd: s32;
-    sbc_flags: u64 #align 4;
-}
-
-secure_boot_cryptex_args_t :: secure_boot_cryptex_args;
-
-graft_args :: union {
-    max_size: [512] u8 #align 4;
-    sbc_args: secure_boot_cryptex_args_t;
-}
-
-graftdmg_args_un :: graft_args;
-mount :: struct {} // Native incomplete type; pointers only.
-mount_t :: *mount;
-
-graftdmg_type_t :: enum u32 {
-    BOOT :: cast(u32) (1);
-    GRAFTDMG_CRYPTEX_BOOT :: BOOT;
-    PREBOOT :: cast(u32) (2);
-    GRAFTDMG_CRYPTEX_PREBOOT :: PREBOOT;
-    DOWNLEVEL :: cast(u32) (3);
-    GRAFTDMG_CRYPTEX_DOWNLEVEL :: DOWNLEVEL;
-    // Reserved: `CRYPTEX1_AUTH_ENV_GENERIC` = 4, Reserved: `CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL` =
-    // 5,
-    PDI_NONCE :: cast(u32) (6);
-    GRAFTDMG_CRYPTEX_PDI_NONCE :: PDI_NONCE;
-    EFFECTIVE_AP :: cast(u32) (7);
-    GRAFTDMG_CRYPTEX_EFFECTIVE_AP :: EFFECTIVE_AP;
-    MOBILE_ASSET :: cast(u32) (8);
-    GRAFTDMG_CRYPTEX_MOBILE_ASSET :: MOBILE_ASSET;
-    // Update this when a new type is added
-    MAX :: cast(u32) (8);
-    GRAFTDMG_CRYPTEX_MAX :: MAX;
-}
-
-cryptex_auth_type_t :: enum u32 {
-    // Reserved: `GRAFTDMG_CRYPTEX_BOOT` = 1, Reserved: `GRAFTDMG_CRYPTEX_PREBOOT` = 2, Reserved:
-    // `GRAFTDMG_CRYPTEX_DOWNLEVEL` = 3,
-    CRYPTEX1_AUTH_ENV_GENERIC :: cast(u32) (4);
-    CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL :: cast(u32) (5);
-    CRYPTEX_AUTH_PDI_NONCE :: cast(u32) (6);
-    // Reserved: `GRAFTDMG_CRYPTEX_EFFECTIVE_AP` = 7,
-    CRYPTEX_AUTH_MOBILE_ASSET :: cast(u32) (8);
-    // Update this when a new type is added
-    CRYPTEX_AUTH_MAX :: cast(u32) (8);
+virtual_memory_guard_exception_code_t :: enum u32 {
+    DEALLOC_GAP :: cast(u32) (1);
+    kGUARD_EXC_DEALLOC_GAP :: DEALLOC_GAP;
+    RECLAIM_COPYIO_FAILURE :: cast(u32) (2);
+    kGUARD_EXC_RECLAIM_COPYIO_FAILURE :: RECLAIM_COPYIO_FAILURE;
+    SEC_LOOKUP_DENIED :: cast(u32) (3);
+    kGUARD_EXC_SEC_LOOKUP_DENIED :: SEC_LOOKUP_DENIED;
+    RECLAIM_INDEX_FAILURE :: cast(u32) (4);
+    kGUARD_EXC_RECLAIM_INDEX_FAILURE :: RECLAIM_INDEX_FAILURE;
+    SEC_RANGE_DENIED :: cast(u32) (6);
+    kGUARD_EXC_SEC_RANGE_DENIED :: SEC_RANGE_DENIED;
+    SEC_ACCESS_FAULT :: cast(u32) (7);
+    kGUARD_EXC_SEC_ACCESS_FAULT :: SEC_ACCESS_FAULT;
+    RECLAIM_DEALLOCATE_FAILURE :: cast(u32) (8);
+    kGUARD_EXC_RECLAIM_DEALLOCATE_FAILURE :: RECLAIM_DEALLOCATE_FAILURE;
+    SEC_COPY_DENIED :: cast(u32) (16);
+    kGUARD_EXC_SEC_COPY_DENIED :: SEC_COPY_DENIED;
+    SEC_SHARING_DENIED :: cast(u32) (32);
+    kGUARD_EXC_SEC_SHARING_DENIED :: SEC_SHARING_DENIED;
+    SEC_ASYNC_ACCESS_FAULT :: cast(u32) (64);
+    kGUARD_EXC_SEC_ASYNC_ACCESS_FAULT :: SEC_ASYNC_ACCESS_FAULT;
 }
 
 pointer_t :: vm_offset_t;
@@ -1785,29 +1691,56 @@ mach_vm_range_recipe_v1_t :: struct #no_padding {
 mach_vm_range_recipe_t :: mach_vm_range_recipe_v1_t;
 mach_vm_range_recipes_raw_t :: *u8;
 
-virtual_memory_guard_exception_code_t :: enum u32 {
-    DEALLOC_GAP :: cast(u32) (1);
-    kGUARD_EXC_DEALLOC_GAP :: DEALLOC_GAP;
-    RECLAIM_COPYIO_FAILURE :: cast(u32) (2);
-    kGUARD_EXC_RECLAIM_COPYIO_FAILURE :: RECLAIM_COPYIO_FAILURE;
-    SEC_LOOKUP_DENIED :: cast(u32) (3);
-    kGUARD_EXC_SEC_LOOKUP_DENIED :: SEC_LOOKUP_DENIED;
-    RECLAIM_INDEX_FAILURE :: cast(u32) (4);
-    kGUARD_EXC_RECLAIM_INDEX_FAILURE :: RECLAIM_INDEX_FAILURE;
-    SEC_RANGE_DENIED :: cast(u32) (6);
-    kGUARD_EXC_SEC_RANGE_DENIED :: SEC_RANGE_DENIED;
-    SEC_ACCESS_FAULT :: cast(u32) (7);
-    kGUARD_EXC_SEC_ACCESS_FAULT :: SEC_ACCESS_FAULT;
-    RECLAIM_DEALLOCATE_FAILURE :: cast(u32) (8);
-    kGUARD_EXC_RECLAIM_DEALLOCATE_FAILURE :: RECLAIM_DEALLOCATE_FAILURE;
-    SEC_COPY_DENIED :: cast(u32) (16);
-    kGUARD_EXC_SEC_COPY_DENIED :: SEC_COPY_DENIED;
-    SEC_SHARING_DENIED :: cast(u32) (32);
-    kGUARD_EXC_SEC_SHARING_DENIED :: SEC_SHARING_DENIED;
-    SEC_ASYNC_ACCESS_FAULT :: cast(u32) (64);
-    kGUARD_EXC_SEC_ASYNC_ACCESS_FAULT :: SEC_ASYNC_ACCESS_FAULT;
+ipc_info_space :: struct {
+    iis_genno_mask: u32 #align 4;
+    iis_table_size: u32;
+    iis_table_next: u32;
+    iis_tree_size: u32;
+    iis_tree_small: u32;
+    iis_tree_hash: u32;
 }
 
+ipc_info_space_t :: ipc_info_space;
+
+ipc_info_space_basic :: struct {
+    iisb_genno_mask: u32 #align 4;
+    iisb_table_size: u32;
+    iisb_table_next: u32;
+    iisb_table_inuse: u32;
+    iisb_reserved: [2] u32;
+}
+
+ipc_info_space_basic_t :: ipc_info_space_basic;
+
+ipc_info_name :: struct {
+    iin_name: mach_port_name_t #align 4;
+    iin_collision: s32;
+    iin_type: mach_port_type_t;
+    iin_urefs: mach_port_urefs_t;
+    iin_object: u32;
+    iin_next: u32;
+    iin_hash: u32;
+}
+
+ipc_info_name_t :: ipc_info_name;
+ipc_info_name_array_t :: *ipc_info_name_t;
+
+ipc_info_tree_name :: struct {
+    iitn_name: ipc_info_name_t #align 4;
+    iitn_lchild: mach_port_name_t;
+    iitn_rchild: mach_port_name_t;
+}
+
+ipc_info_tree_name_t :: ipc_info_tree_name;
+ipc_info_tree_name_array_t :: *ipc_info_tree_name_t;
+
+ipc_info_port :: struct {
+    iip_port_object: u32 #align 4;
+    iip_receiver_object: u32;
+}
+
+ipc_info_port_t :: ipc_info_port;
+exception_handler_info_array_t :: *ipc_info_port_t;
 alarm_type_t :: s32;
 sleep_type_t :: s32;
 clock_id_t :: s32;
@@ -1821,6 +1754,19 @@ mach_timespec :: struct {
 }
 
 mach_timespec_t :: mach_timespec;
+
+fsid :: struct {
+    val: [2] s32 #align 4;
+}
+
+fsid_t :: fsid;
+
+fsobj_id :: struct {
+    fid_objno: u32 #align 4;
+    fid_generation: u32;
+}
+
+fsobj_id_t :: fsobj_id;
 task_t :: mach_port_t;
 task_name_t :: mach_port_t;
 task_policy_set_t :: mach_port_t;
@@ -1905,11 +1851,64 @@ ledger_amount_t :: s64;
 emulation_vector_t :: *mach_vm_offset_t;
 user_subsystem_t :: *u8;
 labelstr_t :: *u8;
+_xlocale :: struct {} // Native incomplete type; pointers only.
+locale_t :: *_xlocale;
+mbstate_t :: __mbstate_t;
+wint_t :: s32;
+wctype_t :: u32;
+os_function_t :: #type (unknown0: *void) -> void #c_call;
+os_block_t :: Block;
 
-anon_enum :: enum u32 {
-    OSUnknownByteOrder :: cast(u32) (0);
-    OSLittleEndian :: cast(u32) (1);
-    OSBigEndian :: cast(u32) (2);
+secure_boot_cryptex_args :: struct #no_padding {
+    sbc_version: u32 #align 4;
+    sbc_4cc: u32;
+    sbc_authentic_manifest_fd: s32;
+    sbc_user_manifest_fd: s32;
+    sbc_payload_fd: s32;
+    sbc_flags: u64 #align 4;
+}
+
+secure_boot_cryptex_args_t :: secure_boot_cryptex_args;
+
+graft_args :: union {
+    max_size: [512] u8 #align 4;
+    sbc_args: secure_boot_cryptex_args_t;
+}
+
+graftdmg_args_un :: graft_args;
+mount :: struct {} // Native incomplete type; pointers only.
+mount_t :: *mount;
+
+graftdmg_type_t :: enum u32 {
+    BOOT :: cast(u32) (1);
+    GRAFTDMG_CRYPTEX_BOOT :: BOOT;
+    PREBOOT :: cast(u32) (2);
+    GRAFTDMG_CRYPTEX_PREBOOT :: PREBOOT;
+    DOWNLEVEL :: cast(u32) (3);
+    GRAFTDMG_CRYPTEX_DOWNLEVEL :: DOWNLEVEL;
+    // Reserved: `CRYPTEX1_AUTH_ENV_GENERIC` = 4, Reserved: `CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL` =
+    // 5,
+    PDI_NONCE :: cast(u32) (6);
+    GRAFTDMG_CRYPTEX_PDI_NONCE :: PDI_NONCE;
+    EFFECTIVE_AP :: cast(u32) (7);
+    GRAFTDMG_CRYPTEX_EFFECTIVE_AP :: EFFECTIVE_AP;
+    MOBILE_ASSET :: cast(u32) (8);
+    GRAFTDMG_CRYPTEX_MOBILE_ASSET :: MOBILE_ASSET;
+    // Update this when a new type is added
+    MAX :: cast(u32) (8);
+    GRAFTDMG_CRYPTEX_MAX :: MAX;
+}
+
+cryptex_auth_type_t :: enum u32 {
+    // Reserved: `GRAFTDMG_CRYPTEX_BOOT` = 1, Reserved: `GRAFTDMG_CRYPTEX_PREBOOT` = 2, Reserved:
+    // `GRAFTDMG_CRYPTEX_DOWNLEVEL` = 3,
+    CRYPTEX1_AUTH_ENV_GENERIC :: cast(u32) (4);
+    CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL :: cast(u32) (5);
+    CRYPTEX_AUTH_PDI_NONCE :: cast(u32) (6);
+    // Reserved: `GRAFTDMG_CRYPTEX_EFFECTIVE_AP` = 7,
+    CRYPTEX_AUTH_MOBILE_ASSET :: cast(u32) (8);
+    // Update this when a new type is added
+    CRYPTEX_AUTH_MAX :: cast(u32) (8);
 }
 
 nl_item :: s32;
@@ -3097,6 +3096,14 @@ panic_with_data_flags :: enum_flags u32 {
 #assert(align_of(mach_port_options) == 8);
 #assert(offset_of(mach_port_options, "flags") == 0);
 #assert(offset_of(mach_port_options, "mpl") == 4);
+#assert(size_of(mach_vm_range) == 16);
+#assert(align_of(mach_vm_range) == 8);
+#assert(offset_of(mach_vm_range, "min_address") == 0);
+#assert(offset_of(mach_vm_range, "max_address") == 8);
+#assert(size_of(mach_vm_range_recipe_v1_t) == 24);
+#assert(align_of(mach_vm_range_recipe_v1_t) == 1);
+#assert(offset_of(mach_vm_range_recipe_v1_t, "__bitfield") == 0);
+#assert(offset_of(mach_vm_range_recipe_v1_t, "range") == 8);
 #assert(size_of(ipc_info_space) == 24);
 #assert(align_of(ipc_info_space) == 4);
 #assert(offset_of(ipc_info_space, "iis_genno_mask") == 0);
@@ -3130,13 +3137,17 @@ panic_with_data_flags :: enum_flags u32 {
 #assert(align_of(ipc_info_port) == 4);
 #assert(offset_of(ipc_info_port, "iip_port_object") == 0);
 #assert(offset_of(ipc_info_port, "iip_receiver_object") == 4);
+#assert(size_of(mach_timespec) == 8);
+#assert(align_of(mach_timespec) == 4);
+#assert(offset_of(mach_timespec, "tv_sec") == 0);
+#assert(offset_of(mach_timespec, "tv_nsec") == 4);
+#assert(size_of(fsid) == 8);
+#assert(align_of(fsid) == 4);
+#assert(offset_of(fsid, "val") == 0);
 #assert(size_of(fsobj_id) == 8);
 #assert(align_of(fsobj_id) == 4);
 #assert(offset_of(fsobj_id, "fid_objno") == 0);
 #assert(offset_of(fsobj_id, "fid_generation") == 4);
-#assert(size_of(fsid) == 8);
-#assert(align_of(fsid) == 4);
-#assert(offset_of(fsid, "val") == 0);
 #assert(size_of(secure_boot_cryptex_args) == 28);
 #assert(align_of(secure_boot_cryptex_args) == 4);
 #assert(offset_of(secure_boot_cryptex_args, "sbc_version") == 0);
@@ -3149,18 +3160,6 @@ panic_with_data_flags :: enum_flags u32 {
 #assert(align_of(graft_args) == 4);
 #assert(offset_of(graft_args, "max_size") == 0);
 #assert(offset_of(graft_args, "sbc_args") == 0);
-#assert(size_of(mach_vm_range) == 16);
-#assert(align_of(mach_vm_range) == 8);
-#assert(offset_of(mach_vm_range, "min_address") == 0);
-#assert(offset_of(mach_vm_range, "max_address") == 8);
-#assert(size_of(mach_vm_range_recipe_v1_t) == 24);
-#assert(align_of(mach_vm_range_recipe_v1_t) == 1);
-#assert(offset_of(mach_vm_range_recipe_v1_t, "__bitfield") == 0);
-#assert(offset_of(mach_vm_range_recipe_v1_t, "range") == 8);
-#assert(size_of(mach_timespec) == 8);
-#assert(align_of(mach_timespec) == 4);
-#assert(offset_of(mach_timespec, "tv_sec") == 0);
-#assert(offset_of(mach_timespec, "tv_nsec") == 4);
 #assert(size_of(OSFifoQueueHead) == 32);
 #assert(align_of(OSFifoQueueHead) == 16);
 #assert(offset_of(OSFifoQueueHead, "opaque1") == 0);

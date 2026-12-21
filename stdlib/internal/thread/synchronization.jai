@@ -314,7 +314,7 @@ initialize_semaphore :: (s: *Semaphore, initial_value: s32) -> bool {
     if initial_value < 0 return sdk_ok(-1, "semaphore initial count is negative");
 
     #if OS == .MACOS || OS == .IOS {
-        owner := mach_task_self_;
+        owner := Mach.mach_task_self_;
         event: M.semaphore_t;
         result := M.semaphore_create(owner, *event, M.SYNC_POLICY_FIFO, initial_value);
 
@@ -365,6 +365,5 @@ monotonic_milliseconds :: () -> s64, bool #no_context {
 
 #scope_file
 #if OS == .MACOS || OS == .IOS {
-    libc :: #system_library "libc"; @native(external)
-    mach_task_self_: M.task_t #elsewhere libc;
+    Mach :: #import "internal/bindings/posix/mach";
 }

@@ -241,11 +241,17 @@ Lifecycle :: #import "internal/window/lifecycle";
     Cocoa :: #import "internal/window/cocoa";
     Objc_Api :: #import "internal/bindings/objc-api";
 
-    objc :: #library,system "objc"; @native(external)
-    message :: () #foreign objc "objc_msgSend";
-    native_gl :: #library,system "OpenGL"; @native(external)
-    native_current_context :: () -> *void #foreign native_gl "CGLGetCurrentContext";
-    native_set_context :: (native: *void) -> s32 #foreign native_gl "CGLSetCurrentContext";
+    Mac :: #import "macOS";
+
+    message :: Objc_Api.objc_msgSend;
+
+    native_current_context :: () -> *void {
+        return cast(*void) Mac.CGLGetCurrentContext();
+    }
+
+    native_set_context :: (native: *void) -> s32 {
+        return cast(s32) Mac.CGLSetCurrentContext(cast(Mac.CGLContextObj) native);
+    }
 }
 
 #if OS == .LINUX {

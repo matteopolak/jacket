@@ -11,6 +11,9 @@
 Block :: *Objective_C_Block_Basic;
 CoreServices :: #library,system "CoreServices"; @native(external)
 corefoundation :: #library,system "corefoundation"; @native(external)
+security :: #library,system "Security"; @native(external)
+application_services :: #library,system "ApplicationServices"; @native(external)
+opengl :: #library,system "OpenGL"; @native(external)
 
 #scope_export
 
@@ -132,6 +135,236 @@ __COREFOUNDATION_CFURLENUMERATOR__ :: 1;
 __COREFOUNDATION_CFFILESECURITY__ :: 1;
 __COREFOUNDATION_CFXMLNODE__ :: 1;
 __COREFOUNDATION_CFXMLPARSER__ :: 1;
+// block above did not fire; set flags to current platform
+SEC_OS_IPHONE :: 0;
+SEC_OS_OSX :: 1;
+SEC_OS_OSX_INCLUDES :: 1;
+SECURITY_TYPE_UNIFICATION :: 1;
+// BER/DER values for ASN.1 identifier octets.
+SEC_ASN1_TAG_MASK :: 0xff;
+// BER/DER universal type tag numbers.
+SEC_ASN1_TAGNUM_MASK :: 0x1f;
+SEC_ASN1_BOOLEAN :: 0x01;
+SEC_ASN1_INTEGER :: 0x02;
+SEC_ASN1_BIT_STRING :: 0x03;
+SEC_ASN1_OCTET_STRING :: 0x04;
+SEC_ASN1_NULL :: 0x05;
+SEC_ASN1_OBJECT_ID :: 0x06;
+SEC_ASN1_OBJECT_DESCRIPTOR :: 0x07;
+// External type and instance-of type 0x08
+SEC_ASN1_REAL :: 0x09;
+SEC_ASN1_ENUMERATED :: 0x0a;
+SEC_ASN1_EMBEDDED_PDV :: 0x0b;
+SEC_ASN1_UTF8_STRING :: 0x0c;
+// not used 0x0f
+SEC_ASN1_SEQUENCE :: 0x10;
+SEC_ASN1_SET :: 0x11;
+SEC_ASN1_NUMERIC_STRING :: 0x12;
+SEC_ASN1_PRINTABLE_STRING :: 0x13;
+SEC_ASN1_T61_STRING :: 0x14;
+SEC_ASN1_VIDEOTEX_STRING :: 0x15;
+SEC_ASN1_IA5_STRING :: 0x16;
+SEC_ASN1_UTC_TIME :: 0x17;
+SEC_ASN1_GENERALIZED_TIME :: 0x18;
+SEC_ASN1_GRAPHIC_STRING :: 0x19;
+SEC_ASN1_VISIBLE_STRING :: 0x1a;
+SEC_ASN1_GENERAL_STRING :: 0x1b;
+SEC_ASN1_UNIVERSAL_STRING :: 0x1c;
+// not used 0x1d
+SEC_ASN1_BMP_STRING :: 0x1e;
+SEC_ASN1_HIGH_TAG_NUMBER :: 0x1f;
+SEC_ASN1_TELETEX_STRING :: SEC_ASN1_T61_STRING;
+// Modifiers to type tags. These are also specified by a/the standard, and must not be changed.
+SEC_ASN1_METHOD_MASK :: 0x20;
+SEC_ASN1_PRIMITIVE :: 0x00;
+SEC_ASN1_CONSTRUCTED :: 0x20;
+SEC_ASN1_CLASS_MASK :: 0xc0;
+SEC_ASN1_UNIVERSAL :: 0x00;
+SEC_ASN1_APPLICATION :: 0x40;
+SEC_ASN1_CONTEXT_SPECIFIC :: 0x80;
+SEC_ASN1_PRIVATE :: 0xc0;
+// Our additions, used for templates. These are not defined by any standard; the values are used
+// internally only. Just be careful to keep them out of the low 8 bits.
+SEC_ASN1_OPTIONAL :: 0x00100;
+SEC_ASN1_EXPLICIT :: 0x00200;
+SEC_ASN1_ANY :: 0x00400;
+SEC_ASN1_INLINE :: 0x00800;
+SEC_ASN1_POINTER :: 0x01000;
+// with SET or SEQUENCE means SET OF or SEQUENCE OF
+SEC_ASN1_GROUP :: 0x02000;
+// subtemplate is found by calling a function at runtime
+SEC_ASN1_DYNAMIC :: 0x04000;
+SEC_ASN1_SKIP :: 0x08000; // skip a field; only for decoding
+// with ANY means capture the contents only (not the id, len, or eoc); only for decoding
+SEC_ASN1_INNER :: 0x10000;
+// stash away the encoded bytes first; only for decoding
+SEC_ASN1_SAVE :: 0x20000;
+// skip all following fields; only for decoding
+SEC_ASN1_SKIP_REST :: 0x80000;
+SEC_ASN1_CHOICE :: 0x100000; // pick one from a template
+// Indicate that a type [SEC_ASN1_INTEGER] is actually signed. The default is unsigned, which causes
+// a leading zero to be encoded if the MS bit of the source data is 1.
+SEC_ASN1_SIGNED_INT :: 0x800000;
+// Shorthand/Aliases
+SEC_ASN1_SEQUENCE_OF :: SEC_ASN1_GROUP | SEC_ASN1_SEQUENCE;
+SEC_ASN1_SET_OF :: SEC_ASN1_GROUP | SEC_ASN1_SET;
+SEC_ASN1_ANY_CONTENTS :: SEC_ASN1_ANY | SEC_ASN1_INNER;
+BER_TAG_UNKNOWN :: 0x0;
+BER_TAG_BOOLEAN :: 1;
+BER_TAG_INTEGER :: 2;
+BER_TAG_BIT_STRING :: 3;
+BER_TAG_OCTET_STRING :: 4;
+BER_TAG_NULL :: 5;
+BER_TAG_OID :: 6;
+BER_TAG_OBJECT_DESCRIPTOR :: 7;
+BER_TAG_EXTERNAL :: 8;
+BER_TAG_REAL :: 9;
+BER_TAG_ENUMERATED :: 10;
+// 12 to 15 are reserved for future versions of the recommendation
+BER_TAG_PKIX_UTF8_STRING :: 12;
+BER_TAG_SEQUENCE :: 16;
+BER_TAG_SET :: 17;
+BER_TAG_NUMERIC_STRING :: 18;
+BER_TAG_PRINTABLE_STRING :: 19;
+BER_TAG_T61_STRING :: 20;
+BER_TAG_TELETEX_STRING :: BER_TAG_T61_STRING;
+BER_TAG_VIDEOTEX_STRING :: 21;
+BER_TAG_IA5_STRING :: 22;
+BER_TAG_UTC_TIME :: 23;
+BER_TAG_GENERALIZED_TIME :: 24;
+BER_TAG_GRAPHIC_STRING :: 25;
+BER_TAG_ISO646_STRING :: 26;
+BER_TAG_GENERAL_STRING :: 27;
+BER_TAG_VISIBLE_STRING :: BER_TAG_ISO646_STRING;
+// 28 - are reserved for future versions of the recommendation
+BER_TAG_PKIX_UNIVERSAL_STRING :: 28;
+BER_TAG_PKIX_BMP_STRING :: 30;
+CSSM_X509_OPTION_PRESENT :: 1;
+CSSM_X509_OPTION_NOT_PRESENT :: 0;
+CE_KU_DigitalSignature :: 0x8000;
+CE_KU_NonRepudiation :: 0x4000;
+CE_KU_KeyEncipherment :: 0x2000;
+CE_KU_DataEncipherment :: 0x1000;
+CE_KU_KeyAgreement :: 0x0800;
+CE_KU_KeyCertSign :: 0x0400;
+CE_KU_CRLSign :: 0x0200;
+CE_KU_EncipherOnly :: 0x0100;
+CE_KU_DecipherOnly :: 0x0080;
+CE_CR_Unspecified :: 0x0;
+CE_CR_KeyCompromise :: 1;
+CE_CR_CACompromise :: 2;
+CE_CR_AffiliationChanged :: 3;
+CE_CR_Superseded :: 4;
+CE_CR_CessationOfOperation :: 5;
+CE_CR_CertificateHold :: 6;
+CE_CR_RemoveFromCRL :: 8;
+CE_CD_Unspecified :: 0x80;
+CE_CD_KeyCompromise :: 0x40;
+CE_CD_CACompromise :: 0x20;
+CE_CD_AffiliationChanged :: 0x10;
+CE_CD_Superseded :: 0x08;
+CE_CD_CessationOfOperation :: 0x04;
+CE_CD_CertificateHold :: 0x02;
+// Options for X509TP's `CSSM_TP_CertGroupVerify` for policy `CSSMOID_APPLE_TP_SSL`. A pointer to,
+// and length of, one of these is optionally placed in
+// CSSM_TP_VERIFY_CONTEXT.Cred->Policy.PolicyIds[n].FieldValue.
+CSSM_APPLE_TP_SSL_OPTS_VERSION :: 1;
+// Values for CSSM_APPLE_TP_SSL_OPTIONS.flags.
+//
+// Set this flag when evaluating a client cert.
+CSSM_APPLE_TP_SSL_CLIENT :: 0x00000001;
+// Options for X509TP's `CSSM_TP_CertGroupVerify` for policy `CSSMOID_APPLE_TP_REVOCATION_CRL`. A
+// pointer to, and length of, one of these is optionally placed in
+// CSSM_TP_VERIFY_CONTEXT.Cred->Policy.PolicyIds[n].FieldValue.
+CSSM_APPLE_TP_CRL_OPTS_VERSION :: 0x0;
+// Options for X509TP's `CSSM_TP_CertGroupVerify` for policy `CSSMOID_APPLE_TP_SMIME`. A pointer to,
+// and length of, one of these is optionally placed in
+// CSSM_TP_VERIFY_CONTEXT.Cred->Policy.PolicyIds[n].FieldValue.
+CSSM_APPLE_TP_SMIME_OPTS_VERSION :: 0x0;
+CSSM_APPLE_TP_ACTION_VERSION :: 0x0;
+// CSSM_TP_VERIFY_CONTEXT_RESULT.Evidence[0], basically defines which version/flavor of remaining
+// evidence is.
+CSSM_TP_APPLE_EVIDENCE_VERSION :: 0x0;
+// Apple-specific [CSSM_EVIDENCE_FORM] values
+//
+// The form of the evidence returns from `CSSM_TP_CertGroupVerify` is:
+//
+// EvidenceForm contents of *Evidence
+// `CSSM_EVIDENCE_FORM_APPLE_HEADER` [CSSM_TP_APPLE_EVIDENCE_HEADER]
+// `CSSM_EVIDENCE_FORM_APPLE_CERTGROUP` [CSSM_CERTGROUP] `CSSM_EVIDENCE_FORM_APPLE_CERT_INFO` array
+// of [CSSM_TP_APPLE_EVIDENCE_INFO], size CSSM_CERTGROUP.NumCerts
+CSSM_EVIDENCE_FORM_APPLE_CUSTOM :: cast(u32) (0x80000000);
+// When a CRL with no NextUpdate field is encountered, we use this time as the NextUpdate attribute
+// when storing in a DB. It represents the virtual end of time in [CSSM_TIMESTRING] form.
+CSSM_APPLE_CRL_END_OF_TIME :: "99991231235959";
+// Default filesystem names and locations for SecurityServer features (included here for lack of a
+// better place)
+kKeychainSuffix :: ".keychain";
+kKeychainDbSuffix :: ".keychain-db";
+kSystemKeychainName :: "System.keychain";
+kSystemKeychainDir :: "/Library/Keychains/";
+kSystemUnlockFile :: "/var/db/SystemKey";
+// CSSM ACL tags used to store partition/integrity data in ACLs
+CSSM_APPLE_ACL_TAG_PARTITION_ID :: "___PARTITION___";
+CSSM_APPLE_ACL_TAG_INTEGRITY :: "___INTEGRITY___";
+// The MacOS [OSStatus] space has an embedding for UNIX errno values, similar to the way we embed
+// [CSSM_RETURN] values in [OSStatus]. These are the base and limit values for this embedding.
+errSecErrnoBase :: 100000;
+errSecErrnoLimit :: 100255;
+// - Buffer modes
+kCGLMonoscopicBit :: 0x00000001;
+kCGLStereoscopicBit :: 0x00000002;
+kCGLSingleBufferBit :: 0x00000004;
+kCGLDoubleBufferBit :: 0x00000008;
+kCGLTripleBufferBit :: 0x00000010;
+// - Depth and stencil buffer depths
+kCGL0Bit :: 0x00000001;
+kCGL1Bit :: 0x00000002;
+kCGL2Bit :: 0x00000004;
+kCGL3Bit :: 0x00000008;
+kCGL4Bit :: 0x00000010;
+kCGL5Bit :: 0x00000020;
+kCGL6Bit :: 0x00000040;
+kCGL8Bit :: 0x00000080;
+kCGL10Bit :: 0x00000100;
+kCGL12Bit :: 0x00000200;
+kCGL16Bit :: 0x00000400;
+kCGL24Bit :: 0x00000800;
+kCGL32Bit :: 0x00001000;
+kCGL48Bit :: 0x00002000;
+kCGL64Bit :: 0x00004000;
+kCGL96Bit :: 0x00008000;
+kCGL128Bit :: 0x00010000;
+// - Color and accumulation buffer formats.
+kCGLRGB444Bit :: 0x00000040;
+kCGLARGB4444Bit :: 0x00000080; // 16 argb bit/pixel, A=15:12, R=11:8, G=7:4, B=3:0
+kCGLRGB444A8Bit :: 0x00000100; // 8-16 argb bit/pixel, A=7:0, R=11:8, G=7:4, B=3:0
+kCGLRGB555Bit :: 0x00000200; // 16 rgb bit/pixel, R=14:10, G=9:5, B=4:0
+kCGLARGB1555Bit :: 0x00000400; // 16 argb bit/pixel, A=15, R=14:10, G=9:5, B=4:0
+kCGLRGB555A8Bit :: 0x00000800; // 8-16 argb bit/pixel, A=7:0, R=14:10, G=9:5, B=4:0
+kCGLRGB565Bit :: 0x00001000; // 16 rgb bit/pixel, R=15:11, G=10:5, B=4:0
+kCGLRGB565A8Bit :: 0x00002000; // 8-16 argb bit/pixel, A=7:0, R=15:11, G=10:5, B=4:0
+kCGLRGB888Bit :: 0x00004000; // 32 rgb bit/pixel, R=23:16, G=15:8, B=7:0
+kCGLARGB8888Bit :: 0x00008000; // 32 argb bit/pixel, A=31:24, R=23:16, G=15:8, B=7:0
+kCGLRGB888A8Bit :: 0x00010000; // 8-32 argb bit/pixel, A=7:0, R=23:16, G=15:8, B=7:0
+kCGLRGB101010Bit :: 0x00020000; // 32 rgb bit/pixel, R=29:20, G=19:10, B=9:0
+kCGLARGB2101010Bit :: 0x00040000; // 32 argb bit/pixel, A=31:30 R=29:20, G=19:10, B=9:0
+kCGLRGB101010_A8Bit :: 0x00080000; // 8-32 argb bit/pixel, A=7:0 R=29:20, G=19:10, B=9:0
+kCGLRGB121212Bit :: 0x00100000; // 48 rgb bit/pixel, R=35:24, G=23:12, B=11:0
+kCGLARGB12121212Bit :: 0x00200000; // 48 argb bit/pixel, A=47:36, R=35:24, G=23:12, B=11:0
+kCGLRGB161616Bit :: 0x00400000; // 64 rgb bit/pixel, R=63:48, G=47:32, B=31:16
+kCGLRGBA16161616Bit :: 0x00800000; // 64 argb bit/pixel, R=63:48, G=47:32, B=31:16, A=15:0
+kCGLRGBFloat64Bit :: 0x01000000; // 64 rgb bit/pixel, half float
+kCGLRGBAFloat64Bit :: 0x02000000; // 64 argb bit/pixel, half float
+kCGLRGBFloat128Bit :: 0x04000000; // 128 rgb bit/pixel, ieee float
+kCGLRGBAFloat128Bit :: 0x08000000; // 128 argb bit/pixel, ieee float
+kCGLRGBFloat256Bit :: 0x10000000; // 256 rgb bit/pixel, ieee double
+kCGLRGBAFloat256Bit :: 0x20000000; // 256 argb bit/pixel, ieee double
+// - Sampling modes
+kCGLSupersampleBit :: 0x00000001;
+kCGLMultisampleBit :: 0x00000002;
+// Obsolete
+kCGLARGB16161616Bit :: kCGLRGBA16161616Bit;
 _malloc_zone_t :: struct {} // Native incomplete type; pointers only.
 
 wide :: struct #no_padding {
@@ -3404,6 +3637,6007 @@ FSEventStreamCopyDescription :: (streamRef: ConstFSEventStreamRef) -> CFStringRe
 // Non-Carbon CFM:   not available
 // ```
 FSEventStreamSetExclusionPaths :: (streamRef: FSEventStreamRef, pathsToExclude: CFArrayRef) -> Boolean #c_call #foreign CoreServices;
+__SecCertificate :: struct {} // Native incomplete type; pointers only.
+SecCertificateRef :: *__SecCertificate;
+OpaqueSecCertificateRef :: __SecCertificate;
+__SecIdentity :: struct {} // Native incomplete type; pointers only.
+SecIdentityRef :: *__SecIdentity;
+OpaqueSecIdentityRef :: __SecIdentity;
+__SecKey :: struct {} // Native incomplete type; pointers only.
+SecKeyRef :: *__SecKey;
+OpaqueSecKeyRef :: __SecKey;
+__SecPolicy :: struct {} // Native incomplete type; pointers only.
+SecPolicyRef :: *__SecPolicy;
+__SecAccessControl :: struct {} // Native incomplete type; pointers only.
+SecAccessControlRef :: *__SecAccessControl;
+__SecKeychain :: struct {} // Native incomplete type; pointers only.
+SecKeychainRef :: *__SecKeychain;
+__SecKeychainItem :: struct {} // Native incomplete type; pointers only.
+SecKeychainItemRef :: *__SecKeychainItem;
+__SecKeychainSearch :: struct {} // Native incomplete type; pointers only.
+SecKeychainSearchRef :: *__SecKeychainSearch;
+SecKeychainAttrType :: OSType;
+
+SecKeychainAttribute :: struct {
+    tag: SecKeychainAttrType #align 8;
+    length: u32;
+    data: *void;
+}
+
+SecKeychainAttributePtr :: *SecKeychainAttribute;
+
+SecKeychainAttributeList :: struct {
+    count: u32 #align 8;
+    attr: *SecKeychainAttribute;
+}
+
+SecKeychainStatus :: u32;
+__SecTrustedApplication :: struct {} // Native incomplete type; pointers only.
+SecTrustedApplicationRef :: *__SecTrustedApplication;
+__SecAccess :: struct {} // Native incomplete type; pointers only.
+SecAccessRef :: *__SecAccess;
+OpaqueSecAccessRef :: __SecAccess;
+__SecACL :: struct {} // Native incomplete type; pointers only.
+SecACLRef :: *__SecACL;
+__SecPassword :: struct {} // Native incomplete type; pointers only.
+SecPasswordRef :: *__SecPassword;
+
+SecKeychainAttributeInfo :: struct {
+    count: u32 #align 8;
+    tag: *u32;
+    format: *u32;
+}
+
+SecCopyErrorMessageString :: (status: OSStatus, reserved: *void) -> CFStringRef #c_call #foreign security;
+anon_enum_63 :: s32;
+errSecSuccess :: 0;
+errSecUnimplemented :: -4;
+errSecDiskFull :: -34;
+errSecDskFull :: -34;
+errSecIO :: -36;
+errSecOpWr :: -49;
+errSecParam :: -50;
+errSecWrPerm :: -61;
+errSecAllocate :: -108;
+errSecUserCanceled :: -128;
+errSecBadReq :: -909;
+errSecInternalComponent :: -2070;
+errSecCoreFoundationUnknown :: -4960;
+errSecMissingEntitlement :: -34018;
+errSecRestrictedAPI :: -34020;
+errSecNotAvailable :: -25291;
+errSecReadOnly :: -25292;
+errSecAuthFailed :: -25293;
+errSecNoSuchKeychain :: -25294;
+errSecInvalidKeychain :: -25295;
+errSecDuplicateKeychain :: -25296;
+errSecDuplicateCallback :: -25297;
+errSecInvalidCallback :: -25298;
+errSecDuplicateItem :: -25299;
+errSecItemNotFound :: -25300;
+errSecBufferTooSmall :: -25301;
+errSecDataTooLarge :: -25302;
+errSecNoSuchAttr :: -25303;
+errSecInvalidItemRef :: -25304;
+errSecInvalidSearchRef :: -25305;
+errSecNoSuchClass :: -25306;
+errSecNoDefaultKeychain :: -25307;
+errSecInteractionNotAllowed :: -25308;
+errSecReadOnlyAttr :: -25309;
+errSecWrongSecVersion :: -25310;
+errSecKeySizeNotAllowed :: -25311;
+errSecNoStorageModule :: -25312;
+errSecNoCertificateModule :: -25313;
+errSecNoPolicyModule :: -25314;
+errSecInteractionRequired :: -25315;
+errSecDataNotAvailable :: -25316;
+errSecDataNotModifiable :: -25317;
+errSecCreateChainFailed :: -25318;
+errSecInvalidPrefsDomain :: -25319;
+errSecInDarkWake :: -25320;
+errSecACLNotSimple :: -25240;
+errSecPolicyNotFound :: -25241;
+errSecInvalidTrustSetting :: -25242;
+errSecNoAccessForItem :: -25243;
+errSecInvalidOwnerEdit :: -25244;
+errSecTrustNotAvailable :: -25245;
+errSecUnsupportedFormat :: -25256;
+errSecUnknownFormat :: -25257;
+errSecKeyIsSensitive :: -25258;
+errSecMultiplePrivKeys :: -25259;
+errSecPassphraseRequired :: -25260;
+errSecInvalidPasswordRef :: -25261;
+errSecInvalidTrustSettings :: -25262;
+errSecNoTrustSettings :: -25263;
+errSecPkcs12VerifyFailure :: -25264;
+errSecNotSigner :: -26267;
+errSecDecode :: -26275;
+errSecServiceNotAvailable :: -67585;
+errSecInsufficientClientID :: -67586;
+errSecDeviceReset :: -67587;
+errSecDeviceFailed :: -67588;
+errSecAppleAddAppACLSubject :: -67589;
+errSecApplePublicKeyIncomplete :: -67590;
+errSecAppleSignatureMismatch :: -67591;
+errSecAppleInvalidKeyStartDate :: -67592;
+errSecAppleInvalidKeyEndDate :: -67593;
+errSecConversionError :: -67594;
+errSecAppleSSLv2Rollback :: -67595;
+errSecQuotaExceeded :: -67596;
+errSecFileTooBig :: -67597;
+errSecInvalidDatabaseBlob :: -67598;
+errSecInvalidKeyBlob :: -67599;
+errSecIncompatibleDatabaseBlob :: -67600;
+errSecIncompatibleKeyBlob :: -67601;
+errSecHostNameMismatch :: -67602;
+errSecUnknownCriticalExtensionFlag :: -67603;
+errSecNoBasicConstraints :: -67604;
+errSecNoBasicConstraintsCA :: -67605;
+errSecInvalidAuthorityKeyID :: -67606;
+errSecInvalidSubjectKeyID :: -67607;
+errSecInvalidKeyUsageForPolicy :: -67608;
+errSecInvalidExtendedKeyUsage :: -67609;
+errSecInvalidIDLinkage :: -67610;
+errSecPathLengthConstraintExceeded :: -67611;
+errSecInvalidRoot :: -67612;
+errSecCRLExpired :: -67613;
+errSecCRLNotValidYet :: -67614;
+errSecCRLNotFound :: -67615;
+errSecCRLServerDown :: -67616;
+errSecCRLBadURI :: -67617;
+errSecUnknownCertExtension :: -67618;
+errSecUnknownCRLExtension :: -67619;
+errSecCRLNotTrusted :: -67620;
+errSecCRLPolicyFailed :: -67621;
+errSecIDPFailure :: -67622;
+errSecSMIMEEmailAddressesNotFound :: -67623;
+errSecSMIMEBadExtendedKeyUsage :: -67624;
+errSecSMIMEBadKeyUsage :: -67625;
+errSecSMIMEKeyUsageNotCritical :: -67626;
+errSecSMIMENoEmailAddress :: -67627;
+errSecSMIMESubjAltNameNotCritical :: -67628;
+errSecSSLBadExtendedKeyUsage :: -67629;
+errSecOCSPBadResponse :: -67630;
+errSecOCSPBadRequest :: -67631;
+errSecOCSPUnavailable :: -67632;
+errSecOCSPStatusUnrecognized :: -67633;
+errSecEndOfData :: -67634;
+errSecIncompleteCertRevocationCheck :: -67635;
+errSecNetworkFailure :: -67636;
+errSecOCSPNotTrustedToAnchor :: -67637;
+errSecRecordModified :: -67638;
+errSecOCSPSignatureError :: -67639;
+errSecOCSPNoSigner :: -67640;
+errSecOCSPResponderMalformedReq :: -67641;
+errSecOCSPResponderInternalError :: -67642;
+errSecOCSPResponderTryLater :: -67643;
+errSecOCSPResponderSignatureRequired :: -67644;
+errSecOCSPResponderUnauthorized :: -67645;
+errSecOCSPResponseNonceMismatch :: -67646;
+errSecCodeSigningBadCertChainLength :: -67647;
+errSecCodeSigningNoBasicConstraints :: -67648;
+errSecCodeSigningBadPathLengthConstraint :: -67649;
+errSecCodeSigningNoExtendedKeyUsage :: -67650;
+errSecCodeSigningDevelopment :: -67651;
+errSecResourceSignBadCertChainLength :: -67652;
+errSecResourceSignBadExtKeyUsage :: -67653;
+errSecTrustSettingDeny :: -67654;
+errSecInvalidSubjectName :: -67655;
+errSecUnknownQualifiedCertStatement :: -67656;
+errSecMobileMeRequestQueued :: -67657;
+errSecMobileMeRequestRedirected :: -67658;
+errSecMobileMeServerError :: -67659;
+errSecMobileMeServerNotAvailable :: -67660;
+errSecMobileMeServerAlreadyExists :: -67661;
+errSecMobileMeServerServiceErr :: -67662;
+errSecMobileMeRequestAlreadyPending :: -67663;
+errSecMobileMeNoRequestPending :: -67664;
+errSecMobileMeCSRVerifyFailure :: -67665;
+errSecMobileMeFailedConsistencyCheck :: -67666;
+errSecNotInitialized :: -67667;
+errSecInvalidHandleUsage :: -67668;
+errSecPVCReferentNotFound :: -67669;
+errSecFunctionIntegrityFail :: -67670;
+errSecInternalError :: -67671;
+errSecMemoryError :: -67672;
+errSecInvalidData :: -67673;
+errSecMDSError :: -67674;
+errSecInvalidPointer :: -67675;
+errSecSelfCheckFailed :: -67676;
+errSecFunctionFailed :: -67677;
+errSecModuleManifestVerifyFailed :: -67678;
+errSecInvalidGUID :: -67679;
+errSecInvalidHandle :: -67680;
+errSecInvalidDBList :: -67681;
+errSecInvalidPassthroughID :: -67682;
+errSecInvalidNetworkAddress :: -67683;
+errSecCRLAlreadySigned :: -67684;
+errSecInvalidNumberOfFields :: -67685;
+errSecVerificationFailure :: -67686;
+errSecUnknownTag :: -67687;
+errSecInvalidSignature :: -67688;
+errSecInvalidName :: -67689;
+errSecInvalidCertificateRef :: -67690;
+errSecInvalidCertificateGroup :: -67691;
+errSecTagNotFound :: -67692;
+errSecInvalidQuery :: -67693;
+errSecInvalidValue :: -67694;
+errSecCallbackFailed :: -67695;
+errSecACLDeleteFailed :: -67696;
+errSecACLReplaceFailed :: -67697;
+errSecACLAddFailed :: -67698;
+errSecACLChangeFailed :: -67699;
+errSecInvalidAccessCredentials :: -67700;
+errSecInvalidRecord :: -67701;
+errSecInvalidACL :: -67702;
+errSecInvalidSampleValue :: -67703;
+errSecIncompatibleVersion :: -67704;
+errSecPrivilegeNotGranted :: -67705;
+errSecInvalidScope :: -67706;
+errSecPVCAlreadyConfigured :: -67707;
+errSecInvalidPVC :: -67708;
+errSecEMMLoadFailed :: -67709;
+errSecEMMUnloadFailed :: -67710;
+errSecAddinLoadFailed :: -67711;
+errSecInvalidKeyRef :: -67712;
+errSecInvalidKeyHierarchy :: -67713;
+errSecAddinUnloadFailed :: -67714;
+errSecLibraryReferenceNotFound :: -67715;
+errSecInvalidAddinFunctionTable :: -67716;
+errSecInvalidServiceMask :: -67717;
+errSecModuleNotLoaded :: -67718;
+errSecInvalidSubServiceID :: -67719;
+errSecAttributeNotInContext :: -67720;
+errSecModuleManagerInitializeFailed :: -67721;
+errSecModuleManagerNotFound :: -67722;
+errSecEventNotificationCallbackNotFound :: -67723;
+errSecInputLengthError :: -67724;
+errSecOutputLengthError :: -67725;
+errSecPrivilegeNotSupported :: -67726;
+errSecDeviceError :: -67727;
+errSecAttachHandleBusy :: -67728;
+errSecNotLoggedIn :: -67729;
+errSecAlgorithmMismatch :: -67730;
+errSecKeyUsageIncorrect :: -67731;
+errSecKeyBlobTypeIncorrect :: -67732;
+errSecKeyHeaderInconsistent :: -67733;
+errSecUnsupportedKeyFormat :: -67734;
+errSecUnsupportedKeySize :: -67735;
+errSecInvalidKeyUsageMask :: -67736;
+errSecUnsupportedKeyUsageMask :: -67737;
+errSecInvalidKeyAttributeMask :: -67738;
+errSecUnsupportedKeyAttributeMask :: -67739;
+errSecInvalidKeyLabel :: -67740;
+errSecUnsupportedKeyLabel :: -67741;
+errSecInvalidKeyFormat :: -67742;
+errSecUnsupportedVectorOfBuffers :: -67743;
+errSecInvalidInputVector :: -67744;
+errSecInvalidOutputVector :: -67745;
+errSecInvalidContext :: -67746;
+errSecInvalidAlgorithm :: -67747;
+errSecInvalidAttributeKey :: -67748;
+errSecMissingAttributeKey :: -67749;
+errSecInvalidAttributeInitVector :: -67750;
+errSecMissingAttributeInitVector :: -67751;
+errSecInvalidAttributeSalt :: -67752;
+errSecMissingAttributeSalt :: -67753;
+errSecInvalidAttributePadding :: -67754;
+errSecMissingAttributePadding :: -67755;
+errSecInvalidAttributeRandom :: -67756;
+errSecMissingAttributeRandom :: -67757;
+errSecInvalidAttributeSeed :: -67758;
+errSecMissingAttributeSeed :: -67759;
+errSecInvalidAttributePassphrase :: -67760;
+errSecMissingAttributePassphrase :: -67761;
+errSecInvalidAttributeKeyLength :: -67762;
+errSecMissingAttributeKeyLength :: -67763;
+errSecInvalidAttributeBlockSize :: -67764;
+errSecMissingAttributeBlockSize :: -67765;
+errSecInvalidAttributeOutputSize :: -67766;
+errSecMissingAttributeOutputSize :: -67767;
+errSecInvalidAttributeRounds :: -67768;
+errSecMissingAttributeRounds :: -67769;
+errSecInvalidAlgorithmParms :: -67770;
+errSecMissingAlgorithmParms :: -67771;
+errSecInvalidAttributeLabel :: -67772;
+errSecMissingAttributeLabel :: -67773;
+errSecInvalidAttributeKeyType :: -67774;
+errSecMissingAttributeKeyType :: -67775;
+errSecInvalidAttributeMode :: -67776;
+errSecMissingAttributeMode :: -67777;
+errSecInvalidAttributeEffectiveBits :: -67778;
+errSecMissingAttributeEffectiveBits :: -67779;
+errSecInvalidAttributeStartDate :: -67780;
+errSecMissingAttributeStartDate :: -67781;
+errSecInvalidAttributeEndDate :: -67782;
+errSecMissingAttributeEndDate :: -67783;
+errSecInvalidAttributeVersion :: -67784;
+errSecMissingAttributeVersion :: -67785;
+errSecInvalidAttributePrime :: -67786;
+errSecMissingAttributePrime :: -67787;
+errSecInvalidAttributeBase :: -67788;
+errSecMissingAttributeBase :: -67789;
+errSecInvalidAttributeSubprime :: -67790;
+errSecMissingAttributeSubprime :: -67791;
+errSecInvalidAttributeIterationCount :: -67792;
+errSecMissingAttributeIterationCount :: -67793;
+errSecInvalidAttributeDLDBHandle :: -67794;
+errSecMissingAttributeDLDBHandle :: -67795;
+errSecInvalidAttributeAccessCredentials :: -67796;
+errSecMissingAttributeAccessCredentials :: -67797;
+errSecInvalidAttributePublicKeyFormat :: -67798;
+errSecMissingAttributePublicKeyFormat :: -67799;
+errSecInvalidAttributePrivateKeyFormat :: -67800;
+errSecMissingAttributePrivateKeyFormat :: -67801;
+errSecInvalidAttributeSymmetricKeyFormat :: -67802;
+errSecMissingAttributeSymmetricKeyFormat :: -67803;
+errSecInvalidAttributeWrappedKeyFormat :: -67804;
+errSecMissingAttributeWrappedKeyFormat :: -67805;
+errSecStagedOperationInProgress :: -67806;
+errSecStagedOperationNotStarted :: -67807;
+errSecVerifyFailed :: -67808;
+errSecQuerySizeUnknown :: -67809;
+errSecBlockSizeMismatch :: -67810;
+errSecPublicKeyInconsistent :: -67811;
+errSecDeviceVerifyFailed :: -67812;
+errSecInvalidLoginName :: -67813;
+errSecAlreadyLoggedIn :: -67814;
+errSecInvalidDigestAlgorithm :: -67815;
+errSecInvalidCRLGroup :: -67816;
+errSecCertificateCannotOperate :: -67817;
+errSecCertificateExpired :: -67818;
+errSecCertificateNotValidYet :: -67819;
+errSecCertificateRevoked :: -67820;
+errSecCertificateSuspended :: -67821;
+errSecInsufficientCredentials :: -67822;
+errSecInvalidAction :: -67823;
+errSecInvalidAuthority :: -67824;
+errSecVerifyActionFailed :: -67825;
+errSecInvalidCertAuthority :: -67826;
+errSecInvalidCRLAuthority :: -67827;
+errSecInvaldCRLAuthority :: -67827;
+errSecInvalidCRLEncoding :: -67828;
+errSecInvalidCRLType :: -67829;
+errSecInvalidCRL :: -67830;
+errSecInvalidFormType :: -67831;
+errSecInvalidID :: -67832;
+errSecInvalidIdentifier :: -67833;
+errSecInvalidIndex :: -67834;
+errSecInvalidPolicyIdentifiers :: -67835;
+errSecInvalidTimeString :: -67836;
+errSecInvalidReason :: -67837;
+errSecInvalidRequestInputs :: -67838;
+errSecInvalidResponseVector :: -67839;
+errSecInvalidStopOnPolicy :: -67840;
+errSecInvalidTuple :: -67841;
+errSecMultipleValuesUnsupported :: -67842;
+errSecNotTrusted :: -67843;
+errSecNoDefaultAuthority :: -67844;
+errSecRejectedForm :: -67845;
+errSecRequestLost :: -67846;
+errSecRequestRejected :: -67847;
+errSecUnsupportedAddressType :: -67848;
+errSecUnsupportedService :: -67849;
+errSecInvalidTupleGroup :: -67850;
+errSecInvalidBaseACLs :: -67851;
+errSecInvalidTupleCredentials :: -67852;
+errSecInvalidTupleCredendtials :: -67852;
+errSecInvalidEncoding :: -67853;
+errSecInvalidValidityPeriod :: -67854;
+errSecInvalidRequestor :: -67855;
+errSecRequestDescriptor :: -67856;
+errSecInvalidBundleInfo :: -67857;
+errSecInvalidCRLIndex :: -67858;
+errSecNoFieldValues :: -67859;
+errSecUnsupportedFieldFormat :: -67860;
+errSecUnsupportedIndexInfo :: -67861;
+errSecUnsupportedLocality :: -67862;
+errSecUnsupportedNumAttributes :: -67863;
+errSecUnsupportedNumIndexes :: -67864;
+errSecUnsupportedNumRecordTypes :: -67865;
+errSecFieldSpecifiedMultiple :: -67866;
+errSecIncompatibleFieldFormat :: -67867;
+errSecInvalidParsingModule :: -67868;
+errSecDatabaseLocked :: -67869;
+errSecDatastoreIsOpen :: -67870;
+errSecMissingValue :: -67871;
+errSecUnsupportedQueryLimits :: -67872;
+errSecUnsupportedNumSelectionPreds :: -67873;
+errSecUnsupportedOperator :: -67874;
+errSecInvalidDBLocation :: -67875;
+errSecInvalidAccessRequest :: -67876;
+errSecInvalidIndexInfo :: -67877;
+errSecInvalidNewOwner :: -67878;
+errSecInvalidModifyMode :: -67879;
+errSecMissingRequiredExtension :: -67880;
+errSecExtendedKeyUsageNotCritical :: -67881;
+errSecTimestampMissing :: -67882;
+errSecTimestampInvalid :: -67883;
+errSecTimestampNotTrusted :: -67884;
+errSecTimestampServiceNotAvailable :: -67885;
+errSecTimestampBadAlg :: -67886;
+errSecTimestampBadRequest :: -67887;
+errSecTimestampBadDataFormat :: -67888;
+errSecTimestampTimeNotAvailable :: -67889;
+errSecTimestampUnacceptedPolicy :: -67890;
+errSecTimestampUnacceptedExtension :: -67891;
+errSecTimestampAddInfoNotAvailable :: -67892;
+errSecTimestampSystemFailure :: -67893;
+errSecSigningTimeMissing :: -67894;
+errSecTimestampRejection :: -67895;
+errSecTimestampWaiting :: -67896;
+errSecTimestampRevocationWarning :: -67897;
+errSecTimestampRevocationNotification :: -67898;
+errSecCertificatePolicyNotAllowed :: -67899;
+errSecCertificateNameNotAllowed :: -67900;
+errSecCertificateValidityPeriodTooLong :: -67901;
+errSecCertificateIsCA :: -67902;
+errSecCertificateDuplicateExtension :: -67903;
+errSecMissingQualifiedCertStatement :: -67904;
+anon_enum_64 :: s32;
+errSSLProtocol :: -9800;
+errSSLNegotiation :: -9801;
+errSSLFatalAlert :: -9802;
+errSSLWouldBlock :: -9803;
+errSSLSessionNotFound :: -9804;
+errSSLClosedGraceful :: -9805;
+errSSLClosedAbort :: -9806;
+errSSLXCertChainInvalid :: -9807;
+errSSLBadCert :: -9808;
+errSSLCrypto :: -9809;
+errSSLInternal :: -9810;
+errSSLModuleAttach :: -9811;
+errSSLUnknownRootCert :: -9812;
+errSSLNoRootCert :: -9813;
+errSSLCertExpired :: -9814;
+errSSLCertNotYetValid :: -9815;
+errSSLClosedNoNotify :: -9816;
+errSSLBufferOverflow :: -9817;
+errSSLBadCipherSuite :: -9818;
+errSSLPeerUnexpectedMsg :: -9819;
+errSSLPeerBadRecordMac :: -9820;
+errSSLPeerDecryptionFail :: -9821;
+errSSLPeerRecordOverflow :: -9822;
+errSSLPeerDecompressFail :: -9823;
+errSSLPeerHandshakeFail :: -9824;
+errSSLPeerBadCert :: -9825;
+errSSLPeerUnsupportedCert :: -9826;
+errSSLPeerCertRevoked :: -9827;
+errSSLPeerCertExpired :: -9828;
+errSSLPeerCertUnknown :: -9829;
+errSSLIllegalParam :: -9830;
+errSSLPeerUnknownCA :: -9831;
+errSSLPeerAccessDenied :: -9832;
+errSSLPeerDecodeError :: -9833;
+errSSLPeerDecryptError :: -9834;
+errSSLPeerExportRestriction :: -9835;
+errSSLPeerProtocolVersion :: -9836;
+errSSLPeerInsufficientSecurity :: -9837;
+errSSLPeerInternalError :: -9838;
+errSSLPeerUserCancelled :: -9839;
+errSSLPeerNoRenegotiation :: -9840;
+errSSLPeerAuthCompleted :: -9841;
+errSSLClientCertRequested :: -9842;
+errSSLHostNameMismatch :: -9843;
+errSSLConnectionRefused :: -9844;
+errSSLDecryptionFail :: -9845;
+errSSLBadRecordMac :: -9846;
+errSSLRecordOverflow :: -9847;
+errSSLBadConfiguration :: -9848;
+errSSLUnexpectedRecord :: -9849;
+errSSLWeakPeerEphemeralDHKey :: -9850;
+errSSLClientHelloReceived :: -9851;
+errSSLTransportReset :: -9852;
+errSSLNetworkTimeout :: -9853;
+errSSLConfigurationFailed :: -9854;
+errSSLUnsupportedExtension :: -9855;
+errSSLUnexpectedMessage :: -9856;
+errSSLDecompressFail :: -9857;
+errSSLHandshakeFail :: -9858;
+errSSLDecodeError :: -9859;
+errSSLInappropriateFallback :: -9860;
+errSSLMissingExtension :: -9861;
+errSSLBadCertificateStatusResponse :: -9862;
+errSSLCertificateRequired :: -9863;
+errSSLUnknownPSKIdentity :: -9864;
+errSSLUnrecognizedName :: -9865;
+errSSLATSViolation :: -9880;
+errSSLATSMinimumVersionViolation :: -9881;
+errSSLATSCiphersuiteViolation :: -9882;
+errSSLATSMinimumKeySizeViolation :: -9883;
+errSSLATSLeafCertificateHashAlgorithmViolation :: -9884;
+errSSLATSCertificateHashAlgorithmViolation :: -9885;
+errSSLATSCertificateTrustViolation :: -9886;
+errSSLEarlyDataRejected :: -9890;
+sint64 :: s64;
+uint64 :: u64;
+sint32 :: s32;
+sint16 :: s16;
+sint8 :: s8;
+uint32 :: u32;
+uint16 :: u16;
+uint8 :: u8;
+CSSM_INTPTR :: s64;
+CSSM_SIZE :: u64;
+
+cssm_data :: struct {
+    Length: u64 #align 8;
+    Data: *u8;
+}
+
+SecAsn1Item :: cssm_data;
+SecAsn1Oid :: cssm_data;
+
+SecAsn1AlgId :: struct {
+    algorithm: SecAsn1Oid #align 8;
+    parameters: SecAsn1Item;
+}
+
+SecAsn1PubKeyInfo :: struct {
+    algorithm: SecAsn1AlgId #align 8;
+    subjectPublicKey: SecAsn1Item;
+}
+
+SecAsn1Template_struct :: struct {
+    kind: u32 #align 8;
+    offset: u32;
+    sub: *void;
+    size: u32;
+}
+
+SecAsn1Template :: SecAsn1Template_struct;
+SecAsn1TemplateChooser :: #type (arg: *void, enc: Boolean, buf: *u8, len: u64, dest: *void) -> *SecAsn1Template #c_call;
+SecAsn1TemplateChooserPtr :: #type SecAsn1TemplateChooser;
+CSSM_HANDLE :: CSSM_INTPTR;
+CSSM_HANDLE_PTR :: *CSSM_INTPTR;
+CSSM_LONG_HANDLE :: uint64;
+CSSM_LONG_HANDLE_PTR :: *uint64;
+CSSM_MODULE_HANDLE :: CSSM_HANDLE;
+CSSM_MODULE_HANDLE_PTR :: *CSSM_HANDLE;
+CSSM_CC_HANDLE :: CSSM_LONG_HANDLE;
+CSSM_CSP_HANDLE :: CSSM_MODULE_HANDLE;
+CSSM_TP_HANDLE :: CSSM_MODULE_HANDLE;
+CSSM_AC_HANDLE :: CSSM_MODULE_HANDLE;
+CSSM_CL_HANDLE :: CSSM_MODULE_HANDLE;
+CSSM_DL_HANDLE :: CSSM_MODULE_HANDLE;
+CSSM_DB_HANDLE :: CSSM_MODULE_HANDLE;
+anon_enum_65 :: u32;
+CSSM_INVALID_HANDLE :: 0;
+CSSM_BOOL :: sint32;
+anon_enum_66 :: u32;
+CSSM_FALSE :: 0;
+CSSM_TRUE :: 1;
+CSSM_RETURN :: sint32;
+anon_enum_67 :: u32;
+CSSM_OK :: 0;
+anon_enum_68 :: u32;
+CSSM_MODULE_STRING_SIZE :: 64;
+CSSM_STRING :: [68] u8;
+CSSM_DATA_PTR :: *SecAsn1Item;
+
+cssm_guid :: struct {
+    Data1: uint32 #align 4;
+    Data2: uint16;
+    Data3: uint16;
+    Data4: [8] uint8;
+}
+
+CSSM_GUID :: cssm_guid;
+CSSM_GUID_PTR :: *cssm_guid;
+CSSM_BITMASK :: uint32;
+CSSM_KEY_HIERARCHY :: CSSM_BITMASK;
+anon_enum_69 :: u32;
+CSSM_KEY_HIERARCHY_NONE :: 0;
+CSSM_KEY_HIERARCHY_INTEG :: 1;
+CSSM_KEY_HIERARCHY_EXPORT :: 2;
+CSSM_PVC_MODE :: CSSM_BITMASK;
+anon_enum_70 :: u32;
+CSSM_PVC_NONE :: 0;
+CSSM_PVC_APP :: 1;
+CSSM_PVC_SP :: 2;
+CSSM_PRIVILEGE_SCOPE :: uint32;
+anon_enum_71 :: u32;
+CSSM_PRIVILEGE_SCOPE_NONE :: 0;
+CSSM_PRIVILEGE_SCOPE_PROCESS :: 1;
+CSSM_PRIVILEGE_SCOPE_THREAD :: 2;
+
+cssm_version :: struct {
+    Major: uint32 #align 4;
+    Minor: uint32;
+}
+
+CSSM_VERSION :: cssm_version;
+CSSM_VERSION_PTR :: *cssm_version;
+CSSM_SERVICE_MASK :: uint32;
+anon_enum_72 :: u32;
+CSSM_SERVICE_CSSM :: 1;
+CSSM_SERVICE_CSP :: 2;
+CSSM_SERVICE_DL :: 4;
+CSSM_SERVICE_CL :: 8;
+CSSM_SERVICE_TP :: 16;
+CSSM_SERVICE_AC :: 32;
+CSSM_SERVICE_KR :: 64;
+CSSM_SERVICE_TYPE :: CSSM_SERVICE_MASK;
+
+cssm_subservice_uid :: struct {
+    Guid: CSSM_GUID #align 4;
+    Version: CSSM_VERSION;
+    SubserviceId: uint32;
+    SubserviceType: CSSM_SERVICE_TYPE;
+}
+
+CSSM_SUBSERVICE_UID :: cssm_subservice_uid;
+CSSM_SUBSERVICE_UID_PTR :: *cssm_subservice_uid;
+CSSM_MODULE_EVENT :: uint32;
+CSSM_MODULE_EVENT_PTR :: *uint32;
+anon_enum_73 :: u32;
+CSSM_NOTIFY_INSERT :: 1;
+CSSM_NOTIFY_REMOVE :: 2;
+CSSM_NOTIFY_FAULT :: 3;
+CSSM_API_ModuleEventHandler :: #type (ModuleGuid: *CSSM_GUID, AppNotifyCallbackCtx: *void, SubserviceId: uint32, ServiceType: CSSM_SERVICE_TYPE, EventType: CSSM_MODULE_EVENT) -> CSSM_RETURN #c_call;
+CSSM_ATTACH_FLAGS :: uint32;
+anon_enum_74 :: u32;
+CSSM_ATTACH_READ_ONLY :: 1;
+CSSM_PRIVILEGE :: uint64;
+CSSM_USEE_TAG :: CSSM_PRIVILEGE;
+anon_enum_75 :: u32;
+CSSM_USEE_LAST :: 255;
+CSSM_USEE_NONE :: 0;
+CSSM_USEE_DOMESTIC :: 1;
+CSSM_USEE_FINANCIAL :: 2;
+CSSM_USEE_KRLE :: 3;
+CSSM_USEE_KRENT :: 4;
+CSSM_USEE_SSL :: 5;
+CSSM_USEE_AUTHENTICATION :: 6;
+CSSM_USEE_KEYEXCH :: 7;
+CSSM_USEE_MEDICAL :: 8;
+CSSM_USEE_INSURANCE :: 9;
+CSSM_USEE_WEAK :: 10;
+CSSM_NET_ADDRESS_TYPE :: uint32;
+anon_enum_76 :: u32;
+CSSM_ADDR_NONE :: 0;
+CSSM_ADDR_CUSTOM :: 1;
+CSSM_ADDR_URL :: 2;
+CSSM_ADDR_SOCKADDR :: 3;
+CSSM_ADDR_NAME :: 4;
+
+cssm_net_address :: struct {
+    AddressType: CSSM_NET_ADDRESS_TYPE #align 8;
+    Address: SecAsn1Item;
+}
+
+CSSM_NET_ADDRESS :: cssm_net_address;
+CSSM_NET_ADDRESS_PTR :: *cssm_net_address;
+CSSM_NET_PROTOCOL :: uint32;
+anon_enum_77 :: u32;
+CSSM_NET_PROTO_NONE :: 0;
+CSSM_NET_PROTO_CUSTOM :: 1;
+CSSM_NET_PROTO_UNSPECIFIED :: 2;
+CSSM_NET_PROTO_LDAP :: 3;
+CSSM_NET_PROTO_LDAPS :: 4;
+CSSM_NET_PROTO_LDAPNS :: 5;
+CSSM_NET_PROTO_X500DAP :: 6;
+CSSM_NET_PROTO_FTP :: 7;
+CSSM_NET_PROTO_FTPS :: 8;
+CSSM_NET_PROTO_OCSP :: 9;
+CSSM_NET_PROTO_CMP :: 10;
+CSSM_NET_PROTO_CMPS :: 11;
+CSSM_CALLBACK :: #type (OutData: CSSM_DATA_PTR, CallerCtx: *void) -> CSSM_RETURN #c_call;
+
+cssm_crypto_data :: struct {
+    Param: SecAsn1Item #align 8;
+    Callback: CSSM_CALLBACK;
+    CallerCtx: *void;
+}
+
+CSSM_CRYPTO_DATA :: cssm_crypto_data;
+CSSM_CRYPTO_DATA_PTR :: *cssm_crypto_data;
+CSSM_WORDID_TYPE :: sint32;
+anon_enum_78 :: s32;
+CSSM_WORDID__UNK_ :: -1;
+CSSM_WORDID__NLU_ :: 0;
+CSSM_WORDID__STAR_ :: 1;
+CSSM_WORDID_A :: 2;
+CSSM_WORDID_ACL :: 3;
+CSSM_WORDID_ALPHA :: 4;
+CSSM_WORDID_B :: 5;
+CSSM_WORDID_BER :: 6;
+CSSM_WORDID_BINARY :: 7;
+CSSM_WORDID_BIOMETRIC :: 8;
+CSSM_WORDID_C :: 9;
+CSSM_WORDID_CANCELED :: 10;
+CSSM_WORDID_CERT :: 11;
+CSSM_WORDID_COMMENT :: 12;
+CSSM_WORDID_CRL :: 13;
+CSSM_WORDID_CUSTOM :: 14;
+CSSM_WORDID_D :: 15;
+CSSM_WORDID_DATE :: 16;
+CSSM_WORDID_DB_DELETE :: 17;
+CSSM_WORDID_DB_EXEC_STORED_QUERY :: 18;
+CSSM_WORDID_DB_INSERT :: 19;
+CSSM_WORDID_DB_MODIFY :: 20;
+CSSM_WORDID_DB_READ :: 21;
+CSSM_WORDID_DBS_CREATE :: 22;
+CSSM_WORDID_DBS_DELETE :: 23;
+CSSM_WORDID_DECRYPT :: 24;
+CSSM_WORDID_DELETE :: 25;
+CSSM_WORDID_DELTA_CRL :: 26;
+CSSM_WORDID_DER :: 27;
+CSSM_WORDID_DERIVE :: 28;
+CSSM_WORDID_DISPLAY :: 29;
+CSSM_WORDID_DO :: 30;
+CSSM_WORDID_DSA :: 31;
+CSSM_WORDID_DSA_SHA1 :: 32;
+CSSM_WORDID_E :: 33;
+CSSM_WORDID_ELGAMAL :: 34;
+CSSM_WORDID_ENCRYPT :: 35;
+CSSM_WORDID_ENTRY :: 36;
+CSSM_WORDID_EXPORT_CLEAR :: 37;
+CSSM_WORDID_EXPORT_WRAPPED :: 38;
+CSSM_WORDID_G :: 39;
+CSSM_WORDID_GE :: 40;
+CSSM_WORDID_GENKEY :: 41;
+CSSM_WORDID_HASH :: 42;
+CSSM_WORDID_HASHED_PASSWORD :: 43;
+CSSM_WORDID_HASHED_SUBJECT :: 44;
+CSSM_WORDID_HAVAL :: 45;
+CSSM_WORDID_IBCHASH :: 46;
+CSSM_WORDID_IMPORT_CLEAR :: 47;
+CSSM_WORDID_IMPORT_WRAPPED :: 48;
+CSSM_WORDID_INTEL :: 49;
+CSSM_WORDID_ISSUER :: 50;
+CSSM_WORDID_ISSUER_INFO :: 51;
+CSSM_WORDID_K_OF_N :: 52;
+CSSM_WORDID_KEA :: 53;
+CSSM_WORDID_KEYHOLDER :: 54;
+CSSM_WORDID_L :: 55;
+CSSM_WORDID_LE :: 56;
+CSSM_WORDID_LOGIN :: 57;
+CSSM_WORDID_LOGIN_NAME :: 58;
+CSSM_WORDID_MAC :: 59;
+CSSM_WORDID_MD2 :: 60;
+CSSM_WORDID_MD2WITHRSA :: 61;
+CSSM_WORDID_MD4 :: 62;
+CSSM_WORDID_MD5 :: 63;
+CSSM_WORDID_MD5WITHRSA :: 64;
+CSSM_WORDID_N :: 65;
+CSSM_WORDID_NAME :: 66;
+CSSM_WORDID_NDR :: 67;
+CSSM_WORDID_NHASH :: 68;
+CSSM_WORDID_NOT_AFTER :: 69;
+CSSM_WORDID_NOT_BEFORE :: 70;
+CSSM_WORDID_NULL :: 71;
+CSSM_WORDID_NUMERIC :: 72;
+CSSM_WORDID_OBJECT_HASH :: 73;
+CSSM_WORDID_ONE_TIME :: 74;
+CSSM_WORDID_ONLINE :: 75;
+CSSM_WORDID_OWNER :: 76;
+CSSM_WORDID_P :: 77;
+CSSM_WORDID_PAM_NAME :: 78;
+CSSM_WORDID_PASSWORD :: 79;
+CSSM_WORDID_PGP :: 80;
+CSSM_WORDID_PREFIX :: 81;
+CSSM_WORDID_PRIVATE_KEY :: 82;
+CSSM_WORDID_PROMPTED_BIOMETRIC :: 83;
+CSSM_WORDID_PROMPTED_PASSWORD :: 84;
+CSSM_WORDID_PROPAGATE :: 85;
+CSSM_WORDID_PROTECTED_BIOMETRIC :: 86;
+CSSM_WORDID_PROTECTED_PASSWORD :: 87;
+CSSM_WORDID_PROTECTED_PIN :: 88;
+CSSM_WORDID_PUBLIC_KEY :: 89;
+CSSM_WORDID_PUBLIC_KEY_FROM_CERT :: 90;
+CSSM_WORDID_Q :: 91;
+CSSM_WORDID_RANGE :: 92;
+CSSM_WORDID_REVAL :: 93;
+CSSM_WORDID_RIPEMAC :: 94;
+CSSM_WORDID_RIPEMD :: 95;
+CSSM_WORDID_RIPEMD160 :: 96;
+CSSM_WORDID_RSA :: 97;
+CSSM_WORDID_RSA_ISO9796 :: 98;
+CSSM_WORDID_RSA_PKCS :: 99;
+CSSM_WORDID_RSA_PKCS_MD5 :: 100;
+CSSM_WORDID_RSA_PKCS_SHA1 :: 101;
+CSSM_WORDID_RSA_PKCS1 :: 102;
+CSSM_WORDID_RSA_PKCS1_MD5 :: 103;
+CSSM_WORDID_RSA_PKCS1_SHA1 :: 104;
+CSSM_WORDID_RSA_PKCS1_SIG :: 105;
+CSSM_WORDID_RSA_RAW :: 106;
+CSSM_WORDID_SDSIV1 :: 107;
+CSSM_WORDID_SEQUENCE :: 108;
+CSSM_WORDID_SET :: 109;
+CSSM_WORDID_SEXPR :: 110;
+CSSM_WORDID_SHA1 :: 111;
+CSSM_WORDID_SHA1WITHDSA :: 112;
+CSSM_WORDID_SHA1WITHECDSA :: 113;
+CSSM_WORDID_SHA1WITHRSA :: 114;
+CSSM_WORDID_SIGN :: 115;
+CSSM_WORDID_SIGNATURE :: 116;
+CSSM_WORDID_SIGNED_NONCE :: 117;
+CSSM_WORDID_SIGNED_SECRET :: 118;
+CSSM_WORDID_SPKI :: 119;
+CSSM_WORDID_SUBJECT :: 120;
+CSSM_WORDID_SUBJECT_INFO :: 121;
+CSSM_WORDID_TAG :: 122;
+CSSM_WORDID_THRESHOLD :: 123;
+CSSM_WORDID_TIME :: 124;
+CSSM_WORDID_URI :: 125;
+CSSM_WORDID_VERSION :: 126;
+CSSM_WORDID_X509_ATTRIBUTE :: 127;
+CSSM_WORDID_X509V1 :: 128;
+CSSM_WORDID_X509V2 :: 129;
+CSSM_WORDID_X509V3 :: 130;
+CSSM_WORDID_X9_ATTRIBUTE :: 131;
+CSSM_WORDID_VENDOR_START :: 65536;
+CSSM_WORDID_VENDOR_END :: 2147418112;
+CSSM_LIST_ELEMENT_TYPE :: uint32;
+CSSM_LIST_ELEMENT_TYPE_PTR :: *uint32;
+anon_enum_79 :: u32;
+CSSM_LIST_ELEMENT_DATUM :: 0;
+CSSM_LIST_ELEMENT_SUBLIST :: 1;
+CSSM_LIST_ELEMENT_WORDID :: 2;
+CSSM_LIST_TYPE :: uint32;
+CSSM_LIST_TYPE_PTR :: *uint32;
+anon_enum_80 :: u32;
+CSSM_LIST_TYPE_UNKNOWN :: 0;
+CSSM_LIST_TYPE_CUSTOM :: 1;
+CSSM_LIST_TYPE_SEXPR :: 2;
+
+cssm_list_element :: struct {
+    NextElement: *cssm_list_element #align 8;
+    WordID: CSSM_WORDID_TYPE;
+    ElementType: CSSM_LIST_ELEMENT_TYPE;
+    Element: union {
+        Sublist: CSSM_LIST #align 8;
+        Word: SecAsn1Item;
+    };
+}
+
+CSSM_LIST_ELEMENT_PTR :: *cssm_list_element;
+
+cssm_list :: struct {
+    ListType: CSSM_LIST_TYPE #align 8;
+    Head: CSSM_LIST_ELEMENT_PTR;
+    Tail: CSSM_LIST_ELEMENT_PTR;
+}
+
+CSSM_LIST :: cssm_list;
+CSSM_LIST_PTR :: *cssm_list;
+CSSM_LIST_ELEMENT :: cssm_list_element;
+
+CSSM_TUPLE :: struct {
+    Issuer: CSSM_LIST #align 8;
+    Subject: CSSM_LIST;
+    Delegate: CSSM_BOOL;
+    AuthorizationTag: CSSM_LIST;
+    ValidityPeriod: CSSM_LIST;
+}
+
+CSSM_TUPLE_PTR :: *CSSM_TUPLE;
+
+cssm_tuplegroup :: struct {
+    NumberOfTuples: uint32 #align 8;
+    Tuples: CSSM_TUPLE_PTR;
+}
+
+CSSM_TUPLEGROUP :: cssm_tuplegroup;
+CSSM_TUPLEGROUP_PTR :: *cssm_tuplegroup;
+CSSM_SAMPLE_TYPE :: CSSM_WORDID_TYPE;
+anon_enum_81 :: u32;
+CSSM_SAMPLE_TYPE_PASSWORD :: 79;
+CSSM_SAMPLE_TYPE_HASHED_PASSWORD :: 43;
+CSSM_SAMPLE_TYPE_PROTECTED_PASSWORD :: 87;
+CSSM_SAMPLE_TYPE_PROMPTED_PASSWORD :: 84;
+CSSM_SAMPLE_TYPE_SIGNED_NONCE :: 117;
+CSSM_SAMPLE_TYPE_SIGNED_SECRET :: 118;
+CSSM_SAMPLE_TYPE_BIOMETRIC :: 8;
+CSSM_SAMPLE_TYPE_PROTECTED_BIOMETRIC :: 86;
+CSSM_SAMPLE_TYPE_PROMPTED_BIOMETRIC :: 83;
+CSSM_SAMPLE_TYPE_THRESHOLD :: 123;
+
+cssm_sample :: struct {
+    TypedSample: CSSM_LIST #align 8;
+    Verifier: *CSSM_SUBSERVICE_UID;
+}
+
+CSSM_SAMPLE :: cssm_sample;
+CSSM_SAMPLE_PTR :: *cssm_sample;
+
+cssm_samplegroup :: struct {
+    NumberOfSamples: uint32 #align 8;
+    Samples: *CSSM_SAMPLE;
+}
+
+CSSM_SAMPLEGROUP :: cssm_samplegroup;
+CSSM_SAMPLEGROUP_PTR :: *cssm_samplegroup;
+CSSM_MALLOC :: #type (size: CSSM_SIZE, allocref: *void) -> *void #c_call;
+CSSM_FREE :: #type (memblock: *void, allocref: *void) -> void #c_call;
+CSSM_REALLOC :: #type (memblock: *void, size: CSSM_SIZE, allocref: *void) -> *void #c_call;
+CSSM_CALLOC :: #type (num: uint32, size: CSSM_SIZE, allocref: *void) -> *void #c_call;
+
+cssm_memory_funcs :: struct {
+    malloc_func: CSSM_MALLOC #align 8;
+    free_func: CSSM_FREE;
+    realloc_func: CSSM_REALLOC;
+    calloc_func: CSSM_CALLOC;
+    AllocRef: *void;
+}
+
+CSSM_MEMORY_FUNCS :: cssm_memory_funcs;
+CSSM_MEMORY_FUNCS_PTR :: *cssm_memory_funcs;
+CSSM_API_MEMORY_FUNCS :: CSSM_MEMORY_FUNCS;
+CSSM_API_MEMORY_FUNCS_PTR :: *CSSM_API_MEMORY_FUNCS;
+CSSM_CHALLENGE_CALLBACK :: #type (Challenge: *CSSM_LIST, Response: CSSM_SAMPLEGROUP_PTR, CallerCtx: *void, MemFuncs: *CSSM_MEMORY_FUNCS) -> CSSM_RETURN #c_call;
+CSSM_CERT_TYPE :: uint32;
+CSSM_CERT_TYPE_PTR :: *uint32;
+anon_enum_82 :: u32;
+CSSM_CERT_UNKNOWN :: 0;
+CSSM_CERT_X_509v1 :: 1;
+CSSM_CERT_X_509v2 :: 2;
+CSSM_CERT_X_509v3 :: 3;
+CSSM_CERT_PGP :: 4;
+CSSM_CERT_SPKI :: 5;
+CSSM_CERT_SDSIv1 :: 6;
+CSSM_CERT_Intel :: 8;
+CSSM_CERT_X_509_ATTRIBUTE :: 9;
+CSSM_CERT_X9_ATTRIBUTE :: 10;
+CSSM_CERT_TUPLE :: 11;
+CSSM_CERT_ACL_ENTRY :: 12;
+CSSM_CERT_MULTIPLE :: 32766;
+CSSM_CERT_LAST :: 32767;
+CSSM_CL_CUSTOM_CERT_TYPE :: 32768;
+CSSM_CERT_ENCODING :: uint32;
+CSSM_CERT_ENCODING_PTR :: *uint32;
+anon_enum_83 :: u32;
+CSSM_CERT_ENCODING_UNKNOWN :: 0;
+CSSM_CERT_ENCODING_CUSTOM :: 1;
+CSSM_CERT_ENCODING_BER :: 2;
+CSSM_CERT_ENCODING_DER :: 3;
+CSSM_CERT_ENCODING_NDR :: 4;
+CSSM_CERT_ENCODING_SEXPR :: 5;
+CSSM_CERT_ENCODING_PGP :: 6;
+CSSM_CERT_ENCODING_MULTIPLE :: 32766;
+CSSM_CERT_ENCODING_LAST :: 32767;
+CSSM_CL_CUSTOM_CERT_ENCODING :: 32768;
+
+cssm_encoded_cert :: struct {
+    CertType: CSSM_CERT_TYPE #align 8;
+    CertEncoding: CSSM_CERT_ENCODING;
+    CertBlob: SecAsn1Item;
+}
+
+CSSM_ENCODED_CERT :: cssm_encoded_cert;
+CSSM_ENCODED_CERT_PTR :: *cssm_encoded_cert;
+CSSM_CERT_PARSE_FORMAT :: uint32;
+CSSM_CERT_PARSE_FORMAT_PTR :: *uint32;
+anon_enum_84 :: u32;
+CSSM_CERT_PARSE_FORMAT_NONE :: 0;
+CSSM_CERT_PARSE_FORMAT_CUSTOM :: 1;
+CSSM_CERT_PARSE_FORMAT_SEXPR :: 2;
+CSSM_CERT_PARSE_FORMAT_COMPLEX :: 3;
+CSSM_CERT_PARSE_FORMAT_OID_NAMED :: 4;
+CSSM_CERT_PARSE_FORMAT_TUPLE :: 5;
+CSSM_CERT_PARSE_FORMAT_MULTIPLE :: 32766;
+CSSM_CERT_PARSE_FORMAT_LAST :: 32767;
+CSSM_CL_CUSTOM_CERT_PARSE_FORMAT :: 32768;
+
+cssm_parsed_cert :: struct {
+    CertType: CSSM_CERT_TYPE #align 8;
+    ParsedCertFormat: CSSM_CERT_PARSE_FORMAT;
+    ParsedCert: *void;
+}
+
+CSSM_PARSED_CERT :: cssm_parsed_cert;
+CSSM_PARSED_CERT_PTR :: *cssm_parsed_cert;
+
+cssm_cert_pair :: struct {
+    EncodedCert: CSSM_ENCODED_CERT #align 8;
+    ParsedCert: CSSM_PARSED_CERT;
+}
+
+CSSM_CERT_PAIR :: cssm_cert_pair;
+CSSM_CERT_PAIR_PTR :: *cssm_cert_pair;
+CSSM_CERTGROUP_TYPE :: uint32;
+CSSM_CERTGROUP_TYPE_PTR :: *uint32;
+anon_enum_85 :: u32;
+CSSM_CERTGROUP_DATA :: 0;
+CSSM_CERTGROUP_ENCODED_CERT :: 1;
+CSSM_CERTGROUP_PARSED_CERT :: 2;
+CSSM_CERTGROUP_CERT_PAIR :: 3;
+
+cssm_certgroup :: struct {
+    CertType: CSSM_CERT_TYPE #align 8;
+    CertEncoding: CSSM_CERT_ENCODING;
+    NumCerts: uint32;
+    GroupList: union {
+        CertList: CSSM_DATA_PTR #align 8;
+        EncodedCertList: CSSM_ENCODED_CERT_PTR;
+        ParsedCertList: CSSM_PARSED_CERT_PTR;
+        PairCertList: CSSM_CERT_PAIR_PTR;
+    };
+    CertGroupType: CSSM_CERTGROUP_TYPE;
+    Reserved: *void;
+}
+
+CSSM_CERTGROUP :: cssm_certgroup;
+CSSM_CERTGROUP_PTR :: *cssm_certgroup;
+
+cssm_base_certs :: struct {
+    TPHandle: CSSM_TP_HANDLE #align 8;
+    CLHandle: CSSM_CL_HANDLE;
+    Certs: CSSM_CERTGROUP;
+}
+
+CSSM_BASE_CERTS :: cssm_base_certs;
+CSSM_BASE_CERTS_PTR :: *cssm_base_certs;
+
+cssm_access_credentials :: struct {
+    EntryTag: CSSM_STRING #align 8;
+    BaseCerts: CSSM_BASE_CERTS;
+    Samples: CSSM_SAMPLEGROUP;
+    Callback: CSSM_CHALLENGE_CALLBACK;
+    CallerCtx: *void;
+}
+
+CSSM_ACCESS_CREDENTIALS :: cssm_access_credentials;
+CSSM_ACCESS_CREDENTIALS_PTR :: *cssm_access_credentials;
+CSSM_ACL_SUBJECT_TYPE :: sint32;
+anon_enum_86 :: u32;
+CSSM_ACL_SUBJECT_TYPE_ANY :: 1;
+CSSM_ACL_SUBJECT_TYPE_THRESHOLD :: 123;
+CSSM_ACL_SUBJECT_TYPE_PASSWORD :: 79;
+CSSM_ACL_SUBJECT_TYPE_PROTECTED_PASSWORD :: 87;
+CSSM_ACL_SUBJECT_TYPE_PROMPTED_PASSWORD :: 84;
+CSSM_ACL_SUBJECT_TYPE_PUBLIC_KEY :: 89;
+CSSM_ACL_SUBJECT_TYPE_HASHED_SUBJECT :: 44;
+CSSM_ACL_SUBJECT_TYPE_BIOMETRIC :: 8;
+CSSM_ACL_SUBJECT_TYPE_PROTECTED_BIOMETRIC :: 86;
+CSSM_ACL_SUBJECT_TYPE_PROMPTED_BIOMETRIC :: 83;
+CSSM_ACL_SUBJECT_TYPE_LOGIN_NAME :: 58;
+CSSM_ACL_SUBJECT_TYPE_EXT_PAM_NAME :: 78;
+CSSM_ACL_AUTHORIZATION_TAG :: sint32;
+anon_enum_87 :: u32;
+CSSM_ACL_AUTHORIZATION_TAG_VENDOR_DEFINED_START :: 65536;
+CSSM_ACL_AUTHORIZATION_ANY :: 1;
+CSSM_ACL_AUTHORIZATION_LOGIN :: 57;
+CSSM_ACL_AUTHORIZATION_GENKEY :: 41;
+CSSM_ACL_AUTHORIZATION_DELETE :: 25;
+CSSM_ACL_AUTHORIZATION_EXPORT_WRAPPED :: 38;
+CSSM_ACL_AUTHORIZATION_EXPORT_CLEAR :: 37;
+CSSM_ACL_AUTHORIZATION_IMPORT_WRAPPED :: 48;
+CSSM_ACL_AUTHORIZATION_IMPORT_CLEAR :: 47;
+CSSM_ACL_AUTHORIZATION_SIGN :: 115;
+CSSM_ACL_AUTHORIZATION_ENCRYPT :: 35;
+CSSM_ACL_AUTHORIZATION_DECRYPT :: 24;
+CSSM_ACL_AUTHORIZATION_MAC :: 59;
+CSSM_ACL_AUTHORIZATION_DERIVE :: 28;
+CSSM_ACL_AUTHORIZATION_DBS_CREATE :: 22;
+CSSM_ACL_AUTHORIZATION_DBS_DELETE :: 23;
+CSSM_ACL_AUTHORIZATION_DB_READ :: 21;
+CSSM_ACL_AUTHORIZATION_DB_INSERT :: 19;
+CSSM_ACL_AUTHORIZATION_DB_MODIFY :: 20;
+CSSM_ACL_AUTHORIZATION_DB_DELETE :: 17;
+
+cssm_authorizationgroup :: struct {
+    NumberOfAuthTags: uint32 #align 8;
+    AuthTags: *CSSM_ACL_AUTHORIZATION_TAG;
+}
+
+CSSM_AUTHORIZATIONGROUP :: cssm_authorizationgroup;
+CSSM_AUTHORIZATIONGROUP_PTR :: *cssm_authorizationgroup;
+
+cssm_acl_validity_period :: struct {
+    StartDate: SecAsn1Item #align 8;
+    EndDate: SecAsn1Item;
+}
+
+CSSM_ACL_VALIDITY_PERIOD :: cssm_acl_validity_period;
+CSSM_ACL_VALIDITY_PERIOD_PTR :: *cssm_acl_validity_period;
+
+cssm_acl_entry_prototype :: struct {
+    TypedSubject: CSSM_LIST #align 8;
+    Delegate: CSSM_BOOL;
+    Authorization: CSSM_AUTHORIZATIONGROUP;
+    TimeRange: CSSM_ACL_VALIDITY_PERIOD;
+    EntryTag: CSSM_STRING;
+}
+
+CSSM_ACL_ENTRY_PROTOTYPE :: cssm_acl_entry_prototype;
+CSSM_ACL_ENTRY_PROTOTYPE_PTR :: *cssm_acl_entry_prototype;
+
+cssm_acl_owner_prototype :: struct {
+    TypedSubject: CSSM_LIST #align 8;
+    Delegate: CSSM_BOOL;
+}
+
+CSSM_ACL_OWNER_PROTOTYPE :: cssm_acl_owner_prototype;
+CSSM_ACL_OWNER_PROTOTYPE_PTR :: *cssm_acl_owner_prototype;
+CSSM_ACL_SUBJECT_CALLBACK :: #type (SubjectRequest: *CSSM_LIST, SubjectResponse: CSSM_LIST_PTR, CallerContext: *void, MemFuncs: *CSSM_MEMORY_FUNCS) -> CSSM_RETURN #c_call;
+
+cssm_acl_entry_input :: struct {
+    Prototype: CSSM_ACL_ENTRY_PROTOTYPE #align 8;
+    Callback: CSSM_ACL_SUBJECT_CALLBACK;
+    CallerContext: *void;
+}
+
+CSSM_ACL_ENTRY_INPUT :: cssm_acl_entry_input;
+CSSM_ACL_ENTRY_INPUT_PTR :: *cssm_acl_entry_input;
+
+cssm_resource_control_context :: struct {
+    AccessCred: CSSM_ACCESS_CREDENTIALS_PTR #align 8;
+    InitialAclEntry: CSSM_ACL_ENTRY_INPUT;
+}
+
+CSSM_RESOURCE_CONTROL_CONTEXT :: cssm_resource_control_context;
+CSSM_RESOURCE_CONTROL_CONTEXT_PTR :: *cssm_resource_control_context;
+CSSM_ACL_HANDLE :: CSSM_HANDLE;
+
+cssm_acl_entry_info :: struct {
+    EntryPublicInfo: CSSM_ACL_ENTRY_PROTOTYPE #align 8;
+    EntryHandle: CSSM_ACL_HANDLE;
+}
+
+CSSM_ACL_ENTRY_INFO :: cssm_acl_entry_info;
+CSSM_ACL_ENTRY_INFO_PTR :: *cssm_acl_entry_info;
+CSSM_ACL_EDIT_MODE :: uint32;
+anon_enum_88 :: u32;
+CSSM_ACL_EDIT_MODE_ADD :: 1;
+CSSM_ACL_EDIT_MODE_DELETE :: 2;
+CSSM_ACL_EDIT_MODE_REPLACE :: 3;
+
+cssm_acl_edit :: struct {
+    EditMode: CSSM_ACL_EDIT_MODE #align 8;
+    OldEntryHandle: CSSM_ACL_HANDLE;
+    NewEntry: *CSSM_ACL_ENTRY_INPUT;
+}
+
+CSSM_ACL_EDIT :: cssm_acl_edit;
+CSSM_ACL_EDIT_PTR :: *cssm_acl_edit;
+CSSM_PROC_ADDR :: #type () -> void #c_call;
+CSSM_PROC_ADDR_PTR :: *CSSM_PROC_ADDR;
+
+cssm_func_name_addr :: struct {
+    Name: CSSM_STRING #align 8;
+    Address: CSSM_PROC_ADDR;
+}
+
+CSSM_FUNC_NAME_ADDR :: cssm_func_name_addr;
+CSSM_FUNC_NAME_ADDR_PTR :: *cssm_func_name_addr;
+
+cssm_date :: struct {
+    Year: [4] uint8 #align 1;
+    Month: [2] uint8;
+    Day: [2] uint8;
+}
+
+CSSM_DATE :: cssm_date;
+CSSM_DATE_PTR :: *cssm_date;
+
+cssm_range :: struct {
+    Min: uint32 #align 4;
+    Max: uint32;
+}
+
+CSSM_RANGE :: cssm_range;
+CSSM_RANGE_PTR :: *cssm_range;
+
+cssm_query_size_data :: struct {
+    SizeInputBlock: uint32 #align 4;
+    SizeOutputBlock: uint32;
+}
+
+CSSM_QUERY_SIZE_DATA :: cssm_query_size_data;
+CSSM_QUERY_SIZE_DATA_PTR :: *cssm_query_size_data;
+CSSM_HEADERVERSION :: uint32;
+anon_enum_89 :: u32;
+CSSM_KEYHEADER_VERSION :: 2;
+
+cssm_key_size :: struct {
+    LogicalKeySizeInBits: uint32 #align 4;
+    EffectiveKeySizeInBits: uint32;
+}
+
+CSSM_KEY_SIZE :: cssm_key_size;
+CSSM_KEY_SIZE_PTR :: *cssm_key_size;
+CSSM_KEYBLOB_TYPE :: uint32;
+anon_enum_90 :: u32;
+CSSM_KEYBLOB_RAW :: 0;
+CSSM_KEYBLOB_REFERENCE :: 2;
+CSSM_KEYBLOB_WRAPPED :: 3;
+CSSM_KEYBLOB_OTHER :: 4294967295;
+CSSM_KEYBLOB_FORMAT :: uint32;
+anon_enum_91 :: u32;
+CSSM_KEYBLOB_RAW_FORMAT_NONE :: 0;
+CSSM_KEYBLOB_RAW_FORMAT_PKCS1 :: 1;
+CSSM_KEYBLOB_RAW_FORMAT_PKCS3 :: 2;
+CSSM_KEYBLOB_RAW_FORMAT_MSCAPI :: 3;
+CSSM_KEYBLOB_RAW_FORMAT_PGP :: 4;
+CSSM_KEYBLOB_RAW_FORMAT_FIPS186 :: 5;
+CSSM_KEYBLOB_RAW_FORMAT_BSAFE :: 6;
+CSSM_KEYBLOB_RAW_FORMAT_CCA :: 9;
+CSSM_KEYBLOB_RAW_FORMAT_PKCS8 :: 10;
+CSSM_KEYBLOB_RAW_FORMAT_SPKI :: 11;
+CSSM_KEYBLOB_RAW_FORMAT_OCTET_STRING :: 12;
+CSSM_KEYBLOB_RAW_FORMAT_OTHER :: 4294967295;
+anon_enum_92 :: u32;
+CSSM_KEYBLOB_WRAPPED_FORMAT_NONE :: 0;
+CSSM_KEYBLOB_WRAPPED_FORMAT_PKCS8 :: 1;
+CSSM_KEYBLOB_WRAPPED_FORMAT_PKCS7 :: 2;
+CSSM_KEYBLOB_WRAPPED_FORMAT_MSCAPI :: 3;
+CSSM_KEYBLOB_WRAPPED_FORMAT_OTHER :: 4294967295;
+anon_enum_93 :: u32;
+CSSM_KEYBLOB_REF_FORMAT_INTEGER :: 0;
+CSSM_KEYBLOB_REF_FORMAT_STRING :: 1;
+CSSM_KEYBLOB_REF_FORMAT_SPKI :: 2;
+CSSM_KEYBLOB_REF_FORMAT_OTHER :: 4294967295;
+CSSM_KEYCLASS :: uint32;
+anon_enum_94 :: u32;
+CSSM_KEYCLASS_PUBLIC_KEY :: 0;
+CSSM_KEYCLASS_PRIVATE_KEY :: 1;
+CSSM_KEYCLASS_SESSION_KEY :: 2;
+CSSM_KEYCLASS_SECRET_PART :: 3;
+CSSM_KEYCLASS_OTHER :: 4294967295;
+CSSM_KEYATTR_FLAGS :: uint32;
+anon_enum_95 :: u32;
+CSSM_KEYATTR_RETURN_DEFAULT :: 0;
+CSSM_KEYATTR_RETURN_DATA :: 268435456;
+CSSM_KEYATTR_RETURN_REF :: 536870912;
+CSSM_KEYATTR_RETURN_NONE :: 1073741824;
+CSSM_KEYATTR_PERMANENT :: 1;
+CSSM_KEYATTR_PRIVATE :: 2;
+CSSM_KEYATTR_MODIFIABLE :: 4;
+CSSM_KEYATTR_SENSITIVE :: 8;
+CSSM_KEYATTR_EXTRACTABLE :: 32;
+CSSM_KEYATTR_ALWAYS_SENSITIVE :: 16;
+CSSM_KEYATTR_NEVER_EXTRACTABLE :: 64;
+CSSM_KEYUSE :: uint32;
+anon_enum_96 :: u32;
+CSSM_KEYUSE_ANY :: 2147483648;
+CSSM_KEYUSE_ENCRYPT :: 1;
+CSSM_KEYUSE_DECRYPT :: 2;
+CSSM_KEYUSE_SIGN :: 4;
+CSSM_KEYUSE_VERIFY :: 8;
+CSSM_KEYUSE_SIGN_RECOVER :: 16;
+CSSM_KEYUSE_VERIFY_RECOVER :: 32;
+CSSM_KEYUSE_WRAP :: 64;
+CSSM_KEYUSE_UNWRAP :: 128;
+CSSM_KEYUSE_DERIVE :: 256;
+CSSM_ALGORITHMS :: uint32;
+anon_enum_97 :: u32;
+CSSM_ALGID_NONE :: 0;
+CSSM_ALGID_CUSTOM :: 1;
+CSSM_ALGID_DH :: 2;
+CSSM_ALGID_PH :: 3;
+CSSM_ALGID_KEA :: 4;
+CSSM_ALGID_MD2 :: 5;
+CSSM_ALGID_MD4 :: 6;
+CSSM_ALGID_MD5 :: 7;
+CSSM_ALGID_SHA1 :: 8;
+CSSM_ALGID_NHASH :: 9;
+CSSM_ALGID_HAVAL :: 10;
+CSSM_ALGID_RIPEMD :: 11;
+CSSM_ALGID_IBCHASH :: 12;
+CSSM_ALGID_RIPEMAC :: 13;
+CSSM_ALGID_DES :: 14;
+CSSM_ALGID_DESX :: 15;
+CSSM_ALGID_RDES :: 16;
+CSSM_ALGID_3DES_3KEY_EDE :: 17;
+CSSM_ALGID_3DES_2KEY_EDE :: 18;
+CSSM_ALGID_3DES_1KEY_EEE :: 19;
+CSSM_ALGID_3DES_3KEY :: 17;
+CSSM_ALGID_3DES_3KEY_EEE :: 20;
+CSSM_ALGID_3DES_2KEY :: 18;
+CSSM_ALGID_3DES_2KEY_EEE :: 21;
+CSSM_ALGID_3DES_1KEY :: 20;
+CSSM_ALGID_IDEA :: 22;
+CSSM_ALGID_RC2 :: 23;
+CSSM_ALGID_RC5 :: 24;
+CSSM_ALGID_RC4 :: 25;
+CSSM_ALGID_SEAL :: 26;
+CSSM_ALGID_CAST :: 27;
+CSSM_ALGID_BLOWFISH :: 28;
+CSSM_ALGID_SKIPJACK :: 29;
+CSSM_ALGID_LUCIFER :: 30;
+CSSM_ALGID_MADRYGA :: 31;
+CSSM_ALGID_FEAL :: 32;
+CSSM_ALGID_REDOC :: 33;
+CSSM_ALGID_REDOC3 :: 34;
+CSSM_ALGID_LOKI :: 35;
+CSSM_ALGID_KHUFU :: 36;
+CSSM_ALGID_KHAFRE :: 37;
+CSSM_ALGID_MMB :: 38;
+CSSM_ALGID_GOST :: 39;
+CSSM_ALGID_SAFER :: 40;
+CSSM_ALGID_CRAB :: 41;
+CSSM_ALGID_RSA :: 42;
+CSSM_ALGID_DSA :: 43;
+CSSM_ALGID_MD5WithRSA :: 44;
+CSSM_ALGID_MD2WithRSA :: 45;
+CSSM_ALGID_ElGamal :: 46;
+CSSM_ALGID_MD2Random :: 47;
+CSSM_ALGID_MD5Random :: 48;
+CSSM_ALGID_SHARandom :: 49;
+CSSM_ALGID_DESRandom :: 50;
+CSSM_ALGID_SHA1WithRSA :: 51;
+CSSM_ALGID_CDMF :: 52;
+CSSM_ALGID_CAST3 :: 53;
+CSSM_ALGID_CAST5 :: 54;
+CSSM_ALGID_GenericSecret :: 55;
+CSSM_ALGID_ConcatBaseAndKey :: 56;
+CSSM_ALGID_ConcatKeyAndBase :: 57;
+CSSM_ALGID_ConcatBaseAndData :: 58;
+CSSM_ALGID_ConcatDataAndBase :: 59;
+CSSM_ALGID_XORBaseAndData :: 60;
+CSSM_ALGID_ExtractFromKey :: 61;
+CSSM_ALGID_SSL3PrePrimaryGen :: 62;
+CSSM_ALGID_SSL3PreMasterGen :: 62;
+CSSM_ALGID_SSL3PrimaryDerive :: 63;
+CSSM_ALGID_SSL3MasterDerive :: 63;
+CSSM_ALGID_SSL3KeyAndMacDerive :: 64;
+CSSM_ALGID_SSL3MD5_MAC :: 65;
+CSSM_ALGID_SSL3SHA1_MAC :: 66;
+CSSM_ALGID_PKCS5_PBKDF1_MD5 :: 67;
+CSSM_ALGID_PKCS5_PBKDF1_MD2 :: 68;
+CSSM_ALGID_PKCS5_PBKDF1_SHA1 :: 69;
+CSSM_ALGID_WrapLynks :: 70;
+CSSM_ALGID_WrapSET_OAEP :: 71;
+CSSM_ALGID_BATON :: 72;
+CSSM_ALGID_ECDSA :: 73;
+CSSM_ALGID_MAYFLY :: 74;
+CSSM_ALGID_JUNIPER :: 75;
+CSSM_ALGID_FASTHASH :: 76;
+CSSM_ALGID_3DES :: 77;
+CSSM_ALGID_SSL3MD5 :: 78;
+CSSM_ALGID_SSL3SHA1 :: 79;
+CSSM_ALGID_FortezzaTimestamp :: 80;
+CSSM_ALGID_SHA1WithDSA :: 81;
+CSSM_ALGID_SHA1WithECDSA :: 82;
+CSSM_ALGID_DSA_BSAFE :: 83;
+CSSM_ALGID_ECDH :: 84;
+CSSM_ALGID_ECMQV :: 85;
+CSSM_ALGID_PKCS12_SHA1_PBE :: 86;
+CSSM_ALGID_ECNRA :: 87;
+CSSM_ALGID_SHA1WithECNRA :: 88;
+CSSM_ALGID_ECES :: 89;
+CSSM_ALGID_ECAES :: 90;
+CSSM_ALGID_SHA1HMAC :: 91;
+CSSM_ALGID_FIPS186Random :: 92;
+CSSM_ALGID_ECC :: 93;
+CSSM_ALGID_MQV :: 94;
+CSSM_ALGID_NRA :: 95;
+CSSM_ALGID_IntelPlatformRandom :: 96;
+CSSM_ALGID_UTC :: 97;
+CSSM_ALGID_HAVAL3 :: 98;
+CSSM_ALGID_HAVAL4 :: 99;
+CSSM_ALGID_HAVAL5 :: 100;
+CSSM_ALGID_TIGER :: 101;
+CSSM_ALGID_MD5HMAC :: 102;
+CSSM_ALGID_PKCS5_PBKDF2 :: 103;
+CSSM_ALGID_RUNNING_COUNTER :: 104;
+CSSM_ALGID_LAST :: 2147483647;
+CSSM_ALGID_VENDOR_DEFINED :: 2147483648;
+CSSM_ENCRYPT_MODE :: uint32;
+anon_enum_98 :: u32;
+CSSM_ALGMODE_NONE :: 0;
+CSSM_ALGMODE_CUSTOM :: 1;
+CSSM_ALGMODE_ECB :: 2;
+CSSM_ALGMODE_ECBPad :: 3;
+CSSM_ALGMODE_CBC :: 4;
+CSSM_ALGMODE_CBC_IV8 :: 5;
+CSSM_ALGMODE_CBCPadIV8 :: 6;
+CSSM_ALGMODE_CFB :: 7;
+CSSM_ALGMODE_CFB_IV8 :: 8;
+CSSM_ALGMODE_CFBPadIV8 :: 9;
+CSSM_ALGMODE_OFB :: 10;
+CSSM_ALGMODE_OFB_IV8 :: 11;
+CSSM_ALGMODE_OFBPadIV8 :: 12;
+CSSM_ALGMODE_COUNTER :: 13;
+CSSM_ALGMODE_BC :: 14;
+CSSM_ALGMODE_PCBC :: 15;
+CSSM_ALGMODE_CBCC :: 16;
+CSSM_ALGMODE_OFBNLF :: 17;
+CSSM_ALGMODE_PBC :: 18;
+CSSM_ALGMODE_PFB :: 19;
+CSSM_ALGMODE_CBCPD :: 20;
+CSSM_ALGMODE_PUBLIC_KEY :: 21;
+CSSM_ALGMODE_PRIVATE_KEY :: 22;
+CSSM_ALGMODE_SHUFFLE :: 23;
+CSSM_ALGMODE_ECB64 :: 24;
+CSSM_ALGMODE_CBC64 :: 25;
+CSSM_ALGMODE_OFB64 :: 26;
+CSSM_ALGMODE_CFB32 :: 28;
+CSSM_ALGMODE_CFB16 :: 29;
+CSSM_ALGMODE_CFB8 :: 30;
+CSSM_ALGMODE_WRAP :: 31;
+CSSM_ALGMODE_PRIVATE_WRAP :: 32;
+CSSM_ALGMODE_RELAYX :: 33;
+CSSM_ALGMODE_ECB128 :: 34;
+CSSM_ALGMODE_ECB96 :: 35;
+CSSM_ALGMODE_CBC128 :: 36;
+CSSM_ALGMODE_OAEP_HASH :: 37;
+CSSM_ALGMODE_PKCS1_EME_V15 :: 38;
+CSSM_ALGMODE_PKCS1_EME_OAEP :: 39;
+CSSM_ALGMODE_PKCS1_EMSA_V15 :: 40;
+CSSM_ALGMODE_ISO_9796 :: 41;
+CSSM_ALGMODE_X9_31 :: 42;
+CSSM_ALGMODE_LAST :: 2147483647;
+CSSM_ALGMODE_VENDOR_DEFINED :: 2147483648;
+
+cssm_keyheader :: struct {
+    HeaderVersion: CSSM_HEADERVERSION #align 4;
+    CspId: CSSM_GUID;
+    BlobType: CSSM_KEYBLOB_TYPE;
+    Format: CSSM_KEYBLOB_FORMAT;
+    AlgorithmId: CSSM_ALGORITHMS;
+    KeyClass: CSSM_KEYCLASS;
+    LogicalKeySizeInBits: uint32;
+    KeyAttr: CSSM_KEYATTR_FLAGS;
+    KeyUsage: CSSM_KEYUSE;
+    StartDate: CSSM_DATE;
+    EndDate: CSSM_DATE;
+    WrapAlgorithmId: CSSM_ALGORITHMS;
+    WrapMode: CSSM_ENCRYPT_MODE;
+    Reserved: uint32;
+}
+
+CSSM_KEYHEADER :: cssm_keyheader;
+CSSM_KEYHEADER_PTR :: *cssm_keyheader;
+
+cssm_key :: struct {
+    KeyHeader: CSSM_KEYHEADER #align 8;
+    KeyData: SecAsn1Item;
+}
+
+CSSM_KEY :: cssm_key;
+CSSM_KEY_PTR :: *cssm_key;
+CSSM_WRAP_KEY :: CSSM_KEY;
+CSSM_WRAP_KEY_PTR :: *CSSM_KEY;
+CSSM_CSPTYPE :: uint32;
+anon_enum_99 :: u32;
+CSSM_CSP_SOFTWARE :: 1;
+CSSM_CSP_HARDWARE :: 2;
+CSSM_CSP_HYBRID :: 3;
+
+cssm_dl_db_handle :: struct {
+    DLHandle: CSSM_DL_HANDLE #align 8;
+    DBHandle: CSSM_DB_HANDLE;
+}
+
+CSSM_DL_DB_HANDLE :: cssm_dl_db_handle;
+CSSM_DL_DB_HANDLE_PTR :: *cssm_dl_db_handle;
+CSSM_CONTEXT_TYPE :: uint32;
+anon_enum_100 :: u32;
+CSSM_ALGCLASS_NONE :: 0;
+CSSM_ALGCLASS_CUSTOM :: 1;
+CSSM_ALGCLASS_SIGNATURE :: 2;
+CSSM_ALGCLASS_SYMMETRIC :: 3;
+CSSM_ALGCLASS_DIGEST :: 4;
+CSSM_ALGCLASS_RANDOMGEN :: 5;
+CSSM_ALGCLASS_UNIQUEGEN :: 6;
+CSSM_ALGCLASS_MAC :: 7;
+CSSM_ALGCLASS_ASYMMETRIC :: 8;
+CSSM_ALGCLASS_KEYGEN :: 9;
+CSSM_ALGCLASS_DERIVEKEY :: 10;
+anon_enum_101 :: u32;
+CSSM_ATTRIBUTE_DATA_NONE :: 0;
+CSSM_ATTRIBUTE_DATA_UINT32 :: 268435456;
+CSSM_ATTRIBUTE_DATA_CSSM_DATA :: 536870912;
+CSSM_ATTRIBUTE_DATA_CRYPTO_DATA :: 805306368;
+CSSM_ATTRIBUTE_DATA_KEY :: 1073741824;
+CSSM_ATTRIBUTE_DATA_STRING :: 1342177280;
+CSSM_ATTRIBUTE_DATA_DATE :: 1610612736;
+CSSM_ATTRIBUTE_DATA_RANGE :: 1879048192;
+CSSM_ATTRIBUTE_DATA_ACCESS_CREDENTIALS :: 2147483648;
+CSSM_ATTRIBUTE_DATA_VERSION :: 16777216;
+CSSM_ATTRIBUTE_DATA_DL_DB_HANDLE :: 33554432;
+CSSM_ATTRIBUTE_DATA_KR_PROFILE :: 50331648;
+CSSM_ATTRIBUTE_TYPE_MASK :: 4278190080;
+CSSM_ATTRIBUTE_TYPE :: uint32;
+anon_enum_102 :: u32;
+CSSM_ATTRIBUTE_NONE :: 0;
+CSSM_ATTRIBUTE_CUSTOM :: 536870913;
+CSSM_ATTRIBUTE_DESCRIPTION :: 1342177282;
+CSSM_ATTRIBUTE_KEY :: 1073741827;
+CSSM_ATTRIBUTE_INIT_VECTOR :: 536870916;
+CSSM_ATTRIBUTE_SALT :: 536870917;
+CSSM_ATTRIBUTE_PADDING :: 268435462;
+CSSM_ATTRIBUTE_RANDOM :: 536870919;
+CSSM_ATTRIBUTE_SEED :: 805306376;
+CSSM_ATTRIBUTE_PASSPHRASE :: 805306377;
+CSSM_ATTRIBUTE_KEY_LENGTH :: 268435466;
+CSSM_ATTRIBUTE_KEY_LENGTH_RANGE :: 1879048203;
+CSSM_ATTRIBUTE_BLOCK_SIZE :: 268435468;
+CSSM_ATTRIBUTE_OUTPUT_SIZE :: 268435469;
+CSSM_ATTRIBUTE_ROUNDS :: 268435470;
+CSSM_ATTRIBUTE_IV_SIZE :: 268435471;
+CSSM_ATTRIBUTE_ALG_PARAMS :: 536870928;
+CSSM_ATTRIBUTE_LABEL :: 536870929;
+CSSM_ATTRIBUTE_KEY_TYPE :: 268435474;
+CSSM_ATTRIBUTE_MODE :: 268435475;
+CSSM_ATTRIBUTE_EFFECTIVE_BITS :: 268435476;
+CSSM_ATTRIBUTE_START_DATE :: 1610612757;
+CSSM_ATTRIBUTE_END_DATE :: 1610612758;
+CSSM_ATTRIBUTE_KEYUSAGE :: 268435479;
+CSSM_ATTRIBUTE_KEYATTR :: 268435480;
+CSSM_ATTRIBUTE_VERSION :: 16777241;
+CSSM_ATTRIBUTE_PRIME :: 536870938;
+CSSM_ATTRIBUTE_BASE :: 536870939;
+CSSM_ATTRIBUTE_SUBPRIME :: 536870940;
+CSSM_ATTRIBUTE_ALG_ID :: 268435485;
+CSSM_ATTRIBUTE_ITERATION_COUNT :: 268435486;
+CSSM_ATTRIBUTE_ROUNDS_RANGE :: 1879048223;
+CSSM_ATTRIBUTE_KRPROFILE_LOCAL :: 50331680;
+CSSM_ATTRIBUTE_KRPROFILE_REMOTE :: 50331681;
+CSSM_ATTRIBUTE_CSP_HANDLE :: 268435490;
+CSSM_ATTRIBUTE_DL_DB_HANDLE :: 33554467;
+CSSM_ATTRIBUTE_ACCESS_CREDENTIALS :: 2147483684;
+CSSM_ATTRIBUTE_PUBLIC_KEY_FORMAT :: 268435493;
+CSSM_ATTRIBUTE_PRIVATE_KEY_FORMAT :: 268435494;
+CSSM_ATTRIBUTE_SYMMETRIC_KEY_FORMAT :: 268435495;
+CSSM_ATTRIBUTE_WRAPPED_KEY_FORMAT :: 268435496;
+CSSM_PADDING :: uint32;
+anon_enum_103 :: u32;
+CSSM_PADDING_NONE :: 0;
+CSSM_PADDING_CUSTOM :: 1;
+CSSM_PADDING_ZERO :: 2;
+CSSM_PADDING_ONE :: 3;
+CSSM_PADDING_ALTERNATE :: 4;
+CSSM_PADDING_FF :: 5;
+CSSM_PADDING_PKCS5 :: 6;
+CSSM_PADDING_PKCS7 :: 7;
+CSSM_PADDING_CIPHERSTEALING :: 8;
+CSSM_PADDING_RANDOM :: 9;
+CSSM_PADDING_PKCS1 :: 10;
+CSSM_PADDING_SIGRAW :: 11;
+CSSM_PADDING_VENDOR_DEFINED :: 2147483648;
+CSSM_KEY_TYPE :: CSSM_ALGORITHMS;
+
+cssm_context_attribute :: struct {
+    AttributeType: CSSM_ATTRIBUTE_TYPE #align 8;
+    AttributeLength: uint32;
+    cssm_context_attribute_value :: union {
+        String: *u8 #align 8;
+        Uint32: uint32;
+        AccessCredentials: CSSM_ACCESS_CREDENTIALS_PTR;
+        Key: CSSM_KEY_PTR;
+        Data: CSSM_DATA_PTR;
+        Padding: CSSM_PADDING;
+        Date: CSSM_DATE_PTR;
+        Range: CSSM_RANGE_PTR;
+        CryptoData: CSSM_CRYPTO_DATA_PTR;
+        Version: CSSM_VERSION_PTR;
+        DLDBHandle: CSSM_DL_DB_HANDLE_PTR;
+        KRProfile: *cssm_kr_profile;
+    }
+    Attribute: cssm_context_attribute_value;
+}
+
+CSSM_CONTEXT_ATTRIBUTE :: cssm_context_attribute;
+CSSM_CONTEXT_ATTRIBUTE_PTR :: *cssm_context_attribute;
+
+cssm_context :: struct {
+    ContextType: CSSM_CONTEXT_TYPE #align 8;
+    AlgorithmType: CSSM_ALGORITHMS;
+    NumberOfAttributes: uint32;
+    ContextAttributes: CSSM_CONTEXT_ATTRIBUTE_PTR;
+    CSPHandle: CSSM_CSP_HANDLE;
+    Privileged: CSSM_BOOL;
+    EncryptionProhibited: uint32;
+    WorkFactor: uint32;
+    Reserved: uint32;
+}
+
+CSSM_CONTEXT :: cssm_context;
+CSSM_CONTEXT_PTR :: *cssm_context;
+CSSM_SC_FLAGS :: uint32;
+anon_enum_104 :: u32;
+CSSM_CSP_TOK_RNG :: 1;
+CSSM_CSP_TOK_CLOCK_EXISTS :: 64;
+CSSM_CSP_READER_FLAGS :: uint32;
+anon_enum_105 :: u32;
+CSSM_CSP_RDR_TOKENPRESENT :: 1;
+CSSM_CSP_RDR_EXISTS :: 2;
+CSSM_CSP_RDR_HW :: 4;
+CSSM_CSP_FLAGS :: uint32;
+anon_enum_106 :: u32;
+CSSM_CSP_TOK_WRITE_PROTECTED :: 2;
+CSSM_CSP_TOK_LOGIN_REQUIRED :: 4;
+CSSM_CSP_TOK_USER_PIN_INITIALIZED :: 8;
+CSSM_CSP_TOK_PROT_AUTHENTICATION :: 256;
+CSSM_CSP_TOK_USER_PIN_EXPIRED :: 1048576;
+CSSM_CSP_TOK_SESSION_KEY_PASSWORD :: 2097152;
+CSSM_CSP_TOK_PRIVATE_KEY_PASSWORD :: 4194304;
+CSSM_CSP_STORES_PRIVATE_KEYS :: 16777216;
+CSSM_CSP_STORES_PUBLIC_KEYS :: 33554432;
+CSSM_CSP_STORES_SESSION_KEYS :: 67108864;
+CSSM_CSP_STORES_CERTIFICATES :: 134217728;
+CSSM_CSP_STORES_GENERIC :: 268435456;
+CSSM_PKCS_OAEP_MGF :: uint32;
+anon_enum_107 :: u32;
+CSSM_PKCS_OAEP_MGF_NONE :: 0;
+CSSM_PKCS_OAEP_MGF1_SHA1 :: 1;
+CSSM_PKCS_OAEP_MGF1_MD5 :: 2;
+CSSM_PKCS_OAEP_PSOURCE :: uint32;
+anon_enum_108 :: u32;
+CSSM_PKCS_OAEP_PSOURCE_NONE :: 0;
+CSSM_PKCS_OAEP_PSOURCE_Pspecified :: 1;
+
+cssm_pkcs1_oaep_params :: struct {
+    HashAlgorithm: uint32 #align 8;
+    HashParams: SecAsn1Item;
+    MGF: CSSM_PKCS_OAEP_MGF;
+    MGFParams: SecAsn1Item;
+    PSource: CSSM_PKCS_OAEP_PSOURCE;
+    PSourceParams: SecAsn1Item;
+}
+
+CSSM_PKCS1_OAEP_PARAMS :: cssm_pkcs1_oaep_params;
+CSSM_PKCS1_OAEP_PARAMS_PTR :: *cssm_pkcs1_oaep_params;
+
+cssm_csp_operational_statistics :: struct {
+    UserAuthenticated: CSSM_BOOL #align 4;
+    DeviceFlags: CSSM_CSP_FLAGS;
+    TokenMaxSessionCount: uint32;
+    TokenOpenedSessionCount: uint32;
+    TokenMaxRWSessionCount: uint32;
+    TokenOpenedRWSessionCount: uint32;
+    TokenTotalPublicMem: uint32;
+    TokenFreePublicMem: uint32;
+    TokenTotalPrivateMem: uint32;
+    TokenFreePrivateMem: uint32;
+}
+
+CSSM_CSP_OPERATIONAL_STATISTICS :: cssm_csp_operational_statistics;
+CSSM_CSP_OPERATIONAL_STATISTICS_PTR :: *cssm_csp_operational_statistics;
+anon_enum_109 :: s32;
+CSSM_VALUE_NOT_AVAILABLE :: -1;
+
+cssm_pkcs5_pbkdf1_params :: struct {
+    Passphrase: SecAsn1Item #align 8;
+    InitVector: SecAsn1Item;
+}
+
+CSSM_PKCS5_PBKDF1_PARAMS :: cssm_pkcs5_pbkdf1_params;
+CSSM_PKCS5_PBKDF1_PARAMS_PTR :: *cssm_pkcs5_pbkdf1_params;
+CSSM_PKCS5_PBKDF2_PRF :: uint32;
+anon_enum_110 :: u32;
+CSSM_PKCS5_PBKDF2_PRF_HMAC_SHA1 :: 0;
+
+cssm_pkcs5_pbkdf2_params :: struct {
+    Passphrase: SecAsn1Item #align 8;
+    PseudoRandomFunction: CSSM_PKCS5_PBKDF2_PRF;
+}
+
+CSSM_PKCS5_PBKDF2_PARAMS :: cssm_pkcs5_pbkdf2_params;
+CSSM_PKCS5_PBKDF2_PARAMS_PTR :: *cssm_pkcs5_pbkdf2_params;
+
+cssm_kea_derive_params :: struct {
+    Rb: SecAsn1Item #align 8;
+    Yb: SecAsn1Item;
+}
+
+CSSM_KEA_DERIVE_PARAMS :: cssm_kea_derive_params;
+CSSM_KEA_DERIVE_PARAMS_PTR :: *cssm_kea_derive_params;
+
+cssm_tp_authority_id :: struct {
+    AuthorityCert: *SecAsn1Item #align 8;
+    AuthorityLocation: CSSM_NET_ADDRESS_PTR;
+}
+
+CSSM_TP_AUTHORITY_ID :: cssm_tp_authority_id;
+CSSM_TP_AUTHORITY_ID_PTR :: *cssm_tp_authority_id;
+CSSM_TP_AUTHORITY_REQUEST_TYPE :: uint32;
+CSSM_TP_AUTHORITY_REQUEST_TYPE_PTR :: *uint32;
+anon_enum_111 :: u32;
+CSSM_TP_AUTHORITY_REQUEST_CERTISSUE :: 1;
+CSSM_TP_AUTHORITY_REQUEST_CERTREVOKE :: 2;
+CSSM_TP_AUTHORITY_REQUEST_CERTSUSPEND :: 3;
+CSSM_TP_AUTHORITY_REQUEST_CERTRESUME :: 4;
+CSSM_TP_AUTHORITY_REQUEST_CERTVERIFY :: 5;
+CSSM_TP_AUTHORITY_REQUEST_CERTNOTARIZE :: 6;
+CSSM_TP_AUTHORITY_REQUEST_CERTUSERECOVER :: 7;
+CSSM_TP_AUTHORITY_REQUEST_CRLISSUE :: 256;
+CSSM_TP_VERIFICATION_RESULTS_CALLBACK :: #type (ModuleHandle: CSSM_MODULE_HANDLE, CallerCtx: *void, VerifiedCert: CSSM_DATA_PTR) -> CSSM_RETURN #c_call;
+CSSM_OID_PTR :: *SecAsn1Oid;
+
+cssm_field :: struct {
+    FieldOid: SecAsn1Oid #align 8;
+    FieldValue: SecAsn1Item;
+}
+
+CSSM_FIELD :: cssm_field;
+CSSM_FIELD_PTR :: *cssm_field;
+
+cssm_tp_policyinfo :: struct {
+    NumberOfPolicyIds: uint32 #align 8;
+    PolicyIds: CSSM_FIELD_PTR;
+    PolicyControl: *void;
+}
+
+CSSM_TP_POLICYINFO :: cssm_tp_policyinfo;
+CSSM_TP_POLICYINFO_PTR :: *cssm_tp_policyinfo;
+CSSM_TP_SERVICES :: uint32;
+anon_enum_112 :: u32;
+CSSM_TP_KEY_ARCHIVE :: 1;
+CSSM_TP_CERT_PUBLISH :: 2;
+CSSM_TP_CERT_NOTIFY_RENEW :: 4;
+CSSM_TP_CERT_DIR_UPDATE :: 8;
+CSSM_TP_CRL_DISTRIBUTE :: 16;
+CSSM_TP_ACTION :: uint32;
+anon_enum_113 :: u32;
+CSSM_TP_ACTION_DEFAULT :: 0;
+CSSM_TP_STOP_ON :: uint32;
+anon_enum_114 :: u32;
+CSSM_TP_STOP_ON_POLICY :: 0;
+CSSM_TP_STOP_ON_NONE :: 1;
+CSSM_TP_STOP_ON_FIRST_PASS :: 2;
+CSSM_TP_STOP_ON_FIRST_FAIL :: 3;
+CSSM_TIMESTRING :: *u8;
+
+cssm_dl_db_list :: struct {
+    NumHandles: uint32 #align 8;
+    DLDBHandle: CSSM_DL_DB_HANDLE_PTR;
+}
+
+CSSM_DL_DB_LIST :: cssm_dl_db_list;
+CSSM_DL_DB_LIST_PTR :: *cssm_dl_db_list;
+
+cssm_tp_callerauth_context :: struct {
+    Policy: CSSM_TP_POLICYINFO #align 8;
+    VerifyTime: CSSM_TIMESTRING;
+    VerificationAbortOn: CSSM_TP_STOP_ON;
+    CallbackWithVerifiedCert: CSSM_TP_VERIFICATION_RESULTS_CALLBACK;
+    NumberOfAnchorCerts: uint32;
+    AnchorCerts: CSSM_DATA_PTR;
+    DBList: CSSM_DL_DB_LIST_PTR;
+    CallerCredentials: CSSM_ACCESS_CREDENTIALS_PTR;
+}
+
+CSSM_TP_CALLERAUTH_CONTEXT :: cssm_tp_callerauth_context;
+CSSM_TP_CALLERAUTH_CONTEXT_PTR :: *cssm_tp_callerauth_context;
+CSSM_CRL_PARSE_FORMAT :: uint32;
+CSSM_CRL_PARSE_FORMAT_PTR :: *uint32;
+anon_enum_115 :: u32;
+CSSM_CRL_PARSE_FORMAT_NONE :: 0;
+CSSM_CRL_PARSE_FORMAT_CUSTOM :: 1;
+CSSM_CRL_PARSE_FORMAT_SEXPR :: 2;
+CSSM_CRL_PARSE_FORMAT_COMPLEX :: 3;
+CSSM_CRL_PARSE_FORMAT_OID_NAMED :: 4;
+CSSM_CRL_PARSE_FORMAT_TUPLE :: 5;
+CSSM_CRL_PARSE_FORMAT_MULTIPLE :: 32766;
+CSSM_CRL_PARSE_FORMAT_LAST :: 32767;
+CSSM_CL_CUSTOM_CRL_PARSE_FORMAT :: 32768;
+CSSM_CRL_TYPE :: uint32;
+CSSM_CRL_TYPE_PTR :: *uint32;
+anon_enum_116 :: u32;
+CSSM_CRL_TYPE_UNKNOWN :: 0;
+CSSM_CRL_TYPE_X_509v1 :: 1;
+CSSM_CRL_TYPE_X_509v2 :: 2;
+CSSM_CRL_TYPE_SPKI :: 3;
+CSSM_CRL_TYPE_MULTIPLE :: 32766;
+CSSM_CRL_ENCODING :: uint32;
+CSSM_CRL_ENCODING_PTR :: *uint32;
+anon_enum_117 :: u32;
+CSSM_CRL_ENCODING_UNKNOWN :: 0;
+CSSM_CRL_ENCODING_CUSTOM :: 1;
+CSSM_CRL_ENCODING_BER :: 2;
+CSSM_CRL_ENCODING_DER :: 3;
+CSSM_CRL_ENCODING_BLOOM :: 4;
+CSSM_CRL_ENCODING_SEXPR :: 5;
+CSSM_CRL_ENCODING_MULTIPLE :: 32766;
+
+cssm_encoded_crl :: struct {
+    CrlType: CSSM_CRL_TYPE #align 8;
+    CrlEncoding: CSSM_CRL_ENCODING;
+    CrlBlob: SecAsn1Item;
+}
+
+CSSM_ENCODED_CRL :: cssm_encoded_crl;
+CSSM_ENCODED_CRL_PTR :: *cssm_encoded_crl;
+
+cssm_parsed_crl :: struct {
+    CrlType: CSSM_CRL_TYPE #align 8;
+    ParsedCrlFormat: CSSM_CRL_PARSE_FORMAT;
+    ParsedCrl: *void;
+}
+
+CSSM_PARSED_CRL :: cssm_parsed_crl;
+CSSM_PARSED_CRL_PTR :: *cssm_parsed_crl;
+
+cssm_crl_pair :: struct {
+    EncodedCrl: CSSM_ENCODED_CRL #align 8;
+    ParsedCrl: CSSM_PARSED_CRL;
+}
+
+CSSM_CRL_PAIR :: cssm_crl_pair;
+CSSM_CRL_PAIR_PTR :: *cssm_crl_pair;
+CSSM_CRLGROUP_TYPE :: uint32;
+CSSM_CRLGROUP_TYPE_PTR :: *uint32;
+anon_enum_118 :: u32;
+CSSM_CRLGROUP_DATA :: 0;
+CSSM_CRLGROUP_ENCODED_CRL :: 1;
+CSSM_CRLGROUP_PARSED_CRL :: 2;
+CSSM_CRLGROUP_CRL_PAIR :: 3;
+
+cssm_crlgroup :: struct {
+    CrlType: CSSM_CRL_TYPE #align 8;
+    CrlEncoding: CSSM_CRL_ENCODING;
+    NumberOfCrls: uint32;
+    GroupCrlList: union {
+        CrlList: CSSM_DATA_PTR #align 8;
+        EncodedCrlList: CSSM_ENCODED_CRL_PTR;
+        ParsedCrlList: CSSM_PARSED_CRL_PTR;
+        PairCrlList: CSSM_CRL_PAIR_PTR;
+    };
+    CrlGroupType: CSSM_CRLGROUP_TYPE;
+}
+
+CSSM_CRLGROUP :: cssm_crlgroup;
+CSSM_CRLGROUP_PTR :: *cssm_crlgroup;
+
+cssm_fieldgroup :: struct {
+    NumberOfFields: s32 #align 8;
+    Fields: CSSM_FIELD_PTR;
+}
+
+CSSM_FIELDGROUP :: cssm_fieldgroup;
+CSSM_FIELDGROUP_PTR :: *cssm_fieldgroup;
+CSSM_EVIDENCE_FORM :: uint32;
+anon_enum_119 :: u32;
+CSSM_EVIDENCE_FORM_UNSPECIFIC :: 0;
+CSSM_EVIDENCE_FORM_CERT :: 1;
+CSSM_EVIDENCE_FORM_CRL :: 2;
+CSSM_EVIDENCE_FORM_CERT_ID :: 3;
+CSSM_EVIDENCE_FORM_CRL_ID :: 4;
+CSSM_EVIDENCE_FORM_VERIFIER_TIME :: 5;
+CSSM_EVIDENCE_FORM_CRL_THISTIME :: 6;
+CSSM_EVIDENCE_FORM_CRL_NEXTTIME :: 7;
+CSSM_EVIDENCE_FORM_POLICYINFO :: 8;
+CSSM_EVIDENCE_FORM_TUPLEGROUP :: 9;
+
+cssm_evidence :: struct {
+    EvidenceForm: CSSM_EVIDENCE_FORM #align 8;
+    Evidence: *void;
+}
+
+CSSM_EVIDENCE :: cssm_evidence;
+CSSM_EVIDENCE_PTR :: *cssm_evidence;
+
+cssm_tp_verify_context :: struct {
+    Action: CSSM_TP_ACTION #align 8;
+    ActionData: SecAsn1Item;
+    Crls: CSSM_CRLGROUP;
+    Cred: CSSM_TP_CALLERAUTH_CONTEXT_PTR;
+}
+
+CSSM_TP_VERIFY_CONTEXT :: cssm_tp_verify_context;
+CSSM_TP_VERIFY_CONTEXT_PTR :: *cssm_tp_verify_context;
+
+cssm_tp_verify_context_result :: struct {
+    NumberOfEvidences: uint32 #align 8;
+    Evidence: CSSM_EVIDENCE_PTR;
+}
+
+CSSM_TP_VERIFY_CONTEXT_RESULT :: cssm_tp_verify_context_result;
+CSSM_TP_VERIFY_CONTEXT_RESULT_PTR :: *cssm_tp_verify_context_result;
+
+cssm_tp_request_set :: struct {
+    NumberOfRequests: uint32 #align 8;
+    Requests: *void;
+}
+
+CSSM_TP_REQUEST_SET :: cssm_tp_request_set;
+CSSM_TP_REQUEST_SET_PTR :: *cssm_tp_request_set;
+
+cssm_tp_result_set :: struct {
+    NumberOfResults: uint32 #align 8;
+    Results: *void;
+}
+
+CSSM_TP_RESULT_SET :: cssm_tp_result_set;
+CSSM_TP_RESULT_SET_PTR :: *cssm_tp_result_set;
+CSSM_TP_CONFIRM_STATUS :: uint32;
+CSSM_TP_CONFIRM_STATUS_PTR :: *uint32;
+anon_enum_120 :: u32;
+CSSM_TP_CONFIRM_STATUS_UNKNOWN :: 0;
+CSSM_TP_CONFIRM_ACCEPT :: 1;
+CSSM_TP_CONFIRM_REJECT :: 2;
+
+cssm_tp_confirm_response :: struct {
+    NumberOfResponses: uint32 #align 8;
+    Responses: CSSM_TP_CONFIRM_STATUS_PTR;
+}
+
+CSSM_TP_CONFIRM_RESPONSE :: cssm_tp_confirm_response;
+CSSM_TP_CONFIRM_RESPONSE_PTR :: *cssm_tp_confirm_response;
+anon_enum_121 :: s32;
+CSSM_ESTIMATED_TIME_UNKNOWN :: -1;
+anon_enum_122 :: s32;
+CSSM_ELAPSED_TIME_UNKNOWN :: -1;
+CSSM_ELAPSED_TIME_COMPLETE :: -2;
+
+cssm_tp_certissue_input :: struct {
+    CSPSubserviceUid: CSSM_SUBSERVICE_UID #align 8;
+    CLHandle: CSSM_CL_HANDLE;
+    NumberOfTemplateFields: uint32;
+    SubjectCertFields: CSSM_FIELD_PTR;
+    MoreServiceRequests: CSSM_TP_SERVICES;
+    NumberOfServiceControls: uint32;
+    ServiceControls: CSSM_FIELD_PTR;
+    UserCredentials: CSSM_ACCESS_CREDENTIALS_PTR;
+}
+
+CSSM_TP_CERTISSUE_INPUT :: cssm_tp_certissue_input;
+CSSM_TP_CERTISSUE_INPUT_PTR :: *cssm_tp_certissue_input;
+CSSM_TP_CERTISSUE_STATUS :: uint32;
+anon_enum_123 :: u32;
+CSSM_TP_CERTISSUE_STATUS_UNKNOWN :: 0;
+CSSM_TP_CERTISSUE_OK :: 1;
+CSSM_TP_CERTISSUE_OKWITHCERTMODS :: 2;
+CSSM_TP_CERTISSUE_OKWITHSERVICEMODS :: 3;
+CSSM_TP_CERTISSUE_REJECTED :: 4;
+CSSM_TP_CERTISSUE_NOT_AUTHORIZED :: 5;
+CSSM_TP_CERTISSUE_WILL_BE_REVOKED :: 6;
+
+cssm_tp_certissue_output :: struct {
+    IssueStatus: CSSM_TP_CERTISSUE_STATUS #align 8;
+    CertGroup: CSSM_CERTGROUP_PTR;
+    PerformedServiceRequests: CSSM_TP_SERVICES;
+}
+
+CSSM_TP_CERTISSUE_OUTPUT :: cssm_tp_certissue_output;
+CSSM_TP_CERTISSUE_OUTPUT_PTR :: *cssm_tp_certissue_output;
+CSSM_TP_CERTCHANGE_ACTION :: uint32;
+anon_enum_124 :: u32;
+CSSM_TP_CERTCHANGE_NONE :: 0;
+CSSM_TP_CERTCHANGE_REVOKE :: 1;
+CSSM_TP_CERTCHANGE_HOLD :: 2;
+CSSM_TP_CERTCHANGE_RELEASE :: 3;
+CSSM_TP_CERTCHANGE_REASON :: uint32;
+anon_enum_125 :: u32;
+CSSM_TP_CERTCHANGE_REASON_UNKNOWN :: 0;
+CSSM_TP_CERTCHANGE_REASON_KEYCOMPROMISE :: 1;
+CSSM_TP_CERTCHANGE_REASON_CACOMPROMISE :: 2;
+CSSM_TP_CERTCHANGE_REASON_CEASEOPERATION :: 3;
+CSSM_TP_CERTCHANGE_REASON_AFFILIATIONCHANGE :: 4;
+CSSM_TP_CERTCHANGE_REASON_SUPERCEDED :: 5;
+CSSM_TP_CERTCHANGE_REASON_SUSPECTEDCOMPROMISE :: 6;
+CSSM_TP_CERTCHANGE_REASON_HOLDRELEASE :: 7;
+
+cssm_tp_certchange_input :: struct {
+    Action: CSSM_TP_CERTCHANGE_ACTION #align 8;
+    Reason: CSSM_TP_CERTCHANGE_REASON;
+    CLHandle: CSSM_CL_HANDLE;
+    Cert: CSSM_DATA_PTR;
+    ChangeInfo: CSSM_FIELD_PTR;
+    StartTime: CSSM_TIMESTRING;
+    CallerCredentials: CSSM_ACCESS_CREDENTIALS_PTR;
+}
+
+CSSM_TP_CERTCHANGE_INPUT :: cssm_tp_certchange_input;
+CSSM_TP_CERTCHANGE_INPUT_PTR :: *cssm_tp_certchange_input;
+CSSM_TP_CERTCHANGE_STATUS :: uint32;
+anon_enum_126 :: u32;
+CSSM_TP_CERTCHANGE_STATUS_UNKNOWN :: 0;
+CSSM_TP_CERTCHANGE_OK :: 1;
+CSSM_TP_CERTCHANGE_OKWITHNEWTIME :: 2;
+CSSM_TP_CERTCHANGE_WRONGCA :: 3;
+CSSM_TP_CERTCHANGE_REJECTED :: 4;
+CSSM_TP_CERTCHANGE_NOT_AUTHORIZED :: 5;
+
+cssm_tp_certchange_output :: struct {
+    ActionStatus: CSSM_TP_CERTCHANGE_STATUS #align 8;
+    RevokeInfo: CSSM_FIELD;
+}
+
+CSSM_TP_CERTCHANGE_OUTPUT :: cssm_tp_certchange_output;
+CSSM_TP_CERTCHANGE_OUTPUT_PTR :: *cssm_tp_certchange_output;
+
+cssm_tp_certverify_input :: struct {
+    CLHandle: CSSM_CL_HANDLE #align 8;
+    Cert: CSSM_DATA_PTR;
+    VerifyContext: CSSM_TP_VERIFY_CONTEXT_PTR;
+}
+
+CSSM_TP_CERTVERIFY_INPUT :: cssm_tp_certverify_input;
+CSSM_TP_CERTVERIFY_INPUT_PTR :: *cssm_tp_certverify_input;
+CSSM_TP_CERTVERIFY_STATUS :: uint32;
+anon_enum_127 :: u32;
+CSSM_TP_CERTVERIFY_UNKNOWN :: 0;
+CSSM_TP_CERTVERIFY_VALID :: 1;
+CSSM_TP_CERTVERIFY_INVALID :: 2;
+CSSM_TP_CERTVERIFY_REVOKED :: 3;
+CSSM_TP_CERTVERIFY_SUSPENDED :: 4;
+CSSM_TP_CERTVERIFY_EXPIRED :: 5;
+CSSM_TP_CERTVERIFY_NOT_VALID_YET :: 6;
+CSSM_TP_CERTVERIFY_INVALID_AUTHORITY :: 7;
+CSSM_TP_CERTVERIFY_INVALID_SIGNATURE :: 8;
+CSSM_TP_CERTVERIFY_INVALID_CERT_VALUE :: 9;
+CSSM_TP_CERTVERIFY_INVALID_CERTGROUP :: 10;
+CSSM_TP_CERTVERIFY_INVALID_POLICY :: 11;
+CSSM_TP_CERTVERIFY_INVALID_POLICY_IDS :: 12;
+CSSM_TP_CERTVERIFY_INVALID_BASIC_CONSTRAINTS :: 13;
+CSSM_TP_CERTVERIFY_INVALID_CRL_DIST_PT :: 14;
+CSSM_TP_CERTVERIFY_INVALID_NAME_TREE :: 15;
+CSSM_TP_CERTVERIFY_UNKNOWN_CRITICAL_EXT :: 16;
+
+cssm_tp_certverify_output :: struct {
+    VerifyStatus: CSSM_TP_CERTVERIFY_STATUS #align 8;
+    NumberOfEvidence: uint32;
+    Evidence: CSSM_EVIDENCE_PTR;
+}
+
+CSSM_TP_CERTVERIFY_OUTPUT :: cssm_tp_certverify_output;
+CSSM_TP_CERTVERIFY_OUTPUT_PTR :: *cssm_tp_certverify_output;
+
+cssm_tp_certnotarize_input :: struct {
+    CLHandle: CSSM_CL_HANDLE #align 8;
+    NumberOfFields: uint32;
+    MoreFields: CSSM_FIELD_PTR;
+    SignScope: CSSM_FIELD_PTR;
+    ScopeSize: uint32;
+    MoreServiceRequests: CSSM_TP_SERVICES;
+    NumberOfServiceControls: uint32;
+    ServiceControls: CSSM_FIELD_PTR;
+    UserCredentials: CSSM_ACCESS_CREDENTIALS_PTR;
+}
+
+CSSM_TP_CERTNOTARIZE_INPUT :: cssm_tp_certnotarize_input;
+CSSM_TP_CERTNOTARIZE_INPUT_PTR :: *cssm_tp_certnotarize_input;
+CSSM_TP_CERTNOTARIZE_STATUS :: uint32;
+anon_enum_128 :: u32;
+CSSM_TP_CERTNOTARIZE_STATUS_UNKNOWN :: 0;
+CSSM_TP_CERTNOTARIZE_OK :: 1;
+CSSM_TP_CERTNOTARIZE_OKWITHOUTFIELDS :: 2;
+CSSM_TP_CERTNOTARIZE_OKWITHSERVICEMODS :: 3;
+CSSM_TP_CERTNOTARIZE_REJECTED :: 4;
+CSSM_TP_CERTNOTARIZE_NOT_AUTHORIZED :: 5;
+
+cssm_tp_certnotarize_output :: struct {
+    NotarizeStatus: CSSM_TP_CERTNOTARIZE_STATUS #align 8;
+    NotarizedCertGroup: CSSM_CERTGROUP_PTR;
+    PerformedServiceRequests: CSSM_TP_SERVICES;
+}
+
+CSSM_TP_CERTNOTARIZE_OUTPUT :: cssm_tp_certnotarize_output;
+CSSM_TP_CERTNOTARIZE_OUTPUT_PTR :: *cssm_tp_certnotarize_output;
+
+cssm_tp_certreclaim_input :: struct {
+    CLHandle: CSSM_CL_HANDLE #align 8;
+    NumberOfSelectionFields: uint32;
+    SelectionFields: CSSM_FIELD_PTR;
+    UserCredentials: CSSM_ACCESS_CREDENTIALS_PTR;
+}
+
+CSSM_TP_CERTRECLAIM_INPUT :: cssm_tp_certreclaim_input;
+CSSM_TP_CERTRECLAIM_INPUT_PTR :: *cssm_tp_certreclaim_input;
+CSSM_TP_CERTRECLAIM_STATUS :: uint32;
+anon_enum_129 :: u32;
+CSSM_TP_CERTRECLAIM_STATUS_UNKNOWN :: 0;
+CSSM_TP_CERTRECLAIM_OK :: 1;
+CSSM_TP_CERTRECLAIM_NOMATCH :: 2;
+CSSM_TP_CERTRECLAIM_REJECTED :: 3;
+CSSM_TP_CERTRECLAIM_NOT_AUTHORIZED :: 4;
+
+cssm_tp_certreclaim_output :: struct {
+    ReclaimStatus: CSSM_TP_CERTRECLAIM_STATUS #align 8;
+    ReclaimedCertGroup: CSSM_CERTGROUP_PTR;
+    KeyCacheHandle: CSSM_LONG_HANDLE;
+}
+
+CSSM_TP_CERTRECLAIM_OUTPUT :: cssm_tp_certreclaim_output;
+CSSM_TP_CERTRECLAIM_OUTPUT_PTR :: *cssm_tp_certreclaim_output;
+
+cssm_tp_crlissue_input :: struct {
+    CLHandle: CSSM_CL_HANDLE #align 8;
+    CrlIdentifier: uint32;
+    CrlThisTime: CSSM_TIMESTRING;
+    PolicyIdentifier: CSSM_FIELD_PTR;
+    CallerCredentials: CSSM_ACCESS_CREDENTIALS_PTR;
+}
+
+CSSM_TP_CRLISSUE_INPUT :: cssm_tp_crlissue_input;
+CSSM_TP_CRLISSUE_INPUT_PTR :: *cssm_tp_crlissue_input;
+CSSM_TP_CRLISSUE_STATUS :: uint32;
+anon_enum_130 :: u32;
+CSSM_TP_CRLISSUE_STATUS_UNKNOWN :: 0;
+CSSM_TP_CRLISSUE_OK :: 1;
+CSSM_TP_CRLISSUE_NOT_CURRENT :: 2;
+CSSM_TP_CRLISSUE_INVALID_DOMAIN :: 3;
+CSSM_TP_CRLISSUE_UNKNOWN_IDENTIFIER :: 4;
+CSSM_TP_CRLISSUE_REJECTED :: 5;
+CSSM_TP_CRLISSUE_NOT_AUTHORIZED :: 6;
+
+cssm_tp_crlissue_output :: struct {
+    IssueStatus: CSSM_TP_CRLISSUE_STATUS #align 8;
+    Crl: CSSM_ENCODED_CRL_PTR;
+    CrlNextTime: CSSM_TIMESTRING;
+}
+
+CSSM_TP_CRLISSUE_OUTPUT :: cssm_tp_crlissue_output;
+CSSM_TP_CRLISSUE_OUTPUT_PTR :: *cssm_tp_crlissue_output;
+CSSM_TP_FORM_TYPE :: uint32;
+anon_enum_131 :: u32;
+CSSM_TP_FORM_TYPE_GENERIC :: 0;
+CSSM_TP_FORM_TYPE_REGISTRATION :: 1;
+CSSM_CL_TEMPLATE_TYPE :: uint32;
+anon_enum_132 :: u32;
+CSSM_CL_TEMPLATE_INTERMEDIATE_CERT :: 1;
+CSSM_CL_TEMPLATE_PKIX_CERTTEMPLATE :: 2;
+CSSM_CERT_BUNDLE_TYPE :: uint32;
+anon_enum_133 :: u32;
+CSSM_CERT_BUNDLE_UNKNOWN :: 0;
+CSSM_CERT_BUNDLE_CUSTOM :: 1;
+CSSM_CERT_BUNDLE_PKCS7_SIGNED_DATA :: 2;
+CSSM_CERT_BUNDLE_PKCS7_SIGNED_ENVELOPED_DATA :: 3;
+CSSM_CERT_BUNDLE_PKCS12 :: 4;
+CSSM_CERT_BUNDLE_PFX :: 5;
+CSSM_CERT_BUNDLE_SPKI_SEQUENCE :: 6;
+CSSM_CERT_BUNDLE_PGP_KEYRING :: 7;
+CSSM_CERT_BUNDLE_LAST :: 32767;
+CSSM_CL_CUSTOM_CERT_BUNDLE_TYPE :: 32768;
+CSSM_CERT_BUNDLE_ENCODING :: uint32;
+anon_enum_134 :: u32;
+CSSM_CERT_BUNDLE_ENCODING_UNKNOWN :: 0;
+CSSM_CERT_BUNDLE_ENCODING_CUSTOM :: 1;
+CSSM_CERT_BUNDLE_ENCODING_BER :: 2;
+CSSM_CERT_BUNDLE_ENCODING_DER :: 3;
+CSSM_CERT_BUNDLE_ENCODING_SEXPR :: 4;
+CSSM_CERT_BUNDLE_ENCODING_PGP :: 5;
+
+cssm_cert_bundle_header :: struct {
+    BundleType: CSSM_CERT_BUNDLE_TYPE #align 4;
+    BundleEncoding: CSSM_CERT_BUNDLE_ENCODING;
+}
+
+CSSM_CERT_BUNDLE_HEADER :: cssm_cert_bundle_header;
+CSSM_CERT_BUNDLE_HEADER_PTR :: *cssm_cert_bundle_header;
+
+cssm_cert_bundle :: struct {
+    BundleHeader: CSSM_CERT_BUNDLE_HEADER #align 8;
+    Bundle: SecAsn1Item;
+}
+
+CSSM_CERT_BUNDLE :: cssm_cert_bundle;
+CSSM_CERT_BUNDLE_PTR :: *cssm_cert_bundle;
+anon_enum_135 :: u32;
+CSSM_FIELDVALUE_COMPLEX_DATA_TYPE :: 4294967295;
+CSSM_DB_ATTRIBUTE_NAME_FORMAT :: uint32;
+CSSM_DB_ATTRIBUTE_NAME_FORMAT_PTR :: *uint32;
+anon_enum_136 :: u32;
+CSSM_DB_ATTRIBUTE_NAME_AS_STRING :: 0;
+CSSM_DB_ATTRIBUTE_NAME_AS_OID :: 1;
+CSSM_DB_ATTRIBUTE_NAME_AS_INTEGER :: 2;
+CSSM_DB_ATTRIBUTE_FORMAT :: uint32;
+CSSM_DB_ATTRIBUTE_FORMAT_PTR :: *uint32;
+anon_enum_137 :: u32;
+CSSM_DB_ATTRIBUTE_FORMAT_STRING :: 0;
+CSSM_DB_ATTRIBUTE_FORMAT_SINT32 :: 1;
+CSSM_DB_ATTRIBUTE_FORMAT_UINT32 :: 2;
+CSSM_DB_ATTRIBUTE_FORMAT_BIG_NUM :: 3;
+CSSM_DB_ATTRIBUTE_FORMAT_REAL :: 4;
+CSSM_DB_ATTRIBUTE_FORMAT_TIME_DATE :: 5;
+CSSM_DB_ATTRIBUTE_FORMAT_BLOB :: 6;
+CSSM_DB_ATTRIBUTE_FORMAT_MULTI_UINT32 :: 7;
+CSSM_DB_ATTRIBUTE_FORMAT_COMPLEX :: 8;
+
+cssm_db_attribute_info :: struct {
+    AttributeNameFormat: CSSM_DB_ATTRIBUTE_NAME_FORMAT #align 8;
+    cssm_db_attribute_label :: union {
+        AttributeName: *u8 #align 8;
+        AttributeOID: SecAsn1Oid;
+        AttributeID: uint32;
+    }
+    Label: cssm_db_attribute_label;
+    AttributeFormat: CSSM_DB_ATTRIBUTE_FORMAT;
+}
+
+CSSM_DB_ATTRIBUTE_INFO :: cssm_db_attribute_info;
+CSSM_DB_ATTRIBUTE_INFO_PTR :: *cssm_db_attribute_info;
+
+cssm_db_attribute_data :: struct {
+    Info: CSSM_DB_ATTRIBUTE_INFO #align 8;
+    NumberOfValues: uint32;
+    Value: CSSM_DATA_PTR;
+}
+
+CSSM_DB_ATTRIBUTE_DATA :: cssm_db_attribute_data;
+CSSM_DB_ATTRIBUTE_DATA_PTR :: *cssm_db_attribute_data;
+CSSM_DB_RECORDTYPE :: uint32;
+anon_enum_138 :: u32;
+CSSM_DB_RECORDTYPE_SCHEMA_START :: 0;
+CSSM_DB_RECORDTYPE_SCHEMA_END :: 4;
+CSSM_DB_RECORDTYPE_OPEN_GROUP_START :: 10;
+CSSM_DB_RECORDTYPE_OPEN_GROUP_END :: 18;
+CSSM_DB_RECORDTYPE_APP_DEFINED_START :: 2147483648;
+CSSM_DB_RECORDTYPE_APP_DEFINED_END :: 4294967295;
+CSSM_DL_DB_SCHEMA_INFO :: 0;
+CSSM_DL_DB_SCHEMA_INDEXES :: 1;
+CSSM_DL_DB_SCHEMA_ATTRIBUTES :: 2;
+CSSM_DL_DB_SCHEMA_PARSING_MODULE :: 3;
+CSSM_DL_DB_RECORD_ANY :: 10;
+CSSM_DL_DB_RECORD_CERT :: 11;
+CSSM_DL_DB_RECORD_CRL :: 12;
+CSSM_DL_DB_RECORD_POLICY :: 13;
+CSSM_DL_DB_RECORD_GENERIC :: 14;
+CSSM_DL_DB_RECORD_PUBLIC_KEY :: 15;
+CSSM_DL_DB_RECORD_PRIVATE_KEY :: 16;
+CSSM_DL_DB_RECORD_SYMMETRIC_KEY :: 17;
+CSSM_DL_DB_RECORD_ALL_KEYS :: 18;
+anon_enum_139 :: u32;
+CSSM_DB_CERT_USE_TRUSTED :: 1;
+CSSM_DB_CERT_USE_SYSTEM :: 2;
+CSSM_DB_CERT_USE_OWNER :: 4;
+CSSM_DB_CERT_USE_REVOKED :: 8;
+CSSM_DB_CERT_USE_SIGNING :: 16;
+CSSM_DB_CERT_USE_PRIVACY :: 32;
+
+cssm_db_record_attribute_info :: struct {
+    DataRecordType: CSSM_DB_RECORDTYPE #align 8;
+    NumberOfAttributes: uint32;
+    AttributeInfo: CSSM_DB_ATTRIBUTE_INFO_PTR;
+}
+
+CSSM_DB_RECORD_ATTRIBUTE_INFO :: cssm_db_record_attribute_info;
+CSSM_DB_RECORD_ATTRIBUTE_INFO_PTR :: *cssm_db_record_attribute_info;
+
+cssm_db_record_attribute_data :: struct {
+    DataRecordType: CSSM_DB_RECORDTYPE #align 8;
+    SemanticInformation: uint32;
+    NumberOfAttributes: uint32;
+    AttributeData: CSSM_DB_ATTRIBUTE_DATA_PTR;
+}
+
+CSSM_DB_RECORD_ATTRIBUTE_DATA :: cssm_db_record_attribute_data;
+CSSM_DB_RECORD_ATTRIBUTE_DATA_PTR :: *cssm_db_record_attribute_data;
+
+cssm_db_parsing_module_info :: struct {
+    RecordType: CSSM_DB_RECORDTYPE #align 4;
+    ModuleSubserviceUid: CSSM_SUBSERVICE_UID;
+}
+
+CSSM_DB_PARSING_MODULE_INFO :: cssm_db_parsing_module_info;
+CSSM_DB_PARSING_MODULE_INFO_PTR :: *cssm_db_parsing_module_info;
+CSSM_DB_INDEX_TYPE :: uint32;
+anon_enum_140 :: u32;
+CSSM_DB_INDEX_UNIQUE :: 0;
+CSSM_DB_INDEX_NONUNIQUE :: 1;
+CSSM_DB_INDEXED_DATA_LOCATION :: uint32;
+anon_enum_141 :: u32;
+CSSM_DB_INDEX_ON_UNKNOWN :: 0;
+CSSM_DB_INDEX_ON_ATTRIBUTE :: 1;
+CSSM_DB_INDEX_ON_RECORD :: 2;
+
+cssm_db_index_info :: struct {
+    IndexType: CSSM_DB_INDEX_TYPE #align 8;
+    IndexedDataLocation: CSSM_DB_INDEXED_DATA_LOCATION;
+    Info: CSSM_DB_ATTRIBUTE_INFO;
+}
+
+CSSM_DB_INDEX_INFO :: cssm_db_index_info;
+CSSM_DB_INDEX_INFO_PTR :: *cssm_db_index_info;
+
+cssm_db_unique_record :: struct {
+    RecordLocator: CSSM_DB_INDEX_INFO #align 8;
+    RecordIdentifier: SecAsn1Item;
+}
+
+CSSM_DB_UNIQUE_RECORD :: cssm_db_unique_record;
+CSSM_DB_UNIQUE_RECORD_PTR :: *cssm_db_unique_record;
+
+cssm_db_record_index_info :: struct {
+    DataRecordType: CSSM_DB_RECORDTYPE #align 8;
+    NumberOfIndexes: uint32;
+    IndexInfo: CSSM_DB_INDEX_INFO_PTR;
+}
+
+CSSM_DB_RECORD_INDEX_INFO :: cssm_db_record_index_info;
+CSSM_DB_RECORD_INDEX_INFO_PTR :: *cssm_db_record_index_info;
+CSSM_DB_ACCESS_TYPE :: uint32;
+CSSM_DB_ACCESS_TYPE_PTR :: *uint32;
+anon_enum_142 :: u32;
+CSSM_DB_ACCESS_READ :: 1;
+CSSM_DB_ACCESS_WRITE :: 2;
+CSSM_DB_ACCESS_PRIVILEGED :: 4;
+CSSM_DB_MODIFY_MODE :: uint32;
+anon_enum_143 :: u32;
+CSSM_DB_MODIFY_ATTRIBUTE_NONE :: 0;
+CSSM_DB_MODIFY_ATTRIBUTE_ADD :: 1;
+CSSM_DB_MODIFY_ATTRIBUTE_DELETE :: 2;
+CSSM_DB_MODIFY_ATTRIBUTE_REPLACE :: 3;
+
+cssm_dbinfo :: struct {
+    NumberOfRecordTypes: uint32 #align 8;
+    DefaultParsingModules: CSSM_DB_PARSING_MODULE_INFO_PTR;
+    RecordAttributeNames: CSSM_DB_RECORD_ATTRIBUTE_INFO_PTR;
+    RecordIndexes: CSSM_DB_RECORD_INDEX_INFO_PTR;
+    IsLocal: CSSM_BOOL;
+    AccessPath: *u8;
+    Reserved: *void;
+}
+
+CSSM_DBINFO :: cssm_dbinfo;
+CSSM_DBINFO_PTR :: *cssm_dbinfo;
+CSSM_DB_OPERATOR :: uint32;
+CSSM_DB_OPERATOR_PTR :: *uint32;
+anon_enum_144 :: u32;
+CSSM_DB_EQUAL :: 0;
+CSSM_DB_NOT_EQUAL :: 1;
+CSSM_DB_LESS_THAN :: 2;
+CSSM_DB_GREATER_THAN :: 3;
+CSSM_DB_CONTAINS :: 4;
+CSSM_DB_CONTAINS_INITIAL_SUBSTRING :: 5;
+CSSM_DB_CONTAINS_FINAL_SUBSTRING :: 6;
+CSSM_DB_CONJUNCTIVE :: uint32;
+CSSM_DB_CONJUNCTIVE_PTR :: *uint32;
+anon_enum_145 :: u32;
+CSSM_DB_NONE :: 0;
+CSSM_DB_AND :: 1;
+CSSM_DB_OR :: 2;
+
+cssm_selection_predicate :: struct {
+    DbOperator: CSSM_DB_OPERATOR #align 8;
+    Attribute: CSSM_DB_ATTRIBUTE_DATA;
+}
+
+CSSM_SELECTION_PREDICATE :: cssm_selection_predicate;
+CSSM_SELECTION_PREDICATE_PTR :: *cssm_selection_predicate;
+anon_enum_146 :: u32;
+CSSM_QUERY_TIMELIMIT_NONE :: 0;
+anon_enum_147 :: u32;
+CSSM_QUERY_SIZELIMIT_NONE :: 0;
+
+cssm_query_limits :: struct {
+    TimeLimit: uint32 #align 4;
+    SizeLimit: uint32;
+}
+
+CSSM_QUERY_LIMITS :: cssm_query_limits;
+CSSM_QUERY_LIMITS_PTR :: *cssm_query_limits;
+CSSM_QUERY_FLAGS :: uint32;
+anon_enum_148 :: u32;
+CSSM_QUERY_RETURN_DATA :: 1;
+
+cssm_query :: struct {
+    RecordType: CSSM_DB_RECORDTYPE #align 8;
+    Conjunctive: CSSM_DB_CONJUNCTIVE;
+    NumSelectionPredicates: uint32;
+    SelectionPredicate: CSSM_SELECTION_PREDICATE_PTR;
+    QueryLimits: CSSM_QUERY_LIMITS;
+    QueryFlags: CSSM_QUERY_FLAGS;
+}
+
+CSSM_QUERY :: cssm_query;
+CSSM_QUERY_PTR :: *cssm_query;
+CSSM_DLTYPE :: uint32;
+CSSM_DLTYPE_PTR :: *uint32;
+anon_enum_149 :: u32;
+CSSM_DL_UNKNOWN :: 0;
+CSSM_DL_CUSTOM :: 1;
+CSSM_DL_LDAP :: 2;
+CSSM_DL_ODBC :: 3;
+CSSM_DL_PKCS11 :: 4;
+CSSM_DL_FFS :: 5;
+CSSM_DL_MEMORY :: 6;
+CSSM_DL_REMOTEDIR :: 7;
+CSSM_DL_CUSTOM_ATTRIBUTES :: *void;
+CSSM_DL_LDAP_ATTRIBUTES :: *void;
+CSSM_DL_ODBC_ATTRIBUTES :: *void;
+CSSM_DL_FFS_ATTRIBUTES :: *void;
+
+cssm_dl_pkcs11_attributes :: struct {
+    DeviceAccessFlags: uint32 #align 4;
+}
+
+CSSM_DL_PKCS11_ATTRIBUTE :: *cssm_dl_pkcs11_attributes;
+CSSM_DL_PKCS11_ATTRIBUTE_PTR :: *cssm_dl_pkcs11_attributes;
+anon_enum_150 :: u32;
+CSSM_DB_DATASTORES_UNKNOWN :: 4294967295;
+
+cssm_name_list :: struct {
+    NumStrings: uint32 #align 8;
+    String: **u8;
+}
+
+CSSM_NAME_LIST :: cssm_name_list;
+CSSM_NAME_LIST_PTR :: *cssm_name_list;
+CSSM_DB_RETRIEVAL_MODES :: uint32;
+anon_enum_151 :: u32;
+CSSM_DB_TRANSACTIONAL_MODE :: 0;
+CSSM_DB_FILESYSTEMSCAN_MODE :: 1;
+
+cssm_db_schema_attribute_info :: struct {
+    AttributeId: uint32 #align 8;
+    AttributeName: *u8;
+    AttributeNameID: SecAsn1Oid;
+    DataType: CSSM_DB_ATTRIBUTE_FORMAT;
+}
+
+CSSM_DB_SCHEMA_ATTRIBUTE_INFO :: cssm_db_schema_attribute_info;
+CSSM_DB_SCHEMA_ATTRIBUTE_INFO_PTR :: *cssm_db_schema_attribute_info;
+
+cssm_db_schema_index_info :: struct {
+    AttributeId: uint32 #align 4;
+    IndexId: uint32;
+    IndexType: CSSM_DB_INDEX_TYPE;
+    IndexedDataLocation: CSSM_DB_INDEXED_DATA_LOCATION;
+}
+
+CSSM_DB_SCHEMA_INDEX_INFO :: cssm_db_schema_index_info;
+CSSM_DB_SCHEMA_INDEX_INFO_PTR :: *cssm_db_schema_index_info;
+CSSM_BER_TAG :: uint8;
+CSSM_X509_ALGORITHM_IDENTIFIER_PTR :: *SecAsn1AlgId;
+
+cssm_x509_type_value_pair :: struct {
+    type: SecAsn1Oid #align 8;
+    valueType: CSSM_BER_TAG;
+    value: SecAsn1Item;
+}
+
+CSSM_X509_TYPE_VALUE_PAIR :: cssm_x509_type_value_pair;
+CSSM_X509_TYPE_VALUE_PAIR_PTR :: *cssm_x509_type_value_pair;
+
+cssm_x509_rdn :: struct {
+    numberOfPairs: uint32 #align 8;
+    AttributeTypeAndValue: CSSM_X509_TYPE_VALUE_PAIR_PTR;
+}
+
+CSSM_X509_RDN :: cssm_x509_rdn;
+CSSM_X509_RDN_PTR :: *cssm_x509_rdn;
+
+cssm_x509_name :: struct {
+    numberOfRDNs: uint32 #align 8;
+    RelativeDistinguishedName: CSSM_X509_RDN_PTR;
+}
+
+CSSM_X509_NAME :: cssm_x509_name;
+CSSM_X509_NAME_PTR :: *cssm_x509_name;
+CSSM_X509_SUBJECT_PUBLIC_KEY_INFO_PTR :: *SecAsn1PubKeyInfo;
+
+cssm_x509_time :: struct {
+    timeType: CSSM_BER_TAG #align 8;
+    time: SecAsn1Item;
+}
+
+CSSM_X509_TIME :: cssm_x509_time;
+CSSM_X509_TIME_PTR :: *cssm_x509_time;
+
+x509_validity :: struct {
+    notBefore: CSSM_X509_TIME #align 8;
+    notAfter: CSSM_X509_TIME;
+}
+
+CSSM_X509_VALIDITY :: x509_validity;
+CSSM_X509_VALIDITY_PTR :: *x509_validity;
+CSSM_X509_OPTION :: CSSM_BOOL;
+
+cssm_x509ext_basicConstraints :: struct {
+    cA: CSSM_BOOL #align 4;
+    pathLenConstraintPresent: CSSM_X509_OPTION;
+    pathLenConstraint: uint32;
+}
+
+CSSM_X509EXT_BASICCONSTRAINTS :: cssm_x509ext_basicConstraints;
+CSSM_X509EXT_BASICCONSTRAINTS_PTR :: *cssm_x509ext_basicConstraints;
+extension_data_format :: u32;
+CSSM_X509_DATAFORMAT_ENCODED :: 0;
+CSSM_X509_DATAFORMAT_PARSED :: 1;
+CSSM_X509_DATAFORMAT_PAIR :: 2;
+CSSM_X509EXT_DATA_FORMAT :: extension_data_format;
+
+cssm_x509_extensionTagAndValue :: struct {
+    type: CSSM_BER_TAG #align 8;
+    value: SecAsn1Item;
+}
+
+CSSM_X509EXT_TAGandVALUE :: cssm_x509_extensionTagAndValue;
+CSSM_X509EXT_TAGandVALUE_PTR :: *cssm_x509_extensionTagAndValue;
+
+cssm_x509ext_pair :: struct {
+    tagAndValue: CSSM_X509EXT_TAGandVALUE #align 8;
+    parsedValue: *void;
+}
+
+CSSM_X509EXT_PAIR :: cssm_x509ext_pair;
+CSSM_X509EXT_PAIR_PTR :: *cssm_x509ext_pair;
+
+cssm_x509_extension :: struct {
+    extnId: SecAsn1Oid #align 8;
+    critical: CSSM_BOOL;
+    format: CSSM_X509EXT_DATA_FORMAT;
+    cssm_x509ext_value :: union {
+        tagAndValue: *CSSM_X509EXT_TAGandVALUE #align 8;
+        parsedValue: *void;
+        valuePair: *CSSM_X509EXT_PAIR;
+    }
+    value: cssm_x509ext_value;
+    BERvalue: SecAsn1Item;
+}
+
+CSSM_X509_EXTENSION :: cssm_x509_extension;
+CSSM_X509_EXTENSION_PTR :: *cssm_x509_extension;
+
+cssm_x509_extensions :: struct {
+    numberOfExtensions: uint32 #align 8;
+    extensions: CSSM_X509_EXTENSION_PTR;
+}
+
+CSSM_X509_EXTENSIONS :: cssm_x509_extensions;
+CSSM_X509_EXTENSIONS_PTR :: *cssm_x509_extensions;
+
+cssm_x509_tbs_certificate :: struct {
+    version: SecAsn1Item #align 8;
+    serialNumber: SecAsn1Item;
+    signature: SecAsn1AlgId;
+    issuer: CSSM_X509_NAME;
+    validity: CSSM_X509_VALIDITY;
+    subject: CSSM_X509_NAME;
+    subjectPublicKeyInfo: SecAsn1PubKeyInfo;
+    issuerUniqueIdentifier: SecAsn1Item;
+    subjectUniqueIdentifier: SecAsn1Item;
+    extensions: CSSM_X509_EXTENSIONS;
+}
+
+CSSM_X509_TBS_CERTIFICATE :: cssm_x509_tbs_certificate;
+CSSM_X509_TBS_CERTIFICATE_PTR :: *cssm_x509_tbs_certificate;
+
+cssm_x509_signature :: struct {
+    algorithmIdentifier: SecAsn1AlgId #align 8;
+    encrypted: SecAsn1Item;
+}
+
+CSSM_X509_SIGNATURE :: cssm_x509_signature;
+CSSM_X509_SIGNATURE_PTR :: *cssm_x509_signature;
+
+cssm_x509_signed_certificate :: struct {
+    certificate: CSSM_X509_TBS_CERTIFICATE #align 8;
+    signature: CSSM_X509_SIGNATURE;
+}
+
+CSSM_X509_SIGNED_CERTIFICATE :: cssm_x509_signed_certificate;
+CSSM_X509_SIGNED_CERTIFICATE_PTR :: *cssm_x509_signed_certificate;
+
+cssm_x509ext_policyQualifierInfo :: struct {
+    policyQualifierId: SecAsn1Oid #align 8;
+    value: SecAsn1Item;
+}
+
+CSSM_X509EXT_POLICYQUALIFIERINFO :: cssm_x509ext_policyQualifierInfo;
+CSSM_X509EXT_POLICYQUALIFIERINFO_PTR :: *cssm_x509ext_policyQualifierInfo;
+
+cssm_x509ext_policyQualifiers :: struct {
+    numberOfPolicyQualifiers: uint32 #align 8;
+    policyQualifier: *CSSM_X509EXT_POLICYQUALIFIERINFO;
+}
+
+CSSM_X509EXT_POLICYQUALIFIERS :: cssm_x509ext_policyQualifiers;
+CSSM_X509EXT_POLICYQUALIFIERS_PTR :: *cssm_x509ext_policyQualifiers;
+
+cssm_x509ext_policyInfo :: struct {
+    policyIdentifier: SecAsn1Oid #align 8;
+    policyQualifiers: CSSM_X509EXT_POLICYQUALIFIERS;
+}
+
+CSSM_X509EXT_POLICYINFO :: cssm_x509ext_policyInfo;
+CSSM_X509EXT_POLICYINFO_PTR :: *cssm_x509ext_policyInfo;
+
+cssm_x509_revoked_cert_entry :: struct {
+    certificateSerialNumber: SecAsn1Item #align 8;
+    revocationDate: CSSM_X509_TIME;
+    extensions: CSSM_X509_EXTENSIONS;
+}
+
+CSSM_X509_REVOKED_CERT_ENTRY :: cssm_x509_revoked_cert_entry;
+CSSM_X509_REVOKED_CERT_ENTRY_PTR :: *cssm_x509_revoked_cert_entry;
+
+cssm_x509_revoked_cert_list :: struct {
+    numberOfRevokedCertEntries: uint32 #align 8;
+    revokedCertEntry: CSSM_X509_REVOKED_CERT_ENTRY_PTR;
+}
+
+CSSM_X509_REVOKED_CERT_LIST :: cssm_x509_revoked_cert_list;
+CSSM_X509_REVOKED_CERT_LIST_PTR :: *cssm_x509_revoked_cert_list;
+
+cssm_x509_tbs_certlist :: struct {
+    version: SecAsn1Item #align 8;
+    signature: SecAsn1AlgId;
+    issuer: CSSM_X509_NAME;
+    thisUpdate: CSSM_X509_TIME;
+    nextUpdate: CSSM_X509_TIME;
+    revokedCertificates: CSSM_X509_REVOKED_CERT_LIST_PTR;
+    extensions: CSSM_X509_EXTENSIONS;
+}
+
+CSSM_X509_TBS_CERTLIST :: cssm_x509_tbs_certlist;
+CSSM_X509_TBS_CERTLIST_PTR :: *cssm_x509_tbs_certlist;
+
+cssm_x509_signed_crl :: struct {
+    tbsCertList: CSSM_X509_TBS_CERTLIST #align 8;
+    signature: CSSM_X509_SIGNATURE;
+}
+
+CSSM_X509_SIGNED_CRL :: cssm_x509_signed_crl;
+CSSM_X509_SIGNED_CRL_PTR :: *cssm_x509_signed_crl;
+// Returns the type identifier of SecCertificate instances.
+//
+// Returns the [CFTypeID] of SecCertificate instances.
+SecCertificateGetTypeID :: () -> CFTypeID #c_call #foreign security;
+// Create a certificate given it's DER representation as a CFData.
+//
+// - allocator: CFAllocator to allocate the certificate with.
+// - data: DER encoded X.509 certificate.
+//
+// Return NULL if the passed-in data is not a valid DER-encoded X.509 certificate, return a
+// [SecCertificateRef] otherwise.
+SecCertificateCreateWithData :: (allocator: CFAllocatorRef, data: CFDataRef) -> SecCertificateRef #c_call #foreign security;
+// Return the DER representation of an X.509 certificate.
+//
+// - certificate: SecCertificate object created with [SecCertificateCreateWithData].
+//
+// Returns DER encoded X.509 certificate.
+SecCertificateCopyData :: (certificate: SecCertificateRef) -> CFDataRef #c_call #foreign security;
+// Return a simple string which hopefully represents a human understandable summary.
+//
+// - certificate: A reference to the certificate from which to derive the subject summary string.
+//
+// All the data in this string comes from the certificate itself and thus it's in whatever language
+// the certificate itself is in.
+//
+// Returns a [CFStringRef] which the caller should [CFRelease] once it's no longer needed.
+SecCertificateCopySubjectSummary :: (certificate: SecCertificateRef) -> CFStringRef #c_call #foreign security;
+// Retrieves the common name of the subject of a given certificate.
+//
+// - certificate: A reference to the certificate from which to retrieve the common name.
+// - commonName: On return, a reference to the common name. Your code must release this reference by
+//   calling the [CFRelease] function.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// All the data in this string comes from the certificate itself, and thus it's in whatever language
+// the certificate itself is in. Note that the certificate's common name field may not be present,
+// or may be inadequate to describe the certificate; for display purposes, you should consider using
+// [SecCertificateCopySubjectSummary] instead of this function.
+SecCertificateCopyCommonName :: (certificate: SecCertificateRef, commonName: *CFStringRef) -> OSStatus #c_call #foreign security;
+// Returns an array of zero or more email addresses for the subject of a given certificate.
+//
+// - certificate: A reference to the certificate from which to retrieve the email addresses.
+// - emailAddresses: On return, an array of zero or more [CFStringRef] elements corresponding to
+//   each email address found. Your code must release this array reference by calling the
+//   [CFRelease] function.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+SecCertificateCopyEmailAddresses :: (certificate: SecCertificateRef, emailAddresses: *CFArrayRef) -> OSStatus #c_call #foreign security;
+// Return the certificate's normalized issuer
+//
+// - certificate: The certificate from which to get values
+//
+// The issuer is a sequence in the format used by SecItemCopyMatching. The content returned is a
+// DER-encoded X.509 distinguished name. For a display version of the issuer, call
+// [SecCertificateCopyValues]. The caller must [CFRelease] the value returned.
+SecCertificateCopyNormalizedIssuerSequence :: (certificate: SecCertificateRef) -> CFDataRef #c_call #foreign security;
+// Return the certificate's normalized subject
+//
+// - certificate: The certificate from which to get values
+//
+// The subject is a sequence in the format used by SecItemCopyMatching. The content returned is a
+// DER-encoded X.509 distinguished name. For a display version of the subject, call
+// [SecCertificateCopyValues]. The caller must [CFRelease] the value returned.
+SecCertificateCopyNormalizedSubjectSequence :: (certificate: SecCertificateRef) -> CFDataRef #c_call #foreign security;
+// Retrieves the public key for a given certificate.
+//
+// - certificate: A reference to the certificate from which to retrieve the public key.
+//
+// Returns a reference to the public key for the specified certificate. Your code must release this
+// reference by calling the [CFRelease] function. If the public key has an encoding issue or uses an
+// unsupported algorithm, the returned reference will be null.
+//
+// RSA and ECDSA public keys are supported. All other public key algorithms are unsupported.
+SecCertificateCopyKey :: (certificate: SecCertificateRef) -> SecKeyRef #c_call #foreign security;
+// Retrieves the public key for a given certificate.
+//
+// - certificate: A reference to the certificate from which to retrieve the public key.
+// - key: On return, a reference to the public key for the specified certificate. Your code must
+//   release this reference by calling the [CFRelease] function.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// NOTE: Deprecated in macOS 10.14; use [SecCertificateCopyKey] instead for cross-platform
+// availability.
+SecCertificateCopyPublicKey :: (certificate: SecCertificateRef, key: *SecKeyRef) -> OSStatus #c_call #foreign security "SecCertificateCopyPublicKey$LEGACYMAC";
+// Return the certificate's serial number.
+//
+// - certificate: The certificate from which to get values.
+// - error: An optional pointer to a [CFErrorRef] which will be set on return from the function if
+//   an error occurred. If not NULL, the caller is responsible for releasing the [CFErrorRef].
+//
+// Return the content of a DER-encoded integer (without the tag and length fields) for this
+// certificate's serial number. The caller must [CFRelease] the value returned.
+SecCertificateCopySerialNumberData :: (certificate: SecCertificateRef, error: *CFErrorRef) -> CFDataRef #c_call #foreign security;
+// Obtain the starting date of the given certificate.
+//
+// - certificate: The certificate from which to get values.
+//
+// Returns the absolute time at which the given certificate becomes valid, or NULL if this value
+// could not be obtained. The caller must [CFRelease] the value returned.
+SecCertificateCopyNotValidBeforeDate :: (certificate: SecCertificateRef) -> CFDateRef #c_call #foreign security;
+// Obtain the expiration date of the given certificate.
+//
+// - certificate: The certificate from which to get values.
+//
+// Returns the absolute time at which the given certificate expires, or NULL if this value could not
+// be obtained. The caller must [CFRelease] the value returned.
+SecCertificateCopyNotValidAfterDate :: (certificate: SecCertificateRef) -> CFDateRef #c_call #foreign security;
+// Return the certificate's serial number.
+//
+// - certificate: The certificate from which to get values.
+// - error: An optional pointer to a [CFErrorRef] which will be set on return from the function if
+//   an error occurred. If not NULL, the caller is responsible for releasing the [CFErrorRef].
+//
+// Return the content of a DER-encoded integer (without the tag and length fields) for this
+// certificate's serial number. The caller must [CFRelease] the value returned. NOTE: Deprecated in
+// macOS 10.13; use [SecCertificateCopySerialNumberData] instead for cross-platform availability.
+SecCertificateCopySerialNumber :: (certificate: SecCertificateRef, error: *CFErrorRef) -> CFDataRef #c_call #foreign security "SecCertificateCopySerialNumber$LEGACYMAC";
+// Indicates the type of a certificate item attribute.
+//
+// @constant kSecSubjectItemAttr Indicates a DER-encoded subject distinguished name.
+//
+// @constant kSecIssuerItemAttr Indicates a DER-encoded issuer distinguished name.
+//
+// @constant kSecSerialNumberItemAttr Indicates a DER-encoded certificate serial number (without the
+// tag and length).
+//
+// @constant kSecPublicKeyHashItemAttr Indicates a public key hash.
+//
+// @constant kSecSubjectKeyIdentifierItemAttr Indicates a subject key identifier.
+//
+// @constant kSecCertTypeItemAttr Indicates a certificate type.
+//
+// @constant kSecCertEncodingItemAttr Indicates a certificate encoding.
+anon_enum_152 :: u32;
+kSecSubjectItemAttr :: 1937072746;
+kSecIssuerItemAttr :: 1769173877;
+kSecSerialNumberItemAttr :: 1936614002;
+kSecPublicKeyHashItemAttr :: 1752198009;
+kSecSubjectKeyIdentifierItemAttr :: 1936419172;
+kSecCertTypeItemAttr :: 1668577648;
+kSecCertEncodingItemAttr :: 1667591779;
+// Creates a certificate based on the input data, type, and encoding.
+//
+// - data: A pointer to the certificate data.
+// - type: The certificate type as defined in cssmtype.h.
+// - encoding: The certificate encoding as defined in cssmtype.h.
+// - certificate: On return, a reference to the newly created certificate.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This API is deprecated in 10.7 Please use the [SecCertificateCreateWithData] API instead.
+SecCertificateCreateFromData :: (data: *SecAsn1Item, type: CSSM_CERT_TYPE, encoding: CSSM_CERT_ENCODING, certificate: *SecCertificateRef) -> OSStatus #c_call #foreign security;
+// Adds a certificate to the specified keychain.
+//
+// - certificate: A reference to a certificate.
+// - keychain: A reference to the keychain in which to add the certificate. Pass NULL to add the
+//   certificate to the default keychain.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is successful only if the certificate was created using the
+// [SecCertificateCreateFromData] or [SecCertificateCreateWithData] functions, and the certificate
+// has not yet been added to the specified keychain.
+SecCertificateAddToKeychain :: (certificate: SecCertificateRef, keychain: SecKeychainRef) -> OSStatus #c_call #foreign security;
+// Retrieves the data for a given certificate.
+//
+// - certificate: A reference to the certificate from which to retrieve the data.
+// - data: On return, the `CSSM_DATA` structure pointed to by data is filled in. You must allocate
+//   the space for a `CSSM_DATA` structure before calling this function. This data pointer is only
+//   guaranteed to remain valid as long as the certificate remains unchanged and valid.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This API is deprecated in 10.7. Please use the [SecCertificateCopyData] API instead.
+SecCertificateGetData :: (certificate: SecCertificateRef, data: CSSM_DATA_PTR) -> OSStatus #c_call #foreign security;
+// Retrieves the type for a given certificate.
+//
+// - certificate: A reference to the certificate from which to obtain the type.
+// - certificateType: On return, the certificate type of the certificate. Certificate types are
+//   defined in cssmtype.h.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This API is deprecated in 10.7. Please use the [SecCertificateCopyValues] API instead.
+SecCertificateGetType :: (certificate: SecCertificateRef, certificateType: *CSSM_CERT_TYPE) -> OSStatus #c_call #foreign security;
+// Retrieves the subject name for a given certificate.
+//
+// - certificate: A reference to the certificate from which to obtain the subject name.
+// - subject: On return, a pointer to a [CSSM_X509_NAME] struct which contains the subject's X.509
+//   name (x509defs.h). This pointer remains valid until the certificate reference is released. The
+//   caller should not attempt to free this pointer.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// Prior to Mac OS X 10.5, this function did not return any output in the subject parameter. Your
+// code should check the returned pointer value (in addition to the function result) before
+// attempting to use it. For example: const [CSSM_X509_NAME] *subject = NULL; [OSStatus] status =
+// SecCertificateGetSubject(certificate, &subject); if ( (status == errSecSuccess) && (subject !=
+// NULL) ) { subject is valid } This API is deprecated in 10.7. Please use the
+// [SecCertificateCopyValues] API instead.
+SecCertificateGetSubject :: (certificate: SecCertificateRef, subject: **CSSM_X509_NAME) -> OSStatus #c_call #foreign security;
+// Retrieves the issuer name for a given certificate.
+//
+// - certificate: A reference to the certificate from which to obtain the issuer name.
+// - issuer: On return, a pointer to a [CSSM_X509_NAME] struct which contains the issuer's X.509
+//   name (x509defs.h). This pointer remains valid until the certificate reference is released. The
+//   caller should not attempt to free this pointer.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// Prior to Mac OS X 10.5, this function did not return any output in the issuer parameter. Your
+// code should check the returned pointer value (in addition to the function result) before
+// attempting to use it. For example: const [CSSM_X509_NAME] *issuer = NULL; [OSStatus] status =
+// SecCertificateGetIssuer(certificate, &issuer); if ( (status == errSecSuccess) && (issuer != NULL)
+// ) { issuer is valid } This API is deprecated in 10.7. Please use the [SecCertificateCopyValues]
+// API instead.
+SecCertificateGetIssuer :: (certificate: SecCertificateRef, issuer: **CSSM_X509_NAME) -> OSStatus #c_call #foreign security;
+// Retrieves the certificate library handle for a given certificate.
+//
+// - certificate: A reference to the certificate from which to obtain the certificate library
+//   handle.
+// - clHandle: On return, the certificate library handle of the given certificate. This handle
+//   remains valid at least as long as the certificate does.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This API is deprecated in 10.7. Please use the [SecCertificateCopyValues] API instead.
+SecCertificateGetCLHandle :: (certificate: SecCertificateRef, clHandle: *CSSM_CL_HANDLE) -> OSStatus #c_call #foreign security;
+// Retrieves the algorithm identifier for a given certificate.
+//
+// - certificate: A reference to the certificate from which to retrieve the algorithm identifier.
+// - algid: On return, a pointer to a `CSSM_X509_ALGORITHM_IDENTIFIER` struct which identifies the
+//   algorithm for this certificate (x509defs.h). This pointer remains valid until the certificate
+//   reference is released. The caller should not attempt to free this pointer.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h). discussion This API is deprecated
+// in 10.7. Please use the [SecCertificateCopyValues] API instead.
+SecCertificateGetAlgorithmID :: (certificate: SecCertificateRef, algid: **SecAsn1AlgId) -> OSStatus #c_call #foreign security;
+// Returns the preferred certificate for the specified name and key usage. If a preferred
+// certificate does not exist for the specified name and key usage, NULL is returned.
+//
+// - name: A string containing an email address (RFC822) or other name for which a preferred
+//   certificate is requested.
+// - keyUsage: A [CSSM_KEYUSE] key usage value, as defined in cssmtype.h. Pass 0 to ignore this
+//   parameter.
+// - certificate: On return, a reference to the preferred certificate, or NULL if none was found.
+//   You are responsible for releasing this reference by calling the [CFRelease] function.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function will typically be used to obtain the preferred encryption certificate for an email
+// recipient. This API is deprecated in 10.7. Please use the [SecCertificateCopyPreferred] API
+// instead.
+SecCertificateCopyPreference :: (name: CFStringRef, keyUsage: uint32, certificate: *SecCertificateRef) -> OSStatus #c_call #foreign security;
+// Returns the preferred certificate for the specified name and key usage. If a preferred
+// certificate does not exist for the specified name and key usage, NULL is returned.
+//
+// - name: A string containing an email address (RFC822) or other name for which a preferred
+//   certificate is requested.
+// - keyUsage: A [CFArrayRef] value, containing items defined in SecItem.h Pass NULL to ignore this
+//   parameter. (kSecAttrCanEncrypt, kSecAttrCanDecrypt, kSecAttrCanDerive, kSecAttrCanSign,
+//   kSecAttrCanVerify, kSecAttrCanWrap, kSecAttrCanUnwrap)
+//
+// Returns On return, a reference to the preferred certificate, or NULL if none was found. You are
+// responsible for releasing this reference by calling the [CFRelease] function.
+//
+// This function will typically be used to obtain the preferred encryption certificate for an email
+// recipient. If a preferred certificate has not been set for the supplied name, the returned
+// reference will be NULL. Your code should then perform a search for possible certificates, using
+// the SecItemCopyMatching API.
+SecCertificateCopyPreferred :: (name: CFStringRef, keyUsage: CFArrayRef) -> SecCertificateRef #c_call #foreign security;
+// Sets the preferred certificate for a specified name, key usage, and date.
+//
+// - certificate: A reference to the certificate which will be preferred.
+// - name: A string containing an email address (RFC822) or other name for which a preferred
+//   certificate will be associated.
+// - keyUsage: A [CSSM_KEYUSE] key usage value, as defined in cssmtype.h. Pass 0 to avoid specifying
+//   a particular key usage.
+// - date: (optional) A date reference. If supplied, the preferred certificate will be changed only
+//   if this date is later than the currently saved setting. Pass NULL if this preference should not
+//   be restricted by date.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function will typically be used to set the preferred encryption certificate for an email
+// recipient, either manually (when encrypting email to a recipient) or automatically upon receipt
+// of encrypted email. This API is deprecated in 10.7. Plese use the [SecCertificateSetPreferred]
+// API instead.
+SecCertificateSetPreference :: (certificate: SecCertificateRef, name: CFStringRef, keyUsage: uint32, date: CFDateRef) -> OSStatus #c_call #foreign security;
+// Sets the preferred certificate for a specified name and optional key usage.
+//
+// - certificate: A reference to the preferred certificate. If NULL is passed, any existing
+//   preference for the specified name is cleared instead.
+// - name: A string containing an email address (RFC822) or other name for which a preferred
+//   certificate will be associated.
+// - keyUsage: A [CFArrayRef] value, containing items defined in SecItem.h Pass NULL to ignore this
+//   parameter. (kSecAttrCanEncrypt, kSecAttrCanDecrypt, kSecAttrCanDerive, kSecAttrCanSign,
+//   kSecAttrCanVerify, kSecAttrCanWrap, kSecAttrCanUnwrap)
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function will typically be used to set the preferred encryption certificate for an email
+// recipient, either manually (when encrypting email to a recipient) or automatically upon receipt
+// of encrypted email.
+SecCertificateSetPreferred :: (certificate: SecCertificateRef, name: CFStringRef, keyUsage: CFArrayRef) -> OSStatus #c_call #foreign security;
+// Flags to indicate key usages in the KeyUsage extension of a certificate
+//
+// @constant kSecKeyUsageUnspecified No KeyUsage extension in certificate.
+//
+// @constant kSecKeyUsageDigitalSignature DigitalSignature bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageNonRepudiation NonRepudiation bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageContentCommitment ContentCommitment bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageKeyEncipherment KeyEncipherment bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageDataEncipherment DataEncipherment bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageKeyAgreement KeyAgreement bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageKeyCertSign KeyCertSign bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageCRLSign CRLSign bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageEncipherOnly EncipherOnly bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageDecipherOnly DecipherOnly bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageCritical KeyUsage extension is marked critical.
+//
+// @constant kSecKeyUsageAll For masking purposes, all SecKeyUsage values.
+SecKeyUsage :: u32;
+// Flags to indicate key usages in the KeyUsage extension of a certificate
+//
+// @constant kSecKeyUsageUnspecified No KeyUsage extension in certificate.
+//
+// @constant kSecKeyUsageDigitalSignature DigitalSignature bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageNonRepudiation NonRepudiation bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageContentCommitment ContentCommitment bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageKeyEncipherment KeyEncipherment bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageDataEncipherment DataEncipherment bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageKeyAgreement KeyAgreement bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageKeyCertSign KeyCertSign bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageCRLSign CRLSign bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageEncipherOnly EncipherOnly bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageDecipherOnly DecipherOnly bit set in KeyUsage extension.
+//
+// @constant kSecKeyUsageCritical KeyUsage extension is marked critical.
+//
+// @constant kSecKeyUsageAll For masking purposes, all [SecKeyUsage] values.
+anon_enum_153 :: u32;
+kSecKeyUsageUnspecified :: 0;
+kSecKeyUsageDigitalSignature :: 1;
+kSecKeyUsageNonRepudiation :: 2;
+kSecKeyUsageContentCommitment :: 2;
+kSecKeyUsageKeyEncipherment :: 4;
+kSecKeyUsageDataEncipherment :: 8;
+kSecKeyUsageKeyAgreement :: 16;
+kSecKeyUsageKeyCertSign :: 32;
+kSecKeyUsageCRLSign :: 64;
+kSecKeyUsageEncipherOnly :: 128;
+kSecKeyUsageDecipherOnly :: 256;
+kSecKeyUsageCritical :: 2147483648;
+kSecKeyUsageAll :: 2147483647;
+// Constants used to access dictionary entries returned by [SecCertificateCopyValues]
+//
+// @constant kSecPropertyKeyType The type of the entry
+//
+// @constant kSecPropertyKeyLabel The label of the entry
+//
+// @constant kSecPropertyKeyLocalizedLabel The localized label of the entry
+//
+// @constant kSecPropertyKeyValue The value of the entry
+kSecPropertyKeyType: CFStringRef #elsewhere CoreServices;
+kSecPropertyKeyLabel: CFStringRef #elsewhere CoreServices;
+kSecPropertyKeyLocalizedLabel: CFStringRef #elsewhere CoreServices;
+kSecPropertyKeyValue: CFStringRef #elsewhere CoreServices;
+// Public Constants for property list values returned by [SecCertificateCopyValues]
+//
+// Note that kSecPropertyTypeTitle and kSecPropertyTypeError are defined in SecTrust.h
+kSecPropertyTypeWarning: CFStringRef #elsewhere CoreServices;
+kSecPropertyTypeSuccess: CFStringRef #elsewhere CoreServices;
+kSecPropertyTypeSection: CFStringRef #elsewhere CoreServices;
+kSecPropertyTypeData: CFStringRef #elsewhere CoreServices;
+kSecPropertyTypeString: CFStringRef #elsewhere CoreServices;
+kSecPropertyTypeURL: CFStringRef #elsewhere CoreServices;
+kSecPropertyTypeDate: CFStringRef #elsewhere CoreServices;
+kSecPropertyTypeArray: CFStringRef #elsewhere CoreServices;
+kSecPropertyTypeNumber: CFStringRef #elsewhere CoreServices;
+// Creates a dictionary that represents a certificate's contents.
+//
+// - certificate: The certificate from which to get values
+// - keys: An array of string OID values, or NULL. If present, this is the subset of values from the
+//   certificate to return. If NULL, all values will be returned. Only OIDs that are top level keys
+//   in the returned dictionary can be specified. Unknown OIDs are ignored.
+// - error: An optional pointer to a [CFErrorRef]. This value is set if an error occurred. If not
+//   NULL the caller is responsible for releasing the [CFErrorRef].
+//
+// The keys array will contain all of the keys used in the returned dictionary. The top level keys
+// in the returned dictionary are OIDs, many of which are found in SecCertificateOIDs.h. Each entry
+// that is returned is itself a dictionary with four entries, whose keys are kSecPropertyKeyType,
+// kSecPropertyKeyLabel, kSecPropertyKeyLocalizedLabel, kSecPropertyKeyValue. The label entries may
+// contain a descriptive (localized) string, or an OID string. The kSecPropertyKeyType describes the
+// type in the value entry. The value entry may be any CFType, although it is usually a
+// [CFStringRef], [CFArrayRef] or a [CFDictionaryRef].
+SecCertificateCopyValues :: (certificate: SecCertificateRef, keys: CFArrayRef, error: *CFErrorRef) -> CFDictionaryRef #c_call #foreign security;
+// Return the long description of a certificate
+//
+// - alloc: The CFAllocator which should be used to allocate memory for the dictionary and its
+//   storage for values. This parameter may be NULL in which case the current default CFAllocator is
+//   used. If this reference is not a valid CFAllocator, the behavior is undefined.
+// - certificate: The certificate from which to retrieve the long description
+// - error: An optional pointer to a [CFErrorRef]. This value is set if an error occurred. If not
+//   NULL the caller is responsible for releasing the [CFErrorRef].
+//
+// Returns a [CFStringRef] of the long description or NULL. If NULL and the error parameter is
+// supplied the error will be returned in the error parameter
+//
+// Note that the format of this string may change in the future
+SecCertificateCopyLongDescription :: (alloc: CFAllocatorRef, certificate: SecCertificateRef, error: *CFErrorRef) -> CFStringRef #c_call #foreign security;
+// Return the short description of a certificate
+//
+// - alloc: The CFAllocator which should be used to allocate memory for the dictionary and its
+//   storage for values. This parameter may be NULL in which case the current default CFAllocator is
+//   used. If this reference is not a valid CFAllocator, the behavior is undefined.
+// - certificate: The certificate from which to retrieve the short description
+// - error: An optional pointer to a [CFErrorRef]. This value is set if an error occurred. If not
+//   NULL the caller is responsible for releasing the [CFErrorRef].
+//
+// Returns a [CFStringRef] of the short description or NULL. If NULL and the error parameter is
+// supplied the error will be returned in the error parameter
+//
+// Note that the format of this string may change in the future
+SecCertificateCopyShortDescription :: (alloc: CFAllocatorRef, certificate: SecCertificateRef, error: *CFErrorRef) -> CFStringRef #c_call #foreign security;
+// Return the certificate's normalized issuer
+//
+// - certificate: The certificate from which to get values
+// - error: An optional pointer to a [CFErrorRef]. This value is set if an error occurred. If not
+//   NULL the caller is responsible for releasing the [CFErrorRef].
+//
+// The issuer is a sequence in the format used by SecItemCopyMatching. The content returned is a
+// DER-encoded X.509 distinguished name. For a display version of the issuer, call
+// [SecCertificateCopyValues]. The caller must [CFRelease] the value returned.
+SecCertificateCopyNormalizedIssuerContent :: (certificate: SecCertificateRef, error: *CFErrorRef) -> CFDataRef #c_call #foreign security;
+// Return the certificate's normalized subject
+//
+// - certificate: The certificate from which to get values
+// - error: An optional pointer to a [CFErrorRef]. This value is set if an error occurred. If not
+//   NULL the caller is responsible for releasing the [CFErrorRef].
+//
+// The subject is a sequence in the format used by SecItemCopyMatching. The content returned is a
+// DER-encoded X.509 distinguished name. For a display version of the subject, call
+// [SecCertificateCopyValues]. The caller must [CFRelease] the value returned.
+SecCertificateCopyNormalizedSubjectContent :: (certificate: SecCertificateRef, error: *CFErrorRef) -> CFDataRef #c_call #foreign security;
+// Predefined constants used to specify a policy.
+//
+// @constant kSecPolicyAppleX509Basic
+//
+// @constant kSecPolicyAppleSSL
+//
+// @constant kSecPolicyAppleSMIME
+//
+// @constant kSecPolicyAppleEAP
+//
+// @constant kSecPolicyAppleiChat
+//
+// @constant kSecPolicyAppleIPsec
+//
+// @constant kSecPolicyApplePKINITClient
+//
+// @constant kSecPolicyApplePKINITServer
+//
+// @constant kSecPolicyAppleCodeSigning
+//
+// @constant kSecPolicyMacAppStoreReceipt
+//
+// @constant kSecPolicyAppleIDValidation
+//
+// @constant kSecPolicyAppleTimeStamping
+//
+// @constant kSecPolicyAppleRevocation
+//
+// @constant kSecPolicyApplePassbookSigning
+//
+// @constant kSecPolicyApplePayIssuerEncryption
+kSecPolicyAppleX509Basic: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleSSL: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleSMIME: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleEAP: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleIPsec: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleiChat: CFStringRef #elsewhere CoreServices;
+kSecPolicyApplePKINITClient: CFStringRef #elsewhere CoreServices;
+kSecPolicyApplePKINITServer: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleCodeSigning: CFStringRef #elsewhere CoreServices;
+kSecPolicyMacAppStoreReceipt: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleIDValidation: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleTimeStamping: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleRevocation: CFStringRef #elsewhere CoreServices;
+kSecPolicyApplePassbookSigning: CFStringRef #elsewhere CoreServices;
+kSecPolicyApplePayIssuerEncryption: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleSSLServer: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleSSLClient: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleEAPServer: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleEAPClient: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleIPSecServer: CFStringRef #elsewhere CoreServices;
+kSecPolicyAppleIPSecClient: CFStringRef #elsewhere CoreServices;
+// Predefined property key constants used to get or set values in a dictionary for a policy
+// instance.
+//
+// All policies will have the following read-only value: kSecPolicyOid (the policy object
+// identifier)
+//
+// ```c
+//        Additional policy values which your code can optionally set:
+//            kSecPolicyName      (name which must be matched)
+//            kSecPolicyClient    (evaluate for client, rather than server)
+//            kSecPolicyRevocationFlags   (only valid for a revocation policy)
+//            kSecPolicyTeamIdentifier    (only valid for a Passbook signing policy)
+// ```
+//
+// @constant kSecPolicyOid Specifies the policy OID (value is a [CFStringRef])
+//
+// @constant kSecPolicyName Specifies a [CFStringRef] (or [CFArrayRef] of same) containing a name
+// which must be matched in the certificate to satisfy this policy. For SSL/TLS, EAP, and IPSec
+// policies, this specifies the server name which must match the common name of the certificate. For
+// S/MIME, this specifies the RFC822 email address. For Passbook signing, this specifies the pass
+// signer.
+//
+// @constant kSecPolicyClient Specifies a [CFBooleanRef] value that indicates this evaluation should
+// be for a client certificate. If not set (or false), the policy evaluates the certificate as a
+// server certificate.
+//
+// @constant kSecPolicyRevocationFlags Specifies a [CFNumberRef] that holds a kCFNumberCFIndexType
+// bitmask value. See "Revocation Policy Constants" for a description of individual bits in this
+// value.
+//
+// @constant kSecPolicyTeamIdentifier Specifies a [CFStringRef] containing a team identifier which
+// must be matched in the certificate to satisfy this policy. For the Passbook signing policy, this
+// string must match the Organizational Unit field of the certificate subject.
+kSecPolicyOid: CFStringRef #elsewhere CoreServices;
+kSecPolicyName: CFStringRef #elsewhere CoreServices;
+kSecPolicyClient: CFStringRef #elsewhere CoreServices;
+kSecPolicyRevocationFlags: CFStringRef #elsewhere CoreServices;
+kSecPolicyTeamIdentifier: CFStringRef #elsewhere CoreServices;
+// Returns the type identifier of SecPolicy instances.
+//
+// Returns the [CFTypeID] of SecPolicy instances.
+SecPolicyGetTypeID :: () -> CFTypeID #c_call #foreign security;
+// Returns a dictionary of this policy's properties.
+//
+// - policyRef: A policy reference.
+//
+// Returns a properties dictionary. See "Policy Value Constants" for a list of currently defined
+// property keys. It is the caller's responsibility to [CFRelease] this reference when it is no
+// longer needed.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function returns the properties for a policy, as set by the policy's construction function
+// or by a prior call to [SecPolicySetProperties].
+SecPolicyCopyProperties :: (policyRef: SecPolicyRef) -> CFDictionaryRef #c_call #foreign security;
+// Returns a policy object for the default X.509 policy.
+//
+// Returns a policy object. The caller is responsible for calling [CFRelease] on this when it is no
+// longer needed.
+SecPolicyCreateBasicX509 :: () -> SecPolicyRef #c_call #foreign security;
+// Returns a policy object for evaluating SSL certificate chains.
+//
+// - server: Passing true for this parameter creates a policy for SSL server certificates.
+// - hostname: (Optional) If present, the policy will require the specified hostname to match the
+//   hostname in the leaf certificate.
+//
+// Returns a policy object. The caller is responsible for calling [CFRelease] on this when it is no
+// longer needed.
+SecPolicyCreateSSL :: (server: Boolean, hostname: CFStringRef) -> SecPolicyRef #c_call #foreign security;
+// Predefined constants which allow you to specify how revocation checking will be performed for a
+// trust evaluation.
+//
+// @constant kSecRevocationOCSPMethod If this flag is set, perform revocation checking using OCSP
+// (Online Certificate Status Protocol).
+//
+// @constant kSecRevocationCRLMethod If this flag is set, perform revocation checking using the CRL
+// (Certificate Revocation List) method.
+//
+// @constant kSecRevocationPreferCRL If this flag is set, then CRL revocation checking will be
+// preferred over OCSP (by default, OCSP is preferred.) Note that this flag only matters if both
+// revocation methods are specified.
+//
+// @constant kSecRevocationRequirePositiveResponse If this flag is set, then the policy will fail
+// unless a verified positive response is obtained. If the flag is not set, revocation checking is
+// done on a "best attempt" basis, where failure to reach the server is not considered fatal.
+//
+// @constant kSecRevocationNetworkAccessDisabled If this flag is set, then no network access is
+// performed; only locally cached replies are consulted. This constant disallows network access for
+// both revocation checks and intermediate CA issuer fetching.
+//
+// @constant kSecRevocationUseAnyAvailableMethod Specifies that either OCSP or CRL may be used,
+// depending on the method(s) specified in the certificate and the value of kSecRevocationPreferCRL.
+anon_enum_154 :: u32;
+kSecRevocationOCSPMethod :: 1;
+kSecRevocationCRLMethod :: 2;
+kSecRevocationPreferCRL :: 4;
+kSecRevocationRequirePositiveResponse :: 8;
+kSecRevocationNetworkAccessDisabled :: 16;
+kSecRevocationUseAnyAvailableMethod :: 3;
+// Returns a policy object for checking revocation of certificates.
+//
+// Returns a policy object. The caller is responsible for calling [CFRelease] on this when it is no
+// longer needed.
+//
+// - revocationFlags: Flags to specify revocation checking options.
+//
+// Use this function to create a revocation policy with behavior specified by revocationFlags. See
+// the "Revocation Policy Constants" section for a description of these flags. Note: it is usually
+// not necessary to create a revocation policy yourself unless you wish to override default system
+// behavior (e.g. to force a particular method, or to disable revocation checking entirely.)
+SecPolicyCreateRevocation :: (revocationFlags: CFOptionFlags) -> SecPolicyRef #c_call #foreign security;
+// Returns a policy object based on an object identifier for the policy type. See the "Policy
+// Constants" section for a list of defined policy object identifiers.
+//
+// - policyIdentifier: The identifier for the desired policy type.
+// - properties: (Optional) A properties dictionary. See "Policy Value Constants" for a list of
+//   currently defined property keys.
+//
+// Returns the returned policy reference, or NULL if the policy could not be created.
+SecPolicyCreateWithProperties :: (policyIdentifier: CFTypeRef, properties: CFDictionaryRef) -> SecPolicyRef #c_call #foreign security;
+// Predefined property key constants used to get or set values in a dictionary for a policy
+// instance.
+//
+// Some policy values may specify [CFBooleanRef] key usage constraints:
+// `kSecPolicyKU_DigitalSignature` `kSecPolicyKU_NonRepudiation` `kSecPolicyKU_KeyEncipherment`
+// `kSecPolicyKU_DataEncipherment` `kSecPolicyKU_KeyAgreement` `kSecPolicyKU_KeyCertSign`
+// `kSecPolicyKU_CRLSign` `kSecPolicyKU_EncipherOnly` `kSecPolicyKU_DecipherOnly`
+//
+// kSecPolicyKU policy values define certificate-level key purposes, in contrast to the key-level
+// definitions in SecItem.h
+//
+// For example, a key in a certificate might be acceptable to use for signing a CRL, but not for
+// signing another certificate. In either case, this key would have the ability to sign (i.e.
+// kSecAttrCanSign is true), but may only sign for specific purposes allowed by these policy
+// constants. Similarly, a public key might have the capability to perform encryption or decryption,
+// but the certificate in which it resides might have a decipher-only certificate policy.
+//
+// These constants correspond to values defined in RFC 5280, section 4.2.1.3 (Key Usage) which
+// define the purpose of a key contained in a certificate, in contrast to section 4.1.2.7 which
+// define the uses that a key is capable of.
+//
+// **Note:** these constants are not available on iOS. Your code should avoid direct reliance on
+// these values for making policy decisions and use higher level policies where possible.
+//
+// @constant `kSecPolicyKU_DigitalSignature` Specifies that the certificate must have a key usage
+// that allows it to be used for signing.
+//
+// @constant `kSecPolicyKU_NonRepudiation` Specifies that the certificate must have a key usage that
+// allows it to be used for non-repudiation.
+//
+// @constant `kSecPolicyKU_KeyEncipherment` Specifies that the certificate must have a key usage
+// that allows it to be used for key encipherment.
+//
+// @constant `kSecPolicyKU_DataEncipherment` Specifies that the certificate must have a key usage
+// that allows it to be used for data encipherment.
+//
+// @constant `kSecPolicyKU_KeyAgreement` Specifies that the certificate must have a key usage that
+// allows it to be used for key agreement.
+//
+// @constant `kSecPolicyKU_KeyCertSign` Specifies that the certificate must have a key usage that
+// allows it to be used for signing certificates.
+//
+// @constant `kSecPolicyKU_CRLSign` Specifies that the certificate must have a key usage that allows
+// it to be used for signing CRLs.
+//
+// @constant `kSecPolicyKU_EncipherOnly` Specifies that the certificate must have a key usage that
+// permits it to be used for encryption only.
+//
+// @constant `kSecPolicyKU_DecipherOnly` Specifies that the certificate must have a key usage that
+// permits it to be used for decryption only.
+kSecPolicyKU_DigitalSignature: CFStringRef #elsewhere CoreServices;
+kSecPolicyKU_NonRepudiation: CFStringRef #elsewhere CoreServices;
+kSecPolicyKU_KeyEncipherment: CFStringRef #elsewhere CoreServices;
+kSecPolicyKU_DataEncipherment: CFStringRef #elsewhere CoreServices;
+kSecPolicyKU_KeyAgreement: CFStringRef #elsewhere CoreServices;
+kSecPolicyKU_KeyCertSign: CFStringRef #elsewhere CoreServices;
+kSecPolicyKU_CRLSign: CFStringRef #elsewhere CoreServices;
+kSecPolicyKU_EncipherOnly: CFStringRef #elsewhere CoreServices;
+kSecPolicyKU_DecipherOnly: CFStringRef #elsewhere CoreServices;
+// Returns a policy object based on an object identifier for the policy type. See the "Policy
+// Constants" section for a list of defined policy object identifiers.
+//
+// - policyOID: The OID of the desired policy.
+//
+// Returns the returned policy reference, or NULL if the policy could not be created.
+//
+// This function is deprecated in Mac OS X 10.9 and later; use [SecPolicyCreateWithProperties] (or a
+// more specific policy creation function) instead.
+SecPolicyCreateWithOID :: (policyOID: CFTypeRef) -> SecPolicyRef #c_call #foreign security;
+// Returns a policy's object identifier.
+//
+// - policyRef: A policy reference.
+// - oid: On return, a pointer to the policy's object identifier.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is deprecated in Mac OS X 10.7 and later; use [SecPolicyCopyProperties] instead.
+SecPolicyGetOID :: (policyRef: SecPolicyRef, oid: *SecAsn1Oid) -> OSStatus #c_call #foreign security;
+// Returns a policy's value.
+//
+// - policyRef: A policy reference.
+// - value: On return, a pointer to the policy's value.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is deprecated in Mac OS X 10.7 and later; use [SecPolicyCopyProperties] instead.
+SecPolicyGetValue :: (policyRef: SecPolicyRef, value: *SecAsn1Item) -> OSStatus #c_call #foreign security;
+// Sets a policy's value.
+//
+// - policyRef: A policy reference.
+// - value: The value to be set into the policy object, replacing any previous value.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is deprecated in Mac OS X 10.7 and later. Policy instances should be considered
+// read-only; in cases where your code would consider changing properties of a policy, it should
+// instead create a new policy instance with the desired properties.
+SecPolicySetValue :: (policyRef: SecPolicyRef, value: *SecAsn1Item) -> OSStatus #c_call #foreign security;
+// Sets a policy's properties.
+//
+// - policyRef: A policy reference.
+// - properties: A properties dictionary. See "Policy Value Constants" for a list of currently
+//   defined property keys. This dictionary replaces the policy's existing properties, if any. Note
+//   that the policy OID (specified by kSecPolicyOid) is a read-only property of the policy and
+//   cannot be set.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is deprecated in Mac OS X 10.9 and later. Policy instances should be considered
+// read-only; in cases where your code would consider changing properties of a policy, it should
+// instead create a new policy instance with the desired properties.
+SecPolicySetProperties :: (policyRef: SecPolicyRef, properties: CFDictionaryRef) -> OSStatus #c_call #foreign security;
+// Returns the CSSM trust policy handle for the given policy.
+//
+// - policyRef: A policy reference.
+// - tpHandle: On return, a pointer to a value of type [CSSM_TP_HANDLE].
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is deprecated in Mac OS X 10.7 and later.
+SecPolicyGetTPHandle :: (policyRef: SecPolicyRef, tpHandle: *CSSM_TP_HANDLE) -> OSStatus #c_call #foreign security;
+anon_enum_155 :: s32;
+CSSM_BASE_ERROR :: -2147418112;
+CSSM_ERRORCODE_MODULE_EXTENT :: 2048;
+CSSM_ERRORCODE_CUSTOM_OFFSET :: 1024;
+CSSM_ERRORCODE_COMMON_EXTENT :: 256;
+CSSM_CSSM_BASE_ERROR :: -2147418112;
+CSSM_CSSM_PRIVATE_ERROR :: -2147417088;
+CSSM_CSP_BASE_ERROR :: -2147416064;
+CSSM_CSP_PRIVATE_ERROR :: -2147415040;
+CSSM_DL_BASE_ERROR :: -2147414016;
+CSSM_DL_PRIVATE_ERROR :: -2147412992;
+CSSM_CL_BASE_ERROR :: -2147411968;
+CSSM_CL_PRIVATE_ERROR :: -2147410944;
+CSSM_TP_BASE_ERROR :: -2147409920;
+CSSM_TP_PRIVATE_ERROR :: -2147408896;
+CSSM_KR_BASE_ERROR :: -2147407872;
+CSSM_KR_PRIVATE_ERROR :: -2147406848;
+CSSM_AC_BASE_ERROR :: -2147405824;
+CSSM_AC_PRIVATE_ERROR :: -2147404800;
+anon_enum_156 :: s32;
+CSSM_MDS_BASE_ERROR :: -2147414016;
+CSSM_MDS_PRIVATE_ERROR :: -2147412992;
+anon_enum_157 :: s32;
+CSSMERR_CSSM_INVALID_ADDIN_HANDLE :: -2147417855;
+CSSMERR_CSSM_NOT_INITIALIZED :: -2147417854;
+CSSMERR_CSSM_INVALID_HANDLE_USAGE :: -2147417853;
+CSSMERR_CSSM_PVC_REFERENT_NOT_FOUND :: -2147417852;
+CSSMERR_CSSM_FUNCTION_INTEGRITY_FAIL :: -2147417851;
+anon_enum_158 :: u32;
+CSSM_ERRCODE_INTERNAL_ERROR :: 1;
+CSSM_ERRCODE_MEMORY_ERROR :: 2;
+CSSM_ERRCODE_MDS_ERROR :: 3;
+CSSM_ERRCODE_INVALID_POINTER :: 4;
+CSSM_ERRCODE_INVALID_INPUT_POINTER :: 5;
+CSSM_ERRCODE_INVALID_OUTPUT_POINTER :: 6;
+CSSM_ERRCODE_FUNCTION_NOT_IMPLEMENTED :: 7;
+CSSM_ERRCODE_SELF_CHECK_FAILED :: 8;
+CSSM_ERRCODE_OS_ACCESS_DENIED :: 9;
+CSSM_ERRCODE_FUNCTION_FAILED :: 10;
+CSSM_ERRCODE_MODULE_MANIFEST_VERIFY_FAILED :: 11;
+CSSM_ERRCODE_INVALID_GUID :: 12;
+anon_enum_159 :: u32;
+CSSM_ERRCODE_OPERATION_AUTH_DENIED :: 32;
+CSSM_ERRCODE_OBJECT_USE_AUTH_DENIED :: 33;
+CSSM_ERRCODE_OBJECT_MANIP_AUTH_DENIED :: 34;
+CSSM_ERRCODE_OBJECT_ACL_NOT_SUPPORTED :: 35;
+CSSM_ERRCODE_OBJECT_ACL_REQUIRED :: 36;
+CSSM_ERRCODE_INVALID_ACCESS_CREDENTIALS :: 37;
+CSSM_ERRCODE_INVALID_ACL_BASE_CERTS :: 38;
+CSSM_ERRCODE_ACL_BASE_CERTS_NOT_SUPPORTED :: 39;
+CSSM_ERRCODE_INVALID_SAMPLE_VALUE :: 40;
+CSSM_ERRCODE_SAMPLE_VALUE_NOT_SUPPORTED :: 41;
+CSSM_ERRCODE_INVALID_ACL_SUBJECT_VALUE :: 42;
+CSSM_ERRCODE_ACL_SUBJECT_TYPE_NOT_SUPPORTED :: 43;
+CSSM_ERRCODE_INVALID_ACL_CHALLENGE_CALLBACK :: 44;
+CSSM_ERRCODE_ACL_CHALLENGE_CALLBACK_FAILED :: 45;
+CSSM_ERRCODE_INVALID_ACL_ENTRY_TAG :: 46;
+CSSM_ERRCODE_ACL_ENTRY_TAG_NOT_FOUND :: 47;
+CSSM_ERRCODE_INVALID_ACL_EDIT_MODE :: 48;
+CSSM_ERRCODE_ACL_CHANGE_FAILED :: 49;
+CSSM_ERRCODE_INVALID_NEW_ACL_ENTRY :: 50;
+CSSM_ERRCODE_INVALID_NEW_ACL_OWNER :: 51;
+CSSM_ERRCODE_ACL_DELETE_FAILED :: 52;
+CSSM_ERRCODE_ACL_REPLACE_FAILED :: 53;
+CSSM_ERRCODE_ACL_ADD_FAILED :: 54;
+anon_enum_160 :: u32;
+CSSM_ERRCODE_INVALID_CONTEXT_HANDLE :: 64;
+CSSM_ERRCODE_INCOMPATIBLE_VERSION :: 65;
+CSSM_ERRCODE_INVALID_CERTGROUP_POINTER :: 66;
+CSSM_ERRCODE_INVALID_CERT_POINTER :: 67;
+CSSM_ERRCODE_INVALID_CRL_POINTER :: 68;
+CSSM_ERRCODE_INVALID_FIELD_POINTER :: 69;
+CSSM_ERRCODE_INVALID_DATA :: 70;
+CSSM_ERRCODE_CRL_ALREADY_SIGNED :: 71;
+CSSM_ERRCODE_INVALID_NUMBER_OF_FIELDS :: 72;
+CSSM_ERRCODE_VERIFICATION_FAILURE :: 73;
+CSSM_ERRCODE_INVALID_DB_HANDLE :: 74;
+CSSM_ERRCODE_PRIVILEGE_NOT_GRANTED :: 75;
+CSSM_ERRCODE_INVALID_DB_LIST :: 76;
+CSSM_ERRCODE_INVALID_DB_LIST_POINTER :: 77;
+CSSM_ERRCODE_UNKNOWN_FORMAT :: 78;
+CSSM_ERRCODE_UNKNOWN_TAG :: 79;
+CSSM_ERRCODE_INVALID_CSP_HANDLE :: 80;
+CSSM_ERRCODE_INVALID_DL_HANDLE :: 81;
+CSSM_ERRCODE_INVALID_CL_HANDLE :: 82;
+CSSM_ERRCODE_INVALID_TP_HANDLE :: 83;
+CSSM_ERRCODE_INVALID_KR_HANDLE :: 84;
+CSSM_ERRCODE_INVALID_AC_HANDLE :: 85;
+CSSM_ERRCODE_INVALID_PASSTHROUGH_ID :: 86;
+CSSM_ERRCODE_INVALID_NETWORK_ADDR :: 87;
+CSSM_ERRCODE_INVALID_CRYPTO_DATA :: 88;
+anon_enum_161 :: s32;
+CSSMERR_CSSM_INTERNAL_ERROR :: -2147418111;
+CSSMERR_CSSM_MEMORY_ERROR :: -2147418110;
+CSSMERR_CSSM_MDS_ERROR :: -2147418109;
+CSSMERR_CSSM_INVALID_POINTER :: -2147418108;
+CSSMERR_CSSM_INVALID_INPUT_POINTER :: -2147418107;
+CSSMERR_CSSM_INVALID_OUTPUT_POINTER :: -2147418106;
+CSSMERR_CSSM_FUNCTION_NOT_IMPLEMENTED :: -2147418105;
+CSSMERR_CSSM_SELF_CHECK_FAILED :: -2147418104;
+CSSMERR_CSSM_OS_ACCESS_DENIED :: -2147418103;
+CSSMERR_CSSM_FUNCTION_FAILED :: -2147418102;
+CSSMERR_CSSM_MODULE_MANIFEST_VERIFY_FAILED :: -2147418101;
+CSSMERR_CSSM_INVALID_GUID :: -2147418100;
+anon_enum_162 :: s32;
+CSSMERR_CSSM_INVALID_CONTEXT_HANDLE :: -2147418048;
+CSSMERR_CSSM_INCOMPATIBLE_VERSION :: -2147418047;
+CSSMERR_CSSM_PRIVILEGE_NOT_GRANTED :: -2147418037;
+anon_enum_163 :: s32;
+CSSM_CSSM_BASE_CSSM_ERROR :: -2147417840;
+CSSMERR_CSSM_SCOPE_NOT_SUPPORTED :: -2147417839;
+CSSMERR_CSSM_PVC_ALREADY_CONFIGURED :: -2147417838;
+CSSMERR_CSSM_INVALID_PVC :: -2147417837;
+CSSMERR_CSSM_EMM_LOAD_FAILED :: -2147417836;
+CSSMERR_CSSM_EMM_UNLOAD_FAILED :: -2147417835;
+CSSMERR_CSSM_ADDIN_LOAD_FAILED :: -2147417834;
+CSSMERR_CSSM_INVALID_KEY_HIERARCHY :: -2147417833;
+CSSMERR_CSSM_ADDIN_UNLOAD_FAILED :: -2147417832;
+CSSMERR_CSSM_LIB_REF_NOT_FOUND :: -2147417831;
+CSSMERR_CSSM_INVALID_ADDIN_FUNCTION_TABLE :: -2147417830;
+CSSMERR_CSSM_EMM_AUTHENTICATE_FAILED :: -2147417829;
+CSSMERR_CSSM_ADDIN_AUTHENTICATE_FAILED :: -2147417828;
+CSSMERR_CSSM_INVALID_SERVICE_MASK :: -2147417827;
+CSSMERR_CSSM_MODULE_NOT_LOADED :: -2147417826;
+CSSMERR_CSSM_INVALID_SUBSERVICEID :: -2147417825;
+CSSMERR_CSSM_BUFFER_TOO_SMALL :: -2147417824;
+CSSMERR_CSSM_INVALID_ATTRIBUTE :: -2147417823;
+CSSMERR_CSSM_ATTRIBUTE_NOT_IN_CONTEXT :: -2147417822;
+CSSMERR_CSSM_MODULE_MANAGER_INITIALIZE_FAIL :: -2147417821;
+CSSMERR_CSSM_MODULE_MANAGER_NOT_FOUND :: -2147417820;
+CSSMERR_CSSM_EVENT_NOTIFICATION_CALLBACK_NOT_FOUND :: -2147417819;
+anon_enum_164 :: s32;
+CSSMERR_CSP_INTERNAL_ERROR :: -2147416063;
+CSSMERR_CSP_MEMORY_ERROR :: -2147416062;
+CSSMERR_CSP_MDS_ERROR :: -2147416061;
+CSSMERR_CSP_INVALID_POINTER :: -2147416060;
+CSSMERR_CSP_INVALID_INPUT_POINTER :: -2147416059;
+CSSMERR_CSP_INVALID_OUTPUT_POINTER :: -2147416058;
+CSSMERR_CSP_FUNCTION_NOT_IMPLEMENTED :: -2147416057;
+CSSMERR_CSP_SELF_CHECK_FAILED :: -2147416056;
+CSSMERR_CSP_OS_ACCESS_DENIED :: -2147416055;
+CSSMERR_CSP_FUNCTION_FAILED :: -2147416054;
+anon_enum_165 :: s32;
+CSSMERR_CSP_OPERATION_AUTH_DENIED :: -2147416032;
+CSSMERR_CSP_OBJECT_USE_AUTH_DENIED :: -2147416031;
+CSSMERR_CSP_OBJECT_MANIP_AUTH_DENIED :: -2147416030;
+CSSMERR_CSP_OBJECT_ACL_NOT_SUPPORTED :: -2147416029;
+CSSMERR_CSP_OBJECT_ACL_REQUIRED :: -2147416028;
+CSSMERR_CSP_INVALID_ACCESS_CREDENTIALS :: -2147416027;
+CSSMERR_CSP_INVALID_ACL_BASE_CERTS :: -2147416026;
+CSSMERR_CSP_ACL_BASE_CERTS_NOT_SUPPORTED :: -2147416025;
+CSSMERR_CSP_INVALID_SAMPLE_VALUE :: -2147416024;
+CSSMERR_CSP_SAMPLE_VALUE_NOT_SUPPORTED :: -2147416023;
+CSSMERR_CSP_INVALID_ACL_SUBJECT_VALUE :: -2147416022;
+CSSMERR_CSP_ACL_SUBJECT_TYPE_NOT_SUPPORTED :: -2147416021;
+CSSMERR_CSP_INVALID_ACL_CHALLENGE_CALLBACK :: -2147416020;
+CSSMERR_CSP_ACL_CHALLENGE_CALLBACK_FAILED :: -2147416019;
+CSSMERR_CSP_INVALID_ACL_ENTRY_TAG :: -2147416018;
+CSSMERR_CSP_ACL_ENTRY_TAG_NOT_FOUND :: -2147416017;
+CSSMERR_CSP_INVALID_ACL_EDIT_MODE :: -2147416016;
+CSSMERR_CSP_ACL_CHANGE_FAILED :: -2147416015;
+CSSMERR_CSP_INVALID_NEW_ACL_ENTRY :: -2147416014;
+CSSMERR_CSP_INVALID_NEW_ACL_OWNER :: -2147416013;
+CSSMERR_CSP_ACL_DELETE_FAILED :: -2147416012;
+CSSMERR_CSP_ACL_REPLACE_FAILED :: -2147416011;
+CSSMERR_CSP_ACL_ADD_FAILED :: -2147416010;
+anon_enum_166 :: s32;
+CSSMERR_CSP_INVALID_CONTEXT_HANDLE :: -2147416000;
+CSSMERR_CSP_PRIVILEGE_NOT_GRANTED :: -2147415989;
+CSSMERR_CSP_INVALID_DATA :: -2147415994;
+CSSMERR_CSP_INVALID_PASSTHROUGH_ID :: -2147415978;
+CSSMERR_CSP_INVALID_CRYPTO_DATA :: -2147415976;
+anon_enum_167 :: s32;
+CSSM_CSP_BASE_CSP_ERROR :: -2147415808;
+CSSMERR_CSP_INPUT_LENGTH_ERROR :: -2147415807;
+CSSMERR_CSP_OUTPUT_LENGTH_ERROR :: -2147415806;
+CSSMERR_CSP_PRIVILEGE_NOT_SUPPORTED :: -2147415805;
+CSSMERR_CSP_DEVICE_ERROR :: -2147415804;
+CSSMERR_CSP_DEVICE_MEMORY_ERROR :: -2147415803;
+CSSMERR_CSP_ATTACH_HANDLE_BUSY :: -2147415802;
+CSSMERR_CSP_NOT_LOGGED_IN :: -2147415801;
+CSSMERR_CSP_INVALID_KEY :: -2147415792;
+CSSMERR_CSP_INVALID_KEY_REFERENCE :: -2147415791;
+CSSMERR_CSP_INVALID_KEY_CLASS :: -2147415790;
+CSSMERR_CSP_ALGID_MISMATCH :: -2147415789;
+CSSMERR_CSP_KEY_USAGE_INCORRECT :: -2147415788;
+CSSMERR_CSP_KEY_BLOB_TYPE_INCORRECT :: -2147415787;
+CSSMERR_CSP_KEY_HEADER_INCONSISTENT :: -2147415786;
+CSSMERR_CSP_UNSUPPORTED_KEY_FORMAT :: -2147415785;
+CSSMERR_CSP_UNSUPPORTED_KEY_SIZE :: -2147415784;
+CSSMERR_CSP_INVALID_KEY_POINTER :: -2147415783;
+CSSMERR_CSP_INVALID_KEYUSAGE_MASK :: -2147415782;
+CSSMERR_CSP_UNSUPPORTED_KEYUSAGE_MASK :: -2147415781;
+CSSMERR_CSP_INVALID_KEYATTR_MASK :: -2147415780;
+CSSMERR_CSP_UNSUPPORTED_KEYATTR_MASK :: -2147415779;
+CSSMERR_CSP_INVALID_KEY_LABEL :: -2147415778;
+CSSMERR_CSP_UNSUPPORTED_KEY_LABEL :: -2147415777;
+CSSMERR_CSP_INVALID_KEY_FORMAT :: -2147415776;
+CSSMERR_CSP_INVALID_DATA_COUNT :: -2147415768;
+CSSMERR_CSP_VECTOR_OF_BUFS_UNSUPPORTED :: -2147415767;
+CSSMERR_CSP_INVALID_INPUT_VECTOR :: -2147415766;
+CSSMERR_CSP_INVALID_OUTPUT_VECTOR :: -2147415765;
+CSSMERR_CSP_INVALID_CONTEXT :: -2147415760;
+CSSMERR_CSP_INVALID_ALGORITHM :: -2147415759;
+CSSMERR_CSP_INVALID_ATTR_KEY :: -2147415754;
+CSSMERR_CSP_MISSING_ATTR_KEY :: -2147415753;
+CSSMERR_CSP_INVALID_ATTR_INIT_VECTOR :: -2147415752;
+CSSMERR_CSP_MISSING_ATTR_INIT_VECTOR :: -2147415751;
+CSSMERR_CSP_INVALID_ATTR_SALT :: -2147415750;
+CSSMERR_CSP_MISSING_ATTR_SALT :: -2147415749;
+CSSMERR_CSP_INVALID_ATTR_PADDING :: -2147415748;
+CSSMERR_CSP_MISSING_ATTR_PADDING :: -2147415747;
+CSSMERR_CSP_INVALID_ATTR_RANDOM :: -2147415746;
+CSSMERR_CSP_MISSING_ATTR_RANDOM :: -2147415745;
+CSSMERR_CSP_INVALID_ATTR_SEED :: -2147415744;
+CSSMERR_CSP_MISSING_ATTR_SEED :: -2147415743;
+CSSMERR_CSP_INVALID_ATTR_PASSPHRASE :: -2147415742;
+CSSMERR_CSP_MISSING_ATTR_PASSPHRASE :: -2147415741;
+CSSMERR_CSP_INVALID_ATTR_KEY_LENGTH :: -2147415740;
+CSSMERR_CSP_MISSING_ATTR_KEY_LENGTH :: -2147415739;
+CSSMERR_CSP_INVALID_ATTR_BLOCK_SIZE :: -2147415738;
+CSSMERR_CSP_MISSING_ATTR_BLOCK_SIZE :: -2147415737;
+CSSMERR_CSP_INVALID_ATTR_OUTPUT_SIZE :: -2147415708;
+CSSMERR_CSP_MISSING_ATTR_OUTPUT_SIZE :: -2147415707;
+CSSMERR_CSP_INVALID_ATTR_ROUNDS :: -2147415706;
+CSSMERR_CSP_MISSING_ATTR_ROUNDS :: -2147415705;
+CSSMERR_CSP_INVALID_ATTR_ALG_PARAMS :: -2147415704;
+CSSMERR_CSP_MISSING_ATTR_ALG_PARAMS :: -2147415703;
+CSSMERR_CSP_INVALID_ATTR_LABEL :: -2147415702;
+CSSMERR_CSP_MISSING_ATTR_LABEL :: -2147415701;
+CSSMERR_CSP_INVALID_ATTR_KEY_TYPE :: -2147415700;
+CSSMERR_CSP_MISSING_ATTR_KEY_TYPE :: -2147415699;
+CSSMERR_CSP_INVALID_ATTR_MODE :: -2147415698;
+CSSMERR_CSP_MISSING_ATTR_MODE :: -2147415697;
+CSSMERR_CSP_INVALID_ATTR_EFFECTIVE_BITS :: -2147415696;
+CSSMERR_CSP_MISSING_ATTR_EFFECTIVE_BITS :: -2147415695;
+CSSMERR_CSP_INVALID_ATTR_START_DATE :: -2147415694;
+CSSMERR_CSP_MISSING_ATTR_START_DATE :: -2147415693;
+CSSMERR_CSP_INVALID_ATTR_END_DATE :: -2147415692;
+CSSMERR_CSP_MISSING_ATTR_END_DATE :: -2147415691;
+CSSMERR_CSP_INVALID_ATTR_VERSION :: -2147415690;
+CSSMERR_CSP_MISSING_ATTR_VERSION :: -2147415689;
+CSSMERR_CSP_INVALID_ATTR_PRIME :: -2147415688;
+CSSMERR_CSP_MISSING_ATTR_PRIME :: -2147415687;
+CSSMERR_CSP_INVALID_ATTR_BASE :: -2147415686;
+CSSMERR_CSP_MISSING_ATTR_BASE :: -2147415685;
+CSSMERR_CSP_INVALID_ATTR_SUBPRIME :: -2147415684;
+CSSMERR_CSP_MISSING_ATTR_SUBPRIME :: -2147415683;
+CSSMERR_CSP_INVALID_ATTR_ITERATION_COUNT :: -2147415682;
+CSSMERR_CSP_MISSING_ATTR_ITERATION_COUNT :: -2147415681;
+CSSMERR_CSP_INVALID_ATTR_DL_DB_HANDLE :: -2147415680;
+CSSMERR_CSP_MISSING_ATTR_DL_DB_HANDLE :: -2147415679;
+CSSMERR_CSP_INVALID_ATTR_ACCESS_CREDENTIALS :: -2147415678;
+CSSMERR_CSP_MISSING_ATTR_ACCESS_CREDENTIALS :: -2147415677;
+CSSMERR_CSP_INVALID_ATTR_PUBLIC_KEY_FORMAT :: -2147415676;
+CSSMERR_CSP_MISSING_ATTR_PUBLIC_KEY_FORMAT :: -2147415675;
+CSSMERR_CSP_INVALID_ATTR_PRIVATE_KEY_FORMAT :: -2147415674;
+CSSMERR_CSP_MISSING_ATTR_PRIVATE_KEY_FORMAT :: -2147415673;
+CSSMERR_CSP_INVALID_ATTR_SYMMETRIC_KEY_FORMAT :: -2147415672;
+CSSMERR_CSP_MISSING_ATTR_SYMMETRIC_KEY_FORMAT :: -2147415671;
+CSSMERR_CSP_INVALID_ATTR_WRAPPED_KEY_FORMAT :: -2147415670;
+CSSMERR_CSP_MISSING_ATTR_WRAPPED_KEY_FORMAT :: -2147415669;
+CSSMERR_CSP_STAGED_OPERATION_IN_PROGRESS :: -2147415736;
+CSSMERR_CSP_STAGED_OPERATION_NOT_STARTED :: -2147415735;
+CSSMERR_CSP_VERIFY_FAILED :: -2147415734;
+CSSMERR_CSP_INVALID_SIGNATURE :: -2147415733;
+CSSMERR_CSP_QUERY_SIZE_UNKNOWN :: -2147415732;
+CSSMERR_CSP_BLOCK_SIZE_MISMATCH :: -2147415731;
+CSSMERR_CSP_PRIVATE_KEY_NOT_FOUND :: -2147415730;
+CSSMERR_CSP_PUBLIC_KEY_INCONSISTENT :: -2147415729;
+CSSMERR_CSP_DEVICE_VERIFY_FAILED :: -2147415728;
+CSSMERR_CSP_INVALID_LOGIN_NAME :: -2147415727;
+CSSMERR_CSP_ALREADY_LOGGED_IN :: -2147415726;
+CSSMERR_CSP_PRIVATE_KEY_ALREADY_EXISTS :: -2147415725;
+CSSMERR_CSP_KEY_LABEL_ALREADY_EXISTS :: -2147415724;
+CSSMERR_CSP_INVALID_DIGEST_ALGORITHM :: -2147415723;
+CSSMERR_CSP_CRYPTO_DATA_CALLBACK_FAILED :: -2147415722;
+anon_enum_168 :: s32;
+CSSMERR_TP_INTERNAL_ERROR :: -2147409919;
+CSSMERR_TP_MEMORY_ERROR :: -2147409918;
+CSSMERR_TP_MDS_ERROR :: -2147409917;
+CSSMERR_TP_INVALID_POINTER :: -2147409916;
+CSSMERR_TP_INVALID_INPUT_POINTER :: -2147409915;
+CSSMERR_TP_INVALID_OUTPUT_POINTER :: -2147409914;
+CSSMERR_TP_FUNCTION_NOT_IMPLEMENTED :: -2147409913;
+CSSMERR_TP_SELF_CHECK_FAILED :: -2147409912;
+CSSMERR_TP_OS_ACCESS_DENIED :: -2147409911;
+CSSMERR_TP_FUNCTION_FAILED :: -2147409910;
+CSSMERR_TP_INVALID_CONTEXT_HANDLE :: -2147409856;
+CSSMERR_TP_INVALID_DATA :: -2147409850;
+CSSMERR_TP_INVALID_DB_LIST :: -2147409844;
+CSSMERR_TP_INVALID_CERTGROUP_POINTER :: -2147409854;
+CSSMERR_TP_INVALID_CERT_POINTER :: -2147409853;
+CSSMERR_TP_INVALID_CRL_POINTER :: -2147409852;
+CSSMERR_TP_INVALID_FIELD_POINTER :: -2147409851;
+CSSMERR_TP_INVALID_NETWORK_ADDR :: -2147409833;
+CSSMERR_TP_CRL_ALREADY_SIGNED :: -2147409849;
+CSSMERR_TP_INVALID_NUMBER_OF_FIELDS :: -2147409848;
+CSSMERR_TP_VERIFICATION_FAILURE :: -2147409847;
+CSSMERR_TP_INVALID_DB_HANDLE :: -2147409846;
+CSSMERR_TP_UNKNOWN_FORMAT :: -2147409842;
+CSSMERR_TP_UNKNOWN_TAG :: -2147409841;
+CSSMERR_TP_INVALID_PASSTHROUGH_ID :: -2147409834;
+CSSMERR_TP_INVALID_CSP_HANDLE :: -2147409840;
+CSSMERR_TP_INVALID_DL_HANDLE :: -2147409839;
+CSSMERR_TP_INVALID_CL_HANDLE :: -2147409838;
+CSSMERR_TP_INVALID_DB_LIST_POINTER :: -2147409843;
+anon_enum_169 :: s32;
+CSSM_TP_BASE_TP_ERROR :: -2147409664;
+CSSMERR_TP_INVALID_CALLERAUTH_CONTEXT_POINTER :: -2147409663;
+CSSMERR_TP_INVALID_IDENTIFIER_POINTER :: -2147409662;
+CSSMERR_TP_INVALID_KEYCACHE_HANDLE :: -2147409661;
+CSSMERR_TP_INVALID_CERTGROUP :: -2147409660;
+CSSMERR_TP_INVALID_CRLGROUP :: -2147409659;
+CSSMERR_TP_INVALID_CRLGROUP_POINTER :: -2147409658;
+CSSMERR_TP_AUTHENTICATION_FAILED :: -2147409657;
+CSSMERR_TP_CERTGROUP_INCOMPLETE :: -2147409656;
+CSSMERR_TP_CERTIFICATE_CANT_OPERATE :: -2147409655;
+CSSMERR_TP_CERT_EXPIRED :: -2147409654;
+CSSMERR_TP_CERT_NOT_VALID_YET :: -2147409653;
+CSSMERR_TP_CERT_REVOKED :: -2147409652;
+CSSMERR_TP_CERT_SUSPENDED :: -2147409651;
+CSSMERR_TP_INSUFFICIENT_CREDENTIALS :: -2147409650;
+CSSMERR_TP_INVALID_ACTION :: -2147409649;
+CSSMERR_TP_INVALID_ACTION_DATA :: -2147409648;
+CSSMERR_TP_INVALID_ANCHOR_CERT :: -2147409646;
+CSSMERR_TP_INVALID_AUTHORITY :: -2147409645;
+CSSMERR_TP_VERIFY_ACTION_FAILED :: -2147409644;
+CSSMERR_TP_INVALID_CERTIFICATE :: -2147409643;
+CSSMERR_TP_INVALID_CERT_AUTHORITY :: -2147409642;
+CSSMERR_TP_INVALID_CRL_AUTHORITY :: -2147409641;
+CSSMERR_TP_INVALID_CRL_ENCODING :: -2147409640;
+CSSMERR_TP_INVALID_CRL_TYPE :: -2147409639;
+CSSMERR_TP_INVALID_CRL :: -2147409638;
+CSSMERR_TP_INVALID_FORM_TYPE :: -2147409637;
+CSSMERR_TP_INVALID_ID :: -2147409636;
+CSSMERR_TP_INVALID_IDENTIFIER :: -2147409635;
+CSSMERR_TP_INVALID_INDEX :: -2147409634;
+CSSMERR_TP_INVALID_NAME :: -2147409633;
+CSSMERR_TP_INVALID_POLICY_IDENTIFIERS :: -2147409632;
+CSSMERR_TP_INVALID_TIMESTRING :: -2147409631;
+CSSMERR_TP_INVALID_REASON :: -2147409630;
+CSSMERR_TP_INVALID_REQUEST_INPUTS :: -2147409629;
+CSSMERR_TP_INVALID_RESPONSE_VECTOR :: -2147409628;
+CSSMERR_TP_INVALID_SIGNATURE :: -2147409627;
+CSSMERR_TP_INVALID_STOP_ON_POLICY :: -2147409626;
+CSSMERR_TP_INVALID_CALLBACK :: -2147409625;
+CSSMERR_TP_INVALID_TUPLE :: -2147409624;
+CSSMERR_TP_NOT_SIGNER :: -2147409623;
+CSSMERR_TP_NOT_TRUSTED :: -2147409622;
+CSSMERR_TP_NO_DEFAULT_AUTHORITY :: -2147409621;
+CSSMERR_TP_REJECTED_FORM :: -2147409620;
+CSSMERR_TP_REQUEST_LOST :: -2147409619;
+CSSMERR_TP_REQUEST_REJECTED :: -2147409618;
+CSSMERR_TP_UNSUPPORTED_ADDR_TYPE :: -2147409617;
+CSSMERR_TP_UNSUPPORTED_SERVICE :: -2147409616;
+CSSMERR_TP_INVALID_TUPLEGROUP_POINTER :: -2147409615;
+CSSMERR_TP_INVALID_TUPLEGROUP :: -2147409614;
+anon_enum_170 :: s32;
+CSSMERR_AC_INTERNAL_ERROR :: -2147405823;
+CSSMERR_AC_MEMORY_ERROR :: -2147405822;
+CSSMERR_AC_MDS_ERROR :: -2147405821;
+CSSMERR_AC_INVALID_POINTER :: -2147405820;
+CSSMERR_AC_INVALID_INPUT_POINTER :: -2147405819;
+CSSMERR_AC_INVALID_OUTPUT_POINTER :: -2147405818;
+CSSMERR_AC_FUNCTION_NOT_IMPLEMENTED :: -2147405817;
+CSSMERR_AC_SELF_CHECK_FAILED :: -2147405816;
+CSSMERR_AC_OS_ACCESS_DENIED :: -2147405815;
+CSSMERR_AC_FUNCTION_FAILED :: -2147405814;
+CSSMERR_AC_INVALID_CONTEXT_HANDLE :: -2147405760;
+CSSMERR_AC_INVALID_DATA :: -2147405754;
+CSSMERR_AC_INVALID_DB_LIST :: -2147405748;
+CSSMERR_AC_INVALID_PASSTHROUGH_ID :: -2147405738;
+CSSMERR_AC_INVALID_DL_HANDLE :: -2147405743;
+CSSMERR_AC_INVALID_CL_HANDLE :: -2147405742;
+CSSMERR_AC_INVALID_TP_HANDLE :: -2147405741;
+CSSMERR_AC_INVALID_DB_HANDLE :: -2147405750;
+CSSMERR_AC_INVALID_DB_LIST_POINTER :: -2147405747;
+anon_enum_171 :: s32;
+CSSM_AC_BASE_AC_ERROR :: -2147405568;
+CSSMERR_AC_INVALID_BASE_ACLS :: -2147405567;
+CSSMERR_AC_INVALID_TUPLE_CREDENTIALS :: -2147405566;
+CSSMERR_AC_INVALID_ENCODING :: -2147405565;
+CSSMERR_AC_INVALID_VALIDITY_PERIOD :: -2147405564;
+CSSMERR_AC_INVALID_REQUESTOR :: -2147405563;
+CSSMERR_AC_INVALID_REQUEST_DESCRIPTOR :: -2147405562;
+anon_enum_172 :: s32;
+CSSMERR_CL_INTERNAL_ERROR :: -2147411967;
+CSSMERR_CL_MEMORY_ERROR :: -2147411966;
+CSSMERR_CL_MDS_ERROR :: -2147411965;
+CSSMERR_CL_INVALID_POINTER :: -2147411964;
+CSSMERR_CL_INVALID_INPUT_POINTER :: -2147411963;
+CSSMERR_CL_INVALID_OUTPUT_POINTER :: -2147411962;
+CSSMERR_CL_FUNCTION_NOT_IMPLEMENTED :: -2147411961;
+CSSMERR_CL_SELF_CHECK_FAILED :: -2147411960;
+CSSMERR_CL_OS_ACCESS_DENIED :: -2147411959;
+CSSMERR_CL_FUNCTION_FAILED :: -2147411958;
+CSSMERR_CL_INVALID_CONTEXT_HANDLE :: -2147411904;
+CSSMERR_CL_INVALID_CERTGROUP_POINTER :: -2147411902;
+CSSMERR_CL_INVALID_CERT_POINTER :: -2147411901;
+CSSMERR_CL_INVALID_CRL_POINTER :: -2147411900;
+CSSMERR_CL_INVALID_FIELD_POINTER :: -2147411899;
+CSSMERR_CL_INVALID_DATA :: -2147411898;
+CSSMERR_CL_CRL_ALREADY_SIGNED :: -2147411897;
+CSSMERR_CL_INVALID_NUMBER_OF_FIELDS :: -2147411896;
+CSSMERR_CL_VERIFICATION_FAILURE :: -2147411895;
+CSSMERR_CL_UNKNOWN_FORMAT :: -2147411890;
+CSSMERR_CL_UNKNOWN_TAG :: -2147411889;
+CSSMERR_CL_INVALID_PASSTHROUGH_ID :: -2147411882;
+anon_enum_173 :: s32;
+CSSM_CL_BASE_CL_ERROR :: -2147411712;
+CSSMERR_CL_INVALID_BUNDLE_POINTER :: -2147411711;
+CSSMERR_CL_INVALID_CACHE_HANDLE :: -2147411710;
+CSSMERR_CL_INVALID_RESULTS_HANDLE :: -2147411709;
+CSSMERR_CL_INVALID_BUNDLE_INFO :: -2147411708;
+CSSMERR_CL_INVALID_CRL_INDEX :: -2147411707;
+CSSMERR_CL_INVALID_SCOPE :: -2147411706;
+CSSMERR_CL_NO_FIELD_VALUES :: -2147411705;
+CSSMERR_CL_SCOPE_NOT_SUPPORTED :: -2147411704;
+anon_enum_174 :: s32;
+CSSMERR_DL_INTERNAL_ERROR :: -2147414015;
+CSSMERR_DL_MEMORY_ERROR :: -2147414014;
+CSSMERR_DL_MDS_ERROR :: -2147414013;
+CSSMERR_DL_INVALID_POINTER :: -2147414012;
+CSSMERR_DL_INVALID_INPUT_POINTER :: -2147414011;
+CSSMERR_DL_INVALID_OUTPUT_POINTER :: -2147414010;
+CSSMERR_DL_FUNCTION_NOT_IMPLEMENTED :: -2147414009;
+CSSMERR_DL_SELF_CHECK_FAILED :: -2147414008;
+CSSMERR_DL_OS_ACCESS_DENIED :: -2147414007;
+CSSMERR_DL_FUNCTION_FAILED :: -2147414006;
+CSSMERR_DL_INVALID_CSP_HANDLE :: -2147413936;
+CSSMERR_DL_INVALID_DL_HANDLE :: -2147413935;
+CSSMERR_DL_INVALID_CL_HANDLE :: -2147413934;
+CSSMERR_DL_INVALID_DB_LIST_POINTER :: -2147413939;
+anon_enum_175 :: s32;
+CSSMERR_DL_OPERATION_AUTH_DENIED :: -2147413984;
+CSSMERR_DL_OBJECT_USE_AUTH_DENIED :: -2147413983;
+CSSMERR_DL_OBJECT_MANIP_AUTH_DENIED :: -2147413982;
+CSSMERR_DL_OBJECT_ACL_NOT_SUPPORTED :: -2147413981;
+CSSMERR_DL_OBJECT_ACL_REQUIRED :: -2147413980;
+CSSMERR_DL_INVALID_ACCESS_CREDENTIALS :: -2147413979;
+CSSMERR_DL_INVALID_ACL_BASE_CERTS :: -2147413978;
+CSSMERR_DL_ACL_BASE_CERTS_NOT_SUPPORTED :: -2147413977;
+CSSMERR_DL_INVALID_SAMPLE_VALUE :: -2147413976;
+CSSMERR_DL_SAMPLE_VALUE_NOT_SUPPORTED :: -2147413975;
+CSSMERR_DL_INVALID_ACL_SUBJECT_VALUE :: -2147413974;
+CSSMERR_DL_ACL_SUBJECT_TYPE_NOT_SUPPORTED :: -2147413973;
+CSSMERR_DL_INVALID_ACL_CHALLENGE_CALLBACK :: -2147413972;
+CSSMERR_DL_ACL_CHALLENGE_CALLBACK_FAILED :: -2147413971;
+CSSMERR_DL_INVALID_ACL_ENTRY_TAG :: -2147413970;
+CSSMERR_DL_ACL_ENTRY_TAG_NOT_FOUND :: -2147413969;
+CSSMERR_DL_INVALID_ACL_EDIT_MODE :: -2147413968;
+CSSMERR_DL_ACL_CHANGE_FAILED :: -2147413967;
+CSSMERR_DL_INVALID_NEW_ACL_ENTRY :: -2147413966;
+CSSMERR_DL_INVALID_NEW_ACL_OWNER :: -2147413965;
+CSSMERR_DL_ACL_DELETE_FAILED :: -2147413964;
+CSSMERR_DL_ACL_REPLACE_FAILED :: -2147413963;
+CSSMERR_DL_ACL_ADD_FAILED :: -2147413962;
+anon_enum_176 :: s32;
+CSSMERR_DL_INVALID_DB_HANDLE :: -2147413942;
+CSSMERR_DL_INVALID_PASSTHROUGH_ID :: -2147413930;
+CSSMERR_DL_INVALID_NETWORK_ADDR :: -2147413929;
+anon_enum_177 :: s32;
+CSSM_DL_BASE_DL_ERROR :: -2147413760;
+CSSMERR_DL_DATABASE_CORRUPT :: -2147413759;
+CSSMERR_DL_INVALID_RECORD_INDEX :: -2147413752;
+CSSMERR_DL_INVALID_RECORDTYPE :: -2147413751;
+CSSMERR_DL_INVALID_FIELD_NAME :: -2147413750;
+CSSMERR_DL_UNSUPPORTED_FIELD_FORMAT :: -2147413749;
+CSSMERR_DL_UNSUPPORTED_INDEX_INFO :: -2147413748;
+CSSMERR_DL_UNSUPPORTED_LOCALITY :: -2147413747;
+CSSMERR_DL_UNSUPPORTED_NUM_ATTRIBUTES :: -2147413746;
+CSSMERR_DL_UNSUPPORTED_NUM_INDEXES :: -2147413745;
+CSSMERR_DL_UNSUPPORTED_NUM_RECORDTYPES :: -2147413744;
+CSSMERR_DL_UNSUPPORTED_RECORDTYPE :: -2147413743;
+CSSMERR_DL_FIELD_SPECIFIED_MULTIPLE :: -2147413742;
+CSSMERR_DL_INCOMPATIBLE_FIELD_FORMAT :: -2147413741;
+CSSMERR_DL_INVALID_PARSING_MODULE :: -2147413740;
+CSSMERR_DL_INVALID_DB_NAME :: -2147413738;
+CSSMERR_DL_DATASTORE_DOESNOT_EXIST :: -2147413737;
+CSSMERR_DL_DATASTORE_ALREADY_EXISTS :: -2147413736;
+CSSMERR_DL_DB_LOCKED :: -2147413735;
+CSSMERR_DL_DATASTORE_IS_OPEN :: -2147413734;
+CSSMERR_DL_RECORD_NOT_FOUND :: -2147413733;
+CSSMERR_DL_MISSING_VALUE :: -2147413732;
+CSSMERR_DL_UNSUPPORTED_QUERY :: -2147413731;
+CSSMERR_DL_UNSUPPORTED_QUERY_LIMITS :: -2147413730;
+CSSMERR_DL_UNSUPPORTED_NUM_SELECTION_PREDS :: -2147413729;
+CSSMERR_DL_UNSUPPORTED_OPERATOR :: -2147413727;
+CSSMERR_DL_INVALID_RESULTS_HANDLE :: -2147413726;
+CSSMERR_DL_INVALID_DB_LOCATION :: -2147413725;
+CSSMERR_DL_INVALID_ACCESS_REQUEST :: -2147413724;
+CSSMERR_DL_INVALID_INDEX_INFO :: -2147413723;
+CSSMERR_DL_INVALID_SELECTION_TAG :: -2147413722;
+CSSMERR_DL_INVALID_NEW_OWNER :: -2147413721;
+CSSMERR_DL_INVALID_RECORD_UID :: -2147413720;
+CSSMERR_DL_INVALID_UNIQUE_INDEX_DATA :: -2147413719;
+CSSMERR_DL_INVALID_MODIFY_MODE :: -2147413718;
+CSSMERR_DL_INVALID_OPEN_PARAMETERS :: -2147413717;
+CSSMERR_DL_RECORD_MODIFIED :: -2147413716;
+CSSMERR_DL_ENDOFDATA :: -2147413715;
+CSSMERR_DL_INVALID_QUERY :: -2147413714;
+CSSMERR_DL_INVALID_VALUE :: -2147413713;
+CSSMERR_DL_MULTIPLE_VALUES_UNSUPPORTED :: -2147413712;
+CSSMERR_DL_STALE_UNIQUE_RECORD :: -2147413711;
+__CE_GeneralNameType :: u32;
+GNT_OtherName :: 0;
+GNT_RFC822Name :: 1;
+GNT_DNSName :: 2;
+GNT_X400Address :: 3;
+GNT_DirectoryName :: 4;
+GNT_EdiPartyName :: 5;
+GNT_URI :: 6;
+GNT_IPAddress :: 7;
+GNT_RegisteredID :: 8;
+CE_GeneralNameType :: __CE_GeneralNameType;
+
+__CE_OtherName :: struct {
+    typeId: SecAsn1Oid #align 8;
+    value: SecAsn1Item;
+}
+
+CE_OtherName :: __CE_OtherName;
+
+__CE_GeneralName :: struct {
+    nameType: CE_GeneralNameType #align 8;
+    berEncoded: CSSM_BOOL;
+    name: SecAsn1Item;
+}
+
+CE_GeneralName :: __CE_GeneralName;
+
+__CE_GeneralNames :: struct {
+    numNames: uint32 #align 8;
+    generalName: *CE_GeneralName;
+}
+
+CE_GeneralNames :: __CE_GeneralNames;
+
+__CE_AuthorityKeyID :: struct {
+    keyIdentifierPresent: CSSM_BOOL #align 8;
+    keyIdentifier: SecAsn1Item;
+    generalNamesPresent: CSSM_BOOL;
+    generalNames: *CE_GeneralNames;
+    serialNumberPresent: CSSM_BOOL;
+    serialNumber: SecAsn1Item;
+}
+
+CE_AuthorityKeyID :: __CE_AuthorityKeyID;
+CE_SubjectKeyID :: SecAsn1Item;
+CE_KeyUsage :: uint16;
+CE_CrlReason :: uint32;
+
+__CE_ExtendedKeyUsage :: struct {
+    numPurposes: uint32 #align 8;
+    purposes: CSSM_OID_PTR;
+}
+
+CE_ExtendedKeyUsage :: __CE_ExtendedKeyUsage;
+
+__CE_BasicConstraints :: struct {
+    cA: CSSM_BOOL #align 4;
+    pathLenConstraintPresent: CSSM_BOOL;
+    pathLenConstraint: uint32;
+}
+
+CE_BasicConstraints :: __CE_BasicConstraints;
+
+__CE_PolicyQualifierInfo :: struct {
+    policyQualifierId: SecAsn1Oid #align 8;
+    qualifier: SecAsn1Item;
+}
+
+CE_PolicyQualifierInfo :: __CE_PolicyQualifierInfo;
+
+__CE_PolicyInformation :: struct {
+    certPolicyId: SecAsn1Oid #align 8;
+    numPolicyQualifiers: uint32;
+    policyQualifiers: *CE_PolicyQualifierInfo;
+}
+
+CE_PolicyInformation :: __CE_PolicyInformation;
+
+__CE_CertPolicies :: struct {
+    numPolicies: uint32 #align 8;
+    policies: *CE_PolicyInformation;
+}
+
+CE_CertPolicies :: __CE_CertPolicies;
+CE_NetscapeCertType :: uint16;
+CE_CrlDistReasonFlags :: uint8;
+__CE_CrlDistributionPointNameType :: u32;
+CE_CDNT_FullName :: 0;
+CE_CDNT_NameRelativeToCrlIssuer :: 1;
+CE_CrlDistributionPointNameType :: __CE_CrlDistributionPointNameType;
+
+__CE_DistributionPointName :: struct {
+    nameType: CE_CrlDistributionPointNameType #align 8;
+    dpn: union {
+        fullName: *CE_GeneralNames #align 8;
+        rdn: CSSM_X509_RDN_PTR;
+    };
+}
+
+CE_DistributionPointName :: __CE_DistributionPointName;
+
+__CE_CRLDistributionPoint :: struct {
+    distPointName: *CE_DistributionPointName #align 8;
+    reasonsPresent: CSSM_BOOL;
+    reasons: CE_CrlDistReasonFlags;
+    crlIssuer: *CE_GeneralNames;
+}
+
+CE_CRLDistributionPoint :: __CE_CRLDistributionPoint;
+
+__CE_CRLDistPointsSyntax :: struct {
+    numDistPoints: uint32 #align 8;
+    distPoints: *CE_CRLDistributionPoint;
+}
+
+CE_CRLDistPointsSyntax :: __CE_CRLDistPointsSyntax;
+
+__CE_AccessDescription :: struct {
+    accessMethod: SecAsn1Oid #align 8;
+    accessLocation: CE_GeneralName;
+}
+
+CE_AccessDescription :: __CE_AccessDescription;
+
+__CE_AuthorityInfoAccess :: struct {
+    numAccessDescriptions: uint32 #align 8;
+    accessDescriptions: *CE_AccessDescription;
+}
+
+CE_AuthorityInfoAccess :: __CE_AuthorityInfoAccess;
+CE_NameRegistrationAuthorities :: CE_GeneralNames;
+
+__CE_SemanticsInformation :: struct {
+    semanticsIdentifier: *SecAsn1Oid #align 8;
+    nameRegistrationAuthorities: *CE_NameRegistrationAuthorities;
+}
+
+CE_SemanticsInformation :: __CE_SemanticsInformation;
+
+__CE_QC_Statement :: struct {
+    statementId: SecAsn1Oid #align 8;
+    semanticsInfo: *CE_SemanticsInformation;
+    otherInfo: *SecAsn1Item;
+}
+
+CE_QC_Statement :: __CE_QC_Statement;
+
+__CE_QC_Statements :: struct {
+    numQCStatements: uint32 #align 8;
+    qcStatements: *CE_QC_Statement;
+}
+
+CE_QC_Statements :: __CE_QC_Statements;
+CE_CrlNumber :: uint32;
+CE_DeltaCrl :: uint32;
+
+__CE_IssuingDistributionPoint :: struct {
+    distPointName: *CE_DistributionPointName #align 8;
+    onlyUserCertsPresent: CSSM_BOOL;
+    onlyUserCerts: CSSM_BOOL;
+    onlyCACertsPresent: CSSM_BOOL;
+    onlyCACerts: CSSM_BOOL;
+    onlySomeReasonsPresent: CSSM_BOOL;
+    onlySomeReasons: CE_CrlDistReasonFlags;
+    indirectCrlPresent: CSSM_BOOL;
+    indirectCrl: CSSM_BOOL;
+}
+
+CE_IssuingDistributionPoint :: __CE_IssuingDistributionPoint;
+
+__CE_GeneralSubtree :: struct {
+    base: *CE_GeneralNames #align 8;
+    minimum: uint32;
+    maximumPresent: CSSM_BOOL;
+    maximum: uint32;
+}
+
+CE_GeneralSubtree :: __CE_GeneralSubtree;
+
+__CE_GeneralSubtrees :: struct {
+    numSubtrees: uint32 #align 8;
+    subtrees: *CE_GeneralSubtree;
+}
+
+CE_GeneralSubtrees :: __CE_GeneralSubtrees;
+
+__CE_NameConstraints :: struct {
+    permitted: *CE_GeneralSubtrees #align 8;
+    excluded: *CE_GeneralSubtrees;
+}
+
+CE_NameConstraints :: __CE_NameConstraints;
+
+__CE_PolicyMapping :: struct {
+    issuerDomainPolicy: SecAsn1Oid #align 8;
+    subjectDomainPolicy: SecAsn1Oid;
+}
+
+CE_PolicyMapping :: __CE_PolicyMapping;
+
+__CE_PolicyMappings :: struct {
+    numPolicyMappings: uint32 #align 8;
+    policyMappings: *CE_PolicyMapping;
+}
+
+CE_PolicyMappings :: __CE_PolicyMappings;
+
+__CE_PolicyConstraints :: struct {
+    requireExplicitPolicyPresent: CSSM_BOOL #align 4;
+    requireExplicitPolicy: uint32;
+    inhibitPolicyMappingPresent: CSSM_BOOL;
+    inhibitPolicyMapping: uint32;
+}
+
+CE_PolicyConstraints :: __CE_PolicyConstraints;
+CE_InhibitAnyPolicy :: uint32;
+__CE_DataType :: u32;
+DT_AuthorityKeyID :: 0;
+DT_SubjectKeyID :: 1;
+DT_KeyUsage :: 2;
+DT_SubjectAltName :: 3;
+DT_IssuerAltName :: 4;
+DT_ExtendedKeyUsage :: 5;
+DT_BasicConstraints :: 6;
+DT_CertPolicies :: 7;
+DT_NetscapeCertType :: 8;
+DT_CrlNumber :: 9;
+DT_DeltaCrl :: 10;
+DT_CrlReason :: 11;
+DT_CrlDistributionPoints :: 12;
+DT_IssuingDistributionPoint :: 13;
+DT_AuthorityInfoAccess :: 14;
+DT_Other :: 15;
+DT_QC_Statements :: 16;
+DT_NameConstraints :: 17;
+DT_PolicyMappings :: 18;
+DT_PolicyConstraints :: 19;
+DT_InhibitAnyPolicy :: 20;
+CE_DataType :: __CE_DataType;
+
+CE_Data :: union {
+    authorityKeyID: CE_AuthorityKeyID #align 8;
+    subjectKeyID: CE_SubjectKeyID;
+    keyUsage: CE_KeyUsage;
+    subjectAltName: CE_GeneralNames;
+    issuerAltName: CE_GeneralNames;
+    extendedKeyUsage: CE_ExtendedKeyUsage;
+    basicConstraints: CE_BasicConstraints;
+    certPolicies: CE_CertPolicies;
+    netscapeCertType: CE_NetscapeCertType;
+    crlNumber: CE_CrlNumber;
+    deltaCrl: CE_DeltaCrl;
+    crlReason: CE_CrlReason;
+    crlDistPoints: CE_CRLDistPointsSyntax;
+    issuingDistPoint: CE_IssuingDistributionPoint;
+    authorityInfoAccess: CE_AuthorityInfoAccess;
+    qualifiedCertStatements: CE_QC_Statements;
+    nameConstraints: CE_NameConstraints;
+    policyMappings: CE_PolicyMappings;
+    policyConstraints: CE_PolicyConstraints;
+    inhibitAnyPolicy: CE_InhibitAnyPolicy;
+    rawData: SecAsn1Item;
+}
+
+__CE_DataAndType :: struct {
+    type: CE_DataType #align 8;
+    extension: CE_Data;
+    critical: CSSM_BOOL;
+}
+
+CE_DataAndType :: __CE_DataAndType;
+gGuidCssm: CSSM_GUID #elsewhere CoreServices;
+gGuidAppleFileDL: CSSM_GUID #elsewhere CoreServices;
+gGuidAppleCSP: CSSM_GUID #elsewhere CoreServices;
+gGuidAppleCSPDL: CSSM_GUID #elsewhere CoreServices;
+gGuidAppleX509CL: CSSM_GUID #elsewhere CoreServices;
+gGuidAppleX509TP: CSSM_GUID #elsewhere CoreServices;
+gGuidAppleLDAPDL: CSSM_GUID #elsewhere CoreServices;
+gGuidAppleDotMacTP: CSSM_GUID #elsewhere CoreServices;
+gGuidAppleSdCSPDL: CSSM_GUID #elsewhere CoreServices;
+gGuidAppleDotMacDL: CSSM_GUID #elsewhere CoreServices;
+anon_enum_178 :: u32;
+CSSM_WORDID_KEYCHAIN_PROMPT :: 65536;
+CSSM_WORDID_KEYCHAIN_LOCK :: 65537;
+CSSM_WORDID_KEYCHAIN_CHANGE_LOCK :: 65538;
+CSSM_WORDID_PROCESS :: 65539;
+CSSM_WORDID__RESERVED_1 :: 65540;
+CSSM_WORDID_SYMMETRIC_KEY :: 65541;
+CSSM_WORDID_SYSTEM :: 65542;
+CSSM_WORDID_KEY :: 65543;
+CSSM_WORDID_PIN :: 65544;
+CSSM_WORDID_PREAUTH :: 65545;
+CSSM_WORDID_PREAUTH_SOURCE :: 65546;
+CSSM_WORDID_ASYMMETRIC_KEY :: 65547;
+CSSM_WORDID_PARTITION :: 65548;
+CSSM_WORDID_KEYBAG_KEY :: 65549;
+CSSM_WORDID__FIRST_UNUSED :: 65550;
+anon_enum_179 :: u32;
+CSSM_ACL_SUBJECT_TYPE_KEYCHAIN_PROMPT :: 65536;
+CSSM_ACL_SUBJECT_TYPE_PROCESS :: 65539;
+CSSM_ACL_SUBJECT_TYPE_CODE_SIGNATURE :: 116;
+CSSM_ACL_SUBJECT_TYPE_COMMENT :: 12;
+CSSM_ACL_SUBJECT_TYPE_SYMMETRIC_KEY :: 65541;
+CSSM_ACL_SUBJECT_TYPE_PREAUTH :: 65545;
+CSSM_ACL_SUBJECT_TYPE_PREAUTH_SOURCE :: 65546;
+CSSM_ACL_SUBJECT_TYPE_ASYMMETRIC_KEY :: 65547;
+CSSM_ACL_SUBJECT_TYPE_PARTITION :: 65548;
+anon_enum_180 :: u32;
+CSSM_SAMPLE_TYPE_KEYCHAIN_PROMPT :: 65536;
+CSSM_SAMPLE_TYPE_KEYCHAIN_LOCK :: 65537;
+CSSM_SAMPLE_TYPE_KEYCHAIN_CHANGE_LOCK :: 65538;
+CSSM_SAMPLE_TYPE_PROCESS :: 65539;
+CSSM_SAMPLE_TYPE_COMMENT :: 12;
+CSSM_SAMPLE_TYPE_RETRY_ID :: 85;
+CSSM_SAMPLE_TYPE_SYMMETRIC_KEY :: 65541;
+CSSM_SAMPLE_TYPE_PREAUTH :: 65545;
+CSSM_SAMPLE_TYPE_ASYMMETRIC_KEY :: 65547;
+CSSM_SAMPLE_TYPE_KEYBAG_KEY :: 65549;
+anon_enum_181 :: u32;
+CSSM_ACL_AUTHORIZATION_CHANGE_ACL :: 65536;
+CSSM_ACL_AUTHORIZATION_CHANGE_OWNER :: 65537;
+CSSM_ACL_AUTHORIZATION_PARTITION_ID :: 65538;
+CSSM_ACL_AUTHORIZATION_INTEGRITY :: 65539;
+CSSM_ACL_AUTHORIZATION_PREAUTH_BASE :: 16842752;
+CSSM_ACL_AUTHORIZATION_PREAUTH_END :: 16908288;
+anon_enum_182 :: u32;
+CSSM_ACL_CODE_SIGNATURE_INVALID :: 0;
+CSSM_ACL_CODE_SIGNATURE_OSX :: 1;
+anon_enum_183 :: u32;
+CSSM_ACL_MATCH_UID :: 1;
+CSSM_ACL_MATCH_GID :: 2;
+CSSM_ACL_MATCH_HONOR_ROOT :: 256;
+CSSM_ACL_MATCH_BITS :: 3;
+anon_enum_184 :: u32;
+CSSM_ACL_PROCESS_SELECTOR_CURRENT_VERSION :: 257;
+
+cssm_acl_process_subject_selector :: struct {
+    version: uint16 #align 4;
+    mask: uint16;
+    uid: uint32;
+    gid: uint32;
+}
+
+CSSM_ACL_PROCESS_SUBJECT_SELECTOR :: cssm_acl_process_subject_selector;
+anon_enum_185 :: u32;
+CSSM_ACL_KEYCHAIN_PROMPT_CURRENT_VERSION :: 257;
+anon_enum_186 :: u32;
+CSSM_ACL_KEYCHAIN_PROMPT_REQUIRE_PASSPHRASE :: 1;
+CSSM_ACL_KEYCHAIN_PROMPT_UNSIGNED :: 16;
+CSSM_ACL_KEYCHAIN_PROMPT_UNSIGNED_ACT :: 32;
+CSSM_ACL_KEYCHAIN_PROMPT_INVALID :: 64;
+CSSM_ACL_KEYCHAIN_PROMPT_INVALID_ACT :: 128;
+
+cssm_acl_keychain_prompt_selector :: struct {
+    version: uint16 #align 2;
+    flags: uint16;
+}
+
+CSSM_ACL_KEYCHAIN_PROMPT_SELECTOR :: cssm_acl_keychain_prompt_selector;
+CSSM_ACL_PREAUTH_TRACKING_STATE :: uint32;
+anon_enum_187 :: u32;
+CSSM_ACL_PREAUTH_TRACKING_COUNT_MASK :: 255;
+CSSM_ACL_PREAUTH_TRACKING_BLOCKED :: 0;
+CSSM_ACL_PREAUTH_TRACKING_UNKNOWN :: 1073741824;
+CSSM_ACL_PREAUTH_TRACKING_AUTHORIZED :: 2147483648;
+anon_enum_188 :: u32;
+CSSM_DB_ACCESS_RESET :: 65536;
+anon_enum_189 :: u32;
+CSSM_ALGID_APPLE_YARROW :: 2147483648;
+CSSM_ALGID_AES :: 2147483649;
+CSSM_ALGID_FEE :: 2147483650;
+CSSM_ALGID_FEE_MD5 :: 2147483651;
+CSSM_ALGID_FEE_SHA1 :: 2147483652;
+CSSM_ALGID_FEED :: 2147483653;
+CSSM_ALGID_FEEDEXP :: 2147483654;
+CSSM_ALGID_ASC :: 2147483655;
+CSSM_ALGID_SHA1HMAC_LEGACY :: 2147483656;
+CSSM_ALGID_KEYCHAIN_KEY :: 2147483657;
+CSSM_ALGID_PKCS12_PBE_ENCR :: 2147483658;
+CSSM_ALGID_PKCS12_PBE_MAC :: 2147483659;
+CSSM_ALGID_SECURE_PASSPHRASE :: 2147483660;
+CSSM_ALGID_PBE_OPENSSL_MD5 :: 2147483661;
+CSSM_ALGID_SHA256 :: 2147483662;
+CSSM_ALGID_SHA384 :: 2147483663;
+CSSM_ALGID_SHA512 :: 2147483664;
+CSSM_ALGID_ENTROPY_DEFAULT :: 2147483665;
+CSSM_ALGID_SHA224 :: 2147483666;
+CSSM_ALGID_SHA224WithRSA :: 2147483667;
+CSSM_ALGID_SHA256WithRSA :: 2147483668;
+CSSM_ALGID_SHA384WithRSA :: 2147483669;
+CSSM_ALGID_SHA512WithRSA :: 2147483670;
+CSSM_ALGID_OPENSSH1 :: 2147483671;
+CSSM_ALGID_SHA224WithECDSA :: 2147483672;
+CSSM_ALGID_SHA256WithECDSA :: 2147483673;
+CSSM_ALGID_SHA384WithECDSA :: 2147483674;
+CSSM_ALGID_SHA512WithECDSA :: 2147483675;
+CSSM_ALGID_ECDSA_SPECIFIED :: 2147483676;
+CSSM_ALGID_ECDH_X963_KDF :: 2147483677;
+CSSM_ALGID__FIRST_UNUSED :: 2147483678;
+anon_enum_190 :: u32;
+CSSM_PADDING_APPLE_SSLv2 :: 2147483648;
+anon_enum_191 :: u32;
+CSSM_KEYBLOB_RAW_FORMAT_VENDOR_DEFINED :: 2147483648;
+anon_enum_192 :: u32;
+CSSM_KEYBLOB_RAW_FORMAT_X509 :: 2147483648;
+CSSM_KEYBLOB_RAW_FORMAT_OPENSSH :: 2147483649;
+CSSM_KEYBLOB_RAW_FORMAT_OPENSSL :: 2147483650;
+CSSM_KEYBLOB_RAW_FORMAT_OPENSSH2 :: 2147483651;
+anon_enum_193 :: u32;
+CSSM_CUSTOM_COMMON_ERROR_EXTENT :: 224;
+CSSM_ERRCODE_NO_USER_INTERACTION :: 224;
+CSSM_ERRCODE_USER_CANCELED :: 225;
+CSSM_ERRCODE_SERVICE_NOT_AVAILABLE :: 226;
+CSSM_ERRCODE_INSUFFICIENT_CLIENT_IDENTIFICATION :: 227;
+CSSM_ERRCODE_DEVICE_RESET :: 228;
+CSSM_ERRCODE_DEVICE_FAILED :: 229;
+CSSM_ERRCODE_IN_DARK_WAKE :: 230;
+anon_enum_194 :: s32;
+CSSMERR_CSSM_NO_USER_INTERACTION :: -2147417888;
+CSSMERR_AC_NO_USER_INTERACTION :: -2147405600;
+CSSMERR_CSP_NO_USER_INTERACTION :: -2147415840;
+CSSMERR_CL_NO_USER_INTERACTION :: -2147411744;
+CSSMERR_DL_NO_USER_INTERACTION :: -2147413792;
+CSSMERR_TP_NO_USER_INTERACTION :: -2147409696;
+CSSMERR_CSSM_USER_CANCELED :: -2147417887;
+CSSMERR_AC_USER_CANCELED :: -2147405599;
+CSSMERR_CSP_USER_CANCELED :: -2147415839;
+CSSMERR_CL_USER_CANCELED :: -2147411743;
+CSSMERR_DL_USER_CANCELED :: -2147413791;
+CSSMERR_TP_USER_CANCELED :: -2147409695;
+CSSMERR_CSSM_SERVICE_NOT_AVAILABLE :: -2147417886;
+CSSMERR_AC_SERVICE_NOT_AVAILABLE :: -2147405598;
+CSSMERR_CSP_SERVICE_NOT_AVAILABLE :: -2147415838;
+CSSMERR_CL_SERVICE_NOT_AVAILABLE :: -2147411742;
+CSSMERR_DL_SERVICE_NOT_AVAILABLE :: -2147413790;
+CSSMERR_TP_SERVICE_NOT_AVAILABLE :: -2147409694;
+CSSMERR_CSSM_INSUFFICIENT_CLIENT_IDENTIFICATION :: -2147417885;
+CSSMERR_AC_INSUFFICIENT_CLIENT_IDENTIFICATION :: -2147405597;
+CSSMERR_CSP_INSUFFICIENT_CLIENT_IDENTIFICATION :: -2147415837;
+CSSMERR_CL_INSUFFICIENT_CLIENT_IDENTIFICATION :: -2147411741;
+CSSMERR_DL_INSUFFICIENT_CLIENT_IDENTIFICATION :: -2147413789;
+CSSMERR_TP_INSUFFICIENT_CLIENT_IDENTIFICATION :: -2147409693;
+CSSMERR_CSSM_DEVICE_RESET :: -2147417884;
+CSSMERR_AC_DEVICE_RESET :: -2147405596;
+CSSMERR_CSP_DEVICE_RESET :: -2147415836;
+CSSMERR_CL_DEVICE_RESET :: -2147411740;
+CSSMERR_DL_DEVICE_RESET :: -2147413788;
+CSSMERR_TP_DEVICE_RESET :: -2147409692;
+CSSMERR_CSSM_DEVICE_FAILED :: -2147417883;
+CSSMERR_AC_DEVICE_FAILED :: -2147405595;
+CSSMERR_CSP_DEVICE_FAILED :: -2147415835;
+CSSMERR_CL_DEVICE_FAILED :: -2147411739;
+CSSMERR_DL_DEVICE_FAILED :: -2147413787;
+CSSMERR_TP_DEVICE_FAILED :: -2147409691;
+CSSMERR_CSSM_IN_DARK_WAKE :: -2147417882;
+CSSMERR_AC_IN_DARK_WAKE :: -2147405594;
+CSSMERR_CSP_IN_DARK_WAKE :: -2147415834;
+CSSMERR_CL_IN_DARK_WAKE :: -2147411738;
+CSSMERR_DL_IN_DARK_WAKE :: -2147413786;
+CSSMERR_TP_IN_DARK_WAKE :: -2147409690;
+anon_enum_195 :: s32;
+CSSMERR_CSP_APPLE_ADD_APPLICATION_ACL_SUBJECT :: -2147415040;
+CSSMERR_CSP_APPLE_PUBLIC_KEY_INCOMPLETE :: -2147415039;
+CSSMERR_CSP_APPLE_SIGNATURE_MISMATCH :: -2147415038;
+CSSMERR_CSP_APPLE_INVALID_KEY_START_DATE :: -2147415037;
+CSSMERR_CSP_APPLE_INVALID_KEY_END_DATE :: -2147415036;
+CSSMERR_CSPDL_APPLE_DL_CONVERSION_ERROR :: -2147415035;
+CSSMERR_CSP_APPLE_SSLv2_ROLLBACK :: -2147415034;
+anon_enum_196 :: u32;
+CSSM_DL_DB_RECORD_GENERIC_PASSWORD :: 2147483648;
+CSSM_DL_DB_RECORD_INTERNET_PASSWORD :: 2147483649;
+CSSM_DL_DB_RECORD_APPLESHARE_PASSWORD :: 2147483650;
+CSSM_DL_DB_RECORD_X509_CERTIFICATE :: 2147487744;
+CSSM_DL_DB_RECORD_USER_TRUST :: 2147487745;
+CSSM_DL_DB_RECORD_X509_CRL :: 2147487746;
+CSSM_DL_DB_RECORD_UNLOCK_REFERRAL :: 2147487747;
+CSSM_DL_DB_RECORD_EXTENDED_ATTRIBUTE :: 2147487748;
+CSSM_DL_DB_RECORD_METADATA :: 2147516416;
+anon_enum_197 :: u32;
+CSSM_APPLEFILEDL_TOGGLE_AUTOCOMMIT :: 0;
+CSSM_APPLEFILEDL_COMMIT :: 1;
+CSSM_APPLEFILEDL_ROLLBACK :: 2;
+CSSM_APPLEFILEDL_TAKE_FILE_LOCK :: 3;
+CSSM_APPLEFILEDL_MAKE_BACKUP :: 4;
+CSSM_APPLEFILEDL_MAKE_COPY :: 5;
+CSSM_APPLEFILEDL_DELETE_FILE :: 6;
+anon_enum_198 :: u32;
+CSSM_APPLE_UNLOCK_TYPE_KEY_DIRECT :: 1;
+CSSM_APPLE_UNLOCK_TYPE_WRAPPED_PRIVATE :: 2;
+CSSM_APPLE_UNLOCK_TYPE_KEYBAG :: 3;
+anon_enum_199 :: s32;
+CSSMERR_APPLEDL_INVALID_OPEN_PARAMETERS :: -2147412992;
+CSSMERR_APPLEDL_DISK_FULL :: -2147412991;
+CSSMERR_APPLEDL_QUOTA_EXCEEDED :: -2147412990;
+CSSMERR_APPLEDL_FILE_TOO_BIG :: -2147412989;
+CSSMERR_APPLEDL_INVALID_DATABASE_BLOB :: -2147412988;
+CSSMERR_APPLEDL_INVALID_KEY_BLOB :: -2147412987;
+CSSMERR_APPLEDL_INCOMPATIBLE_DATABASE_BLOB :: -2147412986;
+CSSMERR_APPLEDL_INCOMPATIBLE_KEY_BLOB :: -2147412985;
+anon_enum_200 :: s32;
+CSSMERR_APPLETP_HOSTNAME_MISMATCH :: -2147408896;
+CSSMERR_APPLETP_UNKNOWN_CRITICAL_EXTEN :: -2147408895;
+CSSMERR_APPLETP_NO_BASIC_CONSTRAINTS :: -2147408894;
+CSSMERR_APPLETP_INVALID_CA :: -2147408893;
+CSSMERR_APPLETP_INVALID_AUTHORITY_ID :: -2147408892;
+CSSMERR_APPLETP_INVALID_SUBJECT_ID :: -2147408891;
+CSSMERR_APPLETP_INVALID_KEY_USAGE :: -2147408890;
+CSSMERR_APPLETP_INVALID_EXTENDED_KEY_USAGE :: -2147408889;
+CSSMERR_APPLETP_INVALID_ID_LINKAGE :: -2147408888;
+CSSMERR_APPLETP_PATH_LEN_CONSTRAINT :: -2147408887;
+CSSMERR_APPLETP_INVALID_ROOT :: -2147408886;
+CSSMERR_APPLETP_CRL_EXPIRED :: -2147408885;
+CSSMERR_APPLETP_CRL_NOT_VALID_YET :: -2147408884;
+CSSMERR_APPLETP_CRL_NOT_FOUND :: -2147408883;
+CSSMERR_APPLETP_CRL_SERVER_DOWN :: -2147408882;
+CSSMERR_APPLETP_CRL_BAD_URI :: -2147408881;
+CSSMERR_APPLETP_UNKNOWN_CERT_EXTEN :: -2147408880;
+CSSMERR_APPLETP_UNKNOWN_CRL_EXTEN :: -2147408879;
+CSSMERR_APPLETP_CRL_NOT_TRUSTED :: -2147408878;
+CSSMERR_APPLETP_CRL_INVALID_ANCHOR_CERT :: -2147408877;
+CSSMERR_APPLETP_CRL_POLICY_FAIL :: -2147408876;
+CSSMERR_APPLETP_IDP_FAIL :: -2147408875;
+CSSMERR_APPLETP_CERT_NOT_FOUND_FROM_ISSUER :: -2147408874;
+CSSMERR_APPLETP_BAD_CERT_FROM_ISSUER :: -2147408873;
+CSSMERR_APPLETP_SMIME_EMAIL_ADDRS_NOT_FOUND :: -2147408872;
+CSSMERR_APPLETP_SMIME_BAD_EXT_KEY_USE :: -2147408871;
+CSSMERR_APPLETP_SMIME_BAD_KEY_USE :: -2147408870;
+CSSMERR_APPLETP_SMIME_KEYUSAGE_NOT_CRITICAL :: -2147408869;
+CSSMERR_APPLETP_SMIME_NO_EMAIL_ADDRS :: -2147408868;
+CSSMERR_APPLETP_SMIME_SUBJ_ALT_NAME_NOT_CRIT :: -2147408867;
+CSSMERR_APPLETP_SSL_BAD_EXT_KEY_USE :: -2147408866;
+CSSMERR_APPLETP_OCSP_BAD_RESPONSE :: -2147408865;
+CSSMERR_APPLETP_OCSP_BAD_REQUEST :: -2147408864;
+CSSMERR_APPLETP_OCSP_UNAVAILABLE :: -2147408863;
+CSSMERR_APPLETP_OCSP_STATUS_UNRECOGNIZED :: -2147408862;
+CSSMERR_APPLETP_INCOMPLETE_REVOCATION_CHECK :: -2147408861;
+CSSMERR_APPLETP_NETWORK_FAILURE :: -2147408860;
+CSSMERR_APPLETP_OCSP_NOT_TRUSTED :: -2147408859;
+CSSMERR_APPLETP_OCSP_INVALID_ANCHOR_CERT :: -2147408858;
+CSSMERR_APPLETP_OCSP_SIG_ERROR :: -2147408857;
+CSSMERR_APPLETP_OCSP_NO_SIGNER :: -2147408856;
+CSSMERR_APPLETP_OCSP_RESP_MALFORMED_REQ :: -2147408855;
+CSSMERR_APPLETP_OCSP_RESP_INTERNAL_ERR :: -2147408854;
+CSSMERR_APPLETP_OCSP_RESP_TRY_LATER :: -2147408853;
+CSSMERR_APPLETP_OCSP_RESP_SIG_REQUIRED :: -2147408852;
+CSSMERR_APPLETP_OCSP_RESP_UNAUTHORIZED :: -2147408851;
+CSSMERR_APPLETP_OCSP_NONCE_MISMATCH :: -2147408850;
+CSSMERR_APPLETP_CS_BAD_CERT_CHAIN_LENGTH :: -2147408849;
+CSSMERR_APPLETP_CS_NO_BASIC_CONSTRAINTS :: -2147408848;
+CSSMERR_APPLETP_CS_BAD_PATH_LENGTH :: -2147408847;
+CSSMERR_APPLETP_CS_NO_EXTENDED_KEY_USAGE :: -2147408846;
+CSSMERR_APPLETP_CODE_SIGN_DEVELOPMENT :: -2147408845;
+CSSMERR_APPLETP_RS_BAD_CERT_CHAIN_LENGTH :: -2147408844;
+CSSMERR_APPLETP_RS_BAD_EXTENDED_KEY_USAGE :: -2147408843;
+CSSMERR_APPLETP_TRUST_SETTING_DENY :: -2147408842;
+CSSMERR_APPLETP_INVALID_EMPTY_SUBJECT :: -2147408841;
+CSSMERR_APPLETP_UNKNOWN_QUAL_CERT_STATEMENT :: -2147408840;
+CSSMERR_APPLETP_MISSING_REQUIRED_EXTENSION :: -2147408839;
+CSSMERR_APPLETP_EXT_KEYUSAGE_NOT_CRITICAL :: -2147408838;
+CSSMERR_APPLETP_IDENTIFIER_MISSING :: -2147408837;
+CSSMERR_APPLETP_CA_PIN_MISMATCH :: -2147408836;
+CSSMERR_APPLETP_LEAF_PIN_MISMATCH :: -2147408835;
+anon_enum_201 :: s32;
+CSSMERR_APPLE_DOTMAC_REQ_QUEUED :: -2147408796;
+CSSMERR_APPLE_DOTMAC_REQ_REDIRECT :: -2147408795;
+CSSMERR_APPLE_DOTMAC_REQ_SERVER_ERR :: -2147408794;
+CSSMERR_APPLE_DOTMAC_REQ_SERVER_PARAM :: -2147408793;
+CSSMERR_APPLE_DOTMAC_REQ_SERVER_AUTH :: -2147408792;
+CSSMERR_APPLE_DOTMAC_REQ_SERVER_UNIMPL :: -2147408791;
+CSSMERR_APPLE_DOTMAC_REQ_SERVER_NOT_AVAIL :: -2147408790;
+CSSMERR_APPLE_DOTMAC_REQ_SERVER_ALREADY_EXIST :: -2147408789;
+CSSMERR_APPLE_DOTMAC_REQ_SERVER_SERVICE_ERROR :: -2147408788;
+CSSMERR_APPLE_DOTMAC_REQ_IS_PENDING :: -2147408787;
+CSSMERR_APPLE_DOTMAC_NO_REQ_PENDING :: -2147408786;
+CSSMERR_APPLE_DOTMAC_CSR_VERIFY_FAIL :: -2147408785;
+CSSMERR_APPLE_DOTMAC_FAILED_CONSISTENCY_CHECK :: -2147408784;
+anon_enum_202 :: u32;
+CSSM_APPLEDL_OPEN_PARAMETERS_VERSION :: 1;
+cssm_appledl_open_parameters_mask :: u32;
+kCSSM_APPLEDL_MASK_MODE :: 1;
+
+cssm_appledl_open_parameters :: struct {
+    length: uint32 #align 4;
+    version: uint32;
+    autoCommit: CSSM_BOOL;
+    mask: uint32;
+    mode: mode_t;
+}
+
+CSSM_APPLEDL_OPEN_PARAMETERS :: cssm_appledl_open_parameters;
+CSSM_APPLEDL_OPEN_PARAMETERS_PTR :: *cssm_appledl_open_parameters;
+anon_enum_203 :: u32;
+CSSM_APPLECSPDL_DB_LOCK :: 0;
+CSSM_APPLECSPDL_DB_UNLOCK :: 1;
+CSSM_APPLECSPDL_DB_GET_SETTINGS :: 2;
+CSSM_APPLECSPDL_DB_SET_SETTINGS :: 3;
+CSSM_APPLECSPDL_DB_IS_LOCKED :: 4;
+CSSM_APPLECSPDL_DB_CHANGE_PASSWORD :: 5;
+CSSM_APPLECSPDL_DB_GET_HANDLE :: 6;
+CSSM_APPLESCPDL_CSP_GET_KEYHANDLE :: 7;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_8 :: 8;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_9 :: 9;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_10 :: 10;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_11 :: 11;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_12 :: 12;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_13 :: 13;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_14 :: 14;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_15 :: 15;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_16 :: 16;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_17 :: 17;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_18 :: 18;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_19 :: 19;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_20 :: 20;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_21 :: 21;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_22 :: 22;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_23 :: 23;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_24 :: 24;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_25 :: 25;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_26 :: 26;
+CSSM_APPLE_PRIVATE_CSPDL_CODE_27 :: 27;
+CSSM_APPLECSP_KEYDIGEST :: 256;
+CSSM_APPLECSP_PUBKEY :: 257;
+
+cssm_applecspdl_db_settings_parameters :: struct {
+    idleTimeout: uint32 #align 4;
+    lockOnSleep: uint8;
+}
+
+CSSM_APPLECSPDL_DB_SETTINGS_PARAMETERS :: cssm_applecspdl_db_settings_parameters;
+CSSM_APPLECSPDL_DB_SETTINGS_PARAMETERS_PTR :: *cssm_applecspdl_db_settings_parameters;
+
+cssm_applecspdl_db_is_locked_parameters :: struct {
+    isLocked: uint8 #align 1;
+}
+
+CSSM_APPLECSPDL_DB_IS_LOCKED_PARAMETERS :: cssm_applecspdl_db_is_locked_parameters;
+CSSM_APPLECSPDL_DB_IS_LOCKED_PARAMETERS_PTR :: *cssm_applecspdl_db_is_locked_parameters;
+
+cssm_applecspdl_db_change_password_parameters :: struct {
+    accessCredentials: *CSSM_ACCESS_CREDENTIALS #align 8;
+}
+
+CSSM_APPLECSPDL_DB_CHANGE_PASSWORD_PARAMETERS :: cssm_applecspdl_db_change_password_parameters;
+CSSM_APPLECSPDL_DB_CHANGE_PASSWORD_PARAMETERS_PTR :: *cssm_applecspdl_db_change_password_parameters;
+anon_enum_204 :: u32;
+CSSM_KEYBLOB_WRAPPED_FORMAT_APPLE_CUSTOM :: 100;
+CSSM_KEYBLOB_WRAPPED_FORMAT_OPENSSL :: 101;
+CSSM_KEYBLOB_WRAPPED_FORMAT_OPENSSH1 :: 102;
+anon_enum_205 :: u32;
+CSSM_ATTRIBUTE_VENDOR_DEFINED :: 8388608;
+anon_enum_206 :: u32;
+CSSM_ATTRIBUTE_PUBLIC_KEY :: 1082130432;
+CSSM_ATTRIBUTE_FEE_PRIME_TYPE :: 276824065;
+CSSM_ATTRIBUTE_FEE_CURVE_TYPE :: 276824066;
+CSSM_ATTRIBUTE_ASC_OPTIMIZATION :: 276824067;
+CSSM_ATTRIBUTE_RSA_BLINDING :: 276824068;
+CSSM_ATTRIBUTE_PARAM_KEY :: 1082130437;
+CSSM_ATTRIBUTE_PROMPT :: 545259526;
+CSSM_ATTRIBUTE_ALERT_TITLE :: 545259527;
+CSSM_ATTRIBUTE_VERIFY_PASSPHRASE :: 276824072;
+anon_enum_207 :: u32;
+CSSM_FEE_PRIME_TYPE_DEFAULT :: 0;
+CSSM_FEE_PRIME_TYPE_MERSENNE :: 1;
+CSSM_FEE_PRIME_TYPE_FEE :: 2;
+CSSM_FEE_PRIME_TYPE_GENERAL :: 3;
+anon_enum_208 :: u32;
+CSSM_FEE_CURVE_TYPE_DEFAULT :: 0;
+CSSM_FEE_CURVE_TYPE_MONTGOMERY :: 1;
+CSSM_FEE_CURVE_TYPE_WEIERSTRASS :: 2;
+CSSM_FEE_CURVE_TYPE_ANSI_X9_62 :: 3;
+anon_enum_209 :: u32;
+CSSM_ASC_OPTIMIZE_DEFAULT :: 0;
+CSSM_ASC_OPTIMIZE_SIZE :: 1;
+CSSM_ASC_OPTIMIZE_SECURITY :: 2;
+CSSM_ASC_OPTIMIZE_TIME :: 3;
+CSSM_ASC_OPTIMIZE_TIME_SIZE :: 4;
+CSSM_ASC_OPTIMIZE_ASCII :: 5;
+anon_enum_210 :: u32;
+CSSM_KEYATTR_PARTIAL :: 65536;
+CSSM_KEYATTR_PUBLIC_KEY_ENCRYPT :: 131072;
+
+CSSM_APPLE_TP_NAME_OID :: struct {
+    _string: *u8 #align 8;
+    oid: *SecAsn1Oid;
+}
+
+CSSM_APPLE_TP_CERT_REQUEST :: struct {
+    cspHand: CSSM_CSP_HANDLE #align 8;
+    clHand: CSSM_CL_HANDLE;
+    serialNumber: uint32;
+    numSubjectNames: uint32;
+    subjectNames: *CSSM_APPLE_TP_NAME_OID;
+    numIssuerNames: uint32;
+    issuerNames: *CSSM_APPLE_TP_NAME_OID;
+    issuerNameX509: CSSM_X509_NAME_PTR;
+    certPublicKey: *CSSM_KEY;
+    issuerPrivateKey: *CSSM_KEY;
+    signatureAlg: CSSM_ALGORITHMS;
+    signatureOid: SecAsn1Oid;
+    notBefore: uint32;
+    notAfter: uint32;
+    numExtensions: uint32;
+    extensions: *CE_DataAndType;
+    challengeString: *u8;
+}
+
+CSSM_APPLE_TP_SSL_OPTIONS :: struct {
+    Version: uint32 #align 8;
+    ServerNameLen: uint32;
+    ServerName: *u8;
+    Flags: uint32;
+}
+
+CSSM_APPLE_TP_CRL_OPT_FLAGS :: uint32;
+anon_enum_211 :: u32;
+CSSM_TP_ACTION_REQUIRE_CRL_PER_CERT :: 1;
+CSSM_TP_ACTION_FETCH_CRL_FROM_NET :: 2;
+CSSM_TP_ACTION_CRL_SUFFICIENT :: 4;
+CSSM_TP_ACTION_REQUIRE_CRL_IF_PRESENT :: 8;
+
+CSSM_APPLE_TP_CRL_OPTIONS :: struct {
+    Version: uint32 #align 8;
+    CrlFlags: CSSM_APPLE_TP_CRL_OPT_FLAGS;
+    crlStore: CSSM_DL_DB_HANDLE_PTR;
+}
+
+CSSM_APPLE_TP_SMIME_OPTIONS :: struct {
+    Version: uint32 #align 8;
+    IntendedUsage: CE_KeyUsage;
+    SenderEmailLen: uint32;
+    SenderEmail: *u8;
+}
+
+CSSM_APPLE_TP_ACTION_FLAGS :: uint32;
+anon_enum_212 :: u32;
+CSSM_TP_ACTION_ALLOW_EXPIRED :: 1;
+CSSM_TP_ACTION_LEAF_IS_CA :: 2;
+CSSM_TP_ACTION_FETCH_CERT_FROM_NET :: 4;
+CSSM_TP_ACTION_ALLOW_EXPIRED_ROOT :: 8;
+CSSM_TP_ACTION_REQUIRE_REV_PER_CERT :: 16;
+CSSM_TP_ACTION_TRUST_SETTINGS :: 32;
+CSSM_TP_ACTION_IMPLICIT_ANCHORS :: 64;
+
+CSSM_APPLE_TP_ACTION_DATA :: struct {
+    Version: uint32 #align 4;
+    ActionFlags: CSSM_APPLE_TP_ACTION_FLAGS;
+}
+
+CSSM_TP_APPLE_CERT_STATUS :: uint32;
+anon_enum_213 :: u32;
+CSSM_CERT_STATUS_EXPIRED :: 1;
+CSSM_CERT_STATUS_NOT_VALID_YET :: 2;
+CSSM_CERT_STATUS_IS_IN_INPUT_CERTS :: 4;
+CSSM_CERT_STATUS_IS_IN_ANCHORS :: 8;
+CSSM_CERT_STATUS_IS_ROOT :: 16;
+CSSM_CERT_STATUS_IS_FROM_NET :: 32;
+CSSM_CERT_STATUS_TRUST_SETTINGS_FOUND_USER :: 64;
+CSSM_CERT_STATUS_TRUST_SETTINGS_FOUND_ADMIN :: 128;
+CSSM_CERT_STATUS_TRUST_SETTINGS_FOUND_SYSTEM :: 256;
+CSSM_CERT_STATUS_TRUST_SETTINGS_TRUST :: 512;
+CSSM_CERT_STATUS_TRUST_SETTINGS_DENY :: 1024;
+CSSM_CERT_STATUS_TRUST_SETTINGS_IGNORED_ERROR :: 2048;
+
+CSSM_TP_APPLE_EVIDENCE_INFO :: struct {
+    StatusBits: CSSM_TP_APPLE_CERT_STATUS #align 8;
+    NumStatusCodes: uint32;
+    StatusCodes: *CSSM_RETURN;
+    Index: uint32;
+    DlDbHandle: CSSM_DL_DB_HANDLE;
+    UniqueRecord: CSSM_DB_UNIQUE_RECORD_PTR;
+}
+
+CSSM_TP_APPLE_EVIDENCE_HEADER :: struct {
+    Version: uint32 #align 4;
+}
+
+anon_enum_214 :: u32;
+CSSM_EVIDENCE_FORM_APPLE_HEADER :: 2147483648;
+CSSM_EVIDENCE_FORM_APPLE_CERTGROUP :: 2147483649;
+CSSM_EVIDENCE_FORM_APPLE_CERT_INFO :: 2147483650;
+anon_enum_215 :: u32;
+CSSM_APPLEX509CL_OBTAIN_CSR :: 0;
+CSSM_APPLEX509CL_VERIFY_CSR :: 1;
+
+CSSM_APPLE_CL_CSR_REQUEST :: struct {
+    subjectNameX509: CSSM_X509_NAME_PTR #align 8;
+    signatureAlg: CSSM_ALGORITHMS;
+    signatureOid: SecAsn1Oid;
+    cspHand: CSSM_CSP_HANDLE;
+    subjectPublicKey: *CSSM_KEY;
+    subjectPrivateKey: *CSSM_KEY;
+    challengeString: *u8;
+}
+
+cssmPerror :: (how: *u8, error: CSSM_RETURN) -> void #c_call #foreign CoreServices;
+cssmOidToAlg :: (oid: *SecAsn1Oid, alg: *CSSM_ALGORITHMS) -> bool #c_call #foreign CoreServices;
+cssmAlgToOid :: (algId: CSSM_ALGORITHMS) -> *SecAsn1Oid #c_call #foreign CoreServices;
+// Specifies the trust result type.
+//
+// SecTrustResultType results have two dimensions. They specify both whether evaluation succeeded
+// and whether this is because of a user decision. The commonly expected result is
+// kSecTrustResultUnspecified, which indicates a positive result that wasn't decided by the user.
+// The common failure is kSecTrustResultRecoverableTrustFailure, which means a negative result.
+// kSecTrustResultProceed and kSecTrustResultDeny are the positive and negative result respectively
+// when decided by the user. User decisions are persisted through the use of
+// [SecTrustCopyExceptions] and [SecTrustSetExceptions]. Finally, kSecTrustResultFatalTrustFailure
+// is a negative result that must not be circumvented.
+//
+// @constant kSecTrustResultInvalid Indicates an invalid setting or result. This result usually
+// means that [SecTrustEvaluate] has not yet been called.
+//
+// @constant kSecTrustResultProceed Indicates you may proceed. This value may be returned by the
+// [SecTrustEvaluate] function or stored as part of the user trust settings.
+//
+// @constant kSecTrustResultConfirm Indicates confirmation with the user is required before
+// proceeding. Important: this value is no longer returned or supported by [SecTrustEvaluate] or the
+// SecTrustSettings API starting in OS X 10.5; its use is deprecated in OS X 10.9 and later, as well
+// as in iOS.
+//
+// @constant kSecTrustResultDeny Indicates a user-configured deny; do not proceed. This value may be
+// returned by the [SecTrustEvaluate] function or stored as part of the user trust settings.
+//
+// @constant kSecTrustResultUnspecified Indicates the evaluation succeeded and the certificate is
+// implicitly trusted, but user intent was not explicitly specified. This value may be returned by
+// the [SecTrustEvaluate] function or stored as part of the user trust settings.
+//
+// @constant kSecTrustResultRecoverableTrustFailure Indicates a trust policy failure which can be
+// overridden by the user. This value may be returned by the [SecTrustEvaluate] function but not
+// stored as part of the user trust settings.
+//
+// @constant kSecTrustResultFatalTrustFailure Indicates a trust failure which cannot be overridden
+// by the user. This value may be returned by the [SecTrustEvaluate] function but not stored as part
+// of the user trust settings.
+//
+// @constant kSecTrustResultOtherError Indicates a failure other than that of trust evaluation. This
+// value may be returned by the [SecTrustEvaluate] function but not stored as part of the user trust
+// settings.
+SecTrustResultType :: u32;
+// Specifies the trust result type.
+//
+// [SecTrustResultType] results have two dimensions. They specify both whether evaluation succeeded
+// and whether this is because of a user decision. The commonly expected result is
+// kSecTrustResultUnspecified, which indicates a positive result that wasn't decided by the user.
+// The common failure is kSecTrustResultRecoverableTrustFailure, which means a negative result.
+// kSecTrustResultProceed and kSecTrustResultDeny are the positive and negative result respectively
+// when decided by the user. User decisions are persisted through the use of
+// [SecTrustCopyExceptions] and [SecTrustSetExceptions]. Finally, kSecTrustResultFatalTrustFailure
+// is a negative result that must not be circumvented.
+//
+// @constant kSecTrustResultInvalid Indicates an invalid setting or result. This result usually
+// means that [SecTrustEvaluate] has not yet been called.
+//
+// @constant kSecTrustResultProceed Indicates you may proceed. This value may be returned by the
+// [SecTrustEvaluate] function or stored as part of the user trust settings.
+//
+// @constant kSecTrustResultConfirm Indicates confirmation with the user is required before
+// proceeding. Important: this value is no longer returned or supported by [SecTrustEvaluate] or the
+// SecTrustSettings API starting in OS X 10.5; its use is deprecated in OS X 10.9 and later, as well
+// as in iOS.
+//
+// @constant kSecTrustResultDeny Indicates a user-configured deny; do not proceed. This value may be
+// returned by the [SecTrustEvaluate] function or stored as part of the user trust settings.
+//
+// @constant kSecTrustResultUnspecified Indicates the evaluation succeeded and the certificate is
+// implicitly trusted, but user intent was not explicitly specified. This value may be returned by
+// the [SecTrustEvaluate] function or stored as part of the user trust settings.
+//
+// @constant kSecTrustResultRecoverableTrustFailure Indicates a trust policy failure which can be
+// overridden by the user. This value may be returned by the [SecTrustEvaluate] function but not
+// stored as part of the user trust settings.
+//
+// @constant kSecTrustResultFatalTrustFailure Indicates a trust failure which cannot be overridden
+// by the user. This value may be returned by the [SecTrustEvaluate] function but not stored as part
+// of the user trust settings.
+//
+// @constant kSecTrustResultOtherError Indicates a failure other than that of trust evaluation. This
+// value may be returned by the [SecTrustEvaluate] function but not stored as part of the user trust
+// settings.
+anon_enum_216 :: u32;
+kSecTrustResultInvalid :: 0;
+kSecTrustResultProceed :: 1;
+kSecTrustResultConfirm :: 2;
+kSecTrustResultDeny :: 3;
+kSecTrustResultUnspecified :: 4;
+kSecTrustResultRecoverableTrustFailure :: 5;
+kSecTrustResultFatalTrustFailure :: 6;
+kSecTrustResultOtherError :: 7;
+__SecTrust :: struct {} // Native incomplete type; pointers only.
+// CFType used for performing X.509 certificate trust evaluations.
+SecTrustRef :: *__SecTrust;
+// Predefined key constants used to obtain values in a per-certificate dictionary of trust
+// evaluation results, as retrieved from a call to [SecTrustCopyProperties].
+//
+// @constant kSecPropertyTypeTitle Specifies a key whose value is a [CFStringRef] containing the
+// title (display name) of this certificate.
+//
+// @constant kSecPropertyTypeError Specifies a key whose value is a [CFStringRef] containing the
+// reason for a trust evaluation failure.
+kSecPropertyTypeTitle: CFStringRef #elsewhere CoreServices;
+kSecPropertyTypeError: CFStringRef #elsewhere CoreServices;
+// Predefined key constants used to obtain values in a dictionary of trust evaluation results for a
+// certificate chain, as retrieved from a call to [SecTrustCopyResult].
+//
+// @constant kSecTrustEvaluationDate This key will be present if a trust evaluation has been
+// performed and results are available. Its value is a [CFDateRef] representing when the evaluation
+// for this trust object took place.
+//
+// @constant kSecTrustExtendedValidation This key will be present and have a value of kCFBooleanTrue
+// if this chain was validated for EV.
+//
+// @constant kSecTrustOrganizationName Organization name field of subject of leaf certificate. This
+// field is meant to be displayed to the user as the validated name of the company or entity that
+// owns the certificate if the kSecTrustExtendedValidation key is present.
+//
+// @constant kSecTrustQCStatements This key will be present and have a value of [CFStringRef] if the
+// leaf certificate contains qualified certificate statements. The string can be displayed to the
+// user as a representation of a qualified certificate's purpose.
+//
+// @constant kSecTrustQWACValidation This key will be present and have a value of kCFBooleanTrue if
+// this chain was successfully validated as a Qualified Website Authentication Certificate.
+//
+// @constant kSecTrustResultValue This key will be present if a trust evaluation has been performed.
+// Its value is a [CFNumberRef] representing the [SecTrustResultType] result for the evaluation.
+//
+// @constant kSecTrustRevocationChecked This key will be present iff this chain had its revocation
+// checked. The value will be a kCFBooleanTrue if revocation checking was successful and none of the
+// certificates in the chain were revoked. The value will be kCFBooleanFalse if no current
+// revocation status could be obtained for one or more certificates in the chain due to connection
+// problems or timeouts. This is a hint to a client to retry revocation checking at a later time.
+//
+// @constant kSecTrustRevocationValidUntilDate This key will be present iff
+// kSecTrustRevocationChecked has a value of kCFBooleanTrue. The value will be a [CFDateRef]
+// representing the earliest date at which the revocation info for one of the certificates in this
+// chain might change.
+//
+// @constant kSecTrustCertificateTransparency This key will be present and have a value of
+// kCFBooleanTrue if this chain is CT qualified.
+//
+// @constant kSecTrustCertificateTransparencyWhiteList This key will be present and have a value of
+// kCFBooleanTrue if this chain is EV, but not CT qualified, and is permitted as an exception to CT
+// policy requirements.
+//
+// **Note:** in macOS 10.12 and iOS 10, previously-issued EV certificates were considered exempt
+// from the CT requirement. As those certificates expired, exempting them was no longer needed. This
+// key is deprecated in macOS 10.13 and iOS 11, and is no longer returned in the trust results
+// dictionary as of those releases.
+kSecTrustEvaluationDate: CFStringRef #elsewhere CoreServices;
+kSecTrustExtendedValidation: CFStringRef #elsewhere CoreServices;
+kSecTrustOrganizationName: CFStringRef #elsewhere CoreServices;
+kSecTrustResultValue: CFStringRef #elsewhere CoreServices;
+kSecTrustRevocationChecked: CFStringRef #elsewhere CoreServices;
+kSecTrustRevocationValidUntilDate: CFStringRef #elsewhere CoreServices;
+kSecTrustCertificateTransparency: CFStringRef #elsewhere CoreServices;
+kSecTrustCertificateTransparencyWhiteList: CFStringRef #elsewhere CoreServices;
+kSecTrustQCStatements: CFStringRef #elsewhere CoreServices;
+kSecTrustQWACValidation: CFStringRef #elsewhere CoreServices;
+// Delivers the result from an asynchronous trust evaluation.
+//
+// - trustRef: A reference to the trust object which has been evaluated.
+// - trustResult: The trust result of the evaluation. Additional status information can be obtained
+//   by calling [SecTrustCopyProperties].
+SecTrustCallback :: Block;
+// Returns the type identifier of SecTrust instances.
+//
+// Returns the [CFTypeID] of SecTrust instances.
+SecTrustGetTypeID :: () -> CFTypeID #c_call #foreign security;
+// Creates a trust object based on the given certificates and policies.
+//
+// - certificates: The group of certificates to verify. This can either be a [CFArrayRef] of
+//   [SecCertificateRef] objects or a single [SecCertificateRef]
+// - policies: An array of one or more policies. You may pass a [SecPolicyRef] to represent a single
+//   policy.
+// - trust: On return, a pointer to the trust management reference.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// If multiple policies are passed in, all policies must verify for the chain to be considered
+// valid.
+SecTrustCreateWithCertificates :: (certificates: CFTypeRef, policies: CFTypeRef, trust: *SecTrustRef) -> OSStatus #c_call #foreign security;
+// Set the policies for which trust should be verified.
+//
+// - trust: A trust reference.
+// - policies: An array of one or more policies. You may pass a [SecPolicyRef] to represent a single
+//   policy.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function will invalidate the existing trust result, requiring a fresh evaluation for the
+// newly-set policies.
+SecTrustSetPolicies :: (trust: SecTrustRef, policies: CFTypeRef) -> OSStatus #c_call #foreign security;
+// Returns an array of policies used for this evaluation.
+//
+// - trust: A reference to a trust object.
+// - policies: On return, an array of policies used by this trust. Call the [CFRelease] function to
+//   release this reference.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+SecTrustCopyPolicies :: (trust: SecTrustRef, policies: *CFArrayRef) -> OSStatus #c_call #foreign security;
+// Specifies whether a trust evaluation is permitted to fetch missing intermediate certificates from
+// the network.
+//
+// - trust: A trust reference.
+// - allowFetch: If true, and a certificate's issuer is not present in the trust reference but its
+//   network location is known, the evaluation is permitted to attempt to download it automatically.
+//   Pass false to disable network fetch for this trust evaluation.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// By default, network fetch of missing certificates is enabled if the trust evaluation includes the
+// SSL policy, otherwise it is disabled.
+SecTrustSetNetworkFetchAllowed :: (trust: SecTrustRef, allowFetch: Boolean) -> OSStatus #c_call #foreign security;
+// Returns whether a trust evaluation is permitted to fetch missing intermediate certificates from
+// the network.
+//
+// - trust: A trust reference.
+// - allowFetch: On return, the boolean pointed to by this parameter is set to true if the
+//   evaluation is permitted to download missing certificates.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// By default, network fetch of missing certificates is enabled if the trust evaluation includes the
+// SSL policy, otherwise it is disabled.
+SecTrustGetNetworkFetchAllowed :: (trust: SecTrustRef, allowFetch: *Boolean) -> OSStatus #c_call #foreign security;
+// Sets the anchor certificates for a given trust.
+//
+// - trust: A reference to a trust object.
+// - anchorCertificates: An array of anchor certificates. Pass NULL to restore the default set of
+//   anchor certificates.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// Calling this function without also calling [SecTrustSetAnchorCertificatesOnly] will disable
+// trusting any anchors other than the ones in anchorCertificates.
+SecTrustSetAnchorCertificates :: (trust: SecTrustRef, anchorCertificates: CFArrayRef) -> OSStatus #c_call #foreign security;
+// Reenables trusting anchor certificates in addition to those passed in via the
+// [SecTrustSetAnchorCertificates] API.
+//
+// - trust: A reference to a trust object.
+// - anchorCertificatesOnly: If true, disables trusting any anchors other than the ones passed in
+//   via [SecTrustSetAnchorCertificates]. If false, the built in anchor certificates are also
+//   trusted.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+SecTrustSetAnchorCertificatesOnly :: (trust: SecTrustRef, anchorCertificatesOnly: Boolean) -> OSStatus #c_call #foreign security;
+// Returns an array of custom anchor certificates used by a given trust, as set by a prior call to
+// [SecTrustSetAnchorCertificates], or NULL if no custom anchors have been specified.
+//
+// - trust: A reference to a trust object.
+// - anchors: On return, an array of custom anchor certificates (roots) used by this trust, or NULL
+//   if no custom anchors have been specified. Call the [CFRelease] function to release this
+//   reference.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+SecTrustCopyCustomAnchorCertificates :: (trust: SecTrustRef, anchors: *CFArrayRef) -> OSStatus #c_call #foreign security;
+// Set the date for which the trust should be verified.
+//
+// - trust: A reference to a trust object.
+// - verifyDate: The date for which to verify trust.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function lets you evaluate certificate validity for a given date (for example, to determine
+// if a signature was valid on the date it was signed, even if the certificate has since expired.)
+// If this function is not called, the time at which [SecTrustEvaluate] is called is used implicitly
+// as the verification time.
+SecTrustSetVerifyDate :: (trust: SecTrustRef, verifyDate: CFDateRef) -> OSStatus #c_call #foreign security;
+// Returns the verify time.
+//
+// - trust: A reference to the trust object being verified.
+//
+// Returns a [CFAbsoluteTime] value representing the time at which certificates should be checked
+// for validity.
+//
+// This function retrieves the verification time for the given trust reference, as set by a prior
+// call to [SecTrustSetVerifyDate]. If the verification time has not been set, this function returns
+// a value of 0, indicating that the current date/time is implicitly used for verification.
+SecTrustGetVerifyTime :: (trust: SecTrustRef) -> CFAbsoluteTime #c_call #foreign security;
+// Evaluates a trust reference synchronously.
+//
+// - trust: A reference to the trust object to evaluate.
+// - result: A pointer to a result type.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function will completely evaluate trust before returning, possibly including network access
+// to fetch intermediate certificates or to perform revocation checking. Since this function can
+// block during those operations, you should call it from within a function that is placed on a
+// dispatch queue, or in a separate thread from your application's main run loop. Alternatively, you
+// can use the [SecTrustEvaluateAsync] function.
+SecTrustEvaluate :: (trust: SecTrustRef, result: *SecTrustResultType) -> OSStatus #c_call #foreign security;
+// Evaluates a trust reference asynchronously.
+//
+// - trust: A reference to the trust object to evaluate.
+// - queue: A dispatch queue on which the result callback should be executed. Pass NULL to use the
+//   current dispatch queue.
+// - result: A [SecTrustCallback] block which will be executed when the trust evaluation is
+//   complete.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+SecTrustEvaluateAsync :: (trust: SecTrustRef, queue: dispatch_queue_t, result: SecTrustCallback) -> OSStatus #c_call #foreign security;
+// Evaluates a trust reference synchronously.
+//
+// - trust: A reference to the trust object to evaluate.
+// - error: A pointer to an error object
+//
+// Returns a boolean value indicating whether the certificate is trusted
+//
+// This function will completely evaluate trust before returning, possibly including network access
+// to fetch intermediate certificates or to perform revocation checking. Since this function can
+// block during those operations, you should call it from within a function that is placed on a
+// dispatch queue, or in a separate thread from your application's main run loop. If the certificate
+// is trusted and the result is true, the error will be set to NULL. If the certificate is not
+// trusted or the evaluation was unable to complete, the result will be false and the error will be
+// set with a description of the failure. The error contains a code for the most serious error
+// encountered (if multiple trust failures occurred). The localized description indicates the
+// certificate with the most serious problem and the type of error. The underlying error contains a
+// localized description of each certificate in the chain that had an error and all errors found
+// with that certificate.
+SecTrustEvaluateWithError :: (trust: SecTrustRef, error: *CFErrorRef) -> bool #c_call #foreign security;
+// Delivers the result from an asynchronous trust evaluation.
+//
+// - trustRef: A reference to the trust object which has been evaluated.
+// - result: A boolean value indicating whether the certificate is trusted.
+// - error: An error if the trust evaluation failed.
+SecTrustWithErrorCallback :: Block;
+// Evaluates a trust reference asynchronously.
+//
+// - trust: A reference to the trust object to evaluate.
+// - queue: A dispatch queue on which the result callback will be executed. Note that this function
+//   MUST be called from that queue.
+// - result: A [SecTrustWithErrorCallback] block which will be executed when the trust evaluation is
+//   complete. The block is guaranteed to be called exactly once when the result code is
+//   errSecSuccess, and not called otherwise. Note that this block may be called synchronously
+//   inline if no asynchronous operations are required.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// If the certificate is trusted, the callback will return a result parameter of true and the error
+// will be set to NULL. If the certificate is not trusted or the evaluation was unable to complete,
+// the result parameter will be false and the error will be set with a description of the failure.
+// The error contains a code for the most serious error encountered (if multiple trust failures
+// occurred). The localized description indicates the certificate with the most serious problem and
+// the type of error. The underlying error contains a localized description of each certificate in
+// the chain that had an error and all errors found with that certificate.
+SecTrustEvaluateAsyncWithError :: (trust: SecTrustRef, queue: dispatch_queue_t, result: SecTrustWithErrorCallback) -> OSStatus #c_call #foreign security;
+// - trust: A reference to a trust object.
+// - result: A pointer to the result from the most recent call to [SecTrustEvaluate] for this trust
+//   reference. If [SecTrustEvaluate] has not been called or trust parameters have changed, the
+//   result is kSecTrustResultInvalid.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function replaces [SecTrustGetResult] for the purpose of obtaining the current evaluation
+// result of a given trust reference.
+SecTrustGetTrustResult :: (trust: SecTrustRef, result: *SecTrustResultType) -> OSStatus #c_call #foreign security;
+// Return the public key for a leaf certificate after it has been evaluated.
+//
+// - trust: A reference to the trust object which has been evaluated.
+//
+// Returns the certificate's public key, or NULL if it the public key could not be extracted (this
+// can happen if the public key algorithm is not supported). The caller is responsible for calling
+// [CFRelease] on the returned key when it is no longer needed.
+SecTrustCopyPublicKey :: (trust: SecTrustRef) -> SecKeyRef #c_call #foreign security;
+// Return the public key for a leaf certificate after it has been evaluated.
+//
+// - trust: A reference to the trust object which has been evaluated.
+//
+// Returns the certificate's public key, or NULL if it the public key could not be extracted (this
+// can happen if the public key algorithm is not supported). The caller is responsible for calling
+// [CFRelease] on the returned key when it is no longer needed.
+//
+// RSA and ECDSA public keys are supported. All other public key algorithms are unsupported.
+SecTrustCopyKey :: (trust: SecTrustRef) -> SecKeyRef #c_call #foreign security;
+// Returns the number of certificates in an evaluated certificate chain.
+//
+// - trust: A reference to a trust object.
+//
+// Returns the number of certificates in the trust chain, including the anchor.
+//
+// Important: if the trust reference has not yet been evaluated, this function will evaluate it
+// first before returning. If speed is critical, you may want to call [SecTrustGetTrustResult] first
+// to make sure that a result other than kSecTrustResultInvalid is present for the trust object.
+SecTrustGetCertificateCount :: (trust: SecTrustRef) -> CFIndex #c_call #foreign security;
+// Returns a certificate from the trust chain.
+//
+// - trust: Reference to a trust object.
+// - ix: The index of the requested certificate. Indices run from 0 (leaf) to the anchor (or last
+//   certificate found if no anchor was found). The leaf cert (index 0) is always present regardless
+//   of whether the trust reference has been evaluated or not.
+//
+// Returns a [SecCertificateRef] for the requested certificate.
+//
+// This API is fundamentally not thread-safe -- other threads using the same trust object may
+// trigger trust evaluations that release the returned certificate or change the certificate chain
+// as a thread is iterating through the certificate chain. The replacement function
+// [SecTrustCopyCertificateChain] provides thread-safe results.
+SecTrustGetCertificateAtIndex :: (trust: SecTrustRef, ix: CFIndex) -> SecCertificateRef #c_call #foreign security;
+// Returns an opaque cookie which will allow future evaluations of the current certificate to
+// succeed.
+//
+// - trust: A reference to an evaluated trust object.
+//
+// Returns an opaque cookie which when passed to [SecTrustSetExceptions] will cause a call to
+// [SecTrustEvaluate] return kSecTrustResultProceed. This will happen upon subsequent evaluation of
+// the current certificate unless some new error starts happening that wasn't being reported when
+// the cookie was returned from this function (for example, if the certificate expires then
+// evaluation will start failing again until a new cookie is obtained.)
+//
+// Normally this API should only be called once the errors have been presented to the user and the
+// user decided to trust the current certificate chain regardless of the errors being presented, for
+// the current application/server/protocol combination.
+SecTrustCopyExceptions :: (trust: SecTrustRef) -> CFDataRef #c_call #foreign security;
+// Set a trust cookie to be used for evaluating this certificate chain.
+//
+// - trust: A reference to a trust object.
+// - exceptions: An exceptions cookie as returned by a call to [SecTrustCopyExceptions] in the past.
+//   You may pass NULL to clear any exceptions which have been previously set on this trust
+//   reference.
+//
+// Returns Upon calling [SecTrustEvaluate], any failures that were present at the time the
+// exceptions object was created are ignored, and instead of returning
+// kSecTrustResultRecoverableTrustFailure, kSecTrustResultProceed will be returned (if the
+// certificate for which exceptions was created matches the current leaf certificate).
+//
+// Returns true if the exceptions cookies was valid and matches the current leaf certificate, false
+// otherwise. This function will invalidate the existing trust result, requiring a subsequent
+// evaluation for the newly-set exceptions. Note that this function returning true doesn't mean the
+// caller can skip calling [SecTrustEvaluate], as there may be new errors since the exceptions
+// cookie was created (for example, a certificate may have subsequently expired.)
+//
+// Clients of this interface will need to establish the context of this exception to later decide
+// when this exception cookie is to be used. Examples of this context would be the server we are
+// connecting to, the ssid of the wireless network for which this cert is needed, the account for
+// which this cert should be considered valid, and so on.
+SecTrustSetExceptions :: (trust: SecTrustRef, exceptions: CFDataRef) -> bool #c_call #foreign security;
+// Return a property array for this trust evaluation.
+//
+// - trust: A reference to a trust object. If the trust has not been evaluated, the returned
+//   property array will be empty.
+//
+// Returns a property array. It is the caller's responsibility to [CFRelease] the returned array
+// when it is no longer needed.
+//
+// On macOS, this function returns an ordered array of [CFDictionaryRef] instances for each
+// certificate in the chain. Indices run from 0 (leaf) to the anchor (or last certificate found if
+// no anchor was found.) On other platforms, this function returns an unordered array of
+// CFDictionary instances. See the "Trust Property Constants" section for a list of currently
+// defined keys. The error information conveyed via this interface is also conveyed via the returned
+// error of [SecTrustEvaluateWithError].
+SecTrustCopyProperties :: (trust: SecTrustRef) -> CFArrayRef #c_call #foreign security;
+// Returns a dictionary containing information about the evaluated certificate chain for use by
+// clients.
+//
+// - trust: A reference to a trust object.
+//
+// Returns a dictionary with various fields that can be displayed to the user, or NULL if no
+// additional info is available or the trust has not yet been validated. The caller is responsible
+// for calling [CFRelease] on the value returned when it is no longer needed.
+//
+// Returns a dictionary for the overall trust evaluation. See the "Trust Result Constants" section
+// for a list of currently defined keys.
+SecTrustCopyResult :: (trust: SecTrustRef) -> CFDictionaryRef #c_call #foreign security;
+// Attach OCSPResponse data to a trust object.
+//
+// - trust: A reference to a trust object.
+// - responseData: This may be either a CFData object containing a single DER-encoded OCSPResponse
+//   (per RFC 2560), or a CFArray of these.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// Allows the caller to provide OCSPResponse data (which may be obtained during a TLS/SSL handshake,
+// per RFC 3546) as input to a trust evaluation. If this data is available, it can obviate the need
+// to contact an OCSP server for current revocation information.
+SecTrustSetOCSPResponse :: (trust: SecTrustRef, responseData: CFTypeRef) -> OSStatus #c_call #foreign security;
+// Attach SignedCertificateTimestamp data to a trust object.
+//
+// - trust: A reference to a trust object.
+// - sctArray: is a CFArray of CFData objects each containing a SCT (per RFC 6962).
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// Allows the caller to provide SCT data (which may be obtained during a TLS/SSL handshake, per RFC
+// 6962) as input to a trust evaluation.
+SecTrustSetSignedCertificateTimestamps :: (trust: SecTrustRef, sctArray: CFArrayRef) -> OSStatus #c_call #foreign security;
+// Returns the certificate trust chain
+//
+// - trust: Reference to a trust object.
+//
+// Returns a CFArray of the SecCertificateRefs for the resulting certificate chain
+SecTrustCopyCertificateChain :: (trust: SecTrustRef) -> CFArrayRef #c_call #foreign security;
+// Specifies a user-specified trust setting value.
+//
+// Deprecated in OS X 10.9. User trust settings are managed by functions in SecTrustSettings.h
+// (starting with OS X 10.5), and by the [SecTrustCopyExceptions] and [SecTrustSetExceptions]
+// functions (starting with iOS 4 and OS X 10.9). The latter two functions are recommended for both
+// macOS and iOS, as they avoid the need to explicitly specify these values.
+SecTrustUserSetting :: SecTrustResultType;
+// Options for customizing trust evaluation.
+//
+// @constant kSecTrustOptionAllowExpired Allow expired certificates.
+//
+// @constant kSecTrustOptionLeafIsCA Allow CA as leaf certificate.
+//
+// @constant kSecTrustOptionFetchIssuerFromNet Allow network fetch of CA cert.
+//
+// @constant kSecTrustOptionAllowExpiredRoot Allow expired roots.
+//
+// @constant kSecTrustOptionRequireRevPerCert Require positive revocation check per certificate.
+//
+// @constant kSecTrustOptionUseTrustSettings Use TrustSettings instead of anchors.
+//
+// @constant kSecTrustOptionImplicitAnchors Properly self-signed certs are treated as anchors
+// implicitly.
+SecTrustOptionFlags :: u32;
+// Options for customizing trust evaluation.
+//
+// @constant kSecTrustOptionAllowExpired Allow expired certificates.
+//
+// @constant kSecTrustOptionLeafIsCA Allow CA as leaf certificate.
+//
+// @constant kSecTrustOptionFetchIssuerFromNet Allow network fetch of CA cert.
+//
+// @constant kSecTrustOptionAllowExpiredRoot Allow expired roots.
+//
+// @constant kSecTrustOptionRequireRevPerCert Require positive revocation check per certificate.
+//
+// @constant kSecTrustOptionUseTrustSettings Use TrustSettings instead of anchors.
+//
+// @constant kSecTrustOptionImplicitAnchors Properly self-signed certs are treated as anchors
+// implicitly.
+anon_enum_217 :: u32;
+kSecTrustOptionAllowExpired :: 1;
+kSecTrustOptionLeafIsCA :: 2;
+kSecTrustOptionFetchIssuerFromNet :: 4;
+kSecTrustOptionAllowExpiredRoot :: 8;
+kSecTrustOptionRequireRevPerCert :: 16;
+kSecTrustOptionUseTrustSettings :: 32;
+kSecTrustOptionImplicitAnchors :: 64;
+// Sets optional flags for customizing a trust evaluation.
+//
+// - trustRef: A trust reference.
+// - options: Flags to change evaluation behavior for this trust.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is not available on iOS. Use [SecTrustSetExceptions] and [SecTrustCopyExceptions]
+// to modify default trust results, and [SecTrustSetNetworkFetchAllowed] to specify whether missing
+// CA certificates can be fetched from the network.
+SecTrustSetOptions :: (trustRef: SecTrustRef, options: SecTrustOptionFlags) -> OSStatus #c_call #foreign security;
+// Sets the action and action data for a trust object.
+//
+// - trustRef: The reference to the trust to change.
+// - action: A trust action.
+// - actionData: A reference to data associated with this action.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is deprecated in OS X 10.7 and later, where it was replaced by
+// [SecTrustSetOptions], and is not available on iOS. Your code should use [SecTrustSetExceptions]
+// and [SecTrustCopyExceptions] to modify default trust results, and
+// [SecTrustSetNetworkFetchAllowed] to specify whether missing CA certificates can be fetched from
+// the network.
+SecTrustSetParameters :: (trustRef: SecTrustRef, action: CSSM_TP_ACTION, actionData: CFDataRef) -> OSStatus #c_call #foreign security;
+// Sets the keychains for a given trust object.
+//
+// - trust: A reference to a trust object.
+// - keychainOrArray: A reference to an array of keychains to search, a single keychain, or NULL to
+//   use the default keychain search list.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is deprecated in macOS 10.13 and later. Beginning in macOS 10.12, this function no
+// longer affected the behavior of the trust
+//
+// - evaluation: the user's keychain search list and the system anchors keychain are searched for
+//   certificates to complete the chain. To change the keychains that are searched, callers must use
+//   SecKeychainSetSearchList to change the user's keychain search list.
+//
+// **Note:** this function was never applicable to iOS.
+SecTrustSetKeychains :: (trust: SecTrustRef, keychainOrArray: CFTypeRef) -> OSStatus #c_call #foreign security;
+// Returns detailed information on the outcome of an evaluation.
+//
+// - trustRef: A reference to a trust object.
+// - result: A pointer to the result from the call to [SecTrustEvaluate].
+// - certChain: On return, a pointer to the certificate chain used to validate the input
+//   certificate. Call the [CFRelease] function to release this pointer.
+// - statusChain: On return, a pointer to the status of the certificate chain. Do not attempt to
+//   free this pointer; it remains valid until the trust is destroyed or the next call to
+//   [SecTrustEvaluate].
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is deprecated in OS X 10.7 and later, and is not available on iOS. To get the
+// complete certificate chain, use [SecTrustCopyCertificateChain]. To get detailed status
+// information for each certificate, use [SecTrustCopyProperties]. To get the overall trust result
+// for the evaluation, use [SecTrustGetTrustResult].
+SecTrustGetResult :: (trustRef: SecTrustRef, result: *SecTrustResultType, certChain: *CFArrayRef, statusChain: **CSSM_TP_APPLE_EVIDENCE_INFO) -> OSStatus #c_call #foreign security;
+// Gets the CSSM trust result.
+//
+// - trust: A reference to a trust.
+// - result: On return, a pointer to the CSSM trust result.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is deprecated in OS X 10.7 and later, and is not available on iOS. To get detailed
+// status information for each certificate, use [SecTrustCopyProperties]. To get the overall trust
+// result for the evaluation, use [SecTrustGetTrustResult].
+SecTrustGetCssmResult :: (trust: SecTrustRef, result: *CSSM_TP_VERIFY_CONTEXT_RESULT_PTR) -> OSStatus #c_call #foreign security;
+// Gets the result code from the most recent call to [SecTrustEvaluate] for the specified trust.
+//
+// - trust: A reference to a trust.
+// - resultCode: On return, the result code produced by the most recent evaluation of the given
+//   trust (cssmerr.h). The value of resultCode is undefined if [SecTrustEvaluate] has not been
+//   called.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h). Returns errSecTrustNotAvailable if
+// [SecTrustEvaluate] has not been called for the specified trust.
+//
+// This function is deprecated in OS X 10.7 and later, and is not available on iOS. To get detailed
+// status information for each certificate, use [SecTrustCopyProperties]. To get the overall trust
+// result for the evaluation, use [SecTrustGetTrustResult].
+SecTrustGetCssmResultCode :: (trust: SecTrustRef, resultCode: *OSStatus) -> OSStatus #c_call #foreign security;
+// Gets the CSSM trust handle
+//
+// - trust: A reference to a trust.
+// - handle: On return, a CSSM trust handle.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is deprecated in OS X 10.7 and later.
+SecTrustGetTPHandle :: (trust: SecTrustRef, handle: *CSSM_TP_HANDLE) -> OSStatus #c_call #foreign security;
+// Returns an array of default anchor (root) certificates used by the system.
+//
+// - anchors: On return, an array containing the system's default anchors (roots). Call the
+//   [CFRelease] function to release this pointer.
+//
+// Returns a result code. See "Security Error Codes" (SecBase.h).
+//
+// This function is not available on iOS, as certificate data for system-trusted roots is currently
+// unavailable on that platform.
+SecTrustCopyAnchorCertificates :: (anchors: *CFArrayRef) -> OSStatus #c_call #foreign security;
+OpaquePasteboardRef :: struct {} // Native incomplete type; pointers only.
+// Pasteboard Manager
+//
+// Discussion: Pasteboard Manager is the replacement of the Scrap and Drag flavor APIs. Like the
+// Scrap Manager, it is a cross process data transport mechanism. Unlike the Drag Manager, it is not
+// bound to particular high level user actions to initiate and resolve the data transport. This
+// allows the Pasteboard Manager to be used as the data transport mechanism for copy and paste, drag
+// and drop, services, as well as generic cross process communication.
+//
+// Like scraps, pasteboards are local references to global, cross process, resources. Although,
+// where scraps exist forever, pasteboard are CFTypes and should be released at the end of their
+// usefulness. Multiple pasteboard references in a single application may point to the same global
+// pasteboard resource. Once the global pasteboard resource has been cleared, all pasteboard
+// references to that global resource in the application share ownership allowing any of them to add
+// data to the pasteboard. Of course, this is not a free for all. Once a flavor has been added it
+// can not be overwritten by another local reference. Calling [CFRelease] on any one of these
+// references will implicitly call in promises, but only those made through the particular
+// pasteboard reference being released. In this way, local pasteboard references in various
+// components of the application can add data, make promises, keep those promises, and release their
+// local pasteboard reference independently of the other components.
+//
+// For long lived pasteboards, like the clipboard or find pasteboards, the suggested usage model is
+// for a component to create a local reference to a pasteboard at the beginning of its life cycle,
+// hold on to it, and release it at the end of its life cycle. As long as a pasteboard reference in
+// any application still points to the global pasteboard resource, the global resource will not be
+// released. When the final reference is released, promises will not be called in as the global
+// pasteboard resource will be released. Only if you want to guarantee a global pasteboard resource
+// continues to exist beyond the life of your application should you refrain from calling
+// [CFRelease]. In this case, be sure to call [PasteboardResolvePromises] to make sure any promises
+// are called in. This is not necessary for the clipboard and find pasteboards as they are retained
+// by the system and never released.
+//
+// Like the Drag Manager, the Pasteboard Manager allows the use of multiple items each with its own
+// set of flavors. When using the clipboard or find pasteboards, it's traditionally been common to
+// only use the first item, but now multiple items can be copied as is the case in the Finder. This
+// also opens up the ability for services to act on multiple items. Another difference from both the
+// Scrap and Drag Managers is the use of Uniform Type Identifier based flavor types rather than four
+// character code OSTypes. These have several advantages. They allow compatibility with Cocoa's
+// NSPasteboard, more accurately describe the data being transported, provide a type inheritance
+// mechanism and allow namespacing with a reverse DNS scheme.
+PasteboardRef :: *OpaquePasteboardRef;
+PasteboardItemID :: *void;
+// Pasteboard Manager error codes
+anon_enum_218 :: s32;
+badPasteboardSyncErr :: -25130; // pasteboard has been modified and must be synchronized
+badPasteboardIndexErr :: -25131; // item index does not exist
+badPasteboardItemErr :: -25132; // item reference does not exist
+badPasteboardFlavorErr :: -25133; // item flavor does not exist
+duplicatePasteboardFlavorErr :: -25134; // item flavor already exists
+notPasteboardOwnerErr :: -25135; // client did not clear the pasteboard
+noPasteboardPromiseKeeperErr :: -25136; // a promise is being added without a promise keeper
+// PasteboardSyncFlags
+//
+// Summary: The following constants are used by the [PasteboardSynchronize] routine to indicate the
+// status of the local pasteboard reference in relation to the global, cross process pasteboard
+// resource.
+PasteboardSyncFlags :: OptionBits;
+// [PasteboardSyncFlags]
+//
+// Summary: The following constants are used by the [PasteboardSynchronize] routine to indicate the
+// status of the local pasteboard reference in relation to the global, cross process pasteboard
+// resource.
+anon_enum_219 :: u32;
+// Indicates that the global pasteboard resource has been modified since the last time it was
+// accessed via the local pasteboard reference. The call to [PasteboardSynchronize] has updated the
+// local pasteboard reference to sync it up with the global resource. This is a good time to see
+// what new information has been placed on the pasteboard to determine whether any tasty flavors
+// have been added and possibly enable pasting.
+kPasteboardModified :: 1;
+// Indicates that the global pasteboard resource was most recently cleared by the this application.
+// Any local pasteboard reference in the client application may add data to the global pasteboard
+// resource.
+kPasteboardClientIsOwner :: 2;
+// PasteboardFlavorFlags
+//
+// Summary: Pasteboard Flavor Flags
+//
+// Discussion: The following constants are used to tag pasteboard item flavors with bits of useful
+// information. The first five are settable by the client via [PasteboardPutItemFlavor]. They may
+// all be received via [PasteboardGetItemFlavorFlags].
+PasteboardFlavorFlags :: OptionBits;
+// [PasteboardFlavorFlags]
+//
+// Summary: Pasteboard Flavor Flags
+//
+// Discussion: The following constants are used to tag pasteboard item flavors with bits of useful
+// information. The first five are settable by the client via [PasteboardPutItemFlavor]. They may
+// all be received via [PasteboardGetItemFlavorFlags].
+anon_enum_220 :: u32;
+// No additional information exists for this flavor.
+kPasteboardFlavorNoFlags :: 0;
+// Only the process which has added this flavor can see it. If the process that owns the pasteboard
+// places this flag on a flavor you'll never see it as the receiver so there's no reason to test for
+// it.
+kPasteboardFlavorSenderOnly :: 1;
+// The data for this flavor was translated in some manner by the sender before adding it to the
+// pasteboard. Flavors marked with this flag are not stored by the Finder in clipping files.
+kPasteboardFlavorSenderTranslated :: 2;
+// Set by the sender if the flavor data should not be saved by the receiver. The data contained may
+// become stale after the end of the drag. Flavors marked with this flag are not stored by the
+// Finder in clipping files.
+kPasteboardFlavorNotSaved :: 4;
+// Like kPasteboardFlavorSenderOnly, when the sender adds this flag, the presence of this flavor
+// will not be made known when [PasteboardCopyItemFlavors] is called by the receiver. However, the
+// flavor flags and data can be accessed when explicitly requested via
+// [PasteboardGetItemFlavorFlags] or [PasteboardCopyItemFlavorData]. This allows a suite of
+// applications to communicate without exporting their method of communication.
+kPasteboardFlavorRequestOnly :: 8;
+// The data for this flavor is provided by the Translation Manager as a convenience to receivers.
+// Flavors marked with this flag are not stored by the Finder in clipping files. This flag can not
+// be added by clients. It is automatically added by the Pasteboard Manager when appropriate.
+kPasteboardFlavorSystemTranslated :: 256;
+// The data for this flavor has not yet been added to the pasteboard by the sender. This may have
+// been done as a performance measure if the data is expensive to generate. A request by the
+// receiver to obtain the data will cause the promise to be kept by the sender. This flag can not be
+// added by clients. It is automatically added by the Pasteboard Manager when appropriate.
+kPasteboardFlavorPromised :: 512;
+// PasteboardStandardLocation
+//
+// Summary: Pasteboard Standard Drop Locations
+//
+// Discussion: The following constants define common "meta" paste locations.
+PasteboardStandardLocation :: OSType;
+// [PasteboardStandardLocation]
+//
+// Summary: Pasteboard Standard Drop Locations
+//
+// Discussion: The following constants define common "meta" paste locations.
+anon_enum_221 :: u32;
+// The paste or drop location was in the trash. This is set when a drag is dropped on the trash icon
+// or a paste occurs within the trash. Setting this standard paste location sets the traditional
+// paste location to an alias to the trash folder automatically.
+kPasteboardStandardLocationTrash :: 1953657704;
+// The receiver did not specify a paste location. This is the default.
+kPasteboardStandardLocationUnknown :: 1970170734;
+// `PasteboardGetTypeID()`
+//
+// Summary: Returns the CFType identifier for a pasteboard object.
+//
+// Mac OS X threading: Not thread safe
+//
+// Result: A [CFTypeID] unique to pasteboard instances.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardGetTypeID :: () -> CFTypeID #c_call #foreign application_services;
+// `PasteboardCreate()`
+//
+// Summary: Creates a local pasteboard reference to the global pasteboard resource of the same name.
+//
+// Discussion: If the the global pasteboard resource doesn't yet exist, PasteboardCreate creates a
+// new one with the provided name. Pasteboard names are typically represented in a reverse DNS
+// scheme (i.e., com.apple.pasteboard.clipboard). Multiple local pasteboard references may point to
+// the same global pasteboard resource within an application. An application, window, plug-in, or
+// object may each hold separate references. These should be held and used for the life time of the
+// objects. Pasteboard references are CFTypes. Their memory should be released by calling
+// [CFRelease]. [CFRelease] automatically resolves all promises made to the global pasteboard
+// resource through the reference being released.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inName: The name of the pasteboard to reference or create. Passing kPasteboardUniqueName, or
+// NULL, will guarantee that a new global pasteboard resource is created. kPasteboardClipboard is
+// the traditional copy and paste pasteboard. kPasteboardFind is compatible with Cocoa's global find
+// pasteboard.
+//
+// outPasteboard: The created pasteboard reference.
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardCreate :: (inName: CFStringRef, outPasteboard: *PasteboardRef) -> OSStatus #c_call #foreign application_services;
+// `PasteboardSynchronize()`
+//
+// Summary: Compares a local pasteboard reference with the global pasteboard resource to which it
+// refers, determining whether the global pasteboard resource has been modified. If so, it updates
+// the local pasteboard reference to reflect the change. The pasteboard reference provided is always
+// brought up to date. This routine is lightweight whether a synchronization is required or not.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// Result: A set of pasteboard synchronization flags.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardSynchronize :: (inPasteboard: PasteboardRef) -> PasteboardSyncFlags #c_call #foreign application_services;
+// `PasteboardClear()`
+//
+// Summary: Clears all data from the global pasteboard resource associated with the pasteboard
+// reference provided. The application now owns the pasteboard and data may be placed onto the
+// global pasteboard resource from all local pasteboards in the client application which reference
+// it. PasteboardClear must be called before the pasteboard can be modified.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardClear :: (inPasteboard: PasteboardRef) -> OSStatus #c_call #foreign application_services;
+// `PasteboardCopyName()`
+//
+// Summary: Copies the name of the given pasteboard. Useful for discovering the name of a uniquely
+// named pasteboard so other processes may access it.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// outName: On return, a CFString reference to the pasteboard's name. This string must be released
+// by the client.
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.4 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.4 and later
+// - Non-Carbon CFM: not available
+PasteboardCopyName :: (inPasteboard: PasteboardRef, outName: *CFStringRef) -> OSStatus #c_call #foreign application_services;
+// `PasteboardGetItemCount()`
+//
+// Summary: Returns the number of items on the pasteboard.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// outItemCount: An [ItemCount] reference which receives number of pasteboard items.
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardGetItemCount :: (inPasteboard: PasteboardRef, outItemCount: *ItemCount) -> OSStatus #c_call #foreign application_services;
+// `PasteboardGetItemIdentifier()`
+//
+// Summary: Returns the item identifier for the nth pasteboard item.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// inIndex: A 1-based [CFIndex] requesting the nth pasteboard item reference.
+//
+// outItem: A [PasteboardItemID] which receives the nth pasteboard item reference.
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardGetItemIdentifier :: (inPasteboard: PasteboardRef, inIndex: CFIndex, outItem: *PasteboardItemID) -> OSStatus #c_call #foreign application_services;
+// `PasteboardCopyItemFlavors()`
+//
+// Summary: Returns the array of flavors for the provided pasteboard reference.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// inItem: A pasteboard item identifier containing the flavors of interest.
+//
+// outFlavorTypes: A [CFArrayRef] reference which receives the array of Uniform Type Identifier
+// based flavor types. It is the client's responsibility to release the flavor array via
+// [CFRelease].
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardCopyItemFlavors :: (inPasteboard: PasteboardRef, inItem: PasteboardItemID, outFlavorTypes: *CFArrayRef) -> OSStatus #c_call #foreign application_services;
+// `PasteboardGetItemFlavorFlags()`
+//
+// Summary: Returns the array of flags for the provided flavor, including implicit translations
+// included by the system automatically.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// inItem: A pasteboard item identifier containing the flavor of interest.
+//
+// inFlavorType: A Uniform Type Identifier based flavor type whose flags are being interrogated.
+//
+// outFlags: A [PasteboardFlavorFlags] reference which receives the flavor flags.
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardGetItemFlavorFlags :: (inPasteboard: PasteboardRef, inItem: PasteboardItemID, inFlavorType: CFStringRef, outFlags: *PasteboardFlavorFlags) -> OSStatus #c_call #foreign application_services;
+// `PasteboardCopyItemFlavorData()`
+//
+// Summary: Returns the data for the provided flavor.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// inItem: A pasteboard item identifier containing the flavor of interest.
+//
+// inFlavorType: A Uniform Type Identifier-based flavor type whose data is being retrieved.
+//
+// outData: A [CFDataRef] reference which receives the flavor data. It is the client's
+// responsibility to release the data via [CFRelease].
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardCopyItemFlavorData :: (inPasteboard: PasteboardRef, inItem: PasteboardItemID, inFlavorType: CFStringRef, outData: *CFDataRef) -> OSStatus #c_call #foreign application_services;
+// `PasteboardPutItemFlavor()`
+//
+// Summary: Adds flavor data or a promise to the global pasteboard resource.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// inItem: A pasteboard item identifier in which to add the data or promise. Pasteboard item
+// identifiers are unique values created by the owning application when adding pasteboard item
+// flavor information to a drag. Additional flavors may be added to an existing item by using the
+// same item identifier value. Depending on the application, it might be easier to use internal
+// memory addresses as item identifiers (as long as each item being added has a unique item
+// reference number). Pasteboard item identifiers should only be interpreted by the owning
+// application.
+//
+// inFlavorType: A Uniform Type Identifier based flavor type associated with the data. If multiple
+// flavors are to be added to an item, the owning application should add them in order of preference
+// or richness as determined by the owing application. The ordering will be retained when viewed by
+// the receiving application.
+//
+// inData: A [CFDataRef] reference which receives the flavor data. Passing kPasteboardPromisedData,
+// or NULL, indicates the data is promised. This is useful if the data is expensive to generate.
+// Making promises requires the sender to also implement a promise keeper which must be set before
+// the promise is made.
+//
+// inFlags: A [PasteboardFlavorFlags] set of flags to attach to the data.
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardPutItemFlavor :: (inPasteboard: PasteboardRef, inItem: PasteboardItemID, inFlavorType: CFStringRef, inData: CFDataRef, inFlags: PasteboardFlavorFlags) -> OSStatus #c_call #foreign application_services;
+// `PasteboardCopyPasteLocation()`
+//
+// Summary: Called by the owner of a pasteboard while providing promised data to determine the paste
+// location set by the pasteboard receiver.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// outPasteLocation: A CFURL reference describing the paste location. It is the client's
+// responsibility to release the data via [CFRelease].
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardCopyPasteLocation :: (inPasteboard: PasteboardRef, outPasteLocation: *CFURLRef) -> OSStatus #c_call #foreign application_services;
+// `PasteboardSetPasteLocation()`
+//
+// Summary: Called by the receiver of a pasteboard before requesting any item flavor data via
+// [PasteboardCopyItemFlavorData]. When a sending application's pasteboard promise keeper is called
+// to provide data to the receiver, PasteboardGetDropLocation can be called to determine the paste
+// location while providing data.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: A local pasteboard reference.
+//
+// inPasteLocation: A CFURL describing the paste location.
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardSetPasteLocation :: (inPasteboard: PasteboardRef, inPasteLocation: CFURLRef) -> OSStatus #c_call #foreign application_services;
+// PasteboardPromiseKeeperProcPtr
+//
+// Summary: Callback for providing data previously promised on the pasteboard.
+//
+// Parameters:
+//
+// pasteboard: The local pasteboard reference on which the promise was made.
+//
+// item: The pasteboard item identifier containing the promised flavor.
+//
+// flavorType: The Uniform Type Identifier based flavor type for which the promised data is being
+// requested.
+//
+// context: The value passed as the context in [PasteboardSetPromiseKeeper].
+//
+// Result: An operating system result code.
+PasteboardPromiseKeeperProcPtr :: #type (pasteboard: PasteboardRef, item: PasteboardItemID, flavorType: CFStringRef, _context: *void) -> OSStatus #c_call;
+// `PasteboardSetPromiseKeeper()`
+//
+// Summary: Associates a promise keeper callback with a local pasteboard reference. The promise
+// keeper must be set before a promise is made.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: The local pasteboard reference on which promises will be made.
+//
+// inPromiseKeeper: A [PasteboardPromiseKeeperProcPtr] promise keeper proc.
+//
+// inContext: The value passed in this parameter is passed on to your promise keeper proc when it is
+// called.
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardSetPromiseKeeper :: (inPasteboard: PasteboardRef, inPromiseKeeper: PasteboardPromiseKeeperProcPtr, inContext: *void) -> OSStatus #c_call #foreign application_services;
+// `PasteboardResolvePromises()`
+//
+// Summary: Resolves promises on the provided local pasteboard reference. If multiple local
+// pasteboard references to the same global pasteboard resource exist, only those promises made
+// through the provided reference are resolved.
+//
+// Mac OS X threading: Not thread safe
+//
+// Parameters:
+//
+// inPasteboard: The local pasteboard reference for which promises will be resolved. Passing
+// kPasteboardResolveAllPromises, or NULL, will cause all promises on all global pasteboard
+// resources currently owned by this application to be resolved.
+//
+// Result: An operating system result code.
+//
+// Availability:
+//
+// - Mac OS X: in version 10.3 and later in ApplicationServices.framework
+// - CarbonLib: not available in CarbonLib 1.x, is available on Mac OS X version 10.3 and later
+// - Non-Carbon CFM: not available
+PasteboardResolvePromises :: (inPasteboard: PasteboardRef) -> OSStatus #c_call #foreign application_services;
+_CGLContextObject :: struct {} // Native incomplete type; pointers only.
+CGLContextObj :: *_CGLContextObject;
+_CGLPixelFormatObject :: struct {} // Native incomplete type; pointers only.
+CGLPixelFormatObj :: *_CGLPixelFormatObject;
+_CGLRendererInfoObject :: struct {} // Native incomplete type; pointers only.
+CGLRendererInfoObj :: *_CGLRendererInfoObject;
+_CGLPBufferObject :: struct {} // Native incomplete type; pointers only.
+CGLPBufferObj :: *_CGLPBufferObject;
+_CGLPixelFormatAttribute :: u32;
+kCGLPFAAllRenderers :: 1;
+kCGLPFATripleBuffer :: 3;
+kCGLPFADoubleBuffer :: 5;
+kCGLPFAColorSize :: 8;
+kCGLPFAAlphaSize :: 11;
+kCGLPFADepthSize :: 12;
+kCGLPFAStencilSize :: 13;
+kCGLPFAMinimumPolicy :: 51;
+kCGLPFAMaximumPolicy :: 52;
+kCGLPFASampleBuffers :: 55;
+kCGLPFASamples :: 56;
+kCGLPFAColorFloat :: 58;
+kCGLPFAMultisample :: 59;
+kCGLPFASupersample :: 60;
+kCGLPFASampleAlpha :: 61;
+kCGLPFARendererID :: 70;
+kCGLPFANoRecovery :: 72;
+kCGLPFAAccelerated :: 73;
+kCGLPFAClosestPolicy :: 74;
+kCGLPFABackingStore :: 76;
+kCGLPFABackingVolatile :: 77;
+kCGLPFADisplayMask :: 84;
+kCGLPFAAllowOfflineRenderers :: 96;
+kCGLPFAAcceleratedCompute :: 97;
+kCGLPFAOpenGLProfile :: 99;
+kCGLPFASupportsAutomaticGraphicsSwitching :: 101;
+kCGLPFAVirtualScreenCount :: 128;
+kCGLPFAAuxBuffers :: 7;
+kCGLPFAAccumSize :: 14;
+kCGLPFAAuxDepthStencil :: 57;
+kCGLPFAStereo :: 6;
+kCGLPFAOffScreen :: 53;
+kCGLPFAWindow :: 80;
+kCGLPFACompliant :: 83;
+kCGLPFAPBuffer :: 90;
+kCGLPFARemotePBuffer :: 91;
+kCGLPFASingleRenderer :: 71;
+kCGLPFARobust :: 75;
+kCGLPFAMPSafe :: 78;
+kCGLPFAMultiScreen :: 81;
+kCGLPFAFullScreen :: 54;
+CGLPixelFormatAttribute :: _CGLPixelFormatAttribute;
+_CGLRendererProperty :: u32;
+kCGLRPOffScreen :: 53;
+kCGLRPRendererID :: 70;
+kCGLRPAccelerated :: 73;
+kCGLRPBackingStore :: 76;
+kCGLRPWindow :: 80;
+kCGLRPCompliant :: 83;
+kCGLRPDisplayMask :: 84;
+kCGLRPBufferModes :: 100;
+kCGLRPColorModes :: 103;
+kCGLRPAccumModes :: 104;
+kCGLRPDepthModes :: 105;
+kCGLRPStencilModes :: 106;
+kCGLRPMaxAuxBuffers :: 107;
+kCGLRPMaxSampleBuffers :: 108;
+kCGLRPMaxSamples :: 109;
+kCGLRPSampleModes :: 110;
+kCGLRPSampleAlpha :: 111;
+kCGLRPGPUVertProcCapable :: 122;
+kCGLRPGPUFragProcCapable :: 123;
+kCGLRPRendererCount :: 128;
+kCGLRPOnline :: 129;
+kCGLRPAcceleratedCompute :: 130;
+kCGLRPVideoMemoryMegabytes :: 131;
+kCGLRPTextureMemoryMegabytes :: 132;
+kCGLRPMajorGLVersion :: 133;
+kCGLRPRegistryIDLow :: 140;
+kCGLRPRegistryIDHigh :: 141;
+kCGLRPRemovable :: 142;
+kCGLRPRobust :: 75;
+kCGLRPMPSafe :: 78;
+kCGLRPMultiScreen :: 81;
+kCGLRPFullScreen :: 54;
+kCGLRPVideoMemory :: 120;
+kCGLRPTextureMemory :: 121;
+CGLRendererProperty :: _CGLRendererProperty;
+_CGLContextEnable :: u32;
+kCGLCESwapRectangle :: 201;
+kCGLCESwapLimit :: 203;
+kCGLCERasterization :: 221;
+kCGLCEStateValidation :: 301;
+kCGLCESurfaceBackingSize :: 305;
+kCGLCEDisplayListOptimization :: 307;
+kCGLCEMPEngine :: 313;
+kCGLCECrashOnRemovedFunctions :: 316;
+CGLContextEnable :: _CGLContextEnable;
+_CGLGPURestartStatus :: u32;
+kCGLCPGPURestartStatusNone :: 0;
+kCGLCPGPURestartStatusCaused :: 1;
+kCGLCPGPURestartStatusBlacklisted :: 2;
+kCGLCPGPURestartStatusDenied :: 2;
+CGLGPURestartStatus :: _CGLGPURestartStatus;
+_CGLContextParameter :: u32;
+kCGLCPSwapRectangle :: 200;
+kCGLCPSwapInterval :: 222;
+kCGLCPDispatchTableSize :: 224;
+kCGLCPClientStorage :: 226;
+kCGLCPSurfaceTexture :: 228;
+kCGLCPSurfaceOrder :: 235;
+kCGLCPSurfaceOpacity :: 236;
+kCGLCPSurfaceBackingSize :: 304;
+kCGLCPSurfaceSurfaceVolatile :: 306;
+kCGLCPReclaimResources :: 308;
+kCGLCPCurrentRendererID :: 309;
+kCGLCPGPUVertexProcessing :: 310;
+kCGLCPGPUFragmentProcessing :: 311;
+kCGLCPHasDrawable :: 314;
+kCGLCPMPSwapsInFlight :: 315;
+kCGLCPGPURestartStatus :: 317;
+kCGLCPAbortOnGPURestartStatusBlacklisted :: 318;
+kCGLCPAbortOnGPURestartStatusDenied :: 318;
+kCGLCPSupportGPURestart :: 319;
+kCGLCPSupportSeparateAddressSpace :: 320;
+kCGLCPContextPriorityRequest :: 608;
+CGLContextParameter :: _CGLContextParameter;
+CGLCPContextPriorityRequest :: u32;
+kCGLCPContextPriorityRequestHigh :: 0;
+kCGLCPContextPriorityRequestNormal :: 1;
+kCGLCPContextPriorityRequestLow :: 2;
+_CGLGlobalOption :: u32;
+kCGLGOFormatCacheSize :: 501;
+kCGLGOClearFormatCache :: 502;
+kCGLGORetainRenderers :: 503;
+kCGLGOUseBuildCache :: 506;
+kCGLGOResetLibrary :: 504;
+kCGLGOUseErrorHandler :: 505;
+CGLGlobalOption :: _CGLGlobalOption;
+_CGLOpenGLProfile :: u32;
+kCGLOGLPVersion_Legacy :: 4096;
+kCGLOGLPVersion_3_2_Core :: 12800;
+kCGLOGLPVersion_GL3_Core :: 12800;
+kCGLOGLPVersion_GL4_Core :: 16640;
+CGLOpenGLProfile :: _CGLOpenGLProfile;
+_CGLError :: u32;
+kCGLNoError :: 0;
+kCGLBadAttribute :: 10000;
+kCGLBadProperty :: 10001;
+kCGLBadPixelFormat :: 10002;
+kCGLBadRendererInfo :: 10003;
+kCGLBadContext :: 10004;
+kCGLBadDrawable :: 10005;
+kCGLBadDisplay :: 10006;
+kCGLBadState :: 10007;
+kCGLBadValue :: 10008;
+kCGLBadMatch :: 10009;
+kCGLBadEnumeration :: 10010;
+kCGLBadOffScreen :: 10011;
+kCGLBadFullScreen :: 10012;
+kCGLBadWindow :: 10013;
+kCGLBadAddress :: 10014;
+kCGLBadCodeModule :: 10015;
+kCGLBadAlloc :: 10016;
+kCGLBadConnection :: 10017;
+CGLError :: _CGLError;
+// - Current context functions
+CGLSetCurrentContext :: (ctx: CGLContextObj) -> CGLError #c_call #foreign opengl;
+CGLGetCurrentContext :: () -> CGLContextObj #c_call #foreign opengl;
+cssm_kr_profile :: struct {} // Native incomplete type; pointers only.
 
 #scope_file
 #import "Basic";
@@ -3774,3 +10008,866 @@ FSEventStreamSetExclusionPaths :: (streamRef: FSEventStreamRef, pathsToExclude: 
 #assert(offset_of(FSEventStreamContext, "retain") == 16);
 #assert(offset_of(FSEventStreamContext, "release") == 24);
 #assert(offset_of(FSEventStreamContext, "copyDescription") == 32);
+#assert(size_of(SecKeychainAttribute) == 16);
+#assert(align_of(SecKeychainAttribute) == 8);
+#assert(offset_of(SecKeychainAttribute, "tag") == 0);
+#assert(offset_of(SecKeychainAttribute, "length") == 4);
+#assert(offset_of(SecKeychainAttribute, "data") == 8);
+#assert(size_of(SecKeychainAttributeList) == 16);
+#assert(align_of(SecKeychainAttributeList) == 8);
+#assert(offset_of(SecKeychainAttributeList, "count") == 0);
+#assert(offset_of(SecKeychainAttributeList, "attr") == 8);
+#assert(size_of(SecKeychainAttributeInfo) == 24);
+#assert(align_of(SecKeychainAttributeInfo) == 8);
+#assert(offset_of(SecKeychainAttributeInfo, "count") == 0);
+#assert(offset_of(SecKeychainAttributeInfo, "tag") == 8);
+#assert(offset_of(SecKeychainAttributeInfo, "format") == 16);
+#assert(size_of(cssm_data) == 16);
+#assert(align_of(cssm_data) == 8);
+#assert(offset_of(cssm_data, "Length") == 0);
+#assert(offset_of(cssm_data, "Data") == 8);
+#assert(size_of(SecAsn1AlgId) == 32);
+#assert(align_of(SecAsn1AlgId) == 8);
+#assert(offset_of(SecAsn1AlgId, "algorithm") == 0);
+#assert(offset_of(SecAsn1AlgId, "parameters") == 16);
+#assert(size_of(SecAsn1PubKeyInfo) == 48);
+#assert(align_of(SecAsn1PubKeyInfo) == 8);
+#assert(offset_of(SecAsn1PubKeyInfo, "algorithm") == 0);
+#assert(offset_of(SecAsn1PubKeyInfo, "subjectPublicKey") == 32);
+#assert(size_of(SecAsn1Template_struct) == 24);
+#assert(align_of(SecAsn1Template_struct) == 8);
+#assert(offset_of(SecAsn1Template_struct, "kind") == 0);
+#assert(offset_of(SecAsn1Template_struct, "offset") == 4);
+#assert(offset_of(SecAsn1Template_struct, "sub") == 8);
+#assert(offset_of(SecAsn1Template_struct, "size") == 16);
+#assert(size_of(cssm_guid) == 16);
+#assert(align_of(cssm_guid) == 4);
+#assert(offset_of(cssm_guid, "Data1") == 0);
+#assert(offset_of(cssm_guid, "Data2") == 4);
+#assert(offset_of(cssm_guid, "Data3") == 6);
+#assert(offset_of(cssm_guid, "Data4") == 8);
+#assert(size_of(cssm_version) == 8);
+#assert(align_of(cssm_version) == 4);
+#assert(offset_of(cssm_version, "Major") == 0);
+#assert(offset_of(cssm_version, "Minor") == 4);
+#assert(size_of(cssm_subservice_uid) == 32);
+#assert(align_of(cssm_subservice_uid) == 4);
+#assert(offset_of(cssm_subservice_uid, "Guid") == 0);
+#assert(offset_of(cssm_subservice_uid, "Version") == 16);
+#assert(offset_of(cssm_subservice_uid, "SubserviceId") == 24);
+#assert(offset_of(cssm_subservice_uid, "SubserviceType") == 28);
+#assert(size_of(cssm_net_address) == 24);
+#assert(align_of(cssm_net_address) == 8);
+#assert(offset_of(cssm_net_address, "AddressType") == 0);
+#assert(offset_of(cssm_net_address, "Address") == 8);
+#assert(size_of(cssm_crypto_data) == 32);
+#assert(align_of(cssm_crypto_data) == 8);
+#assert(offset_of(cssm_crypto_data, "Param") == 0);
+#assert(offset_of(cssm_crypto_data, "Callback") == 16);
+#assert(offset_of(cssm_crypto_data, "CallerCtx") == 24);
+#assert(size_of(cssm_list_element) == 40);
+#assert(align_of(cssm_list_element) == 8);
+#assert(offset_of(cssm_list_element, "NextElement") == 0);
+#assert(offset_of(cssm_list_element, "WordID") == 8);
+#assert(offset_of(cssm_list_element, "ElementType") == 12);
+#assert(offset_of(cssm_list_element, "Element") == 16);
+#assert(size_of(cssm_list) == 24);
+#assert(align_of(cssm_list) == 8);
+#assert(offset_of(cssm_list, "ListType") == 0);
+#assert(offset_of(cssm_list, "Head") == 8);
+#assert(offset_of(cssm_list, "Tail") == 16);
+#assert(size_of(CSSM_TUPLE) == 104);
+#assert(align_of(CSSM_TUPLE) == 8);
+#assert(offset_of(CSSM_TUPLE, "Issuer") == 0);
+#assert(offset_of(CSSM_TUPLE, "Subject") == 24);
+#assert(offset_of(CSSM_TUPLE, "Delegate") == 48);
+#assert(offset_of(CSSM_TUPLE, "AuthorizationTag") == 56);
+#assert(offset_of(CSSM_TUPLE, "ValidityPeriod") == 80);
+#assert(size_of(cssm_tuplegroup) == 16);
+#assert(align_of(cssm_tuplegroup) == 8);
+#assert(offset_of(cssm_tuplegroup, "NumberOfTuples") == 0);
+#assert(offset_of(cssm_tuplegroup, "Tuples") == 8);
+#assert(size_of(cssm_sample) == 32);
+#assert(align_of(cssm_sample) == 8);
+#assert(offset_of(cssm_sample, "TypedSample") == 0);
+#assert(offset_of(cssm_sample, "Verifier") == 24);
+#assert(size_of(cssm_samplegroup) == 16);
+#assert(align_of(cssm_samplegroup) == 8);
+#assert(offset_of(cssm_samplegroup, "NumberOfSamples") == 0);
+#assert(offset_of(cssm_samplegroup, "Samples") == 8);
+#assert(size_of(cssm_memory_funcs) == 40);
+#assert(align_of(cssm_memory_funcs) == 8);
+#assert(offset_of(cssm_memory_funcs, "malloc_func") == 0);
+#assert(offset_of(cssm_memory_funcs, "free_func") == 8);
+#assert(offset_of(cssm_memory_funcs, "realloc_func") == 16);
+#assert(offset_of(cssm_memory_funcs, "calloc_func") == 24);
+#assert(offset_of(cssm_memory_funcs, "AllocRef") == 32);
+#assert(size_of(cssm_encoded_cert) == 24);
+#assert(align_of(cssm_encoded_cert) == 8);
+#assert(offset_of(cssm_encoded_cert, "CertType") == 0);
+#assert(offset_of(cssm_encoded_cert, "CertEncoding") == 4);
+#assert(offset_of(cssm_encoded_cert, "CertBlob") == 8);
+#assert(size_of(cssm_parsed_cert) == 16);
+#assert(align_of(cssm_parsed_cert) == 8);
+#assert(offset_of(cssm_parsed_cert, "CertType") == 0);
+#assert(offset_of(cssm_parsed_cert, "ParsedCertFormat") == 4);
+#assert(offset_of(cssm_parsed_cert, "ParsedCert") == 8);
+#assert(size_of(cssm_cert_pair) == 40);
+#assert(align_of(cssm_cert_pair) == 8);
+#assert(offset_of(cssm_cert_pair, "EncodedCert") == 0);
+#assert(offset_of(cssm_cert_pair, "ParsedCert") == 24);
+#assert(size_of(cssm_certgroup) == 40);
+#assert(align_of(cssm_certgroup) == 8);
+#assert(offset_of(cssm_certgroup, "CertType") == 0);
+#assert(offset_of(cssm_certgroup, "CertEncoding") == 4);
+#assert(offset_of(cssm_certgroup, "NumCerts") == 8);
+#assert(offset_of(cssm_certgroup, "GroupList") == 16);
+#assert(offset_of(cssm_certgroup, "CertGroupType") == 24);
+#assert(offset_of(cssm_certgroup, "Reserved") == 32);
+#assert(size_of(cssm_base_certs) == 56);
+#assert(align_of(cssm_base_certs) == 8);
+#assert(offset_of(cssm_base_certs, "TPHandle") == 0);
+#assert(offset_of(cssm_base_certs, "CLHandle") == 8);
+#assert(offset_of(cssm_base_certs, "Certs") == 16);
+#assert(size_of(cssm_access_credentials) == 160);
+#assert(align_of(cssm_access_credentials) == 8);
+#assert(offset_of(cssm_access_credentials, "EntryTag") == 0);
+#assert(offset_of(cssm_access_credentials, "BaseCerts") == 72);
+#assert(offset_of(cssm_access_credentials, "Samples") == 128);
+#assert(offset_of(cssm_access_credentials, "Callback") == 144);
+#assert(offset_of(cssm_access_credentials, "CallerCtx") == 152);
+#assert(size_of(cssm_authorizationgroup) == 16);
+#assert(align_of(cssm_authorizationgroup) == 8);
+#assert(offset_of(cssm_authorizationgroup, "NumberOfAuthTags") == 0);
+#assert(offset_of(cssm_authorizationgroup, "AuthTags") == 8);
+#assert(size_of(cssm_acl_validity_period) == 32);
+#assert(align_of(cssm_acl_validity_period) == 8);
+#assert(offset_of(cssm_acl_validity_period, "StartDate") == 0);
+#assert(offset_of(cssm_acl_validity_period, "EndDate") == 16);
+#assert(size_of(cssm_acl_entry_prototype) == 152);
+#assert(align_of(cssm_acl_entry_prototype) == 8);
+#assert(offset_of(cssm_acl_entry_prototype, "TypedSubject") == 0);
+#assert(offset_of(cssm_acl_entry_prototype, "Delegate") == 24);
+#assert(offset_of(cssm_acl_entry_prototype, "Authorization") == 32);
+#assert(offset_of(cssm_acl_entry_prototype, "TimeRange") == 48);
+#assert(offset_of(cssm_acl_entry_prototype, "EntryTag") == 80);
+#assert(size_of(cssm_acl_owner_prototype) == 32);
+#assert(align_of(cssm_acl_owner_prototype) == 8);
+#assert(offset_of(cssm_acl_owner_prototype, "TypedSubject") == 0);
+#assert(offset_of(cssm_acl_owner_prototype, "Delegate") == 24);
+#assert(size_of(cssm_acl_entry_input) == 168);
+#assert(align_of(cssm_acl_entry_input) == 8);
+#assert(offset_of(cssm_acl_entry_input, "Prototype") == 0);
+#assert(offset_of(cssm_acl_entry_input, "Callback") == 152);
+#assert(offset_of(cssm_acl_entry_input, "CallerContext") == 160);
+#assert(size_of(cssm_resource_control_context) == 176);
+#assert(align_of(cssm_resource_control_context) == 8);
+#assert(offset_of(cssm_resource_control_context, "AccessCred") == 0);
+#assert(offset_of(cssm_resource_control_context, "InitialAclEntry") == 8);
+#assert(size_of(cssm_acl_entry_info) == 160);
+#assert(align_of(cssm_acl_entry_info) == 8);
+#assert(offset_of(cssm_acl_entry_info, "EntryPublicInfo") == 0);
+#assert(offset_of(cssm_acl_entry_info, "EntryHandle") == 152);
+#assert(size_of(cssm_acl_edit) == 24);
+#assert(align_of(cssm_acl_edit) == 8);
+#assert(offset_of(cssm_acl_edit, "EditMode") == 0);
+#assert(offset_of(cssm_acl_edit, "OldEntryHandle") == 8);
+#assert(offset_of(cssm_acl_edit, "NewEntry") == 16);
+#assert(size_of(cssm_func_name_addr) == 80);
+#assert(align_of(cssm_func_name_addr) == 8);
+#assert(offset_of(cssm_func_name_addr, "Name") == 0);
+#assert(offset_of(cssm_func_name_addr, "Address") == 72);
+#assert(size_of(cssm_date) == 8);
+#assert(align_of(cssm_date) == 1);
+#assert(offset_of(cssm_date, "Year") == 0);
+#assert(offset_of(cssm_date, "Month") == 4);
+#assert(offset_of(cssm_date, "Day") == 6);
+#assert(size_of(cssm_range) == 8);
+#assert(align_of(cssm_range) == 4);
+#assert(offset_of(cssm_range, "Min") == 0);
+#assert(offset_of(cssm_range, "Max") == 4);
+#assert(size_of(cssm_query_size_data) == 8);
+#assert(align_of(cssm_query_size_data) == 4);
+#assert(offset_of(cssm_query_size_data, "SizeInputBlock") == 0);
+#assert(offset_of(cssm_query_size_data, "SizeOutputBlock") == 4);
+#assert(size_of(cssm_key_size) == 8);
+#assert(align_of(cssm_key_size) == 4);
+#assert(offset_of(cssm_key_size, "LogicalKeySizeInBits") == 0);
+#assert(offset_of(cssm_key_size, "EffectiveKeySizeInBits") == 4);
+#assert(size_of(cssm_keyheader) == 76);
+#assert(align_of(cssm_keyheader) == 4);
+#assert(offset_of(cssm_keyheader, "HeaderVersion") == 0);
+#assert(offset_of(cssm_keyheader, "CspId") == 4);
+#assert(offset_of(cssm_keyheader, "BlobType") == 20);
+#assert(offset_of(cssm_keyheader, "Format") == 24);
+#assert(offset_of(cssm_keyheader, "AlgorithmId") == 28);
+#assert(offset_of(cssm_keyheader, "KeyClass") == 32);
+#assert(offset_of(cssm_keyheader, "LogicalKeySizeInBits") == 36);
+#assert(offset_of(cssm_keyheader, "KeyAttr") == 40);
+#assert(offset_of(cssm_keyheader, "KeyUsage") == 44);
+#assert(offset_of(cssm_keyheader, "StartDate") == 48);
+#assert(offset_of(cssm_keyheader, "EndDate") == 56);
+#assert(offset_of(cssm_keyheader, "WrapAlgorithmId") == 64);
+#assert(offset_of(cssm_keyheader, "WrapMode") == 68);
+#assert(offset_of(cssm_keyheader, "Reserved") == 72);
+#assert(size_of(cssm_key) == 96);
+#assert(align_of(cssm_key) == 8);
+#assert(offset_of(cssm_key, "KeyHeader") == 0);
+#assert(offset_of(cssm_key, "KeyData") == 80);
+#assert(size_of(cssm_dl_db_handle) == 16);
+#assert(align_of(cssm_dl_db_handle) == 8);
+#assert(offset_of(cssm_dl_db_handle, "DLHandle") == 0);
+#assert(offset_of(cssm_dl_db_handle, "DBHandle") == 8);
+#assert(size_of(cssm_context_attribute) == 16);
+#assert(align_of(cssm_context_attribute) == 8);
+#assert(offset_of(cssm_context_attribute, "AttributeType") == 0);
+#assert(offset_of(cssm_context_attribute, "AttributeLength") == 4);
+#assert(offset_of(cssm_context_attribute, "Attribute") == 8);
+#assert(size_of(cssm_context_attribute.cssm_context_attribute_value) == 8);
+#assert(align_of(cssm_context_attribute.cssm_context_attribute_value) == 8);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "String") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "Uint32") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "AccessCredentials") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "Key") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "Data") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "Padding") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "Date") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "Range") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "CryptoData") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "Version") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "DLDBHandle") == 0);
+#assert(offset_of(cssm_context_attribute.cssm_context_attribute_value, "KRProfile") == 0);
+#assert(size_of(cssm_context) == 48);
+#assert(align_of(cssm_context) == 8);
+#assert(offset_of(cssm_context, "ContextType") == 0);
+#assert(offset_of(cssm_context, "AlgorithmType") == 4);
+#assert(offset_of(cssm_context, "NumberOfAttributes") == 8);
+#assert(offset_of(cssm_context, "ContextAttributes") == 16);
+#assert(offset_of(cssm_context, "CSPHandle") == 24);
+#assert(offset_of(cssm_context, "Privileged") == 32);
+#assert(offset_of(cssm_context, "EncryptionProhibited") == 36);
+#assert(offset_of(cssm_context, "WorkFactor") == 40);
+#assert(offset_of(cssm_context, "Reserved") == 44);
+#assert(size_of(cssm_pkcs1_oaep_params) == 72);
+#assert(align_of(cssm_pkcs1_oaep_params) == 8);
+#assert(offset_of(cssm_pkcs1_oaep_params, "HashAlgorithm") == 0);
+#assert(offset_of(cssm_pkcs1_oaep_params, "HashParams") == 8);
+#assert(offset_of(cssm_pkcs1_oaep_params, "MGF") == 24);
+#assert(offset_of(cssm_pkcs1_oaep_params, "MGFParams") == 32);
+#assert(offset_of(cssm_pkcs1_oaep_params, "PSource") == 48);
+#assert(offset_of(cssm_pkcs1_oaep_params, "PSourceParams") == 56);
+#assert(size_of(cssm_csp_operational_statistics) == 40);
+#assert(align_of(cssm_csp_operational_statistics) == 4);
+#assert(offset_of(cssm_csp_operational_statistics, "UserAuthenticated") == 0);
+#assert(offset_of(cssm_csp_operational_statistics, "DeviceFlags") == 4);
+#assert(offset_of(cssm_csp_operational_statistics, "TokenMaxSessionCount") == 8);
+#assert(offset_of(cssm_csp_operational_statistics, "TokenOpenedSessionCount") == 12);
+#assert(offset_of(cssm_csp_operational_statistics, "TokenMaxRWSessionCount") == 16);
+#assert(offset_of(cssm_csp_operational_statistics, "TokenOpenedRWSessionCount") == 20);
+#assert(offset_of(cssm_csp_operational_statistics, "TokenTotalPublicMem") == 24);
+#assert(offset_of(cssm_csp_operational_statistics, "TokenFreePublicMem") == 28);
+#assert(offset_of(cssm_csp_operational_statistics, "TokenTotalPrivateMem") == 32);
+#assert(offset_of(cssm_csp_operational_statistics, "TokenFreePrivateMem") == 36);
+#assert(size_of(cssm_pkcs5_pbkdf1_params) == 32);
+#assert(align_of(cssm_pkcs5_pbkdf1_params) == 8);
+#assert(offset_of(cssm_pkcs5_pbkdf1_params, "Passphrase") == 0);
+#assert(offset_of(cssm_pkcs5_pbkdf1_params, "InitVector") == 16);
+#assert(size_of(cssm_pkcs5_pbkdf2_params) == 24);
+#assert(align_of(cssm_pkcs5_pbkdf2_params) == 8);
+#assert(offset_of(cssm_pkcs5_pbkdf2_params, "Passphrase") == 0);
+#assert(offset_of(cssm_pkcs5_pbkdf2_params, "PseudoRandomFunction") == 16);
+#assert(size_of(cssm_kea_derive_params) == 32);
+#assert(align_of(cssm_kea_derive_params) == 8);
+#assert(offset_of(cssm_kea_derive_params, "Rb") == 0);
+#assert(offset_of(cssm_kea_derive_params, "Yb") == 16);
+#assert(size_of(cssm_tp_authority_id) == 16);
+#assert(align_of(cssm_tp_authority_id) == 8);
+#assert(offset_of(cssm_tp_authority_id, "AuthorityCert") == 0);
+#assert(offset_of(cssm_tp_authority_id, "AuthorityLocation") == 8);
+#assert(size_of(cssm_field) == 32);
+#assert(align_of(cssm_field) == 8);
+#assert(offset_of(cssm_field, "FieldOid") == 0);
+#assert(offset_of(cssm_field, "FieldValue") == 16);
+#assert(size_of(cssm_tp_policyinfo) == 24);
+#assert(align_of(cssm_tp_policyinfo) == 8);
+#assert(offset_of(cssm_tp_policyinfo, "NumberOfPolicyIds") == 0);
+#assert(offset_of(cssm_tp_policyinfo, "PolicyIds") == 8);
+#assert(offset_of(cssm_tp_policyinfo, "PolicyControl") == 16);
+#assert(size_of(cssm_dl_db_list) == 16);
+#assert(align_of(cssm_dl_db_list) == 8);
+#assert(offset_of(cssm_dl_db_list, "NumHandles") == 0);
+#assert(offset_of(cssm_dl_db_list, "DLDBHandle") == 8);
+#assert(size_of(cssm_tp_callerauth_context) == 80);
+#assert(align_of(cssm_tp_callerauth_context) == 8);
+#assert(offset_of(cssm_tp_callerauth_context, "Policy") == 0);
+#assert(offset_of(cssm_tp_callerauth_context, "VerifyTime") == 24);
+#assert(offset_of(cssm_tp_callerauth_context, "VerificationAbortOn") == 32);
+#assert(offset_of(cssm_tp_callerauth_context, "CallbackWithVerifiedCert") == 40);
+#assert(offset_of(cssm_tp_callerauth_context, "NumberOfAnchorCerts") == 48);
+#assert(offset_of(cssm_tp_callerauth_context, "AnchorCerts") == 56);
+#assert(offset_of(cssm_tp_callerauth_context, "DBList") == 64);
+#assert(offset_of(cssm_tp_callerauth_context, "CallerCredentials") == 72);
+#assert(size_of(cssm_encoded_crl) == 24);
+#assert(align_of(cssm_encoded_crl) == 8);
+#assert(offset_of(cssm_encoded_crl, "CrlType") == 0);
+#assert(offset_of(cssm_encoded_crl, "CrlEncoding") == 4);
+#assert(offset_of(cssm_encoded_crl, "CrlBlob") == 8);
+#assert(size_of(cssm_parsed_crl) == 16);
+#assert(align_of(cssm_parsed_crl) == 8);
+#assert(offset_of(cssm_parsed_crl, "CrlType") == 0);
+#assert(offset_of(cssm_parsed_crl, "ParsedCrlFormat") == 4);
+#assert(offset_of(cssm_parsed_crl, "ParsedCrl") == 8);
+#assert(size_of(cssm_crl_pair) == 40);
+#assert(align_of(cssm_crl_pair) == 8);
+#assert(offset_of(cssm_crl_pair, "EncodedCrl") == 0);
+#assert(offset_of(cssm_crl_pair, "ParsedCrl") == 24);
+#assert(size_of(cssm_crlgroup) == 32);
+#assert(align_of(cssm_crlgroup) == 8);
+#assert(offset_of(cssm_crlgroup, "CrlType") == 0);
+#assert(offset_of(cssm_crlgroup, "CrlEncoding") == 4);
+#assert(offset_of(cssm_crlgroup, "NumberOfCrls") == 8);
+#assert(offset_of(cssm_crlgroup, "GroupCrlList") == 16);
+#assert(offset_of(cssm_crlgroup, "CrlGroupType") == 24);
+#assert(size_of(cssm_fieldgroup) == 16);
+#assert(align_of(cssm_fieldgroup) == 8);
+#assert(offset_of(cssm_fieldgroup, "NumberOfFields") == 0);
+#assert(offset_of(cssm_fieldgroup, "Fields") == 8);
+#assert(size_of(cssm_evidence) == 16);
+#assert(align_of(cssm_evidence) == 8);
+#assert(offset_of(cssm_evidence, "EvidenceForm") == 0);
+#assert(offset_of(cssm_evidence, "Evidence") == 8);
+#assert(size_of(cssm_tp_verify_context) == 64);
+#assert(align_of(cssm_tp_verify_context) == 8);
+#assert(offset_of(cssm_tp_verify_context, "Action") == 0);
+#assert(offset_of(cssm_tp_verify_context, "ActionData") == 8);
+#assert(offset_of(cssm_tp_verify_context, "Crls") == 24);
+#assert(offset_of(cssm_tp_verify_context, "Cred") == 56);
+#assert(size_of(cssm_tp_verify_context_result) == 16);
+#assert(align_of(cssm_tp_verify_context_result) == 8);
+#assert(offset_of(cssm_tp_verify_context_result, "NumberOfEvidences") == 0);
+#assert(offset_of(cssm_tp_verify_context_result, "Evidence") == 8);
+#assert(size_of(cssm_tp_request_set) == 16);
+#assert(align_of(cssm_tp_request_set) == 8);
+#assert(offset_of(cssm_tp_request_set, "NumberOfRequests") == 0);
+#assert(offset_of(cssm_tp_request_set, "Requests") == 8);
+#assert(size_of(cssm_tp_result_set) == 16);
+#assert(align_of(cssm_tp_result_set) == 8);
+#assert(offset_of(cssm_tp_result_set, "NumberOfResults") == 0);
+#assert(offset_of(cssm_tp_result_set, "Results") == 8);
+#assert(size_of(cssm_tp_confirm_response) == 16);
+#assert(align_of(cssm_tp_confirm_response) == 8);
+#assert(offset_of(cssm_tp_confirm_response, "NumberOfResponses") == 0);
+#assert(offset_of(cssm_tp_confirm_response, "Responses") == 8);
+#assert(size_of(cssm_tp_certissue_input) == 80);
+#assert(align_of(cssm_tp_certissue_input) == 8);
+#assert(offset_of(cssm_tp_certissue_input, "CSPSubserviceUid") == 0);
+#assert(offset_of(cssm_tp_certissue_input, "CLHandle") == 32);
+#assert(offset_of(cssm_tp_certissue_input, "NumberOfTemplateFields") == 40);
+#assert(offset_of(cssm_tp_certissue_input, "SubjectCertFields") == 48);
+#assert(offset_of(cssm_tp_certissue_input, "MoreServiceRequests") == 56);
+#assert(offset_of(cssm_tp_certissue_input, "NumberOfServiceControls") == 60);
+#assert(offset_of(cssm_tp_certissue_input, "ServiceControls") == 64);
+#assert(offset_of(cssm_tp_certissue_input, "UserCredentials") == 72);
+#assert(size_of(cssm_tp_certissue_output) == 24);
+#assert(align_of(cssm_tp_certissue_output) == 8);
+#assert(offset_of(cssm_tp_certissue_output, "IssueStatus") == 0);
+#assert(offset_of(cssm_tp_certissue_output, "CertGroup") == 8);
+#assert(offset_of(cssm_tp_certissue_output, "PerformedServiceRequests") == 16);
+#assert(size_of(cssm_tp_certchange_input) == 48);
+#assert(align_of(cssm_tp_certchange_input) == 8);
+#assert(offset_of(cssm_tp_certchange_input, "Action") == 0);
+#assert(offset_of(cssm_tp_certchange_input, "Reason") == 4);
+#assert(offset_of(cssm_tp_certchange_input, "CLHandle") == 8);
+#assert(offset_of(cssm_tp_certchange_input, "Cert") == 16);
+#assert(offset_of(cssm_tp_certchange_input, "ChangeInfo") == 24);
+#assert(offset_of(cssm_tp_certchange_input, "StartTime") == 32);
+#assert(offset_of(cssm_tp_certchange_input, "CallerCredentials") == 40);
+#assert(size_of(cssm_tp_certchange_output) == 40);
+#assert(align_of(cssm_tp_certchange_output) == 8);
+#assert(offset_of(cssm_tp_certchange_output, "ActionStatus") == 0);
+#assert(offset_of(cssm_tp_certchange_output, "RevokeInfo") == 8);
+#assert(size_of(cssm_tp_certverify_input) == 24);
+#assert(align_of(cssm_tp_certverify_input) == 8);
+#assert(offset_of(cssm_tp_certverify_input, "CLHandle") == 0);
+#assert(offset_of(cssm_tp_certverify_input, "Cert") == 8);
+#assert(offset_of(cssm_tp_certverify_input, "VerifyContext") == 16);
+#assert(size_of(cssm_tp_certverify_output) == 16);
+#assert(align_of(cssm_tp_certverify_output) == 8);
+#assert(offset_of(cssm_tp_certverify_output, "VerifyStatus") == 0);
+#assert(offset_of(cssm_tp_certverify_output, "NumberOfEvidence") == 4);
+#assert(offset_of(cssm_tp_certverify_output, "Evidence") == 8);
+#assert(size_of(cssm_tp_certnotarize_input) == 64);
+#assert(align_of(cssm_tp_certnotarize_input) == 8);
+#assert(offset_of(cssm_tp_certnotarize_input, "CLHandle") == 0);
+#assert(offset_of(cssm_tp_certnotarize_input, "NumberOfFields") == 8);
+#assert(offset_of(cssm_tp_certnotarize_input, "MoreFields") == 16);
+#assert(offset_of(cssm_tp_certnotarize_input, "SignScope") == 24);
+#assert(offset_of(cssm_tp_certnotarize_input, "ScopeSize") == 32);
+#assert(offset_of(cssm_tp_certnotarize_input, "MoreServiceRequests") == 36);
+#assert(offset_of(cssm_tp_certnotarize_input, "NumberOfServiceControls") == 40);
+#assert(offset_of(cssm_tp_certnotarize_input, "ServiceControls") == 48);
+#assert(offset_of(cssm_tp_certnotarize_input, "UserCredentials") == 56);
+#assert(size_of(cssm_tp_certnotarize_output) == 24);
+#assert(align_of(cssm_tp_certnotarize_output) == 8);
+#assert(offset_of(cssm_tp_certnotarize_output, "NotarizeStatus") == 0);
+#assert(offset_of(cssm_tp_certnotarize_output, "NotarizedCertGroup") == 8);
+#assert(offset_of(cssm_tp_certnotarize_output, "PerformedServiceRequests") == 16);
+#assert(size_of(cssm_tp_certreclaim_input) == 32);
+#assert(align_of(cssm_tp_certreclaim_input) == 8);
+#assert(offset_of(cssm_tp_certreclaim_input, "CLHandle") == 0);
+#assert(offset_of(cssm_tp_certreclaim_input, "NumberOfSelectionFields") == 8);
+#assert(offset_of(cssm_tp_certreclaim_input, "SelectionFields") == 16);
+#assert(offset_of(cssm_tp_certreclaim_input, "UserCredentials") == 24);
+#assert(size_of(cssm_tp_certreclaim_output) == 24);
+#assert(align_of(cssm_tp_certreclaim_output) == 8);
+#assert(offset_of(cssm_tp_certreclaim_output, "ReclaimStatus") == 0);
+#assert(offset_of(cssm_tp_certreclaim_output, "ReclaimedCertGroup") == 8);
+#assert(offset_of(cssm_tp_certreclaim_output, "KeyCacheHandle") == 16);
+#assert(size_of(cssm_tp_crlissue_input) == 40);
+#assert(align_of(cssm_tp_crlissue_input) == 8);
+#assert(offset_of(cssm_tp_crlissue_input, "CLHandle") == 0);
+#assert(offset_of(cssm_tp_crlissue_input, "CrlIdentifier") == 8);
+#assert(offset_of(cssm_tp_crlissue_input, "CrlThisTime") == 16);
+#assert(offset_of(cssm_tp_crlissue_input, "PolicyIdentifier") == 24);
+#assert(offset_of(cssm_tp_crlissue_input, "CallerCredentials") == 32);
+#assert(size_of(cssm_tp_crlissue_output) == 24);
+#assert(align_of(cssm_tp_crlissue_output) == 8);
+#assert(offset_of(cssm_tp_crlissue_output, "IssueStatus") == 0);
+#assert(offset_of(cssm_tp_crlissue_output, "Crl") == 8);
+#assert(offset_of(cssm_tp_crlissue_output, "CrlNextTime") == 16);
+#assert(size_of(cssm_cert_bundle_header) == 8);
+#assert(align_of(cssm_cert_bundle_header) == 4);
+#assert(offset_of(cssm_cert_bundle_header, "BundleType") == 0);
+#assert(offset_of(cssm_cert_bundle_header, "BundleEncoding") == 4);
+#assert(size_of(cssm_cert_bundle) == 24);
+#assert(align_of(cssm_cert_bundle) == 8);
+#assert(offset_of(cssm_cert_bundle, "BundleHeader") == 0);
+#assert(offset_of(cssm_cert_bundle, "Bundle") == 8);
+#assert(size_of(cssm_db_attribute_info) == 32);
+#assert(align_of(cssm_db_attribute_info) == 8);
+#assert(offset_of(cssm_db_attribute_info, "AttributeNameFormat") == 0);
+#assert(offset_of(cssm_db_attribute_info, "Label") == 8);
+#assert(offset_of(cssm_db_attribute_info, "AttributeFormat") == 24);
+#assert(size_of(cssm_db_attribute_info.cssm_db_attribute_label) == 16);
+#assert(align_of(cssm_db_attribute_info.cssm_db_attribute_label) == 8);
+#assert(offset_of(cssm_db_attribute_info.cssm_db_attribute_label, "AttributeName") == 0);
+#assert(offset_of(cssm_db_attribute_info.cssm_db_attribute_label, "AttributeOID") == 0);
+#assert(offset_of(cssm_db_attribute_info.cssm_db_attribute_label, "AttributeID") == 0);
+#assert(size_of(cssm_db_attribute_data) == 48);
+#assert(align_of(cssm_db_attribute_data) == 8);
+#assert(offset_of(cssm_db_attribute_data, "Info") == 0);
+#assert(offset_of(cssm_db_attribute_data, "NumberOfValues") == 32);
+#assert(offset_of(cssm_db_attribute_data, "Value") == 40);
+#assert(size_of(cssm_db_record_attribute_info) == 16);
+#assert(align_of(cssm_db_record_attribute_info) == 8);
+#assert(offset_of(cssm_db_record_attribute_info, "DataRecordType") == 0);
+#assert(offset_of(cssm_db_record_attribute_info, "NumberOfAttributes") == 4);
+#assert(offset_of(cssm_db_record_attribute_info, "AttributeInfo") == 8);
+#assert(size_of(cssm_db_record_attribute_data) == 24);
+#assert(align_of(cssm_db_record_attribute_data) == 8);
+#assert(offset_of(cssm_db_record_attribute_data, "DataRecordType") == 0);
+#assert(offset_of(cssm_db_record_attribute_data, "SemanticInformation") == 4);
+#assert(offset_of(cssm_db_record_attribute_data, "NumberOfAttributes") == 8);
+#assert(offset_of(cssm_db_record_attribute_data, "AttributeData") == 16);
+#assert(size_of(cssm_db_parsing_module_info) == 36);
+#assert(align_of(cssm_db_parsing_module_info) == 4);
+#assert(offset_of(cssm_db_parsing_module_info, "RecordType") == 0);
+#assert(offset_of(cssm_db_parsing_module_info, "ModuleSubserviceUid") == 4);
+#assert(size_of(cssm_db_index_info) == 40);
+#assert(align_of(cssm_db_index_info) == 8);
+#assert(offset_of(cssm_db_index_info, "IndexType") == 0);
+#assert(offset_of(cssm_db_index_info, "IndexedDataLocation") == 4);
+#assert(offset_of(cssm_db_index_info, "Info") == 8);
+#assert(size_of(cssm_db_unique_record) == 56);
+#assert(align_of(cssm_db_unique_record) == 8);
+#assert(offset_of(cssm_db_unique_record, "RecordLocator") == 0);
+#assert(offset_of(cssm_db_unique_record, "RecordIdentifier") == 40);
+#assert(size_of(cssm_db_record_index_info) == 16);
+#assert(align_of(cssm_db_record_index_info) == 8);
+#assert(offset_of(cssm_db_record_index_info, "DataRecordType") == 0);
+#assert(offset_of(cssm_db_record_index_info, "NumberOfIndexes") == 4);
+#assert(offset_of(cssm_db_record_index_info, "IndexInfo") == 8);
+#assert(size_of(cssm_dbinfo) == 56);
+#assert(align_of(cssm_dbinfo) == 8);
+#assert(offset_of(cssm_dbinfo, "NumberOfRecordTypes") == 0);
+#assert(offset_of(cssm_dbinfo, "DefaultParsingModules") == 8);
+#assert(offset_of(cssm_dbinfo, "RecordAttributeNames") == 16);
+#assert(offset_of(cssm_dbinfo, "RecordIndexes") == 24);
+#assert(offset_of(cssm_dbinfo, "IsLocal") == 32);
+#assert(offset_of(cssm_dbinfo, "AccessPath") == 40);
+#assert(offset_of(cssm_dbinfo, "Reserved") == 48);
+#assert(size_of(cssm_selection_predicate) == 56);
+#assert(align_of(cssm_selection_predicate) == 8);
+#assert(offset_of(cssm_selection_predicate, "DbOperator") == 0);
+#assert(offset_of(cssm_selection_predicate, "Attribute") == 8);
+#assert(size_of(cssm_query_limits) == 8);
+#assert(align_of(cssm_query_limits) == 4);
+#assert(offset_of(cssm_query_limits, "TimeLimit") == 0);
+#assert(offset_of(cssm_query_limits, "SizeLimit") == 4);
+#assert(size_of(cssm_query) == 40);
+#assert(align_of(cssm_query) == 8);
+#assert(offset_of(cssm_query, "RecordType") == 0);
+#assert(offset_of(cssm_query, "Conjunctive") == 4);
+#assert(offset_of(cssm_query, "NumSelectionPredicates") == 8);
+#assert(offset_of(cssm_query, "SelectionPredicate") == 16);
+#assert(offset_of(cssm_query, "QueryLimits") == 24);
+#assert(offset_of(cssm_query, "QueryFlags") == 32);
+#assert(size_of(cssm_dl_pkcs11_attributes) == 4);
+#assert(align_of(cssm_dl_pkcs11_attributes) == 4);
+#assert(offset_of(cssm_dl_pkcs11_attributes, "DeviceAccessFlags") == 0);
+#assert(size_of(cssm_name_list) == 16);
+#assert(align_of(cssm_name_list) == 8);
+#assert(offset_of(cssm_name_list, "NumStrings") == 0);
+#assert(offset_of(cssm_name_list, "String") == 8);
+#assert(size_of(cssm_db_schema_attribute_info) == 40);
+#assert(align_of(cssm_db_schema_attribute_info) == 8);
+#assert(offset_of(cssm_db_schema_attribute_info, "AttributeId") == 0);
+#assert(offset_of(cssm_db_schema_attribute_info, "AttributeName") == 8);
+#assert(offset_of(cssm_db_schema_attribute_info, "AttributeNameID") == 16);
+#assert(offset_of(cssm_db_schema_attribute_info, "DataType") == 32);
+#assert(size_of(cssm_db_schema_index_info) == 16);
+#assert(align_of(cssm_db_schema_index_info) == 4);
+#assert(offset_of(cssm_db_schema_index_info, "AttributeId") == 0);
+#assert(offset_of(cssm_db_schema_index_info, "IndexId") == 4);
+#assert(offset_of(cssm_db_schema_index_info, "IndexType") == 8);
+#assert(offset_of(cssm_db_schema_index_info, "IndexedDataLocation") == 12);
+#assert(size_of(cssm_x509_type_value_pair) == 40);
+#assert(align_of(cssm_x509_type_value_pair) == 8);
+#assert(offset_of(cssm_x509_type_value_pair, "type") == 0);
+#assert(offset_of(cssm_x509_type_value_pair, "valueType") == 16);
+#assert(offset_of(cssm_x509_type_value_pair, "value") == 24);
+#assert(size_of(cssm_x509_rdn) == 16);
+#assert(align_of(cssm_x509_rdn) == 8);
+#assert(offset_of(cssm_x509_rdn, "numberOfPairs") == 0);
+#assert(offset_of(cssm_x509_rdn, "AttributeTypeAndValue") == 8);
+#assert(size_of(cssm_x509_name) == 16);
+#assert(align_of(cssm_x509_name) == 8);
+#assert(offset_of(cssm_x509_name, "numberOfRDNs") == 0);
+#assert(offset_of(cssm_x509_name, "RelativeDistinguishedName") == 8);
+#assert(size_of(cssm_x509_time) == 24);
+#assert(align_of(cssm_x509_time) == 8);
+#assert(offset_of(cssm_x509_time, "timeType") == 0);
+#assert(offset_of(cssm_x509_time, "time") == 8);
+#assert(size_of(x509_validity) == 48);
+#assert(align_of(x509_validity) == 8);
+#assert(offset_of(x509_validity, "notBefore") == 0);
+#assert(offset_of(x509_validity, "notAfter") == 24);
+#assert(size_of(cssm_x509ext_basicConstraints) == 12);
+#assert(align_of(cssm_x509ext_basicConstraints) == 4);
+#assert(offset_of(cssm_x509ext_basicConstraints, "cA") == 0);
+#assert(offset_of(cssm_x509ext_basicConstraints, "pathLenConstraintPresent") == 4);
+#assert(offset_of(cssm_x509ext_basicConstraints, "pathLenConstraint") == 8);
+#assert(size_of(cssm_x509_extensionTagAndValue) == 24);
+#assert(align_of(cssm_x509_extensionTagAndValue) == 8);
+#assert(offset_of(cssm_x509_extensionTagAndValue, "type") == 0);
+#assert(offset_of(cssm_x509_extensionTagAndValue, "value") == 8);
+#assert(size_of(cssm_x509ext_pair) == 32);
+#assert(align_of(cssm_x509ext_pair) == 8);
+#assert(offset_of(cssm_x509ext_pair, "tagAndValue") == 0);
+#assert(offset_of(cssm_x509ext_pair, "parsedValue") == 24);
+#assert(size_of(cssm_x509_extension) == 48);
+#assert(align_of(cssm_x509_extension) == 8);
+#assert(offset_of(cssm_x509_extension, "extnId") == 0);
+#assert(offset_of(cssm_x509_extension, "critical") == 16);
+#assert(offset_of(cssm_x509_extension, "format") == 20);
+#assert(offset_of(cssm_x509_extension, "value") == 24);
+#assert(offset_of(cssm_x509_extension, "BERvalue") == 32);
+#assert(size_of(cssm_x509_extension.cssm_x509ext_value) == 8);
+#assert(align_of(cssm_x509_extension.cssm_x509ext_value) == 8);
+#assert(offset_of(cssm_x509_extension.cssm_x509ext_value, "tagAndValue") == 0);
+#assert(offset_of(cssm_x509_extension.cssm_x509ext_value, "parsedValue") == 0);
+#assert(offset_of(cssm_x509_extension.cssm_x509ext_value, "valuePair") == 0);
+#assert(size_of(cssm_x509_extensions) == 16);
+#assert(align_of(cssm_x509_extensions) == 8);
+#assert(offset_of(cssm_x509_extensions, "numberOfExtensions") == 0);
+#assert(offset_of(cssm_x509_extensions, "extensions") == 8);
+#assert(size_of(cssm_x509_tbs_certificate) == 240);
+#assert(align_of(cssm_x509_tbs_certificate) == 8);
+#assert(offset_of(cssm_x509_tbs_certificate, "version") == 0);
+#assert(offset_of(cssm_x509_tbs_certificate, "serialNumber") == 16);
+#assert(offset_of(cssm_x509_tbs_certificate, "signature") == 32);
+#assert(offset_of(cssm_x509_tbs_certificate, "issuer") == 64);
+#assert(offset_of(cssm_x509_tbs_certificate, "validity") == 80);
+#assert(offset_of(cssm_x509_tbs_certificate, "subject") == 128);
+#assert(offset_of(cssm_x509_tbs_certificate, "subjectPublicKeyInfo") == 144);
+#assert(offset_of(cssm_x509_tbs_certificate, "issuerUniqueIdentifier") == 192);
+#assert(offset_of(cssm_x509_tbs_certificate, "subjectUniqueIdentifier") == 208);
+#assert(offset_of(cssm_x509_tbs_certificate, "extensions") == 224);
+#assert(size_of(cssm_x509_signature) == 48);
+#assert(align_of(cssm_x509_signature) == 8);
+#assert(offset_of(cssm_x509_signature, "algorithmIdentifier") == 0);
+#assert(offset_of(cssm_x509_signature, "encrypted") == 32);
+#assert(size_of(cssm_x509_signed_certificate) == 288);
+#assert(align_of(cssm_x509_signed_certificate) == 8);
+#assert(offset_of(cssm_x509_signed_certificate, "certificate") == 0);
+#assert(offset_of(cssm_x509_signed_certificate, "signature") == 240);
+#assert(size_of(cssm_x509ext_policyQualifierInfo) == 32);
+#assert(align_of(cssm_x509ext_policyQualifierInfo) == 8);
+#assert(offset_of(cssm_x509ext_policyQualifierInfo, "policyQualifierId") == 0);
+#assert(offset_of(cssm_x509ext_policyQualifierInfo, "value") == 16);
+#assert(size_of(cssm_x509ext_policyQualifiers) == 16);
+#assert(align_of(cssm_x509ext_policyQualifiers) == 8);
+#assert(offset_of(cssm_x509ext_policyQualifiers, "numberOfPolicyQualifiers") == 0);
+#assert(offset_of(cssm_x509ext_policyQualifiers, "policyQualifier") == 8);
+#assert(size_of(cssm_x509ext_policyInfo) == 32);
+#assert(align_of(cssm_x509ext_policyInfo) == 8);
+#assert(offset_of(cssm_x509ext_policyInfo, "policyIdentifier") == 0);
+#assert(offset_of(cssm_x509ext_policyInfo, "policyQualifiers") == 16);
+#assert(size_of(cssm_x509_revoked_cert_entry) == 56);
+#assert(align_of(cssm_x509_revoked_cert_entry) == 8);
+#assert(offset_of(cssm_x509_revoked_cert_entry, "certificateSerialNumber") == 0);
+#assert(offset_of(cssm_x509_revoked_cert_entry, "revocationDate") == 16);
+#assert(offset_of(cssm_x509_revoked_cert_entry, "extensions") == 40);
+#assert(size_of(cssm_x509_revoked_cert_list) == 16);
+#assert(align_of(cssm_x509_revoked_cert_list) == 8);
+#assert(offset_of(cssm_x509_revoked_cert_list, "numberOfRevokedCertEntries") == 0);
+#assert(offset_of(cssm_x509_revoked_cert_list, "revokedCertEntry") == 8);
+#assert(size_of(cssm_x509_tbs_certlist) == 136);
+#assert(align_of(cssm_x509_tbs_certlist) == 8);
+#assert(offset_of(cssm_x509_tbs_certlist, "version") == 0);
+#assert(offset_of(cssm_x509_tbs_certlist, "signature") == 16);
+#assert(offset_of(cssm_x509_tbs_certlist, "issuer") == 48);
+#assert(offset_of(cssm_x509_tbs_certlist, "thisUpdate") == 64);
+#assert(offset_of(cssm_x509_tbs_certlist, "nextUpdate") == 88);
+#assert(offset_of(cssm_x509_tbs_certlist, "revokedCertificates") == 112);
+#assert(offset_of(cssm_x509_tbs_certlist, "extensions") == 120);
+#assert(size_of(cssm_x509_signed_crl) == 184);
+#assert(align_of(cssm_x509_signed_crl) == 8);
+#assert(offset_of(cssm_x509_signed_crl, "tbsCertList") == 0);
+#assert(offset_of(cssm_x509_signed_crl, "signature") == 136);
+#assert(size_of(__CE_OtherName) == 32);
+#assert(align_of(__CE_OtherName) == 8);
+#assert(offset_of(__CE_OtherName, "typeId") == 0);
+#assert(offset_of(__CE_OtherName, "value") == 16);
+#assert(size_of(__CE_GeneralName) == 24);
+#assert(align_of(__CE_GeneralName) == 8);
+#assert(offset_of(__CE_GeneralName, "nameType") == 0);
+#assert(offset_of(__CE_GeneralName, "berEncoded") == 4);
+#assert(offset_of(__CE_GeneralName, "name") == 8);
+#assert(size_of(__CE_GeneralNames) == 16);
+#assert(align_of(__CE_GeneralNames) == 8);
+#assert(offset_of(__CE_GeneralNames, "numNames") == 0);
+#assert(offset_of(__CE_GeneralNames, "generalName") == 8);
+#assert(size_of(__CE_AuthorityKeyID) == 64);
+#assert(align_of(__CE_AuthorityKeyID) == 8);
+#assert(offset_of(__CE_AuthorityKeyID, "keyIdentifierPresent") == 0);
+#assert(offset_of(__CE_AuthorityKeyID, "keyIdentifier") == 8);
+#assert(offset_of(__CE_AuthorityKeyID, "generalNamesPresent") == 24);
+#assert(offset_of(__CE_AuthorityKeyID, "generalNames") == 32);
+#assert(offset_of(__CE_AuthorityKeyID, "serialNumberPresent") == 40);
+#assert(offset_of(__CE_AuthorityKeyID, "serialNumber") == 48);
+#assert(size_of(__CE_ExtendedKeyUsage) == 16);
+#assert(align_of(__CE_ExtendedKeyUsage) == 8);
+#assert(offset_of(__CE_ExtendedKeyUsage, "numPurposes") == 0);
+#assert(offset_of(__CE_ExtendedKeyUsage, "purposes") == 8);
+#assert(size_of(__CE_BasicConstraints) == 12);
+#assert(align_of(__CE_BasicConstraints) == 4);
+#assert(offset_of(__CE_BasicConstraints, "cA") == 0);
+#assert(offset_of(__CE_BasicConstraints, "pathLenConstraintPresent") == 4);
+#assert(offset_of(__CE_BasicConstraints, "pathLenConstraint") == 8);
+#assert(size_of(__CE_PolicyQualifierInfo) == 32);
+#assert(align_of(__CE_PolicyQualifierInfo) == 8);
+#assert(offset_of(__CE_PolicyQualifierInfo, "policyQualifierId") == 0);
+#assert(offset_of(__CE_PolicyQualifierInfo, "qualifier") == 16);
+#assert(size_of(__CE_PolicyInformation) == 32);
+#assert(align_of(__CE_PolicyInformation) == 8);
+#assert(offset_of(__CE_PolicyInformation, "certPolicyId") == 0);
+#assert(offset_of(__CE_PolicyInformation, "numPolicyQualifiers") == 16);
+#assert(offset_of(__CE_PolicyInformation, "policyQualifiers") == 24);
+#assert(size_of(__CE_CertPolicies) == 16);
+#assert(align_of(__CE_CertPolicies) == 8);
+#assert(offset_of(__CE_CertPolicies, "numPolicies") == 0);
+#assert(offset_of(__CE_CertPolicies, "policies") == 8);
+#assert(size_of(__CE_DistributionPointName) == 16);
+#assert(align_of(__CE_DistributionPointName) == 8);
+#assert(offset_of(__CE_DistributionPointName, "nameType") == 0);
+#assert(offset_of(__CE_DistributionPointName, "dpn") == 8);
+#assert(size_of(__CE_CRLDistributionPoint) == 24);
+#assert(align_of(__CE_CRLDistributionPoint) == 8);
+#assert(offset_of(__CE_CRLDistributionPoint, "distPointName") == 0);
+#assert(offset_of(__CE_CRLDistributionPoint, "reasonsPresent") == 8);
+#assert(offset_of(__CE_CRLDistributionPoint, "reasons") == 12);
+#assert(offset_of(__CE_CRLDistributionPoint, "crlIssuer") == 16);
+#assert(size_of(__CE_CRLDistPointsSyntax) == 16);
+#assert(align_of(__CE_CRLDistPointsSyntax) == 8);
+#assert(offset_of(__CE_CRLDistPointsSyntax, "numDistPoints") == 0);
+#assert(offset_of(__CE_CRLDistPointsSyntax, "distPoints") == 8);
+#assert(size_of(__CE_AccessDescription) == 40);
+#assert(align_of(__CE_AccessDescription) == 8);
+#assert(offset_of(__CE_AccessDescription, "accessMethod") == 0);
+#assert(offset_of(__CE_AccessDescription, "accessLocation") == 16);
+#assert(size_of(__CE_AuthorityInfoAccess) == 16);
+#assert(align_of(__CE_AuthorityInfoAccess) == 8);
+#assert(offset_of(__CE_AuthorityInfoAccess, "numAccessDescriptions") == 0);
+#assert(offset_of(__CE_AuthorityInfoAccess, "accessDescriptions") == 8);
+#assert(size_of(__CE_SemanticsInformation) == 16);
+#assert(align_of(__CE_SemanticsInformation) == 8);
+#assert(offset_of(__CE_SemanticsInformation, "semanticsIdentifier") == 0);
+#assert(offset_of(__CE_SemanticsInformation, "nameRegistrationAuthorities") == 8);
+#assert(size_of(__CE_QC_Statement) == 32);
+#assert(align_of(__CE_QC_Statement) == 8);
+#assert(offset_of(__CE_QC_Statement, "statementId") == 0);
+#assert(offset_of(__CE_QC_Statement, "semanticsInfo") == 16);
+#assert(offset_of(__CE_QC_Statement, "otherInfo") == 24);
+#assert(size_of(__CE_QC_Statements) == 16);
+#assert(align_of(__CE_QC_Statements) == 8);
+#assert(offset_of(__CE_QC_Statements, "numQCStatements") == 0);
+#assert(offset_of(__CE_QC_Statements, "qcStatements") == 8);
+#assert(size_of(__CE_IssuingDistributionPoint) == 40);
+#assert(align_of(__CE_IssuingDistributionPoint) == 8);
+#assert(offset_of(__CE_IssuingDistributionPoint, "distPointName") == 0);
+#assert(offset_of(__CE_IssuingDistributionPoint, "onlyUserCertsPresent") == 8);
+#assert(offset_of(__CE_IssuingDistributionPoint, "onlyUserCerts") == 12);
+#assert(offset_of(__CE_IssuingDistributionPoint, "onlyCACertsPresent") == 16);
+#assert(offset_of(__CE_IssuingDistributionPoint, "onlyCACerts") == 20);
+#assert(offset_of(__CE_IssuingDistributionPoint, "onlySomeReasonsPresent") == 24);
+#assert(offset_of(__CE_IssuingDistributionPoint, "onlySomeReasons") == 28);
+#assert(offset_of(__CE_IssuingDistributionPoint, "indirectCrlPresent") == 32);
+#assert(offset_of(__CE_IssuingDistributionPoint, "indirectCrl") == 36);
+#assert(size_of(__CE_GeneralSubtree) == 24);
+#assert(align_of(__CE_GeneralSubtree) == 8);
+#assert(offset_of(__CE_GeneralSubtree, "base") == 0);
+#assert(offset_of(__CE_GeneralSubtree, "minimum") == 8);
+#assert(offset_of(__CE_GeneralSubtree, "maximumPresent") == 12);
+#assert(offset_of(__CE_GeneralSubtree, "maximum") == 16);
+#assert(size_of(__CE_GeneralSubtrees) == 16);
+#assert(align_of(__CE_GeneralSubtrees) == 8);
+#assert(offset_of(__CE_GeneralSubtrees, "numSubtrees") == 0);
+#assert(offset_of(__CE_GeneralSubtrees, "subtrees") == 8);
+#assert(size_of(__CE_NameConstraints) == 16);
+#assert(align_of(__CE_NameConstraints) == 8);
+#assert(offset_of(__CE_NameConstraints, "permitted") == 0);
+#assert(offset_of(__CE_NameConstraints, "excluded") == 8);
+#assert(size_of(__CE_PolicyMapping) == 32);
+#assert(align_of(__CE_PolicyMapping) == 8);
+#assert(offset_of(__CE_PolicyMapping, "issuerDomainPolicy") == 0);
+#assert(offset_of(__CE_PolicyMapping, "subjectDomainPolicy") == 16);
+#assert(size_of(__CE_PolicyMappings) == 16);
+#assert(align_of(__CE_PolicyMappings) == 8);
+#assert(offset_of(__CE_PolicyMappings, "numPolicyMappings") == 0);
+#assert(offset_of(__CE_PolicyMappings, "policyMappings") == 8);
+#assert(size_of(__CE_PolicyConstraints) == 16);
+#assert(align_of(__CE_PolicyConstraints) == 4);
+#assert(offset_of(__CE_PolicyConstraints, "requireExplicitPolicyPresent") == 0);
+#assert(offset_of(__CE_PolicyConstraints, "requireExplicitPolicy") == 4);
+#assert(offset_of(__CE_PolicyConstraints, "inhibitPolicyMappingPresent") == 8);
+#assert(offset_of(__CE_PolicyConstraints, "inhibitPolicyMapping") == 12);
+#assert(size_of(CE_Data) == 64);
+#assert(align_of(CE_Data) == 8);
+#assert(offset_of(CE_Data, "authorityKeyID") == 0);
+#assert(offset_of(CE_Data, "subjectKeyID") == 0);
+#assert(offset_of(CE_Data, "keyUsage") == 0);
+#assert(offset_of(CE_Data, "subjectAltName") == 0);
+#assert(offset_of(CE_Data, "issuerAltName") == 0);
+#assert(offset_of(CE_Data, "extendedKeyUsage") == 0);
+#assert(offset_of(CE_Data, "basicConstraints") == 0);
+#assert(offset_of(CE_Data, "certPolicies") == 0);
+#assert(offset_of(CE_Data, "netscapeCertType") == 0);
+#assert(offset_of(CE_Data, "crlNumber") == 0);
+#assert(offset_of(CE_Data, "deltaCrl") == 0);
+#assert(offset_of(CE_Data, "crlReason") == 0);
+#assert(offset_of(CE_Data, "crlDistPoints") == 0);
+#assert(offset_of(CE_Data, "issuingDistPoint") == 0);
+#assert(offset_of(CE_Data, "authorityInfoAccess") == 0);
+#assert(offset_of(CE_Data, "qualifiedCertStatements") == 0);
+#assert(offset_of(CE_Data, "nameConstraints") == 0);
+#assert(offset_of(CE_Data, "policyMappings") == 0);
+#assert(offset_of(CE_Data, "policyConstraints") == 0);
+#assert(offset_of(CE_Data, "inhibitAnyPolicy") == 0);
+#assert(offset_of(CE_Data, "rawData") == 0);
+#assert(size_of(__CE_DataAndType) == 80);
+#assert(align_of(__CE_DataAndType) == 8);
+#assert(offset_of(__CE_DataAndType, "type") == 0);
+#assert(offset_of(__CE_DataAndType, "extension") == 8);
+#assert(offset_of(__CE_DataAndType, "critical") == 72);
+#assert(size_of(cssm_acl_process_subject_selector) == 12);
+#assert(align_of(cssm_acl_process_subject_selector) == 4);
+#assert(offset_of(cssm_acl_process_subject_selector, "version") == 0);
+#assert(offset_of(cssm_acl_process_subject_selector, "mask") == 2);
+#assert(offset_of(cssm_acl_process_subject_selector, "uid") == 4);
+#assert(offset_of(cssm_acl_process_subject_selector, "gid") == 8);
+#assert(size_of(cssm_acl_keychain_prompt_selector) == 4);
+#assert(align_of(cssm_acl_keychain_prompt_selector) == 2);
+#assert(offset_of(cssm_acl_keychain_prompt_selector, "version") == 0);
+#assert(offset_of(cssm_acl_keychain_prompt_selector, "flags") == 2);
+#assert(size_of(cssm_appledl_open_parameters) == 20);
+#assert(align_of(cssm_appledl_open_parameters) == 4);
+#assert(offset_of(cssm_appledl_open_parameters, "length") == 0);
+#assert(offset_of(cssm_appledl_open_parameters, "version") == 4);
+#assert(offset_of(cssm_appledl_open_parameters, "autoCommit") == 8);
+#assert(offset_of(cssm_appledl_open_parameters, "mask") == 12);
+#assert(offset_of(cssm_appledl_open_parameters, "mode") == 16);
+#assert(size_of(cssm_applecspdl_db_settings_parameters) == 8);
+#assert(align_of(cssm_applecspdl_db_settings_parameters) == 4);
+#assert(offset_of(cssm_applecspdl_db_settings_parameters, "idleTimeout") == 0);
+#assert(offset_of(cssm_applecspdl_db_settings_parameters, "lockOnSleep") == 4);
+#assert(size_of(cssm_applecspdl_db_is_locked_parameters) == 1);
+#assert(align_of(cssm_applecspdl_db_is_locked_parameters) == 1);
+#assert(offset_of(cssm_applecspdl_db_is_locked_parameters, "isLocked") == 0);
+#assert(size_of(cssm_applecspdl_db_change_password_parameters) == 8);
+#assert(align_of(cssm_applecspdl_db_change_password_parameters) == 8);
+#assert(offset_of(cssm_applecspdl_db_change_password_parameters, "accessCredentials") == 0);
+#assert(size_of(CSSM_APPLE_TP_NAME_OID) == 16);
+#assert(align_of(CSSM_APPLE_TP_NAME_OID) == 8);
+#assert(offset_of(CSSM_APPLE_TP_NAME_OID, "_string") == 0);
+#assert(offset_of(CSSM_APPLE_TP_NAME_OID, "oid") == 8);
+#assert(size_of(CSSM_APPLE_TP_CERT_REQUEST) == 128);
+#assert(align_of(CSSM_APPLE_TP_CERT_REQUEST) == 8);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "cspHand") == 0);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "clHand") == 8);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "serialNumber") == 16);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "numSubjectNames") == 20);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "subjectNames") == 24);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "numIssuerNames") == 32);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "issuerNames") == 40);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "issuerNameX509") == 48);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "certPublicKey") == 56);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "issuerPrivateKey") == 64);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "signatureAlg") == 72);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "signatureOid") == 80);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "notBefore") == 96);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "notAfter") == 100);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "numExtensions") == 104);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "extensions") == 112);
+#assert(offset_of(CSSM_APPLE_TP_CERT_REQUEST, "challengeString") == 120);
+#assert(size_of(CSSM_APPLE_TP_SSL_OPTIONS) == 24);
+#assert(align_of(CSSM_APPLE_TP_SSL_OPTIONS) == 8);
+#assert(offset_of(CSSM_APPLE_TP_SSL_OPTIONS, "Version") == 0);
+#assert(offset_of(CSSM_APPLE_TP_SSL_OPTIONS, "ServerNameLen") == 4);
+#assert(offset_of(CSSM_APPLE_TP_SSL_OPTIONS, "ServerName") == 8);
+#assert(offset_of(CSSM_APPLE_TP_SSL_OPTIONS, "Flags") == 16);
+#assert(size_of(CSSM_APPLE_TP_CRL_OPTIONS) == 16);
+#assert(align_of(CSSM_APPLE_TP_CRL_OPTIONS) == 8);
+#assert(offset_of(CSSM_APPLE_TP_CRL_OPTIONS, "Version") == 0);
+#assert(offset_of(CSSM_APPLE_TP_CRL_OPTIONS, "CrlFlags") == 4);
+#assert(offset_of(CSSM_APPLE_TP_CRL_OPTIONS, "crlStore") == 8);
+#assert(size_of(CSSM_APPLE_TP_SMIME_OPTIONS) == 24);
+#assert(align_of(CSSM_APPLE_TP_SMIME_OPTIONS) == 8);
+#assert(offset_of(CSSM_APPLE_TP_SMIME_OPTIONS, "Version") == 0);
+#assert(offset_of(CSSM_APPLE_TP_SMIME_OPTIONS, "IntendedUsage") == 4);
+#assert(offset_of(CSSM_APPLE_TP_SMIME_OPTIONS, "SenderEmailLen") == 8);
+#assert(offset_of(CSSM_APPLE_TP_SMIME_OPTIONS, "SenderEmail") == 16);
+#assert(size_of(CSSM_APPLE_TP_ACTION_DATA) == 8);
+#assert(align_of(CSSM_APPLE_TP_ACTION_DATA) == 4);
+#assert(offset_of(CSSM_APPLE_TP_ACTION_DATA, "Version") == 0);
+#assert(offset_of(CSSM_APPLE_TP_ACTION_DATA, "ActionFlags") == 4);
+#assert(size_of(CSSM_TP_APPLE_EVIDENCE_INFO) == 48);
+#assert(align_of(CSSM_TP_APPLE_EVIDENCE_INFO) == 8);
+#assert(offset_of(CSSM_TP_APPLE_EVIDENCE_INFO, "StatusBits") == 0);
+#assert(offset_of(CSSM_TP_APPLE_EVIDENCE_INFO, "NumStatusCodes") == 4);
+#assert(offset_of(CSSM_TP_APPLE_EVIDENCE_INFO, "StatusCodes") == 8);
+#assert(offset_of(CSSM_TP_APPLE_EVIDENCE_INFO, "Index") == 16);
+#assert(offset_of(CSSM_TP_APPLE_EVIDENCE_INFO, "DlDbHandle") == 24);
+#assert(offset_of(CSSM_TP_APPLE_EVIDENCE_INFO, "UniqueRecord") == 40);
+#assert(size_of(CSSM_TP_APPLE_EVIDENCE_HEADER) == 4);
+#assert(align_of(CSSM_TP_APPLE_EVIDENCE_HEADER) == 4);
+#assert(offset_of(CSSM_TP_APPLE_EVIDENCE_HEADER, "Version") == 0);
+#assert(size_of(CSSM_APPLE_CL_CSR_REQUEST) == 64);
+#assert(align_of(CSSM_APPLE_CL_CSR_REQUEST) == 8);
+#assert(offset_of(CSSM_APPLE_CL_CSR_REQUEST, "subjectNameX509") == 0);
+#assert(offset_of(CSSM_APPLE_CL_CSR_REQUEST, "signatureAlg") == 8);
+#assert(offset_of(CSSM_APPLE_CL_CSR_REQUEST, "signatureOid") == 16);
+#assert(offset_of(CSSM_APPLE_CL_CSR_REQUEST, "cspHand") == 32);
+#assert(offset_of(CSSM_APPLE_CL_CSR_REQUEST, "subjectPublicKey") == 40);
+#assert(offset_of(CSSM_APPLE_CL_CSR_REQUEST, "subjectPrivateKey") == 48);
+#assert(offset_of(CSSM_APPLE_CL_CSR_REQUEST, "challengeString") == 56);

@@ -13,7 +13,68 @@ libc :: #library,system "c"; @native(external)
 using Posix_Process :: #import "internal/bindings/posix/process";
 using Posix_Types :: #import "internal/bindings/posix/types";
 
+// Protection values, defined as bits within the [vm_prot_t] type
+//
+// When making a new `VM_PROT_*`, update tests `vm_parameter_validation_`[user|kern] and their
+// expected results; they deliberately call VM functions with invalid `vm_prot` values and you may
+// be turning one of those invalid protections valid.
+VM_PROT_NONE :: cast(s32) 0x00;
+VM_PROT_READ :: cast(s32) 0x01; // read permission
+VM_PROT_WRITE :: cast(s32) 0x02; // write permission
+VM_PROT_EXECUTE :: cast(s32) 0x04; // execute permission
+// The default protection for newly-created virtual memory
+VM_PROT_DEFAULT :: VM_PROT_READ | VM_PROT_WRITE;
+// The maximum privileges possible, for parameter checking.
+VM_PROT_ALL :: VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE;
+// This is an alias to [VM_PROT_EXECUTE] to identify callers that want to allocate an hardware
+// assisted Read-only/read-write trusted path in userland.
+VM_PROT_RORW_TP :: VM_PROT_EXECUTE;
+// ```text
+// 	An invalid protection value.
+// 	Used only by memory_object_lock_request to indicate no change
+// 	to page locks.  Using -1 here is a bad idea because it
+// 	looks like VM_PROT_ALL and then some.
+// ```
+VM_PROT_NO_CHANGE_LEGACY :: cast(s32) 0x08;
+VM_PROT_NO_CHANGE :: cast(s32) 0x01000000;
+// ```text
+//      When a caller finds that he cannot obtain write permission on a
+//      mapped entry, the following flag can be used.  The entry will
+//      be made "needs copy" effectively copying the object (using COW),
+//      and write permission will be added to the maximum protections
+//      for the associated entry.
+// ```
+VM_PROT_COPY :: cast(s32) 0x10;
+// Another invalid protection value. Used only by `memory_object_data_request` upon an object which
+// has specified a `copy_call` copy strategy. It is used when the kernel wants a page belonging to a
+// copy of the object, and is only asking the object as a result of following a shadow chain. This
+// solves the race between pages being pushed up by the memory manager and the kernel walking down
+// the shadow chain.
+VM_PROT_WANTS_COPY :: cast(s32) 0x10;
+// Another invalid protection value. Indicates that the other protection bits are to be applied as a
+// mask against the actual protection bits of the map entry.
+VM_PROT_IS_MASK :: cast(s32) 0x40;
+// Another invalid protection value to support execute-only protection. `VM_PROT_STRIP_READ` is a
+// special marker that tells mprotect to not set [VM_PROT_READ]. We have to do it this way because
+// existing code expects the system to set [VM_PROT_READ] if [VM_PROT_EXECUTE] is set.
+// [VM_PROT_EXECUTE_ONLY] is just a convenience value to indicate that the memory should be
+// executable and explicitly not readable. It will be ignored on platforms that do not support this
+// type of protection.
+VM_PROT_STRIP_READ :: cast(s32) 0x80;
+VM_PROT_EXECUTE_ONLY :: VM_PROT_EXECUTE | VM_PROT_STRIP_READ;
+// Another invalid protection value to support pager TPRO protection. `VM_PROT_TPRO` is a special
+// marker that tells the a pager to set TPRO flags on a given entry. We do it this way to prevent
+// bloating the pager structures and it allows dyld to pass through this flag in lieue of specifying
+// explicit VM flags, allowing us to handle the final permissions internally.
+VM_PROT_TPRO :: cast(s32) 0x200;
+
 #if CPU == .X64 {
+    // Another invalid protection value to support specifying different execute permissions for user-
+    // and supervisor- modes. When MBE is enabled in a VM, [VM_PROT_EXECUTE] is used to indicate
+    // supervisor-mode execute permission, and `VM_PROT_UEXEC` specifies user-mode execute permission.
+    // Currently only used by the x86 Hypervisor kext.
+    VM_PROT_UEXEC :: cast(s32) 0x8;
+    VM_PROT_ALLEXEC :: VM_PROT_EXECUTE | VM_PROT_UEXEC;
     // Size of maximum exported thread state in 32-bit words
     I386_THREAD_STATE_MAX :: 614;
     // Control register
@@ -62,12 +123,6 @@ using Posix_Types :: #import "internal/bindings/posix/types";
     FP_287 :: 2; // 80287
     FP_387 :: 3; // 80387 or 80486
     FP_FXSR :: 4; // Fast save/restore SIMD Extension
-    // Another invalid protection value to support specifying different execute permissions for user-
-    // and supervisor- modes. When MBE is enabled in a VM, [VM_PROT_EXECUTE] is used to indicate
-    // supervisor-mode execute permission, and `VM_PROT_UEXEC` specifies user-mode execute permission.
-    // Currently only used by the x86 Hypervisor kext.
-    VM_PROT_UEXEC :: cast(s32) 0x8;
-    VM_PROT_ALLEXEC :: VM_PROT_EXECUTE | VM_PROT_UEXEC;
     TASK_BASIC_INFO_64 :: 5; // 64-bit capable basic info
     TASK_BASIC_INFO_64_COUNT :: 10;
     TASK_POWER_INFO_V2_COUNT_OLD :: 20;
@@ -390,6 +445,13 @@ using Posix_Types :: #import "internal/bindings/posix/types";
         no_cache: u32;
         private_cache: u32;
     }
+
+    mach_task_is_self :: (task: task_name_t) -> u32 #c_call #foreign libc;
+    _kernelrpc_mach_vm_protect_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t, set_maximum: u32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
+    _kernelrpc_mach_port_guard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64, strict: u32) -> kern_return_t #c_call #foreign libc;
+    macx_backing_store_suspend :: (suspend: u32) -> kern_return_t #c_call #foreign libc;
+    swtch_pri :: (pri: s32) -> u32 #c_call #foreign libc;
+    swtch :: () -> u32 #c_call #foreign libc;
 
     mach_vm_info_region :: struct #no_padding {
         vir_start: mach_vm_offset_t #align 4;
@@ -725,12 +787,6 @@ using Posix_Types :: #import "internal/bindings/posix/types";
         strict: u32;
     }
 
-    mach_task_is_self :: (task: task_name_t) -> u32 #c_call #foreign libc;
-    _kernelrpc_mach_vm_protect_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t, set_maximum: u32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
-    _kernelrpc_mach_port_guard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64, strict: u32) -> kern_return_t #c_call #foreign libc;
-    macx_backing_store_suspend :: (suspend: u32) -> kern_return_t #c_call #foreign libc;
-    swtch_pri :: (pri: s32) -> u32 #c_call #foreign libc;
-    swtch :: () -> u32 #c_call #foreign libc;
     mach_memory_object_memory_entry :: (host: host_t, internal: u32, size: vm_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
     mach_memory_object_memory_entry_64 :: (host: host_t, internal: u32, size: memory_object_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
 
@@ -795,9 +851,9 @@ using Posix_Types :: #import "internal/bindings/posix/types";
     malloc_zone_print :: (zone: *malloc_zone_t, verbose: u32) -> void #c_call #foreign libc;
     malloc_zone_enable_discharge_checking :: (zone: *malloc_zone_t) -> u32 #c_call #foreign libc;
 } else {
+    VM_PROT_ALLEXEC :: VM_PROT_EXECUTE;
     // Size of maximum exported thread state in words
     ARM_THREAD_STATE_MAX :: 1296;
-    VM_PROT_ALLEXEC :: VM_PROT_EXECUTE;
     PROCESSOR_CPU_STAT :: 0x10000003; // Low-level CPU statistics
     PROCESSOR_CPU_STAT64 :: 0x10000004; // Low-level CPU statistics, in full 64-bit
     PROCESSOR_CPU_STAT_COUNT :: 9;
@@ -1166,6 +1222,13 @@ using Posix_Types :: #import "internal/bindings/posix/types";
         private_cache: s32;
     }
 
+    mach_task_is_self :: (task: task_name_t) -> s32 #c_call #foreign libc;
+    _kernelrpc_mach_vm_protect_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t, set_maximum: s32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
+    _kernelrpc_mach_port_guard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64, strict: s32) -> kern_return_t #c_call #foreign libc;
+    macx_backing_store_suspend :: (suspend: s32) -> kern_return_t #c_call #foreign libc;
+    swtch_pri :: (pri: s32) -> s32 #c_call #foreign libc;
+    swtch :: () -> s32 #c_call #foreign libc;
+
     mach_vm_info_region :: struct #no_padding {
         vir_start: mach_vm_offset_t #align 4;
         vir_end: mach_vm_offset_t #align 4;
@@ -1500,12 +1563,6 @@ using Posix_Types :: #import "internal/bindings/posix/types";
         strict: s32;
     }
 
-    mach_task_is_self :: (task: task_name_t) -> s32 #c_call #foreign libc;
-    _kernelrpc_mach_vm_protect_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t, set_maximum: s32, new_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
-    _kernelrpc_mach_port_guard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64, strict: s32) -> kern_return_t #c_call #foreign libc;
-    macx_backing_store_suspend :: (suspend: s32) -> kern_return_t #c_call #foreign libc;
-    swtch_pri :: (pri: s32) -> s32 #c_call #foreign libc;
-    swtch :: () -> s32 #c_call #foreign libc;
     mach_memory_object_memory_entry :: (host: host_t, internal: s32, size: vm_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
     mach_memory_object_memory_entry_64 :: (host: host_t, internal: s32, size: memory_object_size_t, permission: vm_prot_t, pager: memory_object_t, entry_handle: *mach_port_t) -> kern_return_t #c_call #foreign libc;
 
@@ -2135,60 +2192,6 @@ HOST_MAX_SPECIAL_PORT :: HOST_DOUBLEAGENTD_PORT;
 HOST_CHUD_PORT :: HOST_LAUNCHCTL_PORT;
 // Special node identifier to always represent the local node.
 HOST_LOCAL_NODE :: -1;
-// Protection values, defined as bits within the [vm_prot_t] type
-//
-// When making a new `VM_PROT_*`, update tests `vm_parameter_validation_`[user|kern] and their
-// expected results; they deliberately call VM functions with invalid `vm_prot` values and you may
-// be turning one of those invalid protections valid.
-VM_PROT_NONE :: cast(s32) 0x00;
-VM_PROT_READ :: cast(s32) 0x01; // read permission
-VM_PROT_WRITE :: cast(s32) 0x02; // write permission
-VM_PROT_EXECUTE :: cast(s32) 0x04; // execute permission
-// The default protection for newly-created virtual memory
-VM_PROT_DEFAULT :: VM_PROT_READ | VM_PROT_WRITE;
-// The maximum privileges possible, for parameter checking.
-VM_PROT_ALL :: VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE;
-// This is an alias to [VM_PROT_EXECUTE] to identify callers that want to allocate an hardware
-// assisted Read-only/read-write trusted path in userland.
-VM_PROT_RORW_TP :: VM_PROT_EXECUTE;
-// ```text
-// 	An invalid protection value.
-// 	Used only by memory_object_lock_request to indicate no change
-// 	to page locks.  Using -1 here is a bad idea because it
-// 	looks like VM_PROT_ALL and then some.
-// ```
-VM_PROT_NO_CHANGE_LEGACY :: cast(s32) 0x08;
-VM_PROT_NO_CHANGE :: cast(s32) 0x01000000;
-// ```text
-//      When a caller finds that he cannot obtain write permission on a
-//      mapped entry, the following flag can be used.  The entry will
-//      be made "needs copy" effectively copying the object (using COW),
-//      and write permission will be added to the maximum protections
-//      for the associated entry.
-// ```
-VM_PROT_COPY :: cast(s32) 0x10;
-// Another invalid protection value. Used only by `memory_object_data_request` upon an object which
-// has specified a `copy_call` copy strategy. It is used when the kernel wants a page belonging to a
-// copy of the object, and is only asking the object as a result of following a shadow chain. This
-// solves the race between pages being pushed up by the memory manager and the kernel walking down
-// the shadow chain.
-VM_PROT_WANTS_COPY :: cast(s32) 0x10;
-// Another invalid protection value. Indicates that the other protection bits are to be applied as a
-// mask against the actual protection bits of the map entry.
-VM_PROT_IS_MASK :: cast(s32) 0x40;
-// Another invalid protection value to support execute-only protection. `VM_PROT_STRIP_READ` is a
-// special marker that tells mprotect to not set [VM_PROT_READ]. We have to do it this way because
-// existing code expects the system to set [VM_PROT_READ] if [VM_PROT_EXECUTE] is set.
-// [VM_PROT_EXECUTE_ONLY] is just a convenience value to indicate that the memory should be
-// executable and explicitly not readable. It will be ignored on platforms that do not support this
-// type of protection.
-VM_PROT_STRIP_READ :: cast(s32) 0x80;
-VM_PROT_EXECUTE_ONLY :: VM_PROT_EXECUTE | VM_PROT_STRIP_READ;
-// Another invalid protection value to support pager TPRO protection. `VM_PROT_TPRO` is a special
-// marker that tells the a pager to set TPRO flags on a given entry. We do it this way to prevent
-// bloating the pager structures and it allows dyld to pass through this flag in lieue of specifying
-// explicit VM flags, allowing us to handle the final permissions internally.
-VM_PROT_TPRO :: cast(s32) 0x200;
 // Synchronization flags, defined as bits within the [vm_sync_t] type
 //
 // When making a new `VM_SYNC_*`, update tests `vm_parameter_validation_`[user|kern] and their
@@ -2505,9 +2508,21 @@ THREAD_IDENTIFIER_INFO :: 4; // thread id and other information
 THREAD_IDENTIFIER_INFO_COUNT :: 6;
 // Scale factor for usage field.
 TH_USAGE_SCALE :: 1000;
+// Thread run states (state field).
+TH_STATE_RUNNING :: 1;
+TH_STATE_STOPPED :: 2; // thread is stopped
+TH_STATE_WAITING :: 3; // thread is waiting normally
+// thread is in an uninterruptible wait
+TH_STATE_UNINTERRUPTIBLE :: 4;
+// thread is halted at a clean point
+TH_STATE_HALTED :: 5;
+// Thread flags (flags field).
+TH_FLAGS_SWAPPED :: 0x1;
+TH_FLAGS_IDLE :: 0x2; // thread is an idle thread
 TH_FLAGS_GLOBAL_FORCED_IDLE :: 0x4; // thread performs global forced idle
 // Thread extended info (returns same info as `proc_pidinfo`(...,`PROC_PIDTHREADINFO`,...)
 THREAD_EXTENDED_INFO :: 5;
+MAXTHREADNAMESIZE :: 64;
 THREAD_EXTENDED_INFO_COUNT :: 28;
 THREAD_DEBUG_INFO_INTERNAL :: 6; // for kernel development internal info
 IO_NUM_PRIORITIES :: 4;
@@ -2713,9 +2728,17 @@ VM_REGION_BASIC_INFO_COUNT_64 :: 9;
 // [VM_REGION_BASIC_INFO_64]. Please use that explicitly instead.
 VM_REGION_BASIC_INFO :: 10;
 VM_REGION_BASIC_INFO_COUNT :: 8;
+SM_COW :: 1;
+SM_PRIVATE :: 2;
+SM_EMPTY :: 3;
+SM_SHARED :: 4;
+SM_TRUESHARED :: 5;
+SM_PRIVATE_ALIASED :: 6;
+SM_SHARED_ALIASED :: 7;
+SM_LARGE_PAGE :: 8;
 // For submap info, the SM flags above are overlayed when a submap is encountered. The field denotes
 // whether or not machine level mapping information is being shared. PTE's etc. When such sharing is
-// taking place the value returned is `SM_TRUESHARED` otherwise `SM_PRIVATE` is passed back.
+// taking place the value returned is [SM_TRUESHARED] otherwise [SM_PRIVATE] is passed back.
 VM_REGION_EXTENDED_INFO :: 13;
 VM_REGION_EXTENDED_INFO_COUNT :: 9;
 VM_REGION_TOP_INFO :: 12;
@@ -2738,6 +2761,18 @@ KMOD_MAX_NAME :: 64;
 KMOD_RETURN_SUCCESS :: KERN_SUCCESS;
 KMOD_RETURN_FAILURE :: KERN_FAILURE;
 KMOD_INFO_VERSION :: 1;
+// Where these ports occur in the "[mach_ports_register]" collection... only servers or the runtime
+// library need know.
+NAME_SERVER_SLOT :: 0x0;
+ENVIRONMENT_SLOT :: 1;
+SERVICE_SLOT :: 2;
+MACH_PORTS_SLOTS_USED :: 3;
+// These options define the wait ordering of the synchronizers
+SYNC_POLICY_FIFO :: 0x0;
+SYNC_POLICY_FIXED_PRIORITY :: 0x1;
+SYNC_POLICY_REVERSED :: 0x2;
+SYNC_POLICY_ORDER_MASK :: 0x3;
+SYNC_POLICY_LIFO :: SYNC_POLICY_FIFO | SYNC_POLICY_REVERSED;
 // MIG supported protocols for Network Data Representation
 NDR_PROTOCOL_2_0 :: 0x0;
 // NDR 2.0 format flag type definition and values.
@@ -2836,22 +2871,10 @@ KOBJECT_DESCRIPTION_LENGTH :: 512;
 host_security_MSG_COUNT :: 2;
 processor_MSG_COUNT :: 6;
 processor_set_MSG_COUNT :: 11;
-// These options define the wait ordering of the synchronizers
-SYNC_POLICY_FIFO :: 0x0;
-SYNC_POLICY_FIXED_PRIORITY :: 0x1;
-SYNC_POLICY_REVERSED :: 0x2;
-SYNC_POLICY_ORDER_MASK :: 0x3;
-SYNC_POLICY_LIFO :: SYNC_POLICY_FIFO | SYNC_POLICY_REVERSED;
 task_MSG_COUNT :: 66;
 thread_act_MSG_COUNT :: 32;
 vm_map_MSG_COUNT :: 33;
 mach_port_MSG_COUNT :: 43;
-// Where these ports occur in the "[mach_ports_register]" collection... only servers or the runtime
-// library need know.
-NAME_SERVER_SLOT :: 0x0;
-ENVIRONMENT_SLOT :: 1;
-SERVICE_SLOT :: 2;
-MACH_PORTS_SLOTS_USED :: 3;
 mach_host_MSG_COUNT :: 35;
 // Constant definitions for [thread_switch] trap.
 SWITCH_OPTION_NONE :: 0x0;
@@ -2919,6 +2942,7 @@ malloc_type_zone_memalign :: (zone: *malloc_zone_t, alignment: u64, size: u64, t
 reallocf :: (__ptr: *void, __size: u64) -> *void #c_call #foreign libc;
 aligned_alloc :: (__alignment: u64, __size: u64) -> *void #c_call #foreign libc;
 posix_memalign :: (__memptr: **void, __alignment: u64, __size: u64) -> s32 #c_call #foreign libc;
+vm_prot_t :: s32;
 mach_msg_timeout_t :: u32;
 mach_msg_bits_t :: u32;
 mach_msg_size_t :: u32;
@@ -3269,7 +3293,6 @@ host_preferred_user_arch :: struct {
 
 host_preferred_user_arch_data_t :: host_preferred_user_arch;
 host_preferred_user_arch_t :: *host_preferred_user_arch;
-vm_prot_t :: s32;
 vm_sync_t :: u32;
 memory_object_offset_t :: u64;
 memory_object_size_t :: u64;
@@ -4035,6 +4058,49 @@ dyld_kernel_image_info :: struct {
 dyld_kernel_image_info_t :: dyld_kernel_image_info;
 dyld_kernel_process_info_t :: dyld_kernel_process_info;
 dyld_kernel_image_info_array_t :: *dyld_kernel_image_info_t;
+// Kernel-related ports; how a task/thread controls itself
+mach_host_self :: () -> mach_port_t #c_call #foreign libc;
+mach_thread_self :: () -> mach_port_t #c_call #foreign libc;
+host_page_size :: (unknown0: host_t, unknown1: *vm_size_t) -> kern_return_t #c_call #foreign libc;
+mach_task_self_: mach_port_t #elsewhere libc;
+clock_sleep_trap :: (clock_name: mach_port_name_t, sleep_type: sleep_type_t, sleep_sec: s32, sleep_nsec: s32, wakeup_time: *mach_timespec_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_vm_allocate_trap :: (target: mach_port_name_t, addr: *mach_vm_offset_t, size: mach_vm_size_t, flags: s32) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_vm_deallocate_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t) -> kern_return_t #c_call #foreign libc;
+task_dyld_process_info_notify_get :: (names_addr: mach_port_name_array_t, names_count_addr: *u32) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_vm_map_trap :: (target: mach_port_name_t, address: *mach_vm_offset_t, size: mach_vm_size_t, mask: mach_vm_offset_t, flags: s32, cur_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_vm_purgable_control_trap :: (target: mach_port_name_t, address: mach_vm_offset_t, control: vm_purgable_t, state: *s32) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_allocate_trap :: (target: mach_port_name_t, right: mach_port_right_t, name: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_deallocate_trap :: (target: mach_port_name_t, name: mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_mod_refs_trap :: (target: mach_port_name_t, name: mach_port_name_t, right: mach_port_right_t, delta: mach_port_delta_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_move_member_trap :: (target: mach_port_name_t, member: mach_port_name_t, after: mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_insert_right_trap :: (target: mach_port_name_t, name: mach_port_name_t, poly: mach_port_name_t, polyPoly: mach_msg_type_name_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_get_attributes_trap :: (target: mach_port_name_t, name: mach_port_name_t, flavor: mach_port_flavor_t, port_info_out: mach_port_info_t, port_info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_insert_member_trap :: (target: mach_port_name_t, name: mach_port_name_t, pset: mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_extract_member_trap :: (target: mach_port_name_t, name: mach_port_name_t, pset: mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_construct_trap :: (target: mach_port_name_t, options: *mach_port_options_t, _context: u64, name: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_destruct_trap :: (target: mach_port_name_t, name: mach_port_name_t, srdelta: mach_port_delta_t, guard: u64) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_unguard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64) -> kern_return_t #c_call #foreign libc;
+mach_generate_activity_id :: (target: mach_port_name_t, count: s32, activity_id: *u64) -> kern_return_t #c_call #foreign libc;
+macx_swapon :: (filename: u64, flags: s32, size: s32, priority: s32) -> kern_return_t #c_call #foreign libc;
+macx_swapoff :: (filename: u64, flags: s32) -> kern_return_t #c_call #foreign libc;
+macx_triggers :: (hi_water: s32, low_water: s32, flags: s32, alert_port: mach_port_t) -> kern_return_t #c_call #foreign libc;
+macx_backing_store_recovery :: (pid: s32) -> kern_return_t #c_call #foreign libc;
+thread_switch :: (thread_name: mach_port_name_t, option: s32, option_time: mach_msg_timeout_t) -> kern_return_t #c_call #foreign libc;
+task_self_trap :: () -> mach_port_name_t #c_call #foreign libc;
+host_create_mach_voucher_trap :: (host: mach_port_name_t, recipes: mach_voucher_attr_raw_recipe_array_t, recipes_size: s32, voucher: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+mach_voucher_extract_attr_recipe_trap :: (voucher_name: mach_port_name_t, key: mach_voucher_attr_key_t, recipe: mach_voucher_attr_raw_recipe_t, recipe_size: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_type_trap :: (task: ipc_space_t, name: mach_port_name_t, ptype: *mach_port_type_t) -> kern_return_t #c_call #foreign libc;
+_kernelrpc_mach_port_request_notification_trap :: (task: ipc_space_t, name: mach_port_name_t, msgid: mach_msg_id_t, sync: mach_port_mscount_t, notify: mach_port_name_t, notifyPoly: mach_msg_type_name_t, previous: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+task_for_pid :: (target_tport: mach_port_name_t, pid: s32, t: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+task_name_for_pid :: (target_tport: mach_port_name_t, pid: s32, tn: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+pid_for_task :: (t: mach_port_name_t, x: *s32) -> kern_return_t #c_call #foreign libc;
+debug_control_port_for_pid :: (target_tport: mach_port_name_t, pid: s32, t: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
+// Other important ports in the Mach user environment
+bootstrap_port: mach_port_t #elsewhere libc;
+// `fprintf_stderr` uses `vprintf_stderr_func` to produce error messages, this can be overridden by
+// a user application to point to a user-specified output function
+vprintf_stderr_func: *void /* function containing va_list omitted by strip policy */ #elsewhere libc;
+sync_policy_t :: s32;
 
 NDR_record_t :: struct {
     mig_vers: u8 #align 1;
@@ -5041,7 +5107,6 @@ __ReplyUnion__processor_set_subsystem :: union {
     Reply_processor_set_tasks_with_flavor: __Reply__processor_set_tasks_with_flavor_t;
 }
 
-sync_policy_t :: s32;
 task_terminate :: (target_task: task_t) -> kern_return_t #c_call #foreign libc;
 task_threads :: (target_task: task_inspect_t, act_list: *thread_act_array_t, act_listCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 mach_ports_register :: (target_task: task_t, init_port_set: mach_port_array_t, init_port_setCnt: mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
@@ -7688,44 +7753,6 @@ __ReplyUnion__mach_port_subsystem :: union {
     Reply_mach_port_assert_attributes: __Reply__mach_port_assert_attributes_t;
 }
 
-mach_host_self :: () -> mach_port_t #c_call #foreign libc;
-mach_thread_self :: () -> mach_port_t #c_call #foreign libc;
-host_page_size :: (unknown0: host_t, unknown1: *vm_size_t) -> kern_return_t #c_call #foreign libc;
-mach_task_self_: mach_port_t #elsewhere libc;
-clock_sleep_trap :: (clock_name: mach_port_name_t, sleep_type: sleep_type_t, sleep_sec: s32, sleep_nsec: s32, wakeup_time: *mach_timespec_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_vm_allocate_trap :: (target: mach_port_name_t, addr: *mach_vm_offset_t, size: mach_vm_size_t, flags: s32) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_vm_deallocate_trap :: (target: mach_port_name_t, address: mach_vm_address_t, size: mach_vm_size_t) -> kern_return_t #c_call #foreign libc;
-task_dyld_process_info_notify_get :: (names_addr: mach_port_name_array_t, names_count_addr: *u32) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_vm_map_trap :: (target: mach_port_name_t, address: *mach_vm_offset_t, size: mach_vm_size_t, mask: mach_vm_offset_t, flags: s32, cur_protection: vm_prot_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_vm_purgable_control_trap :: (target: mach_port_name_t, address: mach_vm_offset_t, control: vm_purgable_t, state: *s32) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_allocate_trap :: (target: mach_port_name_t, right: mach_port_right_t, name: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_deallocate_trap :: (target: mach_port_name_t, name: mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_mod_refs_trap :: (target: mach_port_name_t, name: mach_port_name_t, right: mach_port_right_t, delta: mach_port_delta_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_move_member_trap :: (target: mach_port_name_t, member: mach_port_name_t, after: mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_insert_right_trap :: (target: mach_port_name_t, name: mach_port_name_t, poly: mach_port_name_t, polyPoly: mach_msg_type_name_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_get_attributes_trap :: (target: mach_port_name_t, name: mach_port_name_t, flavor: mach_port_flavor_t, port_info_out: mach_port_info_t, port_info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_insert_member_trap :: (target: mach_port_name_t, name: mach_port_name_t, pset: mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_extract_member_trap :: (target: mach_port_name_t, name: mach_port_name_t, pset: mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_construct_trap :: (target: mach_port_name_t, options: *mach_port_options_t, _context: u64, name: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_destruct_trap :: (target: mach_port_name_t, name: mach_port_name_t, srdelta: mach_port_delta_t, guard: u64) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_unguard_trap :: (target: mach_port_name_t, name: mach_port_name_t, guard: u64) -> kern_return_t #c_call #foreign libc;
-mach_generate_activity_id :: (target: mach_port_name_t, count: s32, activity_id: *u64) -> kern_return_t #c_call #foreign libc;
-macx_swapon :: (filename: u64, flags: s32, size: s32, priority: s32) -> kern_return_t #c_call #foreign libc;
-macx_swapoff :: (filename: u64, flags: s32) -> kern_return_t #c_call #foreign libc;
-macx_triggers :: (hi_water: s32, low_water: s32, flags: s32, alert_port: mach_port_t) -> kern_return_t #c_call #foreign libc;
-macx_backing_store_recovery :: (pid: s32) -> kern_return_t #c_call #foreign libc;
-thread_switch :: (thread_name: mach_port_name_t, option: s32, option_time: mach_msg_timeout_t) -> kern_return_t #c_call #foreign libc;
-task_self_trap :: () -> mach_port_name_t #c_call #foreign libc;
-host_create_mach_voucher_trap :: (host: mach_port_name_t, recipes: mach_voucher_attr_raw_recipe_array_t, recipes_size: s32, voucher: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-mach_voucher_extract_attr_recipe_trap :: (voucher_name: mach_port_name_t, key: mach_voucher_attr_key_t, recipe: mach_voucher_attr_raw_recipe_t, recipe_size: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_type_trap :: (task: ipc_space_t, name: mach_port_name_t, ptype: *mach_port_type_t) -> kern_return_t #c_call #foreign libc;
-_kernelrpc_mach_port_request_notification_trap :: (task: ipc_space_t, name: mach_port_name_t, msgid: mach_msg_id_t, sync: mach_port_mscount_t, notify: mach_port_name_t, notifyPoly: mach_msg_type_name_t, previous: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-task_for_pid :: (target_tport: mach_port_name_t, pid: s32, t: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-task_name_for_pid :: (target_tport: mach_port_name_t, pid: s32, tn: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-pid_for_task :: (t: mach_port_name_t, x: *s32) -> kern_return_t #c_call #foreign libc;
-debug_control_port_for_pid :: (target_tport: mach_port_name_t, pid: s32, t: *mach_port_name_t) -> kern_return_t #c_call #foreign libc;
-bootstrap_port: mach_port_t #elsewhere libc;
-vprintf_stderr_func: *void /* function containing va_list omitted by strip policy */ #elsewhere libc;
 host_info :: (host: host_t, flavor: host_flavor_t, host_info_out: host_info_t, host_info_outCnt: *mach_msg_type_number_t) -> kern_return_t #c_call #foreign libc;
 host_kernel_version :: (host: host_t, kernel_version: kernel_version_t) -> kern_return_t #c_call #foreign libc;
 _host_page_size :: (host: host_t, out_page_size: *vm_size_t) -> kern_return_t #c_call #foreign libc;

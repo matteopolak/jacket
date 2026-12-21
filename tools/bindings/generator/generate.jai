@@ -125,8 +125,7 @@ Module :: struct {
     printf_wrappers: bool;
     // More headers and defines when the declarations are for Windows.
     // Typedefs the module declares differently without changing the size: `bool` for a byte, or an
-    // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's (a
-    // typedef of `bool` then becomes a byte).
+    // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's.
     typedef_overrides: [][2] string;
     // Typedefs declared as distinct integer types that take other integers as their own bits, as {C name, types}:
     // `.{"GLsizei", .["s32", "u32"]}` writes `GLsizei :: #type,isa s32 #from(s32, u32);` (docs/extensions/distinct-from.md).
@@ -778,10 +777,14 @@ MODULES :: Module.[
         parameter_types = SOCKET_PARAMETERS_MACOS,
         infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h"],
         renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"], .["wait", "wait_t"], .["__stdinp", "stdin"], .["__stdoutp", "stdout"], .["__stderrp", "stderr"]],
+        // The descriptors `socketpair` fills in are the array a program holds, as in glibc's header.
+        pointer_parameter_types = .[.["socketpair", "unknown3", "[2] s32"]],
+        // `kevent64` is written as `c_kevent64`: `poll/extras.jai` wraps it for the enums of its events.
+        rename_functions = .[.["kevent64", "c_kevent64"]],
         omit_functions = .["pause"],
-        omit = .["kevent64", "kevent64_s", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit", "acos", "asin", "atan", "atan2", "ceil", "cos", "exp", "floor", "isinf", "isnan", "ldexp", "pow", "sin", "sqrt", "tan"],
+        omit = .["free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit", "acos", "asin", "atan", "atan2", "ceil", "cos", "exp", "floor", "isinf", "isnan", "ldexp", "pow", "sin", "sqrt", "tan"],
         bound_paths = .["/usr/include/"],
-        headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/stdio.h", "@sdk/usr/include/string.h", "@sdk/usr/include/strings.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/fcntl.h", "@sdk/usr/include/sys/stat.h", "@sdk/usr/include/sys/types.h", "@sdk/usr/include/sys/mman.h", "@sdk/usr/include/dirent.h", "@sdk/usr/include/signal.h", "@sdk/usr/include/pthread.h", "@sdk/usr/include/dlfcn.h", "@sdk/usr/include/errno.h", "@sdk/usr/include/time.h", "@sdk/usr/include/sys/time.h", "@sdk/usr/include/sys/socket.h", "@sdk/usr/include/netinet/in.h", "@sdk/usr/include/netinet/tcp.h", "@sdk/usr/include/arpa/inet.h", "@sdk/usr/include/netdb.h", "@sdk/usr/include/poll.h", "@sdk/usr/include/sys/select.h", "@sdk/usr/include/sys/wait.h", "@sdk/usr/include/sys/resource.h", "@sdk/usr/include/sys/ioctl.h", "@sdk/usr/include/termios.h", "@sdk/usr/include/sys/event.h", "@sdk/usr/include/sys/sysctl.h", "@sdk/usr/include/sys/uio.h", "@sdk/usr/include/sys/un.h", "@sdk/usr/include/semaphore.h", "@sdk/usr/include/spawn.h", "@sdk/usr/include/sched.h", "@sdk/usr/include/locale.h", "@sdk/usr/include/wchar.h", "@sdk/usr/include/ctype.h", "@sdk/usr/include/setjmp.h", "@sdk/usr/include/sys/syscall.h", "@sdk/usr/include/sys/attr.h", "@sdk/usr/include/sys/utsname.h", "@sdk/usr/include/sys/param.h", "@sdk/usr/include/libgen.h", "@sdk/usr/include/glob.h", "@sdk/usr/include/fnmatch.h", "@sdk/usr/include/ifaddrs.h", "@sdk/usr/include/net/if.h", "@sdk/usr/include/sys/mount.h", "@sdk/usr/include/sys/statvfs.h", "@sdk/usr/include/utime.h", "@sdk/usr/include/wordexp.h", "@sdk/usr/include/regex.h", "@sdk/usr/include/fts.h", "@sdk/usr/include/sys/file.h", "@sdk/usr/include/sys/ttycom.h", "@sdk/usr/include/sys/fcntl.h", "@sdk/usr/include/sys/signal.h", "@sdk/usr/include/sys/clonefile.h", "@sdk/usr/include/copyfile.h", "@sdk/usr/include/sys/proc_info.h", "@sdk/usr/include/libproc.h", "@sdk/usr/include/mach/mach.h", "@sdk/usr/include/mach/mach_time.h", "@sdk/usr/include/sys/kdebug.h", "@sdk/usr/include/sys/random.h", "@sdk/usr/include/sys/sem.h", "@sdk/usr/include/sys/shm.h", "@sdk/usr/include/sys/msg.h", "@sdk/usr/include/sys/ipc.h", "@sdk/usr/include/sys/lock.h", "@sdk/usr/include/sys/sockio.h", "@sdk/usr/include/net/route.h", "@sdk/usr/include/netinet/ip.h", "@sdk/usr/include/netinet/udp.h", "@sdk/usr/include/netinet/ip_icmp.h", "@sdk/usr/include/netinet/in_systm.h", "@sdk/usr/include/netinet/ip6.h", "@sdk/usr/include/sys/cdefs.h", "@sdk/usr/include/sys/timeb.h", "@sdk/usr/include/sys/times.h", "@sdk/usr/include/pwd.h", "@sdk/usr/include/grp.h", "@sdk/usr/include/langinfo.h", "@sdk/usr/include/iconv.h", "@sdk/usr/include/inttypes.h", "@sdk/usr/include/stdint.h", "@sdk/usr/include/stddef.h", "@sdk/usr/include/limits.h", "@sdk/usr/include/float.h", "@sdk/usr/include/math.h", "@sdk/usr/include/complex.h", "@sdk/usr/include/fenv.h", "@sdk/usr/include/assert.h", "@sdk/usr/include/getopt.h", "@sdk/usr/include/monetary.h", "@sdk/usr/include/nl_types.h", "@sdk/usr/include/paths.h", "@sdk/usr/include/pthread/pthread_spis.h", "@sdk/usr/include/pthread/qos.h", "@sdk/usr/include/os/lock.h", "@sdk/usr/include/libkern/OSAtomic.h", "@sdk/usr/include/malloc/malloc.h", "@sdk/usr/include/sys/disk.h", "@sdk/usr/include/sys/vnode.h", "@sdk/usr/include/sys/acl.h", "@sdk/usr/include/sys/xattr.h", "@sdk/usr/include/sys/vm.h", "@sdk/usr/include/sys/queue.h", "@sdk/usr/include/sys/reboot.h", "@sdk/usr/include/sys/ptrace.h", "@sdk/usr/include/sys/utfconv.h", "@sdk/usr/include/sys/dtrace.h", "@sdk/usr/include/xlocale.h", "@sdk/usr/include/uuid/uuid.h", "@sdk/usr/include/utmpx.h", "@sdk/usr/include/syslog.h", "@sdk/usr/include/ulimit.h", "@sdk/usr/include/tzfile.h", "@sdk/usr/include/search.h", "@sdk/usr/include/stringlist.h", "@sdk/usr/include/err.h", "@sdk/usr/include/sysexits.h", "@sdk/usr/include/ar.h", "@sdk/usr/include/aio.h", "@sdk/usr/include/tar.h", "@sdk/usr/include/cpio.h", "@sdk/usr/include/fmtmsg.h", "@sdk/usr/include/ftw.h", "@sdk/usr/include/sys/ucred.h"],
+        headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/stdio.h", "@sdk/usr/include/string.h", "@sdk/usr/include/strings.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/fcntl.h", "@sdk/usr/include/sys/stat.h", "@sdk/usr/include/sys/types.h", "@sdk/usr/include/sys/mman.h", "@sdk/usr/include/dirent.h", "@sdk/usr/include/signal.h", "@sdk/usr/include/pthread.h", "@sdk/usr/include/dlfcn.h", "@sdk/usr/include/errno.h", "@sdk/usr/include/time.h", "@sdk/usr/include/sys/time.h", "@sdk/usr/include/sys/socket.h", "@sdk/usr/include/netinet/in.h", "@sdk/usr/include/netinet/tcp.h", "@sdk/usr/include/arpa/inet.h", "@sdk/usr/include/netdb.h", "@sdk/usr/include/poll.h", "@sdk/usr/include/sys/select.h", "@sdk/usr/include/sys/wait.h", "@sdk/usr/include/sys/resource.h", "@sdk/usr/include/sys/ioctl.h", "@sdk/usr/include/termios.h", "@sdk/usr/include/sys/event.h", "@sdk/usr/include/sys/sysctl.h", "@sdk/usr/include/crt_externs.h", "@sdk/usr/include/mach-o/dyld.h", "@sdk/usr/include/mach/mach_init.h", "@sdk/usr/include/mach/semaphore.h", "@sdk/usr/include/sys/uio.h", "@sdk/usr/include/sys/un.h", "@sdk/usr/include/semaphore.h", "@sdk/usr/include/spawn.h", "@sdk/usr/include/sched.h", "@sdk/usr/include/locale.h", "@sdk/usr/include/wchar.h", "@sdk/usr/include/ctype.h", "@sdk/usr/include/setjmp.h", "@sdk/usr/include/sys/syscall.h", "@sdk/usr/include/sys/attr.h", "@sdk/usr/include/sys/utsname.h", "@sdk/usr/include/sys/param.h", "@sdk/usr/include/libgen.h", "@sdk/usr/include/glob.h", "@sdk/usr/include/fnmatch.h", "@sdk/usr/include/ifaddrs.h", "@sdk/usr/include/net/if.h", "@sdk/usr/include/sys/mount.h", "@sdk/usr/include/sys/statvfs.h", "@sdk/usr/include/utime.h", "@sdk/usr/include/wordexp.h", "@sdk/usr/include/regex.h", "@sdk/usr/include/fts.h", "@sdk/usr/include/sys/file.h", "@sdk/usr/include/sys/ttycom.h", "@sdk/usr/include/sys/fcntl.h", "@sdk/usr/include/sys/signal.h", "@sdk/usr/include/sys/clonefile.h", "@sdk/usr/include/copyfile.h", "@sdk/usr/include/sys/proc_info.h", "@sdk/usr/include/libproc.h", "@sdk/usr/include/mach/mach.h", "@sdk/usr/include/mach/mach_time.h", "@sdk/usr/include/sys/kdebug.h", "@sdk/usr/include/sys/random.h", "@sdk/usr/include/sys/sem.h", "@sdk/usr/include/sys/shm.h", "@sdk/usr/include/sys/msg.h", "@sdk/usr/include/sys/ipc.h", "@sdk/usr/include/sys/lock.h", "@sdk/usr/include/sys/sockio.h", "@sdk/usr/include/net/route.h", "@sdk/usr/include/netinet/ip.h", "@sdk/usr/include/netinet/udp.h", "@sdk/usr/include/netinet/ip_icmp.h", "@sdk/usr/include/netinet/in_systm.h", "@sdk/usr/include/netinet/ip6.h", "@sdk/usr/include/sys/cdefs.h", "@sdk/usr/include/sys/timeb.h", "@sdk/usr/include/sys/times.h", "@sdk/usr/include/pwd.h", "@sdk/usr/include/grp.h", "@sdk/usr/include/langinfo.h", "@sdk/usr/include/iconv.h", "@sdk/usr/include/inttypes.h", "@sdk/usr/include/stdint.h", "@sdk/usr/include/stddef.h", "@sdk/usr/include/limits.h", "@sdk/usr/include/float.h", "@sdk/usr/include/math.h", "@sdk/usr/include/complex.h", "@sdk/usr/include/fenv.h", "@sdk/usr/include/assert.h", "@sdk/usr/include/getopt.h", "@sdk/usr/include/monetary.h", "@sdk/usr/include/nl_types.h", "@sdk/usr/include/paths.h", "@sdk/usr/include/pthread/pthread_spis.h", "@sdk/usr/include/pthread/qos.h", "@sdk/usr/include/os/lock.h", "@sdk/usr/include/libkern/OSAtomic.h", "@sdk/usr/include/malloc/malloc.h", "@sdk/usr/include/sys/disk.h", "@sdk/usr/include/sys/vnode.h", "@sdk/usr/include/sys/acl.h", "@sdk/usr/include/sys/xattr.h", "@sdk/usr/include/sys/vm.h", "@sdk/usr/include/sys/queue.h", "@sdk/usr/include/sys/reboot.h", "@sdk/usr/include/sys/ptrace.h", "@sdk/usr/include/sys/utfconv.h", "@sdk/usr/include/sys/dtrace.h", "@sdk/usr/include/xlocale.h", "@sdk/usr/include/uuid/uuid.h", "@sdk/usr/include/utmpx.h", "@sdk/usr/include/syslog.h", "@sdk/usr/include/ulimit.h", "@sdk/usr/include/tzfile.h", "@sdk/usr/include/search.h", "@sdk/usr/include/stringlist.h", "@sdk/usr/include/err.h", "@sdk/usr/include/sysexits.h", "@sdk/usr/include/ar.h", "@sdk/usr/include/aio.h", "@sdk/usr/include/tar.h", "@sdk/usr/include/cpio.h", "@sdk/usr/include/fmtmsg.h", "@sdk/usr/include/ftw.h", "@sdk/usr/include/sys/ucred.h"],
         library = "libc",
         preamble = "#import \"Math\";\n// The 128-bit vector registers of the ARM saved contexts.\nU128 :: [2] u64;\n// The compiler's variadic argument list: a pointer on ARM64 and a one-element array of this record on x86-64.\n#if CPU == .ARM64 {\n    __builtin_va_list :: *u8;\n} else {\n    __va_list_tag :: struct {\n        gp_offset: u32;\n        fp_offset: u32;\n        overflow_arg_area: *void;\n        reg_save_area: *void;\n    }\n    __builtin_va_list :: [1] __va_list_tag;\n}\n// A C block, which these declarations only pass around as a pointer.\nBlock :: *void;\nlibc :: #library,system \"c\"; @native(external)",
     },
@@ -856,6 +859,8 @@ MODULES :: Module.[
         parameter_types = SOCKET_PARAMETERS_ANDROID,
         infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
         renames = .[.["stat", "stat_t"], .["stat64", "stat64_t"], .["sigaction", "sigaction_t"], .["statx", "statx_t"]],
+        // The descriptors `pipe` fills in are the array a program holds, as in glibc's header.
+        pointer_parameter_types = .[.["pipe", "__fds", "[2] s32"]],
         // `linux/hdlc/ioctl.h` also defines `CLOCK_*` (modes of a serial line), so the headers alone do not place them.
         typedef_enums_from_macros = .[.["clockid_t", "CLOCK_", "/time.h"]],
         omit_functions = .["pause", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit", "acos", "asin", "atan", "atan2", "ceil", "cos", "exp", "floor", "isinf", "isnan", "ldexp", "pow", "sin", "sqrt", "tan"],
@@ -911,10 +916,13 @@ MODULES :: Module.[
         // Types of the kernel and security headers that the CoreFoundation functions take.
         system_types = .["_malloc_zone_t", "cpu_type_t", "acl_t", "_acl"],
         c_enums = true,
-        bound_paths = .["CoreFoundation.framework", "MacTypes.h"],
-        headers = .["@sdk/System/Library/Frameworks/CoreFoundation.framework/Headers/CoreFoundation.h", "@sdk/System/Library/Frameworks/CoreServices.framework/Frameworks/FSEvents.framework/Headers/FSEvents.h"],
+        // CoreFoundation and FSEvents, Security's trust evaluation (`Extensions/Tls`), the Pasteboard Manager (the
+        // clipboard) and the OpenGL context calls of CGL.
+        bound_paths = .["CoreFoundation.framework", "MacTypes.h", "Security.framework/Headers", "HIServices.framework/Headers/Pasteboard.h", "OpenGL.framework/Headers/CGL"],
+        headers = .["@sdk/System/Library/Frameworks/CoreFoundation.framework/Headers/CoreFoundation.h", "@sdk/System/Library/Frameworks/CoreServices.framework/Frameworks/FSEvents.framework/Headers/FSEvents.h", "@sdk/System/Library/Frameworks/Security.framework/Headers/SecCertificate.h", "@sdk/System/Library/Frameworks/Security.framework/Headers/SecPolicy.h", "@sdk/System/Library/Frameworks/Security.framework/Headers/SecTrust.h", "@sdk/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/Headers/Pasteboard.h", "@sdk/System/Library/Frameworks/OpenGL.framework/Headers/CGLCurrent.h"],
         library = "CoreServices",
-        preamble = "#import \"POSIX\";\n#import \"Math\";\n#import \"Objective_C\";\nBlock :: *Objective_C_Block_Basic;\nCoreServices :: #library,system \"CoreServices\"; @native(external)\ncorefoundation :: #library,system \"corefoundation\"; @native(external)",
+        prefix_libraries = .[.["Sec", "security"], .["Pasteboard", "application_services"], .["CGL", "opengl"]],
+        preamble = "#import \"POSIX\";\n#import \"Math\";\n#import \"Objective_C\";\nBlock :: *Objective_C_Block_Basic;\nCoreServices :: #library,system \"CoreServices\"; @native(external)\ncorefoundation :: #library,system \"corefoundation\"; @native(external)\nsecurity :: #library,system \"Security\"; @native(external)\napplication_services :: #library,system \"ApplicationServices\"; @native(external)\nopengl :: #library,system \"OpenGL\"; @native(external)",
     },
     .{
         name = "Metal",
@@ -925,6 +933,46 @@ MODULES :: Module.[
         headers = .["@sdk/System/Library/Frameworks/Metal.framework/Headers/Metal.h", "@sdk/System/Library/Frameworks/QuartzCore.framework/Headers/CAMetalLayer.h"],
         library = "Metal",
         preamble = "#import \"Objective_C\";\nBlock :: *Objective_C_Block_Basic;\nCFTimeInterval :: float64;\nCGColorSpace :: struct {};\nCGColorSpaceRef :: *CGColorSpace;\nIOSurface :: struct {};\nIOSurfaceRef :: *IOSurface;\nkern_return_t :: s32;\ntask_id_token_t :: u32;\nCAEDRMetadata :: struct { using #as super: NSObject; }\nMetal :: #library,system \"Metal\"; @native(external)",
+    },
+    // The Objective-C runtime (`objc_msgSend` and the calls that look up and register classes and selectors), read for
+    // each CPU: `objc_msgSend_stret` exists only on x64.
+    .{
+        name = "ObjC_Runtime",
+        host_sdk = true,
+        pointer_difference = true,
+        defines = .["__OBJC2__=1"],
+        // `BOOL` is a byte on both CPUs, as the Objective_C module has always spelled it. Blocks and malloc zones are
+        // not part of what the standard library calls.
+        typedef_overrides = .[.["BOOL", "s8"]],
+        omit = .["objc_zone_t", "objc_enumerateClasses"],
+        bound_paths = .["/usr/include/objc/"],
+        headers = .["@sdk/usr/include/objc/objc.h", "@sdk/usr/include/objc/runtime.h", "@sdk/usr/include/objc/message.h"],
+        library = "objc",
+        preamble = "objc :: #library,system \"objc\"; @native(external)",
+    },
+    // The C symbols of AppKit and Foundation that `Objective_C/AppKit` names: it loads the file into its own scope, where
+    // the classes the symbols are typed with are the ones it defines.
+    .{
+        name = "Cocoa",
+        host_sdk = true,
+        objective_c = true,
+        only = .["NSApp", "NSApplicationLoad", "NSApplicationMain", "NSPasteboardType", "NSPasteboardTypeFileURL", "NSDefaultRunLoopMode", "CGWindowLevelForKey"],
+        bound_paths = .["AppKit.framework/Headers/NSApplication.h", "AppKit.framework/Headers/NSPasteboard.h", "Foundation.framework/Headers/NSRunLoop.h", "CoreGraphics.framework/Headers/CGWindowLevel.h"],
+        headers = .["@sdk/System/Library/Frameworks/AppKit.framework/Headers/NSApplication.h", "@sdk/System/Library/Frameworks/AppKit.framework/Headers/NSPasteboard.h", "@sdk/System/Library/Frameworks/Foundation.framework/Headers/NSRunLoop.h", "@sdk/System/Library/Frameworks/CoreGraphics.framework/Headers/CGWindowLevel.h"],
+        library = "AppKit",
+        prefix_libraries = .[.["CG", "CoreGraphics"]],
+        preamble = "#import \"Objective_C\";\nAppKit :: #library,system \"AppKit\"; @native(external)\nCoreGraphics :: #library,system \"CoreGraphics\"; @native(external)\nFoundation :: #library,system \"Foundation\"; @native(external)",
+    },
+    // The Foundation functions `Objective_C` names, loaded into its own scope.
+    .{
+        name = "Foundation_Symbols",
+        host_sdk = true,
+        objective_c = true,
+        only = .["NSFullUserName", "NSHomeDirectory", "NSHomeDirectoryForUser", "NSUserName"],
+        bound_paths = .["Foundation.framework/Headers/NSPathUtilities.h"],
+        headers = .["@sdk/System/Library/Frameworks/Foundation.framework/Headers/NSPathUtilities.h"],
+        library = "Foundation",
+        preamble = "Foundation :: #library,system \"Foundation\"; @native(external)",
     },
     .{
         name = "nvidia_aftermath",
@@ -996,6 +1044,13 @@ MODULES :: Module.[
         headers = .["jai_audio_output/output.h"],
         library = "native",
         preamble = "native :: #library \"jai_audio_output\";\n#if OS == .MACOS {\n    link_audiotoolbox :: #library,system,link_always \"AudioToolbox\"; @native(external)\n    link_coreaudio :: #library,system,link_always \"CoreAudio\"; @native(external)\n    link_corefoundation :: #library,system,link_always \"CoreFoundation\"; @native(external)\n    link_appkit :: #library,system,link_always \"AppKit\"; @native(external)\n    link_coregraphics :: #library,system,link_always \"CoreGraphics\"; @native(external)\n}\n#if OS == .WINDOWS {\n    link_ole32 :: #library,system,link_always \"ole32\"; @native(external)\n    link_winmm :: #library,system,link_always \"winmm\"; @native(external)\n    link_user32 :: #library,system,link_always \"user32\"; @native(external)\n}\n#if OS == .LINUX {\n    link_asound :: #library,system,link_always \"asound\"; @native(external)\n}",
+    },
+    // The FSEvents watcher of File_Watcher on macOS, our own C library (stdlib/internal/watching/native).
+    .{
+        name = "Portable_Watch",
+        headers = .["portable_watch/watch.h"],
+        library = "backend",
+        preamble = "backend :: #library \"native/portable_watch\"; @native(embedded)",
     },
     // The context a native callback borrows from its caller, our own C library (stdlib/internal/bindings/callback-context).
     .{

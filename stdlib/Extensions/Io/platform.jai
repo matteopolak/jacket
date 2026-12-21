@@ -165,34 +165,99 @@ MAX_TRANSFER :: 0x4000_0000;
 
 #if OS != .WINDOWS {
     // `libc` is declared in stacks.jai.
-    c_socket :: (family: s32, kind: s32, protocol: s32) -> s32 #foreign libc "socket";
-    c_bind :: (fd: s32, address: *void, length: u32) -> s32 #foreign libc "bind";
-    c_listen :: (fd: s32, backlog: s32) -> s32 #foreign libc "listen";
-    c_connect :: (fd: s32, address: *void, length: u32) -> s32 #foreign libc "connect";
-    c_accept :: (fd: s32, address: *void, length: *u32) -> s32 #foreign libc "accept";
-    c_getsockname :: (fd: s32, address: *void, length: *u32) -> s32 #foreign libc "getsockname";
-    c_getpeername :: (fd: s32, address: *void, length: *u32) -> s32 #foreign libc "getpeername";
-    c_setsockopt :: (fd: s32, level: s32, name: s32, value: *void, length: u32) -> s32 #foreign libc "setsockopt";
-    c_getsockopt :: (fd: s32, level: s32, name: s32, value: *void, length: *u32) -> s32 #foreign libc "getsockopt";
-    c_shutdown :: (fd: s32, how: s32) -> s32 #foreign libc "shutdown";
+    #if OS == .MACOS || OS == .IOS {
+        Posix_Sockets :: #import "internal/bindings/posix/sockets";
+
+        c_socket :: (family: s32, kind: s32, protocol: s32) -> s32 #c_call {
+            return Posix_Sockets.socket(family, xx kind, xx protocol);
+        }
+
+        c_bind :: (fd: s32, address: *void, length: u32) -> s32 #c_call {
+            return Posix_Sockets.bind(fd, xx address, length);
+        }
+
+        c_listen :: (fd: s32, backlog: s32) -> s32 #c_call {
+            return Posix_Sockets.listen(fd, backlog);
+        }
+
+        c_connect :: (fd: s32, address: *void, length: u32) -> s32 #c_call {
+            return Posix_Sockets.connect(fd, xx address, length);
+        }
+
+        c_accept :: (fd: s32, address: *void, length: *u32) -> s32 #c_call {
+            return Posix_Sockets.accept(fd, xx address, length);
+        }
+
+        c_getsockname :: (fd: s32, address: *void, length: *u32) -> s32 #c_call {
+            return Posix_Sockets.getsockname(fd, xx address, length);
+        }
+
+        c_getpeername :: (fd: s32, address: *void, length: *u32) -> s32 #c_call {
+            return Posix_Sockets.getpeername(fd, xx address, length);
+        }
+
+        c_setsockopt :: (fd: s32, level: s32, name: s32, value: *void, length: u32) -> s32 #c_call {
+            return Posix_Sockets.setsockopt(fd, level, name, value, length);
+        }
+
+        c_getsockopt :: (fd: s32, level: s32, name: s32, value: *void, length: *u32) -> s32 #c_call {
+            return Posix_Sockets.getsockopt(fd, level, name, value, length);
+        }
+
+        c_shutdown :: (fd: s32, how: s32) -> s32 #c_call {
+            return Posix_Sockets.shutdown(fd, xx how);
+        }
+    } else {
+        c_socket :: (family: s32, kind: s32, protocol: s32) -> s32 #foreign libc "socket";
+        c_bind :: (fd: s32, address: *void, length: u32) -> s32 #foreign libc "bind";
+        c_listen :: (fd: s32, backlog: s32) -> s32 #foreign libc "listen";
+        c_connect :: (fd: s32, address: *void, length: u32) -> s32 #foreign libc "connect";
+        c_accept :: (fd: s32, address: *void, length: *u32) -> s32 #foreign libc "accept";
+        c_getsockname :: (fd: s32, address: *void, length: *u32) -> s32 #foreign libc "getsockname";
+        c_getpeername :: (fd: s32, address: *void, length: *u32) -> s32 #foreign libc "getpeername";
+        c_setsockopt :: (fd: s32, level: s32, name: s32, value: *void, length: u32) -> s32 #foreign libc "setsockopt";
+        c_getsockopt :: (fd: s32, level: s32, name: s32, value: *void, length: *u32) -> s32 #foreign libc "getsockopt";
+        c_shutdown :: (fd: s32, how: s32) -> s32 #foreign libc "shutdown";
+    }
 
     // C's `size_t` and `ssize_t` and the 64-bit file offsets come from the headers of each target, through the
     // POSIX bindings: `pread`, `pwrite` and `lseek` are the 64-bit variants where `off_t` would be 32 bits.
     Size :: Posix_Types.size_t;
     Signed_Size :: Posix_Types.ssize_t;
 
-    c_send :: (fd: s32, buffer: *void, length: Size, flags: s32) -> Signed_Size #foreign libc "send";
-    c_recv :: (fd: s32, buffer: *void, length: Size, flags: s32) -> Signed_Size #foreign libc "recv";
+    #if OS == .MACOS || OS == .IOS {
+        c_send :: (fd: s32, buffer: *void, length: Size, flags: s32) -> Signed_Size #c_call {
+            return Posix_Sockets.send(fd, buffer, length, xx flags);
+        }
+
+        c_recv :: (fd: s32, buffer: *void, length: Size, flags: s32) -> Signed_Size #c_call {
+            return Posix_Sockets.recv(fd, buffer, length, xx flags);
+        }
+    } else {
+        c_send :: (fd: s32, buffer: *void, length: Size, flags: s32) -> Signed_Size #foreign libc "send";
+        c_recv :: (fd: s32, buffer: *void, length: Size, flags: s32) -> Signed_Size #foreign libc "recv";
+    }
 
     c_pread :: Posix_Files.pread;
     c_pwrite :: Posix_Files.pwrite;
     c_lseek :: Posix_Files.lseek;
 
     // open and fcntl are variadic in C, which matters on Apple arm64 (variadic arguments go on the stack).
-    c_open :: (path: *u8, flags: s32, args: ..Any) -> s32 #foreign libc "open";
-    c_unlink :: (path: *u8) -> s32 #foreign libc "unlink";
-    c_fcntl :: (fd: s32, command: s32, args: ..Any) -> s32 #foreign libc "fcntl";
-    c_pipe :: (fds: *s32) -> s32 #foreign libc "pipe";
+    #if OS == .MACOS || OS == .IOS {
+        c_open :: Posix_Files.open;
+        c_unlink :: Posix_Files.unlink;
+        c_fcntl :: Posix_Files.fcntl;
+
+        c_pipe :: (fds: *s32) -> s32 #c_call {
+            return Posix_Files.pipe(cast(*[2] s32) fds);
+        }
+    } else {
+        c_open :: (path: *u8, flags: s32, args: ..Any) -> s32 #foreign libc "open";
+        c_unlink :: (path: *u8) -> s32 #foreign libc "unlink";
+        c_fcntl :: (fd: s32, command: s32, args: ..Any) -> s32 #foreign libc "fcntl";
+        c_pipe :: (fds: *s32) -> s32 #foreign libc "pipe";
+    }
+
     c_sysconf :: Posix_Files.sysconf;
 
     #if OS != .MACOS && OS != .IOS {

@@ -270,8 +270,10 @@ temporary_copy :: (source: string) -> string {
 }
 
 #if OS == .MACOS || OS == .IOS {
-    c_executable_path :: (buffer: *u8, size: *u32) -> s32 #foreign libc "_NSGetExecutablePath";
-    c_sysctlbyname :: (name: *u8, old: *void, old_size: *u64, new: *void, new_size: u64) -> s32 #foreign libc "sysctlbyname";
+    Posix_Api_System :: #import "internal/bindings/posix/system";
+
+    c_executable_path :: Posix_Api_System._NSGetExecutablePath;
+    c_sysctlbyname :: Posix_Api_System.sysctlbyname;
 
     query_count :: (name: string) -> s32, bool {
         value: s32;

@@ -718,10 +718,10 @@ CTL_DEBUG_MAXID :: 20;
     EFL_SET :: 0x00000002;
     EFL_USER_SET :: EFL_IF;
     EFL_USER_CLEAR :: EFL_IOPL | EFL_NT | EFL_RF;
-    SHMLBA :: 4096; // `[XSI]` Segment low boundary address multiple
     TARGET_CPU_X86_64 :: 1;
     TARGET_CPU_ARM64 :: 0x0;
     TARGET_ABI_USES_IOS_VALUES :: 0;
+    SHMLBA :: 4096; // `[XSI]` Segment low boundary address multiple
     DTRACE_INVOP_PUSHL_EBP :: 1;
     DTRACE_INVOP_POPL_EBP :: 2;
     DTRACE_INVOP_LEAVE :: 3;
@@ -764,10 +764,10 @@ CTL_DEBUG_MAXID :: 20;
     statfs_ :: (unknown0: *u8, unknown1: *statfs) -> s32 #c_call #foreign libc "statfs$INODE64";
     statfs64_ :: (unknown0: *u8, unknown1: *statfs64) -> s32 #c_call #foreign libc "statfs64";
 } else {
-    SHMLBA :: 16 * 1024; // `[XSI]` Segment low boundary address multiple
     TARGET_CPU_X86_64 :: 0x0;
     TARGET_CPU_ARM64 :: 1;
     TARGET_ABI_USES_IOS_VALUES :: 1;
+    SHMLBA :: 16 * 1024; // `[XSI]` Segment low boundary address multiple
     DTRACE_INVOP_B :: 6;
 
     xsw_usage :: struct {
@@ -785,6 +785,453 @@ CTL_DEBUG_MAXID :: 20;
     statfs_ :: (unknown0: *u8, unknown1: *statfs) -> s32 #c_call #foreign libc "statfs";
 }
 
+// Constant for the magic field of the [mach_header] (32-bit architectures)
+MH_MAGIC :: cast(u32) (0xfeedface);
+MH_CIGAM :: cast(u32) (0xcefaedfe); // NXSwapInt([MH_MAGIC])
+// Constant for the magic field of the [mach_header_64] (64-bit architectures)
+MH_MAGIC_64 :: cast(u32) (0xfeedfacf);
+MH_CIGAM_64 :: cast(u32) (0xcffaedfe); // NXSwapInt([MH_MAGIC_64])
+// The layout of the file depends on the filetype. For all but the `MH_OBJECT` file type the
+// segments are padded out and aligned on a segment alignment boundary for efficient demand pageing.
+// The [MH_EXECUTE], [MH_FVMLIB], [MH_DYLIB], [MH_DYLINKER] and [MH_BUNDLE] file types also have the
+// headers included as part of their first segment.
+//
+// The file type `MH_OBJECT` is a compact format intended as output of the assembler and input (and
+// possibly output) of the link editor (the .o format). All sections are in one unnamed segment with
+// no segment padding. This format is used as an executable format when the file is so small the
+// segment padding greatly increases its size.
+//
+// The file type [MH_PRELOAD] is an executable format intended for things that are not executed
+// under the kernel (proms, stand alones, kernels, etc). The format can be executed under the kernel
+// but may demand paged it and not preload it before execution.
+//
+// A core file is in [MH_CORE] format and can be any in an arbritray legal Mach-O file.
+//
+// Constants for the filetype field of the [mach_header]
+MH_OBJECT :: 0x1;
+MH_EXECUTE :: 0x2; // demand paged executable file
+MH_FVMLIB :: 0x3; // fixed VM shared library file
+MH_CORE :: 0x4; // core file
+MH_PRELOAD :: 0x5; // preloaded executable file
+MH_DYLIB :: 0x6; // dynamically bound shared library
+MH_DYLINKER :: 0x7; // dynamic link editor
+MH_BUNDLE :: 0x8; // dynamically bound bundle file
+// shared library stub for static linking only, no section contents
+MH_DYLIB_STUB :: 0x9;
+// companion file with only debug sections
+MH_DSYM :: 0xa;
+MH_KEXT_BUNDLE :: 0xb; // `x86_64` kexts
+// a file composed of other Mach-Os to be run in the same userspace sharing a single linkedit.
+MH_FILESET :: 0xc;
+MH_GPU_EXECUTE :: 0xd; // gpu program
+MH_GPU_DYLIB :: 0xe; // gpu support functions
+// Constants for the flags field of the [mach_header]
+MH_NOUNDEFS :: 0x1;
+// the object file is the output of an incremental link against a base file and can't be link edited
+// again
+MH_INCRLINK :: 0x2;
+// the object file is input for the dynamic linker and can't be staticly link edited again
+MH_DYLDLINK :: 0x4;
+// the object file's undefined references are bound by the dynamic linker when loaded.
+MH_BINDATLOAD :: 0x8;
+// the file has its dynamic undefined references prebound.
+MH_PREBOUND :: 0x10;
+// the file has its read-only and read-write segments split
+MH_SPLIT_SEGS :: 0x20;
+// the shared library init routine is to be run lazily via catching memory faults to its writeable
+// segments (obsolete)
+MH_LAZY_INIT :: 0x40;
+// the image is using two-level name space bindings
+MH_TWOLEVEL :: 0x80;
+// the executable is forcing all images to use flat name space bindings
+MH_FORCE_FLAT :: 0x100;
+// this umbrella guarantees no multiple defintions of symbols in its sub-images so the two-level
+// namespace hints can always be used.
+MH_NOMULTIDEFS :: 0x200;
+// do not have dyld notify the prebinding agent about this executable
+MH_NOFIXPREBINDING :: 0x400;
+// the binary is not prebound but can have its prebinding redone. only used when [MH_PREBOUND] is
+// not set.
+MH_PREBINDABLE :: 0x800;
+// indicates that this binary binds to all two-level namespace modules of its dependent libraries.
+// only used when [MH_PREBINDABLE] and [MH_TWOLEVEL] are both set.
+MH_ALLMODSBOUND :: 0x1000;
+// safe to divide up the sections into sub-sections via symbols for dead code stripping
+MH_SUBSECTIONS_VIA_SYMBOLS :: 0x2000;
+// the binary has been canonicalized via the unprebind operation
+MH_CANONICAL :: 0x4000;
+// the final linked image contains external weak symbols
+MH_WEAK_DEFINES :: 0x8000;
+// the final linked image uses weak symbols
+MH_BINDS_TO_WEAK :: 0x10000;
+// When this bit is set, all stacks in the task will be given stack execution privilege. Only used
+// in [MH_EXECUTE] filetypes.
+MH_ALLOW_STACK_EXECUTION :: 0x20000;
+// When this bit is set, the binary declares it is safe for use in processes with uid zero
+MH_ROOT_SAFE :: 0x40000;
+// When this bit is set, the binary declares it is safe for use in processes when `issetugid()` is
+// true
+MH_SETUID_SAFE :: 0x80000;
+// When this bit is set on a dylib, the static linker does not need to examine dependent dylibs to
+// see if any are re-exported
+MH_NO_REEXPORTED_DYLIBS :: 0x100000;
+// When this bit is set, the OS will load the main executable at a random address. Only used in
+// [MH_EXECUTE] filetypes.
+MH_PIE :: 0x200000;
+// Only for use on dylibs. When linking against a dylib that has this bit set, the static linker
+// will automatically not create a [LC_LOAD_DYLIB] load command to the dylib if no symbols are being
+// referenced from the dylib.
+MH_DEAD_STRIPPABLE_DYLIB :: 0x400000;
+// Contains a section of type [S_THREAD_LOCAL_VARIABLES]
+MH_HAS_TLV_DESCRIPTORS :: 0x800000;
+// When this bit is set, the OS will run the main executable with a non-executable heap even on
+// platforms (e.g. i386) that don't require it. Only used in [MH_EXECUTE] filetypes.
+MH_NO_HEAP_EXECUTION :: 0x1000000;
+// The code was linked for use in an application extension.
+MH_APP_EXTENSION_SAFE :: 0x02000000;
+// The external symbols listed in the nlist symbol table do not include all the symbols listed in
+// the dyld info.
+MH_NLIST_OUTOFSYNC_WITH_DYLDINFO :: 0x04000000;
+// Allow `LC_MIN_VERSION_MACOS` and [LC_BUILD_VERSION] load commands with the platforms macOS,
+// macCatalyst, iOSSimulator, tvOSSimulator and watchOSSimulator.
+MH_SIM_SUPPORT :: 0x08000000;
+// main executable has no `__PAGEZERO` segment. Instead, loader (xnu) will load program high and
+// block out all memory below it.
+MH_IMPLICIT_PAGEZERO :: 0x10000000;
+// Only for use on dylibs. When this bit is set, the dylib is part of the dyld shared cache, rather
+// than loose in the filesystem.
+MH_DYLIB_IN_CACHE :: cast(u32) (0x80000000);
+// After MacOS X 10.1 when a new load command is added that is required to be understood by the
+// dynamic linker for the image to execute properly the `LC_REQ_DYLD` bit will be or'ed into the
+// load command constant. If the dynamic linker sees such a load command it it does not understand
+// will issue a "unknown load command required for execution" error and refuse to use the image.
+// Other load commands without this bit that are not understood will simply be ignored.
+LC_REQ_DYLD :: cast(u32) (0x80000000);
+// Constants for the cmd field of all load commands, the type
+LC_SEGMENT :: 0x1;
+LC_SYMTAB :: 0x2; // link-edit stab symbol table info
+LC_SYMSEG :: 0x3; // link-edit gdb symbol table info (obsolete)
+LC_THREAD :: 0x4; // thread
+LC_UNIXTHREAD :: 0x5; // unix thread (includes a stack)
+LC_LOADFVMLIB :: 0x6; // load a specified fixed VM shared library
+LC_IDFVMLIB :: 0x7; // fixed VM shared library identification
+LC_IDENT :: 0x8; // object identification info (obsolete)
+LC_FVMFILE :: 0x9; // fixed VM file inclusion (internal use)
+LC_PREPAGE :: 0xa; // prepage command (internal use)
+LC_DYSYMTAB :: 0xb; // dynamic link-edit symbol table info
+LC_LOAD_DYLIB :: 0xc; // load a dynamically linked shared library
+LC_ID_DYLIB :: 0xd; // dynamically linked shared lib ident
+LC_LOAD_DYLINKER :: 0xe; // load a dynamic linker
+LC_ID_DYLINKER :: 0xf; // dynamic linker identification
+LC_PREBOUND_DYLIB :: 0x10; // modules prebound for a dynamically
+// linked shared library
+LC_ROUTINES :: 0x11;
+LC_SUB_FRAMEWORK :: 0x12; // sub framework
+LC_SUB_UMBRELLA :: 0x13; // sub umbrella
+LC_SUB_CLIENT :: 0x14; // sub client
+LC_SUB_LIBRARY :: 0x15; // sub library
+LC_TWOLEVEL_HINTS :: 0x16; // two-level namespace lookup hints
+LC_PREBIND_CKSUM :: 0x17; // prebind checksum
+// load a dynamically linked shared library that is allowed to be missing (all symbols are weak
+// imported).
+LC_LOAD_WEAK_DYLIB :: cast(u32) (0x80000018);
+// 64-bit segment of this file to be mapped
+LC_SEGMENT_64 :: 0x19;
+LC_ROUTINES_64 :: 0x1a; // 64-bit image routines
+LC_UUID :: 0x1b; // the uuid
+LC_RPATH :: cast(u32) (0x8000001c); // runpath additions
+LC_CODE_SIGNATURE :: 0x1d; // local of code signature
+LC_SEGMENT_SPLIT_INFO :: 0x1e; // local of info to split segments
+LC_REEXPORT_DYLIB :: cast(u32) (0x8000001f); // load and re-export dylib
+LC_LAZY_LOAD_DYLIB :: 0x20; // delay load of dylib until first use
+LC_ENCRYPTION_INFO :: 0x21; // encrypted segment information
+LC_DYLD_INFO :: 0x22; // compressed dyld information
+LC_DYLD_INFO_ONLY :: cast(u32) (0x80000022); // compressed dyld information only
+LC_LOAD_UPWARD_DYLIB :: cast(u32) (0x80000023); // load upward dylib
+LC_VERSION_MIN_MACOSX :: 0x24; // build for MacOSX min OS version
+LC_VERSION_MIN_IPHONEOS :: 0x25; // build for iPhoneOS min OS version
+LC_FUNCTION_STARTS :: 0x26; // compressed table of function start addresses
+// string for dyld to treat like environment variable
+LC_DYLD_ENVIRONMENT :: 0x27;
+LC_MAIN :: cast(u32) (0x80000028); // replacement for [LC_UNIXTHREAD]
+LC_DATA_IN_CODE :: 0x29; // table of non-instructions in `__text`
+LC_SOURCE_VERSION :: 0x2A; // source version used to build binary
+LC_DYLIB_CODE_SIGN_DRS :: 0x2B; // Code signing DRs copied from linked dylibs
+LC_ENCRYPTION_INFO_64 :: 0x2C; // 64-bit encrypted segment information
+LC_LINKER_OPTION :: 0x2D; // linker options in [MH_OBJECT] files
+LC_LINKER_OPTIMIZATION_HINT :: 0x2E; // optimization hints in [MH_OBJECT] files
+LC_VERSION_MIN_TVOS :: 0x2F; // build for AppleTV min OS version
+LC_VERSION_MIN_WATCHOS :: 0x30; // build for Watch min OS version
+LC_NOTE :: 0x31; // arbitrary data included within a Mach-O file
+LC_BUILD_VERSION :: 0x32; // build for platform min OS version
+LC_DYLD_EXPORTS_TRIE :: cast(u32) (0x80000033); // used with [linkedit_data_command], payload is trie
+LC_DYLD_CHAINED_FIXUPS :: cast(u32) (0x80000034); // used with [linkedit_data_command]
+LC_FILESET_ENTRY :: cast(u32) (0x80000035); // used with [fileset_entry_command]
+LC_ATOM_INFO :: 0x36; // used with [linkedit_data_command]
+LC_FUNCTION_VARIANTS :: 0x37; // used with [linkedit_data_command]
+LC_FUNCTION_VARIANT_FIXUPS :: 0x38; // used with [linkedit_data_command]
+LC_TARGET_TRIPLE :: 0x39; // target triple used to compile
+// Constants for the flags field of the [segment_command]
+SG_HIGHVM :: 0x1;
+// this segment is the VM that is allocated by a fixed VM library, for overlap checking in the link
+// editor
+SG_FVMLIB :: 0x2;
+// this segment has nothing that was relocated in it and nothing relocated to it, that is it maybe
+// safely replaced without relocation
+SG_NORELOC :: 0x4;
+// This segment is protected. If the segment starts at file offset 0, the first page of the segment
+// is not protected. All other pages of the segment are protected.
+SG_PROTECTED_VERSION_1 :: 0x8;
+SG_READ_ONLY :: 0x10; // This segment is made read-only after fixups
+// The flags field of a section structure is separated into two parts a section type and section
+// attributes. The section types are mutually exclusive (it can only have one type) but the section
+// attributes are not (it may have more than one attribute).
+SECTION_TYPE :: 0x000000ff;
+SECTION_ATTRIBUTES :: cast(u32) (0xffffff00); // 24 section attributes
+// Constants for the type of a section
+S_REGULAR :: 0x0;
+S_ZEROFILL :: 0x1; // zero fill on demand section
+S_CSTRING_LITERALS :: 0x2; // section with only literal C strings
+S_4BYTE_LITERALS :: 0x3; // section with only 4 byte literals
+S_8BYTE_LITERALS :: 0x4; // section with only 8 byte literals
+S_LITERAL_POINTERS :: 0x5; // section with only pointers to
+// For the two types of symbol pointers sections and the symbol stubs section they have indirect
+// symbol table entries. For each of the entries in the section the indirect symbol table entries,
+// in corresponding order in the indirect symbol table, start at the index stored in the reserved1
+// field of the section structure. Since the indirect symbol table entries correspond to the entries
+// in the section the number of indirect symbol table entries is inferred from the size of the
+// section divided by the size of the entries in the section. For symbol pointers sections the size
+// of the entries in the section is 4 bytes and for symbol stubs sections the byte size of the stubs
+// is stored in the reserved2 field of the section structure.
+S_NON_LAZY_SYMBOL_POINTERS :: 0x6;
+// section with only lazy symbol pointers
+S_LAZY_SYMBOL_POINTERS :: 0x7;
+// section with only symbol stubs, byte size of stub in the reserved2 field
+S_SYMBOL_STUBS :: 0x8;
+// section with only function pointers for initialization
+S_MOD_INIT_FUNC_POINTERS :: 0x9;
+// section with only function pointers for termination
+S_MOD_TERM_FUNC_POINTERS :: 0xa;
+// section contains symbols that are to be coalesced
+S_COALESCED :: 0xb;
+// zero fill on demand section (that can be larger than 4 gigabytes)
+S_GB_ZEROFILL :: 0xc;
+// section with only pairs of function pointers for interposing
+S_INTERPOSING :: 0xd;
+// section with only 16 byte literals
+S_16BYTE_LITERALS :: 0xe;
+// section contains DTrace Object Format
+S_DTRACE_DOF :: 0xf;
+// section with only lazy symbol pointers to lazy loaded dylibs
+S_LAZY_DYLIB_SYMBOL_POINTERS :: 0x10;
+// Section types to support thread local variables
+S_THREAD_LOCAL_REGULAR :: 0x11;
+// template of initial values for TLVs
+S_THREAD_LOCAL_ZEROFILL :: 0x12;
+S_THREAD_LOCAL_VARIABLES :: 0x13; // TLV descriptors
+// pointers to TLV descriptors
+S_THREAD_LOCAL_VARIABLE_POINTERS :: 0x14;
+// functions to call to initialize TLV values
+S_THREAD_LOCAL_INIT_FUNCTION_POINTERS :: 0x15;
+// 32-bit offsets to initializers
+S_INIT_FUNC_OFFSETS :: 0x16;
+// Constants for the section attributes part of the flags field of a section structure.
+SECTION_ATTRIBUTES_USR :: cast(u32) (0xff000000);
+// section contains only true machine instructions
+S_ATTR_PURE_INSTRUCTIONS :: cast(u32) (0x80000000);
+// section contains coalesced symbols that are not to be in a ranlib table of contents
+S_ATTR_NO_TOC :: 0x40000000;
+// ok to strip static symbols in this section in files with the [MH_DYLDLINK] flag
+S_ATTR_STRIP_STATIC_SYMS :: 0x20000000;
+S_ATTR_NO_DEAD_STRIP :: 0x10000000; // no dead stripping
+// blocks are live if they reference live blocks
+S_ATTR_LIVE_SUPPORT :: 0x08000000;
+// Used with i386 code stubs written on by dyld
+S_ATTR_SELF_MODIFYING_CODE :: 0x04000000;
+// If a segment contains any sections marked with `S_ATTR_DEBUG` then all sections in that segment
+// must have this attribute. No section other than a section marked with this attribute may
+// reference the contents of this section. A section with this attribute may contain no symbols and
+// must have a section type [S_REGULAR]. The static linker will not copy section contents from
+// sections with this attribute into its output file. These sections generally contain DWARF
+// debugging info.
+S_ATTR_DEBUG :: 0x02000000;
+SECTION_ATTRIBUTES_SYS :: 0x00ffff00; // system setable attributes
+// section contains some machine instructions
+S_ATTR_SOME_INSTRUCTIONS :: 0x00000400;
+// section has external relocation entries
+S_ATTR_EXT_RELOC :: 0x00000200;
+// section has local relocation entries
+S_ATTR_LOC_RELOC :: 0x00000100;
+// The currently known segment names and the section names in those segments
+SEG_PAGEZERO :: "__PAGEZERO";
+// references for [MH_EXECUTE] files
+SEG_TEXT :: "__TEXT";
+SECT_TEXT :: "__text"; // the real text part of the text
+// section no headers, and no padding
+SECT_FVMLIB_INIT0 :: "__fvmlib_init0";
+// section
+SECT_FVMLIB_INIT1 :: "__fvmlib_init1";
+// section
+SEG_DATA :: "__DATA";
+SECT_DATA :: "__data"; // the real initialized data section
+// no padding, no bss overlap
+SECT_BSS :: "__bss";
+// no padding
+SECT_COMMON :: "__common";
+// allocated in by the link editor
+SEG_OBJC :: "__OBJC";
+SECT_OBJC_SYMBOLS :: "__symbol_table"; // symbol table
+SECT_OBJC_MODULES :: "__module_info"; // module information
+SECT_OBJC_STRINGS :: "__selector_strs"; // string table
+SECT_OBJC_REFS :: "__selector_refs"; // string table
+SEG_ICON :: "__ICON"; // the icon segment
+SECT_ICON_HEADER :: "__header"; // the icon headers
+SECT_ICON_TIFF :: "__tiff"; // the icons in tiff format
+SEG_LINKEDIT :: "__LINKEDIT"; // the segment containing all structs
+// FVMLIB file types only
+SEG_UNIXSTACK :: "__UNIXSTACK";
+SEG_IMPORT :: "__IMPORT"; // the segment for the self (dyld)
+DYLIB_USE_WEAK_LINK :: 0x01;
+DYLIB_USE_REEXPORT :: 0x02;
+DYLIB_USE_UPWARD :: 0x04;
+DYLIB_USE_DELAYED_INIT :: 0x08;
+DYLIB_USE_MARKER :: 0x1a741800;
+// An indirect symbol table entry is simply a 32bit index into the symbol table to the symbol that
+// the pointer or stub is refering to. Unless it is for a non-lazy symbol pointer section for a
+// defined symbol which strip(1) as removed. In which case it has the value `INDIRECT_SYMBOL_LOCAL`.
+// If the symbol was also absolute [INDIRECT_SYMBOL_ABS] is or'ed with that.
+INDIRECT_SYMBOL_LOCAL :: cast(u32) (0x80000000);
+INDIRECT_SYMBOL_ABS :: 0x40000000;
+// Known values for the platform field above.
+PLATFORM_UNKNOWN :: 0x0;
+PLATFORM_ANY :: cast(u32) (0xffffffff);
+PLATFORM_MACOS :: 1;
+PLATFORM_IOS :: 2;
+PLATFORM_TVOS :: 3;
+PLATFORM_WATCHOS :: 4;
+PLATFORM_BRIDGEOS :: 5;
+PLATFORM_MACCATALYST :: 6;
+PLATFORM_IOSSIMULATOR :: 7;
+PLATFORM_TVOSSIMULATOR :: 8;
+PLATFORM_WATCHOSSIMULATOR :: 9;
+PLATFORM_DRIVERKIT :: 10;
+PLATFORM_VISIONOS :: 11;
+PLATFORM_VISIONOSSIMULATOR :: 12;
+PLATFORM_FIRMWARE :: 13;
+PLATFORM_SEPOS :: 14;
+PLATFORM_MACOS_EXCLAVECORE :: 15;
+PLATFORM_MACOS_EXCLAVEKIT :: 16;
+PLATFORM_IOS_EXCLAVECORE :: 17;
+PLATFORM_IOS_EXCLAVEKIT :: 18;
+PLATFORM_TVOS_EXCLAVECORE :: 19;
+PLATFORM_TVOS_EXCLAVEKIT :: 20;
+PLATFORM_WATCHOS_EXCLAVECORE :: 21;
+PLATFORM_WATCHOS_EXCLAVEKIT :: 22;
+PLATFORM_VISIONOS_EXCLAVECORE :: 23;
+PLATFORM_VISIONOS_EXCLAVEKIT :: 24;
+// Known values for the tool field above.
+TOOL_CLANG :: 1;
+TOOL_SWIFT :: 2;
+TOOL_LD :: 3;
+TOOL_LLD :: 4;
+// values for gpu tools (1024 to 1048)
+TOOL_METAL :: 1024;
+TOOL_AIRLLD :: 1025;
+TOOL_AIRNT :: 1026;
+TOOL_AIRNT_PLUGIN :: 1027;
+TOOL_AIRPACK :: 1028;
+TOOL_GPUARCHIVER :: 1031;
+TOOL_METAL_FRAMEWORK :: 1032;
+// The following are used to encode rebasing information
+REBASE_TYPE_POINTER :: 1;
+REBASE_TYPE_TEXT_ABSOLUTE32 :: 2;
+REBASE_TYPE_TEXT_PCREL32 :: 3;
+REBASE_OPCODE_MASK :: 0xF0;
+REBASE_IMMEDIATE_MASK :: 0x0F;
+REBASE_OPCODE_DONE :: 0x00;
+REBASE_OPCODE_SET_TYPE_IMM :: 0x10;
+REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB :: 0x20;
+REBASE_OPCODE_ADD_ADDR_ULEB :: 0x30;
+REBASE_OPCODE_ADD_ADDR_IMM_SCALED :: 0x40;
+REBASE_OPCODE_DO_REBASE_IMM_TIMES :: 0x50;
+REBASE_OPCODE_DO_REBASE_ULEB_TIMES :: 0x60;
+REBASE_OPCODE_DO_REBASE_ADD_ADDR_ULEB :: 0x70;
+REBASE_OPCODE_DO_REBASE_ULEB_TIMES_SKIPPING_ULEB :: 0x80;
+// The following are used to encode binding information
+BIND_TYPE_POINTER :: 1;
+BIND_TYPE_TEXT_ABSOLUTE32 :: 2;
+BIND_TYPE_TEXT_PCREL32 :: 3;
+BIND_SPECIAL_DYLIB_SELF :: 0x0;
+BIND_SPECIAL_DYLIB_MAIN_EXECUTABLE :: -1;
+BIND_SPECIAL_DYLIB_FLAT_LOOKUP :: -2;
+BIND_SPECIAL_DYLIB_WEAK_LOOKUP :: -3;
+BIND_SYMBOL_FLAGS_WEAK_IMPORT :: 0x1;
+BIND_SYMBOL_FLAGS_NON_WEAK_DEFINITION :: 0x8;
+BIND_OPCODE_MASK :: 0xF0;
+BIND_IMMEDIATE_MASK :: 0x0F;
+BIND_OPCODE_DONE :: 0x00;
+BIND_OPCODE_SET_DYLIB_ORDINAL_IMM :: 0x10;
+BIND_OPCODE_SET_DYLIB_ORDINAL_ULEB :: 0x20;
+BIND_OPCODE_SET_DYLIB_SPECIAL_IMM :: 0x30;
+BIND_OPCODE_SET_SYMBOL_TRAILING_FLAGS_IMM :: 0x40;
+BIND_OPCODE_SET_TYPE_IMM :: 0x50;
+BIND_OPCODE_SET_ADDEND_SLEB :: 0x60;
+BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB :: 0x70;
+BIND_OPCODE_ADD_ADDR_ULEB :: 0x80;
+BIND_OPCODE_DO_BIND :: 0x90;
+BIND_OPCODE_DO_BIND_ADD_ADDR_ULEB :: 0xA0;
+BIND_OPCODE_DO_BIND_ADD_ADDR_IMM_SCALED :: 0xB0;
+BIND_OPCODE_DO_BIND_ULEB_TIMES_SKIPPING_ULEB :: 0xC0;
+BIND_OPCODE_THREADED :: 0xD0;
+BIND_SUBOPCODE_THREADED_SET_BIND_ORDINAL_TABLE_SIZE_ULEB :: 0x00;
+BIND_SUBOPCODE_THREADED_APPLY :: 0x01;
+// The following are used on the flags byte of a terminal node in the export information.
+EXPORT_SYMBOL_FLAGS_KIND_MASK :: 0x03;
+EXPORT_SYMBOL_FLAGS_KIND_REGULAR :: 0x00;
+EXPORT_SYMBOL_FLAGS_KIND_THREAD_LOCAL :: 0x01;
+EXPORT_SYMBOL_FLAGS_KIND_ABSOLUTE :: 0x02;
+EXPORT_SYMBOL_FLAGS_WEAK_DEFINITION :: 0x04;
+EXPORT_SYMBOL_FLAGS_REEXPORT :: 0x08;
+EXPORT_SYMBOL_FLAGS_STUB_AND_RESOLVER :: 0x10;
+EXPORT_SYMBOL_FLAGS_STATIC_RESOLVER :: 0x20;
+DICE_KIND_DATA :: 0x0001;
+DICE_KIND_JUMP_TABLE8 :: 0x0002;
+DICE_KIND_JUMP_TABLE16 :: 0x0003;
+DICE_KIND_JUMP_TABLE32 :: 0x0004;
+DICE_KIND_ABS_JUMP_TABLE32 :: 0x0005;
+// This has to always be defined in the header due to limitations in `define_target_os_macros`
+TARGET_OS_RTKIT :: 0x0;
+TARGET_RT_LITTLE_ENDIAN :: 1;
+TARGET_RT_BIG_ENDIAN :: 0x0;
+TARGET_RT_64_BIT :: 1;
+TARGET_RT_MAC_CFM :: 0x0;
+TARGET_RT_MAC_MACHO :: 1;
+TARGET_CPU_PPC :: 0x0;
+TARGET_CPU_PPC64 :: 0x0;
+TARGET_CPU_68K :: 0x0;
+TARGET_CPU_X86 :: 0x0;
+TARGET_CPU_ARM :: 0x0;
+TARGET_CPU_MIPS :: 0x0;
+TARGET_CPU_SPARC :: 0x0;
+TARGET_CPU_ALPHA :: 0x0;
+NSLINKMODULE_OPTION_NONE :: 0x0;
+NSLINKMODULE_OPTION_BINDNOW :: 0x1;
+NSLINKMODULE_OPTION_PRIVATE :: 0x2;
+NSLINKMODULE_OPTION_RETURN_ON_ERROR :: 0x4;
+NSLINKMODULE_OPTION_DONT_CALL_MOD_INIT_ROUTINES :: 0x8;
+NSLINKMODULE_OPTION_TRAILING_PHYS_NAME :: 0x10;
+NSUNLINKMODULE_OPTION_NONE :: 0x0;
+NSUNLINKMODULE_OPTION_KEEP_MEMORY_MAPPED :: 0x1;
+NSUNLINKMODULE_OPTION_RESET_LAZY_REFERENCES :: 0x2;
+NSLOOKUPSYMBOLINIMAGE_OPTION_BIND :: 0x0;
+NSLOOKUPSYMBOLINIMAGE_OPTION_BIND_NOW :: 0x1;
+NSLOOKUPSYMBOLINIMAGE_OPTION_BIND_FULLY :: 0x2;
+NSLOOKUPSYMBOLINIMAGE_OPTION_RETURN_ON_ERROR :: 0x4;
+NSADDIMAGE_OPTION_NONE :: 0x0;
+NSADDIMAGE_OPTION_RETURN_ON_ERROR :: 0x1;
+NSADDIMAGE_OPTION_WITH_SEARCHING :: 0x2;
+NSADDIMAGE_OPTION_RETURN_ONLY_IF_LOADED :: 0x4;
+NSADDIMAGE_OPTION_MATCH_FILENAME_BY_INSTALLNAME :: 0x8;
 _SYS_NAMELEN :: 256;
 API_TO_BE_DEPRECATED :: 100000;
 API_TO_BE_DEPRECATED_MACOS :: 100000;
@@ -1001,26 +1448,8 @@ PROC_FLAG_PA_THROTTLE :: 0x800; // The process is currently throttled due to res
 PROC_FLAG_PA_SUSP :: 0x1000; // The process is currently suspended due to resource starvation
 PROC_FLAG_PSUGID :: 0x2000; // process has set privileges since last exec
 PROC_FLAG_EXEC :: 0x4000; // process has called exec
-MAXTHREADNAMESIZE :: 64;
 PROC_REGION_SUBMAP :: 1;
 PROC_REGION_SHARED :: 2;
-SM_COW :: 1;
-SM_PRIVATE :: 2;
-SM_EMPTY :: 3;
-SM_SHARED :: 4;
-SM_TRUESHARED :: 5;
-SM_PRIVATE_ALIASED :: 6;
-SM_SHARED_ALIASED :: 7;
-SM_LARGE_PAGE :: 8;
-TH_STATE_RUNNING :: 1; // thread is running normally
-TH_STATE_STOPPED :: 2; // thread is stopped
-TH_STATE_WAITING :: 3; // thread is waiting normally
-// thread is in an uninterruptible wait
-TH_STATE_UNINTERRUPTIBLE :: 4;
-// thread is halted at a clean point
-TH_STATE_HALTED :: 5;
-TH_FLAGS_SWAPPED :: 0x1; // thread is swapped out
-TH_FLAGS_IDLE :: 0x2; // thread is an idle thread
 // ```c
 // 	workqueue state (pwq_state field)
 // ```
@@ -2186,21 +2615,6 @@ SHM_RND :: 0x2000; // `[XSI]` Round attach address to SHMLBA
 SHM_R :: IPC_R;
 SHM_W :: IPC_W;
 MSG_NOERROR :: 0x1000; // `[XSI]` No error if big message
-// This has to always be defined in the header due to limitations in `define_target_os_macros`
-TARGET_OS_RTKIT :: 0x0;
-TARGET_RT_LITTLE_ENDIAN :: 1;
-TARGET_RT_BIG_ENDIAN :: 0x0;
-TARGET_RT_64_BIT :: 1;
-TARGET_RT_MAC_CFM :: 0x0;
-TARGET_RT_MAC_MACHO :: 1;
-TARGET_CPU_PPC :: 0x0;
-TARGET_CPU_PPC64 :: 0x0;
-TARGET_CPU_68K :: 0x0;
-TARGET_CPU_X86 :: 0x0;
-TARGET_CPU_ARM :: 0x0;
-TARGET_CPU_MIPS :: 0x0;
-TARGET_CPU_SPARC :: 0x0;
-TARGET_CPU_ALPHA :: 0x0;
 // Definitions
 //
 // ioctl description
@@ -3134,6 +3548,595 @@ averunnable: loadavg #elsewhere libc;
 sysctl :: (unknown0: *s32, unknown1: u32, unknown2: *void, oldlenp: *u64, unknown4: *void, newlen: u64) -> s32 #c_call #foreign libc;
 sysctlbyname :: (unknown0: *u8, unknown1: *void, oldlenp: *u64, unknown3: *void, newlen: u64) -> s32 #c_call #foreign libc;
 sysctlnametomib :: (unknown0: *u8, unknown1: *s32, sizep: *u64) -> s32 #c_call #foreign libc;
+_NSGetArgv :: () -> ***u8 #c_call #foreign libc;
+_NSGetArgc :: () -> *s32 #c_call #foreign libc;
+_NSGetEnviron :: () -> ***u8 #c_call #foreign libc;
+_NSGetProgname :: () -> **u8 #c_call #foreign libc;
+
+mach_header_64 :: struct {
+    magic: u32 #align 4;
+    cputype: s32;
+    cpusubtype: s32;
+    filetype: u32;
+    ncmds: u32;
+    sizeofcmds: u32;
+    flags: u32;
+    reserved: u32;
+}
+
+_NSGetMachExecuteHeader :: () -> *mach_header_64 #c_call #foreign libc;
+NXSwappedFloat :: u64;
+NXSwappedDouble :: u64;
+
+NXByteOrder :: enum u32 {
+    UnknownByteOrder :: cast(u32) (0);
+    NX_UnknownByteOrder :: UnknownByteOrder;
+    LittleEndian :: cast(u32) (1);
+    NX_LittleEndian :: LittleEndian;
+    BigEndian :: cast(u32) (2);
+    NX_BigEndian :: BigEndian;
+}
+
+mach_header :: struct {
+    magic: u32 #align 4;
+    cputype: s32;
+    cpusubtype: s32;
+    filetype: u32;
+    ncmds: u32;
+    sizeofcmds: u32;
+    flags: u32;
+}
+
+load_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+}
+
+lc_str :: union {
+    offset: u32 #align 4;
+}
+
+segment_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    segname: [16] u8;
+    vmaddr: u32;
+    vmsize: u32;
+    fileoff: u32;
+    filesize: u32;
+    maxprot: s32;
+    initprot: s32;
+    nsects: u32;
+    flags: u32;
+}
+
+segment_command_64 :: struct {
+    cmd: u32 #align 8;
+    cmdsize: u32;
+    segname: [16] u8;
+    vmaddr: u64;
+    vmsize: u64;
+    fileoff: u64;
+    filesize: u64;
+    maxprot: s32;
+    initprot: s32;
+    nsects: u32;
+    flags: u32;
+}
+
+section :: struct {
+    sectname: [16] u8 #align 4;
+    segname: [16] u8;
+    addr: u32;
+    size: u32;
+    offset: u32;
+    align: u32;
+    reloff: u32;
+    nreloc: u32;
+    flags: u32;
+    reserved1: u32;
+    reserved2: u32;
+}
+
+section_64 :: struct {
+    sectname: [16] u8 #align 8;
+    segname: [16] u8;
+    addr: u64;
+    size: u64;
+    offset: u32;
+    align: u32;
+    reloff: u32;
+    nreloc: u32;
+    flags: u32;
+    reserved1: u32;
+    reserved2: u32;
+    reserved3: u32;
+}
+
+fvmlib :: struct {
+    name: lc_str #align 4;
+    minor_version: u32;
+    header_addr: u32;
+}
+
+fvmlib_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    fvmlib: fvmlib;
+}
+
+dylib :: struct {
+    name: lc_str #align 4;
+    timestamp: u32;
+    current_version: u32;
+    compatibility_version: u32;
+}
+
+dylib_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    dylib: dylib;
+}
+
+dylib_use_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    nameoff: u32;
+    marker: u32;
+    current_version: u32;
+    compat_version: u32;
+    flags: u32;
+}
+
+sub_framework_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    umbrella: lc_str;
+}
+
+sub_client_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    client: lc_str;
+}
+
+sub_umbrella_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    sub_umbrella: lc_str;
+}
+
+sub_library_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    sub_library: lc_str;
+}
+
+prebound_dylib_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    name: lc_str;
+    nmodules: u32;
+    linked_modules: lc_str;
+}
+
+dylinker_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    name: lc_str;
+}
+
+thread_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+}
+
+routines_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    init_address: u32;
+    init_module: u32;
+    reserved1: u32;
+    reserved2: u32;
+    reserved3: u32;
+    reserved4: u32;
+    reserved5: u32;
+    reserved6: u32;
+}
+
+routines_command_64 :: struct {
+    cmd: u32 #align 8;
+    cmdsize: u32;
+    init_address: u64;
+    init_module: u64;
+    reserved1: u64;
+    reserved2: u64;
+    reserved3: u64;
+    reserved4: u64;
+    reserved5: u64;
+    reserved6: u64;
+}
+
+symtab_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    symoff: u32;
+    nsyms: u32;
+    stroff: u32;
+    strsize: u32;
+}
+
+dysymtab_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    ilocalsym: u32;
+    nlocalsym: u32;
+    iextdefsym: u32;
+    nextdefsym: u32;
+    iundefsym: u32;
+    nundefsym: u32;
+    tocoff: u32;
+    ntoc: u32;
+    modtaboff: u32;
+    nmodtab: u32;
+    extrefsymoff: u32;
+    nextrefsyms: u32;
+    indirectsymoff: u32;
+    nindirectsyms: u32;
+    extreloff: u32;
+    nextrel: u32;
+    locreloff: u32;
+    nlocrel: u32;
+}
+
+dylib_table_of_contents :: struct {
+    symbol_index: u32 #align 4;
+    module_index: u32;
+}
+
+dylib_module :: struct {
+    module_name: u32 #align 4;
+    iextdefsym: u32;
+    nextdefsym: u32;
+    irefsym: u32;
+    nrefsym: u32;
+    ilocalsym: u32;
+    nlocalsym: u32;
+    iextrel: u32;
+    nextrel: u32;
+    iinit_iterm: u32;
+    ninit_nterm: u32;
+    objc_module_info_addr: u32;
+    objc_module_info_size: u32;
+}
+
+dylib_module_64 :: struct {
+    module_name: u32 #align 8;
+    iextdefsym: u32;
+    nextdefsym: u32;
+    irefsym: u32;
+    nrefsym: u32;
+    ilocalsym: u32;
+    nlocalsym: u32;
+    iextrel: u32;
+    nextrel: u32;
+    iinit_iterm: u32;
+    ninit_nterm: u32;
+    objc_module_info_size: u32;
+    objc_module_info_addr: u64;
+}
+
+dylib_reference :: struct {
+    __bitfield: u32 #align 4;
+    /*
+     isym: u32; /* 24 bits */
+     flags: u32; /* 8 bits */
+    */
+}
+
+twolevel_hints_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    offset: u32;
+    nhints: u32;
+}
+
+twolevel_hint :: struct {
+    __bitfield: u32 #align 4;
+    /*
+     isub_image: u32; /* 8 bits */
+     itoc: u32; /* 24 bits */
+    */
+}
+
+prebind_cksum_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    cksum: u32;
+}
+
+uuid_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    uuid: [16] u8;
+}
+
+rpath_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    path: lc_str;
+}
+
+target_triple_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    triple: lc_str;
+}
+
+linkedit_data_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    dataoff: u32;
+    datasize: u32;
+}
+
+encryption_info_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    cryptoff: u32;
+    cryptsize: u32;
+    cryptid: u32;
+}
+
+encryption_info_command_64 :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    cryptoff: u32;
+    cryptsize: u32;
+    cryptid: u32;
+    pad: u32;
+}
+
+version_min_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    version: u32;
+    sdk: u32;
+}
+
+build_version_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    platform: u32;
+    minos: u32;
+    sdk: u32;
+    ntools: u32;
+}
+
+build_tool_version :: struct {
+    tool: u32 #align 4;
+    version: u32;
+}
+
+dyld_info_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    rebase_off: u32;
+    rebase_size: u32;
+    bind_off: u32;
+    bind_size: u32;
+    weak_bind_off: u32;
+    weak_bind_size: u32;
+    lazy_bind_off: u32;
+    lazy_bind_size: u32;
+    export_off: u32;
+    export_size: u32;
+}
+
+linker_option_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    count: u32;
+}
+
+symseg_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    offset: u32;
+    size: u32;
+}
+
+ident_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+}
+
+fvmfile_command :: struct {
+    cmd: u32 #align 4;
+    cmdsize: u32;
+    name: lc_str;
+    header_addr: u32;
+}
+
+entry_point_command :: struct {
+    cmd: u32 #align 8;
+    cmdsize: u32;
+    entryoff: u64;
+    stacksize: u64;
+}
+
+source_version_command :: struct {
+    cmd: u32 #align 8;
+    cmdsize: u32;
+    version: u64;
+}
+
+data_in_code_entry :: struct {
+    offset: u32 #align 4;
+    length: u16;
+    kind: u16;
+}
+
+tlv_descriptor :: struct {
+    thunk: (unknown0: *tlv_descriptor) -> *void #c_call #align 8;
+    key: u64;
+    offset: u64;
+}
+
+note_command :: struct {
+    cmd: u32 #align 8;
+    cmdsize: u32;
+    data_owner: [16] u8;
+    offset: u64;
+    size: u64;
+}
+
+fileset_entry_command :: struct {
+    cmd: u32 #align 8;
+    cmdsize: u32;
+    vmaddr: u64;
+    fileoff: u64;
+    entry_id: lc_str;
+    reserved: u32;
+}
+
+// The following functions allow you to iterate through all loaded images. This is not a thread safe
+// operation. Another thread can add or remove an image during the iteration.
+//
+// Many uses of these routines can be replace by a call to `dladdr()` which will return the
+// [mach_header] and name of an image, given an address in the image. `dladdr()` is thread safe.
+_dyld_image_count :: () -> u32 #c_call #foreign libc;
+_dyld_get_image_header :: (image_index: u32) -> *mach_header #c_call #foreign libc;
+_dyld_get_image_vmaddr_slide :: (image_index: u32) -> s64 #c_call #foreign libc;
+_dyld_get_image_name :: (image_index: u32) -> *u8 #c_call #foreign libc;
+// The following functions allow you to install callbacks which will be called by dyld whenever an
+// image is loaded or unloaded. During a call to `_dyld_register_func_for_add_image()` the callback
+// func is called for every existing image. Later, it is called as each new image is loaded and
+// bound (but initializers not yet run). The callback registered with
+// [_dyld_register_func_for_remove_image] is called after any terminators in an image are run and
+// before the image is un-memory-mapped.
+_dyld_register_func_for_add_image :: (func: (mh: *mach_header, vmaddr_slide: s64) -> void #c_call) -> void #c_call #foreign libc;
+_dyld_register_func_for_remove_image :: (func: (mh: *mach_header, vmaddr_slide: s64) -> void #c_call) -> void #c_call #foreign libc;
+// `NSVersionOfRunTimeLibrary()` returns the `current_version` number of the currently dylib
+// specifed by the libraryName. The libraryName parameter would be "bar" for /path/libbar.3.dylib
+// and "Foo" for /path/Foo.framework/Versions/A/Foo. It returns -1 if no such library is loaded.
+NSVersionOfRunTimeLibrary :: (libraryName: *u8) -> s32 #c_call #foreign libc;
+// `NSVersionOfLinkTimeLibrary()` returns the `current_version` number that the main executable was
+// linked against at build time. The libraryName parameter would be "bar" for /path/libbar.3.dylib
+// and "Foo" for /path/Foo.framework/Versions/A/Foo. It returns -1 if the main executable did not
+// link against the specified library.
+NSVersionOfLinkTimeLibrary :: (libraryName: *u8) -> s32 #c_call #foreign libc;
+// `_NSGetExecutablePath()` copies the path of the main executable into the buffer. The bufsize
+// parameter should initially be the size of the buffer. The function returns 0 if the path was
+// successfully copied, and *bufsize is left unchanged. It returns -1 if the buffer is not large
+// enough, and *bufsize is set to the size required.
+//
+// Note that _NSGetExecutablePath will return "a path" to the executable not a "real path" to the
+// executable. That is the path may be a symbolic link and not the real file. With deep directories
+// the total bufsize needed could be more than MAXPATHLEN.
+_NSGetExecutablePath :: (buf: *u8, bufsize: *u32) -> s32 #c_call #foreign libc;
+// Registers a function to be called when the current thread terminates. Called by c++ compiler to
+// implement destructors on `thread_local` object variables.
+_tlv_atexit :: (termFunc: (objAddr: *void) -> void #c_call, objAddr: *void) -> void #c_call #foreign libc;
+// Never called. On-disk thread local variables contain a pointer to this. Once the thread local is
+// prepared, the pointer changes to a real handler such as `tlv_get_addr`.
+_tlv_bootstrap :: () -> void #c_call #foreign libc;
+// Dylibs that are incorporated into the dyld cache are removed from disk. That means code cannot
+// `stat()` the file to see if it "exists". This function is like a `stat()` call that checks if a
+// path is to a dylib that was removed from disk and is incorporated into the active dyld cache.
+_dyld_shared_cache_contains_path :: (path: *u8) -> bool #c_call #foreign libc;
+
+DYLD_BOOL :: enum u32 {
+    FALSE :: cast(u32) (0);
+    TRUE :: cast(u32) (1);
+}
+
+// Object file image API
+NSObjectFileImageReturnCode :: enum u32 {
+    NSObjectFileImageFailure :: cast(u32) (0); // for this a message is printed on stderr
+    NSObjectFileImageSuccess :: cast(u32) (1);
+    NSObjectFileImageInappropriateFile :: cast(u32) (2);
+    NSObjectFileImageArch :: cast(u32) (3);
+    NSObjectFileImageFormat :: cast(u32) (4); // for this a message is printed on stderr
+    NSObjectFileImageAccess :: cast(u32) (5);
+}
+
+__NSObjectFileImage :: struct {} // Native incomplete type; pointers only.
+NSObjectFileImage :: *__NSObjectFileImage;
+// [NSObjectFileImage] can only be used with [MH_BUNDLE] files
+NSCreateObjectFileImageFromFile :: (pathName: *u8, objectFileImage: *NSObjectFileImage) -> NSObjectFileImageReturnCode #c_call #foreign libc;
+NSCreateObjectFileImageFromMemory :: (address: *void, size: u64, objectFileImage: *NSObjectFileImage) -> NSObjectFileImageReturnCode #c_call #foreign libc;
+NSDestroyObjectFileImage :: (objectFileImage: NSObjectFileImage) -> bool #c_call #foreign libc;
+NSSymbolDefinitionCountInObjectFileImage :: (objectFileImage: NSObjectFileImage) -> u32 #c_call #foreign libc;
+NSSymbolDefinitionNameInObjectFileImage :: (objectFileImage: NSObjectFileImage, ordinal: u32) -> *u8 #c_call #foreign libc;
+NSSymbolReferenceCountInObjectFileImage :: (objectFileImage: NSObjectFileImage) -> u32 #c_call #foreign libc;
+NSSymbolReferenceNameInObjectFileImage :: (objectFileImage: NSObjectFileImage, ordinal: u32, tentative_definition: *bool) -> *u8 #c_call #foreign libc;
+NSIsSymbolDefinedInObjectFileImage :: (objectFileImage: NSObjectFileImage, symbolName: *u8) -> bool #c_call #foreign libc;
+NSGetSectionDataInObjectFileImage :: (objectFileImage: NSObjectFileImage, segmentName: *u8, sectionName: *u8, size: *u64) -> *void #c_call #foreign libc;
+__NSModule :: struct {} // Native incomplete type; pointers only.
+NSModule :: *__NSModule;
+NSNameOfModule :: (m: NSModule) -> *u8 #c_call #foreign libc;
+NSLibraryNameForModule :: (m: NSModule) -> *u8 #c_call #foreign libc;
+NSLinkModule :: (objectFileImage: NSObjectFileImage, moduleName: *u8, options: u32) -> NSModule #c_call #foreign libc;
+NSUnLinkModule :: (module: NSModule, options: u32) -> bool #c_call #foreign libc;
+__NSSymbol :: struct {} // Native incomplete type; pointers only.
+// symbol API
+NSSymbol :: *__NSSymbol;
+NSIsSymbolNameDefined :: (symbolName: *u8) -> bool #c_call #foreign libc;
+NSIsSymbolNameDefinedWithHint :: (symbolName: *u8, libraryNameHint: *u8) -> bool #c_call #foreign libc;
+NSIsSymbolNameDefinedInImage :: (image: *mach_header, symbolName: *u8) -> bool #c_call #foreign libc;
+NSLookupAndBindSymbol :: (symbolName: *u8) -> NSSymbol #c_call #foreign libc;
+NSLookupAndBindSymbolWithHint :: (symbolName: *u8, libraryNameHint: *u8) -> NSSymbol #c_call #foreign libc;
+NSLookupSymbolInModule :: (module: NSModule, symbolName: *u8) -> NSSymbol #c_call #foreign libc;
+NSLookupSymbolInImage :: (image: *mach_header, symbolName: *u8, options: u32) -> NSSymbol #c_call #foreign libc;
+NSNameOfSymbol :: (symbol: NSSymbol) -> *u8 #c_call #foreign libc;
+NSAddressOfSymbol :: (symbol: NSSymbol) -> *void #c_call #foreign libc;
+NSModuleForSymbol :: (symbol: NSSymbol) -> NSModule #c_call #foreign libc;
+
+// error handling API
+NSLinkEditErrors :: enum u32 {
+    NSLinkEditFileAccessError :: cast(u32) (0);
+    NSLinkEditFileFormatError :: cast(u32) (1);
+    NSLinkEditMachResourceError :: cast(u32) (2);
+    NSLinkEditUnixResourceError :: cast(u32) (3);
+    NSLinkEditOtherError :: cast(u32) (4);
+    NSLinkEditWarningError :: cast(u32) (5);
+    NSLinkEditMultiplyDefinedError :: cast(u32) (6);
+    NSLinkEditUndefinedError :: cast(u32) (7);
+}
+
+// For the [NSLinkEditErrors] value NSLinkEditOtherError these are the values passed to the link
+// edit error handler as the errorNumber (what would be an errno value for
+// NSLinkEditUnixResourceError or a `kern_return_t` value for NSLinkEditMachResourceError).
+NSOtherErrorNumbers :: enum u32 {
+    NSOtherErrorRelocation :: cast(u32) (0);
+    NSOtherErrorLazyBind :: cast(u32) (1);
+    NSOtherErrorIndrLoop :: cast(u32) (2);
+    NSOtherErrorLazyInit :: cast(u32) (3);
+    NSOtherErrorInvalidArgs :: cast(u32) (4);
+}
+
+NSLinkEditError :: (c: *NSLinkEditErrors, errorNumber: *s32, fileName: **u8, errorString: **u8) -> void #c_call #foreign libc;
+
+NSLinkEditErrorHandlers :: struct {
+    undefined: (symbolName: *u8) -> void #c_call #align 8;
+    multiple: (s: NSSymbol, oldModule: NSModule, newModule: NSModule) -> NSModule #c_call;
+    linkEdit: (errorClass: NSLinkEditErrors, errorNumber: s32, fileName: *u8, errorString: *u8) -> void #c_call;
+}
+
+NSInstallLinkEditErrorHandlers :: (handlers: *NSLinkEditErrorHandlers) -> void #c_call #foreign libc;
+NSAddLibrary :: (pathName: *u8) -> bool #c_call #foreign libc;
+NSAddLibraryWithSearching :: (pathName: *u8) -> bool #c_call #foreign libc;
+NSAddImage :: (image_name: *u8, options: u32) -> *mach_header #c_call #foreign libc;
+_dyld_present :: () -> bool #c_call #foreign libc;
+_dyld_launched_prebound :: () -> bool #c_call #foreign libc;
+_dyld_all_twolevel_modules_prebound :: () -> bool #c_call #foreign libc;
+_dyld_bind_fully_image_containing_address :: (address: *void) -> bool #c_call #foreign libc;
+_dyld_image_containing_address :: (address: *void) -> bool #c_call #foreign libc;
+_dyld_lookup_and_bind :: (symbol_name: *u8, address: **void, module: *NSModule) -> void #c_call #foreign libc;
+_dyld_lookup_and_bind_with_hint :: (symbol_name: *u8, library_name_hint: *u8, address: **void, module: *NSModule) -> void #c_call #foreign libc;
+_dyld_lookup_and_bind_fully :: (symbol_name: *u8, address: **void, module: *NSModule) -> void #c_call #foreign libc;
+_dyld_get_image_header_containing_address :: (address: *void) -> *mach_header #c_call #foreign libc;
 
 utsname :: struct {
     sysname: [256] u8 #align 1; // `[XSI]` Name of OS
@@ -5070,6 +6073,386 @@ dt_node :: struct {} // Native incomplete type; pointers only.
 #assert(align_of(loadavg) == 8);
 #assert(offset_of(loadavg, "ldavg") == 0);
 #assert(offset_of(loadavg, "fscale") == 16);
+#assert(size_of(mach_header_64) == 32);
+#assert(align_of(mach_header_64) == 4);
+#assert(offset_of(mach_header_64, "magic") == 0);
+#assert(offset_of(mach_header_64, "cputype") == 4);
+#assert(offset_of(mach_header_64, "cpusubtype") == 8);
+#assert(offset_of(mach_header_64, "filetype") == 12);
+#assert(offset_of(mach_header_64, "ncmds") == 16);
+#assert(offset_of(mach_header_64, "sizeofcmds") == 20);
+#assert(offset_of(mach_header_64, "flags") == 24);
+#assert(offset_of(mach_header_64, "reserved") == 28);
+#assert(size_of(mach_header) == 28);
+#assert(align_of(mach_header) == 4);
+#assert(offset_of(mach_header, "magic") == 0);
+#assert(offset_of(mach_header, "cputype") == 4);
+#assert(offset_of(mach_header, "cpusubtype") == 8);
+#assert(offset_of(mach_header, "filetype") == 12);
+#assert(offset_of(mach_header, "ncmds") == 16);
+#assert(offset_of(mach_header, "sizeofcmds") == 20);
+#assert(offset_of(mach_header, "flags") == 24);
+#assert(size_of(load_command) == 8);
+#assert(align_of(load_command) == 4);
+#assert(offset_of(load_command, "cmd") == 0);
+#assert(offset_of(load_command, "cmdsize") == 4);
+#assert(size_of(lc_str) == 4);
+#assert(align_of(lc_str) == 4);
+#assert(offset_of(lc_str, "offset") == 0);
+#assert(size_of(segment_command) == 56);
+#assert(align_of(segment_command) == 4);
+#assert(offset_of(segment_command, "cmd") == 0);
+#assert(offset_of(segment_command, "cmdsize") == 4);
+#assert(offset_of(segment_command, "segname") == 8);
+#assert(offset_of(segment_command, "vmaddr") == 24);
+#assert(offset_of(segment_command, "vmsize") == 28);
+#assert(offset_of(segment_command, "fileoff") == 32);
+#assert(offset_of(segment_command, "filesize") == 36);
+#assert(offset_of(segment_command, "maxprot") == 40);
+#assert(offset_of(segment_command, "initprot") == 44);
+#assert(offset_of(segment_command, "nsects") == 48);
+#assert(offset_of(segment_command, "flags") == 52);
+#assert(size_of(segment_command_64) == 72);
+#assert(align_of(segment_command_64) == 8);
+#assert(offset_of(segment_command_64, "cmd") == 0);
+#assert(offset_of(segment_command_64, "cmdsize") == 4);
+#assert(offset_of(segment_command_64, "segname") == 8);
+#assert(offset_of(segment_command_64, "vmaddr") == 24);
+#assert(offset_of(segment_command_64, "vmsize") == 32);
+#assert(offset_of(segment_command_64, "fileoff") == 40);
+#assert(offset_of(segment_command_64, "filesize") == 48);
+#assert(offset_of(segment_command_64, "maxprot") == 56);
+#assert(offset_of(segment_command_64, "initprot") == 60);
+#assert(offset_of(segment_command_64, "nsects") == 64);
+#assert(offset_of(segment_command_64, "flags") == 68);
+#assert(size_of(section) == 68);
+#assert(align_of(section) == 4);
+#assert(offset_of(section, "sectname") == 0);
+#assert(offset_of(section, "segname") == 16);
+#assert(offset_of(section, "addr") == 32);
+#assert(offset_of(section, "size") == 36);
+#assert(offset_of(section, "offset") == 40);
+#assert(offset_of(section, "align") == 44);
+#assert(offset_of(section, "reloff") == 48);
+#assert(offset_of(section, "nreloc") == 52);
+#assert(offset_of(section, "flags") == 56);
+#assert(offset_of(section, "reserved1") == 60);
+#assert(offset_of(section, "reserved2") == 64);
+#assert(size_of(section_64) == 80);
+#assert(align_of(section_64) == 8);
+#assert(offset_of(section_64, "sectname") == 0);
+#assert(offset_of(section_64, "segname") == 16);
+#assert(offset_of(section_64, "addr") == 32);
+#assert(offset_of(section_64, "size") == 40);
+#assert(offset_of(section_64, "offset") == 48);
+#assert(offset_of(section_64, "align") == 52);
+#assert(offset_of(section_64, "reloff") == 56);
+#assert(offset_of(section_64, "nreloc") == 60);
+#assert(offset_of(section_64, "flags") == 64);
+#assert(offset_of(section_64, "reserved1") == 68);
+#assert(offset_of(section_64, "reserved2") == 72);
+#assert(offset_of(section_64, "reserved3") == 76);
+#assert(size_of(fvmlib) == 12);
+#assert(align_of(fvmlib) == 4);
+#assert(offset_of(fvmlib, "name") == 0);
+#assert(offset_of(fvmlib, "minor_version") == 4);
+#assert(offset_of(fvmlib, "header_addr") == 8);
+#assert(size_of(fvmlib_command) == 20);
+#assert(align_of(fvmlib_command) == 4);
+#assert(offset_of(fvmlib_command, "cmd") == 0);
+#assert(offset_of(fvmlib_command, "cmdsize") == 4);
+#assert(offset_of(fvmlib_command, "fvmlib") == 8);
+#assert(size_of(dylib) == 16);
+#assert(align_of(dylib) == 4);
+#assert(offset_of(dylib, "name") == 0);
+#assert(offset_of(dylib, "timestamp") == 4);
+#assert(offset_of(dylib, "current_version") == 8);
+#assert(offset_of(dylib, "compatibility_version") == 12);
+#assert(size_of(dylib_command) == 24);
+#assert(align_of(dylib_command) == 4);
+#assert(offset_of(dylib_command, "cmd") == 0);
+#assert(offset_of(dylib_command, "cmdsize") == 4);
+#assert(offset_of(dylib_command, "dylib") == 8);
+#assert(size_of(dylib_use_command) == 28);
+#assert(align_of(dylib_use_command) == 4);
+#assert(offset_of(dylib_use_command, "cmd") == 0);
+#assert(offset_of(dylib_use_command, "cmdsize") == 4);
+#assert(offset_of(dylib_use_command, "nameoff") == 8);
+#assert(offset_of(dylib_use_command, "marker") == 12);
+#assert(offset_of(dylib_use_command, "current_version") == 16);
+#assert(offset_of(dylib_use_command, "compat_version") == 20);
+#assert(offset_of(dylib_use_command, "flags") == 24);
+#assert(size_of(sub_framework_command) == 12);
+#assert(align_of(sub_framework_command) == 4);
+#assert(offset_of(sub_framework_command, "cmd") == 0);
+#assert(offset_of(sub_framework_command, "cmdsize") == 4);
+#assert(offset_of(sub_framework_command, "umbrella") == 8);
+#assert(size_of(sub_client_command) == 12);
+#assert(align_of(sub_client_command) == 4);
+#assert(offset_of(sub_client_command, "cmd") == 0);
+#assert(offset_of(sub_client_command, "cmdsize") == 4);
+#assert(offset_of(sub_client_command, "client") == 8);
+#assert(size_of(sub_umbrella_command) == 12);
+#assert(align_of(sub_umbrella_command) == 4);
+#assert(offset_of(sub_umbrella_command, "cmd") == 0);
+#assert(offset_of(sub_umbrella_command, "cmdsize") == 4);
+#assert(offset_of(sub_umbrella_command, "sub_umbrella") == 8);
+#assert(size_of(sub_library_command) == 12);
+#assert(align_of(sub_library_command) == 4);
+#assert(offset_of(sub_library_command, "cmd") == 0);
+#assert(offset_of(sub_library_command, "cmdsize") == 4);
+#assert(offset_of(sub_library_command, "sub_library") == 8);
+#assert(size_of(prebound_dylib_command) == 20);
+#assert(align_of(prebound_dylib_command) == 4);
+#assert(offset_of(prebound_dylib_command, "cmd") == 0);
+#assert(offset_of(prebound_dylib_command, "cmdsize") == 4);
+#assert(offset_of(prebound_dylib_command, "name") == 8);
+#assert(offset_of(prebound_dylib_command, "nmodules") == 12);
+#assert(offset_of(prebound_dylib_command, "linked_modules") == 16);
+#assert(size_of(dylinker_command) == 12);
+#assert(align_of(dylinker_command) == 4);
+#assert(offset_of(dylinker_command, "cmd") == 0);
+#assert(offset_of(dylinker_command, "cmdsize") == 4);
+#assert(offset_of(dylinker_command, "name") == 8);
+#assert(size_of(thread_command) == 8);
+#assert(align_of(thread_command) == 4);
+#assert(offset_of(thread_command, "cmd") == 0);
+#assert(offset_of(thread_command, "cmdsize") == 4);
+#assert(size_of(routines_command) == 40);
+#assert(align_of(routines_command) == 4);
+#assert(offset_of(routines_command, "cmd") == 0);
+#assert(offset_of(routines_command, "cmdsize") == 4);
+#assert(offset_of(routines_command, "init_address") == 8);
+#assert(offset_of(routines_command, "init_module") == 12);
+#assert(offset_of(routines_command, "reserved1") == 16);
+#assert(offset_of(routines_command, "reserved2") == 20);
+#assert(offset_of(routines_command, "reserved3") == 24);
+#assert(offset_of(routines_command, "reserved4") == 28);
+#assert(offset_of(routines_command, "reserved5") == 32);
+#assert(offset_of(routines_command, "reserved6") == 36);
+#assert(size_of(routines_command_64) == 72);
+#assert(align_of(routines_command_64) == 8);
+#assert(offset_of(routines_command_64, "cmd") == 0);
+#assert(offset_of(routines_command_64, "cmdsize") == 4);
+#assert(offset_of(routines_command_64, "init_address") == 8);
+#assert(offset_of(routines_command_64, "init_module") == 16);
+#assert(offset_of(routines_command_64, "reserved1") == 24);
+#assert(offset_of(routines_command_64, "reserved2") == 32);
+#assert(offset_of(routines_command_64, "reserved3") == 40);
+#assert(offset_of(routines_command_64, "reserved4") == 48);
+#assert(offset_of(routines_command_64, "reserved5") == 56);
+#assert(offset_of(routines_command_64, "reserved6") == 64);
+#assert(size_of(symtab_command) == 24);
+#assert(align_of(symtab_command) == 4);
+#assert(offset_of(symtab_command, "cmd") == 0);
+#assert(offset_of(symtab_command, "cmdsize") == 4);
+#assert(offset_of(symtab_command, "symoff") == 8);
+#assert(offset_of(symtab_command, "nsyms") == 12);
+#assert(offset_of(symtab_command, "stroff") == 16);
+#assert(offset_of(symtab_command, "strsize") == 20);
+#assert(size_of(dysymtab_command) == 80);
+#assert(align_of(dysymtab_command) == 4);
+#assert(offset_of(dysymtab_command, "cmd") == 0);
+#assert(offset_of(dysymtab_command, "cmdsize") == 4);
+#assert(offset_of(dysymtab_command, "ilocalsym") == 8);
+#assert(offset_of(dysymtab_command, "nlocalsym") == 12);
+#assert(offset_of(dysymtab_command, "iextdefsym") == 16);
+#assert(offset_of(dysymtab_command, "nextdefsym") == 20);
+#assert(offset_of(dysymtab_command, "iundefsym") == 24);
+#assert(offset_of(dysymtab_command, "nundefsym") == 28);
+#assert(offset_of(dysymtab_command, "tocoff") == 32);
+#assert(offset_of(dysymtab_command, "ntoc") == 36);
+#assert(offset_of(dysymtab_command, "modtaboff") == 40);
+#assert(offset_of(dysymtab_command, "nmodtab") == 44);
+#assert(offset_of(dysymtab_command, "extrefsymoff") == 48);
+#assert(offset_of(dysymtab_command, "nextrefsyms") == 52);
+#assert(offset_of(dysymtab_command, "indirectsymoff") == 56);
+#assert(offset_of(dysymtab_command, "nindirectsyms") == 60);
+#assert(offset_of(dysymtab_command, "extreloff") == 64);
+#assert(offset_of(dysymtab_command, "nextrel") == 68);
+#assert(offset_of(dysymtab_command, "locreloff") == 72);
+#assert(offset_of(dysymtab_command, "nlocrel") == 76);
+#assert(size_of(dylib_table_of_contents) == 8);
+#assert(align_of(dylib_table_of_contents) == 4);
+#assert(offset_of(dylib_table_of_contents, "symbol_index") == 0);
+#assert(offset_of(dylib_table_of_contents, "module_index") == 4);
+#assert(size_of(dylib_module) == 52);
+#assert(align_of(dylib_module) == 4);
+#assert(offset_of(dylib_module, "module_name") == 0);
+#assert(offset_of(dylib_module, "iextdefsym") == 4);
+#assert(offset_of(dylib_module, "nextdefsym") == 8);
+#assert(offset_of(dylib_module, "irefsym") == 12);
+#assert(offset_of(dylib_module, "nrefsym") == 16);
+#assert(offset_of(dylib_module, "ilocalsym") == 20);
+#assert(offset_of(dylib_module, "nlocalsym") == 24);
+#assert(offset_of(dylib_module, "iextrel") == 28);
+#assert(offset_of(dylib_module, "nextrel") == 32);
+#assert(offset_of(dylib_module, "iinit_iterm") == 36);
+#assert(offset_of(dylib_module, "ninit_nterm") == 40);
+#assert(offset_of(dylib_module, "objc_module_info_addr") == 44);
+#assert(offset_of(dylib_module, "objc_module_info_size") == 48);
+#assert(size_of(dylib_module_64) == 56);
+#assert(align_of(dylib_module_64) == 8);
+#assert(offset_of(dylib_module_64, "module_name") == 0);
+#assert(offset_of(dylib_module_64, "iextdefsym") == 4);
+#assert(offset_of(dylib_module_64, "nextdefsym") == 8);
+#assert(offset_of(dylib_module_64, "irefsym") == 12);
+#assert(offset_of(dylib_module_64, "nrefsym") == 16);
+#assert(offset_of(dylib_module_64, "ilocalsym") == 20);
+#assert(offset_of(dylib_module_64, "nlocalsym") == 24);
+#assert(offset_of(dylib_module_64, "iextrel") == 28);
+#assert(offset_of(dylib_module_64, "nextrel") == 32);
+#assert(offset_of(dylib_module_64, "iinit_iterm") == 36);
+#assert(offset_of(dylib_module_64, "ninit_nterm") == 40);
+#assert(offset_of(dylib_module_64, "objc_module_info_size") == 44);
+#assert(offset_of(dylib_module_64, "objc_module_info_addr") == 48);
+#assert(size_of(dylib_reference) == 4);
+#assert(align_of(dylib_reference) == 4);
+#assert(offset_of(dylib_reference, "__bitfield") == 0);
+#assert(size_of(twolevel_hints_command) == 16);
+#assert(align_of(twolevel_hints_command) == 4);
+#assert(offset_of(twolevel_hints_command, "cmd") == 0);
+#assert(offset_of(twolevel_hints_command, "cmdsize") == 4);
+#assert(offset_of(twolevel_hints_command, "offset") == 8);
+#assert(offset_of(twolevel_hints_command, "nhints") == 12);
+#assert(size_of(twolevel_hint) == 4);
+#assert(align_of(twolevel_hint) == 4);
+#assert(offset_of(twolevel_hint, "__bitfield") == 0);
+#assert(size_of(prebind_cksum_command) == 12);
+#assert(align_of(prebind_cksum_command) == 4);
+#assert(offset_of(prebind_cksum_command, "cmd") == 0);
+#assert(offset_of(prebind_cksum_command, "cmdsize") == 4);
+#assert(offset_of(prebind_cksum_command, "cksum") == 8);
+#assert(size_of(uuid_command) == 24);
+#assert(align_of(uuid_command) == 4);
+#assert(offset_of(uuid_command, "cmd") == 0);
+#assert(offset_of(uuid_command, "cmdsize") == 4);
+#assert(offset_of(uuid_command, "uuid") == 8);
+#assert(size_of(rpath_command) == 12);
+#assert(align_of(rpath_command) == 4);
+#assert(offset_of(rpath_command, "cmd") == 0);
+#assert(offset_of(rpath_command, "cmdsize") == 4);
+#assert(offset_of(rpath_command, "path") == 8);
+#assert(size_of(target_triple_command) == 12);
+#assert(align_of(target_triple_command) == 4);
+#assert(offset_of(target_triple_command, "cmd") == 0);
+#assert(offset_of(target_triple_command, "cmdsize") == 4);
+#assert(offset_of(target_triple_command, "triple") == 8);
+#assert(size_of(linkedit_data_command) == 16);
+#assert(align_of(linkedit_data_command) == 4);
+#assert(offset_of(linkedit_data_command, "cmd") == 0);
+#assert(offset_of(linkedit_data_command, "cmdsize") == 4);
+#assert(offset_of(linkedit_data_command, "dataoff") == 8);
+#assert(offset_of(linkedit_data_command, "datasize") == 12);
+#assert(size_of(encryption_info_command) == 20);
+#assert(align_of(encryption_info_command) == 4);
+#assert(offset_of(encryption_info_command, "cmd") == 0);
+#assert(offset_of(encryption_info_command, "cmdsize") == 4);
+#assert(offset_of(encryption_info_command, "cryptoff") == 8);
+#assert(offset_of(encryption_info_command, "cryptsize") == 12);
+#assert(offset_of(encryption_info_command, "cryptid") == 16);
+#assert(size_of(encryption_info_command_64) == 24);
+#assert(align_of(encryption_info_command_64) == 4);
+#assert(offset_of(encryption_info_command_64, "cmd") == 0);
+#assert(offset_of(encryption_info_command_64, "cmdsize") == 4);
+#assert(offset_of(encryption_info_command_64, "cryptoff") == 8);
+#assert(offset_of(encryption_info_command_64, "cryptsize") == 12);
+#assert(offset_of(encryption_info_command_64, "cryptid") == 16);
+#assert(offset_of(encryption_info_command_64, "pad") == 20);
+#assert(size_of(version_min_command) == 16);
+#assert(align_of(version_min_command) == 4);
+#assert(offset_of(version_min_command, "cmd") == 0);
+#assert(offset_of(version_min_command, "cmdsize") == 4);
+#assert(offset_of(version_min_command, "version") == 8);
+#assert(offset_of(version_min_command, "sdk") == 12);
+#assert(size_of(build_version_command) == 24);
+#assert(align_of(build_version_command) == 4);
+#assert(offset_of(build_version_command, "cmd") == 0);
+#assert(offset_of(build_version_command, "cmdsize") == 4);
+#assert(offset_of(build_version_command, "platform") == 8);
+#assert(offset_of(build_version_command, "minos") == 12);
+#assert(offset_of(build_version_command, "sdk") == 16);
+#assert(offset_of(build_version_command, "ntools") == 20);
+#assert(size_of(build_tool_version) == 8);
+#assert(align_of(build_tool_version) == 4);
+#assert(offset_of(build_tool_version, "tool") == 0);
+#assert(offset_of(build_tool_version, "version") == 4);
+#assert(size_of(dyld_info_command) == 48);
+#assert(align_of(dyld_info_command) == 4);
+#assert(offset_of(dyld_info_command, "cmd") == 0);
+#assert(offset_of(dyld_info_command, "cmdsize") == 4);
+#assert(offset_of(dyld_info_command, "rebase_off") == 8);
+#assert(offset_of(dyld_info_command, "rebase_size") == 12);
+#assert(offset_of(dyld_info_command, "bind_off") == 16);
+#assert(offset_of(dyld_info_command, "bind_size") == 20);
+#assert(offset_of(dyld_info_command, "weak_bind_off") == 24);
+#assert(offset_of(dyld_info_command, "weak_bind_size") == 28);
+#assert(offset_of(dyld_info_command, "lazy_bind_off") == 32);
+#assert(offset_of(dyld_info_command, "lazy_bind_size") == 36);
+#assert(offset_of(dyld_info_command, "export_off") == 40);
+#assert(offset_of(dyld_info_command, "export_size") == 44);
+#assert(size_of(linker_option_command) == 12);
+#assert(align_of(linker_option_command) == 4);
+#assert(offset_of(linker_option_command, "cmd") == 0);
+#assert(offset_of(linker_option_command, "cmdsize") == 4);
+#assert(offset_of(linker_option_command, "count") == 8);
+#assert(size_of(symseg_command) == 16);
+#assert(align_of(symseg_command) == 4);
+#assert(offset_of(symseg_command, "cmd") == 0);
+#assert(offset_of(symseg_command, "cmdsize") == 4);
+#assert(offset_of(symseg_command, "offset") == 8);
+#assert(offset_of(symseg_command, "size") == 12);
+#assert(size_of(ident_command) == 8);
+#assert(align_of(ident_command) == 4);
+#assert(offset_of(ident_command, "cmd") == 0);
+#assert(offset_of(ident_command, "cmdsize") == 4);
+#assert(size_of(fvmfile_command) == 16);
+#assert(align_of(fvmfile_command) == 4);
+#assert(offset_of(fvmfile_command, "cmd") == 0);
+#assert(offset_of(fvmfile_command, "cmdsize") == 4);
+#assert(offset_of(fvmfile_command, "name") == 8);
+#assert(offset_of(fvmfile_command, "header_addr") == 12);
+#assert(size_of(entry_point_command) == 24);
+#assert(align_of(entry_point_command) == 8);
+#assert(offset_of(entry_point_command, "cmd") == 0);
+#assert(offset_of(entry_point_command, "cmdsize") == 4);
+#assert(offset_of(entry_point_command, "entryoff") == 8);
+#assert(offset_of(entry_point_command, "stacksize") == 16);
+#assert(size_of(source_version_command) == 16);
+#assert(align_of(source_version_command) == 8);
+#assert(offset_of(source_version_command, "cmd") == 0);
+#assert(offset_of(source_version_command, "cmdsize") == 4);
+#assert(offset_of(source_version_command, "version") == 8);
+#assert(size_of(data_in_code_entry) == 8);
+#assert(align_of(data_in_code_entry) == 4);
+#assert(offset_of(data_in_code_entry, "offset") == 0);
+#assert(offset_of(data_in_code_entry, "length") == 4);
+#assert(offset_of(data_in_code_entry, "kind") == 6);
+#assert(size_of(tlv_descriptor) == 24);
+#assert(align_of(tlv_descriptor) == 8);
+#assert(offset_of(tlv_descriptor, "thunk") == 0);
+#assert(offset_of(tlv_descriptor, "key") == 8);
+#assert(offset_of(tlv_descriptor, "offset") == 16);
+#assert(size_of(note_command) == 40);
+#assert(align_of(note_command) == 8);
+#assert(offset_of(note_command, "cmd") == 0);
+#assert(offset_of(note_command, "cmdsize") == 4);
+#assert(offset_of(note_command, "data_owner") == 8);
+#assert(offset_of(note_command, "offset") == 24);
+#assert(offset_of(note_command, "size") == 32);
+#assert(size_of(fileset_entry_command) == 32);
+#assert(align_of(fileset_entry_command) == 8);
+#assert(offset_of(fileset_entry_command, "cmd") == 0);
+#assert(offset_of(fileset_entry_command, "cmdsize") == 4);
+#assert(offset_of(fileset_entry_command, "vmaddr") == 8);
+#assert(offset_of(fileset_entry_command, "fileoff") == 16);
+#assert(offset_of(fileset_entry_command, "entry_id") == 24);
+#assert(offset_of(fileset_entry_command, "reserved") == 28);
+#assert(size_of(NSLinkEditErrorHandlers) == 24);
+#assert(align_of(NSLinkEditErrorHandlers) == 8);
+#assert(offset_of(NSLinkEditErrorHandlers, "undefined") == 0);
+#assert(offset_of(NSLinkEditErrorHandlers, "multiple") == 8);
+#assert(offset_of(NSLinkEditErrorHandlers, "linkEdit") == 16);
 #assert(size_of(utsname) == 1280);
 #assert(align_of(utsname) == 1);
 #assert(offset_of(utsname, "sysname") == 0);

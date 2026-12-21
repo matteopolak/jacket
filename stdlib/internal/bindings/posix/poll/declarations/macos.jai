@@ -165,6 +165,16 @@ kevent :: struct #no_padding {
     udata: *void #align 4; // opaque user data identifier
 }
 
+kevent64_s :: struct {
+    ident: u64 #align 8; // identifier for this event
+    filter: s16; // filter for event
+    flags: u16; // general flags
+    fflags: u32; // filter-specific flags
+    data: s64; // filter-specific data
+    udata: u64; // opaque user data identifier
+    ext: [2] u64; // filter-specific extensions
+}
+
 // data/hint fflags for [EVFILT_PROC], shared with userspace
 //
 // Please note that [EVFILT_PROC] and [EVFILT_SIGNAL] share the same knote list that hangs off the
@@ -190,6 +200,7 @@ klist :: struct {
 
 kqueue :: () -> s32 #c_call #foreign libc;
 kevent_ :: (kq: s32, changelist: *kevent, nchanges: s32, eventlist: *kevent, nevents: s32, timeout: *timespec) -> s32 #c_call #foreign libc "kevent";
+c_kevent64 :: (kq: s32, changelist: *kevent64_s, nchanges: s32, eventlist: *kevent64_s, nevents: s32, flags: u32, timeout: *timespec) -> s32 #c_call #foreign libc "kevent64";
 
 #scope_file
 #import "Basic";
@@ -207,6 +218,15 @@ kevent_ :: (kq: s32, changelist: *kevent, nchanges: s32, eventlist: *kevent, nev
 #assert(offset_of(kevent, "fflags") == 12);
 #assert(offset_of(kevent, "data") == 16);
 #assert(offset_of(kevent, "udata") == 24);
+#assert(size_of(kevent64_s) == 48);
+#assert(align_of(kevent64_s) == 8);
+#assert(offset_of(kevent64_s, "ident") == 0);
+#assert(offset_of(kevent64_s, "filter") == 8);
+#assert(offset_of(kevent64_s, "flags") == 10);
+#assert(offset_of(kevent64_s, "fflags") == 12);
+#assert(offset_of(kevent64_s, "data") == 16);
+#assert(offset_of(kevent64_s, "udata") == 24);
+#assert(offset_of(kevent64_s, "ext") == 32);
 #assert(size_of(klist) == 8);
 #assert(align_of(klist) == 8);
 #assert(offset_of(klist, "slh_first") == 0);

@@ -284,6 +284,13 @@ pthread_jit_write_freeze_callbacks_np :: () -> void #c_call #foreign libc;
 // require synchronization since it is not guaranteed that the thread will still be on the same CPU
 // by the time the function returns.
 pthread_cpu_number_np :: (cpu_number_out: *u64) -> s32 #c_call #foreign libc;
+semaphore_signal :: (semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
+semaphore_signal_all :: (semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
+semaphore_wait :: (semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
+semaphore_timedwait :: (semaphore: semaphore_t, wait_time: mach_timespec_t) -> kern_return_t #c_call #foreign libc;
+semaphore_timedwait_signal :: (wait_semaphore: semaphore_t, signal_semaphore: semaphore_t, wait_time: mach_timespec_t) -> kern_return_t #c_call #foreign libc;
+semaphore_wait_signal :: (wait_semaphore: semaphore_t, signal_semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
+semaphore_signal_thread :: (semaphore: semaphore_t, thread: thread_t) -> kern_return_t #c_call #foreign libc;
 sem_t :: s32;
 sem_close :: (unknown0: *sem_t) -> s32 #c_call #foreign libc;
 sem_destroy :: (unknown0: *sem_t) -> s32 #c_call #foreign libc;
@@ -294,13 +301,6 @@ sem_post :: (unknown0: *sem_t) -> s32 #c_call #foreign libc;
 sem_trywait :: (unknown0: *sem_t) -> s32 #c_call #foreign libc;
 sem_unlink :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 sem_wait :: (unknown0: *sem_t) -> s32 #c_call #foreign libc;
-semaphore_signal :: (semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
-semaphore_signal_all :: (semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
-semaphore_wait :: (semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
-semaphore_timedwait :: (semaphore: semaphore_t, wait_time: mach_timespec_t) -> kern_return_t #c_call #foreign libc;
-semaphore_timedwait_signal :: (wait_semaphore: semaphore_t, signal_semaphore: semaphore_t, wait_time: mach_timespec_t) -> kern_return_t #c_call #foreign libc;
-semaphore_wait_signal :: (wait_semaphore: semaphore_t, signal_semaphore: semaphore_t) -> kern_return_t #c_call #foreign libc;
-semaphore_signal_thread :: (semaphore: semaphore_t, thread: thread_t) -> kern_return_t #c_call #foreign libc;
 _pthread_mutex_enable_legacy_mode :: () -> void #c_call #foreign libc;
 pthread_create_from_mach_thread :: (unknown0: *pthread_t, unknown1: *pthread_attr_t, unknown2: (unknown0: *void) -> *void #c_call, unknown3: *void) -> s32 #c_call #foreign libc;
 

@@ -228,24 +228,17 @@ NSCursor :: struct {
     }
 }
 
-NSPasteboardTypeFileURL: *O.NSString #elsewhere AppKit;
-
 #load "generated.jai";
 
-NSApp: *NSApplication #elsewhere AppKit;
-NSDefaultRunLoopMode: O.NSRunLoopMode #elsewhere Cocoa;
-NSApplicationMain :: (argc: s32, argv: **u8) -> s32 #foreign AppKit;
+// `NSApp`, `NSApplicationMain`, `NSApplicationLoad`, `NSDefaultRunLoopMode` and `NSPasteboardTypeFileURL`, generated from the SDK.
+#load "symbols.jai";
 
 #scope_file
-AppKit :: #library,system "AppKit"; @native(external)
-Cocoa :: #library,system "Cocoa"; @native(external)
-
 O :: #import "Objective_C";
 
 appkit_link :: #library,system,link_always "AppKit"; @native(external)
-libobjc :: #library,system "objc"; @native(external)
-binding_send :: () #foreign libobjc "objc_msgSend";
-#if CPU == .X64 binding_send_stret :: () #foreign libobjc "objc_msgSend_stret";
+binding_send :: O.objc_msgSend;
+#if CPU == .X64 binding_send_stret :: O.objc_msgSend_stret;
 
 send_argument :: (receiver: *void, selector: string, value: $T) {
     Send :: #type (receiver: *void, selector: O.Selector, value: T) #c_call;

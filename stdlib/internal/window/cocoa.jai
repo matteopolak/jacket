@@ -118,7 +118,7 @@ next_event :: () -> *void {
     next := cast(Next) native_send;
     date := result_message(Objc_Api.objc_getClass("NSDate"), "distantPast", *void);
 
-    return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, default_runloop_mode, 1);
+    return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, cast(*void) Native_AppKit.NSDefaultRunLoopMode, 1);
 }
 
 // Ask for mouse entered, moved and exited events over the whole content of `window`, whichever app is active, so the
@@ -150,7 +150,7 @@ wait_for_event :: (seconds: float64) -> bool {
 
     date := argument_result_message(native_class("NSDate"), "dateWithTimeIntervalSinceNow:", seconds, *void);
 
-    return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, default_runloop_mode, 0) != null;
+    return next(application, Objc_Api.selector("nextEventMatchingMask:untilDate:inMode:dequeue:"), 0xffffffffffffffff, date, cast(*void) Native_AppKit.NSDefaultRunLoopMode, 0) != null;
 }
 
 dispatch_event :: (event: *void) {
@@ -272,17 +272,13 @@ STYLE_RESIZABLE :: 8;
 BACKING_BUFFERED :: 2;
 render_context_key: u64;
 
-objc :: #library,system "objc"; @native(external)
-appkit :: #library,system "AppKit"; @native(external)
-foundation :: #library,system "Foundation"; @native(external)
-default_runloop_mode: *void #elsewhere foundation "NSDefaultRunLoopMode";
-
-application_load :: () -> s8 #foreign appkit "NSApplicationLoad";
-
+Native_AppKit :: #import "Objective_C/AppKit";
 Objc :: #import "internal/objc-runtime";
 
+application_load :: Native_AppKit.NSApplicationLoad;
+
 native_class :: Objc.objc_getClass;
-native_send :: () #foreign objc "objc_msgSend";
+native_send :: Objc.objc_msgSend;
 set_association :: Objc.objc_setAssociatedObject;
 get_association :: Objc.objc_getAssociatedObject;
-#if CPU == .X64 native_send_stret :: () #foreign objc "objc_msgSend_stret";
+#if CPU == .X64 native_send_stret :: Objc.objc_msgSend_stret;

@@ -1,5 +1,6 @@
-// Not generated from the library's published headers yet: tools/bindings/generator/generate.py does not
-// cover this module (docs/maintainers/tools/native-bindings.md).
+// The Objective-C runtime (types, `objc_msgSend` and the calls that look up and register classes) is generated:
+// `internal/bindings/objc-sdk`. The Foundation and AppKit classes below are not generated from the library's published
+// headers yet: tools/bindings/generator/generate.py does not cover them (docs/maintainers/tools/native-bindings.md).
 
 #scope_file
 ptrdiff_t :: s64;
@@ -9,24 +10,21 @@ Binding_Objc :: #import "internal/objc-runtime";
 
 binding_objc_class :: Binding_Objc.objc_getClass;
 binding_objc_selector :: Binding_Objc.sel_registerName;
-binding_objc_send :: () #foreign libobjc "objc_msgSend";
+binding_objc_send :: Runtime.objc_msgSend;
 
 #import "internal/libc";
 
 binding_abort :: c_abort;
-binding_strlen :: (text: *u8) -> u64 #foreign libc "strlen";
 
 #if CPU == .X64 {
-    binding_objc_send_stret :: () #foreign libobjc "objc_msgSend_stret";
+    binding_objc_send_stret :: Runtime.objc_msgSend_stret;
 }
 
 foundation_link :: #library,system,link_always "Foundation"; @native(external)
 quartzcore_link :: #library,system,link_always "QuartzCore"; @native(external)
-Foundation_Framework :: #library,system "Foundation_Framework"; @native(external)
-libSystem :: #library,system "System"; @native(external)
-libc :: #library,system "c"; @native(external)
-libobjc :: #library,system "objc"; @native(external)
 #scope_export
+
+using Runtime :: #import "internal/bindings/objc-sdk";
 
 // Types and layouts
 
@@ -37,11 +35,6 @@ CALayer :: struct {
 CGSize :: struct {
     width: CGFloat;
     height: CGFloat;
-}
-
-#if CPU == .ARM64 {
-    mach_header :: struct {}
-
 }
 
 using NSActivityOptions :: enum u64 {
@@ -357,18 +350,9 @@ NSNotificationCenter :: struct {
     }
 }
 
-#if CPU == .X64 {
-    NSObject :: struct {
-        isa: Class;
-    }
-
-}
-
-#if CPU == .ARM64 {
-    NSObject :: struct {
-        isa: Class;
-    }
-
+// The root of the classes below: an `objc_object`, so a pointer to any class passes as an `id`.
+NSObject :: struct {
+    using #as object: objc_object;
 }
 
 NSOperatingSystemVersion :: struct {
@@ -963,52 +947,6 @@ NSURL :: struct {
 }
 
 #if CPU == .X64 {
-    OBJC_ASSOCIATION :: enum u32 {
-        ASSIGN :: 0;
-        RETAIN_NONATOMIC :: 1;
-
-        COPY_NONATOMIC :: 3;
-
-        RETAIN :: 769;
-
-        COPY :: 771;
-
-        OBJC_ASSOCIATION_ASSIGN :: ASSIGN;
-        OBJC_ASSOCIATION_RETAIN_NONATOMIC :: RETAIN_NONATOMIC;
-
-        OBJC_ASSOCIATION_COPY_NONATOMIC :: COPY_NONATOMIC;
-
-        OBJC_ASSOCIATION_RETAIN :: RETAIN;
-
-        OBJC_ASSOCIATION_COPY :: COPY;
-    }
-
-}
-
-#if CPU == .ARM64 {
-    OBJC_ASSOCIATION :: enum u32 {
-        ASSIGN :: 0;
-        RETAIN_NONATOMIC :: 1;
-
-        COPY_NONATOMIC :: 3;
-
-        RETAIN :: 769;
-
-        COPY :: 771;
-
-        OBJC_ASSOCIATION_ASSIGN :: ASSIGN;
-        OBJC_ASSOCIATION_RETAIN_NONATOMIC :: RETAIN_NONATOMIC;
-
-        OBJC_ASSOCIATION_COPY_NONATOMIC :: COPY_NONATOMIC;
-
-        OBJC_ASSOCIATION_RETAIN :: RETAIN;
-
-        OBJC_ASSOCIATION_COPY :: COPY;
-    }
-
-}
-
-#if CPU == .X64 {
     objc_cache :: struct {
         mask: u32;
         occupied: u32;
@@ -1022,82 +960,6 @@ NSURL :: struct {
         mask: u32;
         occupied: u32;
         buckets: [1] Method;
-    }
-
-}
-
-#if CPU == .X64 {
-    objc_category :: struct {
-        category_name: *u8;
-        class_name: *u8;
-        instance_methods: *objc_method_list;
-        class_methods: *objc_method_list;
-        protocols: *objc_protocol_list;
-    }
-
-}
-
-#if CPU == .ARM64 {
-    objc_category :: struct {
-        category_name: *u8;
-        class_name: *u8;
-        instance_methods: *objc_method_list;
-        class_methods: *objc_method_list;
-        protocols: *objc_protocol_list;
-    }
-
-}
-
-#if CPU == .X64 {
-    objc_class :: struct {
-        #as using super: NSObject;
-        super_class: Class;
-        name: *u8;
-        version: s64;
-        info: s64;
-        instance_size: s64;
-        ivars: *objc_ivar_list;
-        methodLists: **objc_method_list;
-        cache: *objc_cache;
-        protocols: *objc_protocol_list;
-    }
-
-}
-
-#if CPU == .ARM64 {
-    objc_class :: struct {
-        #as using super: NSObject;
-        super_class: Class;
-        name: *u8;
-        version: s64;
-        info: s64;
-        instance_size: s64;
-        ivars: *objc_ivar_list;
-        methodLists: **objc_method_list;
-        cache: *objc_cache;
-        protocols: *objc_protocol_list;
-    }
-
-}
-
-#if CPU == .X64 {
-    objc_ivar :: struct {
-        ivar_name: *u8;
-        ivar_type: *u8;
-        ivar_offset: s32;
-
-        space: s32;
-    }
-
-}
-
-#if CPU == .ARM64 {
-    objc_ivar :: struct {
-        ivar_name: *u8;
-        ivar_type: *u8;
-        ivar_offset: s32;
-
-        space: s32;
     }
 
 }
@@ -1125,40 +987,6 @@ NSURL :: struct {
 }
 
 #if CPU == .X64 {
-    objc_method :: struct {
-        method_name: SEL;
-        method_types: *u8;
-        method_imp: IMP;
-    }
-
-}
-
-#if CPU == .ARM64 {
-    objc_method :: struct {
-        method_name: SEL;
-        method_types: *u8;
-        method_imp: IMP;
-    }
-
-}
-
-#if CPU == .X64 {
-    objc_method_description :: struct {
-        name: SEL;
-        types: *u8;
-    }
-
-}
-
-#if CPU == .ARM64 {
-    objc_method_description :: struct {
-        name: SEL;
-        types: *u8;
-    }
-
-}
-
-#if CPU == .X64 {
     objc_method_description_list :: struct {
         count: s32;
         list: [1] objc_method_description;
@@ -1170,32 +998,6 @@ NSURL :: struct {
     objc_method_description_list :: struct {
         count: s32;
         list: [1] objc_method_description;
-    }
-
-}
-
-#if CPU == .X64 {
-    objc_method_list :: struct {
-        obsolete: *objc_method_list;
-
-        method_count: s32;
-
-        space: s32;
-
-        method_list: [1] objc_method;
-    }
-
-}
-
-#if CPU == .ARM64 {
-    objc_method_list :: struct {
-        obsolete: *objc_method_list;
-
-        method_count: s32;
-
-        space: s32;
-
-        method_list: [1] objc_method;
     }
 
 }
@@ -1221,32 +1023,6 @@ NSURL :: struct {
 }
 
 #if CPU == .X64 {
-    objc_property :: struct {}
-
-}
-
-#if CPU == .ARM64 {
-    objc_property :: struct {}
-
-}
-
-#if CPU == .X64 {
-    objc_property_attribute_t :: struct {
-        name: *u8;
-        value: *u8;
-    }
-
-}
-
-#if CPU == .ARM64 {
-    objc_property_attribute_t :: struct {
-        name: *u8;
-        value: *u8;
-    }
-
-}
-
-#if CPU == .X64 {
     objc_protocol_list :: struct {
         next: *objc_protocol_list;
         count: s64;
@@ -1260,36 +1036,6 @@ NSURL :: struct {
         next: *objc_protocol_list;
         count: s64;
         list: [1] *Protocol;
-    }
-
-}
-
-#if CPU == .X64 {
-    objc_selector :: struct {}
-
-}
-
-#if CPU == .ARM64 {
-    objc_selector :: struct {}
-
-}
-
-#if CPU == .X64 {
-    objc_super :: struct {
-
-        receiver: id;
-
-        class: Class;
-    }
-
-}
-
-#if CPU == .ARM64 {
-    objc_super :: struct {
-
-        receiver: id;
-
-        class: Class;
     }
 
 }
@@ -1337,40 +1083,8 @@ Objective_C_Block_Basic_Descriptor :: struct {
 
 // Callback and opaque types
 
-#if CPU == .ARM64 {
-    _objc_swiftMetadataInitializer :: #type (cls: Class, arg: *void) -> Class #c_call;
-}
-
-#if CPU == .X64 {
-    IMP :: #type (unknown0: id, unknown1: SEL, __args: ..Any) -> id #c_call;
-}
-
-#if CPU == .ARM64 {
-    IMP :: #type () -> void #c_call;
-}
-
-#if CPU == .ARM64 {
-    objc_func_loadImage :: #type (header: *mach_header) -> void #c_call;
-}
-
-#if CPU == .ARM64 {
-    objc_hook_getClass :: #type (name: *u8, outClass: *Class) -> BOOL #c_call;
-}
-
-#if CPU == .ARM64 {
-    objc_hook_getImageName :: #type (cls: Class, outImageName: **u8) -> BOOL #c_call;
-}
-
-#if CPU == .ARM64 {
-    objc_hook_lazyClassNamer :: #type (cls: Class) -> *u8 #c_call;
-}
-
 // Aliases and constants
 
-#if CPU != .X64 {
-    _objc_msgForward_stret :: _objc_msgForward;
-}
-
 #if CPU == .X64 {
     ARITH_SHIFT :: 32;
 }
@@ -1387,43 +1101,15 @@ Objective_C_Block_Basic_Descriptor :: struct {
     arith_t :: s64;
 }
 
-#if OS == .MACOS {
-    BOOL :: s8;
-}
-
-#if OS != .MACOS {
-    BOOL :: bool;
-}
-
 #if CPU == .X64 {
     Cache :: *objc_cache;
 }
 
 #if CPU == .ARM64 {
     Cache :: *objc_cache;
-}
-
-#if CPU == .X64 {
-    Category :: *objc_category;
-}
-
-#if CPU == .ARM64 {
-    Category :: *objc_category;
 }
 
 CGFloat :: float64;
-
-#if CPU == .X64 {
-    Class :: *objc_class;
-}
-
-#if CPU == .ARM64 {
-    Class :: *objc_class;
-}
-
-#if CPU != .X64 {
-    class_getMethodImplementation_stret :: class_getMethodImplementation;
-}
 
 #if CPU == .X64 {
     CLS_CLASS :: 0x1;
@@ -1574,22 +1260,6 @@ dispatch_data_t :: *NSObject;
 dispatch_queue_t :: *NSObject;
 
 #if CPU == .X64 {
-    id :: *NSObject;
-}
-
-#if CPU == .ARM64 {
-    id :: *NSObject;
-}
-
-#if CPU == .X64 {
-    Ivar :: *objc_ivar;
-}
-
-#if CPU == .ARM64 {
-    Ivar :: *objc_ivar;
-}
-
-#if CPU == .X64 {
     marg_list :: *void;
 }
 
@@ -1603,18 +1273,6 @@ dispatch_queue_t :: *NSObject;
 
 #if CPU == .ARM64 {
     marg_prearg_size :: 0;
-}
-
-#if CPU == .X64 {
-    Method :: *objc_method;
-}
-
-#if CPU == .ARM64 {
-    Method :: *objc_method;
-}
-
-#if CPU != .X64 {
-    method_invoke_stret :: method_invoke;
 }
 
 #if CPU == .X64 {
@@ -1667,42 +1325,6 @@ NSWindows95OperatingSystem :: 2;
 
 NSWindowsNTOperatingSystem :: 1;
 
-#if CPU == .ARM64 {
-    OBJC_ADDLOADIMAGEFUNC_DEFINED :: 1;
-}
-
-#if CPU == .X64 {
-    objc_AssociationPolicy :: u64;
-}
-
-#if CPU == .ARM64 {
-    objc_AssociationPolicy :: u64;
-}
-
-#if CPU == .X64 {
-    OBJC_BOOL_IS_BOOL :: 0;
-}
-
-#if CPU == .ARM64 {
-    OBJC_BOOL_IS_BOOL :: 1;
-}
-
-#if CPU == .X64 {
-    OBJC_BOOL_IS_CHAR :: 1;
-}
-
-#if CPU == .ARM64 {
-    OBJC_GETCLASSHOOK_DEFINED :: 1;
-}
-
-#if CPU != .X64 {
-    objc_msgSend_stret :: objc_msgSend;
-}
-
-#if CPU != .X64 {
-    objc_msgSendSuper_stret :: objc_msgSendSuper;
-}
-
 #if CPU == .X64 {
     OBJC_NEXT_METHOD_LIST :: 1;
 }
@@ -1712,51 +1334,11 @@ NSWindowsNTOperatingSystem :: 1;
 }
 
 #if CPU == .X64 {
-    objc_objectptr_t :: *void;
-}
-
-#if CPU == .ARM64 {
-    objc_objectptr_t :: *void;
-}
-
-#if CPU == .X64 {
-    objc_property_t :: *objc_property;
-}
-
-#if CPU == .ARM64 {
-    objc_property_t :: *objc_property;
-}
-
-#if CPU == .ARM64 {
-    OBJC_REALIZECLASSFROMSWIFT_DEFINED :: 1;
-}
-
-#if CPU == .ARM64 {
-    OBJC_SETHOOK_LAZYCLASSNAMER_DEFINED :: 1;
-}
-
-#if CPU == .X64 {
     OBSOLETE_OBJC_GETCLASSES :: 1;
 }
 
 #if CPU == .ARM64 {
     OBSOLETE_OBJC_GETCLASSES :: 1;
-}
-
-#if CPU == .X64 {
-    Protocol :: NSObject;
-}
-
-#if CPU == .ARM64 {
-    Protocol :: NSObject;
-}
-
-#if CPU == .X64 {
-    SEL :: *objc_selector;
-}
-
-#if CPU == .ARM64 {
-    SEL :: *objc_selector;
 }
 
 Selector :: *void;
@@ -1786,1032 +1368,6 @@ Selector :: *void;
 }
 
 // Native storage
-
-YES: BOOL : 1;
-
-NO: BOOL : 0;
-
-// Native entry points
-
-_NSConcreteGlobalBlock :: () #foreign libSystem;
-
-_NSConcreteStackBlock :: () #foreign libSystem;
-
-#if CPU == .X64 {
-    _objc_flush_caches :: (cls: Class) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    _objc_flush_caches :: (cls: Class) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    _objc_msgForward :: (receiver: id, sel: SEL, __args: ..Any) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    _objc_msgForward :: () -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    _objc_msgForward_stret :: (receiver: id, sel: SEL, __args: ..Any) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    _objc_realizeClassFromSwift :: (cls: Class, previously: *void) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_addIvar :: (cls: Class, name: *u8, size: u64, alignment: u8, types: *u8) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_addIvar :: (cls: Class, name: *u8, size: u64, alignment: u8, types: *u8) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_addMethod :: (cls: Class, name: SEL, imp: IMP, types: *u8) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_addMethod :: (cls: Class, name: SEL, imp: IMP, types: *u8) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_addProperty :: (cls: Class, name: *u8, attributes: *objc_property_attribute_t, attributeCount: u32) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_addProperty :: (cls: Class, name: *u8, attributes: *objc_property_attribute_t, attributeCount: u32) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_addProtocol :: (cls: Class, protocol: *Protocol) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_addProtocol :: (cls: Class, protocol: *Protocol) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_conformsToProtocol :: (cls: Class, protocol: *Protocol) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_conformsToProtocol :: (cls: Class, protocol: *Protocol) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_copyIvarList :: (cls: Class, outCount: *u32) -> *Ivar #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_copyIvarList :: (cls: Class, outCount: *u32) -> *Ivar #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_copyMethodList :: (cls: Class, outCount: *u32) -> *Method #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_copyMethodList :: (cls: Class, outCount: *u32) -> *Method #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_copyPropertyList :: (cls: Class, outCount: *u32) -> *objc_property_t #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_copyPropertyList :: (cls: Class, outCount: *u32) -> *objc_property_t #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_copyProtocolList :: (cls: Class, outCount: *u32) -> **Protocol #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_copyProtocolList :: (cls: Class, outCount: *u32) -> **Protocol #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_createInstance :: (cls: Class, extraBytes: u64) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_createInstance :: (cls: Class, extraBytes: u64) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_createInstanceFromZone :: (unknown0: Class, idxIvars: u64, z: *void) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_createInstanceFromZone :: (unknown0: Class, idxIvars: u64, z: *void) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getClassMethod :: (cls: Class, name: SEL) -> Method #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getClassMethod :: (cls: Class, name: SEL) -> Method #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getClassVariable :: (cls: Class, name: *u8) -> Ivar #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getClassVariable :: (cls: Class, name: *u8) -> Ivar #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getImageName :: (cls: Class) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getImageName :: (cls: Class) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getInstanceMethod :: (cls: Class, name: SEL) -> Method #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getInstanceMethod :: (cls: Class, name: SEL) -> Method #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getInstanceSize :: (cls: Class) -> u64 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getInstanceSize :: (cls: Class) -> u64 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getInstanceVariable :: (cls: Class, name: *u8) -> Ivar #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getInstanceVariable :: (cls: Class, name: *u8) -> Ivar #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getIvarLayout :: (cls: Class) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getIvarLayout :: (cls: Class) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getMethodImplementation :: (cls: Class, name: SEL) -> IMP #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getMethodImplementation :: (cls: Class, name: SEL) -> IMP #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getMethodImplementation_stret :: (cls: Class, name: SEL) -> IMP #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getName :: (cls: Class) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getName :: (cls: Class) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getProperty :: (cls: Class, name: *u8) -> objc_property_t #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getProperty :: (cls: Class, name: *u8) -> objc_property_t #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getSuperclass :: (cls: Class) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getSuperclass :: (cls: Class) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getVersion :: (cls: Class) -> s32 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getVersion :: (cls: Class) -> s32 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_getWeakIvarLayout :: (cls: Class) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_getWeakIvarLayout :: (cls: Class) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_isMetaClass :: (cls: Class) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_isMetaClass :: (cls: Class) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_lookupMethod :: (cls: Class, sel: SEL) -> IMP #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_lookupMethod :: (cls: Class, sel: SEL) -> IMP #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_replaceMethod :: (cls: Class, name: SEL, imp: IMP, types: *u8) -> IMP #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_replaceMethod :: (cls: Class, name: SEL, imp: IMP, types: *u8) -> IMP #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_replaceProperty :: (cls: Class, name: *u8, attributes: *objc_property_attribute_t, attributeCount: u32) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_replaceProperty :: (cls: Class, name: *u8, attributes: *objc_property_attribute_t, attributeCount: u32) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_respondsToMethod :: (cls: Class, sel: SEL) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_respondsToMethod :: (cls: Class, sel: SEL) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_respondsToSelector :: (cls: Class, sel: SEL) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_respondsToSelector :: (cls: Class, sel: SEL) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_setIvarLayout :: (cls: Class, layout: *u8) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_setIvarLayout :: (cls: Class, layout: *u8) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_setSuperclass :: (cls: Class, newSuper: Class) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_setSuperclass :: (cls: Class, newSuper: Class) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_setVersion :: (cls: Class, version: s32) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_setVersion :: (cls: Class, version: s32) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    class_setWeakIvarLayout :: (cls: Class, layout: *u8) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    class_setWeakIvarLayout :: (cls: Class, layout: *u8) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    imp_getBlock :: (anImp: IMP) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    imp_getBlock :: (anImp: IMP) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    imp_implementationWithBlock :: (block: id) -> IMP #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    imp_implementationWithBlock :: (block: id) -> IMP #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    imp_removeBlock :: (anImp: IMP) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    imp_removeBlock :: (anImp: IMP) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    ivar_getName :: (v: Ivar) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    ivar_getName :: (v: Ivar) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    ivar_getOffset :: (v: Ivar) -> ptrdiff_t #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    ivar_getOffset :: (v: Ivar) -> ptrdiff_t #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    ivar_getTypeEncoding :: (v: Ivar) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    ivar_getTypeEncoding :: (v: Ivar) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_copyArgumentType :: (m: Method, index: u32) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_copyArgumentType :: (m: Method, index: u32) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_copyReturnType :: (m: Method) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_copyReturnType :: (m: Method) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_exchangeImplementations :: (m1: Method, m2: Method) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_exchangeImplementations :: (m1: Method, m2: Method) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_getArgumentType :: (m: Method, index: u32, dst: *u8, dst_len: u64) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_getArgumentType :: (m: Method, index: u32, dst: *u8, dst_len: u64) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_getDescription :: (m: Method) -> *objc_method_description #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_getDescription :: (m: Method) -> *objc_method_description #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_getImplementation :: (m: Method) -> IMP #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_getImplementation :: (m: Method) -> IMP #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_getName :: (m: Method) -> SEL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_getName :: (m: Method) -> SEL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_getNumberOfArguments :: (m: Method) -> u32 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_getNumberOfArguments :: (m: Method) -> u32 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_getReturnType :: (m: Method, dst: *u8, dst_len: u64) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_getReturnType :: (m: Method, dst: *u8, dst_len: u64) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_getTypeEncoding :: (m: Method) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_getTypeEncoding :: (m: Method) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_invoke :: (receiver: id, m: Method, __args: ..Any) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_invoke :: () -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_invoke_stret :: (receiver: id, m: Method, __args: ..Any) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    method_setImplementation :: (m: Method, imp: IMP) -> IMP #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    method_setImplementation :: (m: Method, imp: IMP) -> IMP #foreign libobjc;
-}
-
-NSFullUserName :: () -> *NSString #foreign Foundation_Framework;
-
-NSHomeDirectory :: () -> *NSString #foreign Foundation_Framework;
-
-NSHomeDirectoryForUser :: (username: *NSString) -> *NSString #foreign Foundation_Framework;
-
-NSUserName :: () -> *NSString #foreign Foundation_Framework;
-
-#if CPU == .ARM64 {
-    objc_addLoadImageFunc :: (func: objc_func_loadImage) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_allocateClassPair :: (superclass: Class, name: *u8, extraBytes: u64) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_allocateClassPair :: (superclass: Class, name: *u8, extraBytes: u64) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_allocateProtocol :: (name: *u8) -> *Protocol #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_allocateProtocol :: (name: *u8) -> *Protocol #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_constructInstance :: (cls: Class, bytes: *void) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_constructInstance :: (cls: Class, bytes: *void) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_copyClassList :: (outCount: *u32) -> *Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_copyClassList :: (outCount: *u32) -> *Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_copyClassNamesForImage :: (image: *u8, outCount: *u32) -> **u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_copyClassNamesForImage :: (image: *u8, outCount: *u32) -> **u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_copyImageNames :: (outCount: *u32) -> **u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_copyImageNames :: (outCount: *u32) -> **u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_copyProtocolList :: (outCount: *u32) -> **Protocol #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_copyProtocolList :: (outCount: *u32) -> **Protocol #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_destructInstance :: (obj: id) -> *void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_destructInstance :: (obj: id) -> *void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_disposeClassPair :: (cls: Class) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_disposeClassPair :: (cls: Class) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_duplicateClass :: (original: Class, name: *u8, extraBytes: u64) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_duplicateClass :: (original: Class, name: *u8, extraBytes: u64) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_enumerationMutation :: (obj: id) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_enumerationMutation :: (obj: id) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_getAssociatedObject :: (object: id, key: *void) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_getAssociatedObject :: (object: id, key: *void) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_getClass :: (name: *u8) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_getClass :: (name: *u8) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_getClassList :: (buffer: *Class, bufferCount: s32) -> s32 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_getClassList :: (buffer: *Class, bufferCount: s32) -> s32 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_getFutureClass :: (name: *u8) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_getFutureClass :: (name: *u8) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_getMetaClass :: (name: *u8) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_getMetaClass :: (name: *u8) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_getProtocol :: (name: *u8) -> *Protocol #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_getProtocol :: (name: *u8) -> *Protocol #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_getRequiredClass :: (name: *u8) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_getRequiredClass :: (name: *u8) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_loadWeak :: (location: *id) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_loadWeak :: (location: *id) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_lookUpClass :: (name: *u8) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_lookUpClass :: (name: *u8) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_msgSend :: (self: id, op: SEL, __args: ..Any) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_msgSend :: () -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_msgSend_stret :: (self: id, op: SEL, __args: ..Any) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_msgSendSuper :: (super: *objc_super, op: SEL, __args: ..Any) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_msgSendSuper :: () -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_msgSendSuper_stret :: (super: *objc_super, op: SEL, __args: ..Any) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_registerClassPair :: (cls: Class) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_registerClassPair :: (cls: Class) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_registerProtocol :: (proto: *Protocol) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_registerProtocol :: (proto: *Protocol) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_removeAssociatedObjects :: (object: id) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_removeAssociatedObjects :: (object: id) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_retainedObject :: (obj: objc_objectptr_t) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_retainedObject :: (obj: objc_objectptr_t) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_setAssociatedObject :: (object: id, key: *void, value: id, policy: objc_AssociationPolicy) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_setAssociatedObject :: (object: id, key: *void, value: id, policy: objc_AssociationPolicy) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_setEnumerationMutationHandler :: (handler: #type (unknown0: id) -> void #c_call) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_setEnumerationMutationHandler :: (handler: #type (unknown0: id) -> void #c_call) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_setForwardHandler :: (fwd: *void, fwd_stret: *void) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_setForwardHandler :: (fwd: *void, fwd_stret: *void) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_setHook_getClass :: (newValue: objc_hook_getClass, outOldValue: *objc_hook_getClass) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_setHook_getImageName :: (newValue: objc_hook_getImageName, outOldValue: *objc_hook_getImageName) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_setHook_lazyClassNamer :: (newValue: objc_hook_lazyClassNamer, oldOutValue: *objc_hook_lazyClassNamer) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_storeWeak :: (location: *id, obj: id) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_storeWeak :: (location: *id, obj: id) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_unretainedObject :: (obj: objc_objectptr_t) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_unretainedObject :: (obj: objc_objectptr_t) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    objc_unretainedPointer :: (obj: id) -> objc_objectptr_t #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    objc_unretainedPointer :: (obj: id) -> objc_objectptr_t #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_copy :: (obj: id, size: u64) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_copy :: (obj: id, size: u64) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_copyFromZone :: (anObject: id, nBytes: u64, z: *void) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_copyFromZone :: (anObject: id, nBytes: u64, z: *void) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_dispose :: (obj: id) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_dispose :: (obj: id) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_getClass :: (obj: id) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_getClass :: (obj: id) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_getClassName :: (obj: id) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_getClassName :: (obj: id) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_getIndexedIvars :: (obj: id) -> *void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_getIndexedIvars :: (obj: id) -> *void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_getInstanceVariable :: (obj: id, name: *u8, outValue: **void) -> Ivar #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_getInstanceVariable :: (obj: id, name: *u8, outValue: **void) -> Ivar #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_getIvar :: (obj: id, ivar: Ivar) -> id #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_getIvar :: (obj: id, ivar: Ivar) -> id #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_isClass :: (obj: id) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_isClass :: (obj: id) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_setClass :: (obj: id, cls: Class) -> Class #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_setClass :: (obj: id, cls: Class) -> Class #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_setInstanceVariable :: (obj: id, name: *u8, value: *void) -> Ivar #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_setInstanceVariable :: (obj: id, name: *u8, value: *void) -> Ivar #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_setInstanceVariableWithStrongDefault :: (obj: id, name: *u8, value: *void) -> Ivar #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_setInstanceVariableWithStrongDefault :: (obj: id, name: *u8, value: *void) -> Ivar #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_setIvar :: (obj: id, ivar: Ivar, value: id) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_setIvar :: (obj: id, ivar: Ivar, value: id) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    object_setIvarWithStrongDefault :: (obj: id, ivar: Ivar, value: id) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    object_setIvarWithStrongDefault :: (obj: id, ivar: Ivar, value: id) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    property_copyAttributeList :: (property: objc_property_t, outCount: *u32) -> *objc_property_attribute_t #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    property_copyAttributeList :: (property: objc_property_t, outCount: *u32) -> *objc_property_attribute_t #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    property_copyAttributeValue :: (property: objc_property_t, attributeName: *u8) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    property_copyAttributeValue :: (property: objc_property_t, attributeName: *u8) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    property_getAttributes :: (property: objc_property_t) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    property_getAttributes :: (property: objc_property_t) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    property_getName :: (property: objc_property_t) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    property_getName :: (property: objc_property_t) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_addMethodDescription :: (proto: *Protocol, name: SEL, types: *u8, isRequiredMethod: BOOL, isInstanceMethod: BOOL) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_addMethodDescription :: (proto: *Protocol, name: SEL, types: *u8, isRequiredMethod: BOOL, isInstanceMethod: BOOL) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_addProperty :: (proto: *Protocol, name: *u8, attributes: *objc_property_attribute_t, attributeCount: u32, isRequiredProperty: BOOL, isInstanceProperty: BOOL) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_addProperty :: (proto: *Protocol, name: *u8, attributes: *objc_property_attribute_t, attributeCount: u32, isRequiredProperty: BOOL, isInstanceProperty: BOOL) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_addProtocol :: (proto: *Protocol, addition: *Protocol) -> void #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_addProtocol :: (proto: *Protocol, addition: *Protocol) -> void #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_conformsToProtocol :: (proto: *Protocol, other: *Protocol) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_conformsToProtocol :: (proto: *Protocol, other: *Protocol) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_copyMethodDescriptionList :: (proto: *Protocol, isRequiredMethod: BOOL, isInstanceMethod: BOOL, outCount: *u32) -> *objc_method_description #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_copyMethodDescriptionList :: (proto: *Protocol, isRequiredMethod: BOOL, isInstanceMethod: BOOL, outCount: *u32) -> *objc_method_description #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_copyPropertyList :: (proto: *Protocol, outCount: *u32) -> *objc_property_t #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_copyPropertyList :: (proto: *Protocol, outCount: *u32) -> *objc_property_t #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_copyPropertyList2 :: (proto: *Protocol, outCount: *u32, isRequiredProperty: BOOL, isInstanceProperty: BOOL) -> *objc_property_t #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_copyPropertyList2 :: (proto: *Protocol, outCount: *u32, isRequiredProperty: BOOL, isInstanceProperty: BOOL) -> *objc_property_t #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_copyProtocolList :: (proto: *Protocol, outCount: *u32) -> **Protocol #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_copyProtocolList :: (proto: *Protocol, outCount: *u32) -> **Protocol #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_getMethodDescription :: (proto: *Protocol, aSel: SEL, isRequiredMethod: BOOL, isInstanceMethod: BOOL) -> objc_method_description #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_getMethodDescription :: (proto: *Protocol, aSel: SEL, isRequiredMethod: BOOL, isInstanceMethod: BOOL) -> objc_method_description #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_getName :: (proto: *Protocol) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_getName :: (proto: *Protocol) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_getProperty :: (proto: *Protocol, name: *u8, isRequiredProperty: BOOL, isInstanceProperty: BOOL) -> objc_property_t #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_getProperty :: (proto: *Protocol, name: *u8, isRequiredProperty: BOOL, isInstanceProperty: BOOL) -> objc_property_t #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    protocol_isEqual :: (proto: *Protocol, other: *Protocol) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    protocol_isEqual :: (proto: *Protocol, other: *Protocol) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    sel_getName :: (sel: SEL) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    sel_getName :: (sel: SEL) -> *u8 #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    sel_getUid :: (str: *u8) -> SEL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    sel_getUid :: (str: *u8) -> SEL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    sel_isEqual :: (lhs: SEL, rhs: SEL) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    sel_isEqual :: (lhs: SEL, rhs: SEL) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    sel_isMapped :: (sel: SEL) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    sel_isMapped :: (sel: SEL) -> BOOL #foreign libobjc;
-}
-
-#if CPU == .X64 {
-    sel_registerName :: (str: *u8) -> SEL #foreign libobjc;
-}
-
-#if CPU == .ARM64 {
-    sel_registerName :: (str: *u8) -> SEL #foreign libobjc;
-}
 
 // Convenience operations
 
@@ -2887,12 +1443,6 @@ objc_alloc :: ($type: Type) -> *type #no_context {
     return send(cast(*void) binding_objc_class(binding_name), binding_objc_selector("alloc"));
 }
 
-objc_allocateClassPair :: (super: Class, name: string, extra_bytes: u64 = 0) -> Class {
-    binding_name := Native_Memory.terminated_copy(name);
-    defer Native_Memory.release(binding_name);
-    return objc_allocateClassPair(super, binding_name, extra_bytes);
-}
-
 objc_copy :: (self: *$instancetype) -> *instancetype #no_context {
     Send :: #type (receiver: *void, op: *void) -> *instancetype #c_call;
     send := cast(Send) binding_objc_send;
@@ -2903,28 +1453,10 @@ objc_finalize_class :: (my_class: Class) {
     objc_registerClassPair(my_class);
 }
 
-objc_getClass :: (name: string) -> Class {
-    binding_name := Native_Memory.terminated_copy(name);
-    defer Native_Memory.release(binding_name);
-    return objc_getClass(binding_name);
-}
-
-objc_getProtocol :: (name: string) -> *Protocol {
-    binding_name := Native_Memory.terminated_copy(name);
-    defer Native_Memory.release(binding_name);
-    return objc_getProtocol(binding_name);
-}
-
 objc_init :: (self: *$type) -> *type #no_context {
     Send :: #type (receiver: *void, op: *void) -> *type #c_call;
     send := cast(Send) binding_objc_send;
     return send(cast(*void) self, binding_objc_selector("init"));
-}
-
-objc_lookUpClass :: (name: string) -> Class {
-    binding_name := Native_Memory.terminated_copy(name);
-    defer Native_Memory.release(binding_name);
-    return objc_lookUpClass(binding_name);
 }
 
 objc_msgSend_typed :: inline (target: *void, selector: Selector) -> *void #no_context {
@@ -2973,5 +1505,9 @@ superclass :: (self: id) -> Class #no_context {
 to_string :: (str: *NSString) -> string {
     text := NSString.UTF8String(str);
     if !text return "";
-    return .{ data = text, count = cast(s64) binding_strlen(text) };
+
+    count: s64;
+    while text[count] count += 1;
+
+    return .{ data = text, count = count };
 }

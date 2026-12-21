@@ -4,7 +4,6 @@
 Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";
 Posix_Api_Types :: #import "internal/bindings/posix/types";
 
-libc :: #library,system "c"; @native(external)
 #scope_export
 
 __msfilterreq :: Posix_Api_Sockets.__msfilterreq;
@@ -13,11 +12,7 @@ addrinfo :: Posix_Api_Sockets.addrinfo;
 
 AI :: Posix_Api_Sockets.AI;
 
-cmsghdr :: struct {
-    cmsg_len: socklen_t;
-    cmsg_level: s32;
-    cmsg_type: s32;
-}
+cmsghdr :: Posix_Api_Sockets.cmsghdr;
 
 fd_set :: Posix_Api_Types.fd_set;
 
@@ -65,28 +60,7 @@ ifmediareq :: Posix_Api_Sockets.ifmediareq;
 
 ifqueue :: Posix_Api_Sockets.ifqueue;
 
-ifreq :: struct {
-    ifr_name: [16] u8;
-    ifr_ifru: struct {
-        ifru_addr: sockaddr;
-
-        #overlay (ifru_addr) ifru_dstaddr: sockaddr;
-        #overlay (ifru_addr) ifru_broadaddr: sockaddr;
-        #overlay (ifru_addr) ifru_flags: s16;
-        #overlay (ifru_addr) ifru_metric: s32;
-        #overlay (ifru_addr) ifru_mtu: s32;
-        #overlay (ifru_addr) ifru_phys: s32;
-        #overlay (ifru_addr) ifru_media: s32;
-        #overlay (ifru_addr) ifru_intval: s32;
-        #overlay (ifru_addr) ifru_data: *u8;
-        #overlay (ifru_addr) ifru_devmtu: ifdevmtu;
-        #overlay (ifru_addr) ifru_kpi: ifkpi;
-        #overlay (ifru_addr) ifru_wake_flags: u32;
-        #overlay (ifru_addr) ifru_route_refcnt: u32;
-        #overlay (ifru_addr) ifru_cap: [2] s32;
-        #overlay (ifru_addr) ifru_functional_type: u32;
-    };
-}
+ifreq :: Posix_Api_Sockets.ifreq;
 
 ifstat :: Posix_Api_Sockets.ifstat;
 
@@ -116,15 +90,7 @@ linger :: Posix_Api_Sockets.linger;
 
 MSG :: Posix_Api_Sockets.MSG;
 
-msghdr :: struct {
-    msg_name: *void;
-    msg_namelen: socklen_t;
-    msg_iov: *iovec;
-    msg_iovlen: s32;
-    msg_control: *void;
-    msg_controllen: socklen_t;
-    msg_flags: s32;
-}
+msghdr :: Posix_Api_Sockets.msghdr;
 
 net_event_data :: Posix_Api_Sockets.net_event_data;
 
@@ -160,286 +126,253 @@ sockaddr_storage :: Posix_Api_Sockets.sockaddr_storage;
 
 sockproto :: Posix_Api_Sockets.sockproto;
 
-tcp_connection_info :: struct {
-    tcpi_state: u8;
-    tcpi_snd_wscale: u8;
-    tcpi_rcv_wscale: u8;
-    __pad1: u8;
-    tcpi_options: u32;
-
-    tcpi_flags: u32;
-
-    tcpi_rto: u32;
-    tcpi_maxseg: u32;
-    tcpi_snd_ssthresh: u32;
-    tcpi_snd_cwnd: u32;
-    tcpi_snd_wnd: u32;
-    tcpi_snd_sbbytes: u32;
-    tcpi_rcv_wnd: u32;
-    tcpi_rttcur: u32;
-    tcpi_srtt: u32;
-    tcpi_rttvar: u32;
-
-    __bitfield: u32;
-
-    tcpi_txpackets: u64;
-    tcpi_txbytes: u64;
-    tcpi_txretransmitbytes: u64;
-    tcpi_rxpackets: u64;
-    tcpi_rxbytes: u64;
-    tcpi_rxoutoforderbytes: u64;
-    tcpi_txretransmitpackets: u64;
-}
+tcp_connection_info :: Posix_Api_Sockets.tcp_connection_info;
 
 tcphdr :: Posix_Api_Sockets.tcphdr;
 
 timeval32 :: Posix_Api_Types.timeval32;
 
-accept :: (unknown0: s32, unknown1: *sockaddr, unknown2: *socklen_t) -> s32 #foreign libc;
+accept :: Posix_Api_Sockets.accept;
 
-addr2ascii :: (unknown0: s32, unknown1: *void, unknown2: s32, unknown3: *u8) -> *u8 #foreign libc;
+addr2ascii :: Posix_Api_Sockets.addr2ascii;
 
-ascii2addr :: (unknown0: s32, unknown1: *u8, unknown2: *void) -> s32 #foreign libc;
+ascii2addr :: Posix_Api_Sockets.ascii2addr;
 
-bind :: (unknown0: s32, unknown1: *sockaddr, unknown2: socklen_t) -> s32 #foreign libc;
+bind :: Posix_Api_Sockets.bind;
 
-bindresvport :: (unknown0: s32, unknown1: *sockaddr_in) -> s32 #foreign libc;
+bindresvport :: Posix_Api_Sockets.bindresvport;
 
-bindresvport_sa :: (unknown0: s32, unknown1: *sockaddr) -> s32 #foreign libc;
+bindresvport_sa :: Posix_Api_Sockets.bindresvport_sa;
 
-connect :: (unknown0: s32, unknown1: *sockaddr, unknown2: socklen_t) -> s32 #foreign libc;
+connect :: Posix_Api_Sockets.connect;
 
-connectx :: (unknown0: s32, unknown1: *sa_endpoints_t, unknown2: sae_associd_t, unknown3: u32, unknown4: *iovec, unknown5: u32, unknown6: *u64, unknown7: *sae_connid_t) -> s32 #foreign libc;
+connectx :: Posix_Api_Sockets.connectx;
 
-disconnectx :: (unknown0: s32, unknown1: sae_associd_t, unknown2: sae_connid_t) -> s32 #foreign libc;
+disconnectx :: Posix_Api_Sockets.disconnectx;
 
-endhostent :: () -> void #foreign libc;
+endhostent :: Posix_Api_Sockets.endhostent;
 
-endnetent :: () -> void #foreign libc;
+endnetent :: Posix_Api_Sockets.endnetent;
 
-endnetgrent :: () -> void #foreign libc;
+endnetgrent :: Posix_Api_Sockets.endnetgrent;
 
-endprotoent :: () -> void #foreign libc;
+endprotoent :: Posix_Api_Sockets.endprotoent;
 
-endrpcent :: () -> void #foreign libc;
+endrpcent :: Posix_Api_Sockets.endrpcent;
 
-endservent :: () -> void #foreign libc;
+endservent :: Posix_Api_Sockets.endservent;
 
-freeaddrinfo :: (unknown0: *addrinfo) -> void #foreign libc; @FreesArgument
+freeaddrinfo :: Posix_Api_Sockets.freeaddrinfo; @FreesArgument
 
-freehostent :: (unknown0: *hostent) -> void #foreign libc;
+freehostent :: Posix_Api_Sockets.freehostent;
 
-freeifaddrs :: (unknown0: *ifaddrs) -> void #foreign libc;
+freeifaddrs :: Posix_Api_Sockets.freeifaddrs;
 
-freeifmaddrs :: (unknown0: *ifmaddrs) -> void #foreign libc;
+freeifmaddrs :: Posix_Api_Sockets.freeifmaddrs;
 
-gai_strerror :: (unknown0: s32) -> *u8 #foreign libc;
+gai_strerror :: Posix_Api_Sockets.gai_strerror;
 
-getaddrinfo :: (unknown0: *u8, unknown1: *u8, unknown2: *addrinfo, unknown3: **addrinfo) -> s32 #foreign libc;
+getaddrinfo :: Posix_Api_Sockets.getaddrinfo;
 
-gethostbyaddr :: (unknown0: *void, unknown1: socklen_t, unknown2: s32) -> *hostent #foreign libc;
+gethostbyaddr :: Posix_Api_Sockets.gethostbyaddr;
 
-gethostbyname :: (unknown0: *u8) -> *hostent #foreign libc;
+gethostbyname :: Posix_Api_Sockets.gethostbyname;
 
-gethostbyname2 :: (unknown0: *u8, unknown1: s32) -> *hostent #foreign libc;
+gethostbyname2 :: Posix_Api_Sockets.gethostbyname2;
 
-gethostent :: () -> *hostent #foreign libc;
+gethostent :: Posix_Api_Sockets.gethostent;
 
-getifaddrs :: (unknown0: **ifaddrs) -> s32 #foreign libc;
+getifaddrs :: Posix_Api_Sockets.getifaddrs;
 
-getifmaddrs :: (unknown0: **ifmaddrs) -> s32 #foreign libc;
+getifmaddrs :: Posix_Api_Sockets.getifmaddrs;
 
-getipnodebyaddr :: (unknown0: *void, unknown1: u64, unknown2: s32, unknown3: *s32) -> *hostent #foreign libc;
+getipnodebyaddr :: Posix_Api_Sockets.getipnodebyaddr;
 
-getipnodebyname :: (unknown0: *u8, unknown1: s32, unknown2: s32, unknown3: *s32) -> *hostent #foreign libc;
+getipnodebyname :: Posix_Api_Sockets.getipnodebyname;
 
-getnameinfo :: (unknown0: *sockaddr, unknown1: socklen_t, unknown2: *u8, unknown3: socklen_t, unknown4: *u8, unknown5: socklen_t, unknown6: s32) -> s32 #foreign libc;
+getnameinfo :: Posix_Api_Sockets.getnameinfo;
 
-getnetbyaddr :: (unknown0: u32, unknown1: s32) -> *netent #foreign libc;
+getnetbyaddr :: Posix_Api_Sockets.getnetbyaddr;
 
-getnetbyname :: (unknown0: *u8) -> *netent #foreign libc;
+getnetbyname :: Posix_Api_Sockets.getnetbyname;
 
-getnetent :: () -> *netent #foreign libc;
+getnetent :: Posix_Api_Sockets.getnetent;
 
-getnetgrent :: (unknown0: **u8, unknown1: **u8, unknown2: **u8) -> s32 #foreign libc;
+getnetgrent :: Posix_Api_Sockets.getnetgrent;
 
-getpeername :: (unknown0: s32, unknown1: *sockaddr, unknown2: *socklen_t) -> s32 #foreign libc;
+getpeername :: Posix_Api_Sockets.getpeername;
 
-getprotobyname :: (unknown0: *u8) -> *protoent #foreign libc;
+getprotobyname :: Posix_Api_Sockets.getprotobyname;
 
-getprotobynumber :: (unknown0: s32) -> *protoent #foreign libc;
+getprotobynumber :: Posix_Api_Sockets.getprotobynumber;
 
-getprotoent :: () -> *protoent #foreign libc;
+getprotoent :: Posix_Api_Sockets.getprotoent;
 
-getrpcbyname :: (name: *u8) -> *rpcent #foreign libc;
+getrpcbyname :: Posix_Api_Sockets.getrpcbyname;
 
-getrpcbynumber :: (number: s32) -> *rpcent #foreign libc;
+getrpcbynumber :: Posix_Api_Sockets.getrpcbynumber;
 
-getrpcent :: () -> *rpcent #foreign libc;
+getrpcent :: Posix_Api_Sockets.getrpcent;
 
-getservbyname :: (unknown0: *u8, unknown1: *u8) -> *servent #foreign libc;
+getservbyname :: Posix_Api_Sockets.getservbyname;
 
-getservbyport :: (unknown0: s32, unknown1: *u8) -> *servent #foreign libc;
+getservbyport :: Posix_Api_Sockets.getservbyport;
 
-getservent :: () -> *servent #foreign libc;
+getservent :: Posix_Api_Sockets.getservent;
 
-getsockname :: (unknown0: s32, unknown1: *sockaddr, unknown2: *socklen_t) -> s32 #foreign libc;
+getsockname :: Posix_Api_Sockets.getsockname;
 
-getsockopt :: (unknown0: s32, unknown1: s32, unknown2: s32, unknown3: *void, unknown4: *socklen_t) -> s32 #foreign libc;
+getsockopt :: Posix_Api_Sockets.getsockopt;
 
-h_errno: s32 #elsewhere libc;
+herror :: Posix_Api_Sockets.herror;
 
-herror :: (unknown0: *u8) -> void #foreign libc;
+hstrerror :: Posix_Api_Sockets.hstrerror;
 
-hstrerror :: (unknown0: s32) -> *u8 #foreign libc;
+htonl :: (hostlong: u32) -> u32 #c_call {
+    return (hostlong >> 24) | ((hostlong >> 8) & 0xff00) | ((hostlong << 8) & 0xff0000) | (hostlong << 24);
+}
 
-htonl :: (hostlong: u32) -> u32 #foreign libc;
+htons :: (hostshort: u16) -> u16 #c_call {
+    return cast(u16) ((hostshort >> 8) | (hostshort << 8));
+}
 
-htons :: (hostshort: u16) -> u16 #foreign libc;
+if_freenameindex :: Posix_Api_Sockets.if_freenameindex;
 
-if_freenameindex :: (unknown0: *if_nameindex) -> void #foreign libc;
+if_indextoname :: Posix_Api_Sockets.if_indextoname;
 
-if_indextoname :: (unknown0: u32, unknown1: *u8) -> *u8 #foreign libc;
+if_nameindex_ :: Posix_Api_Sockets.if_nameindex_;
 
-if_nameindex_ :: () -> *if_nameindex #foreign libc "if_nameindex";
+if_nametoindex :: Posix_Api_Sockets.if_nametoindex;
 
-if_nametoindex :: (unknown0: *u8) -> u32 #foreign libc;
+inet6_opt_append :: Posix_Api_Sockets.inet6_opt_append;
 
-in6addr_any: in6_addr #elsewhere libc;
+inet6_opt_find :: Posix_Api_Sockets.inet6_opt_find;
 
-in6addr_linklocal_allnodes: in6_addr #elsewhere libc;
+inet6_opt_finish :: Posix_Api_Sockets.inet6_opt_finish;
 
-in6addr_linklocal_allrouters: in6_addr #elsewhere libc;
+inet6_opt_get_val :: Posix_Api_Sockets.inet6_opt_get_val;
 
-in6addr_loopback: in6_addr #elsewhere libc;
+inet6_opt_init :: Posix_Api_Sockets.inet6_opt_init;
 
-in6addr_nodelocal_allnodes: in6_addr #elsewhere libc;
+inet6_opt_next :: Posix_Api_Sockets.inet6_opt_next;
 
-inet6_opt_append :: (unknown0: *void, unknown1: socklen_t, unknown2: s32, unknown3: u8, unknown4: socklen_t, unknown5: u8, unknown6: **void) -> s32 #foreign libc;
+inet6_opt_set_val :: Posix_Api_Sockets.inet6_opt_set_val;
 
-inet6_opt_find :: (unknown0: *void, unknown1: socklen_t, unknown2: s32, unknown3: u8, unknown4: *socklen_t, unknown5: **void) -> s32 #foreign libc;
+inet6_option_alloc :: Posix_Api_Sockets.inet6_option_alloc;
 
-inet6_opt_finish :: (unknown0: *void, unknown1: socklen_t, unknown2: s32) -> s32 #foreign libc;
+inet6_option_append :: Posix_Api_Sockets.inet6_option_append;
 
-inet6_opt_get_val :: (unknown0: *void, unknown1: s32, unknown2: *void, unknown3: socklen_t) -> s32 #foreign libc;
+inet6_option_find :: Posix_Api_Sockets.inet6_option_find;
 
-inet6_opt_init :: (unknown0: *void, unknown1: socklen_t) -> s32 #foreign libc;
+inet6_option_init :: Posix_Api_Sockets.inet6_option_init;
 
-inet6_opt_next :: (unknown0: *void, unknown1: socklen_t, unknown2: s32, unknown3: *u8, unknown4: *socklen_t, unknown5: **void) -> s32 #foreign libc;
+inet6_option_next :: Posix_Api_Sockets.inet6_option_next;
 
-inet6_opt_set_val :: (unknown0: *void, unknown1: s32, unknown2: *void, unknown3: socklen_t) -> s32 #foreign libc;
+inet6_option_space :: Posix_Api_Sockets.inet6_option_space;
 
-inet6_option_alloc :: (unknown0: *cmsghdr, unknown1: s32, unknown2: s32, unknown3: s32) -> *u8 #foreign libc;
+inet6_rth_add :: Posix_Api_Sockets.inet6_rth_add;
 
-inet6_option_append :: (unknown0: *cmsghdr, unknown1: *u8, unknown2: s32, unknown3: s32) -> s32 #foreign libc;
+inet6_rth_getaddr :: Posix_Api_Sockets.inet6_rth_getaddr;
 
-inet6_option_find :: (unknown0: *cmsghdr, unknown1: **u8, unknown2: s32) -> s32 #foreign libc;
+inet6_rth_init :: Posix_Api_Sockets.inet6_rth_init;
 
-inet6_option_init :: (unknown0: *void, unknown1: **cmsghdr, unknown2: s32) -> s32 #foreign libc;
+inet6_rth_reverse :: Posix_Api_Sockets.inet6_rth_reverse;
 
-inet6_option_next :: (unknown0: *cmsghdr, unknown1: **u8) -> s32 #foreign libc;
+inet6_rth_segments :: Posix_Api_Sockets.inet6_rth_segments;
 
-inet6_option_space :: (unknown0: s32) -> s32 #foreign libc;
+inet6_rth_space :: Posix_Api_Sockets.inet6_rth_space;
 
-inet6_rth_add :: (unknown0: *void, unknown1: *in6_addr) -> s32 #foreign libc;
+inet6_rthdr_add :: Posix_Api_Sockets.inet6_rthdr_add;
 
-inet6_rth_getaddr :: (unknown0: *void, unknown1: s32) -> *in6_addr #foreign libc;
+inet6_rthdr_getaddr :: Posix_Api_Sockets.inet6_rthdr_getaddr;
 
-inet6_rth_init :: (unknown0: *void, unknown1: socklen_t, unknown2: s32, unknown3: s32) -> *void #foreign libc;
+inet6_rthdr_getflags :: Posix_Api_Sockets.inet6_rthdr_getflags;
 
-inet6_rth_reverse :: (unknown0: *void, unknown1: *void) -> s32 #foreign libc;
+inet6_rthdr_init :: Posix_Api_Sockets.inet6_rthdr_init;
 
-inet6_rth_segments :: (unknown0: *void) -> s32 #foreign libc;
+inet6_rthdr_lasthop :: Posix_Api_Sockets.inet6_rthdr_lasthop;
 
-inet6_rth_space :: (unknown0: s32, unknown1: s32) -> socklen_t #foreign libc;
+inet6_rthdr_segments :: Posix_Api_Sockets.inet6_rthdr_segments;
 
-inet6_rthdr_add :: (unknown0: *cmsghdr, unknown1: *in6_addr, unknown2: u32) -> s32 #foreign libc;
+inet6_rthdr_space :: Posix_Api_Sockets.inet6_rthdr_space;
 
-inet6_rthdr_getaddr :: (unknown0: *cmsghdr, unknown1: s32) -> *in6_addr #foreign libc;
+inet_addr :: Posix_Api_Sockets.inet_addr;
 
-inet6_rthdr_getflags :: (unknown0: *cmsghdr, unknown1: s32) -> s32 #foreign libc;
+inet_aton :: Posix_Api_Sockets.inet_aton;
 
-inet6_rthdr_init :: (unknown0: *void, unknown1: s32) -> *cmsghdr #foreign libc;
+inet_lnaof :: Posix_Api_Sockets.inet_lnaof;
 
-inet6_rthdr_lasthop :: (unknown0: *cmsghdr, unknown1: u32) -> s32 #foreign libc;
+inet_makeaddr :: Posix_Api_Sockets.inet_makeaddr;
 
-inet6_rthdr_segments :: (unknown0: *cmsghdr) -> s32 #foreign libc;
+inet_net_ntop :: Posix_Api_Sockets.inet_net_ntop;
 
-inet6_rthdr_space :: (unknown0: s32, unknown1: s32) -> u64 #foreign libc;
+inet_net_pton :: Posix_Api_Sockets.inet_net_pton;
 
-inet_addr :: (unknown0: *u8) -> in_addr_t #foreign libc;
+inet_neta :: Posix_Api_Sockets.inet_neta;
 
-inet_aton :: (unknown0: *u8, unknown1: *in_addr) -> s32 #foreign libc;
+inet_netof :: Posix_Api_Sockets.inet_netof;
 
-inet_lnaof :: (unknown0: in_addr) -> in_addr_t #foreign libc;
+inet_network :: Posix_Api_Sockets.inet_network;
 
-inet_makeaddr :: (unknown0: in_addr_t, unknown1: in_addr_t) -> in_addr #foreign libc;
+inet_nsap_addr :: Posix_Api_Sockets.inet_nsap_addr;
 
-inet_net_ntop :: (unknown0: s32, unknown1: *void, unknown2: s32, unknown3: *u8, unknown4: u64) -> *u8 #foreign libc;
+inet_nsap_ntoa :: Posix_Api_Sockets.inet_nsap_ntoa;
 
-inet_net_pton :: (unknown0: s32, unknown1: *u8, unknown2: *void, unknown3: u64) -> s32 #foreign libc;
+inet_ntoa :: Posix_Api_Sockets.inet_ntoa;
 
-inet_neta :: (unknown0: in_addr_t, unknown1: *u8, unknown2: u64) -> *u8 #foreign libc;
+inet_ntop :: Posix_Api_Sockets.inet_ntop;
 
-inet_netof :: (unknown0: in_addr) -> in_addr_t #foreign libc;
+inet_pton :: Posix_Api_Sockets.inet_pton;
 
-inet_network :: (unknown0: *u8) -> in_addr_t #foreign libc;
+innetgr :: Posix_Api_Sockets.innetgr;
 
-inet_nsap_addr :: (unknown0: *u8, unknown1: *u8, unknown2: s32) -> u32 #foreign libc;
+listen :: Posix_Api_Sockets.listen;
 
-inet_nsap_ntoa :: (unknown0: s32, unknown1: *u8, unknown2: *u8) -> *u8 #foreign libc;
+ntohl :: (netlong: u32) -> u32 #c_call {
+    return (netlong >> 24) | ((netlong >> 8) & 0xff00) | ((netlong << 8) & 0xff0000) | (netlong << 24);
+}
 
-inet_ntoa :: (unknown0: in_addr) -> *u8 #foreign libc;
+ntohs :: (netshort: u16) -> u16 #c_call {
+    return cast(u16) ((netshort >> 8) | (netshort << 8));
+}
 
-inet_ntop :: (unknown0: s32, unknown1: *void, unknown2: *u8, unknown3: socklen_t) -> *u8 #foreign libc;
+recv :: Posix_Api_Sockets.recv;
 
-inet_pton :: (unknown0: s32, unknown1: *u8, unknown2: *void) -> s32 #foreign libc;
+recvfrom :: Posix_Api_Sockets.recvfrom;
 
-innetgr :: (unknown0: *u8, unknown1: *u8, unknown2: *u8, unknown3: *u8) -> s32 #foreign libc;
-
-listen :: (unknown0: s32, unknown1: s32) -> s32 #foreign libc;
-
-ntohl :: (netlong: u32) -> u32 #foreign libc;
-
-ntohs :: (netshort: u16) -> u16 #foreign libc;
-
-recv :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG) -> s64 #foreign libc;
-
-recvfrom :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG, unknown4: *sockaddr, unknown5: *socklen_t) -> s64 #foreign libc;
-
-recvmsg :: (unknown0: s32, unknown1: *msghdr, unknown2: MSG) -> s64 #foreign libc;
+recvmsg :: Posix_Api_Sockets.recvmsg;
 
 select :: Posix_Api_Types.select;
 
-send :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG) -> s64 #foreign libc;
+send :: Posix_Api_Sockets.send;
 
-sendfile :: (unknown0: s32, unknown1: s32, unknown2: s64, unknown3: *s64, unknown4: *sf_hdtr, unknown5: s32) -> s32 #foreign libc;
+sendfile :: Posix_Api_Sockets.sendfile;
 
-sendmsg :: (unknown0: s32, unknown1: *msghdr, unknown2: MSG) -> s64 #foreign libc;
+sendmsg :: Posix_Api_Sockets.sendmsg;
 
-sendto :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG, unknown4: *sockaddr, unknown5: socklen_t) -> s64 #foreign libc;
+sendto :: Posix_Api_Sockets.sendto;
 
-sethostent :: (unknown0: s32) -> void #foreign libc;
+sethostent :: Posix_Api_Sockets.sethostent;
 
-setnetent :: (unknown0: s32) -> void #foreign libc;
+setnetent :: Posix_Api_Sockets.setnetent;
 
-setnetgrent :: (unknown0: *u8) -> void #foreign libc;
+setnetgrent :: Posix_Api_Sockets.setnetgrent;
 
-setprotoent :: (unknown0: s32) -> void #foreign libc;
+setprotoent :: Posix_Api_Sockets.setprotoent;
 
-setrpcent :: (stayopen: s32) -> void #foreign libc;
+setrpcent :: Posix_Api_Sockets.setrpcent;
 
-setservent :: (unknown0: s32) -> void #foreign libc;
+setservent :: Posix_Api_Sockets.setservent;
 
-setsockopt :: (unknown0: s32, unknown1: s32, unknown2: s32, unknown3: *void, unknown4: socklen_t) -> s32 #foreign libc;
+setsockopt :: Posix_Api_Sockets.setsockopt;
 
-shutdown :: (unknown0: s32, unknown1: SHUT) -> s32 #foreign libc;
+shutdown :: Posix_Api_Sockets.shutdown;
 
-sockatmark :: (unknown0: s32) -> s32 #foreign libc;
+sockatmark :: Posix_Api_Sockets.sockatmark;
 
-socket :: (unknown0: s32, unknown1: SOCK, unknown2: IPPROTO) -> s32 #foreign libc;
+socket :: Posix_Api_Sockets.socket;
 
-socketpair :: (unknown0: s32, unknown1: SOCK, unknown2: IPPROTO, unknown3: *[2] s32) -> s32 #foreign libc;
+socketpair :: Posix_Api_Sockets.socketpair;
 
 __DARWIN_IPPORT_RESERVED :: 1024;
 
@@ -1518,3 +1451,5 @@ TH_URG :: 0x20;
 TRY_AGAIN :: 2;
 
 TTCP_CLIENT_SND_WND :: 4096;
+
+using,only(h_errno, in6addr_any, in6addr_linklocal_allnodes, in6addr_linklocal_allrouters, in6addr_loopback, in6addr_nodelocal_allnodes) Posix_Api_Sockets;

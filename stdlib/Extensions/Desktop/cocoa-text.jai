@@ -220,13 +220,28 @@ text_first_rect :: (view: *void, selector: *void, range: Text_Range, actual: *Te
     return argument_result_message(window, "convertRectToScreen:", rect, Objc_Api.NSRect);
 }
 
-get_text_protocol :: (name: *u8) -> *void #foreign objc "objc_getProtocol";
-add_text_protocol :: (class: Objc_Api.Class, protocol: *void) -> s8 #foreign objc "class_addProtocol";
+get_text_protocol :: (name: *u8) -> *void #c_call {
+    return cast(*void) Objc_Api.objc_getProtocol(name);
+}
 
-set_association :: (object: *void, key: *void, value: *void, policy: u64) #foreign objc "objc_setAssociatedObject";
-get_association :: (object: *void, key: *void) -> *void #foreign objc "objc_getAssociatedObject";
+add_text_protocol :: (class: Objc_Api.Class, protocol: *void) -> s8 #c_call {
+    return Objc_Api.class_addProtocol(class, cast(*Objc_Api.Protocol) protocol);
+}
+
+set_association :: (object: *void, key: *void, value: *void, policy: u64) #c_call {
+    Objc_Api.objc_setAssociatedObject(cast(Objc_Api.id) object, key, cast(Objc_Api.id) value, cast(Objc_Api.objc_AssociationPolicy) policy);
+}
+
+get_association :: (object: *void, key: *void) -> *void #c_call {
+    return cast(*void) Objc_Api.objc_getAssociatedObject(cast(Objc_Api.id) object, key);
+}
 
 original_class_key: u64;
-object_set_class :: (object: *void, class: Objc_Api.Class) -> Objc_Api.Class #foreign objc "object_setClass";
 
-object_get_class :: (object: *void) -> Objc_Api.Class #foreign objc "object_getClass";
+object_set_class :: (object: *void, class: Objc_Api.Class) -> Objc_Api.Class #c_call {
+    return Objc_Api.object_setClass(cast(Objc_Api.id) object, class);
+}
+
+object_get_class :: (object: *void) -> Objc_Api.Class #c_call {
+    return Objc_Api.object_getClass(cast(Objc_Api.id) object);
+}

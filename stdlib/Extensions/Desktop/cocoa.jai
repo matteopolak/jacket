@@ -218,5 +218,4 @@ menu_action :: (target: *void, selector: *void, sender: *void) #c_call {
     }
 }
 
-objc :: #library,system "objc"; @native(external)
-desktop_send :: () #foreign objc "objc_msgSend";
+desktop_send :: Objc_Api.objc_msgSend;

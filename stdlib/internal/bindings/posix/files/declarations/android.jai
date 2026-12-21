@@ -861,6 +861,7 @@ unlinkat :: (__dirfd: s32, __path: *u8, __flags: s32) -> s32 #c_call #foreign li
 chdir :: (__path: *u8) -> s32 #c_call #foreign libc;
 fchdir :: (__fd: s32) -> s32 #c_call #foreign libc;
 rmdir :: (__path: *u8) -> s32 #c_call #foreign libc;
+pipe :: (__fds: *[2] s32) -> s32 #c_call #foreign libc;
 chroot :: (__path: *u8) -> s32 #c_call #foreign libc;
 symlink :: (__old_path: *u8, __new_path: *u8) -> s32 #c_call #foreign libc;
 symlinkat :: (__old_path: *u8, __new_dir_fd: s32, __new_path: *u8) -> s32 #c_call #foreign libc;

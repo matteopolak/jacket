@@ -638,6 +638,5 @@ spawn_child :: (handles: Launch_Handles, argv: **u8, envp: **u8, directory: *u8,
 }
 
 #if OS == .MACOS || OS == .IOS {
-    libc :: #library,system "c";
-    c_environment_location :: () -> ***u8 #foreign libc "_NSGetEnviron";
+    c_environment_location :: Posix_Api_System._NSGetEnviron;
 }

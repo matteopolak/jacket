@@ -1,22 +1,23 @@
-// Minimal private Mach synchronization ABI from Apple's public SDK headers:
-// mach/port.h, mach/mach_types.h, mach/mach_time.h, mach/semaphore.h,
-// mach/kern_return.h and mach/sync_policy.h. No public macOS facade is replaced.
-task_t :: u32;
-semaphore_t :: u32;
-kern_return_t :: s32;
+// The Mach semaphores of macOS, from the SDK's generated declarations (mach/semaphore.h, mach/mach_types.h,
+// mach/kern_return.h and mach/sync_policy.h).
 
-mach_timespec_t :: struct {
-    tv_sec: u32;
-    tv_nsec: s32;
-}
-
-SYNC_POLICY_FIFO :: 0;
-KERN_ABORTED :: 14;
-KERN_OPERATION_TIMED_OUT :: 49;
-semaphore_create :: (task: task_t, semaphore: *semaphore_t, policy: s32, value: s32) -> kern_return_t #foreign libc;
-semaphore_destroy :: (task: task_t, semaphore: semaphore_t) -> kern_return_t #foreign libc;
-semaphore_signal :: (semaphore: semaphore_t) -> kern_return_t #foreign libc;
-semaphore_wait :: (semaphore: semaphore_t) -> kern_return_t #foreign libc;
-semaphore_timedwait :: (semaphore: semaphore_t, interval: mach_timespec_t) -> kern_return_t #foreign libc;
 #scope_file
-libc :: #system_library "libc"; @native(external)
+Types :: #import "internal/bindings/posix/types";
+Mach :: #import "internal/bindings/posix/mach";
+Threads :: #import "internal/bindings/posix/threads";
+
+#scope_export
+task_t :: Types.task_t;
+semaphore_t :: Types.semaphore_t;
+kern_return_t :: Types.kern_return_t;
+mach_timespec_t :: Types.mach_timespec_t;
+
+SYNC_POLICY_FIFO :: Mach.SYNC_POLICY_FIFO;
+KERN_ABORTED :: Types.KERN_ABORTED;
+KERN_OPERATION_TIMED_OUT :: Types.KERN_OPERATION_TIMED_OUT;
+
+semaphore_create :: Mach.semaphore_create;
+semaphore_destroy :: Mach.semaphore_destroy;
+semaphore_signal :: Threads.semaphore_signal;
+semaphore_wait :: Threads.semaphore_wait;
+semaphore_timedwait :: Threads.semaphore_timedwait;
