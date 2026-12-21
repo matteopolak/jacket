@@ -1823,11 +1823,12 @@ is_tight :: inline (f: *Formatter, i: int) -> bool {
     return f.tokens[i].ws_start == f.tokens[i].start;
 }
 
-// `cast(T)` and `cast,no_check(T)`: the parenthesized type is not an operand.
+// `cast(T)` and `cast,no_check(T)`: the parenthesized type is not an operand. The flags' commas
+// count however the source spaced them (`cast, no_check(T)`), since the output writes them tight.
 is_cast_paren :: (f: *Formatter, i: int) -> bool {
     p := f.prev_sig;
     while !is_ident(f, p, "cast") {
-        if p < 2 || f.tokens[p].kind != .IDENT || !is_punct(f, p - 1, ",") || !is_tight(f, p) || !is_tight(f, p - 1) return false;
+        if p < 2 || f.tokens[p].kind != .IDENT || !is_punct(f, p - 1, ",") || !is_flag_comma(f, p - 1) return false;
         p -= 2;
     }
 

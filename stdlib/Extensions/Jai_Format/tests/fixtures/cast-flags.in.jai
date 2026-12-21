@@ -1,0 +1,9 @@
+// A space after the comma of a cast's flags does not change what the cast is.
+main :: () {
+    a := cast, no_check(u64) (1 << sq);
+    b := cast, trunc, no_check(u8) (v >> 8);
+    c :: cast, no_check(HRESULT) -2147467260;
+    d := cast,no_check(T) - 1;
+    e := cast(u8) (x & 1);
+    f := cast(T) - 1;
+}
