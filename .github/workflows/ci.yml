@@ -1881,7 +1881,9 @@ jobs:
           python3 -m pip install ruff==0.14.14
           cargo fetch --locked
       - name: X11 clients, the Jai runtime and the relocated package
+        # A failed first check must stop the step: its last output line is the receipt the second one reads.
         run: |
+          set -o pipefail
           mkdir -p "$CARGO_TARGET_DIR"
           xvfb-run -a python3 tools/portable/check_portable_clipboard.py --linux-runtime | tee "$CARGO_TARGET_DIR/runtime.log"
           xvfb-run -a python3 tools/portable/check_clipboard_linux_package.py --verification-receipt "$(tail -n 1 "$CARGO_TARGET_DIR/runtime.log")" --output "$CARGO_TARGET_DIR/package"
