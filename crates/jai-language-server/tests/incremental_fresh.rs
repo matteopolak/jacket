@@ -879,3 +879,32 @@ fn a_renamed_declaration_leaves_the_notes_it_read_with_the_definitions() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `tests/lsp/audit/child-output-modify`, seed 1:
+/// a procedure written over by a struct, and a constant added, leave `#assert` failures that a
+/// fresh server does not report.
+#[test]
+fn a_procedure_written_over_by_a_struct_leaves_no_assert_failures_after_a_constant() {
+    let difference = replay_with(
+        "tests/lsp/audit/child-output-modify/input.jai",
+        vec![
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (0, 0),
+                    (3, 0),
+                    "predicate :: struct {\n    left: s64;\n    right: s64;\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((11, 0), (11, 0), "zz_33_1 :: 2;\n")],
+            }),
+            step(Op::Observe),
+        ],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}

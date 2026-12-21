@@ -67,6 +67,8 @@ Not per owner: `sketch_types` and `sketch_tried` (cleared when each sketch ends)
 
 To convert a family, add the accessor, route the writer through it, retract it in `IdeFacts::retract`, add it to `ide::verify`, and compare digests of the examples and regressions before and after (`ide_facts_golden::sweep` with `JAIC_DIGEST_DIR`).
 
+The body of an instance a sketch made (stand-in types) records its lookups under its own `Body`; when an edit touches a name it looked up, it counts as the sketch looking it up (`Owner::Sketch`), which is made again with its procedure, and the body is not checked as a real one.
+
 `tried_instances` holds every instance of a polymorphic procedure an owner asked for, chosen or not: overload resolution makes one for each candidate it tries. When an owner is checked again, the instances only it asked for are taken back with the instances it selected, so a call that tries a candidate leaves one instance, as a fresh check does. A polymorphic procedure keeps its sketch unless an instance was checked to the end or the macro was expanded (`Compiler::ide_instantiated`), whichever way the instance came to be.
 
 ## Replacing one body

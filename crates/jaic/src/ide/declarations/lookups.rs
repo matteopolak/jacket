@@ -77,6 +77,18 @@ impl Compiler {
             }
 
             for owner in facts.lookups.owners_of(&(from, looked)) {
+                // The body of an instance a sketch made (with stand-in types) is not one a fresh
+                // check makes: what looked the name up is the sketch, which is made again with
+                // its procedure.
+                let owner = match owner {
+                    Owner::Body(made) => facts
+                        .sketched
+                        .iter()
+                        .find(|(_, range)| range.contains(&(made.0 as usize)))
+                        .map_or(owner, |(&origin, _)| Owner::Sketch(origin)),
+                    other => other,
+                };
+
                 if !found.contains(&owner) {
                     found.push(owner);
                 }
