@@ -8,7 +8,7 @@
 
 wchar_t :: s32;
 libX11 :: #library,system "X11";
-glx :: #library,system "GLX";
+glx :: #library,system "GLX"; @native(external)
 
 #scope_export
 

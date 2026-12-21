@@ -769,7 +769,7 @@ MODULES :: Module.[
             .{ name = "ScreenOfDisplay", parameters = .["", "s32"] },
             .{ name = "XDestroyImage", parameters = .["*XImage"] },
         ],
-        preamble = "#import \"POSIX\";\nwchar_t :: s32;\nlibX11 :: #library,system \"X11\";\nglx :: #library,system \"GLX\";",
+        preamble = "#import \"POSIX\";\nwchar_t :: s32;\nlibX11 :: #library,system \"X11\";\nglx :: #library,system \"GLX\"; @native(external)",
     },
     .{
         name = "POSIX_macos",
