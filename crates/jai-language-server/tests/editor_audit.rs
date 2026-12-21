@@ -122,7 +122,7 @@ fn sketching_does_not_retry_unrelated_failed_bodies_after_compile_time_progress(
     c.ide_sketch_polymorphs();
     let ide = c.ed.facts().unwrap();
 
-    assert!(ide.refs.len() > ide.sketch_from.as_ref().unwrap().refs);
+    assert!(ide.refs.len() > ide.sketch_runs.first().unwrap().from.refs);
     assert_eq!(
         ide.expansion_count(),
         2,

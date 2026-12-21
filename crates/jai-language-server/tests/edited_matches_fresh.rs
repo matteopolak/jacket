@@ -152,3 +152,20 @@ main :: () {
 ",
     );
 }
+
+/// What a sketch of a polymorphic procedure recorded stays apart from what the program's own
+/// check records afterwards: the instances' parameters are not taken for a sketch's.
+#[test]
+fn the_instances_of_a_polymorphic_procedure_are_not_sketches_after_an_edit() {
+    assert_same(
+        "count_of :: (tags: [$N] string) -> int {
+    return N;
+}
+
+main :: () {
+    a := count_of(.[\"a\", \"b\"]);
+    b := count_of(.[\"a\", \"b\", \"c\"]);
+}
+",
+    );
+}

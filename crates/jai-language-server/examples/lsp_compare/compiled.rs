@@ -140,7 +140,10 @@ pub(crate) fn compile(options: Options, path: &Path, text: &str) -> Result<Compi
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80)
             && !s.as_bytes()[0].is_ascii_digit()
     };
-    let limit = ide.sketch_from.as_ref().map_or(ide.refs.len(), |m| m.refs);
+    let limit = ide
+        .sketch_runs
+        .first()
+        .map_or(ide.refs.len(), |run| run.from.refs);
     let mut refs: Vec<Ref> = Vec::new();
 
     for r in &ide.refs[..limit] {

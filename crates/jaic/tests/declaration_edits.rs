@@ -490,10 +490,8 @@ fn the_references_of_a_sketch_stay_marked_when_a_declaration_before_them_is_repl
         .unwrap();
 
     let facts = program.compiler.ed.facts().unwrap();
-    let (from, to) = (
-        facts.sketch_from.unwrap().refs,
-        facts.sketch_to.unwrap().refs,
-    );
+    let run = facts.sketch_runs.first().unwrap();
+    let (from, to) = (run.from.refs, run.to.unwrap().refs);
 
     assert!(from < to, "the sketch recorded nothing");
 

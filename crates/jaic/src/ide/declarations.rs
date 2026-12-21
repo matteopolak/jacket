@@ -559,7 +559,7 @@ impl Compiler {
             && self
                 .ed
                 .facts()
-                .is_some_and(|facts| facts.sketch_to.is_some())
+                .is_some_and(|facts| !facts.sketch_runs.is_empty())
         {
             self.ide_sketch_polymorphs_from(procs_before);
         }

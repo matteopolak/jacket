@@ -48,6 +48,7 @@ pub(crate) use self::editor::StmtRecovery;
 pub use self::facts::{
     CompileTimeReach, IdeCall, IdeCast, IdeExprFact, IdeFacts, IdeFieldSite, IdeHover, IdeKind,
     IdeLayout, IdeName, IdeOperatorHome, IdeReceiver, IdeRef, IdeRoot, IdeWhat, SketchMark,
+    SketchRun,
 };
 pub(crate) use self::member_notes::for_header_types;
 pub use self::owned::{Contributions, OwnedLog, Owner};

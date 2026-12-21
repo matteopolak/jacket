@@ -18,7 +18,7 @@
 //! (a different count of references, entities or procedures, or a sketch beginning) drops them
 //! all.
 //!
-//! All of them leave out what sketches recorded (`IdeFacts::sketch_from` to `sketch_to`): those
+//! All of them leave out what sketches recorded (`IdeFacts::sketch_runs`): those
 //! references, entities and procedures have stand-in types, which say nothing about the
 //! program. This is the one place that rule is applied to these lookups.
 use std::ops::{Deref, Range};
@@ -217,31 +217,43 @@ impl Wanted {
     }
 }
 
-/// What sketches recorded: the references, entities and procedures from `from` up to `to`.
-#[derive(Clone, Copy)]
-struct Sketched {
-    from: SketchMark,
-    to: SketchMark,
-}
+/// What sketches recorded: the references, entities and procedures of each run.
+#[derive(Clone)]
+struct Sketched(Vec<(SketchMark, SketchMark)>);
 
 impl Sketched {
     /// The references of `refs` no sketch recorded.
     fn refs<'a, T>(&self, refs: &'a [T]) -> impl Iterator<Item = &'a T> + use<'a, T> {
-        let (from, to) = (self.from.refs.min(refs.len()), self.to.refs.min(refs.len()));
+        let mut from = 0;
+        let mut kept: Vec<&'a [T]> = Vec::new();
 
-        refs[..from].iter().chain(&refs[to.max(from)..])
+        for (start, end) in &self.0 {
+            let (start, end) = (start.refs.min(refs.len()), end.refs.min(refs.len()));
+
+            kept.push(&refs[from.min(start)..start]);
+            from = from.max(end);
+        }
+
+        kept.push(&refs[from.min(refs.len())..]);
+        kept.into_iter().flatten()
     }
 
     fn holds_ref(&self, at: usize) -> bool {
-        (self.from.refs..self.to.refs).contains(&at)
+        self.0
+            .iter()
+            .any(|(from, to)| (from.refs..to.refs).contains(&at))
     }
 
     fn holds_entity(&self, id: EntityId) -> bool {
-        (self.from.entities..self.to.entities).contains(&(id.0 as usize))
+        self.0
+            .iter()
+            .any(|(from, to)| (from.entities..to.entities).contains(&(id.0 as usize)))
     }
 
     fn holds_proc(&self, id: ProcId) -> bool {
-        (self.from.procs..self.to.procs).contains(&(id.0 as usize))
+        self.0
+            .iter()
+            .any(|(from, to)| (from.procs..to.procs).contains(&(id.0 as usize)))
     }
 }
 
@@ -263,20 +275,19 @@ impl Compiler {
             refs: ide.refs.len(),
             entities: self.ns.entities.len(),
             procs: self.pr.procs.len(),
-            sketched: ide.sketch_from.is_some(),
+            sketched: !ide.sketch_runs.is_empty(),
         };
         let end = SketchMark {
             refs: key.refs,
             entities: key.entities,
             procs: key.procs,
         };
-        let mark = Sketched {
-            from: ide.sketch_from.unwrap_or(end),
-            to: ide
-                .sketch_to
-                .filter(|_| ide.sketch_from.is_some())
-                .unwrap_or(end),
-        };
+        let mark = Sketched(
+            ide.sketch_runs
+                .iter()
+                .map(|run| (run.from, run.to.unwrap_or(end)))
+                .collect(),
+        );
 
         Some((key, mark))
     }
@@ -415,11 +426,11 @@ impl Compiler {
 
         sections
             .idents
-            .get_or_init(|| self.ide_idents(&sections, mark))
+            .get_or_init(|| self.ide_idents(&sections, &mark))
             .get(&span)
     }
 
-    fn ide_idents(&self, sections: &Sections, mark: Sketched) -> Map<Span, EntityId> {
+    fn ide_idents(&self, sections: &Sections, mark: &Sketched) -> Map<Span, EntityId> {
         let mut seen: HashSet<(Span, EntityId)> = HashSet::default();
         let mut pairs: Vec<(Span, EntityId)> = Vec::new();
 
@@ -438,7 +449,7 @@ impl Compiler {
     fn ide_doc_refs<'a>(
         &'a self,
         sections: &'a Sections,
-        mark: Sketched,
+        mark: &Sketched,
     ) -> impl Iterator<Item = (usize, &'a IdeRef)> {
         self.ed.facts().into_iter().flat_map(move |ide| {
             ide.refs
@@ -457,11 +468,11 @@ impl Compiler {
 
         sections
             .locals
-            .get_or_init(|| self.ide_locals(&sections, mark))
+            .get_or_init(|| self.ide_locals(&sections, &mark))
             .get(&span)
     }
 
-    fn ide_locals(&self, sections: &Sections, mark: Sketched) -> Map<Span, EntityId> {
+    fn ide_locals(&self, sections: &Sections, mark: &Sketched) -> Map<Span, EntityId> {
         let mut wanted = Wanted::default();
 
         Map::grouped(
@@ -488,7 +499,7 @@ impl Compiler {
 
         sections
             .headers
-            .get_or_init(|| self.ide_doc_procs(&sections, mark, |p| Some(p.lit.header.span)))
+            .get_or_init(|| self.ide_doc_procs(&sections, &mark, |p| Some(p.lit.header.span)))
             .get(&span)
     }
 
@@ -497,7 +508,7 @@ impl Compiler {
     fn ide_doc_procs(
         &self,
         sections: &Sections,
-        mark: Sketched,
+        mark: &Sketched,
         at: impl Fn(&ProcInfo) -> Option<Span>,
     ) -> Map<Span, ProcId> {
         let mut wanted = Wanted::default();
@@ -550,10 +561,10 @@ impl Compiler {
         let uses = index.uses.clone();
 
         drop(index);
-        self.ide_uses_in(&uses, mark, proc)
+        self.ide_uses_in(&uses, &mark, proc)
     }
 
-    fn ide_uses_in(&self, uses: &Uses, mark: Sketched, proc: ProcId) -> Vec<Span> {
+    fn ide_uses_in(&self, uses: &Uses, mark: &Sketched, proc: ProcId) -> Vec<Span> {
         let Some(ide) = self.ed.facts() else {
             return Vec::new();
         };
@@ -587,11 +598,11 @@ impl Compiler {
 
         sections
             .named
-            .get_or_init(|| self.ide_named(&sections, mark))
+            .get_or_init(|| self.ide_named(&sections, &mark))
             .get(&span)
     }
 
-    fn ide_named(&self, sections: &Sections, mark: Sketched) -> Map<Span, ProcId> {
+    fn ide_named(&self, sections: &Sections, mark: &Sketched) -> Map<Span, ProcId> {
         let mut pairs = self.ide_proc_names(self.ide_doc_refs(sections, mark).map(|(_, r)| r));
         let mut seen = HashSet::default();
 
@@ -608,7 +619,7 @@ impl Compiler {
         };
         let procs = sections
             .bodies
-            .get_or_init(|| self.ide_doc_procs(&sections, mark, |p| Some(p.lit.body()?.span)))
+            .get_or_init(|| self.ide_doc_procs(&sections, &mark, |p| Some(p.lit.body()?.span)))
             .get(&body);
         let mut done = false;
 
@@ -649,7 +660,7 @@ impl Compiler {
         let (sections, mark) = self.ide_sections(body.file)?;
         let procs = sections
             .bodies
-            .get_or_init(|| self.ide_doc_procs(&sections, mark, |p| Some(p.lit.body()?.span)))
+            .get_or_init(|| self.ide_doc_procs(&sections, &mark, |p| Some(p.lit.body()?.span)))
             .get(&body);
 
         self.failure_inside(&procs, body)
@@ -700,17 +711,17 @@ impl Compiler {
 
             assert!(
                 kept.files == fresh.files
-                    && same(&kept.idents, || self.ide_idents(&fresh, mark))
-                    && same(&kept.locals, || self.ide_locals(&fresh, mark)),
+                    && same(&kept.idents, || self.ide_idents(&fresh, &mark))
+                    && same(&kept.locals, || self.ide_locals(&fresh, &mark)),
                 "the span index kept names or locals of {doc:?} that changed"
             );
             assert!(
-                same(&kept.named, || self.ide_named(&fresh, mark))
+                same(&kept.named, || self.ide_named(&fresh, &mark))
                     && same(&kept.headers, || {
-                        self.ide_doc_procs(&fresh, mark, |p| Some(p.lit.header.span))
+                        self.ide_doc_procs(&fresh, &mark, |p| Some(p.lit.header.span))
                     })
                     && same(&kept.bodies, || {
-                        self.ide_doc_procs(&fresh, mark, |p| Some(p.lit.body()?.span))
+                        self.ide_doc_procs(&fresh, &mark, |p| Some(p.lit.body()?.span))
                     }),
                 "the span index kept procedures of {doc:?} that changed"
             );
@@ -720,8 +731,8 @@ impl Compiler {
             let all = Uses::default();
 
             for id in self.pr.ids() {
-                let mut kept = self.ide_uses_in(&index.uses, mark, id);
-                let mut built = self.ide_uses_in(&all, mark, id);
+                let mut kept = self.ide_uses_in(&index.uses, &mark, id);
+                let mut built = self.ide_uses_in(&all, &mark, id);
 
                 kept.sort_unstable();
                 built.sort_unstable();

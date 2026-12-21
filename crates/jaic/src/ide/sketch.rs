@@ -39,10 +39,13 @@ impl Compiler {
             return;
         };
 
-        ide.sketch_from.get_or_insert(crate::ide::SketchMark {
-            refs: ide.refs.len(),
-            entities,
-            procs,
+        ide.sketch_runs.push(crate::ide::SketchRun {
+            from: crate::ide::SketchMark {
+                refs: ide.refs.len(),
+                entities,
+                procs,
+            },
+            to: None,
         });
         // Nor do the lint-only facts (expression types, casts, uses) get the stand-ins.
         let lint = std::mem::replace(&mut ide.lint, false);
@@ -93,11 +96,14 @@ impl Compiler {
         let (entities, procs) = (self.ns.entities.len(), self.pr.procs.len());
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.sketch_to = Some(crate::ide::SketchMark {
-                refs: ide.refs.len(),
-                entities,
-                procs,
-            });
+            if let Some(run) = ide.sketch_runs.last_mut() {
+                run.to = Some(crate::ide::SketchMark {
+                    refs: ide.refs.len(),
+                    entities,
+                    procs,
+                });
+            }
+
             ide.lint = lint;
             ide.sketching = false;
             ide.sketch_types.clear();

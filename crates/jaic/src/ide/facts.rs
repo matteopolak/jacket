@@ -33,6 +33,20 @@ pub struct SketchMark {
     pub procs: usize,
 }
 
+/// One run of sketches: where it began and, once it has ended, where.
+#[derive(Clone, Copy, Debug)]
+pub struct SketchRun {
+    pub from: SketchMark,
+    pub to: Option<SketchMark>,
+}
+
+impl SketchRun {
+    /// The positions of `refs` the run recorded, given the log's length now.
+    pub fn refs(&self, len: usize) -> std::ops::Range<usize> {
+        self.from.refs..self.to.map_or(len, |to| to.refs)
+    }
+}
+
 /// Which sources an analysis records facts for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IdeRoot {
@@ -162,12 +176,11 @@ pub struct IdeFacts {
     pub(crate) type_names: Contributions<Span, EntityId>,
     /// Procedure type parameter names already recorded.
     pub(crate) param_names: OwnedSet<Span>,
-    /// Where `ide_sketch_polymorphs` began: the refs, entities and procedures from there on
-    /// come from sketches with stand-in types, which lints skip.
-    pub sketch_from: Option<SketchMark>,
-    /// Where the sketches ended, once they have: what a body checked again records afterwards
-    /// (see `Compiler::ide_replace_body`) comes after it and is not a sketch's.
-    pub sketch_to: Option<SketchMark>,
+    /// What sketches recorded, in the order they ran: the refs, entities and procedures of each
+    /// run come from sketches with stand-in types, which lints skip. What a body checked again
+    /// records after a run (see `Compiler::ide_replace_body`) is not a sketch's, and a later
+    /// sketch (of what an edit declared) starts a run of its own after it.
+    pub sketch_runs: Vec<SketchRun>,
     /// The procedures each sketch made (the stand-in instance and what it reached), by the
     /// polymorphic procedure sketched: their bodies' facts go when an edit makes the procedure
     /// called.
@@ -947,9 +960,10 @@ impl IdeFacts {
 
         // The sketches' references stay where they are among the others: what went in front of
         // them moves their marks.
-        for mark in [&mut self.sketch_from, &mut self.sketch_to]
-            .into_iter()
-            .flatten()
+        for mark in self
+            .sketch_runs
+            .iter_mut()
+            .flat_map(|run| std::iter::once(&mut run.from).chain(run.to.as_mut()))
         {
             mark.refs -= dropped.partition_point(|&i| i < mark.refs);
         }
@@ -1039,9 +1053,10 @@ impl IdeFacts {
 
         if self.refs.has(owner) {
             // The sketches' references stay where they are among the others.
-            for mark in [&mut self.sketch_from, &mut self.sketch_to]
-                .into_iter()
-                .flatten()
+            for mark in self
+                .sketch_runs
+                .iter_mut()
+                .flat_map(|run| std::iter::once(&mut run.from).chain(run.to.as_mut()))
             {
                 mark.refs -= self.refs.count_before(owner, mark.refs);
             }
@@ -1214,11 +1229,9 @@ impl IdeFacts {
 
     /// Whether `r` (one of `refs`) was recorded by a sketch, with stand-in types.
     pub fn sketched(&self, r: &IdeRef) -> bool {
-        self.sketch_from.as_ref().is_some_and(|from| {
-            let to = self.sketch_to.map_or(self.refs.len(), |to| to.refs);
-
+        self.sketch_runs.iter().any(|run| {
             self.refs
-                .get(from.refs..to)
+                .get(run.refs(self.refs.len()))
                 .is_some_and(|tail| tail.as_ptr_range().contains(&std::ptr::from_ref(r)))
         })
     }
