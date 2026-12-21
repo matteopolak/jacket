@@ -6,7 +6,7 @@
 #
 # | Job | Runs |
 # | --- | --- |
-# | `sanitizer` (`address`, `thread`) | `cargo test -Zbuild-std --target x86_64-unknown-linux-gnu` for `jaic`, `jaic-syntax`, `jai-language-server`, `jailint` and `jacket-config` with `RUSTFLAGS=-Zsanitizer=...`. `-Zbuild-std` instruments the standard library too. |
+# | `sanitizer` (`address`, `thread`) | `cargo test -Zbuild-std --target x86_64-unknown-linux-gnu` for `jaic`, `jaic-syntax`, `jailint`, `jacket-config` and `jai-language-server` with `RUSTFLAGS=-Zsanitizer=...`. `-Zbuild-std` instruments the standard library too. The language server's integration tests run through `tools/ci/test_in_shards.py`, as several processes of at most 150 tests, because the binary's memory grows with every test under ThreadSanitizer. |
 # | `sanitizer` (`address` only, second step) | the same for `jaic-cli --test native`; the built programs themselves are not sanitized |
 # | `miri` | `tools/ci/run_miri.py`: `cargo miri nextest run --profile miri --lib` on every library test of `jaic`, `jaic-syntax`, `jai-language-server`, `jailint` and `jacket-config` (the crates the sanitizer jobs test) except those its `SKIP` table names |
 #
@@ -115,10 +115,17 @@ jobs:
       # native-libs stays off: the window, audio and display libraries are for programs that open
       # windows, and none of the tests below does.
       # Threads and the interpreter are what a sanitizer is for.
-      - name: Test the compiler, interpreter and language server
+      - name: Test the compiler, interpreter and syntax
         run: |
           cargo test --no-fail-fast -Zbuild-std --target x86_64-unknown-linux-gnu --locked -j 2 \
-            -p jaic -p jaic-syntax -p jai-language-server -p jailint -p jacket-config -- --test-threads 2
+            -p jaic -p jaic-syntax -p jailint -p jacket-config -- --test-threads 2
+      # The language server's integration binary holds over a thousand tests that each start a
+      # server. In one process ThreadSanitizer's memory grows by about 25 MB a test and the runner
+      # ends the job near the last ones, so the binary runs as several processes of at most 150 tests.
+      - name: Test the language server
+        run: |
+          python3 tools/ci/test_in_shards.py --package jai-language-server --test integration --size 150 -- \
+            --no-fail-fast -Zbuild-std --target x86_64-unknown-linux-gnu --locked -j 2 -- --test-threads 2
       # The native-code tests drive the instrumented jaic through LLVM (the FFI glue and the
       # linker steps) and run the executables it builds; the executables themselves are not
       # sanitized (`jaic -sanitize` does that, in ci.yml). Under AddressSanitizer only.
