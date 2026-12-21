@@ -1,5 +1,5 @@
 // Makes Windows ICO files from pictures: `create_ico_file` from pixels, or
-// `create_ico_file_from_bitmap_filename` from an image file. Each icon holds five sizes, 256 down to 16.
+// `create_ico_file_from_bitmap_filename` from an image file. Each icon holds five square sizes: 256, 128, 48, 32 and 16 pixels.
 // Free the returned `string` with `Basic.free`. On error the procedures log and return an empty string.
 //
 // Native targets decode files with stb, including native-only formats such as uncompressed TGA. Wasm uses

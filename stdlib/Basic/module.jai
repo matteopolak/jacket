@@ -26,7 +26,7 @@
     VISUALIZE_MEMORY_DEBUGGER := true,
     // Overwrites temporary storage when it is reset, to expose stale pointers.
     TEMP_ALLOCATOR_OVERWRITE_MEMORY := false,
-    // Fills temporary storage with a recognizable byte when it is freed. It does what `TEMP_ALLOCATOR_OVERWRITE_MEMORY` does.
+    // Fills temporary storage with a recognizable byte (`0xda`) when it is freed. It has the same effect as `TEMP_ALLOCATOR_OVERWRITE_MEMORY`: either one turns the fill on.
     TEMP_ALLOCATOR_POISON_FREED_MEMORY := false
 ) {
     #scope_file
@@ -44,7 +44,7 @@
 #load "visualization-api.jai";
 
 // The report builder and the memory viewer are only parsed when the memory
-// debugger is on: they are about a quarter of Basic's source.
+// debugger is on.
 #if MEMORY_DEBUGGER {
     #load "leak-builder.jai";
     #load "visualization-events.jai";

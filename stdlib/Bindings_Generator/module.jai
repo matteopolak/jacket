@@ -36,7 +36,7 @@
 // ## Changing it
 //
 // - A new default OS/CPU pair goes in `default_target_triple` (`stdlib/internal/target-triple/module.jai`).
-// - Do not read `OS`, `CPU` or `size_of(*void)` to learn about the target; use `clang_getTranslationUnitTargetInfo` (`gm_pointer_size` in `generator-special-construction.jai`).
+// - Do not read `OS`, `CPU` or `size_of(*void)` to learn about the target; use `clang_getTranslationUnitTargetInfo` (`gm_pointer_size` in `stdlib/internal/developer-tools/generator-special-construction.jai`).
 // - The native vtable metadata (`generator-vtable-abi.jai`) is only produced for 8-byte pointers on Itanium and MSVC triples; other targets get no vtable metadata.
 //
 // Tests: `stdlib/Bindings_Generator/tests/targets`.
@@ -51,24 +51,24 @@
 // - A record holds its base as `#as using,except(vtable) <base>: Base;` with `#overlay (<base>) vtable: *Record_VTable;`, so a derived pointer converts to a base pointer and the base's wrappers accept it.
 // - If the record's own fields start inside the base's tail padding, the base cannot be embedded (`gm_can_embed_parent`); the record repeats the base's fields and gets its own copy of each inherited wrapper.
 // - Only added slots get wrappers (`<Record>_<method>`). `print_struct_vtable` writes the table, the wrappers and `vtable(obj)`.
-// - An ancestor the output leaves out, such as the `IUnknown` that a COM interface's header takes from `unknwn.h`, has no wrappers in the file, so every record below it gets that ancestor's wrappers under the ancestor's name: `IUnknown_Release(device)` works with only `d3d11` imported (`generator-vtable-omitted-parent.jai`).
+// - An ancestor the output leaves out, such as the `IUnknown` that a COM interface's header takes from `unknwn.h`, has no wrappers in the file, so every record below it gets that ancestor's wrappers under the ancestor's name: `IUnknown_Release(device)` works with only `d3d11` imported (`stdlib/Bindings_Generator/tests/generator-vtable-omitted-parent.jai`).
 //
-// Supported signatures are scalars, pointers and small trivial records (up to 32 bytes, alignment at most eight; `generator-vtable-abi.jai`). Refused: unions, bitfields, packed or polymorphic record values, records with a user-provided constructor, copy or move constructor or destructor, extended floats, variadic methods, multiple inheritance and virtual bases. Destructors keep two opaque slots on Itanium and one on MSVC and are never callable. A record-returning slot keeps its natural signature on every target. MSVC returns every class or struct from an instance method through a hidden pointer after `this`, on x64 and arm64, whatever its size or shape (clang's IR for both shows `sret` after `this` for 4, 8, 16 and 24 byte records and float and double HFAs), and `#cpp_method` supplies that pointer itself.
+// Supported signatures are scalars, pointers and small trivial records (alignment at most eight; `stdlib/internal/developer-tools/generator-vtable-abi.jai`). Refused: unions, bitfields, packed or polymorphic record values, records with a user-provided constructor, copy or move constructor or destructor, extended floats, variadic methods, multiple inheritance and virtual bases. Destructors keep two opaque slots on Itanium and one on MSVC and are never callable. A record-returning slot keeps its natural signature on every target. MSVC returns every class or struct from an instance method through a hidden pointer after `this`, on x64 and arm64, whatever its size or shape, and `#cpp_method` supplies that pointer itself.
 //
 // What is verified:
 //
 // - Generated text for a Windows target, on any host: `stdlib/Bindings_Generator/tests/generator-windows-vtable-slots.jai` (natural signatures, no hidden parameter, a constructor-bearing record refused).
-// - Runtime dispatch of 4, 8, 16 and 24 byte records and float and double HFAs, on the host running the checker. CI runs it on `windows-native` for x64 whenever that job runs and for arm64 in the full tier (`tools/ci/ci_changes.py`). Nothing here has run it on arm64 Windows by hand.
+// - Runtime dispatch of 4, 8, 16 and 24 byte records and float and double HFAs, on the host running the checker. CI runs it in the `programs` leg of the `windows-native` job on each Windows CPU of the tier (`windows_native_matrix` in `tools/ci/ci_changes.py`).
 //
 // The target triple and the module's `TARGET_OS` must agree.
 //
 // ## Changing the generator
 //
-// Change metadata construction and its tests together. Declarations come from the constructed table, and optional helpers call the same slots. Whether pure virtual methods get `virtual_` foreign declarations is decided in `binding_prints_virtual_function`. Add native C++ fixtures under `stdlib/Bindings_Generator/tests/driven/` that call the generated slots, not only check the text.
+// Change metadata construction and its tests together. Declarations come from the constructed table, and optional helpers call the same slots. Methods flagged `.VIRTUAL` get `virtual_`-prefixed foreign labels in `stdlib/internal/developer-tools/binding-declaration-emission.jai`. Add native C++ fixtures under `stdlib/Bindings_Generator/tests/driven/` that call the generated slots, not only check the text.
 //
 // ## Running the checker
 //
-// The checker uses `JAIC`, `DEVELOPER_TOOLS_LLVM_PREFIX` (or `LLVM_PREFIX`) and `JACKET_OUTPUT_DIR`; use a release `JAIC` on macOS. It needs libclang and the checkout's binding helpers (`tools/developer_checks/build_generator_platform.py`, `build_developer_bindings.py`). On Windows it builds an import archive with `llvm-readobj` and `llvm-dlltool`.
+// The checker uses `JAIC` (default: the release build in the cargo target directory, else the debug build), `DEVELOPER_TOOLS_LLVM_PREFIX` (else the LLVM that `toolkit.llvm` finds) and `JACKET_OUTPUT_DIR`. It needs libclang and the checkout's binding helpers (`tools/developer_checks/build_generator_platform.py`, `build_developer_bindings.py`). On Windows it builds an import archive with `llvm-readobj` and `llvm-dlltool`.
 //
 // ```text
 // python3 tools/developer_checks/check_developer_tools.py ManifestChecks.test_check_developer_vtables

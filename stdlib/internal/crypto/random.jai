@@ -1,14 +1,14 @@
 // Fills a buffer from the operating system's secure random generator.
 //
-// `stdlib/internal/crypto/random.jai` is the private source of operating-system random bytes for the Postgres client, WebSocket and UUID modules. Internal sources can only be imported from inside `stdlib/`, so public modules re-export what they need; `random_bytes` in System is the public form. Hashes, HMAC, HKDF and PBKDF2 are in Digest.
+// This file is the private source of operating-system random bytes for the Postgres client, WebSocket and UUID modules. Internal sources can only be imported from inside `stdlib/`; `random_bytes` in `Extensions/System` is the public form. Hashes, HMAC, HKDF and PBKDF2 are in `Extensions/Digest`.
 //
 // ## What it offers
 //
-// `random_bytes(out: [] u8) -> bool` calls `getentropy` on macOS and Linux (at most 256 bytes per call), or `BCryptGenRandom` with the system-preferred RNG on Windows. It returns false on failure. Never fall back to a weaker source.
+// `random_bytes(out: [] u8) -> bool` fills `out` by calling `getentropy` on macOS, Linux and other POSIX hosts (256 bytes at a time, as `getentropy` allows), `BCryptGenRandom` with the system-preferred RNG on Windows (in chunks of at most 256 MiB), or `arc4random_buf` on iOS, which has no `getentropy` declaration and cannot fail. It returns false when a call fails. It never falls back to a weaker source.
 //
 // ## What it relies on
 //
-// `Basic`, and libc (`getentropy`) or `bcrypt` on Windows.
+// `internal/libc` (`getentropy`), the generated Windows crypto declarations (`BCryptGenRandom`) on Windows, and the generated POSIX stdlib declarations (`arc4random_buf`) on iOS.
 //
 // ## Tests
 //

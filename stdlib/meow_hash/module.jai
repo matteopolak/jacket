@@ -5,9 +5,8 @@
 // CPUs with AES-NI have it.
 //
 // Input needs no alignment or padding, and the hash never reads outside the bytes it is given: one-shot hashing reads
-// `Len` bytes, streaming updates read each chunk's `Len` bytes, and `MeowAbsorbBlocks` needs `BlockCount * 256` readable
-// bytes. Null is valid for zero-length input. Seeds and non-null stored-state outputs still need 128 bytes. `MeowMaskLen`
-// and `MeowShiftAdjust` stay mutable; a mask that selects a byte outside the input yields zero for it.
+// `Len` bytes, each `MeowAbsorb` reads its chunk's `Len` bytes, and the finishing `MeowEnd` of a state reads the
+// bytes it buffered. Null is valid for zero-length input. A seed is 128 bytes, and so is a non-null `Store128` output.
 
 #load "data.jai";
 #load "registers.jai";
