@@ -483,9 +483,11 @@ pub(super) fn choose(
     let compile_coverage = coverage.as_ref().map(coverage::Coverage::run_dir);
 
     toolchain.coverage_dir.clone_from(&compile_coverage);
-    let listing = if list && args.list_target {
+    // A listing shows the host's view unless asked for the target's; a check is of the target, so it
+    // finds the tests of a module that only builds for that system.
+    let listing = if (list && args.list_target) || (args.check_only && !list) {
         Some(build::Listing::Target)
-    } else if list || args.check_only {
+    } else if list {
         Some(build::Listing::Host)
     } else {
         None
