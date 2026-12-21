@@ -1230,18 +1230,6 @@ impl Compiler {
             .is_some_and(|facts| facts.gone.contains(&id))
     }
 
-    /// Whether compile-time code could have run a procedure written inside `span`.
-    fn ide_ran_within(&self, span: Span) -> bool {
-        self.pr.ids().any(|id| {
-            let p = self.proc(id).span;
-
-            p.file == span.file
-                && span.start <= p.start
-                && p.end <= span.end
-                && self.ide_ran_at_compile_time(id)
-        })
-    }
-
     /// Takes back what the editor recorded for a declaration that is going: its resolution,
     /// and the body and signature of the procedure it made.
     fn ide_forget_entity(

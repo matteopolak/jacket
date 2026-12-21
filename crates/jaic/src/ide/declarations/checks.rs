@@ -13,6 +13,28 @@ use crate::sema::value::ProcId;
 use crate::source::{FileId, Span};
 
 impl Compiler {
+    /// Whether compile-time code could have run a procedure written inside `span`, or a
+    /// `#modify` block ran for a call written there: what the block recorded (the names it
+    /// assigns are declared at the call) is made again by running it, which a finished compile
+    /// does not do.
+    pub(super) fn ide_ran_within(&self, span: Span) -> bool {
+        self.pr.ids().any(|id| {
+            let proc = self.proc(id);
+            let p = proc.span;
+            let at = proc.instantiated_at;
+
+            (p.file == span.file
+                && span.start <= p.start
+                && p.end <= span.end
+                && self.ide_ran_at_compile_time(id))
+                || (proc.bindings.is_some()
+                    && proc.lit.header.modify.is_some()
+                    && at.file == span.file
+                    && span.start <= at.start
+                    && at.end <= span.end)
+        })
+    }
+
     /// Narrows an edit of the declarations at `removed` (`block`, written at `range` of `text`
     /// now) to the declarations that change: those at either end of the block whose text and
     /// the text between them is what it was stay in the compile as they are. Returns what is

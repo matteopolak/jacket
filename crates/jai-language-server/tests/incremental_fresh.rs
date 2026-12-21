@@ -1041,3 +1041,20 @@ fn a_constant_added_beside_a_polymorphic_procedure_leaves_its_tokens() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `examples/polymorphism`, seed 1: a constant
+/// added after a procedure with a `#modify` block leaves the name its block assigns without the
+/// definitions a fresh server finds.
+#[test]
+fn a_constant_added_after_a_modify_block_leaves_its_definitions() {
+    let difference = replay_with(
+        "examples/polymorphism/main.jai",
+        vec![step(Op::Change {
+            doc: 1,
+            edits: vec![edit((82, 0), (82, 0), "zz_49_0 :: 1;\n")],
+        })],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}
