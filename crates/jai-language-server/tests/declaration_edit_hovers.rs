@@ -51,3 +51,61 @@ fn a_polymorphic_procedure_nothing_calls_is_hovered_after_a_declaration_is_taken
         "the declaration was taken out in place"
     );
 }
+
+const UNRESOLVED_HEADER: &str = "#import \"Basic\";\n\
+    helper :: () -> s64 { return 1; }\n\
+    adjacent :: (kind: NoSuchKind, name: string, count: s64) -> bool { return count > 0; }\n\
+    caller :: () -> s64 {\n    adjacent(helper(), \"x\", 2);\n    return helper();\n}\n\
+    main :: () {\n    print(\"%\\n\", caller());\n}\n";
+
+/// The semantic token kinds of the line of `text` that holds `word`.
+fn kinds_on_line(s: &Session, uri: &DocumentUri, text: &str, word: &str) -> Vec<String> {
+    let line = text[..text.find(word).unwrap()].matches('\n').count() as u32;
+
+    s.semantic_tokens(uri)
+        .unwrap()
+        .into_iter()
+        .filter(|t| t.position.line == line)
+        .map(|t| format!("{}:{:?}", t.position.character, t.kind))
+        .collect()
+}
+
+#[test]
+fn the_types_of_a_header_that_did_not_resolve_keep_their_colors_when_a_body_that_calls_it_is_checked_again()
+ {
+    let dir = project("unresolved-header", &[("main.jai", UNRESOLVED_HEADER)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let _ = s.diagnostics(&uri);
+
+    // The first edit may still compile the program the file belongs to.
+    replace(
+        &mut s,
+        &uri,
+        2,
+        &UNRESOLVED_HEADER.replace("return 1", "return 2"),
+    );
+    let _ = s.diagnostics(&uri);
+
+    let compiled = s.compile_counts().0;
+    // `caller` named `helper`: it is checked again, and calls `adjacent` once more.
+    let edited = UNRESOLVED_HEADER.replace(
+        "helper :: () -> s64 { return 1; }",
+        "helper :: () -> s64 { return 3; }\nzz :: 1;",
+    );
+
+    replace(&mut s, &uri, 3, &edited);
+
+    let fresh_dir = project("unresolved-header-fresh", &[("main.jai", &edited)]);
+    let (fresh, fresh_uri, _) = open_file(&fresh_dir, "main.jai");
+
+    assert_eq!(
+        kinds_on_line(&s, &uri, &edited, "adjacent ::"),
+        kinds_on_line(&fresh, &fresh_uri, &edited, "adjacent ::")
+    );
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+}

@@ -280,10 +280,15 @@ impl Compiler {
         }
 
         let scope = self.proc(proc).scope;
+        // What the name resolves to is the signature's, not that of the body that asked first:
+        // the answer is kept, so no later body would record it again.
+        let frame = self.ed.enter(Owner::Signature(proc));
         let resolved = match self.named_type(scope, name) {
             Some(named) => named,
             None => self.eval_type(scope, ty),
         };
+
+        self.ed.leave(frame);
 
         match resolved {
             Ok(ty) => {
