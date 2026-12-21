@@ -57,12 +57,6 @@
 //! ```
 //! A construct TPDE cannot compile is reported with TPDE's own message after `TPDE could not compile this build:`.
 //!
-//! ## Speed
-//!
-//! The codegen stage of a TPDE build runs far fewer instructions than LLVM's or Cranelift's, and the front end, the same for all three, is most of every build. TPDE's programs and executables are about the size and speed of LLVM's `-O0` ones.
-//!
-//! This page quotes no seconds, since they follow the machine and its load. To see the stage breakdown, build the same generated program (`tools/bench/benchgen.py`, 10,000 and 60,000 lines) with each backend on one thread (`-threads 1`) under valgrind's cachegrind, and read the instructions and the `jaic-alloc:` counts per stage that `-timings_raw` prints (performance gate). A program's speed is its cycles under `perf stat`.
-//!
 //! ## Changing the backend
 //!
 //! - A new IR instruction or intrinsic: lower it in `crates/jaic-tpde/src/lower/` to the flat instructions, and add a compiler case in `src/jai/JaiCompilerX64.cpp` only when no existing one fits. When there is no form for it, return `unsupported(...)` naming it.

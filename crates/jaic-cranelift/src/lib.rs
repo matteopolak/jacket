@@ -51,12 +51,6 @@
 //!
 //! **Helpers.** Instructions Cranelift has no operation for are small functions written as bytes (`data::Helper::machine_code`): `rdtsc`, `rdtscp`, `pause`, `lfence`, `sfence`, `mfence`, the four `prefetch` hints, `rdrand` and `rdseed` of 16, 32 and 64 bits, `syscall`, `cpuid` and `xgetbv` on x86-64, the x86 SHA instructions (`Helper::Sha`, called only from procedures with the `sha` target feature, which `#asm SHA` adds), and `cntvct_el0`, `yield` and the arm64 SHA instructions (`Helper::ArmSha`, for procedures with `sha2` or `sha3`) on arm64. The x86-64 helpers have Microsoft x64 variants where the calling convention changes the bytes. Each fence and each prefetch hint is its own instruction, since Cranelift has only one fence and no prefetch. Fibers use the same stack-switch and stack-prepare routines as LLVM builds, copied as bytes from `jaic::fiber::code`; a test in `jaic::fiber` checks the copies against the assembled routines. `cpuid`, `xgetbv`, `rdtscp`, `rdrand` and `rdseed` take an output pointer (`jaic.cpuid(leaf, subleaf, out)`, `jaic.rdrand32(out)`) because they return several values (or a success flag) and `cpuid` overwrites `rbx`; the call site reads the results back from a stack slot. `syscall` takes a pointer to the seven words (number and six arguments) it loads into the kernel's registers, and returns the raw result. `sin`, `cos` and `round` call libc.
 //!
-//! ## Speed
-//!
-//! Cranelift's codegen phase does less work than LLVM's `-O0` and the whole build is shorter, with or without LLVM's debug info. With Cranelift's default allocator, codegen was no faster than LLVM's. Executables are 3 to 14% larger.
-//!
-//! This page quotes no seconds, since they follow the machine and its load. Compare the work: build the same program with each backend under valgrind's cachegrind on one thread (`-threads 1`) and compare the instructions, and compare the `jaic-alloc:` counts of `-timings_raw`; `tools/bench/gate.py` does this for its native workloads (performance gate), and its allocation counts see only Rust code, which is where Cranelift runs (note). A generated program's speed is its cycles, or instructions retired, under `perf stat` on `benchmarks/runtime/`, against the same program built with LLVM's `-O0`.
-//!
 //! ## What it does not do
 //!
 //! - optimized builds (`-o`, `-od`, `-O1` and above), sanitizers, coverage, LLVM IR or bitcode output, `-cpu` features

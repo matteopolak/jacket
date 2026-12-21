@@ -1,372 +1,111 @@
-//! The module cache's units: the records a unit exports and what writes them
-//! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
+//! The module cache: what a unit exports, how it is keyed and validated, and what `jaic` and `jailsp` load instead of parsing and declaring a module again.
 //!
-//! Every compile today parses and declares every module it imports again, and checks the library bodies it reaches. On `examples/` that is about half of compile time, and `jailsp` pays it for each program it indexes although most import the same modules. The cache keeps module artifacts in a `jaic` format, used by `jaic`, `jacket build` and `jailsp`.
+//! A **unit** is a module instance: the entry file and everything `#load`ed into it, plus its `#module_parameters` as written. The unit is the granule of lookup, validation and invalidation. The program's own `main` module is not a unit.
 //!
-//! The rule that shapes everything: **caching only has to work for the common case.** A unit that does something hard to cache is marked *always rerun* and compiled as today, and every other unit is still cached. A cache hit must give exactly what a compile without the cache gives, so any doubt is a miss.
+//! Caching only has to work for the common case. A unit that does something hard to cache is marked *always rerun* and compiled from source, and every other unit is still cached. A hit must give exactly what a compile without the cache gives, so any doubt is a miss.
 //!
-//! ## What exists today
+//! ## Key and validation
 //!
-//! - A module instance is keyed by `(canonical entry path, parameters as written)` in `Namespaces::module_cache` (`sema/namespaces.rs`, `load_module_request` in `sema/modules/loading.rs`). Its files come from `load_file` and `declare_loaded`; `#load` adds files to the same module, `#import` makes another instance.
-//! - State is dense and process-wide: `FileId`, `ScopeId`, `EntityId`, `ModuleId`, `ProcId`, `TypeId`, `CodeId`, `ir::FuncId`, `GlobalId`. They are embedded in `Value`, in IR (`ir::Program`, `RelocTarget`), in spans, and in `StructInfo`. Procedure ids follow lowering order, and symbol names are built from them.
-//! - Checking is demand-driven: only bodies something reaches are lowered, and polymorphic instances are made at call sites (`ProcInfo::instances`, keyed by `InstanceKeyValue`s) and live in the one `Compiler`.
-//! - `SharedParseReuse` (`jaic-syntax/src/parser/ide.rs`) shares parse trees between compiles, keyed by `(path, FileId, platform)`. It saves parsing, not declaring.
-//! - `FileSystem::stamp` (size and mtime, or a content hash for virtual files) already decides when `StdlibIndex` is stale (`sema/stdlib_index.rs`).
-//! - Library bodies and constant values are parsed on first use, from a stored source range (`DeferredBody`, `DeferredValue`). The language server already leaves library bodies unchecked (`Options::defer_library_bodies`).
-//! - Compile speed records that reusing objects between builds was not done, because source-module identity was not enough: specializations depend on user types, symbols contain program indices, and `partition::flat` balances the whole program. This design answers each: instances are keyed by content, symbols come from stable names, and unit objects are not balanced across the program.
+//! The **base key** finds candidates: the unit's identity (canonical entry path, relative to the stdlib root for stdlib units, and the parameters as written, where order, positional names and explicit-versus-default all count), the target (`os`, `cpu`, `layout`, `long_double`, `msvc`), the `jaic` build stamp and the artifact format version.
 //!
-//! ## 1. Unit and key
-//!
-//! A **unit** is a module instance: the entry file and everything `#load`ed into it, plus its `#module_parameters` as written. The unit is the granule of lookup, validation and invalidation. The program's own `main` module is not a unit in the first steps; its bodies are cached one by one from step (c).
-//!
-//! **Base key** (finds candidates, never changes with an edit that keeps the same unit):
-//!
-//! - the unit's identity: canonical entry path (stdlib units: path relative to the stdlib root) and the parameters as written, hashed as the existing key compares them: order, positional names and explicit-versus-default all count. A parameter value is hashed by type identity and value bytes; a `Type` value by the type's identity hash; a procedure value by its symbolic id;
-//! - the target: `os`, `cpu`, `layout`, `long_double`, `msvc`;
-//! - the jaic build stamp and the artifact format version (storage).
-//!
-//! **Entries under a base key.** Each candidate entry stores what it depended on, and a lookup takes the first entry whose dependencies hold now:
+//! Each entry under a base key lists what it depended on, and a lookup takes the first entry whose dependencies hold now:
 //!
 //! | Dependency | Checked by |
 //! | --- | --- |
 //! | each source file | `FileSystem::stamp` first, content hash when the stamp differs |
 //! | each import edge | the imported unit's current interface hash equals the recorded one |
-//! | each module-resolution probe | the paths asked while finding an import (including ones that did not exist) still answer the same |
+//! | each module-resolution probe | the paths asked while finding an import, including ones that did not exist, answer the same |
 //! | each option the unit observed | the current value equals the recorded one |
 //! | each program parameter it read | the value set so far equals the recorded one |
-//! | the Context | see Context |
-//! | recorded inputs of `#run` | none in the first steps: such a unit is rerun |
+//! | the `Context` | see below |
 //!
-//! So the key is not "everything hashed up front", which would need the answer before checking. It is a small base key plus a recorded dependency list that is validated, the way a compiler cache keeps a manifest per direct key.
+//! Options are read through accessors generated by one macro that lists every field with its kind: observed when read, or ignored with a reason (`import_paths`, `package_imports` and `preload` act through the resolved path of each import, which is recorded as probes). A test compiles each stdlib unit with two values of each field and fails if the artifact bytes differ while the field is not in the entry's observed set.
 //!
-//! **Which options a module can observe, found rather than guessed.** `Options` (`sema/mod.rs`) is read at about 150 sites. It becomes private behind accessors generated by one macro that lists every field with its kind: `Observed` or `Ignored(reason)`. A field with no entry does not compile. An observed accessor records the field in the current observation frame (the unit being declared or checked, or an instance being checked), a single bit set. Compile-time operations that return build options (`option_snapshot.rs`) record the fields they copy. What the frame collects is what goes into the entry.
+//! ## Artifact contents
 //!
-//! Starting classification, to be confirmed by the recording:
-//!
-//! - Observed when read: `array_bounds_check`, `null_pointer_check`, `arithmetic_overflow_check`, `cast_bounds_check`, `stack_trace`, `debug_info`, `dead_code`, `entry_point`, `runtime_support`, `runtime_entry_point`, `runtime_initialization`, `backtrace_on_crash`, `temporary_storage_size`, `keep_expression_types`, `host` (compile-time code sees it), and the target fields above.
-//! - Ignored with a reason: `import_paths`, `package_imports`, `preload`, `preload_stdlib` (their effect is the resolved path of each import, recorded as probes); `defer_library_bodies` (changes which bodies exist, not what a body is); `eval_step_limit` (a `#run` that finished is valid under any limit at least the steps it used, recorded as a number; a run that stopped on the limit is not cached).
-//!
-//! A test finds what the recording misses: for each field and each stdlib unit it compiles with two values of the field and fails if the artifact bytes differ while the field is not in the entry's observed set.
-//!
-//! ## 2. Artifact contents
-//!
-//! One artifact per unit, immutable once written, in sections found through an offset table so a reader decodes only what it asks for. Names are stored as text (the symbol interner's numbers are per process and per run).
+//! One artifact per unit, immutable once written, in sections found through an offset table so a reader decodes only what it asks for. Names are stored as text, because the symbol interner's numbers are per process.
 //!
 //! 1. **Header**: format version, build stamp, base key, section checksums.
-//! 2. **Manifest**: files (path, size, content hash), resolution probes, import edges (resolved unit, parameters as written, filter and `using` shape), observed options, observed program parameters, `#run` step counts.
-//! 3. **Interface**: every declaration importers or `#scope_export` re-exports can reach, and per file the scope data a body or template needs to resolve names (file-level imports with their filters, `#scope_file` names). For each entity: symbolic id, kind, scope kind, declaring file and byte range, notes, doc-comment range, and
-//!    - procedure: signature (parameter and result type refs, defaults as source ranges, flags, `#modify` presence);
-//!    - constant: its `Value`, with type and procedure references symbolic;
-//!    - global: type and initial bytes with relocations;
-//!    - struct, enum, distinct type: members, offsets, size, alignment, flags, notes, defaults;
-//!    - polymorphic procedure, struct, macro and `#expand`: the **template shape**: binders, constraints, `#modify` source, and the source range of the body, which is parsed again on use (the deferred-body machinery). No syntax tree is stored.
-//!    - `#if`: only the arms taken; their conditions become dependencies.
-//!    - effects other importers need replayed: `#add_context` declarations, `#library` records, `#program_export`, `#poke_name`.
-//! 4. **Types**: a table of type refs. A structural type is described by shape over other refs. A nominal type is `(unit, entity path, polymorph argument key)` plus its layout fingerprint.
-//! 5. **Bodies**: one block per lowered procedure or prebuilt instance, found by symbolic id: the `ir::Func`, with every reference symbolic (callee, global, foreign, type-info), the constant data it owns, its trace and debug records, and the diagnostics it produced (warnings). A body missing from the artifact is not an error: it is checked live from its source range in a scope built from the interface, and the result is appended as a sidecar block (below).
-//! 6. **Instances**: see instances.
-//! 7. **`#run` results**: the value of each top-level and constant `#run`, symbolic like any constant, plus the functions it ran with their body hashes (below).
-//! 8. **Diagnostics**: warnings from declaring the unit, with positions as (file index, offset). A unit with an error is not cached.
-//! 9. **Hashes**: `interface_hash`, and per entity a `signature_hash` and `body_hash`.
+//! 2. **Manifest**: files (path, size, content hash), resolution probes, import edges, observed options and program parameters, `#run` step counts.
+//! 3. **Interface**: every declaration importers or `#scope_export` re-exports can reach, and per file the scope data a body or template needs to resolve names. Procedures store their signature; constants their `Value`; globals their type and initial bytes with relocations; structs, enums and distinct types their members, offsets, size, alignment, flags, notes and defaults. A polymorphic procedure, struct, macro or `#expand` stores its **template shape**: binders, constraints, `#modify` source and the source range of the body, which is parsed again on use. For `#if` only the arms taken are stored and their conditions become dependencies. Effects importers need replayed (`#add_context`, `#library`, `#program_export`, `#poke_name`) are recorded too.
+//! 4. **Types**: a structural type is described by shape over other refs; a nominal type is `(unit, entity path, polymorph argument key)` plus its layout fingerprint.
+//! 5. **Bodies**: one block per lowered procedure or prebuilt instance, found by symbolic id, with every reference symbolic.
+//! 6. **Instances** and **`#run` results**: the value of each top-level and constant `#run`, plus the functions it ran with their body hashes.
+//! 7. **Diagnostics**: warnings from declaring the unit, with positions as (file index, offset). A unit with an error is not cached.
+//! 8. **Hashes**: `interface_hash`, and per entity a `signature_hash` and `body_hash`.
 //!
 //! ### The jaic ABI
 //!
-//! A unit refers to another unit's things by **symbolic id**, never by a dense id:
+//! A unit refers to another unit's things by **symbolic id**, never by a dense id: `UnitRef` (path and parameters as written), `EntityRef` (`UnitRef`, entity path, ordinal among entities of the same name in a scope, signature hash) and `TypeRef` (structural types by shape, nominal types by `EntityRef` and polymorph argument key). When an artifact is loaded, each symbolic id is mapped to a dense id (`EntityId`, `ProcId`, `TypeId`, `ir::FuncId`) on first use, per `Compiler`. Ids on a hit follow the order the importer asks for things, so nothing visible may depend on a dense id; the record types have no field of those types, and a test compares exports under the `JAIC_*_SCRAMBLE` settings.
 //!
-//! - `UnitRef`: path and parameters as written, as in the base key.
-//! - `EntityRef`: `(UnitRef, entity path, ordinal, signature hash)`. The entity path is the chain of declared names (`Table.Entry`, `f.local_struct`). `ordinal` orders entities of the same name in one scope by declaration order, which gives each overload a stable id. An anonymous procedure or type is `(parent entity path, nth anonymous in the parent, by source order)`, never an `AstId`, which is a process-wide counter. The signature hash is a check, not part of the identity: an entity found by path whose hash differs means the artifact is stale and is a miss.
-//! - `TypeRef`: structural types by shape; nominal types by `(EntityRef, polymorph argument key)`.
+//! A nominal struct is the same type in two units when its `(EntityRef, argument key)` is equal. Its layout is a pure function of its field types, field flags and the target's `DataLayout`, so every unit computes or loads the same one.
 //!
-//! When an artifact is loaded, each symbolic id it uses is mapped to a dense id on first use: `EntityId`, `ProcId`, `TypeId` (a structural type by interning, a nominal one by finding or creating its `StructInfo`), `ir::FuncId` (a reserved function with its signature, which `Program::reserve_func_with_sig` already supports) and `GlobalId`. The maps are per `Compiler`, so an artifact is shared between compilers and processes unchanged.
+//! A polymorph instance is keyed by `(template EntityRef, canonical argument keys)`. It has one **home**: the unit, among the template's unit and the units owning argument types, that is latest in import order. A new instance later uses the template shape: the body range is parsed, checked in a scope built from the template unit's interface, and the arguments are bound.
 //!
-//! **Id independence.** Ids on a hit follow the order the importer asks for things, not the order a miss would have made them. So nothing visible may depend on a dense id. Today some of it does: symbol names (`name.<id>`), `Stack_Trace_Node.hash`, and the order `partition::flat` balances units in. These change to names built from symbolic ids (entity path plus a hash of the instance key), and partitions sort by them. `JAIC_*_SCRAMBLE` and `tools/differential/determinism.py --scramble` already find leaks. Breaking symbol names and trace hashes is the price and is acceptable.
+//! ## Invalidation
 //!
-//! ### Layout and type identity
+//! - `interface_hash` covers what an importer can observe: names, kinds, signatures, constant values, global types, struct and enum members with layouts and notes, `#if` results, re-exports and `#module_parameters`.
+//! - An edit that changes only a non-polymorphic body changes that unit's `body_hash` and not its `interface_hash`, so importers' entries still validate.
+//! - After a unit is rebuilt, its new `interface_hash` is compared with the old one. Equal: importers are not touched (early cutoff).
+//! - A `#run` that calls into another unit records the functions it ran with their `body_hash`es, and validation checks those too.
 //!
-//! A nominal struct is the same type in two units if its `(EntityRef, argument key)` is equal. Its layout is a pure function of its field types' layouts, field flags and the target's `DataLayout`, so every unit computes or loads the same one. The artifact stores the offsets so a hit does not lay out again, and stores a fingerprint `hash(size, align, [(name, type hash, offset, flags)])`. An importer records the fingerprints it read; they are inside the imported unit's interface hash, so a mismatch is a miss on validation. A debug option (`-cache_verify`) lays out again on load and compares.
+//! ## Units that are always rerun
 //!
-//! ### Polymorph instances
+//! A unit is marked, with a reason code, when the compiler observes something it cannot replay while declaring or checking it:
 //!
-//! An instance is a function of the template, its argument values and what the body reads. Its **instance key** is `(template EntityRef, canonical argument keys)`; a `Type` argument is its identity hash, a constant its type and bytes (with a constant view's relocation targets, as `InstanceKeyValue` already does). The entry stores the `ir::Func`, the observations the body made (the template's unit, the argument types' units), and its diagnostics, so it validates like a unit.
-//!
-//! Where it lives: the instance has one **home**, the unit among {template's unit, units owning argument types} that is latest in import order, since the instance is lost whenever any of them changes anyway. An instance of `Array(s64)` is homed in its template's unit, and is the kind that is shared by every program. An instance of `Array(My_Struct)` is homed in the unit that owns `My_Struct`. Instances are files beside the home unit's artifact (`instances/<key>`), each immutable, so a program can add one without rewriting the unit. "Commonly used instances prebuilt" is then not a separate mechanism: `jacket cache warm` compiles a list of common instantiations (from the stdlib's own tests) so the files exist before a user needs them.
-//!
-//! A new instance later uses the template shape: parse the body range, check it in a scope built from the template unit's interface, bind the arguments. The unit's declarations and other bodies are not checked.
-//!
-//! ## 3. Invalidation and early cutoff
-//!
-//! - `interface_hash` covers what an importer can observe: names, kinds, scope kinds, signatures, constant values, global types, struct and enum members with layouts and notes, `#if` results, re-exports, `#module_parameters`, and **template shapes including the body text of polymorphic procedures, macros and `#expand`** (an importer expands them). `body_hash` covers the lowered code of a non-polymorphic procedure.
-//! - An edit that changes only a non-polymorphic body changes that unit's `body_hash` and not its `interface_hash`. Importers' entries validate, because they refer to the procedure by symbolic id and call it by name. The unit's own entry is replaced.
-//! - After a unit is rebuilt, its new `interface_hash` is compared with the old one. Equal: importers are not touched. This is the early cutoff.
-//! - A `#run` that calls into another unit depends on the *bodies* it ran. The interpreter knows which functions it executed, so the `#run` result records them with their `body_hash`es, and validation checks those too. Without this a body-only edit would leave a stale `#run` result.
-//! - The first steps check one interface hash per import edge. Recording per-entity reads (through `module_lookup`, including names looked up and not found) would cut invalidation further, but negative lookups through wildcard imports are many. Do it only if the stats of step (c) show importers rerun for nothing.
-//! - An importer's instance of a template with the importer's types (`Hash_Table(string, My_Struct)`) has the importer (or the type's unit) as home, so it is keyed and invalidated with that unit. An edit to `My_Struct` changes its identity hash or layout fingerprint, so the instance key changes and the old file is simply never found again and is evicted later.
-//!
-//! ## 4. Uncacheable units and hard cases
-//!
-//! A unit that the compiler cannot prove cacheable is **always rerun**: it is declared and checked as today, every compile. Everything else is cached normally.
-//!
-//! ### Detection
-//!
-//! Detection is from what jaic observed while compiling the unit, not from annotations. A unit is marked, with a reason code, when any of these happens while it is declared, checked, or an instance of its template is checked on its behalf:
-//!
-//! | Reason code | Trigger |
+//! | Reason | Trigger |
 //! | --- | --- |
-//! | `host-call` | the interpreter makes a foreign call outside a fixed allow-list of pure ones (memory, strings, math): file or directory access, environment, clock, random, process, network, threads, library loading, an unknown foreign symbol |
-//! | `compiler-api` | compile-time code calls a compiler operation (`build/public_api`) other than a read-only allow-list (`get_build_options` is on it and records the fields it reads): `add_build_string`, `compiler_begin_intercept`, `compiler_wait_for_message`, `compiler_get_code`, adding sources, setting options |
-//! | `code-export` | a syntax tree or type of the unit was handed to a metaprogram (`code_export::ExportState` touched it) |
-//! | `foreign-write` | checking the unit writes state owned by another unit's scopes or entities (`#poke_name` into it, a message-driven insertion); both the writer and the written unit are marked |
-//! | `unserializable` | a constant, parameter value or `#run` result that cannot be written: a `Code` or `Scope` value, a pointer into memory only the interpreter holds, a procedure value with no stable id |
-//! | `run-trap` | a `#run` trapped, ran out of budget, or the unit has an error |
+//! | `host-call` | the interpreter makes a foreign call outside a fixed allow-list of pure ones (file, environment, clock, random, process, network, threads, library loading) |
+//! | `compiler-api` | compile-time code calls a compiler operation outside a read-only allow-list (`add_build_string`, `compiler_begin_intercept`, ...) |
+//! | `code-export` | a syntax tree or type of the unit was handed to a metaprogram |
+//! | `foreign-write` | checking the unit writes state owned by another unit (`#poke_name`, a message-driven insertion); both units are marked |
+//! | `unserializable` | a constant, parameter or `#run` result that cannot be written: a `Code` or `Scope` value, a pointer into interpreter-only memory, a procedure value with no stable id |
+//! | `run-trap` | a `#run` trapped or ran out of budget, or the unit has an error |
 //! | `cycle` | the unit takes part in an `#import` cycle |
-//! | `host-twin` | a cross build's plain `#run` reached an operation that keeps it on the target compiler (host execution) |
+//! | `host-twin` | a cross build's plain `#run` reached an operation that keeps it on the target compiler |
 //!
-//! The checks sit at chokepoints that exist: the `Host` trait of the interpreter, the operation dispatcher, `code_export` and `module_failures`. A new kind of effect that bypasses them is caught by the differential test below.
+//! The checks sit at chokepoints: the interpreter's `Host` trait, the operation dispatcher, `code_export` and `module_failures`. `#modify`, `#expand`, `#code`, `#insert`, pure `#run` results, module parameters, `#library` and `#program_export` are cached; the text a `#insert` produces is stored as a virtual source.
 //!
-//! ### What stays cacheable, and how common each case is
+//! An always-rerun unit does not make its importers rerun: its interface is rebuilt on every compile and an importer's entry validates against the new `interface_hash`. Its effects (libraries, `#add_context`, exports) happen live, and the importers' effects are replayed from their entries.
 //!
-//! Counts are files under `stdlib/` outside `tests/` and `examples/` (1,219 files). The corpus is not counted here; step 0 prints the same numbers for it.
+//! **Context.** `#add_context` adds members after the base ones, ordered by name, so the `Context` layout is a program-wide fact. A body that reads a base member depends on the prelude unit's interface only. `size_of(Context)`, a copy of the whole `Context` or an added member depends on the **Context fingerprint** (member names, offsets, alignments and size), checked when the body loads. If the `Context` is not final then, the body is lowered normally.
 //!
-//! | Case | stdlib files | Decision |
-//! | --- | ---: | --- |
-//! | `#modify`, `#expand`, `#code`, `#insert` | 45, 64, 33, 62 | **Cached.** They are deterministic and local to the unit. The result of `#insert` is part of the unit: its text is stored as a virtual source and its declarations and bodies are ordinary. A macro is a template: importers depend on its body text through the interface hash. |
-//! | `#run` with a pure result (22 top-level, 87 files in all) | 87 | **Cached.** The value is stored; the functions it ran are recorded. |
-//! | module parameters (`#module_parameters`) | 49 | **Cached.** Part of the base key. Program parameters (the second list) are observed: the value in effect when read is recorded and checked on load. A later, different setting must give the same error an uncached compile gives, which the differential test covers; if it cannot, units with a second list become `unserializable`. |
-//! | `#add_context` | 13 | **Cached.** See below. |
-//! | `#library`, `#program_export` | most | **Cached.** Replayed as effects of the unit. |
-//! | `#run` reading the environment or files, time, processes | 6 call the environment (outside the generated bindings) | **Always rerun** (`host-call`). Recording and replaying inputs is not worth it at this count. |
-//! | compiler messages, intercept, `add_build_string`, code walks of other modules | 11 | **Always rerun** (`compiler-api`, `code-export`). These are mostly metaprogram plugins and build helpers, which are program-level. |
-//! | `#poke_name` | 1 | **Always rerun** (`foreign-write`). |
-//! | `#import` cycles | not measured | **Always rerun** (`cycle`) until step 0 shows they matter. If they do, the strongly connected set becomes one unit with one entry keyed by its members. |
-//! | `#load` cycles | n/a | Not a problem: files of one module are deduplicated by `(path, module)`. |
+//! **Visibility.** `-timings_raw` prints `jaic-cache: <units>: <hit>, <built>, <rerun>`. `-cache_stats` lists each unit not hit and why (`rerun host-call (getenv) Config`, `built dependency Math interface changed`). A test compiles the stdlib and compares the rerun units with a checked-in allowed list; a new rerun unit fails it.
 //!
-//! ### Context and `#add_context`
+//! **Determinism.** An artifact is a pure function of its base key and validated dependencies: no timestamp, hash-map order, dense id, thread timing or interner number.
 //!
-//! `#add_context` adds members after the base ones of `Context`, ordered by member name, so the Context's layout is a program-wide fact. The base prefix (set by the prelude) does not change when members are added. So:
+//! ## Storage
 //!
-//! - A body or `#run` that reads a base member records a dependency on the prelude unit's interface only.
-//! - `size_of(Context)`, a copy of the whole Context, or an added member records a dependency on the **Context fingerprint**: hash of the member names, offsets and alignments, and the size.
-//! - The unit declaring an `#add_context` replays it on load, in the phase where `expand_all` processes imports, so it is in before a `#run` lays out the Context.
-//! - The fingerprint is checked when the body loads. If the Context is not final then (a later `#add_context`), the body is lowered normally. A hit never relies on a layout that can still change.
+//! - One store per project, at `target/cache/units/` in the output folder, shared by `jaic`, `jacket build`, `run` and `test`, and `jailsp`.
+//! - Layout: `v<format>/<build stamp>/<aa>/<base key>/` holds `iface.unit` and `bodies/<n>` and `instances/<key>`, all immutable. A unit's entries are listed in `entries`, an append-only file.
+//! - The build stamp is a hash of the compiler's sources made at build time, so a development build never reads another build's artifacts. A reader never reads another format version and never migrates.
+//! - Writes go to a temporary name in the same folder, then rename. Content is deterministic, so two racing processes write the same bytes. Every section has a checksum, checked when it is decoded; a bad one is a miss and the file is removed.
+//! - The store is one entry of kind `units` in the output folder's index, so `jacket clean` removes it and the folder's size limit covers it. Folders of another build stamp or format go first.
+//! - If the store cannot be created or written, `jaic` prints one warning and compiles without it. `-cache off` turns it off without a warning.
+//! - `jailsp` keeps decoded artifacts as `Arc`s in one in-memory `UnitCache` for the process (`memory.rs`), bounded in bytes and evicted least recently used.
 //!
-//! ### Metaprograms
+//! ## Loading a unit
 //!
-//! A program with an active message loop (`#run` calling `compiler_begin_intercept`) is program-level code in `main`, not a unit. The units it sees are cached as usual unless a message hands their code to the metaprogram (`code-export`), in which case those units are rerun, so the metaprogram sees the same messages. The interface and file messages (`FILE`, `IMPORT`) that a cached unit would have produced are part of its replayed effects; their order is checked by the differential test.
+//! `load_module_request` asks the store before it creates the module. On a hit, `import_unit` builds the `Module`, its scope, the file scopes and the entities from the interface. A hit unit has no syntax trees; whatever needs one (a body not in the artifact, a template instance) parses its source range, as library bodies are parsed on first use.
 //!
-//! ### Blast radius
+//! **Records.** `export_unit` builds an artifact in an export compile of its own, so it does not depend on what the first program resolved. A record holds only symbolic ids and plain data. Each entity's record is Resolved (name, scope, flags, position in declaration order, ordinal among the name, span and the resolved answer in symbolic form), Failed (the same with the diagnostic), Template (the same with the template shape) or Import (the import edge, loaded when the name is used). A record keeps the entity's rank in the declaration order of its scope, not `Entity::order`, which depends on what the process had declared. `-dev_unit_records <entry>` (hidden) prints the records of a unit.
 //!
-//! An always-rerun unit does not make its importers rerun. Its interface is rebuilt on every compile and its `interface_hash` computed. An importer's entry validates against that hash, so:
+//! **Lazy names.** A loaded scope fills its names on demand. `Scope::names` is private to the scope module and reads go through `scope_names(scope, name)`, which makes the entities of one name from their records the first time it is asked, and `scope_all_names(scope)`, which makes the rest and is called only by code that lists a scope (suggestions, hints, `code_export`, completion, outline). A plain constant is made from its record's span alone and its value is read when the name is looked up; a struct or union with no parameters is a stub in the same way. Making a loaded entity does not change `declaration_generation`.
 //!
-//! - if the rerun gives the same `interface_hash`, importers hit;
-//! - if it differs (an interface embedding a build time or a counter), importers rerun because of that unit, and the stats say so. The cost is bounded by what imports it;
-//! - an importer whose `#run` called into the rerun unit records the functions it ran, so it validates against their bodies too.
+//! **Declaration-level edits.** A declaration enters a scope through one function that takes the statement and its place, whether it comes from loading a file, replaying a record, expanding an `#if` or an editor edit. `Compiler::ide_edit_declarations` (`ide/declarations.rs`) takes the changed declarations and re-checks only the bodies that looked up an affected name; while a body is checked, each lookup is recorded as `(scope, name, outcome)`: found entity, miss, overload set or shadowed. The language server uses it to replace one top-level declaration in the kept compile.
 //!
-//! A rerun unit's *effects* (libraries, `#add_context`, exports) happen live. The importers' effects are replayed from their entries.
+//! **`jailsp` interface-only units.** The language server leaves library bodies unchecked, so it writes interface-only artifacts and `jaic` adds bodies to them later through sidecar blocks.
 //!
-//! ### Visibility
+//! ## Function cache
 //!
-//! - `jaic -timings_raw` prints one line: `jaic-cache: 212 units: 198 hit, 9 built, 5 rerun`.
-//! - `jaic -cache_stats` lists each unit not hit and why: `rerun host-call (getenv) Config`, `rerun compiler-api (add_build_string) Plugin`, `built source changed Foo`, `built dependency Math interface changed`, `built option array_bounds_check`, `built no entry`.
-//! - `jacket cache stats [--project]` reads the same from the store; `jacket cache why <unit>` prints one unit's reason and the call or declaration that caused it, with its span.
-//! - `jailsp` writes the line to its log for each compile and counts rerun units in its status.
-//! - The store keeps a small "uncacheable" record per source version, so the next compile skips trying to write an artifact. It is read like any entry and is dropped when the source changes.
-//! - A test compiles the stdlib's modules and compares the list of rerun units with a checked-in allowed list (unit, reason). A new rerun unit fails it, like the fuzz and Miri opt-out lists.
+//! Codegen is half or more of a native build; the function cache lets a warm build skip it for the functions that did not change. It is built for Cranelift at `-O0` (`jaic-cranelift/src/record.rs`), runs with `-cache` and is on by default in `jacket build` and `jacket run`.
 //!
-//! ### Determinism
-//!
-//! An artifact is a pure function of its base key and validated dependencies: no timestamp, no hash-map order (sort by symbolic id before writing), no dense id, no thread timing, and no interner number. The test is that a unit built under each `*_SCRAMBLE` setting, with `-threads 1` and `-threads 8`, writes the same bytes.
-//!
-//! ## 5. Storage
-//!
-//! - **Where.** One store per project, in its output folder at `target/cache/units/`, beside the other build intermediates. `jacket build`, `jacket run`, `jacket test` and `jailsp` in that project all use it, so the editor and builds share units. Plain `jaic` without a `jacket.toml` keeps it beside its output, in the intermediates folder (`-intermediate_path`, else `.build/units/`). Each project builds its stdlib and package units once, on its first compile; nothing is shared between projects or written outside the project.
-//! - **Layout.** `v<format>/<build stamp>/<aa>/<base key>/` holds `iface.unit` and, beside it, `bodies/<n>` and `instances/<key>`, all immutable. A unit's entries are listed in `entries`, an append-only file of one line per entry.
-//! - **Build stamp.** The hash of the compiler's sources made at build time, as `jaic_backend_stamp` is for the backend (`lazy-backend.md`), not the version string: a development build changes semantics without changing the version. A release uses its version and commit.
-//! - **Format version.** An integer in the directory name and header. A reader never reads another format and never migrates; old directories are removed by the output folder's eviction. Any change to what an artifact may contain bumps it.
-//! - **Writing.** Write to a temporary name in the same folder, then rename. Content is deterministic, so two processes that race write the same bytes and either may win. There is no lock for reading or writing. On Windows a replace that fails because a file is open is ignored.
-//! - **Reading.** Read whole files in the first steps; map them once decoding on demand matters. Every section has a checksum, checked when it is decoded. A bad one is a miss and the file is removed.
-//! - **Size and eviction.** The store is one entry of kind `units` in the output folder's index, so `jacket clean` removes it and the folder's size limit covers it. Folders of another build stamp or format go first. A running jacket or `jailsp` claims the entry, so eviction never removes it under a compile that is reading.
-//! - **Memory tier (`jailsp`).** Decoded artifacts are `Arc`s in an in-memory store shared by all compile workers, bounded by bytes, evicted least recently used, next to the existing compile cache (`semantic/cache.rs`).
-//! - **Failure.** If the store cannot be created or written, `jaic` prints one warning with the path and the reason and compiles without the cache. `-cache off` (and `jacket.toml`) turns it off without a warning. It never switches to another location.
-//! - **Releases** could ship prebuilt stdlib units keyed by stdlib content, copied into a project's store on its first compile.
-//!
-//! ## 6. Use
-//!
-//! ### `jaic` and `jacket build`
-//!
-//! `load_module_request` asks the store before it creates the module. On a hit, `import_unit` builds the `Module`, its scope, the file scopes and the entities from the interface. Entities are made on first lookup, so the cost follows what the program names, not what the module declares. The unit's imports are loaded when a name is exported from them, or when a body or template that needs their scopes is used; their effects (libraries, `#add_context`, program parameters) are replayed at once from the effect list. On a miss the unit is declared as today and, when the compile ends, `export_unit` writes an artifact for every unit not marked.
-//!
-//! A hit unit has no syntax trees. Whatever needs one (a body not yet in the artifact, a template instance) parses its source range, as library bodies are parsed on first use now. `SourceMap` gets files whose text is read on first access, so a hit does not read the unit's sources.
-//!
-//! `jacket build` calls the same code in process and shares the store. It adds nothing of its own except `jacket cache stats`, `why`, `warm` and `clear`.
-//!
-//! ### `jailsp`
-//!
-//! The language server asks the same store. It writes **interface-only** artifacts (it leaves library bodies unchecked), and `jaic` adds bodies to them later through sidecar blocks. A hit gives a library unit's declarations without parsing or declaring, which is the half of compile time that today repeats for every program the server indexes. User files that are open still go through the normal path so facts, hover and diagnostics are recorded; units from the stdlib or other packages record no facts. This replaces `SharedParseReuse`'s role for library files: the parse reuse stays for open and project files.
-//!
-//! ### Step (a): writing and loading a unit
-//!
-//! Step (a) runs only inside `jailsp`, with an in-memory store. It fixes the two things the rest of the plan depends on: what a unit's records hold, and how a loaded unit's names reach the scopes that look them up.
-//!
-//! **Making an artifact.** An artifact is not a snapshot of whatever the first program happened to resolve, which would make it depend on that program. `export_unit` builds it in an export compile of its own: a `Compiler` that loads only the unit, with the target and options of the compile that asked, declares it, and resolves every declaration of its module and file scopes. It checks no procedure bodies (the server leaves library bodies unchecked already). Then it writes a record for each entity. The result depends only on the base key and the dependencies the observation frames recorded, so any compile that asks gets the same bytes. A declaration whose resolution fails is not an error here, because a program that never names it compiles today; its record holds the diagnostic, and an importer that uses it gets that error. A unit with an error outside any declaration (in its imports, an `#if` condition or a `#run` at top level) is not exported.
-//!
-//! The unit's own imports are loaded the same way and become import edges. An import is resolved through the store first, so exporting `Basic` loads `Runtime_Support` from its artifact when that one exists.
-//!
-//! **Records.** A record holds only symbolic ids and plain data. The record types are written so they cannot hold a dense id: they have no field of type `TypeId`, `EntityId`, `ScopeId`, `ProcId`, `FileId` or `Value`, and a test walks the types to keep it that way. Values are stored as `SymValue`, the symbolic form of `Value` from the ABI. In step (a) the records stay Rust values in the store; step (b) encodes them, so the encoding is chosen when there is a disk format to measure, and nothing about the records changes.
-//!
-//! The compiler's own `Entity::order` counts every entity made before it, so it depends on what the process had declared; a record keeps the entity's rank in the declaration order of its scope instead. Types declared inside other types (`Table.Entry`) have no entity of their own at the top of the unit, so the unit also lists them by entity path.
-//!
-//! `-dev_unit_records <entry>` (hidden) prints the records of the unit in an export compile, and is what the scramble test runs.
-//!
-//! Each entity's record is one of:
-//!
-//! | Record | Holds | Becomes, on load |
-//! | --- | --- | --- |
-//! | Resolved | name, scope (module or file index), exported, file-private, position in declaration order, ordinal among entities of the name, span (file index and byte range), the resolved answer in symbolic form | an entity in state `Done` |
-//! | Failed | the same, and the diagnostic with symbolic positions | an entity in state `Failed` |
-//! | Template | the same, and the template shape | an entity whose resolution makes the polymorphic procedure or struct from its shape |
-//! | Import | name, the import edge | an entity whose module is loaded when the name is used |
-//!
-//! A resolved answer is a constant (`SymValue` and `TypeRef`), a procedure (signature, flags, foreign name or symbol), a global (type, initial bytes, relocations), a type (struct, enum or alias layout, with the members' own records), a library, or a module.
-//!
-//! **Syntax.** A loaded entity still carries `EntityKind::Decl`, because about 60 places in sema read the declaration's syntax (hover, a procedure header, a struct's notes). Sharing the export compile's parse trees (as `SharedParseReuse` does between editor compiles) cannot give it one: every `Span` in a tree names a `FileId`, so a tree is valid only in a compile that numbered that file the same way, and `ParseReuse` hands each kept parse to one compile only (`kept_parses_are_shared_across_compiles_only`). A fresh `Compiler` loads the prelude and other files first and numbers the unit's files differently, and `jailsp` workers compile at once. So a loaded entity parses its declaration again, from the byte range its record keeps, into the importer's own `FileId`, when something first asks for the declaration (the lazy parsing of top-level declarations planned for the parser: a parser entry that takes a file, its text and one range). The unit's source text is registered in the importer's `SourceMap` as lazily read files, as Use says. The entity's syntax is the same as a miss would have made, so nothing in sema can tell the difference. The cost is one declaration parsed for each name the program asks for, not for each name the unit declares.
-//!
-//! **Loading.** `load_module_request` looks up the base key and validates the entry (file stamps, import edges' interface hashes, the recorded options and program parameters). On a hit, `import_unit` makes the `Module`, its module scope and one file scope per file, in file order, with their imports and `using` entries taken from the import edges. The edges' modules stay unresolved (`ImportEntry::module` is `None`) until something looks through them, as today. It replays the unit's effects in load order: `#add_context` declarations, `#library` and `#program_export` entries, and the program parameters it set. It makes no entities.
-//!
-//! **Lazy names.** A loaded scope fills its names on demand. `Scope::names` becomes private to the scope module, and every read goes through two calls:
-//!
-//! - `scope_names(scope, name)` answers the entities bound to one name. The first time a name is asked in a loaded scope, it makes that name's entities from their records, in record order, and adds them to the scope. A name the unit does not declare costs one lookup in the unit's name index.
-//! - `scope_all_names(scope)` makes every remaining entity of the scope first. Only code that lists a scope calls it: suggestions, enum and namespace hints, `code_export` and the language server's completion and outline. Most of these run when there is an error or a request for a list.
-//!
-//! **How names are made (decision).** `scope_names` and `scope_all_names` stay `&self` reads of what is already bound: they return references into the scope's map, so they cannot add to it. The scope's lazy index is read instead by `ensure_names(scope, name)` and `ensure_scope(scope)`, which take `&mut self`. The calls that look names up (`lookup.rs`, `module_lookup.rs`, `expand.rs`) already take `&mut self` and call `ensure_names` first. Code that lists a scope calls `ensure_scope` first. Interior mutability was rejected: it would need either unsafe references into a map that grows, or `scope_names` returning owned copies at every one of its 55 sites. A lookup path that forgets `ensure_names` sees a name as missing, so the round-trip tests compare every lookup entry point with an uncached compile.
-//!
-//! **Where a declaration sits.** `Entity::order` is the place of the statement that declares it: twice its rank among the module's top-level statements (a `#load` counted where it stands, then the loaded file's statements), or twice its byte offset inside a struct body. An item that expands later (`#if`) gives its declarations its own place. What no statement places (an entity made by a plugin or the compiler) sorts after them, in the order it was made. So a name made late, or from a record, takes the same place as one made while the file loaded.
-//!
-//! **What a record must also keep.** The range of a loaded entity's whole declaration (up to and including its `;`, which the statement's span leaves out), its index among the names of that declaration, and the flags `declare_stmt` sets that source alone does not give (`untyped_const`, `file_private`, `home`). A name is made by running the same code that declares it from source, on the reparsed statement, and then setting its state from the record; so effects such as enum member aliases, `#program_export` entries and `using` names are those of an uncached compile.
-//!
-//! Making a loaded entity does not change `declaration_generation`. The name was always declared; it is only made late. So no cache that depends on the generation is dropped, and an item waiting for a new declaration is not retried because of it. Entity ids follow the order names are asked, which step 0 made invisible in the output.
-//!
-//! About 45 places read `names` today. They move to the two calls in one commit, before any loading exists, so the change can be checked against today's output alone.
-//!
-//! **Resolving a loaded entity.** `resolve_entity` of a `Done` entity returns its answer, as for any entity. Making the answer maps each symbolic id to a dense one on first use (the per-`Compiler` maps of the ABI): a `TypeRef` finds or creates its `TypeId` and `StructInfo` from the type's record, an `EntityRef` makes the entity by name in its unit, and a procedure gets a `ProcInfo` whose signature comes from the record. The procedure's body is not checked, so it stays `BodyState::Deferred`, as library bodies are in the server today. A template resolves as today, from its syntax, because instances are not cached before step (d).
-//!
-//! **Measured: declaring a unit from its records, eagerly.** `-dev_unit_store DIR` reads the units stored in `DIR` instead of from source; `-dev_unit_store_loaded -dev_unit_store DIR PROGRAM` writes every unit `PROGRAM` loads, with the parameters it loads it with, in the byte form of `unit_cache::codec`. Nothing checks that a stored unit is current, so it is for measuring until the store validates. Two separate release `jaic` processes, `-check -threads 1 -serial_parse` on a `hello` program (`#import "Basic"`, one `print`), instructions as `valgrind --tool=cachegrind --cache-sim=no` counts them (`I refs`). All 23 units the program loads are served from the store, files a conditional item loads included:
-//!
-//! | | from source | from the store |
-//! |---|---|---|
-//! | total | 135.3 M | 148.9 M |
-//! | `replay_file`, all statements (3,097) | | 46.8 M |
-//! | `parse_decl_range` (about 3,700 calls, bodies read later included) | | 39.9 M (23.8 M parse, 11.9 M lex) |
-//! | `declare_stmt` under `replay_file` | | 2.4 M |
-//!
-//! Eager import loses by 10%. What it saves (the 35 M `parse_file_for_target` and the loads of the files) it spends again reading each of the 3,097 statements from its range: 8 to 13 k instructions a statement, the same as a full parse, because parsing a statement lexes and parses its header and steps over its value whatever the entry point. Declaring is cheap (2.4 M), decoding is 3.2 M. So the target (declare-and-load at most a quarter of today's) is reached only if most statements are never read: a name nothing looks up must not be parsed. That needs an entity made from the records alone, with its declaration a stub (names, kind and spans from the record, the value a deferred range) that reads like the full parse's, which the export can check with `same_shape` as it checks every statement now. Allocations are not measured yet: `dhat` does not see the compiler's allocator, so a counting allocator in the compiler is the way.
-//!
-//! **Measured: with stub declarations, skipped asserts and tight ranges.** A plain constant (a procedure, or a value the parser steps over) is made from its record's span alone; its value is read the first time the name is looked up. The exporter keeps a stub only where it reads the same as the full parse of that statement. An `#assert` that held when the unit was made is recorded as checked and not declared again. A statement's range starts at the statement, not after the one before, unless a keyword in front of it (`using`) needs that. Same program and counters (`I refs`, two separate processes, 23 units from the store):
-//!
-//! | | from source | from the store |
-//! |---|---|---|
-//! | `hello` total | 135.0 M | 126.8 M |
-//! | `files` total (`examples/files`, with the `Basic` and `String` imports it needs) | 220.2 M | 210.4 M |
-//! | `hello`: `replay_file` | | 18.1 M (of which `parse_decl_range` 8.5 M, `stub_stmt` 2.2 M) |
-//! | `hello`: `codec::decode` | | 8.6 M |
-//! | `hello`: `parse_file_for_target` | 35.5 M | |
-//!
-//! Declare-and-load is about 26.7 M from the store (decode 8.6 M, replay 18.1 M) against about 54 M from source: 49%. The target of a quarter is not met by a store that is decoded in each process. Two parts are left: the records are decoded in every process (in `jailsp` they are decoded once and shared, which takes the 8.6 M away: replay alone is 33%), and the 8.5 M of statements read from their range (76 structs and unions, 63 `#if` items, imports and variables). A struct cannot be a stub: every compile lays out each top-level struct (`layout_struct`, 7 M), which reads its members, so a struct can be made from a record only once its layout is in the record, which step (a) does not do. The stdlib-only check is 1.06 times faster (135.0 M to 126.8 M), not the 1.6 times the table asks for: the part of a compile that is not declaring (checking `main` and what it calls, 72 M of 127 M) is the same, so the target cannot be met by declaring alone, even if declaring cost nothing (it would be 135.0 M to about 81 M, 1.7 times, only with every unit's records shared and no statement read).
-//!
-//! **Structs and unions as stubs.** A struct or union with no parameters is a stub like a procedure: its text is read when something names it. Nothing needs a layout in the record for that: a compile from source lays out every top-level struct of every unit it loads (so that a mistake in an unused one is reported), but a stored unit compiled without error, so the compile that loads it has nothing to report and lays out only the structs it uses (`struct-layouts`: 169 from source, 43 from the store for `hello`). Same counters after the change, `hello` (source 137.6 M, from the store 121.3 M): `replay_file` 13.7 M, `codec::decode` 9.0 M, `parse_decl_range` 4.0 M, `layout_struct` 3.4 M (7.1 M from source). Replay alone is 13.7 M against about 54 M of parsing and declaring from source (25%, a quarter of 54 M being 13.5 M); with the decode it is 22.7 M (42%). A process that shares the decoded records (`jailsp`) pays the first figure.
-//!
-//! **The store in `jailsp`.** One `UnitCache` for the process (`unit_cache/memory.rs`) holds each stdlib unit's records as an `Arc`, bounded in bytes (64 MiB by default, least recently used first). An entry is served only while the file system names the same state of the library (`stdlib_epoch`, which the server replaces on every change under the library); an entry from another state is dropped when asked for. A compile that declares from memory asks the file system for a stamp of each of the unit's files, so the server still counts them as read. The records of a unit the compile declared from source are made after the compile, in a compile of their own on a thread of its own, one at a time; the compile's answers do not wait for it. They are not taken from the compile that declared the units because that compile has gone on (bodies checked, lazy items forced), and a record made from it could differ from one made from the unit alone. A unit whose export asks to run again is noted as such, so it is not tried again in that state. `jailsp` logs `jailsp: unit cache: H hit, B built, R rerun (N kept, K KiB)` after a compile that used the cache, and `-cache_stats` ends with `unit cache: N units kept, R rerun, B bytes`, what keeping the units of that program would come to. Measured with `crates/jaic/examples/unit_memory_bench.rs` on `hello` (`-threads 1`, serial parse; one more compile, so the filling is not counted): 127.7 M from source, 103.3 M from memory, 1.24 times. Making the records of the 23 units `hello` loads costs about 9.3 G instructions once per state of the library (about 400 M a unit, as each is a compile of its own that loads what the unit imports from source): the next step is to export several units in one compile.
-//!
-//!
-//! **Allocations** (`-timings_raw`, `jaic-alloc: units` counts what declaring the files of modules requested; blocks and bytes):
-//!
-//! | | from source | from the store |
-//! |---|---|---|
-//! | `hello` units | 11,380 / 7.4 MB | 11,622 / 3.8 MB |
-//! | `hello` front end | 92,879 / 56.8 MB | 114,685 / 55.5 MB |
-//! | `files` units | 19,195 / 13.2 MB | 20,251 / 7.2 MB |
-//! | `files` front end | 170,276 / 70.8 MB | 203,710 / 68.1 MB |
-//!
-//! Declaring from the store takes as many blocks and half the bytes. The front end takes 22 000 more blocks, which are the decoding of the records; sharing the decoded records removes them.
-//!
-//! **Declaration-level edits in a finished compile.** The language server re-checks the whole program when an edit adds, removes or replaces a top-level declaration (about 4 s). The same pieces that make names lazy serve it:
-//!
-//! - *One way in.* A declaration enters a scope through one function that takes the statement and its place (the order key above). Loading a file, replaying a record, expanding an `#if` and an editor edit all call it, so an edited declaration gets the place its statement has in the source, and `declared` lists it where it is written.
-//! - *Add, remove, replace.* Each registers or unregisters the entity in its file and module scope, then bumps the namespace version of every scope the name can be seen from (the scope, its importers through `using`, the file scopes of the module). Lookup caches are keyed by that version, so no cache keeps an answer for the old set of names. A replacement is a remove and an add at the same place.
-//! - *Lookup record.* While a body is checked, each lookup is recorded against the body as `(scope, name, outcome)`: found entity, miss, overload set (its members), or shadowed by a nearer scope. It is the same record the rerun detector already keeps per unit, kept per body. The bodies to check again after an edit to name `n` in scope `s` are those with a lookup of `n` that `s` could answer: a miss that now hits, a set that gains or loses a member, a hit the new entity now shadows or no longer hides. Bodies of the changed declarations are checked again too, and so are the signatures of the changed declarations and of the entities whose resolution read them.
-//! - *Interface.* The language server passes the list of changed declarations (file, range, old and new text). `jaic` answers with the bodies it checked again, so the server's test counts bodies per edit, not compiles.
-//!
-//! Built (`ide/declarations.rs`, tests in `tests/declaration_edits.rs`): `Compiler::ide_edit_declarations` takes the changed declarations (`DeclarationEdit`: the span that goes, the statement that comes and its visibility) and returns the bodies it checked again. The lookup record is `IdeFacts::lookups`, kept per body by `lookup_full` and `module_lookup` and taken back with the body; the bodies an edit touches are those that looked up one of its names from a scope that reaches the declaring scope (parents, imports). A replacement keeps the place of the declaration it replaces; an added one takes the last place. An added `#import`, `#if` or `#run` is refused: it changes more than names. The check is a superset, not an exact set: a body whose lookup a nearer binding shadowed is checked again too.
-//!
-//! In the language server (`Cache::replace_declaration`, test `declaration_edit_in_place.rs`) an edit that lies in one top-level declaration and outside any body replaces that declaration in the kept compile (`Compiler::ide_replace_declaration`): the new text is read as a segment, the old entity is forgotten, and the bodies that looked up its name are checked again, with no new compile. The edit falls back to a full compile when the declaration runs or inserts code (`#run`, `#insert`, `#import`, `#load`, an enum with a computed member, which a finished compile cannot run again), when it makes a polymorphic struct, when a macro (`#expand`) goes (its expansions in other bodies hold spans of its text), or when checking again needs compile-time code, which a finished compile cannot run (`DeclarationRefused::NeedsCompileTime`). An edit that reaches several declarations, or adds some between two (a paste), takes the declarations it touches (`ide_declarations_touching`; between two, the one before) and replaces them with the declarations the new text holds (`ide_replace_declarations`): one segment, the new ones in the place of the first that goes. A block with anything but declarations in it (an `#import`, an `#if`), a block with none (a deletion: what only the deleted declaration reached would stay checked), white space typed beside a declaration, and a paste between declarations in a program that has errors (a body that failed on a missing name is checked from where it failed, which a check of the text does not do) are a check of the whole program. A polymorphic struct that goes or comes is one too. A changed type, enum or polymorphic procedure checks again what used it. Every lookup a declaration made is recorded with who made it (`Owner`), so the edit finds the entities, signatures and struct layouts that read the changed name, makes each of those again from its own declaration, and then what read those, until nothing new is found; the bodies that looked the names up are checked again last. Each round asks for all the names it touched in one pass over the lookups. Measured with `declaration_paste_bench` (a type or procedure and 100 declarations that use it, instruction counts, `hello`-sized program; a compile of the edited program is the cost of making it again): a struct that gains a member costs 24.3 M on top of the program (165.1 M), with 96 declarations made again and 11 bodies checked again, where compiling the edited program costs 165.2 M; an enum that loses a member 23.1 M on 164.8 M (96, 11; compile 164.8 M); a polymorphic procedure whose body changes 10.4 M on 162.4 M (0 made again, 97 bodies checked again, their instances made again; compile 162.4 M). Every edit that is checked as a whole program instead is counted by reason in `jai/stats` (`declarationFallbacks`; editor requests). Pasting five procedures into a 300-procedure program that imports `Basic` costs 3.3 M instructions, where a compile of the program with them written in costs 189.5 M (`declaration_paste_bench`).
-//!
-//! **Lazy struct layout.** A module that is not the main program no longer lays out its structs unless something uses them (`check_declared_structs`). On Linux, `-check` of an empty main goes from 137.2 M to 135.8 M instructions (169 to 132 layouts), and with `#import "Extensions/UI"` from 581.9 M to 569.5 M (1,039 to 814 layouts), about 2%. Layout is not where that program's time goes: parsing is 59% of the instructions (callgrind, `parse_file_for_target`), and `load_file` 65%, so the unit store is the lever there.
-//!
-//! Order of work: lazy entities and the order key first (the entity is then made from a statement at any time), then the single entry and the version bump, then the lookup record, then the dependents query. Each has its own test: an edit that adds a procedure re-checks only the bodies that call an overload of its name; one that adds an unrelated name re-checks none.
-//!
-//! **What step (a) does not cover.** Procedure bodies and `#run` results (step (c)), instances (step (d)) and the disk store (step (b)) are out. Units that the detector marks as rerun are never exported. A unit whose export compile reads an option the observation frames do not record is caught by the options mutation test, not trusted.
-//!
-//! **Order of work.** Each part lands on its own, with its test first:
-//!
-//! 1. `Scope::names` behind `scope_names` and `scope_all_names`, with no loading. Test: every existing test, unchanged.
-//! 2. Record types, `SymValue` and the dense-id-free check, and `export_unit` for a unit with no imports. (Built.) Test: an export of a small unit under each `JAIC_*_SCRAMBLE` setting gives equal records.
-//! 3. The parser entry that parses one declaration from a range into a given file, then `import_unit` and lazy names for constants, globals, types and procedure signatures, in a test harness that exports a unit and imports it into a fresh `Compiler`. Test: the round trip in the milestone table, on the stdlib's modules.
-//!
-//!    Built so far: the parser entry (`parse_decl_range`), `import_unit` and the records it reads. A file's record lists its top-level statements by byte range, with the `;` that ends each (a block comment before the `;` is allowed): declarations, `#scope_*` statements, `#load` (naming the file in the unit's file list) and every other statement kind (`#import`, `#if`, `#run`, `#assert`, `#module_parameters`, ...). `import_unit` makes the module, then each file's scope when the file is declared (the entry file first, a `#load` declaring its file where it stands), reads each statement again from its range and runs `declare_stmt` on it, so every effect of declaring a statement is the one an uncached unit has. An entity that is not made by a plain declaration (a `Name :: #import`, a module parameter, an `#if` branch's entities) is made by declaring its statement, and has no record; an answer the records do not write (a module, a library, a foreign declaration) is `Unrecorded` and resolves from source. After declaring a declaration and starts an integer, boolean or string constant already resolved from its record (also `untyped_const`). Every other entity starts unresolved and resolves from its syntax when asked, so an imported unit is correct before its records cover more. A float constant is preset too, with the three flags of its literal; one with a declared type is left to resolve from source because converting it can warn. The standard library's units round-trip in `crates/jaic/tests/unit_roundtrip.rs`: each unit that exports is declared again from its records, exported again, and the records must be equal. Units that do not export (platform asserts that fail on the host, a unit that reruns, a type no top-level declaration makes) are compiled from source. The big units export: `prelude`, `Basic`, `Pool`, `Default_Allocator`, `Math` and the `internal/*` ones, and `Runtime_Support`, whose key includes the parameters it is loaded with (a bool, string or `s64` each). What had to be written for them: a type of another unit or one nested in a struct is named by its declaring entity (the one that writes the type, not an alias of it) and the path of names to it; an instance of a polymorphic struct by that entity and its arguments; an anonymous struct or enum by the file and place it is written at; `Context` as itself. A constant or global holding pointers is written with each pointer as what it points at: the descriptor of a type, a procedure, or the bytes of a string, never a global's number. A `#code` value is `Unrecorded` and comes from source again. The store names a unit's file by its path and parameters. Names are still declared when the unit is imported, not on first lookup; making them lazy, with effects declared eagerly, is next. The harness is `crates/jaic/tests/unit_import.rs`.
-//! 4. Import edges, effects and templates. Test: the round trip on modules that import others, use `#add_context` and declare polymorphic procedures.
-//! 5. The store in `jailsp`, shared by workers, with validation. Test: the editor tests run twice, cold and warm, with equal results, and the targets in the milestone table.
-//!
-//! ### Function cache
-//!
-//! Codegen is 50% to 65% of a native build; this section is how a warm build skips it for the functions that did not change. It is built for Cranelift at `-O0` (`jaic-cranelift/src/record.rs`) and runs with `-cache`. Cranelift at `-O0` first; the interface is backend-neutral so the direct backend can use it.
-//!
-//! **Unit of reuse: one function.** Not a codegen unit: `partition::flat` balances the program by weight, so an edit moves functions between units. A function's machine code does not depend on which unit it is in.
-//!
-//! **Key.** `hash(structural IR of the function, backend, target, the options that change code (debug info, runtime checks, optimization level, function sections), compiler build)`. The IR is hashed with `Hash` (the types under `ir::Inst` derive it; a float constant by its bits) after the numbers of functions, globals and foreign symbols are replaced by what they stand for (`Program::func_keys`, a global's name, layout and content hash, a foreign's symbol), the way `run_fingerprint` does for `#run`. Two compiles that numbered the program differently give the same key.
-//!
-//! **What a hit gives, as one record**, which a backend returns for a key and writes for a miss (`FunctionCode`):
-//! - the code bytes and their alignment;
-//! - the relocations, each as (offset, kind, target by symbol name, addend): a callee or global by its name in the object, never by the number the module gave it;
-//! - the line rows: ranges of the code and the source position each is at, with the file as its path and not as an index into this program's file table, plus the variable homes the debug information needs;
-//! - the unwind information.
-//!
-//! A record that cannot be written (an unwind form this build does not store) is not stored, so the function is compiled each time. Only what this build can write exactly is stored.
-//!
-//! **Assembly.** A hit is put into the object as a miss is: `define_function_bytes` with the symbol of this compile, the relocations resolved to this compile's symbols by name, and its debug and unwind entries joined to the others. The object a warm build writes must be the object a cold build writes, byte for byte except where the object records nothing but its build (checked by a test that compiles both ways and compares the objects).
-//!
-//! **Storage.** One more kind of entry in the same segment files (`disk::Kind::Code`), under the same build and library state and the same bound. The cache is read when the build starts and written once at the end, off the critical path of codegen.
-//!
-//! **What stands in the way in the Cranelift backend** (found by reading it, before any code):
-//! - *Constants share one data object.* Read-only globals are merged into one object (`Symbols::merged`, `Symbols::offsets`), and a function reaches a constant through a relocation against that object with the constant's offset in the addend. The offset depends on every other constant, so a stored function's relocations are stale when any other constant changes. The record must name the global and keep the offset inside the global, and the addend is made again when the function is put in the object; so lowering has to say which global each relocation is for (today the relocation only has the object's id).
-//! - *Unwind information cannot be read.* `cranelift_codegen::isa::unwind::systemv::UnwindInfo` has private fields and no accessor; the only way out of it is `enable-serde` (which adds `serde` and a format), or keeping what produced it. Until one of those is taken, a function on a target that writes `.eh_frame` is not stored, which is every Linux debug build. macOS writes no unwind tables, so the first measurements are there.
-//! - *Line rows name files by number.* `jaic_dwarf::SrcLoc::file` indexes this program's file table; the record keeps the path and is mapped back when it is put in the object. `FuncDebug::index` is this compile's function number, set when the record is read.
-//! - *Symbols are numbered by the module.* `ModuleReloc` names a callee by the `FuncId` or `DataId` this compile declared; the record keeps the symbol's name (`Program::func_names`, a global's name) and is resolved to this compile's ids when read.
-//!
-//! **As built.** A function's key hashes its IR with the numbers of functions, globals, foreign symbols and files replaced by what they stand for (`Func::hash_with_refs`). A function is named by its name, signature and order of creation, not by `Program::func_keys`, which holds the position of its declaration. A constant is reached by a relocation against the shared object with the offset in the addend, made when the function is placed (`Symbols::place_global`); position independent code reaches a symbol through a GOT entry that cannot carry an offset, so every function that takes no imported symbol's address is compiled for a second target without a GOT (`isa::near_isa`). The record is stored as `Kind::Code` entries; a segment file ends with an index so a store is opened by reading its indexes, and only the small segments are merged. A line number is part of a function's code, so an edit that adds or removes a line makes the later functions of its file miss.
-//!
-//! **Measured** (instructions, `-threads 1`, macOS arm64, a fresh cache folder for the cold build, a build with no cache for none):
-//!
-//! | program | none | cold | warm | warm after a one-line edit |
-//! | --- | --- | --- | --- | --- |
-//! | `examples/editor` | 5,521 M | 6,012 M | 3,271 M | the same, one function compiled again |
-//! | `sjorsdonkers--toml-jai/examples/custom_handlers` | 1,510 M | 1,617 M | 855 M | 860 to 900 M |
-//! | `segcore--jai-protobuf/tools/protoc-jai` | 1,334 M | 1,426 M | 986 M | 990 to 1,024 M |
-//!
-//! `-cache` is on by default in `jacket build` and `jacket run`. Final counts on `examples/editor` (x86-64 Linux, `-threads 1`, `valgrind --tool=callgrind`, `I refs`, no cache, then a fresh cache folder, then that folder again):
-//!
-//! | `examples/editor` | none | cold | warm |
-//! | --- | --- | --- | --- |
-//! | build | 5,612 M | 5,765 M (+2.7%) | 2,769 M (-51%) |
-//! | `-check` | 2,003 M | 2,061 M (+2.9%) | 1,403 M (-30%) |
-//!
-//! On macOS arm64 (`/usr/bin/time -l`, which counts the linker too) a cold build costs 3.7% to 4.7% more on the editor and about 4% to 5% on `toml-jai` and `protoc-jai`; those runs vary by about 1% from one run to the next. What keeps the cold build there: a body is kept as its bytes when the cache has files, written without copying the function (the numbers of the function are rewritten in place and put back); units, types and procedures are named once per compile and by a hash of the unit's key; a `#modify` key hashes the encoding of its arguments instead of formatting them; a function is written straight to the store's buffer, its unwind information in a compact binary form (`jaic-cranelift/src/wire.rs`); the walk that checks what a `#run` reaches reads functions without copying them. A warm `-check` costs less than none because finding the unit a stored body names is a lookup, not a search of every module.
-//!
-//! **What it does not cover.** LLVM at `-O2` and `-o` is not cached: its units are chosen by whole-program size and inlined across, so a stored function is not valid after an edit elsewhere. A function the backend refused (`Unsupported`) goes to LLVM as before. Windows unwind information is not stored until it can be checked on that target.
-//!
-//! **Gate.** A warm build's executable behaves as a cold build's on the examples, and a corpus sample run in the bench sandbox; the DWARF line tables are the same, and a backtrace through a cached function names the same frames; `jaic_diff` passes with `-cache`; a changed function, a changed callee signature and a changed global each miss exactly the functions whose key changed.
-//!
-//! ### Incremental rebuilds
-//!
-//! After editing one procedure body of the program's own code at `-O0`: `main` is parsed and declared again (small), imports hit, the edited body is checked, other bodies of `main` hit the body cache by `(entity, body source hash, observations)`, one function is generated, the executable is linked. After editing a signature in a project library: that unit is rebuilt; if its interface hash changed, importers rebuild, otherwise they hit.
+//! - **Unit of reuse: one function**, not a codegen unit, since `partition::flat` balances the program by weight and an edit moves functions between units.
+//! - **Key:** a hash of the function's IR with the numbers of functions, globals, foreign symbols and files replaced by what they stand for (`Func::hash_with_refs`), the backend, the target, the options that change code (debug info, runtime checks, optimization level, function sections) and the compiler build.
+//! - **A hit is one record** (`FunctionCode`): the code bytes and alignment, the relocations as (offset, kind, target by symbol name, addend), the line rows with files as paths, the variable homes for debug information, and the unwind information. A record that cannot be written exactly is not stored, so the function is compiled each time.
+//! - **Assembly.** A hit is put into the object as a miss is, with the relocations resolved to this compile's symbols by name.
+//! - **Storage.** Another kind of entry (`disk::Kind::Code`) in the same segment files, under the same build and library state and bound. The cache is read when the build starts and written once at the end, off the critical path.
+//! - LLVM at `-O2` and `-o` is not cached: its units are chosen by whole-program size and inline across, so a stored function is not valid after an edit elsewhere.
 mod bodies;
 pub mod codec;
 mod debug;
