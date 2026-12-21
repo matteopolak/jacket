@@ -10,8 +10,20 @@ main :: () {
 
     assert(window != WT.INVALID_WINDOW);
     X.XSync(X.x_global_display, 0);
-    update_events();
 
+    // The server sends the events of mapping the window (map, configure, expose) as it processes them; take them all.
+    settled := false;
+
+    for 1..50 {
+        update_events();
+
+        if !wait_for_events(0.05) {
+            settled = true;
+            break;
+        }
+    }
+
+    assert(settled, "the events of creating the window end");
     assert(!wait_for_events(0.02), "nothing is waiting, so the wait ends by its time");
 
     assert(watch_pointer(window), "X11 can announce the pointer");
@@ -31,3 +43,5 @@ main :: () {
     assert(wait_for_events(1000), "the pointer entering the window wakes the wait");
     update_events();
 }
+
+//= exit 0
