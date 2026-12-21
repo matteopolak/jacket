@@ -620,7 +620,7 @@ impl<'a, C: Choices> Fuzz<'a, C> {
         self.report.fallbacks = work.fallbacks;
 
         for failure in &mut self.report.failures {
-            failure.minimised = minimise(input, &failure.script, &config);
+            failure.minimised = minimise(input, &failure.script, &config, &failure.message);
         }
 
         self.report
@@ -672,13 +672,37 @@ pub(crate) fn replay(input: &Input<'_>, script: &[Action], config: &Config) -> O
     world.compare(&mut clock)
 }
 
+/// What a difference is about: the answer that differs.
+fn difference_kind(difference: &str) -> Option<&'static str> {
+    [
+        "diagnostics differ",
+        "semantic tokens differ",
+        "definition at",
+        "hover at",
+        "different number of probes",
+        "probe positions differ",
+    ]
+    .into_iter()
+    .find(|kind| difference.contains(kind))
+}
+
 /// The fewest of `script`'s edits that still leave the edited server different from a fresh one,
 /// by delta debugging. `None` when the whole script does not show a difference.
-fn minimise(input: &Input<'_>, script: &[Action], config: &Config) -> Option<Vec<Action>> {
+fn minimise(
+    input: &Input<'_>,
+    script: &[Action],
+    config: &Config,
+    message: &str,
+) -> Option<Vec<Action>> {
     let started = std::time::Instant::now();
     let budget = std::time::Duration::from_secs(120);
-    let fails =
-        |actions: &[Action]| started.elapsed() < budget && replay(input, actions, config).is_some();
+    // The shorter script has to differ in the same kind of answer: one that differs elsewhere
+    // is another bug, and would replace the one that was found.
+    let kind = difference_kind(message);
+    let fails = |actions: &[Action]| {
+        started.elapsed() < budget
+            && replay(input, actions, config).is_some_and(|d| difference_kind(&d) == kind)
+    };
 
     if script.is_empty() || !fails(script) {
         return None;
