@@ -47,6 +47,39 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(report.skipped, ['x takes a pointer'])
 
 
+class EngineRoundsTests(unittest.TestCase):
+    def test_a_crash_ends_one_round_and_the_next_round_gets_the_time_left(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            artifacts = Path(tmp)
+            seen = []
+
+            def run(remaining):
+                seen.append(remaining)
+                if len(seen) == 1:
+                    (artifacts / 'crash-1').write_text('x')
+                return f'round {len(seen)}'
+
+            now = iter([0.0, 0.0, 10.0])
+            rounds = sf.engine_rounds(run, artifacts, 60, clock=lambda: next(now))
+        self.assertEqual(seen, [60, 50])
+        self.assertEqual([(log, [p.name for p in found]) for log, found in rounds],
+                         [('round 1', ['crash-1']), ('round 2', [])])
+
+    def test_the_rounds_stop_when_the_time_is_used(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            artifacts = Path(tmp)
+
+            def run(remaining):
+                (artifacts / f'crash-{remaining}').write_text('x')
+                return ''
+
+            now = iter([0.0, 0.0, 59.5])
+            rounds = sf.engine_rounds(run, artifacts, 60, clock=lambda: next(now))
+        self.assertEqual(len(rounds), 1)
+
+
 class ReplayTests(unittest.TestCase):
     def test_a_replay_that_hangs_reports_no_exit_code(self):
         code, _, err = sf.replay_artifact(['sh', '-c', 'echo CASE A.f; exec sleep 5'], {}, Path('.'), 0.3)

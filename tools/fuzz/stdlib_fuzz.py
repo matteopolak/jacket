@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
@@ -403,6 +404,30 @@ def replay_artifact(command: list[str], env: dict, cwd: Path, timeout: float) ->
     return done.returncode, done.stdout.decode('utf-8', 'replace'), done.stderr.decode('utf-8', 'replace')
 
 
+def engine_rounds(run, artifacts: Path, seconds: float, clock=time.monotonic, limit: int = 20) -> list[tuple[str, list[Path]]]:
+    """Run the engine again after each crash until `seconds` are used: [(log, new artifacts)].
+
+    `run(remaining)` runs the engine for `remaining` seconds and returns its log. A round that
+    leaves no new artifact ended in time, so it is the last. libFuzzer's fork mode, which would
+    carry on after a crash by itself, dies in its own parent process with the LLVM 23 runtime, so
+    each crash ends a round here instead.
+    """
+    start = clock()
+    rounds: list[tuple[str, list[Path]]] = []
+    known = set(artifacts.iterdir())
+    for _ in range(limit):
+        remaining = int(seconds - (clock() - start))
+        if remaining < 1:
+            break
+        log = run(remaining)
+        found = sorted(set(artifacts.iterdir()) - known)
+        known.update(found)
+        rounds.append((log, found))
+        if not found:
+            break
+    return rounds
+
+
 def engine_module(runner: Runner, module: str) -> Report:
     """Coverage-guided run of one module: libFuzzer over the generated harness."""
     args = runner.args
@@ -426,20 +451,23 @@ def engine_module(runner: Runner, module: str) -> Report:
     artifacts.mkdir(parents=True, exist_ok=True)
     only = ['--only', f'{module}.{args.only}'] if args.only else []
     env = {**(runner.env or os.environ), 'ASAN_OPTIONS': 'detect_leaks=0:halt_on_error=1:abort_on_error=0:handle_abort=1'}
-    flags = [f'-max_total_time={args.time}', f'-max_len={args.engine_max_len}', f'-timeout={int(args.timeout)}',
-             f'-artifact_prefix={artifacts}/', '-print_final_stats=1', '-fork=1', '-ignore_crashes=1']
-    before = set(artifacts.iterdir())
-    done = subprocess.run(runner.sandbox.wrap([str(binary), str(corpus), *flags, *only]) if runner.sandbox
-                          else [str(binary), str(corpus), *flags, *only],
-                          capture_output=True, env=env, cwd=runner.scratch)
-    log = done.stderr.decode('utf-8', 'replace')
-    stats = re.search(r'stat::number_of_executed_units:\s+(\d+)', log)
-    report.calls = int(stats.group(1)) if stats else 0
-    coverage = re.findall(r'cov: (\d+) ft: (\d+) corp: (\d+)', log)
+    def run_engine(remaining: int) -> str:
+        flags = [f'-max_total_time={remaining}', f'-max_len={args.engine_max_len}', f'-timeout={int(args.timeout)}',
+                 f'-artifact_prefix={artifacts}/', '-print_final_stats=1']
+        command = [str(binary), str(corpus), *flags, *only]
+        done = subprocess.run(runner.sandbox.wrap(command) if runner.sandbox else command,
+                              capture_output=True, env=env, cwd=runner.scratch)
+        return done.stderr.decode('utf-8', 'replace')
+
+    rounds = engine_rounds(run_engine, artifacts, args.time)
+    log = '\n'.join(text for text, _ in rounds)
+    stats = re.findall(r'stat::number_of_executed_units:\s+(\d+)', log)
+    report.calls = sum(int(n) for n in stats)
+    coverage = re.findall(r'cov: (\d+) ft: (\d+) corp: (\d+)', rounds[-1][0]) if rounds else []
     if coverage:
         report.coverage = f'{coverage[-1][0]} edges, {coverage[-1][2]} corpus entries'
     seen: set[str] = set()
-    for crash in sorted(set(artifacts.iterdir()) - before):
+    for crash in sorted(path for _, found in rounds for path in found):
         if not crash.name.startswith(('crash-', 'timeout-', 'oom-', 'leak-')):
             continue
         command = [str(binary), '--trace', *only, str(crash)]
