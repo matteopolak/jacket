@@ -1,6 +1,6 @@
 # Third-party native libraries
 
-The stdlib binds libraries that no system ships: stb, pl_mpeg, lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc and a few of our own. `tools/native_libs/build_native_libs.py` builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`.
+The stdlib binds libraries that no system ships: stb, pl_mpeg, lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc and a few of our own. `tools/native_libs/build_native_libs.py` builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`. SDL3 needs CMake 3.24 or newer (its consumer check uses `$<LINK_LIBRARY:...>`); the build stops before it starts, naming the CMake it found, when the one on `PATH` is older, as on Ubuntu 22.04.
 
 The pins and build recipes of the libraries are in `tools/bindings/sources.json`, the one file that pins every upstream source. The generated bindings read the headers of these libraries too, so each library's source is listed there with the other [header sources](native-bindings.md#header-sources), and `tools/bindings/sources.py update` moves a pin as it moves any other. Scripts read the file through `tools/toolkit/upstream.py`.
 

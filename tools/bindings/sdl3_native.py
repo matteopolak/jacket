@@ -21,6 +21,7 @@ from toolkit.download import fetch
 from bindings.sdl3_layout import write_layout_header
 from repo_output import output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
+from toolkit.host import require_tool
 from toolkit.platforms import PLATFORMS
 from toolkit.repo import ROOT
 from toolkit.upstream import Manifest, version_of
@@ -100,6 +101,52 @@ def checked_archive(cache, offline=False):
         if not re.search(rf"#define SDL_{key}_VERSION\s+{n}\b", header):
             raise RuntimeError("source version mismatch")
     return src, source
+
+
+def cmake_minimum():
+    """The newest CMake version the SDL3 build files ask for, as a tuple: the build's own `CMakeLists.txt` and the
+    consumer that checks the relocated SDK.
+
+    >>> cmake_minimum() >= (3, 24)
+    True
+    """
+    versions = []
+
+    for name in ("CMakeLists.txt", "consumer/CMakeLists.txt"):
+        text = (ROOT / "tools/native_libs/sdl3" / name).read_text(encoding="utf-8")
+        found = re.search(r"cmake_minimum_required\(VERSION (\d+)\.(\d+)", text)
+        versions.append((int(found[1]), int(found[2])))
+
+    return max(versions)
+
+
+def require_cmake(found_text=None):
+    """Exits naming the CMake to install when the one on PATH is older than `cmake_minimum()`, before the library is
+    built and the relocated SDK check fails at its end. `found_text` is the output of `cmake --version` (default: run it).
+
+    >>> require_cmake("cmake version 3.28.3")
+    >>> require_cmake("cmake version 3.22.1")
+    Traceback (most recent call last):
+    SystemExit: ...
+    """
+    if found_text is None:
+        found_text = subprocess.run(
+            [require_tool("cmake", "install CMake 3.24 or newer"), "--version"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+
+    found = re.search(r"version (\d+)\.(\d+)", found_text)
+    wanted = cmake_minimum()
+
+    if found is None or (int(found[1]), int(found[2])) < wanted:
+        raise SystemExit(
+            f"SDL3 needs CMake {wanted[0]}.{wanted[1]} or newer and `cmake --version` says "
+            f"{found_text.splitlines()[0] if found_text.strip() else 'nothing'}. Install a newer CMake "
+            "(`pip install cmake` into a virtual environment, Kitware's apt repository, or Ubuntu 24.04's `cmake` package) "
+            "and put it first on PATH."
+        )
 
 
 def host():
@@ -479,6 +526,7 @@ def build(out, plat, cache=None, offline=False, jobs=2):
         raise ValueError(
             "Linux/Windows SDL3 release builds require a native target runner (no host-architecture fallback)"
         )
+    require_cmake()
     cache = (cache or output_dir("sdl3")).resolve()
     src, source = checked_archive(cache, offline)
     builddir = output_dir("sdl3", "build", plat)

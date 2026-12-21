@@ -12,6 +12,22 @@ from toolkit.hashing import sha256_file
 from toolkit.upstream import Manifest
 
 
+class CMakeVersion(unittest.TestCase):
+    def test_the_minimum_is_the_newest_the_build_files_ask_for(self):
+        self.assertEqual(sdl.cmake_minimum(), (3, 24))
+
+    def test_an_older_cmake_stops_the_build_before_it_starts(self):
+        with self.assertRaises(SystemExit) as stopped:
+            sdl.require_cmake("cmake version 3.22.1\n\nCMake suite maintained and supported by Kitware")
+
+        self.assertIn("CMake 3.24 or newer", str(stopped.exception))
+        self.assertIn("3.22.1", str(stopped.exception))
+
+    def test_a_new_enough_cmake_passes(self):
+        sdl.require_cmake("cmake version 3.24.0")
+        sdl.require_cmake("cmake version 4.1.2")
+
+
 class BuildContract(unittest.TestCase):
     def test_six_platforms_are_explicit(self):
         self.assertEqual(len(sdl.PLATFORMS), 6)
