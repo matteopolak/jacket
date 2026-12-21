@@ -9,7 +9,7 @@ main :: () {
 }
 
 //= stderr
-//| $STDLIB/Basic/module.jai:22:28: error[interface-constraint]: Broken does not satisfy interface Memory_Debugger_Interface: missing member `check_alloc`
+//| $STDLIB/Basic/module.jai:24:28: error[interface-constraint]: Broken does not satisfy interface Memory_Debugger_Interface: missing member `check_alloc`
 //|         REPLACEMENT_INTERFACE: $I/interface Memory_Debugger_Interface = Memory_Debugger_Interface,
 //|                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //|
