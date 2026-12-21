@@ -186,6 +186,8 @@ pub use crash::CRASH_STATUS;
 mod addresses;
 mod arith;
 mod calls;
+#[cfg(windows)]
+mod console_out;
 #[cfg(test)]
 mod contention_tests;
 mod debug;

@@ -250,6 +250,11 @@ impl Host for NativeHost {
         use std::io::Write;
         crate::progress::before_output();
 
+        #[cfg(windows)]
+        if super::console_out::write(bytes, to_stderr) {
+            return;
+        }
+
         if to_stderr {
             let _ = std::io::stderr().write_all(bytes);
         } else {
