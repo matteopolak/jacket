@@ -1,14 +1,15 @@
 # Allocators
 
-`#import "Extensions/Allocators"` has five allocators for memory you size yourself:
+`#import "Extensions/Allocators"` has six allocators for memory you size yourself:
 
 - `Frame_Arena` and `Double_Frame_Arena`: fixed-capacity bump allocators for per-frame data.
 - `Stack_Allocator`: last in, first out, with `mark` and `rewind`.
 - `Tlsf`: a constant-time two-level segregated fit allocator over pools you give it.
 - `Object_Pool(T)`: a fixed number of same-size slots with constant-time allocate and free, for entities, particles and audio voices.
+- `Handle_Pool(T)`: a pool that hands out `Handle(T)`s instead of pointers, so a stale handle is detected rather than dangling.
 - `mimalloc_allocator` and `make_heap`: the mimalloc C library as an `Allocator`, on macOS and Linux.
 
-Each is set up with `init` (memory from a backing allocator, default `context.allocator`) or `init_in_memory` (memory you own), handed to `context.allocator` with `as_allocator`, and given back with `free`. `statistics` reports use. The module depends on `Basic`; the benchmarks run with `jacket bench --path stdlib/Extensions/Allocators`.
+Each is set up with `init` (memory from a backing allocator, default `context.allocator`) or `init_in_memory` (memory you own), handed to `context.allocator` with `as_allocator` (not the handle pool, which hands out handles), and given back with `free`. `statistics` reports use. The module depends on `Basic`; the benchmarks run with `jacket bench --path stdlib/Extensions/Allocators`.
 
 ## Frame arenas
 
@@ -117,6 +118,31 @@ free(*particles, spark);            // the slot is the next one handed out
 - `allocate` sets the object to `T`'s defaults. `reset` frees every object at once.
 - `as_allocator` serves one size class to `context.allocator`: a request of up to a slot's size gets a slot, a larger one gets null. Freeing through it works in any order. Resizing inside the slot keeps the block.
 - `init_in_memory` returns how many objects fit in the memory you gave, which includes the bitmap.
+- The pool is not thread safe.
+
+## Handle pool
+
+```jai
+#import "Extensions/Allocators";
+
+Enemy :: struct { name: string; health: s32; }
+
+enemies: Handle_Pool(Enemy);
+assert(init(*enemies, 256));
+defer free(*enemies);
+
+boss, enemy := add(*enemies, .{ "boss", 500 });   // a handle to keep, and a pointer to fill in
+release(*enemies, boss);
+assert(get(*enemies, boss) == null);              // the handle is stale, not dangling
+
+for *items(*enemies) it.health += 1;              // only live items, next to each other
+```
+
+- A `Handle(T)` is an index and a generation. `get` returns the item, or null for a handle that is null, was released, or belongs to another pool. A zeroed handle is never valid, and `add` returns one when the pool is full (`is_null` tests for it).
+- The capacity is fixed at `init`. `add` does not move items. The items are kept in one dense array, so a loop over `items(pool)` visits only live items in memory order, and `handle_at(pool, position)` gives the handle of each.
+- `release` moves the last item into the freed position, so it costs one copy and keeps the array dense. Handles still find their items, but pointers from `add` or `get` can point at a different item afterwards: keep handles, and use pointers within a frame. To release during a loop over `items`, go from the end.
+- Each slot counts how many items it has held. A slot that would pass `generation_limit` generations (more than two billion by default) is retired and never reused, so a stale handle can not become valid when a count wraps. Retired slots are counted in `statistics(pool).retired` and lower the pool's usable capacity. Lowering `generation_limit` before `init` makes slots retire sooner, which the tests use.
+- `reset` releases every item and makes all earlier handles stale.
 - The pool is not thread safe.
 
 ## mimalloc

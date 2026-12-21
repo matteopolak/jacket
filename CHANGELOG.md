@@ -46,6 +46,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `Extensions/UI` has `stepped_zoom` and `zoom_after_key` for the Cmd or Ctrl with `+`, `-`, `0` zoom shortcuts.
 - `Extensions/WebGPU` has `Frame_Queue` and `webgpu_surface_step` to pace frames while a window resizes or minimises.
 - `Extensions/Allocators` has `Object_Pool`, a fixed-capacity pool with constant-time allocate and free, usable as a `context.allocator`.
+- `Extensions/Allocators` has `Handle_Pool`: dense items behind generational handles that reject stale ones and retire worn slots.
 
 #### Tools and editors
 
