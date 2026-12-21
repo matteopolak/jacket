@@ -22,7 +22,6 @@ use crate::session::{Session, Unchecked};
 /// The kind of the action that applies every safe fix in a document.
 pub const FIX_ALL_KIND: &str = "source.fixAll.jailint";
 
-
 /// A settings file (`jacket.toml`) rather than a Jai document.
 pub(crate) fn is_config(uri: &DocumentUri) -> bool {
     jacket_config::is_config_file(Path::new(uri.path()))
@@ -312,12 +311,24 @@ impl Session {
         }
 
         let answering = self.set_answering(false);
-        let lints = self.run_semantic(uri, &doc.text, |analysis, path| {
-            analysis.meaning_lints(path, &config)
-        });
+        let found = (|| {
+            let key =
+                known(self.run_semantic(uri, &doc.text, |analysis, _| Some(analysis.key())))??;
+
+            // The rules read the file's tree and text whole, so the bodies an edit replaced move
+            // into the file first, as for the lint pass (`Session::lints`).
+            if !self.semantic.borrow_mut().settle(key) {
+                return None;
+            }
+
+            known(self.run_semantic(uri, &doc.text, |analysis, path| {
+                analysis.meaning_lints(path, &config)
+            }))
+            .flatten()
+        })();
 
         self.set_answering(answering);
-        known(lints).flatten()
+        found
     }
 
     /// The lints last published for `uri`, moved to where they are in its text now. A lint an
