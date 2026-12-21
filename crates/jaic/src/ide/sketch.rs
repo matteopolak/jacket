@@ -6,10 +6,14 @@
 //! member `x.name` of a `T` is a stand-in `T.name`, a comparison is a `bool`, it converts to
 //! and from every type and iterates like an array. A statement that fails anyway is skipped.
 //! The sketch is then forgotten: its errors are dropped and nothing can call it.
+mod reads;
 use std::sync::Arc;
+
+pub(crate) use reads::Sketched;
 
 use crate::ast;
 use crate::fxhash::HashMap;
+use crate::ide::removals::Mark;
 use crate::ide::{Owner, Recorder};
 use crate::intern::Sym;
 use crate::sema::lower::{FnCtx, Operand, Origin};
@@ -18,7 +22,7 @@ use crate::sema::scope;
 use crate::sema::value::PolyStructId;
 use crate::sema::{Compiler, ProcId, ScopeId, Value};
 use crate::source::Span;
-use crate::types::{TypeId, TypeKind};
+use crate::types::{LayoutState, TypeId, TypeKind};
 
 /// The most facts one sketch may add.
 const MAX_SKETCH_REFS: usize = 20_000;
@@ -34,15 +38,30 @@ impl Compiler {
     /// `ide_sketch_polymorphs` for the procedures from `first` on: what an edit declared, in a
     /// compile that was sketched already.
     pub(crate) fn ide_sketch_polymorphs_from(&mut self, first: usize) {
+        self.ide_sketch_among(&|_, id| id.0 as usize >= first, first == 0);
+    }
+
+    /// `ide_sketch_polymorphs` for `origins`: polymorphic procedures that lost their last
+    /// instance when an edit took its last use away.
+    pub(crate) fn ide_sketch_origins(&mut self, origins: &[ProcId]) {
+        self.ide_sketch_among(&|_, id| origins.contains(&id), false);
+    }
+
+    /// Sketches the procedures `chosen` picks that nothing instantiates, as one run of sketches
+    /// (`structs`: the generic structs too).
+    fn ide_sketch_among(&mut self, chosen: &dyn Fn(&Self, ProcId) -> bool, structs: bool) {
         let (entities, procs) = (self.ns.entities.len(), self.pr.procs.len());
         let Some(ide) = self.ed.facts_mut() else {
             return;
         };
 
-        ide.sketch_from.get_or_insert(crate::ide::SketchMark {
-            refs: ide.refs.len(),
-            entities,
-            procs,
+        ide.sketch_runs.push(crate::ide::SketchRun {
+            from: crate::ide::SketchMark {
+                refs: ide.refs.len(),
+                entities,
+                procs,
+            },
+            to: None,
         });
         // Nor do the lint-only facts (expression types, casts, uses) get the stand-ins.
         let lint = std::mem::replace(&mut ide.lint, false);
@@ -51,6 +70,9 @@ impl Compiler {
         let mut i = 0;
         let count = self.pr.procs.len();
 
+        // No build runs what nothing expands or instantiates, so it has no effect outside.
+        self.ct.interp.host.confine(true);
+
         while let Some(id) = self
             .pr
             .next_from(&mut i)
@@ -58,17 +80,11 @@ impl Compiler {
         {
             let p = self.proc(id);
             let (file, scope) = (p.span.file, p.scope);
-            let expanded = |c: &Self, i: &ProcId| {
-                c.ed.facts()
-                    .is_some_and(|ide| ide.expanded_macros.contains(i))
-            };
 
-            if (id.0 as usize) < first
+            if !chosen(self, id)
                 || !(p.is_poly || p.is_macro)
                 || p.bindings.is_some()
-                || p.instances.values().any(|&i| self.ide_body_checked(i))
-                || (p.is_macro
-                    && (expanded(self, &id) || p.instances.values().any(|i| expanded(self, i))))
+                || self.ide_instantiated(id)
                 || !p.lit.has_body()
                 || self.inside_instance(scope)
                 || !self.ide_wants_pub(file)
@@ -76,33 +92,53 @@ impl Compiler {
                 continue;
             }
 
-            let frame = self.ed.enter(Owner::Sketch(id));
+            let frame = self.ide_enter(Owner::Sketch(id));
             let ok = self.ide_sketch(id);
 
-            self.ed.leave(frame);
+            self.ide_leave(frame);
 
             if !ok {
                 break;
             }
         }
 
-        if first == 0 {
+        if structs {
             self.ide_sketch_structs();
         }
+
+        self.ct.interp.host.confine(false);
 
         let (entities, procs) = (self.ns.entities.len(), self.pr.procs.len());
 
         if let Some(ide) = self.ed.facts_mut() {
-            ide.sketch_to = Some(crate::ide::SketchMark {
-                refs: ide.refs.len(),
-                entities,
-                procs,
-            });
+            if let Some(run) = ide.sketch_runs.last_mut() {
+                run.to = Some(crate::ide::SketchMark {
+                    refs: ide.refs.len(),
+                    entities,
+                    procs,
+                });
+            }
+
             ide.lint = lint;
             ide.sketching = false;
             ide.sketch_types.clear();
             ide.sketch_tried.clear();
         }
+    }
+
+    /// Whether something instantiated the polymorphic procedure or macro `id` for real, which a
+    /// fresh check does not sketch: an instance whose body was checked, or a macro that was
+    /// expanded. Overload resolution also makes instances that nothing goes on to use.
+    pub(super) fn ide_instantiated(&self, id: ProcId) -> bool {
+        let p = self.proc(id);
+        let expanded = |i: &ProcId| {
+            self.ed
+                .facts()
+                .is_some_and(|ide| ide.expanded_macros.contains(i))
+        };
+
+        p.instances.values().any(|&i| self.ide_body_checked(i))
+            || (p.is_macro && (expanded(&id) || p.instances.values().any(expanded)))
     }
 
     /// The body of instance `id` was checked to its end. Overload resolution makes instances
@@ -114,11 +150,13 @@ impl Compiler {
     /// Check a sketch of `id`; false when checking it panicked, which may have left the
     /// checker's state half-way.
     fn ide_sketch(&mut self, id: ProcId) -> bool {
-        let errors = self.ed.facts().map_or(0, |ide| ide.errors.len());
+        let errors = self.ed.error_mark();
         let (warnings, deferred) = (self.diag.warnings.len(), self.diag.deferred_errors.len());
         let first_new = self.pr.procs.len();
         let asserts = self.ct.asserts.len();
-        let refs = self.ed.facts().map_or(0, |ide| ide.refs.len());
+        let refs = self.ide_ref_mark();
+
+        self.ct.sketched = self.ide_sketched(id);
         // A sketch is ordinary checking, but with types nothing was written for: should it
         // trip an assumption, lose the sketch, not the editor's other facts.
         let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -153,6 +191,8 @@ impl Compiler {
                 }
             }
         }));
+
+        self.ct.sketched = None;
         // Forget the sketch: what it queued, its errors, and the bodies that failed.
         let sketch = |p: &ProcId| (p.0 as usize) >= first_new;
 
@@ -166,14 +206,8 @@ impl Compiler {
             }
         }
 
-        if let Some(ide) = self.ed.facts_mut() {
-            ide.errors.truncate(errors);
-
-            // A sketch that ran away (compile-time code generating without end) is dropped.
-            if ide.refs.len() - refs > MAX_SKETCH_REFS {
-                ide.refs.truncate(refs);
-            }
-        }
+        self.ed.forget_errors(errors);
+        self.ide_drop_runaway(refs);
 
         let made = first_new..self.pr.procs.len();
 
@@ -186,6 +220,27 @@ impl Compiler {
         self.ct.asserts.truncate(asserts);
         self.ct.asserts_done = self.ct.asserts_done.min(asserts);
         checked.is_ok()
+    }
+
+    /// Where the references recorded from now on begin, for `ide_drop_runaway` and
+    /// `ide_index_follow`.
+    pub(crate) fn ide_ref_mark(&self) -> Mark {
+        self.ed
+            .facts()
+            .map_or_else(Mark::default, |ide| ide.ref_removals.mark(ide.refs.len()))
+    }
+
+    /// Drops what a sketch recorded since `mark` when it ran away (compile-time code generating
+    /// without end).
+    fn ide_drop_runaway(&mut self, mark: Mark) {
+        let Some(ide) = self.ed.facts_mut() else {
+            return;
+        };
+        let first = ide.ref_removals.position(mark);
+
+        if ide.refs.len() - first > MAX_SKETCH_REFS {
+            ide.refs.truncate(first);
+        }
     }
 
     /// Bindings for a sketch of `id`, or `None` when a baked parameter has no value to stand in
@@ -357,29 +412,42 @@ impl Compiler {
                 Some(t) => t,
                 None => self.eval_type(scope, param_ty).ok()?,
             };
-            let value = match self.ty.types.kind(self.ty.types.repr(ty)) {
-                TypeKind::Type => Value::Type(self.ide_stand_in(name.name, name.span, scope)),
-                TypeKind::Int {
-                    ..
-                }
-                | TypeKind::Enum(_) => Value::Int(0),
-                TypeKind::Float {
-                    ..
-                } => Value::float(0.0),
-                TypeKind::Bool => Value::Bool(false),
-                TypeKind::String => Value::String(Arc::from(&b""[..])),
-                TypeKind::Pointer(_) => Value::Null,
-                // `$handler: $H`: a value of a stand-in type is its (empty) zero.
-                _ if self.is_stand_in(ty) => Value::Bytes(Arc::new(
-                    crate::sema::value::Aggregate::zeroed(0, name.span).ok()?,
-                )),
-                _ => return None,
-            };
+            let value = self.ide_stand_in_value(ty, 0, name.name, name.span, scope)?;
 
             out.push((name.name, value, ty));
         }
 
         Some(out)
+    }
+
+    /// The value a sketch binds a parameter of type `ty` to (`int` for an integer or an enum),
+    /// or `None` when none can stand in for it.
+    fn ide_stand_in_value(
+        &mut self,
+        ty: TypeId,
+        int: i128,
+        name: Sym,
+        span: Span,
+        scope: ScopeId,
+    ) -> Option<Value> {
+        Some(match self.ty.types.kind(self.ty.types.repr(ty)) {
+            TypeKind::Type => Value::Type(self.ide_stand_in(name, span, scope)),
+            TypeKind::Int {
+                ..
+            }
+            | TypeKind::Enum(_) => Value::Int(int),
+            TypeKind::Float {
+                ..
+            } => Value::float(0.0),
+            TypeKind::Bool => Value::Bool(false),
+            TypeKind::String => Value::String(Arc::from(&b""[..])),
+            TypeKind::Pointer(_) => Value::Null,
+            // `$handler: $H`: a value of a stand-in type is its (empty) zero.
+            _ if self.is_stand_in(ty) => Value::Bytes(Arc::new(
+                crate::sema::value::Aggregate::zeroed(0, span).ok()?,
+            )),
+            _ => return None,
+        })
     }
 
     /// An instance of the polymorphic struct `restriction` names, its type parameters
@@ -396,8 +464,8 @@ impl Compiler {
         self.ide_sketch_struct_instance(ps, scope, span)
     }
 
-    /// An instance of the polymorphic struct `ps`, its type parameters stand-ins and its
-    /// integer ones 4; `None` when a parameter is of another kind or the instance fails.
+    /// An instance of the polymorphic struct `ps`, its type parameters stand-ins, its integer
+    /// ones 4 and the others zero; `None` when a parameter has no stand-in or the instance fails.
     fn ide_sketch_struct_instance(
         &mut self,
         ps: PolyStructId,
@@ -415,17 +483,14 @@ impl Compiler {
             }
 
             let ty = self.poly_struct_param_type(ps, i, None)?;
-            let op = match self.ty.types.kind(self.ty.types.repr(ty)) {
-                TypeKind::Type => Operand::Type(self.ide_stand_in(name.name, name.span, scope)),
-                TypeKind::Int {
-                    ..
-                } => Operand::Const {
+            let op = match self.ide_stand_in_value(ty, 4, name.name, name.span, scope)? {
+                Value::Type(t) => Operand::Type(t),
+                value => Operand::Const {
                     ty,
-                    value: Value::Int(4),
+                    value,
                     untyped: false,
                     origin: Origin::Computed,
                 },
-                _ => return None,
             };
 
             args.push((Some(name.name), op));
@@ -438,8 +503,8 @@ impl Compiler {
         Some(t)
     }
 
-    /// Check a sketch of every polymorphic struct of the recorded files that has no instance,
-    /// so its parameters and the uses of them in its body have the facts an instance gives.
+    /// Check a sketch of every polymorphic struct of the recorded files that has no instance
+    /// laid out (one only pointed at has no facts of its members), so its parameters and the uses of them in its body have the facts an instance gives.
     fn ide_sketch_structs(&mut self) {
         for i in 0..self.ty.poly_structs.len() {
             let ps = PolyStructId(i as u32);
@@ -447,7 +512,11 @@ impl Compiler {
             let (file, scope) = (p.lit.span.file, p.scope);
 
             if p.origin.is_some()
-                || !p.instances.is_empty()
+                || p.instances.values().any(|&t| {
+                    self.ty.types.as_struct(t).is_some_and(|s| {
+                        self.ty.types.struct_info(s).layout != LayoutState::Pending
+                    })
+                })
                 || p.lit.params.is_empty()
                 || self.inside_instance(scope)
                 || !self.ide_wants_pub(file)
@@ -456,20 +525,15 @@ impl Compiler {
             }
 
             let span = self.ty.poly_structs[i].lit.span;
-            let errors = self.ed.facts().map_or(0, |ide| ide.errors.len());
+            let errors = self.ed.error_mark();
             let (warnings, deferred) = (self.diag.warnings.len(), self.diag.deferred_errors.len());
-            let refs = self.ed.facts().map_or(0, |ide| ide.refs.len());
+            let refs = self.ide_ref_mark();
             let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 self.ide_sketch_struct_instance(ps, scope, span)
             }));
 
-            if let Some(ide) = self.ed.facts_mut() {
-                ide.errors.truncate(errors);
-
-                if ide.refs.len() - refs > MAX_SKETCH_REFS {
-                    ide.refs.truncate(refs);
-                }
-            }
+            self.ed.forget_errors(errors);
+            self.ide_drop_runaway(refs);
 
             self.diag.warnings.truncate(warnings);
             self.diag.deferred_errors.truncate(deferred);
@@ -489,7 +553,7 @@ impl Compiler {
             body: Vec::new(),
             flags: crate::ast::StructFlags::default(),
             tag: None,
-            modify: None,
+            modify: Vec::new(),
             notes: Vec::new(),
             span,
         });

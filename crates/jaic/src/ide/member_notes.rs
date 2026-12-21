@@ -432,14 +432,17 @@ impl Compiler {
         self.ide_note_member_ref(span, name, ty);
     }
 
-    /// The name of a procedure type's parameter (`#type (a: int)`), once however often the
-    /// type is evaluated.
+    /// The name of a procedure type's parameter (`#type (a: int)`), once for each owner
+    /// however often it evaluates the type. Each keeps its own note: one that goes (an
+    /// instance an edit drops) leaves the others'.
     pub(crate) fn ide_note_param_name(&mut self, span: Span, name: Sym, ty: TypeId) {
         if self.ide_wants(span.file)
-            && self
-                .ed
-                .facts_mut()
-                .is_some_and(|i| i.param_names.insert_first(i.owner, span))
+            && self.ed.facts_mut().is_some_and(|i| {
+                let new = !i.param_names.noted_by(i.owner, &span);
+
+                i.param_names.insert(i.owner, span);
+                new
+            })
         {
             self.ide_note_named_field(span, name, span, ty);
         }

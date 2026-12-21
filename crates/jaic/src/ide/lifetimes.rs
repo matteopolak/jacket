@@ -13,6 +13,7 @@ use crate::types::{ArrayKind, TypeId, TypeKind};
 mod addresses;
 mod booleans;
 mod controls;
+mod record;
 pub use addresses::LifetimeAddressCast;
 pub use controls::LifetimeControls;
 
@@ -158,7 +159,7 @@ pub enum LifetimeEvent {
         value: Val,
         source: Val,
         stride: TypeId,
-        offset: Option<i128>,
+        offset: Option<i64>,
         span: Span,
     },
     IntegerBinary {
@@ -174,7 +175,7 @@ pub enum LifetimeEvent {
         result: Val,
         base_ty: TypeId,
         result_ty: TypeId,
-        index: Option<i128>,
+        index: Option<i64>,
         subscript: Val,
     },
     View {
@@ -183,6 +184,11 @@ pub enum LifetimeEvent {
         from: TypeId,
         to: TypeId,
         span: Span,
+    },
+    /// A collection loop's own copy of an element: another value each time the body is entered.
+    IteratorCopy {
+        place: Val,
+        ty: TypeId,
     },
     /// Selected collection-loop cursor; `advance` is emitted on its actual step edge.
     Iteration {
@@ -248,18 +254,18 @@ pub enum LifetimeEvent {
     Call {
         callee: ProcId,
         memory: Option<LifetimeMemoryEffects>,
-        args: Vec<LifetimeArgument>,
+        args: Box<[LifetimeArgument]>,
         span: Span,
         /// The callee is an `#expand` macro.
         expands: bool,
         /// The result index, value and type of each result that has a value.
-        results: Vec<(usize, Val, TypeId)>,
+        results: Box<[(usize, Val, TypeId)]>,
     },
     IndirectCall {
         callee: Val,
         ty: TypeId,
-        args: Vec<LifetimeArgument>,
-        results: Vec<(usize, Val, TypeId)>,
+        args: Box<[LifetimeArgument]>,
+        results: Box<[(usize, Val, TypeId)]>,
         allocator: bool,
         span: Span,
     },
@@ -618,135 +624,6 @@ impl Compiler {
     }
 }
 
-impl FnCtx {
-    pub(crate) fn lifetime_branch(
-        &mut self,
-        condition: Val,
-        span: Span,
-        then_block: ir::BlockId,
-        else_block: ir::BlockId,
-    ) {
-        if !self.type_only
-            && let Some(record) = &mut self.lifetimes
-        {
-            record.push(
-                self.b.current,
-                LifetimeEvent::Branch {
-                    condition,
-                    span,
-                    then_block: then_block.0 as usize,
-                    else_block: else_block.0 as usize,
-                },
-            );
-        }
-    }
-
-    /// Collection-loop metadata at the body entry (`element`) or its step edge (`None`).
-    pub(crate) fn lifetime_iteration(
-        &mut self,
-        region: (Val, TypeId),
-        cursor: (Val, crate::intern::Sym, crate::intern::Sym),
-        reverse: bool,
-        span: Span,
-        element: Option<(Val, TypeId, Val)>,
-    ) {
-        if self.type_only {
-            return;
-        }
-
-        let Some(record) = &mut self.lifetimes else {
-            return;
-        };
-
-        if let Some((result, result_ty, subscript)) = element {
-            record.push(
-                self.b.current,
-                LifetimeEvent::Index {
-                    base: region.0,
-                    base_ty: region.1,
-                    result,
-                    result_ty,
-                    subscript,
-                    index: None,
-                },
-            );
-        }
-
-        record.push(
-            self.b.current,
-            LifetimeEvent::Iteration {
-                region: region.0,
-                ty: region.1,
-                index: cursor.0,
-                name: cursor.1,
-                index_name: cursor.2,
-                reverse,
-                span,
-                advance: element.is_none(),
-            },
-        );
-    }
-
-    pub(crate) fn lifetime_store(&mut self, place: Val, value: Val, ty: TypeId, span: Span) {
-        if !self.type_only
-            && let Some(record) = &mut self.lifetimes
-        {
-            record.push(
-                self.b.current,
-                LifetimeEvent::Store {
-                    place,
-                    value,
-                    ty,
-                    span,
-                    constant: None,
-                },
-            );
-        }
-    }
-
-    pub(crate) fn lifetime_view(
-        &mut self,
-        value: Val,
-        source: Val,
-        from: TypeId,
-        to: TypeId,
-        span: Span,
-    ) {
-        if !self.type_only
-            && let Some(record) = &mut self.lifetimes
-        {
-            record.push(
-                self.b.current,
-                LifetimeEvent::View {
-                    value,
-                    source,
-                    from,
-                    to,
-                    span,
-                },
-            );
-        }
-    }
-
-    pub(crate) fn lifetime_copy(&mut self, value: Val, source: Val) {
-        if value == source {
-            return;
-        }
-
-        if !self.type_only
-            && let Some(record) = &mut self.lifetimes
-        {
-            record.push(
-                self.b.current,
-                LifetimeEvent::Copy {
-                    value,
-                    source,
-                },
-            );
-        }
-    }
-}
-
 impl LifetimeBody {
     /// Retained vector payload/capacity (including nested argument/expansion vectors).
     /// Excludes shared syntax, `HashMap` buckets and allocator rounding; not process RSS.
@@ -783,8 +660,8 @@ impl LifetimeBody {
                                     results,
                                     ..
                                 } => {
-                                    args.capacity() * std::mem::size_of::<LifetimeArgument>()
-                                        + results.capacity()
+                                    args.len() * std::mem::size_of::<LifetimeArgument>()
+                                        + results.len()
                                             * std::mem::size_of::<(usize, Val, TypeId)>()
                                 }
                                 LifetimeEvent::Expansion {
@@ -865,6 +742,7 @@ impl Compiler {
             }
 
             record.prune_cleanup_edges(&f.b.func, &constants);
+            record.trim();
             let globals: Vec<_> =
                 f.b.func
                     .blocks
@@ -951,6 +829,18 @@ impl Compiler {
 
 
 impl LifetimeRecording {
+    /// Give back the spare capacity of vectors that stop growing with the body: the records of
+    /// every checked body stay alive while the lints run.
+    fn trim(&mut self) {
+        self.blocks.shrink_to_fit();
+        self.source_ranges.shrink_to_fit();
+
+        for block in &mut self.blocks {
+            block.events.shrink_to_fit();
+            block.successors.shrink_to_fit();
+        }
+    }
+
     /// Propagate activation flags and unaliased byte locals through cleanup branches.
     /// A slot whose address escapes, is aliased, or is accessed at another width is excluded.
     fn prune_cleanup_edges(&mut self, func: &ir::Func, constants: &HashMap<Val, u64>) {

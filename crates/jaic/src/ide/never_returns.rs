@@ -5,8 +5,9 @@
 //! process and thread exits, found by the symbol a body-less `#foreign` declaration names
 //! (`NEVER_RETURNING_SYMBOLS`); the stdlib's own `exit` and the procedures that call it follow.
 //!
-//! The answer is a fixed point over the procedures whose bodies were checked, computed once
-//! after an editor analysis (`ide_check_all`): a procedure joins the set when its body, read
+//! The answer is a fixed point over the procedures whose bodies were checked, computed after
+//! an editor analysis (`ide_check_all`) and again after each edit of it, since any body can
+//! change what another one's calls do: a procedure joins the set when its body, read
 //! with the set so far, cannot complete, and only joins it, so a recursive procedure is never
 //! assumed to diverge. The read is syntactic: every branch counts as possible, which can only
 //! make a procedure look as if it returns. The calls come from `IdeFacts::callee`, the
@@ -17,7 +18,7 @@
 //! The set then extends the dead code of `reachability.rs`: the statements after a call that
 //! never returns are recorded as dead runs of every body that was analysed, which is what the
 //! editor fades and what `jailint` consults.
-use super::IdeFacts;
+use super::{IdeFacts, Owner};
 use crate::ast::{self, ExprKind as E, StmtKind as S};
 use crate::fxhash::{HashMap, HashSet};
 use crate::intern::Sym;
@@ -207,11 +208,19 @@ impl Compiler {
 
     /// Compute the procedures that never return from what the analysis checked, and record the
     /// code after a call to one as dead in the bodies analysed. See the module documentation.
-    pub(crate) fn ide_note_never_returns(&mut self) {
-        let Some(ide) = self.ed.stop() else {
-            return;
+    /// What was recorded by the last run is taken back first. Returns whether what is dead
+    /// differs from before, so that it may differ outside what was edited.
+    pub(crate) fn ide_note_never_returns(&mut self) -> bool {
+        let Some(mut ide) = self.ed.stop() else {
+            return false;
         };
-        let mut ide = ide;
+
+        let before: HashSet<_> = ide.dead_run_sites().collect();
+
+        ide.dead_runs.retract(Owner::Exits);
+
+        // A sketch of a polymorphic procedure is checked after the analysis, not by it.
+        let sketched: HashSet<usize> = ide.sketched.values().cloned().flatten().collect();
         let mut never: HashSet<ProcId> = self
             .pr
             .ids()
@@ -227,6 +236,8 @@ impl Compiler {
                     && !proc.is_macro
                     && !proc.is_poly
                     && !never.contains(&id)
+                    && !ide.gone.contains(&id)
+                    && !sketched.contains(&(id.0 as usize))
                     && !ide.macro_returners.contains(&id)
             })
             .collect();
@@ -266,8 +277,15 @@ impl Compiler {
             }
         }
 
+        let owner = std::mem::replace(&mut ide.owner, Owner::Exits);
+
         self.record_dead_after_exits(&mut ide, &candidates, &never);
+        ide.owner = owner;
+
+        let changed = before != ide.dead_run_sites().collect();
+
         self.ed.resume(ide);
+        changed
     }
 
     fn record_dead_after_exits(

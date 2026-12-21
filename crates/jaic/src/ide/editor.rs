@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use super::interval::Interval;
 use super::owned::Owner;
+use super::recorder::ErrorMark;
 use super::values::Narrowing;
 use super::{IdeFacts, Recorder};
 use crate::ast::{self, BinOp};
@@ -49,6 +50,9 @@ pub struct Editor {
     /// What a run answered from a snapshot did when it was made, for the note about the run
     /// (`ide_note_run`), which the host's own record cannot give.
     pub(crate) replayed: Option<super::meta::IdeEffects>,
+    /// Compile-time code called `exit`: the build stopped where it meant to, rather than being
+    /// stopped.
+    pub exited: std::cell::Cell<bool>,
     /// The declarations of the program's files, for what a run could have read.
     pub(super) run_items: super::snapshot::RunItems,
     /// The entry file the editor picked, admitted for inspection without authorising imports.
@@ -225,13 +229,18 @@ impl Recorder for Editor {
     }
 
     #[inline]
-    fn error_count(&self) -> usize {
-        self.facts.as_ref().map_or(0, |facts| facts.errors.len())
+    fn error_mark(&self) -> ErrorMark {
+        self.facts
+            .as_ref()
+            .map_or_else(ErrorMark::default, |facts| {
+                facts.error_removals.mark(facts.errors.len())
+            })
     }
 
-    fn body_failed(&mut self, id: ProcId, count: usize) {
+    fn body_failed(&mut self, id: ProcId, mark: ErrorMark) {
         if let Some(facts) = &mut self.facts {
-            let recorded = facts.errors.get(count..).unwrap_or(&[]).to_vec();
+            let from = facts.error_removals.position(mark);
+            let recorded = facts.errors.get(from..).unwrap_or(&[]).to_vec();
 
             // This attempt's errors replace the earlier attempt's: those are the oldest
             // equal ones, so they go first.
@@ -253,9 +262,9 @@ impl Recorder for Editor {
     }
 
     #[inline]
-    fn forget_errors(&mut self, count: usize) {
+    fn forget_errors(&mut self, mark: ErrorMark) {
         if let Some(facts) = &mut self.facts {
-            facts.errors.truncate(count);
+            facts.errors.truncate(facts.error_removals.position(mark));
         }
     }
 
@@ -272,7 +281,32 @@ impl Recorder for Editor {
 
             if !known {
                 facts.errors.push(Owner::Entity(id), error.clone());
+                facts.failed_entities.insert(id);
             }
+        }
+    }
+
+    fn entity_retrying(&mut self, id: crate::sema::scope::EntityId) {
+        if let Some(facts) = &mut self.facts
+            && facts.failed_entities.remove(&id)
+        {
+            for (start, length) in facts.errors.stretches_of(|by| by == Owner::Entity(id)) {
+                facts.error_removals.push(start, length);
+            }
+
+            facts.errors.retract(Owner::Entity(id));
+        }
+    }
+
+    fn probed(&mut self, proc: ProcId, span: Span) -> bool {
+        self.facts
+            .as_mut()
+            .is_some_and(|facts| facts.note_probe(proc, span))
+    }
+
+    fn failed(&mut self, owner: Owner, error: &crate::diagnostics::Diagnostic) {
+        if let Some(facts) = &mut self.facts {
+            facts.note_failure(owner, error);
         }
     }
 
@@ -291,9 +325,15 @@ impl Recorder for Editor {
                     });
 
             if !owned_by_a_declaration {
-                facts.errors.push(facts.owner, error.clone());
+                let owner = facts.owner_of_error(facts.owner, error);
+
+                facts.errors.push(owner, error.clone());
             }
         }
+    }
+
+    fn is_untrusted(&self) -> bool {
+        self.facts.as_ref().is_some_and(|facts| facts.untrusted)
     }
 
     #[inline]
@@ -345,8 +385,32 @@ impl Recorder for Editor {
         // its spans in place (`Compiler::ide_rebase_file`); the documents are few and parse in
         // moments.
         let open = facts.files.iter().any(|f| f == path);
+        // A library file read for one platform is not the whole file.
+        let keep = facts.keep_lexed
+            && !open
+            && platform.is_none()
+            && path.ancestors().any(|a| facts.under.contains(a));
+        let mut lexed = None;
         let shared = if open {
             crate::parser::parse_shared(file, None, text)
+        } else if keep {
+            // The strict parser over the tokens kept: what the editor's parser gives a file
+            // with nothing to recover from.
+            let mut make = || match super::marks::Lexed::parse(file, text) {
+                Some((Ok(tree), tokens)) => {
+                    lexed = Some(tokens);
+                    Arc::new(SharedParse {
+                        file: tree,
+                        diagnostics: Vec::new(),
+                    })
+                }
+                _ => crate::parser::parse_shared(file, None, text),
+            };
+
+            match &self.parse_reuse {
+                Some((reuse, compile)) => reuse.parse_with(*compile, path, file, None, text, make),
+                None => make(),
+            }
         } else if let Some((reuse, compile)) = &self.parse_reuse {
             reuse.parse(*compile, path, file, platform, text)
         } else {
@@ -355,6 +419,16 @@ impl Recorder for Editor {
 
         if open {
             facts.trees.insert(file, shared.clone());
+        }
+
+        if let Some(lexed) = lexed {
+            let mut lexed = lexed;
+            let (mut tokens, literals) = lexed.tokens.into_parts();
+
+            tokens.shrink_to_fit();
+            lexed.tokens = crate::lexer::TokenList::from_parts(tokens, literals);
+            lexed.comments.shrink_to_fit();
+            facts.lexed.insert(file, (shared.clone(), Arc::new(lexed)));
         }
 
         facts
@@ -366,6 +440,19 @@ impl Recorder for Editor {
         }
 
         Some(shared)
+    }
+
+    fn instance_failed(&mut self, body: ProcId, error: &Diagnostic) {
+        let Some(facts) = &mut self.facts else {
+            return;
+        };
+        let recorded = facts.errors.iter_owned().position(|(owner, e)| {
+            owner == Owner::Body(body) && e.span == error.span && e.message == error.message
+        });
+
+        if let Some(at) = recorded {
+            facts.errors.replace(at, error.clone());
+        }
     }
 
     fn errors<'a>(&mut self, errors: impl IntoIterator<Item = (ProcId, &'a Diagnostic)>) {
@@ -381,7 +468,9 @@ impl Recorder for Editor {
                 });
 
                 if !known {
-                    facts.errors.push(Owner::Body(body), error.clone());
+                    let owner = facts.owner_of_error(Owner::Body(body), error);
+
+                    facts.errors.push(owner, error.clone());
                 }
             }
         }
@@ -417,7 +506,9 @@ impl Recorder for Editor {
     fn keep_going(&mut self, error: Box<Diagnostic>) -> Result<()> {
         match &mut self.facts {
             Some(facts) => {
-                facts.errors.push(facts.owner, *error);
+                let owner = facts.owner_of_error(facts.owner, &error);
+
+                facts.errors.push(owner, *error);
                 Ok(())
             }
             None => Err(error),
@@ -521,6 +612,7 @@ fn forget_errors_like(facts: &mut IdeFacts, gone: &[Diagnostic]) {
             .position(|e| e.span == error.span && e.message == error.message)
         {
             facts.errors.remove(at);
+            facts.error_removals.push(at, 1);
         }
     }
 }
@@ -548,7 +640,7 @@ mod tests {
         editor.record(IdeFacts::default());
 
         for _ in 0..2 {
-            let mark = editor.error_count();
+            let mark = editor.error_mark();
 
             editor.error(&error(3));
             editor.error(&error(9));
@@ -556,7 +648,7 @@ mod tests {
         }
 
         editor.body_lowered(body);
-        assert_eq!(editor.error_count(), 0);
+        assert_eq!(editor.error_mark().len, 0);
     }
 
     /// The errors of a body that is still failing are those of its last attempt only.
@@ -568,12 +660,39 @@ mod tests {
         editor.record(IdeFacts::default());
 
         for _ in 0..3 {
-            let mark = editor.error_count();
+            let mark = editor.error_mark();
 
             editor.error(&error(3));
             editor.body_failed(body, mark);
         }
 
-        assert_eq!(editor.error_count(), 1);
+        assert_eq!(editor.error_mark().len, 1);
+    }
+
+    /// A declaration retried while a body is checked takes its earlier error out of the list
+    /// and records it again. That moves the body's errors, which must still all count as the
+    /// attempt's.
+    #[test]
+    fn a_declaration_retried_during_an_attempt_leaves_none_of_the_attempts_errors() {
+        let mut editor = Editor::default();
+        let body = ProcId(7);
+        let declaration = crate::sema::scope::EntityId(3);
+
+        editor.record(IdeFacts::default());
+        editor.entity_failed(declaration, &error(1));
+
+        let mark = editor.error_mark();
+
+        editor.error(&error(3));
+        editor.entity_retrying(declaration);
+        editor.entity_failed(declaration, &error(1));
+        editor.error(&error(9));
+        editor.body_failed(body, mark);
+        editor.body_lowered(body);
+
+        // Only the declaration's own error is left.
+        let errors = &editor.facts().unwrap().errors;
+
+        assert!(errors.iter().all(|e| e.span.start == 1));
     }
 }

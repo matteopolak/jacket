@@ -18,7 +18,7 @@
 //! (a different count of references, entities or procedures, or a sketch beginning) drops them
 //! all.
 //!
-//! All of them leave out what sketches recorded (`IdeFacts::sketch_from` to `sketch_to`): those
+//! All of them leave out what sketches recorded (`IdeFacts::sketch_runs`): those
 //! references, entities and procedures have stand-in types, which say nothing about the
 //! program. This is the one place that rule is applied to these lookups.
 use std::ops::{Deref, Range};
@@ -26,6 +26,7 @@ use std::sync::{Arc, OnceLock};
 
 use super::{IdeRef, IdeWhat, Owner, SketchMark};
 use crate::fxhash::{HashMap, HashSet};
+use crate::ide::removals::Mark;
 use crate::sema::procs::{BodyState, ProcInfo};
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved};
 use crate::sema::{Compiler, ProcId, Value};
@@ -96,7 +97,7 @@ struct Members {
 impl Members {
     fn extend(&mut self, c: &Compiler) {
         for (i, e) in c.ns.entities.iter().enumerate().skip(self.entities) {
-            let doc = c.ide_doc(e.span.file);
+            let doc = c.ide_origin_file(e.span.file);
 
             self.of.entry(doc).or_default().0.push(EntityId(i as u32));
         }
@@ -113,8 +114,8 @@ impl Members {
 
 /// The documents of a procedure's header and body.
 fn proc_docs(c: &Compiler, p: &ProcInfo) -> impl Iterator<Item = FileId> {
-    let header = c.ide_doc(p.lit.header.span.file);
-    let body = p.lit.body_span().map(|span| c.ide_doc(span.file));
+    let header = c.ide_origin_file(p.lit.header.span.file);
+    let body = p.lit.body_span().map(|span| c.ide_origin_file(span.file));
 
     std::iter::once(header).chain(body.filter(|&body| body != header))
 }
@@ -178,8 +179,8 @@ impl SpanIndex {
 /// Where the index stood before a change it can follow (see `Compiler::ide_index_mark`).
 pub(crate) struct IndexMark {
     key: Key,
-    /// The references left once the owner's are taken back.
-    stays: usize,
+    /// Where the references recorded after this begin, once the owner's are taken back.
+    since: Mark,
     /// The documents of the owner's references.
     docs: HashSet<FileId>,
 }
@@ -217,44 +218,47 @@ impl Wanted {
     }
 }
 
-/// What sketches recorded: the references, entities and procedures from `from` up to `to`.
-#[derive(Clone, Copy)]
-struct Sketched {
-    from: SketchMark,
-    to: SketchMark,
-}
+/// What sketches recorded: the references, entities and procedures of each run.
+#[derive(Clone)]
+struct Sketched(Vec<(SketchMark, SketchMark)>);
 
 impl Sketched {
     /// The references of `refs` no sketch recorded.
     fn refs<'a, T>(&self, refs: &'a [T]) -> impl Iterator<Item = &'a T> + use<'a, T> {
-        let (from, to) = (self.from.refs.min(refs.len()), self.to.refs.min(refs.len()));
+        let mut from = 0;
+        let mut kept: Vec<&'a [T]> = Vec::new();
 
-        refs[..from].iter().chain(&refs[to.max(from)..])
+        for (start, end) in &self.0 {
+            let (start, end) = (start.refs.min(refs.len()), end.refs.min(refs.len()));
+
+            kept.push(&refs[from.min(start)..start]);
+            from = from.max(end);
+        }
+
+        kept.push(&refs[from.min(refs.len())..]);
+        kept.into_iter().flatten()
     }
 
     fn holds_ref(&self, at: usize) -> bool {
-        (self.from.refs..self.to.refs).contains(&at)
+        self.0
+            .iter()
+            .any(|(from, to)| (from.refs..to.refs).contains(&at))
     }
 
     fn holds_entity(&self, id: EntityId) -> bool {
-        (self.from.entities..self.to.entities).contains(&(id.0 as usize))
+        self.0
+            .iter()
+            .any(|(from, to)| (from.entities..to.entities).contains(&(id.0 as usize)))
     }
 
     fn holds_proc(&self, id: ProcId) -> bool {
-        (self.from.procs..self.to.procs).contains(&(id.0 as usize))
+        self.0
+            .iter()
+            .any(|(from, to)| (from.procs..to.procs).contains(&(id.0 as usize)))
     }
 }
 
 impl Compiler {
-    /// The document `file` is part of: the file a segment is of, or `file` itself.
-    fn ide_doc(&self, file: FileId) -> FileId {
-        self.src
-            .sources
-            .try_get(file)
-            .and_then(crate::source::SourceFile::segment_of)
-            .map_or(file, |segment| segment.of)
-    }
-
     /// The state of the record, with what sketches recorded (an empty range at the end of the
     /// record when none has run). `None` when nothing is being recorded.
     fn ide_index_key(&self) -> Option<(Key, Sketched)> {
@@ -263,20 +267,19 @@ impl Compiler {
             refs: ide.refs.len(),
             entities: self.ns.entities.len(),
             procs: self.pr.procs.len(),
-            sketched: ide.sketch_from.is_some(),
+            sketched: !ide.sketch_runs.is_empty(),
         };
         let end = SketchMark {
             refs: key.refs,
             entities: key.entities,
             procs: key.procs,
         };
-        let mark = Sketched {
-            from: ide.sketch_from.unwrap_or(end),
-            to: ide
-                .sketch_to
-                .filter(|_| ide.sketch_from.is_some())
-                .unwrap_or(end),
-        };
+        let mark = Sketched(
+            ide.sketch_runs
+                .iter()
+                .map(|run| (run.from, run.to.unwrap_or(end)))
+                .collect(),
+        );
 
         Some((key, mark))
     }
@@ -300,7 +303,7 @@ impl Compiler {
     /// The maps of the document of `file`.
     fn ide_sections(&self, file: FileId) -> Option<(Arc<Sections>, Sketched)> {
         let (mut index, mark) = self.ide_index()?;
-        let doc = self.ide_doc(file);
+        let doc = self.ide_origin_file(file);
         let SpanIndex {
             docs,
             members,
@@ -325,7 +328,7 @@ impl Compiler {
         let (entities, procs) = members.of.get(&doc).cloned().unwrap_or_default();
         let segments = (0..self.src.sources.len() as u32)
             .map(FileId)
-            .filter(|&id| id != doc && self.ide_doc(id) == doc);
+            .filter(|&id| id != doc && self.ide_origin_file(id) == doc);
 
         Sections {
             files: std::iter::once(doc).chain(segments).collect(),
@@ -350,14 +353,13 @@ impl Compiler {
 
         let mut mark = IndexMark {
             key,
-            stays: key.refs,
+            since: self.ide_ref_mark(),
             docs: HashSet::default(),
         };
 
         if let (Some(owner), Some(ide)) = (owner, self.ed.facts()) {
             for r in ide.refs.of(owner) {
-                mark.stays -= 1;
-                mark.docs.insert(self.ide_doc(r.span.file));
+                mark.docs.insert(self.ide_origin_file(r.span.file));
             }
         }
 
@@ -374,7 +376,6 @@ impl Compiler {
     ) {
         let followed = mark.zip(self.ide_index_key()).filter(|(mark, (key, _))| {
             key.sketched == mark.key.sketched
-                && key.refs >= mark.stays
                 && key.entities >= mark.key.entities
                 && key.procs >= mark.key.procs
         });
@@ -383,10 +384,12 @@ impl Compiler {
             return;
         };
         let mut touched = mark.docs;
-        let doc = |span: Span| self.ide_doc(span.file);
+        let doc = |span: Span| self.ide_origin_file(span.file);
 
-        touched.extend(docs.into_iter().map(|file| self.ide_doc(file)));
-        touched.extend(ide.refs[mark.stays..].iter().map(|r| doc(r.span)));
+        touched.extend(docs.into_iter().map(|file| self.ide_origin_file(file)));
+        let first = ide.ref_removals.position(mark.since);
+
+        touched.extend(ide.refs[first..].iter().map(|r| doc(r.span)));
         touched.extend(
             self.ns
                 .entities
@@ -415,11 +418,11 @@ impl Compiler {
 
         sections
             .idents
-            .get_or_init(|| self.ide_idents(&sections, mark))
+            .get_or_init(|| self.ide_idents(&sections, &mark))
             .get(&span)
     }
 
-    fn ide_idents(&self, sections: &Sections, mark: Sketched) -> Map<Span, EntityId> {
+    fn ide_idents(&self, sections: &Sections, mark: &Sketched) -> Map<Span, EntityId> {
         let mut seen: HashSet<(Span, EntityId)> = HashSet::default();
         let mut pairs: Vec<(Span, EntityId)> = Vec::new();
 
@@ -438,7 +441,7 @@ impl Compiler {
     fn ide_doc_refs<'a>(
         &'a self,
         sections: &'a Sections,
-        mark: Sketched,
+        mark: &Sketched,
     ) -> impl Iterator<Item = (usize, &'a IdeRef)> {
         self.ed.facts().into_iter().flat_map(move |ide| {
             ide.refs
@@ -457,11 +460,11 @@ impl Compiler {
 
         sections
             .locals
-            .get_or_init(|| self.ide_locals(&sections, mark))
+            .get_or_init(|| self.ide_locals(&sections, &mark))
             .get(&span)
     }
 
-    fn ide_locals(&self, sections: &Sections, mark: Sketched) -> Map<Span, EntityId> {
+    fn ide_locals(&self, sections: &Sections, mark: &Sketched) -> Map<Span, EntityId> {
         let mut wanted = Wanted::default();
 
         Map::grouped(
@@ -488,7 +491,7 @@ impl Compiler {
 
         sections
             .headers
-            .get_or_init(|| self.ide_doc_procs(&sections, mark, |p| Some(p.lit.header.span)))
+            .get_or_init(|| self.ide_doc_procs(&sections, &mark, |p| Some(p.lit.header.span)))
             .get(&span)
     }
 
@@ -497,7 +500,7 @@ impl Compiler {
     fn ide_doc_procs(
         &self,
         sections: &Sections,
-        mark: Sketched,
+        mark: &Sketched,
         at: impl Fn(&ProcInfo) -> Option<Span>,
     ) -> Map<Span, ProcId> {
         let mut wanted = Wanted::default();
@@ -550,10 +553,10 @@ impl Compiler {
         let uses = index.uses.clone();
 
         drop(index);
-        self.ide_uses_in(&uses, mark, proc)
+        self.ide_uses_in(&uses, &mark, proc)
     }
 
-    fn ide_uses_in(&self, uses: &Uses, mark: Sketched, proc: ProcId) -> Vec<Span> {
+    fn ide_uses_in(&self, uses: &Uses, mark: &Sketched, proc: ProcId) -> Vec<Span> {
         let Some(ide) = self.ed.facts() else {
             return Vec::new();
         };
@@ -565,7 +568,7 @@ impl Compiler {
         let fresh = uses.fresh.get_or_init(|| {
             let refs = ide
                 .refs
-                .in_files(|file| uses.stale.contains(&self.ide_doc(file)))
+                .in_files(|file| uses.stale.contains(&self.ide_origin_file(file)))
                 .filter(|&(at, _)| !mark.holds_ref(at))
                 .map(|(_, r)| r);
 
@@ -574,7 +577,7 @@ impl Compiler {
         let kept = base.get(&proc);
         let kept = kept
             .iter()
-            .filter(|span| !uses.stale.contains(&self.ide_doc(span.file)));
+            .filter(|span| !uses.stale.contains(&self.ide_origin_file(span.file)));
 
         kept.chain(&*fresh.get(&proc)).copied().collect()
     }
@@ -587,11 +590,11 @@ impl Compiler {
 
         sections
             .named
-            .get_or_init(|| self.ide_named(&sections, mark))
+            .get_or_init(|| self.ide_named(&sections, &mark))
             .get(&span)
     }
 
-    fn ide_named(&self, sections: &Sections, mark: Sketched) -> Map<Span, ProcId> {
+    fn ide_named(&self, sections: &Sections, mark: &Sketched) -> Map<Span, ProcId> {
         let mut pairs = self.ide_proc_names(self.ide_doc_refs(sections, mark).map(|(_, r)| r));
         let mut seen = HashSet::default();
 
@@ -608,11 +611,12 @@ impl Compiler {
         };
         let procs = sections
             .bodies
-            .get_or_init(|| self.ide_doc_procs(&sections, mark, |p| Some(p.lit.body()?.span)))
+            .get_or_init(|| self.ide_doc_procs(&sections, &mark, |p| Some(p.lit.body()?.span)))
             .get(&body);
         let mut done = false;
 
-        for &id in &*procs {
+        // An instance an edit took away is no check of the body.
+        for &id in procs.iter().filter(|&&id| !self.ide_gone(id)) {
             match self.proc(id).body_state {
                 BodyState::Done => done = true,
                 BodyState::Queued | BodyState::Lowering => return false,
@@ -621,6 +625,38 @@ impl Compiler {
         }
 
         done
+    }
+
+    /// Where the check of the only procedure of `procs` (the checks of the body at `body`) failed,
+    /// when it stopped partway inside the body.
+    pub(super) fn failure_inside(&self, procs: &[ProcId], body: Span) -> Option<u32> {
+        let [id] = *procs else {
+            return None;
+        };
+        let p = self.proc(id);
+
+        if p.is_poly || p.is_macro || p.bindings.is_some() || p.body_state != BodyState::Queued {
+            return None;
+        }
+
+        let (_, error) = self.pr.lenient_failures.get(&id)?;
+        let at = error.span;
+
+        (at.file == body.file && body.start <= at.start && at.end <= body.end).then_some(at.start)
+    }
+
+    /// Where the check of the body at `body` stopped, when it failed partway: what ends before
+    /// that was checked to the end, as far as the facts go. `None` when the body is a
+    /// procedure with more than one check (a polymorph, a macro), did not fail where the
+    /// compiler could say, or failed outside its own text.
+    pub fn ide_body_checked_until(&self, body: Span) -> Option<u32> {
+        let (sections, mark) = self.ide_sections(body.file)?;
+        let procs = sections
+            .bodies
+            .get_or_init(|| self.ide_doc_procs(&sections, &mark, |p| Some(p.lit.body()?.span)))
+            .get(&body);
+
+        self.failure_inside(&procs, body)
     }
 
     /// What a followed change kept is what building it all again gives: the members of each
@@ -668,17 +704,17 @@ impl Compiler {
 
             assert!(
                 kept.files == fresh.files
-                    && same(&kept.idents, || self.ide_idents(&fresh, mark))
-                    && same(&kept.locals, || self.ide_locals(&fresh, mark)),
+                    && same(&kept.idents, || self.ide_idents(&fresh, &mark))
+                    && same(&kept.locals, || self.ide_locals(&fresh, &mark)),
                 "the span index kept names or locals of {doc:?} that changed"
             );
             assert!(
-                same(&kept.named, || self.ide_named(&fresh, mark))
+                same(&kept.named, || self.ide_named(&fresh, &mark))
                     && same(&kept.headers, || {
-                        self.ide_doc_procs(&fresh, mark, |p| Some(p.lit.header.span))
+                        self.ide_doc_procs(&fresh, &mark, |p| Some(p.lit.header.span))
                     })
                     && same(&kept.bodies, || {
-                        self.ide_doc_procs(&fresh, mark, |p| Some(p.lit.body()?.span))
+                        self.ide_doc_procs(&fresh, &mark, |p| Some(p.lit.body()?.span))
                     }),
                 "the span index kept procedures of {doc:?} that changed"
             );
@@ -688,8 +724,8 @@ impl Compiler {
             let all = Uses::default();
 
             for id in self.pr.ids() {
-                let mut kept = self.ide_uses_in(&index.uses, mark, id);
-                let mut built = self.ide_uses_in(&all, mark, id);
+                let mut kept = self.ide_uses_in(&index.uses, &mark, id);
+                let mut built = self.ide_uses_in(&all, &mark, id);
 
                 kept.sort_unstable();
                 built.sort_unstable();

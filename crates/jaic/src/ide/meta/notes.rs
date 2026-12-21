@@ -51,10 +51,10 @@ impl Compiler {
 
                 match &arg.expr {
                     Some(ast::Expr {
-                        kind: ast::ExprKind::Code(body),
+                        kind: ast::ExprKind::Code(body, _),
                         ..
                     }) => match &**body {
-                        ast::CodeBody::Expr(e) => {
+                        ast::CodeBody::Expr(e) | ast::CodeBody::Null(e) => {
                             (self.ide_snippet(e.span).trim().to_string(), e.is_atomic())
                         }
                         ast::CodeBody::Stmt(s) => {

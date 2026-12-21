@@ -9,19 +9,30 @@
 //! While the editor records, each body notes the names it looks up and the scope it looks from
 //! (`IdeFacts::lookups`). The bodies an edit touches are those that looked up one of its names
 //! from a scope that can see the scope the declaration lives in.
+mod after;
+mod checks;
+mod dropped;
+mod duplicates;
+mod forget;
+mod lookups;
+mod recovered;
+mod structs;
 use std::sync::Arc;
 
+pub(crate) use checks::FailedIndex;
+use checks::plain_declaration;
+pub(crate) use duplicates::Shadowed;
+
 use crate::ast;
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Code, Diagnostic};
 use crate::fxhash::{HashMap, HashSet};
-use crate::ide::{Owner, Recorder};
+use crate::ide::Owner;
 use crate::intern::Sym;
+use crate::sema::Compiler;
 use crate::sema::procs::BodyState;
-use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeId, ScopeKind};
+use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeId};
 use crate::sema::value::ProcId;
-use crate::sema::{Compiler, Value};
 use crate::source::{FileId, Span};
-use crate::types::TypeKind;
 
 /// One change to the top-level declarations of a file.
 #[derive(Clone, Debug)]
@@ -36,27 +47,66 @@ pub struct DeclarationEdit {
     /// The declaration that comes takes the place of the one the edit before it in the same
     /// call took away, as the several declarations written where one stood do.
     pub shares_place: bool,
+    /// The declaration that comes stands after this one, which stays: it takes the place that
+    /// follows it in the file's order (when nothing goes, as for a declaration pasted between
+    /// two).
+    pub after: Option<Span>,
 }
 
 /// Why an edit could not be made in place; the caller checks the whole program instead.
+///
+/// The compile is as it was unless `Compiler::ide_half_edited`, which a refusal found once the
+/// edit was under way leaves set, whatever its reason.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeclarationRefused {
     /// The compile records no editor facts, or the file is not one of its files.
     NotRecorded,
     /// The statement to add is not a declaration (an `#import`, `#if`, `#run`, ... changes more
-    /// than names).
+    /// than names), or the one to remove is inside one (an `#if` arm).
     NotADeclaration,
     /// No declaration of the file is at the span to remove.
     NoSuchDeclaration,
-    /// The text of the declaration that comes is not one declaration, or the one that goes has a
-    /// syntax error recorded: a check of the whole program says what is wrong.
+    /// The text that comes, or the file, has a syntax error whose recovery is not confined to
+    /// the declarations that are replaced (an unclosed brace or string, say), or holds a
+    /// construct that is read leniently: a check of the whole program says what is wrong.
     Syntax,
     /// The syntax tree of the file is shared with another compile, so it cannot take the new
     /// declaration in place of the old.
     SharedTree,
     /// Checking again what the edit touched asked for compile-time code to run, which a finished
-    /// compile cannot do: the compile has taken in part of the edit and answers for neither text.
+    /// compile cannot do.
     NeedsCompileTime,
+    /// Compile-time code of the compile could have run a procedure the edit takes away or
+    /// replaces, so what it did came from the old text. Nothing changed.
+    RanAtCompileTime,
+    /// As `RanAtCompileTime`, for a body the edit checks again or a declaration it makes again,
+    /// found once the edit was under way.
+    DependentRanAtCompileTime,
+    /// A procedure the edit declares has a signature that does not resolve (a parameter of a
+    /// type that is not there). What a check of the whole program leaves of such a procedure
+    /// (its hover, the colors of its body) is not what an edit in place leaves.
+    Unresolved,
+    /// A name is taken twice by something other than two declarations of one name each (an
+    /// `#import`'s name, `a, b :: ...`, a declaration of a file the editor does not have open):
+    /// which of the two a check of the whole program leaves in the scope is not worked out here.
+    /// Or two procedures of a name have identical parameter types.
+    Duplicate,
+    /// A metaprogram that built the compile reads what the declarations the edit takes away or
+    /// makes hold (their kind is among what it asks its messages for): what it did came from the
+    /// old text.
+    ReadByMetaprogram,
+    /// An operator overload comes or goes. Operators are looked up by the types of their
+    /// operands, not by a name, so the bodies that use one are not recorded as looking up its
+    /// name.
+    Operator,
+    /// The edit makes `main`, the entry point, come, go or be something other than a procedure:
+    /// what only the old one reached would stay checked, and what only the new one reaches would
+    /// not be.
+    EntryPoint,
+    /// A procedure of a file the editor checks whole has a signature that did not resolve, and
+    /// its header names a name the edit changes, but the declaration that made it cannot be made
+    /// again (it is not written in a file of the compile).
+    FailedBodies,
     /// The declaration that comes runs compile-time code or loads source: a fresh check of the
     /// program is the one that does that.
     RunsCode,
@@ -66,13 +116,20 @@ pub enum DeclarationRefused {
     Type,
     /// A macro (`#expand`) is what goes: its expansions in other bodies hold spans of its text.
     Macro,
+    /// What a check made once as the program loaded read (a static `#if`, an `#import`'s
+    /// arguments, a `using`, a top-level `#run`, the types of the `Context`'s `#add_context`
+    /// members) is a name the edit made again: that check is not made again by an edit, so its
+    /// facts would name the declaration that went.
+    ReadByDirective,
+    /// The edit changes which instances of a generic struct are in use: it is described by them,
+    /// or sketched when it has none, and an edit does neither again.
+    Instances,
 }
 
-impl DeclarationRefused {
-    /// Whether the compile was changed before the edit was refused, so it can no longer be kept.
-    pub fn changed_compile(self) -> bool {
-        matches!(self, Self::NeedsCompileTime)
-    }
+/// Where what a declaration brings is noted.
+struct Arrived<'a> {
+    touched: &'a mut Vec<(ScopeId, Sym)>,
+    errors: &'a mut Vec<Diagnostic>,
 }
 
 /// What a set of edits did.
@@ -85,12 +142,26 @@ pub struct DeclarationsEdited {
     pub errors: Vec<Diagnostic>,
     /// The errors they had before, which the compile no longer has.
     pub taken_back: Vec<Diagnostic>,
-    /// Where each of those bodies is (its whole procedure), for a caller that keeps the errors of
-    /// a compile to drop what lies in them: they were checked again and `errors` is what is left.
+    /// Where each of those bodies is (its whole procedure), and each declaration that went or was
+    /// made again, for a caller that keeps the errors of a compile to drop what lies in them:
+    /// they were checked again and `errors` is what is left.
     pub spans: Vec<Span>,
     /// The declarations made again because what they were made from changed (a type, a
     /// procedure their signature or value read).
     pub redeclared: usize,
+    /// What a call that replaced declarations took in the end: the block of the compile (its
+    /// file or segment) and the range of the text now, narrower than the one asked for when the
+    /// declarations at its ends stayed as they were.
+    pub placed: Option<(Span, std::ops::Range<usize>)>,
+    /// The source the new text is read as, for a call that replaced declarations. Loads made
+    /// while the edit was looked at can come before it, so it is not the next one there was.
+    pub segment: FileId,
+    /// The names the edit declared or took away.
+    pub names: Vec<String>,
+    /// Every one of them is a procedure or a constant that is not a type, and nothing was made
+    /// again: what is worked out from names beyond these (an enum's members, the namespaces a
+    /// module exports) is as it was.
+    pub plain: bool,
 }
 
 impl Compiler {
@@ -106,108 +177,81 @@ impl Compiler {
         }
     }
 
-    /// The scopes a lookup from `start` can reach declarations in: `start`, the scopes around
-    /// it, and the modules those import (and the modules those import, for `using`).
-    fn ide_reachable(&self, start: ScopeId) -> HashSet<ScopeId> {
-        let mut seen = HashSet::default();
-        let mut work = vec![start];
-
-        while let Some(scope) = work.pop() {
-            if !seen.insert(scope) {
-                continue;
-            }
-
-            let s = self.scope(scope);
-
-            work.extend(s.parent);
-            work.extend(s.inserted_into);
-            work.extend(s.fallbacks.iter().copied());
-
-            for import in &s.imports {
-                if let Some(module) = import.module {
-                    work.push(self.ns.modules[module.0 as usize].scope);
-                }
+    /// What the editor asked of the calls of bodies nothing checked read the old declarations:
+    /// it asks again.
+    fn ide_ask_again(&mut self, asked: &[Owner]) {
+        if let Some(facts) = self.ed.facts_mut() {
+            for &owner in asked {
+                facts.retract(owner);
             }
         }
-
-        seen
-    }
-
-    /// The bodies that looked up `name` from a scope that can see declarations of `scope`: what
-    /// adding or removing a declaration of `name` there can change the check of.
-    #[must_use]
-    pub fn ide_bodies_looking_up(&self, scope: ScopeId, name: Sym) -> Vec<ProcId> {
-        self.ide_bodies_looking_up_any(&[(scope, name)])
-    }
-
-    /// The owners that looked up one of `names` from a scope that reaches the name's scope,
-    /// found in one pass over the recorded lookups.
-    fn ide_owners_looking_up(
-        &self,
-        names: &[(ScopeId, Sym)],
-        reach: &mut HashMap<ScopeId, HashSet<ScopeId>>,
-    ) -> Vec<Owner> {
-        let Some(facts) = self.ed.facts() else {
-            return Vec::new();
-        };
-        let mut wanted: HashMap<Sym, Vec<ScopeId>> = HashMap::default();
-
-        for &(scope, name) in names {
-            let scopes = wanted.entry(name).or_default();
-
-            if !scopes.contains(&scope) {
-                scopes.push(scope);
-            }
-        }
-
-        let mut found: Vec<Owner> = Vec::new();
-
-        for &(from, looked) in facts.lookups.keys() {
-            let Some(scopes) = wanted.get(&looked) else {
-                continue;
-            };
-            let reached = reach
-                .entry(from)
-                .or_insert_with(|| self.ide_reachable(from));
-
-            if !scopes.iter().any(|s| reached.contains(s)) {
-                continue;
-            }
-
-            for owner in facts.lookups.owners_of(&(from, looked)) {
-                if !found.contains(&owner) {
-                    found.push(owner);
-                }
-            }
-        }
-
-        found
-    }
-
-    /// The bodies that looked up any of `names` (see `ide_bodies_looking_up`), in id order.
-    fn ide_bodies_looking_up_any(&self, names: &[(ScopeId, Sym)]) -> Vec<ProcId> {
-        let mut bodies: Vec<ProcId> = self
-            .ide_owners_looking_up(names, &mut HashMap::default())
-            .into_iter()
-            .filter_map(|o| match o {
-                Owner::Body(id) => Some(id),
-                _ => None,
-            })
-            .collect();
-
-        bodies.sort_by_key(|id| id.0);
-        bodies
     }
 
     /// The scopes a file's top-level declarations are in: its own and its module's.
-    fn ide_declaring_scopes(&self, file: FileId) -> Option<[ScopeId; 2]> {
+    pub(in crate::ide) fn ide_declaring_scopes(&self, file: FileId) -> Option<[ScopeId; 2]> {
         let info = self.src.files.iter().find(|f| f.id == file)?;
 
         Some([info.scope, self.ns.modules[info.module.0 as usize].scope])
     }
 
+    /// Whether compile-time code ran in this compile (a `#run`, a `#assert`, a metaprogram): what
+    /// it read, it read from the files of the compile or the editor's open texts.
+    pub fn ide_ran_compile_time_code(&self) -> bool {
+        self.ct.executions > 0
+    }
+
+    /// Whether a refused edit of declarations had already changed the compile, which then
+    /// answers for neither text: the caller drops it.
+    ///
+    /// ```ignore
+    /// if compiler.ide_edit_declarations(&edits).is_err() && compiler.ide_half_edited() {
+    ///     drop(compiler);
+    /// }
+    /// ```
+    pub fn ide_half_edited(&self) -> bool {
+        self.ed.facts().is_some_and(|facts| facts.half_edited)
+    }
+
+    /// Records whether an edit of declarations is under way: set as the compile starts to
+    /// change, cleared when the edit is made whole.
+    fn ide_set_half_edited(&mut self, under_way: bool) {
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.half_edited = under_way;
+        }
+    }
+
+    /// Those of `looking` that were checked, once each. Refused when one of them needs a check
+    /// of the whole program.
+    fn ide_bodies_to_recheck(
+        &self,
+        looking: impl IntoIterator<Item = ProcId>,
+    ) -> Result<Vec<ProcId>, DeclarationRefused> {
+        let mut seen = HashSet::default();
+        let bodies: Vec<ProcId> = looking
+            .into_iter()
+            .filter(|&body| seen.insert(body) && self.body_was_checked(body))
+            .collect();
+
+        // A body compile-time code ran was read from the old text.
+        if bodies.iter().any(|&id| self.ide_ran_at_compile_time(id)) {
+            return Err(DeclarationRefused::DependentRanAtCompileTime);
+        }
+
+        // A body that runs code or declares more is checked again as part of a whole program.
+        if bodies.iter().any(|&id| {
+            self.proc(id)
+                .lit
+                .body()
+                .is_some_and(|b| super::replace::runs_code(&b.stmts))
+        }) {
+            return Err(DeclarationRefused::NeedsCompileTime);
+        }
+
+        Ok(bodies)
+    }
+
     /// Applies `edits` to the finished compile and checks again the bodies that looked up a name
-    /// they touched. An edit that is refused changes nothing, nor do the ones after it.
+    /// they touched. A refused edit changes nothing unless `ide_half_edited`.
     pub fn ide_edit_declarations(
         &mut self,
         edits: &[DeclarationEdit],
@@ -217,36 +261,45 @@ impl Compiler {
         }
 
         // Everything is checked before anything changes.
-        for edit in edits {
-            self.ide_declaring_scopes(edit.file)
-                .ok_or(DeclarationRefused::NotRecorded)?;
+        self.ide_check_edits(edits)?;
 
-            if let Some((stmt, _)) = &edit.added
-                && !matches!(stmt.kind, ast::StmtKind::Decl(_))
-            {
-                return Err(DeclarationRefused::NotADeclaration);
-            }
+        // A body in a file the editor checks whole that failed partway: the names it would have
+        // looked up after the failure are not recorded. It is read as text: one that names a name
+        // the edit touches, other than by a lookup it made before it failed, is checked again
+        // with the bodies that looked the name up. A procedure whose signature failed looked
+        // nothing up: one whose header names a name the edit touches is made again from its
+        // declaration, below.
+        let (changed_names, all_names) = self.ide_names_touched(edits);
 
-            if let Some(span) = edit.removed
-                && self.ide_declared_by(edit.file, span).is_empty()
-            {
-                return Err(DeclarationRefused::NoSuchDeclaration);
-            }
-        }
+        self.ide_failed_sync();
+
+        let mut failed_bodies = self.ide_failed_bodies_naming(&all_names, &changed_names);
 
         // What lowering the library's bodies asks of compile-time code is not the edit's doing:
         // let it settle before counting what the edit asks.
         self.lower_deferred_bodies();
+        let instances_before = self.ide_instances_in_use();
+        let macros_before = self.ide_expanded_macros();
         let closed_before = self.ed.facts().map_or(0, |facts| facts.closed_calls);
         let refused_before = self.ct.interp.refused_calls();
         let mut touched: Vec<(ScopeId, Sym)> = Vec::new();
         let mut declare_errors: Vec<Diagnostic> = Vec::new();
-        // What the edits declared, which a fresh check would resolve though nothing uses it.
-        let mut made: Vec<EntityId> = Vec::new();
         // The procedures from here on are the edit's: a check of what looked a name up may make
         // the one the name now means before the audit.
         let procs_before = self.pr.procs.len();
+        let entities_before = self.ns.entities.len();
 
+        // The errors of what the edits take away, which the compile no longer has.
+        let mut gone_errors: Vec<Diagnostic> = Vec::new();
+        // Where those were, which a caller that keeps the errors drops what lies in.
+        let mut gone_spans: Vec<Span> = Vec::new();
+        let mut redone_names: Vec<String> = Vec::new();
+        // The bodies that declare something the edits change, which the body itself may never name.
+        let mut around: Vec<ProcId> = Vec::new();
+        // What the procedures that go used, which a check of the new text may not reach.
+        let mut dropped_uses: Vec<ProcId> = Vec::new();
+        // The errors of names taken twice, as they stand now, and the ones they had.
+        let mut out_errors = duplicates::Settled::default();
         let mut shared_order = None;
         let mut redeclared = 0;
         // What the edits take away, so that an entity that looked a name up is made again once.
@@ -255,6 +308,8 @@ impl Compiler {
         let mut edits = edits.to_vec();
         let mut at = 0;
         let mut discovered = 0;
+
+        self.ide_set_half_edited(true);
 
         while at < edits.len() {
             let edit = edits[at].clone();
@@ -266,54 +321,70 @@ impl Compiler {
                 .ok_or(DeclarationRefused::NotRecorded)?;
             let mut order = edit.shares_place.then_some(shared_order).flatten();
 
+            if let Some(after) = edit.after
+                && let Some(id) = self.ide_declared_by(edit.file, after).first()
+            {
+                order = Some(self.entity(*id).order);
+                shared_order = order;
+            }
+
             if let Some(span) = edit.removed {
-                for id in self.ide_declared_by(edit.file, span) {
+                let bound = self.ide_declared_by(edit.file, span);
+
+                // A declaration has an entity or is shadowed. One that has an entity and is
+                // kept as shadowed is leaving its scope for the latter.
+                if bound.is_empty() {
+                    for gone in self.ide_take_shadowed(span) {
+                        order = Some(gone.order);
+                        touched.push((gone.scope, gone.name));
+                        gone_errors.extend(gone.error);
+                    }
+                }
+
+                for id in bound {
                     if self.ide_makes_a_macro(id) {
-                        return Err(if touched.is_empty() {
-                            DeclarationRefused::Macro
-                        } else {
-                            DeclarationRefused::NeedsCompileTime
-                        });
+                        return Err(DeclarationRefused::NeedsCompileTime);
+                    }
+
+                    if self.ide_ran_within(span) {
+                        return Err(DeclarationRefused::DependentRanAtCompileTime);
                     }
 
                     let e = self.entity(id);
                     let (scope, name) = (e.scope, e.name);
 
                     order = Some(e.order);
-                    self.ide_forget_entity(id);
+                    self.ide_forget_entity(id, &mut gone_errors, &mut dropped_uses);
                     self.unbind_name(scope, name, id);
                     touched.push((scope, name));
                 }
 
-                self.ide_forget_procs_within(span);
+                self.ide_forget_procs_within(span, &mut gone_errors, &mut dropped_uses);
+                gone_spans.push(span);
+
+                let inside = self.ide_structs_within(span);
 
                 if let Some(facts) = self.ed.facts_mut() {
                     facts.forget_within(span);
+
+                    for s in inside {
+                        facts.retract(Owner::Layout(s));
+                    }
                 }
 
                 shared_order = order;
             }
 
             if let Some((stmt, vis)) = &edit.added {
-                let before = self.ns.entities.len();
-                let order = order.unwrap_or_else(|| self.statement_order(module_scope, 0));
-
-                // A declaration that fails to declare (a name taken twice) is the check's
-                // error to report, as it is for a file that loads.
-                let declared = self.in_statement(order, module_scope, file_scope, |c| {
-                    c.declare_stmt(module_scope, file_scope, stmt, *vis)
-                });
-
-                if let Err(error) = declared {
-                    declare_errors.push(*error);
-                }
-
-                for i in before..self.ns.entities.len() {
-                    let e = &self.ns.entities[i];
-
-                    touched.push((e.scope, e.name));
-                    made.push(EntityId(i as u32));
-                }
+                self.ide_add_declaration(
+                    (stmt, *vis),
+                    order,
+                    [file_scope, module_scope],
+                    &mut Arrived {
+                        touched: &mut touched,
+                        errors: &mut declare_errors,
+                    },
+                );
             }
 
             // What was resolved from a name that changed is made again: the declarations that
@@ -324,16 +395,31 @@ impl Compiler {
                 continue;
             }
 
+            // Which declaration of a name taken twice is in the scope is that of the one
+            // written first: taking it out or declaring another is an edit of its own.
+            let settled = self.ide_settle_names(&touched[discovered..], &mut out_errors)?;
+
+            if !settled.is_empty() {
+                edits.extend(settled);
+                continue;
+            }
+
             let fresh = touched[discovered..].to_vec();
 
             discovered = touched.len();
             let mut proc_of: Option<HashMap<ProcId, EntityId>> = None;
             let mut struct_of: Option<HashMap<crate::types::StructId, EntityId>> = None;
 
-            for owner in self.ide_owners_looking_up(&fresh, &mut reach) {
+            let mut asked = Vec::new();
+
+            for owner in self.ide_owners_to_redo(&fresh, &mut reach)? {
                 let id = match owner {
+                    Owner::Callees(_) => {
+                        asked.push(owner);
+                        None
+                    }
                     Owner::Entity(id) => Some(id),
-                    Owner::Signature(p) | Owner::Sketch(p) => {
+                    Owner::Signature(p) | Owner::Sketch(p) | Owner::Probe(p) => {
                         let p = self.proc(p).generic.unwrap_or(p);
 
                         proc_of
@@ -341,49 +427,105 @@ impl Compiler {
                             .get(&p)
                             .copied()
                     }
-                    Owner::Layout(s) => struct_of
-                        .get_or_insert_with(|| self.ide_structs_made())
-                        .get(&s)
-                        .copied(),
+                    Owner::Layout(s) => {
+                        let made = struct_of.get_or_insert_with(|| self.ide_structs_made());
+
+                        self.ide_struct_declared_by(s, made)
+                    }
                     Owner::PolyStruct(_) => return Err(DeclarationRefused::Type),
                     _ => None,
                 };
 
-                if let Some(id) = id
-                    && let Some(redo) = self.ide_redo_edit(id, &mut redone)
-                {
+                let Some(id) = id else {
+                    continue;
+                };
+
+                if let Some(redo) = self.ide_redo_edit(id, &mut redone) {
+                    redone_names.push(self.entity(id).name.as_str().to_string());
                     edits.push(redo);
                     redeclared += 1;
+                } else {
+                    around.extend(self.ide_bodies_around(id));
                 }
             }
+
+            // A procedure whose signature did not resolve looked nothing up: the names its
+            // header holds are all that can change what the signature says.
+            for (redo, name) in
+                self.ide_failed_signature_redos(&fresh, &mut proc_of, &mut redone)?
+            {
+                redone_names.push(name);
+                edits.push(redo);
+                redeclared += 1;
+            }
+
+            asked.push(Owner::LooseCallees);
+            self.ide_ask_again(&asked);
         }
+
+        // What was made again may be named in a body that failed partway: it is checked again,
+        // as above. (A procedure whose signature failed was made again with the names it holds.)
+        failed_bodies.extend(self.ide_failed_bodies_naming(&redone_names, &redone_names));
 
         let mut out = DeclarationsEdited {
             redeclared,
             ..DeclarationsEdited::default()
         };
-        let mut seen = HashSet::default();
+        let mut looking = self.ide_bodies_looking_up_any(&touched);
 
-        for body in self.ide_bodies_looking_up_any(&touched) {
-            if seen.insert(body) && self.body_was_checked(body) {
-                out.bodies.push(body);
+        looking.extend(failed_bodies);
+        looking.extend(around);
+        out.bodies = self.ide_bodies_to_recheck(looking)?;
+
+        self.ide_recheck_all(&mut out);
+        out.taken_back.extend(gone_errors);
+        out.errors.extend(declare_errors);
+        out.errors
+            .extend(out_errors.errors.into_iter().map(|(_, error)| error));
+        out.taken_back.extend(out_errors.taken_back);
+        out.errors
+            .extend(self.ide_audit_declared(procs_before, entities_before));
+
+        // A polymorphic procedure the edit's checks instantiated is no longer one nothing calls:
+        // its sketch, made while nothing did, is taken back.
+        let instantiated: Vec<ProcId> = self.pr.ids_from(procs_before).collect();
+
+        self.ide_unsketch(&instantiated);
+
+        // A procedure whose signature does not resolve has a body that is checked only as far
+        // as the names allow, which a check of the whole program decides from where it stood.
+        let mut unresolved: Vec<(ProcId, Span)> = Vec::new();
+
+        for i in procs_before..self.pr.procs.len() {
+            let id = ProcId(i as u32);
+            let p = self.proc(id);
+            let (plain, span) = (!p.is_poly && !p.is_macro && p.lit.has_body(), p.span);
+
+            if plain {
+                unresolved.push((id, span));
             }
         }
 
-        // A body that runs code or declares more is checked again as part of a whole program.
-        if out.bodies.iter().any(|&id| {
-            self.proc(id)
-                .lit
-                .body()
-                .is_some_and(|b| super::replace::runs_code(&b.stmts))
-        }) {
-            return Err(DeclarationRefused::NeedsCompileTime);
+        if unresolved
+            .into_iter()
+            .any(|(id, span)| self.signature(id, span).is_err())
+        {
+            return Err(DeclarationRefused::Unresolved);
         }
 
-        self.ide_recheck_all(&mut out);
-        out.errors.extend(declare_errors);
-        out.errors
-            .extend(self.ide_audit_declared(&made, procs_before));
+        // A check of the whole program that meets two procedures of a name it cannot tell
+        // apart records less of what follows than checking the bodies again here does.
+        let clashes = |e: &Diagnostic| e.code == Code::ProcTwoProceduresName;
+
+        let known = self.ed.facts().map_or(0, |facts| facts.clashing.len());
+        // A name that clashed before the edit still does, which is not the edit's doing.
+        let _ = self.check_declared_overloads();
+        let clashed = self.ed.facts().map_or(0, |facts| facts.clashing.len()) > known;
+
+        if out.errors.iter().any(clashes) || clashed {
+            return Err(DeclarationRefused::Duplicate);
+        }
+
         // What the lints read of the library is lowered next (`lower_deferred_bodies`); doing it
         // here shows whether it asks compile-time code to run, which a finished compile cannot.
         self.lower_deferred_bodies();
@@ -396,7 +538,7 @@ impl Compiler {
             && self
                 .ed
                 .facts()
-                .is_some_and(|facts| facts.sketch_to.is_some())
+                .is_some_and(|facts| !facts.sketch_runs.is_empty())
         {
             self.ide_sketch_polymorphs_from(procs_before);
         }
@@ -414,11 +556,16 @@ impl Compiler {
                 }
             })
             .collect();
+        // The declarations that were made again (and those the edits take away) hold errors the
+        // new ones make again if they still stand.
+        out.spans.extend(gone_spans);
         // A failure remembered from a check that ran after the compile closed is the same thing:
         // it is what code that has to run reads like.
-        let closed = crate::interp::CLOSED;
 
-        if out.errors.iter().any(|e| e.message.contains(closed))
+        if out
+            .errors
+            .iter()
+            .any(|e| e.code == crate::diagnostics::Code::CompileClosed)
             || self.ct.interp.refused_calls() != refused_before
             || self
                 .ed
@@ -428,118 +575,161 @@ impl Compiler {
             return Err(DeclarationRefused::NeedsCompileTime);
         }
 
+        // What only the procedures that went used (an instance, a library body) is
+        // not made by a check of the text.
+        let dropped = self.ide_drop_unused(&dropped_uses);
+
+        out.taken_back.extend(dropped);
+
+        let Ok((placed, had)) = self.ide_place_instances() else {
+            return Err(DeclarationRefused::Instances);
+        };
+
+        out.errors.extend(placed);
+        out.taken_back.extend(had);
+        let _ = self.ide_settle_macros(&macros_before);
+
+        if self.ide_instances_in_use() != instances_before {
+            return Err(DeclarationRefused::Instances);
+        }
+
+        // A caller takes every declaration edit to reach beyond the declarations.
+        let _ = self.ide_note_never_returns();
+
+        self.ide_set_half_edited(false);
+
         Ok(out)
+    }
+
+    /// Why none of `edits` can be applied, if so.
+    fn ide_check_edits(&self, edits: &[DeclarationEdit]) -> Result<(), DeclarationRefused> {
+        for edit in edits {
+            self.ide_declaring_scopes(edit.file)
+                .ok_or(DeclarationRefused::NotRecorded)?;
+
+            if let Some((stmt, _)) = &edit.added {
+                let ast::StmtKind::Decl(decl) = &stmt.kind else {
+                    return Err(DeclarationRefused::NotADeclaration);
+                };
+
+                if decl.names.iter().any(|n| self.ide_is_clashing(n.name)) {
+                    return Err(DeclarationRefused::Duplicate);
+                }
+            }
+
+            if let Some(span) = edit.removed {
+                self.ide_check_removal(edit.file, span)?;
+            }
+        }
+
+        if self
+            .ed
+            .facts()
+            .is_some_and(|facts| facts.untracked_duplicates)
+        {
+            return Err(DeclarationRefused::Duplicate);
+        }
+
+        Ok(())
+    }
+
+    /// Declares `stmt`, which comes to the program at `order`, or takes a place after every
+    /// statement. A declaration that was shadowed keeps its place.
+    fn ide_add_declaration(
+        &mut self,
+        (stmt, vis): (&Arc<ast::Stmt>, ast::ScopeKind),
+        order: Option<u32>,
+        [file_scope, module_scope]: [ScopeId; 2],
+        arrived: &mut Arrived<'_>,
+    ) {
+        let kept = match &stmt.kind {
+            ast::StmtKind::Decl(d) => self.ide_take_shadowed(d.span).first().map(|s| s.order),
+            _ => None,
+        };
+        let order = kept
+            .or(order)
+            .unwrap_or_else(|| self.statement_order(module_scope, 0));
+        let before = self.ns.entities.len();
+        let shadowed = self.ide_shadowed_count();
+
+        // A declaration that fails to declare is the check's error to report, as it is for a
+        // file that loads. A name taken twice is settled with the other declarations of the name.
+        let declared = self.in_statement(order, module_scope, file_scope, |c| {
+            c.declare_stmt(module_scope, file_scope, stmt, vis)
+        });
+
+        if let Err(error) = declared {
+            if self.ide_shadowed_count() == shadowed {
+                arrived.errors.push(*error);
+            } else if let ast::StmtKind::Decl(d) = &stmt.kind {
+                let name = d.names[0].name;
+
+                arrived
+                    .touched
+                    .extend([(file_scope, name), (module_scope, name)]);
+            }
+        }
+
+        for i in before..self.ns.entities.len() {
+            let e = &self.ns.entities[i];
+
+            arrived.touched.push((e.scope, e.name));
+        }
     }
 
     /// Resolves what the edits declared and checks the bodies of the procedures they made, as the
     /// audit of a whole program does for what nothing reaches. Returns the errors found.
-    fn ide_audit_declared(&mut self, made: &[EntityId], procs_before: usize) -> Vec<Diagnostic> {
+    pub(super) fn ide_audit_declared(
+        &mut self,
+        procs_before: usize,
+        entities_before: usize,
+    ) -> Vec<Diagnostic> {
         // What the program already had recorded is not this audit's to answer.
         let kept = self
             .ed
             .facts_mut()
             .map_or_else(Vec::new, |ide| ide.errors.take_all());
-        let frame = self.ed.enter(Owner::Audit);
-        let mut errors = Vec::new();
+        let frame = self.ide_enter(Owner::Audit);
+        let mut audit = super::audit::Declared::default();
         let mut checked = Vec::new();
         let queued = self.pr.body_queue.len();
+        let mut declared = entities_before;
+        let mut procs = procs_before;
 
-        for &id in made {
-            let e = self.entity(id);
-            let (scope, span) = (e.scope, e.span);
+        // The declarations the edits made come first. Resolving one makes procedures (a struct's
+        // make those among its members), whose bodies declare names of their own.
+        while declared < self.ns.entities.len() || procs < self.pr.procs.len() {
+            let made = declared..self.ns.entities.len();
 
-            if !matches!(e.kind, EntityKind::Decl { .. })
-                || !matches!(e.state, EntityState::Unresolved)
-                || !self.ide_wants(span.file)
+            declared = made.end;
+
+            if !self.ide_audit_entities(made, &mut audit)
+                || !self.ide_audit_procs(&mut procs, &mut audit)
             {
-                continue;
-            }
-
-            let result = if let ScopeKind::Struct(t) = self.scope(scope).kind
-                && let TypeKind::Struct(s) = self.ty.types.kind(t).clone()
-            {
-                self.layout_struct(s, span)
-                    .and_then(|()| self.resolve_entity(id))
-            } else {
-                self.resolve_entity(id)
-            };
-
-            if let Err(e) = result {
-                errors.push(*e);
-            }
-        }
-
-        for &id in made {
-            let e = self.entity(id);
-            let span = e.span;
-            let ty = match &e.state {
-                EntityState::Done(Resolved::Const {
-                    value: Value::Type(t),
-                    ..
-                }) => Some(*t),
-                _ => None,
-            };
-
-            if let Some(t) = ty
-                && let TypeKind::Struct(s) = *self.ty.types.kind(t)
-                && self.ty.types.struct_info(s).poly_args.is_empty()
-                && self.ide_wants(span.file)
-                && let Err(e) = self.layout_struct(s, span)
-            {
-                errors.push(*e);
-            }
-        }
-
-        for i in 0..self.pr.procs.len() {
-            let id = ProcId(i as u32);
-
-            // The procedures this edit made, and nothing the program had before it.
-            let file = self.proc(id).span.file;
-            let wanted = self.ide_wants(file);
-            let fresh = i >= procs_before;
-
-            // `f: *Table` makes a procedure polymorphic, which is only known once the names
-            // resolve: it is a procedure to check only when it is not.
-            if fresh && wanted {
-                let _ = self.refresh_implicit_poly(id);
-            }
-
-            let p = self.proc(id);
-
-            if !fresh
-                || !wanted
-                || p.is_poly
-                || p.bindings.is_some()
-                || p.is_macro
-                || !p.lit.has_body()
-                || p.body_state != BodyState::NotNeeded
-            {
-                continue;
-            }
-
-            let span = p.span;
-
-            if let Err(e) = self.proc_func(id, span) {
-                errors.push(*e);
-            }
-
-            checked.push(id);
-        }
-
-        // The bodies the checks above queued are lowered now, as the end of a check does.
-        while self.pr.body_queue.len() > queued {
-            let Some(next) = self.pr.body_queue.pop() else {
                 break;
-            };
+            }
 
-            if self.proc(next).body_state == BodyState::Queued {
-                let _ = self.ide_recheck_body(next);
+            while self.pr.body_queue.len() > queued {
+                let Some(next) = self.pr.body_queue.pop() else {
+                    break;
+                };
 
-                checked.push(next);
+                if self.proc(next).body_state == BodyState::Queued {
+                    let _ = self.ide_recheck_body(next);
+
+                    checked.push(next);
+                }
             }
         }
 
-        self.ed.leave(frame);
+        checked.append(&mut audit.procs);
+
+        // A procedure without a body (`#foreign`) has its parameters and library recorded from
+        // its signature, as a check of the whole program does.
+        self.ide_note_bodiless(procs_before);
+
+        self.ide_leave(frame);
+        let mut errors = audit.errors;
 
         if let Some(ide) = self.ed.facts_mut() {
             errors.extend(ide.take_errors());
@@ -562,7 +752,9 @@ impl Compiler {
     /// adds or takes away text beside the declaration, not in it.
     pub fn ide_declaration_containing(&self, file: FileId, start: u32, end: u32) -> Option<Span> {
         let scopes = self.ide_declaring_scopes(self.ide_origin_file(file))?;
-        let mut found: Option<Span> = None;
+        let mut found: Option<Span> = self
+            .ide_shadowed_spans()
+            .find(|d| d.file == file && d.start < start && end < d.end);
 
         for scope in scopes {
             for ids in self.scope_all_names(scope).values() {
@@ -595,7 +787,10 @@ impl Compiler {
         end: u32,
     ) -> Option<(Vec<Span>, Span)> {
         let scopes = self.ide_declaring_scopes(self.ide_origin_file(file))?;
-        let mut spans: Vec<Span> = Vec::new();
+        let mut spans: Vec<Span> = self
+            .ide_shadowed_spans()
+            .filter(|d| d.file == file)
+            .collect();
 
         for scope in scopes {
             for ids in self.scope_all_names(scope).values() {
@@ -635,39 +830,69 @@ impl Compiler {
         Some((taken, hull))
     }
 
-    /// Whether entity `id` is a macro (`#expand`) or an alias of one.
-    fn ide_makes_a_macro(&self, id: EntityId) -> bool {
-        matches!(
-            &self.entity(id).state,
-            EntityState::Done(Resolved::Proc(p)) if self.proc(*p).is_macro
-        )
+    /// The entity whose declaration made each procedure (or polymorphic procedure): the one
+    /// that writes it, not a name bound to it (`operator* :: #procedure_of_call scale(...)`
+    /// stands for `scale` and has no declaration of it to make again).
+    fn ide_procs_made(&self) -> HashMap<ProcId, EntityId> {
+        let mut made: HashMap<ProcId, EntityId> = HashMap::default();
+        let mut written: HashSet<ProcId> = HashSet::default();
+
+        for i in 0..self.ns.entities.len() as u32 {
+            let id = EntityId(i);
+
+            let EntityState::Done(Resolved::Proc(p)) = &self.entity(id).state else {
+                continue;
+            };
+            let at = self.proc(*p).span;
+            let writes = matches!(
+                &self.entity(id).kind,
+                EntityKind::Decl { decl, .. }
+                    if decl.span.file == at.file
+                        && decl.span.start <= at.start
+                        && at.end <= decl.span.end
+            );
+
+            if writes {
+                written.insert(*p);
+                made.insert(*p, id);
+            } else if !written.contains(p) {
+                made.insert(*p, id);
+            }
+        }
+
+        made
     }
 
-    /// The entity whose declaration made each procedure (or polymorphic procedure).
-    fn ide_procs_made(&self) -> HashMap<ProcId, EntityId> {
-        (0..self.ns.entities.len() as u32)
-            .map(EntityId)
-            .filter_map(|id| match &self.entity(id).state {
-                EntityState::Done(Resolved::Proc(p)) => Some((*p, id)),
-                _ => None,
+    /// The bodies that failed partway, mention one of `mentioned` and name one of `names` other
+    /// than by a lookup made before the failure.
+    fn ide_failed_bodies_naming(&self, mentioned: &[String], names: &[String]) -> Vec<ProcId> {
+        self.ide_failed_mentioning(mentioned)
+            .into_iter()
+            .filter(|&id| {
+                !self.ide_gone(id)
+                    && self.ide_failed_partway(id)
+                    && self.ide_failed_names_beyond(id, names)
             })
             .collect()
     }
 
-    /// The entity whose declaration made each struct.
-    fn ide_structs_made(&self) -> HashMap<crate::types::StructId, EntityId> {
-        (0..self.ns.entities.len() as u32)
-            .map(EntityId)
-            .filter_map(|id| match &self.entity(id).state {
-                EntityState::Done(Resolved::Const {
-                    value: Value::Type(t),
-                    ..
-                }) => match *self.ty.types.kind(*t) {
-                    TypeKind::Struct(s) => Some((s, id)),
-                    _ => None,
-                },
-                _ => None,
-            })
+    /// The innermost procedure bodies the declaration of entity `id` is written in, one for each
+    /// instance that shares the text: they make it again when they are checked again.
+    fn ide_bodies_around(&self, id: EntityId) -> Vec<ProcId> {
+        let span = self.entity(id).span;
+        let holding: Vec<(ProcId, u32)> = self
+            .pr
+            .iter()
+            .filter_map(|(id, p)| Some((id, p.lit.body_span()?)))
+            .filter(|(_, b)| b.file == span.file && b.start < span.start && span.end < b.end)
+            .map(|(id, b)| (id, b.end - b.start))
+            .collect();
+        let innermost = holding.iter().map(|&(_, size)| size).min();
+
+        holding
+            .into_iter()
+            .filter(|&(_, size)| Some(size) == innermost)
+            .map(|(id, _)| id)
             .collect()
     }
 
@@ -682,9 +907,16 @@ impl Compiler {
             return None;
         };
         let span = decl.span;
+
+        // A declaration the compile made for itself (a parameter baked into an instance) is
+        // written in no file: the instance that holds it is made again, not it.
+        self.src.sources.try_get(span.file)?;
+
         let origin = self.ide_origin_file(span.file);
 
-        if redone.contains(&span) {
+        // One declared in a body (`p :: #procedure_of_call f(v)` inside a procedure) is made
+        // again with the body, which can see the names it reads; at the top it would not.
+        if !self.ide_declaring_scopes(origin)?.contains(&e.scope) || redone.contains(&span) {
             return None;
         }
 
@@ -720,15 +952,16 @@ impl Compiler {
             removed: Some(span),
             added: Some((Arc::new(stmt), vis)),
             shares_place: false,
+            after: None,
         })
     }
 
     /// The file a segment was cut from, or `file` when it is not a segment.
-    fn ide_origin_file(&self, file: FileId) -> FileId {
+    pub(in crate::ide) fn ide_origin_file(&self, file: FileId) -> FileId {
         self.src
             .sources
-            .get(file)
-            .segment_of()
+            .try_get(file)
+            .and_then(crate::source::SourceFile::segment_of)
             .map_or(file, |segment| segment.of)
     }
 
@@ -755,13 +988,28 @@ impl Compiler {
         text: &Arc<str>,
         range: std::ops::Range<usize>,
     ) -> Result<DeclarationsEdited, DeclarationRefused> {
+        // What the edit leaves as it was (the declarations before and after the ones that
+        // change) stays in the compile: only the rest is made again.
+        let (removed, block, range, anchor) = self.ide_trim_unchanged(removed, block, text, range);
+
+        self.ide_replace_trimmed(&removed, block, text, range, anchor)
+    }
+
+    fn ide_replace_trimmed(
+        &mut self,
+        removed: &[Span],
+        block: Span,
+        text: &Arc<str>,
+        range: std::ops::Range<usize>,
+        anchor: Option<Span>,
+    ) -> Result<DeclarationsEdited, DeclarationRefused> {
         let origin = self.ide_origin_file(block.file);
         let mut found = Vec::new();
 
         for &span in removed {
             let ids = self.ide_declared_by(span.file, span);
 
-            if ids.is_empty() {
+            if ids.is_empty() && !self.ide_is_shadowed(span) {
                 return Err(DeclarationRefused::NoSuchDeclaration);
             }
 
@@ -770,23 +1018,8 @@ impl Compiler {
 
         let inside = |s: Span| s.file == block.file && block.start <= s.start && s.end <= block.end;
 
-        // A declaration that is half written has syntax errors of its own, which the check of the
-        // whole program reports.
-        if self.ed.facts().is_none() || found.is_empty() {
+        if self.ed.facts().is_none() || (removed.is_empty() && anchor.is_none()) {
             return Err(DeclarationRefused::NoSuchDeclaration);
-        }
-
-        if self.ed.facts().is_some_and(|facts| {
-            // A compile of text that did not parse checked less than a compile of text that
-            // does (what follows the error is read as the recovery left it), so it cannot be
-            // mended into one.
-            facts.parse_errors.iter().any(|d| inside(d.span))
-                || facts
-                    .trees
-                    .get(&origin)
-                    .is_some_and(|tree| !tree.diagnostics.is_empty())
-        }) {
-            return Err(DeclarationRefused::Syntax);
         }
 
         // The file's tree holds the old declarations until they are swapped for the new ones.
@@ -797,6 +1030,25 @@ impl Compiler {
             && Arc::get_mut(tree).is_none()
         {
             return Err(DeclarationRefused::SharedTree);
+        }
+
+        // A declaration that goes must be a statement of the file itself: one inside an `#if`
+        // (or any other statement) is held by that statement's tree, which the edit does not
+        // change.
+        if self
+            .ed
+            .facts()
+            .and_then(|facts| facts.trees.get(&origin))
+            .is_some_and(|tree| {
+                removed.iter().any(|span| {
+                    span.file == origin
+                        && !tree.file.stmts.iter().any(
+                            |stmt| matches!(&stmt.kind, ast::StmtKind::Decl(d) if d.span == *span),
+                        )
+                })
+            })
+        {
+            return Err(DeclarationRefused::NotADeclaration);
         }
 
         // A statement of the block that is not one of the declarations that go (an `#import`, an
@@ -816,14 +1068,27 @@ impl Compiler {
             return Err(DeclarationRefused::NotADeclaration);
         }
 
-        let first = self.entity(found[0]);
-        let vis = if first.exported {
-            ast::ScopeKind::Export
-        } else if first.file_private {
-            ast::ScopeKind::File
-        } else {
-            ast::ScopeKind::Module
-        };
+        // The visibility the first that goes, or the one the new ones follow, has at its place.
+        let at = removed
+            .first()
+            .copied()
+            .or(anchor)
+            .ok_or(DeclarationRefused::NoSuchDeclaration)?;
+        let vis = self
+            .ide_visibility_at(at)
+            .ok_or(DeclarationRefused::NoSuchDeclaration)?;
+        let shadowed = self.ide_shadowed_decls(removed);
+
+        // What goes is checked before the compile takes the new text in: a refusal after that
+        // is of a changed compile.
+        for &span in removed {
+            self.ide_check_removal(origin, span)?;
+        }
+
+        // The library bodies the lints ask for are lowered while the file is as the index holds it:
+        // the segment below changes the files of its document, and lowering follows the index.
+        self.lower_deferred_bodies();
+
         let (file, first_line, last_line) = self.block_lines(block);
         let path = self.src.sources.get(block.file).path.clone();
         let source = crate::source::SourceFile::segment(
@@ -833,31 +1098,32 @@ impl Compiler {
             (first_line, last_line),
             range.start,
         );
-        let segment = self.src.sources.add_file(source);
-        let (stmts, lenient) =
-            jaic_syntax::parser::parse_stmts_range_noting(segment, text, range.clone())
-                .map_err(|_| DeclarationRefused::Syntax)?;
+        // The segment the new text is read as, added only once nothing more can refuse it.
+        let segment = FileId(self.src.sources.len() as u32);
+        let recovered::Arrivals {
+            stmts,
+            errors: syntax_errors,
+        } = self.ide_read_arrivals(origin, block, segment, text, range.clone())?;
         let was_lenient = self
             .ed
             .facts()
             .and_then(|facts| facts.trees.get(&block.file))
             .is_some_and(|tree| tree.file.lenient.iter().any(|l| inside(l.span)));
 
-        // A construct read leniently is reported by the parse of the whole file, which a
-        // check of the whole program does again.
-        if !lenient.is_empty() || was_lenient {
+        if was_lenient {
             return Err(DeclarationRefused::Syntax);
         }
 
-        // Nothing left of what was there: what only the deleted declarations reached stays
-        // checked in the kept compile, which a compile of the text would not have.
-        if stmts.is_empty()
+        // Nothing comes in the place of nothing: unless it is text that does not parse.
+        if (stmts.is_empty() && removed.is_empty() && syntax_errors.is_empty())
             || stmts
                 .iter()
                 .any(|stmt| !matches!(stmt.kind, ast::StmtKind::Decl(_)))
         {
             return Err(DeclarationRefused::NotADeclaration);
         }
+
+        self.ide_check_arrivals(origin, &found, &shadowed, &stmts, text)?;
 
         if super::replace::declares_a_type_in_a_body(&stmts) {
             return Err(DeclarationRefused::Type);
@@ -882,12 +1148,18 @@ impl Compiler {
             || found.iter().any(|&id| {
                 matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if polymorphic_struct(decl))
             })
+            || shadowed.iter().any(|decl| polymorphic_struct(decl))
         {
             return Err(DeclarationRefused::Type);
         }
 
-        let lines = text[range].matches('\n').count() as u32 + 1;
+        let lines = text[range.clone()].matches('\n').count() as u32 + 1;
 
+        self.ide_set_half_edited(true);
+
+        let added = self.src.sources.add_file(source);
+
+        debug_assert_eq!(added, segment);
         self.src
             .sources
             .replace_lines(file, first_line, last_line, lines);
@@ -897,10 +1169,12 @@ impl Compiler {
 
         if let Some(facts) = self.ed.facts_mut() {
             facts.parse_errors.retain(|d| !inside(d.span));
+            facts.parse_errors.extend(syntax_errors.iter().cloned());
             facts.forget_within(block);
 
             if let Some(tree) = facts.trees.get_mut(&origin).and_then(Arc::get_mut) {
                 tree.diagnostics.retain(|d| !inside(d.span));
+                tree.diagnostics.extend(syntax_errors.iter().cloned());
 
                 // The tree reads as a fresh parse of the text now would: the new declarations
                 // stand where the old ones did.
@@ -911,15 +1185,27 @@ impl Compiler {
                         .iter()
                         .position(|r| matches!(&stmt.kind, ast::StmtKind::Decl(d) if d.span == *r));
 
+                    let before = removed.is_empty()
+                        && anchor.is_some_and(
+                            |a| matches!(&stmt.kind, ast::StmtKind::Decl(d) if d.span == a),
+                        );
+
                     match gone {
                         Some(0) => tree.file.stmts.extend(stmts.iter().cloned()),
                         Some(_) => {}
-                        None => tree.file.stmts.push(stmt),
+                        None => {
+                            tree.file.stmts.push(stmt);
+
+                            if before {
+                                tree.file.stmts.extend(stmts.iter().cloned());
+                            }
+                        }
                     }
                 }
             }
         }
 
+        let edit_stmts: Vec<Arc<ast::Stmt>> = stmts.iter().cloned().map(Arc::new).collect();
         let mut news = stmts.into_iter().map(Arc::new);
         let mut edits = Vec::new();
 
@@ -931,6 +1217,7 @@ impl Compiler {
                 removed: Some(span),
                 added: None,
                 shares_place: false,
+                after: None,
             });
         }
 
@@ -939,6 +1226,11 @@ impl Compiler {
             removed: removed.first().copied(),
             added: news.next().map(|stmt| (stmt, vis)),
             shares_place: false,
+            after: if removed.is_empty() {
+                anchor
+            } else {
+                None
+            },
         });
         // The rest of the new ones, in the place the first old one had.
         edits.extend(news.map(|stmt| DeclarationEdit {
@@ -946,97 +1238,39 @@ impl Compiler {
             removed: None,
             added: Some((stmt, vis)),
             shares_place: true,
+            after: None,
         }));
 
-        self.ide_edit_declarations(&edits)
-    }
+        let mut edited = self.ide_edit_declarations(&edits)?;
 
-    /// The entities of `file` declared by the declaration at `span`.
-    fn ide_declared_by(&self, file: FileId, span: Span) -> Vec<EntityId> {
-        let Some(scopes) = self.ide_declaring_scopes(self.ide_origin_file(file)) else {
-            return Vec::new();
-        };
-        let mut found = Vec::new();
-
-        for scope in scopes {
-            for ids in self.scope_all_names(scope).values() {
-                for &id in ids {
-                    if let EntityKind::Decl {
-                        decl, ..
-                    } = &self.entity(id).kind
-                        && decl.span == span
-                        && !found.contains(&id)
-                    {
-                        found.push(id);
-                    }
-                }
-            }
+        // `main` was made again, and with it went what its header was rejected for.
+        if !self
+            .diag
+            .warnings
+            .iter()
+            .any(|w| w.code == Code::MainReturnsValue)
+        {
+            self.reject_main_returning_a_value();
         }
 
-        found.sort_by_key(|id| id.0);
-        found
-    }
-
-    /// Takes back the procedures written inside the text that goes (those in its body, and the
-    /// instances of them), which the compile keeps in its tables with the text gone.
-    fn ide_forget_procs_within(&mut self, span: Span) {
-        let inside: Vec<ProcId> = self
-            .pr
-            .ids()
-            .filter(|&id| {
-                let p = self.proc(id).span;
-
-                p.file == span.file && span.start <= p.start && p.end <= span.end
+        // A body that stopped at a syntax error reports that error too.
+        edited.errors.extend(syntax_errors);
+        edited.placed = Some((block, range));
+        edited.segment = segment;
+        edited.names = self.ide_names_touched(&edits).1;
+        edited.plain = edited.redeclared == 0
+            && found.iter().all(|&id| {
+                matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if plain_declaration(decl))
             })
-            .collect();
-
-        if let Some(facts) = self.ed.facts_mut() {
-            for p in inside {
-                facts.gone.insert(p);
-                facts.retract(Owner::Body(p));
-                facts.retract(Owner::Signature(p));
-            }
-        }
+            && shadowed.iter().all(|decl| plain_declaration(decl))
+            && edit_stmts.iter().all(|stmt| {
+                matches!(&stmt.kind, ast::StmtKind::Decl(d) if plain_declaration(d))
+            });
+        Ok(edited)
     }
 
-    /// Takes back what the editor recorded for a declaration that is going: its resolution,
-    /// and the body and signature of the procedure it made.
-    fn ide_forget_entity(&mut self, id: EntityId) {
-        let made = match &self.entity(id).state {
-            EntityState::Done(Resolved::Proc(p)) => Some(*p),
-            _ => None,
-        };
-        // A struct it made had its members laid out under an owner of their own.
-        let laid_out = match &self.entity(id).state {
-            EntityState::Done(Resolved::Const {
-                value: Value::Type(t),
-                ..
-            }) => match *self.ty.types.kind(*t) {
-                TypeKind::Struct(s) => Some(s),
-                _ => None,
-            },
-            _ => None,
-        };
-
-        if let Some(facts) = self.ed.facts_mut() {
-            facts.retract(Owner::Entity(id));
-
-            if let Some(s) = laid_out {
-                facts.retract(Owner::Layout(s));
-            }
-
-            if let Some(p) = made {
-                // The summaries of the polymorphic procedures were kept as they stood; one that
-                // goes is made again from the live compile when they are asked for.
-                facts.polymorph_summaries = None;
-                facts.gone.insert(p);
-                facts.retract(Owner::Body(p));
-                facts.retract(Owner::Signature(p));
-            }
-        }
-    }
-
-    /// Checks `out.bodies` again, then the bodies their checks queued.
+    /// Checks `out.bodies` again, then the bodies their checks queued, and takes back the
+    /// instances they no longer use.
     fn ide_recheck_all(&mut self, out: &mut DeclarationsEdited) {
         let queued = self.pr.body_queue.len();
         let first = out.bodies.clone();
@@ -1055,6 +1289,22 @@ impl Compiler {
 
         out.taken_back = before;
 
+        // What the bodies selected before: an instance they no longer ask for (its types are
+        // ones the edit made again) is not one a fresh check would make.
+        let used: Vec<ProcId> = self.ed.facts().map_or_else(Vec::new, |facts| {
+            first
+                .iter()
+                .flat_map(|&id| {
+                    let owner = Owner::Body(id);
+
+                    let mut asked = facts.selected_polymorphs.of(owner);
+
+                    asked.extend(facts.tried_instances.of(owner));
+                    asked
+                })
+                .collect()
+        });
+
         for id in first {
             let _ = self.ide_recheck_body(id);
         }
@@ -1071,12 +1321,32 @@ impl Compiler {
             }
         }
 
+        out.taken_back.extend(self.ide_drop_unused(&used));
+
+        // A library body checked only for those that use it, which no code does (the program
+        // itself does: `runtime_entry` calls `main`), is one a check of the text leaves for the
+        // lints: what it fails with is theirs to report, and no answer shows it.
+        let unreported: Vec<ProcId> = out
+            .bodies
+            .iter()
+            .copied()
+            .filter(|&id| self.ide_on_demand(id) && !self.ide_used(id, false))
+            .collect();
+
         if let Some(ide) = self.ed.facts_mut() {
-            out.errors = out
-                .bodies
-                .iter()
-                .flat_map(|&id| ide.errors.retract(Owner::Body(id)))
-                .collect();
+            out.errors = Vec::new();
+
+            for &id in &out.bodies {
+                let errors = ide.errors.retract(Owner::Body(id));
+
+                if unreported.contains(&id) {
+                    for error in errors {
+                        ide.errors.push(Owner::Body(id), error);
+                    }
+                } else {
+                    out.errors.extend(errors);
+                }
+            }
         }
     }
 }

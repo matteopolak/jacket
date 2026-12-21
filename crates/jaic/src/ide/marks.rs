@@ -28,6 +28,34 @@ pub struct Lexed {
     pub comments: Vec<crate::lexer::Comment>,
 }
 
+impl Lexed {
+    /// Lexes `text` with its comments and parses it from those tokens. `None` when the text does
+    /// not lex cleanly (the ordinary parse says why).
+    pub(crate) fn parse(
+        file: FileId,
+        text: &str,
+    ) -> Option<(
+        Result<crate::ast::File, crate::diagnostics::Diagnostic>,
+        Lexed,
+    )> {
+        let (tokens, comments, errors) = crate::lexer::lex_with_trivia(file, text);
+
+        if !errors.is_empty() {
+            return None;
+        }
+
+        let (parsed, tokens) = crate::parser::parse_tokens(file, text, tokens);
+
+        Some((
+            parsed,
+            Lexed {
+                tokens,
+                comments,
+            },
+        ))
+    }
+}
+
 /// A call to a `@UseResult` procedure that the compile checked, as the rule that reports a
 /// discarded result reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, jaic_codec::Codec)]
@@ -36,6 +64,8 @@ pub struct Discard {
     pub returns: bool,
     /// An argument is a pointer (or a spread), so the call may change what it points to.
     pub by_pointer: bool,
+    /// The procedure is noted `@Locks`: its result says whether the lock was taken.
+    pub locks: bool,
     /// The first argument has the type of the call's result.
     pub same_type: bool,
 }
@@ -151,12 +181,21 @@ impl Compiler {
 
         let covered = match self.src.sources.try_get(file).map(|s| &s.path) {
             Some(SourcePath::File(path)) => self.options.stdlib_root().is_none_or(|stdlib| {
-                !within(path, stdlib)
-                    && !self
-                        .src
-                        .fs
-                        .canonical(path)
-                        .starts_with(self.src.fs.canonical(stdlib))
+                // The standard library, the bindings an installation has beside it and the
+                // builds of the project's bindings are libraries, not the program's own.
+                let installed = stdlib.parent().map(|dir| dir.join("bindings"));
+                let libraries = std::iter::once(stdlib).chain(installed.as_deref()).chain(
+                    self.options
+                        .bindings
+                        .built
+                        .iter()
+                        .map(|(_, dir)| dir.as_path()),
+                );
+                let canonical = self.src.fs.canonical(path);
+
+                !libraries.into_iter().any(|dir| {
+                    within(path, dir) || canonical.starts_with(self.src.fs.canonical(dir))
+                })
             }),
             _ => false,
         };
@@ -178,27 +217,22 @@ impl Compiler {
             return None;
         }
 
-        let (tokens, comments, errors) = crate::lexer::lex_with_trivia(file, text);
+        let (parsed, lexed) = Lexed::parse(file, text)?;
 
-        if !errors.is_empty() {
-            return None;
-        }
-
-        let (parsed, tokens) = crate::parser::parse_tokens(file, text, tokens);
-
-        if parsed.is_ok()
-            && let Some(marks) = &mut self.ed.marks
-        {
-            marks.lexed.insert(
-                file,
-                Arc::new(Lexed {
-                    tokens,
-                    comments,
-                }),
-            );
+        if parsed.is_ok() {
+            self.marks_keep_lexed(file, lexed);
         }
 
         Some(parsed)
+    }
+
+    /// Keeps the tokens and comments of `file` for the rules when it is a covered file.
+    pub(crate) fn marks_keep_lexed(&mut self, file: FileId, lexed: Lexed) {
+        if self.marks_cover(file)
+            && let Some(marks) = &mut self.ed.marks
+        {
+            marks.lexed.insert(file, Arc::new(lexed));
+        }
     }
 
     /// A log for a body about to be lowered, when the compile keeps marks.
@@ -295,6 +329,22 @@ impl Compiler {
     /// The tree the compile parsed for `file`, when it kept it.
     pub fn marked_tree(&self, file: FileId) -> Option<Arc<crate::ast::File>> {
         self.ed.marks.as_ref()?.trees.get(&file).cloned()
+    }
+
+    /// The tree, tokens and comments of `file` an editor record with `keep_lexed` kept.
+    pub fn ide_lexed_source(
+        &self,
+        file: FileId,
+    ) -> Option<(Arc<crate::parser::SharedParse>, Arc<Lexed>)> {
+        self.ed.facts()?.lexed.get(&file).cloned()
+    }
+
+    /// Frees what `keep_lexed` kept of the files `forget` accepts: a linter's, once it has read
+    /// a file or knows it will not.
+    pub fn ide_forget_lexed_sources(&mut self, forget: impl Fn(FileId) -> bool) {
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.lexed.retain(|&file, _| !forget(file));
+        }
     }
 
     /// The tokens and comments the compile lexed for `file`, when it kept them.
@@ -513,9 +563,7 @@ impl Compiler {
 
     /// The covered files that declare a variable none of whose instances a name resolved to.
     pub fn marked_files_with_unused(&self) -> HashSet<FileId> {
-        self.marked_scan()
-            .map(|s| s.files.clone())
-            .unwrap_or_default()
+        self.marked_scan().map_or_default(|s| s.files.clone())
     }
 
     /// Whether the compile keeps the calls to `@UseResult` procedures.
@@ -561,15 +609,12 @@ impl Compiler {
         self.ed
             .marks
             .as_ref()
-            .map(|m| m.discards.keys().map(|s| s.file).collect())
-            .unwrap_or_default()
+            .map_or_default(|m| m.discards.keys().map(|s| s.file).collect())
     }
 
     /// The covered files that write an import no lookup went through and no name resolved to.
     pub fn marked_files_with_unused_imports(&self) -> HashSet<FileId> {
-        self.marked_scan()
-            .map(|s| s.imports.clone())
-            .unwrap_or_default()
+        self.marked_scan().map_or_default(|s| s.imports.clone())
     }
 
     /// The runtime variables declared at `span`.
@@ -641,6 +686,16 @@ impl Compiler {
             .get(&span)
             .cloned()
             .unwrap_or_default()
+    }
+
+    /// [`Compiler::ide_body_checked_until`] for a compile that keeps marks.
+    pub fn marked_body_checked_until(&self, body: Span) -> Option<u32> {
+        let marks = self.ed.marks.as_ref()?;
+        let procs = marks
+            .bodies
+            .get_or_init(|| self.marked_procs(|p| Some(p.lit.body()?.span)));
+
+        self.failure_inside(procs.get(&body).map_or(&[][..], Vec::as_slice), body)
     }
 
     /// The body at `span` checked to the end in every instance.

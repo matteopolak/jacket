@@ -333,6 +333,9 @@ impl Compiler {
                 }
                 IdeWhat::Type(_) => IdeClass::Type,
                 IdeWhat::Module(_) => IdeClass::Module,
+                // A parameter or result name of a procedure without a body is kept as a
+                // member's, for named arguments, and is the variable it is with a body.
+                IdeWhat::Member(_) if ide.param_names.contains(&r.span) => IdeClass::Variable,
                 IdeWhat::Member(name) => match self.ty.types.kind(r.ty) {
                     TypeKind::Enum(en)
                         if self
@@ -352,7 +355,24 @@ impl Compiler {
             out.push((r.span, class));
         }
 
-        out
+        // A name several checks recorded (a baked copy of a procedure, an instance) is read-only
+        // when any of them takes it for a constant, whichever check ran first; otherwise the last
+        // one says.
+        let mut at: crate::fxhash::HashMap<Span, usize> = crate::fxhash::HashMap::default();
+        let mut merged: Vec<(Span, IdeClass)> = Vec::with_capacity(out.len());
+
+        for (span, class) in out {
+            if let Some(&i) = at.get(&span) {
+                if merged[i].1 != IdeClass::Constant {
+                    merged[i].1 = class;
+                }
+            } else {
+                at.insert(span, merged.len());
+                merged.push((span, class));
+            }
+        }
+
+        merged
     }
 
     pub(super) fn ide_ref_at(&self, file: FileId, offset: u32) -> Option<IdeRef> {
@@ -361,7 +381,7 @@ impl Compiler {
             .refs
             .iter()
             .filter(|r| r.span.file == file && r.span.start <= offset && offset <= r.span.end)
-            .min_by_key(|r| r.span.end - r.span.start)
+            .min_by_key(|r| r.innermost_key())
             .cloned()
     }
 

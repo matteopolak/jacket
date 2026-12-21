@@ -8,6 +8,7 @@ use crate::ide::Recorder;
 use crate::sema::Compiler;
 use crate::sema::procs::BodyState;
 use crate::sema::value::ProcId;
+use crate::source::FileId;
 use crate::source::{SourceFile, Span};
 
 /// Why a body could not be replaced in place; the caller checks the whole program instead.
@@ -24,16 +25,17 @@ pub enum Refused {
     /// The new text is not one block that ends where the text ends, or the old or new body
     /// holds a construct read leniently (`File::lenient`), which the file's parse reports.
     Syntax,
+    /// Another body failed at the old body's text: one around it, which a syntax error in here
+    /// stops too. It must be checked again with this one.
+    FailedAround,
     /// The new body needs compile-time code run (a polymorph instantiated that runs code, say),
     /// which a finished compile no longer does (`release_lowered_code`). Unlike the others,
     /// this is found by checking the body: the compile holds part of the new body's facts and
     /// must be checked again rather than used.
     NeedsCompileTime,
-    /// The old body was the last to use an instance of a polymorphic procedure, or a library
-    /// procedure whose body is checked only for those that use it, which the new body does not
-    /// use: a fresh compile would not check it. Found by checking the body, so the compile has
-    /// changed, as for `NeedsCompileTime`.
-    DropsUse,
+    /// The new body changes which instances of a generic struct are in use (see
+    /// `instances.rs`). Found by checking the body, as `NeedsCompileTime` is.
+    Instances,
 }
 
 /// What replacing a body changed in the errors of the compile.
@@ -45,12 +47,19 @@ pub struct Replaced {
     /// the body: an error in a library's compile-time code, reported because the old body
     /// instantiated it, is the old body's.
     pub taken_back: Vec<Diagnostic>,
+    /// Whether the instances and library bodies the body uses are not the ones the old body used:
+    /// an instance was made or taken back, so the facts of other bodies changed with it. What was
+    /// classified or answered from the compile before cannot be spliced with the new body's.
+    pub reaches_beyond: bool,
+    /// The source the new body is read as. Checking a body can load files before the source is
+    /// added, so it is not the next one there was.
+    pub segment: FileId,
 }
 
 impl Refused {
     /// The compile changed before the refusal: it answers for neither text.
     pub fn changed_compile(self) -> bool {
-        matches!(self, Self::NeedsCompileTime | Self::DropsUse)
+        matches!(self, Self::NeedsCompileTime | Self::Instances)
     }
 }
 
@@ -93,13 +102,13 @@ impl Compiler {
             return Err(Refused::NoSingleBody);
         };
 
-        // An instance shares its body with the polymorphic procedure and the other instances.
-        let shared = self
-            .pr
-            .procs
-            .iter()
-            .enumerate()
-            .any(|(i, p)| i != id.0 as usize && Arc::ptr_eq(&p.lit.header, &info.lit.header));
+        // An instance shares its body with the polymorphic procedure and the other instances, and
+        // a `#bake_arguments` copy has one of its own made from it.
+        let shared = self.pr.procs.iter().enumerate().any(|(i, p)| {
+            i != id.0 as usize
+                && (Arc::ptr_eq(&p.lit.header, &info.lit.header)
+                    || p.lit.body_span() == Some(old.span))
+        });
 
         if info.is_poly || info.is_macro || !info.instances.is_empty() || shared {
             return Err(Refused::NoSingleBody);
@@ -107,6 +116,10 @@ impl Compiler {
 
         if !is_plain(&old.stmts) {
             return Err(Refused::Declares);
+        }
+
+        if self.parse_error_across(old.span) {
+            return Err(Refused::Syntax);
         }
 
         let (header, span) = (info.lit.header.clone(), old.span);
@@ -134,6 +147,15 @@ impl Compiler {
         } else {
             recovered_body(seg, text, &body, ahead).ok_or(Refused::Syntax)?
         };
+
+        if self
+            .ed
+            .facts()
+            .is_some_and(|facts| facts.another_failed_at(id, &inside))
+        {
+            return Err(Refused::FailedAround);
+        }
+
         let was_lenient = self
             .ed
             .facts()
@@ -173,15 +195,19 @@ impl Compiler {
 
         self.pr.procs[id.0 as usize].lit = Arc::new(ast::ProcLit::new(header, Some(block)));
         let made = self.pr.procs.len();
+        let entities_before = self.ns.entities.len();
         let used = self.ed.facts().map_or_else(Vec::new, |facts| {
             let owner = crate::ide::Owner::Body(id);
             let mut used = facts.selected_polymorphs.of(owner);
 
+            used.extend(facts.tried_instances.of(owner));
             used.extend(facts.needed_bodies.of(owner));
             used
         });
+        let instances_before = self.ide_instances_in_use();
+        let macros_before = self.ide_expanded_macros();
         let closed_before = self.ed.facts().map_or(0, |facts| facts.closed_calls);
-        let taken_back: Vec<Diagnostic> = self.ed.facts().map_or_else(Vec::new, |facts| {
+        let mut taken_back: Vec<Diagnostic> = self.ed.facts().map_or_else(Vec::new, |facts| {
             let audited = facts.audited.iter().filter(|(by, _)| *by == id);
 
             facts
@@ -191,6 +217,9 @@ impl Compiler {
                 .chain(audited.map(|(_, error)| error.clone()))
                 .collect()
         });
+
+        self.ide_unplace_instances(span);
+
         let queued = self.pr.body_queue.len();
         let mut lowered = crate::fxhash::HashSet::default();
         let _ = self.ide_recheck_body(id);
@@ -219,6 +248,9 @@ impl Compiler {
             .map(crate::ide::Owner::Body)
             .collect();
 
+        // What the body declares and never reached (it stopped at an error first).
+        let unreached = self.ide_audit_declared(made, entities_before);
+
         // The check asked for code to run (see `NeedsCompileTime`): in the body, or in a
         // declaration or struct instance the body reached first (`Vec3 :: Vec(3, float32)`).
         if self
@@ -229,20 +261,74 @@ impl Compiler {
             return Err(Refused::NeedsCompileTime);
         }
 
-        if used.iter().any(|&used| !self.ide_still_used(used)) {
-            return Err(Refused::DropsUse);
+        // What only the old body used (an instance) is not what a fresh compile makes.
+        taken_back.extend(self.ide_drop_unused(&used));
+
+        let Ok((placed, had)) = self.ide_place_instances() else {
+            return Err(Refused::Instances);
+        };
+
+        taken_back.extend(had);
+        let macros_changed = self.ide_settle_macros(&macros_before);
+
+        // An instance of a procedure without a body (`#intrinsic`) has its parameters recorded
+        // from its signature, as a check of the whole program does.
+        self.ide_note_bodiless(made);
+
+        if self.ide_instances_in_use() != instances_before {
+            return Err(Refused::Instances);
         }
 
-        let Some(ide) = self.ed.facts_mut() else {
-            return Ok(Replaced::default());
+        let uses_now = |facts: &crate::ide::IdeFacts| {
+            let owner = crate::ide::Owner::Body(id);
+            let mut now = facts.selected_polymorphs.of(owner);
+
+            now.extend(facts.tried_instances.of(owner));
+            now.extend(facts.needed_bodies.of(owner));
+            now.sort();
+            now.dedup();
+            now
         };
+        let mut before = used;
+
+        before.sort();
+        before.dedup();
+
+        let mut reaches_beyond = self
+            .ed
+            .facts()
+            .is_some_and(|facts| uses_now(facts) != before);
+
+        reaches_beyond |= macros_changed;
+        reaches_beyond |= self.ide_note_never_returns();
+        let Some(ide) = self.ed.facts_mut() else {
+            return Ok(Replaced {
+                segment: seg,
+                ..Replaced::default()
+            });
+        };
+
+        // An error in the new text can belong to a declaration the body asked for, which failed
+        // (a polymorphic procedure named without arguments): it stays that declaration's, and
+        // the program reports it.
+        let elsewhere: Vec<Diagnostic> = ide
+            .errors
+            .iter_owned()
+            .filter(|(owner, error)| error.span.file == seg && !ours.contains(owner))
+            .map(|(_, error)| error.clone())
+            .collect();
 
         Ok(Replaced {
             errors: ours
                 .into_iter()
                 .flat_map(|owner| ide.errors.retract(owner))
+                .chain(elsewhere)
+                .chain(placed)
+                .chain(unreached)
                 .collect(),
             taken_back,
+            reaches_beyond,
+            segment: seg,
         })
     }
 
@@ -257,13 +343,26 @@ impl Compiler {
         let mut reached: Vec<ProcId> = facts.selected_polymorphs.of(crate::ide::Owner::Body(id));
 
         reached.extend(self.pr.ids_from(made));
+        self.ide_unsketch(&reached);
+    }
+
+    /// The polymorphic procedures that have an instance among `reached` lose their sketches.
+    pub(super) fn ide_unsketch(&mut self, reached: &[ProcId]) {
         let origins: Vec<ProcId> = self
             .pr
             .iter()
             .filter(|(_, p)| p.instances.values().any(|i| reached.contains(i)))
             .map(|(origin, _)| origin)
+            // An instance that only overload resolution made (a call that did not pick it) is
+            // not one a fresh check leaves the sketch out for.
+            .filter(|&origin| self.ide_instantiated(origin))
             .collect();
 
+        self.ide_forget_sketches(origins);
+    }
+
+    /// The sketches of the polymorphic procedures and macros `origins` go.
+    pub(super) fn ide_forget_sketches(&mut self, origins: Vec<ProcId>) {
         if let Some(facts) = self.ed.facts_mut() {
             for origin in origins {
                 facts.retract(crate::ide::Owner::Sketch(origin));
@@ -274,6 +373,21 @@ impl Compiler {
                 }
             }
         }
+    }
+
+    /// Whether a syntax error covers part of the block at `span` and text outside it (a string
+    /// left open runs to the next quote): it is not the block's, to go with its text.
+    fn parse_error_across(&self, span: Span) -> bool {
+        self.ed.facts().is_some_and(|facts| {
+            facts.parse_errors.iter().any(|e| {
+                let at = e.span;
+
+                at.file == span.file
+                    && at.start < span.end
+                    && span.start < at.end
+                    && !(span.start <= at.start && at.end <= span.end)
+            })
+        })
     }
 
     /// Whether the document `file` has a syntax error outside the block at `span` (in its own
@@ -306,7 +420,13 @@ impl Compiler {
     /// Whether a fresh compile would still check `id`, an instance or a procedure checked on
     /// demand (`ide_on_demand`): some owner uses it that is neither, or one that is itself still
     /// used so.
-    fn ide_still_used(&self, id: ProcId) -> bool {
+    pub(super) fn ide_still_used(&self, id: ProcId) -> bool {
+        self.ide_used(id, true)
+    }
+
+    /// [`Self::ide_still_used`]; `by_program` says whether the program itself (a procedure the
+    /// compiler calls, as the entry point) counts as a user.
+    pub(super) fn ide_used(&self, id: ProcId, by_program: bool) -> bool {
         let Some(facts) = self.ed.facts() else {
             return true;
         };
@@ -319,6 +439,7 @@ impl Compiler {
             let owners = facts
                 .selected_polymorphs
                 .owners_of(&used)
+                .chain(facts.tried_instances.owners_of(&used))
                 .chain(facts.needed_bodies.owners_of(&used));
 
             for owner in owners {
@@ -330,6 +451,7 @@ impl Compiler {
                             work.push(by);
                         }
                     }
+                    crate::ide::Owner::Top if !by_program => {}
                     _ => return true,
                 }
             }
@@ -359,12 +481,75 @@ impl Compiler {
             .filter(|(id, _)| !self.ide_ran_at_compile_time(*id))
     }
 
+    /// The owner of what is recorded for the calls in the innermost procedure body containing
+    /// `start..end` of `file` that no check has run (a library procedure nothing reaches),
+    /// `None` when there is none.
+    pub(super) fn ide_unchecked_body_containing(
+        &self,
+        file: crate::source::FileId,
+        start: u32,
+        end: u32,
+    ) -> Option<crate::ide::Owner> {
+        self.pr
+            .iter()
+            .filter(|(id, p)| {
+                matches!(p.body_state, BodyState::NotNeeded | BodyState::Deferred)
+                    && !self.ed.facts().is_some_and(|facts| facts.gone.contains(id))
+            })
+            .filter_map(|(id, p)| Some((id, p.lit.body_span()?)))
+            .filter(|(_, span)| span.file == file && span.start < start && end < span.end)
+            .min_by_key(|(_, span)| span.end - span.start)
+            .map(|(id, _)| crate::ide::Owner::Callees(id))
+    }
+
+    /// The owner of what is recorded for a call in the header of a procedure (a `#modify` block, a
+    /// default argument): the procedure's, taken back with the calls of a body that no check has
+    /// run when a declaration they looked up changes. `None` when `start..end` of `file` is not
+    /// in a header.
+    pub(super) fn ide_header_containing(
+        &self,
+        file: crate::source::FileId,
+        start: u32,
+        end: u32,
+    ) -> Option<crate::ide::Owner> {
+        self.pr
+            .iter()
+            .filter(|(id, p)| {
+                p.span.file == file
+                    && p.span.start <= start
+                    && end <= p.span.end
+                    && p.lit
+                        .body_span()
+                        .is_none_or(|b| !(b.start <= start && end <= b.end))
+                    && !self.ed.facts().is_some_and(|facts| facts.gone.contains(id))
+            })
+            .min_by_key(|(id, p)| (p.span.end - p.span.start, id.0))
+            .map(|(id, _)| crate::ide::Owner::Callees(id))
+    }
+
     /// The body of `id` was checked, and either passed or failed in a way the editor check
     /// recorded (it is checked again as a whole when something asks).
     pub(super) fn body_was_checked(&self, id: ProcId) -> bool {
+        // One an edit took away (see `ide_edit_declarations`) was checked, and is no body now.
+        if self
+            .ed
+            .facts()
+            .is_some_and(|facts| facts.gone.contains(&id))
+        {
+            return false;
+        }
+
         match self.proc(id).body_state {
             BodyState::Done => true,
-            BodyState::Queued => self.pr.lenient_failures.contains_key(&id),
+            // A body that failed while it waited for something in progress (its own signature)
+            // is not remembered as a lenient failure, but its attempt reported errors.
+            BodyState::Queued => {
+                self.pr.lenient_failures.contains_key(&id)
+                    || self
+                        .ed
+                        .facts()
+                        .is_some_and(|facts| facts.provisional_errors.contains_key(&id))
+            }
             _ => false,
         }
     }
@@ -495,7 +680,7 @@ fn is_plain(stmts: &[ast::Stmt]) -> bool {
                     | E::Struct(_)
                     | E::Enum(_)
                     | E::Run { .. }
-                    | E::Code(_)
+                    | E::Code(..)
                     | E::Insert(_)
                     | E::Asm(_)
             ),
@@ -586,7 +771,7 @@ pub(super) fn runs_code(stmts: &[ast::Stmt]) -> bool {
                     E::Proc(lit) => inner.extend(lit.body().map(|b| b.stmts.as_slice())),
                     E::Struct(lit) => {
                         inner.push(&lit.body);
-                        inner.extend(lit.modify.as_ref().map(|b| b.stmts.as_slice()));
+                        inner.extend(lit.modify.iter().map(|b| b.stmts.as_slice()));
                     }
                     E::Enum(lit) => found |= !plain_enum(lit),
                     _ => {}
@@ -594,7 +779,7 @@ pub(super) fn runs_code(stmts: &[ast::Stmt]) -> bool {
 
                 matches!(
                     e.kind,
-                    E::Run { .. } | E::Code(_) | E::Insert(_) | E::Asm(_)
+                    E::Run { .. } | E::Code(..) | E::Insert(_) | E::Asm(_)
                 )
             }
             Node::Stmt(s) => matches!(

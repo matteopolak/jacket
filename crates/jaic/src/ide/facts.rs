@@ -2,16 +2,21 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::ide::removals::Removals;
+
 mod members;
 mod refs;
+mod taken_back;
+mod units;
 
-use members::MemberIndex;
+pub(in crate::ide) use members::MemberIndex;
 pub(crate) use refs::ReceiverSet;
 use refs::agreed;
 pub use refs::{IdeCall, IdeKind, IdeName, IdeReceiver, IdeRef, IdeWhat};
 pub(super) use refs::{IdeMissingModule, IdeMissingModuleEpoch, same_what};
+pub(crate) use units::Probed;
 
-use super::owned::{Contributions, Keyed, Located, OwnedLog, OwnedSet, Owner};
+use super::owned::{Contributions, OwnedLog, OwnedSet, Owner};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::HashMap;
@@ -31,6 +36,20 @@ pub struct SketchMark {
     pub refs: usize,
     pub entities: usize,
     pub procs: usize,
+}
+
+/// One run of sketches: where it began and, once it has ended, where.
+#[derive(Clone, Copy, Debug)]
+pub struct SketchRun {
+    pub from: SketchMark,
+    pub to: Option<SketchMark>,
+}
+
+impl SketchRun {
+    /// The positions of `refs` the run recorded, given the log's length now.
+    pub fn refs(&self, len: usize) -> std::ops::Range<usize> {
+        self.from.refs..self.to.map_or(len, |to| to.refs)
+    }
 }
 
 /// Which sources an analysis records facts for.
@@ -77,12 +96,21 @@ pub struct IdeFacts {
     /// The tree of each open document, parsed for this compile alone: what
     /// `Compiler::ide_rebase_file` moves when the document's text changed.
     pub(crate) trees: HashMap<FileId, Arc<crate::parser::SharedParse>>,
+    /// Keep the tokens and tree of each recorded file the compile parses (see
+    /// `Compiler::ide_lexed_source`): for a linter that reads them once the compile is done.
+    pub keep_lexed: bool,
+    /// What `keep_lexed` kept.
+    pub(crate) lexed: HashMap<FileId, (Arc<crate::parser::SharedParse>, Arc<super::marks::Lexed>)>,
     /// Which file each item of the compiler's tables holds the syntax of, for a rebase.
     pub(crate) rebase_runs: super::rebase::runs::RebaseRuns,
     pub(super) wanted: HashMap<FileId, bool>,
     /// The exact body associated with an IDE-final lenient failure. Replacing a
     /// procedure's AST invalidates that failure even without another source load.
     pub(crate) failed_body_lits: HashMap<ProcId, Arc<ast::ProcLit>>,
+    /// The bodies that failed, by the words of their text, once an edit of declarations asked.
+    pub(crate) failed_index: Option<super::FailedIndex>,
+    /// The bodies whose failure changed since the index was brought up to date.
+    pub(crate) failed_dirty: HashSet<ProcId>,
     /// Every identifier recorded, in the order checking reached them (a polymorphic body's
     /// each time it is checked), each under the owner that recorded it.
     pub refs: OwnedLog<IdeRef>,
@@ -106,13 +134,13 @@ pub struct IdeFacts {
     /// Calls and the procedure and parameters they resolved to, as each owner checked them: a
     /// call is recorded once per owner (a polymorphic body's calls once per instance), and
     /// `calls()` lists the first of each span.
-    calls: OwnedLog<crate::ide::meta::IdeCall>,
+    pub(super) calls: OwnedLog<crate::ide::meta::IdeCall>,
     /// The spans of `calls`, each with the owners that recorded a call there, so an owner
     /// records a call once.
-    call_spans: OwnedSet<Span>,
+    pub(super) call_spans: OwnedSet<Span>,
     /// The indices in `calls` of the first call at each span, up to `MAX_CALLS` of them; worked
     /// out on first use after `calls` changes.
-    visible_calls: std::cell::OnceCell<Vec<u32>>,
+    pub(super) visible_calls: std::cell::OnceCell<Vec<u32>>,
     /// String literals read for `@Interpolates` holes.
     pub(crate) interpolation_notes: OwnedLog<crate::ide::meta::IdeInterpolation>,
     /// Compile-time code that read notes, this compiler's and (after `share_note_reads`) the
@@ -125,6 +153,12 @@ pub struct IdeFacts {
     pub(crate) passed: Contributions<Span, Vec<String>>,
     /// Actual selections, before per-site merging or display limits discard instances.
     pub(crate) selected_polymorphs: OwnedSet<ProcId>,
+    /// The instances of polymorphic procedures each owner asked for, whether its call chose
+    /// them or not: overload resolution makes an instance for each candidate it tries, and the
+    /// header of one that was not chosen has its facts too.
+    pub(crate) tried_instances: OwnedSet<ProcId>,
+    /// The instances of generic structs each owner asked for (see `instances.rs`).
+    pub(crate) struct_instances: OwnedSet<TypeId>,
     /// The library procedures each owner used whose bodies are checked only for those that
     /// use them (`Compiler::library_body`).
     pub(crate) needed_bodies: OwnedSet<ProcId>,
@@ -134,6 +168,14 @@ pub struct IdeFacts {
     /// The procedures of declarations an edit took out: they stay in the compiler's tables, and
     /// a rebase moves what they hold only as it moves what a replaced body made.
     pub(crate) gone: crate::fxhash::HashSet<ProcId>,
+    /// What the lambdas a body wrote used (instances, library bodies), and the errors they had,
+    /// when the body was checked again: the next `ide_drop_unused` takes the uses that nothing
+    /// else holds back with them, and the errors go to the caller as taken back.
+    pub(crate) forgotten_uses: Vec<ProcId>,
+    pub(crate) forgotten_errors: Vec<crate::diagnostics::Diagnostic>,
+    /// The instances first asked for in text an edit replaced (`Compiler::ide_unplace_instances`),
+    /// until the edit is done.
+    pub(crate) unplaced: Vec<ProcId>,
     pub(crate) polymorph_summaries: Option<Vec<super::IdePolymorph>>,
     /// Procedures whose body expanded a macro that returns from its caller.
     pub(crate) macro_returners: OwnedSet<ProcId>,
@@ -158,12 +200,11 @@ pub struct IdeFacts {
     pub(crate) type_names: Contributions<Span, EntityId>,
     /// Procedure type parameter names already recorded.
     pub(crate) param_names: OwnedSet<Span>,
-    /// Where `ide_sketch_polymorphs` began: the refs, entities and procedures from there on
-    /// come from sketches with stand-in types, which lints skip.
-    pub sketch_from: Option<SketchMark>,
-    /// Where the sketches ended, once they have: what a body checked again records afterwards
-    /// (see `Compiler::ide_replace_body`) comes after it and is not a sketch's.
-    pub sketch_to: Option<SketchMark>,
+    /// What sketches recorded, in the order they ran: the refs, entities and procedures of each
+    /// run come from sketches with stand-in types, which lints skip. What a body checked again
+    /// records after a run (see `Compiler::ide_replace_body`) is not a sketch's, and a later
+    /// sketch (of what an edit declared) starts a run of its own after it.
+    pub sketch_runs: Vec<SketchRun>,
     /// The procedures each sketch made (the stand-in instance and what it reached), by the
     /// polymorphic procedure sketched: their bodies' facts go when an edit makes the procedure
     /// called.
@@ -200,7 +241,7 @@ pub struct IdeFacts {
     /// `forget_values`).
     pub(crate) ainfo_notes: Contributions<Span, (u64, Option<super::AInfo>)>,
     /// Counts the notes in `ainfo_notes`, so the latest one is known whoever made it.
-    ainfo_clock: u64,
+    pub(super) ainfo_clock: u64,
     /// Where each local of a body being checked was assigned (see `forget_values`).
     pub(crate) assigned: Contributions<EntityId, Vec<Span>>,
     /// Locals whose address was taken, or that a macro may write.
@@ -234,12 +275,18 @@ pub struct IdeFacts {
     /// (`Compiler::release_lowered_code`), by whatever was being checked: a body, or a
     /// declaration or struct instance it reached for the first time.
     pub(crate) closed_calls: u64,
+    /// The declarations whose failed try left an error, to take back when they are resolved
+    /// again (`Recorder::entity_retrying`).
+    pub(crate) failed_entities: HashSet<EntityId>,
     /// The compiled functions that compile-time code could have executed: what each run's entry
     /// reaches by calls and by the procedure values its data holds.
     pub(crate) ran_funcs: HashSet<crate::ir::FuncId>,
     /// The procedures of `ran_funcs`. Compile-time code ran their bodies once; an edited body
     /// would need running again, which a finished compile no longer does.
     pub(crate) ran_procs: HashSet<ProcId>,
+    /// A compile-time run ended in an error (a trap, a report, or a body it needed that failed
+    /// to check): the procedures it would have gone on to run are not in `ran_procs`.
+    pub(crate) run_failed: bool,
     /// The unit of checking that is running, which owns the facts recorded now.
     pub(crate) owner: Owner,
     /// Type of each checked expression of the recorded files, by span, as each owner checked
@@ -274,7 +321,7 @@ pub struct IdeFacts {
     /// name, the name where it is declared). Declarations map to themselves.
     pub member_uses: OwnedSet<(Span, Span)>,
     /// `member_uses` by position (`member_use_at`), built on first use after they change.
-    members_by_position: std::cell::RefCell<MemberIndex>,
+    pub(super) members_by_position: std::cell::RefCell<MemberIndex>,
     /// Errors of procedure bodies that failed while the program compiled, beyond the one the
     /// compile stopped at.
     pub errors: OwnedLog<Diagnostic>,
@@ -286,15 +333,53 @@ pub struct IdeFacts {
     /// The errors of each body's last failed attempt, until the body is lowered again: when a
     /// later attempt succeeds (what it waited for was declared since), they were provisional
     /// and are forgotten. Per owner, so retracting a body takes its record back too.
+    /// What was taken out of `errors` and out of `refs`: whoever holds a place in one of them
+    /// across a check asks these where it is now (`Removals::position`).
+    pub(crate) error_removals: Removals,
+    pub(crate) ref_removals: Removals,
     pub(crate) provisional_errors: HashMap<ProcId, Vec<Diagnostic>>,
+    /// What failed, by the error it failed with and the unit it belongs to (a signature, a
+    /// struct's layout): the one that asked for it gets the error back, and when it is the one
+    /// to report it, the error is the unit's. Editing that one then keeps what is still
+    /// wrong in the other.
+    pub(crate) failures: Vec<(Owner, Span, Box<str>)>,
+    /// The owners that asked about the parameters of each procedure (`Owner::Probe`), and the
+    /// other way round.
+    pub(crate) probes: HashMap<ProcId, Probed>,
+    pub(crate) probed_by: HashMap<Owner, Vec<ProcId>>,
     /// Original lexical/syntax errors. Bodies covering them may supply editor facts,
     /// but must not be executed by compile-time code after malformed statements vanish.
     pub parse_errors: Vec<Diagnostic>,
+    /// The top-level declarations of the open files that are in no scope because another has
+    /// their name: an edit that takes that one away declares the next (`ide::declarations`).
+    pub(crate) shadowed: Vec<super::declarations::Shadowed>,
+    /// A name is taken twice in a way `shadowed` does not hold, so which declaration an edit
+    /// leaves in the scope is not known.
+    pub(crate) untracked_duplicates: bool,
+    /// The names of procedures a check could not tell apart: an edit that declares or takes
+    /// away one of them is for a check of the whole program.
+    pub(crate) clashing: HashSet<Sym>,
+    /// An edit of declarations started to change the compile and has not finished
+    /// (`Compiler::ide_half_edited`).
+    pub(crate) half_edited: bool,
     /// Where each enum member's name is declared.
     pub(crate) enum_decls: HashMap<(crate::types::EnumId, Sym), Span>,
     /// The types an inferred member (`.NAME`) of the recorded files was expected to have, by
     /// the name's span. Recorded whether or not the name exists, for completion.
     pub(crate) inferred_expected: HashMap<Span, Vec<TypeId>>,
+}
+
+/// The procedures `files` lists under a file `take` takes, each once.
+fn holding(files: &HashMap<FileId, Vec<ProcId>>, take: impl Fn(FileId) -> bool) -> Vec<ProcId> {
+    let mut ids: Vec<ProcId> = files
+        .iter()
+        .filter(|(file, _)| take(**file))
+        .flat_map(|(_, ids)| ids.iter().copied())
+        .collect();
+
+    ids.sort_unstable();
+    ids.dedup();
+    ids
 }
 
 /// An inlay hint on a `for` loop's names: the parts it says, in order, each a name (when the
@@ -911,215 +996,6 @@ impl IdeFacts {
             .collect()
     }
 
-    /// Takes back everything `owner` recorded, so it can be checked again.
-    /// Drops the facts of the text at `span`, whichever owner recorded them: what the check of a
-    /// declaration an edit replaces left under the owners that no longer exist as such (the
-    /// audit, the top level).
-    pub(crate) fn forget_within(&mut self, span: Span) {
-        fn drop_in<T: Located>(log: &mut OwnedLog<T>, span: Span) {
-            let at: Vec<usize> = log
-                .in_files(|f| f == span.file)
-                .filter(|(_, item)| {
-                    item.location()
-                        .is_some_and(|l| span.start <= l.start && l.end <= span.end)
-                })
-                .map(|(i, _)| i)
-                .collect();
-
-            for i in at.into_iter().rev() {
-                log.remove(i);
-            }
-        }
-
-        drop_in(&mut self.refs, span);
-        drop_in(&mut self.scopes, span);
-        drop_in(&mut self.calls, span);
-        drop_in(&mut self.interpolation_notes, span);
-        drop_in(&mut self.note_reader_notes, span);
-        self.enum_decls.retain(|_, at| {
-            !(at.file == span.file && span.start <= at.start && at.end <= span.end)
-        });
-        self.visible_calls.take();
-    }
-
-    pub fn retract(&mut self, owner: Owner) {
-        self.exprs.retract(owner);
-        self.casts.retract(owner);
-        self.operator_homes.retract(owner);
-        self.receivers.retract(owner);
-        self.fields.retract(owner);
-        self.callees.retract(owner);
-        self.passed.retract(owner);
-        self.ainfo_notes.retract(owner);
-        self.assigned.retract(owner);
-        self.addr_taken.retract(owner);
-        self.used.retract(owner);
-        self.failed_locals.retract(owner);
-        self.used_imports.retract(owner);
-        self.expanded_macros.retract(owner);
-        self.macro_returners.retract(owner);
-        self.selected_polymorphs.retract(owner);
-        self.needed_bodies.retract(owner);
-        self.lookups.retract(owner);
-        self.errors.retract(owner);
-        self.expansion_notes.retract(owner);
-        self.interpolation_notes.retract(owner);
-        self.note_reader_notes.retract(owner);
-        self.type_names.retract(owner);
-        self.param_names.retract(owner);
-        self.failed_runs.retract(owner);
-        self.skipped.retract(owner);
-        self.scopes.retract(owner);
-        self.refused.retract(owner);
-        self.insert_sources.retract(owner);
-        self.stand_ins.retract(owner);
-        self.stand_in_members.retract(owner);
-        self.sketch_signatures.retract(owner);
-        self.static_branches.retract(owner);
-        self.body_evals.retract(owner);
-        self.dead_runs.retract(owner);
-        self.failed_exprs.retain(|_, by| *by != owner);
-
-        if let Owner::Body(id) = owner {
-            self.audited.retain(|(by, _)| *by != id);
-            self.provisional_errors.remove(&id);
-            self.forget_lifetime_body(id);
-        }
-
-        if self.member_uses.has(owner) {
-            self.member_uses.retract(owner);
-            *self.members_by_position.get_mut() = MemberIndex::default();
-        }
-
-        self.for_expansions.retract(owner);
-        self.loop_hints.retract(owner);
-        self.instances.retract(owner);
-        self.receiver_sets.retract(owner);
-
-        if self.refs.has(owner) {
-            // The sketches' references stay where they are among the others.
-            for mark in [&mut self.sketch_from, &mut self.sketch_to]
-                .into_iter()
-                .flatten()
-            {
-                mark.refs -= self.refs.count_before(owner, mark.refs);
-            }
-
-            self.refs.retract(owner);
-        }
-
-        if self.calls.has(owner) {
-            self.calls.retract(owner);
-            self.call_spans.retract(owner);
-            self.visible_calls.take();
-        }
-    }
-
-    /// Move every span of the file `r` rebases to the file's text now (see
-    /// `Compiler::ide_rebase_file`); the indexes built from spans start over. The facts of the
-    /// other files are not read, but for the diagnostics, whose notes can name any file, and
-    /// the readers of notes, which have no place (`log_all`). `assigned` holds nothing here:
-    /// it is kept only while a body is checked (`forget_values`).
-    pub(crate) fn rebase(&mut self, r: &mut super::rebase::Rebase<'_>) {
-        use super::rebase::{Rebase, Respan, rekey_fact, rekey_map, rekey_set};
-
-        fn log<T: Respan + Located>(log: &mut OwnedLog<T>, r: &mut Rebase<'_>) {
-            log.rewrite(r, Rebase::takes, |r, item| item.respan(r));
-        }
-
-        fn log_all<T: Respan + Located>(log: &mut OwnedLog<T>, r: &mut Rebase<'_>) {
-            log.rewrite(r, |_, _| true, |r, item| item.respan(r));
-        }
-
-        fn by_span<K: Respan + Keyed, V: Respan>(c: &mut Contributions<K, V>, r: &mut Rebase<'_>) {
-            c.respan(r, Rebase::takes, rekey_fact, |r, v| v.respan(r));
-        }
-
-        fn set<T: Respan + Keyed>(s: &mut OwnedSet<T>, r: &mut Rebase<'_>) {
-            s.respan(r, Rebase::takes, rekey_fact);
-        }
-
-        rekey_map(&mut self.missing_modules, r, |m, r| m.error.respan(r));
-        rekey_map(&mut self.filter_targets, r, |_, _| {});
-        log(&mut self.refs, r);
-        log(&mut self.scopes, r);
-        by_span(&mut self.expansion_notes, r);
-        by_span(&mut self.insert_sources, r);
-        log(&mut self.calls, r);
-        set(&mut self.call_spans, r);
-        self.visible_calls.take();
-        log(&mut self.interpolation_notes, r);
-        log_all(&mut self.note_reader_notes, r);
-        by_span(&mut self.callees, r);
-        by_span(&mut self.passed, r);
-        self.polymorph_summaries.respan(r);
-        by_span(&mut self.for_expansions, r);
-        by_span(&mut self.loop_hints, r);
-        self.last_entity = None;
-        by_span(&mut self.failed_runs, r);
-        by_span(&mut self.type_names, r);
-        set(&mut self.param_names, r);
-        rekey_map(&mut self.sketch_types, r, |_, _| {});
-        rekey_set(&mut self.sketch_tried, r);
-        rekey_map(&mut self.failed_exprs, r, |_, _| {});
-        log(&mut self.skipped, r);
-        by_span(&mut self.static_branches, r);
-        by_span(&mut self.ainfo_notes, r);
-        by_span(&mut self.body_evals, r);
-        by_span(&mut self.dead_runs, r);
-
-        for id in self.lifetime_bodies_holding(|f| r.takes(Some(f))) {
-            if let Some(body) = self.lifetime_bodies.get_mut(&id) {
-                body.respan(r);
-            }
-        }
-
-        let file = r.file();
-        let moved: Vec<ProcId> = self
-            .lifetime_files
-            .extract_if(|f, _| *f != file && r.is_of(*f) && !r.probing())
-            .flat_map(|(_, ids)| ids)
-            .collect();
-
-        if !moved.is_empty() {
-            let ids = self.lifetime_files.entry(file).or_default();
-
-            for id in moved {
-                if !ids.contains(&id) {
-                    ids.push(id);
-                }
-            }
-        }
-
-        log(&mut self.refused, r);
-        by_span(&mut self.exprs, r);
-        by_span(&mut self.casts, r);
-        by_span(&mut self.operator_homes, r);
-        by_span(&mut self.receivers, r);
-        by_span(&mut self.receiver_sets, r);
-        by_span(&mut self.instances, r);
-        by_span(&mut self.fields, r);
-        set(&mut self.member_uses, r);
-        *self.members_by_position.get_mut() = MemberIndex::default();
-        log_all(&mut self.errors, r);
-
-        for errors in self.provisional_errors.values_mut() {
-            errors.respan(r);
-        }
-
-        for (_, error) in &mut self.audited {
-            error.respan(r);
-        }
-
-        self.parse_errors.respan(r);
-
-        for span in self.enum_decls.values_mut() {
-            span.respan(r);
-        }
-
-        rekey_map(&mut self.inferred_expected, r, |_, _| {});
-    }
-
     /// Successful records for one source file, without scanning all imported instances.
     pub fn lifetime_bodies_in(
         &self,
@@ -1135,16 +1011,7 @@ impl IdeFacts {
 
     /// The lifetime bodies holding spans of a file `take` takes, each once.
     pub(crate) fn lifetime_bodies_holding(&self, take: impl Fn(FileId) -> bool) -> Vec<ProcId> {
-        let mut ids: Vec<ProcId> = self
-            .lifetime_files
-            .iter()
-            .filter(|(file, _)| take(**file))
-            .flat_map(|(_, ids)| ids.iter().copied())
-            .collect();
-
-        ids.sort_unstable();
-        ids.dedup();
-        ids
+        holding(&self.lifetime_files, take)
     }
 
     /// Records `body`, in place of any the procedure had.
@@ -1173,11 +1040,9 @@ impl IdeFacts {
 
     /// Whether `r` (one of `refs`) was recorded by a sketch, with stand-in types.
     pub fn sketched(&self, r: &IdeRef) -> bool {
-        self.sketch_from.as_ref().is_some_and(|from| {
-            let to = self.sketch_to.map_or(self.refs.len(), |to| to.refs);
-
+        self.sketch_runs.iter().any(|run| {
             self.refs
-                .get(from.refs..to)
+                .get(run.refs(self.refs.len()))
                 .is_some_and(|tail| tail.as_ptr_range().contains(&std::ptr::from_ref(r)))
         })
     }

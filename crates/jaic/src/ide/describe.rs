@@ -23,7 +23,8 @@ impl Compiler {
         let mut text = self.ide_snippet(header.span).to_string();
 
         // A `#modify` block is code, not signature: the header names it without its body.
-        if let Some(modify) = &header.modify {
+        // Last first, so the earlier offsets still hold.
+        for modify in header.modify.iter().rev() {
             let start = (modify.span.start.saturating_sub(header.span.start)) as usize;
             let end = (modify.span.end.saturating_sub(header.span.start)) as usize;
 

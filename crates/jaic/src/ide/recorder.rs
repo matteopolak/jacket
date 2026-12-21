@@ -10,6 +10,9 @@ use std::sync::Arc;
 use super::editor::StmtRecovery;
 use super::interval::Interval;
 use super::owned::Owner;
+/// The end of the recorded errors at some time: errors may be taken out before it since then (a
+/// declaration retried, a body lowered again).
+pub(crate) use super::removals::Mark as ErrorMark;
 use super::values::Narrowing;
 use crate::ast::{self, BinOp};
 use crate::diagnostics::{Code, Diagnostic};
@@ -66,18 +69,19 @@ pub(crate) trait Recorder {
     /// The body of `proc` expanded a macro that returns from its caller.
     fn macro_returned(&mut self, proc: ProcId);
 
-    /// Errors recorded so far, to drop the ones a speculative check adds (`forget_errors`).
-    fn error_count(&self) -> usize;
+    /// Where the errors recorded so far end, to drop the ones a speculative check adds
+    /// (`forget_errors`).
+    fn error_mark(&self) -> ErrorMark;
 
-    /// The body `id` failed to lower: the errors recorded since `count` of them were are its
+    /// The body `id` failed to lower: the errors recorded since `mark` are its
     /// provisional errors, until it is lowered again.
-    fn body_failed(&mut self, id: ProcId, count: usize);
+    fn body_failed(&mut self, id: ProcId, mark: ErrorMark);
 
     /// The body `id` was lowered: the errors of its earlier failed attempt, if any, were
     /// provisional (what it waited for was declared since), so they are forgotten.
     fn body_lowered(&mut self, id: ProcId);
 
-    fn forget_errors(&mut self, count: usize);
+    fn forget_errors(&mut self, mark: ErrorMark);
 
     /// An error checking went on past, so the editor still shows it.
     fn error(&mut self, error: &crate::diagnostics::Diagnostic);
@@ -90,9 +94,25 @@ pub(crate) trait Recorder {
         error: &crate::diagnostics::Diagnostic,
     );
 
+    /// The declaration `id` is resolved again after it failed: what the failed try recorded
+    /// (`entity_failed`) is taken back, and the new try records its own.
+    fn entity_retrying(&mut self, id: crate::sema::scope::EntityId);
+
+    /// The running unit asks whether the parameter of `proc` whose type is written at `span`
+    /// takes code: `true` when no unit that is still there asked before, so the question has to
+    /// be worked out for its facts. Never when nothing is recorded.
+    fn probed(&mut self, proc: ProcId, span: Span) -> bool;
+
+    /// The unit `owner` (a signature, a struct's layout) failed with `error`: if a body or
+    /// another signature reports that error, it is the unit's.
+    fn failed(&mut self, owner: Owner, error: &crate::diagnostics::Diagnostic);
+
     /// Compile-time code at `span` was refused because the workspace is untrusted: `true` when
     /// it was (and the refusal is recorded).
     fn refuse_untrusted(&mut self, span: Span) -> bool;
+
+    /// Whether the workspace is untrusted.
+    fn is_untrusted(&self) -> bool;
 
     /// Compile-time code at `span` called something the editor's sandbox does not provide (a
     /// foreign procedure it does not emulate): what it would have produced is unknown, not
@@ -120,6 +140,10 @@ pub(crate) trait Recorder {
         platform: Option<crate::parser::PlatformTarget>,
         text: &Arc<str>,
     ) -> Option<Arc<SharedParse>>;
+
+    /// The check of the instance `body` failed with `error`, which now names the call that made the
+    /// instance: the block that failed recorded it without.
+    fn instance_failed(&mut self, body: ProcId, error: &Diagnostic);
 
     /// Errors of bodies reported along with the first: a batch compile stops at the first, an
     /// editor shows them all. Each is its body's.

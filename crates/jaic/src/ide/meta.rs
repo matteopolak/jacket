@@ -12,7 +12,6 @@ mod text;
 use std::sync::Arc;
 
 pub use self::text::dedent;
-use crate::ide::Recorder;
 use crate::intern::Sym;
 use crate::sema::lower::Operand;
 use crate::sema::scope::EntityId;
@@ -391,13 +390,16 @@ impl Compiler {
         // when the body is checked again (`ide_replace_body`).
         let owner = self
             .ide_body_containing(file, callee.span.start, callee.span.end)
-            .map_or(crate::ide::Owner::Top, |(id, _)| {
-                crate::ide::Owner::Body(id)
-            });
-        let frame = self.ed.enter(owner);
+            .map(|(id, _)| crate::ide::Owner::Body(id))
+            .or_else(|| {
+                self.ide_unchecked_body_containing(file, callee.span.start, callee.span.end)
+            })
+            .or_else(|| self.ide_header_containing(file, callee.span.start, callee.span.end))
+            .unwrap_or(crate::ide::Owner::LooseCallees);
+        let frame = self.ide_enter(owner);
         let operand = self.check_expr_no_emit(scope, callee);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
         let operand = operand.ok()?;
         let parameters = match &operand {
             Operand::Callable {
@@ -477,6 +479,6 @@ impl Compiler {
 pub struct IdeMembers {
     pub name: String,
     pub is_enum: bool,
-    /// Member names; for a struct with the value to write for the field.
+    /// Member names, with an enum member's value or the value to write for a struct's field.
     pub members: Vec<(String, String)>,
 }

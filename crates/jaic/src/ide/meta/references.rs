@@ -2,11 +2,13 @@
 use super::{IdeMembers, Target};
 use crate::ide::IdeWhat;
 use crate::intern::Sym;
+use crate::lexer::{P, Tok};
 use crate::sema::scope::{EntityId, EntityKind};
 use crate::sema::value::ProcId;
 use crate::sema::{Compiler, Value};
 use crate::source::FileId;
 use crate::source::Span;
+use crate::types::ArrayKind;
 use crate::types::TypeId;
 use crate::types::TypeKind;
 
@@ -52,6 +54,47 @@ impl Compiler {
         let (_, decl) = ide.member_use_at(file, offset)?;
 
         Some(ide.member_uses.contains(&(decl, decl)))
+    }
+
+    /// The first place `name` is also written in an `#if` arm that nothing checked, where a
+    /// rename of
+    /// the declaration at `declared` would not see it: an arm of the procedure the declaration
+    /// is local to, else any arm of the project's files.
+    pub fn ide_unchecked_mention(&self, name: &str, declared: Span) -> Option<Span> {
+        let ide = self.ed.facts()?;
+        let local_to = self
+            .pr
+            .ids()
+            .map(|id| self.proc(id).span)
+            .filter(|p| {
+                p.file == declared.file && p.start <= declared.start && declared.end <= p.end
+            })
+            .max_by_key(|p| p.end - p.start);
+
+        ide.branch_sites()
+            .filter(|&(arm, ran)| {
+                !ran && local_to
+                    .is_none_or(|p| p.file == arm.file && p.start <= arm.start && arm.end <= p.end)
+            })
+            .filter_map(|(arm, _)| {
+                let source = self.src.sources.try_get(arm.file)?;
+                let (tokens, _) = crate::lexer::lex_ide(arm.file, &source.text);
+                let mut after_dot = false;
+
+                tokens.iter().find_map(|token| {
+                    let member = std::mem::replace(&mut after_dot, token.tok == Tok::Punct(P::Dot));
+
+                    // A local is never written `value.name`.
+                    let unseen = matches!(token.tok, Tok::Ident(n) if n.as_str() == name)
+                        && arm.start <= token.span.start
+                        && token.span.end <= arm.end
+                        && !(member && local_to.is_some())
+                        && self.ide_ref_at(arm.file, token.span.start).is_none();
+
+                    unseen.then_some(token.span)
+                })
+            })
+            .min_by_key(|span| (span.file.0, span.start))
     }
 
     /// Every recorded reference to what the identifier at `offset` names (declarations
@@ -206,7 +249,7 @@ impl Compiler {
                     members: info
                         .members
                         .iter()
-                        .map(|(n, _)| (n.to_string(), String::new()))
+                        .map(|(n, v)| (n.to_string(), v.to_string()))
                         .collect(),
                 })
             }
@@ -220,7 +263,7 @@ impl Compiler {
                         .fields
                         .iter()
                         .filter(|f| !f.using && !f.as_ && !f.overlay)
-                        .filter_map(|f| Some((f.name?.to_string(), self.ide_placeholder(f.ty))))
+                        .filter_map(|f| Some((f.name?.to_string(), self.ide_placeholder(f.ty)?)))
                         .collect(),
                 })
             }
@@ -228,9 +271,10 @@ impl Compiler {
         }
     }
 
-    /// A value of type `t` to write where one is wanted.
-    fn ide_placeholder(&self, t: TypeId) -> String {
-        match self.ty.types.kind(t) {
+    /// A value of type `t` to write where one is wanted, when there is one to write for every
+    /// such type.
+    fn ide_placeholder(&self, t: TypeId) -> Option<String> {
+        Some(match self.ty.types.kind(t) {
             TypeKind::Bool => "false".into(),
             TypeKind::Int {
                 ..
@@ -241,15 +285,14 @@ impl Compiler {
             TypeKind::String => "\"\"".into(),
             TypeKind::Pointer(_) | TypeKind::Proc(_) | TypeKind::Null => "null".into(),
             TypeKind::Struct(_) => ".{}".into(),
+            // A fixed array wants all its elements, and a resizable one has no literal.
             TypeKind::Array {
+                kind: ArrayKind::View,
                 ..
             } => ".[]".into(),
-            TypeKind::Enum(e) => match self.ty.types.enum_info(*e).members.first() {
-                Some((n, _)) => format!(".{n}"),
-                None => "---".into(),
-            },
-            _ => "---".into(),
-        }
+            TypeKind::Enum(e) => format!(".{}", self.ty.types.enum_info(*e).members.first()?.0),
+            _ => return None,
+        })
     }
 
     pub(in crate::ide) fn ide_bindings_text(&self, inst: ProcId) -> String {

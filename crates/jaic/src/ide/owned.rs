@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use super::position_index::PositionIndex;
 use crate::fxhash::{HashMap, HashSet};
-use crate::sema::scope::EntityId;
+use crate::sema::scope::{EntityId, ScopeId};
 use crate::sema::value::{PolyStructId, ProcId};
 use crate::source::{FileId, Span};
 use crate::types::StructId;
@@ -37,6 +37,38 @@ pub enum Owner {
     Sketch(ProcId),
     /// The audit that checks what the program does not reach (`ide_check_all`).
     Audit,
+    /// The dead code after a call that never returns, which is worked out from every body and
+    /// so again after each edit (`Compiler::ide_note_never_returns`).
+    Exits,
+    /// The calls of a procedure whose body no check has run, which the editor asked about (to
+    /// colour their callees): what resolving the callees recorded. A declaration they looked up
+    /// that changes takes it back; they are asked about again when something needs them.
+    Callees(ProcId),
+    /// As `Callees`, for calls in no body or header (inside `#code` of a top-level directive):
+    /// no one declaration owns them, so every edit of declarations takes them back.
+    LooseCallees,
+    /// What asking whether a procedure's parameters take code recorded (a call asks of each
+    /// parameter of each candidate). The answer is kept, so it is recorded for the first
+    /// asker; it stays while any body that asked is there (`IdeFacts::note_probe`).
+    Probe(ProcId),
+    /// A check the compile makes once, as the program loads, that belongs to no declaration or
+    /// body: a static `#if`, a `using`, a top-level `#run` or `#assert`. What it read is not
+    /// checked again by an edit, so an edit to a name it looked up is checked as a program.
+    Directive(Directive),
+}
+
+/// One check of a top-level directive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Directive {
+    /// A conditional, `#insert` or `using` of a scope, by its place among the scope's items.
+    Item(ScopeId, u32),
+    /// An unnamed import of a scope, by its place among the scope's imports: its arguments and
+    /// its `using` filter. A named import is the entity that holds it.
+    Import(ScopeId, u32),
+    /// The top-level `#run` at this place among the runs.
+    Run(u32),
+    /// The top-level `#assert` at this place among the asserts.
+    Assert(u32),
 }
 
 /// Where a fact of an `OwnedLog` is in the source, for `OwnedLog::within`: `None` for one that
@@ -183,6 +215,14 @@ impl<T: Located> OwnedLog<T> {
     pub fn push(&mut self, owner: Owner, item: T) {
         self.extend(owner, item.location(), self.items.len());
         self.items.push(item);
+    }
+
+    /// Puts `item` in the place of the fact at index `at`, for the owner that recorded it. Both lie
+    /// at the same place of the source.
+    pub(crate) fn replace(&mut self, at: usize, item: T) {
+        debug_assert_eq!(item.location(), self.items[at].location());
+
+        self.items[at] = item;
     }
 
     /// Adds the fact at index `at` of `items`, of `owner` at `place`, to the last stretch or a
@@ -422,7 +462,12 @@ impl<T> OwnedLog<T> {
     /// facts before the owner's first stretch stay where they are, so taking back what was
     /// recorded last (a body checked again, then edited again) costs only its own facts.
     pub fn retract(&mut self, owner: Owner) -> Vec<T> {
-        let Some(first) = self.runs.iter().position(|run| run.owner == owner) else {
+        self.retract_all(|by| by == owner)
+    }
+
+    /// `retract` for every owner `gone` takes, in one pass over the facts.
+    pub(crate) fn retract_all(&mut self, gone: impl Fn(Owner) -> bool) -> Vec<T> {
+        let Some(first) = self.runs.iter().position(|run| gone(run.owner)) else {
             return Vec::new();
         };
 
@@ -430,26 +475,31 @@ impl<T> OwnedLog<T> {
         let len = self.items.len();
         let tail = self.runs.split_off(first);
         let (mut run, mut at) = (0, tail[0].start);
+        let mut goes = true;
+
+        crate::stats::FACTS_PASSED.add((len - at) as u64);
+
         let removed = self
             .items
             .extract_if(tail[0].start.., |_| {
-                while tail.get(run + 1).is_some_and(|next| next.start <= at) {
+                while let Some(next) = tail.get(run + 1).filter(|next| next.start <= at) {
                     run += 1;
+                    goes = gone(next.owner);
                 }
 
                 at += 1;
-                tail[run].owner == owner
+                goes
             })
             .collect();
-        let mut gone = 0;
+        let mut taken = 0;
 
         for (i, run) in tail.iter().enumerate() {
-            if run.owner == owner {
-                gone += tail.get(i + 1).map_or(len, |next| next.start) - run.start;
+            if gone(run.owner) {
+                taken += tail.get(i + 1).map_or(len, |next| next.start) - run.start;
                 continue;
             }
 
-            // The stretches on either side of the owner's join when they are one owner's in one
+            // The stretches on either side of an owner's join when they are one owner's in one
             // file.
             match self.runs.last_mut() {
                 Some(last)
@@ -459,7 +509,7 @@ impl<T> OwnedLog<T> {
                     last.widen(run.place);
                 }
                 _ => self.runs.push(Run {
-                    start: run.start - gone,
+                    start: run.start - taken,
                     ..*run
                 }),
             }
@@ -468,19 +518,41 @@ impl<T> OwnedLog<T> {
         removed
     }
 
-    /// How many of the first `at` facts `owner` recorded.
-    pub(crate) fn count_before(&self, owner: Owner, at: usize) -> usize {
+    /// Where the facts of the owners `of` takes are, as `(start, length)` stretches, the last
+    /// first: the order in which taking them out leaves the earlier positions standing.
+    pub(crate) fn stretches_of(
+        &self,
+        of: impl Fn(Owner) -> bool,
+    ) -> impl Iterator<Item = (usize, usize)> {
         self.runs
             .iter()
             .enumerate()
-            .filter(|(_, run)| run.owner == owner)
+            .rev()
+            .filter(move |(_, run)| of(run.owner))
             .map(|(i, run)| {
                 let end = self
                     .runs
                     .get(i + 1)
                     .map_or(self.items.len(), |next| next.start);
 
-                end.min(at).saturating_sub(run.start)
+                (run.start, end - run.start)
+            })
+    }
+
+    /// How many of the first `at` facts the owners `of` takes recorded.
+    pub(crate) fn count_before(&self, of: impl Fn(Owner) -> bool, at: usize) -> usize {
+        self.runs
+            .iter()
+            .enumerate()
+            .take_while(|(_, run)| run.start < at)
+            .filter(|(_, run)| of(run.owner))
+            .map(|(i, run)| {
+                let end = self
+                    .runs
+                    .get(i + 1)
+                    .map_or(self.items.len(), |next| next.start);
+
+                end.min(at) - run.start
             })
             .sum()
     }
@@ -577,7 +649,7 @@ in_no_file!(
 );
 
 /// The keys of one file, each with its contributions.
-type Keys<K, V> = HashMap<K, Few<(Owner, V)>>;
+type Keys<K, V> = HashMap<K, Owners<V>>;
 
 /// One fact per key and owner, merged by the caller as the owner records the key again. A key
 /// recorded by several owners (a polymorphic body checked once per instance) has one
@@ -612,7 +684,7 @@ impl<K: Keyed, V> Contributions<K, V> {
     pub fn record(&mut self, owner: Owner, key: K, new: V, merge: impl FnOnce(&mut V, V)) {
         match self.by_file.entry(key.file()).or_default().entry(key) {
             Entry::Vacant(at) => {
-                at.insert(Few::One((owner, new)));
+                at.insert(Owners::One((owner, new)));
                 self.len += 1;
 
                 if let Some(file) = key.also() {
@@ -622,8 +694,8 @@ impl<K: Keyed, V> Contributions<K, V> {
             Entry::Occupied(mut at) => {
                 let list = at.get_mut();
 
-                if let Some((_, old)) = list.as_mut_slice().iter_mut().find(|(o, _)| *o == owner) {
-                    merge(old, new);
+                if let Some(i) = list.position(owner) {
+                    merge(&mut list.as_mut_slice()[i].1, new);
                     return;
                 }
 
@@ -679,14 +751,7 @@ impl<K: Keyed, V> Contributions<K, V> {
             let Some(keys) = self.by_file.get_mut(&key.file()) else {
                 continue;
             };
-            let gone = match keys.get_mut(&key) {
-                None => false,
-                Some(Few::One((o, _))) => *o == owner,
-                Some(Few::Many(list)) => {
-                    list.retain(|(o, _)| *o != owner);
-                    list.is_empty()
-                }
-            };
+            let gone = keys.get_mut(&key).is_some_and(|list| list.remove(owner));
 
             if gone {
                 keys.remove(&key);
@@ -732,7 +797,7 @@ impl<K: Keyed, V> Contributions<K, V> {
     ) {
         // Each key that changed: where it goes, `None` when it is dropped.
         let mut moved: HashMap<K, Option<K>> = HashMap::default();
-        let mut each = |cx: &mut C, old: &K, list: &mut Few<(Owner, V)>| {
+        let mut each = |cx: &mut C, old: &K, list: &mut Owners<V>| {
             let mut new = *old;
             let changed = key(cx, &mut new);
 
@@ -832,38 +897,103 @@ impl<K: Keyed, V> Contributions<K, V> {
     }
 }
 
-/// The contributions to one key: nearly always one owner's, kept in place rather than in a
-/// list of its own, which would cost an allocation for each key.
+/// The contributions to one key, one of each owner, in the order the owners began to. Nearly
+/// always there is one owner's, kept in place rather than in a list of its own, which would cost
+/// an allocation for each key.
 #[derive(Debug)]
-enum Few<T> {
-    One(T),
-    Many(Vec<T>),
+enum Owners<V> {
+    One((Owner, V)),
+    Few(Vec<(Owner, V)>),
+    /// A key that more than `LISTED` owners recorded, as a popular declaration's is by the
+    /// bodies that name it. Every record looks for its owner, so reading the list for it would
+    /// cost the square of their number.
+    Many(Box<Indexed<V>>),
 }
 
-impl<T> Few<T> {
-    fn as_slice(&self) -> &[T] {
+/// The most owners a key finds by reading them.
+const LISTED: usize = 16;
+
+#[derive(Debug)]
+struct Indexed<V> {
+    list: Vec<(Owner, V)>,
+    /// Each owner's place in `list`.
+    at: HashMap<Owner, usize>,
+}
+
+impl<V> Owners<V> {
+    fn as_slice(&self) -> &[(Owner, V)] {
         match self {
             Self::One(one) => std::slice::from_ref(one),
-            Self::Many(many) => many,
+            Self::Few(list) => list,
+            Self::Many(many) => &many.list,
         }
     }
 
-    fn as_mut_slice(&mut self) -> &mut [T] {
+    /// The contributions, to change what was contributed: not by whom.
+    fn as_mut_slice(&mut self) -> &mut [(Owner, V)] {
         match self {
             Self::One(one) => std::slice::from_mut(one),
-            Self::Many(many) => many,
+            Self::Few(list) => list,
+            Self::Many(many) => &mut many.list,
         }
     }
 
-    fn push(&mut self, item: T) {
+    /// Where `owner`'s contribution is in `as_slice`.
+    fn position(&self, owner: Owner) -> Option<usize> {
         match self {
-            Self::Many(many) => many.push(item),
+            Self::Many(many) => many.at.get(&owner).copied(),
+            _ => self.as_slice().iter().position(|(o, _)| *o == owner),
+        }
+    }
+
+    /// Adds the contribution of an owner that has none.
+    fn push(&mut self, item: (Owner, V)) {
+        match self {
+            Self::Many(many) => {
+                many.at.insert(item.0, many.list.len());
+                many.list.push(item);
+            }
+            Self::Few(list) => {
+                list.push(item);
+
+                if list.len() > LISTED {
+                    let list = std::mem::take(list);
+                    let at = list.iter().enumerate().map(|(i, (o, _))| (*o, i)).collect();
+
+                    *self = Self::Many(Box::new(Indexed {
+                        list,
+                        at,
+                    }));
+                }
+            }
             Self::One(_) => {
-                let Self::One(first) = std::mem::replace(self, Self::Many(Vec::new())) else {
+                let Self::One(first) = std::mem::replace(self, Self::Few(Vec::new())) else {
                     unreachable!("matched above")
                 };
 
-                *self = Self::Many(vec![first, item]);
+                *self = Self::Few(vec![first, item]);
+            }
+        }
+    }
+
+    /// Takes `owner`'s contribution out; whether none is left.
+    fn remove(&mut self, owner: Owner) -> bool {
+        match self {
+            Self::One((o, _)) => *o == owner,
+            Self::Few(list) => {
+                list.retain(|(o, _)| *o != owner);
+                list.is_empty()
+            }
+            Self::Many(many) => {
+                if let Some(gone) = many.at.remove(&owner) {
+                    many.list.remove(gone);
+
+                    for at in many.at.values_mut().filter(|at| **at > gone) {
+                        *at -= 1;
+                    }
+                }
+
+                many.list.is_empty()
             }
         }
     }
@@ -930,7 +1060,7 @@ impl<T: Keyed> OwnedSet<T> {
             .by_file
             .get(&item.file())
             .and_then(|keys| keys.get(item))
-            .is_some_and(|list| list.as_slice().iter().any(|(o, ())| *o == owner))
+            .is_some_and(|list| list.position(owner).is_some())
     }
 
     /// How many distinct things are noted.
@@ -974,257 +1104,4 @@ impl<T: Keyed> OwnedSet<T> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn body(n: u32) -> Owner {
-        Owner::Body(ProcId(n))
-    }
-
-    impl Located for char {
-        fn location(&self) -> Option<Span> {
-            None
-        }
-    }
-
-    #[test]
-    fn a_log_finds_the_facts_of_a_stretch_of_a_file() {
-        let at = |file, start| Span {
-            file: FileId(file),
-            start,
-            end: start + 1,
-        };
-        let mut log = OwnedLog::default();
-
-        for (owner, span) in [
-            (1, at(0, 10)),
-            (1, at(0, 20)),
-            (1, at(1, 15)),
-            (2, at(0, 50)),
-            (1, at(0, 12)),
-        ] {
-            log.push(body(owner), span);
-        }
-
-        let near = |log: &OwnedLog<Span>, file, within| {
-            log.within(FileId(file), within)
-                .filter(|s| s.file == FileId(file))
-                .map(|s| s.start)
-                .collect::<Vec<_>>()
-        };
-
-        // The stretches that cannot touch the bytes asked about are skipped, and what is left
-        // reads in recording order.
-        assert_eq!(near(&log, 0, 0..25), [10, 20, 12]);
-        assert_eq!(near(&log, 0, 30..40), Vec::<u32>::new());
-        assert_eq!(near(&log, 1, 0..100), [15]);
-        assert_eq!(log.within(FileId(0), 40..60).count(), 1);
-
-        // The stretches either side of a retracted owner join, each keeping its own place.
-        log.retract(body(2));
-        assert_eq!(near(&log, 0, 0..100), [10, 20, 12]);
-        assert_eq!(near(&log, 1, 0..100), [15]);
-
-        // A rewrite of one file's stretches moves them, and leaves the other file's facts be.
-        log.rewrite(
-            &mut (),
-            |(), file| file == Some(FileId(0)),
-            |(), s| {
-                s.file = FileId(1);
-                s.start += 100;
-                s.end += 100;
-            },
-        );
-        assert_eq!(near(&log, 0, 0..1000), Vec::<u32>::new());
-        assert_eq!(near(&log, 1, 0..1000), [110, 120, 15, 112]);
-        assert_eq!(near(&log, 1, 100..120), [110, 120, 112]);
-    }
-
-    /// Facts of ten files, each a few bytes long and recorded by an owner of its own, so the
-    /// log has as many stretches as facts.
-    fn spread_log(count: u32) -> OwnedLog<Span> {
-        let mut log = OwnedLog::default();
-
-        for i in 0..count {
-            let start = (i / 10) * 8;
-
-            log.push(
-                body(i),
-                Span {
-                    file: FileId(i % 10),
-                    start,
-                    end: start + 4,
-                },
-            );
-        }
-
-        log
-    }
-
-    fn touching(log: &OwnedLog<Span>, file: u32, within: Range<u32>) -> Vec<Span> {
-        log.within(FileId(file), within.clone())
-            .filter(|s| s.file == FileId(file) && s.start <= within.end && within.start <= s.end)
-            .copied()
-            .collect()
-    }
-
-    #[test]
-    fn a_long_log_finds_the_facts_at_a_position_by_reading_few() {
-        let log = spread_log(20_000);
-
-        for (file, within) in [(3, 0..0), (3, 7..9), (0, 7_990..8_000), (9, 1_000..1_020)] {
-            let mut visited = 0;
-            let found = log.touching(FileId(file), &within, &mut visited).unwrap();
-            let expected: Vec<usize> = (0..log.len())
-                .filter(|&at| {
-                    let s = log[at];
-
-                    s.file == FileId(file) && s.start <= within.end && within.start <= s.end
-                })
-                .collect();
-
-            assert_eq!(found, expected, "file {file}, {within:?}");
-            // Two thousand facts are in the file: reading all of them would be the scan this avoids.
-            assert!(
-                visited < 64,
-                "{visited} entries read in file {file} at {within:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn a_long_log_follows_the_facts_recorded_and_taken_back_since() {
-        let mut log = spread_log(2_000);
-        let at = |start| Span {
-            file: FileId(1),
-            start,
-            end: start + 1,
-        };
-
-        assert_eq!(touching(&log, 1, 0..3).len(), 1);
-
-        // A fact recorded after the index was made is found with the others, in order.
-        log.push(body(5_000), at(1));
-        log.push(body(5_001), at(2));
-        assert_eq!(touching(&log, 1, 0..3).len(), 3);
-        assert_eq!(touching(&log, 1, 0..3)[1..], [at(1), at(2)]);
-
-        // A fact taken back is gone, and the log goes on finding the rest.
-        log.retract(body(5_000));
-        assert_eq!(touching(&log, 1, 0..3), [log[1], at(2)]);
-
-        // So are the facts of a file rewritten to another place.
-        log.rewrite(
-            &mut (),
-            |(), file| file == Some(FileId(1)),
-            |(), s| {
-                s.start += 1_000_000;
-                s.end += 1_000_000;
-            },
-        );
-        assert_eq!(touching(&log, 1, 0..3), Vec::<Span>::new());
-        assert_eq!(touching(&log, 1, 1_000_000..1_000_003).len(), 2);
-
-        log.truncate(10);
-        assert_eq!(touching(&log, 1, 1_000_000..1_000_003).len(), 1);
-    }
-
-    #[test]
-    fn a_log_reads_in_recording_order_and_gives_an_owners_facts_back() {
-        let mut log = OwnedLog::default();
-
-        log.push(body(1), 'a');
-        log.push(body(1), 'b');
-        log.push(body(2), 'c');
-        log.push(body(1), 'd');
-        log.push(Owner::Top, 'e');
-        assert_eq!(&log[..], ['a', 'b', 'c', 'd', 'e']);
-
-        assert_eq!(log.retract(body(1)), ['a', 'b', 'd']);
-        assert_eq!(&log[..], ['c', 'e']);
-        assert!(!log.has(body(1)));
-
-        // What is recorded after keeps going in order, and truncating drops a tail.
-        log.push(body(1), 'f');
-        log.push(body(1), 'g');
-        assert_eq!(&log[..], ['c', 'e', 'f', 'g']);
-        log.truncate(3);
-        assert_eq!(&log[..], ['c', 'e', 'f']);
-        log.retract(body(1));
-        assert_eq!(&log[..], ['c', 'e']);
-    }
-
-    #[test]
-    fn retracting_an_owner_joins_the_stretches_around_it() {
-        let mut log = OwnedLog::default();
-
-        for (owner, item) in [(2, 'a'), (1, 'b'), (2, 'c'), (1, 'd'), (3, 'e'), (1, 'f')] {
-            log.push(body(owner), item);
-        }
-
-        assert_eq!(log.retract(body(1)), ['b', 'd', 'f']);
-        assert_eq!(&log[..], ['a', 'c', 'e']);
-        assert_eq!(log.of(body(2)).collect::<Vec<_>>(), [&'a', &'c']);
-        assert_eq!(log.count_before(body(2), 2), 2);
-        assert_eq!(log.count_before(body(3), 3), 1);
-
-        // What is recorded next for the last owner joins its stretch.
-        log.push(body(3), 'g');
-        assert_eq!(log.retract(body(3)), ['e', 'g']);
-        assert_eq!(log.retract(body(2)), ['a', 'c']);
-        assert!(log.is_empty());
-    }
-
-    #[test]
-    fn a_set_member_stays_while_any_owner_holds_it() {
-        let mut set: OwnedSet<u32> = OwnedSet::default();
-
-        set.insert(body(1), 5);
-        set.insert(body(2), 5);
-        set.insert(body(2), 6);
-        assert_eq!(set.len(), 2);
-
-        set.retract(body(1));
-        assert!(set.contains(&5) && set.contains(&6));
-        set.retract(body(2));
-        assert!(set.is_empty());
-    }
-
-    #[test]
-    fn removing_one_fact_keeps_the_owners_of_the_rest() {
-        let mut log = OwnedLog::default();
-
-        for (owner, item) in [(1, 'a'), (2, 'b'), (2, 'c'), (1, 'd')] {
-            log.push(body(owner), item);
-        }
-
-        assert_eq!(log.remove(1), 'b');
-        assert_eq!(log.remove(0), 'a');
-        assert_eq!(log.retract(body(2)), vec!['c']);
-        assert_eq!(&*log, &['d']);
-        assert_eq!(log.retract(body(1)), vec!['d']);
-        assert!(log.is_empty());
-    }
-
-    #[test]
-    fn contributions_are_kept_per_owner_and_retracted_whole() {
-        let mut facts: Contributions<u32, u32> = Contributions::default();
-        let add = |old: &mut u32, new: u32| *old += new;
-
-        facts.record(body(1), 7, 10, add);
-        facts.record(body(2), 7, 20, add);
-        facts.record(body(1), 7, 1, add);
-        facts.record(body(2), 8, 5, add);
-        assert_eq!(
-            facts.contributions(&7).copied().collect::<Vec<_>>(),
-            [11, 20]
-        );
-        assert_eq!(facts.len(), 2);
-
-        facts.retract(body(1));
-        assert_eq!(facts.contributions(&7).copied().collect::<Vec<_>>(), [20]);
-        facts.retract(body(2));
-        assert!(facts.is_empty());
-        assert!(!facts.has(body(2)));
-    }
-}
+mod tests;
