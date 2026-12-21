@@ -2,7 +2,8 @@ name: upstream corpus
 # Every enabled case of corpus/upstreams.json, nightly: run cases are interpreted and built
 # natively and must exit 0 and match their `expect`; check and build cases must compile. Linux runs
 # under bwrap with a virtual display for windowed programs, macOS under sandbox-exec (windowed
-# programs are only built). ci.yml runs the smoke checks and the platform-only cases per push.
+# programs are only built). ci.yml runs the smoke checks and the platform-only cases per push. The
+# `format` job formats a copy of every corpus file twice and fails when the second run changes one.
 on:
   schedule:
     - cron: '17 3 * * *'
@@ -17,6 +18,30 @@ env:
   JAIC_STDLIB: ${{ github.workspace }}/stdlib
   CARGO_INCREMENTAL: '0'
 jobs:
+  format:
+    name: jaifmt is idempotent on the corpus
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          native-libs: 'false'
+          font: 'false'
+      - name: Build jaic
+        run: cargo build --release --locked -p jaic-cli
+      - uses: ./.github/actions/upstream-cache
+        with: {job: format}
+      - name: Fetch the corpus
+        run: python3 tools/fetch_upstreams.py
+      - uses: ./.github/actions/upstream-cache
+        if: always()
+        with: {job: format, save: 'true'}
+      - name: Build jaifmt
+        run: target/release/jaic jaifmt/main.jai -O2 -exe target/release/jaifmt
+      - name: Format a copy of the corpus twice
+        run: python3 tools/corpus/check_format_idempotent.py --jaifmt target/release/jaifmt
   sweep:
     name: corpus (${{ matrix.runner }}, shard ${{ matrix.shard }}/4)
     strategy:

@@ -50,6 +50,8 @@ Working entry points are cases, run by the sweep ([testing](testing.md)). Heavy 
 
 `.github/workflows/upstream-corpus.yml` runs every enabled case of `corpus/upstreams.json` each night, on Linux (bwrap, windowed programs under `xvfb-run`) and macOS (`sandbox-exec`, windowed programs only built), in four shards each. Each shard sweeps interpreted, then natively for `run` cases (`--native --mode run`). Run cases must exit 0 and match their `expect`. `$GITHUB_STEP_SUMMARY` counts outcomes per mode and lists failures, and the `--results` files are uploaded as artifacts.
 
+The same workflow's `format` job runs `tools/corpus/check_format_idempotent.py`: it formats a scratch copy of every corpus `.jai` file twice with jaifmt and fails, naming the files, when the second run changes any. It only reads the corpus; nothing is compiled. Run it locally with `python3 tools/corpus/check_format_idempotent.py` (about ten seconds).
+
 ```sh
 python3 tools/differential/jaic_sweep.py --jaic target/release/jaic --shard 1/4 --results out.json upstream
 python3 tools/corpus/sweep_summary.py interpreted=out.json

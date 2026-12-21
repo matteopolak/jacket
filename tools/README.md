@@ -198,6 +198,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `bindings_corpus.py` | Checks Bindings_Generator's struct sizes, alignments and field offsets against clang for pinned C libraries. | - |
+| `check_format_idempotent.py` | Check that jaifmt is idempotent on every Jai file of the upstream corpus. | CI |
 | `corpus_updates.py` | See what changed in the pinned upstream repositories, look at it, and move pins. | CI, tools |
 | `discover_upstreams.py` | List public Jai repositories the upstream corpus does not know yet. | CI, tools |
 | `gen_regex_corpus.py` | Writes `target/regex-differential/differential_cases.jai`: random patterns and texts, with what Rust's | tools |
