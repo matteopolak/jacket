@@ -1,5 +1,5 @@
 Main :: (out: *Out, page: *Page(Content_Guide)) {
-    html(out, "<div class=\"prose guide\">\n{Segments(page.content.segments)}</div>\n{PageNav(page.content.prev, page.content.next)}");
+    html(out, "{Crumbs(page.content.crumbs)}<div class=\"prose guide\">\n{Segments(page.content.segments)}</div>\n{PageNav(page.content.prev, page.content.next)}");
 }
 
 Side :: (out: *Out, page: *Page(Content_Guide)) {

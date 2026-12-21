@@ -120,13 +120,13 @@ class Fixture(unittest.TestCase):
 
 
 class LinkTests(unittest.TestCase):
-    PAGES = {"docs/language/arrays.md": "Spec-Arrays-and-slices", "docs/book/first.md": "Learn-First-look"}
+    PAGES = {"docs/language/arrays.md": "Specification-Arrays-and-slices", "docs/book/first.md": "Learn-First-look"}
 
     def rewrite(self, text, source="docs/book/first.md"):
         return rewrite_links(text, source, self.PAGES, lambda path: path.endswith("examples"))
 
     def test_doc_links_become_page_links_with_their_fragment(self):
-        self.assertEqual(self.rewrite("[a](../language/arrays.md#x) [b](first.md)"), "[a](Spec-Arrays-and-slices#x) [b](Learn-First-look)")
+        self.assertEqual(self.rewrite("[a](../language/arrays.md#x) [b](first.md)"), "[a](Specification-Arrays-and-slices#x) [b](Learn-First-look)")
 
     def test_other_repository_files_go_to_github(self):
         out = self.rewrite("[s](../../crates/x/lib.rs#L3) [e](../examples/) [t](../tools/a.md)")
@@ -167,8 +167,8 @@ class FenceTests(unittest.TestCase):
 
 class TextTests(unittest.TestCase):
     def test_page_names(self):
-        self.assertEqual(page_name("Spec", "Arrays and slices"), "Spec-Arrays-and-slices")
-        self.assertEqual(page_name("Spec", "`#modify`"), "Spec-modify")
+        self.assertEqual(page_name("Specification", "Arrays and slices"), "Specification-Arrays-and-slices")
+        self.assertEqual(page_name("Specification", "`#modify`"), "Specification-modify")
         self.assertEqual(page_name("Stdlib", "Extensions/Json"), "Stdlib-Extensions-Json")
 
     def test_first_sentence(self):
@@ -181,44 +181,47 @@ class PageTests(Fixture):
 
         self.assertEqual([p.name for p in site.section("Learn")], ["Learn", "Learn-First-look", "Learn-Second"])
         self.assertEqual(
-            [p.name for p in site.section("Spec")],
-            ["Spec", "Spec-Keyword-index", "Spec-Directive-index", "Spec-Operator-index", "Spec-Symbol-index", "Spec-Arrays-and-slices", "Spec-Strings"],
+            [p.name for p in site.section("Specification")],
+            ["Specification", "Specification-Keyword-index", "Specification-Directive-index", "Specification-Operator-index", "Specification-Symbol-index", "Specification-Arrays-and-slices", "Specification-Strings"],
         )
         self.assertEqual([p.name for p in site.section("Standard library")], ["Stdlib-Basic", "Stdlib-Extensions-Json", "Standard-library"])
         self.assertEqual([p.name for p in site.section("Tools")], ["Tools-Features", "Tools-jacket", "Tools"])
 
     def test_a_spec_page_has_numbered_references_and_no_raw_citations(self):
-        page = self.build().pages["Spec-Arrays-and-slices"].text
+        page = self.build().pages["Specification-Arrays-and-slices"].text
 
         self.assertIn("An array has a count.<sup>[\\[1\\]](#ref-1)</sup><sup>[\\[2\\]](#ref-2)</sup>", page)
         self.assertIn("## References\n\n1. <a id=\"ref-1\"></a>[Color animation editor (2019), at 0:27:46](https://www.youtube.com/watch?v=VIDEO&t=1666s)", page)
         self.assertIn("2. <a id=\"ref-2\"></a>[tsoding/markut, src/main.jai:40](https://github.com/tsoding/markut/blob/abc123/src/main.jai#L40)", page)
         self.assertNotIn("[@", page)
-        self.assertIn("[strings](Spec-Strings)", page)
+        self.assertIn("[strings](Specification-Strings)", page)
         self.assertIn("[tools](Tools-jacket#run)", page)
         self.assertNotIn("# Arrays and slices", page)
 
     def test_a_spec_page_has_a_breadcrumb_and_see_also_from_its_group(self):
-        page = self.build().pages["Spec-Strings"].text
+        page = self.build().pages["Specification-Strings"].text
 
-        self.assertIn("[Spec](Spec) \u203a [Data](Spec#data) \u203a Strings", page)
-        self.assertIn("## See also\n\n- [Arrays and slices](Spec-Arrays-and-slices)\n- [Keyword index](Spec-Keyword-index)", page)
+        self.assertTrue(page.startswith("[Specification](Specification) \u203a [Data](Specification#data) \u203a Strings\n\n"))
+        keywords = self.build().pages["Specification-Keyword-index"].text
+        self.assertTrue(keywords.startswith("[Specification](Specification) \u203a Keyword index\n\n"))
+        self.assertNotIn("\u203a", self.build().pages["Specification"].text)
+        self.assertIn("## See also\n\n- [Arrays and slices](Specification-Arrays-and-slices)\n- [Keyword index](Specification-Keyword-index)", page)
 
     def test_the_first_mention_of_a_keyword_in_a_section_links_to_where_it_is_defined(self):
-        page = self.build().pages["Spec-Strings"].text
+        page = self.build().pages["Specification-Strings"].text
 
-        self.assertIn("A string is freed with [`defer`](Spec-Arrays-and-slices#cleanup) or by hand. Then `defer` again.", page)
+        self.assertIn("A string is freed with [`defer`](Specification-Arrays-and-slices#cleanup) or by hand. Then `defer` again.", page)
 
     def test_the_keyword_index_links_each_entry_with_its_first_sentence(self):
-        page = self.build().pages["Spec-Keyword-index"].text
+        page = self.build().pages["Specification-Keyword-index"].text
 
-        self.assertIn("| [`defer`](Spec-Arrays-and-slices#cleanup) | A resizable array is freed with `defer`. | [Arrays and slices: Cleanup](Spec-Arrays-and-slices#cleanup) |", page)
+        self.assertIn("| [`defer`](Specification-Arrays-and-slices#cleanup) | A resizable array is freed with `defer`. | [Arrays and slices: Cleanup](Specification-Arrays-and-slices#cleanup) |", page)
 
     def test_the_contents_groups_the_topics(self):
-        page = self.build().pages["Spec"].text
+        page = self.build().pages["Specification"].text
 
-        self.assertIn("## Data\n\n- [Arrays and slices](Spec-Arrays-and-slices): An array has a count.", page)
-        self.assertIn("- [Keyword index](Spec-Keyword-index): ", page)
+        self.assertIn("## Data\n\n- [Arrays and slices](Specification-Arrays-and-slices): An array has a count.", page)
+        self.assertIn("- [Keyword index](Specification-Keyword-index): ", page)
 
     def test_the_spec_is_not_built_from_pages_that_disagree_with_its_index(self):
         (self.root / "docs/language/lonely.md").write_text("# Lonely\n\nNo group.\n", encoding="utf-8")
@@ -289,13 +292,13 @@ class PageTests(Fixture):
 class SidebarTests(Fixture):
     def test_sections_come_in_order_with_the_library_grouped_by_the_docs_site(self):
         sidebar = self.build().pages["_Sidebar"].text
-        order = [sidebar.index(mark) for mark in ("[Home](Home)", "### [Learn](Learn)", "### [Spec](Spec)", "### [Tools](Tools)", "### [Standard library](Standard-library)")]
+        order = [sidebar.index(mark) for mark in ("[Home](Home)", "### [Learn](Learn)", "### [Specification](Specification)", "### [Tools](Tools)", "### [Standard library](Standard-library)")]
 
         self.assertEqual(order, sorted(order))
         self.assertLess(sidebar.index("[First look](Learn-First-look)"), sidebar.index("[Second](Learn-Second)"))
         self.assertIn("<summary>Data</summary>", sidebar)
-        self.assertLess(sidebar.index("[Arrays and slices](Spec-Arrays-and-slices)"), sidebar.index("[Strings](Spec-Strings)"))
-        self.assertLess(sidebar.index("[Keyword index](Spec-Keyword-index)"), sidebar.index("[Arrays and slices](Spec-Arrays-and-slices)"))
+        self.assertLess(sidebar.index("[Arrays and slices](Specification-Arrays-and-slices)"), sidebar.index("[Strings](Specification-Strings)"))
+        self.assertLess(sidebar.index("[Keyword index](Specification-Keyword-index)"), sidebar.index("[Arrays and slices](Specification-Arrays-and-slices)"))
         self.assertIn("[Benchmarks](Benchmarks)", sidebar)
         self.assertIn("[Scheduled checks](Scheduled-checks)", sidebar)
         self.assertIn("**Standard library**\n\n<details>\n<summary>Core (1)</summary>\n\n- [Basic](Stdlib-Basic)\n\n</details>", sidebar)

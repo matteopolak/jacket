@@ -13,7 +13,7 @@ use super::super::semantic::Checked;
 use super::super::site::Site;
 use super::super::{console, example, highlight};
 use super::{
-    Content, DocSegment, GroupPart, Link, NavCategory, NavGroup, NavLink, Outline, PageHead,
+    Content, Crumb, DocSegment, GroupPart, Link, NavCategory, NavGroup, NavLink, Outline, PageHead,
     PageView, Sidebar,
 };
 use crate::markup::escape;
@@ -65,6 +65,10 @@ struct Page {
     path: String,
     /// The sidebar heading it is under.
     heading: String,
+    /// The places above it in the navigation, outermost first: each a name and the page or the
+    /// anchor it opens, or none when nothing stands for it. A page at the top has none, and so
+    /// no breadcrumb.
+    trail: Vec<(String, Option<String>)>,
     /// The coloured HTML of its `console` blocks, by their text.
     consoles: Consoles,
     /// What it belongs to: a book's pages have the book's sidebar and editors.
@@ -157,6 +161,25 @@ struct Own {
     order: Vec<(String, Link)>,
 }
 
+/// The breadcrumb of `page`: its places in the navigation, then itself. A page at the top of the
+/// navigation has none.
+fn crumbs(page: &Page) -> Vec<Crumb> {
+    if page.trail.is_empty() {
+        return Vec::new();
+    }
+
+    page.trail
+        .iter()
+        .map(|(label, href)| (label.clone(), href.clone()))
+        .chain([(page.name.clone(), None)])
+        .map(|(label, href)| Crumb {
+            label,
+            href,
+            mono: false,
+        })
+        .collect()
+}
+
 /// The pages before and after the one written at `path` in `order`, if it is there.
 fn neighbours(order: &[(String, Link)], path: &str) -> (Option<Link>, Option<Link>) {
     let Some(at) = order.iter().position(|(p, _)| p == path) else {
@@ -173,7 +196,7 @@ fn neighbours(order: &[(String, Link)], path: &str) -> (Option<Link>, Option<Lin
 const BOOK_NAME: &str = "Learn";
 
 /// The spec's heading and folder when `[doc.spec]` names none.
-const SPEC_NAME: &str = "Spec";
+const SPEC_NAME: &str = "Specification";
 
 /// The chapters a book's contents file lists, in order, under the `##` heading they follow:
 /// `(part, label, file)`, `file` relative to the contents file. A chapter is the first link to a
@@ -413,6 +436,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
             repo,
             path: HOME.into(),
             heading: String::new(),
+            trail: Vec::new(),
             consoles,
             kind: Kind::Plain,
             programs: Programs::default(),
@@ -439,6 +463,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
                 repo,
                 path: format!("{folder}.html"),
                 heading: site.pages_title.clone(),
+                trail: vec![(site.pages_title.clone(), None)],
                 consoles,
                 kind: Kind::Plain,
                 programs: Programs::default(),
@@ -496,6 +521,14 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
                 out.anchors
                     .insert((repo.clone(), id.clone()), site.href(&page));
                 let lead = first_paragraph(body);
+                let mut trail = vec![(section.name.clone(), Some(overview.clone()))];
+
+                if !g.name.is_empty() {
+                    trail.push((
+                        g.name.clone(),
+                        Some(format!("{overview}#{}", markdown::slug(&g.name))),
+                    ));
+                }
 
                 summary.push_str(&format!("- [{name}](#{id})"));
 
@@ -511,6 +544,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
                     repo: repo.clone(),
                     path: format!("{page}.html"),
                     heading: section.name.clone(),
+                    trail,
                     consoles: consoles.clone(),
                     kind: Kind::Plain,
                     programs: Programs::default(),
@@ -535,6 +569,7 @@ pub(crate) fn collect(site: &Site, dir: &Path, prefix: &str, doc: &Doc) -> Resul
             repo,
             path: format!("{folder}.html"),
             heading: section.name.clone(),
+            trail: Vec::new(),
             consoles,
             kind: Kind::Plain,
             programs: Programs::default(),
@@ -573,7 +608,7 @@ fn collect_book(
     let (md, consoles) = read(dir, &book.file).map_err(|e| {
         if kind == Kind::Spec {
             format!(
-                "{table}: {e}; the spec's pages are generated, see docs/tools/jacket-doc.md#spec"
+                "{table}: {e}; the specification's pages are generated, see docs/tools/jacket-doc.md#specification"
             )
         } else {
             e
@@ -651,6 +686,14 @@ fn collect_book(
             repo: chapter_repo,
             path: format!("{page}.html"),
             heading: name.clone(),
+            trail: std::iter::once((name.clone(), Some(contents.clone())))
+                .chain((!part.is_empty()).then(|| {
+                    (
+                        part.clone(),
+                        Some(format!("{contents}#{}", markdown::slug(&part))),
+                    )
+                }))
+                .collect(),
             consoles: chapter_consoles,
             kind,
             programs,
@@ -663,6 +706,7 @@ fn collect_book(
         repo,
         path: format!("{folder}.html"),
         heading: name.clone(),
+        trail: Vec::new(),
         consoles,
         kind,
         programs: Programs::default(),
@@ -1213,6 +1257,7 @@ impl Guides {
                     },
                     outline: outline(&page.md),
                     content: Content::Guide {
+                        crumbs: crumbs(page),
                         segments: segments(&segs, &page.consoles, Some(&editors)),
                         prev,
                         next,

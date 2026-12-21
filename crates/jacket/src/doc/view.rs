@@ -165,6 +165,8 @@ pub(super) enum Content {
         see_also: Vec<Link>,
     },
     Guide {
+        /// Where the page is in its section, outermost first; empty at the top of one.
+        crumbs: Vec<Crumb>,
         segments: Vec<DocSegment>,
         /// The book pages before and after this one; both are empty off the book.
         prev: Option<Link>,

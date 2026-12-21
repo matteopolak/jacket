@@ -872,6 +872,6 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "doc.spec",
         "name",
-        "The header link, sidebar heading and folder of the spec. Default `Spec`.",
+        "The header link, sidebar heading and folder of the specification. Default `Specification`.",
     ),
 ];

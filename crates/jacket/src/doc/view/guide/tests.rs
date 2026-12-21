@@ -92,6 +92,7 @@ fn page(md: &str) -> Page {
         repo: "page.md".into(),
         path: "p.html".into(),
         heading: String::new(),
+        trail: Vec::new(),
         consoles: super::Consoles::default(),
         kind: Kind::Book,
         programs: Programs::default(),
@@ -206,4 +207,22 @@ fn entry_headings_move_up_two_levels() {
         promote("#### Options\n##### Deep\n```\n#### kept\n```\n## Kept\n"),
         "## Options\n### Deep\n```\n#### kept\n```\n## Kept\n"
     );
+}
+
+#[test]
+fn a_page_with_a_trail_ends_its_breadcrumb_with_itself_unlinked_and_one_without_has_none() {
+    let mut p = page("# p\n");
+
+    assert!(super::crumbs(&p).is_empty());
+
+    p.trail = vec![
+        ("Spec".into(), Some("/spec".into())),
+        ("Core".into(), Some("/spec#core".into())),
+    ];
+    let crumbs = super::crumbs(&p);
+    let labels: Vec<_> = crumbs.iter().map(|c| c.label.as_str()).collect();
+    let hrefs: Vec<_> = crumbs.iter().map(|c| c.href.as_deref()).collect();
+
+    assert_eq!(labels, ["Spec", "Core", "p"]);
+    assert_eq!(hrefs, [Some("/spec"), Some("/spec#core"), None]);
 }

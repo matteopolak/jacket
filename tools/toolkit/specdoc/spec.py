@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from toolkit.specdoc.citations import CITATION, Catalogue, CitationError, number_citations, reference_item
-from toolkit.specdoc.markdown import CODE_SPAN, HEADING, Heading, anchor, fenced_lines, first_paragraph, first_sentence, headings, map_prose
+from toolkit.specdoc.markdown import CODE_SPAN, HEADING, Heading, fenced_lines, first_paragraph, first_sentence, headings, map_prose
 
 REPO_URL = "https://github.com/matteopolak/jacket"
 LANGUAGE_DIR = "docs/language"
@@ -260,9 +260,6 @@ class Spec:
             text = leave_folder(text)
         text, references = number_citations(text, self.catalogue, f"{LANGUAGE_DIR}/{page.stem}.md", how.mark)
         lines = text.rstrip("\n").split("\n")
-        at = after_intro(lines)
-        crumbs = f"[Spec](README.md) › [{group.title}](README.md#{anchor(group.title)}) › {page.title}"
-        lines[at:at] = ["", crumbs]
         lines += ["", "## See also", ""]
         lines += [f"- [{self.pages[s].title}]({s}.md)" for s in group.pages if s != page.stem]
         lines += [f"- [{title}]({stem}.md)" for stem, title, _ in INDEXES.values()]
@@ -329,7 +326,7 @@ class Spec:
             "symbols": {"": self.symbols},
         }
         for kind, (stem, title, summary) in INDEXES.items():
-            out = [f"# {title}", "", summary, "", f"[Spec](README.md) › {title}"]
+            out = [f"# {title}", "", summary]
             for group, table in tables[kind].items():
                 out += ["", f"## {group}"] if group else []
                 out += ["", f"| {LABELS[kind]} | Summary | Defined in |", "| --- | --- | --- |"]
@@ -403,19 +400,6 @@ def mentions(lines: list[str], term: str, heading: str) -> bool:
         elif word and pattern.search(CITATION.sub("", line)):
             return True
     return False
-
-
-def after_intro(lines: list[str]) -> int:
-    """The index of the line after the first paragraph that follows the title."""
-    at = 0
-    while at < len(lines) and not lines[at].startswith("# "):
-        at += 1
-    at += 1
-    while at < len(lines) and not lines[at].strip():
-        at += 1
-    while at < len(lines) and lines[at].strip():
-        at += 1
-    return at
 
 
 def leave_folder(text: str) -> str:

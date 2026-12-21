@@ -619,3 +619,24 @@ a_book_page_links_to_the_pages_beside_it :: () {
     content.prev = prev;
     content.next = next;
 } @test
+
+a_page_with_a_place_in_its_section_shows_a_breadcrumb_above_the_title :: () {
+    site := fixture(Site_View, "site");
+    view := fixture(Page_View, "guide");
+    defer {
+        free_json(*site);
+        free_json(*view);
+    }
+    page := render(*site, *view);
+    defer free(page);
+    expect(contains(page, "<nav class=\"crumbs\" aria-label=\"Breadcrumb\"><ol><li><a href=\"/learn\">Learn</a></li><li><a href=\"/learn#basics\">Basics</a></li><li><span aria-current=\"page\">Procedures</span></li></ol></nav>"));
+
+    // A page at the top of its section has none.
+    content := get_pointer(*view.content, Content_Guide);
+    crumbs := content.crumbs;
+    content.crumbs.count = 0;
+    top := render(*site, *view);
+    defer free(top);
+    expect(!contains(top, "Breadcrumb"));
+    content.crumbs = crumbs;
+} @test

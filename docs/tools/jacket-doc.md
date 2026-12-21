@@ -140,25 +140,29 @@ Book pages show the book's sidebar (Contents, then one open group per part) inst
 
 Each book page ends with plain text links (no box or background) to the page before and after it. They are labelled with those pages' titles and follow sidebar order: Contents, then the chapters as the contents file lists them. Contents has no previous link, and the last chapter has no next link. Other pages have none.
 
-### Spec
+### Specification
 
-`[doc.spec]` adds a second header link, after the book's, to a spec: a contents file and its pages, made like a book's and written under their own folder. It takes the same `file` and `name` (default `Spec`).
+`[doc.spec]` adds a second header link, after the book's, to the specification: a contents file and its pages, made like a book's and written under their own folder. It takes the same `file` and `name` (default `Specification`).
 
 ```toml
 [doc.spec]
 file = "target/spec/README.md"   # the contents page, relative to jacket.toml
-name = "Spec"                    # header link, sidebar heading and folder; default: Spec
+name = "Specification"           # header link, sidebar heading and folder; default: Specification
 ```
 
-The contents file lists the pages as a book's does: the first link to a local `.md` file on a list line is a page, and the `##` heading above it its part. A spec differs from a book in three ways:
+The contents file lists the pages as a book's does: the first link to a local `.md` file on a list line is a page, and the `##` heading above it its part. The specification differs from a book in three ways:
 
 - Its sidebar groups are folded, and only the group of the page shown is open, so the sidebar stays as short as the list of parts.
-- A Jai block is an editor only when its fence says `editor`, so the fragments a spec shows are plain highlighted code and are never run.
+- A Jai block is an editor only when its fence says `editor`, so the fragments the specification shows are plain highlighted code and are never run.
 - A repeated heading gets `-1`, `-2` after its anchor, as on GitHub, so every heading of a page has its own link.
 
 A numbered reference is written `[\[1\]](#ref-1)` in the text and `1. {#ref-1} [source](url)` in the list at the page's end. `{#id}` at the start of an item is an anchor for `#id` links, and the site draws the number small and raised.
 
-The repository's spec is written from `docs/language` before the site is built, because the pages are generated: `python3 tools/spec/build.py --out target/spec` (see spec pages). `jacket doc` stops with that pointer when the contents file is missing.
+The repository's specification is written from `docs/language` before the site is built, because the pages are generated: `python3 tools/spec/build.py --out target/spec` (see spec pages). `jacket doc` stops with that pointer when the contents file is missing.
+
+### Breadcrumbs
+
+Every page below the top of a section, a book or the specification shows its place above its title: the section, the part or group it is listed under, then the page, as `Specification › Basics › defer`. The section and the part link to the contents page and to the part's heading on it; the page itself is not a link. API pages start with the `breadcrumb` name and go on with the module path and the item. A contents page, an overview and the front page have none. The site builds the trail from the sidebar, so a guide never writes it.
 
 ### Special blocks in guides
 

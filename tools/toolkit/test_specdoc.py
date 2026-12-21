@@ -180,10 +180,11 @@ class SpecTests(unittest.TestCase):
         self.assertIn("Also [`defer`](defer.md#syntax) and `defer`.", files["using.md"])
         self.assertNotIn("[`using`](using.md#forms)", files["using.md"])
 
-    def test_a_topic_has_a_breadcrumb_after_its_first_paragraph_and_see_also_and_references(self):
+    def test_a_topic_has_see_also_and_references_and_no_breadcrumb(self):
         page = self.spec().render("site")["defer.md"]
 
-        self.assertIn("runs later.[\\[1\\]](#ref-1)\n\n[Spec](README.md) › [Core](README.md#core) › defer\n\n## Syntax", page)
+        self.assertIn("runs later.[\\[1\\]](#ref-1)\n\n## Syntax", page)
+        self.assertNotIn("›", page)
         self.assertIn("## See also\n\n- [using](using.md)\n- [Keyword index](index-keywords.md)", page)
         self.assertIn("## References\n\n1. {#ref-1} [Jai primer](https://news.ycombinator.com/item?id=1)", page)
 

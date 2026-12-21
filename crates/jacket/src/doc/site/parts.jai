@@ -75,9 +75,11 @@ Source :: (out: *Out, url: *string) {
     html(out, "{if url}<span class=\"spacer\"></span><a class=\"muted\" href=\"{esc(url.*)}\">Source</a>{end}");
 }
 
+// The page's place in the navigation, above its title. The last crumb is the page itself.
 Crumbs :: (out: *Out, crumbs: [] Crumb) {
     html(out, #string HTML
-<nav class="crumbs" aria-label="Breadcrumb">{for c, n: crumbs}{if n > 0} / {end}{if c.href}<a href="{esc(c.href.*)}">{esc(c.label)}</a>{else}<span{if c.mono} class="mono"{end}>{esc(c.label)}</span>{end}{end}</nav>
+{if crumbs.count}<nav class="crumbs" aria-label="Breadcrumb"><ol>{for c, n: crumbs}<li>{if c.href}<a href="{esc(c.href.*)}">{esc(c.label)}</a>{else}<span{if c.mono} class="mono"{end}{if n + 1 == crumbs.count} aria-current="page"{end}>{esc(c.label)}</span>{end}</li>{end}</ol></nav>
+{end}
 HTML
     );
 }

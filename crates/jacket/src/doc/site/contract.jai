@@ -166,6 +166,7 @@ Variant_View :: struct {
 }
 
 Content_Guide :: struct {
+    crumbs: [] Crumb;
     segments: [] Doc_Segment; @json(tag=kind,tags=html,example,code,group,compare)
     prev: *Link;
     next: *Link;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn the repository's docs into the pages of the GitHub wiki, mechanically (tools/wiki/sync.py).
 
-Four sections: Learn (docs/book), the spec (docs/language grouped, with indexes and numbered references), the tools
+Four sections: Learn (docs/book), the specification (docs/language grouped, with indexes and numbered references), the tools
 (the user guides in TOOL_GROUPS) and the standard library (one page per module, from `jaic -doc_model`). Nobody
 edits a wiki page: fix the doc it comes from.
 
@@ -181,14 +181,14 @@ TOOL_GROUPS: list[tuple[str, list[Guide]]] = [
 
 BOOK_FILE = "docs/book/README.md"
 BOOK_LINK = re.compile(r"^\s*\d+\.\s+\[(?P<title>[^\]]+)\]\((?P<path>[^)#]+\.md)\)")
-SPEC = "Spec"
+SPEC = "Specification"
 SPEC_INDEXES = "Indexes"
 
 
 @dataclass
 class Page:
     name: str
-    section: str  # Home, Learn, Spec, Tools, Standard library
+    section: str  # Home, Learn, Specification, Tools, Standard library
     label: str  # the sidebar text
     text: str
     group: str = ""  # a sub-heading of the section in the sidebar and its index page
@@ -357,7 +357,7 @@ def build(root: Path, models: dict[str, dict] | None = None, jaic: Path | None =
 
 
 def add_spec(site: Site, docs: Docs, spec: Spec, files: dict[str, str]) -> None:
-    """The Spec section: its contents page, its indexes and its topics, each under its group of the contents page."""
+    """The Specification section: its contents page, its indexes and its topics, each under its group of the contents page, each with a breadcrumb line."""
     group_of = {f"{stem}.md": group.title for group in spec.groups for stem in group.pages}
     for name, text in files.items():
         path = f"{LANGUAGE_DIR}/{name}"
@@ -370,7 +370,17 @@ def add_spec(site: Site, docs: Docs, spec: Spec, files: dict[str, str]) -> None:
         else:
             note = f"Generated from the pages of [`{LANGUAGE_DIR}/`]({REPO_URL}/tree/main/{LANGUAGE_DIR}) and `tools/spec/index.toml`."
         text = drop_title(text).strip("\n") + f"\n\n---\n\n{note}\n"
+        if name != "README.md":
+            text = f"{spec_crumbs(label, group_of.get(name))}\n\n{text}"
         site.add(Page(docs.names[path], SPEC, label, text, group_of.get(name, "" if name == "README.md" else SPEC_INDEXES)))
+
+
+def spec_crumbs(label: str, group: str | None) -> str:
+    """The line above a Specification page: `Specification › Group › Page`, the root and the group linking to the contents page."""
+    trail = [f"[{SPEC}]({SPEC})"]
+    if group:
+        trail.append(f"[{group}]({SPEC}#{anchor(group)})")
+    return " \u203a ".join([*trail, label])
 
 
 def section_pages(docs: Docs, item: Guide) -> tuple[str, list[tuple[str, str, str]]]:

@@ -406,10 +406,6 @@ body > .wrap {
   margin: 0 auto;
 }
 
-.crumbs a {
-  color: var(--muted);
-}
-
 /* Module and item titles share one line height, so the chips below sit at the same place. */
 h1 {
   margin: 0;
@@ -1376,8 +1372,34 @@ main {
 /* Page furniture */
 .crumbs {
   font-size: 13px;
+  line-height: 20px;
   color: var(--muted);
   margin-bottom: 10px;
+}
+
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crumbs li + li::before {
+  content: "\203A";
+  margin: 0 8px;
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.crumbs a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.crumbs a:hover,
+.crumbs a:focus-visible {
+  color: var(--fg);
 }
 
 .titlebar {
