@@ -2,7 +2,7 @@
 """Build the third-party C libraries the stdlib binds (stb_image, ...) from pinned sources.
 
 Output: target/native-libs/<os>-<arch>/ (see tools/repo_output.py), which `jaic` searches for `#system_library` /
-`#library` names (see tools/native_libs/build_native_libs.py): lib<name>.a and lib<name>.<dylib|so> on macOS
+`#library` names: lib<name>.a and lib<name>.<dylib|so> on macOS
 and Linux, <name>.lib and <name>.dll on Windows (built with Clang for the MSVC toolchain).
 `--platform windows-<cpu>-mingw` cross-builds lib<name>.a for `jaic -os windows` (MinGW-w64
 or llvm-mingw on the build host; `jaic` links from that folder for a MinGW target).
@@ -10,7 +10,7 @@ or llvm-mingw on the build host; `jaic` links from that folder for a MinGW targe
 `--platform wasm-<wasm32|wasm64>` with the pinned Clang, for the libraries whose manifest entry has
 a `wasm` section.
 
-The stdlib binds libraries that no system ships: stb, pl_mpeg, lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc and a few of our own. `tools/native_libs/build_native_libs.py` builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`. SDL3 needs CMake 3.24 or newer (its consumer check uses `$<LINK_LIBRARY:...>`); the build stops before it starts, naming the CMake it found, when the one on `PATH` is older, as on Ubuntu 22.04.
+The stdlib binds libraries that no system ships: stb, pl_mpeg, lz4, meshoptimizer, FreeType, HarfBuzz, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc and a few of our own. This script builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`. SDL3 needs CMake 3.24 or newer (its consumer check uses `$<LINK_LIBRARY:...>`); the build stops before it starts, naming the CMake it found, when the one on `PATH` is older, as on Ubuntu 22.04.
 
 The pins and build recipes of the libraries are in `tools/bindings/sources.json`, the one file that pins every upstream source. The generated bindings read the headers of these libraries too, so each library's source is listed there with the other header sources, and `tools/bindings/sources.py update` moves a pin as it moves any other. Scripts read the file through `tools/toolkit/upstream.py`.
 
@@ -20,7 +20,7 @@ The pins and build recipes of the libraries are in `tools/bindings/sources.json`
 python3 tools/native_libs/build_native_libs.py                  # all
 python3 tools/native_libs/build_native_libs.py stb_image        # one
 python3 tools/native_libs/build_native_libs.py --platform windows-arm64
-python3 tools/native_libs/build_native_libs.py --missing        # only what is not built yet
+python3 tools/native_libs/build_native_libs.py --missing        # only what is missing from the output folder
 python3 tools/native_libs/build_native_libs.py mbedtls --platform linux-s390x
 ```
 Building needs `cc`, `c++` and `ar` on macOS and Linux, and `clang`, `llvm-lib` and `llvm-nm` on Windows. The first build needs network access.
@@ -29,7 +29,7 @@ Building needs `cc`, `c++` and `ar` on macOS and Linux, and `clang`, `llvm-lib` 
 
 Every checkout has its own `target/native-libs/<os>-<arch>/`, which `jaic` links from. Each finished library is also kept once in the main checkout's `target/native-libs-store/<os>-<arch>/<library>/<key>/`, where the key hashes everything the library is built from (its manifest entry, pinned sources, local sources and build scripts). The checkout's folder holds hard links into the store. Checkouts at different revisions therefore build side by side without overwriting one another, and a revision built once is reused by every checkout. Downloaded sources are shared in the main checkout's `target/native-libs/sources/`.
 
-After switching revisions, run `build_native_libs.py --missing`: it relinks a library from the store when a build for these sources exists and builds it otherwise. Downloaded libraries (wgpu-native) are completed the same way: the pinned release is downloaded once into the store, keyed by its pin, and hard-linked into each checkout. The final `checked: all N files` count includes them. `dev.py setup`, the stdlib runner and the upstream smoke do the same, and the pre-push check names this command when a library is absent. `jaic` itself does not check.
+After switching revisions, run `build_native_libs.py --missing`: it relinks a library from the store when a build for these sources exists and builds it otherwise. Downloaded libraries (wgpu-native) are completed the same way: the pinned release is downloaded once into the store, keyed by its pin, and hard-linked into each checkout. The final `checked: all N files` count includes them. `dev.py build` runs it with `--missing`, and the pre-push check names this command when a library is absent. `jaic` itself does not check.
 
 ## Where jaic looks
 
@@ -41,7 +41,7 @@ The stb libraries in `target/production-bindings/native` (built by `tools/bindin
 
 ## Not built here
 
-Some libraries are the OS's or the user's to install, so they are not shipped: SDL2 on most platforms, libcurl, Vulkan, GL/EGL, Metal and Apple frameworks, X11, ALSA and Windows system libraries. wgpu-native is downloaded, not built (`tools/bindings/fetch_wgpu_native.py`, see WebGPU).
+Some libraries are the OS's or the user's to install, so they are not shipped: SDL2 on most platforms, libcurl, Vulkan, GL/EGL, Metal and Apple frameworks, X11, ALSA and Windows system libraries. wgpu-native is downloaded, not built (`tools/bindings/fetch_wgpu_native.py`).
 
 One source is used by tests only and is never built or shipped: the `meow_hash` header that `stdlib/meow_hash/tests/native/c-check.cpp` includes. Fetch it before the portable check (`build_portable.py meow --verify-native`):
 

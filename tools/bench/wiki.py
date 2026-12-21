@@ -30,7 +30,7 @@ platform pushed first. It needs write access (a token in the environment, sent a
 credentials; `--wiki-url` publishes elsewhere). If the clone says the repository is not found, create the first wiki page in
 the web UI. The wiki is also written by `tools/ci/scheduled_report.py` (`Scheduled-checks.md`) and `tools/wiki/sync.py`;
 none touches another's pages. `render` writes the page alone: a hardware table with a column per platform, a table of
-the programs, and one table per statistic with the best value of each row in bold. The same files give the same page.
+the programs, and one table per statistic with the best value of each row in bold when more than one platform has one. The same files give the same page.
 Exit status: 0 done (or nothing to change), 1 the recording had failed workloads, 2 the wiki could not be updated.
 """
 from __future__ import annotations

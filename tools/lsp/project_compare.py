@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Whole-project language-server check against `jaic -check` (tools/lsp/compare.py).
+"""Whole-project language-server check against `jaic -check` (tools/lsp/project_compare.py).
 
 Opens each project the way an editor does (workspace folder, entry, every `.jai` file the program
 loads), collects the error diagnostics the server gives for every file, and compares them with the

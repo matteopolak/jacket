@@ -8,9 +8,9 @@ moves, clicks, drags, wheel turns, keys, text, resizes and focus changes through
 queue (SendInput on Windows, CGEvent on macOS, XTest on X11), then closes the window the way a user does.
 A run fails on a crash or a non-zero exit, a window that stops answering, an error on standard error,
 a window that will not close, or a program that exits before the plan ends. The same `--seed` replays the
-same plan. See tools/gui_smoke/gui_smoke.py.
+same plan.
 
-`tools/gui_smoke/gui_smoke.py` builds each example that opens a window, starts it, and sends it the operating system's own input: pointer moves, clicks, drags, wheel turns, keys, text, resizes, focus changes and a close. A program sees the messages a person would cause (`WM_NCHITTEST`, `WM_SETCURSOR`, `WM_MOUSEMOVE`, `WM_CHAR` on Windows), so code that no test reaches with synthetic events runs.
+This script builds each example that opens a window, starts it, and sends it the operating system's own input: pointer moves, clicks, drags, wheel turns, keys, text, resizes, focus changes and a close. A program sees the messages a person would cause (`WM_NCHITTEST`, `WM_SETCURSOR`, `WM_MOUSEMOVE`, `WM_CHAR` on Windows), so code that no test reaches with synthetic events runs.
 
 ```sh
 python3 tools/gui_smoke/gui_smoke.py --jaic target/release/jaic                   # every example for this OS
@@ -54,15 +54,15 @@ Each driver is one module that fills in `desktop.Desktop`; `plan.py` and `gui_sm
 
 ## The examples
 
-`apps.py` lists every example that opens a window: `ui-gallery`, `editor`, `imageview`, `music`, `traceview`, `term` (macOS and Linux), `chip8`, `game2d`, `game3d`, `textured-cube`, `webgpu-triangle`, `webgpu-raymarch`, `raymarch-gpu`, `engine-editor` and the engine's games. `scripted_demo` and `showcase` are built by their own `build.jai` and are not driven. `test_gui_smoke.py` fails when a program under `examples/` calls `run_app`, `run_game` or `create_window` and is in neither list. Test programs that open windows (the `Desktop`, `Input`, `Window_Creation`, `Simp` and `Extensions/UI` tests) feed their own events and run under `jacket test`.
+`apps.py` lists every example that opens a window: `ui-gallery`, `editor`, `imageview`, `music`, `traceview`, `term` (macOS and Linux), `chip8`, `game2d`, `game3d`, `textured-cube`, `webgpu-triangle`, `webgpu-raymarch`, `raymarch-gpu`, `engine-editor` and the engine's games. `examples/engine/games/scripted_demo` and `showcase` are built by their own `build.jai` and are not driven. `test_gui_smoke.py` fails when a program under `examples/` calls `run_app`, `run_game` or `create_window` and is in neither list. Test programs that open windows (the `Desktop`, `Input`, `Window_Creation`, `Simp` and `Extensions/UI` tests) feed their own events and run under `jacket test`.
 
-The engine's games and editor draw a frame in seconds on a runner's software GPU, so each frame is queued behind the last. They hold back new frames while two are in flight and configure the surface for a new window size only once the GPU has finished them (`Extensions/WebGPU`'s `Frame_Queue` and `webgpu_surface_step`), so a minimise, a maximise or a large resize leaves the window answering. The window of an app that starts a second program and hands over to it (the engine editor, which restarts into a build with its scripts) is followed to the new process: a window that goes away while the program lives is not a hang if the program opens another that answers.
+The engine's games and editor run on a software GPU in CI, so each frame is queued behind the last. They hold back new frames while two are in flight and configure the surface for a new window size only once the GPU has finished them (`Extensions/WebGPU`'s `Frame_Queue` and `webgpu_surface_step`), so a minimise, a maximise or a large resize leaves the window answering. The window of an app that starts a second program and hands over to it (the engine editor, which restarts into a build with its scripts) is followed to the new process: a window that goes away while the program lives is not a hang if the program opens another that answers.
 
 To add an example, add an `App` to `apps.py` with the arguments that make it open its window and run on its own, and `gpu` or `gl` when it needs a device.
 
 ## CI
 
-The `windows-gui` job of `ci.yml` builds `jaic` on `windows-2025`, installs Mesa's OpenGL for the OpenGL examples (the GPU ones use the D3D12 software adapter) and runs the harness over every Windows example with 40 random steps each. The `linux-gui` job does the same on `ubuntu-24.04` under Xvfb, with Mesa's lavapipe as the GPU and the packages `setup-unix` installs for every Linux job (libSDL2 among them, which `game2d`'s gamepad code links). Each is selected by the changes that can affect it, like `windows-smoke`, and uploads each program's logs. Run one by hand with `gh workflow run ci.yml -f jobs=windows-gui` or `-f jobs=linux-gui`.
+The `windows-gui` job of `ci.yml` builds `jaic` on `windows-2025`, installs Mesa's OpenGL for the OpenGL examples (the GPU ones use the D3D12 software adapter) and runs the harness over every Windows example with `--budget 40` and the run number as the seed. The `linux-gui` job does the same on `ubuntu-24.04` under Xvfb, with Mesa's lavapipe as the GPU and the packages `setup-unix` installs for every Linux job (libSDL2 among them, which `game2d`'s gamepad code links). Each is selected by the changes that can affect it, like `windows-smoke`, and uploads each program's logs. Run one by hand with `gh workflow run ci.yml -f jobs=windows-gui` or `-f jobs=linux-gui`.
 """
 
 import argparse

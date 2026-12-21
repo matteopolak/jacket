@@ -6,7 +6,7 @@ Usage: tools/differential/determinism.py [--jaic PATH] [--jailsp PATH] [--repeat
 Sets: positive (tests/corpus/positive), negative (tests/corpus/negative), regressions
 (tests/compiler/regressions), semantics (tests/compiler/semantics) or file paths.
 
-What is compared (tools/differential/determinism.py):
+What is compared:
 
 - `check`: `jaic -check` diagnostics (text and order), stdout and exit code across `-parse_threads 1`,
   `-serial_parse`, `-parse_threads 8`, `-threads 1` and the default, each run `--repeat` times, and once per
@@ -23,7 +23,7 @@ What is compared (tools/differential/determinism.py):
 
 Exit status 1 when any comparison differs.
 
-`tools/differential/determinism.py` compiles the repo's test programs under different thread, parse and codegen-unit settings, several times each, and fails when anything observable differs. It catches output that follows hash-map order, thread scheduling, symbol or node numbering, or the split into code modules.
+This tool compiles the repo's test programs under different thread, parse and codegen-unit settings, several times each, and fails when anything observable differs. It catches output that follows hash-map order, thread scheduling, symbol or node numbering, or the split into code modules.
 
 Only what a user sees has to agree: diagnostics and their order, `-check` output, program behaviour, language-server answers. IR and machine code of a parallel compile may differ between runs; byte-identical artifacts are promised only for `-threads 1`.
 
@@ -44,7 +44,7 @@ CI runs the full set with `--scramble 1,2` nightly (`determinism.yml`), split in
 | `lsp` | two `jailsp` sessions: diagnostics, symbols, semantic tokens, inlay hints, hovers |
 
 - **Scramble seeds.** Maps keyed on symbols or node ids hash the number, not the text. `JAIC_SYM_SCRAMBLE=<seed>` and `JAIC_ID_SCRAMBLE=<seed>` shift those numbers (`crates/jaic-syntax/src/knobs.rs`). `JAIC_TYPE_SCRAMBLE=<seed>` does the same for type ids: the type table interns unreachable array types before the first type and before each later one (`Types::scrambled`), so a map or a sort keyed on `TypeId` changes order. `JAIC_PROC_SCRAMBLE=<seed>` does it for procedure ids with placeholder procedure records (`ProcState::next_id`), which every pass over all procedures skips (`ProcState::next_from`). `--scramble` runs one extra pass per seed with all four. Output that changes with the seed sorts by number where it must go by spelling; fix it with an ordered container or a sort on the text.
-- **Where to get declaration order.** A scope's `names` map iterates in symbol-number order. Anything a user can see (which error comes first, the order of suggestions, the type table) takes its order from `Scope::declared()`, which lists `(entity, name)` in declaration order. A pass whose result does not depend on the order (an `any`, a sum, a set that is sorted afterwards) can keep iterating the map.
+- **Where to get declaration order.** A scope's `names` map iterates in symbol-number order. Anything a user can see (which error comes first, the order of suggestions, the type table) takes its order from `Compiler::declared(scope)` (`crates/jaic/src/sema/scope/bindings.rs`), which lists `(entity, name)` in declaration order. A pass whose result does not depend on the order (an `any`, a sum, a set that is sorted afterwards) can keep iterating the map.
 - **Fast guard.** `cargo test -p jaic-cli --test integration symbol_order::` compiles a few programs from `tests/fixtures/symbol-order/` (and the type-table and metaprogramming cases) under three seeds with `-serial_parse` and requires identical output (`test_support::determinism::assert_stable`). Add a program there when a new visible symptom is fixed.
 - **Machine code.** Compared byte for byte, except that unoptimized macOS links hash the kept objects (the debug map stores object times).
 - **Host addresses.** Compile-time values placed in the program hold compiler memory addresses, so the check normalizes byte-string payloads of `@compiler.global_data.g<id>` globals (`strip_global_data`). LLVM renders bytes as printable characters, hex escapes or escaped backslashes; the matcher accepts all three. It still compares symbol identity, storage layout, alignment and all other globals. `HOST_ADDRESS_CASES` lists programs that do this on purpose and compare only diagnostics.

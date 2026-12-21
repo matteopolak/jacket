@@ -10,7 +10,7 @@ too slow to interpret). The tests run through `cargo miri nextest run --profile 
 (.config/nextest.toml): each in its own interpreter, so one that reaches something Miri cannot do
 fails alone instead of ending the run, and one that runs for minutes is cut off and reported.
 `--check` lists the tests (under Miri, so it shares the run's build) and fails when an entry has no
-reason or matches no test, so the list cannot go stale. See tools/ci/run_miri.py and
+reason or matches no test, so the list cannot go stale. CI runs it as the `miri` job of
 .github/workflows/sanitizers.yml.
 
 The compiler is safe Rust except for a few modules. The workspace denies `unsafe_code` and `unsafe_op_in_unsafe_fn`, so new unsafe code compiles only inside a module that opts in with `#![allow(unsafe_code)]` (or, for one item, `#[allow(unsafe_code, reason = "...")]`). Every `unsafe` block carries a `// SAFETY:` comment saying why it holds. `jaic-cli`, `jailint` and `jacket-config` forbid unsafe code outright.
@@ -69,11 +69,11 @@ A few items outside those modules opt in one at a time, each with a reason:
 - `jaic::record_build`: a slice over memory the builder allocated and the program has not seen yet.
 - `jaic::progress`: setting an environment variable before other threads start, asking the terminal for its width, and the `SIGINT` and `SIGTERM` handler that hands over relayed output before the process ends.
 - `jaic::ide::rebase` and `jaic-syntax`'s `ast::relocate`: editing syntax-tree nodes in place through their shared pointers.
-- `jaic-syntax`'s `intern` (the symbol table) and `source` (the file table): lock-free and interior-mutable tables. `source`'s small tests run under Miri; `intern`'s two tests and `source`'s randomised ones take longer than Miri's cut-off and are skipped.
+- `jaic-syntax`'s `intern` (the symbol table) and `source` (the file table): lock-free and interior-mutable tables. `source`'s small tests run under Miri; `intern`'s tests and `source`'s randomised ones take longer than Miri's cut-off and are skipped.
 
 ## Adding unsafe code
 
-Put it in the module of its kind, behind a safe function, with a `// SAFETY:` comment on each block. Its unit tests run under Miri by default: `tools/ci/run_miri.py` runs every library test of the crates in its `CRATES` list, except those its `SKIP` table names, each with the reason Miri cannot run it. A new safe wrapper over unsafe code also gets a fuzz target (fuzzing). Foreign code stays a thin wrapper, with its logic in safe code that tests can reach.
+Put it in the module of its kind, behind a safe function, with a `// SAFETY:` comment on each block. Its unit tests run under Miri by default: `tools/ci/run_miri.py` runs every library test of the crates in its `CRATES` list, except those its `SKIP` table names, each with the reason Miri cannot run it. A new safe wrapper over unsafe code also gets a fuzz target (`fuzz/`, `tools/fuzz/fuzz.py`). Foreign code stays a thin wrapper, with its logic in safe code that tests can reach.
 """
 
 import subprocess

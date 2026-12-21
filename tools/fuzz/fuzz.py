@@ -2,7 +2,8 @@
 """The one entry point for the repository's fuzzers (tools/fuzz/fuzz.py).
 
     python3 tools/fuzz/fuzz.py list [--kind compiler|stdlib|session] [--json]
-    python3 tools/fuzz/fuzz.py run TARGET [--seconds 600] [--workers 1] [--sanitizer address] [-- extra args]
+    python3 tools/fuzz/fuzz.py run TARGET [--seconds 600] [--workers 1] [--sanitizer none|address] [-- extra args]
+    python3 tools/fuzz/fuzz.py build TARGET [--sanitizer none|address]   # build a compiler target without running it
     python3 tools/fuzz/fuzz.py seed [TARGET ...]     # build the starting corpora
     python3 tools/fuzz/fuzz.py replay [--kind ...]   # run the saved crash inputs
     python3 tools/fuzz/fuzz.py cmin TARGET           # minimize a compiler target's corpus
@@ -25,7 +26,7 @@ python3 tools/fuzz/fuzz.py run Extensions/Json --seconds 300      # a stdlib mod
 python3 tools/fuzz/fuzz.py run typing_session                      # a seeded language-server session
 python3 tools/fuzz/fuzz.py replay                     # every saved crash input
 ```
-`run` takes `--seconds`, `--workers` (compiler targets) and `--sanitizer address`; arguments after `--` go to the underlying tool. `seed`, `cmin`, `coverage` and `matrix` serve CI; `python3 tools/fuzz/fuzz.py --help` lists them. `cargo install cargo-fuzz` first.
+`run` takes `--seconds` (default 600), `--workers` (compiler targets, default 1) and `--sanitizer` (`none` by default, or the `FUZZ_SANITIZER` environment variable); arguments after `--` go to the underlying tool. `seed`, `cmin`, `coverage` and `matrix` serve CI; `python3 tools/fuzz/fuzz.py --help` lists them. `cargo install cargo-fuzz` first.
 
 ## Where things live
 
@@ -44,13 +45,11 @@ python3 tools/fuzz/fuzz.py replay                     # every saved crash input
 
 Names: a compiler target is a snake_case name that is its harness function, its `fuzz_targets/<name>.rs` file and its `regressions/<name>/` folder. A stdlib target is the module path (`Extensions/Json`). A session target is `<what>_session`.
 
-Property-based unit tests (`proptest` in crate tests) are ordinary tests and run with `cargo nextest`; they are not listed here. Miri's list is in unsafe code.
-
 ## Kinds of target
 
 - **compiler**: cargo-fuzz (libFuzzer) targets of the `fuzz/` workspace, which has its own lockfile (after a dependency change of a shared crate, update both). Details below.
-- **stdlib**: a type-driven fuzzer for every stdlib module, in stdlib fuzzing.
-- **session**: the seeded checkers of the language server, in typing sessions. Their libFuzzer counterparts are the `lsp_typing` and `lsp_workspace` targets.
+- **stdlib**: a type-driven fuzzer for every stdlib module, `tools/fuzz/stdlib_fuzz.py`.
+- **session**: the seeded checkers of the language server (`typing_session`, `workspace_session`). Their libFuzzer counterparts are the `lsp_typing` and `lsp_workspace` targets.
 
 ## The coverage list
 
@@ -76,7 +75,7 @@ Property-based unit tests (`proptest` in crate tests) are ordinary tests and run
 
 - The runner gives each worker and the parent an equal share of three quarters of the machine's memory as libFuzzer's `-rss_limit_mb`, up to 4 GiB, so the workers together stay under the machine's memory and an over-limit input is reported as an out-of-memory finding instead of a kernel kill ("deadly signal").
 - Replay one saved crash: `cargo run --release --manifest-path fuzz/harness/Cargo.toml --example replay -- check fuzz/artifacts/check/crash-*`.
-- Compile-time code and `main` run in the playground sandbox. `BLOCK_BUDGET` stops loops. The interpreter uses real memory, so an input building a pointer from an integer can crash the fuzzer without a compiler bug; the compiler's own reads of program memory go through `Interp::read`/`write`.
+- Compile-time code and `main` run in the playground sandbox. `STEP_BUDGET` (`fuzz/harness/src/lib.rs`) stops loops. The interpreter uses real memory, so an input building a pointer from an integer can crash the fuzzer without a compiler bug.
 - Corpora are built by `fuzz.py seed` and not committed. A target whose input is not source text (`"seeds": "raw"` in `targets.json`) starts from the files in `fuzz/seeds_raw/<target>/`, which `cargo test` also runs (`harness/tests/raw_seeds.rs`).
 - Every fixed crash gets its minimized input in `fuzz/regressions/<target>/` and a test next to the fix.
 - Span-reading code must use `SourceMap::snippet`/`try_get`; declaration spans can be `Span::NONE`.
@@ -89,9 +88,9 @@ To add a target: `pub fn <name>(data: &[u8])` in `harness/src/lib.rs`, a file in
 | --- | --- |
 | `ci.yml`, `fuzz-regressions` | `fuzz.py replay --kind compiler`: the saved inputs, on every push and pull request |
 | `ci.yml`, `stdlib-runtime` | `fuzz.py replay --kind stdlib`: the stored stdlib cases |
-| `ci.yml`, lint | `check_targets.py`: the coverage list and the stdlib opt-outs |
+| `ci.yml`, step "Fuzz targets and coverage list" | `check_targets.py`: the coverage list and the stdlib opt-outs |
 | `fuzz.yml` | nightly: one job per compiler target and per group of ten stdlib modules, from `fuzz.py matrix`; Sundays also minimize each corpus (`fuzz.py cmin`) |
-| `fuzz-weekly.yml` | `interp`, `check`, `metaprogram` and `generated` under AddressSanitizer (`--sanitizer address`), and a coverage table of each target's corpus (`fuzz.py coverage`, summarized by `coverage_summary.py`; the full per-file report is an artifact) |
+| `fuzz-weekly.yml` | `interp`, `check`, `metaprogram` and `generated` under AddressSanitizer (`--sanitizer address`), and a coverage table of each compiler target's corpus (`fuzz.py coverage`, summarized by `coverage_summary.py`; the full per-file report is an artifact) |
 
 CI keeps each nightly corpus as a two-week artifact of `fuzz.yml` (`.github/actions/fuzz-corpus` restores the newest), not as a cache entry, so the corpora never use up the cache budget. The matrices come from the manifests, so a new target or stdlib module is fuzzed nightly with no workflow edit.
 
@@ -103,10 +102,10 @@ On a fuzz failure, `tools/fuzz/crash_summary.py` appends each retained input's i
 
 ```sh
 python3 tools/fuzz/validate_crash_summary.py --out target/panic-summary
-# Hosted, manual only; this opt-in job does not share the corpus and build caches:
-gh workflow run ci.yml --ref YOUR_BRANCH -f jobs=docs -F fuzz_summary=true
+# Hosted, manual only (the `fuzz-summary-acceptance` job of ci.yml):
+gh workflow run ci.yml --ref YOUR_BRANCH -F fuzz_summary=true
 ```
-`summary.md`, `replay.json` and the hash-named input are the output; the hosted job uploads them even when the validator fails. To check that the real `failure()` scheduling works, use a disposable manual-only ref: run the validator with `--phase fuzz` in the fuzz step (expected non-zero), then `--phase summary` in the unchanged failure-gated summary step. Only the deliberate panic step may fail; summary and artifact upload must succeed. Keep this injection out of the deliverable branch.
+`summary.md`, `replay.json` and the hash-named input are the output; the hosted job uploads them even when the validator fails. `--phase fuzz` builds the harness and runs the deliberate panic (it exits non-zero); `--phase summary` reports on what an earlier `--phase fuzz` left in `--out`; the default `all` does both.
 
 Change the report format in `crash_summary.py`, real-process acceptance in `validate_crash_summary.py` and boundary tests in `test_crash_summary.py`.
 """

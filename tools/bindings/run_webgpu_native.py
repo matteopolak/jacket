@@ -1,37 +1,36 @@
 #!/usr/bin/env python3
-"""Run native WebGPU primitive, window or UI image tests:
-headless/window live in stdlib/Extensions/WebGPU/tests/driven; --test ui-images runs
-stdlib/Extensions/UI/tests/driven/images.jai through the production UI renderer, and --test ui-gpu runs
-stdlib/Extensions/UI/tests/driven/gpu.jai (the texture pane, shapes and shared GPU drawn offscreen).
-interpreted (`jaic -interp`, which loads the shared wgpu-native) and built (`jaic`, which links
-the static one), on this host's GPU or a software adapter (Mesa's lavapipe on Linux, WARP on
-Windows).
+"""Run the native WebGPU tests: `headless` and `window` (stdlib/Extensions/WebGPU/tests/driven), `ui-images`
+(stdlib/Extensions/UI/tests/driven/images.jai, through the production UI renderer) and `ui-gpu`
+(stdlib/Extensions/UI/tests/driven/gpu.jai: the texture pane, shapes and shared GPU drawn offscreen).
+
+Each test runs interpreted (`jaic -interp`, which loads the shared wgpu-native) and built (`jaic -exe`, which links
+the static one), on this host's GPU or a software adapter (Mesa's lavapipe on Linux, WARP on Windows).
 
     python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic [--require-adapter] [--platform windows-arm64]
     xvfb-run -a python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test window --frames 120
 
+Options: `--test` (`headless` by default), `--frames` (frames the window test presents; its own default is 60),
+`--out` (where the built test goes, default `webgpu-<test>` in the output folder) and `--platform` (the wgpu-native
+to fetch, default this host).
+
 Fetches the pinned wgpu-native first (tools/bindings/fetch_wgpu_native.py). The test exits 77 when the
-host has no adapter; each mode then tries again asking for the fallback (software) adapter.
-Without --require-adapter, no adapter at all is a skip (macOS runners are VMs that may have no
-Metal device); with it, a failure. The window test opens a Window_Creation window and presents
---frames frames to its surface, so it needs a display (Xvfb on Linux CI); it exits 2 when it
-cannot open a window.
+host has no adapter; each mode then tries again asking for the fallback (software) adapter. The runner tries the
+software fallback only after exit 77: an assertion, device failure or timeout fails immediately, and a run that
+takes over 600 seconds fails with exit 124. Without --require-adapter, no adapter at all is a skip (macOS runners are
+VMs that may have no Metal device); with it, a failure. The window test opens a Window_Creation window and presents
+--frames frames to its surface, so it needs a display (Xvfb on Linux CI); it exits 2 when it cannot open a window.
+Linux and Windows CI pass --require-adapter. Software adapter pixel assertions validate the rendering pipeline;
+hardware Metal and window presentation are separate checks.
 
-The other WebGPU tests (CI jobs `stdlib-runtime`, `windows-native` and `scripting-wasm`):
+The other WebGPU tests:
 
-They run in the `stdlib-runtime`, `windows-native` and `scripting-wasm` jobs of `.github/workflows/ci.yml`.
-
-- `stdlib/Extensions/WebGPU/tests/driven/headless.jai` covers a triangle into a texture with a pixel check, compute, readback, an invalid shader in an error scope, and a null surface. `window.jai` runs through `python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic [--test window --frames 120] [--require-adapter]`. Exit 77 means no adapter.
-- The host bridge runs against a mock WebGPU plus `stdlib/Extensions/WebGPU/tests/driven/bridge.jai`: `node --experimental-wasm-jspi tools/bindings/test_webgpu_host.ts`. Set `JAI_WASM_DIR` for the end-to-end part.
+- `stdlib/Extensions/WebGPU/tests/driven/headless.jai` covers a triangle into a texture with a pixel check, compute, readback, an invalid shader in an error scope, and a null surface.
+- The host bridge runs against a mock WebGPU plus `stdlib/Extensions/WebGPU/tests/driven/bridge.jai`: `node --experimental-wasm-jspi tools/bindings/test_webgpu_host.ts`. Set `JAI_WASM_DIR` to the folder with `jai_wasm.wasm` for the end-to-end part; the `scripting-wasm` job of `.github/workflows/ci.yml` does.
 - Generator rules, and the host's layout tables against the asserted layouts of both pointer widths: `python3 tools/bindings/test_webgpu_gen.py`.
 - Every doc example on wasm32: from `stdlib/Extensions/WebGPU`, `jacket test --runner "node --no-warnings <checkout>/tools/wasi_run.ts" -- -target wasm32-wasi`.
 - Browser bundle packaging: `tools/browser/check_browser_release.ts`.
 - Bridge memory: `cargo test -p jai-wasm`.
-- UI image composition: `python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-images --require-adapter`. The UI-owned `stdlib/Extensions/UI/tests/driven/images.jai` exercises production image uploads and RGBA readback without a window.
-- UI drawn offscreen: `python3 tools/bindings/run_webgpu_native.py --jaic target/debug/jaic --test ui-gpu --require-adapter`. `stdlib/Extensions/UI/tests/driven/gpu.jai` draws the texture pane, shapes, gradients and shadows offscreen and checks bind-group caching, image uploads and one GPU shared by two renderers. A test that calls the renderer belongs in `driven/`, because the module tests link no wgpu-native.
-  - The runner tries the software fallback only after exit 77 (no adapter); an assertion, device failure or timeout fails immediately.
-  - Linux and Windows CI require an adapter. macOS may explicitly skip when neither adapter selection succeeds.
-  - Software adapter pixel assertions validate the rendering pipeline; hardware Metal and window presentation are separate checks.
+- A test that calls the UI renderer belongs in `driven/`, because the module tests link no wgpu-native.
 """
 
 from __future__ import annotations

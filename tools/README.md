@@ -86,7 +86,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `generator/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | CI, tools |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
 | `run_sdl3.py` | Audit a packaged SDL3 runtime, then compile/run its Jai ABI and headless tests. | CI |
-| `run_webgpu_native.py` | Run native WebGPU primitive, window or UI image tests: | CI |
+| `run_webgpu_native.py` | Run the native WebGPU tests: `headless` and `window` (stdlib/Extensions/WebGPU/tests/driven), `ui-images` | CI |
 | `sdl3_native.py` | Pinned SDL3 native build; also called by build_native_libs.py. Never consults another checkout. | CI, tools |
 | `sources.py` | The upstream sources the generated bindings are read from: check them for newer releases, bump them, fetch them. | tools |
 | `webgpu_gen.py` | Generate what the browser playground needs of the WebGPU bindings, from webgpu-headers' machine-readable spec. | - |
@@ -109,7 +109,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_changelog.py` | Fail when CHANGELOG.md's unreleased notes are too long to read at a glance. | tools |
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
 | `check_dependency_age.py` | Fail closed for every registry dependency, including existing lock entries. | CI, tools |
-| `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it (tools/ci/check_diagnostics_covered.py). | CI |
+| `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it. | CI, tools |
 | `check_foreign_declarations.py` | Fail when a `.jai` file under `stdlib/` declares a foreign symbol by hand. | tools |
 | `check_format_free.py` | Fail when a format module declares a public `free` overload. | tools |
 | `check_glibc_floor.py` | Fail when a packaged Linux executable or library needs a newer glibc than the release floor. | CI |
@@ -135,7 +135,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `package_bindings_helpers.py` | Put the native helpers Bindings_Generator needs into a release archive's native-libs/<platform>. | CI, tools |
 | `pins.py` | Keep the tool versions that the workflows spell out equal to .github/pins.json. | CI, tools |
 | `platform_modules.py` | Prints the stdlib module folders whose own sources are written for one OS, one per line. | tools |
-| `release_smoke.py` | Pieces of the post-release smoke test (.github/workflows/release-smoke.yml, tools/ci/release_smoke.py). | CI |
+| `release_smoke.py` | Pieces of the post-release smoke test (.github/workflows/release-smoke.yml). | CI |
 | `run_miri.py` | Run every library test of the crates with unsafe code under Miri, except the ones listed in SKIP. | CI |
 | `rust_notices.py` | Write the licenses of the Rust crates linked into the shipped tools, for a release archive. | tools |
 | `scheduled_report.py` | Write the wiki's Scheduled checks page: the latest scheduled run of every workflow that runs on a timer, | CI, tools |
@@ -210,8 +210,8 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `report.py` | Line and function coverage for `jaic -coverage` programs (tools/coverage/report.py). | tools |
-| `rust_cold.py` | Summarize a Rust lcov file (`cargo llvm-cov report --lcov`) as the coldest code, for choosing what to test next. | CI |
+| `report.py` | Line and function coverage for `jaic -coverage` programs. | tools |
+| `rust_cold.py` | Summarize a Rust lcov file (`cargo llvm-cov report --lcov`) as the coldest code, for choosing what to test next. | CI, tools |
 
 ## `dev/`
 
@@ -219,7 +219,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `build_pgo.py` | Build jaic, jailsp and jailint with profile-guided optimisation, and optionally BOLT. | CI |
 | `build_slot.py` | A machine-wide build slot: at most N heavy cargo jobs run at once, across every checkout and session. | CI, tools |
-| `check_rust_format.py` | Check Cargo-managed authored Rust sources and present standalone packages. | tools |
+| `check_rust_format.py` | Check the formatting of the workspace's Rust sources, and that every authored crate is part of the checked workspace. | tools |
 | `dev.py` | Developer commands behind the Justfile: build, format, lint and test the repository. | CI, just, hook, tools |
 | `direct_handover.py` | Run, on a real Mac or Windows machine, the `-backend direct` checks a Linux host cannot run. | - |
 | `doc_diff.py` | Compare built documentation sites byte for byte, grouping differences by page kind. | - |
@@ -227,7 +227,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `fetch_mini_test.py` | Fetch mini.test, the Neovim plugin tests' runner, at the commit pinned in .github/pins.json. | tools |
 | `json_bench_data.py` | Fetch the real-world inputs for `jacket bench --path stdlib/Extensions/Json`. | - |
 | `lsp_partial_edits.py` | Run source-built IDE correctness checks in timeout-isolated per-file processes. | tools |
-| `pre_push_clippy.py` | Clippy for the crates a push changes, and the stdlib tests its stdlib changes can affect. | hook, tools |
+| `pre_push_clippy.py` | Clippy for the crates a push changes, and the stdlib tests its stdlib changes can affect. | hook |
 | `render_packages.py` | Render the Homebrew formula and the Scoop manifest for a release from packaging/. | CI, tools |
 
 ## `developer_checks/`
@@ -342,7 +342,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `compare.py` | Language-server comparison over every file `jaic -check` accepts (tools/lsp/compare.py). | CI, tools |
 | `index_sandbox.py` | Run the language-server start-up measurement on a project under the bench sandbox. | - |
-| `project_compare.py` | Whole-project language-server check against `jaic -check` (tools/lsp/compare.py). | CI, tools |
+| `project_compare.py` | Whole-project language-server check against `jaic -check` (tools/lsp/project_compare.py). | CI, tools |
 | `project_graph.py` | Audit the compiler's actual project inclusion graph in reproducible file-open orders. | CI |
 | `scale_sandbox.py` | Run the established upstream LSP scale case under the bench sandbox, without fallback. | - |
 
@@ -377,7 +377,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_portable_runtime_configuration.py` | Execute the adopted runtime against settled root and child workspace sizes. | tools |
 | `check_portable_stdlib.py` | Build the portable stdlib's native fixtures and run its integration checks. | tools |
 | `check_portable_watcher.py` | Build and execute the real FSEvents watcher tests against the production stdlib (macOS). | tools |
-| `image_conformance/check_registration.py` | Require discovery and actual execution of the standalone codec regressions. | CI, tools |
+| `image_conformance/check_registration.py` | Require discovery and actual execution of the standalone codec regressions. | CI |
 | `image_conformance/fetch.py` | Fetch the pinned PNG, BMP, PNM, QOI and ICO corpora and derive their case lists. | - |
 | `image_conformance/jpeg/build_reference.py` | Build and test the exact libjpeg-turbo release used by the independent JPEG comparison. | CI, tools |
 | `image_conformance/jpeg/check.py` | Check pinned inventory and gate-policy invariants without running a compiler or decoder. | CI |
@@ -427,7 +427,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_io_burst_diagnostics.py` | Source-only local checks, or one Linux execution with bounded resource evidence. | tools |
 | `check_platform_io.py` | Original platform I/O fixtures; use an explicit source-built compiler. | CI, tools |
 | `check_stdlib_suites.py` | Run the suites that need special flags, fixtures or hosts against the production library. | CI, tools |
-| `h2spec_conformance.py` | Run h2spec, the HTTP/2 conformance tool, against the HTTP/2 server of `Extensions/Http` (docs/extensions/http2.md). | CI |
+| `h2spec_conformance.py` | Run h2spec, the HTTP/2 conformance tool, against the HTTP/2 server of `Extensions/Http` (docs/extensions/http2.md). | CI, tools |
 | `http_conformance.py` | Runs the HTTP conformance suites: the codec's (docs/extensions/http-codec.md) and the server's | CI |
 | `io_stress.py` | Run the Io and Http tests many copies at a time, to shake out bugs that depend on timing. | CI, tools |
 | `profile_tests.py` | Ranks the cases of a `jacket test` run by wall time and shows where each slow case spends it. | - |
@@ -448,7 +448,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `sync.py` | Turn the repository's docs into the pages of the GitHub wiki, mechanically (tools/wiki/sync.py). | CI, tools |
+| `sync.py` | Turn the repository's docs into the pages of the GitHub wiki, mechanically. | CI, tools |
 
 ## `window_render/`
 

@@ -10,7 +10,7 @@ and so does a `file` entry, a third-party file committed to the repository.
 Downloads go to the cache `toolkit.download.cache_dir()` names (`$XDG_CACHE_HOME/jaic`), once. Unknown names and
 entries without the keys a call needs stop with a message naming the entry.
 
-Published test suites and large generated case files are not committed, with one exception: Markus Kuhn's 23 KB UTF-8 stress test, whose license allows it, is kept in the tree. Each is fetched on demand, checked against a pin and written to `target/<suite>-conformance/` (or `JACKET_OUTPUT_DIR`), where the tests read it. Only small hand-written tests, tiny fixtures a test explains and tables the library needs at run time stay in the tree.
+Published test suites and large generated case files are not committed, with one exception: Markus Kuhn's 23 KB UTF-8 stress test, whose license allows it, is kept in the tree. Each of the others is fetched on demand, checked against a pin and written to `target/<suite>-conformance/` (or `JACKET_OUTPUT_DIR`), where the tests read it. Only small hand-written tests, tiny fixtures a test explains and tables the library needs at run time stay in the tree.
 
 ## Fetching
 
@@ -47,7 +47,7 @@ license = "CC-BY-4.0"
 ```
 - `repo` and `commit`: a GitHub repository at one commit. The commit fixes the content, so no digest is needed.
 - `url` and `sha256`: a plain download, checked against the digest. A download that does not match stops the run.
-- `file` and `sha256`: a third-party file committed to the repository with its license with its license text beside it. Nothing is downloaded; the fetcher checks the file against the digest. A file that does not match stops the run.
+- `file` and `sha256`: a third-party file committed to the repository with its license text beside it. Nothing is downloaded; the fetcher checks the file against the digest. A file that does not match stops the run.
 - `license`: required; the notice goes in third-party material.
 - `path`: the folder of the repository the suite uses.
 - `tag`: the release the commit belongs to; the update check follows releases instead of the default branch.
@@ -84,7 +84,7 @@ For the last two, `--update` replaces the version in the `url`, downloads the fi
 
 ## In CI
 
-The pinned-downloads cache (`.github/actions/pinned-downloads-cache`) keeps `~/.cache/jaic` between runs, keyed by the job, its matrix leg, the fetch scripts and `tools/test-data.toml`, saved from `main` only. A leg with no entry of its own restores the newest entry of any leg of the same job, and the downloader fetches only the files missing from it. Small texts a test reads (the RFCs) are committed as `file` entries instead, so a cold cache never needs their host. Per-push jobs run the suites listed above; large suites run a sample there and in full nightly (a suite's page says which).
+The pinned-downloads cache (`.github/actions/pinned-downloads-cache`) keeps `~/.cache/jaic` between runs, keyed by the job, its matrix leg, the fetch scripts and `tools/test-data.toml`, saved from `main` only. A leg with no entry of its own restores the newest entry of any leg of the same job, and the downloader fetches only the files missing from it. Small texts a test reads (the RFCs) are committed as `file` entries instead, so a cold cache never needs their host.
 """
 
 from __future__ import annotations

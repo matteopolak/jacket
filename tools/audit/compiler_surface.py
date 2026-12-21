@@ -3,10 +3,10 @@
 evidence for each item.
 
 The items come from the parser and checker sources (`crates/jaic-syntax`, `crates/jaic/src`),
-never from the docs. Evidence comes from three places:
+never from the docs. Evidence comes from these places:
 
 - the corpus index written by `tools/audit/corpus_index.py` (public repositories),
-- the claim files of the public videos and posts (`$JACKET_SOURCES/claims`),
+- the claim files of the public videos and posts (`$JACKET_SOURCES/claims`), including the names read on screen in streams (`ocr`),
 - the stdlib citation manifests (`docs/sources/citations`), for names of the `Compiler` module.
 
     JACKET_SOURCES=<sources folder> python3 -I tools/audit/compiler_surface.py CORPUS.json tools/audit/surface.tsv
@@ -39,7 +39,7 @@ JACKET_SOURCES=<sources folder> python3 -I tools/audit/compiler_surface.py corpu
 ```
 `corpus_index.py` only reads files; it never compiles them.
 
-An item with `none` is documented as jaic's own design; the audit removes nothing from the compiler.
+An item with `none` has no public source.
 """
 
 import glob

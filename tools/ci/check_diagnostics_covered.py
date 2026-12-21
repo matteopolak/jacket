@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Fail when a compiler diagnostic code has no test that expects it (tools/ci/check_diagnostics_covered.py).
+"""Fail when a compiler diagnostic code has no test that expects it.
 
 Usage: tools/ci/check_diagnostics_covered.py [--update] [--list]
 
 Every diagnostic the compiler reports has a code, defined once in `crates/jaic-syntax/src/diagnostics/catalog.rs`
 (`Variant = "kebab-name", Severity, "summary"`). This script reads that table and looks for each code in the test
 corpus: every tracked text file under `tests/`, every `crates/*/tests/` file, the golden files of the standard
-library's own tests, test modules inside `crates/*/src` and `tools/**/test_*`. A code is tested when a test names it as
+library's own tests, test modules inside `crates/*/src`, test files under `editors/` and `tools/**/test_*`. A code is tested when a test names it as
 
 - `[name]` (the header of a rendered diagnostic: `error[type-mismatch]`),
 - `"name"` (a JSON field, as the negative corpus manifest's `code` or the language server's diagnostic code), or
@@ -19,19 +19,7 @@ The untested codes recorded in `tools/ci/untested_codes.txt` are the known gap; 
 
 `--update` rewrites the list from the tree; review its diff, a new line is a code added without a test.
 
-`tools/ci/check_diagnostics_covered.py` fails CI when the compiler gains a diagnostic code that no test names. It runs in the `test` job; unit tests are in `tools/ci/test_check_diagnostics_covered.py`.
-
-## How codes are matched
-
-Every diagnostic code is defined once in `crates/jaic-syntax/src/diagnostics/catalog.rs` (diagnostics). The script looks for each code in the tracked text files under `tests/`, `crates/*/tests/`, the stdlib's `tests/` folders, test modules in `crates/*/src` and `tools/test_*`. A code counts as tested when a test names it as:
-
-- `[name]`, a rendered header (`error[type-mismatch]`) in a golden or assertion;
-- `"name"`, a JSON field such as the `code` of a negative manifest case;
-- `Code::Variant` in a Rust test.
-
-Message wording doesn't count; the code is what a test pins down.
-
-Untested codes are listed in `tools/ci/untested_codes.txt`. The list only shrinks: a new untested code fails, and so does a listed one that is now tested or deleted. `--update` rewrites it (review the diff: a new line is a code added without a test); `--list` prints it.
+This script fails CI when the compiler gains a diagnostic code that no test names. It runs in the `test` job of `.github/workflows/ci.yml`; its unit tests are in `tools/ci/test_check_diagnostics_covered.py`. Message wording does not count; the code is what a test pins down. `--list` prints the recorded untested codes.
 
 ## Covering or retiring a code
 

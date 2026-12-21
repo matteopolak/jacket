@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Line and function coverage for `jaic -coverage` programs (tools/coverage/report.py).
+"""Line and function coverage for `jaic -coverage` programs.
 
   report.py ingest --exe EXE RUN.cov... --out DIR/name.json   fold runs of one executable into
                                                               per-line and per-function hits
@@ -10,7 +10,7 @@ either is deleted. A run file lists every block's link-time address and whether 
 DWARF line table turns block address ranges into source lines, and `llvm-symbolizer` names the
 function entries.
 
-`jaic -coverage` builds a native program that records which basic blocks ran. `tools/coverage/report.py` maps them back to source lines and functions and prints per-module and per-file coverage for `stdlib/`. It can also write an lcov file for editor gutters. Coverage of the Rust crates is separate: Rust code coverage.
+`jaic -coverage` builds a native program that records which basic blocks ran. This script maps them back to source lines and functions and prints per-module and per-file coverage for `stdlib/`. It can also write an lcov file for editor gutters. Coverage of the Rust crates is separate: `tools/coverage/rust_cold.py`.
 
 ```sh
 tools/differential/jaic_sweep.py --coverage target/cov modules
@@ -23,7 +23,7 @@ tools/coverage/report.py report target/cov --lcov target/cov.info --least 10
 - `jaic -coverage` works with `-sanitize` and with `-interp`.
 - `JAIC_COVERAGE_DIR` and `JAIC_COVERAGE_FILE` set where counts are written.
 - `report.py report` takes `--root`, `--files`, `--least N`, `--lcov FILE` and `--json`.
-- `LLVM_PREFIX` (or the `llvm-sys` variable) selects the LLVM whose `llvm-dwarfdump` and `llvm-symbolizer` are used (LLVM setup).
+- `LLVM_PREFIX` (or the `llvm-sys` variable) selects the LLVM whose `llvm-dwarfdump` and `llvm-symbolizer` are used.
 
 ## Interpreted programs
 
@@ -36,7 +36,7 @@ file /abs/path/a.jai
 12 3
 13 0
 ```
-Only procedures that were entered are listed. `jacket test --coverage` adds the rest from source (jacket test). Compile-time code in the same process (`#run`, plugins) is counted too.
+Only procedures that were entered are listed. `jacket test --coverage` adds the rest from source. Compile-time code in the same process (`#run`, plugins) is counted too.
 
 ## Which test ran a line
 

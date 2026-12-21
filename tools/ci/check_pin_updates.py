@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare the tool pins with the latest upstream stable release and list the ones behind.
 
-Checked pins (tools/ci/check_pin_updates.py):
+Checked pins:
 
   rust    rust-toolchain.toml channel, against the stable channel manifest on static.rust-lang.org
   llvm    `llvm` in .github/pins.json, against the llvm/llvm-project releases
@@ -15,14 +15,15 @@ Usage (from the repository root):
 scheduled_report.py puts the same list on the wiki's Scheduled checks page. Only releases at least 14 days old count, the rule `check_action_pins.py` uses, and an
 LLVM release counts only once it has every archive the release workflow downloads (its `llvm:` entries).
 
-The Rust pin is a nightly, so it is compared by date: it is behind when it predates the stable release. The
-`rust-overlay` input of flake.lock must also have been locked after that nightly, or nix cannot build the
-toolchain: it is listed when it was not (a local check, no network).
+A Rust version pin is behind when a newer stable release is out; a nightly pin is compared by date and is behind
+when it predates the stable release. For a nightly pin the `rust-overlay` input of flake.lock must also have been
+locked after that nightly, or nix cannot build the toolchain: it is listed when it was not (a local check, no
+network).
 
 Exit status: 0 done, 3 an upstream answer could not be read. Set `GITHUB_TOKEN` or `GH_TOKEN` to raise
 GitHub's rate limit.
 
-`tools/ci/check_pin_updates.py` compares the tool pins with the latest upstream stable release. The pins that are behind are listed on the wiki's Scheduled checks page. Nothing is changed in the repository.
+This script compares the tool pins with the latest upstream stable release. The pins that are behind are listed on the wiki's Scheduled checks page. Nothing is changed in the repository.
 
 | Pin | Where | Compared with |
 | --- | --- | --- |
@@ -31,7 +32,7 @@ GitHub's rate limit.
 | just | `just` in `.github/pins.json` | releases of `casey/just` |
 | nextest | `nextest` in `.github/pins.json` | releases of `nextest-rs/nextest` (`cargo-nextest-X.Y.Z`) |
 
-The Rust pin is a stable release, behind when a newer stable release is out; a nightly pin would be compared by date instead. A bump also needs `flake.lock`'s `rust-overlay` to list the release; run `nix flake update rust-overlay`. For a nightly pin the check adds a `rust-overlay` row when that input was locked on or before the nightly's day; it reads only the local lock. The nightly of `rust_nightly` is not checked: it moves only when Miri, the fuzzers or rustfmt need a newer one. Versions are compared as numbers (`0.9.100` is after `0.9.99`). Prereleases and drafts are ignored, and a release counts only once it is 14 days old, as for action pins. An LLVM release also counts only once it has every archive the release workflow downloads (the `llvm:` entries of `.github/workflows/release.yml`); LLVM sometimes publishes a platform's archive weeks after the others. A new LLVM major or minor needs more than the pin; see LLVM setup.
+A bump also needs `flake.lock`'s `rust-overlay` to list the release; run `nix flake update rust-overlay`. For a nightly pin the check adds a `rust-overlay` row when that input was locked on or before the nightly's day; it reads only the local lock. The `rust_nightly` pin of `.github/pins.json` is not checked. Versions are compared as numbers (`0.9.100` is after `0.9.99`). Prereleases and drafts are ignored, and a release counts only once it is 14 days old, as for action pins. An LLVM release also counts only once it has every archive the release workflow downloads (the `llvm:` entries of `.github/workflows/release.yml`).
 
 ## Run it locally
 

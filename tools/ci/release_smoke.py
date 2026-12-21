@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pieces of the post-release smoke test (.github/workflows/release-smoke.yml, tools/ci/release_smoke.py).
+"""Pieces of the post-release smoke test (.github/workflows/release-smoke.yml).
 
 Usage:
   release_smoke.py fetch   --tag vX.Y.Z --dest DIR     download this platform's archive, verify it, unpack it; prints the folder
@@ -9,6 +9,8 @@ Usage:
   release_smoke.py version --tag vX.Y.Z --bin DIR      every tool in DIR reports the release's version
   release_smoke.py bindings --bin DIR                  `generate_bindings` on a C header and on a C++ class with the tools in DIR
   release_smoke.py backend --bin DIR                   `-check` and `-interp` never open the code generation library; a build does
+  release_smoke.py tpde    --bin DIR [--require]       hello compiled and run with `-backend tpde`
+  release_smoke.py published --run ID                  whether the release run published (its `publish` job succeeded)
 
 `fetch` and `vsix` use `gh release download` (GH_TOKEN in the environment).
 
@@ -23,9 +25,8 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 - `version`: `jacket version` lists jacket and each tool it fronts, all at the release's version.
 - `bindings`: `B.generate_bindings` through `jaic -interp` on a C header, and on a C++ class with and without `-x c`.
 - `project`: `jacket new smoke`, `jacket build`, `jacket run` (prints `Hello from smoke!`), then `jailsp` is initialized, given the project's `main.jai` and asked for a hover on `main`.
-- `backend`: `-check` and `-interp` never load the backend library (lazy backend) and work with `JAIC_BACKEND` pointing at nothing; an unoptimized build still works there, since Cranelift is in `jaic`; a `-backend llvm` build with that setting fails naming the library, and without it loads the library and runs.
-
-- `tpde` (Linux x64): hello compiled and run with `-backend tpde` (TPDE backend). `release.yml` requires it (`tpde --require`) on the Linux x64 archive; the post-release `archive` job skips a release that has no TPDE.
+- `backend`: `-check` and `-interp` never load the backend library (lazy backend) and work with `JAIC_BACKEND` pointing at nothing; where an unoptimized build takes Cranelift, which is in `jaic`, it still works there; a `-backend llvm` build with that setting fails naming the code generation library, and without it loads the library and runs. An archive with no backend library beside `jaic` skips the check.
+- `tpde` (Linux x64): hello compiled and run with `-backend tpde`. `release.yml` requires it (`tpde --require`) on the Linux x64 archive; the post-release `archive` job skips a release that has no TPDE.
 
 | Job | Runners | Installs from |
 | --- | --- | --- |
@@ -37,14 +38,14 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 | `vscode` | ubuntu | the release's `.vsix` (checksum, version, bundled files) and Open VSX serving the same version |
 | `neovim` | ubuntu | the newest tag of the `jacket.nvim` mirror, running the plugin's own `jai.install` in a pinned headless Neovim |
 
-`release.yml` runs the `project` check on each archive before upload, fails a package whose `native-libs/<platform>` lacks a library the stdlib binds (`tools/ci/check_native_libs.py`), and builds small programs against the shipped libraries. A new native module should get one (releases). The PowerShell installer's own tests (`tools/ci/test_install_ps1.ps1`) run in `ci.yml`'s `install-ps1` job.
+`release.yml` runs the `project` check on each archive before upload, fails a package whose `native-libs/<platform>` lacks a library the stdlib binds (`tools/ci/check_native_libs.py`), and builds small programs against the shipped libraries. A new native module should get one. The PowerShell installer's own tests (`tools/ci/test_install_ps1.ps1`) run in `ci.yml`'s `install-ps1` job.
 
 ## Adding channels and platforms
 
 - New channel: add a job that puts the tools in a folder and runs `version` and `project`.
-- New platform: add its runner to the matrices; archive names come from `platform_name()` in `release_smoke.py` (releases).
+- New platform: add its runner to the matrices; archive names come from `platform_name()` and `asset_name()` in `release_smoke.py`.
 - The project check: `project()` and `hover()` in `release_smoke.py`, using the small JSON-RPC client in `tools/toolkit/lsp.py`.
-- By hand (needs `gh` and `GH_TOKEN`): `python3 tools/ci/release_smoke.py fetch --tag v0.20.0 --dest /tmp/smoke`, then `project --bin <printed folder>`.
+- By hand (needs `gh` and `GH_TOKEN`): `python3 tools/ci/release_smoke.py fetch --tag vX.Y.Z --dest DIR`, then `project --bin <printed folder>`.
 
 ## Pinned Neovim
 

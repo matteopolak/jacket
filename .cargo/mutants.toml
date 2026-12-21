@@ -4,13 +4,13 @@
 # Panics, diagnostics text and Debug/Display impls are covered by their own tests, and mutating them
 # only reports that a message changed.
 #
-# [cargo-mutants](https://mutants.rs) changes one expression at a time (`+` to `-`, a comparison to its neighbour, a function body to `Default::default()`) and runs the tests. A mutant no test fails is a place where tests don't constrain behaviour. The weekly `mutants` workflow does this to code where a wrong answer is silent: the type checker's calls, conversions and interval analysis, the interpreter's arithmetic and the parser.
+# [cargo-mutants](https://mutants.rs) changes one expression at a time (`+` to `-`, a comparison to its neighbour, a function body to `Default::default()`) and runs the tests. A mutant no test fails is a place where tests don't constrain behaviour. The weekly `mutants` workflow does this to code where a wrong answer is silent: the type checker's calls and conversions, the interval analysis, the type table, the interpreter's arithmetic and the parser.
 #
 # ## The weekly workflow
 #
-# `.github/workflows/mutants.yml` (Saturdays, or by dispatch) installs the pinned cargo-mutants and runs eight shards of `cargo mutants -p jaic --shard k/8` over the files in its `SCOPE`. Each shard uploads `mutants.out` and prints the survivors in its summary. It is a report, not a gate: only a broken build or baseline fails it.
+# `.github/workflows/mutants.yml` (Saturdays, or by dispatch) installs the pinned cargo-mutants and runs eight shards of `cargo mutants -p jaic -p jaic-syntax --shard k/8` over the files in its default scope (the `scope` input replaces it). Each shard uploads `mutants.out` and prints the survivors in its summary. It is a report, not a gate: only a broken build or baseline fails it.
 #
-# Each mutant runs a fast subset of the `jaic` tests under nextest (the unit tests plus the modules of the `integration` binary that check programs in-process), about 30 seconds instead of a minute. Code only exercised by a test outside the subset reports every mutant as missed, so give it a unit test next to it or add its module to the subset. `.cargo/mutants.toml` holds the mutant filters (`Debug`/`Display` impls are not mutated).
+# Each mutant runs a fast subset of the `jaic` tests under nextest (the unit tests plus the modules of the `integration` binary that check programs in-process; the `modules` list of the workflow names them). Code only exercised by a test outside the subset reports every mutant as missed, so give it a unit test next to it or add its module to the subset. `.cargo/mutants.toml` holds the mutant filters (`Debug`/`Display` impls are not mutated).
 #
 # ## Running it locally and acting on survivors
 #
@@ -19,10 +19,9 @@
 # cargo mutants -p jaic -f crates/jaic/src/ide/interval.rs -F 'regex'
 # ```
 # - A surviving mutant is a missing test, an equivalent change, or dead code. Add a test that fails with the mutant, or delete the dead code. A mutant that can't be told from the original goes in `exclude_re` in `.cargo/mutants.toml` with a comment saying why.
-# - Widen the scope with a glob in `SCOPE`; extend the subset with a test module name in the workflow's `modules` list.
+# - Widen the scope with a glob in the workflow's default scope; extend the subset with a test module name in the workflow's `modules` list.
 # - Deep run: dispatch `mutants` with `scope` set to the file and `full_suite: true`.
-# - Timeouts count as caught.
-# - `sema/reachability.rs` and `ide/values.rs` are left out because cargo-mutants doesn't run another package's tests against a mutant.
+# - Timeouts do not fail the run; the workflow accepts exit codes 2 (missed) and 3 (timeouts).
 #
 # ## Config files and inputs
 #
@@ -50,5 +49,5 @@ exclude_re = [
     #   380     a string constant of the wrong element type or length is refused by the next branch.
     "casts\\.rs:(62:17|67:17|85:30|95:60|125:13|217:19|380:37):",
 ]
-# A test run that takes longer than this multiple of the unmutated run is a hang the mutant caused.
+# The least time, in seconds, a mutant's test run may take before it counts as a hang the mutant caused.
 minimum_test_timeout = 60

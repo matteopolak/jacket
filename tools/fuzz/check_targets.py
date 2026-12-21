@@ -5,12 +5,9 @@ target belongs to an area).
 
     python3 tools/fuzz/check_targets.py
 
-Every module under stdlib/ is fuzzed unless an entry skips it, so the file only holds opt-outs and
-tweaks. An entry is named for a module (`Extensions/Json`) or a glob over module names (`internal/*`).
+This script checks the manifests of the type-driven stdlib fuzzer, `tools/fuzz/stdlib_fuzz.py`, described here. Every module under `stdlib/` is fuzzed unless `fuzz/stdlib/targets.json` skips it, and every exported procedure of a fuzzed module unless the entry denies it. It reads a module's exported procedure signatures, generates arguments from the parameter types, calls each procedure many times with edge-biased values, and reports crashes, failed asserts, check failures, hangs and violated properties. It finds bugs in Jai code, not in `jaic` (the compiler is fuzzed by the cargo-fuzz targets of `fuzz/`, run with `tools/fuzz/fuzz.py`).
 
-A type-driven fuzzer for stdlib procedures. Every module under `stdlib/` is fuzzed unless `fuzz/stdlib/targets.json` skips it, and every exported procedure of a fuzzed module unless the entry denies it. It reads a module's exported procedure signatures, generates arguments from the parameter types, calls each procedure many times with edge-biased values, and reports crashes, failed asserts, check failures, hangs and violated properties. It finds bugs in Jai code, not in `jaic` (for that, see the cargo-fuzz targets in testing).
-
-`python3 tools/fuzz/fuzz.py run <Module>` runs one module in engine mode; the driver below has the full options. See fuzzing for the layout.
+`python3 tools/fuzz/fuzz.py run <Module>` runs one module in engine mode; `stdlib_fuzz.py --help` has the full options.
 
 Two modes share the generators: a seeded mode under `jaic -interp` (deterministic, no native toolchain) and a coverage-guided mode (`--engine`) that builds the harness natively with `-sanitize address,fuzzer`.
 
@@ -33,7 +30,7 @@ Exit status is 1 when a finding is not listed as `known` for its module.
 - **Calling.** The metaprogram emits a thunk per procedure and a case table; `run_cases` (`stdlib/Extensions/Fuzz/runner.jai`) calls them. If a signature can't be spelled (variadics, `$constant` parameters), the driver denies that procedure and rebuilds.
 - **Failure checks.** A runtime error, a signal, or a timeout (`--timeout`, 60 s) is a crash. Property hooks in `fuzz/stdlib/properties/<Module>.jai` define `fuzz_*` procedures that assert a property such as `base64_decode(base64_encode(x)) == x`. They also cover calls generation can't make, like pointer-and-length pairs.
 - **Reproducing.** The harness prints `CASE <proc> <seed> <max_len>` before each call. The driver restarts after a crash, minimizes by retrying the seed with smaller length bounds, and with `--write-regressions` stores `fuzz/regressions/stdlib/<proc>.<seed>.json`. `--replay` prints `fixed` or `STILL FAILS`. Commit the file with the fix.
-- **Engine mode.** Builds `engine-<Module>` with `jaic -O0 -sanitize address,fuzzer` (sanitizers). Corpus is in `fuzz/corpus/stdlib/<Module>/` and crashes in `fuzz/artifacts/stdlib/<Module>/` (both gitignored). Replay a crash with `engine-<Module> --trace --only <case> <file>`. ASan reserves a lot of address space, so run one module at a time on a small machine.
+- **Engine mode.** Builds `engine-<Module>` with `jaic -O0 -sanitize address,fuzzer` (`--opt` changes the level). Corpus is in `fuzz/corpus/stdlib/<Module>/` and crashes in `fuzz/artifacts/stdlib/<Module>/` (both gitignored). Replay a crash with `engine-<Module> --trace --only <case> <file>`. ASan reserves a lot of address space, so run one module at a time on a small machine.
 - **Postgres.** Its exports need a connection, so `properties/Postgres.jai` builds one whose reader serves the case's bytes as the server reply and whose writer keeps what the client sends. Hooks cover random, truncated and mutated replies, value decoding, round trips and COPY.
 - **Sandbox.** Every `jaic` run goes through `tools/bench/sandbox.py` (no network, writes to scratch). Use `--no-sandbox` when the driver already runs inside a sandbox.
 
@@ -52,7 +49,7 @@ Exit status is 1 when a finding is not listed as `known` for its module.
 
 Skip a module that touches files, the network, processes, windows, threads or global state, that only wraps a native library, or that runs only inside a compile. Deny a procedure whose contract is an assertion on its arguments (a negative size, an index outside the text) or that has side effects, and say which. A procedure with a documented precondition belongs under `deny`; a property hook that draws valid arguments covers it. `check_targets.py` runs in CI and fails on an empty reason or a name that no module or declaration has.
 
-Skipped so far, by reason:
+Skipped modules, by reason:
 
 - private implementation under `internal/`, reached through the public module that wraps it;
 - foreign bindings and platform APIs (GL, Vulkan, SDL, X11, Windows, POSIX, the codecs written in C);
@@ -62,15 +59,15 @@ Skipped so far, by reason:
 
 ## Scheduled runs
 
-`.github/workflows/fuzz.yml` builds one matrix from the discovered modules (`stdlib_fuzz.py --matrix` prints it, ten modules to a job), so a new module is fuzzed nightly with no edit. Each module gets an engine run (`--time`, default 120 s, or the `stdlib_seconds` input) with ASan, and its corpus is kept between runs as an artifact (two weeks, as for the other targets).
+`.github/workflows/fuzz.yml` builds one matrix from the discovered modules (`stdlib_fuzz.py --matrix` prints it, ten modules to a job), so a new module is fuzzed nightly with no edit. Each module gets an engine run (`--time`, set to 120 s unless the `stdlib_seconds` input says otherwise; the option's own default is 60) with ASan, and its corpus is kept between runs as an artifact (two weeks, as for the other targets).
 
 ## Stored cases
 
-A seeded finding is stored with `--write-regressions` as `fuzz/regressions/stdlib/<proc>.<seed>.json`, and committed with its fix. The `stdlib-runtime` job of `ci.yml` runs `stdlib_fuzz.py --replay` on every push and pull request. It fails when a stored case fails again, and when a case no longer exists in the harness (a renamed hook or procedure), because then nothing was checked.
+A seeded finding is stored with `--write-regressions` as `fuzz/regressions/stdlib/<proc>.<seed>.json`, and committed with its fix. The `stdlib-runtime` job of `ci.yml` runs `fuzz.py replay --kind stdlib` (which runs `stdlib_fuzz.py --replay`) in its Linux x64 `suites` shard. It fails when a stored case fails again (`STILL FAILS`), and when a case no longer exists in the harness (`NOT FOUND`: a renamed hook or procedure), because then nothing was checked.
 
 ## Property hooks
 
-Modules that parse untrusted input have hooks in `fuzz/stdlib/properties/<Module>.jai`: Json, Csv, Http (HTTP/1, HPACK and HTTP/2 frames), WebSocket, Tls (certificate names and handshakes against damaged records), Archive (reading and extraction), Regex, Gltf, Protobuf, Protobuf Schema (generated schemas, with no files read), Grpc (framing and payload limits), Toml, Postgres, Image, Deflate, Adpcm and others. A hook checks that arbitrary bytes do not crash, that two readers (vector and scalar, whole and split input, block scanner and byte reader) agree, and that an encoder's output reads back, for the pointer-and-length entry points generation cannot reach.
+Modules that parse untrusted input have hooks in `fuzz/stdlib/properties/<Module>.jai`: Json, Csv, Http (HTTP/1, HPACK and HTTP/2 frames), WebSocket, Tls (certificate names and handshakes against damaged records), Archive (reading and extraction), Regex, Gltf, Protobuf, Protobuf_Schema (generated schemas, with no files read), Grpc (framing and payload limits), Toml, Postgres, Image, Deflate, Adpcm, Base64, Hash, String and Unicode. A hook checks that arbitrary bytes do not crash, that two readers (vector and scalar, whole and split input, block scanner and byte reader) agree, and that an encoder's output reads back, for the pointer-and-length entry points generation cannot reach.
 
 ## Adding modules and value kinds
 

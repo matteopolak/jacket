@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Installs a jacket release in a clean container per Linux distribution and runs the everyday
-# commands (run, build, new, test, fmt, lint, toolchain), with Apple `container`. See
-# tools/dev/distro_smoke.sh.
+# commands (run, build, new, test, fmt, lint, toolchain), with Apple `container`.
 #
 #   tools/dev/distro_smoke.sh [DISTRO...]          every distro, or the ones named
 #   tools/dev/distro_smoke.sh --list               the distro names
@@ -15,11 +14,11 @@
 #   SMOKE_MEMORY, SMOKE_CPUS   container size (default 4G and 4)
 #   SMOKE_KEEP=1     keep each container's log in target/distro-smoke
 #
-# `tools/dev/distro_smoke.sh` installs a jacket release in a clean container for each of Ubuntu, Debian, Fedora, openSUSE Tumbleweed and Arch Linux, then runs the commands a new user runs first. It checks that a release works on each distribution's own C compiler, glibc and file layout. It runs on a Mac with Apple's `container` tool, and is not part of CI. The CI checks of each install channel per OS are the release smoke tests.
+# This script installs a jacket release in a clean container for each of Ubuntu, Debian, Fedora, openSUSE Tumbleweed and Arch Linux, then runs the commands a new user runs first. It checks that a release works on each distribution's own C compiler, glibc and file layout. It runs on a Mac with Apple's `container` tool, and is not part of CI. The CI checks of each install channel per OS are the release smoke tests.
 #
 # ```sh
 # tools/dev/distro_smoke.sh                       # every distro, latest release
-# JAI_VERSION=0.40.0 tools/dev/distro_smoke.sh arch fedora
+# JAI_VERSION=<version> tools/dev/distro_smoke.sh arch fedora
 # tools/dev/distro_smoke.sh --list
 # ```
 # ```text
@@ -32,11 +31,11 @@
 # ```
 # ## What each run does
 #
-# - Each distro gets a fresh container from its public image. The distro's package manager installs `gcc`, `git` and `curl`, and `install.sh` installs the release.
+# - Each distro gets a fresh container from its public image. The distro's package manager installs a C compiler and `git` (and `curl` where the image lacks it), and `install.sh` installs the release.
 # - `tools/dev/distro_smoke_steps.sh` runs inside the container. It runs `jaic -interp`, `jacket run`, `jacket build` and the built program, `jacket new` and `jacket run`, and a `jacket new --lib` project with a test and a doc example under `jacket test`. Then it runs `jacket fmt --check`, `jacket lint` and `jacket toolchain`.
 # - Each step prints `smoke: STEP`. The first failure prints `smoke: FAILED STEP` and stops that container. The script prints one line per distro and exits 1 if any failed.
 #
-# The containers are arm64 by default, so they run natively on Apple Silicon. `SMOKE_ARCH=amd64` runs x86-64 images under Rosetta. Under Rosetta, Arch's glibc fails `posix_spawn` with ENOMEM once a process has a few 1 GiB thread stacks, which jaic's worker pool has. The linker then cannot start. Native arm64 machines with the same glibc version spawn normally. Treat an amd64-only spawn failure as Rosetta's until it shows up on real hardware.
+# The containers are arm64 by default, so they run natively on Apple Silicon. `SMOKE_ARCH=amd64` runs x86-64 images under Rosetta, whose process spawning differs from a real x86-64 machine; an amd64-only spawn failure may be Rosetta's.
 #
 # ## Adding distros and steps
 #

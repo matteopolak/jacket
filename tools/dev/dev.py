@@ -16,7 +16,7 @@
     python3 tools/dev/dev.py test [--suite cargo|tools|all] [-p CRATE] [-j N] [filter...]
 
 The recipes in the Justfile are thin wrappers; this file holds the logic so that CI and a local
-shell run the same commands. Hooks run it on the system Python (3.9 on macOS), see tools/generators/generate_tools_index.py.
+shell run the same commands. It needs Python 3.11 or newer (it reads TOML with `tomllib`).
 """
 from __future__ import annotations
 
@@ -441,11 +441,11 @@ def cmd_editor(args) -> int:
 def cmd_site_assets(args) -> int:
     """Lint, type-check and format-check the doc site's JS and CSS (needs pnpm); --fix formats them.
 
-    The site is crates/jacket/src/doc/site/assets/{site.js,early.js,run-worker.js,site.css}. The tools live in
-    site-tools/ beside it, because crates/jacket/build.rs embeds every file under site/ and a shipped jacket never
-    needs Node. `pnpm run lint` runs oxlint (correctness and suspicious rules, no warnings), tsc (`checkJs`, strict; the
-    scripts are typed with JSDoc and start with `// @ts-check`), stylelint (standard config) and an oxfmt format check.
-    CI runs it in the `doc-site-assets` job when a site file or its tooling changes.
+    The site is the JavaScript and CSS in crates/jacket/src/doc/site/assets. The tools live in
+    crates/jacket/src/doc/site-tools/, beside `site/`, because crates/jacket/build.rs embeds every file under site/ and
+    a shipped jacket never needs Node. `pnpm run lint` runs oxlint (correctness and suspicious rules, no warnings), tsc
+    (`checkJs`, strict; the files listed in site-tools/tsconfig.json and tsconfig.worker.json), stylelint
+    (stylelint-config-standard) and an oxfmt format check. CI runs it in the `doc-site-assets` job.
 
     - What the scripts put on `window` for each other and the shared shapes are declared in site-tools/globals.d.ts.
       Prefer a typedef or a narrowing check to a cast; do not add `@ts-ignore`.

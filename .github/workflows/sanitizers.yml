@@ -6,9 +6,9 @@
 #
 # | Job | Runs |
 # | --- | --- |
-# | `address`, `thread` | `cargo test -Zbuild-std --target x86_64-unknown-linux-gnu` for `jaic`, `jai-language-server`, `jailint` and `jacket-config` with `RUSTFLAGS=-Zsanitizer=...`. `-Zbuild-std` instruments the standard library too. |
-# | `address` (second step) | the same for `jaic-cli --test native`; the built programs themselves are not sanitized |
-# | `miri` | `tools/ci/run_miri.py`: `cargo miri nextest run --profile miri --lib` on every test of `jaic`, `jaic-syntax`, `jai-language-server`, `jailint` and `jacket-config` (the crates the sanitizer jobs test) except those its `SKIP` table names |
+# | `sanitizer` (`address`, `thread`) | `cargo test -Zbuild-std --target x86_64-unknown-linux-gnu` for `jaic`, `jaic-syntax`, `jai-language-server`, `jailint` and `jacket-config` with `RUSTFLAGS=-Zsanitizer=...`. `-Zbuild-std` instruments the standard library too. |
+# | `sanitizer` (`address` only, second step) | the same for `jaic-cli --test native`; the built programs themselves are not sanitized |
+# | `miri` | `tools/ci/run_miri.py`: `cargo miri nextest run --profile miri --lib` on every library test of `jaic`, `jaic-syntax`, `jai-language-server`, `jailint` and `jacket-config` (the crates the sanitizer jobs test) except those its `SKIP` table names |
 #
 # - ThreadSanitizer covers the parallel parse (`jaic::pool`), the interpreter's threads and the language server worker.
 # - `handle_segv=0` keeps ASan from taking the fault jaic's own handler catches on purpose; the one test that stores through a wild address is skipped.
@@ -30,9 +30,8 @@
 # ```
 # Inside it, install what the workflow's setup steps install: `tools/ci/install_ci_llvm_linux.sh` (LLVM, which needs `sudo`, `curl`, `gnupg` and `python3` first), rustup with `python3 tools/ci/install_pinned.py rust`, the `rust-src` component and `cargo-nextest`. Keep `CARGO_HOME` and `RUSTUP_HOME` under `/target` so a rebuilt container reuses them, and link `/src/target` to a per-sanitizer directory there. Then run the workflow's `env`, `RUSTFLAGS`, `CFLAGS_x86_64_unknown_linux_gnu`, jaifmt build and `cargo test` commands verbatim with `container exec`. Wrap each in `python3 tools/dev/build_slot.py run --`.
 #
-# - A cold address run takes about two hours under Rosetta.
 # - A wild address that faults at a different address under the sanitizer, or a test that dies without a name, shows up the same way as on CI. Run the test binary alone with `ASAN_OPTIONS=handle_segv=1` for a stack of the fault.
-# - The thread job has not been run under Rosetta; treat a failure there as CI-only, or try an aarch64 container (drop `--arch amd64` and use `aarch64-unknown-linux-gnu`).
+# - For the thread job, try an aarch64 container instead (drop `--arch amd64` and use `aarch64-unknown-linux-gnu`).
 #
 # ## Writing tests that survive a sanitizer
 #
@@ -46,8 +45,7 @@
 
 name: sanitizers
 # Weekly and by hand: the compiler's own Rust tests under AddressSanitizer and ThreadSanitizer, and
-# Miri on the modules that do not need the operating system (.github/workflows/sanitizers.yml). A report is
-# a bug in jaic.
+# the library tests of five crates under Miri. A report is a bug in jaic.
 on:
   schedule:
     - cron: '41 4 * * 0'
@@ -123,10 +121,7 @@ jobs:
             -p jaic -p jaic-syntax -p jai-language-server -p jailint -p jacket-config -- --test-threads 2
       # The native-code tests drive the instrumented jaic through LLVM (the FFI glue and the
       # linker steps) and run the executables it builds; the executables themselves are not
-      # sanitized (`jaic -sanitize` does that, in ci.yml). Under AddressSanitizer only: its
-      # result is the one tried locally, where 70 of the 71 tests pass with no report (the 71st
-      # looks for a Windows crash helper library missing on that Mac and fails without the
-      # sanitizer too).
+      # sanitized (`jaic -sanitize` does that, in ci.yml). Under AddressSanitizer only.
       - name: Test the native code generation
         if: matrix.sanitizer == 'address'
         run: |
@@ -135,7 +130,7 @@ jobs:
   miri:
     name: miri
     runs-on: ubuntu-24.04
-    # Five crates, each test in its own interpreter (about an hour on four cores).
+    # Five crates, each test in its own interpreter.
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

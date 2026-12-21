@@ -7,8 +7,9 @@ file is one of the inputs of its jobs, which job_inputs.py computes from ci.yml:
 steps name, the scripts and Jai sources those read, and the crates they build (no path is listed
 here). A change to ci.yml runs every area except those in OWN_PATHS_ONLY; a change to a composite
 action runs the jobs that use it. `*` matches within a directory, `**` across them.
-NARROW holds what is not about inputs: the macOS sanitizer leg runs on pushes only for the code
-that decides what the sanitized binaries are. Windows never runs on pull requests (see main).
+NARROW holds policy that narrows an area's computed inputs to the listed paths (`tpde`, `direct`,
+`bindings`, and the macOS sanitizer leg, which runs on pushes only for the code that decides what the
+sanitized binaries are). Windows never runs on pull requests (see main).
 `stdlib_changed` is the JSON list of changed files when only stdlib module sources and golden
 outputs changed on a pull request or a branch push (select_tests.py narrows the stdlib `jacket
 test` runs to the tests they can affect), else empty. `code` is false when every changed file is prose (PROSE, minus the docs some test reads), so a
@@ -43,12 +44,13 @@ Hand-written policy in `ci_changes.py`:
 
 | Table | Meaning |
 | --- | --- |
-| `NARROW` | The macOS sanitizer leg runs on pushes only for codegen, driver, sweep, native tooling and shared checkout-policy inputs. |
+| `NARROW["sanitizers-macos"]` | The macOS sanitizer leg runs on pushes only for codegen, driver, sweep, native tooling and shared checkout-policy inputs. |
 | `NARROW["tpde"]` | The `tpde` job (the `tpde` native and debug-information tests, on Linux x64) runs for `crates/tpde-sys`, `jaic-tpde`, `jaic-dwarf`, `jaic-native`, `jaic-cli` and the TPDE vendoring script, not for every crate the compiler depends on. |
 | `NARROW["direct"]` | The `direct` job (the `direct` native and debug-information tests and the whole-program tests of `jaic-direct`, on Linux x64 with arm64 under qemu) runs for `jaic-direct`, `jaic-asm`, `jaic-object`, `jaic-codeview`, `jaic-dwarf`, `jaic-native`, `jaic-cli` and `test-support`. |
+| `NARROW["bindings"]` | The `bindings` job reads `tools/bindings`, `tools/developer_checks`, the stdlib `declarations*.jai` files and `stdlib/Bindings_Generator`. |
 | `direct_default_matrix` | The `direct-default` job (the suite built with `-backend direct` through each runner's options, `tools/ci/direct_default.py`; non-blocking) runs where its computed inputs change: Linux x64 on pull requests and pushes, and Linux arm64, macOS arm64 and Windows x64 and arm64 too in the full tier. |
-| `MANUAL_ONLY` | Focused acceptance jobs such as `images-ui-intel` run only when explicitly named in a manual `jobs=` request. |
-| `OWN_PATHS_ONLY` | `sdl3` does not run for a workflow edit. |
+| `MANUAL_ONLY` | `images-ui-intel` and `image-conformance` run only when explicitly named in a manual `jobs=` request. |
+| `OWN_PATHS_ONLY` | `sdl3` and `bindings` do not run for a workflow edit. |
 | `PROSE`, `READ_BY_TESTS` | Docs-only changes skip the code jobs, except docs a test reads. Checkout policies are code inputs even under `docs/`. |
 
 ## Splitting work across jobs
@@ -57,21 +59,21 @@ Hand-written policy in `ci_changes.py`:
 
 **Producer suites.** Full-tier Intel macOS runs `tooling` and `bindings` on its catalogue job; the other producer suites stay with the native/interpreted/O2 Jacket run. Tooling rebuilds native tools that bindings reads, so keep them together (`check_stdlib_suites.py` runs them in one resource group). The `suites` matrix field selects the drivers. Keep each producer suite exactly once, keep the independent catalogue, Jacket and WebGPU coverage, and update `test_ci_changes.py` with the matrix.
 
-**Jacket partitions.** `jacket_test` gives each platform a complete, disjoint set of `time:K/N` shares, balanced by the seconds in `tools/ci/test-times.json` (restored from the CI cache, see jacket test); `all` is one full share. The job-count limits of the fast and full tiers still apply.
+**Jacket partitions.** `jacket_test` gives each platform a complete, disjoint set of `time:K/N` shares, balanced by the seconds in the test-times table (restored from the CI cache, see Test times); `all` is one full share. The job-count limits of the fast and full tiers still apply.
 
-**Compiler build.** `stdlib-build` builds `jaic`, `jacket`, `jailint` and `jaifmt` once per platform in `stdlib_platforms` (debug and release) and uploads them as `stdlib-compiler-<platform>`; each `stdlib-runtime` leg downloads them into `target/` (the artifact's paths start there) and marks them executable. Add a program a leg needs to the artifact's `path` list, not to a leg's own `cargo build`. `stdlib_platforms` is empty when `stdlib-runtime` is not selected, which skips the build.
+**Compiler build.** `stdlib-build` (the job named "stdlib compiler build") builds `jaic`, `jacket`, `jailint` and `jaifmt` once per platform in `stdlib_platforms` (debug and release) and uploads them as `stdlib-compiler-<platform>`; each `stdlib-runtime` leg downloads them into `target/` (the artifact's paths start there) and marks them executable. Add a program a leg needs to the artifact's `path` list, not to a leg's own `cargo build`. `stdlib_platforms` is empty when `stdlib-runtime` is not selected, which skips the build.
 
-## Narrowing the stdlib tests
+**Windows compiler build.** `windows-stdlib-build` builds `jaic.exe` and `jacket.exe` once per CPU and uploads them as `windows-stdlib-compiler-<cpu>`; the `windows-stdlib` legs start with it, set up as it compiles, and fetch the artifact with `tools/ci/wait_for_compiler.py` (failing if the build job fails or takes over 40 minutes) into `target/<triple>/release/`. The list of builds is `windows_stdlib_builds` in `ci_changes.py`.
+
+**macOS pushes.** The fast tier has one `stdlib-runtime` job per Mac (`platform_only`): the catalogue, the producer suites and `jacket test` limited to the modules written for macOS. `tools/ci/platform_modules.py` lists them: a module whose sources outside `tests/` name macOS APIs or `.MACOS`. The rest of the stdlib behaves the same on every host and Linux x64 runs it. The full tier runs everything on every Mac.
 
 ## Test times
 
 `time:K/N` partitions deal the tests by the seconds each took, from a table the run restores from the Actions cache. Every test leg uploads the JUnit files of its `jacket test` runs as `jacket-test-times-<platform>-<leg>`, whatever happened to the rest of the run. `record-test-times` runs on `main` after the legs, cancelled or failed runs included, merges the files that exist with `tools/ci/test_times.py` over the table the run started with (so a run that lost legs, or ran only some tests, keeps the old time of the others) and saves the result. Unix legs and Windows legs have a table each, `test-times.json` and `test-times-windows.json`; Windows uses the Unix one before it has recorded its own. With no table every test weighs the same.
 
-The Windows legs also pass `--partition-reserve`: the seconds each shard spends on steps that are not `jacket test` (the stdlib runtime step, the audio, TOML and example tests), averaged from two CI runs, so the shards finish together. Measure them again when those steps change. With no table they are converted to tests at about 0.76 s each.
+The Windows legs also pass `--partition-reserve`: the seconds each shard spends on steps that are not `jacket test` (the stdlib runtime step, the audio, TOML and example tests), so the shards finish together. The values are in the `windows-stdlib` job of `ci.yml`; measure them again when those steps change.
 
-**Windows compiler build.** `windows-stdlib-build` builds `jaic.exe` and `jacket.exe` once per CPU and uploads them as `windows-stdlib-compiler-<cpu>`; the `windows-stdlib` legs start with it, set up as it compiles, and fetch the artifact with `tools/ci/wait_for_compiler.py` (failing if the build job fails or takes over 40 minutes) into `target/<triple>/release/`. The list of builds is `windows_stdlib_builds` in `ci_changes.py`.
-
-**macOS pushes.** The fast tier has one `stdlib-runtime` job per Mac (`platform_only`): the catalogue, the producer suites and `jacket test` limited to the modules written for macOS. `tools/ci/platform_modules.py` lists them: a module whose sources outside `tests/` name macOS APIs or `.MACOS`. The rest of the stdlib behaves the same on every host and Linux x64 runs it. The full tier runs everything on every Mac.
+## Narrowing the stdlib tests
 
 The `stdlib-runtime` legs run `jacket test` over the whole standard library (`tools/ci/stdlib_jacket_test.sh`). When a pull request, or a push to a branch other than `main` or `staging`, changes only stdlib `.jai` files (module sources and tests, which hold their golden outputs), at most 100 files, `ci_changes.py` writes them as the JSON `stdlib_changed` output. The leg passes it as `JACKET_TEST_CHANGED`, and `tools/ci/select_tests.py` asks `jacket test --list --list-target --changed FILE...` with each mode's exact arguments; the dependency graph is what each test program read when `jacket test` last compiled it, so CI keeps no module map. The `jacket test` compiles record those lists in the dependency store; the stdlib step caches that folder (`JACKET_TEST_DEPS_DIR`, saved on `main`, restored elsewhere), and a program with no entry is compiled once, in parallel, to fill it. The store is keyed by the `jaic` binary, so a change to the compiler starts it over. Each mode uses its own names as `--exact` filters before `--partition`. An empty native selection skips only that mode, since target-only WASM declarations may still be affected. A failed query runs the whole mode.
 
@@ -79,7 +81,7 @@ Everything else runs every test: any file outside those patterns (compiler, runt
 
 ## Wall time
 
-Wall time is push to the last job finishing, queueing included. GitHub runs 40 jobs at once, 5 of them on macOS, so a run with more jobs than that queues, and a macOS job holds a cap slot during its setup as well as its tests.
+Wall time is push to the last job finishing, queueing included. GitHub caps the jobs that run at once, macOS jobs more tightly, so a run with more jobs than the cap queues, and a macOS job holds a cap slot during its setup as well as its tests.
 
 - Keep the macOS legs few and long. Add to `stdlib_matrix(False)` in `tools/ci/ci_changes.py` with that in mind (`test_ci_changes.py` checks the count).
 - Build once, download in the legs: `stdlib-build` restores the Rust cache of `stdlib-runtime` (`rust-cache-key`) so it starts warm.
@@ -109,9 +111,9 @@ The first Linux x64 TOML tooling leg runs `test_pins.py`, `test_job_inputs.py` a
 ```sh
 gh workflow run ci.yml --ref BRANCH -f tier=fast -f jobs=test,stdlib-runtime,windows-native,scripting-wasm,docs,images-ui-intel,image-conformance
 ```
-`images-ui-intel` runs on `macos-15-intel` (60 minutes) with the usual tool and native-library setup, in separate steps: runtime SIMD dispatch and cross-target Web macros, the portable foundation producer, filename-to-ICO native/WASI execution and UI image readback. `tools/ci/check_images_ui.py` runs the CPU and doc checks locally (`--jaic`, `--jacket`, `--output-root`): it records the host architecture, checks Linux/macOS/Windows x64 and ARM64 macros, runs dispatch interpreted and native O0/O2, and checks the three Web doc examples for each native OS. Extend its test list when the stage boundary changes. The UI runner skips explicitly when no hosted Metal adapter exists; that is build evidence, not GPU acceptance.
+`images-ui-intel` runs on `macos-15-intel` with the usual tool and native-library setup, in separate steps: runtime SIMD dispatch and cross-target Web macros, the portable foundation producer, filename-to-ICO native/WASI execution and UI image readback. `tools/ci/check_images_ui.py` runs the CPU and doc checks locally (`--jaic`, `--jacket`, `--output-root`): it records the host architecture, checks Linux/macOS/Windows x64 and ARM64 macros, runs dispatch interpreted and native O0/O2, and checks the three Web doc examples for each native OS.
 
-`image-conformance` runs the complete pinned image inventories on Linux in sanitized native, optimized native and WASI modes, plus independent encoder checks, with the pinned JPEG reference built from source. See image codec coverage.
+`image-conformance` runs the complete pinned image inventories on Linux in sanitized native, optimized native and WASI modes, plus independent encoder checks, with the pinned JPEG reference built from source.
 """
 
 import json

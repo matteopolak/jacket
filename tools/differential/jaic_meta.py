@@ -5,16 +5,15 @@ Usage: tools/differential/jaic_meta.py --jaic PATH [--seed N] [--rounds N] [--tr
                                         [--jobs N] [--shard K/N] [--time-budget SECONDS] [--out DIR] [--no-reduce] SET...
 Sets: positive, negative (tests/corpus), regressions, semantics (tests/compiler), examples, gen:SEED:COUNT
 (tools/differential/jaigen.py programs), upstream:COUNT[:SEED] (a seeded sample of the reviewed upstream
-corpus, every compile inside the sandbox of docs/maintainers/tools/upstream-corpus.md), or file paths.
+corpus, every compile inside the upstream sandbox), or file paths.
 
 For each program the tool compiles the original with `jaic -check`, applies each transformation of
 tools/differential/metamorph.py (and one stack of several) with a seed, compiles the result and compares:
 exit status, diagnostics (positions mapped back to the original), compile-time output and, for programs
 that run, the output of `jaic -interp`. A mismatch is confirmed once more, reduced to a small program and
-saved under --out. Exit status 1 when a confirmed mismatch is found. tools/differential/jaic_meta.py explains
-every transformation and why it must not change the result.
+saved under --out. Exit status 1 when a confirmed mismatch is found.
 
-`tools/differential/jaic_meta.py` changes a program in a way the language says must not change its result, compiles both, and fails when the results differ. It needs no expected output. It finds bugs that depend on the order declarations are resolved in, and caches that answer from the wrong place.
+This tool changes a program in a way the language says must not change its result, compiles both, and fails when the results differ. It needs no expected output. It finds bugs that depend on the order declarations are resolved in, and caches that answer from the wrong place.
 
 ```sh
 python3 tools/differential/jaic_meta.py --jaic target/debug/jaic positive negative regressions semantics examples
@@ -43,11 +42,11 @@ Each one is listed with the reason it cannot change the result. `rename_locals`,
 
 | Name | Change | Why the result stays |
 | --- | --- | --- |
-| `shuffle` | Permute the top-level declarations, imports and loads of a file. A scope directive (`#scope_file` and friends) ends a group: names stay between the same directives. A comment directly above a declaration moves with it. | Top-level declarations are not processed in source order, and a declaration may depend on one in any file (declarations, compilation model). Where an import or load appears does not matter (imports). |
-| `split` | Move some declarations into new files the original `#load`s. Skipped for a file with scope directives. | The same rule across files, and a file is loaded once wherever the `#load` is (imports). Imports are visible to the whole program, so the original keeps them. |
-| `build_string` | Move some declarations (not `main`) into a string, and compile through a build program that adds the string with `add_build_string` when the compiler sends the first file message (`FILE`), the first typechecked message (`TYPECHECKED`) or the `TYPECHECKED_ALL_WE_CAN` phase. The control is the same build program adding nothing. Skipped for programs with a metaprogram of their own, and for programs with a top-level `#if` condition, which needs its names when it is reached. | A name nobody declares yet waits while a metaprogram can still add code, up to the phase message (directives-insert); declarations resolve out of order. |
-| `wrap_if` | Wrap neighbouring top-level declarations in `#if true { }`, one or two deep. | A static if has no scope of its own: its declarations belong to the enclosing scope (static-if). |
-| `add_unused` | Add unused procedures, structs, enums, constants, polymorphic procedures that are never instantiated, and named imports of stdlib modules (`name :: #import "Math";`), under names that occur nowhere in the program. | Nothing refers to them and they clash with nothing; a named import adds no unqualified names, and repeated imports are deduplicated (imports). |
+| `shuffle` | Permute the top-level declarations, imports and loads of a file. A scope directive (`#scope_file` and friends) ends a group: names stay between the same directives. A comment directly above a declaration moves with it. | Top-level declarations are not processed in source order, and a declaration may depend on one in any file Where an import or load appears does not matter. |
+| `split` | Move some declarations into new files the original `#load`s. Skipped for a file with scope directives. | The same rule across files, and a file is loaded once wherever the `#load` is. Imports are visible to the whole program, so the original keeps them. |
+| `build_string` | Move some declarations (not `main`) into a string, and compile through a build program that adds the string with `add_build_string` when the compiler sends the first file message (`FILE`), the first typechecked message (`TYPECHECKED`) or the `TYPECHECKED_ALL_WE_CAN` phase. The control is the same build program adding nothing. Skipped for programs with a metaprogram of their own, and for programs with a top-level `#if` condition, which needs its names when it is reached. | A name nobody declares yet waits while a metaprogram can still add code, up to the phase message; declarations resolve out of order. |
+| `wrap_if` | Wrap neighbouring top-level declarations in `#if true { }`, one or two deep. | A static if has no scope of its own: its declarations belong to the enclosing scope. |
+| `add_unused` | Add unused procedures, structs, enums, constants, polymorphic procedures that are never instantiated, and named imports of stdlib modules (`name :: #import "Math";`), under names that occur nowhere in the program. | Nothing refers to them and they clash with nothing; a named import adds no unqualified names, and repeated imports are deduplicated. |
 | `rename_locals` | Rename local variables and loop variables to names of the same length, so columns stay put. | A local is only seen inside its scope. Only locals whose every use is a plain use inside the declaration's scope are renamed; procedures with `#insert`, `#code`, backticks, `using`, macros or types declared inside are left alone, as are names used as members, named arguments or literal fields. |
 | `comments` | Insert blank lines, `//` comments and `/* */` comments between lines, never inside a string, here-string or comment. | White space and comments are not tokens. |
 

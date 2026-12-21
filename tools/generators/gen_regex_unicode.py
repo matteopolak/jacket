@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Generate stdlib/Extensions/Regex/unicode_data.jai from the Unicode Character Database.
 
-The Unicode data behind `stdlib/Extensions/Regex`: properties, scripts, Perl classes and case folding. `tools/generators/gen_regex_unicode.py` turns the Unicode Character Database into the committed `stdlib/Extensions/Regex/unicode_data.jai`; `unicode.jai` decodes it.
+The Unicode data behind `stdlib/Extensions/Regex`: properties, scripts, Perl classes and case folding. This script turns the Unicode Character Database into the committed `stdlib/Extensions/Regex/unicode_data.jai`; `unicode.jai` decodes it.
 
 ```sh
 python3 tools/generators/gen_regex_unicode.py          # download (cached), verify, write
 python3 tools/generators/gen_regex_unicode.py --check  # exit 1 if the committed file differs
 ```
+`--ucd DIR` reads an extracted UCD folder instead, `--zip FILE` a local `UCD.zip` (its SHA-256 must match the pin), and `--output FILE` writes elsewhere.
+
 ## Generated file format
 
 - The generated file is plain strings: range sets stored once as varints, plus a sorted name index (`<kind><name>=<offset>`).
@@ -14,10 +16,10 @@ python3 tools/generators/gen_regex_unicode.py --check  # exit 1 if the committed
 
 ## Updating or extending the tables
 
-- Move Unicode versions by changing `UCD_VERSION`, `UCD_URL` and `UCD_SHA256` together. The zip is cached under `$XDG_CACHE_HOME/jaic/`.
+- Move Unicode versions by changing the `url`, `sha256` and `version` of `[unicode-ucd]` in `tools/test-data.toml`. The zip is cached under `$XDG_CACHE_HOME/jaic/`.
 - A new property family needs a reader in `build_sets` and a kind letter in `unicode.jai` (`unicode_property`, `find_name`).
 - Encoding changes touch `varint`/`encode_*` and `read_number`/`load_fold_table` together.
-- Test with `jaic stdlib/Extensions/Regex/tests/unicode.jai -interp`.
+- Test with `jaic -interp stdlib/Extensions/Regex/tests/unicode.jai`.
 """
 
 

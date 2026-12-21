@@ -1,29 +1,28 @@
 #!/usr/bin/env python3
 """Fail when the compiler allocates or executes noticeably more than the committed baseline says it should.
 
-Usage: tools/bench/gate.py [--jaic PATH] [--baseline FILE] [--update] [--threshold PCT] [--no-instructions]
+Usage: tools/bench/gate.py [--jaic PATH] [--baseline FILE] [--update] [--threshold SCALE] [--no-instructions] [--fetch]
 
-Wall-clock time is too noisy on shared runners to gate on (docs/maintainers/tools/benchmarks.md). These counts are not:
-for a fixed workload, flags and binary, the allocation counts `jaic -timings_raw` reports (`jaic-alloc:` lines) and
-the instructions valgrind's cachegrind executes are the same on every run. Each workload (hello world, generated
-programs up to 60,000 lines, example programs from the repository and reviewed upstream projects; `-check`
-and native builds) is run
-single-threaded; the metrics are compared with
+Wall-clock time is too noisy on shared runners to gate on. These counts are not: for a fixed workload, flags and
+binary, the allocation counts `jaic -timings_raw` reports (`jaic-alloc:` lines) and the instructions valgrind's
+cachegrind executes are the same on every run. Each workload is run single-threaded; the metrics are compared with
 `tools/bench/gate-baseline.json`, kept per platform (`linux-x86_64`), and a metric that grew by more than its
-threshold fails. A platform without a baseline, or without valgrind for the instruction counts, skips what it
-cannot measure. Explained in tools/bench/gate.py, including how to update the baseline.
+threshold fails.
 
-`tools/bench/gate.py` fails a change that makes the compiler allocate or execute noticeably more for a fixed set of compiles. `.github/workflows/perf-gate.yml` runs it on pull requests and pushes to main that touch the compiler, the stdlib or the gate. `compile-bench.yml` measures wall-clock time but can't block, since shared runners are noisy. `scaling.py` fails a change that makes a compile or an editor session cost more than linearly more as its input grows.
+`.github/workflows/perf-gate.yml` runs the gate (job `performance gate`) and `scaling.py` (job `scaling`) on pull
+requests and pushes to main that touch the compiler, the stdlib, the examples or these files. `compile-bench.yml`
+measures wall-clock time but cannot block. `scaling.py` fails a change that makes a compile or an editor session
+cost more than linearly more as its input grows.
 
 ## Gated compiles
 
 Fixed single-threaded compiles (`-serial_parse -threads 1`):
 
-- hello world, `-check` and native;
-- corpus-shaped `tools/bench/benchgen.py` programs (`tools/bench/corpus-shape.json`): 2,000 lines (`-check` and native), 10,000 lines (`-check` and native), and 60,000 lines in one file and in eight (`-check`);
+- hello world, `-check`, a native build and a build with `-backend direct`;
+- corpus-shaped `tools/bench/benchgen.py` programs (`tools/bench/corpus-shape.json`): 2,000 and 10,000 lines (`-check`, a native build and a `-backend direct` build each), and 60,000 lines in one file and in eight (`-check`);
 - `gen-2k/meta`, a metaprogram that reads every `Message_Typechecked` (guards the export of code trees to metaprograms);
 - the examples `game2d/game`, `editor`, `sitegen` and `kvdb` with `-check`, for what generated code lacks: modules, polymorphs and compile-time code. A change to these examples moves their numbers, so it updates the baseline too;
-- about 60 reviewed upstream projects with `-check`, one entry file each, from Jails and generated-code libraries down to small examples. `focus-editor--focus/first.jai` is a build program that reads every `Message_Typechecked`, which no other workload does, so a slowdown of the export of typed code shows there.
+- the reviewed upstream projects listed in `tools/bench/gate-corpus.json`, `-check`, one entry file each, from Jails and generated-code libraries down to small examples. `focus-editor--focus/first.jai` is a build program that reads every `Message_Typechecked`, which no other workload does, so a slowdown of the export of typed code shows there.
 
 All workloads run; a failure lists every workload that failed, with the end of its output.
 
@@ -37,7 +36,7 @@ All workloads run; a failure lists every workload that failed, with the end of i
 ```
 An entry whose check fails on purpose, because jaic applies a strict rule, carries `"expected_failure": {"reason": "...", "output_contains": "..."}`. While the compile fails with output containing `output_contains`, the gate reports it and skips it: no measurement, no baseline entry. A different failure still fails the gate. A compile that succeeds fails the gate until the entry is removed.
 
-`gate.py --fetch` fetches them (`tools/fetch_upstreams.py --only`, with the projects they link). The native libraries built by `tools/native_libs/build_native_libs.py` are readable in the sandbox and found through `JAIC_NATIVE_LIBS`, since Focus decodes an image at compile time (`stb_image`; the workflow builds it). Each is copied into the scratch folder and compiled in the `tools/bench` sandbox: no network, writes only to the scratch folder. A missing project or sandbox fails with the command that fixes it.
+`gate.py --fetch` fetches them (`tools/fetch_upstreams.py --only`). The native libraries built by `tools/native_libs/build_native_libs.py` are readable in the sandbox and found through `JAIC_NATIVE_LIBS` (the default is the build script's output folder), since Focus decodes an image at compile time (`stb_image`; the workflow builds it). Each project is copied into the scratch folder and compiled in the `tools/bench` sandbox: no network, writes only to the scratch folder. A missing project or sandbox fails with the command that fixes it.
 
 To add one:
 
@@ -54,7 +53,7 @@ Per compile:
 | `alloc_bytes` | same line | +3% |
 | `instructions` | `valgrind --tool=cachegrind` "I refs" of the `jaic` process | +4% |
 
-Allocation counts are exact from run to run; instructions vary a hair. A metric more than 5% below baseline prints a note to update it, so improvements are locked in. The baseline, `tools/bench/gate-baseline.json`, has one entry per platform (`linux-x86_64`). A platform without an entry measures but passes; without valgrind the gate stops with an install hint, and `--no-instructions` compares only allocations.
+A metric more than 5% below baseline prints a note to update it, so improvements are locked in. The baseline has one entry per platform (`linux-x86_64`). A platform without an entry measures but passes. Without valgrind the gate stops with an install hint, and `--no-instructions` compares only allocations. `--threshold` multiplies every threshold (`--threshold 2` doubles them).
 
 ## Updating the baseline
 
@@ -68,7 +67,7 @@ Locally, `python3 tools/bench/gate.py --update --baseline /tmp/mine.json` record
 
 ## Scaling
 
-A fixed workload hides a quadratic term: at a few thousand lines it is noise, in a large project it is a minute. `tools/bench/scaling.py` runs each shape of `tools/bench/scalegen.py` at four sizes (N, 2N, 4N, 8N) and a small floor size, counts the instructions each run executes, and fails when the cost grows faster than the size.
+A fixed workload hides a quadratic term: at a few thousand lines it is noise, in a large project it is a minute. `tools/bench/scaling.py` runs each shape of `tools/bench/scalegen.py` at four sizes (N, 2N, 4N, 8N; three for the shapes that set `steps=2`) and a small floor size, counts the instructions each run executes, and fails when the cost grows faster than the size.
 
 ```text
 python3 tools/bench/scaling.py --jaic target/release/jaic
@@ -78,13 +77,13 @@ python3 tools/bench/scaling.py --jaic target/release/jaic
 - Instructions come from valgrind's cachegrind. `--counter perf` uses `perf stat` instead, far faster, where `perf_event_paranoid` allows it.
 - `--jaic` and `--stdlib` belong together: measure an older compiler with its own standard library.
 
-The cost of the floor size (the standard library and start-up) is subtracted before the fit. The exponent is the least-squares slope of log(cost - floor cost) against log(size - floor size). `last step` is the exponent between the two largest sizes alone, which a term that only matters late shows first. A shape fails above its `limit`: 1.3 unless the shape says why. A shape whose largest size adds under 25% to the floor measures nothing and fails too; raise its sizes.
+The cost of the floor size (the standard library and start-up) is subtracted before the fit. The exponent is the least-squares slope of log(cost - floor cost) against log(size - floor size). `last step` is the exponent between the two largest sizes alone, which a term that only matters late shows first. A shape fails above its `limit`: 1.3 (`scalegen.DEFAULT_LIMIT`) unless the shape sets a higher one and gives its reason in `bound`. A shape whose largest size adds under 25% to the floor measures nothing and fails too; raise its sizes.
 
 The compile shapes:
 
 | Shape | What grows |
 | --- | --- |
-| `waiting_many` | conditionals waiting for names a build program adds, and lookups that miss in their module |
+| `waiting_lookups`, `waiting_poly`, `waiting_many` | conditionals waiting for names a build program adds, and the lookups that re-check them |
 | `type_table_waiting` | compile-time type table rebuilds that lay out structs waiting on a name |
 | `struct_layouts` | struct layouts that fail until a build program adds a field type |
 | `message_loop` | a build program reading each typechecked message and adding a string for each |
@@ -94,23 +93,21 @@ The compile shapes:
 
 The language-server shapes (`lsp_*`) each run one scripted session: an edit in a long file, hover and definition at every call of a large project, completion in a scope of many names, and an edit in a project whose build program reads every message.
 
-Two shapes carry a higher limit for growth that is known: `overloads` (every call tries every procedure of its name) and `lsp_navigate` (every request scans all recorded facts). `scalegen.py` gives each its reason; lower the limit when the cause is fixed.
-
-To change a shape, edit `scalegen.SHAPES`: each has a `base` size, a `floor`, a `limit`, and a `bound` that says why when the limit is above 1.3. The workflow runs this in its own `scaling` job on every pull request and push to main that touches the compiler, the standard library or these files.
+To change a shape, edit `scalegen.SHAPES`: each has a `base` size, a `floor`, a `limit` and a `bound` that says why when the limit is above 1.3.
 
 ## Cranelift and the allocation counts
 
-Unoptimized builds are written by Cranelift, a Rust library, unless it cannot build the program; LLVM is C++. The allocation counts see only Rust code, so moving code generation to Cranelift adds its allocations to `codegen` (about 35 MB and 90,000 blocks for `gen-2k`, which LLVM spends in C++ and the counters never saw). The baseline's `alloc_bytes` and `alloc_blocks` for `build` workloads rose for that reason, not because the compiler does more work. `instructions` is the cost measure for builds: on the x86-64 runner, Cranelift executes about 47% fewer than LLVM for `gen-2k/build` and 43% fewer for `hello/build`.
+Unoptimized builds are written by Cranelift, a Rust library, unless it cannot build the program; LLVM is C++. The allocation counts see only Rust code, so the `alloc_bytes` and `alloc_blocks` of `build` workloads include Cranelift's allocations but not LLVM's. `instructions` is the cost measure for builds.
 
-A program that uses an intrinsic Cranelift cannot compile is found before any function is compiled and goes to LLVM whole, so it costs what an LLVM build costs. The `cpuid` and `xgetbv` helpers in the standard library once sent `gen-2k/build` that way; Cranelift now compiles both. When a workload's build instructions rise again, look for a `Backend llvm ... (fallback: Cranelift does not support ...)` line first.
+A program that uses an intrinsic Cranelift cannot compile is found before any function is compiled and goes to LLVM whole, so it costs what an LLVM build costs. When a workload's build instructions rise, look for a `(fallback: Cranelift does not support ...)` note on the `codegen` line of its `-timings` output first.
 
 ## Changing the gate
 
 - Workloads: `workloads()` in `gate.py`. Changing one makes the baseline stale; update it in the same commit.
-- Thresholds: `THRESHOLDS`; `--threshold 2` doubles them for one run.
+- Thresholds: `THRESHOLDS`.
 - Another platform: add a job on its runner and its baseline entry.
 
-The workflow builds the lazy pair releases ship (`jaic-cli` with `lazy-llvm` and `libjaic_backend`, lazy backend), so the numbers include opening the library; its LLVM links dynamically, the archives' statically. Switching from a default `jaic-cli` build makes the baseline stale: run the update workflow once.
+The workflow builds the lazy pair releases ship (`jaic-cli` with `lazy-llvm` and `jaic-backend` with `dynamic`), so the numbers include opening the backend library; its LLVM links dynamically, the archives' statically. Switching from a default `jaic-cli` build makes the baseline stale: run the update workflow once.
 
 Needs a release `jaic`, valgrind (Linux only), `tools/bench/benchgen.py`, the upstream projects (`gate.py --fetch`) and a sandbox (`bwrap` on Linux).
 """

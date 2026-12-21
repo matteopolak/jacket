@@ -10,7 +10,7 @@ the region was reachable. Findings are compared with `tools/lsp/compare-known.js
     python3 tools/lsp/compare.py --sets upstream            # inside tools/bench/sandbox.py
     python3 tools/lsp/compare.py --sets stdlib --shard 1/4 --out target/lsp-compare
 
-Four checks cover the language server, each with its own section: the comparison with the compiler (every file `jaic -check` accepts), edit replay (real edit sequences against a fresh session), typing sessions (seeded typing, workspace and incremental sessions) and the libFuzzer targets that share their checkers. How the fuzzers are run is in fuzzing.
+Four checks cover the language server, each with its own section: the comparison with the compiler (every file `jaic -check` accepts), edit replay (real edit sequences against a fresh session), typing sessions (seeded typing, workspace and incremental sessions) and the libFuzzer targets that share their checkers. `tools/fuzz/fuzz.py` runs the libFuzzer targets.
 
 ## Language server comparison with the compiler
 
@@ -37,7 +37,7 @@ The session is set up as an editor has it: the nearest `jacket.toml` above the f
 | b | an identifier the compiler resolved has no hover, no definition, or a definition elsewhere than its declaration |
 | c | hover, definition or diagnostics change beyond shifted positions after inserting blank lines or running `jaifmt`, or editing a session into that text differs from opening it fresh |
 | d | completion after `value.` misses a member the code uses, or a struct literal misses a field |
-| e | go to definition on a note that compile-time code read misses one of the places that read it (note readers) |
+| e | go to definition on a note that compile-time code read misses one of the places that read it |
 
 - The sessions have no wall-clock check limit (`set_check_time_limit(0.0)`): on a busy machine a limit would cut a check short in different places for each session and show up as differences. The evaluation budget still bounds runaway compile-time code.
 - A file that a neighbouring `#load` (beside it or one folder up) reaches, where that loader fails `jaic -check`, is left out: the server checks a loaded file inside the program that loads it, so a negative fixture's support file or the member of a module that is broken on purpose is wrong wherever it is opened.
@@ -49,9 +49,9 @@ The session is set up as an editor has it: the nearest `jacket.toml` above the f
 
 ### Adding checks and handling findings
 
-- **New check:** add a finding kind in `checks.rs` (or `metamorphic.rs` for edit-based ones) and gate it on a letter in `--checks`.
+- **New check:** add a finding kind in `crates/jai-language-server/examples/lsp_compare/checks.rs` (or `metamorphic.rs` there for edit-based ones) and gate it on a letter in `--checks`.
 - **False positive:** narrow the check. A real server gap that won't be fixed now: run with `--update-known` and commit the new `compare-known.json` lines. It only rewrites keys for the files checked in that run.
-- Each comparison process compiles each file several times. Keep `--jobs` low on a 16 GiB machine and don't run it next to `cargo test`.
+- Each comparison process compiles each file several times; keep `--jobs` low.
 
 ### Flags
 
@@ -105,7 +105,7 @@ The nightly workflow runs the `repo` set, three times each under four busy proce
 
 ### Related tools
 
-`jaic`, `jai-language-server`'s `Session`, `target/jaifmt`, `tools/differential/jaigen.py`, `tools/corpus/upstream_sandbox.py`. See also typing sessions. `tools/dev/lsp_partial_edits.py <paths>` is a hand-run companion that runs the `partial_edit_coverage` example once per file with a timeout.
+`jaic`, `jai-language-server`'s `Session`, `target/jaifmt`, `tools/differential/jaigen.py`, `tools/corpus/upstream_sandbox.py`. `tools/dev/lsp_partial_edits.py <paths>` is a hand-run companion that runs the `partial_edit_coverage` example once per file with a timeout.
 
 ## Language server edit replay
 
@@ -140,11 +140,11 @@ Scripts cover typing a statement, flipping `#run`/`#if`/`#insert`, editing a `#l
 
 ### Related tools
 
-`jaic::ide::verify`, `jai-language-server`'s public `Session`, `test_support`. See also typing sessions, which type into real files and compare with a fresh session.
+`jaic::ide::verify`, `jai-language-server`'s public `Session`, `test_support`.
 
 ## Language server typing sessions
 
-A seeded checker that types into documents the way an editor does and asks the language server the same questions before, during and after, to find answers that get lost, change or contradict a fresh start. Run it after touching `jai-language-server`, the IDE parts of `jaic` (`parser/ide.rs`, `ide/`, `sema/ide_sketch.rs`) or incremental analysis.
+A seeded checker that types into documents the way an editor does and asks the language server the same questions before, during and after, to find answers that get lost, change or contradict a fresh start. Run it after touching `jai-language-server`, the IDE parts of `jaic` (`crates/jaic-syntax/src/parser/ide.rs`, `crates/jaic/src/ide/`) or incremental analysis.
 
 ```sh
 cargo test -p jai-language-server --test integration typing_session::        # fast slice, fixed seeds
@@ -186,7 +186,7 @@ Traffic includes typing one character at a time (with auto-closed brackets), bac
 A second checker in the same file tree sends edit scenarios and, after each state a scenario names, compares the edited server with one freshly opened on the same texts. It finds edit paths (in-place body and declaration edits, pastes, token splices, rebases, module cache replay) that leave something different from a start from scratch. An exact undo returns to the original text, so the original answers must come back.
 
 ```sh
-cargo nextest run -p jai-language-server --test integration incremental_fresh::     # fixed seeds, a few minutes of CPU
+cargo nextest run -p jai-language-server --test integration incremental_fresh::     # fixed seeds
 cargo nextest run -p jai-language-server --test incremental_memory                  # retained bytes over edit and undo cycles
 cargo run --release -p jai-language-server --example incremental_fuzz -- \\
     --seeds 0..40 --scenarios 6 tests/lsp/incremental/main.jai                      # more seeds
@@ -196,7 +196,7 @@ python3 tools/fuzz/fuzz.py run lsp_incremental --seconds 600      # libFuzzer, a
 ```
 What is compared, for every open document: diagnostics, semantic tokens, hover and definition at sampled identifiers, document symbols and inlay hints. Inlay hints are skipped while any document has an error, because type hints deliberately survive a syntax error. A document with an unclosed literal is skipped too (see check g above).
 
-Scenarios (`typing_session/incremental_scenarios.rs`), each over a randomly chosen document of the input (the main file, a file it `#load`s, a module it imports):
+Scenarios (`crates/jai-language-server/examples/support/typing_session/incremental_scenarios.rs`), each over a randomly chosen document of the input (the main file, a file it `#load`s, a module it imports):
 
 | Scenario | Edits |
 | --- | --- |
@@ -215,13 +215,13 @@ Seeds are the repository's own sources: `tests/lsp/incremental/` for the fixed t
 
 A failure prints the first difference (document, kind, both answers), the edit script shortened by delta debugging (every `Op::Change`, `Op::Replace`, `Op::Settings` and each `Op::Observe` that asked the edited server its questions), and the command that replays the seed. Replay a shortened script by pasting it into a test that calls `checker::replay` (see `breaking_a_loaded_declarations_header_updates_its_uses` in `crates/jai-language-server/tests/incremental_fresh.rs`); a bug that is not fixed yet is saved there as an `#[ignore = "reason"]` test.
 
-`incremental_memory` is a test binary of its own that counts every allocation (`jaic::memory_limit::CountingAllocator`). It runs twelve rounds of a token edit and quick fixes, each with an editor's requests and an exact undo, and requires that the bytes held after the last round stay within 128 KiB of those after the second. A server that logged every compile's file list grew by about 45 KB a round here, and one that kept the hash of every text it had been sent for a long time by about 5 KB.
+`incremental_memory` is a test binary of its own that counts every allocation (`jaic::memory_limit::CountingAllocator`). It runs twelve rounds of a token edit and quick fixes, each with an editor's requests and an exact undo, and requires that the bytes held after the last round stay within 128 KiB of those after the second.
 
 The libFuzzer target `lsp_incremental` takes the document as the first part of its input and the scenario choices as the rest; a saved crash goes in a folder named for the target under `fuzz/regressions/`.
 
 ### Options
 
-`Config` in `typing_session.rs`: `scenarios`, `diff_every`, `probes`, `full_probes`, `budget`, `hang`, `outside`, `max_failures`. The example takes `--seeds A..B`, `--scenarios N`, `--diff-every N`, `--stdlib DIR`, `--list FILE`. `TYPING_FUZZ_DUMP=DIR` writes each failing document's text to `DIR`.
+`Config` in `crates/jai-language-server/examples/support/typing_session.rs`: `scenarios`, `diff_every`, `probes`, `full_probes`, `budget`, `hang`, `outside`, `max_failures`, `deadline`, `declarations_only`. The example takes `--seeds A..B`, `--scenarios N`, `--diff-every N`, `--stdlib DIR`, `--list FILE`. `TYPING_FUZZ_DUMP=DIR` writes each failing document's text to `DIR`.
 
 ### Requirements
 
@@ -232,7 +232,7 @@ The libFuzzer target `lsp_incremental` takes the document as the first part of i
 A second checker opens a multi-program workspace on disk with indexing set to all programs, applies edits, saves, reverts, undo, created and deleted files, `jacket.toml` edits, stdlib saves and restarts, and records the work the server did for each step. It finds answers that are right but cost too much: programs re-checked that do not read the changed file, indexing that stalls, an edit that waits.
 
 ```sh
-cargo test -p jai-language-server --test integration workspace_session::     # fixed seeds, W3 to W6
+cargo test -p jai-language-server --test integration workspace_session::     # fixed seeds, W1 to W6
 cargo run --release -p jai-language-server --example workspace_fuzz -- \\
     --generated --seeds 0..20 --steps 40 --fresh-every 10                    # small generated workspaces
 cargo run --release -p jai-language-server --example workspace_fuzz -- \\
@@ -251,7 +251,7 @@ The workspace is copied to a temporary folder and the stdlib to another, so stdl
 | W5 | The errors of every file equal a fresh server's over the same files and open buffers (every `--fresh-every` steps and at the end). |
 | W6 | No panic, and no step past `Config::hang` (the process ends with status 112). |
 
-Each seed prints the compiles per kind of step, restores served from the cache, the time to the edited document's diagnostics next to a fresh server's, the startup and restart times and the longest gap between two progress advances. `--no-scope` turns W1 and W2 off and leaves the numbers; the `cargo test` slice does the same until invalidation is exact.
+Each seed prints the compiles per kind of step, restores served from the cache, the time to the edited document's diagnostics next to a fresh server's, the startup and restart times and the longest gap between two progress advances. `--no-scope` turns W1 and W2 off and leaves the numbers.
 
 ### Corpus projects
 

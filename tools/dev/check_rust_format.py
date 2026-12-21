@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check Cargo-managed authored Rust sources and present standalone packages.
+"""Check the formatting of the workspace's Rust sources, and that every authored crate is part of the checked workspace.
 
 `rustfmt` lays out lines; `tools/rust-spacing` adds the blank lines it never adds, so guard blocks, `let` runs and items stand apart.
 
@@ -11,7 +11,7 @@ cargo run -p rust-spacing            # every .rs file under crates/ and tools/ru
 cargo run -p rust-spacing -- --check # list files that would change; exit 1 (CI, hooks)
 cargo run -p rust-spacing -- a.rs b/ # given files and directories only
 ```
-`python3 tools/dev/dev.py fmt --lang rust` runs both. The pre-commit hook checks staged files, `tools/dev/pre_push_clippy.py check` checks the push, and `tools/dev/check_rust_format.py` is CI's check. Exit status 2 means a file is not valid Rust.
+`python3 tools/dev/dev.py fmt --lang rust` runs both. The pre-commit hook checks the staged files, and `dev.py fmt --lang rust --check` on the whole workspace runs this script, which is CI's check. `rust-spacing` exits with 2 when a file is not valid Rust.
 
 ## Rules
 
@@ -73,7 +73,7 @@ Statements inside macro invocations are token trees and are left alone, as are s
 
 ## rustfmt options
 
-`rustfmt.toml` enables these on top of the defaults (the pinned nightly `rustfmt` runs them; the rest of the workspace builds on stable, see Rust toolchains):
+`rustfmt.toml` sets edition and style edition 2024, `max_width = 100`, `newline_style = "Unix"` and `blank_lines_upper_bound = 2`, and uses unstable options, so it runs on the pinned nightly `rustfmt`. These options come on top of the defaults:
 
 | Option | Effect |
 | --- | --- |
@@ -85,8 +85,8 @@ Statements inside macro invocations are token trees and are left alone, as are s
 | `reorder_impl_items` | Associated types and consts before methods in an `impl` |
 | `format_macro_matchers` | `macro_rules!` matchers are laid out like code |
 | `struct_variant_width = 0` | Enum struct variants always span lines, like struct literals |
-
-Tried and left out: `wrap_comments` (refills hand-wrapped paragraphs and splits inline code), `imports_granularity` (splits `use a::{b, c}` or merges whole crates), `overflow_delimited_expr` and `combine_control_expr = false` (denser or noisier), `force_multiline_blocks`, `match_block_trailing_comma`.
+| `struct_lit_single_line = false`, `fn_single_line = false`, `empty_item_single_line = false` | Struct literals, function bodies and empty items span lines |
+| `single_line_if_else_max_width = 0`, `single_line_let_else_max_width = 0` | `if`/`else` and `let`/`else` never sit on one line |
 
 ## Blame
 

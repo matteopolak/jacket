@@ -6,7 +6,7 @@ bindings with tools/corpus/bindings-corpus/generate.jai, ask clang for the layou
 generator names (names from `-ast-dump=json`, numbers from `sizeof`/`_Alignof`/`offsetof` compiled to
 LLVM IR), and compare them.
 The upstream headers are parsed only inside tools/corpus/upstream_sandbox.py. Exits 1 on any mismatch,
-generation error or manifest problem. Docs: tools/corpus/bindings_corpus.py.
+generation error or manifest problem.
 
 Usage: JAIC=<jaic> python3 tools/corpus/bindings_corpus.py [--library ID]... [--triple T]...
 
@@ -14,7 +14,7 @@ Pinned C libraries that `Bindings_Generator` binds, checked struct by struct aga
 
 ## Checking a library
 
-`tools/corpus/bindings_corpus.py` runs every library in `corpus/bindings/libraries.json` against every triple in the same file:
+This script runs every library in `corpus/bindings/libraries.json` against every triple in the same file:
 
 1. Downloads the archive with `toolkit.download.pinned`, which checks its SHA-256. The tree is extracted once under `~/.cache/jaic/bindings-corpus/trees/`.
 2. For each listed header, runs the generator (`tools/corpus/bindings-corpus/generate.jai`) with that header as its source. The output holds `#assert(size_of(R) == N)`, `align_of` and `offset_of` lines.
@@ -81,7 +81,7 @@ Targets without a sysroot (macOS hosts, bare metal) have no C library headers. `
 | `--no-sandbox` | Run the upstream headers without the sandbox. Not for CI. |
 | `--json PATH` | Write every cell's result, including unmatched records and mismatches. |
 
-The generator also needs the Bindings_Generator helper library, built by `tools/developer_checks/build_generator_platform.py` (see development).
+The generator also needs the Bindings_Generator helper library, built by `tools/developer_checks/build_generator_platform.py`.
 
 ## Requirements
 

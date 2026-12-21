@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Builds, tests and runs jaic on Linux (x86-64 or arm64) inside an Apple `container` VM, with no
-# network. See tools/dev/linux_x64.sh.
+# Builds, tests and runs jaic on Linux (x86-64 or arm64) inside an Apple `container` VM, with no network.
 #
 #   tools/dev/linux_x64.sh build [cargo args...]
 #   tools/dev/linux_x64.sh test [cargo test args...]
@@ -22,7 +21,7 @@
 #   CROSS_SCRATCH          folder `cross-up` mounts read-write (default none; $TMPDIR is always mounted)
 #   CROSS_MOUNTS           extra host folders `cross-up` mounts read-write, colon separated
 #
-# `tools/dev/linux_x64.sh` builds, tests and runs `jaic` as a Linux program (x86-64 or arm64) on an Apple Silicon Mac, for checking target-dependent behaviour: `#asm` forms, system calls, Linux stdlib paths, the signal-context code in `interp/guard.rs`.
+# This script builds, tests and runs `jaic` as a Linux program (x86-64 or arm64) on an Apple Silicon Mac, for checking target-dependent behaviour: `#asm` forms, system calls, Linux stdlib paths, the signal-context code in `interp/guard.rs`.
 #
 # ```sh
 # tools/dev/linux_x64.sh build
@@ -44,10 +43,7 @@
 #
 # `JAIC_STDLIB_DIR` mounts a host module folder at `/modules` and uses it as `JAIC_STDLIB`.
 #
-# ## Environment variables
-#
-# - Image, scratch folder, VM size, architecture: `LINUX_X64_IMAGE`, `LINUX_X64_SCRATCH`/`LINUX_ARM64_SCRATCH`, `LINUX_MEMORY`/`LINUX_CPUS`, `LINUX_ARCH`.
-# - A new subcommand goes in the `case` at the end of the script; keep the mounts, `vm` options and `--network none` shared.
+# A new subcommand goes in the `case` at the end of the script; keep the mounts, `vm` options and `--network none` shared.
 #
 # ## Cross targets: i686, s390x, powerpc64 and armv7
 #
@@ -61,11 +57,11 @@
 # jacket test --runner "$PWD/tools/dev/qemu_run.sh" -- -target i686-unknown-linux-gnu
 # ```
 # - `sysroots` is the only step that needs the network. It builds `tools/dev/linux-cross.Dockerfile` (Debian `qemu-user`, `gcc-*-linux-gnu`, `libc6-dev-*-cross`, `clang`, `lld`); everything after it runs with `--network none`.
-# - `cross-up` starts one long-lived container, `jacket-cross`, that mounts the repo, `CROSS_SCRATCH` (a scratch volume, when set), `$TMPDIR` and `CROSS_MOUNTS` at the same paths as on the Mac, so the paths in a link command or a test mean the same thing inside. `cross-exec -- COMMAND` runs in it (about 0.4 s each); `cross-down` removes it.
-# - `jaic` links these programs on the Mac itself, with `ld.lld` against the sysroot `jacket toolchain add` fetched (toolchain discovery). The container only runs them. powerpc64 is the exception: lld refuses ELFv1, so it links on Linux with the GNU cross driver.
-# - The cross container gets `CROSS_MEMORY` (default `4G`) and `CROSS_CPUS` (default `2`). Keep it at 4G or less on a 16 GiB Mac: qemu plus a cargo build in a larger VM sends the host into swap. `cross-down` then `cross-up` applies a change.
-# - `qemu_run.sh` caps each program: its address space is limited to `QEMU_MEMORY_KB` (default 4 GiB; i686 also gets `-R 3G`; qemu-arm reserves all 4 GiB of guest space, so its cap is at least 5 GiB) so a runaway test fails with an allocation error, and `timeout` kills qemu after `QEMU_TIMEOUT` seconds (default 300, exit 124). Run `jacket test` with `-j 1` or `-j 2`, and not while cargo builds.
-# - `qemu_run.sh` is the runner: `qemu-i386`, `qemu-s390x`, `qemu-ppc64` or `qemu-arm` with the matching glibc sysroot. Without Apple's `container` it fails with an install hint; there is no fallback.
+# - `cross-up` starts one long-lived container, `jacket-cross`, that mounts the repo, `CROSS_SCRATCH` (a scratch volume, when set), `$TMPDIR` and `CROSS_MOUNTS` at the same paths as on the Mac, so the paths in a link command or a test mean the same thing inside. `cross-exec -- COMMAND` runs in it; `cross-down` removes it.
+# - `jaic` links these programs on the Mac itself, with `ld.lld` against the sysroot `jacket toolchain add` fetched (toolchain discovery). The container only runs them. powerpc64 is the exception: lld refuses ELFv1 objects, so it links with the GNU binutils that the cross image builds for `powerpc64-linux-gnu`.
+# - The cross container gets `CROSS_MEMORY` (default `4G`) and `CROSS_CPUS` (default `2`). Keep it at 4G or less on a 16 GiB Mac. `cross-down` then `cross-up` applies a change.
+# - `qemu_run.sh` caps each program: its address space is limited to `QEMU_MEMORY_KB` (default 4 GiB; i686 also gets `-R 3G`; qemu-arm reserves all 4 GiB of guest space, so its cap is at least 5 GiB), and `timeout` kills qemu after `QEMU_TIMEOUT` seconds (default 300, exit 124). Run `jacket test` with `-j 1` or `-j 2`, and not while cargo builds.
+# - `qemu_run.sh` is the runner: `qemu-i386`, `qemu-s390x`, `qemu-ppc64` or `qemu-arm` with the matching glibc sysroot. Without Apple's `container` it exits with 127 and an install hint.
 # - The image is arm64, so armv7 runs under qemu too; the amd64 `LINUX_ARCH` is not used here.
 set -euo pipefail
 

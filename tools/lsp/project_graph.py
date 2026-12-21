@@ -26,7 +26,7 @@ All children run without network access and with writes restricted to scratch. R
 
 ## Where the code lives
 
-Discovery and cross-order comparisons live in `tools/lsp/project_graph.py`. The `--order-seed` handling in `ide_coverage/runner.rs` shuffles stable inputs; `ide_coverage/order.rs` captures observations. Keep missing observations and failed processes as failures. Do not filter files based on whether their LSP check succeeds.
+Discovery and cross-order comparisons live in `tools/lsp/project_graph.py`. The `--order-seed` handling in `crates/jai-language-server/examples/ide_coverage/runner.rs` shuffles stable inputs; `crates/jai-language-server/examples/ide_coverage/order.rs` captures observations. Keep missing observations and failed processes as failures. Do not filter files based on whether their LSP check succeeds.
 
 ## Options
 
