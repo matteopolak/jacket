@@ -1,4 +1,5 @@
-// Native socket declarations for macos.
+// Binding names written by hand beside the generated declarations: the socket names of macOS, each the generated
+// declaration in internal/bindings/posix.
 #scope_file
 #import "internal/bindings/posix/types";
 Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";

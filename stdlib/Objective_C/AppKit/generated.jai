@@ -1,4 +1,5 @@
-// AppKit declarations; the hand-written API is in module.jai.
+// Binding names written by hand beside the generated declarations: the AppKit constants; the classes are in
+// classes.jai.
 
 NSOpenGLPFAAllRenderers: NSOpenGLPixelFormatAttribute : 1;
 NSOpenGLPFATripleBuffer: NSOpenGLPixelFormatAttribute : 3;

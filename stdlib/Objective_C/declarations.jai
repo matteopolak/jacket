@@ -1,3 +1,6 @@
+// Binding names written by hand beside the generated declarations: the Foundation and AppKit classes and the
+// framework types they use.
+//
 // The Objective-C runtime (types, `objc_msgSend` and the calls that look up and register classes) is generated:
 // `internal/bindings/objc-sdk`. The Foundation and AppKit classes below are not generated from the library's published
 // headers yet: tools/bindings/generator/generate.py does not cover them (docs/maintainers/tools/native-bindings.md).

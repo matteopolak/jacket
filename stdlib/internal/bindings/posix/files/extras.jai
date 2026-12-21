@@ -1,6 +1,6 @@
-// Written by hand beside the generated declarations: the directory-entry and file-mode helpers the headers define as
-// macros, the system-call number bases of macOS, and `pipe` until the
-// parts of macOS and Android are regenerated.
+// Binding names written by hand beside the generated declarations: the directory-entry and file-mode helpers the
+// headers define as macros, the system-call number bases of macOS, and `pipe` until the parts of macOS and Android
+// are regenerated.
 
 #scope_file
 #import "internal/bindings/posix/types";

@@ -1,6 +1,6 @@
-// Written by hand beside the generated declarations: `kevent64` with a filter and flags that are enums, so a program
-// writes `.filter = .READ` and `.flags = .ADD` instead of integers (the layout is the one of `struct kevent64_s` in
-// the SDK's `sys/event.h`).
+// Binding names written by hand beside the generated declarations: `kevent64` with a filter and flags that are
+// enums, so a program writes `.filter = .READ` and `.flags = .ADD` instead of integers (the layout is the one of
+// `struct kevent64_s` in the SDK's `sys/event.h`).
 
 #scope_file
 #import "internal/bindings/posix/types";
