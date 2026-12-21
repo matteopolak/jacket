@@ -17,6 +17,9 @@ import re
 NAME_LINK = re.compile(r'\[([A-Za-z_]\w*)\]')
 
 NOTES = {
+    'POSIX_macos': {'freeaddrinfo': '@FreesArgument'},
+    'POSIX_linux': {'freeaddrinfo': '@FreesArgument'},
+    'POSIX_android': {'freeaddrinfo': '@FreesArgument'},
     'Windows': {
         'GetStdHandle': '@ReturnsStandardHandle',
         'GlobalFree': '@MaybeFreesArgument',

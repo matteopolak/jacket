@@ -3935,7 +3935,7 @@ rresvport_af :: (__alport: *s32, __af: sa_family_t) -> s32 #c_call #foreign libc
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
 getaddrinfo :: (__name: *u8, __service: *u8, __req: *addrinfo, __pai: **addrinfo) -> s32 #c_call #foreign libc;
 // Free `addrinfo` structure AI including associated storage.
-freeaddrinfo :: (__ai: *addrinfo) -> void #c_call #foreign libc;
+freeaddrinfo :: (__ai: *addrinfo) -> void #c_call #foreign libc; @FreesArgument
 // Convert error return from `getaddrinfo` to a string.
 gai_strerror :: (__ecode: s32) -> *u8 #c_call #foreign libc;
 // Translate a socket address to a location and service name.

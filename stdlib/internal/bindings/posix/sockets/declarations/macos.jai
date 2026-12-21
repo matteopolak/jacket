@@ -1689,7 +1689,7 @@ endhostent :: () -> void #c_call #foreign libc;
 endnetent :: () -> void #c_call #foreign libc;
 endprotoent :: () -> void #c_call #foreign libc;
 endservent :: () -> void #c_call #foreign libc;
-freeaddrinfo :: (unknown0: *addrinfo) -> void #c_call #foreign libc;
+freeaddrinfo :: (unknown0: *addrinfo) -> void #c_call #foreign libc; @FreesArgument
 gai_strerror :: (unknown0: s32) -> *u8 #c_call #foreign libc;
 getaddrinfo :: (unknown0: *u8, unknown1: *u8, unknown2: *addrinfo, unknown3: **addrinfo) -> s32 #c_call #foreign libc;
 gethostbyaddr :: (unknown0: *void, unknown1: socklen_t, unknown2: s32) -> *hostent #c_call #foreign libc;

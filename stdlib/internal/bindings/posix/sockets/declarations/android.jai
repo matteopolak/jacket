@@ -2704,7 +2704,7 @@ addrinfo :: struct {
 }
 
 getaddrinfo :: (__node: *u8, __service: *u8, __hints: *addrinfo, __result: **addrinfo) -> s32 #c_call #foreign libc;
-freeaddrinfo :: (__ptr: *addrinfo) -> void #c_call #foreign libc;
+freeaddrinfo :: (__ptr: *addrinfo) -> void #c_call #foreign libc; @FreesArgument
 // Android ABI error: POSIX getnameinfo(3) uses `socklen_t` rather than `size_t`.
 getnameinfo :: (__sa: *sockaddr, __sa_length: socklen_t, __host: *u8, __host_length: u64, __service: *u8, __service_length: u64, __flags: s32) -> s32 #c_call #foreign libc;
 gai_strerror :: (__error: s32) -> *u8 #c_call #foreign libc;
