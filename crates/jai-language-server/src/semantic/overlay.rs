@@ -113,9 +113,15 @@ static EPOCHS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(
 
 impl Default for StdlibWatch {
     fn default() -> Self {
+        let roots = std::sync::Mutex::default();
+
+        // Where a mutex is boxed on first use (macOS), the first lock makes that block; made
+        // here, it is not a compile's, whose region is gone while the watch lives on.
+        drop(roots.lock());
+
         Self {
             epoch: std::sync::atomic::AtomicU64::new(Self::next()),
-            roots: std::sync::Mutex::default(),
+            roots,
         }
     }
 }
