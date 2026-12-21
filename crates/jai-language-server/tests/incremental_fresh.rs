@@ -181,6 +181,11 @@ fn edit(start: (u32, u32), end: (u32, u32), text: &str) -> Edit {
 
 /// Runs `script` over the fixture and returns the first difference from a fresh server.
 fn replay(file: &'static str, script: Vec<Action>) -> Option<String> {
+    replay_with(file, script, quick())
+}
+
+/// [`replay`] with `config`, whose `full_probes` says how many places of the text are compared.
+fn replay_with(file: &'static str, script: Vec<Action>, config: Config) -> Option<String> {
     on_big_stack(move || {
         let root = repository();
         let stdlib = root.join("stdlib");
@@ -192,7 +197,7 @@ fn replay(file: &'static str, script: Vec<Action>) -> Option<String> {
             environment: &environment,
         };
 
-        checker::replay(&input, &script, &quick())
+        checker::replay(&input, &script, &config)
     })
 }
 
@@ -608,6 +613,92 @@ fn a_procedure_written_over_several_leaves_every_unknown_name_in_the_errors() {
                 "check_equivalent :: (f: *Formatter, a: Item, b: Item) {\n    if a.is_import && b.is_import return;\n    if !a.multi_line && !b.multi_line && a.is_import == b.is_import return;\n    add_blank_line(f, a.end, b.start);\n}\n",
             )],
         })],
+    );
+
+    assert_eq!(difference, None);
+}
+
+/// Found by `incremental_fuzz --declarations` over `examples/chip8`, seed 0: constants and a
+/// struct added and taken away again leave a definition naming the library code that read a
+/// note, at a line the note no longer has.
+#[test]
+fn constants_and_a_copied_struct_added_and_taken_away_leave_the_definitions() {
+    let cli = "Cli :: struct {\n    rom: string; @positional @required\n    preset: string = \"modern\";\n    seed: u32 = 1;\n    cycles_per_frame: int = 12; @range(1,10000)\n    cycles: int = 1200; @range(1,100000000)\n    scale: int = 6; @range(1,16)\n    foreground: string = \"A8FF60\";\n    background: string = \"101820\";\n    no_audio: bool;\n    smoke: bool;\n    window_frames: int; @range(0,100000)\n}\n";
+    let difference = replay_with(
+        "examples/chip8/main.jai",
+        vec![
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((3, 0), (3, 0), "zz_24_0 :: 1;\n")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((4, 0), (4, 0), cli)],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((3, 0), (3, 0), "zz_28_2 :: 3;\n")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((3, 0), (4, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((4, 0), (17, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((3, 0), (4, 0), "")],
+            }),
+        ],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}
+
+/// Found by `incremental_fuzz --declarations` over `examples/editor`, seed 0: constants and a
+/// struct added around the entry's declarations and taken away again leave a definition naming
+/// library code a fresh server does not.
+#[test]
+fn constants_and_a_struct_added_and_taken_away_leave_the_definitions() {
+    let difference = replay_with(
+        "examples/editor/main.jai",
+        vec![
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((5, 0), (5, 0), "zz_24_0 :: 1;\n")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (6, 0),
+                    (6, 0),
+                    "Cli :: struct {\n    target: string = \".\"; @positional\n    smoke: bool;\n}\n",
+                )],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((5, 0), (5, 0), "zz_28_2 :: 3;\n")],
+            }),
+            step(Op::Observe),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((5, 0), (6, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((6, 0), (10, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((5, 0), (6, 0), "")],
+            }),
+            step(Op::Observe),
+        ],
+        Config::default(),
     );
 
     assert_eq!(difference, None);

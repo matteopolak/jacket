@@ -25,6 +25,8 @@ for note: header.notes {
 }
 ```
 
+A reader names its note by file, line and column. When the language server rebases a file onto its current text (`ide_rebase_file`), each reader's note moves with the text, so a note that only changed line is still found by go to definition.
+
 ## Precision
 
 Reads are per note, not per `notes` array. Walking an array and loading `note.text` (the string view) reads no note. Only the text bytes count, so the usual `==` test reads only the notes it matches. `==` compares lengths before calling `memcmp`, and a `memcmp` that finds a difference is not a read. A prefix test (`begins_with`) or parsing `@Tag(args)` byte by byte reads the notes it looks at.

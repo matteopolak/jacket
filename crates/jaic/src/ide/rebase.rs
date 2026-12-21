@@ -52,6 +52,11 @@ pub(crate) struct Rebase<'a> {
     texts: Vec<(Arc<str>, FileId)>,
     /// The text now.
     pub(crate) text: Arc<str>,
+    /// How the program spells the edited file's path (`paths::program_path`), which is how a note
+    /// names the file it is in.
+    path: Arc<str>,
+    /// The line tables of the old text and of the text now, for moving the place of a note.
+    note_lines: Option<(crate::source::LineIndex, crate::source::LineIndex)>,
     /// Spans of `of` with no place in the text now: what a replaced body held that nothing took
     /// back. A debug build asserts there are none.
     pub(crate) lost: usize,
@@ -139,6 +144,41 @@ impl Rebase<'_> {
             .iter()
             .find(|(t, _)| Arc::ptr_eq(t, text))
             .map(|(_, f)| *f)
+    }
+
+    /// Move the place of a note written in the edited file (line and column, which name a
+    /// position in the text the compile read) to where the text now has it.
+    pub(crate) fn note_place(&mut self, place: &mut crate::interp::note_watch::NotePlace) {
+        if self.probe || *place.path != *self.path {
+            return;
+        }
+
+        let Some((old, _)) = self.texts.iter().find(|(_, id)| *id == self.file) else {
+            return;
+        };
+        let old = old.clone();
+        let (before, after) = self.note_lines.get_or_insert_with(|| {
+            (
+                crate::source::LineIndex::new(&old),
+                crate::source::LineIndex::new(&self.text),
+            )
+        });
+        let file = self.file;
+        let to_doc = self.to_doc;
+        let mut moved = |(line, col): (u32, u32)| {
+            let index = (line.max(1) as usize - 1).min(before.line_count() - 1);
+            let start = before.line_range(index).map_or(0, |r| r.0);
+            let at = (start + col.max(1) as usize - 1).min(old.len());
+            let now = to_doc(file, at as u32)? as usize;
+            let (line, col) = after.line_byte_col(now.min(self.text.len()));
+
+            Some((line as u32, col as u32))
+        };
+
+        if let (Some(start), Some(end)) = (moved(place.start), moved(place.end)) {
+            place.start = start;
+            place.end = end;
+        }
     }
 
     /// The offset in the text now of `offset` of `file`, one of `of`.
@@ -294,6 +334,8 @@ impl Respan for super::polymorphs::IdePolymorph {
 
 impl Respan for super::note_readers::NoteReader {
     fn respan(&mut self, r: &mut Rebase<'_>) {
+        r.note_place(&mut self.note);
+
         if let Some(file) = r.text_file(&self.text)
             && !r.probing()
         {
@@ -518,6 +560,8 @@ impl Compiler {
             to_doc,
             texts,
             text: text.clone(),
+            path: crate::paths::program_path(&self.src.sources.get(file).path.to_string()).into(),
+            note_lines: None,
             lost: 0,
             first_lost: None,
             stale: Rc::default(),
