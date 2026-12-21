@@ -166,7 +166,7 @@ END
 }
 
 /// Failing checks: (name, body of `main`, the report's line, its message).
-const CHECK_CASES: [(&str, &str, u32, &str); 7] = [
+const CHECK_CASES: [(&str, &str, u32, &str); 8] = [
     (
         "bounds",
         "a: [3] int;\n    i := 5 + a[0];\n    print(\"%\\n\", a[i]);",
@@ -178,6 +178,12 @@ const CHECK_CASES: [(&str, &str, u32, &str); 7] = [
         "w := 300 + get_command_line_arguments().count;\n    c := cast(u8) w;\n    print(\"%\\n\", c);",
         6,
         "cast of 301 to `u8` overflows",
+    ),
+    (
+        "cast_high_bit",
+        "w := ~cast(u64) (get_command_line_arguments().count - 1);\n    c := cast(s64) w;\n    print(\"%\\n\", c);",
+        6,
+        "cast of 18446744073709551615 to `s64` overflows",
     ),
     (
         "switch",
