@@ -35,6 +35,19 @@ def require(*tools):
                      f"to make their fixtures. Install it ({HINTS[tool]}), then run again.")
 
 
+# The suffix of a program the build writes: Windows adds `.exe` to `cjpeg-static`.
+EXE = ".exe" if os.name == "nt" else ""
+
+
+def built_program(build, name, suffix=EXE):
+    """The program `name` that cmake wrote into `build` (a multi-configuration generator puts it in `Release`)."""
+    for folder in (build, build / "Release"):
+        found = folder / f"{name}{suffix}"
+        if found.is_file():
+            return found
+    sys.exit(f"generate_jpeg.py: the build in {build} wrote no `{name}{suffix}`.")
+
+
 def run(command, **kwargs):
     subprocess.run([str(part) for part in command], check=True, **kwargs)
 
@@ -63,9 +76,14 @@ def build_tools(work):
     bin = work / "bin"
     bin.mkdir(exist_ok=True)
     for name in ("cjpeg", "djpeg"):
-        link = bin / name
+        built = built_program(build, f"{name}-static")
+        link = bin / f"{name}{EXE}"
         link.unlink(missing_ok=True)
-        link.symlink_to(build / f"{name}-static")
+        if EXE:
+            # Creating a symbolic link takes a privilege a Windows runner does not give.
+            shutil.copy2(built, link)
+        else:
+            link.symlink_to(built)
     return bin
 
 

@@ -38,5 +38,33 @@ class Prerequisites(unittest.TestCase):
         self.assertIn('output_dir("image-conformance", "jpeg")', source)
 
 
+class BuiltPrograms(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(1, str(SCRIPT.parent.parent.parent))
+        sys.path.insert(1, str(SCRIPT.parent))
+        import generate_jpeg
+
+        self.generate_jpeg = generate_jpeg
+
+    def test_a_program_is_found_with_the_suffix_the_platform_gives_it(self):
+        with tempfile.TemporaryDirectory() as build:
+            (Path(build) / "cjpeg-static.exe").write_bytes(b"")
+            found = self.generate_jpeg.built_program(Path(build), "cjpeg-static", ".exe")
+            self.assertEqual(found.name, "cjpeg-static.exe")
+
+    def test_a_multi_configuration_build_keeps_its_programs_in_release(self):
+        with tempfile.TemporaryDirectory() as build:
+            (Path(build) / "Release").mkdir()
+            (Path(build) / "Release" / "djpeg-static.exe").write_bytes(b"")
+            found = self.generate_jpeg.built_program(Path(build), "djpeg-static", ".exe")
+            self.assertEqual(found.parent.name, "Release")
+
+    def test_a_program_the_build_did_not_write_is_named(self):
+        with tempfile.TemporaryDirectory() as build:
+            with self.assertRaises(SystemExit) as stopped:
+                self.generate_jpeg.built_program(Path(build), "cjpeg-static", ".exe")
+            self.assertIn("cjpeg-static.exe", str(stopped.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
