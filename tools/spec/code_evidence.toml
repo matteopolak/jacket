@@ -1,0 +1,601 @@
+# What public code shows about operators, null and call modifiers. tools/spec/code_claims.py checks each entry
+# against the repository at its pinned commit and writes it as a claim (see its docstring for the fields).
+# `binds = [[tighter, looser]]` marks the grouping an entry shows; docs/spec/expressions/precedence.md is built from it.
+# `how = "stated"`: the file prints or comments the result. `how = "run"`: the program is run with jaic.
+
+# --- Arithmetic: / % ---
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.3_numbers.jai"
+line = 10
+subject = "arithmetic division of integers"
+claim = "Dividing the integer 8 by the integer 3 gives the integer 2, so the quotient of two integers has no fractional part."
+quote = 'print("8 / 3 is %\n", 8 / 3);'
+code = ['print("8 / 3 is %\n", 8 / 3); // => 8 / 3 is 2']
+how = "stated"
+result = "// => 8 / 3 is 2"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.3_numbers.jai"
+line = 11
+subject = "arithmetic division of a float by an integer"
+claim = "Dividing the float literal 8.0 by the integer 3 gives a float with a fractional part, 2.666667, so the integer operand is converted."
+quote = 'print("8.0 / 3 is %\n", 8.0 / 3);'
+code = ['print("8.0 / 3 is %\n", 8.0 / 3); // => 8.0 / 3 is 2.666667']
+how = "stated"
+result = "// => 8.0 / 3 is 2.666667"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.3_numbers.jai"
+line = 12
+subject = "arithmetic remainder"
+claim = "The `%` operator gives the remainder of an integer division: 8 % 3 is 2."
+quote = 'print("8 \% 3 is %\n", 8 % 3);'
+code = ['print("8 \% 3 is %\n", 8 % 3); // => 8 % 3 is 2']
+how = "stated"
+result = "// => 8 % 3 is 2"
+
+# --- Arithmetic: precedence of / and - ---
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.3_numbers.jai"
+line = 84
+binds = [["/", "-"]]
+subject = "operator precedence of division and subtraction"
+claim = "With count equal to 10, `count/2 - 1` is 4, the same as `(count/2) - 1`, so division groups before subtraction; `count/(2 - 1)` is 10, so parentheses make the subtraction go first."
+quote = 'print("%\n", count/2 - 1);'
+code = [
+  'count := 10;',
+  'print("%\n", count/2 - 1);   // => 4',
+  'print("%\n", (count/2) - 1); // => 4',
+  'print("%\n", count/(2 - 1)); // => 10',
+]
+how = "stated"
+result = "// => 10"
+
+# --- Bitwise: & | << >> <<< and the precedence of & ---
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.4_bitwise.jai"
+line = 13
+subject = "bitwise and"
+claim = "The bitwise `&` of the binary literals 0b11001100 and 0b10001000 is 136, which is 0b10001000: a bit is set in the result only where both operands have it."
+quote = 'print("11001100 & 10001000 is %\n", 0b11001100 & 0b10001000);'
+code = ['print("11001100 & 10001000 is %\n", 0b11001100 & 0b10001000); // => 136']
+how = "stated"
+result = "// => 136"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.4_bitwise.jai"
+line = 14
+subject = "bitwise or"
+claim = "The bitwise `|` of the binary literals 0b11001100 and 0b10000011 is 207, which is 0b11001111: a bit is set in the result where either operand has it."
+quote = 'print("11001100 | 10000011 is %\n", 0b11001100 | 0b10000011);'
+code = ['print("11001100 | 10000011 is %\n", 0b11001100 | 0b10000011); // => 207']
+how = "stated"
+result = "// => 207"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.4_bitwise.jai"
+line = 6
+subject = "bitwise shift left and right"
+claim = "Shifting the integer 1 left by one place gives 2, and shifting that 2 right by one place gives 1 again."
+quote = 'al := ab << 1;'
+code = ['ab := 0b00_01;', 'al := ab << 1;', 'ar := al >> 1;']
+how = "stated"
+result = "al is: 2"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.4_bitwise.jai"
+line = 10
+subject = "bitwise rotate left"
+claim = "Rotating the integer 1 left by one place with `<<<` gives 2."
+quote = 'alr := ab <<< 1;'
+code = ['alr := ab <<< 1;']
+how = "stated"
+result = "alr is: 2"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.4_bitwise.jai"
+line = 19
+binds = [["&", "=="]]
+subject = "operator precedence of bitwise and and equality"
+claim = "In `n & 1 == 0`, with n equal to 8, the `&` is applied first and then the comparison with 0 gives true, so `&` binds tighter than `==`."
+quote = 'print("%\n", n & 1 == 0);'
+code = ['n := 8;', 'print("%\n", n & 1 == 0); // => true']
+how = "stated"
+result = "// => true"
+
+# --- Comparison ---
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.1_bools.jai"
+line = 8
+subject = "comparison equality of integer and float"
+claim = "The integer 1 and the float 1.0 compare equal with `==`, giving true."
+quote = 'print("Are 1 and 1.0 equal? %\n", 1 == 1.0);'
+code = ['print("Are 1 and 1.0 equal? %\n", 1 == 1.0); // => Are 1 and 1.0 equal? true']
+how = "stated"
+result = "// => Are 1 and 1.0 equal? true"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/06/6.1_bools.jai"
+line = 13
+subject = "comparison inequality"
+claim = "The `!=` operator gives true when the two integers 7 and 42 differ."
+quote = 'print("%\n", n != m);'
+code = ['n := 7;', 'm := 42;', 'print("%\n", n != m); // => true']
+how = "stated"
+result = "// => true"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/50/50.1_guessing_game_linux.jai"
+line = 61
+subject = "comparison less than and greater than"
+claim = "A guess below the answer is labelled too low by `guess < game.answer`, a guess above it is labelled too high by `guess > game.answer`, and a guess equal to it is neither."
+quote = 'ifx guess < game.answer then "too low"'
+code = [
+  'ifx guess < game.answer then "too low"',
+  'else ifx guess > game.answer then "too high"',
+  'else "the answer!";',
+]
+how = "stated"
+result = 'else "the answer!";'
+
+# --- Assignment operators ---
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/17/17.19_parameter_reference.jai"
+line = 7
+subject = "assignment multiply operator"
+claim = "`p_ *= 2` multiplies every component of the vector 1.2, 3.14 by 2 and stores the product back, giving 2.4, 6.28."
+quote = 'p_ *= 2;'
+code = ['p_ *= 2;', 'v1 := Vector2.{1.2, 3.14};  ', 'print("v2 is %", v2); // => v2 is {2.4, 6.28}']
+how = "stated"
+result = "// => v2 is {2.4, 6.28}"
+
+# --- Bit tests ---
+
+[[evidence]]
+repo = "asu4net/stb_image_jai"
+path = "modules/stb_image_jai/module.jai"
+line = 4215
+subject = "bitwise shift right assignment"
+claim = "A compound `>>=` shifts a variable right and stores the result back: in a procedure whose comment says it returns the index of the highest set bit, each step tests `z >= 0x10000` and then runs `z >>= 16`."
+quote = 'if z >= 0x10000 { n += 16; z >>= 16; }'
+code = ['if z >= 0x10000 { n += 16; z >>= 16; }']
+how = "stated"
+result = "// returns 0..31 for the highest set bit"
+
+[[evidence]]
+repo = "beattiecameron/gltf_parser"
+path = "modules/jaison/module.jai"
+line = 262
+subject = "cast to bool with double negation"
+claim = "The expression `!!(value & 0x8000_0000)` is returned as the `is_negative` result of a procedure that tests an IEEE float's bits: the bool is true when the sign bit of the u32 is set, which is when the masked value is nonzero."
+quote = '!!(value & 0x8000_0000)'
+code = ['return (is_special && mant), is_special && !mant, !!(value & 0x8000_0000);']
+how = "stated"
+result = "is_negative: bool"
+
+# --- null ---
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/11/11.4_memory.jai"
+line = 23
+subject = "null assigned to a pointer"
+claim = "`null` is assigned to a pointer variable of type `*s64` to clear it."
+quote = 'n2 = null;'
+code = ['n2 := New(int);   // (5)', 'n2 = null;  // (7) to really wipe out the previous value in that memory location']
+how = "stated"
+result = "// (7) to really wipe out the previous value in that memory location"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/17/17.16_recursive_this.jai"
+line = 15
+subject = "null the default value of a pointer"
+claim = "A struct with two pointer members that is declared without a value prints both pointers as null."
+quote = 'print("ref is %\n", ref);'
+code = ['ref: Self_Referential;', 'print("ref is %\n", ref);   // (3) => ref is {null, null}']
+how = "stated"
+result = "// (3) => ref is {null, null}"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/18/18.1_array_literals.jai"
+line = 38
+subject = "null data pointer of an empty array"
+claim = "An empty array literal has count 0 and a data pointer that prints as null."
+quote = 'print("% - %\n", emp.count, emp.data);'
+code = ['emp := string.[]; // (5)', 'print("% - %\n", emp.count, emp.data); // => 0 - null']
+how = "stated"
+result = "// => 0 - null"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/33/33.8_load_font.jai"
+line = 10
+subject = "null pointer test"
+claim = "A pointer is compared with `null` using `!=`; the assertion holds when the pointer is not null."
+quote = 'assert(my_font != null);'
+code = ['assert(my_font != null);']
+how = "stated"
+result = "assert(my_font != null);"
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/33/33.5_gl_sdl.jai"
+line = 15
+subject = "null pointer test"
+claim = "A pointer is compared with `null` using `==` in an `if` condition."
+quote = 'if window == null {'
+code = ['if window == null {']
+how = "stated"
+result = "if window == null {"
+
+# --- no_inline ---
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/17/17.7_inlining.jai"
+line = 9
+subject = "no_inline call modifier"
+claim = "`no_inline` written before a call keeps that one call from being inlined, even though the procedure is declared `inline` and its other call is inlined."
+quote = 'no_inline test_local_inline(2);'
+code = [
+  'test_local_inline :: inline (x:int) { /*...*/ }',
+  'test_local_inline(2); // (3) code of test_local_inline is inlined',
+  'no_inline test_local_inline(2); // (4) not inlined',
+]
+how = "stated"
+result = "// (4) not inlined"
+
+[[evidence]]
+repo = "frading/jai-2-029-nan-handling"
+path = "repro_full.jai"
+line = 9
+subject = "no_inline procedure declaration"
+claim = "`no_inline` is written between `::` and the parameter list to declare a procedure that is not inlined."
+quote = 'row_if_lt  :: no_inline (t: float64, x: float64) -> bool'
+code = ['row_if_lt  :: no_inline (t: float64, x: float64) -> bool { if t <  x return true; return false; }']
+how = "stated"
+result = "row_if_lt  :: no_inline"
+
+# --- Observed with jaic: the expression as written at the line, with values chosen here ---
+
+[[evidence]]
+repo = "44434241/editool"
+path = "main.jai"
+line = 823
+binds = [["<<", "+"]]
+subject = "operator precedence of shift and addition"
+claim = 'With u32 operands r = 1, g = 2 and b = 3, `r + g << 8 + b << 16` evaluates to 197121, which is 1 + (2 << 8) + (3 << 16): each `<<` is applied before the additions, so `<<` binds tighter than `+`.'
+quote = 'col32: u32 = r + g << 8 + b << 16;'
+code = ['col32: u32 = r + g << 8 + b << 16;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    r: u32 = 1; g: u32 = 2; b: u32 = 3;
+    col32: u32 = r + g << 8 + b << 16;
+    print("%\n", col32);
+}
+'''
+output = '197121'
+
+[[evidence]]
+repo = "gmoshkin/log_viewer"
+path = "main.jai"
+line = 3930
+binds = [["<<", "+"]]
+subject = "operator precedence of shift and addition"
+claim = 'With u8 operands l = 10 and h = 5, `l << 4 + h` evaluates to 165, which is (10 << 4) + 5, so `<<` binds tighter than `+`.'
+quote = 'result[write_cursor] = l << 4 + h;'
+code = ['result[write_cursor] = l << 4 + h; write_cursor += 1; continue;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    l: u8 = 10; h: u8 = 5;
+    result: [1] u8; write_cursor := 0;
+    result[write_cursor] = l << 4 + h;
+    print("%\n", result[0]);
+}
+'''
+output = '165'
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/35/raylib/extras/sprite.jai"
+line = 34
+binds = [["*", "-"]]
+subject = "operator precedence of multiplication and subtraction"
+claim = 'With position.x = 10, anchor.x = 0.5, width = 4 and abs(scale.x) = 2, `position.x - sprite.anchor.x * sprite.width * abs(sprite.scale.x)` evaluates to 6, which is 10 - (0.5 * 4 * 2): the products are formed before the subtraction.'
+quote = 'dest.x = position.x - sprite.anchor.x * sprite.width * abs(sprite.scale.x);'
+code = ['dest.x = position.x - sprite.anchor.x * sprite.width * abs(sprite.scale.x);']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic"; #import "Math";
+main :: () {
+    px := 10.0; anchor := 0.5; width := 4.0; sx := -2.0;
+    x := px - anchor * width * abs(sx);
+    print("%\n", x);
+}
+'''
+output = '6'
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/52/52.2_jai_raylib_pong.jai"
+line = 112
+subject = "arithmetic negation with the unary minus"
+claim = 'The unary `-` gives the negation of its operand: with ball.velocity.x = 3.0, `ball.velocity.x *= -1;` multiplies the variable by -1 and stores the product, leaving -3.0 in it.'
+quote = 'ball.velocity.x *= -1;'
+code = ['ball.velocity.x *= -1;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    x := 3.0;
+    x *= -1;
+    print("%\n", x);
+}
+'''
+output = '-3'
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/35/raylib/raymath.jai"
+line = 63
+subject = "arithmetic multiplication of two numbers"
+claim = 'The `*` operator gives the product of its two operands: with a = {3, 5} and b = {4, 6}, `a.x * b.x` is 12 and `a.y * b.y` is 30.'
+quote = 'return make_vector2(a.x * b.x, a.y * b.y);'
+code = ['return make_vector2(a.x * b.x, a.y * b.y);']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    ax := 3; ay := 5; bx := 4; by := 6;
+    print("% %\n", ax * bx, ay * by);
+}
+'''
+output = '12 30'
+
+[[evidence]]
+repo = "asu4net/stb_image_jai"
+path = "modules/stb_image_jai/module.jai"
+line = 4215
+subject = "bitwise shift right assignment"
+claim = 'With the u32 value 0x12345, the statement `if z >= 0x10000 { n += 16; z >>= 16; }` adds 16 to n and leaves 1 in z: `>>=` shifts z right by 16 bits and stores it back.'
+quote = 'if z >= 0x10000 { n += 16; z >>= 16; }'
+code = ['if z >= 0x10000 { n += 16; z >>= 16; }']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    z: u32 = 0x12345; n: s32 = 0;
+    if z >= 0x10000 { n += 16; z >>= 16; }
+    print("% %\n", n, z);
+}
+'''
+output = '16 1'
+
+[[evidence]]
+repo = "gothamor/tokimeki-memorial-english-patch"
+path = "native/src/toolchain/sha256.jai"
+line = 43
+subject = "bitwise xor and bitwise not"
+claim = 'With the u32 values e = 0xF0F0F0F0, f = 0x12345678 and g = 0x9ABCDEF0, `(e & f) ^ (~e & g)` evaluates to 0x1A3C5E70: the `~` inverts all 32 bits of e, each result bit comes from f where e has a 1 bit and from g where it has a 0 bit, and `^` combines the two masked values.'
+quote = 'ch := (e & f) ^ (~e & g);'
+code = ['ch := (e & f) ^ (~e & g);']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    e: u32 = 0xF0F0F0F0; f: u32 = 0x12345678; g: u32 = 0x9ABCDEF0;
+    ch := (e & f) ^ (~e & g);
+    print("%\n", formatInt(ch, base=16));
+}
+'''
+output = '1a3c5e70'
+
+[[evidence]]
+repo = "gothamor/tokimeki-memorial-english-patch"
+path = "app/src/patch/crc32.jai"
+line = 15
+subject = "bitwise xor"
+claim = 'With the u32 values c = 0xFFFFFFFF and CRC32_POLY = 0xEDB88320, the statement `c = ifx c & 1 then (c >> 1) ^ CRC32_POLY else c >> 1;` leaves 0x92477CDF in c: `c & 1` is nonzero, so the result is the shifted value 0x7FFFFFFF combined by `^` with the constant, which flips every bit where the constant has a 1 bit.'
+quote = 'for 1..8  c = ifx c & 1 then (c >> 1) ^ CRC32_POLY else c >> 1;'
+code = ['for 1..8  c = ifx c & 1 then (c >> 1) ^ CRC32_POLY else c >> 1;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    c: u32 = 0xFFFFFFFF; CRC32_POLY :: 0xEDB88320;
+    c = ifx c & 1 then (c >> 1) ^ CRC32_POLY else c >> 1;
+    print("%\n", formatInt(c, base=16));
+}
+'''
+output = '92477cdf'
+
+[[evidence]]
+repo = "goldhorizon/focal"
+path = "src/editors.jai"
+line = 4572
+subject = "bitwise rotate right"
+claim = 'For the s32 value 1, `(cast(s32) 1) >>> 1` is -2147483648, the lowest s32 value: the rotate moves the low bit into the top bit, which is the sign bit.'
+quote = 'EMPTY_LINE_BIT  :: (cast(s32) 1) >>> 1;'
+code = ['EMPTY_LINE_BIT  :: (cast(s32) 1) >>> 1;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    EMPTY_LINE_BIT :: (cast(s32) 1) >>> 1;
+    print("%\n", EMPTY_LINE_BIT);
+}
+'''
+output = '-2147483648'
+
+[[evidence]]
+repo = "beattiecameron/gltf_parser"
+path = "modules/jaison/module.jai"
+line = 262
+subject = "cast to bool with double negation"
+claim = 'For the u32 value 0x80000001, `!!(value & 0x8000_0000)` evaluates to true, and for the value 1 it evaluates to false: `!!` turns a nonzero integer into true and zero into false.'
+quote = '!!(value & 0x8000_0000)'
+code = ['return (is_special && mant), is_special && !mant, !!(value & 0x8000_0000);']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    a: u32 = 0x80000001; b: u32 = 1;
+    print("% %\n", !!(a & 0x8000_0000), !!(b & 0x8000_0000));
+}
+'''
+output = 'true false'
+
+[[evidence]]
+repo = "wz-wahffle/gba"
+path = "source/cpu-mmu.jai"
+line = 780
+binds = [["&", "!="]]
+subject = "operator precedence of bitwise and and inequality"
+claim = 'With val = 0x80, `val & 0x80 != 0` evaluates to true, and with val = 0x01 it evaluates to false: the `&` is applied before the `!=` test.'
+quote = 'apu.master_enable = val & 0x80 != 0;'
+code = ['apu.master_enable = val & 0x80 != 0;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    a: u8 = 0x80; b: u8 = 0x01;
+    print("% %\n", a & 0x80 != 0, b & 0x80 != 0);
+}
+'''
+output = 'true false'
+
+[[evidence]]
+repo = "52gearsent-svg/focus"
+path = "modules/File_Async/io_uring.jai"
+line = 438
+binds = [["&", "=="]]
+subject = "operator precedence of bitwise and and equality"
+claim = 'With value = 0b0111 and flags = 0b0101, `value & flags == flags` evaluates to true, and with value = 0b0100 it evaluates to false: the `&` is applied before the `==`.'
+quote = 'return value & flags == flags;'
+code = ['return value & flags == flags;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    flags := 5; v1 := 7; v2 := 4;
+    print("% %\n", v1 & flags == flags, v2 & flags == flags);
+}
+'''
+output = 'true false'
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/51/51.1_game_of_life.jai"
+line = 28
+binds = [["<", "||"], [">", "||"]]
+subject = "comparison less than and greater than with logical or"
+claim = 'For count = 1 and count = 4 the condition `count < 2 || count > 3` is true, and for count = 2 and count = 3 it is false: the comparisons are evaluated before the `||`.'
+quote = 'if count < 2 || count > 3 then'
+code = ['if count < 2 || count > 3 then']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    for count: 1..4 print("% ", count < 2 || count > 3);
+    print("\n");
+}
+'''
+output = 'true false false true'
+
+[[evidence]]
+repo = "ivo-balbaert/the_way_to_jai"
+path = "examples/51/51.2_game_of_life_gui.jai"
+line = 237
+binds = [[">=", "&&"], ["<", "&&"]]
+subject = "comparison greater than or equal and less than"
+claim = 'With M = 5, `i >= 0 && i < M && j >= 0 && j < M` is true for i = 0, j = 2, false for i = -1, j = 2 and false for i = 5, j = 0: `>=` is true when the left value is not below the right and `<` only when it is below, and the comparisons are evaluated before the `&&`.'
+quote = 'if i >= 0 && i < M && j >= 0 && j < M then {'
+code = ['if i >= 0 && i < M && j >= 0 && j < M then {']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    M := 5;
+    check :: (i: int, j: int, M: int) -> bool { return i >= 0 && i < M && j >= 0 && j < M; }
+    print("% % %\n", check(0, 2, M), check(-1, 2, M), check(5, 0, M));
+}
+'''
+output = 'true false false'
+
+[[evidence]]
+repo = "44434241/editool"
+path = "utils.jai"
+line = 75
+subject = "comparison less than or equal"
+claim = 'With l = 2 and r = 5, `l <= v && v <= r` is true for v = 2 and for v = 5, and false for v = 1 and for v = 6: `<=` also holds when the two values are equal.'
+quote = 'return l <= v && v <= r;'
+code = ['return l <= v && v <= r;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    l := 2; r := 5;
+    for v: 1..6 print("% ", l <= v && v <= r);
+    print("\n");
+}
+'''
+output = 'false true true true true false'
+
+[[evidence]]
+repo = "52gearsent-svg/focus"
+path = "src/langs/common.jai"
+line = 60
+binds = [["&&", "||"]]
+subject = "operator precedence of logical and and logical or"
+claim = 'With the u32 values 0x415 and 0x120, the expression `utf32 >= 0x410 && utf32 <= 0x42F || utf32 >= 0x100 && utf32 <= 0x17F` is true for 0x415 and for 0x120 and false for 0x300: each `&&` pair is formed before the `||` joins them.'
+quote = 'utf32 >= 0x410 && utf32 <= 0x42F ||  // capital cyrillic'
+code = ['utf32 >= 0x410 && utf32 <= 0x42F ||  // capital cyrillic']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    f :: (utf32: u32) -> bool { return utf32 >= 0x410 && utf32 <= 0x42F || utf32 >= 0x100 && utf32 <= 0x17F; }
+    print("% % %\n", f(0x415), f(0x120), f(0x300));
+}
+'''
+output = 'true true false'

@@ -48,6 +48,8 @@ The `defer` keyword is followed by one statement.[1][2]
 - `reserved` is every word the language reserves. A page that writes one as inline code must have a `[keywords]` entry.
 - `[keywords]`, `[directives]`, `[operators.<Group>]` and `[symbols]` map a term to `page` or `page#Heading` (the heading as written). With only a page, the first section that mentions the term is used. The index shows the first sentence of that section's first paragraph and links the section, so no text is written in this file.
 - `not-directives` lists `#` names that pages write but that are not directives.
+- `not-operators` lists operator-like names (`++`) that pages write only to say the language does not have them. Any
+  other inline code span made of operator characters must have an `[operators]` or `[symbols]` entry.
 
 An entry is valid when its section writes the term as inline code, in a code block, in its heading, or, for a word, in its prose. A symbol is not found inside a longer run of operator characters, so `+` is not `+=`.
 
@@ -59,7 +61,7 @@ An entry is valid when its section writes the term as inline code, in a code blo
 - a page is in no group, in two, in the wrong folder, or a group names a page that is not there;
 - a `[n]` has no line at the end of the page, a line is never used, numbers are out of order or repeated, or a key is not in the source catalogue (the file and line are named);
 - an entry points at a page or heading that does not exist, or at a section that never mentions its term;
-- a page uses a reserved word as inline code, or a `#directive` in code, that has no entry;
+- a page uses a reserved word as inline code, a `#directive` in code, or an operator-like span, that has no entry;
 - a link between the published pages leads to a missing page or anchor.
 
 After a page is renamed or its headings change, the check names the entries to update. A keyword or directive the pages never mention has no definition to link, so it has no entry; `reserved` still lists it.

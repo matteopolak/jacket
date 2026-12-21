@@ -413,6 +413,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `build.py` | Publish the language spec as the pages of the docs site and the wiki (tools/spec/build.py). | CI, tools |
+| `code_claims.py` | Turn the code evidence of `code_evidence.toml` into claims the spec writer reads. | tools |
 | `grammar.py` | Find claims whose code a speech transcript or OCR garbled, by asking the jaic parser. | tools |
 | `stats.py` | Print how the claims fall into the sections of the map, to tune `sections.toml`. | - |
 | `write_spec.py` | Write the language spec (docs/spec) from the extracted, cited claims. | tools |

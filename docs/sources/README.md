@@ -87,13 +87,17 @@ python3 tools/sources/media.py --claims "$JACKET_SOURCES/claims" --sources "$JAC
 
 ## Language spec
 
-`tools/spec/write_spec.py` writes [`docs/spec`](../spec/) from the claims, one page per section of `tools/spec/sections.toml`, in the folder of its group in `tools/spec/index.toml`. It refreshes the video and post catalogue first, hashes each section's claims, and asks the model to rewrite only the sections whose hash changed (`tools/spec/state.json`). The pages are the spec itself, not a copy: a person can edit one, and the next run rewrites it only when its claims change. Every page is checked before it is kept: each sentence ends with one to six citations, each citation falls inside a claim of that section, code comes from the claims, and no source's words are copied. A page that fails is asked again with the problems listed, and keeps its old text if it still fails.
+`tools/spec/write_spec.py` writes [`docs/spec`](../spec/) from the claims, one page per section of `tools/spec/sections.toml`, in the folder of its group in `tools/spec/index.toml`. It refreshes the video and post catalogue first, hashes each section's claims, and asks the model to rewrite only the sections whose hash changed (`tools/spec/state.json`). The pages are the spec itself, not a copy: a person can edit one, and the next run rewrites it only when its claims change. Every page is checked before it is kept: each sentence ends with one to six citations, each citation falls inside a claim of that section, code comes from the claims, and no source's words are copied. A page that fails is asked again with the problems listed, and keeps its old text if it still fails. A rewrite that states fewer than four fifths of the rules the section had before is a failure too, and a merge must keep three quarters of the draft's rules and cited claims.
+
+Public code is a source of claims. `tools/spec/code_evidence.toml` lists what a line of a pinned repository shows (a result its file prints, or the value jaic gives for the expression as written there, run on a program that imports nothing from the repository); `tools/spec/code_claims.py` checks every entry against the repository's files and writes it as a claim cited `[@owner/repo, path:line]`. The same file feeds `docs/spec/expressions/precedence.md`.
 
 Rules are written from claims extracted from public videos, posts and code. When sources disagree, the newest dated source wins and only the current behaviour is stated. Rules from high-confidence claims are preferred, a medium-confidence claim is used only when nothing better covers the point, and a low-confidence claim is never used alone. A claim that states no checkable behaviour is left out, and so is anything the claims do not support. Module APIs are not described in the spec; they are cited in the standard library's doc comments.
 
 ```sh
 JACKET_SOURCES=/path/to/sources python3 tools/spec/write_spec.py   # changed sections only
 python3 tools/spec/write_spec.py --only defer,using --force        # chosen sections
+python3 tools/spec/code_claims.py --repos "$JACKET_SOURCES/repos/github" --out "$JACKET_SOURCES/claims/code" \\
+    --page docs/spec/expressions/precedence.md                      # code claims and the precedence page
 python3 tools/spec/stats.py --claims "$JACKET_SOURCES/claims" --sources "$JACKET_SOURCES"   # claims per section
 ```
 

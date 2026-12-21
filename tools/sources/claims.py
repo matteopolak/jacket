@@ -2,7 +2,10 @@
 
 Claim files live outside the repository, one JSON object per line:
 
-    <claims>/<category>/<source-id>.jsonl     (category is `written` for posts and text)
+    <claims>/<category>/<source-id>.jsonl     (category is `written` for posts and text, `code` for public code)
+
+A `code` claim comes from tools/spec/code_claims.py: `cite.source_id` is `<repository URL>@<commit>` (the id of
+docs/sources/keys.json) and `cite.line` is `path:line` inside the repository at that commit.
 
 The extractor appends to them while it runs, so this module only reads. A claim whose `cite.date` is empty gets
 its date from `<sources>/inventory/media-dates.json` (`{video id: YYYY-MM-DD}`) by `cite.source_id`.
@@ -14,6 +17,7 @@ import json
 from pathlib import Path
 
 WRITTEN = "written"
+CODE = "code"
 
 
 def load_dates(sources: Path) -> dict[str, str]:

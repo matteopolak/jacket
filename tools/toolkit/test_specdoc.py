@@ -216,6 +216,21 @@ class SpecTests(unittest.TestCase):
 
         self.assertEqual(out, [])
 
+    def test_an_operator_a_page_writes_as_code_needs_an_entry_unless_it_is_listed_as_not_an_operator(self):
+        page = USING + "\nThe `*=` form and the `++` form, but not `a *= b`.\n"
+        out = self.spec(files={"docs/spec/core/using.md": page}).problems()
+
+        self.assertTrue(any("the operator `*=` is used in using" in p for p in out), out)
+        self.assertTrue(any("the operator `++` is used in using" in p for p in out), out)
+
+        listed = INDEX.replace('not-directives = ["#nothing"]', 'not-directives = ["#nothing"]\nnot-operators = ["++"]')
+        listed = listed.replace('"+" = "using#Forms"', '"+" = "using#Forms"\n"*=" = "using#Forms"')
+        page = page.replace("Write `using x`", "Write `*=` and `using x`")
+        self.assertEqual(self.spec(index=listed, files={"docs/spec/core/using.md": page}).problems(), [])
+
+        both = listed.replace('not-operators = ["++"]', 'not-operators = ["++", "+"]')
+        self.assertTrue(any("+ is both defined and in not-operators" in p for p in self.spec(index=both).problems()))
+
     def test_a_symbol_is_not_found_in_a_longer_operator(self):
         self.assertTrue(mentions(["Use `a + b`."], "+", ""))
         self.assertFalse(mentions(["Use `a += b`."], "+", ""))

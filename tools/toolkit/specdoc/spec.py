@@ -134,6 +134,7 @@ class Spec:
     reserved: list[str]
     directives: dict[str, str]
     not_directives: list[str]
+    not_operators: list[str]
     operators: dict[str, dict[str, str]]
     symbols: dict[str, str]
     catalogue: Catalogue
@@ -161,6 +162,7 @@ class Spec:
             list(config.get("reserved", [])),
             dict(config.get("directives", {})),
             list(config.get("not-directives", [])),
+            list(config.get("not-operators", [])),
             {group: dict(entries) for group, entries in config.get("operators", {}).items()},
             dict(config.get("symbols", {})),
             Catalogue.read(root / "docs" / "sources"),
@@ -232,6 +234,12 @@ class Spec:
             out.append(f"{INDEX_FILE}: the keyword `{word}` is used in {', '.join(sorted(used_keywords[word]))} and has no entry in [keywords]")
         for word in sorted(set(used_directives) - set(self.directives) - set(self.not_directives)):
             out.append(f"{INDEX_FILE}: the directive `{word}` is used in {', '.join(sorted(used_directives[word]))} and has no entry in [directives]")
+        defined = {term for table in self.operators.values() for term in table} | set(self.symbols)
+        for span, where in sorted(self.used_operators().items()):
+            if span not in defined and span not in self.not_operators:
+                out.append(f"{INDEX_FILE}: the operator `{span}` is used in {', '.join(sorted(where))} and has no entry in [operators] or [symbols]")
+        for span in sorted(set(self.not_operators) & defined):
+            out.append(f"{INDEX_FILE}: {span} is both defined and in not-operators")
         for word in sorted(set(self.directives) & set(self.not_directives)):
             out.append(f"{INDEX_FILE}: {word} is both a directive and in not-directives")
         for word in sorted(set(self.keywords) - set(self.reserved)):
@@ -259,6 +267,19 @@ class Spec:
                     if not code and span in self.reserved:
                         words.setdefault(span, set()).add(page.stem)
         return words, directives
+
+    def used_operators(self) -> dict[str, set[str]]:
+        """The inline code spans of the pages that are only operator characters (`+`, `<<=`, `!!`): span -> pages."""
+        spans: dict[str, set[str]] = {}
+        for page in self.pages.values():
+            for line, code in fenced_lines(page.text):
+                if code:
+                    continue
+                for match in CODE_SPAN.finditer(line):
+                    span = match.group(0).strip("`").strip().replace("\\|", "|")
+                    if span and all(c in OPERATOR_CHARS + "[]" for c in span) and not span.startswith("#"):
+                        spans.setdefault(span, set()).add(page.stem)
+        return spans
 
     # Rendering
 

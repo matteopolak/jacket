@@ -38,7 +38,10 @@ REDDIT_THREAD = re.compile(r"/comments/\w+/([^/]+)/")
 
 
 def source_id(claim: dict) -> str:
+    """`youtube:<id>` for a video, the extractor's id for a post, `<URL>@<commit>` for code."""
     cite = claim["cite"]
+    if claim["category"] == claim_files.CODE:
+        return cite["source_id"]
     return f"youtube:{cite['source_id']}" if claim["category"] != claim_files.WRITTEN else cite["source_id"]
 
 
@@ -103,6 +106,8 @@ def entries(claims: list[dict], authors: dict[str, str]) -> dict[str, dict]:
     and the first non-empty author and title win, so an entry does not depend on claim order."""
     found: dict[str, dict] = {}
     for claim in claims:
+        if claim["category"] == claim_files.CODE:
+            continue
         cite = claim["cite"]
         sid = source_id(claim)
         entry = found.setdefault(sid, {"prefix": key_prefix(claim), "post": claim["category"] == claim_files.WRITTEN,

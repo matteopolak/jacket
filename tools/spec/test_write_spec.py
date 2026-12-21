@@ -115,6 +115,47 @@ class RunTests(unittest.TestCase):
             self.assertEqual(state["sections"]["defer"]["dropped"], {"vague": 1})
 
 
+class ShrinkTests(unittest.TestCase):
+    """A rewrite never keeps a page that states far fewer rules than the section had before."""
+
+    run_once = RunTests.run_once
+
+    def test_a_page_that_loses_rules_is_asked_again_and_then_kept_out(self):
+        three = ("## Order\n\n`defer` runs at scope exit. [@jblow-talk-2019-05-01-language-design, 0:10:00] "
+                 "`defer` nests. [@jblow-talk-2019-05-01-language-design, 0:11:00] "
+                 "`defer` runs last first. [@jblow-talk-2019-05-01-language-design, 0:12:00]\n=== DROPPED ===\n")
+        claims = [claim("a", "defer"), claim("b", "defer", start="0:11:00", text="Nesting."), claim("c", "defer", start="0:12:00", text="Order.")]
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            state = self.run_once(claims, FakeModel([three]), {}, out)
+            self.assertEqual(state["sections"]["defer"]["rules"], 3)
+            old = (out / "statements" / "defer.md").read_text(encoding="utf-8")
+            model = FakeModel([GOOD, GOOD, GOOD])
+            new = self.run_once(claims, model, state, out, force=True)
+            self.assertEqual(len(model.calls), 3)
+            self.assertIn("the page states 1 rules", model.calls[1])
+            self.assertTrue(new["sections"]["defer"]["failed"])
+            self.assertEqual((out / "statements" / "defer.md").read_text(encoding="utf-8"), old)
+
+    def test_a_merge_that_drops_most_of_the_draft_is_not_taken(self):
+        draft = "## Order\n\n" + " ".join(f"Rule {n} holds. [@jblow-talk-2019-05-01-language-design, 0:1{n}:00]" for n in range(4)) + "\n"
+        claims = [claim(str(n), "defer", start=f"0:1{n}:00", text=f"Rule {n}.") for n in range(4)]
+        cut = "## Order\n\nRule 0 holds. [@jblow-talk-2019-05-01-language-design, 0:10:00]\n"
+        write_spec.attach_keys(claims, KEYS)
+        outcome = write_spec.merge(claims, draft, lambda system, user: cut, "merge", 1)
+        self.assertTrue(outcome.problems)
+        self.assertEqual(outcome.body, draft)
+
+
+class CodeClaimTests(unittest.TestCase):
+    def test_a_code_claim_cites_its_repository_and_line(self):
+        code = {**claim("a", "defer"), "category": "code"}
+        code["cite"] = {"source": "code", "source_id": "https://github.com/o/r@abc", "line": "src/a.jai:7"}
+        keys = {"https://github.com/o/r@abc": "o/r"}
+        write_spec.attach_keys([code], keys)
+        self.assertEqual(code["cite_text"], "[@o/r, src/a.jai:7]")
+
+
 class FolderTests(unittest.TestCase):
     def test_a_section_is_written_into_the_folder_of_its_group(self):
         folders = write_spec.folders()

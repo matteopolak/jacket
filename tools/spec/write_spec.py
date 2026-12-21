@@ -72,6 +72,8 @@ def stamp(start: str) -> str:
 
 def citation_of(claim: dict) -> str:
     cite = claim["cite"]
+    if claim["category"] == claim_files.CODE:
+        return f"[@{claim['source_key']}, {cite['line']}]"
     if claim["category"] != claim_files.WRITTEN:
         return f"[@{claim['source_key']}, {stamp(cite['start'])}]"
     line = cite.get("line")
@@ -102,9 +104,18 @@ def format_claims(section: sections.Section, claims: list[dict]) -> str:
     return "\n".join(out)
 
 
+def shrank(result: check.Result, floor: int) -> list[str]:
+    """The problem to report when a page states fewer rules than `floor`, else nothing."""
+    if result.rules >= floor:
+        return []
+    return [f"the page states {result.rules} rules; the section had {floor} or more before, so every rule that the "
+            "claims support must stay"]
+
+
 def ask(section: sections.Section, claims: list[dict], call: Callable[[str, str], str], system: str,
-        attempts: int) -> Outcome:
-    """Write one section, asking again with the problems listed until the checks pass or `attempts` run out."""
+        attempts: int, floor: int = 0) -> Outcome:
+    """Write one section, asking again with the problems listed until the checks pass or `attempts` run out. A page
+    with fewer than `floor` rules is a problem too, so a rewrite never drops what the section said before."""
     prompt = format_claims(section, claims)
     outcome = Outcome()
     user = prompt
@@ -116,7 +127,7 @@ def ask(section: sections.Section, claims: list[dict], call: Callable[[str, str]
             outcome.result, outcome.problems = check.Result(), []
             return outcome
         outcome.result = check.check_page(body, claims)
-        outcome.problems = outcome.result.problems
+        outcome.problems = outcome.result.problems + shrank(outcome.result, floor)
         if not outcome.problems:
             return outcome
         listing = "\n".join(f"- {p}" for p in outcome.problems[:30])
@@ -126,7 +137,8 @@ def ask(section: sections.Section, claims: list[dict], call: Callable[[str, str]
     return outcome
 
 
-MERGE_KEEP = 0.25
+MERGE_KEEP = 0.75  # of the draft's rules and of the claims it cites
+SHRINK_KEEP = 0.8  # of the rules a section had before it is written again
 
 
 def merge(claims: list[dict], body: str, call: Callable[[str, str], str], system: str, attempts: int) -> Outcome:
@@ -134,7 +146,8 @@ def merge(claims: list[dict], body: str, call: Callable[[str, str], str], system
     the same checks as a first draft, and must keep at least `MERGE_KEEP` of the rules. `problems` is not empty when
     every attempt failed; the draft is then kept."""
     outcome = Outcome(body=body)
-    original = check.check_page(body, claims).rules
+    before = check.check_page(body, claims)
+    original = before.rules
     user = body
     for attempt in range(1, attempts + 1):
         outcome.attempts = attempt
@@ -143,6 +156,9 @@ def merge(claims: list[dict], body: str, call: Callable[[str, str], str], system
         outcome.problems = list(outcome.result.problems)
         if not outcome.problems and outcome.result.rules < original * MERGE_KEEP:
             outcome.problems = [f"too much was removed: {outcome.result.rules} rules left of {original}"]
+        elif not outcome.problems and len(outcome.result.cited_claims) < len(before.cited_claims) * MERGE_KEEP:
+            outcome.problems = [f"too many sources were dropped: {len(outcome.result.cited_claims)} cited left of "
+                                f"{len(before.cited_claims)}"]
         if not outcome.problems:
             outcome.body = merged
             return outcome
@@ -225,7 +241,8 @@ def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], 
     def job(sid: str) -> tuple[Outcome, Outcome | None]:
         """(first draft or the page on disk, merge result); the draft is None-merged when the draft failed."""
         if sid in todo_set:
-            draft = ask(by_id[sid], by_section[sid], call, PROMPT_PATH.read_text(encoding="utf-8"), attempts)
+            floor = int(state["sections"].get(sid, {}).get("rules", 0) * SHRINK_KEEP)
+            draft = ask(by_id[sid], by_section[sid], call, PROMPT_PATH.read_text(encoding="utf-8"), attempts, floor)
             if draft.problems:
                 return draft, None
         else:
@@ -313,6 +330,7 @@ def main() -> int:
     catalogue_dir = ROOT / "docs/sources"
     keys_path = catalogue_dir / "media-keys.json"
     _, keys = media.plan_catalogue(claims, args.sources, json.loads(keys_path.read_text(encoding="utf-8")) if keys_path.exists() else {})
+    keys = {**keys, **json.loads((catalogue_dir / "keys.json").read_text(encoding="utf-8"))}
     call = None if args.dry_run else model.haiku()
     state = run(claims, keys, sections.load_map(), call, load_state(args.state), args.out,
                 only=set(args.only.split(",")) if args.only else None, force=args.force, workers=args.workers,
