@@ -103,6 +103,13 @@ pub(super) enum Library {
         archive: super::windows_imports::Archive,
         modules: Vec<(String, usize)>,
     },
+    /// A static library with no DLL behind it (`Uuid.lib`): the data it defines is copied out
+    /// of its objects when a symbol asks for it.
+    Static {
+        path: std::path::PathBuf,
+        data: std::sync::Arc<Vec<u8>>,
+        machine: u16,
+    },
 }
 
 /// What [`open`] reports when no DLL or import archive of the library exists.
@@ -145,6 +152,8 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
     }
 
     let mut failure = String::from(NO_MATCH);
+    // The first static archive without a DLL: what is left when nothing else provides the library.
+    let mut static_archive = None;
 
     'candidates: for candidate in
         candidates(name, system, base_dir, &dirs, cfg!(target_env = "gnu"))?
@@ -174,6 +183,11 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
                         "{} contains no supported DLL import provider (static archives cannot be dynamically loaded)",
                         path.display()
                     );
+
+                    if static_archive.is_none() {
+                        static_archive = Some((path.clone(), data));
+                    }
+
                     continue;
                 }
 
@@ -240,7 +254,56 @@ pub(super) fn open(name: &str, system: bool, base_dir: &str) -> Result<Library, 
         }
     }
 
+    // Nothing loads: the archive can still give the data it defines.
+    if let Some((path, data)) = static_archive {
+        return Ok(Library::Static {
+            path,
+            data: std::sync::Arc::new(data),
+            machine,
+        });
+    }
+
     Err(failure)
+}
+
+/// The address of a copy of the data `symbol` is in a static library, made once and kept for the
+/// life of the process.
+fn static_data_address(
+    path: &std::path::Path,
+    data: &[u8],
+    machine: u16,
+    symbol: &str,
+) -> Result<Option<u64>, String> {
+    static COPIES: Mutex<Vec<(String, usize)>> = Mutex::new(Vec::new());
+
+    let key = format!("{}|{symbol}", path.display());
+
+    if let Ok(copies) = COPIES.lock()
+        && let Some((_, address)) = copies.iter().find(|(known, _)| *known == key)
+    {
+        return Ok(Some(*address as u64));
+    }
+
+    let Some(bytes) = super::windows_imports::static_data(data, machine, symbol)
+        .map_err(|error| format!("{}: {error}", path.display()))?
+    else {
+        return Ok(None);
+    };
+    // Words, so the copy is as aligned as the data it holds needs.
+    let mut words = vec![0u64; bytes.len().div_ceil(8).max(1)];
+
+    // SAFETY: `words` holds at least `bytes.len()` bytes and the two do not overlap.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), words.as_mut_ptr().cast::<u8>(), bytes.len());
+    }
+
+    let address = Box::leak(words.into_boxed_slice()).as_ptr() as usize;
+
+    if let Ok(mut copies) = COPIES.lock() {
+        copies.push((key, address));
+    }
+
+    Ok(Some(address as u64))
 }
 
 pub(super) fn lookup_library(lib: Option<&Library>, symbol: &str) -> Result<Option<u64>, String> {
@@ -298,6 +361,11 @@ pub(super) fn lookup_library(lib: Option<&Library>, symbol: &str) -> Result<Opti
 
             Ok(Some(address as usize as u64))
         }
+        Some(Library::Static {
+            path,
+            data,
+            machine,
+        }) => static_data_address(path, data, *machine, symbol),
         Some(Library::Module(handle)) => Ok(lookup(Some(*handle), symbol)),
         None => Ok(lookup(None, symbol)),
     }

@@ -508,3 +508,67 @@ fn llvm_generated_short_imports_retain_actual_symbol_exports() {
     assert!(parsed.imports.is_empty());
     assert_eq!(parsed.providers, ["independently_named_42.dll"]);
 }
+
+/// A COFF object with one read-only data section holding `bytes`, named by `symbol`, and one
+/// code section naming `function`.
+fn data_object(machine: u16, symbol: &str, bytes: &[u8], function: &str) -> Vec<u8> {
+    let mut out = vec![0; 20];
+
+    out[0..2].copy_from_slice(&machine.to_le_bytes());
+    out[2..4].copy_from_slice(&2u16.to_le_bytes());
+
+    let headers = 20 + 2 * 40;
+    let data_at = headers;
+    let code_at = data_at + bytes.len();
+    let symbols_at = code_at + 1;
+    let section = |name: &[u8; 8], size: usize, at: usize, characteristics: u32| {
+        let mut header = vec![0; 40];
+
+        header[..8].copy_from_slice(name);
+        header[16..20].copy_from_slice(&(size as u32).to_le_bytes());
+        header[20..24].copy_from_slice(&(at as u32).to_le_bytes());
+        header[36..40].copy_from_slice(&characteristics.to_le_bytes());
+        header
+    };
+    let entry = |name: &str, value: u32, section: i16, storage: u8| {
+        let mut record = vec![0; 18];
+        let mut text = [0u8; 8];
+
+        // Names here are short enough to sit in the record.
+        text[..name.len()].copy_from_slice(name.as_bytes());
+        record[..8].copy_from_slice(&text);
+        record[8..12].copy_from_slice(&value.to_le_bytes());
+        record[12..14].copy_from_slice(&section.to_le_bytes());
+        record[16] = storage;
+        record
+    };
+
+    out.extend(section(b".rdata\0\0", bytes.len(), data_at, 0x4000_0040));
+    out.extend(section(b".text\0\0\0", 1, code_at, 0x6000_0020));
+    out.extend(bytes);
+    out.push(0xc3);
+    out.extend(entry(symbol, 0, 1, 2));
+    out.extend(entry(function, 0, 2, 2));
+    out[8..12].copy_from_slice(&(symbols_at as u32).to_le_bytes());
+    out[12..16].copy_from_slice(&2u32.to_le_bytes());
+    out.extend(4u32.to_le_bytes());
+    out
+}
+
+#[test]
+fn a_static_archive_gives_the_bytes_of_a_data_symbol_and_names_what_it_cannot() {
+    let guid: Vec<u8> = (1..=16).collect();
+    let data = archive(&[data_object(0x8664, "IID_T", &guid, "do_it")]);
+
+    assert_eq!(
+        imports::static_data(&data, 0x8664, "IID_T").unwrap(),
+        Some(guid)
+    );
+    // Code is not data the interpreter can hand out, and says so with the symbol.
+    let error = imports::static_data(&data, 0x8664, "do_it").unwrap_err();
+
+    assert!(error.contains("do_it") && error.contains("code"), "{error}");
+    assert_eq!(imports::static_data(&data, 0x8664, "other").unwrap(), None);
+    // An object for another CPU is not searched.
+    assert_eq!(imports::static_data(&data, 0xaa64, "IID_T").unwrap(), None);
+}

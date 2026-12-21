@@ -518,3 +518,145 @@ pub(crate) fn candidates(
 
     Ok(out)
 }
+
+/// The bytes a static archive's object defines `symbol` as, when it is read-only or writable
+/// data of the interpreter's CPU that no relocation changes: `None` when no object of the archive
+/// defines it. The symbol runs to the end of its section, which holds one constant for the
+/// Windows SDK's data libraries (`Uuid.lib`).
+///
+/// # Errors
+/// When the archive is malformed, or defines `symbol` as code, as zero-filled data, or as data a
+/// relocation would change.
+pub(crate) fn static_data(
+    data: &[u8],
+    expected: u16,
+    symbol: &str,
+) -> Result<Option<Vec<u8>>, String> {
+    if !data.starts_with(b"!<arch>\n") {
+        return Err("not a COFF archive".into());
+    }
+
+    let mut cursor = 8;
+
+    for _ in 0..data.len() {
+        if cursor >= data.len() {
+            break;
+        }
+
+        let header = bytes(data, cursor, 60)?;
+        let size = std::str::from_utf8(&header[48..58])
+            .map_err(|_| "invalid archive member length")?
+            .trim()
+            .parse::<usize>()
+            .map_err(|_| "invalid archive member length")?;
+        let name = std::str::from_utf8(&header[..16])
+            .map_err(|_| "invalid archive member name")?
+            .trim_end();
+
+        cursor += 60;
+
+        let mut payload = bytes(data, cursor, size)?;
+
+        if let Some(len) = name.strip_prefix("#1/") {
+            let len = len
+                .parse::<usize>()
+                .map_err(|_| "invalid extended member name")?;
+
+            payload = payload.get(len..).ok_or("truncated extended member name")?;
+        }
+
+        if !matches!(name, "/" | "//" | "/SYM64/")
+            && let Some(found) = object_data(payload, expected, symbol)?
+        {
+            return Ok(Some(found));
+        }
+
+        cursor += size + size % 2;
+    }
+
+    Ok(None)
+}
+
+/// [`static_data`] for one object.
+fn object_data(object: &[u8], expected: u16, symbol: &str) -> Result<Option<Vec<u8>>, String> {
+    // Import members and big objects carry no data of this kind.
+    if object.len() < 20 || u16_at(object, 0)? != expected || u16_at(object, 2)? == 0 {
+        return Ok(None);
+    }
+
+    let sections = u16_at(object, 2)? as usize;
+    let symbols_at = u32_at(object, 8)? as usize;
+    let count = u32_at(object, 12)? as usize;
+    let table = 20 + u16_at(object, 16)? as usize;
+    let strings = symbols_at
+        .checked_add(count.checked_mul(18).ok_or("COFF symbol overflow")?)
+        .ok_or("COFF symbol overflow")?;
+    let mut index = 0;
+
+    for _ in 0..count {
+        if index >= count {
+            break;
+        }
+
+        let record = bytes(object, symbols_at + index * 18, 18)?;
+        let aux = record[17] as usize;
+        let name: &[u8] = if record[..4] == [0, 0, 0, 0] {
+            let at = strings + u32_at(record, 4)? as usize;
+            let rest = object.get(at..).ok_or("COFF string out of bounds")?;
+
+            terminated(rest)?.0
+        } else {
+            let end = record[..8].iter().position(|&b| b == 0).unwrap_or(8);
+
+            &record[..end]
+        };
+
+        index += 1 + aux;
+
+        let section = u16_at(record, 12)? as i16;
+
+        // An external definition: storage class 2, in a section.
+        if name != symbol.as_bytes() || record[16] != 2 || section <= 0 {
+            continue;
+        }
+
+        if section as usize > sections {
+            return Err("COFF symbol names a section that is not there".into());
+        }
+
+        let header = bytes(object, table + (section as usize - 1) * 40, 40)?;
+        let characteristics = u32_at(header, 36)?;
+
+        if characteristics & 0x20 != 0 || characteristics & 0x2000_0000 != 0 {
+            return Err(format!("`{symbol}` is code in the archive, not data"));
+        }
+
+        if characteristics & 0x80 != 0 || u32_at(header, 20)? == 0 {
+            return Err(format!(
+                "`{symbol}` is zero-filled data in the archive, which holds no bytes to read"
+            ));
+        }
+
+        if u16_at(header, 32)? != 0 {
+            return Err(format!(
+                "`{symbol}` is data that the linker patches with relocations, which the interpreter cannot apply"
+            ));
+        }
+
+        let section_bytes = bytes(
+            object,
+            u32_at(header, 20)? as usize,
+            u32_at(header, 16)? as usize,
+        )?;
+        let value = u32_at(record, 8)? as usize;
+
+        return Ok(Some(
+            section_bytes
+                .get(value..)
+                .ok_or("COFF symbol value out of bounds")?
+                .to_vec(),
+        ));
+    }
+
+    Ok(None)
+}

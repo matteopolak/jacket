@@ -697,3 +697,61 @@ fn an_executable_with_a_program_export_leaves_no_import_library() {
         assert!(!left.exists(), "the linker left {}", left.display());
     }
 }
+
+/// A static system library that no DLL stands behind (`Uuid.lib`, which holds the GUIDs of the
+/// Windows interfaces) gives the interpreter the data it defines; a symbol it does not define is
+/// reported by name.
+#[test]
+fn the_interpreter_reads_data_from_a_static_system_library() {
+    if !cfg!(all(windows, target_env = "msvc")) {
+        return;
+    }
+
+    let dir = TempDir::new("native-static-data");
+    let header = "#import \"Basic\";\n\
+         GUID :: struct { a: u32; b: u16; c: u16; d: [8] u8; }\n\
+         uuid :: #library,system \"uuid\";\n";
+
+    std::fs::write(
+        dir.join("guid.jai"),
+        format!(
+            "{header}IID_IUnknown: GUID #elsewhere uuid;\n\
+             main :: () {{ print(\"% %\\n\", IID_IUnknown.d[0], IID_IUnknown.d[7]); }}\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("absent.jai"),
+        format!(
+            "{header}No_Such_Guid_In_Uuid: GUID #elsewhere uuid;\n\
+             main :: () {{ print(\"%\\n\", No_Such_Guid_In_Uuid.a); }}\n"
+        ),
+    )
+    .unwrap();
+
+    let run = |file: &str| {
+        jaic!()
+            .args([file, "-interp"])
+            .current_dir(&dir)
+            .output()
+            .unwrap()
+    };
+    let found = run("guid.jai");
+
+    assert!(
+        found.status.success(),
+        "{}",
+        String::from_utf8_lossy(&found.stderr)
+    );
+    // The GUID of IUnknown is 00000000-0000-0000-C000-000000000046.
+    assert_eq!(
+        String::from_utf8_lossy(&found.stdout).replace('\r', ""),
+        "192 70\n"
+    );
+
+    let absent = run("absent.jai");
+    let text = String::from_utf8_lossy(&absent.stderr);
+
+    assert!(!absent.status.success());
+    assert!(text.contains("No_Such_Guid_In_Uuid"), "{text}");
+}
