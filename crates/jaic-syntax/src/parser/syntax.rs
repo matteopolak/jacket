@@ -1,5 +1,5 @@
 //! One editor reading of a text, shared by everything that reads the same version of it.
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use super::{FileId, Tree, parse_tokens_ide};
 use crate::ast::File;
@@ -17,7 +17,6 @@ pub struct Syntax {
     /// literal rescanned where recovery did; its diagnostics are the syntax errors only.
     pub parse: Parsed,
     file: FileId,
-    whole: OnceLock<File>,
 }
 
 /// The parse of a [`Syntax`]: the tree as separately shared items, and what else the parse found.
@@ -94,19 +93,38 @@ impl Syntax {
                 strict,
             },
             file,
-            whole: OnceLock::new(),
         }
     }
 
-    /// The whole file as one tree whose spans are the text's, read from the lexing on the first
-    /// call (the cost of a parse of the file) and kept: for a reader that needs every statement
-    /// of the file in one list. `text` is the text the syntax was made from.
-    pub fn file(&self, text: &str) -> &File {
-        self.whole.get_or_init(|| {
+    /// The items that hold the bytes `start..=end` of `text` as one tree whose spans are the
+    /// text's, for a reader that works on one place of the file (a cursor, a selection) and
+    /// wants its statements in the document's positions. Only those items are read from the
+    /// tokens, not the file; the tokens are copied. `text` is the text the syntax was made from.
+    ///
+    /// When the parse scanned a multiline literal again its items were read from tokens that
+    /// are not the lexing's, and no item can be read alone as it was: the whole file is read
+    /// from the lexing instead, which holds the statements asked for and the others.
+    ///
+    /// ```
+    /// # use jaic_syntax::parser::Syntax;
+    /// # use jaic_syntax::source::FileId;
+    /// let text = "a :: 1;\nb :: 22;\nc :: 3;\n";
+    /// let syntax = Syntax::new(FileId(0), text);
+    /// let item = syntax.items_file(text, 9, 9);
+    ///
+    /// assert_eq!(item.stmts.len(), 1);
+    /// assert_eq!((item.stmts[0].span.start, item.stmts[0].span.end), (8, 16));
+    /// ```
+    pub fn items_file(&self, text: &str, start: usize, end: usize) -> File {
+        if self.parse.tree.rescanned() {
             let tokens = self.lexed.tokens.list().clone();
 
-            parse_tokens_ide(self.file, text, tokens).file
-        })
+            return parse_tokens_ide(self.file, text, tokens).file;
+        }
+
+        self.parse
+            .tree
+            .read_range(self.file, text, &self.parse.tokens, (start, end))
     }
 
     /// What an edit of this syntax's text is made from (`Syntax::edited`).

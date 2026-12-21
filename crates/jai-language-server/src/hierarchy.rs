@@ -5,6 +5,7 @@
 //! overload it chose. Procedures are found by parsing the file they are declared in, so a callee
 //! in a module or the standard library works too. The call sites of an item have to be in a
 //! document the program was compiled from, which means an open one.
+use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -136,6 +137,45 @@ struct Site {
 /// Every procedure declaration in `text`, at any depth.
 fn sites_of(text: &str) -> Vec<Site> {
     sites(text, &jaic::parser::parse_file_ide(FileId(0), text).file)
+}
+
+/// The procedure declarations of one document, read an item at a time: those near a byte are the
+/// ones of the top-level item that holds it, so a request reads the items it asks about and not
+/// the file.
+struct DocSites<'a> {
+    syntax: &'a jaic::parser::Syntax,
+    text: &'a str,
+    read: RefCell<HashMap<usize, Rc<Vec<Site>>>>,
+}
+
+impl<'a> DocSites<'a> {
+    fn new(syntax: &'a jaic::parser::Syntax, text: &'a str) -> Self {
+        Self {
+            syntax,
+            text,
+            read: RefCell::default(),
+        }
+    }
+
+    /// The declarations in the item that holds `at`, nested ones included.
+    fn near(&self, at: usize) -> Rc<Vec<Site>> {
+        let key = self
+            .syntax
+            .parse
+            .tree
+            .item_at(at)
+            .map_or(usize::MAX, jaic::parser::Item::start);
+
+        self.read
+            .borrow_mut()
+            .entry(key)
+            .or_insert_with(|| {
+                let item = self.syntax.items_file(self.text, at, at);
+
+                Rc::new(sites(self.text, &item))
+            })
+            .clone()
+    }
 }
 
 /// Every procedure declaration in `file`, `text`'s tree, at any depth.
@@ -292,7 +332,7 @@ impl Session {
     ) -> Result<Vec<CallHierarchyItem>, Error> {
         let doc = self.document(uri)?;
         let byte = doc.index.byte(&doc.text, position);
-        let here = sites(&doc.text, doc.syntax().file(&doc.text));
+        let here = DocSites::new(doc.syntax(), &doc.text).near(byte);
 
         if let Some(site) = here.iter().find(|s| contains(s.name_span, byte)) {
             return Ok(site_item(uri.as_str(), &doc.text, site)
@@ -382,7 +422,7 @@ impl Session {
     fn call_target(
         &self,
         uri: &DocumentUri,
-        here: &[Site],
+        here: &DocSites,
         shift: &crate::semantic::DocMap,
         fact: &CallFact,
         sources: &mut TargetSources,
@@ -393,7 +433,8 @@ impl Session {
             let doc = self.document(uri).ok()?;
             let declared =
                 shift.to_doc(fact.target.site.name_span.0, crate::semantic::Bias::After)?;
-            let site = declared_at(here, declared)?;
+            let near = here.near(declared);
+            let site = declared_at(&near, declared)?;
 
             if site.header != fact.target.site.header {
                 return None;
@@ -449,7 +490,7 @@ impl Session {
             let Ok(doc) = self.document(&caller_uri) else {
                 continue;
             };
-            let here = sites(&doc.text, doc.syntax().file(&doc.text));
+            let here = DocSites::new(doc.syntax(), &doc.text);
             let shift =
                 crate::semantic::DocMap::between(graph.file.text.as_bytes(), doc.text.as_bytes());
 
@@ -467,7 +508,8 @@ impl Session {
                     continue;
                 }
 
-                let Some(site) = calling(&here, at) else {
+                let near = here.near(at);
+                let Some(site) = calling(&near, at) else {
                     continue;
                 };
                 let Some(caller) = site_item(caller_uri.as_str(), &doc.text, site) else {
@@ -494,9 +536,10 @@ impl Session {
         let Ok((uri, doc)) = self.document_entry(&requested) else {
             return Ok(Vec::new());
         };
-        let here = sites(&doc.text, doc.syntax().file(&doc.text));
+        let here = DocSites::new(doc.syntax(), &doc.text);
         let start = doc.index.byte(&doc.text, item.selection_range.start);
-        let Some(me) = here.iter().find(|site| contains(site.name_span, start)) else {
+        let declared = here.near(start);
+        let Some(me) = declared.iter().find(|site| contains(site.name_span, start)) else {
             return Ok(Vec::new());
         };
         let Some(graph) = self.call_graph(uri) else {
@@ -512,7 +555,7 @@ impl Session {
                 continue;
             };
 
-            if calling(&here, at).is_none_or(|site| site.name_span != me.name_span) {
+            if calling(&here.near(at), at).is_none_or(|site| site.name_span != me.name_span) {
                 continue;
             }
 

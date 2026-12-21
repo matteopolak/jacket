@@ -89,7 +89,7 @@ impl Session {
     ) -> Result<Vec<SelectionRange>, Error> {
         let doc = self.document(uri)?;
         let text = &doc.text;
-        let parsed = doc.ide_syntax().file(&doc.ide_text());
+        let ide_text = doc.ide_text();
         let mut result = Vec::new();
 
         for &position in positions {
@@ -117,6 +117,8 @@ impl Session {
                     }
                 }
             }
+
+            let parsed = doc.ide_syntax().items_file(&ide_text, byte, byte);
 
             around(text, &parsed.stmts, byte, &mut found);
             found.push((0, text.len()));

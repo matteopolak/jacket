@@ -390,7 +390,22 @@ fn run(source: &str, seeds: std::ops::Range<u64>, steps: usize) -> (usize, usize
                 .iter()
                 .flat_map(|item| spans(item.stmts(), item.frame()))
                 .collect();
-            let from_file = spans(&edited.file(&next).stmts, crate::parser::Frame::WHOLE);
+            let from_file = spans(
+                &edited.items_file(&next, 0, next.len()).stmts,
+                crate::parser::Frame::WHOLE,
+            );
+
+            // A rescanned tree is read whole (`Syntax::items_file`).
+            for item in tree.items().iter().filter(|_| !tree.rescanned()) {
+                let alone = edited.items_file(&next, item.start(), item.start());
+
+                assert_eq!(
+                    spans(&alone.stmts, crate::parser::Frame::WHOLE),
+                    spans(item.stmts(), item.frame()),
+                    "seed {seed} step {step}: the item at {} read alone\nedit {at}..{end} to {piece:?}",
+                    item.start()
+                );
+            }
 
             assert_eq!(
                 from_items, from_file,
@@ -529,4 +544,55 @@ fn reading_items_gives_the_statements_of_reading_the_whole_text() {
             assert!(same, "seed {seed} step {step}: {text:?}");
         }
     }
+}
+
+#[test]
+fn items_file_reads_only_the_items_at_the_range() {
+    let syntax = Syntax::new(FileId(0), SOURCE);
+    let at = |needle: &str| SOURCE.find(needle).expect("in the source");
+    let before = super::items_read();
+    let one = syntax.items_file(SOURCE, at("c := a"), at("c := a"));
+
+    assert_eq!(super::items_read() - before, 1);
+    assert_eq!(one.stmts.len(), 1);
+    assert_eq!(one.stmts[0].span.start as usize, at("first ::"));
+
+    let before = super::items_read();
+    let two = syntax.items_file(SOURCE, at("x: int"), at("return p.x"));
+
+    assert_eq!(super::items_read() - before, 2);
+    assert_eq!(two.stmts.len(), 2);
+}
+
+#[test]
+fn items_file_of_the_whole_range_is_the_whole_parse() {
+    for text in [
+        SOURCE,
+        "a :: (x: int {\n  y := \"open\n  z := 1;\n}\nb :: 2;\n",
+        "p :: () {\n  s := \"a\nb\";\n  t := 1;\n}\nq :: 3\nr :: ;\n",
+    ] {
+        let syntax = Syntax::new(FileId(0), text);
+        let whole = crate::parser::parse_file_ide(FileId(0), text).file;
+        let read = syntax.items_file(text, 0, text.len());
+        let spans = |stmts: &[crate::ast::Stmt]| -> Vec<(u32, u32)> {
+            stmts.iter().map(|s| (s.span.start, s.span.end)).collect()
+        };
+
+        assert_eq!(spans(&read.stmts), spans(&whole.stmts), "{text:?}");
+    }
+}
+
+#[test]
+fn items_file_after_an_edit_reads_the_edited_item_in_the_new_text() {
+    let new = SOURCE.replace("c := a + b;", "cc := a + b + 1;\n    d := 2;");
+    let (edited, _) = edit(SOURCE, &new);
+    let at = new.find("cc :=").expect("edited");
+    let read = edited.items_file(&new, at, at);
+
+    assert_eq!(read.stmts.len(), 1);
+    assert_eq!(
+        read.stmts[0].span.start as usize,
+        new.find("first ::").unwrap()
+    );
+    assert!(read.stmts[0].span.end as usize > at);
 }

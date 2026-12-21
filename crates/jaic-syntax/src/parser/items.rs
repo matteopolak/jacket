@@ -14,9 +14,29 @@
 use std::sync::Arc;
 
 use super::{Parser, Splice, TokenList};
-use crate::ast::{ParsedLeniency, Stmt, relocate};
+use crate::ast::{File, ParsedLeniency, Stmt, relocate};
 use crate::diagnostics::Diagnostic;
 use crate::source::{FileId, Span};
+
+thread_local! {
+    static ITEMS_READ: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// How many items this thread has read from tokens so far, by any read: a tree made whole or
+/// from an edit, or [`Syntax::items_file`](super::Syntax::items_file). Take the difference
+/// around a piece of work to see how many items it read.
+///
+/// ```
+/// # use jaic_syntax::parser::{Syntax, items_read};
+/// # use jaic_syntax::source::FileId;
+/// let before = items_read();
+/// let _ = Syntax::new(FileId(0), "a :: 1;\nb :: 2;\n");
+///
+/// assert_eq!(items_read() - before, 2);
+/// ```
+pub fn items_read() -> u64 {
+    ITEMS_READ.with(std::cell::Cell::get)
+}
 
 /// The file the spans of an item's tree name, so one that is read as an offset of the document
 /// without its [`Frame`] is a file nobody has.
@@ -186,6 +206,44 @@ impl Tree {
         let next = self.items.partition_point(|item| item.start() <= offset);
 
         next.checked_sub(1).map(|i| &self.items[i])
+    }
+
+    /// The indexes of the items that hold the bytes `start..=end` of the text: the item at
+    /// `start` (or the one before it, see [`Tree::item_at`]) through the one at `end`.
+    fn range_at(&self, start: usize, end: usize) -> std::ops::Range<usize> {
+        let upto = |offset: usize| self.items.partition_point(|item| item.start() <= offset);
+        let from = upto(start).saturating_sub(1);
+
+        from..upto(end.max(start)).max(from)
+    }
+
+    /// The items that hold the bytes `start..=end`, read again from `tokens` (the ones the tree
+    /// was read from) as one file whose spans are the text's. Only those items are read.
+    pub(super) fn read_range(
+        &self,
+        file: FileId,
+        text: &str,
+        tokens: &TokenList,
+        (start, end): (usize, usize),
+    ) -> File {
+        let mut parser = Parser::new(text, tokens.clone());
+        let mut diagnostics = Errors::default();
+        let mut read = File {
+            file,
+            stmts: Vec::new(),
+            lenient: Vec::new(),
+        };
+
+        for item in &self.items[self.range_at(start, end)] {
+            parser.begin_item(item.first as usize);
+
+            let raw = parser.parse_raw_item(&mut diagnostics);
+
+            read.stmts.extend(raw.stmts);
+            read.lenient.extend(raw.lenient);
+        }
+
+        read
     }
 
     /// Why `other` is not the tree of the same text (`None` when it is): the items are read in
@@ -394,6 +452,8 @@ impl Parser<'_> {
         let first = self.pos;
         let base = self.toks[first].span.start;
         let lenient = self.lenient.len();
+
+        ITEMS_READ.with(|n| n.set(n.get() + 1));
 
         self.begin_item(first);
         self.recovery = None;

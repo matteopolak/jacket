@@ -42,7 +42,7 @@ pub use ide::{
     parse_tokens_ide,
 };
 pub use ide::{parse_block_callees_ide, parse_callees_ide};
-pub use items::{Frame, ITEM_FILE, Item, Tree};
+pub use items::{Frame, ITEM_FILE, Item, Tree, items_read};
 pub use stmt::check_bits;
 pub use stub::{StubShape, StubSource, stub_shape, stub_stmt};
 pub use syntax::{Basis, Parsed, Syntax};

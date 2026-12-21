@@ -157,6 +157,8 @@ mod indexing_retained;
 mod inserted_backtick_declarations;
 #[path = "interpolates.rs"]
 mod interpolates;
+#[path = "item_reads.rs"]
+mod item_reads;
 #[path = "jacket_toml.rs"]
 mod jacket_toml;
 #[path = "kept_decorations.rs"]

@@ -33,7 +33,6 @@ use crate::analysis::Span;
 use crate::session::Session;
 use crate::{CodeAction, DocumentUri, SnippetEdit, TextEdit};
 
-
 // The refactoring kinds.
 
 pub(crate) const EXTRACT: &str = "refactor.extract";
@@ -122,7 +121,7 @@ impl Session {
             return Vec::new();
         }
 
-        let file = syntax.file(&doc.text);
+        let file = &syntax.items_file(&doc.text, start, end);
         let mut bodies = Vec::new();
 
         proc_bodies(&file.stmts, &mut bodies);
