@@ -996,17 +996,22 @@ fn compile_front_end(
             .any(|(_, l)| l.level == jaic::diagnostics::Level::Deny);
 
     if !cli.quiet || denied {
+        let mut texts: Vec<String> = Vec::with_capacity(warnings.len() + found.len());
+
         for warning in &warnings {
             if !cli.quiet || warning.severity == jaic::diagnostics::Severity::Error {
-                jaic::progress::report_warning(&compiler.render(warning));
+                texts.push(compiler.render(warning));
             }
         }
 
         for (file, lint) in &found {
             if !cli.quiet || lint.level == jaic::diagnostics::Level::Deny {
-                jaic::progress::report_warning(&jaic::meaning::render_lint(compiler, *file, lint));
+                texts.push(jaic::meaning::render_lint(compiler, *file, lint));
             }
         }
+
+        // One write for all of them: a project with thousands of warnings makes a system call each otherwise.
+        jaic::progress::report_warnings(&texts);
     }
 
     let failure = compiled.as_ref().err().map(|d| d.code);

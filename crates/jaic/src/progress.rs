@@ -902,6 +902,16 @@ pub fn report_warning(text: &str) {
     report(text);
 }
 
+/// [`report_warning`] for each of `texts`, written together: one write, not one for each.
+pub fn report_warnings(texts: &[String]) {
+    if texts.is_empty() {
+        return;
+    }
+
+    lock().warnings += texts.len();
+    report(&texts.join("\n"));
+}
+
 /// Ends the status with `✓ built debug [unoptimized] in 0.76 s`: `verb` is `built` or `checked`,
 /// `what` the profile (empty for a check) and `tag` the dim text after it.
 pub fn finish(verb: &str, what: &str, tag: &str) {
