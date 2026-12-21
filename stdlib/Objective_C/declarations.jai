@@ -1482,6 +1482,55 @@ retain :: (self: *$instancetype) -> *instancetype #no_context {
     return send(cast(*void) self, binding_objc_selector("retain"));
 }
 
+// The runtime's own entry points take a C string, which a wrapper here that takes a Jai string would hide.
+objc_allocateClassPair :: (super: Class, name: *u8, extra_bytes: u64) -> Class #c_call {
+    return Runtime.objc_allocateClassPair(super, name, extra_bytes);
+}
+
+objc_getClass :: (name: *u8) -> Class #c_call {
+    return Runtime.objc_getClass(name);
+}
+
+objc_getProtocol :: (name: *u8) -> *Protocol #c_call {
+    return Runtime.objc_getProtocol(name);
+}
+
+objc_lookUpClass :: (name: *u8) -> Class #c_call {
+    return Runtime.objc_lookUpClass(name);
+}
+
+sel_getUid :: (name: *u8) -> SEL #c_call {
+    return Runtime.sel_getUid(name);
+}
+
+sel_registerName :: (name: *u8) -> SEL #c_call {
+    return Runtime.sel_registerName(name);
+}
+
+objc_allocateClassPair :: (super: Class, name: string, extra_bytes: u64 = 0) -> Class {
+    binding_name := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(binding_name);
+    return objc_allocateClassPair(super, binding_name, extra_bytes);
+}
+
+objc_getClass :: (name: string) -> Class {
+    binding_name := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(binding_name);
+    return objc_getClass(binding_name);
+}
+
+objc_getProtocol :: (name: string) -> *Protocol {
+    binding_name := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(binding_name);
+    return objc_getProtocol(binding_name);
+}
+
+objc_lookUpClass :: (name: string) -> Class {
+    binding_name := Native_Memory.terminated_copy(name);
+    defer Native_Memory.release(binding_name);
+    return objc_lookUpClass(binding_name);
+}
+
 sel_getUid :: (name: string) -> Selector {
     binding_name := Native_Memory.terminated_copy(name);
     defer Native_Memory.release(binding_name);
