@@ -27,6 +27,8 @@ main :: () {
     assert(contains(text, "eight: #type (this: *DispatchDerived, value: s32) -> DispatchEight #cpp_method;"), "an 8 byte record result is returned directly");
     assert(contains(text, "sixteen: #type (this: *DispatchDerived, value: s32) -> DispatchSixteen #cpp_method;"), "a 16 byte record result is returned directly");
     assert(contains(text, ") -> DispatchDoublePair #cpp_method;") && contains(text, ") -> DispatchFloatPair #cpp_method;"), "homogeneous float aggregates are returned directly");
+    assert(contains(text, "huge: #type (this: *DispatchHugeSource, value: s32) -> DispatchHuge #cpp_method;"), "a result over 32 bytes is returned directly");
+    assert(contains(text, "take_huge: #type (this: *DispatchHugeSource, value: DispatchHuge) -> s32 #cpp_method;"), "a record over 32 bytes is passed directly");
     assert(!contains(text, "__result_"), "no hidden result parameter is declared");
 
     // A class with a user-provided constructor is not a plain record; its slot is refused, not passed through.
