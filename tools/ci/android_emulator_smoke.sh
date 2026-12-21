@@ -42,7 +42,7 @@ aapt2=$(find "$sdk"/build-tools -name aapt2 -type f | sort -V | tail -1)
 package=$("$aapt2" dump packagename "$apk")
 emulator_pid=
 cleanup() {
-  [[ -n $emulator_pid ]] && kill "$emulator_pid" 2>/dev/null || true
+  if [[ -n $emulator_pid ]]; then kill "$emulator_pid" 2>/dev/null || true; fi
 }
 trap cleanup EXIT
 

@@ -38,8 +38,8 @@ booted_here=
 log_pid=
 console_pid=
 cleanup() {
-  [[ -n $log_pid ]] && kill "$log_pid" 2>/dev/null || true
-  [[ -n $console_pid ]] && kill "$console_pid" 2>/dev/null || true
+  if [[ -n $log_pid ]]; then kill "$log_pid" 2>/dev/null || true; fi
+  if [[ -n $console_pid ]]; then kill "$console_pid" 2>/dev/null || true; fi
   if [[ -n $udid ]]; then xcrun simctl terminate "$udid" "$bundle_id" >/dev/null 2>&1 || true; fi
   if [[ -n $booted_here ]]; then xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; fi
   rm -rf "$work"
