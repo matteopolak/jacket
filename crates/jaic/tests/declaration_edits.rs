@@ -460,3 +460,46 @@ main :: () { used(); }
     assert_eq!(refused, DeclarationRefused::Used);
     assert!(refused.changed_compile());
 }
+
+const SKETCHED: &str = "\
+first :: () -> s64 { return 1; }
+identity :: (x: $T, y: $U) -> T { return x; }
+main :: () { first(); }
+";
+
+/// What the sketches recorded stays what the marks of the record say after a declaration in
+/// front of them is replaced: every one of those references lies in the polymorphic procedure.
+#[test]
+fn the_references_of_a_sketch_stay_marked_when_a_declaration_before_them_is_replaced() {
+    let mut program = Program::new(SKETCHED);
+
+    program.compiler.ide_sketch_polymorphs();
+
+    let first = program.declaration_span("first :: ");
+    let identity = program.declaration_span("identity :: ");
+    let text: Arc<str> = SKETCHED.replace("return 1;", "return 2;").into();
+    let main_at = text.find("identity :: ").unwrap();
+
+    program
+        .compiler
+        .ide_replace_declarations(&[first], first, &text, 0..main_at - 1)
+        .unwrap();
+
+    let facts = program.compiler.ed.facts().unwrap();
+    let (from, to) = (
+        facts.sketch_from.unwrap().refs,
+        facts.sketch_to.unwrap().refs,
+    );
+
+    assert!(from < to, "the sketch recorded nothing");
+
+    for r in &facts.refs[from..to] {
+        assert!(
+            r.span.file == identity.file
+                && identity.start <= r.span.start
+                && r.span.end <= identity.end,
+            "{:?} lies outside the sketched procedure",
+            r.span
+        );
+    }
+}

@@ -923,8 +923,9 @@ impl IdeFacts {
     /// declaration an edit replaces left under the owners that no longer exist as such (the
     /// audit, the top level).
     pub(crate) fn forget_within(&mut self, span: Span) {
-        fn drop_in<T: Located>(log: &mut OwnedLog<T>, span: Span) {
-            let at: Vec<usize> = log
+        // The places of the facts it dropped, ascending.
+        fn drop_in<T: Located>(log: &mut OwnedLog<T>, span: Span) -> Vec<usize> {
+            let mut at: Vec<usize> = log
                 .in_files(|f| f == span.file)
                 .filter(|(_, item)| {
                     item.location()
@@ -933,12 +934,26 @@ impl IdeFacts {
                 .map(|(i, _)| i)
                 .collect();
 
-            for i in at.into_iter().rev() {
+            at.sort_unstable();
+
+            for &i in at.iter().rev() {
                 log.remove(i);
             }
+
+            at
         }
 
-        drop_in(&mut self.refs, span);
+        let dropped = drop_in(&mut self.refs, span);
+
+        // The sketches' references stay where they are among the others: what went in front of
+        // them moves their marks.
+        for mark in [&mut self.sketch_from, &mut self.sketch_to]
+            .into_iter()
+            .flatten()
+        {
+            mark.refs -= dropped.partition_point(|&i| i < mark.refs);
+        }
+
         drop_in(&mut self.scopes, span);
         drop_in(&mut self.calls, span);
         drop_in(&mut self.interpolation_notes, span);
