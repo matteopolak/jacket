@@ -1,10 +1,11 @@
-// What the Linux headers do not declare: the typed epoll operation, the inotify setup call with its flags, and the
-// io_uring system calls, which have no C library wrapper. They use the system call numbers POSIX declares for the CPU.
+// Wrappers over the generated declarations: the typed epoll operation, the inotify setup call that takes its flags,
+// and the io_uring system calls, which have no C library wrapper. They use the system call numbers POSIX declares for
+// the CPU.
 
 #scope_file
 #import "POSIX";
 
-libc :: #library,system "c"; @native(external)
+Posix_Poll :: #import "internal/bindings/posix/poll";
 #scope_export
 
 // The operation of [epoll_ctl]; POSIX declares the same values as `EPOLL_CTL_` constants.
@@ -15,10 +16,14 @@ Epoll_Ctl :: enum s32 {
 }
 
 // Adds, changes or removes `fd` in the epoll set `epfd`; returns 0, or -1 with `errno` set.
-epoll_ctl :: (epfd: s32, op: Epoll_Ctl, fd: s32, event: *epoll_event) -> s32 #foreign libc;
+epoll_ctl :: inline (epfd: s32, op: Epoll_Ctl, fd: s32, event: *epoll_event) -> s32 {
+    return Posix_Poll.epoll_ctl(epfd, cast(s32) op, fd, event);
+}
 
 // Creates an inotify instance with `flags` (`IN_NONBLOCK`, `IN_CLOEXEC`); returns its descriptor, or -1 with `errno` set.
-inotify_init :: (flags: s32) -> s32 #foreign libc "inotify_init1";
+inotify_init :: inline (flags: s32) -> s32 {
+    return Posix_Poll.inotify_init1(flags);
+}
 
 // Creates an io_uring of `entries` submission entries and fills in `p`; returns its descriptor, or -1 with `errno` set.
 io_uring_setup :: inline (entries: u32, p: *io_uring_params) -> s32 {

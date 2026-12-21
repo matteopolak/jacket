@@ -1,5 +1,5 @@
 #scope_module
-Inotify :: #import "internal/bindings/inotify";
+Inotify :: #import "internal/bindings/posix/poll";
 Posix_Api_Errno :: #import "internal/bindings/posix/errno";
 Posix_Api_Files :: #import "internal/bindings/posix/files";
 Posix_Api_Stdlib :: #import "internal/bindings/posix/stdlib";
@@ -19,7 +19,7 @@ Pending_Move :: struct {
 }
 
 backend_init :: (watcher: *$T/File_Watcher, state: *State) -> bool {
-    descriptor := Inotify.inotify_init(Inotify.IN_NONBLOCK | Inotify.IN_CLOEXEC);
+    descriptor := Inotify.inotify_init1(Inotify.IN_NONBLOCK | Inotify.IN_CLOEXEC);
     if descriptor < 0 {
         report_errno("inotify_init1");
         return false;

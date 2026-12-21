@@ -151,7 +151,6 @@ portable = ["stdlib/**"]
 "stdlib/Objective_C/**" = ["macos"]
 "stdlib/internal/bindings/nsgl/**" = ["macos"]
 "stdlib/internal/bindings/objc-api/**" = ["macos"]
-"stdlib/internal/bindings/inotify/**" = ["linux"]
 "stdlib/internal/bindings/posix/**" = ["linux", "macos"]
 # The per-system halves of modules that pick one with `#if OS ==`.
 "stdlib/File_Utilities/filesystem.jai" = ["linux", "macos"]
