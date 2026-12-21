@@ -982,6 +982,29 @@ MODULES :: Module.[
         library = "Foundation",
         preamble = "Foundation :: #library,system \"Foundation\"; @native(external)",
     },
+    // `UIApplicationMain`, which `Extensions/iOS_App` hands the main thread to, read from the iPhoneOS SDK and loaded into
+    // that module's scope.
+    .{
+        name = "IOS_Symbols",
+        host_sdk = true,
+        objective_c = true,
+        only = .["UIApplicationMain"],
+        bound_paths = .["UIKit.framework/Headers/UIApplication.h"],
+        headers = .["@sdk/System/Library/Frameworks/UIKit.framework/Headers/UIApplication.h"],
+        library = "UIKit",
+        preamble = "#import \"Objective_C\";\nUIKit :: #library,system \"UIKit\"; @native(external)",
+    },
+    // The unified log's `os_log_create` and `_os_log_impl`, which `internal/runtime/os-log` writes through, read from the
+    // iPhoneOS SDK.
+    .{
+        name = "Os_Log",
+        host_sdk = true,
+        only = .["os_log_create", "_os_log_impl", "os_log_t", "os_log_s", "os_log_type_t"],
+        bound_paths = .["/usr/include/os/log.h"],
+        headers = .["@sdk/usr/include/os/log.h"],
+        library = "libsystem",
+        preamble = "libsystem :: #library,system \"System\"; @native(external)",
+    },
     .{
         name = "nvidia_aftermath",
         folder = "nsight_aftermath/include",

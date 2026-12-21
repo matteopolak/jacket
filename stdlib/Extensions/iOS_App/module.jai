@@ -42,6 +42,8 @@
 #import "Basic";
 #import "POSIX";
 
+// `UIApplicationMain`, generated from the iPhoneOS SDK.
+#load "symbols.jai";
 #load "objc.jai";
 #load "entry.jai";
 #load "window.jai";

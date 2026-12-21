@@ -1,4 +1,4 @@
-// Messages to Objective-C objects, typed by the message each call sends. `objc_msgSend` is found with `dlsym`, and a
+// Messages to Objective-C objects, typed by the message each call sends. `objc_msgSend` is the runtime's, and a
 // message is cast to the signature it has, as the Objective-C runtime's documentation requires. Every procedure here
 // works without a context, so UIKit can call into the app before it has one.
 
@@ -96,7 +96,7 @@ get_size :: (receiver: *void, name: *u8) -> Size #c_call {
 get_rect :: (receiver: *void, name: *u8) -> Rect #c_call {
     #if CPU == .X64 {
         Send :: #type (result: *Rect, receiver: *void, selector: *void) #c_call;
-        send := cast(Send) lookup("objc_msgSend_stret");
+        send := cast(Send) Runtime.objc_msgSend_stret;
         result: Rect;
 
         send(*result, receiver, Runtime.sel_registerName(name));
@@ -132,18 +132,12 @@ get_rect :: (receiver: *void, name: *u8) -> Rect #c_call {
 // }
 // ```
 push_autorelease_pool :: () -> *void {
-    Push :: #type () -> *void #c_call;
-    push := cast(Push) lookup("objc_autoreleasePoolPush");
-
-    return push();
+    return message(message(class_named("NSAutoreleasePool"), "alloc"), "init");
 }
 
 // Ends the pool [push_autorelease_pool] started, freeing what was handed back while it was the newest.
 pop_autorelease_pool :: (pool: *void) {
-    Pop :: #type (pool: *void) #c_call;
-    pop := cast(Pop) lookup("objc_autoreleasePoolPop");
-
-    pop(pool);
+    message(pool, "drain");
 }
 
 #scope_file
@@ -153,14 +147,6 @@ Runtime :: #import "internal/objc-runtime";
 UIKit_Library :: #library,system,link_always "UIKit"; @native(external)
 QuartzCore_Library :: #library,system,link_always "QuartzCore"; @native(external)
 
-send_pointer: *void;
-
 send_function :: () -> *void #c_call {
-    if !send_pointer send_pointer = lookup("objc_msgSend");
-
-    return send_pointer;
-}
-
-lookup :: (name: *u8) -> *void #c_call {
-    return dlsym(RTLD_DEFAULT, name);
+    return cast(*void) Runtime.objc_msgSend;
 }

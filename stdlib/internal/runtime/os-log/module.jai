@@ -2,9 +2,11 @@
 //
 // `os_log` is a macro over `_os_log_impl`: the compiler lays out the message's arguments in a buffer, and the macro
 // calls `_os_log_impl` with it. This module lays out the one argument it ever passes (a public C string) the same
-// way, and finds both functions with `dlsym`, so no declaration of them is needed. The text goes in as an argument
+// way, and calls the generated `_os_log_impl` and `os_log_create` (declarations.jai). The text goes in as an argument
 // of the format `%{public}s`: a message's own text is never read as a format, and the log does not hide it.
 #assert OS == .IOS, "internal/runtime/os-log writes to the unified log of iOS";
+
+#load "declarations.jai";
 
 // How serious a message is. The log keeps `INFO` and `DEBUG` in memory only unless a tool asks for them.
 Type :: enum u8 {
@@ -27,14 +29,14 @@ open :: (category: *u8) -> Log #no_context {
 
     log: Log;
 
-    if create log.handle = create("jai", category);
+    if image log.handle = cast(*void) os_log_create("jai", category);
 
     return log;
 }
 
 // Writes the `count` bytes at `text` as one message of `type`. It does nothing when the log is empty.
 write :: (log: Log, type: Type, text: *u8, count: s64) #no_context {
-    if !log.handle || !impl || !image return;
+    if !log.handle || !image return;
 
     // The longest message the log keeps whole is shorter than this; the rest is cut.
     LIMIT :: 1024;
@@ -59,31 +61,24 @@ write :: (log: Log, type: Type, text: *u8, count: s64) #no_context {
 
     c_memmove(buffer.data + 4, *pointer, 8);
 
-    impl(image, log.handle, cast(u8) type, "%{public}s", buffer.data, 12);
+    _os_log_impl(image, cast(os_log_t) log.handle, cast(os_log_type_t) type, "%{public}s", buffer.data, 12);
 }
 
 #scope_file
 
 #import "internal/libc";
 
-Create :: #type (subsystem: *u8, category: *u8) -> *void #c_call;
-Impl :: #type (dso: *void, log: *void, type: u8, format: *u8, buffer: *u8, size: u32) #c_call;
-
-create: Create;
-impl: Impl;
 // The image the program's code is in, which the log reads the message's strings from.
 image: *void;
 
 Dynamic :: #import "internal/bindings/posix/dynamic-loading";
 
 resolve :: () #no_context {
-    if create return;
+    if image return;
 
     info: Dynamic.Dl_info;
 
     if Dynamic.dladdr(cast(*void) resolve, *info) == 0 return;
 
     image = info.dli_fbase;
-    impl = cast(Impl) Dynamic.dlsym(Dynamic.RTLD_DEFAULT, "_os_log_impl");
-    create = cast(Create) Dynamic.dlsym(Dynamic.RTLD_DEFAULT, "os_log_create");
 }

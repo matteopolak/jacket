@@ -64,6 +64,15 @@ def macos_target(cpu='arm64'):
     return f'--target={cpu}-apple-macos{MANIFEST.host("macos_sdk")["minimum_version"]}'
 
 
+def ios_target(cpu='arm64'):
+    """The clang target for iOS at the deployment minimum `host.ios_sdk` of the manifest pins.
+
+    >>> ios_target()
+    '--target=arm64-apple-ios18.5'
+    """
+    return f'--target={cpu}-apple-ios{MANIFEST.host("ios_sdk")["minimum_version"]}'
+
+
 # Each generated module and the sources its headers come from, named as in tools/bindings/sources.json. The
 # headers, defines and libraries of a module are in generate.jai, which names a header by its pin: `lz4/lib/lz4.h`.
 MODULES = {
@@ -95,6 +104,8 @@ MODULES = {
     'Metal': [],
     'ObjC_Runtime': [],
     'Cocoa': [],
+    'IOS_Symbols': [],
+    'Os_Log': [],
     'Foundation_Symbols': [],
     'POSIX_macos': [],
     'POSIX_linux': ['debian_sysroot'],
@@ -225,6 +236,8 @@ TARGETS = {
     'POSIX_macos': ('POSIX', [('declarations/macos-arm64.jai', [macos_target('arm64')]),
                               ('declarations/macos-x64.jai', [macos_target('x86_64')])]),
     'Cocoa': ('Objective_C/AppKit', [('symbols.jai', [macos_target()])]),
+    'IOS_Symbols': ('Extensions/iOS_App', [('symbols.jai', [ios_target()])]),
+    'Os_Log': ('internal/runtime/os-log', [('declarations.jai', [ios_target()])]),
     'Foundation_Symbols': ('Objective_C', [('symbols.jai', [macos_target()])]),
     'ObjC_Runtime': ('internal/bindings/objc-sdk', [('declarations/macos-arm64.jai', [macos_target('arm64')]),
                                                     ('declarations/macos-x64.jai', [macos_target('x86_64')])]),
@@ -267,7 +280,10 @@ ANDROID_CPUS = {
 ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL', 'Android_GLES': 'Android/GLES'}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
-HOST_SDK = {'macOS', 'POSIX_macos', 'Metal', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols'}
+HOST_SDK = {'macOS', 'POSIX_macos', 'Metal', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols', 'IOS_Symbols', 'Os_Log'}
+
+# Modules read from the iPhoneOS SDK of the same Xcode instead (`xcrun --sdk iphoneos`), pinned by `host.ios_sdk`.
+IOS_SDK = {'IOS_Symbols', 'Os_Log'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler'}
@@ -415,6 +431,21 @@ def ndk_sysroot(source, cpu, multiarch):
 # The SDK `--unpinned-sdk` names. Set only for a run that writes development output (see `macos_sdk`).
 UNPINNED_SDK = None
 UNPINNED_NOTE = '// Generated from an unpinned macOS SDK for local development: never commit this file.\n'
+
+
+UNPINNED_IOS_SDK = None
+
+
+def ios_sdk():
+    """The folder of the iPhoneOS SDK of the pinned Xcode, checked as `macos_sdk` checks the macOS one. `--unpinned-ios-sdk`
+    is its development override."""
+    if UNPINNED_IOS_SDK:
+        return str(UNPINNED_IOS_SDK)
+    sdk = os.environ.get('IOS_SDKROOT') or subprocess.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'],
+                                                          capture_output=True, text=True, check=True).stdout.strip()
+    xcode.require_sdk(sdk, MANIFEST.host('ios_sdk')['minimum_version'])
+    xcode.require_sdk_hash(sdk, MANIFEST.host('ios_sdk')['headers_sha256'])
+    return sdk
 
 
 def macos_sdk():
@@ -707,7 +738,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         folder = aftermath_headers(source, aftermath, scratch) if 'archives' in source else fetch(source, CACHE / pin)
         folders.append(f'{pin}={folder}')
     if module in HOST_SDK:
-        folders.append('sdk=' + macos_sdk())
+        folders.append('sdk=' + (ios_sdk() if module in IOS_SDK else macos_sdk()))
     if module in MERGED or module in REPO_HEADERS:
         # The wrappers of the module's macros are a C file of the repository, read as a header.
         folders.append(f'repo={ROOT}')
@@ -728,7 +759,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         (CACHE / 'windows-metadata-types.txt').write_text(windows_metadata_types(
             MANIFEST.pin('win32metadata'), Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'), encoding='utf-8')
     header = scratch / (module + '.header')
-    header.write_text(header_comment(sources) + (UNPINNED_NOTE if UNPINNED_SDK and module in HOST_SDK else ''), encoding='utf-8')
+    header.write_text(header_comment(sources) + (UNPINNED_NOTE if (UNPINNED_IOS_SDK if module in IOS_SDK else UNPINNED_SDK) and module in HOST_SDK else ''), encoding='utf-8')
     extra = ['--', *clang_arguments] if clang_arguments else []
     exe = str(driver(jaic, scratch, system))
     groups = subprocess.run([exe, '--groups', module], cwd=ROOT, env=stdlib_env(), capture_output=True, text=True,
@@ -891,9 +922,15 @@ def main():
     parser.add_argument('--aftermath-sdk', type=Path, help='an NVIDIA Nsight Aftermath SDK archive pinned in the manifest, or the folder it unpacks to; needed to generate nvidia_aftermath')
     parser.add_argument('--check', action='store_true', help='exit 1 when a committed file differs')
     parser.add_argument('--unpinned-sdk', type=Path, help='a macOS SDK folder that is not the pinned one, to iterate on a Mac without the pinned Xcode; the output says so and cannot be checked or committed')
+    parser.add_argument('--unpinned-ios-sdk', type=Path, help='the same for an iPhoneOS SDK folder that is not the pinned one')
     parser.add_argument('--jaic', type=Path, help='jaic to run the generator with (default: the release build)')
     parser.add_argument('--formatter', type=Path, help="jaifmt to format with (default: the checkout's own)")
     args = parser.parse_args()
+    if args.unpinned_ios_sdk:
+        if args.check:
+            sys.exit('--unpinned-ios-sdk output is for development only and cannot be checked against committed files')
+        global UNPINNED_IOS_SDK
+        UNPINNED_IOS_SDK = args.unpinned_ios_sdk.resolve()
     if args.unpinned_sdk:
         if args.check:
             sys.exit('--unpinned-sdk output is for development only and cannot be checked against committed files')
