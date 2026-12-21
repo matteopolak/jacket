@@ -1,5 +1,6 @@
 // Written by hand beside the generated declarations: the directory-entry and file-mode helpers the headers define as
-// macros, the system-call number bases of macOS, and `pipe` with the array parameter every system's header gives it.
+// macros, the system-call number bases of macOS, and `pipe` until the
+// parts of macOS and Android are regenerated.
 
 #scope_file
 #import "internal/bindings/posix/types";
@@ -51,6 +52,8 @@ S_ISSOCK :: inline (mode: mode_t) -> bool {
     return (mode & S_IFMT) == S_IFSOCK;
 }
 
-// Creates a pipe: `fds[0]` is its read end and `fds[1]` its write end. The header writes the parameter as an array of
-// two, which the other systems keep.
-pipe :: (fds: *[2] s32) -> s32 #foreign libc;
+#if OS != .LINUX {
+    // Creates a pipe: `fds[0]` is its read end and `fds[1]` its write end. The generated parts of macOS and Android
+    // declare it once they are regenerated on the Mac; Linux's already does.
+    pipe :: (fds: *[2] s32) -> s32 #foreign libc;
+}

@@ -13,5 +13,3 @@
 #if OS == .MACOS {
     #load "declarations/macos.jai";
 }
-
-#load "extras.jai";

@@ -1335,10 +1335,13 @@ __statx_defined :: 1;
     creat :: (__file: *u8, __mode: mode_t) -> s32 #c_call #foreign libc "creat64";
     posix_fadvise :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c_call #foreign libc "posix_fadvise64";
     posix_fallocate :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc "posix_fallocate64";
+    c_stat :: (__file: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc "__stat64_time64";
+    c_fstat :: (__fd: s32, __buf: *stat_t) -> s32 #c_call #foreign libc "__fstat64_time64";
     stat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc "__stat64_time64";
     fstat64 :: (__fd: s32, __buf: *stat64_t) -> s32 #c_call #foreign libc "__fstat64_time64";
     fstatat :: (__fd: s32, __file: *u8, __buf: *stat_t, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
     fstatat64 :: (__fd: s32, __file: *u8, __buf: *stat64_t, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
+    c_lstat :: (__file: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc "__lstat64_time64";
     lstat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc "__lstat64_time64";
     utimensat :: (fd: s32, __path: *u8, __times: *[2] timespec, flags: s32) -> s32 #c_call #foreign libc "__utimensat64";
     futimens :: (fd: s32, __times: *[2] timespec) -> s32 #c_call #foreign libc "__futimens64";
@@ -1614,10 +1617,17 @@ __statx_defined :: 1;
     creat :: (__file: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
     posix_fadvise :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c_call #foreign libc;
     posix_fallocate :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc;
+    // Get file attributes for FILE and put them in BUF.
+    c_stat :: (__file: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc "stat";
+    // Get file attributes for the file, device, pipe, or socket that file descriptor FD is open on and
+    // put them in BUF.
+    c_fstat :: (__fd: s32, __buf: *stat_t) -> s32 #c_call #foreign libc "fstat";
     stat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc;
     fstat64 :: (__fd: s32, __buf: *stat64_t) -> s32 #c_call #foreign libc;
     fstatat :: (__fd: s32, __file: *u8, __buf: *stat_t, __flag: s32) -> s32 #c_call #foreign libc;
     fstatat64 :: (__fd: s32, __file: *u8, __buf: *stat64_t, __flag: s32) -> s32 #c_call #foreign libc;
+    // Get file attributes about FILE and put them in BUF. If FILE is a symbolic link, do not follow it.
+    c_lstat :: (__file: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc "lstat";
     lstat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc;
     // Set file access and modification times relative to directory file descriptor.
     utimensat :: (__fd: s32, __path: *u8, __times: *[2] timespec, __flags: s32) -> s32 #c_call #foreign libc;
@@ -1941,6 +1951,10 @@ lseek64 :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign lib
 close :: (__fd: s32) -> s32 #c_call #foreign libc;
 // Close all open file descriptors greater than or equal to LOWFD. Negative LOWFD is clamped to 0.
 closefrom :: (__lowfd: s32) -> void #c_call #foreign libc;
+// Create a one-way communication channel (pipe). If successful, two file descriptors are stored in
+// PIPEDES; bytes written on PIPEDES[1] can be read from PIPEDES[0]. Returns 0 if successful, -1 if
+// not.
+pipe :: (__pipedes: *[2] s32) -> s32 #c_call #foreign libc;
 // Same as pipe but apply flags passed in FLAGS to the new file descriptors.
 pipe2 :: (__pipedes: *[2] s32, __flags: s32) -> s32 #c_call #foreign libc;
 // Schedule an alarm. In SECONDS seconds, the process will get a SIGALRM. If SECONDS is zero, any
