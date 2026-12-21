@@ -1648,7 +1648,8 @@ jobs:
         with:
           leg: ${{ strategy.job-index }}
           font: 'false'
-          apt-packages: cmake
+          # gdb: the debug-information tests step through a program under it.
+          apt-packages: cmake gdb
           # `ci_native_deps.sh full` runs the audio harness against a device on Linux.
           alsa: 'true'
       - uses: ./.github/actions/rust-cache
