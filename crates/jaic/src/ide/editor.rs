@@ -276,16 +276,15 @@ impl Recorder for Editor {
         }
     }
 
-    fn layout_failed(&mut self, s: crate::types::StructId, error: &crate::diagnostics::Diagnostic) {
-        if let Some(facts) = &mut self.facts {
-            let known = facts
-                .errors
-                .iter()
-                .any(|e| e.span == error.span && e.message == error.message);
+    fn probed(&mut self, proc: ProcId, span: Span) -> bool {
+        self.facts
+            .as_mut()
+            .is_some_and(|facts| facts.note_probe(proc, span))
+    }
 
-            if !known {
-                facts.errors.push(Owner::Layout(s), error.clone());
-            }
+    fn failed(&mut self, owner: Owner, error: &crate::diagnostics::Diagnostic) {
+        if let Some(facts) = &mut self.facts {
+            facts.note_failure(owner, error);
         }
     }
 
@@ -298,13 +297,15 @@ impl Recorder for Editor {
             let owned_by_a_declaration =
                 matches!(facts.owner, Owner::Body(_) | Owner::Signature(_))
                     && facts.errors.iter_owned().any(|(owner, e)| {
-                        matches!(owner, Owner::Entity(_) | Owner::Layout(_))
+                        matches!(owner, Owner::Entity(_))
                             && e.span == error.span
                             && e.message == error.message
                     });
 
             if !owned_by_a_declaration {
-                facts.errors.push(facts.owner, error.clone());
+                let owner = facts.owner_of_error(facts.owner, error);
+
+                facts.errors.push(owner, error.clone());
             }
         }
     }
@@ -398,7 +399,9 @@ impl Recorder for Editor {
                 });
 
                 if !known {
-                    facts.errors.push(Owner::Body(body), error.clone());
+                    let owner = facts.owner_of_error(Owner::Body(body), error);
+
+                    facts.errors.push(owner, error.clone());
                 }
             }
         }
@@ -434,7 +437,9 @@ impl Recorder for Editor {
     fn keep_going(&mut self, error: Box<Diagnostic>) -> Result<()> {
         match &mut self.facts {
             Some(facts) => {
-                facts.errors.push(facts.owner, *error);
+                let owner = facts.owner_of_error(facts.owner, &error);
+
+                facts.errors.push(owner, *error);
                 Ok(())
             }
             None => Err(error),

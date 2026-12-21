@@ -41,6 +41,10 @@ pub enum Owner {
     /// colour their callees): what resolving the callees recorded. A declaration they looked up
     /// that changes takes it back; they are asked about again when something needs them.
     Callees(ProcId),
+    /// What asking whether a procedure's parameters take code recorded (a call asks of each
+    /// parameter of each candidate). The answer is kept, so it is recorded for the first
+    /// asker; it stays while any body that asked is there (`IdeFacts::note_probe`).
+    Probe(ProcId),
 }
 
 /// Where a fact of an `OwnedLog` is in the source, for `OwnedLog::within`: `None` for one that

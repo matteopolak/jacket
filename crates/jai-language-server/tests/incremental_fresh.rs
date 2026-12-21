@@ -556,3 +556,59 @@ fn removing_a_procedure_leaves_the_names_that_used_it_coloured_as_unknown() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `format.jai`, seed 10: procedures written over
+/// others, one of them again, leave an unknown name out of the errors.
+#[test]
+fn procedures_written_over_others_leave_every_unknown_name_in_the_errors() {
+    let difference = replay(
+        "stdlib/Extensions/Jai_Format/format.jai",
+        vec![
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (499, 0),
+                    (502, 0),
+                    "is_blank :: (f: *Formatter, i: int) -> Context_Kind {\n    t := f.tokens[i];\n    if t.kind == {\n        case .IDENT;\n            if one_of(text_of(f, i), KEYWORDS_BEFORE_OPERAND) return .OPERATOR;\n\n            return .OPERAND;\n        case .NUMBER; #through;\n        case .STRING; #through;\n        case .HERE_STRING;\n            return .OPERAND;\n        case .DIRECTIVE;\n            if one_of(directive_name(f, i), OPERAND_DIRECTIVES) return .OPERAND;\n\n            return .OPERATOR;\n        case .PUNCT;\n            text := text_of(f, i);\n            if text == \".*\" || text == \"---\" || text == \")\" || text == \"]\" || text == \"}\" return .OPERAND; // refined by `track`\n\n            return .OPERATOR;\n        case; // Other members deliberately do nothing.\n    }\n\n    return .UNKNOWN;\n}\n",
+                )],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (525, 0),
+                    (543, 0),
+                    "long_line_count :: inline (f: *Formatter, i: int) -> string {\n    return token_text(f.src, f.tokens[i]);\n}\n",
+                )],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (525, 0),
+                    (528, 0),
+                    "long_line_count :: (text: string, max_width: int) -> int {\n    count := 0;\n    width := 0;\n\n    for text {\n        c := it;\n        if c == #char \"\\n\" {\n            if width > max_width count += 1;\n            width = 0;\n        } else if c != #char \"\\r\" && (c & 0xC0) != 0x80 {\n            width += 1; // counts code points, not bytes\n        }\n    }\n\n    if width > max_width count += 1;\n\n    return count;\n}\n",
+                )],
+            }),
+        ],
+    );
+
+    assert_eq!(difference, None);
+}
+
+/// Found by `incremental_fuzz --declarations` over `format.jai`, seed 11: a procedure written
+/// over several leaves the unknown names its neighbours' signatures held out of the errors.
+#[test]
+fn a_procedure_written_over_several_leaves_every_unknown_name_in_the_errors() {
+    let difference = replay(
+        "stdlib/Extensions/Jai_Format/format.jai",
+        vec![step(Op::Change {
+            doc: 0,
+            edits: vec![edit(
+                (112, 0),
+                (201, 0),
+                "check_equivalent :: (f: *Formatter, a: Item, b: Item) {\n    if a.is_import && b.is_import return;\n    if !a.multi_line && !b.multi_line && a.is_import == b.is_import return;\n    add_blank_line(f, a.end, b.start);\n}\n",
+            )],
+        })],
+    );
+
+    assert_eq!(difference, None);
+}

@@ -455,7 +455,7 @@ impl Compiler {
                         None
                     }
                     Owner::Entity(id) => Some(id),
-                    Owner::Signature(p) | Owner::Sketch(p) => {
+                    Owner::Signature(p) | Owner::Sketch(p) | Owner::Probe(p) => {
                         let p = self.proc(p).generic.unwrap_or(p);
 
                         proc_of

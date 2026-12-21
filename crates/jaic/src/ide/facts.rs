@@ -4,12 +4,14 @@ use std::sync::Arc;
 
 mod members;
 mod refs;
+mod units;
 
 use members::MemberIndex;
 pub(crate) use refs::ReceiverSet;
 use refs::agreed;
 pub use refs::{IdeCall, IdeKind, IdeName, IdeReceiver, IdeRef, IdeWhat};
 pub(super) use refs::{IdeMissingModule, IdeMissingModuleEpoch, same_what};
+pub(crate) use units::Probed;
 
 use super::owned::{Contributions, Keyed, Located, OwnedLog, OwnedSet, Owner};
 use crate::ast;
@@ -307,6 +309,15 @@ pub struct IdeFacts {
     /// later attempt succeeds (what it waited for was declared since), they were provisional
     /// and are forgotten. Per owner, so retracting a body takes its record back too.
     pub(crate) provisional_errors: HashMap<ProcId, Vec<Diagnostic>>,
+    /// What failed, by the error it failed with and the unit it belongs to (a signature, a
+    /// struct's layout): the one that asked for it gets the error back, and when it is the one
+    /// to report it, the error is the unit's. Editing that one then keeps what is still
+    /// wrong in the other.
+    pub(crate) failures: Vec<(Owner, Span, Box<str>)>,
+    /// The owners that asked about the parameters of each procedure (`Owner::Probe`), and the
+    /// other way round.
+    pub(crate) probes: HashMap<ProcId, Probed>,
+    pub(crate) probed_by: HashMap<Owner, Vec<ProcId>>,
     /// Original lexical/syntax errors. Bodies covering them may supply editor facts,
     /// but must not be executed by compile-time code after malformed statements vanish.
     pub parse_errors: Vec<Diagnostic>,
@@ -1015,6 +1026,22 @@ impl IdeFacts {
     }
 
     pub fn retract(&mut self, owner: Owner) {
+        self.failures.retain(|(o, ..)| *o != owner);
+
+        for proc in self.probed_by.remove(&owner).unwrap_or_default() {
+            if let Some(probed) = self.probes.get_mut(&proc) {
+                probed.askers.remove(&owner);
+
+                if probed.askers.is_empty() {
+                    self.forget_probe(proc);
+                }
+            }
+        }
+
+        if let Owner::Signature(proc) = owner {
+            self.forget_probe(proc);
+        }
+
         self.exprs.retract(owner);
         self.casts.retract(owner);
         self.operator_homes.retract(owner);

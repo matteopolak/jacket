@@ -274,15 +274,17 @@ impl Compiler {
         // Every call asks this of each parameter of each candidate, and a name that resolved to
         // a type keeps meaning it.
         let key = (proc, ty.span, name);
+        // The facts of the answer are kept while a body that asked is there.
+        let first = self.ed.probed(proc, ty.span);
 
-        if let Some(&is_code) = self.caches.param_is_code.get(&key) {
+        if !first && let Some(&is_code) = self.caches.param_is_code.get(&key) {
             return Some(is_code);
         }
 
         let scope = self.proc(proc).scope;
-        // What the name resolves to is the signature's, not that of the body that asked first:
-        // the answer is kept, so no later body would record it again.
-        let frame = self.ed.enter(Owner::Signature(proc));
+        // What the name resolves to is kept apart from the body that asked first, so that
+        // another body asking finds it, and from the signature's own: no body asking leaves none.
+        let frame = self.ed.enter(Owner::Probe(proc));
         let resolved = match self.named_type(scope, name) {
             Some(named) => named,
             None => self.eval_type(scope, ty),
@@ -338,6 +340,10 @@ impl Compiler {
 
         let frame = self.ed.enter(Owner::Signature(id));
         let sig = self.make_signature(id, span);
+
+        if let Err(error) = &sig {
+            self.ed.failed(Owner::Signature(id), error);
+        }
 
         self.ed.leave(frame);
         sig

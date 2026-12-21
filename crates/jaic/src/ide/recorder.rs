@@ -90,9 +90,14 @@ pub(crate) trait Recorder {
         error: &crate::diagnostics::Diagnostic,
     );
 
-    /// The layout of struct `s` failed with `error`: the error is the struct's, and stays when
-    /// the body or signature that asked for it first is replaced.
-    fn layout_failed(&mut self, s: crate::types::StructId, error: &crate::diagnostics::Diagnostic);
+    /// The running unit asks whether the parameter of `proc` whose type is written at `span`
+    /// takes code: `true` when no unit that is still there asked before, so the question has to
+    /// be worked out for its facts. Never when nothing is recorded.
+    fn probed(&mut self, proc: ProcId, span: Span) -> bool;
+
+    /// The unit `owner` (a signature, a struct's layout) failed with `error`: if a body or
+    /// another signature reports that error, it is the unit's.
+    fn failed(&mut self, owner: Owner, error: &crate::diagnostics::Diagnostic);
 
     /// Compile-time code at `span` was refused because the workspace is untrusted: `true` when
     /// it was (and the refusal is recorded).
