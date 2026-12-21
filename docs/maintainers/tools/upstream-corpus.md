@@ -90,6 +90,7 @@ They are unreviewed:
 
 - **Scan first.** `tools/corpus/scan_upstream.py [owner--repo ...]` reads the pinned files (never runs anything) and prints a per-repository risk: process spawning, networking, deletes, credential paths, environment access, unusual `#foreign_library`, `#asm`, encoded blobs, binaries. A finding in a `#run` or build program is build-context and rated higher. Exit 1 means a `high` finding.
 - **High risk is read, not skipped.** A repository with a `high` finding is pinned only after a person has read those lines.
+- **No licence needed.** A repository with no licence file is pinned like any other: its files are fetched for testing, never committed or redistributed. A repository built with jacket (it has a `jacket.toml`) is excluded.
 - **Excluded** (`EXCLUDED_REPOSITORIES`): jaithon (its own language), this repository, repositories whose `.jai` files are incidental, vendored copies of base-library modules, forks of pinned upstreams, and mostly-binary repositories.
 - **Review gate.** A new star repository's cases carry `"review": "pending"` until someone has read the code they reach. Pending cases are never selected for unconfined jobs and run only inside the sandbox. `test_star_corpus.py` enforces this.
 

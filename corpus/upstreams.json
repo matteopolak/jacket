@@ -9483,6 +9483,169 @@
       "source_of_truth": "https://github.com/mattiebw/slang-jai/tree/e9e2f64fdd6fe2e07733d40bb89475c4d60d6bde",
       "selection": "recent-source",
       "file_count": 28
+    },
+    {
+      "repository": "aceinetx/dinojair",
+      "revision": "1a36d57676237a2363a6e0b1713c8df732cc5405",
+      "latest_jai_change": "2026-12-15T22:39:47+03:00",
+      "source_of_truth": "https://github.com/aceinetx/dinojair/tree/1a36d57676237a2363a6e0b1713c8df732cc5405",
+      "selection": "recent-source",
+      "file_count": 3,
+      "cases": [
+        {"id": "recent-dinojair-main", "path": "aceinetx--dinojair/main.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "aceinetx/jai-getrect-experiments",
+      "revision": "29efd13f170446de115e6836ed12eb730890ea8c",
+      "latest_jai_change": "2026-12-19T16:41:00+03:00",
+      "source_of_truth": "https://github.com/aceinetx/jai-getrect-experiments/tree/29efd13f170446de115e6836ed12eb730890ea8c",
+      "selection": "recent-source",
+      "file_count": 3,
+      "cases": [
+        {"id": "recent-getrect-main", "path": "aceinetx--jai-getrect-experiments/main.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "bSalmon842/loam_asset_pipeline",
+      "revision": "3144a77b249e0948fdb2b0a62866b16da9fa87b2",
+      "latest_jai_change": "2026-12-20T22:11:49+10:00",
+      "source_of_truth": "https://github.com/bSalmon842/loam_asset_pipeline/tree/3144a77b249e0948fdb2b0a62866b16da9fa87b2",
+      "selection": "recent-source",
+      "file_count": 6,
+      "cases": [
+        {"id": "recent-loam-asset-pipeline-build", "path": "bSalmon842--loam_asset_pipeline/jai_src/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../../bs_modules", "-os", "windows", "-cpu", "x64"], "why_check": "targets windows: its ktx binding has no Linux or macOS files"},
+        {"id": "recent-loam-asset-pipeline-inter-process", "path": "bSalmon842--loam_asset_pipeline/jai_src/inter_process.jai", "mode": "check", "review": "pending", "args": ["-I", "../../bs_modules", "-os", "windows", "-cpu", "x64"], "why_check": "targets windows: its ktx binding has no Linux or macOS files"},
+        {"id": "recent-loam-asset-pipeline-package", "path": "bSalmon842--loam_asset_pipeline/jai_src/package.jai", "mode": "check", "review": "pending", "args": ["-I", "../../bs_modules"]}
+      ]
+    },
+    {
+      "repository": "bSalmon842/ttrss",
+      "revision": "a097535d269d7de602967c13aaf2b0ba25d3e622",
+      "latest_jai_change": "2026-12-20T22:15:01+10:00",
+      "source_of_truth": "https://github.com/bSalmon842/ttrss/tree/a097535d269d7de602967c13aaf2b0ba25d3e622",
+      "selection": "recent-source",
+      "file_count": 25,
+      "cases": [
+        {"id": "recent-ttrss-build", "path": "bSalmon842--ttrss/code/build.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "disabled": "unpinned-dependency: main.jai:995:1: error[module-not]: module `pl_mpeg` not found"},
+        {"id": "recent-ttrss-main", "path": "bSalmon842--ttrss/code/main.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "disabled": "unpinned-dependency: main.jai:995:1: error[module-not]: module `pl_mpeg` not found"},
+        {"id": "recent-ttrss-asset-editor", "path": "bSalmon842--ttrss/code/asset_editor/asset_editor.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run: it reads the iRacing telemetry of a Windows simulator", "disabled": "needs-older-version: asset_editor.jai:97 uses `SelectableFlags.AllowItemOverlap`, which ImGui renamed `AllowOverlap`; the code is written for the ImGui before that rename."}
+      ]
+    },
+    {
+      "repository": "danielcastelluccio/sat-solver",
+      "revision": "b0bae90bf639734bc58dfa268f1424d12d76bcd1",
+      "latest_jai_change": "2026-12-18T16:25:23-08:00",
+      "source_of_truth": "https://github.com/danielcastelluccio/sat-solver/tree/b0bae90bf639734bc58dfa268f1424d12d76bcd1",
+      "selection": "recent-source",
+      "file_count": 5,
+      "cases": [
+        {"id": "recent-sat-solver-main", "path": "danielcastelluccio--sat-solver/main.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "das-frama/opushka-game",
+      "revision": "55b69a07c9675b7c583bc5dc779ce5d62ecd41b2",
+      "latest_jai_change": "2026-12-21T02:20:13+03:00",
+      "source_of_truth": "https://github.com/das-frama/opushka-game/tree/55b69a07c9675b7c583bc5dc779ce5d62ecd41b2",
+      "selection": "recent-source",
+      "file_count": 16,
+      "cases": [
+        {"id": "recent-opushka-game-main", "path": "das-frama--opushka-game/source/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../../_modules"]}
+      ]
+    },
+    {
+      "repository": "DemonKingSwarn/hermes",
+      "revision": "f69c2c7056533207d642023ec20511a77487495c",
+      "latest_jai_change": "2026-12-19T17:42:09+05:30",
+      "source_of_truth": "https://github.com/DemonKingSwarn/hermes/tree/f69c2c7056533207d642023ec20511a77487495c",
+      "selection": "recent-source",
+      "file_count": 12,
+      "cases": [
+        {"id": "recent-hermes-example", "path": "DemonKingSwarn--hermes/example.jai", "mode": "check", "review": "pending", "args": ["-os", "linux"], "why_check": "targets linux: its Raylib bindings exist for Linux and Windows only, and it opens a window"}
+      ]
+    },
+    {
+      "repository": "DemonKingSwarn/smoothlife",
+      "revision": "96a1fecae24d29a8d33c91a9632d224735e4856c",
+      "latest_jai_change": "2026-12-16T13:32:57+05:30",
+      "source_of_truth": "https://github.com/DemonKingSwarn/smoothlife/tree/96a1fecae24d29a8d33c91a9632d224735e4856c",
+      "selection": "recent-source",
+      "file_count": 4,
+      "cases": [
+        {"id": "recent-smoothlife-main", "path": "DemonKingSwarn--smoothlife/main.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "JonathanAckerman/project_boomerang",
+      "revision": "690f623f3ceb727fb82ebf6cb25a4f6c1351f5ac",
+      "latest_jai_change": "2026-12-18T09:08:19+09:00",
+      "source_of_truth": "https://github.com/JonathanAckerman/project_boomerang/tree/690f623f3ceb727fb82ebf6cb25a4f6c1351f5ac",
+      "selection": "recent-source",
+      "file_count": 41,
+      "cases": [
+        {"id": "recent-project-boomerang-first", "path": "JonathanAckerman--project_boomerang/project_boomerang.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:46:1: error[module-not]: module `Entity_Storage` not found"},
+        {"id": "recent-project-boomerang-main", "path": "JonathanAckerman--project_boomerang/src/Main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:46:1: error[module-not]: module `Entity_Storage` not found"}
+      ]
+    },
+    {
+      "repository": "JonathanAckerman/project_room",
+      "revision": "7813c0264f86844e138ba6ad680202855b830788",
+      "latest_jai_change": "2026-12-18T09:11:01+09:00",
+      "source_of_truth": "https://github.com/JonathanAckerman/project_room/tree/7813c0264f86844e138ba6ad680202855b830788",
+      "selection": "recent-source",
+      "file_count": 20,
+      "cases": [
+        {"id": "recent-project-room-first", "path": "JonathanAckerman--project_room/project_room.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:46:1: error[module-not]: module `Entity_Storage` not found"},
+        {"id": "recent-project-room-main", "path": "JonathanAckerman--project_room/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:46:1: error[module-not]: module `Entity_Storage` not found"}
+      ]
+    },
+    {
+      "repository": "JonathanAckerman/project_spit",
+      "revision": "5d7402557d42328041f62b6b3ff7de1254219840",
+      "latest_jai_change": "2026-12-18T09:11:01+09:00",
+      "source_of_truth": "https://github.com/JonathanAckerman/project_spit/tree/5d7402557d42328041f62b6b3ff7de1254219840",
+      "selection": "recent-source",
+      "file_count": 120,
+      "cases": [
+        {"id": "recent-project-spit-first", "path": "JonathanAckerman--project_spit/project_spit.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: RaylibCompat.jai:11 asserts that `../../user_modules/Raylib-Jai/windows.jai`, a folder beside the repository, is readable"},
+        {"id": "recent-project-spit-main", "path": "JonathanAckerman--project_spit/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: RaylibCompat.jai:11 asserts that `../../user_modules/Raylib-Jai/windows.jai`, a folder beside the repository, is readable"}
+      ]
+    },
+    {
+      "repository": "qiekn/advent-of-code",
+      "revision": "1d6a2b26fd6b71847e96a7a43dc77c650e70f7a0",
+      "latest_jai_change": "2026-12-16T06:56:00+08:00",
+      "source_of_truth": "https://github.com/qiekn/advent-of-code/tree/1d6a2b26fd6b71847e96a7a43dc77c650e70f7a0",
+      "selection": "recent-source",
+      "file_count": 5,
+      "cases": [
+        {"id": "recent-advent-of-code-2026-day01", "path": "qiekn--advent-of-code/2026/day01/day01.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-advent-of-code-2026-day02", "path": "qiekn--advent-of-code/2026/day02/day02.jai", "mode": "check", "review": "pending"}
+      ]
+    },
+    {
+      "repository": "ragnarlodbrok1992/isometric-fantasy-economic",
+      "revision": "f74e6aa419b9445a4a268d650ab6b3bccb0e6f8c",
+      "latest_jai_change": "2026-12-19T14:14:51+01:00",
+      "source_of_truth": "https://github.com/ragnarlodbrok1992/isometric-fantasy-economic/tree/f74e6aa419b9445a4a268d650ab6b3bccb0e6f8c",
+      "selection": "recent-source",
+      "file_count": 24,
+      "cases": [
+        {"id": "recent-isometric-fantasy-economic-first", "path": "ragnarlodbrok1992--isometric-fantasy-economic/first.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run: it draws with Direct3D 12", "disabled": "jaic-gap: renderer_d3d12.jai:220 calls `ID3D12DescriptorHeap_GetCPUDescriptorHandleForHeapStart(heap)` and uses the returned handle, as other public D3D12 code does; the stdlib d3d12 binding takes a `__ret` pointer, the way d3d12.h declares it."},
+        {"id": "recent-isometric-fantasy-economic-main", "path": "ragnarlodbrok1992--isometric-fantasy-economic/src/isometric-fantasy-economic.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run: it draws with Direct3D 12", "disabled": "jaic-gap: renderer_d3d12.jai:220 calls `ID3D12DescriptorHeap_GetCPUDescriptorHandleForHeapStart(heap)` and uses the returned handle, as other public D3D12 code does; the stdlib d3d12 binding takes a `__ret` pointer, the way d3d12.h declares it."}
+      ]
+    },
+    {
+      "repository": "Stuart-Mouse/jai-closure",
+      "revision": "e5349b5819a55c0385897cd247fc014c63f693e4",
+      "latest_jai_change": "2026-12-17T10:54:24-06:00",
+      "source_of_truth": "https://github.com/Stuart-Mouse/jai-closure/tree/e5349b5819a55c0385897cd247fc014c63f693e4",
+      "selection": "recent-source",
+      "file_count": 3,
+      "cases": [
+        {"id": "recent-jai-closure-main", "path": "Stuart-Mouse--jai-closure/closure.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: closure.jai:214 passes a polymorphic procedure type, `#type (*$T)`, as the argument of a struct instantiation"}
+      ]
     }
   ]
 }
