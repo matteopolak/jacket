@@ -181,7 +181,7 @@ def scan_corpus(folder: Path, names: set[str]) -> dict[str, list[list[str]]]:
 
     for path in sorted(folder.rglob("*.jai")):
         try:
-            text = path.read_text(errors="replace")
+            text = path.read_text(errors="replace", encoding="utf-8")
         except OSError:
             continue
 
@@ -270,7 +270,7 @@ def collect(references: Path, stdlib: Path, corpus: Path | None = None) -> list[
     calls: dict[tuple, int] = defaultdict(int)
     passes: dict[tuple, dict[str, int]] = defaultdict(lambda: defaultdict(int))
 
-    with references.open() as rows:
+    with references.open(encoding="utf-8") as rows:
         for row in rows:
             row = json.loads(row)
 
@@ -292,7 +292,7 @@ def collect(references: Path, stdlib: Path, corpus: Path | None = None) -> list[
 
         if declared_file not in sources:
             path = stdlib / declared_file
-            sources[declared_file] = path.read_text() if path.is_file() else None
+            sources[declared_file] = path.read_text(encoding="utf-8") if path.is_file() else None
 
         source = sources[declared_file]
         parameters = header_parameters(source, declared_line) if source else None
@@ -333,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
     table = collect(args.references, args.stdlib, args.corpus)
 
     if args.out:
-        args.out.write_text("".join(json.dumps(entry) + "\n" for entry in table))
+        args.out.write_text("".join(json.dumps(entry) + "\n" for entry in table), encoding="utf-8")
 
     for entry in table:
         names = unused(entry)

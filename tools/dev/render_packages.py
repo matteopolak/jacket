@@ -94,10 +94,10 @@ def render_all(values, out):
     for template, name in PACKAGES:
         path = out / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        text = render((TEMPLATES / template).read_text(), values)
+        text = render((TEMPLATES / template).read_text(encoding="utf-8"), values)
         if path.suffix == ".json":
             json.loads(text)  # a value that broke the JSON fails here, not in Scoop
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
         written.append(path)
     return written
 
@@ -113,7 +113,7 @@ def main(argv=None):
     parser.add_argument("--base-url", help="where the assets are (default: the GitHub release of the tag)")
     args = parser.parse_args(argv)
     try:
-        sums = parse_sums(args.sums.read_text()) if args.sums else hash_archives(args.archives)
+        sums = parse_sums(args.sums.read_text(encoding="utf-8")) if args.sums else hash_archives(args.archives)
         values = substitutions(args.version.removeprefix("v"), sums, args.base_url)
         for path in render_all(values, args.out):
             print(path)

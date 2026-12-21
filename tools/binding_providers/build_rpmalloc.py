@@ -50,7 +50,7 @@ def build(output, architectures=(), selected=None, source=None, sanitize=(), cc=
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     source = source or prepare(ROOT/'.work/vendor/rpmalloc', output/'rpmalloc-source')
-    api = json.loads((ROOT/'stdlib/internal/bindings/rpmalloc-sdk/provenance.json').read_text())
+    api = json.loads((ROOT/'stdlib/internal/bindings/rpmalloc-sdk/provenance.json').read_text(encoding='utf-8'))
     checks = []
     system = platform.system()
     cc = cc or os.environ.get('CC') or ('clang' if system == 'Windows' else 'cc')
@@ -61,10 +61,10 @@ def build(output, architectures=(), selected=None, source=None, sanitize=(), cc=
 
     def checked(command):
         command = [str(x) for x in command]
-        process = subprocess.run(command, capture_output=True, text=True)
+        process = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
         checks.append(dict(command=command, exit=process.returncode,
                            stdout=process.stdout, stderr=process.stderr))
-        (output/'rpmalloc-build.json').write_text(json.dumps(checks, indent=2)+'\n')
+        (output/'rpmalloc-build.json').write_text(json.dumps(checks, indent=2)+'\n', encoding='utf-8')
         if process.returncode:
             raise SystemExit(process.stdout + process.stderr)
 

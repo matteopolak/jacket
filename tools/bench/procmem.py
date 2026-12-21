@@ -47,8 +47,8 @@ def _darwin_reader():
 
 def _linux_read(pid, handle):
     try:
-        rollup = Path(f'/proc/{pid}/smaps_rollup').read_text()
-        statm = Path(f'/proc/{pid}/statm').read_text().split()
+        rollup = Path(f'/proc/{pid}/smaps_rollup').read_text(encoding='utf-8')
+        statm = Path(f'/proc/{pid}/statm').read_text(encoding='utf-8').split()
     except OSError:
         return None
     kib = {name: int(rest.split()[0]) for name, _, rest in (line.partition(':') for line in rollup.splitlines())

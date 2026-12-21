@@ -321,7 +321,7 @@ class Program:
     def read(self, rel: str) -> str:
         if rel in self.files:
             return self.files[rel]
-        return (self.root / rel).read_text(errors="surrogateescape")
+        return (self.root / rel).read_text(errors="surrogateescape", encoding="utf-8")
 
     def exists(self, rel: str) -> bool:
         return rel in self.files or (self.root / rel).is_file()

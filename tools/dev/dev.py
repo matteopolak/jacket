@@ -84,7 +84,7 @@ def tracked(files: list[str]) -> list[str]:
 
 def staged(lang: str) -> list[str]:
     out = subprocess.run(["sh", str(ROOT / "tools" / "dev" / "staged-files.sh"), lang],
-                         cwd=ROOT, capture_output=True, text=True, check=True).stdout
+                         cwd=ROOT, capture_output=True, text=True, check=True, encoding="utf-8").stdout
     return tracked([line for line in out.splitlines() if line])
 
 
@@ -146,7 +146,7 @@ def jaifmt_stamp(out: Path) -> Path:
 def built_elsewhere(out: Path) -> bool:
     """Was `out` built in a checkout other than this one? (False when it records no checkout.)"""
     stamp = jaifmt_stamp(out)
-    return stamp.is_file() and stamp.read_text().strip() != str(ROOT)
+    return stamp.is_file() and stamp.read_text(encoding="utf-8").strip() != str(ROOT)
 
 
 def stale_jaifmt(out: Path, jaic: Path) -> bool:
@@ -162,14 +162,14 @@ def rebuild_jaifmt(jaic: Path, quiet: bool = False) -> bool:
     cmd = [str(jaic), "jaifmt/main.jai", "-O2", "-exe", str(out)]
     # Use this checkout's stdlib: a jaic built from another worktree has that path built in.
     if quiet:
-        done = subprocess.run(cmd, cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
+        done = subprocess.run(cmd, cwd=ROOT, env=stdlib_env(), capture_output=True, text=True, encoding="utf-8")
         built = done.returncode == 0 and out.exists()
         if not built:
             sys.stderr.write(done.stdout + done.stderr)
     else:
         built = run(cmd, env=stdlib_env()) == 0
     if built:
-        jaifmt_stamp(out).write_text(str(ROOT))
+        jaifmt_stamp(out).write_text(str(ROOT), encoding="utf-8")
     return built
 
 
@@ -206,8 +206,8 @@ def llvm_prefix() -> tuple[Path | None, str | None]:
         if not config:
             return None, f"LLVM {llvm.major_minor()} not found ({var} is not set and no llvm-config is on PATH): {help_text}"
     try:
-        version = subprocess.check_output([str(config), "--version"], text=True).strip()
-        prefix = Path(subprocess.check_output([str(config), "--prefix"], text=True).strip())
+        version = subprocess.check_output([str(config), "--version"], text=True, encoding="utf-8").strip()
+        prefix = Path(subprocess.check_output([str(config), "--prefix"], text=True, encoding="utf-8").strip())
     except (OSError, subprocess.CalledProcessError) as error:
         return None, f"{config} does not run ({error}): {help_text}"
     if not version.startswith(llvm.major_minor()):
@@ -412,7 +412,7 @@ def editor_skip_reason() -> str | None:
     node = shutil.which("node")
     if node is None:
         return "node not found: skipping the VS Code grammar checks (CI runs them)"
-    version = subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip()
+    version = subprocess.run([node, "--version"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     try:
         major = int(version.lstrip("v").split(".")[0])
     except ValueError:
@@ -472,7 +472,7 @@ def cmd_nvim(args) -> int:
         print("nvim not found: the Neovim plugin tests need nvim 0.11 or newer. Install it "
               "(`brew install neovim`, or the release `nvim` in .github/pins.json) and put it on PATH.", file=sys.stderr)
         return 1
-    banner = subprocess.run([nvim, "--version"], capture_output=True, text=True).stdout.splitlines()
+    banner = subprocess.run([nvim, "--version"], capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
     found = re.match(r"NVIM v(\d+)\.(\d+)", banner[0]) if banner else None
     if found is None or (int(found.group(1)), int(found.group(2))) < (0, 11):
         print(f"{banner[0] if banner else 'nvim'} is not nvim 0.11 or newer, which the Neovim plugin tests need. "
@@ -480,7 +480,7 @@ def cmd_nvim(args) -> int:
         return 1
     env = {k: v for k, v in os.environ.items() if k != "JAILSP"}
     if "MINI_TEST_DIR" not in env:
-        fetched = subprocess.run([sys.executable, str(ROOT / "tools" / "dev" / "fetch_mini_test.py")], capture_output=True, text=True)
+        fetched = subprocess.run([sys.executable, str(ROOT / "tools" / "dev" / "fetch_mini_test.py")], capture_output=True, text=True, encoding="utf-8")
         if fetched.returncode:
             print(fetched.stderr, file=sys.stderr)
             return 1
@@ -501,7 +501,7 @@ def cmd_emacs(args) -> int:
         print("emacs not found: the Emacs package tests need Emacs 29 or newer. Install it "
               "(`brew install --cask emacs-app`, or `apt install emacs-nox`) and put it on PATH.", file=sys.stderr)
         return 1
-    version = subprocess.run([emacs, "--batch", "--eval", "(princ emacs-version)"], capture_output=True, text=True).stdout.strip()
+    version = subprocess.run([emacs, "--batch", "--eval", "(princ emacs-version)"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     found = re.match(r"(\d+)\.(\d+)", version)
     if found is None or int(found.group(1)) < 29:
         print(f"Emacs {version or '?'} is not Emacs 29 or newer, which the Emacs package tests need (Eglot ships with 29).", file=sys.stderr)
@@ -583,7 +583,7 @@ def cmd_vscode_try(args) -> int:
     settings = vscode_settings(bin_dir, jaifmt, sys.platform)
     user = scratch / "user" / "User"
     user.mkdir(parents=True)
-    (user / "settings.json").write_text(json.dumps(settings, indent=2) + "\n")
+    (user / "settings.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     print(f"+ code {workspace} (profile in {scratch})", file=sys.stderr, flush=True)
     return subprocess.run([code, "--new-window", "--user-data-dir", str(scratch / "user"),
                            "--extensions-dir", str(scratch / "extensions"),
@@ -630,7 +630,7 @@ def run_captured(cmd: list[str], cwd: Path = ROOT, stdin: str | None = None,
     """Run `cmd`, returning its exit status and its output (stdout and stderr together). A command still running
     after `timeout` seconds is killed and reports status 124."""
     try:
-        done = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, env=env, timeout=timeout)
+        done = subprocess.run(cmd, cwd=cwd, input=stdin, capture_output=True, text=True, env=env, timeout=timeout, encoding="utf-8")
     except OSError as error:
         return 127, f"{cmd[0]}: {error}\n"
     except subprocess.TimeoutExpired:
@@ -824,7 +824,7 @@ def hook_jaifmt(hook: Hook) -> str | None:
                      "JACKET_JAIFMT to this checkout's jaifmt")
         return None
     if built_elsewhere(out):
-        hook.missing("jaifmt", f"{out} was built from another checkout ({jaifmt_stamp(out).read_text().strip()}): "
+        hook.missing("jaifmt", f"{out} was built from another checkout ({jaifmt_stamp(out).read_text(encoding="utf-8").strip()}): "
                      "rebuild it with `python3 tools/dev/dev.py ensure-jaifmt`")
         return None
     return str(out)
@@ -881,7 +881,7 @@ def negative_fixture(path: str) -> bool:
     """
     if "/tests/compile_fail/" in f"/{path}":
         return True
-    for line in (ROOT / path).read_text(errors="replace").splitlines():
+    for line in (ROOT / path).read_text(errors="replace", encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("//"):
             return False
         if NEGATIVE_NOTE.match(line):
@@ -899,7 +899,7 @@ def lint_excluded(config: Path, path: str) -> bool:
     """
     if not config.is_file():
         return False
-    lint = tomllib.loads(config.read_text()).get("lint", {})
+    lint = tomllib.loads(config.read_text(encoding="utf-8")).get("lint", {})
     return any(path_glob.matches(pattern, path) for pattern in lint.get("exclude", []))
 
 
@@ -1044,7 +1044,7 @@ def precommit_checks(everything: list[str]) -> int:
         python = [f for f in everything if f.endswith(".py") and f.startswith(("tools/", ".github/"))]
         exported = "".join(f + "\0" for f in (*jai, *rust, *shell, *python))
         done = subprocess.run(["git", "checkout-index", f"--prefix={tmp}/", "-z", "--stdin"], cwd=ROOT,
-                              input=exported, text=True, capture_output=True)
+                              input=exported, text=True, capture_output=True, encoding="utf-8")
         if done.returncode:
             print(f"pre-commit: could not export the staged files to check them:\n{done.stderr}", file=sys.stderr)
             return 1
@@ -1055,7 +1055,7 @@ def precommit_checks(everything: list[str]) -> int:
             status, text = run_captured(["git", "show", f":{cfg}"])
             if status == 0:
                 (hook.tmp / cfg).parent.mkdir(parents=True, exist_ok=True)
-                (hook.tmp / cfg).write_text(text)
+                (hook.tmp / cfg).write_text(text, encoding="utf-8")
         if jai:
             check_jai(hook, jai)
         if rust:

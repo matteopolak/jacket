@@ -44,7 +44,7 @@ FORMAT_KINDS = {"constant", "struct", "enum", "alias", "type"}
 
 
 def known_keys(catalogue: Path = CATALOGUE) -> set[str]:
-    return {m for md in sorted(catalogue.glob("*.md")) for m in HEADING.findall(md.read_text())}
+    return {m for md in sorted(catalogue.glob("*.md")) for m in HEADING.findall(md.read_text(encoding="utf-8"))}
 
 
 def unknown_keys(files: dict[Path, str], known: set[str], root: Path = ROOT) -> list[str]:
@@ -68,14 +68,14 @@ def reference_problems(pages: Path, known: set[str], root: Path = ROOT) -> list[
     """`page:line: key` for each citation in a page of the language reference that names a key with no heading."""
     problems = []
     for page in sorted(pages.rglob("*.md")):
-        for number, line in enumerate(page.read_text().splitlines(), 1):
+        for number, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):
             problems += [f"{page.relative_to(root)}:{number}: `{key}` has no heading in docs/sources"
                          for key in dict.fromkeys(media.CITED.findall(line)) if key not in known]
     return problems
 
 
 def stdlib_files() -> dict[Path, str]:
-    return {p: p.read_text(errors="replace") for p in sorted(STDLIB.rglob("*.jai"))
+    return {p: p.read_text(errors="replace", encoding="utf-8") for p in sorted(STDLIB.rglob("*.jai"))
             if not {"target", ".git"} & set(p.relative_to(STDLIB).parts)}
 
 
@@ -90,7 +90,7 @@ def without_sources(rows: list[dict], root: Path = ROOT) -> list[dict]:
     missing = []
     for row in rows:
         if row["documented"]:
-            lines = cache.setdefault(row["docs_file"], (root / row["docs_file"]).read_text(errors="replace").splitlines())
+            lines = cache.setdefault(row["docs_file"], (root / row["docs_file"]).read_text(errors="replace", encoding="utf-8").splitlines())
             if has_sources(lines, row["docs_line"]):
                 continue
         missing.append(row)
@@ -100,7 +100,7 @@ def without_sources(rows: list[dict], root: Path = ROOT) -> list[dict]:
 def format_sources(module: str, root: Path = ROOT) -> list[str]:
     """The keys of the `// Format sources:` line in the comment block at the top of the module's `module.jai`."""
     try:
-        lines = (root / "stdlib" / module / "module.jai").read_text(errors="replace").splitlines()
+        lines = (root / "stdlib" / module / "module.jai").read_text(errors="replace", encoding="utf-8").splitlines()
     except OSError:
         return []
     keys: list[str] = []

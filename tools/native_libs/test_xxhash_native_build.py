@@ -44,7 +44,7 @@ class XxhashBuildTests(unittest.TestCase):
             },
         }
         manifest = self.root / "manifest.json"
-        manifest.write_text(json.dumps({"sources": {"xxhash070": self.spec}}))
+        manifest.write_text(json.dumps({"sources": {"xxhash070": self.spec}}), encoding="utf-8")
         manifest_patch = patch.object(builder, "MANIFEST", manifest)
         self.addCleanup(manifest_patch.stop)
         manifest_patch.start()
@@ -111,7 +111,7 @@ class XxhashBuildTests(unittest.TestCase):
         changed = self.header.replace(b"#ifdef _MSC_VER", b"#if defined(_MSC_VER)")
         (self.source / "xxh3.h").write_bytes(changed)
         self.spec["files"]["xxh3.h"] = sha256_bytes(changed)
-        builder.MANIFEST.write_text(json.dumps({"sources": {"xxhash070": self.spec}}))
+        builder.MANIFEST.write_text(json.dumps({"sources": {"xxhash070": self.spec}}), encoding="utf-8")
         with patch.object(builder.subprocess, "run") as command:
             with self.assertRaisesRegex(RuntimeError, "intrinsic guard"):
                 builder.compile_units(
@@ -125,7 +125,7 @@ class XxhashBuildTests(unittest.TestCase):
 
     def test_changed_revision_requires_review(self):
         self.spec["revision"] = "v-next"
-        builder.MANIFEST.write_text(json.dumps({"sources": {"xxhash070": self.spec}}))
+        builder.MANIFEST.write_text(json.dumps({"sources": {"xxhash070": self.spec}}), encoding="utf-8")
         with patch.object(builder.subprocess, "run") as command:
             with self.assertRaisesRegex(RuntimeError, "revision changed"):
                 builder.compile_units(

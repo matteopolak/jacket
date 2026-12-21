@@ -37,7 +37,7 @@ def sources(paths):
 def build_worker():
     result = subprocess.run(
         ["cargo", "build", "-p", "jai-language-server", "--example", "partial_edit_coverage", "--message-format=json"],
-        cwd=ROOT, capture_output=True, text=True,
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
     )
     if result.returncode:
         for line in result.stdout.splitlines():
@@ -62,7 +62,7 @@ def build_worker():
 
 def run_file(worker, file, args):
     command = [worker, str(file), str(args.stdlib.resolve()) if args.stdlib else "-", str(args.max_lines), "--progress"]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", cwd=ROOT)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", cwd=ROOT, encoding="utf-8")
     events = queue.Queue()
     errors = deque(maxlen=64)
     def read_stdout():
@@ -144,7 +144,7 @@ def main():
         parser.error("limits must be nonnegative, with positive timeout/jobs")
     paths = list(args.paths)
     if args.retry_report:
-        paths.extend(Path(r["file"]) for r in json.loads(args.retry_report.read_text())["files"] if r["failures"])
+        paths.extend(Path(r["file"]) for r in json.loads(args.retry_report.read_text(encoding="utf-8"))["files"] if r["failures"])
     files = sources(paths)
     if not files:
         parser.error("no Jai sources found")
@@ -162,7 +162,7 @@ def main():
             print(f"{len(reports)}/{len(files)} {'FAIL' if report['failures'] else 'PASS'} {pending[future]} ({report['edits']} edits)", flush=True)
             # Persist after each completed file so interruptions do not lose evidence.
             partial = args.report.with_name(args.report.name + ".partial")
-            partial.write_text(json.dumps({**provenance, "files": sorted(reports, key=lambda r: r["file"])}, indent=2) + "\n")
+            partial.write_text(json.dumps({**provenance, "files": sorted(reports, key=lambda r: r["file"])}, indent=2) + "\n", encoding="utf-8")
             partial.replace(args.report)
     failed = sum(bool(r["failures"]) for r in reports)
     print(f"{len(reports)} files, {sum(r['edits'] or 0 for r in reports)} exercised edits, {sum(r['assertions'] or 0 for r in reports)} assertions, {failed} failed files (incomplete workers are not counted)")

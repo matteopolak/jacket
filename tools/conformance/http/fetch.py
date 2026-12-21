@@ -40,7 +40,7 @@ FILES = [
 # only a deviation because llhttp ran with a leniency flag is marked from its type instead.
 DEVIATIONS = {}
 DEVIATION_RULES = []  # (regex over the case name, reason), applied when DEVIATIONS has no entry
-with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "deviations.json")) as f:
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "deviations.json"), encoding="utf-8") as f:
     data = json.load(f)
     DEVIATIONS = data.get("cases", {})
     DEVIATION_RULES = [(re.compile(r["match"]), r["reason"]) for r in data.get("rules", [])]

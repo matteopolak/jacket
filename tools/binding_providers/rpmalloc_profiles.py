@@ -12,7 +12,7 @@ from pathlib import Path
 
 from binding_providers.config import RPMALLOC_SDK_BUILD_OPTIONS
 
-SUPPORTED = json.loads(Path(__file__).with_name("ci-rpmalloc-profiles.json").read_text())["sdk_profiles"]
+SUPPORTED = json.loads(Path(__file__).with_name("ci-rpmalloc-profiles.json").read_text(encoding="utf-8"))["sdk_profiles"]
 
 _COMBINATIONS = []
 for raw, public_heaps in ((False, True), (True, False), (True, True)):

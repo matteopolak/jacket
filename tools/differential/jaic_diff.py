@@ -77,14 +77,14 @@ class Case:
         self.args = list(args)
         self.skip = dict(skip or {})  # backend -> reason
         try:
-            self.target_aware = bool(TARGET_AWARE.search(self.path.read_text(errors="replace")))
+            self.target_aware = bool(TARGET_AWARE.search(self.path.read_text(errors="replace", encoding="utf-8")))
         except OSError:
             self.target_aware = False
 
 
 def cases(name, gen_dir, gen_size=1.0):
     if name == "corpus":
-        m = json.loads((ROOT / "tests/corpus/manifest.json").read_text())
+        m = json.loads((ROOT / "tests/corpus/manifest.json").read_text(encoding="utf-8"))
         for c in m["cases"]:
             if "runtime" in c:
                 yield Case(c["id"], ROOT / "tests/corpus" / c["source"])
@@ -107,7 +107,7 @@ def cases(name, gen_dir, gen_size=1.0):
         for s in range(int(seed), int(seed) + int(count)):
             d = gen_dir / f"gen-{s}"
             d.mkdir(parents=True, exist_ok=True)
-            (d / "main.jai").write_text(jaigen.generate(s, gen_size))
+            (d / "main.jai").write_text(jaigen.generate(s, gen_size), encoding="utf-8")
             yield Case(f"gen-{s}", d / "main.jai")
     else:
         p = Path(name).resolve()
@@ -142,7 +142,7 @@ class WasmPool:
         p = getattr(self.local, "proc", None)
         if p is None or p.poll() is not None:
             p = subprocess.Popen(["node", "--stack-size=4000", str(ROOT / "tools/differential/jaic_diff_wasm.ts"), str(self.bundle)],
-                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8")
             self.local.proc = p
         return p
 
@@ -443,9 +443,9 @@ def main():
                 describe(v, case, results)
             sys.stdout.flush()
     if a.json:
-        Path(a.json).write_text(json.dumps(report, indent=1))
+        Path(a.json).write_text(json.dumps(report, indent=1), encoding="utf-8")
     if a.summary:
-        Path(a.summary).write_text(summary_markdown(a.sets, backends, report, not_started))
+        Path(a.summary).write_text(summary_markdown(a.sets, backends, report, not_started), encoding="utf-8")
     if not a.keep:
         shutil.rmtree(work, ignore_errors=True)
     skipped = ", ".join(f"{b} {n}" for b, n in partial.items() if n)

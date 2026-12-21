@@ -64,7 +64,7 @@ def complete_provider(directory, required, identity, default):
             directory != default
         )  # Explicit external providers retain the CLI trust contract.
     try:
-        data = json.loads(receipt.read_text())
+        data = json.loads(receipt.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             return False
         return data.get("identity") == identity and data.get(
@@ -126,7 +126,7 @@ def ensure_native_libraries(output=None, cache=None):
                 {"identity": identity, "artifacts": artifact_hashes(output, required)},
                 indent=2,
             )
-            + "\n"
+            + "\n", encoding="utf-8"
         )
     missing = [name for name in required if not (output / name).is_file()]
     if missing:

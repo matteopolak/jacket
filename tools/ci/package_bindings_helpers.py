@@ -44,7 +44,7 @@ def build_static(prefix: Path, platform: str, out: Path) -> Path:
 def needed(library: Path) -> list[str]:
     """The shared libraries an ELF image names (DT_NEEDED)."""
     text = subprocess.run(
-        ["readelf", "-d", str(library)], check=True, capture_output=True, text=True
+        ["readelf", "-d", str(library)], check=True, capture_output=True, text=True, encoding="utf-8"
     ).stdout
     return [
         line.split("[", 1)[1].split("]", 1)[0]

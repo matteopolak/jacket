@@ -67,7 +67,7 @@ def problems(files: list[str], baseline: list[str], known: set[str], root: Path 
         path = root / rel
         if not path.is_file():
             continue
-        cites, ours = lines_of(path.read_text(errors="replace"))
+        cites, ours = lines_of(path.read_text(errors="replace", encoding="utf-8"))
         if cites or ours:
             sourced.add(rel)
         for number, rest in cites:
@@ -95,7 +95,7 @@ def problems(files: list[str], baseline: list[str], known: set[str], root: Path 
 
 def main() -> int:
     baseline_path = ROOT / BASELINE
-    baseline = [row for row in baseline_path.read_text().splitlines() if row.strip()] if baseline_path.exists() else []
+    baseline = [row for row in baseline_path.read_text(encoding="utf-8").splitlines() if row.strip()] if baseline_path.exists() else []
     found = problems(git_files(), baseline, known_keys())
     for problem in found:
         print(problem, file=sys.stderr)

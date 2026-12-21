@@ -108,7 +108,7 @@ class Runs(unittest.TestCase):
     def test_a_failing_folder_is_reported_failed(self):
         with tempfile.TemporaryDirectory() as tmp:
             failing = Path(tmp) / "test_always_fails.py"
-            failing.write_text("import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('boom')\n")
+            failing.write_text("import unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('boom')\n", encoding="utf-8")
             outcome = run_tests.run_task(Path(tmp), "test_always_fails.py", False, 60, run_tests.Fixtures({}), ["test_always_fails.py"], dict(os.environ))
         self.assertEqual(outcome.status, "failed")
         self.assertEqual(outcome.tests, 1)
@@ -117,7 +117,7 @@ class Runs(unittest.TestCase):
     def test_a_folder_over_its_timeout_is_reported_not_hung(self):
         with tempfile.TemporaryDirectory() as tmp:
             slow = Path(tmp) / "test_slow.py"
-            slow.write_text("import time, unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        time.sleep(60)\n")
+            slow.write_text("import time, unittest\nclass T(unittest.TestCase):\n    def test_x(self):\n        time.sleep(60)\n", encoding="utf-8")
             outcome = run_tests.run_task(Path(tmp), "test_slow.py", False, 1, run_tests.Fixtures({}), ["test_slow.py"], dict(os.environ))
         self.assertEqual(outcome.status, "timeout")
         self.assertIn("killed after 1 s", outcome.output)

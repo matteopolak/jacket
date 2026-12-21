@@ -79,7 +79,7 @@ def log(message):
 
 
 def host_triple():
-    out = subprocess.check_output(["rustc", "-vV"], text=True, cwd=ROOT)
+    out = subprocess.check_output(["rustc", "-vV"], text=True, cwd=ROOT, encoding="utf-8")
     return next(
         line.split(":", 1)[1].strip()
         for line in out.splitlines()
@@ -105,7 +105,7 @@ def profdata_tool():
     rustc itself was built with."""
     sysroot = Path(
         subprocess.check_output(
-            ["rustc", "--print", "sysroot"], text=True, cwd=ROOT
+            ["rustc", "--print", "sysroot"], text=True, cwd=ROOT, encoding="utf-8"
         ).strip()
     )
     tool = sysroot / "lib" / "rustlib" / host_triple() / "bin" / f"llvm-profdata{EXE}"
@@ -254,7 +254,7 @@ def lsp_session(jailsp, env, output=None):
         path = ROOT / rel
         if not path.exists():
             continue
-        uri, text = path.resolve().as_uri(), path.read_text(errors="replace")
+        uri, text = path.resolve().as_uri(), path.read_text(errors="replace", encoding="utf-8")
         lines = text.split("\n")
         doc = {"uri": uri}
         notify(
@@ -586,7 +586,7 @@ def train(bins, args, env, native, report_dir):
                 {"native_requested": native, "steps": records, "problems": problems},
                 indent=2,
             )
-            + "\n"
+            + "\n", encoding="utf-8"
         )
         temporary.replace(report_dir / "summary.json")
 
@@ -816,7 +816,7 @@ def main():
             )  # one per process: prof.fdata.<pid>
             if not parts:
                 sys.exit(f"build_pgo: no BOLT profile was written for {tool}")
-            with open(fdata, "w") as f:
+            with open(fdata, "w", encoding="utf-8") as f:
                 run([merge_fdata, *parts], stdout=f)
             optimized = bolt / tool
             run(

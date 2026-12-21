@@ -115,7 +115,7 @@ def main():
         failed += not row['agree'] or row.get('authored_valid_failure', False)
         report['cases'].append(row)
         args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(json.dumps(report, indent=2, ensure_ascii=True) + '\n')
+        args.report.write_text(json.dumps(report, indent=2, ensure_ascii=True) + '\n', encoding='utf-8')
     print(json.dumps(dict(cases=len(cases), disagreements=sum(not row['agree'] for row in report['cases']), authored_valid_failures=sum(row.get('authored_valid_failure', False) for row in report['cases']), exclusions=0)))
     return int(failed != 0)
 

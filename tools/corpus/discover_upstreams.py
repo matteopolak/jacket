@@ -52,7 +52,7 @@ class GhError(RuntimeError):
 def gh(*args: str) -> str:
     """The standard output of `gh <args>`."""
     try:
-        result = subprocess.run(["gh", *args], capture_output=True, text=True)
+        result = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8")
     except FileNotFoundError:
         raise SystemExit("gh not found: install the GitHub CLI (https://cli.github.com) and sign in")
     if result.returncode != 0:
@@ -220,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--render", type=Path, metavar="FOUND.json", help="print the table for a saved `--json` result, without searching")
     args = parser.parse_args(argv)
     if args.render:
-        sys.stdout.write(render(json.loads(args.render.read_text())["repositories"]))
+        sys.stdout.write(render(json.loads(args.render.read_text(encoding="utf-8"))["repositories"]))
         return 0
     if args.since:
         since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)

@@ -53,7 +53,7 @@ def entry_points():
     return {
         name: path
         for name, path in sorted(_index().items())
-        if name.endswith(".jai") and MAIN.search(path.read_text())
+        if name.endswith(".jai") and MAIN.search(path.read_text(encoding="utf-8"))
     }
 
 
@@ -63,13 +63,13 @@ def named_by_tools(*, excluding=()):
     is loaded, built or read by a neighbour is that neighbour's input, not a program of its own). A tool that
     builds a name from parts lists the parts as whole names somewhere, so those programs are found too."""
     text = "".join(
-        path.read_text(errors="ignore")
+        path.read_text(errors="ignore", encoding="utf-8")
         for path in sorted((ROOT / "tools").rglob("*.py"))
         if path.name not in excluding
     )
     entries = entry_points()
     neighbours = {
-        name: path.read_text(errors="ignore")
+        name: path.read_text(errors="ignore", encoding="utf-8")
         for name, path in _index().items()
         if path.suffix in {".jai", ".h", ".hpp", ".c", ".cpp", ".m", ".inc"}
     }

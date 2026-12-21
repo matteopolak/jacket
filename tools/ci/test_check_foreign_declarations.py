@@ -16,7 +16,7 @@ class ForeignDeclarations(unittest.TestCase):
             for name, text in files.items():
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text)
+                path.write_text(text, encoding="utf-8")
             return check.problems(root, {} if allowed is None else allowed)
 
     def test_a_hand_foreign_procedure_is_reported(self):

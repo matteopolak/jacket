@@ -78,7 +78,7 @@ def main():
              "--shallow-submodules", "-j8", URL, src])
     else:
         have = subprocess.run(["git", "-C", src, "describe", "--tags", "--exact-match"],
-                              capture_output=True, text=True).stdout.strip()
+                              capture_output=True, text=True, encoding="utf-8").stdout.strip()
         if have != TAG:
             sys.exit(f"{src} is at {have or 'an unknown revision'}, expected {TAG}; delete it to re-clone")
 

@@ -9,9 +9,9 @@ import stage_playground as staging
 
 def make(root, examples=()):
     for name in staging.REQUIRED:
-        (root / name).write_text("{}")
-    (root / "examples.json").write_text(json.dumps({"examples": list(examples)}))
-    (root / "webgpu_host.mjs").write_text("not read by jacket doc")
+        (root / name).write_text("{}", encoding="utf-8")
+    (root / "examples.json").write_text(json.dumps({"examples": list(examples)}), encoding="utf-8")
+    (root / "webgpu_host.mjs").write_text("not read by jacket doc", encoding="utf-8")
 
 
 class StagePlaygroundTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class StagePlaygroundTests(unittest.TestCase):
             bundle = root / "bundle"
             (bundle / "hello" / "assets").mkdir(parents=True)
             make(bundle, [{"name": "hello", "files": ["main.jai"], "assets": ["assets/a.png"]}])
-            (bundle / "hello" / "main.jai").write_text("main :: () {}")
+            (bundle / "hello" / "main.jai").write_text("main :: () {}", encoding="utf-8")
             (bundle / "hello" / "assets" / "a.png").write_bytes(b"png")
             staging.stage(bundle, root / "out")
             found = sorted(p.relative_to(root / "out").as_posix() for p in (root / "out").rglob("*") if p.is_file())

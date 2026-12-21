@@ -19,7 +19,7 @@ FORMATTED = True
 def main():
     parser = generator_parser(__doc__)
     args = parser.parse_args()
-    metadata = json.loads((ROOT / "tools/generators/window-render-gl-formats.json").read_text())
+    metadata = json.loads((ROOT / "tools/generators/window-render-gl-formats.json").read_text(encoding="utf-8"))
     rows = metadata["scalar_formats"] + metadata["block_formats"]
     names = [row["format"] for row in rows]
     if len(set(names)) != len(names) or not set(metadata["srgb"]).issubset(names):

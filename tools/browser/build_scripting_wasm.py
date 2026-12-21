@@ -72,7 +72,7 @@ def storage_directory(path):
 
 def bundled_examples(root):
     """The cases of tests/corpus/examples.json the bundle ships, in listing order (the first is the default)."""
-    cases = json.loads((root / "tests/corpus/examples.json").read_text())["cases"]
+    cases = json.loads((root / "tests/corpus/examples.json").read_text(encoding="utf-8"))["cases"]
     return [case for case in cases if case.get("bundle")]
 
 
@@ -142,7 +142,7 @@ def stage_examples(root, output):
         entries.append({"name": name, "title": case["title"], "summary": case["summary"],
                         "main": case["main"], "files": files, "assets": assets})
     index = {"schema_version": EXAMPLES_SCHEMA_VERSION, "examples": entries}
-    (output / "examples.json").write_text(json.dumps(index, indent=2) + "\n")
+    (output / "examples.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
 
 
 def jaifmt_wasm_command(jaic, root, output):
@@ -218,7 +218,7 @@ def main():
                "wasm_sha256": expected}
     if formatter_sha256:
         receipt["jaifmt_wasm_sha256"] = formatter_sha256
-    (output / "build-metadata.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    (output / "build-metadata.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(f"Browser bundle: {output}")
 
 

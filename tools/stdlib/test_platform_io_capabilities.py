@@ -59,7 +59,7 @@ class PlatformCapabilityTests(unittest.TestCase):
                 self.assertEqual(sum("-interp" in command for command in selected), 2)
                 self.assertEqual(sum("-exe" in command for command in selected), 2)
                 self.assertFalse(any("wasm" in command for command in selected))
-            rows = json.loads((Path(temporary) / "wasm-results.json").read_text())[
+            rows = json.loads((Path(temporary) / "wasm-results.json").read_text(encoding="utf-8"))[
                 "results"
             ]
             self.assertEqual(len(rows), 8)

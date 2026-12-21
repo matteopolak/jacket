@@ -74,7 +74,7 @@ def main():
                 "sdk_header_sha256": {str(path): sha256_file(path) for path in headers},
                 "gcc_version": run([gcc, "--version"]).splitlines()[0],
                 "exports": sorted(names), "runtime_status": "pending coordinator Windows native CI"}
-    (output_dir("developer-tools-windows-debug-evidence.json")).write_text(json.dumps(metadata, indent=2) + "\n")
+    (output_dir("developer-tools-windows-debug-evidence.json")).write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     print("Windows Debug x64 SDK DLL/import/export checks and arm64 compilation passed; native runtime evidence pending")
 
 

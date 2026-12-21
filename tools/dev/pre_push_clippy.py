@@ -45,7 +45,7 @@ X86_ONLY_TEST = re.compile(r'#!?\[cfg\(target_arch = "x86_64"\)\]')
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True).stdout
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
 
 
 def changed_files(lines: list[str]) -> set[str]:
@@ -73,7 +73,7 @@ def read_stamps(path: Path) -> dict[str, set[str]]:
     """Trees that passed clippy, each with the packages linted: lines of `<tree> <package>...`."""
     stamps: dict[str, set[str]] = {}
     try:
-        lines = path.read_text().splitlines()
+        lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
         return stamps
     for line in lines:
@@ -88,7 +88,7 @@ def write_stamp(path: Path, tree: str, selected: list[str]) -> None:
     stamps.pop(tree, None)
     stamps[tree] = set(selected)
     recent = list(stamps.items())[-KEPT_STAMPS:]
-    path.write_text("".join(f"{t} {' '.join(sorted(n))}\n" for t, n in recent))
+    path.write_text("".join(f"{t} {' '.join(sorted(n))}\n" for t, n in recent), encoding="utf-8")
 
 
 def tree_of(commit: str) -> str:
@@ -148,7 +148,7 @@ def packages(files: set[str]) -> list[str]:
         ["cargo", "metadata", "--no-deps", "--format-version", "1", "--offline"],
         cwd=ROOT,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
     if metadata.returncode != 0:
         raise SystemExit(
@@ -180,7 +180,7 @@ def x86_only_tests(package: str) -> list[str]:
     folder holds a target's modules (`native/` for `native.rs`).
     """
     crate = ROOT / "crates" / package
-    own = dict(re.findall(r'\[\[test\]\]\nname = "([^"]+)"\npath = "tests/([^"]+)"', (crate / "Cargo.toml").read_text()))
+    own = dict(re.findall(r'\[\[test\]\]\nname = "([^"]+)"\npath = "tests/([^"]+)"', (crate / "Cargo.toml").read_text(encoding="utf-8")))
     # A target's file and the folder of the same name, which holds its modules.
     owner = {}
     for name, path in own.items():
@@ -188,7 +188,7 @@ def x86_only_tests(package: str) -> list[str]:
         owner[path.removesuffix(".rs").removesuffix("/main")] = name
     targets = set()
     for f in (crate / "tests").rglob("*.rs"):
-        if X86_ONLY_TEST.search(f.read_text()):
+        if X86_ONLY_TEST.search(f.read_text(encoding="utf-8")):
             relative = f.relative_to(crate / "tests").as_posix()
             targets.add(owner.get(relative) or owner.get(relative.split("/")[0]) or "integration")
     return sorted(targets)
@@ -201,7 +201,7 @@ def lint_x86_tests(selected: list[str]) -> int:
     tests = x86_only_tests("jaic")
     if not tests:
         return 0
-    installed = subprocess.run(["rustup", "target", "list", "--installed"], capture_output=True, text=True)
+    installed = subprocess.run(["rustup", "target", "list", "--installed"], capture_output=True, text=True, encoding="utf-8")
     if X86_TARGET not in installed.stdout.split():
         print(f"pre-push: skipping the x86-64 test lint: `rustup target add {X86_TARGET}` enables it", file=sys.stderr)
         return 0
@@ -309,7 +309,7 @@ def used_names(roots: list[str], names: set[str]) -> set[str]:
         for file in [base] if base.is_file() else sorted(base.rglob("*.jai")):
             if not tested and "tests" in file.relative_to(base).parts:
                 continue
-            text = file.read_text(errors="replace")
+            text = file.read_text(errors="replace", encoding="utf-8")
             found |= names & set(WORD.findall(text))
             for module in IMPORT.findall(text):
                 for candidate in (stdlib / module, (stdlib / module).with_suffix(".jai")):
@@ -365,7 +365,7 @@ def native_probe_dirs(roots: list[str]) -> list[Path] | None:
         digest = tree_digest(sources)
         built = set()
         if marker.is_file():
-            first, *rest = marker.read_text().splitlines() or [""]
+            first, *rest = marker.read_text(encoding="utf-8").splitlines() or [""]
             if first == digest:
                 built = set(",".join(rest).split(",")) - {""}
                 if wanted is None or set(wanted) <= built:
@@ -382,7 +382,7 @@ def native_probe_dirs(roots: list[str]) -> list[Path] | None:
             print(f"pre-push: building the {name} failed: {' '.join(command)}", file=sys.stderr)
             return None
         out.mkdir(parents=True, exist_ok=True)
-        marker.write_text("\n".join([digest, *([",".join(wanted)] if wanted else [])]) + "\n")
+        marker.write_text("\n".join([digest, *([",".join(wanted)] if wanted else [])]) + "\n", encoding="utf-8")
         dirs.append(out)
     return dirs
 

@@ -91,8 +91,8 @@ class SettingsTests(unittest.TestCase):
         folder.mkdir()
         self.addCleanup(lambda: __import__("shutil").rmtree(folder.parent))
         if toml is not None:
-            (folder / "jacket.toml").write_text(toml)
-        (folder / "main.jai").write_text("")
+            (folder / "jacket.toml").write_text(toml, encoding="utf-8")
+        (folder / "main.jai").write_text("", encoding="utf-8")
         return pc.Project("p", "repo", folder, folder / "main.jai", imports=[Path("/m")])
 
     def test_a_folder_without_a_project_table_gets_the_entry_and_import_folders(self):
@@ -105,7 +105,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_the_settings_go_where_the_server_finds_the_nearest_manifest(self):
         project = self.project(None)
-        (project.root.parent / "jacket.toml").write_text("[lint]\nmax-complexity = 5\n")
+        (project.root.parent / "jacket.toml").write_text("[lint]\nmax-complexity = 5\n", encoding="utf-8")
         self.addCleanup((project.root.parent / "jacket.toml").unlink)
         location, text = pc.settings_text(project)
         self.assertEqual(location, project.root.resolve().parent / "jacket.toml")

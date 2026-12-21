@@ -64,7 +64,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     try:
         sums = (
-            from_sums(args.sums.read_text())
+            from_sums(args.sums.read_text(encoding="utf-8"))
             if args.sums
             else from_archives(args.archives)
         )
@@ -72,7 +72,7 @@ def main(argv=None) -> int:
     except (ValueError, OSError) as error:
         print(f"toolchain_manifest: {error}", file=sys.stderr)
         return 1
-    args.out.write_text(json.dumps(result, indent=2) + "\n")
+    args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"{args.out}: jaic {result['version']}: {', '.join(result['sha256'])}")
     return 0
 

@@ -1697,7 +1697,7 @@ def main():
     a = ap.parse_args()
     text = generate(a.seed, a.size)
     if a.out:
-        with open(a.out, "w") as f:
+        with open(a.out, "w", encoding="utf-8") as f:
             f.write(text)
     else:
         sys.stdout.write(text)

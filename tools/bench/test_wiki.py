@@ -319,20 +319,20 @@ class CheckoutBuildTests(unittest.TestCase):
     def test_a_tree_with_uncommitted_changes_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
             binary = Path(folder) / 'jaic'
-            binary.write_text('')
+            binary.write_text('', encoding='utf-8')
             with self.git(' M stdlib/Basic.jai\n'), self.assertRaisesRegex(ValueError, 'commit or stash'):
                 wiki_record.checkout_build(binary)
 
     def test_a_clean_tree_gives_the_head_commit(self):
         with tempfile.TemporaryDirectory() as folder:
             binary = Path(folder) / 'jaic'
-            binary.write_text('')
+            binary.write_text('', encoding='utf-8')
             with self.git(''):
                 self.assertEqual(wiki_record.checkout_build(binary), (binary.resolve(), self.sha))
 
     def test_a_relative_path_is_made_absolute(self):
         with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
-            (Path(folder) / 'jaic').write_text('')
+            (Path(folder) / 'jaic').write_text('', encoding='utf-8')
             with self.git(''):
                 compiler, _ = wiki_record.checkout_build(Path('jaic'))
         self.assertTrue(compiler.is_absolute())
@@ -410,7 +410,7 @@ class PrivacyTests(unittest.TestCase):
 
 def git(folder: Path, *args: str) -> str:
     done = subprocess.run(['git', '-C', str(folder), '-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args],
-                          capture_output=True, text=True, check=True)
+                          capture_output=True, text=True, check=True, encoding='utf-8')
     return done.stdout
 
 

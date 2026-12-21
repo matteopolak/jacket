@@ -140,10 +140,10 @@ class CargoBuildPathsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             (root / "rust-toolchain.toml").write_text(
-                '[toolchain]\nchannel = "nightly-2026-08-29"\n'
+                '[toolchain]\nchannel = "nightly-2026-08-29"\n', encoding="utf-8"
             )
             tool = root / "own-rustup"
-            tool.write_text("inert own path fixture")
+            tool.write_text("inert own path fixture", encoding="utf-8")
             with patch.object(paths.shutil, "which", return_value=str(tool)):
                 command = paths.pinned_cargo_command(
                     root, {"RUSTUP_TOOLCHAIN": "other-channel"}
@@ -152,7 +152,7 @@ class CargoBuildPathsTests(unittest.TestCase):
             protected = root / "reference"
             protected.mkdir()
             blocked = protected / "rustup"
-            blocked.write_text("inert own fixture")
+            blocked.write_text("inert own fixture", encoding="utf-8")
             alias = root / "tool-alias"
             alias.symlink_to(blocked)
             with patch.object(paths.shutil, "which", return_value=str(alias)):

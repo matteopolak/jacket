@@ -227,7 +227,7 @@ class ProvenanceTests(unittest.TestCase):
                    for r, order in enumerate([['baseline', 'candidate'], ['candidate', 'baseline']])
                    for p, c in enumerate(order)]
         provenance.write_raw_csv(path, samples)
-        with path.open() as handle:
+        with path.open(encoding="utf-8") as handle:
             rows = list(csv.DictReader(handle))
         self.assertEqual([row['compiler'] for row in rows],
                          ['baseline', 'candidate', 'candidate', 'baseline'])
@@ -319,7 +319,7 @@ class SharedLinkerTests(unittest.TestCase):
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(__import__('shutil').rmtree, self.dir, True)
         self.linker = self.dir / 'lld'
-        self.linker.write_text('x')
+        self.linker.write_text('x', encoding='utf-8')
 
     def compilers(self, **dialects):
         return {n: Compiler(n, Path('/' + n), d) for n, d in dialects.items()}

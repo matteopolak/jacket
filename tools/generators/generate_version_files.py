@@ -36,12 +36,12 @@ def render(version):
 def stale(root):
     """The outputs under `root` that differ from what the root's Cargo.toml version produces."""
     wanted = render(workspace_version(root))
-    return [rel for rel, text in wanted.items() if not (root / rel).is_file() or (root / rel).read_text() != text]
+    return [rel for rel, text in wanted.items() if not (root / rel).is_file() or (root / rel).read_text(encoding="utf-8") != text]
 
 
 def write(root):
     for rel, text in render(workspace_version(root)).items():
-        (root / rel).write_text(text)
+        (root / rel).write_text(text, encoding="utf-8")
 
 
 def main():

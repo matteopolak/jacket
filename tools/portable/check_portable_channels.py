@@ -58,7 +58,7 @@ def unlink_owned(name):
 
 def checked(command, env):
     result = subprocess.run(command, cwd=ROOT, env=env, text=True,
-                            capture_output=True, timeout=40)
+                            capture_output=True, timeout=40, encoding="utf-8")
     if result.returncode or result.stdout or result.stderr:
         raise RuntimeError(f"source build failed: {result.returncode}: {result.stdout}{result.stderr}")
 
@@ -72,7 +72,7 @@ def main():
     compiler = checked_compiler(args.jaic, parser)
     OUTPUT.mkdir(parents=True, exist_ok=True)
     if JOURNAL.exists():
-        for name in JOURNAL.read_text().splitlines():
+        for name in JOURNAL.read_text(encoding="utf-8").splitlines():
             unlink_owned(name)
     env = dict(os.environ, JAIC_STDLIB=str(args.stdlib.resolve()))
     modes = [(False, False)]
@@ -80,7 +80,7 @@ def main():
         modes += [(True, True), (True, False), (False, True)]
     for index, (reader_native, writer_native) in enumerate(modes):
         name = f"jai-portable-{os.getpid()}-{index}"
-        with JOURNAL.open("a") as journal:
+        with JOURNAL.open("a", encoding="utf-8") as journal:
             journal.write(name + "\n")
             journal.flush()
         definition = "CHANNEL_NAME :: " + json.dumps(name) + ";"
@@ -97,7 +97,7 @@ def main():
             else:
                 commands.append([str(compiler), "-interp", str(source), "-add", definition, "--"])
         reader = subprocess.Popen(commands[0], cwd=ROOT, env=env, text=True,
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
         try:
             ready = queue.Queue()
             handshake = threading.Thread(target=lambda: ready.put(reader.stdout.readline()), daemon=True)
@@ -112,7 +112,7 @@ def main():
                 out, err = reader.communicate(timeout=10)
                 raise RuntimeError(f"reader startup failed: {reader.returncode}: {out}{err}")
             writer = subprocess.run(commands[1], cwd=ROOT, env=env, text=True,
-                                    capture_output=True, timeout=30)
+                                    capture_output=True, timeout=30, encoding="utf-8")
             if writer.returncode or writer.stdout != "ok\n" or writer.stderr:
                 raise RuntimeError(f"writer failed: {writer.returncode}: {writer.stdout}{writer.stderr}")
             out, err = reader.communicate(timeout=30)

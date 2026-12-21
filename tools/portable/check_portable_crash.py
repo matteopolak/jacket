@@ -36,11 +36,11 @@ def main():
                        f"BACKTRACE_ENABLED :: {'true' if enabled else 'false'};")
         result = subprocess.run([str(compiler), "-interp", str(fixtures / "build.jai"),
                                  "-add", definitions, "--"], cwd=ROOT, env=env,
-                                text=True, capture_output=True, timeout=60)
+                                text=True, capture_output=True, timeout=60, encoding="utf-8")
         if result.returncode or result.stdout or result.stderr:
             raise RuntimeError(f"workspace build failed: {result.returncode}: {result.stdout}{result.stderr}")
         result = subprocess.run([str(executable)], cwd=ROOT, env=env,
-                                text=True, capture_output=True, timeout=20)
+                                text=True, capture_output=True, timeout=20, encoding="utf-8")
         if result.returncode != -signal.SIGSEGV or result.stdout:
             raise RuntimeError(f"unexpected startup fault: {result.returncode}: {result.stdout}{result.stderr}")
         if enabled:

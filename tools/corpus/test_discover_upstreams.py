@@ -173,7 +173,7 @@ class Discover(unittest.TestCase):
         row = {"repository": "a/b", "stars": 0, "pushed": "2026-11-23", "jai_files": 3, "files": 7}
         with tempfile.TemporaryDirectory() as scratch:
             saved = Path(scratch) / "found.json"
-            saved.write_text(json.dumps({"partial": False, "repositories": [row]}))
+            saved.write_text(json.dumps({"partial": False, "repositories": [row]}), encoding="utf-8")
             out = io.StringIO()
             with mock.patch.object(discover, "discover", side_effect=AssertionError("searched")), contextlib.redirect_stdout(out):
                 self.assertEqual(discover.main(["--render", str(saved)]), 0)

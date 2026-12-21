@@ -43,7 +43,7 @@ def main():
         if not names:
             raise RuntimeError("configured libclang DLL has no exported functions")
         definition = work / "libclang.def"
-        definition.write_text("LIBRARY libclang.dll\nEXPORTS\n" + "\n".join(names) + "\n")
+        definition.write_text("LIBRARY libclang.dll\nEXPORTS\n" + "\n".join(names) + "\n", encoding="utf-8")
         machine = "arm64" if platform.machine().lower() in {"arm64", "aarch64"} else "i386:x86-64"
         run([prefix / "bin/llvm-dlltool", "-m", machine, "-D", "libclang.dll", "-d", definition,
              "-l", work / "libclang.lib"])
@@ -57,7 +57,7 @@ def main():
     for triple in [TRIPLES["linux-x64"], TRIPLES["linux-arm64"],
                    TRIPLES["windows-x64"], TRIPLES["windows-arm64"]]:
         fixture = work / f"generate-{triple}.jai"
-        text = (source / "bindings-vtable-workflow.jai").read_text()
+        text = (source / "bindings-vtable-workflow.jai").read_text(encoding="utf-8")
         target_os = 'WINDOWS' if 'windows' in triple else 'LINUX'
         text = text.replace('#import "Bindings_Generator";', f'#import "Bindings_Generator"(TARGET_OS = .{target_os});')
         text = text.replace('tprint("%bindings-vtable-workflow.hpp", #filepath)',
@@ -65,7 +65,7 @@ def main():
         text = text.replace('to_c_string("c++")]',
                             'to_c_string("c++"), to_c_string("-target"), to_c_string("' + triple + '")]')
         text = text.replace('native_args.data, 2,', 'native_args.data, 4,')
-        fixture.write_text(text)
+        fixture.write_text(text, encoding="utf-8")
         run([jaic, fixture, "-interp", "--", work / f"{triple}.jai"], "ok\n")
 
     for optimization in [0, 2]:
@@ -76,9 +76,9 @@ def main():
             run([jaic, source / "bindings-vtable-workflow.jai", "-interp", "--", generated,
                  str(wrappers).lower(), str(accessor).lower()], "ok\n")
             (work / "vtable-options.jai").write_text(
-                f"expected_wrappers :: {str(wrappers).lower()};\nexpected_accessor :: {str(accessor).lower()};\n")
+                f"expected_wrappers :: {str(wrappers).lower()};\nexpected_accessor :: {str(accessor).lower()};\n", encoding="utf-8")
             consumer = work / "roundtrip.jai"
-            consumer.write_text((source / "bindings-vtable-roundtrip.jai").read_text())
+            consumer.write_text((source / "bindings-vtable-roundtrip.jai").read_text(encoding="utf-8"), encoding="utf-8")
             run([jaic, consumer, "-interp", "-I", work], "ok\n")
             executable = work / ("roundtrip.exe" if system == "Windows" else "roundtrip")
             run([jaic, consumer, f"-O{optimization}", "-I", work, "-exe", executable])
@@ -99,7 +99,7 @@ def check_abi(run, prefix, jaic, source, work, flags, library, system):
     result = run([prefix / "bin/clang++", "-std=c++17", "-Xclang", "-fdump-vtable-layouts",
                   "-c", source / "bindings-vtable-abi.cpp", "-o", work / "layout.o"])
     dump = result.stdout + result.stderr
-    (work / "clang-vtable-layout.txt").write_text(dump)
+    (work / "clang-vtable-layout.txt").write_text(dump, encoding="utf-8")
     title = "VFTable for 'DispatchBase' in 'DispatchDerived'" if system == "Windows" else "Vtable for 'DispatchDerived'"
     section = dump.split(title, 1)[1].split("\n\n", 1)[0]
     entries = []
@@ -114,7 +114,7 @@ def check_abi(run, prefix, jaic, source, work, flags, library, system):
     expected_names = ["Destructor" if "~" in entry else entry.split("::")[-1].split("(")[0] for entry in entries]
     assert names == expected_names, (names, entries)
     # Each slot is named for its method; same-name overloads and destructors keep a positional or numbered name.
-    slot_names = re.findall(r"^\s*(\w+): (?:#type|\*void).*;", generated.read_text(), re.M)
+    slot_names = re.findall(r"^\s*(\w+): (?:#type|\*void).*;", generated.read_text(encoding="utf-8"), re.M)
     assert len(slot_names) == len(entries), (slot_names, entries)
     consumer = work / "abi-roundtrip.jai"
     text = ('#import "Basic";\n#load "abi-table.jai";\n'
@@ -132,7 +132,7 @@ def check_abi(run, prefix, jaic, source, work, flags, library, system):
             'main :: () {\n object := abi_create();\n defer abi_destroy(object);\n')
     for index, entry in enumerate(entries):
         if "~" in entry:
-            assert f"slot_{index}: *void" in generated.read_text()
+            assert f"slot_{index}: *void" in generated.read_text(encoding="utf-8")
             continue
         receiver = "cast(*DispatchBase) object" if "DispatchBase::" in entry else "object"
         name = expected_names[index]
@@ -159,7 +159,7 @@ def check_abi(run, prefix, jaic, source, work, flags, library, system):
         expected = 22 if "choose(float)" in entry else 42 if "choose(int)" in entry else 32 if "tail(" in entry else 62 if floating else 52
         text += f" assert(object.vtable.{slot_names[index]}({receiver}, {value}) == {expected});\n"
     text += ' print("ok\\n");\n}\n'
-    consumer.write_text(text)
+    consumer.write_text(text, encoding="utf-8")
     for optimization in [0, 2]:
         run([prefix / "bin/clang++", "-std=c++17", f"-O{optimization}", *flags,
              source / "bindings-vtable-abi.cpp", "-o", library])
@@ -179,7 +179,7 @@ def check_model(run, prefix, jaic, source, work, system):
     slots = sum("| OriginalVirtualDestructor::~" in line for line in section.splitlines())
     assert slots > 0
     values = run([executable]).stdout
-    (work / "generator-model-vtable-layout-expected.jai").write_text(values + f"Native_Virtual_Destructor_Slots :: {slots};\n")
+    (work / "generator-model-vtable-layout-expected.jai").write_text(values + f"Native_Virtual_Destructor_Slots :: {slots};\n", encoding="utf-8")
     run([jaic, source / "generator-model-vtables.jai", "-interp", "-I", work], "ok\n")
     program = work / ("model.exe" if system == "Windows" else "model")
     run([jaic, source / "generator-model-vtables.jai", "-O2", "-I", work, "-exe", program])

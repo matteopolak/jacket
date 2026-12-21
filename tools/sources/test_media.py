@@ -87,8 +87,8 @@ class CitedKeyTests(unittest.TestCase):
     def test_the_keys_cited_in_pages_are_collected_once(self):
         with tempfile.TemporaryDirectory() as d:
             pages = Path(d)
-            (pages / "a.md").write_text("Rule. [@jblow-2019-06-12-color, 0:41:07] [@hn-2015-10-08-t-2]\n")
-            (pages / "b.md").write_text("Rule. [@jblow-2019-06-12-color, 0:50:00]\nPlain text.\n")
+            (pages / "a.md").write_text("Rule. [@jblow-2019-06-12-color, 0:41:07] [@hn-2015-10-08-t-2]\n", encoding="utf-8")
+            (pages / "b.md").write_text("Rule. [@jblow-2019-06-12-color, 0:50:00]\nPlain text.\n", encoding="utf-8")
             self.assertEqual(media.cited_keys(pages), {"jblow-2019-06-12-color", "hn-2015-10-08-t-2"})
 
 
@@ -128,8 +128,8 @@ class PageTests(unittest.TestCase):
         keys = media.assign_keys({}, found)
         with tempfile.TemporaryDirectory() as d:
             media.write_pages(found, keys, Path(d))
-            videos = (Path(d) / "videos.md").read_text()
-            posts = (Path(d) / "posts.md").read_text()
+            videos = (Path(d) / "videos.md").read_text(encoding="utf-8")
+            posts = (Path(d) / "posts.md").read_text(encoding="utf-8")
         self.assertIn("## jblow-streams-2020-01-02-stream\n\nA stream\n\nhttps://www.youtube.com/watch?v=v1\n\nDate: 2020-01-02", videos)
         self.assertNotIn("## hn-", videos)
         self.assertIn("## hn-2015-10-08-primer-1\n\nPrimer", posts)
@@ -153,11 +153,11 @@ class DateFillTests(unittest.TestCase):
             root = Path(d)
             (root / "jblow-talks").mkdir()
             (root / "written").mkdir()
-            (root / "jblow-talks" / "v1.jsonl").write_text(json.dumps(claim("v1")) + "\n" + '{"kind": "sem')
-            (root / "written" / "hn.jsonl").write_text(json.dumps(claim("hn:1", "written", "hacker-news")) + "\n\n")
-            (root / "rejects.jsonl").write_text(json.dumps(claim("bad")) + "\n")
+            (root / "jblow-talks" / "v1.jsonl").write_text(json.dumps(claim("v1")) + "\n" + '{"kind": "sem', encoding="utf-8")
+            (root / "written" / "hn.jsonl").write_text(json.dumps(claim("hn:1", "written", "hacker-news")) + "\n\n", encoding="utf-8")
+            (root / "rejects.jsonl").write_text(json.dumps(claim("bad")) + "\n", encoding="utf-8")
             (root / "x").mkdir()
-            (root / "x" / "rejects.jsonl").write_text(json.dumps(claim("bad")) + "\n")
+            (root / "x" / "rejects.jsonl").write_text(json.dumps(claim("bad")) + "\n", encoding="utf-8")
             loaded = claim_files.load_claims(root, {"v1": "2018-02-05"})
         self.assertEqual([(c["category"], c["cite"]["source_id"], c["cite"]["date"]) for c in loaded],
                          [("jblow-talks", "v1", "2018-02-05"), ("written", "hn:1", None)])

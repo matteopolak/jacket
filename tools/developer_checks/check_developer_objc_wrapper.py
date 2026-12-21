@@ -27,7 +27,7 @@ def main():
     generated = work / "generated-objc.jai"
     variants = work / "variants.jai"
     consumer = work / "roundtrip.jai"
-    consumer.write_text(driven("bindings-objc-roundtrip.jai").read_text())
+    consumer.write_text(driven("bindings-objc-roundtrip.jai").read_text(encoding="utf-8"), encoding="utf-8")
     run([JAIC, driven("bindings-objc-wrapper.jai"), "-interp", "--", generated, variants], "ok\n")
 
     for cpu in ["x64", "arm64"]:

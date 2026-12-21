@@ -88,7 +88,7 @@ def corpus() -> str:
         if not path.endswith(TEXT_SUFFIXES):
             continue
         try:
-            text = (ROOT / path).read_text()
+            text = (ROOT / path).read_text(encoding="utf-8")
         except (UnicodeDecodeError, FileNotFoundError):
             continue
         if in_src:
@@ -121,11 +121,11 @@ def main() -> int:
     )
     parser.add_argument("--list", action="store_true", help="print the untested codes")
     args = parser.parse_args()
-    codes = catalog_codes((ROOT / CATALOG).read_text())
+    codes = catalog_codes((ROOT / CATALOG).read_text(encoding="utf-8"))
     names = {name for _, name in codes}
     missing = untested(codes, corpus())
     if args.update:
-        ALLOWLIST.write_text("".join(f"{n}\n" for n in sorted(missing)))
+        ALLOWLIST.write_text("".join(f"{n}\n" for n in sorted(missing)), encoding="utf-8")
         print(
             f"{len(codes)} codes, {len(missing)} untested; wrote {ALLOWLIST.relative_to(ROOT)}"
         )
@@ -134,7 +134,7 @@ def main() -> int:
         for name in sorted(missing):
             print(name)
         return 0
-    allowed = {line.strip() for line in ALLOWLIST.read_text().splitlines() if line}
+    allowed = {line.strip() for line in ALLOWLIST.read_text(encoding="utf-8").splitlines() if line}
     errors = []
     for name in sorted(missing - allowed):
         errors.append(

@@ -115,7 +115,7 @@ def main():
                 command = [str(executable)] if native else [str(compiler), "-interp", str(source), "--"]
                 started = time.monotonic()
                 result = subprocess.run(command + [str(port), str(attachment), mode], cwd=ROOT,
-                                        env=env, capture_output=True, text=True, timeout=20)
+                                        env=env, capture_output=True, text=True, timeout=20, encoding="utf-8")
                 elapsed = time.monotonic() - started
                 if mode == "stall":
                     assert elapsed < 3.5, f"the client's timeout did not end the send ({elapsed:.1f}s, the server stalls for 4s)"

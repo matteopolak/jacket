@@ -541,7 +541,7 @@ def changed_files(env):
     else:
         return None
     result = subprocess.run(
-        ["git", "diff", "--name-only", "--no-renames", spec], capture_output=True, text=True
+        ["git", "diff", "--name-only", "--no-renames", spec], capture_output=True, text=True, encoding="utf-8"
     )
     return result.stdout.split() if result.returncode == 0 else None
 
@@ -614,7 +614,7 @@ def main():
     lines.append("windows_cross_matrix=" + json.dumps(windows_cross_matrix(full)))
     print("\n".join(lines))
     if env.get("GITHUB_OUTPUT"):
-        with open(env["GITHUB_OUTPUT"], "a") as out:
+        with open(env["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
             out.write("\n".join(lines) + "\n")
     return 0
 

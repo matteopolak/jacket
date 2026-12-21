@@ -165,6 +165,9 @@ jobs:
         run: |
           python3 -m pip install ruff==0.14.14
           ruff check tools .github
+      # Python text I/O names its encoding: ruff's PLW1514 plus the calls it cannot see (ruff.toml).
+      - name: Python text encoding
+        run: python3 tools/ci/check_python_encoding.py
   pgo-processes:
     if: github.event_name == 'workflow_dispatch' && inputs.pgo_processes
     name: PGO process ownership (${{ matrix.runner }})

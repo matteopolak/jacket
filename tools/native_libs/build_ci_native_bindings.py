@@ -23,7 +23,7 @@ from toolkit.upstream import Manifest
 
 def selected_libraries():
     manifest = json.loads(
-        (ROOT / "tools/binding_providers/ci-rpmalloc-profiles.json").read_text()
+        (ROOT / "tools/binding_providers/ci-rpmalloc-profiles.json").read_text(encoding="utf-8")
     )
     profiles = {p["sdk"]: p for p in PROFILES}
     names = manifest["sdk_profiles"]
@@ -84,7 +84,7 @@ def select(requested, libraries, profiles):
 def build_counter_probes(output, profiles):
     """The same real SDK/C counter fixtures as the accepted native baseline."""
     api = json.loads(
-        (ROOT / "stdlib/internal/bindings/rpmalloc-sdk/provenance.json").read_text()
+        (ROOT / "stdlib/internal/bindings/rpmalloc-sdk/provenance.json").read_text(encoding="utf-8")
     )
     prepared = output / "rpmalloc-source"
     cc = os.environ.get("CC", "cc")
@@ -292,7 +292,7 @@ def main():
             vendor / pins.pin("mojoshader")["archive"]["root"],
         ]
         font_flags = shlex.split(
-            subprocess.check_output([pkg_config, "--cflags", "freetype2"], text=True)
+            subprocess.check_output([pkg_config, "--cflags", "freetype2"], text=True, encoding="utf-8")
         )
         flags = ["-dynamiclib"] if platform.system() == "Darwin" else ["-shared", "-fPIC"]
         probe = output / ("libabi_probe." + suffix)
@@ -373,7 +373,7 @@ def main():
             },
             indent=2,
         )
-        + "\n"
+        + "\n", encoding="utf-8"
     )
 
 

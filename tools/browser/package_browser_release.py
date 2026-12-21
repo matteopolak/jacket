@@ -85,7 +85,7 @@ def add_notices(root, stage):
 
 
 def pinned_channel(root, today=None):
-    channel = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"][
+    channel = tomllib.loads((root / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"][
         "channel"
     ]
     if isinstance(channel, str) and re.fullmatch(r"\d+\.\d+\.\d+", channel):
@@ -104,7 +104,7 @@ def clean_revision(root):
     revision = subprocess.check_output(
         [browser_tool("git", root), "rev-parse", "--verify", "HEAD^{commit}"],
         cwd=root,
-        text=True,
+        text=True, encoding="utf-8",
     ).strip()
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("release commit must be a full SHA-1 commit")
@@ -116,7 +116,7 @@ def clean_revision(root):
             "--untracked-files=all",
         ],
         cwd=root,
-        text=True,
+        text=True, encoding="utf-8",
     )
     if status.strip():
         raise ValueError(
@@ -307,7 +307,7 @@ def package(root, output, target_dir=None, jaic=None):
         subprocess.run(command, cwd=root, env=build_environment(), check=True)
         # The local build receipt names host paths; publish only its relocatable facts.
         receipt_path = stage / METADATA
-        receipt = json.loads(receipt_path.read_text())
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
         if receipt.get("wasm_sha256") != sha256_bytes((stage / "jai_wasm.wasm").read_bytes()):
             raise ValueError("staged Wasm does not match its successful build receipt")
         if receipt.get("jaifmt_wasm_sha256") != sha256_bytes(
@@ -323,7 +323,7 @@ def package(root, output, target_dir=None, jaic=None):
             "wasm_sha256": receipt["wasm_sha256"],
             "jaifmt_wasm_sha256": receipt["jaifmt_wasm_sha256"],
         }
-        receipt_path.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n")
+        receipt_path.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         add_notices(root, stage)
         records = assets(stage)
         # Probe the staged wrapper and real module; failures leave no release assets.
@@ -340,7 +340,7 @@ def package(root, output, target_dir=None, jaic=None):
             env=build_environment(),
             check=True,
         )
-        proof = json.loads(proof_path.read_text())
+        proof = json.loads(proof_path.read_text(encoding="utf-8"))
         if (
             proof.get("commit") != revision
             or proof.get("runtime") is not True
@@ -367,7 +367,7 @@ def package(root, output, target_dir=None, jaic=None):
             },
         }
         (ready / MANIFEST).write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
         )
         if clean_revision(root) != revision:
             raise ValueError("compiler source changed before publication")

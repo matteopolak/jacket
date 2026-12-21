@@ -15,20 +15,20 @@ class CopyInTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.corpus = self.base / 'corpus' / 'upstream'
         (self.corpus / 'lib').mkdir(parents=True)
-        (self.corpus / 'lib' / 'lib.jai').write_text('lib')
+        (self.corpus / 'lib' / 'lib.jai').write_text('lib', encoding='utf-8')
         (self.corpus / 'app' / 'modules').mkdir(parents=True)
-        (self.corpus / 'app' / 'main.jai').write_text('main')
+        (self.corpus / 'app' / 'main.jai').write_text('main', encoding='utf-8')
 
     def test_a_link_to_a_sibling_is_copied_as_its_contents(self):
         os.symlink('../../lib', self.corpus / 'app' / 'modules' / 'lib')
         copy = workloads.copy_in(self.corpus / 'app', self.base / 'scratch')
-        self.assertEqual((copy / 'modules' / 'lib' / 'lib.jai').read_text(), 'lib')
+        self.assertEqual((copy / 'modules' / 'lib' / 'lib.jai').read_text(encoding='utf-8'), 'lib')
 
     def test_an_absolute_link_from_another_machine_is_found_in_this_corpus(self):
         os.symlink('C:/Users/someone/projects/jai/corpus/upstream/lib', self.corpus / 'app' / 'modules' / 'lib')
         with mock.patch.object(workloads, 'CORPUS', self.corpus):
             copy = workloads.copy_in(self.corpus / 'app', self.base / 'scratch')
-        self.assertEqual((copy / 'modules' / 'lib' / 'lib.jai').read_text(), 'lib')
+        self.assertEqual((copy / 'modules' / 'lib' / 'lib.jai').read_text(encoding='utf-8'), 'lib')
 
     def test_a_link_that_leads_nowhere_says_so(self):
         os.symlink('/gone/elsewhere/lib', self.corpus / 'app' / 'modules' / 'lib')
@@ -81,7 +81,7 @@ class NativeLibraryTests(unittest.TestCase):
         self.libs = self.base / 'native-libs' / 'windows-x64'
         self.smoke = self.base / 'smoke.json'
         self.smoke.write_text(json.dumps({'projects': [{'repository': 'app', 'smoke': [{'id': 'app', 'platform_files': {
-            'windows-x64': {'app/modules/bin/freetype.lib': '{native_libs}/freetype.lib'}}}]}]}))
+            'windows-x64': {'app/modules/bin/freetype.lib': '{native_libs}/freetype.lib'}}}]}]}), encoding='utf-8')
         self.project = workloads.CorpusProject('app', native_libs=True)
         for patch in (mock.patch.object(workloads, 'CORPUS', self.corpus),
                       mock.patch.object(workloads, 'UPSTREAM_SMOKE', self.smoke),
@@ -98,10 +98,10 @@ class NativeLibraryTests(unittest.TestCase):
 
     def test_the_platform_files_are_staged_into_the_copy(self):
         self.libs.mkdir(parents=True)
-        (self.libs / 'freetype.lib').write_text('lib')
+        (self.libs / 'freetype.lib').write_text('lib', encoding='utf-8')
         self.assertEqual(self.project.available(), '')
         copy = self.project.materialize(self.base / 'scratch')
-        self.assertEqual((copy / 'modules' / 'bin' / 'freetype.lib').read_text(), 'lib')
+        self.assertEqual((copy / 'modules' / 'bin' / 'freetype.lib').read_text(encoding='utf-8'), 'lib')
 
     def test_the_compilers_find_the_libraries(self):
         env = self.project.environment({'PATH': 'C:/Windows'})

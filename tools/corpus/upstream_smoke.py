@@ -137,7 +137,7 @@ def run_step(step, ctx):
             capture_output=True,
             text=True,
             errors="replace",
-            timeout=step.get("timeout", 300),
+            timeout=step.get("timeout", 300), encoding="utf-8",
         )
     except subprocess.TimeoutExpired as e:
         raise Failure(
@@ -251,7 +251,7 @@ def capture(dest):
 
 def read_pipe_text(path):
     try:
-        return Path(path).read_text(errors="replace")
+        return Path(path).read_text(errors="replace", encoding="utf-8")
     except OSError:
         return ""
 
@@ -778,7 +778,7 @@ def main():
         args.platform, native_paths[0], stdlib, ROOT
     )
     (shots.parent / "upstream-native-preparation.json").write_text(
-        json.dumps(preparation, indent=2) + "\n"
+        json.dumps(preparation, indent=2) + "\n", encoding="utf-8"
     )
     if WINDOWS:
         # Linked crash consumers run in per-project scratch directories. Windows
@@ -862,7 +862,7 @@ def main():
                 },
                 indent=2,
             )
-            + "\n"
+            + "\n", encoding="utf-8"
         )
     return 1 if any(s in ("FAIL", "XPASS") for _, s, _ in results) else 0
 

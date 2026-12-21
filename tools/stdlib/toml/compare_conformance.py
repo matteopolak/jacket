@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 def wrapper(path: Path, arguments: list[str]) -> Path:
     if sys.platform == 'win32':
         raise RuntimeError('Python/community comparator wrappers currently require a POSIX host')
-    path.write_text('#!/bin/sh\nexec ' + shlex.join(arguments) + '\n')
+    path.write_text('#!/bin/sh\nexec ' + shlex.join(arguments) + '\n', encoding='utf-8')
     path.chmod(0o755)
     return path
 
@@ -60,7 +60,7 @@ def main() -> int:
         common += ['--float-mode', args.community_float_mode]
         decoder = wrapper(cache / 'community-decoder', common)
         encoder = wrapper(cache / 'community-encoder', [*common, '--encode'])
-        jobs.append(('community-' + args.community_float_mode, decoder, encoder, {'pin': json.loads((HERE / 'community-pin.json').read_text()), 'float_mode': args.community_float_mode, 'community_binary_sha256': sha256_bytes(args.community.read_bytes()), 'adapter_source_sha256': sha256_bytes((HERE / 'community.jai').read_bytes()), 'mode': 'read/write interoperability pipeline; decoder includes Python tagged conversion; encoder includes own semantic construction before community parse/write'}))
+        jobs.append(('community-' + args.community_float_mode, decoder, encoder, {'pin': json.loads((HERE / 'community-pin.json').read_text(encoding='utf-8')), 'float_mode': args.community_float_mode, 'community_binary_sha256': sha256_bytes(args.community.read_bytes()), 'adapter_source_sha256': sha256_bytes((HERE / 'community.jai').read_bytes()), 'mode': 'read/write interoperability pipeline; decoder includes Python tagged conversion; encoder includes own semantic construction before community parse/write'}))
     if not jobs:
         parser.error('select at least one comparator')
     summaries = {}
@@ -79,14 +79,14 @@ def main() -> int:
         if report_path.is_file():
             prior = report_path.read_bytes()
             (cache / f'{name}.previous-{sha256_bytes(prior)[:12]}.json').write_bytes(prior)
-        report_path.write_text(json.dumps(report, indent=2) + '\n')
+        report_path.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
         wanted = {case for case in expected if encoder or not case.startswith('encoder/')}
         if Counter(row['path'] for row in report['tests']) != Counter({case: 1 for case in wanted}):
             raise RuntimeError(f'{name}: incomplete result inventory')
         if report['skipped'] or any(row['skipped'] for row in report['tests']):
             raise RuntimeError(f'{name}: comparison exclusions are forbidden')
         summaries[name] = {key: report[key] for key in report if key.startswith(('passed_', 'failed_'))}
-    (cache / 'comparison-summary.json').write_text(json.dumps(summaries, indent=2) + '\n')
+    (cache / 'comparison-summary.json').write_text(json.dumps(summaries, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(summaries, indent=2))
     # Comparator failures are evidence, not a reason to weaken or hide the comparison.
     return 0

@@ -160,10 +160,10 @@ def server_pid(pid: int) -> int:
     """`pid`, or the process it runs the server in: bubblewrap (the Linux sandbox) forks the command, and the
     sandbox process only waits for it."""
     for _ in range(8):
-        if not Path(f'/proc/{pid}/comm').exists() or Path(f'/proc/{pid}/comm').read_text().strip() != 'bwrap':
+        if not Path(f'/proc/{pid}/comm').exists() or Path(f'/proc/{pid}/comm').read_text(encoding='utf-8').strip() != 'bwrap':
             break
         children = Path(f'/proc/{pid}/task/{pid}/children')
-        if not children.exists() or not (kids := children.read_text().split()):
+        if not children.exists() or not (kids := children.read_text(encoding="utf-8").split()):
             break
         pid = int(kids[0])
     return pid
@@ -336,7 +336,7 @@ class Client:
     def rss_mib(self) -> float | None:
         if self.job:
             return self.working_set_bytes() / 2**20
-        out = subprocess.run(['ps', '-o', 'rss=', '-p', str(self.process.pid)], capture_output=True, text=True)
+        out = subprocess.run(['ps', '-o', 'rss=', '-p', str(self.process.pid)], capture_output=True, text=True, encoding='utf-8')
         return int(out.stdout) / 1024 if out.stdout.strip().isdigit() else None
 
     def working_set_bytes(self) -> int:
@@ -362,11 +362,11 @@ class Client:
                     reading['instructions'] = instructions
                 return reading
             if stat.exists():
-                fields = stat.read_text().rsplit(')', 1)[1].split()
+                fields = stat.read_text(encoding="utf-8").rsplit(')', 1)[1].split()
                 ticks = os.sysconf('SC_CLK_TCK')
                 return {'cpu_user': int(fields[11]) / ticks, 'cpu_sys': int(fields[12]) / ticks,
                         'rss_mib': int(fields[21]) * os.sysconf('SC_PAGE_SIZE') / 2**20}
-            out = subprocess.run(['ps', '-o', 'utime=,stime=,rss=', '-p', str(pid)], capture_output=True, text=True)
+            out = subprocess.run(['ps', '-o', 'utime=,stime=,rss=', '-p', str(pid)], capture_output=True, text=True, encoding='utf-8')
             user, system, rss = out.stdout.split()
             return {'cpu_user': parse_cpu_time(user), 'cpu_sys': parse_cpu_time(system), 'rss_mib': int(rss) / 1024}
         except (OSError, ValueError, IndexError):

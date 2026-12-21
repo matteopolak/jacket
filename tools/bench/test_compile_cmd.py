@@ -296,7 +296,7 @@ class MeasureTests(unittest.TestCase):
             pidfile = Path(scratch) / 'child.pid'
             result = run_measured(['/bin/sh', '-c', f'sleep 30 & echo $! > {pidfile}; wait'], timeout=0.5)
             self.assertTrue(result.timed_out)
-            child = int(pidfile.read_text())
+            child = int(pidfile.read_text(encoding="utf-8"))
         time.sleep(0.1)
         with self.assertRaises(ProcessLookupError):
             os.kill(child, 0)
@@ -306,7 +306,7 @@ class MeasureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             pidfile = Path(scratch) / 'child.pid'
             run_measured(['/bin/sh', '-c', f'sleep 30 > /dev/null 2>&1 & echo $! > {pidfile}'])
-            child = int(pidfile.read_text())
+            child = int(pidfile.read_text(encoding="utf-8"))
         time.sleep(0.1)
         with self.assertRaises(ProcessLookupError):
             os.kill(child, 0)

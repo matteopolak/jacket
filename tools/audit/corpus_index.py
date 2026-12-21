@@ -215,8 +215,8 @@ def repos():
     skip = set()
     p = os.path.join(HOST, "audit", "vendored-repos.json")
     if os.path.exists(p):
-        skip |= {k.split("/", 1)[-1].lower() for k in json.load(open(p))}
-    for line in open(os.path.join(HOST, "inventory", "high-risk-review.tsv")):
+        skip |= {k.split("/", 1)[-1].lower() for k in json.load(open(p, encoding="utf-8"))}
+    for line in open(os.path.join(HOST, "inventory", "high-risk-review.tsv"), encoding="utf-8"):
         f = line.rstrip("\n").split("\t")
         if len(f) > 1 and f[1] == "excluded":
             skip.add(f[0].replace("/", "--").lower())
@@ -258,7 +258,7 @@ def main():
             "tokens": tokens,
             "forms": forms,
         },
-        open(sys.argv[1], "w"),
+        open(sys.argv[1], "w", encoding="utf-8"),
     )
     print(len(files), "files", len(keep), "repos", len(dropped), "dropped")
 

@@ -50,7 +50,7 @@ class Fixture(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.root = Path(self.folder.name)
-        (self.root / "sources.json").write_text(json.dumps(MANIFEST, indent=2) + "\n")
+        (self.root / "sources.json").write_text(json.dumps(MANIFEST, indent=2) + "\n", encoding="utf-8")
         self.manifest = Manifest(self.root / "sources.json")
 
 
@@ -136,7 +136,7 @@ class Updating(Fixture):
         return next(row for row in sources.check(self.manifest, lookup) if row.name == "tiny")
 
     def written(self, name):
-        return json.loads((self.root / "sources.json").read_text())["sources"][name]
+        return json.loads((self.root / "sources.json").read_text(encoding="utf-8"))["sources"][name]
 
     def test_an_update_moves_the_revision_and_hash_and_the_address_follows(self):
         sources.update_pin(self.manifest, self.tiny_row(), self.archive)
@@ -166,9 +166,9 @@ class Updating(Fixture):
                          hashlib.sha256(b"header of " + url.encode()).hexdigest())
 
     def test_an_update_leaves_the_other_entries_and_the_layout_of_the_file_alone(self):
-        before = (self.root / "sources.json").read_text()
+        before = (self.root / "sources.json").read_text(encoding="utf-8")
         sources.update_pin(self.manifest, self.tiny_row(), lambda url: self.archive(url))
-        after = (self.root / "sources.json").read_text()
+        after = (self.root / "sources.json").read_text(encoding="utf-8")
         self.assertEqual(self.written("pinned_commit"), MANIFEST["sources"]["pinned_commit"])
         self.assertEqual(json.loads(after)["libraries"], MANIFEST["libraries"])
         self.assertEqual(len(before.splitlines()), len(after.splitlines()))
@@ -200,7 +200,7 @@ class Updating(Fixture):
     def test_an_archive_address_that_does_not_name_the_revision_is_refused(self):
         entry = self.manifest.data["sources"]["tiny"]
         entry["archive"]["url"] = "https://example.test/tiny/latest.tar.gz"
-        (self.root / "sources.json").write_text(json.dumps(self.manifest.data))
+        (self.root / "sources.json").write_text(json.dumps(self.manifest.data), encoding="utf-8")
         manifest = Manifest(self.root / "sources.json")
         row = next(row for row in sources.check(manifest, lookup) if row.name == "tiny")
         with self.assertRaisesRegex(ValueError, "template"):
@@ -209,9 +209,9 @@ class Updating(Fixture):
 
 class Fetching(Fixture):
     def test_a_package_without_a_root_is_downloaded_whole_where_the_generator_reads_it(self):
-        data = json.loads((self.root / "sources.json").read_text())
+        data = json.loads((self.root / "sources.json").read_text(encoding="utf-8"))
         data["sources"]["tiny"]["archive"].pop("root")
-        (self.root / "sources.json").write_text(json.dumps(data))
+        (self.root / "sources.json").write_text(json.dumps(data), encoding="utf-8")
         manifest = Manifest(self.root / "sources.json")
 
         with mock.patch("toolkit.download.pinned", return_value=Path("/cache/package")) as pinned:

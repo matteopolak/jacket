@@ -45,11 +45,11 @@ class RunTests(unittest.TestCase):
             model = FakeModel([GOOD])
             state = self.run_once(claims, model, {}, out)
             self.assertEqual(len(model.calls), 1)
-            page = (out / "defer.md").read_text()
+            page = (out / "defer.md").read_text(encoding="utf-8")
             self.assertTrue(page.startswith("# defer\n\nThe `defer` statement.\n\n## Order"))
             self.assertEqual({k: state["sections"]["defer"][k] for k in ("claims", "used", "rules", "citations", "dropped")},
                              {"claims": 2, "used": 1, "rules": 1, "citations": 1, "dropped": {"vague": 1}})
-            self.assertIn("(defer.md)", (out / "index.md").read_text())
+            self.assertIn("(defer.md)", (out / "index.md").read_text(encoding="utf-8"))
 
             again = FakeModel([])
             self.run_once([claim("a", "defer"), claim("b", "defer", text="Defer is useful.", start="0:11:00")], again, state, out)
@@ -90,11 +90,11 @@ class RunTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)
             state = self.run_once([claim("a", "defer")], FakeModel([GOOD]), {}, out)
-            old = (out / "defer.md").read_text()
+            old = (out / "defer.md").read_text(encoding="utf-8")
             stubborn = FakeModel(["no citation here\n", "no citation here\n"])
             new = self.run_once([claim("a", "defer"), claim("z", "defer", text="More.", start="0:30:00")], stubborn, state, out, attempts=2)
             self.assertEqual(new["sections"]["defer"]["hash"], state["sections"]["defer"]["hash"])
-            self.assertEqual((out / "defer.md").read_text(), old)
+            self.assertEqual((out / "defer.md").read_text(encoding="utf-8"), old)
 
     def test_only_and_dry_run(self):
         with tempfile.TemporaryDirectory() as d:
@@ -110,7 +110,7 @@ class RunTests(unittest.TestCase):
             state = self.run_once([claim("a", "defer")], FakeModel(["=== DROPPED ===\na vague\n"]), {}, Path(d))
             self.assertFalse((Path(d) / "defer.md").exists())
             self.assertEqual(state["sections"]["defer"]["dropped"], {"vague": 1})
-            self.assertNotIn("(defer.md)", (Path(d) / "index.md").read_text())
+            self.assertNotIn("(defer.md)", (Path(d) / "index.md").read_text(encoding="utf-8"))
 
 
 class PromptTests(unittest.TestCase):
@@ -153,7 +153,7 @@ class StateTests(unittest.TestCase):
             path = Path(d) / "state.json"
             self.assertEqual(write_spec.load_state(path), {"sections": {}, "left_out": {}})
             write_spec.save_state(path, {"sections": {"a": {"hash": "x"}}, "left_out": {}})
-            self.assertEqual(json.loads(path.read_text())["sections"]["a"]["hash"], "x")
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["sections"]["a"]["hash"], "x")
 
 
 if __name__ == "__main__":
@@ -180,7 +180,7 @@ class MergeTests(unittest.TestCase):
             model = Merging([GOOD.replace("runs at", "runs when it reaches the")])
             state = self.run_once([claim("a", "defer")], model, {}, out)
             self.assertEqual(len(model.merges), 1)
-            self.assertIn("scope exit.", (out / "defer.md").read_text())
+            self.assertIn("scope exit.", (out / "defer.md").read_text(encoding="utf-8"))
             self.assertTrue(state["sections"]["defer"]["merge"])
             again = Merging([])
             self.run_once([claim("a", "defer")], again, state, out)
@@ -196,7 +196,7 @@ class MergeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d)
             state = self.run_once([claim("a", "defer")], Breaking([GOOD]), {}, out, attempts=2)
-            self.assertIn("runs at scope exit", (out / "defer.md").read_text())
+            self.assertIn("runs at scope exit", (out / "defer.md").read_text(encoding="utf-8"))
             entry = state["sections"]["defer"]
             self.assertTrue(entry["merge_failed"])
             self.assertNotIn("merge", entry)

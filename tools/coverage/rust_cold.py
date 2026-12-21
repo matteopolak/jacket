@@ -121,7 +121,7 @@ def main() -> int:
         "crates/jai-language-server/src",
         "crates/jailint/src",
     ]
-    files = parse(args.lcov.read_text())
+    files = parse(args.lcov.read_text(encoding="utf-8"))
     md = args.markdown
     print(
         "| area | lines hit | total | % |\n|---|---:|---:|---:|"

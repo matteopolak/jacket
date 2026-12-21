@@ -57,7 +57,7 @@ INTERPRETER_CHECKED_FAULTS = {
 
 def run(command, env, expected=None, cwd=ROOT, expected_stderr="", expected_code=0):
     result = subprocess.run(
-        command, cwd=cwd, env=env, text=True, capture_output=True, timeout=45
+        command, cwd=cwd, env=env, text=True, capture_output=True, timeout=45, encoding="utf-8"
     )
     matches = (
         expected(result.stdout)
@@ -262,7 +262,7 @@ def main():
             interpreted = index == 0 and relative in INTERPRETER_CHECKED_FAULTS
             expected = ("stack overflow",) if interpreted else texts
             result = subprocess.run(
-                command, cwd=ROOT, env=env, text=True, capture_output=True, timeout=45
+                command, cwd=ROOT, env=env, text=True, capture_output=True, timeout=45, encoding="utf-8"
             )
             if result.returncode == 0 or not all(
                 text in result.stderr for text in expected
@@ -295,7 +295,7 @@ def main():
         capture_output=True,
         timeout=120,
     )
-    if (output / "cpp-failure/old").read_text() != "preserved":
+    if (output / "cpp-failure/old").read_text(encoding="utf-8") != "preserved":
         raise RuntimeError("failed C compilation replaced the existing output")
     leftovers = list(output.rglob("*.build-*")) + list(output.rglob("*.universal-*"))
     if leftovers:

@@ -21,7 +21,7 @@ class RenderTests(unittest.TestCase):
         values = render_packages.substitutions(version, render_packages.parse_sums(sums), None)
         out = Path(tempfile.mkdtemp())
         paths = render_packages.render_all(values, out)
-        return out, {path.relative_to(out).as_posix(): path.read_text() for path in paths}
+        return out, {path.relative_to(out).as_posix(): path.read_text(encoding="utf-8") for path in paths}
 
     def test_formula_takes_the_version_urls_and_lowercase_checksums(self):
         _, files = self.render()
@@ -60,7 +60,7 @@ class RenderTests(unittest.TestCase):
     def test_scoop_installs_what_install_ps1_checks_for(self):
         _, files = self.render()
         manifest = json.loads(files["scoop/jacket.json"])
-        installer = (render_packages.ROOT / "install.ps1").read_text()
+        installer = (render_packages.ROOT / "install.ps1").read_text(encoding="utf-8")
         tools = installer.split("foreach ($tool in ", 1)[1].split(")", 1)[0]
         self.assertEqual([f"{tool.strip().strip(chr(39))}.exe" for tool in tools.split(",")], manifest["bin"])
 
@@ -79,9 +79,9 @@ class RenderTests(unittest.TestCase):
     def test_main_strips_the_tag_prefix(self):
         with tempfile.TemporaryDirectory() as tmp:
             sums = Path(tmp) / "SHA256SUMS"
-            sums.write_text(SUMS)
+            sums.write_text(SUMS, encoding="utf-8")
             render_packages.main(["--version", "v1.2.3", "--sums", str(sums), "--out", tmp])
-            self.assertIn("/v1.2.3/", (Path(tmp) / "homebrew" / "jacket.rb").read_text())
+            self.assertIn("/v1.2.3/", (Path(tmp) / "homebrew" / "jacket.rb").read_text(encoding="utf-8"))
 
     def test_archives_are_hashed_like_sha256sum(self):
         with tempfile.TemporaryDirectory() as tmp:

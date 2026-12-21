@@ -14,7 +14,7 @@ def crate(folder, name, files, license=None):
     root = Path(folder) / name
     root.mkdir()
     for file, text in files.items():
-        (root / file).write_text(text)
+        (root / file).write_text(text, encoding="utf-8")
     return {
         "name": name,
         "version": "1.0.0",

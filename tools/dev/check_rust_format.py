@@ -19,7 +19,7 @@ def standalone_manifests(root: Path) -> list[str]:
 
 
 def uncovered_packages(root: Path) -> list[str]:
-    workspace = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]
+    workspace = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]
     covered = {root / manifest for manifest in standalone_manifests(root)}
     for pattern in workspace["members"]:
         for directory in root.glob(pattern):
@@ -28,7 +28,7 @@ def uncovered_packages(root: Path) -> list[str]:
                 covered.add(directory / "Cargo.toml")
 
     authored = {path for path in (root / "crates").rglob("Cargo.toml")
-                if "package" in tomllib.loads(path.read_text())}
+                if "package" in tomllib.loads(path.read_text(encoding="utf-8"))}
     authored.update(root / manifest for manifest in standalone_manifests(root))
     return sorted(path.relative_to(root).as_posix() for path in authored - covered)
 
@@ -41,7 +41,7 @@ def rust_sources(root: Path) -> list[str]:
     True
     """
     listing = subprocess.run(["git", "-c", "core.quotepath=off", "ls-files", "--", "crates/**/*.rs"], cwd=root,
-                             check=True, capture_output=True, text=True).stdout
+                             check=True, capture_output=True, text=True, encoding="utf-8").stdout
     return sorted(listing.splitlines())
 
 

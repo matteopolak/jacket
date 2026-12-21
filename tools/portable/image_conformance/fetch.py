@@ -72,7 +72,7 @@ def place(url, digest, destination):
 
 def fetch_all(output):
     """Download every pinned file into `output`, unpack the BMP Suite and return the derived cases."""
-    manifest = json.loads(MANIFEST.read_text())
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     for local_path, (url, digest) in pins(manifest).items():
         place(url, digest, output / local_path)
     bundle_path = output / "bmpsuite-2.8.zip"
@@ -91,7 +91,7 @@ def fetch_all(output):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(bundle.read(member))
     manifest["png_cases"] = png_cases(output, manifest["png_expected"])
-    (output / "source-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (output / "source-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
 
 

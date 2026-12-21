@@ -31,8 +31,8 @@ class Notices(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder) / "include/SDL3"
             directory.mkdir(parents=True)
-            (directory / "SDL_a.h").write_text("/* A licence */\nint a;\n")
-            (directory / "SDL_b.h").write_text("int b;\n")
+            (directory / "SDL_a.h").write_text("/* A licence */\nint a;\n", encoding="utf-8")
+            (directory / "SDL_b.h").write_text("int b;\n", encoding="utf-8")
             notices = sdl3_notices.header_notices(Path(folder))
         self.assertIn("SDL_a.h\n/* A licence */", notices)
         self.assertNotIn("SDL_b.h", notices)

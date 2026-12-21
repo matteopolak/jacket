@@ -88,7 +88,7 @@ def main():
             env=env,
             capture_output=True,
             text=True,
-            timeout=90,
+            timeout=90, encoding="utf-8",
         )
         passed = (
             result.returncode == 0 and result.stdout == expected and not result.stderr
@@ -100,8 +100,8 @@ def main():
                 in result.stdout + result.stderr
             )
         index = len(receipt["commands"])
-        (scratch / (str(index) + ".stdout.txt")).write_text(result.stdout)
-        (scratch / (str(index) + ".stderr.txt")).write_text(result.stderr)
+        (scratch / (str(index) + ".stdout.txt")).write_text(result.stdout, encoding="utf-8")
+        (scratch / (str(index) + ".stderr.txt")).write_text(result.stderr, encoding="utf-8")
         receipt["commands"].append(
             {
                 "command": [str(v) for v in command],
@@ -229,7 +229,7 @@ def main():
     finally:
         receipt["source_unchanged"] = snapshot() == before
         receipt["passed"] &= receipt["source_unchanged"]
-        (scratch / "verification.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        (scratch / "verification.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     if not receipt["passed"]:
         raise RuntimeError("Source changed during verification: " + str(scratch))
     print("Refined emission PASS " + str(scratch / "verification.json"))

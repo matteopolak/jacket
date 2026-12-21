@@ -79,7 +79,7 @@ class Notes(unittest.TestCase):
     def test_the_step_prints_the_section_and_fails_without_one(self):
         with tempfile.TemporaryDirectory() as scratch:
             path = Path(scratch) / "CHANGELOG.md"
-            path.write_text(LOG)
+            path.write_text(LOG, encoding="utf-8")
             self.assertEqual(run_main(["notes", "v0.2.0", "--changelog", str(path)]), (0, "### Added\n\n- b\n"))
             with self.assertRaises(SystemExit) as raised, mock.patch("sys.stderr"):
                 run_main(["notes", "0.3.0", "--changelog", str(path)])
@@ -121,7 +121,7 @@ class Metadata(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             output = Path(scratch) / "out"
             run_main(["meta", "--tag", "v0.30.4", "--event", "push"], {"GITHUB_OUTPUT": str(output)})
-            lines = output.read_text().splitlines()
+            lines = output.read_text(encoding="utf-8").splitlines()
         self.assertEqual(lines[0], f"version={rel.workspace_version(rel.ROOT)}")
         self.assertIn("tag=v0.30.4", lines)
         self.assertEqual([line.split("=")[0] for line in lines], [
@@ -192,8 +192,8 @@ class Publish(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.dist = Path(scratch.name) / "dist"
         self.dist.mkdir()
-        (self.dist / "jacket-windows-arm64.zip").write_text("")
-        (self.dist / "jacket-linux-x64.tar.gz").write_text("")
+        (self.dist / "jacket-windows-arm64.zip").write_text("", encoding="utf-8")
+        (self.dist / "jacket-linux-x64.tar.gz").write_text("", encoding="utf-8")
         self.calls = []
 
     def publish(self, view, tag="v1.2.3", current="1.2.3"):
@@ -235,9 +235,9 @@ class Publish(unittest.TestCase):
         self.assertEqual(self.publish(done(0, '{"isImmutable": false}'))[1], "created=false\n")
 
     def test_deployment_only_artifact_is_not_a_distribution(self):
-        (self.dist / "artifact.tar").write_text("pages only")
-        (self.dist / "training.json").write_text("diagnostic only")
-        (self.dist / "jacket-docs-1.2.3.tar.gz").write_text("docs bundle")
+        (self.dist / "artifact.tar").write_text("pages only", encoding="utf-8")
+        (self.dist / "training.json").write_text("diagnostic only", encoding="utf-8")
+        (self.dist / "jacket-docs-1.2.3.tar.gz").write_text("docs bundle", encoding="utf-8")
         self.publish(done(1, "", "release not found"))
         self.assertNotIn(str(self.dist / "artifact.tar"), self.calls[1])
         self.assertNotIn(str(self.dist / "training.json"), self.calls[1])
@@ -247,7 +247,7 @@ class Publish(unittest.TestCase):
         diagnostics = ("diagnostic.zip", "pgo.tar.gz", "jacket-debug.tar.gz", "jacket-docs-debug.tar.gz", "jacket-vscode-debug.vsix", "jacket-windows-x64.tar.gz")
         expected = ("jacket-macos-arm64.tar.gz", "jacket-docs-1.2.3.tar.gz", "jacket-vscode-2.3.4.vsix", "SHA256SUMS", "toolchain-manifest.json")
         for name in diagnostics + expected:
-            (self.dist / name).write_text("")
+            (self.dist / name).write_text("", encoding="utf-8")
         self.publish(done(1, "", "release not found"))
         for name in diagnostics:
             self.assertNotIn(str(self.dist / name), self.calls[1])
@@ -257,7 +257,7 @@ class Publish(unittest.TestCase):
     def test_no_distribution_does_not_expand_a_wildcard_over_pages(self):
         for file in self.dist.iterdir():
             file.unlink()
-        (self.dist / "artifact.tar").write_text("pages only")
+        (self.dist / "artifact.tar").write_text("pages only", encoding="utf-8")
         with self.assertRaises(SystemExit):
             self.publish(done(1, "", "release not found"))
         self.assertEqual(self.calls, [])
@@ -317,9 +317,9 @@ class DryRun(unittest.TestCase):
             self.assertIn("No tag", run_main(["nvim-mirror", "--version", "1.2.3", "--editor-version", "1.2.3"], self.ENVIRONMENT)[1])
 
     def test_the_stamp_writes_nothing_in_a_dry_run(self):
-        before = (rel.ROOT / "editors/nvim/lua/jai/version.lua").read_text()
+        before = (rel.ROOT / "editors/nvim/lua/jai/version.lua").read_text(encoding="utf-8")
         self.dry(["nvim-stamp", "--version", "9.9.9"])
-        self.assertEqual((rel.ROOT / "editors/nvim/lua/jai/version.lua").read_text(), before)
+        self.assertEqual((rel.ROOT / "editors/nvim/lua/jai/version.lua").read_text(encoding="utf-8"), before)
 
 
 class Steps(unittest.TestCase):
@@ -335,7 +335,7 @@ class Steps(unittest.TestCase):
             (root / "editors/nvim/lua/jai").mkdir(parents=True)
             with mock.patch.object(rel, "ROOT", root):
                 run_main(["nvim-stamp", "--version", "1.2.3"])
-            self.assertEqual((root / "editors/nvim/lua/jai/version.lua").read_text(),
+            self.assertEqual((root / "editors/nvim/lua/jai/version.lua").read_text(encoding="utf-8"),
                              rel.generate_version_files.render("1.2.3")["editors/nvim/lua/jai/version.lua"])
 
 

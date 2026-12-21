@@ -77,7 +77,7 @@ class Main(unittest.TestCase):
             finally:
                 select_tests.affected = original
             self.assertEqual(code, 0)
-            self.assertEqual(out.read_text(), "")
+            self.assertEqual(out.read_text(encoding="utf-8"), "")
 
     def test_an_unset_variable_runs_everything(self):
         code = select_tests.main(["--jacket", "j", "--out", "unused"], {})

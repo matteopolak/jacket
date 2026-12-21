@@ -67,7 +67,7 @@ def scheduled_workflows(directory: Path = WORKFLOWS) -> list[Workflow]:
     for path in sorted(directory.glob("*.yml")):
         if path.name == SELF:
             continue
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         if not re.search(r"^\s+schedule:\s*$", text, re.MULTILINE):
             continue
         name = re.search(r"^name:\s*(.+?)\s*$", text, re.MULTILINE)
@@ -137,7 +137,7 @@ class Discovery:
 def load_discovery(path: Path | None) -> Discovery:
     """Read `{"generated": ISO time, "repositories": [...]}` from `path`; a missing or unreadable file is no result."""
     try:
-        data = json.loads(path.read_text()) if path else None
+        data = json.loads(path.read_text(encoding="utf-8")) if path else None
         return Discovery(datetime.fromisoformat(data["generated"].replace("Z", "+00:00")), list(data["repositories"]),
                          data.get("partial") is True)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -255,7 +255,7 @@ def main() -> int:
     text = page(runs, never, behind, now, os.environ.get("GITHUB_SHA", "local"), corpus,
                 load_discovery(args.discovered) if args.discovered else None, headers, test_data)
     if args.out:
-        (args.out / PAGE).write_text(text)
+        (args.out / PAGE).write_text(text, encoding="utf-8")
     else:
         print(text, end="")
     return 0

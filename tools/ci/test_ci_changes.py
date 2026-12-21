@@ -165,7 +165,7 @@ class RealWorkflow(unittest.TestCase):
                 self.assertTrue(selects("windows", path))
 
     def test_toml_profiles_select_each_native_platform_once(self):
-        jobs = job_inputs.jobs_of((ROOT / job_inputs.WORKFLOW).read_text())
+        jobs = job_inputs.jobs_of((ROOT / job_inputs.WORKFLOW).read_text(encoding="utf-8"))
 
         def predicate(job, step):
             tail = jobs[job].split("- name: " + step + "\n", 1)[1]
@@ -378,7 +378,7 @@ class FakeWorkflow(unittest.TestCase):
         for name, text in FAKE.items():
             path = Path(self.tmp.name) / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")
         self.repo = job_inputs.Repo(self.tmp.name, files=list(FAKE))
         self.crates = {"windows-native": ["app"], "nix": ["app"]}
         self.graph = job_inputs.crate_graph(self.repo)
@@ -414,7 +414,7 @@ class FakeWorkflow(unittest.TestCase):
         self.assertFalse(self.runs("sdl3", "stdlib/Other/module.jai"))
 
     def test_a_new_import_needs_no_edit(self):
-        (Path(self.tmp.name) / "stdlib/Dep/module.jai").write_text('#import "Other";\n')
+        (Path(self.tmp.name) / "stdlib/Dep/module.jai").write_text('#import "Other";\n', encoding="utf-8")
         repo = job_inputs.Repo(self.tmp.name, files=list(FAKE))
         patterns = ci_changes.area_patterns("sdl3", repo, JOBS_WORKFLOW, self.graph)
         self.assertTrue(
@@ -554,7 +554,7 @@ class JobSelection(unittest.TestCase):
     def test_ci_yml_gates_exactly_the_listed_jobs(self):
         import re
 
-        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         gated = re.findall(
             r"contains\(fromJSON\(needs\.changes\.outputs\.jobs\), '([a-z0-9-]+)'\)",
             text,
@@ -637,7 +637,7 @@ class DirectDefaultJob(unittest.TestCase):
                 self.assertEqual("triple" in leg, leg["platform"].startswith("windows-"))
 
     def test_it_never_blocks(self):
-        jobs = job_inputs.jobs_of((ROOT / job_inputs.WORKFLOW).read_text())
+        jobs = job_inputs.jobs_of((ROOT / job_inputs.WORKFLOW).read_text(encoding="utf-8"))
         self.assertIn("continue-on-error: true", jobs["direct-default"])
 
 
@@ -684,7 +684,7 @@ class SanitizerModes(unittest.TestCase):
                 self.assertEqual(len(keys), len(set(keys)), keys)
 
     def test_workflow_modes_keep_commands_limits_and_unique_names(self):
-        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         job = text[text.index("\n  sanitizers:\n"):text.index("\n  sdl3:\n")]
         self.assertIn("timeout-minutes: 45", job)
         self.assertIn("${{ matrix.mode && format(', {0}', matrix.mode) || '' }}", job)
@@ -747,7 +747,7 @@ class Tiers(unittest.TestCase):
                     self.assertEqual(Counter(shares), Counter(ci_changes.shards(len(shares))))
 
     def test_target_steps_use_their_share_and_native_rust_keeps_its_shard(self):
-        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         job = text[text.index("\n  test:\n"):text.index("\n  vscode-extension:\n")]
         self.assertIn("JACKET_STDLIB_TARGETS_PART: ${{ matrix.targets_part || matrix.shard }}", job)
         self.assertIn("JACKET_PART: ${{ matrix.targets_part || matrix.shard }}", job)
@@ -777,7 +777,7 @@ class Tiers(unittest.TestCase):
                     sorted(ci_changes.stdlib_platforms(full)),
                     sorted({leg["platform"] for leg in ci_changes.stdlib_matrix(full)}),
                 )
-        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         runtime = text[text.index("\n  stdlib-runtime:\n"):text.index("\n  images-ui-intel:\n")]
         self.assertIn("needs: [changes, stdlib-build]", runtime)
         self.assertNotIn("cargo build", runtime)
@@ -846,13 +846,13 @@ class Tiers(unittest.TestCase):
     def test_the_cross_target_stdlib_runs_only_in_the_full_tier(self):
         parts = {leg["part"] for leg in ci_changes.test_matrix(False)}
         self.assertFalse(parts & {"wasm32", "cross"})
-        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         job = text[text.index("\n  test:\n") : text.index("\n  vscode-extension:\n")]
         self.assertEqual(job.count("contains(matrix.parts, ',cross,')"), 5)
         self.assertEqual(job.count("contains(matrix.parts, ',wasm32,')"), 1)
 
     def test_the_test_job_selects_steps_by_parts(self):
-        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         job = text[text.index("\n  test:\n") : text.index("\n  vscode-extension:\n")]
         self.assertNotIn("matrix.part ==", job)
         self.assertIn("contains(matrix.parts, ',rust,')", job)
@@ -877,7 +877,7 @@ class Tiers(unittest.TestCase):
         for full in (False, True):
             for leg in ci_changes.test_matrix(full):
                 self.assertEqual(leg["platform"], names[leg["runner"]])
-        text = (ROOT / ".github/workflows/ci.yml").read_text()
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assertIn("name: compiler (${{ matrix.platform }}, ", text)
 
     def test_host_independent_work_runs_on_linux_x64_only(self):
@@ -1004,13 +1004,13 @@ class PushBaseTests(unittest.TestCase):
         self.git("init", "-q")
         self.commits = []
         for name in ("a", "b", "c"):
-            Path(self.dir.name, name).write_text(name)
+            Path(self.dir.name, name).write_text(name, encoding="utf-8")
             self.git("add", name)
             self.git("-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", name)
             self.commits.append(self.git("rev-parse", "HEAD").strip())
 
     def git(self, *args):
-        return subprocess.run(["git", *args], cwd=self.dir.name, check=True, capture_output=True, text=True).stdout
+        return subprocess.run(["git", *args], cwd=self.dir.name, check=True, capture_output=True, text=True, encoding="utf-8").stdout
 
     def files(self, tested, before):
         env = {"GITHUB_EVENT_NAME": "push", "TESTED_SHA": tested, "EVENT_BEFORE": before, "SHA": self.commits[2]}

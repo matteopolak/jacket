@@ -72,10 +72,10 @@ class TempRoot(unittest.TestCase):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         self.root = Path(d.name)
-        (self.root / FILE).write_text(SOURCE)
+        (self.root / FILE).write_text(SOURCE, encoding="utf-8")
 
     def text(self):
-        return (self.root / FILE).read_text()
+        return (self.root / FILE).read_text(encoding="utf-8")
 
     def generate(self, cites=CITES, write=True):
         return gen.run(rows(self.text()), cites, self.root, write=write)
@@ -89,7 +89,7 @@ class GenerateTests(TempRoot):
     def test_a_line_that_is_there_is_rewritten_from_the_manifests_not_kept(self):
         self.generate()
         self.assertIn("// Old.\n// Sources: [@o/old, old.jai:1]\nold ::", self.text())
-        (self.root / FILE).write_text(SOURCE.replace("[@o/old, old.jai:1]", "[@hand/written, a:1]"))
+        (self.root / FILE).write_text(SOURCE.replace("[@o/old, old.jai:1]", "[@hand/written, a:1]"), encoding="utf-8")
         self.generate()
         self.assertIn("// Sources: [@o/old, old.jai:1]\nold ::", self.text())
         self.assertNotIn("hand/written", self.text())
@@ -127,7 +127,7 @@ class GenerateTests(TempRoot):
         self.generate()
         want = self.text()
         for order in itertools.islice(itertools.permutations(CITES), 30):
-            (self.root / FILE).write_text(SOURCE)
+            (self.root / FILE).write_text(SOURCE, encoding="utf-8")
             self.generate(list(order))
             self.assertEqual(self.text(), want)
 
@@ -168,7 +168,7 @@ class CheckTests(TempRoot):
 
     def test_a_hand_edited_line_is_reported_with_its_file(self):
         self.generate()
-        (self.root / FILE).write_text(self.text().replace("a.jai:5", "a.jai:6"))
+        (self.root / FILE).write_text(self.text().replace("a.jai:5", "a.jai:6"), encoding="utf-8")
         self.assertEqual(gen.stale_files(rows(self.text()), CITES, self.root), [FILE])
 
     def test_a_line_no_manifest_produced_is_reported(self):
@@ -177,7 +177,7 @@ class CheckTests(TempRoot):
     def test_a_stray_line_above_something_that_is_not_a_declaration_row_is_reported_and_removed(self):
         self.generate()
         text = self.text() + "\n// Stray.\n// Sources: [@o/s, s.jai:1]\nother :: () {}\n"
-        (self.root / FILE).write_text(text)
+        (self.root / FILE).write_text(text, encoding="utf-8")
         self.assertEqual(gen.stale_files(rows(text), CITES, self.root), [FILE])
         gen.run(rows(text), CITES, self.root, write=True)
         self.assertNotIn("o/s", self.text())

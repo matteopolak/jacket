@@ -373,7 +373,7 @@ def machine_facts() -> dict:
         memory = 0
     try:
         scheme = parse_power_scheme(subprocess.run(['powercfg', '/getactivescheme'], capture_output=True,
-                                                   text=True, timeout=30).stdout)
+                                                   text=True, timeout=30, encoding='utf-8').stdout)
     except (OSError, subprocess.TimeoutExpired):
         scheme = ''
     return {'cpu': cpu, 'memory_bytes': memory,

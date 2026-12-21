@@ -21,7 +21,7 @@ class WorkerProtocol(unittest.TestCase):
         self.args = SimpleNamespace(stdlib=None, max_lines=1, timeout=1)
 
     def run_worker(self, source):
-        self.file.write_text(source)
+        self.file.write_text(source, encoding="utf-8")
         return run_file(sys.executable, self.file, self.args)
 
     def final_line(self, **changes):

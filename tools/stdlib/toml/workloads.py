@@ -64,7 +64,7 @@ def main() -> None:
             filename = name + '-' + case + '.toml'
             (invalid / filename).write_bytes(data)
             manifest['invalid/' + filename] = {'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'expected': 'reject'}
-    (args.output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+    (args.output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(manifest, indent=2))
 
 

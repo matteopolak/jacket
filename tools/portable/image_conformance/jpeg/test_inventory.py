@@ -93,7 +93,7 @@ class InventoryTests(unittest.TestCase):
         )
 
     def test_checked_in_pins_define_the_full_inventory(self):
-        manifest = json.loads((HERE / "manifest.json").read_text())
+        manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))
         ids = {c["id"] for c in inventory.cases(manifest)}
         self.assertEqual(len(ids), manifest["case_count"])
         self.assertEqual(len(inventory.sources(manifest)), 296)

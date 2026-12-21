@@ -41,7 +41,7 @@ def modules(os_name):
             if any(
                 path.suffix in SOURCES
                 and "tests" not in path.relative_to(folder).parts
-                and pattern.search(path.read_text(errors="replace"))
+                and pattern.search(path.read_text(errors="replace", encoding="utf-8"))
                 for path in folder.rglob("*")
                 if path.is_file()
             ):

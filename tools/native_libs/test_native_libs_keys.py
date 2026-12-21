@@ -14,7 +14,7 @@ class Keys(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         (self.root / 'native').mkdir()
-        (self.root / 'native' / 'glue.c').write_text('int glue(void) { return 1; }\n')
+        (self.root / 'native' / 'glue.c').write_text('int glue(void) { return 1; }\n', encoding='utf-8')
         self.manifest = self.root / 'sources.json'
         self.write_manifest('1.0')
         self.out = self.root / 'out' / 'linux-x64'
@@ -31,12 +31,12 @@ class Keys(unittest.TestCase):
             'libraries': {
                 'zlib': {'source': 'zlib', 'units': ['zlib.c']},
                 'glue': {'source': 'repo', 'local': 'native', 'units': [], 'local_units': ['glue.c']},
-            }}))
+            }}), encoding='utf-8')
 
     def built(self, *names):
         for name in names:
             for file in ('lib%s.a' % name, 'lib%s.so' % name):
-                (self.out / file).write_text('built')
+                (self.out / file).write_text('built', encoding='utf-8')
             builder.record_key(name, self.out)
 
     def test_a_library_built_from_these_sources_is_not_missing(self):
@@ -45,7 +45,7 @@ class Keys(unittest.TestCase):
 
     def test_a_library_without_a_key_is_rebuilt(self):
         for file in ('libzlib.a', 'libzlib.so'):
-            (self.out / file).write_text('built elsewhere')
+            (self.out / file).write_text('built elsewhere', encoding='utf-8')
         self.built('glue')
         self.assertEqual(builder.missing('linux-x64'), ['zlib'])
 
@@ -56,7 +56,7 @@ class Keys(unittest.TestCase):
 
     def test_another_revision_of_a_repo_source_is_missing(self):
         self.built('zlib', 'glue')
-        (self.root / 'native' / 'glue.c').write_text('int glue(void) { return 2; }\n')
+        (self.root / 'native' / 'glue.c').write_text('int glue(void) { return 2; }\n', encoding='utf-8')
         self.assertEqual(builder.missing('linux-x64'), ['glue'])
 
     def test_a_prebuilt_only_library_has_a_key(self):
@@ -76,19 +76,19 @@ class Checkouts(unittest.TestCase):
         self.base = Path(self.temp.name)
         self.manifest = self.base / 'sources.json'
         self.manifest.write_text(json.dumps({'sources': {}, 'libraries': {
-            'glue': {'source': 'repo', 'local': 'native', 'units': [], 'local_units': ['glue.c']}}}))
+            'glue': {'source': 'repo', 'local': 'native', 'units': [], 'local_units': ['glue.c']}}}), encoding='utf-8')
         self.builds = 0
 
     def checkout(self, name, text):
         root = self.base / name
         (root / 'native').mkdir(parents=True)
-        (root / 'native' / 'glue.c').write_text(text)
+        (root / 'native' / 'glue.c').write_text(text, encoding='utf-8')
         return root
 
     def build(self, name, lib, src, out, plat):
         self.builds += 1
         for file in ('libglue.a', 'libglue.so'):
-            (out / file).write_text('built from ' + (self.root / 'native' / 'glue.c').read_text())
+            (out / file).write_text('built from ' + (self.root / 'native' / 'glue.c').read_text(encoding='utf-8'), encoding='utf-8')
 
     def run_in(self, root, *args):
         self.root = root
@@ -106,7 +106,7 @@ class Checkouts(unittest.TestCase):
         one, two = self.checkout('one', 'int glue(void) { return 1; }\n'), self.checkout('two', 'int glue(void) { return 2; }\n')
         view_one, _ = self.run_in(one, '--missing')
         view_two, _ = self.run_in(two, '--missing')
-        self.assertNotEqual((view_one / 'libglue.a').read_text(), (view_two / 'libglue.a').read_text())
+        self.assertNotEqual((view_one / 'libglue.a').read_text(encoding='utf-8'), (view_two / 'libglue.a').read_text(encoding='utf-8'))
         self.assertEqual(self.run_in(one, '--missing')[1], [])
         self.assertEqual(self.run_in(two, '--missing')[1], [])
         self.assertEqual(self.builds, 2)

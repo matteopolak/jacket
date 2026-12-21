@@ -449,7 +449,7 @@ def generate(header_text: str, origin: str) -> str:
 # Command line
 
 def fetch() -> str:
-    return pinned(URL, SHA256, f'io_uring-{TAG}.h').read_text()
+    return pinned(URL, SHA256, f'io_uring-{TAG}.h').read_text(encoding='utf-8')
 
 
 def main() -> int:
@@ -460,7 +460,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.header:
-            text = args.header.read_text()
+            text = args.header.read_text(encoding="utf-8")
             digest = sha256_bytes(text.encode())
             origin = (f'linux/io_uring.h at Linux {TAG}' if digest == SHA256
                       else f'{args.header.name} (sha256 {digest[:12]})')
@@ -472,12 +472,12 @@ def main() -> int:
         print(f'gen_io_uring: {error}', file=sys.stderr)
         return 1
     if args.check:
-        if not args.out.exists() or args.out.read_text() != output:
+        if not args.out.exists() or args.out.read_text(encoding="utf-8") != output:
             print(f'{args.out} is out of date; run tools/generators/gen_io_uring.py', file=sys.stderr)
             return 1
         return 0
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(output)
+    args.out.write_text(output, encoding="utf-8")
     print(f'wrote {args.out}')
     return 0
 

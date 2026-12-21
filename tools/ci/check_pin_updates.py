@@ -167,15 +167,15 @@ def outdated(pins: dict, toolchain_text: str, manifest: dict, releases: dict, no
 
 
 def gather(now: datetime) -> list[Row]:
-    pins = json.loads((ROOT / ".github" / "pins.json").read_text())
-    toolchain = (ROOT / "rust-toolchain.toml").read_text()
-    lock = (ROOT / "flake.lock").read_text()
+    pins = json.loads((ROOT / ".github" / "pins.json").read_text(encoding="utf-8"))
+    toolchain = (ROOT / "rust-toolchain.toml").read_text(encoding="utf-8")
+    lock = (ROOT / "flake.lock").read_text(encoding="utf-8")
     try:
         manifest = tomllib.loads(fetch(RUST_MANIFEST, max_bytes=64 << 20).decode())
     except (OSError, HTTPException, ValueError, urllib.error.URLError) as error:
         raise LookupFailed(f"could not read {RUST_MANIFEST}: {error}") from error
     releases = {key: github.get(f"/repos/{repo}/releases?per_page={count}") for key, (repo, _, _, count) in RELEASES.items()}
-    needed = {"llvm": llvm_assets((ROOT / ".github" / "workflows" / "release.yml").read_text())}
+    needed = {"llvm": llvm_assets((ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))}
     return outdated(pins, toolchain, manifest, releases, now, lock, needed)
 
 

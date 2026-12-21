@@ -28,7 +28,7 @@ def symbolize(exe, base, addrs):
     inp = "".join(f"{exe} 0x{a - base - 1:x}\n" for a in uniq)
     out = subprocess.run(
         ["llvm-symbolizer", "--inlining", "--demangle", "--relative-address"],
-        input=inp, capture_output=True, text=True, check=False,
+        input=inp, capture_output=True, text=True, check=False, encoding="utf-8",
     ).stdout
     frames = {}
     for addr, text in zip(uniq, out.split("\n\n")):
@@ -82,7 +82,7 @@ def main():
     a = ap.parse_args()
 
     blocks = []
-    for line in open(a.file, errors="replace"):
+    for line in open(a.file, errors="replace", encoding="utf-8"):
         if line.startswith("jaic-peak:"):
             m = re.match(r"jaic-peak: (\d+) (.*) ([0-9a-f]+) (\S+)$", line.strip())
             blocks.append((["jaic-peak:", m[1], m[2], m[3], m[4]], []))

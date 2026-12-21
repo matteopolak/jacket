@@ -47,7 +47,7 @@ free = C.CDLL(None).free
 free.argtypes = [C.c_void_p]
 inputs = root / "decode-inputs"
 expected_dir = root / "decode-expected"
-basecases = json.loads((root / "decode-cases.json").read_text())
+basecases = json.loads((root / "decode-cases.json").read_text(encoding="utf-8"))
 basecases = [c for c in basecases if not c["name"].startswith("qoi-")]
 new = []
 
@@ -115,7 +115,7 @@ def add(
     )
 
 
-for case in json.loads((root / "png-cases.json").read_text()):
+for case in json.loads((root / "png-cases.json").read_text(encoding="utf-8")):
     if not case["valid"]:
         continue
     rgba = (root / "expected" / (case["name"] + ".rgba")).read_bytes()
@@ -233,7 +233,7 @@ for c in allcases:
         if c["name"].startswith("pnm-")
         else "QOI"
     )
-(root / "decode-cases.json").write_text(json.dumps(allcases, indent=2) + "\n")
+(root / "decode-cases.json").write_text(json.dumps(allcases, indent=2) + "\n", encoding="utf-8")
 (root / "decode_cases.jai").write_text(
     "Codec :: enum { BMP; PNM; QOI; }\nFile_Case :: struct { name: string; required: s32; width: s32; height: s32; delta: s32; codec: Codec; }\nCASES :: File_Case.[\n"
     + "".join(
@@ -245,6 +245,6 @@ for c in allcases:
             for c in allcases
         )
     )
-    + "];\n"
+    + "];\n", encoding="utf-8"
 )
 print("Prepared full QOI corpus", len(new), "cases", flush=True)

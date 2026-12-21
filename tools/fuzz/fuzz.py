@@ -34,7 +34,7 @@ KINDS = ("compiler", "stdlib", "session")
 
 
 def coverage_manifest() -> dict:
-    return json.loads((FUZZ / "coverage.json").read_text())
+    return json.loads((FUZZ / "coverage.json").read_text(encoding="utf-8"))
 
 
 def compiler_targets() -> dict:
@@ -67,17 +67,17 @@ def listing(kind: str | None) -> list[dict]:
 
 
 def host_triple() -> str:
-    out = subprocess.run(["rustc", "-vV"], check=True, capture_output=True, text=True).stdout
+    out = subprocess.run(["rustc", "-vV"], check=True, capture_output=True, text=True, encoding="utf-8").stdout
     return next(line.split(": ", 1)[1] for line in out.splitlines() if line.startswith("host: "))
 
 
 def memory_mb() -> int:
     meminfo = Path("/proc/meminfo")
     if meminfo.is_file():
-        for line in meminfo.read_text().splitlines():
+        for line in meminfo.read_text(encoding="utf-8").splitlines():
             if line.startswith("MemTotal:"):
                 return int(line.split()[1]) // 1024
-    return int(subprocess.run(["sysctl", "-n", "hw.memsize"], check=True, capture_output=True, text=True).stdout) // 1048576
+    return int(subprocess.run(["sysctl", "-n", "hw.memsize"], check=True, capture_output=True, text=True, encoding="utf-8").stdout) // 1048576
 
 
 def cargo_fuzz(args: list[str]) -> int:

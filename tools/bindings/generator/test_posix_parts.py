@@ -25,7 +25,7 @@ def library_files():
         relative = file.relative_to(STDLIB)
         if relative.parts[:3] == ("internal", "bindings", "posix") or "tests" in relative.parts:
             continue
-        found = IMPORT.findall(file.read_text())
+        found = IMPORT.findall(file.read_text(encoding="utf-8"))
         if found:
             yield file, found
 
@@ -35,13 +35,13 @@ class PosixParts(unittest.TestCase):
     parts it names."""
 
     def test_posix_imports_every_part(self):
-        imported = set(re.findall(r'#import "internal/bindings/posix/([\w-]+)"', (STDLIB / "POSIX/module.jai").read_text()))
+        imported = set(re.findall(r'#import "internal/bindings/posix/([\w-]+)"', (STDLIB / "POSIX/module.jai").read_text(encoding="utf-8")))
         self.assertEqual(imported, {folder.name for folder in PARTS.iterdir() if folder.is_dir()})
 
     def test_a_library_module_names_something_of_each_part_it_imports(self):
         for file, imports in library_files():
             # An import at module scope is used by the other files of the module.
-            text = "".join(sibling.read_text() for sibling in file.parent.glob("*.jai"))
+            text = "".join(sibling.read_text(encoding="utf-8") for sibling in file.parent.glob("*.jai"))
             for alias, part in imports:
                 with self.subTest(file=str(file.relative_to(ROOT)), part=part):
                     self.assertRegex(text, rf"\b{alias}\.", f"{alias} (the {part} part) is never named")
@@ -51,7 +51,7 @@ class PosixParts(unittest.TestCase):
         for part in sorted(ALWAYS_LOADED_PARTS):
             for file in (PARTS / part).rglob("*.jai"):
                 with self.subTest(file=str(file.relative_to(ROOT))):
-                    text = file.read_text()
+                    text = file.read_text(encoding="utf-8")
                     self.assertNotIn("bindings/posix/syscalls", text)
                     self.assertNotRegex(text, r"\b(?:SYS_|__NR_)\w")
 
@@ -62,7 +62,7 @@ class PosixParts(unittest.TestCase):
             for file in (STDLIB / folder).rglob("*.jai"):
                 if "tests" in file.relative_to(STDLIB).parts:
                     continue
-                for _, part in IMPORT.findall(file.read_text()):
+                for _, part in IMPORT.findall(file.read_text(encoding="utf-8")):
                     with self.subTest(file=str(file.relative_to(ROOT)), part=part):
                         self.assertIn(part, ALWAYS_LOADED_PARTS)
 

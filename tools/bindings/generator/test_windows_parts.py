@@ -26,7 +26,7 @@ def library_files():
         relative = file.relative_to(STDLIB)
         if relative.parts[:3] == ("internal", "bindings", "windows-api") or "tests" in relative.parts:
             continue
-        found = IMPORT.findall(file.read_text())
+        found = IMPORT.findall(file.read_text(encoding="utf-8"))
         if found:
             yield file, found
 
@@ -39,7 +39,7 @@ def module_text(file):
     def visit(path):
         if path in texts or not path.is_file():
             return
-        texts[path] = path.read_text()
+        texts[path] = path.read_text(encoding="utf-8")
         for name in LOAD.findall(texts[path]):
             visit((path.parent / name).resolve())
 
@@ -54,14 +54,14 @@ class WindowsParts(unittest.TestCase):
     import just the parts they name."""
 
     def test_the_umbrella_imports_every_part(self):
-        imported = set(re.findall(r'#import "internal/bindings/windows-api/([\w-]+)"', (PARTS / "module.jai").read_text()))
+        imported = set(re.findall(r'#import "internal/bindings/windows-api/([\w-]+)"', (PARTS / "module.jai").read_text(encoding="utf-8")))
         self.assertEqual(imported, {folder.name for folder in PARTS.iterdir() if folder.is_dir()})
 
     def test_every_part_loads_its_generated_file(self):
         for folder in PARTS.iterdir():
             if folder.is_dir():
                 with self.subTest(part=folder.name):
-                    self.assertIn('#load "declarations/windows.jai";', (folder / "module.jai").read_text())
+                    self.assertIn('#load "declarations/windows.jai";', (folder / "module.jai").read_text(encoding="utf-8"))
                     self.assertTrue((folder / "declarations/windows.jai").is_file())
 
     def test_a_library_module_names_something_of_each_part_it_imports(self):
@@ -79,7 +79,7 @@ class WindowsParts(unittest.TestCase):
             for file in (STDLIB / folder).rglob("*.jai"):
                 if "tests" in file.relative_to(STDLIB).parts:
                     continue
-                text = file.read_text()
+                text = file.read_text(encoding="utf-8")
                 self.assertNotIn('#import "internal/bindings/windows-api";', text, str(file.relative_to(ROOT)))
                 for _, part in IMPORT.findall(text):
                     with self.subTest(file=str(file.relative_to(ROOT)), part=part):

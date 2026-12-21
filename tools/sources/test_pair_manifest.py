@@ -35,7 +35,7 @@ class LoadTests(unittest.TestCase):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         path = Path(d.name) / "pairs.jsonl"
-        path.write_text("\n".join(lines) + "\n")
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return path
 
     def test_only_kept_pairs_count_once_and_junk_is_skipped(self):
@@ -134,15 +134,15 @@ class RunTests(unittest.TestCase):
         return pm.run(self.rows, self.pairs, self.claims, self.sources, self.out, write)
 
     def files(self):
-        return {str(p.relative_to(self.out)): p.read_text() for p in self.out.rglob("*") if p.is_file()}
+        return {str(p.relative_to(self.out)): p.read_text(encoding="utf-8") for p in self.out.rglob("*") if p.is_file()}
 
     def manifest(self, name):
         path = self.out / "citations" / name
-        return cs.parse(path.read_text()) if path.exists() else []
+        return cs.parse(path.read_text(encoding="utf-8")) if path.exists() else []
 
     def test_claims_become_rows_with_their_tier_place_and_date(self):
         self.run_it()
-        keys = json.loads((self.out / "media-keys.json").read_text())
+        keys = json.loads((self.out / "media-keys.json").read_text(encoding="utf-8"))
         self.assertEqual(self.manifest("claims.jsonl"), sorted([
             Cite("M.add", keys["youtube:AAA"], "0:01:05", "spoken", "2019-05-05"),
             Cite("M.add", keys["youtube:BBB"], "1:06:05", "public", "2021-02-02"),
@@ -150,7 +150,7 @@ class RunTests(unittest.TestCase):
 
     def test_a_name_on_screen_goes_to_the_ocr_manifest(self):
         self.run_it()
-        keys = json.loads((self.out / "media-keys.json").read_text())
+        keys = json.loads((self.out / "media-keys.json").read_text(encoding="utf-8"))
         self.assertEqual(self.manifest("ocr.jsonl"), [Cite("M.cited", keys["youtube:CCC"], "0:00:05", "screen", "2020-01-01")])
 
     def test_pairs_that_cannot_be_cited_are_left_out_and_counted(self):
@@ -166,15 +166,15 @@ class RunTests(unittest.TestCase):
 
     def test_new_sources_are_added_to_the_catalogue_with_a_heading_and_url(self):
         summary = self.run_it()
-        keys = json.loads((self.out / "media-keys.json").read_text())
-        videos = (self.out / "videos.md").read_text()
+        keys = json.loads((self.out / "media-keys.json").read_text(encoding="utf-8"))
+        videos = (self.out / "videos.md").read_text(encoding="utf-8")
         self.assertIn(f"## {keys['youtube:AAA']}\n\nOld talk\n\nhttps://www.youtube.com/watch?v=AAA\n\nDate: 2019-05-05", videos)
-        self.assertIn(f"## {keys['hn:1']}\n", (self.out / "posts.md").read_text())
-        self.assertNotIn("DDD", (self.out / "media-keys.json").read_text())
+        self.assertIn(f"## {keys['hn:1']}\n", (self.out / "posts.md").read_text(encoding="utf-8"))
+        self.assertNotIn("DDD", (self.out / "media-keys.json").read_text(encoding="utf-8"))
         self.assertEqual(summary["sources added to the catalogue"], 4)
 
     def test_a_source_already_in_the_catalogue_keeps_its_key(self):
-        (self.out / "media-keys.json").write_text(json.dumps({"youtube:AAA": "kept-key"}))
+        (self.out / "media-keys.json").write_text(json.dumps({"youtube:AAA": "kept-key"}), encoding="utf-8")
         self.run_it()
         self.assertIn("kept-key", {c.key for c in self.manifest("claims.jsonl")})
 
@@ -187,11 +187,11 @@ class RunTests(unittest.TestCase):
 
     def test_the_order_of_the_pairs_does_not_change_the_manifest(self):
         self.run_it()
-        want = (self.out / "citations/claims.jsonl").read_text()
+        want = (self.out / "citations/claims.jsonl").read_text(encoding="utf-8")
         self.pairs.reverse()
         self.claims.reverse()
         self.run_it()
-        self.assertEqual((self.out / "citations/claims.jsonl").read_text(), want)
+        self.assertEqual((self.out / "citations/claims.jsonl").read_text(encoding="utf-8"), want)
 
     def test_a_dry_run_writes_nothing_and_reports_the_same_counts(self):
         dry = self.run_it(write=False)

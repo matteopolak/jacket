@@ -176,7 +176,7 @@ def missing_fetched(plat: str) -> list[str]:
     def stale(name: str) -> bool:
         key = out / KEYS / name
         return (any(not (out / file).is_file() for file in fetched_files(name, plat))
-                or not key.is_file() or key.read_text() != fetched_key(name, plat))
+                or not key.is_file() or key.read_text(encoding="utf-8") != fetched_key(name, plat))
 
     return [name for name in fetched_libraries(plat) if stale(name)]
 
@@ -192,20 +192,20 @@ def complete_fetched(name: str, plat: str) -> None:
         shutil.rmtree(store, ignore_errors=True)
         store.mkdir(parents=True)
         fetch_library(name, plat, store)
-        (store / COMPLETE).write_text('')
+        (store / COMPLETE).write_text('', encoding='utf-8')
         print(f'fetched {name} -> {store}')
     out = output_dir(plat)
     out.mkdir(parents=True, exist_ok=True)
     link_store(store, out)
     (out / KEYS).mkdir(exist_ok=True)
-    (out / KEYS / name).write_text(key)
+    (out / KEYS / name).write_text(key, encoding="utf-8")
 
 
 def record_key(name: str, out: Path) -> None:
     """Note in `out` what library `name` was just built from (`library_key`)."""
     keys = out / KEYS
     keys.mkdir(exist_ok=True)
-    (keys / name).write_text(library_key(name, load_manifest()))
+    (keys / name).write_text(library_key(name, load_manifest()), encoding="utf-8")
 
 
 def missing(plat: str | None = None) -> list[str]:
@@ -220,7 +220,7 @@ def missing(plat: str | None = None) -> list[str]:
         if any(not (out / file).is_file() for file in files):
             return True
         key = out / KEYS / name
-        return not key.is_file() or key.read_text() != library_key(name, manifest)
+        return not key.is_file() or key.read_text(encoding="utf-8") != library_key(name, manifest)
 
     return sorted(name for name, lib in manifest['libraries'].items() if wanted(lib, plat) and stale(name, lib))
 
@@ -240,10 +240,10 @@ def fetch(source: dict, cache: Path) -> Path:
     archive = source.get('archive')
     if archive:
         done = base / '.sha256'
-        if done.exists() and done.read_text() == archive['sha256']:
+        if done.exists() and done.read_text(encoding="utf-8") == archive['sha256']:
             return base
         pinned_archive(archive['url'], archive['sha256'], archive['root'], base)
-        done.write_text(archive['sha256'])
+        done.write_text(archive['sha256'], encoding='utf-8')
         return base
     for rel, digest in source['files'].items():
         path = base / rel
@@ -315,7 +315,7 @@ def prepare_mbedtls_pkparse(src: Path, tmp: Path) -> Path:
     a = -3 groups keep it as zero. The patch reads both point forms and accepts `a == p - 3` for
     those groups; nothing else changes.
     """
-    original = (src / 'library' / 'pkparse.c').read_text()
+    original = (src / 'library' / 'pkparse.c').read_text(encoding='utf-8')
     compare = '            mbedtls_mpi_cmp_mpi(&grp->A, &ref.A) == 0 &&\n'
     anchor = '/*\n * Find the group id associated with an (almost filled) group'
     point = ('        if (ret != MBEDTLS_ERR_ECP_FEATURE_UNAVAILABLE ||\n'
@@ -370,7 +370,7 @@ def prepare_mbedtls_pkparse(src: Path, tmp: Path) -> Path:
                                      '            pk_read_generator(grp, p, len) != 0) {\n')
     out = tmp / 'mbedtls-patched'
     out.mkdir()
-    (out / 'pkparse.c').write_text(patched)
+    (out / 'pkparse.c').write_text(patched, encoding='utf-8')
     return out / 'pkparse.c'
 
 
@@ -380,7 +380,7 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         src = prepare_xxhash_arm64_source(src, tmp)
     if 'code' in lib:
         unit = tmp / f'jai_{name}_unit.c'
-        unit.write_text(lib['code'])
+        unit.write_text(lib['code'], encoding='utf-8')
         units = [unit]
     else:
         units = [src / rel for rel in lib.get('units', [])]
@@ -395,7 +395,7 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
     if 'support' in lib:
         # Glue the library's own sources lack (see tools/bindings/sources.json), as one more unit.
         support = tmp / f'jai_{name}_support.{lib.get("support_suffix", "cpp")}'
-        support.write_text(lib['support'])
+        support.write_text(lib['support'], encoding='utf-8')
         units.append(support)
     flags = ['-O2', '-w', '-I', str(src)]
     cxx_flags = ['-std=c++14', '-fno-exceptions', '-fno-rtti', '-fno-threadsafe-statics']
@@ -452,7 +452,7 @@ def windows_exports(objects: list[Path], tmp: Path, name: str, cxx: bool = False
     """A module-definition file exporting every external symbol the objects define, so the DLL
     serves `GetProcAddress` the way a shared library's symbol table does elsewhere."""
     listing = subprocess.run(['llvm-nm', '--extern-only', '--defined-only', *map(str, objects)],
-                             check=True, capture_output=True, text=True).stdout
+                             check=True, capture_output=True, text=True, encoding='utf-8').stdout
     exports = set()
     for line in listing.splitlines():
         parts = line.split()
@@ -469,7 +469,7 @@ def windows_exports(objects: list[Path], tmp: Path, name: str, cxx: bool = False
         if keep:
             exports.add(symbol + ('' if parts[1] == 'T' else ' DATA'))
     definitions = tmp / f'{name}.def'
-    definitions.write_text(f'LIBRARY {name}\nEXPORTS\n' + ''.join(f'  {e}\n' for e in sorted(exports)))
+    definitions.write_text(f'LIBRARY {name}\nEXPORTS\n' + ''.join(f'  {e}\n' for e in sorted(exports)), encoding='utf-8')
     return definitions
 
 
@@ -487,7 +487,7 @@ CXX_RUNTIME = re.compile(r'^_?(_Z(nw|na|dl|da|St|NSt|NKSt|TV|TI|TS)|__cxa_(?!ate
 
 def check_no_cxx_runtime(name: str, objects: list[Path]) -> None:
     # Undefined in one object but defined in another (meshoptimizer's `operator new` unit) is fine.
-    listing = subprocess.run(['nm', *map(str, objects)], check=True, capture_output=True, text=True).stdout
+    listing = subprocess.run(['nm', *map(str, objects)], check=True, capture_output=True, text=True, encoding='utf-8').stdout
     defined, undefined = set(), set()
     for line in listing.splitlines():
         parts = line.split()
@@ -737,7 +737,7 @@ def main() -> None:
             shutil.rmtree(store, ignore_errors=True)
             store.mkdir(parents=True)
             build_into(name, lib, store, set())
-            (store / COMPLETE).write_text('')
+            (store / COMPLETE).write_text('', encoding='utf-8')
             print(f'built {name} -> {store}')
         link_store(store, out)
         record_key(name, out)

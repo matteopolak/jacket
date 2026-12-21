@@ -46,25 +46,25 @@ class ScriptingWasmBuildTests(unittest.TestCase):
             compiled.write_bytes(b"\x00asm\x01\x00\x00\x00")
             glue = root / "crates/jai-wasm/js"
             glue.mkdir(parents=True)
-            (glue / "engine.mjs").write_text("// authored inert staging fixture\n")
-            (glue / "webgpu_host.mjs").write_text("// own WebGPU host fixture\n")
+            (glue / "engine.mjs").write_text("// authored inert staging fixture\n", encoding="utf-8")
+            (glue / "webgpu_host.mjs").write_text("// own WebGPU host fixture\n", encoding="utf-8")
             (glue / "webgpu_bindings.generated.mjs").write_text(
-                "// own bindings fixture\n"
+                "// own bindings fixture\n", encoding="utf-8"
             )
-            (glue / "canvas_input.mjs").write_text("// own canvas input fixture\n")
-            (glue / "audio_host.mjs").write_text("// own audio host fixture\n")
-            (glue / "websocket_host.mjs").write_text("// own WebSocket host fixture\n")
-            (glue / "README.md").write_text("own bundle readme fixture\n")
-            (glue / "unrelated.mjs").write_text("not part of the bundle\n")
+            (glue / "canvas_input.mjs").write_text("// own canvas input fixture\n", encoding="utf-8")
+            (glue / "audio_host.mjs").write_text("// own audio host fixture\n", encoding="utf-8")
+            (glue / "websocket_host.mjs").write_text("// own WebSocket host fixture\n", encoding="utf-8")
+            (glue / "README.md").write_text("own bundle readme fixture\n", encoding="utf-8")
+            (glue / "unrelated.mjs").write_text("not part of the bundle\n", encoding="utf-8")
             driver = root / "jaifmt/playground.jai"
             driver.parent.mkdir(parents=True)
-            driver.write_text("// own formatter driver fixture\n")
+            driver.write_text("// own formatter driver fixture\n", encoding="utf-8")
             example = root / "examples/walk"
             (example / "part").mkdir(parents=True)
-            (example / "main.jai").write_text('#load "part/one.jai";\n')
-            (example / "part/one.jai").write_text("// own nested example fixture\n")
-            (example / ".hidden").write_text("editor state, not shipped\n")
-            (root / "examples/jacket.toml").write_text("[format]\nindent-width = 2\n")
+            (example / "main.jai").write_text('#load "part/one.jai";\n', encoding="utf-8")
+            (example / "part/one.jai").write_text("// own nested example fixture\n", encoding="utf-8")
+            (example / ".hidden").write_text("editor state, not shipped\n", encoding="utf-8")
+            (root / "examples/jacket.toml").write_text("[format]\nindent-width = 2\n", encoding="utf-8")
             (root / "tests/corpus").mkdir(parents=True)
             (root / "tests/corpus/examples.json").write_text(
                 json.dumps(
@@ -85,7 +85,7 @@ class ScriptingWasmBuildTests(unittest.TestCase):
                             },
                         ]
                     }
-                )
+                ), encoding="utf-8"
             )
             prefix = ["/own/rustup", "run", "nightly-2026-08-29", "cargo"]
             with (
@@ -122,7 +122,7 @@ class ScriptingWasmBuildTests(unittest.TestCase):
             self.assertEqual(
                 (output / "jai_wasm.wasm").read_bytes(), compiled.read_bytes()
             )
-            receipt = json.loads((output / "build-metadata.json").read_text())
+            receipt = json.loads((output / "build-metadata.json").read_text(encoding="utf-8"))
             self.assertEqual(receipt["target_directory"]["path"], str(target))
             self.assertEqual(receipt["wasm_build_path"], str(compiled))
             self.assertEqual(receipt["wasm_sha256"], sha256_file(compiled))
@@ -145,12 +145,12 @@ class ScriptingWasmBuildTests(unittest.TestCase):
                 ],
             )
             self.assertEqual(
-                (output / "jaifmt-playground.jai").read_text(),
+                (output / "jaifmt-playground.jai").read_text(encoding="utf-8"),
                 "// own formatter driver fixture\n",
             )
             # Bundled examples are copied as a tree (without dotfiles) and indexed.
             self.assertEqual(
-                json.loads((output / "examples.json").read_text()),
+                json.loads((output / "examples.json").read_text(encoding="utf-8")),
                 {
                     "schema_version": 2,
                     "examples": [
@@ -166,10 +166,10 @@ class ScriptingWasmBuildTests(unittest.TestCase):
                 },
             )
             self.assertEqual(
-                (output / "walk/jacket.toml").read_text(), "[format]\nindent-width = 2\n"
+                (output / "walk/jacket.toml").read_text(encoding="utf-8"), "[format]\nindent-width = 2\n"
             )
             self.assertEqual(
-                (output / "walk/part/one.jai").read_text(),
+                (output / "walk/part/one.jai").read_text(encoding="utf-8"),
                 "// own nested example fixture\n",
             )
             self.assertFalse((output / "walk/.hidden").exists())
@@ -179,7 +179,7 @@ class ScriptingWasmBuildTests(unittest.TestCase):
             base = Path(temporary)
             source = base / "example"
             (source / "assets").mkdir(parents=True)
-            (source / "main.jai").write_text("main :: () {}\n")
+            (source / "main.jai").write_text("main :: () {}\n", encoding="utf-8")
             (source / "assets/texture.png").write_bytes(b"\x89PNG")
             output = base / "out"
             output.mkdir()
@@ -188,7 +188,7 @@ class ScriptingWasmBuildTests(unittest.TestCase):
             self.assertEqual(assets, ["assets/texture.png"])
             self.assertEqual((output / "example/assets/texture.png").read_bytes(), b"\x89PNG")
 
-            (source / "assets/notes.txt").write_text("not an asset type")
+            (source / "assets/notes.txt").write_text("not an asset type", encoding="utf-8")
             with self.assertRaises(SystemExit):
                 wasm.stage_example(source, output, "example", "main.jai")
             (source / "assets/notes.txt").unlink()

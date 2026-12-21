@@ -15,7 +15,7 @@ def configure(stdlib, enabled=None, pretty_print=None):
     target = stdlib/'internal/bindings/rpmalloc-build/module.jai'
     if not target.is_file():
         raise ValueError('The independent rpmalloc build configuration is missing')
-    text = target.read_text()
+    text = target.read_text(encoding="utf-8")
     values = {}
     for name, selected in [('FIRST_CLASS_HEAPS', enabled), ('PRETTY_PRINT', pretty_print)]:
         existing = re.findall(r'^\s*'+name+r'\s*::\s*(true|false)\s*;',text,re.M)
@@ -23,7 +23,7 @@ def configure(stdlib, enabled=None, pretty_print=None):
             raise ValueError('Missing or ambiguous private setting: '+name)
         values[name] = existing[0] if selected is None else ('true' if selected else 'false')
     target.write_text('// Explicit private packaging selection; no public import parameter.\n'+
-                      ''.join(name+' :: '+value+';\n' for name,value in values.items()))
+                      ''.join(name+' :: '+value+';\n' for name,value in values.items()), encoding='utf-8')
 
 
 def select_for_verification(stdlib, enabled, production=False):
@@ -31,7 +31,7 @@ def select_for_verification(stdlib, enabled, production=False):
         configure(stdlib, enabled)
         return
     target = stdlib/'internal/bindings/rpmalloc-build/module.jai'
-    values = re.findall(r'FIRST_CLASS_HEAPS\s*::\s*(true|false)\s*;', target.read_text())
+    values = re.findall(r'FIRST_CLASS_HEAPS\s*::\s*(true|false)\s*;', target.read_text(encoding="utf-8"))
     if len(values) != 1 or (values[0] == 'true') != enabled:
         raise ValueError('Production build selection differs from requested verification profile; '
                          'configure it explicitly before verification')

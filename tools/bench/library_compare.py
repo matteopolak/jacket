@@ -53,7 +53,7 @@ def jacket_stdlib(jacket: Path) -> list[Path]:
     jaic = jacket.with_name('jaic')
     if not jaic.is_file():
         return []
-    result = subprocess.run([str(jaic), '-print_stdlib'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    result = subprocess.run([str(jaic), '-print_stdlib'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding='utf-8')
     folder = Path(result.stdout.strip()) if result.returncode == 0 else None
     return [folder.resolve()] if folder and folder.is_dir() else []
 
@@ -71,7 +71,7 @@ def machine() -> dict[str, str]:
     """CPU, memory and system of this machine, for the report header."""
     info = {'os': platform.platform(), 'cpu': platform.processor() or platform.machine()}
     if sys.platform == 'darwin':
-        text = subprocess.run(['system_profiler', 'SPHardwareDataType'], capture_output=True, text=True).stdout
+        text = subprocess.run(['system_profiler', 'SPHardwareDataType'], capture_output=True, text=True, encoding='utf-8').stdout
         for line in text.splitlines():
             key, _, value = line.strip().partition(': ')
             if key in ('Chip', 'Total Number of Cores', 'Memory'):
@@ -138,7 +138,7 @@ def run(name: str, args: argparse.Namespace) -> tuple[dict, bool]:
                    *[flag for directory in libpq for flag in ('-link_arg', f'-L{directory}')], *native_flags, *args.compiler_flags]
         env = native_libraries(environment(scratch))
         result = subprocess.run(sandbox.wrap(command), cwd=project, env=env,
-                                stdout=subprocess.PIPE, stderr=None, text=True)
+                                stdout=subprocess.PIPE, stderr=None, text=True, encoding="utf-8")
         if result.returncode not in (0, 1):
             sys.exit(f'library_compare: jacket bench exited with {result.returncode}')
         document = json.loads(result.stdout)

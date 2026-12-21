@@ -13,7 +13,7 @@ class GuideFiles(unittest.TestCase):
             for name, text in files.items():
                 path = Path(tmp) / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text)
+                path.write_text(text, encoding="utf-8")
             return problems("g", guide, Path(tmp))
 
     def test_the_whole_file_matches(self):

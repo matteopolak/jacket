@@ -64,7 +64,7 @@ def main():
     shutil.copyfile(ROOT / "stdlib/Bindings_Generator/tests/driven/configured-clang.py", wrapper)
     wrapper.chmod(0o755)
     marker = sdk / "include-probe.txt"
-    (sdk / "compiler.json").write_text(json.dumps({"compiler": str(primary / "bin/clang"), "include_probe_marker": str(marker)}) + "\n")
+    (sdk / "compiler.json").write_text(json.dumps({"compiler": str(primary / "bin/clang"), "include_probe_marker": str(marker)}) + "\n", encoding="utf-8")
     library_name = "libclang.dylib" if host == "Darwin" else "libclang.so"
     sdk_library = sdk / "lib" / library_name
     evidence = {"scope": "production source-built helper, include discovery and public native consumers through a nondefault owned SDK layout",
@@ -74,7 +74,7 @@ def main():
         native_directory = ROOT / "stdlib/internal/developer-tools/clang-bindings"
         library = native_directory / library_name
         if host == "Darwin":
-            manifest = json.loads((native_directory / "runtime-sdk.json").read_text())
+            manifest = json.loads((native_directory / "runtime-sdk.json").read_text(encoding="utf-8"))
             sdk_digest = sha256_file(sdk_library)
             bundled = [entry for name, entry in manifest.items() if name.startswith("libclang")]
             if library.is_symlink() or not any(entry["sdk_sha256"] == sdk_digest for entry in bundled):
@@ -127,7 +127,7 @@ def main():
         run([JAIFMT, "--config", ROOT / "jacket.toml", generated])
         run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", generated])
         run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), generated])
-        (output_dir("developer-tools-configured-sdk-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")
+        (output_dir("developer-tools-configured-sdk-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     finally:
         build_developer_bindings.build(primary)
     print("Configured SDK production helper/links/discovery and two public interpreter/native O0/O2 fixtures passed")

@@ -98,7 +98,7 @@ def run(command: list[str], env: dict, cwd: Path = ROOT, tail: int | None = 2000
     whether it passed and everything it printed."""
     print("$", " ".join(map(str, command)), flush=True)
     done = subprocess.run(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                          errors="replace")
+                          errors="replace", encoding="utf-8")
     sys.stdout.write(done.stdout if tail is None else done.stdout[-tail:])
     return done.returncode == 0, done.stdout
 
@@ -150,7 +150,7 @@ def bench(jaic: Path, env: dict, scratch: Path) -> tuple[bool, str, list[str]]:
         command = [str(jaic), Path(entry).name, "-backend", "direct", "-exe", str(work / "out" / "program"),
                    "-no_color"]
         done = subprocess.run(sandbox.wrap(command), cwd=work / "project" / Path(entry).parent, env=box_env,
-                              capture_output=True, text=True, errors="replace", timeout=3600)
+                              capture_output=True, text=True, errors="replace", timeout=3600, encoding="utf-8")
         out = done.stdout + done.stderr
         text.append(out)
         # A link that fails for a system library the machine lacks still compiled everything.

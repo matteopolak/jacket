@@ -191,11 +191,11 @@ def index(outline: list[sections.Section], state: dict[str, dict], out: Path) ->
 
 
 def load_state(path: Path) -> dict:
-    return json.loads(path.read_text()) if path.exists() else {"sections": {}, "left_out": {}}
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"sections": {}, "left_out": {}}
 
 
 def save_state(path: Path, state: dict) -> None:
-    path.write_text(json.dumps(state, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
+    path.write_text(json.dumps(state, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def summarize(claims: list[dict], outcome: Outcome) -> dict:
@@ -230,7 +230,7 @@ def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], 
     for sid in todo:
         if len(by_section[sid]) > MAX_CLAIMS:
             raise SystemExit(f"section {sid} has {len(by_section[sid])} claims (limit {MAX_CLAIMS}): split it in sections.toml")
-    merge_system = MERGE_PROMPT_PATH.read_text()
+    merge_system = MERGE_PROMPT_PATH.read_text(encoding="utf-8")
     merge_id = hashlib.sha256(merge_system.encode()).hexdigest()[:16]
     todo_set = set(todo)
     merge_only = [sid for sid, rows in by_section.items()
@@ -243,11 +243,11 @@ def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], 
     def job(sid: str) -> tuple[Outcome, Outcome | None]:
         """(first draft or the page on disk, merge result); the draft is None-merged when the draft failed."""
         if sid in todo_set:
-            draft = ask(by_id[sid], by_section[sid], call, PROMPT_PATH.read_text(), attempts)
+            draft = ask(by_id[sid], by_section[sid], call, PROMPT_PATH.read_text(encoding="utf-8"), attempts)
             if draft.problems:
                 return draft, None
         else:
-            draft = Outcome(body=body_of((out / f"{sid}.md").read_text()))
+            draft = Outcome(body=body_of((out / f"{sid}.md").read_text(encoding="utf-8")))
             draft.result = check.check_page(draft.body, by_section[sid])
             draft.dropped = {}
         if not draft.result or not draft.result.rules:
@@ -280,7 +280,7 @@ def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], 
                 state["sections"][sid] = entry
                 target = out / f"{sid}.md"
                 if entry["rules"]:
-                    target.write_text(page(by_id[sid], final.body))
+                    target.write_text(page(by_id[sid], final.body), encoding="utf-8")
                 elif target.exists():
                     target.unlink()
                 save(state)
@@ -289,7 +289,7 @@ def run(claims: list[dict], keys: dict[str, str], smap: list[sections.Section], 
                     f"{entry['used']} of {entry['claims']} claims used{note}")
     if call is not None:
         out.mkdir(parents=True, exist_ok=True)
-        (out / "index.md").write_text(index(sections.outline(smap), state["sections"], out))
+        (out / "index.md").write_text(index(sections.outline(smap), state["sections"], out), encoding="utf-8")
     return state
 
 
@@ -330,7 +330,7 @@ def main() -> int:
     claims = claim_files.load_claims(claims_dir, claim_files.load_dates(args.sources))
     catalogue_dir = ROOT / "docs/sources"
     keys_path = catalogue_dir / "media-keys.json"
-    _, keys = media.plan_catalogue(claims, args.sources, json.loads(keys_path.read_text()) if keys_path.exists() else {})
+    _, keys = media.plan_catalogue(claims, args.sources, json.loads(keys_path.read_text(encoding="utf-8")) if keys_path.exists() else {})
     call = None if args.dry_run else model.haiku()
     state = run(claims, keys, sections.load_map(), call, load_state(args.state), args.out,
                 only=set(args.only.split(",")) if args.only else None, force=args.force, workers=args.workers,

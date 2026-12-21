@@ -42,14 +42,14 @@ class CondaNotices(unittest.TestCase):
         )
         self.meta = self.sdk / "conda-meta/libclang13.json"
         self.meta.parent.mkdir()
-        self.meta.write_text(json.dumps(self.metadata))
+        self.meta.write_text(json.dumps(self.metadata), encoding="utf-8")
         self.index = self.cache / "info/index.json"
         self.index.parent.mkdir(parents=True)
-        self.index.write_text(json.dumps(self.identity))
+        self.index.write_text(json.dumps(self.identity), encoding="utf-8")
         (self.cache / "info/paths.json").write_text(
             json.dumps(
                 dict(paths=[dict(_path="lib/libclang.13.dylib")], paths_version=1)
-            )
+            ), encoding="utf-8"
         )
         self.notice = self.cache / "info/licenses/clang/LICENSE.TXT"
         self.notice.parent.mkdir(parents=True)
@@ -74,13 +74,13 @@ class CondaNotices(unittest.TestCase):
         self.assertIn("clang/LICENSE.TXT", entry["staged_path"])
 
     def test_wrong_cache_version_is_rejected(self):
-        self.index.write_text(json.dumps(dict(self.identity, version="22.0.0")))
+        self.index.write_text(json.dumps(dict(self.identity, version="22.0.0")), encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "cache identity"):
             self.stage()
 
     def test_wrong_image_owner_is_rejected(self):
         (self.cache / "info/paths.json").write_text(
-            json.dumps(dict(paths=[dict(_path="lib/other.dylib")]))
+            json.dumps(dict(paths=[dict(_path="lib/other.dylib")])), encoding="utf-8"
         )
         with self.assertRaisesRegex(RuntimeError, "does not own"):
             self.stage()
@@ -93,7 +93,7 @@ class CondaNotices(unittest.TestCase):
             )
             sidecar.unlink()
         self.notice.unlink()
-        (self.sdk / "LICENSE.TXT").write_text("Unrelated prefix notice")
+        (self.sdk / "LICENSE.TXT").write_text("Unrelated prefix notice", encoding="utf-8")
         with self.assertRaisesRegex(RuntimeError, "no license files"):
             self.stage()
 

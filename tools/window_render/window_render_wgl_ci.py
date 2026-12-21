@@ -89,7 +89,7 @@ def lint_jobs(linter, library, output):
 
 def lint_coverage(manifest, status, required):
     try:
-        coverage = checked_coverage(json.loads(manifest.read_text()), status)
+        coverage = checked_coverage(json.loads(manifest.read_text(encoding="utf-8")), status)
         coverage["missing_required"] = sorted(
             canonical(path)
             for path in required
@@ -212,7 +212,7 @@ def main():
     def run(case, mode, command):
         try:
             result = subprocess.run(list(map(str, command)), cwd=ROOT, env=env,
-                                    capture_output=True, text=True, timeout=120)
+                                    capture_output=True, text=True, timeout=120, encoding="utf-8")
         except subprocess.TimeoutExpired as failure:
             stdout = failure.stdout or ""
             stderr = failure.stderr or ""
@@ -272,7 +272,7 @@ def main():
         record["passed"] = record["passed"] and record["coverage"]["clean"]
     report = {"machine": machine, "driver_files": deployed, "consumer_dirs": list(map(str, consumers)), "records": records,
               "passed": all(item["passed"] for item in records)}
-    (output / "results.json").write_text(json.dumps(report, indent=2) + "\n")
+    (output / "results.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     # Coordinator can transfer this filtered native-SDK metadata without exposing
     # raw CI logs, dependency source diagnostics or implementation transcripts.
     prefixes = ("PFD:", "legacy GL_VENDOR=", "GL_RENDERER=", "GL_VERSION=",
@@ -306,7 +306,7 @@ def main():
             line = re.sub(r"\x1b\[[0-9;]*m", "", raw).strip()
             if re.match(r"^(error|warning|note)(\[[a-z_]+\])?:", line) or line.startswith("--> "):
                 summary["lint_diagnostics"].append(line)
-    (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     if not report["passed"]:
         raise SystemExit("WGL diagnostics/production renderer failed; retain this failure evidence")
 

@@ -59,7 +59,7 @@ def run_case(args, project, entry, destination):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 timeout=timeout,
-                stdin=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL, encoding="utf-8",
             )
             return result.returncode, result.stdout, result.stderr
         except subprocess.TimeoutExpired:
@@ -67,8 +67,8 @@ def run_case(args, project, entry, destination):
 
     try:
         code, out, err = command([args.jaic, entry, "-deps"], args.check_timeout)
-        (destination / "dependencies.stderr").write_text(err)
-        (destination / "dependencies.stdout").write_text(out)
+        (destination / "dependencies.stderr").write_text(err, encoding="utf-8")
+        (destination / "dependencies.stdout").write_text(out, encoding="utf-8")
         files, external = set(), set()
         for line in out.splitlines():
             path = Path(line.strip())
@@ -88,7 +88,7 @@ def run_case(args, project, entry, destination):
             "files": sorted(files),
             "external_files": sorted(external),
         }
-        (destination / "graph.json").write_text(json.dumps(graph, indent=2))
+        (destination / "graph.json").write_text(json.dumps(graph, indent=2), encoding="utf-8")
         if code != 0 or not files:
             return {
                 "project": str(project),
@@ -98,7 +98,7 @@ def run_case(args, project, entry, destination):
                 "files": len(files),
             }
         inputs = scratch / "inputs.json"
-        inputs.write_text(json.dumps(sorted(files)))
+        inputs.write_text(json.dumps(sorted(files)), encoding="utf-8")
         result = {
             "project": str(project),
             "entry": str(entry),
@@ -130,14 +130,14 @@ def run_case(args, project, entry, destination):
                 argv += ["--observation-details", details]
             started = time.monotonic()
             code, out, err = command(argv, args.timeout)
-            (destination / f"order-{seed}.stdout").write_text(out)
-            (destination / f"order-{seed}.stderr").write_text(err)
+            (destination / f"order-{seed}.stdout").write_text(out, encoding="utf-8")
+            (destination / f"order-{seed}.stderr").write_text(err, encoding="utf-8")
             if details.exists():
                 shutil.copyfile(details, destination / details.name)
             if progress.exists():
                 shutil.copyfile(progress, destination / f"order-{seed}.jsonl")
             records = (
-                [json.loads(line) for line in progress.read_text().splitlines()]
+                [json.loads(line) for line in progress.read_text(encoding="utf-8").splitlines()]
                 if progress.exists()
                 else []
             )
@@ -193,7 +193,7 @@ def run_case(args, project, entry, destination):
                 pass
             result["orders"].append(summary)
             print(json.dumps({"entry": str(entry), **summary}), flush=True)
-            (destination / "summary.json").write_text(json.dumps(result, indent=2))
+            (destination / "summary.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
         if (
             any(
                 order["exit"] != 0 or order["final"] != len(files)
@@ -283,7 +283,7 @@ def main():
     for index, (project, entry) in enumerate(cases):
         result = run_case(args, project, entry, args.out / f"case-{index:04}")
         results.append(result)
-        (args.out / "summary.json").write_text(json.dumps(results, indent=2))
+        (args.out / "summary.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
         print(json.dumps(result), flush=True)
     return int(any(r["status"] != "checked" for r in results))
 

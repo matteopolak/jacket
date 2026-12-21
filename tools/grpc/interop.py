@@ -38,7 +38,7 @@ def await_port(process, path, timeout):
         if time.monotonic() >= deadline:
             raise TimeoutError("server did not publish its ready port")
         time.sleep(.02)
-    return path.read_text().strip()
+    return path.read_text(encoding="utf-8").strip()
 
 
 def stop(process):
@@ -54,7 +54,7 @@ def stop(process):
 
 def peer_metadata(peer, jaic):
     """Return reproducible peer identity without raw build, path or host context."""
-    versions = subprocess.check_output([str(peer), "-c", "import sys,json,importlib.metadata as m; print(json.dumps({'python':sys.version,'grpcio':m.version('grpcio'),'grpcio-tools':m.version('grpcio-tools'),'protobuf':m.version('protobuf')}))"], text=True)
+    versions = subprocess.check_output([str(peer), "-c", "import sys,json,importlib.metadata as m; print(json.dumps({'python':sys.version,'grpcio':m.version('grpcio'),'grpcio-tools':m.version('grpcio-tools'),'protobuf':m.version('protobuf')}))"], text=True, encoding="utf-8")
     identity = json.loads(versions)
     metadata = {name: identity[name] for name in ("python", "grpcio", "grpcio-tools", "protobuf")}
     for name, version in {"grpcio": "1.78.0", "grpcio-tools": "1.78.0", "protobuf": "6.33.5"}.items():
@@ -63,13 +63,13 @@ def peer_metadata(peer, jaic):
     expected_python = load_pins()["python_grpc"]
     if metadata["python"].split()[0] != expected_python:
         raise RuntimeError(f"interop peer requires pinned Python {expected_python}")
-    protoc = subprocess.check_output([str(peer), "-m", "grpc_tools.protoc", "--version"], text=True).strip()
+    protoc = subprocess.check_output([str(peer), "-m", "grpc_tools.protoc", "--version"], text=True, encoding="utf-8").strip()
     if protoc != "libprotoc 31.1":
         raise RuntimeError(f"bundled protoc must be 31.1, found {protoc}")
     metadata["python"] = metadata["python"].split()[0]
     metadata["protoc"] = protoc
-    metadata["source_head"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    metadata["working_tree_clean"] = not subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip()
+    metadata["source_head"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, encoding="utf-8").strip()
+    metadata["working_tree_clean"] = not subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True, encoding="utf-8").strip()
     metadata.update(platform={"os": platform.system(), "architecture": platform.machine()}, compiler_sha256=hashlib.sha256(jaic.read_bytes()).hexdigest(),
                     schema_sha256=hashlib.sha256((FIXTURES / "echo.proto").read_bytes()).hexdigest(), transport="TLS, ALPN h2 required")
     return metadata
@@ -85,7 +85,7 @@ def matrix(args):
     env = dict(os.environ, JAIC_STDLIB=str(ROOT / "stdlib"))
     env["PYTHONPATH"] = str(output) + os.pathsep + env.get("PYTHONPATH", "")
     metadata = peer_metadata(peer, jaic)
-    with (output / "setup.log").open("w") as log:
+    with (output / "setup.log").open("w", encoding="utf-8") as log:
         run([peer, "-m", "grpc_tools.protoc", "--version"], log, env)
         run([peer, "-m", "grpc_tools.protoc", f"--proto_path={FIXTURES}", f"--python_out={output}", FIXTURES / "echo.proto"], log, env)
     results = []
@@ -95,7 +95,7 @@ def matrix(args):
         suffix = ".exe" if sys.platform == "win32" else ""
         client = output / (prefix + "client" + suffix)
         server = output / (prefix + "server" + suffix)
-        with (output / (prefix + "compile.log")).open("w") as log:
+        with (output / (prefix + "compile.log")).open("w", encoding="utf-8") as log:
             for name, executable in (("client", client), ("server", server)):
                 run([jaic, FIXTURES / (prefix + name + ".jai"), "-exe", executable], log, env)
         for direction in ("jai-client", "jai-server"):
@@ -103,13 +103,13 @@ def matrix(args):
             port_file.unlink(missing_ok=True)
             server_command = ([peer, ROOT / "tools/grpc/peer.py", "server", *options, "--cert", CERTS / "server.pem", "--key", CERTS / "server.key", "--port-file", port_file]
                               if direction == "jai-client" else [server, port_file])
-            with (output / (prefix + direction + "-server.log")).open("w") as server_log:
+            with (output / (prefix + direction + "-server.log")).open("w", encoding="utf-8") as server_log:
                 process = subprocess.Popen(list(map(str, server_command)), cwd=ROOT, env=env, stdout=server_log, stderr=subprocess.STDOUT)
                 try:
                     address = await_port(process, port_file, args.timeout)
                     command = ([client, "https://127.0.0.1:" + address] if direction == "jai-client" else
                                [peer, ROOT / "tools/grpc/peer.py", "client", *options, "--ca", CERTS / "ca.pem", "--target", address])
-                    with (output / (prefix + direction + ".log")).open("w") as log:
+                    with (output / (prefix + direction + ".log")).open("w", encoding="utf-8") as log:
                         run(command, log, env, args.timeout)
                     results.append({"generated": typed, "direction": direction, "modes": ["unary", "server-streaming", "client-streaming", "bidi"], "deadline_cancel": True, "unary_metadata_errors": True, "passed": True})
                     print(prefix + direction + ": all four modes passed", flush=True)
@@ -125,9 +125,9 @@ def run_report(args):
     try:
         report = {**matrix(args), "passed": True}
     except Exception as error:
-        (output / "result.json").write_text(json.dumps({"passed": False, "failure_kind": type(error).__name__}, indent=2) + "\n")
+        (output / "result.json").write_text(json.dumps({"passed": False, "failure_kind": type(error).__name__}, indent=2) + "\n", encoding="utf-8")
         raise
-    (output / "result.json").write_text(json.dumps(report, indent=2) + "\n")
+    (output / "result.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 def main():

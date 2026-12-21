@@ -31,7 +31,7 @@ if not SOURCES:
         "JACKET_SOURCES must name the sources folder (it holds repos/, claims/ and inventory/)"
     )
 CLAIMS = os.path.join(SOURCES, "claims")
-CORPUS = json.load(open(sys.argv[1]))
+CORPUS = json.load(open(sys.argv[1], encoding="utf-8"))
 OUT = sys.argv[2]
 # Owners of issues and pull requests on the project (docs/sources/excluded-owners.tsv, tools/sources/exclusions.py).
 EXCLUDED_OWNERS = set(load_owners())

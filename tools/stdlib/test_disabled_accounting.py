@@ -51,7 +51,7 @@ class DisabledAccounting(unittest.TestCase):
                 self.assertEqual(runtime.main(), 0)
             run.assert_not_called()
             command.assert_not_called()
-            data = json.loads(report.read_text())
+            data = json.loads(report.read_text(encoding="utf-8"))
             self.assertEqual(
                 data["counts"]["interp"],
                 {

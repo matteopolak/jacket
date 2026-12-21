@@ -44,7 +44,7 @@ class Section:
 
 def load_map(path: Path = MAP_PATH) -> list[Section]:
     """The sections in matching order. Ids must be unique and orders too."""
-    raw = tomllib.loads(path.read_text())["section"]
+    raw = tomllib.loads(path.read_text(encoding="utf-8"))["section"]
     sections = [
         Section(
             id=row["id"],
@@ -71,7 +71,7 @@ def outline(sections: list[Section]) -> list[Section]:
 @lru_cache(maxsize=None)
 def rejected_ids(path: Path = REJECTED_PATH) -> frozenset[str]:
     """Ids of claims whose code was garbled in transcription, from `rejected_claims.json` (see `grammar.py`)."""
-    return frozenset(json.loads(path.read_text())) if path.exists() else frozenset()
+    return frozenset(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else frozenset()
 
 
 @lru_cache(maxsize=None)
@@ -82,7 +82,7 @@ def library_names(root: Path = STDLIB_ROOT) -> frozenset[str]:
     for path in root.glob("*/**/*.jai"):
         if path.parts[len(root.parts)] in ("Compiler", "prelude"):
             continue
-        names.update(LIBRARY_DECLARATION.findall(path.read_text(errors="ignore")))
+        names.update(LIBRARY_DECLARATION.findall(path.read_text(errors="ignore", encoding="utf-8")))
     return frozenset(names - LANGUAGE_NAMES)
 
 

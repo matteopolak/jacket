@@ -319,7 +319,7 @@ class NativeArchiveTransportTests(unittest.TestCase):
                 (result / "include/api.h").read_bytes(), files["sdk/include/api.h"]
             )
             self.assertEqual(
-                (result / ".sha256").read_text(), source["archive"]["sha256"]
+                (result / ".sha256").read_text(encoding="utf-8"), source["archive"]["sha256"]
             )
             # Directory-level relocation avoids splitting metadata companions
             # from their files while the extraction directory is enumerated.

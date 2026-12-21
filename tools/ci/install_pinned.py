@@ -185,7 +185,7 @@ def extract(
 
 def rust_channel(root: Path) -> str:
     match = re.search(
-        r'^channel *= *"(.*)"', (root / "rust-toolchain.toml").read_text(), re.M
+        r'^channel *= *"(.*)"', (root / "rust-toolchain.toml").read_text(encoding="utf-8"), re.M
     )
     if not match:
         sys.exit("no channel in rust-toolchain.toml")
@@ -228,14 +228,14 @@ def install_llvm_release(manifest: dict, archive: str) -> None:
     )
     print(
         subprocess.run(
-            [str(config), "--version"], check=True, capture_output=True, text=True
+            [str(config), "--version"], check=True, capture_output=True, text=True, encoding="utf-8"
         ).stdout.strip()
     )
     libs = subprocess.run(
         [str(config), "--link-static", "--system-libs"],
         check=True,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
     print("system libraries:", libs.stdout.strip())
 
@@ -263,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
         channel = manifest["rust_nightly"] if args.nightly else None
         install_rust(ROOT, args.component, args.target, channel)
         if args.activate:
-            with open(os.environ["GITHUB_ENV"], "a") as env_file:
+            with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
                 env_file.write(f"RUSTUP_TOOLCHAIN={channel}\n")
     else:
         install_llvm_release(manifest, args.archive)

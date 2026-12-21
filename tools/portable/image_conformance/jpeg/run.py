@@ -32,7 +32,7 @@ POLICY = {
 
 def save(path, value):
     temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(json.dumps(value, indent=2) + "\n")
+    temporary.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
     temporary.replace(path)
 
 
@@ -158,7 +158,7 @@ def pixel_compare(actual, reference, reference_header, decoded):
 def review_map(path, cases):
     if path is None:
         return {}
-    content = json.loads(path.read_text())
+    content = json.loads(path.read_text(encoding="utf-8"))
     if not content.get("reviewed_by") or not content.get("review_receipt"):
         raise ValueError("dispositions require reviewed_by and review_receipt")
     known = {c["id"]: c for c in cases}
@@ -492,7 +492,7 @@ def initial_receipt(args, head, modes):
         "policy": POLICY,
         "modes": modes,
         "source_status": subprocess.check_output(
-            ["git", "-C", str(args.repo), "status", "--porcelain"], text=True
+            ["git", "-C", str(args.repo), "status", "--porcelain"], text=True, encoding="utf-8"
         ),
         "image_source_hashes": {
             str(p.relative_to(args.repo)): digest(p)
@@ -743,14 +743,14 @@ def main():
     modes = args.modes.split(",")
     if len(modes) != len(set(modes)) or any(mode not in MODES for mode in modes):
         raise SystemExit("Invalid/duplicate mode; use native-asan,native-o2,wasi-o2.")
-    manifest = json.loads(args.manifest.read_text())
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     cases = manifest_cases(manifest)
     errors = check_corpus(manifest, args.corpus, digest)
     if errors:
         raise SystemExit("Corpus integrity failure:\n" + "\n".join(errors))
     dispositions = review_map(args.reviewed_dispositions, cases)
     head = subprocess.check_output(
-        ["git", "-C", str(args.repo), "rev-parse", "HEAD"], text=True
+        ["git", "-C", str(args.repo), "rev-parse", "HEAD"], text=True, encoding="utf-8"
     ).strip()
     if args.expected_source and head != args.expected_source:
         raise SystemExit("Source HEAD does not match reviewed receipt.")

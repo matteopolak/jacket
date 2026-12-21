@@ -127,7 +127,7 @@ def archive_fixtures():
     (ARCHIVE_OUT / "bad-name.a").write_bytes(magic + member("/0", b"abc"))
     (ARCHIVE_OUT / "unsupported64.a").write_bytes(magic + member("/SYM64/", b""))
     source = ARCHIVE_OUT / "original.c"
-    source.write_text("int portable_archive_answer(void) { return 42; }\n")
+    source.write_text("int portable_archive_answer(void) { return 42; }\n", encoding="utf-8")
     compiler = llvm.require("clang")
     # GNU ar does not index objects of a foreign architecture (such as ARM64 COFF); llvm-ar does.
     archive_tool = llvm.require("llvm-ar")
@@ -327,7 +327,7 @@ def clipboard(output):
         shared_sha256=sha256_file(shared),
     )
     (output / "portable-clipboard-build.json").write_text(
-        json.dumps(manifest, indent=2) + "\n"
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
 
 
@@ -436,7 +436,7 @@ def runtime(target, output_dir):
         "native_execution": False,
     }
     (plan["archive"].parent / "portable-crash-build.json").write_text(
-        json.dumps(receipt, indent=2) + "\n"
+        json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
     )
     print("Built matching private crash static/shared libraries from source:", target)
 

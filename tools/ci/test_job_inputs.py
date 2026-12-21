@@ -81,7 +81,7 @@ class Fake(unittest.TestCase):
         for name, text in FILES.items():
             path = Path(self.tmp.name) / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")
         self.repo = ji.Repo(self.tmp.name, files=list(FILES))
 
     def inputs(self, job="build", **kw):
@@ -111,11 +111,11 @@ class CheckoutInputs(Fake):
     def test_checkout_inside_nested_yaml_composites_and_cycles(self):
         root = Path(self.tmp.name)
         (root / ".github/actions/setup/action.yml").write_text(
-            "runs:\n  using: composite\n  steps:\n    - uses: ./.github/actions/inner\n"
+            "runs:\n  using: composite\n  steps:\n    - uses: ./.github/actions/inner\n", encoding="utf-8"
         )
-        (root / ".github/actions/inner/action.yml").write_text("")
+        (root / ".github/actions/inner/action.yml").write_text("", encoding="utf-8")
         (root / ".github/actions/inner/action.yaml").write_text(
-            "runs:\n  using: composite\n  steps:\n    - uses: actions/checkout@pinned\n    - uses: ./.github/actions/setup\n"
+            "runs:\n  using: composite\n  steps:\n    - uses: actions/checkout@pinned\n    - uses: ./.github/actions/setup\n", encoding="utf-8"
         )
         self.assertLessEqual(
             self.ATTRIBUTES, self.checkout_inputs("- uses: ./.github/actions/setup\n")
@@ -145,7 +145,7 @@ class CheckoutInputs(Fake):
     def test_script_only_composite_cannot_invent_checkout(self):
         root = Path(self.tmp.name)
         (root / ".github/actions/setup/action.yml").write_text(
-            "runs:\n  using: composite\n  steps:\n    - run: |\n        uses: actions/checkout@pinned\n"
+            "runs:\n  using: composite\n  steps:\n    - run: |\n        uses: actions/checkout@pinned\n", encoding="utf-8"
         )
         self.assertTrue(
             self.ATTRIBUTES.isdisjoint(
@@ -221,7 +221,7 @@ class ScriptClosure(Fake):
             "tools/adapter.jai": 'main :: () {}',
         }
         for name, text in added.items():
-            (Path(self.tmp.name) / name).write_text(text)
+            (Path(self.tmp.name) / name).write_text(text, encoding="utf-8")
         self.repo = ji.Repo(self.tmp.name, files=list(set(FILES) | set(added)))
         got = self.inputs()
         for name in ("tools/pin.json", "tools/LICENSE-fixture", "tools/adapter.jai"):
@@ -237,7 +237,7 @@ class ScriptClosure(Fake):
             "        raise SystemExit(f\"see tools/lib/util.py for {ok}\")\n"
             "    print(\"wrote tools/data.json\")\n"
         )
-        (Path(self.tmp.name) / "tools/build.py").write_text(text)
+        (Path(self.tmp.name) / "tools/build.py").write_text(text, encoding="utf-8")
         got = self.inputs()
         for path in ("tools/helper.py", "tools/lib/util.py", "tools/data.json"):
             self.assertNotIn(path, got)
@@ -246,7 +246,7 @@ class ScriptClosure(Fake):
         files = dict(FILES) | {
             "tools/build.py": 'from pathlib import Path\nX = Path(__file__) / "tools" / "data.json"\n'
         }
-        (Path(self.tmp.name) / "tools/build.py").write_text(files["tools/build.py"])
+        (Path(self.tmp.name) / "tools/build.py").write_text(files["tools/build.py"], encoding="utf-8")
         self.assertIn("tools/data.json", self.inputs())
 
 
@@ -260,7 +260,7 @@ class StdlibClosure(Fake):
 
     def test_a_new_import_needs_no_edit(self):
         (Path(self.tmp.name) / "stdlib/Mod/module.jai").write_text(
-            '#import "Unrelated";\n'
+            '#import "Unrelated";\n', encoding="utf-8"
         )
         self.repo = ji.Repo(self.tmp.name, files=list(FILES))
         self.assertIn("stdlib/Unrelated/module.jai", self.inputs())
@@ -308,11 +308,11 @@ class Crates(Fake):
 
 class RealWorkflow(unittest.TestCase):
     def test_the_crate_table_covers_every_cargo_p(self):
-        text = (ji.ROOT / ji.WORKFLOW).read_text()
+        text = (ji.ROOT / ji.WORKFLOW).read_text(encoding="utf-8")
         self.assertEqual(ji.drift(text, only=ji.GATED), [])
 
     def test_gated_jobs_exist_and_need_no_table_row_without_cargo(self):
-        jobs = ji.jobs_of((ji.ROOT / ji.WORKFLOW).read_text())
+        jobs = ji.jobs_of((ji.ROOT / ji.WORKFLOW).read_text(encoding="utf-8"))
         self.assertLessEqual(ji.GATED, set(jobs))
         self.assertLessEqual(set(ji.CRATES), set(jobs))
 

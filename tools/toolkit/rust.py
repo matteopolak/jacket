@@ -25,7 +25,7 @@ __all__ = ["cargo_fmt_command", "nightly", "nightly_env", "rustfmt_command"]
 
 def nightly() -> str:
     """The pinned nightly of `.github/pins.json`."""
-    return json.loads((ROOT / ".github" / "pins.json").read_text())["rust_nightly"]
+    return json.loads((ROOT / ".github" / "pins.json").read_text(encoding="utf-8"))["rust_nightly"]
 
 
 def nightly_env(env: Mapping[str, str] | None = None) -> dict[str, str]:

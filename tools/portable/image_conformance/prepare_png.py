@@ -8,7 +8,7 @@ import sys
 from PIL import Image
 
 root = Path(sys.argv[1]).resolve()
-manifest = json.loads((root / "source-manifest.json").read_text())
+manifest = json.loads((root / "source-manifest.json").read_text(encoding="utf-8"))
 cases = manifest["png_cases"]
 inputs, expected_dir = root / "inputs", root / "expected"
 inputs.mkdir(exist_ok=True)
@@ -43,7 +43,7 @@ for case in cases:
     digest = hashlib.sha256(rgba).hexdigest()
     assert digest == case["expected_sha256"], (name, "independent expected pixels changed", digest)
     (expected_dir / (name + ".rgba")).write_bytes(rgba)
-(root / "png-cases.json").write_text(json.dumps(cases, indent=2) + "\n")
+(root / "png-cases.json").write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8")
 (root / "cases.jai").write_text(
     "Case :: struct { name: string; valid: bool; width: s32; height: s32; }\nCASES :: Case.[\n"
     + "".join(
@@ -55,6 +55,6 @@ for case in cases:
         + "},\n"
         for c in cases
     )
-    + "];\n"
+    + "];\n", encoding="utf-8"
 )
 print(f"Prepared complete PngSuite: {len(cases)} cases")

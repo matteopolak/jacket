@@ -33,9 +33,9 @@ main :: () {
 
 def program(text: str, name="main.jai", **files) -> meta.Program:
     root = Path(tempfile.mkdtemp(prefix="metamorph-test-"))
-    (root / name).write_text(text)
+    (root / name).write_text(text, encoding="utf-8")
     for rel, body in files.items():
-        (root / rel).write_text(body)
+        (root / rel).write_text(body, encoding="utf-8")
     return meta.Program(root, name)
 
 

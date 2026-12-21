@@ -41,7 +41,7 @@ for name, macro, definition, header in (
     unit = output / f"{name}-windows.c"
     unit.write_text(
         f"#define {macro}\n#define {definition} __declspec(dllexport)\n"
-        f'#include "{header}"\n'
+        f'#include "{header}"\n', encoding="utf-8"
     )
     subprocess.run(
         [

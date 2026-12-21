@@ -160,7 +160,7 @@ def expected_canvases(width, height, global_palette, frames):
 def write(name, text):
     target = output_dir("image-conformance")
     target.mkdir(parents=True, exist_ok=True)
-    (target / name).write_text(text, newline="\n")
+    (target / name).write_text(text, newline="\n", encoding="utf-8")
 
 
 def jai_string(data):

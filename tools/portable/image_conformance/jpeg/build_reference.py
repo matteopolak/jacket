@@ -52,7 +52,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    pin = json.loads((HERE / "manifest.json").read_text())["reference_build"]
+    pin = json.loads((HERE / "manifest.json").read_text(encoding="utf-8"))["reference_build"]
     pin["revision"] = pin_of("libjpeg-turbo").commit
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -63,7 +63,7 @@ def main():
     source = extract_source(archive, output / "source")
     if (
         "set(VERSION " + pin["version"] + ")"
-        not in (source / "CMakeLists.txt").read_text()
+        not in (source / "CMakeLists.txt").read_text(encoding="utf-8")
     ):
         raise ValueError("reference version differs from manifest")
     parallel = int(
@@ -108,7 +108,7 @@ def main():
         "commands_completed": 0,
     }
     try:
-        with (output / "build.log").open("w") as log:
+        with (output / "build.log").open("w", encoding="utf-8") as log:
             for command in commands:
                 subprocess.run(
                     list(map(str, command)),
@@ -126,7 +126,7 @@ def main():
         }
         receipt["passed"] = True
     finally:
-        (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(
         json.dumps(
             {"version": pin["version"], "revision": pin["revision"], "passed": True}

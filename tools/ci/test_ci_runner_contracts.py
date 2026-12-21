@@ -17,7 +17,7 @@ SCRATCH = (
 
 class RunnerContracts(unittest.TestCase):
     def test_windows_jobs_stop_checks_when_the_build_fails(self):
-        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         for job, next_job in (
             ("windows-native", "windows-stdlib"),
             ("windows-stdlib", "windows-smoke"),
@@ -32,11 +32,11 @@ class RunnerContracts(unittest.TestCase):
 
     def test_wgpu_native_is_fetched_only_by_the_native_libs_cache_action(self):
         # Every job that runs WebGPU or UI tests gets it from the action; a job's own fetch would drift from it.
-        action = (ROOT / ".github/actions/native-libs-cache/action.yml").read_text()
+        action = (ROOT / ".github/actions/native-libs-cache/action.yml").read_text(encoding="utf-8")
         self.assertIn("tools/bindings/fetch_wgpu_native.py", action)
         for workflow in sorted((ROOT / ".github/workflows").glob("*.yml")):
             with self.subTest(workflow=workflow.name):
-                self.assertNotIn("fetch_wgpu_native", workflow.read_text())
+                self.assertNotIn("fetch_wgpu_native", workflow.read_text(encoding="utf-8"))
 
     def test_workflows_that_run_rust_tests_have_no_check_time_limit(self):
         # The language server's and linter's checks stop after 10 s of wall clock by default;
@@ -44,7 +44,7 @@ class RunnerContracts(unittest.TestCase):
         # Rust tests check programs turns the limit off, as ci.yml does.
         runs_tests = re.compile(r"cargo (?:\S+ )*(?:test|nextest|llvm-cov|mutants)\b")
         for workflow in sorted((ROOT / ".github/workflows").glob("*.yml")):
-            text = workflow.read_text()
+            text = workflow.read_text(encoding="utf-8")
             if not runs_tests.search(text):
                 continue
             head = text.split("\njobs:\n", 1)[0]
@@ -54,7 +54,7 @@ class RunnerContracts(unittest.TestCase):
     def test_native_provider_refuses_existing_output_without_building_or_deleting(self):
         with tempfile.TemporaryDirectory(dir=SCRATCH) as directory:
             marker = Path(directory) / "preserved-receipt"
-            marker.write_text("prior result")
+            marker.write_text("prior result", encoding="utf-8")
             result = subprocess.run(
                 [
                     sys.executable,
@@ -64,11 +64,11 @@ class RunnerContracts(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
-                timeout=5,
+                timeout=5, encoding="utf-8",
             )
             self.assertEqual(result.returncode, 2)
             self.assertIn("must be fresh", result.stderr)
-            self.assertEqual(marker.read_text(), "prior result")
+            self.assertEqual(marker.read_text(encoding="utf-8"), "prior result")
 
     def test_ci_builds_only_the_verified_profile_cohort_with_real_callbacks(self):
         from native_libs import build_ci_native_bindings

@@ -203,7 +203,7 @@ def measure(jaic: Path, scratch: Path, workload, instructions: bool):
         sandbox = Sandbox(reads=[jaic.parent, Path(env["JAIC_STDLIB"])], writes=[scratch])
         env = {**sandbox_environment(scratch / "sandbox"), "JAIC_STDLIB": env["JAIC_STDLIB"]}
         wrap = sandbox.wrap
-    run = subprocess.run(wrap(command), cwd=directory, capture_output=True, text=True, env=env, timeout=600)
+    run = subprocess.run(wrap(command), cwd=directory, capture_output=True, text=True, env=env, timeout=600, encoding="utf-8")
     if run.returncode:
         raise Failed(f"{' '.join(command)} in {directory} failed ({run.returncode}):\n{run.stderr[-2000:]}")
     counts = parse_allocations(run.stderr)
@@ -213,7 +213,7 @@ def measure(jaic: Path, scratch: Path, workload, instructions: bool):
     if instructions:
         valgrind = subprocess.run(
             wrap(["valgrind", "--tool=cachegrind", "--cache-sim=no", "--cachegrind-out-file=/dev/null", *command]),
-            cwd=directory, capture_output=True, text=True, env=env, timeout=3600,
+            cwd=directory, capture_output=True, text=True, env=env, timeout=3600, encoding="utf-8",
         )
         found = parse_instructions(valgrind.stderr)
         if valgrind.returncode or found is None:

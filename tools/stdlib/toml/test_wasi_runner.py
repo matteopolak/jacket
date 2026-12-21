@@ -13,7 +13,7 @@ class WasiReceiptTests(unittest.TestCase):
             root = Path(directory)
             report = root / 'previous.json'
             old = '{"pass": true, "compiler_sha256": "previous"}\n'
-            report.write_text(old)
+            report.write_text(old, encoding="utf-8")
             (root / 'jaic').write_bytes(b'new compiler')
             (root / 'cache').mkdir()
             (root / 'cache/adapter.wasm').write_bytes(b'new wasm')
@@ -23,7 +23,7 @@ class WasiReceiptTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'report already exists'):
                     run_wasi.main()
             run.assert_not_called()
-            self.assertEqual(report.read_text(), old)
+            self.assertEqual(report.read_text(encoding="utf-8"), old)
 
 
 if __name__ == '__main__':

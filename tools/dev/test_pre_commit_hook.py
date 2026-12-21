@@ -14,7 +14,7 @@ class MissingDevScript(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             hook = repo / "pre-commit"
             shutil.copy(ROOT / ".githooks/pre-commit", hook)
-            done = subprocess.run(["sh", str(hook)], cwd=repo, capture_output=True, text=True)
+            done = subprocess.run(["sh", str(hook)], cwd=repo, capture_output=True, text=True, encoding="utf-8")
             self.assertNotEqual(done.returncode, 0)
             self.assertIn("tools/dev/dev.py is missing", done.stderr)
 

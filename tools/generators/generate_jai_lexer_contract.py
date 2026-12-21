@@ -75,7 +75,7 @@ def punctuation():
     """(spelling, Token_Type name) of every named punctuation token, longest first within a first byte."""
     entries = []
     unmapped = set(PUNCT_NAMES)
-    for text, variant in re.findall(r'\("([^"]+)",\s*P::(\w+)\)', PUNCT_SOURCE.read_text()):
+    for text, variant in re.findall(r'\("([^"]+)",\s*P::(\w+)\)', PUNCT_SOURCE.read_text(encoding="utf-8")):
         if len(text) == 1:
             continue
         unmapped.discard(variant)
@@ -91,7 +91,7 @@ def punctuation():
 def keywords():
     """The reserved words that become `KEYWORD_*` token types, in table order."""
     pattern = r'name: "(\w+)",\s*class: WordClass::(\w+),\s*reserved: true'
-    return [name for name, word_class in re.findall(pattern, LEXICON_SOURCE.read_text()) if word_class != "Intrinsic"]
+    return [name for name, word_class in re.findall(pattern, LEXICON_SOURCE.read_text(encoding="utf-8")) if word_class != "Intrinsic"]
 
 
 def enum_members(puncts, words):

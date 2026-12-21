@@ -28,7 +28,7 @@ def main():
     emitter = driven("bindings-cpp-wrappers.jai")
     native = driven("bindings-cpp-wrappers-native.cpp")
     consumer = work / "roundtrip.jai"
-    consumer.write_text(driven("bindings-cpp-wrappers-roundtrip.jai").read_text())
+    consumer.write_text(driven("bindings-cpp-wrappers-roundtrip.jai").read_text(encoding="utf-8"), encoding="utf-8")
     generated = [work / "developer-tools-cpp-wrappers-shapes.jai", work / "developer-tools-cpp-wrappers-sdk.jai"]
 
     for mode in ["interp", "2"]:

@@ -123,7 +123,7 @@ class RustSources(unittest.TestCase):
                 (caller, "fn run() { jaic::check_bytes(&[]); }\n"),
             ):
                 path.parent.mkdir(parents=True)
-                path.write_text(text)
+                path.write_text(text, encoding="utf-8")
 
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(["git", "add", "-A"], cwd=root, check=True)

@@ -676,10 +676,10 @@ def main() -> int:
     args = ap.parse_args()
     text, rev, digest = load_yml(args.yml)
     spec = Spec(parse_yaml(text))
-    OUT_JAI_WASM.write_text(gen_jai_wasm(spec, rev))
-    OUT_JS.write_text(gen_js(spec, rev, digest))
+    OUT_JAI_WASM.write_text(gen_jai_wasm(spec, rev), encoding="utf-8")
+    OUT_JS.write_text(gen_js(spec, rev, digest), encoding="utf-8")
     for p in (OUT_JAI_WASM, OUT_JS):
-        print(f"wrote {p.relative_to(ROOT)} ({len(p.read_text().splitlines())} lines)")
+        print(f"wrote {p.relative_to(ROOT)} ({len(p.read_text(encoding="utf-8").splitlines())} lines)")
     return 0
 
 

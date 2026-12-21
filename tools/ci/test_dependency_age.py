@@ -145,9 +145,9 @@ class AgePolicyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "c.json"
             self.assertEqual(load_cache(path), {})
-            path.write_text("not json")
+            path.write_text("not json", encoding="utf-8")
             self.assertEqual(load_cache(path), {})
-            path.write_text("[1]")
+            path.write_text("[1]", encoding="utf-8")
             self.assertEqual(load_cache(path), {})
 
 

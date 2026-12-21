@@ -31,7 +31,7 @@ class AptConfiguration(unittest.TestCase):
             env={
                 **{k: v for k, v in os.environ.items() if k != "JAI_APT_ARCHIVES"},
                 "JAI_APT_MIRRORS": "/nonexistent/apt-mirrors.txt",
-            },
+            }, encoding="utf-8",
         )
 
     def configure(self, root):
@@ -43,10 +43,10 @@ class AptConfiguration(unittest.TestCase):
             original = root / "sources.list.d"
             original.mkdir()
             ubuntu = "Types: deb\nURIs: http://archive.ubuntu.com/ubuntu\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n"
-            (original / "ubuntu.sources").write_text(ubuntu)
+            (original / "ubuntu.sources").write_text(ubuntu, encoding="utf-8")
             vendor = original / "microsoft-prod.list"
             vendor.write_text(
-                "deb https://packages.microsoft.com/ubuntu/24.04/prod noble main\n"
+                "deb https://packages.microsoft.com/ubuntu/24.04/prod noble main\n", encoding="utf-8"
             )
             result = self.configure(root)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -54,10 +54,10 @@ class AptConfiguration(unittest.TestCase):
             self.assertEqual(
                 sorted(p.name for p in parts.iterdir()), ["ubuntu.sources"]
             )
-            self.assertEqual((parts / "ubuntu.sources").read_text(), ubuntu)
+            self.assertEqual((parts / "ubuntu.sources").read_text(encoding="utf-8"), ubuntu)
             llvm = parts / "jai-ci-llvm.list"
             llvm.write_text(
-                "deb [signed-by=/usr/share/keyrings/jai-ci-llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main\n"
+                "deb [signed-by=/usr/share/keyrings/jai-ci-llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main\n", encoding="utf-8"
             )
             result = self.configure(root)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -68,21 +68,21 @@ class AptConfiguration(unittest.TestCase):
                 sorted(p.name for p in parts.iterdir()),
                 ["jai-ci-llvm.list", "ubuntu.sources"],
             )
-            config = (root / "apt.conf.d/80jai-ci-network").read_text()
+            config = (root / "apt.conf.d/80jai-ci-network").read_text(encoding="utf-8")
             self.assertIn(f'Dir::Etc::sourceparts "{parts}";', config)
             self.assertIn('Dir::Etc::sourcelist "/dev/null";', config)
             self.assertIn('APT::Update::Error-Mode "any";', config)
-            self.assertIn("signed-by=", llvm.read_text())
+            self.assertIn("signed-by=", llvm.read_text(encoding="utf-8"))
 
     def test_legacy_ubuntu_source_list(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source = "deb http://archive.ubuntu.com/ubuntu jammy main\n"
-            (root / "sources.list").write_text(source)
+            (root / "sources.list").write_text(source, encoding="utf-8")
             result = self.configure(root)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(
-                (root / "jai-ci-sources.list.d/ubuntu.list").read_text(), source
+                (root / "jai-ci-sources.list.d/ubuntu.list").read_text(encoding="utf-8"), source
             )
 
     def configure_with(self, root, env):
@@ -107,7 +107,7 @@ class AptConfiguration(unittest.TestCase):
                 },
                 "JAI_APT_MIRRORS": "/nonexistent/apt-mirrors.txt",
                 **env,
-            },
+            }, encoding="utf-8",
         )
 
     def test_a_proxy_in_the_environment_reaches_apt(self):
@@ -115,22 +115,22 @@ class AptConfiguration(unittest.TestCase):
         # configuration.
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "sources.list").write_text("deb http://archive.ubuntu.com/ubuntu noble main\n")
+            (root / "sources.list").write_text("deb http://archive.ubuntu.com/ubuntu noble main\n", encoding="utf-8")
             result = self.configure_with(
                 root, {"https_proxy": "http://proxy.test:3128", "HTTP_PROXY": "http://plain.test:8080"}
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            config = (root / "apt.conf.d/80jai-ci-network").read_text()
+            config = (root / "apt.conf.d/80jai-ci-network").read_text(encoding="utf-8")
             self.assertIn('Acquire::https::Proxy "http://proxy.test:3128";', config)
             self.assertIn('Acquire::http::Proxy "http://plain.test:8080";', config)
 
     def test_no_proxy_in_the_environment_writes_none(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "sources.list").write_text("deb http://archive.ubuntu.com/ubuntu noble main\n")
+            (root / "sources.list").write_text("deb http://archive.ubuntu.com/ubuntu noble main\n", encoding="utf-8")
             result = self.configure_with(root, {})
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertNotIn("Proxy", (root / "apt.conf.d/80jai-ci-network").read_text())
+            self.assertNotIn("Proxy", (root / "apt.conf.d/80jai-ci-network").read_text(encoding="utf-8"))
 
     def test_missing_base_sources_fail_before_replacing_configuration(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -158,7 +158,7 @@ apt_get update""")
             mirrors.write_text(
                 "http://us-east-2.ec2.archive.ubuntu.com/ubuntu/\tpriority:1\n"
                 "http://archive.ubuntu.com/ubuntu/\tpriority:2\n"
-                "http://security.ubuntu.com/ubuntu/\tpriority:3\n"
+                "http://security.ubuntu.com/ubuntu/\tpriority:3\n", encoding="utf-8"
             )
             result = self.run_bash(
                 """source "$1"
@@ -173,7 +173,7 @@ apt_get update""",
             self.assertNotEqual(result.returncode, 0)
             # Each failed attempt drops the mirror it used; the last one is kept.
             self.assertEqual(
-                mirrors.read_text(), "http://security.ubuntu.com/ubuntu/\tpriority:3\n"
+                mirrors.read_text(encoding="utf-8"), "http://security.ubuntu.com/ubuntu/\tpriority:3\n"
             )
             self.assertIn("next mirror: http://archive.ubuntu.com/ubuntu/", result.stderr)
 

@@ -15,7 +15,7 @@ class RemoveTreeTests(unittest.TestCase):
             tree = Path(folder) / 'cache.partial'
             (tree / 'objects').mkdir(parents=True)
             pack = tree / 'objects' / 'a.pack'
-            pack.write_text('x')
+            pack.write_text('x', encoding='utf-8')
             pack.chmod(0o444)
             real_remove = os.remove
 
@@ -46,9 +46,9 @@ class LinkFolderTests(unittest.TestCase):
             (base / 'deep' / 'real' / 'work').mkdir(parents=True)
             (base / 'alias').symlink_to(base / 'deep' / 'real', target_is_directory=True)
             (base / 'target').mkdir()
-            (base / 'target' / 'a.jai').write_text('a')
+            (base / 'target' / 'a.jai').write_text('a', encoding='utf-8')
             fetch_upstreams.link_folder(base / 'alias' / 'work' / 'link', base / 'target')
-            self.assertEqual((base / 'alias' / 'work' / 'link' / 'a.jai').read_text(), 'a')
+            self.assertEqual((base / 'alias' / 'work' / 'link' / 'a.jai').read_text(encoding='utf-8'), 'a')
 
     def test_a_target_on_another_drive_is_linked_by_its_absolute_path(self):
         drives = {'/work/links': 'D:', '/cache/target': 'C:'}
@@ -61,14 +61,14 @@ class LinkFolderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder).resolve()
             (base / 'target').mkdir()
-            (base / 'target' / 'a.jai').write_text('a')
+            (base / 'target' / 'a.jai').write_text('a', encoding='utf-8')
             error = OSError(errno.EPERM, 'privilege')
             error.winerror = fetch_upstreams.ERROR_PRIVILEGE_NOT_HELD
             with mock.patch.object(Path, 'symlink_to', side_effect=error):
                 fetch_upstreams.link_folder(base / 'link', base / 'target')
                 fetch_upstreams.link_folder(base / 'link', base / 'target')  # again over the copy
             self.assertFalse((base / 'link').is_symlink())
-            self.assertEqual((base / 'link' / 'a.jai').read_text(), 'a')
+            self.assertEqual((base / 'link' / 'a.jai').read_text(encoding='utf-8'), 'a')
 
     def test_a_scratch_folder_gets_a_junction_instead_of_a_copy_without_the_privilege(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -110,12 +110,12 @@ class RemoveUnpinnedTests(unittest.TestCase):
             base = Path(folder).resolve()
             repo, other = base / 'owner--repo', base / 'owner--dep'
             (repo / 'src').mkdir(parents=True)
-            (repo / 'src' / 'main.jai').write_text('main')
+            (repo / 'src' / 'main.jai').write_text('main', encoding='utf-8')
             (repo / 'vendor' / '.build').mkdir(parents=True)
-            (repo / 'vendor' / '.build' / 'lib.o').write_text('built')
-            (repo / 'vendor' / 'lib.a').write_text('built')
+            (repo / 'vendor' / '.build' / 'lib.o').write_text('built', encoding='utf-8')
+            (repo / 'vendor' / 'lib.a').write_text('built', encoding='utf-8')
             (other / 'module.jai').parent.mkdir(parents=True)
-            (other / 'module.jai').write_text('dep')
+            (other / 'module.jai').write_text('dep', encoding='utf-8')
             (repo / 'modules').mkdir()
             (repo / 'modules' / 'dep').symlink_to(other, target_is_directory=True)
 
@@ -124,7 +124,7 @@ class RemoveUnpinnedTests(unittest.TestCase):
             self.assertTrue((repo / 'src' / 'main.jai').exists())
             self.assertFalse((repo / 'vendor').exists())
             self.assertTrue((repo / 'modules' / 'dep').is_symlink())
-            self.assertEqual((other / 'module.jai').read_text(), 'dep')
+            self.assertEqual((other / 'module.jai').read_text(encoding='utf-8'), 'dep')
 
 
 class PinRevisionTests(unittest.TestCase):

@@ -40,33 +40,33 @@ def main():
         run([exe], "ok\n")
     rejected = output_dir("developer-tools-rejected.jai")
     run([tool, ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-macro.h", output, "native"])
-    if "NUMERIC_MACRO :: cast(s32) 17;" not in output.read_text():
+    if "NUMERIC_MACRO :: cast(s32) 17;" not in output.read_text(encoding="utf-8"):
         raise RuntimeError("Original numeric macro must now generate an actual typed constant")
     for case, reason in [("bitfield", "bitfield member"), ("malformed", "error:"),
                          ("macro-function", "function-like macro"),
                          ("macro-wide-string", "not a supported byte string constant"),
                          ("macro-nul-string", "not a supported byte string constant")]:
-        rejected.write_text("existing output must survive")
+        rejected.write_text("existing output must survive", encoding="utf-8")
         run([tool, driven(f"bindings-{case}.h"), rejected, "native"],
             returncode=1, diagnostic=reason)
-        if rejected.read_text() != "existing output must survive":
+        if rejected.read_text(encoding="utf-8") != "existing output must survive":
             raise RuntimeError(f"{case} replaced output despite generation failure")
     # Infinity and NaN are written as the bits of the float.
     run([tool, driven("bindings-macro-nonfinite.h"), output, "native"])
-    if "ORIGINAL_INFINITY :: 0h7F800000;" not in output.read_text():
+    if "ORIGINAL_INFINITY :: 0h7F800000;" not in output.read_text(encoding="utf-8"):
         raise RuntimeError("A non-finite floating macro must be written as the bits of its float")
     cpp_header = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-cpp-input.h"
     run([prefix / "bin/clang++", "-x", "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only", cpp_header])
     for triple in ["aarch64-apple-macos", TRIPLES["linux-x64"], TRIPLES["windows-x64"]]:
-        rejected.write_text("existing output must survive")
+        rejected.write_text("existing output must survive", encoding="utf-8")
         run([tool, cpp_header, rejected, "native", f"--target={triple}", "-x", "c++", "-std=c++17"],
             returncode=1, diagnostic="duplicate C bridge output name")
-        if rejected.read_text() != "existing output must survive":
+        if rejected.read_text(encoding="utf-8") != "existing output must survive":
             raise RuntimeError("Colliding C++ adapter names replaced the destination")
     for triple, os_name, spelling in [(TRIPLES["linux-x64"], "linux", "NativeLong :: s64;"),
                                       (TRIPLES["windows-x64"], "windows", "NativeLong :: s32;")]:
         run([tool, header, output, "developer_tools_bindings", f"--target={triple}"])
-        if spelling not in output.read_text():
+        if spelling not in output.read_text(encoding="utf-8"):
             raise RuntimeError(f"Target-dependent C long ABI was not preserved: {triple}")
         run([jaic, fixture, "-check", "-os", os_name, "-cpu", "x64", "-I", output_dir()])
     run([tool, header, output, "developer_tools_bindings"])
@@ -79,7 +79,7 @@ def main():
     for triple, os_name, width in [(TRIPLES["linux-x64"], "linux", 8),
                                     (TRIPLES["windows-x64"], "windows", 4)]:
         run([tool, macro_header, macro_output, "developer_tools_macros", f"--target={triple}"])
-        if f"ORIGINAL_LONG_BYTES :: cast(u64) {width};" not in macro_output.read_text():
+        if f"ORIGINAL_LONG_BYTES :: cast(u64) {width};" not in macro_output.read_text(encoding="utf-8"):
             raise RuntimeError("Macro sizeof must use the requested target ABI")
         run([jaic, macro_fixture, "-check", "-os", os_name, "-cpu", "x64", "-I", output_dir()])
     run([tool, macro_header, macro_output, "developer_tools_macros"])
@@ -94,7 +94,7 @@ def main():
                 "sdk_headers_sha256": inputs, "clang_version": run([prefix / "bin/clang", "--version"], expected=None),
                 "source_sha256": sha256_file(source),
                 "tests": "interpreter/native O0/O2 call and mutation, callbacks, enum and record layout; rejection preserves output; Linux/Windows target-dependent long"}
-    (output_dir("developer-tools-clang-evidence.json")).write_text(json.dumps(metadata, indent=2) + "\n")
+    (output_dir("developer-tools-clang-evidence.json")).write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     print("Private libclang pipeline: C/Jai effects and callback round trips, rejection preservation, deterministic output and two target ABI checks passed")
 
 

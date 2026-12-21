@@ -242,7 +242,7 @@ def build_case(jaic, path: Path, repeat: int, seeds: list[str], report: Report):
 
 def lsp_session(jailsp, path: Path, seed=None) -> str:
     """Everything the checks compare for one document, as canonical JSON."""
-    text = path.read_text(errors="replace")
+    text = path.read_text(errors="replace", encoding="utf-8")
     uri = path.resolve().as_uri()
     client = Lsp(jailsp, path.parent, scrambled(seed))
     try:

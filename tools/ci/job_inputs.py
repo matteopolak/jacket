@@ -160,7 +160,7 @@ class Repo:
                 ["git", "-c", "core.quotepath=off", "ls-files", "-z"],
                 cwd=self.root,
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8",
             )
             if out.returncode == 0:
                 return [
@@ -176,7 +176,7 @@ class Repo:
     def read(self, path):
         if path not in self._texts:
             try:
-                self._texts[path] = (self.root / path).read_text(errors="replace")
+                self._texts[path] = (self.root / path).read_text(errors="replace", encoding="utf-8")
             except OSError:
                 self._texts[path] = ""
         return self._texts[path]
@@ -410,7 +410,7 @@ def jai_refs(repo, path, jaic=None):
 def _jai_refs(repo, path, jaic):
     if jaic:
         run = subprocess.run(
-            [jaic, "-deps", str(repo.root / path)], capture_output=True, text=True
+            [jaic, "-deps", str(repo.root / path)], capture_output=True, text=True, encoding="utf-8"
         )
         if run.returncode == 0:
             out = set()

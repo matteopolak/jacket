@@ -1,2 +1,9 @@
 # ruff's default rule set (E4, E7, E9, F) over tools/ and .github/; CI runs `ruff check tools .github`.
+# PLW1514 (a text read or write without `encoding=`) is a preview rule, so only it is taken from preview;
+# tools/ci/check_python_encoding.py covers the calls ruff cannot tell are file operations.
 extend-exclude = ["corpus", "target"]
+
+[lint]
+preview = true
+explicit-preview-rules = true
+extend-select = ["PLW1514"]

@@ -140,11 +140,11 @@ def lint_owned(linter, stdlib, output, roots):
     owned = owned_files(roots)
     output.mkdir(parents=True, exist_ok=True)
     context = output / "public-modules.jai"
-    context.write_text(public_context_source())
+    context.write_text(public_context_source(), encoding="utf-8")
     negative = output / "private-import-negative.jai"
     negative.write_text(
         'Private :: #import "internal/resource-wire/tool-versions";\n'
-        'main :: () { _ := Private.parse_version("1.0", 2); }\n'
+        'main :: () { _ := Private.parse_version("1.0", 2); }\n', encoding="utf-8"
     )
     env = dict(os.environ, JAIC_STDLIB=str(stdlib.resolve()))
 
@@ -181,9 +181,9 @@ def lint_owned(linter, stdlib, output, roots):
                 *map(str, paths),
             ]
             result = subprocess.run(
-                argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=120
+                argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=120, encoding="utf-8"
             )
-            report = json.loads(manifest.read_text()) if manifest.is_file() else None
+            report = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else None
             complete = (
                 report is not None
                 and not report["incomplete"]
@@ -211,7 +211,7 @@ def lint_owned(linter, stdlib, output, roots):
             if report is not None and checked_file.is_file():
                 checked = {
                     canonical(path)
-                    for path in checked_file.read_text().splitlines()
+                    for path in checked_file.read_text(encoding="utf-8").splitlines()
                     if path
                 }
                 covered.update(complete_checked_paths(report, checked))
@@ -219,10 +219,10 @@ def lint_owned(linter, stdlib, output, roots):
             if not passed:
                 print(result.stdout + result.stderr, end="", flush=True)
                 print(why_incomplete(result.returncode, report, skipped), flush=True)
-            (output / "commands.json").write_text(json.dumps(commands, indent=2) + "\n")
+            (output / "commands.json").write_text(json.dumps(commands, indent=2) + "\n", encoding="utf-8")
         argv = [*prefix, "--context", str(negative), str(negative)]
         result = subprocess.run(
-            argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=30
+            argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=30, encoding="utf-8"
         )
         passed = (
             result.returncode == 1
@@ -256,7 +256,7 @@ def lint_owned(linter, stdlib, output, roots):
         changed=changed,
         commands=commands,
     )
-    (output / "results.json").write_text(json.dumps(document, indent=2) + "\n")
+    (output / "results.json").write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     require_coverage(owned, covered)
     if not passed:
         raise RuntimeError(

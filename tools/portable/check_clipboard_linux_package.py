@@ -35,7 +35,7 @@ def main():
     if platform.system() != "Linux" or not os.environ.get("DISPLAY"):
         parser.error("requires actual Linux and an authorized ephemeral X11 display")
     proof = args.verification_receipt.resolve(strict=True)
-    prior = json.loads(proof.read_text())
+    prior = json.loads(proof.read_text(encoding="utf-8"))
     require_runtime_verification(proof, prior)
     compiler = proof.parent / "tools/debug/jaic"
     if sha256_file(compiler) != prior["compiler_sha256"]:
@@ -63,7 +63,7 @@ def main():
         timeout=120,
     )
     native_receipt = json.loads(
-        (package / native_relative / "portable-clipboard-build.json").read_text()
+        (package / native_relative / "portable-clipboard-build.json").read_text(encoding="utf-8")
     )
     for name, sha in native_receipt["inputs"].items():
         if sha != prior["source_inputs"][name]:
@@ -94,7 +94,7 @@ def main():
             env=environment,
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=120, encoding="utf-8",
         )
         passed = (
             process.returncode != 0 and "portable_clipboard" in process.stderr
@@ -113,7 +113,7 @@ def main():
                 expected_missing=missing,
             )
         )
-        (output / "report.json").write_text(json.dumps(rows, indent=2) + "\n")
+        (output / "report.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
         if not passed:
             row = dict(rows[-1], name="relocated-package-command")
             report_failure(row, output / "report.json")

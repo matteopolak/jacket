@@ -75,7 +75,7 @@ class AssignmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "m.toml"
             row = '[[section]]\nid = "a"\ntitle = "A"\nscope = "S."\norder = {}\nsubject = ["x"]\n'
-            path.write_text(row.format(1) + row.format(2))
+            path.write_text(row.format(1) + row.format(2), encoding="utf-8")
             with self.assertRaises(ValueError):
                 sections.load_map(path)
 

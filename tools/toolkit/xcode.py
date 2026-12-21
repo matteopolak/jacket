@@ -34,7 +34,7 @@ def pinned() -> str:
     >>> pinned().count('.') >= 1
     True
     """
-    return json.loads(PINS.read_text())["xcode"]
+    return json.loads(PINS.read_text(encoding="utf-8"))["xcode"]
 
 
 def developer_dir(version: str) -> str:
@@ -49,7 +49,7 @@ def developer_dir(version: str) -> str:
 def sdk_version(sdk: str) -> str | None:
     """The `Version` of the SDK folder `sdk`, or None when it has no SDKSettings.json."""
     try:
-        return json.loads((Path(sdk) / "SDKSettings.json").read_text())["Version"]
+        return json.loads((Path(sdk) / "SDKSettings.json").read_text(encoding="utf-8"))["Version"]
     except (OSError, KeyError, ValueError):
         return None
 
@@ -117,7 +117,7 @@ def require_sdk_hash(sdk, want: str) -> None:
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "digest":
         folder = sys.argv[2] if len(sys.argv) > 2 else subprocess.run(
-            ["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True).stdout.strip()
+            ["xcrun", "--show-sdk-path"], capture_output=True, text=True, check=True, encoding="utf-8").stdout.strip()
         print(headers_digest(folder))
     else:
         sys.exit("usage: xcode.py digest [SDK]")

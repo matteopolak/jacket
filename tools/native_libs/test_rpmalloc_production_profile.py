@@ -13,10 +13,10 @@ class ProductionProfileTests(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root/'rpmalloc').mkdir()
-            (root/'rpmalloc/module.jai').write_text('// source marker\n')
+            (root/'rpmalloc/module.jai').write_text('// source marker\n', encoding='utf-8')
             selector = root/'internal/bindings/rpmalloc-build/module.jai'
             selector.parent.mkdir(parents=True)
-            selector.write_text('FIRST_CLASS_HEAPS :: false;\nPRETTY_PRINT :: true;\n')
+            selector.write_text('FIRST_CLASS_HEAPS :: false;\nPRETTY_PRINT :: true;\n', encoding='utf-8')
             original = selector.read_bytes()
             select_for_verification(root, False, True)
             self.assertEqual(selector.read_bytes(), original)

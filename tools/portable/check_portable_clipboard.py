@@ -104,7 +104,7 @@ def main():
             env=env,
             capture_output=True,
             text=True,
-            timeout=240,
+            timeout=240, encoding="utf-8",
         )
         passed = result.returncode == status and (
             diagnostic is None or diagnostic in result.stderr
@@ -119,7 +119,7 @@ def main():
                 passed=passed,
             )
         )
-        (work / "commands.json").write_text(json.dumps(rows, indent=2) + "\n")
+        (work / "commands.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
         print(name, "PASS" if passed else "FAIL", flush=True)
         if not passed:
             failures = [
@@ -132,7 +132,7 @@ def main():
                 if not row["passed"]
             ]
             (work / "failure-diagnostics.json").write_text(
-                json.dumps(failures, indent=2) + "\n"
+                json.dumps(failures, indent=2) + "\n", encoding="utf-8"
             )
             report_failure(rows[-1], work / "commands.json")
         return passed
@@ -375,7 +375,7 @@ def main():
         linux_runtime_executed=args.linux_runtime,
         passed=not drift and all(row["passed"] for row in rows),
     )
-    (work / "summary.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    (work / "summary.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(work / "summary.json", flush=True)
     return 0 if receipt["passed"] else 1
 

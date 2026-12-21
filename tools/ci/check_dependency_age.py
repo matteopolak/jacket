@@ -90,7 +90,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--lockfile", type=Path, default=Path("Cargo.lock"))
     args = parser.parse_args()
-    packages = tomllib.loads(args.lockfile.read_text())["package"]
+    packages = tomllib.loads(args.lockfile.read_text(encoding="utf-8"))["package"]
 
     names = sorted({p["name"] for p in packages if p.get("source") == REGISTRY})
     with ThreadPoolExecutor(max_workers=8) as pool:

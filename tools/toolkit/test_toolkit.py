@@ -97,8 +97,8 @@ class Repo(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-            (root / "a.rs").write_text("")
-            (root / "b.py").write_text("")
+            (root / "a.rs").write_text("", encoding="utf-8")
+            (root / "b.py").write_text("", encoding="utf-8")
             subprocess.run(["git", "add", "a.rs"], cwd=root, check=True)
             self.assertEqual(git_files(root=root), ["a.rs"])
             self.assertEqual(git_files("*.py", root=root), [])
@@ -396,7 +396,7 @@ class Llvm(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tool = Path(tmp) / "bin" / exe_name("llvm-symbolizer")
             tool.parent.mkdir()
-            tool.write_text("")
+            tool.write_text("", encoding="utf-8")
             # Name a variable nothing sets, so the caller's own LLVM_SYS_*_PREFIX cannot win.
             env = {"LLVM_SYS_PREFIX_VAR": "LLVM_SYS_991_PREFIX", "LLVM_PREFIX": tmp}
             with mock.patch.dict(os.environ, env):
@@ -539,7 +539,7 @@ class CommittedTestDataTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             table = Path(folder) / "test-data.toml"
-            table.write_text('[x]\nfile = "tools/README.md"\nsha256 = "' + "0" * 64 + '"\nlicense = "MIT"\n')
+            table.write_text('[x]\nfile = "tools/README.md"\nsha256 = "' + "0" * 64 + '"\nlicense = "MIT"\n', encoding="utf-8")
             pins = test_data.entries(table)
             with mock.patch.object(test_data, "entries", lambda: pins), self.assertRaises(SystemExit) as stop:
                 test_data.archive("x")

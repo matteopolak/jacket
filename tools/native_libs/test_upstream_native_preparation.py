@@ -30,7 +30,7 @@ class NativePreparation(unittest.TestCase):
                 relative = "stdlib/internal/clipboard/native/" + name
                 path = root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("/* hash policy fixture */\n")
+                path.write_text("/* hash policy fixture */\n", encoding="utf-8")
                 inputs[relative] = sha256_file(path)
             receipt = {"inputs": inputs}
             for filename, key in [
@@ -41,16 +41,16 @@ class NativePreparation(unittest.TestCase):
                 path.write_bytes(b"non-executable hash fixture")
                 receipt[key] = sha256_file(path)
             record = native / "portable-clipboard-build.json"
-            record.write_text(json.dumps(receipt))
+            record.write_text(json.dumps(receipt), encoding="utf-8")
             self.tool.verify_clipboard_build(native, root)
             original = receipt["shared_sha256"]
             receipt["shared_sha256"] = "0" * 64
-            record.write_text(json.dumps(receipt))
+            record.write_text(json.dumps(receipt), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "clipboard.*artifact"):
                 self.tool.verify_clipboard_build(native, root)
             receipt["shared_sha256"] = original
             receipt["inputs"]["stdlib/internal/clipboard/native/x11.c"] = "0" * 64
-            record.write_text(json.dumps(receipt))
+            record.write_text(json.dumps(receipt), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "clipboard.*source"):
                 self.tool.verify_clipboard_build(native, root)
 
@@ -197,7 +197,7 @@ class NativePreparation(unittest.TestCase):
                 ("linux-x64", {**artifacts, "libjai_audio_output.a": "0" * 64}),
             ]:
                 (native / "audio-build.json").write_text(
-                    json.dumps({"platform": target, "artifacts": changed})
+                    json.dumps({"platform": target, "artifacts": changed}), encoding="utf-8"
                 )
                 with (
                     patch.object(self.tool, "host_platform", return_value="linux-x64"),
@@ -224,14 +224,14 @@ class NativePreparation(unittest.TestCase):
                 and p.name.startswith(("libjai_audio_output.", "libstb_vorbis."))
             }
             (native / "audio-build.json").write_text(
-                json.dumps({"platform": "linux-x64", "artifacts": audio})
+                json.dumps({"platform": "linux-x64", "artifacts": audio}), encoding="utf-8"
             )
             inputs = {}
             for name in ["data.c", "data.h", "x11.c"]:
                 relative = "stdlib/internal/clipboard/native/" + name
                 path = root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("/* source hash fixture */\n")
+                path.write_text("/* source hash fixture */\n", encoding="utf-8")
                 inputs[relative] = sha256_file(path)
             (native / "portable-clipboard-build.json").write_text(
                 json.dumps(
@@ -240,11 +240,11 @@ class NativePreparation(unittest.TestCase):
                         "archive_sha256": sha256_bytes((native / "libportable_clipboard.a").read_bytes()),
                         "shared_sha256": sha256_bytes((native / "libportable_clipboard.so").read_bytes()),
                     }
-                )
+                ), encoding="utf-8"
             )
             source = root / "stdlib/internal/runtime/crash-native/runtime.c"
             source.parent.mkdir(parents=True, exist_ok=True)
-            source.write_text("/* original hash-contract fixture, never compiled */\n")
+            source.write_text("/* original hash-contract fixture, never compiled */\n", encoding="utf-8")
             artifacts = {
                 p.name: sha256_file(p)
                 for p in plan["required"]
@@ -261,7 +261,7 @@ class NativePreparation(unittest.TestCase):
                 dict(recipe, artifacts={**artifacts, "libportable_crash.a": "0" * 64}),
             ]:
                 (plan["runtime"] / "portable-crash-build.json").write_text(
-                    json.dumps(changed)
+                    json.dumps(changed), encoding="utf-8"
                 )
                 with (
                     patch.object(self.tool, "host_platform", return_value="linux-x64"),

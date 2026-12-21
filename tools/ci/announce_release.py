@@ -32,7 +32,7 @@ def release(tag: str) -> dict:
         ["gh", "api", f"repos/{repo}/releases/tags/{tag}"],
         check=True,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     ).stdout
     return json.loads(out)
 

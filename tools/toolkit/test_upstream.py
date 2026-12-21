@@ -33,7 +33,7 @@ class Reader(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "sources.json"
-        self.path.write_text(json.dumps(SAMPLE))
+        self.path.write_text(json.dumps(SAMPLE), encoding="utf-8")
         self.manifest = upstream.Manifest(self.path)
 
     def test_the_pin_spells_out_the_archive_and_leaves_the_release_lookup_out(self):
@@ -60,7 +60,7 @@ class Reader(unittest.TestCase):
         self.assertEqual(built["libraries"], SAMPLE["libraries"])
 
     def test_a_file_without_libraries_has_none(self):
-        self.path.write_text(json.dumps({"sources": {}}))
+        self.path.write_text(json.dumps({"sources": {}}), encoding="utf-8")
         self.assertEqual(upstream.load(self.path), {"sources": {}, "libraries": {}})
 
     def test_an_unknown_source_names_the_file(self):

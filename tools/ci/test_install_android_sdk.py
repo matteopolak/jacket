@@ -60,13 +60,13 @@ class Unpack(unittest.TestCase):
                 zf.writestr("top/data.txt", "x")
             destination = tmp / "sdk" / "top"
             destination.mkdir(parents=True)
-            (destination / "stale").write_text("old")
+            (destination / "stale").write_text("old", encoding="utf-8")
 
             install_android_sdk.replace_tree(archive, "top", destination)
 
             self.assertTrue((destination / "bin" / "tool").stat().st_mode & 0o100)
             self.assertFalse((destination / "stale").exists())
-            self.assertEqual((destination / "data.txt").read_text(), "x")
+            self.assertEqual((destination / "data.txt").read_text(encoding="utf-8"), "x")
 
     def test_another_host_is_refused_before_anything_is_fetched(self):
         with (

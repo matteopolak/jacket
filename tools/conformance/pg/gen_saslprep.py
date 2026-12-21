@@ -62,7 +62,7 @@ def main() -> None:
         *rows("SASLPREP_CHARS", chars),
         "",
     ]
-    OUTPUT.write_text("\n".join(out), newline="\n")
+    OUTPUT.write_text("\n".join(out), newline="\n", encoding="utf-8")
     print(f"{OUTPUT}: {len(keys)} mappings")
 
 

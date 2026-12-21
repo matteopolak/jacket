@@ -448,7 +448,7 @@ def ingest_coverage(exe, source):
             *runs,
         ],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
     if done.returncode != 0:
         sys.exit(f"coverage ingest of {source} failed (exit {done.returncode}):\n{done.stdout}{done.stderr}")
@@ -1023,7 +1023,7 @@ def main():
                     for i, o, d in outcomes
                 ],
                 indent=1,
-            )
+            ), encoding="utf-8"
         )
     for root in [*WORKDIRS.values(), *CASE_SCRATCH]:
         shutil.rmtree(root, ignore_errors=True)

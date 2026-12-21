@@ -227,7 +227,7 @@ def listed(crate: str, env: dict[str, str]) -> list[str]:
         check=True,
         capture_output=True,
         text=True,
-        env=env,
+        env=env, encoding="utf-8",
     ).stdout
     return [line.removesuffix(": test") for line in out.splitlines() if line.endswith(": test")]
 

@@ -93,12 +93,12 @@ def ast(prefix):
     """The top-level declarations of the public clang-c headers, in header order, with their header text."""
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "libclang.c"
-        source.write_text("#include <clang-c/Index.h>\n")
+        source.write_text("#include <clang-c/Index.h>\n", encoding="utf-8")
         # Blocks are on so the headers declare their block types on every host, not only where clang enables
         # them by default (Apple targets); the procedures that take them are then left out everywhere.
         dump = subprocess.run([str(prefix / "bin/clang"), "-I", str(prefix / "include"), "-fsyntax-only", "-fblocks",
                                "-Xclang", "-ast-dump=json", str(source)],
-                              capture_output=True, text=True, check=True).stdout
+                              capture_output=True, text=True, check=True, encoding="utf-8").stdout
     current = None
     found = []
     for node in json.loads(dump)["inner"]:
@@ -351,7 +351,7 @@ def generate(prefix):
             pending |= referenced(types[name]) - wanted
 
     version = {}
-    index_h = (prefix / "include/clang-c/Index.h").read_text()
+    index_h = (prefix / "include/clang-c/Index.h").read_text(encoding="utf-8")
     for part in ("MAJOR", "MINOR"):
         version[part] = re.search(rf"#define CINDEX_VERSION_{part} (\d+)", index_h).group(1)
 

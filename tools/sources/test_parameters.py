@@ -38,14 +38,14 @@ class CollectTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "M").mkdir()
-            (root / "M" / "m.jai").write_text(SOURCE)
+            (root / "M" / "m.jai").write_text(SOURCE, encoding="utf-8")
             rows = [
                 {"module": "M", "name": "copy_bytes", "kind": "procedure", "declared_file": "M/m.jai", "declared_line": 2, "passed": ["from", "count", "zero"]},
                 {"module": "M", "name": "copy_bytes", "kind": "procedure", "declared_file": "M/m.jai", "declared_line": 2, "passed": ["from", "count"]},
                 {"module": "M", "name": "other", "kind": "constant", "declared_file": "M/m.jai", "declared_line": 2},
             ]
             references = root / "references.jsonl"
-            references.write_text("".join(json.dumps(row) + "\n" for row in rows))
+            references.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
             table = ps.collect(references, root)
 
             self.assertEqual(len(table), 1)
@@ -85,12 +85,12 @@ class ScanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "M").mkdir()
-            (root / "M" / "m.jai").write_text(SOURCE)
+            (root / "M" / "m.jai").write_text(SOURCE, encoding="utf-8")
             (root / "code").mkdir()
-            (root / "code" / "a.jai").write_text("main :: () { copy_bytes(p, 1, label = \"z\"); }\n")
+            (root / "code" / "a.jai").write_text("main :: () { copy_bytes(p, 1, label = \"z\"); }\n", encoding="utf-8")
             row = {"module": "M", "name": "copy_bytes", "kind": "procedure", "declared_file": "M/m.jai", "declared_line": 2, "passed": ["from", "count"]}
             references = root / "references.jsonl"
-            references.write_text(json.dumps(row) + "\n")
+            references.write_text(json.dumps(row) + "\n", encoding="utf-8")
 
             self.assertEqual(ps.unused(ps.collect(references, root)[0]), ["zero", "label"])
             self.assertEqual(ps.unused(ps.collect(references, root, root / "code")[0]), ["zero"])

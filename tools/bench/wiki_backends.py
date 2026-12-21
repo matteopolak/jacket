@@ -52,7 +52,7 @@ def supported(jaic: Path, modes: tuple[str, ...] = ('build', 'optimized')) -> di
 
         def jaic_run(*flags: str) -> subprocess.CompletedProcess:
             return subprocess.run([str(jaic), 'hello.jai', *flags], cwd=scratch, capture_output=True, text=True,
-                                  timeout=TIMEOUT, stdin=subprocess.DEVNULL)
+                                  timeout=TIMEOUT, stdin=subprocess.DEVNULL, encoding='utf-8')
 
         unknown = jaic_run('-backend', NOT_A_BACKEND)
         names = parse_names(unknown.stderr + unknown.stdout)

@@ -79,11 +79,11 @@ def rough(paths):
         subprocess.run(["npm", "install", "--silent", "--no-audit", "--no-fund", "roughjs"], cwd=tmp, check=True)
         script = Path(__file__).with_name("readme_banner_rough.ts")
         shutil_copy = Path(tmp) / script.name
-        shutil_copy.write_text(script.read_text())
+        shutil_copy.write_text(script.read_text(encoding="utf-8"), encoding="utf-8")
         res = subprocess.run(
             ["node", str(shutil_copy)],
             cwd=tmp, check=True, capture_output=True, text=True,
-            input=json.dumps({"paths": paths, "options": ROUGH}),
+            input=json.dumps({"paths": paths, "options": ROUGH}), encoding="utf-8",
         )
     return json.loads(res.stdout)
 
@@ -94,7 +94,7 @@ def short(d):
 
 def main():
     drawn = rough(glyph_paths(sys.argv[1]))
-    logo = LOGO.read_text()
+    logo = LOGO.read_text(encoding="utf-8")
     vb = re.search(r'viewBox="([^"]+)"', logo).group(1)
     inner = re.search(r"</desc>\s*(.*)</svg>", logo, re.S).group(1).strip()
     fills = "".join(f'<path d="{short(d)}" fill-rule="evenodd"/>' for g in drawn for d in g["fill"])
@@ -108,7 +108,7 @@ def main():
 <g class="edge" fill="none" stroke-width="{ROUGH['strokeWidth']}" stroke-linecap="round" stroke-linejoin="round">{strokes}</g>
 </svg>
 """
-    OUT.write_text(svg)
+    OUT.write_text(svg, encoding="utf-8")
     print(f"{OUT} {len(svg)} bytes")
 
 

@@ -18,7 +18,7 @@ class Check(unittest.TestCase):
     def bind(self, name, text):
         path = self.stdlib / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
     def problems(self, manifest=MANIFEST):
         return cnl.check(self.stdlib, "linux-x64", None, manifest)
@@ -87,7 +87,7 @@ class Check(unittest.TestCase):
         native.mkdir()
         problems = cnl.check(self.stdlib, "linux-x64", native, MANIFEST)
         self.assertTrue(any("libstb_image.a" in p for p in problems))
-        (native / "libstb_image.a").write_text("")
+        (native / "libstb_image.a").write_text("", encoding="utf-8")
         problems = cnl.check(self.stdlib, "linux-x64", native, MANIFEST)
         self.assertFalse(any("libstb_image.a" in p for p in problems))
 
@@ -123,7 +123,7 @@ class Repository(unittest.TestCase):
 
     def test_the_jacket_hint_names_every_recipe_script(self):
         # crates/jacket/src/test/prerequisites.rs PROVIDED_LIBRARIES mirrors RECIPES.
-        text = (ROOT / "crates/jacket/src/test/prerequisites.rs").read_text()
+        text = (ROOT / "crates/jacket/src/test/prerequisites.rs").read_text(encoding="utf-8")
         block = text[text.index("const PROVIDED_LIBRARIES") :].split("];")[0]
         for name, recipe in provided_libs.RECIPES.items():
             self.assertIn(f'"{name}"', block)

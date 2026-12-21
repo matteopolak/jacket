@@ -20,7 +20,7 @@ class DisplayCapture(unittest.TestCase):
         self.bin.mkdir()
         (self.root / "tools/portable").mkdir(parents=True)
         (self.root / "tools/ci").symlink_to(ROOT / "tools/ci", target_is_directory=True)
-        (self.root / "tools/portable/build_portable.py").write_text("# No fixtures needed by the controlled driver.\n")
+        (self.root / "tools/portable/build_portable.py").write_text("# No fixtures needed by the controlled driver.\n", encoding="utf-8")
         (self.bin / "python3").symlink_to(sys.executable)
         self.tool(self.bin / "uname", 'print("Linux")')
         self.tool(self.bin / "rustc", 'print("rustc 1.100.0-nightly (17fd5b8a3 2026-08-28)")')
@@ -58,19 +58,19 @@ else:
                     "COMMAND_LOG": str(self.root / "commands.jsonl")}
 
     def tool(self, path, body):
-        path.write_text(f"#!{sys.executable}\n" + body + "\n")
+        path.write_text(f"#!{sys.executable}\n" + body + "\n", encoding="utf-8")
         path.chmod(0o755)
 
     def invoke(self, merge, **extra):
         return subprocess.run(["bash", str(ROOT / "tools/ci/stdlib_jacket_test.sh")],
                               cwd=self.root, env={**self.env, "MERGE_CLIENT_STDERR": str(merge).lower(), **extra},
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, encoding="utf-8")
 
     def test_default_driver_keeps_original_three_mode_invocations(self):
         result = self.invoke(True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("jacket: root controlled-root", result.stdout + result.stderr)
-        commands = [json.loads(line) for line in (self.root / "commands.jsonl").read_text().splitlines()]
+        commands = [json.loads(line) for line in (self.root / "commands.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual(len(commands), 3)
         self.assertTrue(all("--list" not in args and "--format" not in args for args in commands))
         self.assertEqual(sum("--interp" in args for args in commands), 1)
@@ -80,7 +80,7 @@ else:
     def test_the_fast_tier_skips_the_o2_rerun(self):
         result = self.invoke(True, JACKET_TEST_O2="false")
         self.assertEqual(result.returncode, 0, result.stderr)
-        commands = [json.loads(line) for line in (self.root / "commands.jsonl").read_text().splitlines()]
+        commands = [json.loads(line) for line in (self.root / "commands.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual(len(commands), 2)
         self.assertFalse(any("-O2" in args for args in commands))
 
@@ -88,7 +88,7 @@ else:
         result = self.invoke(True, WASM="true", NARROW_WASM="true",
                              JACKET_TEST_CHANGED='["stdlib/Module/module.jai"]')
         self.assertEqual(result.returncode, 0, result.stderr)
-        commands = [json.loads(line) for line in (self.root / "commands.jsonl").read_text().splitlines()]
+        commands = [json.loads(line) for line in (self.root / "commands.jsonl").read_text(encoding="utf-8").splitlines()]
         executions = [args for args in commands if "--list" not in args]
         self.assertEqual(len(executions), 2, "a native empty selection must not skip WASM modes")
         self.assertTrue(all("wasm" in args and "--exact" in args for args in executions))
@@ -97,7 +97,7 @@ else:
     def test_failed_mode_is_not_hidden_and_later_modes_still_run(self):
         result = self.invoke(True, FAIL_INTERP="true")
         self.assertNotEqual(result.returncode, 0)
-        commands = [json.loads(line) for line in (self.root / "commands.jsonl").read_text().splitlines()]
+        commands = [json.loads(line) for line in (self.root / "commands.jsonl").read_text(encoding="utf-8").splitlines()]
         self.assertEqual(len(commands), 3)
 
 

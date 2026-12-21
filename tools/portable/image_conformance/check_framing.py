@@ -84,5 +84,5 @@ for mode in sys.argv[2:]:
             counts["PNM valid P5/P6 framing"] += 1
 print(dict(counts))
 (root / "encoder-framing-result.json").write_text(
-    json.dumps(dict(counts), indent=2) + "\n"
+    json.dumps(dict(counts), indent=2) + "\n", encoding="utf-8"
 )

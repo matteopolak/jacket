@@ -16,7 +16,7 @@ def run(script: str, *args: str) -> str:
     with tempfile.TemporaryDirectory() as elsewhere:
         return subprocess.run(
             [sys.executable, str(ROOT / "tools/native_libs" / script), *args],
-            cwd=elsewhere, text=True, capture_output=True, check=True,
+            cwd=elsewhere, text=True, capture_output=True, check=True, encoding="utf-8",
         ).stdout.strip()
 
 

@@ -89,10 +89,10 @@ class ChangedFilesInARepositoryTests(unittest.TestCase):
     def test_a_rebased_push_counts_only_the_branch_changes(self):
         with tempfile.TemporaryDirectory() as dir:
             def run(*args):
-                return subprocess.run(["git", *args], cwd=dir, check=True, capture_output=True, text=True).stdout.strip()
+                return subprocess.run(["git", *args], cwd=dir, check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
 
             def commit(name):
-                Path(dir, name).write_text(name)
+                Path(dir, name).write_text(name, encoding="utf-8")
                 run("add", name)
                 run("commit", "-q", "-m", name)
                 return run("rev-parse", "HEAD")
@@ -216,11 +216,11 @@ class BindingProbeTests(unittest.TestCase):
             stdlib = Path(tmp) / "stdlib"
             (stdlib / "App" / "tests").mkdir(parents=True)
             (stdlib / "Dep" / "tests").mkdir(parents=True)
-            (stdlib / "App" / "module.jai").write_text('#import "Dep";\n')
-            (stdlib / "Dep" / "module.jai").write_text('lib :: #library,system "probe_a";\n')
-            (stdlib / "Dep" / "tests" / "t.jai").write_text('x :: #library,system "probe_b";\n')
+            (stdlib / "App" / "module.jai").write_text('#import "Dep";\n', encoding="utf-8")
+            (stdlib / "Dep" / "module.jai").write_text('lib :: #library,system "probe_a";\n', encoding="utf-8")
+            (stdlib / "Dep" / "tests" / "t.jai").write_text('x :: #library,system "probe_b";\n', encoding="utf-8")
             (stdlib / "Other").mkdir()
-            (stdlib / "Other" / "module.jai").write_text("main :: () {}\n")
+            (stdlib / "Other" / "module.jai").write_text("main :: () {}\n", encoding="utf-8")
             names = {"probe_a", "probe_b"}
             with mock.patch.object(pre_push_clippy, "ROOT", Path(tmp)):
                 self.assertEqual(pre_push_clippy.used_names(["stdlib/App"], names), {"probe_a"})
@@ -266,7 +266,7 @@ class NativeLibraryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "native"
             out.mkdir()
-            (out / "stale.o").write_text("")
+            (out / "stale.o").write_text("", encoding="utf-8")
             probes = (("binding probes", "x", "tools/native_libs/build_ci_native_bindings.py", ("--output", "{out}"), (), None),)
             seen = []
 

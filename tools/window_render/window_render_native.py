@@ -39,7 +39,7 @@ def main():
     shared_flag = "-dynamiclib" if platform.system() == "Darwin" else "-shared"
     for name in ["stb_image", "stb_image_write", "stb_image_resize"]:
         unit = source / f"{name}.c"
-        unit.write_text(libraries[name]["code"])
+        unit.write_text(libraries[name]["code"], encoding="utf-8")
         obj = output / f"{name}.o"
         subprocess.run(["cc", "-O2", "-fPIC", "-I", str(source), "-c", str(unit), "-o", str(obj)], check=True)
         subprocess.run(["ar", "rcs", str(output / f"lib{name}.a"), str(obj)], check=True)

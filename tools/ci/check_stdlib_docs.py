@@ -94,7 +94,7 @@ def in_bench(file: str, module: Path) -> bool:
 
 def gaps_of(binary: Path, module: Path) -> list[dict]:
     done = subprocess.run([str(binary), "-doc_gaps", str(STDLIB / module)], cwd=ROOT, env=stdlib_env(),
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8")
     if done.returncode:
         raise SystemExit(f"jaic -doc_gaps {module} failed: {done.stderr.strip()}")
     return [row for row in parse(done.stdout, ROOT) if not in_bench(row["file"], module)]
@@ -149,7 +149,7 @@ def indented_code() -> list[str]:
         if {"tests", "bench", "examples", "fuzz", "target"} & set(rel.parts):
             continue
         fence, blank_before, inside = False, True, False
-        for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+        for number, line in enumerate(path.read_text(errors="replace", encoding="utf-8").splitlines(), 1):
             text = line.lstrip()
             if not text.startswith("//"):
                 fence, blank_before, inside = False, True, False
@@ -185,10 +185,10 @@ def main() -> int:
         return 0
     missing = undocumented(everything)
     if args.update:
-        ALLOWLIST.write_text("".join(f"{k}\n" for k in sorted(missing)))
+        ALLOWLIST.write_text("".join(f"{k}\n" for k in sorted(missing)), encoding="utf-8")
         print(f"{len(missing)} undocumented; wrote {ALLOWLIST.relative_to(ROOT)}")
         return 0
-    allowed = {line for line in ALLOWLIST.read_text().splitlines() if line}
+    allowed = {line for line in ALLOWLIST.read_text(encoding="utf-8").splitlines() if line}
     known = {key(m, r) for m, rows in everything.items() for r in rows}
     errors = []
     for k in sorted(missing - allowed):

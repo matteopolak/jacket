@@ -11,7 +11,7 @@ class RequireSdk(unittest.TestCase):
         folder = Path(tmp) / 'MacOSX.sdk'
         folder.mkdir()
         if version:
-            (folder / 'SDKSettings.json').write_text(json.dumps({'Version': version}))
+            (folder / 'SDKSettings.json').write_text(json.dumps({'Version': version}), encoding='utf-8')
         return str(folder)
 
     def test_the_pinned_sdk_passes(self):
@@ -38,12 +38,12 @@ class SdkHash(unittest.TestCase):
     def sdk(self, tmp):
         folder = Path(tmp) / 'MacOSX.sdk'
         (folder / 'usr/include').mkdir(parents=True)
-        (folder / 'usr/include/stdio.h').write_text('int puts(const char *);\n')
+        (folder / 'usr/include/stdio.h').write_text('int puts(const char *);\n', encoding='utf-8')
         headers = folder / 'System/Library/Frameworks/AppKit.framework/Headers'
         headers.mkdir(parents=True)
-        (headers / 'NSWindow.h').write_text('@interface NSWindow @end\n')
-        (folder / 'System/Library/Frameworks/AppKit.framework/AppKit.tbd').write_text('not a header')
-        (folder / 'SDKSettings.json').write_text(json.dumps({'Version': '15.5'}))
+        (headers / 'NSWindow.h').write_text('@interface NSWindow @end\n', encoding='utf-8')
+        (folder / 'System/Library/Frameworks/AppKit.framework/AppKit.tbd').write_text('not a header', encoding='utf-8')
+        (folder / 'SDKSettings.json').write_text(json.dumps({'Version': '15.5'}), encoding='utf-8')
         return folder
 
     def test_the_digest_follows_the_headers_the_generator_reads(self):
@@ -51,9 +51,9 @@ class SdkHash(unittest.TestCase):
             folder = self.sdk(tmp)
             first = xcode.headers_digest(folder)
             self.assertEqual(len(first), 64)
-            (folder / 'System/Library/Frameworks/AppKit.framework/AppKit.tbd').write_text('another stub')
+            (folder / 'System/Library/Frameworks/AppKit.framework/AppKit.tbd').write_text('another stub', encoding='utf-8')
             self.assertEqual(xcode.headers_digest(folder), first)
-            (folder / 'usr/include/stdio.h').write_text('int puts(const char *s);\n')
+            (folder / 'usr/include/stdio.h').write_text('int puts(const char *s);\n', encoding='utf-8')
             self.assertNotEqual(xcode.headers_digest(folder), first)
 
     def test_a_renamed_header_changes_the_digest(self):

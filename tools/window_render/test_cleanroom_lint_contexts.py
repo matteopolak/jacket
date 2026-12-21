@@ -34,13 +34,13 @@ class LintContexts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             source = root / "program.jai"
-            source.write_text("main :: () {}\n")
+            source.write_text("main :: () {}\n", encoding="utf-8")
             data = {"version": 1, "contexts": [{"id": "original", "source": "program.jai",
                     "paths": ["program.jai"], "targets": ["windows-arm64"]}]}
             jobs = resolve_contexts(data, root)
             self.assertEqual(jobs[0]["source"], source)
             self.assertEqual(jobs[0]["target"], "windows-arm64")
-            self.assertEqual(source.read_text(), "main :: () {}\n")
+            self.assertEqual(source.read_text(encoding="utf-8"), "main :: () {}\n")
             data["contexts"][0]["targets"] = ["invented"]
             with self.assertRaisesRegex(ValueError, "unknown source-check target"):
                 resolve_contexts(data, root)
@@ -58,7 +58,7 @@ class LintContexts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             (root / "library").mkdir()
-            (root / "program.jai").write_text("main :: () {}\n")
+            (root / "program.jai").write_text("main :: () {}\n", encoding="utf-8")
             document = {"version": 1, "common_paths": ["library"], "contexts": [
                 {"id": "program", "source": "program.jai", "paths": ["program.jai"],
                  "targets": ["macos-arm64"]}]}

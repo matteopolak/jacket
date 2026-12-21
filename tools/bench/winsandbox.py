@@ -124,7 +124,7 @@ class AppContainer:
         if not path.exists():
             return
         reject_broad(path)
-        done = subprocess.run(grant_command(path, self.sid, write), capture_output=True, text=True)
+        done = subprocess.run(grant_command(path, self.sid, write), capture_output=True, text=True, encoding="utf-8")
         if done.returncode == 0:
             self.granted.append(path)
         elif required:
@@ -133,7 +133,7 @@ class AppContainer:
         # the container reads it through ALL APPLICATION PACKAGES, so a failed grant is not an error.
 
     def allow_loopback(self) -> None:
-        done = subprocess.run(loopback_command(self.sid, True), capture_output=True, text=True)
+        done = subprocess.run(loopback_command(self.sid, True), capture_output=True, text=True, encoding="utf-8")
         if done.returncode != 0:
             raise ContainerError('cannot exempt the container from the loopback block (run the benchmark from an '
                                  f'elevated prompt, or pass --no-sandbox): {(done.stdout + done.stderr).strip()[:200]}')
@@ -145,9 +145,9 @@ class AppContainer:
         self.closed = True
         for path in self.granted:
             if path.exists():
-                subprocess.run(revoke_command(path, self.sid), capture_output=True, text=True)
+                subprocess.run(revoke_command(path, self.sid), capture_output=True, text=True, encoding="utf-8")
         if self.loopback_added:
-            subprocess.run(loopback_command(self.sid, False), capture_output=True, text=True)
+            subprocess.run(loopback_command(self.sid, False), capture_output=True, text=True, encoding="utf-8")
         if self.window_grants:
             for handle, _ in window_objects():
                 winapi.change_window_object_access(handle, self.sid_pointer, 0, winapi.REVOKE_ACCESS)
@@ -211,10 +211,10 @@ def developer_prompt() -> dict[str, str]:
     installer = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')) / 'Microsoft Visual Studio' / 'Installer'
     found = subprocess.run([str(installer / 'vswhere.exe'), '-latest', '-products', '*', '-requires',
                             'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'],
-                           capture_output=True, text=True) if (installer / 'vswhere.exe').exists() else None
+                           capture_output=True, text=True, encoding='utf-8') if (installer / 'vswhere.exe').exists() else None
     if not found or found.returncode != 0 or not found.stdout.strip():
         return {}
     vcvars = Path(found.stdout.strip().splitlines()[0]) / 'VC' / 'Auxiliary' / 'Build' / 'vcvarsall.bat'
     arch = 'arm64' if os.environ.get('PROCESSOR_ARCHITECTURE', '').upper() == 'ARM64' else 'x64'
-    shown = subprocess.run(f'"{vcvars}" {arch} >nul && set', shell=True, capture_output=True, text=True)
+    shown = subprocess.run(f'"{vcvars}" {arch} >nul && set', shell=True, capture_output=True, text=True, encoding="utf-8")
     return prompt_changes(dict(os.environ), shown.stdout) if shown.returncode == 0 else {}

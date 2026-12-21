@@ -287,7 +287,7 @@ class PageTests(Fixture):
 
     def test_a_module_in_no_group_fails(self):
         (self.root / "stdlib" / "Lonely").mkdir()
-        (self.root / "stdlib" / "Lonely" / "module.jai").write_text("")
+        (self.root / "stdlib" / "Lonely" / "module.jai").write_text("", encoding="utf-8")
 
         with self.assertRaisesRegex(SystemExit, "no \\[\\[doc.group\\]\\] has the module stdlib/Lonely"):
             self.build()
@@ -320,20 +320,20 @@ class OutputTests(Fixture):
     def test_stale_pages_are_removed_but_foreign_pages_stay(self):
         out = Path(self.tmp.name) / "wiki"
         out.mkdir()
-        (out / "Old-page.md").write_text("old")
-        (out / "Scheduled-checks.md").write_text("another script's")
-        (out / "Benchmarks.md").write_text("bench")
+        (out / "Old-page.md").write_text("old", encoding="utf-8")
+        (out / "Scheduled-checks.md").write_text("another script's", encoding="utf-8")
+        (out / "Benchmarks.md").write_text("bench", encoding="utf-8")
         (out / "benchmarks").mkdir()
-        (out / "benchmarks" / "a.md").write_text("run")
-        (out / "image.png").write_text("not a page")
+        (out / "benchmarks" / "a.md").write_text("run", encoding="utf-8")
+        (out / "image.png").write_text("not a page", encoding="utf-8")
 
         changed = sync.write_site(out, self.build().files())
 
         self.assertIn("Old-page.md", changed)
         self.assertFalse((out / "Old-page.md").exists())
-        self.assertEqual((out / "Scheduled-checks.md").read_text(), "another script's")
-        self.assertEqual((out / "Benchmarks.md").read_text(), "bench")
-        self.assertEqual((out / "benchmarks" / "a.md").read_text(), "run")
+        self.assertEqual((out / "Scheduled-checks.md").read_text(encoding="utf-8"), "another script's")
+        self.assertEqual((out / "Benchmarks.md").read_text(encoding="utf-8"), "bench")
+        self.assertEqual((out / "benchmarks" / "a.md").read_text(encoding="utf-8"), "run")
         self.assertTrue((out / "image.png").exists())
         self.assertTrue((out / "Home.md").is_file())
         self.assertTrue((out / "_Sidebar.md").is_file())

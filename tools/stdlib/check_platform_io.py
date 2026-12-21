@@ -211,7 +211,7 @@ def save_result(directory, result, failed=()):
             },
             indent=2,
         )
-        + "\n"
+        + "\n", encoding="utf-8"
     )
 
 
@@ -1018,7 +1018,7 @@ def main():
                             flush=True,
                         )
     (output / "wasm-results.json").write_text(
-        json.dumps({"results": wasm_results}, indent=2) + "\n"
+        json.dumps({"results": wasm_results}, indent=2) + "\n", encoding="utf-8"
     )
     if failures:
         raise RuntimeError(

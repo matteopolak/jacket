@@ -242,7 +242,7 @@ def mentions(text, name):
 @functools.lru_cache(maxsize=None)
 def tree_text(folder):
     """All the Rust under `folder`, as one string."""
-    return "\n".join(p.read_text(errors="replace") for p in sorted(folder.rglob("*.rs")))
+    return "\n".join(p.read_text(errors="replace", encoding="utf-8") for p in sorted(folder.rglob("*.rs")))
 
 
 def resolve_symbol(src, segments):
@@ -254,7 +254,7 @@ def resolve_symbol(src, segments):
     """
     here = src
     text = "\n".join(
-        (src / name).read_text(errors="replace")
+        (src / name).read_text(errors="replace", encoding="utf-8")
         for name in ("lib.rs", "main.rs")
         if (src / name).is_file()
     )
@@ -263,7 +263,7 @@ def resolve_symbol(src, segments):
         if not module.is_file():
             module = here / name / "mod.rs"
         if module.is_file() and re.search(r"\bmod\s+%s\b" % re.escape(name), text):
-            here, text = here / name, module.read_text(errors="replace")
+            here, text = here / name, module.read_text(errors="replace", encoding="utf-8")
             continue
         if not (mentions(text, name) or mentions(tree_text(here), name)):
             return name
@@ -314,7 +314,7 @@ def reachable_docs(root=ROOT):
         if page in seen or page not in every:
             continue
         seen.add(page)
-        for target in LINK.findall(page.read_text(errors="replace")):
+        for target in LINK.findall(page.read_text(errors="replace", encoding="utf-8")):
             if "://" in target or target.startswith(("mailto:", "/")):
                 continue
             path = (page.parent / target).resolve()
@@ -350,15 +350,15 @@ def run():
         if not path.is_file():
             continue
         if rel.startswith("docs/") and rel.endswith(".md"):
-            body = path.read_text(errors="replace")
+            body = path.read_text(errors="replace", encoding="utf-8")
             errors += check_text(rel, body, doc_dir=path.parent)
             errors += check_symbols(rel, body, crates)
         elif rel.startswith(".github/") and rel.endswith((".yml", ".yaml")):
-            errors += check_text(rel, path.read_text(errors="replace"))
+            errors += check_text(rel, path.read_text(errors="replace", encoding="utf-8"))
         elif cites_docs(rel):
-            errors += check_cited_docs(rel, path.read_text(errors="replace"))
+            errors += check_cited_docs(rel, path.read_text(errors="replace", encoding="utf-8"))
         elif headed(rel):
-            head = header(path.read_text(errors="replace"), slashes=rel.endswith(".ts"))
+            head = header(path.read_text(errors="replace", encoding="utf-8"), slashes=rel.endswith(".ts"))
             errors += check_text(rel, head)
     return errors
 

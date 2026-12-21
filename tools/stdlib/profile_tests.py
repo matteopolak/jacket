@@ -104,7 +104,7 @@ def split_case(jaic, case, env):
         exe = Path(tempfile.mkdtemp(prefix="profile-tests-")) / exe_name("case")
         command = [str(jaic), source.name, "-quiet", "-timings_raw", "-exe", str(exe)]
     started = time.monotonic()
-    built = subprocess.run(command, cwd=source.parent, env=env, capture_output=True, text=True)
+    built = subprocess.run(command, cwd=source.parent, env=env, capture_output=True, text=True, encoding="utf-8")
     result = {"build": time.monotonic() - started, "run": 0.0}
     for text in (built.stdout, built.stderr):
         for line in text.splitlines():
@@ -159,7 +159,7 @@ def run_jacket(jacket, extra):
         [str(jacket), "test", "-q", "--format", "json", *extra],
         cwd=ROOT,
         stdout=subprocess.PIPE,
-        text=True,
+        text=True, encoding="utf-8",
     )
     lines = list(process.stdout)
     process.wait()

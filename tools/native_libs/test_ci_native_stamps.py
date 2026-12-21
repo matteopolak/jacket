@@ -11,14 +11,14 @@ SCRIPT = Path(__file__).with_name("ci_native_deps.sh")
 
 class Stamps(unittest.TestCase):
     def setUp(self):
-        text = SCRIPT.read_text()
+        text = SCRIPT.read_text(encoding="utf-8")
         self.function = re.search(r"^stamped\(\) \{.*?^\}\n", text, re.S | re.M).group(0)
 
     def test_rebuilds_only_when_something_changed(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "in").mkdir()
-            (root / "in/f").write_text("a")
+            (root / "in/f").write_text("a", encoding="utf-8")
             (root / "out").mkdir()
             script = f"""set -euo pipefail
 os=Linux
@@ -37,7 +37,7 @@ rm -r out
 stamped x out in -- build
 """
             result = subprocess.run(
-                ["bash", "-c", script], cwd=root, text=True, capture_output=True
+                ["bash", "-c", script], cwd=root, text=True, capture_output=True, encoding="utf-8"
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             lines = result.stdout.splitlines()

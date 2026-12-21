@@ -64,7 +64,7 @@ def version_key(tag: str) -> tuple[int, ...]:
 def git_lookup(url: str, request: str) -> list[str]:
     """The tags of the repository at `url`, or its head's commit (`request` is `tags` or `head`)."""
     options, patterns = (["--tags", "--refs"], []) if request == "tags" else ([], ["HEAD"])
-    done = subprocess.run(["git", "ls-remote", *options, url, *patterns], capture_output=True, text=True, timeout=120)
+    done = subprocess.run(["git", "ls-remote", *options, url, *patterns], capture_output=True, text=True, timeout=120, encoding="utf-8")
     if done.returncode:
         raise LookupError(f"{url}: {done.stderr.strip() or 'git ls-remote failed'}")
     lines = [line.split("\t") for line in done.stdout.splitlines() if "\t" in line]
@@ -155,15 +155,15 @@ def update_pin(manifest: Manifest, row: Row, download) -> None:
         swaps[digest] = hashlib.sha256(content).hexdigest()
 
     file = manifest.path
-    lines = file.read_text().split("\n")
+    lines = file.read_text(encoding="utf-8").split("\n")
     start, end = entry_span(lines, ["sources", row.name])
     for index in range(start, end + 1):
         line = re.sub(r'("revision"\s*:\s*)"[^"]*"', lambda found: f'{found[1]}{json.dumps(new)}', lines[index])
         for was, now in swaps.items():
             line = line.replace(was, now)
         lines[index] = line
-    file.write_text("\n".join(lines))
-    manifest.data = json.loads(file.read_text())
+    file.write_text("\n".join(lines), encoding="utf-8")
+    manifest.data = json.loads(file.read_text(encoding="utf-8"))
 
 
 # Reporting what a bump changed
@@ -287,20 +287,20 @@ def generate_modules(modules: list[str]) -> list[tuple[str, str]]:
     failures = []
     for module in modules:
         done = subprocess.run([sys.executable, str(ROOT / "tools/bindings/generator/generate.py"), "--module", module],
-                              cwd=ROOT, capture_output=True, text=True)
+                              cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
         if done.returncode:
             failures.append((module, (done.stderr or done.stdout).strip().splitlines()[-1]))
     return failures
 
 
 def changed_declaration_files() -> dict[str, tuple[str, str]]:
-    names = subprocess.run(["git", "diff", "--name-only", "--", "stdlib"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+    names = subprocess.run(["git", "diff", "--name-only", "--", "stdlib"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout.split()
     files = {}
     for name in names:
         if not name.endswith(".jai"):
             continue
-        old = subprocess.run(["git", "show", f"HEAD:{name}"], cwd=ROOT, capture_output=True, text=True).stdout
-        files[name] = (old, (ROOT / name).read_text())
+        old = subprocess.run(["git", "show", f"HEAD:{name}"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
+        files[name] = (old, (ROOT / name).read_text(encoding="utf-8"))
     return files
 
 

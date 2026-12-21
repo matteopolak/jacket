@@ -24,7 +24,7 @@ from toolkit.hashing import sha256_file
 
 def audit(native, plat):
     native = native.resolve()
-    meta = json.loads((native / "sdl3/build.json").read_text())
+    meta = json.loads((native / "sdl3/build.json").read_text(encoding="utf-8"))
     assert meta["platform"] == plat and meta["version"] == version_text()
     for name, digest in meta["artifacts"].items():
         assert sha256_file((native / name)) == digest, name

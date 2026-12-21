@@ -60,11 +60,11 @@ def decoded(data):
     return (desc, rgba)
 
 
-allcases = json.loads((root / "decode-cases.json").read_text())
+allcases = json.loads((root / "decode-cases.json").read_text(encoding="utf-8"))
 padding = bytes((0, 0, 0, 0, 0, 0, 0, 1))
 encoder_checks = 0
 for mode in sys.argv[2:]:
-    for case in json.loads((root / "png-cases.json").read_text()):
+    for case in json.loads((root / "png-cases.json").read_text(encoding="utf-8")):
         if not case["valid"]:
             continue
         expected = (root / "expected" / (case["name"] + ".rgba")).read_bytes()
@@ -94,5 +94,5 @@ summary = {
     "qoi_cases": sum(c["codec"] == "QOI" for c in allcases),
     "combined_decoder_cases": len(allcases),
 }
-(root / "qoi-source.json").write_text(json.dumps(summary, indent=2) + "\n")
+(root / "qoi-source.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 print(summary, flush=True)

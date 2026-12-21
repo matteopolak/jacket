@@ -44,7 +44,7 @@ class ManifestError(Exception):
 def load_manifest(path: Path = MANIFEST) -> dict:
     """The manifest, checked: every library names a pinned archive and gives each triple a
     run or a reason it cannot run. Raises ManifestError with every problem found."""
-    manifest = json.loads(path.read_text())
+    manifest = json.loads(path.read_text(encoding="utf-8"))
     problems = []
     triples = manifest.get("triples", {})
     ids = set()
@@ -309,9 +309,9 @@ def run_sandboxed(command: list[str], scratch: Path, reads: list[Path], sandboxe
         box = usb.make_sandbox(reads=reads, writes=[scratch])
         command, env = usb.confine(box, scratch, command, None)
     if stdout_to is None:
-        return subprocess.run(command, capture_output=True, text=True, env=env, timeout=600, cwd=scratch)
+        return subprocess.run(command, capture_output=True, text=True, env=env, timeout=600, cwd=scratch, encoding="utf-8")
     with open(stdout_to, "w", encoding="utf-8") as sink:
-        return subprocess.run(command, stdout=sink, stderr=subprocess.PIPE, text=True, env=env, timeout=600, cwd=scratch)
+        return subprocess.run(command, stdout=sink, stderr=subprocess.PIPE, text=True, env=env, timeout=600, cwd=scratch, encoding="utf-8")
 
 
 def run_cell(manifest: dict, lib: dict, triple: str, generator: Path, clang: str, sandboxed: bool) -> dict:
@@ -348,7 +348,7 @@ def run_cell(manifest: dict, lib: dict, triple: str, generator: Path, clang: str
             gen = run_sandboxed(generate, scratch, reads, sandboxed)
             if gen.returncode != 0 or not out.exists():
                 return failed(result, "error", f"{header}: {first_error(gen.stdout + gen.stderr)}", gen.stdout + gen.stderr)
-            generated = generated_layouts(out.read_text())
+            generated = generated_layouts(out.read_text(encoding="utf-8"))
             frontend = [clang, "-x", "c", "-w", f"--target={triple}", *extra]
             for directory in dirs["includes"]:
                 frontend += ["-I", directory]
@@ -371,7 +371,7 @@ def run_cell(manifest: dict, lib: dict, triple: str, generator: Path, clang: str
                 total.unmatched += [f"{header}: {name}" for name in sorted(generated)]
                 continue
             probe = scratch / f"{Path(header).stem}-probe.c"
-            probe.write_text(source_text)
+            probe.write_text(source_text, encoding="utf-8")
             compiled = run_sandboxed([*frontend, "-S", "-emit-llvm", "-o", "-", str(probe)], scratch, reads, sandboxed)
             if compiled.returncode != 0:
                 text = compiled.stdout + compiled.stderr
@@ -429,7 +429,7 @@ def main(argv=None) -> int:
             results.append(result)
             print(format_line(result), flush=True)
     if args.json:
-        args.json.write_text(json.dumps(results, indent=2) + "\n")
+        args.json.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     failed = [r for r in results if r["status"] in ("error", "mismatch")]
     print(f"{len(results)} cells: {sum(r['status'] == 'ok' for r in results)} ok, "
           f"{sum(r['status'] == 'skipped' for r in results)} skipped, {len(failed)} failing")

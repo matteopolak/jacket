@@ -286,7 +286,7 @@ def checkout_build(path: Path) -> tuple[Path, str]:
         raise ValueError(f'{path.name} is not a built jaic; build it first with `just build`')
 
     def git(*argv: str) -> str:
-        done = subprocess.run(['git', *argv], cwd=ROOT, capture_output=True, text=True)
+        done = subprocess.run(['git', *argv], cwd=ROOT, capture_output=True, text=True, encoding='utf-8')
         if done.returncode:
             raise ValueError(f"git {' '.join(argv)} failed: {done.stderr.strip()}")
         return done.stdout.strip()

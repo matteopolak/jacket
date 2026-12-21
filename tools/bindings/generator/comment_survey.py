@@ -122,7 +122,7 @@ def survey(name: str, files: list[Path]) -> None:
     kinds, features, total, star_columns, lines = Counter(), Counter(), 0, 0, 0
     compiled = {key: re.compile(pattern, re.M) for key, pattern in FEATURES.items()}
     for path in files:
-        for comment in comments(path.read_text(errors='replace')):
+        for comment in comments(path.read_text(errors='replace', encoding='utf-8')):
             total += 1
             lines += comment.count('\n') + 1
             for kind, pattern in KINDS.items():

@@ -102,7 +102,7 @@ def prepare(source, destination, stop_before=None):
         patched_source_sha256=sha256_bytes((destination / "rpmalloc.c").read_bytes()),
         reason="Reviewed private SDK fixes; see patches and native configuration design",
     )
-    (destination / "provenance.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (destination / "provenance.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return destination
 
 

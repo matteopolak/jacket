@@ -57,7 +57,7 @@ def slot_dir() -> Path:
 
 def holder(path: Path) -> str:
     try:
-        text = path.read_text().strip()
+        text = path.read_text(encoding="utf-8").strip()
     except OSError:
         text = ""
     return text or "an unknown job"
@@ -66,7 +66,7 @@ def holder(path: Path) -> str:
 def try_take(directory: Path, count: int, who: str):
     """The open file of the first free slot, locked and labelled `who`, or None when all are held."""
     for index in range(count):
-        handle = open(directory / f"slot-{index}", "a+")
+        handle = open(directory / f"slot-{index}", "a+", encoding="utf-8")
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:

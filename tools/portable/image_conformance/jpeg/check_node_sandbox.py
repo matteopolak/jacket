@@ -42,7 +42,7 @@ def main():
             capture_output=True,
             text=True,
             check=True,
-            timeout=30,
+            timeout=30, encoding="utf-8",
         )
         if not result.stdout.startswith("v24."):
             raise SystemExit("Expected the configured Node24 runtime")

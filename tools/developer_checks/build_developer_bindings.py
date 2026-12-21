@@ -31,7 +31,7 @@ def llvm_prefix(prefix=None):
         if (found / "include/clang-c/Index.h").is_file():
             configured = found
         else:
-            configured = subprocess.check_output([str(config), "--prefix"], text=True).strip()
+            configured = subprocess.check_output([str(config), "--prefix"], text=True, encoding="utf-8").strip()
     # Not resolved: the recorded tool paths must keep the link, not the folder it points at today.
     sdk = Path(configured).absolute()
     if not sdk.is_dir():
@@ -52,7 +52,7 @@ def mingw_prefix():
     configured = os.environ.get("DEVELOPER_TOOLS_MINGW_PREFIX")
     if configured:
         return Path(configured)
-    formula = subprocess.check_output(["brew", "--prefix", "mingw-w64"], text=True).strip()
+    formula = subprocess.check_output(["brew", "--prefix", "mingw-w64"], text=True, encoding="utf-8").strip()
     return Path(formula) / "toolchain-x86_64"
 
 
@@ -96,7 +96,7 @@ def build(prefix=None):
         elif link.exists():
             raise RuntimeError(f"Refusing to replace non-symlink native dependency: {link}")
         link.symlink_to(library)
-    (directory / "compiler-path.txt").write_text(str(prefix / "bin/clang"))
+    (directory / "compiler-path.txt").write_text(str(prefix / "bin/clang"), encoding="utf-8")
     return output
 
 

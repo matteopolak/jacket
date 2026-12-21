@@ -166,7 +166,7 @@ def limit_memory():
 
 def unit_timeout_of(target: str) -> int:
     """The target's own timeout, from fuzz/targets.json (the one tools/fuzz/fuzz.py uses)."""
-    settings = json.loads((ROOT / "fuzz" / "targets.json").read_text())[target]
+    settings = json.loads((ROOT / "fuzz" / "targets.json").read_text(encoding="utf-8"))[target]
     return int(settings.get("timeout", 10))
 
 
@@ -184,7 +184,7 @@ def run_replay(command: list[str], timeout: float) -> Replay:
         done = subprocess.run(
             command, cwd=ROOT, env={**os.environ, **REPLAY_ENV},
             capture_output=True, text=True, errors="replace", timeout=timeout,
-            preexec_fn=limit_memory if sys.platform == "linux" else None,
+            preexec_fn=limit_memory if sys.platform == "linux" else None, encoding="utf-8",
         )
     except subprocess.TimeoutExpired as error:
         partial = error.stderr or b""

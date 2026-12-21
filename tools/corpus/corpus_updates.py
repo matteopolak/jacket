@@ -85,7 +85,7 @@ def pinned_revisions(manifest: Path = MANIFEST) -> dict[str, str]:
     ...     list(pinned_revisions(p))
     ['a/b']
     """
-    projects = json.loads(manifest.read_text())["projects"]
+    projects = json.loads(manifest.read_text(encoding="utf-8"))["projects"]
     return {p["repository"]: p["revision"] for p in projects if p.get("selection") != "stale-excluded" and p["repository"] not in SUBMODULE_SOURCES}
 
 
@@ -244,7 +244,7 @@ def table(rows: list[Row]) -> str:
 
 def held_count(manifest: Path = MANIFEST) -> int:
     """How many manifest repositories are held at a consumer's submodule commit instead of following their default branch."""
-    projects = json.loads(manifest.read_text())["projects"]
+    projects = json.loads(manifest.read_text(encoding="utf-8"))["projects"]
     return sum(p.get("selection") != "stale-excluded" and p["repository"] in SUBMODULE_SOURCES for p in projects)
 
 
@@ -270,7 +270,7 @@ def summary(rows: list[Row], held: int = 0) -> str:
 
 def git(cache: Path, *args: str, stdin: str | None = None, capture: bool = True) -> str:
     result = subprocess.run(["git", "--git-dir", str(cache), *args], input=stdin, text=True, check=True,
-                            capture_output=capture)
+                            capture_output=capture, encoding="utf-8")
     return result.stdout if capture else ""
 
 
@@ -337,13 +337,13 @@ def run_sweep(jaic: str, cases: list[dict], label: str) -> dict[str, str]:
     folder = output_dir("corpus-updates")
     folder.mkdir(parents=True, exist_ok=True)
     cases_file, results = folder / "cases.json", folder / f"{label}.json"
-    cases_file.write_text(json.dumps(cases, indent=1))
+    cases_file.write_text(json.dumps(cases, indent=1), encoding="utf-8")
     results.unlink(missing_ok=True)
     subprocess.run(sweep_args(jaic, results), cwd=ROOT, check=False,
                    env={**os.environ, "JAIC_UPSTREAM_CASES": str(cases_file)})
     if not results.exists():
         raise SystemExit(f"the sweep wrote no results ({results})")
-    return {row["id"]: row["outcome"] for row in json.loads(results.read_text())}
+    return {row["id"]: row["outcome"] for row in json.loads(results.read_text(encoding="utf-8"))}
 
 
 def outcome_changes(before: dict[str, str], after: dict[str, str]) -> tuple[list[str], list[str]]:
@@ -382,7 +382,7 @@ def pull(repos: list[str], all_changed: bool, sweep: bool, jaic: str | None, job
     folder = output_dir("corpus-updates")
     folder.mkdir(parents=True, exist_ok=True)
     cases_file = folder / "cases.json"
-    cases_file.write_text(json.dumps(cases, indent=1))
+    cases_file.write_text(json.dumps(cases, indent=1), encoding="utf-8")
     print(f"\nCompare before and after (run once before pulling, once after, with --results):\n  "
           f"{sweep_command(jaic or 'target/release/jaic', cases_file, folder / 'RESULTS.json')}")
     if sweep and cases:

@@ -12,14 +12,14 @@ class ReferenceTests(unittest.TestCase):
             root = Path(d)
             pages = root / "docs/language"
             pages.mkdir(parents=True)
-            (pages / "defer.md").write_text("# defer\n\nRuns at exit. [@a-2019-01-01-t, 0:01:02] [@b-2019-01-01-gone]\n")
+            (pages / "defer.md").write_text("# defer\n\nRuns at exit. [@a-2019-01-01-t, 0:01:02] [@b-2019-01-01-gone]\n", encoding="utf-8")
             problems = check.reference_problems(pages, {"a-2019-01-01-t"}, root)
             self.assertEqual(problems, [f"{Path('docs/language/defer.md')}:3: `b-2019-01-01-gone` has no heading in docs/sources"])
 
     def test_a_page_whose_keys_all_have_headings_passes(self):
         with tempfile.TemporaryDirectory() as d:
             pages = Path(d)
-            (pages / "x.md").write_text("Rule. [@a-2019-01-01-t, 0:01:02]\n")
+            (pages / "x.md").write_text("Rule. [@a-2019-01-01-t, 0:01:02]\n", encoding="utf-8")
             self.assertEqual(check.reference_problems(pages, {"a-2019-01-01-t"}, pages), [])
 
 
@@ -50,7 +50,7 @@ class KeyTests(unittest.TestCase):
 
     def test_keys_are_the_headings_of_the_catalogue(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "code.md").write_text("# Code\n\n## o/r\n\nurl\n\n## o/s\n")
+            (Path(d) / "code.md").write_text("# Code\n\n## o/r\n\nurl\n\n## o/s\n", encoding="utf-8")
             self.assertEqual(check.known_keys(Path(d)), {"o/r", "o/s"})
 
 
@@ -72,13 +72,13 @@ class GeneratedTests(unittest.TestCase):
     def test_a_file_that_matches_the_manifests_has_no_problems(self):
         cite = manifests.Cite("M.f", "o/r", "a.jai:1", "code", "")
         self.manifest(cite)
-        self.source.write_text("// Doc.\n// Sources: [@o/r, a.jai:1]\nf :: () {}\n")
+        self.source.write_text("// Doc.\n// Sources: [@o/r, a.jai:1]\nf :: () {}\n", encoding="utf-8")
         self.assertEqual(check.stale_problems(self.ROWS, [cite], self.root), [])
         self.assertEqual(check.manifest_problems(self.ROWS, self.dir, {"o/r"}), [])
 
     def test_a_file_that_differs_from_the_manifests_is_reported(self):
         cite = manifests.Cite("M.f", "o/r", "a.jai:1", "code", "")
-        self.source.write_text("// Doc.\n// Sources: [@o/r, a.jai:2]\nf :: () {}\n")
+        self.source.write_text("// Doc.\n// Sources: [@o/r, a.jai:2]\nf :: () {}\n", encoding="utf-8")
         problems = check.stale_problems(self.ROWS, [cite], self.root)
         self.assertEqual(len(problems), 1)
         self.assertIn("stdlib/M/module.jai", problems[0])
@@ -89,7 +89,7 @@ class GeneratedTests(unittest.TestCase):
         self.assertEqual(sorted(p.split(":")[0] for p in problems), ["M.f", "M.g"])
 
     def test_a_manifest_that_is_not_sorted_or_not_json_is_reported(self):
-        (self.dir / "code.jsonl").write_text("not json\n")
+        (self.dir / "code.jsonl").write_text("not json\n", encoding="utf-8")
         self.assertEqual(len(check.manifest_problems(self.ROWS, self.dir, set())), 1)
 
 
@@ -97,7 +97,7 @@ class CoverageTests(unittest.TestCase):
     def test_declarations_without_a_sources_line_are_counted(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "m.jai").write_text("// Doc.\n// Sources: [@o/r, a:1]\nwith :: () {}\n\n// Doc.\nwithout :: () {}\n\nbare :: () {}\n")
+            (root / "m.jai").write_text("// Doc.\n// Sources: [@o/r, a:1]\nwith :: () {}\n\n// Doc.\nwithout :: () {}\n\nbare :: () {}\n", encoding="utf-8")
             rows = [{"symbol": "with", "documented": True, "docs_file": "m.jai", "docs_line": 3},
                     {"symbol": "without", "documented": True, "docs_file": "m.jai", "docs_line": 6},
                     {"symbol": "bare", "documented": False, "docs_file": "m.jai", "docs_line": 8}]
@@ -106,7 +106,7 @@ class CoverageTests(unittest.TestCase):
     def test_an_overloaded_name_counts_once_and_is_cited_when_any_overload_is(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "m.jai").write_text("// Doc.\n// Sources: [@o/r, a:1]\nf :: (a: int) {}\n\n// Doc.\nf :: (a: float) {}\n\n// Doc.\ng :: () {}\n")
+            (root / "m.jai").write_text("// Doc.\n// Sources: [@o/r, a:1]\nf :: (a: int) {}\n\n// Doc.\nf :: (a: float) {}\n\n// Doc.\ng :: () {}\n", encoding="utf-8")
             rows = [{"module": "M", "symbol": "f", "documented": True, "docs_file": "m.jai", "docs_line": 3},
                     {"module": "M", "symbol": "f", "documented": True, "docs_file": "m.jai", "docs_line": 6},
                     {"module": "M", "symbol": "g", "documented": True, "docs_file": "m.jai", "docs_line": 9}]
@@ -115,7 +115,7 @@ class CoverageTests(unittest.TestCase):
     def test_an_uncited_name_is_a_problem_and_a_cited_one_is_not(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "m.jai").write_text("// Doc.\n// Sources: [@o/r, a:1]\nf :: () {}\n\n// Doc.\ng :: () {}\n")
+            (root / "m.jai").write_text("// Doc.\n// Sources: [@o/r, a:1]\nf :: () {}\n\n// Doc.\ng :: () {}\n", encoding="utf-8")
             rows = [{"module": "M", "symbol": "f", "documented": True, "docs_file": "m.jai", "docs_line": 3},
                     {"module": "M", "symbol": "g", "documented": True, "docs_file": "m.jai", "docs_line": 6}]
             self.assertEqual(check.uncited_problems(rows, root), ["M.g: no Sources line"])
@@ -124,8 +124,8 @@ class CoverageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "stdlib/M").mkdir(parents=True)
-            (root / "stdlib/M/module.jai").write_text("// Tables.\n// Format sources: [@spec-x-y], [@spec-x-z]\n\n#load \"a.jai\";\n")
-            (root / "m.jai").write_text("MAGIC :: 1;\nf :: () {}\n")
+            (root / "stdlib/M/module.jai").write_text("// Tables.\n// Format sources: [@spec-x-y], [@spec-x-z]\n\n#load \"a.jai\";\n", encoding="utf-8")
+            (root / "m.jai").write_text("MAGIC :: 1;\nf :: () {}\n", encoding="utf-8")
             rows = [{"module": "M", "symbol": "MAGIC", "kind": "constant", "documented": False, "docs_file": "m.jai", "docs_line": 1},
                     {"module": "M", "symbol": "f", "kind": "procedure", "documented": False, "docs_file": "m.jai", "docs_line": 2},
                     {"module": "N", "symbol": "MAGIC", "kind": "constant", "documented": False, "docs_file": "m.jai", "docs_line": 1}]
@@ -136,7 +136,7 @@ class CoverageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "stdlib/M").mkdir(parents=True)
-            (root / "stdlib/M/module.jai").write_text("// Tables.\n\n// Format sources: [@spec-x-y]\n")
+            (root / "stdlib/M/module.jai").write_text("// Tables.\n\n// Format sources: [@spec-x-y]\n", encoding="utf-8")
             self.assertEqual(check.format_sources("M", root), [])
 
     def test_a_format_sources_key_needs_a_heading_but_no_location(self):

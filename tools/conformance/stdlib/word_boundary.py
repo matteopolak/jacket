@@ -86,7 +86,7 @@ def main():
     )
     path = parser.parse_args().output or output_dir("word-boundary-conformance", "expected.jai")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(generate(), newline="\n")
+    path.write_text(generate(), newline="\n", encoding="utf-8")
     print(path)
 
 

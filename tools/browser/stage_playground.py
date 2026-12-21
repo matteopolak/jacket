@@ -22,7 +22,7 @@ def listed_files(bundle):
     for name in REQUIRED:
         if not (bundle / name).is_file():
             raise SystemExit(f"{bundle} has no {name}; build it with tools/browser/build_scripting_wasm.py --release")
-    index = json.loads((bundle / "examples.json").read_text())
+    index = json.loads((bundle / "examples.json").read_text(encoding="utf-8"))
     for entry in index["examples"]:
         for file in [*entry["files"], *entry.get("assets", [])]:
             path = f"{entry['name']}/{file}"

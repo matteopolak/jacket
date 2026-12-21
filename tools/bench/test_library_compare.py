@@ -27,7 +27,7 @@ class LibpqDirectoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {'LIBPQ_DIR': tmp}):
             with self.assertRaisesRegex(SystemExit, 'LIBPQ_DIR'):
                 libpq_directory()
-            (Path(tmp) / 'libpq.so').write_text('')
+            (Path(tmp) / 'libpq.so').write_text('', encoding='utf-8')
             self.assertEqual(libpq_directory(), tmp)
 
 
@@ -95,7 +95,7 @@ class NativeLibrariesTests(unittest.TestCase):
         project = Path(tmp)
         (project / 'benches').mkdir()
         for name in names:
-            (project / 'benches' / name).write_text('')
+            (project / 'benches' / name).write_text('', encoding='utf-8')
         return project
 
     def test_only_the_native_files_of_the_libraries_asked_for_stay(self):

@@ -12,7 +12,7 @@ SCRIPT = Path(__file__).resolve().parent / "gen_regex_corpus.py"
 class Prerequisites(unittest.TestCase):
     def test_a_missing_cargo_names_how_to_install_rust(self):
         env = dict(os.environ, PATH=os.devnull)
-        result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, env=env)
+        result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, env=env, encoding="utf-8")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("cargo", result.stderr)
         self.assertIn("rustup.rs", result.stderr)

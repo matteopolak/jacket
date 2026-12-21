@@ -106,7 +106,7 @@ def write_stb_units(objects):
     units = {}
     for name in ('stb_image', 'stb_image_resize', 'stb_image_write'):
         path = objects / (name + '.c')
-        path.write_text(libraries[name]['code'])
+        path.write_text(libraries[name]['code'], encoding='utf-8')
         units[name] = [path]
     return units
 

@@ -89,7 +89,7 @@ def results(report: Path) -> tuple[list[str], list[str], int]:
 
 def expected_failures() -> set[str]:
     """The listed cases: every line of the expected file that is not a comment or blank."""
-    lines = [line.strip() for line in EXPECTED.read_text().splitlines()] if EXPECTED.exists() else []
+    lines = [line.strip() for line in EXPECTED.read_text(encoding="utf-8").splitlines()] if EXPECTED.exists() else []
     return {line for line in lines if line and not line.startswith("#")}
 
 
@@ -112,7 +112,7 @@ def main() -> int:
         ["bash", "-c", SCRIPT, "h2spec", str(server), str(h2spec), str(report), str(log)],
         reads=[server.parent, h2spec.parent, *native], writes=[report.parent], scratch=args.work / "scratch",
         check=False, timeout=900)
-    print(log.read_text() if log.exists() else "h2spec wrote no log")
+    print(log.read_text(encoding="utf-8") if log.exists() else "h2spec wrote no log")
     if not report.exists():
         print("h2spec wrote no report", file=sys.stderr)
         return 1
@@ -120,8 +120,8 @@ def main() -> int:
     failed, passed, skipped = results(report)
     print(f"h2spec {H2SPEC}: {len(passed)} passed, {len(failed)} failed, {skipped} skipped")
     if args.update:
-        header = [line for line in EXPECTED.read_text().splitlines() if line.startswith("#")] if EXPECTED.exists() else []
-        EXPECTED.write_text("\n".join([*header, *sorted(failed)]) + "\n")
+        header = [line for line in EXPECTED.read_text(encoding="utf-8").splitlines() if line.startswith("#")] if EXPECTED.exists() else []
+        EXPECTED.write_text("\n".join([*header, *sorted(failed)]) + "\n", encoding="utf-8")
         return 0
     listed = expected_failures()
     new = sorted(set(failed) - listed)

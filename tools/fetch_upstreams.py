@@ -1171,7 +1171,7 @@ RECENCY_EXEMPT = DEPENDENCIES + LIBRARIES + STAR_REPOSITORIES
 
 def git(cache: Path, *args: str) -> str:
     return subprocess.check_output(
-        ["git", "--git-dir", str(cache), *args], text=True
+        ["git", "--git-dir", str(cache), *args], text=True, encoding="utf-8"
     ).strip()
 
 
@@ -1264,7 +1264,7 @@ def git_network(args: list[str], backoff: Backoff | None = None, run=None, **opt
     shared by all workers), not a failure. The command fails once the waits total RETRY_TOTAL_WAIT
     seconds, or at once for any other error.
 
-    Example: `git_network(["git", "ls-remote", url, "HEAD"], text=True).stdout`."""
+    Example: `git_network(["git", "ls-remote", url, "HEAD"], encoding="utf-8").stdout`."""
     backoff = backoff or BACKOFF
     run = run or subprocess.run
     waited = 0.0
@@ -1690,7 +1690,7 @@ def main() -> None:
     args = parser.parse_args()
     since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
     manifest = ROOT / "corpus/upstreams.json"
-    old = json.loads(manifest.read_text()) if manifest.exists() else {"projects": []}
+    old = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {"projects": []}
     pins = {p["repository"]: p for p in old["projects"]}
     projects = []
     wanted = None

@@ -16,10 +16,10 @@ class Pins(unittest.TestCase):
             (root / ".github/actions/a").mkdir(parents=True)
             workflow = root / ".github/workflows/w.yml"
             workflow.write_text(
-                "node-version: '22'\nenv:\n  MESA_VERSION: 1.2.3\n"
+                "node-version: '22'\nenv:\n  MESA_VERSION: 1.2.3\n", encoding="utf-8"
             )
             (root / ".github/actions/a/action.yml").write_text(
-                "python-version: '3.1'\n"
+                "python-version: '3.1'\n", encoding="utf-8"
             )
             manifest = {name: "9" for name in pins.RULES}
             manifest["mesa"] = "9.9.9"
@@ -30,11 +30,11 @@ class Pins(unittest.TestCase):
             self.assertTrue(any("no workflow mentions `ruff`" in p for p in problems))
             pins.run(root, manifest, write=True)
             self.assertEqual(
-                workflow.read_text(),
+                workflow.read_text(encoding="utf-8"),
                 "node-version: '24'\nenv:\n  MESA_VERSION: 9.9.9\n",
             )
             self.assertEqual(
-                (root / ".github/actions/a/action.yml").read_text(),
+                (root / ".github/actions/a/action.yml").read_text(encoding="utf-8"),
                 "python-version: '3.14'\n",
             )
 
@@ -76,12 +76,12 @@ class Pins(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / ".github").mkdir()
-            (root / ".github/pins.json").write_text('{"llvm": "31.4.1"}')
+            (root / ".github/pins.json").write_text('{"llvm": "31.4.1"}', encoding="utf-8")
             (root / "tools/ci").mkdir(parents=True)
-            (root / "tools/ci/a.sh").write_text("install llvm 31.4.1\n")
-            (root / "tools/ci/b.sh").write_text("version 31.4.10 and 131.4.1\n")
+            (root / "tools/ci/a.sh").write_text("install llvm 31.4.1\n", encoding="utf-8")
+            (root / "tools/ci/b.sh").write_text("version 31.4.10 and 131.4.1\n", encoding="utf-8")
             (root / "docs").mkdir()
-            (root / "docs/c.md").write_text("LLVM 31 (31.4)\n")
+            (root / "docs/c.md").write_text("LLVM 31 (31.4)\n", encoding="utf-8")
             self.assertEqual(
                 pins.literal_llvm_versions(root, "31.4.1"), ["tools/ci/a.sh"]
             )

@@ -71,19 +71,19 @@ class WglLintContexts(unittest.TestCase):
                 ],
                 "unvisited_files": [],
             }
-            manifest.write_text(json.dumps(data))
+            manifest.write_text(json.dumps(data), encoding="utf-8")
             self.assertTrue(runner.lint_coverage(manifest, 0, required)["clean"])
             self.assertFalse(runner.lint_coverage(manifest, 1, required)["clean"])
             data["contexts"][0]["visited_files"] = []
-            manifest.write_text(json.dumps(data))
+            manifest.write_text(json.dumps(data), encoding="utf-8")
             self.assertFalse(runner.lint_coverage(manifest, 0, required)["clean"])
             data["contexts"][0] = {
                 "complete": False,
                 "visited_files": list(map(str, required)),
             }
-            manifest.write_text(json.dumps(data))
+            manifest.write_text(json.dumps(data), encoding="utf-8")
             self.assertFalse(runner.lint_coverage(manifest, 0, required)["clean"])
-            manifest.write_text("{")
+            manifest.write_text("{", encoding="utf-8")
             self.assertFalse(runner.lint_coverage(manifest, 0, required)["clean"])
 
 

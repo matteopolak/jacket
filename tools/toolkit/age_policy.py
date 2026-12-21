@@ -33,7 +33,7 @@ def recent(fetched, now, ttl):
 def load_cache(path):
     """The JSON object in `path`; empty when the file is missing or unreadable."""
     try:
-        data = json.loads(Path(path).read_text())
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -44,5 +44,5 @@ def save_cache(path, cache):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
-    temporary.write_text(json.dumps(cache, sort_keys=True))
+    temporary.write_text(json.dumps(cache, sort_keys=True), encoding="utf-8")
     os.replace(temporary, path)

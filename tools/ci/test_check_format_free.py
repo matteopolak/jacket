@@ -12,7 +12,7 @@ class FormatFree(unittest.TestCase):
             for name, text in files.items():
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text)
+                path.write_text(text, encoding="utf-8")
             return check.problems(root)
 
     def test_a_public_free_in_a_format_module_is_reported(self):

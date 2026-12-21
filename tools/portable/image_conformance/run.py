@@ -127,11 +127,11 @@ def main():
         )
     compiler = (args.jaic or cargo_binary("jaic")).resolve(strict=True)
     head = subprocess.check_output(
-        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True, encoding="utf-8"
     ).strip()
     dirty = bool(
         subprocess.check_output(
-            ["git", "status", "--porcelain"], cwd=ROOT, text=True
+            ["git", "status", "--porcelain"], cwd=ROOT, text=True, encoding="utf-8"
         ).strip()
     )
     if args.expected_source and (head != args.expected_source or dirty):
@@ -166,7 +166,7 @@ def main():
         "passed": False,
     }
     try:
-        with (root / "commands.log").open("w+") as log:
+        with (root / "commands.log").open("w+", encoding="utf-8") as log:
             for script in (
                 "prepare_png.py",
                 "prepare_decode.py",
@@ -234,7 +234,7 @@ def main():
                         "decode_corpus": "decode-cases.json",
                         "ico_corpus": "ico-cases.json",
                     }[stem]
-                    expected_cases = json.loads((root / filename).read_text())
+                    expected_cases = json.loads((root / filename).read_text(encoding="utf-8"))
                     actual = {}
                     completed = []
                     diagnostics = []
@@ -289,7 +289,7 @@ def main():
         receipt["error"] = f"{type(error).__name__}: {error}"
         raise
     finally:
-        (root / "result.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        (root / "result.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(
         json.dumps(
             {

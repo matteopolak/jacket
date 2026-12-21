@@ -88,7 +88,7 @@ def register(folder: Path, package: str, revision: str) -> None:
     """
     major, minor, micro = (revision.split(".") + ["0", "0"])[:3]
     (folder / "package.xml").write_text(
-        PACKAGE_XML.format(path=package, major=major, minor=minor, micro=micro)
+        PACKAGE_XML.format(path=package, major=major, minor=minor, micro=micro), encoding="utf-8"
     )
 
 
@@ -171,7 +171,7 @@ def install(sdk: Path, manifest: dict[str, str]) -> dict[str, str]:
         text=True,
         env=environment,
         capture_output=True,
-        check=False,
+        check=False, encoding="utf-8",
     )
     if licenses.returncode != 0:
         raise SystemExit(
@@ -212,10 +212,10 @@ def main() -> int:
     for name, value in values.items():
         print(f"{name}={value}")
     if env_file := os.environ.get("GITHUB_ENV"):
-        with open(env_file, "a") as out:
+        with open(env_file, "a", encoding="utf-8") as out:
             out.writelines(f"{name}={value}\n" for name, value in values.items())
     if path_file := os.environ.get("GITHUB_PATH"):
-        with open(path_file, "a") as out:
+        with open(path_file, "a", encoding="utf-8") as out:
             out.writelines(
                 f"{sdk / folder}\n"
                 for folder in ("platform-tools", "emulator", "cmdline-tools/latest/bin")

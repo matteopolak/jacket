@@ -47,7 +47,7 @@ class BoltToolTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as raised:
                     build_pgo.bolt_tool("llvm-bolt", tmp)
             self.assertIn("--llvm-bin", str(raised.exception))
-            (Path(tmp) / build_pgo.exe_name("llvm-bolt")).write_text("")
+            (Path(tmp) / build_pgo.exe_name("llvm-bolt")).write_text("", encoding="utf-8")
             self.assertEqual(build_pgo.bolt_tool("llvm-bolt", tmp), str(Path(tmp) / build_pgo.exe_name("llvm-bolt")))
 
     def test_the_pinned_llvm_is_used_without_llvm_bin(self):
@@ -193,11 +193,11 @@ class TrainingEvidenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             (work / "training" / "pgo").mkdir(parents=True)
-            (work / "training" / "pgo" / "summary.json").write_text("old")
-            (work / "merged.profdata").write_text("profile")
+            (work / "training" / "pgo" / "summary.json").write_text("old", encoding="utf-8")
+            (work / "merged.profdata").write_text("profile", encoding="utf-8")
             build_pgo.reset_training_evidence(work)
             self.assertFalse((work / "training").exists())
-            self.assertEqual((work / "merged.profdata").read_text(), "profile")
+            self.assertEqual((work / "merged.profdata").read_text(encoding="utf-8"), "profile")
             build_pgo.reset_training_evidence(work)
 
     def test_failed_step_retains_output_and_bounded_diagnostic(self):
@@ -211,7 +211,7 @@ class TrainingEvidenceTests(unittest.TestCase):
             self.assertEqual(result["status"], "failed")
             self.assertEqual(result["exit_code"], 1)
             self.assertEqual(result["command"], ["jaic", "-O0"])
-            self.assertIn("missing backend library", path.read_text())
+            self.assertIn("missing backend library", path.read_text(encoding="utf-8"))
             diagnostics = "\n".join(str(c.args[0]) for c in log.call_args_list)
             self.assertIn("missing backend library", diagnostics)
             self.assertLess(len(diagnostics), 17000)
@@ -238,7 +238,7 @@ class TrainingEvidenceTests(unittest.TestCase):
 
             with mock.patch.object(build_pgo, "training_step", side_effect=step) as run, mock.patch.object(build_pgo, "lsp_session", return_value=(0, "session")):
                 build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, False, Path(tmp))
-            report = json.loads((Path(tmp) / "summary.json").read_text())
+            report = json.loads((Path(tmp) / "summary.json").read_text(encoding="utf-8"))
         for call in run.call_args_list:
             self.assertNotIn("expected", call.kwargs)
         lint = [r for r in report["steps"] if r["name"].startswith("jailint")]
@@ -259,7 +259,7 @@ class TrainingEvidenceTests(unittest.TestCase):
                 result = build_pgo.training_step("native", ["jaic"], {}, path, 30)
             self.assertEqual(result["exit_code"], "timeout")
             self.assertEqual(result["status"], "failed")
-            self.assertEqual(path.read_text(), "partial output\n")
+            self.assertEqual(path.read_text(encoding="utf-8"), "partial output\n")
 
     def test_inventory_distinguishes_requested_modes_and_writes_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -268,7 +268,7 @@ class TrainingEvidenceTests(unittest.TestCase):
                 return {"name": name, "command": list(map(str, cmd)), "exit_code": 0, "status": "completed"}
             with mock.patch.object(build_pgo, "training_step", side_effect=step), mock.patch.object(build_pgo, "lsp_session", return_value=(0, "session")):
                 problems = build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, True, Path(tmp))
-            report = json.loads((Path(tmp) / "summary.json").read_text())
+            report = json.loads((Path(tmp) / "summary.json").read_text(encoding="utf-8"))
         self.assertEqual(problems, [])
         commands = {r["name"]: r["command"] for r in report["steps"]}
         self.assertNotIn("--opt", commands["sweep (check and run)"])
@@ -283,7 +283,7 @@ class TrainingEvidenceTests(unittest.TestCase):
             result = build_pgo.training_step("failure", [build_pgo.sys.executable, "-c",
                 "import sys; print('native request'); print('backend unavailable', file=sys.stderr); sys.exit(7)"],
                 None, output, 30)
-            text = output.read_text()
+            text = output.read_text(encoding="utf-8")
         self.assertEqual(result["exit_code"], 7)
         self.assertEqual(result["status"], "failed")
         self.assertIn("native request", text)
@@ -298,7 +298,7 @@ class TrainingEvidenceTests(unittest.TestCase):
                         "status": "failed" if failed else "completed"}
             with mock.patch.object(build_pgo, "training_step", side_effect=step), mock.patch.object(build_pgo, "lsp_session", return_value=(0, "session")):
                 problems = build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, True, Path(tmp))
-            report = json.loads((Path(tmp) / "summary.json").read_text())
+            report = json.loads((Path(tmp) / "summary.json").read_text(encoding="utf-8"))
         self.assertEqual(problems, ["sweep (native -O2) (exit 1)"])
         self.assertEqual(report["problems"], problems)
 
@@ -308,7 +308,7 @@ class TrainingEvidenceTests(unittest.TestCase):
             with mock.patch.object(build_pgo, "training_step", side_effect=FileNotFoundError("missing jaic")):
                 with self.assertRaises(FileNotFoundError):
                     build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, True, Path(tmp))
-            report = json.loads((Path(tmp) / "summary.json").read_text())
+            report = json.loads((Path(tmp) / "summary.json").read_text(encoding="utf-8"))
         self.assertEqual(report["steps"][0]["status"], "aborted")
         self.assertIn("missing jaic", report["steps"][0]["error"])
         self.assertTrue(all(r["status"] == "not_started" for r in report["steps"][1:]))
@@ -317,7 +317,7 @@ class TrainingEvidenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             args = mock.Mock(jobs=2, step_timeout=30, verbose=False)
             def lsp(binary, env, output):
-                output.write_text("LSP protocol failed")
+                output.write_text("LSP protocol failed", encoding="utf-8")
                 return 1, "session"
             with mock.patch.object(build_pgo, "training_step", return_value={"status": "completed"}), mock.patch.object(build_pgo, "lsp_session", side_effect=lsp), mock.patch.object(build_pgo, "log") as log:
                 problems = build_pgo.train({"jaic": "jaic", "jailint": "jailint", "jailsp": "jailsp"}, args, {}, False, Path(tmp))

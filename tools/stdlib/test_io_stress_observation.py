@@ -47,7 +47,7 @@ class Observation(unittest.TestCase):
             process.kill.assert_not_called()
             observe.assert_called_once()
             self.assertEqual(
-                json.loads((root / "report/receipt.json").read_text())["exit"], -6
+                json.loads((root / "report/receipt.json").read_text(encoding="utf-8"))["exit"], -6
             )
 
     def test_only_original_supervisor_timeout_kills_child(self):
@@ -75,10 +75,10 @@ class Observation(unittest.TestCase):
                 process.communicate.call_args_list[0].kwargs, {"timeout": 17}
             )
             self.assertEqual(
-                (root / "report/program.stderr").read_text(), "actual stderr"
+                (root / "report/program.stderr").read_text(encoding="utf-8"), "actual stderr"
             )
             self.assertTrue(
-                json.loads((root / "report/receipt.json").read_text())[
+                json.loads((root / "report/receipt.json").read_text(encoding="utf-8"))[
                     "supervisor_timeout"
                 ]
             )
@@ -103,14 +103,14 @@ class Observation(unittest.TestCase):
                 problem = stress.run_copy(program, root / "cwd", 17, root / "report")
             self.assertIn("observer broke", problem)
             self.assertEqual(
-                json.loads((root / "report/receipt.json").read_text())["exit"], 0
+                json.loads((root / "report/receipt.json").read_text(encoding="utf-8"))["exit"], 0
             )
 
     def test_single_observation_preserves_existing_twelve_copy_workload(self):
         with self.fixture() as temporary:
             root = Path(temporary)
             source = root / "backends.jai"
-            source.write_text("main :: () {}")
+            source.write_text("main :: () {}", encoding="utf-8")
             argv = [
                 "io_stress",
                 "--copies",

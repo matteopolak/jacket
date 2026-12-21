@@ -65,7 +65,7 @@ class RunsOn(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "a.jai"
-            source.write_text('// test: skip_on(.WASM, reason = "a (b), c") serial\nmain :: () {}\n')
+            source.write_text('// test: skip_on(.WASM, reason = "a (b), c") serial\nmain :: () {}\n', encoding="utf-8")
             self.assertEqual(header_notes(source), ['skip_on(.WASM, reason = "a (b), c")', "serial"])
 
     def test_a_check_is_a_native_build(self):

@@ -57,7 +57,7 @@ def counted(command, scratch, stdin=None, drive=None):
     """The instructions `command` executes under cachegrind; `drive` talks to it over its pipes."""
     wrapped = ["valgrind", "--tool=cachegrind", "--cache-sim=no", "--cachegrind-out-file=/dev/null", *command]
     process = subprocess.Popen(
-        wrapped, cwd=scratch, env=stdlib_env(), text=drive is None, stdin=subprocess.PIPE if drive else None,
+        wrapped, cwd=scratch, env=stdlib_env(), encoding="utf-8" if drive is None else None, stdin=subprocess.PIPE if drive else None,
         stdout=subprocess.PIPE if drive else subprocess.DEVNULL, stderr=subprocess.PIPE,
     )
     if drive:

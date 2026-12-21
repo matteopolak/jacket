@@ -76,18 +76,18 @@ def main() -> int:
     ap.add_argument("--sdk", type=Path, required=True)
     ap.add_argument("--check", action="store_true")
     args = ap.parse_args()
-    config = json.loads(CONFIG.read_text())
+    config = json.loads(CONFIG.read_text(encoding="utf-8"))
     roots = {"sdk": args.sdk}
 
     def read(entry: dict) -> str:
-        return (roots[entry["root"]] / entry["file"]).read_text(errors="replace")
+        return (roots[entry["root"]] / entry["file"]).read_text(errors="replace", encoding="utf-8")
 
     cites = citations(config, declarations.public_declarations(), read)
     manifest = ROOT / "docs/sources/citations/specs.jsonl"
     catalogue = ROOT / "docs/sources/specs.md"
     text, md = cs.render(cites), render_md(config)
     if args.check:
-        stale = (not manifest.exists() or manifest.read_text() != text) or (not catalogue.exists() or catalogue.read_text() != md)
+        stale = (not manifest.exists() or manifest.read_text(encoding="utf-8") != text) or (not catalogue.exists() or catalogue.read_text(encoding="utf-8") != md)
         return 1 if stale else 0
     cs.write(manifest, cites)
     catalogue.write_text(md, encoding="utf-8")

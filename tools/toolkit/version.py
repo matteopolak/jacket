@@ -14,7 +14,7 @@ __all__ = ["WORKSPACE_VERSION", "workspace_version"]
 
 
 def workspace_version(root):
-    match = WORKSPACE_VERSION.search((root / "Cargo.toml").read_text())
+    match = WORKSPACE_VERSION.search((root / "Cargo.toml").read_text(encoding="utf-8"))
     if not match:
         raise SystemExit("Cargo.toml has no [workspace.package] version")
     return match.group(2)

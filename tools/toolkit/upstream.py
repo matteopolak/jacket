@@ -75,7 +75,7 @@ class Manifest:
 
     def __init__(self, path: Path | None = None):
         self.path = path or MANIFEST
-        self.data = json.loads(self.path.read_text())
+        self.data = json.loads(self.path.read_text(encoding="utf-8"))
 
     def names(self) -> list[str]:
         return list(self.data["sources"])

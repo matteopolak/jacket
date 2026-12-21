@@ -147,7 +147,7 @@ def fetch_image(cache: Path) -> Path:
                 blob.unlink()
                 raise SystemExit(f"layer {digest} of {REPOSITORY} does not match its digest")
         unpack_layer(blob, root)
-    (root / ".complete").write_text(MANIFEST + "\n", newline="\n")
+    (root / ".complete").write_text(MANIFEST + "\n", newline="\n", encoding="utf-8")
     return root
 
 
@@ -181,7 +181,7 @@ def run_mode(mode: str, image: Path, program: Path, work: Path, native: Path) ->
                 "exclude-agent-cases": {}}
         arguments = [f"127.0.0.1:{port}", "jacket"]
     spec_path = work / f"spec-{mode}.json"
-    spec_path.write_text(json.dumps(spec, indent=1), newline="\n")
+    spec_path.write_text(json.dumps(spec, indent=1), newline="\n", encoding="utf-8")
     loader, libs = loader_arguments(image)
     log = work / f"autobahn-{mode}.log"
     done = run_sandboxed(
@@ -189,12 +189,12 @@ def run_mode(mode: str, image: Path, program: Path, work: Path, native: Path) ->
          str(image / "opt/pypy/bin/wstest"), str(spec_path), str(program), str(port), mode, *arguments],
         reads=[image, program.parent, spec_path.parent, *([native] if native.is_dir() else [])], writes=[out],
         scratch=work / "scratch", check=False, capture=True, timeout=3 * 3600)
-    log.write_text(done.stdout + done.stderr, newline="\n")
+    log.write_text(done.stdout + done.stderr, newline="\n", encoding="utf-8")
     index = out / "index.json"
     if done.returncode != 0 or not index.exists():
         sys.stderr.write((done.stdout + done.stderr)[-4000:])
         raise SystemExit(f"autobahn {mode} run failed with status {done.returncode}")
-    results = json.loads(index.read_text())["jacket"]
+    results = json.loads(index.read_text(encoding="utf-8"))["jacket"]
     return {case: {"behavior": r["behavior"], "close": r["behaviorClose"]} for case, r in results.items()}
 
 
@@ -227,7 +227,7 @@ def main() -> int:
     image = fetch_image(args.work / "image")
     native = ensure_native_libraries()
     modes = ["server", "client"] if args.mode == "both" else [args.mode]
-    expected = json.loads(EXPECTED.read_text()) if EXPECTED.exists() else {}
+    expected = json.loads(EXPECTED.read_text(encoding="utf-8")) if EXPECTED.exists() else {}
     updated = dict(expected)
     status = 0
     for mode in modes:
@@ -247,7 +247,7 @@ def main() -> int:
                 print(f"  {mode} case {case}: expected {before}, got {now}")
                 status = 1
     if args.update:
-        EXPECTED.write_text(json.dumps(updated, indent=1, sort_keys=False) + "\n", newline="\n")
+        EXPECTED.write_text(json.dumps(updated, indent=1, sort_keys=False) + "\n", newline="\n", encoding="utf-8")
         return 0
     return status
 

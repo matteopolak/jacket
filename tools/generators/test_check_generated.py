@@ -12,12 +12,12 @@ class Tree(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
         (self.root / "tools/generators").mkdir(parents=True)
-        (self.root / "out.txt").write_text("x")
+        (self.root / "out.txt").write_text("x", encoding="utf-8")
 
     def script(self, name, text, folder="tools/generators"):
         path = self.root / folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
     def test_a_declaring_script_is_discovered_with_its_flags(self):
         self.script("generate_a.py", 'OUTPUTS = ["out.txt"]\nFORMATTED = True\nDOWNLOADS = True\nif __name__ == "__main__":\n    pass\n')

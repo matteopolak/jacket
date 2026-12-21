@@ -42,7 +42,7 @@ class ReceiptTests(unittest.TestCase):
             out = Path(directory)
             with self.assertRaisesRegex(RuntimeError, "stderr_nonempty"):
                 builder.write_runtime_receipt(out, "proof.json", record)
-            self.assertEqual(json.loads((out / "proof.json").read_text()), record)
+            self.assertEqual(json.loads((out / "proof.json").read_text(encoding="utf-8")), record)
 
     def test_exit_zero_diagnostic_is_preserved_and_fails(self):
         result = subprocess.CompletedProcess([], 0, "", "unclassified SDK diagnostic\n")

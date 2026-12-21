@@ -21,7 +21,7 @@ REPOSITORY = "https://github.com/echasnovski/mini.test"
 
 
 def git(*args, cwd=None):
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True, encoding="utf-8").stdout.strip()
 
 
 def fetch(commit: str, dest: Path = DEST, repository: str = REPOSITORY) -> Path:
@@ -43,7 +43,7 @@ def fetch(commit: str, dest: Path = DEST, repository: str = REPOSITORY) -> Path:
 
 
 def main() -> int:
-    pins = json.loads((ROOT / ".github" / "pins.json").read_text())
+    pins = json.loads((ROOT / ".github" / "pins.json").read_text(encoding="utf-8"))
     print(fetch(pins["mini_test_commit"]))
     return 0
 

@@ -45,7 +45,7 @@ def build_tools(work):
     checkout = work / "src"
     head = ""
     if (checkout / ".git").exists():
-        head = subprocess.run(["git", "-C", checkout, "rev-parse", "HEAD"], text=True, capture_output=True).stdout.strip()
+        head = subprocess.run(["git", "-C", checkout, "rev-parse", "HEAD"], text=True, capture_output=True, encoding="utf-8").stdout.strip()
     if head != pin.commit:
         checkout.mkdir(parents=True, exist_ok=True)
         run(["git", "init", "-q", checkout])

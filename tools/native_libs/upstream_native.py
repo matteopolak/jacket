@@ -98,7 +98,7 @@ def native_plan(target, native, stdlib, root=ROOT):
 
 
 def verify_clipboard_build(native, root):
-    receipt = json.loads((native / "portable-clipboard-build.json").read_text())
+    receipt = json.loads((native / "portable-clipboard-build.json").read_text(encoding="utf-8"))
     inputs = {
         "stdlib/internal/clipboard/native/" + name
         for name in ["data.c", "data.h", "x11.c"]
@@ -128,7 +128,7 @@ def prepare_native_dependencies(target, native, stdlib, root=ROOT):
         if not path.is_file():
             raise FileNotFoundError(f"required source-built helper missing: {path}")
         hashes[str(path)] = sha256_file(path)
-    audio = json.loads((native / "audio-build.json").read_text())
+    audio = json.loads((native / "audio-build.json").read_text(encoding="utf-8"))
     if audio["platform"] != target:
         raise ValueError("audio receipt does not match actual consumer platform")
     for name, digest in audio["artifacts"].items():
@@ -140,7 +140,7 @@ def prepare_native_dependencies(target, native, stdlib, root=ROOT):
         verify_clipboard_build(native, root)
     if not target.startswith("windows-"):
         portable = json.loads(
-            (plan["runtime"] / "portable-crash-build.json").read_text()
+            (plan["runtime"] / "portable-crash-build.json").read_text(encoding="utf-8")
         )
         source = root / "stdlib/internal/runtime/crash-native/runtime.c"
         if (

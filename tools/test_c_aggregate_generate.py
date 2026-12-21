@@ -27,7 +27,7 @@ class AggregateGenerator(unittest.TestCase):
             self.assertEqual(written, generate(second))
 
     def test_the_output_folder_is_required(self):
-        result = subprocess.run([sys.executable, str(GENERATOR)], capture_output=True, text=True)
+        result = subprocess.run([sys.executable, str(GENERATOR)], capture_output=True, text=True, encoding="utf-8")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--out", result.stderr)
 

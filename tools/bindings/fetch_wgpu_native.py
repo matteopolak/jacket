@@ -68,7 +68,7 @@ def fetch_crate_notices(native: dict, target: Path) -> None:
     checksum-verified; the list covers the dependencies of every platform."""
     path = target / "THIRD_PARTY_RUST.txt"
     stamp = target / "THIRD_PARTY_RUST.lock.sha256"
-    if path.exists() and stamp.exists() and stamp.read_text().strip() == native["files"]["Cargo.lock"]:
+    if path.exists() and stamp.exists() and stamp.read_text(encoding="utf-8").strip() == native["files"]["Cargo.lock"]:
         return
     lock = download(
         f"https://raw.githubusercontent.com/{native['repository']}/{native['revision']}/Cargo.lock"
@@ -82,7 +82,7 @@ def fetch_crate_notices(native: dict, target: Path) -> None:
     path.write_text(
         render_texts(entries, f"wgpu-native {native['revision']} (all platforms)"), encoding="utf-8"
     )
-    stamp.write_text(native["files"]["Cargo.lock"] + "\n")
+    stamp.write_text(native["files"]["Cargo.lock"] + "\n", encoding="utf-8")
 
 
 def fetch_licenses(native: dict, out: Path) -> None:
@@ -130,7 +130,7 @@ def fetch(plat: str, out: Path, force: bool = False) -> list[Path]:
     if (
         not force
         and stamp.exists()
-        and stamp.read_text().strip() == native["revision"]
+        and stamp.read_text(encoding="utf-8").strip() == native["revision"]
         and all(p.exists() for p in paths)
     ):
         print(f"wgpu-native {native['revision']} already in {out}")
@@ -161,7 +161,7 @@ def fetch(plat: str, out: Path, force: bool = False) -> list[Path]:
                 sys.exit(f"{asset['name']} has no lib/{name}")
             (out / name).write_bytes(zf.read(members[name]))
             print(f"  {out / name}")
-    stamp.write_text(native["revision"] + "\n")
+    stamp.write_text(native["revision"] + "\n", encoding="utf-8")
     fetch_licenses(native, out)
     return paths
 

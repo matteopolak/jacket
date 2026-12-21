@@ -79,7 +79,7 @@ class Sandbox:
         # xcrun (behind `cc` and `xcrun ld`) caches its tool lookups in the per-user temporary folder,
         # whatever TMPDIR says; refused, every lookup takes a second and the link stage looks slow.
         user_temp = str(Path(subprocess.run(['getconf', 'DARWIN_USER_TEMP_DIR'], capture_output=True,
-                                            text=True).stdout.strip()).resolve())
+                                            text=True, encoding='utf-8').stdout.strip()).resolve())
         xcrun_cache = f'(regex #"^{re.escape(user_temp)}/xcrun_db")' if user_temp != '.' else ''
         return '\n'.join([
             '(version 1)',
@@ -135,7 +135,7 @@ def developer_app() -> list[str]:
     """The selected Xcode (`/Applications/Xcode_16.4.app` on CI runners, not only `Xcode.app`),
     which the system linker and xcrun load libraries from."""
     try:
-        selected = subprocess.run(['xcode-select', '-p'], capture_output=True, text=True).stdout.strip()
+        selected = subprocess.run(['xcode-select', '-p'], capture_output=True, text=True, encoding='utf-8').stdout.strip()
     except OSError:
         return []
     parts = Path(selected).parts

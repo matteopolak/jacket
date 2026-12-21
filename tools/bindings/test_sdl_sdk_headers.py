@@ -37,7 +37,7 @@ class SdlSdkHeaders(unittest.TestCase):
                     "SDL_SDK_TEST_BUILDER",
                     "tools/binding_providers/build_dependencies.py",
                 )
-            ).read_text()
+            ).read_text(encoding="utf-8")
         )
         calls = [
             n
@@ -105,10 +105,10 @@ class SdlSdkHeaders(unittest.TestCase):
             # Real CMake's CRLF output option models Windows's default. An
             # explicit producer policy wins; no output bytes are rewritten.
             script = Path(command[-1])
-            text = script.read_text()
+            text = script.read_text(encoding="utf-8")
             if "NEWLINE_STYLE" not in text:
                 head, tail = text.rsplit(")", 1)
-                script.write_text(head + " NEWLINE_STYLE CRLF)" + tail)
+                script.write_text(head + " NEWLINE_STYLE CRLF)" + tail, encoding="utf-8")
             return real_run(command, **kwargs)
 
         with patch.object(self.helper.subprocess, "run", side_effect=windows_default):
@@ -145,7 +145,7 @@ class SdlSdkHeaders(unittest.TestCase):
     def test_failed_cmake_removes_stale_config_and_propagates_failure(self):
         self.output.mkdir()
         generated = self.output / "SDL_config_unix.h"
-        generated.write_text("stale configuration")
+        generated.write_text("stale configuration", encoding="utf-8")
         with patch.object(
             self.helper.subprocess,
             "run",
@@ -183,9 +183,9 @@ class SdlSdkHeaders(unittest.TestCase):
         )
         cmake = copied / "CMakeLists.txt"
         cmake.write_text(
-            cmake.read_text().replace(
+            cmake.read_text(encoding="utf-8").replace(
                 '"Enable X11 support" ON', '"Enable X11 support" OFF'
-            )
+            ), encoding="utf-8"
         )
         with self.assertRaisesRegex(RuntimeError, "X11 default changed"):
             self.helper.prepare_runtime_headers(copied, self.output)

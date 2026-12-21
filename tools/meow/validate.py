@@ -26,11 +26,11 @@ def command(args, name, expect_failure=False):
     result = subprocess.run([str(a) for a in args], cwd=ROOT, capture_output=True)
     (OUT / (name + '.stdout')).write_bytes(result.stdout)
     (OUT / (name + '.stderr')).write_bytes(result.stderr)
-    (OUT / (name + '.json')).write_text(json.dumps({'args': [str(a) for a in args], 'returncode': result.returncode}))
+    (OUT / (name + '.json')).write_text(json.dumps({'args': [str(a) for a in args], 'returncode': result.returncode}), encoding='utf-8')
     if expect_failure:
         # Expanded instructions inherit their callsite's source location.
         test = ROOT / 'stdlib/meow_hash/tests/hash.jai'
-        call_line = next(i for i, line in enumerate(test.read_text().splitlines(), 1)
+        call_line = next(i for i, line in enumerate(test.read_text(encoding="utf-8").splitlines(), 1)
                          if 'MeowHash(MeowDefaultSeed, xx v.count' in line)
         callsite = ('stdlib/meow_hash/tests/hash.jai:' + str(call_line) + ':').encode()
         assert (result.returncode != 0 and b'heap-buffer-overflow' in result.stderr
@@ -52,7 +52,7 @@ def compile_test(test, name, opt, sanitize):
     return exe
 
 
-assert 'aes' in Path('/proc/cpuinfo').read_text().split(), 'Native AES required'
+assert 'aes' in Path('/proc/cpuinfo').read_text(encoding='utf-8').split(), 'Native AES required'
 candidate = FINALIZER.read_bytes()
 try:
     FINALIZER.write_bytes(subprocess.check_output(['git', 'show', BASE + ':stdlib/meow_hash/finalize.jai'], cwd=ROOT))

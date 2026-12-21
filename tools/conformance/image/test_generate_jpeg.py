@@ -15,11 +15,11 @@ class Prerequisites(unittest.TestCase):
         """Runs the script with a PATH that holds everything but `tool`."""
         with tempfile.TemporaryDirectory() as bin:
             for name in ("git", "cmake", "sh", "cc", "c++", "make", "ninja", "python3"):
-                found = subprocess.run(["which", name], capture_output=True, text=True).stdout.strip()
+                found = subprocess.run(["which", name], capture_output=True, text=True, encoding="utf-8").stdout.strip()
                 if found and name != tool:
                     os.symlink(found, Path(bin) / name)
             env = dict(os.environ, PATH=bin)
-            return subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, env=env)
+            return subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, env=env, encoding="utf-8")
 
     def test_a_missing_cmake_names_how_to_install_it(self):
         result = self.run_without("cmake")
@@ -34,7 +34,7 @@ class Prerequisites(unittest.TestCase):
         self.assertIn("install", result.stderr)
 
     def test_the_output_is_a_folder_of_the_output_directory(self):
-        source = SCRIPT.read_text()
+        source = SCRIPT.read_text(encoding="utf-8")
         self.assertIn('output_dir("image-conformance", "jpeg")', source)
 
 

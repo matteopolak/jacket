@@ -21,12 +21,12 @@ def prepare_callback_input(prefix, flags, suffix):
     """A real C pointer parameter for the ordinary Jai wrapper callback control."""
     target = output_dir()
     (target / "developer-tools-cpp-callback.h").write_text(
-        "int original_callback_value(const int *value);\n"
+        "int original_callback_value(const int *value);\n", encoding="utf-8"
     )
     source = target / "developer-tools-cpp-callback.c"
     source.write_text(
         '#include "developer-tools-cpp-callback.h"\n'
-        "int original_callback_value(const int *value) { return *value * 10 + 3; }\n"
+        "int original_callback_value(const int *value) { return *value * 10 + 3; }\n", encoding="utf-8"
     )
     run(
         [
@@ -46,7 +46,7 @@ def prepare_callback_input(prefix, flags, suffix):
 
 def reject_wrong_adapter_schema(consumer):
     """Keep the original aggregate ABI mismatch as a source-only negative."""
-    original = consumer.read_text()
+    original = consumer.read_text(encoding="utf-8")
     import_line = 'G :: #import "developer-tools-cpp-custom-bridge";'
     if original.count(import_line) != 1:
         raise RuntimeError("Required bridge consumer import is missing or ambiguous")
@@ -54,7 +54,7 @@ def reject_wrong_adapter_schema(consumer):
     negative.write_text(
         original.replace(
             import_line, 'G :: #import "developer-tools-cpp-custom-generated";'
-        )
+        ), encoding="utf-8"
     )
     result = subprocess.run(
         [str(JAIC), str(negative), "-check", "-I", str(output_dir())],
@@ -62,7 +62,7 @@ def reject_wrong_adapter_schema(consumer):
         env=ENV,
         text=True,
         capture_output=True,
-        timeout=90,
+        timeout=90, encoding="utf-8",
     )
     if (
         result.returncode == 0

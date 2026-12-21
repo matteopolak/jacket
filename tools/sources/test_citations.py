@@ -77,9 +77,9 @@ class ManifestTests(unittest.TestCase):
 
     def test_every_manifest_of_the_folder_is_loaded_in_any_order(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "code.jsonl").write_text(cs.render([cite("o/r", "a:1", "code")]))
-            (Path(d) / "ocr.jsonl").write_text(cs.render([cite("v", tier="screen")]))
-            (Path(d) / "notes.md").write_text("not a manifest")
+            (Path(d) / "code.jsonl").write_text(cs.render([cite("o/r", "a:1", "code")]), encoding="utf-8")
+            (Path(d) / "ocr.jsonl").write_text(cs.render([cite("v", tier="screen")]), encoding="utf-8")
+            (Path(d) / "notes.md").write_text("not a manifest", encoding="utf-8")
             self.assertEqual({c.key for c in cs.load(Path(d))}, {"o/r", "v"})
 
     def test_a_missing_folder_has_no_citations(self):

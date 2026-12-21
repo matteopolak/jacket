@@ -6,7 +6,7 @@ from pathlib import Path
 import generate
 from toolkit.repo import ROOT
 
-DECLARATIONS = (ROOT / "stdlib/d3d12/declarations.jai").read_text()
+DECLARATIONS = (ROOT / "stdlib/d3d12/declarations.jai").read_text(encoding="utf-8")
 
 
 class StructReturningMethods(unittest.TestCase):
@@ -15,7 +15,7 @@ class StructReturningMethods(unittest.TestCase):
         arguments = generate.by_value_returns(["--target=x86_64-w64-mingw32"])
         header = Path(arguments[arguments.index("-include") + 1])
         self.assertTrue(header.is_file())
-        self.assertIn("#undef WIDL_EXPLICIT_AGGREGATE_RETURNS", header.read_text())
+        self.assertIn("#undef WIDL_EXPLICIT_AGGREGATE_RETURNS", header.read_text(encoding="utf-8"))
 
     def test_no_method_takes_a_result_pointer(self):
         self.assertNotIn("__ret", DECLARATIONS)

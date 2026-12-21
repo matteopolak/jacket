@@ -97,7 +97,7 @@ def toml_entries(text: str) -> list[str]:
 
 def toml_projects(folder: Path, set_name: str) -> list[Project]:
     """One project per entry of the `jacket.toml` in `folder`."""
-    text = (folder / "jacket.toml").read_text()
+    text = (folder / "jacket.toml").read_text(encoding="utf-8")
     return [Project(rel(folder / e), set_name, folder, folder / e, own_toml=True) for e in toml_entries(text)
             if (folder / e).is_file()]
 
@@ -120,7 +120,7 @@ def repo_projects() -> list[Project]:
     add(Project(rel(fixtures / "main.jai"), "repo", fixtures, fixtures / "main.jai"))
     sources = sorted((ROOT / "examples").rglob("*.jai")) + sorted(ROOT.glob("stdlib/*/tests/**/*.jai"))
     for path in sources:
-        text = path.read_text(errors="replace")
+        text = path.read_text(errors="replace", encoding="utf-8")
         # A module is imported by a program, never an entry; `driven` sources are run by the tests with arguments.
         if "/driven/" in path.as_posix() or "/modules/" in path.as_posix() or "#module_parameters" in text \
                 or not BUILD_PROGRAM.search(text):
@@ -194,7 +194,7 @@ def static_loads(entry: Path, root: Path) -> list[Path]:
         if path in seen or not path.is_file():
             continue
         seen.append(path)
-        for name in compare.LOAD.findall(path.read_text(errors="replace")):
+        for name in compare.LOAD.findall(path.read_text(errors="replace", encoding="utf-8")):
             queue.append((path.parent / name).resolve())
     return [p for p in seen if p.is_relative_to(root.resolve())]
 
@@ -225,7 +225,7 @@ def jaic_result(runner, project: Project, args) -> dict:
 
 def descendant_pids(pid: int) -> list[int]:
     """`pid` and every process below it."""
-    table = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout
+    table = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, encoding="utf-8").stdout
     children: dict[int, list[int]] = {}
     for line in table.splitlines():
         parts = line.split()
@@ -240,7 +240,7 @@ def descendant_pids(pid: int) -> list[int]:
 
 
 def process_name(pid: int) -> str:
-    out = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    out = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     return Path(out).name
 
 
@@ -258,7 +258,7 @@ def dump_stacks(pid: int, limit: int = 30000) -> str:
         if not shutil.which(command[0]):
             continue
         try:
-            out = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            out = subprocess.run(command, capture_output=True, text=True, timeout=60, encoding="utf-8")
         except subprocess.TimeoutExpired:
             continue
         if out.stdout.strip():
@@ -274,7 +274,7 @@ def settings_text(project: Project) -> tuple[Path, str] | None:
     root = project.root.resolve()
     config = next((d / "jacket.toml" for d in (root, *root.parents) if (d / "jacket.toml").is_file()),
                   root / "jacket.toml")
-    existing = config.read_text() if config.is_file() else ""
+    existing = config.read_text(encoding="utf-8") if config.is_file() else ""
     if project.own_toml or toml_entries(existing):
         return None
     table = f"entry = [{json.dumps(os.path.relpath(project.entry.resolve(), config.parent))}]\n"
@@ -290,7 +290,7 @@ class Watched(Client):
         server = next((p for p in descendant_pids(self.process.pid) if process_name(p) == "jailsp"), None)
         if server is None:
             return None
-        out = subprocess.run(["ps", "-o", "rss=", "-p", str(server)], capture_output=True, text=True).stdout.strip()
+        out = subprocess.run(["ps", "-o", "rss=", "-p", str(server)], capture_output=True, text=True, encoding="utf-8").stdout.strip()
         return int(out) / 1024 if out.isdigit() else None
 
 
@@ -366,7 +366,7 @@ def lsp_result(runner, project: Project, files: list[str], args) -> dict:
             uri = file_uri(Path(path))
             uri_path[uri] = path
             client.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": "jai", "version": 1,
-                                                                    "text": Path(path).read_text(errors="replace")}})
+                                                                    "text": Path(path).read_text(errors="replace", encoding="utf-8")}})
         errors, refreshes, rounds = [], 0, 0
         while True:
             rounds += 1
@@ -514,7 +514,7 @@ class Boxed(compare.Runner):
                                                      JAIC_DIAGNOSTICS="plain"))
         try:
             p = subprocess.run(command, capture_output=True, text=True, timeout=timeout, cwd=cwd, env=env,
-                               stdin=subprocess.DEVNULL)
+                               stdin=subprocess.DEVNULL, encoding="utf-8")
             return p.returncode, p.stdout, p.stderr
         except subprocess.TimeoutExpired:
             return None, "", "timeout"
@@ -595,7 +595,7 @@ def main() -> int:
         shutil.rmtree(plain.scratch, ignore_errors=True)
         shutil.rmtree(boxed.scratch, ignore_errors=True)
 
-    known = set(json.loads(KNOWN.read_text())) if KNOWN.exists() else set()
+    known = set(json.loads(KNOWN.read_text(encoding="utf-8"))) if KNOWN.exists() else set()
     found = {known_key(r, f): (r, f) for r in results for f in r.get("findings", [])}
     new = sorted(k for k in found if k not in known)
     checked = {r["entry"] for r in results if r["status"] != "skipped"}
@@ -614,13 +614,13 @@ def main() -> int:
     print(json.dumps(summary))
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
-        with open(args.out / "reports.jsonl", "w") as f:
+        with open(args.out / "reports.jsonl", "w", encoding="utf-8") as f:
             for r in results:
                 f.write(json.dumps(r) + "\n")
-        (args.out / "summary.json").write_text(json.dumps(summary, indent=1))
+        (args.out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     if args.update_known:
         keep = {k for k in known if k.split("|")[0] not in checked}
-        KNOWN.write_text(json.dumps(sorted(keep | set(found)), indent=1) + "\n")
+        KNOWN.write_text(json.dumps(sorted(keep | set(found)), indent=1) + "\n", encoding="utf-8")
     return 1 if new else 0
 
 

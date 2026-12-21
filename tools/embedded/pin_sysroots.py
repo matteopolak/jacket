@@ -96,12 +96,12 @@ def main() -> int:
     args = parser.parse_args()
     text = "\n".join(pins()) + "\n"
     if args.check:
-        if OUTPUT.read_text() != text:
+        if OUTPUT.read_text(encoding="utf-8") != text:
             print(f"{OUTPUT} is stale: run tools/embedded/pin_sysroots.py", file=sys.stderr)
             return 1
         return 0
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(text)
+    OUTPUT.write_text(text, encoding="utf-8")
     print(f"wrote {OUTPUT.relative_to(ROOT)}")
     return 0
 

@@ -154,7 +154,7 @@ def target_platform(args):
 def cases(stdlib, platform=None):
     """(id, source, exit code or the runtime error message (a str) the program must stop with,
     stdout or None for "not checked", must build)."""
-    manifest = json.loads((ROOT / "tests/corpus/manifest.json").read_text())
+    manifest = json.loads((ROOT / "tests/corpus/manifest.json").read_text(encoding="utf-8"))
     for case in manifest["cases"]:
         runtime = case.get("runtime")
         if runtime is None:
@@ -224,7 +224,7 @@ def c_structs_library(args, work):
             ]
         ]
     for step in steps:
-        result = subprocess.run(step, cwd=work, capture_output=True, text=True)
+        result = subprocess.run(step, cwd=work, capture_output=True, text=True, encoding="utf-8")
         if result.returncode != 0:
             return f"{' '.join(step)}: {result.stderr.strip()}"
     return None
@@ -245,7 +245,7 @@ def build_socket_sdk_probe(args, output):
         str(output),
     ]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+        result = subprocess.run(command, capture_output=True, text=True, timeout=300, encoding="utf-8")
     except (OSError, subprocess.TimeoutExpired) as error:
         return f"SDK probe compiler {compiler}: {error}"
     if result.returncode != 0:
@@ -269,7 +269,7 @@ def build_one(args, source, output):
             cwd=source.parent,
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=300, encoding="utf-8",
         )
         if result.returncode != 0 and (
             "no exported 'main'" in result.stderr
@@ -285,7 +285,7 @@ def build_one(args, source, output):
                 cwd=source.parent,
                 capture_output=True,
                 text=True,
-                timeout=300,
+                timeout=300, encoding="utf-8",
             )
             if checked.returncode == 0:
                 return COMPILE_TIME_ONLY
@@ -347,7 +347,7 @@ def ensure_cross_host_bindings(host):
         ],
         check=True,
     )
-    receipt = json.loads((output / "ci-provider-receipt.json").read_text())
+    receipt = json.loads((output / "ci-provider-receipt.json").read_text(encoding="utf-8"))
     if receipt["native_abi"] != 8 or len(receipt["profiles"]) != 23:
         raise ValueError("cross-host provider build did not verify all23 ABI8 profiles")
     for name, digest in receipt["assets"].items():
@@ -367,7 +367,7 @@ def verified_cross_host_bindings(directory, profiles, required, suffix):
     record = directory / "ci-provider-receipt.json"
     if not record.is_file():
         return False
-    receipt = json.loads(record.read_text())
+    receipt = json.loads(record.read_text(encoding="utf-8"))
     if receipt.get("native_abi") != 8:
         return False
     keys = [
@@ -723,7 +723,7 @@ def build(args):
                 records.append({"id": case_id, "status": "built", "passed": None})
     for dll in CROSS_DLLS:
         shutil.copy2(dll, out / dll.name)
-    (out / "expected.json").write_text(json.dumps(expected, indent=2))
+    (out / "expected.json").write_text(json.dumps(expected, indent=2), encoding="utf-8")
     counts = {
         status: sum(r["status"] == status for r in records)
         for status in (
@@ -748,7 +748,7 @@ def build(args):
             },
             indent=2,
         )
-        + "\n"
+        + "\n", encoding="utf-8"
     )
     for record in records:
         if record["status"] in {
@@ -773,7 +773,7 @@ def build(args):
 
 def run(args):
     directory = pathlib.Path(args.dir).resolve()
-    expected = json.loads((directory / "expected.json").read_text())
+    expected = json.loads((directory / "expected.json").read_text(encoding="utf-8"))
     failures = []
     unrunnable = []
     for case_id, want in sorted(expected.items()):

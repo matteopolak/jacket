@@ -168,10 +168,10 @@ def rust_sources(root):
         cwd=root,
         check=True,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     ).stdout
     return {
-        path: (root / path).read_text(errors="replace")
+        path: (root / path).read_text(errors="replace", encoding="utf-8")
         for path in listing.split("\0")
         if path and (root / path).is_file()
     }
@@ -211,7 +211,7 @@ def main():
 
     def source(path):
         if path not in cache:
-            cache[path] = (ROOT / path).read_text(errors="replace")
+            cache[path] = (ROOT / path).read_text(errors="replace", encoding="utf-8")
         return cache[path]
 
     files = rust_sources(ROOT)

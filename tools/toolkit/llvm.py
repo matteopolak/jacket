@@ -47,7 +47,7 @@ def version_env(version: str) -> dict[str, str]:
 
 @functools.cache
 def _pinned() -> dict[str, str]:
-    return version_env(json.loads(_PINS.read_text())["llvm"])
+    return version_env(json.loads(_PINS.read_text(encoding="utf-8"))["llvm"])
 
 
 def major() -> str:
@@ -84,7 +84,7 @@ def _llvm_config_prefix() -> Path | None:
     if not config:
         return None
     try:
-        return Path(subprocess.check_output([str(config), "--prefix"], text=True, timeout=30).strip())
+        return Path(subprocess.check_output([str(config), "--prefix"], text=True, timeout=30, encoding="utf-8").strip())
     except (OSError, subprocess.SubprocessError):
         return None
 

@@ -97,7 +97,7 @@ def bench(work):
     bench_fixtures()
     work = output_dir("archive-bench")
     output = subprocess.check_output(["jacket", "bench", "--path", "stdlib/Extensions/Archive",
-                                      "--format", "json"], cwd=ROOT, text=True)
+                                      "--format", "json"], cwd=ROOT, text=True, encoding="utf-8")
     measured = {row["name"]: row for row in json.loads(output)["results"]}
     for label in ["stored.zip", "deflate.zip", "plain.tar"]:
         path = work / label

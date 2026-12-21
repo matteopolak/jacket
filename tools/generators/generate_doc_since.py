@@ -39,7 +39,7 @@ BASELINE = "-"
 
 def tags():
     """Every `vX.Y.Z` tag of the checkout, oldest first."""
-    out = subprocess.run(["git", "tag", "-l", "v*"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["git", "tag", "-l", "v*"], cwd=ROOT, capture_output=True, text=True, check=True, encoding="utf-8").stdout
     found = [t for t in out.split() if TAG.match(t)]
     return sorted(found, key=lambda t: tuple(int(n) for n in TAG.match(t).groups()))
 
@@ -101,7 +101,7 @@ def items_at(tag, jaic):
         env = dict(os.environ, JAIC_STDLIB=str(stdlib))
 
         def one(module):
-            run = subprocess.run([str(jaic), "-doc_model", str(stdlib / module)], capture_output=True, text=True, env=env)
+            run = subprocess.run([str(jaic), "-doc_model", str(stdlib / module)], capture_output=True, text=True, env=env, encoding="utf-8")
             if run.returncode != 0:
                 return []
             try:

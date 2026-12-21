@@ -134,14 +134,14 @@ class Summary(unittest.TestCase):
     def test_the_summary_is_appended_to_the_step_summary(self):
         (self.dir / "crash-1").write_bytes(b"x")
         out = self.dir / "out.md"
-        out.write_text("earlier\n")
+        out.write_text("earlier\n", encoding="utf-8")
         with (
             mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(out)}),
             mock.patch.object(crash_summary, "build_replay", return_value=True),
             mock.patch.object(crash_summary, "replay_input", return_value=Replay(101, PANIC)),
         ):
             crash_summary.main(["check", "--artifacts", str(self.dir / ".")])
-        self.assertTrue(out.read_text().startswith("earlier\n### fuzz `check`"))
+        self.assertTrue(out.read_text(encoding="utf-8").startswith("earlier\n### fuzz `check`"))
 
 
 class Runtime(unittest.TestCase):
@@ -150,17 +150,17 @@ class Runtime(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             inherited = out / "inherited-summary.md"
-            inherited.write_text("earlier\n")
+            inherited.write_text("earlier\n", encoding="utf-8")
             with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(inherited)}):
                 validator.prepare(out)
                 validator.report(out)
-            self.assertEqual(inherited.read_text(), "earlier\n")
+            self.assertEqual(inherited.read_text(encoding="utf-8"), "earlier\n")
             with (
                 mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(inherited)}),
                 mock.patch.object(sys, "argv", ["validate", "--out", str(out), "--phase", "summary"]),
             ):
                 self.assertEqual(validator.main(), 0)
-            self.assertTrue(inherited.read_text().startswith("earlier\nSynthetic panic acceptance"))
+            self.assertTrue(inherited.read_text(encoding="utf-8").startswith("earlier\nSynthetic panic acceptance"))
 
     def test_real_timeout_and_non_panic_exit(self):
         self.assertEqual(crash_summary.run_replay([sys.executable, "-c", "raise SystemExit(7)"], 5).status, 7)
@@ -180,8 +180,8 @@ class Preparation(unittest.TestCase):
             ):
                 self.assertEqual(crash_summary.main(["check", "--artifacts", tmp]), 1)
                 replay.assert_not_called()
-            self.assertIn("Replay preparation failed", out.read_text())
-            self.assertIn("crash-known", out.read_text())
+            self.assertIn("Replay preparation failed", out.read_text(encoding="utf-8"))
+            self.assertIn("crash-known", out.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

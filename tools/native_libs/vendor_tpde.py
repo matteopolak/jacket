@@ -55,11 +55,11 @@ SUBMODULES = {
 
 
 def git(*args: str, cwd: Path) -> str:
-    return subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True, text=True, encoding='utf-8').stdout.strip()
 
 
 def pinned_commit() -> str:
-    match = re.search(r'^commit (\w+)$', SOURCE.read_text(), re.MULTILINE)
+    match = re.search(r'^commit (\w+)$', SOURCE.read_text(encoding="utf-8"), re.MULTILINE)
     if not match:
         sys.exit(f'{SOURCE} names no commit; pass --commit')
     return match[1]
@@ -92,7 +92,7 @@ def main() -> int:
         for module, items in SUBMODULES.items():
             for item in items:
                 copy(checkout / module / item, VENDOR / module / item)
-    SOURCE.write_text('\n'.join(lines) + '\n')
+    SOURCE.write_text('\n'.join(lines) + '\n', encoding='utf-8')
     for patch in sorted(PATCHES.glob('*.patch')):
         subprocess.run(['git', 'apply', '--directory', str(VENDOR.relative_to(ROOT)), str(patch)], cwd=ROOT,
                        check=True)

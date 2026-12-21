@@ -45,7 +45,7 @@ def build(jacket: Path, sandbox, project: Path, upstream: Path, source: str, exe
     """Compile `servers/source` (or the load generator) into `exe`; the compiler's output on failure."""
     command = [str(jacket), 'build', '-o', '-exe', str(exe), str(project / source),
                '-import_dir', str(upstream / '_modules'), '-import_dir', str(upstream)]
-    result = subprocess.run(sandbox.wrap(command), cwd=project, env=env, capture_output=True, text=True)
+    result = subprocess.run(sandbox.wrap(command), cwd=project, env=env, capture_output=True, text=True, encoding="utf-8")
     return None if result.returncode == 0 and exe.exists() else (result.stdout + result.stderr)[-3000:]
 
 
@@ -63,7 +63,7 @@ def wait_listening(port: int, process: subprocess.Popen, seconds: float = 15) ->
 
 
 def resident_kib(pid: int) -> int:
-    result = subprocess.run(['ps', '-o', 'rss=', '-p', str(pid)], capture_output=True, text=True)
+    result = subprocess.run(['ps', '-o', 'rss=', '-p', str(pid)], capture_output=True, text=True, encoding='utf-8')
     return int(result.stdout.strip() or 0)
 
 
@@ -99,7 +99,7 @@ def load(sandbox, exe: Path, env: dict[str, str], port: int, connections: int, t
     settings = {**env, 'BENCH_PORT': str(port), 'BENCH_CONNECTIONS': str(connections), 'BENCH_THREADS': str(threads),
                 'BENCH_SECONDS': str(seconds), 'BENCH_HOLD_MS': str(hold_ms)}
     try:
-        result = subprocess.run(sandbox.wrap([str(exe)]), env=settings, capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run(sandbox.wrap([str(exe)]), env=settings, capture_output=True, text=True, timeout=timeout, encoding="utf-8")
     except subprocess.TimeoutExpired:
         return None
     lines = [line for line in result.stdout.splitlines() if line.startswith('{')]

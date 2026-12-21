@@ -95,7 +95,7 @@ def checked_archive(cache, offline=False):
             if src.exists():
                 shutil.rmtree(src)
             tar.extractall(cache)
-    header = (src / "include/SDL3/SDL_version.h").read_text()
+    header = (src / "include/SDL3/SDL_version.h").read_text(encoding="utf-8")
     for key, n in zip(("MAJOR", "MINOR", "MICRO"), version()):
         if not re.search(rf"#define SDL_{key}_VERSION\s+{n}\b", header):
             raise RuntimeError("source version mismatch")
@@ -282,7 +282,7 @@ def prepare_build_tree(builddir, source):
     cache = builddir / "CMakeCache.txt"
     if not cache.exists():
         return
-    home = re.search(r"^CMAKE_HOME_DIRECTORY:INTERNAL=(.*)$", cache.read_text(), re.MULTILINE)
+    home = re.search(r"^CMAKE_HOME_DIRECTORY:INTERNAL=(.*)$", cache.read_text(encoding="utf-8"), re.MULTILINE)
     if home and Path(home[1]).resolve() != Path(source).resolve():
         print(f"SDL3: clearing CMake tree {builddir} configured for {home[1]}")
         shutil.rmtree(builddir)
@@ -296,7 +296,7 @@ def prepare_windows_build_tree(builddir, args):
     values = dict(
         re.findall(
             r"^(CMAKE_GENERATOR(?:_INSTANCE|_PLATFORM|_TOOLSET)?):[^=]*=(.*)$",
-            cache.read_text(),
+            cache.read_text(encoding="utf-8"),
             re.MULTILINE,
         )
     )
@@ -444,7 +444,7 @@ def check_dependencies(text, plat):
     """
     module = (
         ROOT / f"stdlib/Extensions/SDL3/link-{plat.split('-')[0]}.jai"
-    ).read_text()
+    ).read_text(encoding="utf-8")
     allowed = {
         name
         for flags, name in re.findall(r'#library,([\w,]+) "([^"]+)"', module)
@@ -563,7 +563,7 @@ def build(out, plat, cache=None, offline=False, jobs=2):
             if source_hash == installed_hash
             else "generated_revision_metadata",
         }
-    dependencies = (builddir / "static-link-libraries-Release.txt").read_text()
+    dependencies = (builddir / "static-link-libraries-Release.txt").read_text(encoding="utf-8")
     check_dependencies(dependencies, plat)
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -589,14 +589,14 @@ def build(out, plat, cache=None, offline=False, jobs=2):
     metadata = out / "sdl3"
     metadata.mkdir(exist_ok=True)
     (metadata / "installed-headers.json").write_text(
-        json.dumps(header_evidence, indent=2, sort_keys=True) + "\n"
+        json.dumps(header_evidence, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     configs = list(
         builddir.glob("sdl/include-config-release/build_config/SDL_build_config.h")
     )
     if not configs:
         raise RuntimeError("missing generated SDL build configuration")
-    config = configs[0].read_text()
+    config = configs[0].read_text(encoding="utf-8")
     required = {
         "macos": [
             "SDL_VIDEO_DRIVER_COCOA",
@@ -624,7 +624,7 @@ def build(out, plat, cache=None, offline=False, jobs=2):
         if f"#define {flag} 1" not in config:
             raise RuntimeError(f"required SDL backend disabled: {flag}")
     shutil.copy2(configs[0], metadata / "SDL_build_config.h")
-    (metadata / "static-link-libraries.txt").write_text(dependencies)
+    (metadata / "static-link-libraries.txt").write_text(dependencies, encoding="utf-8")
     # Export files must remain at their installed prefix-relative depth with all
     # referenced libraries and headers; copying only cmake/ breaks relocation.
     sdk = package_installed_sdk(stage, out, builddir / "install_manifest.txt")
@@ -648,7 +648,7 @@ def build(out, plat, cache=None, offline=False, jobs=2):
         record["artifact_roles"] = {
             name: role for name, (source, role) in WINDOWS_ARTIFACTS.items()
         }
-    (metadata / "build.json").write_text(json.dumps(record, indent=2) + "\n")
+    (metadata / "build.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     print(f"SDL3 {plat}: " + ", ".join(sorted(names)))
 
 

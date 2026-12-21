@@ -51,7 +51,7 @@ def main() -> int:
         box = Sandbox(reads=list(dict.fromkeys(reads)), writes=[scratch])
         try:
             result = subprocess.run(box.wrap(command), cwd=scratch, env={**environment(scratch), "JAILSP_REGIONS": args.regions}, capture_output=True,
-                                    text=True, timeout=args.timeout)
+                                    text=True, timeout=args.timeout, encoding="utf-8")
         finally:
             box.close()
     sys.stdout.write(result.stdout)

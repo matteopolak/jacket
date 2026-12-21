@@ -256,7 +256,7 @@ def write(path=None):
     source += "GENERATED_DAMPS :: Damp_Case.[\n" + literal_rows(damp_rows(rng)) + "\n];\n\n"
     source += "GENERATED_SPRINGS :: Spring_Case.[\n" + literal_rows(spring_rows(rng)) + "\n];\n"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(source, newline="\n")
+    path.write_text(source, newline="\n", encoding="utf-8")
     return path
 
 

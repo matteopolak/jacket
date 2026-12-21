@@ -89,7 +89,7 @@ def launcher_report(path: Path) -> tuple[float, float] | None:
     (2.0, 0.3)
     """
     try:
-        rss_kib, user, system = path.read_text().split()
+        rss_kib, user, system = path.read_text(encoding="utf-8").split()
     except (OSError, ValueError):
         return None
     return int(rss_kib) / 2**10, round(float(user) + float(system), 6)

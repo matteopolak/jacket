@@ -81,7 +81,7 @@ def check_corpus():
     result = subprocess.run(
         [sys.executable, str(ROOT / "tools" / "conformance" / "http" / "fetch.py")],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
 
     print((result.stdout + result.stderr).strip())
@@ -160,7 +160,7 @@ def check_server(jaic):
         ],
         capture_output=True,
         text=True,
-        cwd=ROOT,
+        cwd=ROOT, encoding="utf-8",
     )
 
     if build.returncode != 0:
@@ -368,7 +368,7 @@ def llhttp_summary(jaic):
         [str(jaic), str(HTTP_TESTS / "llhttp.jai"), "-interp"],
         capture_output=True,
         text=True,
-        cwd=ROOT,
+        cwd=ROOT, encoding="utf-8",
     )
     match = re.search(
         r"(\d+) cases: (\d+) match llhttp, (\d+) deviate on purpose, (\d+) need a lenient mode",

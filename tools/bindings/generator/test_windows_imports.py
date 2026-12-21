@@ -41,7 +41,7 @@ class GeneratedFiles(unittest.TestCase):
         for file in (ROOT / "stdlib").rglob("*.jai"):
             if "tests" in file.relative_to(ROOT / "stdlib").parts or "internal/bindings/windows-api" in file.as_posix():
                 continue
-            text = file.read_text()
+            text = file.read_text(encoding="utf-8")
             if "Regenerate with tools/bindings/generator/generate.py" in text and windows_imports.narrow(text, owners) != text:
                 stale.append(str(file.relative_to(ROOT)))
         self.assertEqual(stale, [])

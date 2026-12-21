@@ -42,7 +42,7 @@ class Rust(unittest.TestCase):
         return calls
 
     def test_the_channel_comes_from_rust_toolchain_toml(self):
-        for line in (ROOT / "rust-toolchain.toml").read_text().splitlines():
+        for line in (ROOT / "rust-toolchain.toml").read_text(encoding="utf-8").splitlines():
             if line.startswith("channel"):
                 self.assertEqual(self.channel(), line.split('"')[1])
 
@@ -98,7 +98,7 @@ class Rust(unittest.TestCase):
             ):
                 install_pinned.main(["rust", "--nightly", "--activate"])
             self.assertEqual(
-                env_file.read_text(), f"RUSTUP_TOOLCHAIN={pins.load()['rust_nightly']}\n"
+                env_file.read_text(encoding="utf-8"), f"RUSTUP_TOOLCHAIN={pins.load()['rust_nightly']}\n"
             )
 
     def test_the_plain_install_names_only_the_channel(self):
@@ -293,7 +293,7 @@ class LlvmRelease(unittest.TestCase):
                 "the second run reuses the downloaded archive",
             )
             self.assertTrue((temp / "llvm/bin/llvm-config").is_file())
-            exported = env_file.read_text()
+            exported = env_file.read_text(encoding="utf-8")
             self.assertIn(f"LLVM_SYS_98_PREFIX={(temp / 'llvm').as_posix()}\n", exported)
             self.assertIn(f"LLVM_PREFIX={(temp / 'llvm').as_posix()}\n", exported)
 

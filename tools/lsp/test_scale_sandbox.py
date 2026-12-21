@@ -27,7 +27,7 @@ class ScaleSandboxTests(unittest.TestCase):
             source = root / "repo" / "corpus" / "upstream" / "focus" / "src" / "main.jai"
             source.parent.mkdir(parents=True)
             config = root / "repo" / "jacket.toml"
-            config.write_text("[build]\n")
+            config.write_text("[build]\n", encoding="utf-8")
             reads = scale_sandbox.read_roots(root / "target" / "debug" / "deps" / "scale", root / "repo" / "stdlib", source)
             self.assertIn(config, reads)
             self.assertNotIn(config.parent, reads)

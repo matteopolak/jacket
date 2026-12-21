@@ -73,7 +73,7 @@ def text_bytes(program: Path) -> int | None:
 def backend_only(profile: Path) -> int:
     """The backend's own instructions in a callgrind profile: its main-thread entry and its pool jobs."""
     text = subprocess.run(["callgrind_annotate", "--inclusive=yes", str(profile)], capture_output=True, text=True,
-                          check=True).stdout
+                          check=True, encoding="utf-8").stdout
     total = 0
     for line in text.splitlines():
         if "jaic::backend::native::generate::with " in line or ("HeapJob<" in line and "jaic::pool::units" in line):
@@ -100,7 +100,7 @@ def measure(jaic: Path, scratch: Path, workload, backend: str, run_program: bool
     env = {**sandbox_environment(work / "sandbox"), "JAIC_STDLIB": env["JAIC_STDLIB"]}
     command = ["valgrind", "--tool=callgrind", f"--callgrind-out-file={profile}", str(jaic), Path(entry).name, *what,
                *FLAGS]
-    run = subprocess.run(sandbox.wrap(command), cwd=directory, capture_output=True, text=True, env=env, timeout=7200)
+    run = subprocess.run(sandbox.wrap(command), cwd=directory, capture_output=True, text=True, env=env, timeout=7200, encoding="utf-8")
     result = {"built": run.returncode == 0}
     found = re.search(r"Collected : (\d+)", run.stderr)
     if found is None:
@@ -120,7 +120,7 @@ def measure(jaic: Path, scratch: Path, workload, backend: str, run_program: bool
         if run_program:
             ran = subprocess.run(sandbox.wrap(["valgrind", "--tool=callgrind", f"--callgrind-out-file={profile}",
                                                str(program)]),
-                                 cwd=directory, capture_output=True, text=True, env=env, timeout=7200)
+                                 cwd=directory, capture_output=True, text=True, env=env, timeout=7200, encoding="utf-8")
             found = re.search(r"Collected : (\d+)", ran.stderr)
             if ran.returncode or found is None:
                 raise SystemExit(f"{name} ({backend}) did not run:\n{ran.stderr[-2000:]}")

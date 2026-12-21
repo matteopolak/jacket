@@ -119,7 +119,7 @@ def video_authors(sources: Path) -> dict[str, str]:
     path = sources / "inventory/inventory-media.jsonl"
     authors = {}
     if path.exists():
-        for line in path.read_text().splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             row = json.loads(line)
             found = VIDEO_ID.search(row["url"])
             if found and row.get("author"):
@@ -147,12 +147,12 @@ def write_pages(found: dict[str, dict], keys: dict[str, str], out: Path) -> None
     (out / "videos.md").write_text(render(
         "Video sources",
         "Public videos, cited as `[@key, h:mm:ss]`: the time is inside the video at the URL below.",
-        found, keys, lambda e: not e["post"]))
+        found, keys, lambda e: not e["post"]), encoding="utf-8")
     (out / "posts.md").write_text(render(
         "Post sources",
         "Public posts, threads, gists and written text, cited as `[@key]` or `[@key, line]`: the line number counts "
         "from the first line of the text at the URL below.",
-        found, keys, lambda e: e["post"]))
+        found, keys, lambda e: e["post"]), encoding="utf-8")
 
 
 def plan_catalogue(claims: list[dict], sources: Path, existing: dict[str, str], only: set[str] | None = None) -> tuple[dict[str, dict], dict[str, str]]:
@@ -171,9 +171,9 @@ def catalogue(claims: list[dict], sources: Path, out: Path, only: set[str] | Non
     source id. Existing keys are read from `out` and kept, with those of `pinned` added to them; `only` limits the
     sources added (see `plan_catalogue`)."""
     keys_path = out / "media-keys.json"
-    existing = {**(json.loads(keys_path.read_text()) if keys_path.exists() else {}), **(pinned or {})}
+    existing = {**(json.loads(keys_path.read_text(encoding="utf-8")) if keys_path.exists() else {}), **(pinned or {})}
     found, ordered = plan_catalogue(claims, sources, existing, only)
-    keys_path.write_text(json.dumps(ordered, indent=1, ensure_ascii=False) + "\n")
+    keys_path.write_text(json.dumps(ordered, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     write_pages(found, ordered, out)
     return ordered
 
@@ -183,7 +183,7 @@ CITED = re.compile(r"\[@([^\s,\]]+)")
 
 def cited_keys(pages: Path) -> set[str]:
     """The keys cited as `[@key` in the Markdown pages under `pages` (the language reference)."""
-    return {key for page in sorted(pages.rglob("*.md")) for key in CITED.findall(page.read_text())}
+    return {key for page in sorted(pages.rglob("*.md")) for key in CITED.findall(page.read_text(encoding="utf-8"))}
 
 
 def catalogue_cited(claims: list[dict], sources: Path, out: Path, pages: Path) -> dict[str, str]:
@@ -191,7 +191,7 @@ def catalogue_cited(claims: list[dict], sources: Path, out: Path, pages: Path) -
     cited key has a heading. A key the pages cite that no claim has is an error. Example: after the spec is written,
     `catalogue_cited(claims, sources, ROOT / "docs/sources", ROOT / "docs/language")`."""
     keys_path = out / "media-keys.json"
-    existing = json.loads(keys_path.read_text()) if keys_path.exists() else {}
+    existing = json.loads(keys_path.read_text(encoding="utf-8")) if keys_path.exists() else {}
     _, planned = plan_catalogue(claims, sources, existing)
     by_key = {key: sid for sid, key in planned.items()}
     cited = cited_keys(pages)

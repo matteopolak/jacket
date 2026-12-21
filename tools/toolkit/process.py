@@ -107,7 +107,7 @@ def output(*command: object, timeout: float = 30) -> str:
     For best-effort probes such as `output("sw_vers", "-productVersion")`; the exit status is ignored.
     """
     try:
-        result = subprocess.run([str(item) for item in command], capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run([str(item) for item in command], capture_output=True, text=True, timeout=timeout, encoding="utf-8")
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return result.stdout.strip()

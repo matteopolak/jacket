@@ -27,15 +27,15 @@ def main():
         subprocess.run(command, env=ENV, cwd=ROOT, check=True)
     view = output_dir("bindings-doc-comments-view")
     subprocess.run([cargo_binary("jacket", "release"), "doc", output, "--check", "--emit-input", view], env=ENV, cwd=ROOT, check=True)
-    modules = [json.loads(p.read_text()) for p in (view / "modules").glob("*.json")]
+    modules = [json.loads(p.read_text(encoding="utf-8")) for p in (view / "modules").glob("*.json")]
     item = next(i["content"] for m in modules for i in m["items"] if i["content"]["title"]["label"] == "documented")
     params = item["overloads"][0]["notes"]
     assert {p["name"]: p["doc_html"] for p in params} == {"x": "first value", "y": "second value"}
     narrow = output_dir("bindings-doc-comments-narrow")
     narrow.mkdir(parents=True, exist_ok=True)
-    (narrow / "jacket.toml").write_text("[format]\nmax-width = 40\n")
+    (narrow / "jacket.toml").write_text("[format]\nmax-width = 40\n", encoding="utf-8")
     subprocess.run([JAIC, source, "-interp", "--", narrow, "narrow"], env=ENV, cwd=narrow, check=True)
-    text = (narrow / "module.jai").read_text()
+    text = (narrow / "module.jai").read_text(encoding="utf-8")
     assert "// Slash docs. Bang docs. A paragraph\n// with enough words to wrap at the" in text
     code = False
     for line in text.splitlines():

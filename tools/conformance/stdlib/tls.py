@@ -198,7 +198,7 @@ def der_children(data, start, end):
 
 
 def pem_der(path):
-    lines = [line for line in path.read_text().splitlines() if line and not line.startswith("-----")]
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("-----")]
     return base64.b64decode("".join(lines))
 
 
@@ -363,7 +363,7 @@ def main():
     parser.add_argument("--output", type=Path, help="the file to write (default: target/tls-conformance/expected.jai)")
     path = parser.parse_args().output or output_dir("tls-conformance", "expected.jai")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(generate(), newline="\n")
+    path.write_text(generate(), newline="\n", encoding="utf-8")
     print(path)
 
 

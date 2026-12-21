@@ -103,7 +103,7 @@ READ_BY = {
 
 
 def load(path=PINS):
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def llvm_env(manifest):
@@ -132,7 +132,7 @@ def literal_llvm_versions(root, version):
                 if path.suffix not in LITERAL_SUFFIXES or relative in LITERAL_ALLOWED:
                     continue
                 try:
-                    text = path.read_text()
+                    text = path.read_text(encoding="utf-8")
                 except (OSError, UnicodeDecodeError):
                     continue
                 if needle.search(text):
@@ -168,11 +168,11 @@ def run(root, pins, write):
         found = 0
         for glob, regex in rules:
             for path in sorted(root.glob(glob)):
-                text = path.read_text()
+                text = path.read_text(encoding="utf-8")
                 new, count, differing = rewrite(text, regex, pins[pin])
                 found += count
                 if differing and write:
-                    path.write_text(new)
+                    path.write_text(new, encoding="utf-8")
                 elif differing:
                     problems.append(
                         f"{path.relative_to(root)}: `{pin}` differs from pins.json ({pins[pin]}); run tools/ci/pins.py sync"
@@ -184,7 +184,7 @@ def run(root, pins, write):
     for pin, script in READ_BY.items():
         if pin not in pins:
             problems.append(f"pins.json has no `{pin}`")
-        elif not (root / script).is_file() or pin not in (root / script).read_text():
+        elif not (root / script).is_file() or pin not in (root / script).read_text(encoding="utf-8"):
             problems.append(
                 f"{script} does not read `{pin}`: fix READ_BY in tools/ci/pins.py"
             )

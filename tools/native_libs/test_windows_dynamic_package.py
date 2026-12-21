@@ -82,7 +82,7 @@ class DynamicPackage(unittest.TestCase):
                     "libraries": {"unit": {"source": "unit"}},
                     "sources": {"unit": {}},
                 }
-            )
+            ), encoding="utf-8"
         )
         (self.root / "unit.lib").write_bytes(b"independent static cache control")
         (self.root / "unit.dll").write_bytes(b"independent DLL identity control")

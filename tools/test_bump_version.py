@@ -23,7 +23,7 @@ class Bump(unittest.TestCase):
             files[rel] = ""
         for rel, text in files.items():
             (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / rel).write_text(text)
+            (self.root / rel).write_text(text, encoding="utf-8")
         gen.write(self.root)
 
     def test_every_copy_moves_and_registry_packages_stay(self):
@@ -43,14 +43,14 @@ class Bump(unittest.TestCase):
     def test_docs_console_captures_show_the_new_version(self):
         book = self.root / "docs/book/start.md"
         book.parent.mkdir(parents=True)
-        book.write_text("$ jacket run\n> hello  aarch64-apple-darwin . jaic 0.1.0\nThe jaic 0.1.00 line stays.\n")
-        (self.root / "docs/book/start.console.json").write_text('{"out": "jaic 0.1.0"}\n')
+        book.write_text("$ jacket run\n> hello  aarch64-apple-darwin . jaic 0.1.0\nThe jaic 0.1.00 line stays.\n", encoding="utf-8")
+        (self.root / "docs/book/start.console.json").write_text('{"out": "jaic 0.1.0"}\n', encoding="utf-8")
         bv.bump(self.root, "0.2.0", "2026-02-02")
-        self.assertEqual(book.read_text(), "$ jacket run\n> hello  aarch64-apple-darwin . jaic 0.2.0\nThe jaic 0.1.00 line stays.\n")
+        self.assertEqual(book.read_text(encoding="utf-8"), "$ jacket run\n> hello  aarch64-apple-darwin . jaic 0.2.0\nThe jaic 0.1.00 line stays.\n")
         self.assertEqual(bv.read(self.root, "docs/book/start.console.json"), '{"out": "jaic 0.2.0"}\n')
 
     def test_existing_changelog_section_is_kept(self):
-        (self.root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.2.0] - 2026-01-05\n\nWritten.\n")
+        (self.root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.2.0] - 2026-01-05\n\nWritten.\n", encoding="utf-8")
         bv.bump(self.root, "0.2.0", "2026-02-02")
         changelog = bv.read(self.root, "CHANGELOG.md")
         self.assertEqual(changelog.count("## [0.2.0]"), 1)
@@ -58,7 +58,7 @@ class Bump(unittest.TestCase):
 
     def test_unreleased_heading_becomes_the_new_version(self):
         (self.root / "CHANGELOG.md").write_text(
-            "# Changelog\n\n## [Unreleased]\n\n### Highlights\n\n- A thing.\n\n## [0.1.0] - 2026-01-01\n\nOld.\n")
+            "# Changelog\n\n## [Unreleased]\n\n### Highlights\n\n- A thing.\n\n## [0.1.0] - 2026-01-01\n\nOld.\n", encoding="utf-8")
         bv.bump(self.root, "0.2.0", "2026-02-02")
         self.assertEqual(
             bv.read(self.root, "CHANGELOG.md"),
@@ -107,7 +107,7 @@ class Bump(unittest.TestCase):
 
     def test_notes_over_the_length_limits_are_refused(self):
         before = "# Changelog\n\n## [Unreleased]\n\nOne. Two. Three.\n\n## [0.1.0] - 2026-01-01\n\nOld.\n"
-        (self.root / "CHANGELOG.md").write_text(before)
+        (self.root / "CHANGELOG.md").write_text(before, encoding="utf-8")
         with self.assertRaisesRegex(SystemExit, "3 sentences"):
             bv.bump(self.root, "0.2.0", "2026-02-02")
         self.assertEqual(bv.read(self.root, "CHANGELOG.md"), before)
@@ -119,14 +119,14 @@ class Bump(unittest.TestCase):
                 bv.bump(self.root, bad)
 
     def test_bump_edits_only_the_manifest_locks_changelog_and_generated_copies(self):
-        before = {p: p.read_text() for p in self.root.rglob("*") if p.is_file()}
+        before = {p: p.read_text(encoding="utf-8") for p in self.root.rglob("*") if p.is_file()}
         bv.bump(self.root, "0.2.0", "2026-02-02")
-        changed = {str(p.relative_to(self.root)) for p, text in before.items() if p.read_text() != text}
+        changed = {str(p.relative_to(self.root)) for p, text in before.items() if p.read_text(encoding="utf-8") != text}
         self.assertEqual(changed, {"Cargo.toml", "Cargo.lock", "fuzz/Cargo.lock", "CHANGELOG.md", *gen.OUTPUTS})
 
     def test_check_flags_a_stale_generated_copy_or_lock(self):
-        (self.root / "editors/nvim/lua/jai/version.lua").write_text("return '0.0.9'\n")
-        (self.root / "fuzz/Cargo.lock").write_text(LOCK.replace('name = "a"\nversion = "0.1.0"', 'name = "a"\nversion = "0.0.9"'))
+        (self.root / "editors/nvim/lua/jai/version.lua").write_text("return '0.0.9'\n", encoding="utf-8")
+        (self.root / "fuzz/Cargo.lock").write_text(LOCK.replace('name = "a"\nversion = "0.1.0"', 'name = "a"\nversion = "0.0.9"'), encoding="utf-8")
         problems = bv.disagreements(self.root)
         self.assertEqual(len(problems), 2)
         self.assertIn("version.lua", problems[0])

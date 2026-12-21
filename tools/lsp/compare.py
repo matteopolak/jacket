@@ -99,7 +99,7 @@ class Runner:
                                                 dict(os.environ, JAIC_STDLIB=str(ROOT / "stdlib")))
         try:
             p = subprocess.run(command, capture_output=True, text=True, timeout=timeout, cwd=cwd, env=env,
-                               stdin=subprocess.DEVNULL)
+                               stdin=subprocess.DEVNULL, encoding="utf-8")
             return p.returncode, p.stdout, p.stderr
         except subprocess.TimeoutExpired as e:
             out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -122,7 +122,7 @@ def loaders(path: Path) -> list[Path]:
         for other in sorted(folder.glob("*.jai")):
             if other == path:
                 continue
-            text = other.read_text(errors="replace")
+            text = other.read_text(errors="replace", encoding="utf-8")
             if any((other.parent / name).resolve() == path.resolve() for name in LOAD.findall(text)):
                 found.append(other)
     return found
@@ -163,7 +163,7 @@ def reached(runner: Runner, report: dict) -> list[dict]:
     code, _, _ = runner.run([runner.args.jaic, path, "-interp"], timeout=runner.args.check_timeout, cwd=path.parent)
     if code != 0:
         return []
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     data = text.encode()
     findings = []
     for d in probes:
@@ -171,7 +171,7 @@ def reached(runner: Runner, report: dict) -> list[dict]:
         marked = text[:at] + f' write_string("{MARKER}\\n"); ' + text[at:]
         probe = path.with_name(f".{path.stem}.lsp-compare-probe.jai")
         try:
-            probe.write_text(marked)
+            probe.write_text(marked, encoding="utf-8")
             code, out, _ = runner.run([runner.args.jaic, probe, "-interp"], timeout=runner.args.check_timeout,
                                       cwd=path.parent)
         finally:
@@ -234,7 +234,7 @@ def main() -> int:
                     reports.append(r)
         shutil.rmtree(runner.scratch, ignore_errors=True)
 
-    known = set(json.loads(KNOWN.read_text())) if KNOWN.exists() else set()
+    known = set(json.loads(KNOWN.read_text(encoding="utf-8"))) if KNOWN.exists() else set()
     found = {key(r["path"], f): (r, f) for r in reports for f in r["findings"]}
     new = sorted(k for k in found if k not in known)
     checked = [rel(Path(r["path"])) for r in reports]
@@ -255,13 +255,13 @@ def main() -> int:
     print(json.dumps(summary))
     if a.out:
         a.out.mkdir(parents=True, exist_ok=True)
-        with open(a.out / "reports.jsonl", "w") as f:
+        with open(a.out / "reports.jsonl", "w", encoding="utf-8") as f:
             for r in reports:
                 f.write(json.dumps(r) + "\n")
-        (a.out / "summary.json").write_text(json.dumps(summary, indent=1))
+        (a.out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     if a.update_known:
         keep = {k for k in known if k.split("|")[0] not in checked}
-        KNOWN.write_text(json.dumps(sorted(keep | set(found)), indent=1) + "\n")
+        KNOWN.write_text(json.dumps(sorted(keep | set(found)), indent=1) + "\n", encoding="utf-8")
     return 1 if new else 0
 
 

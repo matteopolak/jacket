@@ -25,7 +25,7 @@ def fetch() -> Path:
     target = output_dir("test-font")
     stamp = target / ".complete"
     pin = source("dejavu-fonts").sha256
-    if not (stamp.exists() and stamp.read_text() == pin):
+    if not (stamp.exists() and stamp.read_text(encoding="utf-8") == pin):
         target.mkdir(parents=True, exist_ok=True)
         with tarfile.open(archive("dejavu-fonts")) as tar:
             for member in tar.getmembers():
@@ -35,7 +35,7 @@ def fetch() -> Path:
         missing = [name for name in FILES.values() if not (target / name).is_file()]
         if missing:
             raise SystemExit(f"dejavu-fonts: the archive has no {', '.join(missing)}")
-        stamp.write_text(pin, newline="\n")
+        stamp.write_text(pin, newline="\n", encoding="utf-8")
     return target / "DejaVuSans.ttf"
 
 

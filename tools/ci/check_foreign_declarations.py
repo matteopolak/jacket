@@ -170,7 +170,7 @@ def problems(root=STDLIB, allowed=None):
         relative = path.relative_to(root).as_posix()
         if SKIPPED_FOLDERS & set(path.relative_to(root).parts[:-1]):
             continue
-        text = path.read_text(errors="replace")
+        text = path.read_text(errors="replace", encoding="utf-8")
         if is_generated(text):
             continue
         found = declarations(text)

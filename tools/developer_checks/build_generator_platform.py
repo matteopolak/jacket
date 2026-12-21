@@ -64,7 +64,7 @@ def build(prefix=None, output_dir=None, record_nm=True):
         cwd=ROOT,
     )
     if record_nm:
-        (output / "generator-platform-nm.txt").write_text(str(prefix / "bin/llvm-nm"))
+        (output / "generator-platform-nm.txt").write_text(str(prefix / "bin/llvm-nm"), encoding="utf-8")
     return output / f"libgenerator_platform.{suffix}"
 
 

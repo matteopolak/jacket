@@ -122,7 +122,7 @@ def write(path=None):
     path = Path(path) if path else output_dir("color-conformance", "cases.jai")
     rows = "\n".join(f"    {row(*c)}," for c in colors())
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("// Written by tools/conformance/color/generate.py.\nGENERATED_CASES :: Generated_Case.[\n" + rows + "\n];\n", newline="\n")
+    path.write_text("// Written by tools/conformance/color/generate.py.\nGENERATED_CASES :: Generated_Case.[\n" + rows + "\n];\n", newline="\n", encoding="utf-8")
     return path
 
 

@@ -85,9 +85,9 @@ def machine_summary(info: dict[str, str]) -> str:
 def commit() -> str:
     """The short commit of this checkout, with `+changes` when files that can change a result (anything
     outside `docs/`) have uncommitted edits."""
-    head = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    head = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8').stdout.strip()
     dirty = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=no', '--', '.', ':!docs'], cwd=ROOT,
-                           capture_output=True, text=True).stdout.strip()
+                           capture_output=True, text=True, encoding='utf-8').stdout.strip()
     return f'{head}+changes' if dirty else head
 
 

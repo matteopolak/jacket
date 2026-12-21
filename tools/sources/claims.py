@@ -19,7 +19,7 @@ WRITTEN = "written"
 def load_dates(sources: Path) -> dict[str, str]:
     """The upload date of each video id, or nothing when the file does not exist yet."""
     path = sources / "inventory/media-dates.json"
-    return json.loads(path.read_text()) if path.exists() else {}
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def fill_date(claim: dict, dates: dict[str, str]) -> dict:
@@ -40,7 +40,7 @@ def load_claims(claims_dir: Path, dates: dict[str, str]) -> list[dict]:
     for path in sorted(claims_dir.glob("*/*.jsonl")):
         if path.name == "rejects.jsonl":
             continue
-        for line in path.read_text().splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             try:

@@ -31,7 +31,7 @@ def change(client: Client, uri: str, version: int, edits: list[dict]) -> None:
 
 
 def run(server: str, path: Path, gap: float, rounds: int, pull: bool, immediate: bool) -> dict:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     picks = pick_positions(text)
     if not picks:
         raise SystemExit(f'{path}: no procedure body to type in')

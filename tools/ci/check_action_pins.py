@@ -28,7 +28,6 @@ API answers are cached in `target/action-pins-cache.json` for six hours; `--refr
 import argparse
 import re
 import sys
-import urllib.error
 import urllib.parse
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -277,7 +276,7 @@ def main(argv=None):
     if args.policy and args.update:
         parser.error("--update needs the release lookups that --policy skips")
     now = datetime.now(timezone.utc)
-    files = {path: path.read_text() for path in pin_files()}
+    files = {path: path.read_text(encoding="utf-8") for path in pin_files()}
     pins, errors = [], []
     for path, text in files.items():
         found = find_pins(path.relative_to(ROOT).as_posix(), text)
@@ -303,7 +302,7 @@ def main(argv=None):
         for path, text in files.items():
             new, changed = rewrite(text, updates)
             if changed:
-                path.write_text(new)
+                path.write_text(new, encoding="utf-8")
                 print(
                     f"updated {changed} pin(s) in {path.relative_to(ROOT).as_posix()}"
                 )

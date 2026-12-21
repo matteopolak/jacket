@@ -22,7 +22,7 @@ class BenchmarkTests(unittest.TestCase):
     def test_missing_frozen_workload_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'keep.toml'
-            path.write_text('x=1')
+            path.write_text('x=1', encoding='utf-8')
             plan = {'input_sha256': {path.name: benchmark.digest(path), 'removed.toml': 'old'}}
             with self.assertRaisesRegex(RuntimeError, 'workload manifest'):
                 benchmark.validate_manifest([path], plan)
@@ -33,7 +33,7 @@ class BenchmarkTests(unittest.TestCase):
             (root / 'invalid').mkdir()
             paths = [root / 'case.toml', root / 'invalid/case.toml']
             for path in paths:
-                path.write_text('x=1')
+                path.write_text('x=1', encoding='utf-8')
             with self.assertRaisesRegex(RuntimeError, 'duplicate workload'):
                 benchmark.validate_manifest(paths, None)
 
@@ -86,7 +86,7 @@ class BenchmarkTests(unittest.TestCase):
                 entry.size = len(source)
                 tar.addfile(entry, io.BytesIO(source))
             build = root / 'build.json'
-            build.write_text(json.dumps({'binary_sha256': benchmark.digest(binary), 'sources': {'owned.jai': benchmark.hashlib.sha256(source).hexdigest()}, 'consumers': {'candidate': {'binary_sha256': benchmark.digest(consumer)}}}))
+            build.write_text(json.dumps({'binary_sha256': benchmark.digest(binary), 'sources': {'owned.jai': benchmark.hashlib.sha256(source).hexdigest()}, 'consumers': {'candidate': {'binary_sha256': benchmark.digest(consumer)}}}), encoding='utf-8')
             checked = benchmark.previous_receipt(build)
             self.assertEqual(checked['binary'], str(binary.resolve()))
             binary.write_bytes(b'changed client')

@@ -59,7 +59,7 @@ def prepare(args):
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     compiler = args.compiler.resolve(strict=True)
-    root_rev = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+    root_rev = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True, encoding='utf-8').strip()
     baseline = subprocess.check_output(['git', 'show', f'{BASE}:stdlib/{FINALIZER}'], cwd=ROOT)
     metadata = {'baseline_finalizer_revision': BASE, 'candidate_worktree_head': root_rev,
                 'compiler': str(compiler), 'compiler_sha256': sha256_file(compiler),
@@ -85,10 +85,10 @@ def prepare(args):
         (out / variant / 'build.stderr').write_bytes(result.stderr)
         metadata[variant + '_build'] = {'command': list(map(str, cmd)), 'exit': result.returncode}
         if result.returncode:
-            (out / 'metadata.json').write_text(json.dumps(metadata, indent=2) + '\n')
+            (out / 'metadata.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
             raise SystemExit(f'{variant} build failed; see {out / variant}')
         metadata[variant + '_binary_sha256'] = sha256_file(out / variant / 'bench')
-    (out / 'metadata.json').write_text(json.dumps(metadata, indent=2) + '\n')
+    (out / 'metadata.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
 
 
 def parse(raw):
@@ -108,7 +108,7 @@ def parse(raw):
 
 def measure(args):
     out = args.out.resolve(strict=True)
-    meta = json.loads((out / 'metadata.json').read_text())
+    meta = json.loads((out / 'metadata.json').read_text(encoding='utf-8'))
     for name in ('baseline', 'candidate'):
         if sha256_file(out / name / 'bench') != meta[name + '_binary_sha256']:
             raise SystemExit(f'{name} binary changed since preparation')
@@ -118,7 +118,7 @@ def measure(args):
     meta['warmup_pairs'] = args.warmups
     meta['measured_pairs'] = args.pairs
     meta['timeout_seconds'] = args.timeout
-    (out / 'metadata.json').write_text(json.dumps(meta, indent=2) + '\n')
+    (out / 'metadata.json').write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
     records = []
     ratios = {}
     failed = False
@@ -152,7 +152,7 @@ def measure(args):
                 pair_rows.pop(name, None)
                 record['error'] = str(exc)
                 failed = True
-            (out / 'raw.json').write_text(json.dumps(records, indent=2) + '\n')
+            (out / 'raw.json').write_text(json.dumps(records, indent=2) + '\n', encoding='utf-8')
         if len(pair_rows) != 2 or pair_rows['baseline'].keys() != pair_rows['candidate'].keys():
             failed = True
             break
@@ -167,13 +167,13 @@ def measure(args):
         if failed:
             break
     meta['load_after'] = list(os.getloadavg()) if hasattr(os, 'getloadavg') else None
-    (out / 'metadata.json').write_text(json.dumps(meta, indent=2) + '\n')
-    (out / 'raw.json').write_text(json.dumps(records, indent=2) + '\n')
+    (out / 'metadata.json').write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
+    (out / 'raw.json').write_text(json.dumps(records, indent=2) + '\n', encoding='utf-8')
     summary = [{'case': key, 'pairs': len(values), 'median_ratio': statistics.median(v[0] for v in values),
                 'min_ratio': min(v[0] for v in values), 'max_ratio': max(v[0] for v in values),
                 'baseline_median_ns_per_hash': statistics.median(v[1] for v in values),
                 'candidate_median_ns_per_hash': statistics.median(v[2] for v in values)} for key, values in sorted(ratios.items())]
-    (out / 'summary.json').write_text(json.dumps({'failed': failed, 'cases': summary}, indent=2) + '\n')
+    (out / 'summary.json').write_text(json.dumps({'failed': failed, 'cases': summary}, indent=2) + '\n', encoding='utf-8')
     if failed:
         raise SystemExit('Benchmark failures or digest mismatches; inspect raw.json')
 

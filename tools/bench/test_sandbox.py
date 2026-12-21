@@ -72,7 +72,7 @@ class AvailabilityScript(unittest.TestCase):
     def test_the_script_says_whether_this_machine_can_sandbox(self):
         script = Path(__file__).with_name('sandbox.py')
         with tempfile.TemporaryDirectory() as elsewhere:
-            said = subprocess.run([sys.executable, str(script)], cwd=elsewhere, text=True, capture_output=True, check=True).stdout.strip()
+            said = subprocess.run([sys.executable, str(script)], cwd=elsewhere, text=True, capture_output=True, check=True, encoding="utf-8").stdout.strip()
         self.assertEqual(said, Sandbox.available() or 'available')
 
 

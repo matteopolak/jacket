@@ -50,7 +50,7 @@ class Inputs:
     def __init__(self, scratch: Path, jaifmt: Path):
         generated = benchgen.generate(SAMPLE_LINES, 1, 1)['main.jai']
         formatted = subprocess.run([str(jaifmt), '--stdin', '--config', str(CONFIG)], input=generated,
-                                   capture_output=True, text=True).stdout
+                                   capture_output=True, text=True, encoding='utf-8').stdout
         if not formatted:
             sys.exit(f'{jaifmt} could not format the generated sample')
         self.formatted = scratch / 'formatted.jai'

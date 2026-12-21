@@ -46,7 +46,7 @@ def problems(name, text, example_root):
         files = sorted(example_root.glob(f"**/{path}"))
         if not files:
             errors.append(f"{where}: names {path}, which is not under docs/examples/{name}/")
-        elif not any(contains_run(significant(f.read_text()), significant(body)) for f in files):
+        elif not any(contains_run(significant(f.read_text(encoding="utf-8")), significant(body)) for f in files):
             errors.append(f"{where}: is not a run of lines of docs/examples/{name}/**/{path}")
     return errors
 
@@ -56,7 +56,7 @@ def main():
     for chapter in sorted((ROOT / "docs/book").glob("*.md")):
         root = ROOT / "docs/examples" / chapter.stem
         if root.is_dir():
-            errors += problems(chapter.stem, chapter.read_text(), root)
+            errors += problems(chapter.stem, chapter.read_text(encoding="utf-8"), root)
     for e in errors:
         print(e, file=sys.stderr)
     return 1 if errors else 0

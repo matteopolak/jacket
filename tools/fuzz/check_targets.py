@@ -86,8 +86,8 @@ def workspace_crates() -> list[str]:
 def main() -> int:
     config = sf.load_config()
     found = problems(config, sf.discover_modules())
-    manifest = json.loads((ROOT / 'fuzz/coverage.json').read_text())
-    found += coverage_problems(manifest, json.loads((ROOT / 'fuzz/targets.json').read_text()), workspace_crates())
+    manifest = json.loads((ROOT / 'fuzz/coverage.json').read_text(encoding='utf-8'))
+    found += coverage_problems(manifest, json.loads((ROOT / 'fuzz/targets.json').read_text(encoding='utf-8')), workspace_crates())
     for line in found:
         print(line, file=sys.stderr)
     skipped = [m for m in sf.discover_modules() if sf.skip_reason(config, m)]

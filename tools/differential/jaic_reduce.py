@@ -105,11 +105,11 @@ def main():
     def check(lines):
         nonlocal tries
         tries += 1
-        candidate.write_text("\n".join(lines) + "\n")
+        candidate.write_text("\n".join(lines) + "\n", encoding="utf-8")
         _, results = runner.run(diff.Case("reduce", candidate))
         return signature(results)
 
-    lines = source.read_text().splitlines()
+    lines = source.read_text(encoding="utf-8").splitlines()
     want = check(lines)
     if want is None:
         sys.exit("jaic_reduce: the backends agree on this program (or it does not compile); nothing to reduce")
@@ -117,7 +117,7 @@ def main():
     lines = shrink(lines, lambda candidate_lines: check(candidate_lines) == want,
                    lambda current: print(f"  {len(current)} lines after {tries} runs", flush=True))
     out = Path(a.out) if a.out else source.with_suffix(".reduced.jai")
-    out.write_text("\n".join(lines) + "\n")
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     shutil.rmtree(work, ignore_errors=True)
     print(f"wrote {out} ({len(lines)} lines, {tries} runs)")
 

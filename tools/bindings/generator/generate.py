@@ -346,7 +346,7 @@ def debian_sysroot(source, cpu, multiarch):
     base = Path(os.environ.get('JACKET_BINDINGS_SDK', CACHE)) / 'debian_sysroot' / cpu
     stamp = hashlib.sha256(''.join(package['sha256'] for package in packages).encode()).hexdigest()
     done = base / '.sha256'
-    if done.exists() and done.read_text() == stamp:
+    if done.exists() and done.read_text(encoding="utf-8") == stamp:
         return base
     shutil.rmtree(base, ignore_errors=True)
     for package in packages:
@@ -360,7 +360,7 @@ def debian_sysroot(source, cpu, multiarch):
                 tar.extractall(base, wanted, filter='data')
     shutil.copytree(base / 'usr/include' / multiarch, base / 'usr/include', dirs_exist_ok=True)
     shutil.rmtree(base / 'usr/include' / multiarch)
-    done.write_text(stamp)
+    done.write_text(stamp, encoding="utf-8")
     return base
 
 
@@ -374,7 +374,7 @@ def ndk_sysroot(source, cpu, multiarch):
     archive = source['archive']
     base = Path(os.environ.get('JACKET_BINDINGS_SDK', CACHE)) / 'android_ndk' / cpu
     done = base / '.sha256'
-    if done.exists() and done.read_text() == archive['sha256']:
+    if done.exists() and done.read_text(encoding="utf-8") == archive['sha256']:
         return base
     shutil.rmtree(base, ignore_errors=True)
     data = pinned(archive['url'], archive['sha256'], f'pinned/{archive["sha256"]}')
@@ -398,7 +398,7 @@ def ndk_sysroot(source, cpu, multiarch):
     shutil.copytree(base / 'usr/include' / multiarch, base / 'usr/include', dirs_exist_ok=True)
     for other in (base / 'usr/include').glob('*-linux-android*'):
         shutil.rmtree(other)
-    done.write_text(archive['sha256'])
+    done.write_text(archive['sha256'], encoding='utf-8')
     return base
 
 
@@ -415,7 +415,7 @@ def macos_sdk():
     if UNPINNED_SDK:
         return str(UNPINNED_SDK)
     sdk = os.environ.get('SDKROOT') or subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True,
-                                                      check=True).stdout.strip()
+                                                      check=True, encoding='utf-8').stdout.strip()
     xcode.require_sdk(sdk, MANIFEST.host('macos_sdk')['minimum_version'])
     xcode.require_sdk_hash(sdk, MANIFEST.host('macos_sdk')['headers_sha256'])
     return sdk
@@ -451,7 +451,7 @@ def windows_arguments(target='x86_64-w64-mingw32'):
     gcc = require_tool(MINGW_PREFIXES['windows-x64-mingw'] + '-gcc',
                        'install MinGW-w64 (brew install mingw-w64, or apt install gcc-mingw-w64-x86-64)')
     listing = subprocess.run([gcc, '-xc', '-E', '-v', '-'], input='', capture_output=True, text=True,
-                             check=True).stderr
+                             check=True, encoding='utf-8').stderr
     folders = listing.split('#include <...> search starts here:\n', 1)[1].split('End of search list.', 1)[0].split()
     # GCC's own folders hold its compiler headers; clang brings its own.
     folders = [folder for folder in folders if '/lib/gcc/' not in folder or folder.endswith('-mingw32/include')]
@@ -479,7 +479,7 @@ def com_identifiers(text, include):
     declared = re.compile(r'^__CRT_UUID_DECL\((\w+),\s*(0x\w+),\s*(0x\w+),\s*(0x\w+),([^)]*)\)', re.M)
     found = {}
     for header in sorted(include.glob('*.h')):
-        for name, a, b, c, rest in declared.findall(header.read_text(errors='replace')):
+        for name, a, b, c, rest in declared.findall(header.read_text(errors='replace', encoding='utf-8')):
             tail = [int(part, 16) for part in rest.replace('\n', ' ').split(',')]
             found[name] = (f'{int(a, 16):08x}-{int(b, 16):04x}-{int(c, 16):04x}-{tail[0]:02x}{tail[1]:02x}-'
                            + ''.join(f'{byte:02x}' for byte in tail[2:]))
@@ -524,7 +524,7 @@ def windows_libraries(mingw):
         if path.name.startswith('api-ms-') or '_windowsapp' in path.name or '_onecore' in path.name:
             continue
         library, exports, names = None, False, []
-        for line in path.read_text(errors='replace').splitlines():
+        for line in path.read_text(errors='replace', encoding='utf-8').splitlines():
             line = line.split(';')[0].strip()
             match = re.match(r'LIBRARY\s+"?([\w.-]+?)(?:\.dll)?"?\s*$', line, re.I)
             if match:
@@ -609,7 +609,7 @@ def windows_metadata_types(source, include):
             members.append(f'{member} {hex(value) if enum.flags and value >= 0 else value}')
         if members:
             lines.append(f'enum {public.get(name, name)} {enum.integer} {"flags" if enum.flags else "plain"} {" ".join(members)}')
-    headers = [header.read_text(errors='replace') for header in sorted(include.glob('*.h'))]
+    headers = [header.read_text(errors='replace', encoding='utf-8') for header in sorted(include.glob('*.h'))]
     spelled = re.compile(r'^\s*#\s*define\s+(\w+)\s+([A-Za-z_]\w*)\s*$', re.M)
     for text in headers:
         for name, typedef in spelled.findall(text):
@@ -650,7 +650,7 @@ def require_pinned_libclang():
         manifest = folder / 'runtime-sdk.json'
         if not (folder / 'libclang.dylib').is_file() or not manifest.is_file():
             sys.exit(f'no libclang is staged in {folder.relative_to(ROOT)}; {hint}')
-        source = Path(json.loads(manifest.read_text())['libclang.dylib']['sdk_image'])
+        source = Path(json.loads(manifest.read_text(encoding="utf-8"))['libclang.dylib']['sdk_image'])
     else:
         staged = folder / 'libclang.so'
         if not staged.is_symlink() and not staged.is_file():
@@ -667,7 +667,7 @@ def driver(jaic, scratch, system):
     exe = scratch / ('generate-' + system.replace('.', '-'))
     if not exe.exists():
         done = subprocess.run([str(jaic), str(DRIVER), '-o', '-exe', str(exe), '-add', f'BINDINGS_OS :: {system};'],
-                              cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
+                              cwd=ROOT, env=stdlib_env(), capture_output=True, text=True, encoding='utf-8')
         if done.returncode != 0:
             sys.exit(f'generator build failed\n{done.stdout}{done.stderr}')
     return exe
@@ -707,22 +707,22 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         # Alone in a folder, the header finds the others through the system folders, so only its declarations are bound.
         staged = scratch / 'sdl_syswm'
         staged.mkdir(exist_ok=True)
-        (staged / 'SDL_syswm.h').write_text((Path(folders[0].split('=', 1)[1]) / 'include/SDL2/SDL_syswm.h').read_text())
+        (staged / 'SDL_syswm.h').write_text((Path(folders[0].split('=', 1)[1]) / 'include/SDL2/SDL_syswm.h').read_text(encoding='utf-8'), encoding='utf-8')
         folders.append(f'sdl_syswm={staged}')
     if module == 'Windows':
-        (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])))
+        (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])), encoding='utf-8')
         (CACHE / 'windows-optional-arguments.txt').write_text(
-            windows_optional_arguments(MANIFEST.pin('win32metadata')))
-        (CACHE / 'windows-parameter-names.txt').write_text(windows_parameters.lines(windows_parameters.load()))
-        (CACHE / 'windows-members.txt').write_text(windows_members.lines(windows_members.load()))
+            windows_optional_arguments(MANIFEST.pin('win32metadata')), encoding='utf-8')
+        (CACHE / 'windows-parameter-names.txt').write_text(windows_parameters.lines(windows_parameters.load()), encoding='utf-8')
+        (CACHE / 'windows-members.txt').write_text(windows_members.lines(windows_members.load()), encoding='utf-8')
         (CACHE / 'windows-metadata-types.txt').write_text(windows_metadata_types(
-            MANIFEST.pin('win32metadata'), Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'))
+            MANIFEST.pin('win32metadata'), Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'), encoding='utf-8')
     header = scratch / (module + '.header')
-    header.write_text(header_comment(sources) + (UNPINNED_NOTE if UNPINNED_SDK and module in HOST_SDK else ''))
+    header.write_text(header_comment(sources) + (UNPINNED_NOTE if UNPINNED_SDK and module in HOST_SDK else ''), encoding='utf-8')
     extra = ['--', *clang_arguments] if clang_arguments else []
     exe = str(driver(jaic, scratch, system))
     groups = subprocess.run([exe, '--groups', module], cwd=ROOT, env=stdlib_env(), capture_output=True, text=True,
-                            check=True).stdout.split()
+                            check=True, encoding='utf-8').stdout.split()
     texts = {}
     wrapper_file = scratch / (module + '-wrappers.c')
 
@@ -733,7 +733,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         if wrappers is not None and not group:
             selection.append(f'--wrappers={wrapper_file}')
         done = subprocess.run([exe, *selection, module, str(raw), str(header), *folders, *extra],
-                              cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
+                              cwd=ROOT, env=stdlib_env(), capture_output=True, text=True, encoding="utf-8")
         if done.returncode != 0:
             sys.exit(f'{module}: generation failed\n{done.stdout}{done.stderr}')
         for line in (done.stdout + done.stderr).splitlines():
@@ -742,12 +742,12 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             if 'error' in line.lower() or 'skipped' in line or 'Bindings_Generator: note:' in line:
                 print(f'{module}: {line}', file=sys.stderr)
         if wrappers is not None and not group:
-            wrappers.append(wrapper_file.read_text())
-        text = raw.read_text()
+            wrappers.append(wrapper_file.read_text(encoding="utf-8"))
+        text = raw.read_text(encoding="utf-8")
         if not raw_only and module not in PARTED:
             text = notes.add(text, notes.NOTES.get(module, {}))
         if module == 'dxc_compiler':
-            header_text = (Path(folders[0].split('=', 1)[1]) / 'include/dxc/dxcapi.h').read_text()
+            header_text = (Path(folders[0].split('=', 1)[1]) / 'include/dxc/dxcapi.h').read_text(encoding='utf-8')
             text += '\n#scope_export\n' + dxc_identifiers(header_text)
         elif module in WINDOWS_ONLY:
             text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
@@ -755,7 +755,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
                 and not raw_only and not group:
             pinned = dict(entry.split('=', 1) for entry in folders)
             text += '\n#scope_export\n' + function_macros.declarations(
-                module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace'),
+                module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace', encoding='utf-8'),
                 lambda pin, folder: sorted(str(path.relative_to(pinned[pin])) for path in (Path(pinned[pin]) / folder).glob('*.h')))
         return text
 
@@ -771,7 +771,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         texts = notes.add_to_parts(texts, notes.NOTES.get(module, {}))
     for group, text in texts.items():
         texts[group] = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                                      input=text, capture_output=True, text=True, check=True).stdout
+                                      input=text, capture_output=True, text=True, check=True, encoding='utf-8').stdout
     if module in PARTED:
         parts.update(texts)
         return ''
@@ -798,7 +798,7 @@ def math_names():
     """The names the `Math` module declares: a part imports it only when it uses one (`INT8_MIN :: S8_MIN`)."""
     names = set()
     for file in (ROOT / 'stdlib/Math').glob('*.jai'):
-        names |= part_imports.definitions(file.read_text())
+        names |= part_imports.definitions(file.read_text(encoding="utf-8"))
     return names
 
 
@@ -811,7 +811,7 @@ def written_by_hand(parts, module):
     """The text of the files beside the generated ones of each of `parts` (`extras.jai`, `stat.jai`): what a part
     declares by hand."""
     folder = ROOT / 'stdlib' / parts_folder(module)[0]
-    return {part: ''.join(file.read_text() for file in sorted((folder / part).glob('*.jai')) if file.name != 'module.jai')
+    return {part: ''.join(file.read_text(encoding="utf-8") for file in sorted((folder / part).glob('*.jai')) if file.name != 'module.jai')
             for part in parts}
 
 
@@ -837,7 +837,7 @@ def target_loader(targets):
 def format_text(jaifmt, text):
     """`text` formatted with `jaifmt`, as the generator's own output is."""
     return subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                          input=text, capture_output=True, text=True, check=True).stdout
+                          input=text, capture_output=True, text=True, check=True, encoding='utf-8').stdout
 
 
 def group_file(name, group):
@@ -859,7 +859,7 @@ def generate_gl(jaic, jaifmt, scratch, windows):
     folders = {pin: fetch(MANIFEST.pin(pin), CACHE / pin) for pin in ('libglvnd', 'opengl_registry')}
 
     def read(pin, path):
-        return (Path(folders[pin]) / path).read_text(errors='replace')
+        return (Path(folders[pin]) / path).read_text(errors='replace', encoding='utf-8')
 
     headers = {'gl': read('libglvnd', 'include/GL/gl.h'), 'glext': read('opengl_registry', 'api/GL/glext.h'),
                'wglext': read('opengl_registry', 'api/GL/wglext.h'), 'glxext': read('opengl_registry', 'api/GL/glxext.h')}
@@ -870,7 +870,7 @@ def generate_gl(jaic, jaifmt, scratch, windows):
     head = raw.split('#scope_export\n', 1)[0] + '#scope_export\n'
     text = head + gl_procedures.declarations(body(raw), body(wgl), body(glx), headers)
     return windows_imports.narrow(subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                                                 input=text, capture_output=True, text=True, check=True).stdout)
+                                                 input=text, capture_output=True, text=True, check=True, encoding='utf-8').stdout)
 
 
 def main():
@@ -905,10 +905,10 @@ def main():
                 text = generate_gl(jaic, jaifmt, Path(scratch), windows)
                 out = ROOT / 'stdlib' / module / 'declarations.jai'
                 if args.check:
-                    if not out.is_file() or out.read_text() != text:
+                    if not out.is_file() or out.read_text(encoding="utf-8") != text:
                         stale.append(str(out.relative_to(ROOT)))
                 else:
-                    out.write_text(text)
+                    out.write_text(text, encoding="utf-8")
                     print('wrote ' + str(out.relative_to(ROOT)))
                 continue
             # Each declarations file, the system it is for and its extra clang arguments. The host's
@@ -1024,9 +1024,9 @@ def main():
                     sources[system] = found[0]
                 if os.environ.get('DEBUG_SYSTEMS'):
                     for system, body in texts.items():
-                        Path(os.environ['DEBUG_SYSTEMS'], system + '.jai').write_text(body)
+                        Path(os.environ['DEBUG_SYSTEMS'], system + '.jai').write_text(body, encoding='utf-8')
                 text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                                      input=merge_systems.merge(texts), capture_output=True, text=True, check=True).stdout
+                                      input=merge_systems.merge(texts), capture_output=True, text=True, check=True, encoding='utf-8').stdout
                 wrappers = merge_systems.merge(sources, conditions=merge_systems.C_CONDITIONS)
                 source = fetch(MANIFEST.pin('sdl3'), CACHE / 'sdl3')
                 files = {ROOT / 'stdlib' / folder / 'declarations.jai': text, ROOT / WRAPPERS[module]: wrappers,
@@ -1047,11 +1047,11 @@ def main():
                     content = windows_imports.narrow(content)
                     out = ROOT / 'stdlib' / folder / file
                     if args.check:
-                        if not out.is_file() or out.read_text() != content:
+                        if not out.is_file() or out.read_text(encoding="utf-8") != content:
                             stale.append(str(out.relative_to(ROOT)))
                     else:
                         out.parent.mkdir(parents=True, exist_ok=True)
-                        out.write_text(content)
+                        out.write_text(content, encoding="utf-8")
                         print('wrote ' + str(out.relative_to(ROOT)))
 
             def drop(names):
@@ -1085,7 +1085,7 @@ def main():
                 if module == 'rpmalloc':
                     text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                           input=rpmalloc_profiles.sdk_module(text), capture_output=True, text=True,
-                                          check=True).stdout
+                                          check=True, encoding='utf-8').stdout
                 if module in PARTED:
                     target = name.rsplit('/', 1)[-1]
                     # Each part keeps from the module's preamble what it uses.
@@ -1100,7 +1100,7 @@ def main():
                     files = {f'{part}/declarations/{target}': subprocess.run(
                                  [str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                  input=part_imports.add_imports(content, imports[part], folder, namespace), capture_output=True,
-                                 text=True, check=True).stdout
+                                 text=True, check=True, encoding='utf-8').stdout
                              for part, content in present.items()}
                     for part in present:
                         loaded.setdefault(part, []).append(target)

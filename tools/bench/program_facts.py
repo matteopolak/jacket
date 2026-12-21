@@ -38,7 +38,7 @@ def static_facts(executable: Path) -> dict:
     facts: dict = {'file_bytes': executable.stat().st_size}
     command = disassembler()
     if command:
-        done = subprocess.run([*command, str(executable)], capture_output=True, text=True, timeout=600)
+        done = subprocess.run([*command, str(executable)], capture_output=True, text=True, timeout=600, encoding="utf-8")
         if done.returncode == 0:
             facts['instructions'] = len(INSTRUCTION.findall(done.stdout))
     return facts

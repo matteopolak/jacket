@@ -24,12 +24,12 @@ def main():
     shapes = {}
     for output in model.OUTPUTS:
         if output.endswith("-model.jai"):
-            text = (ROOT / output).read_text()
+            text = (ROOT / output).read_text(encoding="utf-8")
             pattern = r"^(\w+) :: (struct|enum_flags|enum)\b[^{\n]*\{(\}|.*?^\})"
             for name, kind, body in re.findall(pattern, text, re.MULTILINE | re.DOTALL):
                 shapes[name] = (kind, body[:-1])
     header_paths = sorted((prefix / "include/clang-c").glob("*.h"))
-    headers = "\n".join(path.read_text() for path in header_paths)
+    headers = "\n".join(path.read_text(encoding="utf-8") for path in header_paths)
     public_c = re.sub(r"/\*.*?\*/|//[^\n]*", "", headers, flags=re.DOTALL)
     native_enums = dict(re.findall(r"\benum\s+(\w+)\s*\{(.*?)\}", public_c, re.DOTALL))
     anonymous_enums = {name: body for body, name in re.findall(r"typedef\s+enum\s*\{(.*?)\}\s*(\w+)\s*;", public_c, re.DOTALL)}
@@ -67,7 +67,7 @@ def main():
         source.append(f'    printf("%lld\\n", (long long) ({expression}));')
     source.append('    return 0;\n}')
     c_path = output_dir("developer-tools-native-abi.c")
-    c_path.write_text("\n".join(source) + "\n")
+    c_path.write_text("\n".join(source) + "\n", encoding="utf-8")
     executable = output_dir("developer-tools-native-abi")
     run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", prefix / "include", c_path, "-o", executable])
     values = run([executable]).splitlines()
@@ -78,14 +78,14 @@ def main():
         jai.append(f'    assert(({expression}) == {int(value)});')
     jai += ['    print("ok\\n");', '}']
     jai_path = output_dir("developer-tools-native-abi.jai")
-    jai_path.write_text("\n".join(jai) + "\n")
+    jai_path.write_text("\n".join(jai) + "\n", encoding="utf-8")
     run([JAIFMT, "--config", ROOT / "jacket.toml", jai_path])
     library_path = prefix / ("bin/libclang.dll" if sys.platform == "win32" else
                              "lib/libclang.dylib" if sys.platform == "darwin" else "lib/libclang.so")
     library = ctypes.CDLL(str(library_path))
     exports = set()
     for path in [ROOT / "stdlib/Bindings_Generator/native-parser-api.jai", ROOT / "stdlib/Bindings_Generator/native-extended-api.jai"]:
-        exports.update(re.findall(r"^\s*(clang_\w+)\s*::", path.read_text(), re.MULTILINE))
+        exports.update(re.findall(r"^\s*(clang_\w+)\s*::", path.read_text(encoding="utf-8"), re.MULTILINE))
     missing = []
     for name in sorted(exports):
         try:
@@ -101,7 +101,7 @@ def main():
                 "probe_generator_sha256": sha256_file(Path(__file__)),
                 "public_symbol_lookups": len(exports), "missing_public_symbols": missing,
                 "native_expressions": [{"c": c, "jai": j, "value": int(value)} for (c, j), value in zip(expressions, values)]}
-    (output_dir("developer-tools-native-abi-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n")
+    (output_dir("developer-tools-native-abi-evidence.json")).write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print(f"Native SDK cross-check prepared {len(expressions)} layout/enum comparisons; {len(exports)} public symbols resolve (not invoked)")
 
 

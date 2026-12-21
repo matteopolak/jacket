@@ -227,7 +227,7 @@ def main():
         p.encode().hex() + "\t" + t.encode().hex() + "\n" for p, t in all_cases
     )
     result = subprocess.run(
-        [reference], input=lines, capture_output=True, text=True, check=True
+        [reference], input=lines, capture_output=True, text=True, check=True, encoding="utf-8"
     )
     expected = result.stdout.splitlines()
     assert len(expected) == len(all_cases)
@@ -244,7 +244,7 @@ def main():
     body.append("];")
     output = output_file()
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text("\n".join(body) + "\n")
+    output.write_text("\n".join(body) + "\n", encoding="utf-8")
     print(f"wrote {len(all_cases)} cases to {output}")
 
 

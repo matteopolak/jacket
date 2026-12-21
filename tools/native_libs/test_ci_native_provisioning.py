@@ -12,7 +12,7 @@ class NativeProvisioning(unittest.TestCase):
             capture_output=True,
             text=True,
             check=True,
-            timeout=5,
+            timeout=5, encoding="utf-8",
         )
         return result.stdout.splitlines()
 
@@ -60,7 +60,7 @@ class NativeProvisioning(unittest.TestCase):
             ["bash", str(ROOT / "tools/ci/install_ci_native_linux.sh"), "--disable-x11"],
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=5, encoding="utf-8",
         )
         self.assertEqual(result.returncode, 2)
         self.assertIn("usage:", result.stderr)
@@ -68,10 +68,10 @@ class NativeProvisioning(unittest.TestCase):
     def test_shell_syntax_and_backend_policy(self):
         path = ROOT / "tools/ci/install_ci_native_linux.sh"
         subprocess.run(["bash", "-n", str(path)], check=True, timeout=5)
-        source = path.read_text()
+        source = path.read_text(encoding="utf-8")
         self.assertIn("set -euo pipefail", source)
         self.assertIn("apt_install.sh", source)
-        apt = (ROOT / "tools/ci/apt_install.sh").read_text()
+        apt = (ROOT / "tools/ci/apt_install.sh").read_text(encoding="utf-8")
         self.assertIn("apt_update", apt)
         self.assertNotIn("SDL_", source)
         self.assertNotIn("|| true", source)

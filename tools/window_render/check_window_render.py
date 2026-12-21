@@ -59,7 +59,7 @@ def main():
         prefix = clipboard_guard(env) if restore_clipboard else []
         child_env = dict(env, JAIC_TEST_CHILD_TIMEOUT_MS="60000") if prefix else env
         result = subprocess.run([*prefix, *map(str, command)], cwd=ROOT, env=child_env,
-                                capture_output=True, text=True, timeout=90 if prefix else 60)
+                                capture_output=True, text=True, timeout=90 if prefix else 60, encoding="utf-8")
         if result.returncode or result.stderr or (expected is not None and result.stdout != expected):
             failures.append(f'{command}\nexit {result.returncode}\n{result.stdout}{result.stderr}')
             return False
@@ -135,21 +135,21 @@ def main():
     for case, member in [("private-helper-negative", "pack_bitmap"), ("private-atlas-negative", "atlas_create_page")]:
         visibility = subprocess.run([str(compiler), str(ROOT / WINDOW_RENDER_TESTS[case]),
                                      "-check", "-os", "linux", "-I", str(args.stdlib)],
-                                    cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+                                    cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, encoding="utf-8")
         if visibility.returncode != 1 or visibility.stdout or f"unknown identifier `{member}`" not in visibility.stderr:
             failures.append(f"private-helper visibility regression: {visibility.stdout}{visibility.stderr}")
         else:
             count += 1
     checked_cast = subprocess.run([str(compiler), str(ROOT / "stdlib/Basic/tests/checked-narrow-cast.jai"),
                                    "-interp", "-I", str(args.stdlib)],
-                                  cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
+                                  cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, encoding="utf-8")
     if checked_cast.returncode != 1 or checked_cast.stdout or "cast of 65416 to `s16` overflows" not in checked_cast.stderr:
         failures.append(f"checked narrowing regression: {checked_cast.stdout}{checked_cast.stderr}")
     else:
         count += 1
     unsupported = subprocess.run([str(compiler), str(ROOT / "stdlib/Keymap/tests/negative/meta-persistence.jai"),
                                   "-interp", "-I", str(args.stdlib)], cwd=ROOT, env=env,
-                                 capture_output=True, text=True, timeout=60)
+                                 capture_output=True, text=True, timeout=60, encoding="utf-8")
     if unsupported.returncode == 0 or unsupported.stdout or "keymap persistence grammar has no Meta modifier prefix" not in unsupported.stderr:
         failures.append(f"unsupported Meta persistence diagnostic regression: {unsupported.stdout}{unsupported.stderr}")
     else:

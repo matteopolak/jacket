@@ -134,7 +134,7 @@ print("independent wire consumer ok")
 
 
 # Parse actual generated XML with the host XML consumer, rather than matching text.
-xml_text = (root / "manifests-O2.xml").read_text()
+xml_text = (root / "manifests-O2.xml").read_text(encoding="utf-8")
 documents = [
     part
     for part in xml_text.split(

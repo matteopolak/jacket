@@ -18,17 +18,17 @@ JAIC = Path("/own/native/jaic")
 def fixture(root):
     root.mkdir()
     (root / "rust-toolchain.toml").write_text(
-        '[toolchain]\nchannel="nightly-2026-08-29"\n'
+        '[toolchain]\nchannel="nightly-2026-08-29"\n', encoding="utf-8"
     )
-    (root / "LICENSE").write_text("own license fixture\n")
-    (root / "LICENSE-EXCEPTION").write_text("own exception fixture\n")
+    (root / "LICENSE").write_text("own license fixture\n", encoding="utf-8")
+    (root / "LICENSE-EXCEPTION").write_text("own exception fixture\n", encoding="utf-8")
 
 
 def staged(stage):
     stage.mkdir()
     for name in release.REQUIRED - {"build-metadata.json", "jai_wasm.wasm"}:
         (stage / name).parent.mkdir(parents=True, exist_ok=True)
-        (stage / name).write_text("own inert fixture\n")
+        (stage / name).write_text("own inert fixture\n", encoding="utf-8")
     wasm = b"\x00asm\x01\x00\x00\x00"
     (stage / "jai_wasm.wasm").write_bytes(wasm)
     formatter = (stage / "jaifmt.wasm").read_bytes()
@@ -39,7 +39,7 @@ def staged(stage):
                 "wasm_build_path": "/private/host/cache/module.wasm",
                 "jaifmt_wasm_sha256": sha256_bytes(formatter),
             }
-        )
+        ), encoding="utf-8"
     )
 
 
@@ -60,7 +60,7 @@ class BrowserReleaseTests(unittest.TestCase):
                     staged(Path(command[command.index("--output") + 1]))
                 if "--report" in command:
                     Path(command[command.index("--report") + 1]).write_text(
-                        json.dumps({"commit": COMMIT, "runtime": True, "lsp": False})
+                        json.dumps({"commit": COMMIT, "runtime": True, "lsp": False}), encoding="utf-8"
                     )
                 return subprocess.CompletedProcess(command, 0)
 
@@ -116,7 +116,7 @@ class BrowserReleaseTests(unittest.TestCase):
                 nested = base / "site/jai" / COMMIT
                 archive.extractall(nested)
                 self.assertEqual(
-                    json.loads((nested / "build-metadata.json").read_text())["commit"],
+                    json.loads((nested / "build-metadata.json").read_text(encoding="utf-8"))["commit"],
                     COMMIT,
                 )
             self.assertEqual(one["schema_version"], 2)
@@ -140,7 +140,7 @@ class BrowserReleaseTests(unittest.TestCase):
                     raise subprocess.CalledProcessError(1, command)
                 if "--report" in command:
                     Path(command[command.index("--report") + 1]).write_text(
-                        json.dumps({"commit": COMMIT, "runtime": True, "lsp": False})
+                        json.dumps({"commit": COMMIT, "runtime": True, "lsp": False}), encoding="utf-8"
                     )
                 return subprocess.CompletedProcess(command, 0)
 
@@ -173,7 +173,7 @@ class BrowserReleaseTests(unittest.TestCase):
                     staged(Path(command[command.index("--output") + 1]))
                 if "--report" in command:
                     Path(command[command.index("--report") + 1]).write_text(
-                        json.dumps({"commit": COMMIT, "runtime": True, "lsp": False})
+                        json.dumps({"commit": COMMIT, "runtime": True, "lsp": False}), encoding="utf-8"
                     )
                 return subprocess.CompletedProcess(command, 0)
 
@@ -232,14 +232,14 @@ class BrowserReleaseTests(unittest.TestCase):
             stage = base / "stage"
             staged(stage)
             inventory = release.assets(stage)
-            (stage / "engine.mjs").write_text("changed own source")
+            (stage / "engine.mjs").write_text("changed own source", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "changed before archiving"):
                 release.write_archive(stage, base / "bad.zip", inventory)
             root = base / "source"
             fixture(root)
             output = base / "existing"
             output.mkdir()
-            (output / "keep.txt").write_text("preserve")
+            (output / "keep.txt").write_text("preserve", encoding="utf-8")
             with (
                 patch.object(release, "clean_revision", return_value=COMMIT),
                 patch.object(release.subprocess, "run") as build,
@@ -247,7 +247,7 @@ class BrowserReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "never overwritten"):
                     release.package(root, output, jaic=JAIC)
                 build.assert_not_called()
-            self.assertEqual((output / "keep.txt").read_text(), "preserve")
+            self.assertEqual((output / "keep.txt").read_text(encoding="utf-8"), "preserve")
 
     def test_output_volume_headroom_refuses_all_builds_before_the_disk_floor(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -271,7 +271,7 @@ class BrowserReleaseTests(unittest.TestCase):
             fixture(root)
             original = root / "protected/original-node"
             original.parent.mkdir()
-            original.write_text("inert original fixture")
+            original.write_text("inert original fixture", encoding="utf-8")
             alias = root / "alias"
             alias.symlink_to(original)
             with (
@@ -286,7 +286,7 @@ class BrowserReleaseTests(unittest.TestCase):
             fixture(root)
             original = root / "protected/original-node"
             original.parent.mkdir()
-            original.write_text("inert fixture, never executable")
+            original.write_text("inert fixture, never executable", encoding="utf-8")
             (root / "alias-dir").symlink_to(original.parent, target_is_directory=True)
             for candidate in (original, root / "alias-dir/original-node"):
                 with (
@@ -335,11 +335,11 @@ class BrowserReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "14 days"):
                 release.pinned_channel(root, date(2026, 9, 11))
             (root / "rust-toolchain.toml").write_text(
-                '[toolchain]\nchannel="1.100.1"\n'
+                '[toolchain]\nchannel="1.100.1"\n', encoding="utf-8"
             )
             self.assertEqual(release.pinned_channel(root, date(2026, 9, 11)), "1.100.1")
             (root / "rust-toolchain.toml").write_text(
-                '[toolchain]\nchannel="nightly"\n'
+                '[toolchain]\nchannel="nightly"\n', encoding="utf-8"
             )
             with self.assertRaisesRegex(ValueError, "exact stable version"):
                 release.pinned_channel(root)

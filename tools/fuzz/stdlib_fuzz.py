@@ -68,7 +68,7 @@ class HarnessError(Exception):
         match = re.search(rf'{re.escape(harness.name)}:(\d+):', self.stderr)
         if not match:
             return None
-        lines = harness.read_text().splitlines()
+        lines = harness.read_text(encoding="utf-8").splitlines()
         for line in lines[int(match.group(1)) - 1:int(match.group(1)) + 1]:
             call = re.search(r'Target\.(\w+)\(', line)
             if call:
@@ -131,7 +131,7 @@ class Runner:
                 f'#load "{ROOT / "fuzz/stdlib/discover.jai"}";',
                 'main :: () {}',
                 '',
-            ]))
+            ]), encoding="utf-8")
         write_wrapper()
         for _ in range(MAX_AUTO_DENY):
             code, out, err = self.run(self.jaic_command('-check', wrapper), timeout=120)
@@ -146,7 +146,7 @@ class Runner:
         skipped = [line[5:] for line in out.splitlines() if line.startswith('SKIP ')]
         body = out.split('HARNESS BEGIN\n', 1)[1].split('HARNESS END', 1)[0]
         harness = self.scratch / f'harness-{file_stem(module)}.jai'
-        harness.write_text('ENGINE_BUILD :: false;\n' + body)
+        harness.write_text('ENGINE_BUILD :: false;\n' + body, encoding='utf-8')
         return harness, skipped
 
     def build(self, module: str, settings: dict) -> tuple[Path | None, list[str], list[str]]:
@@ -196,7 +196,7 @@ def parse_config(text: str) -> dict:
 
 def load_config() -> dict:
     """The per-module overrides of fuzz/stdlib/targets.json."""
-    return parse_config((ROOT / 'fuzz/stdlib/targets.json').read_text())
+    return parse_config((ROOT / 'fuzz/stdlib/targets.json').read_text(encoding='utf-8'))
 
 
 def discover_modules(stdlib: Path | None = None) -> list[str]:
@@ -262,7 +262,7 @@ def module_names(module: str) -> list[str]:
     names: list[str] = []
     for path in module_files(module):
         exported = True
-        for line in path.read_text().splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             if line.startswith(('#scope_file', '#scope_module')):
                 exported = False
             elif line.startswith('#scope_export'):
@@ -375,7 +375,7 @@ def engine_signature(stderr: str) -> str:
 def build_engine(runner: Runner, module: str, harness: Path, opt: str) -> Path | None:
     """Compile the harness with coverage instrumentation and the libFuzzer engine, ASan on."""
     source = runner.scratch / f'engine-{file_stem(module)}.jai'
-    source.write_text(harness.read_text().replace('ENGINE_BUILD :: false;', 'ENGINE_BUILD :: true;', 1))
+    source.write_text(harness.read_text(encoding="utf-8").replace('ENGINE_BUILD :: false;', 'ENGINE_BUILD :: true;', 1), encoding='utf-8')
     binary = runner.scratch / f'engine-{file_stem(module)}'
     command = runner.jaic_command(f'-{opt}', source) + ['-sanitize', 'address,fuzzer', '-exe', str(binary)]
     code, out, err = runner.run(command, timeout=600)
@@ -444,7 +444,7 @@ def write_regression(finding: Finding, directory: Path) -> Path:
     path.write_text(json.dumps({
         'module': finding.module, 'proc': finding.proc, 'seed': finding.seed, 'max_len': finding.max_len,
         'signature': finding.signature,
-    }, indent=2) + '\n')
+    }, indent=2) + '\n', encoding='utf-8')
     return path
 
 
@@ -453,7 +453,7 @@ def replay(runner: Runner, directory: Path) -> int:
     failures = 0
     harnesses: dict[str, Path | None] = {}
     for path in sorted(directory.glob('*.json')):
-        case = json.loads(path.read_text())
+        case = json.loads(path.read_text(encoding="utf-8"))
         module = case['module']
         if module not in harnesses:
             harnesses[module], _, _ = runner.build(module, settings_for(runner.config, module))

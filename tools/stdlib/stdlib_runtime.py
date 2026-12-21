@@ -156,7 +156,7 @@ def describe_stuck_process(pid):
     lines = []
     try:
         for name in ("status", "wchan", "stat"):
-            text = Path(f"/proc/{pid}/{name}").read_text(errors="replace")
+            text = Path(f"/proc/{pid}/{name}").read_text(errors="replace", encoding="utf-8")
             if name == "status":
                 text = "".join(
                     line
@@ -166,7 +166,7 @@ def describe_stuck_process(pid):
             lines.append(f"{name}: {text.strip()[:400]}")
         for task in sorted(Path(f"/proc/{pid}/task").iterdir())[:8]:
             lines.append(
-                f"task {task.name}: wchan {(task / 'wchan').read_text().strip()} stat {(task / 'stat').read_text().split(')')[-1].split()[0]}"
+                f"task {task.name}: wchan {(task / 'wchan').read_text(encoding='utf-8').strip()} stat {(task / 'stat').read_text(encoding='utf-8').split(')')[-1].split()[0]}"
             )
     except OSError:
         return ""
@@ -603,7 +603,7 @@ def main():
                     },
                     indent=2,
                 )
-                + "\n"
+                + "\n", encoding="utf-8"
             )
 
     write_report("running")

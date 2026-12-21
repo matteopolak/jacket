@@ -33,7 +33,7 @@ def load(path=TABLE):
     """The table at `path`, checked, as `{'parameters': [...], 'names': [...]}`. Raises `ValueError` naming the first
     entry that has no function, parameter and type (`integer` or a metadata enum), lists one parameter twice, names
     something that is not an identifier, or does not cite its sources."""
-    table = json.loads(Path(path).read_text())
+    table = json.loads(Path(path).read_text(encoding="utf-8"))
     seen = set()
     for entry in table.get('parameters', []):
         key = (entry.get('function'), entry.get('parameter'))

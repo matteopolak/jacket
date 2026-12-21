@@ -18,7 +18,7 @@ class FromLlvm(unittest.TestCase):
     def test_apt_chain_into_a_shared_folder(self):
         shared = self.root / 'usr/lib/x86_64-linux-gnu'
         shared.mkdir(parents=True)
-        (shared / 'libclang-23.so.23').write_text('')
+        (shared / 'libclang-23.so.23').write_text('', encoding='utf-8')
         lib = self.root / 'usr/lib/llvm-23/lib'
         (lib / 'clang/23').mkdir(parents=True)
         self.link(lib / 'libclang-23.so.1', shared / 'libclang-23.so.23')
@@ -29,7 +29,7 @@ class FromLlvm(unittest.TestCase):
     def test_another_version_is_refused(self):
         lib = self.root / 'llvm-18/lib'
         (lib / 'clang/18').mkdir(parents=True)
-        (lib / 'libclang.so').write_text('')
+        (lib / 'libclang.so').write_text('', encoding='utf-8')
         staged = self.link(self.root / 'stage/libclang.so', lib / 'libclang.so')
         self.assertIsNone(libclang_stage.from_llvm(staged, '23'))
 

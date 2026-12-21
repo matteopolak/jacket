@@ -29,7 +29,7 @@ from toolkit.hashing import sha256_bytes
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-PIN = json.loads((HERE / 'pin.json').read_text())
+PIN = json.loads((HERE / 'pin.json').read_text(encoding='utf-8'))
 
 
 def fetch(path: Path, url: str, digest: str) -> bytes:
@@ -115,7 +115,7 @@ def prepare(cache: Path, asset_override=None) -> tuple[Path, dict[str, str]]:
     counts = Counter(case.split('/')[0] for case in expected)
     if counts != Counter(PIN['expected']):
         raise RuntimeError(f'inventory counts changed: {counts}')
-    (cache / 'inventory.json').write_text(json.dumps(expected, indent=2, sort_keys=True) + '\n')
+    (cache / 'inventory.json').write_text(json.dumps(expected, indent=2, sort_keys=True) + '\n', encoding='utf-8')
     return runner, expected
 
 
@@ -170,7 +170,7 @@ def main() -> int:
     report['runner_exit_code'] = result.returncode
     report['runner_stderr'] = result.stderr
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, indent=2) + '\n')
+    args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     outcomes = report['tests']
     actual = Counter(row['path'] for row in outcomes)
     if actual != Counter({case: 1 for case in expected}):

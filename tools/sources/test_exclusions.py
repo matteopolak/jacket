@@ -89,7 +89,7 @@ class ExclusionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "a--b").mkdir()
-            (root / "a--b/jacket.toml").write_text("")
+            (root / "a--b/jacket.toml").write_text("", encoding="utf-8")
             (root / "c--d/src").mkdir(parents=True)
             self.assertEqual(
                 exclusions.with_jacket_toml(root), ["https://github.com/a/b"]

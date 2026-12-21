@@ -319,7 +319,7 @@ class JobObjectTests(unittest.TestCase):
             self.assertLess(run.wall, 20)
             import time
             time.sleep(4)
-            self.assertEqual(Path(marker.name).read_text(), '')
+            self.assertEqual(Path(marker.name).read_text(encoding="utf-8"), '')
         finally:
             os.unlink(marker.name)
 
@@ -373,7 +373,7 @@ class AppContainerTests(unittest.TestCase):
     def test_the_grants_are_removed_when_the_sandbox_closes(self):
         with tempfile.TemporaryDirectory() as folder:
             self.run_inside(Path(folder), 'pass')
-            listing = subprocess.run(['icacls', folder], capture_output=True, text=True).stdout
+            listing = subprocess.run(['icacls', folder], capture_output=True, text=True, encoding='utf-8').stdout
             self.assertNotIn('S-1-15-2-', listing)
 
     def test_the_container_process_is_measured_through_the_job(self):

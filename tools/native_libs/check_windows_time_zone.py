@@ -93,7 +93,7 @@ def main():
         command = list(map(str, command))
         try:
             result = subprocess.run(
-                command, cwd=cwd, env=env, capture_output=True, text=True, timeout=240
+                command, cwd=cwd, env=env, capture_output=True, text=True, timeout=240, encoding="utf-8"
             )
             row = dict(
                 name=name,
@@ -106,7 +106,7 @@ def main():
         except (OSError, subprocess.TimeoutExpired) as error:
             row = dict(name=name, command=command, error=str(error), passed=False)
         rows.append(row)
-        (work / "commands.json").write_text(json.dumps(rows, indent=2) + "\n")
+        (work / "commands.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
         print(name, "PASS" if row["passed"] else "FAIL", flush=True)
         return row
 
@@ -238,7 +238,7 @@ def main():
         host=platform.system(),
         passed=not drift and all(r["passed"] for r in rows),
     )
-    (work / "summary.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    (work / "summary.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(work / "summary.json", flush=True)
     return 0 if receipt["passed"] else 1
 

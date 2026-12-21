@@ -17,7 +17,7 @@ from pathlib import Path
 from toolkit.repo import ROOT
 from toolkit.hashing import sha256_bytes
 
-VECTORS = json.loads((ROOT / "tests" / "installers" / "vectors.json").read_text())
+VECTORS = json.loads((ROOT / "tests" / "installers" / "vectors.json").read_text(encoding="utf-8"))
 
 PLATFORMS = {
     ("Darwin", "arm64"): "macos-arm64",
@@ -48,17 +48,17 @@ class InstallSh(unittest.TestCase):
         (stage / "stdlib" / "prelude" / "module.jai").touch()
         for tool in TOOLS:
             script = stage / tool
-            script.write_text(f'#!/bin/sh\necho "{tool} {version}"\n')
+            script.write_text(f'#!/bin/sh\necho "{tool} {version}"\n', encoding="utf-8")
             script.chmod(0o755)
         # The code generation library jaic opens from beside its real file.
-        (stage / BACKEND).write_text("library\n")
+        (stage / BACKEND).write_text("library\n", encoding="utf-8")
         directory = self.release / f"v{version}"
         directory.mkdir(parents=True)
         archive = directory / f"jacket-{PLATFORM}.tar.gz"
         with tarfile.open(archive, "w:gz") as tar:
             tar.add(stage, arcname=f"jacket-{PLATFORM}")
         digest = sha256_bytes(archive.read_bytes())
-        (directory / "SHA256SUMS").write_text(f"{digest}  {archive.name}\n")
+        (directory / "SHA256SUMS").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
 
     def install(self, version=None, bin_dir=None, expect_ok=True):
         env = {
@@ -72,7 +72,7 @@ class InstallSh(unittest.TestCase):
         if version:
             env["JAI_VERSION"] = version
         result = subprocess.run(
-            ["sh", str(ROOT / "install.sh")], env=env, capture_output=True, text=True
+            ["sh", str(ROOT / "install.sh")], env=env, capture_output=True, text=True, encoding="utf-8"
         )
         if expect_ok:
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -82,7 +82,7 @@ class InstallSh(unittest.TestCase):
 
     def run_tool(self, tool):
         return subprocess.run(
-            [str(self.bin / tool)], capture_output=True, text=True
+            [str(self.bin / tool)], capture_output=True, text=True, encoding="utf-8"
         ).stdout.strip()
 
     def test_install_then_upgrade_replaces_the_old_version(self):
@@ -147,13 +147,13 @@ class SharedVectors(unittest.TestCase):
             env["PATH"] = f"{path_prefix}{os.pathsep}{env['PATH']}"
         env.update(env_extra or {})
         return subprocess.run(
-            ["sh", str(ROOT / "install.sh")], env=env, capture_output=True, text=True
+            ["sh", str(ROOT / "install.sh")], env=env, capture_output=True, text=True, encoding="utf-8"
         )
 
     def release(self, sums_text):
         directory = self.tmp / "release" / "v1.0.0"
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / "SHA256SUMS").write_text(sums_text)
+        (directory / "SHA256SUMS").write_text(sums_text, encoding="utf-8")
 
     def test_the_platform_picks_the_archive(self):
         self.release("")  # no entries: the error names the archive install.sh chose
@@ -166,7 +166,7 @@ class SharedVectors(unittest.TestCase):
                 stub.mkdir()
                 script = stub / "uname"
                 script.write_text(
-                    f'#!/bin/sh\ncase "$1" in -s) echo {sysname};; -m) echo {machine};; *) echo {sysname};; esac\n'
+                    f'#!/bin/sh\ncase "$1" in -s) echo {sysname};; -m) echo {machine};; *) echo {sysname};; esac\n', encoding="utf-8"
                 )
                 script.chmod(0o755)
                 result = self.install(path_prefix=str(stub))
@@ -184,7 +184,7 @@ class SharedVectors(unittest.TestCase):
         stage = self.tmp / "stage" / f"jacket-{PLATFORM}"
         stage.mkdir(parents=True)
         for tool in TOOLS:
-            (stage / tool).write_text("#!/bin/sh\n")
+            (stage / tool).write_text("#!/bin/sh\n", encoding="utf-8")
             (stage / tool).chmod(0o755)
         directory.mkdir(parents=True)
         with tarfile.open(directory / asset, "w:gz") as tar:
@@ -213,12 +213,12 @@ class WgetOptions(unittest.TestCase):
     def options(self, help_text):
         with tempfile.TemporaryDirectory() as scratch:
             fake = Path(scratch) / "wget"
-            fake.write_text(f"#!/bin/sh\ncat <<'END'\n{help_text}\nEND\n")
+            fake.write_text(f"#!/bin/sh\ncat <<'END'\n{help_text}\nEND\n", encoding="utf-8")
             fake.chmod(0o755)
             script = "sed -n '/^wget_tls()/,/^}/p' install.sh > \"$1/fn.sh\"; . \"$1/fn.sh\"; wget_tls"
             env = {**os.environ, "PATH": f"{scratch}{os.pathsep}{os.environ['PATH']}"}
             result = subprocess.run(
-                ["sh", "-c", script, "sh", scratch], cwd=ROOT, env=env, capture_output=True, text=True
+                ["sh", "-c", script, "sh", scratch], cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8"
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             return result.stdout.split()

@@ -36,14 +36,14 @@ def module_files(folder):
 def is_format(name, files):
     """Whether the module defines `free_<name>`."""
     defines = re.compile(rf"^free_{re.escape(name.lower())}\s*::", re.M)
-    return any(defines.search(p.read_text()) for p in files)
+    return any(defines.search(p.read_text(encoding="utf-8")) for p in files)
 
 
 def public_frees(path):
     """`(line, type)` for each `free` overload declared in the public scope of a file."""
     public = True
     found = []
-    for number, line in enumerate(path.read_text().splitlines(), 1):
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         scope = SCOPE.match(line)
         if scope:
             public = scope.group(1) == "export"

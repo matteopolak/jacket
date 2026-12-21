@@ -529,7 +529,7 @@ def parse_fixups(value):
 
 def run_mc(args, text):
     result = subprocess.run([str(LLVM / "llvm-mc"), f"-triple={TRIPLE}", *args], input=text, text=True,
-                            capture_output=True)
+                            capture_output=True, encoding="utf-8")
     if result.returncode != 0:
         raise SystemExit(f"llvm-mc failed:\n{result.stderr}\n{text[:2000]}")
     return result.stdout
@@ -568,9 +568,9 @@ def encode_object(asm):
         obj = Path(tmp) / "row.o"
         text = "".join(line + "\n" for line in asm)
         subprocess.run([str(LLVM / "llvm-mc"), f"-triple={TRIPLE}", "-filetype=obj", "-mc-relax-all", "-o",
-                        str(obj)], input=text, text=True, check=True)
+                        str(obj)], input=text, text=True, check=True, encoding="utf-8")
         dump = subprocess.run([str(LLVM / "llvm-objdump"), "-s", "-j", ".text", str(obj)], text=True,
-                              capture_output=True, check=True).stdout
+                              capture_output=True, check=True, encoding="utf-8").stdout
     data = ""
     for line in dump.splitlines():
         if line.startswith(" ") and line[1:5].strip():

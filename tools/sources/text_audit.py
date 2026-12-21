@@ -63,7 +63,7 @@ def generated_modules(root):
     with open(
         os.path.join(
             os.path.dirname(os.path.abspath(__file__)), "generated_modules.json"
-        )
+        ), encoding="utf-8"
     ) as f:
         return set(json.load(f))
 
@@ -80,7 +80,7 @@ def generated_names(root):
     for mod, pat in GENERATED_FILES.items():
         names = set()
         for p in glob.glob(os.path.join(root, "stdlib", pat)):
-            names |= set(DECL.findall(open(p, errors="replace").read()))
+            names |= set(DECL.findall(open(p, errors="replace", encoding="utf-8").read()))
         out[mod] = names
     return out
 
@@ -113,7 +113,7 @@ def build_apis(root, jacket, work):
     gen_names = generated_names(root)
     apis, seen = [], set()
     for fn in sorted(os.listdir(mdir)):
-        d = json.load(open(os.path.join(mdir, fn)))
+        d = json.load(open(os.path.join(mdir, fn), encoding="utf-8"))
         mod = d["id"]
         generated = mod in gen
         extension = mod.startswith("Extensions/") or mod == "Extensions"
@@ -328,20 +328,20 @@ def mirror_head(git_dir):
     r = subprocess.run(
         ["git", "--git-dir", git_dir, "rev-parse", "HEAD"],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
     return r.stdout.strip() or None
 
 
 def discover_repos(root, sources):
     repos = []
-    up = json.load(open(os.path.join(root, "corpus/upstreams.json")))["projects"]
+    up = json.load(open(os.path.join(root, "corpus/upstreams.json"), encoding="utf-8"))["projects"]
     rev = {p["repository"].replace("/", "--"): p for p in up}
     udir = os.path.join(root, "corpus/upstream")
     inv = {}
     ipath = os.path.join(sources, "inventory/inventory-repos.jsonl")
     if os.path.exists(ipath):
-        for line in open(ipath):
+        for line in open(ipath, encoding="utf-8"):
             r = json.loads(line)
             inv[r["full_name"].replace("/", "--").lower()] = r
     if os.path.isdir(udir):
@@ -368,7 +368,7 @@ def discover_repos(root, sources):
     refs = {}
     rpath = os.path.join(sources, "inventory/reference-repos.jsonl")
     if os.path.exists(rpath):
-        for line in open(rpath):
+        for line in open(rpath, encoding="utf-8"):
             x = json.loads(line)
             refs[os.path.basename(x["path"])] = x
     have = {r["id"].split("/", 1)[1] for r in repos}
@@ -703,8 +703,8 @@ def main():
             )
         with tempfile.TemporaryDirectory() as work:
             apis = build_apis(args.root, jacket, work)
-        json.dump(apis, open(apis_path, "w"))
-    apis = json.load(open(apis_path))
+        json.dump(apis, open(apis_path, "w", encoding="utf-8"))
+    apis = json.load(open(apis_path, encoding="utf-8"))
     names = frozenset(a["name"] for a in apis)
     repos = discover_repos(args.root, args.sources)
     if args.limit:
@@ -795,11 +795,11 @@ def main():
         row["raw_name_repos"] = len(rw[1]) if rw else 0
         rows.append(row)
     rows.sort(key=lambda r: (r["module"], r["name"]))
-    with open(os.path.join(args.out, "stdlib-corpus.jsonl"), "w") as f:
+    with open(os.path.join(args.out, "stdlib-corpus.jsonl"), "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     json.dump(
-        vendored, open(os.path.join(args.out, "vendored-repos.json"), "w"), indent=1
+        vendored, open(os.path.join(args.out, "vendored-repos.json"), "w", encoding="utf-8"), indent=1
     )
     write_summary(args, apis, rows, repos, vendored)
 
@@ -885,7 +885,7 @@ def write_summary(args, apis, rows, repos, vendored):
                 " + Preload.jai" if v["preload"] else "",
             )
         )
-    with open(os.path.join(args.out, "summary.md"), "w") as f:
+    with open(os.path.join(args.out, "summary.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
 
 

@@ -23,7 +23,7 @@ def main():
     )
     ap.add_argument("--output", type=Path, required=True)
     args = ap.parse_args()
-    manifest = json.loads(args.manifest.read_text())
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     pins = sources(manifest)
     for local_path, pin in pins.items():
         path = args.output / local_path
@@ -45,7 +45,7 @@ def main():
             },
             indent=2,
         )
-        + "\n"
+        + "\n", encoding="utf-8"
     )
     print(
         f"Verified {len(pins)} pinned source files, including {len(cases(manifest))} JPEG cases."

@@ -91,7 +91,7 @@ class ManifestTest(unittest.TestCase):
     def check(self, document):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "libraries.json"
-            path.write_text(json.dumps(document))
+            path.write_text(json.dumps(document), encoding="utf-8")
             return bc.load_manifest(path)
 
     def test_the_repository_manifest_is_valid(self):
@@ -161,7 +161,7 @@ class ParserTest(unittest.TestCase):
         document = json.dumps({"id": "0x1", "kind": "TranslationUnitDecl", "loc": {}, "inner": AST["inner"]}, indent=1)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "ast.json"
-            path.write_text(document)
+            path.write_text(document, encoding="utf-8")
             for chunk in (7, 64, 1 << 20):
                 self.assertEqual(list(bc.top_level_nodes(path, chunk)), AST["inner"], chunk)
             self.assertEqual(bc.clang_records(bc.top_level_nodes(path, 16)), bc.clang_records(AST["inner"]))
@@ -169,10 +169,10 @@ class ParserTest(unittest.TestCase):
     def test_a_truncated_dump_is_an_error_not_a_partial_result(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "ast.json"
-            path.write_text('{"kind": "TranslationUnitDecl", "inner": [{"kind": "RecordDecl", "na')
+            path.write_text('{"kind": "TranslationUnitDecl", "inner": [{"kind": "RecordDecl", "na', encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "ends inside a node"):
                 list(bc.top_level_nodes(path, 8))
-            path.write_text('{"kind": "TranslationUnitDecl"}')
+            path.write_text('{"kind": "TranslationUnitDecl"}', encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "no translation unit children"):
                 list(bc.top_level_nodes(path))
 
@@ -230,19 +230,19 @@ typedef struct { u8 a; u32 b; } plain;
         self.skipTest("clang is not on PATH")
 
     def run_clang(self, *args):
-        return subprocess.run(["clang", "-x", "c", "-w", "--target=x86_64-linux-gnu", *args], capture_output=True, text=True, check=True).stdout
+        return subprocess.run(["clang", "-x", "c", "-w", "--target=x86_64-linux-gnu", *args], capture_output=True, text=True, check=True, encoding="utf-8").stdout
 
     def test_a_trailing_packed_attribute_is_part_of_the_probed_layout(self):
         with tempfile.TemporaryDirectory() as tmp:
             header = Path(tmp) / "pk.h"
-            header.write_text(self.HEADER)
+            header.write_text(self.HEADER, encoding="utf-8")
             dump = Path(tmp) / "ast.json"
-            dump.write_text(self.run_clang("-fsyntax-only", "-Xclang", "-ast-dump=json", str(header)))
+            dump.write_text(self.run_clang("-fsyntax-only", "-Xclang", "-ast-dump=json", str(header)), encoding="utf-8")
             records = bc.clang_records(bc.top_level_nodes(dump))
             generated = {"pre": {"fields": {"b": 1}}, "plain": {"fields": {"b": 4}}}
             source, order = bc.probe_source(str(header), records, generated)
             probe = Path(tmp) / "probe.c"
-            probe.write_text(source)
+            probe.write_text(source, encoding="utf-8")
             layouts = bc.probe_layouts(self.run_clang("-S", "-emit-llvm", "-o", "-", str(probe)), order)
         self.assertEqual(layouts["pre"], {"size": 5, "align": 1, "fields": {"b": 1}})
         self.assertEqual(layouts["plain"], {"size": 8, "align": 4, "fields": {"b": 4}})
@@ -298,10 +298,10 @@ class UnreadableOutputTest(unittest.TestCase):
     def run_with(self, ast_text, probe_ir="@jai_probe = constant [1 x i64] [i64 1]"):
         def fake(command, scratch, reads, sandboxed, stdout_to=None):
             if command[0] == "gen":
-                Path(command[command.index("--out") + 1]).write_text(GENERATED)
+                Path(command[command.index("--out") + 1]).write_text(GENERATED, encoding="utf-8")
                 return subprocess.CompletedProcess(command, 0, "", "")
             if stdout_to is not None:
-                Path(stdout_to).write_text(ast_text)
+                Path(stdout_to).write_text(ast_text, encoding="utf-8")
                 return subprocess.CompletedProcess(command, 0, "", "")
             return subprocess.CompletedProcess(command, 0, probe_ir, "")
 

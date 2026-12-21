@@ -44,21 +44,21 @@ def main():
         raise RuntimeError('sources changed during WASI adapter compilation')
     decoder = cache / 'wasi-decoder'
     node = ['node', '--no-warnings', str(HERE / 'wasi.ts'), str(wasm)]
-    decoder.write_text('#!/bin/sh\ncase "$0" in\n  *encoder) exec ' + shlex.join([*node, 'encode']) + ' ;;\n  *) exec ' + shlex.join(node) + ' ;;\nesac\n')
+    decoder.write_text('#!/bin/sh\ncase "$0" in\n  *encoder) exec ' + shlex.join([*node, 'encode']) + ' ;;\n  *) exec ' + shlex.join(node) + ' ;;\nesac\n', encoding="utf-8")
     decoder.chmod(0o755)
     run = [sys.executable, str(HERE / 'run.py'), '--adapter', str(decoder), '--cache', str(cache), '--report', str(args.report.resolve())]
     if args.record_statements:
         run.append('--record-statements')
     result = subprocess.run(run, cwd=ROOT)
     if args.report.exists():
-        report = json.loads(args.report.read_text())
+        report = json.loads(args.report.read_text(encoding="utf-8"))
         report['backend'] = 'wasm64-wasi via Node'
         report['wasm_adapter_sha256'] = sha(wasm)
         report['wasm_adapter_bytes'] = wasm.stat().st_size
         report['source_sha256'] = sources
         report['compiler_sha256'] = sha(args.jaic)
         report['node'] = subprocess.check_output(['node', '--version'], text=True, encoding='utf-8').strip()
-        args.report.write_text(json.dumps(report, indent=2) + '\n')
+        args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     return result.returncode
 
 

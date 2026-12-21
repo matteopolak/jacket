@@ -17,14 +17,14 @@ OTHER = """<?xml version="1.0"?><testsuites><testsuite name="m"><testcase name="
 def leg(root, artifact, text, mode="native"):
     folder = Path(root, artifact)
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / (mode + ".xml")).write_text(text)
+    (folder / (mode + ".xml")).write_text(text, encoding="utf-8")
 
 
 class TestTimes(unittest.TestCase):
     def test_times_add_up_across_files_and_skips_are_left_out(self):
         with tempfile.TemporaryDirectory() as tmp:
             for mode in ("native", "interp"):
-                Path(tmp, mode + ".xml").write_text(XML)
+                Path(tmp, mode + ".xml").write_text(XML, encoding="utf-8")
             totals = test_times.totals(sorted(Path(tmp).glob("*.xml")))
         self.assertEqual(totals, {"a": 3.0, "b<c>": 0.5})
 
@@ -42,10 +42,10 @@ class TestTimes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             leg(tmp, "jacket-test-times-linux-x64-1", OTHER)
             leg(tmp, "jacket-test-times-linux-x64-2", XML[:60])
-            Path(tmp, "base.json").write_text(json.dumps({"a": 1.0, "kept": 7.0}))
+            Path(tmp, "base.json").write_text(json.dumps({"a": 1.0, "kept": 7.0}), encoding="utf-8")
             out = subprocess.run(
                 [sys.executable, test_times.__file__, tmp, "--base", str(Path(tmp, "base.json"))],
-                capture_output=True, text=True, check=True,
+                capture_output=True, text=True, check=True, encoding="utf-8",
             )
         # `a` is the new measurement, and what the lost legs would have measured keeps its old time.
         self.assertEqual(json.loads(out.stdout), {"a": 4.0, "kept": 7.0})

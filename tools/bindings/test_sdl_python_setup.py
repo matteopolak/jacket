@@ -20,7 +20,7 @@ class SdlPythonSetup(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertNotIn(
-                    "target/sdl3/tmp", (root / "tools/bindings" / name).read_text()
+                    "target/sdl3/tmp", (root / "tools/bindings" / name).read_text(encoding="utf-8")
                 )
 
     def test_scratch_parent_is_created_only_under_explicit_root(self):
@@ -90,7 +90,7 @@ class SdlPythonSetup(unittest.TestCase):
     def test_metadata_cleanup_rejects_actual_unknown_fixture_files(self):
         with support.temporary_directory() as temporary:
             root = Path(temporary)
-            (root / "subject.h").write_text("real independent fixture")
+            (root / "subject.h").write_text("real independent fixture", encoding="utf-8")
             sidecar = root / "._subject.h"
             sidecar.write_bytes(
                 b"not AppleDouble; never suppress a native header failure"
@@ -102,7 +102,7 @@ class SdlPythonSetup(unittest.TestCase):
             support.remove_fixture_metadata(root)
             self.assertFalse(sidecar.exists())
             self.assertEqual(
-                (root / "subject.h").read_text(), "real independent fixture"
+                (root / "subject.h").read_text(encoding="utf-8"), "real independent fixture"
             )
 
     def test_prepared_inputs_match_pinned_archive_member_bytes(self):
@@ -111,7 +111,7 @@ class SdlPythonSetup(unittest.TestCase):
             "SDL_SDK_TEST_SOURCE", support.scratch_root() / "sdl-sdk-source"
         )
         receipt = json.loads(
-            (support.scratch_root() / "sdl-sdk-test-inputs.json").read_text()
+            (support.scratch_root() / "sdl-sdk-test-inputs.json").read_text(encoding="utf-8")
         )
         pinned = Manifest(
             support.repository_root() / "tools/bindings/sources.json"

@@ -106,7 +106,7 @@ def jacket_test_roots(root=ROOT, compiler=None, jacket=None):
         cwd=root,
         capture_output=True,
         text=True,
-        check=True,
+        check=True, encoding="utf-8",
     )
     return [Path(line) for line in result.stdout.splitlines() if line]
 
@@ -117,7 +117,7 @@ def golden_sources(root=ROOT, compiler=None, jacket=None):
     compile-fail tests."""
     for folder in sorted(jacket_test_roots(root, compiler, jacket)):
         for source in sorted((folder / "tests").glob("*.jai")):
-            expected = re.search(r"^//= (stdout|stderr|exit)\b", source.read_text(), re.M)
+            expected = re.search(r"^//= (stdout|stderr|exit)\b", source.read_text(encoding="utf-8"), re.M)
             notes = " ".join(header_notes(source))
             # Tests that expect a compile-time failure or only check themselves say so in a note.
             driver = source.relative_to(root).as_posix() in COMPILE_TIME_DRIVERS
@@ -138,7 +138,7 @@ def cross_check(compiler, os_name, cpu, env=None, jacket=None):
             cwd=source.parent,
             env=env,
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8",
         )
         checked += 1
         if result.returncode:

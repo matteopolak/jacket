@@ -126,7 +126,7 @@ def section_problems(title, content):
 
 
 def main():
-    found = problems((ROOT / "CHANGELOG.md").read_text())
+    found = problems((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
     for problem in found:
         print(f"CHANGELOG.md: {problem}")
     return 1 if found else 0

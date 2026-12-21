@@ -23,7 +23,7 @@ def fetch(samples=False):
         commit = source(name).commit
         target = root / folder
         stamp = target / ".complete"
-        if stamp.exists() and stamp.read_text() == commit:
+        if stamp.exists() and stamp.read_text(encoding="utf-8") == commit:
             continue
         packed = archive(name)
         if target.exists():
@@ -40,7 +40,7 @@ def fetch(samples=False):
                     member.name = os.sep.join(parts)
                     members.append(member)
             tar.extractall(target, members=members, filter="data")
-        stamp.write_text(commit, newline="\n")
+        stamp.write_text(commit, newline="\n", encoding="utf-8")
     return root
 
 

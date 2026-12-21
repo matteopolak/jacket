@@ -32,8 +32,8 @@ WORST = 12
 
 def llvm_tool(name: str) -> Path:
     """`name` from the toolchain's llvm-tools component, which `cargo fuzz coverage` needs too."""
-    sysroot = subprocess.run(["rustc", "--print", "sysroot"], env=rust.nightly_env(), capture_output=True, text=True, check=True).stdout.strip()
-    host = subprocess.run(["rustc", "-vV"], env=rust.nightly_env(), capture_output=True, text=True, check=True).stdout
+    sysroot = subprocess.run(["rustc", "--print", "sysroot"], env=rust.nightly_env(), capture_output=True, text=True, check=True, encoding="utf-8").stdout.strip()
+    host = subprocess.run(["rustc", "-vV"], env=rust.nightly_env(), capture_output=True, text=True, check=True, encoding="utf-8").stdout
     triple = next(line.split(": ", 1)[1] for line in host.splitlines() if line.startswith("host: "))
     tool = Path(sysroot) / "lib" / "rustlib" / triple / "bin" / name
     if not tool.is_file():
@@ -122,14 +122,14 @@ def main() -> int:
     binary = coverage_binary(args.target, args.target_dir)
     llvm_cov = llvm_tool("llvm-cov")
     common = [str(binary), f"-instr-profile={profile}"]
-    export = json.loads(subprocess.run([str(llvm_cov), "export", "-summary-only", *common], capture_output=True, text=True, check=True).stdout)
+    export = json.loads(subprocess.run([str(llvm_cov), "export", "-summary-only", *common], capture_output=True, text=True, check=True, encoding="utf-8").stdout)
 
     if args.report:
         args.report.mkdir(parents=True, exist_ok=True)
-        (args.report / f"{args.target}.json").write_text(json.dumps(export))
+        (args.report / f"{args.target}.json").write_text(json.dumps(export), encoding="utf-8")
         report = subprocess.run([str(llvm_cov), "report", *common, "-ignore-filename-regex=(/rustc/|/\\.cargo/|/registry/)"],
-                                capture_output=True, text=True, check=True).stdout
-        (args.report / f"{args.target}.txt").write_text(report)
+                                capture_output=True, text=True, check=True, encoding="utf-8").stdout
+        (args.report / f"{args.target}.txt").write_text(report, encoding="utf-8")
 
     text = markdown(args.target, export)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

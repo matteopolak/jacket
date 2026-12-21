@@ -83,7 +83,7 @@ def make_input(cid: str, path: Path, *, run=False, args=(), **extra) -> Input:
 # The sets of programs
 
 def corpus_inputs(kind: str):
-    manifest = json.loads((ROOT / "tests/corpus/manifest.json").read_text())
+    manifest = json.loads((ROOT / "tests/corpus/manifest.json").read_text(encoding="utf-8"))
     for c in manifest["cases"]:
         negative = c.get("kind") == "negative"
         if negative != (kind == "negative") or "disabled" in c:
@@ -110,7 +110,7 @@ def semantics_inputs():
 
 
 def example_inputs():
-    cases = json.loads((ROOT / "tests/corpus/examples.json").read_text())["cases"]
+    cases = json.loads((ROOT / "tests/corpus/examples.json").read_text(encoding="utf-8"))["cases"]
     for c in cases:
         yield make_input(f"examples/{c['id']}", ROOT / c["directory"] / c["main"])
 
@@ -121,7 +121,7 @@ def generated_inputs(seed: int, count: int, work: Path):
     for s in range(seed, seed + count):
         d = work / f"gen-{s}"
         d.mkdir(parents=True, exist_ok=True)
-        (d / "main.jai").write_text(jaigen.generate(s, 0.7))
+        (d / "main.jai").write_text(jaigen.generate(s, 0.7), encoding="utf-8")
         yield make_input(f"gen/{s}", d / "main.jai", run=True)
 
 
@@ -202,10 +202,10 @@ def materialize(inp: Input, program: meta.Program, dest: Path) -> tuple[Path, Pa
         target = top / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.unlink(missing_ok=True)
-        target.write_text(text, errors="surrogateescape")
+        target.write_text(text, errors="surrogateescape", encoding="utf-8")
     entry = program.entry
     if program.harness is not None:
-        (top / meta.HARNESS_FILE).write_text(meta.harness_source(program.entry, program.harness))
+        (top / meta.HARNESS_FILE).write_text(meta.harness_source(program.entry, program.harness), encoding="utf-8")
         entry = meta.HARNESS_FILE
     for name, target in inp.links.items():
         link = dest / name
@@ -461,14 +461,14 @@ def reduce_mismatch(runner: Runner, inp: Input, names, seed, kind, modules, out:
             top, entry = materialize(inp, program, Path(scratch))
             keep = {}
             for rel in program.project_files() + ([meta.HARNESS_FILE] if program.harness else []):
-                keep[rel] = (top / rel).read_text(errors="surrogateescape")
+                keep[rel] = (top / rel).read_text(errors="surrogateescape", encoding="utf-8")
             for rel, text in keep.items():
                 (folder / rel).parent.mkdir(parents=True, exist_ok=True)
-                (folder / rel).write_text(text, errors="surrogateescape")
+                (folder / rel).write_text(text, errors="surrogateescape", encoding="utf-8")
     note = {"case": inp.id, "seed": seed, "transformations": names, "kind": kind, "entry": inp.entry,
             "compile": f"jaic -check -no_color {inp.entry}  (in original/ and in variant/; the result must be the same)",
             "variant_entry": meta.HARNESS_FILE if variant is not None and variant.harness else inp.entry}
-    (out / "case.json").write_text(json.dumps(note, indent=1))
+    (out / "case.json").write_text(json.dumps(note, indent=1), encoding="utf-8")
     return out
 
 
@@ -575,9 +575,9 @@ def main() -> int:
     print("variants by transformation: " + ", ".join(f"{k} {v}" for k, v in sorted(session.tried.items())))
     print("not applicable: " + ", ".join(f"{k} {v}" for k, v in sorted(session.inapplicable.items())))
     if a.json:
-        Path(a.json).write_text(json.dumps([vars(m) for m in session.mismatches], indent=1))
+        Path(a.json).write_text(json.dumps([vars(m) for m in session.mismatches], indent=1), encoding="utf-8")
     if a.summary:
-        Path(a.summary).write_text(summary_markdown(a, session, elapsed))
+        Path(a.summary).write_text(summary_markdown(a, session, elapsed), encoding="utf-8")
     shutil.rmtree(work, ignore_errors=True)
     return 1 if hard else 0
 

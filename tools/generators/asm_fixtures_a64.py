@@ -933,7 +933,7 @@ def assemble(rows) -> list[bytes]:
             lines.append(f"row{i}:")
             for t in row.text:
                 lines.append(t.replace(".L0_", f".Lr{i}_") if t.startswith(".") or ".L0_" in t else t)
-        src.write_text("\n".join(lines) + "\n")
+        src.write_text("\n".join(lines) + "\n", encoding="utf-8")
         obj = tmp / "a.o"
         subprocess.run(
             [tool("llvm-mc"), "-triple=aarch64", "-mattr=+neon,+fp-armv8,+sha2,+sha3", "-filetype=obj", "-o", str(obj), str(src)],
@@ -941,7 +941,7 @@ def assemble(rows) -> list[bytes]:
         )
         binary = tmp / "a.bin"
         subprocess.run([tool("llvm-objcopy"), "-O", "binary", "--only-section=.text", str(obj), str(binary)], check=True)
-        nm = subprocess.run([tool("llvm-nm"), "-n", "--defined-only", str(obj)], check=True, capture_output=True, text=True)
+        nm = subprocess.run([tool("llvm-nm"), "-n", "--defined-only", str(obj)], check=True, capture_output=True, text=True, encoding="utf-8")
         addr = {}
         for line in nm.stdout.splitlines():
             parts = line.split()
@@ -979,11 +979,11 @@ def main():
     rows = fixture_rows()
     text = render(rows, assemble(rows))
     if args.check:
-        if not FIXTURE.exists() or FIXTURE.read_text() != text:
+        if not FIXTURE.exists() or FIXTURE.read_text(encoding="utf-8") != text:
             sys.exit(f"{FIXTURE.relative_to(ROOT)} is stale: run tools/generators/asm_fixtures_a64.py")
         return
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)
-    FIXTURE.write_text(text)
+    FIXTURE.write_text(text, encoding="utf-8")
     print(f"wrote {len(rows)} rows to {FIXTURE.relative_to(ROOT)}")
 
 

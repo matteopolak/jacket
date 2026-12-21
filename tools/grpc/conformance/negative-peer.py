@@ -24,7 +24,7 @@ target.mkdir(parents=True, exist_ok=True)
 identities = []
 patches = []
 for path in sorted(source.glob("*.py")):
-    original = path.read_text()
+    original = path.read_text(encoding="utf-8")
     adapted = re.sub(r"(\w+(?:\.\w+)*)\.has_key\(([^)]+)\)", r"(\2 in \1)", original)
     adapted = adapted.replace(
         "import h2.connection",
@@ -59,7 +59,7 @@ for path in sorted(source.glob("*.py")):
             "        sr.ParseFromString(req_proto_str)",
             '        sr.ParseFromString(req_proto_str)\n        self._recv_buffer[stream_id] = b""',
         )
-    (target / path.name).write_text(adapted, newline="\n")
+    (target / path.name).write_text(adapted, newline="\n", encoding="utf-8")
     identities.append(
         {
             "path": path.name,
@@ -77,8 +77,8 @@ for path in sorted(source.glob("*.py")):
             tofile=path.name,
         )
     )
-ready.with_suffix(".compat.patch").write_text("".join(patches))
-ready.with_suffix(".sources.json").write_text(json.dumps(identities, indent=2) + "\n")
+ready.with_suffix(".compat.patch").write_text("".join(patches), encoding="utf-8")
+ready.with_suffix(".sources.json").write_text(json.dumps(identities, indent=2) + "\n", encoding="utf-8")
 sys.path.insert(0, str(target))
 http2_test_server = importlib.import_module("http2_test_server")
 reactor = importlib.import_module("twisted.internet.reactor")
@@ -150,7 +150,7 @@ def started(port):
     global backend_port
     backend_port = port.getHost().port
     threading.Thread(target=accept).start()
-    ready.write_text(str(listener.getsockname()[1]))
+    ready.write_text(str(listener.getsockname()[1]), encoding="utf-8")
 
 
 def failed(reason):

@@ -63,7 +63,7 @@ def fetch(major: str) -> Path:
     stamp = target / ".complete"
     # The stamp names the release and the parts unpacked, so adding a suite unpacks again.
     contents = "\n".join([release, *SUITES]) + "\n"
-    if stamp.exists() and stamp.read_text() == contents:
+    if stamp.exists() and stamp.read_text(encoding="utf-8") == contents:
         return target
 
     packed = archive(entry)
@@ -84,7 +84,7 @@ def fetch(major: str) -> Path:
                 members.append(member)
         tar.extractall(target, members=members, filter="data")
 
-    stamp.write_text(contents, newline="\n")
+    stamp.write_text(contents, newline="\n", encoding="utf-8")
     return target
 
 

@@ -136,8 +136,8 @@ class SetupCommandTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             jaic = Path(tmp) / "jaic"
             jacket = Path(tmp) / "jacket"
-            jaic.write_text("")
-            jacket.write_text("")
+            jaic.write_text("", encoding="utf-8")
+            jacket.write_text("", encoding="utf-8")
             command, env = jaic_sweep.setup_command(["{jacket}", "migrate", "--apply", "."], str(jaic), {"A": "1"})
             self.assertEqual(command, [str(jacket), "migrate", "--apply", "."])
             self.assertEqual(env["A"], "1")
@@ -188,7 +188,7 @@ class InterpreterOnlyTests(unittest.TestCase):
             manifest = Path(tmp) / "cases.json"
             manifest.write_text(
                 '[{"id": "x-ct", "path": "o--r/x.jai", "mode": "run", "interpreter_only": "prints at compile time"},'
-                ' {"id": "x-rt", "path": "o--r/y.jai", "mode": "run"}]'
+                ' {"id": "x-rt", "path": "o--r/y.jai", "mode": "run"}]', encoding="utf-8"
             )
             with mock.patch.object(jaic_sweep, "UPSTREAM_CASES", manifest):
                 list(jaic_sweep.cases("upstream"))
@@ -231,7 +231,7 @@ class CoverageIngestTests(unittest.TestCase):
     def test_a_failed_ingest_stops_the_sweep_with_its_output(self):
         with tempfile.TemporaryDirectory() as scratch:
             exe = Path(scratch) / "prog"
-            (Path(scratch) / "prog.1.cov").write_text("")
+            (Path(scratch) / "prog.1.cov").write_text("", encoding="utf-8")
             failed = mock.Mock(returncode=3, stdout="", stderr="bad cov")
             with (
                 mock.patch.object(jaic_sweep, "COVERAGE_DIR", Path(scratch)),

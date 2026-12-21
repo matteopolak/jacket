@@ -62,14 +62,14 @@ def verify_machine(headers, target):
 
 def provider_plan():
     manifest = json.loads(
-        (ROOT / "tools/binding_providers/ci-rpmalloc-profiles.json").read_text()
+        (ROOT / "tools/binding_providers/ci-rpmalloc-profiles.json").read_text(encoding="utf-8")
     )
     profiles = {p["sdk"]: p for p in PROFILES}
     names = manifest["sdk_profiles"]
     if manifest["native_abi"] != 8 or len(names) != 23 or len(set(names)) != 23:
         raise ValueError("expected reviewed23 unique ABI8 profiles")
     api = json.loads(
-        (ROOT / "stdlib/internal/bindings/rpmalloc-sdk/provenance.json").read_text()
+        (ROOT / "stdlib/internal/bindings/rpmalloc-sdk/provenance.json").read_text(encoding="utf-8")
     )
     result = []
     for name in names:
@@ -173,7 +173,7 @@ def build(target, output, readobj):
 
     def run(command):
         command = list(map(str, command))
-        result = subprocess.run(command, text=True, capture_output=True)
+        result = subprocess.run(command, text=True, capture_output=True, encoding="utf-8")
         receipt["commands"].append(
             dict(
                 argv=command,
@@ -183,7 +183,7 @@ def build(target, output, readobj):
             )
         )
         (output / "windows-binding-providers.json").write_text(
-            json.dumps(receipt, indent=2) + "\n"
+            json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
         )
         if result.returncode:
             raise RuntimeError(
@@ -215,7 +215,7 @@ def build(target, output, readobj):
         for p in sorted(inputs)
         if p.is_file()
     }
-    receipt["prepared_sdk"] = json.loads((prepared / "provenance.json").read_text())
+    receipt["prepared_sdk"] = json.loads((prepared / "provenance.json").read_text(encoding="utf-8"))
     for item in plan:
         objects = []
         for index, (unit, definitions) in enumerate(item["units"]):
@@ -254,7 +254,7 @@ def build(target, output, readobj):
     # Compiling profiles separately cannot expose duplicate SDK inline symbols
     # or unresolved calls between archives. Pull every object into one real PE.
     control = output / "all-providers-link.c"
-    control.write_text("int main(void) { return 0; }\n")
+    control.write_text("int main(void) { return 0; }\n", encoding="utf-8")
     archives = [output / name for name in receipt["assets"]]
     executable = output / "all-providers-link.exe"
     if mingw:
@@ -275,7 +275,7 @@ def build(target, output, readobj):
         raise RuntimeError("target provider source changed during build")
     receipt["completed"] = True
     (output / "windows-binding-providers.json").write_text(
-        json.dumps(receipt, indent=2) + "\n"
+        json.dumps(receipt, indent=2) + "\n", encoding="utf-8"
     )
     return receipt
 

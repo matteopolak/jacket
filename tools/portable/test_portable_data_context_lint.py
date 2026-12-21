@@ -38,7 +38,7 @@ class PortableDataContexts(unittest.TestCase):
     def test_every_owned_source_has_an_applicable_target_context(self):
         roots = []
         tree = ast.parse(
-            (lint.ROOT / "tools/portable/portable_data/run.py").read_text()
+            (lint.ROOT / "tools/portable/portable_data/run.py").read_text(encoding="utf-8")
         )
         for node in tree.body:
             if isinstance(node, ast.Assign) and any(
@@ -68,10 +68,10 @@ class PortableDataContexts(unittest.TestCase):
     def test_portable_ico_producer_is_an_owned_golden_and_sdk_input(self):
         source = lint.ROOT / "stdlib/Ico_File/tests/gdi.jai"
         self.assertTrue(source.is_file())
-        self.assertIn("\n//= exit 0\n", source.read_text())
-        self.assertIn('args("$TEMP")', source.read_text())
+        self.assertIn("\n//= exit 0\n", source.read_text(encoding="utf-8"))
+        self.assertIn('args("$TEMP")', source.read_text(encoding="utf-8"))
         runner = ast.parse(
-            (lint.ROOT / "tools/portable/portable_data/run.py").read_text()
+            (lint.ROOT / "tools/portable/portable_data/run.py").read_text(encoding="utf-8")
         )
         programs = next(
             ast.literal_eval(node.value)

@@ -85,7 +85,7 @@ def download(tag: str, patterns: list[str], dest: Path) -> None:
 def verified(tag: str, pattern: str, dest: Path) -> Path:
     """The release asset matching `pattern`, downloaded into `dest` and checked against SHA256SUMS."""
     download(tag, [pattern, "SHA256SUMS"], dest)
-    sums = parse_sums((dest / "SHA256SUMS").read_text())
+    sums = parse_sums((dest / "SHA256SUMS").read_text(encoding="utf-8"))
     found = [
         p
         for p in dest.iterdir()
@@ -174,7 +174,7 @@ def project(bin_dir: Path) -> None:
             app = work / "smoke"
             app.mkdir()
             (app / "main.jai").write_text(
-                '#import "Basic";\n\nmain :: () {\n    print("Hello from smoke!\\n");\n}\n'
+                '#import "Basic";\n\nmain :: () {\n    print("Hello from smoke!\\n");\n}\n', encoding="utf-8"
             )
             need(run([bin_dir / exe("jaic"), "main.jai"], cwd=app), "jaic main.jai")
             out = need(run([app / exe("main")], cwd=app), "the built program")
@@ -202,7 +202,7 @@ def backend(bin_dir: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="backend-") as work:
         work = Path(work)
         (work / "hello.jai").write_text(
-            '#import "Basic";\nmain :: () { print("Hello from the backend!\\n"); }\n'
+            '#import "Basic";\nmain :: () { print("Hello from the backend!\\n"); }\n', encoding="utf-8"
         )
         for flag in ("-check", "-interp"):
             result = run([jaic, "hello.jai", flag, "-timings_raw"], cwd=work)
@@ -276,7 +276,7 @@ def tpde(bin_dir: Path, require: bool = False) -> None:
     with tempfile.TemporaryDirectory(prefix="tpde-") as work:
         work = Path(work)
         (work / "hello.jai").write_text(
-            '#import "Basic";\nmain :: () { print("Hello from TPDE!\\n"); }\n'
+            '#import "Basic";\nmain :: () { print("Hello from TPDE!\\n"); }\n', encoding="utf-8"
         )
         result = run(
             [jaic, "hello.jai", "-backend", "tpde", "-exe", "hello", "-verbose"], cwd=work
@@ -327,26 +327,26 @@ def bindings(bin_dir: Path) -> None:
     flag = "-dynamiclib" if platform.system() == "Darwin" else "-shared"
 
     def generate(work: Path, extra: str = "") -> subprocess.CompletedProcess:
-        (work / "build.jai").write_text(BUILD.replace("EXTRA", extra))
+        (work / "build.jai").write_text(BUILD.replace("EXTRA", extra), encoding="utf-8")
         (work / "add.jai").unlink(missing_ok=True)
         return run([jaic, "-interp", "build.jai"], cwd=work)
 
     with tempfile.TemporaryDirectory(prefix="bindings-") as work:
         work = Path(work)
-        (work / "add.c").write_text(C_SOURCE)
-        (work / "add.h").write_text(C_HEADER)
+        (work / "add.c").write_text(C_SOURCE, encoding="utf-8")
+        (work / "add.h").write_text(C_HEADER, encoding="utf-8")
         need(run(["clang", flag, "-o", f"libadd.{shared}", "add.c"], cwd=work), "building the C library")
         need(generate(work), "generate_bindings on a C header")
-        generated = (work / "add.jai").read_text()
+        generated = (work / "add.jai").read_text(encoding="utf-8")
         if "add :: " not in generated or "#cpp_method" in generated:
             raise SystemExit(f"add.jai is not the C binding of `add`:\n{generated}")
         print("generate_bindings, C header: ok")
 
-        (work / "add.cpp").write_text(CPP_SOURCE)
-        (work / "add.h").write_text(CPP_HEADER)
+        (work / "add.cpp").write_text(CPP_SOURCE, encoding="utf-8")
+        (work / "add.h").write_text(CPP_HEADER, encoding="utf-8")
         need(run(["clang++", flag, "-o", f"libadd.{shared}", "add.cpp"], cwd=work), "building the C++ library")
         need(generate(work), "generate_bindings on the issue's C++ class")
-        generated = (work / "add.jai").read_text()
+        generated = (work / "add.jai").read_text(encoding="utf-8")
         if "Demo :: struct" not in generated:
             raise SystemExit(f"add.jai has no Demo struct:\n{generated}")
         symbol = "?add@Demo@@QEAAHHH@Z" if platform.system() == "Windows" else "_ZN4Demo3addEii"
@@ -354,7 +354,7 @@ def bindings(bin_dir: Path) -> None:
             raise SystemExit(f"add.jai does not bind Demo::add:\n{generated}")
         (work / "consumer.jai").write_text(
             '#import "Basic";\n#load "add.jai";\n'
-            'main :: () { object: Demo; assert(Demo.add(*object, 18, 24) == 42); }\n')
+            'main :: () { object: Demo; assert(Demo.add(*object, 18, 24) == 42); }\n', encoding="utf-8")
         need(run([jaic, "consumer.jai", "-interp"], cwd=work), "calling the bound C++ method in the interpreter")
         consumer = work / exe("consumer")
         need(run([jaic, "consumer.jai", "-O2", "-exe", consumer], cwd=work), "building the C++ method consumer")
@@ -369,7 +369,7 @@ def bindings(bin_dir: Path) -> None:
 
 
 def hover(jailsp: Path, source: Path, env) -> None:
-    text = source.read_text()
+    text = source.read_text(encoding="utf-8")
     line = next(i for i, row in enumerate(text.splitlines()) if row.startswith("main"))
     client = Lsp(jailsp, source.parent, env)
     try:
@@ -432,7 +432,7 @@ def vsix(tag: str, dest: Path) -> Path:
     ):
         if needed not in names:
             raise SystemExit(f"{path.name} has no {needed}")
-    sums = parse_sums((dest / "SHA256SUMS").read_text())
+    sums = parse_sums((dest / "SHA256SUMS").read_text(encoding="utf-8"))
     pinned = [
         name
         for name, digest in sums.items()
@@ -503,7 +503,7 @@ def release_published(run_id: str) -> bool:
         ],
         check=True,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     ).stdout
     return run_published([json.loads(line) for line in out.splitlines() if line.strip()])
 

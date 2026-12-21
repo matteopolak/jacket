@@ -66,7 +66,7 @@ def parse_count(counter: str, stderr: str) -> int | None:
 def count_instructions(counter: str, command: list[str], cwd: Path, env: dict) -> int:
     try:
         run = subprocess.run([*counter_command(counter), *command], cwd=cwd, capture_output=True, text=True, env=env,
-                             timeout=TIMEOUT)
+                             timeout=TIMEOUT, encoding="utf-8")
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"{' '.join(command)} in {cwd} ran past {TIMEOUT} s; a size this small should finish in seconds")
     found = parse_count(counter, run.stderr)

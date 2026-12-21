@@ -11,7 +11,7 @@ ENTRY = {'record': 'R', 'member': 'whole', 'type': 'u64', 'over': 'low', 'source
 def load_table(entries):
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / 'table.json'
-        path.write_text(json.dumps(entries))
+        path.write_text(json.dumps(entries), encoding="utf-8")
         return windows_members.load(path)
 
 

@@ -26,12 +26,12 @@ def write_or_check(path, text, check=False):
     """Write `text` to `path`, or with `check` exit if `path` holds something else."""
     path = Path(path).resolve()
     if check:
-        if not path.is_file() or path.read_text() != text:
+        if not path.is_file() or path.read_text(encoding="utf-8") != text:
             shown = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
             raise SystemExit(f"stale generated source: {shown}")
     else:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
 
 def split_comment(line):
@@ -91,12 +91,12 @@ def emit_generated(path, source, formatter=DEFAULT_FORMATTER, check=False, keep_
     for generated files whose declarations carry hand-written documentation."""
     formatter = Path(formatter).resolve(strict=True)
     command = [str(formatter), "--stdin", "--config", str(ROOT / "jacket.toml")]
-    formatted = subprocess.run(command, input=source, text=True, capture_output=True, check=True).stdout
-    repeated = subprocess.run(command, input=formatted, text=True, capture_output=True, check=True).stdout
+    formatted = subprocess.run(command, input=source, text=True, capture_output=True, check=True, encoding="utf-8").stdout
+    repeated = subprocess.run(command, input=formatted, text=True, capture_output=True, check=True, encoding="utf-8").stdout
     if repeated != formatted:
         raise ValueError(f"repository formatter is not idempotent for {path}")
     if keep_doc_comments and Path(path).is_file():
-        formatted = keep_comments(Path(path).read_text(), formatted)
+        formatted = keep_comments(Path(path).read_text(encoding="utf-8"), formatted)
     write_or_check(path, formatted, check)
 
 

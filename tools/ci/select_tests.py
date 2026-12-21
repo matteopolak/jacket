@@ -49,7 +49,7 @@ def affected(jacket, changed, run=subprocess.run, flags=()):
     for path in changed:
         command += ["--changed", path]
     command += list(flags)
-    result = run(command, capture_output=True, text=True)
+    result = run(command, capture_output=True, text=True, encoding="utf-8")
     if result.returncode != 0:
         print(f"select_tests: jacket failed:\n{result.stderr}", file=sys.stderr)
         return None
@@ -78,7 +78,7 @@ def main(argv, env):
     if names is None:
         print("select_tests: running every test", file=sys.stderr)
         return EVERYTHING
-    with open(args.out, "w") as out:
+    with open(args.out, "w", encoding="utf-8") as out:
         out.write("".join(name + "\n" for name in names))
     return 0
 

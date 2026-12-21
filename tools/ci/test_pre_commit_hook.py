@@ -26,7 +26,7 @@ exit 0
 
 def sh(args, cwd, env=None, check=True):
     return subprocess.run(
-        args, cwd=cwd, env=env, text=True, capture_output=True, check=check
+        args, cwd=cwd, env=env, text=True, capture_output=True, check=check, encoding="utf-8"
     )
 
 
@@ -84,13 +84,13 @@ class PreCommitHookTests(unittest.TestCase):
     def tool(self, rel):
         path = self.repo / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(FAKE_TOOL)
+        path.write_text(FAKE_TOOL, encoding="utf-8")
         path.chmod(0o755)
 
     def write(self, rel, text):
         path = self.repo / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
     def commit(self, *extra):
         return sh(
@@ -111,7 +111,7 @@ class PreCommitHookTests(unittest.TestCase):
         for rel in ("jaifmt", "debug/jailint"):
             path = custom / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(FAKE_TOOL)
+            path.write_text(FAKE_TOOL, encoding="utf-8")
             path.chmod(0o755)
         self.env["CARGO_TARGET_DIR"] = str(custom)
         self.write("a.jai", "BAD\n")
@@ -144,7 +144,7 @@ class PreCommitHookTests(unittest.TestCase):
         # A binary already in the target directory (a deleted worktree's, newer than every source
         # here) passes everything; the one cargo links for this checkout rejects BAD.
         self.tool("target/release/jailint")
-        (self.repo / "target/release/jailint").write_text("#!/bin/sh\nexit 0\n")
+        (self.repo / "target/release/jailint").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         fake = Path(self.tmp.name) / "bin"
         fake.mkdir(exist_ok=True)
         cargo = fake / "cargo"
@@ -154,10 +154,10 @@ class PreCommitHookTests(unittest.TestCase):
             f"  cat > {self.repo}/target/release/jailint <<'EOF'\n{FAKE_TOOL}EOF\n"
             f"  chmod +x {self.repo}/target/release/jailint ;;\n"
             "esac\n"
-            "exit 0\n"
+            "exit 0\n", encoding="utf-8"
         )
         cargo.chmod(0o755)
-        (self.repo / "target/release/jailint").write_text("#!/bin/sh\nexit 0\n")
+        (self.repo / "target/release/jailint").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         self.env["PATH"] = os.pathsep.join([str(fake), self.env["PATH"]])
         self.env.pop("JAI_HOOK_NO_BUILD")
         self.env["JAI_HOOK_SKIP"] = "rustfmt jaifmt"
@@ -449,7 +449,7 @@ class PreCommitHookTests(unittest.TestCase):
         bin_dir = Path(self.tmp.name) / "bin"
         bin_dir.mkdir(exist_ok=True)
         path = bin_dir / "shellcheck"
-        path.write_text(FAKE_TOOL)
+        path.write_text(FAKE_TOOL, encoding="utf-8")
         path.chmod(0o755)
         self.env["PATH"] = os.pathsep.join([str(bin_dir), self.env["PATH"]])
 

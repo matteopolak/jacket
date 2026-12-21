@@ -36,13 +36,13 @@ class Layout(unittest.TestCase):
         self.root = Path(scratch.name)
         self.tools = self.root / "tools"
         (self.tools / "toolkit").mkdir(parents=True)
-        (self.tools / "toolkit" / "__init__.py").write_text("VALUE = 7\n")
+        (self.tools / "toolkit" / "__init__.py").write_text("VALUE = 7\n", encoding="utf-8")
         (self.tools / "ci").mkdir()
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
 
     def write(self, name: str, source: str) -> Path:
         path = self.tools / name
-        path.write_text(source)
+        path.write_text(source, encoding="utf-8")
         return path
 
     def analysis(self) -> bootstrap.Analysis:
@@ -55,19 +55,19 @@ class Statement(Layout):
         analysis = self.analysis()
         self.assertEqual(bootstrap.needing_scripts(analysis), [path])
         self.assertIsNotNone(bootstrap.script_problem(analysis, path))
-        path.write_text(bootstrap.fixed_source(analysis, path))
+        path.write_text(bootstrap.fixed_source(analysis, path), encoding="utf-8")
         self.assertIsNone(bootstrap.script_problem(self.analysis(), path))
-        result = subprocess.run([sys.executable, str(path)], cwd=self.root, env=clean_environment(), text=True, capture_output=True)
+        result = subprocess.run([sys.executable, str(path)], cwd=self.root, env=clean_environment(), text=True, capture_output=True, encoding="utf-8")
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "7"), result.stderr)
 
     def test_the_statement_follows_the_scripts_own_imports_of_sys_and_path(self):
         path = self.write("ci/b.py", "import sys\nfrom pathlib import Path, PurePosixPath\nfrom toolkit import VALUE\n\nif __name__ == '__main__':\n    print(VALUE)\n")
-        path.write_text(bootstrap.fixed_source(self.analysis(), path))
-        text = path.read_text()
+        path.write_text(bootstrap.fixed_source(self.analysis(), path), encoding="utf-8")
+        text = path.read_text(encoding="utf-8")
         self.assertLess(text.index("import sys"), text.index(bootstrap.STATEMENT))
         self.assertLess(text.index("from pathlib import"), text.index(bootstrap.STATEMENT))
         self.assertLess(text.index(bootstrap.STATEMENT), text.index("from toolkit"))
-        result = subprocess.run([sys.executable, str(path)], cwd=self.root, env=clean_environment(), text=True, capture_output=True)
+        result = subprocess.run([sys.executable, str(path)], cwd=self.root, env=clean_environment(), text=True, capture_output=True, encoding="utf-8")
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "7"), result.stderr)
 
     def test_a_sibling_that_imports_tools_makes_its_script_need_the_statement(self):
@@ -95,11 +95,11 @@ class Statement(Layout):
     def test_a_script_outside_tools_needs_it_too(self):
         (self.root / "benchmarks").mkdir()
         path = self.root / "benchmarks" / "run.py"
-        path.write_text("from toolkit import VALUE\nprint(VALUE)\n")
+        path.write_text("from toolkit import VALUE\nprint(VALUE)\n", encoding="utf-8")
         analysis = self.analysis()
         self.assertEqual(bootstrap.needing_scripts(analysis), [path])
-        path.write_text(bootstrap.fixed_source(analysis, path))
-        result = subprocess.run([sys.executable, str(path)], cwd=self.root, env=clean_environment(), text=True, capture_output=True)
+        path.write_text(bootstrap.fixed_source(analysis, path), encoding="utf-8")
+        result = subprocess.run([sys.executable, str(path)], cwd=self.root, env=clean_environment(), text=True, capture_output=True, encoding="utf-8")
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "7"), result.stderr)
 
     def test_the_statement_must_come_before_the_import_that_needs_it(self):
@@ -110,7 +110,7 @@ class Statement(Layout):
         path = self.write("ci/e.py", "import sys\n\ndef main():\n    from toolkit import VALUE\n    return VALUE\n\nif __name__ == '__main__':\n    main()\n")
         analysis = self.analysis()
         self.assertEqual(bootstrap.needing_scripts(analysis), [path])
-        path.write_text(bootstrap.fixed_source(analysis, path))
+        path.write_text(bootstrap.fixed_source(analysis, path), encoding="utf-8")
         self.assertIsNone(bootstrap.script_problem(self.analysis(), path))
 
 
@@ -137,7 +137,7 @@ class Repository(unittest.TestCase):
                     text=True,
                     capture_output=True,
                     stdin=subprocess.DEVNULL,
-                    timeout=300,
+                    timeout=300, encoding="utf-8",
                 )
                 # A script that stops itself for a missing input or a package that is not installed is fine; one
                 # that cannot import something from tools/ is not.
@@ -160,7 +160,7 @@ class Running(unittest.TestCase):
                 env=clean_environment(),
                 text=True,
                 capture_output=True,
-                stdin=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL, encoding="utf-8",
             )
 
     def test_a_ci_script_runs_from_another_folder(self):

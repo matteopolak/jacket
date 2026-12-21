@@ -285,7 +285,7 @@ class CacheTests(unittest.TestCase):
                         "/fresh": entry(timedelta(hours=1)),
                         "/stale": entry(timedelta(hours=7)),
                     }
-                )
+                ), encoding="utf-8"
             )
             api = pins.GitHub(path, NOW)
             self.assertEqual(api("/fresh"), {"cached": True})
@@ -302,7 +302,7 @@ class CacheTests(unittest.TestCase):
             path.write_text(
                 json.dumps(
                     {"/x": {"fetched": NOW.isoformat(), "body": {"cached": True}}}
-                )
+                ), encoding="utf-8"
             )
             self.assertEqual(pins.GitHub(path, NOW, refresh=True)("/x"), {"ok": True})
 

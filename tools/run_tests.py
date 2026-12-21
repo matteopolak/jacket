@@ -60,7 +60,7 @@ def sdl_environment() -> dict[str, str]:
     result = subprocess.run(
         [sys.executable, str(prepare), "--scratch", scratch, "--cache", str(cache)],
         text=True,
-        capture_output=True,
+        capture_output=True, encoding="utf-8",
     )
     if result.returncode:
         raise FixtureError(

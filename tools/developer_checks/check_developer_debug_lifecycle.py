@@ -20,7 +20,7 @@ JAIC = BUILD / "debug/jaic"
 
 def invoke(command, *, code=0, output=None, diagnostic=None):
     result = subprocess.run([str(item) for item in command], cwd=ROOT, env=ENV,
-                            capture_output=True, text=True, timeout=90)
+                            capture_output=True, text=True, timeout=90, encoding="utf-8")
     if (result.returncode != code or (output is not None and result.stdout != output)
             or (diagnostic is not None and diagnostic not in result.stderr)):
         raise RuntimeError(f"Debug lifecycle failure: {command}; status={result.returncode}; "

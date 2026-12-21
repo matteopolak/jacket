@@ -81,7 +81,7 @@ def run(command: list[str], lock: str | None, cwd: Path) -> tuple[float, subproc
     with heavy(lock):
         start = time.perf_counter()
         try:
-            done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT)
+            done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT, encoding="utf-8")
         except subprocess.TimeoutExpired as error:
             done = subprocess.CompletedProcess(command, 124, "", f"timeout after {TIMEOUT}s: {error.stderr or ''}")
         return time.perf_counter() - start, done
@@ -110,7 +110,7 @@ def measure_variant(variant: dict, arguments, cache: Path, out: Path) -> dict:
     body = "\n".join(f'    round_trip(Api.{t}, "{t}");' for t in variant["types"])
     program = work / "prog.jai"
     program.write_text(
-        PROGRAM.replace("%SOURCE%", source).replace("%IMPORTS%", imports).replace("%PARAMS%", arguments.params).replace("%BODY%", body)
+        PROGRAM.replace("%SOURCE%", source).replace("%IMPORTS%", imports).replace("%PARAMS%", arguments.params).replace("%BODY%", body), encoding="utf-8"
     )
     jaic = arguments.jaic
     threads = ["-threads", str(arguments.threads)]
@@ -179,7 +179,7 @@ def main() -> None:
     sys.path.insert(0, str(HERE))
     import third_party
 
-    pins = json.loads((HERE / "schemas.json").read_text())
+    pins = json.loads((HERE / "schemas.json").read_text(encoding="utf-8"))
     variants = [{**v, "set": name} for name, s in pins["sets"].items() for v in s["variants"]]
     for v in [v for v in variants if v.get("needs_descriptor")]:
         variants.append({**v, "name": v["name"] + "+descriptor", "with_descriptor": True})
@@ -199,7 +199,7 @@ def main() -> None:
         results.append(row)
         print(json.dumps(results[-1]), flush=True)
     if arguments.json:
-        Path(arguments.json).write_text(json.dumps(results, indent=2))
+        Path(arguments.json).write_text(json.dumps(results, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

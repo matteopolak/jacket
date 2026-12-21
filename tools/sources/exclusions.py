@@ -38,7 +38,7 @@ NOT_USERS = {"matteopolak", "dependabot[bot]", "github-actions[bot]"}
 def load_owners(path: Path = OWNERS) -> dict[str, str]:
     """Lower-cased login to reason."""
     out = {}
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("#"):
             login, _, reason = line.partition("\t")
             out[login.strip().lower()] = reason.strip()
@@ -100,7 +100,7 @@ def tracker_authors() -> list[str]:
         ],
         check=True,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     ).stdout
     return sorted({a for a in out.split() if a.lower() not in NOT_USERS}, key=str.lower)
 
@@ -127,7 +127,7 @@ def main() -> int:
         repos = {k for k in old if "/" in k}
         if args.toml:
             repos |= {u.removeprefix("https://github.com/").lower() for u in with_jacket_toml(args.toml)}
-        OWNERS.write_text(render(tracker_authors(), old, sorted(repos)))
+        OWNERS.write_text(render(tracker_authors(), old, sorted(repos)), encoding="utf-8")
     print(f"{len(load_owners())} excluded owners", file=sys.stderr)
     return 0
 

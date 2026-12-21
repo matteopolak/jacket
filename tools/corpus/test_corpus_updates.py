@@ -114,7 +114,7 @@ class StatusTests(unittest.TestCase):
 
 class PinTests(unittest.TestCase):
     def test_followed_and_held_repositories_add_up_to_the_manifest(self):
-        projects = json.loads(cu.MANIFEST.read_text())["projects"]
+        projects = json.loads(cu.MANIFEST.read_text(encoding="utf-8"))["projects"]
         live = [p for p in projects if p.get("selection") != "stale-excluded"]
         self.assertEqual(len(cu.pinned_revisions()) + cu.held_count(), len(live))
         self.assertTrue(cu.held_count())
@@ -143,8 +143,8 @@ class CaseTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(cu, "output_dir", return_value=Path(folder)), \
                 mock.patch.object(cu.subprocess, "run") as run:
-            Path(folder, "before.json").write_text("[]")
-            run.side_effect = lambda *a, **k: Path(folder, "before.json").write_text("[]")
+            Path(folder, "before.json").write_text("[]", encoding="utf-8")
+            run.side_effect = lambda *a, **k: Path(folder, "before.json").write_text("[]", encoding="utf-8")
             cu.run_sweep("jaic", [{"id": "a"}], "before")
         args, kwargs = run.call_args
         self.assertEqual(args[0][0], "python3")

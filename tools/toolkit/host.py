@@ -48,7 +48,7 @@ def brew_prefix() -> Path | None:
         return Path(os.environ["HOMEBREW_PREFIX"])
     if shutil.which("brew"):
         try:
-            out = subprocess.run(["brew", "--prefix"], capture_output=True, text=True, check=True, timeout=30)
+            out = subprocess.run(["brew", "--prefix"], capture_output=True, text=True, check=True, timeout=30, encoding="utf-8")
             return Path(out.stdout.strip())
         except (OSError, subprocess.SubprocessError):
             pass

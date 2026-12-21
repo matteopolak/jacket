@@ -411,7 +411,7 @@ def write(path=None):
     """Write the expected values to `path` (default: `pack-conformance/expected.jai` of the output directory)."""
     path = Path(path) if path else output_dir("pack-conformance", "expected.jai")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(generate(), newline="\n")
+    path.write_text(generate(), newline="\n", encoding="utf-8")
     return path
 
 

@@ -53,7 +53,7 @@ def git(wiki: Path | None, args: list[str], env: dict[str, str], token: str | No
     command = ['git', '-c', 'commit.gpgsign=false', *args]
     if wiki:
         command[1:1] = ['-C', str(wiki)]
-    done = subprocess.run(command, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+    done = subprocess.run(command, capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL, encoding="utf-8")
     if done.returncode != 0:
         message = (done.stderr or done.stdout).strip()
         if token:

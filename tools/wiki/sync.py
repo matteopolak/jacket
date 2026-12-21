@@ -533,7 +533,7 @@ def push(files: dict[str, str], also: list[str]) -> None:
     if not token:
         raise SystemExit("--push needs GH_TOKEN or GITHUB_TOKEN with write access to the repository")
     env = git_environment(token)
-    sha = subprocess.run(["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    sha = subprocess.run(["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout.strip()
     with tempfile.TemporaryDirectory() as scratch:
         wiki = Path(scratch) / "wiki"
         clone = subprocess.run(["git", "clone", "--quiet", WIKI_CLONE_URL, str(wiki)], env=env, capture_output=True, text=True, encoding="utf-8")

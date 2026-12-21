@@ -100,7 +100,7 @@ class InstalledSDK(unittest.TestCase):
             path.write_bytes(name.encode())
         manifest = root / "install_manifest.txt"
         manifest.write_text(
-            "".join(p.as_posix() + "\n" for p in stage.rglob("*") if p.is_file())
+            "".join(p.as_posix() + "\n" for p in stage.rglob("*") if p.is_file()), encoding="utf-8"
         )
         return stage, directory, manifest
 
@@ -118,13 +118,13 @@ class InstalledSDK(unittest.TestCase):
             export.unlink()
             with self.assertRaisesRegex(RuntimeError, "missing installed CMake"):
                 sdl.installed_cmake_dir(stage, manifest)
-            export.write_text("# restored layout fixture\n")
+            export.write_text("# restored layout fixture\n", encoding="utf-8")
             manifest.write_text(
-                manifest.read_text() + str(root / "other/SDL3Config.cmake") + "\n"
+                manifest.read_text(encoding="utf-8") + str(root / "other/SDL3Config.cmake") + "\n", encoding="utf-8"
             )
             with self.assertRaisesRegex(RuntimeError, "exactly one"):
                 sdl.installed_cmake_dir(stage, manifest)
-            manifest.write_text(str(root / "other/SDL3Config.cmake") + "\n")
+            manifest.write_text(str(root / "other/SDL3Config.cmake") + "\n", encoding="utf-8")
             with self.assertRaisesRegex(RuntimeError, "outside"):
                 sdl.installed_cmake_dir(stage, manifest)
 
@@ -299,10 +299,10 @@ class WindowsDiscovery(unittest.TestCase):
             build = root / "build"
             build.mkdir()
             sentinel = root / "source"
-            sentinel.write_text("keep")
+            sentinel.write_text("keep", encoding="utf-8")
             cache = build / "CMakeCache.txt"
             cache.write_text(
-                "CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022\nCMAKE_GENERATOR_INSTANCE:INTERNAL=C:/VS/2022\nCMAKE_GENERATOR_PLATFORM:INTERNAL=x64\nCMAKE_GENERATOR_TOOLSET:INTERNAL=host=x64\n"
+                "CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022\nCMAKE_GENERATOR_INSTANCE:INTERNAL=C:/VS/2022\nCMAKE_GENERATOR_PLATFORM:INTERNAL=x64\nCMAKE_GENERATOR_TOOLSET:INTERNAL=host=x64\n", encoding="utf-8"
             )
             args = self.select(env={"CMAKE_GENERATOR": "Visual Studio 17 2022"})
             sdl.prepare_windows_build_tree(build, args)
@@ -310,7 +310,7 @@ class WindowsDiscovery(unittest.TestCase):
             remove_fixture_metadata(root)
             sdl.prepare_windows_build_tree(build, self.select())
             self.assertFalse(build.exists())
-            self.assertEqual(sentinel.read_text(), "keep")
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "keep")
 
     def test_a_tree_configured_for_a_moved_source_is_cleared(self):
         with temporary_directory() as d:
@@ -318,7 +318,7 @@ class WindowsDiscovery(unittest.TestCase):
             build = root / "build"
             build.mkdir()
             cache = build / "CMakeCache.txt"
-            cache.write_text(f"CMAKE_HOME_DIRECTORY:INTERNAL={root / 'old'}\n")
+            cache.write_text(f"CMAKE_HOME_DIRECTORY:INTERNAL={root / 'old'}\n", encoding="utf-8")
             sdl.prepare_build_tree(build, root / "old")
             self.assertTrue(cache.exists())
             sdl.prepare_build_tree(build, root / "new")

@@ -44,7 +44,7 @@ def read_runs(paths):
     blocks = {}
     exe = None
     for path in paths:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             if not f.readline().startswith("jaic-coverage"):
                 sys.exit(f"coverage: {path} is not a jaic coverage file")
             for line in f:
@@ -71,7 +71,7 @@ def line_table(debug_file):
         [llvm_tool("llvm-dwarfdump"), "--debug-line", str(debug_file)],
         capture_output=True,
         text=True,
-        check=True,
+        check=True, encoding="utf-8",
     ).stdout
     rows = []
     directories, files = {}, {}
@@ -139,7 +139,7 @@ def ingest(exe, cov_files, prefix):
             input=query,
             capture_output=True,
             text=True,
-            check=True,
+            check=True, encoding="utf-8",
         ).stdout.split("\n\n")
         for pc, record in zip(entries, out):
             parts = record.strip().split("\n")
@@ -190,7 +190,7 @@ def report(inputs, root, lcov, per_file, least, as_json=False):
     for item in inputs:
         item = Path(item)
         paths += sorted(item.glob("*.json")) if item.is_dir() else [item]
-    runs = [json.loads(p.read_text()) for p in paths]
+    runs = [json.loads(p.read_text(encoding="utf-8")) for p in paths]
     lines, functions = merge(runs)
     root = Path(root).resolve()
     stats = defaultdict(
@@ -257,7 +257,7 @@ def write_lcov(path, lines, functions):
     for key, hit in functions.items():
         file_path, line, name = split_function(key)
         by_file[file_path].append((int(line), name, hit))
-    with open(path, "w") as out:
+    with open(path, "w", encoding="utf-8") as out:
         for file_path in sorted(lines):
             out.write(f"TN:\nSF:{file_path}\n")
             funcs = sorted(by_file.get(file_path, []))
@@ -307,7 +307,7 @@ def main():
     if a.command == "ingest":
         data = ingest(a.exe, a.runs, a.prefix)
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.out).write_text(json.dumps(data))
+        Path(a.out).write_text(json.dumps(data), encoding="utf-8")
     else:
         report(a.inputs, a.root, a.lcov, a.files, a.least, a.json)
 

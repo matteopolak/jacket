@@ -37,7 +37,7 @@ def main():
         shutil.rmtree(fixture)
     fixture.mkdir()
     result = subprocess.run([str(native), str(fixture.resolve())], cwd=ROOT, check=True,
-                            text=True, capture_output=True, timeout=30)
+                            text=True, capture_output=True, timeout=30, encoding="utf-8")
     assert result.stdout == "native watcher queue/overflow/lifetime checks passed\n" and result.stderr == "", result
     shutil.rmtree(fixture)
     env = dict(os.environ, JAIC_STDLIB=str(stdlib))
@@ -56,7 +56,7 @@ def main():
                 commands.append([str(program)])
     for command in commands:
         result = subprocess.run(command, cwd=ROOT, env=env, check=True,
-                                text=True, capture_output=True, timeout=30)
+                                text=True, capture_output=True, timeout=30, encoding="utf-8")
         assert result.stdout == "ok\n" and result.stderr == "", result
     print("Real FSEvents event/callback/recursion/overflow/captured cleanup passes interpreter and "
           + ",".join(name for _, name in targets) + " native O0/O2; actual SDK mutex close/retry "

@@ -43,7 +43,7 @@ class PublicReports(unittest.TestCase):
             with patch.object(interop, "matrix", side_effect=RuntimeError("private-user@private-host /private/worktree TOKEN=secret")):
                 with self.assertRaises(RuntimeError):
                     interop.run_report(args)
-            self.assertEqual(json.loads((args.output / "result.json").read_text()),
+            self.assertEqual(json.loads((args.output / "result.json").read_text(encoding="utf-8")),
                              {"passed": False, "failure_kind": "RuntimeError"})
 
     def test_success_report_records_acceptance(self):
@@ -52,7 +52,7 @@ class PublicReports(unittest.TestCase):
             result = {"environment": {"python": "3.14.3"}, "results": [{"passed": True}]}
             with patch.object(interop, "matrix", return_value=result):
                 interop.run_report(args)
-            self.assertEqual(json.loads((args.output / "result.json").read_text()), dict(result, passed=True))
+            self.assertEqual(json.loads((args.output / "result.json").read_text(encoding="utf-8")), dict(result, passed=True))
 
 
 if __name__ == "__main__":
