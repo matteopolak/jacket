@@ -28,7 +28,14 @@ impl Compiler {
         let mut sites = Vec::new();
         let mut absorbed = Vec::new();
 
+        let own = info.span.file;
+        let mut elsewhere = Vec::new();
+
         for (field, f) in info.fields.iter().enumerate() {
+            if f.span != Span::NONE && f.span.file != own {
+                elsewhere.push(f.span.file);
+            }
+
             if f.name.is_some() {
                 let site = IdeFieldSite {
                     owner: s,
@@ -60,6 +67,11 @@ impl Compiler {
         let Some(ide) = self.ed.facts_mut() else {
             return;
         };
+
+        // A rebase of such a file moves the struct's fields, whichever file the struct is in.
+        for file in elsewhere {
+            ide.rebase_runs.note_struct_file(s.0, file);
+        }
 
         for name in names {
             ide.member_uses.insert(ide.owner, (name, name));

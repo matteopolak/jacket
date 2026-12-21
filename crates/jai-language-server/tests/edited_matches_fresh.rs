@@ -328,3 +328,19 @@ main :: () {
 ",
     );
 }
+
+/// A file whose `#add_context` member is a field of the program's `Context` can be moved to
+/// the text it has now: the field's span is one of the file's though the struct is not.
+#[test]
+fn a_context_member_is_moved_with_its_file_after_an_edit() {
+    let (edited, fresh) = edited_and_fresh(
+        "Backend_State :: struct {
+    frames: int;
+}
+
+#add_context backend_state: *Backend_State;
+",
+    );
+
+    assert_eq!(edited.len(), fresh.len());
+}

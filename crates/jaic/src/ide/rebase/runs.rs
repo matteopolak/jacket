@@ -52,6 +52,13 @@ impl FileRuns {
         self.len = len as u32;
     }
 
+    /// Notes that item `id` holds spans of `file` as well.
+    fn note_also(&mut self, id: u32, file: FileId) {
+        if !self.also.contains(&(id, file)) {
+            self.also.push((id, file));
+        }
+    }
+
     /// The ids of the items of the files `take` takes, and of no one file, in order.
     fn ids(&self, take: &dyn Fn(FileId) -> bool) -> Vec<usize> {
         let mut ids = Vec::new();
@@ -121,6 +128,14 @@ pub(super) struct RebaseIds {
     pub procs: Vec<usize>,
     pub structs: Vec<usize>,
     pub enums: Vec<usize>,
+}
+
+impl RebaseRuns {
+    /// Notes that struct `s` has a field written in `file`, which is not the file of the
+    /// struct (a member `#add_context` adds to the `Context`).
+    pub(crate) fn note_struct_file(&mut self, s: u32, file: FileId) {
+        self.structs.note_also(s, file);
+    }
 }
 
 impl Compiler {
