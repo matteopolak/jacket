@@ -4,7 +4,7 @@
 
 #scope_file
 
-#import "Objective_C";
+#import "internal/bindings/objc-api";
 
 AppKit :: #library,system "AppKit"; @native(external)
 CoreGraphics :: #library,system "CoreGraphics"; @native(external)

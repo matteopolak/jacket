@@ -1213,7 +1213,7 @@ initialize_selectors :: () {
 }
 
 #scope_file
-O :: #import "Objective_C";
+O :: #import "internal/bindings/objc-api";
 
 binding_class :: (name: *u8) -> *void #c_call {
     return cast(*void) O.objc_getClass(name);

@@ -225,7 +225,7 @@ NSCursor :: struct {
 }
 
 #scope_file
-O :: #import "Objective_C";
+O :: #import "internal/bindings/objc-api";
 
 appkit_link :: #library,system,link_always "AppKit"; @native(external)
 binding_send :: O.objc_msgSend;

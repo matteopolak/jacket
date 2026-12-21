@@ -993,7 +993,8 @@ MODULES :: Module.[
         preamble = "objc :: #library,system \"objc\"; @native(external)",
     },
     // The C symbols of AppKit and Foundation that `Objective_C/AppKit` names: it loads the file into its own scope, where
-    // the classes the symbols are typed with are the ones it defines.
+    // the classes the symbols are typed with are the ones it defines. It imports the declarations the library's own code
+    // shares (`internal/bindings/objc-api`), not `Objective_C`, which a project's module of that name replaces.
     .{
         name = "Cocoa",
         host_sdk = true,
@@ -1003,7 +1004,7 @@ MODULES :: Module.[
         headers = .["@sdk/System/Library/Frameworks/AppKit.framework/Headers/NSApplication.h", "@sdk/System/Library/Frameworks/AppKit.framework/Headers/NSPasteboard.h", "@sdk/System/Library/Frameworks/Foundation.framework/Headers/NSRunLoop.h", "@sdk/System/Library/Frameworks/CoreGraphics.framework/Headers/CGWindowLevel.h"],
         library = "AppKit",
         prefix_libraries = .[.["CG", "CoreGraphics"]],
-        preamble = "#import \"Objective_C\";\nAppKit :: #library,system \"AppKit\"; @native(external)\nCoreGraphics :: #library,system \"CoreGraphics\"; @native(external)\nFoundation :: #library,system \"Foundation\"; @native(external)",
+        preamble = "#import \"internal/bindings/objc-api\";\nAppKit :: #library,system \"AppKit\"; @native(external)\nCoreGraphics :: #library,system \"CoreGraphics\"; @native(external)\nFoundation :: #library,system \"Foundation\"; @native(external)",
     },
     // The Foundation functions `Objective_C` names, loaded into its own scope.
     .{
