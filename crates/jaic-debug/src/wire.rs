@@ -1,5 +1,5 @@
 //! DAP framing: `Content-Length: N`, a blank line, then N bytes of JSON.
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 
 use serde_json::Value;
 
@@ -33,9 +33,13 @@ pub fn read_message(reader: &mut impl BufRead) -> io::Result<Option<Value>> {
         }
     }
 
-    let mut body = vec![0u8; length.unwrap_or(0)];
+    // The header only claims a length: the buffer grows with what arrives.
+    let length = length.unwrap_or(0) as u64;
+    let mut body = Vec::new();
 
-    reader.read_exact(&mut body)?;
+    if reader.take(length).read_to_end(&mut body)? as u64 != length {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
 
     serde_json::from_slice(&body)
         .map(Some)
@@ -87,5 +91,14 @@ mod tests {
         let mut reader = io::BufReader::new("Content-Length: x\r\n\r\n".as_bytes());
 
         assert!(read_message(&mut reader).is_err());
+    }
+
+    #[test]
+    fn a_length_past_the_stream_is_an_error() {
+        for length in [u64::MAX, 1 << 62, 3] {
+            let text = format!("Content-Length: {length}\r\n\r\n{{}}");
+
+            assert!(read_message(&mut io::BufReader::new(text.as_bytes())).is_err());
+        }
     }
 }
