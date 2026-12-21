@@ -1,5 +1,6 @@
 //! Tagged union members and polymorphic struct bindings.
 use super::views::View;
+use crate::ide::{Owner, Recorder};
 use crate::sema::scope::EntityKind;
 use crate::sema::value::Aggregate;
 use crate::sema::{Compiler, PreludeType, Result, Span, Sym, TypeId, Value, ast, structs};
@@ -40,6 +41,25 @@ impl Compiler {
             TypeKind::Enum(e) => self.ty.types.enum_info(*e).members.clone(),
             _ => std::sync::Arc::from([]),
         };
+        // The descriptor is made once, for whichever body asked first: what its tags record
+        // (`u16,, a: s8;`) belongs to the union, not to that body.
+        let frame = self.ed.enter(Owner::Layout(s));
+        let bindings = self.tagged_union_bindings(&src, tag, &flat, &tag_members);
+
+        self.ed.leave(frame);
+        let bindings = bindings?;
+
+        Ok((flat, bindings))
+    }
+
+    /// The `(tag value, member index)` pairs the tags of a tagged union's variants select.
+    fn tagged_union_bindings(
+        &mut self,
+        src: &structs::StructSource,
+        tag: &crate::types::Field,
+        flat: &[crate::types::Field],
+        tag_members: &[(Sym, i128)],
+    ) -> Result<Vec<(Value, usize)>> {
         let mut bindings = Vec::new();
 
         for stmt in &src.lit.body {
@@ -75,7 +95,7 @@ impl Compiler {
             }
         }
 
-        Ok((flat, bindings))
+        Ok(bindings)
     }
 
     /// `tagged_union_bindings` of a tagged union's descriptor.

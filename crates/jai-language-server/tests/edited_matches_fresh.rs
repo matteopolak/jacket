@@ -268,6 +268,40 @@ fn the_name_at_a_place_does_not_depend_on_the_order_it_was_recorded_in() {
     ));
 }
 
+/// The tags of a tagged union (`u16,, a: s8;`) are recorded when the descriptor of its type is
+/// made, for whichever body asked first: replacing that body does not take them back.
+#[test]
+fn the_tags_of_a_union_stay_when_the_body_that_read_its_type_info_is_replaced() {
+    let source = include_str!("../../../tests/compiler/regressions/tagged-union-constant-tags.jai");
+    let mut edited = open(source);
+    let _ = answers(&edited, source);
+    let at = source.find("    assert(s.kind == 4").unwrap();
+    let place = position(source, at);
+    let mut current = source.to_owned();
+
+    current.insert(at, '\n');
+    edited
+        .change(
+            &uri(),
+            2,
+            &[TextChange {
+                range: Some(Range {
+                    start: place,
+                    end: place,
+                }),
+                range_length: None,
+                text: "\n".into(),
+            }],
+        )
+        .unwrap();
+    let _ = edited.diagnostics(&uri());
+
+    assert_eq!(
+        answers(&edited, &current),
+        answers(&open(&current), &current)
+    );
+}
+
 /// What a request answers does not wait on the lints: a field of an instance of a polymorphic
 /// struct is described the same before and after the library bodies the lints lower are checked.
 #[test]
