@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packages the PGO build in target/pgo/dist into jacket-$NAME (archive: .zip on Windows, .tar.gz elsewhere),
 # builds the native libraries and jaifmt into it, and exports ARCHIVE and PACKAGE_DIR through GITHUB_ENV.
-# Needs NAME (the matrix leg, e.g. linux-x64); run from the checkout.
+# Needs NAME (the matrix leg, e.g. linux-x64) and PLAYGROUND_DIR (the staged playground bundle); run from the checkout.
 set -eo pipefail
 exe=""
 if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
@@ -34,6 +34,10 @@ cp LICENSE LICENSE-EXCEPTION "$dir/"
 python3 tools/ci/third_party_page.py --output "$dir/THIRD_PARTY.md"
 # The Rust crates linked into the tools, with their license texts (tools/ci/rust_notices.py).
 python3 tools/ci/rust_notices.py --output "$dir/THIRD_PARTY_RUST.txt"
+# The browser compiler `jacket doc` puts in every site (built once by playground-asset.yml); `jacket doc`
+# finds it in `playground/` beside the executable, as `jaic` finds `stdlib/`.
+test -f "$PLAYGROUND_DIR/jai_wasm.wasm" || { echo "PLAYGROUND_DIR must hold the playground bundle" >&2; exit 1; }
+cp -R "$PLAYGROUND_DIR" "$dir/playground"
 # The debugger visualizers; `jacket debugger` prints how to load them (docs/targets/debugger-visualizers.md).
 cp -R editors/debugger "$dir/debugger"
 rm -rf "$dir/debugger/__pycache__"

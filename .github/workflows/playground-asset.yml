@@ -1,9 +1,8 @@
 name: playground-asset
-# The browser compiler bundle `jacket doc` copies into every site it builds, packed once as
-# jacket-playground-<version>.tar.gz (tools/browser/package_doc_runtime.py). The release workflow
-# calls this before it builds jacket, gives the archive's SHA-256 to those builds (they pin it, and
-# check what they download against it) and attaches the archive to the release. A manual run
-# builds the same archive from any ref, to see it before a release; nothing is published.
+# The browser compiler bundle `jacket doc` copies into every site it builds, built once as the
+# `playground` artifact (tools/browser/stage_playground.py). The release workflow calls this before
+# the platform builds, and each puts the folder in its archive as `playground/`, beside `stdlib/`.
+# A manual run builds the same folder from any ref; nothing is published.
 on:
   workflow_call:
     inputs:
@@ -11,13 +10,6 @@ on:
         description: Commit or tag to build
         type: string
         required: true
-    outputs:
-      sha256:
-        description: SHA-256 of the archive
-        value: ${{ jobs.pack.outputs.sha256 }}
-      version:
-        description: The version in the archive's name
-        value: ${{ jobs.pack.outputs.version }}
   workflow_dispatch:
     inputs:
       ref:
@@ -37,9 +29,6 @@ jobs:
   pack:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    outputs:
-      sha256: ${{ steps.pack.outputs.sha256 }}
-      version: ${{ steps.pack.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,19 +46,15 @@ jobs:
       - name: Fetch the locked crates
         run: cargo fetch --locked
       - name: Check the packing script
-        run: python3 tools/run_tests.py -v -p test_package_doc_runtime.py
+        run: python3 tools/run_tests.py -v -p test_stage_playground.py
       - name: Build the browser compiler
         run: python3 tools/browser/build_scripting_wasm.py --release --output target/doc-runtime
-      - name: Pack it
-        id: pack
+      - name: Stage the files jacket doc reads
         run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
-          python3 tools/browser/package_doc_runtime.py --bundle target/doc-runtime --version "$version" --output dist-playground | tee pack.log
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "sha256=$(tail -n 1 pack.log)" >> "$GITHUB_OUTPUT"
-          ls -l dist-playground
+          python3 tools/browser/stage_playground.py --bundle target/doc-runtime --output dist-playground/playground
+          du -sh dist-playground/playground
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playground-asset
-          path: dist-playground/jacket-playground-*.tar.gz
+          name: playground
+          path: dist-playground/playground
           if-no-files-found: error

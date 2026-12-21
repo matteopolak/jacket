@@ -40,9 +40,10 @@ class Jacket < Formula
     # behind the bin/ symlinks, and native libraries (wgpu-native, stb_*, rpmalloc) in
     # ../native-libs. jaic opens its code generation library (libjaic_backend) from beside the
     # real file too, on the first build that writes native code.
-    libexec.install "jacket", "jaic", "jailsp", "jailint", "jaifmt", "stdlib"
+    libexec.install "jacket", "jaic", "jailsp", "jailint", "jaifmt", "stdlib", "playground"
     libexec.install Dir["libjaic_backend.*"]
     libexec.install "native-libs"
+    # `jacket doc` copies playground/ (the browser compiler) into a site from beside the real file.
     # `jacket debugger` prints the paths of the visualizers beside the real file.
     libexec.install "debugger"
     bin.install_symlink libexec/"jacket", libexec/"jaic", libexec/"jailsp", libexec/"jailint", libexec/"jaifmt"

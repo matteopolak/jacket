@@ -24,9 +24,9 @@ pub(super) fn bundle(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let read = |name: &str| {
         std::fs::read(dir.join(name)).map_err(|e| {
             format!(
-                "the playground bundle: cannot read {} ({e}); build one with\n  {}",
+                "the playground bundle: cannot read {} ({})",
                 dir.join(name).display(),
-                BUILD_HINT.replace('\n', "\n  ")
+                jaic::io_reason(&e)
             )
         })
     };
@@ -104,7 +104,16 @@ pub(crate) fn site_bundle(
     runtime: Option<&Path>,
     library: Option<&Path>,
 ) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let mut files = runtime.map(bundle).transpose()?.unwrap_or_default();
+    let mut files = runtime
+        .map(bundle)
+        .transpose()
+        .map_err(|e| {
+            format!(
+                "{e}\nhelp: build one with\n  {}",
+                BUILD_HINT.replace('\n', "\n  ")
+            )
+        })?
+        .unwrap_or_default();
 
     if let Some(root) = library {
         files.push(library_modules(root)?);
@@ -220,11 +229,11 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_file_says_how_to_build_the_bundle() {
+    fn a_missing_file_in_a_given_bundle_says_how_to_build_one() {
         let dir = staged(&[]);
 
         fs::remove_file(dir.path().join("engine.mjs")).unwrap();
-        let error = bundle(dir.path()).unwrap_err();
+        let error = site_bundle(Some(dir.path()), None).unwrap_err();
 
         assert!(error.contains("engine.mjs"), "{error}");
         assert!(error.contains("build_scripting_wasm.py"), "{error}");

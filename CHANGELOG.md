@@ -45,7 +45,7 @@ Incremental builds in plain folders.
 
 #### Tools and editors
 
-- `jacket doc` sites get a working playground with no setup; the compiler downloads once, and `--no-playground` skips it.
+- `jacket doc` sites get a working playground with no setup: the release archive holds the compiler. `--no-playground` skips it.
 - `-os ios` builds for iPhone, iPad and the simulator, and `jacket build --target ios-simulator` or `--target ios` makes an `.app`.
 - The Jacket editor example's completion list has kind icons and a documentation panel, and types on in the text.
 - Compile-time debugging steps by statement, shows columns, and links frames in `#insert` text to their `#insert`.

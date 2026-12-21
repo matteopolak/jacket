@@ -173,6 +173,7 @@ class Published(unittest.TestCase):
         entries = rel.formula_entries()
         self.assertIn("jacket", entries)
         self.assertIn("debugger", entries)
+        self.assertIn("playground", entries)
         every = tuple(f"jacket-linux-x64/{entry}" for entry in entries)
         self.assertEqual(self.check(fake_gh(archive_members=every), "linux-x64"), (True, True))
         self.assertEqual(self.check(fake_gh(archive_members=("jacket-linux-x64/jaic",)), "linux-x64"), (True, False))
@@ -243,8 +244,8 @@ class Publish(unittest.TestCase):
         self.assertIn(str(self.dist / "jacket-docs-1.2.3.tar.gz"), self.calls[1])
 
     def test_only_named_release_distributions_are_uploaded(self):
-        diagnostics = ("diagnostic.zip", "pgo.tar.gz", "jacket-debug.tar.gz", "jacket-docs-debug.tar.gz", "jacket-playground-debug.tar.gz", "jacket-vscode-debug.vsix", "jacket-windows-x64.tar.gz")
-        expected = ("jacket-macos-arm64.tar.gz", "jacket-docs-1.2.3.tar.gz", "jacket-playground-1.2.3.tar.gz", "jacket-vscode-2.3.4.vsix", "SHA256SUMS", "toolchain-manifest.json")
+        diagnostics = ("diagnostic.zip", "pgo.tar.gz", "jacket-debug.tar.gz", "jacket-docs-debug.tar.gz", "jacket-vscode-debug.vsix", "jacket-windows-x64.tar.gz")
+        expected = ("jacket-macos-arm64.tar.gz", "jacket-docs-1.2.3.tar.gz", "jacket-vscode-2.3.4.vsix", "SHA256SUMS", "toolchain-manifest.json")
         for name in diagnostics + expected:
             (self.dist / name).write_text("")
         self.publish(done(1, "", "release not found"))

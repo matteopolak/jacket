@@ -16,6 +16,12 @@ cd "$work"
 # `jacket debugger` finds the archive's debugger visualizers (docs/targets/debugger-visualizers.md).
 "$jacket" debugger | tee debugger.out
 grep -q "jai_lldb.py" debugger.out
+# `jacket doc` builds a site with the archive's playground and needs nothing else (docs/tools/jacket-doc.md).
+mkdir -p doclib/Hello
+printf '// Hello.\n#import "Basic";\n\n// Says hi.\nhi :: () { print("hi\\n"); }\n' > doclib/Hello/module.jai
+"$jacket" doc doclib --out docsite --no-test-examples
+test -f docsite/playground.html
+test -f docsite/runtime/jai_wasm.wasm
 # Input without a final newline, as Homebrew's formula test sends it; the exit status
 # is checked too (a crash prints nothing, which an output check alone could miss).
 set +e

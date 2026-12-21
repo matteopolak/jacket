@@ -842,7 +842,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             }
         }
 
-        let (has_playground, runtime) = asset::for_site(args, &stdlib)?;
+        let (has_playground, runtime) = asset::for_site(args)?;
         let library = has_playground && root != stdlib;
         let bundle = playground::site_bundle(runtime.as_deref(), library.then_some(&root))?;
         let version = args.version.clone().unwrap_or_default();

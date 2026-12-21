@@ -2,7 +2,7 @@
 
 `jacket doc` writes the API reference for a Jai library as a static website. The site has one page per module and per item, a search index, and any extra Markdown pages the project lists. The standard library's site is one such library, set up in the root `jacket.toml`.
 
-Every doc-comment example gets a Run button that compiles and runs it in the browser, and the site has its own playground page. `jacket doc` needs no setup for this: no Node, no wasm build and no environment variables ([the playground's files](#the-browser-compiler)). Nothing `jacket doc` makes is committed. A release builds the site, attaches `jacket-docs-<version>.tar.gz` and deploys it to https://jacket.matteopolak.com.
+Every doc-comment example gets a Run button that compiles and runs it in the browser, and the site has its own playground page. `jacket doc` needs no setup for this: no Node, no wasm build and no download, because the release archive holds the compiler ([the playground's files](#the-browser-compiler)). Nothing `jacket doc` makes is committed. A release builds the site, attaches `jacket-docs-<version>.tar.gz` and deploys it to https://jacket.matteopolak.com.
 
 Writing docs and examples is in the [documenting chapter](../book/documenting.md). This page is the reference for the tool and for how the site is built.
 
@@ -448,17 +448,13 @@ The last code and options are kept in `localStorage` (`jacket-playground`) and u
 
 `runtime.json` names the files of the browser compiler: `engine`, `wasm`, `formatter` (the jaifmt driver) and `examples` (the playground's index). `jacket doc` copies them, with every example file the index lists, into `runtime/`. A site that already hosts the compiler can drop the copy and edit `runtime.json`. The site never loads the compiler from another host.
 
-**Where the files come from.** A released `jacket` builds the playground into every site on its first run, with nothing to install:
+**Where the files come from.** A release archive holds the browser compiler in `playground/`, beside `jacket` and `stdlib/`, and `jacket doc` copies it into every site. It finds the folder the way `jaic` finds `stdlib/`: next to the real executable, after following links (a Homebrew `bin/` link included). Nothing is downloaded and no network is used.
 
-1. It downloads `jacket-playground-<version>.tar.gz` from the GitHub release of its own version (about 11 MB), saying so first.
-2. It checks the file against the SHA-256 that this `jacket` was built with, and refuses a file that differs. A wrong download is deleted.
-3. It unpacks the file into `jacket/playground/<version>-<hash>/` in the user cache folder (`~/Library/Caches` on macOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux, `%LOCALAPPDATA%` on Windows).
+If `playground/` is missing or incomplete, which means a broken install, `jacket doc` stops and names the folder it expected. Reinstall jacket, or pass `--no-playground` to build the site without it. It never builds a site without the playground unless you ask.
 
-Every later run, in any project, reads that folder and makes no network request, so it works offline. `jacket doc --check` writes no site and never downloads.
+**In a checkout.** A `jacket` built from the repository has no `playground/` beside it. It uses `target/doc-runtime` of the checkout it was built from, and builds it there with `tools/browser/build_scripting_wasm.py --release` when it is missing (several minutes, the first time only; it needs `python3` and the pinned Rust toolchain with `rustup target add wasm32-unknown-unknown`). Delete `target/doc-runtime` to rebuild after changing the compiler.
 
-If the download fails, the error names the address and the reason, and gives two ways on: `jacket doc --no-playground`, or saving the file yourself at the path it prints (the cache folder above, in the folder named for the version and hash) and running again. A file placed there is used when its hash matches. A file in the cache with another hash is an error that names it; delete it to download again.
-
-**In a checkout.** A `jacket` built from the repository has no pinned hash and downloads nothing. It uses `target/doc-runtime` of the checkout that holds its standard library, and builds it there with `tools/browser/build_scripting_wasm.py --release` when it is missing (several minutes, the first time only; it needs `python3` and the pinned Rust toolchain with `rustup target add wasm32-unknown-unknown`). Delete `target/doc-runtime` to rebuild after changing the compiler. Outside a checkout, such a `jacket` says so and suggests `--runtime` or `--no-playground`.
+`jacket doc --check` writes no site, so it never looks for the files.
 
 **Your own bundle.** `--runtime <dir>` copies a bundle you built (`tools/browser/build_scripting_wasm.py --release --output <dir>`, see the [browser build](../maintainers/browser-bundle.md)) instead, and tests the examples in its own `engine.mjs` under Node. It fails with the build command when a file is missing.
 
@@ -501,7 +497,7 @@ Never deploy a development branch over production to check.
 | --- | --- | --- |
 | `--out` | `out/doc` in the [output folder](output-folder.md) | replaced each run, only if `jacket doc` made it |
 | `--base-url` | `/` | where the site is served, with both slashes |
-| `--no-playground` | off | build without the playground; nothing is downloaded |
+| `--no-playground` | off | build without the playground |
 | `--runtime` | none | a bundle you built, with `jai_wasm.wasm` and `engine.mjs`, in place of the released one |
 | `PATH` | `[doc] path`, else the stdlib | the library to document |
 | `--name`, `--logo`, `--icon`, `--repo`, `--playground-url` | the `[doc]` setting, else none | override `[doc]` |
