@@ -963,6 +963,13 @@ gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, functi
     if declaration && is_argument && function declaration.parent = cast(*Declaration) function;
 
     if declaration && is_argument && declaration.type {
+        // C passes a union marked `transparent_union` as its first member, so the parameter takes that member's type.
+        member := gm_transparent_union_member(clang_getCursorType(cur));
+        if clang_Cursor_isNull(member) == 0 {
+            passed := gm_build_type(clang_getCursorType(member), member, true, 0);
+            if passed declaration.type = passed;
+        }
+
         if declaration.type.array_element_type {
             // `int pair[2]` keeps its length as a pointer to the array; with no length it points to its element.
             sized := declaration.type.array_element_count >= 0 && !declaration.type.array_element_count_expression;
@@ -985,6 +992,29 @@ gm_build_variable :: (cur: CXCursor, parent: CXCursor, is_argument: bool, functi
     }
 
     return declaration, flags;
+}
+
+// The first member of the union `native` names when the union is marked `transparent_union`, else the null cursor. The
+// public libclang API has no query for the attribute; the union's printed declaration spells it.
+gm_transparent_union_member :: (native: CXType) -> CXCursor {
+    canonical := clang_getCanonicalType(native);
+    if canonical.kind != .Record return clang_getNullCursor();
+
+    record := clang_getTypeDeclaration(canonical);
+    if record.kind != .UnionDecl || clang_Cursor_hasAttrs(record) == 0 return clang_getNullCursor();
+
+    printed := clang_getCursorPrettyPrinted(record, null);
+
+    defer clang_disposeString(printed);
+    text := to_string(clang_getCString(printed));
+    if !contains(text, "transparent_union") return clang_getNullCursor();
+
+    children := native_children(record);
+
+    defer array_free(children);
+    for child: children if child.kind == .FieldDecl return child;
+
+    return clang_getNullCursor();
 }
 
 gm_record_categories :: (record: *Struct, cur: CXCursor) {
