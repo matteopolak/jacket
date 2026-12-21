@@ -25,7 +25,7 @@
 #[cfg(unix)]
 pub use self::imp::{RegionAlloc, Scope, enter, outside, reserved, stats};
 #[cfg(not(unix))]
-pub use self::none::{Scope, enter, outside, stats};
+pub use self::none::{Scope, enter, outside, reserved, stats};
 
 /// Tells the compiler where what outlives a compile is allocated (`jaic::placement`): outside
 /// the region. Idempotent.
