@@ -270,7 +270,7 @@ fn flags_of(path: &str, text: &str) -> (bool, bool, bool) {
 fn a_name_counts_wherever_the_text_spells_it() {
     let message = |text: &str| flags_of("/app/a.jai", text);
 
-    assert_eq!(message("m: *Message_Typechecked;"), (true, false, true));
+    assert_eq!(message("m: *Message_Typechecked;"), (true, false, false));
     assert_eq!(message("x := compiler_get_nodes(c);"), (false, true, true));
     assert_eq!(message("x :: 1;"), (false, false, false));
     // Comments, strings, `#insert` text and dead branches all count: the text is not lexed.
@@ -338,7 +338,7 @@ fn the_files_that_define_the_names_do_not_count() {
             "/lib/Compiler/workspace.jai",
             "Message_Typechecked compiler_get_nodes"
         ),
-        (true, false, true)
+        (true, false, false)
     );
     assert_eq!(
         flags_of("/lib/Compiler/contract-records.jai", "compiler_get_nodes"),
@@ -496,6 +496,30 @@ fn a_workspace_is_not_read_by_its_own_sources() {
         "m: *Message_Typechecked; m.declarations;".into(),
     );
     assert_eq!(outside(&workspace), TYPECHECKED_NAMED);
+}
+
+#[test]
+fn a_workspace_keeps_typed_code_only_for_sources_that_can_read_it() {
+    let usage = TypecheckedUse::default();
+    let mut host = SourceMap::default();
+    let mut workspace = SourceMap::default();
+
+    host.share_typechecked_use(usage.clone());
+    workspace.share_typechecked_use(usage);
+    // Its own library naming the message reads nothing of it, so the workspace's expressions keep no types.
+    workspace.add(
+        "/lib/Program_Print/module.jai",
+        "m: *Message_Typechecked;".into(),
+    );
+    assert!(!workspace.may_export_typed_code());
+    // The metaprogram that intercepts it names the message: its code can read them.
+    host.add("/app/build.jai", "m: *Message_Typechecked;".into());
+    assert!(workspace.may_export_typed_code());
+    // Code trees carry types wherever a source asks for them, even in the workspace's own files.
+    let mut alone = SourceMap::default();
+
+    alone.add("/app/nodes.jai", "x := compiler_get_nodes(c);".into());
+    assert!(alone.may_export_typed_code());
 }
 
 #[test]

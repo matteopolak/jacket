@@ -3,8 +3,8 @@ use std::borrow::Cow;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicU8;
 use std::sync::atomic::Ordering::Relaxed;
+use std::sync::atomic::{AtomicBool, AtomicU8};
 use std::sync::{OnceLock, RwLock};
 
 use crate::shared::Lock;
@@ -506,6 +506,9 @@ struct FileTable {
     /// The `TYPECHECKED_*` bits these files set. Kept per table: a workspace's own sources
     /// cannot receive its messages, so the build-wide bits are too coarse for its export.
     bits: AtomicU8,
+    /// Another map of the build has named `Message_Typechecked`: the answer of
+    /// `SourceMap::may_export_typed_code`, kept once it is `true` because the bits only turn on.
+    named_outside: AtomicBool,
     /// The blocks that have a segment now.
     replaced: Lock<Vec<Replaced>>,
     /// Files `SourceMap::replace_file` took the place of while another map read the table, kept
@@ -730,10 +733,33 @@ fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &Sourc
 
 impl SourceMap {
     /// Whether compile-time code of the build may see the types of checked expressions: some
-    /// source names `Message_Typechecked` or `compiler_get_nodes` (`CODE_NODES_NAMED`). Bits only
-    /// turn on, as sources are added.
+    /// source asks for typed code trees (`CODE_NODES_NAMED`), or a source of another map names
+    /// `Message_Typechecked` (`TYPECHECKED_NAMED`). Bits only turn on, as sources are added. This
+    /// map's own sources cannot take its workspace's messages, so a library of the program that
+    /// names the message does not make the program keep the type of every expression.
     pub fn may_export_typed_code(&self) -> bool {
-        self.typechecked_use.get() & (TYPECHECKED_NAMED | CODE_NODES_NAMED) != 0
+        let bits = self.typechecked_use.get();
+
+        if bits & CODE_NODES_NAMED != 0 {
+            return true;
+        }
+
+        if bits & TYPECHECKED_NAMED == 0 {
+            return false;
+        }
+
+        // Once another map names the message it keeps naming it, so only the answer `no` is looked up again.
+        if self.table.named_outside.load(Relaxed) {
+            return true;
+        }
+
+        let named = self.typechecked_use_outside() & TYPECHECKED_NAMED != 0;
+
+        if named {
+            self.table.named_outside.store(true, Relaxed);
+        }
+
+        named
     }
 
     /// What the sources of the build's other maps say about reading this map's TYPECHECKED
