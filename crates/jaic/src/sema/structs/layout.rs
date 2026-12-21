@@ -190,8 +190,10 @@ impl Compiler {
         };
 
         self.ty.members_collecting.insert(s);
+        let frame = self.ed.enter(Owner::Layout(s));
         let items = self.struct_field_items(&src);
 
+        self.ed.leave(frame);
         self.ty.members_collecting.remove(&s);
         let items = items?;
         let members = Arc::new(StructMembers::of(&items));

@@ -289,3 +289,42 @@ main :: () {
 ",
     );
 }
+
+/// The anonymous union a tagged union lays its members out in is part of the declaration
+/// around it: its fields keep their layout and the enum its tag is of is the one now written.
+#[test]
+fn a_tagged_union_follows_the_enum_of_its_tag_and_keeps_its_field_layout() {
+    assert_same(
+        "#import \"Basic\";
+
+Kind :: enum u8 {
+    NUMBER;
+    TEXT;
+    LIST;
+}
+
+Typed :: union kind: Kind = .TEXT {
+    .NUMBER,, number: s64;
+    .TEXT,, text: string;
+}
+
+Holder :: struct {
+    name: string;
+    union tag := Kind.NUMBER {
+        .NUMBER,, n: s64;
+        .TEXT,, t: string;
+    };
+}
+
+main :: () {
+    a: Typed;
+
+    assert(a.kind == .TEXT);
+
+    h: Holder;
+
+    assert(h.tag == .NUMBER);
+}
+",
+    );
+}

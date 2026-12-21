@@ -45,13 +45,9 @@ impl Compiler {
         // Checking the body makes the structs it declares again, as new structs: what the old
         // ones recorded of their fields is not what a fresh check leaves.
         if let Some(body) = self.proc(id).lit.body_span() {
-            let local: Vec<Owner> = (0..self.ty.types.structs.len())
-                .map(|i| crate::types::StructId(i as u32))
-                .filter(|&s| {
-                    let at = self.ty.types.struct_info(s).span;
-
-                    at.file == body.file && body.start <= at.start && at.end <= body.end
-                })
+            let local: Vec<Owner> = self
+                .ide_structs_within(body)
+                .into_iter()
                 .map(Owner::Layout)
                 .collect();
 
