@@ -320,8 +320,12 @@ impl Compiler {
 
         if let Err(error) = self.preflight_thunk_entry(&func) {
             // The code the run starts with did not check: it never started, and an edit of that
-            // code may let it. Any other run that never started is not noted (`call_thunk`).
-            self.ide_note_run_failed();
+            // code may let it. A run a finished compile refused, or an untrusted workspace's, is
+            // not a failure of the code (`call_thunk`).
+            if error.code != Code::Untrusted && error.code != Code::CompileClosed {
+                self.ide_note_run_failed();
+            }
+
             return Err(error);
         }
 

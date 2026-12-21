@@ -853,3 +853,50 @@ fn an_edit_to_a_file_the_program_no_longer_loads_leaves_the_kept_compile_alone()
         s.compile_work().fallbacks
     );
 }
+
+/// A library's compile-time constants that the finished compile refused to run again (the edit
+/// checked a body that reads one) are not a failed run of the program: later edits still go in
+/// place.
+#[test]
+fn a_library_run_the_finished_compile_refused_does_not_stop_declaration_edits() {
+    use jai_language_server::DeclarationFallback;
+
+    let text = "#import \"Basic\";\n\
+        #import \"Extensions/Digest\";\n\
+        twice :: (a: s64) -> s64 { return a * 2; }\n\
+        main :: () {\n    print(\"%\\n\", to_hex(digest(.SHA256, \"abc\")));\n    print(\"%\\n\", twice(2));\n}\n";
+    let dir = project("declaration-library-run", &[("main.jai", text)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    // The first edit may still compile the program the file belongs to.
+    let mended = text.replace("a * 2", "a * 3");
+
+    replace(&mut s, &uri, 2, &mended);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+
+    let compiled = s.compile_counts().0;
+    let pasted = format!("{mended}thrice :: (a: s64) -> s64 {{ return a * 3; }}\n");
+
+    replace(&mut s, &uri, 3, &pasted);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    let again = format!("{mended}thrice :: (a: s64) -> s64 {{ return a * 4; }}\n");
+
+    replace(&mut s, &uri, 4, &again);
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+
+    assert_eq!(
+        s.compile_work()
+            .fallbacks
+            .count(DeclarationFallback::CompileTimeCodeFailed),
+        0,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+}
