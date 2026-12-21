@@ -1386,7 +1386,7 @@ main {
 }
 
 .crumb + .crumb::before {
-  content: "\203A";
+  content: '\203A';
   margin: 0 8px;
   color: var(--muted);
   opacity: 0.7;
