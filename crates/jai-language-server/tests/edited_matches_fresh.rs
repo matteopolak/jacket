@@ -464,6 +464,15 @@ fn assert_same_diagnostics(source: &str) {
     assert_eq!(diagnostics_of(&edited), diagnostics_of(&open(&current)));
 }
 
+/// A procedure of a call (`#procedure_of_call`) with a baked argument has the diagnostics of a
+/// check of the whole program after an edit beside it.
+#[test]
+fn procedures_of_calls_with_baked_arguments_have_no_diagnostics_after_blank_lines() {
+    assert_same_diagnostics(include_str!(
+        "../../../tests/compiler/regressions/auto-bake-params.jai"
+    ));
+}
+
 /// An operator made from a procedure of a call has the diagnostics of a check of the whole
 /// program after an edit beside it.
 #[test]

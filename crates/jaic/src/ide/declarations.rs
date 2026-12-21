@@ -816,7 +816,9 @@ impl Compiler {
 
         let origin = self.ide_origin_file(span.file);
 
-        if redone.contains(&span) {
+        // One declared in a body (`p :: #procedure_of_call f(v)` inside a procedure) is made
+        // again with the body, which can see the names it reads; at the top it would not.
+        if !self.ide_declaring_scopes(origin)?.contains(&e.scope) || redone.contains(&span) {
             return None;
         }
 
