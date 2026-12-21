@@ -46,7 +46,16 @@
     "request/connection.md:847": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
     "request/connection.md:881": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
     "request/connection.md:921": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
-    "request/connection.md:980": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look"
+    "request/connection.md:980": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+
+    "request/transfer-encoding.md:838": "a fragment is never part of a request target (RFC 9112 3.2), so a target with # is refused",
+    "request/transfer-encoding.md:880": "a fragment is never part of a request target (RFC 9112 3.2), so a target with # is refused",
+    "request/connection.md:710": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+    "request/connection.md:847": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+    "request/connection.md:881": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+    "request/connection.md:921": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+    "request/connection.md:980": "llhttp pauses after a request with Upgrade and fails on anything that follows; the codec keeps parsing because a server may ignore Upgrade (RFC 9110 7.8). Head.upgrade tells the server to look",
+    "request/transfer-encoding.md:523": "an unknown coding is refused with 501 when the head is read (RFC 9112 6.1); llhttp reports the head and fails when the body arrives"
   },
   "rules": []
 }
