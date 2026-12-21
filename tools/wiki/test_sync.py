@@ -355,5 +355,29 @@ class OutputTests(Fixture):
         self.assertNotIn("secret-token", env["GIT_CONFIG_VALUE_0"])
 
 
+class RepositoryTests(unittest.TestCase):
+    """The pages are built from this repository's own docs, so a guide that moved or lost its title fails here."""
+
+    def test_every_tool_guide_is_a_titled_doc_of_the_repository(self):
+        root = Path(sync.ROOT)
+
+        for group, guides in sync.TOOL_GROUPS:
+            for guide in guides:
+                path = root / guide.path
+
+                self.assertTrue(guide.path.startswith("docs/") and guide.path.endswith(".md"), f"{group}: {guide.path} is not a doc")
+                self.assertTrue(path.is_file(), f"{group}: {guide.path} does not exist")
+                self.assertTrue(path.read_text(encoding="utf-8").startswith("# "), f"{guide.path} has no `# ` title")
+
+    def test_the_wiki_builds_from_the_repository(self):
+        root = Path(sync.ROOT)
+        found = sync.modules(root, sync.Docs(root).doc)
+        models = {name: {"docs": "A module.", "implicit": False, "parameters": [], "items": []} for name in (m.id for m in found)}
+
+        site = sync.build(root, models=models)
+
+        self.assertIn("Tools", site.pages)
+
+
 if __name__ == "__main__":
     unittest.main()
