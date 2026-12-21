@@ -38,7 +38,6 @@ WASI = "WASI: the WASI headers are not pinned and generated yet"
 CRT = "the C runtime on Windows (ucrt): no module generates it from the MinGW-w64 headers yet"
 ALLOWED: dict[str, str] = {
     # Android
-    "Android/EGL/wrappers.jai": ANDROID,
     "internal/net/socket-abi-android.jai": ANDROID,
     # Our own C shims
     "internal/bindings/rpmalloc-heaps/module.jai": SHIM + " (the rpmalloc facade): tools/binding_providers/rpmalloc_profiles.py still writes it",
