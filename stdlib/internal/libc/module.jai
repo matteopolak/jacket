@@ -67,6 +67,14 @@ c_memmove :: inline (destination: *void, source: *void, count: u64) -> *void #no
     c_getauxval :: (kind: u64) -> u64 #foreign libc "getauxval";
 }
 
+// The path of the main executable, which `c_executable_path` copies into `buffer` of `*size` bytes (0, or -1 with the size
+// that is needed in `size`), and where the process's environment block (`environ`) is: Apple's libraries do not export
+// the variable itself.
+#if OS == .MACOS || OS == .IOS {
+    c_executable_path :: (buffer: *u8, size: *u32) -> s32 #foreign libc "_NSGetExecutablePath";
+    c_environment_location :: () -> ***u8 #foreign libc "_NSGetEnviron";
+}
+
 // Fills `length` bytes of `buffer` (at most 256) with random bytes from the system; 0, or -1 with `errno` set.
 #if OS == .LINUX || OS == .MACOS {
     c_getentropy :: (buffer: *void, length: C_Size) -> s32 #foreign libc "getentropy";
