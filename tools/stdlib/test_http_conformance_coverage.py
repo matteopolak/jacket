@@ -12,7 +12,7 @@ from stdlib import http_conformance
 
 class HttpCoverageTests(unittest.TestCase):
     def test_every_inventoried_test_exists(self):
-        self.assertEqual(len(http_conformance.HTTP_CONFORMANCE_TESTS), 13)
+        self.assertEqual(len(http_conformance.HTTP_CONFORMANCE_TESTS), 14)
         for name in http_conformance.HTTP_CONFORMANCE_TESTS:
             self.assertTrue(
                 (http_conformance.HTTP_TESTS / (name + ".jai")).is_file(), name
