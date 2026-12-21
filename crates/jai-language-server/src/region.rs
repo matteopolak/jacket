@@ -23,7 +23,7 @@
 #![allow(unsafe_code)]
 
 #[cfg(unix)]
-pub use self::imp::{RegionAlloc, Scope, enter, outside, stats};
+pub use self::imp::{RegionAlloc, Scope, enter, outside, reserved, stats};
 #[cfg(not(unix))]
 pub use self::none::{Scope, enter, outside, stats};
 
@@ -69,6 +69,10 @@ mod none {
     pub fn stats() -> Stats {
         Stats::default()
     }
+
+    pub fn reserved() -> (usize, usize) {
+        (0, 0)
+    }
 }
 
 #[cfg(unix)]
@@ -113,6 +117,7 @@ mod imp {
     }
 
     /// The bytes a block of class `at` takes (`class_of`'s second answer).
+    #[cfg(test)]
     fn class_bytes(at: usize) -> usize {
         if at < 16 {
             return (at + 1) * 16;
@@ -124,9 +129,6 @@ mod imp {
         (1 << top) + k * (1 << (top - 3))
     }
 
-    /// A free block: the first word of its bytes links the free list.
-    struct Free(*mut Free);
-
     struct Region {
         /// Set once the scope is over: blocks are not reused any more and chunks go as they empty.
         sealed: AtomicBool,
@@ -137,7 +139,8 @@ mod imp {
         pending: AtomicUsize,
         /// Guards the fields below: blocks are freed from any thread.
         lock: AtomicUsize,
-        free: [*mut Free; CLASSES],
+        /// The first free block of each class, as an index (`NONE` for none): see `insert`.
+        free: [u32; CLASSES],
         /// Bit `c` is set while `free[c]` has a block.
         nonempty: u128,
         cursor: usize,
@@ -292,6 +295,136 @@ mod imp {
         }
     }
 
+    /// The bytes at the start of every chunk that hold its two bitmaps: one bit per 16 bytes of
+    /// the chunk, set where a free block starts and where one ends.
+    const HEADER: usize = 4096;
+    const ENDS: usize = HEADER / 2;
+
+    fn at(index: u32) -> usize {
+        BASE.load(Relaxed) + index as usize * 16
+    }
+
+    fn index_of(address: usize) -> u32 {
+        ((address - BASE.load(Relaxed)) / 16) as u32
+    }
+
+    fn chunk_start(address: usize) -> usize {
+        let base = BASE.load(Relaxed);
+
+        base + (address - base) / CHUNK * CHUNK
+    }
+
+    /// The class whose list holds free blocks of `size` bytes: the largest that fits in it.
+    fn floor_class(size: usize) -> usize {
+        if size >= LARGEST {
+            return CLASSES - 1;
+        }
+
+        let (class, bytes) = class_of(size);
+
+        if bytes == size {
+            class
+        } else {
+            class - 1
+        }
+    }
+
+    /// The word of a chunk's bitmap (`map` 0 for starts, 1 for ends) that holds `address`, and
+    /// the bit in it.
+    fn bit(address: usize, map: usize) -> (*mut u64, u64) {
+        let chunk = chunk_start(address);
+        let granule = (address - chunk) / 16;
+
+        (
+            (chunk + map * ENDS + granule / 64 * 8) as *mut u64,
+            1 << (granule % 64),
+        )
+    }
+
+    /// # Safety
+    /// `address` is in a chunk that is readable.
+    unsafe fn marked(address: usize, map: usize) -> bool {
+        let (word, mask) = bit(address, map);
+
+        // SAFETY: as the caller promises; the bitmaps are only touched under the region's lock.
+        unsafe { *word & mask != 0 }
+    }
+
+    /// # Safety
+    /// As `marked`.
+    unsafe fn mark(address: usize, map: usize, on: bool) {
+        let (word, mask) = bit(address, map);
+
+        // SAFETY: as above.
+        unsafe {
+            if on {
+                *word |= mask;
+            } else {
+                *word &= !mask;
+            }
+        }
+    }
+
+    /// Puts the free bytes from `start` to `start + size` on the free list of their class. A
+    /// free block holds its list links as indexes, its size in 16-byte units, and the size
+    /// again in its last four bytes, which is how the block before another finds its start.
+    ///
+    /// # Safety
+    /// The caller holds the region's lock, the bytes lie in one chunk of the region, are 16-aligned,
+    /// nothing uses them and no free block touches them.
+    unsafe fn insert(region: *mut Region, start: usize, size: usize) {
+        // SAFETY: the bytes are free, so the links and sizes are the block's to write.
+        unsafe {
+            let class = floor_class(size);
+            let head = (*region).free[class];
+            let words = start as *mut u32;
+
+            words.write(head);
+            words.add(1).write(NONE);
+            words.add(2).write((size / 16) as u32);
+            ((start + size - 4) as *mut u32).write((size / 16) as u32);
+
+            if head != NONE {
+                (at(head) as *mut u32).add(1).write(index_of(start));
+            }
+
+            (*region).free[class] = index_of(start);
+            (*region).nonempty |= 1u128 << class;
+            mark(start, 0, true);
+            mark(start + size - 16, 1, true);
+        }
+    }
+
+    /// Takes the free block at `start` off its list.
+    ///
+    /// # Safety
+    /// As `insert`, and the block is on the list.
+    unsafe fn remove(region: *mut Region, start: usize, size: usize) {
+        // SAFETY: a free block holds its links in its first words.
+        unsafe {
+            let class = floor_class(size);
+            let words = start as *mut u32;
+            let (next, prev) = (words.read(), words.add(1).read());
+
+            if prev == NONE {
+                (*region).free[class] = next;
+
+                if next == NONE {
+                    (*region).nonempty &= !(1u128 << class);
+                }
+            } else {
+                (at(prev) as *mut u32).write(next);
+            }
+
+            if next != NONE {
+                (at(next) as *mut u32).add(1).write(prev);
+            }
+
+            mark(start, 0, false);
+            mark(start + size - 16, 1, false);
+        }
+    }
+
     /// A block of `class` from an open region, or null when no chunk can be had.
     ///
     /// # Safety
@@ -300,42 +433,40 @@ mod imp {
         // SAFETY: the scope keeps the region alive; its fields are read under its lock.
         unsafe {
             lock(&(*region).lock);
-            let block = pop(region, class);
 
-            if !block.is_null() {
-                unlock(&(*region).lock);
-                LIVE[(block as usize - BASE.load(Relaxed)) / CHUNK].fetch_add(1, Relaxed);
-
-                return block.cast();
-            }
-
-            // A larger free block is split rather than a new one cut from the chunk: what a
-            // compile freed while it grew its tables is used again.
-            let above = (*region).nonempty & !((2u128 << class) - 1);
+            // The first free block of this class or a larger one: what a compile freed while it
+            // grew its tables is used again, and the rest of the block stays free.
+            let above = (*region).nonempty & !((1u128 << class) - 1);
 
             if above != 0 {
-                let larger = above.trailing_zeros() as usize;
-                let block = pop(region, larger);
+                let list = above.trailing_zeros() as usize;
+                let block = at((*region).free[list]);
+                let size = (block as *const u32).add(2).read() as usize * 16;
 
-                carve(
-                    region,
-                    block as usize + bytes,
-                    block as usize + class_bytes(larger),
-                );
+                remove(region, block, size);
+
+                if size > bytes {
+                    insert(region, block + bytes, size - bytes);
+                }
+
                 unlock(&(*region).lock);
-                LIVE[(block as usize - BASE.load(Relaxed)) / CHUNK].fetch_add(1, Relaxed);
+                LIVE[(block - BASE.load(Relaxed)) / CHUNK].fetch_add(1, Relaxed);
 
-                return block.cast();
+                return block as *mut u8;
             }
 
             if (*region).end - (*region).cursor < bytes {
                 // What is left of the chunk is not wasted: it serves smaller blocks.
-                carve(region, (*region).cursor, (*region).end);
+                if (*region).end > (*region).cursor {
+                    insert(region, (*region).cursor, (*region).end - (*region).cursor);
+                }
 
                 let slot = base().and_then(take_chunk);
 
                 let (Some(base), Some(slot)) = (base(), slot) else {
+                    (*region).cursor = (*region).end;
                     unlock(&(*region).lock);
+
                     return null_mut();
                 };
 
@@ -343,8 +474,8 @@ mod imp {
                 CHAIN[slot as usize].store((*region).head, Relaxed);
                 (*region).head = slot;
                 (*region).pending.fetch_add(1, Relaxed);
-                (*region).cursor = base + slot as usize * CHUNK;
-                (*region).end = (*region).cursor + CHUNK;
+                (*region).cursor = base + slot as usize * CHUNK + HEADER;
+                (*region).end = base + (slot as usize + 1) * CHUNK;
             }
 
             let block = (*region).cursor as *mut u8;
@@ -356,62 +487,89 @@ mod imp {
         }
     }
 
-    /// Takes the first block off the free list of `class`, or null.
+    /// Gives the block of `bytes` at `block` back to an open region: it joins the free blocks
+    /// next to it, and a free run that reaches the unused end of the chunk is unused again.
     ///
     /// # Safety
-    /// The caller holds the region's lock.
-    unsafe fn pop(region: *mut Region, class: usize) -> *mut Free {
-        // SAFETY: free blocks hold the next link in their first word.
+    /// The caller holds the region's lock; the block is one this region made.
+    unsafe fn give(region: *mut Region, block: usize, bytes: usize) {
+        // SAFETY: the neighbours are only read as free blocks when their bitmaps say so.
         unsafe {
-            let block = (*region).free[class];
+            let chunk = chunk_start(block);
+            let (mut start, mut size) = (block, bytes);
 
-            if !block.is_null() {
-                (*region).free[class] = (*block).0;
+            if start + size < chunk + CHUNK && marked(start + size, 0) {
+                let next = ((start + size) as *const u32).add(2).read() as usize * 16;
 
-                if (*region).free[class].is_null() {
-                    (*region).nonempty &= !(1u128 << class);
+                remove(region, start + size, next);
+                size += next;
+            }
+
+            if start > chunk + HEADER && marked(start - 16, 1) {
+                let before = ((start - 4) as *const u32).read() as usize * 16;
+
+                remove(region, start - before, before);
+                start -= before;
+                size += before;
+            }
+
+            if start + size == (*region).cursor {
+                (*region).cursor = start;
+            } else {
+                insert(region, start, size);
+            }
+        }
+    }
+
+    /// Returns the whole pages inside the region's free blocks to the system. Nothing takes a
+    /// free block of a sealed region again, so what the compile freed while it ran need not stay
+    /// resident until the chunk is empty.
+    ///
+    /// # Safety
+    /// The region is sealed by the calling thread and its lock is not held.
+    #[cfg(target_os = "linux")]
+    unsafe fn give_back_free_pages(region: *mut Region) {
+        let page = rustix::param::page_size();
+        let release = |start: usize, size: usize| {
+            let from = start.next_multiple_of(page);
+            let to = (start + size) & !(page - 1);
+
+            if to > from {
+                // SAFETY: the pages hold only free bytes of a sealed region.
+                let _ = unsafe {
+                    rustix::mm::madvise(
+                        from as *mut _,
+                        to - from,
+                        rustix::mm::Advice::LinuxDontNeed,
+                    )
+                };
+            }
+        };
+
+        // SAFETY: the free lists are read under the lock; free blocks hold their links.
+        unsafe {
+            lock(&(*region).lock);
+
+            for class in 0..CLASSES {
+                let mut block = (*region).free[class];
+
+                while block != NONE {
+                    let words = at(block) as *const u32;
+                    let size = words.add(2).read() as usize * 16;
+                    let next = words.read();
+
+                    release(at(block), size);
+                    block = next;
                 }
             }
 
-            block
+            release((*region).cursor, (*region).end - (*region).cursor);
+            unlock(&(*region).lock);
         }
     }
 
-    /// Puts `block` on the free list of `class`.
-    ///
-    /// # Safety
-    /// The caller holds the region's lock and `block` is a free block of that class.
-    unsafe fn push(region: *mut Region, class: usize, block: *mut Free) {
-        // SAFETY: the block is free, so its first word is the link.
-        unsafe {
-            (*block).0 = (*region).free[class];
-            (*region).free[class] = block;
-            (*region).nonempty |= 1u128 << class;
-        }
-    }
-
-    /// Puts the unused bytes from `from` to `to` (a multiple of 16 apart) on the free lists, in
-    /// the largest classes that fit; with `to` the end of the bump chunk, the bump is used up.
-    ///
-    /// # Safety
-    /// The caller holds the region's lock and the bytes belong to a chunk of the region.
-    unsafe fn carve(region: *mut Region, mut from: usize, to: usize) {
-        // SAFETY: the bytes are free and 16-aligned.
-        unsafe {
-            while to - from >= 16 {
-                let class = (0..CLASSES).rev().find(|&c| class_bytes(c) <= to - from);
-                let Some(class) = class else {
-                    break;
-                };
-
-                push(region, class, from as *mut Free);
-                from += class_bytes(class);
-            }
-
-            if to == (*region).end {
-                (*region).cursor = (*region).end;
-            }
-        }
+    #[cfg(not(target_os = "linux"))]
+    unsafe fn give_back_free_pages(_region: *mut Region) {
     }
 
     /// The scope of one region: while it lives, small blocks made on this thread are the
@@ -460,7 +618,7 @@ mod imp {
                 scanned: AtomicBool::new(false),
                 pending: AtomicUsize::new(1),
                 lock: AtomicUsize::new(0),
-                free: [null_mut(); CLASSES],
+                free: [NONE; CLASSES],
                 nonempty: 0,
                 cursor: 0,
                 end: 0,
@@ -490,6 +648,7 @@ mod imp {
             // SAFETY: the scope holds the region's last `pending` count until the end of this.
             unsafe {
                 (*region).sealed.store(true, Release);
+                give_back_free_pages(region);
                 let mut slot = (*region).head;
 
                 while slot != NONE {
@@ -522,6 +681,14 @@ mod imp {
         let _restore = Restore(CURRENT.with(|c| c.replace(null_mut())));
 
         f()
+    }
+
+    /// The address range reserved for chunks, `(0, 0)` before the first region.
+    pub fn reserved() -> (usize, usize) {
+        match BASE.load(Acquire) {
+            0 | FAILED => (0, 0),
+            base => (base, base + SPAN),
+        }
     }
 
     /// What the regions hold now.
@@ -594,10 +761,12 @@ mod imp {
                 if !(*region).sealed.load(Acquire) {
                     // Blocks of an open region are reused; a sealed region's wait for the chunk
                     // to empty.
-                    let (class, _) = class_of(layout.size());
-
                     lock(&(*region).lock);
-                    push(region, class, ptr.cast());
+
+                    if !(*region).sealed.load(Acquire) {
+                        give(region, ptr as usize, class_of(layout.size()).1);
+                    }
+
                     unlock(&(*region).lock);
                 }
             }

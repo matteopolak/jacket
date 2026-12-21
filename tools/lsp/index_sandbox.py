@@ -6,6 +6,9 @@ Example: python3 tools/lsp/index_sandbox.py --worker target/release/examples/lsp
 It prints the worker's counts: compiles started, allocations and bytes requested, live and resident
 bytes after indexing. With `--instructions` the worker runs under callgrind and the total of
 instructions it executed is added (the container's `perf stat` has no hardware counters).
+Valgrind does not map the vDSO that rustix finds through the kernel's auxv, so a worker can crash on
+its first page-size call, depending on its memory layout. Build it with
+`RUSTFLAGS="--cfg rustix_use_libc"` for `--instructions`, and the same way for both sides of a comparison.
 Counts only, never seconds. The project is untrusted: there is no fallback to running it unconfined.
 """
 from __future__ import annotations

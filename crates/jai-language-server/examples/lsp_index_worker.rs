@@ -17,6 +17,38 @@ use serde_json::json;
 static ALLOCATOR: CountingAllocator<RegionAlloc<LargeBlocksToOs>> =
     CountingAllocator(RegionAlloc(LargeBlocksToOs));
 
+/// The resident bytes inside the regions' reserved range (from `/proc/self/smaps`), 0 where
+/// there is none.
+fn region_resident() -> u64 {
+    let (from, to) = jai_language_server::region::reserved();
+    let Ok(text) = std::fs::read_to_string("/proc/self/smaps") else {
+        return 0;
+    };
+    let mut in_range = false;
+    let mut total = 0;
+
+    for line in text.lines() {
+        let start = line
+            .split_whitespace()
+            .next()
+            .and_then(|range| range.split_once('-'))
+            .and_then(|(start, _)| usize::from_str_radix(start, 16).ok());
+
+        if let Some(start) = start {
+            in_range = (from..to).contains(&start);
+        } else if in_range && let Some(rss) = line.strip_prefix("Rss:") {
+            total += rss
+                .trim()
+                .trim_end_matches(" kB")
+                .parse::<u64>()
+                .unwrap_or(0)
+                * 1024;
+        }
+    }
+
+    total
+}
+
 /// The resident bytes of the process (`/proc/self/statm`), 0 where there is none.
 fn resident() -> u64 {
     std::fs::read_to_string("/proc/self/statm")
@@ -107,7 +139,12 @@ fn run() {
     );
     let held = jai_language_server::region::stats();
 
-    println!("live bytes {}, resident bytes {}", live(), resident());
+    println!(
+        "live bytes {}, resident bytes {}, resident in regions {}",
+        live(),
+        resident(),
+        region_resident()
+    );
     println!(
         "regions {}, region blocks {}, region block bytes {}, region chunk bytes {}",
         held.regions, held.blocks, held.block_bytes, held.chunk_bytes
