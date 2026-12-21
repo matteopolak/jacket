@@ -85,10 +85,10 @@ impl Compiler {
                 continue;
             }
 
-            let frame = self.ed.enter(Owner::Sketch(id));
+            let frame = self.ide_enter(Owner::Sketch(id));
             let ok = self.ide_sketch(id);
 
-            self.ed.leave(frame);
+            self.ide_leave(frame);
 
             if !ok {
                 break;

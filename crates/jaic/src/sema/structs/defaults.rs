@@ -2,7 +2,7 @@
 use super::literals::{image_of, write_agg};
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
-use crate::ide::{Owner, Recorder};
+use crate::ide::Owner;
 use crate::ir::Ty;
 use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Operand};
@@ -26,10 +26,10 @@ impl Compiler {
         let TypeKind::Struct(s) = *self.ty.types.kind(ty) else {
             return self.default_image(ty, span);
         };
-        let frame = self.ed.enter(Owner::Layout(s));
+        let frame = self.ide_enter(Owner::Layout(s));
         let image = self.default_image(ty, span);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
         image
     }
 

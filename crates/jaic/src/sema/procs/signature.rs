@@ -284,13 +284,13 @@ impl Compiler {
         let scope = self.proc(proc).scope;
         // What the name resolves to is kept apart from the body that asked first, so that
         // another body asking finds it, and from the signature's own: no body asking leaves none.
-        let frame = self.ed.enter(Owner::Probe(proc));
+        let frame = self.ide_enter(Owner::Probe(proc));
         let resolved = match self.named_type(scope, name) {
             Some(named) => named,
             None => self.eval_type(scope, ty),
         };
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         match resolved {
             Ok(ty) => {
@@ -338,14 +338,14 @@ impl Compiler {
             return Ok(sig.clone());
         }
 
-        let frame = self.ed.enter(Owner::Signature(id));
+        let frame = self.ide_enter(Owner::Signature(id));
         let sig = self.make_signature(id, span);
 
         if let Err(error) = &sig {
             self.ed.failed(Owner::Signature(id), error);
         }
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
         sig
     }
 

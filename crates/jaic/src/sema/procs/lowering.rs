@@ -83,7 +83,7 @@ impl Compiler {
         let checking = crate::progress::enter(crate::progress::Phase::Checking);
 
         self.pr.lowering_depth += 1;
-        let frame = self.ed.enter(Owner::Body(id));
+        let frame = self.ide_enter(Owner::Body(id));
         let slot = self.body_slot(id);
         let log = matches!(slot, BodySlot::Missing(..));
 
@@ -103,7 +103,7 @@ impl Compiler {
             self.keep_body(id, result.is_ok(), key, epoch);
         }
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         if let Some(facts) = self.ed.facts_mut() {
             facts.forget_values(Owner::Body(id));
@@ -845,7 +845,7 @@ impl Compiler {
         // that first asked for it, which may be checked again (`ide_replace_body`).
         let lit = self.proc(id).lit.clone();
         let inst = self.pr.next_id(&lit);
-        let frame = self.ed.enter(Owner::Signature(inst));
+        let frame = self.ide_enter(Owner::Signature(inst));
 
         for (name, value, ty) in &bindings {
             // Declared at its `$T`, so go to definition from the body lands there.
@@ -887,7 +887,7 @@ impl Compiler {
             self.ide_note_poly_header(&header, &bound, parent);
         }
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         let p = self.proc(id);
         let (name, pspan, is_macro) = (p.name, p.span, p.is_macro);

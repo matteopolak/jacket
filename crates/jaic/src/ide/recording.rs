@@ -27,10 +27,10 @@ impl Compiler {
         directive: crate::ide::Directive,
         f: impl FnOnce(&mut Self) -> T,
     ) -> T {
-        let frame = self.ed.enter(Owner::Directive(directive));
+        let frame = self.ide_enter(Owner::Directive(directive));
         let out = f(self);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
         out
     }
 

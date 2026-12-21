@@ -12,7 +12,6 @@ mod text;
 use std::sync::Arc;
 
 pub use self::text::dedent;
-use crate::ide::Recorder;
 use crate::intern::Sym;
 use crate::sema::lower::Operand;
 use crate::sema::scope::EntityId;
@@ -397,10 +396,10 @@ impl Compiler {
             })
             .or_else(|| self.ide_header_containing(file, callee.span.start, callee.span.end))
             .unwrap_or(crate::ide::Owner::Top);
-        let frame = self.ed.enter(owner);
+        let frame = self.ide_enter(owner);
         let operand = self.check_expr_no_emit(scope, callee);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
         let operand = operand.ok()?;
         let parameters = match &operand {
             Operand::Callable {

@@ -18,10 +18,10 @@ impl Compiler {
     /// and independent statements (a body that fails does not stop the others, and
     /// a declaration another one depends on reports its own error once, at its own span).
     pub fn ide_check_all(&mut self) -> Vec<Diagnostic> {
-        let frame = self.ed.enter(Owner::Audit);
+        let frame = self.ide_enter(Owner::Audit);
         let errors = self.check_all_declarations();
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
         errors
     }
 
@@ -361,7 +361,7 @@ impl Compiler {
 
             // What the signature reads is the signature's: an edit of the library's declaration
             // makes it again.
-            let frame = self.ed.enter(Owner::Signature(id));
+            let frame = self.ide_enter(Owner::Signature(id));
 
             if let Ok(sig) = self.signature(id, span) {
                 for (param, sp) in header.params.iter().zip(&sig.params) {
@@ -385,7 +385,7 @@ impl Compiler {
                 });
             }
 
-            self.ed.leave(frame);
+            self.ide_leave(frame);
         }
     }
 

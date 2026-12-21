@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use crate::fxhash::HashSet;
-use crate::ide::Owner;
+use crate::ide::{Owner, Recorder};
 use crate::interp::note_watch::{NotePlace, NoteRead};
 use crate::sema::Compiler;
 use crate::source::{FileId, Span};
@@ -42,6 +42,21 @@ impl Compiler {
         if self.ed.is_live() || self.has_note_marks() {
             self.ct.interp.watch_notes();
         }
+    }
+
+    /// Makes `owner` the running unit (`Recorder::enter`). What compile-time code read so far
+    /// belongs to the unit that was running: code that has not finished (the generator of an
+    /// `#insert`) may be waiting for this unit to be checked, and would otherwise have its
+    /// reads recorded by whichever run ends first.
+    pub(crate) fn ide_enter(&mut self, owner: Owner) -> Owner {
+        self.ide_note_reads();
+        self.ed.enter(owner)
+    }
+
+    /// Leaves the unit `ide_enter` made the running one, in favor of `previous`.
+    pub(crate) fn ide_leave(&mut self, previous: Owner) {
+        self.ide_note_reads();
+        self.ed.leave(previous);
     }
 
     /// Record the reads the interpreter saw since the last call.

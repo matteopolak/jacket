@@ -14,7 +14,7 @@ Editor compiles, and `jaic` compiles that run the `unused_note` rule, record whi
    - a `memcmp` that found the bytes equal.
 
    The read keeps the interpreter's location and its callers' locations.
-4. **Record.** After each run, `Compiler::ide_note_reads` turns reads into `NoteReader`s in `IdeFacts::note_readers`. The site is the innermost location in a recorded file, so a read inside a library helper lands on the user's call.
+4. **Record.** After each run, and whenever the running unit changes (`Compiler::ide_enter` and `ide_leave`), `Compiler::ide_note_reads` turns reads into `NoteReader`s in `IdeFacts::note_readers`, under the unit that was running when the code read them. Code that is still going when a nested unit is checked (a generator waiting for the check of a procedure it calls) has what it read so far recorded before the nested unit starts. The site is the innermost location in a recorded file, so a read inside a library helper lands on the user's call.
 5. **Share.** The note is usually in a workspace compiler and the reading code in the one running the metaprogram. After a check, `jaic::ide::share_note_reads` gives every compiler of that check all the readers. `jailsp` calls it in `semantic/compile.rs` and `jailint` in `driver/lint_root.rs`. A file several programs load is linted by one of them, so each `jailint` root also returns the notes it saw read (`RootResult::read_notes`), and the driver drops `unused_note` findings that any root read.
 6. **Ask.** `ide_note_readers_at(file, offset)` lists the readers of the note at a position (`Analysis::definition` adds them). `ide_note_readers_in(file)` lists the note spans read in a file (the lint uses it).
 

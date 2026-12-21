@@ -1,6 +1,6 @@
 //! Tagged union members and polymorphic struct bindings.
 use super::views::View;
-use crate::ide::{Owner, Recorder};
+use crate::ide::Owner;
 use crate::sema::scope::EntityKind;
 use crate::sema::value::Aggregate;
 use crate::sema::{Compiler, PreludeType, Result, Span, Sym, TypeId, Value, ast, structs};
@@ -43,10 +43,10 @@ impl Compiler {
         };
         // The descriptor is made once, for whichever body asked first: what its tags record
         // (`u16,, a: s8;`) belongs to the union, not to that body.
-        let frame = self.ed.enter(Owner::Layout(s));
+        let frame = self.ide_enter(Owner::Layout(s));
         let bindings = self.tagged_union_bindings(&src, tag, &flat, &tag_members);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
         let bindings = bindings?;
 
         Ok((flat, bindings))

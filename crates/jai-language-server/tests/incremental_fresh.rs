@@ -863,3 +863,19 @@ fn declarations_added_written_over_and_renamed_leave_the_definitions() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `examples/seek`, seed 3: a declaration
+/// renamed leaves a definition naming the library code that read a note of the old name's struct.
+#[test]
+fn a_renamed_declaration_leaves_the_notes_it_read_with_the_definitions() {
+    let difference = replay_with(
+        "examples/seek/main.jai",
+        vec![step(Op::Change {
+            doc: 0,
+            edits: vec![edit((16, 0), (16, 3), "zz_0_0")],
+        })],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}

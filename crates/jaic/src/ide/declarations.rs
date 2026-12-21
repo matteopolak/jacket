@@ -22,7 +22,7 @@ use checks::plain_declaration;
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::{HashMap, HashSet};
-use crate::ide::{Owner, Recorder};
+use crate::ide::Owner;
 use crate::intern::Sym;
 use crate::sema::procs::BodyState;
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeId, ScopeKind};
@@ -559,7 +559,7 @@ impl Compiler {
             .ed
             .facts_mut()
             .map_or_else(Vec::new, |ide| ide.errors.take_all());
-        let frame = self.ed.enter(Owner::Audit);
+        let frame = self.ide_enter(Owner::Audit);
         let mut errors = Vec::new();
         let mut checked = Vec::new();
         let queued = self.pr.body_queue.len();
@@ -663,7 +663,7 @@ impl Compiler {
             }
         }
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         if let Some(ide) = self.ed.facts_mut() {
             errors.extend(ide.take_errors());

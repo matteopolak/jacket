@@ -12,7 +12,7 @@ use super::{
     Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, ir,
 };
 use crate::diagnostics::Code;
-use crate::ide::{Owner, Recorder};
+use crate::ide::Owner;
 use crate::ir::Ty;
 use crate::sema::SourceState;
 
@@ -185,10 +185,10 @@ impl Compiler {
         // What the block records is the procedure's, like its result (kept for the same run
         // once compile-time code no longer runs): the body that made the call may be checked
         // again (`ide_replace_body`), answered from that result without running the block.
-        let frame = self.ed.enter(Owner::Signature(proc));
+        let frame = self.ide_enter(Owner::Signature(proc));
         let results = self.run_modify_block(scope, block, names, &what, span);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
         let results = results?;
 
         for (name, value, ty) in results {

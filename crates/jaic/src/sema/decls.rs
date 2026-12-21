@@ -94,10 +94,10 @@ impl Compiler {
         let traps = self.ct.traps;
 
         self.epochs.resolving_depth += 1;
-        let frame = self.ed.enter(Owner::Entity(id));
+        let frame = self.ide_enter(Owner::Entity(id));
         let result = self.resolve_entity_inner(id);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         // A declaration of a file or a module is the one that owns its error; a local of a body
         // is part of the body.

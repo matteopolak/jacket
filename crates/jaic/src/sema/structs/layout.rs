@@ -137,12 +137,12 @@ impl Compiler {
         }
 
         self.ty.types.struct_info_mut(s).layout = LayoutState::InProgress;
-        let frame = self.ed.enter(Owner::Layout(s));
+        let frame = self.ide_enter(Owner::Layout(s));
 
         crate::stats::STRUCT_LAYOUTS.bump();
         let result = self.layout_struct_inner(s);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
 
         if let Err(error) = &result {
             crate::stats::STRUCT_LAYOUT_FAILURES.bump();
@@ -191,10 +191,10 @@ impl Compiler {
         };
 
         self.ty.members_collecting.insert(s);
-        let frame = self.ed.enter(Owner::Layout(s));
+        let frame = self.ide_enter(Owner::Layout(s));
         let items = self.struct_field_items(&src);
 
-        self.ed.leave(frame);
+        self.ide_leave(frame);
         self.ty.members_collecting.remove(&s);
         let items = items?;
         let members = Arc::new(StructMembers::of(&items));
