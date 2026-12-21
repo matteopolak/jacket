@@ -23,7 +23,8 @@ from bench.stats import Stat
 
 DEFAULTS = Defaults(repeat=5, warmup=1, threshold=0.20, min_seconds=0.005, timeout=60)
 # Probes that change the program's declarations: they also report whether the server compiled again.
-WORK_PROBES = ('did_change_paste', 'did_change_delete', 'did_change_two_files', 'did_change_large')
+WORK_PROBES = ('did_change_paste', 'did_change_delete', 'did_change_unresolved',
+               'did_change_two_files', 'did_change_large')
 LONG_SESSION_EDITS = 100
 LONG_SESSION_SECONDS = 30
 
@@ -97,6 +98,7 @@ class SessionRunner:
         before = self.client.sample()
         work_before = self.server_work() if name in WORK_PROBES else None
         empty_before = self.session.empty_answers
+        self.session.measured = None
         try:
             samples = action()
         except Unsupported as error:
@@ -122,6 +124,8 @@ class SessionRunner:
         if work_before is not None and (work_after := self.server_work()) is not None:
             for key in ('compiles', 'declarations'):
                 outcome.extra[f'server_{key}'] = work_after[key] - work_before[key]
+        # A probe that names the edits it measures reports those, not the setup around them.
+        outcome.extra.update(self.session.measured or {})
         if after:
             outcome.rss_mib = after['rss_mib']
         self.outcomes[name] = outcome

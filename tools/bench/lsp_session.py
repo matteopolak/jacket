@@ -51,6 +51,9 @@ class Session:
         self.versions: dict[str, int] = {}  # the other open documents the probes change
         self.server_capabilities: dict = {}
         self.last_token_result: str | None = None
+        # What a probe measured over the edits it names (`measure_edits`), in place of the whole probe.
+        self.measured: dict | None = None
+        self.window: tuple[dict, dict] | None = None
         self.empty_answers = 0  # answers that were null or empty: a fast one may be an answer to nothing
 
     # ---------------------------------------------------------------------------- requests
@@ -104,6 +107,47 @@ class Session:
         """Send `edits` and wait for their diagnostics, so nothing from them is pending in the next
         timed window."""
         self.timed_edit(edits)
+
+    def settle(self, limit: float = 20.0) -> None:
+        """Wait until the server has stopped executing instructions: a compile or lints that an edit started on a
+        worker after its diagnostics were published."""
+        deadline = time.perf_counter() + limit
+        last = None
+        while time.perf_counter() < deadline:
+            reading = self.client.sample()
+            if reading is None or 'instructions' not in reading:
+                return
+            if last is not None and reading['instructions'] - last < 2_000_000:
+                return
+            last = reading['instructions']
+            time.sleep(0.5)
+
+    def work(self) -> dict | None:
+        """The server's counts of compiles and declarations replaced in place (`jai/stats`)."""
+        try:
+            _, stats = self.request('jai/stats')
+        except (ProbeFailed, Unsupported, Timeout):
+            return None
+        if not isinstance(stats, dict) or 'compiles' not in stats:
+            return None
+        return {'compiles': stats['compiles'], 'declarations': stats.get('declarations', 0)}
+
+    def measure_edits(self, edits):
+        """Run `edits() -> samples` and report the instructions and work of those edits only, not of the
+        setup the probe made around them: the probe's numbers are over the edits it names."""
+        self.settle()
+        before, work_before = self.client.sample(), self.work()
+        samples = edits()
+        self.settle()
+        after, work_after = self.client.sample(), self.work()
+        measured: dict = {}
+        if before and after and samples and 'instructions' in before and 'instructions' in after:
+            measured['instructions'] = (after['instructions'] - before['instructions']) / len(samples)
+        if work_before and work_after:
+            for key in ('compiles', 'declarations'):
+                measured[f'server_{key}'] = work_after[key] - work_before[key]
+        self.measured = measured
+        return samples
 
     def open(self, path: Path, text: str) -> float:
         return self.client.notify('textDocument/didOpen', {'textDocument': {
@@ -196,6 +240,23 @@ def delete_and_undo(session: Session) -> list[float]:
     text = '\n'.join(lines[first:last + 1]) + '\n'
     return [session.timed_edit([replace_edit(first, 0, last + 1, 0, '')]),
             session.timed_edit([replace_edit(first, 0, first, 0, text)])]
+
+
+def unresolved_signature(session: Session) -> list[float]:
+    """A procedure whose parameter type is not declared yet is appended, then the type is: the edit that makes the
+    signature resolve is the one measured. Both are taken out again."""
+    lines = session.document.lines
+    end = (len(lines) - 1, len(lines[-1]))
+    procedure = '\nbench_unresolved :: (a: BenchMissing) -> int { return 1; }\n'
+    add, remove = append_edits(session, procedure)
+    session.apply(add)
+    at = end[0] + procedure.count('\n')
+    declare = [replace_edit(at, 0, at, 0, 'BenchMissing :: s64;\n')]
+    take_out = [replace_edit(at, 0, at + 1, 0, '')]
+    samples = session.measure_edits(lambda: [session.timed_edit(declare)])
+    session.apply(take_out)
+    session.apply(remove)
+    return samples
 
 
 def two_files(session: Session) -> list[float]:
@@ -344,6 +405,7 @@ PROBES = [
     Probe('did_change_keystroke', 'one typed character, until diagnostics', keystroke),
     Probe('did_change_paste', 'paste a whole procedure, until diagnostics', paste),
     Probe('did_change_delete', 'take a procedure out and type it back, until diagnostics', delete_and_undo),
+    Probe('did_change_unresolved', 'declare the type a procedure with an unresolved signature names', unresolved_signature),
     Probe('did_change_two_files', 'paste a procedure into each of two open files and take both out', two_files),
     Probe('did_change_large', 'paste a fifth of the file, until diagnostics', large_edit),
     Probe('completion_member', 'completion after `.`', completion_member, 'completionProvider'),

@@ -2,7 +2,7 @@
 //! declaration it takes out is used: the bodies that name it are checked again, nothing else is.
 //! Every answer matches a session opened on the same text.
 use jai_language_server::{DiagnosticCode, DocumentUri, Session, Stage, TextChange};
-use test_support::lsp::{open_file, project};
+use test_support::lsp::{open_file, position, project};
 
 fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
     s.change(
@@ -131,6 +131,79 @@ fn a_declaration_a_procedure_with_a_bad_signature_names_is_replaced_in_place() {
     assert_eq!(
         check_errors(&s, &uri),
         fresh_errors("bad-signature-declared", &declared)
+    );
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
+    );
+    assert_eq!(s.compile_work().fallbacks.total(), 0);
+}
+
+/// What hover and definition say at the start of every word of `text`.
+fn answers(s: &Session, uri: &DocumentUri, text: &str) -> Vec<String> {
+    let word = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let bytes = text.as_bytes();
+
+    (0..bytes.len())
+        .filter(|&i| word(bytes[i]) && (i == 0 || !word(bytes[i - 1])))
+        .map(|i| {
+            let at = position(text, i);
+            let hover = s.hover(uri, at).unwrap().map(|h| h.contents.value);
+            let defs: Vec<_> = s
+                .definition(uri, at)
+                .unwrap()
+                .into_iter()
+                .map(|l| format!("{}:{}", l.range.start.line, l.range.start.character))
+                .collect();
+
+            format!("{at:?}: {hover:?} {defs:?}")
+        })
+        .collect()
+}
+
+fn fresh_answers(name: &str, text: &str) -> Vec<String> {
+    let dir = project(name, &[("main.jai", text)]);
+    let (s, uri, _) = open_file(&dir, "main.jai");
+
+    let _ = check_errors(&s, &uri);
+
+    answers(&s, &uri, text)
+}
+
+#[test]
+fn a_procedure_whose_signature_resolves_once_its_type_is_declared_answers_as_in_a_fresh_session() {
+    let (mut s, uri, text, compiled) =
+        opened("bad-signature-answers", BAD_SIGNATURE, "a * 2", "a * 3");
+
+    // The type the signature lacked is declared, then replaced by another that the body still
+    // accepts, then by one it does not.
+    let steps = [
+        format!("{text}Missing :: s32;\n"),
+        format!("{text}Missing :: s64;\n"),
+        format!("{text}Missing :: float;\n"),
+        format!("{text}Missing :: s32;\n"),
+    ];
+
+    for (n, step) in steps.iter().enumerate() {
+        replace(&mut s, &uri, 3 + n as i32, step);
+
+        let fresh = fresh_errors(&format!("bad-signature-answers-{n}"), step);
+
+        assert_eq!(check_errors(&s, &uri), fresh, "step {n}");
+        assert_eq!(
+            answers(&s, &uri, step),
+            fresh_answers(&format!("bad-signature-answers-hover-{n}"), step),
+            "step {n}"
+        );
+    }
+
+    assert_eq!(
+        s.compile_counts().0,
+        compiled,
+        "{:?}",
+        s.compile_work().fallbacks
     );
 }
 

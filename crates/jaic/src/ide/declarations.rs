@@ -99,12 +99,9 @@ pub enum DeclarationRefused {
     /// only they used and nothing else reaches: a check of the whole program would not check it.
     /// The compile has changed.
     DropsUse,
-    /// A procedure of a file the editor checks whole has a signature that did not resolve, so its
-    /// body was not checked, and its header names one of the names the edit changes or makes
-    /// again: what an edit in place leaves of such a procedure (its hover, the colors of its
-    /// body) is not what a check of the whole program leaves. The compile may have changed. A
-    /// body that failed partway is not a reason: the edit checks it again when it names such a
-    /// name.
+    /// A procedure of a file the editor checks whole has a signature that did not resolve, and
+    /// its header names a name the edit changes, but the declaration that made it cannot be made
+    /// again (it is not written in a file of the compile). The compile may have changed.
     FailedBodies,
     /// The declaration that comes runs compile-time code or loads source: a fresh check of the
     /// program is the one that does that.
@@ -228,13 +225,12 @@ impl Compiler {
             }
         }
 
-        // A body in a file the editor checks whole that failed partway, or whose signature
-        // failed so that it was not checked at all: the names it would have looked up after the
-        // failure are not recorded. It is read as text: one that names a name the edit touches,
-        // other than by a lookup it made before it failed, is checked again with the bodies that
-        // looked the name up. A procedure whose signature failed is checked again as a whole
-        // program when its header names one: what an edit in place leaves of a signature that
-        // does not resolve is not what a check of the program leaves.
+        // A body in a file the editor checks whole that failed partway: the names it would have
+        // looked up after the failure are not recorded. It is read as text: one that names a name
+        // the edit touches, other than by a lookup it made before it failed, is checked again
+        // with the bodies that looked the name up. A procedure whose signature failed looked
+        // nothing up: one whose header names a name the edit touches is made again from its
+        // declaration, below.
         let (changed_names, all_names) = self.ide_names_touched(edits);
 
         self.ide_failed_sync();
@@ -242,12 +238,8 @@ impl Compiler {
         let mut failed_bodies: Vec<ProcId> = Vec::new();
 
         for id in self.ide_failed_mentioning(&all_names) {
-            if self.ide_failed_partway(id) {
-                if self.ide_failed_names_beyond(id, &changed_names) {
-                    failed_bodies.push(id);
-                }
-            } else if self.ide_failed_names_beyond(id, &all_names) {
-                return Err(DeclarationRefused::FailedBodies);
+            if self.ide_failed_partway(id) && self.ide_failed_names_beyond(id, &changed_names) {
+                failed_bodies.push(id);
             }
         }
 
@@ -407,22 +399,27 @@ impl Compiler {
                 }
             }
 
+            // A procedure whose signature did not resolve looked nothing up: the names its
+            // header holds are all that can change what the signature says.
+            for (redo, name) in
+                self.ide_failed_signature_redos(&fresh, &mut proc_of, &mut redone)?
+            {
+                redone_names.push(name);
+                edits.push(redo);
+                redeclared += 1;
+            }
+
             self.ide_ask_again(&asked);
         }
 
-        // What was made again may be named in a body that failed: one that failed partway is
-        // checked again, as above; one whose signature failed is not looked at by name.
+        // What was made again may be named in a body that failed partway: it is checked again,
+        // as above. (A procedure whose signature failed was made again with the names it holds.)
         for id in self.ide_failed_mentioning(&redone_names) {
-            if self.ide_gone(id) {
-                continue;
-            }
-
-            if self.ide_failed_partway(id) {
-                if self.ide_failed_names_beyond(id, &redone_names) {
-                    failed_bodies.push(id);
-                }
-            } else if self.ide_failed_names_beyond(id, &redone_names) {
-                return Err(DeclarationRefused::FailedBodies);
+            if !self.ide_gone(id)
+                && self.ide_failed_partway(id)
+                && self.ide_failed_names_beyond(id, &redone_names)
+            {
+                failed_bodies.push(id);
             }
         }
 

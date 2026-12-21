@@ -466,6 +466,57 @@ impl Compiler {
         }
     }
 
+    /// The edits that make again, from their declarations, the procedures whose signature did not
+    /// resolve and whose header names one of the `touched` names, with the names they declare: what is made
+    /// again resolves the signature now, or not. `proc_of` is the entity that made each
+    /// procedure, made when first wanted.
+    pub(super) fn ide_failed_signature_redos(
+        &self,
+        touched: &[(crate::sema::ScopeId, crate::intern::Sym)],
+        proc_of: &mut Option<crate::fxhash::HashMap<ProcId, EntityId>>,
+        redone: &mut HashSet<Span>,
+    ) -> Result<Vec<(DeclarationEdit, String)>, DeclarationRefused> {
+        let names: Vec<String> = touched
+            .iter()
+            .map(|(_, name)| name.as_str().to_string())
+            .collect();
+        let names = &names[..];
+        let mut redos = Vec::new();
+
+        for id in self.ide_failed_mentioning(names) {
+            if self.ide_gone(id)
+                || self.ide_failed_partway(id)
+                || !self.ide_failed_names_beyond(id, names)
+            {
+                continue;
+            }
+
+            let made = proc_of
+                .get_or_insert_with(|| self.ide_procs_made())
+                .get(&id)
+                .copied();
+            let Some(entity) = made else {
+                return Err(DeclarationRefused::FailedBodies);
+            };
+
+            if let EntityKind::Decl {
+                decl, ..
+            } = &self.entity(entity).kind
+                && redone.contains(&decl.span)
+            {
+                continue;
+            }
+
+            let Some(redo) = self.ide_redo_edit(entity, redone) else {
+                return Err(DeclarationRefused::FailedBodies);
+            };
+
+            redos.push((redo, self.entity(entity).name.as_str().to_string()));
+        }
+
+        Ok(redos)
+    }
+
     /// Whether the failed body `id` (see `ide_failed_sync`) names one of `names`, other than by
     /// a lookup it made before it failed: the edit finds those lookups, and not the rest. A body
     /// whose signature failed looked nothing up.
