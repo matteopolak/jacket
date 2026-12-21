@@ -706,6 +706,11 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "doc",
+        "spec",
+        "A spec: a contents file like a book's, with its own header link and sidebar; its Jai blocks are not editors.",
+    ),
+    (
+        "doc",
         "files",
         "Files published as they are at the site root under their own names.",
     ),
@@ -858,5 +863,15 @@ const DOCS: &[(&str, &str, &str)] = &[
         "doc.book",
         "name",
         "The header link, sidebar heading and folder of the book. Default `Learn`.",
+    ),
+    (
+        "doc.spec",
+        "file",
+        "The contents file: its `##` headings are parts and its links to Markdown files the pages, in order.",
+    ),
+    (
+        "doc.spec",
+        "name",
+        "The header link, sidebar heading and folder of the spec. Default `Spec`.",
     ),
 ];

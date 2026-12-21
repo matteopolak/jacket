@@ -1,6 +1,7 @@
 //! Markdown to HTML for doc comments and the guide pages. Code blocks are not rendered here:
 //! they come back as segments, so a page can turn a ```` ```jai ```` block into an example with
 //! its own buttons.
+use jaic::fxhash::HashMap;
 use pulldown_cmark::{
     BlockQuoteKind, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd,
 };
@@ -109,6 +110,20 @@ pub(super) fn slug(text: &str) -> String {
             _ => None,
         })
         .collect()
+}
+
+/// `id` made unique among the ids already given out in `seen`, as GitHub does: a repeated
+/// heading gets `-1`, `-2` and so on after the first.
+pub(super) fn unique_id(seen: &mut HashMap<String, usize>, id: String) -> String {
+    let count = seen.entry(id.clone()).or_insert(0);
+    let unique = if *count == 0 {
+        id
+    } else {
+        format!("{id}-{count}")
+    };
+
+    *count += 1;
+    unique
 }
 
 fn flush(buf: &mut Vec<Event<'_>>, out: &mut Vec<Segment>) {
@@ -221,6 +236,7 @@ pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
     let mut out = Vec::new();
     let mut buf: Vec<Event<'_>> = Vec::new();
     let mut kept_links: Vec<bool> = Vec::new();
+    let mut heading_ids = HashMap::default();
     // `<kbd>` elements open in the current paragraph, heading, cell or item.
     let mut open_keys = 0usize;
     // How many tags are open: a block ends when this is back to 0.
@@ -344,7 +360,9 @@ pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
 
                 buf.push(Event::Start(Tag::Heading {
                     level: level(settings.heading_shift, base),
-                    id: settings.heading_ids.then(|| slug(&text).into()),
+                    id: settings
+                        .heading_ids
+                        .then(|| unique_id(&mut heading_ids, slug(&text)).into()),
                     classes,
                     attrs,
                 }));
@@ -371,6 +389,32 @@ pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_repeated_heading_gets_a_numbered_id_as_on_github() {
+        let link = |dest: &str| Some(dest.to_owned());
+        let html: String = segments(
+            "## Forms\n\n## Other\n\n## Forms\n\n## Forms\n",
+            &Settings {
+                heading_shift: 0,
+                heading_ids: true,
+                link: &link,
+            },
+        )
+        .into_iter()
+        .filter_map(|s| match s {
+            Segment::Html(h) => Some(h),
+            Segment::Code {
+                ..
+            } => None,
+        })
+        .collect();
+
+        assert!(html.contains("id=\"forms\""), "{html}");
+        assert!(html.contains("id=\"forms-1\""), "{html}");
+        assert!(html.contains("id=\"forms-2\""), "{html}");
+        assert_eq!(html.matches("id=\"other\"").count(), 1, "{html}");
+    }
 
     fn render(md: &str) -> Vec<Segment> {
         let link = |dest: &str| {

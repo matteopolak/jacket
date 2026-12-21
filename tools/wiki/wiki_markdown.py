@@ -2,48 +2,19 @@
 
 import posixpath
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
+
+from toolkit.specdoc.markdown import HEADING, OPEN_FENCE, anchor, fenced_lines, first_paragraph, first_sentence, map_prose, plain
+
+__all__ = ["anchor", "first_paragraph", "first_sentence", "fenced_lines", "map_prose", "plain"]
 
 REPO_URL = "https://github.com/matteopolak/jacket"
 RAW_URL = "https://raw.githubusercontent.com/matteopolak/jacket/main"
 
-OPEN_FENCE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
-HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
-CODE_SPAN = re.compile(r"(`+)(?:.+?)(?<!`)\1(?!`)")
 LINK = re.compile(r"(?P<bang>!?)\[(?P<text>[^\]]*)\]\((?P<url><[^>]*>|[^)\s]*)(?P<title>\s+\"[^\"]*\")?\)")
 SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 CAPTIONS = {"example": "Example", "fixed": "Fixed", "before": "Before", "after": "After"}
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
-
-
-def fenced_lines(text: str) -> Iterator[tuple[str, bool]]:
-    """Each line of `text` without its line break, and whether it is part of a fenced code block (the fences included)."""
-    fence = None
-    for line in text.split("\n"):
-        if fence is not None:
-            yield line, True
-            stripped = line.strip()
-            if stripped.startswith(fence[0] * len(fence)) and not stripped.strip(fence[0]):
-                fence = None
-            continue
-        opened = OPEN_FENCE.match(line)
-        if opened:
-            fence = opened.group(2)
-            yield line, True
-        else:
-            yield line, False
-
-
-def map_prose(line: str, change: Callable[[str], str]) -> str:
-    """`change(line)` with every inline code span set aside, so `change` never sees one."""
-    spans: list[str] = []
-
-    def hide(match: re.Match[str]) -> str:
-        spans.append(match.group(0))
-        return f"\x00{len(spans) - 1}\x00"
-
-    out = change(CODE_SPAN.sub(hide, line))
-    return re.sub(r"\x00(\d+)\x00", lambda m: spans[int(m.group(1))], out)
 
 
 def title_of(text: str) -> str:
@@ -52,12 +23,6 @@ def title_of(text: str) -> str:
         if not code and line.startswith("# "):
             return line[2:].strip()
     raise ValueError("no `# ` title")
-
-
-def plain(heading: str) -> str:
-    """A heading without its Markdown: no backticks, and a link is its text."""
-    heading = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
-    return heading.replace("`", "").strip()
 
 
 def page_name(*parts: str) -> str:
@@ -99,11 +64,6 @@ def drop_sections(text: str, headings: set[str]) -> str:
     return "\n".join(out)
 
 
-def anchor(heading: str) -> str:
-    """The `#fragment` GitHub gives a heading: lower case, punctuation dropped, spaces as dashes."""
-    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
-
-
 def split_sections(text: str) -> tuple[str, list[tuple[str, str]]]:
     """The text before the first `## ` heading, and each `## ` section after it as (heading, body without it)."""
     head: list[str] = []
@@ -125,32 +85,6 @@ def demote_headings(text: str, by: int) -> str:
             line = "#" * max(1, min(6, len(match.group(1)) + by)) + " " + match.group(2)
         out.append(line)
     return "\n".join(out)
-
-
-def first_paragraph(text: str) -> str:
-    """The first paragraph after the title, on one line: prose only, no heading, list, table, quote or fence."""
-    lines: list[str] = []
-    for line, code in fenced_lines(text):
-        if code or line.startswith(("#", ">", "|", "- ", "* ", "<")):
-            if lines:
-                break
-            continue
-        if not line.strip():
-            if lines:
-                break
-            continue
-        lines.append(line.strip())
-    return " ".join(lines)
-
-
-def first_sentence(paragraph: str, limit: int = 200) -> str:
-    """The first sentence of `paragraph`, cut at a word (with `...`) when it is longer than `limit`."""
-    paragraph = " ".join(paragraph.split())
-    match = re.search(r"(?<![A-Za-z]\.[a-z])(?<!e\.g)(?<!i\.e)(?<!vs)[.!?](?=\s+[A-Z`\[(]|$)", paragraph)
-    sentence = paragraph[: match.end()] if match else paragraph
-    if len(sentence) > limit:
-        sentence = sentence[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "..."
-    return sentence
 
 
 def retarget(

@@ -621,6 +621,7 @@ jobs:
           cargo build --locked -p jacket -p jaic-cli -p jailint
           test -x target/jaifmt
           cp target/jaifmt target/debug/jaifmt
+          python3 tools/spec/build.py --out target/spec
           target/debug/jacket doc --check
       - name: Native Linux File_Watcher ownership and notifications
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && runner.os == 'Linux' && contains(matrix.parts, ',jai,') }}

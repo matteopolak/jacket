@@ -1,0 +1,238 @@
+# How the pages of docs/language are grouped and indexed for the docs site and the wiki (docs/maintainers/tools/spec-pages.md).
+#
+# A group is a part of the contents page, in order; every page is in exactly one. An index entry says where its term
+# is defined: `page` (the first section that mentions it) or `page#Heading` (the heading as written). The summary
+# shown is the first sentence of that section, so nothing here is prose. `python3 tools/spec/build.py --check`
+# fails when a page is in no group, when an entry points at a section that never mentions its term, and when a page
+# uses a keyword or directive that has no entry.
+
+# Every word the language reserves. A page that writes one as inline code needs an entry under [keywords].
+reserved = [
+    "if", "ifx", "else", "then", "case", "switch", "for", "while", "break", "continue", "return", "remove", "goto", "defer",
+    "using", "cast", "xx", "inline", "no_inline", "push_context", "struct", "union", "enum", "enum_flags", "operator",
+    "new", "delete", "size_of", "type_of", "is_constant", "code_of", "initializer_of", "assert", "true", "false", "null",
+    "or_else", "or_return", "or_continue", "or_break", "it", "it_index", "context",
+]
+
+# Names that start with `#` in the pages but are not directives.
+not-directives = []
+
+[[group]]
+title = "Basic concepts"
+pages = ["lexical", "declarations", "constants", "initialization", "scopes", "scope-export", "using", "errors"]
+
+[[group]]
+title = "Types"
+pages = ["types", "pointers", "arrays", "strings", "enums", "unions", "casts", "type-inference", "type-info"]
+
+[[group]]
+title = "Structs"
+pages = ["structs", "struct-members", "struct-initialization", "struct-layout", "constructors"]
+
+[[group]]
+title = "Expressions and operators"
+pages = ["operators", "comparison", "bit-operators", "operator-overloading", "or-operators"]
+
+[[group]]
+title = "Statements and control flow"
+pages = ["control-flow", "for-loops", "for-expansion", "defer"]
+
+[[group]]
+title = "Procedures"
+pages = [
+    "procedures", "procedure-declarations", "procedure-calls", "procedure-types", "arguments", "default-arguments",
+    "varargs", "returns", "lambdas", "inlining", "overloading", "entry-point",
+]
+
+[[group]]
+title = "Context and memory"
+pages = ["context", "allocators"]
+
+[[group]]
+title = "Polymorphism"
+pages = [
+    "polymorphism", "polymorphic-types", "polymorphic-parameters", "polymorphic-functions", "polymorphic-structs",
+    "polymorph-solving", "modify", "baking",
+]
+
+[[group]]
+title = "Macros and code"
+pages = ["macros", "macro-calls", "macro-scope", "scope-values", "backticks", "code-values", "syntax-trees"]
+
+[[group]]
+title = "Compile-time execution and metaprogramming"
+pages = [
+    "compile-time-execution", "compile-time-procedures", "directives", "directives-run", "directives-insert", "static-if",
+    "metaprogram", "compilation-model", "compiler-interface", "plugins", "messages", "workspaces",
+]
+
+[[group]]
+title = "Modules and building"
+pages = ["imports", "build-system", "targets", "linking"]
+
+[[group]]
+title = "Foreign code and low-level"
+pages = ["foreign", "intrinsics"]
+
+# Where each keyword is defined.
+[keywords]
+if = "control-flow#if statements"
+ifx = "control-flow#ifx"
+else = "control-flow#if statements"
+then = "control-flow#if statements"
+case = "control-flow#switch"
+switch = "control-flow#switch"
+for = "for-loops#Loop form"
+while = "control-flow#while loops"
+break = "control-flow#break and continue"
+continue = "control-flow#break and continue"
+return = "returns#Return statements"
+remove = "for-expansion#Loop controls"
+goto = "control-flow#goto"
+defer = "defer#Syntax"
+using = "using#Statements"
+cast = "casts#Cast syntax"
+xx = "casts#Auto cast"
+inline = "inlining#Declaration"
+push_context = "context#Pushing a context"
+struct = "structs#Declaration"
+union = "unions#Declaration"
+enum = "enums#Form and members"
+enum_flags = "enums#Flag declaration"
+operator = "operator-overloading#Declaring an overload"
+new = "allocators"
+size_of = "types#size_of"
+type_of = "type-info#The type_of operator"
+is_constant = "constants#is_constant"
+code_of = "code-values#Compile-time access"
+initializer_of = "initialization#Initializers"
+assert = "control-flow#assert"
+true = "types#Booleans"
+false = "types#Booleans"
+null = "pointers#Null"
+or_else = "or-operators#or_else"
+or_return = "or-operators#or_return"
+it = "for-loops#Names and direction"
+it_index = "for-expansion#Named iteration variables"
+context = "context#The context keyword"
+
+# Where each compiler directive is defined.
+[directives]
+"#add_context" = "context#Adding members with #add_context"
+"#align" = "directives#Alignment"
+"#as" = "directives#Overlays and #as members"
+"#asm" = "intrinsics#Blocks"
+"#assert" = "directives#Assertions"
+"#bake" = "baking#Compile-time behaviour"
+"#bake_arguments" = "baking#Argument baking"
+"#bake_constants" = "baking#Baking structs"
+"#body_text" = "directives-insert##body_text"
+"#bytes" = "directives#Literal and byte directives"
+"#c_call" = "foreign#Calling convention"
+"#caller_location" = "procedures#Caller location"
+"#char" = "lexical#Character literals"
+"#code" = "code-values#Code directive"
+"#compile_time" = "directives#Compile-time checks"
+"#compiler" = "metaprogram#Compiler directive"
+"#complete" = "directives#Enum completeness"
+"#constructor" = "directives#Constructors and destructors"
+"#context" = "context"
+"#destructor" = "directives#Constructors and destructors"
+"#expand" = "macros#Declaration"
+"#file_scope" = "scopes#File scope"
+"#foreign" = "foreign#Declaring foreign procedures"
+"#foreign_library" = "foreign#Library directives"
+"#foreign_system_library" = "foreign#Library directives"
+"#if" = "static-if#Syntax"
+"#ifx" = "returns#Checking"
+"#import" = "imports#Import directive"
+"#initializer_of" = "initialization#Initializers"
+"#insert" = "directives-insert##insert"
+"#insert_internal" = "directives-insert#Macros"
+"#intrinsic" = "intrinsics#Declaration"
+"#library" = "foreign#Library directives"
+"#load" = "imports#Load directive"
+"#modify" = "modify"
+"#module_parameters" = "arguments#Program parameters"
+"#must" = "returns##must"
+"#no_abc" = "arrays#Bounds checking"
+"#no_context" = "metaprogram#Compiler directive"
+"#no_link" = "linking#Linking"
+"#overlay" = "directives#Overlays and #as members"
+"#place" = "struct-layout#Placement"
+"#procedure_of_call" = "procedure-calls#The #procedure_of_call directive"
+"#program_export" = "directives#Export and visibility"
+"#run" = "directives-run#Form"
+"#run_and_insert" = "directives-run##run_and_insert"
+"#scope" = "scopes#File scope"
+"#scope_bind" = "scope-values#Scope directives"
+"#scope_caller" = "scope-values#Caller scope"
+"#scope_current" = "scope-values#Scope directives in code nodes"
+"#scope_export" = "imports#Scope directives"
+"#scope_file" = "imports#Scope directives"
+"#scope_ident" = "scope-values#Scope directives"
+"#scope_make" = "scope-values#Scope directives"
+"#scope_module" = "imports#Scope directives"
+"#scope_parent" = "scope-values#Scope directives"
+"#string" = "directives-insert#Here strings"
+"#symmetric" = "operators#Operator overloading"
+"#system_library" = "foreign#Library directives"
+"#this" = "procedure-declarations#Header restrictions"
+"#type" = "procedure-declarations#Declaration syntax"
+"#type_info" = "errors#Compile-time errors and warnings"
+"#type_info_no_size_complaint" = "type-info#Size and diagnostics"
+"#type_info_none" = "type-info#Size and diagnostics"
+"#type_info_procedures_are_void_pointers" = "procedure-types#Void-pointer procedure entries"
+
+# Operators, in groups, with where each is defined.
+[operators.Arithmetic]
+"+" = "operators#Arithmetic"
+"-" = "operators#Arithmetic"
+"*" = "operators#Arithmetic"
+"/" = "casts#Precedence"
+"%" = "casts#Precedence"
+
+[operators.Comparison]
+"==" = "comparison#Mixed-type comparison"
+"!=" = "comparison#Strings"
+
+[operators.Logical]
+"&&" = "operator-overloading#Evaluation"
+"||" = "static-if#Conditions"
+"!" = "operators#Boolean and logical operators"
+
+[operators.Bitwise]
+"&" = "operators#Precedence and associativity"
+"|" = "enums#Flag declaration"
+"^" = "casts#Precedence"
+"~" = "strings#Relative-pointer strings"
+"<<" = "bit-operators#Shift and rotate operators"
+">>" = "bit-operators#Shift and rotate operators"
+"<<<" = "bit-operators#Shift and rotate operators"
+">>>" = "bit-operators#Shift and rotate operators"
+
+[operators.Assignment]
+"=" = "declarations"
+"+=" = "comparison#Assignment operators"
+"-=" = "for-expansion#Loop controls"
+"||=" = "operators#Assignment operators"
+"<<=" = "comparison#Statement form"
+
+[operators."Pointers, members and subscripts"]
+".*" = "operators#Addresses and pointers"
+"." = "operators#Precedence and associativity"
+"[]" = "arrays#Subscripting"
+"[..]" = "arrays#Dynamically sized and unsized arrays"
+".." = "for-loops#Range form"
+"=>" = "lambdas#Quick lambdas"
+
+# Symbols that are not operators.
+[symbols]
+"$" = "polymorphic-types"
+"$$" = "polymorphic-parameters#Compile-time parameters"
+"::" = "constants"
+":=" = "declarations"
+"->" = "procedure-declarations"
+"---" = "initialization#Uninitialized declarations"
+"@" = "directives#Syntax"
+"?" = "intrinsics#Operand sizes"

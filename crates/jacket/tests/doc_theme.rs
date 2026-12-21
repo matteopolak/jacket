@@ -675,4 +675,88 @@ mod doc {
             "{stderr}"
         );
     }
+
+    #[test]
+    fn a_spec_has_a_header_link_after_the_book_a_folded_sidebar_and_plain_code() {
+        let _serial = RUN
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some((jacket, _)) = tools() else {
+            return;
+        };
+        let temp = TempDir::new("doc-spec");
+
+        temp.write("jacket.toml", "[doc]\npath='lib'\nname='Tiny'\n[doc.book]\nfile='book/README.md'\n[doc.spec]\nfile='spec/README.md'\n");
+        temp.write(
+            "book/README.md",
+            "# The book\n\n## First steps\n\n1. [Hello](hello.md): a program.\n",
+        );
+        temp.write("book/hello.md", "# Hello\n\nText.\n");
+        temp.write(
+            "spec/README.md",
+            "# Spec\n\nThe rules.\n\n## Basics\n\n- [Defer](defer.md): The `defer` statement.\n\n## Types\n\n- [Pointers](pointers.md): Pointers.\n",
+        );
+        temp.write(
+            "spec/defer.md",
+            "# defer\n\nA statement.[\\[1\\]](#ref-1)\n\n## Forms\n\n```jai\ndefer x = 1;\n```\n\n```jai editor\n#import \"Basic\";\nmain :: () { print(\"opted in\\n\"); }\n```\n\n## Forms\n\nSee [pointers](pointers.md#pointer-types).\n\n## References\n\n1. {#ref-1} [A video, at 0:01](https://example.com/v?t=1s)\n",
+        );
+        temp.write(
+            "spec/pointers.md",
+            "# Pointers\n\n## Pointer types\n\nText.\n",
+        );
+        temp.write("lib/Core/module.jai", "// Core.\n\nVALUE :: 1;\n");
+        let run = || {
+            Command::new(&jacket)
+                .args(["doc", "--no-playground", "--out", "site"])
+                .current_dir(&temp)
+                .env("JAIC_STDLIB", repo().join("stdlib"))
+                .env("XDG_CACHE_HOME", temp.join("cache"))
+                .env("LOCALAPPDATA", temp.join("cache"))
+                .output()
+                .unwrap()
+        };
+        let output = run();
+
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let read = |path: &str| std::fs::read_to_string(temp.join("site").join(path)).unwrap();
+        let home = read("index.html");
+        let defer = read("spec/defer.html");
+
+        // The header links to the book, then the spec, on every page.
+        let learn = home.find("href=\"/learn\"").expect("a Learn link");
+
+        assert!(home.find("href=\"/spec\"").unwrap() > learn, "{home}");
+        // Only the spec's pages list its groups, folded but for the page's own.
+        assert!(!home.contains("<summary>Basics</summary>"));
+        assert!(defer.contains("<div class=\"nav-h\">Spec</div>"), "{defer}");
+        assert!(defer.contains("<summary>Basics</summary>"));
+        assert!(defer.contains("<summary>Types</summary>"));
+        assert!(defer.contains("href=\"/spec/defer\" aria-current=\"page\""));
+        // A reference number links to its entry in the list at the page's end.
+        assert!(defer.contains("href=\"#ref-1\""), "{defer}");
+        assert!(defer.contains("<span id=\"ref-1\"></span>"), "{defer}");
+        assert!(defer.contains("href=\"/spec/pointers#pointer-types\""));
+        // A repeated heading gets its own id, as on GitHub.
+        assert!(defer.contains("id=\"forms\""));
+        assert!(defer.contains("id=\"forms-1\""), "{defer}");
+        assert!(defer.contains("<a href=\"#forms-1\">Forms</a>"), "{defer}");
+        // A Jai block is not an editor unless it says so.
+        assert_eq!(defer.matches("<figure class=\"ex\"").count(), 1, "{defer}");
+        // The contents page is the first page of the reading order.
+        assert!(defer.contains("href=\"/spec\""));
+        assert!(read("spec.html").contains("href=\"/spec/pointers\">Pointers</a>"));
+        // A spec whose contents file is missing says where the pages come from.
+        std::fs::remove_file(temp.join("spec/README.md")).unwrap();
+        let failed = run();
+        let stderr = String::from_utf8_lossy(&failed.stderr);
+
+        assert!(!failed.status.success());
+        assert!(stderr.contains("[doc.spec]"), "{stderr}");
+        assert!(stderr.contains("jacket-doc.md#spec"), "{stderr}");
+    }
 }

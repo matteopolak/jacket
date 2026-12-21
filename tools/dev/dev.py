@@ -295,6 +295,9 @@ def cmd_docs(args) -> int:
         return 1
     if cargo_build(["--release", "-p", "jacket", "-p", "jaic-cli"], args.jobs):
         return 1
+    # The site's Spec section reads the pages this writes (`[doc.spec]` in jacket.toml).
+    if run([sys.executable, "tools/spec/build.py", "--out", "target/spec"]):
+        return 1
     flags = ["--runtime", str(runtime)] if args.wasm else ["--no-playground"]
     if args.no_test_examples:
         flags.append("--no-test-examples")

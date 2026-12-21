@@ -140,6 +140,26 @@ Book pages show the book's sidebar (Contents, then one open group per part) inst
 
 Each book page ends with plain text links (no box or background) to the page before and after it. They are labelled with those pages' titles and follow sidebar order: Contents, then the chapters as the contents file lists them. Contents has no previous link, and the last chapter has no next link. Other pages have none.
 
+### Spec
+
+`[doc.spec]` adds a second header link, after the book's, to a spec: a contents file and its pages, made like a book's and written under their own folder. It takes the same `file` and `name` (default `Spec`).
+
+```toml
+[doc.spec]
+file = "target/spec/README.md"   # the contents page, relative to jacket.toml
+name = "Spec"                    # header link, sidebar heading and folder; default: Spec
+```
+
+The contents file lists the pages as a book's does: the first link to a local `.md` file on a list line is a page, and the `##` heading above it its part. A spec differs from a book in three ways:
+
+- Its sidebar groups are folded, and only the group of the page shown is open, so the sidebar stays as short as the list of parts.
+- A Jai block is an editor only when its fence says `editor`, so the fragments a spec shows are plain highlighted code and are never run.
+- A repeated heading gets `-1`, `-2` after its anchor, as on GitHub, so every heading of a page has its own link.
+
+A numbered reference is written `[\[1\]](#ref-1)` in the text and `1. {#ref-1} [source](url)` in the list at the page's end. `{#id}` at the start of an item is an anchor for `#id` links, and the site draws the number small and raised.
+
+The repository's spec is written from `docs/language` before the site is built, because the pages are generated: `python3 tools/spec/build.py --out target/spec` (see [spec pages](../maintainers/tools/spec-pages.md)). `jacket doc` stops with that pointer when the contents file is missing.
+
 ### Special blocks in guides
 
 **Before and after.** Two fences in a row, ```` ```jai before ```` then ```` ```jai after ````, render as one block split by a line ("Before", "After"). The block is stacked under 700px. Words after `after` are shown as the settings used: `indent-width=2` reads "After, with `indent-width = 2`".
@@ -306,6 +326,7 @@ A module and its items share a name (`api/Tls.html`, `api/Tls/Thing.html`). Char
 | `<pages_title>/<page>.html` | the `[[doc.page]]` pages |
 | `<section>.html`, `<section>/<heading>.html` | a `[[doc.section]]`: its overview and one page per `###` |
 | `<book>.html`, `<book>/<chapter>.html` | the `[doc.book]`: its contents page and chapters |
+| `<spec>.html`, `<spec>/<page>.html` | the `[doc.spec]`: its contents page and pages |
 | `examples/<id>.json` | the parts of each example's program, for Run and the playground link |
 | `runtime/`, `runtime.json` | the browser compiler and where pages look for it |
 | `assets/` | `site.css`, `site.js`, `run-worker.js`, `icons.svg` (the icon sprite), `categories.css`, `favicon.svg`, the logo, the social image. Pages link the CSS, scripts and sprite with `?v=<content hash>`, so they can be cached for a long time |

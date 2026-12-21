@@ -8,6 +8,8 @@ on:
       - 'docs/**'
       - 'stdlib/**'
       - 'tools/wiki/**'
+      - 'tools/spec/**'
+      - 'tools/toolkit/specdoc/**'
       - '.github/workflows/wiki.yml'
   workflow_dispatch:
 permissions:
@@ -28,7 +30,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Run the wiki tests
-        run: python3 tools/discover_tests.py -s tools/wiki
+        run: |
+          python3 tools/discover_tests.py -s tools/wiki
+          python3 tools/discover_tests.py -s tools/toolkit -p test_specdoc.py
+          python3 tools/discover_tests.py -s tools/spec -p test_index.py
       - name: Install the pinned Rust toolchain
         run: python3 tools/ci/install_pinned.py rust
       - uses: ./.github/actions/rust-cache

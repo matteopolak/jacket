@@ -2878,6 +2878,25 @@ pre {
   margin-top: 40px;
 }
 
+/* A spec page's numbered references: `[1]` after the sentence, and the list at the page's end. */
+.guide a[href^='#ref-'] {
+  margin-left: 0.15em;
+  font-size: 0.75em;
+  vertical-align: super;
+  line-height: 0;
+  text-decoration: none;
+}
+
+.guide li:has(> span[id^='ref-']) {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.guide li > span[id^='ref-']:target,
+.guide li:has(> span[id^='ref-']:target) {
+  background: color-mix(in oklch, var(--fg) 8%, transparent);
+}
+
 /* Before and after formatting: side by side, stacked when narrow. */
 .compare {
   display: grid;

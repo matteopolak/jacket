@@ -5,7 +5,6 @@ import unittest
 from pathlib import Path
 
 import sync
-from wiki_citations import Catalogue, CitationError, move_citations
 from wiki_markdown import first_sentence, normalize_fences, page_name, rewrite_links
 
 CODE = "# Code\n\n## tsoding/markut\n\nhttps://github.com/tsoding/markut\n\nCommit: abc123\n\n## someone/elsewhere\n\nhttps://codeberg.org/someone/elsewhere\n\nCommit: def456\n"
@@ -13,7 +12,6 @@ VIDEOS = "## jblow-stream-2019-06-12-color-animation-editor\n\nColor animation e
 POSTS = "## hn-2015-jai-primer-1\n\nJai primer\n\nhttps://news.ycombinator.com/item?id=1\n"
 SPECS = "## spec-dwarfstd-dwarf5\n\nDWARF 5\n\nhttps://dwarfstd.org/dwarf5std.html\n"
 VIDEO = "jblow-stream-2019-06-12-color-animation-editor"
-CATALOGUE = Catalogue(CODE, VIDEOS, POSTS, SPECS)
 
 TOML = """
 [doc]
@@ -41,8 +39,23 @@ ARRAYS = (
     "# Arrays and slices\n\n"
     f"An array has a count. [@{VIDEO}, 0:27:46] [@tsoding/markut, src/main.jai:40]\n\n"
     "```jai\nx: [8] int;\n```\n\n"
+    f"## Cleanup\n\nA resizable array is freed with `defer`. [@{VIDEO}, 0:27:46]\n\n"
     "See [strings](strings.md), [tools](../tools/jacket.md#run) and [the source](../../crates/x/src/lib.rs).\n"
 )
+INDEX = """
+reserved = ["defer"]
+
+[[group]]
+title = "Data"
+pages = ["arrays", "strings"]
+
+[keywords]
+defer = "arrays#Cleanup"
+
+[directives]
+
+[symbols]
+"""
 FILES = {
     "jacket.toml": TOML,
     "docs/README.md": "# Documentation\n\nJacket is a toolchain.\n\nMore.\n",
@@ -56,9 +69,10 @@ FILES = {
     "docs/book/README.md": "# Learn\n\nThe book.\n\n## Start\n\n1. [First look](first.md): a start.\n2. [Second](second.md): more.\n",
     "docs/book/first.md": "# First look\n\nRead [the second](second.md#part) and [the language](../language/arrays.md).\n\n```jai program=calc/x.jai\nmain :: () {}\n```\n",
     "docs/book/second.md": "# Second\n\n## Part\n\nText.\n",
-    "docs/language/index.md": "# Language reference\n\nWhat the language does.\n\n## Sections\n\n- [Arrays and slices](arrays.md): Fixed arrays. 63 rules.\n- [Strings](strings.md): The type. 29 rules.\n\n## How it is written\n\nInternal notes.\n",
+    "tools/spec/index.toml": INDEX,
+    "docs/language/index.md": "# Language reference\n\nWhat the language does.\n",
     "docs/language/arrays.md": ARRAYS,
-    "docs/language/strings.md": "# Strings\n\nA string is bytes. [@spec-dwarfstd-dwarf5, DW_TAG_member]\n",
+    "docs/language/strings.md": "# Strings\n\nA string is bytes. [@spec-dwarfstd-dwarf5, DW_TAG_member]\n\n## Freeing\n\nA string is freed with `defer` or by hand. Then `defer` again.\n",
     "stdlib/Basic/module.jai": "",
     "stdlib/Extensions/Json/module.jai": "",
     "stdlib/Basic/internal/module.jai": "",
@@ -105,60 +119,14 @@ class Fixture(unittest.TestCase):
         return sync.build(self.root, models=MODELS, tools=TOOLS)
 
 
-class CitationTests(unittest.TestCase):
-    def test_code_goes_to_the_line_at_the_catalogued_commit(self):
-        out = move_citations("Text. [@tsoding/markut, src/main.jai:40]", CATALOGUE, "p.md")
-
-        self.assertEqual(out, 'Text. <sup>[1](https://github.com/tsoding/markut/blob/abc123/src/main.jai#L40 "tsoding/markut, src/main.jai:40")</sup>')
-
-    def test_other_forges_and_escaped_paths(self):
-        out = move_citations("Text. [@someone/elsewhere, a b.jai:7]", CATALOGUE, "p.md")
-
-        self.assertIn("(https://codeberg.org/someone/elsewhere/src/commit/def456/a%20b.jai#L7 ", out)
-
-    def test_a_video_starts_at_the_cited_second_and_a_range_at_its_start(self):
-        out = move_citations(f"Text. [@{VIDEO}, 1:02:03] [@{VIDEO}, 5:07-6:00]", CATALOGUE, "p.md")
-
-        self.assertIn("(https://www.youtube.com/watch?v=VIDEO&t=3723s ", out)
-        self.assertIn("[2](https://www.youtube.com/watch?v=VIDEO&t=307s ", out)
-        self.assertNotIn("[@", out)
-
-    def test_posts_and_specs_go_to_their_page(self):
-        out = move_citations("A. [@hn-2015-jai-primer-1] [@spec-dwarfstd-dwarf5, DW_TAG_member]", CATALOGUE, "p.md")
-
-        self.assertIn("(https://news.ycombinator.com/item?id=1 ", out)
-        self.assertIn("(https://dwarfstd.org/dwarf5std.html ", out)
-
-    def test_numbers_restart_in_each_paragraph_and_list_item(self):
-        text = "One. [@tsoding/markut, a.jai:1]\n\nTwo. [@tsoding/markut, a.jai:2]\n\n- Item. [@tsoding/markut, a.jai:3]\n- Next. [@tsoding/markut, a.jai:4]\n"
-        out = move_citations(text, CATALOGUE, "p.md").split("\n")
-
-        self.assertTrue(all("<sup>[1](" in line for line in (out[0], out[2], out[4], out[5])))
-        self.assertTrue(out[0].startswith("One. <sup>"))
-
-    def test_citations_on_a_wrapped_paragraph_end_it(self):
-        out = move_citations("First line\nsecond line. [@tsoding/markut, a.jai:1]\n", CATALOGUE, "p.md")
-
-        self.assertTrue(out.startswith("First line\nsecond line. <sup>[1]("))
-
-    def test_code_is_left_alone(self):
-        text = "```\nSources: [@tsoding/markut, a.jai:1]\n```\n\nUse `[@tsoding/markut, a.jai:1]` literally.\n"
-
-        self.assertEqual(move_citations(text, CATALOGUE, "p.md"), text)
-
-    def test_an_unknown_key_fails_naming_the_line(self):
-        with self.assertRaisesRegex(CitationError, r"p\.md:3: .*no-such-key"):
-            move_citations("Fine.\n\nText. [@no-such-key, 1:00]\n", CATALOGUE, "p.md")
-
-
 class LinkTests(unittest.TestCase):
-    PAGES = {"docs/language/arrays.md": "Language-Arrays-and-slices", "docs/book/first.md": "Learn-First-look"}
+    PAGES = {"docs/language/arrays.md": "Spec-Arrays-and-slices", "docs/book/first.md": "Learn-First-look"}
 
     def rewrite(self, text, source="docs/book/first.md"):
         return rewrite_links(text, source, self.PAGES, lambda path: path.endswith("examples"))
 
     def test_doc_links_become_page_links_with_their_fragment(self):
-        self.assertEqual(self.rewrite("[a](../language/arrays.md#x) [b](first.md)"), "[a](Language-Arrays-and-slices#x) [b](Learn-First-look)")
+        self.assertEqual(self.rewrite("[a](../language/arrays.md#x) [b](first.md)"), "[a](Spec-Arrays-and-slices#x) [b](Learn-First-look)")
 
     def test_other_repository_files_go_to_github(self):
         out = self.rewrite("[s](../../crates/x/lib.rs#L3) [e](../examples/) [t](../tools/a.md)")
@@ -199,8 +167,8 @@ class FenceTests(unittest.TestCase):
 
 class TextTests(unittest.TestCase):
     def test_page_names(self):
-        self.assertEqual(page_name("Language", "Arrays and slices"), "Language-Arrays-and-slices")
-        self.assertEqual(page_name("Language", "`#modify`"), "Language-modify")
+        self.assertEqual(page_name("Spec", "Arrays and slices"), "Spec-Arrays-and-slices")
+        self.assertEqual(page_name("Spec", "`#modify`"), "Spec-modify")
         self.assertEqual(page_name("Stdlib", "Extensions/Json"), "Stdlib-Extensions-Json")
 
     def test_first_sentence(self):
@@ -212,26 +180,51 @@ class PageTests(Fixture):
         site = self.build()
 
         self.assertEqual([p.name for p in site.section("Learn")], ["Learn", "Learn-First-look", "Learn-Second"])
-        self.assertEqual([p.name for p in site.section("Language")], ["Language-reference", "Language-Arrays-and-slices", "Language-Strings"])
+        self.assertEqual(
+            [p.name for p in site.section("Spec")],
+            ["Spec", "Spec-Keyword-index", "Spec-Directive-index", "Spec-Operator-index", "Spec-Symbol-index", "Spec-Arrays-and-slices", "Spec-Strings"],
+        )
         self.assertEqual([p.name for p in site.section("Standard library")], ["Stdlib-Basic", "Stdlib-Extensions-Json", "Standard-library"])
         self.assertEqual([p.name for p in site.section("Tools")], ["Tools-Features", "Tools-jacket", "Tools"])
 
-    def test_a_language_page_has_numbered_links_and_no_raw_citations(self):
-        page = self.build().pages["Language-Arrays-and-slices"].text
+    def test_a_spec_page_has_numbered_references_and_no_raw_citations(self):
+        page = self.build().pages["Spec-Arrays-and-slices"].text
 
-        self.assertIn("An array has a count. <sup>[1](https://www.youtube.com/watch?v=VIDEO&t=1666s ", page)
-        self.assertIn('[2](https://github.com/tsoding/markut/blob/abc123/src/main.jai#L40 "tsoding/markut, src/main.jai:40")</sup>', page)
+        self.assertIn("An array has a count.<sup>[\\[1\\]](#ref-1)</sup><sup>[\\[2\\]](#ref-2)</sup>", page)
+        self.assertIn("## References\n\n1. <a id=\"ref-1\"></a>[Color animation editor (2019), at 0:27:46](https://www.youtube.com/watch?v=VIDEO&t=1666s)", page)
+        self.assertIn("2. <a id=\"ref-2\"></a>[tsoding/markut, src/main.jai:40](https://github.com/tsoding/markut/blob/abc123/src/main.jai#L40)", page)
         self.assertNotIn("[@", page)
-        self.assertIn("[strings](Language-Strings)", page)
+        self.assertIn("[strings](Spec-Strings)", page)
         self.assertIn("[tools](Tools-jacket#run)", page)
         self.assertNotIn("# Arrays and slices", page)
 
-    def test_the_language_index_has_no_rule_counts_or_internal_notes(self):
-        page = self.build().pages["Language-reference"].text
+    def test_a_spec_page_has_a_breadcrumb_and_see_also_from_its_group(self):
+        page = self.build().pages["Spec-Strings"].text
 
-        self.assertIn("- [Arrays and slices](Language-Arrays-and-slices): Fixed arrays.\n", page)
-        self.assertNotIn("rules", page)
-        self.assertNotIn("Internal notes", page)
+        self.assertIn("[Spec](Spec) \u203a [Data](Spec#data) \u203a Strings", page)
+        self.assertIn("## See also\n\n- [Arrays and slices](Spec-Arrays-and-slices)\n- [Keyword index](Spec-Keyword-index)", page)
+
+    def test_the_first_mention_of_a_keyword_in_a_section_links_to_where_it_is_defined(self):
+        page = self.build().pages["Spec-Strings"].text
+
+        self.assertIn("A string is freed with [`defer`](Spec-Arrays-and-slices#cleanup) or by hand. Then `defer` again.", page)
+
+    def test_the_keyword_index_links_each_entry_with_its_first_sentence(self):
+        page = self.build().pages["Spec-Keyword-index"].text
+
+        self.assertIn("| [`defer`](Spec-Arrays-and-slices#cleanup) | A resizable array is freed with `defer`. | [Arrays and slices: Cleanup](Spec-Arrays-and-slices#cleanup) |", page)
+
+    def test_the_contents_groups_the_topics(self):
+        page = self.build().pages["Spec"].text
+
+        self.assertIn("## Data\n\n- [Arrays and slices](Spec-Arrays-and-slices): An array has a count.", page)
+        self.assertIn("- [Keyword index](Spec-Keyword-index): ", page)
+
+    def test_the_spec_is_not_built_from_pages_that_disagree_with_its_index(self):
+        (self.root / "docs/language/lonely.md").write_text("# Lonely\n\nNo group.\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(SystemExit, "lonely.md is in no group"):
+            self.build()
 
     def test_a_chapter_links_to_its_page_on_the_docs_site(self):
         page = self.build().pages["Learn-First-look"].text
@@ -296,11 +289,13 @@ class PageTests(Fixture):
 class SidebarTests(Fixture):
     def test_sections_come_in_order_with_the_library_grouped_by_the_docs_site(self):
         sidebar = self.build().pages["_Sidebar"].text
-        order = [sidebar.index(mark) for mark in ("[Home](Home)", "### [Learn](Learn)", "<b>Language reference</b>", "### [Tools](Tools)", "### [Standard library](Standard-library)")]
+        order = [sidebar.index(mark) for mark in ("[Home](Home)", "### [Learn](Learn)", "### [Spec](Spec)", "### [Tools](Tools)", "### [Standard library](Standard-library)")]
 
         self.assertEqual(order, sorted(order))
         self.assertLess(sidebar.index("[First look](Learn-First-look)"), sidebar.index("[Second](Learn-Second)"))
-        self.assertLess(sidebar.index("[Arrays and slices](Language-Arrays-and-slices)"), sidebar.index("[Strings](Language-Strings)"))
+        self.assertIn("<summary>Data</summary>", sidebar)
+        self.assertLess(sidebar.index("[Arrays and slices](Spec-Arrays-and-slices)"), sidebar.index("[Strings](Spec-Strings)"))
+        self.assertLess(sidebar.index("[Keyword index](Spec-Keyword-index)"), sidebar.index("[Arrays and slices](Spec-Arrays-and-slices)"))
         self.assertIn("[Benchmarks](Benchmarks)", sidebar)
         self.assertIn("[Scheduled checks](Scheduled-checks)", sidebar)
         self.assertIn("**Standard library**\n\n<details>\n<summary>Core (1)</summary>\n\n- [Basic](Stdlib-Basic)\n\n</details>", sidebar)

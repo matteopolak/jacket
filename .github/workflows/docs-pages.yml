@@ -98,6 +98,8 @@ jobs:
         run: |
           cargo build --release --locked --offline -p jacket -p jaic-cli -p jailint
           target/release/jaic jaifmt/main.jai -O2 -exe target/release/jaifmt
+      - name: Write the spec pages
+        run: python3 tools/spec/build.py --out target/spec
       - name: Build the site
         env:
           VERSION: ${{ steps.pick.outputs.version }}

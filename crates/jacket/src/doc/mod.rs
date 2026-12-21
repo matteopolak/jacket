@@ -393,7 +393,12 @@ fn git_state_or_warn(dir: &Path, lost: &str) -> Option<GitState> {
 /// The config folder's path in its checkout, which the guides' links resolve from; empty when
 /// there are no guides or no checkout (said on stderr).
 fn guide_prefix(doc: &Doc, config_dir: &Path) -> String {
-    if doc.home.is_none() && doc.page.is_empty() && doc.section.is_empty() && doc.book.is_none() {
+    if doc.home.is_none()
+        && doc.page.is_empty()
+        && doc.section.is_empty()
+        && doc.book.is_none()
+        && doc.spec.is_none()
+    {
         return String::new();
     }
 
@@ -892,7 +897,7 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
 
         site.pages_href = extra.first_href(&site);
         site.extra_nav.clone_from(&extra.nav);
-        site.book_link.clone_from(&extra.book_link);
+        site.book_links = extra.header_links();
         let started = std::time::Instant::now();
         let Some(ran) = run_page_blocks(args, &extra, (&jaic, &stdlib), &root, &project)? else {
             return Ok(ExitCode::from(1));

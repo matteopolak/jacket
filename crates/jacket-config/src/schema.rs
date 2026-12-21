@@ -748,6 +748,10 @@ pub struct Doc {
     /// sidebar of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub book: Option<DocBook>,
+    /// A spec: the same shape as a book, with a header link and sidebar of its own, but its Jai
+    /// blocks are not editors unless they say `editor`, and its sidebar groups start folded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spec: Option<DocBook>,
     /// Files published as they are at the site root under their own names (`install.sh`),
     /// relative to jacket.toml.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1094,6 +1098,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "page",
             "section",
             "book",
+            "spec",
             "files",
             "format",
         ],
@@ -1113,7 +1118,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
         ],
         "doc.page" => &["file", "name"],
         "doc.section" => &["file", "name"],
-        "doc.book" => &["file", "name"],
+        "doc.book" | "doc.spec" => &["file", "name"],
         profile if profile.starts_with("test.profile.") => TEST_RUN_KEYS,
         profile if profile.starts_with("profile.") => crate::profile::KEYS,
         target if target.starts_with("target.") => &["triple", "board", "runner"],
@@ -1256,6 +1261,7 @@ pub fn tables() -> Vec<String> {
         "doc.page",
         "doc.section",
         "doc.book",
+        "doc.spec",
         "target.<name>",
         "dependencies.<name>",
         "resolver",

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn the repository's docs into the pages of the GitHub wiki, mechanically (docs/maintainers/tools/wiki.md).
 
-Four sections: Learn (docs/book), the language reference (docs/language, citations as numbered links), the tools
+Four sections: Learn (docs/book), the spec (docs/language grouped, with indexes and numbered references), the tools
 (the user guides in TOOL_GROUPS) and the standard library (one page per module, from `jaic -doc_model`). Nobody
 edits a wiki page: fix the doc it comes from.
 
@@ -31,7 +31,7 @@ sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parent
 from toolkit.cli import add_jaic_argument
 import tomllib
 from toolkit.repo import ROOT
-from wiki_citations import Catalogue, move_citations
+from toolkit.specdoc.spec import LANGUAGE_DIR, Spec
 from wiki_markdown import (
     REPO_URL,
     anchor,
@@ -147,16 +147,15 @@ TOOL_GROUPS: list[tuple[str, list[Guide]]] = [
 ]
 
 BOOK_FILE = "docs/book/README.md"
-LANGUAGE_FILE = "docs/language/index.md"
 BOOK_LINK = re.compile(r"^\s*\d+\.\s+\[(?P<title>[^\]]+)\]\((?P<path>[^)#]+\.md)\)")
-LANGUAGE_LINK = re.compile(r"^\s*-\s+\[(?P<title>[^\]]+)\]\((?P<path>[^)#]+\.md)\)")
-RULE_COUNT = re.compile(r"\s*\d+ rules?\.$")
+SPEC = "Spec"
+SPEC_INDEXES = "Indexes"
 
 
 @dataclass
 class Page:
     name: str
-    section: str  # Home, Learn, Language, Tools, Standard library
+    section: str  # Home, Learn, Spec, Tools, Standard library
     label: str  # the sidebar text
     text: str
     group: str = ""  # a sub-heading of the section in the sidebar and its index page
@@ -190,8 +189,6 @@ class Docs:
         self.root = root
         self.toml = tomllib.loads((root / "jacket.toml").read_text(encoding="utf-8"))
         self.doc = self.toml["doc"]
-        sources = root / "docs" / "sources"
-        self.catalogue = Catalogue(*(sources.joinpath(f"{n}.md").read_text(encoding="utf-8") for n in ("code", "videos", "posts", "specs")))
         self.names: dict[str, str] = {}  # repository path -> wiki page name
 
     def read(self, path: str) -> str:
@@ -213,7 +210,6 @@ class Docs:
         label: str,
         *,
         drop: frozenset[str] = frozenset(),
-        cite: bool = False,
         banner: str = "",
         edit=lambda text: text,
     ) -> str:
@@ -221,8 +217,6 @@ class Docs:
         text = drop_sections(self.read(path), MAINTAINER_SECTIONS | drop)
         text = edit(text)
         text = normalize_fences(text, path, self.recorded(path))
-        if cite:
-            text = move_citations(text, self.catalogue, path)
         text = rewrite_links(text, path, self.names, self.is_dir)
         leftover = [line for line, code in fenced_lines(text) if not code and re.search(r"\[@[\w/.-]+[,\]]", map_prose(line, lambda p: p))]
         if leftover:
@@ -247,27 +241,6 @@ def book_chapters(docs: Docs) -> list[tuple[str, str]]:
         if match:
             found.append((posixpath.join("docs/book", match.group("path")), match.group("title")))
     return found
-
-
-def language_pages(docs: Docs) -> list[tuple[str, str]]:
-    """(path, title) of the pages `docs/language/index.md` lists, in order; unlisted pages are reported and left out."""
-    found = []
-    for line in docs.read(LANGUAGE_FILE).split("\n"):
-        match = LANGUAGE_LINK.match(line)
-        if match:
-            found.append((posixpath.join("docs/language", match.group("path")), match.group("title")))
-    listed = {path for path, _ in found} | {LANGUAGE_FILE}
-    for file in sorted((docs.root / "docs" / "language").glob("*.md")):
-        path = file.relative_to(docs.root).as_posix()
-        if path not in listed:
-            print(f"warning: {path} is not listed in {LANGUAGE_FILE}, so it is not on the wiki", file=sys.stderr)
-    return found
-
-
-def language_index(text: str) -> str:
-    """The language index for the wiki: no rule counts, and no note on how the rules were written."""
-    text = drop_sections(text, {"How it is written"})
-    return "\n".join(RULE_COUNT.sub("", line) if LANGUAGE_LINK.match(line) else line for line in text.split("\n"))
 
 
 def jaidoc_links(found: list[Module]):
@@ -299,18 +272,21 @@ def build(root: Path, models: dict[str, dict] | None = None, jaic: Path | None =
     docs = Docs(root)
     site = Site()
     chapters = book_chapters(docs)
-    languages = language_pages(docs)
+    spec = Spec.load(root)
+    problems = spec.problems()
+    if problems:
+        raise SystemExit("the spec pages are inconsistent:\n" + "\n".join(problems))
     found = modules(root, docs.doc)
     if models is None:
         models = read_models(jaic or Path("jaic"), root, found)
     site.models, site.module_list = models, found
 
     docs.names[BOOK_FILE] = "Learn"
-    docs.names[LANGUAGE_FILE] = "Language-reference"
     for path, _ in chapters:
         docs.names[path] = page_name("Learn", plain(title_of(docs.read(path))))
-    for path, _ in languages:
-        docs.names[path] = page_name("Language", plain(title_of(docs.read(path))))
+    spec_files = spec.render("wiki")
+    for name, text in spec_files.items():
+        docs.names[f"{LANGUAGE_DIR}/{name}"] = SPEC if name == "README.md" else page_name(SPEC, plain(title_of(text)))
     for _, guides in tools:
         for item in guides:
             docs.names[item.path] = page_name("Tools", item.label)
@@ -326,9 +302,7 @@ def build(root: Path, models: dict[str, dict] | None = None, jaic: Path | None =
         banner = f"> Edit and run the programs of this chapter on [the docs site]({learn_url}/{stem})."
         site.add(Page(docs.names[path], "Learn", plain(title), docs.render(path, plain(title_of(docs.read(path))), banner=banner)))
 
-    site.add(Page("Language-reference", "Language", "Overview", docs.render(LANGUAGE_FILE, "Language reference", edit=language_index)))
-    for path, title in languages:
-        site.add(Page(docs.names[path], "Language", plain(title_of(docs.read(path))), docs.render(path, plain(title_of(docs.read(path))), cite=True)))
+    add_spec(site, docs, spec, spec_files)
 
     for group, guides in tools:
         for item in guides:
@@ -347,6 +321,23 @@ def build(root: Path, models: dict[str, dict] | None = None, jaic: Path | None =
     site.add(Page("Home", "Home", "Home", home(docs, site)))
     site.add(Page("_Sidebar", "", "", sidebar(site, docs)))
     return site
+
+
+def add_spec(site: Site, docs: Docs, spec: Spec, files: dict[str, str]) -> None:
+    """The Spec section: its contents page, its indexes and its topics, each under its group of the contents page."""
+    group_of = {f"{stem}.md": group.title for group in spec.groups for stem in group.pages}
+    for name, text in files.items():
+        path = f"{LANGUAGE_DIR}/{name}"
+        label = "Contents" if name == "README.md" else plain(title_of(text))
+        text = rewrite_links(normalize_fences(text, path), path, docs.names, docs.is_dir)
+        if name == "README.md":
+            note = f"Generated from [`{LANGUAGE_DIR}/`]({REPO_URL}/tree/main/{LANGUAGE_DIR}) and `tools/spec/index.toml`."
+        elif name in group_of:
+            note = f"Generated from [`{path}`]({REPO_URL}/blob/main/{path})."
+        else:
+            note = f"Generated from the pages of [`{LANGUAGE_DIR}/`]({REPO_URL}/tree/main/{LANGUAGE_DIR}) and `tools/spec/index.toml`."
+        text = drop_title(text).strip("\n") + f"\n\n---\n\n{note}\n"
+        site.add(Page(docs.names[path], SPEC, label, text, group_of.get(name, "" if name == "README.md" else SPEC_INDEXES)))
 
 
 def section_pages(docs: Docs, item: Guide) -> tuple[str, list[tuple[str, str, str]]]:
@@ -437,9 +428,9 @@ def home(docs: Docs, site: Site) -> str:
             "",
             intro(docs, BOOK_FILE),
             "",
-            "## [Language reference](Language-reference)",
+            f"## [{SPEC}]({SPEC})",
             "",
-            intro(docs, LANGUAGE_FILE),
+            first_paragraph(site.pages[SPEC].text),
             "",
             "## [Tools](Tools)",
             "",
@@ -458,12 +449,16 @@ def home(docs: Docs, site: Site) -> str:
 
 
 def sidebar(site: Site, docs: Docs) -> str:
-    """The wiki's `_Sidebar.md`: Learn and Tools open, the long lists (language, library) folded."""
+    """The wiki's `_Sidebar.md`: Learn and Tools open, the long lists (spec, library) folded."""
     out = ["[Home](Home)", "", "### [Learn](Learn)", ""]
     out += [f"- [{p.label}]({p.name})" for p in site.section("Learn") if p.name != "Learn"]
-    out += ["", "<details>", "<summary><b>Language reference</b></summary>", "", "- [Overview](Language-reference)"]
-    out += [f"- [{p.label}]({p.name})" for p in site.section("Language") if p.name != "Language-reference"]
-    out += ["", "</details>", "", "### [Tools](Tools)"]
+    out += ["", f"### [{SPEC}]({SPEC})"]
+    spec_pages = [p for p in site.section(SPEC) if p.name != SPEC]
+    for group in dict.fromkeys(p.group for p in spec_pages):
+        out += ["", "<details>", f"<summary>{group}</summary>", ""]
+        out += [f"- [{p.label}]({p.name})" for p in spec_pages if p.group == group]
+        out += ["", "</details>"]
+    out += ["", "### [Tools](Tools)"]
     tool_pages = [p for p in site.section("Tools") if p.name != "Tools" and not p.parent]
     for group in dict.fromkeys(p.group for p in tool_pages):
         out += ["", f"**{group}**", ""]
@@ -566,7 +561,7 @@ def push(files: dict[str, str], also: list[str]) -> None:
 
 
 def counts(site: Site) -> str:
-    sections = ["Learn", "Language", "Tools", "Standard library"]
+    sections = ["Learn", SPEC, "Tools", "Standard library"]
     return ", ".join(f"{len(site.section(name))} {name}" for name in sections) + f", {len(site.pages)} pages in all"
 
 
