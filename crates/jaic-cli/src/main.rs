@@ -525,6 +525,7 @@ fn main() -> ExitCode {
             let dirs: Vec<std::path::PathBuf> = std::env::split_paths(&dirs).collect();
             let found = jaic::procedures::library_procedures(
                 &dirs,
+                &[jaic::paths::default_stdlib_dir()],
                 os.unwrap_or(host_os),
                 cpu.unwrap_or(host_cpu),
             );
