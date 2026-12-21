@@ -183,7 +183,7 @@ jacket gets the comments from `jaic -doc_comments DIR`, passing the `-import_dir
 
 ### Checking examples for another OS
 
-`--check-only --os <os>` type-checks every unit test, golden test and example for that target from any machine. It does not build, link or run anything. `--cpu` picks the CPU. A module that asserts its OS has its unit tests found and checked for the target, so `--os macos` on Linux checks the tests of a macOS-only module.
+`--check-only --os <os>` type-checks every unit test, golden test and example for that target from any machine. It does not build, link or run anything. `--cpu` picks the CPU.
 
 ```sh
 jacket test --check-only --os windows
