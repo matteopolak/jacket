@@ -56,7 +56,8 @@ JAILINT_SOURCES = ["crates/jailint", "crates/jaic", "crates/jaic-syntax", "crate
 REPO_CHECKS = {"style": "check_source_style", "paths": "check_repo_paths", "ci-sources": "check_ci_sources",
                "stdlib-docs": "check_stdlib_docs", "stdlib-sources": "check_stdlib_sources", "changelog": "check_changelog", "guide-files": "check_guide_files",
                "test-sources": "check_test_sources",
-               "format-free": "check_format_free", "tool-bootstrap": "check_tool_bootstrap"}
+               "format-free": "check_format_free", "tool-bootstrap": "check_tool_bootstrap",
+               "foreign-declarations": "check_foreign_declarations"}
 # Checks that need `jaic` built (they build it when it is not): `repo-checks` runs them, the pre-commit hook does not.
 BUILT_REPO_CHECKS = {"stdlib-docs", "stdlib-sources"}
 
