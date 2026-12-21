@@ -765,15 +765,37 @@ impl Compiler {
         )
     }
 
-    /// The entity whose declaration made each procedure (or polymorphic procedure).
+    /// The entity whose declaration made each procedure (or polymorphic procedure): the one
+    /// that writes it, not a name bound to it (`operator* :: #procedure_of_call scale(...)`
+    /// stands for `scale` and has no declaration of it to make again).
     fn ide_procs_made(&self) -> HashMap<ProcId, EntityId> {
-        (0..self.ns.entities.len() as u32)
-            .map(EntityId)
-            .filter_map(|id| match &self.entity(id).state {
-                EntityState::Done(Resolved::Proc(p)) => Some((*p, id)),
-                _ => None,
-            })
-            .collect()
+        let mut made: HashMap<ProcId, EntityId> = HashMap::default();
+        let mut written: HashSet<ProcId> = HashSet::default();
+
+        for i in 0..self.ns.entities.len() as u32 {
+            let id = EntityId(i);
+
+            let EntityState::Done(Resolved::Proc(p)) = &self.entity(id).state else {
+                continue;
+            };
+            let at = self.proc(*p).span;
+            let writes = matches!(
+                &self.entity(id).kind,
+                EntityKind::Decl { decl, .. }
+                    if decl.span.file == at.file
+                        && decl.span.start <= at.start
+                        && at.end <= decl.span.end
+            );
+
+            if writes {
+                written.insert(*p);
+                made.insert(*p, id);
+            } else if !written.contains(p) {
+                made.insert(*p, id);
+            }
+        }
+
+        made
     }
 
     /// The edit that makes entity `id` again from its own declaration, unless that was done, or

@@ -107,6 +107,24 @@ fn edited_and_fresh(source: &str) -> (Vec<String>, Vec<String>) {
     (answers(&edited, &current), answers(&fresh, &current))
 }
 
+/// The diagnostics of `s`, as messages with their places.
+fn diagnostics_of(s: &Session) -> Vec<String> {
+    let mut all: Vec<String> = s
+        .diagnostics(&uri())
+        .unwrap()
+        .into_iter()
+        .map(|d| {
+            format!(
+                "{}:{} {}",
+                d.range.start.line, d.range.start.character, d.message
+            )
+        })
+        .collect();
+
+    all.sort();
+    all
+}
+
 /// Every hover and definition of the edited session is the fresh session's.
 fn assert_same(source: &str) {
     let (edited, fresh) = edited_and_fresh(source);
@@ -406,5 +424,51 @@ fn the_arguments_of_an_import_name_the_declarations_after_blank_lines() {
     ));
     assert_same(include_str!(
         "../../../tests/compiler/regressions/enum-condition-after-nested-static-if.jai"
+    ));
+}
+
+/// The diagnostics of the edited session are the fresh session's.
+fn assert_same_diagnostics(source: &str) {
+    let mut edited = open(source);
+    let _ = diagnostics_of(&edited);
+    let at = blank_line_offsets(source);
+    let mut current = source.to_owned();
+    let per = at.len().div_ceil(4).max(1);
+    let mut chunks: Vec<&[usize]> = at.chunks(per).collect();
+    let mut version = 1;
+
+    chunks.reverse();
+
+    for chunk in chunks {
+        let mut changes = Vec::new();
+
+        for &i in chunk.iter().rev() {
+            let place = position(&current, i);
+
+            current.insert(i, '\n');
+            changes.push(TextChange {
+                range: Some(Range {
+                    start: place,
+                    end: place,
+                }),
+                range_length: None,
+                text: "\n".into(),
+            });
+        }
+
+        version += 1;
+        edited.change(&uri(), version, &changes).unwrap();
+        let _ = edited.diagnostics(&uri());
+    }
+
+    assert_eq!(diagnostics_of(&edited), diagnostics_of(&open(&current)));
+}
+
+/// An operator made from a procedure of a call has the diagnostics of a check of the whole
+/// program after an edit beside it.
+#[test]
+fn an_operator_made_of_a_procedure_of_a_call_has_the_same_diagnostics_after_blank_lines() {
+    assert_same_diagnostics(include_str!(
+        "../../../tests/compiler/regressions/operator-procedure-of-call.jai"
     ));
 }
