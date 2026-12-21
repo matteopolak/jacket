@@ -74,7 +74,9 @@ class CargoBuildPathsTests(unittest.TestCase):
             "--locked",
             "--offline",
         ]
-        cargo.assert_called_once_with(expected, cwd=root, env=environment, text=True)
+        cargo.assert_called_once_with(
+            expected, cwd=root, env=environment, text=True, encoding="utf-8"
+        )
         self.assertEqual(selected.path, Path("/build/target"))
         self.assertEqual(selected.receipt()["metadata_command"], expected)
         self.assertEqual(selected.source, "cargo-metadata")
