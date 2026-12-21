@@ -215,11 +215,12 @@ close_child :: (child: *Child) {
     P_Types :: #import "internal/bindings/posix/types";
     #import "internal/libc";
 
-    libc :: #library,system "c";
-    posix_openpt :: (flags: s32) -> s32 #foreign libc;
-    grantpt :: (fd: s32) -> s32 #foreign libc;
-    unlockpt :: (fd: s32) -> s32 #foreign libc;
-    ptsname :: (fd: s32) -> *u8 #foreign libc;
+    P_Stdlib :: #import "internal/bindings/posix/stdlib";
+
+    posix_openpt :: P_Stdlib.posix_openpt;
+    grantpt :: P_Stdlib.grantpt;
+    unlockpt :: P_Stdlib.unlockpt;
+    ptsname :: P_Stdlib.ptsname;
 
     P_Terminal :: #import "internal/bindings/posix/terminal";
 
@@ -234,6 +235,7 @@ close_child :: (child: *Child) {
     }
 
     #if OS == .MACOS {
+        libc :: #library,system "c";
         native_environment :: () -> ***u8 #foreign libc "_NSGetEnviron";
         SET_SIZE :: 0x80087467;
         SET_CTTY :: 0x20007461;

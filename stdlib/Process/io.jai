@@ -238,5 +238,10 @@ protected_write :: (fd: s32, data: *void, count: s64) -> bool, s64 {
 }
 
 #scope_file
-libpthread :: #system_library "pthread"; @native(external)
-c_pthread_sigmask :: (how: s32, set: *Posix_Api_Signals.sigset_t, old: *Posix_Api_Signals.sigset_t) -> s32 #foreign libpthread "pthread_sigmask";
+#if OS == .MACOS {
+    Posix_Api_Threads :: #import "internal/bindings/posix/threads";
+
+    c_pthread_sigmask :: Posix_Api_Threads.pthread_sigmask;
+} else {
+    c_pthread_sigmask :: Posix_Api_Signals.pthread_sigmask;
+}

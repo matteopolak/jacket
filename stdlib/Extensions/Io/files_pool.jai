@@ -99,7 +99,9 @@ env_number :: (name: *u8, fallback: s64) -> s64 {
     }
 
     #if OS == .LINUX {
-        c_eventfd :: (count: u32, flags: s32) -> s32 #foreign libc "eventfd";
+        Posix_Poll_Events :: #import "internal/bindings/posix/poll";
+
+        c_eventfd :: Posix_Poll_Events.eventfd;
 
         EFD_CLOEXEC :: 0x80000;
         EFD_NONBLOCK :: 0x800;

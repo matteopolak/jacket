@@ -155,9 +155,10 @@ run_openssl :: (arguments: [] string) -> bool {
 using #import "Basic";
 
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
-    keygen_libc :: #system_library "libc"; @native(external)
-    c_mkdtemp :: (template: *u8) -> *u8 #foreign keygen_libc "mkdtemp";
-    #if OS == .MACOS Chmod_Mode :: u16;
-    else Chmod_Mode :: u32;
-    c_chmod :: (path: *u8, mode: Chmod_Mode) -> s32 #foreign keygen_libc "chmod";
+    Posix_Files :: #import "internal/bindings/posix/files";
+    Posix_Stdlib :: #import "internal/bindings/posix/stdlib";
+
+    #if OS == .MACOS c_mkdtemp :: Posix_Files.mkdtemp;
+    else c_mkdtemp :: Posix_Stdlib.mkdtemp;
+    c_chmod :: Posix_Files.chmod;
 }

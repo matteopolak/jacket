@@ -18,12 +18,10 @@ Env :: #import "Extensions/System";
 
 #if OS == .WINDOWS {
     Windows :: #import "internal/bindings/windows-api/kernel";
-} else {
-    libc :: #system_library "libc"; @native(external)
+} else #if OS != .WASM {
+    Posix_Files :: #import "internal/bindings/posix/files";
 
-    #if OS != .WASM {
-        c_isatty :: (fd: s32) -> s32 #foreign libc "isatty";
-    }
+    c_isatty :: Posix_Files.isatty;
 }
 
 forced :: (name: string) -> bool {

@@ -206,15 +206,10 @@ timer_failure :: () {
     // A failed clock cannot yield a valid duration, including with optional
     // assertions disabled or a returning user assertion handler.
     context.assertion_failed(#location(), "Deep_Copy monotonic timer failed");
-    abort_timer_failure();
+    Timer_Libc.c_abort();
 }
 
-Timer_Libc :: #system_library "libc";
-
-@native(external)
-abort_timer_failure :: () #foreign Timer_Libc "abort";
-
-@Exits
+Timer_Libc :: #import "internal/libc";
 
 monotonic_seconds :: () -> float64 {
     seconds, ok := to_float64_seconds(current_time_monotonic());

@@ -30,8 +30,9 @@ guid_from_text :: (text: string) -> Windows_Api.GUID {
 }
 
 #scope_file
-libc :: #library,system "c"; @native(external)
-abort_bad_guid :: () #foreign libc "abort"; @Exits
+Libc :: #import "internal/libc";
+
+abort_bad_guid :: Libc.c_abort;
 
 hex_digit_value :: (c: u8) -> u8 {
     if c >= #char "0" && c <= #char "9" return c - #char "0";

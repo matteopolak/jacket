@@ -358,8 +358,15 @@ KQ_WRITE :: -2;
     EV_ONESHOT :: 0x10;
     EV_ERROR :: 0x4000;
 
-    c_kqueue :: () -> s32 #foreign libc "kqueue";
-    c_kevent :: (kq: s32, changes: *Kevent, change_count: s32, events: *Kevent, event_count: s32, timeout: *Timespec) -> s32 #foreign libc "kevent";
+    Posix_Poll :: #import "internal/bindings/posix/poll";
+
+    c_kqueue :: Posix_Poll.kqueue;
+
+    // `Kevent` and `Timespec` have the layout of the header's `kevent` and `timespec`.
+    c_kevent :: inline (kq: s32, changes: *Kevent, change_count: s32, events: *Kevent, event_count: s32, timeout: *Timespec) -> s32 {
+        return Posix_Poll.kevent_(kq, cast(*Posix_Poll.kevent) changes, change_count, cast(*Posix_Poll.kevent) events, event_count,
+                                  cast(*Posix_Types.timespec) timeout);
+    }
 
     kqueue_start :: (engine: *Engine) {
         engine.backend = .KQUEUE;
@@ -473,9 +480,18 @@ KQ_WRITE :: -2;
     EPOLL_CTL_MOD :: 3;
     EPOLL_CLOEXEC :: 0x80000;
 
-    c_epoll_create1 :: (flags: s32) -> s32 #foreign libc "epoll_create1";
-    c_epoll_ctl :: (epfd: s32, operation: s32, fd: s32, event: *Epoll_Event) -> s32 #foreign libc "epoll_ctl";
-    c_epoll_wait :: (epfd: s32, events: *Epoll_Event, max_events: s32, milliseconds: s32) -> s32 #foreign libc "epoll_wait";
+    Posix_Poll :: #import "internal/bindings/posix/poll";
+
+    c_epoll_create1 :: Posix_Poll.epoll_create1;
+
+    // `Epoll_Event` has the layout of the header's `epoll_event`, with the data split into the descriptor and a word.
+    c_epoll_ctl :: inline (epfd: s32, operation: s32, fd: s32, event: *Epoll_Event) -> s32 {
+        return Posix_Poll.epoll_ctl(epfd, operation, fd, cast(*Posix_Poll.epoll_event) event);
+    }
+
+    c_epoll_wait :: inline (epfd: s32, events: *Epoll_Event, max_events: s32, milliseconds: s32) -> s32 {
+        return Posix_Poll.epoll_wait(epfd, cast(*Posix_Poll.epoll_event) events, max_events, milliseconds);
+    }
 
     // `epoll_pwait2` (Linux 5.11) takes the timeout in nanoseconds; `epoll_wait` rounds it up to a
     // whole millisecond, which delays a timer 100 us away by up to 1 ms. The raw system call: libc
@@ -494,7 +510,9 @@ KQ_WRITE :: -2;
         Long :: s32;
     }
 
-    raw_syscall :: (number: Long, a1: Long, a2: Long, a3: Long, a4: Long, a5: Long, a6: Long) -> Long #foreign libc "syscall";
+    raw_syscall :: (number: Long, a1: Long, a2: Long, a3: Long, a4: Long, a5: Long, a6: Long) -> Long {
+        return Posix_Files.syscall(number, a1, a2, a3, a4, a5, a6);
+    }
 
     // Set when the kernel answers ENOSYS (or a sandbox refuses the call): `epoll_wait` from then on.
     epoll_pwait2_missing: bool;

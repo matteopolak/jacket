@@ -7,12 +7,11 @@ set_errno :: inline (value: Posix_Errno_Types.OS_Error_Code) #no_context {
 }
 
 #scope_file
+// The C library reaches `errno` through a function whose name depends on the system.
 #if OS == .MACOS || OS == .IOS {
-    address :: () -> *s32 #foreign libc "__error";
+    address :: Posix_Errno_Types.__error;
 } else #if OS == .ANDROID {
-    address :: () -> *s32 #foreign libc "__errno";
+    address :: Posix_Errno_Types.__errno;
 } else {
-    address :: () -> *s32 #foreign libc "__errno_location";
+    address :: Posix_Errno_Types.__errno_location;
 }
-
-libc :: #library,system "c"; @native(external)

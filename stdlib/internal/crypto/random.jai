@@ -30,7 +30,15 @@ random_bytes :: (out: [] u8) -> bool {
     bcrypt :: #system_library "bcrypt"; @native(external)
     bcrypt_fill :: (algorithm: *void, buffer: *u8, count: u32, flags: u32) -> s32 #foreign bcrypt "BCryptGenRandom";
     USE_SYSTEM_PREFERRED_RNG: u32 : 0x2;
+} else #if OS == .LINUX || OS == .MACOS {
+    Posix_System :: #import "internal/bindings/posix/system";
+
+    getentropy :: Posix_System.getentropy;
+
+    #import "internal/libc";
 } else {
+    // Android's generated part leaves `getentropy` out (its header declares it from API level 28) and WASI's
+    // C library has no generated module yet.
     libc :: #library,system "c"; @native(external)
     getentropy :: (buffer: *void, length: C_Size) -> s32 #foreign libc;
 

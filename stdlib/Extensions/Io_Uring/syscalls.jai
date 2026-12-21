@@ -36,18 +36,25 @@ ERR_OPNOTSUPP :: 95;
 
 #scope_file
 
-libc :: #system_library "libc"; @native(external)
+Posix_Syscall :: #import "internal/bindings/posix/files";
 
 // C's `long`, which is pointer-sized on every Linux ABI (LP64 and ILP32): 8 bytes on x86-64 and
-// arm64, 4 on i686. Spelled without POSIX so the portable protocol tests load this file anywhere.
+// arm64, 4 on i686: the type the generated `syscall` takes and returns.
 #if size_of(*void) == 8 {
     Long :: s64;
 } else {
     Long :: s32;
 }
 
-// libc's variadic syscall() called with six fixed arguments, all `long`.
-raw_syscall :: (number: Long, a1: Long, a2: Long, a3: Long, a4: Long, a5: Long, a6: Long) -> Long #foreign libc "syscall";
+// libc's variadic syscall() called with six arguments, all `long`.
+raw_syscall :: (number: Long, a1: Long, a2: Long, a3: Long, a4: Long, a5: Long, a6: Long) -> Long {
+    #if OS == .LINUX {
+        return Posix_Syscall.syscall(number, a1, a2, a3, a4, a5, a6);
+    } else {
+        // The protocol tests load this file on other systems too, whose `syscall` takes and returns an `int`.
+        return Posix_Syscall.syscall(cast,trunc(s32) number, a1, a2, a3, a4, a5, a6);
+    }
+}
 
 kernel_result :: (result: Long) -> s32 {
     if result == -1 return -c_errno_address().*;

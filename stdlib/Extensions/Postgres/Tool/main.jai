@@ -33,8 +33,14 @@ Json :: #import "Extensions/Json";
 Pg :: #import "Extensions/Postgres";
 #import "Extensions/System";
 
-libc :: #system_library "libc"; @native(external)
-system :: (command: *u8) -> s32 #foreign libc;
+#if OS == .WINDOWS {
+    crt :: #system_library "libc"; @native(external)
+    system :: (command: *u8) -> s32 #foreign crt;
+} else {
+    Posix_Stdlib :: #import "internal/bindings/posix/stdlib";
+
+    system :: Posix_Stdlib.system;
+}
 
 Options :: struct {
     command: string;

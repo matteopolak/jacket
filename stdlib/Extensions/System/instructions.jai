@@ -93,17 +93,21 @@ instructions_counted :: (counter: *Instruction_Counter) -> s64 {
 #scope_file
 
 #if INSTRUCTIONS_SUPPORTED {
-    perf_libc :: #system_library "libc"; @native(external)
+    Posix_Errno :: #import "internal/bindings/posix/errno";
+    Posix_Files :: #import "internal/bindings/posix/files";
+    Posix_Terminal :: #import "internal/bindings/posix/terminal";
 
-    // `syscall` takes its arguments after the number; the kernel reads six registers.
-    perf_syscall :: (number: s64, a: *void, b: s32, c: s32, d: s32, e: u64) -> s64 #foreign perf_libc "syscall";
-    perf_ioctl :: (fd: s32, request: u64, argument: u64) -> s32 #foreign perf_libc "ioctl";
-    perf_read :: (fd: s32, buffer: *void, count: u64) -> s64 #foreign perf_libc "read";
-    perf_close :: (fd: s32) -> s32 #foreign perf_libc "close";
-    perf_errno_location :: () -> *s32 #foreign perf_libc "__errno_location";
+    // `syscall` takes its arguments after the number, each as wide as a register; the kernel reads six.
+    perf_syscall :: (number: s64, a: *void, b: s32, c: s32, d: s32, e: u64) -> s64 {
+        return Posix_Files.syscall(number, a, cast(s64) b, cast(s64) c, cast(s64) d, e);
+    }
+
+    perf_ioctl :: Posix_Terminal.ioctl;
+    perf_read :: Posix_Files.read;
+    perf_close :: Posix_Files.close;
 
     errno :: () -> s32 {
-        return perf_errno_location().*;
+        return Posix_Errno.__errno_location().*;
     }
 
     ENOENT :: 2;

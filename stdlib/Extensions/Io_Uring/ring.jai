@@ -403,10 +403,9 @@ supports :: (probe: *Probe, opcode: io_uring_op) -> bool {
 
 #scope_file
 
-libc :: #system_library "libc"; @native(external)
-
 #import "internal/libc";
 
+Posix_Files :: #import "internal/bindings/posix/files";
 Posix_Memory :: #import "internal/bindings/posix/memory";
 Posix_Types :: #import "internal/bindings/posix/types";
 
@@ -419,7 +418,7 @@ munmap :: (address: *void, length: u64) -> s32 {
     return Posix_Memory.munmap(address, cast(Posix_Types.size_t) length);
 }
 
-close :: (descriptor: s32) -> s32 #foreign libc; @FreesArgument
+close :: Posix_Files.close;
 
 PROT_READ_WRITE :: 3;
 MAP_SHARED :: 0x01;

@@ -144,12 +144,19 @@ compile_time_unknown :: (message: string) #compiler #no_context {}
         return true;
     }
 } else {
-    libc :: #system_library "libc"; @native(external)
-
     #import "internal/libc";
 
-    c_dup :: (fd: s32) -> s32 #foreign libc "dup";
-    c_dup2 :: (fd: s32, to: s32) -> s32 #foreign libc "dup2";
+    #if OS == .WASM {
+        // WASI's C library has no generated module yet.
+        libc :: #system_library "libc"; @native(external)
+        c_dup :: (fd: s32) -> s32 #foreign libc "dup";
+        c_dup2 :: (fd: s32, to: s32) -> s32 #foreign libc "dup2";
+    } else {
+        Posix_Files :: #import "internal/bindings/posix/files";
+
+        c_dup :: Posix_Files.dup;
+        c_dup2 :: Posix_Files.dup2;
+    }
 
     answers: s32 = 1;
 
