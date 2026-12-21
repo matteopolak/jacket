@@ -1517,7 +1517,9 @@ ge_comment_markdown :: (raw: string, width: int, blocks: bool) -> string {
 // `text` with no empty line at its start or end and never more than one empty line in a row, fenced code included.
 // A line of only spaces is empty.
 //
-//     ge_collapse_blank_lines("\n\na\n\n\n\nb\n\n")   // "a\n\nb"
+// ```
+// ge_collapse_blank_lines("\n\na\n\n\n\nb\n\n")   // "a\n\nb"
+// ```
 ge_collapse_blank_lines :: (text: string) -> string {
     result: String_Builder;
     previous_blank := true;

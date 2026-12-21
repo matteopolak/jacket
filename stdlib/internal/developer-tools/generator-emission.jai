@@ -129,9 +129,11 @@ ge_fence_bounds :: (text: string) -> low: int, high: int {
 // `text`, a trimmed line of a comment, without its fence (see [ge_fence_bounds]), and with every stretch of spaces and
 // tabs between its words a single space.
 //
-//     ge_strip_comment_fences("-**** Title ****")           // "Title"
-//     ge_strip_comment_fences("*******\tCreation\t*******")   // "Creation"
-//     ge_strip_comment_fences("a ---- b")                   // "a ---- b"
+// ```
+// ge_strip_comment_fences("-**** Title ****")           // "Title"
+// ge_strip_comment_fences("*******\tCreation\t*******")   // "Creation"
+// ge_strip_comment_fences("a ---- b")                   // "a ---- b"
+// ```
 ge_strip_comment_fences :: (text: string) -> string {
     low, high := ge_fence_bounds(text);
     result := slice(text, low, max(high - low, 0));
