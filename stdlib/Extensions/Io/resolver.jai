@@ -494,18 +494,13 @@ helper_main :: (thread: *Thread.Thread) -> s64 {
 }
 
 #if OS != .WINDOWS {
-    #if OS == .MACOS || OS == .IOS {
-        c_getaddrinfo :: (node: *u8, service: *u8, hints: *Addrinfo, result: **Addrinfo) -> s32 #c_call {
-            return Posix_Sockets.getaddrinfo(node, service, xx hints, xx result);
-        }
-
-        c_freeaddrinfo :: (result: *Addrinfo) #c_call {
-            Posix_Sockets.freeaddrinfo(xx result);
-        } @FreesArgument
-    } else {
-        c_getaddrinfo :: (node: *u8, service: *u8, hints: *Addrinfo, result: **Addrinfo) -> s32 #foreign libc "getaddrinfo";
-        c_freeaddrinfo :: (result: *Addrinfo) #foreign libc "freeaddrinfo"; @FreesArgument
+    c_getaddrinfo :: (node: *u8, service: *u8, hints: *Addrinfo, result: **Addrinfo) -> s32 #c_call {
+        return Posix_Sockets.getaddrinfo(node, service, xx hints, xx result);
     }
+
+    c_freeaddrinfo :: (result: *Addrinfo) #c_call {
+        Posix_Sockets.freeaddrinfo(xx result);
+    } @FreesArgument
 
     address_info :: (host: *u8, hints: *Addrinfo, found: **Addrinfo) -> s32 {
         return c_getaddrinfo(host, null, hints, found);
