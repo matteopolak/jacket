@@ -2,6 +2,9 @@
 //
 // - [allocator_proc] is the allocator procedure; call it directly or wrap it in an `Allocator`.
 // - [usable_size] and [is_this_yours] ask about an allocation.
+// - It refuses to free or resize a pointer it did not hand out (a local, a global, another allocator's memory, a block that
+//   was already freed, or a claimed size larger than the block): the call is reported with `assert` as an invalid pointer and
+//   returns null, and nothing reaches `free`. With `ENABLE_ASSERTS = false` the report is off and the pointer is still left alone.
 // - Where the C allocator backs it (not x64), `.IS_THIS_YOURS` is available on macOS only, answered with `malloc_zone_from_ptr`; other systems have no check that is safe for any pointer, so the capability is not advertised.
 //
 // ```jai

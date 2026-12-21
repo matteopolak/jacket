@@ -14,13 +14,15 @@
 // ```
 
 #module_parameters()(
-    // Tracks every allocation, so leaks can be reported.
+    // Tracks every allocation, so leaks can be reported. It also runs during compile-time execution, where it never connects to a viewer.
+    // Zero-byte ranges are not recorded. `Pool` and `Flat_Pool` are tracked like any other allocator: their reset and
+    // `fini` end every range they handed out, and a pool shows in leak reports as its blocks.
     MEMORY_DEBUGGER := false,
     // Compiles `assert` out when `false`.
     ENABLE_ASSERT := true,
     // The memory debugger's implementation, to replace it with your own.
     REPLACEMENT_INTERFACE: $I/interface Memory_Debugger_Interface = Memory_Debugger_Interface,
-    // Lets the memory debugger draw its live view.
+    // Lets the memory debugger draw its live view. It tries to connect to a separate viewer on Linux, macOS and Windows every half second; no viewer running is not an error, and tracking works either way.
     VISUALIZE_MEMORY_DEBUGGER := true,
     // Overwrites temporary storage when it is reset, to expose stale pointers.
     TEMP_ALLOCATOR_OVERWRITE_MEMORY := false,

@@ -370,6 +370,9 @@ lay_out_float :: (builder: *String_Builder, format: FormatFloat, text: string, p
 }
 
 // The fewest significant digits that read back as `value`, as printed by the `g` conversion.
+//
+// It checks each try against the rounding interval with integer arithmetic and never calls the parser, so a program
+// that prints does not compile the parsing code. Keep it that way.
 shortest_text :: (value: float64, wide: bool, power_of_two: bool) -> string {
     limit := ifx wide then 17 else 9;
     low := 1;

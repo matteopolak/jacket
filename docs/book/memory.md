@@ -209,4 +209,4 @@ The program decides when temporary storage is reset: once per frame in a game, o
 
 The calculator now has variables and no leaks. Functions such as `max(width, height)` need a second table looked up by name, and a third kind of node, which needs a third copy of the code that allocates a node and sets its kind. The next chapter writes each of those once, for every type.
 
-Reference: [context](../language/context.md), the [default allocator](../stdlib/default-allocator.md) and the [memory debugger](../stdlib/memory-debugger.md).
+Reference: [context](../language/context.md), the `Default_Allocator` module and the `MEMORY_DEBUGGER` parameter of `Basic` in the API reference.

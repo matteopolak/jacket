@@ -4,7 +4,7 @@
 // app is built. Each frame that scrolls, resizes or changes the list works out which rows are in
 // view (plus a few more on each side), keeps the rows it has for those keys, disposes the rest and
 // builds the missing ones. The cost of a frame follows the number of rows in view, never the
-// number of rows in the list. See docs/stdlib/ui-reactive.md.
+// number of rows in the list. See docs/extensions/ui-reactive.md.
 
 // How a `virtual_list` sizes and builds its rows.
 //

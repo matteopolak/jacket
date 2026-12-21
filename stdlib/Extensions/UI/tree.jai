@@ -3,7 +3,7 @@
 // A widget is declared once, by a call in the app's build procedure or in a branch of `show` or
 // `each`. Its node lives until the scope it was made in is disposed. After that only bindings
 // (`bind`, `label(data, proc)`) and tracked paint and measure procedures run again, when a signal they
-// read changes. See docs/stdlib/ui-reactive.md.
+// read changes. See docs/extensions/ui-reactive.md.
 
 // How a node lays out and paints.
 Node_Kind :: enum u8 {

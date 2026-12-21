@@ -40,7 +40,6 @@ The [command-line reference](reference/tools.md) lists every flag and environmen
 - The [API reference](https://jacket.matteopolak.com) documents every module of `stdlib/`.
 - [Extensions](extensions/README.md): one page per module that only Jacket has, and [how they are organized](extensions/organization.md).
 - [PostgreSQL](postgres/README.md): the client, typed queries, the ORM, schemas and migrations.
-- How parts of the standard library behave: [default allocator](stdlib/default-allocator.md), [memory debugger](stdlib/memory-debugger.md), [float conversion](stdlib/float-conversion.md), [MeowHash input safety](stdlib/meow-hash-safety.md), [ICO files](stdlib/ico-files.md), [GetRect default font](stdlib/getrect-default-font.md), [Simp text](stdlib/simp-text.md), [reactive UI](stdlib/ui-reactive.md) and [Android APK signing](stdlib/android-apk-signing.md).
 
 ## Examples
 

@@ -1,6 +1,6 @@
 name: float corpus
 # The whole parse-number-fxx-test-data corpus (about 5 million lines) against string_to_float and
-# string_to_float64, which the regular test reads in part (tools/conformance/float, docs/stdlib/float-conversion.md).
+# string_to_float64, which the regular test reads in part (tools/conformance/float).
 # Nightly and by hand.
 on:
   schedule:

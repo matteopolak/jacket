@@ -72,6 +72,6 @@ An `Image` is `width`, `height`, `format` and `pixels`, with rows packed top to 
 
 PNG time is mostly [Deflate](deflate.md). The module also uses `Extensions/SIMD` for unfilter and resize loops and `Extensions/Text` for JPEG marker preflight.
 
-`Ico_File.create_ico_file_from_bitmap_filename` uses these decoders on wasm, applies `DEFAULT_MAX_PIXELS` (`1 << 26`) and requires RGB or RGBA output before conversion. Native filename loading keeps stb and its format coverage. See [ICO file creation](../stdlib/ico-files.md) for ownership, limits and WASI execution.
+`Ico_File.create_ico_file_from_bitmap_filename` uses these decoders on wasm, applies `DEFAULT_MAX_PIXELS` (`1 << 26`) and requires RGB or RGBA output before conversion. Native filename loading keeps stb and its format coverage. See the `Ico_File` module docs for ownership and limits.
 
 [Image codec coverage](../maintainers/tools/image-conformance.md) lists the pinned corpora, independent encoder checks, alternative API profiles and validation commands.

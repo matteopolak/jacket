@@ -1,6 +1,6 @@
 # UI
 
-`Extensions/UI` is a native user interface library. It provides a window, its own rendering on [WebGPU](webgpu.md), FreeType text, input routing, layout and a retained widget tree. Widgets are built once, and signals drive what changes. It is native only. [`examples/editor`](../../examples/editor/README.md) is a full application built on it. The model is written up in [ui-reactive](../stdlib/ui-reactive.md).
+`Extensions/UI` is a native user interface library. It provides a window, its own rendering on [WebGPU](webgpu.md), FreeType text, input routing, layout and a retained widget tree. Widgets are built once, and signals drive what changes. It is native only. [`examples/editor`](../../examples/editor/README.md) is a full application built on it. The model is written up in [ui-reactive](ui-reactive.md).
 
 ```jai
 #import "Basic";

@@ -1,4 +1,4 @@
-// Signals, memos, effects and scopes: the reactive core under the UI. See docs/stdlib/ui-reactive.md.
+// Signals, memos, effects and scopes: the reactive core under the UI. See docs/extensions/ui-reactive.md.
 //
 // Everything is one heap allocation owned by the scope that was current when it was made. `set`
 // marks readers stale; `flush` runs the stale effects.

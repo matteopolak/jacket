@@ -81,7 +81,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 - The public modules: Basic, String, Hash_Table, File, Thread, Process, Math, Random, Sort, Compiler, Simp, GetRect, Sound_Player, Iprof, Print_Color, Socket and more, in the [API reference](https://jacket.matteopolak.com).
 - [Bindings_Generator](tools/bindings-comments.md): bindings for C, C++ and Objective-C from real headers, with header comments kept as docs.
 - [Bundled native libraries](tools/native-libraries.md): stb, lz4, FreeType, HarfBuzz, Dear ImGui, mbedTLS, SDL3, mimalloc and others ship with releases.
-- [Memory debugger](stdlib/memory-debugger.md): leak reports and live-allocation views.
+- Memory debugger: leak reports and live-allocation views, enabled by the `MEMORY_DEBUGGER` parameter of `Basic`.
 
 ## Extensions
 
@@ -127,7 +127,7 @@ New here? [Install Jacket](#installing), then read [the book](book/README.md).
 
 ### Graphics, games and audio
 
-- [`UI`](extensions/ui.md): native windows with a retained widget tree updated by signals ([how it works](stdlib/ui-reactive.md)), and [`Desktop`](extensions/desktop.md) menus, file dialogs and IME.
+- [`UI`](extensions/ui.md): native windows with a retained widget tree updated by signals ([how it works](extensions/ui-reactive.md)), and [`Desktop`](extensions/desktop.md) menus, file dialogs and IME.
 - [`WebGPU`](extensions/webgpu.md): the `webgpu.h` API natively and in the browser.
 - [`SDL3`](extensions/sdl3.md) and [`Raylib`](extensions/raylib.md).
 - [`Image`](extensions/image.md): decode and encode common formats, resize, crop and rotate.

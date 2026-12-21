@@ -80,7 +80,10 @@ set_default_theme :: (theme: Overall_Theme) {
 
 // Initializes the library with a draw procedure table and a default font.
 //
-// - default_font: the font data to use; empty selects the bundled font.
+// - default_font: the font data to use; empty selects the bundled Noto Sans, embedded in the program at compile time
+//   (about 600 KB). Text uses the theme's `font`, then `default_overall_theme.font`, then this font at a pixel height of
+//   0.6 times the widget's rectangle height, rounded. Each size is loaded once and kept until the next `ui_init`, so a UI
+//   that animates heights loads many sizes. With custom `Draw_Procs` that have no `get_font_at_size`, there is no default font.
 // - procs: the drawing callbacks to copy. With null, `Simp` drawing is used when the module is imported with
 //   the default `Type_Indicator`; otherwise `draw_procs` is left as it was.
 //
