@@ -1377,7 +1377,7 @@ main {
   margin-bottom: 10px;
 }
 
-.crumbs ol {
+.crumb-list {
   display: flex;
   flex-wrap: wrap;
   margin: 0;
@@ -1385,20 +1385,20 @@ main {
   list-style: none;
 }
 
-.crumbs li + li::before {
+.crumb + .crumb::before {
   content: "\203A";
   margin: 0 8px;
   color: var(--muted);
   opacity: 0.7;
 }
 
-.crumbs a {
+.crumb-link {
   color: var(--muted);
   text-decoration: none;
 }
 
-.crumbs a:hover,
-.crumbs a:focus-visible {
+.crumb-link:hover,
+.crumb-link:focus-visible {
   color: var(--fg);
 }
 

@@ -719,7 +719,7 @@ mod doc {
             String::from_utf8_lossy(&output.stderr)
         );
         let read = |path: &str| std::fs::read_to_string(temp.join("site").join(path)).unwrap();
-        let nav = "<nav class=\"crumbs\" aria-label=\"Breadcrumb\"><ol>";
+        let nav = "<nav class=\"crumbs\" aria-label=\"Breadcrumb\"><ol class=\"crumb-list\">";
         // The breadcrumb comes first in the page, then the title; its last entry is the page and
         // is not a link.
         let crumbs = |html: &str| {
@@ -736,23 +736,28 @@ mod doc {
         let defer = crumbs(&read("specification/defer.html"));
 
         assert!(
-            defer.contains("<li><a href=\"/specification\">Specification</a></li>"),
+            defer.contains("<li class=\"crumb\"><a class=\"crumb-link\" href=\"/specification\">Specification</a></li>"),
             "{defer}"
         );
         assert!(
-            defer.contains("<li><a href=\"/specification#basics\">Basics</a></li>"),
+            defer.contains("<li class=\"crumb\"><a class=\"crumb-link\" href=\"/specification#basics\">Basics</a></li>"),
             "{defer}"
         );
         assert!(
-            defer.ends_with("<li><span aria-current=\"page\">Defer</span></li></ol>"),
+            defer.ends_with(
+                "<li class=\"crumb\"><span aria-current=\"page\">Defer</span></li></ol>"
+            ),
             "{defer}"
         );
         // A Learn page.
         let hello = crumbs(&read("learn/hello.html"));
 
-        assert!(hello.contains("<a href=\"/learn\">Learn</a>"), "{hello}");
         assert!(
-            hello.contains("<a href=\"/learn#first-steps\">First steps</a>"),
+            hello.contains("<a class=\"crumb-link\" href=\"/learn\">Learn</a>"),
+            "{hello}"
+        );
+        assert!(
+            hello.contains("<a class=\"crumb-link\" href=\"/learn#first-steps\">First steps</a>"),
             "{hello}"
         );
         assert!(
@@ -762,9 +767,12 @@ mod doc {
         // A page of a section split from one file, and a plain guide page.
         let build = crumbs(&read("tools/jacket-build.html"));
 
-        assert!(build.contains("<a href=\"/tools\">Tools</a>"), "{build}");
         assert!(
-            build.contains("<a href=\"/tools#build\">Build</a>"),
+            build.contains("<a class=\"crumb-link\" href=\"/tools\">Tools</a>"),
+            "{build}"
+        );
+        assert!(
+            build.contains("<a class=\"crumb-link\" href=\"/tools#build\">Build</a>"),
             "{build}"
         );
         assert!(
@@ -787,7 +795,10 @@ mod doc {
         );
         let item = crumbs(&read("api/Core/VALUE.html"));
 
-        assert!(item.contains("<a href=\"/api/Core\">Core</a>"), "{item}");
+        assert!(
+            item.contains("<a class=\"crumb-link\" href=\"/api/Core\">Core</a>"),
+            "{item}"
+        );
         assert!(
             item.ends_with("<span class=\"mono\" aria-current=\"page\">VALUE</span></li></ol>"),
             "{item}"

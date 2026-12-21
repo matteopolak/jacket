@@ -629,7 +629,7 @@ a_page_with_a_place_in_its_section_shows_a_breadcrumb_above_the_title :: () {
     }
     page := render(*site, *view);
     defer free(page);
-    expect(contains(page, "<nav class=\"crumbs\" aria-label=\"Breadcrumb\"><ol><li><a href=\"/learn\">Learn</a></li><li><a href=\"/learn#basics\">Basics</a></li><li><span aria-current=\"page\">Procedures</span></li></ol></nav>"));
+    expect(contains(page, "<nav class=\"crumbs\" aria-label=\"Breadcrumb\"><ol class=\"crumb-list\"><li class=\"crumb\"><a class=\"crumb-link\" href=\"/learn\">Learn</a></li><li class=\"crumb\"><a class=\"crumb-link\" href=\"/learn#basics\">Basics</a></li><li class=\"crumb\"><span aria-current=\"page\">Procedures</span></li></ol></nav>"));
 
     // A page at the top of its section has none.
     content := get_pointer(*view.content, Content_Guide);

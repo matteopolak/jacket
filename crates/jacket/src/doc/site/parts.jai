@@ -78,7 +78,7 @@ Source :: (out: *Out, url: *string) {
 // The page's place in the navigation, above its title. The last crumb is the page itself.
 Crumbs :: (out: *Out, crumbs: [] Crumb) {
     html(out, #string HTML
-{if crumbs.count}<nav class="crumbs" aria-label="Breadcrumb"><ol>{for c, n: crumbs}<li>{if c.href}<a href="{esc(c.href.*)}">{esc(c.label)}</a>{else}<span{if c.mono} class="mono"{end}{if n + 1 == crumbs.count} aria-current="page"{end}>{esc(c.label)}</span>{end}</li>{end}</ol></nav>
+{if crumbs.count}<nav class="crumbs" aria-label="Breadcrumb"><ol class="crumb-list">{for c, n: crumbs}<li class="crumb">{if c.href}<a class="crumb-link" href="{esc(c.href.*)}">{esc(c.label)}</a>{else}<span{if c.mono} class="mono"{end}{if n + 1 == crumbs.count} aria-current="page"{end}>{esc(c.label)}</span>{end}</li>{end}</ol></nav>
 {end}
 HTML
     );
