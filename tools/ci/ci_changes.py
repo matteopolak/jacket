@@ -77,6 +77,7 @@ JOBS = {
     "windows-native": "windows",
     "windows-stdlib": "windows",
     "windows-smoke": "windows",
+    "windows-gui": "windows",
 }
 
 # Focused acceptance jobs require an explicit jobs= request, never default push/PR work.
