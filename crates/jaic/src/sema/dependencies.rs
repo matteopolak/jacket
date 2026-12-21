@@ -24,15 +24,52 @@ impl Compiler {
     /// or cancelling an executed caller. Memory effects/calls/control flow stop
     /// this preflight; those paths use the retained interpreter controller.
     pub(super) fn preflight_thunk_entry(&mut self, function: &ir::Func) -> Result<()> {
-        let Some(callee) = initial_direct_callee(function) else {
-            return Ok(());
-        };
-        let Some(procedure) = self.procs_of_func(callee).next() else {
-            return Ok(());
-        };
+        if let Some(callee) = initial_direct_callee(function) {
+            let procedure = self.procs_of_func(callee).next();
 
-        if self.proc(procedure).needs_body() {
-            self.lower_body(procedure)?;
+            if let Some(procedure) = procedure
+                && self.proc(procedure).needs_body()
+            {
+                self.lower_body(procedure)?;
+            }
+        }
+
+        self.preflight_waiting_bodies(function)
+    }
+
+    /// A run that has started cannot be started again, so the bodies it reaches by direct calls
+    /// through the workspace's own code are checked first, and one that needs a name a metaprogram
+    /// intercepting the workspace may still add keeps the run from starting: it is tried again
+    /// when more code has arrived, and at the end, when none can. Any other error is left to the
+    /// call that reaches the body, and the standard library's bodies are not waited for.
+    fn preflight_waiting_bodies(&mut self, function: &ir::Func) -> Result<()> {
+        let mut seen = HashSet::default();
+        let mut pending = direct_callees(function);
+
+        while let Some(callee) = pending.pop() {
+            if !seen.insert(callee) {
+                continue;
+            }
+
+            let procedure = self.procs_of_func(callee).next();
+            let Some(procedure) = procedure else {
+                continue;
+            };
+
+            if self.is_library_file(self.proc(procedure).span.file) {
+                continue;
+            }
+
+            if self.proc(procedure).needs_body()
+                && let Err(error) = self.lower_body(procedure)
+                && self.epochs.waits_for_name(&error)
+            {
+                return Err(error);
+            }
+
+            if let Some(Some(body)) = self.out.program.funcs.get(callee.0 as usize) {
+                pending.extend(direct_callees(body));
+            }
         }
 
         Ok(())
@@ -359,6 +396,22 @@ impl Compiler {
             }
         }
     }
+}
+
+/// The functions `function` calls directly, in any block.
+fn direct_callees(function: &ir::Func) -> Vec<ir::FuncId> {
+    function
+        .blocks
+        .iter()
+        .flat_map(|block| &block.insts)
+        .filter_map(|instruction| match instruction {
+            ir::Inst::Call(call) => match call.callee {
+                ir::Callee::Func(id) => Some(id),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
 }
 
 /// Only register/address preparation and direct thunk-slot accesses may precede
