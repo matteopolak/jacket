@@ -481,3 +481,15 @@ fn an_operator_made_of_a_procedure_of_a_call_has_the_same_diagnostics_after_blan
         "../../../tests/compiler/regressions/operator-procedure-of-call.jai"
     ));
 }
+
+/// A struct a `#add_context` member points to is made again by an edit: the `Context` the
+/// program has is not left holding the one that went, whose spans no longer have a place in
+/// the text.
+#[test]
+fn a_context_member_names_the_struct_after_blank_lines() {
+    let source =
+        include_str!("../../../tests/compiler/regressions/add-context-pointer-to-global.jai");
+
+    assert_same(source);
+    assert_same_diagnostics(source);
+}

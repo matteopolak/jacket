@@ -102,16 +102,22 @@ impl Compiler {
     }
 
     /// The owners that looked up one of `names`, to make again. The edit is refused when one of
-    /// them is a check made once as the program loaded: a directive, or the entity of a named
-    /// import, whose arguments are evaluated when it resolves. Nothing makes those again.
+    /// them is a check made once as the program loaded: a directive, the entity of a named
+    /// import (whose arguments are evaluated when it resolves) or the layout of the `Context`
+    /// (the types of its `#add_context` members). Nothing makes those again.
     pub(super) fn ide_owners_to_redo(
         &self,
         names: &[(ScopeId, Sym)],
         reach: &mut HashMap<ScopeId, HashSet<ScopeId>>,
     ) -> Result<Vec<Owner>, DeclarationRefused> {
         let owners = self.ide_owners_looking_up(names, reach);
+        let context = self
+            .ty
+            .context_type
+            .and_then(|ty| self.ty.types.as_struct(ty));
         let read = owners.iter().any(|owner| match owner {
             Owner::Directive(_) => true,
+            Owner::Layout(s) => Some(*s) == context,
             Owner::Entity(id) => matches!(self.entity(*id).kind, EntityKind::Import(_)),
             _ => false,
         });

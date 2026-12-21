@@ -116,9 +116,9 @@ pub enum DeclarationRefused {
     /// A macro (`#expand`) is what goes: its expansions in other bodies hold spans of its text.
     Macro,
     /// What a check made once as the program loaded read (a static `#if`, an `#import`'s
-    /// arguments, a `using`, a top-level `#run`) is a name the edit made again: that check is
-    /// not made again by an edit, so its facts would name the declaration that went. The compile
-    /// has changed.
+    /// arguments, a `using`, a top-level `#run`, the types of the `Context`'s `#add_context`
+    /// members) is a name the edit made again: that check is not made again by an edit, so its
+    /// facts would name the declaration that went. The compile has changed.
     ReadByDirective,
 }
 
