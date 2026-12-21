@@ -390,11 +390,12 @@ impl Compiler {
 
             if (id.0 as usize) < total
                 && !self.ide_gone(id)
-                && let Some((whole, lenient)) = self.ide_failed_state(id)
+                && let Some((whole, header, lenient)) = self.ide_failed_state(id)
             {
                 let text = self.src.sources.snippet(whole);
+                let header = self.src.sources.snippet(header);
 
-                index.insert(id, lenient, text);
+                index.insert(id, lenient, text, header);
             }
         }
 
@@ -406,7 +407,7 @@ impl Compiler {
     /// Whether the body of `id` failed in a file the editor checks whole, and where its text is
     /// (the whole procedure) and whether it failed partway (else its signature failed and it was
     /// not checked at all).
-    fn ide_failed_state(&mut self, id: ProcId) -> Option<(Span, bool)> {
+    fn ide_failed_state(&mut self, id: ProcId) -> Option<(Span, Span, bool)> {
         let p = self.proc(id);
 
         if p.is_poly || p.is_macro || p.bindings.is_some() || !p.lit.has_body() {
@@ -419,13 +420,14 @@ impl Compiler {
             ..p.span
         };
         let lenient = self.pr.lenient_failures.contains_key(&id);
+        let header = p.lit.header.span;
         let broken = match p.body_state {
             BodyState::Queued => lenient,
             BodyState::NotNeeded => self.signature(id, self.proc(id).span).is_err(),
             _ => false,
         };
 
-        (broken && self.ide_wants(whole.file)).then_some((whole, lenient))
+        (broken && self.ide_wants(whole.file)).then_some((whole, header, lenient))
     }
 
     /// The bodies of the index that mention one of `names`.
@@ -478,9 +480,16 @@ impl Compiler {
         else {
             return false;
         };
+        // A body that was not checked because its signature failed looked nothing up: only the
+        // names its header holds can change what the signature says.
+        let words = if body.lenient {
+            &body.words
+        } else {
+            &body.header
+        };
         let near: Vec<&String> = names
             .iter()
-            .filter(|name| body.words.contains(name.as_str()))
+            .filter(|name| words.contains(name.as_str()))
             .collect();
 
         if near.is_empty() {
@@ -516,16 +525,21 @@ pub(crate) struct FailedIndex {
 struct FailedBody {
     /// It failed partway (its lookups before the failure are recorded), not in its signature.
     lenient: bool,
+    /// The words of the procedure's header, where a signature that failed names what it needed.
+    header: HashSet<Box<str>>,
+    /// The words of the whole procedure.
     words: HashSet<Box<str>>,
 }
 
 impl FailedIndex {
-    fn insert(&mut self, id: ProcId, lenient: bool, text: &str) {
-        let words: HashSet<Box<str>> = text
-            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
-            .filter(|w| !w.is_empty())
-            .map(Box::from)
-            .collect();
+    fn insert(&mut self, id: ProcId, lenient: bool, text: &str, header: &str) {
+        let words_of = |text: &str| -> HashSet<Box<str>> {
+            text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .filter(|w| !w.is_empty())
+                .map(Box::from)
+                .collect()
+        };
+        let words = words_of(text);
 
         for word in &words {
             self.words.entry(word.clone()).or_default().push(id);
@@ -535,6 +549,7 @@ impl FailedIndex {
             id,
             FailedBody {
                 lenient,
+                header: words_of(header),
                 words,
             },
         );

@@ -100,10 +100,12 @@ pub enum DeclarationRefused {
     /// only they used and nothing else reaches: a check of the whole program would not check it.
     /// The compile has changed.
     DropsUse,
-    /// A body in a file the editor checks whole was not checked to the end (it failed, or its signature did):
-    /// the names it would have looked up after the failure are not recorded, so the bodies an
-    /// edit touches cannot all be found; one that mentions a name the edit touches, or an edit
-    /// that makes declarations again beside one, is checked as a whole. The compile may have changed. A check of the whole program says what the failed bodies look like.
+    /// A procedure of a file the editor checks whole has a signature that did not resolve, so its
+    /// body was not checked, and its header names one of the names the edit changes or makes
+    /// again: what an edit in place leaves of such a procedure (its hover, the colors of its
+    /// body) is not what a check of the whole program leaves. The compile may have changed. A
+    /// body that failed partway is not a reason: the edit checks it again when it names such a
+    /// name.
     FailedBodies,
     /// The declaration that comes runs compile-time code or loads source: a fresh check of the
     /// program is the one that does that.
@@ -307,29 +309,25 @@ impl Compiler {
 
         // A body in a file the editor checks whole that failed partway, or whose signature
         // failed so that it was not checked at all: the names it would have looked up after the
-        // failure are not recorded. It is read as text: the edit leaves it alone when none of
-        // the names the edit touches is written in it.
+        // failure are not recorded. It is read as text: one that names a name the edit touches,
+        // other than by a lookup it made before it failed, is checked again with the bodies that
+        // looked the name up. A procedure whose signature failed is checked again as a whole
+        // program when its header names one: what an edit in place leaves of a signature that
+        // does not resolve is not what a check of the program leaves.
         let (changed_names, all_names) = self.ide_names_touched(edits);
 
         self.ide_failed_sync();
 
-        // A body that failed in its signature was never checked by name: what it recorded of the
-        // names it uses (the colors of its text) is kept whatever the edit changes of them.
-        if self
-            .ide_failed_mentioning(&all_names)
-            .into_iter()
-            .any(|id| {
-                self.ide_failed_names_beyond(
-                    id,
-                    if self.ide_failed_partway(id) {
-                        &changed_names
-                    } else {
-                        &all_names
-                    },
-                )
-            })
-        {
-            return Err(DeclarationRefused::FailedBodies);
+        let mut failed_bodies: Vec<ProcId> = Vec::new();
+
+        for id in self.ide_failed_mentioning(&all_names) {
+            if self.ide_failed_partway(id) {
+                if self.ide_failed_names_beyond(id, &changed_names) {
+                    failed_bodies.push(id);
+                }
+            } else if self.ide_failed_names_beyond(id, &all_names) {
+                return Err(DeclarationRefused::FailedBodies);
+            }
         }
 
         // What lowering the library's bodies asks of compile-time code is not the edit's doing:
@@ -476,14 +474,20 @@ impl Compiler {
             }
         }
 
-        // What was made again may be named in a body that failed, which is not read as text for
-        // those names (unless the edit changed none of what they were made from).
-        if self
-            .ide_failed_mentioning(&redone_names)
-            .into_iter()
-            .any(|id| self.ide_failed_names_beyond(id, &redone_names))
-        {
-            return Err(DeclarationRefused::FailedBodies);
+        // What was made again may be named in a body that failed: one that failed partway is
+        // checked again, as above; one whose signature failed is not looked at by name.
+        for id in self.ide_failed_mentioning(&redone_names) {
+            if self.ide_gone(id) {
+                continue;
+            }
+
+            if self.ide_failed_partway(id) {
+                if self.ide_failed_names_beyond(id, &redone_names) {
+                    failed_bodies.push(id);
+                }
+            } else if self.ide_failed_names_beyond(id, &redone_names) {
+                return Err(DeclarationRefused::FailedBodies);
+            }
         }
 
         let mut out = DeclarationsEdited {
@@ -492,7 +496,11 @@ impl Compiler {
         };
         let mut seen = HashSet::default();
 
-        for body in self.ide_bodies_looking_up_any(&touched) {
+        let mut looking = self.ide_bodies_looking_up_any(&touched);
+
+        looking.extend(failed_bodies);
+
+        for body in looking {
             if seen.insert(body) && self.body_was_checked(body) {
                 out.bodies.push(body);
             }

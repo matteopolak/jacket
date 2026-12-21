@@ -34,7 +34,7 @@ Moving spans costs what the program costs because a span is a byte offset into i
    |---|---|
    | `placement` | is not one change in one open file the compile still has (several files differ, the file is the metaprogram's own, too many parts replaced since the last check) |
    | `noDeclarations`, `besideDeclarations` | reaches no declaration: white space, a comment, text between declarations that takes nothing out |
-   | `failedBodies` | a body of a file the editor checks whole failed partway (or its signature did, so it was not checked): the names it would have looked up after the failure are not recorded, so the edit is checked again when the body's text names one the edit changes or makes again |
+   | `failedBodies` | a procedure of a file the editor checks whole has a signature that did not resolve, and its header names one the edit changes or makes again: what an edit in place leaves of such a procedure is not what a check of the program leaves. A body that failed partway is not a reason: the names it would have looked up after the failure are not recorded, so the edit checks it again when its text names one the edit changes |
    | `notADeclaration`, `syntax` | holds an `#import`, `#if`, `#load` or other statement, a syntax error, or nothing where nothing was |
    | `used`, `dropsUse` | takes declarations out that a body uses (its users are then checked in a compile of the text), or that were the only use of a polymorphic instance or library body |
    | `runsCode`, `needsCompileTime`, `ranAtCompileTime`, `dependentRanAtCompileTime`, `compileTimeCodeFailed` | runs or inserts code, or compile-time code ran a procedure the edit changes or checks again, or compile-time code failed in the kept compile: what it did came from the old text |
