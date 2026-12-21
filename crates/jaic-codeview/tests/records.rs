@@ -121,6 +121,16 @@ fn run(command: &mut Command) -> String {
 
 /// The program's `CodeView` through `AsmSink`, assembled for `machine`: the object's path.
 fn assemble(dir: &TempDir, machine: Machine) -> PathBuf {
+    assemble_named(dir, machine, |_, name| name)
+}
+
+/// `assemble`, with each function's record named by `name(index, source_name)`: a polymorphic
+/// instance reaches the writer under its display name, the source name and its instance key.
+fn assemble_named(
+    dir: &TempDir,
+    machine: Machine,
+    name: impl Fn(usize, String) -> String,
+) -> PathBuf {
     let program = program();
     let mut sink = AsmSink::new(ObjectSpec {
         format: Format::Coff,
@@ -132,9 +142,11 @@ fn assemble(dir: &TempDir, machine: Machine) -> PathBuf {
     let mut writer = CodeView::new(machine, "jaic (test)");
 
     for index in 0..program.funcs.len() {
-        let Some(record) = record(&program, index) else {
+        let Some(mut record) = record(&program, index) else {
             continue;
         };
+
+        record.name = name(index, std::mem::take(&mut record.name));
         let sym = sink.symbol(&format!("fn{index}"), Binding::Global, SymKind::Func);
         let at = sink.raw(text, &format!(".fill {CODE}, 1, 0xcc\n")).unwrap();
 
@@ -327,6 +339,24 @@ fn the_records_merge_into_a_pdb() {
         assert!(dump.contains("`helper`"), "{link}: {dump}");
         assert!(dump.contains("`jai::Array_View<s64>`"), "{link}: {dump}");
     }
+}
+
+#[test]
+fn a_polymorphic_instance_is_named_with_its_instance_key() {
+    // `fwd#key` is the name the build gives the instance; a Windows executable keeps only the
+    // procedure name of its `.pdb`, so the key has to be in it.
+    let dir = TempDir::new("codeview-instance-key");
+    let object = assemble_named(&dir, Machine::X64, |_, name| {
+        if name == "helper" {
+            format!("{name}#4242")
+        } else {
+            name
+        }
+    });
+    let text = readobj(&object);
+
+    assert!(text.contains("DisplayName: helper#4242\n"), "{text}");
+    assert!(text.contains("DisplayName: main\n"), "{text}");
 }
 
 #[test]

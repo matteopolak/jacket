@@ -161,7 +161,7 @@ impl Section {
 
         self.data[at..at + 4].copy_from_slice(&len.to_le_bytes());
 
-        while self.data.len() % 4 != 0 {
+        while !self.data.len().is_multiple_of(4) {
             self.data.push(0);
         }
     }
@@ -176,7 +176,7 @@ impl Section {
     fn end_symbol(&mut self) {
         let at = self.record.take().expect("an open symbol record");
 
-        while (self.data.len() - at) % 4 != 0 {
+        while !(self.data.len() - at).is_multiple_of(4) {
             self.data.push(0);
         }
 
@@ -291,7 +291,7 @@ fn numeric_signed(out: &mut Vec<u8>, v: i64) {
 /// Pad a field list member to 4 bytes with `LF_PAD` bytes (members start 4 bytes into the
 /// record, after its length and leaf).
 fn pad_member(out: &mut Vec<u8>) {
-    while out.len() % 4 != 0 {
+    while !out.len().is_multiple_of(4) {
         let left = 4 - out.len() % 4;
 
         out.push(0xf0 | left as u8);
@@ -327,7 +327,9 @@ pub(crate) struct Writer<'p> {
     files_len: u32,
     file_ids: HashMap<u32, u32>,
     /// `void ()`, every procedure's type (as LLVM's for Jai procedures).
-    proc_type: u32,
+    /// The argument list of every procedure type: the debugger reads parameters from the
+    /// symbols.
+    no_args: u32,
     /// The compile unit's file, as an `LF_STRING_ID`.
     cu_file: u32,
 }
@@ -348,19 +350,12 @@ impl<'p> Writer<'p> {
             files: Vec::new(),
             files_len: 0,
             file_ids: HashMap::default(),
-            proc_type: 0,
+            no_args: 0,
             cu_file: 0,
         };
-        let args = w.record(Rec::new(LF_ARGLIST).u32(0));
 
-        w.proc_type = w.record(
-            Rec::new(LF_PROCEDURE)
-                .u32(T_VOID)
-                .u8(0)
-                .u8(0)
-                .u16(0)
-                .u32(args),
-        );
+        w.no_args = w.record(Rec::new(LF_ARGLIST).u32(0));
+
         let main_file = program
             .funcs
             .iter()
@@ -390,7 +385,7 @@ impl<'p> Writer<'p> {
         let mut body = body.to_vec();
 
         // The record, its 2-byte length included, ends on a multiple of 4.
-        while (body.len() + 2) % 4 != 0 {
+        while !(body.len() + 2).is_multiple_of(4) {
             let left = 4 - (body.len() + 2) % 4;
 
             body.push(0xf0 | left as u8);
@@ -453,9 +448,7 @@ impl<'p> Writer<'p> {
 
     /// `S_OBJNAME`, `S_COMPILE3` and `S_BUILDINFO`.
     pub(crate) fn header(&mut self, out: &mut Section) {
-        let cwd = std::env::current_dir()
-            .map(|d| d.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let cwd = std::env::current_dir().map_or_default(|d| d.to_string_lossy().into_owned());
         let cwd = self.record(Rec::new(LF_STRING_ID).u32(0).name(&cwd));
         let empty = self.record(Rec::new(LF_STRING_ID).u32(0).name(""));
         let info = self.record(
@@ -515,12 +508,34 @@ impl<'p> Writer<'p> {
             return;
         };
         let debug = func.debug.as_deref();
-        let name = debug
+        let source = debug
             .map(|d| d.name.as_str())
             .filter(|n| !n.is_empty())
-            .unwrap_or(f.name.as_str())
-            .to_string();
-        let id = self.record(Rec::new(LF_FUNC_ID).u32(0).u32(self.proc_type).name(&name));
+            .unwrap_or(f.name.as_str());
+        // A polymorphic instance is `name#key` (its display name): the key tells instances apart in
+        // the `.pdb`, which keeps no other symbol names.
+        let name = if f
+            .name
+            .strip_prefix(source)
+            .is_some_and(|rest| rest.starts_with('#'))
+        {
+            f.name.clone()
+        } else {
+            source.to_string()
+        };
+        let result = debug
+            .and_then(|d| d.result)
+            .and_then(|key| self.ty(key))
+            .map_or(T_VOID, |t| t.reference);
+        let proc_type = self.record(
+            Rec::new(LF_PROCEDURE)
+                .u32(result)
+                .u8(0)
+                .u8(0)
+                .u16(0)
+                .u32(self.no_args),
+        );
+        let id = self.record(Rec::new(LF_FUNC_ID).u32(0).u32(proc_type).name(&name));
 
         out.begin_subsection(DEBUG_S_SYMBOLS);
         out.symbol(
@@ -1172,16 +1187,11 @@ impl<'p> Writer<'p> {
         };
 
         self.ty(owner);
-        let owner_name = self
-            .program
-            .debug_types
-            .get(&owner)
-            .map(|o| {
-                let base = codeview_name(&o.name);
+        let owner_name = self.program.debug_types.get(&owner).map_or_default(|o| {
+            let base = codeview_name(&o.name);
 
-                self.qualified(o, &base)
-            })
-            .unwrap_or_default();
+            self.qualified(o, &base)
+        });
 
         if owner_name.is_empty() {
             name.to_string()

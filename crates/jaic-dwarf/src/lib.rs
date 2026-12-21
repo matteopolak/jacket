@@ -1,4 +1,4 @@
-//! DWARF for jaic's own code generators (Cranelift, TPDE and `direct`): line tables,
+//! DWARF for jaic's own code generator (`direct`): line tables,
 //! procedures, lexical scopes, variables, globals and types, as LLVM's `-O0` debug information
 //! describes them (`docs/targets/debug-info.md`), written by an encoder of our own
 //! (DWARF 4: `.debug_info`, `.debug_abbrev`, `.debug_line`, `.debug_ranges`).
@@ -92,8 +92,9 @@ pub struct FuncDebug {
     /// Index into `Program::funcs`.
     pub index: usize,
     pub name: String,
-    /// The line of the function's first statement ([`first_line`]), read when the function is
-    /// compiled so that its body need not stay for the debug information.
+    /// The line of the code at the function's entry: its first statement's ([`first_line`]), or
+    /// its declaration's. Read when the function is compiled, so that its body need not stay
+    /// for the debug information.
     pub first_line: Option<u32>,
     pub locs: Vec<SrcLoc>,
     /// Code ranges `[start, end)` and the `locs` entry each is at, in address order.
@@ -181,8 +182,10 @@ pub fn describe_sized<S: Copy + Send + Sync>(
 }
 
 /// Units built at the same moment. Each holds its share of the debug tree until it is encoded, so
-/// all of them at once hold the whole tree; two keep the pool busy and make the rest wait.
-const MAX_ENCODING: usize = 2;
+/// all of them at once hold the whole tree; four keep the pool busy and make the rest wait. With
+/// two, `examples/editor` spent 28 ms in this step and with four 20 ms (8 threads), its peak
+/// memory the same within 1% and that of `Jails` 2.4% higher (143.7 MB to 147.2 MB).
+const MAX_ENCODING: usize = 4;
 
 /// Lets a few callers in at a time.
 struct Gate {
@@ -421,6 +424,11 @@ impl<'a, S> Writer<'a, S> {
         let Some(debug) = debug else {
             return;
         };
+
+        if let Some(result) = debug.result.and_then(|key| self.ty(key)) {
+            self.tree.set(sp, DW_AT_TYPE, Val::Ref(result));
+        }
+
         let scopes = self.scopes(debug, f, sp, symbol);
 
         for (var, home) in debug.vars.iter().zip(&f.vars) {
@@ -460,8 +468,8 @@ impl<'a, S> Writer<'a, S> {
         }
     }
 
-    /// The function's line table sequence. Its prologue is at the line of the first statement;
-    /// code tagged with no position (stack-trace bookkeeping before the first statement) is
+    /// The function's line table sequence. Its prologue is at the line `first`
+    /// (`FuncDebug::first_line`); code tagged with no position (stack-trace bookkeeping before the first statement) is
     /// line 0, which debuggers step over.
     fn lines(&mut self, f: &FuncDebug, symbol: u32, file: u32, first: u32) {
         let mut files = Vec::with_capacity(f.locs.len());
