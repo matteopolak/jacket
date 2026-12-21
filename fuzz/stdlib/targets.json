@@ -249,6 +249,37 @@
   "Extensions/iOS_App": {
     "skip": "builds only for iOS, and the nightly runs on Linux"
   },
+  "Extensions/File": {
+    "deny": {
+      "glob": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "list": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "map": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "read_all": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "read_text": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "read_lines": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "open": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "sync_directory": "walks or reads whatever a generated path names, so a generated \"/\" reads the whole filesystem; tests/ covers it in a folder of its own",
+      "make_dir": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "erase": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "remove_tree": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "copy": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "copy_tree": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "move": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "replace": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "trash": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "write_all": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "write_text": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "make_temp_file": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "make_temp_dir": "changes whatever a generated path names, which on a runner without a sandbox is any file it may write; tests/ covers it in a folder of its own",
+      "free_entries": "frees what `list` or `glob` returned, and a generated value is not an allocation",
+      "free_lines": "frees what `read_lines` returned, and a generated value is not an allocation"
+    }
+  },
+  "Extensions/Font": {
+    "deny": {
+      "scan_font_folders": "reads every font file under each generated folder, so a generated \"/\" reads the whole filesystem; tests/ scans a folder of its own"
+    }
+  },
   "Window_Creation": {
     "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"
   },
@@ -505,7 +536,8 @@
   "Extensions/Text": {
     "deny": {
       "decode": "its doc comment says `at` must be inside the text; the Utf8 hooks decode at valid positions",
-      "split": "an empty separator stops the program, by its doc comment",
+      "split": "an empty separator stops the program, by its doc comment; the Text hooks split with one that is not",
+      "free_parts": "frees an array that `split` or `split_lines` made, and a generated array is not an allocation; the Text hooks free what they split",
       "replace": "an empty `from` stops the program, by its doc comment",
       "repeat": "a negative count stops the program, by its doc comment",
       "parse_uint": "a base outside 2 to 36 stops the program, by its doc comment",
@@ -513,6 +545,7 @@
       "format_int": "a base outside 2 to 36 stops the program, by its doc comment",
       "format_uint": "a base outside 2 to 36 stops the program, by its doc comment"
     },
+    "hooks": "properties/Text.jai",
     "known": {}
   },
   "Extensions/Regex": {
