@@ -331,7 +331,8 @@ round_up_8 :: (n: s64) -> s64 {
 // Lays out up to `most` items and their slots in `memory`.
 setup :: (pool: *Handle_Pool($T), memory: *void, bytes: s64, most: s64) {
     base := (cast(u64) memory + BLOCK_ALIGNMENT - 1) & ~cast(u64) (BLOCK_ALIGNMENT - 1);
-    available := cast(s64) (cast(u64) memory + cast(u64) bytes - base);
+    // Negative when the memory ends before its first aligned address.
+    available := bytes - cast(s64) (base - cast(u64) memory);
 
     if available < 0 available = 0;
 

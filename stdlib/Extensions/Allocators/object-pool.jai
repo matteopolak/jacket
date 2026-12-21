@@ -281,7 +281,8 @@ bitmap_words :: (slots: s64) -> s64 {
 // Lays out up to `max_slots` slots and their bitmap in `memory`.
 setup :: (core: *Slot_Pool, memory: *void, bytes: s64, slot_size: s64, max_slots: s64) {
     base := (cast(u64) memory + BLOCK_ALIGNMENT - 1) & ~cast(u64) (BLOCK_ALIGNMENT - 1);
-    available := cast(s64) (cast(u64) memory + cast(u64) bytes - base);
+    // Negative when the memory ends before its first aligned address.
+    available := bytes - cast(s64) (base - cast(u64) memory);
 
     if available < 0 available = 0;
 

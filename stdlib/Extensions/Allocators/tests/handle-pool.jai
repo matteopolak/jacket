@@ -291,6 +291,14 @@ init_in_memory_and_limits :: () {
     none, _ = add(*tiny, 1);
     expect(is_null(none), "no slots");
 
+    // Memory that ends before its first 16-byte boundary.
+    short: Handle_Pool(s64);
+    one_past_boundary := storage.data + 17 - (cast(u64) storage.data) % 16;
+
+    expect_equal(init_in_memory(*short, one_past_boundary, 7), 0);
+    none, _ = add(*short, 1);
+    expect(is_null(none), "no slots");
+
     unusable: Handle_Pool(s64);
 
     expect(!init(*unusable, 0));

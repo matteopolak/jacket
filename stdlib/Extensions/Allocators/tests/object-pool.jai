@@ -136,6 +136,13 @@ init_in_memory_fits_slots_and_bitmap :: () {
     empty: Object_Pool(s64);
 
     expect_equal(init_in_memory(*empty, storage.data, 0), 0);
+
+    // Memory that ends before its first 16-byte boundary.
+    short: Object_Pool(s64);
+    one_past_boundary := storage.data + 17 - (cast(u64) storage.data) % 16;
+
+    expect_equal(init_in_memory(*short, one_past_boundary, 7), 0);
+    expect(allocate(*short) == null, "no slots");
 } @test
 
 init_rejects_unusable_capacities :: () {
