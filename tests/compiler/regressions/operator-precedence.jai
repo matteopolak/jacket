@@ -1,12 +1,11 @@
 // Binary operator precedence. Jai's table differs from C's: the bitwise and shift
 // operators share one level that binds tighter than `*`, and `%` binds looser than `*`
 // and `/` but tighter than `+` and `-`. Checks marked `C:` give that value with C's
-// grouping. The first block repeats results from open-jai's `utils/stress.jai`.
+// grouping.
 // jailint: allow-file(bitwise_precedence) -- this test pins down how Jai groups operators.
 #import "Basic";
 
 main :: () {
-    // Results from open-jai `utils/stress.jai`, sections 1001 and 1104.
     assert(1 << 2 + 3 == 7);
     assert(8 >> 1 + 1 == 5);
     assert(1 << 2 * 3 == 12);

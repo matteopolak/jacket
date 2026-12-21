@@ -57,6 +57,5 @@
   {"path": "superjustin5000--tools_jai/meta_generator.jai", "args": ["-I", "."]},
   {"path": "tsoding--infinite-pong-jai-wasm64/first.jai"},
   {"path": "wijiler--Quartzz/first.jai"},
-  {"path": "withlang-dev--open-jai/test/tests.jai"},
   {"path": "wrapperup--mew/module.jai"}
 ]

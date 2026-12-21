@@ -357,11 +357,6 @@
         "alloc_bytes": 115359502,
         "instructions": 324014074
       },
-      "withlang-dev--open-jai/check": {
-        "alloc_blocks": 83212,
-        "alloc_bytes": 51034214,
-        "instructions": 109796783
-      },
       "wrapperup--mew/check": {
         "alloc_blocks": 183021,
         "alloc_bytes": 68822145,

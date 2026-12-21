@@ -391,7 +391,7 @@ def all_workloads() -> list[Workload]:
                 {mode: Plan('server/main.jai', import_dirs=('modules',)) for mode in ALL_BUILD_MODES}),
         project('sgpu-examples', 'roeyb1--sgpu/examples', {Mode.CHECK: Plan('build.jai')}),
         project('jaison-tests', 'rluba--jaison', single('tests.jai', *CHECK_BUILD, Mode.OPTIMIZED)),
-        project('open-jai-drawing-board', 'withlang-dev--open-jai/examples/33',
+        project('drawing-board', 'Ivo-Balbaert--The_Way_to_Jai/examples/33',
                 single('33.13_drawing_board.jai', *CHECK_BUILD, Mode.OPTIMIZED)),
         project('forbear', 'gabrielmfern--forbear', {
             Mode.CHECK: Plan('tests.jai'), Mode.BUILD: Plan('tests.jai')},

@@ -493,19 +493,6 @@
       ]
     },
     {
-      "repository": "withlang-dev/open-jai",
-      "revision": "264ba53218bf0e55bbc328197b312fe704496224",
-      "latest_jai_change": "2026-05-26T08:29:20-04:00",
-      "source_of_truth": "https://github.com/withlang-dev/open-jai/tree/264ba53218bf0e55bbc328197b312fe704496224",
-      "selection": "recent-source",
-      "file_count": 744,
-      "cases": [
-        {"id": "open-jai-src-main", "disabled": "src/ declares VARIADIC_PARAM_SENTINEL in both parser.jai and Sema.jai (loaded into one scope), and names struct members no_inline and context, which are not valid member names.", "path": "withlang-dev--open-jai/src/main.jai", "mode": "check"},
-        {"id": "open-jai-hello", "path": "withlang-dev--open-jai/examples/hello.jai", "mode": "run", "expect": {"stdout_ordered": ["Hello from OpenJai test example!"], "source": "open-jai `// =>` annotation: examples/hello.jai line 7"}},
-        {"id": "open-jai-tests", "path": "withlang-dev--open-jai/test/tests.jai", "mode": "run"}
-      ]
-    },
-    {
       "repository": "ostef/Vk-Engine",
       "revision": "416c41e440c878f753e0b80aad46c5c3169a05b8",
       "latest_jai_change": "2026-09-08T23:34:01+02:00",

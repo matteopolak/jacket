@@ -88,8 +88,8 @@ fn binary_precedence() {
 }
 
 #[test]
-fn binary_precedence_matches_recorded_jai_output() {
-    // Results recorded from the real compiler (open-jai `utils/stress.jai`, section 1001).
+fn binary_operators_group_by_jai_precedence() {
+    // The comment on each line is the value the grouping gives.
     for (src, want) in [
         ("1 << 2 + 3", "((1 << 2) + 3)"),            // 7
         ("8 >> 1 + 1", "((8 >> 1) + 1)"),            // 5

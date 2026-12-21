@@ -26,7 +26,6 @@ REPOSITORIES = (
     "Ivo-Balbaert/The_Way_to_Jai",
     "SogoCZE/Jails",
     "rluba/jaison",
-    "withlang-dev/open-jai",
     "ostef/Vk-Engine",
     "roeyb1/sgpu",
     "bqwstt/cutengine",
