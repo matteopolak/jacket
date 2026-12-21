@@ -9,9 +9,13 @@ Platform :: struct {
     gpu: Gpu_Device;
     surface: WGPUSurface;
     format: WGPUTextureFormat;
-    width: s32;
+    width: s32; // the window's size now
     height: s32;
-    configured: bool;
+    configured_width: s32; // the size the surface is configured for (zero before the first time)
+    configured_height: s32;
+    configured: bool; // the surface has the window's size, so frames can be drawn
+    frames: Frame_Queue; // submitted and not yet finished by the GPU
+    gpu_busy: bool; // the last frame was held back for the GPU
     renderer: *Renderer;
     last_time: float64;
     frames_skipped: s64; // frames with no surface texture (minimised, occluded)
@@ -37,7 +41,12 @@ set_vsync :: (game: *Game, on: bool) {
     game.options.vsync = on;
 
     platform := platform_of(game);
-    if platform && platform.configured resize(game, platform, platform.width, platform.height);
+    if !platform || !platform.configured return;
+
+    // The present mode is part of the surface's configuration: configure it again, once no frame waits.
+    platform.configured_width = 0;
+    platform.configured_height = 0;
+    resize(game, platform, platform.width, platform.height);
 }
 
 // Plays a game's sound through the system's default output device, window or not (a game with a window
@@ -191,8 +200,12 @@ wait_for_next_frame :: (game: *Game) {
     platform := platform_of(game);
     if !platform return;
 
-    budget := frame_budget(game.options, game.input.has_focus, platform.configured);
+    // A minimised window has no size; one waiting for the GPU is not hidden.
+    budget := frame_budget(game.options, game.input.has_focus, platform.width > 0 && platform.height > 0);
     now := seconds_since_init();
+
+    // Frames are held back while the GPU is behind: look for its progress again soon, without spinning.
+    if platform.gpu_busy sleep_milliseconds(1);
 
     if budget <= 0 {
         platform.next_frame = now;
@@ -274,25 +287,37 @@ open_gpu :: (platform: *Platform, instance: WGPUInstance) -> bool {
     return create_device(*platform.gpu, *options, instance);
 }
 
-// Configures the surface for the window's new size, in pixels. A zero size (minimised) waits.
+// Takes the window's new size, in pixels. The surface follows it as soon as no frame is in flight (see
+// `sync_surface`). A zero size (minimised) stops the frames.
 resize :: (game: *Game, platform: *Platform, width: s32, height: s32) {
     platform.width = width;
     platform.height = height;
-    platform.configured = false;
-    if width <= 0 || height <= 0 return;
+    sync_surface(game, platform);
+}
 
-    config: WGPUSurfaceConfiguration;
-    config.device = platform.gpu.device;
-    config.format = platform.format;
-    config.usage = .RenderAttachment;
-    config.width = cast(u32) width;
-    config.height = cast(u32) height;
-    config.alphaMode = .Auto;
-    config.presentMode = webgpu_present_mode(platform.surface, platform.gpu.adapter, game.options.vsync);
-    wgpuSurfaceConfigure(platform.surface, *config);
+// Configures the surface for the window's size once the GPU has finished the frames in flight: configuring
+// waits for them, and a software GPU that is a minute of frames behind would keep the window from answering
+// for that long. Until then no frame is drawn, so the queue empties.
+sync_surface :: (game: *Game, platform: *Platform) {
+    step := webgpu_surface_step(platform.width, platform.height, platform.configured_width, platform.configured_height, platform.frames.in_flight);
 
-    platform.configured = true;
-    game.view_size = .{ cast(float) width, cast(float) height };
+    if step == .CONFIGURE {
+        config: WGPUSurfaceConfiguration;
+        config.device = platform.gpu.device;
+        config.format = platform.format;
+        config.usage = .RenderAttachment;
+        config.width = cast(u32) platform.width;
+        config.height = cast(u32) platform.height;
+        config.alphaMode = .Auto;
+        config.presentMode = webgpu_present_mode(platform.surface, platform.gpu.adapter, game.options.vsync);
+        wgpuSurfaceConfigure(platform.surface, *config);
+
+        platform.configured_width = platform.width;
+        platform.configured_height = platform.height;
+        game.view_size = .{ cast(float) platform.width, cast(float) platform.height };
+    }
+
+    platform.configured = platform.width > 0 && platform.height > 0 && platform.width == platform.configured_width && platform.height == platform.configured_height;
 }
 
 // The RENDER system: draws the scene into the surface's texture and shows it.
@@ -300,7 +325,14 @@ present_frame :: (game: *Game) {
     platform := platform_of(game);
     if !platform return;
 
-    if !platform.configured {
+    webgpu_frames_update(*platform.frames, platform.gpu.instance);
+    sync_surface(game, platform);
+
+    // Nothing is drawn while the window is minimised, while the surface waits for the GPU, or while the GPU
+    // is behind.
+    platform.gpu_busy = platform.width > 0 && platform.height > 0 && (!platform.configured || !webgpu_frames_have_room(*platform.frames));
+
+    if !platform.configured || platform.gpu_busy {
         platform.frames_skipped += 1;
         return;
     }
@@ -315,7 +347,11 @@ present_frame :: (game: *Game) {
         platform.frames_skipped += 1;
 
         // A lost or outdated surface comes back after configuring it again.
-        if current.status == .Outdated || current.status == .Lost resize(game, platform, platform.width, platform.height);
+        if current.status == .Outdated || current.status == .Lost {
+            platform.configured_width = 0;
+            platform.configured_height = 0;
+            sync_surface(game, platform);
+        }
 
         return;
     }
@@ -328,6 +364,7 @@ present_frame :: (game: *Game) {
     target.format = platform.format;
 
     render(platform.renderer, game, target);
+    webgpu_frame_submitted(*platform.frames, platform.gpu.queue);
 
     webgpu_present(platform.surface);
     wgpuTextureViewRelease(target.view);
@@ -337,8 +374,11 @@ present_frame :: (game: *Game) {
 close_platform :: (game: *Game, data: *void) {
     platform := cast(*Platform) data;
 
+    // The GPU's callbacks write to `platform`: let it finish before the platform goes.
+    webgpu_frames_drain(*platform.frames, platform.gpu.instance);
+
     if platform.renderer destroy_renderer(platform.renderer);
-    if platform.configured wgpuSurfaceUnconfigure(platform.surface);
+    if platform.configured_width > 0 wgpuSurfaceUnconfigure(platform.surface);
     if platform.surface wgpuSurfaceRelease(platform.surface);
 
     close(*platform.gpu);

@@ -122,6 +122,123 @@ webgpu_wait :: (instance: WGPUInstance, done: *bool) {
     }
 }
 
+// --- Frames in flight -------------------------------------------------------------------------
+
+// The frames a program has submitted that the GPU has not finished. A program that draws faster than its
+// GPU (a software adapter, a very large window) otherwise queues frames without limit, and the next call
+// that waits for the GPU, such as configuring a surface or closing the device, blocks its window for as long as
+// the whole queue takes. Keep one where it stays put, as long as the queue lives: callbacks write to it.
+//
+// ```jai,no_run
+// frames: Frame_Queue;
+// instance := wgpuCreateInstance(null);
+// queue: WGPUQueue; // from the device
+//
+// webgpu_frames_update(*frames, instance);
+// if webgpu_frames_have_room(*frames) {
+//     // ... draw and submit a frame ...
+//     webgpu_frame_submitted(*frames, queue);
+// }
+// ```
+Frame_Queue :: struct {
+    in_flight: s64; // submitted, not yet finished
+    limit: s64 = 2; // frames that may be in flight at once
+}
+
+// Lets the callbacks of frames the GPU has finished run. Call it once per iteration of the program's loop.
+//
+// ```jai,no_run
+// frames: Frame_Queue;
+// instance := wgpuCreateInstance(null);
+// webgpu_frames_update(*frames, instance);
+// ```
+webgpu_frames_update :: (frames: *Frame_Queue, instance: WGPUInstance) {
+    #if OS != .WASM wgpuInstanceProcessEvents(instance);
+}
+
+// Whether another frame may be submitted: fewer than `limit` are in flight.
+//
+// ```jai
+// frames: Frame_Queue;
+// assert(webgpu_frames_have_room(*frames));
+//
+// frames.in_flight = 2;
+// assert(!webgpu_frames_have_room(*frames));
+// ```
+webgpu_frames_have_room :: (frames: *Frame_Queue) -> bool {
+    return frames.in_flight < frames.limit;
+}
+
+// Counts a frame as in flight until the GPU finishes the commands submitted so far to `queue`. Call it
+// right after the frame's `wgpuQueueSubmit`. The browser paces its own frames, so there it counts nothing.
+//
+// ```jai,no_run
+// frames: Frame_Queue;
+// queue: WGPUQueue; // from the device
+// // ... wgpuQueueSubmit(queue, 1, *commands) ...
+// webgpu_frame_submitted(*frames, queue);
+// ```
+webgpu_frame_submitted :: (frames: *Frame_Queue, queue: WGPUQueue) {
+    #if OS == .WASM return;
+
+    frames.in_flight += 1;
+
+    info: WGPUQueueWorkDoneCallbackInfo;
+    info.mode = .AllowProcessEvents;
+    info.callback = (status: WGPUQueueWorkDoneStatus, message: WGPUStringView, userdata1: *void, userdata2: *void) #c_call {
+        (cast(*Frame_Queue) userdata1).in_flight -= 1;
+    };
+
+    info.userdata1 = frames;
+    wgpuQueueOnSubmittedWorkDone(queue, info);
+}
+
+// Waits until the GPU has finished every frame counted by `webgpu_frame_submitted`. Call it before
+// freeing `frames` or closing the device.
+//
+// ```jai,no_run
+// frames: Frame_Queue;
+// instance := wgpuCreateInstance(null);
+// webgpu_frames_drain(*frames, instance);
+// ```
+webgpu_frames_drain :: (frames: *Frame_Queue, instance: WGPUInstance) {
+    polls := 0;
+
+    while frames.in_flight > 0 {
+        webgpu_frames_update(frames, instance);
+
+        #if OS != .WASM {
+            polls += 1;
+            if frames.in_flight > 0 && polls > 100 sleep_milliseconds(1);
+        }
+    }
+}
+
+// What to do about a window's surface once the window has `width` by `height` pixels and the surface is
+// configured for `configured_width` by `configured_height` (zero when it is not).
+Surface_Step :: enum u8 {
+    NONE; // nothing: the surface already has the size, or the window has none (minimised)
+    WAIT; // the size changed, but frames are still in flight: configuring now would block on them
+    CONFIGURE; // configure the surface for the window's size
+}
+
+// Decides when to configure a surface for a window's new size. `wgpuSurfaceConfigure` waits for the GPU to
+// finish the frames in flight, which blocks the window's thread: configure once `in_flight` (a
+// `Frame_Queue`'s) is zero, and stop submitting frames in the meantime.
+//
+// ```jai
+// assert(webgpu_surface_step(800, 600, 640, 480, 3) == .WAIT);
+// assert(webgpu_surface_step(800, 600, 640, 480, 0) == .CONFIGURE);
+// assert(webgpu_surface_step(0, 0, 640, 480, 0) == .NONE); // minimised
+// assert(webgpu_surface_step(640, 480, 640, 480, 3) == .NONE);
+// ```
+webgpu_surface_step :: (width: s64, height: s64, configured_width: s64, configured_height: s64, in_flight: s64) -> Surface_Step {
+    if width <= 0 || height <= 0 return .NONE;
+    if width == configured_width && height == configured_height return .NONE;
+
+    return ifx in_flight > 0 then .WAIT else .CONFIGURE;
+}
+
 // Requests an adapter (a GPU) and waits for it. Returns null, and logs why, when there is none.
 // Pass `WGPURequestAdapterOptions` to select `backendType` (for example `.Vulkan` or `.D3D12`)
 // and set `forceFallbackAdapter = 1` for software rendering (lavapipe or WARP). The default
