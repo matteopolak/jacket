@@ -219,3 +219,90 @@ model_handle_pool :: (text: string) {
         for stale assert(get(*pool, it) == null, "a stale handle stays stale");
     }
 }
+
+// Allocation with sizes and alignments, freeing, double frees, and reset on an offset allocator: live ranges never
+// overlap and stay inside the range, are aligned, and all free space is accounted for.
+model_offset_allocator :: (text: string) {
+    SIZE :: 4096;
+
+    table: [48] Offset_Block;
+    heap: Offset_Allocator;
+
+    assert(init_in_memory(*heap, SIZE, table.data, table.count * size_of(Offset_Block)));
+
+    live: [..] Offset_Range;
+    stale: [..] Offset_Range;
+
+    defer {
+        array_free(live);
+        array_free(stale);
+    }
+
+    ops := Model_Ops.{ text = text };
+
+    while ops_more(*ops) {
+        byte := ops_take(*ops);
+        kind := byte % 8;
+
+        if kind <= 3 {
+            parameter := ops_take(*ops);
+            size: s64 = 1 + (cast(s64) parameter * cast(s64) (byte / 8 + 1)) % 300;
+            alignment: s64 = cast(s64) 1 << cast(u64) ((byte / 8) % 7); // 1 to 64
+
+            range, ok := allocate(*heap, size, alignment);
+
+            if ok {
+                assert(range.size == size && range.offset % alignment == 0, "a range has the size and alignment asked for");
+                assert(range.offset >= 0 && range.offset + range.size <= SIZE, "a range lies inside the buffer");
+
+                for live assert(range.offset + range.size <= it.offset || it.offset + it.size <= range.offset, "ranges do not overlap");
+
+                array_add(*live, range);
+            } else {
+                stats := statistics(*heap);
+                room := stats.blocks_capacity - stats.blocks_used;
+
+                // A request fails only when no block is big enough (a request is searched one size class up, a 16th
+                // larger, with room for padding), or the table of blocks is full.
+                assert(room < 2 || stats.largest_free * 16 < (size + alignment) * 17 + 256, "an allocation that fits is not refused");
+            }
+        } else if kind <= 5 {
+            if live.count > 0 {
+                index := (byte / 8) % cast(u8) live.count;
+                range := live[index];
+
+                assert(free(*heap, range), "a live range frees");
+                assert(!free(*heap, range), "and only once");
+
+                array_add(*stale, range);
+                live[index] = live[live.count - 1];
+                live.count -= 1;
+            }
+        } else if kind == 6 {
+            if stale.count > 0 assert(!free(*heap, stale[(byte / 8) % cast(u8) stale.count]), "a freed range does not free again");
+        } else if byte >= 248 {
+            for live array_add(*stale, it);
+            live.count = 0;
+            reset(*heap);
+        }
+
+        assert(check(*heap), "the bookkeeping is consistent");
+
+        stats := statistics(*heap);
+        used: s64;
+
+        for live used += it.size;
+
+        assert(stats.used == used && stats.allocations == live.count, "totals match the live ranges");
+        assert(stats.free == SIZE - used, "free space is what is left");
+        assert(stats.largest_free <= stats.free, "the largest free block fits in the free space");
+    }
+
+    for live assert(free(*heap, it), "everything frees");
+
+    assert(check(*heap));
+
+    stats := statistics(*heap);
+
+    assert(stats.used == 0 && stats.free_blocks == 1 && stats.largest_free == SIZE, "freeing everything leaves one free block");
+}

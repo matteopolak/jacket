@@ -1,15 +1,16 @@
 # Allocators
 
-`#import "Extensions/Allocators"` has six allocators for memory you size yourself:
+`#import "Extensions/Allocators"` has seven allocators for memory you size yourself:
 
 - `Frame_Arena` and `Double_Frame_Arena`: fixed-capacity bump allocators for per-frame data.
 - `Stack_Allocator`: last in, first out, with `mark` and `rewind`.
 - `Tlsf`: a constant-time two-level segregated fit allocator over pools you give it.
 - `Object_Pool(T)`: a fixed number of same-size slots with constant-time allocate and free, for entities, particles and audio voices.
 - `Handle_Pool(T)`: a pool that hands out `Handle(T)`s instead of pointers, so a stale handle is detected rather than dangling.
+- `Offset_Allocator`: carves a range, such as a GPU buffer, into aligned sub-ranges and returns offsets.
 - `mimalloc_allocator` and `make_heap`: the mimalloc C library as an `Allocator`, on macOS and Linux.
 
-Each is set up with `init` (memory from a backing allocator, default `context.allocator`) or `init_in_memory` (memory you own), handed to `context.allocator` with `as_allocator` (not the handle pool, which hands out handles), and given back with `free`. `statistics` reports use. The module depends on `Basic`; the benchmarks run with `jacket bench --path stdlib/Extensions/Allocators`.
+Each is set up with `init` (memory from a backing allocator, default `context.allocator`) or `init_in_memory` (memory you own), handed to `context.allocator` with `as_allocator` (not the handle pool or the offset allocator, which hand out handles and offsets), and given back with `free`. `statistics` reports use. The module depends on `Basic`; the benchmarks run with `jacket bench --path stdlib/Extensions/Allocators`.
 
 ## Frame arenas
 
@@ -144,6 +145,29 @@ for *items(*enemies) it.health += 1;              // only live items, next to ea
 - Each slot counts how many items it has held. A slot that would pass `generation_limit` generations (more than two billion by default) is retired and never reused, so a stale handle can not become valid when a count wraps. Retired slots are counted in `statistics(pool).retired` and lower the pool's usable capacity. Lowering `generation_limit` before `init` makes slots retire sooner, which the tests use.
 - `reset` releases every item and makes all earlier handles stale.
 - The pool is not thread safe.
+
+## Offset allocator
+
+```jai
+#import "Extensions/Allocators";
+
+vertices: Offset_Allocator;
+assert(init(*vertices, 16 * 1024 * 1024));          // a 16 MiB buffer on the GPU
+defer free(*vertices);
+
+mesh, ok := allocate(*vertices, 4096, 256);         // the offset is a multiple of 256
+assert(ok);
+// write the mesh into the buffer at mesh.offset
+free(*vertices, mesh);
+```
+
+- It manages a range of numbers, not memory: the range is never read or written, so it can be a vertex, uniform or staging buffer that the CPU can not address, on WebGPU, Metal or D3D12. `allocate` returns an `Offset_Range` with the offset (a multiple of the alignment you ask for, 1 by default) and the size, and `false` when nothing fits.
+- Bookkeeping is a table of blocks outside the range, one per allocated or free stretch. It has `max_blocks` entries (4096 by default); an allocation can need up to two blocks, so size it for twice the live allocations you expect. When the table is full, `allocate` fails. `init_in_memory(heap, size, memory, bytes)` takes the table from memory you own.
+- It is a two-level segregated fit over offsets, as `Tlsf` is over bytes: free blocks are filed by size in 64 x 16 classes with two bitmaps, so `allocate` and `free` take constant time. The first block of a request's own class is tried first, which makes asking for the whole of an empty range work. Otherwise the search starts at the class above, whose blocks all fit. Near exhaustion a request can fail when the only free block that fits is less than a 16th larger than it (plus the alignment).
+- An aligned request leaves the bytes before the offset free, and any bytes after it. `free` merges a range with its free neighbours at once.
+- `free(heap, range)` checks the range against its block's use count, so a range freed twice, from another allocator, or from before a `reset`, returns false and changes nothing.
+- `statistics` reports used and free bytes, the largest free block and the table's use; it walks the free blocks. `check` validates all bookkeeping, for tests. Sizes up to 2^60 are supported.
+- It is not thread safe.
 
 ## mimalloc
 

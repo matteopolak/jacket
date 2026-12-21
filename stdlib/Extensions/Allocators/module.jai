@@ -1,5 +1,5 @@
 // Allocators for memory you size yourself: per-frame arenas, a stack, a constant-time general allocator, pools for game
-// objects, and mimalloc.
+// objects, an offset allocator for GPU buffers, and mimalloc.
 //
 // - `Frame_Arena` and `Double_Frame_Arena` hand out a fixed block by bumping a cursor, and `reset` rewinds it, so data
 //   that lives for one frame of a loop costs a pointer move. A double arena keeps the previous frame's data valid for the
@@ -11,14 +11,16 @@
 //   nothing fragments, and an object keeps its address. Its `as_allocator` serves one size class to `context.allocator`.
 // - `Handle_Pool(T)` keeps items next to each other and refers to them with `Handle(T)`s instead of pointers. A handle to
 //   a released item is rejected rather than dangling, and a slot is retired before its generation count could wrap.
+// - `Offset_Allocator` divides a range such as a GPU buffer into aligned sub-ranges and returns offsets. Its bookkeeping
+//   is a separate table, so the range itself can be memory the CPU can not address.
 // - `mimalloc_allocator` is the mimalloc C library as a `context.allocator` (macOS and Linux only), and `make_heap`
 //   creates a private heap that one `free` releases.
 //
-// All but mimalloc have a fixed capacity: when it is used up, allocation returns null (a null handle for the pool of
-// handles). None locks, except a `Tlsf` made with `thread_safe`: use one allocator per thread. Each is set up with
-// `init` (memory from a backing allocator) or `init_in_memory` (memory you own), reads back its use with `statistics`,
-// and, where it hands out memory, is given to `context.allocator` with `as_allocator`. `free` gives back what `init`
-// took.
+// All but mimalloc have a fixed capacity: when it is used up, allocation returns null (a null handle, or false, for the
+// pool of handles and the offset allocator). None locks, except a `Tlsf` made with `thread_safe`: use one allocator per
+// thread. Each is set up with `init` (memory from a backing allocator) or `init_in_memory` (memory you own), reads back
+// its use with `statistics`, and, where it hands out memory, is given to `context.allocator` with `as_allocator`.
+// `free` gives back what `init` took.
 //
 // ```jai
 // #import "Extensions/Allocators";
@@ -78,6 +80,17 @@
 // assert(get(*enemies, boss) == null); // stale, not dangling
 // ```
 //
+// ```jai
+// #import "Extensions/Allocators";
+//
+// vertices: Offset_Allocator;
+// assert(init(*vertices, 16 * 1024 * 1024)); // a 16 MiB buffer on the GPU
+// defer free(*vertices);
+//
+// mesh, ok := allocate(*vertices, 4096, 256);
+// assert(ok && mesh.offset % 256 == 0); // upload the data at `mesh.offset`
+// free(*vertices, mesh);
+// ```
 
 #scope_file
 #import "Basic";
@@ -87,4 +100,5 @@
 #load "tlsf.jai";
 #load "object-pool.jai";
 #load "handle-pool.jai";
+#load "offset-allocator.jai";
 #load "mimalloc.jai";
