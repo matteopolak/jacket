@@ -333,7 +333,8 @@ impl Analysis {
     ) {
         let severity = match error.severity {
             Severity::Error => DiagnosticSeverity::Error,
-            Severity::Warning | Severity::Note => DiagnosticSeverity::Warning,
+            Severity::Warning => DiagnosticSeverity::Warning,
+            Severity::Note => DiagnosticSeverity::Information,
         };
         let before = self.diagnostics.len();
 

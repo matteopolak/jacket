@@ -27,7 +27,8 @@ pub(crate) struct CheckFinding {
     pub message: String,
     /// The message with its unlocated notes and help lines, as the editor shows it.
     pub display: String,
-    pub warning: bool,
+    /// How serious it is: an error, a warning, or a note a metaprogram reported.
+    pub severity: jaic::diagnostics::Severity,
     /// A use of a declaration marked `#deprecated`: the editor strikes it through.
     pub deprecated: bool,
     /// Notes that have a location.
@@ -729,7 +730,11 @@ impl Analysis {
             end,
             message: base,
             display,
-            warning,
+            severity: if warning {
+                d.severity
+            } else {
+                jaic::diagnostics::Severity::Error
+            },
             deprecated: d.code == jaic::diagnostics::Code::DeprecatedUse,
             related,
             suggestions,

@@ -541,10 +541,10 @@ impl Session {
         Finding {
             diagnostic: Diagnostic {
                 range,
-                severity: if f.warning {
-                    DiagnosticSeverity::Warning
-                } else {
-                    DiagnosticSeverity::Error
+                severity: match f.severity {
+                    jaic::diagnostics::Severity::Error => DiagnosticSeverity::Error,
+                    jaic::diagnostics::Severity::Warning => DiagnosticSeverity::Warning,
+                    jaic::diagnostics::Severity::Note => DiagnosticSeverity::Information,
                 },
                 code: if f.deprecated {
                     DiagnosticCode::rule("deprecated_use")

@@ -110,6 +110,7 @@ Incremental builds in plain folders.
 - Errors from `jacket build` and `jacket run` suggest `jacket` commands, such as `jacket run -- ...`, not `jaic` ones.
 - The language server recovers its diagnostics and highlighting after a build file that failed at compile time is fixed.
 - A `compiler_report` in a `#run` is an error on the `#run`, with the call as a note.
+- The language server shows the warnings, notes and continuable errors a `#run` reports with `compiler_report` at the place they name.
 - Hovering `#run,flag` shows the directive, and hovering `#char` shows its literal and value.
 
 ## [0.47.0] - 2026-12-19

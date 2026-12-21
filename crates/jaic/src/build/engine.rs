@@ -353,6 +353,11 @@ pub(super) fn report(
     let mut reg = shared.borrow_mut();
 
     (reg.env.report)(severity, &format!("{location}{label}: {message}"));
+    reg.reported.push(super::settings::Reported {
+        severity,
+        message: message.to_string(),
+        place: (!file.is_empty()).then_some((file, line as u32, column as u32)),
+    });
 
     if mode == 1 {
         // A continuable error: the metaprogram goes on, but the build has failed.

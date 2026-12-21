@@ -57,7 +57,24 @@ impl Workspaces {
             record_files: false,
             read_files: std::collections::BTreeSet::new(),
             profile: super::profile::ProfileState::default(),
+            reported: Vec::new(),
         })
+    }
+
+    /// How many messages compile-time code has reported without stopping so far: the start of
+    /// what a run reports is where this stood before it.
+    pub fn reported_count(shared: &SharedWorkspaces) -> usize {
+        shared.try_borrow().map_or(0, |reg| reg.reported.len())
+    }
+
+    /// The messages reported without stopping from the `from`th on, taken out of the registry.
+    pub fn take_reported(shared: &SharedWorkspaces, from: usize) -> Vec<super::settings::Reported> {
+        let Ok(mut reg) = shared.try_borrow_mut() else {
+            return Vec::new();
+        };
+        let from = from.min(reg.reported.len());
+
+        reg.reported.split_off(from)
     }
 
     /// Keep the list of files the workspaces read, for [`Workspaces::source_files`].

@@ -212,6 +212,18 @@ impl ReportSeverity {
     }
 }
 
+/// A message compile-time code reported with `compiler_report` that did not stop it (a
+/// continuable error, a warning or an information), as an editor shows it: the place the code
+/// named and the severity as data. An error that stops the code is a trap instead
+/// (`Trap::reported`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reported {
+    pub severity: ReportSeverity,
+    pub message: String,
+    /// The file, line and column the code named; `None` when it named none.
+    pub place: Option<(String, u32, u32)>,
+}
+
 /// Where diagnostics go: each message comes with its severity.
 pub type ReportSink = Box<dyn FnMut(ReportSeverity, &str) + Send>;
 

@@ -93,3 +93,88 @@ fn a_report_that_names_a_place_is_an_error_there() {
     assert_eq!(range(errors[0]).0, 5, "{}", errors[0]);
     assert_eq!(errors[0]["message"], "named place");
 }
+
+/// `build` reports once in each mode at line 7 of the program, then once more without a place.
+fn reports(mode: &str, rest: &str) -> String {
+    format!(
+        "#import \"Compiler\";\nbuild :: () {{\n    compiler_report(\"first\", .{{ fully_pathed_filename = #file, line_number = 7, character_number = 1 }}, .{mode});\n    compiler_report(\"second\", .{{ fully_pathed_filename = #file, line_number = 8, character_number = 1 }}, .{mode});\n}}\n#run build();\n{rest}main :: () {{}}\n"
+    )
+}
+
+fn of_severity(all: &[serde_json::Value], severity: u64) -> Vec<&serde_json::Value> {
+    all.iter().filter(|d| d["severity"] == severity).collect()
+}
+
+#[test]
+fn a_warning_reported_at_a_place_is_a_warning_there() {
+    let all = published(&reports("WARNING", "\n"));
+    let found = of_severity(&all, 2);
+    let ours: Vec<_> = found
+        .iter()
+        .filter(|d| d["message"] == "first" || d["message"] == "second")
+        .collect();
+
+    assert_eq!(ours.len(), 2, "{all:#?}");
+    assert_eq!(range(ours[0]).0, 6, "{}", ours[0]);
+    assert_eq!(range(ours[1]).0, 7, "{}", ours[1]);
+    assert!(of_severity(&all, 1).is_empty(), "{all:#?}");
+}
+
+#[test]
+fn an_info_report_is_information_at_its_place() {
+    let all = published(&reports("INFO", "\n"));
+    let found = of_severity(&all, 3);
+
+    assert_eq!(found.len(), 2, "{all:#?}");
+    assert_eq!(range(found[0]).0, 6);
+    assert_eq!(found[0]["message"], "first");
+    assert!(of_severity(&all, 1).is_empty(), "{all:#?}");
+}
+
+#[test]
+fn a_continuable_error_is_an_error_and_the_run_goes_on() {
+    let all = published(&reports("ERROR_CONTINUABLE", "\n"));
+    let found = of_severity(&all, 1);
+
+    // Both reports show: the first did not stop the code that made the second.
+    assert_eq!(found.len(), 2, "{all:#?}");
+    assert_eq!(range(found[0]).0, 6);
+    assert_eq!(found[0]["message"], "first");
+    assert_eq!(range(found[1]).0, 7);
+    assert_eq!(found[1]["message"], "second");
+}
+
+#[test]
+fn a_warning_without_a_place_is_a_warning_at_the_call() {
+    let text = "#import \"Compiler\";\nbuild :: () {\n    compiler_report(\"no place\", mode = .WARNING);\n}\n#run build();\nmain :: () {}\n";
+    let all = published(text);
+    let found = of_severity(&all, 2);
+
+    assert_eq!(found.len(), 1, "{all:#?}");
+    // With no place named a report is where `compiler_report` was called.
+    assert_eq!(range(found[0]).0, 2, "{}", found[0]);
+    assert_eq!(range(found[0]).2, 2, "{}", found[0]);
+    assert!(
+        found[0]["message"].as_str().unwrap().contains("no place"),
+        "{}",
+        found[0]
+    );
+}
+
+#[test]
+fn a_report_with_an_empty_place_is_on_the_run_that_made_it() {
+    let text = "#import \"Compiler\";\nbuild :: () {\n    compiler_report(\"nowhere\", .{}, .WARNING);\n}\n#run build();\nmain :: () {}\n";
+    let all = published(text);
+    let found = of_severity(&all, 2);
+
+    assert_eq!(found.len(), 1, "{all:#?}");
+    assert_eq!(range(found[0]), (4, 0, 4, 12), "{}", found[0]);
+    assert!(
+        found[0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("compile-time code reported a warning: nowhere"),
+        "{}",
+        found[0]
+    );
+}

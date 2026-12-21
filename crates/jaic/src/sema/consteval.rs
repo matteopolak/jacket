@@ -372,6 +372,11 @@ impl Compiler {
         let clock = self.meta.perf.start_run();
 
         self.ct.executions += 1;
+        let reported = self
+            .ct
+            .interp
+            .workspaces()
+            .map_or(0, |w| crate::build::Workspaces::reported_count(&w));
         let mut result = self.call_with_dependencies(id, &[ctx], &mut deferred);
 
         elapsed += self.meta.perf.finish_run(clock);
@@ -410,6 +415,13 @@ impl Compiler {
             self.ct.interp.run_effects = Some(self.ct.interp.effects);
             self.ct.interp.code_export_cursor.clear();
             self.ct.interp.run_codes.1 = 0;
+            // The attempt that stalled starts over: what it reported is reported again.
+            drop(
+                self.ct
+                    .interp
+                    .workspaces()
+                    .map(|w| crate::build::Workspaces::take_reported(&w, reported)),
+            );
             stalls += 1;
             let clock = self.meta.perf.start_run();
 
@@ -417,6 +429,7 @@ impl Compiler {
             elapsed += self.meta.perf.finish_run(clock);
         }
 
+        self.note_reported(span, reported);
         self.note_run_events(span, result.is_err());
         self.note_options_read(span, options_frame.leave());
         self.ct.interp.unit_events.leave(outer_unit_events);

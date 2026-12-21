@@ -249,6 +249,10 @@ catalog! {
             "`remove` in a loop over something that cannot remove elements";
         MetaprogramReport = "metaprogram-report", Error,
             "an error a metaprogram reported itself";
+        MetaprogramWarning = "metaprogram-warning", Warning,
+            "a warning a metaprogram reported itself";
+        MetaprogramNote = "metaprogram-note", Note,
+            "a note a metaprogram reported itself";
         HostImportUnsupported = "host-import-unsupported", Error,
             "a compile-time value that cannot be moved into the host interpreter";
 

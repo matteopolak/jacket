@@ -33,6 +33,47 @@ impl Compiler {
         }
     }
 
+    /// The messages the compile-time run at `site` reported without stopping (`compiler_report`
+    /// with `ERROR_CONTINUABLE`, `WARNING` or `INFO`), from the `from`th on (see
+    /// `Workspaces::reported_count`), taken out of the registry. In an editor they become
+    /// diagnostics: at the place the code named when that is in a file of the program, else on
+    /// the directive that started the run.
+    pub(crate) fn note_reported(&mut self, site: Span, from: usize) {
+        let Some(workspaces) = self.ct.interp.workspaces() else {
+            return;
+        };
+        let reported = crate::build::Workspaces::take_reported(&workspaces, from);
+
+        if !self.ed.is_live() {
+            return;
+        }
+
+        let head = self.src.directive_head(site);
+
+        for report in reported {
+            let named = report.place.as_ref().and_then(|(path, line, column)| {
+                let file = self.src.file_by_path(path)?;
+
+                Some(self.src.reported_span((file.0, *line, (*column).max(1))))
+            });
+            let (code, kind) = match report.severity {
+                crate::build::ReportSeverity::Error => (Code::MetaprogramReport, "an error"),
+                crate::build::ReportSeverity::Warning => (Code::MetaprogramWarning, "a warning"),
+                crate::build::ReportSeverity::Info => (Code::MetaprogramNote, "a note"),
+            };
+            let diagnostic = match named {
+                Some(span) => Diagnostic::new(code, span, report.message),
+                None => Diagnostic::new(
+                    code,
+                    head,
+                    format!("compile-time code reported {kind}: {}", report.message),
+                ),
+            };
+
+            self.diag.warnings.push(diagnostic);
+        }
+    }
+
     /// The diagnostic for `trap`. `prefix` says what was running ("runtime error" or "error
     /// during compile-time execution"); `site` is the directive that started compile-time code.
     ///

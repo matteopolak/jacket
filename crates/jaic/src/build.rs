@@ -42,7 +42,7 @@ pub(crate) use self::registry::{
     host_provider, isolated_host_environment, runtime_storage_setting,
 };
 pub use self::settings::{
-    BuildEnv, BuildSettings, LinkObjects, OutputBackend, ReportSeverity, ReportSink,
+    BuildEnv, BuildSettings, LinkObjects, OutputBackend, ReportSeverity, ReportSink, Reported,
     UnwrittenOutputHint, WorkspaceObserver,
 };
 use self::state::{DataSegment, Stage, Workspace};

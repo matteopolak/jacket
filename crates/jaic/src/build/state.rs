@@ -192,6 +192,9 @@ pub struct Workspaces {
     pub(super) read_files: std::collections::BTreeSet<std::path::PathBuf>,
     /// The build profile (`-build_settings`) and whether it reached a workspace.
     pub(super) profile: super::profile::ProfileState,
+    /// What compile-time code reported without stopping, in order; the compile that ran the
+    /// code takes its own (`Workspaces::take_reported`).
+    pub(super) reported: Vec<super::settings::Reported>,
 }
 
 pub(super) struct DataSegment {
