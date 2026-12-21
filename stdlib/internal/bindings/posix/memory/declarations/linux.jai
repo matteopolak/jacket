@@ -53,11 +53,11 @@ MAP_STACK :: 0x20000; // Allocation is for a stack.
 MAP_HUGETLB :: 0x40000; // Create huge page mapping.
 // Perform synchronous page faults for the mapping.
 MAP_SYNC :: 0x80000;
-// [MAP_FIXED] but do not unmap underlying mapping.
+// `MAP_FIXED` but do not unmap underlying mapping.
 MAP_FIXED_NOREPLACE :: 0x100000;
 // Protections are chosen from these bits, OR'd together. The implementation does not necessarily
-// support [PROT_EXEC] or [PROT_WRITE] without `PROT_READ`. The only guarantees are that no writing
-// will be allowed without [PROT_WRITE] and no access will be allowed for [PROT_NONE].
+// support `PROT_EXEC` or `PROT_WRITE` without `PROT_READ`. The only guarantees are that no writing
+// will be allowed without `PROT_WRITE` and no access will be allowed for `PROT_NONE`.
 PROT_READ :: 0x1;
 PROT_WRITE :: 0x2; // Page can be written.
 PROT_EXEC :: 0x4; // Page can be executed.
@@ -77,7 +77,7 @@ MAP_FIXED :: 0x10;
 MAP_FILE :: 0x0;
 MAP_ANONYMOUS :: 0x20; // Don't use a file.
 MAP_ANON :: MAP_ANONYMOUS;
-// When [MAP_HUGETLB] is set bits [26:31] encode the log2 of the huge page size.
+// When `MAP_HUGETLB` is set bits [26:31] encode the log2 of the huge page size.
 MAP_HUGE_SHIFT :: 26;
 MAP_HUGE_MASK :: 0x3f;
 // Flags to `msync`.
@@ -99,16 +99,16 @@ MADV_HUGEPAGE :: 14; // Worth backing with hugepages.
 MADV_NOHUGEPAGE :: 15; // Not worth backing with hugepages.
 // Explicity exclude from the core dump, overrides the coredump filter bits.
 MADV_DONTDUMP :: 16;
-MADV_DODUMP :: 17; // Clear the [MADV_DONTDUMP] flag.
+MADV_DODUMP :: 17; // Clear the `MADV_DONTDUMP` flag.
 MADV_WIPEONFORK :: 18; // Zero memory on fork, child only.
-MADV_KEEPONFORK :: 19; // Undo [MADV_WIPEONFORK].
+MADV_KEEPONFORK :: 19; // Undo `MADV_WIPEONFORK`.
 MADV_COLD :: 20; // Deactivate these pages.
 MADV_PAGEOUT :: 21; // Reclaim these pages.
 // Populate (prefault) page tables readable.
 MADV_POPULATE_READ :: 22;
 // Populate (prefault) page tables writable.
 MADV_POPULATE_WRITE :: 23;
-// Like [MADV_DONTNEED], but drop locked pages too.
+// Like `MADV_DONTNEED`, but drop locked pages too.
 MADV_DONTNEED_LOCKED :: 24;
 MADV_HWPOISON :: 100; // Poison a page for testing.
 POSIX_MADV_NORMAL :: 0x0; // No further special treatment.
@@ -181,7 +181,7 @@ M_ARENA_MAX :: -8;
     // significant bit of each byte is 1 if the referenced page is in memory, otherwise it is zero.
     mincore :: (__start: *void, __len: u32, __vec: *u8) -> s32 #c_call #foreign libc;
     // Remap pages mapped by the range [ADDR,ADDR+`OLD_LEN`) to new length `NEW_LEN`. If
-    // [MREMAP_MAYMOVE] is set in FLAGS the returned address may differ from ADDR. If [MREMAP_FIXED] is
+    // `MREMAP_MAYMOVE` is set in FLAGS the returned address may differ from ADDR. If `MREMAP_FIXED` is
     // set in FLAGS the function takes another parameter which is a fixed address at which the block
     // resides after a successful call.
     mremap :: (__addr: *void, __old_len: u32, __new_len: u32, __flags: s32, varargs_0: ..Any) -> *void #c_call #foreign libc;
@@ -204,7 +204,7 @@ M_ARENA_MAX :: -8;
         fsmblks: u32; // space available in freed fastbin blocks
         uordblks: u32; // total allocated space
         fordblks: u32; // total free space
-        keepcost: u32; // top-most, releasable (via [malloc_trim]) space
+        keepcost: u32; // top-most, releasable (via `malloc_trim`) space
     }
 
     // Release all but `__pad` bytes of freed top-most memory back to the system. Return 1 if
@@ -251,7 +251,7 @@ M_ARENA_MAX :: -8;
     // significant bit of each byte is 1 if the referenced page is in memory, otherwise it is zero.
     mincore :: (__start: *void, __len: u64, __vec: *u8) -> s32 #c_call #foreign libc;
     // Remap pages mapped by the range [ADDR,ADDR+`OLD_LEN`) to new length `NEW_LEN`. If
-    // [MREMAP_MAYMOVE] is set in FLAGS the returned address may differ from ADDR. If [MREMAP_FIXED] is
+    // `MREMAP_MAYMOVE` is set in FLAGS the returned address may differ from ADDR. If `MREMAP_FIXED` is
     // set in FLAGS the function takes another parameter which is a fixed address at which the block
     // resides after a successful call.
     mremap :: (__addr: *void, __old_len: u64, __new_len: u64, __flags: s32, varargs_0: ..Any) -> *void #c_call #foreign libc;
@@ -274,7 +274,7 @@ M_ARENA_MAX :: -8;
         fsmblks: u64; // space available in freed fastbin blocks
         uordblks: u64; // total allocated space
         fordblks: u64; // total free space
-        keepcost: u64; // top-most, releasable (via [malloc_trim]) space
+        keepcost: u64; // top-most, releasable (via `malloc_trim`) space
     }
 
     // Release all but `__pad` bytes of freed top-most memory back to the system. Return 1 if
@@ -311,7 +311,7 @@ mallinfo :: struct {
     fsmblks: s32; // space available in freed fastbin blocks
     uordblks: s32; // total allocated space
     fordblks: s32; // total free space
-    keepcost: s32; // top-most, releasable (via [malloc_trim]) space
+    keepcost: s32; // top-most, releasable (via `malloc_trim`) space
 }
 
 // Returns a copy of the updated current mallinfo.

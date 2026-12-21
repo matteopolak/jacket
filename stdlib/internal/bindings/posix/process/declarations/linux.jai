@@ -276,7 +276,7 @@ PTRACE_GET_RSEQ_CONFIGURATION :: 16911;
     ACCT_BYTEORDER :: 0x00; // Accounting file is little endian.
 }
 
-// Values to pass as first argument to [prctl]
+// Values to pass as first argument to `prctl`
 PR_SET_PDEATHSIG :: 1;
 PR_GET_PDEATHSIG :: 2; // Second arg is a ptr to return the signal
 // Get/set current->mm->dumpable
@@ -479,7 +479,7 @@ PR_CAP_AMBIENT_CLEAR_ALL :: 4;
 PR_SVE_SET_VL :: 50;
 PR_SVE_SET_VL_ONEXEC :: 1 << 18; // defer effect until exec
 PR_SVE_GET_VL :: 51; // get task vector length
-// Bits common to [PR_SVE_SET_VL] and [PR_SVE_GET_VL]
+// Bits common to `PR_SVE_SET_VL` and `PR_SVE_GET_VL`
 PR_SVE_VL_LEN_MASK :: 0xffff;
 PR_SVE_VL_INHERIT :: 1 << 17; // inherit across exec
 // Per task speculation control
@@ -544,7 +544,7 @@ PR_SCHED_CORE_SCOPE_PROCESS_GROUP :: 2;
 PR_SME_SET_VL :: 63;
 PR_SME_SET_VL_ONEXEC :: 1 << 18; // defer effect until exec
 PR_SME_GET_VL :: 64; // get task vector length
-// Bits common to [PR_SME_SET_VL] and [PR_SME_GET_VL]
+// Bits common to `PR_SME_SET_VL` and `PR_SME_GET_VL`
 PR_SME_VL_LEN_MASK :: 0xffff;
 PR_SME_VL_INHERIT :: 1 << 17; // inherit across exec
 PR_SET_VMA :: 0x53564d41;
@@ -799,7 +799,7 @@ setrlimit64 :: (__resource: __rlimit_resource, __rlimits: *rlimit64) -> s32 #c_c
 getrusage :: (__who: __rusage_who, __usage: *rusage) -> s32 #c_call #foreign libc;
 // Return the highest priority of any process specified by WHICH and WHO (see above); if WHO is
 // zero, the current process, process group, or user (as specified by WHO) is used. A lower priority
-// number means higher priority. Priorities range from [PRIO_MIN] to [PRIO_MAX] (above).
+// number means higher priority. Priorities range from `PRIO_MIN` to `PRIO_MAX` (above).
 getpriority :: (__which: __priority_which, __who: id_t) -> s32 #c_call #foreign libc;
 // Set the priority of all processes specified by WHICH and WHO (see above) to PRIO. Returns 0 on
 // success, -1 on errors.

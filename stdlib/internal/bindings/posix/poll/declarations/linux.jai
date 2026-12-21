@@ -81,7 +81,7 @@ EPOLLONESHOT :: 1073741824;
 EPOLLET :: cast(u32) (0x80000000);
 EPOLL_CTL_ADD :: 1; // Add a file descriptor to the interface.
 EPOLL_CTL_DEL :: 2; // Remove a file descriptor from the interface.
-EPOLL_CTL_MOD :: 3; // Change file descriptor [epoll_event] structure.
+EPOLL_CTL_MOD :: 3; // Change file descriptor `epoll_event` structure.
 IN_CLOEXEC :: 524288;
 IN_NONBLOCK :: 2048;
 IN_ACCESS :: 0x00000001; // File was accessed.
@@ -145,7 +145,7 @@ FAN_ONDIR :: 0x40000000; // Event occurred against dir
 // helper events
 FAN_CLOSE :: FAN_CLOSE_WRITE | FAN_CLOSE_NOWRITE;
 FAN_MOVE :: FAN_MOVED_FROM | FAN_MOVED_TO; // moves
-// flags used for [fanotify_init]
+// flags used for `fanotify_init`
 FAN_CLOEXEC :: 0x00000001;
 FAN_NONBLOCK :: 0x00000002;
 // These are NOT bitwise flags. Both bits are used together.
@@ -164,9 +164,9 @@ FAN_REPORT_FID :: 0x00000200; // Report unique file id
 FAN_REPORT_DIR_FID :: 0x00000400; // Report unique directory id
 FAN_REPORT_NAME :: 0x00000800; // Report events with name
 FAN_REPORT_TARGET_FID :: 0x00001000; // Report dirent target id
-// Convenience macro - [FAN_REPORT_NAME] requires [FAN_REPORT_DIR_FID]
+// Convenience macro - `FAN_REPORT_NAME` requires `FAN_REPORT_DIR_FID`
 FAN_REPORT_DFID_NAME :: FAN_REPORT_DIR_FID | FAN_REPORT_NAME;
-// Convenience macro - [FAN_REPORT_TARGET_FID] requires all other FID flags
+// Convenience macro - `FAN_REPORT_TARGET_FID` requires all other FID flags
 FAN_REPORT_DFID_NAME_TARGET :: 7680;
 // Deprecated - do not use this in programs and do not add new flags here!
 FAN_ALL_INIT_FLAGS :: 63;
@@ -175,19 +175,19 @@ FAN_MARK_ADD :: 0x00000001;
 FAN_MARK_REMOVE :: 0x00000002;
 FAN_MARK_DONT_FOLLOW :: 0x00000004;
 FAN_MARK_ONLYDIR :: 0x00000008;
-// [FAN_MARK_MOUNT] is 0x00000010
+// `FAN_MARK_MOUNT` is 0x00000010
 FAN_MARK_IGNORED_MASK :: 0x00000020;
 FAN_MARK_IGNORED_SURV_MODIFY :: 0x00000040;
 FAN_MARK_FLUSH :: 0x00000080;
-// [FAN_MARK_FILESYSTEM] is 0x00000100
+// `FAN_MARK_FILESYSTEM` is 0x00000100
 FAN_MARK_EVICTABLE :: 0x00000200;
-// This bit is mutually exclusive with [FAN_MARK_IGNORED_MASK] bit
+// This bit is mutually exclusive with `FAN_MARK_IGNORED_MASK` bit
 FAN_MARK_IGNORE :: 0x00000400;
 // These are NOT bitwise flags. Both bits can be used togther.
 FAN_MARK_INODE :: 0x00000000;
 FAN_MARK_MOUNT :: 0x00000010;
 FAN_MARK_FILESYSTEM :: 0x00000100;
-// Convenience macro - [FAN_MARK_IGNORE] requires [FAN_MARK_IGNORED_SURV_MODIFY] for non-inode mark
+// Convenience macro - `FAN_MARK_IGNORE` requires `FAN_MARK_IGNORED_SURV_MODIFY` for non-inode mark
 // types.
 FAN_MARK_IGNORE_SURV :: FAN_MARK_IGNORE | FAN_MARK_IGNORED_SURV_MODIFY;
 // Deprecated - do not use this in programs and do not add new flags here!
@@ -204,7 +204,7 @@ FAN_EVENT_INFO_TYPE_DFID_NAME :: 2;
 FAN_EVENT_INFO_TYPE_DFID :: 3;
 FAN_EVENT_INFO_TYPE_PIDFD :: 4;
 FAN_EVENT_INFO_TYPE_ERROR :: 5;
-// Special info types for [FAN_RENAME]
+// Special info types for `FAN_RENAME`
 FAN_EVENT_INFO_TYPE_OLD_DFID_NAME :: 10;
 // Reserved for `FAN_EVENT_INFO_TYPE_OLD_DFID` 11
 FAN_EVENT_INFO_TYPE_NEW_DFID_NAME :: 12;
@@ -216,7 +216,7 @@ FAN_AUDIT :: 0x10; // Bit mask to create audit record for result
 FAN_NOFD :: -1;
 FAN_NOPIDFD :: FAN_NOFD;
 FAN_EPIDFD :: -2;
-// Helper functions to deal with [fanotify_event_metadata] buffers
+// Helper functions to deal with `fanotify_event_metadata` buffers
 FAN_EVENT_METADATA_LEN :: 24;
 fd_mask :: __fd_mask;
 
@@ -335,7 +335,7 @@ epoll_data_t :: epoll_data;
 // specifying the number of file descriptors to be associated with the new instance. The fd returned
 // by `epoll_create()` should be closed with `close()`.
 epoll_create :: (__size: s32) -> s32 #c_call #foreign libc;
-// Same as [epoll_create] but with an FLAGS parameter. The unused SIZE parameter has been dropped.
+// Same as `epoll_create` but with an FLAGS parameter. The unused SIZE parameter has been dropped.
 epoll_create1 :: (__flags: s32) -> s32 #c_call #foreign libc;
 // Manipulate an epoll instance "epfd". Returns 0 in case of success, -1 in case of error ( the
 // "errno" variable will contain the specific error code ) The "op" parameter is one of the
@@ -351,7 +351,7 @@ epoll_ctl :: (__epfd: s32, __op: s32, __fd: s32, __event: *epoll_event) -> s32 #
 //
 // This function is a cancellation point and therefore not marked with `__THROW`.
 epoll_wait :: (__epfd: s32, __events: *epoll_event, __maxevents: s32, __timeout: s32) -> s32 #c_call #foreign libc;
-// Same as [epoll_wait], but the thread's signal mask is temporarily and atomically replaced with
+// Same as `epoll_wait`, but the thread's signal mask is temporarily and atomically replaced with
 // the one provided as parameter.
 //
 // This function is a cancellation point and therefore not marked with `__THROW`.
@@ -421,7 +421,7 @@ TFD_TIMER :: enum u32 {
 // Return file descriptor for new interval timer source.
 timerfd_create :: (__clock_id: s32, __flags: s32) -> s32 #c_call #foreign libc;
 // Set next expiration time of interval timer source UFD to UTMR. If FLAGS has the
-// [TFD_TIMER_ABSTIME] flag set the timeout value is absolute. Optionally return the old expiration
+// `TFD_TIMER_ABSTIME` flag set the timeout value is absolute. Optionally return the old expiration
 // time in OTMR.
 timerfd_settime :: (__ufd: s32, __flags: s32, __utmr: *itimerspec, __otmr: *itimerspec) -> s32 #c_call #foreign libc;
 // Return the next expiration time of UFD.

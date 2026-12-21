@@ -41,7 +41,7 @@ FALLOC_FL_COLLAPSE_RANGE :: 0x08;
 // range remains allocated for the file.
 //
 // This can be also used to preallocate blocks past EOF in the same way as with fallocate. Flag
-// [FALLOC_FL_KEEP_SIZE] should cause the inode size to remain the same.
+// `FALLOC_FL_KEEP_SIZE` should cause the inode size to remain the same.
 FALLOC_FL_ZERO_RANGE :: 0x10;
 // `FALLOC_FL_INSERT_RANGE` is use to insert space within the file size without overwriting any
 // existing data. The contents of the file beyond offset are shifted towards right by len bytes to
@@ -68,7 +68,7 @@ FALLOC_FL_INSERT_RANGE :: 0x20;
 FALLOC_FL_UNSHARE_RANGE :: 0x40;
 
 #if ARCHITECTURE == .POWERPC64 {
-    // in [AT_HWCAP]
+    // in `AT_HWCAP`
     PPC_FEATURE_32 :: cast(u32) (0x80000000);
     PPC_FEATURE_64 :: 0x40000000;
     PPC_FEATURE_601_INSTR :: 0x20000000;
@@ -98,7 +98,7 @@ FALLOC_FL_UNSHARE_RANGE :: 0x40;
     // Reserved - do not use 0x00000004
     PPC_FEATURE_TRUE_LE :: 0x00000002;
     PPC_FEATURE_PPC_LE :: 0x00000001;
-    // in [AT_HWCAP2]
+    // in `AT_HWCAP2`
     PPC_FEATURE2_ARCH_2_07 :: cast(u32) (0x80000000);
     PPC_FEATURE2_HTM :: 0x40000000;
     PPC_FEATURE2_DSCR :: 0x20000000;
@@ -389,14 +389,14 @@ MS_NOSEC :: 1 << 28;
 MS_BORN :: 1 << 29;
 MS_ACTIVE :: 1073741824;
 MS_NOUSER :: -2147483648;
-// Superblock flags that can be altered by [MS_REMOUNT]
+// Superblock flags that can be altered by `MS_REMOUNT`
 MS_RMT_MASK :: 41943121;
 MS_MGC_VAL :: cast(u32) (0xc0ed0000); // Magic flag number to indicate "new" flags
 MS_MGC_MSK :: cast(u32) (0xffff0000);
-// [open_tree] flags.
+// `open_tree` flags.
 OPEN_TREE_CLONE :: 1;
 OPEN_TREE_CLOEXEC :: O_CLOEXEC; // Close the file on `execve()`
-// [move_mount] flags.
+// `move_mount` flags.
 MOVE_MOUNT_F_SYMLINKS :: 0x00000001;
 MOVE_MOUNT_F_AUTOMOUNTS :: 0x00000002; // Follow automounts on from path
 MOVE_MOUNT_F_EMPTY_PATH :: 0x00000004; // Empty from path permitted
@@ -405,14 +405,14 @@ MOVE_MOUNT_T_AUTOMOUNTS :: 0x00000020; // Follow automounts on to path
 MOVE_MOUNT_T_EMPTY_PATH :: 0x00000040; // Empty to path permitted
 MOVE_MOUNT_SET_GROUP :: 0x00000100; // Set sharing group instead
 MOVE_MOUNT__MASK :: 0x00000177;
-// [fsopen] flags.
+// `fsopen` flags.
 FSOPEN_CLOEXEC :: 0x00000001;
-// [fspick] flags.
+// `fspick` flags.
 FSPICK_CLOEXEC :: 0x00000001;
 FSPICK_SYMLINK_NOFOLLOW :: 0x00000002;
 FSPICK_NO_AUTOMOUNT :: 0x00000004;
 FSPICK_EMPTY_PATH :: 0x00000008;
-// [fsmount] flags.
+// `fsmount` flags.
 FSMOUNT_CLOEXEC :: 0x00000001;
 // Mount attributes.
 MOUNT_ATTR_RDONLY :: 0x00000001;
@@ -424,9 +424,9 @@ MOUNT_ATTR_RELATIME :: 0x00000000; // - Update atime relative to mtime/ctime.
 MOUNT_ATTR_NOATIME :: 0x00000010; // - Do not update access times.
 MOUNT_ATTR_STRICTATIME :: 0x00000020; // - Always perform atime updates
 MOUNT_ATTR_NODIRATIME :: 0x00000080; // Do not update directory access times
-MOUNT_ATTR_IDMAP :: 0x00100000; // Idmap mount to `userns_fd` in struct [mount_attr].
+MOUNT_ATTR_IDMAP :: 0x00100000; // Idmap mount to `userns_fd` in struct `mount_attr`.
 MOUNT_ATTR_NOSYMFOLLOW :: 0x00200000; // Do not follow symlinks
-// List of all [mount_attr] versions.
+// List of all `mount_attr` versions.
 MOUNT_ATTR_SIZE_VER0 :: 32;
 BLOCK_SIZE_BITS :: 10;
 BLOCK_SIZE :: 1 << BLOCK_SIZE_BITS;
@@ -527,9 +527,9 @@ SETVAL :: 16; // set semval
 SETALL :: 17; // set all semval's
 // The user should define a union like the following to use it for arguments for `semctl`.
 //
-// union semun { int val; <= value for SETVAL struct [semid_ds] *buf; <= buffer for [IPC_STAT] &
-// [IPC_SET] unsigned short int *array; <= array for GETALL & SETALL struct seminfo *`__buf`; <=
-// buffer for [IPC_INFO] };
+// union semun { int val; <= value for SETVAL struct `semid_ds` *buf; <= buffer for `IPC_STAT` &
+// `IPC_SET` unsigned short int *array; <= array for GETALL & SETALL struct seminfo *`__buf`; <=
+// buffer for `IPC_INFO` };
 //
 // Previous versions of this file used to define this union but this is incorrect. One can test the
 // macro `_SEM_SEMUN_UNDEFINED` to see whether one must define the union or not.
@@ -572,7 +572,7 @@ MSG_STAT_ANY :: 13;
     __FP_LOGBNAN_IS_MIN :: 1;
 } else {
     // `__FP_LOGB0_IS_MIN` is defined to 1 if `FP_ILOGB0` is `INT_MIN`, and 0 if it is -INT_MAX.
-    // [__FP_LOGBNAN_IS_MIN] is defined to 1 if `FP_ILOGBNAN` is `INT_MIN`, and 0 if it is `INT_MAX`.
+    // `__FP_LOGBNAN_IS_MIN` is defined to 1 if `FP_ILOGBNAN` is `INT_MIN`, and 0 if it is `INT_MAX`.
     __FP_LOGB0_IS_MIN :: 0x0;
     __FP_LOGBNAN_IS_MIN :: 0x0;
 }
@@ -646,10 +646,10 @@ LOG_NFACILITIES :: 24; // current number of facilities
 LOG_FACMASK :: 0x03f8; // mask to extract facility part
 // Option flags for openlog.
 //
-// [LOG_ODELAY] no longer does anything. [LOG_NDELAY] is the inverse of what it used to be.
+// `LOG_ODELAY` no longer does anything. `LOG_NDELAY` is the inverse of what it used to be.
 LOG_PID :: 0x01;
 LOG_CONS :: 0x02; // log on the console if errors in sending
-LOG_ODELAY :: 0x04; // delay open until first [syslog] (default)
+LOG_ODELAY :: 0x04; // delay open until first `syslog` (default)
 LOG_NDELAY :: 0x08; // don't delay open
 LOG_NOWAIT :: 0x10; // don't wait for console forks: DEPRECATED
 LOG_PERROR :: 0x20; // log to stderr as well
@@ -787,7 +787,7 @@ ELFDATA2LSB :: 1; // 2's complement, little endian
 ELFDATA2MSB :: 2; // 2's complement, big endian
 ELFDATANUM :: 3;
 EI_VERSION :: 6; // File version byte index
-// Value must be [EV_CURRENT]
+// Value must be `EV_CURRENT`
 EI_OSABI :: 7;
 ELFOSABI_NONE :: 0x0; // UNIX System V ABI
 ELFOSABI_SYSV :: 0x0; // Alias.
@@ -1294,13 +1294,13 @@ DT_JMPREL :: 23; // Address of PLT relocs
 DT_BIND_NOW :: 24; // Process relocations of object
 DT_INIT_ARRAY :: 25; // Array with addresses of init fct
 DT_FINI_ARRAY :: 26; // Array with addresses of fini fct
-DT_INIT_ARRAYSZ :: 27; // Size in bytes of [DT_INIT_ARRAY]
-DT_FINI_ARRAYSZ :: 28; // Size in bytes of [DT_FINI_ARRAY]
+DT_INIT_ARRAYSZ :: 27; // Size in bytes of `DT_INIT_ARRAY`
+DT_FINI_ARRAYSZ :: 28; // Size in bytes of `DT_FINI_ARRAY`
 DT_RUNPATH :: 29; // Library search path
 DT_FLAGS :: 30; // Flags for the object being loaded
 DT_ENCODING :: 32; // Start of encoded range
 DT_PREINIT_ARRAY :: 32; // Array with addresses of preinit fct
-DT_PREINIT_ARRAYSZ :: 33; // size in bytes of [DT_PREINIT_ARRAY]
+DT_PREINIT_ARRAYSZ :: 33; // size in bytes of `DT_PREINIT_ARRAY`
 DT_SYMTAB_SHNDX :: 34; // Address of `SYMTAB_SHNDX` section
 DT_RELRSZ :: 35; // Total size of RELR relative relocations
 DT_RELR :: 36; // Address of RELR relative relocations
@@ -1311,7 +1311,7 @@ DT_HIOS :: 0x6ffff000; // End of OS-specific
 DT_LOPROC :: 0x70000000; // Start of processor-specific
 DT_HIPROC :: 0x7fffffff; // End of processor-specific
 DT_PROCNUM :: DT_MIPS_NUM; // Most used by any processor
-// `DT_*` entries which fall between [DT_VALRNGHI] & `DT_VALRNGLO` use the Dyn.d_un.d_val field of
+// `DT_*` entries which fall between `DT_VALRNGHI` & `DT_VALRNGLO` use the Dyn.d_un.d_val field of
 // the Elf*_Dyn structure. This follows Sun's approach.
 DT_VALRNGLO :: 0x6ffffd00;
 DT_GNU_PRELINKED :: 0x6ffffdf5; // Prelinking timestamp
@@ -1328,7 +1328,7 @@ DT_SYMINSZ :: 0x6ffffdfe; // Size of syminfo table (in bytes)
 DT_SYMINENT :: 0x6ffffdff; // Entry size of syminfo
 DT_VALRNGHI :: 0x6ffffdff;
 DT_VALNUM :: 12;
-// `DT_*` entries which fall between [DT_ADDRRNGHI] & `DT_ADDRRNGLO` use the Dyn.d_un.d_ptr field of
+// `DT_*` entries which fall between `DT_ADDRRNGHI` & `DT_ADDRRNGLO` use the Dyn.d_un.d_ptr field of
 // the Elf*_Dyn structure.
 //
 // If any adjustment is made to the ELF object after it has been built these entries will need to be
@@ -1364,13 +1364,13 @@ DT_VERSIONTAGNUM :: 16;
 DT_AUXILIARY :: 0x7ffffffd;
 DT_FILTER :: 0x7fffffff; // Shared object to get values from
 DT_EXTRANUM :: 3;
-// Values of `d_un.d_val` in the [DT_FLAGS] entry.
+// Values of `d_un.d_val` in the `DT_FLAGS` entry.
 DF_ORIGIN :: 0x00000001;
 DF_SYMBOLIC :: 0x00000002; // Symbol resolutions starts here
 DF_TEXTREL :: 0x00000004; // Object contains text relocations
 DF_BIND_NOW :: 0x00000008; // No lazy binding for this object
 DF_STATIC_TLS :: 0x00000010; // Module uses the static TLS model
-// State flags selectable in the `d_un.d_val` element of the [DT_FLAGS_1] entry in the dynamic
+// State flags selectable in the `d_un.d_val` element of the `DT_FLAGS_1` entry in the dynamic
 // section.
 DF_1_NOW :: 0x00000001;
 DF_1_GLOBAL :: 0x00000002; // Set `RTLD_GLOBAL` for this object.
@@ -1403,10 +1403,10 @@ DF_1_PIE :: 0x08000000;
 DF_1_KMOD :: 0x10000000;
 DF_1_WEAKFILTER :: 0x20000000;
 DF_1_NOCOMMON :: 0x40000000;
-// Flags for the feature selection in [DT_FEATURE_1].
+// Flags for the feature selection in `DT_FEATURE_1`.
 DTF_1_PARINIT :: 0x00000001;
 DTF_1_CONFEXP :: 0x00000002;
-// Flags in the [DT_POSFLAG_1] entry effecting only the next `DT_*` entry.
+// Flags in the `DT_POSFLAG_1` entry effecting only the next `DT_*` entry.
 DF_P1_LAZYLOAD :: 0x00000001;
 // Symbols from next object are not generally available.
 DF_P1_GROUPPERM :: 0x00000002;
@@ -1484,7 +1484,7 @@ ELF_NOTE_PAGESIZE_HINT :: 1;
 // the ABI word 2: minor version of the ABI word 3: subminor version of the ABI
 NT_GNU_ABI_TAG :: 1;
 ELF_NOTE_ABI :: NT_GNU_ABI_TAG; // Old name.
-// Known OSes. These values can appear in word 0 of an [NT_GNU_ABI_TAG] note section entry.
+// Known OSes. These values can appear in word 0 of an `NT_GNU_ABI_TAG` note section entry.
 ELF_NOTE_OS_LINUX :: 0x0;
 ELF_NOTE_OS_GNU :: 1;
 ELF_NOTE_OS_SOLARIS2 :: 2;
@@ -1543,13 +1543,13 @@ GNU_PROPERTY_X86_FEATURE_1_AND :: cast(u32) (0xc0000002);
 // `GNU_PROPERTY_X86_ISA_1_BASELINE`: CMOV, CX8 (cmpxchg8b), FPU (fld), MMX, OSFXSR (fxsave), SCE
 // (syscall), SSE and SSE2.
 GNU_PROPERTY_X86_ISA_1_BASELINE :: 1 << 0x0;
-// `GNU_PROPERTY_X86_ISA_1_V2`: [GNU_PROPERTY_X86_ISA_1_BASELINE], CMPXCHG16B (cmpxchg16b),
+// `GNU_PROPERTY_X86_ISA_1_V2`: `GNU_PROPERTY_X86_ISA_1_BASELINE`, CMPXCHG16B (cmpxchg16b),
 // LAHF-SAHF (lahf), POPCNT (popcnt), SSE3, SSSE3, SSE4.1 and SSE4.2.
 GNU_PROPERTY_X86_ISA_1_V2 :: 1 << 1;
-// `GNU_PROPERTY_X86_ISA_1_V3`: [GNU_PROPERTY_X86_ISA_1_V2], AVX, AVX2, BMI1, BMI2, F16C, FMA,
+// `GNU_PROPERTY_X86_ISA_1_V3`: `GNU_PROPERTY_X86_ISA_1_V2`, AVX, AVX2, BMI1, BMI2, F16C, FMA,
 // LZCNT, MOVBE, XSAVE.
 GNU_PROPERTY_X86_ISA_1_V3 :: 1 << 2;
-// `GNU_PROPERTY_X86_ISA_1_V4`: [GNU_PROPERTY_X86_ISA_1_V3], AVX512F, AVX512BW, AVX512CD, AVX512DQ
+// `GNU_PROPERTY_X86_ISA_1_V4`: `GNU_PROPERTY_X86_ISA_1_V3`, AVX512F, AVX512BW, AVX512CD, AVX512DQ
 // and AVX512VL.
 GNU_PROPERTY_X86_ISA_1_V4 :: 1 << 3;
 // This indicates that all executable sections are compatible with IBT.
@@ -1776,10 +1776,10 @@ R_SPARC_GNU_VTENTRY :: 251;
 R_SPARC_REV32 :: 252;
 // Keep this the last entry.
 R_SPARC_NUM :: 253;
-// For Sparc64, legal values for `d_tag` of [Elf64_Dyn].
+// For Sparc64, legal values for `d_tag` of `Elf64_Dyn`.
 DT_SPARC_REGISTER :: 0x70000001;
 DT_SPARC_NUM :: 2;
-// Legal values for `e_flags` field of [Elf32_Ehdr].
+// Legal values for `e_flags` field of `Elf32_Ehdr`.
 EF_MIPS_NOREORDER :: 1;
 EF_MIPS_PIC :: 2; // Contains PIC code.
 EF_MIPS_CPIC :: 4; // Uses PIC calling sequence.
@@ -1814,7 +1814,7 @@ SHN_MIPS_TEXT :: 0xff01; // Allocated test symbols.
 SHN_MIPS_DATA :: 0xff02; // Allocated data symbols.
 SHN_MIPS_SCOMMON :: 0xff03; // Small common symbols.
 SHN_MIPS_SUNDEFINED :: 0xff04; // Small undefined symbols.
-// Legal values for `sh_type` field of [Elf32_Shdr].
+// Legal values for `sh_type` field of `Elf32_Shdr`.
 SHT_MIPS_LIBLIST :: 0x70000000;
 SHT_MIPS_MSYM :: 0x70000001;
 SHT_MIPS_CONFLICT :: 0x70000002; // Conflicting symbols.
@@ -1855,7 +1855,7 @@ SHT_MIPS_EH_REGION :: 0x70000027;
 SHT_MIPS_XLATE_OLD :: 0x70000028;
 SHT_MIPS_PDR_EXCEPTION :: 0x70000029;
 SHT_MIPS_XHASH :: 0x7000002b;
-// Legal values for `sh_flags` field of [Elf32_Shdr].
+// Legal values for `sh_flags` field of `Elf32_Shdr`.
 SHF_MIPS_GPREL :: 0x10000000;
 SHF_MIPS_MERGE :: 0x20000000;
 SHF_MIPS_ADDR :: 0x40000000;
@@ -1873,7 +1873,7 @@ STO_MIPS_PLT :: 0x8;
 STO_MIPS_SC_ALIGN_UNUSED :: 0xff;
 // MIPS specific values for `st_info`.
 STB_MIPS_SPLIT_COMMON :: 13;
-// Values for `kind` field in [Elf_Options].
+// Values for `kind` field in `Elf_Options`.
 ODK_NULL :: 0x0;
 ODK_REGINFO :: 1; // Register usage information.
 ODK_EXCEPTIONS :: 2; // Exception processing options.
@@ -1883,7 +1883,7 @@ ODK_FILL :: 5; // record the fill value used by the linker.
 ODK_TAGS :: 6; // reserve space for desktop tools to write.
 ODK_HWAND :: 7; // HW workarounds. 'AND' bits when merging.
 ODK_HWOR :: 8; // HW workarounds. 'OR' bits when merging.
-// Values for `info` in [Elf_Options] for [ODK_EXCEPTIONS] entries.
+// Values for `info` in `Elf_Options` for `ODK_EXCEPTIONS` entries.
 OEX_FPU_MIN :: 0x1f;
 OEX_FPU_MAX :: 0x1f00; // FPE's which MAY be enabled.
 OEX_PAGE0 :: 0x10000; // page zero must be mapped.
@@ -1896,15 +1896,15 @@ OEX_FPU_DIV0 :: 0x08;
 OEX_FPU_OFLO :: 0x04;
 OEX_FPU_UFLO :: 0x02;
 OEX_FPU_INEX :: 0x01;
-// Masks for `info` in [Elf_Options] for an [ODK_HWPATCH] entry.
+// Masks for `info` in `Elf_Options` for an `ODK_HWPATCH` entry.
 OHW_R4KEOP :: 0x1;
 OHW_R8KPFETCH :: 0x2; // may need R8000 prefetch patch.
 OHW_R5KEOP :: 0x4; // R5000 end-of-page patch.
-OHW_R5KCVTL :: 0x8; // R5000 cvt.[ds].l bug. clean=1.
+OHW_R5KCVTL :: 0x8; // R5000 cvt.`ds`.l bug. clean=1.
 OPAD_PREFIX :: 0x1;
 OPAD_POSTFIX :: 0x2;
 OPAD_SYMBOL :: 0x4;
-// Masks for `info` in ElfOptions for [ODK_HWAND] and [ODK_HWOR] entries.
+// Masks for `info` in ElfOptions for `ODK_HWAND` and `ODK_HWOR` entries.
 OHWA0_R4KEOP_CHECKED :: 0x00000001;
 OHWA1_R4KEOP_CLEAN :: 0x00000002;
 // MIPS relocs.
@@ -1961,14 +1961,14 @@ R_MIPS_COPY :: 126;
 R_MIPS_JUMP_SLOT :: 127;
 // Keep this the last entry.
 R_MIPS_NUM :: 128;
-// Legal values for `p_type` field of [Elf32_Phdr].
+// Legal values for `p_type` field of `Elf32_Phdr`.
 PT_MIPS_REGINFO :: 0x70000000;
 PT_MIPS_RTPROC :: 0x70000001; // Runtime procedure table.
 PT_MIPS_OPTIONS :: 0x70000002;
 PT_MIPS_ABIFLAGS :: 0x70000003; // FP mode requirement.
 // Special program header types.
 PF_MIPS_LOCAL :: 0x10000000;
-// Legal values for `d_tag` field of [Elf32_Dyn].
+// Legal values for `d_tag` field of `Elf32_Dyn`.
 DT_MIPS_RLD_VERSION :: 0x70000001;
 DT_MIPS_TIME_STAMP :: 0x70000002; // Timestamp
 DT_MIPS_ICHECKSUM :: 0x70000003; // Checksum
@@ -1987,21 +1987,21 @@ DT_MIPS_GOTSYM :: 0x70000013; // First GOT entry in DYNSYM
 DT_MIPS_HIPAGENO :: 0x70000014; // Number of GOT page table entries
 DT_MIPS_RLD_MAP :: 0x70000016; // Address of run time loader map.
 DT_MIPS_DELTA_CLASS :: 0x70000017; // Delta C++ class definition.
-// Number of entries in [DT_MIPS_DELTA_CLASS].
+// Number of entries in `DT_MIPS_DELTA_CLASS`.
 DT_MIPS_DELTA_CLASS_NO :: 0x70000018;
 DT_MIPS_DELTA_INSTANCE :: 0x70000019; // Delta C++ class instances.
-// Number of entries in [DT_MIPS_DELTA_INSTANCE].
+// Number of entries in `DT_MIPS_DELTA_INSTANCE`.
 DT_MIPS_DELTA_INSTANCE_NO :: 0x7000001a;
 DT_MIPS_DELTA_RELOC :: 0x7000001b; // Delta relocations.
-// Number of entries in [DT_MIPS_DELTA_RELOC].
+// Number of entries in `DT_MIPS_DELTA_RELOC`.
 DT_MIPS_DELTA_RELOC_NO :: 0x7000001c;
 // Delta symbols that Delta relocations refer to.
 DT_MIPS_DELTA_SYM :: 0x7000001d;
-// Number of entries in [DT_MIPS_DELTA_SYM].
+// Number of entries in `DT_MIPS_DELTA_SYM`.
 DT_MIPS_DELTA_SYM_NO :: 0x7000001e;
 // Delta symbols that hold the class declaration.
 DT_MIPS_DELTA_CLASSSYM :: 0x70000020;
-// Number of entries in [DT_MIPS_DELTA_CLASSSYM].
+// Number of entries in `DT_MIPS_DELTA_CLASSSYM`.
 DT_MIPS_DELTA_CLASSSYM_NO :: 0x70000021;
 DT_MIPS_CXX_FLAGS :: 0x70000022; // Flags indicating for C++ flavor.
 DT_MIPS_PIXIE_INIT :: 0x70000023;
@@ -2032,7 +2032,7 @@ DT_MIPS_RLD_MAP_REL :: 0x70000035;
 // GNU-style hash table with xlat.
 DT_MIPS_XHASH :: 0x70000036;
 DT_MIPS_NUM :: 0x37;
-// Legal values for [DT_MIPS_FLAGS] [Elf32_Dyn] entry.
+// Legal values for `DT_MIPS_FLAGS` `Elf32_Dyn` entry.
 RHF_NONE :: 0x0;
 RHF_QUICKSTART :: 1 << 0x0; // Use quickstart
 RHF_NOTPOT :: 1 << 1; // Hash size not power of 2
@@ -2098,7 +2098,7 @@ MIPS_AFL_EXT_LOONGSON_2E :: 17; // ST Microelectronics Loongson 2E.
 MIPS_AFL_EXT_LOONGSON_2F :: 18; // ST Microelectronics Loongson 2F.
 // Masks for the flags1 word of an ABI flags structure.
 MIPS_AFL_FLAGS1_ODDSPREG :: 1;
-// Legal values for `e_flags` field of [Elf32_Ehdr].
+// Legal values for `e_flags` field of `Elf32_Ehdr`.
 EF_PARISC_TRAPNIL :: 0x00010000;
 EF_PARISC_EXT :: 0x00020000; // Program uses arch. extensions.
 EF_PARISC_LSB :: 0x00040000; // Program expects little endian.
@@ -2114,11 +2114,11 @@ EFA_PARISC_2_0 :: 0x0214; // PA-RISC 2.0 big-endian.
 // Additional section indices.
 SHN_PARISC_ANSI_COMMON :: 0xff00;
 SHN_PARISC_HUGE_COMMON :: 0xff01; // Common blocks in huge model.
-// Legal values for `sh_type` field of [Elf32_Shdr].
+// Legal values for `sh_type` field of `Elf32_Shdr`.
 SHT_PARISC_EXT :: 0x70000000;
 SHT_PARISC_UNWIND :: 0x70000001; // Unwind information.
 SHT_PARISC_DOC :: 0x70000002; // Debug info for optimized code.
-// Legal values for `sh_flags` field of [Elf32_Shdr].
+// Legal values for `sh_flags` field of `Elf32_Shdr`.
 SHF_PARISC_SHORT :: 0x20000000;
 SHF_PARISC_HUGE :: 0x40000000; // Section far from gp.
 SHF_PARISC_SBP :: cast(u32) (0x80000000); // Static branch prediction code.
@@ -2264,15 +2264,15 @@ PF_HP_CODE :: 0x01000000;
 PF_HP_MODIFY :: 0x02000000;
 PF_HP_LAZYSWAP :: 0x04000000;
 PF_HP_SBP :: 0x08000000;
-// Legal values for `e_flags` field of [Elf64_Ehdr].
+// Legal values for `e_flags` field of `Elf64_Ehdr`.
 EF_ALPHA_32BIT :: 1;
 EF_ALPHA_CANRELAX :: 2; // Relocations for relaxing exist.
 // These two are primerily concerned with ECOFF debugging info.
 SHT_ALPHA_DEBUG :: 0x70000001;
 SHT_ALPHA_REGINFO :: 0x70000002;
-// Legal values for `sh_flags` field of [Elf64_Shdr].
+// Legal values for `sh_flags` field of `Elf64_Shdr`.
 SHF_ALPHA_GPREL :: 0x10000000;
-// Legal values for `st_other` field of [Elf64_Sym].
+// Legal values for `st_other` field of `Elf64_Sym`.
 STO_ALPHA_NOPV :: 0x80;
 STO_ALPHA_STD_GPLOAD :: 0x88; // PV only used for initial ldgp.
 // Alpha relocs.
@@ -2318,7 +2318,7 @@ LITUSE_ALPHA_BYTOFF :: 2;
 LITUSE_ALPHA_JSR :: 3;
 LITUSE_ALPHA_TLS_GD :: 4;
 LITUSE_ALPHA_TLS_LDM :: 5;
-// Legal values for `d_tag` of [Elf64_Dyn].
+// Legal values for `d_tag` of `Elf64_Dyn`.
 DT_ALPHA_PLTRO :: DT_LOPROC + 0x0;
 DT_ALPHA_NUM :: 1;
 // Values for Elf32/64_Ehdr.e_flags.
@@ -2434,7 +2434,7 @@ R_PPC_TOC16 :: 255;
 DT_PPC_GOT :: DT_LOPROC + 0x0;
 DT_PPC_OPT :: DT_LOPROC + 1;
 DT_PPC_NUM :: 2;
-// PowerPC specific values for the [DT_PPC_OPT] Dyn entry.
+// PowerPC specific values for the `DT_PPC_OPT` Dyn entry.
 PPC_OPT_TLS :: 1;
 // PowerPC64 relocations defined by the ABIs
 R_PPC64_NONE :: R_PPC_NONE;
@@ -2524,11 +2524,11 @@ DT_PPC64_OPD :: DT_LOPROC + 1;
 DT_PPC64_OPDSZ :: DT_LOPROC + 2;
 DT_PPC64_OPT :: DT_LOPROC + 3;
 DT_PPC64_NUM :: 4;
-// PowerPC64 specific bits in the [DT_PPC64_OPT] Dyn entry.
+// PowerPC64 specific bits in the `DT_PPC64_OPT` Dyn entry.
 PPC64_OPT_TLS :: 1;
 PPC64_OPT_MULTI_TOC :: 2;
 PPC64_OPT_LOCALENTRY :: 4;
-// PowerPC64 specific values for the [Elf64_Sym] `st_other` field.
+// PowerPC64 specific values for the `Elf64_Sym` `st_other` field.
 STO_PPC64_LOCAL_BIT :: 5;
 STO_PPC64_LOCAL_MASK :: 7 << STO_PPC64_LOCAL_BIT;
 // Processor specific flags for the ELF header `e_flags` field.
@@ -2544,8 +2544,8 @@ EF_ARM_OLD_ABI :: 0x100;
 EF_ARM_SOFT_FLOAT :: 0x200;
 EF_ARM_VFP_FLOAT :: 0x400;
 EF_ARM_MAVERICK_FLOAT :: 0x800;
-EF_ARM_ABI_FLOAT_SOFT :: 0x200; // NB conflicts with [EF_ARM_SOFT_FLOAT]
-EF_ARM_ABI_FLOAT_HARD :: 0x400; // NB conflicts with [EF_ARM_VFP_FLOAT]
+EF_ARM_ABI_FLOAT_SOFT :: 0x200; // NB conflicts with `EF_ARM_SOFT_FLOAT`
+EF_ARM_ABI_FLOAT_HARD :: 0x400; // NB conflicts with `EF_ARM_VFP_FLOAT`
 // NB. These conflict with values defined above.
 EF_ARM_SYMSARESORTED :: 0x04;
 EF_ARM_DYNSYMSUSESEGIDX :: 0x08;
@@ -2589,7 +2589,7 @@ R_AARCH64_P32_TLS_DTPMOD :: 184; // Module number, 32 bit.
 R_AARCH64_P32_TLS_DTPREL :: 185; // Module-relative offset, 32 bit.
 R_AARCH64_P32_TLS_TPREL :: 186; // TP-relative offset, 32 bit.
 R_AARCH64_P32_TLSDESC :: 187; // TLS Descriptor.
-R_AARCH64_P32_IRELATIVE :: 188; // [STT_GNU_IFUNC] relocation.
+R_AARCH64_P32_IRELATIVE :: 188; // `STT_GNU_IFUNC` relocation.
 // LP64 AArch64 relocs.
 R_AARCH64_ABS64 :: 257;
 R_AARCH64_ABS32 :: 258; // Direct 32 bit.
@@ -2712,7 +2712,7 @@ R_AARCH64_TLS_DTPMOD :: 1028; // Module number, 64 bit.
 R_AARCH64_TLS_DTPREL :: 1029; // Module-relative offset, 64 bit.
 R_AARCH64_TLS_TPREL :: 1030; // TP-relative offset, 64 bit.
 R_AARCH64_TLSDESC :: 1031; // TLS Descriptor.
-R_AARCH64_IRELATIVE :: 1032; // [STT_GNU_IFUNC] relocation.
+R_AARCH64_IRELATIVE :: 1032; // `STT_GNU_IFUNC` relocation.
 // MTE memory tag segment type.
 PT_AARCH64_MEMTAG_MTE :: PT_LOPROC + 2;
 // AArch64 specific values for the Dyn `d_tag` field.
@@ -3207,7 +3207,7 @@ R_390_GOT20 :: 58; // 20 bit GOT offset.
 R_390_GOTPLT20 :: 59; // 20 bit offset to jump slot.
 // 20 bit GOT offset for static TLS block offset.
 R_390_TLS_GOTIE20 :: 60;
-R_390_IRELATIVE :: 61; // [STT_GNU_IFUNC] relocation.
+R_390_IRELATIVE :: 61; // `STT_GNU_IFUNC` relocation.
 // Keep this the last entry.
 R_390_NUM :: 62;
 // CRIS relocations.
@@ -3343,7 +3343,7 @@ R_M32R_LO16 :: 9; // Low 16 bit.
 R_M32R_SDA16 :: 10; // 16 bit offset in SDA.
 R_M32R_GNU_VTINHERIT :: 11;
 R_M32R_GNU_VTENTRY :: 12;
-// M32R relocs use [SHT_RELA].
+// M32R relocs use `SHT_RELA`.
 R_M32R_16_RELA :: 33;
 R_M32R_32_RELA :: 34; // Direct 32 bit.
 R_M32R_24_RELA :: 35; // Direct 24 bit.
@@ -5046,7 +5046,7 @@ fsconfig_command :: enum u32 {
         dqi_valid: u32;
     }
 
-    // Old name for struct [if_dqblk].
+    // Old name for struct `if_dqblk`.
     dqblk :: struct {
         dqb_bhardlimit: u64 #align 4; // absolute limit on disk quota blocks alloc
         dqb_bsoftlimit: u64; // preferred limit on disk quota blocks
@@ -5059,7 +5059,7 @@ fsconfig_command :: enum u32 {
         dqb_valid: u32; // bitmask of `QIF_*` constants
     }
 
-    // Old name for struct [if_dqinfo].
+    // Old name for struct `if_dqinfo`.
     dqinfo :: struct {
         dqi_bgrace: u64 #align 4;
         dqi_igrace: u64;
@@ -5210,7 +5210,7 @@ fsconfig_command :: enum u32 {
         dqi_valid: u32;
     }
 
-    // Old name for struct [if_dqblk].
+    // Old name for struct `if_dqblk`.
     dqblk :: struct {
         dqb_bhardlimit: u64 #align 8; // absolute limit on disk quota blocks alloc
         dqb_bsoftlimit: u64; // preferred limit on disk quota blocks
@@ -5223,7 +5223,7 @@ fsconfig_command :: enum u32 {
         dqb_valid: u32; // bitmask of `QIF_*` constants
     }
 
-    // Old name for struct [if_dqinfo].
+    // Old name for struct `if_dqinfo`.
     dqinfo :: struct {
         dqi_bgrace: u64 #align 8;
         dqi_igrace: u64;
@@ -5287,7 +5287,7 @@ MS :: enum s32 {
     MS_I_VERSION :: I_VERSION;
     STRICTATIME :: cast(s32) (16777216); // Always perform atime updates.
     MS_STRICTATIME :: STRICTATIME;
-    LAZYTIME :: cast(s32) (33554432); // Update the on-disk [acm]times lazily.
+    LAZYTIME :: cast(s32) (33554432); // Update the on-disk `acm`times lazily.
     MS_LAZYTIME :: LAZYTIME;
     ACTIVE :: cast(s32) (1073741824);
     MS_ACTIVE :: ACTIVE;
@@ -5305,7 +5305,7 @@ anon_enum_system :: enum_flags u32 {
 
 // Unmount a filesystem.
 umount :: (__special_file: *u8) -> s32 #c_call #foreign libc;
-// Unmount a filesystem. Force unmounting if FLAGS is set to [MNT_FORCE].
+// Unmount a filesystem. Force unmounting if FLAGS is set to `MNT_FORCE`.
 umount2 :: (__special_file: *u8, __flags: s32) -> s32 #c_call #foreign libc;
 // Open the filesystem referenced by `FS_NAME` so it can be configured for mouting.
 fsopen :: (__fs_name: *u8, __flags: u32) -> s32 #c_call #foreign libc;
@@ -5758,7 +5758,7 @@ aioinit :: struct {
     aio_reserved: s32;
 }
 
-// Return values of the [aio_cancel] function.
+// Return values of the `aio_cancel` function.
 AIO :: enum u32 {
     CANCELED :: cast(u32) (0);
     AIO_CANCELED :: CANCELED;
@@ -6153,7 +6153,7 @@ hasmntopt :: (__mnt: *mntent, __opt: *u8) -> *u8 #c_call #foreign libc;
 backtrace :: (__array: **void, __size: s32) -> s32 #c_call #foreign libc;
 // Return names of functions from the backtrace list in ARRAY in a newly `malloc()`ed memory block.
 backtrace_symbols :: (__array: **void, __size: s32) -> **u8 #c_call #foreign libc;
-// This function is similar to [backtrace_symbols] but it writes the result immediately to a file.
+// This function is similar to `backtrace_symbols` but it writes the result immediately to a file.
 backtrace_symbols_fd :: (__array: **void, __size: s32, __fd: s32) -> void #c_call #foreign libc;
 // Return string describing release status of currently running GNU libc.
 gnu_get_libc_release :: () -> *u8 #c_call #foreign libc;
@@ -6328,7 +6328,7 @@ tss_get :: (__tss_id: tss_t) -> *void #c_call #foreign libc;
 // `__VAL`.
 tss_set :: (__tss_id: tss_t, __val: *void) -> s32 #c_call #foreign libc;
 // Destroys the thread-specific storage identified by `__TSS_ID`. The destructor is not called until
-// [thrd_exit] is called.
+// `thrd_exit` is called.
 tss_delete :: (__tss_id: tss_t) -> void #c_call #foreign libc;
 
 // Legal values for `e_version` (version).

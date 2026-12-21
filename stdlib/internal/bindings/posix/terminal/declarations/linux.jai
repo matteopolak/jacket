@@ -428,7 +428,7 @@ TIOCPKT :: 0x5420;
 TIOCNOTTY :: 0x5422;
 TIOCSETD :: 0x5423;
 TIOCGETD :: 0x5424;
-TCSBRKP :: 0x5425; // Needed for POSIX [tcsendbreak]
+TCSBRKP :: 0x5425; // Needed for POSIX `tcsendbreak`
 TIOCSBRK :: 0x5427; // BSD compatibility
 TIOCCBRK :: 0x5428; // BSD compatibility
 TIOCGSID :: 0x5429; // Return the session ID of FD
@@ -635,12 +635,12 @@ EXTA :: B19200;
 EXTB :: B38400;
 __MAX_BAUD :: B4000000;
 CS5 :: 0x0;
-// [tcflow] and TCXONC use these
+// `tcflow` and TCXONC use these
 TCOOFF :: 0x0;
 TCOON :: 1;
 TCIOFF :: 2;
 TCION :: 3;
-// [tcflush] and TCFLSH use these
+// `tcflush` and TCFLSH use these
 TCIFLUSH :: 0x0;
 TCOFLUSH :: 1;
 TCIOFLUSH :: 2;
@@ -755,7 +755,7 @@ KD_FONT_OP_SET :: 0x0; // Set font
 KD_FONT_OP_GET :: 1; // Get font
 KD_FONT_OP_SET_DEFAULT :: 2; // Set font to default, data points to name / NULL
 KD_FONT_OP_COPY :: 3; // Obsolete, do not use
-KD_FONT_FLAG_DONT_RECALC :: 1; // Don't recalculate hw charcell size [compat]
+KD_FONT_FLAG_DONT_RECALC :: 1; // Don't recalculate hw charcell size `compat`
 
 winsize :: struct {
     ws_row: u16 #align 2;
@@ -864,7 +864,7 @@ tcsendbreak :: (__fd: s32, __duration: s32) -> s32 #c_call #foreign libc;
 tcdrain :: (__fd: s32) -> s32 #c_call #foreign libc;
 // Flush pending data on FD. Values for `QUEUE_SELECTOR` (TC{I,O,IO}FLUSH) are in <bits/termios.h>.
 tcflush :: (__fd: s32, __queue_selector: s32) -> s32 #c_call #foreign libc;
-// Suspend or restart transmission on FD. Values for ACTION (TC[IO]{OFF,ON}) are in
+// Suspend or restart transmission on FD. Values for ACTION (TC`IO`{OFF,ON}) are in
 // <bits/termios.h>.
 tcflow :: (__fd: s32, __action: s32) -> s32 #c_call #foreign libc;
 // Get process group ID for session leader for controlling terminal FD.

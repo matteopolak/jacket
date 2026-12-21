@@ -329,7 +329,7 @@ SA_ONSTACK :: 0x08000000; // Use signal stack by using `sa_restorer`.
 SA_RESTART :: 0x10000000; // Restart syscall on signal return.
 // Don't automatically block the signal when its handler is being executed.
 SA_NODEFER :: 0x40000000;
-SA_RESETHAND :: cast(u32) (0x80000000); // Reset to [SIG_DFL] on entry to handler.
+SA_RESETHAND :: cast(u32) (0x80000000); // Reset to `SIG_DFL` on entry to handler.
 SA_INTERRUPT :: 0x20000000; // Historical no-op.
 // Some aliases for the SA_ constants.
 SA_NOMASK :: SA_NODEFER;
@@ -344,26 +344,26 @@ SIG_SETMASK :: 2; // Set the set of blocked signals.
     FPSIMD_MAGIC :: 0x46508001;
     // `ESR_EL1` context
     ESR_MAGIC :: 0x45535201;
-    // [extra_context]: describes extra space in the signal frame for additional structures that don't
+    // `extra_context`: describes extra space in the signal frame for additional structures that don't
     // fit in sigcontext.__reserved[].
     //
     // **Note:**
     //
-    // 1) [fpsimd_context], [esr_context] and [extra_context] must be placed in sigcontext.__reserved[]
+    // 1) `fpsimd_context`, `esr_context` and `extra_context` must be placed in sigcontext.__reserved[]
     // if present. They cannot be placed in the extra space. Any other record can be placed either in
     // the extra space or in sigcontext.__reserved[], unless otherwise specified in this file.
     //
-    // 2) There must not be more than one [extra_context].
+    // 2) There must not be more than one `extra_context`.
     //
-    // 3) If [extra_context] is present, it must be followed immediately in sigcontext.__reserved[] by
-    // the terminating null [_aarch64_ctx].
+    // 3) If `extra_context` is present, it must be followed immediately in sigcontext.__reserved[] by
+    // the terminating null `_aarch64_ctx`.
     //
     // 4) The extra space to which datap points must start at the first 16-byte aligned address
-    // immediately after the terminating null [_aarch64_ctx] that follows the [extra_context] structure
+    // immediately after the terminating null `_aarch64_ctx` that follows the `extra_context` structure
     // in `__reserved`[]. The extra space may overrun the end of `__reserved`[], as indicated by a
     // sufficiently large value for the size field.
     //
-    // 5) The extra space must itself be terminated with a null [_aarch64_ctx].
+    // 5) The extra space must itself be terminated with a null `_aarch64_ctx`.
     EXTRA_MAGIC :: 0x45585401;
     SVE_MAGIC :: 0x53564501;
     SVE_SIG_FLAG_SM :: 0x1; // Context describes streaming mode
@@ -398,7 +398,7 @@ SIG_SETMASK :: 2; // Set the set of blocked signals.
     // thread and no register data the `ZA_SIG_*()` macros should not be used except for this check.
     //
     // The same convention applies when returning from a signal: a caller will need to remove or resize
-    // the [za_context] block if it wants to enable the ZA register when it was previously non-live or
+    // the `za_context` block if it wants to enable the ZA register when it was previously non-live or
     // vice-versa. This may require the caller to allocate fresh memory and/or move other context blocks
     // in the signal frame.
     //
@@ -1748,7 +1748,7 @@ sigstack_ :: (__ss: *sigstack, __oss: *sigstack) -> s32 #c_call #foreign libc "s
 sighold :: (__sig: s32) -> s32 #c_call #foreign libc;
 // Remove SIG from the calling process' signal mask.
 sigrelse :: (__sig: s32) -> s32 #c_call #foreign libc;
-// Set the disposition of SIG to [SIG_IGN].
+// Set the disposition of SIG to `SIG_IGN`.
 sigignore :: (__sig: s32) -> s32 #c_call #foreign libc;
 // Set the disposition of SIG.
 sigset :: (__sig: s32, __disp: __sighandler_t) -> __sighandler_t #c_call #foreign libc;

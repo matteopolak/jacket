@@ -44,7 +44,7 @@ CLONE_PARENT_SETTID :: 0x00100000;
 // Register exit futex and memory location to clear.
 CLONE_CHILD_CLEARTID :: 0x00200000;
 CLONE_DETACHED :: 0x00400000; // Create clone detached.
-// Set if the tracing process can't force [CLONE_PTRACE] on this clone.
+// Set if the tracing process can't force `CLONE_PTRACE` on this clone.
 CLONE_UNTRACED :: 0x00800000;
 // Store TID in userlevel buffer in the child.
 CLONE_CHILD_SETTID :: 0x01000000;
@@ -242,10 +242,10 @@ PTHREAD_CANCEL_ASYNCHRONOUS :: 1;
 PTHREAD_CANCELED :: cast,trunc(*void) -1;
 // Single execution handling.
 PTHREAD_ONCE_INIT :: 0x0;
-// Value returned by '[pthread_barrier_wait]' for one of the threads after the required number of
+// Value returned by '`pthread_barrier_wait`' for one of the threads after the required number of
 // threads have called this function. -1 is distinct from 0 and all errno constants
 PTHREAD_BARRIER_SERIAL_THREAD :: -1;
-// Special return value from [pthread_attr_getsigmask_np] if the signal mask has not been set.
+// Special return value from `pthread_attr_getsigmask_np` if the signal mask has not been set.
 PTHREAD_ATTR_NO_SIGMASK_NP :: -1;
 // Value returned if `sem_open` failed.
 SEM_FAILED :: cast(*sem_t) 0x0;
@@ -391,7 +391,7 @@ pthread_self :: () -> pthread_t #c_call #foreign libpthread;
 // Compare two thread identifiers.
 pthread_equal :: (__thread1: pthread_t, __thread2: pthread_t) -> s32 #c_call #foreign libpthread;
 // Initialize thread attribute *ATTR with default attributes (detachstate is `PTHREAD_JOINABLE`,
-// scheduling policy is [SCHED_OTHER], no user-provided stack).
+// scheduling policy is `SCHED_OTHER`, no user-provided stack).
 pthread_attr_init :: (__attr: *pthread_attr_t) -> s32 #c_call #foreign libpthread;
 // Destroy thread attribute *ATTR.
 pthread_attr_destroy :: (__attr: *pthread_attr_t) -> s32 #c_call #foreign libpthread;
@@ -421,17 +421,17 @@ pthread_attr_getstackaddr :: (__attr: *pthread_attr_t, __stackaddr: **void) -> s
 // grows up or down the value must either be higher or lower than all the address in the memory
 // block. The minimal size of the block must be `PTHREAD_STACK_MIN`.
 pthread_attr_setstackaddr :: (__attr: *pthread_attr_t, __stackaddr: *void) -> s32 #c_call #foreign libpthread;
-// Get the default attributes used by [pthread_create] in this process.
+// Get the default attributes used by `pthread_create` in this process.
 pthread_getattr_default_np :: (__attr: *pthread_attr_t) -> s32 #c_call #foreign libpthread;
 // Store *SIGMASK as the signal mask for the new thread in *ATTR.
 pthread_attr_setsigmask_np :: (__attr: *pthread_attr_t, sigmask: *__sigset_t) -> s32 #c_call #foreign libpthread;
 // Store the signal mask of *ATTR in *SIGMASK. If there is no signal mask stored, return
 // `PTHREAD_ATTR_NOSIGMASK_NP`. Return zero on success.
 pthread_attr_getsigmask_np :: (__attr: *pthread_attr_t, sigmask: *__sigset_t) -> s32 #c_call #foreign libpthread;
-// Set the default attributes to be used by [pthread_create] in this process.
+// Set the default attributes to be used by `pthread_create` in this process.
 pthread_setattr_default_np :: (__attr: *pthread_attr_t) -> s32 #c_call #foreign libpthread;
 // Initialize thread attribute *ATTR with attributes corresponding to the already running thread TH.
-// It shall be called on uninitialized ATTR and destroyed with [pthread_attr_destroy] when no longer
+// It shall be called on uninitialized ATTR and destroyed with `pthread_attr_destroy` when no longer
 // needed.
 pthread_getattr_np :: (__th: pthread_t, __attr: *pthread_attr_t) -> s32 #c_call #foreign libpthread;
 // Set the scheduling parameters for `TARGET_THREAD` according to POLICY and *PARAM.
@@ -449,7 +449,7 @@ pthread_setconcurrency :: (__level: s32) -> s32 #c_call #foreign libpthread;
 pthread_yield :: () -> s32 #c_call #foreign libpthread;
 // Guarantee that the initialization function `INIT_ROUTINE` will be called only once, even if
 // `pthread_once` is executed several times with the same `ONCE_CONTROL` argument. `ONCE_CONTROL`
-// must point to a static or extern variable initialized to [PTHREAD_ONCE_INIT].
+// must point to a static or extern variable initialized to `PTHREAD_ONCE_INIT`.
 //
 // The initialization functions might throw exception which is why this function is not marked with
 // `__THROW`.

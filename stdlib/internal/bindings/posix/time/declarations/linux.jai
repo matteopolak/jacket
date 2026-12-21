@@ -115,11 +115,11 @@ CLOCK_REALTIME_COARSE :: 5;
 CLOCK_MONOTONIC_COARSE :: 6;
 // Monotonic system-wide clock that includes time spent in suspension.
 CLOCK_BOOTTIME :: 7;
-// Like [CLOCK_REALTIME] but also wakes suspended system.
+// Like `CLOCK_REALTIME` but also wakes suspended system.
 CLOCK_REALTIME_ALARM :: 8;
-// Like [CLOCK_BOOTTIME] but also wakes suspended system.
+// Like `CLOCK_BOOTTIME` but also wakes suspended system.
 CLOCK_BOOTTIME_ALARM :: 9;
-// Like [CLOCK_REALTIME] but in International Atomic Time.
+// Like `CLOCK_REALTIME` but in International Atomic Time.
 CLOCK_TAI :: 11;
 // Flag to indicate time is absolute.
 TIMER_ABSTIME :: 1;
@@ -168,7 +168,7 @@ STA_MODE :: 0x4000; // mode (0 = PLL, 1 = FLL) (ro)
 STA_CLK :: 0x8000; // clock source (0 = A, 1 = B) (ro)
 // Read-only bits
 STA_RONLY :: 65280;
-// Time base values for [timespec_get].
+// Time base values for `timespec_get`.
 TIME_UTC :: 1;
 
 #if CPU == .ARM64 {

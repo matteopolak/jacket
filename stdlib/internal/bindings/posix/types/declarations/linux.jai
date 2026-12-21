@@ -242,9 +242,9 @@ __USE_LARGEFILE64 :: 1;
     // Tell the libc code that `off_t` and `off64_t` are actually the same type for all ABI purposes,
     // even if possibly expressed as different base types for C type-checking purposes.
     __OFF_T_MATCHES_OFF64_T :: 1;
-    // Same for [ino_t] and [ino64_t].
+    // Same for `ino_t` and `ino64_t`.
     __INO_T_MATCHES_INO64_T :: 1;
-    // And for [fsblkcnt_t], [fsblkcnt64_t], [fsfilcnt_t] and [fsfilcnt64_t].
+    // And for `fsblkcnt_t`, `fsblkcnt64_t`, `fsfilcnt_t` and `fsfilcnt64_t`.
     __STATFS_MATCHES_STATFS64 :: 1;
     _SIGSET_NWORDS :: 16;
     __SIZEOF_PTHREAD_RWLOCK_T :: 56;
@@ -457,13 +457,13 @@ __USE_LARGEFILE64 :: 1;
     // For others, time size is word size.
     __TIMESIZE :: __WORDSIZE;
 } else #if CPU == .ARM64 {
-    // Size in bits of the '[time_t]' type of the default ABI.
+    // Size in bits of the '`time_t`' type of the default ABI.
     __TIMESIZE :: 64;
 } else #if ARCHITECTURE == .ARM {
-    // Size in bits of the '[time_t]' type of the default ABI.
+    // Size in bits of the '`time_t`' type of the default ABI.
     __TIMESIZE :: 32;
 } else {
-    // Size in bits of the '[time_t]' type of the default ABI.
+    // Size in bits of the '`time_t`' type of the default ABI.
     __TIMESIZE :: __WORDSIZE;
 }
 
@@ -542,7 +542,7 @@ __GLIBC_USE_IEC_60559_TYPES_EXT :: 1;
 #if CPU == .X64 || ARCHITECTURE == .X86 || ARCHITECTURE == .POWERPC64 {
     __HAVE_DISTINCT_FLOAT128 :: 0x0;
 } else {
-    // Defined to 1 if [__HAVE_FLOAT128] is 1 and the type is ABI-distinct from the default float,
+    // Defined to 1 if `__HAVE_FLOAT128` is 1 and the type is ABI-distinct from the default float,
     // double and long double types in this glibc.
     __HAVE_DISTINCT_FLOAT128 :: 0x0;
 }
@@ -562,18 +562,18 @@ __GLIBC_USE_IEC_60559_TYPES_EXT :: 1;
 }
 
 #if CPU == .X64 || ARCHITECTURE == .X86 {
-    // Defined to 1 if [__HAVE_FLOAT64X] is 1 and _Float64x has the format of long double. Otherwise, if
-    // [__HAVE_FLOAT64X] is 1, _Float64x has the format of _Float128, which must be different from that
+    // Defined to 1 if `__HAVE_FLOAT64X` is 1 and _Float64x has the format of long double. Otherwise, if
+    // `__HAVE_FLOAT64X` is 1, _Float64x has the format of _Float128, which must be different from that
     // of long double.
     __HAVE_FLOAT64X_LONG_DOUBLE :: 1;
 } else #if ARCHITECTURE == .ARM || ARCHITECTURE == .POWERPC64 {
-    // Defined to 1 if [__HAVE_FLOAT64X] is 1 and _Float64x has the format of long double. Otherwise, if
-    // [__HAVE_FLOAT64X] is 1, _Float64x has the format of _Float128, which must be different from that
+    // Defined to 1 if `__HAVE_FLOAT64X` is 1 and _Float64x has the format of long double. Otherwise, if
+    // `__HAVE_FLOAT64X` is 1, _Float64x has the format of _Float128, which must be different from that
     // of long double.
     __HAVE_FLOAT64X_LONG_DOUBLE :: 0x0;
 } else {
-    // Defined to 1 if [__HAVE_FLOAT64X] is 1 and _Float64x has the format of long double. Otherwise, if
-    // [__HAVE_FLOAT64X] is 1, _Float64x has the format of _Float128, which must be different from that
+    // Defined to 1 if `__HAVE_FLOAT64X` is 1 and _Float64x has the format of long double. Otherwise, if
+    // `__HAVE_FLOAT64X` is 1, _Float64x has the format of _Float128, which must be different from that
     // of long double.
     __HAVE_FLOAT64X_LONG_DOUBLE :: __HAVE_FLOAT128;
 }

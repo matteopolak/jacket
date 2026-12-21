@@ -457,7 +457,7 @@ pututxline :: (__utmpx: *utmpx) -> *utmpx #c_call #foreign libc;
 // similarity with an POSIX interface or due to the implementation it is a cancellation point and
 // therefore not marked with `__THROW`.
 utmpxname :: (__file: *u8) -> s32 #c_call #foreign libc;
-// Append entry UTMP to the wtmpx-like file [WTMPX_FILE].
+// Append entry UTMP to the wtmpx-like file `WTMPX_FILE`.
 //
 // This function is not part of POSIX and therefore no official cancellation point. But due to
 // similarity with an POSIX interface or due to the implementation it is a cancellation point and

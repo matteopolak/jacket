@@ -956,7 +956,7 @@ F_SET_FILE_RW_HINT :: 1038;
 F_DUPFD_CLOEXEC :: 1030;
 // For F_[GET|SET]FD.
 FD_CLOEXEC :: 1;
-// For posix [fcntl] and `l_type` field of a `struct flock` for [lockf].
+// For posix `fcntl` and `l_type` field of a `struct flock` for `lockf`.
 F_RDLCK :: 0x0;
 F_WRLCK :: 1; // Write lock.
 F_UNLCK :: 2; // Remove lock.
@@ -972,7 +972,7 @@ LOCK_MAND :: 32; // This is a mandatory flock:
 LOCK_READ :: 64; // ... which allows concurrent read operations.
 LOCK_WRITE :: 128; // ... which allows concurrent write operations.
 LOCK_RW :: 192; // ... Which allows concurrent read & write operations.
-// Types of directory notifications that may be requested with [F_NOTIFY].
+// Types of directory notifications that may be requested with `F_NOTIFY`.
 DN_ACCESS :: 0x00000001;
 DN_MODIFY :: 0x00000002; // File modified.
 DN_CREATE :: 0x00000004; // File created.
@@ -1103,12 +1103,12 @@ DEFFILEMODE :: S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH; // 066
 S_BLKSIZE :: 512; // Block size for `st_blocks`.
 // Flags to be `stx_mask`
 //
-// Query request/result mask for [statx_t] and struct statx::`stx_mask`.
+// Query request/result mask for `statx_t` and struct statx::`stx_mask`.
 //
-// These bits should be set in the mask argument of [statx_t] to request particular items when
-// calling [statx_t].
+// These bits should be set in the mask argument of `statx_t` to request particular items when
+// calling `statx_t`.
 STATX_TYPE :: 0x00000001;
-STATX_MODE :: 0x00000002; // Want/got `stx_mode` & ~[S_IFMT]
+STATX_MODE :: 0x00000002; // Want/got `stx_mode` & ~`S_IFMT`
 STATX_NLINK :: 0x00000004; // Want/got `stx_nlink`
 STATX_UID :: 0x00000008; // Want/got `stx_uid`
 STATX_GID :: 0x00000010; // Want/got `stx_gid`
@@ -1124,25 +1124,25 @@ STATX_MNT_ID :: 0x00001000; // Got `stx_mnt_id`
 STATX_DIOALIGN :: 0x00002000; // Want/got direct I/O alignment info
 STATX__RESERVED :: cast(u32) (0x80000000); // Reserved for future struct statx expansion
 // This is deprecated, and shall remain the same value in the future. To avoid confusion please use
-// the equivalent ([STATX_BASIC_STATS] | [STATX_BTIME]) instead.
+// the equivalent (`STATX_BASIC_STATS` | `STATX_BTIME`) instead.
 STATX_ALL :: 0x00000fff;
 // Attributes to be found in `stx_attributes` and masked in `stx_attributes_mask`.
 //
 // These give information about the features or the state of a file that might be of use to ordinary
 // userspace programs such as GUIs or ls rather than specialised tools.
 //
-// Note that the flags marked `[I]` correspond to the `FS_IOC_SETFLAGS` flags semantically. Where
+// Note that the flags marked ``I`` correspond to the `FS_IOC_SETFLAGS` flags semantically. Where
 // possible, the numerical value is picked to correspond also. Note that the DAX attribute indicates
 // that the file is in the CPU direct access state. It does not correspond to the per-inode flag
 // that some filesystems support.
 STATX_ATTR_COMPRESSED :: 0x00000004;
-STATX_ATTR_IMMUTABLE :: 0x00000010; // `[I]` File is marked immutable
-STATX_ATTR_APPEND :: 0x00000020; // `[I]` File is append-only
-STATX_ATTR_NODUMP :: 0x00000040; // `[I]` File is not to be dumped
-STATX_ATTR_ENCRYPTED :: 0x00000800; // `[I]` File requires key to decrypt in fs
+STATX_ATTR_IMMUTABLE :: 0x00000010; // ``I`` File is marked immutable
+STATX_ATTR_APPEND :: 0x00000020; // ``I`` File is append-only
+STATX_ATTR_NODUMP :: 0x00000040; // ``I`` File is not to be dumped
+STATX_ATTR_ENCRYPTED :: 0x00000800; // ``I`` File requires key to decrypt in fs
 STATX_ATTR_AUTOMOUNT :: 0x00001000; // Dir: Automount trigger
 STATX_ATTR_MOUNT_ROOT :: 0x00002000; // Root of a mount
-STATX_ATTR_VERITY :: 0x00100000; // `[I]` Verity protected file
+STATX_ATTR_VERITY :: 0x00100000; // ``I`` Verity protected file
 STATX_ATTR_DAX :: 0x00200000; // File is currently in DAX state
 __statx_timestamp_defined :: 1;
 __statx_defined :: 1;
@@ -1755,7 +1755,7 @@ tmpnam_r :: (__s: *[20] u8) -> *u8 #c_call #foreign libc;
 // Generate a unique temporary filename using up to five characters of PFX if it is not NULL. The
 // directory to put this file in is searched for as follows: First the environment variable "TMPDIR"
 // is checked. If it contains the name of a writable directory, that directory is used. If not and
-// if DIR is not NULL, that value is checked. If that fails, [P_tmpdir] is tried and finally "/tmp".
+// if DIR is not NULL, that value is checked. If that fails, `P_tmpdir` is tried and finally "/tmp".
 // The storage for the filename is allocated by `malloc`.
 tempnam :: (__dir: *u8, __pfx: *u8) -> *u8 #c_call #foreign libc;
 // Flush STREAM, or all streams if STREAM is NULL.
@@ -1941,7 +1941,7 @@ euidaccess :: (__name: *u8, __type: s32) -> s32 #c_call #foreign libc;
 eaccess :: (__name: *u8, __type: s32) -> s32 #c_call #foreign libc;
 // Execute program relative to a directory file descriptor.
 execveat :: (__fd: s32, __path: *u8, __argv: **u8, __envp: **u8, __flags: s32) -> s32 #c_call #foreign libc;
-// Test for access to FILE relative to the directory FD is open on. If [AT_EACCESS] is set in FLAG,
+// Test for access to FILE relative to the directory FD is open on. If `AT_EACCESS` is set in FLAG,
 // then use effective IDs like `eaccess`, otherwise use real IDs like `access`.
 faccessat :: (__fd: s32, __file: *u8, __type: s32, __flag: s32) -> s32 #c_call #foreign libc;
 lseek64 :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign libc;

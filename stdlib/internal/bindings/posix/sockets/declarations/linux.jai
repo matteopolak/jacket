@@ -23,8 +23,8 @@ SOCK_NONBLOCK :: 2048;
 // Protocol families.
 PF_UNSPEC :: 0x0;
 PF_LOCAL :: 1; // Local to host (pipes and file-domain).
-PF_UNIX :: PF_LOCAL; // POSIX name for [PF_LOCAL].
-PF_FILE :: PF_LOCAL; // Another non-standard name for [PF_LOCAL].
+PF_UNIX :: PF_LOCAL; // POSIX name for `PF_LOCAL`.
+PF_FILE :: PF_LOCAL; // Another non-standard name for `PF_LOCAL`.
 PF_INET :: 2; // IP protocol family.
 PF_AX25 :: 3; // Amateur Radio AX.25.
 PF_IPX :: 4; // Novell Internet Protocol.
@@ -38,7 +38,7 @@ PF_ROSE :: 11; // Amateur Radio X.25 PLP.
 PF_DECnet :: 12; // Reserved for DECnet project.
 PF_NETBEUI :: 13; // Reserved for 802.2LLC project.
 PF_SECURITY :: 14; // Security callback pseudo AF.
-PF_KEY :: 15; // [PF_KEY] key management API.
+PF_KEY :: 15; // `PF_KEY` key management API.
 PF_NETLINK :: 16;
 PF_ROUTE :: PF_NETLINK; // Alias to emulate 4.4BSD.
 PF_PACKET :: 17; // Packet family.
@@ -155,7 +155,7 @@ SOL_SMC :: 286;
 // Maximum queue length specifiable by listen.
 SOMAXCONN :: 4096;
 __SOCKADDR_COMMON_SIZE :: 2;
-// Size of struct [sockaddr_storage].
+// Size of struct `sockaddr_storage`.
 _SS_SIZE :: 128;
 
 #if ARCHITECTURE == .X86 || ARCHITECTURE == .ARM {
@@ -520,7 +520,7 @@ _SS_SIZE :: 128;
     rtentry :: struct {
         rt_pad1: u32 #align 4;
         rt_dst: sockaddr; // Target address.
-        rt_gateway: sockaddr; // Gateway addr ([RTF_GATEWAY]).
+        rt_gateway: sockaddr; // Gateway addr (`RTF_GATEWAY`).
         rt_genmask: sockaddr; // Target network mask (IP).
         rt_flags: u16;
         rt_pad2: s16;
@@ -648,7 +648,7 @@ _SS_SIZE :: 128;
     }
 
     res_sym :: struct {
-        number: s32 #align 4; // Identifying number, like [T_MX]
+        number: s32 #align 4; // Identifying number, like `T_MX`
         name: *u8; // Its symbolic name, like "MX"
         humanname: *u8; // Its fun name, like "mail exchanger"
     }
@@ -1020,7 +1020,7 @@ _SS_SIZE :: 128;
     rtentry :: struct {
         rt_pad1: u64 #align 8;
         rt_dst: sockaddr; // Target address.
-        rt_gateway: sockaddr; // Gateway addr ([RTF_GATEWAY]).
+        rt_gateway: sockaddr; // Gateway addr (`RTF_GATEWAY`).
         rt_genmask: sockaddr; // Target network mask (IP).
         rt_flags: u16;
         rt_pad2: s16;
@@ -1148,7 +1148,7 @@ _SS_SIZE :: 128;
     }
 
     res_sym :: struct {
-        number: s32 #align 8; // Identifying number, like [T_MX]
+        number: s32 #align 8; // Identifying number, like `T_MX`
         name: *u8; // Its symbolic name, like "MX"
         humanname: *u8; // Its fun name, like "mail exchanger"
     }
@@ -1302,23 +1302,23 @@ IP_TTL :: 2; // int; IP time to live.
 IP_RECVOPTS :: 6; // bool; Receive all IP options w/datagram.
 // For BSD compatibility.
 IP_RECVRETOPTS :: IP_RETOPTS;
-IP_RETOPTS :: 7; // [ip_opts]; Set/get IP per-packet options.
-IP_MULTICAST_IF :: 32; // [in_addr]; set/get IP multicast i/f
+IP_RETOPTS :: 7; // `ip_opts`; Set/get IP per-packet options.
+IP_MULTICAST_IF :: 32; // `in_addr`; set/get IP multicast i/f
 IP_MULTICAST_TTL :: 33; // unsigned char; set/get IP multicast ttl
 IP_MULTICAST_LOOP :: 34; // bool; set/get IP multicast loopback
-IP_ADD_MEMBERSHIP :: 35; // [ip_mreq]; add an IP group membership
-IP_DROP_MEMBERSHIP :: 36; // [ip_mreq]; drop an IP group membership
-IP_UNBLOCK_SOURCE :: 37; // [ip_mreq_source]: unblock data from source
-IP_BLOCK_SOURCE :: 38; // [ip_mreq_source]: block data from source
-IP_ADD_SOURCE_MEMBERSHIP :: 39; // [ip_mreq_source]: join source group
-IP_DROP_SOURCE_MEMBERSHIP :: 40; // [ip_mreq_source]: leave source group
+IP_ADD_MEMBERSHIP :: 35; // `ip_mreq`; add an IP group membership
+IP_DROP_MEMBERSHIP :: 36; // `ip_mreq`; drop an IP group membership
+IP_UNBLOCK_SOURCE :: 37; // `ip_mreq_source`: unblock data from source
+IP_BLOCK_SOURCE :: 38; // `ip_mreq_source`: block data from source
+IP_ADD_SOURCE_MEMBERSHIP :: 39; // `ip_mreq_source`: join source group
+IP_DROP_SOURCE_MEMBERSHIP :: 40; // `ip_mreq_source`: leave source group
 IP_MSFILTER :: 41;
-MCAST_JOIN_GROUP :: 42; // [group_req]: join any-source group
-MCAST_BLOCK_SOURCE :: 43; // [group_source_req]: block from given group
-MCAST_UNBLOCK_SOURCE :: 44; // [group_source_req]: unblock from given group
-MCAST_LEAVE_GROUP :: 45; // [group_req]: leave any-source group
-MCAST_JOIN_SOURCE_GROUP :: 46; // [group_source_req]: join source-spec gr
-MCAST_LEAVE_SOURCE_GROUP :: 47; // [group_source_req]: leave source-spec gr
+MCAST_JOIN_GROUP :: 42; // `group_req`: join any-source group
+MCAST_BLOCK_SOURCE :: 43; // `group_source_req`: block from given group
+MCAST_UNBLOCK_SOURCE :: 44; // `group_source_req`: unblock from given group
+MCAST_LEAVE_GROUP :: 45; // `group_req`: leave any-source group
+MCAST_JOIN_SOURCE_GROUP :: 46; // `group_source_req`: join source-spec gr
+MCAST_LEAVE_SOURCE_GROUP :: 47; // `group_source_req`: leave source-spec gr
 MCAST_MSFILTER :: 48;
 IP_MULTICAST_ALL :: 49;
 IP_UNICAST_IF :: 50;
@@ -1347,7 +1347,7 @@ IP_CHECKSUM :: 23;
 IP_BIND_ADDRESS_NO_PORT :: 24;
 IP_RECVFRAGSIZE :: 25;
 IP_RECVERR_RFC4884 :: 26;
-// [IP_MTU_DISCOVER] arguments.
+// `IP_MTU_DISCOVER` arguments.
 IP_PMTUDISC_DONT :: 0x0;
 IP_PMTUDISC_WANT :: 1; // Use per route hints.
 IP_PMTUDISC_DO :: 2; // Always DF.
@@ -1355,7 +1355,7 @@ IP_PMTUDISC_PROBE :: 3; // Ignore dst pmtu.
 // Always use interface mtu (ignores dst pmtu) but don't set DF flag. Also incoming ICMP
 // `frag_needed` notifications will be ignored on this socket to prevent accepting spoofed ones.
 IP_PMTUDISC_INTERFACE :: 4;
-// Like [IP_PMTUDISC_INTERFACE] but allow packets to be fragmented.
+// Like `IP_PMTUDISC_INTERFACE` but allow packets to be fragmented.
 IP_PMTUDISC_OMIT :: 5;
 // To select the IP level.
 SOL_IP :: 0x0;
@@ -1426,13 +1426,13 @@ IPV6_ADD_MEMBERSHIP :: IPV6_JOIN_GROUP;
 IPV6_DROP_MEMBERSHIP :: IPV6_LEAVE_GROUP;
 IPV6_RXHOPOPTS :: IPV6_HOPOPTS;
 IPV6_RXDSTOPTS :: IPV6_DSTOPTS;
-// [IPV6_MTU_DISCOVER] values.
+// `IPV6_MTU_DISCOVER` values.
 IPV6_PMTUDISC_DONT :: 0x0;
 IPV6_PMTUDISC_WANT :: 1; // Use per route hints.
 IPV6_PMTUDISC_DO :: 2; // Always DF.
 IPV6_PMTUDISC_PROBE :: 3; // Ignore dst pmtu.
-IPV6_PMTUDISC_INTERFACE :: 4; // See [IP_PMTUDISC_INTERFACE].
-IPV6_PMTUDISC_OMIT :: 5; // See [IP_PMTUDISC_OMIT].
+IPV6_PMTUDISC_INTERFACE :: 4; // See `IP_PMTUDISC_INTERFACE`.
+IPV6_PMTUDISC_OMIT :: 5; // See `IP_PMTUDISC_OMIT`.
 // Socket level values for IPv6.
 SOL_IPV6 :: 41;
 SOL_ICMPV6 :: 58;
@@ -1569,7 +1569,7 @@ TCPOLEN_TIMESTAMP :: 10;
 TCPOLEN_TSTAMP_APPA :: TCPOLEN_TIMESTAMP + 2; // appendix A
 TCPOPT_TSTAMP_HDR :: TCPOPT_NOP << 24 | TCPOPT_NOP << 16 | TCPOPT_TIMESTAMP << 8 | TCPOLEN_TIMESTAMP;
 // Default maximum segment size for TCP. With an IP MSS of 576, this is 536, but 512 is probably
-// more convenient. This should be defined as MIN(512, [IP_MSS] - sizeof (struct tcpiphdr)).
+// more convenient. This should be defined as MIN(512, `IP_MSS` - sizeof (struct tcpiphdr)).
 TCP_MSS :: 512;
 TCP_MAXWIN :: 65535; // largest value for (unscaled) window
 TCP_MAX_WINSHIFT :: 14; // maximum window shift
@@ -1580,7 +1580,7 @@ TCPI_OPT_WSCALE :: 4;
 TCPI_OPT_ECN :: 8; // ECN was negociated at TCP session init
 TCPI_OPT_ECN_SEEN :: 16; // we received at least one packet with ECT
 TCPI_OPT_SYN_DATA :: 32; // SYN-ACK acked data in SYN sent or rcvd
-// For [TCP_MD5SIG] socket option.
+// For `TCP_MD5SIG` socket option.
 TCP_MD5SIG_MAXKEYLEN :: 80;
 TCP_MD5SIG_FLAG_PREFIX :: 1; // Address prefix length.
 TCP_COOKIE_MIN :: 8; // 64-bits
@@ -1612,7 +1612,7 @@ NETDB_SUCCESS :: 0x0; // No problem.
 NO_ADDRESS :: NO_DATA; // No address, look for MX record.
 // Highest reserved Internet port number.
 IPPORT_RESERVED :: 1024;
-// Scope delimiter for [getaddrinfo], [getnameinfo].
+// Scope delimiter for `getaddrinfo`, `getnameinfo`.
 SCOPE_DELIMITER :: 37;
 // Lookup mode.
 GAI_WAIT :: 0x0;
@@ -1921,7 +1921,7 @@ ICMP_UNREACH_NET :: 0x0; // bad net
 ICMP_UNREACH_HOST :: 1; // bad host
 ICMP_UNREACH_PROTOCOL :: 2; // bad protocol
 ICMP_UNREACH_PORT :: 3; // bad port
-ICMP_UNREACH_NEEDFRAG :: 4; // [IP_DF] caused drop
+ICMP_UNREACH_NEEDFRAG :: 4; // `IP_DF` caused drop
 ICMP_UNREACH_SRCFAIL :: 5; // src route failed
 ICMP_UNREACH_NET_UNKNOWN :: 6; // unknown net
 ICMP_UNREACH_HOST_UNKNOWN :: 7; // unknown host
@@ -2045,7 +2045,7 @@ ICMP_PARAMPROB_OPTABSENT :: 1; // req. opt. absent
 
     // Time stamp option structure.
     ip_timestamp :: struct {
-        ipt_code: u8 #align 4; // [IPOPT_TS]
+        ipt_code: u8 #align 4; // `IPOPT_TS`
         ipt_len: u8; // size of structure (variable)
         ipt_ptr: u8; // index of current entry
         __bitfield: u8;
@@ -2338,7 +2338,7 @@ ICMP_PARAMPROB_OPTABSENT :: 1; // req. opt. absent
 
     // Time stamp option structure.
     ip_timestamp :: struct {
-        ipt_code: u8 #align 4; // [IPOPT_TS]
+        ipt_code: u8 #align 4; // `IPOPT_TS`
         ipt_len: u8; // size of structure (variable)
         ipt_ptr: u8; // index of current entry
         __bitfield: u8;
@@ -2903,8 +2903,8 @@ NS_RRFIXEDSZ :: 10; // %< #/bytes of fixed data in r record
 NS_INT32SZ :: 4; // %< #/bytes of data in a `uint32_t`
 NS_INT16SZ :: 2; // %< #/bytes of data in a `uint16_t`
 NS_INT8SZ :: 1; // %< #/bytes of data in a `uint8_t`
-NS_INADDRSZ :: 4; // %< IPv4 [T_A]
-NS_IN6ADDRSZ :: 16; // %< IPv6 [T_AAAA]
+NS_INADDRSZ :: 4; // %< IPv4 `T_A`
+NS_IN6ADDRSZ :: 16; // %< IPv6 `T_AAAA`
 NS_CMPRSFLGS :: 0xc0; // %< Flag bits indicating name compression.
 NS_DEFAULTPORT :: 53; // %< For both TCP and UDP.
 NS_TSIG_FUDGE :: 300;
@@ -3043,7 +3043,7 @@ C_HS :: 4;
 // `BIND_UPDATE`
 C_NONE :: 254;
 C_ANY :: 255;
-// [res_state]: the global state used by the resolver stub.
+// `res_state`: the global state used by the resolver stub.
 MAXNS :: 3;
 MAXDFLSRCH :: 3; // # default domain levels to try
 MAXDNSRCH :: 6; // max # domains in search path
@@ -3251,7 +3251,7 @@ accept :: (__fd: s32, __addr: *sockaddr, __addr_len: *socklen_t) -> s32 #c_call 
 // This function is a cancellation point and therefore not marked with `__THROW`.
 accept4 :: (__fd: s32, __addr: *sockaddr, __addr_len: *socklen_t, __flags: __socket_type) -> s32 #c_call #foreign libc;
 // Shut down all or part of the connection open on socket FD. HOW determines what to shut down:
-// [SHUT_RD] = No more receptions; [SHUT_WR] = No more transmissions; [SHUT_RDWR] = No more
+// `SHUT_RD` = No more receptions; `SHUT_WR` = No more transmissions; `SHUT_RDWR` = No more
 // receptions or transmissions. Returns 0 on success, -1 for errors.
 shutdown :: (__fd: s32, __how: SHUT) -> s32 #c_call #foreign libc;
 // Determine whether socket is at a out-of-band mark.
@@ -3646,7 +3646,7 @@ tcp_repair_opt :: struct {
     opt_val: u32;
 }
 
-// Queue to repair, for [TCP_REPAIR_QUEUE].
+// Queue to repair, for `TCP_REPAIR_QUEUE`.
 TCP_1 :: enum u32 {
     NO_QUEUE :: cast(u32) (0);
     TCP_NO_QUEUE :: NO_QUEUE;
@@ -3667,7 +3667,7 @@ tcp_cookie_transactions :: struct {
     tcpct_value: [536] u8;
 }
 
-// For use with [TCP_REPAIR_WINDOW].
+// For use with `TCP_REPAIR_WINDOW`.
 tcp_repair_window :: struct {
     snd_wl1: u32 #align 4;
     snd_wnd: u32;
@@ -3677,14 +3677,14 @@ tcp_repair_window :: struct {
 }
 
 #if ARCHITECTURE == .X86 {
-    // For use with [TCP_ZEROCOPY_RECEIVE].
+    // For use with `TCP_ZEROCOPY_RECEIVE`.
     tcp_zerocopy_receive :: struct {
         address: u64 #align 4; // In: address of mapping.
         length: u32; // In/out: number of bytes to map/mapped.
         recv_skip_hint: u32; // Out: amount of bytes to skip.
     }
 } else {
-    // For use with [TCP_ZEROCOPY_RECEIVE].
+    // For use with `TCP_ZEROCOPY_RECEIVE`.
     tcp_zerocopy_receive :: struct {
         address: u64 #align 8; // In: address of mapping.
         length: u32; // In/out: number of bytes to map/mapped.
@@ -3936,14 +3936,14 @@ rresvport_af :: (__alport: *s32, __af: sa_family_t) -> s32 #c_call #foreign libc
 getaddrinfo :: (__name: *u8, __service: *u8, __req: *addrinfo, __pai: **addrinfo) -> s32 #c_call #foreign libc;
 // Free `addrinfo` structure AI including associated storage.
 freeaddrinfo :: (__ai: *addrinfo) -> void #c_call #foreign libc;
-// Convert error return from [getaddrinfo] to a string.
+// Convert error return from `getaddrinfo` to a string.
 gai_strerror :: (__ecode: s32) -> *u8 #c_call #foreign libc;
 // Translate a socket address to a location and service name.
 //
 // This function is a possible cancellation point and therefore not marked with `__THROW`.
 getnameinfo :: (__sa: *sockaddr, __salen: socklen_t, __host: *u8, __hostlen: socklen_t, __serv: *u8, __servlen: socklen_t, __flags: s32) -> s32 #c_call #foreign libc;
-// Enqueue ENT requests from the LIST. If MODE is [GAI_WAIT] wait until all requests are handled. If
-// WAIT is [GAI_NOWAIT] return immediately after queueing the requests and signal completion
+// Enqueue ENT requests from the LIST. If MODE is `GAI_WAIT` wait until all requests are handled. If
+// WAIT is `GAI_NOWAIT` return immediately after queueing the requests and signal completion
 // according to SIG.
 //
 // This function is not part of POSIX and therefore no official cancellation point. But due to
@@ -3963,7 +3963,7 @@ gai_error :: (__req: *gaicb) -> s32 #c_call #foreign libc;
 // Cancel the requests associated with GAICBP.
 gai_cancel :: (__gaicbp: *gaicb) -> s32 #c_call #foreign libc;
 
-// Structure describing the address of an [AF_LOCAL] (aka [AF_UNIX]) socket.
+// Structure describing the address of an `AF_LOCAL` (aka `AF_UNIX`) socket.
 sockaddr_un :: struct {
     sun_family: sa_family_t #align 2;
     sun_path: [108] u8; // Path name.
@@ -4024,7 +4024,7 @@ if_nametoindex :: (__ifname: *u8) -> u32 #c_call #foreign libc;
 if_indextoname :: (__ifindex: u32, __ifname: *[16] u8) -> *u8 #c_call #foreign libc;
 // Return a list of all interfaces and their indices.
 if_nameindex_ :: () -> *if_nameindex #c_call #foreign libc "if_nameindex";
-// Free the data returned from [if_nameindex].
+// Free the data returned from `if_nameindex`.
 if_freenameindex :: (__ptr: *if_nameindex) -> void #c_call #foreign libc;
 
 // UDP header as specified by RFC 768, August 1980.
@@ -4073,7 +4073,7 @@ icmp :: struct {
     icmp_code: u8; // type sub code
     icmp_cksum: u16; // ones complement checksum of struct
     icmp_hun: union {
-        ih_pptr: u8 #align 4; // [ICMP_PARAMPROB]
+        ih_pptr: u8 #align 4; // `ICMP_PARAMPROB`
         ih_gwaddr: in_addr; // gateway address
         ih_idseq :: struct {
             icd_id: u16 #align 2;
@@ -4081,7 +4081,7 @@ icmp :: struct {
         }
         ih_idseq: ih_idseq;
         ih_void: u32;
-        // [ICMP_UNREACH_NEEDFRAG] -- Path MTU Discovery (RFC1191)
+        // `ICMP_UNREACH_NEEDFRAG` -- Path MTU Discovery (RFC1191)
         ih_pmtu :: struct {
             ipm_void: u16 #align 2;
             ipm_nextmtu: u16;
@@ -4189,7 +4189,7 @@ ip6_rthdr0 :: struct {
     ip6r0_segleft: u8; // segments left
     ip6r0_reserved: u8; // reserved field
     ip6r0_slmap: [3] u8; // strict/loose bit map
-    // followed by up to 127 struct [in6_addr]
+    // followed by up to 127 struct `in6_addr`
     ip6r0_addr: [0] in6_addr;
 }
 
@@ -4902,9 +4902,9 @@ PF :: enum u32 {
     PF_UNSPEC :: UNSPEC;
     LOCAL :: cast(u32) (1); // Local to host (pipes and file-domain).
     PF_LOCAL :: LOCAL;
-    UNIX :: cast(u32) (LOCAL); // POSIX name for [PF_LOCAL].
+    UNIX :: cast(u32) (LOCAL); // POSIX name for `PF_LOCAL`.
     PF_UNIX :: UNIX;
-    FILE :: cast(u32) (LOCAL); // Another non-standard name for [PF_LOCAL].
+    FILE :: cast(u32) (LOCAL); // Another non-standard name for `PF_LOCAL`.
     PF_FILE :: FILE;
     INET :: cast(u32) (2); // IP protocol family.
     PF_INET :: INET;
@@ -4932,7 +4932,7 @@ PF :: enum u32 {
     PF_NETBEUI :: NETBEUI;
     SECURITY :: cast(u32) (14); // Security callback pseudo AF.
     PF_SECURITY :: SECURITY;
-    KEY :: cast(u32) (15); // [PF_KEY] key management API.
+    KEY :: cast(u32) (15); // `PF_KEY` key management API.
     PF_KEY :: KEY;
     NETLINK :: cast(u32) (16);
     PF_NETLINK :: NETLINK;
@@ -5842,25 +5842,25 @@ IP :: enum u32 {
     // For BSD compatibility.
     RECVRETOPTS :: cast(u32) (RETOPTS);
     IP_RECVRETOPTS :: RECVRETOPTS;
-    RETOPTS :: cast(u32) (7); // [ip_opts]; Set/get IP per-packet options.
+    RETOPTS :: cast(u32) (7); // `ip_opts`; Set/get IP per-packet options.
     IP_RETOPTS :: RETOPTS;
-    MULTICAST_IF :: cast(u32) (32); // [in_addr]; set/get IP multicast i/f
+    MULTICAST_IF :: cast(u32) (32); // `in_addr`; set/get IP multicast i/f
     IP_MULTICAST_IF :: MULTICAST_IF;
     MULTICAST_TTL :: cast(u32) (33); // unsigned char; set/get IP multicast ttl
     IP_MULTICAST_TTL :: MULTICAST_TTL;
     MULTICAST_LOOP :: cast(u32) (34); // bool; set/get IP multicast loopback
     IP_MULTICAST_LOOP :: MULTICAST_LOOP;
-    ADD_MEMBERSHIP :: cast(u32) (35); // [ip_mreq]; add an IP group membership
+    ADD_MEMBERSHIP :: cast(u32) (35); // `ip_mreq`; add an IP group membership
     IP_ADD_MEMBERSHIP :: ADD_MEMBERSHIP;
-    DROP_MEMBERSHIP :: cast(u32) (36); // [ip_mreq]; drop an IP group membership
+    DROP_MEMBERSHIP :: cast(u32) (36); // `ip_mreq`; drop an IP group membership
     IP_DROP_MEMBERSHIP :: DROP_MEMBERSHIP;
-    UNBLOCK_SOURCE :: cast(u32) (37); // [ip_mreq_source]: unblock data from source
+    UNBLOCK_SOURCE :: cast(u32) (37); // `ip_mreq_source`: unblock data from source
     IP_UNBLOCK_SOURCE :: UNBLOCK_SOURCE;
-    BLOCK_SOURCE :: cast(u32) (38); // [ip_mreq_source]: block data from source
+    BLOCK_SOURCE :: cast(u32) (38); // `ip_mreq_source`: block data from source
     IP_BLOCK_SOURCE :: BLOCK_SOURCE;
-    ADD_SOURCE_MEMBERSHIP :: cast(u32) (39); // [ip_mreq_source]: join source group
+    ADD_SOURCE_MEMBERSHIP :: cast(u32) (39); // `ip_mreq_source`: join source group
     IP_ADD_SOURCE_MEMBERSHIP :: ADD_SOURCE_MEMBERSHIP;
-    DROP_SOURCE_MEMBERSHIP :: cast(u32) (40); // [ip_mreq_source]: leave source group
+    DROP_SOURCE_MEMBERSHIP :: cast(u32) (40); // `ip_mreq_source`: leave source group
     IP_DROP_SOURCE_MEMBERSHIP :: DROP_SOURCE_MEMBERSHIP;
     MSFILTER :: cast(u32) (41);
     IP_MSFILTER :: MSFILTER;
@@ -5957,17 +5957,17 @@ IP :: enum u32 {
 }
 
 MCAST :: enum u32 {
-    JOIN_GROUP :: cast(u32) (42); // [group_req]: join any-source group
+    JOIN_GROUP :: cast(u32) (42); // `group_req`: join any-source group
     MCAST_JOIN_GROUP :: JOIN_GROUP;
-    BLOCK_SOURCE :: cast(u32) (43); // [group_source_req]: block from given group
+    BLOCK_SOURCE :: cast(u32) (43); // `group_source_req`: block from given group
     MCAST_BLOCK_SOURCE :: BLOCK_SOURCE;
-    UNBLOCK_SOURCE :: cast(u32) (44); // [group_source_req]: unblock from given group
+    UNBLOCK_SOURCE :: cast(u32) (44); // `group_source_req`: unblock from given group
     MCAST_UNBLOCK_SOURCE :: UNBLOCK_SOURCE;
-    LEAVE_GROUP :: cast(u32) (45); // [group_req]: leave any-source group
+    LEAVE_GROUP :: cast(u32) (45); // `group_req`: leave any-source group
     MCAST_LEAVE_GROUP :: LEAVE_GROUP;
-    JOIN_SOURCE_GROUP :: cast(u32) (46); // [group_source_req]: join source-spec gr
+    JOIN_SOURCE_GROUP :: cast(u32) (46); // `group_source_req`: join source-spec gr
     MCAST_JOIN_SOURCE_GROUP :: JOIN_SOURCE_GROUP;
-    LEAVE_SOURCE_GROUP :: cast(u32) (47); // [group_source_req]: leave source-spec gr
+    LEAVE_SOURCE_GROUP :: cast(u32) (47); // `group_source_req`: leave source-spec gr
     MCAST_LEAVE_SOURCE_GROUP :: LEAVE_SOURCE_GROUP;
     MSFILTER :: cast(u32) (48);
     MCAST_MSFILTER :: MSFILTER;
@@ -6121,9 +6121,9 @@ IPV6 :: enum u32 {
     IPV6_PMTUDISC_DO :: PMTUDISC_DO;
     PMTUDISC_PROBE :: cast(u32) (3); // Ignore dst pmtu.
     IPV6_PMTUDISC_PROBE :: PMTUDISC_PROBE;
-    PMTUDISC_INTERFACE :: cast(u32) (4); // See [IP_PMTUDISC_INTERFACE].
+    PMTUDISC_INTERFACE :: cast(u32) (4); // See `IP_PMTUDISC_INTERFACE`.
     IPV6_PMTUDISC_INTERFACE :: PMTUDISC_INTERFACE;
-    PMTUDISC_OMIT :: cast(u32) (5); // See [IP_PMTUDISC_OMIT].
+    PMTUDISC_OMIT :: cast(u32) (5); // See `IP_PMTUDISC_OMIT`.
     IPV6_PMTUDISC_OMIT :: PMTUDISC_OMIT;
 
     // Routing header options for IPv6.
@@ -6967,7 +6967,7 @@ ICMP :: enum u32 {
     ICMP_UNREACH_PROTOCOL :: UNREACH_PROTOCOL;
     UNREACH_PORT :: cast(u32) (3); // bad port
     ICMP_UNREACH_PORT :: UNREACH_PORT;
-    UNREACH_NEEDFRAG :: cast(u32) (4); // [IP_DF] caused drop
+    UNREACH_NEEDFRAG :: cast(u32) (4); // `IP_DF` caused drop
     ICMP_UNREACH_NEEDFRAG :: UNREACH_NEEDFRAG;
     UNREACH_SRCFAIL :: cast(u32) (5); // src route failed
     ICMP_UNREACH_SRCFAIL :: UNREACH_SRCFAIL;
@@ -7368,9 +7368,9 @@ NS :: enum s32 {
     NS_INT16SZ :: INT16SZ;
     INT8SZ :: cast(s32) (1); // %< #/bytes of data in a `uint8_t`
     NS_INT8SZ :: INT8SZ;
-    INADDRSZ :: cast(s32) (4); // %< IPv4 [T_A]
+    INADDRSZ :: cast(s32) (4); // %< IPv4 `T_A`
     NS_INADDRSZ :: INADDRSZ;
-    IN6ADDRSZ :: cast(s32) (16); // %< IPv6 [T_AAAA]
+    IN6ADDRSZ :: cast(s32) (16); // %< IPv6 `T_AAAA`
     NS_IN6ADDRSZ :: IN6ADDRSZ;
     CMPRSFLGS :: cast(s32) (0xc0); // %< Flag bits indicating name compression.
     NS_CMPRSFLGS :: CMPRSFLGS;

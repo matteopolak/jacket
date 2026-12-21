@@ -74,14 +74,14 @@ GLOB_BRACE :: 1 << 10; // Expand "{a,b}" to "a" "b".
 GLOB_NOMAGIC :: 1 << 11; // If no magic chars, return the pattern.
 GLOB_TILDE :: 1 << 12; // Expand ~user and ~ to home directories.
 GLOB_ONLYDIR :: 1 << 13; // Match only directories.
-// Like [GLOB_TILDE] but return an error if the user name is not available.
+// Like `GLOB_TILDE` but return an error if the user name is not available.
 GLOB_TILDE_CHECK :: 1 << 14;
 __GLOB_FLAGS :: 32511;
 GLOB_NOSPACE :: 1; // Ran out of memory.
 GLOB_ABORTED :: 2; // Read error.
 GLOB_NOMATCH :: 3; // No matches found.
 GLOB_NOSYS :: 4; // Not implemented.
-// Previous versions of this file defined `GLOB_ABEND` instead of [GLOB_ABORTED]. Provide a
+// Previous versions of this file defined `GLOB_ABEND` instead of `GLOB_ABORTED`. Provide a
 // compatibility definition here.
 GLOB_ABEND :: GLOB_ABORTED;
 FNM_PATHNAME :: 1 << 0x0; // No wildcard can ever match `/`.
@@ -109,7 +109,7 @@ RE_CHAR_CLASSES :: RE_BK_PLUS_QM << 1;
 // expression or after an open-group or an alternation operator; $ is an anchor if it is at the end
 // of a regular expression, or before a close-group or an alternation operator.
 //
-// This bit could be (re)combined with [RE_CONTEXT_INDEP_OPS], because POSIX draft 11.2 says that *
+// This bit could be (re)combined with `RE_CONTEXT_INDEP_OPS`, because POSIX draft 11.2 says that *
 // etc. in leading positions is undefined. We already implemented a previous draft which made those
 // constructs invalid, though, so we haven't changed the code back.
 RE_CONTEXT_INDEP_ANCHORS :: RE_CHAR_CLASSES << 1;
@@ -127,7 +127,7 @@ RE_DOT_NEWLINE :: RE_CONTEXT_INVALID_OPS << 1;
 RE_DOT_NOT_NULL :: RE_DOT_NEWLINE << 1;
 // If this bit is set, nonmatching lists [^...] do not match newline. If not set, they do.
 RE_HAT_LISTS_NOT_NEWLINE :: RE_DOT_NOT_NULL << 1;
-// If this bit is set, either \{...\} or {...} defines an interval, depending on [RE_NO_BK_BRACES].
+// If this bit is set, either \{...\} or {...} defines an interval, depending on `RE_NO_BK_BRACES`.
 // If not set, \{, \}, {, and } are literals.
 RE_INTERVALS :: RE_HAT_LISTS_NOT_NEWLINE << 1;
 // If this bit is set, +, ? and | aren't recognized as operators. If not set, they are.
@@ -166,13 +166,13 @@ RE_DEBUG :: RE_NO_GNU_OPS << 1;
 RE_INVALID_INTERVAL_ORD :: RE_DEBUG << 1;
 // If this bit is set, then ignore case when matching. If not set, then case is significant.
 RE_ICASE :: RE_INVALID_INTERVAL_ORD << 1;
-// This bit is used internally like [RE_CONTEXT_INDEP_ANCHORS] but only for ^, because it is
+// This bit is used internally like `RE_CONTEXT_INDEP_ANCHORS` but only for ^, because it is
 // difficult to scan the regex backwards to find whether ^ should be special.
 RE_CARET_ANCHORS_HERE :: RE_ICASE << 1;
 // If this bit is set, then \{ cannot be first in a regex or immediately after an alternation,
 // open-group or \} operator.
 RE_CONTEXT_INVALID_DUP :: RE_CARET_ANCHORS_HERE << 1;
-// If this bit is set, then `no_sub` will be set to 1 during [re_compile_pattern].
+// If this bit is set, then `no_sub` will be set to 1 during `re_compile_pattern`.
 RE_NO_SUB :: RE_CONTEXT_INVALID_DUP << 1;
 // Define combinations of the above bits for the standard possibilities. (The [[[ comments delimit
 // what gets put into the Texinfo file, so don't delete them!) [`[[begin syntaxes]]`]
@@ -190,12 +190,12 @@ RE_SYNTAX_SED :: RE_SYNTAX_POSIX_BASIC;
 // Syntax bits common to both basic and extended POSIX regex syntax.
 _RE_SYNTAX_POSIX_COMMON :: 66244;
 RE_SYNTAX_POSIX_BASIC :: _RE_SYNTAX_POSIX_COMMON | RE_BK_PLUS_QM | RE_CONTEXT_INVALID_DUP;
-// Differs from ..._POSIX_BASIC only in that [RE_BK_PLUS_QM] becomes [RE_LIMITED_OPS], i.e., \? \+ |
+// Differs from ..._POSIX_BASIC only in that `RE_BK_PLUS_QM` becomes `RE_LIMITED_OPS`, i.e., \? \+ |
 // are not recognized. Actually, this isn't minimal, since other operators, such as \`, aren't
 // disabled.
 RE_SYNTAX_POSIX_MINIMAL_BASIC :: _RE_SYNTAX_POSIX_COMMON | RE_LIMITED_OPS;
 RE_SYNTAX_POSIX_EXTENDED :: 242428;
-// Differs from ..._POSIX_EXTENDED in that [RE_CONTEXT_INDEP_OPS] is removed and [RE_NO_BK_REFS] is
+// Differs from ..._POSIX_EXTENDED in that `RE_CONTEXT_INDEP_OPS` is removed and `RE_NO_BK_REFS` is
 // added.
 RE_SYNTAX_POSIX_MINIMAL_EXTENDED :: 258796;
 // If this bit is set, then use extended regular expression syntax. If not set, then use basic
@@ -213,7 +213,7 @@ REG_NOSUB :: 1 << 3;
 // (presumably because it's not the beginning of a line). If not set, then the beginning-of-line
 // operator does match the beginning of the string.
 REG_NOTBOL :: 1;
-// Like [REG_NOTBOL], except for the end-of-line.
+// Like `REG_NOTBOL`, except for the end-of-line.
 REG_NOTEOL :: 1 << 1;
 // Use PMATCH[0] to delimit the start and end of the search in the buffer.
 REG_STARTEND :: 1 << 2;
@@ -339,7 +339,7 @@ ALTMON_9 :: 131191;
 ALTMON_10 :: 131192;
 ALTMON_11 :: 131193;
 ALTMON_12 :: 131194;
-// [LC_CTYPE] category: character classification. This information is accessed by the functions in
+// `LC_CTYPE` category: character classification. This information is accessed by the functions in
 // <ctype.h>. These `nl_langinfo` names are used only internally.
 CODESET :: 14;
 INT_CURR_SYMBOL :: 262144;
@@ -755,8 +755,8 @@ SNANF32X :: 0h7FF4000000000000;
         gl_pathc: u32 #align 4; // Count of paths matched by the pattern.
         gl_pathv: **u8; // List of matched pathnames.
         gl_offs: u32; // Slots to reserve in `gl_pathv`.
-        gl_flags: s32; // Set to FLAGS, maybe | [GLOB_MAGCHAR].
-        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
+        gl_flags: s32; // Set to FLAGS, maybe | `GLOB_MAGCHAR`.
+        // If the `GLOB_ALTDIRFUNC` flag is set, the following functions are used instead of the normal
         // file access functions.
         gl_closedir: (unknown0: *void) -> void #c_call;
         gl_readdir: (unknown0: *void) -> *dirent #c_call;
@@ -770,7 +770,7 @@ SNANF32X :: 0h7FF4000000000000;
         gl_pathv: **u8;
         gl_offs: u32;
         gl_flags: s32;
-        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
+        // If the `GLOB_ALTDIRFUNC` flag is set, the following functions are used instead of the normal
         // file access functions.
         gl_closedir: (unknown0: *void) -> void #c_call;
         gl_readdir: (unknown0: *void) -> *dirent64 #c_call;
@@ -803,7 +803,7 @@ SNANF32X :: 0h7FF4000000000000;
     reg_syntax_t :: u32;
 
     re_pattern_buffer :: struct {
-        // Space that holds the compiled pattern. The type 'struct [re_dfa_t]' is private and is not
+        // Space that holds the compiled pattern. The type 'struct `re_dfa_t`' is private and is not
         // declared here.
         buffer: *re_dfa_t #align 4;
         // Number of bytes to which 'buffer' points.
@@ -812,7 +812,7 @@ SNANF32X :: 0h7FF4000000000000;
         used: u32;
         // Syntax setting with which the pattern was compiled.
         syntax: reg_syntax_t;
-        // Pointer to a fastmap, if any, otherwise zero. [re_search] uses the fastmap, if there is one, to
+        // Pointer to a fastmap, if any, otherwise zero. `re_search` uses the fastmap, if there is one, to
         // skip over impossible starting points for matches.
         fastmap: *u8;
         // Either a translate table to apply to all characters before comparing them, or zero for no
@@ -824,14 +824,14 @@ SNANF32X :: 0h7FF4000000000000;
         __bitfield: u32;
         /*
          // Zero if this pattern cannot match the empty string, one else. Well, in truth it's used only in
-         // '[re_search_2]', to see whether or not we should use the fastmap, so we don't set this
-         // absolutely perfectly; see '[re_compile_fastmap]' (the "duplicate" case).
+         // '`re_search_2`', to see whether or not we should use the fastmap, so we don't set this
+         // absolutely perfectly; see '`re_compile_fastmap`' (the "duplicate" case).
          can_be_null: u32; /* 1 bits */
          regs_allocated: u32; /* 2 bits */
-         // Set to zero when '[re_compile_pattern]' compiles a pattern; set to one by
-         // '[re_compile_fastmap]' if it updates the fastmap.
+         // Set to zero when '`re_compile_pattern`' compiles a pattern; set to one by
+         // '`re_compile_fastmap`' if it updates the fastmap.
          fastmap_accurate: u32; /* 1 bits */
-         // If set, '[re_match_2]' does not return information about subexpressions.
+         // If set, '`re_match_2`' does not return information about subexpressions.
          no_sub: u32; /* 1 bits */
          // If set, a beginning-of-line anchor doesn't match at the beginning of the string.
          not_bol: u32; /* 1 bits */
@@ -980,11 +980,11 @@ SNANF32X :: 0h7FF4000000000000;
     envz_get :: (__envz: *u8, __envz_len: u32, __name: *u8) -> *u8 #c_call #foreign libc;
     // Adds an entry for NAME with value VALUE to ENVZ & `ENVZ_LEN`. If an entry with the same name
     // already exists in ENVZ, it is removed. If VALUE is NULL, then the new entry will a special null
-    // one, for which [envz_get] will return NULL, although [envz_entry] will still return an entry;
+    // one, for which `envz_get` will return NULL, although `envz_entry` will still return an entry;
     // this is handy because when merging with another envz, the null entry can override an entry in the
-    // other one. Null entries can be removed with [envz_strip] ().
+    // other one. Null entries can be removed with `envz_strip` ().
     envz_add :: (__envz: **u8, __envz_len: *u32, __name: *u8, __value: *u8) -> error_t #c_call #foreign libc;
-    // Adds each entry in ENVZ2 to ENVZ & `ENVZ_LEN`, as if with [envz_add]. If OVERRIDE is true, then
+    // Adds each entry in ENVZ2 to ENVZ & `ENVZ_LEN`, as if with `envz_add`. If OVERRIDE is true, then
     // values in ENVZ2 will supersede those with the same name in ENV, otherwise not.
     envz_merge :: (__envz: **u8, __envz_len: *u32, __envz2: *u8, __envz2_len: u32, __override: s32) -> error_t #c_call #foreign libc;
     // Remove the entry for NAME from ENVZ & `ENVZ_LEN`, if any.
@@ -994,7 +994,7 @@ SNANF32X :: 0h7FF4000000000000;
 
     // Type of a printf specifier-arginfo function. INFO gives information about the format
     // specification. N, ARGTYPES, *SIZE has to contain the size of the parameter for user-defined
-    // types, and return value are as for [parse_printf_format] except that -1 should be returned if the
+    // types, and return value are as for `parse_printf_format` except that -1 should be returned if the
     // handler cannot handle this case. This allows to partially overwrite the functionality of existing
     // format specifiers.
     printf_arginfo_size_function :: #type (__info: *printf_info, __n: u32, __argtypes: *s32, __size: *s32) -> s32 #c_call;
@@ -1018,17 +1018,17 @@ SNANF32X :: 0h7FF4000000000000;
     dngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u32) -> *u8 #c_call #foreign libc;
     // Similar to `dcgettext` but select the plural form corresponding to the number N.
     dcngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u32, __category: s32) -> *u8 #c_call #foreign libc;
-    // Write [char8_t] representation of multibyte character pointed to by S to PC8.
+    // Write `char8_t` representation of multibyte character pointed to by S to PC8.
     mbrtoc8 :: (__pc8: *char8_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of [char8_t] C8 to S.
+    // Write multibyte representation of `char8_t` C8 to S.
     c8rtomb :: (__s: *u8, __c8: char8_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write [char16_t] representation of multibyte character pointed to by S to PC16.
+    // Write `char16_t` representation of multibyte character pointed to by S to PC16.
     mbrtoc16 :: (__pc16: *char16_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of [char16_t] C16 to S.
+    // Write multibyte representation of `char16_t` C16 to S.
     c16rtomb :: (__s: *u8, __c16: char16_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write [char32_t] representation of multibyte character pointed to by S to PC32.
+    // Write `char32_t` representation of multibyte character pointed to by S to PC32.
     mbrtoc32 :: (__pc32: *char32_t, __s: *u8, __n: u32, __p: *mbstate_t) -> u32 #c_call #foreign libc;
-    // Write multibyte representation of [char32_t] C32 to S.
+    // Write multibyte representation of `char32_t` C32 to S.
     c32rtomb :: (__s: *u8, __c32: char32_t, __ps: *mbstate_t) -> u32 #c_call #foreign libc;
     wctype_t :: u32;
 } else {
@@ -1150,8 +1150,8 @@ SNANF32X :: 0h7FF4000000000000;
         gl_pathc: u64 #align 8; // Count of paths matched by the pattern.
         gl_pathv: **u8; // List of matched pathnames.
         gl_offs: u64; // Slots to reserve in `gl_pathv`.
-        gl_flags: s32; // Set to FLAGS, maybe | [GLOB_MAGCHAR].
-        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
+        gl_flags: s32; // Set to FLAGS, maybe | `GLOB_MAGCHAR`.
+        // If the `GLOB_ALTDIRFUNC` flag is set, the following functions are used instead of the normal
         // file access functions.
         gl_closedir: (unknown0: *void) -> void #c_call;
         gl_readdir: (unknown0: *void) -> *dirent #c_call;
@@ -1165,7 +1165,7 @@ SNANF32X :: 0h7FF4000000000000;
         gl_pathv: **u8;
         gl_offs: u64;
         gl_flags: s32;
-        // If the [GLOB_ALTDIRFUNC] flag is set, the following functions are used instead of the normal
+        // If the `GLOB_ALTDIRFUNC` flag is set, the following functions are used instead of the normal
         // file access functions.
         gl_closedir: (unknown0: *void) -> void #c_call;
         gl_readdir: (unknown0: *void) -> *dirent64 #c_call;
@@ -1199,7 +1199,7 @@ SNANF32X :: 0h7FF4000000000000;
     reg_syntax_t :: u64;
 
     re_pattern_buffer :: struct {
-        // Space that holds the compiled pattern. The type 'struct [re_dfa_t]' is private and is not
+        // Space that holds the compiled pattern. The type 'struct `re_dfa_t`' is private and is not
         // declared here.
         buffer: *re_dfa_t #align 8;
         // Number of bytes to which 'buffer' points.
@@ -1208,7 +1208,7 @@ SNANF32X :: 0h7FF4000000000000;
         used: u64;
         // Syntax setting with which the pattern was compiled.
         syntax: reg_syntax_t;
-        // Pointer to a fastmap, if any, otherwise zero. [re_search] uses the fastmap, if there is one, to
+        // Pointer to a fastmap, if any, otherwise zero. `re_search` uses the fastmap, if there is one, to
         // skip over impossible starting points for matches.
         fastmap: *u8;
         // Either a translate table to apply to all characters before comparing them, or zero for no
@@ -1220,14 +1220,14 @@ SNANF32X :: 0h7FF4000000000000;
         __bitfield: u32;
         /*
          // Zero if this pattern cannot match the empty string, one else. Well, in truth it's used only in
-         // '[re_search_2]', to see whether or not we should use the fastmap, so we don't set this
-         // absolutely perfectly; see '[re_compile_fastmap]' (the "duplicate" case).
+         // '`re_search_2`', to see whether or not we should use the fastmap, so we don't set this
+         // absolutely perfectly; see '`re_compile_fastmap`' (the "duplicate" case).
          can_be_null: u32; /* 1 bits */
          regs_allocated: u32; /* 2 bits */
-         // Set to zero when '[re_compile_pattern]' compiles a pattern; set to one by
-         // '[re_compile_fastmap]' if it updates the fastmap.
+         // Set to zero when '`re_compile_pattern`' compiles a pattern; set to one by
+         // '`re_compile_fastmap`' if it updates the fastmap.
          fastmap_accurate: u32; /* 1 bits */
-         // If set, '[re_match_2]' does not return information about subexpressions.
+         // If set, '`re_match_2`' does not return information about subexpressions.
          no_sub: u32; /* 1 bits */
          // If set, a beginning-of-line anchor doesn't match at the beginning of the string.
          not_bol: u32; /* 1 bits */
@@ -1376,11 +1376,11 @@ SNANF32X :: 0h7FF4000000000000;
     envz_get :: (__envz: *u8, __envz_len: u64, __name: *u8) -> *u8 #c_call #foreign libc;
     // Adds an entry for NAME with value VALUE to ENVZ & `ENVZ_LEN`. If an entry with the same name
     // already exists in ENVZ, it is removed. If VALUE is NULL, then the new entry will a special null
-    // one, for which [envz_get] will return NULL, although [envz_entry] will still return an entry;
+    // one, for which `envz_get` will return NULL, although `envz_entry` will still return an entry;
     // this is handy because when merging with another envz, the null entry can override an entry in the
-    // other one. Null entries can be removed with [envz_strip] ().
+    // other one. Null entries can be removed with `envz_strip` ().
     envz_add :: (__envz: **u8, __envz_len: *u64, __name: *u8, __value: *u8) -> error_t #c_call #foreign libc;
-    // Adds each entry in ENVZ2 to ENVZ & `ENVZ_LEN`, as if with [envz_add]. If OVERRIDE is true, then
+    // Adds each entry in ENVZ2 to ENVZ & `ENVZ_LEN`, as if with `envz_add`. If OVERRIDE is true, then
     // values in ENVZ2 will supersede those with the same name in ENV, otherwise not.
     envz_merge :: (__envz: **u8, __envz_len: *u64, __envz2: *u8, __envz2_len: u64, __override: s32) -> error_t #c_call #foreign libc;
     // Remove the entry for NAME from ENVZ & `ENVZ_LEN`, if any.
@@ -1390,7 +1390,7 @@ SNANF32X :: 0h7FF4000000000000;
 
     // Type of a printf specifier-arginfo function. INFO gives information about the format
     // specification. N, ARGTYPES, *SIZE has to contain the size of the parameter for user-defined
-    // types, and return value are as for [parse_printf_format] except that -1 should be returned if the
+    // types, and return value are as for `parse_printf_format` except that -1 should be returned if the
     // handler cannot handle this case. This allows to partially overwrite the functionality of existing
     // format specifiers.
     printf_arginfo_size_function :: #type (__info: *printf_info, __n: u64, __argtypes: *s32, __size: *s32) -> s32 #c_call;
@@ -1414,17 +1414,17 @@ SNANF32X :: 0h7FF4000000000000;
     dngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u64) -> *u8 #c_call #foreign libc;
     // Similar to `dcgettext` but select the plural form corresponding to the number N.
     dcngettext :: (__domainname: *u8, __msgid1: *u8, __msgid2: *u8, __n: u64, __category: s32) -> *u8 #c_call #foreign libc;
-    // Write [char8_t] representation of multibyte character pointed to by S to PC8.
+    // Write `char8_t` representation of multibyte character pointed to by S to PC8.
     mbrtoc8 :: (__pc8: *char8_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char8_t] C8 to S.
+    // Write multibyte representation of `char8_t` C8 to S.
     c8rtomb :: (__s: *u8, __c8: char8_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write [char16_t] representation of multibyte character pointed to by S to PC16.
+    // Write `char16_t` representation of multibyte character pointed to by S to PC16.
     mbrtoc16 :: (__pc16: *char16_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char16_t] C16 to S.
+    // Write multibyte representation of `char16_t` C16 to S.
     c16rtomb :: (__s: *u8, __c16: char16_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write [char32_t] representation of multibyte character pointed to by S to PC32.
+    // Write `char32_t` representation of multibyte character pointed to by S to PC32.
     mbrtoc32 :: (__pc32: *char32_t, __s: *u8, __n: u64, __p: *mbstate_t) -> u64 #c_call #foreign libc;
-    // Write multibyte representation of [char32_t] C32 to S.
+    // Write multibyte representation of `char32_t` C32 to S.
     c32rtomb :: (__s: *u8, __c32: char32_t, __ps: *mbstate_t) -> u64 #c_call #foreign libc;
     wctype_t :: u64;
 }
@@ -1779,7 +1779,7 @@ duplocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
 // Free the data associated with a locale dataset previously returned by a call to `setlocale_r`.
 freelocale :: (__dataset: locale_t) -> void #c_call #foreign libc;
 // Switch the current thread's locale to DATASET. If DATASET is null, instead just return the
-// current setting. The special value [LC_GLOBAL_LOCALE] is the initial setting for all threads and
+// current setting. The special value `LC_GLOBAL_LOCALE` is the initial setting for all threads and
 // can also be installed any time, meaning the thread uses the global settings controlled by
 // `setlocale`.
 uselocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
@@ -1796,10 +1796,10 @@ uselocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
     // Similar to the two functions above but take the information from the provided locale and not the
     // global locale.
     wcscasecmp_l :: (__s1: *u32, __s2: *u32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the current
+    // Compare S1 and S2, both interpreted as appropriate to the `LC_COLLATE` category of the current
     // locale.
     wcscoll :: (__s1: *u32, __s2: *u32) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the given
+    // Compare S1 and S2, both interpreted as appropriate to the `LC_COLLATE` category of the given
     // locale.
     wcscoll_l :: (__s1: *u32, __s2: *u32, __loc: locale_t) -> s32 #c_call #foreign libc;
     // Duplicate S, returning an identical malloc'd string.
@@ -1928,7 +1928,7 @@ uselocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
     }
 
     // Register a new modifier character sequence. If the call succeeds it returns a positive value
-    // representing the bit set in the USER field in 'struct [printf_info]'.
+    // representing the bit set in the USER field in 'struct `printf_info`'.
     register_printf_modifier :: (__str: *u32) -> s32 #c_call #foreign libc;
 } else {
     // Copy SRC to DEST.
@@ -1942,10 +1942,10 @@ uselocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
     // Similar to the two functions above but take the information from the provided locale and not the
     // global locale.
     wcscasecmp_l :: (__s1: *s32, __s2: *s32, __loc: locale_t) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the current
+    // Compare S1 and S2, both interpreted as appropriate to the `LC_COLLATE` category of the current
     // locale.
     wcscoll :: (__s1: *s32, __s2: *s32) -> s32 #c_call #foreign libc;
-    // Compare S1 and S2, both interpreted as appropriate to the [LC_COLLATE] category of the given
+    // Compare S1 and S2, both interpreted as appropriate to the `LC_COLLATE` category of the given
     // locale.
     wcscoll_l :: (__s1: *s32, __s2: *s32, __loc: locale_t) -> s32 #c_call #foreign libc;
     // Duplicate S, returning an identical malloc'd string.
@@ -2074,7 +2074,7 @@ uselocale :: (__dataset: locale_t) -> locale_t #c_call #foreign libc;
     }
 
     // Register a new modifier character sequence. If the call succeeds it returns a positive value
-    // representing the bit set in the USER field in 'struct [printf_info]'.
+    // representing the bit set in the USER field in 'struct `printf_info`'.
     register_printf_modifier :: (__str: *s32) -> s32 #c_call #foreign libc;
 }
 
@@ -2550,7 +2550,7 @@ __xpg_basename :: (__path: *u8) -> *u8 #c_call #foreign libc;
 // This function is not part of the interface specified by POSIX.2 but several programs want to use
 // it.
 glob_pattern_p :: (__pattern: *u8, __quote: s32) -> s32 #c_call #foreign libc;
-// Match NAME against the filename pattern PATTERN, returning zero if it matches, [FNM_NOMATCH] if
+// Match NAME against the filename pattern PATTERN, returning zero if it matches, `FNM_NOMATCH` if
 // not.
 fnmatch :: (__pattern: *u8, __name: *u8, __flags: s32) -> s32 #c_call #foreign libc;
 
@@ -2656,7 +2656,7 @@ regex_t :: re_pattern_buffer;
 // The traditional GNU regex implementation mishandles strings longer than `INT_MAX`.
 regoff_t :: s32;
 
-// POSIX specification for registers. Aside from the different names than '[re_registers]', POSIX
+// POSIX specification for registers. Aside from the different names than '`re_registers`', POSIX
 // uses an array of structures, instead of a structure of arrays.
 regmatch_t :: struct {
     rm_so: regoff_t #align 4; // Byte offset from string's start to substring's start.
@@ -2674,17 +2674,17 @@ re_compile_fastmap :: (__buffer: *re_pattern_buffer) -> s32 #c_call #foreign lib
 // for no match, or -2 for an internal error. Also return register information in REGS (if REGS and
 // BUFFER->`no_sub` are nonzero).
 re_search :: (__buffer: *re_pattern_buffer, __String: *u8, __length: regoff_t, __start: regoff_t, __range: regoff_t, __regs: *re_registers) -> regoff_t #c_call #foreign libc;
-// Like '[re_search]', but search in the concatenation of STRING1 and STRING2. Also, stop searching
+// Like '`re_search`', but search in the concatenation of STRING1 and STRING2. Also, stop searching
 // at index START + STOP.
 re_search_2 :: (__buffer: *re_pattern_buffer, __string1: *u8, __length1: regoff_t, __string2: *u8, __length2: regoff_t, __start: regoff_t, __range: regoff_t, __regs: *re_registers, __stop: regoff_t) -> regoff_t #c_call #foreign libc;
-// Like '[re_search]', but return how many characters in STRING the regexp in BUFFER matched,
+// Like '`re_search`', but return how many characters in STRING the regexp in BUFFER matched,
 // starting at position START.
 re_match :: (__buffer: *re_pattern_buffer, __String: *u8, __length: regoff_t, __start: regoff_t, __regs: *re_registers) -> regoff_t #c_call #foreign libc;
-// Relates to '[re_match]' as '[re_search_2]' relates to '[re_search]'.
+// Relates to '`re_match`' as '`re_search_2`' relates to '`re_search`'.
 re_match_2 :: (__buffer: *re_pattern_buffer, __string1: *u8, __length1: regoff_t, __string2: *u8, __length2: regoff_t, __start: regoff_t, __regs: *re_registers, __stop: regoff_t) -> regoff_t #c_call #foreign libc;
 // Set REGS to hold `NUM_REGS` registers, storing them in STARTS and ENDS. Subsequent matches using
 // BUFFER and REGS will use this memory for recording register information. STARTS and ENDS must be
-// allocated with malloc, and must each be at least '`NUM_REGS` * sizeof ([regoff_t])' bytes long.
+// allocated with malloc, and must each be at least '`NUM_REGS` * sizeof (`regoff_t`)' bytes long.
 //
 // If `NUM_REGS` == 0, then subsequent matches should allocate their own register data.
 //
@@ -2706,7 +2706,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_pathlen: s32; // sizeof(path)
         fts_nitems: s32; // elements in the sort array
         fts_compar: (unknown0: *void, unknown1: *void) -> s32 #c_call; // compare fn
-        fts_options: s32; // [fts_open] options, global flags
+        fts_options: s32; // `fts_open` options, global flags
     }
 
     FTS64 :: struct {
@@ -2719,7 +2719,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_pathlen: s32; // sizeof(path)
         fts_nitems: s32; // elements in the sort array
         fts_compar: (unknown0: *void, unknown1: *void) -> s32 #c_call; // compare fn
-        fts_options: s32; // [fts_open] options, global flags
+        fts_options: s32; // `fts_open` options, global flags
     }
 } else {
     FTS :: struct {
@@ -2732,7 +2732,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_pathlen: s32; // sizeof(path)
         fts_nitems: s32; // elements in the sort array
         fts_compar: (unknown0: *void, unknown1: *void) -> s32 #c_call; // compare fn
-        fts_options: s32; // [fts_open] options, global flags
+        fts_options: s32; // `fts_open` options, global flags
     }
 
     FTS64 :: struct {
@@ -2745,7 +2745,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_pathlen: s32; // sizeof(path)
         fts_nitems: s32; // elements in the sort array
         fts_compar: (unknown0: *void, unknown1: *void) -> s32 #c_call; // compare fn
-        fts_options: s32; // [fts_open] options, global flags
+        fts_options: s32; // `fts_open` options, global flags
     }
 }
 
@@ -2768,7 +2768,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_level: s16; // depth (-1 to N)
         fts_info: u16; // user flags for FTSENT structure
         fts_flags: u16; // private flags for FTSENT structure
-        fts_instr: u16; // [fts_set] instructions
+        fts_instr: u16; // `fts_set` instructions
         fts_statp: *stat_t; // stat(2) information
         fts_name: [1] u8; // file name
     }
@@ -2791,7 +2791,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_level: s16; // depth (-1 to N)
         fts_info: u16; // user flags for FTSENT structure
         fts_flags: u16; // private flags for FTSENT structure
-        fts_instr: u16; // [fts_set] instructions
+        fts_instr: u16; // `fts_set` instructions
         fts_statp: *stat64_t; // stat(2) information
         fts_name: [1] u8; // file name
     }
@@ -2814,7 +2814,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_level: s16; // depth (-1 to N)
         fts_info: u16; // user flags for FTSENT structure
         fts_flags: u16; // private flags for FTSENT structure
-        fts_instr: u16; // [fts_set] instructions
+        fts_instr: u16; // `fts_set` instructions
         fts_statp: *stat_t; // stat(2) information
         fts_name: [1] u8; // file name
     }
@@ -2837,7 +2837,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_level: s16; // depth (-1 to N)
         fts_info: u16; // user flags for FTSENT structure
         fts_flags: u16; // private flags for FTSENT structure
-        fts_instr: u16; // [fts_set] instructions
+        fts_instr: u16; // `fts_set` instructions
         fts_statp: *stat64_t; // stat(2) information
         fts_name: [1] u8; // file name
     }
@@ -2860,7 +2860,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_level: s16; // depth (-1 to N)
         fts_info: u16; // user flags for FTSENT structure
         fts_flags: u16; // private flags for FTSENT structure
-        fts_instr: u16; // [fts_set] instructions
+        fts_instr: u16; // `fts_set` instructions
         fts_statp: *stat_t; // stat(2) information
         fts_name: [1] u8; // file name
     }
@@ -2883,7 +2883,7 @@ regfree :: (__preg: *regex_t) -> void #c_call #foreign libc;
         fts_level: s16; // depth (-1 to N)
         fts_info: u16; // user flags for FTSENT structure
         fts_flags: u16; // private flags for FTSENT structure
-        fts_instr: u16; // [fts_set] instructions
+        fts_instr: u16; // `fts_set` instructions
         fts_statp: *stat64_t; // stat(2) information
         fts_name: [1] u8; // file name
     }
@@ -3191,7 +3191,7 @@ anon_enum_2 :: enum u32 {
     NL_WABALTMON_12 :: cast(u32) (131230);
     _NL_WABALTMON_12 :: NL_WABALTMON_12;
 
-    NL_NUM_LC_TIME :: cast(u32) (131231); // Number of indices in [LC_TIME] category.
+    NL_NUM_LC_TIME :: cast(u32) (131231); // Number of indices in `LC_TIME` category.
     _NL_NUM_LC_TIME :: NL_NUM_LC_TIME;
 
     // `LC_COLLATE` category: text sorting. This information is accessed by the strcoll and strxfrm
@@ -3664,7 +3664,7 @@ anon_enum_2 :: enum u32 {
 // The string returned will not change until `setlocale` is called; it is usually in read-only
 // memory and cannot be modified.
 nl_langinfo :: (__item: nl_item) -> *u8 #c_call #foreign libc;
-// Just like [nl_langinfo] but get the information from the locale object L.
+// Just like `nl_langinfo` but get the information from the locale object L.
 nl_langinfo_l :: (__item: nl_item, __l: locale_t) -> *u8 #c_call #foreign libc;
 // Identifier for conversion method from one codeset to another.
 iconv_t :: *void;
@@ -4936,7 +4936,7 @@ printf_va_arg_function :: #type (__mem: *void, __ap: *va_list) -> void #c_call;
 // Register FUNC to be called to format SPEC specifiers; ARGINFO must be specified to determine how
 // many arguments a SPEC conversion requires and what their types are.
 register_printf_specifier :: (__spec: s32, __func: printf_function, __arginfo: printf_arginfo_size_function) -> s32 #c_call #foreign libc;
-// Obsolete interface similar to [register_printf_specifier]. It can only handle basic data types
+// Obsolete interface similar to `register_printf_specifier`. It can only handle basic data types
 // because the ARGINFO callback does not return information on the size of the user-defined type.
 register_printf_function :: (__spec: s32, __func: printf_function, __arginfo: printf_arginfo_function) -> s32 #c_call #foreign libc;
 // Register variable argument handler for user type. The return value is to be used in ARGINFO
@@ -4946,7 +4946,7 @@ register_printf_type :: (__fct: printf_va_arg_function) -> s32 #c_call #foreign 
 // Codes returned by `parse_printf_format` for basic types.
 //
 // These values cover all the standard format specifications. Users can reserve new values after
-// `PA_LAST` for their own types using '[register_printf_type]'.
+// `PA_LAST` for their own types using '`register_printf_type`'.
 PA :: enum u32 {
     INT :: cast(u32) (0); // int
     PA_INT :: INT;
@@ -4972,10 +4972,10 @@ PA :: enum u32 {
 // ('k' for kilo, 'm' for mega etc). If the format specifier is a uppercase character powers of 1000
 // are used. Otherwise powers of 1024.
 printf_size :: (__fp: *FILE, __info: *printf_info, __args: **void) -> s32 #c_call #foreign libc;
-// Look up MSGID in the current default message catalog for the current [LC_MESSAGES] locale. If not
+// Look up MSGID in the current default message catalog for the current `LC_MESSAGES` locale. If not
 // found, returns MSGID itself (the default text).
 gettext :: (__msgid: *u8) -> *u8 #c_call #foreign libc;
-// Look up MSGID in the DOMAINNAME message catalog for the current [LC_MESSAGES] locale.
+// Look up MSGID in the DOMAINNAME message catalog for the current `LC_MESSAGES` locale.
 dgettext :: (__domainname: *u8, __msgid: *u8) -> *u8 #c_call #foreign libc;
 __dgettext :: (__domainname: *u8, __msgid: *u8) -> *u8 #c_call #foreign libc;
 // Look up MSGID in the DOMAINNAME message catalog for the current CATEGORY locale.

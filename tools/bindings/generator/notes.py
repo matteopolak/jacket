@@ -14,6 +14,8 @@ a table that names a function the headers do not declare does not go unnoticed.
 
 import re
 
+NAME_LINK = re.compile(r'\[([A-Za-z_]\w*)\]')
+
 NOTES = {
     'Windows': {
         'GetStdHandle': '@ReturnsStandardHandle',
@@ -57,3 +59,20 @@ def add_to_parts(parts, notes):
             raise ValueError(f'{function} has {count} foreign declarations, not one, to write {note} after')
         parts[found[0]] = declaration.sub(rf'\1 {note}', parts[found[0]])
     return parts
+
+
+def plain_brackets(text):
+    """`text` with each `[NAME]` in a comment written as `` `NAME` ``.
+
+    A header's prose puts names in brackets (`[SHUT_RD] = No more receptions`), which the doc comments of Jai read as links;
+    a link to a name the page does not have is an error in the documentation build. Code outside comments is left alone.
+
+        plain_brackets('// HOW is [SHUT_RD].')    # '// HOW is `SHUT_RD`.'
+    """
+    lines = []
+    for line in text.split('\n'):
+        start = line.find('//')
+        if start >= 0:
+            line = line[:start] + NAME_LINK.sub(r'`\1`', line[start:])
+        lines.append(line)
+    return '\n'.join(lines)

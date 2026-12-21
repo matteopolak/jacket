@@ -770,6 +770,8 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         return texts['']
     if module in PARTED and not raw_only:
         texts = notes.add_to_parts(texts, notes.NOTES.get(module, {}))
+        if module == 'POSIX_linux':
+            texts = {group: notes.plain_brackets(text) for group, text in texts.items()}
     for group, text in texts.items():
         texts[group] = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                       input=text, capture_output=True, text=True, check=True, encoding='utf-8').stdout
