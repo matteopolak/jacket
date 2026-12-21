@@ -78,6 +78,17 @@ impl Compiler {
 
         ide.retract(Owner::Body(id));
 
+        // What the body's last check warned of, or rejected (`Compiler::reject`), is made again
+        // by this one when it still holds.
+        let own = self.proc(id).span;
+
+        self.diag.warnings.retain(|w| {
+            !(w.span.file == own.file && own.start <= w.span.start && w.span.end <= own.end)
+        });
+        let Some(ide) = self.ed.facts_mut() else {
+            return Ok(());
+        };
+
         for owner in declared {
             ide.retract(owner);
         }

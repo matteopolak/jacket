@@ -957,3 +957,70 @@ fn a_renamed_declaration_and_an_added_constant_leave_the_instance_notes() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `examples/type-variants`, seed 1: types and a
+/// procedure added, written over, taken away and restored leave a cast error a fresh server does
+/// not report.
+#[test]
+fn types_and_a_procedure_added_written_over_and_restored_leave_no_cast_error() {
+    let difference = replay_with(
+        "examples/type-variants/main.jai",
+        vec![
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((4, 0), (4, 0), "zz_13_0 :: Handle;\n")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((2, 0), (2, 0), "Child :: #type,isa Handle;\n")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((2, 0), (3, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((4, 0), (5, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (4, 0),
+                    (4, 0),
+                    "zz_26_0 :: (value: Handle) -> int {\n    return cast(int) value;\n}\n",
+                )],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((4, 0), (7, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (3, 0),
+                    (4, 0),
+                    "Alias :: (value: Handle) -> int {\n    return cast(int) value;\n}\n",
+                )],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((12, 0), (18, 0), "")],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit(
+                    (12, 0),
+                    (12, 0),
+                    "main :: () {\n    a: Handle = 5;\n    b: Alias = 3 * a + 2;\n    child: Child = 13;\n    exit(cast(s32) (cast(int) b + consume(child)));\n}\n",
+                )],
+            }),
+            step(Op::Change {
+                doc: 0,
+                edits: vec![edit((3, 0), (6, 0), "Alias :: Handle;\n")],
+            }),
+        ],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}
