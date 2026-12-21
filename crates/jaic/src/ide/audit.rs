@@ -5,7 +5,7 @@ use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::ide::{Owner, Recorder};
 use crate::sema::procs::BodyState;
-use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeKind};
+use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeId, ScopeKind};
 use crate::sema::value::ProcId;
 use crate::sema::{Compiler, Result, Value};
 use crate::source::Span;
@@ -30,6 +30,42 @@ impl Compiler {
     /// been checked before (it keeps its function and signature).
     pub fn ide_recheck_body(&mut self, id: ProcId) -> Result<()> {
         let index = self.ide_index_mark(Some(Owner::Body(id)));
+        // Checking the body declares its constants again, as new entities: what the old ones
+        // recorded (a name in `p :: #procedure_of_call f(x)`) is not what a fresh check leaves.
+        let scopes: crate::fxhash::HashSet<ScopeId> =
+            self.ed.facts().map_or_else(Default::default, |facts| {
+                facts
+                    .scopes
+                    .of(Owner::Body(id))
+                    .map(|&(_, scope)| scope)
+                    .collect()
+            });
+        let mut declared: Vec<Owner> = Vec::new();
+
+        // The lambdas the body wrote are made again too, in the scopes of the new check: the
+        // old ones stay in the compiler's tables, their text replaced or read by nothing.
+        let lambdas: Vec<Span> = self
+            .pr
+            .anonymous_procs
+            .iter()
+            .filter(|((_, scope), _)| scopes.contains(scope))
+            .map(|(_, &lambda)| self.proc(lambda).span)
+            .collect();
+
+        for span in lambdas {
+            self.ide_forget_lambdas(span);
+        }
+
+        for scope in scopes {
+            for ids in self.scope_all_names(scope).values() {
+                declared.extend(
+                    ids.iter()
+                        .filter(|&&e| self.entity(e).scope == scope)
+                        .map(|&e| Owner::Entity(e)),
+                );
+            }
+        }
+
         let Some(ide) = self.ed.facts_mut() else {
             return Ok(());
         };
@@ -41,6 +77,10 @@ impl Compiler {
         }
 
         ide.retract(Owner::Body(id));
+
+        for owner in declared {
+            ide.retract(owner);
+        }
 
         // Checking the body makes the structs it declares again, as new structs: what the old
         // ones recorded of their fields is not what a fresh check leaves.

@@ -154,6 +154,11 @@ pub struct IdeFacts {
     /// The procedures of declarations an edit took out: they stay in the compiler's tables, and
     /// a rebase moves what they hold only as it moves what a replaced body made.
     pub(crate) gone: crate::fxhash::HashSet<ProcId>,
+    /// What the lambdas a body wrote used (instances, library bodies), and the errors they had,
+    /// when the body was checked again: the next `ide_drop_unused` takes the uses that nothing
+    /// else holds back with them, and the errors go to the caller as taken back.
+    pub(crate) forgotten_uses: Vec<ProcId>,
+    pub(crate) forgotten_errors: Vec<crate::diagnostics::Diagnostic>,
     pub(crate) polymorph_summaries: Option<Vec<super::IdePolymorph>>,
     /// Procedures whose body expanded a macro that returns from its caller.
     pub(crate) macro_returners: OwnedSet<ProcId>,

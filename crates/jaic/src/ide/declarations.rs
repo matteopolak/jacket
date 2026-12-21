@@ -1189,7 +1189,7 @@ impl Compiler {
 
     /// Takes back the procedures written inside the text that goes (those in its body, and the
     /// instances of them), which the compile keeps in its tables with the text gone.
-    fn ide_forget_procs_within(
+    pub(in crate::ide) fn ide_forget_procs_within(
         &mut self,
         span: Span,
         errors: &mut Vec<Diagnostic>,
@@ -1211,6 +1211,7 @@ impl Compiler {
                 errors.extend(facts.errors_of(Owner::Signature(p)));
                 used.extend(facts.selected_polymorphs.of(Owner::Body(p)));
                 used.extend(facts.needed_bodies.of(Owner::Body(p)));
+                facts.polymorph_summaries = None;
                 facts.gone.insert(p);
                 facts.retract(Owner::Body(p));
                 facts.retract(Owner::Signature(p));

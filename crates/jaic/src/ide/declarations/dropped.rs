@@ -4,8 +4,23 @@ use crate::diagnostics::Diagnostic;
 use crate::ide::Owner;
 use crate::sema::Compiler;
 use crate::sema::value::ProcId;
+use crate::source::Span;
 
 impl Compiler {
+    /// Takes back the procedures written inside `within` (the lambdas of a body that is checked
+    /// again or replaced): the compile keeps them in its tables, so their facts and the uses
+    /// they held are left for the next `ide_drop_unused`.
+    pub(in crate::ide) fn ide_forget_lambdas(&mut self, within: Span) {
+        let (mut errors, mut used) = (Vec::new(), Vec::new());
+
+        self.ide_forget_procs_within(within, &mut errors, &mut used);
+
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.forgotten_errors.append(&mut errors);
+            facts.forgotten_uses.append(&mut used);
+        }
+    }
+
     /// Takes back the instances among `used` that nothing uses now, and those only they used:
     /// their facts and errors go, and a procedure left with no instance is sketched, as a fresh
     /// check leaves one nothing calls. Returns the errors they had.
@@ -20,6 +35,12 @@ impl Compiler {
         let mut dropped: Vec<ProcId> = Vec::new();
         let mut origins: Vec<ProcId> = Vec::new();
         let mut work: Vec<ProcId> = used.to_vec();
+
+        if let Some(facts) = self.ed.facts_mut() {
+            work.append(&mut facts.forgotten_uses);
+            errors.append(&mut facts.forgotten_errors);
+        }
+
         let mut unused_library_body = false;
 
         while let Some(id) = work.pop() {

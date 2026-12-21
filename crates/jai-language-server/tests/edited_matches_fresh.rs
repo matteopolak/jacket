@@ -227,6 +227,35 @@ fn a_polymorph_parameter_has_the_facts_of_its_latest_instances_after_blank_lines
     ));
 }
 
+/// A constant written in a body (`p :: #procedure_of_call f(x)`) is declared again when the body
+/// is checked again: what the old one recorded does not stay beside the new one's.
+#[test]
+fn a_constant_of_a_body_has_the_facts_of_its_latest_check_after_blank_lines() {
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/auto-bake-params.jai"
+    ));
+}
+
+/// The lambdas a body wrote are made again with it: the old ones, and the instances only they
+/// used, take their facts with them.
+#[test]
+fn the_lambdas_of_a_replaced_body_are_made_again_after_blank_lines() {
+    assert_same(
+        "#import \"Basic\";
+
+main :: () {
+    f := (x: int) => x + 1;
+    a := f(1);
+    b := f(2);
+    print(\"%\\n\", a + b);
+}
+",
+    );
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/lambda-in-lambda-return-type.jai"
+    ));
+}
+
 /// What a request answers does not wait on the lints: a field of an instance of a polymorphic
 /// struct is described the same before and after the library bodies the lints lower are checked.
 #[test]

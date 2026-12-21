@@ -32,6 +32,8 @@ Facts are recorded by the unit of checking that is running (`Owner`). `Recorder:
 | `Directive(d)` | `ide_in_directive`: a conditional, `#insert` or `using` item of a scope as it expands, an unnamed import as it resolves, a top-level `#run` or `#assert` | what a check made once as the program loads read. An edit does not make these checks again: when it makes again a name one of them looked up (or the entity of a named import does), the program is checked (`DeclarationRefused::ReadByDirective`), as when it makes again a name the layout of the `Context` read |
 | `Audit` | `ide_check_all` | what the audit reaches outside any other frame |
 
+Checking a body again declares its constants and writes its lambdas again, as new entities and procedures. `Compiler::ide_recheck_body` takes back the facts of the old ones (`Owner::Entity` of the constants, the lambdas' bodies and signatures, marked `gone`) and the next `ide_drop_unused` takes back the instances only they used.
+
 A declaration that failed and is resolved again (the names it waited for arrived) takes back the error of the failed try (`Recorder::entity_retrying`), so what is left is what a fresh compile leaves.
 
 Every family keeps each owner's contribution apart, and `IdeFacts::retract(owner)` takes one owner's back so its unit can be checked again: `Compiler::ide_recheck_body` retracts a body and lowers it again, and the digest then equals a fresh compile's (`rechecking_a_body_restores_the_facts` checks every body of several examples). Readers go through accessors that fold the contributions, so they see what a merged map showed:
