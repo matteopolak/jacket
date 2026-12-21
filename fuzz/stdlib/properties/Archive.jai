@@ -147,10 +147,9 @@ fuzz_archive_round_trip :: (r: *Rng) {
 // drive letters, empty and `.` components, and repeats.
 EXTRACT_PARTS :: string.["a", "b", "a/b", "..", ".", "", "/", "\\", "c:", "a\\b", "x\0y", "dir", "dir/", "a/../b", "../a", "/etc", "a//b", "./a"];
 
-// What `extract` must accept: a file or folder whose name is relative, never climbs out and holds
-// no `\`, `:` or NUL, as the path it writes (`.` and empty components dropped).
-extract_oracle :: (item: Target.Archive_Item) -> string, bool {
-    if item.kind != .FILE && item.kind != .DIRECTORY return "", false;
+// The path `extract` writes an entry to, when its name is one it accepts: relative, never climbing
+// out, with no `\`, `:` or NUL (`.` and empty components dropped).
+extract_path :: (item: Target.Archive_Item) -> string, bool {
     if item.name.count == 0 || item.name[0] == #char "/" return "", false;
 
     parts: [..] string;
@@ -167,10 +166,26 @@ extract_oracle :: (item: Target.Archive_Item) -> string, bool {
     return join(..parts, "/",, temp), true;
 }
 
+// What `extract` must accept, after the files `earlier`: a file or folder with a safe name, a
+// symbolic link whose target stays inside the destination, or a hard link to an earlier file.
+// The targets generated here are `a`, and `../outside`, which stays inside only from a subfolder.
+extract_oracle :: (item: Target.Archive_Item, earlier: [] string) -> string, bool {
+    path, safe := extract_path(item);
+    if !safe return "", false;
+
+    if item.kind == .SYMLINK return path, item.link == "a" || contains(path, "/");
+
+    if item.kind == .HARDLINK {
+        for earlier if it == item.link return path, true;
+        return "", false;
+    }
+
+    return path, true;
+}
+
 Extract_Found :: struct {
     files: [..] string;
     directories: [..] string;
-    strays: int;
     symlinks: int;
 }
 
@@ -207,7 +222,7 @@ EXTRACT_JAIL :: "archive-extract-jail";
 EXTRACT_DEST :: "archive-extract-jail/dest";
 
 // Extraction of hostile names (climbs, absolute paths, separators, duplicates, links, a file used
-// as a folder) into a fresh folder: nothing is written outside it; when a name is refused nothing is
+// as a folder) into a fresh folder: nothing is written outside it, only link entries make links; when a name is refused nothing is
 // written at all (every entry is checked first); and what is written is exactly the safe entries,
 // with their payloads.
 fuzz_archive_extract :: (r: *Rng) {
@@ -265,18 +280,26 @@ fuzz_archive_extract :: (r: *Rng) {
     jail := extract_tree(EXTRACT_JAIL);
     dest := extract_tree(EXTRACT_DEST);
 
-    assert(jail.symlinks == 0, "extraction makes no links");
     assert(jail.files.count == dest.files.count && jail.directories.count == dest.directories.count + 1, "nothing is written outside the destination");
 
     // The paths `extract` must write, and whether any entry has to be refused.
     expected: [..] string;
     expected.allocator = temp;
+    files: [..] string;
+    files.allocator = temp;
+    links := 0;
     refused := false;
 
     for items {
-        path, safe := extract_oracle(it);
-        if !safe refused = true;
-        else if it.kind == .FILE array_add(*expected, path);
+        path, safe := extract_oracle(it, files);
+        if !safe {
+            refused = true;
+            continue;
+        }
+
+        if it.kind == .FILE array_add(*files, path);
+        if it.kind == .SYMLINK links += 1;
+        if it.kind != .DIRECTORY array_add(*expected, path);
     }
 
     if refused assert(result.kind != .NONE, "an unsafe entry is refused");
@@ -287,10 +310,11 @@ fuzz_archive_extract :: (r: *Rng) {
     }
 
     assert(result.kind == .NONE, "an archive of safe, distinct entries extracts");
-    assert(dest.files.count == expected.count, "every file entry is written once");
+    assert(dest.files.count == expected.count, "every file and link entry is written once");
+    assert(dest.symlinks == links && jail.symlinks == links, "only symbolic link entries make links, inside the destination");
 
     for items {
-        path, safe := extract_oracle(it);
+        path, safe := extract_path(it);
         if !safe || it.kind != .FILE continue;
 
         text, ok := read_entire_file(tprint("%/%", EXTRACT_DEST, path),, temp);
