@@ -43,6 +43,7 @@ The rules of the language, one page per topic. Each rule ends with numbered refe
 ## Expressions and operators
 
 - [Operators and expressions](expressions/operators.md): Operators, precedence and the conditional expression `ifx`.
+- [Operator precedence](expressions/precedence.md): Which binary operator takes its operands before which, for each pair that public code shows.
 - [Comparison and assignment](expressions/comparison.md): Comparison, equality and assignment operators.
 - [Bitwise operators and shifts](expressions/bit-operators.md): Bitwise operators, shifts and swizzling.
 - [Operator overloading](expressions/operator-overloading.md): Defining operators for your own types.

@@ -722,6 +722,15 @@ https://www.youtube.com/watch?v=Z0tsNFZLxSU
 Date: 2017-05-25
 Author: Jonathan Blow
 
+## jblow-2017-05-25-q-relative-pointers
+
+Q&A: Relative Pointers
+
+https://www.youtube.com/watch?v=GQj8fzxpdrk
+
+Date: 2017-05-25
+Author: Jonathan Blow
+
 ## jblow-2017-05-27-demo-switch-location
 
 Demo: Switch, For, Location
@@ -997,6 +1006,15 @@ Author: Jonathan Blow
 Compiler Debugging and Simplification (nov 27 b)
 
 https://www.youtube.com/watch?v=3XyeMB_FE6g
+
+Date: 2017-12-20
+Author: Jonathan Blow
+
+## jblow-2017-12-20-compiler-debugging-simplification-nov-27-c
+
+Compiler Debugging and Simplification (nov 27 c)
+
+https://www.youtube.com/watch?v=tIoiTbYGzA0
 
 Date: 2017-12-20
 Author: Jonathan Blow
@@ -1719,6 +1737,15 @@ Jonathan Blow on Solving Dependency Hell and Memory Management in Jai
 https://www.youtube.com/watch?v=ccV9aae8DIc
 
 Date: 2026-09-10
+Author: Jonathan Blow Clips
+
+## jblow-clips-2026-09-15-jonathan-blow-jai-release-plans-compile
+
+Jonathan Blow on Jai Release Plans and Compile-Time Code Rewriting
+
+https://www.youtube.com/watch?v=0nwZ2jdFrMg
+
+Date: 2026-09-15
 Author: Jonathan Blow Clips
 
 ## jblow-clips-2026-09-17-jonathan-blow-running-code-compile-time

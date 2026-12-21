@@ -18,6 +18,9 @@ reserved = [
 # Names that start with `#` in the pages but are not directives.
 not-directives = []
 
+# Operator-like names that pages write only to say the language does not have them.
+not-operators = ["++", "--"]
+
 [[group]]
 dir = "basics"
 title = "Basic concepts"
@@ -36,7 +39,7 @@ pages = ["structs", "struct-members", "struct-initialization", "struct-layout", 
 [[group]]
 dir = "expressions"
 title = "Expressions and operators"
-pages = ["operators", "comparison", "bit-operators", "operator-overloading", "or-operators"]
+pages = ["operators", "precedence", "comparison", "bit-operators", "operator-overloading", "or-operators"]
 
 [[group]]
 dir = "statements"
@@ -106,8 +109,9 @@ defer = "defer#Syntax"
 delete = "constructors#delete"
 using = "using#Statements"
 cast = "casts#Cast syntax"
-xx = "casts#Auto cast"
-inline = "inlining#Declaration"
+xx = "casts#Auto casts"
+inline = "inlining#Declaring inline procedures"
+no_inline = "inlining#Suppressing inlining"
 push_context = "context#Pushing a context"
 struct = "structs#Declaration"
 union = "unions#Declaration"
@@ -189,7 +193,7 @@ context = "context#The context keyword"
 "#scope_module" = "imports#Scope directives"
 "#scope_parent" = "scope-values#Scope directives"
 "#string" = "directives-insert#Here strings"
-"#symmetric" = "operators#Declaring and overloading operators"
+"#symmetric" = "operators#Operator overloading"
 "#system_library" = "foreign#Library directives"
 "#this" = "procedure-declarations#Header restrictions"
 "#type" = "procedure-declarations#Declaration syntax"
@@ -201,17 +205,30 @@ context = "context#The context keyword"
 # Operators, in groups, with where each is defined.
 [operators.Arithmetic]
 "+" = "operators#Arithmetic"
+"-" = "operators#Arithmetic"
+"*" = "operators#Arithmetic"
+"/" = "operators#Arithmetic"
+"%" = "operators#Arithmetic"
 
 [operators.Comparison]
-"==" = "comparison#Mixed-type comparison"
-"!=" = "comparison#Strings"
+"==" = "comparison#Form"
+"!=" = "comparison#Equality"
+"<" = "comparison#Comparison operators"
+">" = "comparison#Comparison operators"
+"<=" = "comparison#Comparison operators"
+">=" = "comparison#Comparison operators"
 
 [operators.Logical]
-"&&" = "operator-overloading#Evaluation"
-"||" = "static-if#Conditions"
-"!" = "operators#Boolean and logical operators"
+"&&" = "operators#Precedence and associativity"
+"||" = "operators#Precedence and associativity"
+"!" = "operators#Logical operators"
+"!!" = "casts#Casts to bool"
 
 [operators.Bitwise]
+"&" = "bit-operators#Bitwise operators"
+"|" = "bit-operators#Bitwise operators"
+"^" = "bit-operators#Bitwise operators"
+"~" = "bit-operators#Bitwise operators"
 "<<" = "bit-operators#Shift operators"
 ">>" = "bit-operators#Shift operators"
 "<<<" = "bit-operators#Rotate operators"
@@ -219,13 +236,14 @@ context = "context#The context keyword"
 
 [operators.Assignment]
 "=" = "declarations"
-"+=" = "comparison#Assignment operators"
+"+=" = "comparison#Compound assignment"
 "-=" = "for-expansion#Loop controls"
-"||=" = "operators#Boolean and logical operators"
-"<<=" = "comparison#Statement form"
+"*=" = "comparison#Compound assignment"
+">>=" = "bit-operators#Shift operators"
+"||=" = "operators#Logical operators"
 
 [operators."Pointers, members and subscripts"]
-".*" = "pointers#Dereferencing"
+".*" = "for-loops#Iterating by pointer"
 "." = "operators#Member access and subscripts"
 "[]" = "arrays#Subscripting"
 "[..]" = "arrays#Dynamically sized and unsized arrays"
@@ -234,6 +252,10 @@ context = "context#The context keyword"
 
 # Symbols that are not operators.
 [symbols]
+"[" = "directives#Syntax"
+"]" = "directives#Syntax"
+"*~" = "pointers#Declaration and storage"
+"%%" = "strings#Format strings and interpolation"
 "$" = "polymorphic-types"
 "$$" = "polymorphic-parameters#Compile-time parameters"
 "::" = "constants"
