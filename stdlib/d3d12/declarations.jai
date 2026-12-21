@@ -563,11 +563,11 @@ ID3D12Heap :: struct {
 
 ID3D12Heap_VTable :: struct #type_info_none {
     using vtable: ID3D12Pageable_VTable;
-    GetDesc: #type (this: *ID3D12Heap, __ret: *D3D12_HEAP_DESC) -> *D3D12_HEAP_DESC #cpp_method;
+    GetDesc: #type (this: *ID3D12Heap) -> D3D12_HEAP_DESC #cpp_method;
 }
 
-ID3D12Heap_GetDesc :: inline (this: *ID3D12Heap, __ret: *D3D12_HEAP_DESC) -> *D3D12_HEAP_DESC {
-    return this.vtable.GetDesc(this, __ret);
+ID3D12Heap_GetDesc :: inline (this: *ID3D12Heap) -> D3D12_HEAP_DESC {
+    return this.vtable.GetDesc(this);
 }
 
 IUnknown_QueryInterface :: inline (this: *ID3D12Heap, riid: *IID, ppvObject: **void) -> HRESULT {
@@ -595,7 +595,7 @@ ID3D12Resource_VTable :: struct #type_info_none {
     using vtable: ID3D12Pageable_VTable;
     Map: #type (this: *ID3D12Resource, sub_resource: u32, read_range: *D3D12_RANGE, data: **void) -> HRESULT #cpp_method;
     Unmap: #type (this: *ID3D12Resource, sub_resource: u32, written_range: *D3D12_RANGE) -> void #cpp_method;
-    GetDesc: #type (this: *ID3D12Resource, __ret: *D3D12_RESOURCE_DESC) -> *D3D12_RESOURCE_DESC #cpp_method;
+    GetDesc: #type (this: *ID3D12Resource) -> D3D12_RESOURCE_DESC #cpp_method;
     GetGPUVirtualAddress: #type (this: *ID3D12Resource) -> D3D12_GPU_VIRTUAL_ADDRESS #cpp_method;
     WriteToSubresource: #type (this: *ID3D12Resource, dst_sub_resource: u32, dst_box: *D3D12_BOX, src_data: *void, src_row_pitch: u32, src_slice_pitch: u32) -> HRESULT #cpp_method;
     ReadFromSubresource: #type (this: *ID3D12Resource, dst_data: *void, dst_row_pitch: u32, dst_slice_pitch: u32, src_sub_resource: u32, src_box: *D3D12_BOX) -> HRESULT #cpp_method;
@@ -610,8 +610,8 @@ ID3D12Resource_Unmap :: inline (this: *ID3D12Resource, sub_resource: u32, writte
     this.vtable.Unmap(this, sub_resource, written_range);
 }
 
-ID3D12Resource_GetDesc :: inline (this: *ID3D12Resource, __ret: *D3D12_RESOURCE_DESC) -> *D3D12_RESOURCE_DESC {
-    return this.vtable.GetDesc(this, __ret);
+ID3D12Resource_GetDesc :: inline (this: *ID3D12Resource) -> D3D12_RESOURCE_DESC {
+    return this.vtable.GetDesc(this);
 }
 
 ID3D12Resource_GetGPUVirtualAddress :: inline (this: *ID3D12Resource) -> D3D12_GPU_VIRTUAL_ADDRESS {
@@ -683,21 +683,21 @@ ID3D12DescriptorHeap :: struct {
 
 ID3D12DescriptorHeap_VTable :: struct #type_info_none {
     using vtable: ID3D12Pageable_VTable;
-    GetDesc: #type (this: *ID3D12DescriptorHeap, __ret: *D3D12_DESCRIPTOR_HEAP_DESC) -> *D3D12_DESCRIPTOR_HEAP_DESC #cpp_method;
-    GetCPUDescriptorHandleForHeapStart: #type (this: *ID3D12DescriptorHeap, __ret: *D3D12_CPU_DESCRIPTOR_HANDLE) -> *D3D12_CPU_DESCRIPTOR_HANDLE #cpp_method;
-    GetGPUDescriptorHandleForHeapStart: #type (this: *ID3D12DescriptorHeap, __ret: *D3D12_GPU_DESCRIPTOR_HANDLE) -> *D3D12_GPU_DESCRIPTOR_HANDLE #cpp_method;
+    GetDesc: #type (this: *ID3D12DescriptorHeap) -> D3D12_DESCRIPTOR_HEAP_DESC #cpp_method;
+    GetCPUDescriptorHandleForHeapStart: #type (this: *ID3D12DescriptorHeap) -> D3D12_CPU_DESCRIPTOR_HANDLE #cpp_method;
+    GetGPUDescriptorHandleForHeapStart: #type (this: *ID3D12DescriptorHeap) -> D3D12_GPU_DESCRIPTOR_HANDLE #cpp_method;
 }
 
-ID3D12DescriptorHeap_GetDesc :: inline (this: *ID3D12DescriptorHeap, __ret: *D3D12_DESCRIPTOR_HEAP_DESC) -> *D3D12_DESCRIPTOR_HEAP_DESC {
-    return this.vtable.GetDesc(this, __ret);
+ID3D12DescriptorHeap_GetDesc :: inline (this: *ID3D12DescriptorHeap) -> D3D12_DESCRIPTOR_HEAP_DESC {
+    return this.vtable.GetDesc(this);
 }
 
-ID3D12DescriptorHeap_GetCPUDescriptorHandleForHeapStart :: inline (this: *ID3D12DescriptorHeap, __ret: *D3D12_CPU_DESCRIPTOR_HANDLE) -> *D3D12_CPU_DESCRIPTOR_HANDLE {
-    return this.vtable.GetCPUDescriptorHandleForHeapStart(this, __ret);
+ID3D12DescriptorHeap_GetCPUDescriptorHandleForHeapStart :: inline (this: *ID3D12DescriptorHeap) -> D3D12_CPU_DESCRIPTOR_HANDLE {
+    return this.vtable.GetCPUDescriptorHandleForHeapStart(this);
 }
 
-ID3D12DescriptorHeap_GetGPUDescriptorHandleForHeapStart :: inline (this: *ID3D12DescriptorHeap, __ret: *D3D12_GPU_DESCRIPTOR_HANDLE) -> *D3D12_GPU_DESCRIPTOR_HANDLE {
-    return this.vtable.GetGPUDescriptorHandleForHeapStart(this, __ret);
+ID3D12DescriptorHeap_GetGPUDescriptorHandleForHeapStart :: inline (this: *ID3D12DescriptorHeap) -> D3D12_GPU_DESCRIPTOR_HANDLE {
+    return this.vtable.GetGPUDescriptorHandleForHeapStart(this);
 }
 
 IUnknown_QueryInterface :: inline (this: *ID3D12DescriptorHeap, riid: *IID, ppvObject: **void) -> HRESULT {
@@ -1173,11 +1173,11 @@ ID3D12ProtectedResourceSession :: struct {
 
 ID3D12ProtectedResourceSession_VTable :: struct #type_info_none {
     using vtable: ID3D12ProtectedSession_VTable;
-    GetDesc: #type (this: *ID3D12ProtectedResourceSession, __ret: *D3D12_PROTECTED_RESOURCE_SESSION_DESC) -> *D3D12_PROTECTED_RESOURCE_SESSION_DESC #cpp_method;
+    GetDesc: #type (this: *ID3D12ProtectedResourceSession) -> D3D12_PROTECTED_RESOURCE_SESSION_DESC #cpp_method;
 }
 
-ID3D12ProtectedResourceSession_GetDesc :: inline (this: *ID3D12ProtectedResourceSession, __ret: *D3D12_PROTECTED_RESOURCE_SESSION_DESC) -> *D3D12_PROTECTED_RESOURCE_SESSION_DESC {
-    return this.vtable.GetDesc(this, __ret);
+ID3D12ProtectedResourceSession_GetDesc :: inline (this: *ID3D12ProtectedResourceSession) -> D3D12_PROTECTED_RESOURCE_SESSION_DESC {
+    return this.vtable.GetDesc(this);
 }
 
 IUnknown_QueryInterface :: inline (this: *ID3D12ProtectedResourceSession, riid: *IID, ppvObject: **void) -> HRESULT {
@@ -1243,7 +1243,7 @@ ID3D12CommandQueue_VTable :: struct #type_info_none {
     Wait: #type (this: *ID3D12CommandQueue, fence: *ID3D12Fence, value: u64) -> HRESULT #cpp_method;
     GetTimestampFrequency: #type (this: *ID3D12CommandQueue, frequency: *u64) -> HRESULT #cpp_method;
     GetClockCalibration: #type (this: *ID3D12CommandQueue, gpu_timestamp: *u64, cpu_timestamp: *u64) -> HRESULT #cpp_method;
-    GetDesc: #type (this: *ID3D12CommandQueue, __ret: *D3D12_COMMAND_QUEUE_DESC) -> *D3D12_COMMAND_QUEUE_DESC #cpp_method;
+    GetDesc: #type (this: *ID3D12CommandQueue) -> D3D12_COMMAND_QUEUE_DESC #cpp_method;
 }
 
 ID3D12CommandQueue_UpdateTileMappings :: inline (this: *ID3D12CommandQueue, resource: *ID3D12Resource, region_count: u32, region_start_coordinates: *D3D12_TILED_RESOURCE_COORDINATE, region_sizes: *D3D12_TILE_REGION_SIZE, heap: *ID3D12Heap, range_count: u32, range_flags: *D3D12_TILE_RANGE_FLAGS, heap_range_offsets: *u32, range_tile_counts: *u32, flags: D3D12_TILE_MAPPING_FLAGS) -> void {
@@ -1286,8 +1286,8 @@ ID3D12CommandQueue_GetClockCalibration :: inline (this: *ID3D12CommandQueue, gpu
     return this.vtable.GetClockCalibration(this, gpu_timestamp, cpu_timestamp);
 }
 
-ID3D12CommandQueue_GetDesc :: inline (this: *ID3D12CommandQueue, __ret: *D3D12_COMMAND_QUEUE_DESC) -> *D3D12_COMMAND_QUEUE_DESC {
-    return this.vtable.GetDesc(this, __ret);
+ID3D12CommandQueue_GetDesc :: inline (this: *ID3D12CommandQueue) -> D3D12_COMMAND_QUEUE_DESC {
+    return this.vtable.GetDesc(this);
 }
 
 IUnknown_QueryInterface :: inline (this: *ID3D12CommandQueue, riid: *IID, ppvObject: **void) -> HRESULT {
@@ -1486,8 +1486,8 @@ ID3D12Device_VTable :: struct #type_info_none {
     CreateSampler: #type (this: *ID3D12Device, desc: *D3D12_SAMPLER_DESC, descriptor: D3D12_CPU_DESCRIPTOR_HANDLE) -> void #cpp_method;
     CopyDescriptors: #type (this: *ID3D12Device, dst_descriptor_range_count: u32, dst_descriptor_range_offsets: *D3D12_CPU_DESCRIPTOR_HANDLE, dst_descriptor_range_sizes: *u32, src_descriptor_range_count: u32, src_descriptor_range_offsets: *D3D12_CPU_DESCRIPTOR_HANDLE, src_descriptor_range_sizes: *u32, descriptor_heap_type: D3D12_DESCRIPTOR_HEAP_TYPE) -> void #cpp_method;
     CopyDescriptorsSimple: #type (this: *ID3D12Device, descriptor_count: u32, dst_descriptor_range_offset: D3D12_CPU_DESCRIPTOR_HANDLE, src_descriptor_range_offset: D3D12_CPU_DESCRIPTOR_HANDLE, descriptor_heap_type: D3D12_DESCRIPTOR_HEAP_TYPE) -> void #cpp_method;
-    GetResourceAllocationInfo: #type (this: *ID3D12Device, __ret: *D3D12_RESOURCE_ALLOCATION_INFO, visible_mask: u32, reource_desc_count: u32, resource_descs: *D3D12_RESOURCE_DESC) -> *D3D12_RESOURCE_ALLOCATION_INFO #cpp_method;
-    GetCustomHeapProperties: #type (this: *ID3D12Device, __ret: *D3D12_HEAP_PROPERTIES, node_mask: u32, heap_type: D3D12_HEAP_TYPE) -> *D3D12_HEAP_PROPERTIES #cpp_method;
+    GetResourceAllocationInfo: #type (this: *ID3D12Device, visible_mask: u32, reource_desc_count: u32, resource_descs: *D3D12_RESOURCE_DESC) -> D3D12_RESOURCE_ALLOCATION_INFO #cpp_method;
+    GetCustomHeapProperties: #type (this: *ID3D12Device, node_mask: u32, heap_type: D3D12_HEAP_TYPE) -> D3D12_HEAP_PROPERTIES #cpp_method;
     CreateCommittedResource: #type (this: *ID3D12Device, heap_properties: *D3D12_HEAP_PROPERTIES, heap_flags: D3D12_HEAP_FLAGS, desc: *D3D12_RESOURCE_DESC, initial_state: D3D12_RESOURCE_STATES, optimized_clear_value: *D3D12_CLEAR_VALUE, riid: *IID, resource: **void) -> HRESULT #cpp_method;
     CreateHeap: #type (this: *ID3D12Device, desc: *D3D12_HEAP_DESC, riid: *IID, heap: **void) -> HRESULT #cpp_method;
     CreatePlacedResource: #type (this: *ID3D12Device, heap: *ID3D12Heap, heap_offset: u64, desc: *D3D12_RESOURCE_DESC, initial_state: D3D12_RESOURCE_STATES, optimized_clear_value: *D3D12_CLEAR_VALUE, riid: *IID, resource: **void) -> HRESULT #cpp_method;
@@ -1504,7 +1504,7 @@ ID3D12Device_VTable :: struct #type_info_none {
     SetStablePowerState: #type (this: *ID3D12Device, enable: WINBOOL) -> HRESULT #cpp_method;
     CreateCommandSignature: #type (this: *ID3D12Device, desc: *D3D12_COMMAND_SIGNATURE_DESC, root_signature: *ID3D12RootSignature, riid: *IID, command_signature: **void) -> HRESULT #cpp_method;
     GetResourceTiling: #type (this: *ID3D12Device, resource: *ID3D12Resource, total_tile_count: *u32, packed_mip_info: *D3D12_PACKED_MIP_INFO, standard_tile_shape: *D3D12_TILE_SHAPE, sub_resource_tiling_count: *u32, first_sub_resource_tiling: u32, sub_resource_tilings: *D3D12_SUBRESOURCE_TILING) -> void #cpp_method;
-    GetAdapterLuid: #type (this: *ID3D12Device, __ret: *LUID) -> *LUID #cpp_method;
+    GetAdapterLuid: #type (this: *ID3D12Device) -> LUID #cpp_method;
 }
 
 ID3D12Device_GetNodeCount :: inline (this: *ID3D12Device) -> u32 {
@@ -1579,12 +1579,12 @@ ID3D12Device_CopyDescriptorsSimple :: inline (this: *ID3D12Device, descriptor_co
     this.vtable.CopyDescriptorsSimple(this, descriptor_count, dst_descriptor_range_offset, src_descriptor_range_offset, descriptor_heap_type);
 }
 
-ID3D12Device_GetResourceAllocationInfo :: inline (this: *ID3D12Device, __ret: *D3D12_RESOURCE_ALLOCATION_INFO, visible_mask: u32, reource_desc_count: u32, resource_descs: *D3D12_RESOURCE_DESC) -> *D3D12_RESOURCE_ALLOCATION_INFO {
-    return this.vtable.GetResourceAllocationInfo(this, __ret, visible_mask, reource_desc_count, resource_descs);
+ID3D12Device_GetResourceAllocationInfo :: inline (this: *ID3D12Device, visible_mask: u32, reource_desc_count: u32, resource_descs: *D3D12_RESOURCE_DESC) -> D3D12_RESOURCE_ALLOCATION_INFO {
+    return this.vtable.GetResourceAllocationInfo(this, visible_mask, reource_desc_count, resource_descs);
 }
 
-ID3D12Device_GetCustomHeapProperties :: inline (this: *ID3D12Device, __ret: *D3D12_HEAP_PROPERTIES, node_mask: u32, heap_type: D3D12_HEAP_TYPE) -> *D3D12_HEAP_PROPERTIES {
-    return this.vtable.GetCustomHeapProperties(this, __ret, node_mask, heap_type);
+ID3D12Device_GetCustomHeapProperties :: inline (this: *ID3D12Device, node_mask: u32, heap_type: D3D12_HEAP_TYPE) -> D3D12_HEAP_PROPERTIES {
+    return this.vtable.GetCustomHeapProperties(this, node_mask, heap_type);
 }
 
 ID3D12Device_CreateCommittedResource :: inline (this: *ID3D12Device, heap_properties: *D3D12_HEAP_PROPERTIES, heap_flags: D3D12_HEAP_FLAGS, desc: *D3D12_RESOURCE_DESC, initial_state: D3D12_RESOURCE_STATES, optimized_clear_value: *D3D12_CLEAR_VALUE, riid: *IID, resource: **void) -> HRESULT {
@@ -1651,8 +1651,8 @@ ID3D12Device_GetResourceTiling :: inline (this: *ID3D12Device, resource: *ID3D12
     this.vtable.GetResourceTiling(this, resource, total_tile_count, packed_mip_info, standard_tile_shape, sub_resource_tiling_count, first_sub_resource_tiling, sub_resource_tilings);
 }
 
-ID3D12Device_GetAdapterLuid :: inline (this: *ID3D12Device, __ret: *LUID) -> *LUID {
-    return this.vtable.GetAdapterLuid(this, __ret);
+ID3D12Device_GetAdapterLuid :: inline (this: *ID3D12Device) -> LUID {
+    return this.vtable.GetAdapterLuid(this);
 }
 
 IUnknown_QueryInterface :: inline (this: *ID3D12Device, riid: *IID, ppvObject: **void) -> HRESULT {
@@ -1938,7 +1938,7 @@ ID3D12Device4_VTable :: struct #type_info_none {
     CreateCommittedResource1: #type (this: *ID3D12Device4, heap_properties: *D3D12_HEAP_PROPERTIES, heap_flags: D3D12_HEAP_FLAGS, desc: *D3D12_RESOURCE_DESC, initial_resource_state: D3D12_RESOURCE_STATES, optimized_clear_value: *D3D12_CLEAR_VALUE, protected_session: *ID3D12ProtectedResourceSession, riid_resource: *IID, resource: **void) -> HRESULT #cpp_method;
     CreateHeap1: #type (this: *ID3D12Device4, desc: *D3D12_HEAP_DESC, protected_session: *ID3D12ProtectedResourceSession, riid: *IID, heap: **void) -> HRESULT #cpp_method;
     CreateReservedResource1: #type (this: *ID3D12Device4, desc: *D3D12_RESOURCE_DESC, initial_state: D3D12_RESOURCE_STATES, optimized_clear_value: *D3D12_CLEAR_VALUE, protected_session: *ID3D12ProtectedResourceSession, riid: *IID, resource: **void) -> HRESULT #cpp_method;
-    GetResourceAllocationInfo1: #type (this: *ID3D12Device4, __ret: *D3D12_RESOURCE_ALLOCATION_INFO, visible_mask: u32, resource_descs_count: u32, resource_descs: *D3D12_RESOURCE_DESC, resource_allocation_info1: *D3D12_RESOURCE_ALLOCATION_INFO1) -> *D3D12_RESOURCE_ALLOCATION_INFO #cpp_method;
+    GetResourceAllocationInfo1: #type (this: *ID3D12Device4, visible_mask: u32, resource_descs_count: u32, resource_descs: *D3D12_RESOURCE_DESC, resource_allocation_info1: *D3D12_RESOURCE_ALLOCATION_INFO1) -> D3D12_RESOURCE_ALLOCATION_INFO #cpp_method;
 }
 
 ID3D12Device4_CreateCommandList1 :: inline (this: *ID3D12Device4, node_mask: u32, type: D3D12_COMMAND_LIST_TYPE, flags: D3D12_COMMAND_LIST_FLAGS, riid: *IID, command_list: **void) -> HRESULT {
@@ -1961,8 +1961,8 @@ ID3D12Device4_CreateReservedResource1 :: inline (this: *ID3D12Device4, desc: *D3
     return this.vtable.CreateReservedResource1(this, desc, initial_state, optimized_clear_value, protected_session, riid, resource);
 }
 
-ID3D12Device4_GetResourceAllocationInfo1 :: inline (this: *ID3D12Device4, __ret: *D3D12_RESOURCE_ALLOCATION_INFO, visible_mask: u32, resource_descs_count: u32, resource_descs: *D3D12_RESOURCE_DESC, resource_allocation_info1: *D3D12_RESOURCE_ALLOCATION_INFO1) -> *D3D12_RESOURCE_ALLOCATION_INFO {
-    return this.vtable.GetResourceAllocationInfo1(this, __ret, visible_mask, resource_descs_count, resource_descs, resource_allocation_info1);
+ID3D12Device4_GetResourceAllocationInfo1 :: inline (this: *ID3D12Device4, visible_mask: u32, resource_descs_count: u32, resource_descs: *D3D12_RESOURCE_DESC, resource_allocation_info1: *D3D12_RESOURCE_ALLOCATION_INFO1) -> D3D12_RESOURCE_ALLOCATION_INFO {
+    return this.vtable.GetResourceAllocationInfo1(this, visible_mask, resource_descs_count, resource_descs, resource_allocation_info1);
 }
 
 IUnknown_QueryInterface :: inline (this: *ID3D12Device4, riid: *IID, ppvObject: **void) -> HRESULT {
@@ -2018,14 +2018,14 @@ ID3D12SwapChainAssistant :: struct {
 
 ID3D12SwapChainAssistant_VTable :: struct #type_info_none {
     using vtable: IUnknown_VTable;
-    GetLUID: #type (this: *ID3D12SwapChainAssistant, __ret: *LUID) -> *LUID #cpp_method;
+    GetLUID: #type (this: *ID3D12SwapChainAssistant) -> LUID #cpp_method;
     GetSwapChainObject: #type (this: *ID3D12SwapChainAssistant, riid: *IID, ppv: **void) -> HRESULT #cpp_method;
     GetCurrentResourceAndCommandQueue: #type (this: *ID3D12SwapChainAssistant, riid_resource: *IID, resource: **void, riid_queue: *IID, queue: **void) -> HRESULT #cpp_method;
     InsertImplicitSync: #type (this: *ID3D12SwapChainAssistant) -> HRESULT #cpp_method;
 }
 
-ID3D12SwapChainAssistant_GetLUID :: inline (this: *ID3D12SwapChainAssistant, __ret: *LUID) -> *LUID {
-    return this.vtable.GetLUID(this, __ret);
+ID3D12SwapChainAssistant_GetLUID :: inline (this: *ID3D12SwapChainAssistant) -> LUID {
+    return this.vtable.GetLUID(this);
 }
 
 ID3D12SwapChainAssistant_GetSwapChainObject :: inline (this: *ID3D12SwapChainAssistant, riid: *IID, ppv: **void) -> HRESULT {
@@ -2433,11 +2433,11 @@ ID3D12ProtectedResourceSession1 :: struct {
 
 ID3D12ProtectedResourceSession1_VTable :: struct #type_info_none {
     using vtable: ID3D12ProtectedResourceSession_VTable;
-    GetDesc1: #type (this: *ID3D12ProtectedResourceSession1, __ret: *D3D12_PROTECTED_RESOURCE_SESSION_DESC1) -> *D3D12_PROTECTED_RESOURCE_SESSION_DESC1 #cpp_method;
+    GetDesc1: #type (this: *ID3D12ProtectedResourceSession1) -> D3D12_PROTECTED_RESOURCE_SESSION_DESC1 #cpp_method;
 }
 
-ID3D12ProtectedResourceSession1_GetDesc1 :: inline (this: *ID3D12ProtectedResourceSession1, __ret: *D3D12_PROTECTED_RESOURCE_SESSION_DESC1) -> *D3D12_PROTECTED_RESOURCE_SESSION_DESC1 {
-    return this.vtable.GetDesc1(this, __ret);
+ID3D12ProtectedResourceSession1_GetDesc1 :: inline (this: *ID3D12ProtectedResourceSession1) -> D3D12_PROTECTED_RESOURCE_SESSION_DESC1 {
+    return this.vtable.GetDesc1(this);
 }
 
 IUnknown_QueryInterface :: inline (this: *ID3D12ProtectedResourceSession1, riid: *IID, ppvObject: **void) -> HRESULT {
@@ -2498,15 +2498,15 @@ ID3D12Device8 :: struct {
 
 ID3D12Device8_VTable :: struct #type_info_none {
     using vtable: ID3D12Device7_VTable;
-    GetResourceAllocationInfo2: #type (this: *ID3D12Device8, __ret: *D3D12_RESOURCE_ALLOCATION_INFO, visible_mask: u32, resource_descs_count: u32, resource_descs: *D3D12_RESOURCE_DESC1, resource_allocation_info1: *D3D12_RESOURCE_ALLOCATION_INFO1) -> *D3D12_RESOURCE_ALLOCATION_INFO #cpp_method;
+    GetResourceAllocationInfo2: #type (this: *ID3D12Device8, visible_mask: u32, resource_descs_count: u32, resource_descs: *D3D12_RESOURCE_DESC1, resource_allocation_info1: *D3D12_RESOURCE_ALLOCATION_INFO1) -> D3D12_RESOURCE_ALLOCATION_INFO #cpp_method;
     CreateCommittedResource2: #type (this: *ID3D12Device8, heap_properties: *D3D12_HEAP_PROPERTIES, heap_flags: D3D12_HEAP_FLAGS, desc: *D3D12_RESOURCE_DESC1, initial_resource_state: D3D12_RESOURCE_STATES, optimized_clear_value: *D3D12_CLEAR_VALUE, protected_session: *ID3D12ProtectedResourceSession, riid_resource: *IID, resource: **void) -> HRESULT #cpp_method;
     CreatePlacedResource1: #type (this: *ID3D12Device8, heap: *ID3D12Heap, heap_offset: u64, desc: *D3D12_RESOURCE_DESC1, initial_state: D3D12_RESOURCE_STATES, optimized_clear_value: *D3D12_CLEAR_VALUE, riid: *IID, resource: **void) -> HRESULT #cpp_method;
     CreateSamplerFeedbackUnorderedAccessView: #type (this: *ID3D12Device8, targeted_resource: *ID3D12Resource, feedback_resource: *ID3D12Resource, dst_descriptor: D3D12_CPU_DESCRIPTOR_HANDLE) -> void #cpp_method;
     GetCopyableFootprints1: #type (this: *ID3D12Device8, resource_desc: *D3D12_RESOURCE_DESC1, first_subresource: u32, subresources_count: u32, base_offset: u64, layouts: *D3D12_PLACED_SUBRESOURCE_FOOTPRINT, rows_count: *u32, row_size_in_bytes: *u64, total_bytes: *u64) -> void #cpp_method;
 }
 
-ID3D12Device8_GetResourceAllocationInfo2 :: inline (this: *ID3D12Device8, __ret: *D3D12_RESOURCE_ALLOCATION_INFO, visible_mask: u32, resource_descs_count: u32, resource_descs: *D3D12_RESOURCE_DESC1, resource_allocation_info1: *D3D12_RESOURCE_ALLOCATION_INFO1) -> *D3D12_RESOURCE_ALLOCATION_INFO {
-    return this.vtable.GetResourceAllocationInfo2(this, __ret, visible_mask, resource_descs_count, resource_descs, resource_allocation_info1);
+ID3D12Device8_GetResourceAllocationInfo2 :: inline (this: *ID3D12Device8, visible_mask: u32, resource_descs_count: u32, resource_descs: *D3D12_RESOURCE_DESC1, resource_allocation_info1: *D3D12_RESOURCE_ALLOCATION_INFO1) -> D3D12_RESOURCE_ALLOCATION_INFO {
+    return this.vtable.GetResourceAllocationInfo2(this, visible_mask, resource_descs_count, resource_descs, resource_allocation_info1);
 }
 
 ID3D12Device8_CreateCommittedResource2 :: inline (this: *ID3D12Device8, heap_properties: *D3D12_HEAP_PROPERTIES, heap_flags: D3D12_HEAP_FLAGS, desc: *D3D12_RESOURCE_DESC1, initial_resource_state: D3D12_RESOURCE_STATES, optimized_clear_value: *D3D12_CLEAR_VALUE, protected_session: *ID3D12ProtectedResourceSession, riid_resource: *IID, resource: **void) -> HRESULT {
@@ -2578,11 +2578,11 @@ ID3D12Resource2 :: struct {
 
 ID3D12Resource2_VTable :: struct #type_info_none {
     using vtable: ID3D12Resource1_VTable;
-    GetDesc1: #type (this: *ID3D12Resource2, __ret: *D3D12_RESOURCE_DESC1) -> *D3D12_RESOURCE_DESC1 #cpp_method;
+    GetDesc1: #type (this: *ID3D12Resource2) -> D3D12_RESOURCE_DESC1 #cpp_method;
 }
 
-ID3D12Resource2_GetDesc1 :: inline (this: *ID3D12Resource2, __ret: *D3D12_RESOURCE_DESC1) -> *D3D12_RESOURCE_DESC1 {
-    return this.vtable.GetDesc1(this, __ret);
+ID3D12Resource2_GetDesc1 :: inline (this: *ID3D12Resource2) -> D3D12_RESOURCE_DESC1 {
+    return this.vtable.GetDesc1(this);
 }
 
 IUnknown_QueryInterface :: inline (this: *ID3D12Resource2, riid: *IID, ppvObject: **void) -> HRESULT {
@@ -2741,7 +2741,7 @@ ID3D12ShaderCacheSession_VTable :: struct #type_info_none {
     FindValue: #type (this: *ID3D12ShaderCacheSession, key: *void, key_size: u32, value: *void, value_size: *u32) -> HRESULT #cpp_method;
     StoreValue: #type (this: *ID3D12ShaderCacheSession, key: *void, key_size: u32, value: *void, value_size: u32) -> HRESULT #cpp_method;
     SetDeleteOnDestroy: #type (this: *ID3D12ShaderCacheSession) -> void #cpp_method;
-    GetDesc: #type (this: *ID3D12ShaderCacheSession, __ret: *D3D12_SHADER_CACHE_SESSION_DESC) -> *D3D12_SHADER_CACHE_SESSION_DESC #cpp_method;
+    GetDesc: #type (this: *ID3D12ShaderCacheSession) -> D3D12_SHADER_CACHE_SESSION_DESC #cpp_method;
 }
 
 ID3D12ShaderCacheSession_FindValue :: inline (this: *ID3D12ShaderCacheSession, key: *void, key_size: u32, value: *void, value_size: *u32) -> HRESULT {
@@ -2756,8 +2756,8 @@ ID3D12ShaderCacheSession_SetDeleteOnDestroy :: inline (this: *ID3D12ShaderCacheS
     this.vtable.SetDeleteOnDestroy(this);
 }
 
-ID3D12ShaderCacheSession_GetDesc :: inline (this: *ID3D12ShaderCacheSession, __ret: *D3D12_SHADER_CACHE_SESSION_DESC) -> *D3D12_SHADER_CACHE_SESSION_DESC {
-    return this.vtable.GetDesc(this, __ret);
+ID3D12ShaderCacheSession_GetDesc :: inline (this: *ID3D12ShaderCacheSession) -> D3D12_SHADER_CACHE_SESSION_DESC {
+    return this.vtable.GetDesc(this);
 }
 
 IUnknown_QueryInterface :: inline (this: *ID3D12ShaderCacheSession, riid: *IID, ppvObject: **void) -> HRESULT {
@@ -3058,14 +3058,14 @@ ID3D12DeviceConfiguration :: struct {
 
 ID3D12DeviceConfiguration_VTable :: struct #type_info_none {
     using vtable: IUnknown_VTable;
-    GetDesc: #type (this: *ID3D12DeviceConfiguration, __ret: *D3D12_DEVICE_CONFIGURATION_DESC) -> *D3D12_DEVICE_CONFIGURATION_DESC #cpp_method;
+    GetDesc: #type (this: *ID3D12DeviceConfiguration) -> D3D12_DEVICE_CONFIGURATION_DESC #cpp_method;
     GetEnabledExperimentalFeatures: #type (this: *ID3D12DeviceConfiguration, guids: *GUID, num_guids: u32) -> HRESULT #cpp_method;
     SerializeVersionedRootSignature: #type (this: *ID3D12DeviceConfiguration, desc: *D3D12_VERSIONED_ROOT_SIGNATURE_DESC, result: **ID3DBlob, error: **ID3DBlob) -> HRESULT #cpp_method;
     CreateVersionedRootSignatureDeserializer: #type (this: *ID3D12DeviceConfiguration, blob: *void, size: SIZE_T, riid: *IID, deserializer: **void) -> HRESULT #cpp_method;
 }
 
-ID3D12DeviceConfiguration_GetDesc :: inline (this: *ID3D12DeviceConfiguration, __ret: *D3D12_DEVICE_CONFIGURATION_DESC) -> *D3D12_DEVICE_CONFIGURATION_DESC {
-    return this.vtable.GetDesc(this, __ret);
+ID3D12DeviceConfiguration_GetDesc :: inline (this: *ID3D12DeviceConfiguration) -> D3D12_DEVICE_CONFIGURATION_DESC {
+    return this.vtable.GetDesc(this);
 }
 
 ID3D12DeviceConfiguration_GetEnabledExperimentalFeatures :: inline (this: *ID3D12DeviceConfiguration, guids: *GUID, num_guids: u32) -> HRESULT {

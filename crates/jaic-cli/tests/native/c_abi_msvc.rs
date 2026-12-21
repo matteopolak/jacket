@@ -276,3 +276,55 @@ fn msvc_cpp_methods_take_the_result_pointer_after_this() {
         }
     }
 }
+
+/// A struct too large for a register also comes back through the pointer after `this`, ahead of the
+/// method's own arguments (a D3D12 `GetDesc` of 56 bytes; `GetResourceAllocationInfo` takes more).
+#[test]
+fn msvc_cpp_methods_put_a_large_result_pointer_before_their_arguments() {
+    let dir = TempDir::new("native-msvc-cpp-large-result");
+
+    std::fs::write(
+        dir.join("main.jai"),
+        "Desc :: struct { a: u64; b: u64; c: u64; d: u64; e: u64; f: u64; g: u32; }\n\
+         Heap :: struct { vtable: *Heap_Vtable; }\n\
+         Heap_Vtable :: struct { describe: #type (this: *Heap, node: u32) -> Desc #cpp_method; }\n\
+         describe :: (this: *Heap, node: u32) -> Desc #cpp_method { return .{ g = node }; }\n\
+         main :: () {\n    vtable := Heap_Vtable.{ describe };\n    heap := Heap.{ *vtable };\n    desc := heap.vtable.describe(*heap, 3);\n}\n",
+    )
+    .unwrap();
+
+    jaic!()
+        .args(["-backend", "llvm"])
+        .args([
+            "main.jai",
+            "-target",
+            "x86_64-pc-windows-msvc",
+            "-emit_ir",
+            "main.ll",
+            "-exe",
+            "main",
+        ])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let ir = read_ir_parts(&dir.join("main.ll"));
+    let definition = ir
+        .lines()
+        .find(|l| l.starts_with("define") && l.contains("@describe"))
+        .unwrap_or_else(|| panic!("no definition of describe\n{ir}"));
+    let call = ir
+        .lines()
+        .skip_while(|l| !(l.starts_with("define") && l.contains("@main.")))
+        .take_while(|l| *l != "}")
+        .find(|l| l.contains("call") && l.contains("(ptr %") && !l.contains('@'))
+        .unwrap_or_else(|| panic!("no call through the vtable\n{ir}"));
+
+    assert!(
+        definition.contains("(ptr %0, ptr sret([56 x i8]) %1, i32 %2)"),
+        "{definition}"
+    );
+    assert!(
+        call.contains("call void") && call.contains(", ptr sret([56 x i8]) "),
+        "{call}"
+    );
+}

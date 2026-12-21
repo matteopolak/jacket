@@ -197,6 +197,11 @@ WINDOWS = {'freetype', 'Vulkan', 'Curl', 'nvidia_aftermath', 'ImGui'}
 # C++ modules whose Windows library is built with MSVC, so its symbols carry the MSVC decoration.
 MSVC_CXX = {'ImGui'}
 
+# COM interfaces whose methods return structs. MinGW-w64 declares them with a trailing result pointer, a workaround
+# for its own ABI; Microsoft's takes the pointer after `this` for a method declared as returning the struct, so these
+# modules are read in the by-value form (by-value-aggregate-returns.h) and jaic passes the pointer.
+BY_VALUE_RETURNS = {'d3d12'}
+
 # `Windows` is one file per CPU, each parsed for that CPU's MinGW-w64 target: the thread context (`CONTEXT`) and its
 # constants are the CPU's own. `Windows` is loaded by the one for the target.
 WINDOWS_CPUS = {'x64': 'x86_64-w64-mingw32', 'arm64': 'aarch64-w64-mingw32'}
@@ -440,6 +445,11 @@ def msvc_arguments(arguments):
     MinGW-w64 headers still serve; they spell their attributes the GCC way, so the compiler says it is GCC."""
     return ['--target=x86_64-pc-windows-msvc' if a.startswith('--target=') else a for a in arguments] + [
         '-D__GNUC__=11', '-D__GNUC_MINOR__=1']
+
+
+def by_value_returns(arguments):
+    """`arguments` with the header that makes MinGW-w64 declare COM methods that return a struct by value."""
+    return [*arguments, '-include', str(Path(__file__).with_name('by-value-aggregate-returns.h'))]
 
 
 def com_identifiers(text, include):
@@ -885,7 +895,8 @@ def main():
                 folder, targets = TARGETS[module]
                 outputs = [(name, 'OS', arguments) for name, arguments in targets]
             if module in WINDOWS_ONLY:
-                outputs = [('declarations.jai', 'Operating_System_Tag.WINDOWS', windows)]
+                outputs = [('declarations.jai', 'Operating_System_Tag.WINDOWS',
+                            by_value_returns(windows) if module in BY_VALUE_RETURNS else windows)]
             if module == 'Windows':
                 outputs = [(f'declarations/windows-{cpu}.jai', 'Operating_System_Tag.WINDOWS', windows_arguments(triple))
                            for cpu, triple in WINDOWS_CPUS.items()]
