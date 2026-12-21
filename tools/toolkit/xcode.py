@@ -54,15 +54,16 @@ def sdk_version(sdk: str) -> str | None:
         return None
 
 
-def require_sdk(sdk: str, want: str) -> None:
-    """Exit unless `sdk` is the macOS SDK `want`, naming the pinned Xcode that ships it. Never falls back to another SDK."""
+def require_sdk(sdk: str, want: str, pin: str = "macos_sdk") -> None:
+    """Exit unless `sdk` is the SDK `want` (the `host.<pin>` of tools/bindings/sources.json), naming the pinned Xcode that ships it.
+    Never falls back to another SDK."""
     found = sdk_version(sdk)
     if found == want:
         return
     version = pinned()
     sys.exit(
-        f"the macOS bindings are generated from the SDK of Xcode {version} (macOS SDK {want}), but {sdk} is "
-        f"{'SDK ' + found if found else 'not a macOS SDK'}. Select it with "
+        f"the macOS bindings are generated from the SDK of Xcode {version} (`host.{pin}` {want}), but {sdk} is "
+        f"{'SDK ' + found if found else 'not a ' + ('macOS' if pin == 'macos_sdk' else 'iOS') + ' SDK'}. Select it with "
         f"`export DEVELOPER_DIR={developer_dir(version)}` (unset SDKROOT), or take the bindings from the "
         "`bindings-macos` CI job (docs/maintainers/tools/native-bindings.md)."
     )
@@ -103,12 +104,12 @@ def headers_digest(sdk) -> str:
     return digest.hexdigest()
 
 
-def require_sdk_hash(sdk, want: str) -> None:
+def require_sdk_hash(sdk, want: str, pin: str = "macos_sdk") -> None:
     """Exit unless the headers of `sdk` have the digest `want`, which pins the SDK's contents and not only its version."""
     found = headers_digest(sdk)
     if found != want:
         sys.exit(
-            f"the headers of {sdk} have the digest {found}, but `host.macos_sdk.headers_sha256` in "
+            f"the headers of {sdk} have the digest {found}, but `host.{pin}.headers_sha256` in "
             f"tools/bindings/sources.json pins {want}. The macOS bindings are generated from the SDK of Xcode "
             f"{pinned()}; take them from the `bindings-macos` CI job (docs/maintainers/tools/native-bindings.md)."
         )

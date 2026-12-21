@@ -64,13 +64,15 @@ def macos_target(cpu='arm64'):
     return f'--target={cpu}-apple-macos{MANIFEST.host("macos_sdk")["minimum_version"]}'
 
 
-def ios_target(cpu='arm64'):
-    """The clang target for iOS at the deployment minimum `host.ios_sdk` of the manifest pins.
+def ios_target(cpu='arm64', simulator=False):
+    """The clang target for iOS at the deployment minimum `host.ios_sdk` of the manifest pins, for the simulator when asked.
 
     >>> ios_target()
     '--target=arm64-apple-ios18.5'
+    >>> ios_target('x86_64', simulator=True)
+    '--target=x86_64-apple-ios18.5-simulator'
     """
-    return f'--target={cpu}-apple-ios{MANIFEST.host("ios_sdk")["minimum_version"]}'
+    return f'--target={cpu}-apple-ios{MANIFEST.host("ios_sdk")["minimum_version"]}' + ('-simulator' if simulator else '')
 
 
 # Each generated module and the sources its headers come from, named as in tools/bindings/sources.json. The
@@ -108,6 +110,7 @@ MODULES = {
     'Os_Log': [],
     'Foundation_Symbols': [],
     'POSIX_macos': [],
+    'POSIX_ios': [],
     'POSIX_linux': ['debian_sysroot'],
     'POSIX_android': ['android_ndk'],
     'Linux': ['debian_sysroot'],
@@ -146,7 +149,7 @@ SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
 # The POSIX declarations are written as parts (the `POSIX_PARTS` groups of generate.jai), each a module of its own below
 # `internal/bindings/posix`, per system: `<part>/declarations/<system>-<cpu>.jai` with the parts it names imported, and
 # `<part>/declarations/<system>.jai`, which loads the file of the target. `PARALLEL` generator runs go side by side.
-PARTED = {'POSIX_macos': 'macos', 'POSIX_linux': 'linux', 'POSIX_android': 'android', 'Windows': 'windows'}
+PARTED = {'POSIX_macos': 'macos', 'POSIX_ios': 'ios', 'POSIX_linux': 'linux', 'POSIX_android': 'android', 'Windows': 'windows'}
 PARTS_FOLDER = 'internal/bindings/posix'
 # `Windows` is written as parts too, below its own folder and imported under names of its own.
 PART_FOLDERS = {'Windows': ('internal/bindings/windows-api', 'Windows_Api')}
@@ -170,7 +173,7 @@ LAYOUT_MODULES = {'lz4', 'stb_vorbis', 'pl_mpeg', 'meshoptimizer', 'MojoShader',
 # needs are named here instead. SDL has no WebAssembly build.
 SDL_LINUX_DEFINES = ['-DSDL_config_h_', '-DHAVE_STDINT_H=1', '-DHAVE_STDLIB_H=1', '-DHAVE_STDIO_H=1', '-DHAVE_STRING_H=1']
 
-CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', *LAYOUT_MODULES}
+CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', *LAYOUT_MODULES}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -236,6 +239,8 @@ WINDOWS_CPUS = {'x64': 'x86_64-w64-mingw32', 'arm64': 'aarch64-w64-mingw32'}
 TARGETS = {
     'POSIX_macos': ('POSIX', [('declarations/macos-arm64.jai', [macos_target('arm64')]),
                               ('declarations/macos-x64.jai', [macos_target('x86_64')])]),
+    'POSIX_ios': ('POSIX', [('declarations/ios-arm64.jai', [ios_target('arm64')]),
+                            ('declarations/ios-x64.jai', [ios_target('x86_64', simulator=True)])]),
     'Cocoa': ('Objective_C/AppKit', [('symbols.jai', [macos_target()])]),
     'IOS_Symbols': ('Extensions/iOS_App', [('symbols.jai', [ios_target()])]),
     'Os_Log': ('internal/runtime/os-log', [('declarations.jai', [ios_target()])]),
@@ -281,10 +286,13 @@ ANDROID_CPUS = {
 ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL', 'Android_GLES': 'Android/GLES'}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
-HOST_SDK = {'macOS', 'POSIX_macos', 'Metal', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols', 'IOS_Symbols', 'Os_Log'}
+HOST_SDK = {'macOS', 'POSIX_macos', 'POSIX_ios', 'Metal', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols', 'IOS_Symbols', 'Os_Log'}
 
 # Modules read from the iPhoneOS SDK of the same Xcode instead (`xcrun --sdk iphoneos`), pinned by `host.ios_sdk`.
-IOS_SDK = {'IOS_Symbols', 'Os_Log'}
+IOS_SDK = {'IOS_Symbols', 'Os_Log', 'POSIX_ios'}
+
+# Modules that also read the iPhoneSimulator SDK, for the Intel simulator.
+IOS_SIMULATOR_SDK = {'POSIX_ios'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler'}
@@ -431,21 +439,27 @@ def ndk_sysroot(source, cpu, multiarch):
 
 # The SDK `--unpinned-sdk` names. Set only for a run that writes development output (see `macos_sdk`).
 UNPINNED_SDK = None
-UNPINNED_NOTE = '// Generated from an unpinned macOS SDK for local development: never commit this file.\n'
+UNPINNED_NOTE = '// Generated from an unpinned SDK for local development: never commit this file.\n'
 
 
 UNPINNED_IOS_SDK = None
+UNPINNED_IOS_SIMULATOR_SDK = None
 
 
-def ios_sdk():
-    """The folder of the iPhoneOS SDK of the pinned Xcode, checked as `macos_sdk` checks the macOS one. `--unpinned-ios-sdk`
-    is its development override."""
-    if UNPINNED_IOS_SDK:
-        return str(UNPINNED_IOS_SDK)
-    sdk = os.environ.get('IOS_SDKROOT') or subprocess.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'],
-                                                          capture_output=True, text=True, check=True).stdout.strip()
-    xcode.require_sdk(sdk, MANIFEST.host('ios_sdk')['minimum_version'])
-    xcode.require_sdk_hash(sdk, MANIFEST.host('ios_sdk')['headers_sha256'])
+def ios_sdk(simulator=False):
+    """The folder of the iPhoneOS SDK of the pinned Xcode (the iPhoneSimulator one for the simulator, which the Intel
+    simulator's headers come from), checked as `macos_sdk` checks the macOS one. `--unpinned-ios-sdk` is the development
+    override of the iPhoneOS one and `--unpinned-ios-simulator-sdk` of the other."""
+    override = UNPINNED_IOS_SIMULATOR_SDK if simulator else UNPINNED_IOS_SDK
+    if override:
+        return str(override)
+    pin = MANIFEST.host('ios_simulator_sdk' if simulator else 'ios_sdk')
+    sdk = os.environ.get('IOS_SIMULATOR_SDKROOT' if simulator else 'IOS_SDKROOT') or subprocess.run(
+        ['xcrun', '--sdk', 'iphonesimulator' if simulator else 'iphoneos', '--show-sdk-path'],
+        capture_output=True, text=True, check=True).stdout.strip()
+    key = 'ios_simulator_sdk' if simulator else 'ios_sdk'
+    xcode.require_sdk(sdk, pin['minimum_version'], key)
+    xcode.require_sdk_hash(sdk, pin['headers_sha256'], key)
     return sdk
 
 
@@ -463,8 +477,9 @@ def macos_sdk():
     return sdk
 
 
-def header_comment(sources):
-    """The lines after the generator's own at the start of a generated file: where its headers come from.
+def header_comment(sources, ios=False, simulator=False):
+    """The lines after the generator's own at the start of a generated file: where its headers come from. A module without
+    pinned sources reads the macOS SDK, or the iPhoneOS one when `ios` (and the iPhoneSimulator one beside it when `simulator`).
 
     >>> print(header_comment([{'repository': 'lz4/lz4', 'revision': 'v1.10.0'}]), end='')
     // From the headers of lz4/lz4 v1.10.0, pinned in tools/bindings/sources.json.
@@ -472,7 +487,19 @@ def header_comment(sources):
     >>> print(header_comment([{'source': 'repo', 'local': 'stdlib/internal/audio/native'}]), end='')
     // From the headers of this repository's stdlib/internal/audio/native, pinned in tools/bindings/sources.json.
     // Regenerate with tools/bindings/generator/generate.py; do not edit.
+    >>> print(header_comment([], ios=True, simulator=True), end='')
+    // From the headers of the iPhoneOS and iPhoneSimulator SDKs of the pinned Xcode, found with `xcrun --sdk iphoneos --show-sdk-path`.
+    // Regenerate with tools/bindings/generator/generate.py; do not edit.
+    >>> print(header_comment([], ios=True), end='')
+    // From the headers of the iPhoneOS SDK of the pinned Xcode, found with `xcrun --sdk iphoneos --show-sdk-path`.
+    // Regenerate with tools/bindings/generator/generate.py; do not edit.
     """
+    if not sources and ios and simulator:
+        return ('// From the headers of the iPhoneOS and iPhoneSimulator SDKs of the pinned Xcode, found with `xcrun --sdk iphoneos --show-sdk-path`.\n'
+                '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
+    if not sources and ios:
+        return ('// From the headers of the iPhoneOS SDK of the pinned Xcode, found with `xcrun --sdk iphoneos --show-sdk-path`.\n'
+                '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
     if not sources:
         return ('// From the headers of the macOS SDK of the pinned Xcode, found with `xcrun --show-sdk-path`.\n'
                 '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
@@ -738,7 +765,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             continue
         folder = aftermath_headers(source, aftermath, scratch) if 'archives' in source else fetch(source, CACHE / pin)
         folders.append(f'{pin}={folder}')
-    if module in HOST_SDK:
+    if module in HOST_SDK and not sdk:
         folders.append('sdk=' + (ios_sdk() if module in IOS_SDK else macos_sdk()))
     if module in MERGED or module in REPO_HEADERS:
         # The wrappers of the module's macros are a C file of the repository, read as a header.
@@ -760,7 +787,8 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         (CACHE / 'windows-metadata-types.txt').write_text(windows_metadata_types(
             MANIFEST.pin('win32metadata'), Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'), encoding='utf-8')
     header = scratch / (module + '.header')
-    header.write_text(header_comment(sources) + (UNPINNED_NOTE if (UNPINNED_IOS_SDK if module in IOS_SDK else UNPINNED_SDK) and module in HOST_SDK else ''), encoding='utf-8')
+    unpinned = (UNPINNED_IOS_SDK or UNPINNED_IOS_SIMULATOR_SDK) if module in IOS_SDK else UNPINNED_SDK
+    header.write_text(header_comment(sources, ios=module in IOS_SDK, simulator=module in IOS_SIMULATOR_SDK) + (UNPINNED_NOTE if unpinned and module in HOST_SDK else ''), encoding='utf-8')
     extra = ['--', *clang_arguments] if clang_arguments else []
     exe = str(driver(jaic, scratch, system))
     groups = subprocess.run([exe, '--groups', module], cwd=ROOT, env=stdlib_env(), capture_output=True, text=True,
@@ -924,6 +952,7 @@ def main():
     parser.add_argument('--check', action='store_true', help='exit 1 when a committed file differs')
     parser.add_argument('--unpinned-sdk', type=Path, help='a macOS SDK folder that is not the pinned one, to iterate on a Mac without the pinned Xcode; the output says so and cannot be checked or committed')
     parser.add_argument('--unpinned-ios-sdk', type=Path, help='the same for an iPhoneOS SDK folder that is not the pinned one')
+    parser.add_argument('--unpinned-ios-simulator-sdk', type=Path, help='the same for an iPhoneSimulator SDK folder, which the Intel simulator reads')
     parser.add_argument('--jaic', type=Path, help='jaic to run the generator with (default: the release build)')
     parser.add_argument('--formatter', type=Path, help="jaifmt to format with (default: the checkout's own)")
     args = parser.parse_args()
@@ -932,6 +961,11 @@ def main():
             sys.exit('--unpinned-ios-sdk output is for development only and cannot be checked against committed files')
         global UNPINNED_IOS_SDK
         UNPINNED_IOS_SDK = args.unpinned_ios_sdk.resolve()
+    if args.unpinned_ios_simulator_sdk:
+        if args.check:
+            sys.exit('--unpinned-ios-simulator-sdk output is for development only and cannot be checked against committed files')
+        global UNPINNED_IOS_SIMULATOR_SDK
+        UNPINNED_IOS_SIMULATOR_SDK = args.unpinned_ios_simulator_sdk.resolve()
     if args.unpinned_sdk:
         if args.check:
             sys.exit('--unpinned-sdk output is for development only and cannot be checked against committed files')
@@ -1026,6 +1060,10 @@ def main():
                 outputs = [('declarations/linux.jai', 'Operating_System_Tag.LINUX',
                             [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines])]
                 sysroots['declarations/linux.jai'] = root
+            if module == 'POSIX_ios':
+                # The device and the arm64 simulator share the iPhoneOS headers; the Intel simulator's come from the iPhoneSimulator SDK.
+                sysroots['declarations/ios-arm64.jai'] = ios_sdk()
+                sysroots['declarations/ios-x64.jai'] = ios_sdk(simulator=True)
             if module == 'POSIX_android':
                 folder = 'POSIX'
                 source = MANIFEST.pin('android_ndk')

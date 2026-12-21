@@ -11,6 +11,11 @@ random_bytes :: (out: [] u8) -> bool {
         }
 
         return true;
+    } else #if OS == .IOS {
+        // The iPhoneOS SDK declares no `getentropy`; `arc4random_buf` draws from the same system generator and cannot fail.
+        if out.count > 0 Posix_Stdlib.arc4random_buf(out.data, cast(C_Size) out.count);
+
+        return true;
     } else {
         offset := 0;
         while offset < out.count {
@@ -28,7 +33,11 @@ random_bytes :: (out: [] u8) -> bool {
 
 #if OS == .WINDOWS {
     Windows_Crypto :: #import "internal/bindings/windows-api/crypto";
-} else #if OS == .LINUX || OS == .MACOS || OS == .IOS {
+} else #if OS == .IOS {
+    Posix_Stdlib :: #import "internal/bindings/posix/stdlib";
+
+    #import "internal/libc";
+} else #if OS == .LINUX || OS == .MACOS {
     Posix_System :: #import "internal/bindings/posix/system";
 
     getentropy :: Posix_System.getentropy;

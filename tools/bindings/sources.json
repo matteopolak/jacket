@@ -1043,6 +1043,11 @@
       "headers_sha256": "7fe96eff046f5588cf74fc654cca2cbb0b0194c44a198c19f49614dcd3e2e064",
       "note": "The iPhoneOS SDK of the Xcode pinned in `.github/pins.json`, found with `xcrun --sdk iphoneos --show-sdk-path` and pinned as `macos_sdk` is. `IOS_Symbols` reads it, so only a Mac regenerates it; the `bindings-macos` CI job does so on the pinned Xcode. `minimum_version` is that SDK's version, and the headers are read for iOS at it."
     },
+    "ios_simulator_sdk": {
+      "minimum_version": "18.5",
+      "headers_sha256": "223594920d1e342786fcfa5f93626d6a6285fa0763bebbbe4ad97beb69e7f0b9",
+      "note": "The iPhoneSimulator SDK of the Xcode pinned in `.github/pins.json`, found with `xcrun --sdk iphonesimulator --show-sdk-path` and pinned as `ios_sdk` is. `POSIX_ios` reads it for the Intel simulator, whose headers the iPhoneOS SDK lacks."
+    },
     "macos_sdk": {
       "minimum_version": "15.5",
       "headers_sha256": "670424fe70f131d16ae74d217baa943b65dd8f9101849cd8c48f19b9c6c03b5e",

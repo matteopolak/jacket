@@ -31,7 +31,7 @@ python3 developer_checks/build_generator_platform.py
 
 The `macOS`, `Metal`, `POSIX` and SDL3 modules read the macOS SDK, so they come from one Xcode: the `xcode` version in `.github/pins.json`, which every macOS CI job selects (`DEVELOPER_DIR`, in `.github/actions/setup-unix`). The generator stops on any other SDK and names the Xcode to select, and on an SDK of the right version whose headers differ: `host.macos_sdk.headers_sha256` in `tools/bindings/sources.json` is the sha256 of the SDK's `usr/include` and framework `Headers` folders (`cd tools && python3 -m toolkit.xcode digest [SDK]` prints it), so the output depends on that SDK alone. Do not regenerate them on a Mac with another Xcode.
 
-To iterate on a Mac that lacks the pinned Xcode, `generate.py --unpinned-sdk <MacOSX.sdk folder>` reads that SDK instead. It marks each file it writes with a line saying so, refuses `--check`, and is for local development only: never commit its output. The pinned output comes from the CI job below.
+To iterate on a Mac that lacks the pinned Xcode, `generate.py --unpinned-sdk <MacOSX.sdk folder>` reads that SDK instead. It marks each file it writes with a line saying so, refuses `--check`, and is for local development only: never commit its output. `--unpinned-ios-sdk` and `--unpinned-ios-simulator-sdk` do the same for the iPhoneOS and iPhoneSimulator SDKs. The pinned output comes from the CI job below.
 
 To regenerate, run the `bindings-macos` job by hand (`gh workflow run ci.yml --ref BRANCH -f jobs=bindings-macos -f bindings_patch=true`), download its `macos-bindings` artifact and apply it with `git apply macos-bindings.patch`. The job pushes nothing; commit the result yourself.
 
@@ -96,6 +96,7 @@ A module read for several CPUs, or for Windows and for the host, is written once
 | `Windows` parts | x64, arm64 | `<part>/declarations/windows.jai`, `#if CPU` blocks |
 | `Vulkan` | Windows, the six Linux CPUs, other systems | `declarations.jai` and `declarations-prototypes.jai`, `#if OS` and `#if CPU` blocks |
 | `POSIX_macos` parts (`mach` and the rest) | arm64, x64 | `<part>/declarations/macos.jai`, `#if CPU` blocks |
+| `POSIX_ios` parts | arm64 (device and simulator), x64 (Intel simulator) | `<part>/declarations/ios.jai`, `#if CPU` blocks |
 | `Curl` on Linux | x64, arm64, x86, arm, powerpc64, s390x | `declarations/linux.jai`, `#if CPU` and `#if ARCHITECTURE` blocks |
 | `freetype` on Linux | the same six CPUs | `declarations/linux.jai`, `#if CPU` and `#if ARCHITECTURE` blocks |
 | `freetype` on WebAssembly | wasm32, wasm64 | `declarations/wasm.jai`, `#if ARCHITECTURE` blocks |
@@ -128,6 +129,7 @@ The macOS SDK modules are:
 | `Cocoa` | `NSApp`, `NSApplicationLoad`, `NSApplicationMain`, `NSPasteboardTypeFileURL`, `NSDefaultRunLoopMode` and `CGWindowLevelForKey` | `Objective_C/AppKit/symbols.jai`, loaded into the scope of the hand-written classes the symbols are typed with |
 | `Foundation_Symbols` | `NSUserName`, `NSFullUserName`, `NSHomeDirectory` and `NSHomeDirectoryForUser` | `Objective_C/symbols.jai` |
 | `POSIX_macos` | the POSIX parts (see below), with `_NSGetEnviron`, `_NSGetExecutablePath`, the Mach semaphores and `mach_task_self_` | `internal/bindings/posix/<part>/declarations/macos.jai` |
+| `POSIX_ios` | the POSIX parts, read from the iPhoneOS SDK for arm64 and from the iPhoneSimulator SDK (`host.ios_simulator_sdk`) for the Intel simulator; the SDK has no `libproc.h`, `sys/random.h` and a few other kernel headers, so those declarations are macOS's alone | `internal/bindings/posix/<part>/declarations/ios.jai` |
 | `IOS_Symbols` | `UIApplicationMain`, read from the iPhoneOS SDK of the same Xcode (`host.ios_sdk`) | `Extensions/iOS_App/symbols.jai`, loaded into that module's scope |
 | `Os_Log` | `os_log_create` and `_os_log_impl` of `os/log.h`, read from the iPhoneOS SDK | `internal/runtime/os-log/declarations.jai` |
 | `Portable_Watch` | `stdlib/internal/watching/native/watch.h`, the FSEvents watcher of `File_Watcher` | `internal/bindings/portable-watch/declarations.jai` |

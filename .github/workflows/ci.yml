@@ -367,6 +367,7 @@ jobs:
         run: |
           cd tools && python3 -m toolkit.xcode digest
           python3 -m toolkit.xcode digest "$(xcrun --sdk iphoneos --show-sdk-path)"
+          python3 -m toolkit.xcode digest "$(xcrun --sdk iphonesimulator --show-sdk-path)"
       - name: Build the native helper libraries
         run: bash tools/native_libs/ci_native_deps.sh developer
       - name: Generated bindings are current
