@@ -695,7 +695,7 @@ fn minimise(
     message: &str,
 ) -> Option<Vec<Action>> {
     let started = std::time::Instant::now();
-    let budget = std::time::Duration::from_secs(120);
+    let budget = std::time::Duration::from_secs(900);
     // The shorter script has to differ in the same kind of answer: one that differs elsewhere
     // is another bug, and would replace the one that was found.
     let kind = difference_kind(message);
