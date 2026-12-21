@@ -268,11 +268,21 @@ impl Session {
         let mut lints = self.carried(uri);
 
         if let Some(fresh) = self.meaning_lints(uri) {
+            let doc = self.document(uri).ok();
+            // The name a stale suppression names is the text it covers.
+            let stale_jailint_name = |l: &Lint| {
+                doc.as_ref().is_some_and(|doc| {
+                    doc.text
+                        .get(l.start..l.end)
+                        .is_some_and(names_a_rule_jailint_owns)
+                })
+            };
+
             // A stale name of a rule `jailint` owns can only be judged with that rule's
             // findings, which the lint pass makes: the last one stands until then.
             lints.retain(|l| {
                 !jaic::meaning::rules::RULES.iter().any(|r| r.name == l.rule)
-                    || (l.rule == "unused_suppression" && stale_name_of_a_jailint_rule(&l.message))
+                    || (l.rule == "unused_suppression" && stale_jailint_name(l))
             });
             lints.extend(fresh);
 
@@ -503,10 +513,8 @@ fn known<T>(answer: Result<Option<T>, Unchecked>) -> Option<Option<T>> {
     answer.ok()
 }
 
-/// `message` is `unused_suppression`'s finding for a name that is a rule `jailint` owns, a
-/// category or `all`: only a pass over every rule can judge those.
-fn stale_name_of_a_jailint_rule(message: &str) -> bool {
-    let name = message.split('`').nth(1).unwrap_or_default();
-
+/// `name`, the text a stale suppression covers, is a rule `jailint` owns, a category or `all`:
+/// only a pass over every rule can judge those.
+fn names_a_rule_jailint_owns(name: &str) -> bool {
     jaic::lints::resolve(name).is_none_or(|rule| rule.owner != jaic::lints::Owner::Jaic)
 }

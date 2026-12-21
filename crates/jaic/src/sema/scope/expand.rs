@@ -126,7 +126,7 @@ impl Compiler {
 
         if !ran
             && in_progress
-            && e.message.starts_with("circular dependency while resolving")
+            && e.code == Code::CircularDependency
             && self
                 .ns
                 .entities
@@ -578,6 +578,7 @@ impl Compiler {
             };
             let mut error = blocked.clone();
 
+            error.code = Code::CircularDependency;
             error.message = format!(
                 "circular dependency while resolving `{name}`: it is declared under an `#if` whose condition needs a constant that is still being computed ({})",
                 blocked.message

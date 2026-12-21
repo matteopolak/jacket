@@ -86,7 +86,7 @@ impl Interp {
     pub fn call(&mut self, program: &Program, func: FuncId, args: &[u64]) -> Res<Vec<u64>> {
         if self.closed {
             self.refused_calls += 1;
-            return self.trap(CLOSED);
+            return self.trap_of(TrapKind::Closed, CLOSED);
         }
 
         // Runtime startup loads linked requirements even when the program never

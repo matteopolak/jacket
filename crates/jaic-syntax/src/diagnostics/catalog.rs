@@ -490,6 +490,8 @@ catalog! {
             "<what> `<shown>` has no member `<name>`",
             explain = "The type has no field, constant or procedure with that name. The message suggests the closest member when there is one. Members brought in with `using` count.",
             example = "S :: struct { gamma: int; }\nmain :: () { s: S; s.gama = 1; }";
+        CompileClosed = "compile-closed", Error,
+            "compile-time code that was called after its compile was over";
         RuntimeTrap = "runtime-trap", Error,
             "<prefix>: <message>";
         UsingFilterInvalid = "using-filter-invalid", Error,

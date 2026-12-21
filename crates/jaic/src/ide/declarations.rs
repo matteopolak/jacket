@@ -579,9 +579,11 @@ impl Compiler {
         out.spans.extend(gone_spans);
         // A failure remembered from a check that ran after the compile closed is the same thing:
         // it is what code that has to run reads like.
-        let closed = crate::interp::CLOSED;
 
-        if out.errors.iter().any(|e| e.message.contains(closed))
+        if out
+            .errors
+            .iter()
+            .any(|e| e.code == crate::diagnostics::Code::CompileClosed)
             || self.ct.interp.refused_calls() != refused_before
             || self
                 .ed

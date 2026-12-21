@@ -127,6 +127,8 @@ pub enum TrapKind {
     /// Compile-time code called `compile_time_unknown`: its result cannot be known here (a
     /// compile-time service was pending or unavailable).
     Unknown,
+    /// A call after the compile was over (`Interp::close`): compile-time code no longer runs.
+    Closed,
     /// Not a failure: the program called `exit` where the sandbox ends it itself instead of
     /// the process. Carries the exit code.
     Exit(i32),

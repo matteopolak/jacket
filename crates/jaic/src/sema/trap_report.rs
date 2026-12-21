@@ -229,7 +229,12 @@ impl Compiler {
             return d;
         }
 
-        let mut d = Diagnostic::new(Code::RuntimeTrap, span, format!("{prefix}: {message}"));
+        let code = if trap.kind == Some(TrapKind::Closed) {
+            Code::CompileClosed
+        } else {
+            Code::RuntimeTrap
+        };
+        let mut d = Diagnostic::new(code, span, format!("{prefix}: {message}"));
 
         if let Some(condition) = condition.filter(|_| !bare_assertion) {
             d = d.with_label(format!("`{condition}` is false"));
@@ -529,6 +534,7 @@ fn help_for(kind: TrapKind) -> Option<String> {
         TrapKind::BareAssertion
         | TrapKind::Unavailable
         | TrapKind::Unknown
+        | TrapKind::Closed
         | TrapKind::BudgetExhausted
         | TrapKind::Stopped
         | TrapKind::Suspended
@@ -716,5 +722,52 @@ impl SourceState {
         .max(1);
 
         Span::new(FileId(file), start, start + len)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::interp::Trap;
+    use crate::sema::{Compiler, Options, ProgramSource, VirtualFs};
+
+    fn compiler() -> Compiler {
+        let mut options = Options::host();
+
+        options.runtime_support = false;
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+
+        compiler
+            .compile_sources(&[ProgramSource::String("main :: () {}\n".into())])
+            .expect("a program that checks");
+        compiler
+    }
+
+    #[test]
+    fn a_call_after_the_compile_closed_is_a_closed_compile() {
+        let mut compiler = compiler();
+
+        compiler.ct.interp.release_code();
+
+        let program = &compiler.out.program;
+        let trap = compiler
+            .ct
+            .interp
+            .call(program, crate::ir::FuncId(0), &[])
+            .expect_err("a closed interpreter runs nothing");
+        let d = compiler.trap_diagnostic(&trap, "error during compile-time execution", None);
+
+        assert_eq!(trap.kind, Some(TrapKind::Closed));
+        assert_eq!(d.code, Code::CompileClosed);
+    }
+
+    #[test]
+    fn any_other_trap_is_a_runtime_trap() {
+        let compiler = compiler();
+        let d = compiler.trap_diagnostic(&Trap::new("boom"), "runtime error", None);
+
+        assert_eq!(d.code, Code::RuntimeTrap);
     }
 }

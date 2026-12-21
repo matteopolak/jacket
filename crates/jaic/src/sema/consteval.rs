@@ -254,7 +254,7 @@ impl Compiler {
             && !probe
             && self.ct.executions != started
             && e.code != Code::Untrusted
-            && !e.message.contains(crate::interp::CLOSED)
+            && e.code != Code::CompileClosed
         {
             self.ide_note_run_failed();
         }
