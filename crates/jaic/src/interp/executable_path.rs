@@ -145,6 +145,23 @@ impl Interp {
         Ok(())
     }
 
+    /// The UTF-16 text at `address` up to its terminator.
+    pub(super) fn wide_string(&self, address: u64) -> Res<String> {
+        let mut units = Vec::new();
+
+        loop {
+            let unit = self.load(Ty::I16, address + 2 * units.len() as u64)? as u16;
+
+            if unit == 0 {
+                break;
+            }
+
+            units.push(unit);
+        }
+
+        Ok(String::from_utf16_lossy(&units))
+    }
+
     pub(super) fn c_string(&self, address: u64) -> Res<String> {
         let mut bytes = Vec::new();
 

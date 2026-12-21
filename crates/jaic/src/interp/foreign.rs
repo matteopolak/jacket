@@ -424,6 +424,72 @@ impl Interp {
 
                 Ok(result)
             }
+            // A Windows program is started by `CreateProcess` and waited for on the handle it
+            // returns, which names it in the ledger.
+            "CreateProcessW" | "CreateProcessA" => {
+                let wide = symbol == "CreateProcessW";
+                let text = |interp: &Self, address: u64| {
+                    if address == 0 {
+                        String::new()
+                    } else if wide {
+                        interp.wide_string(address).unwrap_or_default()
+                    } else {
+                        interp.c_string(address).unwrap_or_default()
+                    }
+                };
+                let application = text(self, args.first().copied().unwrap_or(0));
+                let command_line = text(self, args.get(1).copied().unwrap_or(0));
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+
+                // `PROCESS_INFORMATION` starts with the process handle.
+                if result.first().is_some_and(|&started| started as u32 != 0)
+                    && let Ok(handle) = self.load(ir::Ty::I64, args.get(9).copied().unwrap_or(0))
+                {
+                    let program = if application.is_empty() {
+                        crate::progress::programs::command_line_program(&command_line)
+                    } else {
+                        &application
+                    };
+
+                    crate::progress::programs::started(handle as i64, program);
+                }
+
+                Ok(result)
+            }
+            "WaitForSingleObject" => {
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+
+                // 0 is `WAIT_OBJECT_0`: the process ended.
+                if result.first().is_some_and(|&status| status as u32 == 0) {
+                    crate::progress::programs::collected(args.first().copied().unwrap_or(0) as i64);
+                }
+
+                Ok(result)
+            }
+            "WaitForMultipleObjects" => {
+                let count = args.first().copied().unwrap_or(0) as u32;
+                let handles = args.get(1).copied().unwrap_or(0);
+                let wait_all = args.get(2).is_some_and(|&all| all as u32 != 0);
+                let result = self.call_foreign_untimed(program, id, args, sig)?;
+                let handle = |index: u32| self.load(ir::Ty::I64, handles + u64::from(index) * 8);
+
+                if let Some(&status) = result.first()
+                    && (status as u32) < count
+                {
+                    // The index of the handle that ended, or every handle when all were waited for.
+                    for index in if wait_all {
+                        0..count
+                    } else {
+                        status as u32..status as u32 + 1
+                    } {
+                        if let Ok(handle) = handle(index) {
+                            crate::progress::programs::collected(handle as i64);
+                        }
+                    }
+                }
+
+                Ok(result)
+            }
             "system" => {
                 let command = self
                     .c_string(args.first().copied().unwrap_or(0))

@@ -46,12 +46,38 @@ pub fn timing() -> bool {
     live()
 }
 
-/// A program was started as process `pid`. `path` is what it was started as.
+/// A program was started as process `pid` (on Windows, the handle it is waited for by). `path` is
+/// what it was started as. A process still listed under that number was never collected, and the
+/// number has been reused.
 pub fn started(pid: i64, path: &str) {
     if live() {
-        ledger()
+        let mut ledger = ledger();
+
+        ledger.running.retain(|(known, ..)| *known != pid);
+        ledger
             .running
             .push((pid, program_name(path), Instant::now()));
+    }
+}
+
+/// The program a Windows command line starts: its first word, or the text in its first pair of
+/// quotes.
+///
+/// ```
+/// use jaic::progress::programs::command_line_program;
+///
+/// assert_eq!(command_line_program("cmd.exe /c exit"), "cmd.exe");
+/// assert_eq!(
+///     command_line_program("\"C:\\Program Files\\tool.exe\" -v"),
+///     "C:\\Program Files\\tool.exe"
+/// );
+/// ```
+pub fn command_line_program(line: &str) -> &str {
+    let line = line.trim_start();
+
+    match line.strip_prefix('"') {
+        Some(quoted) => quoted.split('"').next().unwrap_or(quoted),
+        None => line.split_whitespace().next().unwrap_or(line),
     }
 }
 

@@ -401,22 +401,33 @@ fn the_verdict_names_the_optimization_of_a_workspace_linked_by_the_build_file() 
 /// A build program that creates a workspace and runs a program: the summary has a `programs run`
 /// row naming the program (and how many others ran) in the build program's group, beside its
 /// `compile` and `run`, so the wait is not left in a residual.
-#[cfg(unix)]
 #[test]
 fn programs_a_build_script_runs_are_named_in_the_summary() {
     let dir = TempDir::new("build-status-programs");
+    // A program that takes a moment, which the row names, and one that ends at once.
+    let (slow, quick, name) = if cfg!(windows) {
+        (
+            "\"ping.exe\", \"-n\", \"2\", \"127.0.0.1\"",
+            "\"cmd.exe\", \"/c\", \"exit\", \"0\"",
+            "ping (",
+        )
+    } else {
+        ("\"/bin/sleep\", \"0.4\"", "\"/usr/bin/true\"", "sleep (")
+    };
 
     std::fs::write(
         dir.join("build.jai"),
-        "#import \"Compiler\";\n#import \"Process\";\n\
-         build :: () {\n\
-         \x20   set_build_options_dc(.{ do_output = false });\n\
-         \x20   run_command(\"/bin/sleep\", \"0.4\");\n\
-         \x20   run_command(\"/usr/bin/true\");\n\
-         \x20   w := compiler_create_workspace(\"program\");\n\
-         \x20   add_build_file(\"main.jai\", w);\n\
-         }\n\
-         #run build();\n",
+        format!(
+            "#import \"Compiler\";\n#import \"Process\";\n\
+             build :: () {{\n\
+             \x20   set_build_options_dc(.{{ do_output = false }});\n\
+             \x20   run_command({slow});\n\
+             \x20   run_command({quick});\n\
+             \x20   w := compiler_create_workspace(\"program\");\n\
+             \x20   add_build_file(\"main.jai\", w);\n\
+             }}\n\
+             #run build();\n"
+        ),
     )
     .unwrap();
     std::fs::write(dir.join("main.jai"), "main :: () {}\n").unwrap();
@@ -436,7 +447,7 @@ fn programs_a_build_script_runs_are_named_in_the_summary() {
     let programs = row("programs run").unwrap_or_else(|| panic!("no programs row in {text}"));
 
     assert!(output.status.success(), "{text}");
-    assert!(programs.contains("sleep ("), "{programs}\n{text}");
+    assert!(programs.contains(name), "{programs}\n{text}");
     assert!(programs.ends_with("1 more"), "{programs}\n{text}");
     // The build program is a group named for its file, with its compile, run and programs.
     assert!(
