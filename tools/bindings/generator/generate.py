@@ -114,10 +114,14 @@ MODULES = {
     'Raylib': ['raylib'],
     'SDL3': ['sdl3'],
     'WebGPU': ['webgpu_headers'],
+    # Our own C libraries: the header beside the source (a library of sources.json, not a source).
+    'Audio_Output': ['jai_audio_output'],
+    'Callback_Context': ['binding_callback_context'],
 }
 
 # Modules written below another folder of the stdlib than their own name.
-FOLDERS = {'Raylib': 'Extensions/Raylib', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU'}
+FOLDERS = {'Raylib': 'Extensions/Raylib', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU',
+           'Audio_Output': 'internal/bindings/audio-output', 'Callback_Context': 'internal/bindings/callback-context'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
 SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
@@ -395,10 +399,20 @@ def macos_sdk():
 
 
 def header_comment(sources):
+    """The lines after the generator's own at the start of a generated file: where its headers come from.
+
+    >>> print(header_comment([{'repository': 'lz4/lz4', 'revision': 'v1.10.0'}]), end='')
+    // From the headers of lz4/lz4 v1.10.0, pinned in tools/bindings/sources.json.
+    // Regenerate with tools/bindings/generator/generate.py; do not edit.
+    >>> print(header_comment([{'source': 'repo', 'local': 'stdlib/internal/audio/native'}]), end='')
+    // From the headers of this repository's stdlib/internal/audio/native, pinned in tools/bindings/sources.json.
+    // Regenerate with tools/bindings/generator/generate.py; do not edit.
+    """
     if not sources:
         return ('// From the headers of the macOS SDK of the pinned Xcode, found with `xcrun --show-sdk-path`.\n'
                 '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
-    names = ', '.join(f'{source["repository"]} {source["revision"]}' for source in sources)
+    names = ', '.join(f"this repository's {source['local']}" if source.get('source') == 'repo'
+                      else f'{source["repository"]} {source["revision"]}' for source in sources)
     return (f'// From the headers of {names}, pinned in {SOURCES.relative_to(ROOT).as_posix()}.\n'
             '// Regenerate with tools/bindings/generator/generate.py; do not edit.\n')
 
@@ -641,6 +655,12 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         if pin == 'debian_sysroot' and not sdk and module not in OS_MERGED:
             # A module with a file for the Mac or Windows too names the C library headers only in the Linux files.
             # One folded across systems names them in the one file every reading shares.
+            continue
+        library = MANIFEST.libraries().get(pin, {})
+        if library.get('source') == 'repo':
+            # One of our own libraries: its headers are beside its source in the repository, where sources.json says.
+            sources.append(library)
+            folders.append(f'{pin}={ROOT / library["local"]}')
             continue
         source = MANIFEST.pin(pin)
         sources.append(source)

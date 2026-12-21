@@ -8,7 +8,7 @@
 // An open playback device and the output feeding it. Keep it at a fixed address while open.
 Audio_Device :: struct {
     output: Audio_Output;
-    handle: *void;
+    handle: *AudioOutput;
     channels: s32;
     playing: bool; // the device has been started (after the first frames arrived)
     error: string; // why the last [open_device] failed
@@ -122,29 +122,7 @@ release_handle :: (device: *Audio_Device) {
     device.playing = false;
 }
 
-native :: #library "jai_audio_output";
+Native_Output :: #import "internal/bindings/audio-output";
 
-#if OS == .MACOS {
-    link_audiotoolbox :: #library,system,link_always "AudioToolbox"; @native(external)
-    link_coreaudio :: #library,system,link_always "CoreAudio"; @native(external)
-    link_corefoundation :: #library,system,link_always "CoreFoundation"; @native(external)
-    link_appkit :: #library,system,link_always "AppKit"; @native(external)
-    link_coregraphics :: #library,system,link_always "CoreGraphics"; @native(external)
-}
-
-#if OS == .WINDOWS {
-    link_ole32 :: #library,system,link_always "ole32"; @native(external)
-    link_winmm :: #library,system,link_always "winmm"; @native(external)
-    link_user32 :: #library,system,link_always "user32"; @native(external)
-}
-
-#if OS == .LINUX link_asound :: #library,system,link_always "asound"; @native(external)
-
-audio_output_open :: (rate: s32, channels: s32, error: *s32) -> *void #foreign native;
-audio_output_close :: (output: *void) -> s32 #foreign native;
-audio_output_rate :: (output: *void) -> s32 #foreign native;
-audio_output_buffered :: (output: *void) -> s64 #foreign native;
-audio_output_submit :: (output: *void, bytes: *u8, count: s32) -> s32 #foreign native;
-audio_output_play :: (output: *void) -> s32 #foreign native;
-audio_output_clear :: (output: *void) -> s32 #foreign native;
-audio_output_set_active :: (output: *void, active: s32) -> s32 #foreign native;
+using,only(AudioOutput, audio_output_open, audio_output_close, audio_output_rate, audio_output_buffered, audio_output_submit,
+           audio_output_play, audio_output_clear, audio_output_set_active) Native_Output;

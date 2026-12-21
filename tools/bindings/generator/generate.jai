@@ -959,6 +959,20 @@ MODULES :: Module.[
         library = "kernel32",
         preamble = "#import \"Math\";\n// MinGW's variadic argument list.\nva_list :: *u8;\nCrt :: #library,system \"ucrt\"; @native(external)",
     },
+    // The audio output of Sound_Player and Extensions/Audio, our own C library (stdlib/internal/audio/native).
+    .{
+        name = "Audio_Output",
+        headers = .["jai_audio_output/output.h"],
+        library = "native",
+        preamble = "native :: #library \"jai_audio_output\";\n#if OS == .MACOS {\n    link_audiotoolbox :: #library,system,link_always \"AudioToolbox\"; @native(external)\n    link_coreaudio :: #library,system,link_always \"CoreAudio\"; @native(external)\n    link_corefoundation :: #library,system,link_always \"CoreFoundation\"; @native(external)\n    link_appkit :: #library,system,link_always \"AppKit\"; @native(external)\n    link_coregraphics :: #library,system,link_always \"CoreGraphics\"; @native(external)\n}\n#if OS == .WINDOWS {\n    link_ole32 :: #library,system,link_always \"ole32\"; @native(external)\n    link_winmm :: #library,system,link_always \"winmm\"; @native(external)\n    link_user32 :: #library,system,link_always \"user32\"; @native(external)\n}\n#if OS == .LINUX {\n    link_asound :: #library,system,link_always \"asound\"; @native(external)\n}",
+    },
+    // The context a native callback borrows from its caller, our own C library (stdlib/internal/bindings/callback-context).
+    .{
+        name = "Callback_Context",
+        headers = .["binding_callback_context/bridge.h"],
+        library = "bridge",
+        preamble = "bridge :: #library,system \"binding_callback_context\";",
+    },
     .{
         name = "ImGui",
         cplusplus = true,

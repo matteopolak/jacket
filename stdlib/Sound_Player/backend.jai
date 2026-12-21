@@ -160,41 +160,13 @@ output_sampling_rate :: () -> s64 {
 }
 
 #scope_module
-native :: #library "jai_audio_output";
-
-#if OS == .MACOS {
-    link_audiotoolbox :: #library,system,link_always "AudioToolbox"; @native(external)
-    link_coreaudio :: #library,system,link_always "CoreAudio"; @native(external)
-    link_corefoundation :: #library,system,link_always "CoreFoundation"; @native(external)
-    link_appkit :: #library,system,link_always "AppKit"; @native(external)
-    link_coregraphics :: #library,system,link_always "CoreGraphics"; @native(external)
-}
-
-#if OS == .WINDOWS {
-    link_ole32 :: #library,system,link_always "ole32"; @native(external)
-    link_winmm :: #library,system,link_always "winmm"; @native(external)
-    link_user32 :: #library,system,link_always "user32"; @native(external)
-}
-
-#if OS == .LINUX link_asound :: #library,system,link_always "asound"; @native(external)
-audio_output_open :: (rate: s32, channels: s32, error: *s32) -> *void #foreign native;
-audio_output_close :: (output: *void) -> s32 #foreign native;
-audio_output_device :: (index: s32, name: *u8, capacity: s32) -> s32 #foreign native;
-audio_output_buffered :: (output: *void) -> s64 #foreign native;
-audio_output_free_slots :: (output: *void) -> s32 #foreign native;
-audio_output_submit :: (output: *void, bytes: *u8, count: s32) -> s32 #foreign native;
-audio_output_play :: (output: *void) -> s32 #foreign native;
-audio_output_clock :: () -> float64 #foreign native;
-audio_output_rate :: (output: *void) -> s32 #foreign native;
-audio_output_channels :: (output: *void) -> s32 #foreign native;
-audio_output_preferred_channels :: () -> s32 #foreign native;
-audio_output_capacity :: (output: *void) -> s64 #foreign native;
-audio_output_poll :: (output: *void, allow_background: s32) -> s32 #foreign native;
-audio_output_last_error :: (output: *void) -> s32 #foreign native;
+using,only(AudioOutput, audio_output_open, audio_output_close, audio_output_device, audio_output_buffered, audio_output_free_slots,
+           audio_output_submit, audio_output_play, audio_output_clock, audio_output_rate, audio_output_channels,
+           audio_output_preferred_channels, audio_output_capacity, audio_output_poll, audio_output_last_error) Native_Output :: #import "internal/bindings/audio-output";
 
 #if OS == .LINUX native_rate: s32 : LINUX_OUTPUT_RATE;
 else native_rate: s32 : OUTPUT_SAMPLING_RATE;
-output_handle: *void;
+output_handle: *AudioOutput;
 properties: Output_Properties;
 minimum_bytes: s64;
 channel_names := string.["front left", "front right", "center", "subwoofer", "rear left", "rear right", "extend left", "extend right"];
