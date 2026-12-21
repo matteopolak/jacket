@@ -142,6 +142,14 @@ expand_to :: (ed: *Editor, folder: string) {
     bump(ed.expanded_rev);
 }
 
+// Whether `a` and `b` are the same place, however they are spelled: a tab holds the canonical path of its file, and the
+// target the path the tree was built from.
+same_path :: (a: string, b: string) -> bool {
+    relative, ok := Fs.relative_to(a, b);
+
+    return ok && relative == ".";
+}
+
 // Rename the target to `name`, in its folder. Open documents follow. When it cannot be renamed the reason shows in the row.
 rename_entry :: (ed: *Editor, name: string) -> bool {
     if !valid_entry_name(name) {
@@ -173,13 +181,13 @@ rename_entry :: (ed: *Editor, name: string) -> bool {
 
     // A document inside a renamed folder moves with it.
     for doc: ed.docs {
-        if doc.path == from change_document_path(ed, doc, to);
+        if same_path(doc.path, from) change_document_path(ed, doc, to);
         else if Fs.is_within(doc.path, from) change_document_path(ed, doc, Fs.join(to, Fs.relative_to(doc.path, from)));
     }
 
     for *ed.expanded {
-        if it.* == from || Fs.is_within(it.*, from) {
-            replacement := ifx it.* == from then copy_string(to) else copy_string(Fs.join(to, Fs.relative_to(it.*, from)));
+        if Fs.is_within(it.*, from) {
+            replacement := ifx same_path(it.*, from) then copy_string(to) else copy_string(Fs.join(to, Fs.relative_to(it.*, from)));
 
             free(it.data);
             it.* = replacement;

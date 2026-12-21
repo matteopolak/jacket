@@ -338,6 +338,31 @@ creating_renaming_and_deleting_files_follow_the_tree_and_the_tabs :: (t: *Test) 
     expect(Str.contains(peek(ed.status), "trash"));
 } @test
 
+renaming_a_file_the_target_spells_another_way_renames_its_tab :: (t: *Test) {
+    root := temp_dir(t);
+
+    write_entire_file(tprint("%/a.txt", root), "alpha");
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+    open_document(*ed, tprint("%/a.txt", root));
+
+    // The tab holds the file's canonical path; the target is the same file, written with a `.` name in it.
+    set_target(*ed, tprint("%/./a.txt", root), false);
+    expect(rename_entry(*ed, "b.txt"));
+    frame(*ui);
+
+    expect(file_exists(tprint("%/b.txt", root)));
+    expect_equal(ed.docs.count, 1);
+    expect_equal(active_document(*ed).name, "b.txt");
+} @test
+
 the_palette_runs_commands_from_the_keyboard :: (t: *Test) {
     root := temp_dir(t);
 
