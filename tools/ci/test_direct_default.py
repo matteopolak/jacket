@@ -1,6 +1,10 @@
 """The report of tools/ci/direct_default.py: declined functions, refused builds and failed tests."""
 
+import io
+import sys
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from ci import direct_default
 
@@ -19,6 +23,20 @@ RUN = """\
 ────────────
      Summary [   1.400s] 3 tests run: 0 passed, 3 failed, 0 skipped
 """
+
+
+class RunTests(unittest.TestCase):
+    def test_a_run_echoes_text_the_console_codec_cannot_encode(self):
+        raw = io.BytesIO()
+        console = io.TextIOWrapper(raw, encoding="cp1252", write_through=True)
+        command = [sys.executable, "-c", "import sys; sys.stdout.buffer.write('\u2500\u2500 ok\\n'.encode())"]
+
+        with patch.object(sys, "stdout", console):
+            passed, out = direct_default.run(command, {}, Path.cwd())
+
+        self.assertTrue(passed)
+        self.assertIn("\u2500\u2500 ok", out)
+        self.assertIn("\u2500\u2500 ok".encode(), raw.getvalue())
 
 
 class ReportTests(unittest.TestCase):

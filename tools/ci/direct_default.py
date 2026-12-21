@@ -42,6 +42,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
+from toolkit.cli import utf8_output
 from toolkit.repo import ROOT, stdlib_env
 
 PARTS = ["stdlib", "examples", "corpus", "regressions", "diff", "bench", "native", "qemu"]
@@ -96,6 +97,7 @@ def only_refusals(text: str) -> bool:
 def run(command: list[str], env: dict, cwd: Path = ROOT, tail: int | None = 20000) -> tuple[bool, str]:
     """Runs `command`, echoing the last `tail` characters of its output (all of it for None);
     whether it passed and everything it printed."""
+    utf8_output()  # the output holds the box drawing of nextest's reports, which a Windows console codec cannot encode
     print("$", " ".join(map(str, command)), flush=True)
     done = subprocess.run(command, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                           errors="replace", encoding="utf-8")
