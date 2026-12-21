@@ -29,10 +29,6 @@ pub enum Refused {
     /// this is found by checking the body: the compile holds part of the new body's facts and
     /// must be checked again rather than used.
     NeedsCompileTime,
-    /// The old body was the last to use a library procedure whose body is checked only for those
-    /// that use it, which the new body does not use: a fresh compile would not check it. Found by
-    /// checking the body, so the compile has changed, as for `NeedsCompileTime`.
-    DropsUse,
 }
 
 /// What replacing a body changed in the errors of the compile.
@@ -49,7 +45,7 @@ pub struct Replaced {
 impl Refused {
     /// The compile changed before the refusal: it answers for neither text.
     pub fn changed_compile(self) -> bool {
-        matches!(self, Self::NeedsCompileTime | Self::DropsUse)
+        matches!(self, Self::NeedsCompileTime)
     }
 }
 
@@ -229,11 +225,7 @@ impl Compiler {
         }
 
         // What only the old body used (an instance) is not what a fresh compile makes.
-        let Some(dropped) = self.ide_drop_unused(&used) else {
-            return Err(Refused::DropsUse);
-        };
-
-        taken_back.extend(dropped);
+        taken_back.extend(self.ide_drop_unused(&used));
 
         let Some(ide) = self.ed.facts_mut() else {
             return Ok(Replaced::default());

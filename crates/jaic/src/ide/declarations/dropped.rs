@@ -3,6 +3,7 @@
 use crate::diagnostics::Diagnostic;
 use crate::ide::Owner;
 use crate::sema::Compiler;
+use crate::sema::procs::BodyState;
 use crate::sema::value::ProcId;
 use crate::source::Span;
 
@@ -30,7 +31,7 @@ impl Compiler {
     /// `ide_on_demand`) is left with no use: a fresh check would not check it, and what the
     /// checks of the library bodies the lints ask for leave there depends on when they ran. The
     /// instances were taken back by then, and the compile has changed.
-    pub(in crate::ide) fn ide_drop_unused(&mut self, used: &[ProcId]) -> Option<Vec<Diagnostic>> {
+    pub(in crate::ide) fn ide_drop_unused(&mut self, used: &[ProcId]) -> Vec<Diagnostic> {
         let mut errors = Vec::new();
         let mut dropped: Vec<ProcId> = Vec::new();
         let mut origins: Vec<ProcId> = Vec::new();
@@ -41,7 +42,6 @@ impl Compiler {
             errors.append(&mut facts.forgotten_errors);
         }
 
-        let mut unused_library_body = false;
 
         while let Some(id) = work.pop() {
             if dropped.contains(&id) || self.ide_gone(id) {
@@ -52,7 +52,13 @@ impl Compiler {
             let origin = p.generic.filter(|_| p.bindings.is_some());
 
             let Some(origin) = origin else {
-                unused_library_body |= self.ide_on_demand(id) && !self.ide_still_used(id);
+                let named = self.proc(id).span != crate::source::Span::NONE;
+
+                if named && self.ide_on_demand(id) && !self.ide_still_used(id) {
+                    self.ide_unreach_library_body(id, &mut work, &mut errors);
+                    dropped.push(id);
+                }
+
                 continue;
             };
 
@@ -61,7 +67,7 @@ impl Compiler {
             }
 
             let Some(facts) = self.ed.facts_mut() else {
-                return Some(errors);
+                return errors;
             };
 
             for owner in [Owner::Body(id), Owner::Signature(id)] {
@@ -95,6 +101,36 @@ impl Compiler {
             self.ide_sketch_origins(&origins);
         }
 
-        (!unused_library_body).then_some(errors)
+        errors
+    }
+
+    /// Makes the library procedure `id`, whose body only what an edit took away used, as it is in
+    /// a program that never reached it: the facts of its body go, and it has no target and no
+    /// body to check until something uses it again. What it used is added to `work`.
+    fn ide_unreach_library_body(
+        &mut self,
+        id: ProcId,
+        work: &mut Vec<ProcId>,
+        errors: &mut Vec<Diagnostic>,
+    ) {
+        if let Some(facts) = self.ed.facts_mut() {
+            for owner in [Owner::Body(id), Owner::Signature(id)] {
+                work.extend(facts.selected_polymorphs.of(owner));
+                work.extend(facts.needed_bodies.of(owner));
+                errors.extend(facts.errors_of(owner));
+                facts.retract(owner);
+            }
+
+            facts.forget_lifetime_body(id);
+        }
+
+        if let Some(crate::sema::procs::ProcTarget::Func(func)) = self.proc(id).target {
+            self.pr.func_procs.remove(&func);
+        }
+
+        let p = &mut self.pr.procs[id.0 as usize];
+
+        p.target = None;
+        p.body_state = BodyState::NotNeeded;
     }
 }

@@ -527,6 +527,28 @@ fn deleting_the_last_call_to_a_library_procedure() {
     });
 }
 
+/// The same without checking the program again: the library bodies the deleted call needed go
+/// back to unchecked in the kept compile, and are checked again when the call comes back.
+#[test]
+fn deleting_the_last_call_to_a_library_procedure_keeps_the_compile() {
+    on_big_stack(|| {
+        let mut r = Replay::start(&files(), &["main.jai"], false);
+        let mended = MAIN.replace("//@here", "// here");
+
+        r.set("main.jai", &mended);
+        r.check_compile_stage("a first edit");
+
+        let without = mended.replace("    print(\"%\\n\", w);\n", "");
+
+        r.set("main.jai", &without);
+        assert_eq!(r.check_compile_stage("print deleted"), 0);
+        r.check("print deleted, all of it");
+        r.set("main.jai", &mended);
+        assert_eq!(r.check_compile_stage("print back"), 0);
+        r.check("print back, all of it");
+    });
+}
+
 #[test]
 fn compile_time_code_edits() {
     on_big_stack(|| {

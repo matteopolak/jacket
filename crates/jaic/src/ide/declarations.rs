@@ -96,10 +96,6 @@ pub enum DeclarationRefused {
     /// what only the old one reached would stay checked, and what only the new one reaches would
     /// not be.
     EntryPoint,
-    /// The declarations the edit takes away leave a library procedure, whose body is checked only
-    /// for those that use it, with no use: a check of the whole program would not check it. The
-    /// compile has changed.
-    DropsUse,
     /// A procedure of a file the editor checks whole has a signature that did not resolve, and
     /// its header names a name the edit changes, but the declaration that made it cannot be made
     /// again (it is not written in a file of the compile). The compile may have changed.
@@ -129,7 +125,6 @@ impl DeclarationRefused {
                 | Self::DependentRanAtCompileTime
                 | Self::Unresolved
                 | Self::FailedBodies
-                | Self::DropsUse
                 | Self::ReadByDirective
         )
     }
@@ -465,7 +460,7 @@ impl Compiler {
             return Err(DeclarationRefused::NeedsCompileTime);
         }
 
-        self.ide_recheck_all(&mut out)?;
+        self.ide_recheck_all(&mut out);
         out.taken_back.extend(gone_errors);
         out.errors.extend(declare_errors);
         out.errors
@@ -549,9 +544,7 @@ impl Compiler {
 
         // What only the procedures that went used (an instance, a library body) is
         // not made by a check of the text.
-        let Some(dropped) = self.ide_drop_unused(&dropped_uses) else {
-            return Err(DeclarationRefused::DropsUse);
-        };
+        let dropped = self.ide_drop_unused(&dropped_uses);
 
         out.taken_back.extend(dropped);
 
@@ -1033,8 +1026,7 @@ impl Compiler {
             return Err(DeclarationRefused::Syntax);
         }
 
-        // Nothing comes in the place of nothing; what only the deleted declarations reached is
-        // looked for once the edit is made (`DropsUse`).
+        // Nothing comes in the place of nothing.
         if (stmts.is_empty() && removed.is_empty())
             || stmts
                 .iter()
@@ -1211,6 +1203,8 @@ impl Compiler {
             })
             .collect();
 
+        let mut gone: Vec<ProcId> = Vec::new();
+
         if let Some(facts) = self.ed.facts_mut() {
             for p in inside {
                 errors.extend(facts.errors_of(Owner::Body(p)));
@@ -1221,8 +1215,11 @@ impl Compiler {
                 facts.gone.insert(p);
                 facts.retract(Owner::Body(p));
                 facts.retract(Owner::Signature(p));
+                gone.push(p);
             }
         }
+
+        self.pr.body_queue.retain(|id| !gone.contains(id));
     }
 
     /// Whether an edit took `id` away: the compile keeps it in its tables.
@@ -1290,12 +1287,15 @@ impl Compiler {
                 facts.retract(Owner::Signature(p));
             }
         }
+
+        if let Some(p) = made {
+            self.pr.body_queue.retain(|&queued| queued != p);
+        }
     }
 
     /// Checks `out.bodies` again, then the bodies their checks queued, and takes back the
-    /// instances they no longer use. Refused when a library body only those instances used is
-    /// left with no use (`DropsUse`).
-    fn ide_recheck_all(&mut self, out: &mut DeclarationsEdited) -> Result<(), DeclarationRefused> {
+    /// instances they no longer use.
+    fn ide_recheck_all(&mut self, out: &mut DeclarationsEdited) {
         let queued = self.pr.body_queue.len();
         let first = out.bodies.clone();
         let before: Vec<Diagnostic> = self.ed.facts().map_or_else(Vec::new, |facts| {
@@ -1338,13 +1338,7 @@ impl Compiler {
             }
         }
 
-        let dropped = match self.ide_drop_unused(&used) {
-            Some(errors) => {
-                out.taken_back.extend(errors);
-                Ok(())
-            }
-            None => Err(DeclarationRefused::DropsUse),
-        };
+        out.taken_back.extend(self.ide_drop_unused(&used));
 
         // A library body checked only for those that use it, which no code does (the program
         // itself does: `runtime_entry` calls `main`), is one a check of the text leaves for the
@@ -1371,7 +1365,5 @@ impl Compiler {
                 }
             }
         }
-
-        dropped
     }
 }
