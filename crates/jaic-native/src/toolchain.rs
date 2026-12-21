@@ -9,7 +9,6 @@ use jaic_toolchain::{Found, Lookup, System};
 static SYSTEM: System = System;
 
 /// This machine, for the lookups that take a [`jaic_toolchain::Host`].
-#[cfg(target_os = "macos")]
 pub(crate) fn system() -> &'static System {
     &SYSTEM
 }
