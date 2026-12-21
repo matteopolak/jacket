@@ -456,8 +456,8 @@ def ios_sdk(simulator=False):
     pin = MANIFEST.host('ios_simulator_sdk' if simulator else 'ios_sdk')
     sdk = os.environ.get('IOS_SIMULATOR_SDKROOT' if simulator else 'IOS_SDKROOT') or subprocess.run(
         ['xcrun', '--sdk', 'iphonesimulator' if simulator else 'iphoneos', '--show-sdk-path'],
-        capture_output=True, text=True, check=True).stdout.strip()
-    key = 'ios_simulator_sdk' if simulator else 'ios_sdk'
+        capture_output=True, text=True, check=True, encoding='utf-8').stdout.strip()
+    key ='ios_simulator_sdk' if simulator else 'ios_sdk'
     xcode.require_sdk(sdk, pin['minimum_version'], key)
     xcode.require_sdk_hash(sdk, pin['headers_sha256'], key)
     return sdk
