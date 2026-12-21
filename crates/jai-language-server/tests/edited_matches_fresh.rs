@@ -218,6 +218,15 @@ sum :: ($$n: int, k: int) -> int {
     assert_eq!(edited.len(), fresh.len());
 }
 
+/// The instances of a polymorphic procedure an edit made again leave one set of facts at the
+/// span of `$T`, not those of two generations of instances.
+#[test]
+fn a_polymorph_parameter_has_the_facts_of_its_latest_instances_after_blank_lines() {
+    assert_same(include_str!(
+        "../../../tests/compiler/regressions/auto-bake-omitted-default.jai"
+    ));
+}
+
 /// What a request answers does not wait on the lints: a field of an instance of a polymorphic
 /// struct is described the same before and after the library bodies the lints lower are checked.
 #[test]

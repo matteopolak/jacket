@@ -459,7 +459,7 @@ impl Compiler {
             return Err(DeclarationRefused::NeedsCompileTime);
         }
 
-        self.ide_recheck_all(&mut out);
+        self.ide_recheck_all(&mut out)?;
         out.taken_back.extend(gone_errors);
         out.errors.extend(declare_errors);
         out.errors
@@ -1285,8 +1285,10 @@ impl Compiler {
         }
     }
 
-    /// Checks `out.bodies` again, then the bodies their checks queued.
-    fn ide_recheck_all(&mut self, out: &mut DeclarationsEdited) {
+    /// Checks `out.bodies` again, then the bodies their checks queued, and takes back the
+    /// instances they no longer use. Refused when a library body only those instances used is
+    /// left with no use (`DropsUse`).
+    fn ide_recheck_all(&mut self, out: &mut DeclarationsEdited) -> Result<(), DeclarationRefused> {
         let queued = self.pr.body_queue.len();
         let first = out.bodies.clone();
         let before: Vec<Diagnostic> = self.ed.facts().map_or_else(Vec::new, |facts| {
@@ -1304,6 +1306,15 @@ impl Compiler {
 
         out.taken_back = before;
 
+        // What the bodies selected before: an instance they no longer ask for (its types are
+        // ones the edit made again) is not one a fresh check would make.
+        let used: Vec<ProcId> = self.ed.facts().map_or_else(Vec::new, |facts| {
+            first
+                .iter()
+                .flat_map(|&id| facts.selected_polymorphs.of(Owner::Body(id)))
+                .collect()
+        });
+
         for id in first {
             let _ = self.ide_recheck_body(id);
         }
@@ -1320,6 +1331,14 @@ impl Compiler {
             }
         }
 
+        let dropped = match self.ide_drop_unused(&used) {
+            Some(errors) => {
+                out.taken_back.extend(errors);
+                Ok(())
+            }
+            None => Err(DeclarationRefused::DropsUse),
+        };
+
         if let Some(ide) = self.ed.facts_mut() {
             out.errors = out
                 .bodies
@@ -1327,5 +1346,7 @@ impl Compiler {
                 .flat_map(|&id| ide.errors.retract(Owner::Body(id)))
                 .collect();
         }
+
+        dropped
     }
 }
