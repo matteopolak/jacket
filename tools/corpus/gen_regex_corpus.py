@@ -11,7 +11,7 @@ docs/extensions/regex.md.
 
 
 import argparse
-import os
+import json
 import random
 import shutil
 import subprocess
@@ -35,9 +35,16 @@ def build_reference():
         sys.exit("gen_regex_corpus.py: `cargo` is not installed, and the Regex differential tests build Rust's regex crate "
                  "to make their expected values. Install Rust from https://rustup.rs (or `apt install cargo`), then run again.")
     target = output_dir("regex-differential", "regex-rust-build")
-    subprocess.run(["cargo", "build", "--release", "--locked", "--quiet", "--manifest-path", str(REFERENCE / "Cargo.toml"),
-                    "--target-dir", str(target)], check=True)
-    return target / "release" / ("regex-rust.exe" if os.name == "nt" else "regex-rust")
+    # With CARGO_BUILD_TARGET set the program is under `release/` of a folder named for that target, so cargo says where it put it.
+    built = subprocess.run(["cargo", "build", "--release", "--locked", "--quiet", "--message-format=json-render-diagnostics",
+                            "--manifest-path", str(REFERENCE / "Cargo.toml"), "--target-dir", str(target)],
+                           stdout=subprocess.PIPE, text=True, check=True, encoding="utf-8")
+    for line in built.stdout.splitlines():
+        message = json.loads(line)
+        if message.get("reason") == "compiler-artifact" and message.get("executable"):
+            return Path(message["executable"])
+    sys.exit("gen_regex_corpus.py: cargo built the regex-rust reference but reported no program.")
+
 
 ATOMS = [
     "a",
