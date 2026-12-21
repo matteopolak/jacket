@@ -11,6 +11,7 @@
 //! from a scope that can see the scope the declaration lives in.
 mod after;
 mod checks;
+mod dropped;
 mod lookups;
 mod structs;
 use std::sync::Arc;
@@ -95,9 +96,9 @@ pub enum DeclarationRefused {
     /// what only the old one reached would stay checked, and what only the new one reaches would
     /// not be.
     EntryPoint,
-    /// The declarations the edit takes away leave a procedure, or a polymorphic instance, that
-    /// only they used and nothing else reaches: a check of the whole program would not check it.
-    /// The compile has changed.
+    /// The declarations the edit takes away leave a library procedure, whose body is checked only
+    /// for those that use it, with no use: a check of the whole program would not check it. The
+    /// compile has changed.
     DropsUse,
     /// A procedure of a file the editor checks whole has a signature that did not resolve, and
     /// its header names a name the edit changes, but the declaration that made it cannot be made
@@ -307,7 +308,7 @@ impl Compiler {
                     let (scope, name) = (e.scope, e.name);
 
                     order = Some(e.order);
-                    self.ide_forget_entity(id, &mut gone_errors);
+                    self.ide_forget_entity(id, &mut gone_errors, &mut dropped_uses);
                     self.unbind_name(scope, name, id);
                     touched.push((scope, name));
                 }
@@ -464,6 +465,12 @@ impl Compiler {
         out.errors
             .extend(self.ide_audit_declared(&made, procs_before));
 
+        // A polymorphic procedure the edit's checks instantiated is no longer one nothing calls:
+        // its sketch, made while nothing did, is taken back.
+        let instantiated: Vec<ProcId> = self.pr.ids_from(procs_before).collect();
+
+        self.ide_unsketch(&instantiated);
+
         // A procedure whose signature does not resolve has a body that is checked only as far
         // as the names allow, which a check of the whole program decides from where it stood.
         let mut unresolved: Vec<(ProcId, Span)> = Vec::new();
@@ -534,14 +541,13 @@ impl Compiler {
             return Err(DeclarationRefused::NeedsCompileTime);
         }
 
-        // What only the procedures that went reached is no longer checked by a check of the
-        // text; the kept compile would still have it.
-        if dropped_uses
-            .iter()
-            .any(|&used| !self.ide_gone(used) && !self.ide_still_used(used))
-        {
+        // What only the procedures that went used (an instance, a library body) is
+        // not made by a check of the text.
+        let Some(dropped) = self.ide_drop_unused(&dropped_uses) else {
             return Err(DeclarationRefused::DropsUse);
-        }
+        };
+
+        out.taken_back.extend(dropped);
 
         Ok(out)
     }
@@ -1233,7 +1239,12 @@ impl Compiler {
 
     /// Takes back what the editor recorded for a declaration that is going: its resolution,
     /// and the body and signature of the procedure it made.
-    fn ide_forget_entity(&mut self, id: EntityId, errors: &mut Vec<Diagnostic>) {
+    fn ide_forget_entity(
+        &mut self,
+        id: EntityId,
+        errors: &mut Vec<Diagnostic>,
+        used: &mut Vec<ProcId>,
+    ) {
         let made = match &self.entity(id).state {
             EntityState::Done(Resolved::Proc(p)) => Some(*p),
             _ => None,
@@ -1262,6 +1273,8 @@ impl Compiler {
             if let Some(p) = made {
                 errors.extend(facts.errors_of(Owner::Body(p)));
                 errors.extend(facts.errors_of(Owner::Signature(p)));
+                used.extend(facts.selected_polymorphs.of(Owner::Body(p)));
+                used.extend(facts.needed_bodies.of(Owner::Body(p)));
                 // The summaries of the polymorphic procedures were kept as they stood; one that
                 // goes is made again from the live compile when they are asked for.
                 facts.polymorph_summaries = None;

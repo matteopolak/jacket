@@ -259,6 +259,25 @@ def unresolved_signature(session: Session) -> list[float]:
     return samples
 
 
+def drops_use(session: Session) -> list[float]:
+    """A polymorphic procedure and the only procedure that calls it are appended; the call is taken out of the
+    caller's body (the last use of the instance goes) and typed back, and those two edits are measured."""
+    lines = session.document.lines
+    end = (len(lines) - 1, len(lines[-1]))
+    poly = '\nbench_poly :: (x: $T) -> T { return x; }\n'
+    user = 'bench_user :: () -> int { return bench_poly(1); }\n'
+    call = 'bench_poly(1)'
+    add, remove = append_edits(session, poly + user)
+    session.apply(add)
+    line = end[0] + poly.count('\n')
+    column = user.index(call)
+    samples = session.measure_edits(lambda: [
+        session.timed_edit([replace_edit(line, column, line, column + len(call), '1')]),
+        session.timed_edit([replace_edit(line, column, line, column + 1, call)])])
+    session.apply(remove)
+    return samples
+
+
 def two_files(session: Session) -> list[float]:
     """A procedure pasted into the document, another into a second open file, and both taken out again: four
     edits that alternate between two files."""
@@ -406,6 +425,7 @@ PROBES = [
     Probe('did_change_paste', 'paste a whole procedure, until diagnostics', paste),
     Probe('did_change_delete', 'take a procedure out and type it back, until diagnostics', delete_and_undo),
     Probe('did_change_unresolved', 'declare the type a procedure with an unresolved signature names', unresolved_signature),
+    Probe('did_change_drops_use', 'take the last call of a polymorphic instance out of a body and type it back', drops_use),
     Probe('did_change_two_files', 'paste a procedure into each of two open files and take both out', two_files),
     Probe('did_change_large', 'paste a fifth of the file, until diagnostics', large_edit),
     Probe('completion_member', 'completion after `.`', completion_member, 'completionProvider'),

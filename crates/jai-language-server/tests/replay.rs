@@ -792,3 +792,27 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
         r.check("ends the same as a fresh session");
     });
 }
+
+/// Taking out the last use of a polymorphic instance leaves the compile as one that never made
+/// it: the instance's facts are gone, and a procedure left with no instance is sketched.
+#[test]
+fn taking_out_the_last_use_of_a_polymorphic_instance() {
+    let prelude = "#import \"Basic\";\n\
+        ident :: (x: $T) -> T {\n    y := x;\n    return y;\n}\n";
+    let user = "user :: () -> s64 {\n    return ident(5);\n}\n";
+    let main = "main :: () {\n    print(\"%\\n\", 1);\n}\n";
+    let with = format!("{prelude}{user}{main}");
+    let without = format!("{prelude}{main}");
+
+    on_big_stack(move || {
+        let mut r = Replay::start(&[("main.jai", &with)], &["main.jai"], false);
+
+        r.check("opened");
+        r.set("main.jai", &without);
+        r.check("the only caller taken out");
+        r.set("main.jai", &with);
+        r.check("the caller typed back");
+        r.set("main.jai", &without);
+        r.check("the caller taken out again");
+    });
+}

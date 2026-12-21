@@ -34,6 +34,18 @@ impl Compiler {
     /// `ide_sketch_polymorphs` for the procedures from `first` on: what an edit declared, in a
     /// compile that was sketched already.
     pub(crate) fn ide_sketch_polymorphs_from(&mut self, first: usize) {
+        self.ide_sketch_among(&|_, id| id.0 as usize >= first, first == 0);
+    }
+
+    /// `ide_sketch_polymorphs` for `origins`: polymorphic procedures that lost their last
+    /// instance when an edit took its last use away.
+    pub(crate) fn ide_sketch_origins(&mut self, origins: &[ProcId]) {
+        self.ide_sketch_among(&|_, id| origins.contains(&id), false);
+    }
+
+    /// Sketches the procedures `chosen` picks that nothing instantiates, as one run of sketches
+    /// (`structs`: the generic structs too).
+    fn ide_sketch_among(&mut self, chosen: &dyn Fn(&Self, ProcId) -> bool, structs: bool) {
         let (entities, procs) = (self.ns.entities.len(), self.pr.procs.len());
         let Some(ide) = self.ed.facts_mut() else {
             return;
@@ -66,7 +78,7 @@ impl Compiler {
                     .is_some_and(|ide| ide.expanded_macros.contains(i))
             };
 
-            if (id.0 as usize) < first
+            if !chosen(self, id)
                 || !(p.is_poly || p.is_macro)
                 || p.bindings.is_some()
                 || p.instances.values().any(|&i| self.ide_body_checked(i))
@@ -89,7 +101,7 @@ impl Compiler {
             }
         }
 
-        if first == 0 {
+        if structs {
             self.ide_sketch_structs();
         }
 
