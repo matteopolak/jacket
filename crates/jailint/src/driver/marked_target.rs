@@ -124,6 +124,10 @@ mod tests {
         );
         assert_eq!(
             marked("// test: skip_on(.MACOS) skip_on(.LINUX, .WINDOWS)"),
+            Marked::Other(TargetOs::IOS, TargetCpu::Arm64)
+        );
+        assert_eq!(
+            marked("// test: skip_on(.MACOS) skip_on(.LINUX, .WINDOWS, .IOS)"),
             Marked::Other(TargetOs::Wasm, TargetCpu::Wasm)
         );
     }
