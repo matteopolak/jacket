@@ -33,7 +33,7 @@ The [command-line reference](reference/tools.md) lists every flag and environmen
 
 ## Targets
 
-[Targets and native builds](targets/README.md) covers [Windows](targets/windows.md), [Android](targets/android.md), [WebAssembly](targets/wasm-target.md), [embedded boards](targets/embedded.md), [other targets](book/other-targets.md), [toolchain discovery](targets/toolchain-discovery.md), [sanitizers](targets/sanitizers.md), [debug information](targets/debug-info.md) and [debugger visualizers](targets/debugger-visualizers.md).
+[Targets and native builds](targets/README.md) covers [Windows](targets/windows.md), [Android](targets/android.md), [iOS](targets/ios.md), [WebAssembly](targets/wasm-target.md), [embedded boards](targets/embedded.md), [other targets](book/other-targets.md), [toolchain discovery](targets/toolchain-discovery.md), [sanitizers](targets/sanitizers.md), [debug information](targets/debug-info.md) and [debugger visualizers](targets/debugger-visualizers.md).
 
 ## Standard library and extensions
 

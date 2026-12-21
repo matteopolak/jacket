@@ -8,6 +8,7 @@
 | --- | --- |
 | macOS, Linux and Windows on x86-64 and arm64 | [Windows](windows.md), [toolchain discovery](toolchain-discovery.md) |
 | Android on arm64 and x86-64 | [Android](android.md) |
+| iPhone, iPad and the iOS simulator | [iOS](ios.md) |
 | WebAssembly (WASI, wasm64 and wasm32) | [WebAssembly](wasm-target.md) |
 | 32-bit x86 and ARM Linux, big-endian s390x and PowerPC64 Linux (experimental) | [Other targets](../book/other-targets.md) |
 | Boards with no operating system: Cortex-M, AArch64, 8-bit AVR (experimental) | [Embedded](embedded.md) |
