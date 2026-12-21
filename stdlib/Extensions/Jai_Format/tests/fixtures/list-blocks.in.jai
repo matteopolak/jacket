@@ -1,5 +1,5 @@
-// A list holding a block is not joined; with a trailing comma it is one item per line. A list with a
-// procedure type's `->` is left as written.
+// A list holding a block is not joined; with a trailing comma it is one item per line. A procedure
+// type's `->` in a list does not stop it being joined.
 main :: () {
     run(a,
         () { work(); },

@@ -30,6 +30,10 @@ pub trait SpanMap {
     fn proc_lit(&mut self, _lit: &mut Arc<ProcLit>) {
     }
 
+    /// Every procedure header the walk reaches (of a literal, a type or a lambda), once.
+    fn proc_header(&mut self, _header: &ProcHeader) {
+    }
+
     /// The file whose spans all move to another, when the map only renames files: a body not
     /// parsed yet whose spans will name `file` is then told the new one instead of being parsed
     /// now to be walked. `None` (the default) when spans move within a file.
@@ -99,6 +103,28 @@ pub fn relocate_stmts(stmts: &mut [Stmt], real: FileId) {
     };
 
     r.stmts(stmts);
+}
+
+/// Calls `found` with every procedure header of `file`.
+pub fn for_each_header(file: &mut File, found: impl FnMut(&ProcHeader)) {
+    struct Headers<F>(F);
+
+    impl<F: FnMut(&ProcHeader)> SpanMap for Headers<F> {
+        fn span(&mut self, _span: &mut Span) {
+        }
+
+        fn proc_header(&mut self, header: &ProcHeader) {
+            (self.0)(header);
+        }
+    }
+
+    let mut map = Headers(found);
+    let mut r = Relocator {
+        map: &mut map,
+        shared: HashSet::default(),
+    };
+
+    r.file(file);
 }
 
 /// Moves spans to start at `base` and names the file of an item's tree (`parser::ITEM_FILE`).
@@ -570,6 +596,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
 
         let header = rc_mut(header);
 
+        self.map.proc_header(header);
         self.params(&mut header.params);
 
         for ret in &mut header.returns {

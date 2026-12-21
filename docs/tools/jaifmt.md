@@ -53,7 +53,15 @@ f(a,
 - Without it, a list written over several lines is joined onto one line when the line fits `max-width`. If it doesn't fit, the list keeps its line breaks; `jaifmt` never wraps it.
 - Every list follows its own comma, so nested lists can differ.
 - A list holding a comment or a `{ }` body is never joined. Comments stay where they are.
-- A list with a procedure type's `->` directly in it keeps its line breaks.
+- A list with a directive just before one of its commas (`#c_call,`) is not joined, since a comma there can be a directive's flag.
+
+A comma after a return type separates the list's items or continues the return list, as the compiler reads it:
+
+- A return list in parentheses, `-> (bool, string)`, ends at its `)` and is laid out as a list of its own.
+- Otherwise, in an argument, parameter or literal list, the comma continues the return list only if the text up to the next `,` or closing bracket reaches a `{`. In `(cb: (int) -> int, x: int)` it separates parameters; in `.{ run = (x: int) -> bool, string { ... } }` it separates return values.
+- Outside such a list, including inside a parenthesized return list, every such comma continues the return list.
+
+A list is left as written when `jaifmt` can't read one of its return lists: code that doesn't parse, `ifx` in a return type, or a directive in one other than `#type`, `#run`, `#char`, `#this` or `#Context`.
 
 [Format rules](jaifmt-rules.md) shows every rule and setting with the code before and after.
 

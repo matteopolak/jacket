@@ -29,6 +29,8 @@ mod direct_foreign_objects;
 #[path = "native/fibers_and_options.rs"]
 mod fibers_and_options;
 mod formatter_fixtures;
+#[path = "native/formatter_headers.rs"]
+mod formatter_headers;
 #[path = "native/jaifmt_and_windows.rs"]
 mod jaifmt_and_windows;
 #[path = "native/llvm_intrinsics.rs"]

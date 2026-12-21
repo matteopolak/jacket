@@ -846,6 +846,12 @@ plan_list :: (f: *Formatter, partner: [] int, enclosing: [] int, hard: [] bool, 
     keeps_layout := false; // a block or text over several lines: the list is not joined
     named := false;
     last := -1;
+    returns_end := -1; // of the last return list read, whose commas and `=` are its own
+
+    headers: Headers;
+    headers.f = f;
+    headers.partner = partner;
+    headers.enclosing = enclosing;
 
     for j: o + 1..c - 1 {
         if f.verbatim[j] return;
@@ -861,7 +867,14 @@ plan_list :: (f: *Formatter, partner: [] int, enclosing: [] int, hard: [] bool, 
         if (t.kind == .STRING || t.kind == .HERE_STRING) && contains_newline(f.src, t.start, t.end) keeps_layout = true;
         if is_punct(f, j, "{") && !f.literal_brace[j] && partner[j] > j + 1 keeps_layout = true;
         if enclosing[j] != o continue;
-        if is_punct(f, j, ",,") || is_punct(f, j, "->") return; // a return list's commas are not items
+        if j <= returns_end continue;
+
+        if is_punct(f, j, "->") {
+            returns_end = return_list_end(*headers, j, in_list(*headers, o), 0);
+            if returns_end < 0 return;
+            continue;
+        }
+
         if is_punct(f, j, "=") named = true;
         if is_punct(f, j, ",") && !is_flag_comma(f, j) array_add(*commas, j);
     }
