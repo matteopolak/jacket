@@ -643,3 +643,130 @@ fn a_context_member_names_the_struct_after_blank_lines() {
     assert_same(source);
     assert_same_diagnostics(source);
 }
+
+/// Programs in which one body is the first to ask for something computed once and cached for
+/// every body (type information, a constant, a polymorphic instance, an overload, text a
+/// `#insert` makes, a macro's expansion), so editing that body must leave the facts of the
+/// thing computed.
+const FIRST_ASKER_PROGRAMS: &[&str] = &[
+    // Type information of a struct with notes, read by two bodies.
+    "#import \"Basic\";
+
+Point :: struct {
+    x: s32; @Tracked
+    y: s32;
+}
+
+first :: () {
+    info := type_info(Point);
+    print(\"%\\n\", info.members.count);
+}
+
+second :: () {
+    info := type_info(Point);
+    print(\"%\\n\", info.members[0].name);
+}
+
+main :: () {
+    first();
+    second();
+}
+",
+    // A constant evaluated at compile time and used by two bodies.
+    "SIZE :: #run compute(4);
+
+compute :: (n: int) -> int {
+    return n * 2;
+}
+
+first :: () -> int {
+    return SIZE + 1;
+}
+
+second :: () -> int {
+    return SIZE + 2;
+}
+
+main :: () {
+    a := first();
+    b := second();
+}
+",
+    // A polymorphic procedure instantiated by two bodies with one type, and an overload set.
+    "twice :: (v: $T) -> T {
+    return v + v;
+}
+
+pick :: (a: s32) -> s32 { return a; }
+pick :: (a: float32) -> float32 { return a; }
+
+first :: () -> s32 {
+    return twice(2) + pick(1);
+}
+
+second :: () -> s32 {
+    return twice(3) + pick(2);
+}
+
+main :: () {
+    a := first();
+    b := second();
+}
+",
+    // Text a `#insert` makes, and a macro expanded in two bodies.
+    "Fields :: \"count: s32;\";
+
+Box :: struct {
+    #insert Fields;
+}
+
+bump :: (box: *Box) #expand {
+    box.count += 1;
+}
+
+first :: () {
+    b: Box;
+    bump(*b);
+}
+
+second :: () {
+    b: Box;
+    bump(*b);
+    bump(*b);
+}
+
+main :: () {
+    first();
+    second();
+}
+",
+    // A generic struct instantiated by two bodies with one argument.
+    "Pair :: struct ($T: Type) {
+    a: T;
+    b: T;
+}
+
+first :: () -> s32 {
+    p: Pair(s32);
+    return p.a;
+}
+
+second :: () -> s32 {
+    p: Pair(s32);
+    return p.b;
+}
+
+main :: () {
+    a := first();
+    b := second();
+}
+",
+];
+
+#[test]
+fn what_one_body_computes_for_every_body_stays_when_that_body_is_edited() {
+    for source in FIRST_ASKER_PROGRAMS {
+        assert_same(source);
+        assert_same_diagnostics(source);
+    }
+}
