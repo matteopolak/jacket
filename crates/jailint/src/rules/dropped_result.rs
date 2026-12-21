@@ -35,7 +35,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
@@ -43,6 +43,10 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             let Some(s) = n.stmt() else {
                 return true;
             };
+
+            if !p.checked(s.span) {
+                return true;
+            }
 
             match &s.kind {
                 S::Decl(d) => {

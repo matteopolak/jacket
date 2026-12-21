@@ -55,6 +55,10 @@ pub struct ProcSite<'a> {
     pub is_macro: bool,
     /// The compiler checked the whole body (in every instance).
     pub clean: bool,
+    /// Where the check of a body that failed partway stopped: code that ends before it was
+    /// checked to the end (see [`ProcSite::checked`]). `None` for a clean body, and for one
+    /// whose failure the compiler could not place.
+    pub checked_until: Option<u32>,
     /// The variables declared in the body itself (not in a nested procedure or a struct), found with the
     /// procedures so that a rule does not walk the body again.
     pub decls: Vec<DeclSite<'a>>,
@@ -69,6 +73,13 @@ pub struct DeclSite<'a> {
 }
 
 impl ProcSite<'_> {
+    /// The compiler checked the code at `span` to the end: the whole body is clean, or the body
+    /// failed partway and `span` ends before the failure. A rule that judges one statement or
+    /// loop at a time may run on these; one that needs the whole body asks `clean`.
+    pub fn checked(&self, span: Span) -> bool {
+        self.clean || self.checked_until.is_some_and(|at| span.end <= at)
+    }
+
     /// Type facts recorded for this body mean the same in every check. A body that failed to
     /// check keeps the facts of what was checked before the failure; what was not has none, and
     /// a rule that reads a missing fact skips it.
@@ -814,17 +825,28 @@ fn find_procs<'a>(
                 let named = decl.filter(|d| d.value.get().is_some_and(|v| v.span == x.span));
 
                 if let Some(body) = lit.body() {
+                    let recorded = compiler.ed.facts().is_some();
+                    let clean = if recorded {
+                        compiler.ide_body_is_clean(body.span)
+                    } else {
+                        compiler.marked_body_is_clean(body.span)
+                    };
+                    let checked_until = if clean {
+                        None
+                    } else if recorded {
+                        compiler.ide_body_checked_until(body.span)
+                    } else {
+                        compiler.marked_body_checked_until(body.span)
+                    };
+
                     out.push(ProcSite {
                         header,
                         body,
                         decl: named,
                         poly: p,
                         is_macro: m,
-                        clean: if compiler.ed.facts().is_some() {
-                            compiler.ide_body_is_clean(body.span)
-                        } else {
-                            compiler.marked_body_is_clean(body.span)
-                        },
+                        clean,
+                        checked_until,
                         decls: Vec::new(),
                     });
                     collect_procs(&body.stmts, Some(out.len() - 1), p, m, compiler, out);

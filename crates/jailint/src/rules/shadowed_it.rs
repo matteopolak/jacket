@@ -35,7 +35,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     let it = Sym::intern("it");
 
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
@@ -46,6 +46,10 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             let S::For(f) = &outer.kind else {
                 return true;
             };
+
+            if !p.checked(outer.span) {
+                return true;
+            }
 
             if !binds_it(f, it) {
                 return true;

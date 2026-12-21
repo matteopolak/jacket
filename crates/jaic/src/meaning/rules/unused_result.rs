@@ -21,7 +21,7 @@ pub fn check(site: &Site, _: &State, out: &mut Vec<Finding>) {
     }
 
     for p in &site.procs {
-        if !p.clean {
+        if !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
@@ -32,6 +32,11 @@ pub fn check(site: &Site, _: &State, out: &mut Vec<Finding>) {
             let S::Expr(e) = &s.kind else {
                 return true;
             };
+
+            if !p.checked(s.span) {
+                return true;
+            }
+
             let E::Call {
                 callee,
                 args,

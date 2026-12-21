@@ -36,13 +36,14 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
         jaic::ast::walk::walk(&p.body.stmts, &mut |n, _| {
             if let Some(s) = n.stmt()
                 && let S::For(f) = &s.kind
+                && p.checked(s.span)
                 && let Some(found) = examine(cx, s, f)
             {
                 out.push(found);

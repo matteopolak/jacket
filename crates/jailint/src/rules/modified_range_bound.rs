@@ -28,7 +28,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
@@ -46,9 +46,17 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             }
         });
         walk(&p.body.stmts, &mut |n, _| {
-            let Some(S::For(f)) = n.stmt().map(|s| &s.kind) else {
+            let Some(for_stmt) = n.stmt() else {
                 return true;
             };
+            let S::For(f) = &for_stmt.kind else {
+                return true;
+            };
+
+            if !p.checked(for_stmt.span) {
+                return true;
+            }
+
             let ForOver::Range(lo, hi) = &f.over else {
                 return true;
             };

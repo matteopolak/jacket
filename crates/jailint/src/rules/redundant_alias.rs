@@ -50,7 +50,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     }
 
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
@@ -61,7 +61,10 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             for pair in list.windows(2) {
                 let (first, next) = (&pair[0], &pair[1]);
 
-                if cx.in_code_operand(first.span) || cx.in_code_operand(next.span) {
+                if !p.checked(next.span)
+                    || cx.in_code_operand(first.span)
+                    || cx.in_code_operand(next.span)
+                {
                     continue;
                 }
 

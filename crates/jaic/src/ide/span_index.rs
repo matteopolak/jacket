@@ -623,6 +623,38 @@ impl Compiler {
         done
     }
 
+    /// Where the check of the only procedure of `procs` (the checks of the body at `body`) failed,
+    /// when it stopped partway inside the body.
+    pub(super) fn failure_inside(&self, procs: &[ProcId], body: Span) -> Option<u32> {
+        let [id] = *procs else {
+            return None;
+        };
+        let p = self.proc(id);
+
+        if p.is_poly || p.is_macro || p.bindings.is_some() || p.body_state != BodyState::Queued {
+            return None;
+        }
+
+        let (_, error) = self.pr.lenient_failures.get(&id)?;
+        let at = error.span;
+
+        (at.file == body.file && body.start <= at.start && at.end <= body.end).then_some(at.start)
+    }
+
+    /// Where the check of the body at `body` stopped, when it failed partway: what ends before
+    /// that was checked to the end, as far as the facts go. `None` when the body is a
+    /// procedure with more than one check (a polymorph, a macro), did not fail where the
+    /// compiler could say, or failed outside its own text.
+    pub fn ide_body_checked_until(&self, body: Span) -> Option<u32> {
+        let (sections, mark) = self.ide_sections(body.file)?;
+        let procs = sections
+            .bodies
+            .get_or_init(|| self.ide_doc_procs(&sections, mark, |p| Some(p.lit.body()?.span)))
+            .get(&body);
+
+        self.failure_inside(&procs, body)
+    }
+
     /// What a followed change kept is what building it all again gives: the members of each
     /// document, every map built, and where each procedure is named.
     #[cfg(debug_assertions)]

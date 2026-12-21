@@ -638,6 +638,16 @@ impl Compiler {
             .unwrap_or_default()
     }
 
+    /// [`Compiler::ide_body_checked_until`] for a compile that keeps marks.
+    pub fn marked_body_checked_until(&self, body: Span) -> Option<u32> {
+        let marks = self.ed.marks.as_ref()?;
+        let procs = marks
+            .bodies
+            .get_or_init(|| self.marked_procs(|p| Some(p.lit.body()?.span)));
+
+        self.failure_inside(procs.get(&body).map_or(&[][..], Vec::as_slice), body)
+    }
+
     /// The body at `span` checked to the end in every instance.
     pub fn marked_body_is_clean(&self, body: Span) -> bool {
         let Some(marks) = &self.ed.marks else {

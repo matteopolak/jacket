@@ -21,7 +21,7 @@ use jaic::intern::Sym;
 use jaic::types::{TypeId, TypeKind};
 
 use super::{PlaceUse, place_use};
-use crate::syntax::Cx;
+use crate::syntax::{Cx, ProcSite};
 use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
@@ -33,26 +33,26 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        if p.is_macro || !(p.clean || p.checked_until.is_some()) {
             continue;
         }
 
-        examine_block(cx, &p.body.stmts, p.body.span.end, out);
+        examine_block(cx, p, &p.body.stmts, p.body.span.end, out);
         walk(&p.body.stmts, &mut |n, _| {
             if let Some(s) = n.stmt() {
                 match &s.kind {
-                    S::Block(b) => examine_block(cx, &b.stmts, b.span.end, out),
+                    S::Block(b) => examine_block(cx, p, &b.stmts, b.span.end, out),
                     // A `case` body and the arms of a `#if` are statement lists of their own.
                     S::Switch(sw) | S::StaticSwitch(sw) => {
                         for c in &sw.cases {
-                            examine_block(cx, &c.body, c.span.end, out);
+                            examine_block(cx, p, &c.body, c.span.end, out);
                         }
                     }
                     S::StaticIf(si) => {
-                        examine_block(cx, &si.then_branch, si.then_arm.end, out);
+                        examine_block(cx, p, &si.then_branch, si.then_arm.end, out);
 
                         if let Some(arm) = si.else_arm {
-                            examine_block(cx, &si.else_branch, arm.end, out);
+                            examine_block(cx, p, &si.else_branch, arm.end, out);
                         }
                     }
                     _ => {}
@@ -94,11 +94,15 @@ fn is_increment(s: &Stmt, n: Sym) -> bool {
             && matches!(rhs[0].kind, E::Int(n, ..) if n.get() == 1))
 }
 
-fn examine_block(cx: &Cx, stmts: &[Stmt], block_end: u32, out: &mut Vec<Finding>) {
+fn examine_block(cx: &Cx, p: &ProcSite, stmts: &[Stmt], block_end: u32, out: &mut Vec<Finding>) {
     for (k, s) in stmts.iter().enumerate() {
         let S::For(f) = &s.kind else {
             continue;
         };
+
+        if !p.checked(s.span) {
+            continue;
+        }
 
         if f.reverse || f.reverse_if.is_some() || f.iterator.is_some() || f.declares_in_caller() {
             continue;

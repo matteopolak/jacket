@@ -1344,6 +1344,9 @@ mod accuracy;
 #[path = "rules/diagnostic_ranges.rs"]
 mod diagnostic_ranges;
 
+#[path = "rules/failed_bodies.rs"]
+mod failed_bodies;
+
 #[path = "rules/lifetime_returns.rs"]
 mod lifetime_returns;
 
