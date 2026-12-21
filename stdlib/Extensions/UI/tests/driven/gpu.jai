@@ -82,7 +82,7 @@ solid_view :: (renderer: *Renderer, width: int, height: int, color: [4] u8) -> W
     layout: WGPUTexelCopyBufferLayout;
     layout.bytesPerRow = cast(u32) width * 4;
     layout.rowsPerImage = cast(u32) height;
-    wgpuQueueWriteTexture(renderer.queue, *destination, pixels.data, cast(u64) pixels.count, *layout, *desc.size);
+    wgpuQueueWriteTexture(renderer.queue, *destination, pixels.data, cast(Native_Size) pixels.count, *layout, *desc.size);
 
     return texture, wgpuTextureCreateView(texture, null);
 }

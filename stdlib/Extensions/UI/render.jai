@@ -860,7 +860,7 @@ encode :: (r: *Renderer, ui: *UI_State, view: WGPUTextureView, clear: Color) {
         layout.rowsPerImage = ATLAS_SIZE;
         extent := WGPUExtent3D.{ ATLAS_SIZE, ATLAS_SIZE, 1 };
 
-        wgpuQueueWriteTexture(r.queue, *destination, ui.text.atlas.pixels.data, cast(u64) ui.text.atlas.pixels.count, *layout, *extent);
+        wgpuQueueWriteTexture(r.queue, *destination, ui.text.atlas.pixels.data, cast(Native_Size) ui.text.atlas.pixels.count, *layout, *extent);
         r.atlas_version = ui.text.atlas.version;
     }
 
@@ -869,7 +869,7 @@ encode :: (r: *Renderer, ui: *UI_State, view: WGPUTextureView, clear: Color) {
     wgpuQueueWriteBuffer(r.queue, r.uniforms, 0, *globals, 16);
 
     if r.staged.count {
-        wgpuQueueWriteBuffer(r.queue, r.instances, 0, r.staged.data, cast(u64) (r.staged.count * size_of(Instance_Data)));
+        wgpuQueueWriteBuffer(r.queue, r.instances, 0, r.staged.data, cast(Native_Size) (r.staged.count * size_of(Instance_Data)));
     }
 
     color: WGPURenderPassColorAttachment;
@@ -951,7 +951,7 @@ image_group :: (r: *Renderer, source: *Source_Ref) -> WGPUBindGroup {
         layout.rowsPerImage = cast(u32) picture.height;
         extent := WGPUExtent3D.{ cast(u32) picture.width, cast(u32) picture.height, 1 };
 
-        wgpuQueueWriteTexture(r.queue, *destination, picture.pixels.data, cast(u64) picture.pixels.count, *layout, *extent);
+        wgpuQueueWriteTexture(r.queue, *destination, picture.pixels.data, cast(Native_Size) picture.pixels.count, *layout, *extent);
         entry.uploaded = true;
         entry.stamp = stamp;
         r.stats.image_uploads += 1;

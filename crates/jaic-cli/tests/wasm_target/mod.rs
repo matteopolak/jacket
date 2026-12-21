@@ -244,6 +244,32 @@ fn wasm_examples_run_as_wasi_commands() {
     }
 }
 
+/// The WebGPU examples that run in a page build for the 32-bit web target, where the C `size_t`
+/// of `wgpuQueueWriteBuffer` and its kin is 32 bits wide (the other tests here build 64-bit
+/// modules, which accept a 64-bit size).
+#[test]
+fn webgpu_examples_build_for_the_web() {
+    if !toolchain::buildable("wasm32-unknown-web") {
+        return;
+    }
+
+    for (id, main) in [("textured-cube", "main.jai"), ("raymarch-gpu", "main.jai")] {
+        let folder = repo_root().join("examples").join(id);
+        let dir = TempDir::new(&format!("web-example-{id}"));
+        let module = dir.join(format!("{id}.wasm"));
+
+        let output = test_support::jaic!()
+            .args([main, "-target", "wasm32-unknown-web", "-exe"])
+            .arg(&module)
+            .current_dir(&folder)
+            .output()
+            .unwrap();
+
+        assert!(output.status.success(), "{id}: {}", text(&output.stderr));
+        assert!(module.exists(), "{id}: no module was written");
+    }
+}
+
 /// The runner maps the virtual temporary directory to actual configured host
 /// storage, including writes and subsequent reads from emitted WASI programs.
 #[test]

@@ -211,7 +211,7 @@ render_scene :: (r: *Renderer, target: WGPUTextureView, width: s32, height: s32,
     globals.camera = .[camera.position.x, camera.position.y, camera.position.z, 0];
     globals.fog = .[r.clear[0], r.clear[1], r.clear[2], 0.008];
     wgpuQueueWriteBuffer(r.queue, r.globals_buffer, 0, *globals, size_of(Globals));
-    wgpuQueueWriteBuffer(r.queue, r.instance_buffer, 0, r.packed.data, cast(u64) (r.packed.count * INSTANCE_STRIDE));
+    wgpuQueueWriteBuffer(r.queue, r.instance_buffer, 0, r.packed.data, cast(Native_Size) (r.packed.count * INSTANCE_STRIDE));
 
     color: WGPURenderPassColorAttachment;
     color.view = target;
@@ -352,8 +352,8 @@ upload_meshes :: (r: *Renderer) {
     r.instance_buffer = create_buffer(r, cast(u64) ((MAX_ENTITIES + 1) * INSTANCE_STRIDE), .Vertex | .CopyDst);
     r.globals_buffer = create_buffer(r, size_of(Globals), .Uniform | .CopyDst);
 
-    wgpuQueueWriteBuffer(r.queue, r.vertex_buffer, 0, r.meshes.vertices.data, cast(u64) (r.meshes.vertices.count * size_of(Vertex)));
-    wgpuQueueWriteBuffer(r.queue, r.index_buffer, 0, r.meshes.indices.data, cast(u64) (r.meshes.indices.count * size_of(u32)));
+    wgpuQueueWriteBuffer(r.queue, r.vertex_buffer, 0, r.meshes.vertices.data, cast(Native_Size) (r.meshes.vertices.count * size_of(Vertex)));
+    wgpuQueueWriteBuffer(r.queue, r.index_buffer, 0, r.meshes.indices.data, cast(Native_Size) (r.meshes.indices.count * size_of(u32)));
 }
 
 ensure_depth :: (r: *Renderer, width: s32, height: s32) {
