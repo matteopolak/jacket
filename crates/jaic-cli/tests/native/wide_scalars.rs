@@ -162,7 +162,7 @@ fn wide_integer_operations_match_with_tpde() {
     );
 }
 
-/// The same operations from our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same operations from our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn wide_integer_operations_match_with_direct() {
@@ -316,7 +316,7 @@ fn wide_integer_overflow_checks_report_each_overflow_with_tpde() {
     overflow_checks_report_each_overflow("tpde");
 }
 
-/// The same from our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same from our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn wide_integer_overflow_checks_report_each_overflow_with_direct() {

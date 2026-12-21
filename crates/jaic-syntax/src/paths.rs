@@ -1,6 +1,44 @@
 //! Path helpers shared by the compiler, the language server and the linter: lexical
 //! normalisation, canonicalisation without Windows' verbatim prefix, a cache for it, and the
 //! standard library directory a native tool starts with.
+//!
+//! Which file a path names is decided by one key, `FileSystem::canonical` (`crates/jaic/src/sema/modules.rs`), never by spelling. `./src/main.jai`, `src//main.jai`, `src/../src/main.jai`, a symlinked path, and a differently cased spelling on a case-insensitive disk are one file.
+//!
+//! ## Canonical paths
+//!
+//! - `canonical` normalises lexically, then resolves on disk when the file exists (symlinks, on-disk case, no `\\?\` prefix). Files not on disk (unsaved buffers, the browser file system) keep their lexical form.
+//! - `SourceState::canon` remembers answers and, for a regular file, takes the real path of its folder plus the file's name from `FileSystem::plain_files` (one listing per folder), so a folder is walked once. A name not in the listing (another case, a link) is resolved by walking the path.
+//! - The language server's `OverlayFs` also folds Windows drive letters and separators, so open documents meet disk files in the same key.
+//! - The key deduplicates loaded files, maps open documents to compiled files, and decides which files record editor facts: everything under the root file's folder plus all open documents. A build file adding `../src/main.jai` still gives that file hover and diagnostics.
+//! - Display keeps the user's spelling (diagnostics, `#filepath`).
+//!
+//! ## Changing path handling
+//!
+//! Path helpers live in `crates/jaic-syntax/src/paths.rs`, shared by `jaic`, `jailsp` and `jailint`: `file_identity`, `normalize`, `canonicalize`, `CanonCache`, `default_stdlib_dir()`. Add new ones there.
+//!
+//! Compare paths through `canonical`, never `==` or `starts_with` on strings, and fix `canonical` rather than patching a comparison site. Virtual sources (`<input>`) compare as written.
+//!
+//! Tests: `crates/jai-language-server/tests/build_file_entries.rs`.
+//!
+//! The prelude supplies the built-in types, `Context` and allocators loaded before a program. Its module name is always `prelude`; `#import "Preload"` aliases it whatever the file is called.
+//!
+//! ```sh
+//! JAIC_STDLIB=/path/to/stdlib JAIC_PRELUDE=Base.jai jaic hello.jai
+//! ```
+//! ## Finding the prelude
+//!
+//! - The stdlib folder comes from `JAIC_STDLIB`, then `stdlib/` beside the executable (following symlinks), then, in a build made from a checkout, that checkout's `stdlib/`. The checkout's folder is `crates/jaic-syntax/src/paths.rs`'s `source_stdlib`, taken from where the crate was compiled, so the target folder and the working directory do not matter. Release packaging sets `JACKET_PACKAGED_BUILD` (`tools/dev/build_pgo.py`), which leaves it out: a packaged binary never names a path of the machine that built it. Without any of them `jaic`, `jailint` and `jailsp` stop with the missing-stdlib error, which for a source build names the checkout's folder.
+//! - `jaic::PRELUDE_ENTRIES` (`crates/jaic/src/lib.rs`) lists candidates relative to that folder in priority order: `prelude/module.jai`, then `Preload.jai`. Detection uses the compiler's `FileSystem`, so browser files follow the same rules.
+//! - `JAIC_PRELUDE` overrides detection. Absolute paths may be outside the stdlib; relative ones resolve from it; empty means detect. A missing explicit file is an error, never a fallback.
+//! - The stdlib folder stays the module root wherever the prelude file lives. Relative `#load` paths still resolve from the file containing the directive.
+//!
+//! ## Changing the candidates
+//!
+//! - Add a relative path to `PRELUDE_ENTRIES` with a detection-order and root-recovery test.
+//! - Front ends call `Options::set_stdlib`, which sets both `preload` and `preload_stdlib`; keep them together. `stdlib_root_from_preload` is only for detected layouts and older callers.
+//! - The selected file is excluded from import suggestions and language-server auto-import by path.
+//!
+//! Editors: VS Code `jacket.stdlib.prelude` and Neovim `stdlib = { prelude = 'Base.jai' }` pass `JAIC_PRELUDE` to `jailsp` and `jaic`. The browser has no environment and detects on its virtual filesystem.
 use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;

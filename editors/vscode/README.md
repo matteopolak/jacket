@@ -76,4 +76,4 @@ See [the extension's documentation](https://github.com/matteopolak/jacket/blob/m
 
 Standard library files open read-only, so a stray save does not change every program. With `auto` they stay editable when an open folder contains the standard library (working on the stdlib itself); `always` and `never` decide regardless. Run "Toggle Active Editor Read-only in Session" to edit one file anyway.
 
-The prelude initializes built-in types and context before each program. `jacket.stdlib.prelude` overrides detection (`prelude/module.jai` by default); `~` expands to the home folder. Empty settings inherit `JAIC_PRELUDE`. See [prelude selection](../../docs/maintainers/compiler/prelude-selection.md).
+The prelude initializes built-in types and context before each program. `jacket.stdlib.prelude` overrides detection (`prelude/module.jai` by default); `~` expands to the home folder. Empty settings inherit `JAIC_PRELUDE`. See [prelude selection](../../crates/jaic-syntax/src/paths.rs).

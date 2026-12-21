@@ -14,7 +14,7 @@ fn soft_long_double_matches_the_x87() {
     soft_matches_the_x87("cranelift");
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(target_os = "linux")]
 fn soft_long_double_matches_the_x87_with_direct() {
@@ -78,7 +78,7 @@ fn soft_long_double_matches_the_x87_edge_table() {
     edge_table_with(&["llvm", "cranelift"]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(target_os = "linux")]
 fn soft_long_double_matches_the_x87_edge_table_with_direct() {
@@ -129,7 +129,7 @@ fn long_double_to_integer_saturates_on_every_backend() {
     saturates_with(&backends);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(target_os = "linux")]
 fn long_double_to_integer_saturates_with_direct() {

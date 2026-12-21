@@ -333,4 +333,4 @@ Foo = { git = "github.com/someone/repo", version = "^1.2.0", path = "modules/rep
 
 ## What it needs
 
-`git` on `PATH`. `curl` on `PATH` for the forge APIs. Related: [jacket](jacket.md), [module search order](../maintainers/compiler/project.md#module-search-order), [toolchain discovery](../targets/toolchain-discovery.md).
+`git` on `PATH`. `curl` on `PATH` for the forge APIs. Related: [jacket](jacket.md), module search order, [toolchain discovery](../targets/toolchain-discovery.md).

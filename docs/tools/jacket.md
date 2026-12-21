@@ -132,7 +132,7 @@ jacket upgrade --yes            # no prompt
 
 ## jacket.toml
 
-The project is the nearest directory above the working directory that holds a `jacket.toml`. For `jailsp` it is the nearest one above the open file. Every key is optional. Editors apply config changes on save ([saved configuration](../maintainers/compiler/saved-configuration.md)).
+The project is the nearest directory above the working directory that holds a `jacket.toml`. For `jailsp` it is the nearest one above the open file. Every key is optional. Editors apply config changes on save (saved configuration).
 
 In VS Code, Even Better TOML gives completion and validation through the schema the extension ships. `node editors/vscode/scripts/build.ts schemas` writes `jacket.schema.json` into the `schemas` folder of the extension, and other editors can point Taplo at that file.
 

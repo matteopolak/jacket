@@ -1,5 +1,5 @@
 //! The units a process keeps in memory for the compiles that follow, shared by every compile
-//! that is given the same [`UnitCache`] ([module cache](../../../../../docs/compiler/module-cache.md)).
+//! that is given the same [`UnitCache`] (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
 //! Only units of the standard library are kept, and only while the file system names one state
 //! of it ([`jaic_syntax::filesystem::FileSystem::stdlib_epoch`]): an entry made in one state is

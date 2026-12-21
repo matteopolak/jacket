@@ -9,7 +9,7 @@ Each dev command has one name, and CI's format and lint steps call the same reci
 | Recipe | Does |
 | --- | --- |
 | `build` | Builds `jaic-cli`, `jai-language-server`, `jailint`, `target/jaifmt` and the native pieces a release archive ships (`--release`, `--native=false`) |
-| `fmt` | `jaifmt` on Jai; `cargo fmt` plus [`rust-spacing`](rust-style.md) on Rust (`--check`, `--lang`, `--staged`) |
+| `fmt` | `jaifmt` on Jai; `cargo fmt` plus `rust-spacing` on Rust (`--check`, `--lang`, `--staged`) |
 | `lint` | `jailint -D warnings` on Jai; clippy on Rust (`--fix`, `--lang`, `--staged`) |
 | `check` | `fmt --check`, `lint`, `editor`, `nvim-test --unit` (fails without nvim 0.11+) |
 | `test` | `cargo nextest run --profile ci` (needs cargo-nextest) plus doctests and the `tools/` unittests (`--suite cargo\|tools\|all`, `--crate`, `--partition slice:K/N`) |
@@ -22,15 +22,15 @@ Each dev command has one name, and CI's format and lint steps call the same reci
 | `vscode-try [FOLDER]` | Opens VS Code in a throwaway profile with only the built extension and tools |
 | `profile-report PROFILE` | Summarizes a samply profile ([profiling](benchmarks.md#profiling)) |
 
-Every script runs as `python3 tools/<folder>/x.py` from any folder, with or without `just` ([module path](tools-layout.md#module-path)).
+Every script runs as `python3 tools/<folder>/x.py` from any folder, with or without `just` (module path).
 
-`just build` gives a checkout what a release archive has beside `stdlib/`: it builds the third-party libraries the stdlib binds into `target/native-libs/<platform>` ([native libraries](native-libs.md); the first run is slow, SDL3 alone takes minutes) and the `Bindings_Generator` helpers. Both need the LLVM SDK ([LLVM setup](llvm-setup.md)). A plain `cargo build` only makes the Rust binaries.
+`just build` gives a checkout what a release archive has beside `stdlib/`: it builds the third-party libraries the stdlib binds into `target/native-libs/<platform>` (native libraries; the first run is slow, SDL3 alone takes minutes) and the `Bindings_Generator` helpers. Both need the LLVM SDK ([LLVM setup](llvm-setup.md)). A plain `cargo build` only makes the Rust binaries.
 
 To add a recipe, give it a doc comment and a `[group(...)]`, keep the body to one command, and put logic in `dev.py`. Needs just 1.58. `JAI_JOBS` sets the default `--jobs` (3).
 
 ## Tests
 
-`cargo nextest run --profile ci`. Settings are in `.config/nextest.toml`, which lists tests left out because they need separately supplied sources; add to `default-filter` to skip another. Nextest does not run doctests, so `just test` runs `cargo test --doc` too. Binaries built from this checkout find its `stdlib/` themselves ([prelude selection](../compiler/prelude-selection.md)), so building and running need no `JAIC_STDLIB`. `.cargo/config.toml` still sets it for cargo-run tests, which read the path from the environment; a value already in the environment wins. The compiler and stdlib test tools are in [testing](testing.md).
+`cargo nextest run --profile ci`. Settings are in `.config/nextest.toml`, which lists tests left out because they need separately supplied sources; add to `default-filter` to skip another. Nextest does not run doctests, so `just test` runs `cargo test --doc` too. Binaries built from this checkout find its `stdlib/` themselves (prelude selection), so building and running need no `JAIC_STDLIB`. `.cargo/config.toml` still sets it for cargo-run tests, which read the path from the environment; a value already in the environment wins. The compiler and stdlib test tools are in [testing](testing.md).
 
 Each crate's integration tests build as one binary, `integration`, from `tests/main.rs`: every file in `tests/` is a module there, so the compiler is linked once per crate rather than once per file. The crates set `autotests = false`, so cargo no longer finds a new file by itself. Add it to `tests/main.rs`:
 
@@ -103,7 +103,7 @@ A new per-system file under `stdlib/internal` (imports `windows-api`, a part of 
 
 `.githooks/pre-push` runs two checks (`actions` and `clippy`; the generated native bindings are checked as part of `clippy`). Skip either with `--no-verify` or `JAI_HOOK_SKIP`.
 
-- `actions`: `tools/ci/check_action_pins.py` ([action pins](action-pins.md)), only when the pushed commits change `.github/workflows` or `.github/actions`; CI checks the pins on every push. A broken or unreachable check blocks the push; available updates are only printed.
+- `actions`: `tools/ci/check_action_pins.py` (action pins), only when the pushed commits change `.github/workflows` or `.github/actions`; CI checks the pins on every push. A broken or unreachable check blocks the push; available updates are only printed.
 - `clippy`: checks that CI's clippy has passed for the packages whose Rust or `Cargo.toml` files the pushed commit changes against `origin/main` (every package for a workspace-wide file such as `rust-toolchain.toml` or `Cargo.lock`), and that the tests of the stdlib modules whose `.jai` files it changes have passed, via `tools/dev/pre_push_clippy.py`. It never runs cargo itself: git holds the SSH connection to GitHub while the hook runs, and GitHub closes it after a few idle minutes, so a cold or lock-blocked clippy broke the push. Run the lint first:
 
 ```bash
@@ -178,20 +178,20 @@ A fix is done when a test fails before it and passes after it, on a machine CI h
 | Workflow | Runs |
 | --- | --- |
 | `ci.yml` | pushes to `main`, pull requests, nightly and manual runs |
-| `fuzz.yml` | nightly fuzzing ([fuzzing](fuzzing.md)) |
+| `fuzz.yml` | nightly fuzzing (fuzzing) |
 | `http-conformance.yml` | when `stdlib/Extensions/Http/**` or its harness changes |
 | `float-corpus.yml` | nightly: the whole float parsing corpus (`JACKET_FLOAT_FULL=1`) |
 | `websocket-conformance.yml` | nightly, and when `stdlib/Extensions/WebSocket/**` or `tools/conformance/websocket/**` changes |
 | `release.yml` | tags ([releases](releases.md)) |
 | `compile-bench.yml`, `browser-release.yml` | manual only |
 
-`ci.yml` starts with a `changes` job running `tools/ci/ci_changes.py`, which emits the list of job ids to run from the changed paths ([CI job selection](ci-job-selection.md)). It also picks the tier: pushes and pull requests run the fast tier (aiming for ten minutes), nightly and manual runs the full tier. Only the full tier runs the stdlib tests at `-O2` (every program is optimized again, which takes as long as the other modes together), the stdlib under ASan, and the stdlib runs for other CPUs in two Linux x64 legs of their own (`wasm32`; `cross` for i686, s390x, armv7 and powerpc64); the fast tier runs the sanitizer sweep of the corpus and compiler tests in one job per host. The test matrices live in that script and `test_ci_changes.py` checks them. A change that only touches prose sets `code=false` and skips build and test jobs; docs that a test or generator reads count as code (`READ_BY_TESTS`).
+`ci.yml` starts with a `changes` job running `tools/ci/ci_changes.py`, which emits the list of job ids to run from the changed paths (CI job selection). It also picks the tier: pushes and pull requests run the fast tier (aiming for ten minutes), nightly and manual runs the full tier. Only the full tier runs the stdlib tests at `-O2` (every program is optimized again, which takes as long as the other modes together), the stdlib under ASan, and the stdlib runs for other CPUs in two Linux x64 legs of their own (`wasm32`; `cross` for i686, s390x, armv7 and powerpc64); the fast tier runs the sanitizer sweep of the corpus and compiler tests in one job per host. The test matrices live in that script and `test_ci_changes.py` checks them. A change that only touches prose sets `code=false` and skips build and test jobs; docs that a test or generator reads count as code (`READ_BY_TESTS`).
 
 Main jobs: `test` (Rust tests in nextest shards, format, lint, repo checks, differential testing, stdlib target checks), `stdlib-runtime` ([stdlib runtime tests](testing.md#stdlib-runtime-tests)), `sanitizers` ([sanitizers](../../targets/sanitizers.md)), `scripting-wasm`, `upstream-smoke` ([upstream corpus](upstream-corpus.md#smoke-tests)), `vscode-extension`, `neovim-plugin`, `emacs-package`, `dependency-hygiene`, path-gated jobs (`sdl3`, `clipboard-linux`, `nix`, packaging, and the `windows-*` jobs) and `docs`.
 
 Things to know when editing workflows:
 
-- Every action is pinned by commit SHA with a version comment; keep `permissions: contents: read`. `tools/ci/check_action_pins.py` verifies the pins and applies updates ([action pins](action-pins.md)).
+- Every action is pinned by commit SHA with a version comment; keep `permissions: contents: read`. `tools/ci/check_action_pins.py` verifies the pins and applies updates (action pins).
 - Keep each check's step id paired with its `steps.<id>.outcome` test in the job's final enforcement step, or failures are silently ignored.
 - Tool versions the workflows download live in `.github/pins.json`; `python3 tools/ci/pins.py check` fails when a workflow disagrees, `pins.py sync` rewrites them.
 - Workflows call scripts in `tools/ci/` instead of carrying shell logic. A `test_*.py` under `tools/` is picked up by the Python test step; Node tests are added to the job by hand.

@@ -31,7 +31,7 @@
 | `Vt` | sans-IO streaming DEC ANSI parser with UTF-8, CSI, OSC and DCS callbacks | [vt](vt.md) |
 | `Iprof_Trace` | records Iprof zones as nested per-frame timelines and saves/loads them in a small binary format (`.jipt`); `@experimental` | [iprof-trace](iprof-trace.md) |
 | `Assets` | `load_asset`: a program's files from disk natively, over `fetch` in the playground | [assets](assets.md) |
-| `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [gRPC](grpc.md), [independent interop](../maintainers/tools/grpc-interop.md) |
+| `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [gRPC](grpc.md), independent interop |
 | `WebSocket` | RFC 6455 messages, permessage-deflate and fiber client/server upgrades | [websocket](websocket.md) |
 | `Udp` | non-blocking IPv4 UDP datagram sockets for games and discovery | [udp](udp.md) |
 | `Http` | sans-IO HTTP/1.x codec, plus a fiber server and client | [codec](http-codec.md), [server](http-server.md), [client](http-client.md), [HTTP/2](http2.md) |

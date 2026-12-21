@@ -1,5 +1,5 @@
 // libc calls back into #c_call procedures: under the interpreter they are reached through
-// native thunks (see docs/maintainers/compiler/interpreter.md).
+// native thunks (see crates/jaic/src/interp/mod.rs).
 #import "Basic";
 
 libc :: #system_library "libc";

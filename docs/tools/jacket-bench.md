@@ -12,4 +12,4 @@ The measuring flags (`--samples`, `--warmup`, `--measure-ms`, `--resamples`, `--
 
 ## Requirements
 
-`Extensions/Testing` and its Discovery plugin; `jaic` with the LLVM backend. [`tools/bench`](../maintainers/tools/benchmarks.md) is the maintainer harness for the compiler and tools; the standard library's suite is in [stdlib benchmarks](../maintainers/tools/stdlib-benchmarks.md).
+`Extensions/Testing` and its Discovery plugin; `jaic` with the LLVM backend. [`tools/bench`](../maintainers/tools/benchmarks.md) is the maintainer harness for the compiler and tools; the standard library's suite is in stdlib benchmarks.

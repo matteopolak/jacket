@@ -8,26 +8,26 @@ use super::{build_and_run, build_and_run_with, exe_path, jaic, read_ir_parts, re
 /// Every struct shape a C function can return (integer, float and mixed eightbytes, homogeneous
 /// float aggregates, arrays, nested structs, unions, memory-class results), returned by C to Jai
 /// and by `#c_call` Jai procedures to C, in the interpreter and in native builds. The fixture is
-/// generated; see docs/maintainers/native/c-abi.md. Skipped when no C compiler is installed.
+/// generated; see `crates/jaic/src/abi.rs`. Skipped when no C compiler is installed.
 #[test]
 fn c_struct_return_shapes() {
     run_shapes_fixture("c-struct-returns", "returns", &[]);
 }
 
-/// The same with the Cranelift code generator (docs/maintainers/native/cranelift-backend.md).
+/// The same with the Cranelift code generator (`crates/jaic-cranelift/src/lib.rs`).
 #[test]
 fn c_struct_return_shapes_with_cranelift() {
     run_shapes_fixture("c-struct-returns", "returns", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
+/// The same with TPDE (`crates/jaic-tpde/src/lib.rs`).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn c_struct_return_shapes_with_tpde() {
     run_shapes_fixture("c-struct-returns", "returns", &["-backend", "tpde"]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn c_struct_return_shapes_with_direct() {
@@ -42,20 +42,20 @@ fn c_aggregate_abi_shapes() {
     run_shapes_fixture("c-aggregate-abi", "shapes", &[]);
 }
 
-/// The same with the Cranelift code generator (docs/maintainers/native/cranelift-backend.md).
+/// The same with the Cranelift code generator (`crates/jaic-cranelift/src/lib.rs`).
 #[test]
 fn c_aggregate_abi_shapes_with_cranelift() {
     run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
+/// The same with TPDE (`crates/jaic-tpde/src/lib.rs`).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn c_aggregate_abi_shapes_with_tpde() {
     run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "tpde"]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn c_aggregate_abi_shapes_with_direct() {
@@ -69,7 +69,7 @@ fn c_variadic_aggregates() {
     run_shapes_fixture("c-variadic-aggregates", "variadics", &[]);
 }
 
-/// The same with the Cranelift code generator (docs/maintainers/native/cranelift-backend.md).
+/// The same with the Cranelift code generator (`crates/jaic-cranelift/src/lib.rs`).
 #[test]
 fn c_variadic_aggregates_with_cranelift() {
     run_shapes_fixture(
@@ -79,14 +79,14 @@ fn c_variadic_aggregates_with_cranelift() {
     );
 }
 
-/// The same with TPDE (docs/maintainers/native/tpde-backend.md).
+/// The same with TPDE (`crates/jaic-tpde/src/lib.rs`).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn c_variadic_aggregates_with_tpde() {
     run_shapes_fixture("c-variadic-aggregates", "variadics", &["-backend", "tpde"]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn c_variadic_aggregates_with_direct() {
@@ -289,7 +289,7 @@ fn run_shapes_fixture(fixture_dir: &str, stem: &str, args: &[&str]) {
     }
 }
 
-/// The fiber intrinsics (docs/maintainers/compiler/fibers.md) switch stacks the same way in the interpreter
+/// The fiber intrinsics (`crates/jaic/src/fiber.rs`) switch stacks the same way in the interpreter
 /// and in native code, with and without optimization, and from Cranelift's and TPDE's code.
 #[test]
 fn fibers_switch_stacks_like_the_interpreter() {

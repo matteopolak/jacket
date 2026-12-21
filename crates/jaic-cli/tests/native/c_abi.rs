@@ -215,7 +215,7 @@ fn c_structs_by_value() {
 /// `#c_call` procedures C reads from memory instead of its arguments (a struct field, a global, a
 /// `qsort` comparator in a struct), called by C on the interpreter's thread and on threads C
 /// starts, and called back through the stored pointer by Jai code. `jaic -interp` gives such
-/// procedures native thunk addresses (docs/maintainers/compiler/interpreter.md). Skipped when no C compiler
+/// procedures native thunk addresses (`crates/jaic/src/interp/mod.rs`). Skipped when no C compiler
 /// is installed.
 #[test]
 fn c_call_procedures_stored_in_memory() {
@@ -285,7 +285,7 @@ fn c_call_procedures_stored_in_memory() {
 /// A `#c_call` procedure that a thread C started calls may block on Jai threads under `jaic -interp`
 /// (a mutex, a condition variable, a join, a sleep), callbacks nest in C calls on every kind of
 /// thread, and a Jai thread keeps running while another one waits in a long C call; the output
-/// matches the native build (docs/maintainers/compiler/interpreter.md). Deadlocks among Jai threads,
+/// matches the native build (`crates/jaic/src/interp/mod.rs`). Deadlocks among Jai threads,
 /// and between a C thread's callback and a Jai thread, are reported. Skipped when no C compiler
 /// is installed.
 #[test]
@@ -1087,7 +1087,7 @@ fn c_long_double() {
 }
 
 /// Build each `(name, expected)` program in `dir` with tpde, where this jaic has it, and
-/// check what it prints (docs/maintainers/native/tpde-backend.md).
+/// check what it prints (`crates/jaic-tpde/src/lib.rs`).
 fn tpde_runs(dir: &Path, programs: &[(&str, &str)]) {
     if !cfg!(all(
         feature = "tpde",
@@ -1112,7 +1112,7 @@ fn tpde_runs(dir: &Path, programs: &[(&str, &str)]) {
 }
 
 /// Build each `(name, expected)` program in `dir` with our own code generator on x86-64 Linux,
-/// and check what it prints (docs/maintainers/native/direct-backend.md).
+/// and check what it prints (`crates/jaic-direct/src/lib.rs`).
 fn direct_runs(dir: &Path, programs: &[(&str, &str)]) {
     if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         return;
@@ -1162,7 +1162,7 @@ fn c_variadic_calls() {
         assert_eq!(String::from_utf8_lossy(&output.stdout), "ok\n", "with tpde");
     }
 
-    // Our own code generator (docs/maintainers/native/direct-backend.md).
+    // Our own code generator (crates/jaic-direct/src/lib.rs).
     if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         let output =
             build_and_run_with(&source, &dir, "varargs-direct", &["-backend", "direct"]).unwrap();

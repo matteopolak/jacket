@@ -49,11 +49,11 @@ A browser loop that calls none of those never yields to the page.
 
 ### Waiting
 
-Natively, `webgpu_wait` loops `ProcessEvents`. In the browser, all threads share one host thread ([inline threads](../maintainers/compiler/interpreter.md)), so a timed `WaitAny` waits in 2 ms slices while other threads run.
+Natively, `webgpu_wait` loops `ProcessEvents`. In the browser, all threads share one host thread (inline threads), so a timed `WaitAny` waits in 2 ms slices while other threads run.
 
 ## Native libraries
 
-`generated.jai` declares the procedures `#foreign libwgpu`. `jaic -interp` loads the shared library from the native-libs directory ([native libraries](../maintainers/tools/native-libs.md)); built programs link the static one, with system libraries listed `link_always` in the per-OS files. Release archives ship wgpu-native ([releases](../tools/install.md)). In a checkout, run:
+`generated.jai` declares the procedures `#foreign libwgpu`. `jaic -interp` loads the shared library from the native-libs directory (native libraries); built programs link the static one, with system libraries listed `link_always` in the per-OS files. Release archives ship wgpu-native ([releases](../tools/install.md)). In a checkout, run:
 
 ```sh
 python3 tools/bindings/fetch_wgpu_native.py

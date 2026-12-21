@@ -1,5 +1,5 @@
 //! `jacket test --coverage`: which lines of the code under test the tests ran.
-//! See docs/tools/jacket-test.md and docs/maintainers/tools/coverage.md.
+//! See `docs/tools/jacket-test.md` and `tools/coverage/report.py`.
 //!
 //! Every program the tests run (the unit-test program of a root, each golden program and each
 //! doc example) is built with `jaic -coverage`, which numbers its basic blocks and makes each

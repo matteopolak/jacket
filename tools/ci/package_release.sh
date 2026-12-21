@@ -6,7 +6,7 @@ set -eo pipefail
 exe=""
 if [ "$RUNNER_OS" = "Windows" ]; then exe=".exe"; fi
 # Code generation is a library beside jaic, opened on the first build that writes native code
-# (docs/maintainers/compiler/lazy-backend.md).
+# (crates/jaic-backend/src/lib.rs).
 case "$RUNNER_OS" in
   macOS) backend="libjaic_backend.dylib" ;;
   Windows) backend="jaic_backend.dll" ;;
@@ -42,7 +42,7 @@ cp -R "$PLAYGROUND_DIR" "$dir/playground"
 cp -R editors/debugger "$dir/debugger"
 rm -rf "$dir/debugger/__pycache__"
 # The native libraries the packaged stdlib binds, as tools/bindings/sources.json declares them
-# (docs/maintainers/tools/native-libs.md), in the archive's native-libs/<platform>, where jaic looks:
+# (tools/native_libs/build_native_libs.py), in the archive's native-libs/<platform>, where jaic looks:
 # the Windows crash runtime built into stdlib/ (the DLL is what `jaic -interp` and a metaprogram
 # load, the static archive what built programs link), wgpu-native (pinned and checksum-verified),
 # the C libraries built from pinned sources (static and shared, each with its licence under

@@ -158,7 +158,7 @@ The contents file lists the pages as a book's does: the first link to a local `.
 
 A numbered reference is written `[\[1\]](#ref-1)` in the text and `1. {#ref-1} [source](url)` in the list at the page's end. `{#id}` at the start of an item is an anchor for `#id` links, and the site draws the number small and raised.
 
-The repository's spec is written from `docs/language` before the site is built, because the pages are generated: `python3 tools/spec/build.py --out target/spec` (see [spec pages](../maintainers/tools/spec-pages.md)). `jacket doc` stops with that pointer when the contents file is missing.
+The repository's spec is written from `docs/language` before the site is built, because the pages are generated: `python3 tools/spec/build.py --out target/spec` (see spec pages). `jacket doc` stops with that pointer when the contents file is missing.
 
 ### Special blocks in guides
 
@@ -477,7 +477,7 @@ If `playground/` is missing or incomplete, which means a broken install, `jacket
 
 `jacket doc --check` writes no site, so it never looks for the files.
 
-**Your own bundle.** `--runtime <dir>` copies a bundle you built (`tools/browser/build_scripting_wasm.py --release --output <dir>`, see the [browser build](../maintainers/browser-bundle.md)) instead, and tests the examples in its own `engine.mjs` under Node. It fails with the build command when a file is missing.
+**Your own bundle.** `--runtime <dir>` copies a bundle you built (`tools/browser/build_scripting_wasm.py --release --output <dir>`, see the browser build) instead, and tests the examples in its own `engine.mjs` under Node. It fails with the build command when a file is missing.
 
 ## Publishing
 

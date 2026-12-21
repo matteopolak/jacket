@@ -1,6 +1,6 @@
 # Audio
 
-`Extensions/Audio` plays and decodes sound. An `Audio_Output` moves audio from a source to a player with pause and seek that take effect at once; it holds no device, so its logic is tested without hardware. `Audio_Device` is a player on the system's own audio (macOS, Linux and Windows) or WebAudio (the browser). A `Reader` decodes audio files without loading them whole and supports seeking. All of it is `@experimental`. The [music player](../maintainers/tools/dogfood.md) uses them.
+`Extensions/Audio` plays and decodes sound. An `Audio_Output` moves audio from a source to a player with pause and seek that take effect at once; it holds no device, so its logic is tested without hardware. `Audio_Device` is a player on the system's own audio (macOS, Linux and Windows) or WebAudio (the browser). A `Reader` decodes audio files without loading them whole and supports seeking. All of it is `@experimental`. The music player uses them.
 
 ## Output and device
 

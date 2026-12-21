@@ -1,7 +1,7 @@
 //! Diagnostics as text: one renderer for `jaic`'s compile and runtime errors, `jailint`'s
 //! lints and the command-line tools' own errors.
 //!
-//! Four layouts (see `docs/maintainers/compiler/diagnostics.md`):
+//! Four layouts (see `crates/jaic-syntax/src/diagnostics.rs`):
 //!
 //! - `Plain`, used when stderr is not a terminal (pipes, CI logs, tests): each tool's
 //!   long-standing ASCII text. `jaic` writes `path:line:col: error: message` with the line

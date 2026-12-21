@@ -4,7 +4,8 @@
 The wordmark is Lilita One (SIL Open Font License 1.1) converted to outlines
 and run through rough.js, so it matches the logo's double-stroke style and
 renders in <img> tags without any font. The logo is embedded unchanged. The
-wordmark is ink on light backgrounds and off-white on dark ones.
+wordmark is ink on light backgrounds and off-white on dark ones (a `<style>` block in the SVG). To change the look, edit
+`WORD`, `KERN`, `ROUGH` or the layout constants below and rerun. Do not edit banner.svg by hand.
 
 Rerun (needs Node, npm and network access; nothing shipped needs them):
 

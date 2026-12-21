@@ -11,7 +11,7 @@ the small native helper libraries built from our own C sources. One subcommand p
 
 None of them fetches sources or runs a supplied compiler binary; `data` also writes Unicode's and Go's
 conformance files from pinned downloads (tools/conformance/unicode, tools/conformance/archive). `runtime` and `watcher` are not steps of
-the normal build: `crates/jaic-cli/build.rs` embeds the same backends in jaic (docs/maintainers/native/crash-runtime-build.md);
+the normal build: `crates/jaic-cli/build.rs` embeds the same backends in jaic (crates/jaic-cli/build.rs);
 these are the same recipes for tools that need the libraries (and a hash receipt) as files.
 """
 

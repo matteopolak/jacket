@@ -37,7 +37,7 @@ Code in an `#if OS == ...` branch that the current target skips is checked by co
 - In a folder with no `jacket.toml`, a `build.jai`, `first.jai` or `main.jai` in any subfolder is the entry of its own program, unless another entry loads it. `.git`, `target` and `node_modules` are not searched.
 - A folder below the workspace whose `jacket.toml` has a `[project]` table is a program of its own, found when the workspace opens, not when one of its files does.
 - A file in a module folder (one with a `module.jai`) belongs to the program that imports the module, by name or with `#import,dir`, so it sees what that program gives it. Of several programs that import it, the smallest answers. A module file no program imports is checked as its module alone, and any other file no program reaches is checked on its own, so both still know the builtin types.
-- Changes to `jacket.toml` take effect when you save, not while you type ([saved configuration](../maintainers/compiler/saved-configuration.md)).
+- Changes to `jacket.toml` take effect when you save, not while you type (saved configuration).
 - Compile-time code in your project runs under a step budget and a time limit, so a looping `#run` stops at its own line ([limits](../tools/compile-time-limits.md)). In an [untrusted workspace](workspace-trust.md) it does not run at all.
 
 ## Settings
@@ -86,4 +86,4 @@ Indexing keeps the diagnostics of each program it checks and lets go of the comp
 
 ## How it works
 
-[The language server internals](../maintainers/compiler/language-server.md) describe sessions, caching and the protocol details.
+The language server internals describe sessions, caching and the protocol details.

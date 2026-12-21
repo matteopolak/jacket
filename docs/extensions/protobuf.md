@@ -47,7 +47,7 @@
 Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py protobuf --libraries jacket,borrow,unchecked,jai_protobuf`.
 <!-- /bench-results:protobuf -->
 
-`benchmarks/compare/protobuf` runs the same schema and values through both libraries, after checking that each decodes the other's bytes: a mixed message, 1 MiB of packed `fixed32`, 64 levels of nesting (not in jai-protobuf), 1,000 log lines and 2,000 tracing spans. `borrow` points strings into the input as jai-protobuf does, and `unchecked` is `borrow` without the UTF-8 check, the closest match to jai-protobuf. Jacket encodes 2.5 to 3 times faster; decoding like for like (`unchecked`), it is as fast on small messages and faster on logs and spans. The default decode copies and checks every string, which costs 15 to 20% on string-heavy messages. `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library. See [library comparisons](../maintainers/tools/library-comparisons.md).
+`benchmarks/compare/protobuf` runs the same schema and values through both libraries, after checking that each decodes the other's bytes: a mixed message, 1 MiB of packed `fixed32`, 64 levels of nesting (not in jai-protobuf), 1,000 log lines and 2,000 tracing spans. `borrow` points strings into the input as jai-protobuf does, and `unchecked` is `borrow` without the UTF-8 check, the closest match to jai-protobuf. Jacket encodes 2.5 to 3 times faster; decoding like for like (`unchecked`), it is as fast on small messages and faster on logs and spans. The default decode copies and checks every string, which costs 15 to 20% on string-heavy messages. `benchmarks/compare/protobuf/cpp/build.py` runs the same shapes through Google's C++ library. See library comparisons.
 
 ## Encoding and decoding a message
 
@@ -281,7 +281,7 @@ When `GRPC` is false, service bodies are skipped.
 
 Each service exposes typed client and server contexts, method descriptors, unary call conveniences and a `Handlers` and `register` server API. Handlers and their state belong to the caller and must outlive all registered requests. Generated adapters use the same message types and the common Grpc runtime. They do not regenerate a separate Schema module or duplicate framing.
 
-See the [independent peer procedure](../maintainers/tools/grpc-interop.md) for the required generated-client and generated-server interoperability matrix.
+See the independent peer procedure for the required generated-client and generated-server interoperability matrix.
 
 ## Not supported
 

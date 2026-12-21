@@ -1,6 +1,6 @@
 """What every developer-tools check shares: the repo root, the compiler environment and a checked run.
 
-A check imports `toolkit` and its siblings directly; each script puts `tools/` on the import path (docs/maintainers/tools/tools-layout.md#module-path).
+A check imports `toolkit` and its siblings directly; each script puts `tools/` on the import path (tools/generators/generate_tools_index.py).
 """
 
 from toolkit.hashing import sha256_bytes, sha256_file  # noqa: F401

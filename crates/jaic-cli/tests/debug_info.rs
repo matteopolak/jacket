@@ -953,7 +953,7 @@ fn lldb_session(dir: &str, backend: &str) {
 }
 
 /// `-backend tpde` writes line tables and procedures (no variables yet;
-/// docs/maintainers/native/tpde-backend.md).
+/// `crates/jaic-tpde/src/lib.rs`).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn tpde_dwarf_describes_procedures_and_lines() {

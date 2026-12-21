@@ -122,7 +122,7 @@ impl Compiler {
     /// Write the `notes` view field of `desc` from `notes`. An editor compile, or one whose rules
     /// report the notes nothing read, gives each note its own bytes with its place, so the note
     /// watch sees which compile-time code reads it
-    /// ([note readers](../../../../../docs/maintainers/compiler/note-readers.md)).
+    /// (note readers (`crates/jaic/src/ide/note_readers.rs`)).
     pub(super) fn set_notes_view(
         &mut self,
         agg: &mut Aggregate,

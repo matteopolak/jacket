@@ -1,6 +1,6 @@
 """Source transformations that must not change what a Jai program means, and the comparison of results.
 
-This is the library behind `tools/differential/jaic_meta.py` (docs/maintainers/tools/metamorphic.md). It reads and
+This is the library behind `tools/differential/jaic_meta.py` (tools/differential/jaic_meta.py). It reads and
 writes text only; running the compiler is `jaic_meta.py`'s job.
 
 A `Program` is a directory, the entry file to compile and a set of edited or added files over that
@@ -10,7 +10,7 @@ diagnostic in the transformed program can be mapped back to the line it came fro
 which locals were renamed, so names in messages can be mapped back too.
 
 Every transformation below is one the language promises to leave the result unchanged
-(docs/maintainers/tools/metamorphic.md says why, one by one). A transformation that is not clearly promised does not
+(tools/differential/jaic_meta.py says why, one by one). A transformation that is not clearly promised does not
 belong here.
 """
 from __future__ import annotations

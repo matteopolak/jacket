@@ -1,7 +1,7 @@
 name: rust coverage
 # Weekly and by hand: line and function coverage of the Rust crates (jaic, jaic-cli, jaic-llvm,
 # jai-language-server, jailint) from the test suite and, optionally, the regression sweep, published as an
-# artifact. Informational (docs/maintainers/tools/rust-coverage.md).
+# artifact. Informational (tools/coverage/rust_cold.py).
 on:
   schedule:
     - cron: '0 5 * * 0'

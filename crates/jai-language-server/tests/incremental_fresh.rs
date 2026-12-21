@@ -1,4 +1,4 @@
-//! Incremental equals fresh (docs/maintainers/tools/lsp-testing.md): a server that was edited
+//! Incremental equals fresh (`tools/lsp/compare.py`): a server that was edited
 //! answers like one opened on the final text. A fixed set of seeds over the fixtures of
 //! `tests/lsp/incremental`; `incremental_fuzz` runs the same generators over many more.
 use std::path::{Path, PathBuf};

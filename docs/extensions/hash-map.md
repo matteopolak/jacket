@@ -43,7 +43,7 @@
 Time per item; the ratio is to hash_map, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py hash-map --libraries hash_map,hash_table --per-item`.
 <!-- /bench-results:hash-map -->
 
-`benchmarks/compare/hash-map` measures insert, hit, miss, churn (remove the oldest key, insert a new one) and iterate over random `s64` keys, and insert and hit over string keys, at 1,000, 100,000 and 1,000,000 entries. The community map is not measured because it returns wrong answers. Hash_Map wins most once the map outgrows the cache: a miss ends after one group, removed slots are reused, and iteration skips empty groups. Hash_Table is faster at inserting into and churning small maps, because a small Hash_Map rebuilds several times on the way up and rehashes every key, where Hash_Table keeps the hash in its entries. See [library comparisons](../maintainers/tools/library-comparisons.md).
+`benchmarks/compare/hash-map` measures insert, hit, miss, churn (remove the oldest key, insert a new one) and iterate over random `s64` keys, and insert and hit over string keys, at 1,000, 100,000 and 1,000,000 entries. The community map is not measured because it returns wrong answers. Hash_Map wins most once the map outgrows the cache: a miss ends after one group, removed slots are reused, and iteration skips empty groups. Hash_Table is faster at inserting into and churning small maps, because a small Hash_Map rebuilds several times on the way up and rehashes every key, where Hash_Table keeps the hash in its entries. See library comparisons.
 
 ## Using it
 

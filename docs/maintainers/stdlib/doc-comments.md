@@ -92,4 +92,4 @@ jacket test --doc --path stdlib/Extensions/Json   # runs the examples
 python3 tools/ci/check_stdlib_docs.py --report --examples --module Json
 ```
 
-The last one lists public items without a doc comment or without an example. [Stdlib doc gaps](../tools/stdlib-doc-gaps.md) explains the CI list of undocumented items. Run `--update` after documenting some.
+The last one lists public items without a doc comment or without an example. `tools/ci/check_stdlib_docs.py` explains the CI list of undocumented items. Run `--update` after documenting some.

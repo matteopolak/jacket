@@ -1,4 +1,4 @@
-//! Seeded typing sessions over source files; see docs/maintainers/tools/lsp-testing.md.
+//! Seeded typing sessions over source files; see `tools/lsp/compare.py`.
 //!
 //! ```text
 //! cargo run --release -p jai-language-server --example typing_fuzz -- \

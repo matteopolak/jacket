@@ -1,4 +1,4 @@
-# How the pages of docs/language are grouped and indexed for the docs site and the wiki (docs/maintainers/tools/spec-pages.md).
+# How the pages of docs/language are grouped and indexed for the docs site and the wiki (tools/spec/build.py).
 #
 # A group is a part of the contents page, in order; every page is in exactly one. An index entry says where its term
 # is defined: `page` (the first section that mentions it) or `page#Heading` (the heading as written). The summary

@@ -119,4 +119,4 @@ free(heap);                   // frees `text` and everything else in it
 
 mimalloc is not faster than the default allocator for single-threaded small blocks; its advantages are private heaps and cross-thread frees.
 
-mimalloc reads `MIMALLOC_*` environment variables at startup, for example `MIMALLOC_VERBOSE=1`. The library is built into `target/native-libs/<os>-<arch>/`, where `jaic` finds it, from [`tools/bindings/sources.json`](../maintainers/tools/native-libs.md); release archives ship it.
+mimalloc reads `MIMALLOC_*` environment variables at startup, for example `MIMALLOC_VERBOSE=1`. The library is built into `target/native-libs/<os>-<arch>/`, where `jaic` finds it, from `tools/bindings/sources.json`; release archives ship it.

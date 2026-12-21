@@ -18,4 +18,4 @@ When a program calls into a library by name, `-interp` loads it and the linker l
 
 `Bindings_Generator` reads real C, C++ and Objective-C headers and writes a Jai module. It copies the comments above declarations into doc comments; [header comment styles](bindings-comments.md) lists what it understands.
 
-How the libraries and the standard library's bindings are built and pinned is in [the maintainer notes](../maintainers/tools/native-libs.md).
+How the libraries and the standard library's bindings are built and pinned is in the maintainer notes.

@@ -2,7 +2,7 @@
 //!
 //! Phase 0 has scalar-only plans for the four conventions: integers and floats in registers in
 //! order, then the stack. Aggregates, variadics, hidden pointers and the variants are the
-//! work of part C1, which owns `abi/*` and `func/calls.rs` (see `docs/maintainers/native/direct-backend.md`).
+//! work of part C1, which owns `abi/*` and `func/calls.rs` (see `crates/jaic-direct/src/lib.rs`).
 use jaic::abi::{Arch, SigPlan};
 use jaic::ir::{Sig, Ty};
 

@@ -1,5 +1,5 @@
 name: lsp-compare
-# Nightly language-server comparison with the compiler over every file `jaic -check` accepts (docs/maintainers/tools/lsp-testing.md).
+# Nightly language-server comparison with the compiler over every file `jaic -check` accepts (tools/lsp/compare.py).
 # A finding missing from tools/lsp/compare-known.json fails the shard; `projects` does the same for whole projects
 # (tools/lsp/project-compare-known.json). One `build` job builds the programs and the other jobs download them.
 on:
@@ -85,7 +85,7 @@ jobs:
   projects:
     needs: build
     # Whole projects opened as an editor does, against `jaic -check`, three times each with the CPU
-    # contended (docs/maintainers/tools/lsp-testing.md#whole-projects).
+    # contended (tools/lsp/compare.py).
     name: whole projects
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -116,7 +116,7 @@ jobs:
   graph-fixtures:
     needs: build
     # The inclusion-graph audit over the repository's own two-entry project and metaprogram
-    # workspace, in shuffled open orders (docs/maintainers/tools/lsp-graph-audit.md).
+    # workspace, in shuffled open orders (tools/lsp/project_graph.py).
     name: graph audit fixtures
     runs-on: ubuntu-24.04
     timeout-minutes: 30

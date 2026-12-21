@@ -1,5 +1,5 @@
 //! Language-server comparison: the compiler decides what the server must answer on files
-//! `jaic -check` accepts (see `docs/maintainers/tools/lsp-testing.md`; `tools/lsp/compare.py` picks the files).
+//! `jaic -check` accepts (see `tools/lsp/compare.py`; `tools/lsp/compare.py` picks the files).
 //!
 //! ```sh
 //! cargo run --release -p jai-language-server --example lsp_compare -- [--jaifmt PATH] FILE...

@@ -74,4 +74,4 @@ PNG time is mostly [Deflate](deflate.md). The module also uses `Extensions/SIMD`
 
 `Ico_File.create_ico_file_from_bitmap_filename` uses these decoders on wasm, applies `DEFAULT_MAX_PIXELS` (`1 << 26`) and requires RGB or RGBA output before conversion. Native filename loading keeps stb and its format coverage. See the `Ico_File` module docs for ownership and limits.
 
-[Image codec coverage](../maintainers/tools/image-conformance.md) lists the pinned corpora, independent encoder checks, alternative API profiles and validation commands.
+Image codec coverage lists the pinned corpora, independent encoder checks, alternative API profiles and validation commands.

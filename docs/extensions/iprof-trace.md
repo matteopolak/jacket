@@ -1,6 +1,6 @@
 # Iprof_Trace
 
-`Extensions/Iprof_Trace` records what Iprof measures as a timeline: every zone invocation per frame, nested, in nanoseconds. It also defines a small binary file format (`.jipt`) to save and load the timeline. Iprof's own reports do not change. The module is `@experimental`. [traceview](../maintainers/tools/dogfood.md) reads the files.
+`Extensions/Iprof_Trace` records what Iprof measures as a timeline: every zone invocation per frame, nested, in nanoseconds. It also defines a small binary file format (`.jipt`) to save and load the timeline. Iprof's own reports do not change. The module is `@experimental`. traceview reads the files.
 
 ```jai
 I :: #import "Iprof"(IMPORT_MODE = .CLIENT, MANUAL_MODE = true, USE_GRAPHICS = false);

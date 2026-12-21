@@ -1,4 +1,4 @@
-# The published test data the tests fetch on demand (tools/toolkit/test_data.py; format in docs/maintainers/tools/test-data.md).
+# The published test data the tests fetch on demand (tools/toolkit/test_data.py; format in tools/toolkit/test_data.py).
 # One entry per source. A `repo` entry is pinned by `commit`; a `url` entry by `sha256`.
 
 [json-test-suite]

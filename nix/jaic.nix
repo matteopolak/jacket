@@ -67,7 +67,7 @@ rustPlatform.buildRustPackage {
   cargoLock.lockFile = ../Cargo.lock;
   # jaic writes native code through `libjaic_backend`, a library it opens on the first build
   # that needs it, so `-check`, `-interp` and the other tools never load LLVM
-  # (docs/maintainers/compiler/lazy-backend.md). `--no-default-features` turns off jaic's in-process LLVM;
+  # (crates/jaic-backend/src/lib.rs). `--no-default-features` turns off jaic's in-process LLVM;
   # jailint keeps the feature its binary needs.
   cargoBuildFlags = [
     "-p"

@@ -108,7 +108,7 @@ jobs:
           if-no-files-found: ignore
   # Programs changed in ways the language promises leave the result alone (reordered declarations, split
   # files, declarations added by a build program, `#if true`, unused declarations, renamed locals,
-  # comments) must compile and run the same (tools/differential/jaic_meta.py, docs/maintainers/tools/metamorphic.md).
+  # comments) must compile and run the same (tools/differential/jaic_meta.py, tools/differential/jaic_meta.py).
   # The seed follows the date, so each night makes other choices.
   metamorphic:
     needs: build

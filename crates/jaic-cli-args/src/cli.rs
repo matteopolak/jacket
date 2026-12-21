@@ -67,12 +67,12 @@ pub enum CodegenBackend {
     /// LLVM: every build; the default for optimized ones.
     Llvm,
     /// Cranelift: unoptimized native builds only, and their default
-    /// (`docs/maintainers/native/cranelift-backend.md`).
+    /// (`crates/jaic-cranelift/src/lib.rs`).
     Cranelift,
-    /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`docs/maintainers/native/tpde-backend.md`).
+    /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`crates/jaic-tpde/src/lib.rs`).
     /// A build it cannot write fails.
     Tpde,
-    /// jaic IR compiled by the `direct` backend, written here (`docs/maintainers/native/direct-backend.md`).
+    /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`).
     /// Only asked for by name; a build it cannot write fails.
     Direct,
 }
@@ -316,8 +316,8 @@ pub struct Cli {
     /// the code generator: cranelift (the default for unoptimized builds), llvm (the default
     /// for optimized ones), tpde (unoptimized x86-64 Linux builds) or direct (under construction,
     /// by name only); what cranelift cannot build goes to llvm
-    /// (docs/maintainers/native/cranelift-backend.md, docs/maintainers/native/tpde-backend.md,
-    /// docs/maintainers/native/direct-backend.md)
+    /// (`crates/jaic-cranelift/src/lib.rs`, `crates/jaic-tpde/src/lib.rs`,
+    /// `crates/jaic-direct/src/lib.rs`)
     #[arg(
         name = "-backend",
         value = "name",
@@ -423,7 +423,7 @@ pub struct Cli {
     /// address, undefined and/or fuzzer, comma-separated
     #[arg(name = "-sanitize", value = "list", needs = "address, undefined and/or fuzzer, comma-separated", with = add_sanitizer)]
     pub sanitize: Vec<String>,
-    /// record line and function coverage (docs/maintainers/tools/coverage.md)
+    /// record line and function coverage (`tools/coverage/report.py`)
     #[arg(name = "-coverage")]
     pub coverage: bool,
     /// after the compile, write the source files it read to the file, as -deps lists them

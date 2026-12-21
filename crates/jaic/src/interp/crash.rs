@@ -27,7 +27,7 @@ use super::ExecState;
 use super::addresses::AddressMap;
 use crate::ir::Program;
 
-/// Exit status after a crash in native code (see docs/maintainers/compiler/diagnostics.md).
+/// Exit status after a crash in native code (see `crates/jaic-syntax/src/diagnostics.rs`).
 pub const CRASH_STATUS: i32 = 121;
 
 /// Frames of the interpreter's call stack shown at most, innermost first.

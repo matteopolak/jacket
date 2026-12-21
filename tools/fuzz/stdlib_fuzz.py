@@ -8,7 +8,7 @@ that calls them with `Fuzz.gen` values; the harness runs under `jaic -interp`; a
 to the `CASE <proc> <seed> <max_len>` line printed before it, minimized by lowering the length bound,
 and written to `fuzz/regressions/stdlib/` unless the module's `known` list says it is an expected
 precondition. Everything runs in the bench sandbox (no network, writes only to the scratch folder).
-See docs/maintainers/tools/stdlib-fuzzing.md.
+See tools/fuzz/check_targets.py.
 """
 from __future__ import annotations
 

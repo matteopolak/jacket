@@ -1,5 +1,5 @@
 //! `export_unit`: declare one unit in a compile of its own and write its records
-//! ([module cache](../../../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
 //! The export compile loads only the unit, with the target and options of the compile that asked,
 //! and resolves every declaration of its module and file scopes. It checks no procedure bodies.

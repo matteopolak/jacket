@@ -1,6 +1,6 @@
 //! What a failed polymorph inference tells the author: where each `$T` is declared, which
 //! argument failed to bind it or bound it differently, and how to give the type by hand. See
-//! docs/maintainers/compiler/polymorph-reporting.md.
+//! `crates/jaic/src/ide/polymorphs.rs`.
 use super::{CallArg, Compiler, Diagnostic, E, Slot, Span, Sym, TypeId, ast};
 use crate::diagnostics::{ArgumentFault, Data};
 use crate::types::{ArrayKind, TypeKind};

@@ -426,7 +426,7 @@ def symbolizer():
     return llvm.tool("llvm-symbolizer")
 
 
-# `--coverage DIR`: where each native run's ingested coverage goes (docs/maintainers/tools/coverage.md).
+# `--coverage DIR`: where each native run's ingested coverage goes (tools/coverage/report.py).
 COVERAGE_DIR = None
 
 

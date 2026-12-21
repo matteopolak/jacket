@@ -7,7 +7,7 @@ fn x86_machine_instructions_run_in_cranelift_builds() {
     x86_machine_instructions_run(&[("cranelift", "run-cranelift"), ("llvm", "run-llvm")]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 #[test]
 fn x86_machine_instructions_run_in_direct_builds() {

@@ -58,7 +58,7 @@ simplehttp at 1024 connections, first failed request: write: BROKEN_PIPE
 Median of 3 runs of 5 s over loopback, 4 server threads, 2 load threads. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `http_compare.py --servers jacket,hyperserve,simplehttp --connections 1,64,1024`.
 <!-- /bench-results:http -->
 
-`benchmarks/compare/http` serves the same JSON API (`GET /items/{id}` over 1,000 items) from each server and drives it with 1, 64 and 1,024 keep-alive loopback connections, in the bench sandbox. The second table is the server's resident memory at rest and with 1,024 idle connections. Compare ratios on one machine, not absolute numbers. See [library comparisons](../maintainers/tools/library-comparisons.md).
+`benchmarks/compare/http` serves the same JSON API (`GET /items/{id}` over 1,000 items) from each server and drives it with 1, 64 and 1,024 keep-alive loopback connections, in the bench sandbox. The second table is the server's resident memory at rest and with 1,024 idle connections. Compare ratios on one machine, not absolute numbers. See library comparisons.
 
 ## A first server
 

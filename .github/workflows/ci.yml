@@ -550,7 +550,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',split,') }}
         # JACKET_TEST_CODEGEN_UNITS=4 (the tests start jaic with -codegen_units 4) divides each native build into four codegen units (call-graph parts
         # when optimized), so a code generation bug that only shows across parts fails here
-        # (docs/maintainers/native/llvm-backend.md). Tests about a single module pin one unit themselves.
+        # (crates/jaic-llvm/src/lib.rs). Tests about a single module pin one unit themselves.
         run: JACKET_TEST_CODEGEN_UNITS=4 cargo nextest run --profile ci -p jaic-cli --locked --test native --test optimized_split --test debug_info --test embedded_data
       - name: Standard library tests on a board (QEMU)
         # `jacket test --target` builds the NONE-compatible tests for the board and runs each in
@@ -603,7 +603,7 @@ jobs:
         run: |
           cargo build --locked -p jacket -p jaic-cli
           python3 tools/run_tests.py
-      # Every other generator must reproduce its checked-in files (docs/maintainers/tools/tools-layout.md).
+      # Every other generator must reproduce its checked-in files (tools/generators/generate_tools_index.py).
       - name: Generated sources check
         id: generated-check
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',jai,') && matrix.runner == 'ubuntu-24.04' }}
@@ -711,7 +711,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # The stdlib roots that are fully green on i686 (4-byte pointers, 4-aligned 64-bit integers),
         # linked with gcc -m32 and run natively: an x86-64 kernel runs 32-bit programs
-        # (docs/maintainers/compiler/targets.md). Add a root to tools/dev/i686-roots.txt when it passes.
+        # (crates/jaic/src/target.rs). Add a root to tools/dev/i686-roots.txt when it passes.
         # The 32-bit C library comes with the x64 runner packages; jaic adds the kernel header folder
         # that only `gcc-multilib` would link.
         run: |
@@ -738,7 +738,7 @@ jobs:
         id: i686-host
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # jaic-syntax and jaic built and tested as 32-bit programs (4-byte host pointers), which an
-        # x86-64 kernel runs; docs/maintainers/compiler/targets.md. The i686-host profile leaves out the tests
+        # x86-64 kernel runs; crates/jaic/src/target.rs. The i686-host profile leaves out the tests
         # of native C calls from the interpreter and of 64-bit targets' compile-time runs, which a
         # 32-bit compiler does not make (.config/nextest.toml says why).
         run: |
@@ -750,7 +750,7 @@ jobs:
         id: s390x-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # Big-endian: the roots in tools/dev/s390x-roots.txt, cross-linked with gcc and run under
-        # qemu-user (docs/maintainers/compiler/targets.md). Add a root there when it passes.
+        # qemu-user (crates/jaic/src/target.rs). Add a root there when it passes.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-s390x-linux-gnu libc6-dev-s390x-cross xvfb xauth
@@ -764,7 +764,7 @@ jobs:
         id: armv7-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # Hard-float AAPCS: the roots in tools/dev/armv7-roots.txt, cross-linked with gcc and run
-        # under qemu-user (docs/maintainers/compiler/targets.md). Add a root there when it passes.
+        # under qemu-user (crates/jaic/src/target.rs). Add a root there when it passes.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
@@ -777,7 +777,7 @@ jobs:
         id: powerpc64-stdlib
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && contains(matrix.parts, ',cross,') }}
         # Big-endian ELFv1: the roots in tools/dev/powerpc64-roots.txt, cross-linked with gcc and
-        # run under qemu-user (docs/maintainers/compiler/targets.md). Add a root there when it passes.
+        # run under qemu-user (crates/jaic/src/target.rs). Add a root there when it passes.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-user gcc-powerpc64-linux-gnu libc6-dev-ppc64-cross
@@ -851,7 +851,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'doc-site-assets')
     # The JS and CSS of the documentation site, crates/jacket/src/doc/site/assets: lint, types,
-    # formatting (docs/maintainers/tools/doc-site-assets.md). Runs only when they or their tooling change.
+    # formatting (`just site-assets`). Runs only when they or their tooling change.
     name: Documentation site assets
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -875,7 +875,7 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'tools-scripts')
     # The TypeScript scripts under tools/ (node runs them directly): lint, types, formatting
-    # (docs/maintainers/tools/tools-scripts.md). Runs only when they or their tooling change.
+    # (`just tools-scripts`). Runs only when they or their tooling change.
     name: Tools scripts
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -1041,7 +1041,7 @@ jobs:
           if-no-files-found: error
   stdlib-build:
     # The compiler, `jacket` and the lint tools, built once per platform for the `stdlib-runtime` legs
-    # (docs/maintainers/tools/ci-job-selection.md): each leg used to build them again, several minutes a leg.
+    # (tools/ci/ci_changes.py): each leg used to build them again, several minutes a leg.
     needs: changes
     # Empty unless `stdlib-runtime` is selected (ci_changes.py).
     if: needs.changes.outputs.stdlib_platforms != '[]'
@@ -1204,7 +1204,7 @@ jobs:
           exit $status
       - name: Replay the stored stdlib fuzz cases
         # Every case under fuzz/regressions/stdlib, interpreted, so a fixed bug stays fixed
-        # (docs/maintainers/tools/stdlib-fuzzing.md; the nightly fuzzing is fuzz.yml).
+        # (tools/fuzz/check_targets.py; the nightly fuzzing is fuzz.yml).
         if: ${{ always() && !cancelled() && matrix.shard == 'suites' && matrix.platform == 'linux-x64' }}
         run: python3 tools/fuzz/fuzz.py replay --kind stdlib --jaic target/release/jaic --no-sandbox
       - name: Keep the seconds each stdlib test took
@@ -1357,7 +1357,7 @@ jobs:
     # restores the newest). It runs on main whatever the other jobs did, cancelled runs too, and merges what the legs
     # that finished uploaded over the table the run started with, so a run that lost legs, or ran only the tests a
     # change can affect, still leaves a whole table. A pull request must not overwrite the table the others read.
-    # Unix legs and Windows legs have a table each (docs/maintainers/tools/ci-job-selection.md#test-times).
+    # Unix legs and Windows legs have a table each (tools/ci/ci_changes.py).
     name: record the stdlib test times
     needs: [changes, stdlib-runtime, windows-stdlib]
     if: ${{ always() && github.ref == 'refs/heads/main' && needs.changes.result == 'success' }}
@@ -1627,7 +1627,7 @@ jobs:
   tpde:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'tpde')
-    # `-backend tpde` (docs/maintainers/native/tpde-backend.md): the native tests that run the corpus, the
+    # `-backend tpde` (crates/jaic-tpde/src/lib.rs): the native tests that run the corpus, the
     # regressions, the C ABI fixtures, the fibers and `-backend tpde`'s refusals with it, and the
     # debug-information tests. TPDE is built from source by crates/tpde-sys (cmake, and the clang of
     # the pinned LLVM, which setup-unix installs) into jaic with the `tpde` feature. Runs when
@@ -1678,7 +1678,7 @@ jobs:
   direct:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'direct')
-    # `-backend direct` (docs/maintainers/native/direct-backend.md): our own code generator, through the
+    # `-backend direct` (crates/jaic-direct/src/lib.rs): our own code generator, through the
     # binary encoders and the object writers. The native tests that run the corpus, the regressions, the
     # C ABI fixtures and the examples with it, its debug-information tests, and the whole-program tests of
     # jaic-direct (x86-64 Linux natively, arm64 Linux under qemu, wasm under node 24). Runs when the crates
@@ -1728,7 +1728,7 @@ jobs:
   direct-default:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'direct-default')
-    # The suite built with `-backend direct` (docs/maintainers/native/direct-backend.md), the flag passed
+    # The suite built with `-backend direct` (crates/jaic-direct/src/lib.rs), the flag passed
     # through each runner: the stdlib runtime tests, the examples, the corpus and the compiler
     # regressions, jaic_diff of native against native-direct, the gate's workloads in the tools/bench
     # sandbox, the whole jaic-cli test suite with JACKET_TEST_BACKEND=direct and, on Linux x64, arm64
@@ -2544,7 +2544,7 @@ jobs:
           # What each x64 shard's other steps take, in seconds, as the average of two measured runs: the stdlib runtime
           # step (which splits by position), and on the first shard the audio, TOML and built examples, on the fourth the
           # interpreted examples. The partition counts it as load beside the tests' recorded seconds
-          # (docs/maintainers/tools/ci-job-selection.md#test-times). With no recorded table every test weighs one, and a
+          # (tools/ci/ci_changes.py). With no recorded table every test weighs one, and a
           # test takes about 0.76 s over the three runs, so the seconds become tests.
           reserved=(400 355 257 430 300)
           reserve=()
@@ -2665,7 +2665,7 @@ jobs:
   linux-gui:
     # Every windowed example built and driven with real input on a virtual display: XTest moves, clicks,
     # drags, wheel turns, keys, text, resizes, focus changes and a close, from a seeded plan
-    # (tools/gui_smoke/, docs/maintainers/tools/gui-smoke.md). The GPU examples render on Mesa's lavapipe. It
+    # (tools/gui_smoke/, tools/gui_smoke/gui_smoke.py). The GPU examples render on Mesa's lavapipe. It
     # fails on a crash, an error on standard error or a window that will not close; the seed in the log
     # replays a failure.
     name: windowed examples under real input (Linux x64)
@@ -2716,7 +2716,7 @@ jobs:
   windows-gui:
     # Every windowed example built and driven with real input on the runner's interactive desktop:
     # SendInput moves, clicks, drags, wheel turns, keys, text, resizes, focus changes and a close, from a
-    # seeded plan (tools/gui_smoke/, docs/maintainers/tools/gui-smoke.md). It fails on a crash, a hang,
+    # seeded plan (tools/gui_smoke/, tools/gui_smoke/gui_smoke.py). It fails on a crash, a hang,
     # an error on standard error or a window that will not close; the seed in the log replays a failure.
     name: windowed examples under real input (Windows x64)
     needs: changes

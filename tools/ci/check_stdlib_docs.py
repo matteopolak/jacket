@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a public standard-library declaration has no doc comment (docs/maintainers/tools/stdlib-doc-gaps.md).
+"""Fail when a public standard-library declaration has no doc comment.
 
 Usage: tools/ci/check_stdlib_docs.py [--update] [--report [--examples] [--top N] [--module NAME]]
 

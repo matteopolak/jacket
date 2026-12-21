@@ -1,5 +1,5 @@
 //! Ours: `-backend direct`'s Windows x64 and macOS x86-64 objects, read back on a host where
-//! neither runs (docs/maintainers/native/direct-backend.md, "Windows and macOS objects").
+//! neither runs (`crates/jaic-direct/src/lib.rs`, "Windows and macOS objects").
 //!
 //! Every corpus program is built twice for the target: through the binary encoders and object
 //! writers (the product), and as assembly text that clang's assembler (llvm-mc) turns into an

@@ -27,7 +27,7 @@
 Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py postgres --libraries jacket,libpq`.
 <!-- /bench-results:postgres -->
 
-`benchmarks/compare/postgres` runs point selects, 1,000 single-row inserts in a transaction, and a fetch of 1,000 rows of 24 columns, and point selects over TLS, against a local server over loopback, so it measures the client and protocol rather than the network. Both clients send parameters and read results in binary. Only Postgres has the `point_select_prepared`, `bulk_insert_pipeline` and `bulk_insert_copy` cases. Single statements are level, because the time is the server round trip; the differences are in pipelining, COPY and wide-row decoding. See [library comparisons](../maintainers/tools/library-comparisons.md) for the server setup.
+`benchmarks/compare/postgres` runs point selects, 1,000 single-row inserts in a transaction, and a fetch of 1,000 rows of 24 columns, and point selects over TLS, against a local server over loopback, so it measures the client and protocol rather than the network. Both clients send parameters and read results in binary. Only Postgres has the `point_select_prepared`, `bulk_insert_pipeline` and `bulk_insert_copy` cases. Single statements are level, because the time is the server round trip; the differences are in pipelining, COPY and wide-row decoding. See library comparisons for the server setup.
 
 ## A first query
 

@@ -2,7 +2,7 @@
 //! every build.
 //!
 //! - `JACKET_TEST_CODEGEN_UNITS=N` (the CI sweep that divides every native build into parts,
-//!   docs/maintainers/native/llvm-backend.md) adds `-codegen_units N -backend llvm`, since only
+//!   `crates/jaic-llvm/src/lib.rs`) adds `-codegen_units N -backend llvm`, since only
 //!   LLVM divides a build.
 //! - Otherwise `JACKET_TEST_BACKEND=NAME` adds `-unoptimized_backend NAME`, so the suite runs with
 //!   that code generator as the default of unoptimized builds, as a user would have it: a build

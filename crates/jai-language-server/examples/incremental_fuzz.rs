@@ -1,4 +1,4 @@
-//! Incremental-equals-fresh sessions over source files; see docs/maintainers/tools/lsp-testing.md.
+//! Incremental-equals-fresh sessions over source files; see `tools/lsp/compare.py`.
 //!
 //! ```text
 //! cargo run --release -p jai-language-server --example incremental_fuzz -- \

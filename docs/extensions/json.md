@@ -34,7 +34,7 @@
 Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, macOS 27.2; 2026-12-02; jacket f93816aee; `library_compare.py json --libraries jacket,borrow,jaison,contiguous`.
 <!-- /bench-results:json -->
 
-`benchmarks/compare/json` decodes and encodes the same text and types with each library: a 69 KB API page, 20,000 telemetry records, and a configuration nested 100 deep. `borrow` is Json with `borrow = true`. See [library comparisons](../maintainers/tools/library-comparisons.md).
+`benchmarks/compare/json` decodes and encodes the same text and types with each library: a 69 KB API page, 20,000 telemetry records, and a configuration nested 100 deep. `borrow` is Json with `borrow = true`. See library comparisons.
 
 ## Encoding and decoding
 

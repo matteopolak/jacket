@@ -36,4 +36,4 @@ Before each call the runner prints `CASE <name> <seed> <max_len>`, so when the p
 
 ## The standard library's own fuzzing
 
-The standard library is fuzzed with a driver that writes the case table for every exported procedure of a module. See [stdlib fuzzing](../maintainers/tools/stdlib-fuzzing.md).
+The standard library is fuzzed with a driver that writes the case table for every exported procedure of a module. See stdlib fuzzing.

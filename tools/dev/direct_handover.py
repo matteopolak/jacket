@@ -21,7 +21,7 @@ features. `--llvm dynamic` or `--llvm static` choose instead.
 
 It prints one line per step and a pass/fail summary, and exits 1 when anything failed. It needs
 cargo, and the system toolchain jaic links with (Xcode's command line tools; Visual Studio's C++
-tools with the Windows SDK). See docs/maintainers/native/direct-backend.md.
+tools with the Windows SDK). See crates/jaic-direct/src/lib.rs.
 """
 import argparse
 import json

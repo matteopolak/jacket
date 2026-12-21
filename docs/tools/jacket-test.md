@@ -239,7 +239,7 @@ A test whose process dies of a signal (or a Windows exception such as `0xC000000
 - A test whose program does not compile is kept, since a deleted file breaks its importers. So is every test of a root that gains a file no program reads (a new test, a data file).
 - `Basic` changes keep nearly everything.
 
-What a program reads comes from the [dependency store](#dependency-store), so a warm store costs no compiles. CI's use of it: [CI job selection](../maintainers/tools/ci-job-selection.md).
+What a program reads comes from the [dependency store](#dependency-store), so a warm store costs no compiles. CI's use of it: CI job selection.
 
 ### Partitions
 
@@ -293,7 +293,7 @@ Native libraries are searched in `<stdlib>/../target/native-libs/<os>-<cpu>`, th
 
 ### Prepared inputs
 
-A project can name files that its tests read and that a fresh checkout lacks, and the program that makes them: a `[[test.setup]]` table in `jacket.toml` ([below](#test-setup)). Before the run, `jacket test` finds the setups that the selected tests need and whose outputs are missing, and runs each program once. This repository's own `jacket.toml` has 20: the fixture data, the conformance data (Time, Csv, Json, Unicode, Archive, Gltf validator, see [test data](../maintainers/tools/test-data.md)), the llhttp and Image cases, the expected values of the Pack, Linear, Geometry, Noise, Spatial, Tls host name, SIMD and Basic word boundary tests, the program of the Math numeric test, and the Debug helper.
+A project can name files that its tests read and that a fresh checkout lacks, and the program that makes them: a `[[test.setup]]` table in `jacket.toml` ([below](#test-setup)). Before the run, `jacket test` finds the setups that the selected tests need and whose outputs are missing, and runs each program once. This repository's own `jacket.toml` has 20: the fixture data, the conformance data (Time, Csv, Json, Unicode, Archive, Gltf validator, see test data), the llhttp and Image cases, the expected values of the Pack, Linear, Geometry, Noise, Spatial, Tls host name, SIMD and Basic word boundary tests, the program of the Math numeric test, and the Debug helper.
 
 A test needs a setup when its code (comments ignored) contains one of the setup's `mentions`, or its file is below the setup's `below` folder. Inputs are looked for in `JACKET_OUTPUT_DIR` when set, else in `target/`. The Gltf sample models are not part of `data`. Fetch them with `tools/conformance/gltf/fetch.py --samples`.
 
@@ -312,7 +312,7 @@ On macOS and Linux the run also builds the small C probe libraries some stdlib t
 - `--coverage-include DIR` adds folders to report (`stdlib` for the whole standard library).
 - Files under `tests` or `benches` are not reported.
 
-Every program the run executes is built with `jaic -coverage` ([coverage](../maintainers/tools/coverage.md)), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run, except those the target cannot build: code in a branch of `#if OS` or `#if CPU` the target drops, and files that are only `#load`ed there (a `windows.jai` loaded under `#if OS == .WINDOWS`) do not count on Linux. The run also records which tests ran each line ([coverage](../maintainers/tools/coverage.md#which-test-ran-a-line)).
+Every program the run executes is built with `jaic -coverage` (coverage), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run, except those the target cannot build: code in a branch of `#if OS` or `#if CPU` the target drops, and files that are only `#load`ed there (a `windows.jai` loaded under `#if OS == .WINDOWS`) do not count on Linux. The run also records which tests ran each line (coverage).
 
 A test process writes its coverage as it exits on its own. One that ends without it (`_exit`, a handler that never returns), or whose file is cut short, makes the run fail with exit code 2 after the report is written. The failure names the processes, and no baseline is compared or recorded. Look at how that program exits before suspecting the report.
 

@@ -10,7 +10,7 @@ Backends:
   interp     `jaic -interp`: the interpreter on the host OS
   native     `jaic` (LLVM, -O0) and run the executable
   native-O2  the same with -O2
-  native-direct  `jaic -backend direct` (our own code generator, docs/maintainers/native/direct-backend.md) and run the
+  native-direct  `jaic -backend direct` (our own code generator, crates/jaic-direct/src/lib.rs) and run the
              executable; a program it refuses by name ("direct does not support ...") is a skip; only when asked for
   wasm       the browser engine (crates/jai-wasm in node, tools/differential/jaic_diff_wasm.ts): the interpreter compiled
              to wasm32, target OS .WASM, sandboxed host

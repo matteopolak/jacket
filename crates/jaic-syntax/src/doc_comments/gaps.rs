@@ -6,6 +6,13 @@
 //! `#load`ed too) that is not under `#scope_file` or `#scope_module`. Docs are the ones the
 //! editor shows, so an alias of a documented declaration counts as documented
 //! (`docs::docs_site`). Fields and enum members are not listed.
+//!
+//! Modules that are only `#import`ed are not public (they are reached through aliases, and the
+//! alias is listed). Generated files and files that export foreign procedures mirror a native API
+//! and are skipped; keep hand-written helpers in their own file. A file is generated when its first
+//! line starts with `// Generated`; one starting with `// Binding names written by hand` holds the
+//! names the generator cannot write and counts as part of the binding. A private foreign helper
+//! under `#scope_file` or `#scope_module` does not make its file a binding.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Pre-push hook: pinned GitHub Actions (when the push adds or changes a `uses:` line), then a check that clippy and the changed stdlib modules' tests passed for the
 # pushed commits. Run `python3 tools/dev/pre_push_clippy.py check` before pushing; the hook never runs cargo.
-# See docs/maintainers/tools/development.md#pre-push-hook and docs/maintainers/tools/action-pins.md.
+# See docs/maintainers/tools/development.md#pre-push-hook and tools/ci/check_action_pins.py.
 #
 # Skip once with `git push --no-verify`, or always with JAI_HOOK_SKIP="actions clippy" (either word).
 

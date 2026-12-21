@@ -1,4 +1,4 @@
-// Coverage runtime for `jaic -coverage` (docs/maintainers/tools/coverage.md): receives SanitizerCoverage's
+// Coverage runtime for `jaic -coverage` (tools/coverage/report.py): receives SanitizerCoverage's
 // trace-pc-guard callbacks and, at exit, writes every block's address and how often it ran. The
 // test runner calls `jaic_coverage_mark` where a test starts, and the report then also lists
 // the blocks that ran during each test.

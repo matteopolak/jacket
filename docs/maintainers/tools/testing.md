@@ -9,7 +9,7 @@ Which one to run:
 - The `jaic-cli` target and selector checks run in `cargo test`.
 - Fuzzing is mostly nightly CI.
 
-Rust test helpers and the snapshot workflow (`INSTA_UPDATE=always`) are in [the Rust test harness](test-harness.md).
+Rust test helpers and the snapshot workflow (`INSTA_UPDATE=always`) are in the Rust test harness.
 
 ## Where a test's expectations come from
 
@@ -63,7 +63,7 @@ Adding cases:
 - Must stop with a runtime error: `tests/corpus/positive/` with `"runtime": {"error": "<message>", "stdout": "<output before the error>"}`.
 - Upstream entry point: `corpus/upstreams.json`. A case may list `setup`, `copy`, `link`, `run_after`, `files` and an `expect` record (values from the project, never from jaic's output).
 
-Output must not depend on threads or hash order: [determinism](determinism.md). Every diagnostic needs a test: [diagnostic coverage](diagnostic-coverage.md).
+Output must not depend on threads or hash order: determinism. Every diagnostic needs a test: diagnostic coverage.
 
 ## Differential testing
 
@@ -96,11 +96,11 @@ Sets: `corpus`, `regressions`, `modules`, a file, or `gen:SEED:COUNT` (programs 
 
 `--time-budget SECONDS` stops `jaic_diff.py` from starting new programs after that long and reports how many it left. `--summary FILE` writes a Markdown account of the run: cases run, the seed range, and for each divergence its reproduce command (`tools/differential/jaigen.py SEED`). The job puts it in the run summary and, on a divergence, uploads the programs and `results.json`. Reduce a divergence with `jaic_reduce.py`.
 
-The same workflow also runs the [metamorphic tests](metamorphic.md): programs changed in ways that must not change the result.
+The same workflow also runs the metamorphic tests: programs changed in ways that must not change the result.
 
 ## Fuzzing
 
-Every fuzzer, its layout, the one runner and the CI wiring are in [fuzzing](fuzzing.md).
+Every fuzzer, its layout, the one runner and the CI wiring are in fuzzing.
 
 ## Stdlib runtime tests
 
@@ -159,5 +159,5 @@ Three `#[ignore]` tests are tools, not checks, and CI never runs them:
   JAIC_CORPUS_ROOT=$PWD JAIC_CORPUS_STAGE=parse cargo test -p jaic --test integration corpus:: -- --ignored --nocapture
   ```
 
-- `ide_facts_golden::sweep` writes the IDE-facts digest of every example and regression program to `JAIC_DIGEST_DIR`, to compare two builds with `diff -r` ([IDE facts](../compiler/ide-facts.md)).
+- `ide_facts_golden::sweep` writes the IDE-facts digest of every example and regression program to `JAIC_DIGEST_DIR`, to compare two builds with `diff -r` (IDE facts).
 - `ide_facts_golden::replace_body_latency` times body replacement for the program `JAIC_REPLACE_BENCH` names.

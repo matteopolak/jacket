@@ -1,4 +1,4 @@
-//! A fixed-seed slice of the workspace work checker (see docs/maintainers/tools/lsp-testing.md). The example
+//! A fixed-seed slice of the workspace work checker (see `tools/lsp/compare.py`). The example
 //! `workspace_fuzz` runs the same checker over `examples/`, corpus projects and many seeds.
 //!
 //! The slice checks W1 to W6: a step re-checks only the programs that read what changed (W1, W2),

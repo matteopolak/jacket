@@ -11,6 +11,23 @@ depend on the machine, is what is checked, not the milliseconds.
 
   JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py \
     --server target/release/jailsp 25000x6 152000x36
+
+`tools/bench/lsp_editor.py` works in generated programs as an editor does: it opens a file, types in a procedure body and asks after each keystroke for what an editor asks (inlay hints, semantic tokens, folding, symbols, code actions, highlights, hover, definition), changes a local's type (adding or removing a lint) and a procedure's result type, writes an unknown name and then a half-written statement into a body and takes each out, saves, and uses hover, definition, references, highlights, rename, signature help, completion and workspace symbols. For each edit it times how long until what the editor shows is current: the inlay hints, the published lints and errors, and all of them together. It prints the server's memory idle, while typing and at its peak, and each action's median, 95th and 99th percentile and slowest answer, which are for a person to read: no limit is checked on a time, because it follows the machine and its load. What is checked is the work the server does, from the counters `jai/stats` reports (`compiles`, programs compiled, and `bodies`, procedure bodies replaced in a kept compile). It fails when any compile of the program starts while typing, since an edit inside one body rechecks only that body, when a navigation request (hover, definition, references, highlights, rename, signature help, workspace symbols) answers nothing or compiles a program or replaces a body, since a question changes no text, or when the server's peak memory passes `--base-mib` plus `--mib-per-kloc` for each thousand lines.
+
+CI runs it on the debug `jailsp` over 3,000 lines, 25,000 lines and 60,000 lines in 12 files. The performance gate's editor job runs it on the release `jailsp` over 25,000 lines in 6 files and 150,000 lines in 36, and writes the tables, times and work counts, to the job summary. The same checks apply in both. Run it by hand on any machine; the times in the tables are only comparable on one machine, and the counts on every machine:
+
+```sh
+cargo build --release -p jai-language-server --bin jailsp
+python3 tools/bench/lsp_editor.py --server target/release/jailsp 25000x6 150000x36
+```
+
+CI's debug run:
+
+```sh
+cargo build -p jai-language-server --bin jailsp
+python3 tools/bench/lsp_editor.py --server target/debug/jailsp \
+  --rounds 2 --base-mib 350 --mib-per-kloc 12 3000 25000 60000x12
+```
 """
 from __future__ import annotations
 

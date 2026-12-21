@@ -1,6 +1,12 @@
 # README terminal captures
 
-`jacket doc` runs these blocks and writes each `svg=` block as an image beside this file for the README.
+`jacket doc` runs these blocks and writes each `svg=` block as an image beside this file for the README. The images are made from
+real runs, not drawn: the coloured output is kept in `screens.console.json`, `crates/jacket/src/doc/console_svg.rs` writes the SVGs, and
+the files are listed under `console-files` in the root `jacket.toml`, so `jacket doc --check` (run by CI) fails when a command's output
+or an image is out of date. To regenerate, run `jacket doc --accept`; it also rewrites every guide's console blocks whose output
+changed, so review the diff and keep only the files under `docs/assets/readme/`. The blocks are `cache` blocks: delete
+`screens.console.json` to run them again. The code samples in the README (`users.jai`, `greeting.jai`) are copies of
+`docs/examples/readme/users/users.jai` and `docs/examples/readme/hello/tests/greeting.jai`; change both together.
 
 ```console cwd=../../examples/readme/users svg=users cache
 $ jacket run users.jai

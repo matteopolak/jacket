@@ -28,8 +28,8 @@ not (
 
 # CI's `Compiler on an i686 host` step: `jaic` built as a 32-bit program. Its interpreter runs
 # every program in the address window with no native C calls (a program with 4-byte pointers
-# since 5b66d75, docs/maintainers/compiler/interpreter.md), and it cannot run a program with 8-byte pointers
-# at compile time (docs/maintainers/compiler/targets.md). Left out are the tests of what only those can do:
+# since 5b66d75, crates/jaic/src/interp/mod.rs), and it cannot run a program with 8-byte pointers
+# at compile time (crates/jaic/src/target.rs). Left out are the tests of what only those can do:
 # native C calls from the interpreter, which compile-time allocation (`malloc`), C library calls,
 # foreign variables and native thread hand-off are, and a 64-bit target's `#run` results.
 #

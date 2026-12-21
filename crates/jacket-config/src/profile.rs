@@ -82,9 +82,9 @@ pub enum Backend {
     Auto,
     Llvm,
     Cranelift,
-    /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`docs/maintainers/native/tpde-backend.md`).
+    /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`crates/jaic-tpde/src/lib.rs`).
     Tpde,
-    /// jaic IR compiled by the `direct` backend, written here (`docs/maintainers/native/direct-backend.md`).
+    /// jaic IR compiled by the `direct` backend, written here (`crates/jaic-direct/src/lib.rs`).
     /// Only by name: `auto` never picks it.
     Direct,
 }

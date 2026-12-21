@@ -1,5 +1,5 @@
 //! Which modules a module cache could not serve, and why
-//! ([module cache](../../../../docs/maintainers/compiler/module-cache.md#detection)).
+//! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
 //! Nothing is cached yet. While a program compiles, the places that see something a cached
 //! module could not replay mark the module they happened for with a [`Reason`], and

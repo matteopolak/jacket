@@ -51,7 +51,7 @@ WINDOWS_PROGRAMS = [
 WINDOWS_BUILD_HOST_CASES = frozenset({"spec/compile-time-execution"})
 
 
-# In a cross build plain `#run` executes on the host twin (docs/maintainers/compiler/compile-time-host-execution.md).
+# In a cross build plain `#run` executes on the host twin (crates/jaic/src/sema/host_twin.rs).
 # These programs assert that `OS` names the target from compile-time code, name Windows-only
 # declarations there, or build child workspaces and plugin initialization whose compile-time
 # environment the twin does not reproduce. They remain required in the native Windows build jobs,

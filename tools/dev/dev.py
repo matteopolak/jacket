@@ -16,7 +16,7 @@
     python3 tools/dev/dev.py test [--suite cargo|tools|all] [-p CRATE] [-j N] [filter...]
 
 The recipes in the Justfile are thin wrappers; this file holds the logic so that CI and a local
-shell run the same commands. Hooks run it on the system Python (3.9 on macOS), see docs/maintainers/tools/tools-layout.md.
+shell run the same commands. Hooks run it on the system Python (3.9 on macOS), see tools/generators/generate_tools_index.py.
 """
 from __future__ import annotations
 
@@ -439,7 +439,24 @@ def cmd_editor(args) -> int:
 
 
 def cmd_site_assets(args) -> int:
-    """Lint, type-check and format-check the doc site's JS and CSS (needs pnpm); --fix formats them."""
+    """Lint, type-check and format-check the doc site's JS and CSS (needs pnpm); --fix formats them.
+
+    The site is crates/jacket/src/doc/site/assets/{site.js,early.js,run-worker.js,site.css}. The tools live in
+    site-tools/ beside it, because crates/jacket/build.rs embeds every file under site/ and a shipped jacket never
+    needs Node. `pnpm run lint` runs oxlint (correctness and suspicious rules, no warnings), tsc (`checkJs`, strict; the
+    scripts are typed with JSDoc and start with `// @ts-check`), stylelint (standard config) and an oxfmt format check.
+    CI runs it in the `doc-site-assets` job when a site file or its tooling changes.
+
+    - What the scripts put on `window` for each other and the shared shapes are declared in site-tools/globals.d.ts.
+      Prefer a typedef or a narrowing check to a cast; do not add `@ts-ignore`.
+    - oxlint's `unicorn/require-post-message-target-origin` is off because `Worker.postMessage` has no target origin;
+      stylelint's `property-no-vendor-prefix` ignores `appearance`, `backdrop-filter` and `mask-image`.
+    - `no-descending-specificity` is on: among selectors ending in the same element or class, a later one may not be
+      less specific than an earlier one, so put a rule after the more general rules for the same target.
+    - Dependencies are exact `devDependencies`, with `minimumReleaseAge` (14 days) in pnpm-workspace.yaml and
+      `pnpm install --frozen-lockfile --ignore-scripts` in CI. `editors/vscode/scripts/check-dependency-age.ts --dir <folder>`
+      checks a lockfile. To update a pin, edit package.json and run `pnpm install` once to refresh pnpm-lock.yaml.
+    """
     tools = ROOT / "crates" / "jacket" / "src" / "doc" / "site-tools"
     pnpm = shutil.which("pnpm")
     if pnpm is None:
@@ -454,7 +471,19 @@ def cmd_site_assets(args) -> int:
 
 
 def cmd_tools_scripts(args) -> int:
-    """Lint, type-check and format-check the TypeScript scripts under tools/ (needs pnpm); --fix formats them."""
+    """Lint, type-check and format-check the TypeScript scripts under tools/ (needs pnpm); --fix formats them.
+
+    The Node scripts under tools/ (WASI runners, browser and playground checks, doc-site probes, the WebGPU host
+    test) are TypeScript that `node` runs directly; nothing is built or shipped. `pnpm run lint` runs oxlint, `tsc
+    --noEmit` (strict) and an oxfmt format check of `**/*.ts`. CI runs it in the `tools-scripts` job. Tests:
+    `node --test tools/browser/test_*.ts tools/dev/test_*.ts tools/bindings/test_webgpu_host.ts`.
+
+    - Erasable syntax only: no `enum`, `namespace`, constructor parameter properties or `import x = require`
+      (tsconfig.json enforces it). Relative imports name the `.ts` file; type-only imports use `import type`.
+    - The shipped JavaScript (crates/jai-wasm/js/*, the doc engine) is read as plain JS and its shapes are described once
+      in tools/browser/play_types.ts. Use `unknown` and narrow at JSON boundaries instead of `any`.
+    - Dependencies are pinned as for site-assets; `pnpm run check-ages` checks the lockfile.
+    """
     tools = ROOT / "tools"
     pnpm = shutil.which("pnpm")
     if pnpm is None:

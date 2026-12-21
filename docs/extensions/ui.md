@@ -104,7 +104,7 @@ This runs the real upload, shader, blending and readback in interpreted and comp
 
 `--test ui-gpu` runs `tests/driven/gpu.jai` the same way: the texture pane, shapes, gradients and shadows drawn offscreen, bind-group caching and one GPU shared by two renderers. The module tests in `tests/` call no renderer, so they link without wgpu-native; a test that draws on a GPU goes in `tests/driven/`.
 
-Extend `tests/driven/images.jai` when changing rendering semantics, and keep borrowed-buffer and argument checks in `tests/images.jai`. The `images-ui-intel` CI job runs these checks on macOS x64 ([CI job selection](../maintainers/tools/ci-job-selection.md)).
+Extend `tests/driven/images.jai` when changing rendering semantics, and keep borrowed-buffer and argument checks in `tests/images.jai`. The `images-ui-intel` CI job runs these checks on macOS x64 (CI job selection).
 
 ## GPU panes
 

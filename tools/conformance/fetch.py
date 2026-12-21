@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The one entry point for fetching the published test data (docs/maintainers/tools/test-data.md).
+"""The one entry point for fetching the published test data (tools/toolkit/test_data.py).
 
     python3 tools/conformance/fetch.py list        # the suites
     python3 tools/conformance/fetch.py json csv    # some of them

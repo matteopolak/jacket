@@ -1,4 +1,4 @@
-"""The language spec as pages for the docs site and the wiki (docs/maintainers/tools/spec-pages.md).
+"""The language spec as pages for the docs site and the wiki (tools/spec/build.py).
 
 Citations become numbered references, the topics are grouped, and the keyword, directive, operator and symbol
 indexes and the links between topics are built from the pages and `tools/spec/index.toml`.

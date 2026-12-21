@@ -14,7 +14,7 @@ The results are copied to --out (default <target-dir>/pgo/dist).
 With `--llvm lazy` (release archives) code generation is a second artefact, the library
 `libjaic_backend` (crate `jaic-backend`, LLVM linked statically into it). It is built, profiled,
 BOLTed and shipped beside `jaic`, which opens it when a build writes native code
-(docs/maintainers/compiler/lazy-backend.md).
+(crates/jaic-backend/src/lib.rs).
 
 Usage: tools/dev/build_pgo.py [--llvm dynamic|static|lazy|none] [--bolt] [--jobs N] [--out DIR]
 """
@@ -186,7 +186,7 @@ def cargo_build(args, target_dir, flags):
         "-j",
         str(args.jobs),
     ]
-    # TPDE (`-backend tpde`, docs/maintainers/native/tpde-backend.md) is built into `jaic` itself, whichever
+    # TPDE (`-backend tpde`, crates/jaic-tpde/src/lib.rs) is built into `jaic` itself, whichever
     # way LLVM is linked; it needs the LLVM install's clang to build, not to run.
     tpde = bool(args.tpde) and args.llvm != "none"
     cli = LLVM_FEATURES[args.llvm]

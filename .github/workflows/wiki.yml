@@ -1,5 +1,5 @@
 name: wiki
-# Copies the docs to the GitHub wiki (tools/wiki/sync.py, docs/maintainers/tools/wiki.md). The Benchmarks and Scheduled checks
+# Copies the docs to the GitHub wiki (tools/wiki/sync.py, tools/wiki/sync.py). The Benchmarks and Scheduled checks
 # pages belong to other scripts; the sync leaves them alone.
 on:
   push:

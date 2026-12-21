@@ -65,7 +65,7 @@ llvm-sys = { version = "231.0.2", default-features = false }
 [workspace.lints.rust]
 # Raw pointer and FFI code is confined to a few modules, each opting in with a scoped
 # `#[allow(unsafe_code)]`; `jaic-cli` and `jailint` carry `#![forbid(unsafe_code)]`.
-# See docs/maintainers/tools/unsafe-code.md.
+# See tools/ci/run_miri.py.
 unsafe_code = "deny"
 # The body of an `unsafe fn` still marks each unsafe operation with its own block and `SAFETY` note.
 unsafe_op_in_unsafe_fn = "deny"
@@ -149,7 +149,7 @@ opt-level = 3
 [profile.test.package.libmimalloc-sys]
 opt-level = 3
 
-# Unoptimized builds use Cranelift (docs/maintainers/native/cranelift-backend.md), and its unoptimized build
+# Unoptimized builds use Cranelift (crates/jaic-cranelift/src/lib.rs), and its unoptimized build
 # generates code about 17 times slower, so build it optimized in every profile, as LLVM is.
 [profile.dev.package.cranelift-bforest]
 opt-level = 3

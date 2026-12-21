@@ -1,7 +1,13 @@
 name: windows probe
 # Reproduce a Windows report on a real runner: compile and run one Jai program with a release or with
 # a build of the dispatched ref, and print the output and exit code into the job summary
-# (docs/maintainers/tools/windows-probe.md).
+# Inputs: `source` (release or branch), `tag` (the release; empty means the latest), `arch` (x64 or arm64), `snippet` (the Jai
+# source) or `path` (a .jai file in the ref, which wins), `args` (extra jaic arguments such as -O2) and `bench` (also run the
+# benchmark harness smoke test; it reports into the summary and never fails the job). The program is built with
+# `jaic probe.jai -exe probe.exe` and run; the step fails when either exits non-zero.
+# To probe a change that is not on main, push a throwaway branch (`git push origin HEAD:refs/heads/tmp/win-probe-foo`) and
+# delete it afterwards. Add inputs under on.workflow_dispatch.inputs and read them through `env:`, never
+# interpolated into a script; keep setup in the shared composite actions so the probe tracks what CI builds.
 on:
   # A workflow can be dispatched only once it is on the default branch. To probe a change to this
   # workflow or to the compiler before that, push a `tmp/win-probe-*` branch: it builds the branch and runs

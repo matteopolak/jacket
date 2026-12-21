@@ -217,7 +217,7 @@ jobs:
         timeout-minutes: 15
         run: |
           bash tools/ci/apt_install.sh zlib1g-dev libzstd-dev libxml2-dev libx11-dev libgl-dev libasound2-dev libpulse-dev libpipewire-0.3-dev libwayland-dev libxkbcommon-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxinerama-dev libxss-dev libxtst-dev libdrm-dev libgbm-dev libegl-dev libudev-dev libusb-1.0-0-dev libdecor-0-dev patchelf
-      # `-backend tpde` (docs/maintainers/native/tpde-backend.md): the Linux x86-64 archive builds TPDE into jaic.
+      # `-backend tpde` (crates/jaic-tpde/src/lib.rs): the Linux x86-64 archive builds TPDE into jaic.
       # crates/tpde-sys needs cmake and the clang and clang++ of the LLVM that is linked,
       # which is the release archive above (its bin/ is what `llvm-config --bindir` names), so
       # only cmake is installed here. Nothing is cached: the release builds from a clean runner.
@@ -275,7 +275,7 @@ jobs:
       # What a user does first, on the archive that is about to be published: `jacket new`,
       # `build`, `run` and a language-server hover (the post-release smoke test's project check),
       # then that `-check` and `-interp` never open the code generation library and a build does
-      # (docs/maintainers/compiler/lazy-backend.md). Catches a tool or library the archive lacks before the
+      # (crates/jaic-backend/src/lib.rs). Catches a tool or library the archive lacks before the
       # release exists.
       - name: Smoke test a new project with the packaged tools
         shell: bash

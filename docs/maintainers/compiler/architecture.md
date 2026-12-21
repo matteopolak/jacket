@@ -14,13 +14,13 @@ From the bottom up. The last column lists workspace crates, then the external cr
 | `jaic-toolchain` | finding linkers, archivers, sysroots, builtins, Xcode and native library folders; install notes; the toolchain cache | `jaic`, `jacket-config` |
 | `jaic-native` | the link command, linker-argument translation, the direct macOS `ld` link, wasm and freestanding links | `jaic`, `jaic-toolchain`, `jacket-config` |
 | `jaic-llvm` | LLVM code generation over the shared IR | `jaic`, `jaic-native`, `jacket-config`; `inkwell` |
-| `jaic-cranelift` | Cranelift code generation for unoptimized builds ([Cranelift backend](../native/cranelift-backend.md)) | `jaic`, `jaic-native`; `cranelift-*`, `gimli`, `object` |
-| `jaic-backend` | `jaic-llvm` as the shared library (`libjaic_backend`) a release `jaic` opens on its first LLVM build ([lazy backend](lazy-backend.md)) | `jaic-llvm`, `jaic-native` |
-| `jaic-cli-args` | `jaic`'s option table and `Cli` ([command-line driver](command-line-driver.md)) | `jaic` |
+| `jaic-cranelift` | Cranelift code generation for unoptimized builds (Cranelift backend) | `jaic`, `jaic-native`; `cranelift-*`, `gimli`, `object` |
+| `jaic-backend` | `jaic-llvm` as the shared library (`libjaic_backend`) a release `jaic` opens on its first LLVM build (lazy backend) | `jaic-llvm`, `jaic-native` |
+| `jaic-cli-args` | `jaic`'s option table and `Cli` (command-line driver) | `jaic` |
 | `jaic-cli` | the `jaic` binary | `jaic`, `jaic-cli-args`, `jaic-toolchain`, `jacket-config`; `jaic-native`, `jaic-llvm`, `jaic-cranelift` behind `llvm` |
 | `jailint` | lint rules and the `jailint` binary | `jaic`, `jacket-config` |
-| `jai-language-server` | `jailsp` ([language server](language-server.md)) | `jaic`, `jailint`, `jacket-config` |
-| `jai-wasm` | the browser playground and language server ([browser](../browser-bundle.md)) | `jai-language-server`, `jaic`; `jacket-config` at build time |
+| `jai-language-server` | `jailsp` (language server) | `jaic`, `jailint`, `jacket-config` |
+| `jai-wasm` | the browser playground and language server (browser) | `jai-language-server`, `jaic`; `jacket-config` at build time |
 | `jacket` | the `jacket` binary | `jaic`, `jailint`, `jaic-cli-args`, `jaic-toolchain`, `jacket-config` |
 | `test-support` | shared test helpers | `jaic`, `jaic-toolchain`, `jacket-config`; optional `jaic-llvm`, `jai-language-server` |
 
@@ -32,15 +32,15 @@ Only the syntax layer is a separate crate; sema, interp and build call each othe
 lexer -> parser (ast) -> sema (demand-driven checking + lowering) -> ir -> interp | jaic-llvm
 ```
 
-- Keywords are ordinary identifiers the parser reads by position; directives (`#run`) and notes (`@x`) are their own tokens. The parser stops at the first error ([parser](parser.md)).
-- Sema ([sema](sema.md)) checks a declaration when something needs it. Checking a body and lowering it to [IR](ir.md) are one pass.
-- The [interpreter](interpreter.md) runs `#run`, metaprograms and `jaic -interp`. Its `Host` decides which `#foreign` calls exist; the browser uses `SandboxHost`.
-- `ide/` records what each name refers to while checking, and the editor queries read those facts ([IDE facts](ide-facts.md)).
+- Keywords are ordinary identifiers the parser reads by position; directives (`#run`) and notes (`@x`) are their own tokens. The parser stops at the first error (parser).
+- Sema (sema) checks a declaration when something needs it. Checking a body and lowering it to IR are one pass.
+- The interpreter runs `#run`, metaprograms and `jaic -interp`. Its `Host` decides which `#foreign` calls exist; the browser uses `SandboxHost`.
+- `ide/` records what each name refers to while checking, and the editor queries read those facts (IDE facts).
 - `stdlib/` is plain Jai, loaded through `sema::FileSystem` (real or virtual).
 
 ### Threading
 
-Sema is single-threaded. Parsing runs ahead on worker threads ([compile speed](compile-speed.md#parallel-lex-and-parse)), codegen runs one thread per unit, and `#run` code can start its own threads. The one `rayon` pool (`pool.rs`, sized by `-threads`) is shared by body scans, codegen units and `jailint`. Checking bodies on several threads was designed and measured and is not adopted: the expected gain was 1.1x to 1.3x on type checking, under 10% of a debug build, and the module cache is the lever for compile time instead.
+Sema is single-threaded. Parsing runs ahead on worker threads (compile speed), codegen runs one thread per unit, and `#run` code can start its own threads. The one `rayon` pool (`pool.rs`, sized by `-threads`) is shared by body scans, codegen units and `jailint`. Checking bodies on several threads was designed and measured and is not adopted: the expected gain was 1.1x to 1.3x on type checking, under 10% of a debug build, and the module cache is the lever for compile time instead.
 
 The symbol interner and `AstId` counter are process-wide, so their numbers follow thread timing. Nothing visible may depend on them (sort by spelling; `tools/differential/determinism.py --scramble` checks it). Workers parse with a placeholder file id and `ast::relocate` rewrites spans when sema claims the tree, so any new `Span` or `Ident` field in the AST must also be visited in `ast/relocate.rs`.
 
@@ -74,7 +74,7 @@ Every lookup of a tool or SDK reads the machine through `jaic_toolchain::Host`, 
 | Built third-party libraries | `jaic-toolchain/src/native_libs.rs` | `JAIC_NATIVE_LIBS`, else `native-libs/<os>-<cpu>` under `JACKET_OUTPUT_DIR`, beside the stdlib, under `target/`, or in the main checkout of a git worktree |
 | Linkers, archivers, sysroots, builtins | `jaic-toolchain/src/linker.rs`, `builtins.rs`, `cache.rs` | the order in [toolchain discovery](../../targets/toolchain-discovery.md) |
 
-Xcode is read from its folders rather than asked through `xcrun`: no maintained crate finds it without starting `xcrun`, and starting it costs the 8 ms the direct `ld` link saves ([linking](../native/native-linking.md)).
+Xcode is read from its folders rather than asked through `xcrun`: no maintained crate finds it without starting `xcrun`, and starting it costs the 8 ms the direct `ld` link saves (linking).
 
 ### Arguments that are not text
 
@@ -99,8 +99,8 @@ cargo run -p jaic-cli -- file.jai -check [-I dir] [-os linux|windows|macos|wasm|
 cargo run -p jaic-cli -- file.jai -interp
 ```
 
-- `dynamic-llvm` (default), `static-llvm` and `lazy-llvm` (release archives: `jaic` opens `libjaic_backend` beside it on the first LLVM build, see [lazy backend](lazy-backend.md)) need LLVM 23 ([LLVM setup](../tools/llvm-setup.md)). Each also links `jaic-cranelift`, which writes unoptimized builds.
-- `mimalloc` is on with either LLVM feature ([allocator](compile-speed.md#allocator)).
+- `dynamic-llvm` (default), `static-llvm` and `lazy-llvm` (release archives: `jaic` opens `libjaic_backend` beside it on the first LLVM build, see lazy backend) need LLVM 23 ([LLVM setup](../tools/llvm-setup.md)). Each also links `jaic-cranelift`, which writes unoptimized builds.
+- `mimalloc` is on with either LLVM feature (allocator).
 - `--no-default-features` builds a check-and-interpret `jaic` without LLVM.
 
 ## External dependencies

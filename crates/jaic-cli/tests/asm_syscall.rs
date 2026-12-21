@@ -289,7 +289,7 @@ fn run_with_direct(source: &std::path::Path, dir: &TempDir, name: &str) -> std::
 }
 
 /// `getpid` through `syscall` in a program our own code generator writes
-/// (docs/maintainers/native/direct-backend.md).
+/// (`crates/jaic-direct/src/lib.rs`).
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 #[test]
 fn asm_syscall_getpid_matches_the_process_id_with_direct() {

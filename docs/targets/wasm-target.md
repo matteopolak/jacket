@@ -2,7 +2,7 @@
 
 `jaic` compiles a program to a WebAssembly module: LLVM generates wasm64 (Memory64) or wasm32 code and `wasm-ld` links it. With `-os wasm` the module is a WASI preview 1 command that runs under node, wasmtime or a browser with a WASI shim. With a bare `wasm64-unknown-unknown` triple the host supplies imports and calls exports directly.
 
-This is separate from the [browser compiler](../maintainers/browser-bundle.md), which is the compiler itself built to wasm32 and interprets programs whose target is `OS == .WASM`.
+This is separate from the browser compiler, which is the compiler itself built to wasm32 and interprets programs whose target is `OS == .WASM`.
 
 ```sh
 jacket build hello.jai -os wasm -exe hello.wasm            # WASI command; Wasi_Runtime is added
@@ -49,7 +49,7 @@ The module is 32-bit (`wasm32-unknown-web`), which every browser with WebGPU and
 
 ## C libraries
 
-A wasm program links C libraries built for its memory width from `target/native-libs/wasm-wasm32` or `wasm-wasm64` ([native libraries](../maintainers/tools/native-libs.md)). The runtime gives their C code the C library functions they call: memory, strings, `qsort`, `strtol`, `getenv`.
+A wasm program links C libraries built for its memory width from `target/native-libs/wasm-wasm32` or `wasm-wasm64` (native libraries). The runtime gives their C code the C library functions they call: memory, strings, `qsort`, `strtol`, `getenv`.
 
 C code that uses setjmp and longjmp (FreeType) is compiled with `-mexception-handling -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=true`, so a longjmp is a WebAssembly exception in the encoding Node 24 and current Chrome, Firefox and Safari all run. A module that links such a library needs exception handling: a runtime without it refuses to load the module, and there is no build without it.
 

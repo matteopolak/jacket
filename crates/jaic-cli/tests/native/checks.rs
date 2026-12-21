@@ -13,7 +13,7 @@ fn arithmetic_overflow_checks() {
     arithmetic_overflow_checks_with(&[]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn arithmetic_overflow_checks_with_direct() {
@@ -315,7 +315,7 @@ fn failed_checks_say_what_and_where() {
     failed_checks_say_what_and_where_with(&[]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn failed_checks_say_what_and_where_with_direct() {

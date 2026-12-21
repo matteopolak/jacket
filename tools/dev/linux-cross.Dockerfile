@@ -1,6 +1,6 @@
 # The image `tools/dev/linux_x64.sh sysroots` builds: rust:1-bookworm plus the cross C
 # environments and qemu-user that run i686, s390x, powerpc64 and armv7 Linux programs.
-# See docs/maintainers/tools/linux-container.md.
+# See tools/dev/linux_x64.sh.
 FROM docker.io/library/rust:1-bookworm
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \

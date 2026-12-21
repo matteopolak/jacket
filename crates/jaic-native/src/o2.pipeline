@@ -3,13 +3,21 @@
 # the line breaks are dropped when the list is read (`OptLevel::pipeline`).
 #
 # Left out, because they cost compile time and change nothing in the code of the benchmarks and
-# examples (docs/maintainers/compiler/compile-speed.md):
+# examples:
 #   mldst-motion, loop-unroll-full (the later `loop-unroll<O2>` unrolls the same loops),
 #   loop-interchange, loop-distribute, loop-sink, mergeicmps, expand-memcmp, dfa-jump-threading,
 #   libcalls-shrinkwrap, openmp-opt, openmp-opt-cgscc, coro-early, coro-split, coro-elide,
 #   coro-cleanup, coro-annotation-elide, memprof-remove-attributes, annotation2metadata,
 #   ee-instrument, cg-profile, alloc-token, transform-warning, lower-comment-string,
 #   annotation-remarks.
+#
+# `-O2` (and `-o`) runs a list of our own, `crates/jaic-native/src/o2.pipeline`: LLVM 23's `default<O2>` as `-print-pipeline-passes` prints it, without the passes that gain nothing on `benchmarks/runtime` and the examples that run headless. Left out: MergedLoadStoreMotion, the early full unroller, LoopInterchange, LoopDistribute, LoopSink, MergeICmps, ExpandMemCmp, DFAJumpThreading, LibCallsShrinkWrap, and the passes for OpenMP, coroutines, instrumentation and profiles, which Jai code never gives work. `-O1`, `-O3`, `-Os` and `-Oz` keep LLVM's lists.
+#
+# On `nbody.jai` built with `-o`, `opt` executes 4,348.7 M instructions for `default<O2>` and 4,313.4 M for the list (0.8% fewer); the whole build, front end included, 0.4% fewer. The programs execute the same instructions as before, within 0.02% on each of the six programs of `benchmarks/runtime` and four examples.
+#
+# The measurement also settled which unroller to keep. Without `loop-unroll<O2>` `matrix` executes 27% more instructions, `merge-sort` 5.6%, `calls` 4.6% and `nbody` 1.2%, so it stays. The full unroller that runs inside the inliner's loop changes nothing, since the later one unrolls the same loops, and `mldst-motion` changes nothing either. Dropping both unrollers, as first planned, does not meet the 1% limit.
+#
+# LLVM prints a new list with each release: when the LLVM version moves, regenerate the file from `opt -passes='default<O2>' -print-pipeline-passes` and drop the same passes (the header of the file names them). `crates/jaic-llvm/tests/o2_pipeline.rs` fails if a dropped pass comes back or the unroller goes, and runs the pinned LLVM's `opt` to check the file against its `default<O2>` minus the dropped passes. When it differs, the failure prints the list: paste it below the `#` header of the file (one top-level element per line). Run it with `cargo nextest run -p jaic-llvm --test o2_pipeline`.
 #
 # When LLVM changes its default list, regenerate this from `default<O2>` and drop the same passes.
 # `cargo nextest run -p jaic-llvm --test o2_pipeline` checks the list against the pinned LLVM and prints

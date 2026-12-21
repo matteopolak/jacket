@@ -18,7 +18,7 @@ Parts (`--parts`, comma-separated, default every part the platform has):
 - `native`: the whole `jaic-cli` test suite with `JACKET_TEST_BACKEND=direct`, which starts every
   build with `-unoptimized_backend direct`: direct writes the unoptimized builds of tests that name
   no backend, and optimized builds stay with LLVM, as with direct as the default
-  (docs/maintainers/tools/test-harness.md). The report lists the tests that fail.
+  (crates/test-support/src/lib.rs). The report lists the tests that fail.
 - `qemu`: on linux-x64 only, arm64 Linux programs built by direct and run under qemu
   (`cargo test -p jaic-direct --test a64_programs`).
 
@@ -27,7 +27,7 @@ A function direct declines fails its build with `direct does not support WHAT, i
 every part and lists them by reason. A build direct refuses as a whole (a target it has no lowering
 for) says `direct does not support WHAT` alone; the report counts the `jaic-cli` tests that failed
 on one, by reason, and those alone do not fail the part. The exit status is 1 when a part fails; the CI job that runs
-this does not block (docs/maintainers/native/direct-backend.md).
+this does not block (crates/jaic-direct/src/lib.rs).
 """
 
 import argparse

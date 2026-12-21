@@ -192,7 +192,7 @@ def main():
                          "check what crates/jai-wasm/build.rs bundles (the stdlib sources are compressed)")
     output.mkdir(parents=True, exist_ok=True)
     # The bundle is the module plus the glue an embedder needs; the hosted UI lives elsewhere
-    # (docs/maintainers/browser-bundle.md).
+    # (crates/jai-wasm/build.rs).
     for name in BUNDLED_GLUE:
         shutil.copy2(root / "crates/jai-wasm/js" / name, output / name)
     # Format buttons run this driver in the engine (docs/tools/jaifmt.md).

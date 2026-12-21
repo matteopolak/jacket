@@ -10,7 +10,7 @@ without follows the head of its default branch. A `url` entry follows its `feed`
 
 The entry's `version` is replaced by the newest one in its `url`, and the new `sha256` comes from PyPI, or from the
 downloaded file. Only a release or commit at least 14 days old counts, the rule `check_action_pins.py` uses. An entry
-with no feed is never listed, nor is one with `follow = false`. Format: docs/maintainers/tools/test-data.md.
+with no feed is never listed, nor is one with `follow = false`. Format: tools/toolkit/test_data.py.
 
 Usage (from the repository root):
 

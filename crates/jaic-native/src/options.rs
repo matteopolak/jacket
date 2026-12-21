@@ -207,7 +207,7 @@ pub struct Sanitize {
     pub undefined: bool,
     /// `SanitizerCoverage` `trace-pc-guard` and `pc-table` for line and function coverage; the
     /// link adds `runtime/coverage.c`, which writes the blocks that ran at exit
-    /// (`docs/maintainers/tools/coverage.md`).
+    /// (`tools/coverage/report.py`).
     pub coverage: bool,
     /// Coverage instrumentation for libFuzzer (`SanitizerCoverage`: inline 8-bit counters, a PC
     /// table and comparison tracing). [`link`] adds libFuzzer without its `main`, so the program

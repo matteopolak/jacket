@@ -1,5 +1,5 @@
 //! `export_unit` writes the same records under every `JAIC_*_SCRAMBLE` seed
-//! ([module cache](../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //! The records name things symbolically, so the order types, procedures and symbols were
 //! numbered in cannot show in them.
 use std::path::PathBuf;

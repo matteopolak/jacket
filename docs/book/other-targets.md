@@ -342,7 +342,7 @@ A path that doesn't exist is an error, never a reason to look elsewhere.
 - [Extensions/Embedded](../extensions/embedded.md): the runtime, memory maps, `volatile_load` and `volatile_store`, interrupts, flash images (`.bin`, `.hex`, `.uf2`) and how to add your own board.
 - [Embedded and freestanding targets](../targets/embedded.md): how linking works with no OS, and every setting.
 - [WebAssembly](../targets/wasm-target.md): imports, exports and running in a browser.
-- [Targets](../maintainers/compiler/targets.md): the exact layout and calling convention of each target.
+- Targets: the exact layout and calling convention of each target.
 - [Tests on a board](../tools/jacket-test.md#tests-on-a-board).
 - [Toolchain discovery](../targets/toolchain-discovery.md): the full lookup order, how the downloads are pinned, and how to change it.
 - [Tools](../reference/tools.md#compiling): the `jacket toolchain` flags.

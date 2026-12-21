@@ -5,7 +5,32 @@
     python3 tools/bench/wiki.py render WIKI_DIR            # write WIKI_DIR/Benchmarks.md from WIKI_DIR/benchmarks/*.json
     python3 tools/bench/wiki.py publish RESULT.json        # clone the wiki, store the file, regenerate the page, push
 
-`publish` reads a token from GH_TOKEN or GITHUB_TOKEN. See docs/maintainers/tools/wiki-benchmarks.md.
+`publish` reads a token from GH_TOKEN or GITHUB_TOKEN. Results are never committed to the repository.
+
+The set of programs is `tools/bench/wiki_set.py` (`record --list` prints it); all but `hello` come from the upstream
+corpus, so every compile and run is inside the benchmark sandbox, and `record` refuses `--no-sandbox` for a corpus row.
+Compile programs are timed in check, build and optimized modes; a run program is built once and its executable runs
+`--repeat` times after `--warmup` runs. A build or run row is recorded once per code generator the `jaic` supports (asked
+from `jaic -backend`, and counted for a mode only when a one-line program builds that way); a row built by another
+code generator than asked is listed under "Not recorded" with the reason.
+
+`record` times one `jaic` and names it: `--jaic target/release/jaic` times this checkout at its commit (a release
+build; it refuses uncommitted tracked changes), `--release v0.45.0` a published release (default: the latest), whose
+archive is checked against `SHA256SUMS`. Record every platform on the page at the same commit or release. `publish`
+refuses a file that names neither. A row that failed is recorded as failed and `record` exits 1. The file holds medians,
+minima and maxima of wall time, CPU time and peak memory, the median of each `-timings_raw` stage, throughput, program
+and executable sizes, and a `host` block (OS, CPU, cores, RAM, disk kind; probes in `wiki_host.py`). Nothing else about
+the machine is recorded, and `record` refuses to write a file that still names the home folder, checkout, temp folder,
+user or host. Close other programs first and do not build alongside; `--only ray-tracer/build --repeat 1 --warmup 0`
+records a subset for a quick check.
+
+`publish` clones the wiki, stores the file as `benchmarks/<platform>.json`, regenerates `Benchmarks.md` from every file
+there, commits `Benchmarks: <platform>` and pushes, starting again from a fresh clone up to three times if another
+platform pushed first. It needs write access (a token in the environment, sent as an HTTP header, or your git
+credentials; `--wiki-url` publishes elsewhere). If the clone says the repository is not found, create the first wiki page in
+the web UI. The wiki is also written by `tools/ci/scheduled_report.py` (`Scheduled-checks.md`) and `tools/wiki/sync.py`;
+none touches another's pages. `render` writes the page alone: a hardware table with a column per platform, a table of
+the programs, and one table per statistic with the best value of each row in bold. The same files give the same page.
 Exit status: 0 done (or nothing to change), 1 the recording had failed workloads, 2 the wiki could not be updated.
 """
 from __future__ import annotations

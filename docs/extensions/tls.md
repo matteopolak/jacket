@@ -92,7 +92,7 @@ No fiber holds the library lock while waiting on the peer, so both ends can writ
 
 ## Build
 
-`tools/bindings/sources.json` pins the tarball. It builds one merged `mbedtls` library with `tools/native_libs/mbedtls/jai_mbedtls_config.h` ([native-libs](../maintainers/tools/native-libs.md)). `libmbedtls.a` must be in the native-libs directory; release archives ship it. Windows links `bcrypt`. Environment variables: `SSL_CERT_FILE` and `SSL_CERT_DIR`.
+`tools/bindings/sources.json` pins the tarball. It builds one merged `mbedtls` library with `tools/native_libs/mbedtls/jai_mbedtls_config.h` (native-libs). `libmbedtls.a` must be in the native-libs directory; release archives ship it. Windows links `bcrypt`. Environment variables: `SSL_CERT_FILE` and `SSL_CERT_DIR`.
 
 ## Benchmarks
 

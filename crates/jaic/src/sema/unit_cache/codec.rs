@@ -1,5 +1,5 @@
 //! The bytes of a unit's records: what the project store keeps on disk and `jailsp` keeps in memory
-//! ([module cache](../../../../../docs/maintainers/compiler/module-cache.md#step-a-writing-and-loading-a-unit)).
+//! (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
 //! A plain binary form: integers little-endian, a length before each string, byte string and
 //! list, a tag byte before each variant. [`decode`] rejects anything it cannot read, so a damaged

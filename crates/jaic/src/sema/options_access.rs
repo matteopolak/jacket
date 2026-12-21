@@ -1,5 +1,5 @@
 //! Reading [`Options`] through accessors, each of which says what a module that reads it
-//! depends on ([module cache](../../../../docs/maintainers/compiler/module-cache.md#1-unit-and-key)).
+//! depends on (module cache (`crates/jaic/src/sema/unit_cache/mod.rs`)).
 //!
 //! Every field is classified: `Observed` (a module that reads it depends on its value),
 //! `Target` (part of the base key of every module) or `Ignored` with the reason it cannot change

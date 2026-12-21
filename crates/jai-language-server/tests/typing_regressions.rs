@@ -1,4 +1,4 @@
-//! Cases the typing-session checker found (docs/maintainers/tools/lsp-testing.md), reduced by hand: answers
+//! Cases the typing-session checker found (`tools/lsp/compare.py`), reduced by hand: answers
 //! while someone types must not depend on which requests came before, on a half-typed neighbour,
 //! or on a lexical edit that has since been completed.
 

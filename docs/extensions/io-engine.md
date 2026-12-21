@@ -6,7 +6,7 @@
 - IO: TCP, Unix sockets, files, name lookups, deadlines and cancellation.
 - Engines: io_uring and epoll on Linux, kqueue on macOS, and completion ports with optional IoRing for files on Windows.
 
-A common `Reader` and `Writer` cover files, TCP and pipes. The module is built on the [fiber intrinsics](../maintainers/compiler/interpreter.md) and is a compile error on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
+A common `Reader` and `Writer` cover files, TCP and pipes. The module is built on the fiber intrinsics and is a compile error on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
 
 ```jai
 Io :: #import "Extensions/Io";

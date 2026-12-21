@@ -69,4 +69,4 @@ cargo build -p jai-language-server --release   # target/release/jailsp
 ## More
 
 - [Language server reference](../../docs/editors/language-server.md): how analysis, caching and completion work, and their limits
-- [VS Code extension](../../docs/editors/vscode-extension.md) and [browser build](../../docs/maintainers/browser-bundle.md)
+- [VS Code extension](../../docs/editors/vscode-extension.md) and browser build (`crates/jai-wasm/build.rs`)

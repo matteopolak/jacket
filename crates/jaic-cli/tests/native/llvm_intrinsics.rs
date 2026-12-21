@@ -15,7 +15,7 @@ fn bit_intrinsics_build_in_cranelift_and_agree_with_llvm() {
     bit_intrinsics_agree(&["cranelift", "llvm"]);
 }
 
-/// The same with our own code generator (docs/maintainers/native/direct-backend.md).
+/// The same with our own code generator (`crates/jaic-direct/src/lib.rs`).
 #[test]
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 fn bit_intrinsics_agree_with_direct() {
