@@ -78,7 +78,7 @@ MODE_OPTIONS = {
 def check_corpus():
     print("== llhttp cases are fetched")
     result = subprocess.run(
-        [sys.executable, str(ROOT / "tools" / "http_conformance" / "fetch.py")],
+        [sys.executable, str(ROOT / "tools" / "conformance" / "http" / "fetch.py")],
         capture_output=True,
         text=True,
     )
