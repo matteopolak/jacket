@@ -217,8 +217,7 @@ proto_lex :: (s: *proto_Schema) { // jailint: allow(cognitive_complexity)
                         }
 
                         if value > 255 proto_schema_fail(s, tok, "octal escape exceeds one byte");
-
-                        byte = cast(u8) value;
+                        else byte = cast(u8) value;
                     } else if byte != 92 && byte != 34 && byte != 39 && byte != #char "?" proto_schema_fail(s, tok, "invalid string escape");
                 }
 

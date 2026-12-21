@@ -10,6 +10,14 @@ Collisions :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; mess
 
 #scope_export
 
+// An octal escape can name more than a byte holds, which is an error at its literal.
+octal_escape_past_a_byte :: () {
+    output, error := Schema.protobuf_generate("option java_package = '\\777';");
+
+    expect(output.count == 0 && contains(error.message, "octal escape exceeds one byte"));
+    free(error.message);
+} @test
+
 schema_api_and_names :: () {
     source :: #string END
 // lexer comments and quoted escapes
