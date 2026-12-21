@@ -63,6 +63,7 @@ manual_assign_op
 manual_clamp
 manual_index_counter
 manual_memcpy
+metaprogram-warning
 min_max
 misrefactored_assign_op
 missing_doc

@@ -495,6 +495,7 @@ const TABLE: &[LintInfo] = &[
         Category::Perf,
         "`for i: 0..n-1 { dst[i] = src[i]; }`, an element-by-element copy `memcpy` does at once",
     ),
+    LintInfo::warning("metaprogram-warning", "a warning a metaprogram reported itself"),
     LintInfo::jailint(
         "min_max",
         Category::Correctness,
