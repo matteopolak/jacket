@@ -37,7 +37,28 @@ IDS = [
     "solarized-light",
 ]
 
-OUTPUTS = [LIST] + [f"{FOLDER}/{i}.{ext}" for i in IDS for ext in ("json", "LICENSE")]
+# The files `outputs` writes, spelled out so `check_generated.py` can read them.
+OUTPUTS = [
+    "stdlib/Extensions/UI/bundled_themes.jai",
+    "stdlib/Extensions/UI/themes/catppuccin-mocha.json",
+    "stdlib/Extensions/UI/themes/catppuccin-mocha.LICENSE",
+    "stdlib/Extensions/UI/themes/catppuccin-latte.json",
+    "stdlib/Extensions/UI/themes/catppuccin-latte.LICENSE",
+    "stdlib/Extensions/UI/themes/dracula.json",
+    "stdlib/Extensions/UI/themes/dracula.LICENSE",
+    "stdlib/Extensions/UI/themes/nord.json",
+    "stdlib/Extensions/UI/themes/nord.LICENSE",
+    "stdlib/Extensions/UI/themes/gruvbox-dark.json",
+    "stdlib/Extensions/UI/themes/gruvbox-dark.LICENSE",
+    "stdlib/Extensions/UI/themes/tokyo-night.json",
+    "stdlib/Extensions/UI/themes/tokyo-night.LICENSE",
+    "stdlib/Extensions/UI/themes/one-dark.json",
+    "stdlib/Extensions/UI/themes/one-dark.LICENSE",
+    "stdlib/Extensions/UI/themes/solarized-dark.json",
+    "stdlib/Extensions/UI/themes/solarized-dark.LICENSE",
+    "stdlib/Extensions/UI/themes/solarized-light.json",
+    "stdlib/Extensions/UI/themes/solarized-light.LICENSE",
+]
 DOWNLOADS = True
 
 # Every colour of `Theme`, in the order of the struct (tools/generators/test_gen_themes.py checks it against theme.jai).

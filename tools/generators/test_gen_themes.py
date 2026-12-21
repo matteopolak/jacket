@@ -42,6 +42,10 @@ class ThemeGeneratorTest(unittest.TestCase):
     def test_comments_and_trailing_commas_are_read(self):
         self.assertEqual(gen.jsonc('{"a": "x//y", // note\n "b": [1, 2,],\n}'), {"a": "x//y", "b": [1, 2]})
 
+    def test_the_declared_outputs_are_the_list_and_a_json_and_license_file_for_each_theme(self):
+        expected = [gen.LIST] + [f"{gen.FOLDER}/{i}.{ext}" for i in gen.IDS for ext in ("json", "LICENSE")]
+        self.assertEqual(gen.OUTPUTS, expected)
+
 
 if __name__ == "__main__":
     unittest.main()
