@@ -175,19 +175,14 @@ read_range :: (file: Files.File, offset: s64, count: s64) -> string, bool {
     bytes := B.alloc_string(count);
     if count == 0 return bytes, true;
 
-    if !Files.file_seek(file, offset, .START) {
-        B.free(bytes);
-        return "", false;
-    }
+    read_ok, bytes_read := false, 0;
 
-    read_ok, bytes_read := Files.file_read(file, bytes.data, count);
+    if Files.file_seek(file, offset, .START) read_ok, bytes_read = Files.file_read(file, bytes.data, count);
+    if read_ok && bytes_read == count return bytes, true;
 
-    if !read_ok || bytes_read != count {
-        B.free(bytes);
-        return "", false;
-    }
+    B.free(bytes);
 
-    return bytes, true;
+    return "", false;
 }
 
 fail :: (name: string, offset: s64, message: string) -> bool {
