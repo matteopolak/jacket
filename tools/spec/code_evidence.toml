@@ -599,3 +599,228 @@ main :: () {
 }
 '''
 output = 'true true false'
+
+# --- Compound assignment and dereference ---
+
+[[evidence]]
+repo = "44434241/editool"
+path = "motions.jai"
+line = 89
+subject = "compound assignment operator -="
+claim = 'The `-=` operator is the compound form of `-`: `x -= 1` subtracts 1 from x and stores the difference back, so 5 becomes 4.'
+quote = 'x -= 1;'
+code = ['x -= 1;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    x := 5;
+    x -= 1;
+    print("%\n", x);
+}
+'''
+output = '4'
+
+[[evidence]]
+repo = "byteron/zeon"
+path = "src/main.jai"
+line = 161
+subject = "compound assignment operator /="
+claim = 'The `/=` operator is the compound form of `/`: `pixelation /= 2` divides the variable by 2 and stores the quotient back, so 8 becomes 4.'
+quote = 'pixelation /= 2;'
+code = ['pixelation /= 2;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    pixelation := 8;
+    pixelation /= 2;
+    print("%\n", pixelation);
+}
+'''
+output = '4'
+
+[[evidence]]
+repo = "wz-wahffle/gba"
+path = "source/ring_buffer.jai"
+line = 6
+subject = "compound assignment operator %="
+claim = 'The `%=` operator is the compound form of `%`: `w %= size` replaces w by its remainder modulo size, so with w = 7 and size = 5 it leaves 2.'
+quote = 'w %= size;'
+code = ['w %= size;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    w := 7; size := 5;
+    w %= size;
+    print("%\n", w);
+}
+'''
+output = '2'
+
+[[evidence]]
+repo = "wz-wahffle/gba"
+path = "source/arm.jai"
+line = 308
+subject = "compound assignment operator &="
+claim = 'The `&=` operator is the compound form of `&`: `cpu.psr &= 0x00ffffff` keeps only the bits that are set in both, so 0x12345678 becomes 0x345678.'
+quote = 'cpu.psr &= 0x00ffffff;'
+code = ['cpu.psr &= 0x00ffffff;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    psr: u32 = 0x12345678;
+    psr &= 0x00ffffff;
+    print("%\n", formatInt(psr, base=16));
+}
+'''
+output = '345678'
+
+[[evidence]]
+repo = "44434241/editool"
+path = "window.jai"
+line = 680
+subject = "compound assignment operator |="
+claim = 'The `|=` operator is the compound form of `|`: `win.flags |= flags` sets every bit that is set in either value, so 0b0101 with 0b0010 gives 0b0111, which is 7.'
+quote = 'win.flags |= flags;'
+code = ['win.flags |= flags;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    win_flags := 5; flags := 2;
+    win_flags |= flags;
+    print("%\n", win_flags);
+}
+'''
+output = '7'
+
+[[evidence]]
+repo = "franciscozacarias/imgui-jai-presentation"
+path = "Source/Engine/Imgui/Core.jai"
+line = 948
+subject = "compound assignment operator ^="
+claim = 'The `^=` operator is the compound form of `^`: `a ^= b` replaces a by the exclusive or of the two values, so 6 with 3 gives 5.'
+quote = 'a ^= b;'
+code = ['a ^= b;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    a := 6; b := 3;
+    a ^= b;
+    print("%\n", a);
+}
+'''
+output = '5'
+
+[[evidence]]
+repo = "wz-wahffle/gba"
+path = "source/cart.jai"
+line = 30
+subject = "compound assignment operator <<="
+claim = 'The `<<=` operator is the compound form of `<<`: `cpu.ee_read <<= 1` shifts the variable left by the right operand, here one bit, and stores the result, so 3 becomes 6.'
+quote = 'cpu.ee_read <<= 1;'
+code = ['cpu.ee_read <<= 1;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    ee_read := 3;
+    ee_read <<= 1;
+    print("%\n", ee_read);
+}
+'''
+output = '6'
+
+[[evidence]]
+repo = "44434241/editool"
+path = "main.jai"
+line = 826
+subject = "pointer dereference with .* as the target of a store"
+claim = 'Postfix `.*` dereferences a pointer, and as the target of an assignment it stores through the pointer: `val.* = pair_index` writes the value into the variable that `val` points to.'
+quote = 'val.* = pair_index;'
+code = ['val.* = pair_index;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    x: s16 = 0;
+    val := *x;
+    val.* = 5;
+    print("%\n", x);
+}
+'''
+output = '5'
+
+[[evidence]]
+repo = "52gearsent-svg/focus"
+path = "modules/uniform/parse.jai"
+line = 2148
+subject = "pointer dereference with .* read"
+claim = 'Postfix `.*` dereferences a pointer, and as an operand it reads the pointed-to value: `s := sp.*` copies the value that `sp` points to into a new variable.'
+quote = 's := sp.*;'
+code = ['s := sp.*;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    v := 7;
+    sp := *v;
+    s := sp.*;
+    v = 9;
+    print("% %\n", s, v);
+}
+'''
+output = '7 9'
+
+[[evidence]]
+repo = "44434241/editool"
+path = "motions.jai"
+line = 105
+subject = "compound assignment operator +="
+claim = 'The `+=` operator is the compound form of `+`: `char_cnt += 1` adds 1 to the variable and stores the sum back, so 4 becomes 5.'
+quote = 'char_cnt += 1;'
+code = ['char_cnt += 1;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    char_cnt := 4;
+    char_cnt += 1;
+    print("%\n", char_cnt);
+}
+'''
+output = '5'
+
+[[evidence]]
+repo = "44434241/editool"
+path = "main.jai"
+line = 684
+subject = "compound assignment operator ||="
+claim = 'The `||=` operator is the compound form of `||`: `was_updated ||= here_was_updated` leaves true in the variable when either operand is true, and keeps it false when both are false.'
+quote = 'was_updated ||= here_was_updated;'
+code = ['was_updated ||= here_was_updated;']
+confidence = "medium"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    a := false; b := true; c := false;
+    a ||= c; print("% ", a);
+    a ||= b; print("%\n", a);
+}
+'''
+output = 'false true'

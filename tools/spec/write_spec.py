@@ -112,6 +112,15 @@ def shrank(result: check.Result, floor: int) -> list[str]:
             "claims support must stay"]
 
 
+def code_dropped(dropped: dict[str, str], claims: list[dict]) -> list[str]:
+    """Problems for code claims dropped as `duplicate` or `weak`: public code and a video or post that state one rule
+    are two sources of it, so the paragraph cites both."""
+    code = {c["id"]: c for c in claims if c["category"] == claim_files.CODE}
+    return [f"claim {cid} is code and is never a `{why}`: add {code[cid]['cite_text']} to the citation group of the "
+            "paragraph that states the same rule"
+            for cid, why in sorted(dropped.items()) if cid in code and why in ("duplicate", "weak")]
+
+
 def ask(section: sections.Section, claims: list[dict], call: Callable[[str, str], str], system: str,
         attempts: int, floor: int = 0) -> Outcome:
     """Write one section, asking again with the problems listed until the checks pass or `attempts` run out. A page
@@ -127,7 +136,7 @@ def ask(section: sections.Section, claims: list[dict], call: Callable[[str, str]
             outcome.result, outcome.problems = check.Result(), []
             return outcome
         outcome.result = check.check_page(body, claims)
-        outcome.problems = outcome.result.problems + shrank(outcome.result, floor)
+        outcome.problems = outcome.result.problems + shrank(outcome.result, floor) + code_dropped(dropped, claims)
         if not outcome.problems:
             return outcome
         listing = "\n".join(f"- {p}" for p in outcome.problems[:30])

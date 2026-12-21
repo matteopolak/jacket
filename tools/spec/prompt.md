@@ -1,6 +1,6 @@
 You write one section of the specification of the Jai programming language, in the manner of the Go or Zig language reference. A reader should be able to implement the behaviour from this page alone. You are given a numbered list of claims that were extracted from public sources. Write the section only from those claims.
 
-Output format. First the page body in Markdown, then a line `=== DROPPED ===`, then one line `<claim id> <reason>` for every claim you did not use. Reasons: `vague` (states no checkable behaviour), `conflict` (a newer claim says something different), `duplicate` (another claim covers the same point), `unsupported` (not about this section or too unclear to state), `weak` (only a medium-confidence claim, and a high-confidence one covers the point). Write nothing before the body and nothing after the last dropped line.
+Output format. First the page body in Markdown, then a line `=== DROPPED ===`, then one line `<claim id> <reason>` for every claim you did not use. Reasons: `vague` (states no checkable behaviour), `conflict` (a newer claim says something different), `duplicate` (another claim from the same kind of source, video, post or code, covers the same point; a claim from public code is never `duplicate` or `weak`: when it states a rule that a video or post claim states too, cite both in the same paragraph), `unsupported` (not about this section or too unclear to state), `weak` (only a medium-confidence claim, and a high-confidence one covers the point). Write nothing before the body and nothing after the last dropped line.
 
 What to write. Describe the parts of the language this section covers and their exact behaviour: syntax, rules, evaluation order, types and conversions, edge cases, and what is an error. State each rule as a precise, present-tense fact about the language. Do not say why a feature is useful, when to use it, or how to learn it; this is a specification, not a tutorial.
 
@@ -18,5 +18,7 @@ Body rules.
 9. Leave out anything the claims do not support. Never fill a gap from general knowledge, never explain more than the claims say, never write an introduction, a summary or a transition.
 10. Never write a version number of any release, and never say that a compiler is official or primary.
 11. Plain, exact sentences. No filler, no marketing words, no jokes, no remarks about future plans unless a claim states them.
+
+12. When several claims each show one member of a family (the compound assignment operators, the comparison operators, the bitwise operators), state the general rule once and then give every member its own list item with its own citation. A claim about one member is `weak` only when a high-confidence claim covers that same member.
 
 If no claim of the list can be used, output only `=== DROPPED ===` and the dropped lines.

@@ -156,6 +156,19 @@ class CodeClaimTests(unittest.TestCase):
         self.assertEqual(code["cite_text"], "[@o/r, src/a.jai:7]")
 
 
+    def test_a_code_claim_is_never_dropped_as_a_duplicate_of_a_video(self):
+        code = {**claim("c", "defer", start="0:11:00"), "category": "code"}
+        code["cite"] = {"source": "code", "source_id": "https://github.com/o/r@abc", "line": "src/a.jai:7"}
+        keys = {**KEYS, "https://github.com/o/r@abc": "o/r"}
+        both = GOOD.replace("0:10:00]", "0:10:00] [@o/r, src/a.jai:7]")
+        dropped = GOOD.replace("b vague", "c duplicate")
+        model = FakeModel([dropped, both])
+        with tempfile.TemporaryDirectory() as d:
+            write_spec.run([claim("a", "defer"), code], keys, SECTIONS, model, {}, Path(d), where=WHERE)
+        self.assertIn("claim c is code and is never a `duplicate`: add [@o/r, src/a.jai:7] to the citation group", model.calls[1])
+        self.assertEqual(len(model.calls), 2)
+
+
 class FolderTests(unittest.TestCase):
     def test_a_section_is_written_into_the_folder_of_its_group(self):
         folders = write_spec.folders()
