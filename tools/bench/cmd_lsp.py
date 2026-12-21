@@ -23,7 +23,7 @@ from bench.stats import Stat
 
 DEFAULTS = Defaults(repeat=5, warmup=1, threshold=0.20, min_seconds=0.005, timeout=60)
 # Probes that change the program's declarations: they also report whether the server compiled again.
-WORK_PROBES = ('did_change_paste', 'did_change_large')
+WORK_PROBES = ('did_change_paste', 'did_change_delete', 'did_change_large')
 LONG_SESSION_EDITS = 100
 LONG_SESSION_SECONDS = 30
 

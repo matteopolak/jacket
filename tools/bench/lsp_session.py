@@ -179,6 +179,19 @@ def paste(session: Session) -> list[float]:
     return edit_and_undo(session, '\n' + pasted_procedure(session), 2)
 
 
+def delete_and_undo(session: Session) -> list[float]:
+    """The picked procedure taken out, then typed back: the two edits, each until diagnostics."""
+    lines = session.document.lines
+    first = session.document.picks['declaration']['line']
+    closing = [n for n in range(first + 1, len(lines)) if lines[n].rstrip() in ('}', '};')]
+    if not closing:
+        raise ProbeFailed('the picked procedure has no closing brace on a line of its own')
+    last = closing[0]
+    text = '\n'.join(lines[first:last + 1]) + '\n'
+    return [session.timed_edit([replace_edit(first, 0, last + 1, 0, '')]),
+            session.timed_edit([replace_edit(first, 0, first, 0, text)])]
+
+
 def large_edit(session: Session) -> list[float]:
     """A fifth of the document pasted at its end."""
     lines = session.document.lines
@@ -310,6 +323,7 @@ def range_formatting(session: Session) -> list[float]:
 PROBES = [
     Probe('did_change_keystroke', 'one typed character, until diagnostics', keystroke),
     Probe('did_change_paste', 'paste a whole procedure, until diagnostics', paste),
+    Probe('did_change_delete', 'take a procedure out and type it back, until diagnostics', delete_and_undo),
     Probe('did_change_large', 'paste a fifth of the file, until diagnostics', large_edit),
     Probe('completion_member', 'completion after `.`', completion_member, 'completionProvider'),
     Probe('completion_global', 'completion of a name typed in a body', completion_global, 'completionProvider'),
