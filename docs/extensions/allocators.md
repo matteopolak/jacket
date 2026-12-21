@@ -1,10 +1,11 @@
 # Allocators
 
-`#import "Extensions/Allocators"` has four allocators for memory you size yourself:
+`#import "Extensions/Allocators"` has five allocators for memory you size yourself:
 
 - `Frame_Arena` and `Double_Frame_Arena`: fixed-capacity bump allocators for per-frame data.
 - `Stack_Allocator`: last in, first out, with `mark` and `rewind`.
 - `Tlsf`: a constant-time two-level segregated fit allocator over pools you give it.
+- `Object_Pool(T)`: a fixed number of same-size slots with constant-time allocate and free, for entities, particles and audio voices.
 - `mimalloc_allocator` and `make_heap`: the mimalloc C library as an `Allocator`, on macOS and Linux.
 
 Each is set up with `init` (memory from a backing allocator, default `context.allocator`) or `init_in_memory` (memory you own), handed to `context.allocator` with `as_allocator`, and given back with `free`. `statistics` reports use. The module depends on `Basic`; the benchmarks run with `jacket bench --path stdlib/Extensions/Allocators`.
@@ -93,6 +94,30 @@ How it works:
 - A used block of size zero ends each pool, so no bounds checks are needed.
 
 The allocator is the two-level segregated fit design of Masmano, Ripoll, Crespo and Real ("TLSF: a New Dynamic Memory Allocator for Real-Time Systems", 2004). See [Third-party material](../third-party.md) for every credit in the repository.
+
+## Object pool
+
+```jai
+#import "Extensions/Allocators";
+
+Particle :: struct { x, y: float32; life := 1.0; }
+
+particles: Object_Pool(Particle);
+assert(init(*particles, 10000));
+defer free(*particles);
+
+spark := allocate(*particles);      // set to the defaults; null when all 10000 slots are in use
+free(*particles, spark);            // the slot is the next one handed out
+```
+
+- The capacity is fixed at `init`. The pool never grows, so an object keeps its address until it is freed, memory use is known up front, and a full pool returns null like the arenas do. `statistics(pool).high_water` shows how many objects were live at once, to size the capacity.
+- `allocate` and `free(pool, object)` pop and push a free list and take constant time. Slots are never split or merged, so nothing fragments. `init` does not touch slots that were never used, so setting up a large pool costs the same as a small one.
+- A slot is `size_of(T)` rounded up to a multiple of 8 and at least 8 bytes, and the first slot is 16-byte aligned. A type needing a stricter alignment than 16 is not supported.
+- A bitmap after the last slot records which are live. `free` of a pointer that is not a live slot (freed already, from another place, or in the middle of a slot) returns false and changes nothing. `owns` tells whether a pointer is a live slot.
+- `allocate` sets the object to `T`'s defaults. `reset` frees every object at once.
+- `as_allocator` serves one size class to `context.allocator`: a request of up to a slot's size gets a slot, a larger one gets null. Freeing through it works in any order. Resizing inside the slot keeps the block.
+- `init_in_memory` returns how many objects fit in the memory you gave, which includes the bitmap.
+- The pool is not thread safe.
 
 ## mimalloc
 

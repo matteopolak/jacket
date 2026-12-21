@@ -1,0 +1,7 @@
+// Random operation sequences against a model: the object pool agrees with a plain list of what is live.
+#import "Basic";
+#import "Extensions/Testing";
+
+object_pool_matches_its_model :: (ops: string) {
+    model_object_pool(ops);
+} @test @property

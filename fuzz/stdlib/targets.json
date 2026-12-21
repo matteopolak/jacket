@@ -241,7 +241,7 @@
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
   "Extensions/Allocators": {
-    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+    "hooks": "properties/Allocators.jai"
   },
   "Window_Creation": {
     "skip": "windows, devices, audio and the desktop: needs a display, a sound card or an input device"

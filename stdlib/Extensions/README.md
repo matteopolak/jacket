@@ -31,7 +31,7 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Pack";` | Half floats, normalized integers, packed color words, octahedral vectors, quaternions in 32 bits and a bit packer ([docs](../../docs/extensions/pack.md)) |
 | `#import "Extensions/System";` | Environment variables, `run` for programs with captured output and exit status, shared libraries, host and user name ([docs](../../docs/extensions/system.md)) |
 | `#import "Extensions/Text";` | Strict UTF-8, vectorized search, trim, split, join, replace, ASCII case and whole-number parsing ([docs](../../docs/extensions/text.md)) |
-| `#import "Extensions/Allocators";` | Per-frame arenas, a stack allocator, a constant-time general allocator and mimalloc as a `context.allocator` ([docs](../../docs/extensions/allocators.md)) |
+| `#import "Extensions/Allocators";` | Per-frame arenas, a stack allocator, a constant-time general allocator, an object pool and mimalloc as a `context.allocator` ([docs](../../docs/extensions/allocators.md)) |
 | `#import "Extensions/Android_App";` | The window, assets and system log of an Android native activity, on top of `Android` ([docs](../../docs/extensions/android-app.md)) |
 | `#import "Extensions/File";` | Files, folders and paths in one module: atomic whole-file writes, streams, sorted listings and walks, copy and move, temp files and memory mapping ([docs](../../docs/extensions/file.md)) |
 | `#import "Extensions/Digest";` | MD5, SHA-1 and SHA-2 in Jai, checksums and fast hashes, one shape for one-shot, incremental and file digests ([docs](../../docs/extensions/digest.md)) |

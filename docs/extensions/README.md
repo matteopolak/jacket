@@ -43,7 +43,7 @@
 | `Spatial` | uniform grid and bounding volume tree: area, radius, ray and frustum queries over boxes | [spatial](spatial.md) |
 | `Noise` | seeded gradient, simplex, value and cellular noise in 1D to 4D, fractal layers, domain warping, tileable forms and integer hashing | [noise](noise.md) |
 | `Pack` | half floats, normalized integers, RGB10A2, R11G11B10F, RGB9E5, octahedral vectors, smallest-three quaternions and a bit packer | [pack](pack.md) |
-| `Allocators` | per-frame arenas, a stack allocator, a constant-time general allocator (`Tlsf`) and mimalloc as a `context.allocator` | [allocators](allocators.md) |
+| `Allocators` | per-frame arenas, a stack allocator, a constant-time general allocator (`Tlsf`), an object pool and mimalloc as a `context.allocator` | [allocators](allocators.md) |
 | `Android_App` | An Android native activity's window, assets and system log, on top of `Android` | [android-app](android-app.md) |
 | `iOS_App` | A UIKit app's entry point, Metal layer and unified log, on top of the Objective-C runtime | [ios-app](ios-app.md) |
 | `File` | files, folders and paths: whole-file I/O that replaces atomically, streams, sorted listings and walks, copy, move, remove, temp files and memory mapping | [file](file.md) |
