@@ -1024,3 +1024,20 @@ fn types_and_a_procedure_added_written_over_and_restored_leave_no_cast_error() {
 
     assert_eq!(difference, None);
 }
+
+/// Found by `incremental_fuzz --declarations` over `examples/polymorphism`, seed 1: a constant
+/// added in the loaded file leaves a name in a polymorphic procedure colored as a variable that
+/// is not read-only, where a fresh server colors it read-only.
+#[test]
+fn a_constant_added_beside_a_polymorphic_procedure_leaves_its_tokens() {
+    let difference = replay_with(
+        "examples/polymorphism/main.jai",
+        vec![step(Op::Change {
+            doc: 1,
+            edits: vec![edit((76, 0), (76, 0), "zz_26_0 :: 1;\n")],
+        })],
+        Config::default(),
+    );
+
+    assert_eq!(difference, None);
+}

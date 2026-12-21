@@ -73,6 +73,8 @@ When two instances of a polymorphic procedure fail with the same error, the whol
 
 `Compiler::ide_recheck_body` also takes back the warnings and rejections (`Compiler::reject`) that lie in the procedure, which the check made again reports again when they still hold.
 
+`Compiler::ide_classes` gives one class per name: when checks of one text record several (a procedure and its baked copy), it is a constant if any of them says so, else the last recorded.
+
 `tried_instances` holds every instance of a polymorphic procedure an owner asked for, chosen or not: overload resolution makes one for each candidate it tries. When an owner is checked again, the instances only it asked for are taken back with the instances it selected, so a call that tries a candidate leaves one instance, as a fresh check does. A polymorphic procedure keeps its sketch unless an instance was checked to the end or the macro was expanded (`Compiler::ide_instantiated`), whichever way the instance came to be.
 
 ## Replacing one body

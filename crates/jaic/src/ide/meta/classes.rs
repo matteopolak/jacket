@@ -352,7 +352,24 @@ impl Compiler {
             out.push((r.span, class));
         }
 
-        out
+        // A name several checks recorded (a baked copy of a procedure, an instance) is read-only
+        // when any of them takes it for a constant, whichever check ran first; otherwise the last
+        // one says.
+        let mut at: crate::fxhash::HashMap<Span, usize> = crate::fxhash::HashMap::default();
+        let mut merged: Vec<(Span, IdeClass)> = Vec::with_capacity(out.len());
+
+        for (span, class) in out {
+            if let Some(&i) = at.get(&span) {
+                if merged[i].1 != IdeClass::Constant {
+                    merged[i].1 = class;
+                }
+            } else {
+                at.insert(span, merged.len());
+                merged.push((span, class));
+            }
+        }
+
+        merged
     }
 
     pub(super) fn ide_ref_at(&self, file: FileId, offset: u32) -> Option<IdeRef> {
