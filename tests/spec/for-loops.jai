@@ -85,7 +85,7 @@ main :: () {
     passes := 0;
 
     for 1..limit {
-        limit = 100;
+        limit = 100; // jailint: allow(modified_range_bound) the range keeping the end it started with is what is tested
         passes += 1;
     }
 

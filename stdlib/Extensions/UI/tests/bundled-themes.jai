@@ -75,7 +75,7 @@
 
     every_bundled_theme_has_an_emphasis_ladder :: () {
         for bundled_themes() {
-            t := bundled_theme(it.id);
+            t, _ := bundled_theme(it.id);
             id := it.id;
             bg := t.editor_surface;
 

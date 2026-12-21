@@ -99,7 +99,6 @@
         t := default_theme();
         title := find_label(*ui, "No file open");
         row := find_label(*ui, "New File");
-        folder_row := find_label(*ui, "Open Folder…");
 
         // The title and the rows rest muted, nothing is accent coloured, and the title is body size and weight.
         expect_equal(title.text_style.color, t.text_muted);

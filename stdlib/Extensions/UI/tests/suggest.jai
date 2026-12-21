@@ -508,7 +508,6 @@
 
         defer free(*ui);
 
-        probe: Suggest_Probe;
         items := suggest_sample();
 
         frame(*ui);
