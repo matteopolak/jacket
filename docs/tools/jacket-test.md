@@ -183,7 +183,7 @@ jacket gets the comments from `jaic -doc_comments DIR`, passing the `-import_dir
 
 ### Checking examples for another OS
 
-`--check-only --os <os>` type-checks every unit test, golden test and example for that target from any machine. It does not build, link or run anything. `--cpu` picks the CPU.
+`--check-only --os <os>` type-checks every unit test, golden test and example for that target from any machine. It does not build, link or run anything. `--cpu` picks the CPU. A module that asserts its OS has its unit tests found and checked for the target, so `--os macos` on Linux checks the tests of a macOS-only module.
 
 ```sh
 jacket test --check-only --os windows
@@ -312,7 +312,7 @@ On macOS and Linux the run also builds the small C probe libraries some stdlib t
 - `--coverage-include DIR` adds folders to report (`stdlib` for the whole standard library).
 - Files under `tests` or `benches` are not reported.
 
-Every program the run executes is built with `jaic -coverage` (coverage), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run, except those the target cannot build: code in a branch of `#if OS` or `#if CPU` the target drops, and files that are only `#load`ed there (a `windows.jai` loaded under `#if OS == .WINDOWS`) do not count on Linux. The run also records which tests ran each line (coverage).
+Every program the run executes is built with `jaic -coverage` (coverage), and lines add up across unit tests, golden programs and doc examples. Native coverage needs `llvm-dwarfdump` (`LLVM_PREFIX`, Homebrew LLVM or `PATH`). With `--interp`, every program runs as `jaic -interp -coverage` and needs no LLVM. Build unoptimized, since `-O2` moves blocks. Procedures nothing references are added as never run, except those the target cannot build: code in a branch of `#if OS` or `#if CPU` the target drops, and files that are only `#load`ed or `#import`ed there (a `windows.jai` loaded under `#if OS == .WINDOWS`, a module `Desktop` imports only on macOS) do not count on Linux. The run also records which tests ran each line (coverage).
 
 A test process writes its coverage as it exits on its own. One that ends without it (`_exit`, a handler that never returns), or whose file is cut short, makes the run fail with exit code 2 after the report is written. The failure names the processes, and no baseline is compared or recorded. Look at how that program exits before suspecting the report.
 
