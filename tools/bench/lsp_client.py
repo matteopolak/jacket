@@ -182,13 +182,22 @@ class Client:
         self.job = None
         # No lookup for a newer release: it would reach the network and add a process to the timing.
         env = {**(os.environ if env is None else env), 'JACKET_NO_UPDATE_CHECK': '1'}
-        self.process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=self.stderr, **NEW_GROUP)
+        sandbox = getattr(command, 'sandbox', None)
         if sys.platform == 'win32':
             from bench import winjob
-            self.job = winjob.Job()
-            self.job.assign(int(self.process._handle))
             self.peak_bytes = 0
+            if sandbox:
+                # A server in the bench sandbox starts inside its AppContainer, in the job.
+                self.process = winjob.Piped(list(command), cwd, env, self.stderr, sandbox.container_sid())
+                self.job = self.process.job
+            else:
+                self.process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE,
+                                                stdout=subprocess.PIPE, stderr=self.stderr, **NEW_GROUP)
+                self.job = winjob.Job()
+                self.job.assign(int(self.process._handle))
+        else:
+            self.process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                            stderr=self.stderr, **NEW_GROUP)
         self.next_id = 1
         self.responses: dict[int, tuple[float, dict]] = {}
         self.notifications: list[tuple[float, dict]] = []
@@ -424,4 +433,6 @@ class Client:
         self.job.close()
         self.reader.join(2)
         self.process.stdout.close()
+        if hasattr(self.process, 'close'):
+            self.process.close()
         return winapi.mib(peak)

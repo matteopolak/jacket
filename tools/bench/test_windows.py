@@ -266,6 +266,38 @@ class JobObjectTests(unittest.TestCase):
         # Peak commit and peak working set are not ordered: the working set also counts shared pages (DLLs).
         self.assertGreater(run.commit_mib, 0)
 
+    def test_a_piped_process_answers_through_its_pipes_and_reports_its_exit(self):
+        echo = 'import sys; sys.stdout.write(sys.stdin.readline().upper()); sys.stdout.flush(); sys.exit(4)'
+        with tempfile.TemporaryFile() as stderr:
+            process = winjob.Piped([PYTHON, '-c', echo], None, None, stderr)
+            try:
+                process.stdin.write(b'ping\n')
+                process.stdin.flush()
+                self.assertEqual(process.stdout.readline(), b'PING\n')
+                self.assertEqual(process.wait(timeout=30), 4)
+                self.assertEqual(process.returncode, 4)
+            finally:
+                process.stdin.close()
+                process.stdout.close()
+                process.job.terminate()
+                process.job.close()
+                process.close()
+
+    def test_a_piped_process_that_keeps_running_times_out_and_dies_with_its_job(self):
+        sleeper = 'import time; time.sleep(60)'
+        with tempfile.TemporaryFile() as stderr:
+            process = winjob.Piped([PYTHON, '-c', sleeper], None, None, stderr)
+            try:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    process.wait(timeout=0.2)
+                process.job.terminate()
+                self.assertEqual(process.wait(timeout=30), 1)
+            finally:
+                process.stdin.close()
+                process.stdout.close()
+                process.job.close()
+                process.close()
+
     def test_failed_assignment_terminates_a_real_suspended_process(self):
         kernel = winapi.api()
         real_launch = winjob.launch
@@ -375,6 +407,35 @@ class AppContainerTests(unittest.TestCase):
             self.run_inside(Path(folder), 'pass')
             listing = subprocess.run(['icacls', folder], capture_output=True, text=True, encoding='utf-8').stdout
             self.assertNotIn('S-1-15-2-', listing)
+
+    def test_a_server_in_the_container_talks_through_pipes_and_cannot_read_the_home_folder(self):
+        # What `lsp_client.Client` does for a sandboxed command: the server starts in the container with
+        # pipes for its streams, and its writes outside the scratch folder are refused.
+        with tempfile.TemporaryDirectory() as folder:
+            scratch = Path(folder)
+            home = str(Path.home())
+            script = ('import sys\n'
+                      f'try:\n    import os; os.listdir({home!r}); seen = "read"\n'
+                      'except OSError:\n    seen = "refused"\n'
+                      'sys.stdout.write(sys.stdin.readline().strip() + " " + seen + "\\n"); sys.stdout.flush()')
+            sandbox = Sandbox(reads=[Path(sys.base_prefix)], writes=[scratch])
+            process = None
+            try:
+                with tempfile.TemporaryFile() as stderr:
+                    process = winjob.Piped([PYTHON, '-c', script], scratch, environment(scratch), stderr,
+                                           sandbox.container_sid())
+                    process.stdin.write(b'hello\n')
+                    process.stdin.flush()
+                    self.assertEqual(process.stdout.readline(), b'hello refused\n')
+                    self.assertEqual(process.wait(timeout=60), 0)
+            finally:
+                if process:
+                    process.stdin.close()
+                    process.stdout.close()
+                    process.job.terminate()
+                    process.job.close()
+                    process.close()
+                sandbox.close()
 
     def test_the_container_process_is_measured_through_the_job(self):
         with tempfile.TemporaryDirectory() as folder:

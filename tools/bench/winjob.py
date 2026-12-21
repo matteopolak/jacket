@@ -220,5 +220,62 @@ def run(command: list[str], cwd, env: dict[str, str] | None, stdin: IO, stdout: 
         job.close()
 
 
+class Piped:
+    """A process in a Job of its own with pipes as its standard input and output, started the way `Popen`
+    starts one for `lsp_client.Client`: `stdin`, `stdout`, `pid`, `wait(timeout)` and `returncode` are there. With
+    `container_sid` it runs in that AppContainer. The standard error goes to the file `stderr`. `close()` releases
+    the process handle, which stays valid for memory queries before then."""
+
+    def __init__(self, command: list[str], cwd, env: dict[str, str] | None, stderr: IO, container_sid=None) -> None:
+        self.returncode: int | None = None
+        child_input, parent_input = os.pipe()
+        parent_output, child_output = os.pipe()
+        child_ends = [os.fdopen(child_input, 'rb'), os.fdopen(child_output, 'wb')]
+        self.job = Job()
+        try:
+            try:
+                spawned = launch(command, cwd, env, child_ends[0], child_ends[1], stderr, container_sid)
+            finally:
+                # The child holds its own copies: closing ours lets the server's exit end our reads.
+                for end in child_ends:
+                    end.close()
+            lib = api()
+            try:
+                self.job.assign(spawned.process)
+                lib.ResumeThread(spawned.thread)
+            except BaseException:
+                lib.TerminateProcess(spawned.process, 1)
+                lib.WaitForSingleObject(spawned.process, 10_000)
+                lib.CloseHandle(spawned.process)
+                raise
+            finally:
+                lib.CloseHandle(spawned.thread)
+        except BaseException:
+            os.close(parent_input)
+            os.close(parent_output)
+            self.job.close()
+            raise
+        self._handle = spawned.process
+        self.pid = spawned.pid
+        self.stdin = os.fdopen(parent_input, 'wb')
+        self.stdout = os.fdopen(parent_output, 'rb')
+
+    def wait(self, timeout: float | None = None) -> int:
+        """The exit code once the process has ended; `subprocess.TimeoutExpired` after `timeout` seconds."""
+        lib = api()
+        milliseconds = 0xFFFFFFFF if timeout is None else int(timeout * 1000)
+        if lib.WaitForSingleObject(self._handle, milliseconds) == winapi.WAIT_TIMEOUT:
+            raise subprocess.TimeoutExpired('server', timeout)
+        code = ctypes.c_uint32(1)
+        lib.GetExitCodeProcess(self._handle, ctypes.byref(code))
+        self.returncode = code.value
+        return code.value
+
+    def close(self) -> None:
+        if self._handle:
+            api().CloseHandle(self._handle)
+            self._handle = None
+
+
 def open_null() -> IO:
     return open(os.devnull, 'rb')

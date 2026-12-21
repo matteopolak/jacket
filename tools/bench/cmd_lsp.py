@@ -347,8 +347,7 @@ def run(args: argparse.Namespace) -> int:
         for workload in workloads:
             prepared = workload.prepare(scratch)
             if prepared.reads:
-                reason = 'the language server benchmark cannot start a sandboxed server on Windows yet' \
-                    if sys.platform == 'win32' else Sandbox.available()
+                reason = Sandbox.available()
                 if reason:
                     sys.exit(f'{workload.name}: the server runs in the bench sandbox, which is unavailable: {reason}')
             for server, command in servers.items():
