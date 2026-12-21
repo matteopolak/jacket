@@ -1527,17 +1527,11 @@
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
-        {"id": "jai-utils-closure", "path": "Stuart-Mouse--jai-utils/closure.jai", "mode": "run", "disabled": "upstream-broken: closure.jai:102 ends `arguments := New()` without a `;` before the next statement (work in progress)"}
+        {"id": "jai-utils-closure", "path": "Stuart-Mouse--jai-utils/closure.jai", "mode": "run"}
       ],
       "smoke": [
         {
           "id": "jai-utils",
-          "expected_failure": {
-            "*": {
-              "reason": "closure.jai:102 ends `arguments := New()` without a `;` before the next statement, in a half-written procedure",
-              "output_contains": "expected `;` after statement, found `proc_expr`"
-            }
-          },
           "steps": [
             {
               "name": "closure.jai (compile-time tests)",
