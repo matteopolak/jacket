@@ -47,7 +47,7 @@ Generate_Bindings_Options :: struct #type_info_none {
     default_namespace_flags: Declaration_Flags;
     strip_prefixes: [..] string;
     generate_enums_from_macros_with_prefixes: [..] string;
-    convert_macro_value_to_enum_callback: #type (decl: *Declaration) -> enum_name : string;
+    convert_macro_value_to_enum_callback: #type (decl: *Declaration) -> enum_name: string;
     strip_enum_prefixes := true;
     auto_detect_enum_prefixes := true;
     enum_prefix_delimiter := "_";

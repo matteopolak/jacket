@@ -175,7 +175,7 @@ Hooks :: struct(Leaf_Extra: Type, Plan_Extra: Type) {
     struct_options: string;
 
     // A member's option that is the format's own. Says whether it was one, and whether it was valid.
-    read_option: (plan: *Plan_Of(Leaf_Extra, Plan_Extra), leaf: *Leaf_Of(Leaf_Extra, Plan_Extra), member: *Type_Info_Struct_Member, option: Option) -> handled : bool, ok: bool;
+    read_option: (plan: *Plan_Of(Leaf_Extra, Plan_Extra), leaf: *Leaf_Of(Leaf_Extra, Plan_Extra), member: *Type_Info_Struct_Member, option: Option) -> handled: bool, ok: bool;
 
     // After every option of a member was read; says whether the member is fine.
     finish_leaf: (plan: *Plan_Of(Leaf_Extra, Plan_Extra), leaf: *Leaf_Of(Leaf_Extra, Plan_Extra), member: *Type_Info_Struct_Member, struct_rule: Rename_Rule) -> bool;

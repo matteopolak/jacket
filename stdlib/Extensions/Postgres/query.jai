@@ -204,7 +204,7 @@ Script_Hooks :: struct {
     // COPY ... FROM STDIN: called until it says `done`, each time for the next piece of data (any
     // split; rows need not line up with calls). A non-empty `failure` aborts the COPY with that
     // message instead, and the server answers with an error. Without this hook the COPY fails.
-    copy_in: (hooks: *Script_Hooks, copy: *Copy_Info) -> data : string, done: bool, failure: string;
+    copy_in: (hooks: *Script_Hooks, copy: *Copy_Info) -> data: string, done: bool, failure: string;
 
     // COPY ... TO STDOUT: called with each piece of data the server sends (one row in text and CSV
     // formats). Without this hook the data is dropped.
