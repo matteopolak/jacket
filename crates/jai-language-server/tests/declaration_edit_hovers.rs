@@ -109,3 +109,40 @@ fn the_types_of_a_header_that_did_not_resolve_keep_their_colors_when_a_body_that
         s.compile_work().fallbacks
     );
 }
+
+const TWO_INSTANCES: &str = "#import \"Basic\";\n\
+    ident :: (x: $T) -> T {\n    return x;\n}\n\
+    main :: () {\n    print(\"%\\n\", ident(2.5));\n}\n";
+
+#[test]
+fn the_types_a_polymorphic_parameter_stands_for_are_listed_in_one_order_whichever_instance_came_first()
+ {
+    let dir = project("instance-order", &[("main.jai", TWO_INSTANCES)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    // The first edit may still compile the program the file belongs to.
+    let first = TWO_INSTANCES.replace("return x;", "return (x);");
+
+    replace(&mut s, &uri, 2, &first);
+    let _ = s.diagnostics(&uri);
+
+    // A caller written before `main` makes its instance after the one `main` made.
+    let called = first.replace(
+        "main :: ",
+        "user :: () -> s64 {\n    return ident(5);\n}\nmain :: ",
+    );
+
+    replace(&mut s, &uri, 3, &called);
+
+    let fresh_dir = project("instance-order-fresh", &[("main.jai", &called)]);
+    let (fresh, fresh_uri, _) = open_file(&fresh_dir, "main.jai");
+
+    for word in ["$T", "x: $T", "-> T"] {
+        let at = position(&called, called.find(word).unwrap() + word.len() - 1);
+
+        assert_eq!(
+            format!("{:?}", s.hover(&uri, at).unwrap()),
+            format!("{:?}", fresh.hover(&fresh_uri, at).unwrap()),
+            "{word}"
+        );
+    }
+}

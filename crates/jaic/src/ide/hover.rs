@@ -312,18 +312,30 @@ impl Compiler {
                         })
                         .collect()
                 });
-                let mut lines: Vec<String> = Vec::new();
+                // In the order the declarations are written, then by what each says: the
+                // facts come in the order the check recorded them, which an edit changes (the
+                // instances of a polymorph each declare their `$T` at the same place).
+                let mut lines: Vec<((u32, u32, u32), String)> = Vec::new();
 
                 for e in entities {
                     let ty = types.iter().find(|(id, _)| *id == e).map(|&(_, ty)| ty);
-                    let line = self.ide_entity_hover(e, ty);
+                    let span = self.entity(e).span;
+                    let line = (
+                        (span.file.0, span.start, span.end),
+                        self.ide_entity_hover(e, ty),
+                    );
 
                     if !lines.contains(&line) {
                         lines.push(line);
                     }
                 }
 
-                lines.join("\n")
+                lines.sort();
+                lines
+                    .into_iter()
+                    .map(|(_, line)| line)
+                    .collect::<Vec<_>>()
+                    .join("\n")
             }
             IdeWhat::Entity(e) => self.ide_entity_hover(*e, Some(r.ty)),
             IdeWhat::Member(_) => format!("{name}: {}", self.ide_value_type(r.ty)),
