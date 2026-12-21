@@ -125,8 +125,8 @@ impl<E: Emit> A64Lower<'_, E> {
         }
     }
 
-    /// Copies or zeroes `size` bytes: unrolled up to 128 bytes, a 16-byte loop up to 64 KiB,
-    /// then `memcpy`/`memset`.
+    /// Copies or zeroes `size` bytes: unrolled up to 128 bytes, a 16-byte loop up to 512, then
+    /// `memcpy`/`memset`.
     pub(super) fn copy_or_zero(&mut self, cx: &mut FuncCx<'_>, dst: Val, src: Option<Val>, n: u64) {
         let kind = if src.is_some() {
             jaic::ir::NULL_COPY
@@ -134,7 +134,7 @@ impl<E: Emit> A64Lower<'_, E> {
             jaic::ir::NULL_FILL
         };
 
-        if n > 0x10000 {
+        if n > 512 {
             cx.use_reg_in(self, dst, PReg::int(0));
             self.null_check(cx, dst, Gpr(0), kind);
 

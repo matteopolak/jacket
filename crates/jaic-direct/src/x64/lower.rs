@@ -1336,7 +1336,11 @@ impl<E: Emit> X64Lower<'_, E> {
                     self.null_check(cx, *src, s, jaic::ir::NULL_COPY);
                 }
 
-                self.copy_mem(&Self::at(d), &Self::at(s), *size);
+                if *size > UNROLL {
+                    self.bulk_call(cx, *dst, Some(*src), *size);
+                } else {
+                    self.copy_mem(&Self::at(d), &Self::at(s), *size);
+                }
             }
             Inst::Zero {
                 dst,
@@ -1348,7 +1352,11 @@ impl<E: Emit> X64Lower<'_, E> {
                     self.null_check(cx, *dst, d, jaic::ir::NULL_FILL);
                 }
 
-                self.zero_mem(&Self::at(d), *size);
+                if *size > UNROLL {
+                    self.bulk_call(cx, *dst, None, *size);
+                } else {
+                    self.zero_mem(&Self::at(d), *size);
+                }
             }
             other => unreachable!(
                 "`lower_func` lowers {} itself",

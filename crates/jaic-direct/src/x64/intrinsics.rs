@@ -11,6 +11,7 @@ use jaic_asm::x64::{
 };
 
 use super::lower::{Opnd, X64Lower, bits_of, gpr, prec, size_of, xmm};
+use crate::abi::{ArgLoc, ArgPlan};
 use crate::func::calls::{CallTarget, call_helper};
 use crate::func::cx::FuncCx;
 use crate::func::lower::TargetLower;
@@ -47,6 +48,41 @@ impl<E: Emit> X64Lower<'_, E> {
         let sym = env.symbols.helper(helper);
 
         call_helper(self, cx, env, sym, sig, args, results);
+    }
+
+    /// `memcpy(dst, src, size)`, or `memset(dst, 0, size)` without `src`: what a copy or fill
+    /// too large to write out becomes.
+    pub(super) fn bulk_call(&mut self, cx: &mut FuncCx<'_>, dst: Val, src: Option<Val>, size: u64) {
+        let env = self.env();
+        let (helper, second) = match src {
+            Some(_) => (Helper::Memcpy, Ty::Ptr),
+            None => (Helper::Memset, Ty::I32),
+        };
+        let plan = cx.plan(env, &c_sig(&[Ty::Ptr, second, Ty::I64], &[]));
+        let reg = |i: usize| match &plan.args[i] {
+            ArgPlan::Scalar {
+                loc: ArgLoc::Reg(r),
+                ..
+            } => *r,
+            _ => unreachable!("the first three scalar arguments are in registers"),
+        };
+
+        cx.use_reg_in(self, dst, reg(0));
+
+        if let Some(src) = src {
+            cx.use_reg_in(self, src, reg(1));
+        } else {
+            cx.take_reg(self, reg(1));
+            self.e.alu_rr(Alu::Xor, Size::B4, gpr(reg(1)), gpr(reg(1)));
+        }
+
+        cx.take_reg(self, reg(2));
+        self.e.mov_ri(Size::B8, gpr(reg(2)), size as i64);
+        cx.clobber(self, plan.clobbers);
+        self.call(
+            CallTarget::Sym(env.symbols.helper(helper), SymAccess::Direct),
+            &plan,
+        );
     }
 
     /// A one-operand float routine of the C library, by the operand's precision.
