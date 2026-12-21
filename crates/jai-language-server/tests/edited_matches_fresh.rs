@@ -262,3 +262,30 @@ main :: () {
 ",
     );
 }
+
+/// The structs a body declares are made again when the body is checked again; what the ones
+/// before recorded of their fields is not left beside what the new ones record.
+#[test]
+fn a_struct_declared_in_a_body_has_the_fields_of_the_check_after_an_edit() {
+    assert_same(
+        "#import \"Basic\";
+
+Top :: struct {
+    a: int;
+}
+
+main :: () {
+    Scoped :: struct {
+        a: int;
+    }
+    flags :: (t: Type) -> Struct_Status_Flags {
+        return (cast(*Type_Info_Struct) t).status_flags;
+    }
+
+    assert((flags(Scoped) & .LOCAL) != 0);
+    assert((flags(Top) & .LOCAL) == 0);
+    print(\"ok\\n\");
+}
+",
+    );
+}
