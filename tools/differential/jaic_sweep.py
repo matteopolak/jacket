@@ -321,6 +321,20 @@ def physical_memory_gib():
         return 16
 
 
+def compiled_sources(jaic):
+    """The compiler sources a build of `jaic` read: cargo lists them in the `.d` file beside the binary,
+    without the modules this system's `cfg` leaves out. Every source file for a binary without one."""
+    depinfo = jaic.with_suffix(".d")
+
+    if depinfo.is_file():
+        listed = depinfo.read_text(encoding="utf-8").split(": ", 1)[1].strip()
+        paths = [Path(p.replace("\\ ", " ")) for p in re.split(r"(?<!\\) ", listed)]
+        return [p for p in paths if p.suffix == ".rs" and p.is_relative_to(ROOT / "crates")]
+
+    crates = ("jaic", "jaic-cli", "jaic-llvm", "jaic-native")
+    return [f for crate in crates for f in (ROOT / "crates" / crate / "src").rglob("*.rs")]
+
+
 def stale_sources(jaic):
     """A compiler source newer than the jaic binary: a stale build can lack limits that keep
     negative cases (unbounded recursion and the like) from exhausting memory."""
@@ -328,10 +342,9 @@ def stale_sources(jaic):
         built = jaic.stat().st_mtime
     except OSError:
         return None
-    for crate in ("jaic", "jaic-cli", "jaic-llvm", "jaic-native"):
-        for f in (ROOT / "crates" / crate / "src").rglob("*.rs"):
-            if f.stat().st_mtime > built:
-                return f.relative_to(ROOT)
+    for f in compiled_sources(jaic):
+        if f.is_file() and f.stat().st_mtime > built:
+            return f.relative_to(ROOT)
     return None
 
 

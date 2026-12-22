@@ -127,6 +127,32 @@ class CaseSandboxTests(unittest.TestCase):
                     scratch.rmdir() if not any(scratch.iterdir()) else jaic_sweep.shutil.rmtree(scratch)
 
 
+class StaleBuildTests(unittest.TestCase):
+    def test_only_the_sources_cargo_compiled_into_the_binary_make_it_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "a folder"
+            source = root / "crates/jaic/src"
+            source.mkdir(parents=True)
+            binary = root / "jaic"
+            compiled, gated = source / "lib.rs", source / "other_system.rs"
+
+            for path, mtime in ((compiled, 100), (binary, 200), (gated, 300)):
+                path.touch()
+                os.utime(path, (mtime, mtime))
+
+            escaped = [str(p).replace(" ", "\\ ") for p in (binary, compiled)]
+            binary.with_suffix(".d").write_text(f"{escaped[0]}: {escaped[1]}\n", encoding="utf-8")
+
+            with mock.patch.object(jaic_sweep, "ROOT", root):
+                self.assertIsNone(jaic_sweep.stale_sources(binary))
+                os.utime(compiled, (300, 300))
+                self.assertEqual(jaic_sweep.stale_sources(binary), Path("crates/jaic/src/lib.rs"))
+                # A binary with no record of its sources (copied out of the target folder).
+                binary.with_suffix(".d").unlink()
+                os.utime(compiled, (100, 100))
+                self.assertEqual(jaic_sweep.stale_sources(binary), Path("crates/jaic/src/other_system.rs"))
+
+
 class SetNameTests(unittest.TestCase):
     def test_an_unknown_set_name_lists_the_sets(self):
         with self.assertRaisesRegex(SystemExit, "unknown set `modules`.*corpus.*upstream"):
