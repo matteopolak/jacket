@@ -18,7 +18,17 @@ Base64 :: #import "Base64";
     chmod_open :: (path: string) {
         POSIX.chmod(temp_c_string(path), 0x1A4); // 0644
     }
+
+    set_variable :: (name: string, value: string) {
+        POSIX.setenv(temp_c_string(name), temp_c_string(value), 1);
+    }
 } else {
+    Windows :: #import "Windows";
+
+    set_variable :: (name: string, value: string) {
+        Windows.SetEnvironmentVariableA(temp_c_string(name), temp_c_string(value));
+    }
+
     chmod_private :: (path: string) {}
     chmod_open :: (path: string) {}
 }
@@ -290,9 +300,20 @@ test_conninfo :: () {
     assert(error.kind == .NONE && config.min_protocol_version == .V3_0 && config.max_protocol_version == .LATEST);
     Pg.free(*config);
 
+    // The system's own roots, unless a variable names others.
+    set_variable("SSL_CERT_FILE", "");
+    set_variable("SSL_CERT_DIR", "");
     config, error = Pg.parse_config("sslrootcert=system");
     assert(error.kind == .NONE && config.ssl_mode == .VERIFY_FULL && config.ssl_root_cert_pem == "");
     Pg.free(*config);
+
+    assert(write_entire_file("system-roots.pem", "roots"));
+    set_variable("SSL_CERT_FILE", "system-roots.pem");
+    config, error = Pg.parse_config("sslrootcert=system");
+    assert(error.kind == .NONE && config.ssl_root_cert_pem == "roots");
+    Pg.free(*config);
+    set_variable("SSL_CERT_FILE", "");
+    file_delete("system-roots.pem");
 
     // libpq's error texts.
     errors :: string.[
