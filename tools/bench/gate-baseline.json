@@ -103,9 +103,9 @@
         "instructions": 225463977
       },
       "editor/check": {
-        "alloc_blocks": 1934813,
-        "alloc_bytes": 366469639,
-        "instructions": 2594700541
+        "alloc_blocks": 2002339,
+        "alloc_bytes": 365207633,
+        "instructions": 2566196376
       },
       "focus-editor--focus/check": {
         "alloc_blocks": 6432253,
@@ -113,9 +113,9 @@
         "instructions": 8692340462
       },
       "game2d/game/check": {
-        "alloc_blocks": 1274449,
-        "alloc_bytes": 262701987,
-        "instructions": 1660758808
+        "alloc_blocks": 1296460,
+        "alloc_bytes": 264459872,
+        "instructions": 1720330391
       },
       "gen-10k/build": {
         "alloc_blocks": 649881,
