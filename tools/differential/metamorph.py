@@ -492,7 +492,8 @@ def split(program: Program, rng: random.Random) -> Program | None:
     """Move some declarations of a file into new files the original `#load`s.
 
     A file without scope directives only: a `#scope_file` declaration would stop being visible to the
-    declarations left behind."""
+    declarations left behind. One with a file-wide lint suppression is left whole too, as what moves
+    out of the file leaves it."""
     def usable(layout):
         return not layout.scoped and not scopes_in_code(layout) and sum(relocatable(layout, k) for k in range(len(layout.chunks))) >= 2
     found = pick_file(program, rng, usable)
@@ -500,7 +501,7 @@ def split(program: Program, rng: random.Random) -> Program | None:
         return None
     rel, layout = found
     text = program.read(rel)
-    if FILE_SENSITIVE.search(text):
+    if FILE_SENSITIVE.search(text) or "jailint: allow-file" in text:
         return None
     movable = [k for k in range(len(layout.chunks)) if relocatable(layout, k)]
     if len(movable) < 2:
