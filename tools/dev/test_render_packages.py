@@ -40,6 +40,14 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn("depends_on arch: :", formula)
         self.assertNotIn("do\n\n", formula)
 
+    def test_formula_installs_the_whole_archive(self):
+        # A list of names drops what a release adds: the bindings generator, the built libraries, the notices.
+        _, files = self.render()
+        install = files["homebrew/jacket.rb"].split("def install", 1)[1].split("\n  end\n", 1)[0]
+        self.assertIn('libexec.install Dir["*"]', install)
+        self.assertIn('doc.install Dir["{README.md,CHANGELOG.md,THIRD_PARTY*}"]', install)
+        self.assertIn('prefix.install "LICENSE", "LICENSE-EXCEPTION"', install)
+
     def test_scoop_manifest_takes_the_version_urls_and_checksums(self):
         _, files = self.render()
         manifest = json.loads(files["scoop/jacket.json"])

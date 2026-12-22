@@ -35,19 +35,13 @@ class Jacket < Formula
   end
 
   def install
-    # jacket starts the other tools from beside the real file behind its bin/ symlink.
-    # jaic, jailint and jailsp find stdlib/ (including its prelude) next to the real file
-    # behind the bin/ symlinks, and native libraries (wgpu-native, stb_*, rpmalloc) in
-    # ../native-libs. jaic opens its code generation library (libjaic_backend) from beside the
-    # real file too, on the first build that writes native code.
-    libexec.install "jacket", "jaic", "jailsp", "jailint", "jaifmt", "stdlib", "playground"
-    libexec.install Dir["libjaic_backend.*"]
-    libexec.install "native-libs"
-    # `jacket doc` copies playground/ (the browser compiler) into a site from beside the real file.
-    # `jacket debugger` prints the paths of the visualizers beside the real file.
-    libexec.install "debugger"
+    prefix.install "LICENSE", "LICENSE-EXCEPTION"
+    doc.install Dir["{README.md,CHANGELOG.md,THIRD_PARTY*}"]
+    # The rest of the archive stays together: jacket, jaic, jailint and jailsp find everything they
+    # use (stdlib/, bindings/, native-libs/, libjaic_backend, jaibindgen, playground/, debugger/)
+    # beside the real file behind the bin/ symlinks.
+    libexec.install Dir["*"]
     bin.install_symlink libexec/"jacket", libexec/"jaic", libexec/"jailsp", libexec/"jailint", libexec/"jaifmt"
-    doc.install "README.md", "CHANGELOG.md"
   end
 
   test do
