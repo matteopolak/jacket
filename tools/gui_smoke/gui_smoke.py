@@ -339,7 +339,7 @@ class Run:
                         self.stale += 1
                     if self.stale >= STALE_LIMIT and time.monotonic() - self.changed >= self.args.hang_timeout:
                         raise Failure(f"the widget report has not changed over the last {self.stale} actions: the program "
-                                      "stopped writing it, or takes no input\n" + symbolize(self.exe, self.desktop.describe(self.window))
+                                      f"stopped writing it, or takes no input{self.open_dialogs()}\n" + symbolize(self.exe, self.desktop.describe(self.window))
                                       + "\n" + self.output_tail())
                     return report
             elif late:
@@ -347,6 +347,13 @@ class Run:
             previous = text
             self.check_alive("while waiting for its widget report")
             time.sleep(0.05)
+
+    def open_dialogs(self):
+        """What to add to a failure when the program has windows its report does not name: they are dialogs."""
+        own = set(self.report.size) if self.report else set()
+        dialogs = [w for w in self.desktop.windows_of(self.process.pid)
+                   if w != self.window and self.desktop.report_handle(w) not in own]
+        return f"; a dialog is open (window {', '.join(map(str, dialogs))})" if dialogs else ""
 
     def screen_point(self, widget):
         windows = self.desktop.windows_of(self.process.pid)

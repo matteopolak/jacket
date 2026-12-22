@@ -70,6 +70,7 @@ CLICK_STATE, SCROLL_UNIT_LINE = 1, 1
 FLAGS = {"shift": 0x20000, "ctrl": 0x40000, "alt": 0x80000, "cmd": 0x100000}
 TITLE_BAR = 28  # points a system title bar takes at the top of a window's bounds
 MENU_BAR = 30  # points at the top of the screen that belong to the menu bar
+PROGRAM_LAYERS = (0, 8)  # ordinary windows and modal panels; menus and the Dock are other layers
 EDGE = 5  # points outside a window where its resize border still takes a press
 TRAFFIC_LIGHTS = 76  # points from a window's left that its close, minimise and zoom buttons take
 # Ctrl with these switches spaces, opens Mission Control or changes the input source.
@@ -114,31 +115,32 @@ class MacDesktop(Desktop):
         self.sizes = {}  # window number -> the content size the program reports
 
     def on_screen(self):
-        """`(pid, layer, bounds)` of the windows on screen, front to back."""
+        """`(number, pid, layer, bounds)` of the windows on screen, front to back."""
         info = cg.CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP, 0)
         found = []
         for index in range(cf.CFArrayGetCount(info)):
             entry = cf.CFArrayGetValueAtIndex(info, index)
             bounds = cf.CFDictionaryGetValue(entry, key_string("kCGWindowBounds"))
             box = tuple(dict_number(bounds, key, NUMBER_DOUBLE) for key in ("X", "Y", "Width", "Height"))
-            found.append((dict_number(entry, "kCGWindowOwnerPID"), dict_number(entry, "kCGWindowLayer"), box))
+            found.append((int(dict_number(entry, "kCGWindowNumber")), dict_number(entry, "kCGWindowOwnerPID"),
+                          dict_number(entry, "kCGWindowLayer"), box))
         cf.CFRelease(info)
         return found
 
     def over_target(self):
-        """Whether the pointer is over the program under test: its window is the frontmost ordinary one there."""
+        """Whether the pointer is over the program under test: its window or dialog is the frontmost one there."""
         x, y = self.position
         if y < MENU_BAR:
             return False
-        for pid, layer, (left, top, width, height) in self.on_screen():
+        for _, pid, layer, (left, top, width, height) in self.on_screen():
             edge = EDGE if pid == self.target else 0
-            if layer == 0 and left - edge <= x < left + width + edge and top - edge <= y < top + height + edge:
+            if layer in PROGRAM_LAYERS and left - edge <= x < left + width + edge and top - edge <= y < top + height + edge:
                 return pid == self.target
         return False
 
     def target_in_front(self):
-        """Whether the keyboard goes to the program under test: the frontmost ordinary window is its own."""
-        return next((pid for pid, layer, _ in self.on_screen() if layer == 0), None) == self.target
+        """Whether the keyboard goes to the program under test: the frontmost window or dialog is its own."""
+        return next((pid for _, pid, layer, _ in self.on_screen() if layer in PROGRAM_LAYERS), None) == self.target
 
     def let_through(self, held, down, allowed):
         """A press goes through when `allowed`; a release only when its press did."""
@@ -154,18 +156,8 @@ class MacDesktop(Desktop):
         return False
 
     def windows_of(self, pid):
-        info = cg.CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP, 0)
-        found = []
-        for index in range(cf.CFArrayGetCount(info)):
-            entry = cf.CFArrayGetValueAtIndex(info, index)
-            if dict_number(entry, "kCGWindowOwnerPID") != pid or dict_number(entry, "kCGWindowLayer") != 0:
-                continue
-            bounds = cf.CFDictionaryGetValue(entry, key_string("kCGWindowBounds"))
-            x, y, w, h = (dict_number(bounds, key, NUMBER_DOUBLE) for key in ("X", "Y", "Width", "Height"))
-            if w and h and w > 8 and h > 8:
-                found.append((int(dict_number(entry, "kCGWindowNumber")), pid, (x, y, w, h)))
-        cf.CFRelease(info)
-        return [(number, owner) for number, owner, _ in sorted(found)]
+        return sorted((number, owner) for number, owner, layer, (_, _, width, height) in self.on_screen()
+                      if owner == pid and layer in PROGRAM_LAYERS and width > 8 and height > 8)
 
     def bounds(self, window):
         info = cg.CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP, 0)

@@ -402,6 +402,20 @@ class MacDriverTests(unittest.TestCase):
         self.assertEqual(desktop.clear_of_buttons(window, 400, 30), (400, 30))
         self.assertEqual(desktop.clear_of_buttons(window, 20, 200), (20, 200))
 
+    def test_a_modal_panel_is_one_of_the_programs_windows(self):
+        import macos
+
+        desktop = macos.MacDesktop.__new__(macos.MacDesktop)
+        desktop.target, desktop.position = 7, (200.0, 200.0)
+        panel = (43, 7, 8, (112.0, 84.0, 800.0, 448.0))  # an `NSSavePanel` run modally
+        own = (41, 7, 0, (10.0, 25.0, 800.0, 684.0))
+        menu = (44, 7, 101, (10.0, 25.0, 200.0, 300.0))
+        other = (45, 9, 0, (0.0, 0.0, 1440.0, 900.0))
+        desktop.on_screen = lambda: [menu, panel, own, other]
+        self.assertEqual(desktop.windows_of(7), [(41, 7), (43, 7)])
+        self.assertTrue(desktop.over_target())
+        self.assertTrue(desktop.target_in_front())  # so Escape reaches the panel
+
     def test_a_press_on_the_title_bar_misses_the_window_buttons(self):
         import macos
 
