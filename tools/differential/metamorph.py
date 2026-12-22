@@ -1062,7 +1062,7 @@ DIAGNOSTIC = re.compile(r"^(?P<file><added string \d+>|<scratch>[^:\n]*?|[^\s:<]
 # The lints the compiler runs (`unused_import`, say) are drawn with a header line and then ` --> file:line:col`.
 HEADER = re.compile(r"^(?P<sev>error|warning|note)(?:\[(?P<code>[^\]]*)\])?: (?P<msg>.*)$")
 # A line of source in that drawing, which shows the transformed text.
-GUTTER = re.compile(r"^\s*\d+ [|+-]")
+GUTTER = re.compile(r"^\s*\d+ [|+~-]")
 ARROW = re.compile(r"^\s*--> (?P<file><added string \d+>|[^\s:][^:\n]*?):(?P<line>\d+):(?P<col>\d+)\s*$")
 POSITION = re.compile(r"(?P<file><added string \d+>|[^\s:'\"(<]+\.jai):(?P<line>\d+)(?::(?P<col>\d+))?")
 STRING_FILE = re.compile(r"<added string \d+>")

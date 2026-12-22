@@ -415,6 +415,14 @@ class DiagnosticTests(unittest.TestCase):
         "  = note: see https://jacket.matteopolak.com/lint-rules/unused_import\n"
     )
 
+    def test_the_lines_of_a_suggestion_are_not_part_of_the_message(self):
+        # From line 10 on a suggestion's line starts at the margin, so a moved program's help read differently.
+        stderr = ("warning[unused_variable]: unused variable `c`\n  --> main.jai:12:5\n   |\n12 |     c := 1;\n"
+                  "   |     ^\n   |\nhelp: name it `_` if the value is not needed\n   |\n"
+                  "12 ~     _ := 1;\n13 +     x;\n14 -     y;\n   |\n")
+        d = meta.parse_diagnostics(program("a :: 1;\n"), stderr, lambda f: f)
+        self.assertEqual(d[0].text, "unused variable `c`\nhelp: name it `_` if the value is not needed")
+
     def test_a_diagnostic_drawn_with_an_arrow_is_a_diagnostic_of_its_own(self):
         p = program("x :: 1;\n")
         stderr = "main.jai:3:6: warning[x]: first\n" + self.UNUSED_IMPORT
