@@ -383,10 +383,10 @@ impl HostState {
                 let of_day =
                     |t: [i32; 9]| i64::from(t[2]) * 3600 + i64::from(t[1]) * 60 + i64::from(t[0]);
                 let universal = utc(seconds);
-                let days = if local[5] != universal[5] {
-                    i64::from(local[5] - universal[5]).signum()
-                } else {
+                let days = if local[5] == universal[5] {
                     i64::from(local[7] - universal[7]).signum()
+                } else {
+                    i64::from(local[5] - universal[5]).signum()
                 };
 
                 write_tm(
@@ -459,10 +459,10 @@ impl HostState {
                 // fail for a range that is not allocated.
                 let done = unsafe {
                     if prot == 0 {
-                        VirtualProtect(address, length, PAGE_NOACCESS, &mut old) != 0
+                        VirtualProtect(address, length, PAGE_NOACCESS, &raw mut old) != 0
                     } else {
                         !VirtualAlloc(address, length, MEM_COMMIT, protection(prot)).is_null()
-                            && VirtualProtect(address, length, protection(prot), &mut old) != 0
+                            && VirtualProtect(address, length, protection(prot), &raw mut old) != 0
                     }
                 };
 

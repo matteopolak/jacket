@@ -386,7 +386,7 @@ pub(super) fn lookup(lib: Option<usize>, symbol: &str) -> Option<u64> {
     }
 
     let defaults: Vec<usize> = default_modules().iter().filter_map(|m| load(m)).collect();
-    let opened = OPENED.lock().map(|o| o.clone()).unwrap_or_default();
+    let opened = OPENED.lock().map_or_default(|o| o.clone());
 
     if let Some(found) = defaults.iter().copied().chain(opened).find_map(find) {
         return Some(found);

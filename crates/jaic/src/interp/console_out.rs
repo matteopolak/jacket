@@ -27,11 +27,12 @@ pub(super) fn write(bytes: &[u8], to_stderr: bool) -> bool {
     let handle = unsafe { GetStdHandle(which) };
     let mut mode = 0;
 
+    if handle.is_null() || handle == INVALID_HANDLE_VALUE {
+        return false;
+    }
+
     // SAFETY: `mode` is valid for the write.
-    if handle.is_null()
-        || handle == INVALID_HANDLE_VALUE
-        || unsafe { GetConsoleMode(handle, &raw mut mode) } == 0
-    {
+    if unsafe { GetConsoleMode(handle, &raw mut mode) } == 0 {
         return false;
     }
 
