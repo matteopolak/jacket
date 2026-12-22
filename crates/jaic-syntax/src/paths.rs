@@ -140,7 +140,7 @@ pub fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
 }
 
 /// `resolved`, or the absolute spelling of a `path` that is there but could not be resolved
-/// (Windows cannot name a file's real path inside an AppContainer). A program's `#filepath` is
+/// (Windows cannot name a file's real path inside an `AppContainer`). A program's `#filepath` is
 /// taken from this, so it must not stay relative. `None` when there is nothing at `path`.
 pub fn real_or_absolute(path: &Path, resolved: io::Result<PathBuf>) -> Option<PathBuf> {
     if let Ok(real) = resolved {
