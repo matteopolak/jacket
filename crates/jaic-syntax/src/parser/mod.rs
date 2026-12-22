@@ -75,6 +75,7 @@
 mod aggregate;
 mod asm;
 pub mod asm_ide;
+mod confined;
 mod decl;
 mod deferred;
 mod directive;
@@ -93,6 +94,7 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 
+pub use confined::{Confined, parse_confined};
 pub(crate) use deferred::{DeferredBody, DeferredValue};
 pub use directive_stmt::GENERIC_DIRECTIVES;
 pub use ide::{

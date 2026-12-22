@@ -121,6 +121,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `-backend direct` now refuses build options it silently ignored, such as `output_llvm_ir`.
 - `-backend direct` on x86-64 and wasm now traps indexing a view with a negative count.
 - `-backend tpde` and `Build_Backend.TPDE` are removed; use `-backend direct`.
+- The language server updates a half-typed declaration without checking the whole program again.
 
 ### Fixed
 

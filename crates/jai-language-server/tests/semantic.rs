@@ -984,7 +984,8 @@ fn completion_while_typing_reuses_the_last_good_compile() {
 
     assert_eq!(items.len(), 1);
     assert_eq!(s.compile_counts().0, compiled);
-    // An edit before the cursor changes what the old compile knew: compile again, and still answer.
+    // An edit before the cursor changes what the old compile knew: the struct is declared again
+    // in it, beside the statement that is half typed, and it still answers.
     let edited = typing.replace(
         "Point :: struct { x: int; y: int; }",
         "Point :: struct { x: int; y: int; z: int; }",
@@ -994,7 +995,7 @@ fn completion_while_typing_reuses_the_last_good_compile() {
     let items = labels(&s, after(&edited, "    p.", 0, 0));
 
     assert_eq!(items.len(), 3, "{items:?}");
-    assert!(s.compile_counts().0 > compiled);
+    assert_eq!(s.compile_counts().0, compiled);
 }
 
 /// Compiles are hundreds of MiB for a large program: only the newest that checked and the newest
@@ -1006,9 +1007,9 @@ fn old_compiles_are_dropped() {
 
     s.open(uri(), 1, MEMBERS.into()).unwrap();
 
-    // Edits outside a body: one inside replaces the body in the compile kept.
+    // Edits no compile takes in place: a polymorphic struct is never replaced in one.
     for version in 2..10 {
-        let text = format!("{MEMBERS}V :: {version};\n");
+        let text = format!("{MEMBERS}V :: struct (n := {version}) {{}}\n");
 
         replace_text(&mut s, version, &text);
         s.diagnostics(&uri()).unwrap();

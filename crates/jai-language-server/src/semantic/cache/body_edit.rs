@@ -308,7 +308,11 @@ pub(super) fn declaration_edit(
     // it: taking it out or changing it can change what the rest of the file is.
     let reaches = removed.iter().any(|d| d.start < to && from < d.end);
 
-    if !reaches && (!cleared || !code) {
+    // A declaration whose recovery left nothing (see `Compiler::ide_replace_declarations`) is
+    // mended where its errors are.
+    let mends = after.is_some() && entry.errors.iter().any(|e| e.span.file == target);
+
+    if !reaches && !mends && (!cleared || !code) {
         return Err(DeclarationFallback::BesideDeclarations);
     }
 

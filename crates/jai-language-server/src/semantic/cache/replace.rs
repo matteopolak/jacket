@@ -249,6 +249,8 @@ impl Cache {
         edits.text = new_text;
         entry.edits.set(edits);
         entry.declarations_edited = true;
+        // What uses the declarations was checked again with them, wherever it lies.
+        self.reaching += 1;
         let mut gone = replaced.spans.clone();
 
         gone.push(block);

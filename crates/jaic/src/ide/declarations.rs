@@ -13,6 +13,7 @@ mod after;
 mod checks;
 mod dropped;
 mod lookups;
+mod recovered;
 mod structs;
 use std::sync::Arc;
 
@@ -60,8 +61,9 @@ pub enum DeclarationRefused {
     NotADeclaration,
     /// No declaration of the file is at the span to remove.
     NoSuchDeclaration,
-    /// The text of the declaration that comes is not one declaration, or the one that goes has a
-    /// syntax error recorded: a check of the whole program says what is wrong.
+    /// The text that comes, or the file, has a syntax error whose recovery is not confined to
+    /// the declarations that are replaced (an unclosed brace or string, say), or holds a
+    /// construct that is read leniently: a check of the whole program says what is wrong.
     Syntax,
     /// The syntax tree of the file is shared with another compile, so it cannot take the new
     /// declaration in place of the old.
@@ -905,23 +907,8 @@ impl Compiler {
 
         let inside = |s: Span| s.file == block.file && block.start <= s.start && s.end <= block.end;
 
-        // A declaration that is half written has syntax errors of its own, which the check of the
-        // whole program reports.
         if self.ed.facts().is_none() || (found.is_empty() && anchor.is_none()) {
             return Err(DeclarationRefused::NoSuchDeclaration);
-        }
-
-        if self.ed.facts().is_some_and(|facts| {
-            // A compile of text that did not parse checked less than a compile of text that
-            // does (what follows the error is read as the recovery left it), so it cannot be
-            // mended into one.
-            facts.parse_errors.iter().any(|d| inside(d.span))
-                || facts
-                    .trees
-                    .get(&origin)
-                    .is_some_and(|tree| !tree.diagnostics.is_empty())
-        }) {
-            return Err(DeclarationRefused::Syntax);
         }
 
         // The file's tree holds the old declarations until they are swapped for the new ones.
@@ -1005,23 +992,22 @@ impl Compiler {
             range.start,
         );
         let segment = self.src.sources.add_file(source);
-        let (stmts, lenient) =
-            jaic_syntax::parser::parse_stmts_range_noting(segment, text, range.clone())
-                .map_err(|_| DeclarationRefused::Syntax)?;
+        let recovered::Arrivals {
+            stmts,
+            errors: syntax_errors,
+        } = self.ide_read_arrivals(origin, block, segment, text, range.clone())?;
         let was_lenient = self
             .ed
             .facts()
             .and_then(|facts| facts.trees.get(&block.file))
             .is_some_and(|tree| tree.file.lenient.iter().any(|l| inside(l.span)));
 
-        // A construct read leniently is reported by the parse of the whole file, which a
-        // check of the whole program does again.
-        if !lenient.is_empty() || was_lenient {
+        if was_lenient {
             return Err(DeclarationRefused::Syntax);
         }
 
-        // Nothing comes in the place of nothing.
-        if (stmts.is_empty() && removed.is_empty())
+        // Nothing comes in the place of nothing: unless it is text that does not parse.
+        if (stmts.is_empty() && removed.is_empty() && syntax_errors.is_empty())
             || stmts
                 .iter()
                 .any(|stmt| !matches!(stmt.kind, ast::StmtKind::Decl(_)))
@@ -1069,10 +1055,12 @@ impl Compiler {
 
         if let Some(facts) = self.ed.facts_mut() {
             facts.parse_errors.retain(|d| !inside(d.span));
+            facts.parse_errors.extend(syntax_errors.iter().cloned());
             facts.forget_within(block);
 
             if let Some(tree) = facts.trees.get_mut(&origin).and_then(Arc::get_mut) {
                 tree.diagnostics.retain(|d| !inside(d.span));
+                tree.diagnostics.extend(syntax_errors.iter().cloned());
 
                 // The tree reads as a fresh parse of the text now would: the new declarations
                 // stand where the old ones did.
@@ -1141,6 +1129,8 @@ impl Compiler {
 
         let mut edited = self.ide_edit_declarations(&edits)?;
 
+        // A body that stopped at a syntax error reports that error too.
+        edited.errors.extend(syntax_errors);
         edited.placed = Some((block, range));
         edited.names = self.ide_names_touched(&edits).1;
         edited.plain = edited.redeclared == 0
@@ -1232,8 +1222,16 @@ impl Compiler {
         errors: &mut Vec<Diagnostic>,
         used: &mut Vec<ProcId>,
     ) {
+        // What an alias (`B :: A;`) resolves to is another declaration's, which stays.
+        let alias = matches!(
+            &self.entity(id).kind,
+            EntityKind::Decl { decl, .. } if matches!(
+                decl.value.get_parsed().map(|v| &v.kind),
+                Some(ast::ExprKind::Ident(_) | ast::ExprKind::Member(..))
+            )
+        );
         let made = match &self.entity(id).state {
-            EntityState::Done(Resolved::Proc(p)) => Some(*p),
+            EntityState::Done(Resolved::Proc(p)) if !alias => Some(*p),
             _ => None,
         };
         // A struct it made had its members laid out under an owner of their own.
@@ -1241,7 +1239,7 @@ impl Compiler {
             EntityState::Done(Resolved::Const {
                 value: Value::Type(t),
                 ..
-            }) => match *self.ty.types.kind(*t) {
+            }) if !alias => match *self.ty.types.kind(*t) {
                 TypeKind::Struct(s) => Some(s),
                 _ => None,
             },

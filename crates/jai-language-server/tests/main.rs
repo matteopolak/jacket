@@ -74,6 +74,8 @@ mod declaration_edit_hovers;
 mod declaration_edit_in_built_program;
 #[path = "declaration_edit_in_place.rs"]
 mod declaration_edit_in_place;
+#[path = "declaration_edit_syntax.rs"]
+mod declaration_edit_syntax;
 #[path = "declaration_implementation.rs"]
 mod declaration_implementation;
 #[path = "decorations_on_workers.rs"]
@@ -159,6 +161,8 @@ mod import_discovery;
 mod import_path_agreement;
 #[path = "import_paths.rs"]
 mod import_paths;
+#[path = "support/in_place.rs"]
+mod in_place;
 #[path = "inactive_arm_hover.rs"]
 mod inactive_arm_hover;
 #[path = "incremental_fresh.rs"]

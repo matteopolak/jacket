@@ -98,12 +98,12 @@ fn a_stopped_check_keeps_the_compile_requests_use() {
     session.open(uri.clone(), 1, SOURCE.into()).unwrap();
     session.publications();
     let (compiles, alive) = session.compile_counts();
-    // An edit declares something new, so the program is checked again; the check is stopped
-    // part way.
+    // An edit declares a polymorphic struct, which is never added in place, so the program is
+    // checked again; the check is stopped part way.
     let edit = jai_language_server::TextChange {
         range: None,
         range_length: None,
-        text: SOURCE.replace("main :: () {", "LIMIT :: 3;\nmain :: () {"),
+        text: SOURCE.replace("main :: () {", "Limit :: struct (n := 3) {}\nmain :: () {"),
     };
 
     session.change(&uri, 2, &[edit]).unwrap();
