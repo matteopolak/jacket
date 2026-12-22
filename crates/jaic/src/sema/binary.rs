@@ -160,6 +160,9 @@ impl Compiler {
             return Ok(folded);
         }
 
+        // Two constants were folded above, and folding reports their zero divisor.
+        self.ty
+            .reject_literal_zero_divisor(op, lhs.ty(), expected, b)?;
         let (lhs, rhs) = self.procedure_operands(f, lhs, rhs, span)?;
         let (lty, rty) = (lhs.ty(), rhs.ty());
 

@@ -8,7 +8,7 @@ The language provides no increment operator spelled `++`, and no decrement opera
 
 ## Arithmetic
 
-Integer division truncates the result, so eight divided by three is 2 with no fractional part. When one operand is a float, the integer operand is promoted to float, so `8.0 / 3` gives 2.666667. The `%` operator yields the remainder of integer division, so `8 % 3` is 2.[4][5][6][7]
+Integer division truncates the result, so eight divided by three is 2 with no fractional part. When one operand is a float, the integer operand is promoted to float, so `8.0 / 3` gives 2.666667. The `%` operator yields the remainder of integer division, so `8 % 3` is 2.[4][5][6][7] An integer `/` or `%` whose divisor is a literal zero is an error.
 
 When a `U8` operand is divided by an `S64` operand, the `U8` operand is widened to `S64` first. The `-` operator checks the signedness of its operands strictly. Applying `*` to two numbers returns their product, and a prefix `-` produces the negative of its operand. Jai has no `round` operation.[8][9][10][11][12]
 

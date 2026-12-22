@@ -7,7 +7,7 @@ use crate::sema::calls::binop_text;
 use crate::sema::convert::Site;
 use crate::sema::expr::{is_bare_cast, takes_sibling_type};
 use crate::sema::lower::{FnCtx, Operand};
-use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast};
+use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast, err};
 use crate::types::TypeKind;
 
 impl Compiler {
@@ -239,6 +239,31 @@ impl Compiler {
 }
 
 impl TypeState {
+    /// `x / 0` and `x % 0` with a literal zero cannot run; a float divisor gives an infinity.
+    pub(super) fn reject_literal_zero_divisor(
+        &self,
+        op: BinOp,
+        lty: TypeId,
+        expected: Option<TypeId>,
+        divisor: &ast::Expr,
+    ) -> Result<()> {
+        let is_float = |t: TypeId| self.types.is_float(self.types.repr(t));
+
+        if matches!(op, BinOp::Div | BinOp::Rem)
+            && matches!(&divisor.kind, ast::ExprKind::Int(v, ..) if v.get() == 0)
+            && self.types.is_integer(lty)
+            && !expected.is_some_and(is_float)
+        {
+            return err(
+                Code::BinaryDivisionZeroConstant,
+                divisor.span,
+                "division by zero: the divisor is a literal zero",
+            );
+        }
+
+        Ok(())
+    }
+
     /// Arrays (`[]T`, `[N]T`, `[..]T`) have no `==`; strings do.
     pub(super) fn reject_array_comparison(
         &self,
