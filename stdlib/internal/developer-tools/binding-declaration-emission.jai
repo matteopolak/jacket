@@ -524,15 +524,16 @@ binding_objc_function :: (builder: *String_Builder, function: *Function, scope: 
     print_to_builder(builder, "% :: ", function.output_name);
     if !jai_model_function(builder, *outer, scope, 0, 0) return false;
 
-    print_to_builder(builder, " {\n % :: #library,system \"objc\";\n % :: () #foreign % ", runtime_name, send_name, runtime_name);
+    print_to_builder(builder, " {\n % :: #library,system \"objc\";\n ", runtime_name);
     result := strip_type(signature.return_type, typedefs = true);
-    entry := "objc_msgSend";
+    send := tprint("% :: () #foreign % \"objc_msgSend\";", send_name, runtime_name);
 
-    if result && result.type_of_struct entry = "objc_msgSend_stret";
-    else if result && (result.number_flags & .FLOAT) != 0 entry = "objc_msgSend_fpret";
+    // On x64 a record of more than 16 bytes is returned through a pointer to it, which another entry of the runtime takes.
+    // arm64 has the one entry for every result.
+    if result && result.type_of_struct && result.size > 16 print_to_builder(builder, "#if CPU == .X64 { % :: () #foreign % \"objc_msgSend_stret\"; } else { % }", send_name, runtime_name, send);
+    else append(builder, send);
 
-    emit_model_quoted(builder, entry);
-    print_to_builder(builder, ";\n % :: (name: *u8) -> *void #foreign % ", register_name, runtime_name);
+    print_to_builder(builder, "\n % :: (name: *u8) -> *void #foreign % ", register_name, runtime_name);
     emit_model_quoted(builder, "sel_registerName");
 
     if class_method {

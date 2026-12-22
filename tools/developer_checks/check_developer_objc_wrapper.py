@@ -25,13 +25,11 @@ def main():
 
     # The consumer #loads the generated file from its own folder.
     generated = work / "generated-objc.jai"
-    variants = work / "variants.jai"
     consumer = work / "roundtrip.jai"
     consumer.write_text(driven("bindings-objc-roundtrip.jai").read_text(encoding="utf-8"), encoding="utf-8")
-    run([JAIC, driven("bindings-objc-wrapper.jai"), "-interp", "--", generated, variants], "ok\n")
+    run([JAIC, driven("bindings-objc-wrapper.jai"), "-interp", "--", generated], "ok\n")
 
     for cpu in ["x64", "arm64"]:
-        run([JAIC, variants, "-check", "-os", "macos", "-cpu", cpu])
         run([JAIC, consumer, "-check", "-os", "macos", "-cpu", cpu])
 
     if platform.system() != "Darwin":
