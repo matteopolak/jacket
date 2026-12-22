@@ -44,7 +44,7 @@ Each procedure takes the options it works on.
 | `join_path(parts..)` | Joins with `/`, skipping empty parts and doubled separators |
 | `copy_next_to_output(options, source, into = "")` | Copies a file or a whole folder into the output folder, creating folders. Reports an error and returns false on failure |
 | `build_program(files, options, hooks = .{})` | Creates a workspace, sets `options`, adds `files` and runs `wait_for_build` |
-| `wait_for_build(w, hooks = .{})` | Passes `w`'s typechecked, phase and complete messages to `Build_Hooks`, ends the interception and returns whether `w` built |
+| `wait_for_build(w, hooks = .{})` | Passes `w`'s import, typechecked, phase and complete messages to `Build_Hooks`, ends the interception and returns whether `w` built |
 
 The OS the procedures look at is `options.os_target`, so a cross build gets the target's names and flags.
 

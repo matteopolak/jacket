@@ -12,6 +12,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Standard library
 
+- `Extensions/Build_Profile`'s `Build_Hooks` has an `import` hook.
 - `Extensions/Radix_Sort` sorts integers and floats in linear time, replacing the `RadixSort` module.
 - `Extensions/Digest` has `CRC64`, which replaces the `Crc` module.
 - `Extensions/Desktop` has `fit_window_size`, the size to open a window at on this screen.

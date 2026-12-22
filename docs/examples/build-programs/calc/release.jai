@@ -31,17 +31,13 @@ build :: () {
     add_build_file("main.jai", state.w);
     add_build_string(tprint("TRACE :: %;\nBUILT_WITH :: \"%\";\n", trace, join(..arguments, " ",, temp)), state.w);
 
-    // The table goes into Calc, and there is no hook for imports, so take that message first.
-    while !state.calc_import {
-        message := compiler_wait_for_message();
-        if message.kind == .COMPLETE break;
-        if message.kind != .IMPORT continue;
+    wait_for_build(state.w, .{ data = *state, import = keep_calc_import, typechecked = collect_builtins, phase = on_phase });
+}
 
-        imported := cast(*Message_Import) message;
-        if imported.module_name == "Calc" state.calc_import = message;
-    }
-
-    wait_for_build(state.w, .{ data = *state, typechecked = collect_builtins, phase = on_phase });
+// The table goes into Calc, so keep the message that imported it.
+keep_calc_import :: (message: *Message_Import, data: *void) {
+    state := cast(*State) data;
+    if message.module_name == "Calc" state.calc_import = message;
 }
 
 collect_builtins :: (message: *Message_Typechecked, data: *void) {

@@ -480,6 +480,37 @@ fn build_program_reads_relative_files_from_the_callers_folder() {
     assert_eq!(String::from_utf8_lossy(&ran.stdout), "44\n", "{ran:?}");
 }
 
+/// The `import` hook receives each import of the workspace, with the module's name.
+#[test]
+fn wait_for_build_passes_imports_to_their_hook() {
+    let dir = TempDir::new("build-profile-import-hook");
+    let build = r#"#import "Basic";
+#import "Compiler";
+#import "Extensions/Build_Profile";
+
+on_import :: (message: *Message_Import, data: *void) {
+    if message.module_name == "Math" then (cast(*int) data).* += 1;
+}
+
+#run {
+    set_build_options_dc(.{do_output = false});
+    options := get_build_options();
+    options.output_type = .NO_OUTPUT;
+    seen := 0;
+    assert(build_program(.["main.jai"], options, .{ data = *seen, import = on_import }));
+    print("imports of Math: %\n", seen);
+}
+"#;
+
+    std::fs::write(dir.join("main.jai"), "#import \"Math\";\nmain :: () {}\n").unwrap();
+    std::fs::write(dir.join("build.jai"), build).unwrap();
+    let output = jaic(&dir, &["build.jai"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(output.status.success(), "{output:?}");
+    assert!(stdout.contains("imports of Math: 1"), "{stdout}");
+}
+
 /// `build_program` builds the program and `copy_next_to_output` puts a folder of assets next to
 /// it.
 #[test]
