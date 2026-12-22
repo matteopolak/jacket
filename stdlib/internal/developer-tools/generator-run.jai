@@ -46,6 +46,7 @@ gr_run :: (generator: *Generator, options: Generate_Bindings_Options) -> bool {
     clang_visitChildren(clang_getTranslationUnitCursor(generator.translation_unit), handle_toplevel_cursors, *captured);
     for declaration: generator.global_scope.members visit_declarations(gr_prepare_declaration, null, declaration);
 
+    gm_drop_restated_declarations(generator);
     gr_member_aliases(generator, owner);
     if !gr_member_overlays(generator, owner, active) return false;
 
@@ -192,6 +193,8 @@ gr_prepare_declaration :: (declaration: *Declaration, _parent: *Declaration, _da
         declaration.decl_flags |= options.default_namespace_flags;
         namespace := cast(*Namespace) declaration;
         for name: options.flatten_namespaces if name == namespace.name || name == namespace.output_name namespace.flags |= .FLATTEN;
+        // The names the prefix completes are the C library's, which are at file scope.
+        for options.namespace_prefixes if it[0] == namespace.name namespace.flags |= .FLATTEN;
     }
 
     if declaration.kind == .FUNCTION {
@@ -883,6 +886,8 @@ gr_toplevel :: (cur: CXCursor, parent: CXCursor) -> CXChildVisitResult {
 
     objc_class := cur.kind == .ObjCInterfaceDecl || cur.kind == .ObjCProtocolDecl || cur.kind == .ObjCCategoryDecl;
     if gm_cursor_kind(cur) == .NONE && cur.kind != .MacroDefinition && !objc_class return .Continue;
+
+    if gm_defines_restated_member(cur) return .Continue;
 
     // The canonical macro constructor distinguishes builtin and caller -D
     // definitions. A missing source-file handle alone cannot distinguish them.

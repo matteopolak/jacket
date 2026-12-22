@@ -98,6 +98,15 @@ Module :: struct @json(default, deny_unknown_fields) {
     paired_enums: bool;
     // C++ namespaces whose members are written at file scope, and prefixes taken off every name.
     flatten: [] string;
+    // C++ namespaces that stand for a C library, as {namespace, prefix}: their members are written at file scope under
+    // their C names and bind to the C symbols (`Bindings_Generator`'s `namespace_prefixes`).
+    namespace_prefixes: [][2] string;
+    // C++ classes that wrap Objective-C objects are the classes and protocols they stand for, and `objc_superclasses`
+    // gives the class one inherits from when the header does not say, as {class, superclass} (`objc_message_wrappers`).
+    objc_message_wrappers: bool;
+    objc_superclasses: [][2] string;
+    // Packed records are aligned as their members when that moves none of them (`align_packed_records`).
+    align_packed_records: bool;
     strip_prefix: [] string;
     // Leaves out the accessors for bitfield members; the members stay as their storage.
     omit_bitfield_helpers: bool;
@@ -435,6 +444,11 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
 
     for module.flatten array_add(*options.flatten_namespaces, it);
     for module.strip_prefix array_add(*options.strip_prefixes, it);
+    for module.namespace_prefixes array_add(*options.namespace_prefixes, it);
+    for module.objc_superclasses array_add(*options.objc_superclasses, it);
+
+    options.objc_message_wrappers = module.objc_message_wrappers;
+    options.align_packed_records = module.align_packed_records;
 
     array_add(*options.extra_clang_arguments, ..clang_arguments);
 }
@@ -1079,8 +1093,13 @@ apply_renames :: (module: *Module, decl: *B.Declaration, parent: *B.Declaration)
     if decl.kind == .FUNCTION for module.rename_functions if it[0] == decl.name decl.output_name = it[1];
 }
 
-visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
+visit :: (decl: *B.Declaration, scope: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
     state := cast(*Visit_State) data;
+
+    // The members of a namespace that stands for a C library are at file scope under their C names.
+    parent := scope;
+
+    if scope && scope.kind == .NAMESPACE for state.module.namespace_prefixes if it[0] == scope.name parent = null;
 
     if leave_out(state, decl, parent) return .STOP;
 
@@ -1090,7 +1109,7 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
     if parent && state.module.cplusplus && !state.module.com_interfaces && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
 
     // The methods of an Objective-C class are sent through the runtime; the module's library only names the framework.
-    if parent && state.module.objective_c && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
+    if parent && (state.module.objective_c || state.module.objc_message_wrappers) && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
 
     apply_renames(state.module, decl, parent);
 

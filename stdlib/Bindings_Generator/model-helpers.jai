@@ -475,6 +475,7 @@ count_namespace_refs :: (children: [] CXCursor) -> int {
 #load "../internal/developer-tools/generator-canonical-construction.jai";
 #load "../internal/developer-tools/generator-model-lookup.jai";
 #load "../internal/developer-tools/generator-special-construction.jai";
+#load "../internal/developer-tools/generator-c-api-wrappers.jai";
 #load "../internal/developer-tools/generator-aggregate-construction.jai";
 #load "../internal/developer-tools/generator-template-construction.jai";
 #load "../internal/developer-tools/generator-template-defaults.jai";

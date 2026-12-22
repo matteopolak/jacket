@@ -44,6 +44,33 @@ Generate_Bindings_Options :: struct #type_info_none {
     system_types_to_include: [..] string;
     log_ignored_system_declarations := false;
     flatten_namespaces: [..] string;
+    // C++ namespaces that stand for a C library, as {namespace, prefix}: the members of `MTL` are written at file scope
+    // under their C names, `MTLPixelFormat` for `MTL::PixelFormat`, with the values of its enums. A function or variable
+    // binds to the symbol of that name, and the C++ functions of the namespace's records, which the library does not
+    // have, are left out.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // array_add(*options.namespace_prefixes, .["MTL", "MTL"]); // `namespace MTL { void Start(); }` is `MTLStart :: () #foreign lib;`
+    // ```
+    namespace_prefixes: [..][2] string;
+    // Reads C++ classes that wrap Objective-C objects, whose last base class is `objc_object`, as the Objective-C classes
+    // and protocols they stand for. A method that only sends a message is written as `objective_c` headers' methods are,
+    // named for its selector, and the class's other functions are left out. The headers name a selector with a variable
+    // set to `sel_registerName(...)`, and a class with one set to `objc_lookUpClass(...)`; a wrapper of a name they do not
+    // look up is a protocol, whose methods take any object.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.objc_message_wrappers = true; // a method sending `setLabel:` is `setLabel :: (self: *Fence, label: *NSString)`
+    // ```
+    objc_message_wrappers := false;
+    // With `objc_message_wrappers`, the class an Objective-C class inherits from when its wrapper does not say, as {class,
+    // superclass}.
+    objc_superclasses: [..][2] string;
+    // Gives a packed record the alignment of its members when none of them moves and the size stays, for headers that pack
+    // a record only to restate one a C header declares without packing.
+    align_packed_records := false;
     default_namespace_flags: Declaration_Flags;
     strip_prefixes: [..] string;
     generate_enums_from_macros_with_prefixes: [..] string;

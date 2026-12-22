@@ -26,6 +26,8 @@ Generator :: struct {
     apple_sdk_files: H.Table(CXFile, bool); // Whether a file is inside an Apple SDK.
     include_guards: H.Table(CXFile, string); // The macro that guards each file; empty for an unguarded one.
     position_macros: [..] string; // The macros that read the place they are used at, so no declaration has their value.
+    objc_class_names: [..] string; // The classes the headers look up in the Objective-C runtime.
+    objc_class_names_read: bool;
 
     // Macros and other declarations that need a second pass.
     enum_macros: [..] *Enum;

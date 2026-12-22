@@ -1071,6 +1071,8 @@ gm_record_categories :: (record: *Struct, cur: CXCursor) {
     if clang_Cursor_isAnonymous(cur) != 0 record.flags |= .IS_ANON;
     if clang_CXXRecord_isAbstract(cur) != 0 record.flags |= .IS_ABSTRACT;
 
+    if gm_restates_c_record(cur) return;
+
     children := native_children(cur);
 
     defer array_free(children);
@@ -1109,9 +1111,11 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     kind := gm_cursor_kind(cur);
     if only_structs && (kind == .FUNCTION || kind == .DECLARATION || kind == .MACRO_DEFINITION) return null;
 
-    // The templates of an ignored system header are built when a declaration names an instance.
+    // The templates of an ignored system header are built when a declaration names an instance, and a C library that a
+    // namespace stands for has none.
     is_template := cur.kind == .ClassTemplate || (kind == .STRUCT && clang_Cursor_isNull(clang_getSpecializedCursorTemplate(cur)) == 0);
-    if is_template && only_structs return null;
+    if is_template && (only_structs || gm_namespace_prefix(cur)) return null;
+    if gm_namespace_prefix(cur) && gm_uses_template_instance(cur) return null;
 
     if kind == .STRUCT && clang_Cursor_isNull(clang_getSpecializedCursorTemplate(cur)) == 0 {
         log_error("Bindings_Generator: unsupported native record specialization\n");
@@ -1144,6 +1148,8 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     if (kind == .STRUCT || kind == .ENUM) && clang_Cursor_isNull(definition) == 0 cur = definition;
 
     declaration: *Declaration;
+    enum_alias: *Declaration;
+
     if found declaration = existing;
     else if kind == .STRUCT declaration = cast(*Declaration) Generator_Session.new_owned(session, Struct);
     else if kind == .ENUM declaration = cast(*Declaration) Generator_Session.new_owned(session, Enum);
@@ -1157,10 +1163,27 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     if !found {
         declaration.kind = kind;
         declaration.name = gm_cursor_name(cur);
+
+        if kind == .ENUM && !declaration.name.count {
+            alias := gm_enum_typedef(cur);
+            if clang_Cursor_isNull(alias) == 0 enum_alias = gm_build_declaration(alias, clang_getCursorSemanticParent(alias), false);
+
+            if enum_alias {
+                declaration.name = Generator_Session.copy_text(session, enum_alias.name);
+                declaration.location = enum_alias.location;
+            }
+        }
+
+        if declaration.name && !enum_alias && !begins_with(declaration.name, "operator") {
+            prefix := gm_namespace_prefix(cur);
+            if prefix declaration.name = Generator_Session.copy_text(session, tprint("%1%2", prefix, declaration.name));
+        }
+
         // Parameters of a function type are never prepared like top-level declarations, so their output
         // name must already avoid Jai's reserved names (`context`).
         declaration.output_name = Generator_Session.copy_text(session, avoid_reserved_names(declaration.name));
-        fill_location(*declaration.location, cur);
+        if !enum_alias fill_location(*declaration.location, cur);
+
         gm_fill_native_comment(*declaration.comment, cur, declaration.location);
         declaration.storage_class = clang_Cursor_getStorageClass(cur);
         if cur.kind == .ClassTemplate declaration.decl_flags |= .TEMPLATE;
@@ -1179,9 +1202,16 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         declaration.type = Generator_Session.new_owned(session, CType);
         declaration.type.type_of_struct = cast(*Struct) declaration;
         declaration.type.flags |= .SHARED;
-        declaration.type.size = clang_Type_getSizeOf(clang_getCursorType(cur));
-        declaration.type.alignment = clang_Type_getAlignOf(clang_getCursorType(cur));
-        gm_record_categories(cast(*Struct) declaration, cur);
+
+        if gm_is_message_wrapper(cur) {
+            // The layout of an Objective-C object belongs to the runtime.
+            record := cast(*Struct) declaration;
+            record.flags |= ifx gm_is_objc_class_name(generator, record.name) then Struct.Flags.OBJC_INTERFACE else .OBJC_PROTOCOL;
+        } else {
+            declaration.type.size = clang_Type_getSizeOf(clang_getCursorType(cur));
+            declaration.type.alignment = clang_Type_getAlignOf(clang_getCursorType(cur));
+            gm_record_categories(cast(*Struct) declaration, cur);
+        }
     }
 
     if clang_Cursor_isNull(parent) == 0 && parent.kind != .TranslationUnit && !c_file_scope_tag {
@@ -1194,7 +1224,12 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     }
 
     if kind == .ENUM && !declaration.type {
-        declaration.type = gm_build_type(clang_getEnumDeclIntegerType(cur), cur, false, 0);
+        // The enum takes the place of the typedef that names it, and its integer type is the typedef's.
+        if enum_alias {
+            declaration.type = enum_alias.type;
+            enum_alias.decl_flags |= .OMIT_FROM_OUTPUT;
+        } else declaration.type = gm_build_type(clang_getEnumDeclIntegerType(cur), cur, false, 0);
+
         if !declaration.type return null;
     }
 
@@ -1266,6 +1301,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         } else {
             declaration.foreign_name = gm_native_text(clang_Cursor_getMangling(cur));
             if !declaration.foreign_name return null;
+            if gm_namespace_prefix(cur) declaration.foreign_name = Generator_Session.copy_text(session, declaration.name);
         }
 
         if cur.kind == .Constructor || cur.kind == .Destructor {
@@ -1321,6 +1357,11 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
             defer array_free(children);
 
             for child: children if clang_isExpression(child.kind) != 0 && gm_array_bound_position(cur, child) < 0 && gm_follows_declared_name(cur, child) {
+                if gm_is_set_at_startup(cur, child) {
+                    declaration.decl_flags |= .OMIT_FROM_OUTPUT;
+                    break;
+                }
+
                 errors_before := session.model_errors;
 
                 declaration.expression = gm_build_expression(child, cur);
@@ -1339,16 +1380,24 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
     }
 
     if kind == .ENUM {
-        declaration.type = gm_build_type(clang_getEnumDeclIntegerType(cur), cur, false, 0);
-        if !declaration.type return null;
-
         if declaration.type.size > 8 {
             gm_construction_error("enum values wider than 64 bits need an exact literal representation");
             return null;
         }
     }
 
+    if kind == .STRUCT && (cast(*Struct) declaration).flags & (.OBJC_INTERFACE | .OBJC_PROTOCOL) {
+        gm_build_message_wrapper(cast(*Struct) declaration, cur);
+        if session.failed return null;
+
+        session.scope_states[scope_index].stage = .FULL;
+        completed = true;
+
+        return declaration;
+    }
+
     options := gm_active_options();
+    restates_c := gm_restates_c_record(cur);
     children: [..] CXCursor;
 
     if kind == .NAMESPACE children = gm_namespace_children(cur);
@@ -1381,6 +1430,9 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
         if clang_isDeclaration(child.kind) == 0 continue;
         if child.kind == .CXXAccessSpecifier continue;
+
+        // The C record has none of the functions its C++ header adds.
+        if restates_c && gm_cursor_kind(child) == .FUNCTION continue;
 
         // A static data member lives outside the record, so it adds no field to the layout.
         if kind == .STRUCT && child.kind == .VarDecl continue;
@@ -1436,6 +1488,8 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         if kind == .ENUM gm_append_scope_member(session, *(cast(*Enum) declaration).enumerates, child_declaration);
         if kind == .NAMESPACE gm_append_scope_member(session, *(cast(*Namespace) declaration).declarations, child_declaration);
     }
+
+    if kind == .STRUCT && options && options.align_packed_records gm_align_packed_record(cast(*Struct) declaration);
 
     if scope_index >= 0 session.scope_states[scope_index].stage = ifx only_structs && kind == .NAMESPACE then .TYPES_ONLY else .FULL;
 
@@ -1577,6 +1631,9 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
     defer array_free(expressions);
     for child: children if clang_isExpression(child.kind) != 0 array_add(*expressions, child);
     if (cur.kind == .UnexposedExpr || cur.kind == .CStyleCastExpr || cur.kind == .CompoundLiteralExpr) && expressions.count > 0 return gm_build_expression(expressions[expressions.count - 1], cur);
+
+    // The type of the cast matters to the value, as in `static_cast<size_t>(-1)`.
+    if cur.kind == .CXXStaticCastExpr return cast(*Expression) gm_native_literal(cur, parent);
 
     // A call the compiler can evaluate to a float, as `NAN` is (`__builtin_nanf("")`), is that value.
     if cur.kind == .CallExpr && clang_getCanonicalType(clang_getCursorType(cur)).kind == .Float {

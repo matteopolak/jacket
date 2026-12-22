@@ -258,6 +258,7 @@ Happy holidays!
 - `jacket build` and `jacket run` rebuild only what changed, keeping units in `target/cache/units`; `jacket clean` removes them.
 - `examples/engine` is a 3D game engine and editor in Jai with physics, audio, multiplayer, scripting, plugins and hot reload.
 - A [Zed extension](docs/editors/zed-extension.md) highlights Jai with a Tree-sitter grammar and starts `jailsp`.
+- `Bindings_Generator` reads C++ headers that restate a C or Objective-C library, as metal-cpp does (`namespace_prefixes`, `objc_message_wrappers`).
 - `Bindings_Generator` turns header comments into Markdown doc comments ([bindings comments](docs/tools/bindings-comments.md)).
 - The language server fades code that an unused-code lint marks and offers more quick fixes.
 - `unconditional_recursion` denies a procedure that calls itself on every path.
