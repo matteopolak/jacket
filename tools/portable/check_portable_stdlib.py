@@ -6,8 +6,7 @@ rejection) run under `jacket test`; this driver builds the fixtures they read fr
 target/portable-tests, then runs what a test cannot: the generated-data cross-checks,
 parent-exit cancellation, the fatal-signal crash handlers and the float power audit.
 `--check-target OS/CPU` type-checks, for that target, the compiler regressions
-(`stdlib_runtime.py --modes check`) and the modules' golden tests that apply to it
-(`jacket_tests.cross_check`).
+(`stdlib_runtime.py --modes check`) and the tests that run there (`jacket test --check-only`).
 """
 
 import argparse
@@ -20,7 +19,7 @@ import sys
 import time
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from portable_toolchain import checked_compiler
-from stdlib.jacket_tests import cross_check
+from stdlib.jacket_tests import jacket_binary
 from toolkit.cli import add_jaic_argument
 from toolkit.repo import ROOT
 from repo_output import output_dir
@@ -366,15 +365,17 @@ def main():
             env=env,
         )
         target_os, _, cpu = target.partition("/")
-        count, problems = cross_check(compiler, target_os, cpu, env, args.jacket)
-        for problem in problems:
-            print("FAILED:", problem, file=sys.stderr)
-        if checked.returncode or problems:
+        # `jacket test` decides which tests run on the target.
+        command = [str(jacket_binary(compiler, args.jacket)), "test", "--check-only", "--no-doc", "--os", target_os]
+        if target_os != "wasm":
+            command += ["--cpu", cpu]
+        tests = subprocess.run(command, cwd=ROOT, env=env)
+        if checked.returncode or tests.returncode:
             if not args.keep_going:
                 raise RuntimeError(f"target source checks failed: {target}")
             failures.append(f"target {target}")
         print(
-            f"checked the stdlib catalogue and {count} module tests for"
+            "checked the stdlib catalogue and the module tests for"
             if len(failures) == before
             else "FAILED target source checks for",
             target,
