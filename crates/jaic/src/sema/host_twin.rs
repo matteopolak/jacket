@@ -241,6 +241,12 @@ impl Compiler {
         }
     }
 
+    /// The compiler that ran this cross build's `#run,host` code, if any did: what only that
+    /// code reaches shows in its lowered program, not in this one's.
+    pub fn host_twin(&self) -> Option<&Compiler> {
+        self.ct.twin.compiler.as_deref()
+    }
+
     /// Is this a `#run,host` that has to run apart from the target's compile-time code?
     fn needs_host_twin(&self, flags: &[ast::Ident]) -> bool {
         !self.meta.twin

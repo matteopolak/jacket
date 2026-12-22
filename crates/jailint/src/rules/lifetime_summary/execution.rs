@@ -4,6 +4,7 @@
 use jaic::ide::CompileTimeReach;
 use jaic::ir::{self, Callee, FuncId, GlobalId, Inst};
 use jaic::sema::procs::ProcTarget;
+use jaic::source::SourcePath;
 
 use super::{Compiler, HashSet, ProcId};
 
@@ -71,18 +72,112 @@ pub(crate) fn retain(compiler: &mut Compiler) {
     }
 }
 
-/// The procedures only compile-time code reaches, and the callee each single-block run ends
-/// with, from the lowered bodies.
-fn reach(compiler: &Compiler, entry_module: Option<jaic::sema::ModuleId>) -> CompileTimeReach {
-    let program = &compiler.out.program;
-    let host = reachable(
+/// What the bodies that are not procedures (`#run` and the other compile-time code) reach.
+fn run_reach(program: &ir::Program) -> HashSet<Node> {
+    reachable(
         program,
         program.funcs.iter().enumerate().filter_map(|(i, f)| {
             f.as_ref()
                 .filter(|f| f.origin != ir::FuncOrigin::Procedure)
                 .map(|_| Node::Function(FuncId(i as u32)))
         }),
-    );
+    )
+}
+
+/// The functions a run ends with.
+fn run_finals(program: &ir::Program) -> impl Iterator<Item = FuncId> + '_ {
+    program
+        .funcs
+        .iter()
+        .filter_map(Option::as_ref)
+        .filter(|f| f.origin != ir::FuncOrigin::Procedure)
+        .filter(|f| f.blocks.len() == 1)
+        .filter_map(|f| {
+            // Argument expressions can call procedures before the outer call.
+            // Only the final activation can be frozen before another call reuses
+            // its stack. Branching thunks need a separate path proof.
+            f.blocks[0]
+                .insts
+                .iter()
+                .rev()
+                .find_map(|inst| {
+                    if let Inst::Call(call) = inst {
+                        Some(match call.callee {
+                            Callee::Func(id) => Some(id),
+                            _ => None,
+                        })
+                    } else {
+                        None
+                    }
+                })
+                .flatten()
+        })
+}
+
+/// Where a procedure is declared, which is the same in both compilers of a cross build: each
+/// loads its own copy of a file, so the file is told by its path.
+type Declaration<'a> = (&'a SourcePath, u32);
+
+fn declaration(compiler: &Compiler, span: jaic::source::Span) -> Option<Declaration<'_>> {
+    let source = compiler.src.sources.try_get(span.file)?;
+
+    Some((&source.path, span.start))
+}
+
+/// The declarations of the procedures the host twin's runs reach and end with.
+struct HostRuns<'a> {
+    reached: HashSet<Declaration<'a>>,
+    finals: HashSet<Declaration<'a>>,
+}
+
+impl<'a> HostRuns<'a> {
+    fn of(twin: &'a Compiler) -> Self {
+        let program = &twin.out.program;
+        let reached = run_reach(program);
+        let finals: HashSet<_> = run_finals(program).collect();
+        let declared = |wanted: &dyn Fn(FuncId) -> bool| {
+            twin.pr
+                .iter()
+                .filter(|(_, p)| matches!(p.target, Some(ProcTarget::Func(f)) if wanted(f)))
+                .filter_map(|(_, p)| declaration(twin, p.span))
+                .collect()
+        };
+
+        Self {
+            reached: declared(&|f| reached.contains(&Node::Function(f))),
+            finals: declared(&|f| finals.contains(&f)),
+        }
+    }
+}
+
+/// The functions of `compiler`'s procedures declared at one of `wanted`.
+fn declared_in<'a>(
+    compiler: &'a Compiler,
+    wanted: &'a HashSet<Declaration<'a>>,
+) -> impl Iterator<Item = FuncId> + 'a {
+    compiler.pr.iter().filter_map(|(_, p)| match p.target {
+        Some(ProcTarget::Func(f))
+            if declaration(compiler, p.span).is_some_and(|d| wanted.contains(&d)) =>
+        {
+            Some(f)
+        }
+        _ => None,
+    })
+}
+
+/// The procedures only compile-time code reaches, and the callee each single-block run ends
+/// with, from the lowered bodies.
+fn reach(compiler: &Compiler, entry_module: Option<jaic::sema::ModuleId>) -> CompileTimeReach {
+    let program = &compiler.out.program;
+    let mut host = run_reach(program);
+    // In a cross build a `#run,host` is lowered by the host twin, so what it calls has no
+    // caller here.
+    let twin = compiler.host_twin().map(HostRuns::of);
+
+    if let Some(twin) = &twin {
+        host.extend(declared_in(compiler, &twin.reached).map(Node::Function));
+    }
+
     let mut roots: Vec<_> = program
         .funcs
         .iter()
@@ -130,37 +225,15 @@ fn reach(compiler: &Compiler, entry_module: Option<jaic::sema::ModuleId>) -> Com
                 .then_some(id)
         })
         .collect();
-    let roots: HashSet<_> = program
-        .funcs
-        .iter()
-        .filter_map(Option::as_ref)
-        .filter(|f| f.origin != ir::FuncOrigin::Procedure)
-        .filter(|f| f.blocks.len() == 1)
-        .filter_map(|f| {
-            // Argument expressions can call procedures before the outer call.
-            // Only the final activation can be frozen before another call reuses
-            // its stack. Branching thunks need a separate path proof.
-            f.blocks[0]
-                .insts
-                .iter()
-                .rev()
-                .find_map(|inst| {
-                    if let Inst::Call(call) = inst {
-                        Some(match call.callee {
-                            Callee::Func(id) => Some(id),
-                            _ => None,
-                        })
-                    } else {
-                        None
-                    }
-                })
-                .flatten()
-        })
-        .collect();
+    let mut finals: HashSet<_> = run_finals(program).collect();
+
+    if let Some(twin) = &twin {
+        finals.extend(declared_in(compiler, &twin.finals));
+    }
 
     CompileTimeReach {
         only,
-        finals: roots,
+        finals,
     }
 }
 

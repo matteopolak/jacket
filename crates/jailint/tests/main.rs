@@ -12,6 +12,8 @@ mod compile_time_limits;
 mod declaration_notes;
 #[path = "generator_context_roots.rs"]
 mod generator_context_roots;
+#[path = "host_run_reach.rs"]
+mod host_run_reach;
 #[path = "library_roots.rs"]
 mod library_roots;
 #[path = "lifetime_scaling.rs"]
