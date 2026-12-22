@@ -381,6 +381,26 @@ fn a_stream_syncs_and_truncates_through_its_descriptor() {
 }
 
 #[test]
+fn a_stream_opens_over_a_descriptor() {
+    let mut h = host();
+    let mode = cstring("wb");
+    let fd = open(&mut h, "over", O_CREAT | O_WRONLY);
+    let file = call(&mut h, "fdopen", &[fd, mode.as_ptr() as u64]);
+    let data = b"abc";
+
+    assert_ne!(file, 0);
+    assert_eq!(call(&mut h, "fileno", &[file]), fd);
+    assert_eq!(
+        call(&mut h, "fwrite", &[data.as_ptr() as u64, 1, 3, file]),
+        3
+    );
+    assert_eq!(call(&mut h, "fclose", &[file]), 0);
+    assert_eq!(size_of_path(&mut h, "over"), 3);
+    assert_eq!(call(&mut h, "fdopen", &[fd, mode.as_ptr() as u64]), 0);
+    assert_eq!(errno(&h), EBADF as u32);
+}
+
+#[test]
 fn an_exclusive_stream_open_refuses_an_existing_file() {
     let mut h = host();
     let name = cstring("exclusive");

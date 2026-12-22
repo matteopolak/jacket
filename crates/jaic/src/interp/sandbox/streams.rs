@@ -3,6 +3,14 @@
 use super::{EBADF, EINVAL, LibcFn, Open, SandboxHost, cstr, read_bytes};
 
 impl SandboxHost {
+    /// A `FILE*` for the open descriptor `fd`.
+    fn add_stream(&mut self, fd: i64) -> u64 {
+        let handle = self.alloc(256);
+
+        self.streams.insert(handle, fd);
+        handle
+    }
+
     /// `FILE*` streams over the descriptors.
     pub(super) fn stream_call(&mut self, fun: LibcFn, arg: impl Fn(usize) -> u64) -> Option<u64> {
         Some(match fun {
@@ -22,16 +30,22 @@ impl SandboxHost {
                 };
 
                 match self.open_file(path, open) {
-                    Ok(fd) => {
-                        let handle = self.alloc(256);
-
-                        self.streams.insert(handle, fd);
-                        handle
-                    }
+                    Ok(fd) => self.add_stream(fd),
                     Err(code) => {
                         self.set_errno(code);
                         0
                     }
+                }
+            }
+            // The descriptor keeps the access it was opened with, whatever the mode says.
+            LibcFn::Fdopen => {
+                let fd = arg(0) as i32 as i64;
+
+                if self.fds.contains_key(&fd) {
+                    self.add_stream(fd)
+                } else {
+                    self.set_errno(EBADF);
+                    0
                 }
             }
             LibcFn::Fclose => match self.streams.remove(&arg(0)) {

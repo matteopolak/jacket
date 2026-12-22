@@ -107,6 +107,7 @@ raw_enum! {
         Lseek64 = "lseek64",
         Fopen = "fopen",
         Fopen64 = "fopen64",
+        Fdopen = "fdopen",
         Fclose = "fclose",
         Fflush = "fflush",
         Fread = "fread",
