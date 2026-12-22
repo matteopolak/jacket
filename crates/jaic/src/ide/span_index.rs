@@ -623,7 +623,8 @@ impl Compiler {
             .get(&body);
         let mut done = false;
 
-        for &id in &*procs {
+        // An instance an edit took away is no check of the body.
+        for &id in procs.iter().filter(|&&id| !self.ide_gone(id)) {
             match self.proc(id).body_state {
                 BodyState::Done => done = true,
                 BodyState::Queued | BodyState::Lowering => return false,

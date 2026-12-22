@@ -285,6 +285,8 @@ mod rename;
 mod replay;
 #[path = "resilience.rs"]
 mod resilience;
+#[path = "retired_instance.rs"]
+mod retired_instance;
 #[path = "run_hints.rs"]
 mod run_hints;
 #[path = "run_lenses.rs"]

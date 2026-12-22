@@ -1229,7 +1229,7 @@ impl Compiler {
     }
 
     /// Whether an edit took `id` away: the compile keeps it in its tables.
-    fn ide_gone(&self, id: ProcId) -> bool {
+    pub(super) fn ide_gone(&self, id: ProcId) -> bool {
         self.ed
             .facts()
             .is_some_and(|facts| facts.gone.contains(&id))
