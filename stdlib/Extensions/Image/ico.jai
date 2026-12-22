@@ -147,8 +147,10 @@ scale_channel :: (pixel: u32, channel: Channel) -> u8 {
 }
 
 dib_decode :: (payload: [] u8) -> image: Image, ok: bool, error: string {
+    if payload.count < 40 return .{}, false, "unsupported ICO DIB header";
+
     header := ico_dword(payload, 0);
-    if payload.count < 40 || (header != 40 && header != 52 && header != 56 && header != 108 && header != 124) {
+    if (header != 40 && header != 52 && header != 56 && header != 108 && header != 124) {
         return .{}, false, "unsupported ICO DIB header";
     }
 

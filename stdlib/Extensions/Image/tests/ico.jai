@@ -145,6 +145,11 @@ main :: () {
     _, failure_ok = Image.decode_ico_entry(cast([] u8) bytes, 0);
     ok = failure_ok.kind == .NONE;
     assert(!ok);
+    // An entry that names no bytes at all.
+    empty := u8.[0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0];
+
+    _, failure_ok = Image.decode_ico_entry(empty, 0);
+    assert(failure_ok.kind != .NONE);
     print("ok\n");
 }
 
