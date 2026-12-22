@@ -123,8 +123,17 @@ impl<'a> Site<'a> {
         self.code_operands
             .get_or_init(|| {
                 let mut spans = Vec::new();
+                // Only these directives make an operand, so a file that writes none of them is
+                // not walked to find one.
+                let any = self
+                    .tokens
+                    .iter()
+                    .any(|t| matches!(t.tok.directive(), Some("run" | "code" | "insert")));
 
-                collect_code_operands(self.stmts, &mut spans);
+                if any {
+                    collect_code_operands(self.stmts, &mut spans);
+                }
+
                 SpanIndex::new(spans)
             })
             .covers(span)
@@ -466,6 +475,17 @@ impl<'a> Site<'a> {
     /// The statement at `span` is the whole body of a loop, an `if`, a `defer` or an `#if` arm,
     /// written without braces (`while poll() ;`, `#if debug log();`).
     pub fn is_bare_body(&self, span: Span) -> bool {
+        // An unbraced body follows what it is the body of, never a `{` or a `;`. That settles
+        // most statements without walking the file.
+        let at = self.tokens.partition_point(|t| t.span.start < span.start);
+        let opens = at
+            .checked_sub(1)
+            .is_none_or(|i| matches!(self.tokens[i].tok, Tok::Punct(P::LBrace | P::Semi)));
+
+        if opens {
+            return false;
+        }
+
         let bodies = self.bare_bodies.get_or_init(|| {
             let mut out = Vec::new();
 

@@ -99,6 +99,10 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `Extensions/Pty` is merged into `Extensions/Terminal`; `start_session` starts a shell, optionally in a folder.
 - `MojoShader` has no HLSL compiler, assembler or preprocessor: `MOJOSHADER_compile`, `_assemble`, `_preprocess` and `_parseAst` are gone.
 
+#### Tools and editors
+
+- Default lints cost less: they no longer lex your program files a second time.
+
 ### Fixed
 
 #### Examples

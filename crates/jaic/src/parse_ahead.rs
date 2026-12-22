@@ -12,6 +12,9 @@
 //! Symbols and `AstId`s need nothing: both are numbered for the whole process. The crawl is only a
 //! guess at sema's order: a wrong guess costs a wasted parse, never a different result.
 //!
+//! When the compile runs lints, a worker lexes a file the lints cover (one outside the standard
+//! library) with its comments and keeps both beside the tree, so the rules never lex it again.
+//!
 //! `-serial_parse` (`[experimental] serial_parse`) turns the crawl off and `-parse_threads N` sets the
 //! worker count (`crate::knobs`).
 pub use imp::{ParseAhead, Prepared, PreparedTree};
@@ -22,6 +25,7 @@ mod imp {
     use std::sync::Arc;
 
     use crate::ast;
+    use crate::ide::marks::Lexed;
     use crate::sema::Options;
     use crate::source::FileId;
 
@@ -30,7 +34,7 @@ mod imp {
     pub struct PreparedTree;
 
     impl ParseAhead {
-        pub fn start(_: &Options, _: Vec<PathBuf>) -> Option<ParseAhead> {
+        pub fn start(_: &Options, _: Vec<PathBuf>, _: bool) -> Option<ParseAhead> {
             None
         }
 
@@ -49,7 +53,7 @@ mod imp {
     }
 
     impl PreparedTree {
-        pub fn finish(self, _: FileId) -> ast::File {
+        pub fn finish(self, _: FileId) -> (ast::File, Option<Lexed>) {
             unreachable!()
         }
     }
@@ -63,6 +67,7 @@ mod imp {
 
     use crate::ast::{self, StmtKind, relocate};
     use crate::fxhash::HashMap;
+    use crate::ide::marks::Lexed;
     use crate::sema::{BootstrapModule, FileSystem, NativeFs, Options, find_module_in};
     use crate::source::FileId;
     use crate::target::{TargetCpu, TargetOs};
@@ -76,6 +81,8 @@ mod imp {
     /// The tree of a `Prepared`, before it is placed in a compile.
     pub struct PreparedTree {
         file: ast::File,
+        /// The tokens and comments of a file the lints cover, when the compile runs them.
+        lexed: Option<Lexed>,
     }
 
     impl Prepared {
@@ -86,12 +93,24 @@ mod imp {
     }
 
     impl PreparedTree {
-        /// The tree for a compile that gave the file `file`.
-        pub fn finish(self, file: FileId) -> ast::File {
+        /// The tree, and the kept lexing, for a compile that gave the file `file`.
+        pub fn finish(self, file: FileId) -> (ast::File, Option<Lexed>) {
             let mut tree = self.file;
+            let mut lexed = self.lexed;
 
             relocate::relocate(&mut tree, file);
-            tree
+
+            if let Some(lexed) = &mut lexed {
+                for token in lexed.tokens.iter_mut() {
+                    token.span.file = file;
+                }
+
+                for comment in &mut lexed.comments {
+                    comment.span.file = file;
+                }
+            }
+
+            (tree, lexed)
         }
     }
 
@@ -138,6 +157,8 @@ mod imp {
         cpu: TargetCpu,
         /// The `Architecture` member of the target, which `ARCHITECTURE` names.
         architecture: &'static str,
+        /// The compile runs lints, so the lexing of each file they cover is kept.
+        keep_lexed: bool,
     }
 
     /// Handle to the parse workers, started with `start`; dropping it shuts them down.
@@ -157,8 +178,13 @@ mod imp {
 
     impl ParseAhead {
         /// Starts the workers on `roots` (the files the compile loads first), or `None` when the
-        /// compile should parse serially.
-        pub fn start(options: &Options, roots: Vec<PathBuf>) -> Option<ParseAhead> {
+        /// compile should parse serially. `keep_lexed` keeps the tokens and comments of the files
+        /// lints cover.
+        pub fn start(
+            options: &Options,
+            roots: Vec<PathBuf>,
+            keep_lexed: bool,
+        ) -> Option<ParseAhead> {
             let knobs = crate::knobs::get();
 
             if knobs.serial_parse {
@@ -191,6 +217,7 @@ mod imp {
                     options.cpu(),
                     options.layout().ptr_bytes() as u32,
                 ),
+                keep_lexed,
             });
             let ahead = ParseAhead {
                 shared,
@@ -267,6 +294,7 @@ mod imp {
             os: TargetOs::Linux,
             cpu: TargetCpu::X64,
             architecture: "X64",
+            keep_lexed: true,
         }
     }
 
@@ -383,23 +411,36 @@ mod imp {
             let text: Arc<str> = String::from_utf8(bytes)
                 .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
                 .into();
-            let parsed = match self.library_platform(path) {
+            let (file, lexed) = match self.library_platform(path) {
                 Some(target) => {
-                    crate::parser::parse_file_for_target(relocate::PLACEHOLDER_FILE, &text, target)
+                    let parsed = crate::parser::parse_file_for_target(
+                        relocate::PLACEHOLDER_FILE,
+                        &text,
+                        target,
+                    );
+
+                    (parsed.ok()?, None)
                 }
-                None => crate::parser::parse_file(relocate::PLACEHOLDER_FILE, &text),
+                // The files outside the standard library are the ones lints cover.
+                None if self.keep_lexed => {
+                    let (file, lexed) = Lexed::parse(relocate::PLACEHOLDER_FILE, &text)?;
+
+                    (file.ok()?, Some(lexed))
+                }
+                None => {
+                    let parsed = crate::parser::parse_file(relocate::PLACEHOLDER_FILE, &text);
+
+                    (parsed.ok()?, None)
+                }
             };
 
-            if let Ok(file) = &parsed {
-                self.discover(file, path);
-            }
-
-            let file = parsed.ok()?;
+            self.discover(&file, path);
 
             Some(Prepared {
                 text,
                 tree: PreparedTree {
                     file,
+                    lexed,
                 },
             })
         }
@@ -683,8 +724,18 @@ mod tests {
                     .unwrap()
             };
             let (_, tree) = prepared.expect("worker parse").into_parts();
-            let relocated = tree.finish(FileId(7));
+            let (relocated, lexed) = tree.finish(FileId(7));
+            let lexed = lexed.expect("a program file's lexing is kept");
+            let (tokens, comments, _) = crate::lexer::lex_with_trivia(FileId(7), &text);
+            let (_, tokens) = crate::parser::parse_tokens(FileId(7), &text, tokens);
 
+            assert_eq!(comments, lexed.comments, "{}", path.display());
+            assert_eq!(
+                format!("{tokens:?}"),
+                format!("{:?}", lexed.tokens),
+                "{}",
+                path.display()
+            );
             assert_eq!(
                 expected,
                 without_ids(&format!("{relocated:?}")),

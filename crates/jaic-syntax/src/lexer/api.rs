@@ -1,5 +1,6 @@
 //! The lexing entry points, comments and bracket matching.
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::scan::Lexer;
 use super::{Literals, Tok, Token, TokenList};
@@ -13,8 +14,20 @@ fn expected_tokens(text: &str) -> usize {
     text.len() / 3 + 16
 }
 
+/// The bytes of text [`lex`] and [`lex_with_trivia`] have been given, on every thread. A compile
+/// reads each of a program's own files through one of the two, once, so a count that goes up
+/// when a compile is asked for more (lints, say) means a file was lexed again.
+static LEXED_BYTES: AtomicU64 = AtomicU64::new(0);
+
+/// See `LEXED_BYTES`.
+pub fn lexed_bytes() -> u64 {
+    LEXED_BYTES.load(Ordering::Relaxed)
+}
+
 /// Splits `text` into tokens, ending with [`Tok::Eof`]. Stops at the first lexical error.
 pub fn lex(file: FileId, text: &str) -> Result<TokenList, Diagnostic> {
+    LEXED_BYTES.fetch_add(text.len() as u64, Ordering::Relaxed);
+
     let mut lx = Lexer::new(file, text, expected_tokens(text));
 
     lx.run()?;
@@ -184,6 +197,8 @@ impl Comment {
 /// stream is exactly `lex_ide`'s; comments inside strings are never reported, and an
 /// unterminated block comment is returned with `terminated: false` besides its error.
 pub fn lex_with_trivia(file: FileId, text: &str) -> (TokenList, Vec<Comment>, Vec<Diagnostic>) {
+    LEXED_BYTES.fetch_add(text.len() as u64, Ordering::Relaxed);
+
     let mut lx = Lexer::new(file, text, expected_tokens(text));
 
     lx.comments = Some(Vec::new());

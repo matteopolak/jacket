@@ -28,6 +28,34 @@ pub struct Lexed {
     pub comments: Vec<crate::lexer::Comment>,
 }
 
+impl Lexed {
+    /// Lexes `text` with its comments and parses it from those tokens. `None` when the text does
+    /// not lex cleanly (the ordinary parse says why).
+    pub(crate) fn parse(
+        file: FileId,
+        text: &str,
+    ) -> Option<(
+        Result<crate::ast::File, crate::diagnostics::Diagnostic>,
+        Lexed,
+    )> {
+        let (tokens, comments, errors) = crate::lexer::lex_with_trivia(file, text);
+
+        if !errors.is_empty() {
+            return None;
+        }
+
+        let (parsed, tokens) = crate::parser::parse_tokens(file, text, tokens);
+
+        Some((
+            parsed,
+            Lexed {
+                tokens,
+                comments,
+            },
+        ))
+    }
+}
+
 /// A call to a `@UseResult` procedure that the compile checked, as the rule that reports a
 /// discarded result reads it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, jaic_codec::Codec)]
@@ -178,27 +206,22 @@ impl Compiler {
             return None;
         }
 
-        let (tokens, comments, errors) = crate::lexer::lex_with_trivia(file, text);
+        let (parsed, lexed) = Lexed::parse(file, text)?;
 
-        if !errors.is_empty() {
-            return None;
-        }
-
-        let (parsed, tokens) = crate::parser::parse_tokens(file, text, tokens);
-
-        if parsed.is_ok()
-            && let Some(marks) = &mut self.ed.marks
-        {
-            marks.lexed.insert(
-                file,
-                Arc::new(Lexed {
-                    tokens,
-                    comments,
-                }),
-            );
+        if parsed.is_ok() {
+            self.marks_keep_lexed(file, lexed);
         }
 
         Some(parsed)
+    }
+
+    /// Keeps the tokens and comments of `file` for the rules when it is a covered file.
+    pub(crate) fn marks_keep_lexed(&mut self, file: FileId, lexed: Lexed) {
+        if self.marks_cover(file)
+            && let Some(marks) = &mut self.ed.marks
+        {
+            marks.lexed.insert(file, Arc::new(lexed));
+        }
     }
 
     /// A log for a body about to be lowered, when the compile keeps marks.

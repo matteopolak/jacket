@@ -122,7 +122,9 @@ impl Compiler {
             }
         }
 
-        self.src.ahead = crate::parse_ahead::ParseAhead::start(&self.options, roots);
+        let lints = self.ed.marks.is_some();
+
+        self.src.ahead = crate::parse_ahead::ParseAhead::start(&self.options, roots, lints);
     }
 
     /// Compile a program whose main file is `path`.

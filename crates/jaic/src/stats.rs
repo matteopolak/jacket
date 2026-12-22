@@ -71,7 +71,7 @@ pub static CACHE_NAMES_MADE: Counter = Counter::new();
 pub static CACHE_NAME_SCANS: Counter = Counter::new();
 
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 17] {
+pub fn all() -> [(&'static str, u64); 18] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
@@ -90,5 +90,6 @@ pub fn all() -> [(&'static str, u64); 17] {
         ("suppression-tables", SUPPRESSION_TABLES.get()),
         ("cache-names-made", CACHE_NAMES_MADE.get()),
         ("cache-name-scans", CACHE_NAME_SCANS.get()),
+        ("lexed-bytes", crate::lexer::lexed_bytes()),
     ]
 }

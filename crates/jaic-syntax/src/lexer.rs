@@ -22,7 +22,8 @@ use std::sync::Arc;
 
 pub use self::api::{
     ARCHITECTURE_TAGS, CPU_TAGS, Comment, CommentKind, Lexed, OS_TAGS, PlatformTarget, Tokens, lex,
-    lex_for_target, lex_ide, lex_ide_line_strings, lex_stoppable, lex_with_trivia, lexical_regions,
+    lex_for_target, lex_ide, lex_ide_line_strings, lex_stoppable, lex_with_trivia, lexed_bytes,
+    lexical_regions,
 };
 pub(crate) use self::api::{LazyLexer, lex_within};
 pub use self::floats::{FloatLiteralPrecision, float_literal_precision, has_big_float32_exponent};

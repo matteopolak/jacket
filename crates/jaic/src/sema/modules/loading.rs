@@ -147,12 +147,16 @@ impl Compiler {
         {
             let (text, tree) = prepared.into_parts();
             let file = self.src.sources.add(path, text);
-            let ast = tree.finish(file);
+            let (ast, lexed) = tree.finish(file);
 
             drop(parsing);
             crate::progress::file_loaded();
 
             let declared = self.declare_loaded(path, module, file, &ast);
+
+            if let Some(lexed) = lexed {
+                self.marks_keep_lexed(file, lexed);
+            }
 
             self.marks_keep(file, ast);
 
