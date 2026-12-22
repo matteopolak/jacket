@@ -102,11 +102,11 @@ impl Compiler {
         }
 
         let ide = self.ed.facts()?;
+        // By position: a lint asks this of every call it looks at.
         let call = ide
-            .calls()
+            .calls_within(name.file, name.start..name.end)
             .filter(|c| {
-                c.span.file == name.file
-                    && c.span.start <= name.start
+                c.span.start <= name.start
                     && name.end <= c.span.end
                     && c.candidates == ps
                     && !self
