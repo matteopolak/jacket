@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from bench.sandbox import Sandbox
 from differential import jaic_sweep
 
 
@@ -74,7 +75,7 @@ class CaseFilesTests(unittest.TestCase):
                 (folder / "inner").mkdir(parents=True)
 
             with mock.patch.dict(jaic_sweep.WORKDIRS, {"a": copy, "b": kept}):
-                jaic_sweep.release_case("a", (object(), scratch))
+                jaic_sweep.release_case("a", (Sandbox(), scratch))
 
                 self.assertFalse(copy.exists())
                 self.assertFalse(scratch.exists())

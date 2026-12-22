@@ -31,7 +31,7 @@ def main() -> int:
     parser.add_argument('--float-mode', choices=('default', 'shortest', 'scientific', 'scientific-compact'), default='default')
     args = parser.parse_args()
     if sys.platform not in ('darwin', 'linux'):
-        parser.error('community subprocess comparison requires the macOS/Linux bench Sandbox launcher')
+        parser.error('the community subprocess comparison runs only on macOS and Linux')
     data = sys.stdin.buffer.read()
     if args.encode:
         result = subprocess.run([str(args.own_adapter), 'encode'], input=data, capture_output=True, timeout=10)

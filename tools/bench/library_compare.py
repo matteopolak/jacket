@@ -119,8 +119,7 @@ def jacket_stdlib(jacket: Path) -> list[Path]:
 
 def sandbox_for(jacket: Path, upstream: Path, scratch: Path, extra_reads: list[Path], loopback: bool) -> Sandbox:
     if sys.platform == 'win32':
-        # The library benchmarks start `jacket bench` and servers whose output the harness reads through plain
-        # `subprocess` calls, which would run unsandboxed; only `run_measured` launches into the AppContainer.
+        # Not yet run on Windows: the servers, their loopback access and `jacket bench` are untried there.
         sys.exit('the library and HTTP comparisons are not supported on Windows (use compile or compare)')
     reads = [*install_reads(parse_compiler(f'jacket={jacket}')), *jacket_stdlib(jacket), upstream, Path(sys.base_prefix), *extra_reads]
     return Sandbox(reads=reads, writes=[scratch], loopback=loopback)

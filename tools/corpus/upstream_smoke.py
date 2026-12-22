@@ -50,11 +50,12 @@ def confined(ctx, argv, env, loopback=False):
     """The command and environment to run an upstream program under: inside the check's sandbox
     (no network, writes only to its working copy) unless the run is unconfined. `loopback` lets a
     server and its client talk; X11 on Linux needs it for the display socket."""
-    box = ctx.get("box")
-    if box is None:
+    boxes = ctx.get("boxes")
+    if not boxes:
         return argv, env
-    if loopback != box.loopback:
-        box = dataclasses.replace(box, loopback=loopback)
+    base = next(iter(boxes.values()))
+    # Kept for the whole check: a Windows container and its folder grants are made once.
+    box = boxes.get(loopback) or boxes.setdefault(loopback, dataclasses.replace(base, loopback=loopback))
     return usb.confine(box, ctx["work"] / ".scratch", argv, env)
 
 
@@ -551,6 +552,7 @@ def link_projects(work, names):
 def run_check(check, args, plat, shots):
     work = Path(tempfile.mkdtemp(prefix=f"smoke-{check['id']}-"))
     step_results = []
+    boxes = {}
 
     def record_step(index, step, status, reason=None):
         step_results.append(
@@ -592,16 +594,17 @@ def run_check(check, args, plat, shots):
             "shots": shots,
             "id": check["id"],
             "dlls": args.dlls,
-            "box": None,
+            "boxes": boxes,
         }
         if args.confine:
             (work / ".scratch").mkdir()
             extra = [Path(args.dlls[0]).parent] if args.dlls else []
+            extra += args.runtime_dirs
             if sys.platform.startswith("linux"):
                 extra += [p for p in (Path("/tmp/.X11-unix"),) if p.exists()]
                 if os.environ.get("XAUTHORITY"):
                     extra.append(Path(os.environ["XAUTHORITY"]))
-            ctx["box"] = usb.make_sandbox(
+            boxes[False] = usb.make_sandbox(
                 [
                     *usb.jaic_reads(ctx["jaic"], STDLIB, UPSTREAM, env),
                     *extra,
@@ -666,6 +669,8 @@ def run_check(check, args, plat, shots):
                 print(tail(text or "", 40))
         return step_results
     finally:
+        for box in boxes.values():
+            box.close()
         shutil.rmtree(work, ignore_errors=True)
 
 
@@ -783,7 +788,10 @@ def main():
     (shots.parent / "upstream-native-preparation.json").write_text(
         json.dumps(preparation, indent=2) + "\n", encoding="utf-8"
     )
+    args.runtime_dirs = []
     if WINDOWS:
+        # Folders the programs load DLLs from, which their sandbox must be able to read.
+        args.runtime_dirs = [Path(preparation["runtime_dir"]), native_paths[0]]
         # Linked crash consumers run in per-project scratch directories. Windows
         # needs the source-built provider on ordinary PATH, independent of Mesa.
         os.environ["PATH"] = os.pathsep.join(

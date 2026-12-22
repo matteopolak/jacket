@@ -40,7 +40,7 @@ Working entry points are cases, run by the sweep ([testing](testing.md)). Heavy 
 ```
 
 - `expect` values must come from the project (docs, tests, golden outputs), never from jaic's output, which only freezes current behaviour.
-- `only` (platform names) and `only_reason`: reported as unavailable elsewhere instead of failing. `tools/corpus/select_upstream_cases.py --platform linux-x64|windows-x64` selects them for CI, so a new platform-only case needs no workflow edit. A case still awaiting review may use `only` to leave out hosts it does not build on, but never names `windows-x64`, which runs unconfined.
+- `only` (platform names) and `only_reason`: reported as unavailable elsewhere instead of failing. `tools/corpus/select_upstream_cases.py --platform linux-x64|windows-x64` selects them for CI, so a new platform-only case needs no workflow edit. A case still awaiting review may use `only` to leave out hosts it does not build on, but never names `windows-x64`, where a runner whose sandbox does not work runs cases unconfined.
 - A module that declares `#module_parameters` cannot be a case's main file. Give the case a driver: a short program under `tools/corpus/upstream-drivers/` that does `#import,dir "owner--repo";`, listed in `files` with the repository in `link` and `"copy": []`, so the module is checked the way a program imports it.
 - `setup` runs once in the case's scratch copy before the sweep. `{jaic}` is the compiler under test (`focus-native-build` builds its macOS rendering view with it), and `{jacket}` is the `jacket` built beside `--jaic`, run with the user's git configuration ignored: `["{jacket}", "migrate", "--apply", "--allow-no-vcs", "."]` rewrites a project written for an older Jai ([migrate](../../tools/jacket-migrate.md)), so the case tests the migrated code.
 - `interpreter_only` with a reason: only the interpreted sweep runs the case; the native sweep lists it as not run. Use it when the expected text is printed at compile time (`#run`, a build program) or the program links a library that is not built for the host.
@@ -83,7 +83,7 @@ Compiling a project runs its compile-time code, so `jaic_sweep.py upstream` and 
 
 `corpus/upstream` sits inside the repository, whose `jacket.toml` jaic would otherwise find above a program and apply, or fail to read inside the sandbox. `fetch_upstreams.py`, `jaic_sweep.py` and `upstream_smoke.py` write an empty `jacket.toml` at the upstream root (`repo_output.mark_upstream_standalone`), so every case compiles as a standalone project.
 
-Where no sandbox exists (Windows), runs are unconfined on CI runners only: `tools/corpus/upstream_sandbox.py` refuses outside `CI` unless `--no-sandbox` is passed. Add extra reads or writes as exact paths, never by opening the sandbox wholesale. Tests: `test_upstream_sandbox.py`.
+Windows uses an AppContainer: the prefix is `tools/bench/contain.py`, which starts the command in the container. Where no sandbox works, runs are unconfined on CI runners only: `tools/corpus/upstream_sandbox.py` refuses outside `CI` unless `--no-sandbox` is passed. Add extra reads or writes as exact paths, never by opening the sandbox wholesale. Tests: `test_upstream_sandbox.py`.
 
 ## Star-qualified and recent repositories
 

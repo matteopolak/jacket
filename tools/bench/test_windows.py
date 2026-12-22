@@ -1,6 +1,7 @@
 """The Windows parts of the harness. The first group checks text builders and platform switches on any OS
 (the OS calls are replaced); the second runs the real Job Object and AppContainer code and needs Windows."""
 import ctypes
+import dataclasses
 import os
 import subprocess
 import sys
@@ -9,10 +10,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from bench import common, measure, quiet, winapi, winjob, winsandbox
+from bench import common, contain, measure, quiet, winapi, winjob, winsandbox
 from bench.dialects import JaicDialect, Mode, Request, executable_file
 from bench.measure import run_measured
-from bench.sandbox import Sandbox, SandboxedCommand, environment
+from bench.sandbox import LAUNCHER, Sandbox, SandboxedCommand, environment
 
 WINDOWS = sys.platform == 'win32'
 
@@ -65,6 +66,20 @@ class GrantTests(unittest.TestCase):
     def test_loopback_exemption_commands(self):
         self.assertEqual(winsandbox.loopback_command('S-1', True), ['CheckNetIsolation', 'LoopbackExempt', '-a', '-p=S-1'])
         self.assertEqual(winsandbox.loopback_command('S-1', False)[2], '-d')
+
+    def test_a_folder_read_by_many_containers_is_granted_once_under_a_capability_of_its_own(self):
+        done = mock.Mock(returncode=0)
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second, \
+                mock.patch.dict(winsandbox.READERS, clear=True), mock.patch('atexit.register'), \
+                mock.patch.object(winsandbox, 'change_access', return_value=done) as change:
+            one = winsandbox.read_capability(Path(first))
+            other = winsandbox.read_capability(Path(second))
+            self.assertEqual(winsandbox.read_capability(Path(first)), one)
+        # A container holds the capabilities of its own folders, so it reaches no other.
+        self.assertNotEqual(one, other)
+        self.assertRegex(one, r'^S-1-15-3-1024(-\d+){8}$')
+        self.assertEqual([call.args[0][-1] for call in change.call_args_list],
+                         [f'*{one}:(OI)(CI)(RX)', f'*{other}:(OI)(CI)(RX)'])
 
     def test_a_drive_root_or_the_home_folder_is_never_granted(self):
         with self.assertRaises(winsandbox.ContainerError):
@@ -119,20 +134,46 @@ class PlatformSwitchTests(unittest.TestCase):
             self.assertEqual(jaic.command[jaic.command.index('-exe') + 1], str(scratch / 'program'))
             self.assertEqual(jaic.executable, scratch / 'program.exe')
 
-    def test_the_sandbox_on_windows_wraps_nothing_into_the_command_line(self):
+    def test_a_windows_sandboxed_line_starts_the_command_through_the_container_launcher(self):
         sandbox = Sandbox()
-        with mock.patch.object(sys, 'platform', 'win32'):
+        with mock.patch.object(sys, 'platform', 'win32'), mock.patch('bench.winsandbox.AppContainer') as container:
+            container.return_value.name = 'jacket.bench.x'
+            container.return_value.capabilities = ['S-1-15-3-1024-1', 'S-1-15-3-1024-2']
             wrapped = sandbox.wrap(['tool.exe', 'main.jai'])
         self.assertIsInstance(wrapped, SandboxedCommand)
-        self.assertEqual(list(wrapped), ['tool.exe', 'main.jai'])
+        # A launcher that knows nothing about containers still runs the command inside one.
+        self.assertEqual(list(wrapped),
+                         [sys.executable, '-I', str(LAUNCHER), 'jacket.bench.x', 'S-1-15-3-1024-1,S-1-15-3-1024-2', 'tool.exe',
+                          'main.jai'])
+        self.assertEqual(wrapped.command, ['tool.exe', 'main.jai'])
         self.assertIs(wrapped.sandbox, sandbox)
+
+    def test_the_launcher_runs_the_command_in_the_named_container_and_passes_its_status_on(self):
+        measured = mock.Mock(returncode=0xC0000005)
+        with mock.patch('bench.winsandbox.container_sid_of', return_value=7) as find, \
+                mock.patch('bench.winapi.security_capabilities', return_value='token') as token, \
+                mock.patch('bench.winjob.run', return_value=measured) as run:
+            status = contain.main(['jacket.bench.x', 'S-1-15-3-1,S-1-15-3-2', 'tool.exe', '-v'])
+        token.assert_called_once_with(7, ['S-1-15-3-1', 'S-1-15-3-2'])
+        find.assert_called_once_with('jacket.bench.x')
+        self.assertEqual((run.call_args.args[0], run.call_args.args[-1]), (['tool.exe', '-v'], 'token'))
+        self.assertEqual(status, 0xC0000005)
+        # `os._exit` takes a C int: the same 32 bits, so the parent reads the status unchanged.
+        self.assertEqual(contain.exit_status(status), 0xC0000005 - (1 << 32))
+        self.assertEqual(contain.exit_status(3), 3)
+
+    def test_a_copy_of_a_sandbox_has_a_container_of_its_own(self):
+        sandbox = Sandbox()
+        with mock.patch('bench.winsandbox.AppContainer'):
+            sandbox.security()
+        self.assertIsNone(dataclasses.replace(sandbox, loopback=True).container)
 
     def test_the_container_is_made_on_first_use_with_the_sandbox_paths_and_closed_once(self):
         sandbox = Sandbox(reads=[Path('r')], writes=[Path('w')], loopback=True)
         with mock.patch('bench.winsandbox.AppContainer') as container:
-            container.return_value.sid_pointer = 1234
-            self.assertEqual(sandbox.container_sid(), 1234)
-            self.assertEqual(sandbox.container_sid(), 1234)
+            container.return_value.security = 'token'
+            self.assertEqual(sandbox.security(), 'token')
+            self.assertEqual(sandbox.security(), 'token')
             container.assert_called_once_with([Path('r')], [Path('w')], True)
             sandbox.close()
             sandbox.close()
@@ -158,9 +199,10 @@ class PlatformSwitchTests(unittest.TestCase):
         self.assertEqual((result.wall, result.cpu, result.rss_mib, result.commit_mib), (1.5, 2.0, 30.0, 40.0))
         self.assertTrue(result.ok)
 
-    def test_a_sandboxed_windows_run_passes_the_container_sid(self):
+    def test_a_sandboxed_windows_run_is_created_in_the_container(self):
         sandbox = mock.Mock()
-        sandbox.container_sid.return_value = 99
+        sandbox.security.return_value = 99
+        sandbox.made_container.return_value.capabilities = []
         command = SandboxedCommand(['tool.exe'], sandbox)
         fake = mock.Mock(wall=1, cpu=1, rss_mib=1, commit_mib=1, returncode=0, timed_out=False)
         with mock.patch.object(sys, 'platform', 'win32'), mock.patch('bench.winjob.run', return_value=fake) as run, \
@@ -230,7 +272,8 @@ class JobCleanupTests(unittest.TestCase):
 class FixedBaseImageTests(unittest.TestCase):
     def test_a_fixed_base_image_in_the_container_stops_the_run_with_the_reason(self):
         sandbox = mock.Mock()
-        sandbox.container_sid.return_value = object()
+        sandbox.security.return_value = object()
+        sandbox.made_container.return_value.capabilities = []
         fixed_base = OSError(None, 'CreateProcess(tool.exe)', None, measure.ERROR_ILLEGAL_DLL_RELOCATION)
         with mock.patch('bench.winjob.run', side_effect=fixed_base):
             with self.assertRaisesRegex(measure.SandboxError, 'no relocation table.*--no-sandbox'):
@@ -238,7 +281,8 @@ class FixedBaseImageTests(unittest.TestCase):
 
     def test_other_launch_errors_are_not_rewritten(self):
         sandbox = mock.Mock()
-        sandbox.container_sid.return_value = object()
+        sandbox.security.return_value = object()
+        sandbox.made_container.return_value.capabilities = []
         with mock.patch('bench.winjob.run', side_effect=OSError(None, 'CreateProcess(x)', None, 2)):
             with self.assertRaises(OSError) as raised:
                 run_measured(SandboxedCommand(['x.exe'], sandbox))
@@ -267,7 +311,7 @@ class JobObjectTests(unittest.TestCase):
         self.assertGreater(run.commit_mib, 0)
 
     def test_a_piped_process_answers_through_its_pipes_and_reports_its_exit(self):
-        echo = 'import sys; sys.stdout.write(sys.stdin.readline().upper()); sys.stdout.flush(); sys.exit(4)'
+        echo = 'import sys; sys.stdout.buffer.write(sys.stdin.buffer.readline().upper()); sys.stdout.flush(); sys.exit(4)'
         with tempfile.TemporaryFile() as stderr:
             process = winjob.Piped([PYTHON, '-c', echo], None, None, stderr)
             try:
@@ -408,6 +452,56 @@ class AppContainerTests(unittest.TestCase):
             listing = subprocess.run(['icacls', folder], capture_output=True, text=True, encoding='utf-8').stdout
             self.assertNotIn('S-1-15-2-', listing)
 
+    def test_a_plain_subprocess_runs_the_wrapped_line_confined(self):
+        with tempfile.TemporaryDirectory() as folder:
+            scratch = Path(folder)
+            sandbox = Sandbox(reads=[Path(sys.base_prefix)], writes=[scratch])
+            script = ('import os, sys\n'
+                      f'try:\n    os.listdir({str(Path.home())!r}); seen = "read"\n'
+                      'except OSError:\n    seen = "refused"\n'
+                      'print(sys.stdin.read(), seen, os.environ["PROBE"]); sys.exit(3)')
+            try:
+                done = subprocess.run(sandbox.wrap([PYTHON, '-c', script]), cwd=scratch, input='hello',
+                                      env={**environment(scratch), 'PROBE': 'env'}, capture_output=True,
+                                      text=True, encoding='utf-8', timeout=60)
+            finally:
+                sandbox.close()
+        self.assertEqual((done.returncode, done.stdout.split()), (3, ['hello', 'refused', 'env']), done.stderr)
+
+    def test_a_folder_one_sandbox_reads_stays_closed_to_another(self):
+        with tempfile.TemporaryDirectory() as theirs, tempfile.TemporaryDirectory() as folder:
+            (Path(theirs) / 'file').write_text('theirs', encoding='utf-8')
+            scratch = Path(folder)
+            # A path named twice, as the LLVM install is among the reads of the sweep.
+            reader = Sandbox(reads=[Path(sys.base_prefix), Path(theirs), Path(theirs)], writes=[scratch])
+            other = Sandbox(reads=[Path(sys.base_prefix)], writes=[scratch])
+            script = f'print(open({str(Path(theirs) / "file")!r}).read())'
+            try:
+                seen = [subprocess.run(box.wrap([PYTHON, '-c', script]), cwd=scratch, env=environment(scratch),
+                                       capture_output=True, text=True, encoding='utf-8', timeout=60)
+                        for box in (reader, other)]
+            finally:
+                reader.close()
+                other.close()
+        self.assertEqual(seen[0].stdout.strip(), 'theirs', seen[0].stderr)
+        self.assertIn('PermissionError', seen[1].stderr)
+
+    def test_killing_the_launcher_kills_the_command(self):
+        with tempfile.TemporaryDirectory() as folder:
+            scratch = Path(folder)
+            sandbox = Sandbox(reads=[Path(sys.base_prefix)], writes=[scratch])
+            script = 'import time\nprint("up", flush=True)\ntime.sleep(20)\nopen("outlived", "w").close()'
+            try:
+                process = subprocess.Popen(sandbox.wrap([PYTHON, '-c', script]), cwd=scratch,
+                                           env=environment(scratch), stdout=subprocess.PIPE)
+                self.assertEqual(process.stdout.readline().strip(), b'up')
+                process.kill()
+                # The pipe ends only once the command, which holds it too, is gone.
+                self.assertEqual(process.communicate(timeout=10)[0], b'')
+            finally:
+                sandbox.close()
+            self.assertFalse((scratch / 'outlived').exists())
+
     def test_a_server_in_the_container_talks_through_pipes_and_cannot_read_the_home_folder(self):
         # What `lsp_client.Client` does for a sandboxed command: the server starts in the container with
         # pipes for its streams, and its writes outside the scratch folder are refused.
@@ -417,13 +511,13 @@ class AppContainerTests(unittest.TestCase):
             script = ('import sys\n'
                       f'try:\n    import os; os.listdir({home!r}); seen = "read"\n'
                       'except OSError:\n    seen = "refused"\n'
-                      'sys.stdout.write(sys.stdin.readline().strip() + " " + seen + "\\n"); sys.stdout.flush()')
+                      'sys.stdout.buffer.write(sys.stdin.buffer.readline().strip() + b" " + seen.encode() + b"\\n"); sys.stdout.flush()')
             sandbox = Sandbox(reads=[Path(sys.base_prefix)], writes=[scratch])
             process = None
             try:
                 with tempfile.TemporaryFile() as stderr:
                     process = winjob.Piped([PYTHON, '-c', script], scratch, environment(scratch), stderr,
-                                           sandbox.container_sid())
+                                           sandbox.security())
                     process.stdin.write(b'hello\n')
                     process.stdin.flush()
                     self.assertEqual(process.stdout.readline(), b'hello refused\n')

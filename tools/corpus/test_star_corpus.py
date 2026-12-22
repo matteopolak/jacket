@@ -134,8 +134,8 @@ class ReviewGate(unittest.TestCase):
         self.assertEqual([c["id"] for c in sel.select(cases, "windows-x64")], ["b"])
 
     def test_pending_cases_never_name_a_host_without_a_sandbox(self):
-        # A Windows host runs cases unconfined, so unreviewed code must not ask for it; a case may still
-        # leave out the hosts its code does not build on.
+        # A CI host whose sandbox does not work runs cases unconfined, so unreviewed code does not ask
+        # for Windows; a case may still leave out the hosts its code does not build on.
         pending = [c for c in self.cases() if sel.pending(c)]
         self.assertGreater(len(pending), 0)
         for case in pending:

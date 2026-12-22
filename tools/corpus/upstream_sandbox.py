@@ -3,7 +3,7 @@
 The sources are third-party and unreviewed, so every invocation runs inside `bench.sandbox.Sandbox`:
 no network, writes only to the case's scratch and working directories, reads limited to the system,
 the jaic build, the stdlib, the native libraries and the upstream sources. macOS uses sandbox-exec
-and Linux bwrap. Windows has no equivalent: it runs unconfined, on the disposable CI runner only.
+and Linux bwrap, Windows an AppContainer (`bench.sandbox` puts it behind the same command prefix).
 Outside CI a platform without a sandbox refuses upstream cases unless `--no-sandbox` is passed.
 """
 
@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from bench.sandbox import Sandbox, environment
+from bench.sandbox import Sandbox, environment, without_credentials
 from toolkit import llvm
 
 
@@ -66,13 +66,20 @@ def make_sandbox(reads, writes, loopback=False) -> Sandbox:
 
 
 def confine(sandbox, scratch: Path, command: list[str], env: dict | None = None):
-    """The command (and environment) to run it under: wrapped, with temporary files and jaic's
-    cache redirected into `scratch`; unchanged when `sandbox` is None."""
+    """The command (and environment) to run it under: wrapped, without the caller's credentials and
+    with temporary files and jaic's cache redirected into `scratch`; unchanged when `sandbox` is None."""
     if sandbox is None:
         return command, env
     redirected = environment(scratch)
-    inner = {**(env if env is not None else os.environ)}
-    inner.update(TMPDIR=redirected["TMPDIR"], JAIC_CACHE_DIR=redirected["JAIC_CACHE_DIR"])
+    inner = without_credentials(env if env is not None else os.environ)
+    names = ["TMPDIR", "JAIC_CACHE_DIR"]
+    if sys.platform == "win32":
+        from bench.winsandbox import developer_prompt
+
+        # A container cannot search for Visual Studio, and Windows programs read `TEMP` and `TMP`.
+        inner.update(developer_prompt())
+        names += ["TEMP", "TMP"]
+    inner.update({name: redirected[name] for name in names})
     return sandbox.wrap(command), inner
 
 

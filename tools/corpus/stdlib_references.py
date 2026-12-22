@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
-from corpus import upstream_sandbox as usb
+from corpus import upstream_manifest, upstream_sandbox as usb
 from toolkit.repo import ROOT
 
 MAIN = re.compile(r"^[ \t]*main[ \t]*::", re.M)
@@ -190,6 +190,8 @@ def check(unit: Unit, repo: Repo, jaic: str, stdlib: Path, reads: list[Path], sa
             row["error"] = lines[0][:300] if lines else f"exit {run.returncode}"
     except subprocess.TimeoutExpired:
         row["status"] = "timeout"
+    if box:
+        box.close()
     row["seconds"] = round(time.monotonic() - started, 2)
     found = load_jsonl(out) if row["status"] == "ok" else []
     row["references"] = len(found)
@@ -207,7 +209,7 @@ def attribute(found: list[dict], roots: list[tuple[str, Repo]]) -> list[dict]:
             if used.startswith(prefix):
                 rows.append({
                     "repo": repo.id, "url": repo.url, "commit": repo.commit,
-                    "file": used[len(prefix):], "line": ref["used"]["line"], "column": ref["used"]["column"],
+                    "file": Path(used[len(prefix):]).as_posix(), "line": ref["used"]["line"], "column": ref["used"]["column"],
                     "module": ref["module"], "name": ref["name"], "kind": ref["kind"],
                     "declared_file": ref["declared"]["file"], "declared_line": ref["declared"]["line"],
                     **({"passed": ref["passed"]} if "passed" in ref else {}),
@@ -232,12 +234,14 @@ def main() -> int:
     ap.add_argument("--no-sandbox", action="store_true", help="run unconfined (otherwise refused where no sandbox exists)")
     args = ap.parse_args()
     corpus = args.corpus or next(p for p in (ROOT / "corpus/upstream", *[a / "corpus/upstream" for a in ROOT.parents]) if p.is_dir())
+    corpus = corpus.resolve()
     sandboxed = usb.policy(args.no_sandbox)
+    jaic = str(Path(args.jaic).resolve())  # each check runs in the folder of its entry file
     stdlib = args.stdlib.resolve()
-    reads = usb.jaic_reads(args.jaic, stdlib, corpus) + [Path(tempfile.gettempdir())]
+    reads = usb.jaic_reads(jaic, stdlib, corpus) + [Path(tempfile.gettempdir())]
     repos = discover_repos(ROOT, args.sources, corpus)
     by_id = {r.id: r for r in repos}
-    units = plan(repos, json.loads(args.cases.read_text(encoding="utf-8")), corpus, args.per_repo, args.filter)
+    units = plan(repos, upstream_manifest.cases(args.cases), corpus, args.per_repo, args.filter)
     roots = sorted(((os.path.realpath(r.path) + os.sep, r) for r in repos), key=lambda x: -len(x[0]))
     args.out.mkdir(parents=True, exist_ok=True)
     print(f"{len(units)} entries in {len({u.repo for u in units})} repositories", file=sys.stderr)
@@ -245,7 +249,7 @@ def main() -> int:
     totals = {"ok": 0, "failed": 0, "timeout": 0}
     with open(args.out / "units.jsonl", "w", encoding="utf-8") as unit_file, open(args.out / "references.jsonl", "w", encoding="utf-8") as ref_file:
         with ThreadPoolExecutor(args.jobs) as pool:
-            futures = [pool.submit(check, u, by_id[u.repo], args.jaic, stdlib, reads, sandboxed, args.timeout) for u in units]
+            futures = [pool.submit(check, u, by_id[u.repo], jaic, stdlib, reads, sandboxed, args.timeout) for u in units]
             for n, future in enumerate(as_completed(futures), 1):
                 row, found = future.result()
                 totals[row["status"]] += 1

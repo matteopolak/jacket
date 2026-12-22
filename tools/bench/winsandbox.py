@@ -1,11 +1,12 @@
-"""The Windows sandbox: an AppContainer with no capabilities, plus the folder grants a run needs.
+"""The Windows sandbox: an AppContainer without network access, plus the folder grants a run needs.
 
-An AppContainer is a token with a package SID and no capabilities. It has no network (no
+An AppContainer is a token with a package SID and the capabilities it is given. These have no network (no
 `internetClient` capability, and loopback is blocked unless exempted), cannot read the user's profile or
-other files, and can read only what its SID or `ALL APPLICATION PACKAGES` is granted: the Windows folder
-and Program Files already are. The harness grants the container SID read access to the compilers' installs,
-the stdlib and the workload copies, and modify access to the run's scratch folder, with `icacls`, and takes
-the grants away when the sandbox closes.
+other files, and can read only what their SIDs or `ALL APPLICATION PACKAGES` are granted: the Windows folder
+and Program Files already are. With `icacls`, the harness grants the container SID modify access to the
+run's scratch folder and takes it away when the sandbox closes. Each folder or file to read (the
+compilers' installs, the stdlib, the workload copies) is granted once per run to a capability SID of its
+own (`read_capability`), which the containers that may read it hold.
 
 A program that loads user32 (most do) also needs to open the session's window station and desktop. An
 interactive desktop admits AppContainers; the window station of a service session, such as an ssh login,
@@ -26,14 +27,25 @@ import atexit
 import ctypes
 import functools
 import os
+import secrets
 import shutil
 import subprocess
 import sys
+import threading
 import uuid
 from pathlib import Path
 
 from bench import winapi
 from bench.winapi import api
+
+# `icacls` reads a folder's access list, changes it and writes it back: two containers granted the
+# same folder at once would lose one of the two grants.
+_ACL_CHANGES = threading.Lock()
+
+
+def change_access(command: list[str]) -> subprocess.CompletedProcess:
+    with _ACL_CHANGES:
+        return subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
 
 
 class ContainerError(RuntimeError):
@@ -43,6 +55,15 @@ class ContainerError(RuntimeError):
 def new_container_name() -> str:
     """A profile name for one run: AppContainer names allow letters, digits, dots, dashes and underscores."""
     return f'jacket.bench.{uuid.uuid4().hex[:16]}'
+
+
+def container_sid_of(name: str):
+    """The SID pointer of the AppContainer profile `name`."""
+    sid = ctypes.c_void_p()
+    code = api().DeriveAppContainerSidFromAppContainerName(name, ctypes.byref(sid)) & 0xFFFFFFFF
+    if code != 0:
+        raise ContainerError(f'no AppContainer profile {name} (HRESULT 0x{code:08X})')
+    return sid.value
 
 
 def grant_command(path: Path, sid: str, write: bool) -> list[str]:
@@ -83,8 +104,43 @@ def reject_broad(path: Path) -> None:
         raise ContainerError(f'refusing to grant the container access to {resolved}')
 
 
+# The capability SID each read-only path is granted to, for as long as this process runs.
+READERS: dict[str, str] = {}
+_READERS_LOCK = threading.Lock()
+
+
+def read_capability(path: Path) -> str:
+    """The capability SID that may read `path`, granted the first time it is asked for and revoked when
+    this process exits.
+
+    A grant rewrites the access list of everything inside a folder, so granting each container the
+    compiler and the sources again costs seconds per command. Every path has a capability of its own
+    and a container holds only those of its own reads, so it reaches what a grant to its package SID
+    would let it reach.
+    """
+    path = Path(path)
+    key = str(path.resolve())
+    with _READERS_LOCK:
+        sid = READERS.get(key)
+        if sid is None:
+            reject_broad(path)
+            sid = 'S-1-15-3-1024-' + '-'.join(str(secrets.randbits(32)) for _ in range(8))
+            # A read grant can fail on a folder everyone already reads (Program Files, a protected
+            # install): a container reads it through ALL APPLICATION PACKAGES, so that is not an error.
+            if change_access(grant_command(path, sid, False)).returncode == 0:
+                atexit.register(revoke, path, sid)
+            READERS[key] = sid
+    return sid
+
+
+def revoke(path: Path, sid: str) -> None:
+    if path.exists():
+        change_access(revoke_command(path, sid))
+
+
 class AppContainer:
-    """One AppContainer profile and its grants. `close()` removes both."""
+    """One AppContainer profile, its write grants and the capabilities it reads with (`read_capability`).
+    `close()` removes the profile and the write grants."""
 
     def __init__(self, reads: list[Path], writes: list[Path], loopback: bool = False):
         self.name = new_container_name()
@@ -109,28 +165,27 @@ class AppContainer:
             for handle, rights in window_objects():
                 winapi.change_window_object_access(handle, self.sid_pointer, rights, winapi.GRANT_ACCESS)
             self.window_grants = True
-            for path in reads:
-                self.grant(path, write=False)
+            # A path listed twice is one capability: `CreateProcess` refuses a repeated one.
+            self.capabilities = list(dict.fromkeys(read_capability(path) for path in map(Path, reads) if path.exists()))
             for path in writes:
-                self.grant(path, write=True, required=True)
+                self.grant(path)
+            self.security = winapi.security_capabilities(self.sid_pointer, self.capabilities)
             if loopback:
                 self.allow_loopback()
         except Exception:
             self.close()
             raise
 
-    def grant(self, path: Path, write: bool, required: bool = False) -> None:
+    def grant(self, path: Path) -> None:
+        """Lets this container, and no other, modify `path`."""
         path = Path(path)
         if not path.exists():
             return
         reject_broad(path)
-        done = subprocess.run(grant_command(path, self.sid, write), capture_output=True, text=True, encoding="utf-8")
-        if done.returncode == 0:
-            self.granted.append(path)
-        elif required:
+        done = change_access(grant_command(path, self.sid, True))
+        if done.returncode != 0:
             raise ContainerError(f'cannot grant the container access to {path}: {(done.stderr or done.stdout).strip()}')
-        # A read grant can fail on a folder everyone already reads (Program Files, a protected install):
-        # the container reads it through ALL APPLICATION PACKAGES, so a failed grant is not an error.
+        self.granted.append(path)
 
     def allow_loopback(self) -> None:
         done = subprocess.run(loopback_command(self.sid, True), capture_output=True, text=True, encoding="utf-8")
@@ -144,8 +199,7 @@ class AppContainer:
             return
         self.closed = True
         for path in self.granted:
-            if path.exists():
-                subprocess.run(revoke_command(path, self.sid), capture_output=True, text=True, encoding="utf-8")
+            revoke(path, self.sid)
         if self.loopback_added:
             subprocess.run(loopback_command(self.sid, False), capture_output=True, text=True, encoding="utf-8")
         if self.window_grants:
@@ -176,7 +230,7 @@ def unavailable_reason() -> str:
         # whoami loads user32, as most programs do; cmd.exe does not, and would pass where they fail.
         command = [os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32', 'whoami.exe')]
         with open(os.devnull, 'rb') as stdin, open(os.devnull, 'wb') as out:
-            result = winjob.run(command, os.environ.get('SystemRoot'), None, stdin, out, out, 30, container.sid_pointer)
+            result = winjob.run(command, os.environ.get('SystemRoot'), None, stdin, out, out, 30, container.security)
         if result.returncode != 0:
             return f'a program in the AppContainer exited with {result.returncode:#x}'
         return ''

@@ -316,6 +316,7 @@ class Runner:
         finally:
             sweep._case.box = None
             if box:
+                box[0].close()
                 shutil.rmtree(box[1], ignore_errors=True)
         with self.lock:
             self.runs += 1

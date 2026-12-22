@@ -36,6 +36,24 @@ class WrapTests(unittest.TestCase):
             self.assertTrue(env["TMPDIR"].startswith(str(Path(scratch))))
             self.assertEqual(env["A"], "1")
 
+    def test_a_confined_command_does_not_see_the_callers_tokens(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            box = us.make_sandbox([scratch], [scratch])
+            _, env = us.confine(box, Path(scratch), ["x"], {"GITHUB_TOKEN": "t", "ACTIONS_RUNTIME_TOKEN": "t", "A": "1"})
+            self.assertNotIn("GITHUB_TOKEN", env)
+            self.assertNotIn("ACTIONS_RUNTIME_TOKEN", env)
+            self.assertEqual(env["A"], "1")
+
+    def test_a_smoke_check_keeps_one_sandbox_for_each_loopback_setting(self):
+        with tempfile.TemporaryDirectory() as work:
+            from corpus import upstream_smoke as smoke
+
+            ctx = {"work": Path(work), "boxes": {False: us.make_sandbox([work], [work])}}
+            for loopback in (True, True, False):
+                smoke.confined(ctx, ["./prog"], {}, loopback)
+            self.assertEqual(sorted(ctx["boxes"]), [False, True])
+            self.assertTrue(ctx["boxes"][True].loopback)
+
     def test_confine_keeps_a_step_environment_override(self):
         with tempfile.TemporaryDirectory() as scratch:
             box = us.make_sandbox([scratch], [scratch])
@@ -46,11 +64,11 @@ class WrapTests(unittest.TestCase):
         import upstream_smoke as smoke
 
         with tempfile.TemporaryDirectory() as work:
-            ctx = {"work": Path(work), "box": us.make_sandbox([work], [work])}
+            ctx = {"work": Path(work), "boxes": {False: us.make_sandbox([work], [work])}}
             argv, _ = smoke.confined(ctx, ["./prog"], {})
             self.assertEqual(argv[-1], "./prog")
             self.assertNotEqual(argv, ["./prog"])
-            self.assertEqual(smoke.confined({"work": Path(work), "box": None}, ["./prog"], {"A": "1"}), (["./prog"], {"A": "1"}))
+            self.assertEqual(smoke.confined({"work": Path(work), "boxes": {}}, ["./prog"], {"A": "1"}), (["./prog"], {"A": "1"}))
             argv, _ = smoke.confined(ctx, ["./srv"], {}, loopback=True)
             self.assertNotEqual(argv, ["./srv"])
 
@@ -59,8 +77,8 @@ class WrapTests(unittest.TestCase):
 
     def test_reads_cover_the_jaic_build_stdlib_and_sources_only(self):
         reads = us.jaic_reads("/b/target/debug/jaic", Path("/r/stdlib"), Path("/r/corpus/upstream"), {"JAIC_NATIVE_LIBS": "/n"})
-        self.assertEqual([str(p) for p in reads][1:5], ["/r/stdlib", "/r/corpus/upstream", "/n", sys.base_prefix])
-        self.assertTrue(str(reads[0]).endswith("/b/target") or str(reads[0]).endswith("b/target"))
+        self.assertEqual([str(p) for p in reads][1:5], [str(Path("/r/stdlib")), str(Path("/r/corpus/upstream")), str(Path("/n")), sys.base_prefix])
+        self.assertEqual(reads[0].parts[-2:], ("b", "target"))
 
     def test_reads_include_the_llvm_install_jaic_takes_its_tools_from(self):
         with tempfile.TemporaryDirectory() as prefix, tempfile.TemporaryDirectory() as other:

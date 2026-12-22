@@ -8,14 +8,15 @@ runs in a second sandbox without the compiler's install, so it cannot read the c
 the same sandbox, so its small start-up cost is shared equally.
 
 macOS uses `sandbox-exec` (Seatbelt), Linux `bwrap` (bubblewrap), Windows an AppContainer
-(`winsandbox.py`: no capabilities, so no network, with `icacls` grants on the paths given). Elsewhere, or
+(`winsandbox.py`: no network capability, with `icacls` grants on the paths given). Elsewhere, or
 with `--no-sandbox`, commands run as they are.
 
-A Windows sandbox cannot be a command prefix: the AppContainer is a property of the process being
-created. `wrap` returns the command as a `SandboxedCommand` (a list that remembers its sandbox), and
-`measure.run_measured` creates it inside the container. Code that hands a wrapped command to some other
-launcher would run it unsandboxed, so `sandbox_for` and the commands built on `run_measured` are the
-supported paths on Windows.
+An AppContainer is a property of the process being created, not a program to run, so on Windows the
+prefix is `contain.py`, which creates the command inside the container with the caller's streams,
+environment and folder, and exits with its status. Killing it kills the command. `wrap` therefore
+works with any launcher on every platform. It returns a `SandboxedCommand` on Windows, which also
+keeps the command itself: `measure.run_measured` creates that directly, so what it measures is the
+command and not the launcher.
 """
 from __future__ import annotations
 
@@ -41,11 +42,18 @@ MACOS_SYSTEM_READS = [
 LINUX_SYSTEM_READS = ['/usr', '/bin', '/sbin', '/lib', '/lib64', '/etc']
 
 
+LAUNCHER = Path(__file__).with_name('contain.py')
+
+
 class SandboxedCommand(list):
-    """A command line that must run in `sandbox` (Windows; elsewhere the sandbox is part of the line)."""
+    """The line that runs `command` in the AppContainer of `sandbox` (Windows). It holds both, for a
+    caller that creates the process itself: `command` in `sandbox.security()`."""
 
     def __init__(self, command, sandbox: 'Sandbox'):
-        super().__init__(command)
+        container = sandbox.made_container()
+        super().__init__([sys.executable, '-I', str(LAUNCHER), container.name, ','.join(container.capabilities),
+                          *command])
+        self.command = list(command)
         self.sandbox = sandbox
 
 
@@ -56,7 +64,8 @@ class Sandbox:
     # A server under test and its client share the loopback interface: on macOS only loopback
     # traffic is allowed; Linux shares the host network namespace, since the client runs outside.
     loopback: bool = False
-    container: object = field(default=None, repr=False, compare=False)
+    # Not an init field, so `dataclasses.replace` makes a sandbox with a container of its own.
+    container: object = field(default=None, init=False, repr=False, compare=False)
 
     def wrap(self, command: list[str]) -> list[str]:
         if sys.platform == 'win32':
@@ -104,13 +113,17 @@ class Sandbox:
             arguments += ['--bind', str(path), str(path)]
         return arguments
 
-    def container_sid(self):
-        """The AppContainer SID pointer for this sandbox (Windows). The container and its folder grants
-        are made on first use and removed by `close()`."""
+    def made_container(self):
+        """The AppContainer of this sandbox (Windows). It and its folder grants are made on first use
+        and removed by `close()`."""
         if self.container is None:
             from bench.winsandbox import AppContainer
             self.container = AppContainer(self.reads, self.writes, self.loopback)
-        return self.container.sid_pointer
+        return self.container
+
+    def security(self):
+        """What `winjob` creates a process in the container with."""
+        return self.made_container().security
 
     def close(self) -> None:
         """Remove what the sandbox set up outside the process (the Windows container and its grants)."""
@@ -164,6 +177,10 @@ def _credential(name: str) -> bool:
     return name in ('GITHUB_TOKEN', 'GH_TOKEN') or name.startswith(('ACTIONS_RUNTIME_', 'ACTIONS_ID_TOKEN_'))
 
 
+def without_credentials(env) -> dict[str, str]:
+    return {name: value for name, value in env.items() if not _credential(name)}
+
+
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 def environment(scratch: Path) -> dict[str, str]:
     """The environment for sandboxed runs: the caller's without its credentials, with temporary files, jaic's cache (the
@@ -174,7 +191,7 @@ def environment(scratch: Path) -> dict[str, str]:
     cache = scratch / 'cache'
     tmp.mkdir(parents=True, exist_ok=True)
     cache.mkdir(parents=True, exist_ok=True)
-    env = {name: value for name, value in os.environ.items() if not _credential(name)}
+    env = without_credentials(os.environ)
     env.update(TMPDIR=str(tmp), JAIC_CACHE_DIR=str(cache), XDG_CACHE_HOME=str(cache))
     if sys.platform == 'win32':
         from bench.winsandbox import developer_prompt

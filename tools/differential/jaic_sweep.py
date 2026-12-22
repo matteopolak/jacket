@@ -583,6 +583,8 @@ def in_scratch_copy(case, c):
 def release_case(cid, box):
     """Deletes what case `cid` wrote: its scratch copy of the project and the sandbox folder `box` of its commands."""
     root = WORKDIRS.pop(cid, None)
+    if box:
+        box[0].close()
     for folder in (root, box[1] if box else None):
         if folder is not None:
             shutil.rmtree(folder, ignore_errors=True)
@@ -600,6 +602,8 @@ def run_setup(c, jaic):
         if box:
             command, env = usb.confine(box[0], box[1], command, env)
         subprocess.run(command, cwd=cwd, env=env, capture_output=True, stdin=subprocess.DEVNULL)
+        if box:
+            box[0].close()
 
 
 def main():

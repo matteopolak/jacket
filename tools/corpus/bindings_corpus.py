@@ -385,13 +385,17 @@ def run_sandboxed(command: list[str], scratch: Path, reads: list[Path], sandboxe
     working directory is not readable inside the sandbox, and nothing here should depend on it.
     `stdout_to` sends standard output to a file instead of memory (`stdout` is then empty)."""
     env = None
-    if sandboxed:
-        box = usb.make_sandbox(reads=reads, writes=[scratch])
+    box = usb.make_sandbox(reads=reads, writes=[scratch]) if sandboxed else None
+    if box:
         command, env = usb.confine(box, scratch, command, None)
-    if stdout_to is None:
-        return subprocess.run(command, capture_output=True, text=True, env=env, timeout=600, cwd=scratch, encoding="utf-8")
-    with open(stdout_to, "w", encoding="utf-8") as sink:
-        return subprocess.run(command, stdout=sink, stderr=subprocess.PIPE, text=True, env=env, timeout=600, cwd=scratch, encoding="utf-8")
+    try:
+        if stdout_to is None:
+            return subprocess.run(command, capture_output=True, text=True, env=env, timeout=600, cwd=scratch, encoding="utf-8")
+        with open(stdout_to, "w", encoding="utf-8") as sink:
+            return subprocess.run(command, stdout=sink, stderr=subprocess.PIPE, text=True, env=env, timeout=600, cwd=scratch, encoding="utf-8")
+    finally:
+        if box:
+            box.close()
 
 
 def run_cell(manifest: dict, lib: dict, triple: str, generator: Path, clang: str, sandboxed: bool) -> dict:
@@ -410,7 +414,8 @@ def run_cell(manifest: dict, lib: dict, triple: str, generator: Path, clang: str
     # A prelude header is force-included before each listed header (FreeRTOS.h before task.h).
     prelude = [flag for header in lib.get("prelude", []) for flag in ("-include", str(tree / header))]
     extra = [*manifest["triples"][triple].get("clang", []), *plan["clang"], *prelude]
-    reads = [ROOT / manifest["libc"], ROOT / manifest["config"], tree, STDLIB, CACHE]
+    # Clang takes `stdint.h` and the like from its own install.
+    reads = [ROOT / manifest["libc"], ROOT / manifest["config"], tree, STDLIB, CACHE, Path(clang).resolve().parent.parent]
     total = Comparison()
     with tempfile.TemporaryDirectory(prefix=f"bindings-{lib['id']}-{triple}-") as scratch_name:
         scratch = Path(scratch_name)

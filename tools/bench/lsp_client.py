@@ -188,7 +188,7 @@ class Client:
             self.peak_bytes = 0
             if sandbox:
                 # A server in the bench sandbox starts inside its AppContainer, in the job.
-                self.process = winjob.Piped(list(command), cwd, env, self.stderr, sandbox.container_sid())
+                self.process = winjob.Piped(command.command, cwd, env, self.stderr, sandbox.security())
                 self.job = self.process.job
             else:
                 self.process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE,

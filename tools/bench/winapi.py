@@ -37,6 +37,7 @@ PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 PROCESS_QUERY_INFORMATION = 0x400
 PROCESS_VM_READ = 0x10
 HRESULT_ALREADY_EXISTS = 0x800700B7
+SE_GROUP_ENABLED = 0x4
 
 
 class FILETIME(ctypes.Structure):
@@ -211,6 +212,7 @@ def api() -> SimpleNamespace:
         LocalFree=bind(k32, 'LocalFree', P, P),
         FreeSid=bind(advapi, 'FreeSid', P, P),
         ConvertSidToStringSidW=bind(advapi, 'ConvertSidToStringSidW', wintypes.BOOL, P, ctypes.POINTER(wintypes.LPWSTR)),
+        ConvertStringSidToSidW=bind(advapi, 'ConvertStringSidToSidW', wintypes.BOOL, wintypes.LPCWSTR, ctypes.POINTER(P)),
         CreateAppContainerProfile=bind(userenv, 'CreateAppContainerProfile', ctypes.c_long, wintypes.LPCWSTR,
                                        wintypes.LPCWSTR, wintypes.LPCWSTR, P, D, ctypes.POINTER(P)),
         DeriveAppContainerSidFromAppContainerName=bind(userenv, 'DeriveAppContainerSidFromAppContainerName',
@@ -323,6 +325,20 @@ def power_source() -> str:
     if not api().GetSystemPowerStatus(ctypes.byref(status)):
         return 'unknown'
     return power_source_from_line_status(status.ACLineStatus)
+
+
+def security_capabilities(container_sid, capabilities: list[str]) -> SECURITY_CAPABILITIES:
+    """What makes a new process an AppContainer: the container's SID pointer and the capability SIDs
+    (as strings) it holds."""
+    entries = (SID_AND_ATTRIBUTES * len(capabilities))()
+    for entry, text in zip(entries, capabilities):
+        sid = ctypes.c_void_p()
+        if not api().ConvertStringSidToSidW(text, ctypes.byref(sid)):
+            raise_last_error('ConvertStringSidToSidW')
+        entry.Sid, entry.Attributes = sid, SE_GROUP_ENABLED
+    result = SECURITY_CAPABILITIES(container_sid, ctypes.cast(entries, ctypes.c_void_p), len(entries), 0)
+    result.entries = entries  # the structure points into this array
+    return result
 
 
 def sid_string(sid) -> str:

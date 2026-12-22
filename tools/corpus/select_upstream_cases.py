@@ -28,8 +28,8 @@ def pending(case: dict) -> bool:
 
 
 def select(cases: list[dict], platform: str) -> list[dict]:
-    """Enabled, reviewed cases restricted to (among others) `platform`. The jobs that use this run
-    unconfined (Windows has no sandbox), so a case awaiting review is never selected."""
+    """Enabled, reviewed cases restricted to (among others) `platform`. A runner whose
+    sandbox does not work runs them unconfined, so a case awaiting review is never selected."""
     return [c for c in cases if "disabled" not in c and not pending(c) and platform in c.get("only", [])]
 
 
