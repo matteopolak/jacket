@@ -323,7 +323,12 @@ def clipboard(output):
         static_consumer_retention="Required even for a type-only X11 import; the Jai consumer declares private link_always dependencies.",
         inputs={
             str(p.relative_to(ROOT)): sha256_file(p)
-            for p in [source / "clipboard.h", source / "data.h", source / "data.c", source / "x11.c"]
+            for p in [
+                source / "clipboard.h",
+                source / "data.h",
+                source / "data.c",
+                source / "x11.c",
+            ]
         },
         archive_sha256=sha256_file(archive),
         shared_sha256=sha256_file(shared),
