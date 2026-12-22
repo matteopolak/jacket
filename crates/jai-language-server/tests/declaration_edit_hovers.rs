@@ -169,3 +169,91 @@ fn a_type_called_outside_any_body_is_colored_as_a_type_right_after_it_is_typed()
     );
     assert!(edited.contains(&"4:Type".to_string()), "{edited:?}");
 }
+
+/// A declaration that only names another's procedure or struct (`#procedure_of_call`,
+/// `type_of`) is replaced without taking the other's facts with it.
+#[test]
+fn replacing_a_declaration_that_names_another_keeps_what_the_other_declared() {
+    let cases = [
+        (
+            "procedure-of-call",
+            "V :: struct { x: float; }\n\
+             scale :: (a: V, s: float) -> V { return a; }\n\
+             times :: #procedure_of_call scale(V.{}, 1.0);\n\
+             main :: () {}\n",
+            "a: V",
+        ),
+        (
+            "operator-of-call",
+            "V :: struct { x: float; }\n\
+             scale :: (a: V, s: float) -> V { return a; }\n\
+             operator* :: #procedure_of_call scale(V.{}, 1.0);\n\
+             main :: () {}\n",
+            "a: V",
+        ),
+        (
+            "polymorph-body",
+            "V :: struct { x: float; }\n\
+             Range :: struct($T: Type) { min: T; max: T; }\n\
+             make :: (max: $T) -> Range(T) { return Range(T).{}; }\n\
+             Rect :: Range(V);\n\
+             main :: () { r := make(V.{}); }\n",
+            "max: $T",
+        ),
+        (
+            "type-of-member",
+            "Inner :: struct { a: s64; }\n\
+             Outer :: struct { first: Inner; }\n\
+             Probe :: type_of((Outer.{}).first);\n\
+             main :: () {}\n",
+            "a: s64",
+        ),
+    ];
+
+    for (name, text, hovered) in cases {
+        let dir = project(name, &[("main.jai", text)]);
+        let (mut s, uri, _) = open_file(&dir, "main.jai");
+        let at = position(text, text.find(hovered).unwrap());
+        let fresh = format!("{:?}", s.hover(&uri, at).unwrap());
+        let compiled = s.compile_counts().0;
+
+        replace(&mut s, &uri, 2, &text.replace(".{}", ".{ missing = 0 }"));
+        let _ = s.hover(&uri, at).unwrap();
+
+        replace(&mut s, &uri, 3, &text.replace(".{}", ".{ }"));
+
+        let at = position(text, text.find(hovered).unwrap());
+
+        assert_eq!(format!("{:?}", s.hover(&uri, at).unwrap()), fresh, "{name}");
+        assert_eq!(s.compile_counts().0, compiled, "{name}: replaced in place");
+    }
+}
+
+/// Two overloads of a polymorphic procedure, each instantiated by a `#procedure_of_call`:
+/// editing one makes the names again, and the other keeps what its instance told.
+#[test]
+fn editing_one_polymorphic_overload_keeps_what_the_other_instances_told() {
+    let text = "V :: struct { x: float; }\n\
+                Range :: struct($T: Type) { min: T; max: T; }\n\
+                make :: (first: $T) -> Range(T) { return Range(T).{ max = first }; }\n\
+                make :: (second: $T, third: T) -> Range(T) { return Range(T).{ second, third }; }\n\
+                one :: #procedure_of_call make(V.{});\n\
+                two :: #procedure_of_call make(V.{}, V.{});\n\
+                make :: (x: float, y: float) -> Range(V) { return .{}; }\n\
+                main :: () { a := make(V.{}); b := make(V.{}, V.{}); }\n";
+    let dir = project("poly-overloads", &[("main.jai", text)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let at = position(text, text.find("first").unwrap());
+    let fresh = format!("{:?}", s.hover(&uri, at).unwrap());
+    let compiled = s.compile_counts().0;
+
+    replace(
+        &mut s,
+        &uri,
+        2,
+        &text.replace("second, third }", "second,  third }"),
+    );
+
+    assert_eq!(format!("{:?}", s.hover(&uri, at).unwrap()), fresh);
+    assert_eq!(s.compile_counts().0, compiled, "replaced in place");
+}
