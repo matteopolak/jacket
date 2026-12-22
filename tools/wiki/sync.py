@@ -140,6 +140,7 @@ TOOL_GROUPS: list[tuple[str, list[Guide]]] = [
             guide("docs/targets/README.md", "Targets"),
             guide("docs/targets/windows.md", "Windows"),
             guide("docs/targets/android.md", "Android"),
+            guide("docs/targets/steam-deck.md", "Steam Deck"),
             guide("docs/targets/wasm-target.md", "WebAssembly"),
             guide("docs/targets/embedded.md", "Embedded"),
             guide("docs/targets/toolchain-discovery.md", "Toolchain discovery"),

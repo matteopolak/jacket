@@ -58,6 +58,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Tools and editors
 
+- A guide to building games for the Steam Deck, checked in a stand-in for the device.
 - `jaifmt` puts a list with a trailing comma on one line per item, and joins one without it. (#114, @sstadick)
 - The docs site and the wiki have a Specification section: language rules by topic, with keyword, directive and operator indexes.
 - Every docs page shows its place as a breadcrumb above its title.

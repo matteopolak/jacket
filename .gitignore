@@ -38,5 +38,8 @@ node_modules/
 /tools/ci/test-times.json
 /tools/ci/test-times-windows.json
 
+# Programs `tools/deck/run.py` builds
+/tools/deck/probe/target/
+
 # Android sample builds
 /examples/*/target/

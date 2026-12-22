@@ -215,6 +215,14 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `report.py` | Line and function coverage for `jaic -coverage` programs. | tools |
 | `rust_cold.py` | Summarize a Rust lcov file (`cargo llvm-cov report --lcov`) as the coldest code, for choosing what to test next. | CI, tools |
 
+## `deck/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `patch_gamescope.py` | Lets gamescope's headless backend run on a software Vulkan driver, which has no DRM node: no DRM | - |
+| `run.py` | Builds the engine and UI examples with `jacket build` and runs them in a stand-in for the Steam | CI |
+| `window.py` | Run inside the device container: finds the game's window and acts on it as gamescope or a person | tools |
+
 ## `dev/`
 
 | Script | What it does | Called by |

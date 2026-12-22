@@ -20,6 +20,7 @@ on:
       - protobuf conformance
       - rust coverage
       - sanitizers
+      - Steam Deck
       - upstream corpus
       - websocket interop
     types: [completed]
