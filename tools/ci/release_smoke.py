@@ -294,6 +294,8 @@ def backend(bin_dir: Path) -> None:
         print("backend: opened by a build only: ok")
 
 
+C_HEADER = "int add(int a, int b);\n"
+C_SOURCE = '#include "add.h"\n#if defined(_WIN32)\n__declspec(dllexport)\n#endif\nint add(int a, int b) { return a + b; }\n'
 # Issue 26's program: a C++ class, no language option.
 CPP_HEADER = "#if defined(_WIN32)\n#define DEMO_EXPORT __declspec(dllexport)\n#else\n#define DEMO_EXPORT\n#endif\nclass Demo {\npublic:\n    DEMO_EXPORT int add(int a, int b);\n};\n"
 CPP_SOURCE = '#include "add.h"\nint Demo::add(int a, int b) { return a + b; }\n'
