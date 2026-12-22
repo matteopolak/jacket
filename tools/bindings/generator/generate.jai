@@ -119,6 +119,7 @@ Module :: struct {
     rename_functions: [][2] string;
     // Records written as a type the preamble brings in, as {C name, type}: `.["ImVec2", "Vector2"]` leaves the record out
     // and writes `ImVec2 :: Vector2;`. The type must have the record's layout.
+    // A type of the same name only leaves the record out, for one the preamble imports under its own name.
     record_aliases: [][2] string;
     // A variadic function with a printf format is bound as `<name>_CFormat`, and `<name>` takes a Jai format string and
     // its arguments (`Bindings_Generator`'s `generate_printf_wrappers`).
@@ -935,6 +936,19 @@ MODULES :: Module.[
         library = "libandroid",
         preamble = "#import \"POSIX\";\n#import \"Math\";\nlib_glue :: #library,system \"android_native_app_glue\"; @native(external)\nlibandroid :: #library,system \"android\"; @native(external)\nlibcamera2ndk :: #library,system \"camera2ndk\"; @native(external)\nliblog :: #library,system \"log\"; @native(external)\nlibmediandk :: #library,system \"mediandk\"; @native(external)",
     },
+    // The calls of `Socket` on Android that Bionic added after the lowest API level the other declarations are read for.
+    .{
+        name = "Android_Netdb",
+        host_sdk = true,
+        defines = .["_GNU_SOURCE"],
+        headers = .["@sdk/usr/include/netdb.h", "@sdk/usr/include/ifaddrs.h", "@sdk/usr/include/net/if.h", "@sdk/usr/include/sys/select.h", "@sdk/usr/include/netinet/in.h"],
+        only = .["endhostent", "endnetent", "endprotoent", "freeifaddrs", "gethostbyaddr_r", "gethostbyname2_r", "getifaddrs", "getnetent", "getprotoent", "if_freenameindex", "if_nameindex", "pselect64", "sethostent", "setnetent", "setprotoent", "in6addr_any", "in6addr_loopback"],
+        // The record of `if_nameindex` is POSIX's; only the function of that name is written.
+        record_aliases = .[.["if_nameindex", "if_nameindex"]],
+        rename_functions = .[.["if_nameindex", "if_nameindex_"]],
+        library = "libc",
+        preamble = "#import \"internal/bindings/posix/types\";\n#import \"internal/bindings/posix/signals\";\n#import \"internal/bindings/posix/sockets\";\n#import \"internal/bindings/posix/poll\";\n#import \"internal/bindings/posix/time\";\nlibc :: #library,system \"c\"; @native(external)",
+    },
     .{
         name = "Android_AAudio",
         host_sdk = true,
@@ -1578,7 +1592,7 @@ main :: () {
     append(*header_builder, "\n\n#scope_export\n\n");
     if module.exported append(*header_builder, module.exported);
     if module.exported append(*header_builder, "\n\n");
-    for module.record_aliases print_to_builder(*header_builder, "% :: %;\n", it[0], it[1]);
+    for module.record_aliases if it[0] != it[1] print_to_builder(*header_builder, "% :: %;\n", it[0], it[1]);
     if module.record_aliases.count append(*header_builder, "\n");
 
     options.header = builder_to_string(*header_builder);

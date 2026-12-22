@@ -120,6 +120,7 @@ MODULES = {
     'Android_AAudio': ['android_ndk'],
     'Android_EGL': ['android_ndk'],
     'Android_GLES': ['android_ndk'],
+    'Android_Netdb': ['android_ndk'],
     'Vulkan': ['vulkan_headers', 'debian_sysroot'],
     'Windows': ['mingw_w64', 'win32metadata'],
     'GL': ['libglvnd', 'opengl_registry', 'egl_registry'],
@@ -293,7 +294,11 @@ ANDROID_CPUS = {
 
 # Android modules read from the NDK sysroot, and the folder of the stdlib each one is written to. The 64-bit
 # CPUs agree on every layout these headers use, so one CPU's headers stand for both.
-ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL', 'Android_GLES': 'Android/GLES'}
+ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL', 'Android_GLES': 'Android/GLES',
+                   'Android_Netdb': 'internal/bindings/android-netdb'}
+
+# The API level a module is read for where it is not the lowest one.
+ANDROID_LEVELS = {'Android_Netdb': 28}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
 HOST_SDK = {'macOS', 'POSIX_macos', 'POSIX_ios', 'Metal', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols', 'IOS_Symbols', 'Os_Log'}
@@ -1111,6 +1116,8 @@ def main():
                 source = MANIFEST.pin('android_ndk')
                 triple, multiarch = ANDROID_CPUS['arm64']
                 root = ndk_sysroot(source, 'arm64', multiarch)
+                if module in ANDROID_LEVELS:
+                    triple = f'{multiarch}{ANDROID_LEVELS[module]}'
                 outputs = [('declarations.jai', 'Operating_System_Tag.LINUX',
                             [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}'])]
                 sysroots['declarations.jai'] = root

@@ -8,7 +8,8 @@ Posix_Api_Poll :: #import "internal/bindings/posix/poll";
 Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";
 Posix_Api_Types :: #import "internal/bindings/posix/types";
 
-libc :: #library,system "c"; @native(external)
+// What Bionic added after API level 21: a program that calls one needs that level.
+Netdb_Api :: #import "internal/bindings/android-netdb";
 #scope_export
 
 addrinfo :: Posix_Api_Sockets.addrinfo;
@@ -89,17 +90,17 @@ bindresvport :: Posix_Api_Sockets.bindresvport;
 
 connect :: Posix_Api_Sockets.connect;
 
-endhostent :: () -> void #foreign libc;
+endhostent :: Netdb_Api.endhostent;
 
-endnetent :: () -> void #foreign libc;
+endnetent :: Netdb_Api.endnetent;
 
-endprotoent :: () -> void #foreign libc;
+endprotoent :: Netdb_Api.endprotoent;
 
 endservent :: Posix_Api_Sockets.endservent;
 
 freeaddrinfo :: Posix_Api_Sockets.freeaddrinfo;
 
-freeifaddrs :: (__ptr: *ifaddrs) -> void #foreign libc;
+freeifaddrs :: Netdb_Api.freeifaddrs;
 
 gai_strerror :: Posix_Api_Sockets.gai_strerror;
 
@@ -107,19 +108,19 @@ getaddrinfo :: Posix_Api_Sockets.getaddrinfo;
 
 gethostbyaddr :: Posix_Api_Sockets.gethostbyaddr;
 
-gethostbyaddr_r :: (__addr: *void, __length: socklen_t, __type: s32, __ret: *hostent, __buf: *u8, __buf_size: u64, __result: **hostent, __h_errno_ptr: *s32) -> s32 #foreign libc;
+gethostbyaddr_r :: Netdb_Api.gethostbyaddr_r;
 
 gethostbyname :: Posix_Api_Sockets.gethostbyname;
 
 gethostbyname2 :: Posix_Api_Sockets.gethostbyname2;
 
-gethostbyname2_r :: (__name: *u8, __af: s32, __ret: *hostent, __buf: *u8, __buf_size: u64, __result: **hostent, __h_errno_ptr: *s32) -> s32 #foreign libc;
+gethostbyname2_r :: Netdb_Api.gethostbyname2_r;
 
 gethostbyname_r :: Posix_Api_Sockets.gethostbyname_r;
 
 gethostent :: Posix_Api_Sockets.gethostent;
 
-getifaddrs :: (__list_ptr: **ifaddrs) -> s32 #foreign libc;
+getifaddrs :: Netdb_Api.getifaddrs;
 
 getnameinfo :: Posix_Api_Sockets.getnameinfo;
 
@@ -127,7 +128,7 @@ getnetbyaddr :: Posix_Api_Sockets.getnetbyaddr;
 
 getnetbyname :: Posix_Api_Sockets.getnetbyname;
 
-getnetent :: () -> *netent #foreign libc;
+getnetent :: Netdb_Api.getnetent;
 
 getpeername :: Posix_Api_Sockets.getpeername;
 
@@ -135,7 +136,7 @@ getprotobyname :: Posix_Api_Sockets.getprotobyname;
 
 getprotobynumber :: Posix_Api_Sockets.getprotobynumber;
 
-getprotoent :: () -> *protoent #foreign libc;
+getprotoent :: Netdb_Api.getprotoent;
 
 getservbyname :: Posix_Api_Sockets.getservbyname;
 
@@ -155,17 +156,16 @@ htonl :: Posix_Api_Types.htonl;
 
 htons :: Posix_Api_Types.htons;
 
-if_freenameindex :: (__ptr: *if_nameindex) -> void #foreign libc;
+if_freenameindex :: Netdb_Api.if_freenameindex;
 
 if_indextoname :: Posix_Api_Sockets.if_indextoname;
 
-if_nameindex_ :: () -> *if_nameindex #foreign libc "if_nameindex";
+if_nameindex_ :: Netdb_Api.if_nameindex_;
 
 if_nametoindex :: Posix_Api_Sockets.if_nametoindex;
 
-in6addr_any: in6_addr #elsewhere libc;
-
-in6addr_loopback: in6_addr #elsewhere libc;
+// The C library's own address variables, as the generated declarations name them.
+using,only(in6addr_any, in6addr_loopback) Netdb_Api;
 
 inet_addr :: Posix_Api_Sockets.inet_addr;
 
@@ -197,7 +197,7 @@ ntohs :: Posix_Api_Types.ntohs;
 
 pselect :: Posix_Api_Poll.pselect;
 
-pselect64 :: (__max_fd_plus_one: s32, __read_fds: *fd_set, __write_fds: *fd_set, __exception_fds: *fd_set, __timeout: *timespec, __mask: *sigset64_t) -> s32 #foreign libc;
+pselect64 :: Netdb_Api.pselect64;
 
 recv :: Posix_Api_Sockets.recv;
 
@@ -217,11 +217,11 @@ sendmsg :: Posix_Api_Sockets.sendmsg;
 
 sendto :: Posix_Api_Sockets.sendto;
 
-sethostent :: (__stay_open: s32) -> void #foreign libc;
+sethostent :: Netdb_Api.sethostent;
 
-setnetent :: (__stay_open: s32) -> void #foreign libc;
+setnetent :: Netdb_Api.setnetent;
 
-setprotoent :: (__stay_open: s32) -> void #foreign libc;
+setprotoent :: Netdb_Api.setprotoent;
 
 setservent :: Posix_Api_Sockets.setservent;
 
@@ -231,9 +231,11 @@ shutdown :: Posix_Api_Sockets.shutdown;
 
 socket :: Posix_Api_Sockets.socket;
 
-// The POSIX declaration takes the two descriptors as a `*s32`; this one takes the array a program holds, as
-// `Socket.socketpair` does on the other systems.
-socketpair :: (__af: s32, __type: SOCK, __protocol: IPPROTO, __fds: *[2] s32) -> s32 #foreign libc;
+// Takes the array the two descriptors are written into, as `Socket.socketpair` does on the other systems: the NDK header
+// declares `int *`.
+socketpair :: inline (__af: s32, __type: SOCK, __protocol: IPPROTO, __fds: *[2] s32) -> s32 #c_call {
+    return Posix_Api_Sockets.socketpair(__af, __type, __protocol, __fds.data);
+}
 
 __kernel_sockaddr_storage :: sockaddr_storage;
 
