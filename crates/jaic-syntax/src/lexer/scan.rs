@@ -159,23 +159,20 @@ pub(super) fn is_no_break_space(src: &[u8], at: usize) -> bool {
 
 /// Where the name that reaches `at` ends: at the first byte that cannot continue one, or at a
 /// no-break space.
-#[inline]
+#[inline(always)]
 pub(super) fn word_end(src: &[u8], mut at: usize) -> usize {
-    loop {
-        let rest = &src[at..];
-
-        at += rest
-            .iter()
-            .position(|&c| !IDENT_RUN[c as usize])
-            .unwrap_or(rest.len());
-
-        // `µ` and the rest of U+0080 to U+00BF start with that byte too.
-        if src.get(at) != Some(&0xc2) || is_no_break_space(src, at) {
-            return at;
+    while let Some(&c) = src.get(at) {
+        if IDENT_RUN[c as usize] {
+            at += 1;
+        } else if c == 0xc2 && !is_no_break_space(src, at) {
+            // `µ` and the rest of U+0080 to U+00BF start with that byte too.
+            at += 2;
+        } else {
+            break;
         }
-
-        at += 2;
     }
+
+    at
 }
 
 /// Whether a name can start at `at`.
@@ -480,7 +477,7 @@ impl<'a> Lexer<'a> {
             let sym = self.ident_with_separators(local);
 
             self.push(Tok::Ident(sym), start);
-        } else if c.is_ascii_digit() || self.at_leading_dot_float() {
+        } else if c.is_ascii_digit() || c == b'.' && self.at_leading_dot_float() {
             let tok = self.number(start)?;
 
             self.push(tok, start);
@@ -614,10 +611,9 @@ impl<'a> Lexer<'a> {
         Ok(false)
     }
 
-    /// `.5` is a float literal unless the dot continues an expression (`x.5`, `1..5`).
+    /// At a `.`: `.5` is a float literal unless the dot continues an expression (`x.5`, `1..5`).
     fn at_leading_dot_float(&self) -> bool {
-        // Nearly every call is at a token that is not a dot; decide that before looking back.
-        if self.peek(0) != b'.' || !self.peek(1).is_ascii_digit() {
+        if !self.peek(1).is_ascii_digit() {
             return false;
         }
 

@@ -708,7 +708,11 @@ impl<'a> Parser<'a> {
         let hoisted = self.hoisted.len();
 
         if let Some(stmt) = self.parse_stmt_recovering(open)? {
-            <Stmt as lists::Listed>::stack(&mut self.lists).extend(self.hoisted.drain(hoisted..));
+            if self.hoisted.len() > hoisted {
+                <Stmt as lists::Listed>::stack(&mut self.lists)
+                    .extend(self.hoisted.drain(hoisted..));
+            }
+
             self.item(stmt);
         }
 

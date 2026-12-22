@@ -50,9 +50,9 @@ impl Parser<'_> {
     ) -> PResult<Vec<T>> {
         let start = T::stack(&mut self.lists).len();
         let collected = collect(self);
-        let items = T::stack(&mut self.lists).drain(start..);
+        let items = T::stack(&mut self.lists).split_off(start);
 
-        collected.map(|()| items.collect())
+        collected.map(|()| items)
     }
 
     /// Add `item` to the list of its kind being collected.
