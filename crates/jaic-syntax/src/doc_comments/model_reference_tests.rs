@@ -90,3 +90,30 @@ fn a_name_that_is_a_procedure_on_one_system_and_a_type_on_another_keeps_both() {
     assert!(handle.refs.iter().any(|r| r.path == "mount"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn links_in_the_docs_a_re_export_inherits_may_name_what_its_target_declares() {
+    let dir = library(
+        "reexported",
+        &[
+            (
+                "std/Facade/module.jai",
+                "Api :: #import \"internal/api\";\nHop :: Api.Hop;\n",
+            ),
+            (
+                "std/internal/api/module.jai",
+                "Level :: 41;\n// An option at [Level]; see [Gone_one].\nHop :: 1;\n",
+            ),
+        ],
+    );
+    let stdlib = dir.join("std");
+    let model = module(&stdlib.join("Facade"), &stdlib);
+    let json = to_json(&model, &|_| None);
+    let tail = json.split("\"unresolved\":").nth(1).unwrap();
+
+    assert!(
+        tail.contains("[Gone_one]") && !tail.contains("[Level]"),
+        "{tail}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

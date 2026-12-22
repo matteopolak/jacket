@@ -323,6 +323,9 @@ pub(super) struct Item {
     /// The file and line of the comment `docs` were taken from, when an alias forwards the docs
     /// of the declaration it names.
     pub docs_at: Option<(PathBuf, usize)>,
+    /// The names that links in docs taken from an aliased declaration see where they were
+    /// written. The aliasing library need not have a page for them.
+    pub inherited_names: BTreeSet<String>,
     pub overloads: Vec<Overload>,
     pub members: Vec<Member>,
     /// What a constant is set to, as written.
@@ -1082,6 +1085,7 @@ pub(super) fn module_expanding(
                         .iter()
                         .map(|(d, _)| target.os(d.names[0].span.start))
                         .fold(0, |acc, mask| acc | mask);
+                    let inherits_docs = own_docs.is_none();
                     let mut found = Item {
                         name: name.name.as_str().to_owned(),
                         kind,
@@ -1161,6 +1165,11 @@ pub(super) fn module_expanding(
                     } else {
                         target.os(tdecl.names[0].span.start) & alias_limit
                     };
+
+                    if tfile != file {
+                        found.inherited_names =
+                            reader.inherited_names(&tfile, &found, inherits_docs);
+                    }
 
                     found.defined_on = os_names(own_limit);
                     found.platforms = os_names(if kind == "procedure" {
@@ -1253,6 +1262,8 @@ fn add(out: &mut Module, names: &mut Vec<String>, mut item: Item) {
         let have = &mut out.items[i];
 
         have.platforms = os_names(os_mask(&have.platforms) | os_mask(&item.platforms));
+        have.inherited_names
+            .extend(item.inherited_names.iter().cloned());
 
         if (have.kind != "procedure" || item.kind != "procedure")
             && (&have.file, have.line) != (&item.file, item.line)

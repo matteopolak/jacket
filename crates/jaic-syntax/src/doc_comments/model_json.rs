@@ -1,4 +1,7 @@
 //! The documentation model as JSON.
+use std::borrow::Cow;
+use std::collections::BTreeSet;
+
 use super::{Item, Module, Param, Path, docs, refs_json, refs_named};
 
 /// `field` as a JSON string literal.
@@ -173,6 +176,33 @@ fn item_json(
     )
 }
 
+/// `doc` with each link to one of `names` that `resolve` has no page for written as code.
+fn as_code<'a>(
+    doc: &'a str,
+    resolve: &dyn Fn(&[String]) -> Option<String>,
+    names: &BTreeSet<String>,
+) -> Cow<'a, str> {
+    let mut out = Cow::Borrowed(doc);
+
+    if names.is_empty() {
+        return out;
+    }
+
+    // From the end, so the earlier ranges stay where they are.
+    for link in docs::links(doc).into_iter().rev() {
+        let inherited = link.names.first().is_some_and(|n| names.contains(n));
+
+        if inherited && !link.defined && !link.targeted && resolve(&link.names).is_none() {
+            out.to_mut().replace_range(
+                link.whole.0..link.whole.1,
+                &format!("`{}`", link.names.join(".")),
+            );
+        }
+    }
+
+    out
+}
+
 /// The model as JSON. `resolve` gives a URL for a link's names, as for [`docs::markdown`]; docs
 /// come out as Markdown with the links it knows rewritten.
 pub(crate) fn to_json(model: &Module, resolve: &dyn Fn(&[String]) -> Option<String>) -> String {
@@ -202,7 +232,13 @@ pub(crate) fn to_json(model: &Module, resolve: &dyn Fn(&[String]) -> Option<Stri
     let items: Vec<String> = model
         .items
         .iter()
-        .map(|item| item_json(item, !item.private, &md_at))
+        .map(|item| {
+            item_json(item, !item.private, &|doc, file, line, listed| {
+                let doc = as_code(doc, resolve, &item.inherited_names);
+
+                md_at(&doc, file, line, listed)
+            })
+        })
         .collect();
 
     format!(
