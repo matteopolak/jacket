@@ -297,7 +297,9 @@ def analyze(text: str) -> Layout:
             scoped = True
             segment += 1
         movable = item.kind in ("decl", "import")
-        if chunks and lo <= chunks[-1].hi and chunks[-1].segment == segment:
+        # An `else` on its own line is still of the `#if` above it: nothing goes between them.
+        orphan_else = text[item.start:item.start + 4] == "else" and not text[item.start + 4:item.start + 5].isidentifier()
+        if chunks and (lo <= chunks[-1].hi or orphan_else) and chunks[-1].segment == segment:
             prev = chunks[-1]
             prev.hi = max(prev.hi, hi)
             prev.movable &= movable
