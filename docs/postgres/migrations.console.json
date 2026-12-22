@@ -1,0 +1,10 @@
+{
+  "blocks": [
+    [
+      {
+        "command": "jacket run migrate.jai",
+        "output": "\u001b[1m❯ library\u001b[0m  \u001b[2mx86_64-unknown-linux-gnu · jaic 0.47.0\u001b[0m\n  \u001b[2mfront end             \u001b[0m   225 ms  \u001b[2m 53%\u001b[0m\n  \u001b[2mcompile-time code     \u001b[0m    20 ms  \u001b[2m  5%\u001b[0m\n  \u001b[2mprepare output        \u001b[0m    21 ms  \u001b[2m  5%\u001b[0m\n  \u001b[2mcodegen               \u001b[0m    97 ms  \u001b[2m 23%\u001b[0m  cranelift 0.134.4 \u001b[2m·\u001b[0m 4 threads\n  \u001b[2mlink                  \u001b[0m    37 ms  \u001b[2m  9%\u001b[0m  lld 23.1.8 via cc 13.3.0\n  \u001b[2munaccounted           \u001b[0m    26 ms  \u001b[2m  6%\u001b[0m\n  \u001b[2moutput                \u001b[0m target/out/host/debug/migrate\n\u001b[32m✓\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.43 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/debug/migrate\napplied 2 migrations\n0001_library APPLIED\n0002_sample_books APPLIED"
+      }
+    ]
+  ]
+}
