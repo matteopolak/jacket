@@ -103,10 +103,12 @@ insert_many :: (db: $D, values: [] $T, $call := #caller_code) -> [] T, Pg_Error 
 // A select whose columns come from the loop that reads it: only the fields of `T` the body reads,
 // plus the primary key, are fetched; the other fields of `it` stay zero. A json document read only
 // for some top-level fields comes back with just those keys, and `it.author.email` (a to-one
-// relation) is fetched in the same statement, making `it` an `Orm_Item` that `using`s a `T`. When `it` is used whole
-// (passed to a procedure, stored, `*it`), every column is fetched. The query runs when the loop
-// starts, and a failure lands in `error` (which is cleared first). Strings in `it` read from the
-// result, which is freed when the loop ends: copy what you keep.
+// relation) is fetched in the same statement, making `it` an `Orm_Item` that `using`s a `T`. Every
+// column is fetched when `it` is used whole (passed to a procedure, stored, `*it`), and when the
+// body calls a macro or has an `#insert`, which can read what the loop cannot see. A loop that
+// names its variable (`for user: Pg.each(...)`) works the same under that name. The query runs
+// when the loop starts, and a failure lands in `error` (which is cleared first). Strings in `it`
+// read from the result, which is freed when the loop ends: copy what you keep.
 //
 // - db: a connection or pool.
 // - T: the table struct.
@@ -2207,6 +2209,8 @@ orm_relation_target_name :: (T: Type, name: string) -> string {
 // that leaves nothing to prune or join.
 orm_read_columns :: (T: Type, body: Code) -> string {
     _, nodes := compiler_get_nodes(body);
+    // `it`, or the name the loop gave it: an `it` in the body is then another loop's.
+    variable := jaic_loop_variable(body);
 
     // A chain `it.a.b.c` is nested `.` operators; the outermost one is not the left side of another.
     inner: [..] *Code_Node;
@@ -2233,10 +2237,10 @@ orm_read_columns :: (T: Type, body: Code) -> string {
     related.allocator = temp;
 
     for nodes {
-        if is_ident(it, "it") uses += 1;
+        if is_ident(it, variable) uses += 1;
         if array_find(inner, it) continue;
 
-        path := orm_it_path(it);
+        path := orm_it_path(it, variable);
         if !path.count continue;
 
         chains += 1;
@@ -2285,6 +2289,13 @@ orm_read_columns :: (T: Type, body: Code) -> string {
 
     whole := uses > chains;
 
+    // Inserted code and macros can read anything through `it`, and what they read is not among
+    // the body's nodes.
+    for nodes {
+        if it.kind == .DIRECTIVE_INSERT whole = true;
+        if it.kind == .PROCEDURE_CALL && (cast(*Code_Procedure_Call) it).macro_expansion_block whole = true;
+    }
+
     builder: String_Builder;
     builder.allocator = temp;
     count := 0;
@@ -2317,8 +2328,12 @@ orm_read_columns :: (T: Type, body: Code) -> string {
     return builder_to_string(*builder);
 }
 
-// `["a", "b", "c"]` for `it.a.b.c`; empty when `node` is not such a chain.
-orm_it_path :: (node: *Code_Node) -> [] string {
+// What the `for` whose body is `body` calls `it`: `user` in `for user: Pg.each(...)`.
+jaic_loop_variable :: (body: Code) -> string #compiler;
+
+// `["a", "b", "c"]` for `it.a.b.c`, where `it` is named `variable`; empty when `node` is not
+// such a chain.
+orm_it_path :: (node: *Code_Node, variable: string) -> [] string {
     names: [..] string;
     names.allocator = temp;
 
@@ -2330,7 +2345,7 @@ orm_it_path :: (node: *Code_Node) -> [] string {
         node = binary.left;
     }
 
-    if !is_ident(node, "it") return .[];
+    if !is_ident(node, variable) return .[];
 
     return names;
 }

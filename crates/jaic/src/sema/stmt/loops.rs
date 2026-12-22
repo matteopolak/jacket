@@ -1223,6 +1223,12 @@ impl Compiler {
             })),
             loop_scope,
         );
+
+        self.ct
+            .interp
+            .loop_variables
+            .insert(code.0 as usize, it_name);
+
         let flags_value = (for_.by_pointer as i128) | ((for_.reverse as i128) << 1);
         // A program without the bootstrap prelude has no `For_Flags`; its loop macros that
         // take the flags take a plain byte.

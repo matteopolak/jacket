@@ -213,10 +213,10 @@ pub(crate) fn call(
         AddDataSegment, AddFile, AddGlobalData, AddLibraryDirectory, AddString, AddStringToModule,
         BasePath, BeginIntercept, BuildSettingsApplied, CommandLine, CreateWorkspace,
         CurrentWorkspace, CustomLinkComplete, DestroyWorkspace, DeveloperDebug, EndIntercept,
-        GetCode, GetNodes, GetOptions, GetType, MakeLive, MemoryBreakpoint, ModifyProcedure, Name,
-        ProvideImport, ReadBuildSettings, RemapImport, Report, RootType, RuntimeInfo, SetOptions,
-        SetOptionsDuringCompile, SetTypeInfoFlags, SetWorkspaceStatus, StructLocation, TypeTable,
-        Version, WaitForMessage,
+        GetCode, GetNodes, GetOptions, GetType, LoopVariable, MakeLive, MemoryBreakpoint,
+        ModifyProcedure, Name, ProvideImport, ReadBuildSettings, RemapImport, Report, RootType,
+        RuntimeInfo, SetOptions, SetOptionsDuringCompile, SetTypeInfoFlags, SetWorkspaceStatus,
+        StructLocation, TypeTable, Version, WaitForMessage,
     };
 
     match binding.operation {
@@ -239,6 +239,17 @@ pub(crate) fn call(
             Ok(Rets::default())
         }
         GetType => Ok(Rets::one(cx.arg(0))),
+        LoopVariable => {
+            // Any other code has no name of its own for `it`.
+            let name = interp
+                .loop_variables
+                .get(&(cx.arg(0) as usize))
+                .map_or("it", |name| name.as_str())
+                .to_string();
+
+            put_string(interp, cx.result(0)?.0, name.as_bytes())?;
+            Ok(Rets::default())
+        }
         GetOptions | SetOptions | SetOptionsDuringCompile => super::options::call(&cx, interp),
         AddFile => {
             let path = cx.location_path(interp, 2, cx.string(interp, 0)?)?;

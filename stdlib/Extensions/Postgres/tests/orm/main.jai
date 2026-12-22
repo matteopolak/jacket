@@ -406,6 +406,57 @@ test_each :: (db: *Pg.Connection) {
 
     check(error.kind == .NONE && emails.count == 2 && emails[0] == "a@example.com", Pg.error_text(error));
 
+    // A loop variable with a name of its own prunes by that name, and `it` in the body is then
+    // somebody else's, here an outer loop's.
+    Outer :: struct {
+        first: string;
+    }
+
+    outers := Outer.[.{ "x" }];
+    seen: [..] string;
+    seen.allocator = temp;
+
+    for outers {
+        for user: Pg.each(db, User, *error, order_by = #code it.id) {
+            check(it.first == "x", "the outer loop's it");
+            array_add(*seen, copy_string(user.email,, temp));
+        }
+    }
+
+    check(error.kind == .NONE && seen.count == 2 && seen[0] == "a@example.com", tprint("a named loop inside a loop: %", seen));
+
+    // Relations work through the name too.
+    named := 0;
+
+    for post: Pg.each(db, Post, *error, order_by = #code it.id) {
+        if post.author.email == "a@example.com" && post.title.count > 0 named += 1;
+    }
+
+    check(error.kind == .NONE && named == 2, tprint("a named loop variable: % posts", named));
+
+    // Code inserted into the body may read any column.
+    inserted := 0;
+    snippet :: #code if it.email != "" inserted += 1;
+
+    for Pg.each(db, User, *error, order_by = #code it.id) {
+        #insert,scope() snippet;
+    }
+
+    check(error.kind == .NONE && inserted == 2, tprint("an inserted snippet: % emails", inserted));
+
+    // So may a macro the body calls, through a backtick.
+    mailed := 0;
+
+    count_mail :: (count: *s64) #expand {
+        if `it.email != "" count.* += 1;
+    }
+
+    for Pg.each(db, User, *error, order_by = #code it.id) {
+        count_mail(*mailed);
+    }
+
+    check(error.kind == .NONE && mailed == 2, tprint("a macro reading the row: % emails", mailed));
+
     // `it` used whole fetches everything.
     users: [..] User;
     users.allocator = temp;

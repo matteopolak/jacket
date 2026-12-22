@@ -429,6 +429,9 @@ pub struct Interp {
     workspaces_ref: Option<crate::shared::WeakShared<crate::build::Workspaces>>,
     /// Bodies of the compiler's `Code` values, by `CodeId`.
     pub codes: Vec<std::sync::Arc<crate::ast::CodeBody>>,
+    /// For the body of a `for` over a `for_expansion`, by `CodeId`: what the loop calls `it`.
+    /// The expansion cannot see the renaming otherwise (`jaic_loop_variable`).
+    pub loop_variables: HashMap<usize, crate::intern::Sym>,
     /// Codes made by compile-time code (`compiler_get_code`). The compiler adopts them lazily.
     pub made_codes: Vec<MadeCode>,
     /// Data globals made by `register_data_global` that the compiler has not yet bound to a global
@@ -729,6 +732,7 @@ impl Interp {
             struct_locations: crate::fxhash::HashMap::default(),
             workspaces_ref: None,
             codes: Vec::new(),
+            loop_variables: HashMap::default(),
             made_codes: Vec::new(),
             pending_data_globals: Vec::new(),
             data_segment_tags: HashMap::default(),

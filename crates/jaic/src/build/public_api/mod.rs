@@ -54,6 +54,7 @@ pub enum Operation by name {
     DeveloperDebug = "developer_debug",
     ReadBuildSettings = "jaic_build_settings",
     BuildSettingsApplied = "jaic_build_settings_applied",
+    LoopVariable = "jaic_loop_variable",
 }
 }
 
@@ -69,6 +70,7 @@ impl Operation {
                 | Self::GetType
                 | Self::GetNodes
                 | Self::GetCode
+                | Self::LoopVariable
                 | Self::RootType
                 | Self::TypeTable
                 | Self::RuntimeInfo
