@@ -34,7 +34,7 @@ Discovery and cross-order comparisons live in `tools/lsp/project_graph.py`. The 
 
 ## Requirements
 
-macOS (`sandbox-exec`) or Linux (`bwrap`), Python, `jaic`, `jai-language-server`'s `ide_coverage` example, and the repository's `tools/bench` sandbox. `--upstream` uses the reviewed entrypoint selection from the LSP comparison.
+The `tools/bench` sandbox (`sandbox-exec`, `bwrap` or an AppContainer), Python, `jaic` and `jai-language-server`'s `ide_coverage` example. `--upstream` uses the reviewed entrypoint selection from the LSP comparison.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ import sys
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from corpus import upstream_sandbox
-from toolkit.repo import ROOT, cargo_target_dir
+from toolkit.repo import ROOT, cargo_binary
 
 
 def confinement(reads, writes, policy=upstream_sandbox.policy):
@@ -269,7 +269,7 @@ def main():
     parser.add_argument(
         "--audit",
         type=Path,
-        default=cargo_target_dir() / "release/examples/ide_coverage",
+        default=cargo_binary("examples/ide_coverage", "release"),
     )
     parser.add_argument(
         "--seeds",
@@ -279,8 +279,6 @@ def main():
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    if os.name == "nt":
-        parser.error("this driver requires macOS sandbox-exec or Linux bwrap")
     if args.timeout <= 0 or args.check_timeout <= 0:
         parser.error("timeouts must be positive")
     if args.upstream and args.entry:

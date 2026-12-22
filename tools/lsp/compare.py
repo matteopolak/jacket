@@ -272,7 +272,7 @@ from pathlib import Path
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from corpus import upstream_manifest, upstream_sandbox
-from toolkit.repo import ROOT, cargo_target_dir, jaifmt_path
+from toolkit.repo import ROOT, cargo_binary, cargo_target_dir, jaifmt_path
 
 SETS = ("stdlib", "compiler", "examples", "upstream", "jaigen")
 KNOWN = ROOT / "tools/lsp/compare-known.json"
@@ -436,8 +436,8 @@ def key(path: str, finding: dict) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--sets", default="stdlib,compiler,examples,jaigen", help=f"comma list of {', '.join(SETS)}")
-    ap.add_argument("--jaic", type=Path, default=cargo_target_dir() / "release/jaic")
-    ap.add_argument("--example", type=Path, default=cargo_target_dir() / "release/examples/lsp_compare")
+    ap.add_argument("--jaic", type=Path, default=cargo_binary("jaic", "release"))
+    ap.add_argument("--example", type=Path, default=cargo_binary("examples/lsp_compare", "release"))
     ap.add_argument("--jaifmt", type=Path, default=jaifmt_path())
     ap.add_argument("--jaigen", type=int, default=20, help="jaigen programs (seeds 0..N)")
     ap.add_argument("--shard", default="1/1", help="I/N: every Nth file from the I-th")
