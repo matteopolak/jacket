@@ -11,4 +11,4 @@ main :: () {
 }
 
 // test.mode: "check-fail"
-// test.diagnostic_contains: ":3:5: error[too-many-return-values]: too many return values"
+// test.diagnostic_contains: "error[too-many-return-values]: too many return values"

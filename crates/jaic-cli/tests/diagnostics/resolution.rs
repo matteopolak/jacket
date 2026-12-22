@@ -255,6 +255,24 @@ fn modify_without_polymorph_variables_is_reported_at_the_block() {
     }
 }
 
+/// An error in the body of a procedure `#modify` calls is at its statement, and the call that
+/// needed the body is a note.
+#[test]
+fn an_error_in_a_body_modify_calls_stays_at_its_statement() {
+    let dir = TempDir::new("modify-calls-a-wrong-body");
+    let source = "never :: (T: Type) -> bool {\n    return false, \"no\";\n}\nf :: (x: $T) #modify never(T) {\n}\nmain :: () {\n    f(1);\n}\n";
+    let output = jaic_on(&dir, "m.jai", source, "-check", &[]);
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_in_order(
+        &stderr(&output),
+        &[
+            "m.jai:2:5: error[too-many-return-values]: too many return values",
+            "m.jai:7:5: note: in call to `f`",
+        ],
+    );
+}
+
 /// The help line for importing the `Extensions` folder itself: every module in `stdlib/Extensions`
 /// (a folder with a `module.jai`, or a `.jai` file) by its path, sorted.
 fn extension_modules_hint() -> String {
