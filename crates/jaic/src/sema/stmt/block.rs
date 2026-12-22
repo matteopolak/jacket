@@ -515,6 +515,24 @@ impl Compiler {
 
                 self.check_if(f, scope, cond, &then_branch, else_branch.as_ref())
             }
+            // An assignment written as a statement and inserted as code (`#insert #code x = 1;`).
+            S::Expr(ast::Expr {
+                kind:
+                    E::Assign {
+                        op,
+                        target,
+                        value,
+                    },
+                parens: None,
+                ..
+            }) => {
+                let (target, value) = (
+                    std::slice::from_ref(&**target),
+                    std::slice::from_ref(&**value),
+                );
+
+                self.check_assign(f, scope, *op, target, value, span)
+            }
             S::Expr(e) => {
                 self.pr.last_call_must = None;
                 self.check_expr(f, scope, e, None)?;

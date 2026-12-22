@@ -649,43 +649,6 @@ impl Compiler {
         Ok((inner, target))
     }
 
-    /// An assignment used as a value (`end = p += 1;`, `-(a = b)`): the inner assignment runs
-    /// first and the result is the target's new value. The target is evaluated once.
-    pub(in crate::sema) fn check_assign_value(
-        &mut self,
-        f: &mut FnCtx,
-        scope: ScopeId,
-        (op, target, value): (ast::AssignOp, &ast::Expr, &ast::Expr),
-        span: Span,
-    ) -> Result<Operand> {
-        let result = if self.is_plain_variable_target(scope, target) {
-            let (target, value) = (std::slice::from_ref(target), std::slice::from_ref(value));
-
-            self.check_assign(f, scope, op, target, value, span)?;
-            self.check_expr(f, scope, &target[0], None)?
-        } else {
-            let place = self.check_target(f, scope, target)?.without_callable();
-            let Operand::Place {
-                ty,
-                addr,
-            } = place
-            else {
-                return Err(self.not_assignable(scope, target, &place));
-            };
-            let (inner, hidden) = self.hidden_target(f, scope, target, (ty, addr), span)?;
-            let one = std::slice::from_ref(&hidden);
-
-            self.check_assign(f, inner, op, one, std::slice::from_ref(value), span)?;
-            self.check_expr(f, inner, &hidden, None)?
-        };
-        let (ty, val) = self.rvalue(f, result, span)?;
-
-        Ok(Operand::Value {
-            ty,
-            val,
-        })
-    }
-
     /// `target = value`.
     fn check_single_assign(
         &mut self,

@@ -23,29 +23,18 @@ pair :: () -> int, int {
 }
 
 main :: () {
-    // Statement form: an assignment is also a value; chains group to the right and the target is read once.
-    chain_a, chain_b := 0, 0;
+    // Statement form: an assignment that `#code` holds runs where it is inserted.
+    inserted := 0;
 
-    chain_a = chain_b = 5;
-    assert(chain_a == 5 && chain_b == 5);
-    negated := 0;
-    inner := 4;
-
-    negated = -(inner = 6);
-    assert(inner == 6 && negated == -6);
-    shifted := 1;
-    shifted_copy := (shifted <<= 2);
-
-    assert(shifted == 4 && shifted_copy == 4);
+    #insert #code inserted = 3;
+    #insert #code inserted += 1;
+    assert(inserted == 4);
     cells: [4] int;
-    step := 0;
-    cells[(step += 1)] = 9;
-    assert(step == 1 && cells[1] == 9);
+
     next_calls = 0;
-    cells[next_index()] += 5;
-    assert(next_calls == 1 && cells[1] == 14);
-    cells[next_index()] = cells[next_index()] = 2;
-    assert(next_calls == 3 && cells[2] == 2 && cells[3] == 2);
+    cells[next_index()] = 9;
+    cells[next_index() - 1] += 5;
+    assert(next_calls == 2 && cells[1] == 14);
 
     // Assignment operators: `:=` declares, `=` assigns and `+=` increments.
     fill_weight_total := 10;

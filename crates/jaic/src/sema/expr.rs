@@ -9,7 +9,7 @@ use super::binary::Binary;
 use super::cast_shift::starts_with_shift;
 use super::code_export::Recorded;
 use super::lower::{FnCtx, Operand, Origin};
-use super::{Arc, Compiler, Result, ScopeId, Sym, TypeId, Value, ast, err, ir};
+use super::{Arc, Compiler, Result, ScopeId, Sym, TypeId, Value, ast, err, err_help, ir};
 use crate::ast::{BinOp, ExprKind as E};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
@@ -222,10 +222,13 @@ impl Compiler {
             | E::Uninit
             | E::Context => self.check_literal_expr(f, scope, expr, expected),
             E::Assign {
-                op,
-                target,
-                value,
-            } => self.check_assign_value(f, scope, (*op, target, value), expr.span),
+                ..
+            } => err_help(
+                Code::AssignNoValue,
+                expr.span,
+                "an assignment has no value",
+                "assign on a line of its own, then use the variable",
+            ),
             E::Binary(..)
             | E::Unary(..)
             | E::Call {

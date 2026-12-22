@@ -6,7 +6,7 @@ Comparison, equality and assignment operators.
 
 ### Statement form
 
-Jai accepts `:=` as an assignment form. An assignment does not return a value. The `=` operator is accepted only at statement level and cannot appear inside an expression, so the compiler rejects the chained assignment below.[1][2][3]
+Jai accepts `:=` as an assignment form. An assignment does not return a value. The `=` operator is accepted only at statement level and cannot appear inside an expression, so the compiler rejects the chained assignment below.[1][2][3] An assignment that a `#code` holds runs where it is inserted as a statement.
 
 ```jai
 d[dp + 55] = d[dp + 41] = -t04;
