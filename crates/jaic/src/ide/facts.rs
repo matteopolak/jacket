@@ -237,6 +237,9 @@ pub struct IdeFacts {
     /// each run of dead code (body, run) how many of those found it dead.
     pub(crate) body_evals: Contributions<Span, u32>,
     pub(crate) dead_runs: Contributions<(Span, Span), u32>,
+    /// The procedures that never return, as `Compiler::ide_note_never_returns` last found them,
+    /// in the order of their numbers.
+    pub(crate) never_returns: Vec<ProcId>,
     /// Lint mode (`jailint`): also record the facts below.
     pub lint: bool,
     /// Successful per-instantiation semantic CFGs; absent unless lint recording is on.

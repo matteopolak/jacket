@@ -247,10 +247,12 @@ impl Compiler {
         before.sort();
         before.dedup();
 
-        let reaches_beyond = self
+        let mut reaches_beyond = self
             .ed
             .facts()
             .is_some_and(|facts| uses_now(facts) != before);
+
+        reaches_beyond |= self.ide_note_never_returns();
         let Some(ide) = self.ed.facts_mut() else {
             return Ok(Replaced::default());
         };

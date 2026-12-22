@@ -31,6 +31,7 @@
 //! | `Callees(proc)` | `ide_call_target_at`, for a call in a body no check ran or in a procedure's header (a `#modify` block, a default argument) | what resolving the callees the editor asked about recorded. A declaration they looked up that changes takes it back, and they are asked about again |
 //! | `Probe(proc)` | asking whether a procedure's parameters take code | the answer, kept for the first asker (`IdeFacts::note_probe`) |
 //! | `Audit` | `ide_check_all` | what the audit reaches outside any other frame |
+//! | `Exits` | `ide_note_never_returns`, after `ide_check_all` and after each edit | the dead code after a call to a procedure that never returns, which depends on every body |
 //!
 //! An instance of a polymorphic struct is keyed by its arguments. When a declaration that is a type argument goes or is made again (`Cli` in `Help(Cli)`), `ide_forget_instances_made_for` takes the instances made for it out of the tables, and the edit retracts `Owner::Layout` of each, so what laying them out recorded is not kept for a type nothing asks about.
 //!

@@ -561,6 +561,8 @@ impl Compiler {
         let dropped = self.ide_drop_unused(&dropped_uses);
 
         out.taken_back.extend(dropped);
+        // A caller takes every declaration edit to reach beyond the declarations.
+        let _ = self.ide_note_never_returns();
 
         Ok(out)
     }

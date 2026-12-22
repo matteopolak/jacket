@@ -37,6 +37,9 @@ pub enum Owner {
     Sketch(ProcId),
     /// The audit that checks what the program does not reach (`ide_check_all`).
     Audit,
+    /// The dead code after a call that never returns, which is worked out from every body and
+    /// so again after each edit (`Compiler::ide_note_never_returns`).
+    Exits,
     /// The calls of a procedure whose body no check has run, which the editor asked about (to
     /// colour their callees): what resolving the callees recorded. A declaration they looked up
     /// that changes takes it back; they are asked about again when something needs them.

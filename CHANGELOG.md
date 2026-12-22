@@ -210,6 +210,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - Linting or editing for macOS on Linux checks programs whose compile-time code reads files.
 - Code after a `switch` whose last case ends in `#through` is no longer faded as unreachable.
 - `jaifmt` writes a named return inside a list as `-> a: int`, not `-> a : int`.
+- The language server no longer leaves code faded after a call once the callee can return.
 - `jacket test --os android` runs the test of `Extensions/Android_App`.
 - A doc example that imports its module under a name no longer gets a second, default import.
 - `jailsp` no longer reports an ambiguous overload on a call with an argument of unknown type.

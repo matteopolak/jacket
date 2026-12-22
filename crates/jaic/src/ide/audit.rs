@@ -341,7 +341,7 @@ impl Compiler {
             errors.append(&mut ide.take_errors());
         }
 
-        self.ide_note_never_returns();
+        let _ = self.ide_note_never_returns();
         errors
     }
 
