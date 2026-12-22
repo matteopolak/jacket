@@ -53,6 +53,37 @@ pub(crate) fn uses_compiler_helpers(target: Option<BuildTarget>, host: BuildTarg
     target.is_none_or(|t| t == host || (t.is_apple() && host.is_apple()))
 }
 
+/// Adds a library's arguments unless the same files are passed already: modules spell one
+/// library's path in different ways (`lib`, `../folder/lib`), and each spelling would be another
+/// input of the linker.
+fn add_group(seen: &mut Vec<Vec<LinkArg>>, args: Vec<LinkArg>) {
+    let identity = |group: &[LinkArg]| -> Vec<LinkArg> {
+        let real = |path: &String| {
+            jaic::paths::canonicalize(path)
+                .map_or_else(|_| path.clone(), |real| real.display().to_string())
+        };
+
+        group
+            .iter()
+            .map(|arg| match arg {
+                LinkArg::File(path) => LinkArg::File(real(path)),
+                LinkArg::Rpath(path) => LinkArg::Rpath(real(path)),
+                other => other.clone(),
+            })
+            .collect()
+    };
+
+    if args.is_empty() {
+        return;
+    }
+
+    let new = identity(&args);
+
+    if !seen.iter().any(|group| identity(group) == new) {
+        seen.push(args);
+    }
+}
+
 /// `library_args`, kept in the link when nothing references the library: with `--as-needed`
 /// (Ubuntu's default) the linker drops a shared library no symbol needs, and a
 /// `#library,link_always` one exists for its constructor.
@@ -164,9 +195,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
             frameworks.as_deref(),
         )?;
 
-        if !args.is_empty() && !seen.contains(&args) {
-            seen.push(args);
-        }
+        add_group(&mut seen, args);
     }
 
     // LLVM lowers float rounding (`llvm.trunc`, `floor`, `ceil`, `round`, from `#asm` and
@@ -530,9 +559,7 @@ pub fn link_inputs(
             frameworks.as_deref(),
         )?;
 
-        if !args.is_empty() && !seen.contains(&args) {
-            seen.push(args);
-        }
+        add_group(&mut seen, args);
     }
 
     order_link_groups(&mut seen);
@@ -763,5 +790,46 @@ mod coverage_runtime_tests {
         expected.sort_unstable();
         assert_eq!(tests, expected);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The crash runtime is declared by three modules, each with its own relative path.
+    #[test]
+    fn one_library_spelled_two_ways_is_passed_once() {
+        let root = std::env::temp_dir().join(format!("jaic-link-once-{}", std::process::id()));
+        let dir = root.join("native");
+
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("thing.lib"), "").unwrap();
+        std::fs::write(dir.join("libthing.a"), "").unwrap();
+
+        let library = |name: &str, base: &Path| Library {
+            name: name.into(),
+            system: false,
+            link_always: false,
+            no_dll: false,
+            base_dir: base.display().to_string(),
+        };
+        let libraries = [
+            library("native/thing", &root),
+            library("../native/thing", &dir),
+        ];
+        let inputs = link_inputs(&libraries, None, &[]).unwrap();
+
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(
+            inputs
+                .user_libraries
+                .iter()
+                .filter(|arg| arg.contains("thing."))
+                .count(),
+            1,
+            "{:?}",
+            inputs.user_libraries
+        );
     }
 }
