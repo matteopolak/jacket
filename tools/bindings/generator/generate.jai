@@ -608,6 +608,24 @@ MODULES :: Module.[
         preamble = "libharfbuzz :: #library,system \"harfbuzz\";",
     },
     .{
+        name = "DirectSound",
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["mmsystem.h", "mmreg.h", "dsound.h", "ksmedia.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include", "mingw_w64/mingw-w64-headers/crt", "mingw"],
+        forced_includes = .["windows.h"],
+        cplusplus = true,
+        com_interfaces = true,
+        only = .["IDirectSound8", "IDirectSoundBuffer8", "DSBUFFERDESC", "DSBCAPS", "WAVEFORMATEXTENSIBLE", "DSBCAPS_PRIMARYBUFFER", "DSBCAPS_CTRLVOLUME", "DSBCAPS_GLOBALFOCUS", "DSBCAPS_GETCURRENTPOSITION2", "DSBPLAY_LOOPING", "DSSPEAKER_HEADPHONE", "DSSPEAKER_MONO", "DSSPEAKER_QUAD", "DSSPEAKER_STEREO", "DSSPEAKER_SURROUND", "DSSPEAKER_5POINT1", "DSSPEAKER_5POINT1_BACK", "DSSPEAKER_5POINT1_SURROUND", "DSSPEAKER_7POINT1", "DSSPEAKER_7POINT1_SURROUND", "DSSPEAKER_7POINT1_WIDE", "KSAUDIO_SPEAKER_STEREO", "KSAUDIO_SPEAKER_5POINT1_SURROUND", "KSAUDIO_SPEAKER_7POINT1_SURROUND", "WAVE_FORMAT_EXTENSIBLE", "SPEAKER_FRONT_LEFT", "SPEAKER_FRONT_RIGHT", "SPEAKER_FRONT_CENTER", "SPEAKER_LOW_FREQUENCY", "SPEAKER_BACK_LEFT", "SPEAKER_BACK_RIGHT", "SPEAKER_FRONT_LEFT_OF_CENTER", "SPEAKER_FRONT_RIGHT_OF_CENTER", "SPEAKER_BACK_CENTER", "SPEAKER_SIDE_LEFT", "SPEAKER_SIDE_RIGHT",
+            // What the two interfaces and the three records name.
+            "_DSBCAPS", "_DSBUFFERDESC", "_DSCAPS", "DSCAPS", "_DSEFFECTDESC", "DSEFFECTDESC", "IDirectSound", "IDirectSoundBuffer",
+            "LPCDSBUFFERDESC", "LPDSBCAPS", "LPDSCAPS", "LPDSEFFECTDESC", "LPDIRECTSOUND", "LPDIRECTSOUNDBUFFER", "LPLPDIRECTSOUNDBUFFER"],
+        record_aliases = .[.["tWAVEFORMATEX", "WAVEFORMATEX"]],
+        omit_bitfield_helpers = true,
+        library = "dsound",
+        // The wave format is `Wav_File`'s record, which callers already hold.
+        preamble = "#import \"internal/bindings/windows-api/com\";\nWav :: #import \"Wav_File\";\nWAVEFORMATEX :: Wav.Waveformatex;\nLPWAVEFORMATEX :: *WAVEFORMATEX;\nLPCWAVEFORMATEX :: *WAVEFORMATEX;\nLPDWORD :: *s32;\nLPLONG :: *s32;\nLPVOID :: *void;\nLPCGUID :: *GUID;",
+    },
+    .{
         name = "dxgi",
         folder = "mingw_w64/mingw-w64-headers/include",
         headers = .["dxgicommon.h", "dxgiformat.h", "dxgitype.h", "dxgi.h", "dxgi1_2.h", "dxgi1_3.h", "dxgi1_4.h", "dxgi1_5.h", "dxgi1_6.h"],

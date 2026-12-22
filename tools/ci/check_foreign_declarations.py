@@ -79,7 +79,6 @@ ALLOWED_MIRRORS: dict[str, str] = {
     "File_Watcher/windows.jai": WIN32,
     "Process/windows-native.jai": WIN32,
     "Runtime_Support_Crash_Handler/windows-crash-types.jai": WIN32 + " (the stack walking records of dbghelp.h)",
-    "Sound_Player/windows-abi.jai": "DirectSound: dsound.h is not read by any module yet",
     "System/windows.jai": WIN32,
     "Wav_File/wav.jai": "the WAVE format tags of mmreg.h, which the reader needs on every system",
     "Window_Creation/win32-create.jai": WIN32,

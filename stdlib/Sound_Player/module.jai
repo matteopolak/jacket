@@ -48,7 +48,6 @@
 
 #if OS == .WINDOWS {
     #load "windows-abi.jai";
-    #load "../internal/audio/directsound-support.jai";
 }
 
 #scope_module

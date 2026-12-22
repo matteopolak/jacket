@@ -91,6 +91,7 @@ MODULES = {
     'MojoShader': ['mojoshader', 'debian_sysroot'],
     'freetype': ['freetype', 'debian_sysroot'],
     'harfbuzz': ['harfbuzz'],
+    'DirectSound': ['mingw_w64'],
     'dxgi': ['mingw_w64'],
     'd3d_common': ['mingw_w64'],
     'd3d11_shader': ['mingw_w64'],
@@ -170,7 +171,8 @@ FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimallo
            'Clipboard_X11': 'internal/bindings/clipboard-x11', 'Crash_Posix': 'internal/bindings/crash-posix',
            'Crash_Windows': 'internal/bindings/crash-windows', 'C_Runtime_Windows': 'internal/bindings/c-runtime-windows', 'Winsock': 'internal/bindings/winsock',
            'Generator_Platform': 'internal/bindings/generator-platform', 'WASI_Libc': 'internal/files/wasi-libc',
-           'WASI_Socket_Libc': 'internal/net', 'Io_Uring': 'Extensions/Io_Uring'}
+           'WASI_Socket_Libc': 'internal/net', 'Io_Uring': 'Extensions/Io_Uring',
+           'DirectSound': 'internal/bindings/directsound'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
 SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
@@ -252,6 +254,47 @@ def io_uring_enums(text):
     text, count = re.subn(r'^io_uring_op :: enum u32 \{\n.*?^\}\n', narrow, text, flags=re.M | re.S)
     if count != 1:
         sys.exit('io_uring.h: `enum io_uring_op` is gone; update io_uring_enums')
+    return text
+
+
+# The parameter names `IDirectSoundBuffer8Vtable` has always had, as {method: {header name: public name}}.
+DIRECTSOUND_BUFFER_PARAMETERS = {
+    'GetCaps': {'lpDSBufferCaps': 'caps'},
+    'GetCurrentPosition': {'lpdwCurrentPlayCursor': 'pdwCurrentPlayCursor', 'lpdwCurrentWriteCursor': 'pdwCurrentWriteCursor'},
+    'GetStatus': {'lpdwStatus': 'pdwStatus'},
+    'Lock': {'ppvAudioPtr1': 'pvAudioPtr1', 'pdwAudioBytes1': 'dwAudioBytes1', 'ppvAudioPtr2': 'pvAudioPtr2', 'pdwAudioBytes2': 'dwAudioBytes2'},
+    'Play': {'dwReserved2': 'dwPriority'},
+    'SetFormat': {'lpcfxFormat': 'format'},
+    'Unlock': {'dwAudioPtr2': 'dwAudioBytes2'},
+}
+
+
+def directsound_public_shape(text):
+    """`text` with what `Sound_Player`'s public records have always had: signed integers, the `IUnknown` member named
+    `unknown`, and `WAVEFORMATEXTENSIBLE`'s sample union reached through the record."""
+    for pattern, replacement, expected in ((r'\bu(16|32)\b(?![^\n]*\n    return this\.vtable\.(AddRef|Release))', r's\1', None), (r'\biunknown\b', 'unknown', None),
+                                           (r'^    Samples: union \{$', '    using Samples: union {', 1)):
+        text, count = re.subn(pattern, replacement, text, flags=re.M)
+        if count == 0 or expected is not None and count != expected:
+            sys.exit(f'dsound.h: `{pattern}` matched {count} times; update directsound_public_shape')
+
+    def buffer_methods(table):
+        lines = table.group(0).replace('using vtable: IUnknown_VTable;', 'using base: IUnknown_VTable;').splitlines(True)
+        for index, line in enumerate(lines):
+            method = re.match(r'    (\w+): #type \(', line)
+            if method is None:
+                continue
+            line = line.replace('(this: *IDirectSoundBuffer8', '(buffer: *IDirectSoundBuffer8')
+            for header, public in DIRECTSOUND_BUFFER_PARAMETERS.get(method[1], {}).items():
+                line, count = re.subn(rf'\b{header}:', f'{public}:', line)
+                if count != 1:
+                    sys.exit(f'dsound.h: `{method[1]}` has no parameter `{header}`; update DIRECTSOUND_BUFFER_PARAMETERS')
+            lines[index] = line
+        return ''.join(lines)
+
+    text, count = re.subn(r'^IDirectSoundBuffer8_VTable :: struct .*?^\}$', buffer_methods, text, flags=re.M | re.S)
+    if count != 1:
+        sys.exit('dsound.h: `IDirectSoundBuffer8` has no method table; update directsound_public_shape')
     return text
 
 
@@ -380,7 +423,7 @@ IOS_SDK = {'Libc_ios', 'IOS_Symbols', 'Os_Log', 'POSIX_ios'}
 IOS_SIMULATOR_SDK = {'POSIX_ios'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
-WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler', 'Crash_Windows', 'C_Runtime_Windows', 'Winsock'}
+WINDOWS_ONLY = {'DirectSound', 'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler', 'Crash_Windows', 'C_Runtime_Windows', 'Winsock'}
 
 # Modules read from wasi-libc's headers, and the file of each, without the CPU.
 WASI_MODULES = {'WASI_Libc': 'declarations', 'WASI_Socket_Libc': 'socket-wasm-libc'}
@@ -880,7 +923,7 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
         staged.mkdir(exist_ok=True)
         (staged / 'SDL_syswm.h').write_text((Path(folders[0].split('=', 1)[1]) / 'include/SDL2/SDL_syswm.h').read_text(encoding='utf-8'), encoding='utf-8')
         folders.append(f'sdl_syswm={staged}')
-    if module in ('C_Runtime_Windows', 'Winsock', 'Libc_windows', 'GL_Stdio_windows'):
+    if module in ('C_Runtime_Windows', 'Winsock', 'Libc_windows', 'GL_Stdio_windows', 'DirectSound'):
         folders.append(f'mingw={mingw_header(Path(folders[0].split("=", 1)[1]), scratch)}')
     if module == 'Windows':
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])), encoding='utf-8')
@@ -1287,6 +1330,8 @@ def main():
                 for file, content in files.items():
                     # A file imports the parts of the Windows declarations that declare what it names, not all of them.
                     content = windows_imports.narrow(content)
+                    if module == 'DirectSound':
+                        content = directsound_public_shape(content)
                     if module == 'Io_Uring':
                         content = io_uring_enums(content)
                     if module in SYSTEM_PARTS:
