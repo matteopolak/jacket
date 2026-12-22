@@ -3,6 +3,9 @@
     #import "Extensions/Font";
     #import "Extensions/Testing";
 
+    // What the module reads the environment with is its own: a program may have an `Env` too.
+    #assert !#exists(Env);
+
     // A UI made with synthetic fonts that later loads the platform's measures with the real ones.
     system_fonts_replace_the_synthetic_ones :: () {
         text: Text_System;
