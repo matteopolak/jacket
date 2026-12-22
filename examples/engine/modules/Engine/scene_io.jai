@@ -176,8 +176,9 @@ deserialize_entity :: (game: *Game, text: string, parent := NO_ENTITY) -> Entity
 
 // Duplicates an entity and everything below it: every component is copied (except transient
 // ones), `Entity` references to copied entities point at the copies, and the copy of the root
-// sits under the original's parent. Asset handles and interned strings are shared. Returns the
-// copy of `e`, or NO_ENTITY if `e` is dead.
+// sits under the original's parent. Resizable arrays in components get their own storage (from
+// the original array's allocator); pointers, slices, asset handles and interned strings are
+// shared. Returns the copy of `e`, or NO_ENTITY if `e` is dead.
 //
 // ```jai
 // world: World;
@@ -224,6 +225,7 @@ copy_entity :: (world: *World, e: Entity) -> Entity {
     for copy: copies {
         for ref: components_of(world, copy) {
             if ref.info.flags & .TRANSIENT continue;
+            own_arrays(cast(*Type_Info) ref.info.info, ref.data, world.allocator);
             remap_entities(cast(*Type_Info) ref.info.info, ref.data, list, copies);
         }
     }
@@ -310,6 +312,48 @@ remap_entities :: (info: *Type_Info, data: *u8, from: [] Entity, to: [] Entity) 
         case .VARIANT;
             remap_entities((cast(*Type_Info_Variant) info).variant_of, data, from, to);
         case; // other types hold no entities
+    }
+}
+
+// Gives every resizable array inside a value that was copied byte for byte storage of its own.
+// `fallback` is for an array that names no allocator.
+own_arrays :: (info: *Type_Info, data: *u8, fallback: Allocator) {
+    if info.type == {
+        case .STRUCT;
+            struct_info := cast(*Type_Info_Struct) info;
+            for member: struct_info.members {
+                if member.flags & .CONSTANT || member.flags & .OVERLAY || !member.type continue;
+                own_arrays(member.type, data + member.offset_in_bytes, fallback);
+            }
+        case .ARRAY;
+            array_info := cast(*Type_Info_Array) info;
+            if array_info.array_type == .VIEW return; // a slice borrows its elements
+
+            element := array_info.element_type;
+            count := array_info.array_count;
+            first := data;
+
+            if array_info.array_type != .FIXED {
+                raw := cast(*Raw_Resizable) data;
+                size := raw.count * element.runtime_size;
+                memory: *u8;
+
+                if size {
+                    if !raw.allocator.proc raw.allocator = fallback;
+                    memory = alloc(size,, raw.allocator);
+                    memcpy(memory, raw.data, size);
+                }
+
+                raw.data = memory;
+                raw.allocated = raw.count;
+                count = raw.count;
+                first = memory;
+            }
+
+            for 0..count - 1 own_arrays(element, first + it * element.runtime_size, fallback);
+        case .VARIANT;
+            own_arrays((cast(*Type_Info_Variant) info).variant_of, data, fallback);
+        case; // other types hold no arrays
     }
 }
 

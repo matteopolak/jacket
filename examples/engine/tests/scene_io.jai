@@ -602,6 +602,65 @@ builtin_components_include_the_physics_character_2d_bodies_and_animation :: (t: 
     }
 } @test
 
+Route_Leg :: struct {
+    samples: [..] s32;
+}
+
+Route :: struct {
+    stops: [..] Entity;
+    legs: [..] Route_Leg;
+    gates: [2] Route_Leg;
+}
+
+scene_copy_gives_resizable_arrays_their_own_storage :: (t: *Test) {
+    world: World;
+
+    defer free(*world);
+
+    root := spawn(*world);
+    child := spawn(*world);
+
+    set_parent(*world, child, root);
+
+    route: Route;
+
+    array_add(*route.stops, child);
+    leg: Route_Leg;
+
+    array_add(*leg.samples, 1);
+    array_add(*route.legs, leg);
+    array_add(*route.gates[1].samples, 2);
+    add(*world, root, route);
+
+    copy := copy_entity(*world, root);
+    original := get(*world, root, Route);
+    copied := get(*world, copy, Route);
+
+    // References among the copied entities follow the copy, and leave the original alone.
+    expect_equal(original.stops[0], child);
+    expect(copied.stops[0] != child);
+    expect_equal(parent_of(*world, copied.stops[0]), copy);
+
+    expect(copied.legs.data != original.legs.data);
+    copied.legs[0].samples[0] = 10;
+    copied.gates[1].samples[0] = 20;
+    array_add(*copied.legs, .{});
+
+    expect_equal(original.legs.count, 1);
+    expect_equal(original.legs[0].samples[0], 1);
+    expect_equal(original.gates[1].samples[0], 2);
+
+    free_route(original);
+    free_route(copied);
+} @test
+
+free_route :: (route: *Route) {
+    for route.legs array_free(it.samples);
+    for route.gates array_free(it.samples);
+    array_free(route.legs);
+    array_free(route.stops);
+}
+
 // Adding the copy's components can grow the table the original's are in.
 scene_copy_of_an_entity_in_a_full_table_keeps_its_values :: (t: *Test) {
     world: World;
