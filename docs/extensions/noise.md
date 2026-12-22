@@ -1,78 +1,55 @@
 # Noise
 
-`#import "Extensions/Noise"` provides seeded, deterministic noise for terrain, clouds, textures and random placement: gradient (Perlin), simplex, value and cellular noise, fractal layering, domain warping, tileable forms and a cheap integer hash. Points are `Vec2`, `Vec3` or `Vec4` from `Extensions/Linear`. The module header comment is a tutorial with a worked terrain example; this page lists what is in it and how it is tested.
+`Extensions/Noise` has seeded, deterministic noise for terrain, clouds, textures and placement: gradient (Perlin), simplex, value and cellular noise, fractal layering, domain warping, tiling forms and a cheap integer hash. Points are the `Vec2`, `Vec3` and `Vec4` of [`Linear`](linear.md). The module's header is a longer tutorial with a terrain example.
 
 ```jai
+#import "Basic";
 #import "Extensions/Linear";
 #import "Extensions/Noise";
 
-n := make_noise(2024);
-p := Vec2.{ 12.5, 40.25 } * 0.03;
-height := fbm(*n, warp(*n, p, 0.4), .{ octaves = 5 }, .SIMPLEX) * 0.5 + 0.5;   // 0 to 1
+main :: () {
+    noise := make_noise(2024);
+    p := Vec2.{ 12.5, 40.25 } * 0.03;
+
+    height := fbm(*noise, warp(*noise, p, 0.4), .{ octaves = 5 }, .SIMPLEX) * 0.5 + 0.5;
+    cell := cellular(*noise, p * 4);
+    print("% % %\n", height, cell.f1 <= cell.f2, gradient_noise(*noise, Vec2.{ 3, 7 }));
+}
 ```
 
-## The noise source
+```text
+0.368228 true 0
+```
 
-`make_noise(seed)` returns a `Noise`, the lookup tables of one seed: about 4 KB with no owned memory. Pass a pointer to every call. The same seed gives the same values on every machine, in the interpreter and in compiled code. Seed 0 is Ken Perlin's reference table for gradient noise.
+`make_noise(seed)` returns a `Noise`, the lookup tables of one seed: about 4 KB with no owned memory, passed by pointer to every call. The same seed gives the same values on every machine, interpreted or compiled, and seed 0 is Ken Perlin's reference table for gradient noise.
 
-## Kinds of noise
+## Kinds
 
 | Procedure | Dimensions | Range | Looks like |
 | --- | --- | --- | --- |
-| `gradient_noise` | 1 to 4 | [-1, 1] | soft hills; 0 at every whole-number point; slight axis grain |
-| `simplex_noise` | 1 to 4 | [-1, 1] | like gradient noise without axis grain |
-| `value_noise` | 1 to 4 | [-1, 1] | blobs between random lattice values; visibly gridded |
-| `cellular` | 2 to 4 | distances | cells; returns a `Cellular` with `f1`, `f2` and `id` |
+| `gradient_noise` | 1 to 4 | [-1, 1] | soft hills, 0 at every whole-number point, slight axis grain |
+| `simplex_noise` | 1 to 4 | [-1, 1] | the same without the axis grain |
+| `value_noise` | 1 to 4 | [-1, 1] | blobs between random lattice values, visibly gridded |
+| `cellular` | 2 to 4 | distances | cells, returned as a `Cellular` with `f1`, `f2` and `id` |
 
-`cellular(*n, p, distance, jitter)` finds the nearest and second nearest of one random feature point per cell. `f1` is the distance to the nearest point (bubbles), `f2 - f1` is zero on cell borders (cracks, scales), and `id` is a hash of the nearest cell for a stable random value per cell. `Cell_Distance` is `EUCLIDEAN`, `SQUARED`, `MANHATTAN` or `CHEBYSHEV`. `jitter` from 0 to 1 sets how far a point may stray from its cell center. `f1` and `f2` are exact for every jitter and distance: the search covers the cell and its neighbours, then wider rings of cells for as long as one could hold a closer point, skipping cells that cannot.
+Because gradient noise is 0 at every integer point, sampling it at pixel indices gives a flat image, so scale coordinates until a cell spans many samples. Points are `float32`, so beyond a few thousand cells from the origin sampling gets coarse, and coordinates past about 1e9 are clamped.
 
-## Simplex orientations
+`cellular(*noise, p, distance, jitter)` finds the nearest and second nearest of one random feature point per cell: `f1` is the distance to the nearest (bubbles), `f2 - f1` is zero on cell borders (cracks, scales) and `id` hashes the nearest cell for a stable random value per cell. `distance` is `EUCLIDEAN`, `SQUARED`, `MANHATTAN` or `CHEBYSHEV` and `jitter`, 0 to 1, how far a point may stray from its cell's center. `f1` and `f2` are exact for any of these, the search widening past the neighbouring cells while one could still hold a closer point.
 
-`simplex_noise(*n, p, orientation)` takes a `Simplex_Orientation`. `CLASSIC` is the default. The `IMPROVE_` orientations rotate the lattice so the axes you sample across look the same in every direction, and the rest of the axes are the odd one out:
+`simplex_noise(*noise, p, orientation)` can rotate the lattice so that the axes you sample across look the same in every direction, leaving the others odd: `IMPROVE_X` in 2D for stepping along x in the inner loop, `IMPROVE_XY` or `IMPROVE_XZ` in 3D for terrain seen from above (z is height or time) or with y up, and in 4D `IMPROVE_XYZ` and its `_XY` and `_XZ` forms for animated volumes (w is time) or `IMPROVE_XY_ZW` for two planes. The default is `CLASSIC`, an orientation that doesn't exist for a dimension is an error, and the transforms are those of the published OpenSimplex2 source.
 
-| Dimension | Orientations | Use |
-| --- | --- | --- |
-| 2D | `IMPROVE_X` | stepping along x in the inner loop |
-| 3D | `IMPROVE_XY`, `IMPROVE_XZ` | terrain seen from above (z is height or time), or with y up |
-| 4D | `IMPROVE_XYZ`, `IMPROVE_XYZ_XY`, `IMPROVE_XYZ_XZ`, `IMPROVE_XY_ZW` | animated 3D volumes (w is time), or two planes that both look even |
+## Fractals, warping and tiling
 
-An orientation that does not exist for the dimension is an error. The transforms are those of the published OpenSimplex2 source.
+`fbm` (range [-1, 1], rolling terrain and clouds), `ridged` ([0, 1], sharp ridges) and `turbulence` ([0, 1], billows and fire) sum octaves of `.GRADIENT`, `.SIMPLEX` or `.VALUE` noise. `Fractal` sets `octaves` (4), `lacunarity`, the frequency step between octaves (2), and `gain`, the weight step (0.5), and the sum is divided by the total weight so more octaves never widen the range. Scaling coordinates sets the size of features and adding octaves adds finer detail.
 
-## Fractals and warping
+`warp(*noise, p, strength)` moves each axis of `p` by a different `fbm` sample, at most `strength`, so sampling at the result folds and twists the pattern. `sample_noise(*noise, p, kind)` takes one octave of a kind chosen at run time.
 
-`fbm`, `ridged` and `turbulence` sum octaves of one noise `kind` (`.GRADIENT`, `.SIMPLEX` or `.VALUE`):
-
-| Procedure | Range | Use |
-| --- | --- | --- |
-| `fbm` | [-1, 1] | rolling terrain, clouds |
-| `ridged` | [0, 1] | sharp mountain ridges |
-| `turbulence` | [0, 1] | billowing clouds, fire |
-
-`Fractal` sets `octaves` (default 4), `lacunarity` (the frequency step between octaves, default 2) and `gain` (the weight step, default 0.5). The sum is divided by the total weight, so more octaves never raise the range. Frequency and octaves are separate controls: scaling coordinates changes the size of features, adding octaves adds finer detail.
-
-`warp(*n, p, strength)` moves `p` by noise: each axis by a different `fbm` sample, by at most `strength`. Sampling at the warped point folds and twists the result. `sample_noise(*n, p, kind)` samples one octave of a kind chosen at run time.
-
-## Tiling
-
-`gradient_noise_tiled`, `value_noise_tiled`, `cellular_tiled`, `simplex_noise_tiled` and `fbm_tiled`, `ridged_tiled`, `turbulence_tiled` repeat every `period` whole cells. Sample a texture over coordinates from 0 to `period` and it wraps without a seam. `simplex_noise_tiled` takes its periods in the units of the point, in 1D to 4D: it winds each axis onto a circle and samples 2D, 4D, 6D or 8D noise, so it costs more with the dimension, and its 3D and 4D values are low in contrast (typically 0.1 and 0.05). In a tiled `fbm`, every octave's period scales with its frequency, so `lacunarity` is rounded to a whole number.
+`gradient_noise_tiled`, `value_noise_tiled`, `cellular_tiled`, `simplex_noise_tiled`, `fbm_tiled`, `ridged_tiled` and `turbulence_tiled` repeat every `period` whole cells, so a texture sampled from 0 to `period` wraps without a seam, and in a tiled `fbm` each octave's period scales with its frequency, which rounds `lacunarity` to a whole number. `simplex_noise_tiled` takes periods in the point's units, in 1D to 4D, by winding each axis onto a circle and sampling 2D to 8D noise, so it costs more with dimension, and its 3D and 4D forms are the plain simplex construction in 6D and 8D rather than OpenSimplex2, low in contrast (typically 0.1 and 0.05), so scale and clamp them or use them as one octave.
 
 ## Hashing and random directions
 
-- `hash(value, seed)` and `hash(cell, seed)` (an `IVec` or `UVec`) are well-mixed 32-bit hashes. They are for generation, not security.
-- `unit_float(h)` is a number in [0, 1) and `signed_float(h)` one in [-1, 1) from a hash.
-- `random_unit_vector(Vec3, h)` is a direction on the unit circle or sphere, and `random_in_unit_ball(Vec3, h)` a point inside it.
-
-## Pitfalls
-
-- Gradient noise is 0 at every integer coordinate, so pixel indices sampled directly give a flat image. Scale coordinates so a cell spans many samples.
-- Points are `float32`. Beyond a few thousand cells from the origin the sample spacing gets coarse, and coordinates beyond about 1e9 are clamped.
-- Tiled 3D and 4D simplex noise has low contrast: scale and clamp it, or use it as one octave.
-
-## Limits
-
-- Tiled 3D and 4D simplex noise is not OpenSimplex2: it is the plain simplex construction in 6D and 8D, so its look differs from the untiled form and its contrast is low.
-- 1D simplex noise is this module's own definition: OpenSimplex2 has no 1D form.
+`hash(value, seed)` and `hash(cell, seed)` (an `IVec` or `UVec`) are well-mixed 32-bit hashes for generation, not security. `unit_float(h)` turns one into [0, 1) and `signed_float(h)` into [-1, 1), and `random_unit_vector(Vec3, h)` and `random_in_unit_ball(Vec3, h)` give a direction on the circle or sphere or a point inside it.
 
 ## Credits
 
-`simplex_noise` is after OpenSimplex2F by KdotJPG (CC0), whose license text is `stdlib/Extensions/Noise/LICENSE-opensimplex2`. `gradient_noise` follows Ken Perlin's improved noise (SIGGRAPH 2002) and uses the permutation from that paper for seed 0. `cellular` is Worley noise. See [Third-party material](../third-party.md) for every credit in the repository.
+`simplex_noise` follows OpenSimplex2F by KdotJPG (CC0), with the license text in `stdlib/Extensions/Noise/LICENSE-opensimplex2`, though 1D simplex noise is this module's own since OpenSimplex2 has none. `gradient_noise` follows Ken Perlin's improved noise (SIGGRAPH 2002) and uses that paper's permutation for seed 0, and `cellular` is Worley noise. See [Third-party material](../third-party.md).
