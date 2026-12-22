@@ -325,8 +325,9 @@ process_input :: (ui: *UI_State) {
 
     input.events = empty;
 
-    report := root_ui(ui).report;
-    if report report.events += events.count;
+    root := root_ui(ui);
+    if events.count root.last_input_time = ui.now;
+    if root.report root.report.events += events.count;
 
     for event: events {
         if event.kind == {

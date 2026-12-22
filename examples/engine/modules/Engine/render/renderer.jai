@@ -272,6 +272,10 @@ Renderer :: struct {
     last_key: u64;
     still_frames: s64;
     gi_settled: bool;
+
+    // Whether global illumination probes are traced. An app being interacted with turns it off, so that on a
+    // slow GPU input does not queue behind them; a still scene is then not drawn again.
+    refine := true;
 }
 
 // The frame's constants, as WGSL's `Frame`.
@@ -511,7 +515,14 @@ render_view :: (r: *Renderer, game: *Game, target: Gpu_Texture, view: Render_Vie
 
     r.last_target = target.texture;
     r.last_key = key;
-    r.still_frames = ifx unchanged then r.still_frames + 1 else 0;
+
+    // Only frames that traced probes, or would have found none left to trace, count towards settling.
+    if !unchanged {
+        r.still_frames = 0;
+    } else if r.refine {
+        r.still_frames += 1;
+    }
+
     r.gi_settled = unchanged && r.still_frames >= gi_settle_frames(r);
 
     if unchanged && r.gi.probes_this_frame == 0 {

@@ -238,6 +238,7 @@ UI_State :: struct {
     pressed_button: Mouse_Button;
     click_count: int;
     last_click_time: float64;
+    last_input_time: float64; // on the first window's UI: `now` when input was last applied to any window; 0 before
     last_click_x: float;
     last_click_y: float;
     now: float64; // seconds, set by the platform loop

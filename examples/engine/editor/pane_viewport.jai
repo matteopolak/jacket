@@ -88,6 +88,9 @@ viewport_update :: (ed: *Editor, dt: float) {
     }
 }
 
+// How long after the last input the viewport's light is refined again.
+REFINE_AFTER_SECONDS :: 0.5;
+
 // Draws the game into the viewport texture (making or resizing it first) and tells the pane.
 render_viewport :: (ed: *Editor) {
     if !ed.renderer return;
@@ -106,6 +109,8 @@ render_viewport :: (ed: *Editor) {
     }
 
     ed.renderer.settings = ed.render_settings;
+    // Tracing probes takes long enough on a slow GPU to hold up the answer to input.
+    ed.renderer.refine = !ed.ui || !ed.ui.last_input_time || ed.ui.now - ed.ui.last_input_time >= REFINE_AFTER_SECONDS;
     drawn := ed.renderer.stats.frames;
 
     view := camera_render_view(ed.camera);

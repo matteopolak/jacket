@@ -246,6 +246,9 @@ update_gi :: (r: *Renderer, game: *Game) {
         create_gi_textures(r);
     }
 
+    // New probes hold no light, so they are traced even for an app that wants no refinement now.
+    if !r.refine && !gi.full_update return;
+
     build_gi_bvhs(r, game);
 
     gi.rays = clamp(s.gi_rays, 16, 256);

@@ -712,6 +712,48 @@ render_reuses_a_frame_that_would_not_change :: (t: *Test) {
     expect_equal(f.renderer.stats.frames, drawn + 3);
 } @test @needs(.GPU)
 
+render_leaves_refinement_for_later_when_told_to :: (t: *Test) {
+    settings := test_settings();
+    settings.gi_max_probes = 64;
+    settings.gi_probes_per_frame = 16;
+
+    f: Render_Fixture;
+    if !open_fixture(t, *f, settings) return;
+
+    defer close_fixture(t, *f);
+
+    build_basic_scene(f.game);
+
+    for 1..3 frame(*f);
+
+    // A still scene that would only gain from more probe updates is left alone with `refine` off.
+    f.renderer.refine = false;
+    drawn := f.renderer.stats.frames;
+    next := f.renderer.gi.next_probe;
+
+    for 1..80 frame(*f);
+
+    expect_equal(f.renderer.stats.frames, drawn);
+    expect_equal(f.renderer.gi.next_probe, next);
+
+    // A change is still drawn, with the probes as they are.
+    box := get(*f.game.world, Entity.{ 1, 1 }, Transform);
+
+    expect(box != null);
+    box.position.x += 0.5;
+    frame(*f);
+    expect_equal(f.renderer.stats.frames, drawn + 1);
+    expect_equal(f.renderer.gi.next_probe, next);
+
+    // The frames left alone did not count towards settling: refinement goes on.
+    f.renderer.refine = true;
+
+    for 1..3 frame(*f);
+
+    expect_equal(f.renderer.stats.frames, drawn + 4);
+    expect(!f.renderer.gi_settled);
+} @test @needs(.GPU)
+
 render_global_illumination_settles_in_a_still_scene :: (t: *Test) {
     settings := test_settings();
     settings.gi_max_probes = 64;

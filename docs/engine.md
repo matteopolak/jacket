@@ -146,7 +146,8 @@ The renderer is GPU-driven and goes through WebGPU:
 - **Timing:** where the device has timestamp queries, each pass is timed on the GPU for the profiler.
 - **Reuse:** a frame drawn into the same texture as the last one is skipped when nothing it would write has changed
   (`reuse_frames`). Global illumination stops tracing once a still scene has converged, so a still view costs almost
-  nothing.
+  nothing. An app can set `refine` to false to leave the probes as they are while it is being interacted with;
+  the editor does this for half a second after each input, so a slow GPU answers input first.
 
 ## Text
 
