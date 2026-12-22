@@ -75,6 +75,17 @@ class CorpusWorkloadsTest(unittest.TestCase):
 
 
 class WorkloadFolders(unittest.TestCase):
+    def test_the_reader_names_its_program_without_backslashes(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(gate, "corpus_workloads", return_value=[]), \
+                mock.patch.object(gate.benchgen, "generate", return_value={"main.jai": ""}):
+            # A scratch folder as Windows writes it: in a Jai string `\U` would start an escape.
+            scratch = Path(tmp) / "a\\Users"
+            with mock.patch.object(Path, "as_posix", lambda self: str(self).replace("\\", "/")):
+                gate.workloads(scratch)
+            reader = (scratch / "gen-2k-meta" / "run" / "main.jai").read_text(encoding="utf-8")
+            added = next(line for line in reader.splitlines() if "add_build_file" in line)
+            self.assertNotIn("\\", added)
+
     def test_no_workload_has_a_neighbouring_program_to_scan(self):
         """jaic's unused-parameter rule reads the `.jai` files beside the entry file's folder and in the folders
         of its parent, so a workload with neighbours would count their size too."""

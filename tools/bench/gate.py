@@ -279,7 +279,7 @@ def workloads(scratch: Path):
     (meta / "program").mkdir(parents=True)
     for name, text in benchgen.generate(2000, 1, 1).items():
         (meta / "program" / name).write_text(text, encoding='utf-8')
-    (meta / "main.jai").write_text(READER.replace("%/main.jai", str(meta / "program") + "/main.jai"), encoding='utf-8')
+    (meta / "main.jai").write_text(READER.replace("%/main.jai", (meta / "program" / "main.jai").as_posix()), encoding='utf-8')
     own = [
         ("hello/check", hello, ["-check"]),
         ("hello/build", hello, ["-exe", str(scratch / "hello-out")]),
