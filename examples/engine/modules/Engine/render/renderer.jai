@@ -266,11 +266,11 @@ Renderer :: struct {
     particles: Particle_Render;
     frame_memory: *Engine_Memory; // the game's, during `render_view`
 
-    // Frame reuse: what the last frame drew into, the hash of what it wrote, and how many frames
-    // in a row wrote the same. Global illumination settles after enough of those.
+    // Frame reuse: what the last frame drew into and the hash of what it wrote.
     last_target: WGPUTexture;
     last_key: u64;
-    still_frames: s64;
+
+    // Global illumination has traced its probes enough for what they see now, and stopped.
     gi_settled: bool;
 
     // Whether global illumination probes are traced. An app being interacted with turns it off, so that on a
@@ -515,15 +515,6 @@ render_view :: (r: *Renderer, game: *Game, target: Gpu_Texture, view: Render_Vie
 
     r.last_target = target.texture;
     r.last_key = key;
-
-    // Only frames that traced probes, or would have found none left to trace, count towards settling.
-    if !unchanged {
-        r.still_frames = 0;
-    } else if r.refine {
-        r.still_frames += 1;
-    }
-
-    r.gi_settled = unchanged && r.still_frames >= gi_settle_frames(r);
 
     if unchanged && r.gi.probes_this_frame == 0 {
         r.stats.frames_reused += 1;

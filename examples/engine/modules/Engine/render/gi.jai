@@ -22,6 +22,8 @@ Gi_State :: struct {
     next_probe: s32;
     ready: bool;
     full_update: bool; // the next update covers every probe (after the grid changed)
+    inputs_key: u64; // what the probes' light follows from (`gi_inputs_key`), and the updates traced since it changed
+    updates: s64;
     frame: u32;
     probes_this_frame: s32;
     rays: s32;
@@ -205,7 +207,16 @@ update_gi :: (r: *Renderer, game: *Game) {
     gi.stats.rays = 0;
     if !s.gi return;
 
-    // A scene that has stayed the same keeps the light its probes converged to.
+    // While what they see stays the same, probes keep the light they converged to, wherever the camera goes.
+    key := gi_inputs_key(r);
+
+    if key != gi.inputs_key {
+        gi.inputs_key = key;
+        gi.updates = 0;
+    }
+
+    r.gi_settled = gi.total > 0 && gi.updates >= gi_settle_frames(r);
+
     if r.gi_settled return;
 
     scene := *r.scene;
@@ -276,9 +287,60 @@ update_gi :: (r: *Renderer, game: *Game) {
     }
 
     gi.next_probe = (gi.next_probe + per_frame) % gi.total;
+    gi.updates += 1;
     gi.stats.probes = total;
     gi.stats.probes_updated = per_frame;
     gi.stats.rays = per_frame * gi.rays;
+}
+
+// A hash of what the trace and blend passes read: the grid's settings, the geometry, where the
+// instances in the hierarchy are and their materials, the lights, the sun and the sky. Nothing of
+// the camera.
+gi_inputs_key :: (r: *Renderer) -> u64 {
+    s := *r.settings;
+    f := *r.frame;
+    scene := *r.scene;
+
+    h: u64 = HASH_SEED;
+
+    fold :: (value: $T) #expand {
+        copy := value;
+        h = hash_bytes(h, *copy, size_of(T));
+    }
+
+    fold(s.gi_spacing);
+    fold(s.gi_max_probes);
+    fold(s.gi_rays);
+    fold(s.gi_probes_per_frame);
+    fold(s.gi_hysteresis);
+
+    fold(scene.stats.rebuilds); // the meshes
+    fold(scene.bounds.min);
+    fold(scene.bounds.max);
+
+    for inst: scene.instances {
+        if inst.flags & INSTANCE_BLENDED continue;
+
+        fold(scene.batch_meshes[inst.batch]);
+        fold(inst.model);
+        fold(inst.material);
+    }
+
+    h = hash_bytes(h, scene.materials.data, cast(u64) (scene.materials.count * size_of(Gpu_Material)));
+    h = hash_bytes(h, r.lights.data, cast(u64) (r.lights.count * size_of(Gpu_Light)));
+
+    // The alpha of the sun's colour and of the sky's top is about shadow maps and exposure.
+    fold(f.sun_dir);
+    fold(f.sun_color.x);
+    fold(f.sun_color.y);
+    fold(f.sun_color.z);
+    fold(f.sky_top.x);
+    fold(f.sky_top.y);
+    fold(f.sky_top.z);
+    fold(f.sky_horizon); // its alpha is the ambient strength
+    fold(f.ground);
+
+    return h;
 }
 
 // Fills in the frame constants the lit pass reads.

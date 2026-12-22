@@ -754,6 +754,49 @@ render_leaves_refinement_for_later_when_told_to :: (t: *Test) {
     expect(!f.renderer.gi_settled);
 } @test @needs(.GPU)
 
+render_keeps_settled_probes_when_only_the_camera_moves :: (t: *Test) {
+    settings := test_settings();
+    settings.gi_max_probes = 64;
+    settings.gi_probes_per_frame = 64;
+
+    f: Render_Fixture;
+    if !open_fixture(t, *f, settings) return;
+
+    defer close_fixture(t, *f);
+
+    build_basic_scene(f.game);
+
+    for 1..80 frame(*f);
+
+    drawn := f.renderer.stats.frames;
+    traced := f.renderer.gi.frame;
+
+    // The view changes, so it is drawn, with the light the probes already hold.
+    camera := get(*f.game.world, main_camera(f.game), Transform);
+
+    expect(camera != null);
+    camera.position.x += 0.5;
+
+    for 1..3 frame(*f);
+
+    expect(f.renderer.stats.frames > drawn);
+    expect_equal(f.renderer.gi.frame, traced);
+
+    // A change of what the probes see traces them again: an object, a light, the sky.
+    box := get(*f.game.world, Entity.{ 1, 1 }, Transform);
+
+    box.position.x += 0.5;
+    frame(*f);
+    expect_equal(f.renderer.gi.frame, traced + 1);
+
+    for 1..80 frame(*f);
+
+    traced = f.renderer.gi.frame;
+    f.renderer.settings.ambient *= 2;
+    frame(*f);
+    expect_equal(f.renderer.gi.frame, traced + 1);
+} @test @needs(.GPU)
+
 render_global_illumination_settles_in_a_still_scene :: (t: *Test) {
     settings := test_settings();
     settings.gi_max_probes = 64;

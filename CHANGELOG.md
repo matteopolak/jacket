@@ -145,6 +145,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - Input queued behind a popup's close no longer reaches it, which crashed the engine editor.
 - Adding or despawning with an `Entity` read from the engine's own tables no longer hits the wrong entity.
 - On macOS, Escape reaches a focused text field again, so it closes command palettes.
+- Moving the camera in an engine scene no longer makes its global illumination converge again.
 - The engine editor on Windows can rebuild its scripts after it has reloaded once.
 - The engine no longer crashes after destroying a game that had loaded a hot library.
 - The editor's mouse hover shows the server's answer for words without diagnostics, drawn as highlighted code and lists.
