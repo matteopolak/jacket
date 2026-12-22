@@ -57,11 +57,17 @@ random_bytes :: (out: [] u8) -> bool {
     getentropy :: Posix_Platform.getentropy;
 
     #import "internal/libc";
+} else #if OS == .ANDROID {
+    // Bionic declares `getentropy` from API level 28.
+    Android_Random :: #import "internal/bindings/android-random";
+
+    getentropy :: Android_Random.getentropy;
+
+    #import "internal/libc";
 } else {
-    // Android's generated part leaves `getentropy` out (its header declares it from API level 28), and WASI's
-    // C library has no generated module yet.
-    libc :: #library,system "c"; @native(external)
-    getentropy :: (buffer: *void, length: C_Size) -> s32 #foreign libc;
+    Wasi_Libc :: #import "internal/files/wasi-libc";
+
+    getentropy :: Wasi_Libc.getentropy;
 
     #import "internal/libc";
 }

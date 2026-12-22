@@ -1,10 +1,11 @@
-// C ABI supplied by internal/wasi-runtime and the interpreter's sandbox.
+// C ABI supplied by internal/wasi-runtime and the interpreter's sandbox. `declarations.jai` holds the functions and
+// `stat_t` as wasi-libc's headers declare them; the records here have the Linux layouts those hosts fill in.
 // Streams and directories are opaque: no host POSIX aggregate layout is assumed.
 FILE :: struct {};
 DIR :: struct {};
-mode_t :: u32;
 
 #import "internal/libc";
+#load "declarations.jai";
 
 #if size_of(*void) == 4 {
     size_t :: u32;
@@ -15,19 +16,6 @@ mode_t :: u32;
 SEEK_SET :: 0;
 SEEK_CUR :: 1;
 SEEK_END :: 2;
-
-fopen :: (name: *u8, mode: *u8) -> *FILE #foreign libc;
-close :: (fd: s32) -> s32 #foreign libc; @FreesArgument
-fclose :: (file: *FILE) -> s32 #foreign libc; @FreesArgument
-fread :: (data: *void, size: size_t, count: size_t, file: *FILE) -> size_t #foreign libc;
-fwrite :: (data: *void, size: size_t, count: size_t, file: *FILE) -> size_t #foreign libc;
-fflush :: (file: *FILE) -> s32 #foreign libc;
-fileno :: (file: *FILE) -> s32 #foreign libc;
-fsync :: (fd: s32) -> s32 #foreign libc;
-ftruncate :: (fd: s32, length: s64) -> s32 #foreign libc;
-ferror :: (file: *FILE) -> s32 #foreign libc;
-fseeko :: (file: *FILE, offset: s64, origin: s32) -> s32 #foreign libc;
-ftello :: (file: *FILE) -> s64 #foreign libc;
 
 OS_Error_Code :: s32;
 ENOENT :: 2;
@@ -43,25 +31,7 @@ set_errno :: (code: OS_Error_Code) {
     c_errno_address().* = code;
 }
 
-// The Linux x86-64 layouts, which Wasi_Runtime and the interpreter's sandbox both fill in.
-stat_t :: struct {
-    st_dev: u64;
-    st_ino: u64;
-    st_nlink: u64;
-    st_mode: u32;
-    st_uid: u32;
-    st_gid: u32;
-    padding: u32;
-    st_rdev: u64;
-    st_size: s64;
-    st_blksize: s64;
-    st_blocks: s64;
-    st_atime: timespec;
-    st_mtime: timespec;
-    st_ctime: timespec;
-    reserved: [3] s64;
-}
-
+// The Linux x86-64 layout, which Wasi_Runtime and the interpreter's sandbox both fill in.
 dirent :: struct {
     d_ino: u64;
     d_off: s64;
@@ -82,24 +52,7 @@ S_ISLNK :: (mode: u32) -> bool {
     return mode & S_IFMT == S_IFLNK;
 }
 
-stat :: (name: *u8, result: *stat_t) -> s32 #foreign libc;
-lstat :: (name: *u8, result: *stat_t) -> s32 #foreign libc;
-readdir :: (directory: *DIR) -> *dirent #foreign libc;
-
 ERANGE :: 34;
-
-getcwd :: (buffer: *u8, size: size_t) -> *u8 #foreign libc;
-chdir :: (name: *u8) -> s32 #foreign libc;
-rename :: (old: *u8, new: *u8) -> s32 #foreign libc;
-unlink :: (name: *u8) -> s32 #foreign libc;
-link :: (target: *u8, name: *u8) -> s32 #foreign libc;
-mkdir :: (name: *u8, mode: mode_t) -> s32 #foreign libc;
-rmdir :: (name: *u8) -> s32 #foreign libc;
-opendir :: (name: *u8) -> *DIR #foreign libc;
-closedir :: (directory: *DIR) -> s32 #foreign libc;
-realpath :: (name: *u8, result: *u8) -> *u8 #foreign libc;
-
-time_t :: s64;
 
 // CLOCK_REALTIME and CLOCK_MONOTONIC have the same numbers in WASI as in Linux.
 clockid_t :: enum s32 {
@@ -128,12 +81,6 @@ tm :: struct {
     tm_gmtoff: s64;
     tm_zone: *u8;
 }
-
-clock_gettime :: (clock: clockid_t, result: *timespec) -> s32 #foreign libc;
-nanosleep :: (requested: *timespec, remaining: *timespec) -> s32 #foreign libc;
-gmtime_r :: (time: *time_t, result: *tm) -> *tm #foreign libc;
-localtime_r :: (time: *time_t, result: *tm) -> *tm #foreign libc;
-exit :: (status: s32) #foreign libc; @Exits
 
 // Neither host has time zones, so local time is UTC and `mktime` is `timegm`. Out-of-range
 // fields carry into the larger ones, as in C.
@@ -178,5 +125,3 @@ MONTHS_PER_MARCH_CYCLE :: 5;
 DAYS_FROM_YEAR_ZERO_TO_EPOCH :: 719468;
 SECONDS_PER_DAY :: 86400;
 SECONDS_PER_HOUR :: 3600;
-
-libc :: #system_library "libc"; @native(external)

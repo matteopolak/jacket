@@ -142,11 +142,9 @@ inet_pton :: (family: s32, source: *u8, destination: *void) -> s32 {
     return -1;
 }
 
-// The calls WASI has, for a socket the host pre-opened (internal/wasi-runtime answers them).
-accept :: (fd: s32, address: *sockaddr, length: *socklen_t) -> s32 #foreign libc;
-recv :: (fd: s32, buffer: *void, count: size_t, flags: MSG) -> ssize_t #foreign libc;
-send :: (fd: s32, buffer: *void, count: size_t, flags: MSG) -> ssize_t #foreign libc;
-shutdown :: (fd: s32, how: SHUT) -> s32 #foreign libc;
+// The calls WASI has, for a socket the host pre-opened (internal/wasi-runtime answers them), are in
+// `socket-wasm-libc.jai`.
+#load "socket-wasm-libc.jai";
 
 // The calls WASI does not have.
 socket :: (domain: s32, kind: SOCK, protocol: IPPROTO) -> s32 {
@@ -263,8 +261,6 @@ refuse_address :: () -> s32 {
 Wasi :: #import "internal/files/wasi-libc";
 #import "internal/descriptor-set";
 #import "Basic";
-
-libc :: #system_library "libc"; @native(external)
 
 unsupported :: () -> s32 {
     Wasi.set_errno(SOCKET_UNSUPPORTED);

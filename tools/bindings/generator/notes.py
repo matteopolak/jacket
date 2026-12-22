@@ -32,6 +32,7 @@ NOTES = {
     },
     'Winsock': {'closesocket': '@FreesArgument', 'freeaddrinfo': '@FreesArgument'},
     'C_Runtime_Windows': {'_write': '@WritesOutput(0)'},
+    'WASI_Libc': {'close': '@FreesArgument', 'fclose': '@FreesArgument', 'exit': '@Exits'},
 }
 
 

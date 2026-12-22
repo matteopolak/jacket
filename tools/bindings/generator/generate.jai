@@ -946,6 +946,39 @@ MODULES :: Module.[
     },
     // The calls of `Socket` on Android that Bionic added after the lowest API level the other declarations are read for.
     .{
+        name = "WASI_Libc",
+        // `unistd.h` names `intptr_t`, which only the raw interface header includes (`WASI_DEFINES`).
+        forced_includes = .["stdint.h"],
+        headers = .["wasi_sysroot/include/wasm32-wasip1/stdio.h", "wasi_sysroot/include/wasm32-wasip1/unistd.h", "wasi_sysroot/include/wasm32-wasip1/stdlib.h", "wasi_sysroot/include/wasm32-wasip1/dirent.h", "wasi_sysroot/include/wasm32-wasip1/sys/stat.h", "wasi_sysroot/include/wasm32-wasip1/time.h"],
+        bound_paths = .["/include/wasm32-wasip1/"],
+        // The functions `Wasi_Runtime` and the interpreter's sandbox supply, and `struct stat`, whose layout they fill
+        // in. The other records are the module's: those hosts give them Linux's layouts, not wasi-libc's.
+        only = .["fopen", "close", "fclose", "fread", "fwrite", "fflush", "fileno", "fsync", "ftruncate", "ferror", "fseeko", "ftello", "stat", "lstat", "readdir", "getcwd", "chdir", "rename", "unlink", "link", "mkdir", "rmdir", "opendir", "closedir", "realpath", "clock_gettime", "nanosleep", "gmtime_r", "localtime_r", "exit", "getentropy", "dev_t", "ino_t", "nlink_t", "mode_t", "uid_t", "gid_t", "blksize_t", "blkcnt_t", "time_t"],
+        renames = .[.["stat", "stat_t"]],
+        library = "libc",
+        preamble = "libc :: #system_library \"libc\"; @native(external)",
+    },
+    .{
+        name = "WASI_Socket_Libc",
+        headers = .["wasi_sysroot/include/wasm32-wasip1/sys/socket.h"],
+        bound_paths = .["/include/wasm32-wasip1/"],
+        // The calls WASI has for a socket the host pre-opened; `socket-wasm.jai` declares their types.
+        only = .["accept", "recv", "send", "shutdown"],
+        parameter_types = .[.["send", "unknown3", "MSG"], .["recv", "unknown3", "MSG"], .["shutdown", "unknown1", "SHUT"]],
+        library = "libc",
+        preamble = "libc :: #system_library \"libc\"; @native(external)",
+    },
+    .{
+        name = "Android_Random",
+        host_sdk = true,
+        headers = .["@sdk/usr/include/sys/random.h"],
+        // `POSIX` leaves it out: the header declares it from API level 28.
+        bound_paths = .["/bits/getentropy.h"],
+        only = .["getentropy"],
+        library = "libc",
+        preamble = "libc :: #library,system \"c\"; @native(external)",
+    },
+    .{
         name = "Android_Netdb",
         host_sdk = true,
         defines = .["_GNU_SOURCE"],

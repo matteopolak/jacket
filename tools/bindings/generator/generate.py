@@ -121,6 +121,9 @@ MODULES = {
     'Android_EGL': ['android_ndk'],
     'Android_GLES': ['android_ndk'],
     'Android_Netdb': ['android_ndk'],
+    'Android_Random': ['android_ndk'],
+    'WASI_Libc': ['wasi_sysroot'],
+    'WASI_Socket_Libc': ['wasi_sysroot'],
     'Vulkan': ['vulkan_headers', 'debian_sysroot'],
     'Windows': ['mingw_w64', 'win32metadata'],
     'GL': ['libglvnd', 'opengl_registry', 'egl_registry'],
@@ -155,7 +158,8 @@ FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimallo
            'Debug_Native': 'internal/bindings/debug-native', 'Check_Native': 'internal/bindings/check-native',
            'Clipboard_X11': 'internal/bindings/clipboard-x11', 'Crash_Posix': 'internal/bindings/crash-posix',
            'Crash_Windows': 'internal/bindings/crash-windows', 'C_Runtime_Windows': 'internal/bindings/c-runtime-windows', 'Winsock': 'internal/bindings/winsock',
-           'Generator_Platform': 'internal/bindings/generator-platform'}
+           'Generator_Platform': 'internal/bindings/generator-platform', 'WASI_Libc': 'internal/files/wasi-libc',
+           'WASI_Socket_Libc': 'internal/net'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
 SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
@@ -187,7 +191,7 @@ LAYOUT_MODULES = {'lz4', 'stb_vorbis', 'pl_mpeg', 'meshoptimizer', 'MojoShader',
 # needs are named here instead. SDL has no WebAssembly build.
 SDL_LINUX_DEFINES = ['-DSDL_config_h_', '-DHAVE_STDINT_H=1', '-DHAVE_STDLIB_H=1', '-DHAVE_STDIO_H=1', '-DHAVE_STRING_H=1']
 
-CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', *LAYOUT_MODULES}
+CPU_MERGED = {'X11', 'Windows', 'Curl', 'freetype', 'harfbuzz', 'stb_image', 'POSIX_macos', 'POSIX_ios', 'POSIX_linux', 'POSIX_android', 'WebGPU', 'ObjC_Runtime', 'SDL_syswm', 'WASI_Libc', 'WASI_Socket_Libc', *LAYOUT_MODULES}
 CPU_ORDER = ['x64', 'arm64', 'x86', 'arm', 'powerpc64', 's390x', 'wasm32', 'wasm64']
 CPU_FILE = re.compile(r'^(?P<stem>.+)-(?P<cpu>x64|arm64|x86|arm|powerpc64|s390x|wasm32|wasm64)(?P<group>-[a-z0-9_]+)?\.jai$')
 
@@ -298,10 +302,10 @@ ANDROID_CPUS = {
 # Android modules read from the NDK sysroot, and the folder of the stdlib each one is written to. The 64-bit
 # CPUs agree on every layout these headers use, so one CPU's headers stand for both.
 ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'Android_EGL': 'Android/EGL', 'Android_GLES': 'Android/GLES',
-                   'Android_Netdb': 'internal/bindings/android-netdb'}
+                   'Android_Netdb': 'internal/bindings/android-netdb', 'Android_Random': 'internal/bindings/android-random'}
 
 # The API level a module is read for where it is not the lowest one.
-ANDROID_LEVELS = {'Android_Netdb': 28}
+ANDROID_LEVELS = {'Android_Netdb': 28, 'Android_Random': 28}
 
 # Modules read from the macOS SDK on the host, which only a Mac can generate. Their headers name the SDK as `@sdk/...`.
 HOST_SDK = {'macOS', 'POSIX_macos', 'POSIX_ios', 'Metal', 'ObjC_Runtime', 'Cocoa', 'Foundation_Symbols', 'IOS_Symbols', 'Os_Log'}
@@ -314,6 +318,12 @@ IOS_SIMULATOR_SDK = {'POSIX_ios'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler', 'Crash_Windows', 'C_Runtime_Windows', 'Winsock'}
+
+# Modules read from wasi-libc's headers, and the file of each, without the CPU.
+WASI_MODULES = {'WASI_Libc': 'declarations', 'WASI_Socket_Libc': 'socket-wasm-libc'}
+# Leaves out `wasi/api.h`, the raw preview 1 interface, by its include guard: it asserts the layouts of 32-bit memory,
+# so no header that includes it reads for wasm64, and none of the bound functions is declared there.
+WASI_DEFINES = ['-D__wasi_api_h']
 
 # Modules read once for each system and written as one file: what the systems read alike once, and each difference in
 # an `#if OS` block (`merge_systems.py`).
@@ -1095,6 +1105,12 @@ def main():
                 # The device and the arm64 simulator share the iPhoneOS headers; the Intel simulator's come from the iPhoneSimulator SDK.
                 sysroots['declarations/ios-arm64.jai'] = ios_sdk()
                 sysroots['declarations/ios-x64.jai'] = ios_sdk(simulator=True)
+            if module in WASI_MODULES:
+                # wasi-libc's headers, read for each pointer width: `size_t` and `ssize_t` follow it.
+                include = CACHE / 'wasi_sysroot' / MANIFEST.pin('wasi_sysroot')['revision'] / 'include/wasm32-wasip1'
+                folder = FOLDERS[module]
+                outputs = [(f'{WASI_MODULES[module]}-{cpu}.jai', 'OS', [f'--target={cpu}-unknown-wasip1', '-nostdlibinc', f'-isystem{include}', *WASI_DEFINES])
+                           for cpu in ('wasm32', 'wasm64')]
             if module == 'POSIX_android':
                 folder = 'POSIX'
                 source = MANIFEST.pin('android_ndk')

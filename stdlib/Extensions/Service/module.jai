@@ -147,7 +147,7 @@ compile_time_unknown :: (message: string) #compiler #no_context {}
     #import "internal/libc";
 
     #if OS == .WASM {
-        // WASI's C library has no generated module yet.
+        // wasi-libc's `unistd.h` leaves both out for WASI, so no header declares them; Wasi_Runtime answers them.
         libc :: #system_library "libc"; @native(external)
         c_dup :: (fd: s32) -> s32 #foreign libc "dup";
         c_dup2 :: (fd: s32, to: s32) -> s32 #foreign libc "dup2";

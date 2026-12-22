@@ -509,6 +509,21 @@
       "latest": null,
       "why": "manual: Google publishes the NDK on its download page, with no tag to read"
     },
+    "wasi_sysroot": {
+      "repository": "WebAssembly/wasi-sdk",
+      "revision": "wasi-sdk-27",
+      "version": "^wasi-sdk-(.+)$",
+      "archive": {
+        "url": "https://github.com/WebAssembly/wasi-sdk/releases/download/{revision}/wasi-sysroot-{version}.0.tar.gz",
+        "sha256": "7110ac48f5d0b1f6ab67d57aecf52450540dddd790cafdc45f0fdfb429bdab84",
+        "root": "wasi-sysroot-{version}.0"
+      },
+      "usage": "The wasi-libc headers for wasm32-wasip1, which the WASI C library bindings are generated from; only include/ is read. wasi-libc is under the Apache License 2.0, with or without the LLVM exception, or MIT (its LICENSE); the archive ships no license file",
+      "latest": {
+        "git": "https://github.com/WebAssembly/wasi-sdk.git",
+        "tag": "^wasi-sdk-\\d+$"
+      }
+    },
     "nsight_aftermath": {
       "repository": "NVIDIA Nsight Aftermath SDK",
       "revision": "2026.3.0.26197 (Windows), 2026.3.1.26217 (Linux)",
