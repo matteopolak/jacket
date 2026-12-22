@@ -1,15 +1,22 @@
-# Native Windows executables
+# Windows executables
 
-`jaic` writes Windows executables, DLLs and static libraries for x86-64 and arm64: natively on a Windows host with the Microsoft toolchain, or cross-compiled from macOS and Linux with MinGW-w64.
+jacket writes Windows executables, DLLs and static libraries for x86-64 and arm64, either on Windows with Microsoft's toolchain or from Linux and macOS with MinGW-w64.
 
-```
-jacket build main.jai -os windows              # x64
+```sh
+jacket build main.jai -os windows              # x86-64
 jacket build main.jai -os windows -cpu arm64   # Windows on Arm
 ```
 
+The first writes `target/out/windows-x64/debug/main.exe`. A DLL is `jaic -os windows -shared`, and a static library comes from a [build program](../book/build-programs.md) that sets `output_type` to `.STATIC_LIBRARY`.
+
 ## Flags, environment and toolchains
 
-- `-os windows`, `-cpu x64|arm64`, `-target <triple>`.
-- `JAIC_LINKER`: a program named `link` or `lld-link` gets `link.exe` arguments; `clang-cl` uses its `/link` boundary; others get C-driver arguments. `JAIC_AR`: archiver.
-- Cross builds need MinGW-w64 for x64 (`brew install mingw-w64`, `apt install gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64`) and llvm-mingw for arm64. On Windows you need the Visual Studio build tools or the Windows SDK.
-- Building `jaic` itself on Windows against the official LLVM archive: link the static CRT (`CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static`, or the AARCH64 variable; the build stops with this line in its message if the flag is missing, because the two C runtimes crash when mixed) and run `tools/ci/windows-llvm/prepare.sh` on the archive ([LLVM setup](../maintainers/tools/llvm-setup.md#ci-installs)).
+The target is chosen with `-os windows` and `-cpu x64` or `arm64`, or with a full `-target <triple>`.
+
+On Windows, building takes the Visual Studio Build Tools with the Windows SDK. jacket uses Visual Studio's `link.exe`, finding it without a developer prompt, and otherwise a Microsoft `link`, `clang` or `lld-link` from `PATH`. The `link` that comes with Git for Windows is a different program, and is skipped.
+
+Elsewhere you need MinGW-w64. For x86-64 that is `brew install mingw-w64`, or on Debian and Ubuntu `apt install gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64`. For arm64 it is [llvm-mingw](https://github.com/mstorsjo/llvm-mingw/releases), since GCC has no arm64 Windows target.
+
+`JAIC_LINKER` names a linker to use instead. A program called `link` or `lld-link` is given `link.exe`'s arguments, `clang-cl` gets them after `/link`, and anything else is driven like a C compiler. `JAIC_AR` names the archiver for static libraries.
+
+Building jacket itself on Windows against the official LLVM archive has two more steps, the static C runtime and a script that prepares the archive; see [LLVM setup](../maintainers/tools/llvm-setup.md#ci-installs).
