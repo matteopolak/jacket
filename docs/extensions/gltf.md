@@ -1,10 +1,118 @@
 # Gltf
 
-`Extensions/Gltf` loads and writes glTF 2.0 JSON and GLB containers, with typed core structures and bounded buffer access. Core validation rejects the pinned Khronos invalid fixtures, including image resources, skinning data, animation target collisions and non-TRS matrices. There is no renderer, and no Draco or meshopt decompression.
+`Extensions/Gltf` loads and writes glTF 2.0 in JSON and GLB containers, with typed core structures and bounded access to buffers, and treats the file as hostile: sizes are limited, everything is validated before an accessor is read, and errors are returned with their place rather than exiting. Core validation rejects the pinned Khronos invalid fixtures. There's no renderer and no Draco or meshopt decompression.
 
-## Compared with other libraries
+```jai
+#import "Basic";
+#import "Extensions/Linear";
+#import "Extensions/Gltf";
 
-[kooparse/gltf_parser](https://github.com/kooparse/gltf_parser) is a pure-Jai parser, about 1,600 lines plus the `jaison` JSON module it bundles. [napina/jai_cgltf](https://github.com/napina/jai_cgltf) is Jai bindings, not a port. It compiles the C library cgltf 1.15 (`src/cgltf.h`, `cgltf_write.h`) into a static library at build time. This comparison is from reading their source. None of it was built or run.
+TRIANGLE :: #string END
+{
+  "asset": { "version": "2.0" },
+  "buffers": [{ "byteLength": 36, "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA" }],
+  "bufferViews": [{ "buffer": 0, "byteLength": 36 }],
+  "accessors": [{ "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0] }],
+  "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 } }] }],
+  "nodes": [{ "mesh": 0, "translation": [2, 0, 0] }],
+  "scenes": [{ "nodes": [0] }]
+}
+END
+
+main :: () {
+    asset, error := gltf_load(TRIANGLE);
+    defer gltf_error_free(*error);
+    if error.kind != .NONE { print("%\n", error.kind); return; }
+    defer gltf_free(*asset);
+
+    positions, failure := gltf_unpack_vectors(*asset, 0, Vec3);
+    defer gltf_error_free(*failure);
+    print("%\n", positions);
+
+    world, ok := gltf_node_world(*asset, 0);
+    print("% %\n", ok, transform_point(world, positions[1]));
+    array_free(positions);
+
+    bytes, wrote := gltf_write(*asset, binary = true);
+    defer gltf_error_free(*wrote);
+    print("% bytes\n", bytes.count);
+    free(bytes);
+
+    _, problem := gltf_load("{\"asset\":{\"version\":\"1.0\"}}");
+    print("% %\n", problem.kind, problem.path);
+    gltf_error_free(*problem);
+}
+```
+
+```text
+[{0, 0, 0}, {1, 0, 0}, {0, 1, 0}]
+true {3, 0, 0}
+444 bytes
+INVALID /asset/version
+```
+
+## Loading and ownership
+
+`gltf_load` takes the bytes as a `string` and returns an owned `Gltf_Asset` and a `Gltf_Error` whose `kind` is `.NONE` on success. A failed load releases what it had, `gltf_free` releases a successful one and `gltf_error_free` an error's message and path, both resetting their argument, and core objects live in `asset.document`.
+
+With no resolver the loader touches no file, so pass a `Gltf_Resolver.{ callback, user }` for external buffers and images. The callback takes a URI and a byte limit, which it must enforce while reading (the loader checks the result too), and returns bytes from `context.allocator`, also when it reports failure. `gltf_local_resolve` is one that stays inside a folder:
+
+```jai fragment
+folder := "assets/robot";
+resolver := Gltf_Resolver.{ gltf_local_resolve, *folder };
+asset, error := gltf_load(text, resolver);
+```
+
+It decodes percent escapes, rejects absolute paths, schemes and NULs, on Unix walks directory descriptors and refuses symlinks and `..` and on Windows checks the opened handle's final path against the folder's. It isn't available on wasm, where everything else works (GLB and data URIs included), so pass your own resolver or none.
+
+## Types
+
+The types come from `types.jai` using Json's typed decoding and its names and defaults. Optional indices are `Json_Field(u32)`, so leaving one out differs from index zero. The spec's closed sets are enums with its names and values (`Gltf_Component`, where `FLOAT` is 5126, `Gltf_Accessor_Type`, `Gltf_Mode`, `Gltf_Target`, `Gltf_Filter`, `Gltf_Wrap`, `Gltf_Alpha_Mode`, `Gltf_Interpolation`, `Gltf_Path` and `Gltf_Camera_Type`), numeric ones written as numbers and string ones as strings, with the spec's defaults, and a value outside a set fails the load with a `JSON` error naming the field, as do `gltf_validate` and `gltf_write` for an asset built by hand. `Gltf_Path.POINTER` (KHR_animation_pointer) is accepted only with the extension object on the target. Unknown `extensions` and `extras` stay as owned `Json_Value`s, and a separate shape check rejects empty core arrays, null properties and undeclared extension objects before defaults would hide what was present.
+
+## What loading checks
+
+GLB headers, chunk order, alignment and lengths are checked first, then external or base64 `data:` buffers are resolved, then references, buffer spans, strides, matrix column padding, sparse indices, the node forest (iteratively), float accessor bounds in their storage precision, core attribute formats, indices, animation formats and camera projections. Skin joint and weight attribute sets have to match, weights be nonnegative and sum to one across sets (integer-only sets exactly, after dequantization, and sets with floats within the specification's epsilon per nonzero weight), weighted joints distinct and indices valid for every skin using the mesh, and a scene holding a skinned node has to hold its joints. Inverse-bind matrices have to be affine, node matrices have orthogonal basis columns so they decompose into translation, rotation and scale (reflections and zero scales allowed), and one animation can't target the same node and path twice.
+
+Each core image is then resolved and its header checked with [`Image`](image.md)`.read_image_info`, as Khronos's validator does: PNG and JPEG signatures and declared MIME types (data URIs included) must agree and the header must be valid. Pixels aren't decoded, so a damaged image with a good header still loads; call `decode_image` when you need them. Images only known to extensions stay opaque, and `gltf_validate` checks the in-memory document and buffers only, images being checked by `gltf_load`.
+
+## Reading accessors
+
+`gltf_accessor(*asset, index)` returns a cursor over an asset `gltf_load` or `gltf_validate` has checked, without repeating the validation, and the asset must stay alive and unchanged while you use it. `gltf_next_floats(*cursor)` returns 16 `float32` lanes (use `cursor.components` of them, matrices column-major), whether there was an element and an error, clamping signed normalized minima to -1, merging sparse replacements in one forward pass and reading absent base storage as zero; the end returns false without an error. `gltf_next_index` reads unsigned scalars into `u32` without rounding through floats. `gltf_unpack_floats` reads a whole accessor into `count * components` floats, `gltf_unpack_vectors(*asset, i, Vec3)` a VEC2 to VEC4 one as [Linear](linear.md) vectors and `gltf_unpack_matrices(*asset, i, Mat4)` a MAT2 to MAT4 one as matrices, failing with `.INVALID` for another type, and you free the returned `data`.
+
+## Node transforms
+
+`gltf_node_local(node)` gives a `Mat4` from the node's `matrix` (column-major, as `Mat4` stores it) or its translation, rotation and scale, `gltf_node_trs` those three with identity for absent ones, splitting a matrix with `gltf_decompose` and returning false if it can't, `gltf_node_world(*asset, index)` multiplies from the root down, false for a bad index, and `gltf_world_matrices` gives every node's at one multiply each, freed with `array_free`. `gltf_decompose` splits an affine matrix into translation, quaternion and scale, a mirror being a negative x scale, and returns false for a projection, a zero scale or shear. Validation records each node's parent in `asset.parents`, so a world matrix walks only its ancestors; a failed `gltf_validate` clears that index and a hand-built asset has none until validated.
+
+## Extensions
+
+`gltf_extension(*object.extensions, "KHR_materials_ior", Gltf_Ior)` decodes a named extension object into a typed struct with Json's decoder, returning the value, whether it was there and a `.JSON` error for a mistyped one (path like `$.ior`, offset 0).
+
+| Extension | Struct |
+| --- | --- |
+| `KHR_materials_emissive_strength` | `Gltf_Emissive_Strength` |
+| `KHR_materials_ior` | `Gltf_Ior` |
+| `KHR_materials_transmission` | `Gltf_Transmission` |
+| `KHR_materials_clearcoat` | `Gltf_Clearcoat` |
+| `KHR_materials_sheen` | `Gltf_Sheen` |
+| `KHR_materials_specular` | `Gltf_Specular` |
+| `KHR_materials_volume` | `Gltf_Volume` (an unset `attenuation_distance` means infinity) |
+| `KHR_materials_iridescence` | `Gltf_Iridescence` |
+| `KHR_materials_anisotropy` | `Gltf_Anisotropy` |
+| `KHR_materials_unlit` | `Gltf_Unlit` (no properties) |
+| `KHR_texture_transform` | `Gltf_Texture_Transform` |
+| `KHR_lights_punctual` | `Gltf_Lights` on the document, `Gltf_Node_Light` on a node |
+
+Read other extensions with `get`, and `free` the decoded structs that hold pointers (texture infos, lights). The decoded struct is a copy, so to keep an edit, `gltf_set_extension(*object.extensions, name, value)` encodes it back into the Json object, creating `extensions` if absent, and `gltf_write` writes the raw objects. An extension the asset didn't use before has to be listed with `gltf_use_extension(*asset, name)`, or writing fails with `.INVALID` because the output wouldn't load. `gltf_remove_extension(*asset, *object.extensions, name)` removes one, returning false if it wasn't there, and drops it from `extensionsUsed` and `extensionsRequired` once no object has it, which costs a pass over the asset (not when it never listed the extension) and ignores `extras`. `gltf_remove_extensions(*asset, objects, name)` strips it from a slice of objects in one pass and returns how many had it.
+
+## Writing and limits
+
+`gltf_write(*asset)` embeds buffers as JSON data URIs, and `gltf_write(*asset, true)` writes GLB with buffer zero in a padded BIN chunk and later buffers as data URIs, which keeps the indices that opaque extension payloads use. Image URIs are unchanged and you own the bytes. Assets built by hand may borrow strings and arrays for validating and writing; free such an asset with `gltf_free` only if the document holds allocated ones (`copy_string`), except `extensions_used` and `extensions_required`, which may be literals: `Gltf_Asset.owns_extension_lists`, set by `gltf_load`, says whether they're owned, and `gltf_use_extension` copies a borrowed list before changing it.
+
+`Gltf_Options` defaults to 64 MiB of document and container bytes, 512 MiB of resolved buffer and image bytes, one million objects or accessor elements per count and JSON depth 64, and can be passed to loading, validating or writing. An image's width times height can't exceed a quarter of the remaining byte budget, capped by `Image.DEFAULT_MAX_PIXELS`, and embedded image bytes already count against the buffer budget.
+
+## Other libraries
+
+[kooparse/gltf_parser](https://github.com/kooparse/gltf_parser) is a Jai parser of about 1,600 lines with the `jaison` module it bundles, and [napina/jai_cgltf](https://github.com/napina/jai_cgltf) binds the C library cgltf 1.15, compiling it at build time. This comparison is from reading their source; neither was built or run.
 
 | Feature | Gltf | gltf_parser | jai_cgltf |
 | --- | --- | --- | --- |
@@ -24,177 +132,8 @@
 | Limits on untrusted input | bytes, buffer bytes, object count, depth | none | none (only a JSON token count option) |
 | Allocation | one owned `Gltf_Asset`, `context.allocator`; failed loads free themselves | arrays on the `GLTF_Data` allocator; accessor reads allocate temporary arrays | C `malloc` by default, replaceable through `cgltf_memory_options`; `cgltf_free` |
 
-Gltf is the only one of the three that treats the file as hostile. It bounds sizes, validates before any accessor read, reports where the problem is and returns errors instead of exiting. gltf_parser's unchecked offsets and `exit` on bad input make it unsuitable for untrusted files. cgltf has the widest extension coverage. Gltf types twelve of its extensions and leaves the rest as raw Json.
-
-## Loading and writing an asset
-
-```jai
-#import "Extensions/Gltf";
-
-asset, error := gltf_load("{\"asset\":{\"version\":\"2.0\"}}");
-defer gltf_error_free(*error);
-if error.kind == .NONE {
-    defer gltf_free(*asset);
-    bytes, failure := gltf_write(*asset, binary = true);
-    defer gltf_error_free(*failure);
-    if failure.kind == .NONE free(bytes);
-}
-```
-
-## Loading and ownership
-
-`gltf_load` takes a `string` of bytes and returns an owned `Gltf_Asset` and a `Gltf_Error`. Check `error.kind == .NONE`.
-
-- A failed load releases its partial asset.
-- `gltf_free` releases a successful load. `gltf_error_free` releases the error's message and path. Both reset their argument.
-- Resolver results must use `context.allocator`, including results returned with a failure.
-- Core objects live in `asset.document`.
-
-## Types
-
-`types.jai` uses Json's typed `from_json` and the `@json` names and defaults. Optional indices use `Json_Field(u32)`, so omission differs from index zero.
-
-The spec's closed sets are enums with the spec's names and values: `Gltf_Component` (`FLOAT` is 5126), `Gltf_Accessor_Type` (`VEC3`), `Gltf_Mode`, `Gltf_Target`, `Gltf_Filter`, `Gltf_Wrap`, `Gltf_Alpha_Mode`, `Gltf_Interpolation`, `Gltf_Path` and `Gltf_Camera_Type`.
-
-- Numeric enums are written as numbers and string enums as strings, so output stays valid glTF.
-- Defaults are the spec's: `.TRIANGLES`, `.REPEAT`, `.OPAQUE`, `.LINEAR`.
-- A value outside a set fails the load with a `JSON` error whose path names the field. `gltf_validate` and `gltf_write` reject such values in hand-built assets.
-- `Gltf_Path.POINTER` (KHR_animation_pointer) is accepted only with the extension object on the target.
-- Unknown `extensions` and `extras` stay as owned `Json_Value`s. Their contents are opaque.
-- A separate shape check rejects empty core arrays, null properties and undeclared extension objects before defaults erase the information about what was present.
-
-## What loading checks
-
-The loader checks GLB headers, chunk order, alignment and lengths. Then it resolves external or base64 `data:` buffers. It validates:
-
-- references, buffer spans, strides, matrix column padding and sparse indices,
-- an iterative node forest,
-- float accessor bounds, compared in their storage precision,
-- core attribute formats, indices, animation formats and camera projections.
-
-Skins and skinned nodes:
-
-- Skin joints and weights must have matching attribute sets.
-- Weights must be nonnegative and sum to one across sets.
-- Weighted joints must be distinct, and indices must be valid for every skin that uses the mesh.
-- Integer-only weight sets must sum exactly to one after dequantization. Sets that include float weights use the specification's recommended epsilon per nonzero weight.
-- Each scene that contains a skinned node must also contain its joints.
-
-Matrices and animation:
-
-- Inverse-bind matrices must be affine.
-- Node matrices must have orthogonal basis columns so they decompose into TRS. Reflections and zero scales are allowed.
-- An animation's channels cannot repeat a node and core target path.
-
-### Images
-
-After structural validation, the loader resolves each core image and checks its header with `Extensions/Image.read_image_info`, as Khronos's validator does.
-
-- PNG and JPEG signatures, declared MIME types and data-URI MIME types must agree.
-- The PNG header (checksum, size, bit depth and colour type) or the JPEG frame header must be valid.
-- Pixel data is not decoded at load, so an image with a good header and damaged data still loads. Call `Extensions/Image.decode_image` on the bytes when you need the pixels.
-- Extension-only sources stay opaque.
-- `gltf_validate` checks in-memory document and buffer semantics. Image IO and header checks happen only in `gltf_load`.
-
-## Resolving files
-
-With no resolver, the loader does no filesystem access. Supply `Gltf_Resolver.{callback, user}` for external buffers and images. The callback takes a URI and a byte limit and returns allocated bytes and a success flag. It must enforce the limit while reading, and the loader also checks its result.
-
-```jai
-folder := "assets/robot";
-resolver := Gltf_Resolver.{gltf_local_resolve, *folder};
-asset, error := gltf_load(text, resolver);
-```
-
-`gltf_local_resolve`:
-
-- decodes percent escapes,
-- rejects absolute paths, schemes and NULs,
-- restricts files to the supplied folder,
-- on Unix, looks files up through directory descriptors and refuses symlinks and parent components,
-- on Windows, checks the opened handle's final path against the asset folder's final path, ignoring the `\\?\` prefix and the separator style.
-
-### WebAssembly
-
-`gltf_local_resolve` is not available on wasm, because it needs POSIX directory handles or a Windows file API. Everything else works there: `gltf_load`, `gltf_validate`, `gltf_write`, accessors, GLB and data URIs. On wasm, pass a `Gltf_Resolver` of your own for external files, or none to accept only embedded data.
-
-## Reading accessors
-
-`gltf_accessor(*asset, index)` returns a cursor over an asset that `gltf_load` or `gltf_validate` has already checked. It does not repeat whole-asset validation for each accessor. Keep the asset alive and unchanged while you use the cursor.
-
-- `gltf_next_floats(*cursor)` returns sixteen float32 lanes, a boolean that says whether there was an element, and an error. Use `cursor.components` lanes. Matrices are column-major.
-- Signed normalization clamps the minimum value to -1.
-- Sparse replacement is merged in a single forward pass. Absent base storage reads as zero.
-- `gltf_next_index` reads unsigned SCALAR values directly into `u32`, which avoids float rounding.
-- The end of iteration returns false without an error.
-
-`gltf_unpack_floats(*asset, index)` reads a whole accessor into a flat `[] float32` of `count * components`. It steps the same cursor, so component types, normalization, padding and sparse replacement behave exactly as above. The caller frees `floats.data`.
-
-`gltf_unpack_vectors(*asset, index, Vec3)` reads a whole VEC2, VEC3 or VEC4 accessor as `Vec2`, `Vec3` or `Vec4` from [Linear](linear.md), and `gltf_unpack_matrices(*asset, index, Mat4)` reads MAT2, MAT3 or MAT4 as `Mat2`, `Mat3` or `Mat4`. They read the same way as `gltf_unpack_floats` and fail with `.INVALID` for an accessor of another type. The caller frees `vectors.data` or `matrices.data`.
-
-## Node transforms
-
-Transforms are [Linear](linear.md) values: `Mat4`, `Vec3` and `Quat`. A glTF `matrix` is column-major, the order `Mat4` stores.
-
-- `gltf_node_local(node)` gives a `Mat4` from `matrix` or from translation, rotation and scale.
-- `gltf_node_trs(node)` gives the node's translation (`Vec3`), rotation (`Quat`) and scale (`Vec3`), with identity for absent parts. A node with a `matrix` has it split by `gltf_decompose`, and the last result is false when it cannot be.
-- `gltf_node_world(*asset, index)` multiplies the local matrices from the root down. It returns false for a bad index.
-- `gltf_world_matrices(*asset)` gives every node's world matrix at one multiply per node. Free the array with `array_free`.
-- `gltf_decompose(matrix)` splits an affine matrix into translation, rotation quaternion and scale. A mirror is a negative `x` scale. It returns false for a projection, a zero scale or shear.
-
-Validation records each node's parent in `asset.parents` once, so a world matrix only walks its own ancestors. `gltf_validate` clears the index when it fails, and a hand-built asset has none until it is validated.
-
-## Extensions
-
-`extensions` and `extras` stay raw `Json_Value`s. `gltf_extension(*object.extensions, "KHR_materials_ior", Gltf_Ior)` decodes one named extension object into a typed struct. It reads the Json tree directly with Json's generated decoder (`from_json(T, *tree)`). It returns `found` and a `.JSON` error (path like `$.ior`, offset 0) for a mistyped object.
-
-Typed structs exist for:
-
-| Extension | Struct |
-| --- | --- |
-| `KHR_materials_emissive_strength` | `Gltf_Emissive_Strength` |
-| `KHR_materials_ior` | `Gltf_Ior` |
-| `KHR_materials_transmission` | `Gltf_Transmission` |
-| `KHR_materials_clearcoat` | `Gltf_Clearcoat` |
-| `KHR_materials_sheen` | `Gltf_Sheen` |
-| `KHR_materials_specular` | `Gltf_Specular` |
-| `KHR_materials_volume` | `Gltf_Volume` (an unset `attenuation_distance` means infinity) |
-| `KHR_materials_iridescence` | `Gltf_Iridescence` |
-| `KHR_materials_anisotropy` | `Gltf_Anisotropy` |
-| `KHR_materials_unlit` | `Gltf_Unlit` (no properties) |
-| `KHR_texture_transform` | `Gltf_Texture_Transform` |
-| `KHR_lights_punctual` | `Gltf_Lights` on the document, `Gltf_Node_Light` on a node |
-
-Read other extensions with `get`. Release structs that hold pointers (texture infos, lights) with `free`.
-
-### Editing extensions
-
-The decoded struct is a copy. To keep an edit, store it back with `gltf_set_extension(*object.extensions, name, value)`. It encodes the value into the Json object. An absent `extensions` becomes an object, and an existing entry of that name is replaced. `gltf_write` writes the raw `extensions`, so the edit is then written.
-
-- An extension the asset did not use before must be listed with `gltf_use_extension(*asset, name)`. `gltf_write` fails with `.INVALID` when an extension object is not in `extensionsUsed`, because the output would not load.
-- `gltf_remove_extension(*asset, *object.extensions, name)` takes an extension back out. It returns false when the object had none. When no object of the asset has the extension any more, it also leaves `extensionsUsed` and `extensionsRequired`. It finds users by encoding the document once, so it costs one pass over the asset (none when the asset never listed the extension), and it ignores `extras`.
-- To strip an extension from many objects, call `gltf_remove_extensions(*asset, objects, name)` with a slice of their `extensions` pointers. It makes that one pass for the whole call and returns how many objects had the extension.
-
-## Writing
-
-- `gltf_write(*asset)` embeds buffers in JSON data URIs.
-- `gltf_write(*asset, true)` puts buffer zero in a padded BIN chunk and embeds later buffers as data URIs. This preserves the buffer indices that opaque extension payloads use.
-- Image URIs stay unchanged.
-- The caller owns the output bytes.
-
-Assets you build by hand may borrow strings and arrays for validation and writing. Free such an asset with `gltf_free` only if the document holds allocated strings and arrays (`copy_string`), as `free` needs. The exception is `extensions_used` and `extensions_required`, which may be literals. `Gltf_Asset.owns_extension_lists` says whether they belong to the asset. `gltf_load` sets it, and `gltf_free` leaves a borrowed list alone. `gltf_use_extension` copies a borrowed list into allocated storage before changing it, so it never frees a literal.
-
-## Limits
-
-`Gltf_Options` defaults to:
-
-- 64 MiB of document and container bytes,
-- 512 MiB of aggregate resolved buffer and image bytes,
-- one million objects or accessor elements per count,
-- JSON depth 64.
-
-Pass options to loading, validation or writing. An image's width times height may not exceed a quarter of the remaining byte budget, capped by `Extensions/Image.DEFAULT_MAX_PIXELS`. Embedded image bytes already belong to the buffer budget. The module has no environment switches.
+gltf_parser's unchecked offsets and `exit` on bad input make it unsuitable for untrusted files, and cgltf has the widest extension coverage.
 
 ## Credits
 
-The structures and names follow the glTF 2.0 specification of the Khronos Group. The conformance tests read the Khronos sample models and validator fixtures from a pinned download into `target/`; none are committed. See [Third-party material](../third-party.md) for every credit in the repository.
+The structures and names follow the glTF 2.0 specification of the Khronos Group. The conformance tests read the Khronos sample models and validator fixtures from a pinned download into `target/`, none committed. See [Third-party material](../third-party.md).
