@@ -149,6 +149,7 @@ portable = ["stdlib/**"]
 "stdlib/internal/bindings/android-netdb/**" = []
 # Unix.
 "stdlib/POSIX/**" = ["linux", "macos"]
+"stdlib/internal/files/open-stream/**" = ["linux", "macos"]
 # Linux.
 "stdlib/Linux/**" = ["linux"]
 "stdlib/X11/**" = ["linux"]

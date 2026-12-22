@@ -3,6 +3,8 @@
 
 #scope_module
 
+Streams :: #import "internal/files/open-stream";
+
 #if OS == .WASM {
     P :: #import "internal/files/wasi-libc";
 
@@ -80,17 +82,17 @@ c_path :: (path: string) -> *u8 {
 }
 
 sys_open :: (path: string, mode: Open_Mode) -> *void, Fs_Failure {
-    flags := "rb";
+    access := Streams.Access.READ;
 
-    if mode == {
-        case .READ; flags = "rb";
-        case .REPLACE; flags = "wb";
-        case .APPEND; flags = "ab";
-        case .CREATE_NEW; flags = "wbx";
-        case .READ_WRITE; flags = "r+b";
+    if #complete mode == {
+        case .READ; access = .READ;
+        case .REPLACE; access = .REPLACE;
+        case .APPEND; access = .APPEND;
+        case .CREATE_NEW; access = .CREATE_NEW;
+        case .READ_WRITE; access = .READ_WRITE;
     }
 
-    handle := P.fopen(c_path(path), c_path(flags));
+    handle := Streams.open_stream(c_path(path), access);
 
     if !handle return null, system_failure(path);
 
@@ -323,7 +325,7 @@ sys_create_exclusive :: (path: string, private: bool) -> *void, Fs_Failure {
 }
 
 sys_sync_dir :: (path: string) -> Fs_Failure {
-    folder := P.fopen(c_path(path), c_path("rb"));
+    folder := Streams.open_stream(c_path(path), .READ);
 
     if !folder return system_failure(path);
 

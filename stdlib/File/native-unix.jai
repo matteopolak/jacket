@@ -61,22 +61,17 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
     cname := to_c_string(name);
 
     defer free(cname);
-    mode := "rb";
+    access := Streams.Access.READ;
 
     if for_writing {
-        if keep_existing_content mode = "r+b";
-        else mode = "wb";
+        if keep_existing_content access = .READ_WRITE;
+        else access = .REPLACE;
     }
 
-    cmode := to_c_string(mode);
-
-    defer free(cmode);
-    handle := Posix_Api_Files.fopen(cname, cmode);
+    handle := Streams.open_stream(cname, access);
     if !handle && for_writing && keep_existing_content {
         // The file does not exist yet: update mode cannot create it, so create it empty.
-        create_mode := to_c_string("w+b");
-        defer free(create_mode);
-        handle = Posix_Api_Files.fopen(cname, create_mode);
+        handle = Streams.open_stream(cname, .REPLACE_READ_WRITE);
     }
 
     // Some C libraries open a folder for reading, and report its length as the largest integer.
@@ -594,3 +589,5 @@ add_path_parts :: (parts: *[..] string, path: string) {
     Posix_Api_Stdlib :: #import "internal/bindings/posix/stdlib";
     Posix_Api_Types :: #import "internal/bindings/posix/types";
 }
+
+Streams :: #import "internal/files/open-stream";
