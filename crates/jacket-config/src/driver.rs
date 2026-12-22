@@ -45,14 +45,6 @@ impl Driver {
         }
     }
 
-    /// The command that checks without writing output, for a message about `-check`.
-    pub fn check_only(self) -> &'static str {
-        match self {
-            Self::Jaic => "jaic -check",
-            Self::Jacket => "jacket check",
-        }
-    }
-
     /// The command that builds `main`.
     pub fn build(self, main: &str) -> String {
         match self {

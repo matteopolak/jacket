@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
-use test_support::TempDir;
+use test_support::{TempDir, toolchain};
 
 fn jacket(dir: &Path, args: &[&str], force_color: bool) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_jacket"));
@@ -45,6 +45,27 @@ fn new_library_points_at_check_and_force_color_paints_the_labels() {
         String::from_utf8_lossy(&made.stderr),
         "\x1b[1m> slugs\x1b[0m  \x1b[2mnew library\x1b[0m\n  \x1b[2mcreated   \x1b[0m jacket.toml\n  \x1b[2mcreated   \x1b[0m module.jai\n  \x1b[2mnext      \x1b[0m cd slugs && jacket check\n\x1b[32m+\x1b[0m created \x1b[1mslugs\x1b[0m\n"
     );
+}
+
+/// The new project's build program asks for an executable, which `jacket check` is not expected
+/// to write.
+#[test]
+fn a_new_project_checks_without_warnings() {
+    let _ = toolchain::paired_jaic(Path::new(env!("CARGO_BIN_EXE_jacket")));
+    let root = TempDir::new("jacket-new-output-check");
+    let made = jacket(&root, &["new", "hello"], false);
+
+    assert!(made.status.success(), "{made:?}");
+    let checked = Command::new(env!("CARGO_BIN_EXE_jacket"))
+        .arg("check")
+        .current_dir(root.join("hello"))
+        .env("JAIC_STDLIB", test_support::repo::stdlib())
+        .output()
+        .expect("start jacket");
+    let stderr = String::from_utf8_lossy(&checked.stderr);
+
+    assert!(checked.status.success(), "{stderr}");
+    assert!(!stderr.contains("warning"), "{stderr}");
 }
 
 #[test]

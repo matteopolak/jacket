@@ -670,11 +670,13 @@ fn create_workspaces(
         fs: fs.clone(),
         options: options.clone(),
         backend,
-        unwritten_output_hint: (cli.mode == Mode::Check && !cli.quiet).then(|| {
-            jaic::build::UnwrittenOutputHint {
+        // Under `jacket check` nobody expects output: the command says it only checks.
+        unwritten_output_hint: (cli.mode == Mode::Check
+            && !cli.quiet
+            && jacket_config::driver::Driver::current() == jacket_config::driver::Driver::Jaic)
+            .then(|| jaic::build::UnwrittenOutputHint {
                 main_file: cli.file.clone(),
-            }
-        }),
+            }),
         command_line: cli.command_line.clone(),
         make_host: Box::new(move |os, narrow| {
             if os == TargetOs::Wasm || narrow {

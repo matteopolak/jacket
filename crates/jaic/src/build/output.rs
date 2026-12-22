@@ -113,16 +113,14 @@ pub(super) fn write_output(
                 _ => "an executable",
             };
 
-            let driver = jacket_config::driver::Driver::current();
             let main = crate::display_path(std::path::Path::new(&hint.main_file));
             let report = crate::render::Report::from_text(
                 crate::diagnostics::Code::UnwrittenOutput,
                 &format!(
-                    "`{}` does not write {} (workspace `{name}` asks for {kind})\n\
+                    "`jaic -check` does not write {} (workspace `{name}` asks for {kind})\n\
                      help: run `{}` to write it",
-                    driver.check_only(),
                     shown_path(&output),
-                    driver.build(&main),
+                    jacket_config::driver::Driver::Jaic.build(&main),
                 ),
             );
 
