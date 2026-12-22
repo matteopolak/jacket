@@ -832,6 +832,12 @@ pub fn set_verbose(on: bool) {
     VERBOSE.store(on, Ordering::Relaxed);
 }
 
+/// Whether anything [`tool`] is told can be shown, so a caller need not ask a program what it
+/// is (which starts it) when nothing will print the answer.
+pub fn shows_tools() -> bool {
+    VERBOSE.load(Ordering::Relaxed) || lock().mode != Mode::Off
+}
+
 /// Tells the status which tool a build uses. `backend` and `linker` are kept for the `codegen`
 /// and `link` rows ([`tool_note`]); any other (`sysroot`, `script`) is a row of its own for a
 /// cross or bare-metal build (`always`) or under `-verbose`, which shows it whatever the mode

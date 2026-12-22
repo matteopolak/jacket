@@ -36,6 +36,10 @@ pub(crate) fn command(found: &Found) -> Command {
 ///       Linker /opt/homebrew/bin/ld.lld 21.1.8
 /// ```
 pub(crate) fn report(verb: &str, found: &Found, lookup: &Lookup, target: Option<Target>) {
+    if !jaic::progress::shows_tools() {
+        return;
+    }
+
     let cross = target.is_some_and(|target| target != host_target(lookup.host));
 
     let text = if verb == "Linker" {
@@ -59,6 +63,10 @@ pub(crate) fn report_linker<'a>(
     target: Option<Target>,
     args: impl IntoIterator<Item = &'a std::ffi::OsStr>,
 ) {
+    if !jaic::progress::shows_tools() {
+        return;
+    }
+
     let cross = target.is_some_and(|target| target != host_target(lookup.host));
     let flags = jaic_toolchain::linker_name::selecting_flags(
         args.into_iter()
@@ -259,6 +267,17 @@ mod tests {
             // pretend it did.
             assert!(!note.contains("lld"), "{note}");
         }
+    }
+
+    #[test]
+    fn a_linker_is_not_asked_its_version_when_no_status_is_shown() {
+        let host = jaic_toolchain::testing::FakeHost::debian();
+        let lookup = Lookup::new(&host);
+        let found = Found::new("/usr/bin/cc", jaic_toolchain::Origin::System);
+
+        report_linker(&found, &lookup, None, std::iter::empty());
+
+        assert_eq!(jaic::progress::tool_note("linker"), None);
     }
 
     #[test]
