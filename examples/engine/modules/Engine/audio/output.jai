@@ -59,27 +59,29 @@ open_audio_device :: (system: *Audio_System) {
 
 // Sends what the mixer has rendered to the output (a few chunks every frame). A device that went away
 // (unplugged, or its sound server restarted) is closed and opened again once one answers: it is looked
-// for after a second, then twice as long each time, up to every half minute. `now` is in seconds.
+// for after a second, then twice as long each time, up to every half minute. One that opens and plays
+// nothing counts as no device, since each try can hold the game up for seconds. `now` is in seconds.
 feed_output :: (system: *Audio_System, now: float64) {
     if system.output {
         Audio_Out.feed(system.output);
 
         if system.device && Audio_Out.has_failed(system.output) {
             log("audio: the output device went away; the game is silent until one answers", level = .WARNING);
+            if Audio_Out.position(system.output) > 0 system.reopen_wait = 0;
+
             close_output(system);
-            system.reopen_wait = 1;
-            system.reopen_at = now + system.reopen_wait;
+            look_again_later(system, now);
         }
     } else if system.reopen_wait > 0 && now >= system.reopen_at {
         open_audio_device(system);
-
-        if system.device {
-            system.reopen_wait = 0;
-        } else {
-            system.reopen_wait = min(system.reopen_wait * 2, 30);
-            system.reopen_at = now + system.reopen_wait;
-        }
+        if !system.device look_again_later(system, now);
     }
+}
+
+// Waits twice as long as the last time, from a second up to half a minute.
+look_again_later :: (system: *Audio_System, now: float64) {
+    system.reopen_wait = clamp(system.reopen_wait * 2, 1, 30);
+    system.reopen_at = now + system.reopen_wait;
 }
 
 // Closes the output and the mixer when the game ends.

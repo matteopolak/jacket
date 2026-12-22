@@ -695,6 +695,7 @@ audio_game_without_a_device_stays_silent :: (t: *Test) {
 Lost_Device :: struct {
     output: Audio_Output;
     present: bool = true;
+    broken: bool; // opens, and then takes no sound
     opened: s64;
     closed: s64;
     frames: s64;
@@ -702,22 +703,15 @@ Lost_Device :: struct {
 
 lost_device: Lost_Device;
 
-// A device that goes away (unplugged, or the sound server restarted) is closed, and the game plays
-// on the next one that opens, without being asked.
-audio_reopens_a_device_that_went_away :: (t: *Test) {
-    saved := audio_device_driver;
-
-    defer audio_device_driver = saved;
-
-    lost_device = .{};
-    audio_device_driver = .{
+lost_device_driver :: () -> Audio_Device_Driver {
+    return .{
         open = (rate: s32, channels: s32, producer: AudioOut.Audio_Producer) -> (device: *void, output: *Audio_Output) {
             if !lost_device.present return null, null;
 
             sink: AudioOut.Audio_Sink;
 
             sink.put = (data: *void, samples: [] s16) -> bool {
-                if !lost_device.present return false;
+                if !lost_device.present || lost_device.broken return false;
 
                 lost_device.frames += samples.count / 2;
                 return true;
@@ -739,6 +733,17 @@ audio_reopens_a_device_that_went_away :: (t: *Test) {
             lost_device.closed += 1;
         },
     };
+}
+
+// A device that goes away (unplugged, or the sound server restarted) is closed, and the game plays
+// on the next one that opens, without being asked.
+audio_reopens_a_device_that_went_away :: (t: *Test) {
+    saved := audio_device_driver;
+
+    defer audio_device_driver = saved;
+
+    lost_device = .{};
+    audio_device_driver = lost_device_driver();
 
     game := audio_headless_game();
 
@@ -761,4 +766,33 @@ audio_reopens_a_device_that_went_away :: (t: *Test) {
 
     assert(lost_device.opened == 2);
     assert(lost_device.frames > heard);
+} @test
+
+// A device that opens and then takes no sound is looked for less and less often: opening one can hold the
+// game up for seconds.
+audio_waits_longer_for_a_device_that_does_not_play :: (t: *Test) {
+    saved := audio_device_driver;
+
+    defer audio_device_driver = saved;
+
+    lost_device = .{ broken = true };
+    audio_device_driver = lost_device_driver();
+    game := audio_headless_game();
+
+    defer destroy_game(game);
+    play(game, .{ clip = audio_game_clip(game, 0.5, 4800), looping = true, volume = 1 });
+    assert(attach_audio_device(game));
+
+    // Looked for after 1, 2, 4, 8 and 16 seconds.
+    for 1..400 tick(game, 0.1);
+
+    assert(lost_device.opened > 2 && lost_device.opened <= 6);
+    assert(lost_device.closed == lost_device.opened);
+
+    // It works again: found within half a minute.
+    lost_device.broken = false;
+
+    for 1..310 tick(game, 0.1);
+
+    assert(lost_device.frames > 0);
 } @test

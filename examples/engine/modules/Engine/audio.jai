@@ -340,7 +340,7 @@ Audio_System :: struct {
     output: *Audio_Output; // the device's or an attached sink's; null: headless
     device: *void; // the SDL device, when one is open
     owns_output: bool;
-    reopen_wait: float64; // seconds between looks for a lost device; 0: none was lost
+    reopen_wait: float64; // seconds the last look for a lost device waited; 0: none was lost
     reopen_at: float64;
     float_scratch: [] float32;
     have_listener: bool;
