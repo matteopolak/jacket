@@ -108,8 +108,8 @@ jobs:
           leg: ${{ strategy.job-index }}
           native-libs: 'false'
           font: 'false'
-          # The native tests run arm64 programs too.
-          apt-packages: ${{ matrix.part == 'native' && 'qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross' || '' }}
+          # The native tests run arm64 and i386 programs too.
+          apt-packages: ${{ matrix.part == 'native' && 'qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross libc6-dev-i386 lib32gcc-13-dev' || '' }}
       # Sanitizers and -Zbuild-std need the pinned nightly (pins.json `rust_nightly`) and its standard library sources.
       - name: Install the pinned nightly
         run: python3 tools/ci/install_pinned.py rust --nightly --activate --component rust-src
