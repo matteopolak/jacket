@@ -18,7 +18,8 @@
 //! When `direct` is only the default of a build (`-unoptimized_backend direct`, and as the
 //! unoptimized default once it is one), nothing it refuses fails the build: every
 //! [`Error::Unsupported`], whether an option (`-sanitize`, `-coverage`, `-cpu` features,
-//! `-emit_ir`), a target without a lowering or a declined function, leaves the program whole, LLVM
+//! `-emit_ir`, `output_llvm_ir`, `enable_frame_pointers = false`), a target without a lowering or
+//! a declined function, leaves the program whole, LLVM
 //! writes the whole build, and the backend line says `llvm ... (fallback: direct does not support
 //! ...)`. The tests are `as_the_default_*` in `crates/jaic-cli/tests/direct_backend.rs`.
 //!

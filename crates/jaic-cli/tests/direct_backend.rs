@@ -335,3 +335,75 @@ fn arm64_android_objects_are_direct_objects() {
     assert_eq!(&bytes[..4], b"\x7fELF");
     assert_eq!(u16::from_le_bytes([bytes[18], bytes[19]]), 183);
 }
+
+/// An x86-64 object built by a program whose metaprogram runs `set` on its `Build_Options`.
+fn option_program(set: &str) -> (TempDir, std::path::PathBuf) {
+    let dir = TempDir::new("direct-fallback-build-option");
+    let source = dir.write(
+        "o.jai",
+        format!(
+            "#import \"Basic\";\nmain :: () {{ print(\"hello\\n\"); }}\n\
+             #run {{ b :: #import \"Compiler\"; o := b.get_build_options(); \
+             o.output_type = .OBJECT_FILE; {set} b.set_build_options(o); }}\n"
+        ),
+    );
+
+    (dir, source)
+}
+
+const LINUX: [&str; 2] = ["-target", "x86_64-unknown-linux-gnu"];
+
+/// Each of these asks for something only LLVM does; direct once built the program and left it out
+/// without a word.
+#[test]
+fn as_the_default_a_build_option_direct_cannot_honour_falls_back_to_llvm() {
+    for (set, why, written) in [
+        ("o.llvm_options.output_llvm_ir = true;", "LLVM", Some("ll")),
+        ("o.llvm_options.output_bitcode = true;", "LLVM", Some("bc")),
+        (
+            "o.llvm_options.output_bitcode_before_optimizations = true;",
+            "LLVM",
+            Some("bc"),
+        ),
+        ("o.enable_frame_pointers = false;", "frame pointers", None),
+        (
+            "o.llvm_options.machine_code_optimization_setting = .AGGRESSIVE;",
+            "machine code optimization",
+            None,
+        ),
+    ] {
+        let (dir, source) = option_program(set);
+
+        assert_fell_back(&backend_of(&dir, &source, &LINUX), why);
+
+        if let Some(extension) = written {
+            assert!(
+                std::fs::read_dir(dir.path())
+                    .expect("the build folder")
+                    .flatten()
+                    .any(|e| e.path().extension().is_some_and(|x| x == extension)),
+                "{set}: no .{extension} file"
+            );
+        }
+    }
+
+    let (dir, source) = option_program("");
+    let args = [LINUX[0], LINUX[1], "-dev_o0_passes", "default<O0>"];
+
+    assert_fell_back(&backend_of(&dir, &source, &args), "LLVM pass");
+}
+
+/// Options that ask for nothing direct's code does not already do leave the build with direct:
+/// it never uses the red zone, always keeps frame pointers, and has no optimization pipeline for
+/// the pipeline's switches to change.
+#[test]
+fn as_the_default_a_build_option_direct_honours_stays_direct() {
+    let (dir, source) = option_program(
+        "o.disable_redzone = true; o.enable_frame_pointers = true; \
+         o.llvm_options.machine_code_optimization_setting = .NONE; \
+         o.llvm_options.enable_tail_calls = false; o.llvm_options.disable_inlining = true;",
+    );
+    let line = backend_of(&dir, &source, &LINUX);
+
+    assert_eq!(line, "direct");
+}

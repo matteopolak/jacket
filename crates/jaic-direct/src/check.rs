@@ -4,7 +4,7 @@ use jaic::abi::Arch;
 use jaic::ir::{Callee, Func, Inst, Program};
 use jaic::target::{Target, TargetCpu, TargetOs};
 use jaic_asm::x64::Text;
-use jaic_native::{OptLevel, Options};
+use jaic_native::{Codegen, OptLevel, Options, Sanitize};
 
 use crate::Error;
 use crate::a64::lower::A64Lower;
@@ -83,29 +83,91 @@ pub(crate) fn unsupported(what: impl std::fmt::Display) -> Error {
 /// # Errors
 /// [`Error::Unsupported`] naming the option.
 pub fn check_options(options: &Options) -> Result<(), Error> {
-    if options.opt_level != OptLevel::O0 {
-        return Err(unsupported(
+    // Every field is named, so a new option does not compile until it is decided here.
+    let Options {
+        opt_level,
+        // Checked against the targets direct lowers for.
+        target: _,
+        emit_ir,
+        debug_info: _,
+        sanitize,
+        cpu,
+        features,
+        codegen,
+        // Caches, of compiled functions and of LLVM's `module_units`, which change no output.
+        code_store: _,
+        object_cache: _,
+    } = options;
+    let Sanitize {
+        address,
+        undefined,
+        coverage,
+        fuzzer,
+    } = *sanitize;
+    let Codegen {
+        machine_level,
+        // The optimization pipeline's switches: an unoptimized build has no pipeline.
+        loop_unrolling: _,
+        loop_vectorization: _,
+        slp_vectorization: _,
+        merge_functions: _,
+        // Honoured by the object writer.
+        function_sections: _,
+        macos_version: _,
+        // Direct inlines only what is marked `inline` and makes no tail calls.
+        disable_inlining: _,
+        tail_calls: _,
+        // How LLVM divides its work, and its verifier.
+        split_modules: _,
+        single_unit: _,
+        units: _,
+        module_units: _,
+        split_units: _,
+        verify_ir: _,
+        o0_passes,
+        frame_pointers,
+        // Direct never uses the red zone.
+        no_red_zone: _,
+        ir_after,
+        bitcode_after,
+        bitcode_before,
+    } = codegen;
+    let refused = [
+        (
+            *opt_level != OptLevel::O0,
             "optimized builds (`-o`, `-od`, `-O1` and above)",
-        ));
-    }
-
-    let s = options.sanitize;
-
-    if s.address || s.undefined || s.fuzzer || s.coverage {
-        return Err(unsupported(
+        ),
+        (
+            address || undefined || fuzzer || coverage,
             "sanitizers and coverage (`-sanitize`, `-coverage`)",
-        ));
-    }
+        ),
+        (emit_ir.is_some(), "writing LLVM IR (`-emit_ir`)"),
+        (
+            cpu.is_some() || features.is_some(),
+            "a target CPU or features",
+        ),
+        (
+            ir_after.is_some() || bitcode_after.is_some() || bitcode_before.is_some(),
+            "writing LLVM IR or bitcode (`output_llvm_ir`, `output_bitcode`)",
+        ),
+        (
+            o0_passes.is_some(),
+            "an LLVM pass pipeline (`-dev_o0_passes`)",
+        ),
+        (
+            *frame_pointers == Some(false),
+            "leaving out frame pointers (`enable_frame_pointers`)",
+        ),
+        (
+            machine_level.is_some_and(|level| level != OptLevel::O0),
+            "a machine code optimization level (`machine_code_optimization_setting`)",
+        ),
+    ];
 
-    if options.emit_ir.is_some() {
-        return Err(unsupported("writing LLVM IR (`-emit_ir`)"));
+    match refused.iter().find(|(asked, _)| *asked) {
+        Some((_, what)) => Err(unsupported(what)),
+        None => Ok(()),
     }
-
-    if options.cpu.is_some() || options.features.is_some() {
-        return Err(unsupported("a target CPU or features"));
-    }
-
-    Ok(())
 }
 
 fn at(func: &Func, what: String) -> Error {
