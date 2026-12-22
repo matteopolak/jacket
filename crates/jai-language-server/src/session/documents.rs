@@ -477,7 +477,7 @@ impl Session {
         self.publications_at(Stage::Full).0
     }
 
-    fn publications_at(&self, stage: Stage) -> (Publications, bool) {
+    pub(crate) fn publications_at(&self, stage: Stage) -> (Publications, bool) {
         let _background = self.background();
         let configs = self.lint_configs.iter().map(|(uri, doc)| {
             (

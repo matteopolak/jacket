@@ -157,7 +157,10 @@ impl Session {
             .iter()
             .filter(|(_, d)| crate::semantic::parse_error_keyed(&d.text, d.key).is_none())
             .map(|(u, _)| Path::new(u.path()))
-            .filter(|p| self.lint_config(p).is_some_and(|c| c.root == config.root))
+            .filter(|p| {
+                self.lint_config_shared(p)
+                    .is_some_and(|c| c.root == config.root)
+            })
             .map(Path::to_path_buf)
             .collect();
         let group = [(config, together)];

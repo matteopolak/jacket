@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use jaic::build::WorkspaceObserver;
 use jaic::diagnostics::Code;
-use jaic::fxhash::HashSet;
+use jaic::fxhash::{HashMap, HashSet};
 use jaic::ide::lint_compile::{CheckLimits, LintCompile, LintRoot, LintSetup};
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::interp::SandboxHost;
@@ -19,23 +19,45 @@ use super::{BuildFacts, BuiltProgram, Environment};
 
 /// `path`'s id among the files `compiler` compiled.
 pub(super) fn find_file(compiler: &Compiler, path: &Path) -> Option<FileId> {
-    let files = || (0..compiler.src.sources.len() as u32).map(FileId);
+    find_files(compiler, std::slice::from_ref(&path)).pop()
+}
 
-    files()
-        .find(|&f| compiler.src.sources.get(f).path.as_file() == Some(path))
-        .or_else(|| {
-            let want = compiler.src.fs.canonical(path);
+/// The ids of those of `paths` that `compiler` compiled, in their order. A path spelled another
+/// way than the compiler's is matched by identity, which is worked out once for all of them.
+pub(super) fn find_files(compiler: &Compiler, paths: &[impl AsRef<Path>]) -> Vec<FileId> {
+    let files = || {
+        (0..compiler.src.sources.len() as u32)
+            .map(FileId)
+            .filter_map(|f| Some((compiler.src.sources.get(f).path.as_file()?, f)))
+    };
+    let mut spelled: HashMap<&Path, FileId> = HashMap::default();
 
-            files().find(|&f| {
-                compiler
-                    .src
-                    .sources
-                    .get(f)
-                    .path
-                    .as_file()
-                    .is_some_and(|file| compiler.src.fs.canonical(file) == want)
+    for (path, file) in files() {
+        spelled.entry(path).or_insert(file);
+    }
+
+    let mut identities: Option<HashMap<PathBuf, FileId>> = None;
+
+    paths
+        .iter()
+        .filter_map(|path| {
+            let path = path.as_ref();
+
+            spelled.get(path).copied().or_else(|| {
+                let identities = identities.get_or_insert_with(|| {
+                    let mut known = HashMap::default();
+
+                    for (path, file) in files() {
+                        known.entry(compiler.src.fs.canonical(path)).or_insert(file);
+                    }
+
+                    known
+                });
+
+                identities.get(&compiler.src.fs.canonical(path)).copied()
             })
         })
+        .collect()
 }
 
 /// The editor facts a compile records for the files under `root`, its compile-time output

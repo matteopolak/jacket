@@ -8,7 +8,7 @@ use jaic::ide::IdeName;
 use jaic::intern::Sym;
 use jaic::source::{FileId, Span, Suggestion};
 
-use super::compile::find_file;
+use super::compile::{find_file, find_files};
 use super::doc_map::Place;
 use super::{Analysis, Decl, Enriched, HoverFacts};
 #[cfg(feature = "testing")]
@@ -190,11 +190,11 @@ impl Analysis {
         let missing = |compiler: &jaic::sema::Compiler,
                        cache: &BTreeMap<FileId, Vec<jailint::Lint>>| {
             compiler.bodies_deferred()
-                || groups
-                    .iter()
-                    .flat_map(|(_, paths)| paths)
-                    .filter_map(|p| find_file(compiler, p))
-                    .any(|f| !cache.contains_key(&f))
+                || groups.iter().any(|(_, paths)| {
+                    find_files(compiler, paths)
+                        .iter()
+                        .any(|f| !cache.contains_key(f))
+                })
         };
 
         missing(&self.compiler, &self.lints)
@@ -226,10 +226,7 @@ impl Analysis {
             }
 
             for (config, paths) in groups {
-                let files: Vec<_> = paths
-                    .iter()
-                    .filter_map(|p| find_file(compiler, p))
-                    .collect();
+                let files = find_files(compiler, paths);
                 let todo: std::collections::BTreeSet<_> = files
                     .iter()
                     .copied()

@@ -18,7 +18,7 @@ use std::collections::VecDeque;
 
 pub use self::helpers::{message_too_large, oversized_replies};
 pub use self::request_id::RequestId;
-use crate::{MarkupKind, Session};
+use crate::{MarkupKind, Session, Stage};
 
 /// Why a message got no answer at all: the transport should report it, not reply.
 #[derive(Clone, Debug)]
@@ -74,6 +74,9 @@ pub struct JsonSession {
     pull_diagnostics: bool,
     /// A pull may carry the reports of the other open documents (`relatedDocumentSupport`).
     related_documents: bool,
+    /// The revision and stage whose reports of every open document a pull has carried, so
+    /// the pulls after it need not make them again. `None` when the answers may have moved.
+    related_sent: Option<(u64, Stage)>,
     /// It can also be told to pull again (`workspace/diagnostic/refresh`).
     refresh_diagnostics: bool,
     refreshes: u64,

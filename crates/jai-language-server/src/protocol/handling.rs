@@ -32,6 +32,7 @@ impl JsonSession {
             signature_kind: MarkupKind::PlainText,
             pull_diagnostics: false,
             related_documents: false,
+            related_sent: None,
             defer_publications: false,
             publications_pending: false,
             lints_pending: false,
@@ -189,6 +190,11 @@ impl JsonSession {
         }
 
         self.waiting_for_scan &= !scanned;
+
+        // What landed may change what the documents report.
+        if parsed || collected || scanned {
+            self.related_sent = None;
+        }
 
         let mut out = Vec::new();
 
@@ -357,10 +363,17 @@ impl JsonSession {
         }
 
         let indexing = self.session.indexing_pending();
+
         let changed = self.guarded("background work", |this| Ok(this.session.background_work()));
         let mut messages = match changed {
             Ok(changed) => {
                 self.lenses_changed |= changed;
+
+                // Indexing finds which programs the documents are in: the reports are made
+                // again once it has found them all, not after each of its steps.
+                if indexing && !self.session.indexing_pending() {
+                    self.related_sent = None;
+                }
 
                 if indexing && changed && !self.session.indexing_pending() {
                     let mut messages = json_messages(self.compile_refreshes());
