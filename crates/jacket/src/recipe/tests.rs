@@ -303,12 +303,15 @@ fn every_input_of_a_build_changes_its_key() {
         assert_ne!(resolved.key(&other), key);
     }
 
-    let recipe = parse(&format!("{SMALL}\n[bindings.linux]\nomit = [\"x\"]\n")).unwrap();
+    for option in ["omit = [\"x\"]", "imports = [\"Basic\"]"] {
+        let recipe = parse(&format!("{SMALL}\n[bindings.linux]\n{option}\n")).unwrap();
 
-    assert_ne!(
-        recipe.resolve("1.0.0", System::Linux).unwrap().key(&inputs),
-        key
-    );
+        assert_ne!(
+            recipe.resolve("1.0.0", System::Linux).unwrap().key(&inputs),
+            key,
+            "{option}"
+        );
+    }
 }
 
 /// The whole path on a one-function library: run with `JACKET_TEST_BINDGEN` naming a compiled

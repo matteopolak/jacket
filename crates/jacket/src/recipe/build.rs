@@ -74,7 +74,8 @@ impl Resolved {
     #[must_use]
     pub fn key(&self, inputs: &KeyInputs) -> String {
         // Strings, numbers and maps with string keys always serialize.
-        let text = serde_json::to_string(&(FORMAT, self, inputs)).unwrap_or_default();
+        let text =
+            serde_json::to_string(&(FORMAT, self, preamble(self), inputs)).unwrap_or_default();
 
         crate::sha256::hex_of(text.as_bytes())[..24].to_string()
     }
