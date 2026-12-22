@@ -159,10 +159,10 @@
     },
     "freetype": {
       "repository": "freetype/freetype",
-      "revision": "696b5265ec9a5c8015d5def6ad46b6472446b76a",
+      "revision": "d23519ac7554609760987cd1731b19795758fb82",
       "archive": {
         "url": "https://github.com/freetype/freetype/archive/{revision}.tar.gz",
-        "sha256": "dea7976888676d3ebcc4fc71a1921da2dcc464334cc5918d34866f965b17cb29",
+        "sha256": "c4a71df21762a6d20ba27f29d0960608ae305d45d852f7ca3fb772482d3d13f2",
         "root": "freetype-{revision}"
       },
       "license": ["LICENSE.TXT", "docs/FTL.TXT"],
@@ -201,10 +201,10 @@
     },
     "imgui": {
       "repository": "ocornut/imgui",
-      "revision": "4ae4a14e113feba6235430a2399253a18da67a60",
+      "revision": "0774d9816289a6e1dbf635b4f246a4fd3376b52f",
       "archive": {
         "url": "https://github.com/ocornut/imgui/archive/{revision}.tar.gz",
-        "sha256": "99a82a709b0fafa1cb9a8d78c9ddcc7e350ecfc9c9447a3d01313756c983a183",
+        "sha256": "7f3b17f76c0238135675c8287163429a2448e50e4ca72b53e791395454520787",
         "root": "imgui-{revision}"
       },
       "files": {
@@ -360,11 +360,11 @@
     },
     "win32metadata": {
       "repository": "microsoft/win32metadata",
-      "revision": "v71.0.52-preview",
+      "revision": "v71.0.60-preview",
       "version": "^v(.+)$",
       "archive": {
         "url": "https://github.com/microsoft/win32metadata/releases/download/{revision}/Microsoft.Windows.SDK.Win32Metadata.{version}.nupkg",
-        "sha256": "1f1ea98e975ae864619267f4fd8e82b29e58f2658f1057b986a92af2355d1bb6"
+        "sha256": "854379a821907dc77e94338ddbab364848c9ff5f3a7f9231dff7e670550cdb82"
       },
       "winmd": "Windows.Win32.winmd",
       "usage": "Which parameters of each Windows function the metadata marks optional; the Windows bindings default the trailing ones to null. The file is read, never bound",
