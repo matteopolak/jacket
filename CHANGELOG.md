@@ -203,6 +203,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 - Inserting code that names a local into a constant is an error, not a crash.
 - A struct's procedures see the values of its members' anonymous enums by name.
+- An error in a procedure `#modify` runs is reported at its line, not at the call.
 - `#modify check(T)` rejects the call when the `bool` procedure returns false.
 - `push_context .{...} { }` takes the literal as a `Context`.
 - The values of a variable's anonymous enum can be written by bare name.

@@ -36,6 +36,17 @@ impl Compiler {
         };
         // A problem in the call itself, or in a default value of the procedure.
         let inside = within(span) || (header != Span::NONE && within(header));
+
+        // An error in the body of a procedure that checking the call needed (one `#modify`
+        // runs) stays at its statement.
+        if !inside && self.in_a_body(error.span) {
+            let mut d = error;
+
+            d.notes.push((span, format!("in call to `{name}`")));
+
+            return d;
+        }
+
         let mut d = Diagnostic {
             span: if inside {
                 error.span
@@ -63,6 +74,15 @@ impl Compiler {
         }
 
         d
+    }
+
+    /// Whether `span` lies in the body of one of the program's procedures.
+    fn in_a_body(&self, span: Span) -> bool {
+        self.pr.procs.iter().any(|p| {
+            p.lit.body_span().is_some_and(|body| {
+                body.file == span.file && body.start <= span.start && span.end <= body.end
+            })
+        })
     }
 
     /// Check whether `proc` accepts `args`, instantiating polymorphic procedures.
