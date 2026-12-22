@@ -35,6 +35,7 @@ their path, so the import says the code is jaic-only:
 | `#import "Extensions/Android_App";` | The window, assets and system log of an Android native activity, on top of `Android` ([docs](../../docs/extensions/android-app.md)) |
 | `#import "Extensions/File";` | Files, folders and paths in one module: atomic whole-file writes, streams, sorted listings and walks, copy and move, temp files and memory mapping ([docs](../../docs/extensions/file.md)) |
 | `#import "Extensions/Digest";` | MD5, SHA-1 and SHA-2 in Jai, checksums and fast hashes, one shape for one-shot, incremental and file digests ([docs](../../docs/extensions/digest.md)) |
+| `#import "Extensions/Radix_Sort";` | Stable linear-time sorting of integers and floats: in place, or as an order to apply to other arrays ([docs](../../docs/extensions/radix-sort.md)) |
 | `#import "Extensions/Hash_Map";` | An opt-in hash map that stores each key once and probes sixteen slots per step (`Map.insert`, `find`, `get`, `entry`, `delete`) |
 | `#import "Extensions/Jai_Format";` | The Jai source formatter behind `jaifmt` (text in, text out) |
 | `#import "Extensions/Web";` | Compile-time HTML components, reusable page buffers, concurrent static-site writing and internal-link checks |

@@ -23,6 +23,7 @@ MD5, SHA-1 and the SHA-2 family are written in Jai. They run on every target (wa
 | `MD5`, `SHA1` | 16, 20 bytes | weak |
 | `SHA224`, `SHA256`, `SHA384`, `SHA512`, `SHA512_256` | 28, 32, 48, 64, 32 bytes | FIPS 180-4 |
 | `CRC32`, `CRC32C`, `ADLER32` | 4 bytes | checksums |
+| `CRC64` | 8 bytes | checksum (CRC-64/WE) |
 | `XXH32`, `XXH64`, `FNV1A_32`, `FNV1A_64` | 4, 8, 4, 8 bytes | fast hashes |
 
 | Procedure | What it does |

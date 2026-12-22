@@ -18,6 +18,7 @@ engine_start :: (algorithm: Algorithm, seed: u64) -> Engine {
         case .SHA512_256; sha512_start(*e, .SHA512_256);
         case .CRC32; e.words32[0] = cast,trunc(u32) seed;
         case .CRC32C; e.words32[0] = cast,trunc(u32) seed;
+        case .CRC64; e.words64[0] = seed;
         case .ADLER32; e.words32[0] = ifx seed == 0 then cast(u32) 1 else cast,trunc(u32) seed;
         case .XXH32; xxh32_start(*e);
         case .XXH64; xxh64_start(*e);
@@ -80,6 +81,7 @@ engine_update :: (e: *Engine, data: [] u8) {
     if e.algorithm == {
         case .CRC32; e.words32[0] = crc_update(e.words32[0], *CRC32_TABLES, data);
         case .CRC32C; e.words32[0] = crc_update(e.words32[0], *CRC32C_TABLES, data);
+        case .CRC64; e.words64[0] = crc64_update(e.words64[0], data);
         case .ADLER32; e.words32[0] = adler_update(e.words32[0], data);
         case .FNV1A_32; e.words32[0] = fnv_update32(e.words32[0], data);
         case .FNV1A_64; e.words64[0] = fnv_update64(e.words64[0], data);
@@ -104,6 +106,7 @@ engine_finish :: (e: *Engine, out: *u8) {
         case .CRC32C; #through;
         case .ADLER32; #through;
         case .FNV1A_32; store_big32(out, e.words32[0]);
+        case .CRC64; store_big64(out, e.words64[0]);
         case .FNV1A_64; store_big64(out, e.words64[0]);
         case .XXH32; store_big32(out, xxh32_finish(e));
         case .XXH64; store_big64(out, xxh64_finish(e));

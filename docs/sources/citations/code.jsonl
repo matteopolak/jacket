@@ -1092,7 +1092,6 @@
 {"declaration": "Compiler.set_optimization", "key": "corruptmemory/jai-wayland", "locator": "first.jai:257", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Compiler.set_optimization", "key": "orangelightning219/jai-format", "locator": "first.jai:61", "tier": "code", "date": "2026-11-26"}
 {"declaration": "Compiler.set_optimization", "key": "rubenbala/uppies", "locator": "build.jai:102", "tier": "code", "date": "2026-10-20"}
-{"declaration": "Crc.crc64", "key": "mintoya/open-jai", "locator": "utils/stress.jai:2932", "tier": "code", "date": "2026-05-14"}
 {"declaration": "Debug.attach_to_debugger", "key": "ivo-balbaert/the_way_to_jai", "locator": "exercises/20/debugging2.jai:9", "tier": "code", "date": "2026-06-11"}
 {"declaration": "Debug.attach_to_debugger", "key": "kolin63/the_way_to_jai", "locator": "exercises/20/debugging2.jai:9", "tier": "code", "date": "2026-06-22"}
 {"declaration": "Debug.attach_to_debugger", "key": "nafonso/netrix", "locator": "src/modules/Debug_Helper.jai:4", "tier": "code", "date": "2020-08-18"}
@@ -2351,10 +2350,6 @@
 {"declaration": "Protocol_For_Memory_Visualization.VIS_PROTOCOL_VERSION", "key": "nick-celestin-zizic/joogle", "locator": "codex_view/src/live_allocations.jai:78", "tier": "code", "date": "2025-03-18"}
 {"declaration": "Protocol_For_Memory_Visualization.Vis_Protocol_Tag", "key": "nick-celestin-zizic/joogle", "locator": "codex_view/src/live_allocations.jai:45", "tier": "code", "date": "2025-03-18"}
 {"declaration": "Protocol_For_Memory_Visualization.compare_alloc_and_free_traces", "key": "nick-celestin-zizic/joogle", "locator": "codex_view/src/draw_live_allocations.jai:1074", "tier": "code", "date": "2025-03-18"}
-{"declaration": "RadixSort.RadixSort", "key": "mintoya/open-jai", "locator": "utils/stress.jai:3168", "tier": "code", "date": "2026-05-14"}
-{"declaration": "RadixSort.free_resources", "key": "mintoya/open-jai", "locator": "utils/stress.jai:3169", "tier": "code", "date": "2026-05-14"}
-{"declaration": "RadixSort.rank", "key": "mintoya/open-jai", "locator": "utils/stress.jai:3174", "tier": "code", "date": "2026-05-14"}
-{"declaration": "RadixSort.sort", "key": "mintoya/open-jai", "locator": "utils/stress.jai:3171", "tier": "code", "date": "2026-05-14"}
 {"declaration": "Random.Random_State", "key": "jai-toolbox/random", "locator": "module.jai:14", "tier": "code", "date": "2026-03-23"}
 {"declaration": "Random.Random_State", "key": "notstrahinja/win9x-keygen", "locator": "main.jai:4", "tier": "code", "date": "2026-11-05"}
 {"declaration": "Random.Random_State", "key": "qiekn/ootss-cmd", "locator": "src/game/time_stop.jai:10", "tier": "code", "date": "2026-11-29"}

@@ -8,7 +8,6 @@ Check
 Code_Visit
 Codex
 Command_Line
-Crc
 Curl
 Debug_Info
 Deep_Copy
@@ -17,6 +16,7 @@ Extensions/Desktop
 Extensions/Fuzz
 Extensions/Http
 Extensions/Json
+Extensions/Radix_Sort
 Extensions/SIMD
 Extensions/String_Literal
 Extensions/Tls
@@ -48,7 +48,6 @@ Pool
 Print_Color
 Print_Vars
 Process
-RadixSort
 Random
 Reflection
 Relative_Pointers

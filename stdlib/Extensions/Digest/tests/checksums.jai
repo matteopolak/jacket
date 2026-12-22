@@ -27,6 +27,14 @@ main :: () {
     expect(checksum(.ADLER32, "Wikipedia") == 0x11E60398, "Adler-32 of Wikipedia");
     expect(checksum(.CRC32, "") == 0 && checksum(.ADLER32, "") == 1, "empty inputs");
 
+    // CRC-64/WE: the catalogue's check value, and short strings against a bit-by-bit implementation.
+    expect(checksum(.CRC64, "123456789") == 0x62EC59E3F1A4F00A, "CRC-64 check value");
+    expect(checksum(.CRC64, "") == 0 && checksum(.CRC64, "a") == 0xCE73F427ACC0A99A, "CRC-64 of empty and a");
+    expect(checksum(.CRC64, "ab") == 0x8DD7F7A401A658A && checksum(.CRC64, "ba") == 0x7C33C210E75D69B7, "CRC-64 depends on order");
+    expect(checksum(.CRC64, "The quick brown fox jumps over the lazy dog") == 0xBCD8BB366D256116, "CRC-64 of a sentence");
+    expect(to_hex(digest(.CRC64, "123456789")) == "62ec59e3f1a4f00a", "CRC-64 digest is big-endian");
+    check_single_bits();
+
     // FNV-1a published vectors.
     expect(checksum(.FNV1A_32, "") == 0x811C9DC5 && checksum(.FNV1A_32, "a") == 0xE40C292C, "FNV-1a 32");
     expect(checksum(.FNV1A_32, "foobar") == 0xBF9CF968, "FNV-1a 32 of foobar");
@@ -45,7 +53,7 @@ main :: () {
     expect(checksum(.XXH32, "abc", 1) != checksum(.XXH32, "abc"), "XXH32 seed changes the result");
 
     // Streaming: every split of every length around the stripe sizes gives the one-shot result.
-    for algorithm: Algorithm.[.CRC32, .CRC32C, .ADLER32, .XXH32, .XXH64, .FNV1A_32, .FNV1A_64] {
+    for algorithm: Algorithm.[.CRC32, .CRC32C, .CRC64, .ADLER32, .XXH32, .XXH64, .FNV1A_32, .FNV1A_64] {
         check_splits(algorithm, 0);
         check_splits(algorithm, 1);
         check_splits(algorithm, 15);
@@ -65,6 +73,7 @@ main :: () {
 
     check_continues(.CRC32, whole);
     check_continues(.CRC32C, whole);
+    check_continues(.CRC64, whole);
     check_continues(.ADLER32, whole);
     check_continues(.FNV1A_32, whole);
     check_continues(.FNV1A_64, whole);
@@ -120,6 +129,23 @@ main :: () {
     print("ok\n");
 }
 
+// The generator has a nonzero constant term, so no single-bit change can go undetected, at any position of a group of eight.
+check_single_bits :: () {
+    message := pattern(19);
+
+    defer array_free(message);
+
+    base := checksum(.CRC64, message);
+
+    for *message {
+        for bit: 0..7 {
+            it.* ^= cast(u8) (1 << bit);
+            expect(checksum(.CRC64, message) != base, tprint("CRC-64 sees bit % of byte %", bit, it_index));
+            it.* ^= cast(u8) (1 << bit);
+        }
+    }
+}
+
 check_continues :: ($A: Algorithm, whole: [] u8) {
     head := checksum(A, ([] u8).{ 120, whole.data });
     both := checksum(A, ([] u8).{ 180, whole.data + 120 }, head);
@@ -138,6 +164,7 @@ check_splits :: (algorithm: Algorithm, count: int) {
     if algorithm == {
         case .CRC32; expected = checksum(.CRC32, data);
         case .CRC32C; expected = checksum(.CRC32C, data);
+        case .CRC64; expected = checksum(.CRC64, data);
         case .ADLER32; expected = checksum(.ADLER32, data);
         case .XXH32; expected = checksum(.XXH32, data);
         case .XXH64; expected = checksum(.XXH64, data);
@@ -152,6 +179,7 @@ check_splits :: (algorithm: Algorithm, count: int) {
         if algorithm == {
             case .CRC32; got = in_two(.CRC32, data, cut);
             case .CRC32C; got = in_two(.CRC32C, data, cut);
+            case .CRC64; got = in_two(.CRC64, data, cut);
             case .ADLER32; got = in_two(.ADLER32, data, cut);
             case .XXH32; got = in_two(.XXH32, data, cut);
             case .XXH64; got = in_two(.XXH64, data, cut);

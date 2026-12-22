@@ -47,8 +47,9 @@
 | `Android_App` | An Android native activity's window, assets and system log, on top of `Android` | [android-app](android-app.md) |
 | `iOS_App` | A UIKit app's entry point, Metal layer and unified log, on top of the Objective-C runtime | [ios-app](ios-app.md) |
 | `File` | files, folders and paths: whole-file I/O that replaces atomically, streams, sorted listings and walks, copy, move, remove, temp files and memory mapping | [file](file.md) |
-| `Digest` | MD5, SHA-1 and SHA-2 in Jai, CRC-32/32C, Adler-32, FNV-1a, xxHash and Meow, with one shape for one-shot, incremental and file digests | [digest](digest.md) |
+| `Digest` | MD5, SHA-1 and SHA-2 in Jai, CRC-32/32C, CRC-64, Adler-32, FNV-1a, xxHash and Meow, with one shape for one-shot, incremental and file digests | [digest](digest.md) |
 | `Hash_Map` | opt-in SwissTable hash map: single-key, 16-slot SIMD group probing | [hash-map](hash-map.md) |
+| `Radix_Sort` | stable linear-time sorting of integers and floats: in place, or as an order to apply to other arrays | [radix-sort](radix-sort.md) |
 | `Text` | strict UTF-8, vectorized search, trim, split, join, replace, ASCII case and whole-number parsing | [text](text.md) |
 | `Terminal` | a terminal emulator without a window: a screen grid and scrollback fed by a streaming VT parser, and a `Session` that runs a shell on a pseudoterminal (ConPTY on Windows) and encodes keys; `terminal_view` in `UI` paints it | [terminal](terminal.md) |
 | `Font` | font files, FreeType glyphs in an atlas, HarfBuzz shaping with bidi and fallback, measuring, scalable SDF glyphs, embedding permissions and system font lists; runs on WebAssembly | [font](font.md) |

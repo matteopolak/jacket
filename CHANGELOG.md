@@ -8,6 +8,8 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 
 #### Standard library
 
+- `Extensions/Radix_Sort` sorts integers and floats in linear time, replacing the `RadixSort` module.
+- `Extensions/Digest` has `CRC64`, which replaces the `Crc` module.
 - `Extensions/UI` and its tests compile for Android; `run_app`, native menus and the clipboard stay desktop only.
 - `pl_mpeg` binds the MPEG-1 video and MP2 audio decoder.
 - The `Http` client decodes `gzip` and `deflate` transfer codings and reports one it cannot decode as a `.DECODE` error.

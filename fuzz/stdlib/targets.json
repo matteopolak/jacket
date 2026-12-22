@@ -49,8 +49,9 @@
       "next_power_of_two": "documented to fail an assert when the power of two would not fit an int"
     }
   },
-  "Crc": {
+  "Extensions/Radix_Sort": {
     "deny": {},
+    "hooks": "properties/Radix_Sort.jai",
     "known": {}
   },
   "Extensions/Deflate": {

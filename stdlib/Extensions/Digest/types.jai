@@ -12,6 +12,7 @@ Algorithm :: enum {
     SHA512_256;
     CRC32;
     CRC32C;
+    CRC64;
     ADLER32;
     XXH32;
     XXH64;
@@ -34,6 +35,7 @@ Sha512_Sum :: Sum(64);
 Sha512_256_Sum :: Sum(32);
 Crc32_Sum :: Sum(4);
 Crc32c_Sum :: Sum(4);
+Crc64_Sum :: Sum(8);
 Adler32_Sum :: Sum(4);
 Xxh32_Sum :: Sum(4);
 Xxh64_Sum :: Sum(8);
@@ -62,6 +64,7 @@ digest_size :: (algorithm: Algorithm) -> int {
         case .SHA384; return 48;
         case .SHA512; return 64;
         case .SHA512_256; return 32;
+        case .CRC64; return 8;
         case .XXH64; return 8;
         case .FNV1A_64; return 8;
         case; return 4;

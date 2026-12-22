@@ -543,7 +543,7 @@ modules = [
 name = "Data structures and sorting"
 modules = [
     "stdlib/Bit_Array", "stdlib/Bucket_Array", "stdlib/Hash_Table", "stdlib/Xar", "stdlib/Sort",
-    "stdlib/IntroSort", "stdlib/RadixSort", "stdlib/Extensions/Hash_Map",
+    "stdlib/IntroSort", "stdlib/Extensions/Radix_Sort", "stdlib/Extensions/Hash_Map",
 ]
 
 [[doc.group]]
@@ -602,7 +602,7 @@ modules = [
 [[doc.group]]
 name = "Compression and hashing"
 modules = [
-    "stdlib/Crc", "stdlib/Hash", "stdlib/md5", "stdlib/xxHash", "stdlib/meow_hash", "stdlib/Extensions/Digest", "stdlib/lz4",
+    "stdlib/Hash", "stdlib/md5", "stdlib/xxHash", "stdlib/meow_hash", "stdlib/Extensions/Digest", "stdlib/lz4",
     "stdlib/Extensions/Deflate", "stdlib/Extensions/Archive",
 ]
 
