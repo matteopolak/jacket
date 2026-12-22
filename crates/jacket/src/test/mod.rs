@@ -164,7 +164,7 @@ struct Plan {
 pub(crate) enum Message {
     Started(usize),
     Slow(usize, Duration),
-    Done(Outcome),
+    Done(Box<Outcome>),
 }
 
 fn fail(message: impl std::fmt::Display) -> ExitCode {
@@ -960,7 +960,7 @@ fn execute(
                 }
 
                 reporter.finished(&plan.cases[outcome.case], &outcome);
-                outcomes.push(outcome);
+                outcomes.push(*outcome);
             }
         });
     }

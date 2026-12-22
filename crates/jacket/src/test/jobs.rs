@@ -120,7 +120,7 @@ fn send_done(plan: &Plan, tx: &mpsc::Sender<Message>, outcome: Outcome) {
         plan.stop.store(true, Ordering::Relaxed);
     }
 
-    let _ = tx.send(Message::Done(outcome));
+    let _ = tx.send(Message::Done(Box::new(outcome)));
 }
 
 fn run_job(plan: &Plan, job: &Job, tx: &mpsc::Sender<Message>) {
