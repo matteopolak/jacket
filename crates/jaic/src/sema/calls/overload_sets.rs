@@ -63,6 +63,21 @@ struct FloatHints {
     any: bool,
 }
 
+/// Which of `len` positions `test` accepts, read with `get`: most calls mark none, and then
+/// nothing is allocated.
+fn marked(len: usize, mut test: impl FnMut(usize) -> bool) -> Vec<bool> {
+    let mut marks = Vec::new();
+
+    for i in 0..len {
+        if test(i) {
+            marks.resize(len, false);
+            marks[i] = true;
+        }
+    }
+
+    marks
+}
+
 fn merge_hint(have: &mut Option<TypeId>, ty: TypeId) {
     *have = match *have {
         Some(have) if have != ty => Some(TypeId::F32),
@@ -244,29 +259,26 @@ impl Compiler {
         args: &[ast::Arg],
     ) -> Vec<bool> {
         if let Some(set) = set {
-            return args
-                .iter()
-                .enumerate()
-                .map(|(i, arg)| set.discard.of(i, arg.name.map(|n| n.name)))
-                .collect();
+            return marked(args.len(), |i| {
+                set.discard.of(i, args[i].name.map(|n| n.name))
+            });
         }
 
-        args.iter()
-            .enumerate()
-            .map(|(i, arg)| {
-                procs.iter().any(|&p| {
-                    let params = &self.proc(p).lit.header.params;
-                    let param = match arg.name {
-                        Some(n) => params
-                            .iter()
-                            .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
-                        None => params.get(i),
-                    };
+        marked(args.len(), |i| {
+            let arg = &args[i];
 
-                    param.is_some_and(|p| p.discard)
-                })
+            procs.iter().any(|&p| {
+                let params = &self.proc(p).lit.header.params;
+                let param = match arg.name {
+                    Some(n) => params
+                        .iter()
+                        .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
+                    None => params.get(i),
+                };
+
+                param.is_some_and(|p| p.discard)
             })
-            .collect()
+        })
     }
 
     /// For each of `args`, whether a member of `procs` takes it as a `Code` parameter: it is code,
@@ -280,19 +292,13 @@ impl Compiler {
         if let Some(set) = set
             && let Some(code) = &set.code
         {
-            return args
-                .iter()
-                .enumerate()
-                .map(|(i, arg)| code.of(i, arg.name.map(|n| n.name)))
-                .collect();
+            return marked(args.len(), |i| code.of(i, args[i].name.map(|n| n.name)));
         }
 
-        let mut code = Vec::with_capacity(args.len());
+        marked(args.len(), |i| {
+            let arg = &args[i];
 
-        for (i, arg) in args.iter().enumerate() {
-            let mut takes_code = false;
-
-            for &p in procs {
+            procs.iter().any(|&p| {
                 let lit = self.proc(p).lit.clone();
                 let params = &lit.header.params;
                 let param = match arg.name {
@@ -302,18 +308,9 @@ impl Compiler {
                     None => params.get(i),
                 };
 
-                if let Some(param) = param
-                    && self.param_is_code(p, param)
-                {
-                    takes_code = true;
-                    break;
-                }
-            }
-
-            code.push(takes_code);
-        }
-
-        code
+                param.is_some_and(|param| self.param_is_code(p, param))
+            })
+        })
     }
 
     /// Whether a member of `procs` has a parameter that defaults to the caller's code.

@@ -102,7 +102,8 @@ impl Compiler {
             return self.skip_literal_hints(procs, args, hints);
         }
 
-        let mut hints: Vec<Option<TypeId>> = vec![None; args.len()];
+        // Stays empty, which reads as no hint anywhere, until a parameter is a float.
+        let mut hints: Vec<Option<TypeId>> = Vec::new();
         let mut any = false;
 
         for &proc in procs {
@@ -137,11 +138,16 @@ impl Compiler {
                     })
                     .filter(|&t| self.ty.types.is_float(t));
 
-                match (ty, hints[i]) {
-                    (None, _) => {}
-                    (Some(t), None) => hints[i] = Some(t),
-                    (Some(t), Some(have)) if have != t => hints[i] = Some(TypeId::F32),
-                    _ => {}
+                let Some(t) = ty else {
+                    continue;
+                };
+
+                hints.resize(args.len(), None);
+
+                match hints[i] {
+                    None => hints[i] = Some(t),
+                    Some(have) if have != t => hints[i] = Some(TypeId::F32),
+                    Some(_) => {}
                 }
             }
         }
