@@ -15,7 +15,7 @@
 // the ones that changed. `check` does the same without writing, and fails when an entry differs,
 // is unused, or a compiled query has no entry. "Compiled" and "unused" come from
 // `db/queries/used.txt`, which a build writes while JACKET_PG_CHECK is set; `--build COMMAND`
-// runs your build that way first. See docs/postgres/typed-queries.md.
+// runs your build that way first, in the folder you started the tool in. See docs/postgres/typed-queries.md.
 //
 // `generate` reads the migrations' schema database on the server DATABASE_URL names and writes
 // `db/schema.jai` (or FILE) from it. `migrate` applies db/migrations to DATABASE_URL itself,
@@ -209,7 +209,7 @@ describe_entries :: () {
     if options.build {
         if Typed_Files.file_exists(used_path) file_delete(used_path);
 
-        status := system(temp_c_string(tprint("JACKET_PG_CHECK=1 JACKET_PG_ROOT=\"%\" %", options.root, options.build)));
+        status := run_build();
 
         if status != 0 {
             problem(tprint("the build failed (%)", status));
@@ -303,6 +303,24 @@ describe_entries :: () {
     }
 
     print("% entr% %\n", present.count, ifx present.count == 1 then "y" else "ies", ifx check_only then tprint("checked, % differ", changed) else tprint("described, % rewritten", changed));
+}
+
+// Runs the `--build` command through the shell, in the folder the tool was started in (jaic runs
+// the tool from the tool's own), with the variables that make the build record its queries.
+run_build :: () -> s32 {
+    folder := get_working_directory();
+
+    defer set_working_directory(folder);
+
+    set_working_directory(from_shell("."));
+
+    #if OS == .WINDOWS {
+        command := tprint("set \"JACKET_PG_CHECK=1\" && set \"JACKET_PG_ROOT=%\" && %", options.root, options.build);
+    } else {
+        command := tprint("JACKET_PG_CHECK=1 JACKET_PG_ROOT=\"%\" %", options.root, options.build);
+    }
+
+    return system(temp_c_string(command));
 }
 
 array_contains :: (array: [] string, value: string) -> bool {

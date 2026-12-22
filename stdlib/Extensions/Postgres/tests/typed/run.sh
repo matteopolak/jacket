@@ -157,6 +157,8 @@ rm -f "$project/db/queries/1111111111111111.json"
 # A relative root is taken from the folder the tool was started in.
 (cd "$project" && "$jaic" "$tool" -interp -- check --root .) > "$work/out" 2>&1 || { cat "$work/out"; fail "tool check with a relative root"; }
 (cd "$work" && "$jaic" "$tool" -interp -- check --root project) > "$work/out" 2>&1 || { cat "$work/out"; fail "tool check with a relative root below"; }
+# The build command runs in the folder the tool was started in, as it would typed there.
+(cd "$project" && "$jaic" "$tool" -interp -- check --root . --build "$jaic queries.jai -exe $work/queries") > "$work/out" 2>&1 || { cat "$work/out"; fail "tool check with a build command relative to the shell"; }
 
 # 7. Row type identity: `select *` returns the table's struct from db/schema.jai.
 cp -R "$here/identity" "$work/identity"
