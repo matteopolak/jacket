@@ -145,5 +145,7 @@ canvas_button :: (code: Key_Code, down: bool, repeat: bool, flags: Event.Modifie
     add_to_frame(*events_this_frame, event);
 }
 
-jai_host_provides :: (name: *u8, count: u64) -> u32 #foreign;
-jai_canvas_poll_event :: (event: *Canvas_Event) -> u32 #foreign;
+Wasm_Host :: #import "internal/bindings/wasm-host";
+
+jai_host_provides :: Wasm_Host.jai_host_provides;
+jai_canvas_poll_event :: Wasm_Host.jai_canvas_poll_event;

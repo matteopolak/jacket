@@ -112,6 +112,7 @@ free_package :: (package: *Packages.Load_Package) {
 #import "String";
 Packages :: #import "Simple_Package";
 HT :: #import "Hash_Table";
+Wasm_Host :: #import "internal/bindings/wasm-host";
 
 #if OS != .WASM {
     #import "System";
@@ -119,12 +120,12 @@ HT :: #import "Hash_Table";
 
 #if OS == .WASM {
     // Host procedures (no library: the page answers them by name).
-    jai_host_provides :: (name: *u8, count: u64) -> u32 #foreign;
+    jai_host_provides :: Wasm_Host.jai_host_provides;
     // Fetch `path` relative to the page's asset base. A positive handle on success; 0 or less
     // when it is refused, missing or too large. Suspends the program while the page waits.
-    jai_asset_fetch :: (path: *u8, count: u64) -> s64 #foreign;
+    jai_asset_fetch :: Wasm_Host.jai_asset_fetch;
     // The byte count of a fetched asset.
-    jai_asset_size :: (handle: s64) -> s64 #foreign;
+    jai_asset_size :: Wasm_Host.jai_asset_size;
     // Copy a fetched asset into `buffer` (exactly its size) and forget it. 1 on success.
-    jai_asset_take :: (handle: s64, buffer: *u8, count: u64) -> u32 #foreign;
+    jai_asset_take :: Wasm_Host.jai_asset_take;
 }

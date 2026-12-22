@@ -1083,6 +1083,11 @@
     }
   },
   "repo_headers": {
+    "jai_wasm_host": {
+      "source": "repo",
+      "local": "stdlib/internal/bindings/wasm-host",
+      "note": "The host imports of a WebAssembly program, which crates/jai-wasm/js implements."
+    },
     "portable_watch": {
       "source": "repo",
       "local": "stdlib/internal/watching/native",

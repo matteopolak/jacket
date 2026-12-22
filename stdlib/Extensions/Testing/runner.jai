@@ -315,10 +315,12 @@ run_subtest :: (t: *Test, name: string, body: (t: *Test), body_with_data: (t: *T
 
 #scope_file
 
+Wasm_Host :: #import "internal/bindings/wasm-host";
+
 // A program built with `-coverage` is told where each test starts, so the lines it ran can be
 // listed per test. Other builds do not mention the runtime.
 #if _JAIC_COVERAGE {
-    jaic_coverage_mark :: (name: *u8, count: s64) #foreign;
+    jaic_coverage_mark :: Wasm_Host.jaic_coverage_mark;
 }
 
 mark_coverage :: (name: string) {

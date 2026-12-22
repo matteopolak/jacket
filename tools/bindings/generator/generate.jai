@@ -1097,6 +1097,13 @@ MODULES :: Module.[
         preamble = "FILE :: void;\nlibc :: #library,system \"c\"; @native(external)",
     },
     .{
+        name = "Wasm_Host",
+        folder = "repo/stdlib/internal/bindings/wasm-host",
+        headers = .["jai_host.h"],
+        library = "",
+        preamble = "",
+    },
+    .{
         name = "Android_Random",
         host_sdk = true,
         headers = .["@sdk/usr/include/sys/random.h"],

@@ -123,6 +123,7 @@ MODULES = {
     'Android_GLES': ['android_ndk'],
     'Android_Netdb': ['android_ndk'],
     'Android_Random': ['android_ndk'],
+    'Wasm_Host': ['jai_wasm_host'],
     'Libc_linux': ['debian_sysroot'],
     'Libc_android': ['android_ndk'],
     'Libc_android_log': ['android_ndk'],
@@ -172,7 +173,8 @@ FOLDERS = {'Raylib': 'Extensions/Raylib', 'mimalloc': 'internal/bindings/mimallo
            'Crash_Windows': 'internal/bindings/crash-windows', 'C_Runtime_Windows': 'internal/bindings/c-runtime-windows', 'Winsock': 'internal/bindings/winsock',
            'Generator_Platform': 'internal/bindings/generator-platform', 'WASI_Libc': 'internal/files/wasi-libc',
            'WASI_Socket_Libc': 'internal/net', 'Io_Uring': 'Extensions/Io_Uring',
-           'DirectSound': 'internal/bindings/directsound'}
+           'DirectSound': 'internal/bindings/directsound',
+           'Wasm_Host': 'internal/bindings/wasm-host'}
 
 # The clang arguments that read SDL_syswm.h for the Mac.
 SYSWM_MACOS_ARGUMENTS = [macos_target(), '-DSDL_VIDEO_DRIVER_COCOA']
@@ -439,7 +441,7 @@ MERGED = {'SDL3'}
 WRAPPERS = {'SDL3': 'tools/native_libs/sdl3/inline.c'}
 
 # Modules that read a header of this repository besides their pinned ones (named `@repo/...`).
-REPO_HEADERS = {'mbedtls', 'rpmalloc2'}
+REPO_HEADERS = {'mbedtls', 'rpmalloc2', 'Wasm_Host'}
 
 # The Linux CPUs `Extensions/Tls` runs on (mbedTLS has no 32-bit build). One `declarations.jai` serves every system and
 # CPU, so the generator also reads the library's headers for each of them and stops when a reading differs from the
@@ -1259,6 +1261,9 @@ def main():
                     outputs.append((f'declarations/android-{cpu}.jai', 'Operating_System_Tag.LINUX',
                                     [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}']))
                     sysroots[f'declarations/android-{cpu}.jai'] = root
+            if module == 'Wasm_Host':
+                # Only fixed-width types cross into the host, so one reading stands for wasm32 and wasm64.
+                outputs = [('declarations.jai', 'OS', ['--target=wasm32-unknown-unknown', '-ffreestanding'])]
             if module == 'SDL_syswm':
                 # SDL_SysWMinfo holds the handles of the windowing system the header is read for: a file per system, and
                 # for Linux one for every CPU, since the handles are as wide as a pointer.
