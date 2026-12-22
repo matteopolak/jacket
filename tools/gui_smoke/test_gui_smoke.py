@@ -2,6 +2,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 sys.path.insert(1, str(Path(__file__).resolve().parent))
@@ -122,6 +123,17 @@ class HealthTests(unittest.TestCase):
         desktop = FakeDesktop([[5], [9]], [9])  # window 5 is listed, then gone with window 9 in its place
         run = fake_run(desktop, 5)
         run.check_healthy("step")
+        self.assertEqual(run.window, 9)
+
+    def test_a_restart_has_the_hang_timeout_to_open_its_new_window(self):
+        """A program that replaces its own process shows no window at all until the new one has started."""
+        clock = [0.0]
+        desktop = FakeDesktop([[]] * 40 + [[9]], [9])  # 10 s with no window, on the clock below
+        run = fake_run(desktop, 5)
+        run.args.hang_timeout = 20
+        with mock.patch.object(gui_smoke.time, "monotonic", lambda: clock[0]), \
+                mock.patch.object(gui_smoke.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s)):
+            run.check_healthy("step")
         self.assertEqual(run.window, 9)
 
     def test_a_window_that_goes_and_is_not_replaced_fails(self):

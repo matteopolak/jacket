@@ -237,8 +237,9 @@ class Run:
             time.sleep(0.05)
 
     def wait_for_windows(self, step):
-        """The program's windows; a program may replace its window, so an empty list is given a few seconds."""
-        deadline = time.monotonic() + 5
+        """The program's windows; a program may replace its window, so an empty list is given the hang timeout,
+        like a window that stopped answering (`follow_new_window`)."""
+        deadline = time.monotonic() + self.args.hang_timeout
         windows = self.desktop.windows_of(self.process.pid)
         while not windows and time.monotonic() < deadline:
             self.check_alive(f"during {step}")
