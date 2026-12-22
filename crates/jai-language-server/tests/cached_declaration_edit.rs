@@ -48,6 +48,22 @@ fn answers(s: &Session, main: &Path, text: &str, module: &Path) -> String {
 }
 
 #[test]
+fn an_edit_of_a_stubbed_using_enum_answers_as_a_fresh_session() {
+    edits_answer_as_fresh(
+        "using Colour :: enum { RED; GREEN; }\n",
+        "#import \"Basic\";\n#import \"Tinted\";\n\
+         main :: () {\n    a := RED;\n    b := Colour.GREEN;\n    print(\"% %\\n\", a, b);\n}\n",
+        &[
+            ("using Colour :: enum { RED; BLUE; }\n", false),
+            ("using Colour :: enum u8 { RED; GREEN; }\n", false),
+            ("using Colour :: enum { GREEN; }\n", false),
+            ("Colour :: 3;\n", false),
+            ("\n", false),
+        ],
+    );
+}
+
+#[test]
 fn an_edit_of_a_stubbed_enum_answers_as_a_fresh_session() {
     edits_answer_as_fresh(
         "Colour :: enum { RED; GREEN; }\n",

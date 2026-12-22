@@ -231,6 +231,18 @@ impl Compiler {
             return Err(DeclarationRefused::Operator);
         }
 
+        // `using` declares names beside its own, which replacing the declaration would leave
+        // behind.
+        if found
+            .iter()
+            .any(|&id| matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if decl.using))
+            || stmts
+                .iter()
+                .any(|stmt| matches!(&stmt.kind, ast::StmtKind::Decl(d) if d.using))
+        {
+            return Err(DeclarationRefused::NotADeclaration);
+        }
+
         // A type does not become something else, and a polymorphic procedure does not come or go
         // alone (one replaced by another does): the instances and the records of the types they
         // are made from are kept by whoever made them first.
