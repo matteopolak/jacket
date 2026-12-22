@@ -310,6 +310,9 @@ pub struct FnCtx {
     /// (`take_context_param`): a body that never reads or replaces it needs no slot.
     entry_context: Option<Val>,
     pub return_types: Vec<TypeId>,
+    /// Set while a block lambda's body is checked to find its result type: the type of the
+    /// first value it returns.
+    pub(super) inferred_return: Option<Option<TypeId>>,
     /// Out-pointers for aggregate results, by result index.
     pub return_outs: Vec<Option<Val>>,
     /// Named result slots (`-> (x: int)`), by result index.
@@ -599,6 +602,7 @@ impl FnCtx {
             context_slot: None,
             entry_context: None,
             return_types: Vec::new(),
+            inferred_return: None,
             return_outs: Vec::new(),
             named_results: Vec::new(),
             defers: Vec::new(),

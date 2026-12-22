@@ -214,6 +214,20 @@ impl Compiler {
     ) -> Result<()> {
         let types = f.return_types.clone();
 
+        if let Some(found) = f.inferred_return {
+            for (i, v) in values.iter().enumerate() {
+                let op = self.check_expr(f, scope, &v.value, None)?;
+
+                if i == 0 && found.is_none() {
+                    f.inferred_return = Some(Some(self.lambda_value_type(op, v.value.span)?));
+                }
+            }
+
+            f.b.ret(Vec::new());
+
+            return Ok(());
+        }
+
         if values.iter().any(|v| v.name.is_some()) {
             return self.check_named_return(f, scope, values, span);
         }

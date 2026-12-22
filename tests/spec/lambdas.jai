@@ -12,12 +12,27 @@ apply_pair :: (a: int, b: int, f: (int, int) -> int) -> int {
     return f(a, b);
 }
 
+// A block body's result type is the type of what it returns.
+successor :: (x) => {
+    next := x + 1;
+    return next;
+};
+
+result_of :: (x: int, p: (int) -> $R) -> R {
+    return p(x);
+}
+
 // A quick lambda bound with `::` is polymorphic; each use gets its own instance.
 scale :: (x) => x * 3;
 
 LIMIT :: 5;
 
 main :: () {
+    assert(successor(1) == 2 && type_of(successor(cast(u8) 1)) == u8, "block lambda result");
+    assert(result_of(1, (x) => {
+        return 2.5;
+    }) == 2.5, "a block lambda binds the result type");
+
     // Anonymous procedures: a block-bodied literal passed as an argument runs its body on every call.
     twice(() {
         n += 1;

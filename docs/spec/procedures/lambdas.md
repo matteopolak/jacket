@@ -32,7 +32,7 @@ Local variables of a lambda may live on the heap. A value that a lambda returns 
 
 ## Quick lambdas
 
-A quick lambda is written with the `=>` operator, with the parameters on its left and the body expression (or a block) on its right. A quick lambda is a shorthand for a polymorphic lambda, and the compiler produces its code separately for the type of the argument at every call.[27][28]
+A quick lambda is written with the `=>` operator, with the parameters on its left and the body expression (or a block) on its right. A quick lambda is a shorthand for a polymorphic lambda, and the compiler produces its code separately for the type of the argument at every call.[27][28] A block body's result type is that of the first value it returns.
 
 ```jai
 array_find(test_array, (element) => array_find(element.a, 1));
