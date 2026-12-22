@@ -260,8 +260,7 @@ fn diagnostics(client: &mut Client) -> Vec<Value> {
         .find(|m| {
             m["method"] == "textDocument/publishDiagnostics" && m["params"]["uri"] == client.uri
         })
-        .map(|m| m["params"]["diagnostics"].as_array().unwrap().clone())
-        .unwrap_or_default()
+        .map_or_default(|m| m["params"]["diagnostics"].as_array().unwrap().clone())
 }
 
 /// The features a client uses all day, answered.

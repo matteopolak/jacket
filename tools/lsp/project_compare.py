@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Whole-project language-server check against `jaic -check` (docs/maintainers/tools/lsp-testing.md#whole-projects).
+"""Whole-project language-server check against `jaic -check` (tools/lsp/project_compare.py).
 
 Opens each project the way an editor does (workspace folder, entry, every `.jai` file the program
 loads), collects the error diagnostics the server gives for every file, and compares them with the
@@ -23,14 +23,15 @@ import shutil
 import subprocess
 import sys
 import time
-import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from bench.lsp_client import Client, MemoryLimit, ServerExited, Timeout, capabilities, file_uri
 from corpus import upstream_manifest, upstream_sandbox
 from lsp import compare
 from toolkit.process import NEW_GROUP, kill_tree
+import tomllib
 from toolkit.repo import ROOT, cargo_target_dir
 
 SETS = ("repo", "upstream")
@@ -94,10 +95,19 @@ def toml_entries(text: str) -> list[str]:
     return [entry] if isinstance(entry, str) else [str(e) for e in entry]
 
 
+def toml_imports(folder: Path, text: str) -> list[Path]:
+    """The `[project] import-path` folders of the `jacket.toml` in `folder`, which the server reads too."""
+    if not toml_entries(text):
+        return []
+    paths = tomllib.loads(text)["project"].get("import-path", [])
+    return [(folder / p).resolve() for p in ([paths] if isinstance(paths, str) else paths)]
+
+
 def toml_projects(folder: Path, set_name: str) -> list[Project]:
     """One project per entry of the `jacket.toml` in `folder`."""
-    text = (folder / "jacket.toml").read_text()
-    return [Project(rel(folder / e), set_name, folder, folder / e, own_toml=True) for e in toml_entries(text)
+    text = (folder / "jacket.toml").read_text(encoding="utf-8")
+    imports = toml_imports(folder, text)
+    return [Project(rel(folder / e), set_name, folder, folder / e, imports=imports, own_toml=True) for e in toml_entries(text)
             if (folder / e).is_file()]
 
 
@@ -119,7 +129,7 @@ def repo_projects() -> list[Project]:
     add(Project(rel(fixtures / "main.jai"), "repo", fixtures, fixtures / "main.jai"))
     sources = sorted((ROOT / "examples").rglob("*.jai")) + sorted(ROOT.glob("stdlib/*/tests/**/*.jai"))
     for path in sources:
-        text = path.read_text(errors="replace")
+        text = path.read_text(errors="replace", encoding="utf-8")
         # A module is imported by a program, never an entry; `driven` sources are run by the tests with arguments.
         if "/driven/" in path.as_posix() or "/modules/" in path.as_posix() or "#module_parameters" in text \
                 or not BUILD_PROGRAM.search(text):
@@ -193,7 +203,7 @@ def static_loads(entry: Path, root: Path) -> list[Path]:
         if path in seen or not path.is_file():
             continue
         seen.append(path)
-        for name in compare.LOAD.findall(path.read_text(errors="replace")):
+        for name in compare.LOAD.findall(path.read_text(errors="replace", encoding="utf-8")):
             queue.append((path.parent / name).resolve())
     return [p for p in seen if p.is_relative_to(root.resolve())]
 
@@ -224,7 +234,7 @@ def jaic_result(runner, project: Project, args) -> dict:
 
 def descendant_pids(pid: int) -> list[int]:
     """`pid` and every process below it."""
-    table = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout
+    table = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, encoding="utf-8").stdout
     children: dict[int, list[int]] = {}
     for line in table.splitlines():
         parts = line.split()
@@ -239,7 +249,7 @@ def descendant_pids(pid: int) -> list[int]:
 
 
 def process_name(pid: int) -> str:
-    out = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    out = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     return Path(out).name
 
 
@@ -257,7 +267,7 @@ def dump_stacks(pid: int, limit: int = 30000) -> str:
         if not shutil.which(command[0]):
             continue
         try:
-            out = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            out = subprocess.run(command, capture_output=True, text=True, timeout=60, encoding="utf-8")
         except subprocess.TimeoutExpired:
             continue
         if out.stdout.strip():
@@ -273,7 +283,7 @@ def settings_text(project: Project) -> tuple[Path, str] | None:
     root = project.root.resolve()
     config = next((d / "jacket.toml" for d in (root, *root.parents) if (d / "jacket.toml").is_file()),
                   root / "jacket.toml")
-    existing = config.read_text() if config.is_file() else ""
+    existing = config.read_text(encoding="utf-8") if config.is_file() else ""
     if project.own_toml or toml_entries(existing):
         return None
     table = f"entry = [{json.dumps(os.path.relpath(project.entry.resolve(), config.parent))}]\n"
@@ -289,7 +299,7 @@ class Watched(Client):
         server = next((p for p in descendant_pids(self.process.pid) if process_name(p) == "jailsp"), None)
         if server is None:
             return None
-        out = subprocess.run(["ps", "-o", "rss=", "-p", str(server)], capture_output=True, text=True).stdout.strip()
+        out = subprocess.run(["ps", "-o", "rss=", "-p", str(server)], capture_output=True, text=True, encoding="utf-8").stdout.strip()
         return int(out) / 1024 if out.isdigit() else None
 
 
@@ -320,10 +330,61 @@ def error_items(items: list[dict]) -> list[dict]:
     return out
 
 
+def checking_states(client: Client) -> list[bool]:
+    """`checking` of each `jai/programs` notification so far: whether background checks were queued or running.
+
+    The caller holds `client.condition`.
+    """
+    return [m["params"]["checking"] for _, m in client.notifications if m.get("method") == "jai/programs"]
+
+
+def wait_until_checked(client: Client, deadline: float) -> None:
+    """Wait until the server says no background check is queued or running: until then it may still add errors
+    (those of a build metaprogram), so what it answers now is not its answer. `Timeout` past `deadline`."""
+    with client.condition:
+        while (checking_states(client) or [True])[-1]:
+            if client.closed:
+                raise ServerExited(client.tail())
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise Timeout("the server did not stop checking")
+            client.condition.wait(min(left, 0.5))
+            client.check_memory()
+
+
+def settle_server(client: Client, ask, deadline: float) -> None:
+    """Wait until the server, having read everything sent to it, says it is not checking.
+
+    A `checking: false` it sent before it read the last `didOpen` says nothing about that file. It says its state
+    between the messages it handles, so once a second request, sent after the first was answered, is answered
+    too, whatever it says of the earlier messages has arrived."""
+    for _ in range(2):
+        ask("jai/stats", {})
+    wait_until_checked(client, deadline)
+
+
+class Refused(Exception):
+    """The server answered a pull with a failure that does not ask for another try."""
+
+
+def pull(ask, method: str, params: dict, deadline: float, pause=time.sleep) -> dict:
+    """The result of a diagnostic pull, asked again for as long as the server says to; any other failure raises
+    `Refused` with its text, so that it never reads as a report with no errors."""
+    while True:
+        response = ask(method, params)
+        error = response.get("error")
+        if not error:
+            return response.get("result") or {}
+        again = error.get("code") in RETRY_CODES and (error.get("data") or {}).get("retriggerRequest", True)
+        if not again or time.monotonic() >= deadline:
+            raise Refused(f"{method}: {error.get('code')} {error.get('message')}")
+        pause(0.2)
+
+
 def lsp_result(runner, project: Project, files: list[str], args) -> dict:
     """Opens `project` in the server as an editor does and returns the compiler errors it reports.
 
-    Status `ok`, `timeout` (with `stacks` and the request in flight) or `crash`."""
+    Status `ok`, `timeout` (with `stacks` and the request in flight), `crash` or `refused` (a pull failed)."""
     started = time.monotonic()
     deadline = started + args.timeout
     command = [str(args.jailsp), "--stdio"]
@@ -346,10 +407,24 @@ def lsp_result(runner, project: Project, files: list[str], args) -> dict:
                          "stacks": dump_stacks(client.process.pid), "log": client.tail(), "memory": True}) from None
         return response
 
+    def settle():
+        inflight["what"] = "waiting for the server to stop checking"
+        try:
+            settle_server(client, ask, deadline)
+        except Timeout:
+            raise Stuck({"detail": f"no answer to {inflight['what']}", "request": inflight["what"],
+                         "stacks": dump_stacks(client.process.pid), "log": client.tail()}) from None
+        except MemoryLimit as e:
+            raise Stuck({"detail": f"{e} while {inflight['what']}", "request": inflight["what"],
+                         "stacks": dump_stacks(client.process.pid), "log": client.tail(), "memory": True}) from None
+
+    # What each round was told, so that a run that loses an error says where.
+    trace: list[dict] = []
     try:
         root_uri = file_uri(project.root)
         ask("initialize", {"processId": os.getpid(), "rootUri": root_uri, "capabilities": capabilities(True),
-                           "workspaceFolders": [{"uri": root_uri, "name": project.root.name}]})
+                           "workspaceFolders": [{"uri": root_uri, "name": project.root.name}],
+                           "initializationOptions": {"programStatus": True}})
         client.notify("initialized", {})
         settings = settings_text(project)
         if settings:
@@ -365,38 +440,44 @@ def lsp_result(runner, project: Project, files: list[str], args) -> dict:
             uri = file_uri(Path(path))
             uri_path[uri] = path
             client.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": "jai", "version": 1,
-                                                                    "text": Path(path).read_text(errors="replace")}})
+                                                                    "text": Path(path).read_text(errors="replace", encoding="utf-8")}})
         errors, refreshes, rounds = [], 0, 0
         while True:
             rounds += 1
+            settle()
             seen = len(client.server_requests)
+            with client.condition:
+                states = len(checking_states(client))
             items = []
             for path in ordered:
                 uri = file_uri(Path(path))
-                for _ in range(20):
-                    response = ask("textDocument/diagnostic", {"textDocument": {"uri": uri}})
-                    if response.get("error", {}).get("code") in RETRY_CODES:
-                        time.sleep(0.2)
-                        continue
-                    break
-                result = response.get("result") or {}
+                result = pull(ask, "textDocument/diagnostic", {"textDocument": {"uri": uri}}, deadline)
                 items.append({"uri": uri, "items": result.get("items", [])})
                 for related, report in (result.get("relatedDocuments") or {}).items():
                     items.append({"uri": related, "items": report.get("items", [])})
-            response = ask("workspace/diagnostic", {"previousResultIds": []})
-            items += (response.get("result") or {}).get("items", [])
+            items += pull(ask, "workspace/diagnostic", {"previousResultIds": []}, deadline).get("items", [])
             errors = error_items(items)
             errors = [dict(t) for t in {tuple(sorted(e.items())) for e in errors}]
-            # An editor pulls again when the server says its answers moved.
-            time.sleep(0.05)
+            # An editor pulls again when the server says its answers moved: it may also have started checking
+            # after the pulls began.
+            settle()
+            with client.condition:
+                checked_again = any(checking_states(client)[states:])
             new = [m for _, m in client.server_requests[seen:] if m.get("method") == "workspace/diagnostic/refresh"]
             refreshes += len(new)
-            if not new or rounds >= args.refresh_rounds:
+            with client.condition:
+                told = checking_states(client)
+            trace.append({"statesBefore": told[:states], "statesAfter": told[states:], "refreshes": len(new),
+                          "errors": len(errors)})
+            if not (new or checked_again) or rounds >= args.refresh_rounds:
                 break
         by_file = [{"file": uri_path.get(e["uri"]) or e["uri"], "line": e["line"], "message": e["message"],
                     "code": e["code"]} for e in errors]
         return {"status": "ok", "errors": by_file, "seconds": round(time.monotonic() - started, 2),
-                "refreshes": refreshes, "rounds": rounds, "log": server_log(client)}
+                "refreshes": refreshes, "rounds": rounds, "trace": trace, "log": server_log(client)}
+    except Refused as e:
+        return {"status": "refused", "errors": [], "detail": str(e), "trace": trace,
+                "seconds": round(time.monotonic() - started, 2)}
     except Stuck as stuck:
         return {"status": "memory" if stuck.report.get("memory") else "timeout", "errors": [],
                 "seconds": round(time.monotonic() - started, 2), **stuck.report}
@@ -459,7 +540,7 @@ def check_project(runner, project: Project, args) -> dict:
 
 
 def findings(result: dict, args) -> list[dict]:
-    """The findings of a project's runs: `kind` is `lsp-only`, `jaic-only`, `hang`, `crash`, `jaic-hang` or
+    """The findings of a project's runs: `kind` is `lsp-only`, `jaic-only`, `hang`, `crash`, `lsp-refused`, `jaic-hang` or
     `unstable` (the runs differ), with the file and line where one applies."""
     out = []
     runs = result["runs"]
@@ -468,8 +549,8 @@ def findings(result: dict, args) -> list[dict]:
             out.append({"kind": "jaic-hang", "file": result["entry"], "line": 0})
         elif run["jaic"]["status"] == "crash":
             out.append({"kind": "jaic-crash", "file": result["entry"], "line": 0, "detail": run["jaic"]["tail"][-200:]})
-        elif run["lsp"]["status"] in ("timeout", "crash", "memory"):
-            kind = {"timeout": "hang", "crash": "crash", "memory": "memory"}[run["lsp"]["status"]]
+        elif run["lsp"]["status"] in ("timeout", "crash", "memory", "refused"):
+            kind = {"timeout": "hang", "crash": "crash", "memory": "memory", "refused": "lsp-refused"}[run["lsp"]["status"]]
             out.append({"kind": kind, "file": result["entry"], "line": 0, "detail": run["lsp"].get("detail", "")})
     for kind, name in (("lsp_only", "lsp-only"), ("jaic_only", "jaic-only")):
         for run in runs:
@@ -491,8 +572,20 @@ def known_key(project: dict, finding: dict) -> str:
 # ------------------------------------------------------------------------------------------ running
 
 def start_stress(count: int) -> list[subprocess.Popen]:
-    """`count` processes that keep a core busy, so the server's threads compete as on a loaded laptop."""
-    return [subprocess.Popen([sys.executable, "-c", "while True: pass"], **NEW_GROUP) for _ in range(count)]
+    """`count` processes that keep a core busy, so the server's threads compete as on a loaded laptop.
+
+    They run at the priority `jaic::priority` gives the server's background threads. Equal shares shake the order of
+    answers, which is what the stress is for; hogs at normal priority starve the server's compiles instead, and
+    large projects time out."""
+    # A process ends when its standard input does: the pipe closes with this process, however it was ended.
+    busy = ("import os, sys, threading\n"
+            "if hasattr(os, 'nice'): os.nice(10)\n"
+            "threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()\n"
+            "while True: pass")
+    options = dict(NEW_GROUP)
+    if os.name == "nt":
+        options["creationflags"] = options.get("creationflags", 0) | subprocess.BELOW_NORMAL_PRIORITY_CLASS
+    return [subprocess.Popen([sys.executable, "-c", busy], stdin=subprocess.PIPE, **options) for _ in range(count)]
 
 
 class Boxed(compare.Runner):
@@ -513,7 +606,7 @@ class Boxed(compare.Runner):
                                                      JAIC_DIAGNOSTICS="plain"))
         try:
             p = subprocess.run(command, capture_output=True, text=True, timeout=timeout, cwd=cwd, env=env,
-                               stdin=subprocess.DEVNULL)
+                               stdin=subprocess.DEVNULL, encoding="utf-8")
             return p.returncode, p.stdout, p.stderr
         except subprocess.TimeoutExpired:
             return None, "", "timeout"
@@ -594,7 +687,7 @@ def main() -> int:
         shutil.rmtree(plain.scratch, ignore_errors=True)
         shutil.rmtree(boxed.scratch, ignore_errors=True)
 
-    known = set(json.loads(KNOWN.read_text())) if KNOWN.exists() else set()
+    known = set(json.loads(KNOWN.read_text(encoding="utf-8"))) if KNOWN.exists() else set()
     found = {known_key(r, f): (r, f) for r in results for f in r.get("findings", [])}
     new = sorted(k for k in found if k not in known)
     checked = {r["entry"] for r in results if r["status"] != "skipped"}
@@ -613,13 +706,13 @@ def main() -> int:
     print(json.dumps(summary))
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
-        with open(args.out / "reports.jsonl", "w") as f:
+        with open(args.out / "reports.jsonl", "w", encoding="utf-8") as f:
             for r in results:
                 f.write(json.dumps(r) + "\n")
-        (args.out / "summary.json").write_text(json.dumps(summary, indent=1))
+        (args.out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     if args.update_known:
         keep = {k for k in known if k.split("|")[0] not in checked}
-        KNOWN.write_text(json.dumps(sorted(keep | set(found)), indent=1) + "\n")
+        KNOWN.write_text(json.dumps(sorted(keep | set(found)), indent=1) + "\n", encoding="utf-8")
     return 1 if new else 0
 
 

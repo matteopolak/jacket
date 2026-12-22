@@ -5,6 +5,7 @@
 //! overload it chose. Procedures are found by parsing the file they are declared in, so a callee
 //! in a module or the standard library works too. The call sites of an item have to be in a
 //! document the program was compiled from, which means an open one.
+use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -59,27 +60,62 @@ impl FileCalls {
 /// The calls of `file` in `compiler`. Callee source is reduced to declarations and a content
 /// key, so they retain no compiler or library text.
 pub(crate) fn file_calls(compiler: &jaic::sema::Compiler, file: FileId) -> Option<FileCalls> {
+    let calls = compiler.ide_call_targets(|span| span.file == file);
+
+    calls_of(compiler, file, calls, |_| None)
+}
+
+/// [`file_calls`] of an analysis whose bodies or declarations were replaced since its compile, in
+/// the text of its files now.
+pub(crate) fn edited_calls(
+    analysis: &crate::semantic::Analysis,
+    file: FileId,
+) -> Option<FileCalls> {
+    let calls = analysis
+        .compiler
+        .ide_call_targets(|span| analysis.doc_span(span).is_some_and(|s| s.file == file))
+        .into_iter()
+        .filter_map(|(call, chosen)| Some((analysis.doc_span(call)?, analysis.doc_span(chosen)?)))
+        .collect();
+
+    calls_of(&analysis.compiler, file, calls, |f| analysis.edited_text(f))
+}
+
+/// The `calls` of `file`, each with where the procedure it chose is declared. `edited` gives the
+/// text now of a file that `compiler` read an older text of.
+fn calls_of(
+    compiler: &jaic::sema::Compiler,
+    file: FileId,
+    found: Vec<(jaic::source::Span, jaic::source::Span)>,
+    edited: impl Fn(FileId) -> Option<Arc<str>>,
+) -> Option<FileCalls> {
     type Declared = Option<(String, SourceKey, Vec<Site>)>;
-    let text = compiler.src.sources.try_get(file)?.text.clone();
+    let text = match edited(file) {
+        Some(text) => text,
+        None => compiler.src.sources.try_get(file)?.text.clone(),
+    };
     let mut declared_in: HashMap<FileId, Declared> = HashMap::default();
     let mut targets: HashMap<(FileId, usize), Arc<CallTarget>> = HashMap::default();
     let mut calls = Vec::new();
 
-    for (call, signature) in compiler.ide_call_targets(file) {
+    for (call, signature) in found {
         let at = (signature.file, signature.start as usize);
         let target = if let Some(target) = targets.get(&at) {
             target.clone()
         } else {
             let declared = declared_in.entry(signature.file).or_insert_with(|| {
                 let source = compiler.src.sources.try_get(signature.file)?;
-                let known = match compiler.ide_tree(signature.file) {
-                    Some(tree) => sites(&source.text, tree),
-                    None => sites_of(&source.text),
+                let now = edited(signature.file);
+                let tree = compiler.ide_tree(signature.file).filter(|_| now.is_none());
+                let text = now.as_deref().unwrap_or(&source.text);
+                let known = match tree {
+                    Some(tree) => sites(text, tree),
+                    None => sites_of(text),
                 };
 
                 Some((
                     source.path.to_string(),
-                    crate::semantic::text_key(&source.text),
+                    crate::semantic::text_key(text),
                     known,
                 ))
             });
@@ -136,6 +172,45 @@ struct Site {
 /// Every procedure declaration in `text`, at any depth.
 fn sites_of(text: &str) -> Vec<Site> {
     sites(text, &jaic::parser::parse_file_ide(FileId(0), text).file)
+}
+
+/// The procedure declarations of one document, read an item at a time: those near a byte are the
+/// ones of the top-level item that holds it, so a request reads the items it asks about and not
+/// the file.
+struct DocSites<'a> {
+    syntax: &'a jaic::parser::Syntax,
+    text: &'a str,
+    read: RefCell<HashMap<usize, Rc<Vec<Site>>>>,
+}
+
+impl<'a> DocSites<'a> {
+    fn new(syntax: &'a jaic::parser::Syntax, text: &'a str) -> Self {
+        Self {
+            syntax,
+            text,
+            read: RefCell::default(),
+        }
+    }
+
+    /// The declarations in the item that holds `at`, nested ones included.
+    fn near(&self, at: usize) -> Rc<Vec<Site>> {
+        let key = self
+            .syntax
+            .parse
+            .tree
+            .item_at(at)
+            .map_or(usize::MAX, jaic::parser::Item::start);
+
+        self.read
+            .borrow_mut()
+            .entry(key)
+            .or_insert_with(|| {
+                let item = self.syntax.items_file(self.text, at, at);
+
+                Rc::new(sites(self.text, &item))
+            })
+            .clone()
+    }
 }
 
 /// Every procedure declaration in `file`, `text`'s tree, at any depth.
@@ -292,7 +367,7 @@ impl Session {
     ) -> Result<Vec<CallHierarchyItem>, Error> {
         let doc = self.document(uri)?;
         let byte = doc.index.byte(&doc.text, position);
-        let here = sites(&doc.text, &doc.syntax().parse.file);
+        let here = DocSites::new(doc.syntax(), &doc.text).near(byte);
 
         if let Some(site) = here.iter().find(|s| contains(s.name_span, byte)) {
             return Ok(site_item(uri.as_str(), &doc.text, site)
@@ -328,24 +403,25 @@ impl Session {
         Ok(items)
     }
 
-    /// Keep the calls a check of `checked`'s program resolved in its open documents.
+    /// Keep the calls a check of `checked`'s program resolved in its open documents, those that
+    /// `calls` has.
     pub(crate) fn remember_call_graphs(
         &self,
         checked: &DocumentUri,
-        analysis: &crate::semantic::Analysis,
+        calls: impl Fn(&Path) -> Option<Arc<FileCalls>>,
     ) {
         let root = self.root(checked);
         let generation = self.semantic_revision();
         let mut graphs = self.call_graphs.borrow_mut();
 
-        for uri in self.documents.keys().filter(|uri| self.root(uri) == root) {
-            let Some(file) = analysis.calls(Path::new(uri.path())) else {
+        for uri in self.documents_under(&root) {
+            let Some(file) = calls(Path::new(uri.path())) else {
                 continue;
             };
 
             if graphs
                 .get(uri)
-                .is_some_and(|old| old.generation == generation && Arc::ptr_eq(&old.file, file))
+                .is_some_and(|old| old.generation == generation && Arc::ptr_eq(&old.file, &file))
             {
                 continue;
             }
@@ -354,7 +430,7 @@ impl Session {
                 uri.clone(),
                 Rc::new(CallGraph {
                     generation,
-                    file: file.clone(),
+                    file,
                 }),
             );
         }
@@ -371,7 +447,7 @@ impl Session {
         }
 
         self.with_semantic(uri, &doc.text, |analysis, _| {
-            self.remember_call_graphs(uri, analysis);
+            self.remember_call_graphs(uri, |path| analysis.calls(path));
             Some(())
         });
         self.call_graphs.borrow().get(uri).cloned().or(old)
@@ -382,7 +458,7 @@ impl Session {
     fn call_target(
         &self,
         uri: &DocumentUri,
-        here: &[Site],
+        here: &DocSites,
         shift: &crate::semantic::DocMap,
         fact: &CallFact,
         sources: &mut TargetSources,
@@ -393,7 +469,8 @@ impl Session {
             let doc = self.document(uri).ok()?;
             let declared =
                 shift.to_doc(fact.target.site.name_span.0, crate::semantic::Bias::After)?;
-            let site = declared_at(here, declared)?;
+            let near = here.near(declared);
+            let site = declared_at(&near, declared)?;
 
             if site.header != fact.target.site.header {
                 return None;
@@ -449,7 +526,7 @@ impl Session {
             let Ok(doc) = self.document(&caller_uri) else {
                 continue;
             };
-            let here = sites(&doc.text, &doc.syntax().parse.file);
+            let here = DocSites::new(doc.syntax(), &doc.text);
             let shift =
                 crate::semantic::DocMap::between(graph.file.text.as_bytes(), doc.text.as_bytes());
 
@@ -467,7 +544,8 @@ impl Session {
                     continue;
                 }
 
-                let Some(site) = calling(&here, at) else {
+                let near = here.near(at);
+                let Some(site) = calling(&near, at) else {
                     continue;
                 };
                 let Some(caller) = site_item(caller_uri.as_str(), &doc.text, site) else {
@@ -494,9 +572,10 @@ impl Session {
         let Ok((uri, doc)) = self.document_entry(&requested) else {
             return Ok(Vec::new());
         };
-        let here = sites(&doc.text, &doc.syntax().parse.file);
+        let here = DocSites::new(doc.syntax(), &doc.text);
         let start = doc.index.byte(&doc.text, item.selection_range.start);
-        let Some(me) = here.iter().find(|site| contains(site.name_span, start)) else {
+        let declared = here.near(start);
+        let Some(me) = declared.iter().find(|site| contains(site.name_span, start)) else {
             return Ok(Vec::new());
         };
         let Some(graph) = self.call_graph(uri) else {
@@ -512,7 +591,7 @@ impl Session {
                 continue;
             };
 
-            if calling(&here, at).is_none_or(|site| site.name_span != me.name_span) {
+            if calling(&here.near(at), at).is_none_or(|site| site.name_span != me.name_span) {
                 continue;
             }
 

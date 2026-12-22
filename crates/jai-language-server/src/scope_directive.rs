@@ -99,8 +99,8 @@ fn declarations(text: &Arc<str>) -> Arc<[Declared]> {
         #[cfg(test)]
         PARSES.with(|n| n.set(n.get() + 1));
 
-        let syntax = jaic::parser::Syntax::new(FileId(0), text);
-        let items: Arc<[Declared]> = declared(&syntax.parse.file).into();
+        let parsed = jaic::parser::parse_file_ide(FileId(0), text);
+        let items: Arc<[Declared]> = declared(&parsed.file).into();
 
         recent.insert(0, (text.clone(), items.clone()));
         recent.truncate(RECENT_FILES);

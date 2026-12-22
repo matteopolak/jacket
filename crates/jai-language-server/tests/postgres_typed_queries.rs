@@ -2,20 +2,15 @@
 //! describe service connects, and once its answer arrives a bad column is reported where it is.
 //! Skipped unless `JACKET_DATABASE_URL` names a database holding the schema of
 //! `stdlib/Extensions/Postgres/tests/typed/schema.sql`, for example
-//! `postgres://postgres@127.0.0.1:5432/jai_typed_test`. The describe worker reads the variable
-//! itself, so it has to be set for the whole test run.
+//! `postgres://postgres@127.0.0.1:5432/jai_typed_test`; with `JACKET_TEST_REQUIRE_DATABASE` set,
+//! a missing URL fails instead. The describe worker reads the variable itself, so it has to be
+//! set for the whole test run.
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use jai_language_server::services::EditorServices;
 use jai_language_server::{DocumentUri, Limits, Session};
 use jaic::service::{ServiceConfig, Services};
-
-fn database_url() -> Option<String> {
-    jacket_config::env::DATABASE_URL
-        .get()
-        .filter(|url| !url.is_empty())
-}
 
 fn messages(s: &Session, uri: &DocumentUri) -> Vec<String> {
     s.diagnostics(uri)
@@ -35,12 +30,11 @@ main :: () {}
 
 #[test]
 fn a_bad_column_is_reported_once_the_describe_answer_arrives() {
-    if database_url().is_none() {
-        eprintln!("skipped: needs JACKET_DATABASE_URL");
+    if test_support::toolchain::database_url().is_none() {
         return;
     }
 
-    let jaic = test_support::toolchain::built_jaic();
+    let jaic = test_support::toolchain::private_jaic();
     let dir = test_support::lsp::project("pg-typed-editor", &[("main.jai", PROGRAM)]);
     let mut environment = test_support::lsp::environment();
 
@@ -99,12 +93,11 @@ main :: () {}
 
 #[test]
 fn a_typed_row_hovers_as_its_columns() {
-    if database_url().is_none() {
-        eprintln!("skipped: needs JACKET_DATABASE_URL");
+    if test_support::toolchain::database_url().is_none() {
         return;
     }
 
-    let jaic = test_support::toolchain::built_jaic();
+    let jaic = test_support::toolchain::private_jaic();
     let dir = test_support::lsp::project("pg-typed-hover", &[("main.jai", ROW_PROGRAM)]);
     let mut environment = test_support::lsp::environment();
 
@@ -122,8 +115,7 @@ fn a_typed_row_hovers_as_its_columns() {
     let hover = |s: &Session| {
         s.hover(&uri, at)
             .unwrap()
-            .map(|h| h.contents.value)
-            .unwrap_or_default()
+            .map_or_default(|h| h.contents.value)
     };
     let deadline = Instant::now() + Duration::from_secs(120);
     let mut shown = hover(&s);

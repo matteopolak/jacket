@@ -181,3 +181,77 @@ fn document_symbols_right_after_an_edit_answer_from_the_outline_made_ahead() {
         assert_eq!(names(&answer(&mut json, &woken, messages, id)), expected);
     }
 }
+
+/// A report stored since the client pulled the workspace's is compared with the one it was
+/// handed when the next message goes out, which may be while an edited document is parsed:
+/// the programs are found from the documents, so that waits for the parse.
+#[test]
+fn an_edit_while_the_programs_are_indexed_does_not_read_the_document_before_its_parse() {
+    let dir = test_support::lsp::project(
+        "edit-while-indexed",
+        &[
+            ("a.jai", "main :: () { x: int = \"text\"; }\n"),
+            ("b.jai", "main :: () { y: int = \"text\"; }\n"),
+            ("c.jai", "main :: () { z: int = \"text\"; }\n"),
+            (
+                "jacket.toml",
+                "[project]\nentry = [\"a.jai\", \"b.jai\", \"c.jai\"]\n",
+            ),
+        ],
+    );
+    let mut json = JsonSession::new(Limits::default(), test_support::lsp::environment());
+    let (wake, woken) = channel();
+
+    json.compile_on_workers(std::sync::Arc::new(move || {
+        let _ = wake.send(());
+    }));
+    json.defer_publications(true);
+    let uri = test_support::lsp::uri_of(&dir.join("a.jai"));
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "rootUri": test_support::lsp::uri_of(dir.path()).as_str(), "capabilities": {
+                "textDocument": {"diagnostic": {}},
+                "workspace": {"diagnostics": {"refreshSupport": true}}}}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+            "uri": uri.as_str(), "languageId": "jai", "version": 1,
+            "text": "main :: () { x: int = \"text\"; }\n"}}}),
+    );
+    let messages = send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 2, "method": "workspace/diagnostic",
+            "params": {"previousResultIds": []}}),
+    );
+
+    answer(&mut json, &woken, messages, 2);
+
+    for version in 2..40 {
+        // Until another program's report is stored.
+        while json.parsing() || json.compiles_waiting() {
+            woken.recv_timeout(Duration::from_secs(60)).unwrap();
+            json.compiles_landed().unwrap();
+        }
+
+        json.background_work().unwrap();
+        let out = send(
+            &mut json,
+            &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+                "textDocument": {"uri": uri.as_str(), "version": version},
+                "contentChanges": [{"text": format!("main :: () {{ x: int = \"{version}\"; }}\n")}]}}),
+        );
+
+        assert!(
+            !out.iter()
+                .any(|m| m["method"] == "window/logMessage" && m["params"]["type"] == 1),
+            "{out:?}"
+        );
+    }
+}

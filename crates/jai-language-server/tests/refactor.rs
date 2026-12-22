@@ -280,6 +280,35 @@ main :: () {
     declined(text, cursor(text, "a :=", 0), "Inline variable");
 }
 
+#[test]
+fn declines_to_inline_a_value_that_would_differ_at_the_use() {
+    for text in [
+        // A name the value reads is written, or declared again.
+        "main :: () {\n    a := 1;\n    x := a;\n    a = 5;\n    b := x;\n}\n",
+        "main :: () {\n    a := 1;\n    x := a + 1;\n    {\n        a := 100;\n        b := x + a;\n    }\n}\n",
+        "main :: () {\n    a := 1;\n    x := a;\n    for 0..3 {\n        b := x;\n        a += 1;\n    }\n}\n",
+        // Memory the value reads is written.
+        "P :: struct { a: int; }\nmain :: () {\n    p: P;\n    x := p.a;\n    q := *p;\n    q.a = 5;\n    b := x;\n}\n",
+        // A call may change what a global holds.
+        "g := 1;\nbump :: () { g += 1; }\nmain :: () {\n    x := g;\n    bump();\n    b := x;\n}\n",
+    ] {
+        declined(text, cursor(text, "x :=", 0), "Inline variable");
+    }
+}
+
+#[test]
+fn declines_to_extract_past_a_call_that_runs_first() {
+    let text = "n := 0;
+next :: () -> int { n += 1; return n; }
+two :: (a: int, b: int) {}
+main :: () {
+    two(next(), next() * 10);
+}
+";
+
+    declined(text, select(text, "next() * 10"), "Extract into variable");
+}
+
 // Fill in missing cases and fields
 
 const KINDS: &str = "Kind :: enum { ONE; TWO; THREE; FOUR; }
@@ -294,6 +323,27 @@ describe :: (k: Kind) -> int {
     return result;
 }
 ";
+
+#[test]
+fn missing_cases_name_each_value_once() {
+    let text = "E :: enum { A :: 0; B :: 1; ALIAS :: A; C :: 2; OTHER :: C; }
+f :: (e: E) {
+    if e == {
+        case .B;
+    }
+}
+";
+    let out = run(text, cursor(text, "if e ==", 1), "Add missing cases");
+
+    assert!(
+        out.contains("case .A;") && out.contains("case .C;"),
+        "{out}"
+    );
+    assert!(
+        !out.contains("ALIAS;\n") && !out.contains("OTHER;\n"),
+        "{out}"
+    );
+}
 
 #[test]
 fn fills_in_the_missing_cases_of_an_enum_switch() {
@@ -332,7 +382,9 @@ f :: (k: Kind) -> int {
     let out = run(text, cursor(text, "if k", 0), "Add missing cases (2)");
 
     assert!(
-        out.contains("        case .TWO; return 2;\n        case .ONE;\n        case .THREE;\n        case; return 0;\n"),
+        out.contains(
+            "        case .TWO; return 2;\n        case .ONE; #through;\n        case .THREE; #through;\n        case; return 0;\n"
+        ),
         "{out}"
     );
 }
@@ -794,12 +846,13 @@ fn missing_cases_fill_every_switch_shape() {
         (
             "if k == ",
             "{ case .TWO; case; }",
-            "{ case .TWO;\n        case .ONE;\n        case .THREE;\n        case; }".to_string(),
+            "{ case .TWO;\n        case .ONE; #through;\n        case .THREE; #through;\n        case; }"
+                .to_string(),
         ),
         (
             "if k == ",
             "{\n        case .TWO; case; }",
-            "{\n        case .TWO;\n        case .ONE;\n        case .THREE;\n        case; }"
+            "{\n        case .TWO;\n        case .ONE; #through;\n        case .THREE; #through;\n        case; }"
                 .to_string(),
         ),
     ];
@@ -937,4 +990,228 @@ fn refactorings_edit_only_what_they_change() {
         select(EXTRACT_PROCEDURE, procedure),
         "Extract into procedure",
     );
+}
+
+// Extract into variable: the value keeps the type it has where it is.
+
+const TYPED: &str = "Color :: enum { RED; GREEN; }
+SIZE :: 200;
+narrow :: (v: u8) {}
+paint :: (c: Color) {}
+wide :: (v: float64) {}
+plain :: (v: int) {}
+many :: (v: ..u8) {}
+total :: () -> u16 {
+    return 300;
+}
+main :: () {
+    n: u8 = 1;
+    narrow(200);
+    narrow(SIZE);
+    paint(.GREEN);
+    wide(0.5);
+    plain(12);
+    many(7, 8);
+    n = 250;
+    m := n + 9;
+}
+";
+
+#[test]
+fn an_extracted_value_is_declared_with_the_type_of_its_place() {
+    for (marker, from, declaration) in [
+        ("200);", 0, "value: u8 = 200;"),
+        ("SIZE);", 0, "value: u8 = SIZE;"),
+        (".GREEN);", 0, "value: Color = .GREEN;"),
+        ("0.5);", 0, "value: float64 = 0.5;"),
+        ("12);", 0, "value := 12;"),
+        ("8);", 0, "value: u8 = 8;"),
+        ("250;", 0, "value: u8 = 250;"),
+        ("9;", 0, "value: u8 = 9;"),
+        ("300;", 0, "value: u16 = 300;"),
+    ] {
+        let at = TYPED.rfind(marker).unwrap() + from;
+        let length = marker.trim_end_matches([';', ')']).len();
+        let range = Range {
+            start: position(TYPED, at),
+            end: position(TYPED, at + length),
+        };
+        let list = actions(TYPED, range);
+        let action = titled(&list, "Extract into variable")
+            .unwrap_or_else(|| panic!("{marker}: not offered"));
+        let out = apply(TYPED, action);
+
+        compiles(&out);
+
+        assert!(out.contains(declaration), "{marker}: {out}");
+    }
+}
+
+/// The variable assigned to is the one in scope, not the last one of that name above.
+#[test]
+fn an_extracted_value_has_the_type_of_the_variable_in_scope() {
+    let text = "main :: () {
+    n: u8 = 1;
+    {
+        n: u16 = 2;
+        n += 1;
+    }
+    n = 250;
+}
+other :: (n: u8) {
+    {
+        n: u32 = 7;
+        n = 70000;
+    }
+}
+";
+
+    for (marker, declaration) in [
+        ("250", "value: u8 = 250;"),
+        ("70000", "value: u32 = 70000;"),
+    ] {
+        let out = run(text, select(text, marker), "Extract into variable");
+
+        assert!(out.contains(declaration), "{marker}: {out}");
+    }
+}
+
+#[test]
+fn a_number_whose_type_nothing_says_is_not_extracted() {
+    let text = "S :: struct { a: u8; }\nmain :: () {\n    s: S;\n    s.a = 200;\n}\n";
+
+    declined(text, select(text, "200"), "Extract into variable");
+}
+
+#[test]
+fn missing_fields_are_only_those_with_a_value_to_write() {
+    let text = "T :: enum {}\nS :: struct {\n    a: int;\n    fixed: [4] int;\n    grows: [..] int;\n    view: [] int;\n    anything: Any;\n    kind: Type;\n}\nmain :: () {\n    s := S.{a = 1};\n}\n";
+    let out = run(text, cursor(text, "S.{", 3), "Add missing fields");
+
+    assert!(out.contains("view = .[]"), "{out}");
+    assert!(out.contains("S.{a = 1, view = .[]}"), "{out}");
+    assert!(!out.contains("---"), "{out}");
+}
+
+#[test]
+fn an_ifx_that_reads_the_name_it_declares_over_is_left_alone() {
+    let text =
+        "main :: () {\n    x := 1;\n    {\n        x := ifx x > 0 then x + 1 else 0;\n    }\n}\n";
+
+    declined(text, cursor(text, "x := ifx", 6), "Convert ifx to if/else");
+}
+
+#[test]
+fn a_procedure_is_not_extracted_from_under_a_using() {
+    let text = "S :: struct { a: int; }\nmain :: () {\n    s: S;\n    using s;\n    a += 1;\n}\n";
+
+    declined(text, select(text, "a += 1;"), "Extract into procedure");
+}
+
+#[test]
+fn declines_to_inline_into_a_defer_that_runs_after_a_write() {
+    for text in [
+        "show :: (v: int) {}\nmain :: () {\n    a := 1;\n    x := a;\n    defer show(x);\n    a = 5;\n}\n",
+        "show :: (v: int) {}\nmain :: () {\n    a := 1;\n    x := a;\n    {\n        defer {\n            show(x);\n        }\n        a += 1;\n    }\n}\n",
+    ] {
+        declined(text, cursor(text, "x :=", 0), "Inline variable");
+    }
+
+    // Nothing is written after it: the value is the same when the block ends.
+    let text =
+        "show :: (v: int) {}\nmain :: () {\n    a := 1;\n    x := a;\n    defer show(x);\n}\n";
+    let out = run(text, cursor(text, "x :=", 0), "Inline variable");
+
+    assert!(out.contains("    defer show(a);\n"), "{out}");
+}
+
+#[test]
+fn declines_to_inline_under_a_loop_that_names_what_the_value_reads() {
+    for text in [
+        "main :: () {\n    i := 10;\n    x := i + 1;\n    for i: 0..3 {\n        b := x;\n    }\n}\n",
+        "main :: () {\n    xs: [2] int;\n    n := 10;\n    x := n + 1;\n    for value, n: xs {\n        b := x;\n    }\n}\n",
+    ] {
+        declined(text, cursor(text, "x :=", 0), "Inline variable");
+    }
+}
+
+#[test]
+fn declines_to_extract_what_a_loop_by_pointer_writes_into() {
+    let text = "main :: () {
+    xs: [3] int;
+    for *xs {
+        it.* = 1;
+    }
+}
+";
+
+    declined(
+        text,
+        select_after(text, "for *", "xs"),
+        "Extract into variable",
+    );
+    let text = "S :: struct { items: [3] int; }
+main :: () {
+    s: S;
+    for *s.items {
+        it.* = 1;
+    }
+}
+";
+
+    declined(
+        text,
+        select_after(text, "for *", "s.items"),
+        "Extract into variable",
+    );
+    declined(
+        text,
+        select_after(text, "for *", "s"),
+        "Extract into variable",
+    );
+}
+
+/// The range of `marker` where it follows `before`.
+fn select_after(text: &str, before: &str, marker: &str) -> Range {
+    let at = text.find(&format!("{before}{marker}")).unwrap() + before.len();
+
+    Range {
+        start: position(text, at),
+        end: position(text, at + marker.len()),
+    }
+}
+
+#[test]
+fn declines_to_rewrite_over_a_comment_it_would_drop() {
+    let ifx = "main :: () {\n    n := 4;\n    big: bool;\n    big = ifx n > 3 /* why */ then true else false;\n}\n";
+
+    declined(ifx, cursor(ifx, "big = ifx", 0), "Convert ifx to if/else");
+    let branches = "main :: () {\n    n := 4;\n    a: int;\n    if n > 3 {\n        // the big ones\n        a = 1;\n    } else {\n        a = 2;\n    }\n}\n";
+
+    declined(
+        branches,
+        cursor(branches, "if n", 0),
+        "Convert if/else to ifx",
+    );
+    let inline = "main :: () {\n    n := 4;\n    doubled := /* twice */ n * 2;\n    total := doubled + 1;\n}\n";
+
+    declined(inline, cursor(inline, "doubled :=", 0), "Inline variable");
+    let fill = "P :: struct { x: int; y: int; }\nmain :: () {\n    p := P.{ /* later */ };\n}\n";
+
+    declined(fill, cursor(fill, "P.{ ", 2), "Add missing fields");
+    let parens = "main :: () {\n    n := 4;\n    total := 2 * (/* sum */ n + 1);\n}\n";
+
+    declined(
+        parens,
+        select(parens, "(/* sum */ n + 1)"),
+        "Extract into variable",
+    );
+}
+
+#[test]
+fn rewrites_keep_the_comments_that_travel_with_their_code() {
+    let text = "main :: () {\n    n := 4;\n    doubled := n * /* twice */ 2;\n    total := doubled + 1;\n}\n";
+    let out = run(text, cursor(text, "doubled :=", 0), "Inline variable");
+
+    assert!(out.contains("(n * /* twice */ 2) + 1;"), "{out}");
 }

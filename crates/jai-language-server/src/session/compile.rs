@@ -134,15 +134,7 @@ impl Session {
     pub(crate) fn root(&self, uri: &DocumentUri) -> DocumentUri {
         let actual = self.document_uri(uri).unwrap_or_else(|| uri.clone());
         let uri = &actual;
-        let loaded: BTreeSet<DocumentUri> = self
-            .analyses
-            .values()
-            .flat_map(|a| {
-                a.loads
-                    .iter()
-                    .map(|(target, _)| self.document_uri(target).unwrap_or_else(|| target.clone()))
-            })
-            .collect();
+        let loaded = self.loaded_documents();
 
         if !loaded.contains(uri) {
             return uri.clone();
@@ -153,6 +145,46 @@ impl Session {
             .find(|d| !loaded.contains(*d) && self.reachable(d).contains(&uri))
             .unwrap_or(uri)
             .clone()
+    }
+
+    /// The open documents whose `root` is `root`. Calling `root` for each would walk every load
+    /// again for every document.
+    pub(crate) fn documents_under(&self, root: &DocumentUri) -> Vec<&DocumentUri> {
+        let loaded = self.loaded_documents();
+        let mut roots: BTreeMap<&DocumentUri, &DocumentUri> = BTreeMap::new();
+
+        for top in self.documents.keys().filter(|d| !loaded.contains(*d)) {
+            for reached in self.reachable(top) {
+                roots.entry(reached).or_insert(top);
+            }
+        }
+
+        self.documents
+            .keys()
+            .filter(|uri| {
+                let top = loaded.contains(*uri).then(|| roots.get(uri)).flatten();
+
+                top.copied().unwrap_or(uri) == root
+            })
+            .collect()
+    }
+
+    /// Every file some analysis `#load`s.
+    fn loaded_documents(&self) -> BTreeSet<DocumentUri> {
+        self.load_walks.set(self.load_walks.get() + 1);
+        self.analyses
+            .values()
+            .flat_map(|a| {
+                a.loads
+                    .iter()
+                    .map(|(target, _)| self.document_uri(target).unwrap_or_else(|| target.clone()))
+            })
+            .collect()
+    }
+
+    /// How many times the files loaded by others were collected.
+    pub fn load_walks(&self) -> usize {
+        self.load_walks.get()
     }
 
     /// What a compile of the program containing `uri` needs, with `uri`'s text replaced by
@@ -279,6 +311,35 @@ impl Session {
         Some((Arc::new(files), root, dirs))
     }
 
+    /// Whether a build that may own `uri` is still being run on a worker, with nothing yet
+    /// saying it does. What waits for this check then waits for the run, as for any compile.
+    ///
+    /// ```text
+    /// if self.awaiting_build(uri) {
+    ///     return Err(Error::CheckUnavailable);
+    /// }
+    /// ```
+    pub(crate) fn awaiting_build(&self, uri: &DocumentUri) -> bool {
+        let Ok(doc) = self.document(uri) else {
+            return false;
+        };
+
+        // Choosing the program runs the builds that have not run.
+        if self.compile_inputs(uri, &doc.text).is_none() {
+            return false;
+        }
+
+        let builds = self.builds_without_facts(uri);
+        let mut cache = self.semantic.borrow_mut();
+        let running = builds.iter().any(|entry| cache.is_compiling(entry));
+
+        if running {
+            cache.wait_for_compile();
+        }
+
+        running
+    }
+
     /// The program `uri` is compiled in: its root and import folders. The open document no
     /// other open document loads is compiled from the project's entry file (which may load
     /// it, or build it from a metaprogram), so the files of the program that are not open are
@@ -393,6 +454,11 @@ impl Session {
         self.stdlib_reader.borrow_mut().use_thread(wake.clone());
         self.workspace_scanner.borrow_mut().use_thread(wake.clone());
         self.semantic.borrow_mut().use_workers(wake);
+    }
+
+    /// See `JsonSession::debug_panic_in_next_background_job`.
+    pub(crate) fn debug_panic_next_job(&self) {
+        self.semantic.borrow().debug_panic_next_job();
     }
 
     /// Keeps the compiles the workers finished; whether any was kept, so what waited for one
@@ -520,6 +586,32 @@ impl Session {
             }
 
             self.sync_builds(&cache);
+            drop(cache);
+
+            // The compile is kept for a few programs only, and indexing takes each program's
+            // diagnostics and lints from its compile. Taken here, from this one, indexing finds the
+            // program done and does not compile it again.
+            if self.snapshot_due(&entry)
+                && !jaic::interrupt::fired()
+                && self.snapshot_program(&entry)
+            {
+                self.lint_beside(&entry);
+            }
+
+            // The request waits for the compile of the program `uri` is in, which the next
+            // probes would push out if it were not the one they push out last: the others go
+            // first.
+            let own = self.key(environment, Path::new(uri.path()));
+            let builds_uri = self
+                .index
+                .borrow()
+                .builds
+                .get(&entry)
+                .is_some_and(|facts| facts.sources.contains_key(&own));
+
+            if !builds_uri {
+                self.semantic.borrow_mut().mark_idle(&entry);
+            }
         }
     }
 
@@ -577,6 +669,8 @@ impl Session {
         let (files, root, dirs) = self.compile_inputs(uri, text)?;
         let path = Path::new(uri.path());
         let mut cache = self.semantic.borrow_mut();
+
+        cache.recall_exact(environment, &root, &dirs, &files);
 
         if let Some(exact) = cache.cached(environment, &root, &dirs, &files) {
             exact.focus(path);

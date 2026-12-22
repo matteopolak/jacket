@@ -97,8 +97,8 @@ fn initialize(session: &mut JsonSession) {
         "utf-16"
     );
     assert_eq!(
-        output[0]["result"]["capabilities"]["experimental"]["jai"]["compileTimeExecution"],
-        false
+        output[0]["result"]["capabilities"]["experimental"]["jai"],
+        json!({ "expansions": true })
     );
 }
 

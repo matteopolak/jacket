@@ -139,7 +139,10 @@ fn an_open_jailint_toml_configures_the_lints() {
     );
 
     assert!(
-        published.iter().all(|m| m["params"]["uri"] == settings),
+        published
+            .iter()
+            .filter(|m| m["method"] == "textDocument/publishDiagnostics")
+            .all(|m| m["params"]["uri"] == settings),
         "typing must not apply settings: {published:?}"
     );
     let published = notify(
@@ -489,4 +492,25 @@ fn strict_lifetime_configuration_is_applied_to_open_documents() {
         diagnostics.iter().all(|d| d["code"] != "pointer_lifetime"),
         "{diagnostics:?}"
     );
+}
+
+#[test]
+fn an_insert_with_a_comment_inside_is_not_offered_to_inline() {
+    let text = "main :: () {\n    #insert /* where it came from */ \"a := 1;\";\n    a += 1;\n}\n";
+    let mut s = session();
+
+    s.open(uri(), 1, text.into()).unwrap();
+    let cursor = at_nth(text, "#insert", 0, 1);
+    let actions = s
+        .code_actions(
+            &uri(),
+            Range {
+                start: cursor,
+                end: cursor,
+            },
+        )
+        .unwrap();
+    let titles: Vec<&str> = actions.iter().map(|a| a.title.as_str()).collect();
+
+    assert_eq!(titles, ["Show #insert expansion"]);
 }

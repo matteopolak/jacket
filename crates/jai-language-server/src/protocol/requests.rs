@@ -519,13 +519,6 @@ impl JsonSession {
             item["documentation"] = json!({ "kind": "markdown", "value": doc });
         }
 
-        if let Some(data) = &data
-            && let Some(detail) = item.get("detail").and_then(Value::as_str)
-            && let Some(scoped) = self.session.completion_scoped_detail(data, detail)
-        {
-            item["detail"] = json!(scoped);
-        }
-
         item
     }
 
@@ -586,14 +579,26 @@ impl JsonSession {
     /// (`relatedDocumentSupport`). An edit in one file changes the errors of the files that load
     /// it, and a client that pulls only the file it edited, like Neovim for its open buffers,
     /// learns that from here. `None` when there are none or the client does not take them.
-    fn related_reports(&self, target: &DocumentUri, stage: Stage) -> Option<Value> {
-        if !self.related_documents {
+    ///
+    /// Making them costs a look at every open document, and a client that pulls each one after
+    /// opening them would pay that once per pull: they are made again only when something may
+    /// have changed them since a pull last carried them all.
+    fn related_reports(&mut self, target: &DocumentUri, stage: Stage) -> Option<Value> {
+        let now = (self.session.semantic_revision(), stage);
+
+        if !self.related_documents || self.related_sent == Some(now) {
             return None;
         }
 
-        let related: serde_json::Map<String, Value> = self
-            .session
-            .publications_staged(stage)
+        let started = self.session.compile_work().started;
+        let (reports, complete) = self.session.pull_reports(stage);
+
+        // A compile made on the way may change a report made before it.
+        if complete && self.session.compile_work().started == started {
+            self.related_sent = Some(now);
+        }
+
+        let related: serde_json::Map<String, Value> = reports
             .into_iter()
             .filter(|(other, ..)| other != target.as_str())
             .map(|(other, _, diagnostics)| {
@@ -660,6 +665,12 @@ impl JsonSession {
             "lintSeconds": work.lint_seconds,
             "compilesBesideLints": work.beside_lints,
             "bodies": work.bodies,
+            "declarations": work.declarations,
+            "declarationFallbacks": work
+                .fallbacks
+                .seen()
+                .map(|(reason, count)| (reason.name().to_string(), count.into()))
+                .collect::<serde_json::Map<_, _>>(),
             "steps": self.steps.json(),
         })
     }

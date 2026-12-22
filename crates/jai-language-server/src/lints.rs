@@ -22,7 +22,6 @@ use crate::session::{Session, Unchecked};
 /// The kind of the action that applies every safe fix in a document.
 pub const FIX_ALL_KIND: &str = "source.fixAll.jailint";
 
-
 /// A settings file (`jacket.toml`) rather than a Jai document.
 pub(crate) fn is_config(uri: &DocumentUri) -> bool {
     jacket_config::is_config_file(Path::new(uri.path()))
@@ -86,10 +85,37 @@ impl Session {
     /// the defaults when there is none; `None` when it excludes the document, or when the file
     /// is broken (its problems are its own diagnostics).
     pub(crate) fn lint_config(&self, path: &Path) -> Option<Config> {
-        let config = match self.find_lint_config(path) {
-            Ok(found) => found.unwrap_or_default(),
-            Err(crate::config::Broken) => return None,
+        self.lint_config_shared(path)
+            .map(|config| (*config).clone())
+    }
+
+    /// `lint_config`, shared: the settings of a folder are made once, until a settings file may
+    /// have changed (`Index::config_changed`).
+    pub(crate) fn lint_config_shared(&self, path: &Path) -> Option<std::rc::Rc<Config>> {
+        let folder = path.parent()?;
+        let epoch = self.index.borrow().config_epoch;
+        let known = {
+            let mut memo = self.lint_settings.borrow_mut();
+
+            if memo.0 != epoch {
+                *memo = (epoch, jaic::fxhash::HashMap::default());
+            }
+
+            memo.1.get(folder).cloned()
         };
+        let found = known.unwrap_or_else(|| {
+            let made = self
+                .find_lint_config(path)
+                .map(|found| std::rc::Rc::new(found.unwrap_or_default()));
+
+            self.lint_settings
+                .borrow_mut()
+                .1
+                .insert(folder.to_path_buf(), made.clone());
+            made
+        });
+        let config = found.ok()?;
+
         (!config.excluded(path)).then_some(config)
     }
 
@@ -131,7 +157,10 @@ impl Session {
             .iter()
             .filter(|(_, d)| crate::semantic::parse_error_keyed(&d.text, d.key).is_none())
             .map(|(u, _)| Path::new(u.path()))
-            .filter(|p| self.lint_config(p).is_some_and(|c| c.root == config.root))
+            .filter(|p| {
+                self.lint_config_shared(p)
+                    .is_some_and(|c| c.root == config.root)
+            })
             .map(Path::to_path_buf)
             .collect();
         let group = [(config, together)];
@@ -179,6 +208,7 @@ impl Session {
         }
 
         Diagnostic {
+            compiler_code: None,
             range,
             severity: match l.level {
                 Level::Deny => DiagnosticSeverity::Error,
@@ -224,12 +254,77 @@ impl Session {
             self.published_lints.borrow_mut().insert(key.clone(), found);
         }
 
-        Some(
-            lints
-                .iter()
-                .filter_map(|l| self.lint_diagnostic(uri, l))
-                .collect(),
-        )
+        let mut diagnostics: Vec<Diagnostic> = lints
+            .iter()
+            .filter_map(|l| self.lint_diagnostic(uri, l))
+            .collect();
+
+        diagnostics.extend(self.run_path_diagnostics(uri));
+        Some(diagnostics)
+    }
+
+    /// An Information diagnostic on each call of `uri` that is on the way from a `#run` to a
+    /// call some machine cannot make (`unportable_run`), linked to the warning on the `#run`.
+    /// Only in the project's own files.
+    fn run_path_diagnostics(&self, uri: &DocumentUri) -> Vec<Diagnostic> {
+        let path = Path::new(uri.path());
+        let Some(config) = self.lint_config(path) else {
+            return Vec::new();
+        };
+        let Ok(doc) = self.document(uri) else {
+            return Vec::new();
+        };
+        let outside = !path.starts_with(&config.root)
+            || jaic::sema::Options::host()
+                .stdlib_root()
+                .is_some_and(|stdlib| path.starts_with(stdlib) && !config.root.starts_with(stdlib));
+
+        if outside {
+            return Vec::new();
+        }
+
+        let found = self.run_semantic(uri, &doc.text, |analysis, _| {
+            Some(analysis.unportable_runs(&config))
+        });
+        let mut out: Vec<Diagnostic> = Vec::new();
+
+        for jailint::RunLint {
+            lint,
+            text,
+            ..
+        } in known(found).flatten().unwrap_or_default()
+        {
+            let warning = self.location_in(&lint.path, &text, lint.start, lint.end);
+
+            for label in &lint.secondary {
+                let Some(at) = self.location_in(&label.path, &label.text, label.start, label.end)
+                else {
+                    continue;
+                };
+
+                if at.uri != uri.as_str() || out.iter().any(|d| d.range == at.range) {
+                    continue;
+                }
+
+                out.push(Diagnostic {
+                    compiler_code: None,
+                    range: at.range,
+                    severity: DiagnosticSeverity::Information,
+                    code: DiagnosticCode::rule(lint.rule),
+                    message: format!("on the way from a `#run`: {}", label.message),
+                    related: warning
+                        .iter()
+                        .map(|w| crate::model::RelatedInformation {
+                            uri: w.uri.clone(),
+                            range: w.range,
+                            message: lint.message.clone(),
+                        })
+                        .collect(),
+                });
+            }
+        }
+
+        out
     }
 
     /// The findings of the rules `jaic` owns in the text of `uri` now, as soon as its compile is
@@ -241,11 +336,21 @@ impl Session {
         let mut lints = self.carried(uri);
 
         if let Some(fresh) = self.meaning_lints(uri) {
+            let doc = self.document(uri).ok();
+            // The name a stale suppression names is the text it covers.
+            let stale_jailint_name = |l: &Lint| {
+                doc.as_ref().is_some_and(|doc| {
+                    doc.text
+                        .get(l.start..l.end)
+                        .is_some_and(names_a_rule_jailint_owns)
+                })
+            };
+
             // A stale name of a rule `jailint` owns can only be judged with that rule's
             // findings, which the lint pass makes: the last one stands until then.
             lints.retain(|l| {
                 !jaic::meaning::rules::RULES.iter().any(|r| r.name == l.rule)
-                    || (l.rule == "unused_suppression" && stale_name_of_a_jailint_rule(&l.message))
+                    || (l.rule == "unused_suppression" && stale_jailint_name(l))
             });
             lints.extend(fresh);
 
@@ -274,12 +379,27 @@ impl Session {
         }
 
         let answering = self.set_answering(false);
-        let lints = self.run_semantic(uri, &doc.text, |analysis, path| {
-            analysis.meaning_lints(path, &config)
-        });
+        let found = (|| {
+            let (key, declarations) = known(self.run_semantic(uri, &doc.text, |analysis, _| {
+                Some((analysis.key(), analysis.declarations_edited()))
+            }))??;
+
+            // The rules read the file's tree and text whole, so the bodies an edit replaced move
+            // into the file first, as for the lint pass (`Session::lints`). A replaced declaration
+            // is left as it is: the lint pass settles it, and the next edit of declarations
+            // replaces it from the compile as the edit left it.
+            if declarations || !self.semantic.borrow_mut().settle(key) {
+                return None;
+            }
+
+            known(self.run_semantic(uri, &doc.text, |analysis, path| {
+                analysis.meaning_lints(path, &config)
+            }))
+            .flatten()
+        })();
 
         self.set_answering(answering);
-        known(lints).flatten()
+        found
     }
 
     /// The lints last published for `uri`, moved to where they are in its text now. A lint an
@@ -476,10 +596,8 @@ fn known<T>(answer: Result<Option<T>, Unchecked>) -> Option<Option<T>> {
     answer.ok()
 }
 
-/// `message` is `unused_suppression`'s finding for a name that is a rule `jailint` owns, a
-/// category or `all`: only a pass over every rule can judge those.
-fn stale_name_of_a_jailint_rule(message: &str) -> bool {
-    let name = message.split('`').nth(1).unwrap_or_default();
-
+/// `name`, the text a stale suppression covers, is a rule `jailint` owns, a category or `all`:
+/// only a pass over every rule can judge those.
+fn names_a_rule_jailint_owns(name: &str) -> bool {
     jaic::lints::resolve(name).is_none_or(|rule| rule.owner != jaic::lints::Owner::Jaic)
 }

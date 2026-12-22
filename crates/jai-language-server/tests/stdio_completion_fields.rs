@@ -66,6 +66,7 @@ impl Editor {
         server.send(
             json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "workspaceFolders": [{"uri": uri_of(root).as_str(), "name": "w"}],
+            "initializationOptions": {"programStatus": true},
             "capabilities": {}}}),
         );
         server.until(30, |m| m["id"] == 1).expect("initialized");
@@ -81,7 +82,19 @@ impl Editor {
             next: 10,
         };
 
+        editor.until_checked();
+
         (editor, uri.as_str().to_owned())
+    }
+
+    /// Waits for the server to say it has finished checking the project, whatever the build's
+    /// speed: it sends `jai/programs` with `checking` false when no program is left to check.
+    fn until_checked(&self) {
+        self.server
+            .until(1800, |m| {
+                m["method"] == "jai/programs" && m["params"]["checking"] == false
+            })
+            .expect("the project was checked");
     }
 
     /// Types `text` at the position, as one edit.
@@ -105,7 +118,7 @@ impl Editor {
         done: impl Fn(&[String]) -> bool,
     ) -> Vec<String> {
         let mut labels = Vec::new();
-        // A sanitizer build takes several times as long to check the project as a release build.
+        // The edit is checked on its own: the first check of the project is over by now.
         let deadline = Instant::now() + Duration::from_secs(180);
 
         while Instant::now() < deadline {
@@ -207,6 +220,39 @@ fn fields_reached_through_using_are_offered() {
     }
 
     assert!(!has(&labels, "name"), "{labels:?}");
+}
+
+/// Requests stop the check under way so they are answered at once. A check stopped that way
+/// must still finish while they keep coming, faster than it takes.
+#[test]
+fn diagnostics_arrive_while_requests_keep_coming() {
+    let (mut editor, uri) = Editor::open("tour/navigation.jai", NAVIGATION);
+    let line = line_of(NAVIGATION, "puppy :=");
+
+    editor.type_at(&uri, 2, line, 0, "    broken := no_such_name;\n");
+
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let mut published = false;
+
+    while !published && Instant::now() < deadline {
+        editor.next += 1;
+        let id = editor.next;
+
+        editor.server.send(
+            json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/completion",
+            "params": {"textDocument": {"uri": uri}, "position": {"line": line, "character": 4},
+            "context": {"triggerKind": 1}}}),
+        );
+        editor.server.until(30, |m| {
+            published |= m["method"] == "textDocument/publishDiagnostics"
+                && m["params"]["diagnostics"]
+                    .to_string()
+                    .contains("no_such_name");
+            m["id"].as_i64() == Some(id)
+        });
+    }
+
+    assert!(published, "the edit's error was never published");
 }
 
 #[test]

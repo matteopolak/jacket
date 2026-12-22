@@ -114,6 +114,8 @@ pub struct Diagnostic {
     pub range: Range,
     pub severity: DiagnosticSeverity,
     pub code: DiagnosticCode,
+    /// What the compiler calls the problem, when the compiler made the diagnostic.
+    pub compiler_code: Option<jaic::diagnostics::Code>,
     pub message: String,
     /// Places the message refers to (`relatedInformation`).
     pub related: Vec<RelatedInformation>,

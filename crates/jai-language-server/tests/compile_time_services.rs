@@ -6,7 +6,11 @@ use std::time::{Duration, Instant};
 
 use jai_language_server::services::EditorServices;
 use jai_language_server::{DocumentUri, Limits, Session};
-use jaic::service::{ServiceConfig, Services};
+use jaic::service::{ServiceConfig, ServiceProvider, ServiceStatus, Services};
+
+/// A time limit for tests that hold a service's answer back themselves: long enough that a
+/// loaded machine does not turn a held answer into a failure.
+const HELD: Duration = Duration::from_secs(600);
 
 fn session_with_services(jaic: PathBuf, folder: &std::path::Path) -> Session {
     let mut environment = test_support::lsp::environment();
@@ -14,6 +18,7 @@ fn session_with_services(jaic: PathBuf, folder: &std::path::Path) -> Session {
     environment.services = Some(Arc::new(EditorServices::new(Services::new(
         ServiceConfig {
             jaic: Some(jaic),
+            timeout: HELD,
             ..ServiceConfig::default()
         },
     ))));
@@ -54,7 +59,7 @@ fn program(request: &str) -> String {
 
 #[test]
 fn a_pending_answer_is_unknown_until_it_arrives() {
-    let jaic = test_support::toolchain::built_jaic();
+    let jaic = test_support::toolchain::private_jaic();
     let dir = test_support::lsp::project("services-pending", &[]);
     let gate = dir.path().join("gate");
     let request = format!("hold:{}", jacket_config::slashed(&gate));
@@ -84,9 +89,73 @@ fn a_pending_answer_is_unknown_until_it_arrives() {
     );
 }
 
+/// The compile that asks again may be what collects a late answer. What was compiled while it
+/// was pending is out of date all the same.
+#[test]
+fn an_answer_a_compile_collects_still_counts_as_an_arrival() {
+    let dir = test_support::lsp::project("services-collected", &[]);
+    let gate = dir.path().join("gate");
+    let services = EditorServices::new(Services::new(ServiceConfig {
+        jaic: Some(test_support::toolchain::private_jaic()),
+        timeout: HELD,
+        ..ServiceConfig::default()
+    }));
+    let upper = test_support::lsp::repo_path("stdlib/Extensions/Service/tests/services/upper.jai");
+    let request = format!("hold:{}", jacket_config::slashed(&gate)).into_bytes();
+
+    assert_eq!(
+        services.ask(&upper, &request).status,
+        ServiceStatus::Pending
+    );
+    std::fs::write(&gate, "").unwrap();
+    let deadline = Instant::now() + Duration::from_secs(60);
+
+    while services.ask(&upper, &request).status == ServiceStatus::Pending {
+        assert!(Instant::now() < deadline, "the answer never arrived");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+
+    // The server looks for arrivals only while something is waited for.
+    assert!(services.waiting());
+    assert!(services.take_arrivals());
+    assert!(!services.take_arrivals());
+    assert!(!services.waiting());
+}
+
+/// A service that never answers is stopped at the time limit, and is not asked again at once.
+#[test]
+fn a_service_that_never_answers_fails_at_its_time_limit() {
+    let dir = test_support::lsp::project("services-silent", &[]);
+    let services = Services::new(ServiceConfig {
+        jaic: Some(test_support::toolchain::private_jaic()),
+        timeout: Duration::from_secs(1),
+        // The second call comes before the back-off ends, however long this test is off the CPU.
+        backoff_min: HELD,
+        backoff_max: HELD,
+        ..ServiceConfig::default()
+    });
+    let upper = test_support::lsp::repo_path("stdlib/Extensions/Service/tests/services/upper.jai");
+    // The service waits for a file that is never made.
+    let request = format!("hold:{}", jacket_config::slashed(&dir.path().join("gate")));
+    let reply = services.call(&upper, request.into_bytes());
+    let body = String::from_utf8_lossy(&reply.body);
+
+    assert_eq!(reply.status, ServiceStatus::Failed, "{body}");
+    assert!(
+        body.starts_with("the service did not answer within 1 s"),
+        "{body}"
+    );
+
+    let next = services.call(&upper, b"again".to_vec());
+    let body = String::from_utf8_lossy(&next.body);
+
+    assert_eq!(next.status, ServiceStatus::Failed, "{body}");
+    assert!(body.contains("is not restarted for"), "{body}");
+}
+
 #[test]
 fn an_unavailable_service_reports_nothing_in_the_editor() {
-    let jaic = test_support::toolchain::built_jaic();
+    let jaic = test_support::toolchain::private_jaic();
     let dir = test_support::lsp::project(
         "services-gone",
         &[("main.jai", &program("gone:no database"))],
@@ -105,7 +174,7 @@ fn an_unavailable_service_reports_nothing_in_the_editor() {
 
 #[test]
 fn an_untrusted_workspace_never_asks() {
-    let jaic = test_support::toolchain::built_jaic();
+    let jaic = test_support::toolchain::private_jaic();
     let dir = test_support::lsp::project("services-untrusted", &[("main.jai", &program("late"))]);
     let mut s = session_with_services(jaic, &dir);
 

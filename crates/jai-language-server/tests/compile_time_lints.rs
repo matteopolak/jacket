@@ -1,6 +1,6 @@
 //! The lifetime lints know which procedures only compile-time code runs, as the command line
 //! does, although the editor's compile releases the lowered code once it is checked.
-use jai_language_server::{DiagnosticCode, Range, TextChange};
+use jai_language_server::{DiagnosticCode, Range, Stage, TextChange};
 use test_support::lsp::{open_file, position, project};
 
 /// `make` returns a boxed value that points at its own frame; only `#run` calls it, and a
@@ -212,6 +212,152 @@ fn an_edit_before_a_procedure_keeps_the_chains_of_its_summary_in_place() {
     let text = format!("{}{inserted}{}", &MOVED[..at], &MOVED[at..]);
     let dir = project("moved-chains-fresh", &[("main.jai", &text)]);
     let (fresh, fresh_uri, _) = open_file(&dir, "main.jai");
+
+    assert_eq!(edited, lint_details(&fresh, &fresh_uri));
+}
+
+/// The editor's own route after an edit: the quick pass publishes what it can at once, and the
+/// full pass follows. The quick one leaves what the last full pass kept, so the full one still
+/// reuses it, after every edit.
+#[test]
+fn the_quick_pass_leaves_what_the_full_pass_reuses() {
+    let dir = project("quick-pass-reuse", &[("main.jai", CALLED)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+
+    assert!(s.diagnostics(&uri).is_ok());
+    let at = position(CALLED, CALLED.find("_ = value;").unwrap());
+
+    for version in 2..5 {
+        s.change(
+            &uri,
+            version,
+            &[TextChange {
+                range: Some(Range {
+                    start: at,
+                    end: at,
+                }),
+                range_length: None,
+                text: format!("v{version} := 2;\n_ = v{version};\n"),
+            }],
+        )
+        .unwrap();
+        let quick = s.publications_staged(Stage::Compile);
+
+        assert!(
+            quick[0]
+                .2
+                .iter()
+                .any(|d| d.message.contains("returns the address")),
+            "{quick:#?}"
+        );
+        let before = jailint::statements_reused();
+
+        assert!(s.diagnostics(&uri).is_ok());
+        assert!(
+            jailint::statements_reused() > before,
+            "the full pass after edit {version} reused nothing"
+        );
+    }
+}
+
+/// `main` calls `release` through a variable. It returns no procedure and names no global that
+/// holds one, so what every other body's indirect calls reach cannot depend on it.
+const PASSED: &str = "#import \"Basic\";\n\
+\n\
+release :: (x: *int) {\n\
+    free(x);\n\
+}\n\
+\n\
+keep :: (x: *int) {\n\
+}\n\
+\n\
+apply :: (f: (x: *int), x: *int) {\n\
+    f(x);\n\
+}\n\
+\n\
+main :: () {\n\
+    p := New(int);\n\
+    f := release;\n\
+    f(p);\n\
+    apply(keep, p);\n\
+    print(\"%\\n\", p.*);\n\
+}\n";
+
+/// An edit of a body that handles procedures, without returning or storing one, keeps the
+/// program's table of what indirect calls reach, and finds what a fresh session does.
+#[test]
+fn an_edit_of_a_body_that_calls_through_a_variable_keeps_the_call_targets() {
+    let dir = project("kept-targets", &[("main.jai", PASSED)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let before = lint_details(&s, &uri);
+
+    assert!(before.iter().any(|l| l.contains("freed")), "{before:#?}");
+    let built = jailint::call_targets_built();
+    let mut text = PASSED.to_string();
+    let mut found = Vec::new();
+
+    for (version, (was, now)) in [("= release", "= keep"), ("= keep", "= release")]
+        .into_iter()
+        .enumerate()
+    {
+        let at = text.find(was).unwrap();
+
+        s.change(
+            &uri,
+            version as i32 + 2,
+            &[TextChange {
+                range: Some(Range {
+                    start: position(&text, at),
+                    end: position(&text, at + was.len()),
+                }),
+                range_length: None,
+                text: now.into(),
+            }],
+        )
+        .unwrap();
+        text = text.replacen(was, now, 1);
+        found.push((text.clone(), lint_details(&s, &uri)));
+        assert_eq!(jailint::call_targets_built(), built, "after {now}");
+    }
+
+    for (text, edited) in found {
+        let fresh = project("kept-targets-fresh", &[("main.jai", &text)]);
+        let (fresh, fresh_uri, _) = open_file(&fresh, "main.jai");
+
+        assert_eq!(edited, lint_details(&fresh, &fresh_uri), "{text}");
+    }
+}
+
+/// A body that returns a procedure decides what its callers' indirect calls reach: after an edit
+/// of it, what `main` is told is what a fresh session tells.
+#[test]
+fn an_edit_of_a_body_that_returns_a_procedure_is_seen_by_its_callers() {
+    let source = PASSED.replace("f := release;", "f := pick();")
+        + "\nHandler :: #type (x: *int);\n\npick :: () -> Handler {\n    return release;\n}\n";
+    let dir = project("returned-targets", &[("main.jai", &source)]);
+    let (mut s, uri, _) = open_file(&dir, "main.jai");
+    let before = lint_details(&s, &uri);
+
+    assert!(before.iter().any(|l| l.contains("freed")), "{before:#?}");
+    let at = source.find("return release").unwrap() + "return ".len();
+
+    s.change(
+        &uri,
+        2,
+        &[TextChange {
+            range: Some(Range {
+                start: position(&source, at),
+                end: position(&source, at + "release".len()),
+            }),
+            range_length: None,
+            text: "keep".into(),
+        }],
+    )
+    .unwrap();
+    let edited = lint_details(&s, &uri);
+    let text = source.replace("return release", "return keep");
+    let fresh = project("returned-targets-fresh", &[("main.jai", &text)]);
+    let (fresh, fresh_uri, _) = open_file(&fresh, "main.jai");
 
     assert_eq!(edited, lint_details(&fresh, &fresh_uri));
 }

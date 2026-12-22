@@ -87,6 +87,40 @@ fn untrusted_computed_insert_reports_no_unknown_names() {
     assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
 }
 
+/// A struct whose alignment is computed by a `#run` has no known layout while compile-time
+/// code is refused, so a local made from a call returning it has no known type. A call that
+/// takes that local, with a procedure of that name in each of two modules, says nothing about
+/// which one it means.
+#[test]
+fn untrusted_call_on_a_value_of_unknown_type_is_not_ambiguous() {
+    let main = "#import \"Basic\";\n\
+        #import,dir \"first\";\n#import,dir \"second\";\n#import,dir \"third\";\n\
+        main :: () {\n    made := make();\n    release(*made);\n}\n";
+    let first = "release :: (n: *s64) {}\n";
+    let second = "release :: (m: *u8) {}\n";
+    let third = "alignment :: () -> s64 { return 16; }\n\
+        Aligned :: struct { x: s64 #align #run alignment(); }\n\
+        make :: () -> Aligned { a: Aligned; return a; }\n\
+        release :: (a: *Aligned) {}\n";
+    let dir = project(
+        "unknown_argument",
+        &[
+            ("main.jai", main),
+            ("first/module.jai", first),
+            ("second/module.jai", second),
+            ("third/module.jai", third),
+        ],
+    );
+    let (mut s, uri, text) = open_file(&dir, "main.jai");
+
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+    s.set_trusted(false);
+    let made = hover_at(&s, &uri, &text, "made :=");
+
+    assert!(made.contains("made: ?"), "{made}");
+    assert_eq!(check_errors(&s, &uri), Vec::<String>::new());
+}
+
 const SETUP: &str = "    w := compiler_create_workspace(\"app\");\n    \
     options := get_build_options(w);\n    options.output_type = .NO_OUTPUT;\n    \
     set_build_options(options, w);\n    add_build_file(\"main.jai\", w);\n    \
@@ -270,4 +304,91 @@ fn an_untrusted_workspace_reads_the_module_folders_from_the_metaprogram_text() {
 
     assert!(errors.iter().any(|e| e.contains("Computed")), "{errors:?}");
     assert!(!errors.iter().any(|e| e.contains("Literal")), "{errors:?}");
+}
+
+/// A struct holding a `Vec2` from the shipped Linear module, and a local made from it.
+const LINEAR_FIELD: &str = "#import \"Extensions/Linear\";\n\
+    Holder :: struct {\n    position: Vec2;\n    id: s64;\n}\n\
+    make :: () -> Holder {\n    return .{};\n}\n\
+    main :: () {\n    held := make();\n    held;\n}\n";
+
+#[test]
+fn untrusted_workspace_lays_out_the_shipped_stdlib_types() {
+    let dir = project("linear-layout", &[("main.jai", LINEAR_FIELD)]);
+    let (mut s, uri, text) = open_file(&dir, "main.jai");
+
+    s.set_trusted(false);
+    // The alignment of a `Vec2` comes from a `#run` in the shipped module, which is not the
+    // workspace's code: it runs, so the local keeps its type.
+    let held = hover_at(&s, &uri, &text, "held;");
+
+    assert!(held.contains("Holder"), "{held}");
+    assert!(!held.contains('?'), "{held}");
+}
+
+#[test]
+fn untrusted_workspace_does_not_run_its_own_code_through_the_stdlib() {
+    let src = "#import \"Basic\";\n\
+        mark :: () -> s64 {\n    print(\"ran\\n\");\n    return 8;\n}\n\
+        apply :: ($F: () -> s64) -> s64 { return F(); }\n\
+        ANSWER :: #run apply(mark);\n\
+        main :: () {\n    local := ANSWER;\n    local;\n}\n";
+    let dir = project("trust-callback", &[("main.jai", src)]);
+    let (mut s, uri, text) = open_file(&dir, "main.jai");
+
+    s.set_trusted(false);
+    assert!(
+        !hover_at(&s, &uri, &text, "local;").contains(": 8"),
+        "workspace code ran"
+    );
+}
+
+/// A `#run` in a library file that calls a procedure of the workspace, passed to it as a
+/// polymorphic parameter, for the length of an array. The workspace's own code holds no
+/// `#run`, so only the check on what a running thunk reaches refuses it. The errors of a
+/// program that reads the length wrongly: one when the length is known, none when it is not.
+fn library_run_reaches(trusted: bool) -> Vec<String> {
+    let stdlib = project(
+        "trust-library",
+        &[(
+            "Probe/module.jai",
+            "Sized :: struct($F: () -> s64) {\n    data: [#run F()] u8;\n}\n",
+        )],
+    );
+    let work = project(
+        "trust-library-work",
+        &[(
+            "main.jai",
+            "#import \"Probe\";\n\
+             mark :: () -> s64 {\n    return 8;\n}\n\
+             main :: () {\n    v: Sized(mark);\n    wrong: [3] u8 = v.data;\n}\n",
+        )],
+    );
+    let root = stdlib.path().to_path_buf();
+    let mut environment = test_support::lsp::lean_environment();
+
+    environment.options = std::sync::Arc::new(move |_| {
+        let mut options = jaic::sema::Options::host();
+
+        options.runtime_support = false;
+        options.stack_trace = false;
+        options.import_paths = vec![root.clone()];
+        options.preload_stdlib = Some(root.clone());
+        options
+    });
+    let mut s = jai_language_server::Session::new(Limits::default(), environment);
+
+    s.set_workspace_folders(vec![work.path().to_path_buf()]);
+    let (uri, _) = test_support::lsp::open_from_disk(&mut s, work.path(), "main.jai");
+
+    s.set_trusted(trusted);
+    check_errors(&s, &uri)
+}
+
+#[test]
+fn untrusted_library_code_does_not_reach_a_workspace_procedure() {
+    let trusted = library_run_reaches(true);
+
+    assert_eq!(trusted.len(), 1, "{trusted:?}");
+    assert_eq!(library_run_reaches(false), Vec::<String>::new());
 }

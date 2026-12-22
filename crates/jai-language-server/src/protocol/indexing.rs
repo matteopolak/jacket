@@ -20,12 +20,27 @@ const CHOICES: [(&str, Indexing); 3] = [
 ];
 
 impl JsonSession {
-    /// The `indexing` setting: it decides, and the question is not asked.
+    /// The `indexing` setting: it decides, and the question is not asked. Clients send it with
+    /// every change of any setting, so only a change of its own counts: the user may have chosen
+    /// otherwise since. Removing it (an empty string) goes back to the user's choice.
     pub(super) fn configure_indexing(&mut self, settings: &Value) {
-        if let Some(indexing) = settings["indexing"].as_str().and_then(Indexing::parse) {
-            self.indexing_from_setting = true;
-            self.session.set_indexing(indexing);
+        let Some(text) = settings["indexing"].as_str() else {
+            return;
+        };
+        let setting = Indexing::parse(text);
+
+        if (setting.is_none() && !text.is_empty()) || setting == self.indexing_setting {
+            return;
         }
+
+        self.indexing_setting = setting;
+        let indexing = setting.unwrap_or_else(|| {
+            self.indexing_folder()
+                .and_then(|folder| self.kept_choices().get(&folder).copied())
+                .unwrap_or_default()
+        });
+
+        self.session.set_indexing(indexing);
     }
 
     /// Once the client is initialized: the choice kept for the workspace, else the question,
@@ -36,7 +51,7 @@ impl JsonSession {
             return Vec::new();
         };
 
-        if self.indexing_from_setting || self.choices_file().is_none() {
+        if self.indexing_setting.is_some() || self.choices_file().is_none() {
             return Vec::new();
         }
 

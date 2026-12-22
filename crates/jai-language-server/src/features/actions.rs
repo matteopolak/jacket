@@ -4,6 +4,7 @@ use jaic::ide::meta::IdeExpansionKind;
 use super::{
     HINT_CHARS, ambiguous_params, clip, inferred_name_ends, inline_insert, literal, span_of,
 };
+use crate::refactor::keeps_comments;
 use crate::session::{Session, contains};
 use crate::{CodeAction, Command, DocumentUri, Error, InlayHint, InlayHintKind, Range, TextEdit};
 
@@ -134,11 +135,18 @@ impl Session {
                         && e.effects.clock_at.is_none()
                         && e.effects.ran.is_none()
                 })
+                .and_then(|lit| typed_literal(&e.detail, lit))
                 .map(|lit| ("Replace #run with its value", span, lit)),
             _ => None,
         };
 
         if let Some((title, span, new_text)) = edit
+            && keeps_comments(
+                text,
+                &doc.syntax().lexed.comments,
+                &[(span.start, span.end)],
+                &[&new_text],
+            )
             && let Some(range) = self.range_of(uri, span)
         {
             actions.push(CodeAction {
@@ -431,5 +439,17 @@ impl Session {
         hints.extend(constant_hints);
         hints.sort_by_key(|(at, _)| *at);
         Ok(hints.into_iter().map(|(_, h)| h).collect())
+    }
+}
+
+/// `literal`, a value of the type named `ty`, written so that it keeps that type where an
+/// untyped literal would take another one. `None` when it cannot be (an enum's value).
+fn typed_literal(ty: &str, literal: String) -> Option<String> {
+    match ty {
+        "s64" | "float32" | "float" | "int" | "bool" | "string" | "Type" => Some(literal),
+        "u8" | "u16" | "u32" | "u64" | "s8" | "s16" | "s32" | "float64" => {
+            Some(format!("cast({ty}) {literal}"))
+        }
+        _ => None,
     }
 }

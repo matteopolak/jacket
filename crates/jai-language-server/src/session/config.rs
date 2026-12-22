@@ -78,7 +78,7 @@ impl Session {
     pub fn take_logs(&self) -> Vec<String> {
         let mut logs = self.index.borrow_mut().take_logs();
 
-        logs.extend(crate::semantic::take_unit_logs());
+        logs.extend(self.semantic.borrow_mut().take_logs());
         logs
     }
 
@@ -104,6 +104,12 @@ impl Session {
     /// number alone, and the second stays bounded).
     pub fn compile_counts(&self) -> (usize, usize) {
         self.semantic.borrow().counts()
+    }
+
+    /// How many edits inside one body changed the facts of other bodies too, as one that made or
+    /// took back an instance does.
+    pub(crate) fn reaching_edits(&self) -> usize {
+        self.semantic.borrow().reaching()
     }
 
     /// The hashes made and bytes copied for text on this thread so far (for tests and the
@@ -317,6 +323,13 @@ impl Session {
 
     /// The inputs of a compile may have changed.
     pub(super) fn touch(&self) {
+        self.shape_generation.set(self.shape_generation.get() + 1);
+        self.touch_text();
+    }
+
+    /// The text of a source file changed and its shape did not (see `buffer_edited`): the
+    /// inputs of a compile changed, but the programs and what they reach did not.
+    pub(super) fn touch_text(&self) {
         self.generation.set(self.generation.get() + 1);
         self.inputs.borrow_mut().clear();
         *self.open_file_identities.borrow_mut() = None;
@@ -362,16 +375,23 @@ impl Session {
     /// A file changed on disk (`created_or_deleted` when it appeared or went away): what was
     /// read from it is read again.
     pub fn file_changed(&mut self, path: &Path, created_or_deleted: bool) {
-        self.inputs_changed(path, created_or_deleted, true);
+        self.inputs_changed(path, created_or_deleted, true, false);
     }
 
     pub(super) fn buffer_changed(&mut self, path: &Path, created_or_deleted: bool) {
-        self.inputs_changed(path, created_or_deleted, false);
+        self.inputs_changed(path, created_or_deleted, false, false);
+    }
+
+    /// The text of the open source file `path` was edited, and `shape_kept` says the lines that
+    /// decide which programs there are and which files they reach (`crate::auto_import::shape_lines`)
+    /// are as they were: the programs and what they reach are then as they were too.
+    pub(super) fn buffer_edited(&mut self, path: &Path, shape_kept: bool) {
+        self.inputs_changed(path, false, false, shape_kept);
     }
 
     /// Whether a change of `path` on disk alters nothing the compiles hold: an open document's
     /// buffer is what they read, and a file whose text is the one every finished compile read
-    /// (the hash its build recorded) is the same file.
+    /// (the hash its build recorded, and what each kept compile read) is the same file.
     fn disk_change_is_invisible(&self, path: &Path) -> bool {
         // The compiles read an open source file from its buffer, but a settings file from the
         // text last saved: saving it changes what they read.
@@ -390,6 +410,21 @@ impl Session {
         };
         let key = self.key(env, path);
         let hash = crate::semantic::text_hash(&bytes);
+
+        // A build's record is of the last time it ran: a compile kept since may have read
+        // another text, and what it found is of that text.
+        let stale = |read: &Option<u64>| *read != Some(hash);
+
+        if self.semantic.borrow().stamps_of(&key).iter().any(stale)
+            || self
+                .workspace_diagnostics
+                .borrow()
+                .stamps_of(&key)
+                .any(|read| stale(&read))
+        {
+            return false;
+        }
+
         let index = self.index.borrow();
         let mut seen = false;
 
@@ -422,7 +457,13 @@ impl Session {
         !seen.is_empty() && seen.iter().all(|stamp| *stamp == Some(now))
     }
 
-    fn inputs_changed(&mut self, path: &Path, created_or_deleted: bool, disk: bool) {
+    fn inputs_changed(
+        &mut self,
+        path: &Path,
+        created_or_deleted: bool,
+        disk: bool,
+        shape_kept: bool,
+    ) {
         if !created_or_deleted
             && path.extension().is_some_and(|e| e == "toml")
             && !self.semantic.borrow().compiles_waiting()
@@ -435,11 +476,14 @@ impl Session {
             return;
         }
 
-        self.touch();
+        if shape_kept {
+            self.touch_text();
+        } else {
+            self.touch();
+        }
 
         if created_or_deleted {
             self.semantic.borrow_mut().forget_paths();
-            self.keys.clear();
         }
 
         let path = self.key(&self.environment, path);
@@ -477,6 +521,8 @@ impl Session {
 
         if created_or_deleted {
             index.created_or_deleted(path);
+        } else if shape_kept {
+            index.changed_text(path);
         } else {
             index.changed(path);
         }

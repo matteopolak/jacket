@@ -1,6 +1,9 @@
 //! The suppression comments of a file are read once, however many files with warnings are asked about.
 //!
 //! Ours: when the language server lexes and parses a file for its warnings.
+//!
+//! The count is process-wide, so this is a binary of its own: beside the other tests it would also count
+//! their files whenever they run as threads of one process.
 use std::sync::Arc;
 
 use test_support::lsp::{session_over, uri_of};

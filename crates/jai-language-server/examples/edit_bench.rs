@@ -47,14 +47,14 @@ fn main() {
     let [dir, file, line] = rest.as_slice() else {
         panic!("usage: edit_bench [--edits N] [--stdlib DIR] DIR FILE LINE");
     };
-    let dir = std::fs::canonicalize(dir).expect("a directory");
-    let file = std::fs::canonicalize(file).expect("a file");
+    let dir = jaic::paths::canonicalize_or_absolute(dir).expect("a directory");
+    let file = jaic::paths::canonicalize_or_absolute(file).expect("a file");
     let line: u32 = line.parse::<u32>().expect("a line number") - 1;
     let text = std::fs::read_to_string(&file).expect("a readable file");
     let target = text.lines().nth(line as usize).expect("LINE inside FILE");
     let indent = target.len() - target.trim_start().len();
     let statement = format!("{}bench_edit := 1;\n", &target[..indent]);
-    let uri = DocumentUri::parse(&format!("file://{}", file.display())).expect("a file URI");
+    let uri = DocumentUri::from_path(&file).expect("a file URI");
 
     let mut session = Session::new(Limits::default(), environment(stdlib));
 

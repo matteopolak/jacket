@@ -14,7 +14,7 @@ class LoadedFileTests(unittest.TestCase):
         root = Path(temporary.name)
         for name, text in files.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
-            (root / name).write_text(text)
+            (root / name).write_text(text, encoding="utf-8")
         return root
 
     def test_loaders_are_found_beside_the_file_and_one_folder_up(self):

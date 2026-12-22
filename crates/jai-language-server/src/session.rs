@@ -1,3 +1,16 @@
+//! The language server applies `jacket.toml` on save. Unfinished typing never changes active settings or produces configuration warnings.
+//!
+//! ## Saved snapshot and open buffer
+//!
+//! - `Session` keeps the editable document apart from its saved snapshot. Project discovery, completion, linting and formatting read the snapshot.
+//! - `textDocument/didSave` commits the buffer, invalidates dependent analysis and refreshes diagnostics. Embedded clients call `Session::save`.
+//! - An invalid saved configuration warns once per distinct problem and falls back to defaults. Saving a fix resets the warning.
+//! - Closing without saving discards edits. Watched-file events read disk, not the buffer, so there are no duplicate warnings.
+//!
+//! ## Changing the lifecycle
+//!
+//! Route config readers through the saved snapshot (`config::SessionFiles`, `auto_import::Sources`) and update both when the lifecycle changes. Lookup, defaults and validation live in `jacket-config`. There is no debounce and no per-keystroke application.
+
 use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::BTreeMap;
@@ -129,6 +142,11 @@ impl Document {
             .get_or_init(|| Syntax::new(jaic::source::FileId(0), &self.text))
     }
 
+    /// The syntax of `text`, if something made it already.
+    pub(crate) fn syntax_if_made(&self) -> Option<&Syntax> {
+        self.syntax.get()
+    }
+
     /// The names `text` exports.
     pub(crate) fn scan(&self) -> &Arc<FileScan> {
         self.scan
@@ -257,16 +275,25 @@ pub struct Session {
     /// Reads the stdlib's module index on a thread of its own once compiles go to workers.
     pub(crate) stdlib_reader: RefCell<crate::auto_import::StdlibReader>,
     pub(crate) workspace_scanner: RefCell<crate::auto_import::WorkspaceScanner>,
-    /// What `auto_import::canonical_key` answered for each path asked about, so a file is
-    /// resolved once, not once per request. Paths keep their identity until a file is created
-    /// or deleted (`inputs_changed`), which empties it, as it does the folder listings.
-    pub(crate) keys: jaic::paths::CanonCache,
+    /// The identity of each path asked about (`jaic::paths::file_identity`), so a file is
+    /// resolved once, not once per request: the cache of `semantic`, which every compile reads
+    /// too. A path keeps its identity till a file is created or deleted (`inputs_changed`),
+    /// which empties it, as it does the folder listings.
+    pub(crate) keys: Arc<jaic::paths::CanonCache>,
     /// The text of each generated source (`add_build_string`, `#import,string`) a location
     /// pointed into, by the `jai-generated:` URI it was given (`generated_uri`).
     generated: RefCell<std::collections::BTreeMap<String, std::sync::Arc<str>>>,
     /// Bumped by anything that can change a compile's inputs: an open document, a file on
     /// disk, the workspace folders.
     generation: std::cell::Cell<u64>,
+    /// `generation`, but not moved by an edit that leaves the shape of its file as it was
+    /// (`Session::buffer_edited`): what the programs of the workspace are made of.
+    shape_generation: std::cell::Cell<u64>,
+    /// The lint settings found for each folder, as of a `config_epoch` (`Session::lint_config_shared`).
+    pub(crate) lint_settings: RefCell<LintSettings>,
+    /// The hash and line index of the text of each workspace file the diagnostics snapshots
+    /// read, by the text they were made from (`Session::text_facts`).
+    pub(crate) snapshot_texts: RefCell<jaic::fxhash::HashMap<PathBuf, SnapshotText>>,
     /// The last `compile_inputs` answers, the newest last, with the generation, document and
     /// text each was for: working them out reads folders and copies every open document,
     /// which a burst of requests on one version would otherwise repeat. Two, as completion
@@ -275,6 +302,8 @@ pub struct Session {
     inputs: RefCell<Vec<InputsMemo>>,
     /// Filesystem-proven identities of open documents, invalidated with every input change.
     open_file_identities: RefCell<Option<Vec<(PathBuf, DocumentUri)>>>,
+    /// See `load_walks`.
+    load_walks: std::cell::Cell<usize>,
     /// The code each other target's compile skipped too (by file and target, byte ranges), for
     /// the generation it was found in: not compiled for again. Code no target checks (a file
     /// nothing loads, a branch on yet another CPU) would otherwise compile every target on
@@ -317,6 +346,7 @@ pub struct Session {
     indexing_was: Cell<bool>,
     /// The last indexing step left its program for the lints a worker is making.
     indexing_held: Cell<bool>,
+    patience: patience::Patiences,
     workspace_diagnostics: RefCell<workspace_diagnostics::WorkspaceDiagnostics>,
     /// The programs the user unloaded (`unload_program`): not checked while nobody asks.
     unloaded: std::collections::BTreeSet<PathBuf>,
@@ -345,6 +375,18 @@ pub(crate) type PublishedLints = (Arc<str>, Vec<jailint::Lint>);
 /// The open files, the root file and the module folders of a compile.
 type CompileInputs = (semantic::Buffers, PathBuf, Vec<PathBuf>);
 
+/// What `lint_config_shared` found: the epoch of the settings it read, and each folder's.
+pub(crate) type LintSettings = (
+    u64,
+    jaic::fxhash::HashMap<
+        PathBuf,
+        Result<std::rc::Rc<jailint::config::Config>, crate::config::Broken>,
+    >,
+);
+
+/// A file's text, its hash and its line index.
+pub(crate) type SnapshotText = (Arc<str>, u64, std::rc::Rc<crate::position::LineIndex>);
+
 /// `compile_inputs`' last answer: generation, document, its text (`None` for the document's
 /// own) and the inputs.
 type InputsMemo = (u64, DocumentUri, Option<String>, CompileInputs);
@@ -354,7 +396,7 @@ type InputsMemo = (u64, DocumentUri, Option<String>, CompileInputs);
 type Completions = (String, Vec<IdeName>, BTreeMap<u32, String>);
 
 impl Session {
-    /// `auto_import::canonical_key` of `path`, from the session's cache of them.
+    /// `jaic::paths::file_identity` of `path`, from the session's cache of them.
     pub(crate) fn key(&self, env: &Environment, path: &std::path::Path) -> PathBuf {
         crate::auto_import::memo_key(&self.keys, env, path)
     }
@@ -362,6 +404,8 @@ impl Session {
     /// A session over `environment`, which the type-checked answers read their files and
     /// compiler options from.
     pub fn new(limits: Limits, environment: Environment) -> Self {
+        let semantic = semantic::Cache::default();
+        let keys = semantic.canonical().clone();
         let session = Self {
             limits,
             documents: BTreeMap::new(),
@@ -369,7 +413,7 @@ impl Session {
             analyses: BTreeMap::new(),
             parsed: BTreeMap::new(),
             environment,
-            semantic: RefCell::default(),
+            semantic: RefCell::new(semantic),
             call_graphs: RefCell::default(),
             polymorph_index: RefCell::default(),
             synced_builds: std::cell::Cell::new(0),
@@ -391,11 +435,15 @@ impl Session {
             index: RefCell::default(),
             stdlib_reader: RefCell::default(),
             workspace_scanner: RefCell::default(),
-            keys: jaic::paths::CanonCache::new(),
+            keys,
             generated: RefCell::default(),
             generation: std::cell::Cell::new(0),
+            shape_generation: std::cell::Cell::new(0),
+            lint_settings: RefCell::default(),
+            snapshot_texts: RefCell::default(),
             inputs: RefCell::default(),
             open_file_identities: RefCell::default(),
+            load_walks: std::cell::Cell::new(0),
             unreached: RefCell::default(),
             defer_compiles: std::cell::Cell::new(false),
             background: std::cell::Cell::new(0),
@@ -412,6 +460,7 @@ impl Session {
             body_mark: RefCell::default(),
             indexing_was: Cell::new(false),
             indexing_held: Cell::new(false),
+            patience: patience::Patiences::default(),
             workspace_diagnostics: RefCell::default(),
             unloaded: std::collections::BTreeSet::new(),
             loaded: std::collections::BTreeSet::new(),
@@ -477,6 +526,14 @@ mod indexing;
 pub(crate) use indexing::Indexing;
 mod navigation;
 mod parsing;
+mod patience;
+pub use parsing::verify_relexing;
+#[cfg(test)]
+#[path = "awaited_compile_tests.rs"]
+mod awaited_compile_tests;
+#[cfg(test)]
+#[path = "path_identity_tests.rs"]
+mod path_identity_tests;
 mod programs;
 #[cfg(test)]
 #[path = "stale_build_tests.rs"]

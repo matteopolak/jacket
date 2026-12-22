@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use jaic::build::WorkspaceObserver;
 use jaic::diagnostics::Code;
-use jaic::fxhash::HashSet;
+use jaic::fxhash::HashMap;
 use jaic::ide::lint_compile::{CheckLimits, LintCompile, LintRoot, LintSetup};
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::interp::SandboxHost;
@@ -19,23 +19,45 @@ use super::{BuildFacts, BuiltProgram, Environment};
 
 /// `path`'s id among the files `compiler` compiled.
 pub(super) fn find_file(compiler: &Compiler, path: &Path) -> Option<FileId> {
-    let files = || (0..compiler.src.sources.len() as u32).map(FileId);
+    find_files(compiler, std::slice::from_ref(&path)).pop()
+}
 
-    files()
-        .find(|&f| compiler.src.sources.get(f).path.as_file() == Some(path))
-        .or_else(|| {
-            let want = compiler.src.fs.canonical(path);
+/// The ids of those of `paths` that `compiler` compiled, in their order. A path spelled another
+/// way than the compiler's is matched by identity, which is worked out once for all of them.
+pub(super) fn find_files(compiler: &Compiler, paths: &[impl AsRef<Path>]) -> Vec<FileId> {
+    let files = || {
+        (0..compiler.src.sources.len() as u32)
+            .map(FileId)
+            .filter_map(|f| Some((compiler.src.sources.get(f).path.as_file()?, f)))
+    };
+    let mut spelled: HashMap<&Path, FileId> = HashMap::default();
 
-            files().find(|&f| {
-                compiler
-                    .src
-                    .sources
-                    .get(f)
-                    .path
-                    .as_file()
-                    .is_some_and(|file| compiler.src.fs.canonical(file) == want)
+    for (path, file) in files() {
+        spelled.entry(path).or_insert(file);
+    }
+
+    let mut identities: Option<HashMap<PathBuf, FileId>> = None;
+
+    paths
+        .iter()
+        .filter_map(|path| {
+            let path = path.as_ref();
+
+            spelled.get(path).copied().or_else(|| {
+                let identities = identities.get_or_insert_with(|| {
+                    let mut known = HashMap::default();
+
+                    for (path, file) in files() {
+                        known.entry(compiler.src.fs.canonical(path)).or_insert(file);
+                    }
+
+                    known
+                });
+
+                identities.get(&compiler.src.fs.canonical(path)).copied()
             })
         })
+        .collect()
 }
 
 /// The editor facts a compile records for the files under `root`, its compile-time output
@@ -64,7 +86,8 @@ struct Built {
     host: Shared<SandboxHost>,
     lint: bool,
     untrusted: bool,
-    done: Shared<Vec<Compiler>>,
+    /// Each program that is done, and whether it failed. Nothing can be added to it any more.
+    done: Shared<Vec<(Compiler, bool)>>,
 }
 
 impl WorkspaceObserver for Built {
@@ -78,8 +101,8 @@ impl WorkspaceObserver for Built {
         ));
     }
 
-    fn finished(&mut self, compiler: Box<Compiler>, _failed: bool) {
-        self.done.borrow_mut().push(*compiler);
+    fn finished(&mut self, compiler: Box<Compiler>, failed: bool) {
+        self.done.borrow_mut().push((*compiler, failed));
     }
 
     fn source_added(&mut self, workspace: i64, source: &jaic::sema::ProgramSource) {
@@ -91,17 +114,40 @@ impl WorkspaceObserver for Built {
     }
 }
 
+/// Where the notes of an error are, `place` giving a span's place in the text. The same error
+/// from two instances of a polymorphic procedure differs in the note that says where each was
+/// made: the report keeps the lowest of these, not whichever body the compile checked first. One
+/// without notes is last, for it says less.
+pub(super) fn notes_place(
+    error: &jaic::diagnostics::Diagnostic,
+    place: impl Fn(jaic::source::Span) -> jaic::source::Span,
+) -> (bool, Vec<(u32, u32, u32)>) {
+    let places = error.notes.iter().map(|(span, _)| {
+        let span = place(*span);
+
+        (span.file.0, span.start, span.end)
+    });
+
+    (error.notes.is_empty(), places.collect())
+}
+
 /// After a compile: its errors (the first it stopped at, then the independent ones among the
 /// declarations and bodies it did not get to), with every body checked and the polymorphs
 /// nothing called sketched.
 fn check_rest(
     compiler: &mut Compiler,
-    mut errors: Vec<jaic::diagnostics::Diagnostic>,
+    stopped_at: Vec<jaic::diagnostics::Diagnostic>,
 ) -> Vec<jaic::diagnostics::Diagnostic> {
-    let mut seen: HashSet<_> = errors.iter().map(|e| (e.span, e.message.clone())).collect();
+    let mut errors: Vec<jaic::diagnostics::Diagnostic> = Vec::new();
+    let mut at: HashMap<_, usize> = HashMap::default();
 
-    for e in compiler.ide_check_all() {
-        if seen.insert((e.span, e.message.clone())) {
+    for e in stopped_at.into_iter().chain(compiler.ide_check_all()) {
+        if let Some(&i) = at.get(&(e.span, e.message.clone())) {
+            if notes_place(&e, |span| span) < notes_place(&errors[i], |span| span) {
+                errors[i] = e;
+            }
+        } else {
+            at.insert((e.span, e.message.clone()), errors.len());
             errors.push(e);
         }
     }
@@ -197,6 +243,10 @@ pub(super) struct Mode {
     /// (`jaic::sema::Options::defer_library_bodies`); not while a library file is open.
     pub(super) defer_library_bodies: bool,
     pub(super) limits: CheckLimits,
+    /// Make the compile's memory its own, freed with it (see `crate::region`). For a compile
+    /// that is retired soon: a compile kept for an open document keeps the blocks its own work
+    /// freed, which nothing else may take, so it is made among the system allocator's.
+    pub(super) region: bool,
 }
 
 /// What every compile of a session shares: the parsed files (most are the same from one
@@ -217,6 +267,11 @@ pub(super) fn compile(
     reuse: Reuse,
     mode: Mode,
 ) -> Option<Compiled> {
+    // Everything this compile makes is its own, apart from what it keeps for later compiles
+    // (see `jaic::placement`) and what it hands to the session below; its memory goes back to
+    // the system when the compile is dropped.
+    crate::region::register_home();
+    let _region = mode.region.then(crate::region::enter);
     let Reuse {
         parses,
         canonical,
@@ -227,8 +282,9 @@ pub(super) fn compile(
         run_in_editor,
         defer_library_bodies,
         limits,
+        region: _,
     } = mode;
-    let dir = root.parent().map(Path::to_path_buf).unwrap_or_default();
+    let dir = root.parent().map_or_default(Path::to_path_buf);
     let open: Vec<PathBuf> = files.keys().cloned().collect();
     let options = || {
         let mut options = (env.options)(root);
@@ -270,8 +326,14 @@ pub(super) fn compile(
     });
     let reads = Shared::<Reads>::default();
 
-    if let Some(root) = options().stdlib_root() {
+    let made = options();
+
+    if let Some(root) = made.stdlib_root() {
         stdlib.watch(canonical.identity(&*env.fs, root));
+
+        for folder in jaic::sema::Libraries::new(&made).folders() {
+            stdlib.watch(canonical.identity(&*env.fs, &folder));
+        }
     }
 
     let fs: SharedFs = Arc::new(OverlayFs {
@@ -318,8 +380,8 @@ pub(super) fn compile(
 
     // An unreadable `jacket.toml` was already reported when the import folders were found
     // (`modules.rs`), so the compile goes on without per-package folders.
-    compiler_options.package_imports =
-        crate::dependencies::package_imports(&*fs, root).unwrap_or_default();
+    (compiler_options.package_imports, compiler_options.bindings) =
+        crate::dependencies::package_roots(&*fs, root).unwrap_or_default();
     let mut started = LintCompile::start(LintSetup {
         fs: fs.clone(),
         options: compiler_options,
@@ -400,18 +462,19 @@ pub(super) fn compile(
         compiler.diag.warnings.push(notice);
     }
 
-    // The metaprogram failed, ran out of budget, or was cut short by the wall-clock limit.
-    let unfinished = !ran_to_the_end || stopped;
     // What the compile was handed, `dirs` included: a build file that passes its own workspace's
     // `import_path` on to the program it creates (`jacket.toml`'s folders among them) did not add
     // those, and the next run is handed them again.
     let base_paths = options().import_paths;
     let mut recorded: Vec<(i64, BuiltProgram)> = Vec::new();
+    let mut a_program_failed = false;
+    let exited = compiler.ed.exited.get();
     let mut others: Vec<Checked> = built
         .take()
         .into_iter()
-        .map(|mut compiler| {
+        .map(|(mut compiler, failed)| {
             let id = compiler.meta.workspace;
+
             let mut program = BuiltProgram::default();
 
             for source in added.borrow().get(&id).into_iter().flatten() {
@@ -431,11 +494,16 @@ pub(super) fn compile(
                 .map(|p| canonical.identity(&*env.fs, p))
                 .collect();
             recorded.push((id, program));
-            // A build program that did not finish never added all of the program's code: any
-            // name it would have generated is unknown, not missing, so what the checks of
-            // this program find is not reported.
+            // A build program that did not finish may never have added all of a program's code:
+            // any name it would have generated is unknown, not missing, so what the checks of
+            // that program find is not reported. Unless the build ended itself because the
+            // program failed (`exit`): there is nothing more it meant to add.
+            let gave_up = exited && failed;
+
+            a_program_failed |= gave_up;
+
             let errors = check_rest(&mut compiler, Vec::new());
-            let errors = if unfinished {
+            let errors = if stopped || !(ran_to_the_end || gave_up) {
                 Vec::new()
             } else {
                 known(&compiler, errors)
@@ -469,25 +537,29 @@ pub(super) fn compile(
     }
 
     recorded.sort_by_key(|(id, _)| *id);
-    let facts = (ran_to_the_end && !stopped).then(|| BuildFacts {
-        programs: recorded.into_iter().map(|(_, p)| p).collect(),
-        sources: std::iter::once(&compiler)
-            .chain(others.iter().map(|p| &p.compiler))
-            .flat_map(|compiler| {
-                (0..compiler.src.sources.len() as u32).filter_map(|id| {
-                    let source = compiler.src.sources.get(FileId(id));
+    let facts = ((ran_to_the_end || a_program_failed) && !stopped).then(|| {
+        crate::region::outside(|| BuildFacts {
+            // Copies: the paths of `recorded` were made among this compile's blocks.
+            programs: recorded.iter().map(|(_, p)| p.clone()).collect(),
+            complete: ran_to_the_end,
+            sources: std::iter::once(&compiler)
+                .chain(others.iter().map(|p| &p.compiler))
+                .flat_map(|compiler| {
+                    (0..compiler.src.sources.len() as u32).filter_map(|id| {
+                        let source = compiler.src.sources.get(FileId(id));
 
-                    source.path.as_file().map(|path| {
-                        (
-                            canonical.identity(&*env.fs, path),
-                            super::text_hash(source.text.as_bytes()),
-                        )
+                        source.path.as_file().map(|path| {
+                            (
+                                canonical.identity(&*env.fs, path),
+                                super::text_hash(source.text.as_bytes()),
+                            )
+                        })
                     })
                 })
-            })
-            .collect(),
-        dependencies: reads.borrow().clone(),
-        checked: 0,
+                .collect(),
+            dependencies: reads.borrow().clone(),
+            checked: 0,
+        })
     });
 
     Some(Compiled {

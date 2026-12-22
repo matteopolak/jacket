@@ -4,8 +4,9 @@
 //! runs in this binary.
 use std::sync::Arc;
 
+use jai_language_server::{JsonSession, Limits, Range, TextChange};
 use jaic::shared::Lock;
-use test_support::lsp::{file_uri, lean_session};
+use test_support::lsp::{file_uri, lean_environment, lean_session, open_file, position, project};
 
 use crate::LOCK;
 
@@ -97,12 +98,12 @@ fn a_stopped_check_keeps_the_compile_requests_use() {
     session.open(uri.clone(), 1, SOURCE.into()).unwrap();
     session.publications();
     let (compiles, alive) = session.compile_counts();
-    // An edit declares something new, so the program is checked again; the check is stopped
-    // part way.
+    // An edit declares a polymorphic struct, which is never added in place, so the program is
+    // checked again; the check is stopped part way.
     let edit = jai_language_server::TextChange {
         range: None,
         range_length: None,
-        text: SOURCE.replace("main :: () {", "LIMIT :: 3;\nmain :: () {"),
+        text: SOURCE.replace("main :: () {", "Limit :: struct (n := 3) {}\nmain :: () {"),
     };
 
     session.change(&uri, 2, &[edit]).unwrap();
@@ -365,4 +366,78 @@ fn interrupted_warm_up_keeps_completed_scans_but_retries_the_interrupted_file() 
         reads.iter().any(|p| p.ends_with("B/module.jai")),
         "the interrupted file must be retried"
     );
+}
+
+#[test]
+fn a_publication_stopped_again_and_again_finishes() {
+    let _guard = lock();
+
+    reset();
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
+    let uri = file_uri("/interrupt/starved.jai");
+    let initialize = serde_json::json!(
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}
+    );
+    let open = serde_json::json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params":
+        {"textDocument": {"uri": uri.as_str(), "languageId": "jai", "version": 1, "text": SOURCE}}});
+
+    json.defer_publications(true);
+    json.handle_json(&initialize.to_string()).unwrap();
+    json.handle_json(&open.to_string()).unwrap();
+
+    // A client that asks more often than the check takes: every try finds a request waiting.
+    let published = (0..4).any(|_| {
+        jaic::interrupt::request(true);
+        let out = json.flush_publications_unless_interrupted().unwrap();
+
+        out.iter()
+            .any(|m| m.contains("textDocument/publishDiagnostics"))
+    });
+
+    reset();
+    assert!(published, "the check never finished");
+}
+
+/// `main` calls through a variable, so an edit of its body updates the lifetime lints' table of
+/// call targets, which a debug build compares with a build of the whole table.
+const CALLS_THROUGH: &str = "\
+release :: (x: *int) {}
+keep :: (x: *int) {}
+main :: () {
+    f := release;
+    value: int;
+    f(*value);
+}
+";
+
+/// Input can arrive at any point of the lints that follow an edit, also as a debug build is
+/// making what it compares the update with. The stopped pass is thrown away, whatever it holds.
+#[test]
+fn input_at_any_point_of_an_edits_lints_stops_them() {
+    let _guard = lock();
+    let dir = project("stopped-targets", &[("main.jai", CALLS_THROUGH)]);
+    let at = CALLS_THROUGH.find("= release").unwrap();
+    let edit = TextChange {
+        range: Some(Range {
+            start: position(CALLS_THROUGH, at),
+            end: position(CALLS_THROUGH, at + "= release".len()),
+        }),
+        range_length: None,
+        text: "= keep".into(),
+    };
+
+    // The update's comparison build is among the first points the pass asks whether to stop.
+    for polls in 1..=16 {
+        reset();
+        let (mut session, uri, _) = open_file(&dir, "main.jai");
+
+        session.publications();
+        session
+            .change(&uri, 2, std::slice::from_ref(&edit))
+            .unwrap();
+        jaic::interrupt::stop_after(polls);
+        let _ = session.publications_unless_interrupted();
+    }
+
+    reset();
 }

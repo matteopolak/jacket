@@ -89,3 +89,39 @@ fn a_pull_parked_for_the_parse_is_answered_when_a_later_message_takes_the_parse_
         "{report}"
     );
 }
+
+#[test]
+fn a_change_to_the_same_text_keeps_the_parse_that_is_waited_for() {
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
+    let (wake, landed): (_, Receiver<()>) = channel();
+
+    json.compile_on_workers(std::sync::Arc::new(move || {
+        let _ = wake.send(());
+    }));
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "capabilities": {"textDocument": {"diagnostic": {}}}}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+    let uri = file_uri("/parked/same.jai").as_str().to_string();
+    // Long enough to be on the thread still when the change comes.
+    let text: String = (0..20_000).map(|i| format!("p{i} :: () {{ }}\n")).collect();
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+            "textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": text}]}}),
+    );
+    settle(&mut json, &landed);
+
+    assert!(!json.parsing(), "no parse of the text ever came");
+}

@@ -186,7 +186,7 @@ pub(crate) fn scan_syntax(text: &str, syntax: &jaic::parser::Syntax) -> FileScan
         ..FileScan::default()
     };
 
-    for item in ide_facts::top_level(&parsed.file) {
+    for item in parsed.tree.top_level() {
         match item.kind {
             TopLevelKind::Decl(decl) => out.declaration(text, &docs, tokens, decl, &item),
             TopLevelKind::Import(import) => match &import.source {
@@ -262,7 +262,7 @@ impl FileScan {
             self.symbols.push(Symbol {
                 name: name_text.into(),
                 kind,
-                offset: name.span.start as usize,
+                offset: item.frame.start(name.span),
             });
             self.decls.push(Decl {
                 name: name_text.into(),
@@ -407,8 +407,7 @@ fn signature(text: &str, tokens: &[Token], start: usize) -> String {
 /// The doc comment of the declaration at `at`, as shown next to a completion item.
 fn doc_above(docs: &crate::docs::Docs, at: usize) -> String {
     docs.above(at)
-        .map(|doc| doc.lines().take(DOC_LINES).collect::<Vec<_>>().join("\n"))
-        .unwrap_or_default()
+        .map_or_default(|doc| doc.lines().take(DOC_LINES).collect::<Vec<_>>().join("\n"))
 }
 
 #[cfg(test)]

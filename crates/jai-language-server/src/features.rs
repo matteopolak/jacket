@@ -345,8 +345,14 @@ fn literal(source: &str) -> bool {
 /// `#insert` at `span` replaced by its code `text`: as statements (through the `;`) in
 /// statement position, else as a parenthesized expression.
 fn inline_insert(text: &str, span: Span, code: &str) -> Option<(Span, String)> {
-    let before = text[..span.start].trim_end();
-    let statement = before.is_empty() || before.ends_with([';', '{', '}']);
+    use jaic::lexer::{P, Tok};
+
+    // The token before, so that a comment between is not read as code.
+    let (before, _) = jaic::lexer::lex_ide(jaic::source::FileId(0), &text[..span.start]);
+    let statement = before
+        .iter()
+        .rfind(|t| t.tok != Tok::Eof)
+        .is_none_or(|t| matches!(t.tok, Tok::Punct(P::Semi | P::LBrace | P::RBrace)));
 
     if statement {
         let rest = &text[span.end..];
@@ -370,7 +376,21 @@ fn inline_insert(text: &str, span: Span, code: &str) -> Option<(Span, String)> {
         return Some((Span::new(span.start, end), body));
     }
 
-    let code = code.trim().trim_end_matches(';').trim();
+    let code = code.trim();
+
+    // Code with a `;` is statements, though something precedes them on the line (`if c`, `defer`).
+    if code.contains(';') {
+        let rest = &text[span.end..];
+        let semi = rest.trim_start_matches([' ', '\t']);
+        let end = if semi.starts_with(';') {
+            span.end + (rest.len() - semi.len()) + 1
+        } else {
+            span.end
+        };
+        let code = code.lines().map(str::trim).collect::<Vec<_>>().join(" ");
+
+        return Some((Span::new(span.start, end), format!("{{ {code} }}")));
+    }
 
     if code.is_empty() {
         return None;
@@ -557,6 +577,18 @@ mod tests {
 
         assert_eq!(&text[span.end - 1..span.end], ";");
         assert_eq!(body, "a := 1;\n    b := 2;");
+    }
+
+    #[test]
+    fn inline_insert_after_a_comment_stays_a_statement() {
+        for comment in ["// note", "/* note */"] {
+            let text = format!("f :: () {{\n    {comment}\n    #insert \"a := 1;\";\n}}");
+            let start = text.find(jaic::lexicon::spelled::INSERT).unwrap();
+            let end = text.find(";\n}").unwrap();
+            let (_, body) = inline_insert(&text, Span::new(start, end), "a := 1;").unwrap();
+
+            assert_eq!(body, "a := 1;");
+        }
     }
 
     #[test]

@@ -119,6 +119,13 @@ fn read_input(chunks: std::sync::mpsc::Sender<Event>, limits: jai_language_serve
             Err(_) => (true, true),
         };
 
+        let edits = received.as_ref().is_ok_and(|batch| {
+            batch.messages.iter().any(|m| {
+                serde_json::from_str::<Route<'_>>(m)
+                    .is_ok_and(|route| route.method.is_some_and(|m| m == "textDocument/didChange"))
+            })
+        });
+
         if received
             .as_ref()
             .is_ok_and(|b| !b.ended && b.messages.is_empty() && b.oversized.is_empty())
@@ -148,7 +155,9 @@ fn read_input(chunks: std::sync::mpsc::Sender<Event>, limits: jai_language_serve
 
         // Send before requesting interruption: the worker clears the flag then checks
         // the channel, so it cannot miss an interactive message already waiting there.
-        if urgent {
+        if edits {
+            jaic::interrupt::edit_arrived();
+        } else if urgent {
             jaic::interrupt::request(true);
         }
 
@@ -205,6 +214,8 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
     // The last step of background work left a compile on a worker: no step that compiles is
     // tried again until something arrives (input, or a compile done).
     let mut blocked = false;
+    // The step input last stopped, with the revision it was for.
+    let mut stopped: Option<(Step, u64)> = None;
 
     loop {
         // A compile (or the eviction it caused) freed many small blocks: hand their pages
@@ -285,6 +296,10 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                             Event::Input(Ok(Input::end()))
                         }
                         Err(std::sync::mpsc::TryRecvError::Empty) => {
+                            // A step stopped once gives way to edits alone: requests that
+                            // keep coming faster than it takes would stop it every time, and
+                            // it would never end.
+                            jaic::interrupt::only_edits_stop(stopped == Some((step, revision)));
                             let started = std::time::Instant::now();
                             let out = match step {
                                 Step::Publish => session.timed(
@@ -295,6 +310,10 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                                     .timed("lints", JsonSession::flush_lints_unless_interrupted)?,
                                 Step::Rank => session.timed("rank", JsonSession::warm_pending)?,
                             };
+
+                            stopped = (out.is_empty() && jaic::interrupt::requested())
+                                .then_some((step, revision));
+                            jaic::interrupt::only_edits_stop(false);
 
                             // A stopped check says nothing about how long one takes.
                             if !out.is_empty() {
@@ -540,16 +559,22 @@ fn command_line() -> Result<bool, std::process::ExitCode> {
     use std::io::IsTerminal;
     let mut untrusted = false;
 
-    for arg in std::env::args().skip(1) {
-        match arg.as_str() {
+    for arg in std::env::args_os().skip(1) {
+        let Some(arg) = arg.to_str() else {
+            eprintln!("error: argument `{}` is not valid UTF-8", arg.display());
+
+            return Err(std::process::ExitCode::from(2));
+        };
+
+        match arg {
             "--stdio" => {}
             "--untrusted" => untrusted = true,
             "--help" | "-h" => {
-                print!("{USAGE}");
+                jaic::stdout::write_or_exit(USAGE, 1);
                 return Err(std::process::ExitCode::SUCCESS);
             }
             "--version" | "-V" => {
-                println!("jailsp {}", env!("CARGO_PKG_VERSION"));
+                jaic::stdout::write_or_exit(concat!("jailsp ", env!("CARGO_PKG_VERSION"), "\n"), 1);
                 return Err(std::process::ExitCode::SUCCESS);
             }
             file if !file.starts_with('-') => {
@@ -639,7 +664,7 @@ fn start_lookup() {
 fn index_store() -> Option<std::path::PathBuf> {
     jacket_config::jaic_cache_dir()
         .ok()
-        .map(|dir| dir.join("jailsp"))
+        .map(|dir| dir.join(jacket_config::JAILSP_DIR))
 }
 
 /// Modules come from disk: the `modules` folder next to the main file, then `stdlib`

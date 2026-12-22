@@ -205,8 +205,7 @@ impl Sources<'_> {
             .ok()
             .flatten()
             .filter(|loaded| loaded.location.dir == base)
-            .map(|loaded| loaded.config.clone())
-            .unwrap_or_default();
+            .map_or_default(|loaded| loaded.config.clone());
 
         // A file below `tests/` is a test program when it holds an expected-output block.
         let has_expectations = |path: &Path| {
@@ -342,8 +341,7 @@ impl Sources<'_> {
             .ok()
             .flatten()
             .filter(|loaded| loaded.location.dir == folder)
-            .map(|loaded| loaded.config.workspace.modules.clone())
-            .unwrap_or_default()
+            .map_or_default(|loaded| loaded.config.workspace.modules.clone())
             .into_iter()
             .chain([jacket_config::workspace::IMPLICIT_MODULE_ROOT.to_string()])
             .map(|root| self.key(&folder.join(root.trim_start_matches("./"))))
@@ -631,14 +629,29 @@ impl Sources<'_> {
         reached: &BTreeSet<PathBuf>,
     ) -> BTreeSet<PathBuf> {
         let folders: Vec<_> = folders.iter().map(|p| self.key(p)).collect();
-        let project = |index: &mut Index, file: &Path| {
-            project::project_base(
+        // The project of a file is its folder's: worked out once for each folder.
+        let mut known: jaic::fxhash::HashMap<PathBuf, Option<PathBuf>> =
+            jaic::fxhash::HashMap::default();
+        let mut project = |index: &mut Index, file: &Path| {
+            let folder = file.parent().map(Path::to_path_buf);
+
+            if let Some(found) = folder.as_ref().and_then(|f| known.get(f)) {
+                return found.clone();
+            }
+
+            let found = project::project_base(
                 self.config(index, file)
                     .as_ref()
                     .map(|(dir, _)| dir.as_path()),
                 &folders,
                 file,
-            )
+            );
+
+            if let Some(folder) = folder {
+                known.insert(folder, found.clone());
+            }
+
+            found
         };
         let mut out = BTreeSet::new();
 
@@ -810,8 +823,7 @@ impl Sources<'_> {
         {
             let configured = config
                 .as_ref()
-                .map(|(_, config)| config.import_dirs(base))
-                .unwrap_or_default();
+                .map_or_default(|(_, config)| config.import_dirs(base));
             let mut dirs = project::existing_dirs(
                 &Listing(self),
                 &project::import_paths(base, &configured, &[], Path::new("")),

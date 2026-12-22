@@ -1,4 +1,4 @@
-//! Cases the typing-session checker found (docs/maintainers/tools/lsp-testing.md), reduced by hand: answers
+//! Cases the typing-session checker found (`tools/lsp/compare.py`), reduced by hand: answers
 //! while someone types must not depend on which requests came before, on a half-typed neighbour,
 //! or on a lexical edit that has since been completed.
 
@@ -1051,6 +1051,199 @@ fn an_error_typed_away_and_back_is_reported_where_it_is() {
         assert_eq!(
             edited.diagnostics(&uri()).unwrap(),
             open(used).diagnostics(&uri()).unwrap()
+        );
+    });
+}
+
+/// An unknown name in a constant typed into a body whose statement is not finished yet is
+/// reported after each keystroke, as in a session that opened the text.
+#[test]
+fn an_unknown_name_in_an_unfinished_constant_is_reported_at_every_keystroke() {
+    for before in ["    return 1;\n", "    x := 1;\n"] {
+        let head = format!("value :: () -> int {{\n{before}");
+        let tail = "\n    return 2;\n}\nmain :: () {\n    value();\n}\n";
+        let typed = "    __ty1 :: st";
+        let mut s = open(&format!("{head}{tail}"));
+        let _ = messages(&s);
+
+        for end in 1..=typed.len() {
+            let text = format!("{head}{}{tail}", &typed[..end]);
+
+            s.change(
+                &uri(),
+                end as i32 + 1,
+                &[TextChange {
+                    range: None,
+                    range_length: None,
+                    text: text.clone(),
+                }],
+            )
+            .unwrap();
+            assert_eq!(messages(&s), messages(&open(&text)), "{text}");
+        }
+    }
+}
+
+/// A constant in a procedure body that names nothing is reported whether or not anything calls the
+/// procedure, and after an edit takes away what the constant named.
+#[test]
+fn an_unused_constant_in_a_body_is_resolved_with_or_without_a_caller() {
+    let text = "helper :: 1;\nlone :: () {\n    a :: helper;\n    b :: missing;\n}\nmain :: () {\n    c :: helper;\n}\n";
+    let mut s = open(text);
+    let found = messages(&s);
+
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0].contains("unknown identifier `missing`"),
+        "{found:?}"
+    );
+
+    let renamed = text.replace("helper :: 1", "other :: 1");
+
+    replace(&mut s, 2, &renamed);
+    assert_eq!(messages(&s), messages(&open(&renamed)));
+    assert_eq!(messages(&s).len(), 3, "{:?}", messages(&s));
+}
+
+/// A struct in a procedure body is laid out again when the type of its field goes, whether or not
+/// the body uses the struct.
+#[test]
+fn a_struct_in_a_body_follows_the_type_its_field_names() {
+    for used in ["", "    s: Local;\n"] {
+        let text = format!(
+            "Thing :: struct {{\n    x: int;\n}}\nmain :: () {{\n    Local :: struct {{\n        thing: Thing;\n    }}\n{used}}}\n"
+        );
+        let mut s = open(&text);
+
+        let _ = messages(&s);
+        let renamed = text.replace("Thing :: struct", "Other :: struct");
+
+        replace(&mut s, 2, &renamed);
+        assert_eq!(messages(&s), messages(&open(&renamed)), "{renamed}");
+        assert!(
+            messages(&s).iter().any(|m| m.contains("`Thing`")),
+            "{:?}",
+            messages(&s)
+        );
+    }
+}
+
+/// A procedure inside a struct's method is known once the struct and then the method are checked:
+/// changing its header leaves the names in it colored, and the errors of its body reported, as in
+/// a session that opened the text.
+#[test]
+fn a_procedure_inside_a_method_is_checked_after_its_header_changes() {
+    on_big_stack(|| {
+        let text = |inner: &str| {
+            format!(
+                "S :: struct {{\n    method :: (i: int) -> int {{\n        inner :: {inner}\n        return 1;\n    }}\n}}\n\nmain :: () {{}}\n"
+            )
+        };
+        let after = text("(text: string) -> int { return missing; }");
+        let mut edited = open(&text("(i: int) -> string { return \"\"; }"));
+
+        let _ = messages(&edited);
+
+        replace(&mut edited, 2, &after);
+        let fresh = open(&after);
+
+        assert_eq!(
+            edited.semantic_tokens(&uri()).unwrap(),
+            fresh.semantic_tokens(&uri()).unwrap()
+        );
+        assert_eq!(messages(&edited), messages(&fresh));
+        assert!(
+            messages(&fresh).iter().any(|m| m.contains("`missing`")),
+            "{:?}",
+            messages(&fresh)
+        );
+    });
+}
+
+#[test]
+fn hover_on_a_foreign_library_name_keeps_its_scope_directive_after_typing() {
+    on_big_stack(|| {
+        let mut text = "release :: (p: *void) #foreign lib \"release\";\n\nmain :: () {\n    release(null);\n}\n\nlib :: #library \"c\";\n"
+            .to_string();
+        let mut session = open(&text);
+        let at = text.find("lib \"").unwrap();
+        let hover = |session: &Session, text: &str| {
+            session
+                .hover(&uri(), position(text, at))
+                .unwrap()
+                .map(|h| h.contents.value)
+        };
+        let before = hover(&session, &text);
+        let end = text.len();
+        let mut version = 1;
+
+        type_in(&mut session, &mut text, end, "// a comm", &mut version);
+
+        assert_eq!(before.as_deref(), Some("#scope_export lib :: #library"));
+        assert_eq!(hover(&session, &text), hover(&open(&text), &text));
+        assert_eq!(hover(&session, &text), before);
+    });
+}
+
+/// Every import of a module that is not there has its own error, used or not. An import a body no
+/// longer uses keeps it, as in a session that opened the text.
+#[test]
+fn every_missing_module_is_reported() {
+    on_big_stack(|| {
+        let text = |body: &str| {
+            format!(
+                "#import \"Gone_1\";\n#import \"Gone_2\";\nA :: #import \"Gone_3\";\nB :: #import \"Gone_4\";\nmain :: () {{ {body} }}\n"
+            )
+        };
+        let mut edited = open(&text("B.f();"));
+
+        let _ = messages(&edited);
+
+        replace(&mut edited, 2, &text(""));
+
+        for session in [&edited, &open(&text("")), &open(&text("B.f();"))] {
+            let messages = messages(session);
+
+            for n in 1..=4 {
+                let name = format!("module `Gone_{n}` not found");
+
+                assert_eq!(
+                    messages.iter().filter(|m| m.contains(&name)).count(),
+                    1,
+                    "{name}: {messages:#?}"
+                );
+            }
+        }
+    });
+}
+
+/// A syntax error in a procedure written inside another keeps the outer body from being checked too:
+/// completing the statement checks both again.
+#[test]
+fn completing_a_statement_in_a_nested_procedure_checks_the_outer_body() {
+    on_big_stack(|| {
+        let mut text = "#import \"Basic\";\n\nmain :: () {\n    double := (x: int) -> int {\n        return x * 2;\n        print(\"%\\n\", 1)\n    };\n    unused := 1;\n}\n"
+            .to_string();
+        let mut session = open(&text);
+        let _ = session.diagnostics(&uri());
+        let at = text.find("1)").unwrap() + 2;
+        let mut version = 1;
+
+        type_in(&mut session, &mut text, at, ";", &mut version);
+
+        let fresh = open(&text);
+
+        assert_eq!(messages(&session), messages(&fresh));
+        assert_eq!(
+            session.semantic_tokens(&uri()).unwrap(),
+            fresh.semantic_tokens(&uri()).unwrap()
+        );
+        assert!(
+            !messages(&session)
+                .iter()
+                .any(|m| m.contains("expected `;`")),
+            "{:#?}",
+            messages(&session)
         );
     });
 }

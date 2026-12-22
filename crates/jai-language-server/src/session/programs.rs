@@ -78,7 +78,6 @@ impl Session {
         let Some(entry) = entry else {
             self.unloaded.clear();
             self.semantic.borrow_mut().forget_paths();
-            self.keys.clear();
             self.semantic.borrow_mut().forget_compiles();
             self.set_workspace_folders(self.workspace_folders.clone());
 

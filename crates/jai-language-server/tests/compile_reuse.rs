@@ -134,13 +134,14 @@ fn typing_in_a_file_does_not_recheck_a_program_that_only_searched_its_folder() {
     settle(&s);
     let (compiled, _) = s.compile_counts();
 
-    // Edits outside a body: an edit inside one replaces the body and compiles nothing.
+    // A polymorphic struct is never replaced in place, and an edit inside a body compiles
+    // nothing.
     for version in 2..5 {
         replace(
             &mut s,
             &util,
             version,
-            &format!("util :: () {{}}\nY :: {version};\n"),
+            &format!("util :: () {{}}\nY :: struct (n := {version}) {{}}\n"),
         );
         settle(&s);
     }
@@ -235,8 +236,8 @@ fn a_replaced_compile_is_freed_when_the_server_is_idle() {
     s.open(um.clone(), 1, main.into()).unwrap();
     assert!(messages(&s, &um).is_empty());
     assert_eq!(s.retired_compiles(), 0);
-    // Outside a body, so the program is checked again (see `ide_replace_body`).
-    replace(&mut s, &um, 2, "main :: () {}\nX :: 2;\n");
+    // A polymorphic struct is never replaced in place, so the program is checked again.
+    replace(&mut s, &um, 2, "main :: () {}\nX :: struct (n := 2) {}\n");
     assert!(messages(&s, &um).is_empty());
     assert_eq!(s.retired_compiles(), 1, "the check did not wait to drop it");
     s.background_work();

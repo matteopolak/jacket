@@ -35,7 +35,8 @@ fn run() {
         Limits::default(),
         test_support::lsp::environment_at(stdlib, None),
     );
-    let uri = DocumentUri::from_path(&root.canonicalize().unwrap()).unwrap();
+    let uri =
+        DocumentUri::from_path(&jaic::paths::canonicalize_or_absolute(&root).unwrap()).unwrap();
 
     s.record_compile_log(true);
 

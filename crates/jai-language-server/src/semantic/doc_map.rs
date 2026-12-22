@@ -155,6 +155,23 @@ impl DocMap {
 
     /// Where `at` of `text` is against the runs, `bias` deciding an offset on an edge.
     fn locate(&self, at: usize, bias: Bias, text: Text) -> Located {
+        self.locate_skipping(at, bias, text, false, false)
+    }
+
+    /// [`Self::locate`], `taken_out` leaving a block of the document that has no text (a
+    /// declaration taken out) out of the offsets that lie in a run: an offset at its edge is in
+    /// the text beside it.
+    ///
+    /// `line_start`: `at` begins a line, so an offset at the end of a block that has text is the
+    /// start of what follows it, not the end of the block.
+    fn locate_skipping(
+        &self,
+        at: usize,
+        bias: Bias,
+        text: Text,
+        taken_out: bool,
+        line_start: bool,
+    ) -> Located {
         let mut growth = 0isize;
 
         for run in &self.runs {
@@ -162,6 +179,21 @@ impl DocMap {
                 Text::Compile => run.compile,
                 Text::Doc => run.doc,
             };
+
+            let ends_here = line_start && range.0 < range.1 && at == range.1;
+
+            if ((taken_out && range.0 == range.1) || ends_here) && run.segment.is_some() {
+                if at < range.0 {
+                    break;
+                }
+
+                growth += match text {
+                    Text::Compile => run.growth(),
+                    Text::Doc => -run.growth(),
+                };
+
+                continue;
+            }
 
             match bias.side(at, range) {
                 Side::Before => break,
@@ -279,6 +311,19 @@ impl DocMap {
             .map(|r| r.doc.0)
     }
 
+    /// The block held by `segment`, as offsets of the segment's own text.
+    pub(crate) fn segment_extent(&self, segment: FileId) -> Option<(usize, usize)> {
+        self.runs
+            .iter()
+            .find(|r| r.segment == Some(segment))
+            .map(|r| {
+                (
+                    r.doc.0.wrapping_sub_signed(r.shift),
+                    r.doc.1.wrapping_sub_signed(r.shift),
+                )
+            })
+    }
+
     /// Where a document offset is in the compile: in the checked file, or in the segment of a
     /// replaced body. An offset on a block's boundary is in the block, since a cursor at its
     /// brace asks about the body being edited.
@@ -288,6 +333,19 @@ impl DocMap {
             Located::In(run) => match run.segment {
                 Some(segment) => Place::Replaced(segment, doc.wrapping_sub_signed(run.shift)),
                 // An edited stretch has no segment: where it starts in the checked text.
+                None => Place::Checked(run.compile.0),
+            },
+        }
+    }
+
+    /// [`Self::place`] for a request about the text: a block that has no text (a declaration
+    /// taken out) holds nothing a cursor can be in, so an offset at its edge is in the text
+    /// after it.
+    pub(crate) fn place_in_text(&self, doc: usize, line_start: bool) -> Place {
+        match self.locate_skipping(doc, Bias::Inside, Text::Doc, true, line_start) {
+            Located::Outside(growth) => Place::Checked(doc.wrapping_add_signed(growth)),
+            Located::In(run) => match run.segment {
+                Some(segment) => Place::Replaced(segment, doc.wrapping_sub_signed(run.shift)),
                 None => Place::Checked(run.compile.0),
             },
         }
@@ -361,10 +419,18 @@ impl DocMap {
                 r.shift = 0;
             }
             _ => {
+                // Blocks replaced inside this one earlier are part of it now.
+                let old_end = block.1.wrapping_sub_signed(growth);
+                let inside = self.runs[at..]
+                    .iter()
+                    .take_while(|r| r.doc.0 >= block.0 && r.doc.1 <= old_end && r.segment.is_some())
+                    .count();
+                let inside_growth: isize =
+                    self.runs.drain(at..at + inside).map(|r| r.growth()).sum();
+                let before = self.growth_before(at);
                 let compile = (
-                    block.0.wrapping_sub_signed(self.growth_before(at)),
-                    (block.1.wrapping_sub_signed(growth))
-                        .wrapping_sub_signed(self.growth_before(at)),
+                    block.0.wrapping_sub_signed(before),
+                    old_end.wrapping_sub_signed(before + inside_growth),
                 );
 
                 self.runs.insert(
@@ -386,6 +452,31 @@ impl DocMap {
         }
     }
 
+    /// Drops the replaced block at `doc_start` when `same(compile, doc)` says the document reads
+    /// there as the checked text does (a pasted declaration taken out again): nothing is
+    /// replaced there any more, and offsets after it stay where they are. Whether it did.
+    pub(crate) fn take_back(
+        &mut self,
+        doc_start: usize,
+        same: impl Fn((usize, usize), (usize, usize)) -> bool,
+    ) -> bool {
+        let Some(at) = self
+            .runs
+            .iter()
+            .position(|r| r.segment.is_some() && r.doc.0 == doc_start)
+        else {
+            return false;
+        };
+        let run = self.runs[at];
+
+        if run.growth() != 0 || !same(run.compile, run.doc) {
+            return false;
+        }
+
+        self.runs.remove(at);
+        true
+    }
+
     /// The summed growth of the first `n` runs.
     fn growth_before(&self, n: usize) -> isize {
         self.runs[..n].iter().map(Run::growth).sum()
@@ -404,6 +495,58 @@ mod tests {
 
         map.replace((7, 16), 4, SEG);
         map
+    }
+
+    #[test]
+    fn a_block_around_an_edited_one_counts_its_growth_once() {
+        // The body of `fn a` was edited (grew by 4), then the whole declaration (by 2).
+        let mut map = one();
+
+        map.replace((0, 18), 2, FileId(8));
+        assert_eq!(map.len(), 1);
+        assert_eq!(map.place(10), Place::Replaced(FileId(8), 10));
+        // `fn b` follows the declaration, which was 0..12 of the checked text.
+        assert_eq!(map.to_doc(12, Bias::After), Some(18));
+        assert_eq!(map.to_doc(21, Bias::Outside), Some(27));
+    }
+
+    #[test]
+    fn a_block_that_reads_as_the_checked_text_again_is_taken_back() {
+        let mut map = one();
+
+        assert!(!map.take_back(7, |_, _| false));
+        // The body grew: it cannot read as it was.
+        assert!(!map.take_back(7, |_, _| true));
+
+        let mut map = DocMap::default();
+
+        map.replace((7, 12), 0, SEG);
+        assert!(map.take_back(7, |compile, doc| compile == (7, 12) && doc == (7, 12)));
+        assert!(map.is_none());
+        assert_eq!(map.to_doc(30, Bias::Outside), Some(30));
+    }
+
+    #[test]
+    fn a_request_at_the_edge_of_a_block_taken_out_reads_the_text_after_it() {
+        // checked `fn a() { 1 }  fn b() { 2 }`: the first 14 bytes are taken out.
+        let mut map = DocMap::default();
+
+        map.replace((0, 0), -14, SEG);
+        // An edit typed there goes into the block, a cursor there is in `fn b`.
+        assert_eq!(map.place(0), Place::Replaced(SEG, 0));
+        assert_eq!(map.place_in_text(0, false), Place::Checked(14));
+        assert_eq!(map.place_in_text(5, false), Place::Checked(19));
+    }
+
+    #[test]
+    fn a_request_at_the_start_of_a_line_after_a_block_reads_the_text_after_it() {
+        // checked `fn a() {}\nfn b() {}\n`: `fn a() {}\n` (10 bytes) became 20.
+        let mut map = DocMap::default();
+
+        map.replace((0, 20), 10, SEG);
+        assert_eq!(map.place_in_text(20, false), Place::Replaced(SEG, 20));
+        assert_eq!(map.place_in_text(20, true), Place::Checked(10));
+        assert_eq!(map.place_in_text(19, true), Place::Replaced(SEG, 19));
     }
 
     #[test]

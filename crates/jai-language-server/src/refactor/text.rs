@@ -1,5 +1,6 @@
 //! Text and extent helpers for building refactoring edits.
 use jaic::ast::Stmt;
+use jaic::lexer::Comment;
 use jaic::source::line_start;
 
 pub(crate) fn trim(text: &str, start: usize, end: usize) -> (usize, usize) {
@@ -12,6 +13,42 @@ pub(crate) fn trim(text: &str, start: usize, end: usize) -> (usize, usize) {
     (start + lead, end - trail)
 }
 
+
+/// Whether replacing the ranges `removed` of `text` by the texts `written` loses no comment:
+/// each one in a removed range is written again. A refactoring that would lose one is not
+/// offered.
+pub(crate) fn keeps_comments(
+    text: &str,
+    comments: &[Comment],
+    removed: &[(usize, usize)],
+    written: &[&str],
+) -> bool {
+    // By line, so that a block comment moved to another indentation is still found.
+    let lines = |comment: &Comment| {
+        text[comment.span.start as usize..comment.span.end as usize]
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+    };
+    let lost: Vec<&str> = comments
+        .iter()
+        .filter(|c| {
+            removed
+                .iter()
+                .any(|&(a, b)| (c.span.start as usize) < b && a < c.span.end as usize)
+        })
+        .flat_map(lines)
+        .collect();
+    let copies = |line: &str, texts: &[&str]| -> usize {
+        texts.iter().map(|t| t.matches(line).count()).sum()
+    };
+
+    lost.iter().all(|line| {
+        let needed: usize = lost.iter().map(|other| other.matches(line).count()).sum();
+
+        copies(line, written) >= needed
+    })
+}
 
 /// The leading whitespace of the line holding `at`.
 pub(super) fn indent_at(text: &str, at: usize) -> &str {

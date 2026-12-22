@@ -1,5 +1,5 @@
 //! Language-server comparison: the compiler decides what the server must answer on files
-//! `jaic -check` accepts (see `docs/maintainers/tools/lsp-testing.md`; `tools/lsp/compare.py` picks the files).
+//! `jaic -check` accepts (see `tools/lsp/compare.py`; `tools/lsp/compare.py` picks the files).
 //!
 //! ```sh
 //! cargo run --release -p jai-language-server --example lsp_compare -- [--jaifmt PATH] FILE...
@@ -160,9 +160,7 @@ fn parse_args() -> Result<Args, String> {
         }
     }
 
-    parsed.stdlib = parsed
-        .stdlib
-        .canonicalize()
+    parsed.stdlib = jaic::paths::canonicalize_or_absolute(&parsed.stdlib)
         .map_err(|e| format!("stdlib: {e}"))?;
     Ok(parsed)
 }
@@ -225,7 +223,7 @@ fn check_file(args: &Args, path: &Path) -> FileReport {
         report.millis = started.elapsed().as_millis();
         report
     };
-    let Ok(path) = path.canonicalize() else {
+    let Ok(path) = jaic::paths::canonicalize_or_absolute(path) else {
         return skip(report, "missing", String::new());
     };
     let Ok(text) = std::fs::read_to_string(&path) else {

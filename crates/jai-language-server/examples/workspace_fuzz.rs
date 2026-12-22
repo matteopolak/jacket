@@ -1,6 +1,6 @@
 //! Seeded workspace sessions: a multi-program workspace is opened, edited, saved, reverted,
 //! extended and restarted, and the work the server does for each step is checked; see
-//! docs/maintainers/tools/lsp-testing.md.
+//! `tools/lsp/compare.py`.
 //!
 //! ```text
 //! cargo run --release -p jai-language-server --example workspace_fuzz -- \
@@ -86,7 +86,9 @@ fn run() -> i32 {
         }
     }
 
-    let stdlib = workspace_session::stdlib_copy(&stdlib.canonicalize().expect("stdlib directory"));
+    let stdlib = workspace_session::stdlib_copy(
+        &jaic::paths::canonicalize_or_absolute(&stdlib).expect("stdlib directory"),
+    );
     let mut failed = false;
 
     for seed in seeds {

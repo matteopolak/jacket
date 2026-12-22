@@ -391,16 +391,13 @@ impl Sources<'_> {
 
     /// The list of `dir` another session of this process kept, if it is current here.
     fn kept_stdlib(&self, dir: &Path) -> Option<Modules> {
-        let candidates: Vec<Arc<SharedStdlib>> = KEPT_STDLIBS
-            .lock()
-            .map(|kept| {
-                kept.iter()
-                    .rev()
-                    .filter(|(root, _)| root == dir)
-                    .map(|(_, shared)| shared.clone())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let candidates: Vec<Arc<SharedStdlib>> = KEPT_STDLIBS.lock().map_or_default(|kept| {
+            kept.iter()
+                .rev()
+                .filter(|(root, _)| root == dir)
+                .map(|(_, shared)| shared.clone())
+                .collect()
+        });
 
         candidates
             .into_iter()

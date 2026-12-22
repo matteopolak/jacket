@@ -8,6 +8,7 @@ use jaic::ide::lint_compile::CheckLimits;
 use jaic::source::FileId;
 use jaic::target::TargetOs;
 
+pub use self::fallback::{DeclarationFallback, DeclarationFallbacks};
 use self::inputs::{Inputs, TextHashes, hash, quick_key, unaffected};
 pub(super) use self::replace::settle;
 use self::workers::Workers;
@@ -20,6 +21,7 @@ use super::{
 };
 
 mod body_edit;
+mod fallback;
 mod inputs;
 mod replace;
 mod workers;
@@ -46,6 +48,9 @@ pub struct CompileWork {
     pub bodies: usize,
     /// Top-level declarations replaced in kept compiles.
     pub declarations: usize,
+    /// Edits a kept compile did not take as a declaration replacement, so the program was
+    /// checked again, by reason.
+    pub fallbacks: DeclarationFallbacks,
 }
 
 /// What one compile did, in the order they finished (`Cache::log`).
@@ -111,6 +116,10 @@ pub(crate) struct Cache {
     record_log: bool,
     /// Bodies and declarations replaced in kept compiles so far (`CompileWork`).
     replaced: (usize, usize),
+    /// Bodies replaced so far whose new text used other instances than the old (`Replaced::reaches_beyond`).
+    reaching: usize,
+    /// Edits that checked a kept program again instead of replacing declarations, by reason.
+    fallbacks: DeclarationFallbacks,
     /// Parsed files compiles share: most files are the same from one compile to the next.
     /// Every session on a thread shares one (`shared_parses`).
     parses: jaic::parser::SharedParseReuse,
@@ -161,6 +170,9 @@ pub(crate) struct Cache {
     aside: Vec<(u64, bool, Analysis)>,
     /// Programs whose analysis came back from lints nobody waits for, until `take_linted`.
     linted: Vec<PathBuf>,
+    /// What the finished compiles did with the unit cache, until `take_logs`. The cache of
+    /// units is the process's; what is said about it belongs to the session that compiled.
+    logs: Vec<String>,
 }
 
 /// Where a compile's analysis goes.
@@ -206,6 +218,9 @@ impl Default for Cache {
             log: Vec::new(),
             record_log: false,
             replaced: (0, 0),
+            reaching: 0,
+            logs: Vec::new(),
+            fallbacks: DeclarationFallbacks::default(),
             parses: shared_parses(),
             untrusted: false,
             run_in_editor: true,
@@ -273,6 +288,7 @@ impl Cache {
             log: std::mem::take(&mut self.log),
             record_log: self.record_log,
             replaced: self.replaced,
+            fallbacks: self.fallbacks,
             stdlib: self.stdlib.clone(),
             untrusted: self.untrusted,
             run_in_editor: self.run_in_editor,
@@ -382,7 +398,12 @@ impl Cache {
     /// kept: its values were those of the other setting.
     pub(crate) fn set_run_in_editor(&mut self, on: bool) {
         if self.run_in_editor != on {
-            super::units::shared().clear_snapshots();
+            // What programs answered is not read while they are off. Turning them on asks
+            // them anew.
+            if on {
+                super::units::shared().clear_snapshots();
+            }
+
             self.forget_compiles();
             self.run_in_editor = on;
         }
@@ -428,6 +449,12 @@ impl Cache {
         (self.compiles, self.entries.len() + self.aside.len())
     }
 
+    /// How many body replacements changed more than their own body: what was classified before
+    /// one does not hold after it, whatever the text of the other bodies.
+    pub(crate) fn reaching(&self) -> usize {
+        self.reaching
+    }
+
     /// The compiles so far: how many started, how many were stopped for newer input, and the
     /// seconds spent in each kind (for `jai/stats` and the startup benchmark).
     pub(crate) fn work(&self) -> CompileWork {
@@ -436,6 +463,7 @@ impl Cache {
             kept: self.entries.len() + self.aside.len(),
             bodies: self.replaced.0,
             declarations: self.replaced.1,
+            fallbacks: self.fallbacks,
             ..self.work
         }
     }
@@ -512,6 +540,11 @@ impl Cache {
         self.retired.extend(out);
     }
 
+    /// The canonical forms of the paths asked about, shared with the session's keys.
+    pub(crate) fn canonical(&self) -> &Arc<jaic::paths::CanonCache> {
+        &self.canonical
+    }
+
     /// Files appeared or went away: canonical paths are asked for again.
     pub(crate) fn forget_paths(&mut self) {
         self.canonical.clear();
@@ -521,7 +554,7 @@ impl Cache {
     pub(crate) fn invalidate(&mut self, path: &Path, topology: bool) {
         // A file that appeared or went away matters to the compiles that asked about it or
         // listed a folder above it.
-        self.retire(|_, a| {
+        let concerned = |a: &Analysis| {
             let reads = a.reads.borrow();
 
             if topology {
@@ -529,7 +562,11 @@ impl Cache {
             } else {
                 reads.reads_content(path)
             }
-        });
+        };
+
+        self.retire(|_, a| concerned(a));
+        // Nor does its caller take one made aside of the old contents: it asks for a new one.
+        self.retire_aside(concerned);
 
         if let Some(workers) = &mut self.workers {
             workers.changed(path, topology);
@@ -546,16 +583,29 @@ impl Cache {
         }
     }
 
+    /// Marks the kept compiles of `root` as made for work nobody waits for: they are the first
+    /// to make room for the next compile.
+    pub(crate) fn mark_idle(&mut self, root: &Path) {
+        for entry in self.entries.iter_mut().filter(|a| a.root == root) {
+            entry.idle = true;
+        }
+    }
+
     /// Drop the kept compiles of `root` that nobody waits for and no request holds.
     pub(crate) fn release_idle(&mut self, root: &Path) {
         self.retire(|_, a| a.root == root && a.idle && !a.pinned);
 
-        let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.aside)
+        self.retire_aside(|a| a.root == root);
+    }
+
+    /// `retire` for the compiles made aside.
+    fn retire_aside(&mut self, gone: impl Fn(&Analysis) -> bool) {
+        let (out, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.aside)
             .into_iter()
-            .partition(|(.., a)| a.root == root);
+            .partition(|(.., a)| gone(a));
 
         self.aside = kept;
-        self.retired.extend(gone.into_iter().map(|(.., a)| a));
+        self.retired.extend(out.into_iter().map(|(.., a)| a));
     }
 
     /// Drop the compiles of the program `root`, kept or under way.
@@ -1067,6 +1117,7 @@ impl Cache {
                 run_in_editor: self.run_in_editor,
                 defer_library_bodies: self.defer_library_bodies,
                 limits: self.limits,
+                region: self.priority != Priority::Urgent,
             },
             syntax: self.syntax.clone(),
         };
@@ -1093,6 +1144,11 @@ impl Cache {
         let compiled = job.compile();
 
         self.finish(started, compiled, began.elapsed().as_secs_f64())
+    }
+
+    /// The log lines noted since the last call, once.
+    pub(crate) fn take_logs(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.logs)
     }
 
     /// The analysis of a compile that ended (`None`: stopped), counted, with its
@@ -1140,11 +1196,16 @@ impl Cache {
             return None;
         };
 
+        self.logs.extend(super::units::note(compiler.unit_uses));
+
         // Another target's compile says nothing new about what the metaprogram did.
         if let Some(mut facts) = facts.filter(|_| os.is_none()) {
             facts.checked = number;
 
-            if self.recorded.get(&record_as) != Some(&facts) {
+            // Part of a build does not replace what a whole one did.
+            let old = self.recorded.get(&record_as);
+
+            if old != Some(&facts) && (facts.complete || old.is_none_or(|old| !old.complete)) {
                 self.recorded.insert(record_as, facts);
                 self.recorded_version += 1;
             }
@@ -1180,6 +1241,9 @@ impl Cache {
             });
         }
 
+        let ran_failed = std::iter::once(&compiler)
+            .chain(others.iter().map(|p| &p.compiler))
+            .any(jaic::sema::Compiler::ide_run_failed);
         let usable = errors.is_empty()
             || compiler
                 .ed
@@ -1199,6 +1263,7 @@ impl Cache {
             usable,
             cost,
             complete: errors.is_empty() && !stopped,
+            ran_failed,
             errors,
             handed: BTreeMap::new(),
             lints: BTreeMap::new(),
@@ -1206,9 +1271,12 @@ impl Cache {
             calls,
             summaries: jailint::ProgramSummaries::new(),
             enriched: None,
+            suggested: RefCell::default(),
+            workspace: RefCell::default(),
             found: RefCell::default(),
             others: others.into_iter().map(Into::into).collect(),
-            edits: None,
+            edits: super::edited::EditedFiles::default(),
+            declarations_edited: false,
             pinned: false,
             idle,
         })

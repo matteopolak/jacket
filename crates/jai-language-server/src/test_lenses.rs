@@ -73,10 +73,11 @@ impl TestProcedure {
 
         Some(Self {
             name: procedure.name.name.as_str().to_owned(),
-            name_span: Span::new(
-                procedure.name.span.start as usize,
-                procedure.name.span.end as usize,
-            ),
+            name_span: {
+                let name = procedure.frame.span(procedure.name.span);
+
+                Span::new(name.start as usize, name.end as usize)
+            },
             kind: notes().find_map(kind_of).unwrap_or(TestKind::Test),
         })
     }

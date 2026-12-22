@@ -1,0 +1,169 @@
+//! The errors, notes and colors of a session edited one place at a time are those of a session
+//! opened on the text.
+use jai_language_server::{Range, Session, TextChange};
+use test_support::lsp::{open, position, uri};
+
+/// What an editor shows for the document: each diagnostic with its place and its notes, and each
+/// colored name.
+fn shown(session: &Session) -> Vec<String> {
+    let mut out: Vec<String> = session
+        .diagnostics(&uri())
+        .unwrap()
+        .into_iter()
+        .map(|d| {
+            let notes: Vec<String> = d
+                .related
+                .iter()
+                .map(|note| format!("{:?} {}", note.range.start, note.message))
+                .collect();
+
+            format!("{:?} {} {notes:?}", d.range.start, d.message)
+        })
+        .collect();
+
+    out.extend(
+        session
+            .semantic_tokens(&uri())
+            .unwrap()
+            .into_iter()
+            .map(|token| format!("{:?} {:?}", token.position, token.kind)),
+    );
+    out
+}
+
+/// Replaces the first `old` by `new` for each of `edits`, in turn, in a session opened on `source`,
+/// and compares it with a fresh session after each. Returns what the last text shows.
+fn assert_edits(source: &str, edits: &[(&str, &str)]) -> Vec<String> {
+    let mut text = source.to_owned();
+    let mut session = open(source);
+    let mut last = shown(&session);
+
+    for (version, (old, new)) in edits.iter().enumerate() {
+        let at = text.find(old).expect("the text to replace");
+        let range = Range {
+            start: position(&text, at),
+            end: position(&text, at + old.len()),
+        };
+
+        text.replace_range(at..at + old.len(), new);
+        session
+            .change(
+                &uri(),
+                version as i32 + 2,
+                &[TextChange {
+                    range: Some(range),
+                    range_length: None,
+                    text: (*new).into(),
+                }],
+            )
+            .unwrap();
+        last = shown(&session);
+        assert_eq!(last, shown(&open(&text)), "after `{old}` became `{new}`");
+    }
+
+    last
+}
+
+fn has(shown: &[String], message: &str) -> bool {
+    shown.iter().any(|line| line.contains(message))
+}
+
+/// The error of an instance names the call that made it, where that call is now.
+#[test]
+fn an_error_in_an_instance_names_its_call_after_the_calls_moved() {
+    let shown = assert_edits(
+        "label :: ($T: Type) {\n    missing(T);\n}\n\nmain :: () {\n    label(s32);\n    label(bool);\n}\n",
+        &[
+            ("    label(bool)", "   \n    label(bool)"),
+            ("label(s32);", ""),
+        ],
+    );
+
+    assert!(has(&shown, "is instantiated here"), "{shown:#?}");
+}
+
+#[test]
+fn a_main_returning_a_value_is_reported_after_a_declaration_is_begun() {
+    assert_edits(
+        "main :: (x: int) -> string { return \"a\"; }\n",
+        &[("\"a\"; }\n", "\"a\"; }\n\n    p :")],
+    );
+}
+
+/// The body is made again, not the header the warning is in.
+#[test]
+fn a_warning_in_a_header_stays_when_the_body_is_edited() {
+    let shown = assert_edits(
+        "B :: #import \"Bindings_Generator\";\n\npeek :: (cursor: B.CXCursor) -> int {\n    return 1;\n}\n\nmain :: () {\n    peek(.{});\n}\n",
+        &[("return 1;", "ret")],
+    );
+
+    assert!(has(&shown, "is private to the module"), "{shown:#?}");
+}
+
+/// The `#modify` that rejects the call runs at compile time, which an edited compile is past.
+#[test]
+fn a_rejected_call_is_reported_when_its_statement_is_complete_again() {
+    let shown = assert_edits(
+        "#import \"Extensions/Linear\";\n\nmain :: () {\n    v := normalize(IVec3.{ 1, 2, 3 });\n}\n",
+        &[("3 });", "3"), ("2, 3", "2, 3 }"), ("3 }", "3 });")],
+    );
+
+    assert!(has(&shown, "needs float elements"), "{shown:#?}");
+}
+
+#[test]
+fn a_missing_module_is_reported_beside_a_syntax_error_in_the_same_body() {
+    let shown = assert_edits(
+        "grabbed :: () -> s64 {\n    Imported :: #import \"No_Such_Module\";\n    using Imported;\n    return 1;\n}\n\nmain :: () {\n    grabbed();\n}\n",
+        &[("using Imported", "u Imported")],
+    );
+
+    assert!(has(&shown, "`No_Such_Module` not found"), "{shown:#?}");
+}
+
+/// A macro nothing expands is checked with stand-ins, which its parameters' colors come from.
+#[test]
+fn a_macro_whose_last_use_went_keeps_the_colors_of_its_parameters() {
+    assert_edits(
+        "look :: (where := #scope_caller) -> int #expand {\n    return where.absent;\n}\n\nmain :: () {\n    x := look();\n}\n",
+        &[("x := look();", "")],
+    );
+}
+
+/// The baked copy is made from the body that was replaced.
+#[test]
+fn a_procedure_baked_with_a_context_field_can_be_edited() {
+    assert_edits(
+        "#import \"Basic\";\n\nmarked :: Allocator.{ null, null };\n\nbonus :: (n: int, extra: int) -> int {\n    if n > 3 return n + extra;\n    return n;\n}\n\nbonus_marked :: #bake_arguments bonus(extra = 10,, allocator = marked);\n\nmain :: () {\n    print(\"%\", bonus_marked(1));\n}\n",
+        &[("return n;", "return n;\n"), ("return n;\n", "return 2;\n")],
+    );
+}
+
+/// The header of the instance the call makes reads the call's arguments.
+#[test]
+fn a_call_with_an_error_in_its_instance_can_be_edited() {
+    assert_edits(
+        "#import \"Basic\";\nMap :: #import \"Extensions/Hash_Map\";\n\nPadded :: struct {\n    small: u8;\n    large: s64;\n}\n\nsame :: (a: Padded, b: Padded) -> bool {\n    return a.large == b.large;\n}\n\nmain :: () {\n    map: Map.Map(Padded, int, equal = same);\n\n    Map.insert(*map, .{ 1, 2 }, 3)\n}\n",
+        &[("3)\n", "3);\n"), ("3);\n", "3);\n\n"), ("3);", "4);")],
+    );
+}
+
+/// A string left open runs to the next quote, in a later body.
+#[test]
+fn a_body_after_an_open_string_is_closed_again() {
+    assert_edits(
+        "#import \"Basic\";\n\nhelper :: () {}\n\ncheck :: () {\n    helper();\n} @test\nspeed :: () {\n    helper();\n} @bench\n\nmain :: () {\n    c := 1;\n    c += 1;\n    print(\"%\\n\", c);\n}\n",
+        &[
+            ("c := 1;", "c := 1"),
+            ("c := 1\n", "c := 1;\n"),
+            ("    helper();\n} @test", "    helper();\"\n} @test"),
+            ("\"\n} @test", "\"\n \n} @test"),
+            (", c);", ", c)\";"),
+            (", c)\";", ", c);"),
+            ("\"\n \n", "\"\n\n"),
+            ("\"\n\n", "\"\n"),
+            ("\"\n} @test", "\n} @test"),
+        ],
+    );
+}

@@ -216,8 +216,7 @@ impl Session {
         self.polymorph_rows(uri)
             .into_iter()
             .find(|(range, ..)| range.start <= position && position <= range.end)
-            .map(|(_, i, _)| i)
-            .unwrap_or_default()
+            .map_or_default(|(_, i, _)| i)
     }
 
     fn recorded_identifier_classes(

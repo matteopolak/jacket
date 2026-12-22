@@ -79,3 +79,24 @@ fn program_files_are_unaffected() {
 
     assert!(e.is_empty(), "{e:?}");
 }
+
+/// The stub that imports a module root is the server's own: the workspace's diagnostics do not
+/// report on it.
+#[test]
+fn the_import_stub_of_a_module_is_not_a_workspace_file() {
+    let mut s = session();
+
+    s.enable_workspace_diagnostics();
+    let text = "#module_parameters(N := 1);\nflat :: N;\n";
+    let e = errors(&mut s, "/m/modules/Flat.jai", text);
+
+    assert!(e.is_empty(), "{e:?}");
+
+    while s.indexing_pending() {
+        s.index_workspace();
+    }
+
+    let stub = s.diagnostics(&file_uri("/m/modules/.jacket-module-root.jai"));
+
+    assert!(stub.is_err(), "{stub:?}");
+}

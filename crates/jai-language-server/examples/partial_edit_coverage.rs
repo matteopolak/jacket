@@ -16,17 +16,16 @@ fn main() {
 fn run() {
     let mut args = std::env::args().skip(1);
     let file = std::path::PathBuf::from(args.next().expect("FILE [STDLIB|-] [MAX_LINES]"));
-    let stdlib = args.next().filter(|s| s != "-").map(|s| {
-        std::path::PathBuf::from(s)
-            .canonicalize()
-            .expect("stdlib directory exists")
-    });
+    let stdlib = args
+        .next()
+        .filter(|s| s != "-")
+        .map(|s| jaic::paths::canonicalize_or_absolute(s).expect("stdlib directory exists"));
     let max_lines = args
         .next()
         .map_or(0, |s| s.parse().expect("integer MAX_LINES"));
 
     edit_coverage::set_progress(args.next().as_deref() == Some("--progress"));
-    let file = file.canonicalize().expect("source file exists");
+    let file = jaic::paths::canonicalize_or_absolute(&file).expect("source file exists");
     let bytes = std::fs::read(&file).expect("Jai source");
     // Match Compiler::read_source for files not encoded as UTF-8. LSP documents
     // are Unicode; record the decoding instead of silently skipping the file.

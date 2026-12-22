@@ -63,7 +63,7 @@ pub(crate) struct Compiled {
 }
 
 fn file_of(compiler: &Compiler, path: &Path) -> Option<FileId> {
-    let want = path.canonicalize().ok()?;
+    let want = jaic::paths::canonicalize_or_absolute(path).ok()?;
 
     (0..compiler.src.sources.len() as u32)
         .map(FileId)
@@ -74,7 +74,7 @@ fn file_of(compiler: &Compiler, path: &Path) -> Option<FileId> {
                 .get(f)
                 .path
                 .as_file()
-                .and_then(|p| p.canonicalize().ok())
+                .and_then(|p| jaic::paths::canonicalize_or_absolute(p).ok())
                 .is_some_and(|p| p == want)
         })
 }
@@ -140,7 +140,10 @@ pub(crate) fn compile(options: Options, path: &Path, text: &str) -> Result<Compi
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80)
             && !s.as_bytes()[0].is_ascii_digit()
     };
-    let limit = ide.sketch_from.as_ref().map_or(ide.refs.len(), |m| m.refs);
+    let limit = ide
+        .sketch_runs
+        .first()
+        .map_or(ide.refs.len(), |run| run.from.refs);
     let mut refs: Vec<Ref> = Vec::new();
 
     for r in &ide.refs[..limit] {
@@ -224,9 +227,9 @@ fn read_notes(compiler: &Compiler, path: &Path, text: &str) -> Vec<ReadNote> {
         return Vec::new();
     };
     let same = |a: &Path, b: &Path| {
-        a.canonicalize()
+        jaic::paths::canonicalize_or_absolute(a)
             .ok()
-            .zip(b.canonicalize().ok())
+            .zip(jaic::paths::canonicalize_or_absolute(b).ok())
             .is_some_and(|(a, b)| a == b)
     };
     let mut notes: Vec<ReadNote> = Vec::new();

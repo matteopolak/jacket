@@ -8,7 +8,7 @@ use jaic::ide::IdeName;
 use jaic::intern::Sym;
 use jaic::source::{FileId, Span, Suggestion};
 
-use super::compile::find_file;
+use super::compile::{find_file, find_files};
 use super::doc_map::Place;
 use super::{Analysis, Decl, Enriched, HoverFacts};
 #[cfg(feature = "testing")]
@@ -23,11 +23,12 @@ pub(crate) struct CheckFinding {
     /// The byte range it is shown at.
     pub start: usize,
     pub end: usize,
-    /// The message alone: what the syntax layer's duplicate is compared with.
-    pub message: String,
     /// The message with its unlocated notes and help lines, as the editor shows it.
     pub display: String,
-    pub warning: bool,
+    /// How serious it is: an error, a warning, or a note a metaprogram reported.
+    pub severity: jaic::diagnostics::Severity,
+    /// What the compiler calls the problem.
+    pub code: jaic::diagnostics::Code,
     /// A use of a declaration marked `#deprecated`: the editor strikes it through.
     pub deprecated: bool,
     /// Notes that have a location.
@@ -116,9 +117,22 @@ impl Analysis {
     /// `keep` accepts (the library's thousands are left out before they are copied and sorted).
     pub(crate) fn workspace_sources(
         &self,
-        keep: impl Fn(&Path) -> bool,
-    ) -> BTreeMap<PathBuf, Arc<str>> {
-        self.polymorph_compilers()
+        folders: &[PathBuf],
+    ) -> Arc<BTreeMap<PathBuf, Arc<str>>> {
+        let sources: usize = self
+            .polymorph_compilers()
+            .map(|(compiler, _)| compiler.src.sources.len())
+            .sum();
+
+        if let Some((seen, count, files)) = &*self.workspace.borrow()
+            && seen == folders
+            && *count == sources
+        {
+            return files.clone();
+        }
+
+        let files: BTreeMap<PathBuf, Arc<str>> = self
+            .polymorph_compilers()
             .flat_map(|(compiler, _)| {
                 (0..compiler.src.sources.len() as u32).filter_map(|id| {
                     let source = compiler.src.sources.get(FileId(id));
@@ -126,11 +140,17 @@ impl Analysis {
                     source
                         .path
                         .as_file()
-                        .filter(|path| keep(path))
+                        .filter(|path| folders.iter().any(|dir| path.starts_with(dir)))
+                        // The stub that imports a module root is the server's, not a file.
+                        .filter(|path| !path.ends_with(jaic::project::MODULE_ROOT_STUB))
                         .map(|path| (path.to_path_buf(), source.text.clone()))
                 })
             })
-            .collect()
+            .collect();
+        let files = Arc::new(files);
+
+        *self.workspace.borrow_mut() = Some((folders.to_vec(), sources, files.clone()));
+        files
     }
 
     /// The syntax diagnostics of the closed workspace file `path` it read, made beside the
@@ -139,22 +159,16 @@ impl Analysis {
         self.closed_syntax.get(path)
     }
 
-    /// The calls the type checker resolved in the open file `path`, for call hierarchy. The
-    /// editor may name it by another spelling of the buffer's path (as `file` allows).
-    pub(crate) fn calls(&self, path: &Path) -> Option<&Arc<crate::hierarchy::FileCalls>> {
-        self.calls.get(path).or_else(|| {
-            let fs = &self.compiler.src.fs;
-            let want = fs.canonical(path);
-
-            self.calls
-                .iter()
-                .find_map(|(open, calls)| (fs.canonical(open) == want).then_some(calls))
-        })
-    }
-
     /// Which inputs it was compiled from (see `Cache::warm_lints`).
     pub(crate) fn key(&self) -> u64 {
         self.key
+    }
+
+    /// Whether a declaration was replaced in this compile since its check. The spans of such a
+    /// declaration do not come out of settling the way a fresh check's do, so the next edit of
+    /// declarations is made from a compile that was not settled in between.
+    pub(crate) fn declarations_edited(&self) -> bool {
+        self.declarations_edited
     }
 
     /// Whether some file of `groups` has no lints found yet, or a library body the lints read
@@ -163,11 +177,11 @@ impl Analysis {
         let missing = |compiler: &jaic::sema::Compiler,
                        cache: &BTreeMap<FileId, Vec<jailint::Lint>>| {
             compiler.bodies_deferred()
-                || groups
-                    .iter()
-                    .flat_map(|(_, paths)| paths)
-                    .filter_map(|p| find_file(compiler, p))
-                    .any(|f| !cache.contains_key(&f))
+                || groups.iter().any(|(_, paths)| {
+                    find_files(compiler, paths)
+                        .iter()
+                        .any(|f| !cache.contains_key(f))
+                })
         };
 
         missing(&self.compiler, &self.lints)
@@ -199,10 +213,7 @@ impl Analysis {
             }
 
             for (config, paths) in groups {
-                let files: Vec<_> = paths
-                    .iter()
-                    .filter_map(|p| find_file(compiler, p))
-                    .collect();
+                let files = find_files(compiler, paths);
                 let todo: std::collections::BTreeSet<_> = files
                     .iter()
                     .copied()
@@ -364,6 +375,20 @@ impl Analysis {
         self.answer_from(at);
     }
 
+    /// The `unportable_run` findings of the program and of the programs its metaprogram built,
+    /// in whatever file.
+    pub(crate) fn unportable_runs(
+        &self,
+        config: &jailint::config::Config,
+    ) -> Vec<jailint::RunLint> {
+        let configs = jailint::config::Configs::new(config);
+
+        std::iter::once(&self.compiler)
+            .chain(self.others.iter().map(|o| &o.compiler))
+            .flat_map(|compiler| jailint::unportable_runs(compiler, &configs))
+            .collect()
+    }
+
     /// jailint's findings in `path` (computed once per compile).
     pub(crate) fn lints(
         &mut self,
@@ -378,7 +403,7 @@ impl Analysis {
 
         // The lints read the file's tree and text whole: they wait for the replaced bodies to
         // be settled (`warm_lints` does that first).
-        if self.edits.is_some() {
+        if !self.edits.is_empty() {
             return None;
         }
 
@@ -416,13 +441,14 @@ impl Analysis {
 
         // The lints read the file's tree and text whole: they wait for the replaced bodies to
         // be settled.
-        if self.edits.is_some() {
+        if !self.edits.is_empty() {
             return None;
         }
 
-        let found = jailint::lint_files(
+        let found = jailint::lint_meaning(
             &mut self.compiler,
-            jailint::Pass::new(&self.summaries, self.complete).meaning_only(),
+            self.summaries.imports(),
+            self.complete,
             &[file],
             &jailint::config::Configs::new(config),
         );
@@ -497,19 +523,97 @@ impl Analysis {
         Some(self.check_findings_in(file))
     }
 
+    /// `d` with the help of `Compiler::with_name_suggestion`, kept for the next time it is asked
+    /// for as long as nothing it depends on has changed.
+    fn suggestion(
+        &self,
+        d: &jaic::diagnostics::Diagnostic,
+    ) -> Option<jaic::diagnostics::Diagnostic> {
+        // The answering program's names are what the help reads.
+        if !self.others.is_empty() {
+            return self.compiler.with_name_suggestion(d);
+        }
+
+        let key = (d.code, d.span, d.message.clone(), d.notes.clone());
+
+        if let Some((_, known)) = self.suggested.borrow().get(&key) {
+            return known.clone();
+        }
+
+        let made = self.compiler.with_name_suggestion(d);
+        let wanted = self.compiler.src.sources.snippet(d.span).to_string();
+
+        self.suggested
+            .borrow_mut()
+            .insert(key, (wanted, made.clone()));
+        made
+    }
+
+    /// Takes back the help worked out for what an edit changed: whatever it names that lies in
+    /// `replaced`, and, when the edit declared or took away `names` (all of them procedures
+    /// and constants if `plain`, else types and macros too, which decide more than a name), the
+    /// help for a word that is one of them or near one (`jaic::suggest::closest`).
+    pub(crate) fn forget_suggestions(&mut self, names: &[String], plain: bool, replaced: &[Span]) {
+        let mut suggested = self.suggested.borrow_mut();
+
+        if !plain {
+            suggested.clear();
+
+            return;
+        }
+
+        suggested.retain(|(_, span, ..), (wanted, _)| {
+            !replaced
+                .iter()
+                .any(|r| r.file == span.file && r.start <= span.start && span.end <= r.end)
+                && !names.iter().any(|name| {
+                    name == wanted
+                        || jaic::suggest::closest(wanted, std::iter::once(name.as_str())).is_some()
+                })
+        });
+    }
+
     fn check_findings_in(&mut self, file: FileId) -> Vec<CheckFinding> {
         if self.enriched.is_none() {
             // The render-time help (similar names, the imports that declare a name) of the
             // first errors: working out each one reads the standard library.
+            // The first by place in the text, not by the order the compile found them in: an
+            // edit made in place finds them in another order than a check of the program does.
+            let mut by_place: Vec<usize> = (0..self.errors.len()).collect();
+
+            by_place.sort_by_cached_key(|&i| {
+                let e = &self.errors[i];
+                let span = self.doc_span(e.span).unwrap_or(e.span);
+
+                (
+                    self.compiler
+                        .src
+                        .sources
+                        .try_get(span.file)
+                        .map_or_else(String::new, |f| f.path.to_string()),
+                    span.start,
+                    span.end,
+                    e.message.clone(),
+                )
+            });
+
+            let mut rank = vec![0; self.errors.len()];
+
+            for (place, &i) in by_place.iter().enumerate() {
+                rank[i] = place;
+            }
+
             let errors = self
                 .errors
                 .iter()
                 .enumerate()
                 .map(|(i, e)| {
-                    let wanted = i < ENRICHED_ERRORS;
+                    // Finding the modules for an operator is one lookup in the index.
+                    let wanted = rank[i] < ENRICHED_ERRORS
+                        || matches!(e.data, jaic::diagnostics::Data::Operator(_));
 
                     wanted
-                        .then(|| self.compiler.with_name_suggestion(e))
+                        .then(|| self.suggestion(e))
                         .flatten()
                         .unwrap_or_else(|| e.clone())
                 })
@@ -521,11 +625,7 @@ impl Analysis {
                 .warnings
                 .iter()
                 .filter(|w| !silencer.silences(&self.compiler, w))
-                .map(|w| {
-                    self.compiler
-                        .with_name_suggestion(w)
-                        .unwrap_or_else(|| w.clone())
-                })
+                .map(|w| self.suggestion(w).unwrap_or_else(|| w.clone()))
                 .collect();
 
             self.enriched = Some(Enriched {
@@ -542,25 +642,33 @@ impl Analysis {
             return Vec::new();
         };
         let errors = errors.as_slice();
-        let mut out: Vec<CheckFinding> = Vec::new();
-        let mut seen = HashSet::default();
         let tagged = errors
             .iter()
             .map(|d| (d, false))
             .chain(warnings.iter().map(|d| (d, true)));
+        let mut out: Vec<CheckFinding> = tagged
+            .filter_map(|(d, warning)| self.finding(file, d, warning))
+            .collect();
 
-        for (d, warning) in tagged {
-            let Some(finding) = self.finding(file, d, warning) else {
-                continue;
-            };
+        // One finding for an error every instance of a procedure has: the one whose notes are
+        // first in the text, for the order the compile found them in depends on how it got here
+        // (a replaced body's errors come after the others), and the answer must not.
+        out.sort_by_cached_key(|f| {
+            let notes: Vec<_> = (f.related.iter())
+                .map(|r| (r.path.clone(), r.start, r.end))
+                .collect();
 
-            if seen.insert((finding.start, finding.end, finding.display.clone())) {
-                out.push(finding);
-            }
-        }
+            (
+                f.severity != jaic::diagnostics::Severity::Error,
+                notes.is_empty(),
+                notes,
+            )
+        });
 
-        // In source order: the order the compile found them in depends on how it got here (a
-        // replaced body's errors come after the others), and the answer must not.
+        let mut seen = HashSet::default();
+
+        out.retain(|f| seen.insert((f.start, f.end, f.display.clone())));
+        // In source order, errors before warnings.
         out.sort_by_key(|f| (f.start, f.end));
         out
     }
@@ -664,9 +772,13 @@ impl Analysis {
         Some(CheckFinding {
             start,
             end,
-            message: base,
             display,
-            warning,
+            severity: if warning {
+                d.severity
+            } else {
+                jaic::diagnostics::Severity::Error
+            },
+            code: d.code,
             deprecated: d.code == jaic::diagnostics::Code::DeprecatedUse,
             related,
             suggestions,
@@ -773,7 +885,7 @@ impl Analysis {
 
     /// Bodies were replaced since the check (see `at`).
     pub(crate) fn is_edited(&self) -> bool {
-        self.edits.is_some() || self.others.iter().any(|p| p.edits.is_some())
+        !self.edits.is_empty() || self.others.iter().any(|p| !p.edits.is_empty())
     }
 
     /// Where this compile's spans of `file` are in its text now: through the bodies replaced
@@ -781,7 +893,7 @@ impl Analysis {
     pub(crate) fn placement(&self, file: FileId) -> super::Placement {
         super::Placement {
             file,
-            edits: self.edits.clone().filter(|e| e.file == file),
+            edits: self.edits.of(file).cloned(),
             shift: super::DocMap::none(),
         }
     }
@@ -790,8 +902,8 @@ impl Analysis {
     /// in the file, or in the segment of a body replaced in it since the check.
     pub(crate) fn at(&self, path: &Path, offset: usize) -> Option<(FileId, u32)> {
         let file = self.file(path)?;
-        let (file, offset) = match self.edits.as_ref().filter(|e| e.file == file) {
-            Some(edits) => match edits.map.place(offset) {
+        let (file, offset) = match self.edits.of(file) {
+            Some(edits) => match edits.place_in_text(offset) {
                 Place::Checked(at) => (file, at),
                 Place::Replaced(segment, at) => (segment, at),
             },
@@ -805,11 +917,7 @@ impl Analysis {
     /// a replaced body's segment, moves to the file's text now (`None` where that text was
     /// replaced since); any other stays.
     pub(crate) fn doc_span(&self, span: Span) -> Option<Span> {
-        let Some(edits) = self
-            .edits
-            .as_ref()
-            .filter(|e| self.is_of(span.file, e.file))
-        else {
+        let Some(edits) = self.edits_of_part(span.file) else {
             return Some(span);
         };
         let (start, end) = edits.place(span)?;
@@ -821,16 +929,21 @@ impl Analysis {
         })
     }
 
-    /// Whether `part` is `file` or the segment of a body replaced in it.
-    fn is_of(&self, part: FileId, file: FileId) -> bool {
-        part == file
-            || self
-                .compiler
-                .src
-                .sources
-                .try_get(part)
-                .and_then(jaic::source::SourceFile::segment_of)
-                .is_some_and(|s| s.of == file)
+    /// The edits of the file `part` is: the file itself or the segment of a body replaced in it.
+    fn edits_of_part(&self, part: FileId) -> Option<&super::edited::Edits> {
+        if self.edits.is_empty() {
+            return None;
+        }
+
+        let file = self
+            .compiler
+            .src
+            .sources
+            .try_get(part)
+            .and_then(jaic::source::SourceFile::segment_of)
+            .map_or(part, |s| s.of);
+
+        self.edits.of(file)
     }
 
     /// `doc_span` of the spans of `names`; a doc comment with no place now is dropped.
@@ -897,7 +1010,7 @@ impl Analysis {
     pub(crate) fn location(&self, span: Span) -> Option<Decl> {
         let span = self.doc_span(span)?;
         let source = self.compiler.src.sources.try_get(span.file)?;
-        let text = match self.edits.as_ref().filter(|e| e.file == span.file) {
+        let text = match self.edits.of(span.file) {
             Some(edits) => edits.text.clone(),
             None => source.text.clone(),
         };
@@ -963,7 +1076,7 @@ impl Analysis {
     pub(crate) fn text(&self, path: &Path) -> Option<&str> {
         let file = self.file(path)?;
 
-        match self.edits.as_ref().filter(|e| e.file == file) {
+        match self.edits.of(file) {
             Some(edits) => Some(&*edits.text),
             None => Some(&*self.compiler.src.sources.try_get(file)?.text),
         }
@@ -1058,7 +1171,7 @@ impl Analysis {
     /// Whether bodies were replaced in this compile since its last full check: what the
     /// compile-time code it would make reads is then missing (a finished compile runs none).
     pub(crate) fn has_replaced_bodies(&self) -> bool {
-        self.edits.is_some() || self.others.iter().any(|p| p.edits.is_some())
+        !self.edits.is_empty() || self.others.iter().any(|p| !p.edits.is_empty())
     }
 
     /// The procedures the scope at `offset` gives the bare name written there, by an ordinary

@@ -1,6 +1,8 @@
 //! Completed workspace diagnostic snapshots, independent of which files the editor opens.
 use std::collections::BTreeMap;
+use std::hash::{Hash as _, Hasher as _};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use super::Session;
@@ -20,6 +22,10 @@ struct FileDiagnostics {
     /// The syntax of a closed file, which the next snapshot takes again while its text is the
     /// same.
     syntax: Option<Arc<ClosedSyntax>>,
+    /// The syntax's own items (`Session::syntax_items`), and the index epoch they were made at:
+    /// which loads can be read changes with the files there are.
+    syntax_items: Vec<Diagnostic>,
+    syntax_epoch: u64,
     /// The lints, kept apart: taken after the rest (`Snapshot::linted`).
     lints: Vec<Diagnostic>,
 }
@@ -43,6 +49,10 @@ struct Snapshot {
 
 #[derive(Default)]
 pub(super) struct WorkspaceDiagnostics {
+    /// A hash of the reports a client was last handed, none before the first.
+    handed: Option<u64>,
+    /// A snapshot was stored since, which may say something else.
+    replaced: bool,
     active: bool,
     roots: BTreeMap<PathBuf, Snapshot>,
     /// The project files no entry reaches: their syntax and the note that says so.
@@ -54,12 +64,25 @@ pub(super) struct WorkspaceDiagnostics {
     unreached_epoch: Option<u64>,
 }
 
+/// What `reports` show a user: the files with something to say, and what each says.
+fn diagnostics_hash(reports: &[WorkspaceReport]) -> u64 {
+    let mut hasher = jaic::fxhash::FxHasher::default();
+
+    for (uri, _, items) in reports.iter().filter(|(.., items)| !items.is_empty()) {
+        uri.hash(&mut hasher);
+        items.hash(&mut hasher);
+    }
+
+    hasher.finish()
+}
+
 /// The note on a file that is part of no program, as an information on its first line.
 pub(super) fn not_in_program(text: &str) -> Diagnostic {
     let end = text.find('\n').unwrap_or(text.len());
     let lines = LineIndex::new(text);
 
     Diagnostic {
+        compiler_code: None,
         range: lines.range(text, Span::new(0, end)).unwrap_or_default(),
         severity: DiagnosticSeverity::Information,
         code: DiagnosticCode::NotInProgram,
@@ -105,6 +128,17 @@ impl WorkspaceDiagnostics {
                     .collect(),
             })
             .collect()
+    }
+
+    /// What the text of `path` said each time a snapshot's compile read it.
+    pub(super) fn stamps_of<'a>(
+        &'a self,
+        path: &'a Path,
+    ) -> impl Iterator<Item = Option<u64>> + 'a {
+        self.roots
+            .values()
+            .filter(|s| s.dependencies.reads_content(path))
+            .map(|s| s.dependencies.stamp_of(path))
     }
 
     pub(super) fn invalidate(&mut self, path: &Path, topology: bool) {
@@ -182,7 +216,7 @@ impl Session {
                 continue;
             };
 
-            if syntax.say(&range, &finding.message) {
+            if syntax.say(&range, finding.code) {
                 continue;
             }
 
@@ -192,6 +226,7 @@ impl Session {
         for (start, end) in analysis.unreachable(path) {
             if let Ok(range) = lines.range(text, Span::new(start, end)) {
                 items.push(Diagnostic {
+                    compiler_code: None,
                     range,
                     severity: DiagnosticSeverity::Warning,
                     code: DiagnosticCode::rule("unreachable_statements"),
@@ -204,6 +239,7 @@ impl Session {
         for (start, end) in analysis.inactive(path) {
             if let Ok(range) = lines.range(text, Span::new(start, end)) {
                 items.push(Diagnostic {
+                    compiler_code: None,
                     range,
                     severity: DiagnosticSeverity::Hint,
                     code: DiagnosticCode::Inactive,
@@ -224,7 +260,7 @@ impl Session {
         text: &str,
         lines: &LineIndex,
     ) -> Option<Vec<Diagnostic>> {
-        let Some(config) = self.lint_config(path) else {
+        let Some(config) = self.lint_config_shared(path) else {
             return Some(Vec::new());
         };
 
@@ -302,11 +338,24 @@ impl Session {
         let mut old = std::mem::take(&mut self.workspace_diagnostics.borrow_mut().unreached);
         let mut now = BTreeMap::new();
         let mut changed = false;
+        let touched = self.index.borrow_mut().take_changed_files();
 
         for path in wanted {
             let Some(uri) = self.client_uri(&path) else {
                 continue;
             };
+
+            // A closed file nothing reported changed since is what it was: it is not read again.
+            if !touched.contains(&path)
+                && self.document(&uri).is_err()
+                && old.get(&path).is_some_and(|kept| kept.syntax.is_some())
+                && let Some(kept) = old.remove(&path)
+            {
+                now.insert(path, kept);
+
+                continue;
+            }
+
             // What the editor shows when the file is open, else what is on disk.
             let text = match self.document(&uri) {
                 Ok(doc) => doc.text.to_string(),
@@ -336,6 +385,8 @@ impl Session {
                         stamp,
                         items,
                         syntax,
+                        syntax_items: Vec::new(),
+                        syntax_epoch: 0,
                         lints: Vec::new(),
                     }
                 }
@@ -349,6 +400,7 @@ impl Session {
         let mut state = self.workspace_diagnostics.borrow_mut();
 
         state.unreached = now;
+        state.replaced |= changed;
         state.unreached_fresh = true;
         state.unreached_epoch = Some(epoch);
         changed
@@ -475,10 +527,8 @@ impl Session {
         env: &crate::semantic::Environment,
         root: &Path,
         analysis: &crate::semantic::Analysis,
-    ) -> BTreeMap<PathBuf, Arc<str>> {
-        let scope = self.workspace_scope(env, root);
-
-        analysis.workspace_sources(|path| scope.iter().any(|dir| path.starts_with(dir)))
+    ) -> Arc<BTreeMap<PathBuf, Arc<str>>> {
+        analysis.workspace_sources(&self.workspace_scope(env, root))
     }
 
     /// The folders whose files of the program `root` the workspace's diagnostics cover.
@@ -531,10 +581,10 @@ impl Session {
             BTreeMap::new();
 
         for path in paths {
-            if let Some(config) = self.lint_config(path) {
+            if let Some(config) = self.lint_config_shared(path) {
                 groups
                     .entry(config.root.clone())
-                    .or_insert_with(|| (config, Vec::new()))
+                    .or_insert_with(|| ((*config).clone(), Vec::new()))
                     .1
                     .push(path.clone());
             }
@@ -544,9 +594,27 @@ impl Session {
     }
 
     /// The text of `path` the editor shows: the open document's, else what was compiled.
-    fn shown_text(&self, uri: &DocumentUri, compiled: &str) -> String {
+    fn shown_text(&self, uri: &DocumentUri, compiled: &Arc<str>) -> Arc<str> {
         self.document(uri)
-            .map_or_else(|_| compiled.to_owned(), |doc| doc.text.to_string())
+            .map_or_else(|_| compiled.clone(), |doc| doc.text.clone())
+    }
+
+    /// The hash and the line index of `text`, the text of `path`: made again only when the file's
+    /// text is another one than last time (not the same `Arc`).
+    fn text_facts(&self, path: &Path, text: &Arc<str>) -> (u64, Rc<LineIndex>) {
+        let mut known = self.snapshot_texts.borrow_mut();
+
+        if let Some((seen, stamp, lines)) = known.get(path)
+            && Arc::ptr_eq(seen, text)
+        {
+            return (*stamp, lines.clone());
+        }
+
+        let stamp = text_hash(text.as_bytes());
+        let lines = Rc::new(LineIndex::new(text));
+
+        known.insert(path.to_path_buf(), (text.clone(), stamp, lines.clone()));
+        (stamp, lines)
     }
 
     /// The diagnostics of every workspace file the program `root` holds, none when it is not
@@ -565,26 +633,45 @@ impl Session {
         let before = state.roots.get(root).map(|s| &s.files);
         let mut files = BTreeMap::new();
 
-        for (path, compiled_text) in sources {
+        for (path, compiled_text) in sources.iter() {
             if jaic::interrupt::should_stop() {
                 return None;
             }
 
+            let path = path.clone();
             let uri = self.client_uri(&path)?;
-            let text = self.shown_text(&uri, &compiled_text);
-            let stamp = text_hash(text.as_bytes());
-            let lines = LineIndex::new(&text);
+            let text = self.shown_text(&uri, compiled_text);
+            let (stamp, lines) = self.text_facts(&path, &text);
             let kept = before.and_then(|files| files.get(&path));
-            let (mut items, syntax) = if let Some(open) = self.analysis_for(&uri) {
-                (open.diagnostics.clone(), None)
+            let epoch = self.index.borrow().epoch();
+            let (mut items, syntax, own) = if let Some(open) = self.analysis_for(&uri) {
+                (open.diagnostics.clone(), None, Vec::new())
             } else {
-                let made = [
-                    analysis.closed_syntax(&path),
-                    kept.and_then(|f| f.syntax.as_ref()),
-                ];
-                let syntax = self.closed_file_syntax(made, &uri, &text);
+                match kept {
+                    // The syntax of a text the last snapshot read, and what it said of it, are
+                    // what they were while no file came or went.
+                    Some(file)
+                        if file.stamp == stamp
+                            && file.syntax.is_some()
+                            && file.syntax_epoch == epoch =>
+                    {
+                        (
+                            file.syntax_items.clone(),
+                            file.syntax.clone(),
+                            file.syntax_items.clone(),
+                        )
+                    }
+                    _ => {
+                        let made = [
+                            analysis.closed_syntax(&path),
+                            kept.and_then(|f| f.syntax.as_ref()),
+                        ];
+                        let syntax = self.closed_file_syntax(made, &uri, &text);
+                        let items = self.syntax_items(&syntax, &text, &lines);
 
-                (self.syntax_items(&syntax, &text, &lines), Some(syntax))
+                        (items.clone(), Some(syntax), items)
+                    }
+                }
             };
             let semantic = self.semantic_items(analysis, &path, &text, &lines, &items);
 
@@ -594,8 +681,7 @@ impl Session {
                 self.lint_items(analysis, &path, &text, &lines)?
             } else {
                 kept.filter(|file| file.stamp == stamp)
-                    .map(|file| file.lints.clone())
-                    .unwrap_or_default()
+                    .map_or_default(|file| file.lints.clone())
             };
 
             files.insert(
@@ -604,6 +690,8 @@ impl Session {
                     stamp,
                     items,
                     syntax,
+                    syntax_items: own,
+                    syntax_epoch: epoch,
                     lints,
                 },
             );
@@ -633,10 +721,20 @@ impl Session {
             return false;
         };
         let mut state = self.workspace_diagnostics.borrow_mut();
+        let same_reads = state
+            .roots
+            .get(root)
+            .is_some_and(|before| before.dependencies.same_reads(&snapshot.dependencies));
 
         state.roots.insert(root.to_path_buf(), snapshot);
-        // What the programs record decides what none of them reaches.
-        state.unreached_fresh = false;
+        state.replaced = true;
+
+        // What the programs record decides what none of them reaches: a program that reads the
+        // files and folders it read before reaches the same ones.
+        if !same_reads {
+            state.unreached_fresh = false;
+        }
+
         true
     }
 
@@ -661,16 +759,16 @@ impl Session {
             let analysis = cache.analyze(env, root, &dirs, buffers)?;
             let mut lints = BTreeMap::new();
 
-            for (path, compiled_text) in sources {
-                let Some(uri) = self.client_uri(&path) else {
+            for (path, compiled_text) in sources.iter() {
+                let Some(uri) = self.client_uri(path) else {
                     continue;
                 };
-                let text = self.shown_text(&uri, &compiled_text);
-                let lines = LineIndex::new(&text);
+                let text = self.shown_text(&uri, compiled_text);
+                let (_, lines) = self.text_facts(path, &text);
 
                 lints.insert(
                     path.clone(),
-                    self.lint_items(analysis, &path, &text, &lines)?,
+                    self.lint_items(analysis, path, &text, &lines)?,
                 );
             }
 
@@ -689,6 +787,7 @@ impl Session {
         }
 
         snapshot.linted = true;
+        state.replaced = true;
         drop(state);
         self.release_indexed(root);
         true
@@ -698,7 +797,7 @@ impl Session {
     /// them, unless an open document belongs to the program: a program nobody has open is not
     /// held in memory, and is compiled again when a file of it is opened.
     fn release_indexed(&self, root: &Path) {
-        if !self.holds_open_document(&self.environment, &root.to_path_buf()) {
+        if !self.holds_open_document(&root.to_path_buf()) {
             self.semantic.borrow_mut().release_idle(root);
         }
     }
@@ -771,11 +870,11 @@ impl Session {
                     return false;
                 }
 
-                jaic::interrupt::arm();
-                let linted =
-                    self.at_priority(crate::semantic::Priority::Spare, || self.lint_program(root));
+                let (linted, stopped) = self.patience.closed_lints.run(|| {
+                    self.at_priority(crate::semantic::Priority::Spare, || self.lint_program(root))
+                });
 
-                !jaic::interrupt::disarm() && linted
+                !stopped && linted
             })
             .collect()
     }
@@ -833,11 +932,11 @@ impl Session {
             return Vec::new();
         };
 
-        jaic::interrupt::arm();
-        let linted = self.at_priority(crate::semantic::Priority::Spare, || {
-            self.lint_program(&root)
+        let (linted, stopped) = self.patience.closed_lints.run(|| {
+            self.at_priority(crate::semantic::Priority::Spare, || {
+                self.lint_program(&root)
+            })
         });
-        let stopped = jaic::interrupt::disarm();
 
         // Neither stopped nor waiting for a worker, yet not linted (no compile to lint): the
         // snapshot stays as it is, rather than this being tried again and again.
@@ -910,9 +1009,44 @@ impl Session {
         found
     }
 
-    /// Cached reports for all included workspace files, without starting foreground lint work.
+    /// Cached reports for all included workspace files, without starting foreground lint work,
+    /// to be handed to a client: what [`Session::outdated_reports`] compares with.
     pub(crate) fn workspace_reports(&self) -> Option<Vec<WorkspaceReport>> {
-        self.reports(None)
+        let reports = self.reports(None)?;
+
+        let mut state = self.workspace_diagnostics.borrow_mut();
+
+        state.handed = Some(diagnostics_hash(&reports));
+        state.replaced = false;
+        Some(reports)
+    }
+
+    /// Whether a snapshot stored since the client was last handed the workspace's reports makes
+    /// them say something else: the client is to be told. Asked wherever a snapshot may have
+    /// been stored; while indexing has more to store, the answer waits for its end.
+    pub(crate) fn outdated_reports(&self) -> bool {
+        {
+            let state = self.workspace_diagnostics.borrow();
+
+            if !state.replaced || state.handed.is_none() {
+                return false;
+            }
+        }
+
+        // What is pending is worked out from the documents, whose parses and the scan of the
+        // folders come first.
+        if self.scanning() || self.parsing() || self.workspace_diagnostics_pending() {
+            return false;
+        }
+
+        let Some(reports) = self.reports(None) else {
+            return false;
+        };
+        let now = diagnostics_hash(&reports);
+        let mut state = self.workspace_diagnostics.borrow_mut();
+
+        state.replaced = false;
+        state.handed.replace(now) != Some(now)
     }
 
     /// Cached reports for the files of the program `root`, each with what every program
@@ -986,6 +1120,7 @@ mod tests {
         };
 
         Diagnostic {
+            compiler_code: None,
             range: Range {
                 start: position,
                 end: position,

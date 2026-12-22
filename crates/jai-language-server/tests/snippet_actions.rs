@@ -227,7 +227,9 @@ fn missing_cases_go_before_a_default_case_with_stops() {
     let (out, stops) = applied(Client::Snippets, &text, &a);
 
     assert!(
-        out.contains("case .TWO; return 2;\n        case .ONE;\n            \n        case .THREE;\n            \n        case; return 0;"),
+        out.contains(
+            "case .TWO; return 2;\n        case .ONE;\n            \n            #through;\n        case .THREE;\n            \n            #through;\n        case; return 0;"
+        ),
         "{out:?}"
     );
     assert_eq!(stops.len(), 2);

@@ -230,7 +230,7 @@ impl Session {
             // belongs in a parameter name either.
             return Some(CompletionList::default());
         };
-        let syntax = jaic::parser::Syntax::new(jaic::source::FileId(0), &module);
+        let parsed = jaic::parser::parse_file_ide(jaic::source::FileId(0), &module);
         let typed = doc.text[arguments.word.start..byte].to_lowercase();
         let has_equals = doc.text[arguments.word.end..]
             .trim_start_matches([' ', '\t'])
@@ -249,7 +249,7 @@ impl Session {
             .flatten()
             .filter(|_| !arguments.program);
 
-        for stmt in &syntax.parse.file.stmts {
+        for stmt in &parsed.file.stmts {
             let StmtKind::ModuleParameters(header) = &stmt.kind else {
                 continue;
             };

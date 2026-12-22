@@ -139,6 +139,8 @@ pub(crate) struct Index {
     epoch: u64,
     /// Moves on whenever a file's `#load`s are not what the last scan of it saw.
     graph_epoch: u64,
+    /// The files `changed` was called for since `take_changed_files`.
+    changed_files: BTreeSet<PathBuf>,
     loads_dirty: BTreeSet<PathBuf>,
     /// The `#load` paths each file had when it was last scanned.
     loads_seen: HashMap<PathBuf, Vec<String>>,
@@ -149,7 +151,7 @@ pub(crate) struct Index {
     open: HashMap<PathBuf, (u64, Arc<FileScan>)>,
     /// The `#import` paths of files read only to count them (the standard library's, whose
     /// full scans are not kept), by the file's stamp before the read.
-    import_lists: HashMap<PathBuf, (Option<u64>, Rc<Vec<String>>)>,
+    import_lists: HashMap<PathBuf, (Option<u64>, Rc<ImportList>)>,
     /// The files each entry's program reaches (`Sources::reach_of`), as of the epoch they were
     /// worked out at; `None` when a build metaprogram that has not run could add more.
     reach: BTreeMap<PathBuf, (u64, Reach)>,
@@ -169,11 +171,32 @@ pub(crate) struct Index {
     /// The settings read for each config directory, with a hash of the text they were read from.
     /// `None` for a file that does not read or has problems.
     pub(crate) configs: BTreeMap<PathBuf, (u64, Option<Rc<jacket_config::Loaded>>)>,
+    /// What `config::load` answered for a folder, and the `config_epoch` it did: settings files
+    /// are read again only after one may have changed.
+    pub(crate) config_memo: BTreeMap<PathBuf, (u64, ConfigAnswer)>,
+    /// Counts what may have changed a settings file or the view of one (see `config_changed`).
+    pub(crate) config_epoch: u64,
+    /// The last answer `config::load` gave, with its folder and epoch.
+    pub(crate) config_last: Option<(PathBuf, u64, ConfigAnswer)>,
 }
 
+/// What `config::load` found above a folder.
+pub(crate) type ConfigAnswer = Result<Option<Rc<jacket_config::Loaded>>, crate::config::Broken>;
+
 impl Index {
+    /// A settings file, or what the session shows of one, may have changed.
+    pub(crate) fn config_changed(&mut self) {
+        self.config_epoch += 1;
+    }
+
     pub(crate) fn epoch(&self) -> u64 {
         self.epoch
+    }
+
+    /// The files that changed since the last call, for work that keeps what it made of the
+    /// others.
+    pub(crate) fn take_changed_files(&mut self) -> BTreeSet<PathBuf> {
+        std::mem::take(&mut self.changed_files)
     }
 
     /// The settings file `path` does not read: tell the client once per distinct problem, unless
@@ -261,6 +284,12 @@ impl Index {
     /// `path` changed: its scan and the module index it is part of are stale.
     pub(crate) fn changed(&mut self, path: &Path) {
         self.epoch += 1;
+        self.changed_files.insert(path.to_path_buf());
+
+        if path.extension().is_some_and(|e| e == "toml") {
+            self.config_changed();
+        }
+
         self.source_graphs_dirty.insert(path.to_path_buf());
 
         if path.extension().is_some_and(|e| e == "jai") {
@@ -287,9 +316,34 @@ impl Index {
         }
     }
 
+    /// The text of `path` changed, and what decides the programs and the files they reach (see
+    /// `shape_kept`) did not: only what is made of the text itself is stale.
+    pub(crate) fn changed_text(&mut self, path: &Path) {
+        self.changed_files.insert(path.to_path_buf());
+        self.files.remove(path);
+        self.import_lists.remove(path);
+        self.warming
+            .retain(|_, module| !module.files.contains(path));
+        self.import_dirs
+            .retain(|_, (_, deps)| !deps.iter().any(|d| d == path));
+
+        if let Some((dir, cache)) = &mut self.stdlib
+            && path.starts_with(dir)
+        {
+            cache.stale.insert(path.to_path_buf());
+        }
+
+        for (dir, cache) in &mut self.module_dirs {
+            if path.starts_with(dir) {
+                cache.stale.insert(path.to_path_buf());
+            }
+        }
+    }
+
     /// `path` was created or deleted: listings of the folders above it are stale too.
     pub(crate) fn created_or_deleted(&mut self, path: &Path) {
         self.changed(path);
+        self.config_changed();
         self.source_graphs_topology.insert(path.to_path_buf());
         self.warm = false;
         self.warming.clear();
@@ -310,6 +364,70 @@ impl Index {
 
         self.graphs.clear();
         self.graph_epoch += 1;
+    }
+}
+
+/// What in a source file decides which programs there are and which files they reach: the
+/// lines that name a directive, a build call, `main` or a test. Words are matched, not
+/// understood, so an edit that mentions one of them is taken to change the shape.
+const SHAPE_WORDS: &[&str] = &[
+    "#load",
+    "#import",
+    "#run",
+    "#insert",
+    "#assert",
+    "#scope",
+    "#module",
+    "#program",
+    "#placeholder",
+    "add_build",
+    "import_path",
+    "main",
+    "test",
+];
+
+/// The lines of `text` that mention one of [`SHAPE_WORDS`].
+pub(crate) fn shape_lines(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .filter(|line| SHAPE_WORDS.iter().any(|word| line.contains(word)))
+}
+
+/// Whether editing `old` into `new` left the lines that decide the programs and what they
+/// reach as they were: only the lines the edit touched are read, unless the file computes
+/// programs at compile time.
+pub(crate) fn shape_kept(old: &str, new: &str) -> bool {
+    // A file that builds programs decides them by what it computes, not by the lines that say
+    // so: any edit of it may change them.
+    if old.contains("add_build") {
+        return false;
+    }
+
+    let (old, new) = (old.as_bytes(), new.as_bytes());
+    let front = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let back = old[front..]
+        .iter()
+        .rev()
+        .zip(new[front..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    // The touched lines, whole.
+    let start = old[..front]
+        .iter()
+        .rposition(|&b| b == b'\n')
+        .map_or(0, |at| at + 1);
+    let end = |text: &[u8]| {
+        let from = text.len() - back;
+
+        text[from..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .map_or(text.len(), |at| from + at)
+    };
+    let (old, new) = (&old[start..end(old)], &new[start..end(new)]);
+
+    match (std::str::from_utf8(old), std::str::from_utf8(new)) {
+        (Ok(old), Ok(new)) => shape_lines(old).eq(shape_lines(new)),
+        _ => false,
     }
 }
 
@@ -360,7 +478,7 @@ pub(crate) struct Sources<'a> {
     pub(crate) trusted: bool,
     pub(crate) env: &'a Environment,
     pub(crate) open: HashMap<PathBuf, Open<'a>>,
-    /// `canonical_key` of the paths asked about, each a few file system calls: the session's,
+    /// `file_identity` of the paths asked about, each a few file system calls: the session's,
     /// kept between requests (`Session::keys`).
     keys: &'a jaic::paths::CanonCache,
     /// Where the stdlib's module list is kept between runs of the server, when it is.
@@ -444,33 +562,26 @@ impl<'a> Sources<'a> {
 }
 
 pub(crate) fn memo_key(keys: &jaic::paths::CanonCache, env: &Environment, path: &Path) -> PathBuf {
-    keys.get_or_insert_with(path, |path| canonical_key(env, path))
+    keys.identity(&*env.fs, path)
+}
+
+/// The modules a file imports, each with whether only that file sees it. Scope directives govern the
+/// name of a named import; the names a bare one brings in are the whole program's.
+type ImportList = Vec<(String, bool)>;
+
+fn import_list(scan: &FileScan) -> ImportList {
+    scan.imports
+        .iter()
+        .map(|i| {
+            let private = i.name.is_some() && i.visibility == Visibility::File;
+
+            (i.path.clone(), private)
+        })
+        .collect()
 }
 
 pub(crate) fn hash(text: &str) -> u64 {
     crate::semantic::text_hash(text.as_bytes())
-}
-
-/// Filesystem identity for index keys, including unsaved or not-yet-created files.
-/// Existing ancestors establish alias identity; spelling and case are otherwise preserved.
-pub(crate) fn canonical_key(env: &Environment, path: &Path) -> PathBuf {
-    let canonical = env.fs.canonical(path);
-
-    if canonical != project::normalize(path) || env.fs.is_file(path) || env.fs.is_dir(path) {
-        return jaic::paths::identity_spelling(&canonical);
-    }
-
-    for parent in path.ancestors().skip(1) {
-        if env.fs.is_dir(parent) {
-            let suffix = path.strip_prefix(parent).expect("ancestor prefix");
-
-            return jaic::paths::identity_spelling(
-                &jaic::paths::file_identity(&*env.fs, parent).join(suffix),
-            );
-        }
-    }
-
-    jaic::paths::identity_spelling(&canonical)
 }
 
 impl Sources<'_> {
@@ -597,7 +708,7 @@ impl Sources<'_> {
     /// The `#import` paths of `path`, for a file whose full scan is not worth keeping: the
     /// standard library's modules are listed by their shared module list, so a program that
     /// loads one only needs its imports counted.
-    pub(super) fn imports_only(&self, index: &mut Index, path: &Path) -> Rc<Vec<String>> {
+    pub(super) fn imports_only(&self, index: &mut Index, path: &Path) -> Rc<ImportList> {
         let key = self.key(path);
 
         if !self.open.contains_key(&key) {
@@ -608,12 +719,7 @@ impl Sources<'_> {
 
             let held = index.files.contains_key(&key);
             let scan = self.scan_keyed(index, &key);
-            let imports = Rc::new(
-                scan.imports
-                    .iter()
-                    .map(|i| i.path.clone())
-                    .collect::<Vec<_>>(),
-            );
+            let imports = Rc::new(import_list(&scan));
 
             if !held
                 && !self.stopped()
@@ -627,7 +733,7 @@ impl Sources<'_> {
 
         let scan = self.scan_keyed(index, &key);
 
-        Rc::new(scan.imports.iter().map(|i| i.path.clone()).collect())
+        Rc::new(import_list(&scan))
     }
 
     pub(crate) fn scan(&self, index: &mut Index, path: &Path) -> Arc<FileScan> {
@@ -703,7 +809,7 @@ impl Sources<'_> {
             return Arc::default();
         }
 
-        let scan = Arc::new(text.map(|text| exports::scan(&text)).unwrap_or_default());
+        let scan = Arc::new(text.map_or_default(|text| exports::scan(&text)));
 
         index.keep_scan(path, stamp, scan.clone());
         scan

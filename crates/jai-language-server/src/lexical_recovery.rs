@@ -134,9 +134,23 @@ pub(crate) fn update(
         }
     }
 
-    damage.sort_by_key(|s| (s.start, s.end));
-    damage.dedup();
-    damage
+    joined(damage)
+}
+
+/// The same bytes as `spans`, with those that overlap joined: one damaged stretch is one region, and
+/// one diagnostic.
+fn joined(mut spans: Vec<Span>) -> Vec<Span> {
+    spans.sort_by_key(|s| (s.start, s.end));
+    spans.dedup_by(|next, kept| {
+        let overlaps = next.start < kept.end;
+
+        if overlaps {
+            kept.end = kept.end.max(next.end);
+        }
+
+        overlaps
+    });
+    spans
 }
 
 #[cfg(test)]
@@ -154,6 +168,17 @@ mod tests {
         }
 
         told
+    }
+
+    #[test]
+    fn overlapping_damage_is_one_region() {
+        let spans = [(4, 9), (0, 5), (0, 2), (9, 12), (20, 21)];
+        let spans = spans.map(|(start, end)| Span::new(start, end));
+
+        assert_eq!(
+            joined(spans.to_vec()),
+            [Span::new(0, 9), Span::new(9, 12), Span::new(20, 21)]
+        );
     }
 
     #[test]

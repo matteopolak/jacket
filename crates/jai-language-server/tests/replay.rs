@@ -527,6 +527,28 @@ fn deleting_the_last_call_to_a_library_procedure() {
     });
 }
 
+/// The same without checking the program again: the library bodies the deleted call needed go
+/// back to unchecked in the kept compile, and are checked again when the call comes back.
+#[test]
+fn deleting_the_last_call_to_a_library_procedure_keeps_the_compile() {
+    on_big_stack(|| {
+        let mut r = Replay::start(&files(), &["main.jai"], false);
+        let mended = MAIN.replace("//@here", "// here");
+
+        r.set("main.jai", &mended);
+        r.check_compile_stage("a first edit");
+
+        let without = mended.replace("    print(\"%\\n\", w);\n", "");
+
+        r.set("main.jai", &without);
+        assert_eq!(r.check_compile_stage("print deleted"), 0);
+        r.check("print deleted, all of it");
+        r.set("main.jai", &mended);
+        assert_eq!(r.check_compile_stage("print back"), 0);
+        r.check("print back, all of it");
+    });
+}
+
 #[test]
 fn compile_time_code_edits() {
     on_big_stack(|| {
@@ -790,5 +812,29 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
         assert_eq!(r.check_round("lib fixed"), 0, "lib fixed compiled");
 
         r.check("ends the same as a fresh session");
+    });
+}
+
+/// Taking out the last use of a polymorphic instance leaves the compile as one that never made
+/// it: the instance's facts are gone, and a procedure left with no instance is sketched.
+#[test]
+fn taking_out_the_last_use_of_a_polymorphic_instance() {
+    let prelude = "#import \"Basic\";\n\
+        ident :: (x: $T) -> T {\n    y := x;\n    return y;\n}\n";
+    let user = "user :: () -> s64 {\n    return ident(5);\n}\n";
+    let main = "main :: () {\n    print(\"%\\n\", 1);\n}\n";
+    let with = format!("{prelude}{user}{main}");
+    let without = format!("{prelude}{main}");
+
+    on_big_stack(move || {
+        let mut r = Replay::start(&[("main.jai", &with)], &["main.jai"], false);
+
+        r.check("opened");
+        r.set("main.jai", &without);
+        r.check("the only caller taken out");
+        r.set("main.jai", &with);
+        r.check("the caller typed back");
+        r.set("main.jai", &without);
+        r.check("the caller taken out again");
     });
 }

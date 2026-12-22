@@ -2,7 +2,7 @@
 use jaic::ast::{AssignOp, DeclKind, ExprKind as E, StmtKind as S};
 use jaic::source::line_end;
 
-use super::exprs::only;
+use super::exprs::{mentions, only};
 use super::text::{indent_at, starts_line, stmt_extent};
 use super::tree::in_list;
 use super::{Cx, REWRITE};
@@ -81,7 +81,12 @@ impl Cx<'_> {
                     && d.extra_values().is_empty()
                     && d.existing().is_empty()
                     && !d.using
-                    && !d.backtick =>
+                    && !d.backtick
+                    // `x := ifx c then x else 0;` reads the outer `x`, which the new one
+                    // would hide from the branches.
+                    && ![cond, then, otherwise]
+                        .into_iter()
+                        .any(|e| mentions(e, d.names[0].name)) =>
             {
                 let Some(ty) = self.type_of_decl(d, 0) else {
                     return;

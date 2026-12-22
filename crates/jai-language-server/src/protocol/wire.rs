@@ -183,6 +183,7 @@ fn note_hints<'a>(
                 .map(|(_, other)| other.clone());
 
             Diagnostic {
+                compiler_code: None,
                 range: note.range,
                 severity: DiagnosticSeverity::Hint,
                 code: diagnostic.code,
@@ -630,11 +631,6 @@ pub(super) fn capabilities(pull_diagnostics: bool) -> Value {
         },
         "experimental": {
             "jai": {
-                "analysis": "compiler-source-syntax",
-                "compileTimeExecution": false,
-                "typeInference": false,
-                "filesystemReads": false,
-                "moduleSearch": false,
                 // `jai/expansion` and `jai-expansion:` documents.
                 "expansions": true,
             },
@@ -750,6 +746,7 @@ mod deprecated_tests {
             character: 0,
         };
         let make = |code| Diagnostic {
+            compiler_code: None,
             range: Range {
                 start: at,
                 end: at,
@@ -784,6 +781,7 @@ mod deprecated_tests {
 
         for info in jaic::lints::lints() {
             let wire = diagnostic_wire(&Diagnostic {
+                compiler_code: None,
                 range: Range {
                     start: at,
                     end: at,
@@ -813,6 +811,7 @@ mod deprecated_tests {
             character: 0,
         };
         let wire = diagnostic_wire(&Diagnostic {
+            compiler_code: None,
             range: Range {
                 start: at,
                 end: at,
@@ -835,6 +834,7 @@ mod deprecated_tests {
             character: 0,
         };
         let lint = |rule| Diagnostic {
+            compiler_code: None,
             range: Range {
                 start: at,
                 end: at,

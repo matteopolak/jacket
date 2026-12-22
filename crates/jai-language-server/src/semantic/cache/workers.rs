@@ -78,6 +78,9 @@ struct Pending {
     /// What it makes is not wanted any more (`drop_result`). A lent analysis whose lints gave
     /// way to other work is still wanted.
     dropped: bool,
+    /// A request waits for the compile (see `Cache::set_answering`): work nobody waits for does
+    /// not drop it.
+    awaited: bool,
     out: Out,
     /// Files whose contents changed on disk since it was handed over: a compile that read one
     /// is dropped when it comes back, as a kept one is (`invalidate`).
@@ -210,14 +213,40 @@ impl Cache {
             .is_some_and(|w| w.pending.iter().any(|p| !p.dropped))
     }
 
+    /// Whether a worker is compiling the program `root`, for a result that is wanted.
+    pub(crate) fn is_compiling(&self, root: &Path) -> bool {
+        self.workers.as_ref().is_some_and(|w| {
+            w.pending
+                .iter()
+                .any(|p| !p.dropped && matches!(&p.out, Out::Compile(s) if s.root == root))
+        })
+    }
+
+    /// Counts the ask being answered as one that waits for a compile in hand (see
+    /// `handed_over`).
+    pub(crate) fn wait_for_compile(&mut self) {
+        self.handed += 1;
+    }
+
+    /// See `Jobs::debug_panic_next`.
+    pub(crate) fn debug_panic_next_job(&self) {
+        if let Some(workers) = &self.workers {
+            workers.jobs.debug_panic_next();
+        }
+    }
+
     /// Keeps the compiles the workers finished since the last call, each in place of the
     /// program's older ones (as a compile on this thread would be); whether any was kept.
+    ///
+    /// A job that panicked panics here, once the others are taken in: its caller handles it
+    /// as a panic of its own.
     pub(crate) fn collect(&mut self) -> bool {
         let Some(workers) = &mut self.workers else {
             return false;
         };
         let done: Vec<Done> = workers.jobs.finished().collect();
         let mut kept = false;
+        let mut panicked = None;
 
         for Done {
             id,
@@ -270,8 +299,13 @@ impl Cache {
                         }
                     }
                 }
+                (_, Output::Panicked(panic)) => panicked = Some(panic),
                 _ => unreachable!("a worker answers the work it was given"),
             }
+        }
+
+        if let Some(panic) = panicked {
+            std::panic::resume_unwind(panic);
         }
 
         kept
@@ -386,6 +420,7 @@ impl Cache {
             id,
             stop,
             dropped: false,
+            awaited: false,
             out,
             changed: Vec::new(),
             moved: Vec::new(),
@@ -496,6 +531,45 @@ impl Cache {
         std::mem::take(&mut self.linted)
     }
 
+    /// A request answers from the cache alone, and the compile of exactly `files` may be lent
+    /// for lints: it is asked back, as `analyze` asks, and is here now when they had not
+    /// started. A request would otherwise answer from an older compile for as long as the
+    /// lends go on.
+    pub(crate) fn recall_exact(
+        &mut self,
+        env: &Environment,
+        root: &Path,
+        dirs: &[PathBuf],
+        files: &Buffers,
+    ) {
+        let lent = |p: &Pending| {
+            !p.dropped && matches!(p.out, Out::Lent { .. }) && p.of_program(root, dirs, None)
+        };
+
+        // Keying the texts costs a hash of them: only when something is out.
+        if !self.workers.iter().flat_map(|w| &w.pending).any(lent) {
+            return;
+        }
+
+        let key = self.inputs(env, root, dirs, files, None).key;
+
+        if self
+            .workers
+            .iter()
+            .flat_map(|w| &w.pending)
+            .any(|p| lent(p) && p.answers(key, false))
+            && self.recall_lend(root, dirs, None, !self.answering)
+        {
+            self.handed += 1;
+        }
+    }
+
+    /// A document changed: what lints were stopped for before no longer counts against
+    /// stopping them again, for the compile of the edit.
+    pub(crate) fn edited(&mut self) {
+        self.lints_stopped.clear();
+    }
+
     /// A request has no analysis of `root` here to answer from: when it is lent for lints, they
     /// give way (and go on later), and the request waits for it to come back, as for a compile
     /// (counted in `handed_over`). Whether it waits.
@@ -578,19 +652,24 @@ impl Cache {
             return false;
         };
 
-        // The lints go on later from where they stopped, but what they share is made again: a
-        // request for diagnostics that comes every few moments would stop them each time and
-        // they would never end. Stopped once, they run on for it, and it waits for them. Any
-        // other request never waits for lints.
-        if !(self.patient && self.lints_stopped.contains(key)) {
-            if !self.lints_stopped.contains(key) {
-                if self.lints_stopped.len() >= 16 {
-                    self.lints_stopped.remove(0);
-                }
+        // The lints go on later from where they stopped, but what they share is made again, so
+        // requests that come every few moments would stop them each time and they would never
+        // end. For one that waits for them (`patient`), stopped once, they run on. Any other
+        // does not wait, and stops them twice before they run on all the same.
+        let stops = self.lints_stopped.iter().filter(|k| *k == key).count();
 
-                self.lints_stopped.push(*key);
+        if stops
+            < if self.patient {
+                1
+            } else {
+                2
+            }
+        {
+            if self.lints_stopped.len() >= 32 {
+                self.lints_stopped.remove(0);
             }
 
+            self.lints_stopped.push(*key);
             pending.stop.request(true);
         }
 
@@ -611,9 +690,10 @@ impl Cache {
 
         if let Some(found) = workers
             .pending
-            .iter()
+            .iter_mut()
             .find(|p| p.answers(started.inputs.key, started.defers))
         {
+            found.awaited |= self.answering;
             let lent = matches!(found.out, Out::Lent { .. });
 
             self.compiles -= 1;
@@ -626,6 +706,18 @@ impl Cache {
                 self.checking += 1;
             }
 
+            return;
+        }
+
+        // A compile nobody waits for (a completion's placeholder text) does not take the place
+        // of one a request waits for: each would drop the other's for ever. It is asked for
+        // again, and runs once that one is in.
+        if !self.answering
+            && workers.pending.iter().any(|p| {
+                p.awaited && !p.dropped && p.of_program(&started.root, &started.dirs, started.os)
+            })
+        {
+            self.compiles -= 1;
             return;
         }
 
@@ -655,6 +747,7 @@ impl Cache {
             id,
             stop,
             dropped: false,
+            awaited: self.answering,
             out: Out::Compile(started),
             changed: Vec::new(),
             moved: Vec::new(),

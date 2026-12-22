@@ -1,8 +1,8 @@
 //! The standard library's units a server keeps in memory for the compiles it runs
-//! ([module cache](../../../../docs/compiler/module-cache.md)): one cache for the process, which
-//! every worker's compile is given, and the log lines that say what it did.
+//! in the module cache (`crates/jaic/src/sema/unit_cache/mod.rs`): one cache for the process,
+//! which every worker's compile is given, and the log line that says what a compile did with it.
 
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 
 use jaic::sema::unit_cache::{UnitCache, UnitUses};
 
@@ -10,37 +10,22 @@ use jaic::sema::unit_cache::{UnitCache, UnitUses};
 pub(crate) fn shared() -> Arc<UnitCache> {
     static CACHE: OnceLock<Arc<UnitCache>> = OnceLock::new();
 
-    CACHE.get_or_init(Arc::default).clone()
+    CACHE
+        .get_or_init(|| crate::region::outside(Arc::default))
+        .clone()
 }
 
-fn pending() -> &'static Mutex<Vec<String>> {
-    static LOGS: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
-
-    LOGS.get_or_init(Mutex::default)
-}
-
-/// Says what a compile did with the cache.
-pub(super) fn note(uses: UnitUses) {
+/// The log line that says what a compile did with the cache, `None` when it did nothing.
+pub(super) fn note(uses: UnitUses) -> Option<String> {
     if uses == UnitUses::default() {
-        return;
+        return None;
     }
 
     let stats = shared().stats();
-    let line = format!(
+
+    Some(format!(
         "jailsp: {uses} ({} kept, {} KiB)",
         stats.units,
         stats.bytes / 1024
-    );
-
-    if let Ok(mut logs) = pending().lock() {
-        logs.push(line);
-    }
-}
-
-/// The lines noted since the last call, once.
-pub(crate) fn take_logs() -> Vec<String> {
-    pending()
-        .lock()
-        .map(|mut l| std::mem::take(&mut *l))
-        .unwrap_or_default()
+    ))
 }

@@ -190,9 +190,35 @@ impl Session {
 
             doc.text[start..end].to_string()
         };
+        let byte = doc.index.byte(&doc.text, position);
+        let unchecked = self
+            .checked(uri, |a, placement| {
+                let (f, at) = placement.at(byte)?;
+                let span = a
+                    .compiler
+                    .ide_references(f, at)
+                    .into_iter()
+                    .filter(|&(_, decl)| decl)
+                    .find_map(|(span, _)| a.compiler.ide_unchecked_mention(&old, span))?;
+
+                a.location(span)
+            })
+            .flatten();
+
+        if let Some((path, text, start, _)) = unchecked {
+            let line = text[..start].matches('\n').count() + 1;
+
+            return Err(Error::RenameRefused(format!(
+                "`{old}` is also written at {path}:{line}, in an `#if` branch this build does not check, which a rename would miss"
+            )));
+        }
+
+        let found = self.references(uri, position, true)?;
+
+        self.check_rename(uri, position, &old, new_name, &found)?;
         let mut edits: Vec<(String, Vec<TextEdit>)> = Vec::new();
 
-        for location in self.references(uri, position, true)? {
+        for location in found {
             // In an open document, edit only spans that spell the old name.
             if let Ok(target) = DocumentUri::parse(&location.uri)
                 && let Some(open) = self.documents.get(&target)

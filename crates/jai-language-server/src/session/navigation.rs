@@ -311,7 +311,7 @@ impl Session {
     /// What the type checker found in a `jai-generated:` document a location was given for
     /// (an error in the generated code itself), or `None` for a URI this session never gave.
     pub fn generated_diagnostics(&self, uri: &str) -> Option<Vec<crate::model::Diagnostic>> {
-        let text = self.generated.borrow().get(uri)?.clone();
+        let text = self.generated_text(uri)?;
         let mut semantic = self.semantic.borrow_mut();
         let Some(findings) = semantic.generated_findings(&text) else {
             // Compiled, and the text is no longer in any program: nothing is left to report.
@@ -335,7 +335,19 @@ impl Session {
 
     /// The text of a `jai-generated:` document a location was given for.
     pub fn generated_source(&self, uri: &str) -> Option<String> {
-        self.generated.borrow().get(uri).map(ToString::to_string)
+        self.generated_text(uri).map(|text| text.to_string())
+    }
+
+    /// The text behind a `jai-generated:` URI. A client may drop the empty authority of the
+    /// URI it was given (`jai-generated:/…` for `jai-generated:///…`).
+    fn generated_text(&self, uri: &str) -> Option<std::sync::Arc<str>> {
+        let generated = self.generated.borrow();
+
+        generated.get(uri).cloned().or_else(|| {
+            let path = uri.strip_prefix("jai-generated:/")?;
+
+            generated.get(&format!("jai-generated:///{path}")).cloned()
+        })
     }
 
     /// Text of a file the editor may not have open (a definition in a module or the stdlib):

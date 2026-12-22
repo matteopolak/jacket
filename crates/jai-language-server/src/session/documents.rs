@@ -1,5 +1,6 @@
 //! Opening, changing and closing documents, and their diagnostics.
-use std::path::Path;
+use std::cell::Ref;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -18,24 +19,62 @@ pub(crate) struct Finding {
     pub suggestions: Vec<jaic::source::Suggestion>,
 }
 
-/// The lexer's and parser's errors of a document, to leave out what the compiler says again
-/// at the same place in the same words.
-pub(super) struct SyntaxErrors<'a>(jaic::fxhash::HashSet<(crate::Position, &'a str)>);
+/// The lexer's and parser's errors of a document, to leave out what the compiler says again at
+/// the same place under the same code.
+pub(super) struct SyntaxErrors(jaic::fxhash::HashSet<(crate::Position, jaic::diagnostics::Code)>);
 
-impl<'a> SyntaxErrors<'a> {
-    pub(super) fn new(syntax: &'a [Diagnostic]) -> Self {
+impl SyntaxErrors {
+    pub(super) fn new(syntax: &[Diagnostic]) -> Self {
         Self(
             syntax
                 .iter()
                 .filter(|d| matches!(d.code, DiagnosticCode::Lexer | DiagnosticCode::Parser))
-                .map(|d| (d.range.start, d.message.as_str()))
+                .filter_map(|d| Some((d.range.start, d.compiler_code?)))
                 .collect(),
         )
     }
 
-    /// Whether a syntax error starts at `range` with this `message`.
-    pub(super) fn say(&self, range: &crate::Range, message: &str) -> bool {
-        self.0.contains(&(range.start, message))
+    /// Whether a syntax error of `code` starts at `range`.
+    pub(super) fn say(&self, range: &crate::Range, code: jaic::diagnostics::Code) -> bool {
+        self.0.contains(&(range.start, code))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jaic::diagnostics::Code;
+
+    use super::*;
+    use crate::{Position, Range};
+
+    fn at(line: u32) -> Range {
+        Range {
+            start: Position {
+                line,
+                character: 2,
+            },
+            end: Position {
+                line,
+                character: 6,
+            },
+        }
+    }
+
+    #[test]
+    fn a_syntax_error_hides_the_compilers_finding_of_its_code_at_its_start() {
+        let syntax = SyntaxErrors::new(&[Diagnostic {
+            compiler_code: Some(Code::ParseCaseOutsideSwitch),
+            range: at(3),
+            severity: DiagnosticSeverity::Error,
+            code: DiagnosticCode::Parser,
+            message: "expected `;`".into(),
+            related: Vec::new(),
+        }]);
+
+        assert!(syntax.say(&at(3), Code::ParseCaseOutsideSwitch));
+        assert!(!syntax.say(&at(4), Code::ParseCaseOutsideSwitch));
+        assert!(!syntax.say(&at(3), Code::TypeMismatch));
+        assert!(!syntax.say(&at(3), Code::ParseDeferNeedsStatement));
     }
 }
 
@@ -72,6 +111,7 @@ impl Session {
         }
 
         self.admit(&uri, text.len(), 0)?;
+        self.patience.reset();
         let unchanged = !crate::lints::is_config(&uri)
             && self
                 .environment
@@ -79,17 +119,14 @@ impl Session {
                 .read(Path::new(uri.path()))
                 .is_some_and(|bytes| String::from_utf8_lossy(&bytes) == text);
 
-        if unchanged {
-            self.touch();
-        } else {
-            self.buffer_changed(Path::new(uri.path()), true);
-        }
+        let path = PathBuf::from(uri.path());
 
         if crate::lints::is_config(&uri) {
             let on_disk = self.config_on_disk(Path::new(uri.path()));
             let saved = on_disk.clone().unwrap_or_else(|| text.clone());
 
             self.saved_configs.insert(uri.clone(), saved);
+            self.index.borrow_mut().config_changed();
 
             // Opening the file the settings were already read from changes nothing; a file
             // that is only in the editor (the browser build) brings settings the lints lack.
@@ -107,7 +144,7 @@ impl Session {
             self.parses.opened(&uri, version, text.clone(), key);
             Document::waiting(version, text, key, index)
         } else {
-            let parse = super::parsing::parse(&uri, &text, key, None, self.limits, false);
+            let parse = super::parsing::parse(&uri, &text, key, None, None, self.limits, false);
 
             Document::parsed(version, text, key, index, parse)
         };
@@ -118,6 +155,14 @@ impl Session {
         };
 
         map.insert(uri, document);
+
+        // After the document is in: what is worked out from the open files is made again.
+        if unchanged {
+            self.touch();
+        } else {
+            self.buffer_changed(&path, true);
+        }
+
         self.rebuild();
         Ok(())
     }
@@ -145,11 +190,15 @@ impl Session {
             return Err(Error::StaleVersion);
         }
 
+        self.patience.reset();
+        self.semantic.borrow_mut().edited();
+
         if changes.len() > self.limits.edits {
             return Err(Error::Limit("incremental edit count exceeded"));
         }
 
         let old_bytes = document.text.len() + uri.as_str().len();
+        let old_text = document.text.clone();
         let mut text = document.text.to_string();
 
         crate::semantic::copied(text.len());
@@ -188,8 +237,9 @@ impl Session {
         }
 
         // A change that leaves the text as it was (an editor reverting to the saved text, say) has
-        // nothing to check again.
-        if *text == *document.text {
+        // nothing to check again. A parse still being made is of the version before, and would be
+        // dropped: the text is queued again under this one.
+        if *text == *document.text && !document.parsing {
             if let Some(document) = self.documents.get_mut(uri) {
                 document.version = version;
             }
@@ -202,17 +252,27 @@ impl Session {
         crate::semantic::copied(text.len());
         let text: Arc<str> = Arc::from(text);
         let key = crate::semantic::text_key(&text);
+        let shape_kept = crate::auto_import::shape_kept(&old_text, &text);
         let document = if self.parses.on_thread() {
             self.parses.edited(uri, version, text.clone(), key);
             Document::waiting(version, text, key, index)
         } else {
             let before = Some((&*document.text, document.lexical_damage.as_slice()));
-            let parse = super::parsing::parse(uri, &text, key, before, self.limits, false);
+            let previous = document.syntax_if_made().map(jaic::parser::Syntax::basis);
+            let parse = super::parsing::parse(
+                uri,
+                &text,
+                key,
+                before,
+                previous.as_ref(),
+                self.limits,
+                false,
+            );
 
             Document::parsed(version, text, key, index, parse)
         };
 
-        self.buffer_changed(Path::new(uri.path()), false);
+        self.buffer_edited(Path::new(uri.path()), shape_kept);
         let old = self.documents.insert(uri.clone(), document);
 
         if let Some(old) = &old {
@@ -224,22 +284,21 @@ impl Session {
         Ok(())
     }
 
-    /// Commit an open settings buffer; ordinary source saves need no additional analysis.
+    /// Commit an open settings buffer; ordinary source saves need no additional analysis. Text
+    /// the lints were already made under changes nothing.
     pub fn save(&mut self, uri: &DocumentUri) -> Result<(), Error> {
         let key = self.document_uri(uri).ok_or(Error::MissingDocument)?;
 
         if let Some(config) = self.lint_configs.get(&key) {
             let text = config.text.to_string();
-            let changed = self.saved_configs.get(&key) != Some(&text);
 
-            self.saved_configs.insert(key.clone(), text);
-            self.file_changed(Path::new(key.path()), false);
-
-            if changed {
+            if self.saved_configs.get(&key) != Some(&text) {
+                self.saved_configs.insert(key.clone(), text);
+                self.index.borrow_mut().config_changed();
+                self.file_changed(Path::new(key.path()), false);
                 self.forget_lints();
+                self.rebuild();
             }
-
-            self.rebuild();
         }
 
         Ok(())
@@ -265,16 +324,26 @@ impl Session {
         })
     }
 
-    /// Watch notifications describe disk state, never the unfinished editor buffer.
+    /// Watch notifications describe disk state, never the unfinished editor buffer. An open
+    /// settings file whose text on disk is the text already read (the echo of a save, or a late
+    /// event for an earlier write) changes nothing.
     pub fn saved_file_changed(&mut self, path: &Path, created_or_deleted: bool) {
         if let Some(uri) = self.open_file_uri(path)
             && self.saved_configs.contains_key(&uri)
         {
-            if let Some(text) = self.config_on_disk(path) {
+            let text = self.config_on_disk(path);
+
+            if text.as_ref() == self.saved_configs.get(&uri) {
+                return;
+            }
+
+            if let Some(text) = text {
                 self.saved_configs.insert(uri, text);
             } else {
                 self.saved_configs.remove(&uri);
             }
+
+            self.index.borrow_mut().config_changed();
 
             self.forget_lints();
         }
@@ -349,13 +418,18 @@ impl Session {
                 .is_some_and(|bytes| String::from_utf8_lossy(&bytes) == *doc.text)
         });
 
+        // The document goes first: what is worked out from the open files is made again.
+        let config = self.lint_configs.remove(uri).is_some();
+        let closed = self.documents.remove(uri);
+
         if unchanged {
             self.touch();
         } else {
             self.buffer_changed(Path::new(uri.path()), true);
         }
 
-        if self.lint_configs.remove(uri).is_some() {
+        if config {
+            self.index.borrow_mut().config_changed();
             let saved = self.saved_configs.remove(uri);
 
             // The settings after the close are the file on disk: the same ones the lints were
@@ -369,7 +443,7 @@ impl Session {
             return Ok(());
         }
 
-        let closed = self.documents.remove(uri).ok_or(Error::MissingDocument)?;
+        let closed = closed.ok_or(Error::MissingDocument)?;
 
         self.parses.closed(uri);
         self.parses.free(closed);
@@ -396,11 +470,16 @@ impl Session {
     }
 
     /// `staged_unless_interrupted`, saying whether every open document is in it: one is left
-    /// out while its compile is stopped or on a worker.
+    /// out while its compile is stopped or on a worker. A stage stopped time after time runs
+    /// to its end (see `Patience`).
     pub(crate) fn staged(&self, stage: Stage) -> Option<(Publications, bool)> {
-        jaic::interrupt::arm();
-        let staged = self.publications_at(stage);
-        (!jaic::interrupt::disarm()).then_some(staged)
+        let patience = match stage {
+            Stage::Compile => &self.patience.publication,
+            _ => &self.patience.live_lints,
+        };
+        let (staged, stopped) = patience.run(|| self.publications_at(stage));
+
+        (!stopped).then_some(staged)
     }
 
     /// The diagnostics of every open document. One whose check did not finish is left out, so
@@ -472,9 +551,7 @@ impl Session {
         let found = match self.run_semantic(uri, &doc.text, |analysis, path| {
             let findings = analysis.check_findings(path);
 
-            if !analysis.is_edited() {
-                self.remember_call_graphs(uri, analysis);
-            }
+            self.remember_call_graphs(uri, |path| analysis.made_calls(path));
 
             analysis.focus(path);
             Some(findings)
@@ -494,7 +571,7 @@ impl Session {
             .filter_map(|f| {
                 let range = self.range_of(uri, Span::new(f.start, f.end))?;
 
-                if syntax.say(&range, &f.message) {
+                if syntax.say(&range, f.code) {
                     return None;
                 }
 
@@ -524,11 +601,12 @@ impl Session {
 
         Finding {
             diagnostic: Diagnostic {
+                compiler_code: None,
                 range,
-                severity: if f.warning {
-                    DiagnosticSeverity::Warning
-                } else {
-                    DiagnosticSeverity::Error
+                severity: match f.severity {
+                    jaic::diagnostics::Severity::Error => DiagnosticSeverity::Error,
+                    jaic::diagnostics::Severity::Warning => DiagnosticSeverity::Warning,
+                    jaic::diagnostics::Severity::Note => DiagnosticSeverity::Information,
                 },
                 code: if f.deprecated {
                     DiagnosticCode::rule("deprecated_use")
@@ -560,6 +638,7 @@ impl Session {
                 .into_iter()
                 .filter_map(|(start, end)| {
                     Some(Diagnostic {
+                        compiler_code: None,
                         range: self.range_of(uri, Span::new(start, end))?,
                         severity,
                         code,
@@ -622,6 +701,35 @@ impl Session {
         Ok(diagnostics)
     }
 
+    /// What a pull of each open document would answer at `stage`, for the reports that ride
+    /// along with another's: one that has a different answer from the file's own pull shows
+    /// errors the file does not have. False when a check did not finish.
+    pub(crate) fn pull_reports(&self, stage: Stage) -> (Publications, bool) {
+        let mut complete = true;
+        let manifests = self.lint_configs.iter().map(|(uri, doc)| {
+            (
+                uri.as_str().to_string(),
+                doc.version,
+                self.manifest_diagnostics(uri),
+            )
+        });
+        let all = self
+            .documents
+            .iter()
+            .filter_map(|(uri, doc)| {
+                if let Ok(diagnostics) = self.diagnostics_at(uri, stage) {
+                    Some((uri.as_str().into(), doc.version, diagnostics))
+                } else {
+                    complete = false;
+                    None
+                }
+            })
+            .chain(manifests)
+            .collect();
+
+        (all, complete)
+    }
+
     /// The diagnostics of every open document at `stage`; one whose check did not finish is
     /// left out (`publications` for any stage).
     pub fn publications_staged(&self, stage: Stage) -> Vec<(String, i32, Vec<Diagnostic>)> {
@@ -643,6 +751,12 @@ impl Session {
         // published while they are broken. Syntax errors do not depend on them.
         if self.config_broken(Path::new(uri.path())) {
             return Ok(());
+        }
+
+        // Checked alone, a file that a build claims shows errors it does not have: its check
+        // waits for that build.
+        if self.awaiting_build(uri) {
+            return Err(Error::CheckUnavailable);
         }
 
         let mut found: Vec<Diagnostic> =
@@ -760,21 +874,31 @@ impl Session {
             return Some(uri);
         }
 
-        let env = &self.environment;
-        let want = self.key(env, path);
-        let mut identities = self.open_file_identities.borrow_mut();
-        let known = identities.get_or_insert_with(|| {
-            self.documents
-                .keys()
-                .chain(self.lint_configs.keys())
-                .map(|uri| (self.key(env, Path::new(uri.path())), uri.clone()))
-                .collect()
-        });
+        let want = self.key(&self.environment, path);
 
-        known
+        self.open_file_identities()
             .iter()
             .find(|(path, _)| *path == want)
             .map(|(_, uri)| uri.clone())
+    }
+
+    /// Each open file's key on disk and its URI, worked out once until a file opens or closes.
+    pub(crate) fn open_file_identities(&self) -> Ref<'_, [(PathBuf, DocumentUri)]> {
+        let env = &self.environment;
+
+        self.open_file_identities
+            .borrow_mut()
+            .get_or_insert_with(|| {
+                self.documents
+                    .keys()
+                    .chain(self.lint_configs.keys())
+                    .map(|uri| (self.key(env, Path::new(uri.path())), uri.clone()))
+                    .collect()
+            });
+
+        Ref::map(self.open_file_identities.borrow(), |known| {
+            known.as_deref().unwrap_or_default()
+        })
     }
 
     pub(crate) fn analysis_for(&self, uri: &DocumentUri) -> Option<&Rc<Analysis>> {

@@ -141,9 +141,27 @@ fn span_of(span: jaic::source::Span) -> Span {
     Span::new(span.start as usize, span.end as usize)
 }
 
+/// What the rows of a document are made with. The spans of a top-level item's tree are
+/// read through the item's `frame`.
+#[derive(Clone, Copy)]
 struct Context<'a> {
     text: &'a str,
     limits: Limits,
+    frame: jaic::parser::Frame,
+}
+
+impl Context<'_> {
+    /// The span in the text of `span`, a span of the tree this context is of an item of.
+    fn span(&self, span: jaic::source::Span) -> Span {
+        span_of(self.frame.span(span))
+    }
+
+    fn in_frame(&self, frame: jaic::parser::Frame) -> Self {
+        Self {
+            frame,
+            ..*self
+        }
+    }
 }
 
 pub(crate) fn editor_tokens(tokens: &[jaic::lexer::Token]) -> Vec<Token> {
@@ -158,7 +176,7 @@ pub(crate) fn editor_tokens(tokens: &[jaic::lexer::Token]) -> Vec<Token> {
             Tok::Str(_) => TokenKind::String,
             Tok::Punct(P::Dot) => TokenKind::Dot,
             Tok::Punct(_) => TokenKind::Punctuation,
-            Tok::Eof => return None,
+            Tok::Constant(_) | Tok::LayoutCheck | Tok::Eof => return None,
         };
 
         Some(Token {
@@ -277,17 +295,18 @@ impl Analysis {
             return result;
         }
 
-        result.procedure_facts(&parsed.file);
+        result.procedure_facts(&parsed.tree);
         result.syntax_tokens = parsed.tokens.clone();
-        let parsed = &parsed.file;
+        let tree = &parsed.tree;
         let context = Context {
             text,
             limits,
+            frame: jaic::parser::Frame::WHOLE,
         };
 
         result.rows.reserve(expected_rows);
-        result.top_level(parsed, uri, &index, &context);
-        result.outline_of(parsed, text);
+        result.top_level(tree, uri, &index, &context);
+        result.outline_of(tree, text);
 
         if result.rows.len() >= limits.rows {
             result.diagnostic(
@@ -314,7 +333,8 @@ impl Analysis {
     ) {
         let severity = match error.severity {
             Severity::Error => DiagnosticSeverity::Error,
-            Severity::Warning | Severity::Note => DiagnosticSeverity::Warning,
+            Severity::Warning => DiagnosticSeverity::Warning,
+            Severity::Note => DiagnosticSeverity::Information,
         };
         let before = self.diagnostics.len();
 
@@ -326,6 +346,10 @@ impl Analysis {
             code,
             &error.message,
         );
+
+        for made in &mut self.diagnostics[before..] {
+            made.compiler_code = Some(error.code);
+        }
 
         if error.suggestions().is_empty() || self.diagnostics.len() == before {
             return;
@@ -368,17 +392,17 @@ impl Analysis {
     }
 
     /// The `@test` procedures and `$` parameters of the document's procedures.
-    fn procedure_facts(&mut self, file: &jaic::ast::File) {
-        for item in ide_facts::top_level(file) {
+    fn procedure_facts(&mut self, tree: &jaic::parser::Tree) {
+        for item in tree.top_level() {
             if let ide_facts::TopLevelKind::Decl(decl) = item.kind
                 && ide_facts::decl_header(decl).is_some()
                 && let Some(name) = decl.names.iter().find(|n| n.name.as_str() == "main")
             {
-                self.main_procedure = Some(span_of(name.span));
+                self.main_procedure = Some(span_of(item.frame.span(name.span)));
             }
         }
 
-        for procedure in ide_facts::procedures(file) {
+        for procedure in tree.procedures() {
             self.test_procedures
                 .extend(crate::test_lenses::TestProcedure::of(&procedure));
             let scope = span_of(procedure.span);
@@ -388,7 +412,7 @@ impl Analysis {
                     .into_iter()
                     .map(|name| TypeParameter {
                         name: name.name,
-                        declaration: span_of(name.span),
+                        declaration: span_of(procedure.frame.span(name.span)),
                         scope,
                     }),
             );
@@ -445,6 +469,7 @@ pub(crate) fn diagnostic_at(
     let end = message.floor_char_boundary(message.len().min(2048));
 
     Some(Diagnostic {
+        compiler_code: None,
         range,
         severity,
         code,

@@ -89,7 +89,7 @@ pub(crate) fn stdlib_copy(stdlib: &Path) -> PathBuf {
             copy_tree(stdlib, &base.join("stdlib"), None);
         }
 
-        base.join("stdlib").canonicalize().expect("stdlib copy")
+        jaic::paths::canonicalize_or_absolute(base.join("stdlib")).expect("stdlib copy")
     })
     .clone()
 }

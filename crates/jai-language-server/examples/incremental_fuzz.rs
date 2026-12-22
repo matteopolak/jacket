@@ -1,13 +1,14 @@
-//! Incremental-equals-fresh sessions over source files; see docs/maintainers/tools/lsp-testing.md.
+//! Incremental-equals-fresh sessions over source files; see `tools/lsp/compare.py`.
 //!
 //! ```text
 //! cargo run --release -p jai-language-server --example incremental_fuzz -- \
-//!     [--seeds A..B] [--minutes N] [--scenarios N] [--stdlib DIR] [--list FILE] FILE...
+//!     [--seeds A..B] [--minutes N] [--scenarios N] [--declarations] [--stdlib DIR] [--list FILE] FILE...
 //! ```
 //!
 //! Each file runs once per seed. With `--minutes` the seeds go on from `A` until the time is up
 //! (the long mode of the nightly job). A failure prints the file, the seed, the first difference
 //! from a fresh server and the shortest edit script as code, and the exit status is 1.
+//! `--declarations` runs only the scenario that adds, removes and replaces top-level declarations.
 #[path = "support/typing_files.rs"]
 mod typing_files;
 #[path = "support/typing_session.rs"]
@@ -36,6 +37,9 @@ fn main() {
 }
 
 fn run() -> i32 {
+    // Each lexing made from an edit is compared with a lexing of the whole text.
+    jai_language_server::verify_relexing(true);
+
     let mut seeds = 0..4u64;
     let mut minutes = None;
     let mut config = Config::default();
@@ -55,6 +59,7 @@ fn run() -> i32 {
             }
             "--minutes" => minutes = Some(value().parse::<u64>().expect("minutes")),
             "--scenarios" => config.scenarios = value().parse().expect("count"),
+            "--declarations" => config.declarations_only = true,
             "--probes" => config.full_probes = value().parse().expect("count"),
             "--stdlib" => stdlib = PathBuf::from(value()),
             "--list" => {
@@ -66,7 +71,7 @@ fn run() -> i32 {
         }
     }
 
-    let stdlib = stdlib.canonicalize().expect("stdlib directory");
+    let stdlib = jaic::paths::canonicalize_or_absolute(&stdlib).expect("stdlib directory");
     let environment = || typing_files::native_environment(stdlib.clone());
     let started = Instant::now();
     let limit = minutes.map(|m| Duration::from_secs(m * 60));
@@ -96,21 +101,34 @@ fn run() -> i32 {
             let report = typing_session::run_incremental(&input, config.clone(), Seeded(seed));
 
             println!(
-                "{} seed {seed}: {} edits, {} comparisons, {} failures",
+                "{} seed {seed}: {} edits, {} comparisons, {} declarations replaced, {} checked again ({}), {} failures",
                 file.display(),
                 report.edits,
                 report.checks,
+                report.declarations,
+                report.fallbacks.total(),
+                report
+                    .fallbacks
+                    .seen()
+                    .map(|(reason, count)| format!("{} {count}", reason.name()))
+                    .collect::<Vec<_>>()
+                    .join(", "),
                 report.failures.len()
             );
 
             for failure in &report.failures {
                 failed = true;
                 println!(
-                    "FAIL {} seed {seed}: {}\nrun again: cargo run --release -p jai-language-server --example incremental_fuzz -- --seeds {seed}..{} --scenarios {} {}",
+                    "FAIL {} seed {seed}: {}\nrun again: cargo run --release -p jai-language-server --example incremental_fuzz -- --seeds {seed}..{} --scenarios {}{} {}",
                     file.display(),
                     failure.describe(),
                     seed + 1,
                     config.scenarios,
+                    if config.declarations_only {
+                        " --declarations"
+                    } else {
+                        ""
+                    },
                     file.display()
                 );
             }

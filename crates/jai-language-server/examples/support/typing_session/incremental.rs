@@ -159,6 +159,10 @@ pub(crate) struct IncReport {
     pub checks: usize,
     /// Edits sent.
     pub edits: usize,
+    /// Top-level declarations the server replaced in a kept compile.
+    pub declarations: usize,
+    /// Edits that checked a kept program again instead, by the reason the server gives.
+    pub fallbacks: jai_language_server::DeclarationFallbacks,
     pub failures: Vec<Failure>,
 }
 
@@ -610,9 +614,13 @@ impl<'a, C: Choices> Fuzz<'a, C> {
 
         let input = self.world.input;
         let config = self.config.clone();
+        let work = self.world.session.compile_work();
+
+        self.report.declarations = work.declarations;
+        self.report.fallbacks = work.fallbacks;
 
         for failure in &mut self.report.failures {
-            failure.minimised = minimise(input, &failure.script, &config);
+            failure.minimised = minimise(input, &failure.script, &config, &failure.message);
         }
 
         self.report
@@ -664,13 +672,52 @@ pub(crate) fn replay(input: &Input<'_>, script: &[Action], config: &Config) -> O
     world.compare(&mut clock)
 }
 
+/// What a difference is about: the answer that differs.
+fn difference_kind(difference: &str) -> Option<&'static str> {
+    [
+        "diagnostics differ",
+        "semantic tokens differ",
+        "definition at",
+        "hover at",
+        "different number of probes",
+        "probe positions differ",
+    ]
+    .into_iter()
+    .find(|kind| difference.contains(kind))
+}
+
+/// The messages of the diagnostics a difference prints, sorted and without repeats: two
+/// differences in diagnostics are the same one when they are about the same messages.
+fn diagnostic_messages(difference: &str) -> Vec<&str> {
+    let mut found: Vec<&str> = difference
+        .split("message: \"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("\", related").map(|(message, _)| message))
+        .collect();
+
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
 /// The fewest of `script`'s edits that still leave the edited server different from a fresh one,
 /// by delta debugging. `None` when the whole script does not show a difference.
-fn minimise(input: &Input<'_>, script: &[Action], config: &Config) -> Option<Vec<Action>> {
+fn minimise(
+    input: &Input<'_>,
+    script: &[Action],
+    config: &Config,
+    message: &str,
+) -> Option<Vec<Action>> {
     let started = std::time::Instant::now();
-    let budget = std::time::Duration::from_secs(120);
-    let fails =
-        |actions: &[Action]| started.elapsed() < budget && replay(input, actions, config).is_some();
+    let budget = std::time::Duration::from_mins(15);
+    // The shorter script has to differ in the same kind of answer: one that differs elsewhere
+    // is another bug, and would replace the one that was found.
+    let kind = (difference_kind(message), diagnostic_messages(message));
+    let fails = |actions: &[Action]| {
+        started.elapsed() < budget
+            && replay(input, actions, config)
+                .is_some_and(|d| (difference_kind(&d), diagnostic_messages(&d)) == kind)
+    };
 
     if script.is_empty() || !fails(script) {
         return None;

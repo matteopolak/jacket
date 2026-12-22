@@ -28,6 +28,82 @@ fn test_note_hover(note: &str) -> Option<HoverText> {
     ]))
 }
 
+/// The directive whose head holds `byte`: its token, the token's index and where the head ends.
+/// The head is the directive and the flags written against it, as in `#run,stallable`.
+fn directive_head_at(
+    tokens: &[crate::analysis::Token],
+    text: &str,
+    byte: usize,
+) -> Option<(usize, crate::analysis::Token, usize)> {
+    let (here, _) = crate::session::tokens_at(tokens, byte).next()?;
+    // A head is at most a directive and a few flags, three tokens each.
+    let first = here.saturating_sub(6);
+
+    for at in (first..=here).rev() {
+        let token = tokens[at];
+
+        if token.kind != TokenKind::Directive {
+            continue;
+        }
+
+        let mut end = token.span.end;
+
+        for pair in tokens[at + 1..].chunks(2) {
+            let [comma, flag] = pair else {
+                break;
+            };
+
+            if comma.span.start != end
+                || comma.spelling(text) != ","
+                || flag.kind != TokenKind::Ident
+                || flag.span.start != comma.span.end
+            {
+                break;
+            }
+
+            end = flag.span.end;
+        }
+
+        return (token.span.start <= byte && byte <= end).then_some((at, token, end));
+    }
+
+    None
+}
+
+/// What a directive that takes a string literal produces, from the source `text[start..end]`
+/// (the directive and its literal). `None` when `word` takes no literal or it does not lex.
+///
+/// `#char "0"` gives the quoted use and `48 (0x30)`.
+fn operand_hover(word: &str, start: usize, end: usize, text: &str) -> Option<Vec<Block>> {
+    if word != jaic::lexicon::directive::CHAR {
+        return None;
+    }
+
+    let written = text.get(start..end)?;
+    let tokens = jaic::lexer::lex(jaic::source::FileId(0), written).ok()?;
+    let literal = tokens.iter().find_map(|t| match t.tok {
+        jaic::lexer::Tok::Str(lit) => Some(tokens.literals().str(lit).clone()),
+        _ => None,
+    })?;
+    let produced = match jaic::lexicon::char_literal_value(&literal) {
+        Some(value) if u8::try_from(value).is_ok() => {
+            format!("{value} (0x{value:02X}), type u8")
+        }
+        Some(value) => format!(
+            "{value} (0x{value:02X}), which does not fit in u8: it needs a declared wider type"
+        ),
+        None => format!(
+            "needs a string of exactly one character, found {} bytes",
+            literal.len()
+        ),
+    };
+
+    Some(vec![
+        Block::Code(written.into()),
+        Block::Para(vec![Inline::Text(format!("= {produced}"))]),
+    ])
+}
+
 /// What a `#run` asked for that the editor did not do: the editor's answer is not the build's.
 /// `None` when the value is the code's own.
 pub(crate) fn needs_build(effects: &IdeEffects) -> Option<String> {
@@ -261,8 +337,7 @@ impl Session {
     ) -> Option<(usize, usize, HoverText)> {
         let analysis = self.analysis_for(uri)?;
         let doc = self.document(uri).ok()?;
-        let (_, token) = crate::session::tokens_at(&analysis.tokens, byte)
-            .find(|(_, t)| t.kind == TokenKind::Directive)?;
+        let (at, token, end) = directive_head_at(&analysis.tokens, &doc.text, byte)?;
 
         if let Some(text) = test_note_hover(token.spelling(&doc.text)) {
             return Some((token.span.start, token.span.end, text));
@@ -288,14 +363,18 @@ impl Session {
             self.describe(uri, &e)
         } else {
             let about = jaic::lexicon::directive_about(word)?;
+            let operand = analysis
+                .tokens
+                .get(at + 1)
+                .filter(|next| next.kind == TokenKind::String)
+                .and_then(|next| operand_hover(word, token.span.start, next.span.end, &doc.text));
+            let mut blocks = operand.unwrap_or_else(|| vec![Block::Code(format!("#{word}"))]);
 
-            HoverText::new(vec![
-                Block::Code(format!("#{word}")),
-                Block::Para(vec![Inline::Text(format!("{about}."))]),
-            ])
+            blocks.push(Block::Para(vec![Inline::Text(format!("{about}."))]));
+            HoverText::new(blocks)
         };
 
-        Some((token.span.start, token.span.end, text))
+        Some((token.span.start, end, text))
     }
 
     /// Hover over a cast flag: `trunc` of `cast,trunc(u8) x` or `x.(u8, trunc)`.

@@ -83,3 +83,49 @@ fn an_inferred_member_has_no_receiver() {
 
     assert!(labels.contains(&"green".to_string()), "{labels:?}");
 }
+
+fn scope_labels(source: &str) -> Vec<String> {
+    let (text, at) = cursor(source);
+    let session = test_support::lsp::open(&text);
+    let list = session.completion(&test_support::lsp::uri(), at).unwrap();
+
+    list.items.into_iter().map(|i| i.label).collect()
+}
+
+/// A `v.` that ends its line starts no member access for the name on the next line: the name
+/// is a statement of its own, so the names in scope are offered.
+#[test]
+fn names_after_an_unfinished_member_access() {
+    let bodies = [
+        "    v := 1;\n    v.\n    ide|\n",
+        "    v := 1;\n    v.\n    w := 2;\n    ide|\n",
+        "    identity :: (x: int) -> int { return x; }\n    v := 1;\n    v.\n    ide|\n",
+        "    v := 1;\n    v.\n    if v { w := 2; }\n    identity :: (x: int) -> int { return x; }\n    ide|\n",
+    ];
+
+    let named = scope_labels(
+        "add_numbers :: (a: int, b: int) -> int { return a + b; }\nmain :: () {\n    v := 1;\n    v.\n    add_|\n}\n",
+    );
+
+    assert!(named.contains(&"add_numbers".to_string()), "{named:?}");
+
+    for body in bodies {
+        let labels = scope_labels(&format!(
+            "identity :: (x: int) -> int {{ return x; }}\nmain :: () {{\n{body}}}\n"
+        ));
+
+        assert!(
+            labels.contains(&"identity".to_string()),
+            "{body}\n{labels:?}"
+        );
+    }
+}
+
+/// The same line still makes a member access.
+#[test]
+fn members_on_the_line_of_the_dot() {
+    let labels =
+        labels("main :: () { c: Counter; c.|fr }\nCounter :: struct { from: int; step: int; }\n");
+
+    assert!(labels.contains(&"from".to_string()), "{labels:?}");
+}

@@ -42,7 +42,7 @@ impl Clock {
                     let now = epoch.elapsed().as_millis() as u64 + 1;
 
                     if began != 0 && now.saturating_sub(began) > hang.as_millis() as u64 {
-                        let what = label.lock().map(|l| l.clone()).unwrap_or_default();
+                        let what = label.lock().map_or_default(|l| l.clone());
 
                         eprintln!("typing session hung for {hang:?} in {what}");
                         std::process::exit(112);
@@ -78,7 +78,7 @@ impl Clock {
         self.started.store(0, Ordering::Relaxed);
 
         if begin.elapsed() > self.budget {
-            let what = self.label.lock().map(|l| l.clone()).unwrap_or_default();
+            let what = self.label.lock().map_or_default(|l| l.clone());
 
             self.slow.push(format!("{what} took {:?}", begin.elapsed()));
         }

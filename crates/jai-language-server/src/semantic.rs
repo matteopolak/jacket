@@ -10,6 +10,7 @@ mod digest;
 mod doc_map;
 mod edited;
 mod jobs;
+mod made_calls;
 mod overlay;
 mod parses;
 mod queries;
@@ -28,7 +29,10 @@ use jaic::source::FileId;
 use jaic::target::TargetOs;
 
 pub(crate) use self::cache::Cache;
-pub use self::cache::{CompileKind, CompileRecord, CompileWork, ProgramReads};
+pub use self::cache::{
+    CompileKind, CompileRecord, CompileWork, DeclarationFallback, DeclarationFallbacks,
+    ProgramReads,
+};
 pub(crate) use self::closed_syntax::{ClosedSyntax, SyntaxOf};
 pub(crate) use self::diff::common_ends;
 pub(crate) use self::doc_map::{Bias, DocMap};
@@ -40,7 +44,6 @@ pub(crate) use self::parses::{note_parse, parse_error, parse_error_keyed};
 pub(crate) use self::queries::CheckFinding;
 pub(crate) use self::queries::EvalCost;
 pub(crate) use self::queries::LimitKind;
-pub(crate) use self::units::take_logs as take_unit_logs;
 
 /// Where the language server finds modules: a file system for everything that is not an open
 /// document, and compiler options for a main file (import paths, Preload, target). A clone
@@ -229,6 +232,9 @@ pub(crate) const OTHER_TARGETS: [TargetOs; 4] = [
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct BuildFacts {
     pub programs: Vec<BuiltProgram>,
+    /// The metaprogram ran to its end. When it stopped early because a program failed, this is
+    /// only what it had done by then.
+    pub complete: bool,
     /// Every filesystem source actually checked, including file imports and child workspaces.
     /// Content stamps let discovery invalidate this graph when a source changes.
     pub sources: BTreeMap<PathBuf, u64>,
@@ -274,6 +280,10 @@ pub(crate) struct Analysis {
     cost: usize,
     /// The program compiled without errors.
     complete: bool,
+    /// Compile-time code failed (a trap, or a metaprogram's report): what it would have done
+    /// after the failure is unknown, so no edit is made in this compile, which an edit may
+    /// well fix. The next compile is made whole.
+    ran_failed: bool,
     /// Why it did not: the compiler's first error, then the independent errors the editor
     /// check of the other declarations and bodies found.
     errors: Vec<jaic::diagnostics::Diagnostic>,
@@ -291,15 +301,26 @@ pub(crate) struct Analysis {
     /// `errors` with the help worked out when they are rendered (the imports that declare an
     /// unknown name read the standard library, so it waits for the first use).
     enriched: Option<Enriched>,
+    /// What the help of an error or warning was when it was worked out, by the diagnostic and
+    /// the word it names (`Analysis::suggestion`): an edit that declares or takes away a name
+    /// near the word, or makes a type, works it out again (`Analysis::forget_suggestions`).
+    suggested: RefCell<jaic::fxhash::HashMap<SuggestionKey, Suggested>>,
     /// `file`'s answers by the path asked for: canonicalizing every compiled file's path for
     /// each request was a quarter of a hover.
     found: RefCell<BTreeMap<PathBuf, Option<FileId>>>,
+    /// The workspace's files and their texts, for the folders and the number of sources of the
+    /// compiles it was made for (`Analysis::workspace_sources`).
+    workspace: RefCell<Option<WorkspaceFiles>>,
     /// The programs the metaprogram built (`compiler_create_workspace`, as a `first.jai` does):
     /// the files they compiled are answered from them (see `focus`).
     others: Vec<Program>,
     /// Set when bodies of one file were replaced since the check: its facts stay in the
     /// compile's own offsets, and queries read them through `at` and `doc_span`.
-    edits: Option<edited::Edits>,
+    edits: edited::EditedFiles,
+    /// Whether a declaration was replaced since the check: the compile then holds the new
+    /// declaration in a segment of its own, which only the next check of the program puts back
+    /// into its file (see `Analysis::declarations_edited`).
+    declarations_edited: bool,
     /// Made on a worker for something that waits for it: room is not made by dropping it
     /// until `Cache::unpin`, so a request that needs several programs does not lose the first
     /// while the next one compiles.
@@ -313,6 +334,21 @@ pub(crate) struct Analysis {
 /// What the findings of a file are made from, worked out once for the compile: its errors with
 /// their help, and the warnings no comment silences. Reading a file's suppression comments
 /// lexes and parses it, so each file must be read once, not once per file asked about.
+/// The workspace files of an analysis: the folders asked for, how many sources its compiles
+/// had, and the files with the text each was last compiled from.
+type WorkspaceFiles = (Vec<PathBuf>, usize, Arc<BTreeMap<PathBuf, Arc<str>>>);
+
+/// An error or warning, as `Analysis::suggestion` keys the help worked out for it.
+type SuggestionKey = (
+    jaic::diagnostics::Code,
+    jaic::source::Span,
+    String,
+    Vec<(jaic::source::Span, String)>,
+);
+
+/// The word a diagnostic names, and the diagnostic with its help (`None`: it has none).
+type Suggested = (String, Option<jaic::diagnostics::Diagnostic>);
+
 struct Enriched {
     errors: Vec<jaic::diagnostics::Diagnostic>,
     warnings: Vec<jaic::diagnostics::Diagnostic>,
@@ -329,7 +365,7 @@ struct Program {
     summaries: jailint::ProgramSummaries,
     enriched: Option<Enriched>,
     /// The bodies replaced in this program since its check (`Analysis::edits` of the one answering).
-    edits: Option<edited::Edits>,
+    edits: edited::EditedFiles,
 }
 
 impl From<compile::Checked> for Program {
@@ -349,7 +385,7 @@ impl From<compile::Checked> for Program {
             lints: BTreeMap::new(),
             summaries: jailint::ProgramSummaries::new(),
             enriched: None,
-            edits: None,
+            edits: edited::EditedFiles::default(),
         }
     }
 }

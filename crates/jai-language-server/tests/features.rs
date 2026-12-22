@@ -1,6 +1,10 @@
 //! Metaprogramming, format-string and navigation features against the repository's stdlib.
+#[path = "features/expansion_edits.rs"]
+mod expansion_edits;
 #[path = "features/generated_lenses.rs"]
 mod generated_lenses;
+#[path = "features/hints.rs"]
+mod hints;
 #[path = "features/hover_and_completion.rs"]
 mod hover_and_completion;
 #[path = "features/quick_fixes.rs"]
@@ -797,9 +801,12 @@ fn protocol_exposes_the_new_requests() {
     let send = |json: &mut JsonSession, message: serde_json::Value| -> serde_json::Value {
         let out = json.handle_json(&message.to_string()).unwrap();
 
-        out.last().map_or(serde_json::Value::Null, |m| {
-            serde_json::from_str(m).unwrap()
-        })
+        // The answer, not a notification that came with it: the unit cache's log lines are
+        // process-wide, so any session may carry another test's.
+        out.iter()
+            .map(|m| serde_json::from_str::<serde_json::Value>(m).unwrap())
+            .rfind(|m| m["id"] == message["id"])
+            .unwrap_or(serde_json::Value::Null)
     };
     let init = send(
         &mut json,
@@ -997,6 +1004,27 @@ main :: () {
     #if OS == .NONE { never := 1; }
 }
 "#;
+
+const TYPED_CODE: &str = r#"#import "Basic";
+take :: (body: Code) #expand {
+    value := #insert body;
+    print("%\n", value);
+}
+main :: () {
+    total := 3;
+    take(#code,typed total + 1);
+}
+"#;
+
+#[test]
+fn a_typed_code_argument_is_read_like_any_expression() {
+    let mut s = session();
+
+    s.open(uri(), 1, TYPED_CODE.into()).unwrap();
+    let hovered = hover(&s, at_nth(TYPED_CODE, "total + 1", 0, 1));
+
+    assert!(hovered.contains("total: s64"), "{hovered}");
+}
 
 #[test]
 fn code_arguments_instances_and_untaken_branches() {

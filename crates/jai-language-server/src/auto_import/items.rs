@@ -189,6 +189,24 @@ impl Session {
         out
     }
 
+    /// The builds that may own `uri`, which no known program claims, and have recorded nothing
+    /// yet.
+    ///
+    /// ```text
+    /// let running = self.builds_without_facts(uri).iter().any(|b| cache.is_compiling(b));
+    /// ```
+    pub(crate) fn builds_without_facts(&self, uri: &DocumentUri) -> Vec<PathBuf> {
+        let sources = self.sources(&self.environment);
+        let mut index = self.index.borrow_mut();
+        let mut program =
+            sources.program(&mut index, Path::new(uri.path()), &self.workspace_folders);
+
+        program
+            .unattributed
+            .retain(|entry| !index.builds.contains_key(entry));
+        program.unattributed
+    }
+
     /// The entry file of the project program `uri` belongs to (`[project] entry`, an
     /// inferred entry, or the file that loads it), read from disk and the open documents.
     pub(crate) fn project_root(&self, uri: &DocumentUri) -> Option<PathBuf> {
@@ -257,11 +275,9 @@ impl Session {
         let sources = self.sources(env);
         let mut index = self.index.borrow_mut();
 
-        reached
-            .map(|reached| {
-                sources.unreached_files(&mut index, &self.workspace_folders, &entries, &reached)
-            })
-            .unwrap_or_default()
+        reached.map_or_default(|reached| {
+            sources.unreached_files(&mut index, &self.workspace_folders, &entries, &reached)
+        })
     }
 
     /// `root` compiles other files by running a build metaprogram (`add_build_file("x", w)`),
@@ -453,6 +469,7 @@ impl Session {
         let program = sources.program(&mut index, &file, &self.workspace_folders);
         let current = sources.scan(&mut index, &file);
         let mut import_counts: HashMap<String, u32> = HashMap::default();
+        let mut imported: BTreeSet<String> = BTreeSet::new();
 
         let stdlib_dir = program.stdlib.as_deref().map(|s| sources.key(s));
 
@@ -462,15 +479,18 @@ impl Session {
             } else {
                 let scan = sources.scan(&mut index, f);
 
-                Rc::new(scan.imports.iter().map(|i| i.path.clone()).collect())
+                Rc::new(super::import_list(&scan))
             };
 
-            for import in imports.iter() {
+            for (import, private) in imports.iter() {
                 *import_counts.entry(import.clone()).or_insert(0) += 1;
+
+                if *f == file || !private {
+                    imported.insert(import.clone());
+                }
             }
         }
 
-        let imported: BTreeSet<&String> = import_counts.keys().collect();
         // (rank, source, declaration)
         let mut found: Vec<(Rank, Source, Decl)> = Vec::new();
         let matches = |d: &Decl| {

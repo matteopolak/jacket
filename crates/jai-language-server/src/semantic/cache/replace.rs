@@ -3,9 +3,13 @@ use std::path::{Path, PathBuf};
 
 use jaic::source::{FileId, Span};
 
-use super::body_edit::{BodyEdit, DeclarationEdit, body_edit, declaration_edit};
+use super::body_edit::{
+    BodyEdit, DeclarationEdit, body_edit, declaration_edit, leaves_program_alone,
+};
+use super::fallback::DeclarationFallback;
 use super::inputs::Inputs;
 use super::{Cache, CompileKind, CompileRecord};
+use crate::semantic::compile::notes_place;
 use crate::semantic::{Analysis, Buffers};
 
 impl Cache {
@@ -57,12 +61,7 @@ impl Cache {
             },
         ) = (0..self.entries.len()).rev().find_map(|at| {
             let a = &self.entries[at];
-            let kept = a.os.is_none()
-                && a.root == root
-                && a.dirs == dirs
-                && a.usable
-                // Stopped before it was done: facts are missing that an edit might need.
-                && (!a.errors.is_empty() || a.complete);
+            let kept = a.takes_edits_in_place(root, dirs);
 
             Some((at, kept.then(|| body_edit(a, inputs)).flatten()?))
         })?;
@@ -74,7 +73,6 @@ impl Cache {
             entry.answer_from(program);
         }
 
-        let segment = FileId(entry.compiler.src.sources.len() as u32);
         // Cut off half way, the body would stay half checked in a compile that is kept.
         let replaced = match jaic::interrupt::shielded(|| {
             entry
@@ -92,13 +90,16 @@ impl Cache {
             }
         };
 
-        edits.map.replace(block_now, growth, segment);
+        edits.map.replace(block_now, growth, replaced.segment);
         edits.text = new_text;
-        entry.edits = Some(edits);
+        entry.edits.set(edits);
         let mut taken_back = replaced.taken_back;
+
+        self.reaching += usize::from(replaced.reaches_beyond);
 
         taken_back.extend(entry.handed.remove(&id).unwrap_or_default());
         entry.handed.insert(id, replaced.errors.clone());
+        entry.forget_suggestions(&[], true, &[block]);
         settle_replaced(entry, block, &[], replaced.errors, &taken_back);
 
         entry.enriched = None;
@@ -131,35 +132,79 @@ impl Cache {
         given: &Buffers,
         inputs: &Inputs,
     ) -> Option<usize> {
-        let (
-            at,
-            DeclarationEdit {
-                removed,
-                block,
-                block_now,
-                growth,
-                new_text,
-                mut edits,
-            },
-        ) = (0..self.entries.len()).rev().find_map(|at| {
+        // The reason the newest kept compile that could take an edit did not.
+        let mut why = None;
+        let found = (0..self.entries.len()).rev().find_map(|at| {
             let a = &self.entries[at];
-            let kept = a.os.is_none()
-                && a.root == root
-                && a.dirs == dirs
-                && a.usable
-                && (!a.errors.is_empty() || a.complete);
 
-            Some((at, kept.then(|| declaration_edit(a, inputs)).flatten()?))
-        })?;
+            if !a.is_candidate_for_edits(root, dirs) {
+                return None;
+            }
+
+            if a.ran_failed {
+                why.get_or_insert(DeclarationFallback::CompileTimeCodeFailed);
+
+                return None;
+            }
+
+            if leaves_program_alone(a, inputs) {
+                return Some((at, None));
+            }
+
+            match declaration_edit(a, inputs) {
+                Ok(edit) => Some((at, Some(edit))),
+                Err(reason) => {
+                    why.get_or_insert(reason);
+                    None
+                }
+            }
+        });
+        let Some((at, edit)) = found else {
+            if let Some(reason) = why {
+                self.fallbacks.note(reason);
+            }
+
+            return None;
+        };
+        // Nothing the program read changed: it answers for the new inputs as it is.
+        let Some(DeclarationEdit {
+            program,
+            removed,
+            after,
+            block,
+            block_now,
+            growth,
+            new_text,
+            mut edits,
+        }) = edit
+        else {
+            let entry = &mut self.entries[at];
+
+            entry.key = inputs.key;
+            entry.files = inputs.files.clone();
+            entry.quick = Some((inputs.quick, given.clone()));
+
+            return Some(at);
+        };
         let entry = &mut self.entries[at];
-        let segment = FileId(entry.compiler.src.sources.len() as u32);
-        let replaced = jaic::interrupt::shielded(|| {
-            entry.compiler.ide_replace_declarations(
+
+        // The program the file is in answers: it is edited as the answering one is.
+        if let Some(program) = program {
+            entry.answer_from(program);
+        }
+
+        let replaced = jaic::interrupt::shielded(|| match after {
+            Some(after) => {
+                entry
+                    .compiler
+                    .ide_declare_after(after, block, &new_text, block_now.0..block_now.1)
+            }
+            None => entry.compiler.ide_replace_declarations(
                 &removed,
                 block,
                 &new_text,
                 block_now.0..block_now.1,
-            )
+            ),
         });
 
         let replaced = match replaced {
@@ -167,17 +212,50 @@ impl Cache {
             // A refused edit changes nothing, unless the compile took in part of it: then it
             // answers for neither text.
             Err(refused) => {
-                if refused.changed_compile() {
+                if entry.compiler.ide_half_edited() {
                     self.entries.remove(at);
                 }
+
+                self.fallbacks.note(refused.into());
 
                 return None;
             }
         };
 
-        edits.map.replace(block_now, growth, segment);
+        // The block the compile took, narrower than the one asked for when the declarations at
+        // its ends stayed as they were.
+        let (block, now) = replaced
+            .placed
+            .clone()
+            .unwrap_or((block, block_now.0..block_now.1));
+
+        edits
+            .map
+            .replace((now.start, now.end), growth, replaced.segment);
+
+        // What a pasted declaration was taken out of reads as the text the compile has again.
+        let checked = entry.compiler.src.sources.get(edits.file).text.clone();
+
+        // Declarations made again are in the new segment, not in the checked text, which they
+        // read as: only a block that holds none goes back to it.
+        if new_text
+            .get(now.start..now.end)
+            .is_some_and(|text| text.trim().is_empty())
+        {
+            edits.map.take_back(now.start, |compile, doc| {
+                checked.get(compile.0..compile.1) == new_text.get(doc.0..doc.1)
+            });
+        }
+
         edits.text = new_text;
-        entry.edits = Some(edits);
+        entry.edits.set(edits);
+        entry.declarations_edited = true;
+        // What uses the declarations was checked again with them, wherever it lies.
+        self.reaching += 1;
+        let mut gone = replaced.spans.clone();
+
+        gone.push(block);
+        entry.forget_suggestions(&replaced.names, replaced.plain, &gone);
         settle_replaced(
             entry,
             block,
@@ -205,6 +283,26 @@ impl Cache {
     }
 }
 
+impl Analysis {
+    /// Whether this is a compile of `root` an edit could be made in: the program for the
+    /// editor's target, finished or stopped with its errors (stopped before it was done, facts
+    /// are missing that an edit might need).
+    fn is_candidate_for_edits(&self, root: &Path, dirs: &[PathBuf]) -> bool {
+        self.os.is_none()
+            && self.root == root
+            && self.dirs == dirs
+            && self.usable
+            && (!self.errors.is_empty() || self.complete)
+    }
+
+    /// Whether a body or declaration can be replaced in this compile of `root`: it is a
+    /// candidate, and compile-time code did not fail in it, since what that code would have done
+    /// with the new text is not known without running it. Bodies and declarations share this.
+    fn takes_edits_in_place(&self, root: &Path, dirs: &[PathBuf]) -> bool {
+        self.is_candidate_for_edits(root, dirs) && !self.ran_failed
+    }
+}
+
 /// Takes the errors of the replaced part of a kept compile out of it and puts the new ones in.
 fn settle_replaced(
     entry: &mut Analysis,
@@ -216,8 +314,13 @@ fn settle_replaced(
     // The old part's errors go, wherever they lie: one it made in a library's compile-time
     // code stays with that code otherwise.
     entry.errors.retain(|e| {
-        let in_block =
-            e.span.file == block.file && block.start <= e.span.start && e.span.end <= block.end;
+        let within = |span: jaic::source::Span| {
+            span.file == block.file && block.start <= span.start && span.end <= block.end
+        };
+        // An error that points into the part (two procedures that cannot be told apart, with
+        // the first one's declaration as its note) is made again by the checks of the new part
+        // if it still holds.
+        let in_block = within(e.span) || e.notes.iter().any(|(span, _)| within(*span));
         let taken_back = taken_back
             .iter()
             .any(|old| old.span == e.span && old.message == e.message);
@@ -236,10 +339,15 @@ fn settle_replaced(
         let known = entry
             .errors
             .iter()
-            .any(|e| e.span == error.span && e.message == error.message);
+            .position(|e| e.span == error.span && e.message == error.message);
+        let place = |span| entry.doc_span(span).unwrap_or(span);
 
-        if !known {
-            entry.errors.push(error);
+        match known {
+            Some(at) if notes_place(&error, place) < notes_place(&entry.errors[at], place) => {
+                entry.errors[at] = error;
+            }
+            Some(_) => {}
+            None => entry.errors.push(error),
         }
     }
 }
@@ -253,7 +361,7 @@ fn settle_replaced(
 pub(in crate::semantic) fn settle(analysis: &mut Analysis) -> bool {
     // Each program holds its own edits: the one answering, and those a metaprogram built.
     for at in 0..analysis.others.len() {
-        if analysis.others[at].edits.is_none() {
+        if analysis.others[at].edits.is_empty() {
             continue;
         }
 
@@ -273,9 +381,34 @@ pub(in crate::semantic) fn settle(analysis: &mut Analysis) -> bool {
 
 /// `settle` for the program that answers.
 fn settle_answering(analysis: &mut Analysis) -> bool {
-    let Some(edits) = analysis.edits.take() else {
+    let edited = analysis.edits.take();
+
+    if edited.is_empty() {
         return true;
-    };
+    }
+
+    for edits in &edited {
+        if !settle_file(analysis, edits) {
+            return false;
+        }
+    }
+
+    analysis.enriched = None;
+    analysis.declarations_edited = false;
+    analysis.lints.clear();
+    analysis.calls.clear();
+
+    // Only the summaries the replaced bodies and moved spans touch are solved again.
+    for edits in &edited {
+        analysis.summaries.moved(edits.file);
+    }
+
+    analysis.found.borrow_mut().clear();
+    true
+}
+
+/// `settle_answering` for one file.
+fn settle_file(analysis: &mut Analysis, edits: &crate::semantic::edited::Edits) -> bool {
     let to_doc = |file, offset| edits.to_doc(file, offset);
 
     if analysis
@@ -305,11 +438,6 @@ fn settle_answering(analysis: &mut Analysis) -> bool {
         });
     }
 
-    analysis.enriched = None;
-    analysis.lints.clear();
-    // Only the summaries the replaced bodies and moved spans touch are solved again.
-    analysis.summaries.moved(edits.file);
-    analysis.found.borrow_mut().clear();
     true
 }
 

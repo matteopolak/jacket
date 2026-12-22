@@ -212,18 +212,21 @@ impl Session {
             },
             &text[site.word.end..]
         );
-        let fields = if self.may_compile() {
-            self.with_semantic(uri, &candidate, |a, path| {
-                a.complete_literal_fields(path, site.word.start)
-            })?
-        } else {
-            self.on_older_compile(uri, &candidate, |a, path, shift| {
-                a.complete_literal_fields(
-                    path,
-                    shift.to_compile_or_edit(site.word.start, crate::semantic::Bias::Outside),
-                )
-            })?
+        let ask = || {
+            if self.may_compile() {
+                self.with_semantic(uri, &candidate, |a, path| {
+                    a.complete_literal_fields(path, site.word.start)
+                })
+            } else {
+                self.on_older_compile(uri, &candidate, |a, path, shift| {
+                    a.complete_literal_fields(
+                        path,
+                        shift.to_compile_or_edit(site.word.start, crate::semantic::Bias::Outside),
+                    )
+                })
+            }
         };
+        let fields = self.answer_compiled(uri, ask, |fields| !fields.is_empty())?;
         let range = doc
             .index
             .range(text, Span::new(site.word.start, site.word.end))

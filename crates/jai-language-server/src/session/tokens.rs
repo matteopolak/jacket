@@ -68,7 +68,10 @@ impl Session {
 
         // Made from a compile that is no longer the one that answers, or from none (the syntax
         // alone): classified again.
-        if history.compiles != self.compile_counts().0 || !self.holds_compile(uri) {
+        if history.compiles != self.compile_counts().0
+            || history.reaching != self.reaching_edits()
+            || !self.holds_compile(uri)
+        {
             return None;
         }
 
@@ -147,7 +150,8 @@ impl Session {
             Some((block.start as usize, block.end as usize))
         })??;
 
-        if self.compile_counts().0 != history.compiles {
+        if self.compile_counts().0 != history.compiles || self.reaching_edits() != history.reaching
+        {
             return None;
         }
 
@@ -212,6 +216,7 @@ impl Session {
                 text: doc.text.clone(),
                 pieces,
                 compiles: self.compile_counts().0,
+                reaching: self.reaching_edits(),
                 clean: doc.lexical_damage.is_empty() && doc.syntax().lexed.errors.is_empty(),
                 inputs,
             },
@@ -565,6 +570,8 @@ pub(crate) struct TokenHistory {
     pieces: Arc<Vec<Piece>>,
     /// Programs compiled so far then: the same count is the same compile.
     compiles: usize,
+    /// Edits that changed more than their own body so far then: the same count means none since.
+    reaching: usize,
     /// The text had no lexical error.
     clean: bool,
     /// The text of every open file of the program then.

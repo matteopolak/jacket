@@ -1,8 +1,40 @@
 #!/usr/bin/env python3
 """Audit the compiler's actual project inclusion graph in reproducible file-open orders.
 
-PYTHONPATH=tools python3 tools/lsp/project_graph.py --project ~/repos/focus --entry first.jai --out /tmp/focus-graph
-PYTHONPATH=tools python3 tools/lsp/project_graph.py --upstream --out /tmp/corpus-graphs
+python3 tools/lsp/project_graph.py --project ~/repos/focus --entry first.jai --out /tmp/focus-graph
+python3 tools/lsp/project_graph.py --upstream --out /tmp/corpus-graphs
+
+`tools/lsp/project_graph.py` audits all repository files actually included by a program, including metaprogram-created workspaces. It opens those files in canonical and seeded shuffled orders, querying language features both immediately after each open and after all files are open.
+
+```sh
+cargo build --release -p jaic-cli -p jai-language-server --bin jaic --example ide_coverage
+python3 tools/lsp/project_graph.py \\
+  --project "$HOME/repos/focus" --entry first.jai \\
+  --jaic target/release/jaic --out /tmp/focus-graph
+python3 tools/lsp/project_graph.py --upstream \\
+  --jaic target/release/jaic --out /tmp/corpus-graphs
+```
+The nightly LSP comparison workflow runs it over the fixtures in `tools/lsp/fixtures/graph/`: `two-entry` (a `jacket.toml` with two entries, `first.jai` and `second.jai`, sharing one loaded file; audit each with `--entry`) and `metaprogram` (an entry that starts a second compilation in a workspace of its own and loads a helper file).
+
+## What the audit does
+
+`jaic -deps` discovers the actual loaded source files while executing the entry in the repository sandbox. On a CI runner without a sandbox it runs unconfined, as the LSP comparison does; elsewhere a missing sandbox is an error. The audit includes every dependency inside the project root and lists dependencies outside it separately. A failed dependency check or empty graph fails that case; it is not treated as a successful LSP check.
+
+The existing `ide_coverage` example receives the graph as explicit inputs, preserving stable input IDs while changing the open order. Source bytes are decoded with replacement for invalid UTF-8, matching the compiler and editor document text. Its ordinary audit requests hover and definitions at every identifier and checks semantic coverage and compilation health. Compiler-recorded built-in types and members are distinguished from source declarations; missing navigation to a real declaration still fails. A call to a procedure must also go where a plain scope lookup of its name goes (`wrong_definition` otherwise); other names are not cross-checked. Order observations compare diagnostics, inlay hints, symbols, hover, definitions and member completion; up to 64 identifier positions per file are sampled for response comparisons. Zero is the canonical seed; the default shuffled seeds are `1` and `8675309`.
+
+All children run without network access and with writes restricted to scratch. Reports are copied out by the driver. Each case writes `graph.json`, per-order output and progress records, and `summary.json`. Top-level `summary.json` retains every case, including discovery failures, incomplete runs and order-dependent responses. Progress snapshots contain response fingerprints and compile counts, not source payloads. `--details` additionally retains full local feature responses for diagnosing differences. Source diagnostics remain in the explicit stderr artifacts.
+
+## Where the code lives
+
+Discovery and cross-order comparisons live in `tools/lsp/project_graph.py`. The `--order-seed` handling in `crates/jai-language-server/examples/ide_coverage/runner.rs` shuffles stable inputs; `crates/jai-language-server/examples/ide_coverage/order.rs` captures observations. Keep missing observations and failed processes as failures. Do not filter files based on whether their LSP check succeeds.
+
+## Options
+
+`--seeds 0,1,8675309` chooses reproducible orders; `--check-timeout` bounds dependency discovery (default 60 seconds); `--timeout` bounds each full order (default 600 seconds). `--audit` selects the `ide_coverage` binary. Project roots and entry context are discovered by the language server from the real workspace and `jacket.toml`; the driver does not silently replace that configuration.
+
+## Requirements
+
+The `tools/bench` sandbox (`sandbox-exec`, `bwrap` or an AppContainer), Python, `jaic` and `jai-language-server`'s `ide_coverage` example. `--upstream` uses the reviewed entrypoint selection from the LSP comparison.
 """
 
 from __future__ import annotations
@@ -16,8 +48,11 @@ import subprocess
 import tempfile
 import time
 
+import sys
+
+sys.path.insert(1, str(next(p / "tools" for p in Path(__file__).resolve().parents if (p / "tools" / "toolkit").is_dir())))
 from corpus import upstream_sandbox
-from toolkit.repo import ROOT, cargo_target_dir
+from toolkit.repo import ROOT, cargo_binary
 
 
 def confinement(reads, writes, policy=upstream_sandbox.policy):
@@ -26,6 +61,31 @@ def confinement(reads, writes, policy=upstream_sandbox.policy):
     if not policy(False):
         return None
     return upstream_sandbox.make_sandbox(reads, writes)
+
+
+def audit_command(audit, inputs, seed, progress, project):
+    """The `ide_coverage` run over `project` in one order.
+
+    The stdlib is named because the example's default path goes through its own crate folder, which the
+    sandbox does not expose.
+    """
+    return [
+        audit,
+        "--json",
+        "--strict",
+        "--redacted",
+        "--stdlib",
+        ROOT / "stdlib",
+        "--inputs",
+        inputs,
+        "--order-seed",
+        str(seed),
+        "--progress",
+        progress,
+        "--case-id",
+        "project-graph",
+        project,
+    ]
 
 
 def run_case(args, project, entry, destination):
@@ -56,7 +116,7 @@ def run_case(args, project, entry, destination):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 timeout=timeout,
-                stdin=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL, encoding="utf-8",
             )
             return result.returncode, result.stdout, result.stderr
         except subprocess.TimeoutExpired:
@@ -64,8 +124,8 @@ def run_case(args, project, entry, destination):
 
     try:
         code, out, err = command([args.jaic, entry, "-deps"], args.check_timeout)
-        (destination / "dependencies.stderr").write_text(err)
-        (destination / "dependencies.stdout").write_text(out)
+        (destination / "dependencies.stderr").write_text(err, encoding="utf-8")
+        (destination / "dependencies.stdout").write_text(out, encoding="utf-8")
         files, external = set(), set()
         for line in out.splitlines():
             path = Path(line.strip())
@@ -85,7 +145,7 @@ def run_case(args, project, entry, destination):
             "files": sorted(files),
             "external_files": sorted(external),
         }
-        (destination / "graph.json").write_text(json.dumps(graph, indent=2))
+        (destination / "graph.json").write_text(json.dumps(graph, indent=2), encoding="utf-8")
         if code != 0 or not files:
             return {
                 "project": str(project),
@@ -95,7 +155,7 @@ def run_case(args, project, entry, destination):
                 "files": len(files),
             }
         inputs = scratch / "inputs.json"
-        inputs.write_text(json.dumps(sorted(files)))
+        inputs.write_text(json.dumps(sorted(files)), encoding="utf-8")
         result = {
             "project": str(project),
             "entry": str(entry),
@@ -107,34 +167,20 @@ def run_case(args, project, entry, destination):
         baseline = None
         for seed in args.seeds:
             progress = scratch / f"order-{seed}.jsonl"
-            argv = [
-                args.audit,
-                "--json",
-                "--strict",
-                "--redacted",
-                "--inputs",
-                inputs,
-                "--order-seed",
-                str(seed),
-                "--progress",
-                progress,
-                "--case-id",
-                "project-graph",
-                project,
-            ]
+            argv = audit_command(args.audit, inputs, seed, progress, project)
             details = scratch / f"order-{seed}-details.jsonl"
             if args.details:
                 argv += ["--observation-details", details]
             started = time.monotonic()
             code, out, err = command(argv, args.timeout)
-            (destination / f"order-{seed}.stdout").write_text(out)
-            (destination / f"order-{seed}.stderr").write_text(err)
+            (destination / f"order-{seed}.stdout").write_text(out, encoding="utf-8")
+            (destination / f"order-{seed}.stderr").write_text(err, encoding="utf-8")
             if details.exists():
                 shutil.copyfile(details, destination / details.name)
             if progress.exists():
                 shutil.copyfile(progress, destination / f"order-{seed}.jsonl")
             records = (
-                [json.loads(line) for line in progress.read_text().splitlines()]
+                [json.loads(line) for line in progress.read_text(encoding="utf-8").splitlines()]
                 if progress.exists()
                 else []
             )
@@ -190,7 +236,7 @@ def run_case(args, project, entry, destination):
                 pass
             result["orders"].append(summary)
             print(json.dumps({"entry": str(entry), **summary}), flush=True)
-            (destination / "summary.json").write_text(json.dumps(result, indent=2))
+            (destination / "summary.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
         if (
             any(
                 order["exit"] != 0 or order["final"] != len(files)
@@ -234,7 +280,7 @@ def main():
     parser.add_argument(
         "--audit",
         type=Path,
-        default=cargo_target_dir() / "release/examples/ide_coverage",
+        default=cargo_binary("examples/ide_coverage", "release"),
     )
     parser.add_argument(
         "--seeds",
@@ -244,8 +290,6 @@ def main():
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    if os.name == "nt":
-        parser.error("this driver requires macOS sandbox-exec or Linux bwrap")
     if args.timeout <= 0 or args.check_timeout <= 0:
         parser.error("timeouts must be positive")
     if args.upstream and args.entry:
@@ -280,7 +324,7 @@ def main():
     for index, (project, entry) in enumerate(cases):
         result = run_case(args, project, entry, args.out / f"case-{index:04}")
         results.append(result)
-        (args.out / "summary.json").write_text(json.dumps(results, indent=2))
+        (args.out / "summary.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
         print(json.dumps(result), flush=True)
     return int(any(r["status"] != "checked" for r in results))
 

@@ -1,7 +1,9 @@
 //! `textDocument/formatting` and `textDocument/rangeFormatting`, answered by running `jaifmt`.
 //! The tests that format use the built `jaifmt` (`<target dir>/jaifmt`, as `dev.py` and CI
 //! build it); the rest drive the server with a stand-in script.
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
@@ -163,6 +165,22 @@ fn a_document_is_formatted_with_edits_for_the_changed_lines_only() {
     assert!(end <= 10, "{edits}");
 }
 
+const LISTS: &str = "main :: () {\n    add(1, 2,\n        3,);\n    add(1,\n        2);\n}\n";
+
+#[test]
+fn a_trailing_comma_picks_the_layout_of_a_list() {
+    let jaifmt = toolchain::built_jaifmt();
+    let dir = TempDir::new("jailsp-format-lists");
+    let mut editor = Editor::open(&dir, Some(&jaifmt), LISTS);
+    let replies = editor.format(&dir, None);
+
+    assert!(logs(&replies).is_empty(), "{:?}", logs(&replies));
+    assert_eq!(
+        apply(LISTS, &response(&replies)["result"]),
+        "main :: () {\n    add(\n        1,\n        2,\n        3,\n    );\n    add(1, 2);\n}\n"
+    );
+}
+
 #[test]
 fn formatted_text_has_no_edits() {
     let jaifmt = toolchain::built_jaifmt();
@@ -206,15 +224,13 @@ fn a_range_in_the_middle_of_a_statement_formats_only_that_statement() {
 /// A stand-in `jaifmt` that records its arguments in `args` next to it, then runs `body`.
 #[cfg(unix)]
 fn stand_in(dir: &Path, body: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
     let path = dir.join("fake-jaifmt");
     let script = format!(
         "#!/bin/sh\nif [ \"$1\" = \"--is-ignored\" ]; then exit 1; fi\necho \"$@\" > \"{}\"\n{body}\n",
         dir.join("args").display()
     );
 
-    std::fs::write(&path, script).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    test_support::program::write(&path, script);
     path
 }
 

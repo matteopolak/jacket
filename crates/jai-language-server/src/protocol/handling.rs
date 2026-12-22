@@ -32,6 +32,7 @@ impl JsonSession {
             signature_kind: MarkupKind::PlainText,
             pull_diagnostics: false,
             related_documents: false,
+            related_sent: None,
             defer_publications: false,
             publications_pending: false,
             lints_pending: false,
@@ -57,7 +58,7 @@ impl JsonSession {
             steps: super::steps::Steps::default(),
             program_status: None,
             program_status_at: None,
-            indexing_from_setting: false,
+            indexing_setting: None,
         }
     }
 
@@ -170,7 +171,15 @@ impl JsonSession {
     /// that waited for them, or for the workspace's files to be scanned.
     pub fn compiles_landed(&mut self) -> Result<Vec<String>, ProtocolError> {
         let parsed = super::phase("parses", || self.land_parses(false));
-        let collected = super::phase("compiles", || self.session.collect_compiles());
+        let collected = super::phase("compiles", || {
+            self.guarded("background compile", |this| {
+                Ok(this.session.collect_compiles())
+            })
+        });
+        let collected = match collected {
+            Ok(collected) => collected,
+            Err(failed) => return self.background_compile_failed(&failed),
+        };
         let scanned = self.waiting_for_scan && !self.session.scanning();
         // A message that read the documents meanwhile took the parse in itself, which left
         // the requests parked for it with nothing else to wake them.
@@ -181,6 +190,11 @@ impl JsonSession {
         }
 
         self.waiting_for_scan &= !scanned;
+
+        // What landed may change what the documents report.
+        if parsed || collected || scanned {
+            self.related_sent = None;
+        }
 
         let mut out = Vec::new();
 
@@ -213,6 +227,27 @@ impl JsonSession {
         Ok(out)
     }
 
+    /// A compile or lint job panicked. Asked for again it would panic again, so nothing waits
+    /// for one any more: the parked requests get the error, and diagnostics come with the
+    /// next edit.
+    fn background_compile_failed(
+        &mut self,
+        (code, message): &Failure,
+    ) -> Result<Vec<String>, ProtocolError> {
+        self.publications_pending = false;
+        self.lints_pending = false;
+        self.refresh_when_landed = false;
+        self.waiting_for_scan = false;
+        let mut out = vec![log_error(message)];
+
+        for (id, ..) in std::mem::take(&mut self.parked) {
+            self.remember(id.clone());
+            out.push(failure(json!(id), *code, message));
+        }
+
+        self.encode_unprompted(out)
+    }
+
     /// The compiles kept for what waits on the workers may go once nothing does.
     fn unpin_unless_waited_on(&self) {
         if self.parked.is_empty() && !self.publications_pending && !self.lints_pending {
@@ -229,6 +264,19 @@ impl JsonSession {
     /// `Session::stdlib_read_landed`).
     pub fn warm_up_wanted(&self) -> bool {
         self.session.stdlib_read_landed() || self.session.workspace_scan_landed()
+    }
+
+    /// A debug build panics in the next compile or lint job a worker starts: for tests of
+    /// what a panic there does.
+    ///
+    /// ```
+    /// # fn before_the_next_job(json: &mut jai_language_server::JsonSession) {
+    /// json.debug_panic_in_next_background_job();
+    /// # }
+    /// ```
+    #[doc(hidden)]
+    pub fn debug_panic_in_next_background_job(&mut self) {
+        self.session.debug_panic_next_job();
     }
 
     /// Answer completion without compiling to rank names by expected type; a transport then
@@ -315,10 +363,17 @@ impl JsonSession {
         }
 
         let indexing = self.session.indexing_pending();
+
         let changed = self.guarded("background work", |this| Ok(this.session.background_work()));
         let mut messages = match changed {
             Ok(changed) => {
                 self.lenses_changed |= changed;
+
+                // Indexing finds which programs the documents are in: the reports are made
+                // again once it has found them all, not after each of its steps.
+                if indexing && !self.session.indexing_pending() {
+                    self.related_sent = None;
+                }
 
                 if indexing && changed && !self.session.indexing_pending() {
                     let mut messages = json_messages(self.compile_refreshes());
@@ -931,7 +986,7 @@ impl JsonSession {
     /// `messages` that no request asked for. Over the output cap they are replaced by a log line:
     /// there is no request to fail, and the server keeps running.
     pub(super) fn encode_unprompted(
-        &self,
+        &mut self,
         messages: impl IntoIterator<Item = impl Into<Message>>,
     ) -> Result<Vec<String>, ProtocolError> {
         match self.encode(messages, None) {
@@ -942,17 +997,24 @@ impl JsonSession {
 
     /// The messages as JSON text, then `tail` (already text: the response to a large request).
     fn encode(
-        &self,
+        &mut self,
         messages: impl IntoIterator<Item = impl Into<Message>>,
         tail: Option<String>,
     ) -> Result<Vec<String>, ProtocolError> {
         let mut out = vec![];
         let mut bytes = 0usize;
+        // Whatever this message handled or this step did may have stored a snapshot.
+        let outdated = if self.session.outdated_reports() {
+            self.workspace_diagnostics_ready()
+        } else {
+            Vec::new()
+        };
         let texts = messages
             .into_iter()
-            .map(|message| {
+            .map(Into::into)
+            .chain(outdated)
+            .map(|message: Message| {
                 message
-                    .into()
                     .text()
                     .map_err(|e| ProtocolError::Serialization(e.to_string()))
             })
