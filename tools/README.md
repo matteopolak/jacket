@@ -53,6 +53,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `backend_cost.py` | Instructions a native backend executes on real programs, whole builds and the backend alone. | tools |
 | `benchgen.py` | Generate corpus-shaped Jai programs of a requested size for compile-speed benchmarks. | CI, tools |
+| `contain.py` | Runs a command inside an existing AppContainer (Windows), as `sandbox-exec` does on macOS. | tools |
 | `debug_cost.py` | What `-debug_compile_time` costs, in instructions (never seconds). | - |
 | `gate.py` | Fail when the compiler allocates or executes noticeably more than the committed baseline says it should. | CI, tools |
 | `http_compare.py` | Compares HTTP servers under load: `benchmarks/compare/http`. | tools |
@@ -110,7 +111,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
 | `check_dependency_age.py` | Fail closed for every registry dependency, including existing lock entries. | CI, tools |
 | `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it. | CI, tools |
-| `check_foreign_declarations.py` | Fail when a `.jai` file under `stdlib/` declares a foreign symbol by hand. | tools |
+| `check_foreign_declarations.py` | Fail when a `.jai` file under `stdlib/` declares a foreign symbol, or copies a C declaration, by hand. | tools |
 | `check_format_free.py` | Fail when a format module declares a public `free` overload. | tools |
 | `check_glibc_floor.py` | Fail when a packaged Linux executable or library needs a newer glibc than the release floor. | CI |
 | `check_guide_files.py` | Check that a book chapter's `jai` block headed `// <path>.jai` is a stretch of that file in the chapter's examples. | tools |

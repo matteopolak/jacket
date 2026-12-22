@@ -77,7 +77,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_inline` | do not inline procedures |
 | `-no_split` | generate code as one module instead of several |
 | `-backend <name>` | the code generator: cranelift (the default for unoptimized builds), llvm (the default for optimized ones) or direct (under construction, by name only); what cranelift cannot build goes to llvm (`crates/jaic-cranelift/src/lib.rs`, `crates/jaic-direct/src/lib.rs`) |
-| `-unoptimized_backend <name>` | the code generator of unoptimized builds when `-backend` names none: what `-backend` takes; optimized builds stay with llvm (a metaprogram's optimization counts). A build that cranelift or direct cannot write goes to llvm. The test suite runs with direct this way (`JACKET_TEST_BACKEND`) |
+| `-unoptimized_backend <name>` | the code generator of unoptimized builds when `-backend` names none: what `-backend` takes; optimized builds stay with llvm (a metaprogram's optimization counts). The test suite runs with direct this way (`JACKET_TEST_BACKEND`) |
 | `-shared` | build a shared library of the `#program_export` procedures instead of an executable (it needs no `main`); name it with `-exe` |
 | `-no_backtrace_on_crash` | leave the crash handler out of the program |
 | `-backtrace_on_crash` | install the crash handler (a metaprogram's setting wins; -no_backtrace_on_crash overrides) |
