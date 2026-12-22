@@ -78,22 +78,26 @@ jobs:
       - uses: ./.github/actions/upstream-cache
         with: {job: perf-gate}
       - name: Fetch the upstream projects
+        id: fetch
         run: python3 tools/bench/gate.py --fetch
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - uses: ./.github/actions/upstream-cache
         if: always()
         with: {job: perf-gate, save: 'true'}
+      # After a failed fetch too: the gate names the missing project and measures the rest.
       - name: Build the native library Focus loads at compile time
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
         run: python3 tools/native_libs/build_native_libs.py stb_image
       # The lazy pair release archives ship (crates/jaic-backend/src/lib.rs), so the gate counts
       # what a release runs, including opening the backend library.
       - name: Build the release compiler
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
         run: >-
           cargo build --locked --release -p jaic-cli -p jaic-backend --no-default-features
           --features jaic-cli/lazy-llvm,jaic-backend/dynamic
       - name: Compare with the baseline
-        if: ${{ !inputs.update }}
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' && !inputs.update }}
         run: python3 tools/bench/gate.py --jaic target/release/jaic
       - name: Measure a new baseline
         if: ${{ inputs.update }}

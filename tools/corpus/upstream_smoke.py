@@ -564,6 +564,9 @@ def run_check(check, args, plat, shots):
         )
 
     try:
+        for name in [check["project"], *check.get("copy", []), *check.get("link", [])]:
+            if not (UPSTREAM / name).is_dir():
+                raise Failure(f"upstream repository {name} was not fetched (tools/fetch_upstreams.py)")
         for name in [check["project"], *check.get("copy", [])]:
             shutil.copytree(UPSTREAM / name, work / name, symlinks=True)
         link_projects(work, check.get("link", []))

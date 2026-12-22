@@ -372,7 +372,7 @@ def pull(repos: list[str], all_changed: bool, sweep: bool, jaic: str | None, job
     cases = covering_cases(repos, select_upstream_cases.load())
     before = run_sweep(jaic, cases, "before") if sweep and cases else {}
     subprocess.run([sys.executable, str(ROOT / "tools/fetch_upstreams.py"), "--only", *repos, "--update",
-                    "--keep-going", "--jobs", str(jobs)], cwd=ROOT, check=True)
+                    "--jobs", str(jobs)], cwd=ROOT, check=True)
     now = pinned_revisions()
     for repo in repos:
         print(f"{repo}: {pins[repo][:12]} -> {now[repo][:12]}")

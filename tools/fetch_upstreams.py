@@ -1662,7 +1662,19 @@ def link_folder(path: Path, target: Path, junction: bool = False) -> None:
             shutil.copytree(target, path)
 
 
+def report_unfetched(repo: str, error: Exception) -> None:
+    """One line naming the repository and the last thing git or the fetcher said about it; on GitHub
+    Actions also as an error annotation of the run."""
+    said = str(error).strip()
+    reason = said.splitlines()[-1] if said else type(error).__name__
+    print(f"{repo}: not fetched: {said or reason}", flush=True)
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::error title=upstream repository not fetched::{repo}: {reason}", flush=True)
+
+
 def main() -> None:
+    # A deleted or private repository makes git ask for a password; fail with its message instead.
+    os.environ.setdefault("GIT_TERMINAL_PROMPT", "0")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--since",
@@ -1686,12 +1698,6 @@ def main() -> None:
         type=int,
         default=1,
         help="repositories fetched at once (default 1)",
-    )
-    parser.add_argument(
-        "--keep-going",
-        action="store_true",
-        help="print a repository that fails (deleted, private, no Jai change in its last 128 "
-        "commits) and fetch the rest; exit status 1 when any failed",
     )
     args = parser.parse_args()
     since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
@@ -1724,9 +1730,7 @@ def main() -> None:
             # The hand-edited lists stay with the repository's entry.
             kept = {k: pins[repo][k] for k in ("cases", "smoke") if repo in pins and k in pins[repo]}
             return repo, record | kept, None
-        except Exception as error:
-            if not args.keep_going:
-                raise
+        except Exception as error:  # reported by name below; the other repositories are still fetched
             return repo, None, error
 
     failed = []
@@ -1734,7 +1738,9 @@ def main() -> None:
         for repo, record, error in pool.map(fetch_one, selected):
             if error is not None:
                 failed.append(repo)
-                print(f"{repo}: skipped: {error}", flush=True)
+                report_unfetched(repo, error)
+                if repo in pins:
+                    projects.append(pins[repo])  # its pin, cases and checks stay in the manifest
                 continue
             projects.append(record)
             print(
@@ -1747,7 +1753,9 @@ def main() -> None:
     links = MODULE_LINKS if upstream == DEFAULT_UPSTREAM_ROOT else ()
     for link, target in links:
         path = upstream / link
-        if wanted is not None and not (
+        # A repository that was not fetched gets no link: neither an empty folder in its place nor a
+        # link to a folder that is not there.
+        if not (
             (upstream / target).exists()
             and (
                 link.startswith("_") or "/" not in link or (upstream / link.split("/")[0]).exists()
@@ -1763,7 +1771,7 @@ def main() -> None:
         projects = list(merged.values())
     upstream_manifest.save({"format": 3, "minimum_source_date": since.isoformat(), "projects": projects}, manifest)
     if failed:
-        print(f"skipped {len(failed)} repositories: {', '.join(failed)}", flush=True)
+        print(f"not fetched ({len(failed)}): {', '.join(failed)}", flush=True)
         raise SystemExit(1)
 
 

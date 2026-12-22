@@ -757,6 +757,8 @@ def main():
         return chosen is None or cid in chosen
 
     global SANDBOX
+    # Case id -> the upstream repositories it reads that are not there; it fails and nothing of it runs.
+    unfetched = {}
     if "upstream" in a.sets:
         mark_upstream_standalone(UPSTREAM)
         try:
@@ -771,21 +773,16 @@ def main():
             SANDBOX = {"reads": usb.jaic_reads(a.jaic, Path(os.environ["JAIC_STDLIB"]), UPSTREAM) + [Path(tempfile.gettempdir())]}
         for c in upstream_manifest.cases(UPSTREAM_CASES):
             UPSTREAM_IDS.add(c["id"])
-        # Name every missing repository up front rather than failing partway through the run.
-        missing = sorted({
-            name
-            for c in upstream_manifest.cases(UPSTREAM_CASES)
-            if a.filter in c["id"] and wanted(c["id"])
-            for name in case_repositories(c)
-            if not (UPSTREAM / name).is_dir()
-        })
-        if missing:
-            sys.exit(f"jaic_sweep: {UPSTREAM} lacks {len(missing)} repositories (run tools/fetch_upstreams.py): {', '.join(missing)}")
+        for c in upstream_manifest.cases(UPSTREAM_CASES):
+            missing = sorted(n for n in case_repositories(c) if not (UPSTREAM / n).is_dir())
+            if missing:
+                unfetched[c["id"]] = missing
     # Upstream cases may name setup commands (building a C library the program loads); they run
     # once, serially, in the case's directory before any case starts.
     if "upstream" in a.sets:
         for c in upstream_manifest.cases(UPSTREAM_CASES):
-            if a.filter in c["id"] and wanted(c["id"]) and not (select_upstream_cases.pending(c) and not SANDBOX):
+            runnable = c["id"] not in unfetched and not (select_upstream_cases.pending(c) and not SANDBOX)
+            if a.filter in c["id"] and wanted(c["id"]) and runnable:
                 if copy_before_setup(c):
                     if "copy" in c or (SANDBOX and needs_workdir(c, a.native)):
                         WORKDIRS[c["id"]] = make_workdir(c, a.native)
@@ -810,6 +807,7 @@ def main():
 
         if (
             c is not None
+            and cid not in unfetched
             and cid not in WORKDIRS
             and not (cid in DISABLED_REASONS and not a.include_disabled)
             and not (select_upstream_cases.pending(c) and not SANDBOX)
@@ -861,6 +859,9 @@ def main():
             )
             if reason:
                 return cid, None, "", reason, PLATFORM_UNAVAILABLE
+        if cid in unfetched:
+            names = ", ".join(unfetched[cid])
+            return cid, False, "", f"error: upstream repository {names} was not fetched (tools/fetch_upstreams.py)", 1
         # Source-check-only programs must never run (an uninitialized ring, say): they only build.
         windowed = mode == "run" and (
             metadata.get("source_check_only") is True

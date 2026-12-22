@@ -52,11 +52,18 @@ class Instructions(unittest.TestCase):
 
 
 class CorpusWorkloadsTest(unittest.TestCase):
-    def test_a_missing_project_fails_with_the_fetch_command(self):
-        with tempfile.TemporaryDirectory() as empty, mock.patch.object(gate, "CORPUS", Path(empty)):
-            with self.assertRaises(SystemExit) as raised:
-                gate.corpus_workloads(Path(empty), [{"path": "o--r/main.jai"}])
-        self.assertIn("gate.py --fetch", str(raised.exception))
+    def test_a_missing_project_fails_its_own_workload_with_the_fetch_command(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "corpus/o--here").mkdir(parents=True)
+            entries = [{"path": "o--gone/main.jai"}, {"path": "o--here/main.jai"}]
+            with mock.patch.object(gate, "CORPUS", root / "corpus"), \
+                 mock.patch.object(gate.Sandbox, "available", return_value=None):
+                gone, here = gate.corpus_workloads(root / "scratch", entries)
+            self.assertEqual((gone[0], here[0]), ("o--gone/check", "o--here/check"))
+            self.assertTrue(here[1].is_dir())
+            with self.assertRaisesRegex(gate.Failed, r"o--gone.*gate\.py --fetch"):
+                gate.measure(root / "jaic", root / "scratch", gone, False)
 
     def test_every_listed_project_is_fetched_once(self):
         entries = [{"path": "a--b/x.jai"}, {"path": "a--b/y/z.jai"}, {"path": "c--d--e/m.jai"}]

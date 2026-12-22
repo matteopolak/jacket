@@ -1,3 +1,6 @@
+import json
+import io
+import contextlib
 import os
 import sys
 import tempfile
@@ -179,6 +182,40 @@ class MissingEntryPointTests(unittest.TestCase):
                 (root / "repo/tests").mkdir(parents=True)
                 jaic_sweep.run_setup(case, "jaic")
                 self.assertEqual(run.call_args.kwargs["cwd"], root / "repo/tests")
+
+
+class UnfetchedRepositoryTests(unittest.TestCase):
+    """A repository that could not be fetched fails its own cases by name; the other cases still run."""
+
+    def test_its_cases_fail_and_the_others_run(self):
+        cases = [
+            {"id": "gone-case", "path": "o--gone/main.jai", "mode": "check", "setup": ["make"], "copy": ["o--gone"]},
+            {"id": "here-case", "path": "o--here/main.jai", "mode": "check"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "o--here").mkdir()
+            (root / "o--here/main.jai").write_text("", encoding="utf-8")
+            results = root / "results.json"
+            ran = []
+            argv = ["jaic_sweep.py", "--jaic", "jaic", "--allow-stale", "--no-sandbox", "--results", str(results), "upstream"]
+            with (
+                mock.patch.object(jaic_sweep, "UPSTREAM", root),
+                mock.patch.object(jaic_sweep.upstream_manifest, "cases", lambda *_: cases),
+                mock.patch.object(jaic_sweep, "use_native_libs"),
+                mock.patch.object(jaic_sweep, "run_limited", lambda command, *_, **__: ran.append(command) or ("", "", 0)),
+                mock.patch.object(jaic_sweep.sys, "argv", argv),
+                contextlib.redirect_stdout(io.StringIO()),
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit) as stopped,
+            ):
+                jaic_sweep.main()
+            rows = {row["id"]: row for row in json.loads(results.read_text(encoding="utf-8"))}
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertEqual(rows["gone-case"]["outcome"], "fail")
+        self.assertIn("o--gone was not fetched", rows["gone-case"]["detail"])
+        self.assertEqual(rows["here-case"]["outcome"], "pass")
+        self.assertEqual(len(ran), 1)
 
 
 class InterpreterOnlyTests(unittest.TestCase):

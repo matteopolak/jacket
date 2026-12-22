@@ -218,16 +218,16 @@ def corpus_repositories(entries) -> list[str]:
 
 def corpus_workloads(scratch: Path, entries):
     """`entries`, each in a copy of its project under `scratch` with links resolved, since a check may write
-    next to its sources and the sandbox allows writes only there. Named after the project folder."""
-    missing = sorted({e["path"].split("/")[0] for e in entries if not (CORPUS / e["path"].split("/")[0]).is_dir()})
-    if missing:
-        raise SystemExit(f"{len(missing)} upstream projects missing from {CORPUS} ({', '.join(missing[:5])}); run "
-                         "python3 tools/bench/gate.py --fetch")
+    next to its sources and the sandbox allows writes only there. Named after the project folder.
+    A project that was not fetched has no directory, and `measure` fails its workload alone."""
     if reason := Sandbox.available():
         raise SystemExit(f"the upstream projects run only in the sandbox, which is unavailable: {reason}")
     out = []
     for entry in entries:
         project, _, inside = entry["path"].partition("/")
+        if not (CORPUS / project).is_dir():
+            out.append((f"{project}/check", None, inside, [], True))
+            continue
         copy = scratch / "corpus" / project / "tree"
         if not copy.exists():
             copy_tree(CORPUS / project, copy)
@@ -293,7 +293,9 @@ class Failed(Exception):
 
 
 def measure(jaic: Path, scratch: Path, workload, instructions: bool):
-    _, directory, entry, args, sandboxed = workload
+    name, directory, entry, args, sandboxed = workload
+    if directory is None:
+        raise Failed(f"{name.removesuffix('/check')} is not in {CORPUS}; run python3 tools/bench/gate.py --fetch")
     command = [str(jaic), entry, *args, *FLAGS]
     env = stdlib_env()
     wrap = list

@@ -37,11 +37,14 @@ jobs:
       - uses: ./.github/actions/setup-llvm
       - name: Build the release compiler
         run: cargo build --locked --release -p jaic-cli -p jai-language-server -p jailint
-      - name: Fetch the upstream corpus and its native libraries
-        run: |
-          python3 tools/fetch_upstreams.py
-          python3 tools/native_libs/build_native_libs.py
+      - name: Fetch the upstream corpus
+        id: fetch
+        run: python3 tools/fetch_upstreams.py
+      - name: Build the native libraries
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
+        run: python3 tools/native_libs/build_native_libs.py
       - name: Run the benchmark
+        if: ${{ !cancelled() && steps.fetch.outcome != 'skipped' }}
         env:
           COMMAND: ${{ inputs.command }}
           REPEAT: ${{ inputs.repeat }}
