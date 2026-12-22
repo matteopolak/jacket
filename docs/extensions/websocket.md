@@ -114,6 +114,7 @@ Timeouts are in milliseconds: handshake and write 30000, read 0, close 5000. A n
 - A server can decline an unsupported or invalid offer while accepting the base protocol.
 - A client rejects invalid or unsolicited extension responses.
 - Window bits appear in the server response only when offered.
+- A server agrees to `server_no_context_takeover` but never asks for `client_no_context_takeover`: a client that offers it keeps its context unless it chooses to reset it.
 
 `Deflate.deflate` and `Deflate.inflate` with `.MESSAGE` operate on a message with the RFC 7692 four-byte flush tail omitted.
 

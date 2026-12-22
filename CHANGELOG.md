@@ -168,6 +168,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `Extensions/File` atomic writes and overwriting `copy` keep symbolic links and replace their targets.
 - `Extensions/File` atomic writes keep the permissions of the file they replace.
 - `Extensions/UI` windows no longer stop drawing after resizing back to their previous size.
+- A WebSocket server no longer makes clients drop their compression context after every message.
 - The `SDL`, `lz4`, `stb_vorbis`, `pl_mpeg`, `meshoptimizer` and `MojoShader` bindings compile for 32-bit Linux and WebAssembly.
 - On Windows, moving the pointer over a window no longer fails with a cast overflow (#113, @max3a3).
 - In the browser, `load_asset` follows redirects and sends cookies, so it works behind Codespaces port forwarding (#112, @max3a3).

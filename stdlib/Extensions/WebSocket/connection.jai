@@ -161,6 +161,10 @@ upgrade_request :: (request: *Http.Request, plain: Ws_Handler, typed: Data_Handl
         candidate, error := ws_negotiate(joined_header(request.headers, "Sec-WebSocket-Extensions"));
         // Declining an invalid/unsupported extension offer leaves the base protocol usable.
         if error.kind == .NONE compression = candidate;
+
+        // The client's `client_no_context_takeover` only says it can reset its context for each
+        // message (RFC 7692 7.1.1.2): agreeing would make it do so, for no gain to this server.
+        compression.client_no_context_takeover = false;
     }
 
     state := New(Upgrade_State,, temp);
