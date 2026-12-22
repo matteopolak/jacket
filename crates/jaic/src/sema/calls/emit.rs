@@ -277,8 +277,8 @@ impl Compiler {
         // Out-pointers for memory-class results, before any variadic argument.
         let mut outs = Vec::new();
 
-        for &rt in &sig.returns {
-            if self.is_memory_type(rt) {
+        for (&rt, in_memory) in sig.returns.iter().zip(self.results_in_memory(&sig.returns)) {
+            if in_memory {
                 let size = self.size_of(rt, span)?;
                 let align = self.align_of(rt, span)?;
                 let out = f.b.alloca(size, align);
@@ -335,7 +335,12 @@ impl Compiler {
 
         for (i, &rt) in returns.iter().enumerate() {
             let v = match outs[i] {
-                Some(out) => out,
+                // An aggregate's value is its address; a scalar past the result registers is
+                // read back from where the callee wrote it.
+                Some(out) => match self.ir_ty(rt) {
+                    Some(t) => f.b.load(t, out),
+                    None => out,
+                },
                 // A `void` result has no register; its value is an empty slot.
                 None if rt == TypeId::VOID => f.b.alloca(1, 1),
                 None => regs.next().unwrap(),
@@ -783,8 +788,8 @@ impl Compiler {
 
         let mut outs = Vec::new();
 
-        for &rt in &pt.returns {
-            if self.is_memory_type(rt) {
+        for (&rt, in_memory) in pt.returns.iter().zip(self.results_in_memory(&pt.returns)) {
+            if in_memory {
                 let size = self.size_of(rt, span)?;
                 let align = self.align_of(rt, span)?;
                 let out = f.b.alloca(size, align);

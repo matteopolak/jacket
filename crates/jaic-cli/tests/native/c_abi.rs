@@ -281,6 +281,65 @@ fn c_call_procedures_stored_in_memory() {
     direct_runs(&dir, &[("stored", expected)]);
 }
 
+/// A library and a program built by different backends call each other's Jai-convention
+/// procedures: scalars, aggregates, several results, the context, and the library's threads.
+#[test]
+fn jai_procedures_cross_a_library_boundary() {
+    let fixture = repo_root().join("tests/compiler/native/jai-callbacks");
+    let dir = TempDir::new("native-jai-callbacks");
+
+    for name in ["shared.jai", "plugin.jai", "host.jai"] {
+        std::fs::copy(fixture.join(name), dir.join(name)).unwrap();
+    }
+
+    let lib = if cfg!(target_os = "macos") {
+        "libplugin.dylib"
+    } else if cfg!(windows) {
+        "libplugin.dll"
+    } else {
+        "libplugin.so"
+    };
+    let succeeded = |args: &[&str]| {
+        let output = jaic!().args(args).current_dir(&dir).output().unwrap();
+
+        assert!(
+            output.status.success(),
+            "{args:?}\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    let exe = exe_path(&dir, "host");
+    let mut expected = None;
+
+    for (library, program) in [("cranelift", "llvm"), ("llvm", "cranelift")] {
+        succeeded(&["-shared", "-backend", library, "plugin.jai", "-exe", lib]);
+        succeeded(&[
+            "host.jai",
+            "-backend",
+            program,
+            "-exe",
+            exe.to_str().unwrap(),
+        ]);
+        let output = Command::new(&exe).current_dir(&dir).output().unwrap();
+        let output = String::from_utf8(output.stdout).unwrap();
+        let expected = expected.get_or_insert_with(|| output.clone());
+
+        assert_eq!(&output, expected, "{library} library, {program} program");
+
+        // Each part calls every procedure of a table, so all of them print the same results.
+        for part in [
+            "the library calls the program\n",
+            "the program calls the library\n",
+            "a thread of the library calls the program\n",
+            "three floats 11 12 13\n",
+            "context tag 41\n",
+            "notified 99\necho true 4 1\n",
+        ] {
+            assert!(output.contains(part), "{part:?} not in\n{output}");
+        }
+    }
+}
+
 /// A `#c_call` procedure that a thread C started calls may block on Jai threads under `jaic -interp`
 /// (a mutex, a condition variable, a join, a sleep), callbacks nest in C calls on every kind of
 /// thread, and a Jai thread keeps running while another one waits in a long C call; the output

@@ -488,8 +488,10 @@ impl Compiler {
 
         f.return_types.clone_from(&sig.returns);
 
+        let in_memory = self.results_in_memory(&sig.returns);
+
         for (i, &rt) in sig.returns.iter().enumerate() {
-            if self.is_memory_type(rt) {
+            if in_memory[i] {
                 // The caller's result slot, never null.
                 f.b.func.trusted.push(f.b.param(next));
                 f.return_outs.push(Some(f.b.param(next)));
@@ -500,7 +502,11 @@ impl Compiler {
 
             // Named results get a slot initialized to their default.
             if let Some(name) = sig.return_names[i] {
-                let addr = if let Some(out) = f.return_outs[i] {
+                // A scalar returned through memory keeps a local of its own, like one returned
+                // in a register: a `defer` that assigns it does not change what was returned.
+                let addr = if let Some(out) = f.return_outs[i]
+                    && self.is_memory_type(rt)
+                {
                     out
                 } else {
                     let size = self.size_of(rt, span)?;
@@ -714,8 +720,14 @@ impl Compiler {
                     );
                 }
 
-                if f.return_outs[i].is_none() {
-                    values.push(v);
+                match f.return_outs[i] {
+                    None => values.push(v),
+                    // An aggregate's named storage is the caller's memory already.
+                    Some(out) => {
+                        if let Some(t) = self.ir_ty(rt) {
+                            f.b.store(t, out, v);
+                        }
+                    }
                 }
             }
 

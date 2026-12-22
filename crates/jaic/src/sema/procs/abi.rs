@@ -2,6 +2,7 @@
 use crate::diagnostics::Code;
 use crate::ir::{Conv, Sig, Ty};
 use crate::sema::{Compiler, Result, Span, TypeId, err, ir};
+use crate::target::{TargetCpu, TargetOs};
 use crate::types::{ArrayKind, TypeKind};
 
 impl Compiler {
@@ -49,14 +50,13 @@ impl Compiler {
         }
 
         let returns = self.ir_returns(&p.returns);
+        let in_memory = self.results_in_memory(&p.returns);
 
         for (i, &t) in p.returns.iter().enumerate() {
-            // A `void` result takes no register or slot; a memory-class one is written through
-            // an out-pointer parameter.
-            if t != TypeId::VOID && self.ir_ty(t).is_none() {
+            if in_memory[i] {
                 params.push(Ty::Ptr);
 
-                if p.c_call && i == 0 {
+                if p.c_call && i == 0 && self.is_memory_type(t) {
                     c_abi.ret = Some(self.agg_layout(t, span)?);
                     // MSVC returns a member function's struct through a pointer after `this`,
                     // whatever its size.
@@ -112,13 +112,52 @@ impl Compiler {
         }
     }
 
-    /// The register classes of the results `returns` of a procedure: a `void` result takes no
-    /// register, and a memory-class one is written through an out-pointer instead.
+    /// The register classes of the results `returns` of a procedure: those not in
+    /// [`Self::results_in_memory`], less any `void` one, which takes no register.
     pub fn ir_returns(&self, returns: &[TypeId]) -> Vec<Ty> {
         returns
             .iter()
-            .filter(|&&t| t != TypeId::VOID)
-            .filter_map(|&t| self.ir_ty(t))
+            .zip(self.results_in_memory(returns))
+            .filter(|&(_, in_memory)| !in_memory)
+            .filter_map(|(&t, _)| self.ir_ty(t))
+            .collect()
+    }
+
+    /// Which of the results `returns` are written through an out-pointer parameter: every
+    /// aggregate, and every scalar past the result registers that all native backends agree on.
+    ///
+    /// Past those, LLVM, Cranelift and the direct backend each place results differently, so
+    /// code from one could not call a procedure from another (a hot-loaded library, a thunk of
+    /// the interpreter). All of them return two integers or pointers and two floats in the same
+    /// registers; on Microsoft x64, Cranelift has one float register.
+    pub fn results_in_memory(&self, returns: &[TypeId]) -> Vec<bool> {
+        let windows_x64 =
+            self.options.os() == TargetOs::Windows && self.options.cpu() == TargetCpu::X64;
+        let (mut integers, mut floats) = (
+            2,
+            if windows_x64 {
+                1
+            } else {
+                2
+            },
+        );
+
+        returns
+            .iter()
+            .map(|&t| {
+                let left = match self.ir_ty(t) {
+                    Some(Ty::F32 | Ty::F64) => &mut floats,
+                    Some(_) => &mut integers,
+                    None => return t != TypeId::VOID,
+                };
+
+                if *left == 0 {
+                    return true;
+                }
+
+                *left -= 1;
+                false
+            })
             .collect()
     }
 

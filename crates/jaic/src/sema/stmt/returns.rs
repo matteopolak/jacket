@@ -291,7 +291,11 @@ impl Compiler {
             };
 
             returned.push((
-                f.return_outs[i].unwrap_or(v),
+                if self.is_memory_type(ty) {
+                    f.return_outs[i].unwrap_or(v)
+                } else {
+                    v
+                },
                 i,
                 ty,
                 values.get(i).map_or_else(
@@ -306,9 +310,11 @@ impl Compiler {
             }
 
             match f.return_outs[i] {
-                Some(out) => self.store_value(f, ty, out, v, span)?,
-                None if f.defers.is_empty() => scalars.push((v, None)),
-                None => {
+                Some(out) if self.is_memory_type(ty) => {
+                    self.store_value(f, ty, out, v, span)?;
+                }
+                out if f.defers.is_empty() => scalars.push((v, None, out)),
+                out => {
                     // Keep the value safe from defers that modify locals.
                     let t = self.ir_ty(ty).unwrap();
                     let slot = f.b.alloca(
@@ -317,7 +323,7 @@ impl Compiler {
                     );
 
                     f.b.store(t, slot, v);
-                    scalars.push((v, Some((t, slot))));
+                    scalars.push((v, Some((t, slot)), out));
                 }
             }
         }
@@ -343,11 +349,20 @@ impl Compiler {
 
         let mut rets = Vec::new();
 
-        for (v, saved) in scalars {
-            rets.push(match saved {
+        for (v, saved, out) in scalars {
+            let v = match saved {
                 Some((t, slot)) => f.b.load(t, slot),
                 None => v,
-            });
+            };
+
+            match out {
+                None => rets.push(v),
+                Some(out) => {
+                    let t = f.b.val_ty(v);
+
+                    f.b.store(t, out, v);
+                }
+            }
         }
 
         f.b.ret(rets);
