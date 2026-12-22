@@ -12,7 +12,7 @@ Vel :: struct {
     x, y: float;
 }
 
-Health :: struct @Replicated {
+Hit_Points :: struct @Replicated {
     hp: float = 100;
 }
 
@@ -25,13 +25,13 @@ ecs_spawn_add_remove :: (t: *Test) {
     a := spawn_with(*world, Pos.{ 1, 2 });
     b := spawn(*world);
 
-    add(*world, b, Health.{});
-    assert(get(*world, b, Health).hp == 100);
+    add(*world, b, Hit_Points.{});
+    assert(get(*world, b, Hit_Points).hp == 100);
     add(*world, a, Vel.{ 3, 4 });
     assert(get(*world, a, Pos).x == 1 && get(*world, a, Vel).y == 4);
     remove_component(*world, a, Pos);
     assert(!has(*world, a, Pos) && has(*world, a, Vel));
-    assert((component_info(Health).flags & .REPLICATED) != 0);
+    assert((component_info(Hit_Points).flags & .REPLICATED) != 0);
     add(*world, a, Frozen.{});
     assert(has(*world, a, Frozen));
     despawn(*world, a);
