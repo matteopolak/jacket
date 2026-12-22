@@ -225,9 +225,7 @@ impl Compiler {
 
                     self.ct.interp.public_bindings.push(binding);
 
-                    if operation.sees_whole_records() {
-                        self.note_all_records_read();
-                    }
+                    self.note_operation_used(operation);
 
                     if matches!(
                         operation,

@@ -657,6 +657,14 @@ fn reads_of_code_records_belong_to_the_map_that_read_them() {
     host.share_typechecked_use(usage.clone());
     workspace.share_typechecked_use(usage);
     host.note_node_read("Code_Declaration", "name");
+    assert!(
+        !workspace
+            .node_reads_outside()
+            .wants("Code_Declaration", "name"),
+        "code that takes no messages reads none of their nodes"
+    );
+    host.note_messages_taken();
+    workspace.note_messages_taken();
     workspace.note_node_read("Code_Declaration", "expression");
     workspace.note_node_read("Code_Struct", "*");
 
@@ -690,6 +698,7 @@ fn types_are_kept_once_a_reader_of_the_message_may_look_at_one() {
         workspace.share_typechecked_use(usage);
         host.add("build.jai", "m: Message_Typechecked;".into());
         host.note_node_read("Code_Declaration", "name");
+        host.note_messages_taken();
         (host, workspace)
     };
     let (host, workspace) = maps();

@@ -663,6 +663,10 @@ const RECORDS_NAMED: u8 = 8;
 /// Code of the map reads the type of a node (`Code_Node.type`).
 const TYPES_READ: u8 = 16;
 
+/// Code of the map waits for the compiler's messages: without it, no code of the map holds a node
+/// of another workspace.
+const MESSAGES_TAKEN: u8 = 32;
+
 const MESSAGE_NAME: &[u8] = b"Message_Typechecked";
 const NODES_NAME: &[u8] = b"compiler_get_nodes";
 
@@ -823,7 +827,10 @@ impl SourceMap {
             .borrow()
             .iter()
             .filter(|table| !Arc::ptr_eq(table, &self.table))
-            .any(|table| table.bits.load(Relaxed) & TYPES_READ != 0);
+            .any(|table| {
+                table.bits.load(Relaxed) & (TYPES_READ | MESSAGES_TAKEN)
+                    == TYPES_READ | MESSAGES_TAKEN
+            });
 
         if read {
             self.table.types_read_outside.store(true, Relaxed);
@@ -870,6 +877,16 @@ impl SourceMap {
         }
     }
 
+    /// Checked compile-time code of this map waits for messages: what the map's code reads counts.
+    pub fn note_messages_taken(&self) {
+        self.table.bits.fetch_or(MESSAGES_TAKEN, Relaxed);
+    }
+
+    /// Whether code of this map waits for messages.
+    pub fn takes_messages(&self) -> bool {
+        self.table.bits.load(Relaxed) & MESSAGES_TAKEN != 0
+    }
+
     /// Whether code of this map can know the code records at all.
     pub fn names_code_records(&self) -> bool {
         self.table.bits.load(Relaxed) & RECORDS_NAMED != 0
@@ -881,13 +898,14 @@ impl SourceMap {
     }
 
     /// What the code of the build's other maps reads of code records: the sources the message of
-    /// this map's workspace goes to (see `typechecked_use_outside`).
+    /// this map's workspace goes to (see `typechecked_use_outside`). Code that takes no messages
+    /// has none of its nodes to read.
     pub fn node_reads_outside(&self) -> NodeReads {
         self.typechecked_use.register(&self.table);
         let mut all = ReadMap::default();
 
         for table in self.typechecked_use.tables.borrow().iter() {
-            if !Arc::ptr_eq(table, &self.table) {
+            if !Arc::ptr_eq(table, &self.table) && table.bits.load(Relaxed) & MESSAGES_TAKEN != 0 {
                 for (record, fields) in table.node_reads.borrow().iter() {
                     all.entry(record.clone())
                         .or_default()

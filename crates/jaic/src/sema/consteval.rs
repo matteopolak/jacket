@@ -333,6 +333,7 @@ impl Compiler {
             return Err(error);
         }
 
+        self.note_run_started(span);
         self.settle_record_reads();
 
         let key = self.span_key(&func.name, span);

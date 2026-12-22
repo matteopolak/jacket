@@ -271,7 +271,7 @@ impl Compiler {
             }
 
             // A descriptor that cannot be built yet is left out.
-            let _ = self.type_info_global(ty, span);
+            let _ = self.describe_type(ty, span);
         }
 
         self.ty.in_snapshot = false;

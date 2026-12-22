@@ -3,14 +3,16 @@
 //! A TYPECHECKED message leaves out the pointers and lists nothing can read
 //! (`Compiler::set_node_reads`), so every way to read one must be noted here. Naming a member
 //! notes that member. Code that can look at a record without naming its members (through raw
-//! memory, a type description, foreign code) or after the run that got it (a variable, the
-//! context, a run's result) counts as reading everything. Copying, comparing or keeping typed
-//! pointers needs no note: whoever follows one names a member.
+//! memory, a type description, foreign code) or after the run that got it (the context, a run's
+//! result, a variable that later code names: `kept`) counts as reading everything. Copying, comparing
+//! or keeping typed pointers needs no note: whoever follows one names a member. Only programs that
+//! wait for messages count (`SourceMap::note_messages_taken`).
 use jaic_syntax::source::{ALL_RECORDS, code_record};
 
 use super::Exporter;
 use super::state::ExportState;
 use crate::ast::walk::{Node, walk_node};
+use crate::build::public_api::Operation;
 use crate::fxhash::{HashMap, HashSet};
 use crate::sema::{Compiler, FileId, Span, Sym, TypeId, ast};
 use crate::types::{ArrayKind, LayoutState, StructId, TypeKind};
@@ -30,6 +32,16 @@ pub(super) struct ReadState {
     /// What waited for a struct that has been laid out since, to be asked again before the next
     /// run (`Compiler::settle_record_reads`).
     ready: HashSet<Waiting>,
+    /// The global variables that can keep a record from one run to the next.
+    kept: HashSet<Sym>,
+    /// The runs that have started.
+    started: HashSet<Span>,
+    /// What there was of `kept` and of source files when `Compiler::settle_kept_nodes` last looked.
+    looked_at: (usize, usize),
+    /// Checked code asks for the program's type table, which describes the records too.
+    type_table: bool,
+    /// Checked code has a description of a record, so it can have an untyped pointer to one.
+    described: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,6 +54,8 @@ enum Waiting {
         library: bool,
     },
     Reflected(TypeId),
+    /// A global variable of this type may be left to a later run.
+    Kept(Sym, TypeId),
 }
 
 /// What memory of a type reaches through its members, elements and pointers.
@@ -51,6 +65,10 @@ struct Reach {
     message: bool,
     /// The structs on the way that are not laid out: there may be more behind them.
     unknown: Vec<StructId>,
+    /// An `Any` on the way, which can hold a pointer to anything.
+    any: bool,
+    /// What the procedures on the way take and return.
+    signatures: Vec<TypeId>,
 }
 
 impl Compiler {
@@ -111,8 +129,10 @@ impl Compiler {
             == Some(s)
         {
             self.note_opened(ty);
-        } else if info.is_union || field.overlay {
-            // A member that shares storage with a record pointer reads its bytes.
+        } else if (info.is_union || field.overlay) && !self.is_library_struct(s) {
+            // A member that shares storage with a record pointer reads its bytes. In the
+            // compiler's own records a tag says which member is there (`Code_Literal.value_type`),
+            // and none is left out.
             for other in info.fields.clone().iter().filter(|other| other.ty != ty) {
                 self.note_converted(other.ty, ty, false);
             }
@@ -155,11 +175,120 @@ impl Compiler {
             self.note_record_read(record.as_str(), "*");
         }
 
+        if !reach.records.is_empty() {
+            self.meta.export.record_reads.described = true;
+            self.note_descriptions();
+        }
+
         if reach.unknown.is_empty() {
             self.meta.export.record_reads.reflected.insert(ty);
         } else {
             self.wait_for_layout(Waiting::Reflected(ty));
         }
+    }
+
+    /// Checked code calls a procedure of the `Compiler` module that the compiler provides.
+    pub(in crate::sema) fn note_operation_used(&mut self, operation: Operation) {
+        if operation.sees_whole_records() {
+            self.note_all_records_read();
+        }
+
+        match operation {
+            Operation::WaitForMessage => {
+                self.src.sources.note_messages_taken();
+                self.effects_taint();
+            }
+            Operation::TypeTable | Operation::RuntimeInfo => {
+                self.meta.export.record_reads.type_table = true;
+                self.effects_taint();
+                self.note_descriptions();
+            }
+            _ => {}
+        }
+    }
+
+    /// With the type table and an untyped pointer to one record, code can read any kind of record
+    /// as what it is. Either alone shows nothing.
+    fn note_descriptions(&mut self) {
+        let reads = &self.meta.export.record_reads;
+
+        if reads.type_table && reads.described {
+            self.note_all_records_read();
+        }
+    }
+
+    /// The program declares the global variable `name` of type `ty`.
+    pub(in crate::sema) fn note_global(&mut self, name: Sym, ty: TypeId, decl: &ast::Decl) {
+        let stays = decl.foreign().is_some()
+            || decl.flags().iter().any(|f| f.name.as_str() == "no_reset")
+            || self.is_library_file(decl.span.file);
+
+        if stays {
+            // Seen by foreign code, by the compiled program, or by code that is not the program's.
+            self.note_opened(ty);
+        } else if self.src.sources.names_code_records() {
+            self.note_kept(name, ty);
+        }
+    }
+
+    fn note_kept(&mut self, name: Sym, ty: TypeId) {
+        let mut seen = HashSet::default();
+        let mut next = vec![ty];
+        let mut unknown = Vec::new();
+
+        while let Some(ty) = next.pop() {
+            if !seen.insert(ty) {
+                continue;
+            }
+
+            let reach = self.record_reach(ty);
+
+            if reach.any || reach.message || !reach.records.is_empty() {
+                self.meta.export.record_reads.kept.insert(name);
+                return;
+            }
+
+            // A procedure can hand out what the run that stored it had.
+            next.extend(reach.signatures);
+            unknown.extend(reach.unknown);
+        }
+
+        if !unknown.is_empty() {
+            self.wait_for_structs(unknown, Waiting::Kept(name, ty));
+        }
+    }
+
+    pub(in crate::sema) fn note_run_started(&mut self, span: Span) {
+        if self.src.sources.names_code_records() {
+            self.meta.export.record_reads.started.insert(span);
+        }
+    }
+
+    /// The run about to take a message has everything it reaches checked. Whether the message can
+    /// leave something out although a variable may keep its nodes for another run.
+    pub(in crate::sema) fn settle_kept_nodes(&mut self) {
+        let reads = &self.meta.export.record_reads;
+        let now = (reads.kept.len(), self.src.sources.len());
+
+        if reads.kept.is_empty() || reads.looked_at == now || !self.src.sources.takes_messages() {
+            return;
+        }
+
+        let read = self.kept_nodes_are_read_later(&reads.kept, &reads.started);
+
+        self.meta.export.record_reads.looked_at = now;
+
+        if read {
+            self.note_all_records_read();
+        }
+    }
+
+    /// Whether `s` is declared by the standard library.
+    fn is_library_struct(&self, s: StructId) -> bool {
+        self.ty
+            .struct_asts
+            .get(&s)
+            .is_some_and(|source| self.is_library_file(source.lit.span.file))
     }
 
     /// Memory of type `ty` is handed to something that is not checked code reading members now:
@@ -345,6 +474,11 @@ impl Compiler {
                 TypeKind::Array {
                     elem, ..
                 } => next.push(elem),
+                TypeKind::Any => reach.any = true,
+                TypeKind::Proc(ref signature) => {
+                    reach.signatures.extend(&signature.params);
+                    reach.signatures.extend(&signature.returns);
+                }
                 TypeKind::Distinct(_) => next.push(self.ty.types.repr(ty)),
                 TypeKind::Struct(s) => {
                     reach.records.extend(self.code_record_name(s));
@@ -374,9 +508,15 @@ impl Compiler {
         | Waiting::Converted {
             from: ty, ..
         }
-        | Waiting::Reflected(ty)) = question;
+        | Waiting::Reflected(ty)
+        | Waiting::Kept(_, ty)) = question;
+        let missing = self.record_reach(ty).unknown;
 
-        for s in self.record_reach(ty).unknown {
+        self.wait_for_structs(missing, question);
+    }
+
+    fn wait_for_structs(&mut self, missing: Vec<StructId>, question: Waiting) {
+        for s in missing {
             self.meta
                 .export
                 .record_reads
@@ -410,6 +550,7 @@ impl Compiler {
                     library,
                 } => self.note_converted(from, to, library),
                 Waiting::Reflected(ty) => self.note_type_reflected(ty),
+                Waiting::Kept(name, ty) => self.note_kept(name, ty),
             }
         }
     }

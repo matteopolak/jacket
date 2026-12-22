@@ -487,19 +487,218 @@ look :: (message: *Message_Typechecked) {
     }
 }
 
-/// Blocks the front end allocated for `source`, from `-timings_raw`.
-fn allocations(name: &str, source: &str) -> u64 {
-    let build = Build::new(name, source);
+/// The number after `label` in what `-timings_raw` prints for `build`.
+#[track_caller]
+fn measured(build: &Build, label: &str) -> u64 {
     let output = command(&build.dir).arg("-timings_raw").output().unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert!(output.status.success(), "{stderr}");
     stderr
         .lines()
-        .find_map(|line| line.strip_prefix("jaic-alloc: front end "))
+        .find_map(|line| line.strip_prefix(label))
         .and_then(|rest| rest.split_whitespace().next())
         .and_then(|blocks| blocks.parse().ok())
-        .unwrap_or_else(|| panic!("no jaic-alloc line in {stderr}"))
+        .unwrap_or_else(|| panic!("no {label:?} in {stderr}"))
+}
+
+/// Blocks the front end allocated for `source`.
+fn allocations(name: &str, source: &str) -> u64 {
+    measured(&Build::new(name, source), "jaic-alloc: front end ")
+}
+
+/// Records built for the messages of `source`.
+#[track_caller]
+fn records(name: &str, source: &str) -> u64 {
+    measured(&Build::new(name, source), "jaic-stat: message-records ")
+}
+
+/// A build program that does `read` with each literal that is the value of a declaration.
+fn reads_literals(read: &str) -> String {
+    format!(
+        r#"
+total: int;
+look :: (message: *Message_Typechecked) {{
+    for message.declarations if it.expression.expression && it.expression.expression.kind == .LITERAL {{
+        literal := cast(*Code_Literal) it.expression.expression;
+        {read}
+    }}
+}}
+#run {{ intercept(look); print("%\n", total); }}
+"#
+    )
+}
+
+#[test]
+fn the_value_of_a_literal_costs_no_other_node() {
+    let kind = reads_literals("total += literal.l0;");
+    let value = reads_literals(
+        "if literal.value_type == .NUMBER total += literal._s64; if literal.value_type == .STRING total += literal._string.count;",
+    );
+    let built = records("reads-literal-kind", &kind);
+
+    sees_everything("reads-literal", &value);
+    assert_eq!(records("reads-literal-value", &value), built);
+    assert!(built * 2 < records("reads-literal-whole", &format!("{WHOLE}{kind}")));
+}
+
+#[test]
+fn a_struct_generated_from_the_type_table_costs_no_node() {
+    let plain = reads_literals("if literal.value_type == .NUMBER total += literal._s64;");
+    // The run in the `#insert` has a type table, whether the program asks for it or not.
+    let generated = r#"
+Known :: struct { id: int; }
+Generated :: struct {
+    #insert -> string {
+        info := cast(*Type_Info) Known;
+        return tprint("size: [%] u8;", info.runtime_size);
+    }
+}
+#run { g: Generated; print("%\n", g.size.count); }
+"#;
+    let table = r#"
+#run { found := 0; for get_type_table() if it.type == .STRUCT found += 1; print("%\n", found > 0); }
+"#;
+    let built = records("reads-table-none", &plain);
+
+    for (name, extra) in [("insert", generated), ("table", table)] {
+        let source = format!("{extra}{plain}");
+
+        sees_everything(&format!("reads-table-{name}"), &source);
+        assert_eq!(
+            records(&format!("reads-table-{name}-cost"), &source),
+            built,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn what_the_built_program_reflects_on_costs_no_node() {
+    let reads = reads_literals("total += literal.l0;");
+    let build = |name: &str, source: &str| {
+        let build = Build::new(name, source);
+        let own = r#"
+#import "Compiler";
+Node_Holder :: struct { node: *Code_Node; }
+holder: Node_Holder;
+Rows :: struct { #insert -> string { return tprint("rows: [%] u8;", (cast(*Type_Info) Code_Struct).runtime_size); } }
+#run { found := 0; for get_type_table() if it.type == .STRUCT found += 1; assert(found > 0); }
+"#;
+
+        std::fs::write(build.dir.join("program.jai"), format!("{PROGRAM}{own}")).unwrap();
+        measured(&build, "jaic-stat: message-records ")
+    };
+    let read = build("reads-built", &reads);
+    let whole = build("reads-built-whole", &format!("{WHOLE}{reads}"));
+
+    assert!(read * 2 < whole, "read {read}, everything {whole}");
+}
+
+/// A build program that keeps a declaration in a global and reads it after its messages.
+fn keeps_a_node(find: &str) -> String {
+    format!(
+        r#"
+kept: *Code_Node;
+look :: (message: *Message_Typechecked) {{
+    for message.declarations if it.expression.name == "count" {find}
+}}
+report :: () {{ at := make_location(kept); print("%\n", at.line_number); }}
+"#
+    )
+}
+
+#[test]
+fn a_node_kept_for_the_same_run_costs_no_other_node() {
+    let kept = keeps_a_node("kept = it.expression;");
+    let same_run = format!("{kept}#run {{ intercept(look); report(); }}\n");
+    // `later` is only declared by the program: nothing starts it.
+    let unused = format!("{same_run}later :: (n: int) -> int {{ return n; }}\n#run later(1);\n");
+    // An `#if` whose condition is known loads nothing more.
+    let decided = format!("{same_run}#if OS == .NONE {{ #load \"nothing.jai\"; }}\n");
+    let direct = format!(
+        "{}#run intercept(look);\n",
+        keeps_a_node("{ at := make_location(it.expression); print(\"%\\n\", at.line_number); }")
+    );
+    let built = records("reads-kept-direct", &direct);
+
+    assert_eq!(sees_everything("reads-kept-same", &same_run), "7\n");
+    assert_eq!(records("reads-kept-same-cost", &same_run), built);
+    assert_eq!(records("reads-kept-unused", &unused), built);
+    assert_eq!(records("reads-kept-decided", &decided), built);
+    assert!(built * 2 < records("reads-kept-whole", &format!("{WHOLE}{direct}")));
+}
+
+#[test]
+fn a_kept_node_is_whole_for_code_that_runs_later() {
+    // A run through a procedure that is checked already, an `#insert` in a body, code the program
+    // makes as text, and an untyped variable.
+    let base = keeps_a_node("kept = it.expression;");
+    let reads = "deep :: () -> int { d := cast(*Code_Declaration) kept; return d.notes.count * 10 + d.expression.l0; }\n";
+
+    for (name, rest) in [
+        (
+            "procedure",
+            "through :: () { print(\"%\\n\", deep()); }\n#run { intercept(look); if !kept through(); }\n#run through();\n",
+        ),
+        (
+            "insert",
+            "#run intercept(look);\nlate :: () { #insert -> string { print(\"%\\n\", deep()); return \"\"; } }\n#run late();\n",
+        ),
+        (
+            "text",
+            "#run intercept(look);\n#run { #insert \"print(\\\"%\\\\n\\\", deep());\"; }\n",
+        ),
+        (
+            "string",
+            "#run intercept(look);\nname :: () -> string { return \"deep\"; }\n#run { print(\"%\\n\", #insert -> string { return tprint(\"%()\", name()); }); }\n",
+        ),
+        (
+            "initializer",
+            "#run intercept(look);\nSeen :: struct { node: *Code_Node; notes: int; }\nother: Seen = #run pick();\npick :: () -> Seen { return .{ null, deep() }; }\n#run print(\"%\\n\", other.notes);\n",
+        ),
+        (
+            "constant",
+            "#run intercept(look);\nSEEN :: #run deep();\n#run print(\"%\\n\", SEEN);\n",
+        ),
+    ] {
+        let seen = sees_everything(
+            &format!("reads-later-{name}"),
+            &format!("{base}{reads}{rest}"),
+        );
+
+        assert_eq!(seen, "17\n", "{name}");
+    }
+
+    for (name, declare, keep, find) in [
+        (
+            "any",
+            "slot: Any;",
+            "slot = it.expression.*;",
+            "cast(*Code_Declaration) slot.value_pointer",
+        ),
+        (
+            "void",
+            "slot: *void;",
+            "slot = it.expression;",
+            "cast(*Code_Declaration) slot",
+        ),
+        (
+            "procedure-value",
+            "slot: () -> *Code_Declaration; held: *Code_Declaration;",
+            "{ held = it.expression; slot = () -> *Code_Declaration { return held; }; }",
+            "slot()",
+        ),
+    ] {
+        let seen = sees_everything(
+            &format!("reads-slot-{name}"),
+            &format!(
+                "\n{declare}\nlook :: (message: *Message_Typechecked) {{ for message.declarations if it.expression.name == \"count\" {keep} }}\n#run intercept(look);\n#run {{ d := {find}; print(\"% %\\n\", d.notes.count, d.expression.l0); }}\n"
+            ),
+        );
+
+        assert_eq!(seen, "1 7\n", "{name}");
+    }
 }
 
 #[test]

@@ -83,14 +83,10 @@ impl Operation {
         )
     }
 
-    /// Whether the operation reads the records it is given beyond the members the program names,
-    /// or gives the program the descriptions of types it does not name: a tree handed back is
-    /// spelled from every member, and a type table describes the records too.
+    /// Whether the operation reads the records it is given beyond the members the program names:
+    /// a tree handed back is spelled from every member.
     pub(crate) fn sees_whole_records(self) -> bool {
-        matches!(
-            self,
-            Self::GetCode | Self::ModifyProcedure | Self::TypeTable | Self::RuntimeInfo
-        )
+        matches!(self, Self::GetCode | Self::ModifyProcedure)
     }
 
     /// Whether the operation reads or changes state that belongs to the program being built

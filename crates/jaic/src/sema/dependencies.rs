@@ -252,6 +252,7 @@ impl Compiler {
                 }
 
                 self.settle_record_reads();
+                self.settle_kept_nodes();
 
                 return Ok(true);
             }
