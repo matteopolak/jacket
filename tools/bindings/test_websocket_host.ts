@@ -13,11 +13,8 @@ import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { createEngine } from '../../crates/jai-wasm/js/engine.mjs';
 import { createWebSocketHost } from '../../crates/jai-wasm/js/websocket_host.mjs';
-
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 type Call = (args: bigint[], memory: { buffer: ArrayBuffer }) => number | bigint | undefined;
 type Functions = Record<string, Call>;
@@ -279,27 +276,11 @@ const skip = !bundle
     ? 'no JSPI (node --experimental-wasm-jspi)'
     : false;
 
-/**
- * The program, with Extensions/WebSocket imported from the working tree as a workspace directory:
- * the bundle's compiled-in stdlib wins over a workspace file of the same name, and may predate the
- * browser client. Its own imports (Basic, Deflate) come from the bundle's stdlib.
- */
-async function workspace(program: string) {
-  const files: Record<string, string> = { 'main.jai': program };
-  for (const name of ['module.jai', 'handshake.jai', 'wasm.jai']) {
-    files[`WebSocket_src/${name}`] = await readFile(
-      path.join(ROOT, 'stdlib/Extensions/WebSocket', name),
-      'utf8',
-    );
-  }
-  return files;
-}
-
 // The program waits for the page with `jai_test_yield` (a promise: the engine suspends it, so the
 // page's socket events run); a real program waits in its frame loop.
 const PROGRAM = String.raw`
 #import "Basic";
-#import,dir "WebSocket_src";
+#import "Extensions/WebSocket";
 
 jai_test_yield :: () #foreign;
 
@@ -412,7 +393,7 @@ test('a program talks to a real echo server through the engine', { skip }, async
       '__DEAD__',
       String(dead),
     );
-    const result = await engine.playAsync(await workspace(program), 'main.jai', {
+    const result = await engine.playAsync({ 'main.jai': program }, 'main.jai', {
       budget: 2_000_000_000,
     });
     assert.equal(result.exitCode, 0, result.stderr + JSON.stringify(result.diagnostics ?? []));
@@ -449,7 +430,7 @@ test('a page without the WebSocket host makes connecting fail cleanly', { skip }
   const engine = await createEngine(bytes, {});
   const program = `
 #import "Basic";
-#import,dir "WebSocket_src";
+#import "Extensions/WebSocket";
 
 main :: () {
     print("available %\\n", ws_client_available());
@@ -459,7 +440,7 @@ main :: () {
     free(*client);
 }
 `;
-  const result = await engine.playAsync(await workspace(program), 'main.jai', {
+  const result = await engine.playAsync({ 'main.jai': program }, 'main.jai', {
     budget: 100_000_000,
   });
   assert.equal(result.exitCode, 0, result.stderr + JSON.stringify(result.diagnostics ?? []));
