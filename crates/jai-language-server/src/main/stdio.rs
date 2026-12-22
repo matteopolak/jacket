@@ -205,6 +205,8 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
     // The last step of background work left a compile on a worker: no step that compiles is
     // tried again until something arrives (input, or a compile done).
     let mut blocked = false;
+    // The step input last stopped, with the revision it was for.
+    let mut stopped: Option<(Step, u64)> = None;
 
     loop {
         // A compile (or the eviction it caused) freed many small blocks: hand their pages
@@ -285,6 +287,12 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                             Event::Input(Ok(Input::end()))
                         }
                         Err(std::sync::mpsc::TryRecvError::Empty) => {
+                            // A step stopped once does not give way again: requests that keep
+                            // coming faster than it takes would stop it every time, and it
+                            // would never end. A new edit's step gives way as before.
+                            let own = (stopped == Some((step, revision))).then(Default::default);
+
+                            jaic::interrupt::install(own);
                             let started = std::time::Instant::now();
                             let out = match step {
                                 Step::Publish => session.timed(
@@ -295,6 +303,10 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                                     .timed("lints", JsonSession::flush_lints_unless_interrupted)?,
                                 Step::Rank => session.timed("rank", JsonSession::warm_pending)?,
                             };
+
+                            stopped = (out.is_empty() && jaic::interrupt::requested())
+                                .then_some((step, revision));
+                            jaic::interrupt::install(None);
 
                             // A stopped check says nothing about how long one takes.
                             if !out.is_empty() {

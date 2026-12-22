@@ -222,6 +222,39 @@ fn fields_reached_through_using_are_offered() {
     assert!(!has(&labels, "name"), "{labels:?}");
 }
 
+/// Requests stop the check under way so they are answered at once. A check stopped that way
+/// must still finish while they keep coming, faster than it takes.
+#[test]
+fn diagnostics_arrive_while_requests_keep_coming() {
+    let (mut editor, uri) = Editor::open("tour/navigation.jai", NAVIGATION);
+    let line = line_of(NAVIGATION, "puppy :=");
+
+    editor.type_at(&uri, 2, line, 0, "    broken := no_such_name;\n");
+
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let mut published = false;
+
+    while !published && Instant::now() < deadline {
+        editor.next += 1;
+        let id = editor.next;
+
+        editor.server.send(
+            json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/completion",
+            "params": {"textDocument": {"uri": uri}, "position": {"line": line, "character": 4},
+            "context": {"triggerKind": 1}}}),
+        );
+        editor.server.until(30, |m| {
+            published |= m["method"] == "textDocument/publishDiagnostics"
+                && m["params"]["diagnostics"]
+                    .to_string()
+                    .contains("no_such_name");
+            m["id"].as_i64() == Some(id)
+        });
+    }
+
+    assert!(published, "the edit's error was never published");
+}
+
 #[test]
 fn a_call_offers_the_parameters_not_given() {
     let (mut editor, uri) = Editor::open("scratch/scratch.jai", SCRATCH);

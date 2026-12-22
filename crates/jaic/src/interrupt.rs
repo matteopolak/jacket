@@ -85,6 +85,11 @@ pub fn request(stop: bool) {
     with(|s| s.request(stop));
 }
 
+/// Whether a stop is asked of this thread's checks, armed or not.
+pub fn requested() -> bool {
+    with(Stop::requested)
+}
+
 /// Whether the armed check has been asked to stop; once true it stays true until [`disarm`], so
 /// the first caller to notice and every one after it agree.
 #[inline]
