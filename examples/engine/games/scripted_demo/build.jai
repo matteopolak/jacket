@@ -3,7 +3,7 @@
 #import "Compiler";
 #import,dir "../../modules/Script_Build";
 
-#run {
+#run,host {
     set_build_options_dc(.{ do_output = false });
     if !build_with_scripts(.{ root = "main.jai", output = "scripted_demo" }) exit(1);
 }

@@ -48,7 +48,7 @@ Render_Settings :: struct {
     gi_hysteresis: float = 0.95; @range(0,0.999)
 
     occlusion_culling := true;
-    reuse_frames := true; // a frame into the same target that would match the last one is not drawn again
+    reuse_frames := true; // a frame, or shadow maps, that would match the last ones are not drawn again
     fxaa := true;
     exposure: float = 0.8; @range(0.05,16)
     ambient: float = 0.7; @range(0,4)
@@ -266,12 +266,20 @@ Renderer :: struct {
     particles: Particle_Render;
     frame_memory: *Engine_Memory; // the game's, during `render_view`
 
-    // Frame reuse: what the last frame drew into, the hash of what it wrote, and how many frames
-    // in a row wrote the same. Global illumination settles after enough of those.
+    // Frame reuse: what the last frame drew into and the hash of what it wrote.
     last_target: WGPUTexture;
     last_key: u64;
-    still_frames: s64;
+
+    // Shadow map reuse: the hash of what this frame's maps depend on, and of the maps as drawn.
+    shadow_key: u64;
+    shadows_drawn_key: u64;
+
+    // Global illumination has traced its probes enough for what they see now, and stopped.
     gi_settled: bool;
+
+    // Whether global illumination probes are traced. An app being interacted with turns it off, so that on a
+    // slow GPU input does not queue behind them; a still scene is then not drawn again.
+    refine := true;
 }
 
 // The frame's constants, as WGSL's `Frame`.
@@ -463,11 +471,17 @@ main_camera :: (game: *Game) -> Entity {
     return best;
 }
 
+// What the game shows: the view of its main camera, or a fixed one when the world has no camera.
+game_view :: (game: *Game) -> Render_View {
+    camera := main_camera(game);
+    if camera == NO_ENTITY return .{ position = .{ 0, 2, 8 } };
+
+    return camera_view(game, camera);
+}
+
 // Draws the game's world, seen from its main camera, into `target`.
 render :: (r: *Renderer, game: *Game, target: Gpu_Texture) {
-    camera := main_camera(game);
-    view := ifx camera != NO_ENTITY then camera_view(game, camera) else Render_View.{ position = .{ 0, 2, 8 } };
-    render_view(r, game, target, view);
+    render_view(r, game, target, game_view(game));
 }
 
 // Draws the game's world, seen from `view`, into `target`.
@@ -506,16 +520,17 @@ render_view :: (r: *Renderer, game: *Game, target: Gpu_Texture, view: Render_Vie
 
     if r.built_bindings != bindings_key(r) rebuild_bind_groups(r, target);
 
+    r.shadow_key = shadow_key(r);
+
     key := frame_key(r, target);
     unchanged := same_target && key == r.last_key;
 
     r.last_target = target.texture;
     r.last_key = key;
-    r.still_frames = ifx unchanged then r.still_frames + 1 else 0;
-    r.gi_settled = unchanged && r.still_frames >= gi_settle_frames(r);
 
     if unchanged && r.gi.probes_this_frame == 0 {
         r.stats.frames_reused += 1;
+        submit(gpu);
         poll_readbacks(r);
         return;
     }
@@ -533,7 +548,7 @@ render_view :: (r: *Renderer, game: *Game, target: Gpu_Texture, view: Render_Vie
 
     commands := wgpuCommandEncoderFinish(encoder, null);
 
-    wgpuQueueSubmit(gpu.queue, 1, *commands);
+    submit(gpu, .[commands]);
     wgpuCommandBufferRelease(commands);
     wgpuCommandEncoderRelease(encoder);
 
@@ -590,6 +605,45 @@ frame_key :: (r: *Renderer, target: Gpu_Texture) -> u64 {
     h = (h ^ cast(u64) target.format) * HASH_PRIME;
     h = (h ^ cast,no_check(u64) bindings_key(r)) * HASH_PRIME;
     h = (h ^ cast,no_check(u64) r.graph.stats.compiles) * HASH_PRIME;
+
+    return h;
+}
+
+// The hash of everything the shadow maps depend on: the cascades' views, the instances and their
+// poses, the batches they are drawn in, the meshes, materials and textures, and the passes and
+// bindings the maps are drawn with. 0 when every frame is to be drawn.
+shadow_key :: (r: *Renderer) -> u64 {
+    if !r.settings.reuse_frames return 0;
+
+    scene := *r.scene;
+    h: u64 = HASH_SEED;
+
+    hash_items :: (h: *u64, items: [] $T) {
+        h.* = hash_bytes(h.* ^ cast(u64) items.count, items.data, cast(u64) (items.count * size_of(T)));
+    }
+
+    views: [] Gpu_View;
+    views.data = r.views.data + 1;
+    views.count = r.view_count - 1;
+    hash_items(*h, views);
+
+    posed: [] u32 = scene.skin;
+    posed.data += scene.skin_static;
+    posed.count -= scene.skin_static;
+    hash_items(*h, posed);
+
+    hash_items(*h, scene.instances);
+    hash_items(*h, scene.materials);
+    hash_items(*h, scene.batches);
+    hash_items(*h, scene.batch_counts);
+    hash_items(*h, scene.batch_two_sided);
+
+    versions := u64.[
+        cast(u64) scene.stats.rebuilds, cast(u64) scene.stats.texture_uploads,
+        cast(u64) r.graph.stats.compiles,
+    ];
+
+    hash_items(*h, versions);
 
     return h;
 }

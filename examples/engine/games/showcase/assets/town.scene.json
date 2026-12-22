@@ -3243,7 +3243,7 @@
           ]
         },
         "Text": {
-          "text": "Town: a navigation mesh baked from the colliders (roads are cheap, the pond is costly, houses are solid), a crowd of twenty agents that avoid each other and a carving cart. Click the ground to send everyone there; N shows the mesh and paths.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab   7 Type",
+          "text": "Town: a navigation mesh baked from the colliders (roads are cheap, the pond is costly, houses are solid), a crowd of twenty agents that avoid each other and a carving cart. Click the ground to send everyone there; N shows the mesh and paths.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab   7 Type   LB/RB step",
           "size": 15,
           "color": "#ffffffff",
           "screen_space": true

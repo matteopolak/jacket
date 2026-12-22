@@ -330,9 +330,13 @@ rebuild_links :: (mesh: *Nav_Mesh) {
                     if abs(ry_here - ry_there) > climb || abs(ly_here - ly_there) > climb continue;
 
                     array_add(*edge_links, .{
-                        to = other, kind = .EDGE, edge = cast(s32) edge,
-                        a = .{ left.x, ly_here, left.y }, b = .{ right.x, ry_here, right.y },
-                        off_mesh = -1, area = p.area,
+                        to = other,
+                        kind = .EDGE,
+                        edge = cast(s32) edge,
+                        a = .{ left.x, ly_here, left.y },
+                        b = .{ right.x, ry_here, right.y },
+                        off_mesh = -1,
+                        area = p.area,
                     });
                 }
             }

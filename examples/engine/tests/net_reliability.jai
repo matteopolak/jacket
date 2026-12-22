@@ -177,3 +177,43 @@ rtt_and_loss_are_estimated :: (t: *Test) {
     assert(approx_equal(pair.conn_a.stats.rtt, 0.1, 0.03), "rtt %", pair.conn_a.stats.rtt);
     assert(pair.conn_a.stats.loss > 0.03 && pair.conn_a.stats.loss < 0.3, "loss %", pair.conn_a.stats.loss);
 } @test
+
+a_lost_packet_does_not_stall_more_reliable_messages_than_the_window_holds :: (t: *Test) {
+    pair := make_pair(3, .{ latency = 0.05 });
+
+    defer destroy_pair(pair);
+
+    // Start close to the end of the 16-bit ids, so that the messages sent run across the wrap.
+    pair.conn_a.next_reliable_id = 65000;
+    pair.conn_b.in_next = 65000;
+
+    total :: 3 * RELIABLE_WINDOW;
+    payload: [70] u8;
+
+    for 0..total - 1 {
+        (cast(*s32) payload.data).* = cast(s32) it;
+        conn_send_reliable(*pair.conn_a, payload, pair.now);
+    }
+
+    // The packets of the first flush are lost, the oldest message among them.
+    set_conditions(*pair.a, .{ latency = 0.05, loss = 1 });
+    step(pair);
+    set_conditions(*pair.a, .{ latency = 0.05 });
+
+    received := 0;
+
+    for 1..1000 {
+        step(pair);
+
+        for m: pair.conn_b.inbox {
+            value := (cast(*s32) message_bytes(*pair.conn_b, m).data).*;
+            assert(value == received, "message % arrived as %", received, value);
+            received += 1;
+        }
+
+        clear_inbox(*pair.conn_b);
+    }
+
+    assert(received == total, "received % of %", received, total);
+    assert(pair.conn_a.out_reliable.count == 0 && pair.conn_b.in_stash.count == 0);
+} @test

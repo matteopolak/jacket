@@ -21,6 +21,7 @@ uses_component :: (kind: Command_Kind) -> bool {
 // One undoable edit.
 Command :: struct {
     kind: Command_Kind;
+    id: u64; // names the state the scene is in after this step; see `scene_step`
     label: string; // owned
     group: u64; // commands of one group are undone and redone together; 0 is none
     entity: Entity;
@@ -29,6 +30,7 @@ Command :: struct {
     offset: s64;
     before: [..] u8; // FIELD: the bytes before; REMOVE_COMPONENT: the whole component
     after: [..] u8; // FIELD: the bytes after; ADD_COMPONENT: the whole component
+    layout: u64; // REMOVE_COMPONENT: of a component whose arrays `before` owns, else 0
     merge_token: u64; // FIELD: edits with the same token and target merge into one entry (a drag)
 
     // SUBTREE: the entity and its descendants in scene order; `exists_after` says whether the
@@ -48,6 +50,8 @@ Undo_Stack :: struct {
     done: [..] Command;
     undone: [..] Command; // what `undo` took off `done`, newest last
     limit: s64 = 500;
+    next_id: u64 = 1;
+    base: u64; // the id of the state under the oldest step
     next_token: u64 = 1;
     drag_token: u64; // nonzero while a drag is open
     next_group: u64 = 1;
@@ -60,6 +64,13 @@ Undo_Stack :: struct {
 free_command :: (command: *Command) {
     Basic.free(command.label.data);
     Basic.free(command.text.data);
+
+    // The removed component's arrays are the command's own, unless its layout has changed since.
+    if command.kind == .REMOVE_COMPONENT && command.layout && command.before.count {
+        info := *component_registry[command.component];
+        if component_layout(info) == command.layout free_arrays(info.info, command.before.data);
+    }
+
     array_free(command.before);
     array_free(command.after);
     array_free(command.list);
@@ -79,7 +90,13 @@ free_undo :: (stack: *Undo_Stack) {
 
 // Whether there is something to undo.
 can_undo :: (ed: *Editor) -> bool {
-    return ed.undo.done.count > 0;
+    return ed.undo.done.count > undo_floor(ed);
+}
+
+// How many of the oldest steps cannot be undone now. While playing these are the ones from before Play: they made the
+// scene that Stop brings back.
+undo_floor :: (ed: *Editor) -> s64 {
+    return ifx ed.has_snapshot then ed.undo_mark else 0;
 }
 
 // Whether there is something to redo.
@@ -89,7 +106,7 @@ can_redo :: (ed: *Editor) -> bool {
 
 // The label of the edit `undo` would take back, or "".
 undo_label :: (ed: *Editor) -> string {
-    if !ed.undo.done.count return "";
+    if !can_undo(ed) return "";
     return ed.undo.done[ed.undo.done.count - 1].label;
 }
 
@@ -143,16 +160,18 @@ end_group :: (ed: *Editor) {
 // Takes back the last edit (and the rest of its group). Returns false when there is nothing to undo.
 undo :: (ed: *Editor) -> bool {
     stack := *ed.undo;
-    if !stack.done.count return false;
 
+    if !can_undo(ed) return false;
+
+    floor := undo_floor(ed);
     group := stack.done[stack.done.count - 1].group;
 
-    while stack.done.count {
+    while stack.done.count > floor {
         command := pop(*stack.done);
         apply_command(ed, *command, false);
         array_add(*stack.undone, command);
 
-        if group == 0 || stack.done.count == 0 || stack.done[stack.done.count - 1].group != group break;
+        if group == 0 || stack.done.count == floor || stack.done[stack.done.count - 1].group != group break;
     }
 
     after_scene_change(ed, true);
@@ -180,17 +199,41 @@ redo :: (ed: *Editor) -> bool {
     return true;
 }
 
-// Forgets the history (a new scene was loaded).
+// Forgets the history: the scene was replaced or changed behind its back, so it is in a state of its own now.
 clear_undo :: (ed: *Editor) {
+    next := ed.undo.next_id;
+
     free_undo(*ed.undo);
+    ed.undo.next_id = next;
+    ed.undo.base = new_step_id(*ed.undo);
+    ed.undo_mark = 0; // no step from before Play is left
+}
+
+// An id no step had before.
+new_step_id :: (stack: *Undo_Stack) -> u64 {
+    id := stack.next_id;
+    stack.next_id += 1;
+    return id;
+}
+
+// The id of the state the scene is in: that of the newest step that changed it. A count of steps would not do, as
+// undoing one and making another gives a different scene with as many. Steps on a struct the editor owns (render,
+// physics, navigation, theme) are undoable too but are not part of the scene, and neither are those made while playing.
+scene_step :: (ed: *Editor) -> u64 {
+    steps := ifx ed.has_snapshot then ed.undo_mark else ed.undo.done.count;
+    for < array_view(ed.undo.done, 0, steps) if !it.raw return it.id;
+    return ed.undo.base;
 }
 
 // Records a finished command: it goes on the stack, the redo history is dropped and the oldest
-// entries past the limit are forgotten. The command's memory now belongs to the stack.
+// entries past the limit are forgotten. The command's memory now belongs to the stack. While playing the steps from
+// before Play stay as they are, so the limit counts the ones made since.
 push_command :: (ed: *Editor, command: Command) {
     stack := *ed.undo;
+    floor := undo_floor(ed);
     cmd := command;
     cmd.group = stack.group;
+    cmd.id = new_step_id(stack);
 
     if stack.group_label.count {
         Basic.free(cmd.label.data);
@@ -202,12 +245,13 @@ push_command :: (ed: *Editor, command: Command) {
     stack.undone.count = 0;
 
     // A field edit in the middle of a drag folds into the entry the drag started.
-    if cmd.kind == .FIELD && cmd.merge_token != 0 && stack.done.count {
+    if cmd.kind == .FIELD && cmd.merge_token != 0 && stack.done.count > floor {
         top := *stack.done[stack.done.count - 1];
 
         if top.kind == .FIELD && top.merge_token == cmd.merge_token && top.entity == cmd.entity && top.component == cmd.component
             && top.raw == cmd.raw && top.offset == cmd.offset && top.after.count == cmd.after.count {
             memcpy(top.after.data, cmd.after.data, cmd.after.count);
+            top.id = cmd.id;
             free_command(*cmd);
             return;
         }
@@ -215,9 +259,12 @@ push_command :: (ed: *Editor, command: Command) {
 
     array_add(*stack.done, cmd);
 
-    while stack.done.count > stack.limit {
-        free_command(*stack.done[0]);
-        array_ordered_remove_by_index(*stack.done, 0);
+    while stack.done.count - floor > stack.limit {
+        oldest := *stack.done[floor];
+
+        if floor == 0 && !oldest.raw stack.base = oldest.id;
+        free_command(oldest);
+        array_ordered_remove_by_index(*stack.done, floor);
     }
 }
 
@@ -313,7 +360,10 @@ set_subtree_present :: (ed: *Editor, command: *Command, present: bool) {
         command.list.count = 0;
         for list array_add(*command.list, it);
 
+        preview := timeline_suspend_preview(ed);
         text := serialize_entity(world, *game.assets, command.entity);
+
+        timeline_resume_preview(ed, preview);
 
         Basic.free(command.text.data);
         command.text = text;

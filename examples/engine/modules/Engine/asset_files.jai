@@ -31,6 +31,12 @@ read_game_file :: (path: string) -> bytes: string, ok: bool {
     }
 }
 
+// Writes `text` to the file at `path`, replacing it whole: the text goes to a new file beside it, which then takes its
+// name, so a crash or a full disk leaves the old file as it was. False if the file cannot be written.
+write_game_file :: (path: string, text: string) -> bool {
+    return !Fs.failed(Fs.write_text(path, text));
+}
+
 // A glTF resolver for the files a model names beside itself: `user` points to the model's folder, a
 // string. The browser has no `gltf_local_resolve`, so this fetches `uri` under the folder.
 #if OS == .WASM {
@@ -54,5 +60,6 @@ read_game_file :: (path: string) -> bytes: string, ok: bool {
 
 Basic :: #import "Basic";
 File :: #import "File";
+Fs :: #import "Extensions/File";
 File_Utilities :: #import "File_Utilities";
 Web_Assets :: #import "Extensions/Assets";

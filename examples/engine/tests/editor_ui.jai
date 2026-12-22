@@ -58,7 +58,7 @@ Editor_Rig :: struct {
 
 // Starts a rig. With `share`, the editor uses the files of that rig, as a second editor that starts
 // from what the first saved.
-editor_ui_start :: (rig: *Editor_Rig, scene := true, scale := 1.0, share: *Editor_Rig = null) {
+editor_ui_start :: (rig: *Editor_Rig, scene := true, scale := 1.0, share: *Editor_Rig = null, height: float = 900) {
     if share {
         rig.layout_path = share.layout_path;
         rig.preferences_path = share.preferences_path;
@@ -69,7 +69,7 @@ editor_ui_start :: (rig: *Editor_Rig, scene := true, scale := 1.0, share: *Edito
     }
 
     rig.game = create_game(.{ window = false, threads = 0 });
-    rig.ui = headless(.{ width = 1400, height = 900, scale = scale });
+    rig.ui = headless(.{ width = 1400, height = height, scale = scale });
     rig.ed = create_editor(rig.game, *rig.ui, null, .{
         layout_path = rig.layout_path,
         preferences_path = rig.preferences_path,
@@ -173,6 +173,34 @@ editor_ui_viewport_text_stops_before_the_orientation_widget :: (t: *Test) {
         rig.ed.viewport_toolbar = null;
         expect(viewport_ui_width(rig.ed) == 0);
     }
+} @test
+
+// In a window too short for the asset pane's toolbar, list and status line the pane scrolls, and the list
+// keeps a row that can be scrolled to and takes the keyboard.
+editor_ui_a_short_asset_pane_keeps_its_list :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig, height = 300);
+    defer editor_ui_stop(*rig);
+
+    dock_select(rig.ed.dock, "assets");
+    frame_all(*rig.ui);
+    editor_frame(rig.ed, 1.0 / 60);
+    frame_all(*rig.ui);
+
+    list := rig.ed.browser.grid;
+
+    expect(list != null);
+    expect(list.rect.w > 0 && list.rect.h > 0, tprint("the list is % by %", list.rect.w, list.rect.h));
+
+    pane := list.parent;
+    while pane && !pane.scrolls pane = pane.parent;
+
+    assert(pane != null, "nothing around the list scrolls");
+    send_mouse_move(*rig.ui, pane.rect.x + 4, pane.rect.y + 4);
+    send_scroll(*rig.ui, 0, 1000);
+    frame_all(*rig.ui);
+    expect(list.clip.h > 0, tprint("the list at % is clipped to %", list.rect.y, list.clip.h));
 } @test
 
 editor_ui_selecting_shows_the_inspector :: (t: *Test) {
@@ -315,6 +343,78 @@ editor_ui_theme_round_trips_and_applies :: (t: *Test) {
     expect(theme_load(rig.ed, owned_scratch_path(t, "no_such_theme.json")) != "");
 } @test
 
+editor_ui_applies_a_bundled_theme_from_its_pane :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    dock_select(rig.ed.dock, "theme");
+    frame_all(*rig.ui);
+
+    nord, _ := bundled_theme("nord", rig.ed.theme);
+
+    expect(rig.ui.theme_value.background != nord.background);
+    click(*rig.ui, find_label(*rig.ui, "Nord"));
+    frame_all(*rig.ui);
+    expect_equal(rig.ui.theme_value.background, nord.background);
+    expect_equal(rig.ui.theme_value.syntax_keyword, nord.syntax_keyword);
+    expect_equal(rig.ui.theme_value.font_size, rig.ed.theme.font_size); // the sizes stay
+
+    // A bundled theme is one undo step.
+    undo(rig.ed);
+    frame_all(*rig.ui);
+    expect(rig.ui.theme_value.background != nord.background);
+
+    expect(!theme_bundled(rig.ed, "no-such-theme"));
+} @test
+
+editor_ui_remembers_the_bundled_theme :: (t: *Test) {
+    first: Editor_Rig;
+
+    editor_ui_start(*first);
+
+    expect(theme_bundled(first.ed, "dracula"));
+    expect_equal(first.ed.preferences.theme, "dracula");
+
+    dracula, _ := bundled_theme("dracula", first.ed.theme);
+
+    // A second editor on the same files starts in that theme.
+    second: Editor_Rig;
+
+    editor_ui_start(*second, share = *first);
+    expect_equal(second.ed.theme.background, dracula.background);
+    expect_equal(second.ui.theme_value.background, dracula.background);
+    editor_ui_stop(*second);
+
+    // A preset is not a bundled theme: it is forgotten, so the next start is the default look.
+    theme_preset(first.ed, .MIDNIGHT);
+    expect_equal(first.ed.preferences.theme, "");
+
+    third: Editor_Rig;
+
+    editor_ui_start(*third, share = *first);
+    expect(third.ed.theme.background != dracula.background);
+    editor_ui_stop(*third);
+    editor_ui_stop(*first);
+
+    // An id this version does not know is ignored.
+    path := owned_scratch_path(t, "unknown_theme_preferences.json");
+
+    defer Scratch_Fs.erase(path);
+    write_entire_file(path, "{\"theme\": \"retired-theme\"}");
+
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    rig.ed.config.preferences_path = path;
+    expect_equal(editor_load_preferences(rig.ed), "");
+    expect_equal(rig.ed.preferences.theme, "");
+    expect(!apply_saved_theme(rig.ed));
+} @test
+
 editor_ui_dock_layout_round_trips :: (t: *Test) {
     rig: Editor_Rig;
 
@@ -442,7 +542,11 @@ editor_ui_timer_drives_frames :: (t: *Test) {
     defer free(*ui);
 
     ed := create_editor(game, *ui, null, .{
-        layout_path = owned_scratch_path(t, "layout.json"), preferences_path = owned_scratch_path(t, "preferences.json"), demo_scene = false, external_mount = true, drive_frames = true,
+        layout_path = owned_scratch_path(t, "layout.json"),
+        preferences_path = owned_scratch_path(t, "preferences.json"),
+        demo_scene = false,
+        external_mount = true,
+        drive_frames = true,
     });
 
     defer close_editor(ed);
@@ -614,15 +718,6 @@ contains_palette_item :: (ed: *Editor, label: string) -> bool {
     return false;
 }
 
-zoom_steps_go_to_the_next_step_in_either_direction :: (t: *Test) {
-    expect_equal(stepped_zoom(1.0, true), 1.1);
-    expect_equal(stepped_zoom(1.0, false), 0.9);
-    expect_equal(stepped_zoom(1.05, true), 1.1);
-    expect_equal(stepped_zoom(1.05, false), 1.0);
-    expect_equal(stepped_zoom(2.0, true), 2.0);
-    expect_equal(stepped_zoom(0.8, false), 0.8);
-} @test
-
 editor_idle_frames_do_no_ui_work :: (t: *Test) {
     rig: Editor_Rig;
 
@@ -644,4 +739,16 @@ editor_idle_frames_do_no_ui_work :: (t: *Test) {
     reset_stats(ui);
     chrome_settle(*rig);
     expect(ui.stats.nodes_painted > 0 && ui.stats.nodes_painted <= 12);
+} @test
+
+// The network popup's error messages are literals, which closing the editor must not free.
+editor_ui_closes_after_a_network_message :: (t: *Test) {
+    rig: Editor_Rig;
+
+    editor_ui_start(*rig);
+    defer editor_ui_stop(*rig);
+
+    set_contents(*rig.ed.net_field, "");
+    toolbar_net_join(rig.ed);
+    expect(rig.ed.net_message.count > 0);
 } @test

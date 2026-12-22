@@ -54,12 +54,24 @@ create_particle_pipelines :: (r: *Renderer) {
     formats := WGPUTextureFormat.[HDR_FORMAT];
 
     p.additive_pipeline = create_render_pipeline(gpu, .{
-        label = "particles additive", shader = shader, layout = layout, color_formats = formats,
-        depth_format = DEPTH_FORMAT, depth_write = false, cull = .None, blend = .ADD,
+        label = "particles additive",
+        shader = shader,
+        layout = layout,
+        color_formats = formats,
+        depth_format = DEPTH_FORMAT,
+        depth_write = false,
+        cull = .None,
+        blend = .ADD,
     });
     p.alpha_pipeline = create_render_pipeline(gpu, .{
-        label = "particles alpha", shader = shader, layout = layout, color_formats = formats,
-        depth_format = DEPTH_FORMAT, depth_write = false, cull = .None, blend = .ALPHA,
+        label = "particles alpha",
+        shader = shader,
+        layout = layout,
+        color_formats = formats,
+        depth_format = DEPTH_FORMAT,
+        depth_write = false,
+        cull = .None,
+        blend = .ALPHA,
     });
 
     pixels := particle_atlas_pixels();

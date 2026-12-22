@@ -19,6 +19,14 @@ client_of_peer :: (net: *Net, peer: Peer) -> *Net_Client {
     return null;
 }
 
+// The server's record for the client that was given this reconnect token, or null.
+client_of_token :: (net: *Net, token: [] u8) -> *Net_Client {
+    if token.count != 16 return null;
+    for net.clients if memcmp(it.token.bytes.data, token.data, 16) == 0 return it;
+
+    return null;
+}
+
 // Releases a client record and everything queued for it.
 free_client :: (client: *Net_Client) {
     conn_free(*client.conn);
@@ -135,11 +143,8 @@ server_handle_packet :: (net: *Net, peer: Peer, data: [] u8) {
 
 // The server side of the handshake: checks version and schema, resumes or creates the client.
 handle_connect :: (net: *Net, peer: Peer, body: [] u8) {
-    persistent := context.allocator;
-
-    push_allocator(temp);
-
-    hello, error := Proto.decode(Env.Hello, body);
+    // Only the message itself is temporary: the client made here, and what the game's callback allocates, live on.
+    hello, error := Proto.decode(Env.Hello, body,, temp);
     if error.kind != .NONE return;
 
     reject :: (net: *Net, peer: Peer, reason: string) {
@@ -161,25 +166,28 @@ handle_connect :: (net: *Net, peer: Peer, body: [] u8) {
     client := client_of_peer(net, peer);
     resumed := false;
 
-    if !client && hello.token.count == 16 {
-        for c: net.clients {
-            if memcmp(c.token.bytes.data, hello.token.data, 16) == 0 {
-                client = c;
-                break;
-            }
-        }
-
-        if client {
-            // The same player on a new connection: start the streams afresh and send the world again.
-            resumed = true;
-            client.peer = peer;
-            reset_client_streams(net, client);
-        }
-    }
-
-    if client && !resumed {
+    if client && hello.attempt == client.attempt {
         // A repeated CONNECT from a client we already accepted: answer again.
         resumed = client.resumed_flag;
+    } else {
+        // A new attempt to join; the token says whose. One older than what we accepted was held up on the way.
+        returning := client_of_token(net, hello.token);
+
+        if client && hello.attempt < client.attempt return;
+        if returning && hello.attempt < returning.attempt return;
+
+        // Someone else is at this address now, so whoever was there is gone.
+        if client && client != returning remove_client(net, client);
+
+        client = returning;
+
+        if client {
+            // The same player again: start the streams afresh and send the world again.
+            resumed = true;
+            client.peer = peer;
+            client.attempt = hello.attempt;
+            reset_client_streams(net, client);
+        }
     }
 
     if !client {
@@ -188,13 +196,14 @@ handle_connect :: (net: *Net, peer: Peer, body: [] u8) {
             return;
         }
 
-        client = New(Net_Client,, persistent);
+        client = New(Net_Client);
         client.id = net.next_client_id;
         net.next_client_id += 1;
         client.peer = peer;
+        client.attempt = hello.attempt;
         client.token = make_uuid(net);
         client.session = net.session;
-        client.name = copy_string(hello.name,, persistent);
+        client.name = copy_string(hello.name);
         conn_init(*client.conn, net.config.mtu);
         array_add(*net.clients, client);
         client.new_client = true;
@@ -212,6 +221,7 @@ handle_connect :: (net: *Net, peer: Peer, body: [] u8) {
         server_tick = net_tick(net),
         resumed = resumed,
         server_time = net.game.time.time,
+        attempt = client.attempt,
     };
 
     welcome.token = .{ 16, client.token.bytes.data };
@@ -268,9 +278,7 @@ server_process_messages :: (net: *Net, client: *Net_Client) {
 
 // Queues a client's input commands (ignoring ones already seen) and its snapshot acknowledgement.
 receive_input :: (net: *Net, client: *Net_Client, body: [] u8) {
-    push_allocator(temp);
-
-    batch, error := Proto.decode(Env.Input_Batch, body);
+    batch, error := Proto.decode(Env.Input_Batch, body,, temp);
     if error.kind != .NONE return;
 
     queue := *client.commands;
@@ -393,7 +401,17 @@ Owned_Entity :: struct {
     entity: Entity;
 }
 
-// Gives every `Networked` entity without an id one, and files it in the entity table.
+// Whether network id `id` is the one the entity table gave to `e`. Copying an entity copies its component, and one
+// loaded or added by the game may hold any number, so the id in the component alone says nothing.
+is_net_id_of :: (net: *Net, id: u32, e: Entity) -> bool {
+    slot := id_slot(id);
+    if slot >= cast(u32) net.entities.count return false;
+
+    entry := net.entities[slot];
+    return entry.id == id && entry.entity == e;
+}
+
+// Gives every `Networked` entity that has no id of its own one, and files it in the entity table.
 assign_net_ids :: (net: *Net) {
     world := *net.game.world;
 
@@ -401,7 +419,7 @@ assign_net_ids :: (net: *Net) {
         list := entities(view);
 
         for *column(view, Networked) {
-            if it.id != 0 continue;
+            if it.id != 0 && is_net_id_of(net, it.id, list[it_index]) continue;
 
             slot: u32;
 
@@ -421,6 +439,10 @@ assign_net_ids :: (net: *Net) {
     }
 }
 
+// What `id_slot` gives for an id that has none.
+NO_SLOT: u32 : 0xFFFF_FFFF;
+
+// The entity table slot in a network id: the low 20 bits, which count from 1.
 id_slot :: inline (id: u32) -> u32 {
     return (id & 0xF_FFFF) - 1;
 }
@@ -666,6 +688,9 @@ send_snapshot :: (net: *Net, client: *Net_Client) {
     sent := 0;
     budget := config.bandwidth_budget;
 
+    wire_map = net_wire_map(net);
+    defer wire_map = .{};
+
     for candidates {
         entry := *net.entities[it.slot];
         known := *client.known[it.slot];
@@ -712,6 +737,9 @@ send_spawn :: (net: *Net, client: *Net_Client, entry: *Server_Entity, state: *En
     put_varint_field(*w, 1, entry.id);
     put_varint_field(*w, 2, entry.owner);
     put_varint_field(*w, 3, tick);
+
+    wire_map = net_wire_map(net);
+    defer wire_map = .{};
 
     for net.schema.components {
         if !state_has(state, it_index) continue;

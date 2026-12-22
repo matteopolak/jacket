@@ -252,3 +252,26 @@ physics_removing_a_body_removes_its_joints :: (t: *Test) {
     expect(d.index == b.index && d.generation != b.generation);
     expect(!is_valid(world, b) && is_valid(world, d));
 } @test
+
+physics_a_sleeping_body_falls_when_its_joint_goes :: (t: *Test) {
+    for remove_anchor: bool.[true, false] {
+        world := create_world();
+
+        defer close(world);
+        ball := create_shape_sphere(world, 0.5);
+        anchor := add_body(world, .{ shape = ball, kind = .STATIC, position = .{ 0, 5, 0 } });
+        hanging := add_body(world, .{ shape = ball, position = .{ 0, 3, 0 } });
+        joint := add_joint(world, joint_ball(anchor, hanging, .{ 0, 5, 0 }));
+
+        for 1..300 step(world, 1.0 / 60);
+
+        expect(is_asleep(world, hanging), "the hanging ball did not fall asleep");
+
+        if remove_anchor remove_body(world, anchor);
+        else remove_joint(world, joint);
+
+        for 1..60 step(world, 1.0 / 60);
+
+        expect(get_position(world, hanging).y < 0, tprint("the ball floats at y = %", get_position(world, hanging).y));
+    }
+} @test

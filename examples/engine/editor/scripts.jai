@@ -68,9 +68,17 @@ open_project :: (ed: *Editor, project: string) {
 
     Basic.free(s.project.data);
 
-    path, failure := Script_Fs.absolute(project);
+    // The compiler names the files it loads by their resolved paths, so the project goes by that name: errors in its files
+    // then come out relative to it.
+    resolved, found := Script_File.get_absolute_path(project);
 
-    s.project = copy_string(ifx Script_Fs.failed(failure) then project else path);
+    if found {
+        s.project = resolved;
+    } else {
+        path, failure := Script_Fs.absolute(project);
+
+        s.project = copy_string(ifx Script_Fs.failed(failure) then project else path);
+    }
 
     assets := Script_Fs.join(s.project, "assets");
     if Script_Fs.is_directory(assets) ed.game.assets.root = copy_string(assets);
@@ -164,7 +172,7 @@ scripts_tick :: (ed: *Editor) {
 }
 
 // The compiler that built this editor and the standard library it was given, fixed when the editor was compiled.
-SCRIPT_COMPILER :: #run Native_Sys.get_path_of_running_executable();
+SCRIPT_COMPILER :: #run,host Native_Sys.get_path_of_running_executable();
 SCRIPT_STDLIB :: #run tprint("%stdlib", Compiler.compiler_get_base_path());
 
 // What starts the script build: the compiler, variables for the compiler alone (in temporary storage), and the reason there is
@@ -277,6 +285,38 @@ poll_script_build :: (ed: *Editor, wait := false) {
     finish_script_build(ed, succeeded);
 }
 
+// Moves the finished build `next` to `output`, replacing what is there. Returns why it could not, or "".
+install_script_build :: (next: string, output: string) -> string {
+    aside := "";
+
+    // Windows cannot overwrite a running program, only rename it, and after its first reload the editor runs from
+    // `output`. A build still running keeps its name, so the next one is moved to a name that is free.
+    #if OS == .WINDOWS {
+        if Script_Fs.is_file(output) {
+            for 0..99 {
+                name := tprint("%.old%", output, it);
+
+                if !Script_Fs.is_file(name) || !Script_Fs.failed(Script_Fs.erase(name)) {
+                    aside = name;
+                    break;
+                }
+            }
+
+            if aside.count {
+                failure := Script_Fs.move(output, aside);
+                if Script_Fs.failed(failure) return Script_Fs.describe(failure);
+            }
+        }
+    }
+
+    failure := Script_Fs.move(next, output, overwrite = true);
+    if !Script_Fs.failed(failure) return "";
+
+    if aside.count Script_Fs.move(aside, output);
+
+    return Script_Fs.describe(failure);
+}
+
 // Reports a finished build. A success moves the new executable into place and asks for a reload.
 finish_script_build :: (ed: *Editor, succeeded: bool) {
     s := *ed.scripts;
@@ -297,11 +337,10 @@ finish_script_build :: (ed: *Editor, succeeded: bool) {
     }
 
     if succeeded {
-        next := scripts_next(ed);
-        failure := Script_Fs.move(next, scripts_output(ed), overwrite = true);
+        failure := install_script_build(scripts_next(ed), scripts_output(ed));
 
-        if Script_Fs.failed(failure) {
-            set_script_errors(ed, "", tprint("cannot move the build into place: %", Script_Fs.describe(failure)));
+        if failure.count {
+            set_script_errors(ed, "", tprint("cannot move the build into place: %", failure));
             succeeded = false;
         }
     }
@@ -533,7 +572,11 @@ save_reload_state :: (ed: *Editor, path: string) -> bool {
     game := ed.game;
     state: Reload_State;
 
+    preview := timeline_suspend_preview(ed);
+
     state.scene = scene_to_string(*game.world, *game.assets);
+    timeline_resume_preview(ed, preview);
+
     defer Basic.free(state.scene.data);
 
     state.entities.allocator = temp;
@@ -598,7 +641,10 @@ load_reload_state :: (ed: *Editor, path: string) -> bool {
     keep_commands(*ed.undo.done, state.done);
     keep_commands(*ed.undo.undone, state.undone);
 
-    for ed.undo.done {
+    for *ed.undo.undone it.id = new_step_id(*ed.undo);
+
+    for *ed.undo.done {
+        it.id = new_step_id(*ed.undo);
         ed.undo.next_group = max(ed.undo.next_group, it.group + 1);
         ed.undo.next_token = max(ed.undo.next_token, it.merge_token + 1);
     }
@@ -614,7 +660,7 @@ load_reload_state :: (ed: *Editor, path: string) -> bool {
     remap_handles(ed, handles, result.entities);
 
     set_scene_path(ed, state.scene_path);
-    ed.saved_undo_count = ifx state.dirty then -1 else scene_edit_count(ed);
+    ed.saved_step = ifx state.dirty then new_step_id(*ed.undo) else scene_step(ed);
 
     c := state.camera;
 
@@ -777,7 +823,7 @@ entity_of :: (e: Saved_Entity) -> Entity {
 save_command :: (command: *Command) -> Saved_Command {
     result: Saved_Command;
     result.kind = cast(s32) command.kind;
-    result.keepable = command.raw == null;
+    result.keepable = command.raw == null && !command.layout; // arrays do not survive the process
     result.label = command.label;
     result.group = command.group;
     result.entity = saved(command.entity);
@@ -945,9 +991,13 @@ parse_error_line :: (line: string, project: string) -> Script_Error, bool {
     if !ok1 || !ok2 return error, false;
 
     file := slice(location, 0, first);
-    prefix := tprint("%/", project);
 
-    if project.count && begins_with(file, prefix) file = slice(file, prefix.count, file.count - prefix.count);
+    // Either separator and any spelling of the folder, as the compiler's messages and the project path may differ on Windows.
+    if project.count && file.count && Script_Fs.is_within(file, project) {
+        relative, ok := Script_Fs.relative_to(file, project);
+
+        if ok file = relative;
+    }
 
     error.file = copy_string(file);
     error.line = cast(s32) line_number;
@@ -1017,6 +1067,7 @@ END
 
 Script_Process :: #import "Process";
 Script_Fs :: #import "Extensions/File";
+Script_File :: #import "File";
 Json :: #import "Extensions/Json";
 Sys :: #import "Extensions/System";
 Native_Sys :: #import "System";

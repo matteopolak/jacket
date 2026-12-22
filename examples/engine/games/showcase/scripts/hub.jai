@@ -1,4 +1,5 @@
-// The showcase's switchboard, one per scene. The number keys 1 to 7 jump to the scenes below, and
+// The showcase's switchboard, one per scene. The number keys 1 to 7 jump to the scenes below, a
+// controller's shoulder buttons step through them, and
 // F1 and F2 draw the 3D and 2D physics worlds as wireframes. A scene change replaces the whole
 // world, so it waits until the next frame has not started its scripts yet: the request is kept in
 // a service and carried out by a system that runs before the scripts do.
@@ -17,6 +18,12 @@ update :: (hub: *Hub, entity: Entity, game: *Game, dt: float) {
         if key_pressed(input, key) && i < SCENES.count request.scene = SCENES[i];
     }
 
+    step := 0;
+    if key_pressed(input, .PAD_RIGHT_SHOULDER) step = 1;
+    if key_pressed(input, .PAD_LEFT_SHOULDER) step = SCENES.count - 1;
+
+    if step request.scene = SCENES[(request.shown + step) % SCENES.count];
+
     if key_pressed(input, .F1) hub.physics_lines = !hub.physics_lines;
     if key_pressed(input, .F2) hub.physics_2d_lines = !hub.physics_2d_lines;
 
@@ -31,6 +38,7 @@ SCENES :: string.["main", "terrain", "physics", "town", "platformer", "netlab", 
 
 Hub_Request :: struct {
     scene: string; // the scene to load before the next frame, or empty
+    shown: s64; // the place of the current scene in `SCENES`
 }
 
 // The request the hub keys write and the system reads. Made, with its system, on first use.
@@ -51,6 +59,8 @@ hub_request :: (game: *Game) -> *Hub_Request {
 change_scene :: (game: *Game) {
     request := cast(*Hub_Request) find_service(game, "showcase hub");
     if !request || !request.scene.count return;
+
+    for SCENES if it == request.scene request.shown = it_index;
 
     path := tprint("%/%.scene.json", game.assets.root, request.scene);
 

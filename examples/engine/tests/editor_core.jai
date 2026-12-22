@@ -668,12 +668,12 @@ editor_assets_list_and_assign :: (t: *Test) {
     sphere_mesh := primitive_mesh(game, .SPHERE);
     green := add_material(*game.assets, .{ base_color = .{ 0, 1, 0, 1 } }, "Green");
 
-    meshes := asset_entries(game, .MESH);
+    meshes := asset_entries(game, asset_type(Mesh));
 
     expect_equal(meshes.count, 2);
     expect_equal(meshes[0].name, "Box");
 
-    materials := asset_entries(game, .MATERIAL);
+    materials := asset_entries(game, asset_type(Material));
 
     expect_equal(materials.count, 2);
 
@@ -715,4 +715,124 @@ editor_numbers_are_written_without_padding :: (t: *Test) {
     expect_equal(format_number(2.5, false), "2.5");
     expect_equal(format_number(0.125, false), "0.125");
     expect_equal(format_number(-3, true), "-3");
+} @test
+
+// Scrubbing only previews: what is saved or copied during a preview has the values from before it.
+editor_saving_after_a_scrub_keeps_the_values_from_before_it :: (t: *Test) {
+    game := editor_test_game();
+
+    defer destroy_game(game);
+    ed := editor_test_editor(game);
+
+    defer close_editor(ed);
+
+    world := *game.world;
+    e := spawn_with(world, Name.{ intern("lamp") }, Transform.{}, Light.{ intensity = 3 });
+
+    timeline_set_entity(ed, e);
+    track := timeline_add_track(ed, "Light.intensity");
+
+    timeline_add_key(ed, track, 0, 1);
+    timeline_add_key(ed, track, 2, 9);
+    timeline_scrub(ed, 2);
+
+    scene := owned_scratch_path(t, "scrubbed.scene.json");
+    prefab := owned_scratch_path(t, "scrubbed.prefab");
+    state := owned_scratch_path(t, "scrubbed.reload.json");
+
+    defer {
+        file_delete(scene);
+        file_delete(prefab);
+        file_delete(state);
+    }
+
+    expect(editor_save_scene(ed, scene));
+    expect_saved_intensity(scene, "\"intensity\": 3");
+
+    select_only(ed, e);
+    expect(save_selection_as_prefab(ed, prefab));
+    expect_saved_intensity(prefab, "\"intensity\": 3");
+
+    expect(save_reload_state(ed, state));
+    expect_saved_intensity(state, "\\\"intensity\\\": 3");
+
+    // The preview stays on screen.
+    expect(get(world, e, Light).intensity == 9);
+
+    copy := duplicate_entity(ed, e);
+
+    expect(get(world, copy, Light).intensity == 3);
+    expect(get(world, e, Light).intensity == 9);
+
+    // A deleted entity comes back without the preview.
+    expect(delete_entity(ed, e));
+    expect(undo(ed));
+    restored := find_entity(world, "lamp");
+
+    expect(get(world, restored, Light).intensity == 3);
+} @test
+
+expect_saved_intensity :: (path: string, wanted: string) {
+    text, read := read_entire_file(path);
+    defer Basic.free(text.data);
+
+    assert(read && contains(text, wanted), "% does not have %: %", path, wanted, text);
+}
+
+editor_adding_a_track_during_a_preview_keeps_the_values_from_before_it :: (t: *Test) {
+    game := editor_test_game();
+
+    defer destroy_game(game);
+    ed := editor_test_editor(game);
+
+    defer close_editor(ed);
+
+    world := *game.world;
+    e := spawn_with(world, Transform.{}, Light.{ intensity = 3 });
+
+    timeline_set_entity(ed, e);
+    track := timeline_add_track(ed, "Light.intensity");
+
+    timeline_add_key(ed, track, 0, 9);
+    timeline_scrub(ed, 0);
+
+    height := timeline_add_track(ed, "Transform.position.y");
+
+    timeline_add_key(ed, height, 0, 4);
+    timeline_scrub(ed, 0);
+    timeline_restore(ed);
+
+    expect(get(world, e, Light).intensity == 3);
+    expect(get(world, e, Transform).position.y == 0);
+} @test
+
+Editor_Trail :: struct {
+    points: [..] s32;
+}
+
+editor_undo_restores_a_removed_components_arrays :: (t: *Test) {
+    game := editor_test_game();
+
+    defer destroy_game(game);
+    ed := editor_test_editor(game);
+
+    defer close_editor(ed);
+
+    e := spawn(*game.world);
+
+    add(*game.world, e, Editor_Trail.{});
+    array_add(*get(*game.world, e, Editor_Trail).points, 4, 5);
+
+    // The removed values are kept by the undo step, and come back every time it is undone.
+    expect(remove_component_cmd(ed, e, component_info(Editor_Trail)));
+
+    for 1..2 {
+        undo(ed);
+        points := get(*game.world, e, Editor_Trail).points;
+
+        expect_equal(points.count, 2);
+        expect_equal(points[0] + points[1], 9);
+        redo(ed);
+        expect(!has(*game.world, e, Editor_Trail));
+    }
 } @test

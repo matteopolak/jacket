@@ -175,13 +175,11 @@ edit_all :: (ed: *Editor, target: Edit_Target, field: Field, bytes: [] u8) -> bo
 
 // The most component types the fold state tracks, and the largest component "copy values" can hold.
 MAX_FOLDABLE :: 512;
-MAX_CLIPBOARD :: 2048;
 
 // What "copy values" keeps: one component's values.
 Inspector_Clipboard :: struct {
     component: s32 = -1;
-    size: s64;
-    bytes: [MAX_CLIPBOARD] u8;
+    bytes: [..] u8;
 }
 
 // The inspector's state that outlives its widgets: the clipboard and the folded cards. There is one
@@ -250,11 +248,12 @@ reset_component :: (ed: *Editor, e: Entity, info: *Component_Info) -> bool {
 // Copies the visible values of a component into the inspector's clipboard.
 copy_component :: (ed: *Editor, e: Entity, info: *Component_Info) -> bool {
     base := component_pointer(*ed.game.world, e, info.id);
-    if !base || info.size > MAX_CLIPBOARD return false;
+    if !base return false;
 
     clipboard := *inspector_state.clipboard;
     clipboard.component = info.id;
-    clipboard.size = info.size;
+    clipboard.bytes.allocator = context.default_allocator; // it outlives any one editor
+    array_resize(*clipboard.bytes, info.size);
     memcpy(clipboard.bytes.data, base, info.size);
 
     return true;

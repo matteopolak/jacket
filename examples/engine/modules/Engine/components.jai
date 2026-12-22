@@ -63,7 +63,7 @@ Light :: struct {
 
 // Draws a mesh with a material.
 Mesh_Renderer :: struct {
-    mesh: Mesh_Handle;
+    mesh: Mesh_Handle; @assign
     material: Material_Handle;
     cast_shadows: bool = true;
     visible: bool = true;

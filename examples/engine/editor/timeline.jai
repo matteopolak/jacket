@@ -16,12 +16,15 @@ Timeline :: struct {
     selected_key: s32 = -1;
     rest: [..] float; // each track's property before the first scrub, put back by `timeline_restore`
     captured: bool;
+    path: string; // the asset the tracks were loaded from or saved to ("" for a new clip)
+    dirty: bool; // the tracks have changes that are not saved
 }
 
 // Releases the timeline's memory.
 free_timeline :: (timeline: *Timeline) {
     release_asset(*timeline.clip);
     array_free(timeline.rest);
+    free(timeline.path);
     timeline.* = .{};
 }
 
@@ -68,7 +71,14 @@ timeline_add_track :: (ed: *Editor, path: string) -> s64 {
     for timeline.clip.tracks if it.target == path return -1;
 
     add_track(*timeline.clip, path);
-    timeline_release_capture(timeline);
+    timeline.dirty = true;
+
+    // A preview holds the other tracks' earlier values; the new track has not moved its property yet.
+    if timeline.captured {
+        value, _ := read_property(*ed.game.world, timeline.entity, resolve_property(path));
+        array_add(*timeline.rest, value);
+    }
+
     bump_structure(ed);
 
     return timeline.clip.tracks.count - 1;
@@ -85,6 +95,7 @@ timeline_remove_track :: (ed: *Editor, index: s64) {
 
     timeline.selected_track = -1;
     timeline.selected_key = -1;
+    timeline.dirty = true;
     update_clip_duration(*timeline.clip);
     bump_structure(ed);
 }
@@ -95,6 +106,8 @@ timeline_add_key :: (ed: *Editor, track: s64, time: float, value: float) -> s64 
     if track < 0 || track >= timeline.clip.tracks.count return -1;
 
     index := add_key(*timeline.clip.tracks[track].curve, max(time, 0), value);
+
+    timeline.dirty = true;
 
     update_clip_duration(*timeline.clip);
     bump_structure(ed);
@@ -121,6 +134,7 @@ timeline_remove_key :: (ed: *Editor, track: s64, key: s64) {
     if track < 0 || track >= timeline.clip.tracks.count return;
 
     remove_key(*timeline.clip.tracks[track].curve, key);
+    timeline.dirty = true;
     update_clip_duration(*timeline.clip);
     bump_structure(ed);
 }
@@ -157,16 +171,52 @@ timeline_restore :: (ed: *Editor) {
     timeline := *ed.timeline;
     if !timeline.captured return;
 
-    if alive(*ed.game.world, timeline.entity) {
-        for track, index: timeline.clip.tracks {
-            if index >= timeline.rest.count break;
-            write_property(*ed.game.world, timeline.entity, resolve_property(track.target), timeline.rest[index]);
-        }
-    }
+    if alive(*ed.game.world, timeline.entity) write_rest(ed);
 
     timeline_release_capture(timeline);
     update_world_matrices(*ed.game.world);
     bump_values(ed);
+}
+
+// An animated component as the preview showed it.
+Previewed_Component :: struct {
+    component: s32;
+    bytes: [] u8;
+}
+
+// Takes the preview off the entity so that what is saved or copied has the values from before the
+// timeline moved them. `timeline_resume_preview` puts the preview back; the list is in temporary storage.
+timeline_suspend_preview :: (ed: *Editor) -> [] Previewed_Component {
+    timeline := *ed.timeline;
+    world := *ed.game.world;
+    previewed: [..] Previewed_Component;
+    previewed.allocator = temp;
+
+    if !timeline.captured || !alive(world, timeline.entity) return previewed;
+
+    for track: timeline.clip.tracks {
+        component := resolve_property(track.target).component;
+        pointer := component_pointer(world, timeline.entity, component);
+
+        if !pointer continue;
+
+        bytes := NewArray(component_registry[component].size, u8,, temp);
+
+        memcpy(bytes.data, pointer, bytes.count);
+        array_add(*previewed, .{ component, bytes });
+    }
+
+    write_rest(ed);
+
+    return previewed;
+}
+
+// Puts back what `timeline_suspend_preview` took off.
+timeline_resume_preview :: (ed: *Editor, previewed: [] Previewed_Component) {
+    for previewed {
+        pointer := component_pointer(*ed.game.world, ed.timeline.entity, it.component);
+        if pointer memcpy(pointer, it.bytes.data, it.bytes.count);
+    }
 }
 
 // Moves the playhead and writes every track's value at that time into the entity. Returns how many
@@ -206,13 +256,43 @@ timeline_tick :: (ed: *Editor, dt: float) {
     timeline_scrub(ed, t);
 }
 
-// Points the timeline at an entity. What the tracks drove is put back first.
+// Points the timeline at an entity. What the tracks drove is put back first. With nothing unsaved,
+// the tracks become those of the entity's `Property_Animator` clip.
 timeline_set_entity :: (ed: *Editor, e: Entity) {
     timeline := *ed.timeline;
     if timeline.entity == e return;
 
     timeline_restore(ed);
     timeline.entity = e;
+
+    if timeline.dirty return;
+
+    pool := asset_pool(*ed.game.assets, Property_Clip);
+    animator: *Property_Animator;
+
+    if alive(*ed.game.world, e) animator = get(*ed.game.world, e, Property_Animator);
+
+    clip: *Property_Clip;
+    if animator clip = get(pool, animator.clip);
+
+    // Tracks that came from no asset stay, to be keyed on another entity.
+    if !clip && !timeline.path.count return;
+
+    release_asset(*timeline.clip);
+    timeline.clip = .{};
+    free(timeline.path);
+    timeline.path = "";
+    timeline.selected_track = -1;
+    timeline.selected_key = -1;
+    timeline.time = 0;
+
+    if clip {
+        copy_tracks(clip, *timeline.clip);
+        timeline.path = copy_string(name_of(pool, animator.clip));
+        timeline.looping = clip.looping;
+    }
+
+    bump_structure(ed);
 }
 
 // The property paths that can get a track on an entity: every number, bool and enum of its
@@ -257,28 +337,93 @@ animatable_paths :: (world: *World, e: Entity) -> [..] string {
     return paths;
 }
 
-// Hands the timeline's clip to the animation system: adds a copy to the library and puts a
-// `Property_Animator` on the entity. Returns false when the game has no animation library
-// (`enable_animation`) or the entity is gone.
-timeline_commit :: (ed: *Editor, name: string) -> bool {
+// Saves the timeline's tracks as a `.anim` file under the asset root and puts a
+// `Property_Animator` with that clip on the entity. `path` is relative to the root; without one the
+// clip keeps the file it came from, or gets `animations/<entity>.anim`. Returns false (after logging
+// why) when the entity is gone or the file cannot be written.
+timeline_commit :: (ed: *Editor, path := "") -> bool {
     timeline := *ed.timeline;
-    lib := animation_library(ed.game);
+    world := *ed.game.world;
+    assets := *ed.game.assets;
 
-    if !lib || !alive(*ed.game.world, timeline.entity) return false;
+    if !alive(world, timeline.entity) return false;
 
-    copy: Property_Clip;
-    copy.duration = timeline.clip.duration;
-    copy.looping = timeline.looping;
+    root := ifx assets.root.count then assets.root else ".";
+    target := path;
 
-    for track: timeline.clip.tracks {
-        added := add_track(*copy, track.target);
+    if !target.count && ends_with(timeline.path, ".anim") target = timeline.path;
+
+    if !target.count {
+        name := get(world, timeline.entity, Name);
+        stem := ifx name && name.text.count then name.text else "clip";
+        target = tprint("animations/%", unique_path(Fs.join(root, "animations"), stem, "anim"));
+    }
+
+    clip: Property_Clip;
+
+    defer release_asset(*clip);
+    copy_tracks(*timeline.clip, *clip);
+    clip.looping = timeline.looping;
+
+    full := Fs.join(root, target);
+    failure := Fs.make_dir(Fs.parent(full), parents = true);
+
+    if !Fs.failed(failure) failure = Fs.write_text(full, encode_property_clip(*clip,, temp));
+
+    if Fs.failed(failure) {
+        log("cannot save the clip '%': %", full, Fs.describe(failure), level = .WARNING);
+        return false;
+    }
+
+    // Loading it back keeps the handles that already name this file.
+    if !load_asset_file(assets, asset_type(Property_Clip), target) return false;
+
+    handle := find(asset_pool(assets, Property_Clip), target);
+
+    saved := copy_string(target);
+
+    free(timeline.path);
+    timeline.path = saved;
+    timeline.dirty = false;
+
+    // The game needs the animation library to play it.
+    enable_animation(ed.game);
+
+    info := component_info(Property_Animator);
+
+    begin_group_named(ed, "Save clip");
+    defer end_group(ed);
+
+    add_component_cmd(ed, timeline.entity, info);
+
+    fields := struct_fields(info.info,, temp);
+    where := component_target(timeline.entity, info.id);
+
+    set_field_bytes(ed, where, find_field(fields, "clip").*, bytes_of(*handle));
+
+    browser_refresh(ed);
+
+    return true;
+}
+
+#scope_file
+
+// Writes the captured values into the entity.
+write_rest :: (ed: *Editor) {
+    timeline := *ed.timeline;
+
+    for track, index: timeline.clip.tracks {
+        if index >= timeline.rest.count break;
+        write_property(*ed.game.world, timeline.entity, resolve_property(track.target), timeline.rest[index]);
+    }
+}
+
+// Appends a copy of every track of `from` to `to`.
+copy_tracks :: (from: *Property_Clip, to: *Property_Clip) {
+    for track: from.tracks {
+        added := add_track(to, track.target);
         for key: track.curve.keys array_add(*added.curve.keys, key);
     }
 
-    handle := add_property_clip(lib, copy, name);
-
-    add(*ed.game.world, timeline.entity, Property_Animator.{ clip = handle, playing = false });
-    bump_structure(ed);
-
-    return true;
+    update_clip_duration(to);
 }

@@ -14,35 +14,58 @@ editor_new_scene :: (ed: *Editor) {
     fire_scene_hook(ed, .SCENE_OPENED, "");
 }
 
-// Replaces the scene with the one in a file. Returns false, and leaves the scene as it was, when
-// the file cannot be read or parsed.
+// The menus' and keys' ways to leave the open scene: they ask first when it has unsaved changes.
+ask_new_scene :: (ed: *Editor) {
+    if scene_is_dirty(ed) browser_ask(ed, .NEW_SCENE);
+    else editor_new_scene(ed);
+}
+
+ask_open_scene :: (ed: *Editor, path: string) {
+    if scene_is_dirty(ed) browser_ask(ed, .OPEN_SCENE, path);
+    else editor_open_scene(ed, path);
+}
+
+// The user closes the window: whether it may go now.
+ask_close :: (ed: *Editor, ui: *UI_State, window: Window_Id) -> bool {
+    if !scene_is_dirty(ed) return true;
+
+    browser_ask(ed, .CLOSE_EDITOR);
+
+    return false;
+}
+
+// Replaces the scene with the one in a file. Returns false, and leaves the scene, the history and a running game as
+// they were, when the file cannot be read or parsed.
 editor_open_scene :: (ed: *Editor, path: string) -> bool {
+    return open_scene_file(ed, path).ok;
+}
+
+// What every way to open a scene file runs. The result says why it failed, or how many warnings there were.
+open_scene_file :: (ed: *Editor, path: string) -> Scene_Load {
     text, read := read_entire_file(path);
+
     if !read {
         log("Cannot read the scene %", path, level = .ERROR);
-        return false;
+        return .{ error = "the file cannot be read" };
     }
 
     defer Basic.free(text.data);
 
+    // Nothing is touched until the whole file is known to be good: loading the old scene again would give its entities
+    // new handles, which the history and the selection do not know.
+    scene, error := parse_scene(text);
+
+    if error.count {
+        log("Cannot open the scene %: %", path, error, level = .ERROR);
+        return .{ error = error };
+    }
+
+    defer free(*scene);
+
     if is_playing(ed) editor_stop(ed);
 
-    // Parse into the live world only once the old scene is saved, so a bad file can be undone.
-    backup := scene_to_string(*ed.game.world, *ed.game.assets);
-
-    defer Basic.free(backup.data);
-
     clear(*ed.game.world);
-    loaded := load_scene(ed.game, text);
-
-    if !loaded.ok {
-        log("Cannot open the scene %: %", path, loaded.error, level = .ERROR);
-        clear(*ed.game.world);
-        load_scene(ed.game, backup);
-        update_world_matrices(*ed.game.world);
-
-        return false;
-    }
+    loaded := load_scene(ed.game, *scene);
 
     reset_after_load(ed);
     set_scene_path(ed, path);
@@ -51,37 +74,40 @@ editor_open_scene :: (ed: *Editor, path: string) -> bool {
 
     fire_scene_hook(ed, .SCENE_OPENED, path);
 
-    return true;
+    return loaded;
 }
 
-// Writes the scene to a file and remembers the path. Returns false when it cannot be written.
+// Writes the scene to a file and remembers the path. While playing that is the scene from before Play, which Stop
+// brings back, and not what the game has made of it. Returns false when it cannot be written.
 editor_save_scene :: (ed: *Editor, path: string) -> bool {
     if !path.count return false;
 
-    if !save_scene(*ed.game.world, *ed.game.assets, path) {
+    written: bool;
+
+    if ed.has_snapshot {
+        written = write_game_file(path, ed.snapshot);
+    } else {
+        preview := timeline_suspend_preview(ed);
+        written = save_scene(*ed.game.world, *ed.game.assets, path);
+        timeline_resume_preview(ed, preview);
+    }
+
+    if !written {
         log("Cannot write the scene %", path, level = .ERROR);
         return false;
     }
 
     set_scene_path(ed, path);
-    ed.saved_undo_count = scene_edit_count(ed);
+    ed.saved_step = scene_step(ed);
     log("Saved %", path);
     fire_scene_hook(ed, .SCENE_SAVED, path);
 
     return true;
 }
 
-// Whether the scene changed since it was last opened or saved. Edits to the editor's own settings
-// (render, physics, navigation, theme) are undoable too but are not part of the scene.
+// Whether the scene changed since it was last opened or saved.
 scene_is_dirty :: (ed: *Editor) -> bool {
-    return scene_edit_count(ed) != ed.saved_undo_count;
-}
-
-// How many done commands changed the scene rather than a struct the editor owns.
-scene_edit_count :: (ed: *Editor) -> s64 {
-    count := 0;
-    for ed.undo.done if !it.raw count += 1;
-    return count;
+    return scene_step(ed) != ed.saved_step;
 }
 
 set_scene_path :: (ed: *Editor, path: string) {
@@ -92,7 +118,7 @@ set_scene_path :: (ed: *Editor, path: string) {
 
 reset_after_load :: (ed: *Editor) {
     clear_undo(ed);
-    ed.saved_undo_count = 0;
+    ed.saved_step = scene_step(ed);
     ed.selection.count = 0;
     ed.primary = NO_ENTITY;
     ed.selection_rev += 1;
@@ -172,7 +198,7 @@ path_confirmed :: (ed: *Editor) {
     if !path.count return;
 
     if ed.path_action == {
-        case .OPEN_SCENE; editor_open_scene(ed, path);
+        case .OPEN_SCENE; ask_open_scene(ed, path);
         case .SAVE_SCENE; editor_save_scene(ed, path);
         case .SAVE_PREFAB; save_selection_as_prefab(ed, path);
     }
@@ -436,7 +462,11 @@ save_selection_as_prefab :: (ed: *Editor, path: string) -> bool {
     e := ed.primary;
     if !is_valid(e) || !alive(*ed.game.world, e) return false;
 
+    preview := timeline_suspend_preview(ed);
     prefab := save_prefab(ed.game, e, path);
+
+    timeline_resume_preview(ed, preview);
+
     if !is_valid(prefab) {
         log("Cannot save the prefab %", path, level = .ERROR);
         return false;
@@ -454,6 +484,9 @@ prefab_action :: (ed: *Editor, apply: bool) {
     if !is_valid(root) return;
 
     if apply {
+        preview := timeline_suspend_preview(ed);
+        defer timeline_resume_preview(ed, preview);
+
         record_overrides(ed.game, root);
         if apply_to_prefab(ed.game, root) log("Applied % to its prefab", display_name(*ed.game.world, root));
     } else {
@@ -470,7 +503,7 @@ prefab_action :: (ed: *Editor, apply: bool) {
 fill_file_menu :: (data: *void, items: *[..] Menu_Entry) {
     ed := cast(*Editor) data;
 
-    array_add(items, .{ label = "New Scene", icon = .FILE_BLANK, shortcut = "Ctrl+N", on_select = handler(ed, editor_new_scene) });
+    array_add(items, .{ label = "New Scene", icon = .FILE_BLANK, shortcut = "Ctrl+N", on_select = handler(ed, ask_new_scene) });
     array_add(items, .{ label = "Open Scene…", icon = .FOLDER_OPEN, shortcut = "Ctrl+O", on_select = handler(ed, (ed: *Editor) {
         ask_path(ed, .OPEN_SCENE);
     }) });
@@ -485,14 +518,13 @@ fill_edit_menu :: (data: *void, items: *[..] Menu_Entry) {
     ed := cast(*Editor) data;
     has_selection := ed.selection.count > 0;
 
-    undo_label := "Undo";
-
-    if ed.undo.done.count undo_label = tprint("Undo %", ed.undo.done[ed.undo.done.count - 1].label);
+    undo_text := ifx can_undo(ed) then tprint("Undo %", undo_label(ed)) else "Undo";
 
     redo_label := "Redo";
+
     if ed.undo.undone.count redo_label = tprint("Redo %", ed.undo.undone[ed.undo.undone.count - 1].label);
 
-    array_add(items, .{ label = undo_label, icon = .UNDO, shortcut = "Ctrl+Z", enabled = ed.undo.done.count > 0, on_select = handler(ed, (ed: *Editor) {
+    array_add(items, .{ label = undo_text, icon = .UNDO, shortcut = "Ctrl+Z", enabled = can_undo(ed), on_select = handler(ed, (ed: *Editor) {
         undo(ed);
     }) });
     array_add(items, .{ label = redo_label, icon = .REDO, shortcut = "Ctrl+Y", enabled = ed.undo.undone.count > 0, on_select = handler(ed, (ed: *Editor) {
@@ -795,7 +827,11 @@ build_menu_bar :: (ed: *Editor) {
 
     // The menu bar is the window's title bar when the window draws its own: it clears the system's
     // buttons, and the empty space drags the window.
-    for row(.{ align = .CENTER, background = theme().surface }) {
+    bar := row(.{ align = .CENTER, background = theme().surface });
+
+    mark_window_drag(bar.node);
+
+    for bar {
         title_leading_inset();
         menu_bar(menus);
         title_drag_area();

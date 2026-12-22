@@ -154,6 +154,7 @@ timeline_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
                 value := low + (top + TIMELINE_LANE - 4 - y) / (TIMELINE_LANE - 8) * (high - low);
 
                 timeline.selected_key = cast(s32) move_key(curve, timeline.selected_key, time, value);
+                timeline.dirty = true;
                 update_clip_duration(*timeline.clip);
             }
 
@@ -307,6 +308,14 @@ build_timeline_pane :: (ed: *Editor) {
             }) });
 
             set_label(remove_track, "Remove track");
+
+            vertical_separator();
+
+            save := button("", .{ variant = .SUBTLE, icon = .SAVE, tooltip = "Save the clip and give it to the entity", on_click = handler(ed, (ed: *Editor) {
+                timeline_commit(ed);
+            }) });
+
+            set_label(save, "Save clip");
 
             spacer();
 

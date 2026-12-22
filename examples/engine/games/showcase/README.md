@@ -13,7 +13,7 @@ arguments. It is also a game of its own, and a set of examples: each script is s
 | `netlab` | 6 | Replication: a server-side bot collects `@Replicated` pickups and clients receive them. Host or join from the editor's toolbar, or run the game with `--host` and `--join` |
 | `type` | 7 | Shaped text in Arabic, Hebrew, Devanagari and Thai on boards in the world, and a right-to-left paragraph with English and numbers that wraps on the screen |
 
-The number keys switch scene while playing. F1 and F2 draw the 3D and 2D physics worlds as wireframes. Every scene
+The number keys, or a controller's shoulder buttons, switch scene while playing. F1 and F2 draw the 3D and 2D physics worlds as wireframes. Every scene
 shows its own keys on screen.
 
 ![the editor with the showcase open](screenshots/editor.png)

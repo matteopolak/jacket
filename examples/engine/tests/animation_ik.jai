@@ -234,8 +234,8 @@ animator_applies_ik_before_skinning :: (t: *Test) {
 
     tick(game, 1.0 / 30);
 
-    hand := find_joint(get(*lib.skeletons, skeleton), "l_hand");
-    r_hand := find_joint(get(*lib.skeletons, skeleton), "r_hand");
+    hand := find_joint(get(*lib.assets.skeletons, skeleton), "l_hand");
+    r_hand := find_joint(get(*lib.assets.skeletons, skeleton), "r_hand");
     model := joint_matrices(game, e);
     hand_position := Vec3.{ model[hand].cols[3].x, model[hand].cols[3].y, model[hand].cols[3].z };
     r_position := Vec3.{ model[r_hand].cols[3].x, model[r_hand].cols[3].y, model[r_hand].cols[3].z };
@@ -342,7 +342,7 @@ skinning_follows_the_animated_pose :: (t: *Test) {
 
     assert(abs(pose[1].rotation.z - quat_axis_angle(Vec3.{ 0, 0, 1 }, 1.2).z) < 0.01);
 
-    skeleton := get(*lib.skeletons, skeleton_handle);
+    skeleton := get(*lib.assets.skeletons, skeleton_handle);
     palette := skin_palette(game, e);
 
     // Points near each joint, skinned 100% to it or shared between two.

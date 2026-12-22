@@ -283,18 +283,22 @@ step_once :: (game: *Game) {
 }
 
 // Runs a game in a window (or headless with `window = false`) until it quits. `setup` runs once to
-// add systems and spawn the scene.
+// add systems and spawn the scene. Returns false, with the reason logged, when the window or its
+// graphics device cannot be opened.
+//
+// What a frame allocates in temporary storage is gone when the frame ends; what `setup` and the code
+// before `run_game` put there stays.
 //
 // ```jai,no_run
 // main :: () {
-//     run_game(.{ title = "Hello" }, (game: *Game) {
+//     if !run_game(.{ title = "Hello" }, (game: *Game) {
 //         spawn_camera(game, .{ 0, 2, 6 });
 //         spawn_sun(game);
 //         spawn_shape(game, .BOX, .{ 0, 0.5, 0 });
-//     });
+//     }) exit(1);
 // }
 // ```
-run_game :: (options: Game_Options, setup: (game: *Game)) -> bool {
+run_game :: (options: Game_Options, setup: (game: *Game)) -> bool #must {
     game := create_game(options);
 
     defer destroy_game(game);
@@ -308,9 +312,12 @@ run_game :: (options: Game_Options, setup: (game: *Game)) -> bool {
         if !open_platform(game) return false;
         enable_audio(game);
         enable_hot_reload(game);
+        #if OS == .LINUX attach_gamepad(game);
     }
 
     setup(game);
+
+    before_frames := get_temporary_storage_mark();
 
     while !game.quit {
         dt := platform_frame(game);
@@ -318,6 +325,7 @@ run_game :: (options: Game_Options, setup: (game: *Game)) -> bool {
         if game.quit break;
 
         tick(game, dt);
+        set_temporary_storage_mark(before_frames);
 
         if options.frame_limit > 0 && game.time.frame >= options.frame_limit break;
 

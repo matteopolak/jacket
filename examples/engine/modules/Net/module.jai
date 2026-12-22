@@ -40,6 +40,9 @@
 //   acknowledged one, prediction and reconciliation, interpolation, relevancy (uniform grid, priorities, budgets).
 // - rpc: typed remote calls. lobby, lobby_http, dedicated: finding games and running headless servers.
 //
+// Asset handles in components and RPCs travel as the asset's name, so give assets the same names on both ends. An
+// asset without a name arrives as an empty handle.
+//
 // Components must be known (used once, or listed in `net_replicate`) on both ends before connecting: the handshake
 // compares a hash of the replicated schema and rejects a mismatch. Counters `NET_BYTES_SENT`, `NET_BYTES_RECEIVED` and
 // `NET_ENTITIES_REPLICATED` feed the profiler; `net_stats` and `net_report` feed the editor's network panel.

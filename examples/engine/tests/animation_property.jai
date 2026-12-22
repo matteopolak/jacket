@@ -1,6 +1,7 @@
 #import "Basic";
 #import "Extensions/Linear";
 #import "Base64";
+Property_Math :: #import "Math";
 #import "Extensions/Testing";
 #import "Extensions/Gltf";
 #import,dir "../modules/Engine_Math";
@@ -210,14 +211,14 @@ property_animator_loops_and_scrubs :: (t: *Test) {
     assert(get(*game.world, e, Property_Animator).playing);
 
     // The editor scrubs by applying the clip at a chosen time.
-    written := apply_property_clip(*game.world, e, get(*lib.property_clips, handle), 0.8);
+    written := apply_property_clip(*game.world, e, get(*lib.assets.property_clips, handle), 0.8);
 
     assert(written == 1 && approx_equal(get(*game.world, e, Light).intensity, 8, 0.0001));
 
     // An entity without the component is skipped quietly.
     bare := spawn_with(*game.world, Name.{ intern("bare") });
 
-    assert(apply_property_clip(*game.world, bare, get(*lib.property_clips, handle), 0.5) == 0);
+    assert(apply_property_clip(*game.world, bare, get(*lib.assets.property_clips, handle), 0.5) == 0);
 } @test
 
 // ---- glTF -----------------------------------------------------------------------------------
@@ -280,7 +281,7 @@ gltf_skins_and_animations_import :: (t: *Test) {
     assert(imported.skins.count == 1 && imported.clips.count == 1 && imported.clip_skin[0] == 0);
 
     // The skin lists the child first; the skeleton puts the parent first and says how it moved.
-    skeleton := get(*lib.skeletons, imported.skins[0].skeleton);
+    skeleton := get(*lib.assets.skeletons, imported.skins[0].skeleton);
 
     assert(skeleton != null && joint_count(skeleton) == 2 && validate_skeleton(skeleton));
     assert(imported.skins[0].joint_remap[0] == 1 && imported.skins[0].joint_remap[1] == 0);
@@ -292,10 +293,10 @@ gltf_skins_and_animations_import :: (t: *Test) {
     assert(approx_equal(skeleton.bind[1].position, Vec3.{ 0, 1, 0 }, 0.0001));
     assert(approx_equal(skeleton.inverse_bind[1].cols[3].y, -12, 0.0001) && approx_equal(skeleton.inverse_bind[0].cols[3].y, -11, 0.0001));
 
-    clip := get(*lib.clips, imported.clips[0]);
+    clip := get(*lib.assets.animation_clips, imported.clips[0]);
 
     assert(clip != null && clip.duration == 1 && clip.channels.count == 3);
-    assert(name_of(*lib.clips, imported.clips[0]) == "bend");
+    assert(name_of(*lib.assets.animation_clips, imported.clips[0]) == "bend");
 
     pose := NewArray(2, Transform);
 
@@ -352,7 +353,7 @@ load_gltf_remaps_skinned_meshes :: (t: *Test) {
     imported := model_animation_import(lib, model.path);
 
     assert(imported != null && imported.skins.count == 1 && imported.clips.count == 1);
-    assert(lib.skeletons.live == 1 && lib.clips.live == 1);
+    assert(lib.assets.skeletons.live == 1 && lib.assets.animation_clips.live == 1);
 
     // The mesh's joint numbers (0 and 1 in the file) now name skeleton joints (1 and 0).
     skinned: *Mesh;
@@ -366,4 +367,68 @@ load_gltf_remaps_skinned_meshes :: (t: *Test) {
     assert(skinned.skin[0].joints[0] == 1 && skinned.skin[0].joints[1] == 0);
     assert(skinned.skin[0].weights.x == 0.75);
     assert(model.nodes[3].skin == 0);
+} @test
+
+Gauge_Mood :: enum s8 {
+    LOW :: -1;
+    HIGH :: 1;
+}
+
+Gauge :: struct {
+    s8_: s8;
+    s16_: s16;
+    s32_: s32;
+    s64_: s64;
+    u8_: u8;
+    u16_: u16;
+    u32_: u32;
+    u64_: u64;
+    mood: Gauge_Mood;
+}
+
+property_integers_stop_at_the_ends_of_their_type :: (t: *Test) {
+    game := property_game();
+
+    defer destroy_game(game);
+    e := spawn_with(*game.world, Gauge.{});
+
+    // Two keys inside the range, and a curve between them that leaves it.
+    clip: Property_Clip;
+
+    defer release_asset(*clip);
+    track := add_track(*clip, "Gauge.u8_");
+
+    add_key(*track.curve, 0, 250);
+    add_key(*track.curve, 1, 250);
+    set_key_tangents(*track.curve, 0, 60, 60);
+    set_key_tangents(*track.curve, 1, -60, -60);
+    assert(curve_bounds(*track.curve).max_value > 256);
+    expect_equal(apply_property_clip(*game.world, e, *clip, 0.5), 1);
+    expect_equal(get(*game.world, e, Gauge).u8_, cast(u8) 255);
+
+    write :: (game: *Game, e: Entity, value: float) {
+        for string.["s8_", "s16_", "s32_", "s64_", "u8_", "u16_", "u32_", "u64_", "mood"] {
+            binding := resolve_property(tprint("Gauge.%", it));
+            assert(binding.valid);
+            assert(write_property(*game.world, e, binding, value));
+        }
+    }
+
+    write(game, e, 1.0e30);
+    high := get(*game.world, e, Gauge).*;
+
+    expect(high.s8_ == Property_Math.S8_MAX && high.s16_ == Property_Math.S16_MAX && high.s32_ == Property_Math.S32_MAX && high.s64_ == Property_Math.S64_MAX, tprint("%", high));
+    expect(high.u8_ == Property_Math.U8_MAX && high.u16_ == Property_Math.U16_MAX && high.u32_ == Property_Math.U32_MAX && high.u64_ == Property_Math.U64_MAX, tprint("%", high));
+
+    write(game, e, -1.0e30);
+    low := get(*game.world, e, Gauge).*;
+
+    expect(low.s8_ == Property_Math.S8_MIN && low.s16_ == Property_Math.S16_MIN && low.s32_ == Property_Math.S32_MIN && low.s64_ == Property_Math.S64_MIN, tprint("%", low));
+    expect(low.u8_ == 0 && low.u16_ == 0 && low.u32_ == 0 && low.u64_ == 0, tprint("%", low));
+
+    // Inside the range they round to the nearest, a signed enum included.
+    write(game, e, 1.4);
+    expect(get(*game.world, e, Gauge).mood == .HIGH && get(*game.world, e, Gauge).s32_ == 1);
+    write_property(*game.world, e, resolve_property("Gauge.mood"), -1);
+    expect(get(*game.world, e, Gauge).mood == .LOW);
 } @test

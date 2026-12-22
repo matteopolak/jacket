@@ -216,7 +216,7 @@ editor_plugins_load_from_a_library_and_every_kind_works :: (t: *Test) {
     dock_select(ed.dock, "inspector");
     frame_all(*rig.ui);
     expect(find_label(*rig.ui, "lamp card v1") != null);
-} @test @native_only
+} @test
 
 editor_plugins_reload_swaps_code_keeps_panes_in_place_and_drops_what_is_gone :: (t: *Test) {
     rig: Plugin_Hot_Rig;
@@ -304,7 +304,7 @@ editor_plugins_reload_swaps_code_keeps_panes_in_place_and_drops_what_is_gone :: 
     expect_equal(ed.plugins.inspectors.count, 0);
     expect_equal(ed.plugins.hooks.count, 0);
     expect(!dock_is_open(ed.dock, "stats_pane"));
-} @test @native_only
+} @test
 
 editor_plugins_a_failed_build_keeps_the_running_plugins :: (t: *Test) {
     rig: Plugin_Hot_Rig;
@@ -330,7 +330,7 @@ editor_plugins_a_failed_build_keeps_the_running_plugins :: (t: *Test) {
     expect_equal(ed.plugins.commands.count, 2);
     expect(run_command(ed, "make_one"));
     expect(is_valid(find_entity(*rig.game.world, "from v1")));
-} @test @native_only
+} @test
 
 // A library that builds and registers, then disagrees with the program about a component: its attach fails.
 PLUGIN_CONFLICT :: #string END
@@ -454,7 +454,7 @@ editor_plugins_a_failed_attach_leaves_the_editor_as_it_was :: (t: *Test) {
     select_only(ed, lamp);
     expect(plugin_log_has("selection hook v1"));
     expect(!plugin_log_has("selection hook conflict"));
-} @test @native_only
+} @test
 
 // --- The showcase's plugins ---
 
@@ -594,4 +594,4 @@ editor_plugins_the_showcase_plugins_work :: (t: *Test) {
     expect(get(*game.world, lamp, Light).color.b < 0.6);
     expect(undo(ed));
     expect(get(*game.world, lamp, Light).color.b > 0.8);
-} @test @native_only
+} @test

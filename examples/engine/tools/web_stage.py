@@ -4,7 +4,7 @@ its glue from a browser bundle, and files.json holding the game's sources and th
 
     python3 tools/browser/build_scripting_wasm.py --release --output target/web-bundle
     python3 examples/engine/tools/web_stage.py --bundle target/web-bundle --game games/hello/main.jai --out target/engine-web
-    python3 -m http.server -d target/engine-web 8000   # then open http://localhost:8000
+    npx serve target/engine-web   # then open the address it prints
 """
 import argparse
 import json

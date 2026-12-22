@@ -20,7 +20,7 @@ update :: (launcher: *Launcher, entity: Entity, game: *Game, dt: float) {
     line(*game.debug, origin, end, ifx hit.hit then Color.{ 1, 0.3, 0.2, 1 } else Color.{ 0.6, 0.6, 0.6, 1 });
 
     launcher.clock += dt;
-    fire := key_pressed(*game.input, .SPACE);
+    fire := key_pressed(*game.input, .SPACE) || key_pressed(*game.input, .PAD_A);
 
     if launcher.interval > 0 && launcher.clock >= launcher.interval fire = true;
     if !fire return;

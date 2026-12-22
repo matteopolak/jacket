@@ -31,6 +31,9 @@ net_chat_reset :: () {
 
 reliable_rpcs_arrive_once_and_in_order_under_loss_and_reordering :: (t: *Test) {
     net_chat_reset();
+
+    defer net_chat_reset();
+
     rig := net_rig(5, .{ latency = 0.04, jitter = 0.02, loss = 0.2, duplicate = 0.05, reorder = 0.2 });
 
     defer net_rig_free(rig);
@@ -77,6 +80,9 @@ reliable_rpcs_arrive_once_and_in_order_under_loss_and_reordering :: (t: *Test) {
 
 a_client_rpc_to_another_client_is_relayed :: (t: *Test) {
     net_chat_reset();
+
+    defer net_chat_reset();
+
     rig := net_rig(6, .{ latency = 0.02 });
 
     defer net_rig_free(rig);

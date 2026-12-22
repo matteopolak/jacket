@@ -373,7 +373,7 @@ forget_undo_after_reload :: (ed: *Editor, before: [] Hot_Layout) {
 
     if dropped {
         ed.undo_mark = max(ed.undo_mark - dropped, 0);
-        ed.saved_undo_count = -1;
+        ed.saved_step = new_step_id(*ed.undo); // no step has it: the scene is not as saved
     }
 }
 

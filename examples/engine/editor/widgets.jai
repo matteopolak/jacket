@@ -734,53 +734,34 @@ string_widget :: (ed: *Editor, target: Edit_Target, field: Field, source: *Node 
 
 // --- Asset and entity slots ---
 
-// The asset kind a handle field names.
-handle_kind :: (field: Field) -> Asset_Kind {
-    if field.type == cast(*Type_Info) Material_Handle return .MATERIAL;
-    if field.type == cast(*Type_Info) Texture_Handle return .TEXTURE;
-    if field.type == cast(*Type_Info) Audio_Handle return .AUDIO;
-    return .MESH;
+// The drag payload kind of an asset type: "asset/mesh", "asset/material", "asset/texture", ...
+asset_payload_kind :: (type: *Asset_Type) -> string {
+    return intern(tprint("asset/%", type.name));
 }
 
-// The drag payload kind of an asset kind: "asset/mesh", "asset/material", "asset/texture", ...
-asset_payload_kind :: (kind: Asset_Kind) -> string {
-    if #complete kind == {
-        case .MATERIAL; return "asset/material";
-        case .TEXTURE; return "asset/texture";
-        case .AUDIO; return "asset/audio";
-        case .PREFAB; return "asset/prefab";
-        case .MESH; return "asset/mesh";
-    }
-}
-
-// The icon and tint of an asset kind.
-asset_icon :: (kind: Asset_Kind) -> Icon, Color {
-    if #complete kind == {
-        case .MATERIAL; return .MATERIAL, TINT_MESH;
-        case .TEXTURE; return .IMAGE, TINT_MESH;
-        case .AUDIO; return .WAVEFORM, TINT_AUDIO;
-        case .PREFAB; return .PREFAB, TINT_PREFAB;
+// The icon and tint of an asset type.
+asset_icon :: (type: *Asset_Type) -> Icon, Color {
+    if #complete type.icon == {
+        case .FILE; return .FILE_BLANK, icon_tint(.FILE_BLANK);
         case .MESH; return .MESH, TINT_MESH;
+        case .IMAGE; return .IMAGE, TINT_MESH;
+        case .MATERIAL; return .MATERIAL, TINT_MESH;
+        case .SOUND; return .WAVEFORM, TINT_AUDIO;
+        case .PREFAB; return .PREFAB, TINT_PREFAB;
+        case .ANIMATION; return .ANIMATION_CLIP, icon_tint(.ANIMATION_CLIP);
+        case .SKELETON; return .CHARACTER, icon_tint(.CHARACTER);
+        case .GRAPH; return .ANIMATOR, icon_tint(.ANIMATOR);
     }
 }
 
-// Whether the asset exists, and its name.
-asset_name :: (game: *Game, kind: Asset_Kind, index: u32, generation: u32) -> string, bool {
-    check :: (pool: *Pool($T), index: u32, generation: u32) -> string, bool #expand {
-        handle := Handle(T).{ index, generation };
-        if !get(pool, handle) return "", false;
+// Whether the asset exists, and its name. A name with `false` is an asset that is waited for: the
+// scene names it, but it is not loaded.
+asset_name :: (game: *Game, type: *Asset_Type, index: u32, generation: u32) -> string, bool {
+    pool := type.pool(*game.assets, type);
+    name := slot_name(pool, index, generation);
+    if !slot_alive(pool, index, generation) return name, false;
 
-        name := name_of(pool, handle);
-        return ifx name.count then name else tprint("#%", index), true;
-    }
-
-    if #complete kind == {
-        case .MESH; return check(*game.assets.meshes, index, generation);
-        case .MATERIAL; return check(*game.assets.materials, index, generation);
-        case .TEXTURE; return check(*game.assets.textures, index, generation);
-        case .AUDIO; return check(*game.assets.clips, index, generation);
-        case .PREFAB; return check(*game.assets.prefabs, index, generation);
-    }
+    return ifx name.count then name else tprint("#%", index), true;
 }
 
 // What an asset or entity slot holds.
@@ -797,7 +778,7 @@ Slot_Widget :: struct {
     target: Edit_Target;
     field: Field;
     asset: bool; // else an entity
-    kind: Asset_Kind;
+    type: *Asset_Type; // an asset slot's
     component: s32 = -1; // a `Component_Handle` slot: the component type the entity must have
     popup: Popup;
     node: *Node;
@@ -805,7 +786,7 @@ Slot_Widget :: struct {
 
 // What the slot takes by drop.
 slot_rule :: (w: *Slot_Widget) -> Slot_Rule {
-    return .{ asset = w.asset, kind = w.kind, component = w.component };
+    return .{ asset = w.asset, type = w.type, component = w.component };
 }
 
 // The slot's value now.
@@ -824,7 +805,7 @@ slot_value :: (w: *Slot_Widget) -> Slot_Value {
     value.mixed = field_is_mixed(w.ed, w.target, w.field);
 
     if w.asset {
-        value.name, value.valid = asset_name(w.ed.game, w.kind, raw[0], raw[1]);
+        value.name, value.valid = asset_name(w.ed.game, w.type, raw[0], raw[1]);
     } else {
         e := Entity.{ index = raw[0], generation = raw[1] };
         value.valid = is_valid(e) && alive(*w.ed.game.world, e);
@@ -852,7 +833,7 @@ slot_paint :: (ui: *UI_State, node: *Node) {
     tint: Color;
 
     if w.asset {
-        icon_kind, tint = asset_icon(w.kind);
+        icon_kind, tint = asset_icon(w.type);
     } else {
         icon_kind = .EMPTY;
         tint = .{};
@@ -862,7 +843,7 @@ slot_paint :: (ui: *UI_State, node: *Node) {
     drawn := false;
 
     if w.asset && value.valid {
-        thumb := thumbnail_for(w.ed, w.kind, value.index, value.generation);
+        thumb := thumbnail_for(w.ed, w.type, value.index, value.generation);
 
         if thumb && thumb.ready {
             draw_image(ui, tile, thumb.image, thumb.serial);
@@ -873,7 +854,7 @@ slot_paint :: (ui: *UI_State, node: *Node) {
 
     if !drawn draw_icon_tile(ui, tile, icon_kind, ifx value.valid then tint else faded(t.text_muted, 0.7));
 
-    text := ifx value.mixed then "—" else ifx value.valid then value.name else tprint("None (%)", pretty_name(w.field.label));
+    text := ifx value.mixed then "—" else ifx value.valid then value.name else ifx value.name.count then tprint("Missing: %", value.name) else tprint("None (%)", pretty_name(w.field.label));
     right := r.x + r.w - 24;
 
     draw_text_in(ui, .{ r.x, r.y, right - r.x, r.h }, tile.x + tile.w + 8, text, control_text(!value.valid || value.mixed));
@@ -894,7 +875,7 @@ slot_open :: (w: *Slot_Widget) {
         return;
     }
 
-    if w.asset w.popup = open_asset_picker(w.ed, w.node.rect, w.kind, w.target, w.field);
+    if w.asset w.popup = open_asset_picker(w.ed, w.node.rect, w.type, w.target, w.field);
     else w.popup = open_entity_picker(w.ed, w.node.rect, w.target, w.field);
 }
 
@@ -948,7 +929,7 @@ slot_widget :: (ed: *Editor, target: Edit_Target, field: Field, asset: bool) {
     w.target = target;
     w.field = field;
     w.asset = asset;
-    if asset w.kind = handle_kind(field);
+    if asset w.type = asset_type_of(field.type);
     if field.kind == .COMPONENT w.component = field.component;
 
     on_cleanup(w, (w: *Slot_Widget) {
@@ -967,7 +948,7 @@ slot_widget :: (ed: *Editor, target: Edit_Target, field: Field, asset: bool) {
     tip := ifx asset then tprint("Drop a % here, or click to choose", pretty_name(field.label)) else ifx w.component >= 0 then tprint("Drop an entity with a % here, or click to choose", component_registry[w.component].name) else "Drop an entity here, or click to choose";
 
     tooltip(node, tip);
-    drop_target(node, ifx asset then asset_payload_kind(w.kind) else "entity", drop_handler(w, slot_drop), can_drop = drop_check(w, slot_can_drop));
+    drop_target(node, ifx asset then asset_payload_kind(w.type) else "entity", drop_handler(w, slot_drop), can_drop = drop_check(w, slot_can_drop));
     w.node = node;
 }
 

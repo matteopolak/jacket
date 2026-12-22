@@ -258,8 +258,7 @@ ray_vs_shape_local :: (shape: *Shape, o: Vec3, d: Vec3, max_t: float, rot: Quat)
                 r := ray_vs_shape_local(c.shape, lo, ld, best.distance, c.rotation);
 
                 if r.hit && (!best.hit || r.distance < best.distance) {
-                    best = r;
-                    best.normal = c.rotation * r.normal;
+                    best = r; // its normal is in the compound's space already
                     best.feature = cast(s32) i;
                 }
             }

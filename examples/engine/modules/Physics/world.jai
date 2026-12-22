@@ -86,6 +86,9 @@ Physics_World :: struct {
     shapes: [..] *Shape;
     bodies: Body_Store;
     slot_generation: [..] u32;
+    // A slot whose generation reaches this is retired when released, so a stale handle never turns valid again.
+    // Lower it before the first body or joint is added to retire slots sooner.
+    generation_limit: u32 = 0xffffffff;
     slot_dense: [..] s32;
     free_slots: [..] u32;
 
@@ -299,7 +302,8 @@ add_body :: (world: *Physics_World, desc: Body_Desc) -> Body_Id {
     return id;
 }
 
-// Removes a body, its joints, and any contact it was part of (the END events still go out).
+// Removes a body, its joints, and any contact it was part of (the END events still go out). What touched it or hung
+// from it wakes up.
 remove_body :: (world: *Physics_World, id: Body_Id) {
     i := dense_index(world, id);
     if i < 0 return;
@@ -320,7 +324,14 @@ remove_body :: (world: *Physics_World, id: Body_Id) {
 
     for m, mi: world.manifolds {
         if m.a == id.index || m.b == id.index {
-            if m.flags & .TOUCHING emit_manifold_end(world, *world.manifolds[mi]);
+            if m.flags & .TOUCHING {
+                emit_manifold_end(world, *world.manifolds[mi]);
+
+                // A sensor holds nothing up.
+                other := ifx m.a == id.index then m.b else m.a;
+                if !(m.flags & .SENSOR) wake_dense(world, world.slot_dense[other]);
+            }
+
             continue;
         }
 
@@ -337,7 +348,7 @@ remove_body :: (world: *Physics_World, id: Body_Id) {
     if i != last world.slot_dense[moved.index] = cast(s32) i;
 
     world.slot_dense[id.index] = -1;
-    array_add(*world.free_slots, id.index);
+    if world.slot_generation[id.index] < world.generation_limit array_add(*world.free_slots, id.index);
 }
 
 // Recomputes inverse mass and inertia of a body from its shape and density.

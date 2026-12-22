@@ -51,7 +51,7 @@ mouse_ground :: (game: *Game, point: *Vec3) -> bool {
 }
 
 main :: () {
-    run_game(.{ title = "Navigation" }, (game: *Game) {
+    if !run_game(.{ title = "Navigation" }, (game: *Game) {
         spawn_camera(game, .{ 0, 24, 18 }, look_at = .{ 0, 0, 2 });
         spawn_sun(game);
 
@@ -82,7 +82,7 @@ main :: () {
 
         add_system(game, "wander", .UPDATE, (game: *Game) {
             input := *game.input;
-            if key_pressed(input, .ESCAPE) game.quit = true;
+            if key_pressed(input, .ESCAPE) || key_pressed(input, .PAD_BACK) game.quit = true;
 
             service := navigation(game);
 
@@ -125,5 +125,5 @@ main :: () {
                 }
             }
         });
-    });
+    }) exit(1);
 }

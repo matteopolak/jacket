@@ -13,6 +13,7 @@
 
 Scripting_Fs :: #import "Extensions/File";
 Scripting_Sys :: #import "Extensions/System";
+Scripting_Process :: #import "Process";
 
 SCRIPTING_ENGINE_DIR :: #run Scripting_Fs.normalize(tprint("%/..", #filepath));
 
@@ -691,4 +692,41 @@ scripting_demo_game_plays_headless :: (t: *Test) {
     expect(Scripting_Sys.succeeded(result), tprint("%: % %\n%", program, result.status, result.code, result.err));
 
     expect_equal(result.out, "score 1\nhurt true\nwalked true\nshapes 4\npickup moved true\n");
+} @test
+
+// The editor runs from the file its next build replaces. On Windows a running program stands in that place.
+scripting_installs_a_build_over_the_running_program :: (t: *Test) {
+    folder, made := Scripting_Fs.make_temp_dir("jacket-install-");
+
+    expect(!Scripting_Fs.failed(made));
+    defer Scripting_Fs.remove_temp_dir(*folder);
+
+    output := Scripting_Fs.join(folder.path, "editor.exe");
+    next := Scripting_Fs.join(folder.path, "editor.next.exe");
+
+    #if OS == .WINDOWS {
+        expect(!Scripting_Fs.failed(Scripting_Fs.copy("C:/Windows/System32/PING.EXE", output)));
+
+        process: Scripting_Process.Process;
+
+        expect(Scripting_Sys.start_process(*process, output, "-n", "60", "127.0.0.1", capture_and_return_output = true));
+
+        // Ends it before the folder it runs from is removed.
+        defer {
+            Scripting_Process.kill_process(*process);
+            Scripting_Process.deinit(*process);
+        }
+    } else {
+        expect(!Scripting_Fs.failed(Scripting_Fs.write_text(output, "old")));
+    }
+
+    expect(!Scripting_Fs.failed(Scripting_Fs.write_text(next, "new")));
+    expect_equal(install_script_build(next, output), "");
+
+    text, read := Scripting_Fs.read_text(output);
+
+    defer Basic.free(text.data);
+
+    expect(!Scripting_Fs.failed(read));
+    expect_equal(text, "new");
 } @test

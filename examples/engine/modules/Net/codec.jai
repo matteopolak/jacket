@@ -3,7 +3,8 @@
 // A struct becomes a message: member number N (counting the members that can be sent, from 1) is
 // field N. Integers are varints (zigzag when signed), floats are `fixed32`/`fixed64`, strings are
 // length-delimited, nested structs (Vec3, Transform...) are sub-messages and fixed arrays are
-// repeated fields. Notes on a member change how it is sent:
+// repeated fields. An asset handle (`Handle(T)`) is the asset's name, so each side finds it in its
+// own pools. Notes on a member change how it is sent:
 //
 //   `@quantize(0.01)`  floats (also inside a nested Vec3) become zigzag varints of value / step;
 //                      on a Quat it selects the 32-bit smallest-three form
@@ -28,6 +29,7 @@ Wire_Kind :: enum u8 {
     QFLOAT; // a float sent as a zigzag varint of value / step
     QUAT3; // a quaternion in 32 bits
     ENTITY; // an entity handle, sent as its network id
+    ASSET; // an asset handle, sent as the asset's name
     STRUCT;
     ARRAY; // a fixed array of any of the above
 }
@@ -43,6 +45,7 @@ Field_Codec :: struct {
     step: float;
     inverse_step: float;
     nested: *Struct_Codec; // STRUCT, or the element of a struct array
+    handle: *Type_Info_Struct; // ASSET, or the element of a handle array: the `Handle(T)`
     element: Wire_Kind; // ARRAY: how one element travels
     element_stride: s64;
     count: s32; // ARRAY
@@ -58,16 +61,19 @@ Struct_Codec :: struct {
     skipped: [..] string; // members that cannot be sent
 }
 
-// Turns entity handles into network ids and back while a message is encoded or decoded. Net sets
-// these around each snapshot; with none set, entity members travel as zero.
-Entity_Map :: struct {
+// Turns entity and asset handles into what means the same on both sides, and back, while a message
+// is encoded or decoded. Net sets one around everything it sends and receives; with none set, these
+// members travel empty.
+Wire_Map :: struct {
     user: *void;
-    to_wire: (user: *void, entity: Entity) -> u32;
-    from_wire: (user: *void, id: u32) -> Entity;
+    entity_to_wire: (user: *void, entity: Entity) -> u32;
+    entity_from_wire: (user: *void, id: u32) -> Entity;
+    asset_to_wire: (user: *void, handle: *Type_Info_Struct, value: *u8) -> string;
+    asset_from_wire: (user: *void, handle: *Type_Info_Struct, name: string, value: *u8);
 }
 
-// The map used by `Entity` members. Set by Net while it encodes and decodes.
-entity_map: Entity_Map;
+// The map used by `Entity` and `Handle(T)` members. Set by Net while it encodes and decodes.
+wire_map: Wire_Map;
 
 // A note added to a member from outside its struct (for engine types that carry no notes).
 Note_Override :: struct {
@@ -351,6 +357,12 @@ scalar_kind :: (field: *Field_Codec, type: *Type_Info, step: float, smallest: bo
                 return true;
             }
 
+            if is_handle_type(type) {
+                kind.* = .ASSET;
+                field.handle = struct_info;
+                return true;
+            }
+
             if type == cast(*Type_Info) Quat && (smallest || step != 0) {
                 kind.* = .QUAT3;
                 return true;
@@ -390,6 +402,7 @@ wire_type_of :: (kind: Wire_Kind) -> Wire_Type {
         case .BOOL; return .VARINT;
         case .QFLOAT; return .VARINT;
         case .ENTITY; return .VARINT;
+        case .ASSET; return .LENGTH;
         case .F32; return .FIXED32;
         case .QUAT3; return .FIXED32;
         case .F64; return .FIXED64;

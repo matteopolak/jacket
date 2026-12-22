@@ -160,6 +160,47 @@ render_with_every_effect_off_is_valid :: (t: *Test) {
     assert(f.renderer.graph.stats.compiles == 2);
 } @test @needs(.GPU)
 
+// The shadow maps are drawn again only when something that casts one, or the light's view, changed.
+render_keeps_shadow_maps_until_a_caster_changes :: (t: *Test) {
+    f: Render_Fixture;
+    settings := test_settings();
+    settings.gi = false; // still converging from frame to frame, which would tell the two apart
+
+    if !open_fixture(t, *f, settings) return;
+
+    defer close_fixture(t, *f);
+
+    build_basic_scene(f.game);
+
+    box := spawn_with(*f.game.world, Transform.{ position = .{ -2, 0.5, 0 } }, Mesh_Renderer.{ mesh = add_mesh(*f.game.assets, make_box()), material = material(f.game, .{ 1, 1, 0, 1 }) });
+
+    frame(*f);
+    frame(*f);
+
+    // A frame that differs in what no shadow depends on.
+    f.renderer.settings.exposure = 1.5;
+    frame(*f);
+    assert(f.renderer.stats.shadow_draws == 0, "unchanged casters were drawn again: %", f.renderer.stats.shadow_draws);
+    kept := read_pixels(f.renderer, f.target);
+
+    defer array_free(kept);
+
+    f.renderer.settings.reuse_frames = false; // draws everything
+    frame(*f);
+    assert(f.renderer.stats.shadow_draws > 0);
+    drawn := read_pixels(f.renderer, f.target);
+
+    defer array_free(drawn);
+
+    for kept assert(abs(cast(int) it - cast(int) drawn[it_index]) <= 2, "kept shadows differ from drawn ones at byte %", it_index);
+
+    f.renderer.settings.reuse_frames = true;
+    frame(*f);
+    get(*f.game.world, box, Transform).position.x = -3;
+    frame(*f);
+    assert(f.renderer.stats.shadow_draws > 0, "a moved caster left its old shadow");
+} @test @needs(.GPU)
+
 render_batches_instances_of_one_mesh :: (t: *Test) {
     f: Render_Fixture;
     if !open_fixture(t, *f) return;
@@ -690,6 +731,9 @@ render_reuses_a_frame_that_would_not_change :: (t: *Test) {
 
     expect_equal(f.renderer.stats.frames, drawn);
     expect_equal(f.renderer.stats.frames_reused, 8 - drawn);
+    // A reused frame still writes its uniforms. Left unsubmitted, the staging memory behind them
+    // grows with every frame until the device runs out and is lost.
+    expect_equal(f.renderer.gpu.unsubmitted_bytes, 0);
 
     // Moving the box draws again, as does a change of settings.
     box := get(*f.game.world, Entity.{ 1, 1 }, Transform);
@@ -710,6 +754,91 @@ render_reuses_a_frame_that_would_not_change :: (t: *Test) {
     tick(f.game, 1.0 / 60);
     render(f.renderer, f.game, other);
     expect_equal(f.renderer.stats.frames, drawn + 3);
+} @test @needs(.GPU)
+
+render_leaves_refinement_for_later_when_told_to :: (t: *Test) {
+    settings := test_settings();
+    settings.gi_max_probes = 64;
+    settings.gi_probes_per_frame = 16;
+
+    f: Render_Fixture;
+    if !open_fixture(t, *f, settings) return;
+
+    defer close_fixture(t, *f);
+
+    build_basic_scene(f.game);
+
+    for 1..3 frame(*f);
+
+    // A still scene that would only gain from more probe updates is left alone with `refine` off.
+    f.renderer.refine = false;
+    drawn := f.renderer.stats.frames;
+    next := f.renderer.gi.next_probe;
+
+    for 1..80 frame(*f);
+
+    expect_equal(f.renderer.stats.frames, drawn);
+    expect_equal(f.renderer.gi.next_probe, next);
+
+    // A change is still drawn, with the probes as they are.
+    box := get(*f.game.world, Entity.{ 1, 1 }, Transform);
+
+    expect(box != null);
+    box.position.x += 0.5;
+    frame(*f);
+    expect_equal(f.renderer.stats.frames, drawn + 1);
+    expect_equal(f.renderer.gi.next_probe, next);
+
+    // The frames left alone did not count towards settling: refinement goes on.
+    f.renderer.refine = true;
+
+    for 1..3 frame(*f);
+
+    expect_equal(f.renderer.stats.frames, drawn + 4);
+    expect(!f.renderer.gi_settled);
+} @test @needs(.GPU)
+
+render_keeps_settled_probes_when_only_the_camera_moves :: (t: *Test) {
+    settings := test_settings();
+    settings.gi_max_probes = 64;
+    settings.gi_probes_per_frame = 64;
+
+    f: Render_Fixture;
+    if !open_fixture(t, *f, settings) return;
+
+    defer close_fixture(t, *f);
+
+    build_basic_scene(f.game);
+
+    for 1..80 frame(*f);
+
+    drawn := f.renderer.stats.frames;
+    traced := f.renderer.gi.frame;
+
+    // The view changes, so it is drawn, with the light the probes already hold.
+    camera := get(*f.game.world, main_camera(f.game), Transform);
+
+    expect(camera != null);
+    camera.position.x += 0.5;
+
+    for 1..3 frame(*f);
+
+    expect(f.renderer.stats.frames > drawn);
+    expect_equal(f.renderer.gi.frame, traced);
+
+    // A change of what the probes see traces them again: an object, a light, the sky.
+    box := get(*f.game.world, Entity.{ 1, 1 }, Transform);
+
+    box.position.x += 0.5;
+    frame(*f);
+    expect_equal(f.renderer.gi.frame, traced + 1);
+
+    for 1..80 frame(*f);
+
+    traced = f.renderer.gi.frame;
+    f.renderer.settings.ambient *= 2;
+    frame(*f);
+    expect_equal(f.renderer.gi.frame, traced + 1);
 } @test @needs(.GPU)
 
 render_global_illumination_settles_in_a_still_scene :: (t: *Test) {

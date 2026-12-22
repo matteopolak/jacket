@@ -216,7 +216,7 @@ browser_drags_assets_and_files :: (t: *Test) {
     _ := add_material(*game.assets, .{ base_color = .{ 1, 0, 0, 1 } }, "red");
     _ := add_clip(*game.assets, make_clip(.[0.1, -0.5, 0.25, 0.0]), "beep");
 
-    browser_navigate_scene(ed, cast(s32) Asset_Kind.MESH);
+    browser_navigate_scene(ed, cast(s32) asset_type(Mesh).index);
     item: *Browser_Item;
     for ed.browser.view if ed.browser.items[it].name == "crate" item = *ed.browser.items[it];
 
@@ -229,16 +229,14 @@ browser_drags_assets_and_files :: (t: *Test) {
 
     expect_equal(index, mesh.index);
     expect_equal(generation, mesh.generation);
-    kind, ok := payload_asset_kind(*payload);
+    expect(payload_asset_type(*payload) == asset_type(Mesh));
 
-    expect(ok && kind == .MESH);
-
-    browser_navigate_scene(ed, cast(s32) Asset_Kind.MATERIAL);
+    browser_navigate_scene(ed, cast(s32) asset_type(Material).index);
     for ed.browser.view if ed.browser.items[it].name == "red" item = *ed.browser.items[it];
 
     expect_equal(browser_payload(ed, item).kind, "asset/material");
 
-    browser_navigate_scene(ed, cast(s32) Asset_Kind.AUDIO);
+    browser_navigate_scene(ed, cast(s32) asset_type(Audio_Clip).index);
     for ed.browser.view if ed.browser.items[it].name == "beep" item = *ed.browser.items[it];
 
     expect_equal(browser_payload(ed, item).kind, "asset/audio");
@@ -270,7 +268,7 @@ browser_picks_tile_pictures :: (t: *Test) {
     add_material(*game.assets, .{ base_color = .{ 0, 1, 0, 1 } }, "green");
     tone := add_clip(*game.assets, make_clip(.[0.5, -1.0, 0.25, 0.0, 0.1, 0.2, 0.3, 0.4]), "tone");
 
-    browser_navigate_scene(ed, cast(s32) Asset_Kind.MATERIAL);
+    browser_navigate_scene(ed, cast(s32) asset_type(Material).index);
     material: *Browser_Item;
     for ed.browser.view if ed.browser.items[it].name == "green" material = *ed.browser.items[it];
 
@@ -279,11 +277,11 @@ browser_picks_tile_pictures :: (t: *Test) {
     visual := tile_visual(ed, material);
 
     expect(visual == .SWATCH || visual == .PICTURE);
-    swatch := material_swatch(game, material);
+    swatch := item_swatch(game, material);
 
     expect(swatch.g > 0.99 && swatch.r < 0.01);
 
-    browser_navigate_scene(ed, cast(s32) Asset_Kind.AUDIO);
+    browser_navigate_scene(ed, cast(s32) asset_type(Audio_Clip).index);
     clip: *Browser_Item;
     for ed.browser.view if ed.browser.items[it].name == "tone" clip = *ed.browser.items[it];
 
@@ -297,9 +295,10 @@ browser_picks_tile_pictures :: (t: *Test) {
     }
 
     // The waveform keeps the loudest sample of each bucket.
-    peaks := waveform_peaks(get(*game.assets.clips, tone), 2);
+    peaks: [2] float;
 
-    expect_equal(peaks.count, 2);
+    waveform_peaks(get(*game.assets.clips, tone), peaks);
+
     expect(peaks[0] > 0.99);
 } @test
 

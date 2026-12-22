@@ -90,13 +90,13 @@ import_gltf_skins_and_animations :: (asset: *Gltf_Module.Gltf_Asset, lib: *Anima
         array_add(*folds, fold);
 
         entry := import_skin(asset, skin_index, *node_joint[skin_index], *folds[skin_index]);
-        entry.skeleton = add(*lib.skeletons, entry.skeleton_data, tprint("skin %", skin_index));
+        entry.skeleton = add(*lib.assets.skeletons, entry.skeleton_data, tprint("skin %", skin_index));
         array_add(*result.skins, .{ entry.skeleton, entry.joint_remap });
     }
 
     for document.animations {
         clip, skin_index := import_animation(asset, it, node_joint, folds);
-        array_add(*result.clips, add(*lib.clips, clip, it.name));
+        array_add(*result.clips, add(*lib.assets.animation_clips, clip, it.name));
         array_add(*result.clip_skin, skin_index);
     }
 

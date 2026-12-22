@@ -68,12 +68,13 @@ build_particles_demo :: (game: *Game) -> Demo {
     water.seed = 21;
     demo.fountain = spawn_with(*game.world, Transform.{ position = water_place + Vec3.{ 0, 1.25, 0 } }, water, Name.{ intern("fountain") });
 
-    spawn_text(game, "WASD/arrows: move   Esc: quit   P: pause   R: restart\n1-4: fire, smoke, sparks, fountain on/off   B: burst of sparks", .{ 16, 16, 0 });
+    spawn_text(game, "WASD/arrows or sticks: move   Esc/View: quit   P/Menu: pause   R/Y: restart\n1-4: fire, smoke, sparks, fountain on/off   B or A button: burst of sparks", .{ 16, 16, 0 });
 
     return demo;
 }
 
-// Keys: 1-4 switch an effect, B bursts sparks, R restarts every effect, P pauses.
+// Keys: 1-4 switch an effect, B (controller A) bursts sparks, R (Y) restarts every effect, P (Menu)
+// pauses.
 drive_particles_demo :: (game: *Game, demo: Demo) {
     input := *game.input;
 
@@ -87,7 +88,7 @@ drive_particles_demo :: (game: *Game, demo: Demo) {
         emitter.playing = !emitter.playing;
     }
 
-    if key_pressed(input, .B) emit_burst(game, demo.sparks, 60);
-    if key_pressed(input, .R) for effects restart_particles(game, it);
-    if key_pressed(input, .P) game.state = ifx game.state == .PLAYING then Play_State.PAUSED else .PLAYING;
+    if key_pressed(input, .B) || key_pressed(input, .PAD_A) emit_burst(game, demo.sparks, 60);
+    if key_pressed(input, .R) || key_pressed(input, .PAD_Y) for effects restart_particles(game, it);
+    if key_pressed(input, .P) || key_pressed(input, .PAD_START) game.state = ifx game.state == .PLAYING then Play_State.PAUSED else .PLAYING;
 }

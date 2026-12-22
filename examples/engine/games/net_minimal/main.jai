@@ -46,10 +46,10 @@ main :: () {
 
     if args.count > 1 address = args[1];
 
-    run_game(.{ title = "net_minimal" }, (game: *Game) {
+    if !run_game(.{ title = "net_minimal" }, (game: *Game) {
         spawn_camera(game, .{ 0, 8, 6 }, look_at = .{ 0, 0, 0 });
         spawn_sun(game);
         spawn_shape(game, .PLANE, color = .{ 0.3, 0.35, 0.3, 1 });
         setup(game, net_join(game, address));
-    });
+    }) exit(1);
 }

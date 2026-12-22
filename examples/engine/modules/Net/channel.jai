@@ -16,6 +16,9 @@
 // Reliable messages are delivered once and in order. Unreliable messages are delivered at most
 // once, in whatever order they come. A message too big for a packet is split: reliable ones into
 // ordered parts, unreliable ones into fragments that are dropped together if any is lost.
+//
+// The receiver keeps early reliable messages only up to `RELIABLE_WINDOW` ids past the one it waits
+// for, so the sender holds later ones back until the oldest unacknowledged message is acknowledged.
 
 // The first byte of a packet.
 Packet_Kind :: enum u8 {
@@ -38,6 +41,7 @@ FRAGMENT_CHUNK :: 1000;
 // Most packets sent between flushes.
 MAX_PACKETS_PER_FLUSH :: 16;
 
+// How many ids past the oldest unacknowledged reliable message may be on the way.
 RELIABLE_WINDOW :: 512;
 
 Item_Type :: enum u8 {
@@ -249,9 +253,13 @@ conn_flush :: (c: *Conn, now: float64, t: *Transport, peer: Peer, tag: u32 = 0, 
     while packets < MAX_PACKETS_PER_FLUSH {
         due := false;
 
-        for c.out_reliable if it.sends == 0 || now - it.last_sent >= resend_timeout(c) {
-            due = true;
-            break;
+        for *c.out_reliable {
+            if !in_send_window(c, it) break;
+
+            if reliable_is_due(c, it, now) {
+                due = true;
+                break;
+            }
         }
 
         more_unreliable := cursor < pending.count;
@@ -273,8 +281,8 @@ conn_flush :: (c: *Conn, now: float64, t: *Transport, peer: Peer, tag: u32 = 0, 
 
         // Reliable messages first.
         for *m: c.out_reliable {
-            if record.reliable_count >= 16 break;
-            if m.sends > 0 && now - m.last_sent < resend_timeout(c) continue;
+            if record.reliable_count >= 16 || !in_send_window(c, m) break;
+            if !reliable_is_due(c, m, now) continue;
 
             size := 1 + 2 + 3 + m.data.count;
             if size > budget break;
@@ -461,6 +469,17 @@ queue_reliable :: (c: *Conn, flag: u8, bytes: [] u8) {
     array_add(*c.out_reliable, .{ id = c.next_reliable_id, data = copy });
     c.next_reliable_id += 1;
     c.stats.reliable_sent += 1;
+}
+
+// Whether the receiver is sure to keep this message when it arrives. It waits for no id older than
+// our oldest unacknowledged one (`out_reliable` is in id order).
+in_send_window :: (c: *Conn, m: *Reliable_Out) -> bool {
+    return m.id - c.out_reliable[0].id <= RELIABLE_WINDOW;
+}
+
+// Whether a reliable message has not been sent yet, or was sent and not acknowledged in time.
+reliable_is_due :: (c: *Conn, m: *Reliable_Out, now: float64) -> bool {
+    return m.sends == 0 || now - m.last_sent >= resend_timeout(c);
 }
 
 write_header :: (c: *Conn, w: *Byte_Writer, now: float64) {

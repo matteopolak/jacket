@@ -7,6 +7,7 @@
 #import,dir "../modules/Engine";
 
 Scene_Fs :: #import "Extensions/File";
+Scene_Raw :: #import "File";
 
 // --- Components of the tests: nested structs, enums, flags, arrays, references ---
 
@@ -228,6 +229,7 @@ scene_custom_components_round_trip :: (t: *Test) {
 
     array_add(*value.history, 5, -6, 7);
     add(w, hero, value);
+    array_free(value.history);
     add(w, hero, Marker.{});
     add(w, hero, Scratch.{ value = 99 });
     add(w, hero, Name.{ intern("hero") });
@@ -259,9 +261,6 @@ scene_custom_components_round_trip :: (t: *Test) {
     assert(got.history.count == 3 && got.history[0] == 5 && got.history[1] == -6 && got.history[2] == 7);
     assert(got.secret == 7 && got.cache == 9); // not saved: defaults
     assert(has(b, loaded, Marker) && !has(b, loaded, Scratch));
-
-    array_free(got.history);
-    array_free(get(w, hero, Hero).history);
 } @test
 
 // A component reference to a component of another entity.
@@ -530,7 +529,6 @@ scene_toml_round_trips :: (t: *Test) {
     result := load_scene_toml(target, toml);
 
     assert(result.ok && result.warnings == 0 && result.entities.count == 6);
-    array_free(get(*target.world, find_entity(*target.world, "hero"), Hero).history);
 
     // The same scene as JSON: saving what was loaded gives the same document either way.
     fresh := scene_game();
@@ -553,9 +551,6 @@ scene_toml_round_trips :: (t: *Test) {
     hero := get(*fresh.world, find_entity(*fresh.world, "hero"), Hero);
 
     assert(hero.level == 18446744073709551615 && hero.stats.mood == .ANGRY && hero.stats.perks == (Perk.FAST | .LUCKY));
-    array_free(hero.history);
-    array_free(get(*source.world, find_entity(*source.world, "hero"), Hero).history);
-
     assert(!load_scene_toml(fresh, "this is = = not toml").ok);
 } @test
 
@@ -599,5 +594,199 @@ builtin_components_include_the_physics_character_2d_bodies_and_animation :: (t: 
 
     for name: string.["Character_Controller", "Rigid_Body_2D", "Collider_2D", "Property_Animator"] {
         expect(find_component(name) != null, tprint("% is not registered for scenes", name));
+    }
+} @test
+
+Route_Leg :: struct {
+    samples: [..] s32;
+}
+
+Route :: struct {
+    stops: [..] Entity;
+    legs: [..] Route_Leg;
+    gates: [2] Route_Leg;
+}
+
+scene_copy_gives_resizable_arrays_their_own_storage :: (t: *Test) {
+    world: World;
+
+    defer free(*world);
+
+    root := spawn(*world);
+    child := spawn(*world);
+
+    set_parent(*world, child, root);
+
+    route: Route;
+
+    array_add(*route.stops, child);
+    leg: Route_Leg;
+
+    array_add(*leg.samples, 1);
+    array_add(*route.legs, leg);
+    array_add(*route.gates[1].samples, 2);
+    add(*world, root, route);
+    free_route(*route);
+
+    copy := copy_entity(*world, root);
+    original := get(*world, root, Route);
+    copied := get(*world, copy, Route);
+
+    // References among the copied entities follow the copy, and leave the original alone.
+    expect_equal(original.stops[0], child);
+    expect(copied.stops[0] != child);
+    expect_equal(parent_of(*world, copied.stops[0]), copy);
+
+    expect(copied.legs.data != original.legs.data);
+    copied.legs[0].samples[0] = 10;
+    copied.gates[1].samples[0] = 20;
+    array_add(*copied.legs, .{});
+
+    expect_equal(original.legs.count, 1);
+    expect_equal(original.legs[0].samples[0], 1);
+    expect_equal(original.gates[1].samples[0], 2);
+} @test
+
+free_route :: (route: *Route) {
+    for route.legs array_free(it.samples);
+    for route.gates array_free(it.samples);
+    array_free(route.legs);
+    array_free(route.stops);
+}
+
+// Adding the copy's components can grow the table the original's are in.
+scene_copy_of_an_entity_in_a_full_table_keeps_its_values :: (t: *Test) {
+    world: World;
+
+    defer free(*world);
+
+    // A table starts with room for 16 entities.
+    originals: [16] Entity;
+    for *originals it.* = spawn_with(*world, Spin.{ speed = cast(float) it_index }, Stats.{ health = 50, armor = 7 });
+
+    copy := copy_entity(*world, originals[15]);
+
+    expect(get(*world, copy, Spin).speed == 15);
+    expect(get(*world, copy, Stats).armor == 7);
+    expect(get(*world, copy, Stats).health == 50);
+} @test
+
+Turret_Aim :: struct {
+    lead: float;
+    on_fire: ();
+}
+
+Turret :: struct {
+    ammo: s32;
+    target_cache: *s32;
+    aim: Turret_Aim;
+    watchers: [..] *s32;
+    scratch: *u8; @transient
+}
+
+scene_warns_once_for_each_member_it_cannot_write :: (t: *Test) {
+    world: World;
+
+    defer free(*world);
+    assets: Assets;
+
+    defer free(*assets);
+
+    for 1..3 spawn_with(*world, Turret.{ ammo = 8 });
+
+    for 1..2 {
+        text := scene_to_string(*world, *assets);
+        expect(contains(text, "\"ammo\"") && !contains(text, "target_cache"));
+        Basic.free(text.data);
+    }
+
+    warnings: [..] string;
+    warnings.allocator = temp;
+    for log_entries if it.level == .WARNING && contains(it.text, "'Turret'") array_add(*warnings, it.text);
+
+    expect(warnings.count == 3, tprint("%", warnings));
+
+    for member: string.["target_cache", "aim.on_fire", "watchers"] {
+        named := 0;
+        for warnings if contains(it, tprint("'%'", member)) named += 1;
+        expect(named == 1, tprint("% is named % times in %", member, named, warnings));
+    }
+} @test
+
+// A second name for a file shows how it was saved over: a file written in place changes under both names, a
+// replaced one keeps the old content under the other name, so there is always one whole file.
+saving_replaces_the_old_file :: (t: *Test) {
+    folder, failure := Scene_Fs.make_temp_dir("jacket-engine-save-");
+
+    assert(!Scene_Fs.failed(failure));
+    defer Scene_Fs.remove_temp_dir(*folder);
+
+    game := create_game(.{ window = false, threads = 0, asset_root = folder.path });
+
+    defer destroy_game(game);
+    e := spawn_with(*game.world, Name.{ intern("before") });
+
+    for name: string.["level.scene", "thing.prefab"] {
+        path := Scene_Fs.join(folder.path, name);
+        old := Scene_Fs.join(folder.path, tprint("%.old", name));
+
+        set_name(game, e, "before");
+        expect(scene_save_as(game, e, name, path));
+        assert(Scene_Raw.file_link(old, path));
+
+        set_name(game, e, "after");
+        expect(scene_save_as(game, e, name, path));
+
+        expect(contains(Scene_Fs.read_text(path,, temp), "after"));
+        expect(contains(Scene_Fs.read_text(old,, temp), "before"), tprint("% was written over in place", name));
+        assert(!Scene_Fs.failed(Scene_Fs.erase(old)));
+    }
+
+    // Nothing else is left behind, and a file that cannot be written is reported.
+    entries, _, _ := Scene_Fs.list(folder.path,, temp);
+
+    expect_equal(entries.count, 2);
+    expect(!save_scene(*game.world, *game.assets, Scene_Fs.join(folder.path, "missing", "level.scene")));
+    expect(!is_valid(save_prefab(game, e, "missing/thing.prefab")));
+} @test
+
+// Saves the world as a scene, or `e` as a prefab, by the name of the file.
+scene_save_as :: (game: *Game, e: Entity, name: string, path: string) -> bool {
+    if ends_with(name, ".prefab") return is_valid(save_prefab(game, e, name));
+    return save_scene(*game.world, *game.assets, path);
+}
+
+scene_vectors_that_are_not_finite_still_load :: (t: *Test) {
+    zero := 0.0;
+    nan := zero / zero;
+    infinity := 1 / zero;
+
+    game := scene_headless();
+
+    defer destroy_game(game);
+    spawn_with(*game.world, Transform.{ position = Vec3.{ nan, infinity, 3 }, scale = Vec3.{ 2, -infinity, 2 } });
+
+    json := scene_to_string(*game.world, *game.assets);
+    toml := save_scene_toml(*game.world, *game.assets);
+
+    defer {
+        Basic.free(json.data);
+        Basic.free(toml.data);
+    }
+
+    for text, form: string.[json, toml] {
+        other := scene_headless();
+
+        defer destroy_game(other);
+        loaded := ifx form == 1 then load_scene_toml(other, text) else load_scene(other, text);
+
+        assert(loaded.ok);
+        expect_equal(loaded.warnings, 0);
+
+        // As for a lone number: what is not finite becomes 0, and the rest of the vector is kept.
+        place := get(*other.world, loaded.entities[0], Transform);
+
+        expect(place.position == Vec3.{ 0, 0, 3 }, tprint("position %", place.position));
+        expect(place.scale == Vec3.{ 2, 0, 2 }, tprint("scale %", place.scale));
     }
 } @test

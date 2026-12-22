@@ -632,17 +632,24 @@ create_body :: (service: *Physics_Service, game: *Game, e: Entity, rb: *Rigid_Bo
 
     link := ensure_link(service, id);
     link.* = .{
-        entity = e, generation = id.generation,
-        prev_position = t.position, prev_rotation = t.rotation, position = t.position, rotation = t.rotation,
-        last_position = t.position, last_rotation = t.rotation,
-        body = rb.*, collider = collider, scale = t.scale,
+        entity = e,
+        generation = id.generation,
+        prev_position = t.position,
+        prev_rotation = t.rotation,
+        position = t.position,
+        rotation = t.rotation,
+        last_position = t.position,
+        last_rotation = t.rotation,
+        body = rb.*,
+        collider = collider,
+        scale = t.scale,
     };
 
     rb.handle = pack_body(id);
     link.body.handle = rb.handle;
 }
 
-// Turns the world's events of the last operation into entity events.
+// Turns the world's events since the last call into entity events. It takes them, so none is reported twice.
 collect_events :: (service: *Physics_Service) {
     for e: Phys.get_events(service.world) {
         a := link_of(service, e.a);
@@ -659,6 +666,8 @@ collect_events :: (service: *Physics_Service) {
         out.impulse = e.impulse;
         array_add(*service.events, out);
     }
+
+    service.world.events.count = 0;
 }
 
 // The rotation change from `from` to `to` as an angular velocity over `dt`.
@@ -689,7 +698,6 @@ run_physics_step :: (game: *Game) {
     }
 
     service.step_events_start = service.events.count;
-    world.events.count = 0; // what is left of the last step has been collected
 
     // Bodies whose entity or components are gone, or that were reset, are removed. Walking
     // backwards is safe because removal moves the last body into the hole.

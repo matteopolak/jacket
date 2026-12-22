@@ -69,6 +69,14 @@ hot_state_of :: (game: *Game) -> *Hot_State {
 
         for *state.slots {
             if scripts && it.generation discard_scripts(scripts, it.generation);
+
+            // The registry outlives the game: what it knows of this library's components must not point into it.
+            owner := it.owner;
+
+            for *component: component_registry {
+                if component.owner == owner && !component.retired stub_component(component);
+            }
+
             close_slot(it);
         }
 
@@ -573,7 +581,7 @@ retarget_component :: (world: *World, entry: *Component_Info, type: Type, report
     line: string;
 
     if !plan.same || entry.retired || entry.size != updated.size {
-        migrate_columns(world, entry.id, updated.info, plan);
+        migrate_columns(world, entry.id, entry.info, updated.info, plan);
         report.migrated += 1;
 
         line = tprint("%: layout changed", updated.name);
@@ -615,7 +623,7 @@ join_names :: (names: [] string) -> string {
 
 // Rewrites each table's column of component `id` for the layout `new`: every row gets the new default, then the fields
 // the plan keeps are copied over from the old row.
-migrate_columns :: (world: *World, id: s32, new: *Type_Info_Struct, plan: Layout_Plan) {
+migrate_columns :: (world: *World, id: s32, old: *Type_Info_Struct, new: *Type_Info_Struct, plan: Layout_Plan) {
     new_size := new.runtime_size;
 
     for archetype: world.archetypes {
@@ -638,7 +646,13 @@ migrate_columns :: (world: *World, id: s32, new: *Type_Info_Struct, plan: Layout
                 if !old_data continue;
 
                 source := old_data + row * old_size;
-                for move: plan.moves memcpy(target + move.to, source + move.from, move.size);
+
+                for move: plan.moves {
+                    memcpy(target + move.to, source + move.from, move.size);
+                    memset(source + move.from, 0, move.size);
+                }
+
+                free_arrays(old, source); // those of the members that were dropped or retyped
             }
         }
 
@@ -666,6 +680,13 @@ retire_component :: (world: *World, entry: *Component_Info) -> string {
         then tprint("%: removed from % entities, its library no longer declares it", entry.name, holders.count)
         else tprint("%: removed, its library no longer declares it", entry.name);
 
+    stub_component(entry);
+
+    return note;
+}
+
+// Makes a library's registry entry a stub that keeps its name and id, leaving the world alone.
+stub_component :: (entry: *Component_Info) {
     // The stub is the program's own memory, like interned strings kept for the whole run: the library that described the
     // component is about to go.
     stub := New(Type_Info_Struct,, context.default_allocator);
@@ -676,8 +697,7 @@ retire_component :: (world: *World, entry: *Component_Info) -> string {
     entry.info = stub;
     entry.name = stub.name;
     entry.size = 0;
+    entry.holds_arrays = false;
     entry.flags = .TAG | .HIDDEN;
     entry.retired = true;
-
-    return note;
 }

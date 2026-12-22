@@ -94,12 +94,23 @@ create_pipelines :: (r: *Renderer) {
 
     for cull: WGPUCullMode.[.Back, .None] {
         depth := create_render_pipeline(gpu, .{
-            label = "depth prepass", shader = depth_shader, layout = geometry_layout,
-            color_formats = normal_formats, depth_format = DEPTH_FORMAT, depth_compare = .Greater, cull = cull,
+            label = "depth prepass",
+            shader = depth_shader,
+            layout = geometry_layout,
+            color_formats = normal_formats,
+            depth_format = DEPTH_FORMAT,
+            depth_compare = .Greater,
+            cull = cull,
         });
         forward := create_render_pipeline(gpu, .{
-            label = "forward", shader = forward_shader, layout = lit_layout,
-            color_formats = hdr_formats, depth_format = DEPTH_FORMAT, depth_write = false, depth_compare = .Equal, cull = cull,
+            label = "forward",
+            shader = forward_shader,
+            layout = lit_layout,
+            color_formats = hdr_formats,
+            depth_format = DEPTH_FORMAT,
+            depth_write = false,
+            depth_compare = .Equal,
+            cull = cull,
         });
 
         if cull == .Back {
@@ -113,13 +124,27 @@ create_pipelines :: (r: *Renderer) {
 
     // Shadows: front and back faces, pushed away from the light by a slope-scaled bias.
     r.shadow_pipeline = create_render_pipeline(gpu, .{
-        label = "shadows", shader = depth_shader, fragment_entry = "fs_shadow", layout = geometry_layout,
-        depth_format = DEPTH_FORMAT, depth_compare = .Greater, cull = .None, depth_bias = -2, depth_bias_slope = -2,
+        label = "shadows",
+        shader = depth_shader,
+        fragment_entry = "fs_shadow",
+        layout = geometry_layout,
+        depth_format = DEPTH_FORMAT,
+        depth_compare = .Greater,
+        cull = .None,
+        depth_bias = -2,
+        depth_bias_slope = -2,
     });
 
     r.blend_pipeline = create_render_pipeline(gpu, .{
-        label = "blended", shader = forward_shader, fragment_entry = "fs_blend", layout = lit_layout,
-        color_formats = hdr_formats, depth_format = DEPTH_FORMAT, depth_write = false, cull = .None, blend = .ALPHA,
+        label = "blended",
+        shader = forward_shader,
+        fragment_entry = "fs_blend",
+        layout = lit_layout,
+        color_formats = hdr_formats,
+        depth_format = DEPTH_FORMAT,
+        depth_write = false,
+        cull = .None,
+        blend = .ALPHA,
     });
 
     // Frame-only layout for the sky and the compute passes that only need the frame.
@@ -131,8 +156,14 @@ create_pipelines :: (r: *Renderer) {
 
     defer wgpuShaderModuleRelease(sky_shader);
     r.sky_pipeline = create_render_pipeline(gpu, .{
-        label = "sky", shader = sky_shader, layout = sky_layout,
-        color_formats = hdr_formats, depth_format = DEPTH_FORMAT, depth_write = false, depth_compare = .Equal, cull = .None,
+        label = "sky",
+        shader = sky_shader,
+        layout = sky_layout,
+        color_formats = hdr_formats,
+        depth_format = DEPTH_FORMAT,
+        depth_write = false,
+        depth_compare = .Equal,
+        cull = .None,
     });
 
     // Culling.
@@ -201,9 +232,7 @@ create_pipelines :: (r: *Renderer) {
     r.fxaa_pipeline = fullscreen_pipeline(r, FXAA_WGSL, r.fxaa_layout, r.output_format, "fxaa");
 
     // Lines and sprites.
-    r.lines_layout = create_layout(gpu, "lines",
-        bind(0, .UNIFORM, VF),
-        bind(1, .STORAGE_READ, V));
+    r.lines_layout = create_layout(gpu, "lines", bind(0, .UNIFORM, VF), bind(1, .STORAGE_READ, V));
     lines_shader := create_shader(gpu, tprint("%\n%", COMMON_WGSL, LINES_WGSL), "lines");
 
     defer wgpuShaderModuleRelease(lines_shader);
@@ -211,8 +240,15 @@ create_pipelines :: (r: *Renderer) {
 
     defer wgpuPipelineLayoutRelease(lines_pipeline_layout);
     r.lines_pipeline = create_render_pipeline(gpu, .{
-        label = "lines", shader = lines_shader, layout = lines_pipeline_layout, topology = .LineList,
-        color_formats = hdr_formats, depth_format = DEPTH_FORMAT, depth_write = false, cull = .None, blend = .ALPHA,
+        label = "lines",
+        shader = lines_shader,
+        layout = lines_pipeline_layout,
+        topology = .LineList,
+        color_formats = hdr_formats,
+        depth_format = DEPTH_FORMAT,
+        depth_write = false,
+        cull = .None,
+        blend = .ALPHA,
     });
 
     r.sprite_layout = create_layout(gpu, "sprites",
@@ -230,15 +266,25 @@ create_pipelines :: (r: *Renderer) {
 
     defer wgpuPipelineLayoutRelease(sprite_pipeline_layout);
     r.world_sprite_pipeline = create_render_pipeline(gpu, .{
-        label = "world sprites", shader = sprite_shader, layout = sprite_pipeline_layout,
-        color_formats = hdr_formats, depth_format = DEPTH_FORMAT, depth_write = false, cull = .None, blend = .ALPHA,
+        label = "world sprites",
+        shader = sprite_shader,
+        layout = sprite_pipeline_layout,
+        color_formats = hdr_formats,
+        depth_format = DEPTH_FORMAT,
+        depth_write = false,
+        cull = .None,
+        blend = .ALPHA,
     });
 
     output_formats := WGPUTextureFormat.[r.output_format];
 
     r.overlay_sprite_pipeline = create_render_pipeline(gpu, .{
-        label = "overlay sprites", shader = sprite_shader, layout = sprite_pipeline_layout,
-        color_formats = output_formats, cull = .None, blend = .ALPHA,
+        label = "overlay sprites",
+        shader = sprite_shader,
+        layout = sprite_pipeline_layout,
+        color_formats = output_formats,
+        cull = .None,
+        blend = .ALPHA,
     });
 
     create_gi_pipelines(r);
@@ -306,6 +352,7 @@ build_graph :: (r: *Renderer, width: s32, height: s32, target: Gpu_Texture) {
     r.built_width = width;
     r.built_height = height;
     r.built_settings = s.*;
+    r.shadows_drawn_key = 0; // the maps may be new textures
 
     // The depth pyramid lives across frames: it is last frame's depth when culling reads it.
     if r.hiz.width != width || r.hiz.height != height {
@@ -625,6 +672,12 @@ draw_batches :: (r: *Renderer, pass: WGPURenderPassEncoder, view: s32, single_si
 shadow_pass :: (graph: *Frame_Graph, encoder: WGPUCommandEncoder, data: *void) {
     r := cast(*Renderer) data;
     r.stats.shadow_draws = 0;
+
+    // The maps live in a texture of their own shape, so they are still there from the last frame.
+    if r.shadow_key && r.shadow_key == r.shadows_drawn_key return;
+
+    r.shadows_drawn_key = r.shadow_key;
+
     if r.view_count < 1 + CASCADES {
         // No sun this frame: clear the map so nothing reads stale shadows.
         for c: 0..CASCADES - 1 end_render_pass(begin_depth_only(encoder, r.shadow_layer_views[c]));

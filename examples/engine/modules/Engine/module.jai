@@ -1,7 +1,7 @@
 // The engine: a game loop with staged systems, an archetype ECS, assets, input, a WebGPU renderer,
 // animation, audio, a profiler and the platform layer (window or browser canvas). Physics and
 // networking are the sibling modules Physics, Physics2D and Net. Start with `run_game` (game.jai)
-// and the spawn helpers (easy.jai); docs/engine.md describes the whole.
+// and the spawn helpers (easy.jai); examples/engine/README.md describes the whole.
 
 #import "Basic";
 #import "Extensions/Linear";
@@ -14,14 +14,17 @@
 Instructions :: #import "Extensions/System";
 
 #load "ecs.jai";
+#load "component_arrays.jai";
 #load "jobs.jai";
 #load "memory.jai";
 #load "profiler.jai";
 #load "components.jai";
 #load "text.jai";
 #load "assets.jai";
+#load "asset_types.jai";
 #load "procedural.jai";
 #load "input.jai";
+#load "gamepad.jai";
 #load "hierarchy.jai";
 #load "debug_draw.jai";
 #load "game.jai";

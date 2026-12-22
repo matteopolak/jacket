@@ -247,6 +247,37 @@ camera_render_view :: (c: Fly_Camera) -> Render_View {
     return view;
 }
 
+// Whether two cameras show the same picture and neither is on its way elsewhere.
+same_view :: (a: Fly_Camera, b: Fly_Camera) -> bool {
+    if a.glide > 0 || b.glide > 0 || a.orthographic != b.orthographic return false;
+
+    return a.position == b.position && a.yaw == b.yaw && a.pitch == b.pitch && a.ortho_size == b.ortho_size && a.fov == b.fov;
+}
+
+// Puts the camera where `view` looks from, with its lens. A roll is dropped: this camera has none.
+//
+// ```jai
+// camera: Fly_Camera;
+// look_through(*camera, .{ position = .{ 1, 2, 3 }, rotation = quat_euler(-0.5, 2, 0) });
+// assert(camera.position == .{ 1, 2, 3 });
+// assert(abs(camera.pitch + 0.5) < 0.001 && abs(camera.yaw - 2) < 0.001);
+// ```
+look_through :: (c: *Fly_Camera, view: Render_View) {
+    forward := view.rotation * Vec3.{ 0, 0, -1 };
+    right := view.rotation * Vec3.{ 1, 0, 0 };
+    level := length(Vec2.{ forward.x, forward.z });
+
+    c.glide = 0;
+    c.position = view.position;
+    c.pitch = atan2(forward.y, level);
+    // Straight up or down, only the right side still tells the heading.
+    c.yaw = ifx level > 0.001 then atan2(-forward.x, -forward.z) else atan2(-right.z, right.x);
+    c.orthographic = view.projection == .ORTHOGRAPHIC;
+    c.ortho_size = view.ortho_size;
+    c.fov = view.fov;
+    c.near = view.near;
+}
+
 // The ray through a pixel of the viewport (pixel 0, 0 is the top left).
 //
 // ```jai

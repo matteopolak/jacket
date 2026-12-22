@@ -4,13 +4,14 @@
 // Marks an entity as replicated. The server gives it a network id on first sight and sends every
 // component whose struct is marked `@Replicated` to the clients that can see it. `owner` is the
 // client that controls it (0: the server). Entities owned by a client are driven by that client's
-// input through the `predict` hook.
+// input through the `predict` hook. The id belongs to one entity of one running server: a copy of the
+// entity gets an id of its own, and scenes do not save it.
 //
 // ```jai
 // player := spawn_with(*game.world, Transform.{}, Health.{}, Networked.{ owner = client_id });
 // ```
 Networked :: struct {
-    id: u32; // assigned by the server
+    id: u32; @transient // assigned by the server
     owner: u32;
 }
 
@@ -199,6 +200,7 @@ Net_Client :: struct {
     status: Client_Status;
     name: string;
     token: Uuid;
+    attempt: u64; // the attempt to join that its streams belong to (`Hello.attempt`)
     session: Uuid;
     conn: Conn;
     last_seen: float64;
@@ -319,6 +321,7 @@ Net :: struct {
     reject_reason: string;
     last_connect_attempt: float64;
     connect_started: float64;
+    attempt: u64; // which attempt to join this is (`Hello.attempt`)
     server_tick_rate: s32;
     server_dt: float;
     remote: [..] Client_Entity; // by slot

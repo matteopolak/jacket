@@ -9,6 +9,8 @@
 //   click opens the menu for what is under the pointer;
 // - alt and left drag orbit around the pivot, middle drag pans, the wheel zooms toward the pivot;
 // - clicking an axis of the orientation widget looks along it, its label switches perspective.
+//
+// While the game plays, all of it goes to the game instead and the overlays are hidden (see `play.jai`).
 
 // Makes the renderer on the UI's GPU device. The texture it draws into is made when the pane first
 // reports its size.
@@ -25,6 +27,8 @@ destroy_viewport_renderer :: (ed: *Editor) {
     if ed.viewport_view set(ed.viewport_view, cast(WGPUTextureView) null);
 
     if ed.renderer {
+        // Their callbacks write to `viewport_frames`.
+        webgpu_frames_drain(*ed.viewport_frames, ed.renderer.gpu.instance);
         release(*ed.viewport_target);
         release(*ed.retired_target);
         destroy_renderer(ed.renderer);
@@ -67,6 +71,8 @@ viewport_ui_width :: (ed: *Editor) -> float {
 viewport_update :: (ed: *Editor, dt: float) {
     viewport := *ed.viewport;
 
+    ed.game.view_size = .{ cast(float) viewport.width, cast(float) viewport.height };
+    ed.game.input.has_focus = game_has_keyboard(ed);
     camera_tick(*ed.camera, dt);
 
     // Read the keys while the camera is being flown; tests set `viewport.move` themselves.
@@ -88,9 +94,17 @@ viewport_update :: (ed: *Editor, dt: float) {
     }
 }
 
+// How long after the last input the viewport's light is refined again.
+REFINE_AFTER_SECONDS :: 0.5;
+
 // Draws the game into the viewport texture (making or resizing it first) and tells the pane.
 render_viewport :: (ed: *Editor) {
     if !ed.renderer return;
+
+    // With as many frames as may be still on the GPU, this one is left for a later tick: queued
+    // behind them it would only make input wait longer.
+    webgpu_frames_update(*ed.viewport_frames, ed.renderer.gpu.instance);
+    if !webgpu_frames_have_room(*ed.viewport_frames) return;
 
     // The previous frame's old target is safe to free now.
     release(*ed.retired_target);
@@ -106,12 +120,16 @@ render_viewport :: (ed: *Editor) {
     }
 
     ed.renderer.settings = ed.render_settings;
+    // Tracing probes takes long enough on a slow GPU to hold up the answer to input.
+    ed.renderer.refine = !ed.ui || !ed.ui.last_input_time || ed.ui.now - ed.ui.last_input_time >= REFINE_AFTER_SECONDS;
     drawn := ed.renderer.stats.frames;
 
-    view := camera_render_view(ed.camera);
+    view := viewport_view(ed);
     view.ui_origin = viewport_ui_origin(ed);
     view.ui_width = viewport_ui_width(ed);
     render_view(ed.renderer, ed.game, ed.viewport_target, view);
+
+    if ed.renderer.stats.frames != drawn webgpu_frame_submitted(*ed.viewport_frames, ed.renderer.gpu.queue);
 
     // A reused frame left the texture as it was: the window has nothing new to show.
     if ed.viewport_node && ed.renderer.stats.frames != drawn refresh_gpu_view(ed.viewport_node);
@@ -155,6 +173,11 @@ frame_selection :: (ed: *Editor, instant := false) {
     if !any return;
 
     focus_camera(*ed.camera, (lo + hi) * 0.5, length(hi - lo) * 0.5, instant);
+}
+
+// Whether a key plays, stops or pauses the game: the shortcuts that stay the editor's while it plays.
+is_play_shortcut :: (key: Key_Code, mods: Modifiers) -> bool {
+    return primary_held(mods) && !mods.alt && cast(u32) key == #char "P";
 }
 
 // Keyboard shortcuts of the viewport: Q, W, E, R pick the tool, X toggles world and local, F frames,
@@ -210,7 +233,7 @@ editor_shortcut :: (ed: *Editor, key: Key_Code, mods: Modifiers) -> bool {
         }
 
         if letter == #char "N" {
-            editor_new_scene(ed);
+            ask_new_scene(ed);
             return true;
         }
 
@@ -406,9 +429,35 @@ view_widget_click :: (ed: *Editor, end: int) {
 
 // --- Input ---
 
+// How many notches a wheel event turned, positive away from the user.
+wheel_notches :: (event: Gpu_View_Event) -> float {
+    return -event.dy / 40;
+}
+
+// Ends what a held button does in the viewport: flying, panning, a drag of the gizmo or of a tool.
+release_viewport_pointer :: (ed: *Editor) {
+    viewport := *ed.viewport;
+
+    end_tool_stroke(ed);
+    if viewport.dragging_gizmo gizmo_end(ed);
+
+    viewport.dragging_gizmo = false;
+    viewport.flying = false;
+    viewport.orbiting = false;
+    viewport.panning = false;
+    viewport.left_down = false;
+    viewport.marquee = false;
+    viewport.move = .{};
+}
+
 // What the viewport does with a pointer or key event (see `Gpu_View_Event`).
 viewport_input :: (ed: *Editor, event: Gpu_View_Event) {
     viewport := *ed.viewport;
+
+    if ed.game.state == .PLAYING {
+        game_input(ed, event);
+        return;
+    }
 
     if event.kind == {
         case .DOWN;
@@ -493,7 +542,7 @@ viewport_input :: (ed: *Editor, event: Gpu_View_Event) {
             }
 
         case .WHEEL;
-            dolly(*ed.camera, -event.dy / 40);
+            dolly(*ed.camera, wheel_notches(event));
 
         case .KEY;
             editor_shortcut(ed, event.key, event.mods);
@@ -505,6 +554,7 @@ viewport_input :: (ed: *Editor, event: Gpu_View_Event) {
             viewport.panning = false;
             viewport.move = .{};
 
+        case .KEY_UP; #through;
         case .TEXT; // typed text is for text fields, not the viewport
     }
 }
@@ -517,6 +567,8 @@ viewport_overlay_paint :: (ui: *UI_State, node: *Node) {
     ed := cast(*Editor) node.paint_data;
 
     get(ed.overlay_signal); // redrawn when what it draws changes (`overlay_key`)
+    if ed.game.state == .PLAYING return;
+
     r := node.rect;
     k := viewport_scale(ed);
 
@@ -635,6 +687,7 @@ overlay_key :: (ed: *Editor) -> u64 {
         h = hash_bytes(h, *value, size_of(T));
     }
 
+    fold(ed.game.state == .PLAYING);
     build_gizmo_shapes(ed);
 
     for ed.gizmo.shapes {
@@ -785,7 +838,10 @@ tool_group :: () -> Widget_Container {
     t := theme();
 
     return row(.{
-        gap = 2, padding = 3, align = .CENTER, radius = 8,
+        gap = 2,
+        padding = 3,
+        align = .CENTER,
+        radius = 8,
         background = with_alpha(t.surface_overlay, 0.82),
         highlight = with_alpha(t.highlight, 0.6),
         shadow = .{ color = with_alpha(t.shadow, 0.35), blur = 16, offset_y = 4 },
@@ -794,6 +850,10 @@ tool_group :: () -> Widget_Container {
 
 // The bar of tools and toggles at the top of the viewport.
 build_viewport_toolbars :: (ed: *Editor) {
+    on_cleanup(ed, (ed: *Editor) {
+        ed.viewport_toolbar = null;
+    });
+
     for column(.{ grow = 1, padding = 8 }) {
         bar := row(.{ gap = 8, align = .CENTER });
 
@@ -882,6 +942,11 @@ build_viewport_toolbars :: (ed: *Editor) {
 
 // Builds the viewport pane: the rendered view, the painted overlays and the toolbars over it.
 build_viewport_pane :: (ed: *Editor) {
+    on_cleanup(ed, (ed: *Editor) {
+        ed.viewport_node = null;
+        ed.viewport_overlay = null;
+    });
+
     for stack(.{ grow = 1 }) {
         ed.viewport_node = gpu_view(ed.viewport_view, .{
             on_resize = gpu_resize_handler(ed, viewport_resized),
@@ -893,7 +958,15 @@ build_viewport_pane :: (ed: *Editor) {
         overlay.paint_data = ed;
         ed.viewport_overlay = overlay;
 
-        build_viewport_toolbars(ed);
+        show(ed, (ed: *Editor) -> bool {
+            get(ed.structure_signal);
+            return ed.game.state != .PLAYING;
+        }, build_viewport_toolbars);
+    }
+
+    if ed.viewport.focus_when_built {
+        ed.viewport.focus_when_built = false;
+        focus_node(ed.viewport_node.ui, ed.viewport_node);
     }
 }
 

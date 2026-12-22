@@ -25,15 +25,15 @@ client_receive :: (net: *Net) {
 
     if net.state == .CONNECTING && net.now - net.connect_started > net.config.timeout {
         net.state = .DISCONNECTED;
-        net.reject_reason = "no answer from the server";
+        set_reason(net, "no answer from the server");
         if net.config.on_disconnected net.config.on_disconnected(net, net.reject_reason);
     }
 }
 
-// Stores a reject or disconnect reason in the persistent allocator, replacing the old one.
-set_reason :: (net: *Net, reason: string, allocator: Allocator) {
-    if net.reject_reason.count free(net.reject_reason.data,, allocator);
-    net.reject_reason = copy_string(reason,, allocator);
+// Stores a copy of a reject or disconnect reason, replacing the old one.
+set_reason :: (net: *Net, reason: string) {
+    if net.reject_reason.count free(net.reject_reason.data);
+    net.reject_reason = copy_string(reason);
 }
 
 // Marks the connection lost (timeout, kick) and leaves the entities in place for a reconnect.
@@ -53,18 +53,17 @@ client_handle_packet :: (net: *Net, data: [] u8) {
         case .ACCEPT;
             if net.state != .CONNECTING return;
 
-            persistent := context.allocator;
+            welcome, error := Proto.decode(Env.Welcome, body,, temp);
+            if error.kind != .NONE || welcome.tick_rate > 0x7FFF_FFFF return;
 
-            push_allocator(temp);
-
-            welcome, error := Proto.decode(Env.Welcome, body);
-            if error.kind != .NONE return;
+            // An answer to an earlier attempt: the server's streams are not the ones this attempt starts.
+            if welcome.attempt != net.attempt return;
 
             why := compare_schema(*net.schema, welcome.components);
 
             if why.count {
                 net.state = .REJECTED;
-                set_reason(net, why, persistent);
+                set_reason(net, why);
                 return;
             }
 
@@ -84,14 +83,10 @@ client_handle_packet :: (net: *Net, data: [] u8) {
         case .REJECT;
             if net.state != .CONNECTING return;
 
-            persistent := context.allocator;
-
-            push_allocator(temp);
-
-            reject, error := Proto.decode(Env.Reject, body);
+            reject, error := Proto.decode(Env.Reject, body,, temp);
 
             net.state = .REJECTED;
-            set_reason(net, reject.reason, persistent);
+            set_reason(net, reject.reason);
             if net.config.on_disconnected net.config.on_disconnected(net, net.reject_reason);
         case .DISCONNECT;
             if net.state == .CONNECTED || net.state == .CONNECTING client_lost(net, "disconnected by the server");
@@ -141,6 +136,10 @@ client_reset_world :: (net: *Net) {
     net.predicted_entity = NO_ENTITY;
     net.predicted_id = 0;
     net.local_commands.count = 0;
+    net.acked_command = 0;
+    net.last_server_tick = 0; // a restarted server counts from the start again
+    net.last_server_time = 0;
+    net.last_acks_sent = 0;
     net.snapshot_acks = 0;
     net.snapshot_ack_bits = 0;
     net.snapshot_seen = false;
@@ -148,6 +147,97 @@ client_reset_world :: (net: *Net) {
     net.smoothing_offset = .{};
     net.applied_offset = .{};
     for *net.predicted it.tick = 0;
+}
+
+// A client's states keep each entity reference as the server's net id, in an `Entity` of generation
+// zero, which no entity has: the target may spawn later, or again. `resolved_component` and
+// `fill_references` turn them into local handles on the way into the world.
+wire_to_reference :: (user: *void, id: u32) -> Entity {
+    return .{ id, 0 };
+}
+
+is_reference :: (e: Entity) -> bool {
+    return e.generation == 0 && e.index != 0;
+}
+
+// The offsets of the references in a value decoded from a message.
+find_references :: (codec: *Struct_Codec, value: *u8, offset: s64, found: *[..] s64) {
+    for *codec.fields {
+        at := offset + it.offset;
+
+        if it.kind == {
+            case .ENTITY;
+                if is_reference((cast(*Entity) (value + at)).*) array_add(found, at);
+            case .STRUCT;
+                find_references(it.nested, value, at, found);
+            case .ARRAY;
+                for element: 0..it.count - 1 {
+                    item := at + element * it.element_stride;
+
+                    if it.element == .STRUCT find_references(it.nested, value, item, found);
+                    else if it.element == .ENTITY && is_reference((cast(*Entity) (value + item)).*) array_add(found, item);
+                }
+            case; // other kinds hold no entity
+        }
+    }
+}
+
+// Component `index` of `state` as the world holds it, in temporary storage when it has references.
+// One whose target is not here reads as `NO_ENTITY`.
+resolved_component :: (net: *Net, state: *Entity_State, index: s64) -> *u8 {
+    component := *net.schema.components[index];
+    value := state_component(*net.schema, state, index);
+
+    references: [..] s64;
+    references.allocator = temp;
+    find_references(component.codec, value, 0, *references);
+
+    if !references.count return value;
+
+    copy := cast(*u8) talloc(component.size);
+
+    memcpy(copy, value, component.size);
+
+    for references {
+        reference := cast(*Entity) (copy + it);
+        reference.* = wire_to_entity(net, reference.index);
+    }
+
+    return copy;
+}
+
+// Points the components that name net id `id` at its new local entity. Only those members are
+// written: the rest of the component may have changed since the server's state.
+fill_references :: (net: *Net, id: u32, target: Entity) {
+    world := *net.game.world;
+
+    for *ce: net.remote {
+        if ce.id == 0 continue;
+
+        state := history_at(ce, ce.last_tick);
+        if !state continue;
+
+        for component: net.schema.components {
+            if !state_has(state, it_index) continue;
+
+            value := state_component(*net.schema, state, it_index);
+            references: [..] s64;
+            references.allocator = temp;
+            find_references(component.codec, value, 0, *references);
+
+            if !references.count continue;
+
+            live := component_pointer(world, ce.entity, component.id);
+            if !live continue;
+
+            for references {
+                reference := (cast(*Entity) (value + it)).*;
+                if reference.index == id {
+                    (cast(*Entity) (live + it)).* = target;
+                }
+            }
+        }
+    }
 }
 
 // Creates the local entity for a server spawn message and fills in its components.
@@ -164,9 +254,9 @@ apply_spawn :: (net: *Net, body: [] u8) {
         number, type := get_tag(*r);
         if number == 0 break;
 
-        if number == 1 && type == .VARINT id = cast(u32) get_varint(*r);
-        else if number == 2 && type == .VARINT owner = cast(u32) get_varint(*r);
-        else if number == 3 && type == .VARINT tick = cast(u32) get_varint(*r);
+        if number == 1 && type == .VARINT id = get_varint32(*r);
+        else if number == 2 && type == .VARINT owner = get_varint32(*r);
+        else if number == 3 && type == .VARINT tick = get_varint32(*r);
         else if number == 4 && type == .LENGTH array_add(*updates, get_block(*r));
         else skip_value(*r, type);
     }
@@ -174,6 +264,7 @@ apply_spawn :: (net: *Net, body: [] u8) {
     if r.failed || id == 0 return;
 
     slot := id_slot(id);
+    if slot == NO_SLOT return;
     if net.remote.count <= slot array_resize(*net.remote, slot + 1);
 
     ce := *net.remote[slot];
@@ -199,7 +290,7 @@ apply_spawn :: (net: *Net, body: [] u8) {
 
     for schema.components {
         if !state_has(*state, it_index) continue;
-        add_raw(world, e, it.id, state_component(schema, *state, it_index));
+        add_raw(world, e, it.id, resolved_component(net, *state, it_index));
     }
 
     ce.id = id;
@@ -207,6 +298,7 @@ apply_spawn :: (net: *Net, body: [] u8) {
     ce.owner = owner;
     ce.last_tick = tick;
     remember_state(net, ce, *state);
+    fill_references(net, id, e);
 
     if net.transform_index >= 0 && state_has(*state, net.transform_index) {
         transform := <<cast(*Transform) state_component(schema, *state, net.transform_index);
@@ -226,10 +318,12 @@ apply_despawn :: (net: *Net, body: [] u8) {
 
     while more(*r) {
         number, type := get_tag(*r);
-        if number == 1 && type == .VARINT id = cast(u32) get_varint(*r);
+        if number == 1 && type == .VARINT id = get_varint32(*r);
         else if number == 0 break;
         else skip_value(*r, type);
     }
+
+    if r.failed return;
 
     ce := net_remote(net, id);
     if !ce return;
@@ -288,12 +382,12 @@ apply_component_updates :: (net: *Net, state: *Entity_State, base: *Entity_State
             number, type := get_tag(*r);
             if number == 0 break;
 
-            if number == 1 && type == .VARINT index = cast(u32) get_varint(*r);
+            if number == 1 && type == .VARINT index = get_varint32(*r);
             else if number == 2 && type == .LENGTH data = get_block(*r);
             else skip_value(*r, type);
         }
 
-        if index == 0 || index > cast(u32) schema.components.count continue;
+        if r.failed || index == 0 || index > cast(u32) schema.components.count continue;
 
         i := cast(s64) index - 1;
 
@@ -305,9 +399,10 @@ apply_component_updates :: (net: *Net, state: *Entity_State, base: *Entity_State
             init_default(*schema.components[i], target);
         }
 
-        entity_map = .{ net, entity_to_wire, wire_to_entity };
+        wire_map = net_wire_map(net);
+        wire_map.entity_from_wire = wire_to_reference;
         decode_struct(data, schema.components[i].codec, target);
-        entity_map = .{};
+        wire_map = .{};
         state_set(state, i, true);
     }
 }
@@ -333,10 +428,10 @@ apply_snapshot :: (net: *Net, body: [] u8) {
         number, type := get_tag(*r);
         if number == 0 break;
 
-        if number == 1 && type == .VARINT tick = cast(u32) get_varint(*r);
-        else if number == 2 && type == .VARINT input_tick = cast(u32) get_varint(*r);
+        if number == 1 && type == .VARINT tick = get_varint32(*r);
+        else if number == 2 && type == .VARINT input_tick = get_varint32(*r);
         else if number == 3 && type == .FIXED64 time = bits_double(get_fixed64(*r));
-        else if number == 5 && type == .VARINT sequence = cast(u32) get_varint(*r);
+        else if number == 5 && type == .VARINT sequence = get_varint32(*r);
         else if number == 4 && type == .LENGTH array_add(*raw, get_block(*r));
         else skip_value(*r, type);
     }
@@ -371,12 +466,14 @@ apply_snapshot :: (net: *Net, body: [] u8) {
             number, type := get_tag(*er);
             if number == 0 break;
 
-            if number == 1 && type == .VARINT id = cast(u32) get_varint(*er);
-            else if number == 2 && type == .VARINT baseline_tick = cast(u32) get_varint(*er);
+            if number == 1 && type == .VARINT id = get_varint32(*er);
+            else if number == 2 && type == .VARINT baseline_tick = get_varint32(*er);
             else if number == 3 && type == .LENGTH array_add(*updates, get_block(*er));
-            else if number == 4 && type == .VARINT array_add(*removed, cast(u32) get_varint(*er));
+            else if number == 4 && type == .VARINT array_add(*removed, get_varint32(*er));
             else skip_value(*er, type);
         }
+
+        if er.failed continue;
 
         ce := net_remote(net, id);
         if !ce continue;
@@ -478,7 +575,7 @@ apply_remote_state :: (net: *Net, ce: *Client_Entity, state: *Entity_State, time
             continue;
         }
 
-        value := state_component(schema, state, i);
+        value := resolved_component(net, state, i);
 
         if cast(s32) i == net.transform_index {
             // Remote transforms are interpolated; a predicted one is handled by reconciliation.
@@ -528,7 +625,7 @@ reconcile :: (net: *Net, input_tick: u32) {
             if !state_has(server_state, it_index) continue;
 
             ours := state_component(schema, predicted, it_index);
-            theirs := state_component(schema, server_state, it_index);
+            theirs := resolved_component(net, server_state, it_index);
 
             if !struct_near(it.codec, ours, theirs, net.config.reconcile_tolerance) differs = true;
         }
@@ -546,7 +643,7 @@ reconcile :: (net: *Net, input_tick: u32) {
         if !state_has(server_state, i) {
             remove_raw(world, ce.entity, it.id);
         } else {
-            add_raw(world, ce.entity, it.id, state_component(schema, server_state, i));
+            add_raw(world, ce.entity, it.id, resolved_component(net, server_state, i));
         }
     }
 
@@ -759,9 +856,7 @@ send_input :: (net: *Net) {
 
 // Sends (or repeats) the connect request until the server answers.
 send_connect :: (net: *Net) {
-    push_allocator(temp);
-
-    hello := Env.Hello.{ protocol = PROTOCOL_VERSION, schema_hash = net.schema.hash, name = net.config.name };
+    hello := Env.Hello.{ protocol = PROTOCOL_VERSION, schema_hash = net.schema.hash, name = net.config.name, attempt = net.attempt };
     if net.has_token hello.token = .{ 16, net.token.bytes.data };
 
     hello.components = component_descs(net);
@@ -771,11 +866,86 @@ send_connect :: (net: *Net) {
     send(net.transport, net.server_peer, bytes);
 }
 
+// The map `net` encodes and decodes with.
+net_wire_map :: (net: *Net) -> Wire_Map {
+    return .{ net, entity_to_wire, wire_to_entity, asset_to_wire, wire_to_asset };
+}
+
+// Asset handles travel as the asset's name, as scenes hold them.
+asset_to_wire :: (user: *void, handle: *Type_Info_Struct, value: *u8) -> string {
+    net := cast(*Net) user;
+    raw := cast(*u32) value;
+
+    if !raw[1] return "";
+
+    type := asset_type_of(handle);
+
+    if !type {
+        warn_unsent_asset(handle, "is not a registered asset type");
+        return "";
+    }
+
+    name := slot_name(type.pool(*net.game.assets, type), raw[0], raw[1]);
+    if !name.count warn_unsent_asset(handle, "has no name or was removed");
+
+    return name;
+}
+
+// The handle here of the asset the other side named. A client loads or waits for one it does not
+// have, as a scene does. A server only takes what it already has, so that a client cannot make it
+// read files or fill its pools.
+wire_to_asset :: (user: *void, handle: *Type_Info_Struct, name: string, value: *u8) {
+    net := cast(*Net) user;
+    raw := cast(*u32) value;
+    raw[0], raw[1] = 0, 0;
+
+    type := asset_type_of(handle);
+    if !type || !name.count return;
+
+    pool := type.pool(*net.game.assets, type);
+    index := find_slot(pool, name);
+
+    if index < 0 index = find_missing(pool, name);
+
+    if index >= 0 {
+        raw[0], raw[1] = cast(u32) index, pool.generations[index];
+        return;
+    }
+
+    if net.role == .SERVER return;
+
+    loaded: bool;
+    raw[0], raw[1], loaded = asset_handle_by_name(*net.game.assets, type, name, load_files = is_inside_root(name));
+
+    if !loaded log("Net: the % '%' is not loaded", type.name, name, level = .WARNING);
+}
+
+// Whether a path someone else sent stays under the asset root.
+is_inside_root :: (path: string) -> bool {
+    if path.count == 0 || path[0] == #char "/" || path[0] == #char "\\" return false;
+    if path.count > 1 && path[1] == #char ":" return false;
+
+    return !contains(path, "..");
+}
+
+// The handle types whose unsent values have been reported.
+unsent_assets: [..] *Type_Info_Struct;
+
+warn_unsent_asset :: (handle: *Type_Info_Struct, why: string) {
+    for unsent_assets if it == handle return;
+    array_add(*unsent_assets, handle,, context.default_allocator);
+
+    log("Net: a handle to '%' that % is sent empty", handle_target(handle).name, why, level = .WARNING);
+}
+
 // Entity handles inside components travel as network ids.
 entity_to_wire :: (user: *void, entity: Entity) -> u32 {
     net := cast(*Net) user;
     networked := get(*net.game.world, entity, Networked);
+
     if !networked return 0;
+    if net.role == .SERVER && !is_net_id_of(net, networked.id, entity) return 0; // it gets its id in the next step
+
     return networked.id;
 }
 

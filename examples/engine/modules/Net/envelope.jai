@@ -3,7 +3,7 @@
 // wire format (component payloads are already encoded by the type-driven codec), so the generated
 // `Snapshot` type reads them too.
 
-PROTOCOL_VERSION :: 1;
+PROTOCOL_VERSION :: 2;
 
 ENVELOPE_SCHEMA :: #string END
 syntax = "proto3";
@@ -13,12 +13,15 @@ message Component_Desc {
   fixed64 hash = 2;
 }
 
+// `attempt` tells one join from the next: it is the same in every repeat of a CONNECT and larger in
+// each later attempt of that client, whether or not its program started again in between.
 message Hello {
   uint32 protocol = 1;
   fixed64 schema_hash = 2;
   string name = 3;
   bytes token = 4;
   repeated Component_Desc components = 5;
+  fixed64 attempt = 6;
 }
 
 message Welcome {
@@ -31,6 +34,7 @@ message Welcome {
   bool resumed = 7;
   double server_time = 8;
   repeated Component_Desc components = 9;
+  fixed64 attempt = 10; // the one this answers
 }
 
 message Reject {

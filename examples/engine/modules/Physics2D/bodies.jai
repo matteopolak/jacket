@@ -207,10 +207,11 @@ destroy_body :: (w: *World2D, id: Body2D_Id) {
     swap_remove(*w.shape, i);
 
     w.slot_dense[slot] = -1;
-    w.slot_gen[slot] += 1;
-    if w.slot_gen[slot] == 0 w.slot_gen[slot] = 1;
 
-    push(*w.free_slots, slot, w.alloc);
+    if w.slot_gen[slot] < w.generation_limit {
+        w.slot_gen[slot] += 1;
+        push(*w.free_slots, slot, w.alloc);
+    }
 }
 
 // The body's origin in the world.

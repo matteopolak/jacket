@@ -30,6 +30,7 @@ Viewport_State :: struct {
     orbiting: bool; // alt and the left button: turning around the pivot
     panning: bool; // the middle button
     marquee: bool; // a left drag from empty space: selecting by rectangle
+    focus_when_built: bool; // the pane was behind another tab when play started: it takes the keyboard once it is there
     view_hot: int = -2; // the orientation widget's part under the pointer (-1 its centre, -2 none)
 }
 
@@ -44,6 +45,7 @@ Editor :: struct {
     renderer: *Engine_Renderer;
     owns_renderer: bool;
     viewport_target: Gpu_Texture;
+    viewport_frames: Frame_Queue; // the viewport's frames the GPU has not finished
     viewport_view: *Signal(WGPUTextureView);
     viewport_node: *Node;
     viewport_toolbar: *Node; // the bar of tools along the top of the viewport
@@ -68,8 +70,11 @@ Editor :: struct {
     snapshot: string;
     snapshot_entities: [..] Entity;
     snapshot_time: Game_Time;
-    undo_mark: s64;
+    undo_mark: s64; // how many steps the history had when play started
     has_snapshot: bool;
+    edit_camera: Fly_Camera; // the editor's own camera, put back by Stop
+    game_camera: Fly_Camera; // the game's camera as `camera` last followed it
+    left_game_camera: bool; // the camera was moved while paused, so it no longer follows the game's
     hooks: Editor_Hooks;
     physics_bytes: [..] u8;
 
@@ -95,7 +100,7 @@ Editor :: struct {
     component_picks: [..] Component_Pick;
     pane_picks: [EDITOR_PANES.count] Pane_Pick;
     scene_path: string; // the open scene's file ("" until saved)
-    saved_undo_count: s64; // `scene_edit_count` when the scene was last saved or opened
+    saved_step: u64; // `scene_step` when the scene was last saved or opened
     path_edit: Text_Edit;
     path_action: Path_Action;
     path_popup: Popup;
@@ -117,7 +122,7 @@ Editor :: struct {
     last_ui_time: float64; // when the timer-driven frame last ran
     net: *Net_Mod.Net;
     net_field: Text_Edit;
-    net_message: string;
+    net_message: string; // a literal from `editor_net_host` or `editor_net_join`, so never freed
     timeline: Timeline;
     render_settings: Render_Settings;
     last_frame_dt: float;
@@ -249,8 +254,11 @@ editor_render_system :: (game: *Game) {
     ed := cast(*Editor) find_service(game, "editor");
     if !ed return;
 
+    follow_game_camera(ed);
+
     game.debug.depth_test = true; // the gizmo is drawn over the view by the UI, not with these lines
-    draw_viewport_overlays(ed);
+    if game.state != .PLAYING draw_viewport_overlays(ed);
+
     draw_navigation_overlay(ed);
     render_viewport(ed);
 }
@@ -348,6 +356,7 @@ editor_build :: (ed: *Editor) {
     }
 
     ed.ui.on_key = .{ editor_global_key, ed };
+    set_close_handler(ed.ui, MAIN_WINDOW, close_handler(ed, ask_close));
 
     error := dock_load(ed.dock, DEFAULT_LAYOUT);
     if error.count log("layout: %", error, level = .WARNING);
@@ -359,6 +368,7 @@ editor_build :: (ed: *Editor) {
 
     editor_load_preferences(ed);
     apply_preferences(ed);
+    apply_saved_theme(ed);
 
     if ed.config.drive_frames {
         ed.last_ui_time = ed.ui.now;
@@ -390,12 +400,12 @@ editor_raw_changed :: (data: *void, raw: *u8) {
 }
 
 // Shortcuts that work in every pane, not while typing: the tools, framing, undo, redo, duplicate
-// and delete (see `editor_shortcut`).
+// and delete (see `editor_shortcut`). While the game has the keyboard, only those for play and pause.
 editor_global_key :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
     ed := cast(*Editor) data;
 
     if event.kind != .KEY || event.repeat return false;
-    if palette_key(ed, event.key) return true;
+    if game_has_keyboard(ed) return is_play_shortcut(event.key, event.mods) && editor_shortcut(ed, event.key, event.mods);
     if zoom_shortcut(ed, event.key, event.mods) return true;
     if browser_has_focus(ed) return false;
     if ui.focus && (ui.focus.role == .TEXT_FIELD || ui.focus.role == .TEXT_EDITOR) return false;
@@ -417,8 +427,11 @@ free_editor_panes :: (ed: *Editor) {
     editor_net_stop(ed);
     array_free(ed.collapsed);
     Basic.free(ed.theme_status.data);
-    Basic.free(ed.net_message.data);
-    if ed.ui ed.ui.on_key = .{};
+
+    if ed.ui {
+        ed.ui.on_key = .{};
+        set_close_handler(ed.ui, MAIN_WINDOW, .{});
+    }
 }
 
 // --- Layout and windows ---

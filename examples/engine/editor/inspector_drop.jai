@@ -48,10 +48,10 @@ component_ref_target :: (type: *Type_Info) -> *Type_Info {
     return (cast(**Type_Info) (info.constant_storage.data + parameter.offset_into_constant_storage)).*;
 }
 
-// What a slot takes: an entity (any, or one with a given component), or an asset of one kind.
+// What a slot takes: an entity (any, or one with a given component), or an asset of one type.
 Slot_Rule :: struct {
     asset: bool; // else an entity
-    kind: Asset_Kind; // an asset slot
+    type: *Asset_Type; // an asset slot
     component: s32 = -1; // an entity slot that wants this component; -1 takes any entity
 }
 
@@ -59,10 +59,10 @@ Slot_Rule :: struct {
 // that exists and, for a component reference, an entity that has the component.
 slot_takes :: (game: *Game, rule: Slot_Rule, payload: *Drag_Payload) -> bool {
     if rule.asset {
-        if payload.kind != asset_payload_kind(rule.kind) return false;
+        if payload.kind != asset_payload_kind(rule.type) return false;
 
         index, generation := payload_handle(payload.id);
-        _, found := asset_name(game, rule.kind, index, generation);
+        _, found := asset_name(game, rule.type, index, generation);
 
         return found;
     }

@@ -7,6 +7,7 @@ Editor_Preferences :: struct {
     ui_zoom: float = 1; @range(0.25,4) // how big the interface is on top of the theme's sizes
     vsync := true; // wait for the display before showing a frame
     frame_rate_limit: s32 = 0; @range(0,360) // frames a second at most; 0: no limit beyond vsync
+    theme: string; // the id of the bundled theme chosen in the theme pane; empty for the default look
     background_frame_rate: s32 = 10; @range(1,120) // frames a second while another app has focus
 }
 
@@ -19,28 +20,6 @@ Editor_Preferences :: struct {
     ZOOM_IN_TEXT :: "Ctrl+=";
     ZOOM_OUT_TEXT :: "Ctrl+-";
     ZOOM_RESET_TEXT :: "Ctrl+0";
-}
-
-// The sizes Zoom In and Zoom Out step through.
-ZOOM_STEPS :: float.[0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
-
-// The next zoom after `zoom` in the given direction: the nearest step above (`in`) or below it.
-// At the largest or smallest step it stays there.
-//
-// ```jai
-// assert(stepped_zoom(1.0, true) == 1.1);
-// assert(stepped_zoom(1.0, false) == 0.9);
-// assert(stepped_zoom(2.0, true) == 2.0);
-// ```
-stepped_zoom :: (zoom: float, bigger: bool) -> float {
-    if bigger {
-        for ZOOM_STEPS if it > zoom + ZOOM_EPSILON return it;
-        return ZOOM_STEPS[ZOOM_STEPS.count - 1];
-    }
-
-    for < ZOOM_STEPS if it < zoom - ZOOM_EPSILON return it;
-
-    return ZOOM_STEPS[0];
 }
 
 // Sets the zoom, puts it into effect and saves it with the other preferences.
@@ -71,18 +50,11 @@ editor_zoom_reset :: (ed: *Editor) {
 // The zoom shortcuts: the primary key (Cmd on macOS, Ctrl elsewhere) with `+` or `=`, `-` or `0`.
 // Returns whether the key was one.
 zoom_shortcut :: (ed: *Editor, key: Key_Code, mods: Modifiers) -> bool {
-    if !primary_held(mods) || mods.alt return false;
+    zoom, was_zoom := zoom_after_key(ed.preferences.ui_zoom, key, mods);
 
-    if key == {
-        case cast(Key_Code) #char "="; #through;
-        case cast(Key_Code) #char "+"; editor_zoom_in(ed);
-        case cast(Key_Code) #char "-"; #through;
-        case cast(Key_Code) #char "_"; editor_zoom_out(ed);
-        case cast(Key_Code) #char "0"; editor_zoom_reset(ed);
-        case; return false;
-    }
+    if was_zoom editor_set_zoom(ed, zoom);
 
-    return true;
+    return was_zoom;
 }
 
 // Seconds between the editor's frames: the limit for whether the editor has focus. With no limit
@@ -124,9 +96,31 @@ editor_load_preferences :: (ed: *Editor) -> string {
         return message;
     }
 
+    // The theme is kept as the id the library lists, so the preferences own no text; an id it does not know is dropped.
+    saved := prefs.theme;
+
+    prefs.theme = "";
+
+    for bundled_themes() if it.id == saved prefs.theme = it.id;
+
+    Basic.free(saved.data);
     ed.preferences = prefs;
 
     return "";
+}
+
+// Puts the theme the preferences name into effect, as the starting theme (no undo step). Returns false when none is named.
+apply_saved_theme :: (ed: *Editor) -> bool {
+    if !ed.preferences.theme.count return false;
+
+    theme, found := bundled_theme(ed.preferences.theme, ed.theme);
+
+    if !found return false;
+
+    ed.theme = theme;
+    apply_theme(ed);
+
+    return true;
 }
 
 // Writes the preferences beside the layout.
@@ -165,6 +159,3 @@ Preferences_Json :: #import "Extensions/Json";
 
 // How often the editor looks for work when vsync paces it: above any common display rate.
 VSYNC_POLL_RATE :: 240;
-
-// Zoom steps closer than this are the same step.
-ZOOM_EPSILON :: 0.001;

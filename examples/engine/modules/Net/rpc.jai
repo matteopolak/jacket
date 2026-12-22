@@ -36,9 +36,9 @@ rpc_send :: (net: *Net, name: string, value: $T, target: u32 = RPC_SERVER, relia
 
     payload: Byte_Writer;
     payload.data.allocator = temp;
-    entity_map = .{ net, entity_to_wire, wire_to_entity };
+    wire_map = net_wire_map(net);
     encode_struct(*payload, entry.codec, cast(*u8) *value);
-    entity_map = .{};
+    wire_map = .{};
 
     sender: u32 = net.client_id;
 
@@ -76,9 +76,7 @@ deliver_rpc :: (net: *Net, id: u32, sender: u32, target: u32, payload: [] u8, re
 
 // Handles an RPC message: dispatches it here, or (on the server) relays it to its target clients.
 receive_rpc :: (net: *Net, from: u32, body: [] u8, reliable: bool) {
-    push_allocator(temp);
-
-    envelope, error := Proto.decode(Env.Rpc, body);
+    envelope, error := Proto.decode(Env.Rpc, body,, temp);
     if error.kind != .NONE return;
 
     if net.role == .CLIENT {
@@ -106,10 +104,10 @@ dispatch_rpc :: (net: *Net, id: u32, sender: u32, payload: [] u8) {
     if entry.codec.info.initializer entry.codec.info.initializer(memory);
     else memset(memory, 0, size);
 
-    entity_map = .{ net, entity_to_wire, wire_to_entity };
+    wire_map = net_wire_map(net);
     ok := decode_struct(payload, entry.codec, memory);
 
-    entity_map = .{};
+    wire_map = .{};
     if !ok return;
 
     entry.handler(net.game, sender, memory);

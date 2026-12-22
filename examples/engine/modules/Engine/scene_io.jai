@@ -13,18 +13,24 @@
 // game registers is saved without code. What is written:
 //  - integers, floats, bools, strings (interned again on load), enums by name, `enum_flags` as a list of names;
 //  - structs as objects and fixed or resizable arrays as lists; `Vec2/3/4`, `Quat`, the matrices
-//    (column by column) as flat lists of numbers;
+//    (column by column) as flat lists of numbers (a number that is not finite is written as 0);
 //  - `Entity` references as the scene-local `id` of the entity (-1: none), remapped when loading;
-//  - asset handles (meshes, textures, materials, clips) as the asset's name, found again by name.
+//  - asset handles as the asset's name, found again by name. Every `Handle(T)` of a registered asset
+//    type (see asset_types.jai); a name that is a file of the type's extensions is loaded on demand.
+//    A name that cannot be found is warned about and kept, so saving again does not lose it.
 //
 // Left out: components marked `@Transient` (such as `World_Matrix`), entities with `Editor_Only`,
 // members noted `@hidden` or `@transient`, and members that cannot be saved (pointers, procedures).
+// The first save of a component warns about each member of the last kind.
 //
 // Loading is forgiving: components and fields the program does not know are skipped with a
 // warning, and members missing from the file keep their defaults, so old files load into newer
 // programs and the other way round. Component types must be registered before loading (using a
 // type with `component_info`/`add` does that; `register_components` is for types not used yet).
 // Output is deterministic: entities in creation order, components by name.
+//
+// Writing entities as text records what the prefab instances among them changed first (see prefabs.jai),
+// so a loaded instance keeps its changes when it catches up with its prefab.
 //
 // ```jai,no_run
 // text := scene_to_string(*game.world, *game.assets);
@@ -72,7 +78,9 @@ Scene_Load :: struct {
 // assert(contains(text, "\"hero\""));
 // ```
 scene_to_string :: (world: *World, assets: *Assets) -> string {
-    tree := scene_tree(world, assets, NO_ENTITY);
+    record_all_overrides(world, assets);
+
+    tree := scene_tree(world, assets, saved_entities(world));
     defer Json.free_json(*tree);
 
     return Json.to_json(tree, pretty = true);
@@ -85,12 +93,12 @@ save_scene :: (world: *World, assets: *Assets, builder: *String_Builder) {
     append(builder, text);
 }
 
-// Writes the scene as JSON to a file. False if the file cannot be written.
+// Writes the scene as JSON to a file. False if the file cannot be written; an old file is then as it was.
 save_scene :: (world: *World, assets: *Assets, path: string) -> bool {
     text := scene_to_string(world, assets);
     defer Basic.free(text.data);
 
-    return File.write_entire_file(path, text);
+    return write_game_file(path, text);
 }
 
 // Creates the scene's entities in the game's world (it does not clear the world first) and
@@ -104,11 +112,53 @@ save_scene :: (world: *World, assets: *Assets, path: string) -> bool {
 // assert(get(*game.world, result.entities[0], Name).text == "a");
 // ```
 load_scene :: (game: *Game, text: string) -> Scene_Load {
-    tree, error := Json.from_json(Json.Json_Value, text);
-    if error.kind != .NONE return .{ error = Json.error_text(error) };
-    defer Json.free_json(*tree);
+    scene, error := parse_scene(text);
+    if error.count return .{ error = error };
+    defer free(*scene);
 
-    return load_scene_tree(*game.world, *game.assets, *tree, NO_ENTITY);
+    return load_scene(game, *scene);
+}
+
+// A scene read from text but not loaded yet: `load_scene` makes its entities. Release it with `free`.
+Parsed_Scene :: struct {
+    tree: Json.Json_Value;
+}
+
+// Reads a scene without touching a world, so a program can keep its scene when the text is not one. The error is
+// "" when the text is a scene that this program can load.
+//
+// ```jai
+// _, error := parse_scene("{\"entities\":3}");
+// assert(error.count > 0);
+// ```
+parse_scene :: (text: string) -> Parsed_Scene, error: string {
+    scene: Parsed_Scene;
+
+    tree, error := Json.from_json(Json.Json_Value, text);
+
+    if error.kind != .NONE return scene, Json.error_text(error);
+
+    problem := scene_tree_error(*tree);
+
+    if problem.count {
+        Json.free_json(*tree);
+        return scene, problem;
+    }
+
+    scene.tree = tree;
+
+    return scene, "";
+}
+
+// `load_scene` for a scene that was parsed before.
+load_scene :: (game: *Game, scene: *Parsed_Scene) -> Scene_Load {
+    return load_scene_tree(*game.world, *game.assets, *scene.tree, NO_ENTITY);
+}
+
+// Releases a parsed scene.
+free :: (scene: *Parsed_Scene) {
+    Json.free_json(*scene.tree);
+    scene.* = .{};
 }
 
 // `load_scene` from a file.
@@ -122,7 +172,9 @@ load_scene_file :: (game: *Game, path: string) -> Scene_Load {
 
 // The scene as TOML, for scenes edited by hand. It holds the same data as the JSON form.
 save_scene_toml :: (world: *World, assets: *Assets) -> string {
-    tree := scene_tree(world, assets, NO_ENTITY);
+    record_all_overrides(world, assets);
+
+    tree := scene_tree(world, assets, saved_entities(world));
     defer Json.free_json(*tree);
 
     return tree_to_toml(*tree);
@@ -152,7 +204,9 @@ load_scene_toml :: (game: *Game, text: string) -> Scene_Load {
 // assert(is_valid(copy) && entity_count(*game.world) == 4);
 // ```
 serialize_entity :: (world: *World, assets: *Assets, e: Entity) -> string {
-    tree := scene_tree(world, assets, e);
+    record_all_overrides(world, assets, e);
+
+    tree := scene_tree(world, assets, saved_entities(world, e));
     defer Json.free_json(*tree);
 
     return Json.to_json(tree, pretty = true);
@@ -174,8 +228,9 @@ deserialize_entity :: (game: *Game, text: string, parent := NO_ENTITY) -> Entity
 
 // Duplicates an entity and everything below it: every component is copied (except transient
 // ones), `Entity` references to copied entities point at the copies, and the copy of the root
-// sits under the original's parent. Asset handles and interned strings are shared. Returns the
-// copy of `e`, or NO_ENTITY if `e` is dead.
+// sits under the original's parent. Resizable arrays in components get their own storage (from
+// the original array's allocator); pointers, slices, asset handles and interned strings are
+// shared. Returns the copy of `e`, or NO_ENTITY if `e` is dead.
 //
 // ```jai
 // world: World;
@@ -209,7 +264,12 @@ copy_entity :: (world: *World, e: Entity) -> Entity {
         for ref: components_of(world, original) {
             if ref.info.flags & .TRANSIENT continue;
 
-            add_raw(world, copies[n], ref.info.id, ref.data);
+            add_raw(world, copies[n], ref.info.id, null);
+
+            // Adding can grow the table the original is in, so its data is found afterwards.
+            if ref.info.size {
+                memcpy(component_pointer(world, copies[n], ref.info.id), component_pointer(world, original, ref.info.id), ref.info.size);
+            }
         }
     }
 
@@ -217,6 +277,7 @@ copy_entity :: (world: *World, e: Entity) -> Entity {
     for copy: copies {
         for ref: components_of(world, copy) {
             if ref.info.flags & .TRANSIENT continue;
+            own_arrays(cast(*Type_Info) ref.info.info, ref.data, world.allocator);
             remap_entities(cast(*Type_Info) ref.info.info, ref.data, list, copies);
         }
     }
@@ -233,14 +294,61 @@ copy_entity :: (world: *World, e: Entity) -> Entity {
 // The scene ids of entities outside a prefab start here, above any `source_id`.
 PREFAB_FOREIGN_ID :: 1_000_000;
 
-// `scene_tree` for prefabs: the entity and its descendants, ids by `source_id` (see `scene_tree`).
-scene_subtree :: (world: *World, assets: *Assets, root: Entity, prefab: string, saved: *[..] Entity) -> Json.Json_Value {
-    return scene_tree(world, assets, root, prefab, saved);
+// The entities a scene is written from, in the order they are written: the whole world, or `root` and its descendants
+// (temporary storage).
+saved_entities :: (world: *World, root := NO_ENTITY) -> [..] Entity {
+    saved: [..] Entity;
+    saved.allocator = temp;
+
+    for record: world.records {
+        if record.archetype < 0 continue;
+
+        e := Entity.{ cast(u32) it_index, record.generation };
+        if !alive(world, e) || has(world, e, Editor_Only) continue;
+        if is_valid(root) && !is_under(world, e, root) continue;
+
+        array_add(*saved, e);
+    }
+
+    return saved;
+}
+
+// `scene_tree` for prefabs: ids by `source_id`.
+scene_subtree :: (world: *World, assets: *Assets, saved: [] Entity, prefab: string) -> Json.Json_Value {
+    return scene_tree(world, assets, saved, prefab);
 }
 
 // Creates the entities of a scene tree (see `load_scene`); `parent` adopts the first entity.
 load_scene_value :: (world: *World, assets: *Assets, tree: *Json.Json_Value, parent: Entity) -> Scene_Load {
     return load_scene_tree(world, assets, tree, parent);
+}
+
+// Whether `e` is `root` or below it.
+is_under :: (world: *World, e: Entity, root: Entity) -> bool {
+    at := e;
+    steps := 0;
+
+    while is_valid(at) && steps <= world.alive_count {
+        if at == root return true;
+        parent := get(world, at, Parent);
+        at = ifx parent then parent.entity else NO_ENTITY;
+        steps += 1;
+    }
+
+    return false;
+}
+
+// A component's JSON as a scene would write it: every field there, numbers in one spelling. Entity references keep
+// their ids.
+normal_component :: (assets: *Assets, info: *Component_Info, value: *Json.Json_Value) -> Json.Json_Value {
+    reader := Reader.{ assets = assets, component = info.name, plain_ids = true };
+    writer := Writer.{ assets = assets, plain_ids = true };
+    buffer := alloc(max(info.size, 1),, temp);
+
+    default_component(info.id, buffer);
+    if info.size > 0 read_value(*reader, cast(*Type_Info) info.info, buffer, value, info.name);
+
+    return write_value(*writer, cast(*Type_Info) info.info, buffer);
 }
 
 // Reads one component's JSON into an entity, adding the component if it is missing. Fields the
@@ -267,7 +375,7 @@ patch_component :: (world: *World, assets: *Assets, e: Entity, info: *Component_
 
     default_component(info.id, buffer);
     read_value(*reader, cast(*Type_Info) info.info, buffer, value, info.name);
-    add_raw(world, e, info.id, buffer);
+    move_in_raw(world, e, info.id, buffer);
 
     return reader.warnings;
 }
@@ -306,24 +414,9 @@ remap_entities :: (info: *Type_Info, data: *u8, from: [] Entity, to: [] Entity) 
     }
 }
 
-// The memory of a `[] T` (and the start of a `[..] T`).
-Raw_Array :: struct {
-    count: s64;
-    data: *u8;
-}
-
-// The memory of a `[..] T`.
-Raw_Resizable :: struct {
-    count: s64;
-    data: *u8;
-    allocated: s64;
-    allocator: Allocator;
-}
-
 #scope_file
 
 Basic :: #import "Basic";
-File :: #import "File";
 Json :: #import "Extensions/Json";
 Toml :: #import "Extensions/Toml";
 #import "String";
@@ -338,24 +431,6 @@ VERSION :: 1;
 is_float_list :: (info: *Type_Info) -> bool {
     return info == cast(*Type_Info) Vec2 || info == cast(*Type_Info) Vec3 || info == cast(*Type_Info) Vec4
         || info == cast(*Type_Info) Quat || info == cast(*Type_Info) Mat3 || info == cast(*Type_Info) Mat4;
-}
-
-// The asset kinds a handle member can name.
-Handle_Kind :: enum u8 {
-    NONE;
-    MESH;
-    TEXTURE;
-    MATERIAL;
-    CLIP;
-}
-
-handle_kind :: (info: *Type_Info) -> Handle_Kind {
-    if info == cast(*Type_Info) Mesh_Handle return .MESH;
-    if info == cast(*Type_Info) Texture_Handle return .TEXTURE;
-    if info == cast(*Type_Info) Material_Handle return .MATERIAL;
-    if info == cast(*Type_Info) Audio_Handle return .CLIP;
-
-    return .NONE;
 }
 
 // Whether a value of this type can be written to and read from a scene.
@@ -373,9 +448,7 @@ is_savable :: (info: *Type_Info) -> bool {
         case .STRUCT;
             if info == cast(*Type_Info) Entity || is_float_list(info) return true;
 
-            if (cast(*Type_Info_Struct) info).name.count > 6 && begins_with((cast(*Type_Info_Struct) info).name, "Handle(") {
-                return handle_kind(info) != .NONE;
-            }
+            if is_handle_type(info) return asset_type_of(info) != null;
 
             return true;
 
@@ -383,12 +456,52 @@ is_savable :: (info: *Type_Info) -> bool {
     }
 }
 
-// Whether a struct member is part of a saved value.
-is_saved_member :: (member: *Type_Info_Struct_Member) -> bool {
+// Whether a struct member is meant to be part of a saved value.
+is_persistent_member :: (member: *Type_Info_Struct_Member) -> bool {
     if member.flags & .CONSTANT || member.flags & .OVERLAY return false;
     if member_has_note(member, "hidden") || member_has_note(member, "transient") return false;
-    if member_has_note(member, "Hidden") || member_has_note(member, "Transient") return false;
-    return is_savable(member.type);
+    return !member_has_note(member, "Hidden") && !member_has_note(member, "Transient");
+}
+
+// Whether a struct member is part of a saved value.
+is_saved_member :: (member: *Type_Info_Struct_Member) -> bool {
+    return is_persistent_member(member) && is_savable(member.type);
+}
+
+// The component types whose unsaved members have been reported.
+reported_components: [..] *Type_Info_Struct;
+
+report_unsaved_members :: (component: *Component_Info) {
+    for reported_components if it == component.info return;
+    array_add(*reported_components, component.info,, context.default_allocator);
+    report_unsaved_members(component.name, component.info, "", 0);
+}
+
+// Warns about each member of `info`, at any depth, that a scene should hold but cannot.
+report_unsaved_members :: (component: string, info: *Type_Info_Struct, prefix: string, depth: s64) {
+    for *member: info.members {
+        if !is_persistent_member(member) || !member.type continue;
+
+        path := tprint("%1%2", prefix, member.name);
+
+        if !is_savable(member.type) {
+            log("scene: component '%' member '%' (%) cannot be saved and is left out; note it @transient if that is meant",
+                component, path, cast(Type) member.type, level = .WARNING);
+            continue;
+        }
+
+        type := member.type;
+
+        while type.type == .ARRAY || type.type == .VARIANT {
+            type = ifx type.type == .ARRAY then (cast(*Type_Info_Array) type).element_type else (cast(*Type_Info_Variant) type).variant_of;
+        }
+
+        // Only structs written as objects have members that can be left out.
+        if type.type != .STRUCT || depth >= 6 continue;
+        if type == cast(*Type_Info) Entity || type == type_info(Color) || is_float_list(type) || is_handle_type(type) continue;
+
+        report_unsaved_members(component, cast(*Type_Info_Struct) type, tprint("%.", path), depth + 1);
+    }
 }
 
 // --- Writing ---
@@ -396,31 +509,18 @@ is_saved_member :: (member: *Type_Info_Struct_Member) -> bool {
 Writer :: struct {
     assets: *Assets;
     ids: [] s64; // entity index -> scene id, -1 when not saved
+    plain_ids: bool; // an entity's index is its scene id (see `normal_component`)
 }
 
-// The tree for the whole world (`root` empty) or for one entity and its descendants. With
-// `prefab`, entities that are part of that prefab (see `Prefab_Instance`) are written with their
-// `source_id` as scene id, so the ids mean the same in every instance; the others get ids that
-// cannot clash. `saved_out` receives the entities in the order they are written.
-scene_tree :: (world: *World, assets: *Assets, root: Entity, prefab := "", saved_out: *[..] Entity = null) -> Value {
+// The tree for `saved` (see `saved_entities`). With `prefab`, entities that are part of that prefab (see
+// `Prefab_Instance`) are written with their `source_id` as scene id, so the ids mean the same in every instance; the
+// others get ids that cannot clash.
+scene_tree :: (world: *World, assets: *Assets, saved: [] Entity, prefab := "") -> Value {
     writer: Writer;
     writer.assets = assets;
     writer.ids = NewArray(world.records.count, s64,, temp);
     for *writer.ids it.* = -1;
-
-    saved: [..] Entity;
-    saved.allocator = temp;
-
-    for record: world.records {
-        if record.archetype < 0 continue;
-
-        e := Entity.{ cast(u32) it_index, record.generation };
-        if !alive(world, e) || has(world, e, Editor_Only) continue;
-        if is_valid(root) && !is_under(world, e, root) continue;
-
-        writer.ids[e.index] = saved.count;
-        array_add(*saved, e);
-    }
+    for saved writer.ids[it.index] = it_index;
 
     if prefab.count {
         for saved {
@@ -428,8 +528,6 @@ scene_tree :: (world: *World, assets: *Assets, root: Entity, prefab := "", saved
             writer.ids[it.index] = ifx member && member.prefab == prefab then cast(s64) member.source_id else PREFAB_FOREIGN_ID + it_index;
         }
     }
-
-    if saved_out for saved array_add(saved_out, it);
 
     document := Json.json_object();
 
@@ -462,7 +560,9 @@ scene_tree :: (world: *World, assets: *Assets, root: Entity, prefab := "", saved
             ref := refs[index];
             if ref.info.flags & .TRANSIENT continue;
 
+            report_unsaved_members(ref.info);
             value := write_value(*writer, cast(*Type_Info) ref.info.info, ref.data);
+
             Json.set(*components, ref.info.name, value);
         }
 
@@ -497,19 +597,10 @@ name_less :: (a: string, b: string) -> bool {
     return a.count < b.count;
 }
 
-// Whether `e` is `root` or below it.
-is_under :: (world: *World, e: Entity, root: Entity) -> bool {
-    at := e;
-    steps := 0;
-
-    while is_valid(at) && steps <= world.alive_count {
-        if at == root return true;
-        parent := get(world, at, Parent);
-        at = ifx parent then parent.entity else NO_ENTITY;
-        steps += 1;
-    }
-
-    return false;
+// The number node for a float: 0 when it is not finite, which JSON cannot hold.
+float_node :: (value: float32) -> Value {
+    if value != value || abs(value) > FLOAT_MAX return number_node(Json.to_json(0.0));
+    return number_node(Json.to_json(value));
 }
 
 // The number node for a float, written as the shortest text that reads back to the same value.
@@ -529,11 +620,7 @@ write_value :: (writer: *Writer, info: *Type_Info, data: *u8) -> Value {
             return Json.json_uint(read_unsigned(info.runtime_size, data));
 
         case .FLOAT;
-            if info.runtime_size == 4 {
-                value := (cast(*float32) data).*;
-                if value != value || abs(value) > FLOAT_MAX return number_node(Json.to_json(0.0));
-                return number_node(Json.to_json(value));
-            }
+            if info.runtime_size == 4 return float_node((cast(*float32) data).*);
 
             value := (cast(*float64) data).*;
             if value != value || abs(value) > DFLOAT_MAX return number_node(Json.to_json(0.0));
@@ -606,7 +693,10 @@ write_struct :: (writer: *Writer, info: *Type_Info_Struct, data: *u8) -> Value {
     if info == cast(*Type_Info_Struct) Entity {
         e := (cast(*Entity) data).*;
         id := -1;
-        if is_valid(e) && e.index < cast(u32) writer.ids.count id = writer.ids[e.index];
+
+        if writer.plain_ids && is_valid(e) id = e.index;
+        else if is_valid(e) && e.index < cast(u32) writer.ids.count id = writer.ids[e.index];
+
         return Json.json_int(id);
     }
 
@@ -618,16 +708,13 @@ write_struct :: (writer: *Writer, info: *Type_Info_Struct, data: *u8) -> Value {
     if is_float_list(cast(*Type_Info) info) {
         list := Json.json_array();
 
-        for 0..info.runtime_size / 4 - 1 {
-            value := (cast(*float32) data)[it];
-            Json.push(*list, number_node(Json.to_json(value)));
-        }
+        for 0..info.runtime_size / 4 - 1 Json.push(*list, float_node((cast(*float32) data)[it]));
 
         return list;
     }
 
-    kind := handle_kind(cast(*Type_Info) info);
-    if kind != .NONE return Json.json_string(handle_name(writer.assets, kind, data));
+    asset := asset_type_of(cast(*Type_Info) info);
+    if asset return Json.json_string(handle_name(writer.assets, asset, data));
 
     object := Json.json_object();
 
@@ -640,14 +727,18 @@ write_struct :: (writer: *Writer, info: *Type_Info_Struct, data: *u8) -> Value {
 }
 
 // The name of the asset a handle points at ("" for none or stale).
-handle_name :: (assets: *Assets, kind: Handle_Kind, data: *u8) -> string {
-    if #complete kind == {
-        case .MESH; return name_of(*assets.meshes, (cast(*Mesh_Handle) data).*);
-        case .TEXTURE; return name_of(*assets.textures, (cast(*Texture_Handle) data).*);
-        case .MATERIAL; return name_of(*assets.materials, (cast(*Material_Handle) data).*);
-        case .CLIP; return name_of(*assets.clips, (cast(*Audio_Handle) data).*);
-        case .NONE; return "";
+handle_name :: (assets: *Assets, type: *Asset_Type, data: *u8) -> string {
+    raw := cast(*u32) data; // every handle is an index and a generation
+    pool := type.pool(assets, type);
+    name := slot_name(pool, raw[0], raw[1]);
+
+    // Generation 0 is the empty handle; anything else pointed at an asset once.
+    if !name.count && raw[1] {
+        why := ifx slot_alive(pool, raw[0], raw[1]) then "has no name" else "was removed";
+        log("scene: a % that % cannot be saved; the reference is left empty", type.name, why, level = .WARNING);
     }
+
+    return name;
 }
 
 read_signed :: (size: s64, data: *u8) -> s64 {
@@ -669,6 +760,7 @@ read_unsigned :: (size: s64, data: *u8) -> u64 {
 Reader :: struct {
     assets: *Assets;
     entities: [] Entity; // scene id -> entity
+    plain_ids: bool; // a scene id is the index of its entity (see `normal_component`)
     warnings: s64;
     component: string; // for messages
 }
@@ -678,23 +770,40 @@ warn :: (reader: *Reader, format: string, args: ..Any) {
     log("scene: %", tprint(format, ..args), level = .WARNING);
 }
 
+// Why a tree cannot be loaded as a scene, or "". Everything that makes a load fail is found here, before any entity
+// is made.
+scene_tree_error :: (tree: *Value) -> string {
+    if tree.kind != .OBJECT return "a scene is a JSON object";
+
+    format, has_format := member_string(tree, "format");
+    if has_format && format != FORMAT return tprint("not a scene (format '%')", format);
+
+    version, has_version := member_s64(tree, "version");
+    if has_version && version > VERSION return tprint("scene version % is newer than this program (%)", version, VERSION);
+
+    list := Json.get(tree, "entities");
+    if !list || list.kind != .ARRAY return "the scene has no 'entities' list";
+
+    for list.items {
+        id, ok := member_s64(*it, "id");
+        if !ok id = it_index;
+        if id < 0 || id > 1 << 24 return tprint("entity % has a bad id", it_index);
+    }
+
+    return "";
+}
+
 // Creates the entities of a scene tree. `parent` (if valid) adopts the first entity.
 load_scene_tree :: (world: *World, assets: *Assets, tree: *Value, parent: Entity) -> Scene_Load {
     result: Scene_Load;
 
-    if tree.kind != .OBJECT return .{ error = "a scene is a JSON object" };
+    error := scene_tree_error(tree);
+
+    if error.count return .{ error = error };
 
     register_builtin_components();
 
-    format, has_format := member_string(tree, "format");
-    if has_format && format != FORMAT return .{ error = tprint("not a scene (format '%')", format) };
-
-    version, has_version := member_s64(tree, "version");
-    if has_version && version > VERSION return .{ error = tprint("scene version % is newer than this program (%)", version, VERSION) };
-
     list := Json.get(tree, "entities");
-    if !list || list.kind != .ARRAY return .{ error = "the scene has no 'entities' list" };
-
     reader: Reader;
     reader.assets = assets;
 
@@ -704,7 +813,6 @@ load_scene_tree :: (world: *World, assets: *Assets, tree: *Value, parent: Entity
     for list.items {
         id, ok := member_s64(*it, "id");
         if !ok id = it_index;
-        if id < 0 || id > 1 << 24 return .{ error = tprint("entity % has a bad id", it_index) };
         max_id = max(max_id, id);
     }
 
@@ -786,7 +894,7 @@ add_component_from_json :: (world: *World, reader: *Reader, e: Entity, info: *Co
 
     if info.size > 0 read_value(reader, cast(*Type_Info) info.info, buffer, value, info.name);
 
-    add_raw(world, e, info.id, buffer);
+    move_in_raw(world, e, info.id, buffer);
 }
 
 // Reads `value` into the memory at `data` as a value of type `info`. Mismatches are warned about
@@ -980,6 +1088,7 @@ read_array :: (reader: *Reader, info: *Type_Info_Array, data: *u8, value: *Value
     }
 
     // A resizable array: allocate the elements with the current allocator, initialised to their defaults.
+    free_arrays(cast(*Type_Info) info, data); // the value may hold an earlier load
     raw := cast(*Raw_Resizable) data;
     count := value.items.count;
 
@@ -1019,6 +1128,11 @@ read_struct :: (reader: *Reader, info: *Type_Info_Struct, data: *u8, value: *Val
             return true;
         }
 
+        if reader.plain_ids {
+            (cast(*Entity) data).* = .{ cast(u32) id, 1 };
+            return true;
+        }
+
         if id >= reader.entities.count || !is_valid(reader.entities[id]) {
             warn(reader, "% refers to entity % that is not in the scene", path, id);
             (cast(*Entity) data).* = NO_ENTITY;
@@ -1052,8 +1166,8 @@ read_struct :: (reader: *Reader, info: *Type_Info_Struct, data: *u8, value: *Val
         return true;
     }
 
-    kind := handle_kind(cast(*Type_Info) info);
-    if kind != .NONE return read_handle(reader, kind, data, value, path);
+    asset := asset_type_of(cast(*Type_Info) info);
+    if asset return read_handle(reader, asset, data, value, path);
 
     if value.kind != .OBJECT {
         warn(reader, "% is not an object", path);
@@ -1112,44 +1226,26 @@ read_color :: (reader: *Reader, color: *Color, value: *Value, path: string) -> b
     return true;
 }
 
-read_handle :: (reader: *Reader, kind: Handle_Kind, data: *u8, value: *Value, path: string) -> bool {
+read_handle :: (reader: *Reader, type: *Asset_Type, data: *u8, value: *Value, path: string) -> bool {
     name, ok := Json.as_string(value);
     if !ok {
         warn(reader, "% is not an asset name", path);
         return false;
     }
 
-    if name.count == 0 return true;
+    raw := cast(*u32) data;
 
-    found := false;
-
-    if #complete kind == {
-        case .MESH;
-            h := find(*reader.assets.meshes, name);
-
-            (cast(*Mesh_Handle) data).* = h;
-            found = is_valid(h);
-        case .TEXTURE;
-            h := find(*reader.assets.textures, name);
-
-            (cast(*Texture_Handle) data).* = h;
-            found = is_valid(h);
-        case .MATERIAL;
-            h := find(*reader.assets.materials, name);
-
-            (cast(*Material_Handle) data).* = h;
-            found = is_valid(h);
-        case .CLIP;
-            h := find(*reader.assets.clips, name);
-
-            (cast(*Audio_Handle) data).* = h;
-            found = is_valid(h);
-        case .NONE;
+    if name.count == 0 {
+        raw[0], raw[1] = 0, 0;
+        return true;
     }
 
-    if !found warn(reader, "% names the asset '%', which is not loaded", path, name);
+    loaded: bool;
+    raw[0], raw[1], loaded = asset_handle_by_name(reader.assets, type, name);
 
-    return found;
+    if !loaded warn(reader, "% names the % '%', which is not loaded", path, type.name, name);
+
+    return loaded;
 }
 
 // --- TOML ---

@@ -25,11 +25,11 @@ thumbnails_show_textures_without_a_gpu :: (t: *Test) {
     array_add(*texture.pixels, 255, 0, 0, 255, 0, 0, 255, 128);
     handle := add(*game.assets.textures, texture, "two");
 
-    entry := thumbnail_for(ed, .TEXTURE, handle.index, handle.generation);
+    entry := thumbnail_for(ed, asset_type(Texture), handle.index, handle.generation);
 
     expect(entry != null && !entry.ready);
     expect(thumbnail_tick(ed));
-    entry = thumbnail_for(ed, .TEXTURE, handle.index, handle.generation);
+    entry = thumbnail_for(ed, asset_type(Texture), handle.index, handle.generation);
     expect(entry.ready);
 
     pixel_at :: (entry: *Thumbnail, x: int, y: int) -> u8, u8, u8 {
@@ -51,20 +51,20 @@ thumbnails_show_textures_without_a_gpu :: (t: *Test) {
     serial := entry.serial;
 
     touch(*game.assets.textures, handle);
-    thumbnail_for(ed, .TEXTURE, handle.index, handle.generation);
+    thumbnail_for(ed, asset_type(Texture), handle.index, handle.generation);
     expect(thumbnail_tick(ed));
     expect(entry.serial != serial);
 
     // Meshes need the GPU: without one they wait, showing an icon.
     mesh := add_mesh(*game.assets, make_box());
 
-    entry = thumbnail_for(ed, .MESH, mesh.index, mesh.generation);
+    entry = thumbnail_for(ed, asset_type(Mesh), mesh.index, mesh.generation);
     expect(!thumbnail_tick(ed));
     expect(!entry.ready);
 
     // A removed asset has no picture.
     remove_asset(*game.assets.textures, handle);
-    expect(thumbnail_for(ed, .TEXTURE, handle.index, handle.generation) == null);
+    expect(thumbnail_for(ed, asset_type(Texture), handle.index, handle.generation) == null);
 } @test
 
 thumbnails_render_meshes_and_materials :: (t: *Test) {
@@ -86,13 +86,13 @@ thumbnails_render_meshes_and_materials :: (t: *Test) {
     mesh := add_mesh(*game.assets, make_box());
     red := add_material(*game.assets, .{ base_color = .{ 0.9, 0.1, 0.1, 1 } });
 
-    box := thumbnail_for(ed, .MESH, mesh.index, mesh.generation);
-    ball := thumbnail_for(ed, .MATERIAL, red.index, red.generation);
+    box := thumbnail_for(ed, asset_type(Mesh), mesh.index, mesh.generation);
+    ball := thumbnail_for(ed, asset_type(Material), red.index, red.generation);
 
     expect(thumbnail_tick(ed));
     expect(thumbnail_tick(ed));
-    box = thumbnail_for(ed, .MESH, mesh.index, mesh.generation);
-    ball = thumbnail_for(ed, .MATERIAL, red.index, red.generation);
+    box = thumbnail_for(ed, asset_type(Mesh), mesh.index, mesh.generation);
+    ball = thumbnail_for(ed, asset_type(Material), red.index, red.generation);
     expect(box.ready && ball.ready);
     expect_equal(ed.thumbnails.rendered, 2);
 

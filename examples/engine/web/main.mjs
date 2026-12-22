@@ -3,7 +3,7 @@
 // canvas_input.mjs, sound through audio_host.mjs and multiplayer through websocket_host.mjs; output lines show in the status bar and the console.
 import { createEngine } from "./engine.mjs";
 import { createWebGPUHost } from "./webgpu_host.mjs";
-import { attachCanvasInput } from "./canvas_input.mjs";
+import { attachCanvasInput, fitCanvas } from "./canvas_input.mjs";
 import { createAudioHost } from "./audio_host.mjs";
 import { createWebSocketHost } from "./websocket_host.mjs";
 
@@ -11,14 +11,11 @@ const canvas = document.getElementById("screen");
 const status = document.getElementById("status");
 const say = text => { status.textContent = text; };
 
-// Keep the canvas's pixels matching its size on screen.
-function fit() {
-  const scale = window.devicePixelRatio || 1;
-  canvas.width = Math.max(1, Math.round(canvas.clientWidth * scale));
-  canvas.height = Math.max(1, Math.round(canvas.clientHeight * scale));
-}
-fit();
-new ResizeObserver(fit).observe(canvas);
+// Keep the canvas's pixels matching its size on screen. Once the program has its host, each new
+// size goes to it too (`jai_canvas_size`, and a resize event for Input).
+let host;
+fitCanvas(canvas);
+new ResizeObserver(() => fitCanvas(canvas, event => host?.input(event))).observe(canvas);
 
 async function run() {
   if (!navigator.gpu) return say("This browser has no WebGPU.");
@@ -39,7 +36,7 @@ async function run() {
   };
 
   // The program configures the canvas once it is compiled and running.
-  const host = createWebGPUHost({ canvas, output, onSurface: surface => { if (surface) say(`Running ${staged.main}`); } });
+  host = createWebGPUHost({ canvas, output, onSurface: surface => { if (surface) say(`Running ${staged.main}`); } });
   attachCanvasInput(canvas, event => host.input(event));
   // Sound: the audio host's functions join the WebGPU host's. Its context starts suspended and resumes
   // at the first key or click on the page.

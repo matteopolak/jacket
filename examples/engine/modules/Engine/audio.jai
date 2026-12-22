@@ -340,9 +340,44 @@ Audio_System :: struct {
     output: *Audio_Output; // the device's or an attached sink's; null: headless
     device: *void; // the SDL device, when one is open
     owns_output: bool;
+    reopen_wait: float64; // seconds the last look for a lost device waited; 0: none was lost
+    reopen_at: float64;
     float_scratch: [] float32;
     have_listener: bool;
     listener_entity: Entity;
+}
+
+// The peak of a clip in each of `peaks.count` buckets, 0 to 1. Only some samples of each bucket are
+// looked at, so a long clip costs the same as a short one.
+//
+// ```jai
+// clip: Audio_Clip;
+// defer release_asset(*clip);
+// array_add(*clip.samples, 0.25, -0.5, 0.0, 0.75);
+// peaks: [2] float;
+// waveform_peaks(*clip, peaks);
+// assert(peaks[0] == 0.5 && peaks[1] == 0.75);
+// ```
+waveform_peaks :: (clip: *Audio_Clip, peaks: [] float) {
+    for *peaks it.* = 0;
+
+    frames := ifx clip.channels > 0 then clip.samples.count / clip.channels else 0;
+    if frames <= 0 || !peaks.count return;
+
+    for *peaks {
+        first := it_index * frames / peaks.count;
+        last := max((it_index + 1) * frames / peaks.count, first + 1);
+        step := max((last - first) / 16, 1);
+        peak := 0.0;
+        frame := first;
+
+        while frame < last {
+            peak = max(peak, abs(clip.samples[frame * clip.channels]));
+            frame += step;
+        }
+
+        it.* = min(peak, 1.0);
+    }
 }
 
 #scope_module
@@ -361,7 +396,7 @@ audio_system :: (game: *Game) {
         update_sources(system, game, dt);
     }
 
-    if system.output feed_output(system);
+    feed_output(system, game.time.real_time);
 }
 
 // Follows the `Audio_Listener` entity (the first one found) using its world transform.

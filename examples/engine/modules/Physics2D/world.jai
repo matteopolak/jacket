@@ -30,6 +30,9 @@ World2D :: struct {
     slot_dense: [..] s32;
     slot_gen: [..] u32;
     free_slots: [..] s32;
+    // A body or joint slot whose generation has reached this is retired when released: it is not reused, so a
+    // stale handle never turns valid again. Lower it before the first body or joint is added to retire slots sooner.
+    generation_limit: u32 = 0xffffffff;
 
     // Dense body table, one array per property.
     body_slot: [..] s32;

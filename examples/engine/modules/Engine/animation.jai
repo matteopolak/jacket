@@ -24,6 +24,7 @@
 //   skinning   joint matrices, the skin palette, the CPU skinning reference
 //   animator   the `Animator` component, its runtime store and the update system
 //   property   curves and property tracks for the editor timeline
+//   property_file  property clips as `.anim` files
 //   demo       procedural skeletons and clips for samples and tests
 //   gltf       skins and animations from glTF assets
 
@@ -35,5 +36,6 @@
 #load "animation/skinning.jai";
 #load "animation/animator.jai";
 #load "animation/property.jai";
+#load "animation/property_file.jai";
 #load "animation/demo.jai";
 #load "animation/gltf.jai";

@@ -64,26 +64,6 @@ entity_icon :: (game: *Game, e: Entity) -> Icon, Color {
     return .EMPTY, .{};
 }
 
-// The one number the editor's sizes derive from: the library's theme is scaled by it, so body text
-// is 14.3 points at zoom 1. Text and icons the panes size by hand are offsets from the theme's own
-// sizes (`small_size`, `caption_size`, `icon_size - 1`), so they follow it.
-EDITOR_THEME_SCALE :: 1.1;
-
-// The editor's theme for a mode: the library's, scaled by `EDITOR_THEME_SCALE`.
-editor_theme :: (mode: Theme_Mode = .DARK) -> Theme {
-    return scaled_theme(default_theme(mode), EDITOR_THEME_SCALE);
-}
-
-// The size of secondary text: a point under body text.
-small_size :: () -> float {
-    return theme().font_size - 1;
-}
-
-// The size of captions and keycaps: two points under body text.
-caption_size :: () -> float {
-    return theme().font_size - 2;
-}
-
 // `text` cut to fit `width` points with "…" at the end, in temporary storage (or `text` itself when
 // it fits).
 elide :: (ui: *UI_State, text: string, style: Text_Style, width: float) -> string {
