@@ -40,7 +40,7 @@ Managed_Settings :: struct {
 // The settings the compile-time describe service uses: the defaults, with `JACKET_PG_MANAGED_VERSION`
 // (a pinned release such as "16.15.1") and `JACKET_PG_MANAGED_CACHE` (the cache folder) applied.
 // Managed mode as the project's jacket.toml sets it, under `[postgres]`: `managed = true` turns it
-// on (-1 when the file or key is missing) and `managed_version = "16.11.1"` picks a release.
+// on (-1 when the file or key is missing) and `managed-version = "16.15.1"` picks a release.
 // JACKET_PG_MANAGED and JACKET_PG_MANAGED_VERSION win over both.
 project_managed_settings :: (root: string) -> managed: s64, version: string {
     path := Files.join(root, "jacket.toml");
@@ -76,7 +76,7 @@ project_managed_settings :: (root: string) -> managed: s64, version: string {
         if key == "managed" {
             if value == "true" managed = 1;
             else if value == "false" managed = 0;
-        } else if key == "managed_version" && value.count >= 2 && value[0] == #char "\"" && value[value.count - 1] == #char "\"" {
+        } else if key == "managed-version" && value.count >= 2 && value[0] == #char "\"" && value[value.count - 1] == #char "\"" {
             version = copy_string(slice(value, 1, value.count - 2),, temp);
         }
     }

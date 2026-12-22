@@ -11,6 +11,7 @@ Pg :: #import "Extensions/Postgres";
 
 main :: () {
     test_logic();
+    test_project_settings();
     test_lock();
 
     if environment_variable("JAI_PG_TEST_MANAGED") == "1" {
@@ -48,6 +49,23 @@ test_logic :: () {
     cache := Pg.managed_cache_dir();
 
     assert(cache != "" && cache.count > "jacket/postgres".count && ends_with(cache, "jacket/postgres"));
+}
+
+// The keys are the ones `jacket` documents for `[postgres]` in jacket.toml.
+test_project_settings :: () {
+    root, failure := Files.make_temp_dir("pg-settings-");
+
+    assert(!Files.failed(failure));
+    defer Files.remove_temp_dir(*root);
+
+    toml := "[postgres]\nmanaged = true\nmanaged-version = \"16.15.1\"\n";
+
+    assert(!Files.failed(Files.write_text(Files.join(root.path, "jacket.toml"), toml)));
+
+    managed, version := Pg.project_managed_settings(root.path);
+
+    assert(managed == 1);
+    assert(version == "16.15.1", "managed-version not read: '%'", version);
 }
 
 // A start that fails still takes the lock and gives it back: the same data folder can be tried again at once.
