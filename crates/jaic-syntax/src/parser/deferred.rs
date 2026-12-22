@@ -396,8 +396,10 @@ impl DeferredValue {
 /// names it, and the value of `name :: #import` is a module.
 const READ_AT_LOAD: &[&str] = &["program_export", "library", "system_library", "import"];
 
-/// Directives `parse_decl_suffix` reads after a value, which a deferred value must not take.
+/// Directives after which the value's end is not the first one a scan finds: those
+/// `parse_decl_suffix` reads, and `#modify`, whose block closes before a struct's body.
 const DECL_SUFFIX: &[&str] = &[
+    "modify",
     "align",
     "elsewhere",
     "no_reset",

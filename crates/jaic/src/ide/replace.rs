@@ -705,7 +705,7 @@ pub(super) fn runs_code(stmts: &[ast::Stmt]) -> bool {
                     E::Proc(lit) => inner.extend(lit.body().map(|b| b.stmts.as_slice())),
                     E::Struct(lit) => {
                         inner.push(&lit.body);
-                        inner.extend(lit.modify.as_ref().map(|b| b.stmts.as_slice()));
+                        inner.extend(lit.modify.iter().map(|b| b.stmts.as_slice()));
                     }
                     E::Enum(lit) => found |= !plain_enum(lit),
                     _ => {}

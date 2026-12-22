@@ -341,7 +341,7 @@ impl Compiler {
             body: Vec::new(),
             flags: ast::StructFlags::default(),
             tag: None,
-            modify: None,
+            modify: Vec::new(),
             notes: Vec::new(),
             // Declared nowhere: whichever use asked first must not be what the type is keyed by.
             span: Span::NONE,

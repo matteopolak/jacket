@@ -31,7 +31,9 @@ impl Parser<'_> {
 
         notes.append(&mut self.pending_notes);
         let mut flags = StructFlags::default();
-        let mut modify = self.parse_struct_flags(&mut flags, false)?;
+        let mut modify = Vec::new();
+
+        self.parse_struct_flags(&mut flags, &mut modify, false)?;
 
         self.expect(P::LBrace, "to start the body")?;
         let outer = std::mem::replace(&mut self.in_aggregate_body, true);
@@ -41,7 +43,7 @@ impl Parser<'_> {
         let body = body?;
         let end = self.ide_close_block(start, "to end the body")?;
 
-        modify = self.parse_struct_flags(&mut flags, true)?.or(modify);
+        self.parse_struct_flags(&mut flags, &mut modify, true)?;
         self.block_end = self.pos;
         let lit = StructLit {
             id: AstId::fresh(),
@@ -91,14 +93,13 @@ impl Parser<'_> {
 
     /// Struct directives, accepted before the body and after its closing brace. `#align` after
     /// the brace belongs to the declaration the struct is the type of (`name: union { .. } #align 1;`),
-    /// so it is left for `parse_decl_suffix`. Returns the `#modify` block if there is one.
+    /// so it is left for `parse_decl_suffix`. `#modify` blocks are added to `modify`.
     fn parse_struct_flags(
         &mut self,
         flags: &mut StructFlags,
+        modify: &mut Vec<crate::ast::Block>,
         after_body: bool,
-    ) -> PResult<Option<crate::ast::Block>> {
-        let mut modify = None;
-
+    ) -> PResult<()> {
         while let Some(name) = self.directive() {
             if let Some(bit) = StructBits::from_directive(name) {
                 flags.set(bit);
@@ -120,13 +121,13 @@ impl Parser<'_> {
                 }
                 "modify" => {
                     self.bump();
-                    modify = Some(self.parse_modify_body()?);
+                    modify.push(self.parse_modify_body()?);
                 }
                 _ => break,
             }
         }
 
-        Ok(modify)
+        Ok(())
     }
 
     /// `enum u8 #specified { A; B :: 4; }` / `enum_flags { ... }`.

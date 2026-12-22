@@ -43,6 +43,49 @@ enum_only :: (t: $T) -> int #modify ModifyRequire(T, .ENUM) {
     return 3;
 }
 
+// Several blocks run in the order written, each seeing what the ones before left.
+chained :: (x: $T) -> int
+#modify {
+    if T == s8 T = s32;
+}
+
+#modify {
+    if T == s32 T = s64;
+}
+
+#modify {
+    return T == s64, "not wide";
+}
+
+{
+    return size_of(T);
+}
+
+Chained :: struct(N: int)
+#modify {
+    N += 1;
+}
+
+#modify {
+    N *= 2;
+}
+
+{
+    values: [N] u8;
+}
+
+// A modify procedure named alone: parameters take the variables of the same name, and a pointer
+// parameter may change its variable.
+widen_bytes :: (T: *Type) -> bool, string {
+    if T.* == u8 T.* = u32;
+
+    return T.* == u32, "T must be a byte or u32";
+}
+
+by_name :: (x: $T) -> int #modify widen_bytes {
+    return size_of(T);
+}
+
 Color :: enum {
     RED;
     GREEN;
@@ -186,6 +229,13 @@ main :: () {
     same: Pair(int, int);
 
     assert(same.first == 0 && same.second == 0, "a struct block admits equal types");
+
+    // Chained and named blocks.
+    assert(chained(cast(s8) 1) == 8, "every #modify block runs, in order");
+    chain: Chained(3);
+
+    assert(chain.values.count == 8, "a struct's blocks run in order too");
+    assert(by_name(cast(u8) 1) == 4 && by_name(cast(u32) 1) == 4, "#modify name calls the procedure");
 
     // A struct named by `#add_context` through a pointer.
     storage: Ring(Entry);

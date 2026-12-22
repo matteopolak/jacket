@@ -116,7 +116,7 @@ fn modify_block_and_deprecation() {
     let value = value("f :: (a: $T) #modify { T = int; } #deprecated \"old\" {}");
     let header = &proc_of(&value).header;
 
-    assert_eq!(header.modify.as_ref().unwrap().stmts.len(), 1);
+    assert_eq!(header.modify[0].stmts.len(), 1);
     assert!(matches!(&header.flags.deprecated, Some(Some(msg)) if &**msg == b"old"));
 }
 

@@ -623,8 +623,9 @@ pub struct ProcHeader {
     pub flags: ProcFlags,
     /// `#foreign library_name ["symbol"]`
     pub foreign: Option<Foreign>,
-    /// `#modify { ... }` block that may rewrite polymorphic bindings.
-    pub modify: Option<Block>,
+    /// The `#modify { ... }` blocks, which may rewrite polymorphic bindings, in the order
+    /// they run.
+    pub modify: Vec<Block>,
     pub notes: Vec<Note>,
     pub span: Span,
     /// `operator +` style declarations: the operator text.
@@ -681,8 +682,8 @@ pub struct StructLit {
     /// Body statements: declarations, `using`, `#if`, `#place`, `#as`, nested anonymous struct/union.
     pub body: Vec<Stmt>,
     pub flags: StructFlags,
-    /// `#modify { ... }`
-    pub modify: Option<Block>,
+    /// The `#modify { ... }` blocks, in the order they run.
+    pub modify: Vec<Block>,
     pub notes: Vec<Note>,
     pub span: Span,
 }

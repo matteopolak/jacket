@@ -786,7 +786,7 @@ impl Exporter<'_> {
             returns: Vec::new(),
             flags: ast::ProcFlags::default(),
             foreign: None,
-            modify: None,
+            modify: Vec::new(),
             notes: Vec::new(),
             span,
             operator: None,

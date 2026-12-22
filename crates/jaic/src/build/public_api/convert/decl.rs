@@ -372,7 +372,7 @@ impl Convert<'_, '_> {
             returns: Vec::new(),
             flags: ProcFlags::default(),
             foreign: None,
-            modify: None,
+            modify: Vec::new(),
             notes: Vec::new(),
             span: self.since(start),
             operator: None,
@@ -559,24 +559,26 @@ impl Convert<'_, '_> {
         Ok(mk(kind, self.since(start)))
     }
 
-    /// The block of the last `#modify` directive.
-    fn modify(&mut self, at: u64, ty: TypeId) -> R<Option<ast::Block>> {
+    /// The blocks of the `#modify` directives.
+    fn modify(&mut self, at: u64, ty: TypeId) -> R<Vec<ast::Block>> {
         let directives = self.list(at, ty, "modify_directives")?;
-        let Some(&last) = directives.last() else {
-            return Ok(None);
-        };
 
-        self.node(last, |c, name, ty| {
-            if name != "DIRECTIVE_MODIFY" {
-                return Err(Trap::new(format!(
-                    "modify_directives holds only DIRECTIVE_MODIFY nodes, got {name}"
-                )));
-            }
+        directives
+            .iter()
+            .map(|&directive| {
+                self.node(directive, |c, name, ty| {
+                    if name != "DIRECTIVE_MODIFY" {
+                        return Err(Trap::new(format!(
+                            "modify_directives holds only DIRECTIVE_MODIFY nodes, got {name}"
+                        )));
+                    }
 
-            c.word("#modify");
-            let block = c.ptr(last, ty, "block")?;
-            c.block(block).map(Some)
-        })
+                    c.word("#modify");
+                    let block = c.ptr(directive, ty, "block")?;
+                    c.block(block)
+                })
+            })
+            .collect()
     }
 
     pub(super) fn structure(&mut self, at: u64, ty: TypeId) -> R<StructLit> {

@@ -69,7 +69,7 @@ fn new_header(start: crate::source::Span, inline: CallHintFlag) -> ProcHeader {
             ..ProcFlags::default()
         },
         foreign: None,
-        modify: None,
+        modify: Vec::new(),
         notes: Vec::new(),
         span: start,
         operator: None,
@@ -927,7 +927,7 @@ impl Parser<'_> {
                     name,
                 });
             }
-            ProcFlag::Modify => header.modify = Some(self.parse_modify_body()?),
+            ProcFlag::Modify => header.modify.push(self.parse_modify_body()?),
             // `#dump` is followed by the body; nothing else to consume.
             ProcFlag::Dump | ProcFlag::EntryPoint | ProcFlag::NoAlias | ProcFlag::CompileTime => {
                 flags.other.push(crate::ast::Ident {

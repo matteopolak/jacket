@@ -616,7 +616,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
             self.opt_ident(&mut foreign.library);
         }
 
-        if let Some(modify) = &mut header.modify {
+        for modify in &mut header.modify {
             self.block(modify);
         }
 
@@ -642,7 +642,7 @@ impl<M: SpanMap + ?Sized> Relocator<'_, M> {
         self.stmts(&mut lit.body);
         self.opt_expr(&mut lit.flags.align);
 
-        if let Some(modify) = &mut lit.modify {
+        for modify in &mut lit.modify {
             self.block(modify);
         }
 

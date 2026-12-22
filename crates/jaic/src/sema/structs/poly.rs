@@ -80,12 +80,18 @@ impl Compiler {
     }
 
     fn run_deferred_struct_modify(&mut self, item: &DeferredModify) -> Result<()> {
-        let Some(block) = &item.lit.modify else {
+        if item.lit.modify.is_empty() {
             return Ok(());
-        };
+        }
+
         let name = item.name;
-        let modified =
-            self.run_struct_modify(item.def_scope, name, block, item.params.clone(), item.span)?;
+        let modified = self.run_struct_modify(
+            item.def_scope,
+            name,
+            &item.lit.modify,
+            item.params.clone(),
+            item.span,
+        )?;
 
         if self.instance_arguments(&modified) != item.arguments {
             return err(
@@ -697,7 +703,7 @@ impl Compiler {
 
         by_param.finish(&mut bindings, &mut key);
 
-        if let Some(block) = &lit.modify {
+        if !lit.modify.is_empty() {
             let baked = self.ty.poly_structs[ps.0 as usize].baked.len();
             let params = bindings.split_off(baked);
             // During the layout of `Context` the block cannot run (compile-time code needs the
@@ -717,7 +723,7 @@ impl Compiler {
                 });
                 params
             } else {
-                self.run_struct_modify(def_scope, name, block, params, span)?
+                self.run_struct_modify(def_scope, name, &lit.modify, params, span)?
             };
 
             key = modified.iter().map(|(_, v, _)| v.clone()).collect();

@@ -458,7 +458,7 @@ impl Exporter<'_> {
             .and_then(|foreign| foreign.library)
             .or(h.flags.elsewhere.flatten())
             .map_or(0, |name| self.name_ident(name.name, name.span));
-        let modify = self.modify_syntax(h.modify.as_ref());
+        let modify = self.modify_syntax(&h.modify);
         let mut extra_flags = String::new();
 
         for bit in REPORTED_DIRECTIVES {

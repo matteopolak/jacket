@@ -516,7 +516,7 @@ impl Compiler {
             body: Vec::new(),
             flags: crate::ast::StructFlags::default(),
             tag: None,
-            modify: None,
+            modify: Vec::new(),
             notes: Vec::new(),
             span,
         });

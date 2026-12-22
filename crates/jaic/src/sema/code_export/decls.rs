@@ -588,7 +588,7 @@ impl Exporter<'_> {
                 .ptr("expression", value);
             self.add(rec)
         });
-        let modify = self.modify_syntax(lit.modify.as_ref());
+        let modify = self.modify_syntax(&lit.modify);
         let notes = if self.follows("Code_Struct", "notes") {
             self.notes(&lit.notes.iter().collect::<Vec<_>>())
         } else {

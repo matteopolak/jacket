@@ -87,7 +87,7 @@ impl Compiler {
         self.bind_omitted_defaults(&mut st)?;
         Self::check_literal_defaults(&st)?;
 
-        if header.modify.is_none() {
+        if header.modify.is_empty() {
             self.require_all_bound(&mut st)?;
         }
 
@@ -97,10 +97,14 @@ impl Compiler {
             ..
         } = st;
 
-        match &header.modify {
-            Some(block) => Ok((self.run_modify(proc, header, block, bindings, span)?, cost)),
-            None => Ok((bindings, cost)),
+        let mut bindings = bindings;
+
+        // Each block sees what the ones before it left.
+        for block in &header.modify {
+            bindings = self.run_modify(proc, header, block, bindings, span)?;
         }
+
+        Ok((bindings, cost))
     }
 
     /// Binds the `$T` parameters that were passed explicitly.

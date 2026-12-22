@@ -147,6 +147,16 @@ unused :: this is not [ parsed ];
 }
 
 #[test]
+fn a_struct_with_several_modify_blocks_is_not_cut_after_the_first() {
+    let src = "S :: struct(N: int)\n#modify { N += 1; }\n#modify { N *= 2; }\n{ x: int; }\n";
+    let text: Arc<str> = src.into();
+    let full = parse_library_file(FileId(1), &text, TARGET, false).unwrap();
+    let lazy = parse_library_file(FileId(1), &text, TARGET, true).unwrap();
+
+    assert_eq!(lazy.stmts.len(), full.stmts.len());
+}
+
+#[test]
 fn a_syntax_error_in_a_deferred_value_is_found_when_it_is_read() {
     let src = "N :: 1 + ;";
     let file = parse_file_for_target(FileId(0), &src.into(), TARGET).expect("declaration parses");

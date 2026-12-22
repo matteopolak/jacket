@@ -60,7 +60,7 @@ impl Compiler {
                 && p.end <= span.end
                 && self.ide_ran_at_compile_time(id))
                 || (proc.bindings.is_some()
-                    && proc.lit.header.modify.is_some()
+                    && !proc.lit.header.modify.is_empty()
                     && at.file == span.file
                     && span.start <= at.start
                     && at.end <= span.end)

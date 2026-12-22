@@ -32,7 +32,7 @@ impl Compiler {
     pub(super) fn check_proc_modify(&mut self, id: ProcId) -> Result<()> {
         let p = self.proc(id);
 
-        if p.lit.header.modify.is_none() || p.is_poly || p.bindings.is_some() {
+        if p.lit.header.modify.is_empty() || p.is_poly || p.bindings.is_some() {
             return Ok(());
         }
 
@@ -51,7 +51,7 @@ impl Compiler {
             return Ok(());
         }
 
-        let Some(block) = &header.modify else {
+        let Some(block) = header.modify.first() else {
             return Ok(());
         };
         let mut d = Diagnostic::new(
@@ -97,7 +97,7 @@ impl Compiler {
 
     /// The same for a struct without parameters: its `#modify` would never run.
     pub(super) fn check_struct_modify(&self, name: Sym, lit: &ast::StructLit) -> Result<()> {
-        let Some(block) = &lit.modify else {
+        let Some(block) = lit.modify.first() else {
             return Ok(());
         };
 
@@ -205,18 +205,23 @@ impl Compiler {
         &mut self,
         def_scope: ScopeId,
         name: Sym,
-        block: &ast::Block,
-        bindings: Vec<(Sym, Value, TypeId)>,
+        blocks: &[ast::Block],
+        mut bindings: Vec<(Sym, Value, TypeId)>,
         span: Span,
     ) -> Result<Vec<(Sym, Value, TypeId)>> {
         let what = format!("`{name}`");
-        let names = ModifyNames {
-            variables: bindings,
-            constants: Vec::new(),
-            declared: Vec::new(),
-        };
 
-        self.run_modify_block(def_scope, block, names, &what, span)
+        for block in blocks {
+            let names = ModifyNames {
+                variables: bindings,
+                constants: Vec::new(),
+                declared: Vec::new(),
+            };
+
+            bindings = self.run_modify_block(def_scope, block, names, &what, span)?;
+        }
+
+        Ok(bindings)
     }
 
     /// Run a `#modify` block with `names.variables` assignable and `names.constants` in scope,
@@ -412,7 +417,10 @@ impl Compiler {
 
         let inner = self.new_block_scope(scope, block.span);
 
-        self.check_block_stmts(&mut f, inner, &block.stmts)?;
+        match self.modify_call_by_name(&mut f, inner, block)? {
+            Some(call) => self.check_block_stmts(&mut f, inner, std::slice::from_ref(&call))?,
+            None => self.check_block_stmts(&mut f, inner, &block.stmts)?,
+        }
 
         if !f.b.is_terminated() {
             let accept = f.b.iconst(Ty::I8, 1);
@@ -457,6 +465,108 @@ impl Compiler {
         }
 
         Ok(out)
+    }
+
+    /// `#modify name`, with no argument list: the statement that calls the procedure `name`,
+    /// each of whose parameters receives the variable of the same name, by address when the
+    /// parameter is a pointer. What the procedure returns is the block's answer.
+    ///
+    /// ```jai
+    /// widen :: (T: *Type) -> bool { if T.* == u8  T.* = u32;  return true; }
+    /// twice :: (x: $T) -> T #modify widen { return x * 2; }
+    /// ```
+    fn modify_call_by_name(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        block: &ast::Block,
+    ) -> Result<Option<ast::Stmt>> {
+        let [
+            ast::Stmt {
+                kind: ast::StmtKind::Expr(callee),
+                ..
+            },
+        ] = block.stmts.as_slice()
+        else {
+            return Ok(None);
+        };
+
+        if !matches!(
+            callee.kind,
+            ast::ExprKind::Ident(_) | ast::ExprKind::Member(..)
+        ) {
+            return Ok(None);
+        }
+
+        let procs = match self.check_expr(f, scope, callee, None)? {
+            super::lower::Operand::Procs(procs) => procs,
+            _ => Vec::new(),
+        };
+        let &[id] = procs.as_slice() else {
+            return err(
+                Code::CallProcedureNeedsProcedure,
+                callee.span,
+                "`#modify` without a block needs the name of one procedure",
+            );
+        };
+        let header = self.proc(id).lit.header.clone();
+        let at = callee.span;
+        let args = header
+            .params
+            .iter()
+            .filter_map(|p| {
+                let name = p.name?;
+                let mut value = ast::Expr::new(ast::ExprKind::Ident(name.name), at);
+                let pointer = p
+                    .ty
+                    .as_ref()
+                    .is_some_and(|ty| matches!(ty.kind, ast::ExprKind::Unary(ast::UnOp::Star, _)));
+
+                if pointer {
+                    value =
+                        ast::Expr::new(ast::ExprKind::Unary(ast::UnOp::Star, Box::new(value)), at);
+                }
+
+                Some(ast::Arg {
+                    name: None,
+                    target: None,
+                    context: false,
+                    spread: false,
+                    value,
+                })
+            })
+            .collect();
+        let call = ast::Expr::new(
+            ast::ExprKind::Call {
+                callee: Box::new(callee.clone()),
+                args,
+                hint: ast::CallHint::None,
+            },
+            at,
+        );
+        // A procedure that returns nothing (a macro that returns from the block itself) is
+        // only called.
+        let kind = if header.returns.is_empty() {
+            ast::StmtKind::Expr(call)
+        } else {
+            ast::StmtKind::Return {
+                values: vec![ast::Arg {
+                    name: None,
+                    target: None,
+                    context: false,
+                    spread: false,
+                    value: call,
+                }],
+                backtick: false,
+                macro_constant: false,
+            }
+        };
+
+        Ok(Some(ast::Stmt {
+            kind,
+            span: at,
+            notes: ast::Notes::default(),
+        }))
     }
 }
 

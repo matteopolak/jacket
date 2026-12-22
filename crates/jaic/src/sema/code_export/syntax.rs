@@ -127,19 +127,21 @@ impl Exporter<'_> {
         id
     }
 
-    pub(super) fn modify_syntax(&mut self, block: Option<&ast::Block>) -> Vec<i64> {
-        let Some(block) = block else {
-            return Vec::new();
-        };
-        let body = self.syntax_block(block);
-        let mut rec = self.node(
-            RecordTag::CodeDirectiveModify,
-            node::DIRECTIVE_MODIFY,
-            block.span,
-        );
+    pub(super) fn modify_syntax(&mut self, blocks: &[ast::Block]) -> Vec<i64> {
+        blocks
+            .iter()
+            .map(|block| {
+                let body = self.syntax_block(block);
+                let mut rec = self.node(
+                    RecordTag::CodeDirectiveModify,
+                    node::DIRECTIVE_MODIFY,
+                    block.span,
+                );
 
-        rec.ptr("block", body);
-        vec![self.add(rec)]
+                rec.ptr("block", body);
+                self.add(rec)
+            })
+            .collect()
     }
 
     /// The code an `#insert` of `value` expands to, when it is known without running anything:
