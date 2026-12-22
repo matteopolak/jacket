@@ -285,6 +285,38 @@ poll_script_build :: (ed: *Editor, wait := false) {
     finish_script_build(ed, succeeded);
 }
 
+// Moves the finished build `next` to `output`, replacing what is there. Returns why it could not, or "".
+install_script_build :: (next: string, output: string) -> string {
+    aside := "";
+
+    // Windows cannot overwrite a running program, only rename it, and after its first reload the editor runs from
+    // `output`. A build still running keeps its name, so the next one is moved to a name that is free.
+    #if OS == .WINDOWS {
+        if Script_Fs.is_file(output) {
+            for 0..99 {
+                name := tprint("%.old%", output, it);
+
+                if !Script_Fs.is_file(name) || !Script_Fs.failed(Script_Fs.erase(name)) {
+                    aside = name;
+                    break;
+                }
+            }
+
+            if aside.count {
+                failure := Script_Fs.move(output, aside);
+                if Script_Fs.failed(failure) return Script_Fs.describe(failure);
+            }
+        }
+    }
+
+    failure := Script_Fs.move(next, output, overwrite = true);
+    if !Script_Fs.failed(failure) return "";
+
+    if aside.count Script_Fs.move(aside, output);
+
+    return Script_Fs.describe(failure);
+}
+
 // Reports a finished build. A success moves the new executable into place and asks for a reload.
 finish_script_build :: (ed: *Editor, succeeded: bool) {
     s := *ed.scripts;
@@ -305,11 +337,10 @@ finish_script_build :: (ed: *Editor, succeeded: bool) {
     }
 
     if succeeded {
-        next := scripts_next(ed);
-        failure := Script_Fs.move(next, scripts_output(ed), overwrite = true);
+        failure := install_script_build(scripts_next(ed), scripts_output(ed));
 
-        if Script_Fs.failed(failure) {
-            set_script_errors(ed, "", tprint("cannot move the build into place: %", Script_Fs.describe(failure)));
+        if failure.count {
+            set_script_errors(ed, "", tprint("cannot move the build into place: %", failure));
             succeeded = false;
         }
     }
