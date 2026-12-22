@@ -102,6 +102,16 @@ class EngineLogTests(unittest.TestCase):
         log = '==1==ERROR: AddressSanitizer: SEGV on unknown address 0x0\n    #0 0x55 in fuzzer::GlobalEnv::RunOneMergeJob(fuzzer::FuzzJob*) f.cpp:1\n    #1 0x56 in main\nnoise\n'
         self.assertEqual(len(sf.engine_errors(log)), 3)
 
+    def test_a_memory_profile_keeps_its_sizes_and_every_stack(self):
+        total = 'Live Heap Allocations: 1600 bytes in 9 chunks; quarantined: 2 bytes in 1 chunks; showing top 95%'
+        stacks = []
+        for i in range(8):
+            stacks.append(f'{800 - i} byte(s) ({50 - i}%) in {i + 1} allocation(s)')
+            stacks += [f'    #{n} 0x55 in frame_{i}_{n} a.jai:1' for n in range(12)]
+        log = '\n'.join(['==1== ERROR: libFuzzer: out-of-memory (used: 2100Mb; limit: 2048Mb)', total, *stacks,
+                         'SUMMARY: libFuzzer: out-of-memory'])
+        self.assertEqual(sf.engine_errors(log), log.splitlines())
+
 
 class TargetsTests(unittest.TestCase):
     def test_every_module_is_fuzzed_unless_skipped(self):

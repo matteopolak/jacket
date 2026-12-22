@@ -375,10 +375,18 @@ def engine_signature(stderr: str) -> str:
 
 def engine_errors(log: str) -> list[str]:
     """The lines of a libFuzzer log that report a stop: errors, runtime errors, sanitizer summaries,
-    exits and the stack frames of a sanitizer report (what shows which code died)."""
+    exits, the stack frames of a sanitizer report (what shows which code died) and the sizes of an
+    out-of-memory report's memory profile (which of its stacks holds the memory).
+
+    >>> engine_errors('#1: cov: 1\\n512 byte(s) (90%) in 2 allocation(s)\\n')
+    ['512 byte(s) (90%) in 2 allocation(s)']
+    """
     keys = ('ERROR:', 'runtime error', 'SUMMARY:', 'exiting', 'ALARM', 'deadly signal')
     frame = re.compile(r'^\s*#\d+ 0x[0-9a-f]+ ')
-    return [line for line in log.splitlines() if frame.match(line) or any(key in line for key in keys)][-40:]
+    size = re.compile(r'^(Live Heap Allocations: |\d+ byte\(s\) \(\d+%\) in \d+ allocation\(s\))')
+    kept = [line for line in log.splitlines() if frame.match(line) or size.match(line) or any(key in line for key in keys)]
+    # A memory profile is up to eight stacks: the tail holds a whole one.
+    return kept[-200:]
 
 
 def build_engine(runner: Runner, module: str, harness: Path, opt: str) -> Path | None:
