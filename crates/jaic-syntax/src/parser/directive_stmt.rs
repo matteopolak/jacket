@@ -449,11 +449,15 @@ impl Parser<'_> {
                 None
             };
             // Arguments for the message's `%` slots, as in print.
-            let mut args = Vec::new();
+            let args = self.list(|p| {
+                while message.is_some() && p.eat(P::Comma) && !p.at(P::RParen) {
+                    let arg = p.parse_expr()?;
 
-            while message.is_some() && self.eat(P::Comma) && !self.at(P::RParen) {
-                args.push(self.parse_expr()?);
-            }
+                    p.item(arg);
+                }
+
+                Ok(())
+            })?;
 
             self.expect(P::RParen, "after `#assert` message")?;
 
@@ -674,17 +678,19 @@ impl Parser<'_> {
             .into_iter()
             .map(|flag| flag.name)
             .collect();
-        let mut args = Vec::new();
+        let args = self.list(|p| {
+            while !matches!(p.tok(), Tok::Punct(P::Semi) | Tok::Eof) && !p.at_prev(P::RBrace) {
+                let arg = match p.try_operator_name() {
+                    Some(operator) => operator,
+                    None => p.parse_postfix(true)?,
+                };
 
-        while !matches!(self.tok(), Tok::Punct(P::Semi) | Tok::Eof) && !self.at_prev(P::RBrace) {
-            if let Some(operator) = self.try_operator_name() {
-                args.push(operator);
-            } else {
-                args.push(self.parse_postfix(true)?);
+                p.item(arg);
+                p.eat(P::Comma);
             }
 
-            self.eat(P::Comma);
-        }
+            Ok(())
+        })?;
 
         self.end_stmt("after the directive")?;
         Ok(stmt(

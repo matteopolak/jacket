@@ -85,6 +85,7 @@ pub mod ide_facts;
 mod items;
 #[cfg(test)]
 mod items_tests;
+mod lists;
 mod procedure;
 mod stmt;
 mod stub;
@@ -315,15 +316,17 @@ pub fn parse_stmts_range_noting(
     let slice = &text[..range.end];
     let tokens = crate::lexer::lex_within(file, slice, range, true)?;
     let mut parser = Parser::new(slice, tokens);
-    let mut stmts = Vec::new();
-
-    while !parser.at_eof() {
-        match parser.parse_stmt_recovering(None)? {
-            Some(stmt) if matches!(stmt.kind, crate::ast::StmtKind::Empty) => {}
-            Some(stmt) => stmts.push(stmt),
-            None => break,
+    let stmts = parser.list(|p| {
+        while !p.at_eof() {
+            match p.parse_stmt_recovering(None)? {
+                Some(stmt) if matches!(stmt.kind, crate::ast::StmtKind::Empty) => {}
+                Some(stmt) => p.item(stmt),
+                None => break,
+            }
         }
-    }
+
+        Ok(())
+    })?;
 
     Ok((stmts, std::mem::take(&mut parser.lenient)))
 }
@@ -490,6 +493,8 @@ pub(crate) struct Parser<'a> {
     unclosed_end: Option<(usize, u32)>,
     /// Notes parsed in the middle of a construct, attached when it completes.
     pending_notes: Vec<Note>,
+    /// The lists being collected.
+    lists: lists::Stacks,
     /// Declarations an expression needs before its statement (`(#import "M").f()`), moved in
     /// front of that statement by the enclosing statement list.
     hoisted: Vec<Stmt>,
@@ -586,6 +591,7 @@ impl<'a> Parser<'a> {
             block_end: usize::MAX,
             unclosed_end: None,
             pending_notes: Vec::new(),
+            lists: lists::Stacks::default(),
             hoisted: Vec::new(),
             in_code_stmt: false,
             assert_cond_has_body: false,
@@ -677,24 +683,32 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_file_stmts(&mut self) -> PResult<Vec<Stmt>> {
-        let mut stmts = Vec::new();
+        self.list(|p| {
+            while !p.at_eof() {
+                p.poll_stop();
 
-        while !self.at_eof() {
-            self.poll_stop();
+                if p.stopped {
+                    break;
+                }
 
-            if self.stopped {
-                break;
+                p.parse_block_stmt(None)?;
             }
 
-            let hoisted = self.hoisted.len();
+            Ok(())
+        })
+    }
 
-            if let Some(stmt) = self.parse_stmt_recovering(None)? {
-                stmts.extend(self.hoisted.split_off(hoisted));
-                stmts.push(stmt);
-            }
+    /// Add the statement here, and the declarations it needs before it, to the statements
+    /// being collected. `open` is the brace of the block it is in.
+    fn parse_block_stmt(&mut self, open: Option<Span>) -> PResult<()> {
+        let hoisted = self.hoisted.len();
+
+        if let Some(stmt) = self.parse_stmt_recovering(open)? {
+            <Stmt as lists::Listed>::stack(&mut self.lists).extend(self.hoisted.drain(hoisted..));
+            self.item(stmt);
         }
 
-        Ok(stmts)
+        Ok(())
     }
 
     // -- token access -----------------------------------------------------

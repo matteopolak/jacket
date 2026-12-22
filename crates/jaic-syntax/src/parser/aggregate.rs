@@ -8,6 +8,7 @@ use crate::ast::{
     StructLit, UsingStmt,
 };
 use crate::lexer::{P, Tok};
+use crate::source::Span;
 
 impl Parser<'_> {
     /// `struct (T: Type) #flags { ... }` / `union { ... }`.
@@ -178,8 +179,10 @@ impl Parser<'_> {
     /// Enum items up to (not including) the closing brace.
     fn parse_enum_items(&mut self) -> PResult<Vec<EnumItem>> {
         let open = self.prev_span();
-        let mut items = Vec::new();
+        self.list(|p| p.collect_enum_items(open))
+    }
 
+    fn collect_enum_items(&mut self, open: Span) -> PResult<()> {
         while !self.at(P::RBrace) {
             if self.recovery.is_some() && (self.at_eof() || self.ide_block_boundary(open)) {
                 break;
@@ -213,7 +216,7 @@ impl Parser<'_> {
             };
 
             match item {
-                Ok(item) => items.push(item),
+                Ok(item) => self.item(item),
                 Err(error) => {
                     let Some(errors) = self.recovery.as_mut() else {
                         return Err(error);
@@ -229,7 +232,7 @@ impl Parser<'_> {
             }
         }
 
-        Ok(items)
+        Ok(())
     }
 
     fn parse_enum_member(&mut self) -> PResult<EnumMember> {

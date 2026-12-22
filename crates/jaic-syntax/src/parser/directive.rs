@@ -400,26 +400,28 @@ impl Parser<'_> {
         }
 
         self.bump();
-        let mut replacements = Vec::new();
+        let replacements = self.list(|p| {
+            while !p.at(P::RParen) {
+                let name = p.ident("as replacement name")?;
 
-        while !self.at(P::RParen) {
-            let name = self.ident("as replacement name")?;
+                p.expect(P::Eq, "after the replacement name")?;
+                let value = p.parse_replacement_value()?;
 
-            self.expect(P::Eq, "after the replacement name")?;
-            let value = self.parse_replacement_value()?;
+                p.item(crate::ast::Arg {
+                    name: Some(name),
+                    target: None,
+                    context: false,
+                    spread: false,
+                    value,
+                });
 
-            replacements.push(crate::ast::Arg {
-                name: Some(name),
-                target: None,
-                context: false,
-                spread: false,
-                value,
-            });
-
-            if !self.eat(P::Comma) {
-                break;
+                if !p.eat(P::Comma) {
+                    break;
+                }
             }
-        }
+
+            Ok(())
+        })?;
 
         self.expect(P::RParen, "to end the `#insert` replacements")?;
         Ok(replacements)

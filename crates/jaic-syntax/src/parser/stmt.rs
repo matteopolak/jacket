@@ -123,29 +123,26 @@ impl Parser<'_> {
     pub(super) fn parse_stmts_until_close(&mut self) -> PResult<Vec<Stmt>> {
         let open = self.prev_span();
         let saved = std::mem::replace(&mut self.in_list, false);
-        let mut stmts = Vec::new();
+        let stmts = self.list(|p| {
+            while !p.at(P::RBrace) {
+                if p.at_eof() {
+                    if p.recovery.is_some() {
+                        break;
+                    }
 
-        while !self.at(P::RBrace) {
-            if self.at_eof() {
-                if self.recovery.is_some() {
+                    return Err(p.unclosed_block(open, "to close the block"));
+                }
+
+                if p.ide_block_boundary(open) {
                     break;
                 }
 
-                return Err(self.unclosed_block(open, "to close the block"));
+                p.poll_stop();
+                p.parse_block_stmt(Some(open))?;
             }
 
-            if self.ide_block_boundary(open) {
-                break;
-            }
-
-            self.poll_stop();
-            let hoisted = self.hoisted.len();
-
-            if let Some(stmt) = self.parse_stmt_recovering(Some(open))? {
-                stmts.extend(self.hoisted.split_off(hoisted));
-                stmts.push(stmt);
-            }
-        }
+            Ok(())
+        })?;
 
         self.in_list = saved;
         Ok(stmts)
@@ -301,50 +298,60 @@ impl Parser<'_> {
 
     /// An assignment or expression statement after its first operand.
     fn finish_simple_stmt(&mut self, start: crate::source::Span, first: Expr) -> PResult<Stmt> {
-        let mut lhs = vec![first];
-
-        // A comma before a closer is a trailing one (`.[ #code 1 + 2, ]`), not a target list;
-        // inside an argument list (`f(#code a == b, limit = 1)`) it ends the `#code`.
-        while self.at(P::Comma)
-            && !self.in_list
-            && !matches!(
-                self.tok_at(1),
-                Tok::Punct(P::RBracket | P::RParen | P::RBrace)
-            )
+        // An expression statement is one target and no operator: no list to collect.
+        if !self.at_target_comma()
+            && !matches!(self.tok(), Tok::Punct(p) if assign_op(*p).is_some())
         {
-            self.bump();
-            lhs.push(self.parse_assign_target()?);
+            let span = first.span;
+
+            return Ok(stmt(StmtKind::Expr(first), span));
         }
+
+        let lhs = self.list(|p| {
+            p.item(first);
+
+            while p.at_target_comma() {
+                p.bump();
+
+                let target = p.parse_assign_target()?;
+
+                p.item(target);
+            }
+
+            Ok(())
+        })?;
 
         let op = match self.tok() {
             Tok::Punct(p) => assign_op(*p),
             _ => None,
         };
         let Some(op) = op else {
-            return match <[Expr; 1]>::try_from(lhs) {
-                Ok([expr]) => {
-                    let span = expr.span;
-                    Ok(stmt(StmtKind::Expr(expr), span))
-                }
-                Err(_) => Err(self.expected("an assignment", "after the expression list")),
-            };
+            return Err(self.expected("an assignment", "after the expression list"));
         };
 
         self.bump();
-        let mut rhs = vec![self.parse_value_expr()?];
+        let rhs = self.list(|p| {
+            let value = p.parse_value_expr()?;
+            let mut second = true;
 
-        while !self.in_list && self.eat(P::Comma) {
-            let comma = self.prev_span();
+            p.item(value);
 
-            rhs.push(self.parse_value_expr()?);
+            while !p.in_list && p.eat(P::Comma) {
+                let comma = p.prev_span();
+                let value = p.parse_value_expr()?;
 
-            if self.code_in_args && rhs.len() == 2 {
-                self.note_lenient(
-                    crate::diagnostics::Code::MultiValueInCodeArgument,
-                    comma.to(self.prev_span()),
-                );
+                p.item(value);
+
+                if p.code_in_args && std::mem::take(&mut second) {
+                    p.note_lenient(
+                        crate::diagnostics::Code::MultiValueInCodeArgument,
+                        comma.to(p.prev_span()),
+                    );
+                }
             }
-        }
+
+            Ok(())
+        })?;
 
         let span = start.to(self.prev_span());
 
@@ -356,6 +363,18 @@ impl Parser<'_> {
             },
             span,
         ))
+    }
+
+    /// Whether a `,` here goes on with the targets of an assignment. A comma before a closer is
+    /// a trailing one (`.[ #code 1 + 2, ]`), not a target list; inside an argument list
+    /// (`f(#code a == b, limit = 1)`) it ends the `#code`.
+    fn at_target_comma(&mut self) -> bool {
+        self.at(P::Comma)
+            && !self.in_list
+            && !matches!(
+                self.tok_at(1),
+                Tok::Punct(P::RBracket | P::RParen | P::RBrace)
+            )
     }
 
     /// An expression that may itself be an assignment (`end = p += 1;`, `-(a = b)`), which
@@ -687,8 +706,13 @@ impl Parser<'_> {
     /// `{ case a, b; ...; case; ... }` including both braces.
     pub(super) fn parse_cases(&mut self) -> PResult<Vec<Case>> {
         self.expect(P::LBrace, "to start the switch body")?;
-        let mut cases = Vec::new();
+        let cases = self.list(Self::collect_cases)?;
 
+        self.expect(P::RBrace, "to end the switch body")?;
+        Ok(cases)
+    }
+
+    fn collect_cases(&mut self) -> PResult<()> {
         while !self.at(P::RBrace) {
             // While typing, a statement that is not a `case` is reported where it is, like the
             // compiler does with each one, and skipped, so what follows still reads as cases.
@@ -709,11 +733,12 @@ impl Parser<'_> {
                 continue;
             }
 
-            cases.push(self.parse_case()?);
+            let case = self.parse_case()?;
+
+            self.item(case);
         }
 
-        self.expect(P::RBrace, "to end the switch body")?;
-        Ok(cases)
+        Ok(())
     }
 
     pub(super) fn parse_case(&mut self) -> PResult<Case> {
@@ -723,38 +748,46 @@ impl Parser<'_> {
             return Err(self.expected("`case`", "in switch body"));
         }
 
-        let mut values = Vec::new();
+        let values = self.list(|p| {
+            while !matches!(p.tok(), Tok::Punct(P::Semi | P::Colon | P::LBrace)) {
+                let value = p.parse_expr()?;
 
-        while !matches!(self.tok(), Tok::Punct(P::Semi | P::Colon | P::LBrace)) {
-            values.push(self.parse_expr()?);
+                p.item(value);
 
-            if !self.eat(P::Comma) {
-                break;
+                if !p.eat(P::Comma) {
+                    break;
+                }
             }
-        }
+
+            Ok(())
+        })?;
 
         if !(self.eat(P::Semi) || self.eat(P::Colon) || self.at(P::LBrace)) {
             return Err(self.missing_semicolon(self.expected("`;`", "after the case values")));
         }
 
-        let mut body = Vec::new();
         let mut through = false;
+        let body = self.list(|p| {
+            while !p.at(P::RBrace) && !p.at_kw("case") {
+                if p.at_eof() {
+                    return Err(p.expected("`}`", "to end the switch body"));
+                }
 
-        while !self.at(P::RBrace) && !self.at_kw("case") {
-            if self.at_eof() {
-                return Err(self.expected("`}`", "to end the switch body"));
+                if p.at_directive("through") {
+                    p.bump();
+                    p.end_stmt("after `#through`")?;
+                    through = true;
+
+                    break;
+                }
+
+                let statement = p.parse_stmt()?;
+
+                p.item(statement);
             }
 
-            if self.at_directive("through") {
-                self.bump();
-                self.end_stmt("after `#through`")?;
-                through = true;
-
-                break;
-            }
-
-            body.push(self.parse_stmt()?);
-        }
+            Ok(())
+        })?;
 
         Ok(Case {
             values,

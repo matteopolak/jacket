@@ -454,20 +454,22 @@ impl Parser<'_> {
     pub(super) fn parse_params(&mut self, close: P) -> PResult<Vec<Param>> {
         let saved = std::mem::replace(&mut self.in_list, true);
         let outer = std::mem::replace(&mut self.in_aggregate_body, false);
-        let mut params = Vec::new();
-        let mut parsed = Ok(());
+        let params = self.list(|p| {
+            while !p.at(close) {
+                p.parse_param_group()?;
 
-        while !self.at(close) {
-            parsed = self.parse_param_group(&mut params);
-
-            if parsed.is_err() || !self.eat(P::Comma) {
-                break;
+                if !p.eat(P::Comma) {
+                    break;
+                }
             }
-        }
+
+            Ok(())
+        });
 
         self.in_list = saved;
         self.in_aggregate_body = outer;
-        parsed?;
+        let params = params?;
+
         self.expect(close, "to end the parameter list")?;
         Ok(params)
     }
@@ -494,7 +496,7 @@ impl Parser<'_> {
     }
 
     /// `a, b: T = v`, `$T: Type`, `using x: *X`, `args: ..Any` or a bare type (procedure types).
-    fn parse_param_group(&mut self, out: &mut Vec<Param>) -> PResult<()> {
+    fn parse_param_group(&mut self) -> PResult<()> {
         let start = self.span();
         let (mut using, mut discard, mut using_filter) = (false, false, None);
 
@@ -517,7 +519,7 @@ impl Parser<'_> {
             let ty = self.parse_param_type()?;
             let span = start.to(ty.span);
 
-            out.push(Param {
+            self.item(Param {
                 name: None,
                 baked: false,
                 auto_bake: false,
@@ -596,7 +598,7 @@ impl Parser<'_> {
         for (name, baked, auto_bake) in names {
             let (ty, default, notes) = (ty.clone(), default.clone(), notes.clone());
 
-            out.push(Param {
+            self.item(Param {
                 name: Some(name),
                 baked,
                 auto_bake,
@@ -662,30 +664,41 @@ impl Parser<'_> {
     fn parse_returns(&mut self) -> PResult<Vec<Return>> {
         if self.at(P::LParen) && self.return_list_in_parens() {
             self.bump();
-            let mut returns = Vec::new();
+            let returns = self.list(|p| {
+                while !p.at(P::RParen) {
+                    let value = p.parse_return_value()?;
 
-            while !self.at(P::RParen) {
-                returns.push(self.parse_return_value()?);
+                    p.item(value);
 
-                if !(self.eat(P::Comma) || self.eat(P::Semi)) {
-                    break;
+                    if !(p.eat(P::Comma) || p.eat(P::Semi)) {
+                        break;
+                    }
                 }
-            }
+
+                Ok(())
+            })?;
 
             self.expect(P::RParen, "to end the return list")?;
 
             return Ok(returns);
         }
 
-        let mut returns = vec![self.parse_return_value()?];
+        self.list(|p| {
+            let value = p.parse_return_value()?;
 
-        // Inside argument and parameter lists a comma separates the arguments instead.
-        while self.at(P::Comma) && (!self.in_list || self.return_list_precedes_body()) {
-            self.bump();
-            returns.push(self.parse_return_value()?);
-        }
+            p.item(value);
 
-        Ok(returns)
+            // Inside argument and parameter lists a comma separates the arguments instead.
+            while p.at(P::Comma) && (!p.in_list || p.return_list_precedes_body()) {
+                p.bump();
+
+                let value = p.parse_return_value()?;
+
+                p.item(value);
+            }
+
+            Ok(())
+        })
     }
 
     /// At a `,` inside an argument or field list: whether the tokens up to the next

@@ -496,7 +496,6 @@ impl Parser<'_> {
     /// Comma-separated call arguments / literal fields up to and including `close`.
     pub(super) fn parse_args(&mut self, close: P, context: &str) -> PResult<Vec<Arg>> {
         let saved = std::mem::replace(&mut self.in_list, true);
-        let mut args = Vec::new();
         // `f(,, allocator = temp)`: context arguments with no ordinary arguments before them.
         let mut after_context_comma = self.at(P::Comma) && self.at_n(1, P::Comma);
 
@@ -505,24 +504,28 @@ impl Parser<'_> {
             self.bump();
         }
 
-        while !self.at(close) {
-            let mut arg = self.parse_arg()?;
+        let args = self.list(|p| {
+            while !p.at(close) {
+                let mut arg = p.parse_arg()?;
 
-            arg.context = after_context_comma;
-            args.push(arg);
+                arg.context = after_context_comma;
+                p.item(arg);
 
-            if !self.eat(P::Comma) {
-                break;
+                if !p.eat(P::Comma) {
+                    break;
+                }
+
+                // `f(a, b,, allocator = temp)`: everything after `,,` modifies the context. A
+                // trailing comma may come first: `f(a, b, ,, allocator = temp)`.
+                if !after_context_comma && p.at(P::Comma) && p.at_n(1, P::Comma) {
+                    p.bump();
+                }
+
+                after_context_comma |= p.eat(P::Comma);
             }
 
-            // `f(a, b,, allocator = temp)`: everything after `,,` modifies the context. A
-            // trailing comma may come first: `f(a, b, ,, allocator = temp)`.
-            if !after_context_comma && self.at(P::Comma) && self.at_n(1, P::Comma) {
-                self.bump();
-            }
-
-            after_context_comma |= self.eat(P::Comma);
-        }
+            Ok(())
+        })?;
 
         self.in_list = saved;
         self.expect(close, context)?;
@@ -602,15 +605,19 @@ impl Parser<'_> {
     /// Comma-separated plain expressions up to and including `close`.
     pub(super) fn parse_elements(&mut self, close: P, context: &str) -> PResult<Vec<Expr>> {
         let saved = std::mem::replace(&mut self.in_list, true);
-        let mut elems = Vec::new();
+        let elems = self.list(|p| {
+            while !p.at(close) {
+                let element = p.parse_expr()?;
 
-        while !self.at(close) {
-            elems.push(self.parse_expr()?);
+                p.item(element);
 
-            if !self.eat(P::Comma) {
-                break;
+                if !p.eat(P::Comma) {
+                    break;
+                }
             }
-        }
+
+            Ok(())
+        })?;
 
         self.in_list = saved;
         self.expect(close, context)?;
