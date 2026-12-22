@@ -14,10 +14,8 @@ MAX_DIGITS_32_BIT :: 9;
 static_engine :: (pattern: string, full: bool) -> Engine {
     engine: Engine;
     engine.pattern = pattern;
-    source := pattern;
-    if full source = tprint("\\A(?:%)\\z", pattern);
 
-    parsed := parse_pattern(source, .{});
+    parsed := parse_pattern(full_pattern(pattern, full), .{});
     if !parsed.ok {
         offset := ifx full then max(parsed.offset - FULL_MATCH_PREFIX.count, 0) else parsed.offset;
         report_pattern_error(pattern, parsed.error, offset);
@@ -52,6 +50,11 @@ static_engine :: (pattern: string, full: bool) -> Engine {
     dfa_free(*backward);
 
     return engine;
+}
+
+// The pattern to compile for `pattern`: itself, or for `full` one that matches only a whole text.
+full_pattern :: (pattern: string, full: bool) -> string {
+    return ifx full then tprint("\\A(?:%)\\z", pattern) else pattern;
 }
 
 // Static's check that its pattern parses; returns no code.

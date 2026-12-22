@@ -176,8 +176,8 @@ compile :: (pattern: string, options := Regex_Options.{}) -> Regex, Regex_Error 
 // A copy for another thread: it shares the compiled pattern (parse, programs and one-pass table) with `re` and has a search
 // cache of its own, so it costs far less than a second [compile]. Free it with [free], like any other regex.
 //
-// Clone before the threads start, or from the thread that owns `re`: `re` must not be freed while `clone` runs. After that,
-// the regexes can be freed in any order and on any thread; the shared part goes with the last one. Memory for the clone and its
+// Copy before the threads start, or from the thread that owns `re`: `re` must not be freed while `copy` runs. After that,
+// the regexes can be freed in any order and on any thread; the shared part goes with the last one. Memory for the copy and its
 // cache comes from `context.allocator`, so free it with the same allocator.
 //
 // ```jai
@@ -199,18 +199,7 @@ copy :: (re: *Regex) -> Regex {
     assert(origin.refs > 0 && !origin.frozen, "Regex.copy: the regex was freed or is not from compile");
     atomic_increment(*origin.refs);
 
-    engine := New(Engine);
-    engine.pattern = origin.pattern;
-    engine.program = origin.program;
-    engine.reverse = origin.reverse;
-    engine.onepass = origin.onepass;
-    engine.fixed_length = origin.fixed_length;
-    engine.origin = origin;
-
-    dfa_init(*engine.forward, *engine.program, false);
-    dfa_init(*engine.backward, *engine.reverse, true);
-
-    result.engine = engine;
+    result.engine = copy_engine(origin);
 
     return result;
 }
@@ -280,7 +269,8 @@ is_one_pass :: (re: *Regex) -> bool {
 is_one_pass :: ($R: Type) -> bool #modify {
     return is_static(R);
 } {
-    return static_engine_of(R.pattern, false).onepass.ok;
+    engine := use_static_engine(R.pattern, false);
+    return engine.onepass.ok;
 }
 
 // Whether the pattern matches anywhere in `text`, starting at or after byte `start`.
@@ -558,7 +548,7 @@ Static :: struct(pattern: string) {
 is_match :: ($R: Type, text: string, start := 0) -> bool #modify {
     return is_static(R);
 } {
-    re := static_regex(R.pattern);
+    re := use_static_regex(R.pattern);
     return is_match(*re, text, start);
 }
 
@@ -574,7 +564,7 @@ is_match :: ($R: Type, text: string, start := 0) -> bool #modify {
 find :: ($R: Type, text: string, start := 0) -> Regex_Match, bool #modify {
     return is_static(R);
 } {
-    re := static_regex(R.pattern);
+    re := use_static_regex(R.pattern);
     match, ok := find(*re, text, start);
     return match, ok;
 }
@@ -590,7 +580,7 @@ find :: ($R: Type, text: string, start := 0) -> Regex_Match, bool #modify {
 find_all :: ($R: Type, text: string) -> [..] Regex_Match #modify {
     return is_static(R);
 } {
-    re := static_regex(R.pattern);
+    re := use_static_regex(R.pattern);
     return find_all(*re, text);
 }
 
@@ -608,7 +598,7 @@ captures :: ($R: Type, text: string, start := 0) -> R.Groups, bool #modify {
     return is_static(R);
 } {
     out: R.Groups;
-    engine := static_engine_of(R.pattern, false);
+    engine := use_static_engine(R.pattern, false);
     s, e := find_span(engine, text, start);
 
     if e < 0 return out, false;
@@ -632,7 +622,9 @@ captures_all :: ($R: Type, text: string) -> [..] R.Groups #modify {
 } {
     out: [..] R.Groups;
 
-    for_matches(static_engine_of(R.pattern, false), text, #code {
+    shared := use_static_engine(R.pattern, false);
+
+    for_matches(shared, text, #code {
         groups: R.Groups;
         if fill_groups(R, engine, text, s, e, *groups) array_add(*out, groups);
     });
@@ -655,7 +647,7 @@ parse :: ($R: Type, text: string) -> R.Groups, bool #modify {
     return is_static(R);
 } {
     out: R.Groups;
-    engine := static_engine_of(R.pattern, true);
+    engine := use_static_engine(R.pattern, true);
     s, e := find_span(engine, text, 0);
 
     if e < 0 return out, false;
@@ -686,7 +678,7 @@ parse :: ($R: Type, text: string) -> R.Groups, bool #modify {
 parse_into :: ($R: Type, text: string, out: *$T) -> bool #modify {
     return is_static(R);
 } {
-    engine := static_engine_of(R.pattern, true);
+    engine := use_static_engine(R.pattern, true);
     s, e := find_span(engine, text, 0);
     if e < 0 return false;
     return fill_struct(R.pattern, engine, text, s, e, out);
@@ -710,7 +702,7 @@ parse_into :: ($R: Type, text: string, out: *$T) -> bool #modify {
 captures_into :: ($R: Type, text: string, out: *$T, start := 0) -> bool #modify {
     return is_static(R);
 } {
-    engine := static_engine_of(R.pattern, false);
+    engine := use_static_engine(R.pattern, false);
     s, e := find_span(engine, text, start);
     if e < 0 return false;
     return fill_struct(R.pattern, engine, text, s, e, out);
@@ -728,7 +720,7 @@ captures_into :: ($R: Type, text: string, out: *$T, start := 0) -> bool #modify 
 replace :: ($R: Type, text: string, replacement: string, limit := 1) -> string #modify {
     return is_static(R);
 } {
-    re := static_regex(R.pattern);
+    re := use_static_regex(R.pattern);
     return replace(*re, text, replacement, limit);
 }
 
@@ -743,7 +735,7 @@ replace :: ($R: Type, text: string, replacement: string, limit := 1) -> string #
 replace_all :: ($R: Type, text: string, replacement: string) -> string #modify {
     return is_static(R);
 } {
-    re := static_regex(R.pattern);
+    re := use_static_regex(R.pattern);
     return replace_all(*re, text, replacement);
 }
 
@@ -758,7 +750,7 @@ replace_all :: ($R: Type, text: string, replacement: string) -> string #modify {
 split :: ($R: Type, text: string) -> [..] string #modify {
     return is_static(R);
 } {
-    re := static_regex(R.pattern);
+    re := use_static_regex(R.pattern);
     return split(*re, text);
 }
 
@@ -792,44 +784,106 @@ replace_matches :: (re: *Regex, text: string, replacement: string, limit: int) -
     return builder_to_string(*builder);
 }
 
-// The engine built at compile time, in the program's constant data.
-static_engine_of :: ($pattern: string, $full: bool) -> *Engine {
-    ENGINE :: #run static_engine(pattern, full);
-    #if ENGINE.frozen {
-        return *ENGINE;
-    } else {
-        // Too many states to store: build the DFAs lazily, once per run.
-        return cached_engine(pattern, full);
-    }
+// The engine of a static pattern, until the end of the caller's scope.
+use_static_engine :: ($pattern: string, $full: bool) -> *Engine #expand {
+    engine := static_engine_of(pattern, full);
+    `defer return_engine(engine);
+
+    return engine;
 }
 
-static_regex :: ($pattern: string) -> Regex {
+// [use_static_engine] as a [Regex].
+use_static_regex :: ($pattern: string) -> Regex #expand {
     re: Regex;
     re.pattern = pattern;
     re.engine = static_engine_of(pattern, false);
+    `defer return_engine(re.engine);
     re.group_count = re.engine.program.slot_count / 2 - 1;
     re.names = re.engine.program.names;
 
     return re;
 }
 
-cached_engine :: (pattern: string, full: bool) -> *Engine {
-    key := ifx full then tprint("\\A(?:%)\\z", pattern) else pattern;
-    found, engine := table_find(*engine_cache, key);
+// The engine built at compile time, in the program's constant data, or one that nothing else uses until [return_engine].
+static_engine_of :: ($pattern: string, $full: bool) -> *Engine {
+    ENGINE :: #run static_engine(pattern, full);
+    #if ENGINE.frozen {
+        return *ENGINE;
+    } else {
+        // Too many states to store: build the DFAs lazily, as searches need them.
+        SOURCE :: #run full_pattern(pattern, full);
+        return borrow_engine(SOURCE);
+    }
+}
 
-    if found return engine;
+// The engines of one static pattern. A search changes its engine, so each search has one to itself; there are as many as
+// ever searched at the same time.
+Static_Engines :: struct {
+    built: s32; // see `begin_once`
+    origin: *Engine; // the first one, whose programs the others share
+    idle: *Engine; // those not in use, linked by `next_idle`
+}
 
-    // The cache outlives the call that first needed the pattern, and so its allocator.
+static_engines: Table(string, *Static_Engines);
+static_engines_lock: s32; // guards the table and every `idle` list; held for a few instructions at a time
+
+lock_static_engines :: () #expand {
+    while true {
+        won, _ := compare_and_swap(*static_engines_lock, cast(s32) 0, cast(s32) 1);
+        if won break;
+    }
+
+    `defer atomic_write(*static_engines_lock, cast(s32) 0);
+}
+
+// An engine for a static pattern that nothing else uses until [return_engine].
+borrow_engine :: (pattern: string) -> *Engine {
+    // The engines outlive the call that first needed them, and so its allocator.
     push_allocator(context.default_allocator);
 
-    key = copy_string(key);
-    engine, _, _ = build_engine(key, .{});
-    table_add(*engine_cache, key, engine);
+    engines, idle := take_idle_engine(pattern);
+    if idle return idle;
+
+    if begin_once(*engines.built) {
+        engines.origin, _, _ = build_engine(pattern, .{});
+        engines.origin.owner = engines;
+        finish_once(*engines.built);
+
+        return engines.origin;
+    }
+
+    atomic_increment(*engines.origin.refs);
+    engine := copy_engine(engines.origin);
+    engine.owner = engines;
 
     return engine;
 }
 
-engine_cache: Table(string, *Engine);
+take_idle_engine :: (pattern: string) -> *Static_Engines, *Engine {
+    lock_static_engines();
+
+    found, engines := table_find(*static_engines, pattern);
+
+    if !found {
+        engines = New(Static_Engines);
+        table_add(*static_engines, pattern, engines);
+    }
+
+    engine := engines.idle;
+    if engine engines.idle = engine.next_idle;
+
+    return engines, engine;
+}
+
+return_engine :: (engine: *Engine) {
+    // A finished engine never changes, so everyone uses the same one.
+    if engine.frozen return;
+
+    lock_static_engines();
+
+    engine.next_idle = engine.owner.idle;
+    engine.owner.idle = engine;
+}
 
 fill_groups :: ($R: Type, engine: *Engine, text: string, s: int, e: int, out: *R.Groups) -> bool {
     out.match = .{ s, e, slice(text, s, e - s) };
