@@ -154,8 +154,10 @@ fn return_lists_end_where_the_compiler_ends_them() {
     );
 
     let cases = repo_root().join("crates/jaic-cli/tests/formatter_headers/cases.jai");
-    let cases = expected
-        .get(&*cases.to_string_lossy())
+    // Compared as paths: Windows walks the tree with `\` where the name above has `/`.
+    let (_, cases) = expected
+        .iter()
+        .find(|(path, _)| Path::new(path) == cases)
         .expect("cases.jai parses");
 
     assert!(
