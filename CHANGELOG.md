@@ -205,6 +205,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - A struct's procedures see the values of its members' anonymous enums by name.
 - An error in a procedure `#modify` runs is reported at its line, not at the call.
 - A no-break space right after a name ends it, instead of becoming part of it.
+- `compiler_modify_procedure` accepts a procedure whose body uses `#compile_time`, `#this` or `#place`.
 - Cross builds run `#run,host` written in a struct, macro or block with `using`.
 - `#modify check(T)` rejects the call when the `bool` procedure returns false.
 - `push_context .{...} { }` takes the literal as a `Context`.

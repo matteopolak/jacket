@@ -56,6 +56,13 @@ const STATEMENT_KINDS: &[&str] = &[
     "COMMA_SEPARATED_ARGUMENTS",
 ];
 
+/// The node kinds with no record of their own: a bare `Code_Node`.
+const PLAIN_KINDS: &[&str] = &[
+    "DIRECTIVE_THIS",
+    "DIRECTIVE_COMPILE_TIME",
+    "DIRECTIVE_PLACE",
+];
+
 pub(super) fn get_code(cx: &Call, interp: &mut Interp) -> R<Rets> {
     let scope_from = cx.arg(1) as usize;
 
@@ -419,6 +426,11 @@ impl<'a, 'b> Convert<'a, 'b> {
             .and_then(|members| members.iter().find(|(_, value)| *value == kind as i64))
             .map(|(name, _)| name.clone())
             .ok_or_else(|| Trap::new(format!("unknown syntax node kind {kind}")))?;
+
+        if PLAIN_KINDS.contains(&name.as_str()) {
+            return Ok((name, base));
+        }
+
         let class = format!(
             "Code_{}",
             name.split('_')

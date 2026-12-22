@@ -199,6 +199,7 @@ fn retained_member_and_real_library_bodies_are_modifiable() {
         "tests/compiler/metaprograms/profiler-enum-modify.jai",
         "tests/compiler/metaprograms/profiler-index-modify.jai",
         "tests/compiler/metaprograms/profiler-declared-type-modify.jai",
+        "tests/compiler/metaprograms/modify-plain-directives.jai",
     ] {
         let output = test_support::jaic!()
             .env("JAIC_STDLIB", root.join("stdlib"))
