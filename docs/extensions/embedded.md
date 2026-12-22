@@ -5,89 +5,56 @@
 > [!WARNING]
 > Experimental: this module's API may change in any release.
 
-```jai
+## A program on a board
+
+A board under `Extensions/Embedded/Boards/<Name>` holds a memory map and startup code. This is a whole program for QEMU's AArch64 `virt` machine, the program first:
+
+```jai fragment
 #import "Basic";
-#import "Extensions/Embedded";
-```
+Board :: #import "Extensions/Embedded/Boards/Qemu_Virt_Aarch64";
 
-## What runs where
+main :: () {
+    array: [..] int;
+    for 1..50 array_add(*array, it * it);
+    print("hello from % cells, last %\n", array.count, array[49]);
+}
 
-Part of the module runs **on the target** (`OS == .NONE`) and part **in the metaprogram, on the host**.
-
-| Where | Items |
-| --- | --- |
-| Target | `init_runtime`, `static_context`, `set_console_hook`, `set_panic_hook`, `set_exit_hook`, `exit`, `set_arguments`, `arguments`, `Heap`, `make_heap`, `heap_allocator` |
-| Host | `Memory_Map`, `linker_script`, `link_for`, `write_binary` |
-| Both | `volatile_load`, `volatile_store`, the barriers and hints |
-
-## Starting the runtime
-
-`init_runtime()` copies `.data` from its load address, zeroes `.bss` and sets up the static `Context` with `TEMPORARY_STORAGE_SIZE` bytes of temporary storage. Call it first from the reset handler. `static_context()` returns that context for `push_context`.
-
-```jai
+#program_export "jai_start"
 reset :: () #c_call #no_context {
-    init_runtime();
-    set_console_hook(uart_write);
-    push_context static_context().* { main(); }
+    Board.start(main);
 }
 ```
 
-- `set_console_hook` receives everything that `print` and `write_string` write. With no hook, output is dropped.
-- `set_exit_hook` sets what `exit(status)` does. A board ends the run, for example through semihosting.
-- `set_arguments` sets the command line the board was started with, as `arguments()` returns it. `Extensions/Testing` reads it on a board.
-- `set_panic_hook` runs when a check or assert fails or the default allocator is used, and must not return. With no hook, the reason goes to the console and the program halts.
-- The default allocator has no heap and panics. Give the context one: `heap_allocator(*heap)` over `make_heap()` hands out the RAM between `.bss` and the stack in order. It never reuses memory, except that freeing or resizing the newest block returns its space.
+and the build program that compiles it, as `build.jai` beside `prog.jai`:
 
-## Memory maps and linker scripts
+```jai fragment
+#import "Compiler";
+Board :: #import "Extensions/Embedded/Boards/Qemu_Virt_Aarch64";
+Embedded :: #import "Extensions/Embedded";
 
-```jai
 #run {
-    w := compiler_create_workspace("app");
+    set_build_options_dc(.{ do_output = false });
+    w := compiler_create_workspace("qemu-virt");
     options := get_build_options(w);
-    options.os_target = .NONE;
-    options.cpu_target = .ARM64;
-    options.llvm_options.target_system_triple = "aarch64-none-elf";
-    options.runtime_support_definitions = .ONLY_INIT;
-    link_for(*options, Memory_Map.{ ram = .{ 0x4000_0000, 0x400_0000 } });
+    options.output_executable_name = "prog.elf";
+    Board.configure(*options);
+    Embedded.link_for(*options, Board.memory_map);
     set_build_options(options, w);
-    add_build_file("app.jai", w);
+    add_build_file("prog.jai", w);
 }
 ```
 
-`Memory_Map` has these fields:
+```sh
+jacket toolchain add aarch64-none-elf     # once: the compiler-rt builtins
+jaic build.jai
+qemu-system-aarch64 -M virt -cpu cortex-a53 -nographic -semihosting -kernel prog.elf
+```
 
-- `ram`.
-- `flash`: leave it empty to run from RAM.
-- `stack_size`: 8 KiB by default.
-- `entry`: `_start` by default.
+```text
+hello from 50 cells, last 2500
+```
 
-`link_for` writes `<executable>.ld` (or the `script_path` you pass) and adds `-T` to `additional_linker_arguments`. `linker_script(map)` returns the text.
-
-The script puts `.vector_table`, `.text` and `.rodata` in flash (or RAM), and `.data` and `.bss` in RAM. It defines `__data_start`, `__data_end`, `__data_load`, `__bss_start`, `__bss_end`, `__heap_start`, `__heap_end` and `__stack_top`. `.vector_table` is kept even though no code names it.
-
-## Notes and builtins
-
-- **`@Section(".name")`** after a variable or procedure puts it in that linker section: `table: [4] u32 = .[1, 2, 3, 4]; @Section(".vector_table")`. A variable with a section is always kept, because the linker script uses it.
-- **`@Module_Asm`** after a constant string adds the string to the module's assembly, once however it is referenced. A board's reset code and the semihosting call use it, since there is no `#asm` for AArch64.
-- **`@Interrupt`** after a procedure marks it as entered by hardware. It must be `#c_call #no_context` with no parameters or results, or the compile fails (`interrupt-signature`). On AArch64 the note is only checked, because the vector stub saves registers.
-- **`volatile_load(p)` and `volatile_store(p, v)`** read and write a 1, 2, 4 or 8-byte scalar exactly once, in order with other volatile accesses. At compile time the address must be ordinary memory. A device register is an error.
-- **Barriers and hints** (AArch64 and 32-bit ARM): `wait_for_interrupt`, `wait_for_event`, `send_event`, `data_sync_barrier`, `data_memory_barrier` and `instruction_barrier`.
-
-Freestanding code is compiled with `+strict-align`, because an unaligned access faults with the MMU off. A board that enables the MMU can pass `-strict-align` in `llvm_options.target_system_features`.
-
-## Flash images
-
-`write_binary(elf_path, base, .BIN | .HEX | .UF2, uf2_family = 0)` reads the loadable segments of a little-endian ELF32 or ELF64 file at their load addresses. It writes `base.bin`, `base.hex` and `base.uf2`. There is no `objcopy`.
-
-- BIN is the bytes from the lowest address, with gaps zeroed.
-- HEX is Intel HEX with a start address record.
-- UF2 is 256-byte blocks; `uf2_family` sets the family id flag.
-
-`elf_segments`, `binary_image`, `intel_hex` and `uf2_image` are the pieces.
-
-## Boards
-
-A board lives in `Extensions/Embedded/Boards/<Name>` and holds its memory map and startup code.
+`configure(*options)` sets the target and runtime and `link_for` writes the linker script, which the board's plugin adds to the link line and writes at `PRE_WRITE_EXECUTABLE`, so `jaic -check` writes none. The program exports `jai_start`, which the board's reset code calls, and `start(program)` sets up the runtime, a heap, a semihosting console and a panic handler, runs `program` and exits with status 0, or 1 on a panic.
 
 | Board | Core | Runs on |
 | --- | --- | --- |
@@ -96,26 +63,40 @@ A board lives in `Extensions/Embedded/Boards/<Name>` and holds its memory map an
 | `Mps2_An386` | Cortex-M4F, Thumb-2 | `qemu-system-arm -M mps2-an386 -cpu cortex-m4` |
 | `Mps2_An505` | Cortex-M33 (secure state), Thumb-2 | `qemu-system-arm -M mps2-an505 -cpu cortex-m33` |
 
-Every board has:
+## The runtime
 
-- `configure(*options)` sets the target and runtime. A metaprogram of your own then calls `Embedded.link_for(*options, Board.memory_map)` for the linker script. The board's plugin adds the script to the link line and writes it at `PRE_WRITE_EXECUTABLE`, so `jaic -check` writes none.
-- `start(program)` runs from the reset function. It sets up the runtime, a heap, a semihosting console and a panic handler, runs `program` and exits with status 0 (1 on a panic).
+Part of the module runs on the target (`OS == .NONE`), part in the metaprogram on the host:
 
-The program exports `jai_start`, which the board's reset code calls:
+| Where | Items |
+| --- | --- |
+| Target | `init_runtime`, `static_context`, `set_console_hook`, `set_panic_hook`, `set_exit_hook`, `exit`, `set_arguments`, `arguments`, `Heap`, `make_heap`, `heap_allocator` |
+| Host | `Memory_Map`, `linker_script`, `link_for`, `write_binary` |
+| Both | `volatile_load`, `volatile_store`, the barriers and hints |
 
-```jai
-Board :: #import "Extensions/Embedded/Boards/Qemu_Virt_Aarch64";
+Without a board you start it yourself. `init_runtime()` copies `.data` from its load address, zeroes `.bss` and sets up a static `Context` with `TEMPORARY_STORAGE_SIZE` bytes of temporary storage, so call it first from the reset handler, and `static_context()` returns that context for `push_context`:
 
-main :: () { print("hello\n"); }
-
-#program_export "jai_start"
-reset :: () #c_call #no_context { Board.start(main); }
+```jai fragment
+reset :: () #c_call #no_context {
+    init_runtime();
+    set_console_hook(uart_write);
+    push_context static_context().* { main(); }
+}
 ```
 
-`crates/jaic-cli/tests/freestanding/qemu_virt` is a complete project.
+`set_console_hook` receives whatever `print` and `write_string` write, which is dropped without one. `set_exit_hook` sets what `exit(status)` does (a board ends the run through semihosting) and `set_arguments` the command line `arguments()` returns, which [`Testing`](testing.md) reads on a board. `set_panic_hook` runs when a check or assert fails or the default allocator is used, and mustn't return; without one the reason goes to the console and the program halts. The default allocator has no heap and panics, so give the context one: `heap_allocator(*heap)` over `make_heap()` hands out the RAM between `.bss` and the stack in order, never reusing it except that freeing or resizing the newest block gives its space back.
 
-## Requirements
+## Memory maps
 
-- `ld.lld`.
-- For builtins such as 64-bit division, compiler-rt for the target. See [embedded and freestanding targets](../targets/embedded.md). `jacket toolchain add` builds it.
-- The tests also need `clang`, `qemu-system-aarch64` and `qemu-system-arm`.
+`Memory_Map` has `ram`, `flash` (empty to run from RAM), `stack_size` (8 KiB) and `entry` (`_start`). `link_for` writes `<executable>.ld`, or the `script_path` you pass, and adds `-T` to `additional_linker_arguments`, and `linker_script(map)` returns the text. The script puts `.vector_table`, `.text` and `.rodata` in flash (or RAM) and `.data` and `.bss` in RAM, defines `__data_start`, `__data_end`, `__data_load`, `__bss_start`, `__bss_end`, `__heap_start`, `__heap_end` and `__stack_top`, and keeps `.vector_table` though no code names it.
+
+## Notes and builtins
+
+`@Section(".name")` after a variable or procedure puts it in that linker section (`table: [4] u32 = .[1, 2, 3, 4]; @Section(".vector_table")`), and a variable with a section is always kept since the script uses it. `@Module_Asm` after a constant string adds it to the module's assembly once however often it's referenced, which board reset code and the semihosting call use since there's no `#asm` for AArch64. `@Interrupt` marks a procedure as entered by hardware; it must be `#c_call #no_context` with no parameters or results or the compile fails (`interrupt-signature`), though on AArch64 the note is only checked because the vector stub saves the registers.
+
+`volatile_load(p)` and `volatile_store(p, v)` read and write a 1, 2, 4 or 8 byte scalar exactly once, in order with other volatile accesses, and at compile time the address must be ordinary memory, a device register being an error. AArch64 and 32-bit ARM have `wait_for_interrupt`, `wait_for_event`, `send_event`, `data_sync_barrier`, `data_memory_barrier` and `instruction_barrier`. Freestanding code is compiled with `+strict-align`, since an unaligned access faults with the MMU off, and a board that enables it can pass `-strict-align` in `llvm_options.target_system_features`.
+
+## Flash images
+
+`write_binary(elf_path, base, .BIN | .HEX | .UF2, uf2_family = 0)` reads the loadable segments of a little-endian ELF32 or ELF64 file at their load addresses and writes `base.bin`, `base.hex` or `base.uf2`, without `objcopy`. BIN is the bytes from the lowest address with gaps zeroed, HEX is Intel HEX with a start address record and UF2 is 256-byte blocks, `uf2_family` setting the family id flag. `elf_segments`, `binary_image`, `intel_hex` and `uf2_image` are the pieces.
+
+The module needs `ld.lld`, the target's compiler-rt for builtins such as 64-bit division, and for its tests `clang`, `qemu-system-aarch64` and `qemu-system-arm`.
