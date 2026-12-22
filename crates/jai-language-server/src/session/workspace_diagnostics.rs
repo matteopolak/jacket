@@ -839,11 +839,11 @@ impl Session {
                     return false;
                 }
 
-                jaic::interrupt::arm();
-                let linted =
-                    self.at_priority(crate::semantic::Priority::Spare, || self.lint_program(root));
+                let (linted, stopped) = self.patience.closed_lints.run(|| {
+                    self.at_priority(crate::semantic::Priority::Spare, || self.lint_program(root))
+                });
 
-                !jaic::interrupt::disarm() && linted
+                !stopped && linted
             })
             .collect()
     }
@@ -901,11 +901,11 @@ impl Session {
             return Vec::new();
         };
 
-        jaic::interrupt::arm();
-        let linted = self.at_priority(crate::semantic::Priority::Spare, || {
-            self.lint_program(&root)
+        let (linted, stopped) = self.patience.closed_lints.run(|| {
+            self.at_priority(crate::semantic::Priority::Spare, || {
+                self.lint_program(&root)
+            })
         });
-        let stopped = jaic::interrupt::disarm();
 
         // Neither stopped nor waiting for a worker, yet not linted (no compile to lint): the
         // snapshot stays as it is, rather than this being tried again and again.

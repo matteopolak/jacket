@@ -571,8 +571,7 @@ impl Session {
                 }
             }
 
-            jaic::interrupt::arm();
-            self.at_priority(semantic::Priority::Idle, || {
+            let index_entry = || {
                 let compiled = {
                     let _background = self.background();
                     let mut cache = self.semantic.borrow_mut();
@@ -602,10 +601,14 @@ impl Session {
                 if compiled && !jaic::interrupt::fired() && self.snapshot_due(&root) {
                     self.snapshot_program(&root);
                 }
-            });
+            };
+            let ((), stopped) = self
+                .patience
+                .indexing
+                .run(|| self.at_priority(semantic::Priority::Idle, index_entry));
 
             // Until its compile is back from the workers, the entry stays next.
-            if !jaic::interrupt::disarm() && self.handed_over() == handed {
+            if !stopped && self.handed_over() == handed {
                 let mark = self.body_mark.borrow_mut().take();
 
                 if let Some((_, before)) = mark.filter(|(program, _)| *program == root) {

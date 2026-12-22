@@ -334,8 +334,14 @@ impl Session {
         let text = probe.as_deref().unwrap_or(&document.text);
         let _background = self.background();
 
+        // Nobody waits for this compile: lints stopped once for another run on, and it waits
+        // for them, or it would stop them every time and they would never end.
+        let patient = self.set_patient(true);
+
         jaic::interrupt::arm();
         let _ = self.with_semantic(&uri, text, |_, _| Some(()));
+
+        self.set_patient(patient);
 
         if jaic::interrupt::disarm() || self.compiles_waiting() {
             *self.compile_pending.borrow_mut() = Some((uri, probe));

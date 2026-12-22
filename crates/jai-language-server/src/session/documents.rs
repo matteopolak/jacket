@@ -110,6 +110,7 @@ impl Session {
         }
 
         self.admit(&uri, text.len(), 0)?;
+        self.patience.reset();
         let unchanged = !crate::lints::is_config(&uri)
             && self
                 .environment
@@ -183,6 +184,8 @@ impl Session {
         if version <= document.version {
             return Err(Error::StaleVersion);
         }
+
+        self.patience.reset();
 
         if changes.len() > self.limits.edits {
             return Err(Error::Limit("incremental edit count exceeded"));
@@ -456,11 +459,16 @@ impl Session {
     }
 
     /// `staged_unless_interrupted`, saying whether every open document is in it: one is left
-    /// out while its compile is stopped or on a worker.
+    /// out while its compile is stopped or on a worker. A stage stopped time after time runs
+    /// to its end (see `Patience`).
     pub(crate) fn staged(&self, stage: Stage) -> Option<(Publications, bool)> {
-        jaic::interrupt::arm();
-        let staged = self.publications_at(stage);
-        (!jaic::interrupt::disarm()).then_some(staged)
+        let patience = match stage {
+            Stage::Compile => &self.patience.publication,
+            _ => &self.patience.live_lints,
+        };
+        let (staged, stopped) = patience.run(|| self.publications_at(stage));
+
+        (!stopped).then_some(staged)
     }
 
     /// The diagnostics of every open document. One whose check did not finish is left out, so

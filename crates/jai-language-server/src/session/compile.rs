@@ -604,6 +604,8 @@ impl Session {
         let path = Path::new(uri.path());
         let mut cache = self.semantic.borrow_mut();
 
+        cache.recall_exact(environment, &root, &dirs, &files);
+
         if let Some(exact) = cache.cached(environment, &root, &dirs, &files) {
             exact.focus(path);
             return query(exact, path, &semantic::DocMap::none());

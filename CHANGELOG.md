@@ -201,6 +201,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `jacket test --os android` runs the test of `Extensions/Android_App`.
 - A doc example that imports its module under a name no longer gets a second, default import.
 - `jailsp` no longer reports an ambiguous overload on a call with an argument of unknown type.
+- `jailsp` diagnostics and completion no longer stall when an editor sends requests continuously.
 - An untrusted workspace runs the shipped standard library's `#run`s, so `Vec2` and structs holding it keep their types.
 - The editor example no longer redraws on every poll of the language server.
 - The editor example's Problems pane no longer opens by itself when diagnostics appear.

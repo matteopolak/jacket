@@ -344,6 +344,7 @@ pub struct Session {
     indexing_was: Cell<bool>,
     /// The last indexing step left its program for the lints a worker is making.
     indexing_held: Cell<bool>,
+    patience: patience::Patiences,
     workspace_diagnostics: RefCell<workspace_diagnostics::WorkspaceDiagnostics>,
     /// The programs the user unloaded (`unload_program`): not checked while nobody asks.
     unloaded: std::collections::BTreeSet<PathBuf>,
@@ -456,6 +457,7 @@ impl Session {
             body_mark: RefCell::default(),
             indexing_was: Cell::new(false),
             indexing_held: Cell::new(false),
+            patience: patience::Patiences::default(),
             workspace_diagnostics: RefCell::default(),
             unloaded: std::collections::BTreeSet::new(),
             loaded: std::collections::BTreeSet::new(),
@@ -521,6 +523,7 @@ mod indexing;
 pub(crate) use indexing::Indexing;
 mod navigation;
 mod parsing;
+mod patience;
 pub use parsing::verify_relexing;
 #[cfg(test)]
 #[path = "path_identity_tests.rs"]

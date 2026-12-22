@@ -4,8 +4,9 @@
 //! runs in this binary.
 use std::sync::Arc;
 
+use jai_language_server::{JsonSession, Limits};
 use jaic::shared::Lock;
-use test_support::lsp::{file_uri, lean_session};
+use test_support::lsp::{file_uri, lean_environment, lean_session};
 
 use crate::LOCK;
 
@@ -365,4 +366,34 @@ fn interrupted_warm_up_keeps_completed_scans_but_retries_the_interrupted_file() 
         reads.iter().any(|p| p.ends_with("B/module.jai")),
         "the interrupted file must be retried"
     );
+}
+
+#[test]
+fn a_publication_stopped_again_and_again_finishes() {
+    let _guard = lock();
+
+    reset();
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
+    let uri = file_uri("/interrupt/starved.jai");
+    let initialize = serde_json::json!(
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}
+    );
+    let open = serde_json::json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params":
+        {"textDocument": {"uri": uri.as_str(), "languageId": "jai", "version": 1, "text": SOURCE}}});
+
+    json.defer_publications(true);
+    json.handle_json(&initialize.to_string()).unwrap();
+    json.handle_json(&open.to_string()).unwrap();
+
+    // A client that asks more often than the check takes: every try finds a request waiting.
+    let published = (0..4).any(|_| {
+        jaic::interrupt::request(true);
+        let out = json.flush_publications_unless_interrupted().unwrap();
+
+        out.iter()
+            .any(|m| m.contains("textDocument/publishDiagnostics"))
+    });
+
+    reset();
+    assert!(published, "the check never finished");
 }

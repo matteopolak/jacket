@@ -496,6 +496,39 @@ impl Cache {
         std::mem::take(&mut self.linted)
     }
 
+    /// A request answers from the cache alone, and the compile of exactly `files` may be lent
+    /// for lints: it is asked back, as `analyze` asks, and is here now when they had not
+    /// started. A request would otherwise answer from an older compile for as long as the
+    /// lends go on.
+    pub(crate) fn recall_exact(
+        &mut self,
+        env: &Environment,
+        root: &Path,
+        dirs: &[PathBuf],
+        files: &Buffers,
+    ) {
+        let lent = |p: &Pending| {
+            !p.dropped && matches!(p.out, Out::Lent { .. }) && p.of_program(root, dirs, None)
+        };
+
+        // Keying the texts costs a hash of them: only when something is out.
+        if !self.workers.iter().flat_map(|w| &w.pending).any(lent) {
+            return;
+        }
+
+        let key = self.inputs(env, root, dirs, files, None).key;
+
+        if self
+            .workers
+            .iter()
+            .flat_map(|w| &w.pending)
+            .any(|p| lent(p) && p.answers(key, false))
+            && self.recall_lend(root, dirs, None, !self.answering)
+        {
+            self.handed += 1;
+        }
+    }
+
     /// A request has no analysis of `root` here to answer from: when it is lent for lints, they
     /// give way (and go on later), and the request waits for it to come back, as for a compile
     /// (counted in `handed_over`). Whether it waits.
@@ -578,19 +611,24 @@ impl Cache {
             return false;
         };
 
-        // The lints go on later from where they stopped, but what they share is made again: a
-        // request for diagnostics that comes every few moments would stop them each time and
-        // they would never end. Stopped once, they run on for it, and it waits for them. Any
-        // other request never waits for lints.
-        if !(self.patient && self.lints_stopped.contains(key)) {
-            if !self.lints_stopped.contains(key) {
-                if self.lints_stopped.len() >= 16 {
-                    self.lints_stopped.remove(0);
-                }
+        // The lints go on later from where they stopped, but what they share is made again, so
+        // requests that come every few moments would stop them each time and they would never
+        // end. For one that waits for them (`patient`), stopped once, they run on. Any other
+        // does not wait, and stops them twice before they run on all the same.
+        let stops = self.lints_stopped.iter().filter(|k| *k == key).count();
 
-                self.lints_stopped.push(*key);
+        if stops
+            < if self.patient {
+                1
+            } else {
+                2
+            }
+        {
+            if self.lints_stopped.len() >= 32 {
+                self.lints_stopped.remove(0);
             }
 
+            self.lints_stopped.push(*key);
             pending.stop.request(true);
         }
 
