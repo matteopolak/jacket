@@ -105,7 +105,7 @@
 //!
 //! - New IR instruction: add it to `inst_vals` in `ir/analysis.rs` (definitions and uses; a missing use lets a needed definition be dropped), then translate it to an `Op` or fall back to `Op::Ir`.
 //! - New op: keep `Op` at 16 bytes. An op that folds a register away calls `fold`; one reading an uncounted register adds to `uses`.
-//! - Native call shapes: `call_as` in `native.rs` and `native/jai.rs` call what `native/callbacks.rs` receives, and must stay mirror images. A change to how a backend returns Jai results shows up in `Compiler::results_in_memory`.
+//! - Native call shapes: `call_as` in `native.rs` and `native/jai.rs` call what `native/callbacks.rs` receives, and must stay mirror images. A change to how a backend returns Jai results shows up in `Compiler::result_in_memory`.
 //! - Threads: anything touching `Interp` from a thread holds the baton; never hold the `Shared` lock across a native call. A new blocking primitive needs a `Block` variant and a case in `Sched::expire_waits`.
 //! - Extend known native waits only with host SDK identity checks and a system-library binding; keep unknown calls conservative. Preserve caller identity before handing the baton on, and cover no-peer, cancellation, native return values and nested callbacks.
 //! - New compiler operation: an `Operation` in `build/public_api/mod.rs`, a handler, the engine call in `build/engine.rs`, and a bodiless `#compiler` declaration in `stdlib/Compiler`.

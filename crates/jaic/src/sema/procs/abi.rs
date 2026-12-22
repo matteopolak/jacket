@@ -5,6 +5,12 @@ use crate::sema::{Compiler, Result, Span, TypeId, err, ir};
 use crate::target::{TargetCpu, TargetOs};
 use crate::types::{ArrayKind, TypeKind};
 
+/// The result registers a procedure's results have not taken yet (`Compiler::result_registers`).
+pub struct ResultRegisters {
+    integers: u8,
+    floats: u8,
+}
+
 impl Compiler {
     /// Lowered IR signature for a procedure type.
     pub fn ir_sig(&mut self, ty: TypeId, span: Span) -> Result<Sig> {
@@ -50,10 +56,10 @@ impl Compiler {
         }
 
         let returns = self.ir_returns(&p.returns);
-        let in_memory = self.results_in_memory(&p.returns);
+        let mut free = self.result_registers();
 
         for (i, &t) in p.returns.iter().enumerate() {
-            if in_memory[i] {
+            if self.result_in_memory(&mut free, t) {
                 params.push(Ty::Ptr);
 
                 if p.c_call && i == 0 && self.is_memory_type(t) {
@@ -112,53 +118,64 @@ impl Compiler {
         }
     }
 
-    /// The register classes of the results `returns` of a procedure: those not in
-    /// [`Self::results_in_memory`], less any `void` one, which takes no register.
+    /// The register classes of the results `returns` of a procedure: those not written through
+    /// memory ([`Self::result_in_memory`]), less any `void` one, which takes no register.
     pub fn ir_returns(&self, returns: &[TypeId]) -> Vec<Ty> {
+        let mut free = self.result_registers();
+
         returns
             .iter()
-            .zip(self.results_in_memory(returns))
-            .filter(|&(_, in_memory)| !in_memory)
-            .filter_map(|(&t, _)| self.ir_ty(t))
+            .filter(|&&t| !self.result_in_memory(&mut free, t))
+            .filter_map(|&t| self.ir_ty(t))
             .collect()
     }
 
-    /// Which of the results `returns` are written through an out-pointer parameter: every
-    /// aggregate, and every scalar past the result registers that all native backends agree on.
+    /// The result registers that all native backends agree on, none taken yet: what
+    /// [`Self::result_in_memory`] hands out to a procedure's results in order.
     ///
-    /// Past those, LLVM, Cranelift and the direct backend each place results differently, so
+    /// ```ignore
+    /// let mut free = self.result_registers();
+    ///
+    /// for &t in returns {
+    ///     if self.result_in_memory(&mut free, t) {
+    ///         // Pass an out-pointer.
+    ///     }
+    /// }
+    /// ```
+    ///
+    /// Past them, LLVM, Cranelift and the direct backend each place results differently, so
     /// code from one could not call a procedure from another (a hot-loaded library, a thunk of
     /// the interpreter). All of them return two integers or pointers and two floats in the same
     /// registers; on Microsoft x64, Cranelift has one float register.
-    pub fn results_in_memory(&self, returns: &[TypeId]) -> Vec<bool> {
+    pub fn result_registers(&self) -> ResultRegisters {
         let windows_x64 =
             self.options.os() == TargetOs::Windows && self.options.cpu() == TargetCpu::X64;
-        let (mut integers, mut floats) = (
-            2,
-            if windows_x64 {
+
+        ResultRegisters {
+            integers: 2,
+            floats: if windows_x64 {
                 1
             } else {
                 2
             },
-        );
+        }
+    }
 
-        returns
-            .iter()
-            .map(|&t| {
-                let left = match self.ir_ty(t) {
-                    Some(Ty::F32 | Ty::F64) => &mut floats,
-                    Some(_) => &mut integers,
-                    None => return t != TypeId::VOID,
-                };
+    /// Whether the next result, of type `t`, is written through an out-pointer parameter: every
+    /// aggregate, and every scalar once `free` has no register of its class left.
+    pub fn result_in_memory(&self, free: &mut ResultRegisters, t: TypeId) -> bool {
+        let left = match self.ir_ty(t) {
+            Some(Ty::F32 | Ty::F64) => &mut free.floats,
+            Some(_) => &mut free.integers,
+            None => return t != TypeId::VOID,
+        };
 
-                if *left == 0 {
-                    return true;
-                }
+        if *left == 0 {
+            return true;
+        }
 
-                *left -= 1;
-                false
-            })
-            .collect()
+        *left -= 1;
+        false
     }
 
     /// Flattened scalar layout of an aggregate for C ABI classification.

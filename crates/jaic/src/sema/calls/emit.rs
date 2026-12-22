@@ -277,8 +277,10 @@ impl Compiler {
         // Out-pointers for memory-class results, before any variadic argument.
         let mut outs = Vec::new();
 
-        for (&rt, in_memory) in sig.returns.iter().zip(self.results_in_memory(&sig.returns)) {
-            if in_memory {
+        let mut free = self.result_registers();
+
+        for &rt in &sig.returns {
+            if self.result_in_memory(&mut free, rt) {
                 let size = self.size_of(rt, span)?;
                 let align = self.align_of(rt, span)?;
                 let out = f.b.alloca(size, align);
@@ -788,8 +790,10 @@ impl Compiler {
 
         let mut outs = Vec::new();
 
-        for (&rt, in_memory) in pt.returns.iter().zip(self.results_in_memory(&pt.returns)) {
-            if in_memory {
+        let mut free = self.result_registers();
+
+        for &rt in &pt.returns {
+            if self.result_in_memory(&mut free, rt) {
                 let size = self.size_of(rt, span)?;
                 let align = self.align_of(rt, span)?;
                 let out = f.b.alloca(size, align);

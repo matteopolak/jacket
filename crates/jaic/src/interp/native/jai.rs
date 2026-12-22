@@ -1,7 +1,7 @@
 //! Calls of a Jai-convention procedure that has more than one result.
 //!
 //! Arguments are plain C scalars. Results are at most two integers or pointers and two floats
-//! (`Compiler::results_in_memory` passes the rest through out-pointers, which are parameters),
+//! (`Compiler::result_in_memory` passes the rest through out-pointers, which are parameters),
 //! each in the next result register of its class: `rax`, `rdx` and `xmm0`, `xmm1` on x86-64,
 //! `x0`, `x1` and `d0`, `d1` on arm64. No C prototype returns, say, two integers and a float,
 //! so the call is made by hand.

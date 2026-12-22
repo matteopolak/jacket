@@ -488,10 +488,10 @@ impl Compiler {
 
         f.return_types.clone_from(&sig.returns);
 
-        let in_memory = self.results_in_memory(&sig.returns);
+        let mut free = self.result_registers();
 
         for (i, &rt) in sig.returns.iter().enumerate() {
-            if in_memory[i] {
+            if self.result_in_memory(&mut free, rt) {
                 // The caller's result slot, never null.
                 f.b.func.trusted.push(f.b.param(next));
                 f.return_outs.push(Some(f.b.param(next)));
