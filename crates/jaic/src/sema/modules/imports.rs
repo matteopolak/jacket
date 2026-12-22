@@ -261,19 +261,45 @@ impl Compiler {
                 .unwrap_or_default();
                 self.load_module_request(path, &entry, params, import.span, Some(import))
             }
-            ast::ImportSource::String(source) => {
-                let id = self.new_module("string", None, params);
-
-                self.ns.modules[id.0 as usize]
-                    .argument_imports
-                    .push(Arc::new(import.clone()));
-                let label = format!("import string {}", self.src.sources.len());
-
-                self.load_string(&label, source, id)?;
-                self.validate_module_arguments(id, import.span)?;
-                Ok(id)
-            }
+            ast::ImportSource::String(source) => self.string_instance(source, params, import),
         }
+    }
+
+    /// The module of an `#import,string` statement, one for each set of arguments. A body that is
+    /// checked again gets the same instance, or the same failure: a new one each time would count
+    /// as progress and have failed bodies retried for ever.
+    fn string_instance(
+        &mut self,
+        source: &str,
+        params: Vec<(Sym, Value, TypeId)>,
+        import: &ast::Import,
+    ) -> Result<ModuleId> {
+        // No path on disk holds a NUL, so the key meets no file's.
+        let site = format!("\0{}:{}\0{source}", import.span.file.0, import.span.start);
+        let key = (std::path::PathBuf::from(site), params.clone());
+
+        if let Some(&id) = self.ns.module_cache.get(&key) {
+            self.validate_or_queue_import_groups(id, import)?;
+            return self.ns.module_load_result(id);
+        }
+
+        let id = self.new_module("string", None, params);
+
+        self.ns.modules[id.0 as usize]
+            .argument_imports
+            .push(Arc::new(import.clone()));
+        self.ns.module_cache.insert(key, id);
+        let label = format!("import string {}", self.src.sources.len());
+        let loaded = self
+            .load_string(&label, source, id)
+            .and_then(|()| self.validate_module_arguments(id, import.span));
+
+        if let Err(error) = loaded {
+            self.ns.module_failures.insert(id, error.clone());
+            return Err(error);
+        }
+
+        Ok(id)
     }
 
     /// PROGRAM arguments are workspace inputs, unlike ordinary module arguments.

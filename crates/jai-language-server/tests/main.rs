@@ -10,6 +10,8 @@ mod alternate_targets_memory;
 mod auto_import;
 #[path = "auto_import_cold_index.rs"]
 mod auto_import_cold_index;
+#[path = "bad_import_argument_edit.rs"]
+mod bad_import_argument_edit;
 #[path = "baked_default_names.rs"]
 mod baked_default_names;
 #[path = "bare_enum_members.rs"]
