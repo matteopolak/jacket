@@ -11,7 +11,7 @@ libc_shipped :: #library "libc";
 strlen_shipped :: (s: *u8) -> u64 #foreign libc_shipped "strlen";
 
 strlen :: (s: *u8) -> u64 #foreign libc;
-labs :: (x: s64) -> s64 #foreign libc;
+llabs :: (x: s64) -> s64 #foreign libc;
 qsort :: (base: *void, count: u64, size: u64, compare: (*void, *void) -> s32 #c_call) #foreign libc;
 
 // C calls: a Jai procedure with the C calling convention, usable as a callback.
@@ -43,7 +43,7 @@ main :: () {
     // A foreign procedure runs the C implementation.
     assert(strlen("hello".data) == 5);
     assert(strlen_shipped("hello".data) == 5);
-    assert(labs(-7) == 7 && labs(9) == 9);
+    assert(llabs(-7) == 7 && llabs(9) == 9);
 
     // A #c_call procedure is passed as a callback and called back from C.
     values := s32.[5, 3, 9, 1, 7];
