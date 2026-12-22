@@ -76,7 +76,7 @@ A struct that cannot be instantiated, such as a polymorphic struct named without
 
 ## Comparison
 
-Applying `==` to a struct or to an array is reported as an error by the compiler, so equality comparison with `==` is not supported for structs or arrays at present.[47][48]
+Applying `==` to a struct or to an array is reported as an error by the compiler, so equality comparison with `==` is not supported for structs or arrays at present.[47][48] A struct with an `operator ==` compares through that operator.
 
 ## Type information
 

@@ -268,8 +268,26 @@ impl Compiler {
         }
 
         let Some(t) = self.ir_ty(ty) else {
+            let structure = matches!(
+                self.ty.types.kind(self.ty.types.repr(ty)),
+                TypeKind::Struct(_)
+            );
+
+            if structure && matches!(op, BinOp::Eq | BinOp::Ne) {
+                return crate::sema::err_help(
+                    Code::BinaryOperatorNotDefined2,
+                    span,
+                    format!(
+                        "operator {} is not defined for {}",
+                        crate::sema::calls::binop_text(op),
+                        self.ty.types.name(ty)
+                    ),
+                    "compare its members, or declare `operator ==` for the struct",
+                );
+            }
+
             if is_cmp && matches!(op, BinOp::Eq | BinOp::Ne) {
-                // Aggregate equality: bytewise.
+                // Other aggregate values: bytewise.
                 let size = self.size_of(ty, span)?;
                 let n = f.b.iconst(Ty::I64, size);
                 let r =
