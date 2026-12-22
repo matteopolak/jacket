@@ -1,17 +1,37 @@
 # Desktop
 
-`Extensions/Desktop` adds native menus, file dialogs and IME text input to windows made by `Window_Creation`. It is `@experimental`.
+`Extensions/Desktop` adds native menus, file dialogs, text composition and the rest of what a desktop app expects to windows made by `Window_Creation`. It's `@experimental`. Menus and dialogs work on macOS and Windows; on Linux `create_native_menu` returns null and dialogs return `UNSUPPORTED`, so an app needs its own shortcuts and prompts, while composition works there through the X input method. Apps on [UI](ui.md) don't call any of this: they set `App_Options.menus` and the app loop creates the menu, pumps events and places the input method.
 
-It works on macOS and Windows. On Linux, `create_native_menu` returns null and dialogs return `UNSUPPORTED`, so apps need shortcuts and in-app prompts. Text composition works on Linux through the X input method.
+## Menus
+
+A menu is a flat list of `Menu_Item`, which `valid_menu` can check without a window server:
 
 ```jai
+#import "Basic";
 #import "Extensions/Desktop";
 
+has_changes :: (action: u16) -> bool { return false; }
+
 ITEMS :: Menu_Item.[
-    .{menu = "File", title = "Open…", action = 1, key = #char "O"},
-    .{menu = "File", title = "Save As…", action = 2, key = #char "S", shift = true},
+    .{ menu = "File", title = "New", action = 1, key = #char "N" },
+    .{ menu = "File/Open Recent", title = "notes.txt", action = 2 },
+    .{ menu = "File", separator = true },
+    .{ menu = "File", title = "Save", action = 3, key = #char "S", enabled = has_changes },
+    .{ menu = "View", title = "Grid", action = 4, checked = true },
 ];
 
+main :: () {
+    print("% %\n", valid_menu(ITEMS), valid_menu(.[.{ menu = "File", title = "Zero" }]));
+}
+```
+
+```text
+true false
+```
+
+`menu` groups items into top-level menus, and a path such as `"File/Open Recent"` makes a submenu placed where its first item appears, with no empty part names. `action` is a unique nonzero id, `key` an uppercase letter pressed with Cmd on macOS or Ctrl on Windows, and `shift` adds Shift. A `separator` draws a divider and takes nothing else. `checked` shows a mark at first, which `set_menu_item_checked` changes and `is_menu_item_checked` reads; choosing an item doesn't toggle it, so the program does when it takes the action. `enabled`, a `(action: u16) -> bool`, runs when the user opens the menu or presses the shortcut, and a disabled item's shortcut does nothing.
+
+```jai fragment
 menu := create_native_menu(window, ITEMS);   // null on Linux or for an invalid model
 defer destroy_native_menu(menu);
 
@@ -25,17 +45,23 @@ while running {
 }
 ```
 
-Apps on [UI](ui.md) do not call this directly. Set `App_Options.menus` and the app loop creates the menu, pumps events and positions the IME.
+A click or shortcut queues its `action`, and `poll_native_menu` takes them one at a time. macOS has one NSMenu per application, whose `validateMenuItem:` runs predicates, shortcuts included. Windows has a menu bar and accelerator table per window, running predicates on `WM_INITMENUPOPUP` and before a key press is looked up, before `TranslateMessage`, so a consumed shortcut isn't also a key press.
 
-## Pixel scale
+## File dialogs
 
-`get_pixel_scale(window)` returns the desktop scale of a window as a multiple of 96 DPI: 2 on a Retina display, 1.25 at 120 DPI. Window sizes and input coordinates keep the window system's units; use the scale for fonts and UI. It works on macOS, Windows and Linux.
+`native_file_dialog(window, kind, directory, name)` runs a modal `OPEN`, `SAVE` or `FOLDER` picker: NSOpenPanel and NSSavePanel on macOS, the Unicode common dialogs and shell folder browser on Windows, opening in `directory`. `Dialog_Result.path` is yours to free even when empty. `CANCELLED` means the user said no, so don't follow it with a fallback prompt, while `UNSUPPORTED` and `FAILED` mean you should offer one.
 
-### Scale changes
+## Events
 
-`watch_pixel_scale(window)` reports a change of the window's scale in `scale_events`, filled by each `update_events`. Each `Scale_Event` has the window and the new scale, and a window has at most one per pump. Use it instead of reading `get_pixel_scale` every frame:
+`update_events` wraps `Input.update_window_events`, which is the only way to get the changes below, since the plain `Input` pump drops them. On macOS it replaces AppKit's event retrieval once and filters it only during the pump, on Windows it subclasses the window procedure and on Linux it sets a filter that `Input` offers each X11 event to during the pump, so programs that never import this module keep plain `Input` behaviour.
 
-```jai
+`wait_for_events(seconds)` blocks until the system has an event or the time is up and returns whether one is waiting, so a program with nothing to draw sleeps between timers: on macOS in the event queue, on Windows for a thread message and on Linux for the X11 connection to be readable. `watch_pointer(window)` makes the pointer entering, moving over and leaving a window wake it, on macOS and X11; it returns false on Windows, where the program looks at the pointer itself.
+
+## Scale and monitors
+
+`get_pixel_scale(window)` returns the desktop scale as a multiple of 96 DPI (2 on a Retina display, 1.25 at 120 DPI). Window sizes and input coordinates stay in the window system's units, so use the scale for fonts and UI. Rather than reading it every frame, call `watch_pixel_scale(window)` and look at `scale_events` after each pump, at most one per window:
+
+```jai fragment
 watch_pixel_scale(window);
 while running {
     update_events();
@@ -43,111 +69,26 @@ while running {
 }
 ```
 
-- macOS: the window's backing-properties notification, sent when it moves to a display with another scale.
-- Windows: `WM_DPICHANGED`.
-- Linux: a change of the root window's `RESOURCE_MANAGER` property, which is where `Xft.dpi` lives. Xlib has one scale per screen, so a window never changes scale by moving. RandR is not used.
+macOS raises it from the window's backing-properties notification when the window moves to a display of another scale, Windows from `WM_DPICHANGED`, and Linux from a change to the root window's `RESOURCE_MANAGER` property where `Xft.dpi` lives, since Xlib has one scale per screen (RandR isn't used for it).
 
-`watch_pointer(window)` makes the pointer entering, moving over and leaving a window wake `wait_for_events`; it returns false on Windows, and the program then looks at the pointer itself. `wait_for_events(seconds)` blocks until the system has an event or the time is up, so a program with nothing to draw sleeps between timers. On macOS it waits in the event queue, on Windows for a message of the thread, and on Linux for the X11 connection to become readable. It returns whether an event is waiting. `watch_pointer` works on macOS and X11; on Windows the program keeps looking at the pointer.
+`get_monitors()` lists the monitors, the primary first, with position, size, work area (without panels and menu bar) and scale, to release with `array_free`, and `monitor_at(monitors, x, y)` finds the one holding a point. `get_window_rect` and `set_window_rect` read and move a window's content area. Linux uses XRandR, loaded at run time and so optional (without it the root window is one monitor), and `_NET_WORKAREA`; Windows uses `EnumDisplayMonitors` with per-monitor DPI; macOS uses `NSScreen` with the y axis flipped to put the origin at the top left.
 
-Only `update_events` sees these changes. The plain `Input` pump drops them.
+## Cursor and closing
 
-## Monitors and window rectangles
+`set_mouse_cursor(window, cursor)` shows an arrow, I-beam, horizontal or vertical resize cursor or pointing hand over a window's content and `get_mouse_cursor` returns the last one set. Call it when the wanted shape changes, since it persists across pointer moves: a cursor rectangle on macOS, `WM_SETCURSOR` on Windows and the X11 window cursor on Linux. [UI](ui.md) sets it from the node under the pointer, the node's own `cursor` or a hand for one with `on_click` or `on_double_click`.
 
-`get_monitors()` lists the monitors, the primary first: position, size, work area (without panels and the menu bar) and scale. Release the array with `array_free`. `monitor_at(monitors, x, y)` finds the one holding a point.
-
-`get_window_rect(window)` and `set_window_rect(window, x, y, w, h)` read and move the content area of a window, in the window system's units.
-
-- Linux: XRandR (loaded at run time, so it is optional) and `_NET_WORKAREA`; without XRandR the root window is one monitor. X11 has one scale per screen.
-- Windows: `EnumDisplayMonitors` with per-monitor DPI.
-- macOS: `NSScreen`, with the y axis flipped to put the origin at the top left.
-
-A window that moves to a monitor with another scale gets a `Scale_Event`, as in [Scale changes](#scale-changes). The [UI](ui.md) windows use this.
-
-## Closing a window
-
-`close_window(window)` closes a window made by `Window_Creation` on macOS, Windows and Linux. It detaches composition, ends the scale watch, drops queued events for the window and then destroys it, so programs that listen to the window lifecycle hear about it as on any other close. Call `destroy_native_menu` first, on the window thread. Closing twice is harmless on Linux; on Windows and macOS the window must not be used afterwards.
-
-## Menus
-
-`Menu_Item` is a flat entry:
-
-- `menu` groups items into top-level menus. A path such as `"File/Open Recent"` makes a submenu, placed where its first item appears. Part names cannot be empty.
-- `action` is a unique nonzero id.
-- `key` is an uppercase letter: Cmd on macOS, Ctrl on Windows.
-- `shift` adds Shift.
-- `separator` draws a divider. It takes no title, action, key, check mark or predicate.
-- `checked` shows a check mark at first. `set_menu_item_checked(menu, action, checked)` changes it and `is_menu_item_checked` reads it. Choosing an item does not toggle its mark; the program does that when it takes the action.
-- `enabled` is a predicate, `(action: u16) -> bool`, run when the user opens the menu or presses the item's shortcut. A disabled item's shortcut does nothing. Without one the item is always enabled.
-
-```jai
-ITEMS :: Menu_Item.[
-    .{menu = "File", title = "New", action = 1, key = #char "N"},
-    .{menu = "File/Open Recent", title = "notes.txt", action = 2},
-    .{menu = "File", separator = true},
-    .{menu = "File", title = "Save", action = 3, key = #char "S", enabled = has_changes},
-    .{menu = "View", title = "Grid", action = 4, checked = true},
-];
-```
-
-`valid_menu` checks the model without a window server. A click or shortcut queues its `action`, and `poll_native_menu` takes them one at a time.
-
-Linux has no native menus, so none of this applies there: `create_native_menu` still returns null.
-
-macOS uses one NSMenu per application. Predicates answer AppKit's `validateMenuItem:`, so they run for a shortcut too. Windows uses a menu bar plus an accelerator table per window, runs predicates on `WM_INITMENUPOPUP` and before a key press is looked up, translated before `TranslateMessage`, so a consumed shortcut is not also a key press.
-
-## File dialogs
-
-`native_file_dialog(window, kind, directory, name)` runs a modal `OPEN`, `SAVE` or `FOLDER` picker. It uses NSOpenPanel and NSSavePanel on macOS, and the Unicode common dialogs and the shell folder browser on Windows. `directory` is the folder the dialog opens in; the Windows folder browser selects it when it opens.
-
-- `Dialog_Result.path` is owned. Free it even when it is empty.
-- `CANCELLED` means the user said no. Do not open a fallback prompt.
-- `UNSUPPORTED` and `FAILED` mean you should offer a fallback.
-
-## Events
-
-`update_events` wraps `Input.update_window_events`. On macOS it replaces AppKit's event retrieval once and filters it only for the length of the pump; on Windows it subclasses the window procedure; on Linux it sets a filter that `Input` offers each X11 event to, for the length of the pump. Programs that never import this module keep the plain `Input` behaviour.
-
-## Mouse cursor
-
-`set_mouse_cursor(window, cursor)` shows an arrow, an I-beam, a horizontal or vertical resize cursor or a pointing hand over the content of a window. `get_mouse_cursor(window)` returns the last shape set. Call it when the wanted shape changes; the shape stays across pointer moves.
-
-- macOS: a cursor rectangle over the content view, which AppKit re-applies as the pointer moves.
-- Windows: the window answers `WM_SETCURSOR` over its client area.
-- Linux: the X11 window cursor.
-
-[UI](ui.md) sets it from the node under the pointer: a node's own `cursor`, else a hand for any node with `on_click` or `on_double_click`.
+`close_window(window)` detaches composition, ends the scale watch, drops the window's queued events and destroys it, so programs listening to the window lifecycle hear about it as for any other close. Call `destroy_native_menu` first, both on the window thread. Closing twice is harmless on Linux; on Windows and macOS don't use the window afterwards. `detach_text_input` alone is there for a window that outlives the text service.
 
 ## Integrated title bar
 
-`set_integrated_title_bar(window, hit)` makes the title bar part of the window's content and returns a `Title_Insets` with the space the system's controls take. `hit` answers `Window_Hit.CAPTION` for the part that drags the window, `MAXIMIZE`, `MINIMIZE` or `CLOSE` over the program's own buttons, and `CLIENT` elsewhere.
+`set_integrated_title_bar(window, hit)` makes the title bar part of the window's content and returns a `Title_Insets` with the space the system's controls take. `hit` answers what is at a point: `Window_Hit.CAPTION` for the part that drags the window, `MAXIMIZE`, `MINIMIZE` or `CLOSE` over your own buttons and `CLIENT` elsewhere. `window_action(window, action)` minimizes, maximizes or restores, and closes, and `resolve_window_hit` combines the resize edges with your answer.
 
-- macOS: the content view runs under a transparent title bar with no title, and the traffic lights stay on top. A press on the caption drags the window and a double click zooms it. `left` is the width the traffic lights take.
-- Windows: the frame goes into the client area, keeping its shadow. The window answers `WM_NCCALCSIZE` and `WM_NCHITTEST`, so the caption drags, the edges resize and a `MAXIMIZE` point shows the Windows 11 snap layouts. The program draws the buttons and runs them through `window_action`. Hover reaches the UI through its pointer polling, and a press and release on the maximize button (non-client messages) are sent on as a left click, so it highlights and acts like the others and the snap layouts still show.
-- Linux: the system keeps its title bar and the insets are zero.
-
-`window_action(window, action)` minimizes, maximizes or restores, and closes a window. `resolve_window_hit` combines the resize edges with the program's answer.
+On macOS the content view runs under a transparent, untitled title bar with the traffic lights on top, whose width is `left`, and a press on the caption drags the window while a double click zooms it. On Windows the frame moves into the client area and keeps its shadow, the window answering `WM_NCCALCSIZE` and `WM_NCHITTEST`, so the caption drags, the edges resize and a `MAXIMIZE` point shows the Windows 11 snap layouts. Your program draws the buttons, and since the maximize button's press and release arrive as non-client messages, they're passed on as a left click so it highlights and acts like the others. On Linux the system keeps its title bar and the insets are zero.
 
 ## Text composition
 
-`set_text_input_rect(window, enabled, x, y, height)` turns IME input on and places the candidate window at a caret, in top-left window points. Turning it off cancels marked text.
+`set_text_input_rect(window, enabled, x, y, height)` turns input-method text on and places the candidate window at a caret, in window points from the top left, and turning it off cancels marked text. Each `update_events` fills `composition_events`, each tagged with the `Input.events_this_frame` index it comes before so the two streams can be merged in order. Their text is owned until the next pump, `cursor` is a UTF-8 byte offset with -1 for the end, and callbacks that fire between pumps wait in a queue.
 
-- Each `update_events` fills `composition_events`. Each is tagged with the `Input.events_this_frame` index it comes before, so callers can merge the two streams in order.
-- Text is owned until the next pump.
-- `cursor` is a UTF-8 byte offset, and `-1` is the end.
-- Callbacks that fire between pumps wait in a queue.
-- macOS swaps the content view's class for one that implements NSTextInputClient. Windows reads IMM32.
-- Linux uses the X input method (XIM) that Xlib opens, and the same events. Text typed into a window with text input on is a committed event, and `Input` does not also see it as TEXT_INPUT. Shortcuts (Ctrl, Alt or the logo key held) and keys that make no text, such as BackSpace and the arrows, stay with `Input`.
-  - When the input method can call the program back, the preedit is reported as it changes. When it only offers finished text, as Xlib's built-in method does, dead keys and compose sequences still commit but there is no preedit.
-  - The first use calls `setlocale(LC_CTYPE, "")`, which Xlib needs to decode text. With no input method on the machine, `set_text_input_rect` does nothing and typed text keeps arriving as TEXT_INPUT.
-  - The candidate list's position is the input method's decision. The caret given to `set_text_input_rect` is passed on as the spot, which only some input methods use.
+macOS swaps the content view's class for one that implements NSTextInputClient, and Windows reads IMM32. Linux uses the input method Xlib opens (XIM): text typed into a window with input on arrives as a committed event instead of `TEXT_INPUT`, while shortcuts (Ctrl, Alt or the logo key held) and keys that make no text, such as BackSpace and the arrows, stay with `Input`. A preedit is reported as it changes when the input method can call back, and one that only offers finished text, like Xlib's built-in method, still commits dead keys and compose sequences. The first use calls `setlocale(LC_CTYPE, "")`, which Xlib needs to decode text. With no input method on the machine `set_text_input_rect` does nothing and text keeps arriving as `TEXT_INPUT`. Where the candidate list appears is the input method's decision, and only some use the caret you give.
 
-## Teardown
-
-Before destroying the window, call `destroy_native_menu`, then `close_window(window)`, both on the window thread. Closing detaches text input, which restores the original view class or window procedure and frees the window's queued text. `detach_text_input` alone is still available when the window outlives the text service.
-
-## Requirements
-
-`Window_Type` and `Input`.
-
-- macOS: the internal Cocoa window bindings and the Objective-C runtime (AppKit).
-- Windows: `Windows`, `Windows_Utf8`, and user32, comdlg32, shell32, ole32 and imm32.
+The module needs `Window_Type` and `Input`, plus the Cocoa window bindings and the Objective-C runtime on macOS, and `Windows`, `Windows_Utf8`, user32, comdlg32, shell32, ole32 and imm32 on Windows.
