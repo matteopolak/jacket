@@ -1,4 +1,5 @@
-// AppKit declarations; the hand-written API is in module.jai.
+// Binding names written by hand beside the generated declarations: the AppKit constants; the classes are in
+// classes.jai.
 
 NSOpenGLPFAAllRenderers: NSOpenGLPixelFormatAttribute : 1;
 NSOpenGLPFATripleBuffer: NSOpenGLPixelFormatAttribute : 3;
@@ -1021,8 +1022,6 @@ kCGUtilityWindowLevel: CGWindowLevel;
 kCGAssistiveTechHighWindowLevel: CGWindowLevel;
 kCGMaximumWindowLevel: CGWindowLevel;
 
-CGWindowLevelForKey :: (key: CGWindowLevelKey) -> CGWindowLevel #foreign CoreGraphics;
-
 init_core_graphics_runtime_constants :: () {
     if kCGBaseWindowLevel return;
 
@@ -1214,11 +1213,15 @@ initialize_selectors :: () {
 }
 
 #scope_file
-O :: #import "Objective_C";
+O :: #import "internal/bindings/objc-api";
 
-libobjc :: #library,system "objc"; @native(external)
-CoreGraphics :: #library,system "CoreGraphics"; @native(external)
-binding_class :: (name: *u8) -> *void #foreign libobjc "objc_getClass";
-binding_selector :: (name: *u8) -> O.Selector #foreign libobjc "sel_registerName";
-binding_send :: () #foreign libobjc "objc_msgSend";
-#if CPU == .X64 binding_send_stret :: () #foreign libobjc "objc_msgSend_stret";
+binding_class :: (name: *u8) -> *void #c_call {
+    return cast(*void) O.objc_getClass(name);
+}
+
+binding_selector :: (name: *u8) -> O.Selector #c_call {
+    return cast(O.Selector) O.sel_registerName(name);
+}
+
+binding_send :: O.objc_msgSend;
+#if CPU == .X64 binding_send_stret :: O.objc_msgSend_stret;
