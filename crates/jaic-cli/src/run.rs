@@ -545,7 +545,11 @@ fn stdlib_note(source: jaic::paths::StdlibSource) -> Option<String> {
 /// paths given on the command line stay relative to the original directory, so they are made
 /// absolute first. Returns the main file and its directory.
 fn enter_main_directory(cli: &mut Cli) -> Result<(PathBuf, PathBuf), ExitCode> {
-    let path = jaic::canonicalize(&cli.file).unwrap_or_else(|_| PathBuf::from(&cli.file));
+    // Absolute even where the file's real path cannot be resolved (Windows inside an
+    // `AppContainer`): the directory changes below, and a relative name would then miss.
+    let file = Path::new(&cli.file);
+    let path = jaic::paths::real_or_absolute(file, jaic::canonicalize(file))
+        .unwrap_or_else(|| file.to_path_buf());
     let absolute = |p: &PathBuf| std::path::absolute(p).unwrap_or_else(|_| p.clone());
 
     cli.shared.imports = cli.shared.imports.iter().map(absolute).collect();

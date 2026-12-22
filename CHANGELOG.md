@@ -180,7 +180,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `cast,no_check(float64).25` compiles: a literal may start with a dot after a cast with flags.
 - A rebuild with a warm cache no longer crashes with `struct not laid out`.
 - macOS arm64 programs with over 8 MiB of constants, such as a font, no longer crash or fail to build.
-- On Windows, `#filepath` stays absolute where a file's real path cannot be resolved, as in sandboxes.
+- On Windows, relative source paths and `#filepath` work where real paths cannot be resolved, as in sandboxes.
 - `structs` and `subexpressions` of a typechecked message are complete when a build program reads nothing else of it.
 - Syntax nodes a build program keeps are complete when a later `#run` reads them.
 - With `-cache`, repeated builds give build programs the same syntax trees as the first.
