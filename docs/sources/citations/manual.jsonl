@@ -27,6 +27,7 @@
 {"declaration": "Basic.set_initial_data", "key": "chowdhury-dsp/wdf_compiler", "locator": "compiler/modules/wdf_compile.jai:67", "tier": "code", "date": "2026-10-07"}
 {"declaration": "Basic.set_initial_data", "key": "dlandahl/theos-2", "locator": "kernel/kernel.jai:265", "tier": "code", "date": "2026-04-21"}
 {"declaration": "Basic.set_initial_data", "key": "yanchith/prototype", "locator": "src/wasm_lib.jai:118", "tier": "code", "date": "2026-01-17"}
+{"declaration": "Bit_Array.toggle_bit", "key": "jblow-stream-2020-07-23-compiler-lets-fixing-bugs-found-by", "locator": "2:12:08", "tier": "screen", "date": "2020-07-23"}
 {"declaration": "Check.get_plugin", "key": "irvingwash/mechjet", "locator": "build.jai:11", "tier": "code", "date": "2026-10-15"}
 {"declaration": "Check.get_plugin", "key": "okmatija/prizm", "locator": "first.jai:137", "tier": "code", "date": "2025-09-06"}
 {"declaration": "Compiler.Build_Options", "key": "acoto87/war1-jai", "locator": "main.jai:34", "tier": "code", "date": "2021-06-04"}
@@ -62,6 +63,9 @@
 {"declaration": "Process.os_run_command", "key": "kevinw/jai-shooter", "locator": "first.jai:80", "tier": "code", "date": "2020-11-05"}
 {"declaration": "Process.os_run_command", "key": "nafonso/netrix", "locator": "build.jai:142", "tier": "code", "date": "2020-08-18"}
 {"declaration": "Process.os_run_command", "key": "onelivesleft/jai-cookbook", "locator": "compiling/windows_application.jai:249", "tier": "code", "date": "2022-12-07"}
+{"declaration": "Runtime_Support.__jai_runtime_init", "key": "dstasio/vulkan_sandbox", "locator": "source/main.jai:580", "tier": "code", "date": "2026-05-18"}
+{"declaration": "Runtime_Support.__jai_runtime_init", "key": "kujukuju/jaiwasmgl", "locator": "jai/filled.jai:27", "tier": "code", "date": "2024-09-25"}
+{"declaration": "Runtime_Support.__jai_runtime_init", "key": "stvff/miv", "locator": "plugins/qoi.jai:18", "tier": "code", "date": "2026-10-25"}
 {"declaration": "Simp.find_or_create_glyph", "key": "nick-celestin-zizic/clay-jai", "locator": "example/source/main.jai:351", "tier": "code", "date": "2026-12-10"}
 {"declaration": "Sort.bubble_sort", "key": "grouflon/yae-jai", "locator": "resources/animation.jai:308", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Sort.bubble_sort", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/34/34.1_sorting.jai:20", "tier": "code", "date": "2026-06-11"}

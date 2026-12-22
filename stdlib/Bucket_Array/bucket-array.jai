@@ -191,7 +191,7 @@ operator *[] :: (array: Bucket_Array, index: int) -> *array.type {
 // assert(bucket_array_find(*array, locator) == "hi");
 // bucket_array_reset(*array);
 // ```
-// Sources: [@irvingwash/metal, source/asset_manager.jai:82], [@mintoya/open-jai, utils/stress.jai:3214]
+// Sources: [@irvingwash/metal, source/asset_manager.jai:82]
 bucket_array_find :: (array: *Bucket_Array, locator: Bucket_Locator) -> array.type {
     return bucket_array_find_pointer(array, locator).*;
 }

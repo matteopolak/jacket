@@ -410,12 +410,6 @@ https://github.com/colinbellino/sokol-jai
 
 Commit: 4c7d7c8a5a9e4c49618a915c1b89da5c46cc1baf
 
-## commrade-goad/jai-wasm-dom
-
-https://github.com/commrade-goad/jai-wasm-dom
-
-Commit: d8bb82d897b1e165fab58a8c6912c6025dac804d
-
 ## constantitus/jai_modules
 
 https://github.com/constantitus/jai_modules
@@ -1106,6 +1100,12 @@ https://github.com/isomorphic-tech/fuzzy-match-jai
 
 Commit: e3ac7771348d6d7c2f3308e064535a8b374d9d68
 
+## isomorphic-tech/jai-imgui
+
+https://github.com/isomorphic-tech/jai-imgui
+
+Commit: fe60631ef3875b3aa1ef4e330912dd65855ca3c5
+
 ## isomorphic-tech/jai-sqlite
 
 https://github.com/isomorphic-tech/jai-sqlite
@@ -1718,12 +1718,6 @@ https://github.com/mimhufford/v4l2
 
 Commit: 06914e9f309a821963ea547103a6d5b227c353d7
 
-## mintoya/open-jai
-
-https://github.com/mintoya/open-jai
-
-Commit: fc55e9c9b71e8245727cd61f1bfd97a07caa72a9
-
 ## mohankumargupta/shortcuts
 
 https://github.com/mohankumargupta/shortcuts
@@ -1867,12 +1861,6 @@ Commit: 1e230911b34ea0b2a12590ea5ebcaf1a0dc4c86a
 https://github.com/ntaulbut/npp_jai_completion
 
 Commit: 34350556f883eb95d0d5c8d87bd0956f1f9b8e4d
-
-## nulldonut/mewip
-
-https://github.com/nulldonut/mewip
-
-Commit: 4abc12eff71a85fb879a920c240202e907d6285b
 
 ## nulldonut/tm
 

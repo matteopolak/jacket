@@ -223,7 +223,7 @@ set_from_axis_and_angle :: inline (q: *Quaternion, x: float, y: float, z: float,
 // x, y, z, theta := get_axis_and_angle(q);
 // assert(abs(y - 1) < 0.0001 && abs(x) < 0.0001 && abs(z) < 0.0001 && abs(theta - 1) < 0.0001);
 // ```
-// Sources: [@autols/autolib, physics.jai:610], [@mintoya/open-jai, utils/stress.jai:2838]
+// Sources: [@autols/autolib, physics.jai:610]
 get_axis_and_angle :: (q: Quaternion) -> x: float64, y: float64, z: float64, theta: float64 {
     s := sqrt(cast(float64) (q.x * q.x + q.y * q.y + q.z * q.z));
     if s == 0 return 1, 0, 0, 0;

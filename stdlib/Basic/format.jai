@@ -1,5 +1,5 @@
 // Reads an unsigned integer of `size_in_bytes` (1, 2, 4 or 8) from `pointer`.
-// Sources: [@stuart-mouse/jai-gon, serialize.jai:107], [@mintoya/open-jai, utils/stress.jai:35906]
+// Sources: [@stuart-mouse/jai-gon, serialize.jai:107]
 get_u64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> u64 {
     if size_in_bytes == 1 return (cast(*u8) pointer).*;
     if size_in_bytes == 2 return (cast(*u16) pointer).*;
@@ -11,7 +11,7 @@ get_u64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> u64 {
 }
 
 // Reads a signed integer of `size_in_bytes` (1, 2, 4 or 8) from `pointer`, sign-extended.
-// Sources: [@mintoya/open-jai, utils/stress.jai:35903], [@dmitrii-konarev/vk-engine, Source/Core/API/serialize_deserialize.jai:269]
+// Sources: [@dmitrii-konarev/vk-engine, Source/Core/API/serialize_deserialize.jai:269]
 get_s64_from_void_pointer :: (pointer: *void, size_in_bytes: int) -> s64 {
     if size_in_bytes == 1 return (cast(*s8) pointer).*;
     if size_in_bytes == 2 return (cast(*s16) pointer).*;

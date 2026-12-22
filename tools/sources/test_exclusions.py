@@ -41,7 +41,7 @@ class ExclusionTests(unittest.TestCase):
         self.assertIn("o/with-toml", problems[1])
 
     def test_refresh_keeps_repository_lines_after_the_logins(self):
-        text = exclusions.render(["b", "A"], {"o/r": "holds a jacket.toml"}, ["o/r"])
+        text = exclusions.render(["b", "A"], {}, {"o/r": "holds a jacket.toml"})
         self.assertEqual(["A", "b", "o/r"], [line.split("\t")[0] for line in text.splitlines()])
 
     def test_an_excluded_repository_yields_no_citations(self):
@@ -85,15 +85,39 @@ class ExclusionTests(unittest.TestCase):
             [c.url for c in chosen[("Math", "sqrt")]], ["https://github.com/free/lib"]
         )
 
-    def test_a_repository_with_a_jacket_toml_is_found(self):
+    def test_a_repository_that_uses_jacket_is_found_with_the_reason(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            (root / "a--b").mkdir()
-            (root / "a--b/jacket.toml").write_text("", encoding="utf-8")
-            (root / "c--d/src").mkdir(parents=True)
+            files = {
+                "A--Toml/jacket.toml": b"",
+                "a--readme/docs/README.md": b"Build it with `jaic main.jai`.\n",
+                "a--script/build": b"#!/bin/sh\njaic build.jai\n",
+                "a--other/main.jai": b"jaico := 1; my_jaic := 2; // jai main.jai\n",
+                "a--binary/tool": b"\0 jaic \0",
+            }
+            for name, data in files.items():
+                (root / name).parent.mkdir(parents=True)
+                (root / name).write_bytes(data)
             self.assertEqual(
-                exclusions.with_jacket_toml(root), ["https://github.com/a/b"]
+                exclusions.using_jacket(root, allowed=set()),
+                {"a/toml": "holds a jacket.toml", "a/readme": "names jaic", "a/script": "names jaic"},
             )
+
+    def test_an_allowed_repository_is_not_listed_for_naming_jaic(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for name in ("A--Word/main.jai", "a--toml/jacket.toml", "a--toml/main.jai"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(b"jaic\n")
+            self.assertEqual(
+                exclusions.using_jacket(root, allowed={"a/word", "a/toml"}),
+                {"a/toml": "holds a jacket.toml"},
+            )
+
+    def test_no_allowed_repository_is_on_the_excluded_list(self):
+        allowed = exclusions.load_allowed()
+        self.assertIn("onelivesleft/jai-cookbook", allowed)
+        self.assertFalse(allowed & set(exclusions.load_owners()))
 
     def test_the_list_in_the_repository_loads(self):
         self.assertIn("max3a3", exclusions.load_owners())

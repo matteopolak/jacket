@@ -124,7 +124,7 @@ ends_with :: (s: string, suffix: string) -> bool {
 // ```jai
 // assert(begins_with_nocase("Content-Length: 5", "content-length"));
 // ```
-// Sources: [@davidcolson/photon, source/command_palette.jai:983], [@nulldonut/mewip, main.jai:187], [@kujukuju/contiguousjsonjai, module.jai:105]
+// Sources: [@davidcolson/photon, source/command_palette.jai:983], [@kujukuju/contiguousjsonjai, module.jai:105], [@bsalmon842/bs_modules, ImGui_1_9/generate.jai:134]
 begins_with_nocase :: (s: string, prefix: string) -> bool {
     return s.count >= prefix.count && equal_nocase(slice(s, 0, prefix.count), prefix);
 }
@@ -425,7 +425,7 @@ to_upper_in_place :: ($$s: string) {
 // defer free(lower);
 // assert(lower == "hello");
 // ```
-// Sources: [@dinkelspiel/lavender, src/compositor/config.jai:114], [@nulldonut/mewip, main.jai:73], [@rubenbala/uppies, build.jai:324]
+// Sources: [@dinkelspiel/lavender, src/compositor/config.jai:114], [@rubenbala/uppies, build.jai:324], [@corruptmemory/understanding-graphics-apis, tools/lesson-check/check.jai:588]
 to_lower_copy :: (s: string) -> string {
     result := copy_string(s);
     to_lower_in_place(result);

@@ -40,7 +40,7 @@ Stack_Trace_Node :: struct {
 }
 
 // How much a logger should print. `context.log_level` holds the current one.
-// Sources: [@tsoding/markut, jai/modules/jaison/generic.jai:64], [@nulldonut/mewip, main.jai:21], [@rluba/jaison, generic.jai:64]
+// Sources: [@tsoding/markut, jai/modules/jaison/generic.jai:64], [@rluba/jaison, generic.jai:64], [@mulej/jai_pico, src/modules/Runtime_Support.jai:331]
 Log_Level :: enum u8 {
     NORMAL :: 0;
     VERBOSE :: 1;
@@ -50,7 +50,7 @@ Log_Level :: enum u8 {
 // Flags on a log message, in [Log_Info.common_flags]. They are hints: the logger decides what
 // each one does. The default logger only looks at `.ERROR`, which sends the message to standard
 // error.
-// Sources: [@nulldonut/mewip, main.jai:13], [@rluba/stubborn, module.jai:53], [@segcore/jai-protobuf, decode.jai:56]
+// Sources: [@isomorphic-tech/jai-imgui, tests/test.jai:25], [@rluba/stubborn, module.jai:53], [@segcore/jai-protobuf, decode.jai:56]
 Log_Flags :: enum_flags u32 {
     NONE :: 0x0;
     ERROR :: 0x1;
@@ -70,7 +70,7 @@ Log_Section :: struct {
 }
 
 // What a [Logger] gets with each message.
-// Sources: [@jblow-stream-2022-01-23-chadly-sector, 2:30:13], [@nulldonut/mewip, main.jai:12], [@rluba/stubborn, module.jai:47]
+// Sources: [@jblow-stream-2022-01-23-chadly-sector, 2:30:13], [@rluba/stubborn, module.jai:47], [@segcore/jai-protobuf, generator.jai:218]
 Log_Info :: struct {
     source_identifier: u64; // `context.log_source_identifier` when the message was logged.
     location: Source_Code_Location; // Where `log` was called.

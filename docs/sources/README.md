@@ -42,7 +42,7 @@ The `Sources:` lines are generated, never written by hand. `docs/sources/citatio
 - `claims.jsonl`: verified claim pairs of videos and posts (`tools/sources/pair_manifest.py`). The locator is `h:mm:ss`, or a line of a post.
 - `ocr.jsonl`: names read on screen in streams (`tools/sources/pair_manifest.py`). The locator is `h:mm:ss`.
 - `specs.jsonl`: names that a published header or format document defines (`tools/sources/specs.py`). The locator is the name.
-- `manual.jsonl`: a citation nobody extracts. None exist today; any other `*.jsonl` file in the folder is read the same way.
+- `manual.jsonl`: a citation nobody extracts, added by hand; any other `*.jsonl` file in the folder is read the same way.
 
 `tools/sources/generate_sources.py` writes every `Sources:` line of `stdlib/` from the union of the manifests and nothing else. A comment's line is built from the citations of all declarations that share the comment: the best three, in this order.
 
@@ -70,7 +70,7 @@ The manifests are rebuilt from raw inputs that are not in the repository; the in
 2. `tools/sources/catalogue.py` merges both: compiler-resolved uses first, the text audit for the rest. Repositories that vendor standard-library modules are left out. It writes `keys.json`, `code.md` and `citations/code.jsonl` (up to three uses per declaration: non-forks, the most recently pushed, different repositories).
 3. `tools/sources/generate_sources.py` writes the doc comment lines from the manifests.
 
-Repositories owned by anyone who opened an issue or pull request on the jacket repository, and repositories with a `jacket.toml`, are never cited. The owners are listed in `excluded-owners.tsv`; `python3 tools/sources/exclusions.py --refresh` rebuilds the list from the issue tracker. `tools/sources/exclusions.py` applies both rules in `catalogue.py`.
+Repositories owned by anyone who opened an issue or pull request on the jacket repository, and repositories that hold a `jacket.toml` or name `jaic` (Jacket's compiler) as a whole word, are never cited. `excluded-owners.tsv` lists them; `python3 tools/sources/exclusions.py --refresh --scan <checkouts>` adds new owners from the issue tracker and new repositories from a folder of checkouts. `allowed-repos.tsv` lists the repositories that use the word `jaic` for something else, with the reason; a scan does not exclude them for it. `tools/sources/exclusions.py` applies these rules in `catalogue.py`.
 
 ```sh
 python3 tools/sources/catalogue.py --references refs --audit audit --sources "$JACKET_SOURCES"

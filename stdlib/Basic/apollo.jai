@@ -84,7 +84,7 @@ milliseconds_to_apollo :: (m: s64) -> Apollo_Time {
 // ```jai
 // assert(to_nanoseconds(microseconds_to_apollo(5)) == 5000);
 // ```
-// Sources: [@jblow-stream-2022-05-05-late-night-apollo-time, 1:15:04], [@mintoya/open-jai, utils/stress.jai:4511], [@dlandahl/theos-2, userspace/priority_test.jai:64]
+// Sources: [@jblow-stream-2022-05-05-late-night-apollo-time, 1:15:04], [@dlandahl/theos-2, userspace/priority_test.jai:64]
 microseconds_to_apollo :: (m: s64) -> Apollo_Time {
     return scale_duration(m, 1000000000);
 }

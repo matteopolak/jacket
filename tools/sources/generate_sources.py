@@ -140,7 +140,7 @@ def unknown_declarations(rows: list[dict], cites: list[cs.Cite]) -> list[str]:
 
 
 def exclusion_problems(cites: list[cs.Cite]) -> list[str]:
-    """The citations of a repository whose owner used jacket or that holds a `jacket.toml`."""
+    """The citations of a repository that uses jacket or whose owner did."""
     return exclusions.citation_problems(cites, exclusions.Exclusions(exclusions.load_owners()))
 
 

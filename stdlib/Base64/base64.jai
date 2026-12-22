@@ -96,7 +96,7 @@ base64_encode :: (input: string, table: string = STANDARD_SYMBOLS, pad := true) 
 // defer free(lone);
 // assert(!lone_ok);
 // ```
-// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/middleware.jai:227], [@gufnz/jaimodules-jai_parser, examples/differential_runner.jai:1506], [@beattiecameron/gltf_parser, module.jai:646]
+// Sources: [@gufnz/jaimodules-jai_parser, examples/differential_runner.jai:1506], [@beattiecameron/gltf_parser, module.jai:646], [@katajisto/trueno, src/trile.jai:332]
 base64_decode :: (input: string, table: [256] u8 = STANDARD_SYMBOL_VALUES) -> string, success: bool {
     result := alloc_string((input.count / 4) * 3 + 3);
     count: s64;
@@ -150,7 +150,7 @@ base64_decode :: (input: string, table: [256] u8 = STANDARD_SYMBOL_VALUES) -> st
 // defer free(encoded);
 // assert(encoded == "-_8");
 // ```
-// Sources: [@mintoya/open-jai, utils/stress.jai:3033], [@juniorrantila/gitexplorer, src/main.jai:496]
+// Sources: [@juniorrantila/gitexplorer, src/main.jai:496]
 base64url_encode :: (input: string) -> string {
     return base64_encode(input, BASE64URL_ENCODER_TABLE, false);
 }
@@ -164,7 +164,7 @@ base64url_encode :: (input: string) -> string {
 // defer free(decoded);
 // assert(ok && decoded == "\xfb\xff");
 // ```
-// Sources: [@lucasmeijer/once-campfire-jai, tests/support/models_testing/testing.jai:122], [@mintoya/open-jai, utils/stress.jai:3034]
+// Sources: [@lucasmeijer/once-campfire-jai, tests/support/models_testing/testing.jai:122]
 base64url_decode :: (input: string) -> string, success: bool {
     return base64_decode(input, URL_SYMBOL_VALUES);
 }

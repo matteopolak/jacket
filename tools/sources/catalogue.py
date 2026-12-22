@@ -8,8 +8,8 @@
   audit    the output of tools/sources/text_audit.py (`stdlib-corpus.jsonl`, `vendored-repos.json`);
   sources  the folder with `inventory/inventory-repos.jsonl` (forks, last push) and `repos/github`.
 
-Repositories listed in `docs/sources/excluded-owners.tsv` (tools/sources/exclusions.py) and repositories that hold a
-`jacket.toml` are never cited.
+Repositories listed in `docs/sources/excluded-owners.tsv` and repositories that use jacket
+(tools/sources/exclusions.py) are never cited.
 
 Writes, in `--out` (default `docs/sources`):
 
@@ -107,8 +107,8 @@ def main() -> int:
     universe = {(r["module"], r["symbol"]) for r in rows}
     vendored = {merge.normalize_url(v["url"]) for v in json.loads((args.audit / "vendored-repos.json").read_text(encoding="utf-8")).values()}
     repos = args.sources / "repos/github"
-    toml = exclusions.with_jacket_toml(repos) if repos.exists() else []
-    vendored = exclusions.Exclusions(exclusions.load_owners(), vendored | {merge.normalize_url(u) for u in toml})
+    users = exclusions.using_jacket(repos) if repos.exists() else {}
+    vendored = exclusions.Exclusions(exclusions.load_owners() | users, vendored)
     info = repository_info(args.sources, ROOT)
     selection = merge.merge(
         universe,

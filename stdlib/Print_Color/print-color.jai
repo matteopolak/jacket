@@ -1,5 +1,5 @@
 // How `apply_color` draws the text: `.NORMAL`, `.BOLD` or `.UNDERLINE`.
-// Sources: [@nulldonut/tm, modules/task/module.jai:161], [@nulldonut/mewip, main.jai:159], [@alourencodev/logssaurus, module.jai:144]
+// Sources: [@nulldonut/tm, modules/task/module.jai:161], [@orangelightning219/jai-format, main.jai:273], [@alourencodev/logssaurus, module.jai:144]
 Console_Style :: enum {
     NORMAL :: 0;
     BOLD :: 1;
@@ -7,7 +7,7 @@ Console_Style :: enum {
 }
 
 // A text color, or with a `BG_` prefix a background color; `HI_` ones are the bright shades. They are the ANSI color codes.
-// Sources: [@nulldonut/tm, modules/task/module.jai:161], [@nulldonut/mewip, main.jai:159], [@arnaudvalensi/squirrel-whisperer, src/tests.jai:21]
+// Sources: [@nulldonut/tm, modules/task/module.jai:161], [@arnaudvalensi/squirrel-whisperer, src/tests.jai:21], [@lunatoid/rematch, src/main.jai:73]
 Console_Color :: enum_flags u16 {
     BLACK :: 30;
     RED :: 31;
@@ -207,7 +207,7 @@ with_console_color :: (color: Console_Color, code: Code, style: Console_Style = 
 // print_color("done: %\n", 3, color = .CYAN);
 // print_color("careful\n", color = .YELLOW, style = .BOLD, to_standard_error = true);
 // ```
-// Sources: [@nulldonut/tm, modules/task/module.jai:161], [@nulldonut/mewip, main.jai:159], [@arnaudvalensi/squirrel-whisperer, src/tests.jai:21]
+// Sources: [@nulldonut/tm, modules/task/module.jai:161], [@arnaudvalensi/squirrel-whisperer, src/tests.jai:21], [@lunatoid/rematch, src/main.jai:73]
 print_color :: (format_string: string, args: ..Any, color: Console_Color, style: Console_Style = .NORMAL, to_standard_error := false) {
     apply_color(color, style, to_standard_error);
     defer restore_color(to_standard_error);

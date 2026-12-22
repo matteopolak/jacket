@@ -11,7 +11,7 @@ Socket :: SOCKET;
 // Sources: [@dinkelspiel/prairie, prairie.jai:75], [@rluba/jai-redis, module.jai:2], [@rytc/enet-jai, enet.jai:270]
 INVALID_SOCKET :: cast(Socket) 0xffffffffffffffff;
 // The value a socket call returns when it fails.
-// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/modules/mysocket/module.jai:82], [@dinkelspiel/prairie, prairie.jai:80], [@rytc/enet-jai, enet.jai:1376]
+// Sources: [@dinkelspiel/prairie, prairie.jai:80], [@dbechrd/jai-netcode, module.jai:1219], [@rytc/enet-jai, enet.jai:1376]
 SOCKET_ERROR :: -1;
 // The error `get_last_socket_error()` gives when a non-blocking call has nothing to do yet.
 //

@@ -92,7 +92,7 @@ lerp :: (a: Vector2, b: Vector2, t: float) -> Vector2 {
 // ```jai
 // assert(min(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(1, 2, 3));
 // ```
-// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/linux.jai:46], [@jai-toolbox/math, axis_aligned_bounding_box.jai:57], [@loochio/jeng1, source/world.jai:327]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:10], [@hfr4/jai_aseprite_file_loader, example/blend.jai:48], [@rytc/enet-jai, enet.jai:1220]
 min :: inline (v1: Vector2, v2: Vector2) -> Vector2 {
     return .{ min(v1.x, v2.x), min(v1.y, v2.y) };
 } @UseResult
@@ -107,7 +107,7 @@ min :: inline (v1: Vector2, v2: Vector2) -> Vector2 {
 // ```jai
 // assert(max(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(4, 5, 6));
 // ```
-// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/linux.jai:45], [@jai-toolbox/math, axis_aligned_bounding_box.jai:58], [@loochio/jeng1, source/world.jai:328]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:13], [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:161], [@hfr4/jai_aseprite_file_loader, example/blend.jai:60]
 max :: inline (v1: Vector2, v2: Vector2) -> Vector2 {
     return .{ max(v1.x, v2.x), max(v1.y, v2.y) };
 } @UseResult
@@ -365,7 +365,7 @@ lerp :: (a: Vector3, b: Vector3, t: float) -> Vector3 {
 // ```jai
 // assert(min(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(1, 2, 3));
 // ```
-// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/linux.jai:46], [@jai-toolbox/math, axis_aligned_bounding_box.jai:57], [@loochio/jeng1, source/world.jai:327]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:10], [@hfr4/jai_aseprite_file_loader, example/blend.jai:48], [@rytc/enet-jai, enet.jai:1220]
 min :: inline (v1: Vector3, v2: Vector3) -> Vector3 {
     return .{ min(v1.x, v2.x), min(v1.y, v2.y), min(v1.z, v2.z) };
 } @UseResult
@@ -380,7 +380,7 @@ min :: inline (v1: Vector3, v2: Vector3) -> Vector3 {
 // ```jai
 // assert(max(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(4, 5, 6));
 // ```
-// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/linux.jai:45], [@jai-toolbox/math, axis_aligned_bounding_box.jai:58], [@loochio/jeng1, source/world.jai:328]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:13], [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:161], [@hfr4/jai_aseprite_file_loader, example/blend.jai:60]
 max :: inline (v1: Vector3, v2: Vector3) -> Vector3 {
     return .{ max(v1.x, v2.x), max(v1.y, v2.y), max(v1.z, v2.z) };
 } @UseResult
@@ -660,7 +660,7 @@ lerp :: (a: Vector4, b: Vector4, t: float) -> Vector4 {
 // ```jai
 // assert(min(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(1, 2, 3));
 // ```
-// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/linux.jai:46], [@jai-toolbox/math, axis_aligned_bounding_box.jai:57], [@loochio/jeng1, source/world.jai:327]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:10], [@hfr4/jai_aseprite_file_loader, example/blend.jai:48], [@rytc/enet-jai, enet.jai:1220]
 min :: inline (v1: Vector4, v2: Vector4) -> Vector4 {
     return .{ min(v1.x, v2.x), min(v1.y, v2.y), min(v1.z, v2.z), min(v1.w, v2.w) };
 } @UseResult
@@ -675,7 +675,7 @@ min :: inline (v1: Vector4, v2: Vector4) -> Vector4 {
 // ```jai
 // assert(max(xyz(1, 5, 3), xyz(4, 2, 6)) == xyz(4, 5, 6));
 // ```
-// Sources: [@commrade-goad/jai-wasm-dom, modules/HTTP_Server/linux.jai:45], [@jai-toolbox/math, axis_aligned_bounding_box.jai:58], [@loochio/jeng1, source/world.jai:328]
+// Sources: [@mimhufford/adventofcode, 2015/02.jai:13], [@isomorphic-tech/fuzzy-match-jai, Fuzzy_Match/fuzzy_match.jai:161], [@hfr4/jai_aseprite_file_loader, example/blend.jai:60]
 max :: inline (v1: Vector4, v2: Vector4) -> Vector4 {
     return .{ max(v1.x, v2.x), max(v1.y, v2.y), max(v1.z, v2.z), max(v1.w, v2.w) };
 } @UseResult

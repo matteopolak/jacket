@@ -17,7 +17,7 @@ Argument_Flags :: enum_flags u64 {
 }
 
 // `.FREE_ARGUMENTS_ALLOWED`, `.SORT_HELP` and `.ALIGN_HELP`.
-// Sources: [@nulldonut/mewip, main.jai:39], [@rluba/cluster, cluster.jai:94], [@jai-toolbox/mwe_periodic_loop, src/main.jai:29]
+// Sources: [@chowdhury-dsp/wdf_compiler, compiler/wdf_compiler.jai:6], [@rluba/cluster, cluster.jai:94], [@jai-toolbox/mwe_periodic_loop, src/main.jai:29]
 Default_Argument_Flags :: Argument_Flags.FREE_ARGUMENTS_ALLOWED | .SORT_HELP | .ALIGN_HELP;
 
 // For a struct `T`, a struct with a `bool` for each of its fields that `parse_arguments` sets to `true` for every option the
@@ -48,7 +48,7 @@ Is_Set :: struct(T: Type) {
 // - flags: see `Argument_Flags`.
 // - help_triggers: the option names that ask for help.
 // - args: the arguments to read, without the program name. The program's own command line when not given.
-// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 0:53:38], [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 1:17:51], [@nulldonut/mewip, main.jai:42]
+// Sources: [@jblow-2019-10-31-livestream-metaprogramming-use-case-command-line-twqxtf7vfzk, 0:53:38], [@jblow-stream-2020-01-07-metaprogramming-stuff-2, 1:17:51], [@notstrahinja/file_hasher, main.jai:79]
 parse_arguments :: ($T: Type, flags := Default_Argument_Flags, help_triggers: [] string = .["help", "HELP", "?"], args: [] string = .{ count = -1 }) -> (success: bool, result: T, is_set: Is_Set(T), free_arguments: [..] string) {
     info := cast(*Type_Info_Struct) type_info(T);
 
@@ -164,7 +164,7 @@ parse_arguments :: ($T: Type, flags := Default_Argument_Flags, help_triggers: []
 // }
 // show_help(Options, Default_Argument_Flags, string.["help"]);
 // ```
-// Sources: [@nulldonut/mewip, main.jai:39], [@chowdhury-dsp/wdf_compiler, compiler/wdf_compiler.jai:24], [@ryanneph/computer-enhance-coursework, 02-x64_haversine_intro/main.jai:229]
+// Sources: [@chowdhury-dsp/wdf_compiler, compiler/wdf_compiler.jai:24], [@ryanneph/computer-enhance-coursework, 02-x64_haversine_intro/main.jai:229], [@jai-toolbox/mwe_bsp_loading, src/main.jai:36]
 show_help :: ($T: Type, flags: Argument_Flags, help_triggers: [] string) {
     info := cast(*Type_Info_Struct) type_info(T);
     members := array_copy(info.members);
