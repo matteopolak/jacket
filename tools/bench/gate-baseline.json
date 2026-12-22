@@ -352,6 +352,36 @@
         "alloc_bytes": 102556002,
         "instructions": 224679378
       },
+      "unused-basic/check": {
+        "alloc_blocks": 83281,
+        "alloc_bytes": 50897362,
+        "instructions": 112226559
+      },
+      "unused-file/check": {
+        "alloc_blocks": 105205,
+        "alloc_bytes": 57197623,
+        "instructions": 157945798
+      },
+      "unused-hash-map/check": {
+        "alloc_blocks": 118244,
+        "alloc_bytes": 61461912,
+        "instructions": 185654684
+      },
+      "unused-http/check": {
+        "alloc_blocks": 175054,
+        "alloc_bytes": 82080579,
+        "instructions": 296904272
+      },
+      "unused-none/check": {
+        "alloc_blocks": 82991,
+        "alloc_bytes": 50879019,
+        "instructions": 111801863
+      },
+      "unused-ui/check": {
+        "alloc_blocks": 280068,
+        "alloc_bytes": 150242298,
+        "instructions": 645971936
+      },
       "wijiler--Quartzz/check": {
         "alloc_blocks": 250981,
         "alloc_bytes": 115359502,
