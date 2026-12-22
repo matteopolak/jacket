@@ -82,9 +82,7 @@ impl Session {
         self.complete_member_at(uri, text, byte, m.dot as usize, prefix, true)
     }
 
-    /// [`Self::semantic_completion`], but never empty only because no compile is there yet. A
-    /// program with no compile to answer from is compiled for the request; when workers are
-    /// compiling it already, the request waits for them for at most [`COMPILE_WAIT`].
+    /// [`Self::semantic_completion`], waiting for the compile it needs (`answer_compiled`).
     fn semantic_completion_waiting(
         &self,
         uri: &DocumentUri,
@@ -92,10 +90,33 @@ impl Session {
         byte: usize,
         context: &CursorContext,
     ) -> Option<Completions> {
-        let found = self.semantic_completion(uri, text, byte, context);
         // A member list with no names is what asking a program with no compile gives.
-        let answered =
-            |found: &Option<Completions>| found.as_ref().is_some_and(|f| !f.1.is_empty());
+        self.answer_compiled(
+            uri,
+            || self.semantic_completion(uri, text, byte, context),
+            |f| !f.1.is_empty(),
+        )
+    }
+
+    /// What `ask` answers for `uri`, never missing only because no compile is there yet: a
+    /// program with no compile to answer from is compiled for the request; when workers are
+    /// compiling it already, the request waits for them for at most [`COMPILE_WAIT`].
+    ///
+    /// The request compiles a placeholder text it needs itself, rather than leaving it to
+    /// `warm_pending` for a later request: the lints of closed files put the kept compile back
+    /// to the documents' text in between, and every later request would find the same.
+    ///
+    /// ```text
+    /// self.answer_compiled(uri, || self.fields_of(&placeholder), |fields| !fields.is_empty())
+    /// ```
+    pub(crate) fn answer_compiled<T>(
+        &self,
+        uri: &DocumentUri,
+        ask: impl Fn() -> Option<T>,
+        complete: impl Fn(&T) -> bool,
+    ) -> Option<T> {
+        let found = ask();
+        let answered = |found: &Option<T>| found.as_ref().is_some_and(&complete);
 
         // An older compile answers a list it can name; one that cannot (`.` typed where an enum
         // is expected: the compile of the text with the dot recorded no type there) leaves a
@@ -107,34 +128,38 @@ impl Session {
             return found;
         }
 
-        if needs_probe && self.semantic.borrow().on_workers() {
-            // Hands the probe to a worker; the wait below collects it.
-            let _ = self.warm_pending();
-        }
-
         if !self.semantic.borrow().on_workers() {
             let _background = self.background();
 
-            return self.semantic_completion(uri, text, byte, context).or(found);
+            return ask().or(found);
         }
 
         let deadline = std::time::Instant::now() + COMPILE_WAIT;
         let mut found = found;
+        // Whether there is a compile to ask anew, and a placeholder to compile first.
+        let mut landed = needs_probe;
 
-        for _ in 0..u32::MAX {
-            if !self.compiles_waiting() || std::time::Instant::now() >= deadline {
-                break;
-            }
+        loop {
+            if landed {
+                // Made in the kept compile at once, or handed to a worker. A program whose
+                // compile is out for its lints gets it back first.
+                if needs_probe && self.probe_pending() {
+                    let _ = self.warm_pending();
+                }
 
-            std::thread::sleep(std::time::Duration::from_millis(5));
-
-            if self.collect_compiles() {
-                found = self.semantic_completion(uri, text, byte, context).or(found);
+                found = ask().or(found);
 
                 if answered(&found) {
                     break;
                 }
             }
+
+            if !self.compiles_waiting() || std::time::Instant::now() >= deadline {
+                break;
+            }
+
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            landed = self.collect_compiles();
         }
 
         found

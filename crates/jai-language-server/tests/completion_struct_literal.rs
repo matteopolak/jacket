@@ -1,5 +1,5 @@
 //! Completion offers the fields of the struct a literal builds where a field name goes.
-use jai_language_server::CompletionItem;
+use jai_language_server::{CompletionItem, TextChange};
 use test_support::lsp::{cursor, file_uri, lean_session};
 
 fn items(source: &str) -> Vec<CompletionItem> {
@@ -556,4 +556,43 @@ fn a_struct_with_more_fields_than_the_limit_gives_a_list_marked_incomplete() {
 
     assert!(list.items.iter().any(|i| i.label == "f249"));
     assert!(!list.is_incomplete);
+}
+
+/// A request that may not compile, as in an editor, still answers: the fields come from a
+/// compile of the text with a placeholder, which the request makes for itself. Nothing runs
+/// between the edit and the request.
+#[test]
+fn the_fields_are_offered_by_the_first_request_after_an_edit() {
+    let (text, at) = cursor(
+        "Animal :: struct { name: string; legs: int; }\n\
+         Dog :: struct { #as using animal: Animal; good: bool; }\n\
+         main :: () {\n    dog := Dog.{ name = \"Rex\", | };\n}\n",
+    );
+    let before = text.replace(", ", "");
+    let uri = file_uri("/struct-literal/deferred.jai");
+    let mut session = lean_session();
+
+    session.defer_compiles(true);
+    session.open(uri.clone(), 1, before).unwrap();
+    session.publications();
+    session.change(&uri, 2, &[whole(&text)]).unwrap();
+
+    let found: Vec<String> = session
+        .completion(&uri, at)
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|i| i.label)
+        .collect();
+
+    assert!(has(&found, "good") && has(&found, "legs"), "{found:?}");
+    assert!(!has(&found, "name"), "{found:?}");
+}
+
+fn whole(text: &str) -> TextChange {
+    TextChange {
+        range: None,
+        range_length: None,
+        text: text.into(),
+    }
 }

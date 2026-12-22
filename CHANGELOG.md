@@ -248,6 +248,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `jailsp` no longer reports an ambiguous overload on a call with an argument of unknown type.
 - `jailsp` opens a project of many files faster.
 - `jailsp` diagnostics and completion no longer stall when an editor sends requests continuously.
+- Completion inside a struct literal no longer comes back without its fields after an edit.
 - `jailint` judges declarations under `#if` for the unused and unreachable rules.
 - `jailint` judges the parameters of procedures declared under `#if`.
 - `jailint` no longer calls an `unused_import` suppression stale where the rule could not judge.

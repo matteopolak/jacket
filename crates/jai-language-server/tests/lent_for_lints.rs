@@ -87,3 +87,77 @@ fn a_request_for_the_same_text_waits_for_the_lints() {
 
     assert_eq!(stats[0]["result"]["compiles"], 1, "{stats:?}");
 }
+
+/// The fields of a struct literal come from a compile of the text with a placeholder. The
+/// completion makes it itself: with the check lent for its lints, and with no step of the
+/// editor's loop between its arrival and its answer but taking back what the workers finish.
+/// A placeholder left for a later request would be gone by then, as the lints put the compile
+/// back to the document's text.
+#[test]
+fn a_struct_literal_completion_needs_no_background_step() {
+    let mut json = JsonSession::new(Limits::default(), lean_environment());
+    let (wake, landed): (_, Receiver<()>) = channel();
+
+    json.compile_on_workers(std::sync::Arc::new(move || {
+        let _ = wake.send(());
+    }));
+    json.defer_compiles(true);
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+    let uri = file_uri("/lent/literal.jai").as_str().to_string();
+    let text = "Dog :: struct { name: string; good: bool; }\n\
+                main :: () {\n    dog := Dog.{ name = \"Rex\" };\n}\n";
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": text}}}),
+    );
+    json.flush_publications().unwrap();
+
+    while json.background_waits_for_workers() {
+        landed
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the first check lands");
+        json.compiles_landed().unwrap();
+    }
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+            "textDocument": {"uri": uri, "version": 2},
+            "contentChanges": [{"text": text.replace("\"Rex\"", "\"Rex\", ")}]}}),
+    );
+    // Publishing lends the check for the document's lints.
+    json.flush_publications().unwrap();
+    let mut messages = send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 2, "method": "textDocument/completion", "params": {
+            "textDocument": {"uri": uri}, "position": {"line": 2, "character": 31},
+            "context": {"triggerKind": 1}}}),
+    );
+
+    while !messages.iter().any(|m| m["id"] == 2) {
+        landed
+            .recv_timeout(Duration::from_secs(60))
+            .expect("the compile the completion waits for lands");
+        messages = parse(json.compiles_landed().unwrap());
+    }
+
+    let answer = messages.iter().find(|m| m["id"] == 2).unwrap();
+
+    assert!(
+        answer["result"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["label"] == "good"),
+        "{answer}"
+    );
+}
