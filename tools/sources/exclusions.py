@@ -84,12 +84,28 @@ JAIC = re.compile(rb"\bjaic\b")
 
 def jacket_use(folder: Path) -> str | None:
     """Why the checkout in `folder` counts as using jacket, or None."""
+    def files():
+        for path in folder.rglob("*"):
+            readable = path.is_file() and not path.is_symlink()
+            yield path.name, path.read_bytes if readable else None
+
+    return files_use(files())
+
+
+def files_use(files) -> str | None:
+    """`jacket_use` of a file list: `(path, read)` pairs, where `read()` gives the bytes (None: not a file).
+
+    >>> files_use([("src/a.jai", lambda: b"// built with jaic\\n")])
+    'names jaic'
+    >>> files_use([("a.jai", lambda: b"x"), ("sub/jacket.toml", None)])
+    'holds a jacket.toml'
+    """
     names_jaic = False
-    for path in folder.rglob("*"):
-        if path.name == "jacket.toml":
+    for path, read in files:
+        if path.rsplit("/", 1)[-1] == "jacket.toml":
             return TOML_REASON
-        if not names_jaic and path.is_file() and not path.is_symlink():
-            data = path.read_bytes()
+        if not names_jaic and read is not None:
+            data = read()
             names_jaic = b"\0" not in data and JAIC.search(data) is not None
     return JAIC_REASON if names_jaic else None
 

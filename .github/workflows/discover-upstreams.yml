@@ -25,6 +25,7 @@ jobs:
         with:
           sparse-checkout: |
             tools
+            docs/sources
       - name: Find the new repositories
         env:
           GH_TOKEN: ${{ github.token }}

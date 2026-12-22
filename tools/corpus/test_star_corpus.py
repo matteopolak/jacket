@@ -36,6 +36,23 @@ class Lists(unittest.TestCase):
         self.assertTrue(set(fetch.UNREVIEWED_REPOSITORIES) <= pinned)
 
 
+class Exclusions(unittest.TestCase):
+    """Repositories that used jacket are not in the corpus (`tools/sources/exclusions.py`)."""
+
+    def test_no_listed_or_pinned_repository_used_jacket(self):
+        listed = set(fetch.REPOSITORIES + fetch.DEPENDENCIES + fetch.LIBRARIES + fetch.UNREVIEWED_REPOSITORIES)
+        listed |= {p["repository"] for p in json.loads((ROOT / "corpus/upstreams.json").read_text(encoding="utf-8"))["projects"]}
+        excluded = fetch.exclusions.Exclusions(fetch.exclusions.load_owners())
+        self.assertEqual(sorted(r for r in listed if f"https://github.com/{r}" in excluded), [])
+
+    def test_the_fetcher_refuses_them(self):
+        for repo, reason in (("ctzcs/anything", None), ("o/r", "holds a jacket.toml"), ("o/r", "names jaic")):
+            with self.assertRaisesRegex(ValueError, "stays out of the corpus"):
+                fetch.refuse_excluded(repo, reason)
+        fetch.refuse_excluded("o/r")
+        fetch.refuse_excluded("ostef/old-modules", "names jaic")  # allowed-repos.tsv
+
+
 class BinaryGuard(unittest.TestCase):
     def test_suffixes_and_magic(self):
         for name in ("a.dll", "dir/b.so", "c.so.1", "d.DYLIB", "e.exe", "f.a", "g.lib", "h.o", "i.bin", "j.zip", "k.tar.gz", "l.wasm"):

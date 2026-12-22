@@ -4125,14 +4125,6 @@
       ]
     },
     {
-      "repository": "commrade-goad/jai-wasm-dom",
-      "revision": "60f429e841ce01a24b8a3d399966ab8f5e4dd07d",
-      "latest_jai_change": "2026-12-03T20:16:22+07:00",
-      "source_of_truth": "https://github.com/commrade-goad/jai-wasm-dom/tree/60f429e841ce01a24b8a3d399966ab8f5e4dd07d",
-      "selection": "recent-source",
-      "file_count": 86
-    },
-    {
       "repository": "constantitus/jai_modules",
       "revision": "5325f5fb11e9a97ca921404b0bf4ebbe90fa1cc3",
       "latest_jai_change": "2025-12-06T21:51:52+02:00",
@@ -5571,18 +5563,6 @@
       ]
     },
     {
-      "repository": "vasiltop/arabic",
-      "revision": "e803bc974d4ce543f9bbc8ff325541ca99d21c0c",
-      "latest_jai_change": "2026-11-22T10:46:48-05:00",
-      "source_of_truth": "https://github.com/vasiltop/arabic/tree/e803bc974d4ce543f9bbc8ff325541ca99d21c0c",
-      "selection": "recent-source",
-      "file_count": 50,
-      "cases": [
-        {"id": "recent-arabic-build", "disabled": "upstream-broken: src/main.jai:138 uses `Http.serve` of `Extensions/Http` as a condition (`if !Http.serve(*app)`); it was written for a `serve` that returned a bool, and it returns a `Serve_Error`", "path": "vasiltop--arabic/build.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-arabic-src-main", "disabled": "upstream-broken: main.jai:138 uses `Http.serve` of `Extensions/Http` as a condition (`if !Http.serve(*app)`); it was written for a `serve` that returned a bool, and it returns a `Serve_Error`", "path": "vasiltop--arabic/src/main.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
       "repository": "weirdcodingdude/pong",
       "revision": "aa19fa1e28b8df18d20174b588a225f3cd88f07b",
       "latest_jai_change": "2026-08-08T20:41:06+05:00",
@@ -6393,22 +6373,6 @@
       "file_count": 5
     },
     {
-      "repository": "ctzcs/JaiLib",
-      "revision": "23d42fcbfe76485717d30f3a99c9beea70b4e99e",
-      "latest_jai_change": "2026-11-14T16:10:27+08:00",
-      "source_of_truth": "https://github.com/ctzcs/JaiLib/tree/23d42fcbfe76485717d30f3a99c9beea70b4e99e",
-      "selection": "recent-source",
-      "file_count": 891
-    },
-    {
-      "repository": "ctzcs/JaiLibSample",
-      "revision": "25801730dcff2a84318deafe18efcf7006d67f67",
-      "latest_jai_change": "2026-11-14T15:31:55+08:00",
-      "source_of_truth": "https://github.com/ctzcs/JaiLibSample/tree/25801730dcff2a84318deafe18efcf7006d67f67",
-      "selection": "recent-source",
-      "file_count": 356
-    },
-    {
       "repository": "cuppajoeman/jit",
       "revision": "51549d599c977746282b429cbc1ff513df29e4a0",
       "latest_jai_change": "2026-08-23T22:00:48-04:00",
@@ -6904,17 +6868,6 @@
       "source_of_truth": "https://github.com/hcnelson99/aoc25/tree/16df3394632ed2fa0fe64c0f12efc3a0dd3d9832",
       "selection": "recent-source",
       "file_count": 18
-    },
-    {
-      "repository": "Hkmori15/stb_image_jai",
-      "revision": "909b2117f28fa788baaa04ed2940778c4a062ebb",
-      "latest_jai_change": "2026-11-20T15:57:20+01:00",
-      "source_of_truth": "https://github.com/Hkmori15/stb_image_jai/tree/909b2117f28fa788baaa04ed2940778c4a062ebb",
-      "selection": "recent-source",
-      "file_count": 5,
-      "cases": [
-        {"id": "inventory-hkmori15-stb-image-jai-module", "path": "Hkmori15--stb_image_jai/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: module.jai:4 loads `bindings.jai`, which the repository does not contain."}
-      ]
     },
     {
       "repository": "hywlzx/breakout-jai",
@@ -7986,14 +7939,6 @@
       "file_count": 14
     },
     {
-      "repository": "max3a3/sdl3_jacket_jai",
-      "revision": "671bc33ae6bfccc80a3af5335f97e2053a0f02a4",
-      "latest_jai_change": "2026-11-24T09:56:25-07:00",
-      "source_of_truth": "https://github.com/max3a3/sdl3_jacket_jai/tree/671bc33ae6bfccc80a3af5335f97e2053a0f02a4",
-      "selection": "recent-source",
-      "file_count": 70
-    },
-    {
       "repository": "michaelsmiller/jai-chem",
       "revision": "f012c43426e8d00b6a34bb4bbeaacfb3a8ec7f99",
       "latest_jai_change": "2026-01-12T22:20:41-05:00",
@@ -8224,17 +8169,6 @@
       "file_count": 2,
       "cases": [
         {"id": "inventory-ntaulbut-npp-jai-completion-module", "path": "ntaulbut--npp_jai_completion/module.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
-      "repository": "NullDonut/mewip",
-      "revision": "4abc12eff71a85fb879a920c240202e907d6285b",
-      "latest_jai_change": "2026-11-15T08:54:39Z",
-      "source_of_truth": "https://github.com/NullDonut/mewip/tree/4abc12eff71a85fb879a920c240202e907d6285b",
-      "selection": "recent-source",
-      "file_count": 4,
-      "cases": [
-        {"id": "inventory-nulldonut-mewip-main", "path": "NullDonut--mewip/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -8812,28 +8746,6 @@
       "file_count": 12
     },
     {
-      "repository": "max3a3/cutengine",
-      "revision": "d248175de444cc7c11179bcc1be902150a26c353",
-      "latest_jai_change": "2026-11-16T17:43:38-07:00",
-      "source_of_truth": "https://github.com/max3a3/cutengine/tree/d248175de444cc7c11179bcc1be902150a26c353",
-      "selection": "recent-source",
-      "file_count": 28,
-      "cases": [
-        {"id": "inventory-max3a3-cutengine-first", "path": "max3a3--cutengine/first.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
-      "repository": "max3a3/jai-shooter",
-      "revision": "d0f9b249acd0d146f9e1aa4b1d3fdbcfc991b613",
-      "latest_jai_change": "2026-11-12T11:18:01-07:00",
-      "source_of_truth": "https://github.com/max3a3/jai-shooter/tree/d0f9b249acd0d146f9e1aa4b1d3fdbcfc991b613",
-      "selection": "recent-source",
-      "file_count": 44,
-      "cases": [
-        {"id": "inventory-max3a3-jai-shooter-first", "disabled": "unpinned-dependency: src/main.jai:5 imports module `Render`, which our stdlib does not provide, and src/lexer.jai:70 calls `logprint`, which no module declares.", "path": "max3a3--jai-shooter/first.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
       "repository": "NickTsaizer/jai-sdl3",
       "revision": "67959aca1e2b5f2fa9117c7fd8d1dcdfdea2b128",
       "latest_jai_change": "2026-02-14T20:35:05+03:00",
@@ -9035,17 +8947,6 @@
       "file_count": 14
     },
     {
-      "repository": "gvnkd/jagent",
-      "revision": "d74a151535186f96737fc56a8fde4aadcedc83dc",
-      "latest_jai_change": "2026-12-10T20:32:55+04:00",
-      "source_of_truth": "https://github.com/gvnkd/jagent/tree/d74a151535186f96737fc56a8fde4aadcedc83dc",
-      "selection": "recent-source",
-      "file_count": 28,
-      "cases": [
-        {"id": "recent-jagent-first", "disabled": "upstream-broken: src/ask.jai:191 calls json_count, which the current Extensions/Json no longer has (the module counts with `count`).", "path": "gvnkd--jagent/jagent.jai", "mode": "check", "review": "pending"}
-      ]
-    },
-    {
       "repository": "jai-toolbox/opengl",
       "revision": "2553db213bc35ed6c2282b332da851a578b1d394",
       "latest_jai_change": "2026-12-18T21:59:52-05:00",
@@ -9060,14 +8961,6 @@
       "source_of_truth": "https://github.com/loochio/wheel/tree/84dae1d1b821694745320fb253081e424aaa82d1",
       "selection": "recent-source",
       "file_count": 1173
-    },
-    {
-      "repository": "max3a3/WGPU-jai-examples",
-      "revision": "baac7821b7e7f5b2ccaa1fb4b36f934b3c55d038",
-      "latest_jai_change": "2026-12-07T15:04:09-07:00",
-      "source_of_truth": "https://github.com/max3a3/WGPU-jai-examples/tree/baac7821b7e7f5b2ccaa1fb4b36f934b3c55d038",
-      "selection": "recent-source",
-      "file_count": 317
     },
     {
       "repository": "MightyBurger/Advent-of-Code-2026",
@@ -9097,14 +8990,6 @@
       "file_count": 7
     },
     {
-      "repository": "Parranoh/aoc-2026",
-      "revision": "ecb7dcfb41be94ab1f8702e13a799ec5b1356e91",
-      "latest_jai_change": "2026-12-10T03:53:42+01:00",
-      "source_of_truth": "https://github.com/Parranoh/aoc-2026/tree/ecb7dcfb41be94ab1f8702e13a799ec5b1356e91",
-      "selection": "recent-source",
-      "file_count": 11
-    },
-    {
       "repository": "qiekn/poison",
       "revision": "ee9e76c7a9f194f204e4fc0b3a4dbcb6217b7df0",
       "latest_jai_change": "2026-12-09T18:28:36+08:00",
@@ -9114,14 +8999,6 @@
       "cases": [
         {"id": "recent-poison-first", "path": "qiekn--poison/first.jai", "mode": "check", "review": "pending", "disabled": "needs-build-script: first.jai compiles assets/shaders/triangle.slang at compile time and fails without the Vulkan SDK's slangc on PATH."}
       ]
-    },
-    {
-      "repository": "sadicangel/aoc-2026",
-      "revision": "52aaa8cce2e204d93a242e5ddba6cd4c7153fe24",
-      "latest_jai_change": "2026-12-10T00:58:18Z",
-      "source_of_truth": "https://github.com/sadicangel/aoc-2026/tree/52aaa8cce2e204d93a242e5ddba6cd4c7153fe24",
-      "selection": "recent-source",
-      "file_count": 10
     },
     {
       "repository": "tadeasandel/Jai-Dvent-Ure",
@@ -9430,17 +9307,6 @@
       "cases": [
         {"id": "mano-heartview-build", "disabled": "needs-native-lib: build.jai:55 compiles the shaders with `dxc`, which the sandbox does not have.", "path": "Mano-Liaoyan--jai/projects/heartview/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "mano-demo-build", "path": "Mano-Liaoyan--jai/projects/demo/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
-      ]
-    },
-    {
-      "repository": "commrade-goad/xidle",
-      "revision": "aa2f2783064a635e0a915263a70955de1bf774ca",
-      "latest_jai_change": "2026-12-18T17:18:03Z",
-      "source_of_truth": "https://github.com/commrade-goad/xidle/tree/aa2f2783064a635e0a915263a70955de1bf774ca",
-      "selection": "recent-source",
-      "file_count": 11,
-      "cases": [
-        {"id": "recent-xidle-main", "path": "commrade-goad--xidle/src/main.jai", "mode": "check", "review": "pending", "only": ["linux-x64", "linux-arm64"], "only_reason": "binds the X11 and D-Bus system libraries, which only Linux provides"}
       ]
     },
     {

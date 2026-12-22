@@ -19,6 +19,7 @@ import time
 
 from corpus import upstream_manifest
 from repo_output import main_checkout, mark_upstream_standalone, shared_output_dir, upstream_root
+from sources import exclusions
 from toolkit.repo import ROOT
 
 REPOSITORIES = (
@@ -306,8 +307,6 @@ RECENT_REPOSITORIES = (
     "cbouwense/xcom-clone",
     "churchianity/jaini",
     "clibc/JaiGameOfLife",
-    "commrade-goad/jai-wasm-dom",
-    "commrade-goad/xidle",
     "constantitus/jai_modules",
     "CoolDove/jl",
     "corruptmemory/jai-fun",
@@ -359,7 +358,6 @@ RECENT_REPOSITORIES = (
     "GufNZ/jai",
     "GufNZ/JaiModules-Jai_Parser",
     "GufNZ/JaiModules-Units",
-    "gvnkd/jagent",
     "Hadopire/adventofcode_2025",
     "happyplace/jolt-jai",
     "Hasexd/jai-test",
@@ -397,7 +395,6 @@ RECENT_REPOSITORIES = (
     "lukejohnson04/Sokoban2048",
     "maladroitthief/advent-of-code",
     "maojiaxing/juice",
-    "max3a3/WGPU-jai-examples",
     "MightyBurger/Advent-of-Code-2026",
     "MightyBurger/performance-aware-programming",
     "mimhufford/jai-queue",
@@ -415,7 +412,6 @@ RECENT_REPOSITORIES = (
     "onelivesleft/magispell",
     "OrangeLightning219/jai-modules",
     "ostef/Modules",
-    "Parranoh/aoc-2026",
     "PetEngine/PetEngine",
     "psanan/jai_bandido",
     "qiekn/advent-of-code",
@@ -429,7 +425,6 @@ RECENT_REPOSITORIES = (
     "roeyb1/simple_entities",
     "ryanneph/Computer-Enhance-Coursework",
     "RyDawgE/jaivox",
-    "sadicangel/aoc-2026",
     "Sanian-Creations/AdventOfCode",
     "saverio-cioccolini/aoc",
     "seg4lt/jai-c-compiler",
@@ -468,7 +463,6 @@ RECENT_REPOSITORIES = (
     "TraceMyers/Ack",
     "TraceMyers/Big-Mango",
     "valignatev/epic-fail",
-    "vasiltop/arabic",
     "weirdcodingdude/pong",
     "xThuby/File_Async",
     "xThuby/jai_stb_rect_pack",
@@ -909,8 +903,6 @@ INVENTORY_REPOSITORIES = (
     "clorl/spreadsheet",
     "clorl/wm",
     "colinbellino/kill_tabs",
-    "ctzcs/JaiLib",
-    "ctzcs/JaiLibSample",
     "cuppajoeman/jit",
     "CyanMARgh/clay-jai",
     "das-frama/tamagotchi",
@@ -960,7 +952,6 @@ INVENTORY_REPOSITORIES = (
     "guyo380/mi-scrip-de-jai",
     "Hankik/hank_modules",
     "hcnelson99/aoc25",
-    "Hkmori15/stb_image_jai",
     "hywlzx/breakout-jai",
     "iaobardar/jaichess",
     "IrvingWash/pcompa",
@@ -1062,7 +1053,6 @@ INVENTORY_REPOSITORIES = (
     "lungsin/jai-color-space",
     "lungsin/jai-quine",
     "lungsin/we-have-splitwise-at-home",
-    "max3a3/sdl3_jacket_jai",
     "michaelsmiller/jai-chem",
     "michaelsmiller/mystery",
     "Mike430/JaiShooter",
@@ -1085,7 +1075,6 @@ INVENTORY_REPOSITORIES = (
     "NotStrahinja/jaicat",
     "NotStrahinja/win9x-keygen",
     "ntaulbut/npp_jai_completion",
-    "NullDonut/mewip",
     "NullDonut/tm",
     "paylanon/bbfov",
     "PiggybankStudios/MyJai",
@@ -1142,8 +1131,6 @@ INVENTORY_REPOSITORIES = (
     "dinkelspiel/jai-sqlite",
     "Jakenv/jai-libarchive",
     "ksnnacar/enet-jai",
-    "max3a3/cutengine",
-    "max3a3/jai-shooter",
     "NickTsaizer/jai-sdl3",
     "olehlo/jai-format",
     "onelivesleft/Bunnymark",
@@ -1545,7 +1532,23 @@ def ensure_cache(repo: str) -> Path:
     return cache
 
 
+def refuse_excluded(repo: str, reason: str | None = None) -> None:
+    """Raise when `repo` may not be in the corpus: its owner or the repository is listed in
+    `docs/sources/excluded-owners.tsv`, or `reason` (from `exclusions.files_use`) says it uses jacket and
+    `docs/sources/allowed-repos.tsv` does not cover it.
+
+    ```py
+    refuse_excluded("owner/repo")  # before cloning
+    ```
+    """
+    listed = f"https://github.com/{repo}" in exclusions.Exclusions(exclusions.load_owners())
+    if listed or (reason and not exclusions.allowed_entry(repo, reason, exclusions.load_allowed())):
+        why = "listed in docs/sources/excluded-owners.tsv" if listed else f"{reason}: add it to docs/sources/excluded-owners.tsv"
+        raise ValueError(f"{repo} used jacket and stays out of the corpus ({why})")
+
+
 def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool = False, pins: dict | None = None) -> dict:
+    refuse_excluded(repo)
     key = repo.replace("/", "--")
     cache = ensure_cache(repo)
     # Existing manifest pins win even on a machine with no cache, unless `update` moves them.
@@ -1568,6 +1571,11 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
     if source_date < since and repo not in RECENCY_EXEMPT:
         return record | {"selection": "stale-excluded", "file_count": 0}
     blobs = pinned_blobs(cache, repo, revision)
+    # A commit the manifest does not hold yet is checked for jacket before any of it reaches the corpus.
+    if not pinned or pinned.get("revision") != revision:
+        paths = sorted(blobs)
+        contents = read_blobs(cache, [blobs[p] for p in paths])
+        refuse_excluded(repo, exclusions.files_use((path, lambda data=data: data) for path, data in zip(paths, contents)))
     destination = upstream_root() / key
 
     refused: list[str] = []

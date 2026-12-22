@@ -35,7 +35,13 @@ TREES = {
     "new/huge": tree(40, 1600),
     "new/linked": tree(25, 200),
     LISTED: tree(10, 0),
+    "new/names-jaic": tree(5, 1),
+    "new/has-toml": tree(5, 1),
+    "ctzcs/new": tree(5, 1),
 }
+TREES["new/has-toml"]["tree"].append({"path": "game/jacket.toml", "type": "blob"})
+for _name in ("new/names-jaic", "new/has-toml", "ctzcs/new"):
+    REPOS[_name] = REPOS["new/small"]
 
 
 def fake_gh_json(*args):
@@ -46,6 +52,8 @@ def fake_gh_json(*args):
                 {"fullName": LISTED, "stargazersCount": 0, "pushedAt": "2026-11-20T10:00:00Z", "isFork": False},
             ]
         return [{"fullName": "new/huge", "stargazersCount": 9, "pushedAt": "2026-11-22T10:00:00Z", "isFork": False}]
+    if args[0] == "api" and args[1].startswith("search/code?q=jaic%20repo%3A"):
+        return {"total_count": int("new/names-jaic" in args[1])}
     if args[0] == "api" and args[1].startswith("search/code?"):
         return {"items": [{"repository": {"full_name": n}} for n in ("new/incidental", "new/fork", LISTED)]}
     path = args[1]
@@ -79,6 +87,13 @@ class Discover(unittest.TestCase):
         found = self.run_discover()
         self.assertEqual([row["repository"] for row in found], ["new/linked", "new/small"])
         self.assertEqual(found[0], {"repository": "new/linked", "stars": 0, "pushed": "2026-11-23", "jai_files": 25, "files": 225})
+
+    def test_repositories_that_used_jacket_are_never_offered(self):
+        linked = " ".join(f"https://github.com/{n}" for n in ("new/names-jaic", "new/has-toml", "ctzcs/new", "new/linked"))
+        with mock.patch.object(discover, "gh_json", fake_gh_json), mock.patch.object(discover, "gh", lambda *a: linked), \
+                mock.patch.object(discover.time, "sleep", lambda _s: None):
+            found = [row["repository"] for row in discover.discover(SINCE)[0]]
+        self.assertEqual(found, ["new/linked", "new/small"])
 
     def test_listed_repositories_are_known_in_any_case(self):
         known = discover.known_repositories()

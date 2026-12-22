@@ -16,6 +16,10 @@ Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams
 - `MODULE_LINKS` symlinks dependencies into consumers' `modules/` and libraries into `corpus/upstream/_modules/` (cases pass `-I ../../_modules`). A project's submodules are pinned at the commit it records (`SUBMODULE_SOURCES`) and linked at their submodule paths, so `#import "tbx/math"` finds the toolbox modules under `jai-toolbox--tbx/` or `_modules/tbx/`. A submodule whose repository is not public cannot be fetched; the case that needs one says so in its reason. `SOURCE_PREFIXES` limits a repository to some directories; `MAX_FILE_BYTES` raises the size cap for one repository.
 - A fetch deletes files that are not in the pinned tree (module links stay). Nothing checks the tree between fetches, so a build that writes into the corpus leaves its outputs there, and a copy to another machine carries them along. Restore the repository with `fetch_upstreams.py --only OWNER/REPO` and give the case a `setup` step that avoids the write.
 
+## Projects that used jacket
+
+A project written with jacket may copy its standard library, so it measures nothing and is not in the corpus. The rules and lists are the citation ones (`tools/sources/exclusions.py`): an owner or repository in `docs/sources/excluded-owners.tsv`, a `jacket.toml`, or the word `jaic`, unless `docs/sources/allowed-repos.tsv` lists the repository. The fetcher refuses a listed repository, and checks every new commit before writing it; `discover_upstreams.py` leaves such repositories out. Refresh the owner list from the issue tracker with `python3 tools/sources/exclusions.py --refresh --scan corpus/upstream`, then remove any project `test_star_corpus.py` names.
+
 ## Sweep cases
 
 Each entry of `corpus/upstreams.json` holds the repository'"'"'s pin, its `cases` (one per line) and its `smoke` checks. A case is listed under the repository it reads; its `path` starts with that repository'"'"'s folder (`owner--repo`), or for a driver case that writes its own `files`, the first `link` names the repository. The file is hand-edited except for the pin fields, which `fetch_upstreams.py` rewrites in a fixed layout and keeps the lists intact.
@@ -92,7 +96,7 @@ They are unreviewed:
 
 - **Scan first.** `tools/corpus/scan_upstream.py [owner--repo ...]` reads the pinned files (never runs anything) and prints a per-repository risk: process spawning, networking, deletes, credential paths, environment access, unusual `#foreign_library`, `#asm`, encoded blobs, binaries. A finding in a `#run` or build program is build-context and rated higher. Exit 1 means a `high` finding.
 - **High risk is read, not skipped.** A repository with a `high` finding is pinned only after a person has read those lines.
-- **No licence needed.** A repository with no licence file is pinned like any other: its files are fetched for testing, never committed or redistributed. A repository built with jacket (it has a `jacket.toml`) is excluded.
+- **No licence needed.** A repository with no licence file is pinned like any other: its files are fetched for testing, never committed or redistributed. Repositories that used jacket are excluded (below).
 - **Excluded** (`EXCLUDED_REPOSITORIES`): jaithon (its own language), this repository, repositories whose `.jai` files are incidental, vendored copies of base-library modules, forks of pinned upstreams, and mostly-binary repositories.
 - **Review gate.** A new star repository's cases carry `"review": "pending"` until someone has read the code they reach. Pending cases are never selected for unconfined jobs and run only inside the sandbox. `test_star_corpus.py` enforces this.
 
