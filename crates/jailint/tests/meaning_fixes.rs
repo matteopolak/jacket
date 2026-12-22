@@ -306,3 +306,38 @@ main :: () { }
 
     assert_eq!(lints.len(), 1, "{lints:?}");
 }
+
+#[test]
+fn a_parameter_a_local_shadows_is_unused() {
+    let text = "f :: (dest: int, value: int) -> int {
+    dest := value + 1;
+    return dest;
+}
+
+g :: (seed: int) -> int {
+    seed := seed + 1;
+    return seed;
+}
+
+main :: () { f(1, 2); g(1); }
+";
+    let lints = lint_one("unused_parameter", text);
+
+    assert_eq!(lints.len(), 1, "{lints:?}");
+}
+
+#[test]
+fn a_procedure_nested_in_another_is_no_variant_of_one_at_file_scope() {
+    let text = "show :: (a: int) -> int { return 0; }
+
+outer :: () -> int {
+    show :: (a: string) -> int { return a.count; }
+    return show(\"x\");
+}
+
+main :: () { show(1); outer(); }
+";
+    let lints = lint_one("unused_parameter", text);
+
+    assert_eq!(lints.len(), 1, "{lints:?}");
+}

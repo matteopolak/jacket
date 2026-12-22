@@ -243,6 +243,7 @@ Adds an iOS target, a Specification section in the docs, a rebuilt Jacket editor
 - `jailsp` no longer reports an ambiguous overload on a call with an argument of unknown type.
 - `jailsp` diagnostics and completion no longer stall when an editor sends requests continuously.
 - `jailint` judges declarations under `#if` for the unused and unreachable rules.
+- `jailint` reports unused parameters that a local shadows or a nested procedure repeats.
 - An untrusted workspace runs the shipped standard library's `#run`s, so `Vec2` and structs holding it keep their types.
 - The editor example no longer redraws on every poll of the language server.
 - The editor example's Problems pane no longer opens by itself when diagnostics appear.

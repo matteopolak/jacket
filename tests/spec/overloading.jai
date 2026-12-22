@@ -114,6 +114,7 @@ joined :: extra;
 joined :: kind;
 
 // The same name in an inner scope adds to the outer set.
+// jailint: allow(unused_parameter): the parameter type is what this overload is for.
 shadow :: (a: int) -> string {
     return "outer";
 }
