@@ -16,11 +16,15 @@ belong here.
 from __future__ import annotations
 
 import bisect
+import functools
 import hashlib
+import os
 import random
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+
+from toolkit.repo import ROOT
 
 # A small lexer: just enough of the language to find statement boundaries, strings and comments.
 
@@ -682,25 +686,42 @@ def runs_of(layout: Layout) -> list[list[int]]:
 UNUSED_MODULES = ("Math", "String", "Hash_Table", "Random", "Sort")
 
 
+@functools.cache
+def module_names(module: str) -> frozenset:
+    """The names the standard library module `module` declares at the start of a line."""
+    stdlib = Path(os.environ.get("JAIC_STDLIB") or ROOT / "stdlib")
+    own = [f for f in (stdlib / module).rglob("*.jai") if not {"tests", "examples"} & set(f.parts)]
+    sources = [stdlib / f"{module}.jai", *own]
+    return frozenset(name for source in sources if source.is_file()
+                     for name in re.findall(r"^(\w+)\s*::", source.read_text(encoding="utf-8"), re.MULTILINE))
+
+
 def unused_declarations(rng: random.Random, text: str, modules, count: int) -> list[str]:
     """Declarations nothing refers to, under names `text` does not contain."""
     out = []
+    # An import of a module declaring a name the program mentions is not one nothing uses: the help
+    # for a name that does not resolve points at the alias.
+    mentioned = set(re.findall(r"\w+", text))
+    modules = [m for m in modules if not mentioned & module_names(m)]
     for _ in range(count):
         tag = f"__meta_{rng.randrange(10**8):08d}"
         while tag in text:
             tag += "x"
         kinds = ["proc", "struct", "const", "enum", "poly"] + (["import"] if modules else [])
         kind = rng.choice(kinds)
+        # Names inside a declaration are unique too: a module exporting one (`value`) would count an
+        # import of it as used.
+        a, b, c = f"{tag}_a", f"{tag}_b", f"{tag}_c"
         if kind == "proc":
-            out.append(f"{tag} :: (a: int, b: float64) -> int {{\n    c := a + cast(int) b;\n    return c * 2;\n}}\n")
+            out.append(f"{tag} :: ({a}: int, {b}: float64) -> int {{\n    {c} := {a} + cast(int) {b};\n    return {c} * 2;\n}}\n")
         elif kind == "struct":
-            out.append(f"{tag} :: struct {{\n    x: int;\n    y: float64;\n    z: string;\n}}\n")
+            out.append(f"{tag} :: struct {{\n    {a}: int;\n    {b}: float64;\n    {c}: string;\n}}\n")
         elif kind == "const":
             out.append(f"{tag} :: {rng.randrange(1000)} + 17;\n")
         elif kind == "enum":
-            out.append(f"{tag} :: enum {{\n    A;\n    B;\n    C;\n}}\n")
+            out.append(f"{tag} :: enum {{\n    {a};\n    {b};\n    {c};\n}}\n")
         elif kind == "poly":
-            out.append(f"{tag} :: (value: $T) -> T {{\n    return value;\n}}\n")
+            out.append(f"{tag} :: ({a}: ${b}) -> {b} {{\n    return {a};\n}}\n")
         else:
             out.append(f'{tag} :: #import "{rng.choice(modules)}";\n')
     return out
