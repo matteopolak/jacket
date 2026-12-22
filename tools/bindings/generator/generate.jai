@@ -992,7 +992,7 @@ MODULES :: Module.[
         name = "WASI_Socket_Libc",
         headers = .["wasi_sysroot/include/wasm32-wasip1/sys/socket.h"],
         bound_paths = .["/include/wasm32-wasip1/"],
-        // The calls WASI has for a socket the host pre-opened; `socket-wasm.jai` declares their types.
+        // The calls WASI has for a socket the host pre-opened; `socket-abi-wasm.jai` declares their types.
         only = .["accept", "recv", "send", "shutdown"],
         parameter_types = .[.["send", "unknown3", "MSG"], .["recv", "unknown3", "MSG"], .["shutdown", "unknown1", "SHUT"]],
         library = "libc",

@@ -4,6 +4,7 @@
     #load "socket-abi-windows.jai";
     #load "socket-windows.jai";
 } else #if OS == .WASM {
+    #load "socket-abi-wasm.jai";
     #load "socket-wasm.jai";
 } else {
     #load "socket-posix.jai";

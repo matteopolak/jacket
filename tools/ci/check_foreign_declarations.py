@@ -92,7 +92,7 @@ ALLOWED_MIRRORS: dict[str, str] = {
     "internal/net/socket-abi-macos.jai": "the macOS and iOS socket ABI: records and constants not yet taken from the POSIX parts",
     # WASI
     "internal/files/wasi-libc/module.jai": WASI_LAYOUTS,
-    "internal/net/socket-wasm.jai": WASI_LAYOUTS,
+    "internal/net/socket-abi-wasm.jai": WASI_LAYOUTS,
     "internal/wasi-numeric/module.jai": WASI,
     "internal/wasi-runtime/files.jai": WASI,
     "internal/wasi-runtime/module.jai": WASI,
