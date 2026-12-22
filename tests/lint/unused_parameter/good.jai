@@ -56,7 +56,35 @@ fill_slots :: (slots: int) -> int {
     return slot_index(1, slots);
 }
 
+// The members `using` brings in are uses of the parameter.
+Lexer :: struct {
+    text: string;
+    cursor: int;
+}
+
+peek :: (using lexer: *Lexer) -> u8 {
+    return text[cursor];
+}
+
+skip :: (using lexer: *Lexer) {
+    cursor += 1;
+}
+
+length :: (using lexer: Lexer) -> int {
+    return text.count;
+}
+
+position :: (using,only(cursor) lexer: *Lexer) -> int {
+    return cursor;
+}
+
 main :: () {
+    lexer := Lexer.{ "ab", 0 };
+
+    print("%\n", peek(*lexer));
+    skip(*lexer);
+    print("%\n", length(lexer));
+    print("%\n", position(*lexer));
     print("%\n", fill_slots(3));
     kill_timer(1);
     print("%\n", backend_step(1, 2));

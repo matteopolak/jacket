@@ -429,14 +429,16 @@ impl Compiler {
 
         match self.lookup_full(lookup, name)? {
             Found::Using(entry, member) => {
+                // A member brought in by `using` names the variable it is read through.
+                if let Some(entity) = entry.place_entity() {
+                    self.ide_note_use(entity);
+                    self.marks_named(span, &[entity]);
+                }
+
                 let place = match &entry {
                     scope::UsingEntry::Place {
-                        entity,
-                        ty,
-                    } => {
-                        self.ide_note_use(*entity);
-                        Some(*ty)
-                    }
+                        ty, ..
+                    } => Some(*ty),
                     _ => None,
                 };
 
