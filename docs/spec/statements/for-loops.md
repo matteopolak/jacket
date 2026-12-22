@@ -18,7 +18,7 @@ The right-hand side of a numeric range is evaluated a single time, ahead of the 
 
 ## Loop variables
 
-The loop variable is constant, so its value cannot change inside the loop body. An inner loop's variable hides a same-named variable of an enclosing loop, as ordinary inner declarations do. An enclosing loop's iterator remains accessible inside a nested loop unless a name shadows it.[12][13][14]
+The loop variable can be assigned: a range loop's variable is its counter, so the next pass continues from the new value, as a loop that steps past an item it has already read relies on. An inner loop's variable hides a same-named variable of an enclosing loop, as ordinary inner declarations do. An enclosing loop's iterator remains accessible inside a nested loop unless a name shadows it.[12][13][14]
 
 ## Collections
 
@@ -82,7 +82,7 @@ The header takes no arbitrary clauses of the kind a C `for` header has, and it h
 [9]: @jblow-stream-2021-03-22-sidney-coleman-tuesdays 0:10:29
 [10]: @jblow-stream-rescuing-sidney-coleman-from-purgatory-3 4:14:41
 [11]: @jblow-stream-2021-03-24-making-gains 0:54:13
-[12]: @jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs 3:18:35
+[12]: @rluba/jai-csv module.jai:142
 [13]: @jblow-stream-2019-09-04-compiler-pro-gramming-o2cilbogtxs 1:54:40
 [14]: @jblow-2014-12-11-q-iteration-arrays-uninitialized-values-enums 0:26:41
 [15]: @jblow-2023-05-15-treemap-viewer-part-3 1:32:29

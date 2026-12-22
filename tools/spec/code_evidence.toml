@@ -824,3 +824,24 @@ main :: () {
 }
 '''
 output = 'false true'
+
+[[evidence]]
+repo = "rluba/jai-csv"
+path = "module.jai"
+line = 142
+subject = "for loop variable assignment"
+claim = "A range loop's variable can be assigned and is the loop's counter: after `index += 1` in the body of `for index: 0..5`, the next pass continues from the new value, so the loop steps past one index."
+quote = 'index += 1;'
+code = ['index += 1;']
+confidence = "high"
+how = "run"
+program = '''
+#import "Basic";
+main :: () {
+    for index: 0..5 {
+        print("% ", index);
+        index += 1;
+    }
+}
+'''
+output = '0 2 4'

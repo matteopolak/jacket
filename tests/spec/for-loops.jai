@@ -198,9 +198,27 @@ main :: () {
     for item, position: Countdown.{ 3 } named += item * 10 + position;
 
     assert(named == 30 + 21 + 12);
-}
 
-// not yet: the page says the loop variable is constant, but jaic lets the loop assign to `it`
-// (it is a copy for by-value iteration), and existing programs rely on that:
-//
-//     for 1..3 it = 7;
+    // A range loop's variable is its counter: the next pass continues from an assigned value.
+    visited := 0;
+
+    for i: 0..5 {
+        visited = visited * 10 + i;
+        i += 1;
+    }
+
+    assert(visited == 24);
+
+    // A scalar element is a copy, and assigning the index moves the loop on.
+    elements := int.[1, 2, 3, 4];
+    seen := 0;
+
+    for elements {
+        seen = seen * 10 + it;
+        it = 0;
+        it_index += 1;
+    }
+
+    assert(seen == 13);
+    assert(elements[0] == 1 && elements[2] == 3);
+}
