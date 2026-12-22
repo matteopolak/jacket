@@ -340,6 +340,8 @@ Audio_System :: struct {
     output: *Audio_Output; // the device's or an attached sink's; null: headless
     device: *void; // the SDL device, when one is open
     owns_output: bool;
+    reopen_wait: float64; // seconds between looks for a lost device; 0: none was lost
+    reopen_at: float64;
     float_scratch: [] float32;
     have_listener: bool;
     listener_entity: Entity;
@@ -361,7 +363,7 @@ audio_system :: (game: *Game) {
         update_sources(system, game, dt);
     }
 
-    if system.output feed_output(system);
+    feed_output(system, game.time.real_time);
 }
 
 // Follows the `Audio_Listener` entity (the first one found) using its world transform.

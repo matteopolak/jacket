@@ -57,9 +57,29 @@ open_audio_device :: (system: *Audio_System) {
     system.output = output;
 }
 
-// Sends what the mixer has rendered to the output (a few chunks every frame).
-feed_output :: (system: *Audio_System) {
-    Audio_Out.feed(system.output);
+// Sends what the mixer has rendered to the output (a few chunks every frame). A device that went away
+// (unplugged, or its sound server restarted) is closed and opened again once one answers: it is looked
+// for after a second, then twice as long each time, up to every half minute. `now` is in seconds.
+feed_output :: (system: *Audio_System, now: float64) {
+    if system.output {
+        Audio_Out.feed(system.output);
+
+        if system.device && Audio_Out.has_failed(system.output) {
+            log("audio: the output device went away; the game is silent until one answers", level = .WARNING);
+            close_output(system);
+            system.reopen_wait = 1;
+            system.reopen_at = now + system.reopen_wait;
+        }
+    } else if system.reopen_wait > 0 && now >= system.reopen_at {
+        open_audio_device(system);
+
+        if system.device {
+            system.reopen_wait = 0;
+        } else {
+            system.reopen_wait = min(system.reopen_wait * 2, 30);
+            system.reopen_at = now + system.reopen_wait;
+        }
+    }
 }
 
 // Closes the output and the mixer when the game ends.

@@ -690,3 +690,75 @@ audio_game_without_a_device_stays_silent :: (t: *Test) {
     assert(audio_stats(game).frames_mixed == 0);
     assert(find_service(game, "audio") != null);
 } @test
+
+// The device the driver below hands out: it can be unplugged, and another is found once it is back.
+Lost_Device :: struct {
+    output: Audio_Output;
+    present: bool = true;
+    opened: s64;
+    closed: s64;
+    frames: s64;
+}
+
+lost_device: Lost_Device;
+
+// A device that goes away (unplugged, or the sound server restarted) is closed, and the game plays
+// on the next one that opens, without being asked.
+audio_reopens_a_device_that_went_away :: (t: *Test) {
+    saved := audio_device_driver;
+
+    defer audio_device_driver = saved;
+
+    lost_device = .{};
+    audio_device_driver = .{
+        open = (rate: s32, channels: s32, producer: AudioOut.Audio_Producer) -> (device: *void, output: *Audio_Output) {
+            if !lost_device.present return null, null;
+
+            sink: AudioOut.Audio_Sink;
+
+            sink.put = (data: *void, samples: [] s16) -> bool {
+                if !lost_device.present return false;
+
+                lost_device.frames += samples.count / 2;
+                return true;
+            };
+
+            sink.queued = (data: *void) -> s64 {
+                return 0;
+            };
+
+            sink.clear = (data: *void) {};
+            sink.pause = (data: *void, paused: bool) {};
+            lost_device.output = AudioOut.make_output(sink, producer, rate, channels);
+            lost_device.opened += 1;
+
+            return *lost_device, *lost_device.output;
+        },
+        close = (device: *void) {
+            AudioOut.close_output(*lost_device.output);
+            lost_device.closed += 1;
+        },
+    };
+
+    game := audio_headless_game();
+
+    defer destroy_game(game);
+    play(game, .{ clip = audio_game_clip(game, 0.5, 4800), looping = true, volume = 1 });
+    assert(attach_audio_device(game));
+    tick(game, 0.1);
+    assert(lost_device.frames > 0);
+
+    lost_device.present = false;
+    for 1..50 tick(game, 0.1);
+
+    assert(lost_device.closed == 1 && lost_device.opened == 1);
+
+    // Back again: found within half a minute, the longest wait between looks.
+    lost_device.present = true;
+    heard := lost_device.frames;
+
+    for 1..310 tick(game, 0.1);
+
+    assert(lost_device.opened == 2);
+    assert(lost_device.frames > heard);
+} @test
