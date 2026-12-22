@@ -17,15 +17,15 @@ main :: () {
         add(*game.world, box, Spin.{ speed = 1 });
         spawn_shape(game, .SPHERE, .{ -1.6, 0.5, 0.5 }, metallic = 1, roughness = 0.2);
 
-        spawn_text(game, "WASD/arrows to move, Esc to quit", .{ 16, 16, 0 });
+        spawn_text(game, "WASD/arrows or sticks to move, Esc or View to quit", .{ 16, 16, 0 });
 
         add_system(game, "fly", .UPDATE, (game: *Game) {
             input := *game.input;
-            if key_pressed(input, .ESCAPE) game.quit = true;
+            if key_pressed(input, .ESCAPE) || key_pressed(input, .PAD_BACK) game.quit = true;
 
             camera := transform(game, main_camera(game));
             move := wasd(input);
-            turn := axis(input, .LEFT, .RIGHT);
+            turn := clamp(axis(input, .LEFT, .RIGHT) + input.pad.right_stick.x, -1, 1);
 
             camera.rotation = quat_axis_angle(.{ 0, 1, 0 }, -turn * game.time.dt) * camera.rotation;
             camera.position += camera.rotation * .{ move.x, 0, -move.y } * (4 * game.time.dt);

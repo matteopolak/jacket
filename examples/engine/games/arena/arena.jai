@@ -158,7 +158,7 @@ arena_move :: (game: *Game, e: Entity, command: *Input_Command) {
 arena_input :: (game: *Game, command: *Input_Command) {
     input := *game.input;
     command.move = wasd(input);
-    if key_down(input, .SPACE) || key_down(input, .MOUSE_LEFT) command.actions |= 1;
+    if key_down(input, .SPACE) || key_down(input, .MOUSE_LEFT) || key_down(input, .PAD_A) command.actions |= 1;
 }
 
 // Server: launches a ball from `shooter` along the way it faces.
@@ -317,7 +317,7 @@ player_colors :: Color.[.{ 0.9, 0.3, 0.25, 1 }, .{ 0.25, 0.5, 0.95, 1 }, .{ 0.95
 arena_visuals :: (game: *Game) {
     arena := arena_of(game);
 
-    if key_pressed(*game.input, .ESCAPE) game.quit = true;
+    if key_pressed(*game.input, .ESCAPE) || key_pressed(*game.input, .PAD_BACK) game.quit = true;
 
     needs: [..] Entity;
     needs.allocator = temp;

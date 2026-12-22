@@ -40,7 +40,7 @@ main :: () {
         if args.count > 1 && args[1] == "--host" net_host(game);
 
         add_system(game, "quit", .UPDATE, (game: *Game) {
-            if key_pressed(*game.input, .ESCAPE) game.quit = true;
+            if key_pressed(*game.input, .ESCAPE) || key_pressed(*game.input, .PAD_BACK) game.quit = true;
         });
     });
 }

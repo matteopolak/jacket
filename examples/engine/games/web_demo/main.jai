@@ -34,7 +34,7 @@ main :: () {
             input := *game.input;
             state := cast(*Demo_State) find_service(game, "web_demo");
 
-            if key_pressed(input, .ESCAPE) game.quit = true;
+            if key_pressed(input, .ESCAPE) || key_pressed(input, .PAD_BACK) game.quit = true;
 
             if key_pressed(input, .SPACE) {
                 play_sound(game, state.ping);

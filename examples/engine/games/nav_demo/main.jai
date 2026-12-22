@@ -82,7 +82,7 @@ main :: () {
 
         add_system(game, "wander", .UPDATE, (game: *Game) {
             input := *game.input;
-            if key_pressed(input, .ESCAPE) game.quit = true;
+            if key_pressed(input, .ESCAPE) || key_pressed(input, .PAD_BACK) game.quit = true;
 
             service := navigation(game);
 

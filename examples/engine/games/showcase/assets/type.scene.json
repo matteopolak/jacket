@@ -637,7 +637,7 @@
           ]
         },
         "Text": {
-          "text": "Type: text shaped with HarfBuzz in four scripts, right to left where the words are, wrapped by UAX #14. The Noto fonts are the project's own, in assets/fonts, and a build carries them.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab   7 Type",
+          "text": "Type: text shaped with HarfBuzz in four scripts, right to left where the words are, wrapped by UAX #14. The Noto fonts are the project's own, in assets/fonts, and a build carries them.\n1 Gallery   2 Terrain   3 Physics   4 Town   5 Platformer   6 Network lab   7 Type   LB/RB step",
           "size": 15,
           "box": [
             560,
