@@ -239,6 +239,16 @@ webgpu_surface_step :: (width: s64, height: s64, configured_width: s64, configur
     return ifx in_flight > 0 then .WAIT else .CONFIGURE;
 }
 
+#if OS == .LINUX {
+    #scope_module
+    NO_ADAPTER_HELP :: "\nInstall a Vulkan driver for the GPU (on Debian and Ubuntu, the mesa-vulkan-drivers package); `vulkaninfo` lists what is found.";
+    #scope_export
+} else {
+    #scope_module
+    NO_ADAPTER_HELP :: "";
+    #scope_export
+}
+
 // Requests an adapter (a GPU) and waits for it. Returns null, and logs why, when there is none.
 // Pass `WGPURequestAdapterOptions` to select `backendType` (for example `.Vulkan` or `.D3D12`)
 // and set `forceFallbackAdapter = 1` for software rendering (lavapipe or WARP). The default
@@ -263,7 +273,7 @@ webgpu_request_adapter :: (instance: WGPUInstance, options: *WGPURequestAdapterO
     info.userdata1 = *state;
     wgpuInstanceRequestAdapter(instance, options, info);
     webgpu_wait(instance, *state.done);
-    if !state.result log_error("WebGPU: no adapter: %", message_text(*state.message));
+    if !state.result log_error("WebGPU: no adapter: %%", message_text(*state.message), NO_ADAPTER_HELP);
 
     return cast(WGPUAdapter) state.result;
 }
