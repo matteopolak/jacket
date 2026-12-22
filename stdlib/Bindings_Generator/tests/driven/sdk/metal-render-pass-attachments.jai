@@ -11,10 +11,10 @@ O :: #import "Objective_C";
 
 probe :: #library,system "metal_attachment_probe";
 create :: () -> *M.MTLRenderPassColorAttachmentDescriptor #foreign probe "binding_attachment_create";
-native_texture :: () -> O.id #foreign probe "binding_attachment_texture";
+native_texture :: () -> *M.MTLTexture #foreign probe "binding_attachment_texture";
 native_depth :: () -> *M.MTLRenderPassDepthAttachmentDescriptor #foreign probe "binding_attachment_depth";
 native_stencil :: () -> *M.MTLRenderPassStencilAttachmentDescriptor #foreign probe "binding_attachment_stencil";
-native_matches :: (texture: O.id) -> bool #foreign probe "binding_attachment_matches";
+native_matches :: (texture: *M.MTLTexture) -> bool #foreign probe "binding_attachment_matches";
 finish :: () -> bool #foreign probe "binding_attachment_finish";
 libc :: #library,system "c";
 

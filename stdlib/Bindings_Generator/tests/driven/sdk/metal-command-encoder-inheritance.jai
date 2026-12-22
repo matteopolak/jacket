@@ -6,7 +6,7 @@ O :: #import "Objective_C";
 
 probe :: #library,system "appkit_metal_contract_probe";
 create :: () -> *M.MTLRenderCommandEncoder #foreign probe "binding_encoder_create";
-native_device :: () -> O.id #foreign probe "binding_encoder_device";
+native_device :: () -> *M.MTLDevice #foreign probe "binding_encoder_device";
 native_label :: () -> *O.NSString #foreign probe "binding_encoder_label";
 label_matches :: (text: *O.NSString) -> bool #foreign probe "binding_encoder_label_matches";
 finish :: () -> bool #foreign probe "binding_encoder_finish";
