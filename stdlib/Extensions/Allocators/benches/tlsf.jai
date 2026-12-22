@@ -3,6 +3,19 @@
 #import "Basic";
 #import "Extensions/Allocators";
 
+default_allocator_churn :: (b: *Bench) {
+    churn(b, context.allocator);
+} @bench
+
+tlsf_churn :: (b: *Bench) {
+    tlsf: Tlsf;
+    assert(init(*tlsf, 1 << 20));
+    defer free(*tlsf);
+    churn(b, as_allocator(*tlsf));
+} @bench
+
+#scope_file
+
 SIZES :: s64.[16, 48, 100, 256, 700];
 
 churn :: (b: *Bench, allocator: Allocator) {
@@ -14,14 +27,3 @@ churn :: (b: *Bench, allocator: Allocator) {
         black_box(blocks[0]);
     }
 }
-
-default_allocator_churn :: (b: *Bench) {
-    churn(b, context.allocator);
-} @bench
-
-tlsf_churn :: (b: *Bench) {
-    tlsf: Tlsf;
-    assert(init(*tlsf, 1 << 20));
-    defer free(*tlsf);
-    churn(b, as_allocator(*tlsf));
-} @bench

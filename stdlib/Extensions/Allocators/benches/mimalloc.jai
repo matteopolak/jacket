@@ -3,6 +3,12 @@
 #import "Extensions/Testing";
 #import "Extensions/Allocators";
 
+mimalloc_churn :: (b: *Bench) {
+    churn(b, mimalloc_allocator);
+} @bench
+
+#scope_file
+
 SIZES :: s64.[16, 48, 100, 256, 700];
 
 churn :: (b: *Bench, allocator: Allocator) {
@@ -14,11 +20,3 @@ churn :: (b: *Bench, allocator: Allocator) {
         black_box(blocks[0]);
     }
 }
-
-default_allocator_churn :: (b: *Bench) {
-    churn(b, context.allocator);
-} @bench
-
-mimalloc_churn :: (b: *Bench) {
-    churn(b, mimalloc_allocator);
-} @bench

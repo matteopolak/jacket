@@ -3,8 +3,6 @@
 #import "Basic";
 #import "Extensions/Allocators";
 
-SIZES :: s64.[16, 48, 100, 256, 700];
-
 default_allocator_frame :: (b: *Bench) {
     blocks: [100] *void;
 
@@ -42,3 +40,7 @@ double_frame_arena_frame :: (b: *Bench) {
         black_box(last);
     }
 } @bench
+
+#scope_file
+
+SIZES :: s64.[16, 48, 100, 256, 700];

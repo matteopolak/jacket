@@ -3,8 +3,6 @@
 #import "Basic";
 #import "Extensions/Allocators";
 
-SIZES :: s64.[16, 48, 100, 256, 700];
-
 default_allocator_stack :: (b: *Bench) {
     blocks: [100] *void;
 
@@ -28,3 +26,7 @@ stack_allocator_stack :: (b: *Bench) {
         black_box(blocks[0]);
     }
 } @bench
+
+#scope_file
+
+SIZES :: s64.[16, 48, 100, 256, 700];

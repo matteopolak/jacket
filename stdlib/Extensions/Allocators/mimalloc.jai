@@ -1,4 +1,4 @@
-#if OS == .MACOS || OS == .LINUX {
+#if OS == .MACOS || OS == .IOS || OS == .LINUX {
     // Allocates from the calling thread's own heap and may be used from every thread. Memory can be freed from any thread.
     //
     // ```jai,only(linux, macos)
@@ -32,7 +32,8 @@
     // ```
     free :: (heap: Allocator) {
         assert(heap.proc == mimalloc_proc && heap.data != null, "free of a heap needs an allocator from make_heap");
-        mi_heap_destroy(heap.data);
+        Debug_Context.allocator_released_everything(heap);
+        mi_heap_destroy(cast(*mi_heap_t) heap.data);
     }
 
     // The number of bytes a block from this allocator can hold, at least what was requested.
@@ -56,8 +57,8 @@
     // ```
     allocate_aligned :: (size: s64, alignment: s64, heap := mimalloc_allocator) -> *void {
         assert(size >= 0 && alignment > 0 && (alignment & (alignment - 1)) == 0, "invalid mimalloc aligned request");
-        if heap.data return mi_heap_malloc_aligned(heap.data, cast(u64) size, cast(u64) alignment);
-        return mi_malloc_aligned(cast(u64) size, cast(u64) alignment);
+        if heap.data return mi_heap_malloc_aligned(cast(*mi_heap_t) heap.data, xx size, xx alignment);
+        return mi_malloc_aligned(xx size, xx alignment);
     }
 
     // Returns unused memory to the operating system now instead of when mimalloc decides to.
@@ -79,13 +80,13 @@
     // ```
     mimalloc_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
         if mode == .ALLOCATE {
-            if allocator_data return mi_heap_malloc(allocator_data, cast(u64) requested_size);
-            return mi_malloc(cast(u64) requested_size);
+            if allocator_data return mi_heap_malloc(cast(*mi_heap_t) allocator_data, xx requested_size);
+            return mi_malloc(xx requested_size);
         }
 
         if mode == .RESIZE {
-            if allocator_data return mi_heap_realloc(allocator_data, old_memory, cast(u64) requested_size);
-            return mi_realloc(old_memory, cast(u64) requested_size);
+            if allocator_data return mi_heap_realloc(cast(*mi_heap_t) allocator_data, old_memory, xx requested_size);
+            return mi_realloc(old_memory, xx requested_size);
         }
 
         if mode == .FREE {
@@ -109,7 +110,7 @@
         if mode == .CREATE_HEAP return mi_heap_new();
 
         if mode == .DESTROY_HEAP {
-            if allocator_data mi_heap_destroy(allocator_data);
+            if allocator_data mi_heap_destroy(cast(*mi_heap_t) allocator_data);
             return null;
         }
 
@@ -126,20 +127,7 @@
     CAPS_VERSION_STRING :: "Extensions/Allocators.Mimalloc";
 
     #import "Basic";
+    Debug_Context :: #import "internal/basic-context";
 
-    libmimalloc :: #library,system "mimalloc";
-
-    mi_malloc :: (size: u64) -> *void #foreign libmimalloc;
-    mi_realloc :: (block: *void, size: u64) -> *void #foreign libmimalloc;
-    mi_free :: (block: *void) #foreign libmimalloc;
-    mi_usable_size :: (block: *void) -> u64 #foreign libmimalloc;
-    mi_malloc_aligned :: (size: u64, alignment: u64) -> *void #foreign libmimalloc;
-    mi_is_in_heap_region :: (block: *void) -> bool #foreign libmimalloc;
-    mi_collect :: (force: bool) #foreign libmimalloc;
-    mi_thread_done :: () #foreign libmimalloc;
-    mi_heap_new :: () -> *void #foreign libmimalloc;
-    mi_heap_destroy :: (heap: *void) #foreign libmimalloc;
-    mi_heap_malloc :: (heap: *void, size: u64) -> *void #foreign libmimalloc;
-    mi_heap_realloc :: (heap: *void, block: *void, size: u64) -> *void #foreign libmimalloc;
-    mi_heap_malloc_aligned :: (heap: *void, size: u64, alignment: u64) -> *void #foreign libmimalloc;
+    #import "Extensions/Bindings/Mimalloc";
 }
